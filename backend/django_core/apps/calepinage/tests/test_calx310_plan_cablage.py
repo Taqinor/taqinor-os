@@ -809,6 +809,78 @@ class SensDeNumerotationTest(unittest.TestCase):
                          '\n'.join(_lignes_de_legende(plan)))
 
 
+def _grande_toiture(nombre, par_chaine=18):
+    """``nombre`` modules sur un pan, en chaînes de ``par_chaine``."""
+    donnees = layout()
+    donnees['zones'][0]['geometry'].update(count=nombre, panels=[
+        {'cx': 1.0 + 1.8 * (k % 40), 'cy': 1.0 + 1.2 * (k // 40)}
+        for k in range(nombre)])
+    table = [ligne(k + 1, k // par_chaine + 1) for k in range(nombre)]
+    plan = _plan_de_cablage(donnees, table)
+    plan['chaines'] = {e['chaine']: {
+        'voc_froid_v': 650.5, 'temperature_froide_c': -5.0, 'isc_a': 13.9}
+        for e in plan['legende']}
+    plan['consigne_dc'] = 'Couper le courant continu avant intervention.'
+    return plan
+
+
+class LegendeDUneGrandeToitureTest(unittest.TestCase):
+    """La légende des chaînes tient toujours : sinon, feuilles de suite."""
+
+    SVG = '{http://www.w3.org/2000/svg}'
+
+    def feuilles(self, svg):
+        racine = ET.fromstring(svg.split('?>', 1)[1])
+        return racine.findall(self.SVG + 'svg') or [racine]
+
+    def test_aucun_texte_ne_sort_de_la_feuille_et_chaque_chaine_est_dite(self):
+        for nombre in (180, 400, 800, 2000):
+            with self.subTest(modules=nombre):
+                plan = _grande_toiture(nombre)
+                svg = svg_de(plan)
+                titres = []
+                for feuille in self.feuilles(svg):
+                    for texte in feuille.iter(self.SVG + 'text'):
+                        y = float(texte.get('y'))
+                        bas = y + sum(float(t.get('dy', 0)) for t in texte)
+                        self.assertGreaterEqual(
+                            y - float(texte.get('font-size')), 0, texte.text)
+                        self.assertLessEqual(bas, 297, texte.text)
+                        # jamais sous 6 pt (2,117 mm)
+                        self.assertGreaterEqual(
+                            float(texte.get('font-size')), 2.12)
+                        if (texte.text or '').startswith('Chaîne '):
+                            titres.append(texte.text)
+                    # la légende ne recouvre pas celle de la planche
+                    bandeau = sorted(
+                        float(t.get('y'))
+                        for t in feuille.iter(self.SVG + 'text')
+                        if float(t.get('x')) >= 327.0)
+                    self.assertEqual(
+                        [b for a, b in zip(bandeau, bandeau[1:])
+                         if b - a < 3.0], [])
+                self.assertEqual(
+                    titres, ['Chaîne %s — %d module%s' % (
+                        e['chaine_affichee'], e['modules'],
+                        's' if e['modules'] > 1 else '')
+                        for e in plan['legende']])
+
+    def test_la_suite_est_une_page_de_plus_annoncee_sur_le_plan(self):
+        from apps.calepinage.services.planche import html_de_planche
+
+        svg = svg_de(_grande_toiture(2000))
+        pages = html_de_planche(svg).count('<div class="feuille">')
+        self.assertEqual(pages, len(self.feuilles(svg)))
+        self.assertGreaterEqual(pages, 2)
+        premiere = ET.tostring(self.feuilles(svg)[0], encoding='unicode')
+        self.assertIn('voir à la suite', premiere)
+
+    def test_une_petite_toiture_reste_sur_une_feuille(self):
+        svg = svg_de(_grande_toiture(60))
+        self.assertNotIn('data-feuilles', svg)
+        self.assertNotIn('voir à la suite', svg)
+
+
 class BlocModuleDxfTest(unittest.TestCase):
     """ACAL674 — un bloc MODULE inséré par module, avec ses attributs."""
 

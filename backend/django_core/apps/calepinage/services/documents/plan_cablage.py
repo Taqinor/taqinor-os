@@ -65,6 +65,9 @@ from ..planche import PlancheRefusee
 from ..tensions_chaines import chaines_servies
 from ..numeros_chaines import numeros_affichage
 from ..chaines import COULEUR_NON_AFFECTE, PALETTE_CHAINES
+from .legende_suite import (
+    ajouter_des_feuilles, bas_du_bandeau, feuilles_de_suite,
+)
 
 __all__ = [
     'CODE_DOCUMENT', 'CHAMP_CHAINAGE', 'PALETTE_CHAINES',
@@ -583,11 +586,20 @@ _PAS_TITRE = 4.8
 _PAS_SOUS_LIGNE = 3.8
 
 
-def _legende_svg(plan):
+#: Dit sur le plan quand la légende des chaînes est reportée.
+_RENVOI = 'Légende des chaînes : voir à la suite.'
+
+
+def _legende_svg(plan, haut_libre=0.0):
     """La légende des chaînes, ANCRÉE EN BAS du bandeau latéral.
 
     Le haut du bandeau porte la légende de toiture et les orientations de la
     planche : ancrer ce bloc en bas évite qu'il ne les recouvre.
+
+    ``haut_libre`` : la dernière ligne écrite par la planche dans le bandeau.
+    Rend ``(svg du bandeau, chaînes reportées)`` : quand le bloc remonterait
+    au-dessus d'elle, les chaînes partent en ``(hauteur, fabrique(x, y))``
+    vers les feuilles de suite et le bandeau les annonce.
     """
     from ..planche import (
         FORMAT_A3_MM, LARGEUR_BANDEAU_MM, MARGE_MM, _n,
@@ -595,6 +607,8 @@ def _legende_svg(plan):
 
     x = FORMAT_A3_MM[0] - MARGE_MM - LARGEUR_BANDEAU_MM + 3.0
     blocs = []  # (hauteur, fabrique(y) -> svg)
+
+    chaines = []  # (hauteur, fabrique(x, y) -> svg)
 
     def titre(texte, gras=True):
         def fabrique(y):
@@ -608,7 +622,7 @@ def _legende_svg(plan):
     for entree in plan['legende']:
         lignes = _lignes_de_chaine(entree, plan.get('chaines'))
 
-        def chaine(y, entree=entree, lignes=lignes):
+        def chaine(x, y, entree=entree, lignes=lignes):
             morceaux = [
                 '<g class="legende-chaine" data-chaine="%s">'
                 % escape(str(entree['chaine']), quote=True),
@@ -624,8 +638,10 @@ def _legende_svg(plan):
                        _GRIS_TEXTE, escape(texte)))
             morceaux.append('</g>')
             return ''.join(morceaux)
-        blocs.append((_PAS_TITRE + _PAS_SOUS_LIGNE * (len(lignes) - 1),
-                      chaine))
+        chaines.append((_PAS_TITRE + _PAS_SOUS_LIGNE * (len(lignes) - 1),
+                        chaine))
+    blocs.extend((haut, lambda y, pose=pose: pose(x, y))
+                 for haut, pose in chaines)
 
     if _chaines_a_fleche(plan):
         def sens(y):
@@ -675,12 +691,19 @@ def _legende_svg(plan):
 
     total = sum(hauteur for hauteur, _ in blocs)
     y = FORMAT_A3_MM[1] - MARGE_MM - total + 3.0
+    reportees = []
+    if y - 3.6 < haut_libre:
+        reportees = chaines
+        blocs[1:1 + len(chaines)] = [titre(ligne, gras=False)
+                                     for ligne in textwrap.wrap(_RENVOI, 40)]
+        total = sum(hauteur for hauteur, _ in blocs)
+        y = FORMAT_A3_MM[1] - MARGE_MM - total + 3.0
     morceaux = ['<g class="legende-cablage">']
     for hauteur, fabrique in blocs:
         morceaux.append(fabrique(y))
         y += hauteur
     morceaux.append('</g>')
-    return ''.join(morceaux)
+    return ''.join(morceaux), reportees
 
 
 def _svg_de_plan_cablage(plan, *, titre='', sous_titre='', pied=''):
@@ -716,7 +739,8 @@ def _svg_de_plan_cablage(plan, *, titre='', sous_titre='', pied=''):
                 modules, vers_feuille,
                 bouts_publies(modules, totaux.get(chaine))))
     couche.append('</g>')
-    couche.append(_legende_svg(plan))
+    legende, reportees = _legende_svg(plan, bas_du_bandeau(base))
+    couche.append(legende)
     # ACAL260 — un SVG empilé (toit + surfaces de pose) reçoit la couche dans
     # SA PREMIÈRE feuille (celle du toit), dont elle partage le repère.
     fin = -1
@@ -724,7 +748,11 @@ def _svg_de_plan_cablage(plan, *, titre='', sous_titre='', pied=''):
         fin = base.find('</svg>\n' + FIN_FEUILLE)
     if fin == -1:
         fin = base.rindex('</svg>')
-    return base[:fin] + '\n'.join(couche) + '\n' + base[fin:]
+    svg = base[:fin] + '\n'.join(couche) + '\n' + base[fin:]
+    if not reportees:
+        return svg
+    return ajouter_des_feuilles(svg, feuilles_de_suite(
+        reportees, titre=titre, sous_titre=sous_titre, pied=pied))
 
 
 # ── Depuis un Calepinage : LIRE l'affectation publiée ──────────────────────
