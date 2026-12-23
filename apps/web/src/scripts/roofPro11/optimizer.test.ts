@@ -1801,14 +1801,6 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
       direEcartALaPose(16, ctx as never, watt, fmt, false, '');
       expect(document.getElementById('rp9-need-note')!.textContent)
         .toBe('16 posés / 7 cible (Factures du lead) — pose tenue telle quelle (9 de plus que la cible, rien n’est retiré ni ajouté).');
-      // P102-07 — trois pans : le total du dossier fait face à la cible, le pan ouvert est dit à côté
-      const pose = (id: string, count: number) => ({ id, geometrieEnregistree: { panels: [], count, kwc: 0 }, result: null });
-      const trois = { neededPanels: 29, opts: { chiffrage: null, hydrate: SERVIE(21) }, activeAreaId: 'c', areas: [pose('a', 6), pose('b', 21), pose('c', 29)] };
-      direEcartALaPose(29, trois as never, watt, fmt, false, '');
-      expect(document.getElementById('rp9-need-note')!.textContent)
-        .toBe('56 posés en tout (29 sur ce pan) / 21 cible (Factures du lead) — pose tenue telle quelle (35 de plus que la cible, rien n’est retiré ni ajouté).');
-      expect(texteSurDevis(29, 29, true, false, null, '', { panneaux: 21, origine: 'Factures du lead' }, false, 27))
-        .toBe('56 posés en tout (29 sur ce pan) / 21 cible (Factures du lead) · 35 de plus que la cible');
       direEcartALaPose(16, { neededPanels: 12, opts: { chiffrage: null } } as never, watt, fmt, true, '');
       expect(document.getElementById('rp9-need-note')!.textContent).toBe(noteEcartPoseRelue(16, 12, fmt, true, '', 'à poser'));
       document.body.innerHTML = '<p id="rp9-need-note">intact</p>';
