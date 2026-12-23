@@ -302,9 +302,22 @@ class DxfPlanNumeroPanChaineTest(unittest.TestCase):
         attributs = self._inserts(
             exporter_dxf(self._objet(), affectation=affectation))
         # PAN = le nom imprimé sur le plan, jamais l'identifiant interne.
+        # CHAINE = le numéro AFFICHÉ (D-ACAL-315, b77fab6475) : l'identifiant 2, seul, s'affiche « 1 ».
         self.assertEqual(
             sorted((a['N'], a['PAN'], a['CHAINE']) for a in attributs),
-            [('7', 'Pan Sud', '2'), ('9', 'Pan Sud', '')])
+            [('7', 'Pan Sud', '1'), ('9', 'Pan Sud', '')])
+
+    def test_le_dxf_et_l_ecran_numerotent_la_chaine_pareil(self):
+        # D-ACAL-315 — une seule numérotation : module par module, le DXF écrit le
+        # ``chaine_affichee`` que ``numeroter`` sert à l'écran (identifiants à trou, ordre inversé).
+        from apps.calepinage.services.numeros_chaines import numeroter
+
+        table = numeroter([{'module': 'area-1#7', 'chaine': 5},
+                           {'module': 'area-1#9', 'chaine': 2}])
+        self.assertEqual([ligne['chaine_affichee'] for ligne in table], [2, 1])
+        attributs = self._inserts(exporter_dxf(self._objet(), affectation=table))
+        self.assertEqual(sorted((a['N'], a['CHAINE']) for a in attributs),
+                         [('7', '2'), ('9', '1')])
 
     def test_un_module_sans_emprise_porte_aussi_sa_chaine(self):
         # L66R-G1-01 — la carte promet « avec sa chaîne » dès que
@@ -317,7 +330,8 @@ class DxfPlanNumeroPanChaineTest(unittest.TestCase):
             octets = exporter_dxf(self._objet(), affectation=affectation)
         textes = sorted(e.dxf.text for e in relire_dxf(octets).modelspace()
                         if e.dxftype() == 'TEXT' and e.dxf.layer == 'NUMEROS')
-        self.assertEqual(textes, ['N7 Pan Sud C2', 'N9 Pan Sud'])
+        # D-ACAL-315 (b77fab6475) — identifiant 2, affiché « 1 ».
+        self.assertEqual(textes, ['N7 Pan Sud C1', 'N9 Pan Sud'])
 
     def test_un_module_sans_emprise_est_aussi_un_bloc_module_pose(self):
         # Lot 69 (ACAL1721, DXF de la recette : textes NUMEROS, aucun bloc) —
@@ -330,7 +344,7 @@ class DxfPlanNumeroPanChaineTest(unittest.TestCase):
         self.assertEqual(
             sorted((a['N'], a['PAN'], a['CHAINE'])
                    for a in self._inserts(octets)),
-            [('7', 'Pan Sud', '2'), ('9', 'Pan Sud', '')])
+            [('7', 'Pan Sud', '1'), ('9', 'Pan Sud', '')])
         document = relire_dxf(octets)
         noms = {e.dxf.name for e in document.modelspace()
                 if e.dxftype() == 'INSERT' and e.dxf.layer == 'NUMEROS'}
@@ -396,8 +410,9 @@ class DxfPlanNumeroPanChaineTest(unittest.TestCase):
             reponse = vue.export_dxf(SimpleNamespace(), pk=7)
         self.assertEqual(reponse.status_code, 200)
         attributs = self._inserts(reponse.content)
+        # D-ACAL-315 (b77fab6475) — identifiant 3, seul, affiché « 1 ».
         self.assertEqual(sorted((a['N'], a['CHAINE']) for a in attributs),
-                         [('7', '3'), ('9', '')])
+                         [('7', '1'), ('9', '')])
 
 
 if __name__ == '__main__':  # pragma: no cover
