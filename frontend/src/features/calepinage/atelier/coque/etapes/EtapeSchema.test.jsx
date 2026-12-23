@@ -1063,18 +1063,7 @@ describe('Étape Résultats — points électriques à régler (ACAL2171)', () =
 // Ici car `EtapeResultats.test.jsx` dépasse 2 000 lignes.
 describe('Étape Résultats — chutes de tension (P102-03)', () => {
   beforeEach(preparerResultats)
-  const complet = () => {
-    const base = contrat('calepinage_resultat', 'exemple')
-    base.cascade.postes_lisibles = {
-      depart_kwh: 16800, arrivee_kwh: 13700, arrivee_pct: 81.4, total_pct: 18.6, motif_absence: '',
-      postes: [
-        { poste: 'ombres_proches', libelle: 'Ombres proches', perte_kwh: 504, perte_pct: 3.0, statut: 'compte', etapes: [] },
-        { poste: 'poussiere', libelle: 'Poussière', perte_kwh: null, perte_pct: null, statut: 'non_compte', etapes: [] },
-        { poste: 'chaleur', libelle: 'Chaleur', perte_kwh: 1075, perte_pct: 6.4, statut: 'compte', etapes: [] },
-      ],
-    }
-    return base
-  }
+  const complet = () => contrat('calepinage_resultat', 'exemple')
   it('la chute avec la longueur utilisée, et la longueur saisie pas encore comptée ; rien sans câble servi', async () => {
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...complet(), ...contrat('calepinage_resultat', 'longueurs_saisies_non_comptees') } })
     rendrePoints()
