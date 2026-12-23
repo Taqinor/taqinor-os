@@ -314,7 +314,7 @@ import { tauxAnnuelsCran } from '../../lib/proposition/batterieAnnee';
 import { phraseRemplacementOnduleur } from '../../lib/proposition/remplacementOnduleur';
 import { phraseTailleComportement } from '../../lib/proposition/tailleComportement';
 import { lienDevisActualise, libellesHorsSignature } from '../../lib/proposition/horsSignature';
-import { libellesVue3d, modulesHorsToiture } from '../../lib/proposition/champSol'; // P97-01
+import { libellesVue3d, TEINTE_OBSTACLE, modulesHorsToiture } from '../../lib/proposition/champSol'; // P97-01
 // (fondateur 2026-08-17) le badge IEC ne s'affiche que s'il peut pointer vers la
 // fiche du panneau RÉELLEMENT devisé (catégorie « Panneaux photovoltaïques »).
 import { ficheBySlug } from '../../lib/fiches';
@@ -3371,7 +3371,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               <span data-i18n data-fr={textes3d.support.fr} data-en={textes3d.support.en} data-ar={textes3d.support.ar}>{textes3d.support.fr}</span>
             </span>
             {viewerModel!.zones.some((z) => z.obstaclesENU.length > 0) && <span class="inline-flex items-center gap-2 text-lune-soft">
-              <span class="inline-block h-3 w-3 rounded-sm" style="background: #9aa3b4" aria-hidden="true"></span>
+              <span class="inline-block h-3 w-3 rounded-sm" style={`background: ${TEINTE_OBSTACLE}`} aria-hidden="true"></span>
               <span data-i18n data-fr="Obstacles (cheminée, cage d’escalier…)" data-en="Obstacles (chimney, stairwell…)" data-ar="عوائق (مدخنة، بيت الدرج…)">Obstacles (cheminée, cage d’escalier…)</span>
             </span>}
           </div>
