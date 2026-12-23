@@ -68,6 +68,8 @@ export function noterPanVu(ctx: Ctx, id: string, serialiser: () => unknown): boo
  *  garde le même document, donc la même empreinte au serveur (ni version, ni étude ou devis périmés). */
 export function garderBesoinRelu(z: Record<string, unknown>, relu: Record<string, unknown>, poseIntacte: boolean): void {
   if (poseIntacte && z.neededAuto === true && relu.neededAuto === true && 'neededPanels' in relu) z.neededPanels = relu.neededPanels;
+  // Même pose : son kWc reste écrit comme il était (poussière de calcul comprise, `poseAComparer`), regarder le pan ne le réécrit pas.
+  if (poseIntacte && z.geometry && relu.geometry) (z.geometry as { kwc: unknown }).kwc = (relu.geometry as { kwc: unknown }).kwc;
 }
 
 /** La géométrie d'un pan, son kWc arrondi au watt : un document ancien l'écrivait parfois 16,560000000000002 pour 16,56, le
