@@ -1016,7 +1016,8 @@ def appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batter
       (:func:`_reprendre_le_catalogue`), ou la ligne actuelle est gardée — une phrase vraie ;
     * aucune désignation, avant comme après : rien ne bouge (PV18, résultat identique à hier).
 
-    Rend ``(veut_batterie, {'modifiees', 'a_ecrire', 'marqueur'})`` — ``a_ecrire`` interdit le
+    Rend ``(veut_batterie, {'modifiees', 'a_ecrire', 'marqueur', 'a_trancher'})`` — ``a_trancher`` (P98-03) : les
+    articles changés à la main, gardés contre le calepinage (``choix_article``) ; ``a_ecrire`` interdit le
     court-circuit « inchangé » de ``reconcilier`` ; ``marqueur`` : le :data:`CLE_DESIGNATIONS` à ranger."""
     stocke = marqueur_stocke(verrou)
     cible = getattr(intention, 'cible', None)
@@ -1036,12 +1037,13 @@ def appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batter
     decision, scenario, phase, isole = _decision_de_resynchro(verrou, layout, cible.onduleur_impose)
     onduleurs = [li for li in _lignes_produit(verrou) if _est_onduleur(li)]
     impose = (decision or {}).get('impose')
-    modifiees, main = 0, {}
+    modifiees, main, a_trancher = 0, {}, []
     if impose:
         if decision['message'] and not _a_une_batterie(verrou):  # point 6 e — la bascule a lieu MAINTENANT
             avertissements.append(decision['message'])
         poses, main['onduleur_main'] = _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke,
-                                                         avertissements, repris=bool(decision.get('repris')))
+                                                         avertissements, repris=bool(decision.get('repris')),
+                                                         a_trancher=a_trancher)
         modifiees += poses
         if decision['scenario'] == COMPOSITION_AVEC and scenario == COMPOSITION_SANS:
             veut_batterie = True  # D-ACAL-159 — le devis garde « avec batterie »
@@ -1054,19 +1056,23 @@ def appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batter
         avertissements.append(_phrase_onduleur(MSG_RESYNC_NON_APPLIQUE, bool(decision.get('repris'))) % (
             decision['nom'], decision['raison'], ' (« %s »)' % actuel.designation if actuel is not None else ''))
     decision_b, modifiees_b, main['batterie_main'] = _batterie_a_la_resynchro(
-        verrou, cible.batterie_imposee, scenario, veut_batterie, stocke, avertissements, layout=layout, phase=phase)
+        verrou, cible.batterie_imposee, scenario, veut_batterie, stocke, avertissements, layout=layout, phase=phase,
+        a_trancher=a_trancher)
     marqueur = dict(marqueur_des_designations(decision, decision_b) or {},
                     **{cle: True for cle, valeur in main.items() if valeur})
     return veut_batterie, {'modifiees': modifiees + modifiees_b,
-                           'a_ecrire': bool(modifiees + modifiees_b) or marqueur != stocke, 'marqueur': marqueur}
+                           'a_ecrire': bool(modifiees + modifiees_b) or marqueur != stocke, 'marqueur': marqueur,
+                           'a_trancher': a_trancher}
 
 
-def _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke, avertissements, *, repris=False):
+def _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke, avertissements, *, repris=False,
+                      a_trancher=None):
     """La ligne d'onduleur (de SA famille dans un « les deux ») porte l'onduleur désigné ; la phrase
     dit ce qu'il remplace. Point 2 — la désignation n'a pas changé (``precedent`` = celui-ci) mais la
     ligne ne le porte plus : le vendeur l'a changé à la main, la ligne est gardée et la phrase dite
     UNE fois (``onduleur_main`` du marqueur). Rend ``(1 si une ligne a bougé, changé à la main)``.
-    ``repris`` (lot 22, C3) : l'onduleur est repris de l'original, les phrases le disent."""
+    ``repris`` (lot 22, C3) : l'onduleur est repris de l'original, les phrases le disent. ``a_trancher``
+    (P98-03) : la liste qui reçoit les deux articles d'une ligne gardée."""
     from apps.ventes.domain.etape_composer import _fiche_tarifee
 
     produit = _fiche_tarifee(verrou.company, impose['produit_id'])
@@ -1078,6 +1084,7 @@ def _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke, av
         if not stocke.get('onduleur_main'):
             avertissements.append(_phrase_onduleur(MSG_RESYNC_CHANGE_A_LA_MAIN, repris) % (
                 ligne.designation or '', produit.nom))
+        _noter_a_trancher(a_trancher, 'onduleur', ligne, produit, impose['nombre'])
         return 0, True
     ancien = ligne.designation or ''
     if not _poser_produit(ligne, produit, impose['categorie'], avertissements, nombre=impose['nombre']):
@@ -1086,6 +1093,14 @@ def _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke, av
         avertissements.append(_phrase_onduleur(MSG_RESYNC_CHANGE if precedent and precedent != produit.pk
                                                else MSG_RESYNC_SUIT, repris) % (produit.nom, ancien))
     return 1, False
+
+
+def _noter_a_trancher(a_trancher, element, ligne, produit, nombre):
+    """P98-03 — une ligne du catalogue gardée contre l'article désigné : les deux sont montrés."""
+    if a_trancher is not None and ligne.produit_id is not None:
+        from apps.ventes.domain.choix_article import ecart_article
+
+        a_trancher.append(ecart_article(element, ligne, produit, nombre))
 
 
 def _hybride_de_la_resynchro(verrou, lignes, veut_batterie, scenario, layout, phase):
@@ -1105,7 +1120,8 @@ def _hybride_de_la_resynchro(verrou, lignes, veut_batterie, scenario, layout, ph
                                         phase=phase, role='onduleur_hybride', gamme=gamme_nom(verrou))
 
 
-def _batterie_a_la_resynchro(verrou, brute, scenario, veut_batterie, stocke, avertissements, *, layout, phase):
+def _batterie_a_la_resynchro(verrou, brute, scenario, veut_batterie, stocke, avertissements, *, layout, phase,
+                             a_trancher=None):
     """D-ACAL-164 (A) — la batterie désignée à la resynchronisation, par :func:`batterie_designee_pour_le_devis`
     (la décision de la création), jugée sur l'onduleur qui la portera APRÈS ``reconcilier``
     (:func:`_hybride_de_la_resynchro`, point 5). Chiffrable : la ligne batterie la porte au nombre de
@@ -1131,7 +1147,7 @@ def _batterie_a_la_resynchro(verrou, brute, scenario, veut_batterie, stocke, ave
         if decision['message']:
             avertissements.append(decision['message'])
         n, main = _poser_la_batterie(verrou, impose, batteries, veut_batterie, effectif, precedent, stocke,
-                                     avertissements)
+                                     avertissements, a_trancher=a_trancher)
         return decision, n, main
     if decision is not None and decision['motif'] == 'sans':
         avertissements.append(decision['message'])
@@ -1153,7 +1169,8 @@ def _batterie_a_la_resynchro(verrou, brute, scenario, veut_batterie, stocke, ave
     return decision, 1, False
 
 
-def _poser_la_batterie(verrou, impose, batteries, veut_batterie, scenario, precedent, stocke, avertissements):
+def _poser_la_batterie(verrou, impose, batteries, veut_batterie, scenario, precedent, stocke, avertissements, *,
+                       a_trancher=None):
     from apps.ventes.domain.etape_composer import _fiche_tarifee
     from apps.ventes.domain.lignes import creer_ligne
     from apps.ventes.domain.resynchronisation import _ordre_suivant
@@ -1165,6 +1182,7 @@ def _poser_la_batterie(verrou, impose, batteries, veut_batterie, scenario, prece
     if ligne is not None and precedent == produit.pk and ligne.produit_id != produit.pk:
         if not stocke.get('batterie_main'):  # point 2 — changée à la main depuis : gardée, dit une fois
             avertissements.append(MSG_RESYNC_BATTERIE_A_LA_MAIN % (ligne.designation or '', produit.nom))
+        _noter_a_trancher(a_trancher, 'batterie', ligne, produit, impose['nombre'])
         return 0, True
     if ligne is None:
         if not veut_batterie:

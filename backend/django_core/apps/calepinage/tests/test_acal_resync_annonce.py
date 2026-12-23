@@ -1287,7 +1287,8 @@ class ResyncAnnonceTest(BaseApiCalepinage):
                       'devis suive la désignation, ne la suit pas ; un nouveau devis généré depuis le calepinage '
                       'la suivra.', data['avertissements'])
 
-    def test_a_onduleur_change_a_la_main_garde_et_dit_une_fois(self):
+    def _changer_l_onduleur_du_devis(self):
+        """Devis généré avec le Huawei 5 kW désigné, puis passé au Growatt 8 kW dans l'éditeur."""
         from apps.stock.models import Produit
         from apps.ventes.models import Devis
 
@@ -1300,10 +1301,64 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         growatt = Produit.objects.get(company=self.company, nom='Onduleur réseau Growatt 8kW Monophasé')
         ligne = next(li for li in devis.lignes.all() if str(li.role_devis or '').startswith('onduleur_'))
         type(ligne).objects.filter(pk=ligne.pk).update(produit=growatt, designation=growatt.nom)
-        for _tour, attendue in ((1, True), (2, False)):
-            data, onduleurs, _b = self._resynchroniser()
-            self.assertEqual(onduleurs, [('Onduleur réseau Growatt 8kW Monophasé', 1)])
-            self.assertEqual(any('a été posé à la main' in m for m in data['avertissements']), attendue, data)
+        return devis, growatt
+
+    def _choisir(self, garde):
+        vus = self.api.get(f'{self.base}ecarts-devis/').data
+        choix = self.api.post(f'{self.base}arbitrer-devis/', {'garde': garde, 'jeton': vus['jeton']}, format='json')
+        self.assertEqual(choix.status_code, 200, choix.data)
+
+    def test_a_onduleur_change_a_la_main_la_mise_a_jour_demande_lequel_garder(self):
+        """P98-03 — le devis ne garde plus son onduleur en silence : 409, les deux articles, rien d'écrit."""
+        import json
+        import pathlib
+
+        from apps.ventes.selectors_calepinage import calepinage_du_devis
+
+        devis, growatt = self._changer_l_onduleur_du_devis()
+        avant = self._etat_ecrit()
+        contrat = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                              / 'calepinage_apercu_resync.json').read_text(encoding='utf-8'))
+        for _tour in (1, 2):  # demandé à chaque clic, jamais une seule fois
+            refus = self.api.post(f'{self.base}sync-devis/', {}, format='json')
+            self.assertEqual(refus.status_code, 409, refus.data)
+            self.assertEqual(set(refus.data), set(contrat['reponse_409_choix_article']))
+            self.assertEqual(refus.data['code'], 'choix_article')
+            ecart, = refus.data['ecarts']
+            self.assertEqual(
+                (ecart['element'], ecart['devis']['designation'], ecart['devis']['puissance_kw'],
+                 ecart['calepinage']['designation'], ecart['calepinage']['puissance_kw']),
+                ('onduleur', growatt.nom, 8.0, 'Onduleur réseau Huawei 5kW Monophasé', 5.0))
+            self.assertEqual(refus.data['detail'],
+                             "Le devis porte l'onduleur « Onduleur réseau Growatt 8kW Monophasé » ; le calepinage "
+                             'porte « Onduleur réseau Huawei 5kW Monophasé ». Choisissez ce que vous gardez, le devis '
+                             'ou le calepinage, puis relancez la mise à jour.')
+        self.assertEqual(self._etat_ecrit(), avant)
+        annonce = self._apercu_resync().data
+        self.assertEqual(annonce['refus_confirmation'],
+                         {'code': 'choix_article', 'detail': refus.data['detail'], 'bloquants': [],
+                          'derogation_possible': False, 'ecarts': refus.data['ecarts']})
+        self.assertEqual(set(annonce), set(contrat['exemple_choix_article']))
+        devis.refresh_from_db()
+        lie = calepinage_du_devis(devis)
+        self.assertEqual((lie['a_jour'], lie['articles']), (False, refus.data['ecarts']))
+
+    def test_a_choix_garder_le_calepinage_pose_son_onduleur(self):
+        self._changer_l_onduleur_du_devis()
+        self._choisir('calepinage')
+        _data, onduleurs, _b = self._resynchroniser()
+        self.assertEqual(onduleurs, [('Onduleur réseau Huawei 5kW Monophasé', 1)])
+
+    def test_a_choix_garder_le_devis_garde_son_onduleur_sans_plus_d_ecart(self):
+        from apps.ventes.selectors_calepinage import calepinage_du_devis
+
+        devis, growatt = self._changer_l_onduleur_du_devis()
+        self._choisir('devis')
+        data, onduleurs, _b = self._resynchroniser()
+        self.assertEqual(onduleurs, [(growatt.nom, 1)])
+        self.assertNotIn('articles_a_trancher', data)
+        devis.refresh_from_db()
+        self.assertEqual(calepinage_du_devis(devis)['articles'], [])
 
     def test_round_4_la_phrase_des_20_degres_est_la_meme_a_l_apercu_et_a_la_generation(self):
         from apps.ventes.domain.geometrie import SUPPOSITION_INCLINAISON_TOIT_PLAT
@@ -1890,73 +1945,3 @@ class ApercuBrouillonLibreSansBaseTest(SimpleTestCase):
         self.assertTrue(lit_les_devis(compte(COMMERCIAL_PERMISSIONS)))
         self.assertTrue(lit_les_devis(compte(DIRECTEUR_PERMISSIONS)))
         self.assertFalse(lit_les_devis(None))
-
-
-class ApercuResyncSansBaseTest(SimpleTestCase):
-    """ACAL1320 — sans base : le caviardage D-ACAL-106 de l'aperçu de resynchronisation."""
-
-    def test_caviardage_retire_reference_montants_et_totaux_garde_la_pose(self):
-        import json
-        import pathlib
-
-        from apps.calepinage.services.devis_resync_apercu import _caviarder
-
-        contrat = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
-                              / 'calepinage_apercu_resync.json').read_text(encoding='utf-8'))
-        complet = contrat['exemple']
-        cache = _caviarder(complet)
-        self.assertEqual(set(cache), set(complet))
-        self.assertEqual((cache['reference'], cache['totaux']), (None, None))
-        self.assertEqual(cache['statut'], complet['statut'])  # le vendeur doit savoir qu'il corrige un envoyé
-        for ligne, origine in zip(cache['changements'], complet['changements']):
-            self.assertEqual(set(ligne), set(origine))
-            self.assertEqual((ligne['designation_apres'], ligne['quantite_apres']),
-                             (origine['designation_apres'], origine['quantite_apres']))
-            self.assertEqual({ligne[c] for c in ligne if c.startswith(('prix_', 'total_'))}, {None})
-        # La forme caviardée est celle que le contrat publie pour ce cas.
-        attendu = contrat['exemple_sans_lecture_devis']
-        self.assertEqual(set(cache), set(attendu))
-        self.assertEqual(set(cache['changements'][0]), set(attendu['changements'][0]))
-        self.assertIsNot(cache, complet)
-        # Lot 69 — l'annonce de la version 2 : même règle de droit que le serveur, sans référence ni identifiant.
-        from types import SimpleNamespace
-
-        from apps.calepinage.services.devis import annonce_de_version
-        devis = SimpleNamespace(pk=1, reference='DEV-202611-0001')
-        self.assertEqual(annonce_de_version(devis, 2, False, 'la mise à jour'), attendu['version_creee'])
-        self.assertEqual(annonce_de_version(devis, 2, True, 'la mise à jour'), complet['version_creee'])
-        self.assertEqual(complet['reference'], 'DEV-202611-0001')  # l'entrée n'est pas modifiée
-        # Revue du 26/11 (D-ACAL-165) — l'avertissement au montant de vente (vraie fonction de ventes).
-        from apps.ventes.domain.lignes import avertissement_forfait_verrouille
-        chiffre = dict(complet, avertissements=[avertissement_forfait_verrouille('Pose', 14, '4 200,00')])
-        self.assertNotIn('MAD', ' '.join(_caviarder(chiffre)['avertissements']))
-
-
-class ResynchroniserUnDevisFigeTest(SimpleTestCase):
-    """P95-09 — un devis accepté ne se resynchronise pas : la liste le dit et renvoie à « Réviser », sans bouton."""
-
-    def _lignes(self, **etat):
-        from types import SimpleNamespace
-
-        from apps.calepinage.services import pret_a_envoyer as liste
-        devis = SimpleNamespace(pk=41, **etat)
-        lu = {'regles_a_jour': True, 'servie': False, 'signe': False, 'cree_apres_le_niveau': False,
-              'motif': 'puissances différentes'}
-        ventes = 'apps.ventes.selectors_calepinage.'
-        calepinage = SimpleNamespace(devis=devis, company=object(), lead_id=3)
-        with mock.patch('apps.calepinage.serializers.peremption_du_calepinage', return_value={'layout_stale': True}), \
-                mock.patch(ventes + 'refus_kwh_declare_du_devis', return_value=None), \
-                mock.patch.object(liste, '_pompage', return_value=False), \
-                mock.patch(ventes + 'production_annoncee_du_devis', return_value=lu):
-            return liste._devis_lie(calepinage)[0], liste.controle_un_seul_chiffre(calepinage)
-
-    def test_devis_accepte_informe_et_renvoie_a_reviser(self):
-        for ligne in self._lignes(statut='accepte', is_active=True, get_statut_display=lambda: 'Accepté'):
-            self.assertEqual(ligne['etat'], 'info', ligne)
-            self.assertIn('Devis accepté : ', ligne['valeur_texte'])
-            self.assertIn('révisez-le (nouvelle version)', ligne['valeur_texte'])
-            self.assertEqual(ligne['geste'], 'Réviser le devis (nouvelle version)')
-
-    def test_brouillon_garde_resynchroniser(self):
-        for ligne in self._lignes(statut='brouillon', is_active=True):
-            self.assertEqual((ligne['etat'], ligne['geste']), ('a_regler', 'Resynchroniser le devis'))

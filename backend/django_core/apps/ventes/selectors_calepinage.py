@@ -221,6 +221,7 @@ def calepinage_du_devis(devis, company=None):
     """
     from apps.calepinage.selectors import calepinage_du_devis as _lire
     from apps.calepinage.selectors import reference_calepinage
+    from .domain.choix_article import articles_en_ecart
 
     if devis is None:
         return None
@@ -242,6 +243,7 @@ def calepinage_du_devis(devis, company=None):
         'ecart': _ecart_en_mots(devis, calepinage, pose, a_jour),
         # Rejeu 23 — devis sorti du brouillon : la pose de l'atelier diffère et pourquoi elle n'a pas été reprise.
         'non_reprise': _non_reprise(devis, calepinage) if a_jour is False and devis.statut != 'brouillon' else None,
+        'articles': articles_en_ecart(devis, calepinage) if a_jour is False else [],  # P98-03 : devis / calepinage
     }
 
 

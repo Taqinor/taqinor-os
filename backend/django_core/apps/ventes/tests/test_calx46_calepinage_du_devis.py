@@ -76,10 +76,11 @@ class ContratCalepinageDuDevisTest(SimpleTestCase):
 
     def test_les_quatre_etats_existent_et_partagent_la_meme_forme(self):
         doc = document()
-        attendues = {'id', 'titre', 'reference', 'layout_hash', 'a_jour', 'ecart', 'non_reprise'}
+        attendues = {'id', 'titre', 'reference', 'layout_hash', 'a_jour', 'ecart', 'non_reprise', 'articles'}
         for variante, a_jour in (('exemple', True),
                                  ('exemple_a_rejouer', False),
                                  ('exemple_inconnu', None),
+                                 ('exemple_articles', False),
                                  ('exemple_non_repris', False)):
             self.assertIn(variante, doc, variante)
             bloc = doc[variante]['calepinage']

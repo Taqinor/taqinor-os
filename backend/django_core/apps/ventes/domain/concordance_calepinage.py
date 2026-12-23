@@ -13,7 +13,7 @@ ECART_PRODUCTION_DEVIS = "La production annoncée par ce devis n'est pas celle d
 def ecart_de_chiffres(devis, calepinage):
     """P94-01 — la phrase de ce qui diffère entre un BROUILLON et son calepinage à pose égale, ``None`` quand tout
     concorde ou que rien n'est mesurable. Un devis sorti du brouillon garde le verdict d'avant : son client a reçu
-    ses chiffres. Lecture seule, aucune requête."""
+    ses chiffres. Lecture seule ; les lignes ne sont lues que si le calepinage désigne un article."""
     if getattr(devis, 'statut', None) != 'brouillon':
         return None
     from apps.ventes.selectors_calepinage import surfaces_chiffrees_du_devis
@@ -27,7 +27,12 @@ def ecart_de_chiffres(devis, calepinage):
         chiffres = sum(int(p.get('modules') or 0) for p in pans if p.get('cle') in selection)
         if poses != chiffres:
             return ECART_PARTIEL % (chiffres, poses)
-    return None if _production_concorde(devis, calepinage) is not False else ECART_PRODUCTION_DEVIS
+    if _production_concorde(devis, calepinage) is False:
+        return ECART_PRODUCTION_DEVIS
+    # P98-03 — en dernier : mêmes panneaux, même production, mais pas le même onduleur ou la même batterie.
+    from .choix_article import articles_en_ecart, phrase_des_articles
+
+    return phrase_des_articles(articles_en_ecart(devis, calepinage))
 
 
 def _production_concorde(devis, calepinage):

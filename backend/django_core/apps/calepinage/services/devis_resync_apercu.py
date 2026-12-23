@@ -94,4 +94,10 @@ def apercu_resynchronisation(calepinage, *, user=None, devis_id=None, surfaces_c
         logger.exception('apercu-resync : verdict électrique illisible, refus_confirmation à null (calepinage %s)',
                          getattr(calepinage, 'pk', None))
         reponse['refus_confirmation'] = None
+    # P98-03 — l'autre refus de la confirmation : le devis et le calepinage ne portent pas le même article.
+    articles = reponse.pop('articles_a_trancher', None)
+    if articles and reponse['refus_confirmation'] is None:
+        from apps.ventes.services import refus_choix_article
+
+        reponse['refus_confirmation'] = refus_choix_article(articles)
     return reponse if lit_les_devis else _caviarder(reponse)

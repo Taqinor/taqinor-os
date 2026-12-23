@@ -106,7 +106,8 @@ def jeton_de_resynchronisation(devis, layout, designations=None):
 
 def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
     """Ce que ``sync_devis_from_layout(devis, layout, user, designations=…)`` CHANGERAIT, sans rien
-    écrire (forme : ``apps/calepinage/contract_samples/calepinage_apercu_resync.json``).
+    écrire (forme : ``apps/calepinage/contract_samples/calepinage_apercu_resync.json``). ``articles_a_trancher``
+    (P98-03) est INTERNE : le pont du calepinage en fait le refus annoncé, il ne sert pas la clé.
 
     Raises:
         SyncLayoutError: le refus de la resynchronisation réelle (statut, document), TEL QUEL — le
@@ -117,6 +118,7 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
 
     from apps.ventes.models import Devis
 
+    from .choix_article import articles_a_trancher
     from .modifiabilite import apercu_conception_franchi
     from .resynchronisation import (MESSAGE_PRODUCTION_A_REPRENDRE, MESSAGE_REGLES_A_RELEVER, brouillon_a_relever,
                                     brouillon_production_a_reprendre, sync_devis_from_layout)
@@ -132,6 +134,7 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
         with apercu_conception_franchi(devis), transaction.atomic():
             frais = Devis.objects.get(pk=devis.pk)  # jamais l'instance de l'appelant : elle serait recalée
             jeu['resultat'] = dict(sync_devis_from_layout(frais, layout, user, designations=designations) or {})
+            jeu['articles'] = articles_a_trancher(frais, jeu['resultat'])
             jeu['apres'] = _photo(Devis.objects.get(pk=devis.pk))
             # Critique M (B1) — ACAL1709 : sans ligne changée, le geste réel (``resynchroniser_conception``)
             # RELÈVE encore un brouillon resté sous le niveau 15 et refait ses études. L'aperçu le dit
@@ -162,4 +165,5 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
         'panneaux': resultat.get('panneaux'), 'kwc': resultat.get('kwc'),
         'scenario': resultat.get('scenario'), 'batterie': resultat.get('batterie'),
         'jeton': jeton,
+        'articles_a_trancher': jeu['articles'],
     }

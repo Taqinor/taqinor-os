@@ -16,6 +16,8 @@ Run :
 from decimal import Decimal
 from unittest import mock
 
+from django.test import SimpleTestCase
+
 from apps.calepinage.models import Calepinage
 from apps.crm.models import Client, Lead
 from apps.ventes.models import Devis, LigneDevis
@@ -341,3 +343,73 @@ class SyncDevisEnvoyeCreeUneVersionTest(SyncDevisTest):
     test_devis_envoye_rend_409_revision_possible_vrai = None
     test_devis_accepte_rend_409_revision_possible_faux = None
     test_sans_devis_lie_le_refus_nomme_le_geste = None
+
+
+class ApercuResyncSansBaseTest(SimpleTestCase):
+    """ACAL1320 — sans base : le caviardage D-ACAL-106 de l'aperçu de resynchronisation."""
+
+    def test_caviardage_retire_reference_montants_et_totaux_garde_la_pose(self):
+        import json
+        import pathlib
+
+        from apps.calepinage.services.devis_resync_apercu import _caviarder
+
+        contrat = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                              / 'calepinage_apercu_resync.json').read_text(encoding='utf-8'))
+        complet = contrat['exemple']
+        cache = _caviarder(complet)
+        self.assertEqual(set(cache), set(complet))
+        self.assertEqual((cache['reference'], cache['totaux']), (None, None))
+        self.assertEqual(cache['statut'], complet['statut'])  # le vendeur doit savoir qu'il corrige un envoyé
+        for ligne, origine in zip(cache['changements'], complet['changements']):
+            self.assertEqual(set(ligne), set(origine))
+            self.assertEqual((ligne['designation_apres'], ligne['quantite_apres']),
+                             (origine['designation_apres'], origine['quantite_apres']))
+            self.assertEqual({ligne[c] for c in ligne if c.startswith(('prix_', 'total_'))}, {None})
+        # La forme caviardée est celle que le contrat publie pour ce cas.
+        attendu = contrat['exemple_sans_lecture_devis']
+        self.assertEqual(set(cache), set(attendu))
+        self.assertEqual(set(cache['changements'][0]), set(attendu['changements'][0]))
+        self.assertIsNot(cache, complet)
+        # Lot 69 — l'annonce de la version 2 : même règle de droit que le serveur, sans référence ni identifiant.
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.devis import annonce_de_version
+        devis = SimpleNamespace(pk=1, reference='DEV-202611-0001')
+        self.assertEqual(annonce_de_version(devis, 2, False, 'la mise à jour'), attendu['version_creee'])
+        self.assertEqual(annonce_de_version(devis, 2, True, 'la mise à jour'), complet['version_creee'])
+        self.assertEqual(complet['reference'], 'DEV-202611-0001')  # l'entrée n'est pas modifiée
+        # Revue du 26/11 (D-ACAL-165) — l'avertissement au montant de vente (vraie fonction de ventes).
+        from apps.ventes.domain.lignes import avertissement_forfait_verrouille
+        chiffre = dict(complet, avertissements=[avertissement_forfait_verrouille('Pose', 14, '4 200,00')])
+        self.assertNotIn('MAD', ' '.join(_caviarder(chiffre)['avertissements']))
+
+
+class ResynchroniserUnDevisFigeTest(SimpleTestCase):
+    """P95-09 — un devis accepté ne se resynchronise pas : la liste le dit et renvoie à « Réviser », sans bouton."""
+
+    def _lignes(self, **etat):
+        from types import SimpleNamespace
+
+        from apps.calepinage.services import pret_a_envoyer as liste
+        devis = SimpleNamespace(pk=41, **etat)
+        lu = {'regles_a_jour': True, 'servie': False, 'signe': False, 'cree_apres_le_niveau': False,
+              'motif': 'puissances différentes'}
+        ventes = 'apps.ventes.selectors_calepinage.'
+        calepinage = SimpleNamespace(devis=devis, company=object(), lead_id=3)
+        with mock.patch('apps.calepinage.serializers.peremption_du_calepinage', return_value={'layout_stale': True}), \
+                mock.patch(ventes + 'refus_kwh_declare_du_devis', return_value=None), \
+                mock.patch.object(liste, '_pompage', return_value=False), \
+                mock.patch(ventes + 'production_annoncee_du_devis', return_value=lu):
+            return liste._devis_lie(calepinage)[0], liste.controle_un_seul_chiffre(calepinage)
+
+    def test_devis_accepte_informe_et_renvoie_a_reviser(self):
+        for ligne in self._lignes(statut='accepte', is_active=True, get_statut_display=lambda: 'Accepté'):
+            self.assertEqual(ligne['etat'], 'info', ligne)
+            self.assertIn('Devis accepté : ', ligne['valeur_texte'])
+            self.assertIn('révisez-le (nouvelle version)', ligne['valeur_texte'])
+            self.assertEqual(ligne['geste'], 'Réviser le devis (nouvelle version)')
+
+    def test_brouillon_garde_resynchroniser(self):
+        for ligne in self._lignes(statut='brouillon', is_active=True):
+            self.assertEqual((ligne['etat'], ligne['geste']), ('a_regler', 'Resynchroniser le devis'))
