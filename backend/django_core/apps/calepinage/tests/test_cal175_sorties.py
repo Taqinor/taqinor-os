@@ -193,6 +193,16 @@ class DisponibiliteTest(SimpleTestCase):
         self.assertIn('parcelle', masse['motif_indisponible'])
         self.assertTrue(toiture['disponible'])
 
+    def test_champ_au_sol_seul_aucun_plan_de_toiture_le_mixte_le_garde(self):
+        champ = {'id': 'champ-1', 'kind': 'sol', 'label': 'Champ au sol 1', 'moduleWc': 550, 'engine': {'modules': 176}}
+        sol = {s['code']: s['libelle'] for s in inventaire_des_sorties(
+            FauxCalepinage(roof_layout={'zones': [], 'poseSurfaces': [champ]}))['sorties']}
+        self.assertNotIn('plan_toiture_pdf', sol)
+        self.assertNotIn('toiture', sol['image_3d'] + sol['plan_masse_pdf'])
+        mixte = [s['code'] for s in inventaire_des_sorties(
+            FauxCalepinage(roof_layout=dict(LAYOUT, poseSurfaces=[champ])))['sorties']]
+        self.assertIn('plan_toiture_pdf', mixte)
+
     def test_sans_resultat_la_note_de_calcul_tombe_seule(self):
         reponse = inventaire_des_sorties(FauxCalepinage(resultat=None))
         note = [s for s in reponse['sorties']

@@ -56,6 +56,7 @@ from __future__ import annotations
 import json
 import logging
 
+from .mesures import sans_pan_de_toit
 from .valeurs import motif_du_refus
 
 logger = logging.getLogger(__name__)
@@ -225,6 +226,8 @@ def _rendre_pieces(calepinage, *, company=None, rendus=None, spec=SPEC_PIECES):
         rendus = _rendus(calepinage, company) if spec is SPEC_PIECES else {}
     pieces, signalements = [], []
     for code, libelle, obligatoire in spec:
+        if code == 'plan_toiture' and sans_pan_de_toit(getattr(calepinage, 'roof_layout', None)):
+            continue  # aucun pan de toit : la pièce est sans objet, ni jointe ni signalée
         rendu = rendus.get(code)
         if rendu is None:
             if obligatoire:
