@@ -622,6 +622,37 @@ class LaLectureMontreCeQueLaSimulationACalcule(SimpleTestCase):
         self.assertNotIn('W1', [c['repere'] for c in self._servi(
             aujourd_hui=_jour_de_coupure(-1))['cables']])
 
+    def test_p95_13_la_planche_porte_la_longueur_que_l_ecran_montre(self):
+        """Longueur DC saisie (28 m), simulation servie d'avant la coupure : l'écran dit « non tracé »,
+        la planche ne porte aucun métré. À partir de la coupure, 28 m partout (deux entrées, quatre conducteurs : 112,0 m)."""
+        import dataclasses
+        from unittest import mock
+
+        from apps.calepinage.services import sld
+        from apps.calepinage.services.troncons import noyau_des_longueurs_servies
+        from core.electrique.schema import lignes_tableau
+
+        base = _conception()
+        saisie = dataclasses.replace(base, entree=dataclasses.replace(base.entree, dc_m=28.0, ac_m=0.0))
+        services = 'apps.calepinage.services.'
+        for decalage, longueur, imprimee in ((-1, 0.0, 'non calculée'), (0, 28.0, '112,0 m')):
+            with self.subTest(decalage=decalage):
+                jour = _jour_longueurs_saisies(decalage)
+                pivot = _Pivot(LAYOUT, {'simulation': {'hash_entree': 'h'}})
+                with mock.patch(services + 'electrique.parametres_societe', return_value=REGLAGES_FR), \
+                        mock.patch(services + 'simulation.empreinte_simulation', return_value='h'), \
+                        mock.patch(services + 'electrique._simulation_servie',
+                                   return_value=({}, False, '', '%sT12:00:00Z' % jour.isoformat())):
+                    noyau = noyau_des_longueurs_servies(
+                        pivot, (saisie, MATERIEL_INJECTE, {}, LAYOUT), NORME_FR)
+                self.assertEqual(noyau['entree'].dc_m, longueur)
+                ecran = _cables(LAYOUT, {}, jour, saisie)['longueurs']['dc']
+                self.assertEqual((ecran or {}).get('valeur_m') or 0.0, longueur)
+                resultat, _gabarit = sld.resultat_et_gabarit_decides(
+                    saisie, {}, NORME_FR, reglages={}, noyau=noyau)
+                w1 = next(ligne for ligne in lignes_tableau(resultat) if ligne[0] == 'W1')
+                self.assertEqual(w1[3], imprimee)
+
     def test_la_date_est_celle_du_fuseau_du_projet(self):
         import datetime
         from types import SimpleNamespace

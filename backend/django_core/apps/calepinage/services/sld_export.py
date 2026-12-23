@@ -187,6 +187,7 @@ def _dessin_et_tableau(calepinage):
         edition_sld, gabarit_de_schema,
         rendu_du_schema, resultat_et_gabarit_decides,
     )
+    from .troncons import noyau_des_longueurs_servies
 
     lecture = conception_du_calepinage(calepinage)
     conception, _materiel, donnees, _document = lecture
@@ -199,7 +200,8 @@ def _dessin_et_tableau(calepinage):
     resultat, gabarit = resultat_et_gabarit_decides(
         conception, donnees, norme, gabarit=gabarit_de_schema(norme),
         # REP-sld-export — les MÊMES réglages société que le SVG (sld.py).
-        reglages=_reglages_electrique_societe(calepinage))
+        reglages=_reglages_electrique_societe(calepinage),
+        noyau=noyau_des_longueurs_servies(calepinage, lecture, norme))
     entree = getattr(conception, 'entree', None)
     branches = branches_onduleur_de_la_conception(conception)
     dessin = rendu_du_schema(
