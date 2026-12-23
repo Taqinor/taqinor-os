@@ -1799,3 +1799,22 @@
 @media (min-width: 640px) and (max-width: 899px) {
   .cal-coque .cal-barre-projet .cal-etat-modifie { white-space: normal; max-width: 7rem; line-height: 1.2; }
 }
+
+/* TEL-390 — Résultats sur téléphone, « Mois par mois » : le titre était écrasé sur trois lignes et la légende poussait la bascule
+   « Année / Journée type » hors de l'écran (bord droit à 520 px sur 390). Titre sur sa ligne, puis légende et bascule à la
+   ligne ; le repère haut de l'axe (« 1 500 »), rogné par la zone qui défile, retrouve sa place. */
+@media (max-width: 639px) {
+  .cal-res-carte-mois .cal-res-entete { flex-wrap: wrap; }
+  .cal-res-carte-mois .cal-res-titre { flex: 1 0 100%; }
+  .cal-res-legende[data-testid='cal-res-mois-choisi'] { flex-wrap: wrap; height: auto; min-height: 30px; row-gap: 4px; padding-block: 6px; }
+  .cal-res-defile { padding-top: 10px; }
+}
+
+/* TEL-390 — Résultats sur téléphone, « Du soleil au réseau » : la piste d'un poste touchait le nom du poste SUIVANT, et un poste
+   « non compté » avait sa cause écrasée dans la colonne de 58 px, son « — » seul une ligne plus bas. Nom et pourcentage
+   sur la première ligne, piste ou cause sur toute la largeur en dessous, et un blanc entre deux postes. */
+@media (max-width: 639px) {
+  .cal-res-poste { row-gap: 4px; padding-block: 8px; }
+  .cal-res-poste > .cal-res-sourdine { grid-column: 1 / -1; grid-row: 2; }
+  .cal-res-poste > .cal-res-poste-pct { grid-column: 2; grid-row: 1; }
+}
