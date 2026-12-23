@@ -1079,8 +1079,8 @@ class InventaireDesEchantillonsTest(unittest.TestCase):
         # ACAL620 — une ligne par chaîne ; null jamais 0, cause nommée.
         donnees = _charger('calepinage_evaluation_electrique.json')
         cles = sorted([
-            'chaine', 'pan', 'mppt', 'nombre_modules', 'source',
-            'voc_froid_v', 'voc_froid_limite_v', 'voc_froid_conforme',
+            'chaine', 'chaine_affichee', 'pan', 'mppt', 'nombre_modules',
+            'source', 'voc_froid_v', 'voc_froid_limite_v', 'voc_froid_conforme',
             'temperature_froide_c', 'vmp_chaud_v', 'temperature_chaude_c',
             'demarrage_v', 'demarrage_source', 'vmp_chaud_conforme', 'isc_a',
             'temperature_source', 'indetermine'])

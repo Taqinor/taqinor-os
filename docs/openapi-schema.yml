@@ -8417,7 +8417,7 @@ query_params:
   get /api/django/calepinage/calepinages/{id}/pente-terrain/: surface
   get /api/django/calepinage/calepinages/{id}/pret-a-envoyer/: etape
   get /api/django/calepinage/calepinages/{id}/publier-devis/apercu/: creer_autre_devis rattacher_devis
-  get /api/django/calepinage/calepinages/{id}/rapport-etude.pdf/: langue
+  get /api/django/calepinage/calepinages/{id}/rapport-etude.pdf/: langue regenerer
   get /api/django/calepinage/calepinages/{id}/rapport-ombrage.pdf/: langue
   get /api/django/calepinage/calepinages/{id}/resultat/: variante
   get /api/django/calepinage/calepinages/{id}/resume/: variante
@@ -9279,7 +9279,7 @@ query_params:
   get /api/v1/calepinage/calepinages/{id}/pente-terrain/: surface
   get /api/v1/calepinage/calepinages/{id}/pret-a-envoyer/: etape
   get /api/v1/calepinage/calepinages/{id}/publier-devis/apercu/: creer_autre_devis rattacher_devis
-  get /api/v1/calepinage/calepinages/{id}/rapport-etude.pdf/: langue
+  get /api/v1/calepinage/calepinages/{id}/rapport-etude.pdf/: langue regenerer
   get /api/v1/calepinage/calepinages/{id}/rapport-ombrage.pdf/: langue
   get /api/v1/calepinage/calepinages/{id}/resultat/: variante
   get /api/v1/calepinage/calepinages/{id}/resume/: variante

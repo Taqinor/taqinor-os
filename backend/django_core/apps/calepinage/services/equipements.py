@@ -621,6 +621,15 @@ def panneaux_pour_la_meme_puissance(kwc, watt):
     return regle(kwc, watt)
 
 
+def postes_prix_a_renseigner(message):
+    """Lot 73 (P87-1) — les postes sans prix que nomme un refus du devis (``apps.ventes.services.
+    postes_prix_a_renseigner``), passés par ce module déjà importateur de ventes : aucun importateur de
+    plus (cliquet ``test_imports_croises_ventes``)."""
+    from apps.ventes.services import postes_prix_a_renseigner as postes
+
+    return postes(message)
+
+
 def motif_depart_hors_panneau_par_defaut(calepinage, watt_depart, nom_depart=None):
     """D-ACAL-169 (rejeu 2) — la phrase du devis automatique qui dit pourquoi le pan neuf ne part pas du panneau
     par défaut (``apps.ventes.services.motif_depart_hors_panneau_par_defaut``), passée par ce module déjà

@@ -301,10 +301,20 @@ class DxfPlanNumeroPanChaineTest(unittest.TestCase):
                         'onduleur': 1, 'mppt': 1, 'source': 'automatique'}]
         attributs = self._inserts(
             exporter_dxf(self._objet(), affectation=affectation))
-        # PAN = le nom imprimé sur le plan, jamais l'identifiant interne.
+        # PAN = le nom imprimé sur le plan, jamais l'identifiant interne ;
+        # CHAINE = le numéro affiché (D-ACAL-315 : la seule chaîne est la 1).
         self.assertEqual(
             sorted((a['N'], a['PAN'], a['CHAINE']) for a in attributs),
-            [('7', 'Pan Sud', '2'), ('9', 'Pan Sud', '')])
+            [('7', 'Pan Sud', '1'), ('9', 'Pan Sud', '')])
+
+    def test_les_chaines_du_dxf_sont_numerotees_sans_trou(self):
+        # D-ACAL-315 — identifiants 2 et 5 : écrits 1 et 2, comme à l'écran.
+        affectation = [{'module': 'area-1#7', 'chaine': 5},
+                       {'module': 'area-1#9', 'chaine': 2}]
+        attributs = self._inserts(
+            exporter_dxf(self._objet(), affectation=affectation))
+        self.assertEqual(sorted((a['N'], a['CHAINE']) for a in attributs),
+                         [('7', '2'), ('9', '1')])
 
     def test_un_module_sans_emprise_porte_aussi_sa_chaine(self):
         # L66R-G1-01 — la carte promet « avec sa chaîne » dès que
@@ -317,7 +327,7 @@ class DxfPlanNumeroPanChaineTest(unittest.TestCase):
             octets = exporter_dxf(self._objet(), affectation=affectation)
         textes = sorted(e.dxf.text for e in relire_dxf(octets).modelspace()
                         if e.dxftype() == 'TEXT' and e.dxf.layer == 'NUMEROS')
-        self.assertEqual(textes, ['N7 Pan Sud C2', 'N9 Pan Sud'])
+        self.assertEqual(textes, ['N7 Pan Sud C1', 'N9 Pan Sud'])
 
     def test_un_module_sans_emprise_est_aussi_un_bloc_module_pose(self):
         # Lot 69 (ACAL1721, DXF de la recette : textes NUMEROS, aucun bloc) —
@@ -330,7 +340,7 @@ class DxfPlanNumeroPanChaineTest(unittest.TestCase):
         self.assertEqual(
             sorted((a['N'], a['PAN'], a['CHAINE'])
                    for a in self._inserts(octets)),
-            [('7', 'Pan Sud', '2'), ('9', 'Pan Sud', '')])
+            [('7', 'Pan Sud', '1'), ('9', 'Pan Sud', '')])
         document = relire_dxf(octets)
         noms = {e.dxf.name for e in document.modelspace()
                 if e.dxftype() == 'INSERT' and e.dxf.layer == 'NUMEROS'}
@@ -397,7 +407,7 @@ class DxfPlanNumeroPanChaineTest(unittest.TestCase):
         self.assertEqual(reponse.status_code, 200)
         attributs = self._inserts(reponse.content)
         self.assertEqual(sorted((a['N'], a['CHAINE']) for a in attributs),
-                         [('7', '3'), ('9', '')])
+                         [('7', '1'), ('9', '')])
 
 
 if __name__ == '__main__':  # pragma: no cover

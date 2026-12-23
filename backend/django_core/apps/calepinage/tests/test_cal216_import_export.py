@@ -36,6 +36,11 @@ _SCHEMA = (Path(__file__).resolve().parents[1] / 'contract_samples'
 with open(_SCHEMA, encoding='utf-8') as _fichier:
     _DOCUMENT_VALIDE = json.load(_fichier)['exemple']
 
+#: Le même document une fois RANGÉ : le premier pan est en taille automatique, son besoin ne s'enregistre pas
+#: (D-ACAL-318) ; celui du second, choisi à la main, reste.
+_DOCUMENT_RANGE = copy.deepcopy(_DOCUMENT_VALIDE)
+del _DOCUMENT_RANGE['zones'][0]['neededPanels']
+
 
 class ExportLayoutTest(TestCase):
     def setUp(self):
@@ -51,11 +56,11 @@ class ExportLayoutTest(TestCase):
         self.assertIsNone(resultat['roof_layout'])
         self.assertEqual(resultat['schema_version'], VERSION_SCHEMA)
 
-    def test_avec_document_rend_le_document_tel_quel(self):
+    def test_avec_document_rend_le_document_range(self):
         importer_layout(self.calepinage, _DOCUMENT_VALIDE)
         self.calepinage.refresh_from_db()
         resultat = exporter_layout(self.calepinage)
-        self.assertEqual(resultat['roof_layout'], _DOCUMENT_VALIDE)
+        self.assertEqual(resultat['roof_layout'], _DOCUMENT_RANGE)
         self.assertTrue(resultat['layout_hash'])
 
 
@@ -129,7 +134,7 @@ class ImporterLayoutTest(TestCase):
                     'porteeEntrePieds'):
             self.assertNotIn(cle, _DOCUMENT_VALIDE['zones'][0])
         self.assertEqual(self._hash_importe(_DOCUMENT_VALIDE),
-                         layout_hash(_DOCUMENT_VALIDE))
+                         layout_hash(_DOCUMENT_RANGE))
 
     def test_pente_hors_bornes_refusee_en_clair_a_l_import(self):
         """Lot 50 (rejeu 18) — mutant : retirer la borne de ``_controles_croises`` ⇒ import accepté, rouge."""
@@ -196,7 +201,7 @@ class ImporterLayoutTest(TestCase):
         volatile : l'empreinte « document » est celle du fichier."""
         from apps.calepinage.services.layout import empreinte_document
 
-        ancien = copy.deepcopy(_DOCUMENT_VALIDE)
+        ancien = copy.deepcopy(_DOCUMENT_RANGE)
         pan = ancien['zones'][0]
         poses = [p['n'] for p in pan['geometry']['panels']]
         depense = copy.deepcopy(ancien)

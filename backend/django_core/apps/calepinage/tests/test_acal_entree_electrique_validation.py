@@ -254,14 +254,16 @@ class AffectationManuelleEcrite(BaseValidation):
 
     def test_chaine_99_mppt_99_onduleur_9_refusee_et_rien_n_est_stocke(self):
         """Lot 50 (rejeu 18) — l'onduleur désigné est UN onduleur à 2 entrées MPPT : onduleur 9 et entrée 99
-        sont refusés à l'écriture, chaque refus sous SON champ et disant ce qui existe ; rien n'est stocké."""
+        sont refusés à l'écriture, chaque refus sous SON champ et disant ce qui existe ; rien n'est stocké.
+        D-ACAL-315 : la phrase cite le numéro AFFICHÉ (rang sans trou) : la chaîne 99, posée à côté d'une
+        chaîne automatique, est la « Chaîne 2 » de l'écran."""
         avant = dict(self.calepinage.resultat[CLE_ENTREE])
         reponse = self.api.post(url_entree(self.calepinage.pk), {
             'affectation_manuelle': [self._ligne(chaine=99, mppt=99, onduleur=9)]}, format='json')
         self.assertEqual(reponse.status_code, 400, reponse.data)
-        self.assertEqual(reponse.data['onduleur'], "Chaîne 99 : l'onduleur 9 n'existe pas, le matériel désigné "
+        self.assertEqual(reponse.data['onduleur'], "Chaîne 2 : l'onduleur 9 n'existe pas, le matériel désigné "
                                                    "n'en compte qu'un : choisissez 1.")
-        self.assertEqual(reponse.data['mppt'], "Chaîne 99 : chaque onduleur n'a que 2 entrées MPPT : "
+        self.assertEqual(reponse.data['mppt'], "Chaîne 2 : chaque onduleur n'a que 2 entrées MPPT : "
                                                "choisissez 1 ou 2.")
         self.calepinage.refresh_from_db()
         self.assertEqual(self.calepinage.resultat[CLE_ENTREE], avant)
@@ -385,12 +387,12 @@ class Lecture(BaseValidation):
 
     def test_affectation_fausse_deja_rangee_s_ouvre_a_revoir_jamais_500(self):
         """Lot 50 — une affectation 99/99/9 RANGÉE avant la garde : le résultat, l'entrée et l'évaluation
-        s'ouvrent (200), et la raison « à revoir » est servie en clair."""
+        s'ouvrent (200), et la raison « à revoir » est servie en clair, au numéro affiché (D-ACAL-315)."""
         Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={CLE_ENTREE: dict(
             self.entree_initiale, affectation_manuelle=[
                 {'module': 'z1#1', 'chaine': 99, 'mppt': 99, 'onduleur': 9}])})
-        phrases = ["Chaîne 99 : l'onduleur 9 n'existe pas, le matériel désigné n'en compte qu'un : choisissez 1.",
-                   "Chaîne 99 : chaque onduleur n'a que 2 entrées MPPT : choisissez 1 ou 2."]
+        phrases = ["Chaîne 2 : l'onduleur 9 n'existe pas, le matériel désigné n'en compte qu'un : choisissez 1.",
+                   "Chaîne 2 : chaque onduleur n'a que 2 entrées MPPT : choisissez 1 ou 2."]
         lecture = self.api.get(url_resultat(self.calepinage.pk))
         self.assertEqual(lecture.status_code, 200, lecture.data)
         self.assertEqual(lecture.data['electrique']['controle_affectation'],
@@ -415,8 +417,8 @@ class Lecture(BaseValidation):
         self.assertEqual((lecture.status_code, evaluation.status_code), (200, 200))
         textes = _textes_servis([lecture.data, evaluation.data])
         # Saisis (99, 9) ou existants : l'onduleur 1, ses entrées 1 et 2, les chaînes de la table servie.
-        permis = {99, 9, 1, 2} | {ligne['chaine'] for ligne in lecture.data['electrique']['affectation']
-                                  if ligne['chaine'] is not None}
+        table = [ligne for ligne in lecture.data['electrique']['affectation'] if ligne['chaine'] is not None]
+        permis = {99, 9, 1, 2} | {ligne['chaine_affichee'] for ligne in table}
         cites = _numeros_cites(textes)
         self.assertTrue(any('MPPT' in texte and 'Imp' in texte or 'Isc' in texte for texte in textes))
         self.assertEqual([texte for texte in textes if '115' in texte], [])
@@ -424,9 +426,12 @@ class Lecture(BaseValidation):
         # Les points du dossier : les 3 motifs bloquants, chacun dit en clair.
         bloquants = [m['libelle'] for m in evaluation.data['publication']['motifs'] if m['statut'] == 'bloquant']
         self.assertEqual(evaluation.data['points'], len(bloquants))
-        self.assertIn("Chaîne 99 : l'onduleur 9 n'existe pas, le matériel désigné n'en compte qu'un : choisissez 1.",
-                      bloquants)
-        self.assertIn("Chaîne 99 : chaque onduleur n'a que 2 entrées MPPT : choisissez 1 ou 2.", bloquants)
+        # D-ACAL-315 — la phrase cite le numéro que la table servie affiche pour la chaîne rangée sous 99.
+        affichee, = {ligne['chaine_affichee'] for ligne in table if ligne['chaine'] == 99}
+        self.assertNotEqual(affichee, 99)
+        self.assertIn("Chaîne %s : l'onduleur 9 n'existe pas, le matériel désigné n'en compte qu'un : choisissez 1."
+                      % affichee, bloquants)
+        self.assertIn("Chaîne %s : chaque onduleur n'a que 2 entrées MPPT : choisissez 1 ou 2." % affichee, bloquants)
 
     def _deux_onduleurs_isc_borne(self, **entree):
         """2 onduleurs × 2 entrées MPPT acceptés, fiche bornant l'Isc d'entrée à 15 A (un module : 18,59 A)."""
