@@ -998,3 +998,39 @@ describe('ACAL2155 — cartesGuide : la péremption de la simulation, lue sur le
     expect([recalcul.plan_pose.mention, recalcul.plan_pose.simulation]).toEqual([undefined, undefined]); expect(par('sans_affectation').note_calcul.simulation).toBe('a_relancer')
   })
 })
+
+describe('Bandeau de position — une fois le toit tracé, la phrase ne dit plus « avant de le tracer »', () => {
+  const phrase = async () => (await import('./contexteAtelier')).phraseSiteNonLocalise('Casablanca (ville de référence)')
+  const AVANT = 'Position approximative : centre de Casablanca. Placez le repère sur le toit : « Localiser », ou zoomez jusqu’au toit avant de le tracer.'
+  const APRES = 'Position approximative : le calcul se fait au centre de Casablanca, pas sur le toit tracé. Placez le repère sur le toit : « Localiser ».'
+
+  it('le tracé rend le bandeau à jour (nouveau rendu de la page), le démontage le remet', async () => {
+    calepinageApi.calepinages.designContext = vi.fn(() => new Promise(() => {}))
+    const liste = document.createElement('ul')
+    liste.id = 'rp9-areas-list'
+    liste.innerHTML = '<li data-area-row="a">Zone 1 — à tracer</li>'
+    document.body.appendChild(liste)
+    window.__taqinorRoofBooted = false
+    const rien = () => {}
+    const ctx = {
+      cibleId: '2046', calepinageId: 2046, estCalepinage: true, builderApi: { current: null }, reducedMotion: false,
+      setBrouillonPropose: rien, setBuilderApiActuel: rien, setBuilderReady: rien, setContexte: rien,
+      setCatalogueIndisponible: rien, setContourMessage: rien, setHashBaseBrouillon: rien, setLead: rien,
+      setLoadError: rien, setStatus: rien, setSceneHydratee: rien, setRepereErreur: rien,
+    }
+    try {
+      let rendus = 0
+      const { unmount } = renderHook(() => { rendus += 1; return useAtelierBoot(ctx) })
+      expect(await phrase()).toBe(AVANT)
+      const avant = rendus
+      await act(async () => { liste.firstElementChild.textContent = 'Zone 1 — 84 m²' })
+      await waitFor(() => expect(rendus).toBeGreaterThan(avant))
+      expect(await phrase()).toBe(APRES)
+      unmount()
+      expect(await phrase()).toBe(AVANT)
+    } finally {
+      liste.remove()
+      window.__taqinorRoofBooted = false
+    }
+  })
+})

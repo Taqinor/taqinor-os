@@ -23,7 +23,9 @@ import {
   contexteCalepinageVersPayload, bankableFromDevis,
   stockageBrouillonLocal, stockageSessionLocal, tailleImagePlan, messageRefusRepere,
   reglagesAtelierDesParametres, phraseCalepinageCharge, siteLocaliseInitial, ecouterDevisGenere, oublierIssuesDevis,
+  signalerToitTrace,
 } from './contexteAtelier.js'
+import { lirePans } from './coque/etapes/EtapeToit.helpers'
 
 // R2-20 — le refus de DROIT (403) n'est pas « introuvable — réessayez » : l'écran le DIT et masque ses outils.
 export const MESSAGE_ACCES_REFUSE = 'Vous n’avez pas accès à ce calepinage.'
@@ -697,5 +699,15 @@ export function useAtelierBoot(ctx) {
   // démonte, y compris à la déconnexion), changer de calepinage ou d'utilisateur l'oublie.
   useEffect(() => (calepinageId ? () => oublierIssuesDevis(calepinageId) : undefined),
     [calepinageId, utilisateurCourantId])
+  // Bandeau de position — « un toit est tracé » est lu sur la liste des zones du script ; l'état relance le rendu de la page.
+  const [, setToitTrace] = useState(false)
+  useEffect(() => {
+    if (!estCalepinage || typeof MutationObserver === 'undefined') return undefined
+    const lire = () => { const trace = lirePans(document) !== null; signalerToitTrace(trace); setToitTrace(trace) }
+    lire()
+    const obs = new MutationObserver(lire)
+    obs.observe(document.body, { childList: true, subtree: true, characterData: true })
+    return () => { obs.disconnect(); signalerToitTrace(false) }
+  }, [estCalepinage, calepinageId])
   return { brouillonEnLecture }
 }
