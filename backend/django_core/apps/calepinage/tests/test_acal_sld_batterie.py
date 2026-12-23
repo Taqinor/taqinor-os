@@ -210,6 +210,39 @@ class SchemaBatterie(BaseConceptionReelle):
                          {'capacite_utile_kwh': 31.5, 'puissance_charge_kw': 6.0, 'puissance_decharge_kw': 6.0,
                           'rendement_ar_pct': 90.0})
 
+    def test_b73_d2_un_accessoire_dont_le_nom_dit_batterie_n_est_pas_une_batterie(self):
+        """Un support sans capacité ne masque ni les 20 kWh vendus ni leur simulation, et n'entre pas sous Stockage :
+        article du catalogue ou ligne libre. Une fiche de batterie, un rôle déclaré ou une capacité lue dans le nom
+        (la lecture du PDF) font une batterie ; « Batterie … » sans fiche reste une batterie dont la fiche manque."""
+        def article(nom, fiche=None, **champs):
+            produit = Produit.objects.create(company=self.company, nom=nom, sku=nom, prix_vente=Decimal('100'),
+                                             quantite_stock=1, **champs)
+            if fiche:
+                FicheTechnique.objects.create(company=self.company, produit=produit, type_fiche='batterie', **fiche)
+            return produit
+
+        devis = self._lier_un_devis_avec_batterie()
+        socle = [('Marque Pack 10 kWh', 2)]
+        for vendu in (article('Support batterie au sol'), 'Disjoncteur batterie',
+                      article('Installation batterie')):
+            ligne = LigneDevis.objects.create(
+                devis=devis, produit=None if isinstance(vendu, str) else vendu, quantite=Decimal('1'),
+                designation=getattr(vendu, 'nom', vendu), prix_unitaire=Decimal('100'), type_ligne='produit')
+            with self.subTest(accessoire=ligne.designation):
+                bordereau, schema, simulation = self._vues()
+                self.assertEqual((bordereau, simulation), (socle, socle))
+                self.assertEqual(schema['capacite_kwh'], 20.0)
+            ligne.delete()
+        for vendu, capacite in ((article('Rack batterie mural', FICHE_BATTERIE), 30.0),
+                                (article('Pack batterie HV', role_devis='batterie'), None),
+                                (article('Pack batterie 5 kWh'), None), (article('Batterie autre'), None)):
+            ligne = LigneDevis.objects.create(devis=devis, produit=vendu, designation=vendu.nom, quantite=Decimal('1'),
+                                              prix_unitaire=Decimal('100'), type_ligne='produit')
+            with self.subTest(batterie=vendu.nom):
+                bordereau, schema, _simulation = self._vues()
+                self.assertEqual((len(bordereau), schema['capacite_kwh']), (2, capacite))
+            ligne.delete()
+
     def test_p94_02_une_batterie_sans_fiche_la_simulation_le_dit(self):
         """Une ligne libre (sans produit) est au bordereau ; la simulation ne compte pas un parc dont elle ignore
         une partie : elle n'en choisit pas une en silence, la clé servie dit quoi faire."""

@@ -721,6 +721,14 @@ def classer_produit_nom(nom):
     return classer(nom)
 
 
+def kwh_du_nom(nom):
+    """La capacité (kWh) écrite dans un NOM d'article, la lecture du devis PDF (``apps.ventes.services._parse_kwh``) ;
+    ``None`` sans elle. Passée par ce module déjà importateur de ventes (même cliquet)."""
+    from apps.ventes.services import _parse_kwh
+
+    return _parse_kwh(nom)
+
+
 def compatibilite_du_materiel(module, onduleur, company, batterie_id=None):
     """D-ACAL-157 — L'UNIQUE juge de compatibilité du matériel (``apps.ventes.selectors.
     compatibilite_du_materiel``), passé par ce module déjà importateur de ventes (même cliquet)."""
