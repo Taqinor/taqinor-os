@@ -11,7 +11,11 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 | T2 ville inconnue | `lot69/cloud2-ville-inconnue` | — | en cours |
 | T3 câbles, niveau de règles | `lot69/cloud2-cables-niveau` | — | en cours |
 | T4 chaleur, statuts refusé / expiré / remplacé | `lot69/cloud2-chaleur-statuts` | — | en cours |
-| T5 tâches ouvertes du plan | `lot69/cloud2-acal<n>` | — | tri en cours (56 lignes `[ ]`) |
+| T5 tri des 56 lignes `[ ]` | — | — | fait (lecture du code seulement, section T5 ci-dessous) |
+| T5 ACAL2174 rapport d'étude avec état servi | `lot69/cloud2-acal2174` | — | en cours |
+| T5 ACAL2175 pose au sol vers la conception | `lot69/cloud2-acal2175` | — | en cours |
+| T5 ACAL2177 annonce de l'onduleur appliqué | `lot69/cloud2-acal2177` | — | en cours |
+| T5 ACAL2178 | — | — | non lancée : corps de tâche à écrire (le plan dit « à écrire après la décision »), partie pompe réservée |
 
 ## Environnement de test de cette session
 
@@ -21,3 +25,66 @@ fermé) avec les deux buckets, base de test migrée à froid puis clonée une fo
 
 À noter : T1 à T4 ont été lancées ensemble (consigne de l'orchestrateur du portable, huit agents). T3 et T4 peuvent
 toutes deux toucher `apps/calepinage/services/simulation.py` (lignes différentes) : conflit possible à l'assemblage.
+
+## T5 — tri des tâches ouvertes de PLAN_AUDIT_CALEPINAGE.md (base e5151fc3)
+
+56 lignes `[ ]` ; 5 exclues (GATED : L897 ACAL464, L1391 ACAL765, L1395 ACAL487, L2141 ACAL2147, L2142 ACAL2148) ; 51 triées.
+Comptes : RÉSERVÉE 8, ÉCRAN 21, DÉJÀ FAITE 18, CONSTRUISIBLE 4.
+Aucun test exécuté (consigne). « DÉJÀ FAITE » = code lu/grep sur cette base, pas tests verts ni preuve écran ; la coche reste à l'orchestrateur. Aucune tâche ne touche `ventes/quote_engine/**`.
+
+| id (ligne) | classe | justification | fichiers | test | taille | modèle |
+|---|---|---|---|---|---|---|
+| ACAL351 (L497) | ÉCRAN | @acceptation : 8 specs Playwright exécutées sur la pile locale ; rejeu 30/10 noté FAIL dans le texte | frontend/e2e/calepinage-*.spec.js | — | — | — |
+| ACAL490 (L889) | ÉCRAN | `Files:` = `docs/audits/acceptation/ACAL/` : rejeu en direct, aucun code (tâche d'acceptation) | — | — | — | — |
+| ACAL1031 (L1399) | ÉCRAN | `Files:` = `docs/audits/acceptation/ACAL/` : rejeu en direct, aucun code (tâche d'acceptation) | — | — | — | — |
+| ACAL1254 (L1427) | ÉCRAN | `Files:` = `docs/audits/acceptation/ACAL/` : rejeu en direct, aucun code (tâche d'acceptation) | — | — | — | — |
+| ACAL1286 (L1446) | ÉCRAN | fini = specs vertes sur la pile + base de mesures relevée sur la pile + verdict FIDÈLE ; base bloquée par D-ACAL-291 (texte) | frontend/e2e/* | — | — | — |
+| ACAL1327 (L1488) | ÉCRAN | `Files:` = `docs/audits/acceptation/ACAL/` : rejeu en direct, aucun code (tâche d'acceptation) | — | — | — | — |
+| ACAL1346 (L1512) | ÉCRAN | 4 scénarios tactiles à remettre au vert SUR LA PILE (banc ou produit non attribué) | frontend/e2e/calepinage_tactile.spec.js, styles/calepinage/56-coque-responsive.css | — | — | — |
+| ACAL1347 (L1513) | ÉCRAN | mesure de performance sur pile au repos avant tout correctif | frontend/e2e/calepinage-perf.spec.js, CoqueAtelier.jsx | — | — | — |
+| ACAL1426 (L1650) | ÉCRAN | spec présente (`ls frontend/e2e/calepinage-visuel.spec.js`), aucune image versionnée (`git ls-files frontend/e2e \| grep -c visuel` = 1) : images générées sur runner et relues | frontend/e2e/calepinage-visuel.spec.js | — | — | — |
+| ACAL1641 (L1730) | RÉSERVÉE | `Files:` dans `apps/web/src/scripts/**` ; preuve écran due aussi | apps/web/src/scripts/roofPro11/infoBulleOmbrage.ts | — | — | — |
+| ACAL1828 (L1818) | RÉSERVÉE | `apps/web/src/scripts/**` ; verdict maquette dû aussi | apps/web/src/scripts/roofPro11/underlay.ts, mapDraw.ts | — | — | — |
+| ACAL1831 (L1821) | ÉCRAN | code + tests présents (EtapeSchema.test.jsx:160,198 `cal-bouton-or`) ; reste le verdict maquette avec fiches complètes | EtapeSchema.jsx (déjà fait) | — | — | — |
+| ACAL1917 (L1836) | DÉJÀ FAITE | EtapePanneaux.jsx:368-380 (part servie à la taille de chaque carte), test EtapePanneaux.test.jsx:611 ; preuve écran portée par ACAL2163 | — | — | — | — |
+| ACAL1449 (L1910) | ÉCRAN | `Files:` = `docs/audits/acceptation/ACAL/` : rejeu en direct, aucun code (tâche d'acceptation) | — | — | — | — |
+| ACAL1554 (L1911) | ÉCRAN | `Files:` = `docs/audits/acceptation/ACAL/` : rejeu en direct, aucun code (tâche d'acceptation) | — | — | — | — |
+| ACAL1673 (L1912) | ÉCRAN | `Files:` = `docs/audits/acceptation/ACAL/` : rejeu en direct, aucun code (tâche d'acceptation) | — | — | — | — |
+| ACAL1757 (L1913) | ÉCRAN | `Files:` = `docs/audits/acceptation/ACAL/` : rejeu en direct, aucun code (tâche d'acceptation) | — | — | — | — |
+| ACAL1841 (L1915) | ÉCRAN | `Files:` = `docs/audits/acceptation/ACAL/` : rejeu en direct, aucun code (tâche d'acceptation) | — | — | — | — |
+| ACAL1975 (L1916) | ÉCRAN | `Files:` = `docs/audits/acceptation/ACAL/` : rejeu en direct, aucun code (tâche d'acceptation) | — | — | — | — |
+| ACAL2028 (L1951) | ÉCRAN | `Files:` = `docs/audits/acceptation/ACAL/` : rejeu en direct, aucun code (tâche d'acceptation) | — | — | — | — |
+| ACAL2029 (L1952) | ÉCRAN | `Files:` = `docs/audits/acceptation/ACAL/` : rejeu en direct, aucun code (tâche d'acceptation) | — | — | — | — |
+| ACAL2035 (L1971) | ÉCRAN | `Files:` = `docs/audits/acceptation/ACAL/` : rejeu en direct, aucun code (tâche d'acceptation) | — | — | — | — |
+| ACAL2052 (L1984) | ÉCRAN | `Files:` = `docs/audits/acceptation/ACAL/` : rejeu en direct, aucun code (tâche d'acceptation) | — | — | — | — |
+| ACAL2144 (L2138) | DÉJÀ FAITE | thermique.py:718-735 et ~721 (coefficient absent : résultat non « complet ») ; test calx163:1191 ; bdd31e516d, 9b61811410 | — | — | — | — |
+| ACAL2146 (L2140) | DÉJÀ FAITE | devis.py:1787,1839,1908-1942 (`version_creee`) ; tests test_api_sync_devis.py:108,293, test_api_liste.py:1117 ; 3033d9a103 | — | — | — | — |
+| ACAL2149 (L2143) | DÉJÀ FAITE | commande lister_devis_deux_productions.py présente, test test_acal_ecart_devis.py:170 ; 61892ccacf. Reste HUMAIN : montrer la liste au fondateur (condition de 2147/2148) | — | — | — | — |
+| ACAL2150 (L2144) | DÉJÀ FAITE | ecart_devis.py:100 `'' if ecart_pct == 0` ; test :493 ; dbba130e13 | — | — | — | — |
+| ACAL2152 (L2146) | DÉJÀ FAITE | grep des majuscules dans electrique.py / chaine_pertes.py / models.py : occurrences vues (10 premières) = commentaires/docstrings ; test DisciplineLongueurTest ; edf0d40914..641abc8ddb (liste non exhaustive) | — | — | — | — |
+| ACAL2153 (L2147) | DÉJÀ FAITE | profil_depart.json:202-257 motifs en français, aucune citation anglaise (script) ; test calx145:112 ; ee827283c7 | — | — | — | — |
+| ACAL2154 (L2148) | DÉJÀ FAITE | export_dxf.py:624, views/sorties.py:143,192, PanneauDocuments.jsx:1081-1085 ; tests cal178:100, cal175:77 ; 599f6a745f, 076e932810 | — | — | — | — |
+| ACAL2155 (L2149) | RÉSERVÉE | `Files:` contient `services/pret_a_envoyer.py` ; code présent (pret_a_envoyer.py:828-862, sld.py:1014, plan_cablage.py:691, export_dxf.py:583) : preuve écran seule | — | — | — | — |
+| ACAL2156 (L2150) | DÉJÀ FAITE | views/sorties.py:684-687 `with une_publication_par_lecture()` ; test cal175:247 ; bad38e8112 | — | — | — | — |
+| ACAL2158 (L2152) | RÉSERVÉE | pompage ; code présent (core/pompage/conception.py:33 `_fr`, rapport/pompage.py:242,272) | — | — | — | — |
+| ACAL2159 (L2153) | DÉJÀ FAITE | ventes/domain/geometrie.py:188-189 (rien supposé si tous les modules sont sur surfaces de pose) ; 8372d3e285 | — | — | — | — |
+| ACAL2160 (L2154) | DÉJÀ FAITE | core/calepinage/pans_poses.py:30-31 (« étape Toit, onglet Terrain (mode Expert) ») ; a9cb9f2aa7, cd355da51a, 85c52d4f30 | — | — | — | — |
+| ACAL2161 (L2155) | DÉJÀ FAITE | rapport_ombrage.py:387,400,465 ; 64733544c7, 7068881311 | — | — | — | — |
+| ACAL2162 (L2156) | DÉJÀ FAITE | planche_pan.py:533-535,615-633 ; tests cal211:1291,1363 ; 96aace6ee8 ancêtre de HEAD (la branche est fusionnée) | — | — | — | — |
+| ACAL2163 (L2157) | DÉJÀ FAITE | même code que 1917 (990dea2a4a) ; test EtapePanneaux.test.jsx:611 | — | — | — | — |
+| ACAL2164 (L2158) | RÉSERVÉE | `Files:` contient `apps/web/src/scripts/**` ; commits du constat ancêtres de HEAD | — | — | — | — |
+| ACAL2165 (L2159) | RÉSERVÉE | `apps/web/src/scripts/**` ; commits 891dcef858, 81b47e26f9, 7e9a8c0ef5 ancêtres de HEAD | — | — | — | — |
+| ACAL2166 (L2160) | RÉSERVÉE | `releve/ReleveVisite.jsx` ; commits 02a9b24395, 0106d1c10e, a479d56442 ancêtres de HEAD | — | — | — | — |
+| ACAL2167 (L2161) | RÉSERVÉE | `apps/web/src/scripts/**` ; commit b9d9ab22e1 ancêtre de HEAD | — | — | — | — |
+| ACAL2170 (L2164) | ÉCRAN | `frontend/e2e/calepinage-mesures-hauteurs.spec.js:58` encore `test.fixme` ; NON faite ; la preuve est la mesure navigateur elle-même (écrivable sans pile, validable seulement au job e2e) | frontend/e2e/calepinage-mesures-hauteurs.spec.js | — | — | — |
+| ACAL2171 (L2165) | DÉJÀ FAITE | EtapeResultats.jsx:462-478 ; 707a241c2d | — | — | — | — |
+| ACAL2172 (L2166) | DÉJÀ FAITE | planche_pan.py:774-781 `SENS_EN_TOUTES_LETTRES` ; 81056007e7 | — | — | — | — |
+| ACAL2173 (L2167) | DÉJÀ FAITE | lecture_liste.py:236-245 (onduleur rangé lu sans composer), test_acal_liste_forme.py:~1015-1029 ; 89b8131f8f. Le seuil « page de 50 < 5 s » reste NON mesuré | — | — | — | — |
+| ACAL2174 (L2168) | CONSTRUISIBLE | views/documents.py:60-111 : GET synchrone, aucun état « en cours/échec » ; telechargement.js:34-39 délais 90/120 s | backend/django_core/apps/calepinage/views/documents.py, backend/django_core/apps/calepinage/tasks.py, frontend/src/features/calepinage/documents/{telechargement.js,PanneauDocuments.jsx,ColonneDocuments.jsx}, frontend/src/api/calepinageApi.js (au besoin services/documents/versions_document.py) | backend/django_core/apps/calepinage/tests/test_calx297_rapport_etude.py ; front : documents/PanneauDocuments.test.jsx (aucun test de telechargement.js n'existe) | grosse | opus |
+| ACAL2175 (L2169) | CONSTRUISIBLE | pose_pour_moteur.py:72-83 : `_a_la_main` ne lit que `zones[]` ; consommé par ventes/conception/moteur.py:202 (non modifié) | backend/django_core/apps/calepinage/services/pose_pour_moteur.py | backend/django_core/apps/calepinage/tests/test_calx5_simulation.py (près de :2444 `test_pose_ajustee_a_la_main_et_autre_societe`) | petite | opus |
+| ACAL2176 (L2170) | DÉJÀ FAITE | BarreProjet.jsx:115-123 (au doigt : Relevé + Montrer au client), test BarreProjet.test.jsx:44-50 ; ad25a61fcd. Visibilité CSS à 390 px non vérifiée | — | — | — | — |
+| ACAL2177 (L2171) | CONSTRUISIBLE | PARTIEL : annonce faite sur l'étape (EtapeElectrique.jsx:~190-199, 756a8865) mais absente du chemin MaterielElectrique.jsx:172-176 (`apresApplication={lire}`) ; l'heure d'en-tête = `versions.derniere_le` (CoqueAtelier.jsx:183-200) n'est pas rafraîchie/avancée | frontend/src/features/calepinage/electrique/{MaterielElectrique.jsx,ConfigurationsOnduleur.jsx,EtapeElectrique.jsx}, atelier/coque/CoqueAtelier.jsx | frontend/src/features/calepinage/electrique/MaterielElectrique.test.jsx (bloc ACAL617, :136) | petite à moyenne (heure d'en-tête : à cadrer, une saisie électrique ne crée pas de version) | sonnet |
+| ACAL2178 (L2175) | CONSTRUISIBLE | NON faite : devis_apercu.py:335-348 `onduleur_du_devis` rend None si `devis_id`. Décision D-ACAL-321 = montrer_l_ecart_et_choisir (decisions.yml:8312-8324). ATTENTION : corps de tâche « à écrire » (test, contrat, preuve) ; la partie pompe (D-ACAL-322) relève du pompage = RÉSERVÉE, à exclure | backend/django_core/apps/calepinage/services/{devis_apercu.py,equipements.py}, échantillon contract_samples + écran électrique (frontend/src/features/calepinage/electrique/EtapeElectrique.jsx) | backend/django_core/apps/calepinage/tests/test_api_sync_devis.py (ou nouveau module) ; frontend/src/features/calepinage/electrique/EtapeElectrique.carteOnduleur.test.jsx | grosse (cadrage d'abord) | opus |
+
+
+Les 18 « déjà faites » sont établies par lecture du code de la base, sans test exécuté ni preuve à l'écran : à cocher par l'orchestrateur après sa propre preuve.
