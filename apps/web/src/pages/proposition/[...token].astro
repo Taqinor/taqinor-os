@@ -309,6 +309,7 @@ import { NON_RENTABILISE_25, libellesEconomie, libellesRetour, phraseRentabilise
 import { garantieBatterieAns, garantieOnduleurAns, garantiesPanneauxAns } from '../../lib/proposition/garanties';
 import { cumulParOption as cumulParOptionDe, sousLigneCumul } from '../../lib/proposition/cumulOption';
 import { ctaEstUnStatut, libellesVersSigner, lireVisiteClient } from '../../lib/proposition/visite';
+import { libellesVue3d, modulesHorsToiture } from '../../lib/proposition/champSol'; // P97-01
 // (fondateur 2026-08-17) le badge IEC ne s'affiche que s'il peut pointer vers la
 // fiche du panneau RÉELLEMENT devisé (catégorie « Panneaux photovoltaïques »).
 import { ficheBySlug } from '../../lib/fiches';
@@ -1848,6 +1849,8 @@ const showPdfVariants = ok ? showVariantSelector(data!) : false;
 const roofLayout = ok ? parseRoofLayout(data?.roof_layout) : null;
 const viewerModel = roofLayout ? buildViewerModel(roofLayout) : null;
 const show3d = !!viewerModel && viewerModel.totalPanels >= 0;
+// P97-01 — un devis tout au sol : la vue montre le champ au sol, et ses textes parlent du terrain.
+const solSeul = !!viewerModel && viewerModel.zones.every((z) => z.auSol), textes3d = libellesVue3d(viewerModel);
 // PVUNI (fondateur 2026-08-18) — LE CALEPINAGE 3D EST-IL PÉRIMÉ ?
 // Servi par le backend, jamais recalculé ici : c'est lui qui compare le compte
 // de panneaux pour lequel la 3D a été jouée à celui des LIGNES du devis (la
@@ -1860,8 +1863,8 @@ const layoutPanneaux = layoutStale ? (data?.layout_nb_panneaux ?? null) : null;
 // WJ118 — contour [lat,lng] (convention captureOutline) pour draper la VRAIE photo
 // satellite (buildPublicRoofImageSpec) ; vide sans roof_layout : aucun appel réseau.
 // ACON93 — « vue simplifiée » : modules dessinés / modules posés (`geometry.count`).
-const vueSimplifiee = viewerModel?.simplifie && roofLayout ? { dessines: formatNumber(viewerModel.totalPanels), poses: formatNumber(roofLayout.zones.reduce((n, z, i) => n + Math.max(z.geometry?.count ?? 0, viewerModel.zones[i].panels.length), 0)) } : null;
-const roofOutlineLatLng = roofLayout ? roofLayoutOutlineLatLng(roofLayout) : [];
+const vueSimplifiee = viewerModel?.simplifie && roofLayout ? { dessines: formatNumber(viewerModel.totalPanels), poses: formatNumber(roofLayout.zones.reduce((n, z, i) => n + Math.max(z.geometry?.count ?? 0, viewerModel.zones[i].panels.length), modulesHorsToiture(roofLayout))) } : null;
+const roofOutlineLatLng = roofLayout && !solSeul ? roofLayoutOutlineLatLng(roofLayout) : [];
 // Absente (lien standard, backend antérieur, forme invalide) → null : configuration et page d'aujourd'hui, au bit près.
 const visionneuseSoleil = show3d ? lireVisionneuseSoleil(data, roofLayout) : null;
 const viewerConfig = show3d ? JSON.stringify({ model: viewerModel, roofOutlineLatLng, layout: roofLayout }) : null;
@@ -3310,7 +3313,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
         <div class="seam-soft" aria-hidden="true"></div>
         <section id="roof3d" class="mx-auto max-w-5xl px-5 pt-14 sm:px-8 sm:pt-20" data-viewer-config={viewerConfig} data-visionneuse-soleil={visionneuseSoleil ? JSON.stringify(visionneuseSoleil) : undefined} data-calepinage-options={calepOptionsPourClient} data-track-section="calepinage">
           <p class="tech-label rule-brass cine-in text-brass-300" data-i18n data-fr="Le centre de votre proposition" data-en="At the heart of your proposal" data-ar="جوهر عرضكم">Le centre de votre proposition</p>
-          <h2 class="display cine-in cine-in-1 mt-3 text-2xl text-lune sm:text-3xl" data-i18n data-fr="Votre toit en 3D" data-en="Your roof in 3D" data-ar="سطحكم بتقنية ثلاثية الأبعاد">Votre toit en 3D</h2>
+          <h2 class="display cine-in cine-in-1 mt-3 text-2xl text-lune sm:text-3xl" data-i18n data-fr={textes3d.titre.fr} data-en={textes3d.titre.en} data-ar={textes3d.titre.ar}>{textes3d.titre.fr}</h2>
           <div class="cine-card cine-in cine-in-2 mt-5 overflow-hidden rounded-2xl p-0 shadow-premium">
             <div id="roof3d-stage" class="roof3d-stage">
               {roofImg ? (
@@ -3337,16 +3340,12 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                   type="button"
                   class="btn-pill inline-flex items-center justify-center gap-2"
                   style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)"
-                  data-i18n data-fr="Explorer votre toit en 3D" data-en="Explore your roof in 3D" data-ar="استكشفوا سطحكم بتقنية ثلاثية الأبعاد"
+                  data-i18n data-fr={textes3d.bouton.fr} data-en={textes3d.bouton.en} data-ar={textes3d.bouton.ar}
                 >
-                  Explorer votre toit en 3D
+                  {textes3d.bouton.fr}
                 </button>
                 <p id="roof3d-note" class="max-w-sm text-sm text-lune-soft" data-i18n
-                  data-fr="Tournez, zoomez : ce sont votre toit et vos panneaux, tels qu’étudiés."
-                  data-en="Rotate, zoom: this is your roof and your panels, exactly as studied."
-                  data-ar="دوّروا، قرّبوا: هذا سطحكم وألواحكم، كما تمت دراستهما.">
-                  Tournez, zoomez : ce sont votre toit et vos panneaux, tels qu’étudiés.
-                </p>
+                  data-fr={textes3d.note.fr} data-en={textes3d.note.en} data-ar={textes3d.note.ar}>{textes3d.note.fr}</p>
               </div>
             </div>
             {visionneuseSoleil && <BarreSoleil soleil={visionneuseSoleil} />}
@@ -3365,13 +3364,13 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               <span data-i18n data-fr="Vos panneaux solaires" data-en="Your solar panels" data-ar="ألواحكم الشمسية">Vos panneaux solaires</span>
             </span>
             <span class="inline-flex items-center gap-2 text-lune-soft">
-              <span class="inline-block h-3 w-3 rounded-sm" style="background: #b9bfca" aria-hidden="true"></span>
-              <span data-i18n data-fr="Votre toiture" data-en="Your roof" data-ar="سطحكم">Votre toiture</span>
+              <span class="inline-block h-3 w-3 rounded-sm" style={`background: ${textes3d.teinteSupport}`} aria-hidden="true"></span>
+              <span data-i18n data-fr={textes3d.support.fr} data-en={textes3d.support.en} data-ar={textes3d.support.ar}>{textes3d.support.fr}</span>
             </span>
-            <span class="inline-flex items-center gap-2 text-lune-soft">
+            {viewerModel!.zones.some((z) => z.obstaclesENU.length > 0) && <span class="inline-flex items-center gap-2 text-lune-soft">
               <span class="inline-block h-3 w-3 rounded-sm" style="background: #9aa3b4" aria-hidden="true"></span>
               <span data-i18n data-fr="Obstacles (cheminée, cage d’escalier…)" data-en="Obstacles (chimney, stairwell…)" data-ar="عوائق (مدخنة، بيت الدرج…)">Obstacles (cheminée, cage d’escalier…)</span>
-            </span>
+            </span>}
           </div>
 
           {/* ── PVUNI · Calepinage à rejouer (fondateur 2026-08-18) ──────────
