@@ -11,7 +11,7 @@ import { useModeExpert } from '../atelier/modeExpert'
 import { ecouterDevisGenere } from '../atelier/contexteAtelier'
 import EntreeFichierJson from '../commun/EntreeFichierJson'
 import {
-  MINUTES_DE_DELAI, OPTIONS_TELECHARGEMENT, attendreLeDocument, erreurDeTelechargement,
+  MINUTES_DE_DELAI, OPTIONS_TELECHARGEMENT, attendreLeDocument, erreurDeComposition, erreurDeTelechargement,
 } from './telechargement'
 import Pourquoi from '../commun/Pourquoi'
 import { estDelaiDepasse } from '../commun/PretAEnvoyer.helpers'
@@ -369,6 +369,9 @@ function CarteDocument({
       <VersionsDocument versions={entree.versions} code={entree.code} />
       <ResultatPost resultat={resultatPost} />
       <ErreursSortie erreurs={erreurs} />
+      {estPost && erreurs?.length && !enCours ? (
+        <Button size="sm" variant="outline" className="mt-2" onClick={onTelecharger}>Réessayer</Button>
+      ) : null}
       <RetourRemise retour={retourRemise} code={entree.code} />
     </div>
   )
@@ -829,7 +832,9 @@ function PanneauDocumentsDuCalepinage({
       await refetch()
     } catch (erreur) {
       if (!courant()) return
-      const details = await erreurDeTelechargement(erreur, { delai: true })
+      const details = entree.methode === 'POST'
+        ? await erreurDeComposition(erreur)
+        : await erreurDeTelechargement(erreur, { delai: true })
       setErreurs((precedent) => ({ ...precedent, [code]: details }))
     } finally {
       enVol.current[code] = false

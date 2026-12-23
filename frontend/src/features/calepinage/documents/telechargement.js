@@ -90,3 +90,16 @@ export async function erreurDeTelechargement(erreur, { delai = false } = {}) {
   if (donnees) return detailsErreur(donnees)
   return [{ champ: '', message: 'Le serveur est resté injoignable.' }]
 }
+
+/** DOC-ECHEC-FIN-CHANTIER — la composition du dossier de fin de chantier (POST) sans réponse exploitable (délai, réseau,
+    panne du serveur) se dit en une phrase, jamais un numéro ni une durée que cet appel ne tient pas. Un refus du serveur
+    (400, 403, 409…) reste dit tel qu'il est servi. */
+export async function erreurDeComposition(erreur) {
+  const statut = erreur?.response?.status
+  if (statut && statut < 500) return erreurDeTelechargement(erreur)
+  return [{
+    champ: '',
+    message: 'Le dossier n’a pas pu être composé à temps. Il a peut-être quand même été rangé : '
+      + 'vérifiez la GED, puis réessayez.',
+  }]
+}
