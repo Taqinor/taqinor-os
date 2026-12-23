@@ -766,8 +766,9 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
     #: Le mutant « sans mémo » ajoute 4 requêtes ``stock_*`` par ligne : ``test_a9`` le prouve.
     _REQUETES_PAR_LIGNE_MATERIEL_REEL = 2
 
-    def _produits_reels(self, company, etiquette):
-        """Un module et un onduleur RÉELS (produit + fiche technique) de ``company`` : ``{rôle: pk}``."""
+    def _produits_reels(self, company, etiquette, nom_onduleur='onduleur'):
+        """Un module et un onduleur RÉELS (produit + fiche technique) de ``company`` : ``{rôle: pk}``.
+        ``nom_onduleur`` : « onduleur réseau » le fait entrer au vivier de la composition (``classer_produit``)."""
         from apps.stock.models import FicheTechnique, Produit
 
         produits = {}
@@ -777,8 +778,9 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
                                            'ond_v_max_abs': 1100.0, 'ond_i_max_mppt_a': 26.0,
                                            'ond_ac_kw': 10.0, 'ond_phases': 3})):
             produit = Produit.objects.create(
-                company=company, nom='Témoin %s %s' % (role.replace('onduleur', 'onduleur réseau'), etiquette),
-                sku='L9-%s-%s' % (role, etiquette), prix_achat=Decimal(999), prix_vente=Decimal(1500), quantite_stock=1)
+                company=company, sku='LOT69-%s-%s' % (role, etiquette),
+                nom='Témoin lot 69 %s %s' % (nom_onduleur if role == 'onduleur' else role, etiquette),
+                prix_achat=Decimal('999'), prix_vente=Decimal('1500'), quantite_stock=1)
             FicheTechnique.objects.create(company=company, produit=produit, type_fiche=role, **champs)
             produits[role] = produit.pk
         return produits
@@ -1133,7 +1135,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
         lignes, choisis = {}, {}
         for cas in ('a_jour', 'pose_changee', 'onduleur_archive', 'designe_a_la_main'):
-            produits = self._produits_reels(self.company, 'a16' + cas)
+            produits = self._produits_reels(self.company, 'a16' + cas, nom_onduleur='onduleur réseau')
             pk, = self._semer_libres(produits, 1, 'a16' + cas, garder_onduleur=cas == 'designe_a_la_main')
             lignes[cas], choisis[pk] = pk, produits['onduleur']
 

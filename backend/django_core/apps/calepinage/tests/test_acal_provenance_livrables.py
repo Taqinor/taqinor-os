@@ -97,8 +97,9 @@ class ProvenanceLivrablesTest(SimpleTestCase):
             identite=_identite("Rapport d'étude"), styles=STYLES)
         self._verifier(rapport['provenance'])
         html = html_de_rapport(rapport)
-        # R92-08 — le rapport remis au client ne porte aucun numéro interne :
-        # l'empreinte reste dans sa provenance, ni sur la garde ni au pied.
+        # R92-08 (c57933de75) — le document remis au client n'imprime plus
+        # l'empreinte, ni sur la garde ni au pied ; ``_verifier`` prouve
+        # qu'elle reste dans la provenance du rapport.
         self.assertNotIn(self.empreinte[:12], html)
 
     def test_manuel_et_ombrage_meme_empreinte(self):

@@ -29,6 +29,7 @@ import dataclasses
 import datetime
 import json
 import pathlib
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
@@ -359,6 +360,14 @@ class EnveloppeTest(SimpleTestCase):
 class LongueursSaisiesSansTraceTest(SimpleTestCase):
     """M3 — ``dc_m`` / ``ac_m`` saisies, aucun cheminement : le point se lève."""
 
+    def setUp(self):
+        # Jamais simulé : la règle est celle d'un calcul d'aujourd'hui, figé au jour de la coupure.
+        from apps.ventes.domain.regles_calcul import COUPURE_LONGUEURS_SAISIES
+
+        jour = patch('django.utils.timezone.localdate', return_value=datetime.date(*COUPURE_LONGUEURS_SAISIES))
+        jour.start()
+        self.addCleanup(jour.stop)
+
     def _paquet(self, conception, document=None, cheminement=None, **longueurs):
         faite = conception_reelle()
         faite = dataclasses.replace(faite, entree=dataclasses.replace(faite.entree, **longueurs))
@@ -404,6 +413,28 @@ class LongueursSaisiesSansTraceTest(SimpleTestCase):
         self.assertNotIn('liaison DC', par_id(trace))
         self._paquet(conception, dc_m=15.0, ac_m=10.0)
         self.assertEqual(service.troncons_du_calepinage(object())['troncons'], [])
+
+    @patch('apps.calepinage.services.simulation.empreinte_simulation', return_value='abc')
+    def test_d4_les_trois_lectures_suivent_la_date_du_resultat_range(self, _empreinte, conception, _reglages):
+        from apps.calepinage.services.cables import cables_du_calepinage, jour_du_calcul_servi
+        from apps.ventes.domain.regles_calcul import COUPURE_LONGUEURS_SAISIES
+
+        self._paquet(conception, dc_m=15.0, ac_m=10.0)
+        for decalage, empreinte, comptees in ((-1, 'abc', False), (0, 'abc', True),
+                                              (-1, 'perimee', True)):  # périmé : le prochain calcul est neuf
+            with self.subTest(decalage=decalage, empreinte=empreinte):
+                jour = datetime.date(*COUPURE_LONGUEURS_SAISIES) + datetime.timedelta(days=decalage)
+                calcule_le = '%sT12:00:00+00:00' % jour.isoformat()
+                porteur = SimpleNamespace(roof_layout=None, resultat={
+                    'simulation': {'hash_entree': empreinte, 'calcule_le': calcule_le}})
+                paquet = service.troncons_du_calepinage(porteur, longueurs_saisies=True)  # GET troncons/
+                cables = cables_du_calepinage(  # GET resultat/
+                    self.faite, cheminement={}, norme=NORME_FR, layout=self.document,
+                    jour=jour_du_calcul_servi(porteur, empreinte != 'abc', calcule_le))['cables']
+                self.assertEqual([t['longueur_m'] for t in paquet['troncons']],
+                                 [c['longueur_m'] for c in cables])
+                self.assertEqual(len(cables), 2 if comptees else 0)
+                self.assertEqual(_chutes(paquet)['etat'], 'ok' if comptees else 'a_regler')  # Prêt à envoyer ?
 
     def test_d4_le_controle_juge_la_longueur_que_la_simulation_compte(self, conception, _reglages):
         from apps.calepinage.services.cables import cables_du_calepinage

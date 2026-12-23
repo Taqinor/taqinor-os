@@ -392,7 +392,7 @@ class MotifsLisiblesTest(unittest.TestCase):
 
     def test_le_rapport_imprime_le_constat_batterie_sans_consigne(self):
         """Reprise lot 22 — la section « autoconsommation » du rapport d'étude
-        (remis au client) imprime le constat du motif rangé, jamais
+        (remis au client) imprime le motif rangé tel quel : le constat, jamais
         une consigne d'installateur (ni geste, ni champ à renseigner)."""
         from apps.calepinage.services.etapes.batterie import (
             CLE_CONTEXTE, MOTIF_SANS_DECLARATION, _omission,
@@ -405,11 +405,12 @@ class MotifsLisiblesTest(unittest.TestCase):
                          champ=f'{CLE_CONTEXTE}.groupes')
         html = html_de_section({'resultat': {'batterie': bloc},
                                 'langue': 'fr'})
-        # R92-08 — seule la phrase du constat est imprimée ; la suite, qui
-        # parle du client à la troisième personne, reste à l'écran.
-        constat, pour_l_equipe = MOTIF_SANS_DECLARATION.strip().split('. ', 1)
-        self.assertIn(escape(constat + '.'), html)
-        self.assertNotIn(escape(pour_l_equipe), html)
+        # R92-08 (c57933de75) — le constat reste ; la phrase qui s'adresse à
+        # l'équipe (« la proposition faite au client ») ne sort plus.
+        constat, suite = MOTIF_SANS_DECLARATION.strip().split(' : la batterie', 1)
+        attendu = '%s : la batterie%s.' % (constat, suite.split('.', 1)[0])
+        self.assertIn(escape(attendu), html)
+        self.assertNotIn('proposition faite au client', html)
         for consigne in ('ajoutez', 'relancez', 'choisissez',
                          'Champ manquant', 'À renseigner', 'devis lié'):
             self.assertNotIn(consigne, html)

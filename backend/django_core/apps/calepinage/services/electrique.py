@@ -965,7 +965,7 @@ def enregistrer_entree(calepinage, donnees, *, user=None):
         _valider_cheminement(calepinage, donnees.get('cheminement'))
     _valider_produits_designes(calepinage, donnees)
 
-    from .resultat import modifier_resultat
+    from .resultat import modifier_saisie_electrique
 
     saisies = donnees.get(CLE_DEROGATIONS)
     reglages = {cle: valeur for cle, valeur in donnees.items()
@@ -1020,7 +1020,7 @@ def enregistrer_entree(calepinage, donnees, *, user=None):
         resultat[CLE_ENTREE] = eteindre_le_suivi(resultat, reglages, entree)
         return entree
 
-    posee = modifier_resultat(calepinage, _poser)
+    posee = modifier_saisie_electrique(calepinage, _poser)  # ACAL2177
     from .journal import noter
     from .layout import simuler_apres_enregistrement
     from .simulation_auto import relancer_sur_designation
@@ -1075,8 +1075,8 @@ def resoudre_materiel(company, entree, *, calepinage=None):
     D-ACAL-10 / ACAL56 / ACAL2013 — par rôle : la désignation EXPLICITE de
     l'entrée (``<rôle>_produit``) d'abord ; sinon le matériel de la CONCEPTION
     courante (provenance ``'moteur'``, ``equipements.materiel_de_la_conception`` :
-    le devis lié n'est lu que pour l'onduleur, et si elle n'en donne pas, R92-12) ; sinon le
-    module POSÉ ; sinon rôle ABSENT, le message nomme le geste. L'optimiseur n'est pas réclamé.
+    le devis lié n'est lu que pour l'onduleur, si elle n'en donne pas, R92-12) ;
+    sinon le module POSÉ ; sinon le rôle est ABSENT et le message nomme le geste. L'optimiseur n'est jamais réclamé.
 
     Lecture cross-app par SÉLECTEUR (``apps.stock.selectors``) uniquement :
     ``get_produit_scoped`` (donc jamais un produit d'une autre société) puis
@@ -2489,7 +2489,7 @@ def garde_publication(calepinage, *, derogation=None, user=None):
     return dict(verdict, derogation=trace)
 
 
-def verdict_de_conception(calepinage, *, layout=None):
+def verdict_de_conception(calepinage, *, layout=None, porteur_simulation=None):
     """ACAL170/ACAL172 — LA lecture des bloquants, sans rien lever ni écrire.
 
     ``{verdict, bloquants, manquantes}`` lus dans l'agrégateur ``verdict_publiable`` (motifs de statut
@@ -2499,15 +2499,15 @@ def verdict_de_conception(calepinage, *, layout=None):
 
     La garde de publication (devis), l'approbation, la retenue d'une
     variante et le comparatif la lisent TOUS ici. ``layout`` évalue le
-    ``roof_layout`` d'une variante (ACAL172) ; absent, la conception
-    enregistrée.
+    ``roof_layout`` d'une variante (ACAL172), ``porteur_simulation`` = cette
+    variante (son résultat date la règle) ; absents, le calepinage.
     """
     from core.electrique.types import STATUT_BLOQUANT
 
     from .etat_dossier_electrique import verdict_a_quatre_mots
     from .terre import _cible_du_motif
-    rapport, conception, materiel = _rapport_publication(calepinage,
-                                                         layout=layout)
+    rapport, conception, materiel = _rapport_publication(
+        calepinage, layout=layout, porteur_simulation=porteur_simulation)
     motifs = rapport['motifs']
     bloquants = [{'code': motif['code'], 'libelle': motif['libelle'], 'detail': motif['source'],
                   **_cible_du_motif(motif['code'])}
@@ -2870,7 +2870,7 @@ def verdict_publiable(calepinage):
     return _rapport_publication(calepinage)[0]
 
 
-def _rapport_publication(calepinage, *, layout=None):
+def _rapport_publication(calepinage, *, layout=None, porteur_simulation=None):
     """CALX248 — ``{publiable, motifs}`` : TOUT ce qui empêche de publier.
 
     ACAL172 — ``layout`` évalue une AUTRE conception du même calepinage (le
@@ -2918,8 +2918,8 @@ def _rapport_publication(calepinage, *, layout=None):
     motifs.extend(_motifs_de_la_terre(_checklist_terre_tolerante(
         conception, donnees.get('terre'), norme,
         getattr(calepinage, 'company', None))[0]))
-    motifs.extend(_motifs_des_troncons(
-        troncons_du_calepinage(calepinage, layout=layout, longueurs_saisies=True)))
+    motifs.extend(_motifs_des_troncons(troncons_du_calepinage(
+        calepinage, layout=layout, longueurs_saisies=True, porteur_simulation=porteur_simulation)))
     # ACAL169 — L'AGRÉGATEUR UNIQUE : affectation imposée, polystring et
     # micro-onduleurs entrent ICI (jusqu'ici seule l'évaluation les voyait,
     # et l'écran affichait « Publiable » sur une chaîne de 20 modules pour

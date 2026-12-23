@@ -60,7 +60,7 @@ def verdict_electrique_de_la_variante(variante):
     if calepinage is None or not isinstance(document, dict) or not document:
         return indetermine
     try:
-        verdict = verdict_de_conception(calepinage, layout=document)
+        verdict = verdict_de_conception(calepinage, layout=document, porteur_simulation=variante)
     except TemperaturesInvalides:
         return indetermine
     return {'verdict': verdict['verdict'],

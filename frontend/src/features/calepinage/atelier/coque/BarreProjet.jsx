@@ -7,6 +7,7 @@ import {
   EtatDevisAJour, PHRASE_ATTENTE_SIMULATION, libelleDevisOccupe, marquerClicDevisHaut, useAttenteDiteEnHaut, usePhaseDevis,
 } from '../../BoutonDevis'
 import { BoutonMarine, Icone, Segmente } from './primitives'
+import useTablette from './useTablette'
 
 /* ============================================================================
    COQUE — LE BANDEAU DU PROJET (maquette v2 Main : 56 px ; au bureau il flotte sur la carte).
@@ -179,15 +180,19 @@ export default function BarreProjet({
   // reste à un toucher tant qu'elle tient). Le titre, le retour, l'enregistrement et le devis restent toujours dans le bandeau.
   const refBandeau = useRef(null)
   const repliables = calepinageId ? ['mode', 'visite'] : ['mode']
-  const nbReplies = useRepli(refBandeau, repliables, !cache)
-  const replie = new Set(repliables.slice(0, nbReplies))
+  // P89-9 — sur tablette, l'entrée de visite est toujours dans « Plus » ; la mesure de place ne porte que sur le mode.
+  const tablette = useTablette()
+  const mesures = tablette ? ['mode'] : repliables
+  const nbReplies = useRepli(refBandeau, mesures, !cache)
+  const replie = new Set(mesures.slice(0, nbReplies))
+  if (tablette && calepinageId) replie.add('visite')
   const entree = () => calepinageId && <EntreeVisite id={calepinageId} />
   const segmente = () => (
     <Segmente libelle="Mode" options={MODES} valeur={expert ? 'expert' : 'guide'} onChange={(v) => onExpert(v === 'expert')} />
   )
   return (
     <header ref={refBandeau} className="cal-barre-projet" data-testid="cal-barre-projet" hidden={cache || undefined}
-      data-replie={nbReplies || undefined}>
+      data-replie={replie.size || undefined}>
       {/* « ‹ Calepinages » referme l'atelier comme le geste qui l'a ouvert (`retour.onClick`, qui
           confirme d'abord une conception non enregistrée) ; à défaut, un lien vers la liste. */}
       {retour.onClick ? (
@@ -219,7 +224,7 @@ export default function BarreProjet({
         Mode expert
       </label>
       {!replie.has('mode') && segmente()}
-      {nbReplies > 0 && (
+      {replie.size > 0 && (
         <MenuPlus>
           {replie.has('mode') && segmente()}
           {replie.has('visite') && entree()}
