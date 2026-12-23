@@ -60,7 +60,9 @@ describe('RoofViewer — géométrie / dégradation', () => {
 
 describe('RoofViewer — rendu', () => {
   it('rend le plan SVG + le résumé des zones à partir du layout', () => {
-    render(<RoofViewer layout={sampleLayout()} />)
+    const choisi = sampleLayout()
+    choisi.zones[0].neededAuto = false
+    render(<RoofViewer layout={choisi} />)
     // Le SVG du plan est présent.
     expect(screen.getByTestId('roofviewer-svg')).toBeTruthy()
     // Le résumé mentionne le total de panneaux + le libellé de la zone.
@@ -147,5 +149,21 @@ describe('RoofViewer — rendu', () => {
     render(<RoofViewer layout={layout} />)
     expect(screen.getAllByText(/10 panneaux/).length).toBeGreaterThanOrEqual(1)
     expect(screen.queryByText(/12 panneaux/)).toBeNull()
+  })
+
+  it('ACAL2167 — pan automatique sans géométrie : ni le nombre stocké ni un total partiel', () => {
+    const lignes = [{ id: 1, designation: 'Panneau 550W', quantite: 14 }]
+    const pose = sampleLayout().zones[0]
+    const layout = sampleLayout()
+    layout.zones.push({
+      ...pose, id: 'z2', label: 'Annexe', neededAuto: false, neededPanels: 4,
+    })
+    render(<RoofViewer layout={layout} lignes={lignes} />)
+    // Le pan automatique n'affiche aucun nombre ; l'autre pan garde le sien.
+    expect(screen.queryByText(/12 panneaux/)).toBeNull()
+    expect(screen.getByText(/4 panneaux/)).toBeTruthy()
+    expect(screen.getByText('2 zones')).toBeTruthy()
+    // Le seul total de la page reste celui du devis.
+    expect(screen.getByText('14 × Panneau 550W')).toBeTruthy()
   })
 })
