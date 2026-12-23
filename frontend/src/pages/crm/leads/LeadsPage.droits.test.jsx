@@ -73,7 +73,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); sessionStorage.clear() })
 
 describe('LeadsPage — droits métier (ADRG152)', () => {
-  it("Commercial : Responsable inerte ; Viewer : aucun geste d'écriture", async () => {
+  it("Commercial : Responsable inerte, « Marquer perdu » offert", async () => {
     for (const vue of ['liste', 'kanban']) {
       monter(COMMERCIAL, vue)
       const lignes = await pickers()
@@ -84,8 +84,10 @@ describe('LeadsPage — droits métier (ADRG152)', () => {
     // Commercial (`crm_modifier`) : « Marquer perdu » reste offert sur la carte.
     monter(COMMERCIAL, 'kanban')
     expect(await menuPerdu()).not.toBeNull()
-    cleanup()
-    // Viewer en kanban : « Responsable » inerte, aucun « Perdu », un glisser n'envoie aucun PATCH.
+  })
+
+  // Deux tests, pas un : à quatre montages de la page, le cumul dépassait sous charge les 20 s d'un seul test.
+  it("Viewer en kanban : « Responsable » inerte, aucun « Perdu », un glisser n'envoie aucun PATCH", async () => {
     monter(VIEWER, 'kanban')
     for (const b of await pickers()) expect(b).toBeDisabled()
     expect(await menuPerdu()).toBeNull()
