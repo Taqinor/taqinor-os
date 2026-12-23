@@ -3,11 +3,11 @@
 // `data-sans-montant` dit au script de ne pas écrire la sixième cellule (l'argent vit dans `ventes`).
 // ACAL1525 (K-COLONNE-ETROITE) — aucune largeur minimale : les cinq colonnes tiennent dans la colonne de 320 px,
 // la configuration passe à la ligne, kWh/an et % du besoin restent visibles sans défilement horizontal.
-export default function TableauComparatif() {
+export default function TableauComparatif({ inerte }) {
   return (
     <details className="mt-6 rounded-xl border border-border bg-card" data-sans-montant-bloc="1">
       <summary className="min-h-11 cursor-pointer px-5 py-3 text-sm font-semibold text-primary-text">Comparer les poses</summary>
-      <div id="rp9-compare-wrap" data-sans-montant="1" hidden className="p-0">
+      <div id="rp9-compare-wrap" inert={inerte} data-sans-montant="1" hidden className="p-0">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-2">
           <p className="text-xs text-muted-foreground">Chaque ligne est une pose possible sur ce toit ; cliquez-en une pour la voir.</p>
           <label className="flex items-center gap-2 text-xs text-muted-foreground">

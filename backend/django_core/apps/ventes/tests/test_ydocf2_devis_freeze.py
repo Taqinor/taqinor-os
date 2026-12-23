@@ -384,6 +384,67 @@ class PasseOutreDirecteurDevisTests(TestCase):
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(lignes_passe_outre(devis.id).count(), 1)
 
+    def test_signe_electroniquement_ferme_a_tous_chaque_geste(self):
+        """Un devis SIGNÉ ÉLECTRONIQUEMENT ne se corrige par personne : le
+        Directeur avec l'en-tête reçoit, sur chaque geste que le gel par
+        statut lui ouvre ailleurs, un 409 non marqué qui dit pourquoi."""
+        from apps.ventes.models import DevisSignature
+        devis = self._devis(11, Devis.Statut.ACCEPTE)
+        ligne = self._ligne(devis)
+        DevisSignature.objects.create(
+            company=self.company, devis=devis, signataire_nom='Signataire',
+            consentement_explicite=True, signed_at=timezone.now())
+        api = auth(self.directeur)
+        base = f'/api/django/ventes/devis/{devis.id}/'
+        url_ligne = f'/api/django/ventes/devis-lignes/{ligne.id}/'
+        gestes = (
+            ('entete', 'patch', base, {'note': 'x'}),
+            ('ligne modifiée', 'patch', url_ligne, {'quantite': '2'}),
+            ('ligne ajoutée', 'post', '/api/django/ventes/devis-lignes/', {
+                'devis': devis.id, 'produit': self.produit.id,
+                'designation': 'Panneau', 'quantite': '1',
+                'prix_unitaire': '1000'}),
+            ('ligne supprimée', 'delete', url_ligne, None),
+            ('lots', 'post', f'{base}lots/', {'nom_lot': 'Lot A'}),
+            ('remplacer les lignes', 'post', f'{base}replace-lines/',
+             {'lignes': []}),
+            ('etude-params', 'patch', f'{base}etude-params/',
+             {'recommended_option': 'Sans batterie'}),
+            ('surcharges', 'patch', f'{base}overrides/', {}),
+            ('BOQ électrique', 'post', f'{base}ajouter-boq-electrique/', {}),
+            ('étude électrique', 'post', f'{base}conception-electrique/', {}),
+            ('simuler', 'post', f'{base}simuler/', {}),
+            ('image de toit', 'post', f'{base}roof-image/', {}),
+            ('taille (config)', 'patch', f'{base}offres-tailles/config/',
+             {'cle': 'recommande', 'nb_panneaux': 21}),
+            ('taille (régénérer)', 'post',
+             f'{base}offres-tailles/regenerer/', {}),
+            ('taille (appliquer)', 'post',
+             f'{base}offres-tailles/appliquer/', {'cle': 'recommande'}),
+            ('dérive (ré-appliquer)', 'post', f'{base}reappliquer-lead/', {}),
+            ('dérive (acquitter)', 'post', f'{base}acquitter-derive/', {}),
+        )
+        for nom, methode, url, corps in gestes:
+            with self.subTest(geste=nom):
+                r = getattr(api, methode)(
+                    url, corps, format='json', **ENTETE_PASSE_OUTRE)
+                self.assertEqual(r.status_code, 409,
+                                 (nom, getattr(r, 'data', None)))
+                corps_refus = str(getattr(r, 'data', None) or r.content)
+                self.assertIn('signé électroniquement', corps_refus)
+                self.assertNotIn('passe_outre', corps_refus)
+        with self.subTest(geste='suppression'):
+            r = api.delete(base, **ENTETE_PASSE_OUTRE)
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertNotIn('passe_outre', r.data)
+        ligne.refresh_from_db()
+        self.assertEqual(ligne.quantite, Decimal('1'))
+        self.assertEqual(devis.lignes.count(), 1)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, Devis.Statut.ACCEPTE)
+        self.assertNotEqual(devis.note, 'x')
+        self.assertFalse(lignes_passe_outre(devis.id).exists())
+
 
 class PasseOutreSuppressionDevisTests(TestCase):
     """Supprimer un devis non brouillon : règle de l'équipe inchangée ; le

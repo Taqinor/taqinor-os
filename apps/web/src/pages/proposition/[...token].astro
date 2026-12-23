@@ -582,9 +582,10 @@ const ctaStatut = ctaEstUnStatut(visiteFermee, visiteClient?.etat); // T2-06 —
 // version en vigueur quand elle a été envoyée (jamais une redirection, jamais
 // le contenu de la nouvelle version sous ce jeton).
 const remplacement = ok ? resolveRemplacement(data!) : null;
-// P97-06 — une offre qui ne se signe plus (nouvelle version, date passée, refus, retrait) le dit dès le haut
+// P97-06 — une offre qui ne se signe plus (déjà acceptée, nouvelle version, date passée, refus, retrait) le dit dès le haut
 // de la page et n'invite nulle part à signer.
-const horsSignature = ok ? libellesHorsSignature(offerState, remplacement, data?.reference || q?.ref || '') : null;
+const horsSignature = ok ? libellesHorsSignature(offerState, remplacement, data?.reference || q?.ref || '',
+  { date: data?.date_acceptation, suivi: `/suivi/${encodeURIComponent(token)}/` }) : null;
 const versSigner = { ...libellesVersSigner(visiteFermee, visiteClient?.etat), ...horsSignature }; // CADV137 — hero, CTA du pli, chapitre, barre collante, carte de taille.
 // QJR627 (D-QJR5-6) — le texte CLIENT du champ « Notes » du devis, le même que
 // le PDF imprime ; absent ou vide → aucun bloc.
@@ -1774,7 +1775,7 @@ const waLink = ok ? whatsappLink(reference) : '';
 // point de décision de la page lisent comme du remplissage. Prérempli DISTINCT
 // par intention (voir whatsappLinkForIntent) ; waLinkVoice sert l'invitation
 // à la note vocale (canal natif WhatsApp, plus rapide pour beaucoup de clients).
-const waLinkDiscuss = horsSignature?.action.externe ? horsSignature.action.href : ok ? whatsappLinkForIntent(reference, 'discuss') : '';
+const waLinkDiscuss = horsSignature?.action.externe ? horsSignature.action.href : ok ? whatsappLinkForIntent(reference, horsSignature ? 'question' : 'discuss') : '';
 const waLinkQuestion = ok ? whatsappLinkForIntent(reference, 'question') : '';
 const waLinkVoice = ok ? whatsappLinkForIntent(reference, 'voice') : '';
 
@@ -2132,7 +2133,9 @@ const cumul25Avec = ok ? cumulAnnuelServi(data, true) : [];
  *  seconde série à côté du prix officiel. Vide ⇒ aucun tableau. */
 const cumul25 = recoVariante === 'avec' ? cumul25Avec : cumul25Sans;
 /** P97-08 — la baisse du cumul l'année où l'onduleur est remplacé, expliquée depuis les hypothèses servies. */
-const cumul25Onduleur = phraseRemplacementOnduleur(data, cumul25);
+// Deux options, ou un devis réduit à « sans » dont l'équipement sert aussi « avec » : le coût unique servi peut être celui de l'autre.
+const coutOnduleurAmbigu = twoOptions || (recoVariante === 'sans' && variantesServables(data).includes('avec'));
+const cumul25Onduleur = phraseRemplacementOnduleur(data, cumul25, recoVariante, coutOnduleurAmbigu);
 /** « aucune hausse tarifaire supposée » : le drapeau est SERVI (`escalade_
  *  tarifaire_pct === 0`). Absent ⇒ pas de note — on n'affirme pas une
  *  hypothèse qu'on ne lit pas. */
