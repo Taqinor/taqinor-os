@@ -1095,9 +1095,11 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         import copy
 
         from apps.calepinage.services import devis_apercu, lecture_liste
+        from apps.calepinage.services.comparaison import CLE_EMPREINTE_POSE
         from apps.calepinage.services.electrique import (CLE_SIMULATION, empreinte_simulation_du_jour,
                                                          enregistrer_fournisseur_temperatures)
         from apps.stock.models import Produit
+        from apps.ventes.services import layout_hash
 
         from .acal_livrables_helpers import LAYOUT_SIMULABLE
         from .test_acal_empreinte_simulation import _tmy_rejoue
@@ -1120,7 +1122,12 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
                 self._ranger_l_onduleur(pk, None if cas == 'designe_a_la_main' else choisis[pk], a_jour=True)
         pose = copy.deepcopy(LAYOUT_SIMULABLE)
         pose['zones'][0]['geometry']['count'] = 60
-        Calepinage.objects.filter(pk=lignes['pose_changee']).update(roof_layout=pose)
+        # Comme en production : la simulation range l'empreinte de la pose simulée, l'écrivain du calepinage remet
+        # ``layout_hash`` à jour avec la pose ; la liste sait alors la ligne périmée sans rien composer.
+        changee = Calepinage.objects.get(pk=lignes['pose_changee'])
+        Calepinage.objects.filter(pk=changee.pk).update(
+            roof_layout=pose, layout_hash=layout_hash(pose),
+            resultat={**changee.resultat, CLE_EMPREINTE_POSE: layout_hash(LAYOUT_SIMULABLE)})
         with composition as compose:
             _lire_liste(self)
         self.assertEqual(compose.call_count, 0, compose.call_args_list)  # catalogue inchangé : l'onduleur rangé sert
