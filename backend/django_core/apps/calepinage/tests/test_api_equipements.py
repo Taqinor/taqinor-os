@@ -432,6 +432,25 @@ class EcartsAvecLeDevisTest(BaseEquipements):
                 reponse = self.api.post(self.url_choix, {'garde': garde, 'jeton': 'x'}, format='json')
                 self.assertEqual((reponse.status_code, list(reponse.data)), (400, ['garde']))
 
+    def test_le_schema_declare_dit_ce_que_la_vue_valide(self):
+        """CI lot 74 (fuzz) — un corps conforme au schéma déclaré n'est jamais un 400, un corps refusé ne l'est pas."""
+        import jsonschema
+        from drf_spectacular.drainage import get_override
+
+        from apps.calepinage.services.arbitrage_devis import erreur_de_forme
+        from apps.calepinage.views.arbitrage_devis import _ChoixGardeField
+
+        schema = get_override(_ChoixGardeField, 'field')
+        for garde in ('devis', 'calepinage', {'onduleur': 'devis'}, {'panneau': 'calepinage', 'batterie': 'devis'},
+                      {'onduleur': 'devis', 'panneau': 'devis', 'batterie': 'calepinage'},
+                      'autre', '', {}, {'structure': 'devis'}, {'onduleur': 'autre'}, {'onduleur': ['devis']},
+                      {'onduleur': None}, ['devis'], None, 3, True):
+            with self.subTest(garde=garde):
+                conforme = not list(jsonschema.Draft202012Validator(schema).iter_errors(garde))
+                self.assertEqual(conforme, erreur_de_forme(garde) is None)
+                reponse = self.api.post(self.url_choix, {'garde': garde, 'jeton': 'x'}, format='json')
+                self.assertEqual(reponse.status_code == 400, not conforme, reponse.data)
+
     def test_jeton_perime_et_choix_inconnu_refuses(self):
         reponse = self.api.post(self.url_choix, {'garde': 'devis', 'jeton': 'x'}, format='json')
         self.assertEqual(reponse.status_code, 409, reponse.data)
