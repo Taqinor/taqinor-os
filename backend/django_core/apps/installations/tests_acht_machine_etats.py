@@ -11,11 +11,13 @@ Run :
     powershell -File scripts/test-backend.ps1 -RestoreDb \
         -Modules "apps.installations.tests_acht_machine_etats"
 """
+import json
 from decimal import Decimal
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.db.models import Sum
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -28,10 +30,62 @@ from apps.installations.models import (
 from apps.installations.services import notifier_jalon_a_facturer
 from apps.stock.models import MouvementStock, Produit
 from apps.ventes.models import Devis, LigneDevis
+from core import passe_outre
 from core.events import devis_accepted
 
 User = get_user_model()
 BASE = '/api/django/installations/chantiers/'
+CONTRAT = (Path(__file__).resolve().parent / 'contract_samples'
+           / 'chantier_changer_statut.json')
+
+
+def _contrat():
+    return json.loads(CONTRAT.read_text('utf-8'))
+
+
+class ContratChangerStatutTests(SimpleTestCase):
+    """ACHT1500 / ACHT1428 — forme du contrat
+    ``contract_samples/chantier_changer_statut.json`` (écrit avant le code) :
+    la clé qui dit qu'un refus est passable outre est celle du mécanisme
+    commun, jamais une clé propre aux chantiers."""
+
+    def test_rejeu_est_le_mecanisme_commun(self):
+        self.assertEqual(_contrat()['rejeu'], {
+            'entete': passe_outre.ENTETE, 'valeur': passe_outre.VALEUR})
+
+    def test_refus_equipe_sans_marque_refus_directeur_marque(self):
+        c = _contrat()
+        equipe, directeur = (c['exemple_409_saut_equipe'],
+                             c['exemple_409_saut_directeur'])
+        self.assertEqual(set(equipe), {'detail', 'statut'})
+        self.assertEqual(
+            set(directeur),
+            {'detail', 'statut', passe_outre.CLE, passe_outre.CLE_EFFET})
+        self.assertEqual(directeur[passe_outre.CLE], passe_outre.VALEUR)
+        # Le même texte pour tous, mot pour mot celui de la machine d'états.
+        libelles = dict(Installation.Statut.choices)
+        texte = (f"Passage de {libelles['signe']} à {libelles['installe']} "
+                 "refusé : un pas à la fois.")
+        for corps in (equipe, directeur):
+            self.assertEqual(corps['statut'], [texte])
+            self.assertEqual(corps['detail'], texte)
+        for cle in ('materiel_commande', 'planifie', 'en_cours', 'installe'):
+            self.assertIn(str(libelles[cle]), directeur[passe_outre.CLE_EFFET])
+
+    def test_saut_arrete_par_une_condition_non_marque(self):
+        arrete = _contrat()['exemple_409_saut_arrete_par_une_condition']
+        self.assertEqual(set(arrete), {'detail', 'statut'})
+        self.assertEqual(arrete['statut'], [arrete['detail']])
+
+    def test_refus_du_pv_de_reception(self):
+        pv = _contrat()['pv_reception_avant_installe']
+        self.assertEqual(set(pv['exemple_409_equipe']), {'detail'})
+        self.assertEqual(
+            set(pv['exemple_409_directeur']),
+            {'detail', passe_outre.CLE, passe_outre.CLE_EFFET})
+        self.assertEqual(pv['exemple_409_equipe']['detail'],
+                         pv['exemple_409_directeur']['detail'])
+        self.assertIn('« Installé »', pv['exemple_409_equipe']['detail'])
 
 
 class MachineEtatsChantierTests(TestCase):

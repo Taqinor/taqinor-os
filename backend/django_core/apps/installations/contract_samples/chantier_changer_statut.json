@@ -1,0 +1,43 @@
+{
+  "endpoint": "PATCH /api/django/installations/chantiers/<int:pk>/ (corps {\"statut\": \"<cle>\"})",
+  "forme_serveur": "refus 409 seulement",
+  "pourquoi": "Chantiers L5 lot 3, ACHT1500 (D-CHL5-21, Reda 23/12/2026) : le Directeur peut sauter des étapes EN AVANT par « Passer outre » ; tout autre profil garde « un pas à la fois ». Contrat écrit AVANT le code : le lot écran `chantiers` le lit pour savoir quelle clé dit qu'un refus est passable outre. Rien de neuf à écrire dans un écran : c'est le dialogue COMMUN (`frontend/src/lib/passeOutre.js`, intercepteur de `api/axios.js`) qui lit `passe_outre`, relit `detail` puis `passe_outre_effet`, et rejoue LA MÊME requête avec l'en-tête de `rejeu`. L'écran doit seulement laisser partir le PATCH d'un saut quand l'utilisateur est Directeur (ne plus griser la cible), et laisser le refus s'afficher pour les autres. Textes fictifs mais formés comme le serveur les forme.",
+  "regles": [
+    "Le texte du refus est celui d'hier, mot pour mot, pour TOUS les profils, Directeur compris : « Passage de <ancien> à <nouveau> refusé : un pas à la fois. » (clé `statut`, liste ; `detail` = sa première phrase).",
+    "`passe_outre` et `passe_outre_effet` ne sont présentes QUE pour un Directeur, et QUE pour un saut EN AVANT de plus d'un rang. Absentes : pour tout autre profil ; pour un recul de plus d'un rang ; pour un chantier annulé ; pour tout refus qui n'est pas « un pas à la fois » (acompte non encaissé, étape bloquante, site professionnel sans convention, réouverture d'un clôturé : ces refus gardent leurs propres règles et leurs propres motifs).",
+    "Sans l'en-tête de `rejeu`, rien n'est écrit : le Directeur reçoit le même 409 que l'équipe, marqué en plus.",
+    "Avec l'en-tête, envoyé par un Directeur : le chantier traverse CHAQUE étape intermédiaire dans l'ordre, puis la cible, avec les effets de chacune (dates, jalons, stock sorti à « Installé », parc et garantie à « Réceptionné », événements), dans UNE transaction ; réponse 200, le chantier servi comme d'habitude. Une ligne au journal d'activité (« Passe-outre du directeur : … ») et une note à l'historique du chantier disent le saut, les étapes traversées et son auteur.",
+    "Si une étape traversée est refusée par une condition qui n'est pas « un pas à la fois », TOUT le saut est annulé (rien n'est écrit) et le 409 nomme l'étape et la condition (`exemple_409_saut_arrete_par_une_condition`) ; ce refus n'est pas marqué `passe_outre`.",
+    "L'en-tête envoyé par un compte qui n'est pas Directeur ne change rien : même 409, non marqué."
+  ],
+  "rejeu": {
+    "entete": "X-Taqinor-Passe-Outre",
+    "valeur": "directeur"
+  },
+  "exemple_409_saut_equipe": {
+    "detail": "Passage de Signé à Installé refusé : un pas à la fois.",
+    "statut": ["Passage de Signé à Installé refusé : un pas à la fois."]
+  },
+  "exemple_409_saut_directeur": {
+    "detail": "Passage de Signé à Installé refusé : un pas à la fois.",
+    "statut": ["Passage de Signé à Installé refusé : un pas à la fois."],
+    "passe_outre": "directeur",
+    "passe_outre_effet": "Le chantier traversera dans l'ordre : Matériel commandé, Planifié, En cours, Installé. Chaque étape produira ses effets (dates, jalons, stock sorti à « Installé », parc et garantie à « Réceptionné ») et le saut sera inscrit à l'historique du chantier."
+  },
+  "exemple_409_saut_arrete_par_une_condition": {
+    "detail": "Saut arrêté à l'étape « Planifié » : Planification refusée : l'acompte de ce devis n'est pas encore encaissé (réglage société « acompte avant planification »). Rien n'a été modifié.",
+    "statut": ["Saut arrêté à l'étape « Planifié » : Planification refusée : l'acompte de ce devis n'est pas encore encaissé (réglage société « acompte avant planification »). Rien n'a été modifié."]
+  },
+  "pv_reception_avant_installe": {
+    "tache": "ACHT1428 (Reda 23/12/2026) : le serveur refuse d'émettre le PV de réception avant l'étape « Installé » ; le Directeur passe outre par le même dialogue commun.",
+    "regle_servie_par": "apps.installations.services.raison_pv_reception_avant_installe(installation) : la phrase du refus, ou None à partir de « Installé ».",
+    "exemple_409_equipe": {
+      "detail": "Le PV de réception ne peut pas encore être émis : le chantier est à l'étape « Planifié » et la pose n'est pas terminée. Passez d'abord le chantier à l'étape « Installé »."
+    },
+    "exemple_409_directeur": {
+      "detail": "Le PV de réception ne peut pas encore être émis : le chantier est à l'étape « Planifié » et la pose n'est pas terminée. Passez d'abord le chantier à l'étape « Installé ».",
+      "passe_outre": "directeur",
+      "passe_outre_effet": "Le PV de réception sera émis alors que le chantier n'est pas encore à l'étape « Installé »."
+    }
+  }
+}
