@@ -33,7 +33,7 @@ def _sans_batterie_choisie(document):
             and document.get('scenarioSource') == 'choix')
 
 
-def ligne_a_simuler(lignes, document):
+def _ligne_a_simuler(lignes, document):
     """``{produit, packs}`` de LA batterie que la simulation prend au devis (``arbitrage_devis._lignes_du_devis``),
     ou ``None`` : aucune, plusieurs lignes (le calepinage n'en simule qu'une, le devis les additionne), batterie
     de la seule option « avec » (la pose décrit l'option sans), ou installation choisie sans batterie."""
@@ -49,7 +49,7 @@ def _ligne_du_devis_lie(calepinage, document):
     from .devis import _devis_lie_actif
 
     devis = _devis_lie_actif(calepinage) if getattr(calepinage, 'devis_id', None) else None
-    return None if devis is None else ligne_a_simuler(_lignes_du_devis(devis), document)
+    return None if devis is None else _ligne_a_simuler(_lignes_du_devis(devis), document)
 
 
 def completer_la_declaration(declaration, batterie, calepinage, document):
@@ -116,4 +116,4 @@ def geste_pour_la_compter(bloc, lignes, document):
     motif = str((bloc if isinstance(bloc, dict) else {}).get('motif_absence') or '')
     if motif and not _omise_faute_de_choix(bloc):
         return motif
-    return GESTE_RELANCER if ligne_a_simuler(lignes, document) else GESTE_DESIGNER
+    return GESTE_RELANCER if _ligne_a_simuler(lignes, document) else GESTE_DESIGNER

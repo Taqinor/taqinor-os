@@ -62,7 +62,7 @@ __all__ = [
     'PlancheRefusee', 'geometrie_de_planche',
     'svg_de_planche', 'html_de_planche', 'rendre_planche_svg',
     'rendre_planche_pdf', 'nom_de_fichier',
-    'hash_court', 'texte_d_empreinte',
+    'hash_court',
     'CONTENU_IMPLANTATION', 'CONTENU_TOITURE', 'CONTENU_MASSE',
     'CONTENU_POSE', 'CONTENUS',
     'rendre_plan_pdf', 'PlanDePoseRefuse',
@@ -1190,7 +1190,7 @@ def hash_court(empreinte):
     return texte[:TAILLE_HASH_COURT] if texte else ''
 
 
-def texte_d_empreinte(layout_hash, version_moteur, moment):
+def _texte_d_empreinte(layout_hash, version_moteur, moment):
     """« calepinage <hash court> · moteur <version> · <date> » — termes ABSENTS omis.
 
     ``moment`` est fourni par l'appelant (jamais lu d'une horloge cachée) :
