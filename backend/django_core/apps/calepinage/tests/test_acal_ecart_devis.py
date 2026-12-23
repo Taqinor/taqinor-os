@@ -478,6 +478,8 @@ class EcartDevisTest(BaseApiCalepinage):
                                   prix_unitaire=Decimal('100'))
         servi = resultat_calepinage(Calepinage.objects.get(pk=calepinage.pk), materiel=MATERIEL)
         self.assertNotIn('batterie_du_devis', servi)
+        # Le résultat d'essai compte une batterie simulée : ici la simulation servie n'en a pas.
+        servi = dict(servi, batterie=None, autoconsommation=None)
         with mock.patch('apps.calepinage.views.electrique.resultat_calepinage', return_value=servi):
             reponse = self.api.get('/api/django/calepinage/calepinages/%d/resultat/' % calepinage.pk)
         self.assertEqual(reponse.status_code, 200)
