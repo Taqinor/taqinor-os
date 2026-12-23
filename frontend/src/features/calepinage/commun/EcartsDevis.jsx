@@ -119,7 +119,7 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
       aria-labelledby={titre} data-testid="cal-ecarts-devis">
       <h3 id={titre} className="font-semibold">Quel matériel garder ?</h3>
       {question && <p role="status">{question}</p>}
-      {onduleurJuge && <p role="status" data-testid="cal-ecart-onduleur-juge">{onduleurJuge}</p>}
+      {onduleurJuge && <p role="status">{onduleurJuge}</p>}
       <ul className="space-y-2">
         {ecarts.map((e) => (
           <li key={e.element} data-testid={`cal-ecart-${e.element}`}>
