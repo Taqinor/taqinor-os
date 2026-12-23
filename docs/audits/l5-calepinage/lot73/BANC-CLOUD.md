@@ -1,8 +1,61 @@
 # Banc de test cloud — lot 73
 
-Dernière mise à jour : 23/12/2026 en fin de matinée UTC (tour 2 en tête, tour 1 archivé dessous).
+Dernière mise à jour : 23/12/2026, 12 h 15 UTC (tour 3 en tête, tours 2 et 1 archivés dessous).
 
-## TOUR 2 — branche d'intégration `lot69/cloud-vert`
+## TOUR 3 — tête `8d04eb6c40`, branche d'intégration `lot69/cloud-vert2`
+
+`lot69/cloud-vert2` = `443363d5cc` = tête du lot `8d04eb6c40` + UN commit (le test de parité, ci-dessous). Ma variante du juge batterie n'y est pas (la vôtre fait foi). Aucun chiffre client changé par le banc dans ce tour.
+
+### Suite Django complète, huit lots comme la CI (`ci_shard.py <i> 8`, Postgres, `--exclude-tag=pdf --exclude-tag=slow --parallel 4`, une base fraîche par lot)
+
+Aucun lot avorté. Le lot aveugle de la CI est le lot 3 : il passe en entier ici.
+
+| Lot | Tests | Échecs | Erreurs | Verdict |
+|---|---|---|---|---|
+| 0 | 7 310 | 3 | 0 | rouge |
+| 1 | 7 325 | 0 | 0 | vert (1 sauté) |
+| 2 | 7 405 | 0 | 0 | vert (1 échec attendu) |
+| 3 | 7 222 | 0 | 0 | vert (1 sauté) |
+| 4 | 959 | 2 | 0 | rouge |
+| 5 | 7 040 | 0 | 0 | vert |
+| 6 | 7 773 | 0 | 0 | vert |
+| 7 | 7 708 | 2 | 0 | rouge (10 sautés) |
+| Total | 52 742 | 7 | 0 | |
+
+**Pourquoi le lot 3 avortait en CI** : `test_acal_parite_compte_modules` (l. 382) cherchait `'azimut 90°'` dans le SVG de la planche ; R92-14 (`5042dc815d`) écrit les versants en mots. L'échec porte le SVG entier dans son message, que le lanceur parallèle ne sait pas transmettre (`MaybeEncodingError`), et tout le lot tombe. Correction (test en retard) : commit `443363d5cc`, le test extrait la ligne et exige « Pan Sud — versant Est : 2 panneaux, 1,44 kWc · versant Ouest : 2 panneaux, 1,44 kWc · inclinaison 10° ». D'autres assertions à SVG entier peuvent produire la même chute : non cherché.
+
+### Ce qui reste rouge, nominativement (7 tests)
+
+| Test | Lot | Constat | Suite |
+|---|---|---|---|
+| `ventes…test_yopsb13_devis_query_budget.DevisListQueryBudgetTests.test_devis_ci_requetes_constantes_n_3n` | 0 | 19 requêtes pour 8 devis, 27 pour 24 : une lecture par devis dans la liste C&I | Lane opus en cours |
+| `calepinage…test_calx310_plan_cablage.RenduPartageTest.test_le_svg_du_calepinage_porte_l_empreinte` | 0 | `'calepinage abababababab'` absent du SVG | Lane en cours (probable test en retard sur R92-10) |
+| `calepinage…test_politique_pertes_pvgis.AucunePerteCacheeTest.test_aucun_litteral_de_perte_en_dur` | 0 | 5 lignes prises pour des pertes en dur, la première `note_calcul.py:308` (docstring P95-14) | Lane en cours |
+| `calepinage…test_acal_services_sans_orphelin…test_aucune_fonction_publique_de_service_sans_appelant_hors_module` | 4 | 3 fonctions sans appelant : `batterie_du_devis.py:36 ligne_a_simuler`, `ecart_devis.py:127 batterie_du_devis_non_simulee`, `planche.py:1193 texte_d_empreinte` | Lane en cours |
+| `ventes…test_ciq231_sensibilites.SensibiliteMonotoneTest.test_devis_envoye_garde_son_tableau_brouillon_corrige` | 7 | `DatabaseOperationForbidden` : le calcul des sensibilités lit la base dans un test sans base | Lane opus en cours |
+| `ventes…test_ciq231_sensibilites.SensibiliteMonotoneTest.test_niveau_14_seul_sert_le_retour_au_dixieme` | 7 | idem | idem |
+| `ventes…test_split_devis_solar.RenduHtmlSolarTests.test_empreintes_html_identiques` | 4 | Rouge sur ce banc à chaque tour, vert en CI aux tours précédents | Propre au banc, rien à corriger |
+
+### Les modules demandés en premier (18 modules, 767 tests, 2 rouges)
+
+Verts : `test_acal_batterie_declaration`, `test_acal_ecart_devis`, `test_calx188_batterie`, `test_acal_resync_annonce`, `test_resync_les_deux`, `test_build_from_layout`, `test_ciq205_base_tva`, `test_ciq109_production_ci`, `test_calx182_module_par_module` (dont `Lot59MemesChiffresPlusVite` : aucun des 8 échecs signalés), `test_calx297_rapport_etude`, `test_cal176_note_calcul`, `test_pret_a_envoyer`, `test_cal175_sorties`, `test_calx46_calepinage_du_devis`, `test_quote_engine`, `test_acal_parite_compte_modules` (avec `443363d5cc`).
+Rouges : `test_yopsb13` (19 / 27) et `test_calx310` (l. 506), repris au tableau ci-dessus.
+
+### Pas encore lu
+
+vitest `frontend`, `node --test`, `apps/web` (check, build, vitest), `check_openapi_schema.py`, tests tagués `pdf`, gardes `stage-names` et `backend-lint-fast` sur cette tête : en cours ou à lancer.
+
+### À savoir
+
+Des tests écrivent des fichiers dans l'arbre : `backend/django_core/compta/portail_docs/` (PDF et `plan.txt`), non suivis, apparus pendant la suite. Supprimés ici ; le test fautif n'est pas identifié.
+
+---
+
+# TOUR 2 (archivé) — têtes `4ecaa8811b` à `8e698abdb1`
+
+Ce tour est clos. Sa branche `lot69/cloud-vert` (`5608349af2`) porte une variante du juge de l'option batterie (`5356f9152d`, `d9a6c4bb79`) que l'orchestrateur a écartée au profit de la correction du lot (`c996b4d7d1`, `59015e2a47`) : ne pas la fusionner. `lot69/cloud-verrou` et la première `cloud-vert` (`d7a499ac57`) sont fusionnées.
+
+## Détail du tour 2
 
 `lot69/cloud-vert` = `a074c3e6e5` = tête du lot `8e698abdb1` + UNE correction du banc (le juge de l'option batterie, ci-dessous). Le reste de mon premier paquet est déjà dans la tête du lot (repris ou refait de votre côté ; sur les fichiers en conflit vos versions font foi). Rejeu complet en cours sur `a074c3e6e5` ; aucun verdict de suite complète lu à cette heure.
 
