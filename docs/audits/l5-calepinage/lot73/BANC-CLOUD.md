@@ -1,48 +1,45 @@
 # Banc de test cloud — lot 73
 
-Dernière mise à jour : 23/12/2026, 10 h UTC (tour 2 en tête, tour 1 archivé dessous).
+Dernière mise à jour : 23/12/2026 en fin de matinée UTC (tour 2 en tête, tour 1 archivé dessous).
 
 ## TOUR 2 — branche d'intégration `lot69/cloud-vert`
 
-État au 23/12/2026, 10 h UTC. `lot69/cloud-vert` poussée à `d7a499ac57` = tête du lot `ef1bf67fc4` (fusionnée à 09 h 30) + les corrections ci-dessous. Rejeu complet en cours sur cette tête ; aucun verdict de suite complète encore lu.
+`lot69/cloud-vert` = `a074c3e6e5` = tête du lot `8e698abdb1` + UNE correction du banc (le juge de l'option batterie, ci-dessous). Le reste de mon premier paquet est déjà dans la tête du lot (repris ou refait de votre côté ; sur les fichiers en conflit vos versions font foi). Rejeu complet en cours sur `a074c3e6e5` ; aucun verdict de suite complète lu à cette heure.
 
-### À lire d'abord : un chiffre vu par un client change
+### À lire d'abord : des chiffres vus par un client changent (moteur de devis)
 
-**Option batterie d'un client triphasé (commit `4b272b7e97`, `ventes/domain/geometrie.py::_refus_de_l_option_batterie`).** Défaut trouvé derrière le test rouge `test_p93_07_apercu_dit_la_batterie_demandee_et_non_proposee` : pour une fiche triphasée (ou sans raccordement, donc supposée triphasée) et un catalogue sans onduleur hybride triphasé, le devis partait avec des panneaux et une batterie, sans onduleur, étiqueté « Sans batterie », et l'aperçu ne disait rien. Désormais l'option batterie n'est pas proposée et l'aperçu écrit « Batterie demandée sur la fiche, non proposée : aucun onduleur hybride triphasé… ». Le brouillon de devis ne chiffre donc plus la batterie dans ce cas. Vérifié par la lane : module `test_acal_resync_annonce` 67 tests verts. Non vérifié : « Générer le devis » et la resynchronisation d'un devis existant. Une contre-vérification indépendante (opus) de ce commit est en cours ; son verdict sera écrit ici. Reste connu, non corrigé : en triphasé avec un catalogue monophasé, le devis réseau se crée encore sans onduleur (avertissement à la création seulement).
+**Client triphasé sans onduleur hybride triphasé composable : la batterie n'est plus vendue sans onduleur.** Trois commits, tous dans `lot69/cloud-vert` :
 
-### Corrections du premier paquet (toutes dans `lot69/cloud-vert`)
-
-| Rouge sur `4ecaa8811b` | Cause | Correction | Commit |
-|---|---|---|---|
-| `test_la_marque_porte_la_cle_du_logo_jamais_ses_balises` (`VERSION_RENDU` 3, attendu 4) | La fusion `afc4e9a72a` a gardé 3 alors que son second parent portait 4 | Produit : version 4 rétablie, empreinte refigée par `garde_rendu.py` | `ecd6c4dd4f`, puis `d7a499ac57` |
-| `test_rapport_imprime_l_empreinte_de_la_simulation` | Test en retard sur R92-08 (`c57933de75`, empreinte masquée) | Test : exige l'absence de l'empreinte, la provenance reste vérifiée | `e1252d5312` |
-| `test_le_rapport_imprime_le_constat_batterie_sans_consigne` | Test en retard sur R92-08 (consigne d'équipe retirée exprès) | Test : exige la première phrase et l'absence de la seconde | `f902976a69` |
-| `test_aucun_litteral_de_perte_en_dur` | Faux positif : `width:20%` du CSS de `rapport/pertes.py` | Produit : `width:36mm` (un cinquième des 182 mm utiles) ; aspect du PDF non regardé | `9d371c61d3` |
-| `test_la_file_a_traiter_ne_calcule_rien_du_moteur` (127 requêtes, budget 122) | R92-12 (`c813161a7f`) lit 5 fois de plus | Produit : `selectors.calepinages_a_traiter` lit réglages et lead une fois ; mesuré 90 ; budget inchangé | `c4451d2b41` |
-| `test_a16_liste_et_fiche_jugent_pareil_avec_l_onduleur_range` | Fixture irréaliste (onduleurs sans rôle) | Test : fixture nommée « onduleur réseau », attentes inchangées | `c4451d2b41`, `7401644012` |
-| `test_p93_07…` | Fixture sans raccordement + défaut produit | Voir en tête | `4b272b7e97` |
-| flake8 `electrique.py:1078` | Ligne de 131 caractères | Docstring recoupée | `0f84328e48` |
-| `check_money_rounding` `pose_dessinee.py:89` | Fraction de panneaux, pas un montant | `total` renommé `somme_poids` (à relire : renommage pour sortir du garde) | `fa6f67e46e`, `fb3b6bd981` |
-| `docs/openapi-schema.yml` édité à la main | — | Régénéré par `--write` ; `check_openapi_schema.py` et `check_api_shapes.py` verts | `a0edf055fe` |
-
-**Conflit résolu à la fusion de `ef1bf67fc4`** : `EMPREINTE_DU_RENDU`. La tête du lot garde `VERSION_RENDU = 3` avec une valeur refigée, alors que le test attend 4 : j'ai gardé 4, repris votre entrée 3, et recalculé l'entrée 4 (`16a5739b…`) sur le code fusionné.
-
-### Gardes sur `d7a499ac57`
-
-`stage-names` : 2 rouges. `backend-lint-fast` : 2 rouges. `check_moteur_unique` est vert (corrigé par le portable ; ma lane sur ce sujet est arrêtée, rien à reprendre).
-
-| Garde rouge | Constat | Suite |
+| Commit | Ce qui change | Devis rejoués (catalogue d'essai) |
 |---|---|---|
-| `check_forme_code.py --base origin/main` | 7 constats, tous arrivés avec `ef1bf67fc4` : `obstaclesUi.test.ts` (+183), `scene3d.ts` (+1), `planche.py` (+27), `test_pret_a_envoyer.py` (+17), `test_ciq120_devis_auto_ci.py` (+1), `EtapePanneaux.test.jsx` (+32), `resynchronisation.py::reconcilier` (+8) | Deux lanes en cours, après vérification des branches du portable |
-| `check_read_modify_write.py` | `ventes/domain/resynchronisation.py::_retirer_accessoires_batterie` (`verrou.statut`) sans verrou visible | Lane opus en cours |
-| `flake8` | `ventes/management/commands/lister_devis_batterie_unique.py:16` : 143 caractères | Lane en cours |
-| `test_nightly_qa_scripts` | `pwsh` absent de ce banc | Rien à corriger |
+| `4b272b7e97` | `geometrie.py::_refus_de_l_option_batterie` regarde la phase : l'option batterie n'est pas proposée, l'aperçu écrit « Batterie demandée sur la fiche, non proposée : aucun onduleur hybride triphasé… » | — |
+| `5356f9152d` | Le juge suit l'ordre de la composition (`choisir_onduleur_permutation`) : hybride triphasé à fiche incomplète, ou sans kW lisible | « les deux » : 60 200 → 39 800 TTC |
+| `d9a6c4bb79` | Même règle par les autres chemins (`scenario_du_layout`, `scenario_de_resynchro`) : « avec » écrit sur la fiche, `scenario: avec_batterie` ou `les_deux` dans le document de toiture | 36 200 → 39 800 ; 36 200 → 39 800 ; 60 200 → 39 800 |
 
-### Suites
+Avant : le devis partait avec des panneaux et une batterie, sans onduleur hybride (ou sans aucun onduleur), malgré l'avertissement « composition REFUSÉE ». Après : réseau triphasé seul, sans batterie, avec la phrase. Un devis qui porte déjà une batterie n'est pas modifié par la resynchronisation.
 
-- `apps.calepinage` sur `d7a499ac57` : le lanceur parallèle TOMBE (`MaybeEncodingError`) parce que `test_acal_parite_compte_modules` (ligne 382, `'azimut 90°'` absent du SVG) échoue avec un message non sérialisable ; probablement un test en retard sur R92-14 (`5042dc815d`). Lane en cours ; la suite sera rejouée ensuite.
-- `apps.ventes`, `apps.crm`, `apps.stock`, `core`, `pdf`, vitest `frontend`, `node --test`, `apps/web` : en cours, rien de lu.
-- Vu en passant sur `4ecaa8811b` (exécution interrompue, à confirmer) : deux tests vitest rouges, « Commercial : Responsable inerte ; Viewer : aucun geste d'écriture » et « Directeur : Responsable actif ».
+- Origine : le test rouge `test_p93_07_apercu_dit_la_batterie_demandee_et_non_proposee`, puis une contre-vérification indépendante (opus, 23 scénarios, vrais devis créés) qui a rendu « garder le commit, mais deux cas restent ouverts » ; `5356f9152d` et `d9a6c4bb79` les ferment, avec un test par cas dans `ventes/tests/test_build_from_layout.py`.
+- Vérifié par la lane : 5 modules de mise à jour et de budgets, 203 tests verts sur le code final. **Non vérifié à cette heure** : les modules voisins sur la tête intégrée (rejeu en cours), aucun écran, aucun PDF.
+- `d9a6c4bb79` fait +47 lignes nettes de produit : à relire de près.
+- Restent ouverts, non corrigés : un hybride triphasé rangé « article de pompage » trompe encore le juge (`choisir_onduleur_permutation` n'écarte pas `est_article_pompage`) ; le devis automatique (`creation_auto_residentiel.py` l. 106) appelle `verifier` sans la phase (lu, pas exécuté) ; `deux_options=True` passé explicitement à `build_devis_from_layout` contourne la garde (vu dans des tests seulement).
+
+### Branche à part : `lot69/cloud-verrou` (`e7c8413624`)
+
+Un commit au-dessus de `lot69/forme-73` (`fd04781952`), pas dans `cloud-vert` parce que `forme-73` n'est pas dans la tête du lot. Garde `check_read_modify_write` : `resynchro_batterie.py::_retirer_accessoires_batterie (verrou.statut)` (2eafa8621d a déplacé la fonction, le constat a suivi). Pas de vraie course : le verrou est tenu par `reconcilier`, mais le garde ne le voit pas ; le statut est relu avec `select_for_update()` dans la même transaction (+1 requête quand la dernière batterie part). Sur la branche : ce garde, la forme et le placement verts, `lint-imports` vert, 205 tests dont 1 rouge (`test_p93_07`, qui dépend de `4b272b7e97` absent de `forme-73`). Aucun chiffre ne change.
+
+### Ce que le banc a constaté sur vos branches
+
+- `lot69/forme-73` règle les 7 constats de `check_forme_code` (vérifié en HEAD détaché sur `fd04781952` : forme et placement verts ; 5 fichiers de test déplacés rejoués, 397 tests verts ; comptes de `it(` et `expect(` identiques avant/après). Mes lanes de forme n'ont donc rien écrit.
+- `check_moteur_unique` : vert depuis `ef1bf67fc4`.
+- `ventes/domain/pose_dessinee.py` : avec votre version (`total`), `check_money_rounding` est rouge sur ce banc ; avec le renommage `somme_poids` il est vert. À vérifier chez vous.
+
+### Suites : ce qui est lu, ce qui ne l'est pas
+
+- Modules touchés par le premier paquet, sur `a0d714013c` : 7 modules, 172 tests verts.
+- `apps.ventes` et `apps.crm` sur `d7a499ac57` : 36 et 6 rouges, **à ne pas retenir** : MinIO était tombé sur ce banc (refus de connexion au stockage). Redémarré, tout est rejoué.
+- Rouge probable, à confirmer au rejeu : `test_ciq120_devis_auto_ci…test_onduleurs_ineligibles_refus_composition_nommant_les_onduleurs` attend « aucun onduleur C&I monophasé éligible », R92-04 (`2dcc5e86ae`) écrit « commerce et industrie ».
+- Rouge signalé par une lane, à confirmer : `test_split_devis_domaine`, golden `split_dm_cal` (empreinte de `build_devis_from_layout`), déjà rouge sans mes commits.
+- Gardes `stage-names` et `backend-lint-fast` : dernier passage complet sur `d7a499ac57` (2 + 2 rouges : forme, `pwsh` absent du banc, verrou, une ligne trop longue depuis corrigée chez vous) ; à rejouer sur `a074c3e6e5`.
 
 ---
 
