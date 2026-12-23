@@ -853,6 +853,8 @@ export interface AreaRecord {
   /** Lot 21 — sens de pose ÉPINGLÉ sur ce pan (`orientationDocument.ts::memoriserSensDuPan`), reposé à sa réouverture ;
    *  absent = jamais choisi, le pan garde la résolution automatique. */
   orientationChoisie?: import('./orientationDocument').PoseDuPan;
+  /** P102-02 — marge de rive choisie sur ce pan en pente ; absent = jamais choisie. */
+  margeChoisie?: import('./orientationDocument').MargeDuPan;
   /** Lot 21 (R1) — pan fermé alors que la table de retraits de la société était servie
    *  (`retraitsSociete.ts::poserRetraitsSurPanActif`), même si elle ne portait aucun de ses types ; lu par `edges.ts::panSousTable`. */
   fermeSousTable?: boolean;

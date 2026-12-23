@@ -21,6 +21,7 @@ import {
   type CoordonneesCollees,
 } from './coordonneesCollees'; // ACAL506 / ACAL507
 import { type Ctx } from './context';
+import { signalerSuperpositions } from './recouvrementPans'; // P102-01
 import { aimanterAuxZones, contraindreAngle, metresParPixel, pointDepuisCap, PAS_ANGLE_DEG } from './snap';
 import {
   calagePourDocument,
@@ -765,6 +766,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     if (undoPointBtn) undoPointBtn.hidden = ctx.closed || ctx.vertices.length < 1;
     syncCoteBox(); // CALX90 — la saisie cotée suit les mêmes conditions d'affichage
     updateAreaReadout();
+    signalerSuperpositions(ctx, map); // P102-01 — dit dès le tracé
   }
 
   // ————————————————————————————————————————————————————————————————————————

@@ -36,6 +36,7 @@ import {
   redimensionnerRectangle,
 } from './snap';
 import { memoriserSensDuPan } from './orientationDocument'; // lot 21
+import { signalerSuperpositions } from './recouvrementPans'; // P102-01
 import { panDejaRange } from './epingleSite'; // lot 69 — un pan démesuré déjà rangé est gardé
 import { celluleSurfaceDuPan, computePanStats, computeSiteStats, etiquettePanExistant,hasMultipleBuildings, htmlTableSite, libelleBatiment, type PanStat } from './panStats'; // CALX126, ACAL1431
 // CALX109/CALX110 câblage — le catalogue de modules de la société et le module posé sur
@@ -582,6 +583,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
   function renderAreasPanel() {
     syncAddAreaButton();
     syncBoutonDisposition(); // ACAL574 — à chaque redessin (changement de pan actif compris)
+    signalerSuperpositions(ctx); // P102-01
     signalerPanActif(); // ACAL1523 - champs chassis, coupures et pieds relus a l'hydratation et au changement de pan
     const { areasWindowEl, areasListEl, areasTotalPanelsEl, areasTotalKwcEl, areasTotalProdEl, areasTotalSavingsEl } = ctx.dom;
     if (!areasWindowEl) return;
