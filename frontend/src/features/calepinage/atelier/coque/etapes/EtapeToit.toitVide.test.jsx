@@ -251,7 +251,7 @@ describe('Lot 73 (sol-guide-2) — étape Panneaux d’un champ au sol', () => {
     c.cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 5, kwc: 3.58, module_wc: 715 } } })
     c.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
     c.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
-    c.resultat.mockResolvedValue({ data: { simule: false } })
+    c.resultat.mockResolvedValue({ data: { statut: 'absent' } })
     c.explications.mockResolvedValue({ data: { entrees: [] } })
     c.couverture.mockResolvedValue({ data: null })
   })
@@ -310,7 +310,7 @@ describe('P89-9 — tablette : les commandes secondaires de l’étape Panneaux 
     window.matchMedia = (q) => ({ matches: q === REQUETE_TABLETTE, media: q, addEventListener: () => {}, removeEventListener: () => {} })
     calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
     calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
-    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { simule: false } })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { statut: 'absent' } })
     calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: ['toit.reco_panneaux', 'toit.reco_puissance']
       .map((cle) => ({ cle, phrase: 'Lu sur la pose.' })) } })
     document.body.innerHTML = '<input id="rp9-need-input" value="12"><p id="rp9-reco-panels">12 × 580 W</p><p id="rp9-reco-kwc">6,96 kWc</p>'
@@ -383,7 +383,7 @@ describe('P99-05 — pompage : ni carte « Couvrir la facture » ni facture à r
   it('la carte facture est absente et la taille suit la pompe', async () => {
     calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
     calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
-    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { simule: false } })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { statut: 'absent' } })
     calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: {} } })
     const surCarte = document.createElement('div')
     document.body.appendChild(surCarte)
