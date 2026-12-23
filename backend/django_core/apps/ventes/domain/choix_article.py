@@ -18,6 +18,9 @@ PHRASE = 'Le devis porte %s « %s » ; le calepinage porte « %s ».'
 CONSIGNE = 'Choisissez ce que vous gardez, le devis ou le calepinage, puis relancez la mise à jour.'
 #: Lot 74 — le même produit sur plusieurs lignes du devis (:func:`poser_l_article`).
 UNE_SEULE_LIGNE = '« %s » était sur %d lignes du devis : une seule reste, « %s » (quantité %s).'
+ONDULEUR_A_COTE = ('Le devis vend aussi « %s », que le calepinage ne désigne pas : il est gardé. S’il est de trop, '
+                   'choisissez le matériel à garder dans le calepinage.')
+ONDULEUR_A_COTE_RETIRE = '« %s » est retiré du devis : vous avez gardé l’onduleur du calepinage (« %s »).'
 LIGNES_SAISIES_GARDEES = ('« %s » est sur %d lignes du devis, dont une quantité ou un prix saisi à la main : elles '
                           'sont gardées telles quelles. Réglez-les à la main, ou choisissez l’article du calepinage.')
 
@@ -266,11 +269,37 @@ def exiger_le_choix(devis, resultat, *, libre=False):
     raise refus
 
 
-def suivre_le_calepinage(devis, elements):
+def onduleurs_a_cote(ligne, onduleurs):
+    """Lot 74 — les ``onduleurs`` d'un autre modèle vendus à côté de la ``ligne`` désignée : même famille et même
+    option du devis (un réseau et un hybride sont deux options). Fonction PURE."""
+    from .creation_calepinage import _famille_de_ligne
+
+    def place(li):
+        return getattr(li, 'role_devis', None) or _famille_de_ligne(li), li.variante or ''
+
+    return [li for li in onduleurs if li.pk and li.pk != ligne.pk and li.produit_id != ligne.produit_id
+            and place(li) == place(ligne) and getattr(li, 'compte_dans_totaux', True) and li.quantite]
+
+
+def regler_les_onduleurs_a_cote(ligne, onduleurs, avertissements, *, retirer):
+    """La mise à jour devant :func:`onduleurs_a_cote` : ils sont retirés quand l'utilisateur, qui les a VUS à côté
+    de l'onduleur désigné, a gardé le calepinage (``retirer``) ; sinon ils restent. Dit dans les deux cas. Rend le
+    nombre de lignes retirées."""
+    a_cote = onduleurs_a_cote(ligne, onduleurs)
+    for autre in a_cote:
+        nom = autre.designation or 'ligne sans désignation'
+        avertissements.append(ONDULEUR_A_COTE_RETIRE % (nom, ligne.designation) if retirer else ONDULEUR_A_COTE % nom)
+        if retirer:
+            autre.delete()
+    return len(a_cote) if retirer else 0
+
+
+def suivre_le_calepinage(devis, elements, laisses=()):
     """L'utilisateur garde le CALEPINAGE pour ces ``elements`` (``onduleur``, ``batterie``) : la prochaine mise à
     jour posera l'article désigné, même sur une ligne changée à la main ou à prix négocié (``<article>_choisi`` du
     marqueur, que cette mise à jour consomme). Les lignes ne bougent pas ici : l'aperçu puis la mise à jour restent
-    le seul chemin d'écriture. Rend vrai quand le brouillon a été marqué."""
+    le seul chemin d'écriture. ``laisses`` : les articles gardés du DEVIS, dont un choix inverse antérieur est
+    effacé. Rend vrai quand le brouillon a été marqué."""
     from django.db import transaction
 
     from apps.ventes.models import Devis
@@ -279,7 +308,9 @@ def suivre_le_calepinage(devis, elements):
 
     choisis = [element for element in elements if element in LIBELLES]
     retirees = {cle for element in choisis for cle in (element, f'{element}_main')}
-    if not choisis:
+    effaces = {f'{element}_choisi' for element in laisses}
+    marqueur = (devis.roof_layout if isinstance(devis.roof_layout, dict) else {}).get(CLE_DESIGNATIONS)
+    if not choisis and not effaces & set(marqueur or ()):
         return False
     with transaction.atomic():
         verrou = (Devis.objects.select_for_update()
@@ -287,7 +318,7 @@ def suivre_le_calepinage(devis, elements):
         if verrou is None or not isinstance(verrou.roof_layout, dict):
             return False
         ancien = verrou.roof_layout.get(CLE_DESIGNATIONS)
-        marqueur = {cle: valeur for cle, valeur in (ancien or {}).items() if cle not in retirees}
+        marqueur = {cle: valeur for cle, valeur in (ancien or {}).items() if cle not in retirees | effaces}
         marqueur.update({f'{element}_choisi': True for element in choisis})
         if marqueur == ancien:
             return False

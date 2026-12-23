@@ -524,12 +524,12 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
     return apercu_resynchro.apercu_de_resynchronisation(devis, layout, user, designations=designations)
 
 
-def suivre_le_calepinage(devis, elements):
+def suivre_le_calepinage(devis, elements, laisses=()):
     """P98-03 — l'utilisateur garde le calepinage pour ces articles : la prochaine mise à jour du brouillon les
     posera (``domain/choix_article.py``). Aucune ligne écrite ici."""
     from apps.ventes.domain.choix_article import suivre_le_calepinage as suivre
 
-    return suivre(devis, elements)
+    return suivre(devis, elements, laisses=laisses)
 
 
 def ligne_comparee_au_calepinage(devis, element, produit_id, nom):

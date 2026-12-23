@@ -151,13 +151,13 @@ def _ecart_devis(calepinage, p50):
     return _ecart_devis_et_motif(calepinage, p50)[0]
 
 
-def suivre_le_calepinage(devis, elements):
+def suivre_le_calepinage(devis, elements, laisses=()):
     """P98-03 — la prochaine mise à jour pose l'article désigné au calepinage
     (``apps.ventes.services.suivre_le_calepinage``), passé par ce module déjà importateur de ventes
     (cliquet ``test_imports_croises_ventes``)."""
     from apps.ventes.services import suivre_le_calepinage as suivre
 
-    return suivre(devis, elements)
+    return suivre(devis, elements, laisses=laisses)
 
 
 def refus_choix_article(articles):

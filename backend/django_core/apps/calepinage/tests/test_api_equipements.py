@@ -673,3 +673,53 @@ class ChoixLigneParLigneTest(BaseApiCalepinage):
         self._ne_plus_designer('batterie')
         self._mettre_a_jour()
         self.assertEqual([nom for nom, _n, _p in self._vendu('atterie')], [self.DYNESS])
+
+    # ── (b) un second onduleur à côté du désigné ──
+    def _un_autre_onduleur_a_cote(self):
+        self._ne_de_l_atelier(self.RESEAU)
+        self._ajouter(self._article(self.HUIT_KW, 19000))
+
+    def test_un_second_onduleur_a_cote_du_designe_est_un_ecart(self):
+        self._un_autre_onduleur_a_cote()
+        ecart, = self._ecarts()['ecarts']
+        self.assertEqual((ecart['element'], ecart['devis']['designation'], ecart['calepinage']['designation']),
+                         ('onduleur', f'1 × {self.RESEAU} + 1 × {self.HUIT_KW}', self.RESEAU))
+        self.assertTrue(ecart['reprise_possible'])
+
+    def test_garder_le_calepinage_retire_le_second_onduleur_et_le_dit(self):
+        self._un_autre_onduleur_a_cote()
+        self._choisir({'onduleur': 'calepinage'})
+        self.assertEqual(len(self._vendu('nduleur')), 2)  # le choix seul n'écrit pas le devis
+        dit = self._mettre_a_jour()['avertissements']
+        self.assertEqual(self._vendu('nduleur'), [(self.RESEAU, 1, 14000)])
+        self.assertTrue(any(f'« {self.HUIT_KW} » est retiré du devis' in phrase for phrase in dit), dit)
+        self.assertEqual(self._ecarts()['ecarts'], [])
+
+    def test_garder_le_devis_laisse_les_deux_meme_apres_avoir_choisi_l_inverse(self):
+        """Le dernier choix fait foi ; la mise à jour laisse les deux lignes et nomme celle que le calepinage ne
+        porte pas. Il n'en porte qu'un modèle : la différence reste donc affichée."""
+        self._un_autre_onduleur_a_cote()
+        avant = self._vendu('')
+        self._choisir('calepinage')
+        self._choisir({'onduleur': 'devis'})
+        self.assertEqual([e['element'] for e in self._ecarts()['ecarts']], ['onduleur'])
+        dit = self._mettre_a_jour()['avertissements']
+        self.assertEqual(self._vendu(''), avant)
+        self.assertTrue(any(f'Le devis vend aussi « {self.HUIT_KW} »' in phrase for phrase in dit), dit)
+
+    def test_les_deux_options_d_un_devis_ne_sont_pas_deux_onduleurs_a_cote(self):
+        """Réseau et hybride (rôles), ou deux onduleurs de variantes différentes : deux options, aucun écart."""
+        for champs in ({'role': 'onduleur_hybride'}, {'variante': 'avec'}):
+            lignes = [{**_ligne('onduleur', 11, 'Réseau', 1, 'sans' if 'variante' in champs else ''),
+                       'role': 'onduleur_reseau'},
+                      {**_ligne('onduleur', 12, 'Autre', 1), 'role': 'onduleur_reseau', **champs}]
+            self.assertEqual(_comparer(lignes, {'onduleur': _retenu(11, 'Réseau', 1)}), [])
+
+    def test_un_devis_envoye_garde_son_second_onduleur(self):
+        self._un_autre_onduleur_a_cote()
+        self._choisir('calepinage')
+        Devis.objects.filter(pk=self.devis.pk).update(statut='envoye')
+        avant = self._vendu('')
+        self.assertEqual(self._ecarts()['ecarts'], [])
+        self.api.post(f'{self.base}sync-devis/', {}, format='json')
+        self.assertEqual(self._vendu(''), avant)

@@ -1098,7 +1098,7 @@ def _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke, av
     ``repris`` (lot 22, C3) : l'onduleur est repris de l'original, les phrases le disent. ``a_trancher``
     (P98-03) : la liste qui reçoit les deux articles d'une ligne gardée. Sans ligne à poser, l'onduleur n'est
     ajouté que si l'utilisateur l'a CHOISI (``onduleur_choisi``)."""
-    from apps.ventes.domain.choix_article import ligne_comparee, poser_l_article
+    from apps.ventes.domain.choix_article import ligne_comparee, poser_l_article, regler_les_onduleurs_a_cote
     from apps.ventes.domain.etape_composer import _fiche_tarifee
     from apps.ventes.domain.lignes import creer_ligne
     from apps.ventes.domain.resynchronisation import _ordre_suivant
@@ -1122,10 +1122,13 @@ def _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke, av
                 ligne.designation or '', produit.nom))
         _noter_a_trancher(a_trancher, 'onduleur', ligne, produit, impose['nombre'], onduleurs)
         return 0, True
-    ancien = ligne.designation or ''
-    if not poser_l_article(ligne, onduleurs, produit, impose['categorie'], avertissements, nombre=impose['nombre'],
-                           choisi=choisi):
-        return 0, False
+    ancien, deja = ligne.designation or '', ligne.produit_id == produit.pk
+    pose = poser_l_article(ligne, onduleurs, produit, impose['categorie'], avertissements, nombre=impose['nombre'],
+                           choisi=choisi)
+    # Lot 74 — un autre modèle à côté n'est retiré que si l'utilisateur l'a VU nommé avec le désigné (``deja``).
+    retires = regler_les_onduleurs_a_cote(ligne, onduleurs, avertissements, retirer=choisi and deja)
+    if not pose:
+        return retires, False
     if ancien != produit.nom:
         avertissements.append(_phrase_onduleur(MSG_RESYNC_CHANGE if precedent and precedent != produit.pk
                                                else MSG_RESYNC_SUIT, repris) % (produit.nom, ancien))

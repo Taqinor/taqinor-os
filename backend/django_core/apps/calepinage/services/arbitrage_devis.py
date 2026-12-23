@@ -29,6 +29,9 @@ LIBELLES = {'onduleur': 'Onduleur', 'panneau': 'Panneaux', 'batterie': 'Batterie
 GESTE_ONDULEUR = '« Garder le devis » désigne cet onduleur dans le calepinage.'
 GESTE_ONDULEUR_A_LA_MAIN = ('Le devis ne désigne pas un onduleur unique du catalogue : choisissez-le à l’étape '
                             'Électrique, ou mettez à jour le devis.')
+GESTE_ONDULEUR_A_COTE = ('Le devis vend un autre modèle à côté de celui du calepinage, qui n’en porte qu’un. « Garder '
+                         'le devis » laisse les deux au devis, et la différence reste affichée ; garder le calepinage '
+                         'retire l’autre modèle à la mise à jour du devis.')
 GESTE_PANNEAUX = 'Les panneaux se règlent dans le dessin, à l’étape Panneaux, ou en mettant à jour le devis.'
 GESTE_BATTERIE = '« Garder le devis » désigne cette batterie dans le calepinage.'
 GESTE_BATTERIE_RETIREE = '« Garder le devis » retire la batterie désignée dans le calepinage.'
@@ -119,8 +122,23 @@ def _lignes_montrees(portees, comparee):
     return (portees[0] if portees else []), True
 
 
+def _onduleurs_a_cote(option, retenu):
+    """Lot 74 — les onduleurs d'un AUTRE modèle que l'``option`` du devis vend à côté du retenu : même rôle et même
+    variante que sa ligne (un réseau et un hybride sont deux options, jamais deux onduleurs à côté)."""
+    places = {(li.get('role'), li.get('variante') or '') for li in option if _porte(li, retenu)}
+    return [li for li in option if not _porte(li, retenu) and (li.get('role'), li.get('variante') or '') in places]
+
+
+def _cote_a_deux_modeles(retenues, a_cote):
+    """Le côté devis qui vend deux modèles : chacun nommé avec SON nombre, donc ni produit ni nombre uniques."""
+    noms = [(cote['quantite'], cote['designation']) for cote in (_cote_devis(retenues), *(
+        _cote_devis([ligne]) for ligne in a_cote))]
+    return {'produit': None, 'designation': ' + '.join('%s × %s' % nom for nom in noms), 'quantite': None}
+
+
 def _ecart(element, lignes, retenu, ligne_comparee):
-    """L'écart d'UN élément (``{devis, calepinage, seules}``), ``None`` quand une option du devis concorde."""
+    """L'écart d'UN élément (``{devis, calepinage, seules, a_cote}``), ``None`` quand une option du devis concorde.
+    ``a_cote`` : le devis porte l'onduleur du calepinage au bon nombre, et un autre modèle à côté."""
     calepinage = {'produit': retenu.get('produit'), 'designation': retenu.get('designation') or '',
                   'quantite': _compte_lisible(retenu.get('quantite'))}
     portees = _portees(lignes)
@@ -133,8 +151,13 @@ def _ecart(element, lignes, retenu, ligne_comparee):
     comparees = [option if element == 'panneau' else [ligne for ligne in option if _porte(ligne, retenu)]
                  for option in concordantes]
     cotes = [_cote_devis(option) for option in comparees]
-    if calepinage['quantite'] is None or any(cote['quantite'] == calepinage['quantite'] for cote in cotes):
+    au_nombre = [calepinage['quantite'] in (None, cote['quantite']) for cote in cotes]
+    a_cote = [_onduleurs_a_cote(option, retenu) if element == 'onduleur' else [] for option in concordantes]
+    if any(bon and not autres for bon, autres in zip(au_nombre, a_cote)):
         return None
+    if a_cote[0]:
+        return {'devis': _cote_a_deux_modeles(comparees[0], a_cote[0]), 'calepinage': calepinage,
+                'a_cote': au_nombre[0]}
     return {'devis': cotes[0], 'calepinage': calepinage}
 
 
@@ -152,8 +175,10 @@ def _batterie_du_devis_seul(lignes):
     return {'devis': _cote_devis(options[-1]), 'calepinage': None} if all(options) else None
 
 
-def _reprise(element, devis, calepinage, seules=True):
+def _reprise(element, devis, calepinage, seules=True, a_cote=False):
     """``(reprise_possible, geste)`` — ce que « Garder le devis » sait faire de cet élément."""
+    if a_cote:
+        return True, GESTE_ONDULEUR_A_COTE
     if element == 'panneau':
         return False, GESTE_PANNEAUX
     unique = seules and bool(devis) and devis['produit'] is not None
@@ -183,7 +208,8 @@ def _comparer(lignes, retenus, ligne_comparee=lambda element, retenu: None):
         else:
             trouve = _batterie_du_devis_seul(lignes) if element == 'batterie' else None
         if trouve:
-            possible, geste = _reprise(element, trouve['devis'], trouve['calepinage'], trouve.pop('seules', True))
+            possible, geste = _reprise(element, trouve['devis'], trouve['calepinage'], trouve.pop('seules', True),
+                                       trouve.pop('a_cote', False))
             ecarts.append({'element': element, 'libelle': libelle, **trouve,
                            'reprise_possible': possible, 'geste': geste})
     return ecarts
@@ -361,7 +387,8 @@ def signaler_ecart_devis(evaluation, calepinage, *, entree=None, layout=None):
 
 
 def _reprises_du_devis(ecarts, batterie_stockee):
-    """L'entrée électrique à enregistrer pour « Garder le devis ». Fonction PURE ; ``{}`` : rien à reprendre."""
+    """L'entrée électrique à enregistrer pour « Garder le devis ». Fonction PURE ; ``{}`` : rien à reprendre, ou
+    l'onduleur du calepinage est déjà au devis (un autre modèle à côté, laissé au devis)."""
     donnees = {}
     for ecart in ecarts:
         if not ecart['reprise_possible']:
@@ -370,7 +397,8 @@ def _reprises_du_devis(ecarts, batterie_stockee):
         quantite = (devis or {}).get('quantite')
         entier = quantite if isinstance(quantite, int) and quantite >= 1 else None
         if ecart['element'] == 'onduleur':
-            donnees.update({'onduleur_produit': devis['produit'], 'nombre_onduleurs': entier})
+            if devis['produit'] is not None:
+                donnees.update({'onduleur_produit': devis['produit'], 'nombre_onduleurs': entier})
         else:
             gardee = {cle: valeur for cle, valeur in (batterie_stockee or {}).items()
                       if cle not in ('produit', 'packs')}
@@ -474,7 +502,7 @@ def arbitrer(calepinage, garde, jeton, *, user):
     du_devis, du_calepinage = ([ecart for ecart in vus['ecarts'] if choix[ecart['element']] == cote]
                                for cote in (GARDER_DEVIS, GARDER_CALEPINAGE))
     donnees = _reprises_du_devis(du_devis, entree_stockee(calepinage).get('batterie'))
-    if du_devis and not donnees:
+    if du_devis and not any(ecart['reprise_possible'] for ecart in du_devis):
         raise ArbitrageRefuse(MESSAGE_RIEN_A_REPRENDRE, champ='garde')
     if du_calepinage and not onduleur_designe_a_la_main(calepinage):
         # La resynchronisation ne porte au devis qu'un onduleur DÉSIGNÉ : celui qui est jugé le devient.
@@ -484,9 +512,10 @@ def arbitrer(calepinage, garde, jeton, *, user):
     if donnees:
         enregistrer_entree(calepinage, donnees, user=user)
         calepinage.refresh_from_db()
-    if du_calepinage:
-        # P98-03 — la mise à jour posera l'article choisi, même sur une ligne du devis changée à la main.
-        from .ecart_devis import suivre_le_calepinage  # la porte de ventes (cliquet des imports croisés)
+    # P98-03 — la mise à jour posera l'article choisi, même sur une ligne du devis changée à la main ; le dernier
+    # choix fait foi : un article gardé du devis n'est plus « choisi au calepinage ».
+    from .ecart_devis import suivre_le_calepinage  # la porte de ventes (cliquet des imports croisés)
 
-        suivre_le_calepinage(_brouillon_a_arbitrer(calepinage), [ecart['element'] for ecart in du_calepinage])
+    suivre_le_calepinage(_brouillon_a_arbitrer(calepinage), [ecart['element'] for ecart in du_calepinage],
+                         laisses=[ecart['element'] for ecart in du_devis])
     return ecarts_avec_le_devis(calepinage, user)
