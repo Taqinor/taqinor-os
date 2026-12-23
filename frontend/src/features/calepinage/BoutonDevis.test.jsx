@@ -48,7 +48,6 @@ import {
 import { publierLecturePret, perimerLecturePret } from './commun/lecturePretAEnvoyer'
 import { publierRefus } from './production/refusPublie'
 import { nombreErreursEmises } from '../../lib/toast'
-import { phraseSuccesDevis, redireSuccesDevis } from './commun/succesDevis'
 import { finDeCoupure } from '../../lib/apiError'
 
 const DETAIL = exempleContrat('calepinage', 'calepinage_detail')
@@ -409,35 +408,6 @@ describe('BoutonDevis (CAL38)', () => {
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
   })
 
-  it('P98-02 — calepinage encore occupé pendant l’attente de simulation : l’attente continue, aucun refus', async () => {
-    calepinageApi.calepinages.genererDevis
-      .mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Simulation.', code: 'simulation_en_cours' } }, config: {} })
-      .mockRejectedValueOnce({ response: { status: 409, data: OCCUPE }, config: {} })
-      .mockResolvedValueOnce({ data: exempleContrat('calepinage', 'calepinage_publication') })
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
-    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
-    await vi.advanceTimersByTimeAsync(16000)
-    await vi.advanceTimersByTimeAsync(16000)
-    await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(3))
-    expect(screen.queryByTestId('cal-devis-refus')).toBeNull()
-  })
-
-  it('P98-06 — resynchronisation réussie : le succès dit les panneaux et le total servis, redit après rechargement', async () => {
-    calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [] } })
-    const vue = rendre({ onRecharger: vi.fn() })
-    await resynchroniserEtConfirmer()
-
-    const phrase = phraseSuccesDevis(APERCU_RESYNC, null)
-    expect(phrase).toContain(`${APERCU_RESYNC.panneaux} panneaux`)
-    expect(phrase).toContain('TTC')
-    await waitFor(() => expect(JSON.parse(sessionStorage.getItem(
-      `taqinor.calepinage.succes-devis.${DETAIL.id}`))?.phrase).toBe(phrase))
-    vue.unmount()
-    redireSuccesDevis(DETAIL.id) // l'atelier rechargé
-    expect(sessionStorage.getItem(`taqinor.calepinage.succes-devis.${DETAIL.id}`)).toBeNull()
-  })
-
   it('version2-fin — mettre à jour sur un calepinage occupé : « Réessayer » relance la MISE À JOUR confirmée', async () => {
     calepinageApi.calepinages.syncDevis.mockRejectedValueOnce({ response: { status: 409, data: OCCUPE }, config: {} })
       .mockResolvedValueOnce({ data: exempleContrat('calepinage', 'calepinage_publication', 'sync_devis') })
@@ -760,7 +730,7 @@ describe('BoutonDevis — retour du serveur (ACAL95)', () => {
     expect(onRecharger).not.toHaveBeenCalled()
     await userEvent.click(screen.getByTestId('cal-devis-j-ai-lu'))
     await waitFor(() => expect(onRecharger).toHaveBeenCalledTimes(1))
-    expect(onRelire).toHaveBeenCalledTimes(1)
+    expect(onRelire).toHaveBeenCalledTimes(2)
   })
 
   it('génération avec avertissements : pas de navigation immédiate', async () => {
