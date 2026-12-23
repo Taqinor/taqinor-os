@@ -448,6 +448,13 @@ for _code, _fr, _en in (
         ('pmp_hmt_retenue', 'HMT retenue (m)', 'Selected TDH (m)'),
         ('pmp_hmt_source', 'Source de la HMT', 'TDH source'),
         ('pmp_pompe', 'Pompe', 'Pump'),
+        # D-ACAL-322 — le devis vend une autre pompe que celle du calcul.
+        ('pmp_pompe_du_devis', 'Pompe du devis', 'Pump in the quote'),
+        ('pmp_autre_pompe_au_devis',
+         'Le devis vend la pompe « %s ». Le point de fonctionnement et les volumes de cette étude sont '
+         'calculés avec la pompe « %s ».',
+         'The quote sells the pump "%s". The operating point and the volumes in this study are '
+         'calculated with the pump "%s".'),
         ('pmp_pompe_kw', 'Puissance de la pompe (kW)', 'Pump power (kW)'),
         ('pmp_point_debit', 'Point de fonctionnement : débit (m³/h)',
          'Operating point: flow (m³/h)'),

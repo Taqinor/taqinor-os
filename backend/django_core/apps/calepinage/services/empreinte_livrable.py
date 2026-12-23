@@ -89,7 +89,7 @@ VERSION_RENDU = 4
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
-    4: '92ad017a66c3df1a7a91265f7c9c7d60a8d5e4c6f458879b8d500d82bf497167',
+    4: '16bc6bd349728b1537ce5a17543883a0470c7308499768d73d9d4c2e8280815d',
     3: '78fb1bb80754aa9c0311f14596ac58a1663457d27b88da3a1e3dedfc9a3f91b5',
 }
 
@@ -181,13 +181,18 @@ def _saisies_stockees(calepinage):
 def _pompage(calepinage):
     """Ce que le rapport d'étude imprime d'un POMPAGE : le dernier
     dimensionnement enregistré (``resultat['pompage_dernier']``, sa date
-    comprise : elle est imprimée) et le marché, qui choisit les sections."""
+    comprise : elle est imprimée) et le marché, qui choisit les sections ;
+    D-ACAL-322 — la pompe du devis, seulement quand elle est une AUTRE (elle
+    s'imprime alors : une empreinte sans écart garde sa valeur)."""
+    from .ecart_devis import autre_pompe_au_devis
     from .rapport import est_pompage
 
     resultat = getattr(calepinage, 'resultat', None)
     resultat = resultat if isinstance(resultat, dict) else {}
+    autre = autre_pompe_au_devis(calepinage, resultat)
     return {'marche_pompage': bool(est_pompage(calepinage)),
-            'dernier': resultat.get('pompage_dernier')}
+            'dernier': resultat.get('pompage_dernier'),
+            **({'pompe_du_devis': autre} if autre else {})}
 
 
 def _annexes(calepinage):
