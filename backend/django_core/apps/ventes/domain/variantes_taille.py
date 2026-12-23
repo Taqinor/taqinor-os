@@ -70,8 +70,9 @@ def _watt_du_panneau(devis, lignes_panneau):
         if _parse_watt(nom):
             return _parse_watt(nom)
     kwc = puissance_kwc_du_devis(devis)
-    total = sum(int(li.quantite or 0) for li in lignes_panneau)
-    return round(float(kwc) * 1000 / total) if kwc and total else 0
+    nb_panneaux = sum(int(li.quantite or 0) for li in lignes_panneau)
+    return round(float(kwc) * 1000 / nb_panneaux) \
+        if kwc and nb_panneaux else 0
 
 
 def _porter_l_option(copie, variante, avant, cible):
