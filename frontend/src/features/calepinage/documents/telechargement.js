@@ -41,14 +41,16 @@ export const OPTIONS_TELECHARGEMENT = { timeout: DELAI_TELECHARGEMENT_MS, suppre
 
 /* ACAL2174 — une préparation longue (rapport d'étude) répond 202 « en cours » : la même demande est répétée
    jusqu'au fichier (200) ou au refus (rejet axios, seul cas où l'écran offre « Relancer »). Le serveur clôt
-   lui-même en échec une préparation sans issue : aucun plafond ici. */
+   lui-même en échec une préparation sans issue : aucun plafond ici. `enFond` est appelé au premier 202 : dès lors
+   l'écran ne promet plus de durée maximale (DOC-ATTENTE-2, le 202 n'en sert aucune). */
 export const INTERVALLE_ETAT_MS = 3000
 /* Coupures réseau d'affilée tolérées PENDANT l'attente avant de rendre l'erreur. */
 const COUPURES_TOLEREES = 3
 
-export async function attendreLeDocument(demander, { abandon = () => false } = {}) {
+export async function attendreLeDocument(demander, { abandon = () => false, enFond = () => {} } = {}) {
   let reponse = await demander()
   let coupures = 0
+  if (reponse?.status === 202) enFond()
   while (reponse?.status === 202) {
     await new Promise((suite) => { setTimeout(suite, INTERVALLE_ETAT_MS) })
     if (abandon()) return null

@@ -96,6 +96,7 @@ function retourDeRemise(donnees) {
 }
 
 const TEXTE_ATTENTE = `Préparation en cours : jusqu'à ${MINUTES_DE_DELAI} minutes.`
+const TEXTE_ATTENTE_FOND = 'Préparation en cours.' // DOC-ATTENTE-2 — en arrière-plan : aucun maximum promis
 
 /** L62A-G2-03 — dit à l'écran pendant l'attente : la remise rend le document (jusqu'à deux minutes). */
 const REMISE_EN_COURS = `Remise en cours : le document est rendu puis rangé, cela peut prendre jusqu'à ${MINUTES_DE_DELAI} minutes.`
@@ -273,7 +274,7 @@ function ResultatPost({ resultat }) {
     historique). ACAL223 : sélecteur de langue (cartes `langues` à deux
     entrées), Remettre (versionne), Aperçu HTML, DXF, méthode POST. */
 function CarteDocument({
-  entree, calepinageId, enCours, onTelecharger, erreurs,
+  entree, calepinageId, enCours, enFond, onTelecharger, erreurs,
   langue, onLangue, onRemettre, enRemise, onApercu, onAutreFormat, resultatPost, retourRemise,
 }) {
   const estPost = entree.methode === 'POST'
@@ -301,7 +302,7 @@ function CarteDocument({
             {estPost ? 'Composer' : 'Télécharger'}
           </Button>
           {enCours && (
-            <Attente texte={TEXTE_ATTENTE} className="w-full text-xs text-muted-foreground" data-testid="acal769-attente" />
+            <Attente texte={enFond ? TEXTE_ATTENTE_FOND : TEXTE_ATTENTE} className="w-full text-xs text-muted-foreground" data-testid="acal769-attente" />
           )}
           {entree.apercu && (
             <Button
@@ -727,9 +728,9 @@ function PanneauDocumentsDuCalepinage({
   // `code` -> vrai pendant son téléchargement (plusieurs pièces peuvent attendre en même temps).
   const [enCours, setEnCours] = useState({})
   const marquerEnCours = (code, vrai) => setEnCours((precedent) => {
-    if (Boolean(precedent[code]) === vrai) return precedent
+    if ((precedent[code] ?? false) === vrai) return precedent
     const suivant = { ...precedent }
-    if (vrai) suivant[code] = true
+    if (vrai) suivant[code] = vrai // `true`, ou 'fond' : préparation passée en arrière-plan (202)
     else delete suivant[code]
     return suivant
   })
@@ -827,7 +828,7 @@ function PanneauDocumentsDuCalepinage({
         const reponse = await attendreLeDocument(() => (params
           ? calepinageApi.calepinages.telechargerDocument(entree.endpoint, params, OPTIONS_TELECHARGEMENT)
           : calepinageApi.calepinages.telechargerDocument(entree.endpoint, undefined, OPTIONS_TELECHARGEMENT)
-        ), { abandon: () => quitte.current })
+        ), { abandon: () => quitte.current, enFond: () => { if (courant()) marquerEnCours(code, 'fond') } })
         // Cette même pièce relancée pendant que celui-ci tardait : seule la réponse du dernier appel livre un fichier.
         if (!courant() || !reponse) return
         downloadBlob(reponse.data, filenameFromResponse(reponse, nomDeRepli(code)))
@@ -1157,6 +1158,7 @@ function PanneauDocumentsDuCalepinage({
           entree={entree}
           calepinageId={id}
           enCours={Boolean(enCours[entree.code])}
+          enFond={enCours[entree.code] === 'fond'}
           onTelecharger={() => telecharger(entree.code)}
           erreurs={erreurs[entree.code]}
           langue={langueDe(entree)}
@@ -1217,6 +1219,7 @@ function PanneauDocumentsDuCalepinage({
         enregistreLe={enregistreLe}
         devisEnvoye={<DevisEnvoye resultat={resultatServi} className="cdoc-sous" />}
         enCoursDe={(c) => (estDocument(c) ? Boolean(enCours[c.code]) : enCoursSortie === c.code)}
+        enFondDe={(c) => estDocument(c) && enCours[c.code] === 'fond'}
         apercuEnVolDe={(c) => apercuEnVol === c.code}
         erreursDe={(c) => (estDocument(c) ? erreurs[c.code] : erreursSorties[c.code])}
         onTelecharger={(c) => {

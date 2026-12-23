@@ -88,7 +88,7 @@ export function AvisDeCarte({ carte }) {
   )
 }
 
-function Carte({ calepinageId, carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
+function Carte({ calepinageId, carte, choisie, enCours, enFond, erreurs, onChoisir, onTelecharger }) {
   const { disponible } = carte
   // Lot 69 — une préparation qui dure : au-delà du délai, la carte le dit et propose de relancer (pièces `documents/` seulement).
   const [longue, setLongue] = useState(false)
@@ -135,7 +135,7 @@ function Carte({ calepinageId, carte, choisie, enCours, erreurs, onChoisir, onTe
           <Attente className="cdoc-carte-motif cdoc-carte-mention" role="status" data-testid="cal-docs-attente"
             texte={longue
               ? 'La préparation dure plus longtemps que prévu : elle continue, patientez.'
-              : `Préparation en cours : jusqu'à ${MINUTES_DE_DELAI} minutes.`} />
+              : enFond ? 'Préparation en cours.' : `Préparation en cours : jusqu'à ${MINUTES_DE_DELAI} minutes.`} />
         ) : null}
         <Erreurs erreurs={erreurs} />
         {!enCours && erreurs?.length && carte.source === 'document' && !carte.livre ? (
@@ -155,7 +155,7 @@ function Carte({ calepinageId, carte, choisie, enCours, erreurs, onChoisir, onTe
 }
 
 export default function ColonneDocuments({
-  calepinageId = null, cartes, enregistreLe = null, enCoursDe, apercuEnVolDe = () => false, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null, devisEnvoye = null,
+  calepinageId = null, cartes, enregistreLe = null, enCoursDe, enFondDe = () => false, apercuEnVolDe = () => false, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null, devisEnvoye = null,
 }) {
   const heure = enregistreLe ? formaterHeureBrouillon(enregistreLe) : ''
   const peutDevis = usePeutGenererDevis() // D-ACAL-106 — le Technicien n'a ni devis ni prix : la note ne les promet pas
@@ -192,7 +192,7 @@ export default function ColonneDocuments({
             onTelecharger={onTelecharger} chargerHtml={chargerHtml} chargerPdf={chargerPdf} note={note} />
           <div className="cdoc-cartes">
             {cartes.map((carte) => (
-              <Carte key={carte.cle} calepinageId={calepinageId} carte={carte} choisie={carte.cle === choisie.cle} enCours={enCoursDe(carte)}
+              <Carte key={carte.cle} calepinageId={calepinageId} carte={carte} choisie={carte.cle === choisie.cle} enCours={enCoursDe(carte)} enFond={enFondDe(carte)}
                 erreurs={erreursDe(carte)} onChoisir={setCleChoisie} onTelecharger={onTelecharger} />
             ))}
           </div>

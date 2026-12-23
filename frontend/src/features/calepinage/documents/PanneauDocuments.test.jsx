@@ -863,7 +863,7 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
     vi.useFakeTimers()
     try {
       await act(async () => { fireEvent.click(bouton) })
-      expect(within(carte).getByTestId('acal769-attente')).toHaveTextContent('Préparation en cours')
+      expect(within(carte).getByTestId('acal769-attente')).toHaveTextContent('Préparation en cours. Écoulé') // DOC-ATTENTE-2 : après 202, aucun maximum
       expect(bouton).toBeDisabled()
       expect(downloadBlob).not.toHaveBeenCalled()
       await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
@@ -1542,7 +1542,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     try {
       await act(async () => { fireEvent.click(icone) })
       expect(downloadBlob).not.toHaveBeenCalled()
-      expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent(/Préparation en cours/)
+      expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent('Préparation en cours. Écoulé') // DOC-ATTENTE-2
       expect(screen.queryByTestId('cal-docs-attente-relancer')).toBeNull()
       await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
       expect(calepinageApi.calepinages.telechargerDocument).toHaveBeenCalledTimes(2)
