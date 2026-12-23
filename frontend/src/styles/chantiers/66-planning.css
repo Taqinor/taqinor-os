@@ -103,13 +103,14 @@
 }
 .chantiers-v2 .pl-carte__client { font-size: 13px; font-weight: 600; }
 .chantiers-v2 .pl-carte__detail { font-size: 12px; color: var(--ch-texte-2); }
-/* Jamais de césure au milieu d'un mot (« Casa-blanca ») : le nom tient sur une
-   ligne avec une ellipse propre ; le détail passe à la ligne entre ses morceaux
-   (ville · type · puissance), chacun entier ou fini par une ellipse. Le texte
-   entier reste dans le title de la carte. */
+/* ACHT1404 écart 2 — jamais de nom coupé (« Coopérative Ag… ») ni de ligne qui
+   commence par « · » : le nom passe à la ligne entre ses mots (maquette, « Usine
+   Atlas Plast » sur deux lignes), le détail est une phrase dont les espaces avant
+   « · » sont insécables. Un mot plus large que la carte se coupe plutôt que de
+   déborder ; aucune césure automatique. */
 .chantiers-v2 .pl-carte__client,
-.chantiers-v2 .pl-carte__morceau { min-width: 0; max-width: 100%; hyphens: manual; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chantiers-v2 .pl-carte__detail { display: flex; flex-wrap: wrap; column-gap: 0.3em; min-width: 0; }
+.chantiers-v2 .pl-carte__detail { min-width: 0; max-width: 100%; hyphens: manual; white-space: normal; overflow-wrap: anywhere; }
+.chantiers-v2 .pl-carte__client { line-height: 1.2; }
 .chantiers-v2 .pl-legende {
   display: flex; align-items: center; gap: 22px; min-height: 48px; margin-top: auto;
   border-top: 1px solid var(--ch-filet); font-size: 12px; color: var(--ch-texte-2);

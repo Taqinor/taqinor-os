@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 /* WR10 — PlanificationPage : câble les surfaces de scheduling/logistique
    (calendrier techniciens FG68, ma tournée FG73, plan de charge / conflits /
@@ -166,7 +168,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
       expect(entete.parentElement).toHaveTextContent(abr[i])
     })
     expect(screen.getByText('Usine Atlas Plast')).toBeInTheDocument()
-    expect([...document.querySelectorAll('.pl-carte__detail')].map((e) => e.textContent)).toContain('Casablanca · Pose · 6,96 kWc')
+    expect([...document.querySelectorAll('.pl-carte__detail')].map((e) => e.textContent)).toContain('Casablanca\u00a0· Pose\u00a0· 6,96\u00a0kWc')
     expect(screen.getByText('Deux chantiers le même jour')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /^Régler le conflit/ })).toHaveLength(1)
     expect(document.querySelectorAll('.pl-conflit__action')).toHaveLength(1)
@@ -222,6 +224,20 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(vides.length).toBeGreaterThan(0)
     for (const c of vides) expect(c.querySelector('.pl-case__vide')).toHaveTextContent(/^Libre$/)
     expect(screen.queryByText('Aucun chantier')).toBeNull()
+  })
+
+  it('ACHT1404 écart 2 · le détail d’une carte ne commence jamais une ligne par « · » ; le nom n’est pas coupé', async () => {
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    const details = [...document.querySelectorAll('.pl-carte__detail')].map((e) => e.textContent)
+    expect(details.length).toBeGreaterThan(0)
+    // Aucun « · » précédé d'une espace sécable : le retour à la ligne se fait APRÈS le point.
+    for (const d of details) expect(d).not.toMatch(/ ·/)
+    expect(document.querySelector('.pl-carte__morceau')).toBeNull()
+    const css = readFileSync(join(process.cwd(), 'src/styles/chantiers/66-planning.css'), 'utf8')
+    const regle = css.slice(css.indexOf('.chantiers-v2 .pl-carte__client,\n.chantiers-v2 .pl-carte__detail {'))
+    expect(regle.slice(0, regle.indexOf('}'))).toMatch(/white-space: normal/)
+    expect(regle.slice(0, regle.indexOf('}'))).not.toMatch(/ellipsis|nowrap/)
   })
 
   it('lot 2 · carte sans intervention : rendue, non glissable, sans « jour N sur M », ouvre Planifier', async () => {

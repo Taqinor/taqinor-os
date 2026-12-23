@@ -1100,6 +1100,10 @@ export function GestePlanifier({ cible, libelle, className, onFait, sansRepli = 
 function CartePlanning({ c, onPlanifier }) {
   const morceaux = [c.ville, c.type_libelle, kwc(c.puissance_kwc)].filter(Boolean)
   const detail = morceaux.join(' · ')
+  // ACHT1404 écart 2 — UNE phrase qui passe à la ligne comme un texte : l'espace
+  // AVANT chaque « · » est insécable (et celle de « 6,96 kWc »), donc une ligne ne
+  // commence jamais par le point ; le nom du client s'écrit en entier.
+  const detailLie = morceaux.map((m) => m.replace(/ /g, '\u00a0')).join('\u00a0· ')
   // Chantier daté SANS intervention (lot 2, cohérence 3) : ni déplacement ni
   // réaffectation, ni « jour N sur M » ; son seul geste est « Planifier ».
   const sansIntervention = c.intervention_id == null
@@ -1107,9 +1111,7 @@ function CartePlanning({ c, onPlanifier }) {
     <Link to={`/chantiers?id=${c.installation_id}`} className="pl-carte" data-conflit={c.conflit ? 'oui' : undefined}
       title={[c.client, detail].filter(Boolean).join(' — ')}>
       <span className="pl-carte__client">{c.client}</span>
-      <span className="pl-carte__detail">
-        {morceaux.map((m, i) => <span key={m} className="pl-carte__morceau">{i ? ` · ${m}` : m}</span>)}
-      </span>
+      {detailLie && <span className="pl-carte__detail">{detailLie}</span>}
       {!sansIntervention && c.jour_total > 1 && <span className="pl-carte__detail">{`Jour ${c.jour_rang} sur ${c.jour_total}`}</span>}
     </Link>
   )
