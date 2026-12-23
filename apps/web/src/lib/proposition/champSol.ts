@@ -167,6 +167,9 @@ export function modeleChampSol(layout: RoofLayout): ViewerModel | null | undefin
   return { zones, radiusM, totalPanels: zones.reduce((n, z) => n + z.panels.length, 0), simplifie: false };
 }
 
+/** P97-17 — la couleur des obstacles, dans la vue 3D ET dans sa légende : un ton brique, distinct du gris du toit. */
+export const TEINTE_OBSTACLE = '#b5653c';
+
 interface Trilingue { fr: string; en: string; ar: string }
 
 /** Les textes de la vue 3D : un devis tout au sol ne parle jamais du toit du client. */
