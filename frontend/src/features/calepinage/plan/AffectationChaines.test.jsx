@@ -1514,3 +1514,15 @@ describe('BarreRaccordement — deux onglets (lot 69)', () => {
     expect(etat.entree.affectation_manuelle).toEqual(ailleurs)
   })
 })
+
+it('lecture seule (lot 69) : les modules se lisent, aucun ne se sélectionne et aucun champ ne se remplit', async () => {
+  render(<MemoryRouter><AffectationChaines calepinageId={1} lectureSeule /></MemoryRouter>)
+  await screen.findByTestId('cal234-champ-chaine')
+  const [module] = document.querySelectorAll('[data-testid^="cal234-module-"]')
+  expect(module).toBeDisabled()
+  fireEvent.pointerDown(module)
+  expect(screen.getByTestId('cal234-selection')).toHaveTextContent('Aucun module sélectionné.')
+  for (const code of ['chaine', 'mppt', 'onduleur', 'optimiseur']) expect(screen.getByTestId(`cal234-champ-${code}`)).toBeDisabled()
+  expect(screen.getByTestId('cal234-affecter')).toBeDisabled()
+  expect(document.getElementById('acal631-fichier')).toBeDisabled()
+})

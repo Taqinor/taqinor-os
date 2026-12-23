@@ -57,7 +57,7 @@ import { TYPES_EQUIPEMENT, libelleProduit, libelleType } from './EquipementsElec
 
 const LIBELLES_SOURCE = { saisie: 'saisie', import: 'import' }
 
-export default function EquipementsElectriques({ calepinageId, builderApi, documentVivant = null } = {}) {
+export default function EquipementsElectriques({ calepinageId, builderApi, documentVivant = null, lectureSeule = false } = {}) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
@@ -150,11 +150,11 @@ export default function EquipementsElectriques({ calepinageId, builderApi, docum
           <div role="status" className="flex flex-col gap-2 rounded border border-warning/50 bg-warning/10 p-3" data-testid="acal634-carte">
             <p className="text-sm text-foreground" data-testid="acal634-motif">{suggestion.motif}</p>
             <div>
-              <Button type="button" onClick={prendreOnduleurs} disabled={enCours} className="min-h-11" data-testid="acal634-prendre">
+              <Button type="button" onClick={prendreOnduleurs} disabled={lectureSeule || enCours} className="min-h-11" data-testid="acal634-prendre">
                 Prendre {suggestion.nombre} onduleurs
               </Button>
             </div>
-            <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={enCours} />
+            <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
             {refusOnduleurs && <p role="alert" className="text-sm text-destructive" data-testid="acal634-refus">{refusOnduleurs}</p>}
           </div>
         )}
@@ -168,6 +168,7 @@ export default function EquipementsElectriques({ calepinageId, builderApi, docum
               id="calx222-type"
               data-testid="calx222-type"
               value={type}
+              disabled={lectureSeule}
               onChange={(e) => setType(e.target.value)}
               className="h-9 rounded border border-border bg-card px-2 text-sm"
             >
@@ -176,7 +177,7 @@ export default function EquipementsElectriques({ calepinageId, builderApi, docum
               ))}
             </select>
           </div>
-          <Button type="button" onClick={armerLaPose} data-testid="calx222-armer">
+          <Button type="button" onClick={armerLaPose} disabled={lectureSeule} data-testid="calx222-armer">
             Armer la pose
           </Button>
         </div>

@@ -392,23 +392,23 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
         </p>
 
         <form className="flex flex-col gap-3" onSubmit={enregistrer} data-testid="calx244-formulaire">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <fieldset disabled={lectureSeule} className="grid gap-3 sm:grid-cols-2">
             {CHAMPS.filter((champ) => !champ.expert).map((champ) => (
               <ChampRaccordement key={champ.cle} champ={champ} saisie={saisie} bloc={bloc}
                 erreurs={erreurs} modifier={modifier} />
             ))}
-          </div>
+          </fieldset>
           {/* ACAL830 — limites du distributeur : replié, niveau expert ; ouvert si une valeur y est déjà saisie. */}
           <details ref={pliExpert} open={limitesDistributeurSaisies(bloc?.saisie) || limitationInjectionAAlerte || undefined} data-testid="acal830-limites">
             <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">
               Limites imposées par le distributeur
             </summary>
-            <div className="grid gap-3 pt-2 sm:grid-cols-2">
+            <fieldset disabled={lectureSeule} className="grid gap-3 pt-2 sm:grid-cols-2">
               {CHAMPS.filter((champ) => champ.expert).map((champ) => (
                 <ChampRaccordement key={champ.cle} champ={champ} saisie={saisie} bloc={bloc}
                   erreurs={erreurs} modifier={modifier} />
               ))}
-            </div>
+            </fieldset>
           </details>
           <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enregistrement} />
           <div>

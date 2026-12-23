@@ -14,6 +14,7 @@
         bandeau le nomme aussi (règle fondateur du 08/09/2026). */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { champsOuverts } from '../../../test/fixtures/lectureSeule'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
@@ -835,4 +836,10 @@ describe('Raccordement — deux onglets (lot 69)', () => {
     expect(await screen.findByTestId('acal153-conflit')).toHaveTextContent('18 enregistré, 9 saisi ici')
     expect(etat.entree.puissance_souscrite_kva).toBe(18)
   })
+})
+
+it('lecture seule (lot 69) : aucun champ du raccordement ne se modifie, limites du distributeur comprises', async () => {
+  serveurRaccordement(calepinageApi.calepinages, CONTRAT.exemple, CONTRAT.exemple.saisie)
+  render(<MemoryRouter><Raccordement calepinageId={12} lectureSeule /></MemoryRouter>)
+  expect(champsOuverts(await screen.findByTestId('calx244-formulaire'))).toEqual([])
 })

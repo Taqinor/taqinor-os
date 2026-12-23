@@ -1,9 +1,32 @@
 import { Button } from '../../../ui'
+import { RAISON_LECTURE_SEULE, RAISON_SANS_DROIT_MODIFIER } from '../conflitEcriture'
 
 /* R105-7 — ce que l'écran des saisies électriques dit d'une écriture : faite, sans objet, ou en attente d'un choix parce
    que les mêmes réglages ont changé ailleurs. */
 
 const lisible = (valeur) => (String(valeur ?? '').trim() === '' ? 'vide' : String(valeur).replace(/^(-?\d+)\.(\d+)$/, '$1,$2'))
+
+/* Pourquoi les réglages ne se modifient pas, et le geste qui rouvre l'écriture. La raison est celle du serveur ; un compte
+   sans droit n'a pas « Réviser », il ne lui est donc pas proposé. */
+function raisonEtGeste(contexte) {
+  const servie = (contexte?.raison_lecture_seule ?? '').trim()
+  if (contexte?.permissions?.peut_modifier === false) return [servie || RAISON_SANS_DROIT_MODIFIER, 'Demandez la modification à un compte commercial ou direction.']
+  if (servie) return [servie, 'Pour changer ces réglages, utilisez « Réviser (nouvelle version) » : une nouvelle version du devis rouvre l’écriture.']
+  if (contexte?.variante) return ['Vous êtes sur une variante du calepinage.', 'Ses réglages électriques se modifient depuis le calepinage principal.']
+  return [RAISON_LECTURE_SEULE, '']
+}
+
+/** Lot 69 — l'étape Électrique en lecture seule : dit une fois, en haut, pourquoi ses champs sont fermés et quoi faire. */
+export function AvisLectureSeule({ contexte = null }) {
+  const [raison, geste] = raisonEtGeste(contexte)
+  return (
+    <div role="status" className="flex flex-col gap-1 rounded border border-border p-3 text-sm" data-testid="cal-elec-lecture-seule">
+      <p className="font-medium">Réglages électriques en lecture seule</p>
+      <p>{raison}</p>
+      {geste ? <p className="text-muted-foreground">{geste}</p> : null}
+    </div>
+  )
+}
 
 /** Les réglages changés des deux côtés, avec les deux gestes ; `conflits` nul : rien à trancher. */
 export function AvisConflit({ conflits, onGarder, onRecharger, lectureSeule }) {

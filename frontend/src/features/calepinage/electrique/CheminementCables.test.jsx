@@ -10,6 +10,7 @@
         affiche « Calepinage introuvable », jamais une erreur générique. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { champsOuverts } from '../../../test/fixtures/lectureSeule'
 import { MemoryRouter } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -284,6 +285,19 @@ describe('CheminementCables (CALX229)', () => {
     const point = await screen.findByTestId('acal641-point-z1')
     expect(point).toHaveValue('1')
     expect(point.selectedOptions[0]).toHaveTextContent('Module n° 2')
+  })
+
+  it('lecture seule (lot 69) : ni tracé proposé, ni parcours de pan modifiable', async () => {
+    servir(CONTRAT.exemple)
+    calepinageApi.calepinages.layout.mockResolvedValue({ data: {
+      roof_layout: { zones: [{ id: 'z1', label: 'Pan Sud', geometry: { panels: [{ n: 1, cx: 0.5, cy: 0.5 }] } }] },
+      empreinte_document: 'E0',
+    } })
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { entree: {} } })
+    render(<MemoryRouter><CheminementCables calepinageId={12} lectureSeule /></MemoryRouter>)
+    await screen.findByTestId('acal641-motif-z1')
+    expect(champsOuverts(screen.getByTestId('calx229-panneau'))).toEqual([])
+    expect(screen.getByTestId('acal472-proposer')).toBeDisabled()
   })
 
   it('ACAL641 : un refus 400 s’affiche SOUS le champ du pan', async () => {

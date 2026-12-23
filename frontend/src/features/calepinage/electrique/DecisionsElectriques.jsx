@@ -174,6 +174,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
             {erreurs.protections
               ? <p className="text-xs text-destructive" data-testid="acal154-erreur-protections">{erreurs.protections}</p>
               : null}
+            <fieldset className="contents" disabled={lectureSeule}>
             <ul className="flex flex-col gap-2">
               {etat.ecartes.map((l, i) => (
                 <Ligne key={`e${i}`} testid={`acal154-ecarte-${i}`} erreurs={ecart(l)} onRetirer={() => retirer('ecartes', i)}>
@@ -193,6 +194,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
                 Écarter un organe
               </Button>
             </div>
+            </fieldset>
 
             {/* ACAL1550 — la réponse du dossier à l'arrêt rapide : le serveur en déduit l'organe et sa question. */}
             <div className="flex flex-col gap-1" data-testid="acal1550-arret-rapide">
@@ -219,6 +221,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
             </div>
 
             <h3 className="mt-2 text-sm font-semibold">Protections — organes ajoutés (décision société)</h3>
+            <fieldset className="contents" disabled={lectureSeule}>
             <ul className="flex flex-col gap-2">
               {etat.ajouts.map((l, i) => (
                 <Ligne key={`a${i}`} testid={`acal154-ajout-${i}`} erreurs={ajout(l)} onRetirer={() => retirer('ajouts', i)}>
@@ -236,6 +239,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
                 Ajouter un organe
               </Button>
             </div>
+            </fieldset>
           </section>
 
           <section className="flex flex-col gap-2" data-testid="acal154-terre">
@@ -243,7 +247,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
             {Object.entries(erreurs)
               .filter(([cle]) => cle.startsWith('terre.') && !TERRE_CHAMPS.some((c) => cle === `terre.${c.cle}`))
               .map(([cle, m]) => <p key={cle} className="text-xs text-destructive">{m}</p>)}
-            <div className="grid gap-3 sm:grid-cols-2">
+            <fieldset disabled={lectureSeule} className="grid gap-3 sm:grid-cols-2">
               {TERRE_CHAMPS.map(({ cle, libelle, genre }) => (
                 <div key={cle} className="flex flex-col gap-1">
                   {genre === 'bool'
@@ -276,7 +280,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
                     : null}
                 </div>
               ))}
-            </div>
+            </fieldset>
           </section>
 
           <section className="flex flex-col gap-2" data-testid="acal154-polystring">
@@ -284,6 +288,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
             {erreurs.groupes
               ? <p className="text-xs text-destructive" data-testid="acal154-erreur-groupes">{erreurs.groupes}</p>
               : null}
+            <fieldset className="contents" disabled={lectureSeule}>
             <ul className="flex flex-col gap-2">
               {etat.polystring.map((g, i) => (
                 <Ligne key={`p${i}`} testid={`acal154-groupe-${i}`} erreurs={groupe(i)} onRetirer={() => retirer('polystring', i)}>
@@ -303,6 +308,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
                 Regrouper des pans
               </Button>
             </div>
+            </fieldset>
           </section>
 
           <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enregistrement} />

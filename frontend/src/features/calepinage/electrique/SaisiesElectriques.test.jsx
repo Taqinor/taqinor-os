@@ -4,6 +4,7 @@
    façade `calepinageApi` est mockée, le composant ne l'est pas. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { fireEvent, render, screen, cleanup, waitFor } from '@testing-library/react'
+import { champsOuverts } from '../../../test/fixtures/lectureSeule'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, Link, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
@@ -410,7 +411,8 @@ describe('R105-1 : un champ tapé n’est jamais perdu en silence', () => {
   it('lecture seule : quitter un champ n’écrit rien', async () => {
     serveur(ENTREE)
     render(<MemoryRouter><SaisiesElectriques calepinageId={5} lectureSeule /></MemoryRouter>)
-    await screen.findByTestId('acal153-formulaire')
+    const formulaire = await screen.findByTestId('acal153-formulaire')
+    expect(champsOuverts(formulaire)).toEqual([])
     fireEvent.change(champ('dc_m'), { target: { value: '33' } })
     fireEvent.blur(champ('dc_m'))
     await waitFor(() => expect(champ('dc_m')).toHaveValue(33))

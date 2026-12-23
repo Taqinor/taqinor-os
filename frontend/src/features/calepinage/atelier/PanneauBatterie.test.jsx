@@ -10,6 +10,7 @@
    (CALX70) affiche le même bandeau de péremption que les autres panneaux. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
+import { champsOuverts } from '../../../test/fixtures/lectureSeule'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { readFileSync } from 'node:fs'
@@ -1761,4 +1762,12 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
       }
     })
   })
+})
+
+it('lecture seule (lot 69) : la déclaration de batterie se lit, rien ne se modifie ni ne s’enregistre', async () => {
+  servir('exemple')
+  render(<MemoryRouter><PanneauBatterie calepinageId={1} lectureSeule /></MemoryRouter>)
+  expect(champsOuverts(await screen.findByTestId('acal167-declaration'))).toEqual([])
+  expect(screen.getByTestId('acal167-enregistrer')).toBeDisabled()
+  expect(screen.getByTestId('acal167-enregistrer-relancer')).toBeDisabled()
 })

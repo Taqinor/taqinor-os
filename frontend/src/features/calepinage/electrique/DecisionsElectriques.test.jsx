@@ -4,6 +4,7 @@
    façade `calepinageApi` est mockée, le composant ne l'est pas. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { champsOuverts } from '../../../test/fixtures/lectureSeule'
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
@@ -337,4 +338,15 @@ describe('DecisionsElectriques — deux onglets (lot 69)', () => {
     expect(await screen.findByTestId('acal153-conflit')).toBeInTheDocument()
     expect(etat.entree.protections).toEqual(ailleurs)
   })
+})
+
+it('lecture seule (lot 69) : ni champ, ni ajout, ni retrait ; les décisions restent lisibles', async () => {
+  servir({ ...VIDE.entree, protections: { ecartes: [{ repere: 'DDR1', motif: 'Déjà posé' }], ajouts: [] } })
+  render(<MemoryRouter><DecisionsElectriques calepinageId={5} lectureSeule /></MemoryRouter>)
+  const formulaire = await screen.findByTestId('acal154-formulaire')
+  await waitFor(() => expect(champ('ecarte-0-repere')).toHaveValue('DDR1'))
+  expect(champsOuverts(formulaire)).toEqual([])
+  for (const bouton of ['acal154-ajouter-ecarte', 'acal154-ajouter-ajout', 'acal154-ajouter-groupe']) {
+    expect(screen.getByTestId(bouton)).toBeDisabled()
+  }
 })

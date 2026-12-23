@@ -137,7 +137,7 @@ const VOCABULAIRE = {
   mots: { ac: 'AC', dc: 'DC', ...Object.fromEntries(STRATEGIES.map((s) => [s, libelleStrategie(s)])) },
 }
 
-function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, stock = null }) {
+function DeclarationBatterie({ id, lectureSeule, onRelancer, reserve = null, secours = null, stock = null }) {
   const [entree, setEntree] = useState(null)
   const [servi, setServi] = useState(null) // ACAL1668 — la réponse entière : `candidats`, `materiel`
   const [etat, setEtat] = useState(null)
@@ -263,6 +263,7 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
       {erreurs.declaration
         ? <p ref={bandeau} tabIndex={-1} role="alert" className="text-sm text-destructive outline-none" data-testid="acal167-bandeau">{erreurs.declaration}</p>
         : null}
+      <fieldset className="contents" disabled={lectureSeule}>
       <div className="grid gap-3 sm:grid-cols-2">
         {produits.length > 0 && liste('produit', 'Batterie du stock', etat.produit, produits, erreur('produit'), sansChoix)}
         {produits.length === 0 && Array.isArray(catalogue) && (
@@ -316,10 +317,11 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
           <GroupeAppoint groupe={etat.groupe} erreurs={erreurs} onChange={(v) => poser('groupe', v)} />
         )}
       </fieldset>
-      <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={enCours} />
+      </fieldset>
+      <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" disabled={enCours} data-testid="acal167-enregistrer">Enregistrer</Button>
-        <Button type="button" size="sm" variant="outline" disabled={enCours} onClick={enregistrer(true)} data-testid="acal167-enregistrer-relancer">
+        <Button type="submit" size="sm" disabled={lectureSeule || enCours} data-testid="acal167-enregistrer">Enregistrer</Button>
+        <Button type="button" size="sm" variant="outline" disabled={lectureSeule || enCours} onClick={enregistrer(true)} data-testid="acal167-enregistrer-relancer">
           Enregistrer et relancer la simulation
         </Button>
       </div>
@@ -638,7 +640,7 @@ function BlocHorsReseau({ horsReseau }) {
   )
 }
 
-export default function PanneauBatterie({ calepinageId, intervalleMs = 2000 }) {
+export default function PanneauBatterie({ calepinageId, intervalleMs = 2000, lectureSeule = false }) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
@@ -665,6 +667,7 @@ export default function PanneauBatterie({ calepinageId, intervalleMs = 2000 }) {
         : (!data?.simule && <BandeauNonSimule avertissements={data?.avertissements} />)}
       <DeclarationBatterie
         id={id}
+        lectureSeule={lectureSeule}
         onRelancer={() => setRelance((n) => n + 1)}
         reserve={!perime && data?.simule ? data?.batterie?.total?.reserve_secours : null}
         secours={!perime && data?.simule ? data?.batterie?.total?.secours : null}

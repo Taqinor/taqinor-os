@@ -776,7 +776,9 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
                   selection.has(ligne.module) ? 'ring-2 ring-foreground' : ''
                 } ${ligne.optimiseur === true ? 'border-2 border-solid border-primary' : ''} ${
                   estFaible(ligne) ? 'outline outline-2 outline-dashed outline-amber-500' : ''}`}
+                disabled={lectureSeule}
                 onPointerDown={(e) => {
+                  if (lectureSeule) return
                   glisse.current = true
                   basculer(ligne.module, e.shiftKey || e.ctrlKey || e.metaKey)
                 }}
@@ -824,6 +826,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
               id={`cal234-${code}`}
               data-testid={`cal234-champ-${code}`}
               value={valeur}
+              disabled={lectureSeule}
               onChange={(e) => poser(e.target.value)}
               className="w-24 rounded border border-border px-2 py-1 text-sm"
               inputMode="numeric"
@@ -841,7 +844,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         {/* ACAL725 — l'électronique AU MODULE : inchangé / oui / non, posé avec la sélection. */}
         <div className="flex flex-col gap-1">
           <label className="text-xs text-muted-foreground" htmlFor="cal234-optimiseur">Optimiseur</label>
-          <select id="cal234-optimiseur" data-testid="cal234-champ-optimiseur" value={optimiseur}
+          <select id="cal234-optimiseur" data-testid="cal234-champ-optimiseur" value={optimiseur} disabled={lectureSeule}
             onChange={(e) => setOptimiseur(e.target.value)}
             className="min-h-11 rounded border border-border bg-background px-2 text-sm">
             <option value="inchange">Inchangé</option>
@@ -854,7 +857,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         </div>
         {/* Reprise lot 22 — désactivé tant que rien n'est sélectionné : `aria-disabled` (le bouton reste focalisable et lu par
             un lecteur d'écran) ET la raison en toutes lettres à côté, reliée par `aria-describedby`. */}
-        <Button type="button" onClick={affecterSelection} data-testid="cal234-affecter"
+        <Button type="button" onClick={affecterSelection} disabled={lectureSeule} data-testid="cal234-affecter"
           aria-disabled={selection.size === 0 ? 'true' : 'false'}
           aria-describedby={selection.size === 0 ? 'cal234-affecter-raison' : undefined}
           className={selection.size === 0 ? 'opacity-60' : undefined}>
@@ -886,6 +889,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
       {/* ACAL631 — un CSV valide REMPLIT la proposition (rien n'est enregistré avant « Enregistrer »). */}
       <ImportAffectation
         calepinageId={id}
+        lectureSeule={lectureSeule}
         onProposer={(lignes) => {
           setEditions((precedente) => new Map([...precedente, ...lignes.map((l) => [l.module, l])]))
           setEnregistre(null)

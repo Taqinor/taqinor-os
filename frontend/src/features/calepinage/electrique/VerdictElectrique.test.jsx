@@ -479,10 +479,16 @@ describe('ACAL284 — dérogations posées et geste « Passer outre »', () => {
     code: 'ratio_dc_ac', libelle: ALERTE.libelle, auteur: 'Utilisateur d’essai',
     horodatage: '2026-10-12T09:30:00+01:00', motif: 'Surdimensionnement voulu (est-ouest).', texte: '',
   }
-  const monter = () => {
+  const monter = (props = {}) => {
     calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { publication: null, manquantes: [] } })
-    return render(<MemoryRouter><VerdictElectrique calepinageId={7} /></MemoryRouter>)
+    return render(<MemoryRouter><VerdictElectrique calepinageId={7} {...props} /></MemoryRouter>)
   }
+
+  it('lecture seule (lot 69) : l’alerte se lit, « Passer outre » est fermé', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue(resultatAvec())
+    monter({ lectureSeule: true })
+    expect(await screen.findByTestId('acal284-passer-outre-ratio_dc_ac')).toBeDisabled()
+  })
 
   it('affiche la dérogation posée à côté de son alerte, et une orpheline dans « Dérogations enregistrées »', async () => {
     const orpheline = { ...DEROGATION, code: 'code_disparu', libelle: 'Contrôle retiré' }
@@ -761,6 +767,29 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     return surCarte
   }
   afterEach(() => { document.body.innerHTML = '' })
+
+  it.each([
+    ['devis accepté', { raison_lecture_seule: 'Le devis lié est accepté.', permissions: { peut_modifier: true } },
+      ['Le devis lié est accepté.', 'utilisez « Réviser (nouvelle version) »'], null],
+    ['compte sans droit', { raison_lecture_seule: '', permissions: { peut_modifier: false } },
+      ['seul un compte qui gère les calepinages', 'Demandez la modification'], 'Réviser'],
+    ['variante ouverte', { raison_lecture_seule: '', permissions: { peut_modifier: true }, variante: { id: 3 } },
+      ['Vous êtes sur une variante', 'depuis le calepinage principal'], 'Réviser'],
+  ])('lecture seule (lot 69), %s : l’étape dit une fois pourquoi et quoi faire', async (_cas, contexte, phrases, absente) => {
+    servirEtape()
+    rendreEtape({ contexte, lectureSeule: true })
+    const avis = screen.getByTestId('cal-elec-lecture-seule')
+    phrases.forEach((phrase) => expect(avis).toHaveTextContent(phrase))
+    if (absente) expect(avis).not.toHaveTextContent(absente)
+    await screen.findByTestId('cal-pret-a-envoyer')
+  })
+
+  it('étape modifiable : aucun avis de lecture seule', async () => {
+    servirEtape()
+    rendreEtape()
+    await screen.findByTestId('cal-pret-a-envoyer')
+    expect(screen.queryByTestId('cal-elec-lecture-seule')).toBeNull()
+  })
 
   it('panneau dans l’ordre : onduleur, « Comparer avec N », « Prêt à envoyer ? » court, Schéma — Voir ; aucune clé technique', async () => {
     servirEtape()

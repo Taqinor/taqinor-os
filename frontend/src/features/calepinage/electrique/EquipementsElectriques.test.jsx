@@ -149,6 +149,14 @@ describe('EquipementsElectriques (ACAL634) — « n onduleurs sont nécessaires 
     calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { ...ENTREE, entree: { ...ENTREE.entree, nombre_onduleurs: accepte } } })
   }
 
+  it('lecture seule (lot 69) : le nombre proposé se lit, rien ne se prend ni ne s’arme', async () => {
+    servir(EVAL)
+    rendre({ lectureSeule: true })
+    expect(await screen.findByTestId('acal634-prendre')).toBeDisabled()
+    expect(screen.getByTestId('calx222-type')).toBeDisabled()
+    expect(screen.getByTestId('calx222-armer')).toBeDisabled()
+  })
+
   it('suggestion de 2 : la carte dit le motif servi ; le clic enregistre le nombre puis relit', async () => {
     servir(EVAL)
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })

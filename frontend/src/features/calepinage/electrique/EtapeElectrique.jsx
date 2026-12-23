@@ -20,7 +20,7 @@ import {
   DELAIS_RELECTURE_MS, PLAFOND_RECALCUL_MS, signalerPoseDifferente, suiteDeRelectures, usePhraseDuRefus,
 } from '../commun/lecturePretAEnvoyer'
 import AffectationChaines, { BarreRaccordement } from '../plan/AffectationChaines'
-import { AvisConflit } from './AvisSaisies'
+import { AvisConflit, AvisLectureSeule } from './AvisSaisies'
 import CarteBatterie from './CarteBatterie'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
 import DevisRetenu, { EcartOnduleurDuDevis } from './DevisRetenu'
@@ -491,6 +491,7 @@ export default function EtapeElectrique(props) {
     return (
       <div data-testid="cal-etape-electrique-ecran" className="cel-ecran">
         {calques}
+        {lectureSeule && <AvisLectureSeule contexte={propsDuRail.contexte} />}
         <button type="button" className="cel-retour" onClick={() => { setEditeur(false); relire() }}>
           <Icone nom="retour" taille={18} epaisseur={2} />
           Raccordement
@@ -505,6 +506,7 @@ export default function EtapeElectrique(props) {
   return (
     <div data-testid="cal-etape-electrique-ecran" className="cel-ecran" ref={ecranRef}>
       {calques}
+      {lectureSeule && <AvisLectureSeule contexte={propsDuRail.contexte} />}
       {perime && (
         <section className="cel-schema" style={{ order: 0 }} data-testid="cal-elec-pose-changee" role="status">
           <span className="cel-schema-texte">
