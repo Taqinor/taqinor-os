@@ -866,6 +866,7 @@ def _reprendre_le_catalogue(verrou, onduleurs, precedent, veut_batterie, layout,
     est dite (:data:`MSG_RESYNC_REPRIS_ECARTE`), jamais « n'est plus désigné »."""
     from apps.ventes.domain.catalogue import (
         _is_hybrid_inverter, _is_offgrid_inverter, _is_reseau_inverter, choisir_onduleur_permutation)
+    from apps.ventes.domain.choix_article import poser_l_article
     from apps.ventes.domain.gammes import gamme_nom
 
     repris = bool((decision or {}).get('repris'))  # lot 22 (C3) — « repris de l'original », pas « désigné »
@@ -891,7 +892,7 @@ def _reprendre_le_catalogue(verrou, onduleurs, precedent, veut_batterie, layout,
                               if decision else MSG_RESYNC_REPRIS_ECARTE_REGLE % (ancien, repris_ecarte)
                               if repris_ecarte else MSG_RESYNC_RETIREE_REGLE % ancien)
         return 0
-    if not _poser_produit(ligne, remplacant, voulue, avertissements):
+    if not poser_l_article(ligne, onduleurs, remplacant, voulue, avertissements):
         return 0
     avertissements.append(_phrase_onduleur(MSG_RESYNC_NON_CHIFFRE_REPRISE, repris) % (
                               decision['nom'], decision['raison'], remplacant.nom)
@@ -1097,7 +1098,7 @@ def _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke, av
     ``repris`` (lot 22, C3) : l'onduleur est repris de l'original, les phrases le disent. ``a_trancher``
     (P98-03) : la liste qui reçoit les deux articles d'une ligne gardée. Sans ligne à poser, l'onduleur n'est
     ajouté que si l'utilisateur l'a CHOISI (``onduleur_choisi``)."""
-    from apps.ventes.domain.choix_article import ligne_comparee
+    from apps.ventes.domain.choix_article import ligne_comparee, poser_l_article
     from apps.ventes.domain.etape_composer import _fiche_tarifee
     from apps.ventes.domain.lignes import creer_ligne
     from apps.ventes.domain.resynchronisation import _ordre_suivant
@@ -1119,11 +1120,11 @@ def _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke, av
         if not stocke.get('onduleur_main'):
             avertissements.append(_phrase_onduleur(MSG_RESYNC_CHANGE_A_LA_MAIN, repris) % (
                 ligne.designation or '', produit.nom))
-        _noter_a_trancher(a_trancher, 'onduleur', ligne, produit, impose['nombre'])
+        _noter_a_trancher(a_trancher, 'onduleur', ligne, produit, impose['nombre'], onduleurs)
         return 0, True
     ancien = ligne.designation or ''
-    if not _poser_produit(ligne, produit, impose['categorie'], avertissements, nombre=impose['nombre'],
-                          choisi=choisi):
+    if not poser_l_article(ligne, onduleurs, produit, impose['categorie'], avertissements, nombre=impose['nombre'],
+                           choisi=choisi):
         return 0, False
     if ancien != produit.nom:
         avertissements.append(_phrase_onduleur(MSG_RESYNC_CHANGE if precedent and precedent != produit.pk
@@ -1131,12 +1132,12 @@ def _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke, av
     return 1, False
 
 
-def _noter_a_trancher(a_trancher, element, ligne, produit, nombre):
+def _noter_a_trancher(a_trancher, element, ligne, produit, nombre, lignes):
     """P98-03 — une ligne du catalogue gardée contre l'article désigné : les deux sont montrés."""
     if a_trancher is not None and ligne.produit_id is not None:
         from apps.ventes.domain.choix_article import ecart_article
 
-        a_trancher.append(ecart_article(element, ligne, produit, nombre))
+        a_trancher.append(ecart_article(element, ligne, produit, nombre, lignes))
 
 
 def _hybride_de_la_resynchro(verrou, lignes, veut_batterie, scenario, layout, phase):
@@ -1166,7 +1167,7 @@ def _batterie_a_la_resynchro(verrou, brute, scenario, veut_batterie, stocke, ave
     retirée et ``reconcilier`` pose son choix automatique — seulement quand le devis veut une batterie
     (« sans » : ``reconcilier`` la retire lui-même, la phrase « sans batterie » suffit). Rend
     ``(décision, n, changée à la main)``."""
-    from apps.ventes.domain.choix_article import est_batterie_a_comparer
+    from apps.ventes.domain.choix_article import est_batterie_a_comparer, lignes_jumelles
     from apps.ventes.domain.composition import _est_au_prix_catalogue
     from apps.ventes.domain.lignes import _lignes_produit
 
@@ -1194,6 +1195,9 @@ def _batterie_a_la_resynchro(verrou, brute, scenario, veut_batterie, stocke, ave
             avertissements.append(MSG_RESYNC_BATTERIE_NON_APPLIQUEE % (decision['nom'], decision['raison'], (
                 'le devis garde sa batterie actuelle' if batteries else 'la batterie suit la règle automatique')))
         return decision, 0, False
+    portent = [ancienne, *lignes_jumelles(ancienne, batteries)]  # lot 74 — le même produit sur deux lignes
+    ancienne = next((li for li in portent if not _est_au_prix_catalogue(li) or getattr(li, 'quantite_manuelle', False)),
+                    ancienne)
     if not _est_au_prix_catalogue(ancienne) or getattr(ancienne, 'quantite_manuelle', False):
         avertissements.append((MSG_RESYNC_QUANTITE_MANUELLE % (ancienne.designation or 'ligne sans désignation'))
                               if _est_au_prix_catalogue(ancienne) else MSG_RESYNC_PRIX_MANUEL % (
@@ -1201,13 +1205,14 @@ def _batterie_a_la_resynchro(verrou, brute, scenario, veut_batterie, stocke, ave
         return decision, 0, False
     avertissements.append(MSG_RESYNC_BATTERIE_NON_CHIFFREE_REPRISE % (decision['nom'], decision['raison'])
                           if decision is not None else MSG_RESYNC_BATTERIE_RETIREE % (ancienne.designation or ''))
-    ancienne.delete()
+    for ligne in portent:
+        ligne.delete()
     return decision, 1, False
 
 
 def _poser_la_batterie(verrou, impose, batteries, veut_batterie, scenario, precedent, stocke, avertissements, *,
                        a_trancher=None):
-    from apps.ventes.domain.choix_article import ligne_comparee
+    from apps.ventes.domain.choix_article import ligne_comparee, poser_l_article
     from apps.ventes.domain.etape_composer import _fiche_tarifee
     from apps.ventes.domain.lignes import creer_ligne
     from apps.ventes.domain.resynchronisation import _ordre_suivant
@@ -1219,7 +1224,7 @@ def _poser_la_batterie(verrou, impose, batteries, veut_batterie, scenario, prece
     if ligne is not None and precedent == produit.pk and ligne.produit_id != produit.pk:
         if not stocke.get('batterie_main'):  # point 2 — changée à la main depuis : gardée, dit une fois
             avertissements.append(MSG_RESYNC_BATTERIE_A_LA_MAIN % (ligne.designation or '', produit.nom))
-        _noter_a_trancher(a_trancher, 'batterie', ligne, produit, impose['nombre'])
+        _noter_a_trancher(a_trancher, 'batterie', ligne, produit, impose['nombre'], batteries)
         return 0, True
     if ligne is None:
         if not veut_batterie:
@@ -1227,8 +1232,8 @@ def _poser_la_batterie(verrou, impose, batteries, veut_batterie, scenario, prece
         creer_ligne(verrou, produit=produit, designation=produit.nom, quantite=Decimal(impose['nombre']),
                     prix_unitaire=Decimal(produit.prix_vente), remise=Decimal('0'), ordre=_ordre_suivant(verrou),
                     **({'variante': 'avec'} if scenario == COMPOSITION_LES_DEUX else {}))
-    elif not _poser_produit(ligne, produit, 'batterie', avertissements, nombre=impose['nombre'],
-                            choisi=bool(stocke.get('batterie_choisi'))):
+    elif not poser_l_article(ligne, batteries, produit, 'batterie', avertissements, nombre=impose['nombre'],
+                             choisi=bool(stocke.get('batterie_choisi'))):
         return 0, False
     avertissements.append(MSG_RESYNC_BATTERIE_SUIT % (produit.nom, impose['nombre']))
     return 1, False

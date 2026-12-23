@@ -16,6 +16,10 @@ _ARTICLES = {'onduleur': "l'onduleur", 'batterie': 'la batterie'}
 
 PHRASE = 'Le devis porte %s « %s » ; le calepinage porte « %s ».'
 CONSIGNE = 'Choisissez ce que vous gardez, le devis ou le calepinage, puis relancez la mise à jour.'
+#: Lot 74 — le même produit sur plusieurs lignes du devis (:func:`poser_l_article`).
+UNE_SEULE_LIGNE = '« %s » était sur %d lignes du devis : une seule reste, « %s » (quantité %s).'
+LIGNES_SAISIES_GARDEES = ('« %s » est sur %d lignes du devis, dont une quantité ou un prix saisi à la main : elles '
+                          'sont gardées telles quelles. Réglez-les à la main, ou choisissez l’article du calepinage.')
 
 
 def _entier(valeur):
@@ -26,8 +30,17 @@ def _entier(valeur):
         return None
 
 
-def ecart_article(element, ligne, produit, nombre):
-    """Les deux articles côte à côte : celui de la ``ligne`` du devis, celui que le calepinage désigne.
+def lignes_jumelles(ligne, lignes):
+    """Les AUTRES ``lignes`` comptées du même produit, dans la même option du devis (deux lignes d'une pièce valent
+    une ligne de deux). Fonction PURE."""
+    return [li for li in lignes if li.pk != ligne.pk and ligne.produit_id is not None
+            and li.produit_id == ligne.produit_id and (li.variante or '') == (ligne.variante or '')
+            and getattr(li, 'compte_dans_totaux', True) and li.quantite]
+
+
+def ecart_article(element, ligne, produit, nombre, lignes=()):
+    """Les deux articles côte à côte : celui de la ``ligne`` du devis (au total de ses :func:`lignes_jumelles` parmi
+    ``lignes``), celui que le calepinage désigne.
     Marque, puissance et capacité nominale viennent de la fiche du produit ; la puissance d'un onduleur sans
     fiche est lue à son nom. ``None`` quand rien ne la dit. Aucun prix."""
     from apps.stock.selectors import caracteristiques_materiel
@@ -42,7 +55,8 @@ def ecart_article(element, ligne, produit, nombre):
                 **lues}
 
     return {'element': element, 'libelle': LIBELLES[element],
-            'devis': cote(ligne.produit, ligne.designation or '', ligne.quantite),
+            'devis': cote(ligne.produit, ligne.designation or '',
+                          ligne.quantite + sum(li.quantite for li in lignes_jumelles(ligne, lignes))),
             'calepinage': cote(produit, produit.nom, nombre)}
 
 
@@ -108,18 +122,55 @@ def est_batterie_a_comparer(ligne):
                 and type_fiche_produit(ligne.produit) == 'batterie')
 
 
-def ligne_de_l_article(devis, element, produit_id, nom):
-    """:func:`ligne_comparee` parmi les lignes d'``element`` du ``devis`` ; ``None`` quand il n'en porte pas."""
-    from .creation_calepinage import _est_onduleur, famille_lue_au_nom, forme_du_devis
+def _lignes_de_l_article(devis, element):
+    from .creation_calepinage import _est_onduleur
     from .lignes import _lignes_produit
 
+    return [li for li in _lignes_produit(devis) if (_est_onduleur(li) if element == 'onduleur'
+                                                    else est_batterie_a_comparer(li))]
+
+
+def ligne_de_l_article(devis, element, produit_id, nom, portees=None):
+    """:func:`ligne_comparee` parmi les lignes d'``element`` du ``devis`` (``portees`` : déjà lues) ; ``None`` quand
+    il n'en porte pas."""
+    from .creation_calepinage import famille_lue_au_nom, forme_du_devis
+
     onduleur = element == 'onduleur'
-    portees = [li for li in _lignes_produit(devis) if (_est_onduleur(li) if onduleur
-                                                       else est_batterie_a_comparer(li))]
+    portees = _lignes_de_l_article(devis, element) if portees is None else portees
     if not portees:
         return None
     return ligne_comparee(portees, produit_id, famille_lue_au_nom(nom) if onduleur else None,
                           les_deux=onduleur and forme_du_devis(devis)[2])
+
+
+def _saisie_a_la_main(ligne):
+    from .lignes import prix_negocie
+
+    return (getattr(ligne, 'quantite_manuelle', False)
+            or prix_negocie(ligne, prix_reference=getattr(ligne.produit, 'prix_vente', None)))
+
+
+def poser_l_article(ligne, lignes, produit, famille, avertissements, *, nombre=None, choisi=False):
+    """``creation_calepinage._poser_produit`` pour un article que le devis porte peut-être sur PLUSIEURS lignes
+    (:func:`lignes_jumelles` parmi ``lignes``). Le bon produit au bon total : aucune quantité ne bouge. Sinon une
+    seule ligne reste, au ``nombre`` désigné (à défaut au total), et c'est dit ; sauf si l'une porte une saisie à la
+    main que l'utilisateur n'a pas ``choisi`` de remplacer : elles sont gardées, et c'est dit."""
+    from .creation_calepinage import _poser_produit
+
+    jumelles = lignes_jumelles(ligne, lignes)
+    if not jumelles:
+        return _poser_produit(ligne, produit, famille, avertissements, nombre=nombre, choisi=choisi)
+    total, ancien, combien = sum(li.quantite for li in (ligne, *jumelles)), ligne.designation or '', len(jumelles) + 1
+    if ligne.produit_id == produit.pk and nombre in (None, total):
+        return _poser_produit(ligne, produit, famille, avertissements, choisi=choisi)
+    if not choisi and any(_saisie_a_la_main(li) for li in (ligne, *jumelles)):
+        avertissements.append(LIGNES_SAISIES_GARDEES % (ancien, combien))
+        return False
+    _poser_produit(ligne, produit, famille, avertissements, nombre=nombre or total, choisi=choisi)
+    for jumelle in jumelles:
+        jumelle.delete()
+    avertissements.append(UNE_SEULE_LIGNE % (ancien, combien, produit.nom, _entier(ligne.quantite) or ligne.quantite))
+    return True
 
 
 def articles_en_ecart(devis, calepinage):
@@ -138,9 +189,10 @@ def articles_en_ecart(devis, calepinage):
     ecarts = []
     for element, lu in designes.items():
         produit = _fiche_tarifee(devis.company, lu['produit_id'])
-        ligne = ligne_de_l_article(devis, element, produit.pk, produit.nom) if produit is not None else None
+        portees = _lignes_de_l_article(devis, element) if produit is not None else []
+        ligne = ligne_de_l_article(devis, element, produit.pk, produit.nom, portees) if portees else None
         if ligne is not None and ligne.produit_id not in (None, produit.pk):
-            ecarts.append(ecart_article(element, ligne, produit, lu['nombre']))
+            ecarts.append(ecart_article(element, ligne, produit, lu['nombre'], portees))
     return ecarts
 
 

@@ -21,6 +21,7 @@ import json
 from decimal import Decimal
 from pathlib import Path
 
+from django.db import transaction
 from django.test import SimpleTestCase
 
 from apps.calepinage.models import Calepinage
@@ -478,8 +479,8 @@ class ChoixLigneParLigneTest(BaseApiCalepinage):
     HYBRIDE = 'Onduleur hybride Deye 5kW Monophasé'
     DYNESS = 'Batterie Dyness 5 kWh'
 
-    def _ne_de_l_atelier(self, onduleur, *, nombre=1, packs=None):
-        """Le brouillon généré d'une pose qui désigne ``onduleur`` × ``nombre`` (et la Dyness × ``packs``)."""
+    def _ne_de_l_atelier(self, onduleur, *, nombre=1, packs=None, batterie=DYNESS):
+        """Le brouillon généré d'une pose qui désigne ``onduleur`` × ``nombre`` (et ``batterie`` × ``packs``)."""
         from apps.calepinage.services.layout import enregistrer_layout
         from apps.ventes.tests.test_from_layout_endpoint import seed_catalogue
 
@@ -493,7 +494,7 @@ class ChoixLigneParLigneTest(BaseApiCalepinage):
         enregistrer_layout(self.calepinage, annonce.copy.deepcopy(annonce.TOIT), user=self.user)
         entree = {'onduleur_produit': self._article(onduleur).pk, 'nombre_onduleurs': nombre}
         if packs:
-            entree['batterie'] = {'produit': self._article(self.DYNESS).pk, 'packs': packs}
+            entree['batterie'] = {'produit': self._article(batterie).pk, 'packs': packs}
         Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={'entree_electrique': entree})
         self.base = url_detail(self.calepinage.pk)
         genere = self.api.post(f'{self.base}generer-devis/', {}, format='json')
@@ -578,3 +579,97 @@ class ChoixLigneParLigneTest(BaseApiCalepinage):
         self._choisir('calepinage')
         self._mettre_a_jour()
         self.assertEqual(self._vendu('atterie', 'Pack'), [(self.DYNESS, 1, 17000)])
+
+    # ── (a) le même produit porté par DEUX lignes du devis ──
+    HUIT_KW = 'Onduleur réseau Growatt 8kW Monophasé'
+    LITHIUM = 'Batterie Lithium 7 kWh'
+
+    def _deux_lignes_du_meme_onduleur(self, **seconde):
+        """Le devis vend DEUX Growatt en deux lignes d'une pièce ; le calepinage désigne un Huawei."""
+        self._ne_de_l_atelier(self.RESEAU)
+        growatt = self._article(self.HUIT_KW, 19000)
+        self._changer(self.RESEAU, growatt)
+        return self._ajouter(growatt, **seconde)
+
+    def test_garder_l_onduleur_du_devis_sur_deux_lignes_garde_son_nombre(self):
+        self._deux_lignes_du_meme_onduleur()
+        avant = self._vendu('nduleur')
+        ecart, = self._ecarts()['ecarts']
+        self.assertEqual((ecart['devis']['quantite'], ecart['reprise_possible']), (2, True))
+        self._choisir('devis')
+        self._mettre_a_jour()
+        self.assertEqual(self._vendu('nduleur'), avant)  # deux vendus avant le geste, deux après
+        self.assertEqual(self._ecarts()['ecarts'], [])
+
+    def test_garder_l_onduleur_du_calepinage_n_en_laisse_qu_une_ligne(self):
+        self._deux_lignes_du_meme_onduleur()
+        self._choisir('calepinage')
+        dit = self._mettre_a_jour()['avertissements']
+        self.assertEqual(self._vendu('nduleur'), [(self.RESEAU, 1, 14000)])
+        self.assertTrue(any(f'« {self.HUIT_KW} » était sur 2 lignes du devis' in phrase for phrase in dit), dit)
+        self.assertEqual(self._ecarts()['ecarts'], [])
+
+    def test_la_batterie_du_devis_sur_deux_lignes_suit_la_meme_regle(self):
+        for garde, vendu in (('devis', [(self.LITHIUM, 1, 21000)] * 2), ('calepinage', [(self.DYNESS, 1, 17000)])):
+            with self.subTest(garde=garde), transaction.atomic():
+                self._ne_de_l_atelier(self.HYBRIDE, packs=1)
+                lithium = self._article(self.LITHIUM, 21000, 'batterie')
+                self._changer(self.DYNESS, lithium)
+                self._ajouter(lithium)
+                self._choisir(garde)
+                self._mettre_a_jour()
+                self.assertEqual(self._vendu('atterie'), vendu)
+                transaction.set_rollback(True)
+
+    def test_l_ecart_dit_au_devis_compte_les_deux_lignes(self):
+        from apps.ventes.selectors_calepinage import calepinage_du_devis
+
+        self._deux_lignes_du_meme_onduleur()
+        article, = calepinage_du_devis(Devis.objects.get(pk=self.devis.pk))['articles']
+        self.assertEqual(article['devis']['quantite'], 2)
+
+    def test_deux_lignes_du_designe_gardent_leur_total_et_une_saisie_n_est_pas_fondue(self):
+        """Mise à jour SANS choix : le devis porte déjà l'article, en deux lignes. Au bon total rien ne bouge ;
+        à un autre total une seule ligne reste, sauf si une quantité a été saisie à la main."""
+        for nombre, saisie, vendu in ((2, False, [(self.RESEAU, 1, 14000)] * 2), (3, False, [(self.RESEAU, 3, 14000)]),
+                                      (3, True, [(self.RESEAU, 1, 14000)] * 2)):
+            with self.subTest(nombre=nombre, saisie=saisie), transaction.atomic():
+                self._ne_de_l_atelier(self.RESEAU, nombre=nombre)
+                LigneDevis.objects.filter(pk=self._ligne_de(self.RESEAU).pk).update(quantite=1)
+                self._ajouter(self._article(self.RESEAU), quantite_manuelle=saisie)
+                self._mettre_a_jour()
+                self.assertEqual(self._vendu('nduleur'), vendu)
+                transaction.set_rollback(True)
+
+    def test_un_devis_envoye_a_deux_lignes_ne_bouge_pas(self):
+        self._deux_lignes_du_meme_onduleur()
+        Devis.objects.filter(pk=self.devis.pk).update(statut='envoye')
+        avant = self._vendu('')
+        self.assertEqual(self._ecarts()['ecarts'], [])  # rien à choisir sur un devis parti
+        self.api.post(f'{self.base}sync-devis/', {}, format='json')
+        self.assertEqual(self._vendu(''), avant)
+
+    def _ne_plus_designer(self, *cles):
+        self.calepinage.refresh_from_db()
+        resultat = self.calepinage.resultat
+        for cle in cles:
+            resultat['entree_electrique'].pop(cle, None)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat=resultat)
+
+    def test_un_article_retire_du_calepinage_l_est_sur_ses_deux_lignes(self):
+        """Le calepinage ne désigne plus l'article : la règle du catalogue le remplace, sans en laisser un exemplaire
+        à côté du nouveau."""
+        petit = self._article('Onduleur réseau Huawei 3kW Monophasé', 9000)
+        with self.subTest('onduleur'), transaction.atomic():
+            self._ne_de_l_atelier(petit.nom)
+            self._ajouter(petit)
+            self._ne_plus_designer('onduleur_produit', 'nombre_onduleurs')
+            self._mettre_a_jour()
+            self.assertEqual(self._vendu('nduleur'), [(self.RESEAU, 2, 14000)])
+            transaction.set_rollback(True)
+        lithium = self._article(self.LITHIUM, 21000, 'batterie')
+        self._ne_de_l_atelier(self.HYBRIDE, packs=1, batterie=self.LITHIUM)
+        self._ajouter(lithium)
+        self._ne_plus_designer('batterie')
+        self._mettre_a_jour()
+        self.assertEqual([nom for nom, _n, _p in self._vendu('atterie')], [self.DYNESS])
