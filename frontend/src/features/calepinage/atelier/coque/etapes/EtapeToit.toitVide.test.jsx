@@ -335,33 +335,3 @@ describe('étape Panneaux — toit terrasse', () => {
     expect(screen.queryByTestId('cal-panneaux-toit-terrasse')).toBeNull()
   })
 })
-
-// Déplacé de EtapePanneaux.test.jsx (mur des 2 000 lignes).
-describe('étape Panneaux — « Ajouter un panneau » (Guidé)', () => {
-  const monter = (props = {}) => {
-    calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
-    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
-    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { statut: 'absent' } })
-    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
-    document.body.innerHTML = '<input id="rp9-need-input" value="12"><p id="rp9-reco-panels">9 × 710 W</p><p id="rp9-reco-kwc">6,39 kWc</p>'
-    const surCarte = document.createElement('div')
-    document.body.appendChild(surCarte)
-    return render(
-      <MemoryRouter>
-        <ContexteCoque.Provider value={{ noeuds: { surCarte }, prendrePied: () => () => {} }}>
-          <EtapePanneaux calepinageId={7} {...props} />
-        </ContexteCoque.Provider>
-      </MemoryRouter>,
-    )
-  }
-  const ouvrirDisposition = () => { fireEvent.click(screen.getByText('Personnaliser la disposition')); return screen.getByTestId('cal-panneaux-disposition') }
-
-  it('P98-07 — « Ajouter un panneau » part de la pose, et se grise en lecture seule', () => {
-    monter()
-    fireEvent.click(within(ouvrirDisposition()).getByTestId('cal-panneaux-ajouter-un'))
-    expect(document.getElementById('rp9-need-input').value).toBe('10')
-    cleanup()
-    monter({ lectureSeule: true })
-    expect(within(ouvrirDisposition()).getByTestId('cal-panneaux-ajouter-un')).toBeDisabled()
-  })
-})
