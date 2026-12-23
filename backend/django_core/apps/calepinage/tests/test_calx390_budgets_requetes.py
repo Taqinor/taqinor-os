@@ -1008,6 +1008,32 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertTrue(0 < compose.call_count <= 2, compose.call_count)  # le constat : une par ligne libre
         self.assertEqual(len({appel.args[0].pk for appel in compose.call_args_list}), compose.call_count)
 
+    def test_a20_les_lignes_d_une_ancienne_version_ne_se_recomposent_pas(self):
+        """P93-02 — simulations rangées sous une version antérieure, sans empreinte de pose, sans devis ni onduleur
+        désigné : périmées sans composition, et le nombre de requêtes de la liste ne dépend pas de leur nombre."""
+        from apps.calepinage.services import devis_apercu
+        from apps.calepinage.services.comparaison import CLE_EMPREINTE_POSE
+        from apps.calepinage.services.electrique import CLE_SIMULATION
+
+        produits = self._produits_reels(self.company, 'a20')
+
+        def semer(etiquette):
+            for pk in self._semer_libres(produits, 8, etiquette):
+                resultat = Calepinage.objects.get(pk=pk).resultat
+                resultat[CLE_SIMULATION]['version_simulation'] = 'sim-0'
+                resultat.pop(CLE_EMPREINTE_POSE, None)
+                Calepinage.objects.filter(pk=pk).update(resultat=resultat)
+
+        semer('a20-un')
+        _lire_liste(self)  # à blanc : caches de processus
+        with mock.patch.object(devis_apercu, '_apercu_complet', wraps=devis_apercu._apercu_complet) as compose:
+            lignes_8, capture_8 = _lire_liste(self)
+            semer('a20-deux')
+            lignes_16, capture_16 = _lire_liste(self)
+        self.assertEqual((len(lignes_8), len(lignes_16), compose.call_count), (8, 16, 0))
+        self.assertEqual({ligne['production_nature'] for ligne in lignes_16}, {'simulation_perimee'})
+        self.assertEqual(len(capture_16.captured_queries), len(capture_8.captured_queries))
+
     def _semer_libres(self, produits, nombre, etiquette, *, garder_onduleur=False):
         """``nombre`` lignes réelles SANS devis lié ; sans ``garder_onduleur``, l'onduleur de l'entrée retiré (la
         composition le décide) ; avec, il reste désigné à la main. Rend leurs pk, dans l'ordre des leads."""
