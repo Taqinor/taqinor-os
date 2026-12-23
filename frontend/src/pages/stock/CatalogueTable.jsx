@@ -602,8 +602,8 @@ export function CatalogueTable({
                   aria-pressed={ciACompleterSeul}
                   data-testid="filtre-ci-a-completer"
                   onClick={basculer(setCiACompleterSeul)}
-                  title="Articles C&I sans prix ou exclus du dimensionnement (fiche incomplète…)">
-            <AlertTriangle /> C&amp;I à compléter ({ciACompleter.length})
+                  title="Articles commerce et industrie sans prix ou exclus du dimensionnement (fiche incomplète…)">
+            <AlertTriangle /> Commerce et industrie à compléter ({ciACompleter.length})
           </Button>
         )}
         <Button type="button" variant={grouped ? 'secondary' : 'outline'} size="sm"

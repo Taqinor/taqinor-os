@@ -315,7 +315,7 @@ test('CCAT4 — libelleTypePose : libellé FR, repli sur le code, vide → vide'
 })
 
 test('CCAT4 — libellePrixCi : prestation, barème, à renseigner, rien', () => {
-  assert.match(libellePrixCi(_ci('pose_modules')), /Paramètres › Devis › Prestations C&I/)
+  assert.match(libellePrixCi(_ci('pose_modules')), /Paramètres › Devis › Prestations commerce et industrie/)
   assert.equal(libellePrixCi(_ci('coffret_ac', {}, { prix_connu: true })), 'au barème (par onduleur / par panneau)')
   assert.equal(libellePrixCi(_ci('compteur_injection')), 'prix à renseigner')
   assert.equal(libellePrixCi(_ci('compteur_injection', { prix_vente: '10.00' }, { prix_connu: true })), '')

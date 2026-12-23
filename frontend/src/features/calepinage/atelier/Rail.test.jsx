@@ -48,7 +48,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('../../../hooks/useHasPermission', () => ({
   useHasPermission: (code) => mocks.hasPermission(code),
-  useCanListAssignableUsers: () => true,
+  useIsAdmin: () => false, useCanListAssignableUsers: () => true,
 }))
 
 import AtelierPanneaux from '../AtelierPanneaux'
@@ -680,6 +680,25 @@ describe('ACAL397 — `?champ=` ouvre le champ exact', () => {
       mocks.entreeElectrique.mockImplementation(() => Promise.resolve({ data: {} }))
     }
   }, 30_000)
+
+  it('R92-06 — la case visée est ramenée à l’écran une fois le volet déplié', async () => {
+    const amener = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function espion() { amener(this.id) }
+    try {
+      const champ = 'acal154-champ-justification_continuite'
+      render(
+        <MemoryRouter initialEntries={[`/calepinage/${ID}?${PARAM_ONGLET}=pertes&champ=${champ}`]}>
+          <Routes>
+            <Route path="/calepinage/:id" element={<><input type="checkbox" id={champ} /><Rail /></>} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      await waitFor(() => expect(amener.mock.calls.filter(([vu]) => vu === champ)).toHaveLength(2), { timeout: 6000 })
+    } finally {
+      Element.prototype.scrollIntoView = avant
+    }
+  }, 20_000)
 
   it('un `champ` sans élément n’ouvre que le panneau, sans erreur', async () => {
     rendreAvecChamp('introuvable')

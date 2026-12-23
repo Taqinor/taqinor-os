@@ -596,7 +596,7 @@ describe('CCAT4 — fiche C&I : type de pose et prix', () => {
 
   it('prestation : « tarif réglé dans Paramètres », pas « prix à renseigner »', async () => {
     await ouvrir(ciProduit('pose_modules'))
-    expect(screen.getByText(/tarif réglé dans Paramètres › Devis › Prestations C&I/)).toBeInTheDocument()
+    expect(screen.getByText(/tarif réglé dans Paramètres › Devis › Prestations commerce et industrie/)).toBeInTheDocument()
     expect(screen.queryByText('prix à renseigner')).toBeNull()
   })
 
