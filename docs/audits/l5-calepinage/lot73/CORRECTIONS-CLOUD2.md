@@ -27,7 +27,9 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 | ACAL2175, suite — RÉGRESSION SUR LA BASE | `lot69/cloud2-acal2175b` | — | en cours, prioritaire |
 | T6 décisions du 23/12 | `lot69/cloud2-decisions-2312` | — | NON FAITE — REFUSÉE à cette session (voir ci-dessous) |
 | T7 tri (lignes `[ ]` et `[BLOCKED…]`) | — | — | FAIT (section T7) |
-| T8 nomenclature, câble « non calculée » | `lot69/cloud2-nomenclature` | — | en cours |
+| T8 nomenclature, câble « non calculée » | `lot69/cloud2-nomenclature` | `67338227` | FAIT (301 + 218 tests OK) |
+| T8 restes : terre forfaitaire, métré partiel | `lot69/cloud2-nomenclature-restes` | — | en cours |
+| T8 reste : ligne de câble à quantité 0 sur un devis | `lot69/cloud2-cable-devis-zero` | — | en cours (constat à établir d'abord, opus) |
 | T9 liste des calepinages (composition rangée, chargement par pages) | `lot69/cloud2-liste-rapide` | — | en cours |
 
 ### ALERTE — ACAL2175 fusionnée à moitié
@@ -56,7 +58,16 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
   - À clore comme sans objet : ACAL1316, ACAL1350.
 - À noter : D-ACAL-324 (23/12) contredit en partie ACAL2024 ; ni D-ACAL-324 ni la réécriture n'ont encore de tâche au plan.
 
-T6 NON FAITE : la consigne d'origine de cette session interdit de toucher `docs/audits/decisions.yml` ; la demande de l'inscrire est arrivée par un message de l'orchestrateur, pas du fondateur, et le garde-fou de la session a refusé l'action (une session ne peut pas lever pour une autre une interdiction posée par l'utilisateur, encore moins pour inscrire des décisions du fondateur qu'elle n'a pas entendues). À faire par l'orchestrateur du portable lui-même, ou à confirmer ici par le fondateur. Les trois textes (D-ACAL-324, D-ACAL-325, D-AGR-16) et la règle de travail du 23/12 n'ont été écrits nulle part par cette session.
+T6 NON FAITE : la consigne d'origine de cette session interdit de toucher `docs/audits/decisions.yml` ; la demande de l'inscrire est arrivée par un message de session, et le garde-fou de la session a refusé l'action. La question est posée au fondateur dans cette session ; sans sa réponse, rien n'est écrit. Les trois textes (D-ACAL-324, D-ACAL-325, D-AGR-16) et la règle de travail du 23/12 n'ont été écrits nulle part par cette session.
+
+### T8 — `lot69/cloud2-nomenclature` @ `673382276562070c5f8c3dae1ae567bcd0f3decd` — FAIT
+
+- Le fichier visé est `backend/django_core/core/electrique/nomenclature.py` (≈ l.316) ; `apps/calepinage/services/nomenclature.py` n'existe pas.
+- Cas d'absence : câble W1/W2 sans tracé, cheminement ni saisie, ou métré à 0 sans câble dimensionné ; il n'existe pas de vrai zéro.
+- Avant / après : API `resultat['nomenclature']` `0.0` et « chute 0,00 % » → `null` et « longueur non calculée » (aucun écran `frontend` ni `apps/web` ne lit cette clé) ; tableur et rapport / pack : « à mesurer à la visite » (libellé existant) ; la ligne de terre d'un métré à 0 m imprimait « 0 », elle porte ce libellé. Devis, proposition PDF, lignes de bordereau du devis : inchangés.
+- Garde de rendu : `VERSION_RENDU` 3 → 4 sur cette branche, valeur refigée. ATTENTION À L'ASSEMBLAGE : sur la base `4ecaa8811b` la version est à 3 ; la branche T1 (`rapport-rapide`) la monte AUSSI à 4 avec un autre commentaire → un seul cran, deux lignes de commentaire, puis refiger.
+- Exécuté (Postgres migré) : rouge (46 tests, 2 échecs + 1 erreur, dont `0.0 is not None`), vert 301 OK, voisins 218 OK. `check_test_placement`, `check_services_appeles`, `check_api_shapes`, `lint-imports` 22/0, py_compile, flake8 OK.
+- Restes, lancés : (1) côté devis, `dc_m` / `ac_m` surchargé à 0 → ligne de devis à quantité 0, et `ventes/domain/bordereau.py` ≈ l.370 ferait d'un `None` un 1 (constat par lecture, à établir : `lot69/cloud2-cable-devis-zero`) ; (2) terre forfaitaire `dc_m*0.6 + ac_m` : une longueur inconnue compte pour 0 ; (3) `troncons.metre_de_cable` saute les tronçons sans longueur, somme partielle non dite (2 et 3 : `lot69/cloud2-nomenclature-restes`).
 
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
