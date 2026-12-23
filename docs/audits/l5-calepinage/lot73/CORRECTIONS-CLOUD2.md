@@ -149,7 +149,7 @@ Base du moment : `lot69/base-73b` = `a84b093e`. Ordre : `cloud2-version-rendu`, 
 | Point | Branche | SHA de tête | État |
 |---|---|---|---|
 | 1. Outil de toit et inspecteur : garde centrale de lecture seule | `lot69/cloud2-lecture-seule-complete` | `70a09d55b85` | finie (section plus bas) |
-| 2. Devis signé électroniquement fermé pour tous ; 3. `releve-visite` sous verrou ; 4. doublon de journal | `lot69/cloud2-lecture-seule-serveur` (sera fusionnée dans `lot69/cloud2-lecture-seule-complete` à la fin) | — | en cours |
+| 2. Devis signé électroniquement fermé pour tous ; 3. `releve-visite` sous verrou ; 4. doublon de journal | `lot69/cloud2-lecture-seule-serveur` (sera fusionnée dans `lot69/cloud2-lecture-seule-complete` à la fin) | `edc9ad65ab4`, fusionnée → `db374526387` | points 2-3 faits, 4 non fait, CONTRADICTION à trancher (section plus bas) |
 
 ## Troisième vague — lecture seule, voie ÉCRAN (points 1 et 2 côté outil) — FINIE
 
@@ -176,6 +176,40 @@ Base du moment : `lot69/base-73b` = `a84b093e`. Ordre : `cloud2-version-rendu`, 
 - PAS vérifié : aucun rejeu à l'écran (pas de pile ici) ; sur le vrai script, non essayés un par un : module, arêtes,
   obstacles, consommation, disposition, fond de carte, double appui, épingle (couverts par la liste des zones, pas par un
   test dédié chacun).
+
+## Troisième vague — lecture seule, voie SERVEUR (points 2, 3, 4) — points 2 et 3 FAITS, point 4 NON FAIT
+
+- Branche `lot69/cloud2-lecture-seule-serveur`, tête `edc9ad65ab4`, FUSIONNÉE par moi dans
+  `lot69/cloud2-lecture-seule-complete`, tête `db374526387` (commit de fusion, aucun conflit). Rapport de la lane :
+  `/opt/tq/reports/VERROU-SERVEUR.md` (hors dépôt).
+- **CONTRADICTION À TRANCHER AVANT FUSION DANS LE LOT (point 2, commit `a46e62892a9`).** La consigne reçue : devis signé
+  électroniquement fermé pour TOUS les gestes. `docs/claude-memory/directeur-peut-tout.md` (décision du fondateur du
+  03/12, paragraphe « Devis ») dit autre chose : le Directeur corrige sur place une version acceptée, la signature
+  « reste celle du contenu signé (le contrôle dira "contenu changé") », et seul la SUPPRESSION d'un devis signé
+  électroniquement est refusée à tous. La lane a appliqué la consigne (fermé à tous les gestes). Si la mémoire fait foi :
+  ne pas prendre `a46e62892a9` (le commit `edc9ad65ab4` du point 3 est séparé) ; sinon la mémoire est à corriger par
+  qui en a le droit. Je n'ai pas tranché et n'ai pas touché la mémoire.
+- Point 2 (`a46e62892a9`) : `ventes/domain/modifiabilite.py`, prédicat existant `devis_est_signe`. 409 sans marqueur
+  `passe_outre`, phrase : « Devis signé électroniquement : il ne peut plus être modifié par personne, révisez-le ».
+  Exécuté par la lane (Postgres migré) : ROUGE 49 tests, 48 échecs + 1 erreur ; VERT 49 OK ; passage large 1 712 OK.
+  Routes sondées une à une : layout, layout/section, versions/restaurer, recentrer-sur-lead, garder-repere,
+  suggestions-pente, roof-image, variantes (POST/PATCH/DELETE/retenir), variantes-par-module, enregistrer-pertes,
+  entree-electrique, arbitrer-devis, schema-unifilaire, raccordement, approbation, releve (POST/PATCH/DELETE), photos,
+  fixation, simuler, sync-devis, ventes sync-layout et layout ; côté devis : en-tête, lignes, lots, replace-lines,
+  etude-params, overrides, BOQ électrique, conception-electrique, offres-tailles, reappliquer-lead, acquitter-derive,
+  suppression. NON sondées une à une (passent par `enregistrer_layout`) : import-layout, fond-plan,
+  suggestions-pente-relief, releve/appliquer-cote.
+- Point 3 (`edc9ad65ab4`) : `releve-visite` sous le même verrou. ROUGE : 201 au lieu de 409 ; VERT : 937 tests OK. Une
+  reprise qui n'écrit rien reste en 200. EFFET VISIBLE : « Préparer » (assistant) répond 409 sur un calepinage verrouillé
+  dont la visite validée n'est pas encore reprise.
+- Point 4 (doublon de journal) : NON FAIT. L'écran n'envoie aucun jeton de geste, il n'y a donc rien sur quoi regrouper.
+  Correction décrite : un même en-tête `X-Taqinor-Geste: <uuid>` posé sur l'appel layout puis roof-image
+  (`ToitureDesign.jsx` vers l.882 et l.971 — fichier réservé, zéro ligne nette), lu dans `tracer_passe_outre_edition`.
+- Gardes rejoués par moi sur la branche fusionnée `db374526387` : `check_forme_code` OK, `check_test_placement` OK,
+  `lint-imports` 22 tenus. `check_services_appeles` : 1 échec (`calepinage/services/batterie_du_devis.py:36
+  ligne_a_simuler`) — le MÊME échec sort sur la base `3e4deb65` seule, il ne vient pas de ces branches.
+- Inchangé : un devis envoyé puis signé reste modifiable par l'équipe comme avant (dit par la lane, non revérifié par moi).
+- PAS vérifié : écran réel, CI, suite complète ; je n'ai pas rejoué moi-même les tests de la lane après la fusion.
 
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
