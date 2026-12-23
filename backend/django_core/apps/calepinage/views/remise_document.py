@@ -29,6 +29,8 @@ Rattachée au ``CalepinageViewSet`` par AFFECTATION D'ATTRIBUT (patron
 """
 from __future__ import annotations
 
+import logging
+
 from django.http import QueryDict
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers as drf_serializers
@@ -39,6 +41,8 @@ from rest_framework.response import Response
 from ..permissions import PeutGererCalepinage
 from ..serializers import corps_objet
 from .calepinages import CalepinageViewSet
+
+logger = logging.getLogger(__name__)
 
 MIME_PDF = 'application/pdf'
 MIME_SVG = 'image/svg+xml'
@@ -165,6 +169,8 @@ def remettre_document(self, request, pk=None):
     try:
         empreinte = empreinte_courante(calepinage, code, langue_version)
     except Exception as erreur:  # relevée telle quelle après le rendu
+        logger.warning('empreinte du document %s illisible (calepinage %s)',
+                       code, calepinage.pk, exc_info=erreur)
         echec = erreur
     octets, refus = rendre_document(self, request, code, langue)
     if refus is not None:
