@@ -1048,6 +1048,139 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         Calepinage.objects.filter(pk=pk).update(resultat=ligne.resultat)
         self.assertEqual(carte()[0], non_verifiee)
 
+    # ── Lot 73 — ce que la liste sert MAINTENANT après un changement qu'elle ne voit pas ────────
+    def _ligne_simulee_du_jour(self, etiquette, produits=None, **du_lead):
+        """Une ligne réelle SANS devis ni onduleur désigné, sur un catalogue que la composition RÉELLE classe,
+        lead résidentiel monophasé sans batterie (sauf ``du_lead``), simulée sur les entrées du jour."""
+        from apps.calepinage.services.electrique import enregistrer_fournisseur_temperatures
+        from apps.crm.models import Lead
+
+        from .test_acal_empreinte_simulation import _tmy_rejoue
+
+        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
+        pk, = self._semer_libres(produits or _catalogue_composable(self.company, etiquette), 1, etiquette)
+        lead = Lead.objects.filter(pk=Calepinage.objects.get(pk=pk).lead_id)
+        lead.update(**{'raccordement': 'monophase', 'type_installation': 'residentiel',
+                       'batterie_souhaitee': 'sans', **du_lead})
+        self.assertFalse(self._ranger_et_ouvrir(pk))  # précondition : le dossier la dit à jour
+        return pk, lead
+
+    def _ouvrir_le_dossier(self, pk):
+        reponse = self.api.get(_url(RESULTAT, pk))
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data['simulation_perimee']
+
+    def _ranger_et_ouvrir(self, pk):
+        ranger_la_simulation_du_jour(pk)
+        return self._ouvrir_le_dossier(pk)
+
+    def _non_verifiee_puis_perimee(self, pk):
+        """La liste ne voit pas le changement et ne le cache pas : P50 rangé, « non vérifiée », daté, rien de
+        composé. Le dossier ouvert dit « périmée » : la liste le répète, sans P50 ni date."""
+        from apps.calepinage.services import devis_apercu
+        from apps.calepinage.services.electrique import CLE_SIMULATION
+
+        def carte():
+            with mock.patch.object(devis_apercu, '_apercu_complet') as compose:
+                lignes, _capture = _lire_liste(self)
+            self.assertEqual(compose.call_count, 0)
+            ligne = next(ligne for ligne in lignes if ligne['id'] == pk)
+            return tuple(ligne[cle] for cle in ('production_nature', 'production_kwh_an', 'production_calculee_le'))
+
+        resultat = Calepinage.objects.get(pk=pk).resultat
+        calcule_le = resultat[CLE_SIMULATION]['calcule_le']
+        self.assertTrue(calcule_le)
+        self.assertEqual(carte(), ('simulation_non_verifiee',
+                                   int(round(resultat['production']['total']['p50_kwh'])), calcule_le))
+        self.assertTrue(self._ouvrir_le_dossier(pk))
+        self.assertEqual(carte(), ('simulation_perimee', None, None))
+
+    def test_a6_onduleur_repris_d_une_variante_la_ligne_reste_non_verifiee_et_datee(self):
+        """Le marqueur « onduleur repris » ne change pas la saisie électrique que la liste compare : elle ne juge
+        pas le matériel qui en découle (seam : la désignation dépend du marqueur, comme en production)."""
+        import copy
+
+        from apps.calepinage.services.electrique import CLE_ENTREE
+        from apps.calepinage.services.variantes import CLE_ONDULEUR_REPRIS, onduleur_repris_valide
+
+        from .acal_livrables_helpers import MATERIEL
+
+        def materiel_selon_marqueur(company, donnees, calepinage=None, **_):
+            materiel = copy.deepcopy(MATERIEL)
+            if onduleur_repris_valide(getattr(calepinage, 'resultat', None)):
+                materiel['designations'] = {**materiel['designations'], 'onduleur': 'Onduleur repris (témoin)'}
+            return materiel
+
+        pk = semer_file_simulee(self, self._devis)[0].pk
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', side_effect=materiel_selon_marqueur):
+            resultat = Calepinage.objects.get(pk=pk).resultat
+            resultat[CLE_ENTREE] = {**resultat[CLE_ENTREE], 'onduleur_produit': 7}
+            Calepinage.objects.filter(pk=pk).update(resultat=resultat)
+            self.assertFalse(self._ranger_et_ouvrir(pk))
+            resultat = Calepinage.objects.get(pk=pk).resultat
+            resultat[CLE_ONDULEUR_REPRIS] = {'onduleur_produit': 7, 'provenance': 'original'}
+            Calepinage.objects.filter(pk=pk).update(resultat=resultat)
+            self._non_verifiee_puis_perimee(pk)
+
+    def test_a16_onduleur_archive_au_catalogue_la_ligne_reste_non_verifiee_et_datee(self):
+        from apps.stock.models import Produit
+
+        produits = _catalogue_composable(self.company, 'a16')
+        pk, _lead = self._ligne_simulee_du_jour('a16', produits)
+        Produit.objects.filter(pk=produits['onduleur']).update(is_archived=True)
+        self._non_verifiee_puis_perimee(pk)
+
+    def test_a18_lead_passe_en_triphase_la_ligne_reste_non_verifiee_et_datee(self):
+        pk, lead = self._ligne_simulee_du_jour('a18')
+        lead.update(raccordement='triphase')
+        self._non_verifiee_puis_perimee(pk)
+
+    def test_batterie_videe_du_stock_la_ligne_reste_non_verifiee_et_datee(self):
+        """Une batterie à 0 en stock sort du vivier (``ventes.domain.catalogue._batterie_en_stock``) : le devis à
+        deux options, réseau et hybride, n'en garde qu'une et l'onduleur retenu change (composition doublée, elle
+        lit le vrai stock)."""
+        from apps.calepinage.services import devis_apercu
+        from apps.stock.models import Produit
+
+        produits = _catalogue_composable(self.company, 'stock')
+        batterie = Produit.objects.create(
+            company=self.company, nom='Batterie lithium 5 kWh stock', sku='C69-batterie-stock',
+            prix_achat=Decimal('1'), prix_vente=Decimal('9000'), quantite_stock=3)
+
+        def composer(_calepinage, _options, ids=False):
+            options = [{'onduleur_produit': produits['onduleur']}]
+            if Produit.objects.get(pk=batterie.pk).quantite_stock > 0:
+                options.append({'onduleur_produit': produits['tri']})
+            return {'source': 'composition', 'options': options}, None
+
+        with mock.patch.object(devis_apercu, '_apercu_complet', side_effect=composer):
+            pk, _lead = self._ligne_simulee_du_jour('stock', produits)
+            Produit.objects.filter(pk=batterie.pk).update(quantite_stock=0)
+            self._non_verifiee_puis_perimee(pk)
+
+    def test_lead_a_la_corbeille_la_ligne_reste_non_verifiee_et_datee(self):
+        """Un lead à la corbeille ne se compose plus : l'onduleur du devis disparaît du matériel jugé."""
+        pk, lead = self._ligne_simulee_du_jour('corbeille')
+        lead.update(is_deleted=True)
+        self._non_verifiee_puis_perimee(pk)
+
+    def test_catalogue_change_la_ligne_reste_non_verifiee_et_datee(self):
+        """L'onduleur retenu perd son prix de vente : la composition RÉELLE ne le propose plus."""
+        from apps.stock.models import Produit
+
+        produits = _catalogue_composable(self.company, 'cat')
+        pk, _lead = self._ligne_simulee_du_jour('cat', produits)
+        Produit.objects.filter(pk=produits['onduleur']).update(prix_vente=Decimal('0'))
+        self._non_verifiee_puis_perimee(pk)
+
+    def test_materiel_change_sur_la_fiche_la_ligne_reste_non_verifiee_et_datee(self):
+        from apps.stock.models import FicheTechnique
+
+        produits = _catalogue_composable(self.company, 'fiche')
+        pk, _lead = self._ligne_simulee_du_jour('fiche', produits)
+        FicheTechnique.objects.filter(produit_id=produits['onduleur']).update(ond_rendement_euro_pct=Decimal('91'))
+        self._non_verifiee_puis_perimee(pk)
+
     def test_b_les_lectures_rendent_les_valeurs_de_l_appel_sans_memo(self):
         from apps.calepinage.selectors import calepinage_detail, lignes_lues_une_fois, resultat_servi
 
