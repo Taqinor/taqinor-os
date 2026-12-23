@@ -2308,8 +2308,7 @@ def build_quote_data(devis, pdf_options=None) -> dict:
         _ttc_noyau = None
         if not _variante_retrecit:
             try:
-                from apps.ventes.domain.argent import Vue as _Vue
-                from apps.ventes.domain.argent import totaux as _totaux_noyau
+                from apps.ventes.domain.argent import Vue as _Vue, totaux as _totaux_noyau
                 _ttc_noyau = float(_totaux_noyau(
                     devis, vue=_Vue.NET, unitaire=True).ttc)
             except Exception:  # noqa: BLE001 — une garde ne casse jamais (D-ENF22-BLE001)
@@ -2322,9 +2321,9 @@ def build_quote_data(devis, pdf_options=None) -> dict:
                            getattr(devis, "reference", "?"), _msg)
             data.setdefault("avertissements_internes", []).append(_msg)
 
-    if not _totaux_seuls:  # la liste n'imprime rien : aucun drapeau de rendu (une lecture par devis envoyé)
-        _avec_regles_pose_reelle(data, regles_au_moins(devis, REGLES_POSE_REELLE_2111), devis)  # ACAL1033
-    return data
+    # La liste (``_totaux_seuls``) n'imprime rien : aucun drapeau de rendu, dont un lit la base par devis envoyé.
+    return data if _totaux_seuls else _avec_regles_pose_reelle(
+        data, regles_au_moins(devis, REGLES_POSE_REELLE_2111), devis)  # ACAL1033
 
 
 def ecarts_totaux_imprimes(data, ttc_noyau=None, *, tol=0.011):
