@@ -736,6 +736,8 @@ def _apercu_complet(calepinage, surfaces, *, ids=False):
     ecarts = (_ecarts(calepinage, options, journal.get('onduleur_designe'), brouillon=source == 'brouillon_existant',
                       sous_la_regle=sous_la_regle, layout=layout)
               + ([libre] if libre else []) + _ecart_batterie(journal.get('batterie_designee'))
+              + [{'champ': 'batterie_souhaitee', 'message': m}  # P93-07 : demandée sur la fiche, non proposée
+                 for m in (journal.get('batterie_non_proposee'),) if m]
               + [{'champ': 'geometry.tiltDeg', 'message': m} for m in journal.get('suppositions_toit') or ()])
     _noter_onduleurs(calepinage, options, journal.get('onduleur_designe'), brouillon=source == 'brouillon_existant',
                      sous_la_regle=sous_la_regle)
