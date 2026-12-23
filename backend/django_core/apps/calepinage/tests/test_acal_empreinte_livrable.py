@@ -25,6 +25,8 @@ from apps.calepinage.models import (
     Calepinage, DossierReglementaire, GabaritDossierReglementaire, PhotoSite,
     PoseReelle,
 )
+from apps.calepinage.services.electrique import (
+    empreinte_simulation_du_jour, resultat_calepinage)
 from apps.calepinage.services.empreinte_livrable import empreinte_des_entrees
 from apps.calepinage.services.layout import enregistrer_layout
 from apps.calepinage.services.resultat import modifier_resultat
@@ -417,6 +419,18 @@ class EmpreinteLivrableTest(TestCase):
         Calepinage.objects.filter(pk=self.calepinage.pk).update(
             roof_layout=layout)
         self.calepinage.refresh_from_db()
+
+        # Simulation À JOUR : périmée, son motif IMPRIME la date du calcul
+        # (« … depuis le calcul du JJ/MM/AAAA »), qui compte alors.
+        def a_jour(resultat):
+            with patch_materiel():
+                resultat['simulation'] = dict(
+                    resultat['simulation'],
+                    hash_entree=empreinte_simulation_du_jour(self.calepinage))
+        modifier_resultat(self.calepinage, a_jour)
+        with patch_materiel():
+            self.assertFalse(
+                resultat_calepinage(self.calepinage)['simulation_perimee'])
         avant = self._empreinte()
         # La date de saisie de la consommation (roof_layout) …
         layout = copy.deepcopy(self.calepinage.roof_layout)
@@ -433,6 +447,21 @@ class EmpreinteLivrableTest(TestCase):
             resultat['simulation'] = simulation
         modifier_resultat(self.calepinage, redater)
         self.assertEqual(avant, self._empreinte())
+
+        # Le document périmé, lui, imprime cette date : elle change
+        # l'empreinte (a6a94462e6, tout ce que le rapport imprime).
+        layout = copy.deepcopy(self.calepinage.roof_layout)
+        layout['zones'][0]['geometry']['count'] -= 1
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            roof_layout=layout)
+        self.calepinage.refresh_from_db()
+        perimee = self._empreinte()
+
+        def redater_encore(resultat):
+            resultat['simulation'] = dict(resultat['simulation'],
+                                          calcule_le='2031-01-01T00:00:00Z')
+        modifier_resultat(self.calepinage, redater_encore)
+        self.assertNotEqual(perimee, self._empreinte())
 
     # ── points de sauvegarde (un cas n'en contamine pas un autre) ───────
     @staticmethod
