@@ -55,7 +55,9 @@ from .feuille_surface_terrain import (
 )
 from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
-from .planche_mentions import _date_du_pied, _nom_d_obstacle, _par_chaine, _texte_d_orientation, _versants_est_ouest
+from .planche_mentions import (
+    _date_du_pied, _nom_d_obstacle, _noms_des_pans, _pages_de_feuilles, _paginer, _par_chaine, _texte_d_orientation,
+    _versants_est_ouest)
 from .repere_tables import (
     PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
 from .valeurs import nombre as _nombre, pente_du_pan
@@ -1479,6 +1481,7 @@ def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
             morceaux.append(_polygone(
                 coins, vers_feuille, contour=NOIR if releve else ORANGE,
                 remplissage='#ffffff', tirets='' if releve else '1.2 0.8') + _nom_d_obstacle(obstacle, vers_feuille))
+        morceaux.append(_noms_des_pans(geometrie, vers_feuille, coins_du_module))
 
     # Les cotes d'ENCOMBREMENT, mesurées sur la géométrie projetée. ACAL603 —
     # elles mesurent le TOIT seul (contour et pans), jamais la boîte qui
@@ -1627,6 +1630,7 @@ def html_de_planche(svg, style_en_plus='', pages_en_plus=''):
         svg = _pages_de_feuilles(svg)
         style = ('.feuille{page-break-after:always;}'
                  '.feuille:last-child{page-break-after:auto;}')
+    svg, pages_en_plus = _paginer(svg, pages_en_plus)
     return (
         '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
         '<title>Planche de calepinage</title><style>'
@@ -1636,21 +1640,6 @@ def html_de_planche(svg, style_en_plus='', pages_en_plus=''):
         + style + style_en_plus + '</style></head><body>' + svg
         + pages_en_plus + '</body></html>'
     )
-
-
-def _pages_de_feuilles(svg):
-    """Chaque feuille d'un SVG empilé devient un ``<svg>`` A3 autonome, dans
-    sa propre ``div.feuille`` (une page)."""
-    import re
-
-    largeur, hauteur = FORMAT_A3_MM
-    ouverture = ('<svg xmlns="http://www.w3.org/2000/svg" version="1.1" '
-                 'width="%smm" height="%smm" viewBox="0 0 %s %s">'
-                 % (_n(largeur), _n(hauteur), _n(largeur), _n(hauteur)))
-    motif = re.compile(re.escape(DEBUT_FEUILLE) + r'\n<svg [^>]*>\n(.*?)\n'
-                       r'</svg>\n' + re.escape(FIN_FEUILLE), re.DOTALL)
-    return ''.join('<div class="feuille">%s\n%s\n</svg></div>'
-                   % (ouverture, corps) for corps in motif.findall(svg))
 
 
 def _assainir(texte):
