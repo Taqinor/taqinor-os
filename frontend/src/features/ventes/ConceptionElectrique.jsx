@@ -114,6 +114,7 @@ export default function ConceptionElectrique({ devisId }) {
   const [dcM, setDcM] = useState('')
   const [acM, setAcM] = useState(String(AC_M_DEFAUT))
   const [phases, setPhases] = useState('1')
+  const [longueursRetenues, setLongueursRetenues] = useState([])
 
   // Le retour de promesse permet à `handleRecalculer` d'attendre le rechargement
   // du schéma après un recalcul (setSvgLoading géré par l'appelant : effet ou
@@ -162,16 +163,28 @@ export default function ConceptionElectrique({ devisId }) {
       // garde leur provenance. Une surcharge déjà posée est toujours renvoyée.
       const servies = design?.parametres || {}
       const dejaSurcharge = design?.source_entree?.longueurs === 'surcharge'
+      // Vide, 0 ou négatif : pas une longueur, donc pas une saisie. Le serveur
+      // prend celle du calepinage lié ou le forfait, et l'écran le DIT.
+      const saisie = (v) => Number(v) > 0
       const inchangees = !dejaSurcharge
-        && dcM !== '' && Number(dcM) === servies.dc_m
-        && acM !== '' && Number(acM) === servies.ac_m
+        && (!saisie(dcM) || Number(dcM) === servies.dc_m)
+        && (!saisie(acM) || Number(acM) === servies.ac_m)
       const overrides = {
-        dc_m: dcM === '' || inchangees ? undefined : Number(dcM),
-        ac_m: acM === '' || inchangees ? undefined : Number(acM),
+        dc_m: !saisie(dcM) || inchangees ? undefined : Number(dcM),
+        ac_m: !saisie(acM) || inchangees ? undefined : Number(acM),
         phases: Number(phases),
       }
       const res = await ventesApi.recalculerConceptionElectrique(devisId, overrides)
       setDesign(res.data)
+      const retenues = res.data?.parametres || {}
+      setLongueursRetenues([
+        ['Liaison DC (m)', dcM, retenues.dc_m, setDcM],
+        ['Liaison AC (m)', acM, retenues.ac_m, setAcM],
+      ].filter(([, tapee, retenue]) => !saisie(tapee) && retenue != null)
+        .map(([champ, , retenue, poser]) => {
+          poser(String(retenue))
+          return `${champ} : longueur absente ou nulle, ${String(retenue).replace('.', ',')} m retenus (calepinage lié ou forfait). Saisissez la longueur réelle.`
+        }))
       setError(null)
       setSvgLoading(true)
       await chargerSchema()
@@ -351,6 +364,12 @@ export default function ConceptionElectrique({ devisId }) {
           <p className="text-xs text-muted-foreground">Schéma indisponible.</p>
         )}
       </div>
+
+      {longueursRetenues.length > 0 && (
+        <ul className="space-y-0.5 text-sm text-warning" role="status" data-testid="conception-longueurs-retenues">
+          {longueursRetenues.map((phrase) => <li key={phrase}>{phrase}</li>)}
+        </ul>
+      )}
 
       {/* Surcharges + recalcul */}
       <form noValidate onSubmit={handleRecalculer} className="flex flex-wrap items-end gap-3">

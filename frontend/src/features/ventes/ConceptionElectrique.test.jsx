@@ -155,6 +155,33 @@ describe('ConceptionElectrique (PV43)', () => {
     await waitFor(() => expect(ventesApi.getSchemaUnifilaireDevis).toHaveBeenCalledTimes(2))
   })
 
+  it('une longueur à 0 ou vide n\'est pas envoyée : l\'écran dit la longueur supposée en nommant le champ', async () => {
+    setupResolved()
+    const recalcule = structuredClone(DESIGN)
+    recalcule.parametres = { ...recalcule.parametres, dc_m: 30, ac_m: 15 }
+    recalcule.source_entree = { ...recalcule.source_entree, longueurs: 'defaut' }
+    ventesApi.recalculerConceptionElectrique.mockResolvedValue({ data: recalcule })
+    const user = userEvent.setup()
+    render(<ConceptionElectrique devisId={9} />)
+
+    const dc = await screen.findByLabelText('Liaison DC (m)')
+    const ac = screen.getByLabelText('Liaison AC (m)')
+    expect(screen.queryByTestId('conception-longueurs-retenues')).toBeNull()
+    await user.clear(dc)
+    await user.type(dc, '0')
+    await user.clear(ac)
+    await user.click(screen.getByRole('button', { name: /^Recalculer$/ }))
+
+    const avis = await screen.findByTestId('conception-longueurs-retenues')
+    const overrides = ventesApi.recalculerConceptionElectrique.mock.calls[0][1]
+    expect(overrides.dc_m).toBeUndefined()
+    expect(overrides.ac_m).toBeUndefined()
+    expect(avis).toHaveTextContent('Liaison DC (m) : longueur absente ou nulle, 30 m retenus')
+    expect(avis).toHaveTextContent('Liaison AC (m) : longueur absente ou nulle, 15 m retenus')
+    expect(dc).toHaveValue(30)
+    expect(ac).toHaveValue(15)
+  })
+
   // LOT 6 — la fiche devis montre le schéma électrique du calepinage, une planche par option servie.
   const serviSchema = (enveloppe) => {
     ventesApi.getConceptionElectrique.mockResolvedValue(reponseContrat('ventes', 'conception_electrique'))
