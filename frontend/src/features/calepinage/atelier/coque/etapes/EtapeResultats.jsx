@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { panneauxDuModule } from '../../cibleAuModule'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import useResource from '../../../../../hooks/useResource'
+import calepinageApi from '../../../../../api/calepinageApi'
 import { ecartEstNul, formatDate, formatEcartPct, formatNumber } from '../../../../../lib/format'
 import { reviserEtOuvrir } from '../../../../ventes/reviserDevis'
 import { AnnonceDuDevis, Suppose } from '../../../production/BandeauProvenanceProduction'
@@ -330,6 +331,32 @@ function blocDuDevis(data) {
   const ecart = data?.ecart_devis
   if (!ecart || ecart.devis == null) return null
   return { devis: ecart.devis, reference: ecart.reference, statut: null, production_annuelle_kwh: ecart.production_devis_kwh }
+}
+
+/** CYC-VERSIONS — en Guidé aucun onglet ne mène à l'historique : l'entrée le nomme et ouvre le panneau des versions, avec
+    leur nombre quand il est servi (liste `versions`) ; non lu ou refusé : l'entrée reste, sans chiffre. */
+function EntreeVersions({ calepinageId }) {
+  const [parametres, setParametres] = useSearchParams()
+  const [nombre, setNombre] = useState(null)
+  useEffect(() => {
+    let actif = true
+    Promise.resolve().then(() => calepinageApi.calepinages.versions(calepinageId))
+      .then((r) => { if (actif) setNombre(Array.isArray(r?.data) ? r.data.length : null) })
+      .catch(() => {})
+    return () => { actif = false }
+  }, [calepinageId])
+  const ouvrir = () => {
+    const suivants = new URLSearchParams(parametres)
+    suivants.set(PARAM_ONGLET, 'versions')
+    setParametres(suivants, { state: { etapeChoisie: true } })
+  }
+  return (
+    <div data-zone="versions-entree">
+      <button type="button" className="cal-res-lien" onClick={ouvrir}>
+        {nombre > 0 ? `Versions de la pose (${formatNumber(nombre, { decimals: 0 })})` : 'Versions de la pose'}
+      </button>
+    </div>
+  )
 }
 
 /** ACAL1638 — « Le devis annonce » (ACAL995) à l'étape guidée : le chiffre IMPRIMÉ par le devis lié (`ecart_devis`
@@ -677,6 +704,7 @@ export default function EtapeResultats({
       <div className="cal-res" data-zone="etape-resultats">
         <OutilPosePompage contexte={contexteAtelier}
           phrase={`Lead de pompage : l’atelier pose les panneaux, sans économies ni énergie du réseau.${taille}`} />
+        {!expert && <EntreeVersions calepinageId={id} />}
         <PiedEtape><PiedResultats production={null} action={action} /></PiedEtape>
       </div>
     )
@@ -822,6 +850,7 @@ export default function EtapeResultats({
           onVoirSources={complet && !expert ? voirSources : null} />
       </PiedEtape>
       {!(complet && !expert) && detail}
+      {!expert && <EntreeVersions calepinageId={id} />}
     </div>
   )
 }

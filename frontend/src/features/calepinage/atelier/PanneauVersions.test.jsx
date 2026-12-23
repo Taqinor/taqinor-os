@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 /* ============================================================================
    CALX36 — HISTORIQUE DES VERSIONS ET RESTAURATION.
@@ -13,6 +14,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 const versionsMock = vi.fn()
 const restaurerVersion = vi.fn()
+const resultatMock = vi.fn(() => Promise.resolve({ data: {} }))
 /* ACAL23 — doublure à la FRONTIÈRE RÉSEAU : `versions` et `restaurerVersion`
    sont pilotés par le test ; tout autre appel (l'atelier monté autour, dans le
    test d'intégration) rend une promesse résolue — même proxy permissif que
@@ -22,6 +24,7 @@ vi.mock('../../../api/calepinageApi', () => {
   const surcharges = {
     versions: (...a) => versionsMock(...a),
     restaurerVersion: (...a) => restaurerVersion(...a),
+    resultat: (...a) => resultatMock(...a),
   }
   const doublure = () => new Proxy(function appel() { return reponse() }, {
     get: (_cible, prop) => {
@@ -37,6 +40,7 @@ vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => fals
 
 const { default: PanneauVersions } = await import('./PanneauVersions')
 const { default: AtelierPanneaux } = await import('../AtelierPanneaux')
+const { default: EtapeResultats } = await import('./coque/etapes/EtapeResultats')
 // D-ACAL-177 : le module unique des panneaux se transforme ici, pas sous le délai d'un `findBy`.
 await import('./panneauxAtelier')
 
@@ -232,5 +236,63 @@ describe('ACAL23 — restauration et rechargement de la scène', () => {
     fireEvent.click(await screen.findByTestId('cal-versions-confirmer-2'))
     expect(await screen.findByTestId('cal-versions-erreur'))
       .toHaveTextContent('Version détachée de ce calepinage.')
+  })
+})
+
+/* CYC-VERSIONS — en Guidé, les versions d'un dossier se trouvent depuis Résultats (entrée nommée, avec leur nombre), et
+   après une restauration l'écran dit sur quelle version on est : la page se recharge, la ligne vient des données servies. */
+const versionsDuContrat = () => structuredClone(exempleContrat('calepinage', 'calepinage_versions_liste', 'exemple_liste'))
+
+describe('CYC-VERSIONS — trouver les versions depuis le mode Guidé', () => {
+  const Adresse = () => <output data-testid="adresse">{useLocation().search}</output>
+  const rendreResultats = () => render(
+    <MemoryRouter initialEntries={['/calepinage/5?onglet=production']}>
+      <Routes>
+        <Route path="/calepinage/:id" element={<><EtapeResultats calepinageId={5} /><Adresse /></>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+
+  it('Résultats propose « Versions de la pose », avec leur nombre servi, et ouvre le panneau des versions', async () => {
+    resultatMock.mockResolvedValue({ data: structuredClone(exempleContrat('calepinage', 'calepinage_resultat')) })
+    const [modele] = versionsDuContrat()
+    versionsMock.mockResolvedValue({ data: [modele, { ...modele, id: modele.id - 1 }] })
+    rendreResultats()
+
+    const entree = await screen.findByRole('button', { name: 'Versions de la pose (2)' })
+    fireEvent.click(entree)
+    expect(screen.getByTestId('adresse')).toHaveTextContent('onglet=versions')
+  })
+
+  it('nombre non servi (lecture refusée) : l’entrée reste, sans chiffre', async () => {
+    resultatMock.mockResolvedValue({ data: structuredClone(exempleContrat('calepinage', 'calepinage_resultat')) })
+    versionsMock.mockRejectedValue({ response: { status: 403, data: {} } })
+    rendreResultats()
+    expect(await screen.findByRole('button', { name: 'Versions de la pose' })).toBeInTheDocument()
+  })
+})
+
+describe('CYC-VERSIONS — après une restauration, l’écran dit où l’on est', () => {
+  const zone = () => document.querySelector('[data-zone="version-restauree"]')
+
+  it('la version courante issue d’une restauration nomme la version restaurée et sa date', async () => {
+    const [modele] = versionsDuContrat()
+    versionsMock.mockResolvedValue({ data: [
+      { ...modele, id: modele.id + 2, libelle: `Restauration de la version #${modele.id}` },
+      { ...modele, id: modele.id + 1, libelle: `Avant restauration de #${modele.id}` },
+      modele,
+    ] })
+    rendre()
+    await screen.findByTestId(`cal-versions-courante-${modele.id + 2}`)
+    expect(zone()).toHaveTextContent(`Vous êtes sur la version restaurée : « ${modele.libelle} » du 19/09/2026`)
+    expect(zone()).toHaveTextContent('« Avant restauration »')
+  })
+
+  it('sans restauration en tête, aucune ligne', async () => {
+    versionsMock.mockResolvedValue({ data: versionsDuContrat() })
+    rendre()
+    await screen.findByTestId('cal-versions-rappel')
+    await screen.findByText('Version courante')
+    expect(zone()).toBeNull()
   })
 })

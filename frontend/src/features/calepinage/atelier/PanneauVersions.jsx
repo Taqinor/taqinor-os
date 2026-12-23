@@ -45,6 +45,24 @@ const TEXTE_CONFIRMATION_RESTAURATION = 'Remplace le dessin et vide le rendu 3D 
 // ACAL279 — LE décodeur commun (`commun/refusServeur.js`).
 const messageRefusServeur = messageRefus
 
+/* CYC-VERSIONS — le libellé que le serveur donne à la version née d'une restauration
+   (`services/versions.py::restaurer_version`). La page se recharge après le geste : où l'on est se lit dans la liste. */
+const LIBELLE_RESTAUREE = /^Restauration de la version #(\d+)$/
+
+function LigneVersionRestauree({ versions }) {
+  const origine = LIBELLE_RESTAUREE.exec(versions?.[0]?.libelle ?? '')
+  if (!origine) return null
+  const source = versions.find((v) => String(v.id) === origine[1])
+  return (
+    <p role="status" className="mt-2 text-sm text-foreground" data-zone="version-restauree">
+      {source
+        ? `Vous êtes sur la version restaurée : « ${source.libelle || `Version ${source.id}`} » du ${dateHeureMaroc(source.cree_le)}. `
+        : 'Vous êtes sur une version restaurée. '}
+      L’état d’avant est gardé comme version « Avant restauration ».
+    </p>
+  )
+}
+
 /* ACAL23 — APRÈS une restauration réussie, la scène 3D est relue : sans
    `onRecharger`, « Enregistrer le calepinage » republiait la copie d'avant et
    annulait la restauration en silence (porte CYC-05). `onRecharger` est
@@ -91,6 +109,7 @@ export default function PanneauVersions({ calepinageId: idPropose, onRecharger =
         Restaurer une version crée une version neuve : aucune version n’est
         jamais réécrite ni supprimée.
       </p>
+      <LigneVersionRestauree versions={versions} />
 
       {erreur && (
         <p role="alert" className="mt-3 text-sm text-destructive" data-testid="cal-versions-erreur">
