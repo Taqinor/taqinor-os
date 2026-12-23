@@ -725,6 +725,38 @@ describe('Face et égout — la note de face suit l’égout désigné, jamais u
     expect(note()).not.toContain('égout');
   });
 
+  it('insérer ou supprimer un sommet : l’égout désigné reste sur son côté, ou tombe en le disant', async () => {
+    const ctx = await rouvrir(180, [{ index: 0, type: 'egout', manuel: true }, { index: 1, type: 'rive', manuel: true }]);
+    Object.assign(fakeMaps[0], { getZoom: () => 20 });
+    const designees = () => ctx.areas[0].edges!.filter((e) => e.manuel).map((e) => [e.index, e.type]);
+    const [a, b] = ctx.vertices;
+    fakeMaps[0].fire('dblclick', { lngLat: { lng: (a[0] + b[0]) / 2, lat: (a[1] + b[1]) / 2 }, point: { x: 0, y: 0 }, preventDefault() {} });
+    expect(ctx.vertices).toHaveLength(5);
+    expect(designees()).toEqual([[0, 'egout'], [1, 'egout'], [2, 'rive']]);
+    const supprimer = (idx: number) => {
+      fakeMaps[0].queryHits['rp9-pts'] = [{ properties: { idx } }];
+      fakeMaps[0].fire('mousedown', { lngLat: { lng: 0, lat: 0 }, point: { x: 0, y: 0 }, originalEvent: { altKey: true }, preventDefault() {} });
+    };
+    supprimer(4); // le coin nord-ouest ne borde aucun côté désigné
+    expect(ctx.vertices).toHaveLength(4);
+    expect(designees()).toEqual([[0, 'egout'], [1, 'egout'], [2, 'rive']]);
+    supprimer(1); // le sommet inséré borde les deux moitiés de l'égout
+    expect(designees()).toEqual([[1, 'rive']]);
+    expect(document.getElementById('rp9-status')!.textContent).toContain('Le type choisi sur ce côté est retiré');
+  });
+
+  it('« Prendre l’azimut sur une arête » met à jour le curseur et la lecture de la face', async () => {
+    const ctx = await rouvrir(180, []);
+    const curseur = document.getElementById('rp9-facing-range') as HTMLInputElement;
+    Object.assign(curseur, { min: '0', max: '360' });
+    (document.getElementById('rp9-edge-azimuth-mode') as HTMLButtonElement).click();
+    const [, b, c] = ctx.vertices; // le côté est
+    fakeMaps[0].fire('click', { lngLat: { lng: (b[0] + c[0]) / 2, lat: (b[1] + c[1]) / 2 }, point: { x: 0, y: 0 } });
+    expect(ctx.facingAzimuthDeg).toBeCloseTo(90, 3);
+    expect(Number(curseur.value)).toBeCloseTo(90, 0);
+    expect(document.getElementById('rp9-facing-value')!.textContent).toContain('90°');
+  });
+
   it('la note suit aussitôt le type d’une arête et le déplacement d’un coin', async () => {
     const ctx = await rouvrir(135, []);
     expect(note()).not.toContain('égout');

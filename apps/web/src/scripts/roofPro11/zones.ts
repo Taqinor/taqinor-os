@@ -23,6 +23,7 @@ import { motifPanVerrouille } from './panVerrouille'; // ACAL520
 import { peindreTotalProduction, phraseTaillesDuChiffrage, texteTotalProduction } from './affichageErp'; import { partRaccordeeTotale } from './chiffresVariante'; // ACAL1418, T4-X9-007, lot 11
 import { kwcDuSite, peindrePhraseTailles } from './tailleConception'; // T4-X9-007, R26-5
 import { poseAfficheeDuPan } from './poseEnregistree'; // T4-X2-010
+import { garderPoseProposee, poseSeulementProposee } from './besoinDuPanVu'; // ACAL2167
 import { anneeValide, motifPanExistant } from './panExistant'; // ACAL510, ACAL574
 import { appliquerReglagesAuxPans, pansReglesAMain } from './jeuReglages'; // ACAL554
 import { accesMoyenDuPan, mentionAcces, trierPansParAcces } from './triPans'; // ACAL728
@@ -494,6 +495,8 @@ export interface ZonesDeps {
   accesVivant?: () => number | null;
   /** ACAL853 — le kWh PEINT sur la carte Recommandation (par panneau) ; absent ou `null` (carte pas encore peinte), le calcul du solveur sert. */
   etatCarte?: () => { kwhParPanneau: number } | null;
+  /** ACAL2167 — le pan actif, sans pose au document, n'a été que regardé (`panActifSeulementVu`). */
+  actifSeulementVu?: () => boolean;
 }
 
 /** CAL84 — libellé d'un bâtiment (repli « Bâtiment sans id » pour un groupe sans
@@ -585,10 +588,13 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const areas = ctx.areas;
     areas.forEach((a, i) => { a.label = areaLabel(i); }); // ACAL1430 — UN nom par pan (son rang) : liste, cadenas, refus, document
     const activeAreaId = ctx.activeAreaId;
-    const liveActive = liveActiveResult();
+    // ACAL2167 — une pose PROPOSÉE (pan sans pose au document, seulement regardé) n'est pas comptée : le total montré est celui enregistré.
+    const proposes = new Set(areas.filter((a) => poseSeulementProposee(ctx, a, () => deps.actifSeulementVu?.() ?? false)).map((a) => a.id));
+    const vivante = liveActiveResult();
+    const liveActive = proposes.has(activeAreaId) ? null : vivante;
     // Résultats agrégés : la zone active prend son résultat LIVE, les autres leur snapshot.
-    const results = areas.map((a) => (a.id === activeAreaId ? liveActive : a.result));
-    const anyResult = results.some((r) => r != null);
+    const results = areas.map((a) => (proposes.has(a.id) ? null : a.id === activeAreaId ? liveActive : a.result));
+    const anyResult = proposes.size > 0 || results.some((r) => r != null);
     // ACAL410 (acceptation ACAL490) — plusieurs pans sans résultat (« 4 pans » dont le premier
     // regarde le nord) : la liste est quand même redessinée, jamais la ligne périmée d'avant.
     // Le bouton « Annuler : rétablir le pan de tracé » vit dans cette fenêtre : tant qu'il est offert, elle reste visible.
@@ -605,7 +611,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     // T4-X2-010 — un pan NON actif se lit sur sa pose ENREGISTRÉE (ce que le document émet) : rouvert, il n'a pas de
     // `result` et le tableau disait « 0 modules · à calculer » à côté d'une barre qui comptait ses panneaux.
     // Lot 73 (f) — un pan non actif sans pose enregistrée se lit sur son plan de rendu, comme le document l'émet (prefill).
-    const poseDuPan = (a: AreaRecord) => (a.id !== activeAreaId && !a.geometrieEnregistree && a.renderPlan && Math.round(a.renderPlan.count) >= 1
+    const poseDuPan = (a: AreaRecord) => (proposes.has(a.id) ? null : a.id !== activeAreaId && !a.geometrieEnregistree && a.renderPlan && Math.round(a.renderPlan.count) >= 1
       ? poseDuPlanDeRendu(a.renderPlan) : poseAfficheeDuPan(a, activeAreaId, liveActive));
     const posesAffichees = areas.map((a) => poseDuPan(a));
     total.panels = posesAffichees.reduce((s, p) => s + (p?.panels ?? 0), 0);
@@ -674,6 +680,8 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
             ? `<button type="button" data-area-del="${a.id}" aria-label="Supprimer ${esc(areaLabel(i))}" class="border border-alert-300/60 px-2.5 py-1 text-xs font-semibold text-alert-300 transition-colors hover:bg-alert-300/10">×</button>`
             : '';
         // ACAL520 — cadenas du pan (≥ 44 px, `aria-pressed`) : verrouillé, ses gestes refusent.
+        const propose = active && proposes.has(a.id) && (vivante?.panels ?? 0) > 0; // ACAL2167
+        const garderBtn = propose ? `<button type="button" data-area-garder="${a.id}" class="min-h-11 border border-brass-400 px-2.5 py-1 text-xs font-semibold text-brass-300">Garder cette pose</button>` : '';
         const lockBtn = `<button type="button" data-area-lock="${a.id}" aria-pressed="${a.verrouille ? 'true' : 'false'}" aria-label="Verrouiller ${esc(areaLabel(i))}" class="min-h-11 min-w-11 border px-2.5 py-1 text-xs font-semibold ${a.verrouille ? 'border-brass-400 text-brass-300' : 'border-white/25 text-lune-soft'}">${a.verrouille ? 'Verrouillé' : 'Verrouiller'}</button>`;
         const viewBtn = active
           ? `<span class="text-xs font-semibold text-brass-300">● active</span>`
@@ -685,9 +693,9 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
           class="w-24 border border-white/15 bg-nuit-900/60 px-1.5 py-0.5 text-[11px] text-lune-soft focus:border-brass-400 focus:outline-none" />`;
         return `<li class="flex flex-wrap items-center gap-x-3 gap-y-1 border ${rowClass} p-3 text-sm" data-area-row="${a.id}">
           <span class="font-semibold text-white">${esc(areaLabel(i))}${etiquettePanExistant(a)}</span>
-          <span class="text-xs text-lune-faint">${panels} panneaux · ${kwc}${triParAcces && !(kwc === 'non calculé' && accesDe(a) == null) ? ` · ${mentionAcces(accesDe(a))}` : ''}</span>
+          <span class="text-xs text-lune-faint">${propose ? `Aucune pose enregistrée · proposition de ${fmt(vivante?.panels ?? 0)} panneaux, non comptée` : `${panels} panneaux · ${kwc}`}${triParAcces && !(kwc === 'non calculé' && accesDe(a) == null) ? ` · ${mentionAcces(accesDe(a))}` : ''}</span>
           ${buildingInput}
-          <span class="ml-auto flex items-center gap-2">${boutonReporterReglages(a.id, areas.length)}${lockBtn}${viewBtn}${delBtn}</span>
+          <span class="ml-auto flex items-center gap-2">${garderBtn}${boutonReporterReglages(a.id, areas.length)}${lockBtn}${viewBtn}${delBtn}</span>
         </li>`;
       };
       if (!multiBuilding) {
@@ -1005,6 +1013,15 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const v = anneeValide(t.value);
     direRefusGeometrie(v.ok ? null : v.motif, 'rp9-pan-annee-erreur');
     if (v.ok) { pan.anneeMiseEnService = v.annee; renderAreasPanel(); } // ACAL1431
+  });
+
+  // ACAL2167 — « Garder cette pose » : la proposition d'un pan seulement regardé devient sa pose, comptée et enregistrée.
+  ctx.dom.areasListEl?.addEventListener('click', (e) => {
+    const id = (e.target as HTMLElement).closest<HTMLElement>('[data-area-garder]')?.dataset.areaGarder;
+    if (!id) return;
+    garderPoseProposee(ctx, id);
+    renderAreasPanel();
+    deps.setStatus?.(`${nomDuPanActif()} : pose gardée, elle sera enregistrée avec le calepinage.`);
   });
 
   // ACAL520 — clic sur le cadenas d'un pan : bascule `verrouille` et redessine la liste.

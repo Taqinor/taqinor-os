@@ -58,7 +58,6 @@
       "pitchDeg": 22,
       "facingAzimuthDeg": 180,
       "facingManual": false,
-      "neededPanels": 10,
       "neededAuto": true,
       "edges": [
         {

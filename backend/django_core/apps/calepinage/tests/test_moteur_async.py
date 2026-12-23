@@ -644,6 +644,46 @@ class EmpreinteOnduleurProposeSansBaseTest(SimpleTestCase):
         self.assertEqual(rangee, relue)
 
 
+class PoseALaMainSansBaseTest(SimpleTestCase):
+    """ACAL2167 (D-ACAL-318) — l'outil n'écrit plus ``neededPanels`` pour un pan automatique : « posé à la
+    main » se lit pareil sur le document qui le porte encore et sur celui qui ne le porte plus."""
+
+    @staticmethod
+    def _pan(poses, demandes=None, auto=True, marque=None):
+        geometrie = {'count': poses}
+        if marque is not None:
+            geometrie['poseManuelle'] = marque
+        pan = {'neededAuto': auto, 'geometry': geometrie}
+        if demandes is not None:
+            pan['neededPanels'] = demandes
+        return pan
+
+    def _lue(self, *pans):
+        from apps.calepinage.services.pose_pour_moteur import _a_la_main
+        return _a_la_main({'zones': list(pans)}, sum(pan['geometry']['count'] for pan in pans))
+
+    def test_pan_automatique_sans_nombre_a_cote_d_un_pan_a_la_main_d_avant_la_marque(self):
+        manuel = self._pan(8, 8, auto=False)
+        self.assertIs(self._lue(self._pan(12, 12), manuel), False)  # ancien document
+        self.assertIs(self._lue(self._pan(12), manuel), False)  # le même, sans le nombre (l'ancienne somme : vrai)
+        self.assertIs(self._lue(self._pan(12, marque=False), manuel), False)  # le pan automatique réédité, marqué
+        # Une vraie différence sur le pan réglé à la main se lit toujours, avec ou sans le nombre du pan automatique.
+        for automatique in (self._pan(12, 12), self._pan(12)):
+            self.assertIs(self._lue(automatique, self._pan(7, 8, auto=False)), True)
+
+    def test_document_ancien_qui_porte_ses_nombres_garde_sa_reponse(self):
+        # L'outil le réécrit tel quel tant que le pan n'est pas édité : 10 posés pour 14 demandés reste vrai…
+        self.assertIs(self._lue(self._pan(10, 14)), True)
+        self.assertIs(self._lue(self._pan(10, 14), self._pan(8, 8)), True)
+        self.assertIs(self._lue(self._pan(10, 14), self._pan(8, marque=False)), True)  # …même si l'AUTRE pan est édité
+        self.assertIs(self._lue(self._pan(12, 12)), False)
+
+    def test_document_nouveau_la_marque_fait_foi_avec_ou_sans_le_nombre(self):
+        for demandes in (None, 14):
+            self.assertIs(self._lue(self._pan(10, demandes, marque=False)), False)
+            self.assertIs(self._lue(self._pan(10, demandes, marque=False), self._pan(8, marque=True)), True)
+
+
 class PoseServieKwcTest(BaseApiCalepinage):
     """ACAL2018 — la pose servie au moteur porte le kWc de la fiche du module posé."""
 
