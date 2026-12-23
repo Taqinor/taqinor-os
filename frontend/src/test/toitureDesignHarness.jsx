@@ -46,7 +46,7 @@ vi.mock('../api/crmApi', async (importOriginal) => {
     },
   }
 })
-vi.mock('../lib/toast', () => ({ toastInfo: vi.fn() }))
+vi.mock('../lib/toast', () => ({ toastInfo: vi.fn(), toastSuccess: vi.fn() }))
 
 // ── Builder simulé ──────────────────────────────────────────────────────────
 // Il expose seulement l'API que la page consomme, posée via `onApiReady`

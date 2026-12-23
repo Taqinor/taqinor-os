@@ -288,8 +288,8 @@ class PlancherDcFondateur(unittest.TestCase):
         dc = _cable(_cables(_entree()), "W1")
         self.assertEqual(dc.section_mm2, SECTION_MIN_DC_MM2)
         self.assertEqual(dc.critere_dimensionnant, CRITERE_PLANCHER)
-        self.assertIn("plancher", dc.regle_source.lower())
+        self.assertIn("jamais moins de 6,0 mm² en courant continu", dc.regle_source)
         self.assertIn("Nexans", dc.designation)
         # L'AC, lui, n'a AUCUN plancher — c'est une règle propre au DC.
         ac = _cable(_cables(_entree()), "W2")
-        self.assertNotIn("plancher", ac.regle_source.lower())
+        self.assertNotIn("jamais moins de", ac.regle_source)
