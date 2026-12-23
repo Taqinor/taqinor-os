@@ -56,8 +56,8 @@ from .feuille_surface_terrain import (
 from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
 from .planche_mentions import (
-    _date_du_pied, _nom_d_obstacle, _noms_des_pans, _pages_de_feuilles, _paginer, _par_chaine, _texte_d_orientation,
-    _versants_est_ouest)
+    _contour_d_obstacle, _date_du_pied, _dessin_d_obstacle, _nom_d_obstacle, _noms_des_pans, _pages_de_feuilles,
+    _paginer, _par_chaine, _texte_d_orientation, _versants_est_ouest)
 from .repere_tables import (
     PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
 from .valeurs import nombre as _nombre, pente_du_pan
@@ -704,6 +704,7 @@ def _obstacles_du_pan(zone, local, rang_pan):
             'hauteur': nord_sud,
             'hauteur_m': _nombre(obstacle.get('heightM')),
             'rayon_m': _nombre(obstacle.get('rayonM')) if obstacle.get('forme') == 'cercle' else None,
+            'contour_m': _contour_d_obstacle(obstacle, local),
             'provenance': str(obstacle.get('provenance') or ''),
         })
     return obstacles
@@ -1472,16 +1473,11 @@ def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
                 morceaux.extend(_reperes_de_pose(pan, vers_feuille))
                 morceaux.extend(_motif_de_pan_vide(pan, vers_feuille))
         for obstacle in geometrie['obstacles']:
-            coins = ((obstacle['x'], obstacle['y']),
-                     (obstacle['x'] + obstacle['largeur'], obstacle['y']),
-                     (obstacle['x'] + obstacle['largeur'],
-                      obstacle['y'] + obstacle['hauteur']),
-                     (obstacle['x'], obstacle['y'] + obstacle['hauteur']))
             # Un obstacle dont la provenance N'EST PAS un relevé est tireté :
             # il ne se présente pas avec l'aplomb d'un obstacle mesuré.
             releve = obstacle['provenance'] in ('RELEVE', 'MESURE', '')
-            morceaux.append(_polygone(
-                coins, vers_feuille, contour=NOIR if releve else ORANGE,
+            morceaux.append(_dessin_d_obstacle(
+                obstacle, vers_feuille, contour=NOIR if releve else ORANGE,
                 remplissage='#ffffff', tirets='' if releve else '1.2 0.8') + _nom_d_obstacle(obstacle, vers_feuille))
         morceaux.append(_noms_des_pans(geometrie, vers_feuille, coins_du_module))
 

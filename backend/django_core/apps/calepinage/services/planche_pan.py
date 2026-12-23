@@ -27,7 +27,7 @@ from core.calepinage.geometrie import point_dans_polygone
 from .chaines import COULEUR_NON_AFFECTE
 from .planche_chaines import _boite_du_texte, ecarter_du_cadre, reporter_hors_du_cadre
 from .planche_mentions import (
-    NOMS_D_OBSTACLES, _coins_d_obstacle, _cotes_d_obstacle, _nom_d_obstacle,
+    NOMS_D_OBSTACLES, _coins_d_obstacle, _cotes_d_obstacle, _dessin_d_obstacle, _nom_d_obstacle,
 )
 from .planche import (
     GRIS_PAN, GRIS_TEXTE, MENTION_NON_CHAINE, NOIR, ORANGE,
@@ -1015,8 +1015,8 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
     # P96-12 — les obstacles du pan, dessinés et nommés comme sur l'A3.
     obstacles_du_pan = [o for o in obstacles if _obstacle_du_pan(o, pan, pans)]
     for obstacle in obstacles_du_pan:
-        corps.append(_polygone(_coins_d_obstacle(obstacle), vers_feuille,
-                               contour=NOIR, remplissage='#ffffff'))
+        corps.append(_dessin_d_obstacle(obstacle, vers_feuille,
+                                        contour=NOIR, remplissage='#ffffff'))
     positions = _positions_des_numeros(modules_du_pan, chaines, vers_feuille)
     corps += [_forme_du_module(m, vers_feuille) for m in modules_du_pan]
     corps += [_nom_d_obstacle(o, vers_feuille) for o in obstacles_du_pan]  # après les modules : jamais recouverts

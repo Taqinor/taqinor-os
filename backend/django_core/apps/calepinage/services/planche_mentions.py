@@ -5,6 +5,7 @@ l'orientation d'un pan, et la date d'émission du pied de planche (R92-10).
 """
 from __future__ import annotations
 
+import math
 from xml.sax.saxutils import escape
 
 from core.calepinage.geometrie import point_dans_polygone
@@ -105,16 +106,53 @@ def _cotes_d_obstacle(obstacle):
     return cotes
 
 
+def _contour_d_obstacle(obstacle, local):
+    """Les sommets enregistrés d'un obstacle polygonal, en mètres ; ``None`` sans contour d'au moins trois sommets."""
+    contour = obstacle.get('contour') if obstacle.get('forme') == 'polygone' else None
+    if not isinstance(contour, (list, tuple)):
+        return None
+    sommets = [local(float(p[1]), float(p[0])) for p in contour if isinstance(p, (list, tuple)) and len(p) >= 2]
+    return tuple(sommets) if len(sommets) >= 3 else None
+
+
+#: Sommets qui suivent un disque pour les cotes et les évitements (multiple de 4 : les extrêmes N, S, E, O y sont).
+_SOMMETS_D_UN_DISQUE = 48
+
+
 def _coins_d_obstacle(obstacle):
+    """Le pourtour de la forme RÉELLE : contour du polygone, disque du rond, sinon le rectangle."""
+    if obstacle.get('contour_m'):
+        return obstacle['contour_m']
     x, y = obstacle['x'], obstacle['y']
     x1, y1 = x + obstacle['largeur'], y + obstacle['hauteur']
+    rayon = obstacle.get('rayon_m')
+    if rayon:
+        cx, cy = (x + x1) / 2.0, (y + y1) / 2.0
+        angles = (2 * math.pi * i / _SOMMETS_D_UN_DISQUE for i in range(_SOMMETS_D_UN_DISQUE))
+        return tuple((cx + rayon * math.cos(a), cy + rayon * math.sin(a)) for a in angles)
     return ((x, y), (x1, y), (x1, y1), (x, y1))
+
+
+def _dessin_d_obstacle(obstacle, vers_feuille, **style):
+    """La forme d'un obstacle sur la feuille, la même sur les deux plans : ``<circle>`` pour un rond, sinon le polygone
+    de ``_coins_d_obstacle``. ``style`` : celui de ``_polygone`` (contour, remplissage, tirets)."""
+    from .planche import _n, _polygone
+
+    trace = _polygone(_coins_d_obstacle(obstacle), vers_feuille, **style)
+    rayon = obstacle.get('rayon_m')
+    if not rayon or obstacle.get('contour_m'):
+        return trace.replace('<polygon ', '<polygon class="obstacle" ', 1)
+    cx, cy = obstacle['x'] + obstacle['largeur'] / 2.0, obstacle['y'] + obstacle['hauteur'] / 2.0
+    x, y = vers_feuille((cx, cy))
+    r = math.dist((x, y), vers_feuille((cx + rayon, cy)))
+    return '<circle class="obstacle" cx="%s" cy="%s" r="%s"%s' % (
+        _n(x), _n(y), _n(r), trace[trace.index(' fill='):])
 
 
 def _nom_d_obstacle(obstacle, vers_feuille):
     """Le nom puis les cotes, écrits sous l'obstacle dessiné (les deux plans)."""
     points = [vers_feuille(c) for c in _coins_d_obstacle(obstacle)]
-    x = sum(p[0] for p in points) / 4.0
+    x = (min(p[0] for p in points) + max(p[0] for p in points)) / 2.0
     y = max(p[1] for p in points) + 2.8
     lignes = (NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle'), _cotes_d_obstacle(obstacle))
     return ''.join('<text x="%.2f" y="%.2f" font-size="2.6" text-anchor="middle" fill="#000000">%s</text>'

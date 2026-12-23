@@ -466,6 +466,34 @@ class CotesDuToitSeulTest(SimpleTestCase):
         del obstacle['type']
         self.assertIn('>Obstacle</text>', svg_de_planche(geometrie_de_planche(layout)))
 
+    def test_plan_forme_un_obstacle_rond_ou_polygonal_est_dessine_a_sa_forme(self):
+        import copy
+        import re
+
+        from apps.calepinage.services.planche_pan import _svgs_de_pans
+
+        layout = copy.deepcopy(LAYOUT)
+        obstacle = layout['zones'][0]['obstacles'][0]
+
+        def dessins():
+            return svg_de_planche(geometrie_de_planche(layout)), ''.join(_svgs_de_pans(layout, []))
+
+        rond = r'<circle class="obstacle" [^>]*r="[\d.]+"'
+        trace = r'<polygon class="obstacle" points="([^"]+)"'
+        for svg in dessins():  # sans ``forme`` : le rectangle
+            self.assertIsNone(re.search(rond, svg))
+            self.assertEqual([len(p.split()) for p in re.findall(trace, svg)], [4])
+        obstacle.update(forme='cercle', rayonM=0.4)
+        for svg in dessins():
+            self.assertEqual(len(re.findall(rond, svg)), 1)
+            self.assertIsNone(re.search(trace, svg))
+        del obstacle['rayonM']
+        obstacle.update(forme='polygone', contour=[
+            [-7.599956, 33.499996], [-7.599944, 33.499996], [-7.599944, 33.500054],
+            [-7.599950, 33.500058], [-7.599956, 33.500054]])
+        for svg in dessins():
+            self.assertEqual([len(p.split()) for p in re.findall(trace, svg)], [5])
+
     def test_plan_pan_obstacle_dessine_et_lisible_sur_la_page_du_pan(self):
         import copy
 
