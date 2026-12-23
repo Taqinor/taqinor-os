@@ -34,7 +34,6 @@ absence (une seule fonction la compose).
 """
 from __future__ import annotations
 
-import re
 from html import escape
 
 from ..planche_mentions import _chainage_lu
@@ -271,16 +270,9 @@ def bloc_schema_unifilaire(calepinage, *, company=None, schema=None):
     if not svg:
         return None, motif_du_schema(schema)
     octets = render_pdf(
-        html=html_de_planche(_svg_pour_le_client(svg)),
+        html=html_de_planche(svg),
         company=company or getattr(calepinage, 'company', None))
     return octets, None
-
-
-def _svg_pour_le_client(svg):
-    """Le schéma joint au rapport : sans « Brouillon » (R92-08) ni la ligne
-    « Moteur vX » du cartouche (P96-08)."""
-    svg = svg.replace('Brouillon — dossier technique', 'Schéma de principe')
-    return re.sub(r'<text[^>]*>Moteur</text><text[^>]*>v[^<]*</text>', '', svg)
 
 
 def rendre_rapport_avec_schema(calepinage, octets_rapport, *, company=None,

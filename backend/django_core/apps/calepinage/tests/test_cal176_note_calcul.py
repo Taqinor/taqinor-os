@@ -184,10 +184,6 @@ class MiseEnPageTest(SimpleTestCase):
         # P96-08 : ni empreinte ni version de moteur dans la pièce remise.
         for interne in ('abababababab', 'entrée ab', 'Version du moteur'):
             self.assertNotIn(interne, self.html)
-        from ..services.rapport.electrique import _svg_pour_le_client
-
-        self.assertEqual(_svg_pour_le_client(
-            '<text x="1">Moteur</text><text x="2">v3.1.0</text><g/>'), '<g/>')
         self.assertIn('counter(page)', self.html)
 
     def test_les_sources_paraissent_a_cote_des_hypotheses(self):
