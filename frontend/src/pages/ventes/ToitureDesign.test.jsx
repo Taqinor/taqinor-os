@@ -28,6 +28,9 @@ vi.mock('../../features/calepinage/atelier/coque/etapes/panneaux/constructeur', 
   const vrai = await original()
   return { ...vrai, usePoseVivante: (actif, api) => vrai.usePoseVivante(isoler.lecteurs ? false : actif, api) }
 })
+// R105-6 — « Recharger » confirmé recharge SANS la seconde demande (celle du navigateur) : on observe l'appel, jsdom ne recharge pas.
+const rechargerSansGardeMock = vi.hoisted(() => vi.fn())
+vi.mock('../../ui/useDirtyGuard', async (original) => ({ ...(await original()), rechargerSansGarde: rechargerSansGardeMock }))
 vi.mock('../../features/calepinage/brouillon', async (original) => {
   const vrai = await original()
   const minuteurCoupe = { definir: (tic) => { isoler.ticBrouillon = tic; return 1 }, annuler: () => {} }
@@ -473,6 +476,24 @@ describe('ToitureDesign — mode devis (PV20)', () => {
         voir.remove()
       }
     }, 40000)
+
+    it('R105-6 — « Recharger » sur une scène modifiée : UNE seule confirmation, puis le rechargement sans celle du navigateur', async () => {
+      calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+      calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockRejectedValue(
+        { response: { status: 409, data: exempleContrat('calepinage', 'calepinage_layout_section', 'exemple_conflit_409') } })
+      bootHydrate()
+      rendreCalepinage(CTX_CAL.calepinage.id)
+      await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
+      fireEvent.pointerDown(document.body)
+      serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
+      await waitFor(() => expect(beforeunloadArme()).toBe(true), { timeout: 5000 })
+      await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
+      confirmMock.mockClear()
+      await userEvent.click(await screen.findByTestId('cal-document-modifie-recharger'))
+      await waitFor(() => expect(rechargerSansGardeMock).toHaveBeenCalledTimes(1))
+      expect(confirmMock).toHaveBeenCalledTimes(1)
+      expect(confirmMock).toHaveBeenCalledWith(expect.objectContaining({ title: 'Modifications non enregistrées', confirmLabel: 'Recharger quand même' }))
+    })
 
     it('scène inchangée → Fermer sans confirmation, beforeunload désarmé', async () => {
       servirConceptionDevis(

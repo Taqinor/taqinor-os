@@ -82,7 +82,7 @@ import { partDeLaConsommation } from '../../features/calepinage/client/vueClient
 import { memeTaille, tailleDifferente } from '@roofpro/tailleConception'
 import BandeauConceptionRapide from '../../features/calepinage/atelier/BandeauConceptionRapide' // ACAL1007
 import BandeauReleveToit from '../../features/calepinage/atelier/BandeauReleveToit' // P89-1
-import { useDirtyGuard, confirmLeaveIfDirty } from '../../ui/useDirtyGuard'
+import { useDirtyGuard, confirmLeaveIfDirty, rechargerSansGarde } from '../../ui/useDirtyGuard'
 import { reviserEtOuvrir } from '../../features/ventes/reviserDevis'
 import AnnonceVersion2 from '../../features/calepinage/AnnonceVersion2'
 import useVersion2AConfirmer, { donneesVersionAConfirmer } from '../../features/calepinage/useVersion2AConfirmer'
@@ -1138,6 +1138,8 @@ function AtelierToiture({
         confirmLabel: 'Recharger quand même',
       })
       if (!ok) return
+      rechargerSansGarde() // R105-6 — déjà confirmé ici : la garde de sortie du navigateur ne redemande pas
+      return
     }
     window.location.reload()
   }
