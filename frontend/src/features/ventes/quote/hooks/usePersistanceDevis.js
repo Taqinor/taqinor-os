@@ -61,7 +61,7 @@ const lignesEcartees = (lines) => lignesNonEnvoyees(lines).sansProduit
 
 // D-AGR-16 — le devis agricole créé depuis l'atelier est LIÉ au calepinage
 // qui l'a produit, comme les autres marchés. La liaison est celle du serveur
-// (`depuis-modele` : l'ouvert du lead, sans devis, est adopté).
+// (`depuis-modele` : le calepinage de l'atelier, même si le lead en a plusieurs).
 /* L'arrivée depuis l'atelier : `?lead=&calepinage=`, sinon `null`. */
 export function arriveeAtelier(parametres) {
   const calepinage = parametres.get('calepinage')
@@ -76,7 +76,8 @@ export async function lierDevisALAtelier({ atelier, mode, leadId, devisId }) {
   if (String(atelier.lead) !== String(leadId)) return '' // le vendeur a changé de lead
   try {
     const { data } = await calepinageApi.calepinages.depuisModele(
-      { devis_id: devisId }, { idempotencyKey: `lien-devis-${devisId}` })
+      { devis_id: devisId, calepinage_id: Number(atelier.calepinage) },
+      { idempotencyKey: `lien-devis-${devisId}` })
     return String(data?.id) === String(atelier.calepinage) ? ''
       : 'Devis enregistré, mais rattaché à un autre calepinage que celui de l’atelier.'
   } catch (err) {

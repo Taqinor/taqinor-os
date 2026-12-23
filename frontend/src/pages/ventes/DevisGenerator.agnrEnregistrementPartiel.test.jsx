@@ -141,7 +141,8 @@ describe('D-AGR-16 — devis agricole créé depuis l’atelier', () => {
   it('la liaison part après la création, avec le devis créé', async () => {
     const calepinages = await creer('&calepinage=5', async () => ({ data: { id: 5 } }))
     expect(calepinages.depuisModele).toHaveBeenCalledTimes(1)
-    expect(calepinages.depuisModele).toHaveBeenCalledWith({ devis_id: 900 }, { idempotencyKey: 'lien-devis-900' })
+    expect(calepinages.depuisModele).toHaveBeenCalledWith(
+      { devis_id: 900, calepinage_id: 5 }, { idempotencyKey: 'lien-devis-900' })
   }, 90000)
 
   it('sans atelier d’arrivée : aucune liaison', async () => {
