@@ -1222,6 +1222,16 @@ class LeDessinDuSchemaElectrique(unittest.TestCase):
         self.assertFalse([t for t in textes if t.startswith("Deye Onduleur")])
         self.assertFalse([t for t in textes if t in ("kV", "kA", "V")])
 
+    def test_le_pdf_detaille_les_dix_chaines(self):
+        from core.electrique.schema_electrique import (
+            document_schema_electrique, rendre_schema_electrique_svg)
+        entree = _triphase_deux_pans()
+        doc = document_schema_electrique(entree, concevoir(entree), chaines=self._chaines(10))
+        textes = _textes(rendre_schema_electrique_svg(doc, "fr", detailler_les_chaines=True))
+        for numero in range(1, 11):
+            self.assertIn("Chaîne %d · 12 panneaux" % numero, textes)
+        self.assertFalse([t for t in textes if t.startswith("+ ")])
+
     def test_hauteur_bornee_et_suite_aux_vrais_totaux(self):
         """SCHEL-B4 (revue) — 8, 16 ou 30 chaînes : la planche de l'annexe garde
         la MÊME hauteur bornée ; au-delà de 4 rangées, une ligne de suite porte
