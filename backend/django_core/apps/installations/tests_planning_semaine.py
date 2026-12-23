@@ -131,8 +131,9 @@ class PlanningSemaineTests(TestCase):
         self._interv(self._chantier('Villa'), LUNDI)
         r = self._get()
         self.assertEqual(r.data['conflits'], [])
-        for cle in ('indisponibilites', 'meteo', 'a_confirmer_par_client'):
+        for cle in ('meteo', 'a_confirmer_par_client'):
             self.assertIsNone(r.data[cle])
+        self.assertEqual(r.data['indisponibilites'], [])   # lot 3 : liste, plus jamais null
         self.assertEqual(len(r.data['jours']), 6)
 
     def test_a_placer_chantier_sans_date_et_manques_en_cles(self):
@@ -292,3 +293,41 @@ class ContratLot3PlanningTests(TestCase):
                   for j in e['jours'] for c in j['cartes']}
         self.assertEqual((cartes[a.pk]['latitude'], cartes[a.pk]['longitude']), (33.6861, -7.3828))
         self.assertEqual((cartes[b.pk]['latitude'], cartes[b.pk]['longitude']), (34.0331, -5.0003))
+
+    def test_acht1527_charge_chiffree_et_remede_nomme_par_une_personne(self):
+        """ACHT1527 — la charge porte son nombre de jours et leur étendue ; le
+        remède d'un conflit nomme une personne (prénom et nom) et son équipe,
+        jamais l'identifiant du compte."""
+        from unittest import mock
+        youssef = User.objects.create_user(
+            username=f'acht1527-{next(_seq)}', password='x', company=self.company,
+            first_name='Youssef', last_name='Alami',
+            role=Role.objects.get(company=self.company, nom='Technicien'))
+        karim = Equipe.objects.create(company=self.company, nom='Équipe Karim')
+        karim.membres.add(youssef)
+        a, b = self._chantier('Usine'), self._chantier('Riad')
+        self._interv(a, LUNDI)
+        self._interv(b, LUNDI)
+        self._interv(a, LUNDI + datetime.timedelta(days=3))
+        proposition = {'chantier_id': b.id, 'propositions': [{
+            'technicien_id': youssef.id, 'nom': youssef.username,
+            'date': '2026-12-24', 'score': 1}]}
+        with mock.patch('apps.installations.selectors.suggerer_creneau',
+                        return_value=proposition):
+            r = self._get()
+        self.assertEqual(r.status_code, 200, r.data)
+        remede = r.data['conflits'][0]['remede']
+        self.assertEqual(set(remede), set(CONTRAT['conflits'][0]['remede']))
+        self.assertEqual((remede['nom_personne'], remede['equipe_nom']),
+                         ('Youssef Alami', 'Équipe Karim'))
+        self.assertNotIn(youssef.username, remede['nom_personne'])
+        hamza = next(c for c in r.data['charge'] if c['equipe_id'] == self.equipe.id)
+        self.assertEqual(
+            (hamza['jours_occupes'], hamza['nb_chantiers'], hamza['premier_jour'],
+             hamza['dernier_jour'], hamza['nb_cartes']),
+            (2, 2, '2026-12-21', '2026-12-24', 3))
+        libre = next(c for c in r.data['charge'] if c['equipe_id'] == karim.id)
+        self.assertEqual((libre['jours_occupes'], libre['premier_jour'], libre['dernier_jour']),
+                         (0, None, None))
+        self.assertEqual([x['cle'] for x in r.data['legende']],
+                         ['confirmee', 'a_confirmer', 'propose', 'indisponible'])

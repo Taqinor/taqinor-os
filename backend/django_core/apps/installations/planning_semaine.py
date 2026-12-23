@@ -20,6 +20,14 @@ from .selectors_lot import (
 
 NB_JOURS = 6
 MAX_A_PLACER = 30
+#: ACHT1527 — la légende COMPLÈTE de la grille (les quatre entrées de la
+#: maquette, dans l'ordre) : une seule source, l'écran ne l'écrit plus.
+LEGENDE = (
+    ('confirmee', 'Plein : confirmé'),
+    ('a_confirmer', 'Contour pointillé : à confirmer par le client'),
+    ('propose', 'Bleu nuit pointillé : proposé, à valider'),
+    ('indisponible', 'Hachuré : indisponible'),
+)
 
 
 def _client(inst):
@@ -106,7 +114,32 @@ def _remede(company, conflit_ivs, jour):
     if not props:
         return None
     return {'installation_id': iv.installation_id, 'reference': iv.installation.reference,
-            'technicien_nom': props[0]['nom'], 'date': props[0]['date']}
+            'technicien_nom': props[0]['nom'], 'date': props[0]['date'],
+            # ACHT1527 — complétés en lot par ``_nommer_les_remedes``.
+            'nom_personne': None, 'equipe_nom': None,
+            '_technicien_id': props[0]['technicien_id']}
+
+
+def _nommer_les_remedes(company, conflits):
+    """ACHT1527 — un remède nomme une PERSONNE (prénom et nom, D-CHL5-25,
+    jamais un identifiant de compte) et son équipe quand elle en a une. Deux
+    requêtes pour tous les conflits de la semaine, aucune sans remède."""
+    from django.contrib.auth import get_user_model
+    from .nom_client import nom_personne
+    remedes = [(c['remede'], c['remede'].pop('_technicien_id'))
+               for c in conflits if c['remede']]
+    ids = {tech_id for _remede, tech_id in remedes}
+    if not ids:
+        return
+    personnes = {u.id: u for u in get_user_model().objects.filter(company=company, id__in=ids)}
+    equipes = {}
+    for membre_id, nom in (Equipe.objects.filter(company=company, actif=True, membres__in=ids)
+                           .order_by('nom', 'id').values_list('membres', 'nom')):
+        equipes.setdefault(membre_id, nom)
+    for remede, tech_id in remedes:
+        personne = personnes.get(tech_id)
+        remede['nom_personne'] = nom_personne(personne) if personne is not None else None
+        remede['equipe_nom'] = equipes.get(tech_id)
 
 
 def _cle_ligne(iv):
@@ -177,6 +210,7 @@ def planning_semaine(company, installations, user, debut):
                     'cartes': [iv.id for iv in cartes],
                     'remede': _remede(company, cartes, jour)})
 
+    _nommer_les_remedes(company, conflits)
     lignes = [(e.id, e.nom, len(e.membres.all())) for e in sorted(set(equipes), key=lambda e: e.nom)]
     # ACHT1430 — une pose d'un technicien sans équipe : une ligne à SON nom.
     noms_tech = _noms_techniciens(company, par_equipe)
@@ -198,14 +232,25 @@ def planning_semaine(company, installations, user, debut):
                                            for iv in par_jour.get(j, [])]
                                 + [_carte_sans_intervention(i, peut) for i in datees.get(j, [])]}
                                for j in jours]})
+        occupes = sorted(set(par_jour) | set(datees))
+        chantiers = ({iv.installation_id for v in par_jour.values() for iv in v}
+                     | {i.id for v in datees.values() for i in v})
         charge.append({'equipe_id': eid, 'technicien_id': tech, 'nom': nom,
                        'nb_cartes': (sum(len(v) for v in par_jour.values())
                                      + sum(len(v) for v in datees.values())),
-                       'jours_occupes': len(set(par_jour) | set(datees)),
+                       # ACHT1527 — le NOMBRE de jours et leur étendue (« 4
+                       # jours · lun. 21 au jeu. 24 »), jamais « jours » seul.
+                       'jours_occupes': len(occupes),
+                       'nb_chantiers': len(chantiers),
+                       'premier_jour': occupes[0].isoformat() if occupes else None,
+                       'dernier_jour': occupes[-1].isoformat() if occupes else None,
+                       'jours_indisponibles': [],
                        'jours_en_double': [j.isoformat() for j, v in sorted(par_jour.items())
                                            if eid is not None
                                            and len({iv.installation_id for iv in v}) >= 2]})
     return {'debut': debut.isoformat(), 'jours': [{'date': j.isoformat()} for j in jours],
             'equipes': rows, 'conflits': conflits,
             'a_placer': _a_placer(installations, user, peut), 'charge': charge,
-            'indisponibilites': None, 'meteo': None, 'a_confirmer_par_client': None}
+            'indisponibilites': [], 'peut_saisir_indisponibilite': peut,
+            'meteo': None, 'a_confirmer_par_client': None,
+            'legende': [{'cle': cle, 'libelle': libelle} for cle, libelle in LEGENDE]}
