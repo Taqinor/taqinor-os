@@ -159,11 +159,15 @@ export default function LeadDevisPanel({ lead, mode, onClose, onDevisChanged, ex
   // ouvrir l'éditeur = CRÉER un devis à la main, toujours permis.
   const editable = devisId ? peutEditerDevis(devisRecord) : true
   const revisable = !editable && peutReviserDevis(devisRecord)
-  const reviser = () => reviserEtOuvrir({
-    devis: { ...devisRecord, id: devisId },
-    navigate,
-    onApres: () => onDevisChanged?.(),
-  })
+  const [revisionEnCours, setRevisionEnCours] = useState(false)
+  const reviser = () => {
+    setRevisionEnCours(true)
+    return reviserEtOuvrir({
+      devis: { ...devisRecord, id: devisId },
+      navigate,
+      onApres: () => onDevisChanged?.(),
+    }).finally(() => setRevisionEnCours(false))
+  }
 
   // ALEA52 — « Envoyer au client » depuis l'aperçu : la même boîte que la carte
   // devis (canaux WhatsApp / e-mail / copier le lien, réglages sous « Avancé »).
@@ -628,7 +632,7 @@ export default function LeadDevisPanel({ lead, mode, onClose, onDevisChanged, ex
                   </Button>
                 )}
                 {revisable && (
-                  <Button type="button" onClick={reviser}>
+                  <Button type="button" loading={revisionEnCours} onClick={reviser}>
                     Réviser (nouvelle version)
                   </Button>
                 )}
@@ -761,7 +765,7 @@ export default function LeadDevisPanel({ lead, mode, onClose, onDevisChanged, ex
                     </Button>
                   )}
                   {revisable && (
-                    <Button type="button" variant="outline" size="sm" onClick={reviser}>
+                    <Button type="button" variant="outline" size="sm" loading={revisionEnCours} onClick={reviser}>
                       <Pencil /> Réviser (nouvelle version)
                     </Button>
                   )}
@@ -801,7 +805,7 @@ export default function LeadDevisPanel({ lead, mode, onClose, onDevisChanged, ex
                         </Button>
                       )}
                       {revisable && (
-                        <Button type="button" size="sm" onClick={reviser}>
+                        <Button type="button" size="sm" loading={revisionEnCours} onClick={reviser}>
                           Réviser (nouvelle version)
                         </Button>
                       )}

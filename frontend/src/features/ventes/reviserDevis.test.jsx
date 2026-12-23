@@ -108,6 +108,56 @@ describe('QJR533 — reviserEtOuvrir', () => {
   })
 })
 
+// Lot 69 — la création se voit pendant qu'elle dure, et un double clic ne crée qu'une version.
+describe('Lot 69 — réviser : attente dite, un seul envoi par devis', () => {
+  const differe = () => {
+    let repondre
+    let refuser
+    const promesse = new Promise((ok, ko) => { repondre = ok; refuser = ko })
+    return { promesse, repondre, refuser }
+  }
+
+  it('double clic : un seul appel, une seule ouverture ; l’attente est dite puis retirée', async () => {
+    const ok = vi.spyOn(toast, 'success').mockImplementation(() => {})
+    const attente = vi.spyOn(toast, 'loading').mockReturnValue('attente-1')
+    const fini = vi.spyOn(toast, 'dismiss').mockImplementation(() => {})
+    const navigate = vi.fn()
+    const d = differe()
+    ventesApi.reviserDevis.mockReturnValue(d.promesse)
+    const premier = reviserEtOuvrir({ devis: DEVIS, navigate })
+    const second = reviserEtOuvrir({ devis: { ...DEVIS }, navigate })
+    expect(attente).toHaveBeenCalledWith('Création de la nouvelle version…')
+    expect(fini).not.toHaveBeenCalled()
+    d.repondre({ data: { id: 99, reference: 'DEV-202609-0099' } })
+    expect(await second).toEqual(await premier)
+    expect(ventesApi.reviserDevis).toHaveBeenCalledTimes(1)
+    expect(navigate).toHaveBeenCalledTimes(1)
+    expect(ok).toHaveBeenCalledTimes(1)
+    expect(fini).toHaveBeenCalledWith('attente-1')
+  })
+
+  it('après un refus, l’attente est retirée et le geste peut repartir', async () => {
+    vi.spyOn(toast, 'error').mockImplementation(() => {})
+    vi.spyOn(toast, 'success').mockImplementation(() => {})
+    vi.spyOn(toast, 'loading').mockReturnValue('attente-2')
+    const fini = vi.spyOn(toast, 'dismiss').mockImplementation(() => {})
+    ventesApi.reviserDevis.mockRejectedValueOnce(new Error('réseau')).mockResolvedValueOnce({ data: { id: 99 } })
+    expect(await reviserEtOuvrir({ devis: DEVIS, navigate: vi.fn() })).toBeNull()
+    expect(fini).toHaveBeenCalledWith('attente-2')
+    expect(await reviserEtOuvrir({ devis: DEVIS, navigate: vi.fn() })).toEqual({ id: 99 })
+  })
+
+  it('le recalcul de l’étude n’est annoncé que si le serveur le dit', async () => {
+    const ok = vi.spyOn(toast, 'success').mockImplementation(() => {})
+    ventesApi.reviserDevis.mockResolvedValueOnce({ data: { id: 99, recalcul_en_cours: true } })
+      .mockResolvedValueOnce({ data: { id: 99, recalcul_en_cours: false } })
+    await reviserEtOuvrir({ devis: DEVIS, navigate: vi.fn() })
+    await reviserEtOuvrir({ devis: DEVIS, navigate: vi.fn() })
+    expect(ok.mock.calls[0][1].description).toContain('Recalcul de l’étude en cours')
+    expect(ok.mock.calls[1][1].description).toBeUndefined()
+  })
+})
+
 // P95-04 — un devis accepté et signé ne se remplace plus en un clic.
 describe('P95-04 — réviser un devis ACCEPTÉ demande confirmation', () => {
   const ACCEPTE = { ...DEVIS, statut: 'accepte', version: 1 }

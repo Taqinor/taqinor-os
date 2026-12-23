@@ -99,6 +99,11 @@ export default function BandeauConception({ devis, onMisAJour, avantMiseAJour = 
     }
   }
 
+  const reviser = () => {
+    setEnCours(true)
+    return reviserEtOuvrir({ devis, navigate }).finally(() => setEnCours(false))
+  }
+
   if (resultat) {
     const non = resultat.non_appliquees || []
     return (
@@ -168,7 +173,7 @@ export default function BandeauConception({ devis, onMisAJour, avantMiseAJour = 
           la suivre.
         </p>
         <Button type="button" size="sm" variant="outline" data-testid="bandeau-conception-reviser"
-                onClick={() => reviserEtOuvrir({ devis, navigate })}>
+                loading={enCours} onClick={reviser}>
           Réviser le devis
         </Button>
       </div>

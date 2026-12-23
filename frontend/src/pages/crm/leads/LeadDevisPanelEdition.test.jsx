@@ -67,6 +67,23 @@ describe('QJR534 — LeadDevisPanel : Édition complète ou Réviser selon le se
     }, { timeout: 4000 })
   })
 
+  it('Lot 69 — « Réviser » montre qu’il travaille jusqu’à la réponse du serveur', async () => {
+    ventesApi.getDevisById.mockResolvedValue({
+      data: exempleContrat('ventes', 'devis_modifiabilite', 'exemple_accepte'),
+    })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    let repondre
+    ventesApi.reviserDevis.mockReturnValue(new Promise((ok) => { repondre = ok }))
+    rendre()
+    await userEvent.click(await screen.findByRole('button', { name: /Réviser/ }))
+    await waitFor(() => expect(ventesApi.reviserDevis).toHaveBeenCalledTimes(1))
+    const bouton = screen.getByRole('button', { name: /Réviser/ })
+    expect(bouton.getAttribute('aria-busy')).toBe('true')
+    expect(bouton.disabled).toBe(true)
+    repondre({ data: { id: 99, reference: 'DEV-V2' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: /Réviser/ }).disabled).toBe(false))
+  })
+
   it('envoyé → « Édition complète » ; le clic monte DevisGenerator avec editId', async () => {
     ventesApi.getDevisById.mockResolvedValue({
       data: exempleContrat('ventes', 'devis_modifiabilite', 'exemple_envoye'),

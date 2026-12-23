@@ -29,6 +29,11 @@ export function conflitDevis(data) {
   }
 }
 
+const MESSAGE_ETUDE_EN_COURS = 'Recalcul de l’étude en cours : ses chiffres peuvent encore changer.'
+
+/** Révisions en cours, par devis : un second clic, d'où qu'il vienne, rejoint la première (une seule version créée). */
+const revisionsEnCours = new Map()
+
 /** Durée (ms) du message « version créée » : assez pour être lu, avec le lien (sonner : 4 s par défaut). */
 export const DUREE_MESSAGE_VERSION_MS = 12000
 
@@ -44,6 +49,8 @@ function annoncerVersionCreee(nouveau, navigate) {
       onClick: () => navigate(`/ventes/devis/nouveau?edit=${nouveau.id}`),
     }
   }
+  // Lot 69 — l'étude se recalcule en arrière-plan : dit seulement quand le serveur l'a vraiment mise en file.
+  if (nouveau?.recalcul_en_cours === true) options.description = MESSAGE_ETUDE_EN_COURS
   toast.success(`${quelle} est créée${ref}.`, options)
 }
 
@@ -63,6 +70,8 @@ export function questionReviserAccepte(devis) {
 }
 
 /**
+ * Lot 69 — un seul geste à la fois par devis : tant que la première demande n'a pas répondu, un second clic
+ * reçoit SA réponse et n'appelle pas le serveur.
  * @param {object}   p
  * @param {object}   p.devis     ligne devis (id, reference, statut, version?, chantier?) ; `statut` « accepte » ⇒ confirmation
  * @param {Function} p.navigate  react-router navigate
@@ -75,7 +84,15 @@ export function questionReviserAccepte(devis) {
  * @returns {Promise<object|null>} le devis V2 ; `{conflit, successeur}` sur un
  *   refus qui nomme un autre devis ; `{annule: true}` si la personne renonce ; null sur tout autre échec
  */
-export async function reviserEtOuvrir({ devis, navigate, onApres, onConflit, onRefus, surLaConception = false }) {
+export function reviserEtOuvrir(p) {
+  const cle = p.devis?.id
+  if (revisionsEnCours.has(cle)) return revisionsEnCours.get(cle)
+  const demande = reviser(p).finally(() => revisionsEnCours.delete(cle))
+  revisionsEnCours.set(cle, demande)
+  return demande
+}
+
+async function reviser({ devis, navigate, onApres, onConflit, onRefus, surLaConception = false }) {
   if (chantierEnCours(devis?.chantier)) {
     toast.warning(
       `Le chantier ${devis.chantier.reference} lié à ${devis.reference} est en cours — sa nomenclature est gelée.`,
@@ -83,6 +100,8 @@ export async function reviserEtOuvrir({ devis, navigate, onApres, onConflit, onR
   }
   if (devis?.statut === 'accepte' && !(await demanderConfirmation(questionReviserAccepte(devis)))) return { annule: true }
   let nouveau
+  // Visible même quand le menu qui portait le geste s'est refermé (liste des devis).
+  const attente = toast.loading('Création de la nouvelle version…')
   try {
     // T4-X5-011 — l'atelier compose la V2 sur la conception courante du lead (corps `sur_la_conception`).
     const res = await (surLaConception ? ventesApi.reviserDevis(devis.id, { sur_la_conception: true })
@@ -106,6 +125,8 @@ export async function reviserEtOuvrir({ devis, navigate, onApres, onConflit, onR
     toast.error(phrase)
     onRefus?.(phrase)
     return null
+  } finally {
+    toast.dismiss(attente)
   }
   if (onApres) onApres(nouveau)
   annoncerVersionCreee(nouveau, navigate)

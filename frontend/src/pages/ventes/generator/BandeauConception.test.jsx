@@ -69,6 +69,19 @@ describe('AGEN12 — bandeau « La conception a changé »', () => {
     expect(screen.queryByTestId('bandeau-conception-mettre-a-jour')).toBeNull()
   })
 
+  it('Lot 69 — « Réviser le devis » montre qu’il travaille jusqu’à la réponse', async () => {
+    let repondre
+    ventesApi.reviserDevis.mockReturnValue(new Promise((ok) => { repondre = ok }))
+    rendre({ id: 14, reference: ECART.devis_ref, statut: 'envoye', lead: CONCEPTION.lead, lignes: panneaux(14) })
+    fireEvent.click(await screen.findByTestId('bandeau-conception-reviser'))
+    const bouton = screen.getByTestId('bandeau-conception-reviser')
+    expect(bouton.getAttribute('aria-busy')).toBe('true')
+    expect(bouton.disabled).toBe(true)
+    await act(async () => { repondre({ data: { id: 99 } }) })
+    expect(ventesApi.reviserDevis).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('bandeau-conception-reviser').disabled).toBe(false)
+  })
+
   it('Lot 69 — calcul en file (200 « en_calcul ») : rien de rangé, aucun bandeau', async () => {
     const enCalcul = exempleContrat('ventes', 'conception_lead', 'exemple_en_calcul')
     expect(conceptionRangee(enCalcul)).toBeNull()
