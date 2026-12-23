@@ -213,6 +213,8 @@ describe('CADV135 — visite technique : état, créneaux, corps de la demande',
     expect(defilementCentre(3000, -168, 55, 844)).toBe(Math.round(3000 - 168 - (844 - 55) / 2));
     expect(defilementCentre(0, 100, 55, 844)).toBe(0);
     expect(defilementCentre(500, 200, 2000, 844)).toBe(700);
+    // P97-12 — même calcul à l'horizontale : à 390 px, la 2e carte (298 px de large) d'un conteneur de 350 px est centrée.
+    expect(defilementCentre(0, 314, 298, 350)).toBe(288);
   });
 
   it('A4 — un 409 de l’acceptation n’est jamais un succès : phrase du serveur en FR, traduite sinon', () => {

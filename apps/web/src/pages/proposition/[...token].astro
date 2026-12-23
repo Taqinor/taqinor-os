@@ -5160,7 +5160,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                  LE CALCUL À 375 px (iPhone SE / gamme d'entrée Android, le
                  mobile le plus étroit qu'on doive servir) : la page pose
                  `px-5` de chaque côté, il reste donc 375 − 40 = 335 px utiles.
-                 Une carte à `min-w-[85%]` occupe ≈ 285 px et laisse ≈ 50 px de
+                 Une carte à `w-[85%]` occupe ≈ 285 px et laisse ≈ 50 px de
                  la carte voisine visibles au bord — assez pour que l'œil VOIE
                  qu'il y a autre chose à droite (sans cette amorce, un
                  défilement horizontal passe inaperçu et le client croit n'avoir
@@ -5182,13 +5182,13 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                  une carte plus pauvre qu'une autre dit la vérité de ce devis-là
                  (discipline d'omission — la ligne DISPARAÎT, jamais un tiret). */}
           <div
-            class="tailles-cartes mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 sm:grid sm:grid-cols-3 sm:overflow-visible"
+            class="tailles-cartes mt-2 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 pt-3 sm:mt-5 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pt-0"
             style="overscroll-behavior-x: contain;"
             data-tailles-cartes
           >
             {tailles.offres.map((t) => (
               <article
-                class="cine-card tailles-carte relative flex min-w-[85%] shrink-0 snap-center flex-col rounded-2xl p-5 sm:min-w-0 sm:p-6"
+                class="cine-card tailles-carte relative flex w-[85%] shrink-0 snap-center flex-col rounded-2xl p-5 sm:w-auto sm:min-w-0 sm:p-6"
                 data-taille-carte
                 data-taille-cle={t.cle}
                 aria-current={t.cle === tailleDefaut.cle ? 'true' : undefined}
@@ -7661,7 +7661,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
   import { installerGardePdfSigne } from '../../lib/propositionPdfSigne';
   // ADEV98 — balise de lecture humaine + « Décliner / demander un délai ».
   import { installerBaliseVu, installerDeclin } from '../../lib/propositionSignaux';
-  import { installerVisite, messageRefusAcceptation409 } from '../../lib/proposition/visite'; // CADV136 ; A4 (409 jamais un succès).
+  import { defilementCentre, installerVisite, messageRefusAcceptation409 } from '../../lib/proposition/visite'; // CADV136 ; A4 (409 jamais un succès).
   // LANE T-WEB (25/08/2026) — empreinte d'appareil anonyme (voir lib/visite.ts) :
   // jointe au beacon d'engagement /api/proposition-track ci-dessous, jamais à
   // un aperçu interne (trackProposalEvent le refuse déjà, cf. cfg.apercuInterne).
@@ -10153,9 +10153,11 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
     const scroller = section.querySelector<HTMLElement>('[data-tailles-cartes]');
     const carteDefaut = cartes.find((c) => c.dataset.tailleCle === cleDefaut);
     if (scroller && carteDefaut && scroller.scrollWidth > scroller.clientWidth) {
-      scroller.scrollLeft = Math.max(
-        0,
-        carteDefaut.offsetLeft - (scroller.clientWidth - carteDefaut.clientWidth) / 2,
+      // P97-12 — position mesurée DANS le conteneur : `offsetLeft` partait du bord de la page et la carte
+      // s'ouvrait décalée, son bord gauche coupé.
+      const carte = carteDefaut.getBoundingClientRect();
+      scroller.scrollLeft = defilementCentre(
+        scroller.scrollLeft, carte.left - scroller.getBoundingClientRect().left, carte.width, scroller.clientWidth,
       );
     }
 
