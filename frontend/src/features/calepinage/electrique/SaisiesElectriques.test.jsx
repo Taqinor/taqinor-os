@@ -424,3 +424,75 @@ describe('R105-1 : un champ tapé n’est jamais perdu en silence', () => {
     expect(brouillons()).toEqual([])
   })
 })
+
+/* R105-8 — hors ligne, rien n'est renvoyé tout seul : l'écran ne le promet donc plus. La saisie reste là, l'écran dit
+   qu'elle n'est pas enregistrée et « Réessayer » la renvoie avec le jeton lu. */
+describe('R105-8 : sans réseau, l’écran dit que rien n’est enregistré et garde la saisie', () => {
+  const couper = (erreur) => calepinageApi.calepinages.enregistrerEntreeElectrique.mockImplementationOnce(async () => { throw erreur })
+  const coupure = () => Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })
+
+  it('la saisie reste, « Réessayer » l’enregistre avec le jeton lu, sans la fausse promesse', async () => {
+    const { etat } = serveur(ENTREE)
+    await ouvrir()
+    couper(coupure())
+    await remplacer('dc_m', '33')
+    await userEvent.tab()
+
+    const avis = await screen.findByTestId('acal153-reseau')
+    expect(avis).toHaveTextContent('Non enregistré : pas de réseau.')
+    expect(avis.textContent).not.toMatch(/repartir|conservées/)
+    expect(champ('dc_m')).toHaveValue(33)
+    // Le message général (« … repartiront dès le retour du réseau ») est coupé pour l'écriture comme pour la lecture.
+    expect(envois()[0][2].suppressErrorToast).toBe(true)
+    expect(calepinageApi.calepinages.entreeElectrique.mock.calls[0][1]).toMatchObject({ suppressErrorToast: true })
+
+    await cliquer('acal153-reessayer')
+    await waitFor(() => expect(etat.entree.dc_m).toBe(33))
+    expect(envois()[1][2].headers['If-Match']).toBe('"jeton-1"')
+    await waitFor(() => expect(screen.queryByTestId('acal153-reseau')).toBeNull())
+    expect(screen.getByTestId('acal153-etat')).toHaveTextContent('Saisies enregistrées.')
+  })
+
+  it('le champ a changé ailleurs pendant la coupure : « Réessayer » le dit, rien n’est écrasé', async () => {
+    const { etat, ecrireAilleurs } = serveur(ENTREE)
+    await ouvrir()
+    couper(coupure())
+    await remplacer('dc_m', '33')
+    await userEvent.tab()
+    await screen.findByTestId('acal153-reseau')
+    ecrireAilleurs({ dc_m: 40 })
+    await cliquer('acal153-reessayer')
+
+    expect(await screen.findByTestId('acal153-conflit')).toHaveTextContent('40 enregistré, 33 saisi ici')
+    expect(etat.entree.dc_m).toBe(40)
+  })
+
+  it('délai dépassé alors que le serveur avait écrit : l’écran dit « pas confirmé », « Réessayer » le confirme', async () => {
+    const { etat, ecrireAilleurs } = serveur(ENTREE)
+    await ouvrir()
+    couper(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' }))
+    await remplacer('dc_m', '33')
+    await userEvent.tab()
+    expect(await screen.findByTestId('acal153-reseau')).toHaveTextContent('n’est pas confirmé')
+    ecrireAilleurs({ dc_m: 33 })
+    await cliquer('acal153-reessayer')
+
+    await waitFor(() => expect(screen.getByTestId('acal153-etat')).toHaveTextContent('Saisies enregistrées.'))
+    expect(screen.queryByTestId('acal153-reseau')).toBeNull()
+    expect(screen.queryByTestId('acal153-conflit')).toBeNull()
+    expect(etat.entree.dc_m).toBe(33)
+  })
+
+  it('étape quittée pendant la coupure : c’est dit, et la saisie est rendue au retour', async () => {
+    serveur(ENTREE)
+    const vue = await ouvrir()
+    couper(coupure())
+    await remplacer('dc_m', '33')
+    fireEvent.blur(champ('dc_m'))
+    vue.unmount()
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringContaining('Non enregistré : pas de réseau.')))
+    await ouvrir()
+    expect(champ('dc_m')).toHaveValue(33)
+    expect(screen.getByTestId('acal153-retrouvees')).toBeInTheDocument()
+  })
+})

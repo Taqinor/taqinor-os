@@ -3,12 +3,14 @@
    ailleurs (409 `document_modifie`), elle relit et rapproche : des champs différents se rejoignent sans rien demander ; un
    même champ changé des deux côtés ouvre un conflit que seul l'utilisateur tranche.
    R105-1 — un champ s'enregistre quand on le quitte (comme à l'étape Toit). Ce qui n'est pas enregistré est gardé dans
-   l'onglet et rendu au retour ; quitter la page avec une saisie en attente pose la question. */
+   l'onglet et rendu au retour ; quitter la page avec une saisie en attente pose la question.
+   R105-8 — sans réseau, rien ne repart tout seul et l'écran ne le promet pas : la saisie reste, « Réessayer » la renvoie. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { useNavigationGuard } from '../../../hooks/useNavigationGuard'
 import { toastError } from '../../../lib/toast'
 import { useDirtyGuard } from '../../../ui/useDirtyGuard'
+import { estPanneReseau } from '../brouillon'
 import { lireConflit } from '../conflitEcriture'
 import { garderBrouillonSaisies, lireBrouillonSaisies } from './brouillonSaisies'
 import { refusParChamp } from './entreeElectrique'
@@ -16,6 +18,8 @@ import { corpsAuDepart, corpsModifie, depuisEntree, rapprocher } from './Saisies
 
 const NON_ACCEPTEE = 'Saisies non enregistrées : le serveur n’a pas accepté la saisie.'
 const RELECTURE_EN_PANNE = 'Saisies non enregistrées : ces réglages ont été modifiés ailleurs et n’ont pas pu être relus. Réessayez.'
+const SANS_RESEAU = 'Non enregistré : pas de réseau.'
+const SANS_REPONSE = 'Le serveur n’a pas répondu à temps : l’enregistrement n’est pas confirmé.'
 const MODIFIEES_AILLEURS = 'Saisies non enregistrées : ces réglages ont été modifiés ailleurs.'
 const ILLISIBLE = 'Pas encore enregistré : un nombre n’est pas lisible, corrigez-le.'
 const QUITTER = 'Des saisies électriques ne sont pas enregistrées. Restez sur la page pour les enregistrer.'
@@ -25,7 +29,7 @@ const ESSAIS = 3
 const VIDE = { entree: null, empreinte: null, saisie: null, conflit: null }
 
 const lireServeur = async (id) => {
-  const { data } = (await calepinageApi.calepinages.entreeElectrique(id)) ?? {}
+  const { data } = (await calepinageApi.calepinages.entreeElectrique(id, { suppressErrorToast: true })) ?? {}
   return { entree: data?.entree ?? {}, empreinte: data?.empreinte ?? null }
 }
 
@@ -51,6 +55,7 @@ export function useSaisiesElectriques(id, { lectureSeule = false } = {}) {
   const [erreurLecture, setErreurLecture] = useState(null)
   const [erreurs, setErreurs] = useState({})
   const [message, setMessage] = useState('')
+  const [horsLigne, setHorsLigne] = useState(null) // la phrase à montrer avec « Réessayer »
   const [retrouvees, setRetrouvees] = useState(false)
 
   const poser = useCallback((partie) => {
@@ -98,9 +103,12 @@ export function useSaisiesElectriques(id, { lectureSeule = false } = {}) {
       const { entree, empreinte, saisie } = courant.current
       const { corps, attente } = partiel ? corpsAuDepart(saisie, entree) : { corps: corpsModifie(saisie, entree), attente: '' }
       if (Object.keys(corps).length === 0) {
+        setHorsLigne(null)
         if (!attente) setErreurs({}) // revenu à la valeur enregistrée : plus rien n'est refusé
         corpsRefuse.current = ''
-        return partiel || essai > 1 ? attente : 'Aucune saisie à enregistrer.'
+        // Une écriture sans réponse avait abouti, ou l'autre onglet a posé les mêmes valeurs : elles SONT enregistrées.
+        if (essai > 1) return ['Saisies enregistrées.', attente].filter(Boolean).join(' ')
+        return partiel ? attente : 'Aucune saisie à enregistrer.'
       }
       if (partiel && corpsRefuse.current === JSON.stringify(corps)) return attente
       setErreurs({})
@@ -144,10 +152,18 @@ export function useSaisiesElectriques(id, { lectureSeule = false } = {}) {
     if (!partiel) setMessage('')
     try {
       const texte = await ecrire(partiel)
+      setHorsLigne(null)
       // Un départ de champ sans rien à écrire laisse « Saisies enregistrées. » en place.
       setMessage((avant) => texte || (avant === ILLISIBLE ? '' : avant))
       if (courant.current.conflit) direSiParti(MODIFIEES_AILLEURS)
     } catch (err) {
+      const sansReponse = !err?.response && !err?.phrase
+      const coupure = sansReponse ? (estPanneReseau(err) ? SANS_RESEAU : SANS_REPONSE) : null
+      setHorsLigne(coupure)
+      if (coupure) {
+        direSiParti(coupure)
+        return
+      }
       const conflit = lireConflit(err)?.documentModifie
       const parChamp = err?.phrase || conflit ? {} : refusParChamp(err?.response?.data)
       const refus = Object.keys(parChamp).length
@@ -189,6 +205,7 @@ export function useSaisiesElectriques(id, { lectureSeule = false } = {}) {
   const abandonner = () => {
     setErreurs({})
     setMessage('')
+    setHorsLigne(null)
     setRetrouvees(false)
     poser({ saisie: depuisEntree(courant.current.entree) })
   }
@@ -200,7 +217,7 @@ export function useSaisiesElectriques(id, { lectureSeule = false } = {}) {
   useNavigationGuard(enAttente && !enregistrement, QUITTER)
   return {
     entree, saisie, erreurs, erreurLecture, enregistrement, message, changer, enregistrer, quitterChamp, garder,
-    recharger, abandonner, retrouvees: retrouvees && enAttente && !conflit,
+    recharger, abandonner, horsLigne, retrouvees: retrouvees && enAttente && !conflit,
     conflits: conflit ? rapprocher(entree, saisie, conflit.entree).conflits : null,
   }
 }

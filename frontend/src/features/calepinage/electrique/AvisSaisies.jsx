@@ -57,3 +57,20 @@ export function AvisRetrouvees({ visibles, onAbandonner }) {
     </div>
   )
 }
+
+/** R105-8 — l'écriture n'a pas atteint le serveur (ou n'a pas été confirmée) : la saisie est là, un geste la renvoie. */
+export function AvisReseau({ texte, enCours, onReessayer }) {
+  if (!texte) return null
+  return (
+    <div
+      role="alert"
+      className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded border border-destructive/40 bg-background p-3 text-sm"
+      data-testid="acal153-reseau"
+    >
+      <p>{`${texte} Votre saisie reste à l’écran.`}</p>
+      <Button type="button" size="sm" disabled={enCours} onClick={onReessayer} data-testid="acal153-reessayer">
+        Réessayer
+      </Button>
+    </div>
+  )
+}

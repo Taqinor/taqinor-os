@@ -4,7 +4,7 @@ import { SlidersHorizontal } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import { Button, Card, Input, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
-import { AvisConflit, AvisRetrouvees } from './AvisSaisies'
+import { AvisConflit, AvisReseau, AvisRetrouvees } from './AvisSaisies'
 import {
   CHAMPS, EXIGENCE, GRANDEURS, nombreFr, propositionTemperatures,
 } from './SaisiesElectriques.helpers'
@@ -70,7 +70,7 @@ export default function SaisiesElectriques({ calepinageId, lectureSeule = false 
 function FormulaireSaisies({ id, lectureSeule }) {
   const {
     entree, saisie, erreurs, erreurLecture, enregistrement, message, conflits, retrouvees, changer, enregistrer, quitterChamp,
-    garder, recharger, abandonner,
+    garder, recharger, abandonner, horsLigne,
   } = useSaisiesElectriques(id, { lectureSeule })
   // ACAL974 — la proposition du serveur (`temperatures` de evaluer-electrique), facultative.
   const [temperatures, setTemperatures] = useState(null)
@@ -156,6 +156,7 @@ function FormulaireSaisies({ id, lectureSeule }) {
               {sansChamp.map(([, texte]) => texte).join(' ')}
             </p>
           ) : null}
+        <AvisReseau texte={horsLigne} enCours={enregistrement} onReessayer={() => enregistrer()} />
         <AvisRetrouvees visibles={retrouvees} onAbandonner={abandonner} />
         <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule} />
 
