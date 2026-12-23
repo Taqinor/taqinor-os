@@ -398,6 +398,151 @@ class EtudesDeLaRevision(TestCase):
         self.assertEqual(jouer(jobs), ['sans_objet'])
         self.assertEqual(Devis.objects.get(pk=v2.pk).etude_params, figee)
 
+    def _v2_perimee(self, facture=2600):
+        """V2 devant une V1 étudiée, facture du lead changée depuis : le bloc
+        repris est périmé. Rend ``(v2 relue, jobs)`` ; le cache est vidé (le
+        marqueur perdu ne doit rien changer)."""
+        from django.core.cache import cache
+
+        from apps.stock.models import Produit
+        onduleur = Produit.objects.create(
+            company=self.company, nom='Onduleur réseau 8kW Huawei', sku='OND8',
+            prix_vente=Decimal('14000'), prix_achat=Decimal('9000'), quantite_stock=5)
+        LigneDevis.objects.create(
+            devis=self.v1, produit=onduleur, designation=onduleur.nom,
+            quantite=1, prix_unitaire=Decimal('14000'), remise=0)
+        self._v1_etudiee()
+        type(self.v1.lead).objects.filter(pk=self.v1.lead_id).update(facture_hiver=facture)
+        v2, jobs = self._reviser_par_la_vue()
+        cache.clear()
+        return Devis.objects.get(pk=v2.pk), jobs
+
+    def _economie(self, devis):
+        bloc = (Devis.objects.get(pk=devis.pk).etude_params or {}).get('etude_horaire')
+        return bloc and bloc['annuel']['economie_sans_mad']
+
+    def _panne(self):
+        from unittest import mock
+        return mock.patch('apps.ventes.conception.etudes_lignes.blocs_horaires_des_lignes',
+                          side_effect=RuntimeError('panne'))
+
+    def _envoyer(self, devis):
+        from apps.ventes.services import mark_devis_sent
+        mark_devis_sent(devis=devis, user=self.user)
+
+    def _api_et_rendus(self):
+        """Le client HTTP du vendeur et le journal des économies que chaque
+        rendu de document lit en base."""
+        from unittest import mock
+
+        from rest_framework.test import APIClient
+        from rest_framework_simplejwt.tokens import AccessToken
+        rendus = []
+
+        def _rendre(devis_id, opts=None, persist=True, **options):
+            rendus.append(self._economie(Devis(pk=devis_id)))
+            return 'cle.pdf'
+        for cible, remplacant in (
+                ('apps.ventes.quote_engine.generate_premium_devis_pdf', _rendre),
+                ('apps.ventes.utils.pdf.download_pdf', lambda cle: b'%PDF')):
+            patch = mock.patch(cible, side_effect=remplacant)
+            patch.start()
+            self.addCleanup(patch.stop)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
+        return api, rendus
+
+    def test_d1_documents_du_brouillon_et_devis_envoye_disent_le_meme_chiffre(self):
+        """PDF partagé, ``/proposal`` et PDF généré AVANT le job : l'étude
+        d'aujourd'hui, celle que l'envoi fige ; le jeton d'édition ne bouge pas."""
+        from apps.ventes.tasks import task_generate_devis_pdf
+        v2, _jobs = self._v2_perimee()
+        v1 = self._economie(self.v1)
+        self.assertEqual(self._economie(v2), v1)
+        api, rendus = self._api_et_rendus()
+        url, perime = f'/api/django/ventes/devis/{v2.pk}/', v2.etude_params
+        for rendre in (lambda: api.get(url + 'pdf-partage/'), lambda: api.get(url + 'proposal/'),
+                       lambda: task_generate_devis_pdf(v2.pk, {'pdf_mode': 'onepage'})):
+            Devis.objects.filter(pk=v2.pk).update(etude_params=perime)
+            rendre()
+        self.assertEqual(len(rendus), 3)
+        self.assertEqual(len(set(rendus)), 1, rendus)
+        self.assertNotEqual(rendus[0], v1)
+        self.assertEqual(Devis.objects.get(pk=v2.pk).updated_at, v2.updated_at)
+        self._envoyer(Devis.objects.get(pk=v2.pk))
+        self.assertEqual(self._economie(v2), rendus[0])
+        self.assertEqual(self._economie(self.v1), v1)
+
+    def test_d1_apercu_interne_de_la_page_publique_recalcule(self):
+        from apps.ventes.models import ShareLink
+        from apps.ventes.public.noyau import _resolve_share_link_by_token
+        v2, _jobs = self._v2_perimee()
+        v1, lien = self._economie(v2), ShareLink.for_devis(v2)
+        if not lien.token_interne:
+            ShareLink.objects.filter(pk=lien.pk).update(token_interne='apercu-interne')
+            lien.refresh_from_db()
+        servi, via_interne = _resolve_share_link_by_token(lien.token_interne)
+        self.assertTrue(via_interne)
+        lu = servi.devis.etude_params['etude_horaire']['annuel']['economie_sans_mad']
+        self.assertNotEqual(lu, v1)
+        self.assertEqual(lu, self._economie(v2))
+
+    def test_d2_job_en_echec_et_marqueur_perdu_l_envoi_recalcule(self):
+        from unittest import mock
+
+        from django.core.cache import cache
+
+        from apps.ventes.domain import etudes
+        v2, jobs = self._v2_perimee()
+        v1 = self._economie(v2)
+        with mock.patch.object(etudes, 'rafraichir_etudes_du_devis',
+                               side_effect=RuntimeError('panne')):
+            self.assertEqual(jouer(jobs), ['echec'])
+        cache.clear()
+        self._envoyer(Devis.objects.get(pk=v2.pk))
+        self.assertIsNotNone(self._economie(v2))
+        self.assertNotEqual(self._economie(v2), v1)
+
+    def test_d3_moteur_en_echec_le_bloc_de_la_v1_ne_part_jamais(self):
+        """À l'envoi comme au rendu : bloc retiré (repli « factures »), dit dans
+        l'historique."""
+        from apps.ventes.domain.etudes_revision import NOTE_RETIREE
+        v2, jobs = self._v2_perimee()
+        api, rendus = self._api_et_rendus()
+        perime = v2.etude_params
+        with self._panne():
+            self.assertEqual(jouer(jobs), ['echec'])
+            api.get(f'/api/django/ventes/devis/{v2.pk}/pdf-partage/')
+            self.assertEqual(rendus, [None])
+            Devis.objects.filter(pk=v2.pk).update(etude_params=perime)
+            self._envoyer(Devis.objects.get(pk=v2.pk))
+        envoye = Devis.objects.get(pk=v2.pk)
+        self.assertEqual(envoye.statut, Devis.Statut.ENVOYE)
+        self.assertNotIn('etude_horaire', envoye.etude_params)
+        self.assertEqual(envoye.activites.filter(body=NOTE_RETIREE).count(), 2)
+
+    def test_etude_devenue_incalculable_dite_dans_l_historique(self):
+        from unittest import mock
+
+        from apps.ventes.domain.etudes_revision import NOTE_INCALCULABLE
+        v2, jobs = self._v2_perimee()
+        with mock.patch('apps.ventes.etude_horaire.etude_horaire_pour_devis', return_value=None):
+            self.assertEqual(jouer(jobs), ['range'])
+        self.assertIsNone(self._economie(v2))
+        self.assertTrue(v2.activites.filter(body=NOTE_INCALCULABLE).exists())
+
+    def test_bandeau_etude_de_la_version_precedente_lu_par_empreinte(self):
+        from apps.ventes.domain.etudes_revision import PHRASE_RECALCUL
+        v2, jobs = self._v2_perimee()
+        api, _rendus = self._api_et_rendus()
+        url = f'/api/django/ventes/devis/{v2.pk}/'
+        self.assertEqual(api.get(url).data['etude_en_recalcul'], PHRASE_RECALCUL)
+        self.assertEqual(jouer(jobs), ['range'])
+        self.assertEqual(api.get(url).data['etude_en_recalcul'], '')
+        # Une facture changée ENSUITE : les chiffres sont ceux de la V2.
+        type(self.v1.lead).objects.filter(pk=self.v1.lead_id).update(facture_hiver=3000)
+        self.assertEqual(api.get(url).data['etude_en_recalcul'], '')
+
     def test_reponse_201_de_reviser_porte_les_etudes(self):
         """R6-N1 (suite), lot 69 — la vue « Réviser » (autocommit : son
         ``on_commit`` part tout de suite, rejoué ici) répond sans calculer : le

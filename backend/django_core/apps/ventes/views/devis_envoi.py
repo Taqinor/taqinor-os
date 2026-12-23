@@ -212,6 +212,8 @@ def _pdf_partage_fichier(devis):
     from ..domain.envoi import exiger_contact_permis
 
     exiger_contact_permis(devis)  # ACVI102 — aucun lien ni PDF pour un opposé
+    from ..domain.etudes_revision import assurer_etudes_a_jour
+    assurer_etudes_a_jour(devis)  # lot 69 — le PDF et le devis envoyé disent le même chiffre
     opts = _options_piece_jointe(devis, '', ShareLink.for_devis(devis).token)
     try:
         octets = download_pdf(generate_premium_devis_pdf(devis.id, opts, persist=False))

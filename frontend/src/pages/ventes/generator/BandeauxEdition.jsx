@@ -51,6 +51,13 @@ export default function BandeauxEdition({
           {editDevis.ecart_inclinaison_revision}
         </p>
       )}
+      {/* Lot 69 — révision dont l'étude est encore celle de la version précédente : phrase servie. */}
+      {editDevis?.etude_en_recalcul && (
+        <p data-testid="devis-etude-en-recalcul" role="status"
+           className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+          {editDevis.etude_en_recalcul}
+        </p>
+      )}
       {editDevis?.statut === 'envoye' && (
         <div
           data-testid="devis-envoye-banner"

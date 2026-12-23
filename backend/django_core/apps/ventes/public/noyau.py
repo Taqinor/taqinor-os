@@ -229,6 +229,11 @@ def _resolve_share_link_by_token(token, *, select_related=()):
         via_interne = link is not None
     if link is None or not link.is_valid:
         return None, False
+    if via_interne and link.devis_id:
+        # Lot 69 — l'aperçu interne est la seule page d'un BROUILLON : même
+        # contrôle d'étude que ses PDF (rien sur un devis déjà envoyé).
+        from ..domain.etudes_revision import assurer_etudes_a_jour
+        assurer_etudes_a_jour(link.devis)
     return link, via_interne
 
 

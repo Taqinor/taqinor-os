@@ -203,6 +203,8 @@ class DevisPdfActionsMixin:
         vendored quote engine), stores it in MinIO and streams it inline.
         """
         devis = self.get_object()
+        from ..domain.etudes_revision import assurer_etudes_a_jour
+        assurer_etudes_a_jour(devis)  # lot 69 — jamais une étude périmée chez le client
         try:
             from ..quote_engine import clean_pdf_options, generate_premium_devis_pdf
             from ..utils.pdf import download_pdf
@@ -322,6 +324,8 @@ class DevisPdfActionsMixin:
                 )},
                 status=status.HTTP_409_CONFLICT,
             )
+        from ..domain.etudes_revision import assurer_etudes_a_jour
+        assurer_etudes_a_jour(devis)  # lot 69 — le fichier est re-rendu si l'étude a bougé
         try:
             from ..utils.pdf import download_pdf
             # PVFRESH — ce bouton livrait les octets du DERNIER rendu, quelle

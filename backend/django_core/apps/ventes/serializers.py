@@ -792,6 +792,13 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
         from .domain.ville_production import alerte_ville_production
         return alerte_ville_production(obj)
 
+    # Lot 69 — INTERNE : cette révision montre encore l'étude de la version précédente.
+    etude_en_recalcul = serializers.SerializerMethodField()
+
+    def get_etude_en_recalcul(self, obj) -> str:
+        from .domain.etudes_revision import phrase_recalcul
+        return phrase_recalcul(obj)
+
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_superseded_by_ref(self, obj):
         return obj.superseded_by.reference if obj.superseded_by_id else None
@@ -1168,6 +1175,7 @@ class DevisListeSerializer(DevisSerializer):
     lignes = None
     ecart_inclinaison_revision = None  # R28-2 : écran d'édition seulement, aucune requête par ligne
     alerte_ville_production = None  # Lot 69 : idem
+    etude_en_recalcul = None  # Lot 69 : idem
     etude_resume = serializers.SerializerMethodField()
     a_plan_toiture = serializers.SerializerMethodField()
     detail_partiel = serializers.SerializerMethodField()

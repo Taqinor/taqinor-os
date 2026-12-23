@@ -8,15 +8,19 @@ construction — ``jour_reference`` (date du devis), le lead ou le calepinage
 peuvent avoir changé depuis —, donc jamais ré-estampillés.
 
 Même file que l'écrêtage (``domain/ecretage_onduleur``) : un marqueur de cache
-et une tâche ``apps/ventes/tasks``. Le marqueur vaut « recalcul en cours » ; il
-n'est effacé que par un calcul abouti, si bien qu'un ENVOI de la V+1 qui le
-trouve encore là termine l'étude avant de la figer.
+et une tâche ``apps/ventes/tasks``. Le job n'est qu'une AVANCE et le marqueur
+qu'un affichage : la vérité est l'EMPREINTE. À chaque rendu client d'un
+brouillon (:func:`assurer_etudes_a_jour`) et à l'envoi
+(:func:`terminer_avant_envoi`), un bloc dont l'empreinte rangée n'est plus celle
+des entrées est recalculé dans la requête, et RETIRÉ si le calcul échoue : les
+chiffres de la V1 ne partent jamais sous la référence de la V+1.
 
 Aucun statut, aucune ligne, aucun total écrit (règle #4)."""
 import copy
 import logging
 
 from apps.ventes.domain.etudes import CLE_ETUDE_HORAIRE_SANS
+from core.conflit_etat import ConflitEtat
 
 logger = logging.getLogger('apps.ventes.services')
 
@@ -31,6 +35,15 @@ _FORCER, _VERIFIER = 'forcer', 'verifier'
 
 NOTE_ECHEC = ("Le recalcul de l'étude de cette version n'a pas abouti. "
               "Enregistrez le devis pour le relancer.")
+NOTE_RETIREE = ("L'étude de ce devis n'était plus à jour et son recalcul n'a pas abouti : "
+                "elle a été retirée du devis. Enregistrez le devis pour la relancer.")
+NOTE_INCALCULABLE = ("L'étude de ce devis ne peut plus être calculée avec les informations "
+                     "actuelles : elle a été retirée du devis. Vérifiez la consommation du "
+                     "client et les panneaux du devis.")
+PHRASE_RECALCUL = ('Étude en cours de recalcul : les chiffres affichés sont ceux de la '
+                   'version précédente')
+MSG_MODIFIE = ("Le devis vient d'être modifié pendant le calcul de son étude. "
+               "Réessayez dans un instant.")
 
 
 def _cle(devis_id):
@@ -81,23 +94,165 @@ def mettre_en_file(devis, *, forcer):
         _dire_l_echec(devis)
 
 
-def _dire_l_echec(devis):
+def _dire_l_echec(devis, note=NOTE_ECHEC):
     from apps.ventes import activity
     try:
-        activity.log_devis_note(devis, None, NOTE_ECHEC)
+        activity.log_devis_note(devis, None, note)
     except Exception:  # noqa: BLE001 — l'échec est déjà journalisé (D-ENF22-BLE001)
         logger.exception('R6-N1 : note du recalcul non posée sur %s', devis.reference)
 
 
+def _mode(devis):
+    return (devis.mode_installation or '').strip().lower()
+
+
+def etudes_perimees(devis):
+    """Les blocs résidentiels RANGÉS dont l'empreinte n'est plus celle des
+    entrées d'aujourd'hui (mêmes contrôles que les rafraîchisseurs) ; un bloc
+    absent n'affiche aucun chiffre et n'est pas listé. Au doute : périmé."""
+    from apps.ventes.domain import etudes
+    from apps.ventes.domain.entrees import empreinte_entrees
+    from apps.ventes.profils_comparatifs import _empreinte_profils
+    params = devis.etude_params or {}
+    presents = [cle for cle in CLES_REPRISES if params.get(cle)]
+    if not presents or _mode(devis) != 'residentiel':
+        return []
+
+    def _horaire(cle, rang):
+        return etudes._bloc_horaire_deja_a_jour(
+            devis, etudes.puissances_etude_horaire(devis)[rang], cle=cle)
+
+    def _estampille(cle, empreinte):
+        return bool(empreinte) and params[cle].get('_empreinte') == empreinte
+
+    def _dimensionnement():
+        entrees = etudes.entrees_dimensionnement_du_devis(devis)
+        if entrees is None or not entrees['conso_kwh_mensuelles']:
+            return False
+        return _estampille('dimensionnement', empreinte_entrees(entrees))
+
+    controles = {
+        'etude_horaire': lambda: _horaire('etude_horaire', 0),
+        CLE_ETUDE_HORAIRE_SANS: lambda: _horaire(CLE_ETUDE_HORAIRE_SANS, 1),
+        'dimensionnement': _dimensionnement,
+        'profils_comparatifs': lambda: _estampille('profils_comparatifs', _empreinte_profils(devis)),
+    }
+
+    def _a_jour(cle):
+        try:
+            return controles[cle]()
+        except Exception:  # noqa: BLE001 — au doute, périmé (D-ENF22-BLE001)
+            logger.warning('fraîcheur de %s illisible sur %s', cle, devis.reference, exc_info=True)
+            return False
+    return [cle for cle in presents if not _a_jour(cle)]
+
+
+def phrase_recalcul(devis):
+    """La phrase du bandeau quand la V+1 brouillon montre ENCORE un bloc périmé
+    de la version précédente ; ``''`` sinon. Lue par empreinte, jamais au cache."""
+    from apps.ventes.models import Devis
+    if devis.statut != Devis.Statut.BROUILLON or not devis.version_parent_id:
+        return ''
+    perimees = etudes_perimees(devis)
+    if not perimees:
+        return ''
+    precedente = Devis.objects.filter(
+        company_id=devis.company_id, superseded_by_id=devis.pk).order_by('-version').first()
+    hier = (precedente.etude_params if precedente else None) or {}
+    return PHRASE_RECALCUL if any(devis.etude_params[cle] == hier.get(cle) for cle in perimees) else ''
+
+
+def _recalcul_a_faire(devis):
+    """``None`` quand rien n'est à refaire, sinon le ``force`` du recalcul. Une
+    révision née SANS étude (C&I, pompage, V1 sans bloc horaire) attend le job :
+    son étude est calculée ici s'il n'est pas passé."""
+    from apps.ventes.domain.entrees import empreinte_entrees_du_devis
+    params, mode = devis.etude_params or {}, _mode(devis)
+    if etudes_perimees(devis):
+        return False
+    if not devis.version_parent_id:
+        return None
+    if mode in ('commercial', 'industriel'):
+        return None if params.get('etude_ci') else True
+    if mode == 'residentiel':
+        # Sans consommation exploitable, aucune étude n'est possible : rien à refaire.
+        return None if params.get('etude_horaire') or not empreinte_entrees_du_devis(devis) else False
+    return False if mode == 'agricole' else None
+
+
+def _recalculer(devis, forcer):
+    """Recalcule en mémoire, sur CETTE instance. Rend ``(en_echec, retirees)`` :
+    les blocs périmés que le moteur n'a pas pu refaire (un rafraîchisseur avale
+    son erreur et LAISSE l'ancien bloc), et les études retirées parce qu'elles
+    ne sont plus calculables."""
+    from apps.ventes.domain import etudes
+    from apps.ventes.domain.etude_schema import calcul_en_memoire
+    avant, perimees = copy.deepcopy(devis.etude_params or {}), etudes_perimees(devis)
+    with calcul_en_memoire(devis):
+        rendu = etudes.rafraichir_etudes_du_devis(devis, force=forcer, en_memoire=True)
+    apres = devis.etude_params or {}
+    en_echec = [cle for cle in perimees if cle in apres and apres[cle] == avant[cle]
+                and rendu.get('etude_horaire' if cle == CLE_ETUDE_HORAIRE_SANS else cle) is None]
+    retirees = [cle for cle in ('etude_horaire', 'dimensionnement')
+                if avant.get(cle) and not apres.get(cle)]
+    return en_echec, retirees
+
+
+def _recalculer_ou_retirer(devis, forcer):
+    """Comme :func:`_recalculer`, mais un bloc périmé non refait est RETIRÉ de
+    l'instance. Rend la note d'historique à poser, ou ``None``."""
+    from apps.ventes.domain import etude_schema as schema
+    avant = copy.deepcopy(devis.etude_params or {})
+    try:
+        en_echec, retirees = _recalculer(devis, forcer)
+    except Exception:  # noqa: BLE001 — l'étude périmée est retirée, jamais servie (D-ENF22-BLE001)
+        logger.exception('études de %s non recalculées avant le document client', devis.reference)
+        schema.rendre_en_memoire(devis, avant)
+        en_echec, retirees = etudes_perimees(devis), []
+    if en_echec:
+        logger.error('études périmées retirées de %s : %s', devis.reference, ', '.join(en_echec))
+        for cle in en_echec:
+            schema.appliquer(devis, proprietaire=schema.SCHEMA[cle]['proprietaire'], **{cle: None})
+        return NOTE_RETIREE
+    return NOTE_INCALCULABLE if retirees else None
+
+
 def terminer_avant_envoi(devis):
-    """La V+1 part chez le client avant la fin du job : ses études sont
-    terminées ICI, encore brouillon, sinon le document figerait celles de la
-    V1. Sans marqueur : rien. Le job, lui, ne touche plus un devis envoyé."""
-    marqueur = _marqueur(devis.pk)
-    if marqueur is None:
+    """Le devis part chez le client, encore brouillon : une étude dont
+    l'empreinte ne concorde plus est refaite ICI, ou retirée. Ni le marqueur ni
+    le job ne sont consultés."""
+    from apps.ventes.domain.etude_schema import ranger_bloc
+    from apps.ventes.domain.etudes import suivre_la_composition
+    from apps.ventes.models import Devis
+    if devis.statut != Devis.Statut.BROUILLON:
         return
-    from apps.ventes.domain.etudes import rafraichir_etudes_du_devis
-    rafraichir_etudes_du_devis(devis, force=marqueur == _FORCER)
+    forcer = _recalcul_a_faire(devis)
+    if forcer is None:
+        return
+    note = _recalculer_ou_retirer(devis, forcer)
+    ranger_bloc(devis, devis.etude_params)
+    suivre_la_composition(devis)
+    if note:
+        _dire_l_echec(devis, note)
+
+
+def assurer_etudes_a_jour(devis):
+    """À appeler AVANT tout rendu client d'un brouillon (PDF partagé,
+    ``/proposal``, PDF généré, aperçu de la page publique) : le document relit
+    le devis en base, l'étude y est donc rangée à jour, ou retirée. Rien sur un
+    devis engagé. Lève ``ConflitEtat`` (409) si le devis bouge à chaque essai."""
+    from apps.ventes.models import Devis
+    if devis is None or devis.statut != Devis.Statut.BROUILLON or not devis.is_active:
+        return
+    forcer = _recalcul_a_faire(devis)
+    if forcer is None:
+        return
+    for _essai in range(ESSAIS):
+        if _calculer_puis_ranger(devis.pk, devis.company_id, forcer, document=True) != 'change':
+            devis.refresh_from_db(fields=[
+                'etude_params', 'regles_calcul', 'electrical_design', 'electrical_design_hash'])
+            return
+    raise ConflitEtat(MSG_MODIFIE, code='etude_en_recalcul')
 
 
 def _brouillon(devis_id, company_id, *, verrou=False):
@@ -108,28 +263,28 @@ def _brouillon(devis_id, company_id, *, verrou=False):
     return (qs.select_for_update(of=('self',)) if verrou else qs).first()
 
 
-def _calculer_puis_ranger(devis_id, company_id, forcer):
+def _calculer_puis_ranger(devis_id, company_id, forcer, *, document=False):
     """Calcule SANS verrou ni écriture, puis range sous verrou si le devis n'a
     pas bougé (jeton d'édition et étude). Rend ``'range'``, ``'sans_objet'``
     (envoyé, remplacé, supprimé) ou ``'change'``. Le jeton d'édition n'avance
-    pas : l'écran ouvert sur la V+1 enregistre sans refus."""
+    pas : l'écran ouvert sur la V+1 enregistre sans refus. Moteur en échec :
+    le job lève (le bloc reste, l'écran le dit périmé) ; ``document`` le retire."""
     from django.db import transaction
 
     from apps.ventes.domain import etudes
-    from apps.ventes.domain.etude_schema import calcul_en_memoire, ranger_bloc
+    from apps.ventes.domain.etude_schema import ranger_bloc
 
     devis = _brouillon(devis_id, company_id)
     if devis is None:
         return 'sans_objet'
     jeton, avant = devis.updated_at, copy.deepcopy(devis.etude_params)
-    with calcul_en_memoire(devis):
-        rendu = etudes.rafraichir_etudes_du_devis(devis, force=forcer, en_memoire=True)
-    # Un rafraîchisseur avale son erreur et rend ``None`` en LAISSANT l'ancien
-    # bloc ; une étude devenue incalculable, elle, est retirée.
-    en_echec = [cle for cle in ('etude_horaire', 'dimensionnement', 'profils_comparatifs')
-                if rendu.get(cle) is None and cle in (devis.etude_params or {})]
-    if en_echec:
-        raise RuntimeError('études non recalculées : %s' % ', '.join(en_echec))
+    if document:
+        note = _recalculer_ou_retirer(devis, forcer)
+    else:
+        en_echec, retirees = _recalculer(devis, forcer)
+        if en_echec:
+            raise RuntimeError('études non recalculées : %s' % ', '.join(en_echec))
+        note = NOTE_INCALCULABLE if retirees else None
     with transaction.atomic():
         verrou = _brouillon(devis_id, company_id, verrou=True)
         if verrou is None:
@@ -138,6 +293,8 @@ def _calculer_puis_ranger(devis_id, company_id, forcer):
             return 'change'
         if devis.etude_params != avant:
             ranger_bloc(verrou, devis.etude_params)
+    if note:
+        _dire_l_echec(devis, note)
     # La conception électrique lit les LIGNES : sous son propre verrou, sur le
     # devis relu, elle ne peut pas décrire une composition d'avant.
     with transaction.atomic():
@@ -149,7 +306,7 @@ def _calculer_puis_ranger(devis_id, company_id, forcer):
 
 def executer(devis_id, company_id, forcer):
     """Corps du job. Un échec ne défait pas la révision : il est journalisé et
-    dit dans l'historique ; le marqueur reste, un envoi refera le calcul."""
+    dit dans l'historique ; un rendu client ou un envoi refera le calcul."""
     from django.core.cache import cache
     try:
         for _essai in range(ESSAIS):

@@ -4,7 +4,7 @@
 //
 // Run : npx vitest run src/pages/ventes/generator/BandeauConception.test.jsx
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 import { documentContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
@@ -211,12 +211,21 @@ describe('R28-2 — écart d’inclinaison d’une version révisée', () => {
   const PHRASE = 'Production de cette version calculée à 20° (inclinaison supposée, règle en vigueur depuis le '
     + '3 décembre 2026) ; le devis DEV-X garde son calcul d’origine à 30° (inclinaison supposée avant le '
     + '3 décembre 2026) : à matériel égal, la production diffère pour cette raison.'
-  const rendreV2 = (ecart) => render(<MemoryRouter><BandeauxEdition
+  const rendreV2 = (ecart, plus = {}) => render(<MemoryRouter><BandeauxEdition
     editDevis={{ id: 77, reference: 'DEV-Y', statut: 'brouillon', lead: null, lignes: [],
-      ecart_inclinaison_revision: ecart }}
+      ecart_inclinaison_revision: ecart, ...plus }}
     conflitVerrou={null} setConflitVerrou={vi.fn()} forcerSansJetonRef={{ current: false }} handleSubmit={vi.fn()}
     brouillonProposable={false} restored={null} handleRestoreDraft={vi.fn()} discard={vi.fn()} savedAt={null}
     refsLoading={false} loadFailed={[]} saleWarnings={[]} clear={vi.fn()} setRechargeEdit={vi.fn()} /></MemoryRouter>)
+
+  it('lot 69 — étude encore celle de la version précédente : la phrase servie, sinon rien', () => {
+    const phrase = 'Étude en cours de recalcul : les chiffres affichés sont ceux de la version précédente'
+    rendreV2('', { etude_en_recalcul: phrase })
+    expect(screen.getByTestId('devis-etude-en-recalcul').textContent).toBe(phrase)
+    cleanup()
+    rendreV2('', { etude_en_recalcul: '' })
+    expect(screen.queryByTestId('devis-etude-en-recalcul')).toBeNull()
+  })
 
   it('phrase servie : affichée telle quelle', () => {
     rendreV2(PHRASE)

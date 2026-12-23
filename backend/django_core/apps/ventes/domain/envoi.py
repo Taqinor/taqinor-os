@@ -610,7 +610,7 @@ def geler_document_engage(devis, user, *, statut=None, acceptation=False):
     # Fondateur 02/12/2026 — la batterie du schéma est celle du devis : tant
     # qu'il est encore un brouillon, l'étude rangée reprend la batterie des
     # lignes (un envoi ne réenregistre aucune ligne). Ne lève jamais.
-    # Lot 69 (reviser-rapide) — une V+1 envoyée avant la fin de son recalcul.
+    # Lot 69 (reviser-rapide) — une étude périmée est refaite ou retirée avant le gel.
     from apps.ventes.domain.etudes_revision import terminer_avant_envoi
     terminer_avant_envoi(devis)
     ranger_etude_avant_envoi(devis)

@@ -236,6 +236,10 @@ def task_generate_devis_pdf(self, devis_id, pdf_options=None, demande=None):
     """
     try:
         from django.conf import settings
+        # Lot 69 — l'étude d'un brouillon est à jour (ou retirée) avant le rendu.
+        from .domain.etudes_revision import assurer_etudes_a_jour
+        from .models import Devis
+        assurer_etudes_a_jour(Devis.objects.filter(pk=devis_id).first())
         # ERR35 — idempotence sous acks_late + retry. La même tâche (mêmes
         # pdf_options) peut être ré-exécutée si le worker crashe APRÈS l'upload
         # MinIO mais AVANT l'ack ; on consigne la signature de contenu
