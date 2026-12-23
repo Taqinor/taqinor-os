@@ -18,6 +18,7 @@ from html import escape
 from . import (energie_kwh_fr, nombre_tel_que_servi, note_de_periode,
                pourcentage_fr)
 from ..documents.libelles_document import libelle, non_calcule
+from .champs_lisibles import motif_pour_le_client
 from .production import _mois_libelle
 from .synthese import pourcentage
 
@@ -112,7 +113,7 @@ def _table(entetes, lignes):
 
 
 def _motif(texte):
-    return '<p class="motif">%s</p>' % escape(str(texte))
+    return '<p class="motif">%s</p>' % escape(motif_pour_le_client(texte))
 
 
 def _bloc_autoconsommation(bloc, langue='fr'):

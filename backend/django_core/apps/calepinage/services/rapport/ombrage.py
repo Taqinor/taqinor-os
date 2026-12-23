@@ -43,7 +43,7 @@ from html import escape
 
 from . import nombre_tel_que_servi
 from ..documents.libelles_document import libelle
-from .champs_lisibles import motif_lisible
+from .champs_lisibles import motif_lisible, motif_pour_le_client
 
 __all__ = ['CSS_SECTION', 'html_de_section']
 
@@ -70,8 +70,8 @@ def _ligne_orientation(ligne_ombrage, production_par_pan, langue='fr'):
     prod = production_par_pan.get(pan) or {}
     tof, tsrf = prod.get('tof'), prod.get('tsrf')
     acces = ligne_ombrage.get('acces_solaire_moyen_pct')
-    motif = motif_lisible(
-        str(ligne_ombrage.get('motif_omission') or '').strip())
+    motif = motif_pour_le_client(motif_lisible(
+        str(ligne_ombrage.get('motif_omission') or '').strip()))
     cellule_tof = (nombre_tel_que_servi(tof, langue)
                    if tof is not None else '—')
     cellule_tsrf = (nombre_tel_que_servi(tsrf, langue)

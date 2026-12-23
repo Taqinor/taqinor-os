@@ -542,9 +542,11 @@ def _section_generique(contexte):
                              langue)
              for chemin in section.get('entrees_exigees') or ()]
     if not blocs:
-        from .champs_lisibles import motif_lisible
-        avertissements = [texte_aux_nombres_lisibles(motif_lisible(str(a)))
-                          for a in resultat.get('avertissements') or () if str(a).strip()]
+        from .champs_lisibles import avertissement_pour_le_client, motif_lisible
+        avertissements = [avertissement_pour_le_client(
+            texte_aux_nombres_lisibles(motif_lisible(str(a))))
+            for a in resultat.get('avertissements') or () if str(a).strip()]
+        avertissements = [a for a in avertissements if a]
         if avertissements:
             blocs.append('<ul>%s</ul>' % ''.join(
                 '<li>%s</li>' % escape(a) for a in avertissements))
@@ -552,6 +554,10 @@ def _section_generique(contexte):
 
 
 # ── L'assemblage ────────────────────────────────────────────────────────────
+
+#: R92-08 — la garde du rapport client ne porte aucun numéro interne.
+MASQUES_DE_GARDE = ('empreinte', 'version_moteur')
+
 
 def _codes_retenus(sections, declarees):
     if sections is None:
@@ -788,9 +794,12 @@ def _html_section(rapport, section):
             from .electrique import html_motif_schema
 
             corps += html_motif_schema(rapport.get('motif_schema'))
+    from .champs_lisibles import sans_jargon_interne
+
     return ('<section class="section-rapport" data-section="%s"><h2>%s</h2>'
             '%s</section>' % (escape(section['code'], quote=True),
-                              escape(section['titre']), corps))
+                              escape(section['titre']),
+                              sans_jargon_interne(corps)))
 
 
 def html_de_rapport(rapport):
@@ -806,7 +815,8 @@ def html_de_rapport(rapport):
         if section['code'] == 'garde':
             corps.append(page_de_garde_html(
                 rapport['identite'], rapport['site'], rapport['provenance'],
-                rapport['styles'], libelles=libelles_de_garde(langue)))
+                rapport['styles'], libelles=libelles_de_garde(langue),
+                masques=MASQUES_DE_GARDE))
         else:
             corps.append(_html_section(rapport, section))
             feuilles.append(feuille_de_section(section['code']))

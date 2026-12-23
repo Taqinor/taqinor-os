@@ -440,7 +440,8 @@ def _texte(valeur):
     return str(valeur).strip()
 
 
-def page_de_garde_html(identite, site, provenance, styles, *, libelles=None):
+def page_de_garde_html(identite, site, provenance, styles, *, libelles=None,
+                       masques=()):
     """La page de garde : UN ``<h1>``, puis une table identité / empreinte.
 
     Args:
@@ -452,6 +453,7 @@ def page_de_garde_html(identite, site, provenance, styles, *, libelles=None):
             imprimée COURTE (``planche.hash_court``, la graphie des planches).
         styles: la marque (``styles_de_societe``) — nom affiché et logo.
         libelles: la table de libellés d'une autre langue (CALX296).
+        masques: les champs de ``CHAMPS_GARDE`` que la pièce n'imprime pas.
 
     La garde se termine par un saut de page : le corps de la pièce commence
     toujours sur la page suivante.
@@ -477,6 +479,8 @@ def page_de_garde_html(identite, site, provenance, styles, *, libelles=None):
     }
     lignes = []
     for champ in CHAMPS_GARDE:
+        if champ in masques:
+            continue
         libelle = escape(textes[champ])
         valeur = valeurs[champ]
         if valeur:

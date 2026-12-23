@@ -1522,6 +1522,10 @@ class MiseEnPageTest(unittest.TestCase):
         self.assertIn('production mois par mois', html)  # ACAL1716 — plus la clé brute
         self.assertNotIn('production.mensuel[]', html)
 
+    def test_r92_08_la_garde_ne_porte_aucun_numero_interne(self):
+        for interne in ('abababababab', 'Empreinte d', 'Version du moteur'):
+            self.assertNotIn(interne, self.html)
+
     def test_le_pied_porte_le_devis_lie_sinon_le_projet_et_la_date(self):
         pied = re.search(r'<div class="gabarit-pied">.*?</div></div>',
                          self.html).group(0)
@@ -1817,7 +1821,7 @@ class RenduReelTest(unittest.TestCase):
             document.close()
         self.assertIsNone(MOTS_DE_MONTANT.search(texte),
                           MOTS_DE_MONTANT.search(texte))
-        self.assertIn('abababababab', texte)
+        self.assertNotIn('abababababab', texte)  # R92-08
 
 
 PDF = b'%PDF-1.7 rapport simule'
