@@ -5257,7 +5257,8 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                           {va.prixParKwcTtc !== null && (
                             <p class="mt-1 text-xs text-lune-faint">
                               <span data-i18n data-fr="soit" data-en="i.e." data-ar="أي">soit</span>{' '}
-                              <span dir="ltr">{formatMAD(va.prixParKwcTtc)}/kWc</span>
+                              <span dir="ltr">{formatMAD(va.prixParKwcTtc)}</span>{' '}
+                              <span data-i18n data-fr="par kWc installé" data-en="per installed kWp" data-ar="لكل kWc مركّب">par kWc installé</span>
                             </p>
                           )}
 

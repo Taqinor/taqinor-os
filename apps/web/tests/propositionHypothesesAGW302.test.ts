@@ -86,11 +86,12 @@ describe('AGW302 — les 4 valeurs réelles d\'inst_type', () => {
   });
 
   it.each([
-    ['residentiel', 'Résidentielle', 'Résidentiel (simulateur)'],
+    ['residentiel', 'Résidentielle', 'Résidentielle'],
   ])('« %s / %s » : bon libellé, distributeur « SRM », plus d\'ONEE', (mode, instType, attendu) => {
     const items = proposalAssumptions(proposal(mode, instType));
     expect(typeLigne(items)?.value).toContain(attendu);
     const txt = tout(items);
+    expect(txt).not.toContain('simulateur'); // P97-18 — un mot d'équipe
     expect(txt).toContain('SRM');
     expect(txt).not.toContain('ONEE');
     expect(txt).toContain('82-21');

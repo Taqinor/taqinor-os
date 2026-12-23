@@ -1809,34 +1809,34 @@ export function conceptionPourLigne(
 
 /**
  * Libellé d'une chaîne, dans la langue active. C'est le SEUL des trois qui a
- * besoin de mots (« modules ») — un repère, un calibre, une section et une
+ * besoin de mots (« panneaux ») — un repère, un calibre, une section et une
  * longueur s'écrivent pareil dans les trois langues. Chaque morceau est OMIS
- * quand la valeur manque : « MPPT 1 » ne devient jamais « MPPT — ».
+ * quand la valeur manque : « entrée onduleur 1 » ne devient jamais « entrée onduleur — ».
  */
-const CHAINE_MOTS: Record<PropLang, { modules: string; pan: string }> = {
-  fr: { modules: 'modules', pan: 'pan' },
-  en: { modules: 'modules', pan: 'roof section' },
-  ar: { modules: 'لوحاً', pan: 'جهة' },
+const CHAINE_MOTS: Record<PropLang, { modules: string; entree: string; pan: string }> = {
+  fr: { modules: 'panneaux', entree: 'entrée onduleur', pan: 'zone' },
+  en: { modules: 'panels', entree: 'inverter input', pan: 'area' },
+  ar: { modules: 'لوحاً', entree: 'مدخل العاكس', pan: 'جهة' },
 };
 
 export function chaineLabel(c: ConceptionChaine, lang: PropLang = 'fr'): string {
   const mots = CHAINE_MOTS[lang] || CHAINE_MOTS.fr;
   const parts: string[] = [];
   if (c.nb_modules !== undefined) parts.push(`${formatNumber(c.nb_modules)} ${mots.modules}`);
-  if (c.mppt !== undefined) parts.push(`MPPT ${formatNumber(c.mppt)}`);
+  if (c.mppt !== undefined) parts.push(`${mots.entree} ${formatNumber(c.mppt)}`);
   if (c.pan !== undefined) parts.push(`${mots.pan} ${formatNumber(c.pan)}`);
   return parts.join(' · ');
 }
 
 /**
- * Libellé d'un organe de protection : repère, désignation et calibre tels que
+ * Libellé d'un organe de protection : désignation, calibre puis repère tels que
  * le moteur électrique les a posés — donc tels qu'ils sont écrits dans le
  * coffret et sur le schéma, ce que le client peut aller vérifier. Neutre en
  * langue (un repère et un calibre ne se traduisent pas). La QUANTITÉ n'est PAS
  * dans ce libellé : la page l'affiche à part, comme sur les lignes de devis.
  */
 export function protectionLabel(o: ConceptionProtection): string {
-  return [o.repere, o.designation, o.calibre].filter((v) => !!v).join(' · ');
+  return [o.designation, o.calibre, o.repere].filter((v) => !!v).join(' · ');
 }
 
 /**
@@ -3901,7 +3901,7 @@ export function proposalAssumptions(p: ProposalResponse): AssumptionItem[] {
         ar: 'استهلاك ذاتي تجاري (دراسة معدل التغطية)',
         en: 'Commercial self-consumption (coverage-rate study)',
       },
-      residentiel: { fr: 'Résidentiel (simulateur)', ar: 'سكني (المحاكي)', en: 'Residential (simulator)' },
+      residentiel: { fr: 'Résidentielle', ar: 'سكني', en: 'Residential' },
     };
     const t = TYPES[mode];
     items.push({ label: 'Type d\'installation', labelAr: 'نوع التركيب', labelEn: 'Installation type', value: t.fr, valueAr: t.ar, valueEn: t.en });
