@@ -1075,8 +1075,8 @@ def resoudre_materiel(company, entree, *, calepinage=None):
     D-ACAL-10 / ACAL56 / ACAL2013 — par rôle : la désignation EXPLICITE de
     l'entrée (``<rôle>_produit``) d'abord ; sinon le matériel de la CONCEPTION
     courante (provenance ``'moteur'``, ``equipements.materiel_de_la_conception`` :
-    le devis lié n'est lu que pour l'onduleur, et si elle n'en donne pas, R92-12) ; sinon le module POSÉ ; sinon le rôle est ABSENT
-    et le message nomme le geste. L'optimiseur n'est jamais réclamé.
+    le devis lié n'est lu que pour l'onduleur, et si elle n'en donne pas, R92-12) ; sinon le
+    module POSÉ ; sinon rôle ABSENT, le message nomme le geste. L'optimiseur n'est pas réclamé.
 
     Lecture cross-app par SÉLECTEUR (``apps.stock.selectors``) uniquement :
     ``get_produit_scoped`` (donc jamais un produit d'une autre société) puis
