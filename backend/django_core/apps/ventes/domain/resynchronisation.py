@@ -1652,12 +1652,15 @@ def brouillon_production_a_reprendre(devis):
     (aucune ligne à changer) mais pas sa production : des modules posés passés hors chaîne ne
     changent pas l'empreinte imprimée, et ``selectors_calepinage.devis_a_jour`` (LE ``a_jour`` des
     écrans) dit faux. La resynchronisation refait alors ses études au lieu de répondre « rien à
-    changer ». Un devis envoyé, accepté ou signé : jamais (le client a reçu ses chiffres). Lecture seule."""
+    changer ». Un devis envoyé, accepté ou signé : jamais (le client a reçu ses chiffres). P94-01 : un devis
+    qui ne chiffre volontairement qu'une partie des surfaces n'a pas la production du calepinage entier : rien
+    à reprendre. Lecture seule."""
     from apps.ventes.models import Devis
-    from apps.ventes.selectors_calepinage import calepinage_du_devis
+    from apps.ventes.selectors_calepinage import calepinage_du_devis, surfaces_chiffrees_du_devis
 
     if (getattr(devis, 'pk', None) is None or devis.statut != Devis.Statut.BROUILLON
-            or getattr(devis, 'date_envoi', None) is not None):
+            or getattr(devis, 'date_envoi', None) is not None
+            or surfaces_chiffrees_du_devis(devis) is not None):
         return False
     lie = calepinage_du_devis(devis)
     return bool(lie) and lie.get('a_jour') is False

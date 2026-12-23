@@ -76,10 +76,14 @@ export function planDessus(document, moteur = null) {
   return { pans, modules, motifs, sansModules: !moteur, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
 }
 
-/** Le nombre de panneaux POSÉS dans le document enregistré (centres des modules), ou `null`. */
+/** Le nombre de panneaux POSÉS dans le document enregistré, ou `null` : les pans du toit (centres des modules) ET les surfaces de
+    pose (champ au sol, ombrière, façade : `engine.modules`), comme le serveur (`geometrie.pans_du_document`). P94-01 : 5 panneaux
+    montrés au client pour 33 posés, et la production tue (le compte de la simulation n'était jamais celui-là). */
 export function panneauxDuDocument(document) {
   const zones = Array.isArray(document?.zones) ? document.zones : []
+  const surfaces = Array.isArray(document?.poseSurfaces) ? document.poseSurfaces : []
   const n = zones.reduce((t, z) => t + (Array.isArray(z?.geometry?.panels) ? z.geometry.panels.length : 0), 0)
+    + surfaces.reduce((t, s) => t + (Number(s?.engine?.modules) > 0 ? Math.trunc(Number(s.engine.modules)) : 0), 0)
   return n > 0 ? n : null
 }
 

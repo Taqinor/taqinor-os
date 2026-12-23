@@ -219,6 +219,48 @@ class CalepinageDuDevisServiTest(TestCase):
         self.assertIs(servi['a_jour'], False)
         self.assertEqual(servi['ecart'], selectors_calepinage.ECART_PRODUCTION)
 
+    # P94-01 — « Devis à jour » à côté de 33 panneaux posés (5 au toit, 28 au sol) et d'un devis de 28 panneaux.
+    TOIT_ET_SOL = {'zones': [{'id': 'z1', 'label': 'Pan', 'geometry': {'count': 5}}],
+                   'poseSurfaces': [{'id': 's1', 'kind': 'sol', 'label': 'Champ au sol', 'moduleWc': 710,
+                                     'engine': {'modules': 28}}]}
+
+    def _devis_partiel(self, selection, statut='brouillon'):
+        from apps.calepinage.selectors import empreinte_de_la_selection
+
+        devis = self._devis(roof_layout={**self.TOIT_ET_SOL, 'choixConception': {'surfacesChiffrees': selection}})
+        calepinage = self._calepinage(devis, roof_layout=self.TOIT_ET_SOL)
+        devis.layout_hash, devis.statut = empreinte_de_la_selection(calepinage, selection), statut
+        devis.save(update_fields=['layout_hash', 'statut'])
+        return devis
+
+    def test_p9401_brouillon_d_une_partie_des_panneaux_n_est_pas_dit_a_jour(self):
+        from apps.ventes.domain.resynchronisation import brouillon_production_a_reprendre
+
+        partiel = self._devis_partiel(['s1'])
+        servi = self._servi(partiel)
+        self.assertEqual([servi['a_jour'], servi['ecart']],
+                         [False, 'Ce devis chiffre 28 des 33 panneaux posés dans le calepinage.'])
+        self.assertIs(brouillon_production_a_reprendre(partiel), False)  # choix du commercial : rien à reprendre
+        self.assertIs(self._servi(self._devis_partiel(['z1', 's1']))['a_jour'], True)
+        self.assertIs(self._servi(self._devis_partiel(['s1'], statut='envoye'))['a_jour'], True)  # envoyé : inchangé
+
+    def test_p9401_brouillon_d_une_autre_production_n_est_pas_dit_a_jour(self):
+        def servi(kwh_devis, statut='brouillon', **resultat):
+            devis = self._devis()
+            devis.statut, devis.etude_params = statut, {'etude_horaire': {'annuel': {'production_kwh': kwh_devis}}}
+            devis.save(update_fields=['statut', 'etude_params'])
+            calepinage = self._calepinage(devis)
+            calepinage.resultat = {'production': {'total': {'p50_kwh': 17275.0, 'complete': True}}, **resultat}
+            calepinage.save(update_fields=['resultat'])
+            lu = self._servi(devis)
+            return [lu['a_jour'], lu['ecart']]
+
+        self.assertEqual(servi(30532.0), [False, selectors_calepinage.ECART_PRODUCTION_DEVIS])
+        self.assertEqual(servi(17275.0), [True, None])
+        self.assertEqual(servi(30532.0, statut='envoye'), [True, None])
+        # Simulation faite sur une autre pose : rien n'est mesuré, le verdict de la pose reste.
+        self.assertEqual(servi(30532.0, empreinte_pose_simulee=EMPREINTE_AUTRE), [True, None])
+
     # Rejeu 23 — devis ENVOYÉ 0162 : la pose corrigée dans l'atelier, la resynchronisation refusée par le contrôle
     # électrique. La page du devis le dit (la pose diffère, pourquoi elle n'a pas été reprise) ; le devis garde ses
     # chiffres. Un brouillon a son bandeau « Resynchroniser » (lot 53) : pas cette phrase. À jour : rien.

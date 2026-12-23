@@ -116,6 +116,17 @@ describe('Montrer au client — repli 2D, avec les seules données servies', () 
     expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/MAD|DH|prix|marge/i)
   })
 
+  it('P94-01 — toit et champ au sol : tous les panneaux posés sont comptés, et la production simulée se montre', async () => {
+    api.layout.mockResolvedValue({ data: { empreinte_document: 'e', roof_layout: {
+      zones: [ZONE], activeAreaId: 'z1', poseSurfaces: [{ id: 's1', kind: 'sol', moduleWc: 710, engine: { modules: 28 } }],
+    } } })
+    api.resultat.mockResolvedValue({ data: { ...RESULTAT, pose: { total_modules: 30, kwc: 21.3 } } })
+    rendre()
+    await waitFor(() => expect(chiffres()).toHaveLength(3))
+    expect(screen.getByTestId('client-tuile-panneaux')).toHaveTextContent('30panneaux')
+    expect(screen.getByTestId('client-tuile-kwh').textContent).toMatch(/^11.480/)
+  })
+
   it('H2 / ACAL2023 — conception non servie (borne haute publiée) : ni production ni couverture devant le client ; restent panneaux et puissance', async () => {
     api.designContext.mockResolvedValue(contexteAvec(null))
     api.resultat.mockResolvedValue({ data: {

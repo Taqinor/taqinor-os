@@ -204,7 +204,7 @@ def calepinage_du_devis(devis, company=None):
         return None
     pose = _conception_a_jour(devis, calepinage)
     pose = _pose_comparee_au_devis(devis, calepinage) if pose is None else pose  # rejeu 24 : ancien devis
-    a_jour = pose if pose is not True else _cablage_a_jour(devis, calepinage)
+    a_jour = pose if pose is not True else _chiffres_a_jour(devis, calepinage)
     return {
         'id': calepinage.pk,
         'titre': calepinage.titre or '',
@@ -289,7 +289,64 @@ def devis_a_jour(devis, calepinage):
     câblage a changé APRÈS le devis ⇒ ``False``. Base absente ou d'une autre source : l'ordre
     n'est pas prouvé, le verdict de la pose reste. Lecture seule : rien n'est écrit."""
     verdict = _conception_a_jour(devis, calepinage)
-    return verdict if verdict is not True else _cablage_a_jour(devis, calepinage)
+    return verdict if verdict is not True else _chiffres_a_jour(devis, calepinage)
+
+
+def _chiffres_a_jour(devis, calepinage):
+    """P94-01 — la pose étant à jour, les CHIFFRES du devis sont-ils ceux du calepinage ? Le câblage (rejeu 16),
+    puis le nombre de panneaux et la production d'un BROUILLON. « Devis à jour » se lisait à côté de 33 panneaux
+    posés et 17 275 kWh pour un devis de 28 panneaux et 30 532 kWh : l'empreinte comparée est celle des seules
+    surfaces que le devis chiffre, et la production n'était comparée que si sa base venait de la pose."""
+    return _cablage_a_jour(devis, calepinage) and _ecart_de_chiffres(devis, calepinage) is None
+
+
+def _ecart_de_chiffres(devis, calepinage):
+    """P94-01 — la phrase de ce qui diffère entre un BROUILLON et son calepinage à pose égale, ``None`` quand tout
+    concorde ou que rien n'est mesurable. Un devis sorti du brouillon garde le verdict d'avant : son client a reçu
+    ses chiffres. Lecture seule, aucune requête."""
+    if getattr(devis, 'statut', None) != 'brouillon':
+        return None
+    from .domain.geometrie import pans_du_document, pans_vendus
+
+    selection = surfaces_chiffrees_du_devis(devis)
+    if selection is not None:
+        pans = pans_vendus(pans_du_document(getattr(calepinage, 'roof_layout', None) or {}))
+        poses = sum(int(p.get('modules') or 0) for p in pans)
+        chiffres = sum(int(p.get('modules') or 0) for p in pans if p.get('cle') in selection)
+        if poses != chiffres:
+            return ECART_PARTIEL % (chiffres, poses)
+    return None if _production_concorde(devis, calepinage) is not False else ECART_PRODUCTION_DEVIS
+
+
+def _production_concorde(devis, calepinage):
+    """P94-01 — la production annuelle de l'étude rangée du devis est-elle le P50 de la simulation rangée du
+    calepinage (tolérance du câblage), quelle que soit la source de sa base ? ``None`` quand l'une des deux n'est pas
+    lisible, ou que la simulation est incomplète ou faite sur une autre pose. Devis à deux options de tailles
+    différentes : l'une des deux suffit (une seule est celle de la pose)."""
+    from apps.ventes.coherence.registre import TOLERANCES
+
+    def nombre(valeur):
+        return float(valeur) if isinstance(valeur, (int, float)) and not isinstance(valeur, bool) and valeur > 0 else None
+
+    def bloc(porteur, cle):
+        lu = porteur.get(cle) if isinstance(porteur, dict) else None
+        return lu if isinstance(lu, dict) else {}
+
+    resultat = getattr(calepinage, 'resultat', None)
+    total = bloc(bloc(resultat, 'production'), 'total')
+    p50 = nombre(total.get('p50_kwh'))
+    if p50 is None or total.get('complete') is False:
+        return None
+    simulee = resultat.get('empreinte_pose_simulee')
+    if simulee and simulee != (getattr(calepinage, 'layout_hash', '') or ''):
+        return None
+    etude = getattr(devis, 'etude_params', None)
+    lues = [nombre(bloc(bloc(etude, cle), 'annuel').get('production_kwh'))
+            for cle in ('etude_horaire', 'etude_horaire_sans')]
+    lues = [kwh for kwh in lues if kwh is not None]
+    if not lues:
+        return None
+    return any(abs(kwh - p50) / p50 <= TOLERANCES['kwc_calepinage_ratio'] for kwh in lues)
 
 
 #: Lot 53 — les phrases du bandeau de l'édition d'un devis qui ne porte plus sa conception.
@@ -309,16 +366,22 @@ ECART_PANNEAUX = "La conception a changé : le calepinage pose %d panneaux, ce d
 ECART_POSE = "La conception a changé : la pose du calepinage n'est plus celle que ce devis chiffre."
 ECART_PRODUCTION = ("La conception a changé : des panneaux posés ont été raccordés ou débranchés, "
                     "la production de ce devis n'est plus celle de la conception.")
+#: P94-01 — la pose est la même, les chiffres non.
+ECART_PARTIEL = "Ce devis chiffre %d des %d panneaux posés dans le calepinage."
+ECART_PRODUCTION_DEVIS = "La production annoncée par ce devis n'est pas celle de la simulation du calepinage."
 
 
 def _ecart_en_mots(devis, calepinage, pose, a_jour):
     """Lot 53 — la phrase qui dit POURQUOI ``a_jour`` est faux, ``None`` quand il ne l'est pas : la pose
     a changé (le nombre de panneaux, quand les deux documents le disent et que le devis chiffre tout le
-    calepinage), sinon le câblage (:func:`_cablage_a_jour`). Lecture seule, aucun nombre inventé."""
+    calepinage), sinon le câblage (:func:`_cablage_a_jour`), sinon les chiffres (P94-01). Lecture seule, aucun nombre inventé."""
     if a_jour is not False:
         return None
     if pose is not False:
-        return ECART_PRODUCTION
+        # Le câblage d'abord (sa phrase dit la cause), puis P94-01 : le nombre de panneaux ou la production.
+        if not _cablage_a_jour(devis, calepinage):
+            return ECART_PRODUCTION
+        return _ecart_de_chiffres(devis, calepinage)
     from apps.ventes.quote_engine.builder import _compte_du_layout
 
     du_devis = _compte_du_layout(getattr(devis, 'roof_layout', None))
