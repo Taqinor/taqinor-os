@@ -305,7 +305,7 @@ def _source_lisible(code):
 
 
 def _pertes_retenues(resultat):
-    """Lot 69 (P95-14) — les pertes que la simulation a RÉELLEMENT comptées,
+    """Lot 69 — les pertes que la simulation a RÉELLEMENT comptées,
     lues dans sa cascade (même forme que ``pertes``) : ni étape omise, ni
     gain, ni perte nulle à la précision imprimée. Rien n'est calculé."""
     from .rapport.champs_lisibles import SOURCES_LISIBLES, libelle_de_poste
@@ -331,7 +331,7 @@ def _pertes_retenues(resultat):
 
 
 def _section_pertes(note):
-    """Lot 69 (P95-14) — les postes déclarés ; sans eux, les pertes retenues
+    """Lot 69 — les postes déclarés ; sans eux, les pertes retenues
     par la simulation ; sans rien, aucun bloc : jamais un tableau vide."""
     titre, pertes = 'Pertes déclarées', note['pertes']
     if not pertes:

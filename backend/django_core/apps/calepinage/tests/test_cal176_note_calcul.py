@@ -209,12 +209,13 @@ class MiseEnPageTest(SimpleTestCase):
         donnees = resultat()
         donnees['pertes'] = []
         etape = {'gain': False, 'motif_omission': '', 'source': 'societe'}
+        # (code, libellé, part en %, ce qui écarte l'étape)
+        etapes = (('salissure', 'Salissure', 2.04, {}), ('iam', 'Incidence', 0.0, {}),
+                  ('bifacial', 'Face arrière', 3.0, {'gain': True}),
+                  ('spectral', 'Correction spectrale', None, {'motif_omission': 'Effet non modélisé.'}))
         donnees['cascade']['etapes'] = [
-            dict(etape, etape='salissure', libelle='Salissure', perte_pct=2.04),
-            dict(etape, etape='iam', libelle='Incidence', perte_pct=0.0),
-            dict(etape, etape='bifacial', libelle='Face arrière', perte_pct=3.0, gain=True),
-            dict(etape, etape='spectral', libelle='Correction spectrale', perte_pct=None,
-                 motif_omission='Effet non modélisé.')]
+            dict(etape, etape=code, libelle=libelle, perte_pct=part, **ecart)
+            for code, libelle, part, ecart in etapes]
         retenues = html(donnees)
         self.assertIn('<h2>Pertes retenues par la simulation</h2><table><tr><th>Poste</th><th>Part</th>'
                       '<th>Source</th></tr><tr><td>Salissure</td><td>2,0', retenues)
