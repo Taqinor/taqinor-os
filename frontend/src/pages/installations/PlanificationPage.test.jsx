@@ -369,6 +369,28 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(prete.firstElementChild).toHaveClass('pl-placer__poignee')
   })
 
+  it('ACHT1404 écart 6 · charge chiffrée comme la maquette (« jours · lun. 21 au … »), plus « N interventions » ; conflit dit en phrase', async () => {
+    const { data } = reponseContrat('installations', 'chantiers_planning_semaine')
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    const ligne = document.querySelector('.pl-charge__ligne')
+    // Le contrat : Équipe Hamza occupée lundi 21 et mercredi 23 (deux jours qui ne se suivent pas).
+    expect(ligne).toHaveTextContent('Équipe Hamza2jours · lun. 21, mer. 23')
+    expect(document.querySelector('.pl-charge')).not.toHaveTextContent(/intervention/)
+    expect(document.querySelector('.pl-charge__double')).toHaveTextContent(/^Lundi en double$/)
+    expect(screen.getByRole('img', { name: 'Équipe Hamza : 2 jours, lundi 21, mercredi 23, lundi en double' })).toBeInTheDocument()
+    expect(screen.getByText('L’Équipe Hamza a deux chantiers le même jour')).toBeInTheDocument()
+    cleanup()
+    // Des jours qui se suivent s'écrivent en plage, comme « lun. 21 au jeu. 24 » de la maquette.
+    const suite = JSON.parse(JSON.stringify(data))
+    suite.equipes[0].jours[1].cartes = [{ ...suite.equipes[0].jours[2].cartes[0], intervention_id: 399 }]
+    suite.charge[0].jours_occupes = 3
+    api.getPlanningSemaine.mockResolvedValue({ data: suite })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(document.querySelector('.pl-charge__ligne')).toHaveTextContent('Équipe Hamza3jours · lun. 21 au mer. 23')
+  })
+
   it('ACHT1404 · déposer une carte « À placer » sur un jour ouvre le dialogue à cette date', async () => {
     renderPage('responsable', droits)
     await screen.findByText('Glissez une carte sur un jour libre de la grille.')

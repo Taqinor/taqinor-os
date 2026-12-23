@@ -1323,13 +1323,13 @@ export function PlanningSemaine() {
         {conflit && (
           <section className="pl-conflit" aria-label="Conflit à régler">
             <span className="pl-conflit__sur"><Alerte />{data.conflits.length === 1 ? `Un conflit ${jourFr(conflit.date)} ${quantieme(conflit.date)}` : `${data.conflits.length} conflits, le premier ${jourFr(conflit.date)} ${quantieme(conflit.date)}`}</span>
-            <p className="pl-conflit__titre">{`${conflit.equipe_nom} : ${EN_LETTRES[conflit.cartes.length] ?? conflit.cartes.length} chantiers le même jour`}</p>
+            <p className="pl-conflit__titre">{`${/^équipe /i.test(conflit.equipe_nom ?? '') ? `L’${conflit.equipe_nom}` : conflit.equipe_nom} a ${EN_LETTRES[conflit.cartes.length] ?? conflit.cartes.length} chantiers le même jour`}</p>
             <p className="pl-conflit__texte">{remede
               ? `Décaler ${clientDe(remede.installation_id) ?? remede.reference} au ${dateLongue(remede.date)} avec ${remede.technicien_nom} : premier créneau libre trouvé.`
               : 'Aucun créneau libre trouvé dans les jours qui suivent : choisissez une date sur la fiche du chantier.'}</p>
             {remede && peutPlanifier && (conflit.cartes ?? []).every(peutModifierCarte) && (
               <button type="button" className="pl-conflit__action" onClick={() => setCible({ ...remede, replanifier: true, client: clientDe(remede.installation_id) ?? remede.reference })}>
-                {`Régler le conflit de ${jourFr(conflit.date)}`}
+                <Coche taille={18} />{`Régler le conflit de ${jourFr(conflit.date)}`}
               </button>
             )}
             {remede && isMobile && <p className="pl-conflit__texte">Lecture seule sur téléphone : la replanification se fait au bureau.</p>}
@@ -1376,12 +1376,21 @@ export function PlanningSemaine() {
             const eq = equipes.find((e) => e.equipe_id === ch.equipe_id && (e.technicien_id ?? null) === (ch.technicien_id ?? null))
             const occupes = new Set((eq?.jours ?? []).filter((j) => j.cartes.length).map((j) => j.date))
             const doubles = new Set(ch.jours_en_double ?? [])
-            const enDouble = [...doubles].map((d) => `${jourFr(d)} ${quantieme(d)}`).join(', ')
+            // ACHT1404 écart 6 — maquette : « 4 jours · lun. 21 au jeu. 24 », « Lundi en double ».
+            // Les jours viennent des cartes déjà servies dans la grille (aucune clé nouvelle) :
+            // une plage si les jours se suivent, sinon la liste ; sans ligne dans la grille, rien.
+            const dates = jours.map((j) => j.date).filter((d) => occupes.has(d))
+            const court = (d) => `${abrege(d)} ${quantieme(d)}`
+            const suivis = dates.every((d, i) => i === 0 || jours.findIndex((j) => j.date === d) === jours.findIndex((j) => j.date === dates[i - 1]) + 1)
+            const plage = dates.length === 0 ? null : dates.length === 1 ? court(dates[0])
+              : suivis ? `${court(dates[0])} au ${court(dates[dates.length - 1])}` : dates.map(court).join(', ')
+            const long = dates.length > 1 && suivis ? `du ${jourFr(dates[0])} ${quantieme(dates[0])} au ${jourFr(dates[dates.length - 1])} ${quantieme(dates[dates.length - 1])}` : dates.map((d) => `${jourFr(d)} ${quantieme(d)}`).join(', ')
+            const enDouble = [...doubles].map((d) => jourFr(d)).join(', ')
             return (
               <div key={ch.equipe_id ?? (ch.technicien_id ? `t${ch.technicien_id}` : 'sans')} className="pl-charge__equipe" role="img"
-                aria-label={`${ch.nom} : ${ch.jours_occupes} ${pluriel(ch.jours_occupes, 'jour')} occupé${ch.jours_occupes > 1 ? 's' : ''}${enDouble ? `, ${enDouble} en double` : ''}`}>
+                aria-label={`${ch.nom} : ${ch.jours_occupes} ${pluriel(ch.jours_occupes, 'jour')}${long ? `, ${long}` : ''}${enDouble ? `, ${enDouble} en double` : ''}`}>
                 <div className="pl-charge__ligne"><span>{ch.nom}</span><strong>{ch.jours_occupes}</strong>
-                  <em>{`${pluriel(ch.jours_occupes, 'jour')} · ${ch.nb_cartes} ${pluriel(ch.nb_cartes, 'intervention')}`}</em></div>
+                  <em>{[pluriel(ch.jours_occupes, 'jour'), plage].filter(Boolean).join(' · ')}</em></div>
                 <div className="pl-charge__barre">
                   {jours.map((j) => <span key={j.date} data-etat={doubles.has(j.date) ? 'double' : occupes.has(j.date) ? 'occupe' : 'libre'} />)}
                 </div>
