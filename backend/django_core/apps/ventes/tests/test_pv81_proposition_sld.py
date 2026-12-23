@@ -11,6 +11,9 @@ Run :
     DB_NAME=erp_ventes python manage.py test \
         apps.ventes.tests.test_pv81_proposition_sld -v 2
 """
+import datetime
+import hashlib
+import re
 import uuid
 from decimal import Decimal
 
@@ -19,7 +22,7 @@ from django.test import Client as DjangoClient, TestCase
 
 from apps.crm.models import Client
 from apps.stock.models import FicheTechnique, Produit
-from apps.ventes.models import Devis, LigneDevis, ShareLink
+from apps.ventes.models import Devis, DevisSignature, LigneDevis, ShareLink
 from apps.ventes.public_views import (
     _conception_electrique_publique,
     _PUBLIC_CABLE,
@@ -552,3 +555,75 @@ class SchemaElectriquePubliqueTest(MontageDevisElectrique, TestCase):
         self.assertEqual((self.devis.statut, self.devis.electrical_design,
                           self.devis.electrical_design_hash), avant)
         self.assertEqual(self.devis.lignes.count(), 2)
+
+
+class DevisSigneGardeSonDessinTest(MontageDevisElectrique, TestCase):
+    """P102-12 a rendu entiers les textes du schéma unifilaire. Le dessin est
+    recalculé à chaque lecture : un devis déjà signé garde, à l'octet, celui
+    qu'il a signé. Montage : 14 panneaux et un onduleur hybride sans batterie,
+    le cas où la page du client affiche ``sld_svg``."""
+
+    #: sha256 du SVG rendu par le code d'avant P102-12 (``fad68a2562~1``) pour
+    #: ce montage (``annexe`` : devis créé en novembre, autre date au
+    #: cartouche). Une référence d'archive : elle ne se refige pas.
+    DESSIN_SIGNE = {
+        ShareLink.NIVEAU_CONFIANCE: "b9633526658fe190edd7df7fd24f388647147c5872a1284ba6b8828f232bb59d",
+        ShareLink.NIVEAU_STANDARD: "585003ec253e6bb19c1a594600bfd095b211e0f0295261b96ebeffd48e71b98b",
+    }
+
+    def setUp(self):
+        super().setUp()
+        nom = "Onduleur hybride Deye 10kW Triphasé"
+        Produit.objects.filter(sku="PV81-OND").update(nom=nom)
+        FicheTechnique.objects.filter(type_fiche="onduleur").update(
+            ond_bat_aucune=False, ond_bat_v_min=Decimal("40"), ond_bat_v_max=Decimal("60"))
+        LigneDevis.objects.filter(devis=self.devis, quantite=1).update(designation=nom)
+        self.devis = Devis.objects.get(pk=self.devis.pk)
+        self._concevoir()
+
+    def _dates(self, envoi, *, signe_le=None, **champs):
+        """Le devis envoyé le jour ``envoi`` ; signé électroniquement si ``signe_le``."""
+        utc = datetime.timezone.utc
+        envoi = datetime.datetime(*envoi, 10, tzinfo=utc)
+        if signe_le:
+            champs["statut"] = Devis.Statut.ACCEPTE
+            DevisSignature.objects.create(
+                company=self.company, devis=self.devis, signataire_nom="Client PV81",
+                consentement_explicite=True, signed_at=datetime.datetime(*signe_le, 10, tzinfo=utc))
+        Devis.objects.filter(pk=self.devis.pk).update(date_envoi=envoi, date_creation=envoi, **champs)
+        self.devis = Devis.objects.get(pk=self.devis.pk)
+
+    def _page(self, niveau=ShareLink.NIVEAU_CONFIANCE):
+        ShareLink.objects.filter(devis=self.devis).delete()
+        jeton = self._token()
+        ShareLink.objects.filter(token=jeton).update(niveau=niveau)
+        resp = DjangoClient().get("/api/django/public/proposal/%s/data/" % jeton)
+        self.assertEqual(resp.status_code, 200)
+        return resp.json()["sld_svg"]
+
+    def _annexe(self):
+        from apps.ventes.quote_engine.builder import build_quote_data
+        return build_quote_data(self.devis, {"include_annexe_technique": True})["sld_svg"]
+
+    def _coupes(self, svg):
+        return [t for t in re.findall(r"<text[^>]*>([^<]*)</text>", svg) if t.endswith("…")]
+
+    def _assert_dessin_signe(self, svg, reference):
+        self.assertTrue(self._coupes(svg), "le dessin signé porte ses textes coupés")
+        self.assertEqual(hashlib.sha256(svg.encode()).hexdigest(), self.DESSIN_SIGNE[reference])
+
+    def test_la_page_d_un_devis_signe_garde_le_dessin_signe(self):
+        """Envoyé et signé en décembre, règles de calcul courantes."""
+        self._dates((2026, 12, 15), signe_le=(2026, 12, 17))
+        for niveau in (ShareLink.NIVEAU_CONFIANCE, ShareLink.NIVEAU_STANDARD):
+            with self.subTest(niveau=niveau):
+                self._assert_dessin_signe(self._page(niveau), niveau)
+
+    def test_l_annexe_d_un_devis_signe_garde_le_dessin_signe(self):
+        """Envoyé avant la coupure du schéma en blocs et signé avant son
+        retrait : l'annexe du PDF imprime encore cette planche."""
+        self._dates((2026, 12, 15), signe_le=(2026, 12, 17))
+        self.assertNotIn("Schéma unifilaire", self._annexe())
+        DevisSignature.objects.filter(devis=self.devis).delete()
+        self._dates((2026, 11, 10), signe_le=(2026, 11, 12), regles_calcul=14)
+        self._assert_dessin_signe(self._annexe(), "annexe")
