@@ -8,7 +8,7 @@
  * panneaux change ; le rendement par panneau et le pavage restent ceux de
  * l'optimiseur (recompute par COMPTAGE via la fenêtre de production).
  */
-import { creerCalqueCadre } from './calquesCarte';
+import { creerCalqueCadre, styliserLasso } from './calquesCarte';
 import { rendreGlissePanneaux } from './gestesCarte'; // P101-00
 import { afficherRefusRemplir, limiteModules, noteToitRempli, refusLimiteModules } from './limiteModules'; // ACAL891
 import * as maplibregl from 'maplibre-gl';
@@ -461,10 +461,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     svg.setAttribute('aria-hidden', 'true');
     svg.style.cssText = 'position:absolute;inset:0;z-index:6;pointer-events:none;display:none;width:100%;height:100%;';
     const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon') as SVGPolygonElement;
-    poly.setAttribute('fill', 'rgba(224,178,92,0.18)');
-    poly.setAttribute('stroke', '#e0b25c');
-    poly.setAttribute('stroke-width', '2');
-    poly.setAttribute('stroke-dasharray', '4 3');
+    styliserLasso(poly);
     svg.appendChild(poly);
     container.appendChild(svg);
     lassoSvg = svg;

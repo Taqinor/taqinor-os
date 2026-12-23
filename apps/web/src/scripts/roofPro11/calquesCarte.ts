@@ -57,3 +57,11 @@ export function creerCalqueCadre(): HTMLDivElement {
   ].join(';');
   return el;
 }
+
+/** CALX116 — l’habillage du polygone du lasso. */
+export function styliserLasso(poly: SVGPolygonElement): void {
+  poly.setAttribute('fill', 'rgba(224,178,92,0.18)');
+  poly.setAttribute('stroke', '#e0b25c');
+  poly.setAttribute('stroke-width', '2');
+  poly.setAttribute('stroke-dasharray', '4 3');
+}
