@@ -478,19 +478,6 @@ def etape_commerciale_de(calepinage):
     return 'brouillon'
 
 
-def compteurs_etape(lignes):
-    """Effectifs par étape commerciale de ``lignes`` (déjà bornées société, vue et
-    filtres, sans le filtre d'étape) en UNE requête groupée."""
-    from django.db.models import Count
-
-    groupes = (annoter_etape_commerciale(lignes).order_by()
-               .values('etape_commerciale').annotate(n=Count('id')))
-    comptes = {etape: 0 for etape in ETAPES_COMMERCIALES}
-    for groupe in groupes:
-        comptes[groupe['etape_commerciale']] = groupe['n']
-    return {'tous': sum(comptes.values()), **comptes}
-
-
 #: ACAL118 — LE prédicat « actif » (non archivé), lu sur le MODÈLE
 #: (``Calepinage.archive_le``), jamais sur la corbeille que la purge vide.
 _CONDITION_ACTIF = {'archive_le__isnull': True}
