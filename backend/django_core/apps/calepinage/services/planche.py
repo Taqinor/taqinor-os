@@ -62,7 +62,7 @@ __all__ = [
     'PlancheRefusee', 'geometrie_de_planche',
     'svg_de_planche', 'html_de_planche', 'rendre_planche_svg',
     'rendre_planche_pdf', 'nom_de_fichier',
-    'hash_court', 'texte_d_empreinte',
+    'hash_court',
     'CONTENU_IMPLANTATION', 'CONTENU_TOITURE', 'CONTENU_MASSE',
     'CONTENU_POSE', 'CONTENUS',
     'rendre_plan_pdf', 'PlanDePoseRefuse',
@@ -1166,21 +1166,14 @@ def _legende_svg(x, y, entrees):
     return morceaux, courant
 
 
-# ── CAL173 — l'empreinte, sur la planche elle-même ──────────────────────────
+# ── CAL173 — le hash court d'une conception ────────────────────────────────
 #
-# ``PlancheAO`` incrémente son indice SUR CHANGEMENT D'EMPREINTE et la fabrique
-# AO reporte un SHA-256 de contexte sur chaque pièce ; le calepinage ventes a
-# bien un ``layout_hash``, mais il ne l'imprimait NULLE PART. Une planche sans
-# provenance n'est pas rejouable : devant deux tirages du même toit, personne ne
-# peut dire lequel correspond à la conception d'aujourd'hui.
-#
-# La mention est un PIED DE PLANCHE. Chaque terme est OMIS quand sa donnée
-# manque (une version de moteur inventée serait pire que pas de version) ; la
-# date, elle, est toujours là — c'est le minimum d'un document remis.
+# R92-10 : aucun plan n'imprime l'empreinte ni la version du moteur (pied =
+# date et mentions d'état, ``pied_du_calepinage``). Le hash court reste lu par
+# ``documents.gabarit_document`` (page de garde).
 
-#: Longueur du hash COURT imprimé. 12 caractères hexadécimaux : assez pour
-#: distinguer deux conceptions d'un même dossier, assez court pour être recopié
-#: à la main au téléphone depuis un chantier.
+#: Longueur du hash COURT. 12 caractères hexadécimaux : assez pour distinguer
+#: deux conceptions d'un même dossier, assez court pour être recopié à la main.
 TAILLE_HASH_COURT = 12
 
 
@@ -1188,25 +1181,6 @@ def hash_court(empreinte):
     """Les ``TAILLE_HASH_COURT`` premiers caractères d'une empreinte, ou ``''``."""
     texte = (empreinte or '').strip()
     return texte[:TAILLE_HASH_COURT] if texte else ''
-
-
-def texte_d_empreinte(layout_hash, version_moteur, moment):
-    """« calepinage <hash court> · moteur <version> · <date> » — termes ABSENTS omis.
-
-    ``moment`` est fourni par l'appelant (jamais lu d'une horloge cachée) :
-    c'est ce qui rend deux rendus de la même conception reproductibles au
-    caractère près, donc comparables.
-    """
-    termes = []
-    court = hash_court(layout_hash)
-    if court:
-        termes.append('calepinage %s' % court)
-    version = (version_moteur or '').strip()
-    if version:
-        termes.append('moteur %s' % version)
-    if moment is not None:
-        termes.append(moment.strftime('%d/%m/%Y'))
-    return ' · '.join(termes)
 
 
 def pied_du_calepinage(calepinage, *, moment=None):
