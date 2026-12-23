@@ -162,6 +162,19 @@ describe('BlocCalepinageDevis (CAL40 / CALX46)', () => {
       expect(ventesApi.getDevisById).toHaveBeenCalledTimes(2)
     })
 
+    it('P99-15 — devis de pompage : « Mettre à jour le devis » montre l’aperçu, rien n’est écrit', async () => {
+      const ecart = "22 panneaux au devis, 17 posés dans l'atelier."
+      ventesApi.getDevisById.mockResolvedValue({
+        data: { mode_installation: 'agricole', calepinage: { ...bloc('exemple_a_rejouer'), ecart } },
+      })
+      calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: { inchange: true } })
+      rendreStatut('brouillon')
+      expect(await screen.findByTestId('devis-bandeau-conception-changee')).toHaveTextContent(ecart)
+      fireEvent.click(screen.getByRole('button', { name: 'Mettre à jour le devis' }))
+      await waitFor(() => expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(1))
+      expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+    })
+
     it('lot53_bandeau_garde_la_selection_de_surfaces_du_devis', async () => {
       const attendu = bloc('exemple_a_rejouer')
       ventesApi.getDevisById.mockResolvedValue({
@@ -402,6 +415,28 @@ describe('P98-03 / P98-13 — matériel différent, et variante non liée', () =
 
     expect(await screen.findByTestId('cal-ecarts-devis')).toHaveTextContent('Quel matériel garder ?')
     await waitFor(() => expect(screen.queryByTestId('cal-badge-a-jour')).toBeNull())
+  })
+
+  it('P98-03 — 409 `choix_article` de « Resynchroniser » : le choix s’ouvre, puis la mise à jour est relancée', async () => {
+    const refus = exempleContrat(APP, 'calepinage_apercu_resync', 'reponse_409_choix_article')
+    const lus = { ...ECARTS, ecarts: [{ ...ECARTS.ecarts[0], ...refus.ecarts[0] }] }
+    servirContrat('exemple_a_rejouer')
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValueOnce({ data: { ecarts: [] } }).mockResolvedValue({ data: lus })
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce({ response: { status: 409, data: refus } })
+    calepinageApi.calepinages.arbitrerDevis.mockResolvedValue({ data: lus })
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: exempleContrat(APP, 'calepinage_apercu_resync') })
+    render(<MemoryRouter><BlocCalepinageDevis devisId={lus.devis.id} statut="brouillon" /></MemoryRouter>)
+
+    fireEvent.click(await screen.findByRole('button', { name: /Resynchroniser/ }))
+    const carte = await screen.findByTestId('cal-ecarts-devis')
+    await waitFor(() => expect(carte).toHaveTextContent('Puissance : 8 kW'))
+    expect(screen.queryByText(refus.detail, { selector: '[role="alert"]' })).toBeNull()
+    fireEvent.click(screen.getAllByRole('radio')[1])
+    fireEvent.click(screen.getByRole('button', { name: 'Garder ce choix et mettre à jour' }))
+
+    expect(await screen.findByTestId('cal-devis-resync-apercu')).toBeInTheDocument()
+    expect(calepinageApi.calepinages.arbitrerDevis.mock.calls[0][1].garde).toBe('calepinage')
+    expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
   })
 
   it('P98-13 — une variante sans calepinage le dit, avec le lien vers celui d’origine', async () => {

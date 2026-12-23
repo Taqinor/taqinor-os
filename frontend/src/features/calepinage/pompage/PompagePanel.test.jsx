@@ -3,6 +3,7 @@ import { render, screen, cleanup, fireEvent, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import { formatNumber as formatNumberBrut } from '../../../lib/format'
+import OutilPosePompage from '../commun/OutilPosePompage'
 
 /* ============================================================================
    CAL159 — L'ÉCRAN POMPAGE NE CALCULE RIEN, IL REND CE QUE LE SERVEUR SERT.
@@ -1017,5 +1018,39 @@ describe('Lot 69 — réouverture : la saisie enregistrée prime sur la fiche du
     calculer()
     expect(pompage).toHaveBeenCalledWith(1, expect.objectContaining({
       besoin_m3_jour: 120, heures_pompage: 6, niveau_statique_m: 35 }))
+  })
+})
+
+describe('P99-15 — l’atelier de pompage dit l’écart avec le devis', () => {
+  const NOM = 'calepinage_design_context'
+  const monter = (devisPompage, poses) => {
+    const base = exempleContrat('calepinage', NOM)
+    const toit = { zones: [{ id: 'z1', corners: [[33, -7], [33, -7.1], [33.1, -7]], geometry: { count: poses, kwc: poses * 0.71 } }] }
+    render(<MemoryRouter><OutilPosePompage phrase="Outil de pose." contexte={{ ...base,
+      cible: { ...base.cible, devis_agricole: { id: 77, reference: 'DEV-202611-0077' } },
+      geometrie: { ...base.geometrie, roof_layout: toit }, devis_pompage: devisPompage }} /></MemoryRouter>)
+  }
+  const servi = () => exempleContrat('calepinage', NOM, 'exemple_devis_pompage').devis_pompage
+
+  it('22 au devis, 17 posés : les deux nombres et le geste vers le devis lié', () => {
+    monter(servi(), 17)
+    expect(screen.getByRole('alert')).toHaveTextContent('22 panneaux au devis, 17 posés dans l’atelier.')
+    expect(screen.getByRole('link', { name: 'Mettre à jour le devis' })).toHaveAttribute('href', '/ventes/devis/77')
+  })
+
+  it('P99-16 — variateur supprimé du devis : la phrase est dite à l’atelier', () => {
+    monter({ ...servi(), variateur: false }, 22)
+    expect(screen.getByRole('alert')).toHaveTextContent('Ce devis n’a plus de variateur : les chaînes ne peuvent pas être vérifiées.')
+  })
+
+  it('devis non lié : l’écart se lit, sans geste sans issue', () => {
+    monter({ ...servi(), lie: false }, 17)
+    expect(screen.getByRole('alert')).toHaveTextContent('17 posés')
+    expect(screen.queryByRole('link', { name: 'Mettre à jour le devis' })).toBeNull()
+  })
+
+  it.each([[{}, 22], [{ brouillon: false }, 17], [{}, 0]])('rien n’est dit (%o, %i posés)', (ecart, poses) => {
+    monter({ ...servi(), ...ecart }, poses)
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

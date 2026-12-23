@@ -32,7 +32,8 @@
     "schema_secours": "JAMAIS dans controles[] — réserve, aucun producteur planifié"
   },
   "codes_du_pompage": {
-    "devis_agricole": "Lot 69 (agricole-atelier) — servi SEUL par controles_de_porte pour un calepinage de pompage (marché agricole), à la place de simulation_fraiche : jamais pour un autre calepinage, d'où hors de codes_produits et d'etape_du_code (l'écran le range par sa cible)"
+    "devis_agricole": "Lot 69 (agricole-atelier) — servi SEUL par controles_de_porte pour un calepinage de pompage (marché agricole), à la place de simulation_fraiche : jamais pour un autre calepinage, d'où hors de codes_produits et d'etape_du_code (l'écran le range par sa cible)",
+    "variateur_devis": "P99-16 — bloquant, servi après devis_agricole quand le devis agricole du lead n'a plus de ligne de variateur (ventes.selectors_pompage.phrase_devis_sans_variateur) : les chaînes ne sont pas vérifiables"
   },
   "etape_du_code": {
     "visite_validee": "toit",

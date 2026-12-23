@@ -643,7 +643,7 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
             # ``roof_layout`` est différé aussi (``lecture_liste.annoter``) : ``precharger_la_page`` ne le relit
             # que pour les lignes sans résumé en cache. ACAL1343 — le
             # PRODUIT de chaque ligne aussi (classement panneau : 1 requête par ligne de devis sinon).
-            queryset = lecture_liste.annoter(queryset.prefetch_related('devis__lignes__produit').defer('resultat'))
+            queryset = lecture_liste.annoter(lecture_liste.joindre_les_lignes(queryset).defer('resultat'))
         return queryset
 
     # ── Détail : l'agrégat du contrat CAL1 ─────────────────────────────────

@@ -128,6 +128,7 @@
 /* Lot 69 — la zone qui défile (`.cal-coque-plein`, du bas de l'en-tête au haut du pied) devient le conteneur de hauteur du milieu :
    `100cqh` est SA hauteur utile, pied « Pertes supposées » présent ou non (le pied est son frère, hors du défilement). Plus de
    `100dvh - N` qui comptait à la main l'en-tête, le rail et le pied (et oubliait les 2 × 24 px de marge du cadre).
+   P101-12 : depuis, le seuil est 1 280 × 760 (feuille 56) ; au-dessous la colonne défile en entier, pied compris.
    Seuil 640 px (la règle `container-type: size` est dans la feuille 56, sous le seuil de 640 px, les requêtes de largeur y étant réunies : l'hôte `.rp9-host.cal-coque` devient un cadre de 16 px de marge, hauteur
    imposée, dont `.cal-coque-plein` est la zone `flex: 1` qui défile seule) ; au-dessous, le téléphone (≤ 639 px) garde sa zone en flux
    libre et un confinement de taille l'effondrerait. Ce seuil couvre tout où `100cqh` sert : la requête ci-dessous (861 px de `.cal-res`)

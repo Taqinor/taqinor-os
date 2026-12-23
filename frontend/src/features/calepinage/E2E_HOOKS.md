@@ -129,7 +129,7 @@ retiré plus un hook ajouté.
 | `cal-devis-variante-manquante` | devis variante manquant. |
 | `cal-devis-surfaces` | étape Documents : surfaces chiffrées par le devis repliées sur une ligne qui se déplie (`<details>`, BoutonDevis `compact`). |
 | `cal-ecart` | un élément qui diffère entre le devis en brouillon et le calepinage (gabarit `cal-ecart-<élément>`, ACAL2178). |
-| `cal-ecarts-devis` | carte « Quel matériel garder ? » : les différences entre le devis en brouillon et le calepinage, avec « Garder le devis » / « Mettre à jour le devis » (ACAL2178). |
+| `cal-ecarts-devis` | carte « Quel matériel garder ? » : les différences entre le devis en brouillon et le calepinage, deux cartes par article puis « Garder ce choix et mettre à jour » (ACAL2178, P98-03). |
 | `cal-devis-reviser-lecture-seule` | devis « Réviser (nouvelle version) » depuis la lecture seule (ACAL93, T4-X7-016). |
 | `cal-devis-reviser-refus` | devis : la révision refusée ou échouée, dite sous le bouton (motif du serveur, lien vers la version plus récente ; T4-X7-016). |
 | `cal-devis-retouches` | devis retouches non enregistrées / lignes ajoutées (ACAL94/95). |

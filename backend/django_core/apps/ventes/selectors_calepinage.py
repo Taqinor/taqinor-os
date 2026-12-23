@@ -205,12 +205,10 @@ def calepinage_visible_pour(user, company, calepinage_id):
 def calepinage_du_devis(devis, company=None):
     """CAL28 — le calepinage qui PILOTE ce devis, ou ``None``.
 
-    Le lien inverse n'existait pas : la fiche devis ne savait pas qu'un
-    calepinage la pilote, alors que c'est lui qui porte les versions, les
-    variantes et la planche. Cette fonction est le pont — MINCE, en lecture
-    seule, et passant par ``apps.calepinage.selectors`` (import FONCTION-LOCAL
-    pour éviter le cycle au chargement) : ``ventes`` n'importe JAMAIS
-    ``apps.calepinage.models``.
+    Le lien inverse n'existait pas : la fiche devis ne savait pas qu'un calepinage la pilote, alors que c'est lui
+    qui porte les versions, les variantes et la planche. Cette fonction est le pont — MINCE, en lecture seule, et
+    passant par ``apps.calepinage.selectors`` (import FONCTION-LOCAL pour éviter le cycle au chargement) :
+    ``ventes`` n'importe JAMAIS ``apps.calepinage.models``.
 
     ``a_jour`` est une COMPARAISON DES DEUX EMPREINTES, jamais un recalcul de
     géométrie : le devis et son calepinage portent la même empreinte tant que
@@ -221,6 +219,7 @@ def calepinage_du_devis(devis, company=None):
     """
     from apps.calepinage.selectors import calepinage_du_devis as _lire
     from apps.calepinage.selectors import reference_calepinage
+    from .domain.choix_article import articles_en_ecart
 
     if devis is None:
         return None
@@ -242,6 +241,7 @@ def calepinage_du_devis(devis, company=None):
         'ecart': _ecart_en_mots(devis, calepinage, pose, a_jour),
         # Rejeu 23 — devis sorti du brouillon : la pose de l'atelier diffère et pourquoi elle n'a pas été reprise.
         'non_reprise': _non_reprise(devis, calepinage) if a_jour is False and devis.statut != 'brouillon' else None,
+        'articles': articles_en_ecart(devis, calepinage) if a_jour is False else [],  # P98-03 : devis / calepinage
     }
 
 
@@ -346,20 +346,20 @@ ECART_PRODUCTION = ("La conception a changé : des panneaux posés ont été rac
 
 
 def _ecart_en_mots(devis, calepinage, pose, a_jour):
-    """Lot 53 — la phrase qui dit POURQUOI ``a_jour`` est faux, ``None`` quand il ne l'est pas : la pose
-    a changé (le nombre de panneaux, quand les deux documents le disent et que le devis chiffre tout le
-    calepinage), sinon le câblage (:func:`_cablage_a_jour`), sinon la production (P94-01). À jour : un brouillon
-    qui chiffre une partie des panneaux le dit. Lecture seule, aucun nombre inventé."""
-    from .domain.concordance_calepinage import ecart_de_chiffres, ecart_de_selection
+    """Lot 53 — POURQUOI ``a_jour`` est faux : la pose (le nombre de panneaux, quand les deux documents le disent),
+    sinon le câblage (:func:`_cablage_a_jour`), sinon la production (P94-01). À jour : un brouillon qui chiffre
+    une partie des panneaux le dit. Lecture seule, aucun nombre inventé."""
+    from .domain.concordance_calepinage import ecart_agricole, ecart_de_chiffres, ecart_de_selection
     if a_jour is not False:
         return ecart_de_selection(devis, calepinage) if a_jour else None
+    if dit := ecart_agricole(devis, calepinage):
+        return dit
     if pose is not False:
         # Le câblage d'abord (sa phrase dit la cause), puis P94-01 : la production.
         if not _cablage_a_jour(devis, calepinage):
             return ECART_PRODUCTION
         return ecart_de_chiffres(devis, calepinage)
     from apps.ventes.quote_engine.builder import _compte_du_layout
-
     du_devis = _compte_du_layout(getattr(devis, 'roof_layout', None))
     du_calepinage = _compte_du_layout(getattr(calepinage, 'roof_layout', None))
     if (du_devis and du_calepinage and du_devis != du_calepinage

@@ -49,9 +49,42 @@ class SelectorCalepinageTest(TestCase):
         bloc = calepinage_du_devis(self.devis)
         # R2-12 — ``reference`` (CAL-AAMM-NNNN) est ADDITIVE (contrat
         # ``calepinage_du_devis.json``, lue par ``BlocCalepinageDevis.jsx``).
-        self.assertEqual(set(bloc), {'id', 'titre', 'reference', 'layout_hash', 'a_jour', 'ecart', 'non_reprise'})
+        self.assertEqual(set(bloc), {'id', 'titre', 'reference', 'layout_hash', 'a_jour', 'ecart',
+                                     'non_reprise', 'articles'})
         self.assertEqual(bloc['titre'], 'Villa Anfa')
         self.assertTrue(bloc['a_jour'])
+
+    def test_p98_03_onduleur_different_l_ecart_montre_les_deux(self):
+        """P98-03 — même pose, autre onduleur : « à jour » est faux, les deux articles sont servis ; un devis
+        envoyé garde le verdict d'avant. Forme : ``exemple_articles`` du contrat."""
+        import json
+
+        from apps.stock.models import Produit
+
+        def onduleur(sku, nom):
+            return Produit.objects.create(company=self.company, sku=sku, nom=nom, prix_vente=9000, prix_achat=1)
+
+        designe = onduleur('P9803-5', "Onduleur réseau d'essai 5kW Monophasé")
+        vendu = onduleur('P9803-8', "Onduleur réseau d'essai 8kW Monophasé")
+        self.devis.lignes.create(produit=vendu, designation=vendu.nom, quantite=1, prix_unitaire=9000)
+        calepinage = Calepinage.objects.create(
+            company=self.company, client=self.client_a, devis=self.devis, titre='Villa Anfa', layout_hash='a' * 64,
+            resultat={'entree_electrique': {'onduleur_produit': designe.pk, 'nombre_onduleurs': 1}})
+        bloc = calepinage_du_devis(self.devis)
+        contrat = json.loads((RACINE_VENTES.parent / 'calepinage' / 'contract_samples' / 'calepinage_du_devis.json')
+                             .read_text(encoding='utf-8'))['exemple_articles']['calepinage']
+        attendu = [{**contrat['articles'][0],
+                    'devis': {**contrat['articles'][0]['devis'], 'produit': vendu.pk},
+                    'calepinage': {**contrat['articles'][0]['calepinage'], 'produit': designe.pk}}]
+        self.assertEqual((bloc['a_jour'], bloc['ecart'], bloc['articles']), (False, contrat['ecart'], attendu))
+
+        Devis.objects.filter(pk=self.devis.pk).update(statut='envoye')
+        envoye = calepinage_du_devis(Devis.objects.get(pk=self.devis.pk))
+        self.assertEqual((envoye['a_jour'], envoye['articles']), (True, []))
+        Devis.objects.filter(pk=self.devis.pk).update(statut='brouillon')
+        calepinage.resultat['entree_electrique']['onduleur_produit'] = vendu.pk
+        calepinage.save(update_fields=['resultat'])
+        self.assertTrue(calepinage_du_devis(Devis.objects.get(pk=self.devis.pk))['a_jour'])
 
     def test_empreintes_divergentes_a_jour_faux(self):
         Calepinage.objects.create(
@@ -167,7 +200,8 @@ class SerializerCalepinageTest(TestCase):
         bloc = self._serialiser()['calepinage']
         # R2-12 — ``reference`` (CAL-AAMM-NNNN) est ADDITIVE (contrat
         # ``calepinage_du_devis.json``, lue par ``BlocCalepinageDevis.jsx``).
-        self.assertEqual(set(bloc), {'id', 'titre', 'reference', 'layout_hash', 'a_jour', 'ecart', 'non_reprise'})
+        self.assertEqual(set(bloc), {'id', 'titre', 'reference', 'layout_hash', 'a_jour', 'ecart',
+                                     'non_reprise', 'articles'})
         self.assertEqual(bloc['titre'], 'Villa Anfa')
         self.assertTrue(bloc['a_jour'])
 

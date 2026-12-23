@@ -207,6 +207,29 @@ class ContratTests(_Base):
             ['origine'], 'saisie')
         self.assertEqual(data['kit']['non_inclus'], ['forage', 'genie_civil'])
 
+    def test_p99_12_le_champ_dessine_compose_le_kit(self):
+        regle = self.post(self.corps())['champ']['nb_panneaux']
+        dessine = regle - 3
+        for mode in ('neuve', 'existante'):
+            data = self.post(self.corps(
+                mode_pompe=mode, champ={'nb_panneaux_pose': dessine},
+                plaque={'kw': 7.5, 'tension_v': 380, 'phases': 'tri',
+                        'cv': 10, 'courant_a': None}))
+            self.assertEqual(data['champ']['nb_panneaux'], dessine, mode)
+            quantites = {ligne['cle']: ligne['quantite']
+                         for ligne in data['kit']['inclus']}
+            self.assertEqual(quantites['panneaux'], dessine)
+            self.assertEqual(quantites['structure'], dessine)
+            self.assertEqual({t['nb_panneaux'] if 'nb_panneaux' in t
+                              else t['champ']['nb_panneaux']
+                              for t in data['tailles']}, {dessine})
+            messages = ' '.join(a['message'] for a in data['alertes'])
+            self.assertIn('Champ de %d panneaux' % dessine, messages)
+        # La pompe reste celle de la règle de départ.
+        self.assertEqual(self.post(self.corps(
+            champ={'nb_panneaux_pose': dessine}))['pompe']['produit'],
+            self.pompe.id)
+
     def test_aucune_cle_prix_achat_ni_marge(self):
         data = self.post(self.corps())
         cles = set(_cles(data))

@@ -65,6 +65,19 @@ def prefetch_devis_resume(prefixe='devis'):
     return (Prefetch(prefixe, queryset=_devis_sans_etude()),)
 
 
+def prefetch_lignes_avec_produit(prefixe='devis'):
+    """Les lignes des devis d'une LISTE, leur produit JOINT : une requête pour les deux.
+
+    À passer tel quel à ``prefetch_related(*…)`` sur un queryset qui porte déjà ses
+    devis (``select_related``), depuis une autre app (frontière M3).
+    """
+    from django.db.models import Prefetch
+
+    from .models import LigneDevis
+
+    return (Prefetch(f'{prefixe}__lignes', queryset=LigneDevis.objects.select_related('produit')),)
+
+
 def _devis_sans_etude():
     """Les devis ``defer('etude_params')`` avec ses seuls chemins lus ANNOTÉS."""
     from django.db.models.fields.json import KeyTransform

@@ -632,7 +632,8 @@ _JARGON_IMPRIME = (
      r'section minimale DC de \1 mm² retenue'),
     (re.compile(r'(?:décision fondateur [0-9/]+ — )?plancher commercial, jamais normatif'),
      'Règle de pose de l’installateur : jamais en dessous de cette section'),
-    (re.compile(r'plancher ([\d,.]+) mm² \(décision fondateur [0-9/]+ — TAQINOR '
+    # Le nom de la société qui précède le verbe n'est pas cité : quel qu'il soit, il part.
+    (re.compile(r'plancher ([\d,.]+) mm² \(décision fondateur [0-9/]+ — [^()]*?'
                 r'n(?:&#x27;|.)installe pas moins\)'),
      r'jamais moins de \1 mm² en courant continu'),
     (re.compile(r'\s*\(décision fondateur [0-9/]+\)'), ''),

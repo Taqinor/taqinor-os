@@ -189,16 +189,20 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
   const pose = useSurfacePose({ idPropose, persister, documentVivant, ...POSE_TERRAIN })
   const { calepinageId, saisie, reponse, placeur, placeurAbsent, plan, majChamp, proposer } = pose
 
-  // P99-04 — champ neuf : le module est celui du panneau retenu sur la conception (sa fiche), jamais un défaut.
+  // P99-04 — champ neuf : le module est celui que le serveur désigne (`module_de_depart`, qui vaut aussi pour un
+  // champ au sol sans aucun pan de toit), à défaut celui du panneau d'un pan ; sa fiche, jamais un défaut.
   const panneauRetenu = pose.doc.document?.zones?.map((z) => z?.geometry?.moduleId).find(Boolean) ?? null
   const champNeuf = pose.doc.etat === 'ok' && (pose.surfaces || []).length === 0
   useEffect(() => {
-    if (!champNeuf || !panneauRetenu) return undefined
+    if (!champNeuf) return undefined
     let annule = false
     Promise.resolve()
       .then(() => calepinageApi.calepinages.modulesDisponibles(calepinageId))
       .then((res) => {
-        const fiche = res?.data?.modules?.find((m) => m.module?.id === panneauRetenu)?.module
+        const modules = res?.data?.modules || []
+        const depart = res?.data?.module_de_depart?.produitId ?? null
+        const fiche = (modules.find((m) => depart !== null && m.module?.produitId === depart)
+          || modules.find((m) => panneauRetenu !== null && m.module?.id === panneauRetenu))?.module
         if (annule || !(fiche?.longueurMm > 0 && fiche?.largeurMm > 0 && fiche?.pmaxWc > 0)) return
         proposer({
           moduleLongM: String(Math.max(fiche.longueurMm, fiche.largeurMm) / 1000),

@@ -182,7 +182,7 @@ export default function ColonneDocuments({
         </>
       ) : (
         <div className="cdoc-docs-corps">
-          <ApercuDocument key={choisie.cle} carte={choisie} enCours={enCoursDe(choisie) || apercuEnVolDe(choisie)} onApercu={onApercu}
+          <ApercuDocument key={choisie.cle} carte={choisie} enCours={enCoursDe(choisie) || apercuEnVolDe(choisie)} apercuEnVol={apercuEnVolDe(choisie)} onApercu={onApercu}
             onTelecharger={onTelecharger} chargerHtml={chargerHtml} chargerPdf={chargerPdf} note={note} />
           <div className="cdoc-cartes">
             {cartes.map((carte) => (

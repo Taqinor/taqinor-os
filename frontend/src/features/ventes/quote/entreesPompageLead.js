@@ -295,6 +295,7 @@ export function manquesAtelierPompage(contexte) {
  * Le lead dont les entrées de pompage suivent le dimensionnement rangé dans l'atelier (`contexte` = design-context) :
  * une valeur de l'atelier remplace celle de la fiche, une valeur identique garde la provenance de la fiche. Les
  * panneaux dessinés, les heures et ce qui manque sont dits en phrases : le générateur n'a pas de champ pour eux.
+ * Le nombre de panneaux dessinés (`panneaux_atelier`) part à l'étude : le devis le reprend (P99-12).
  * Un calepinage d'un autre lead ne change rien.
  */
 export function leadAvecAtelier(lead, contexte) {
@@ -313,10 +314,10 @@ export function leadAvecAtelier(lead, contexte) {
   const panneaux = totalPose(contexte.geometrie?.roof_layout)?.panneaux || 0
   const manques = manquesAtelierPompage(contexte)
   const phrases = [manques.champ ? 'Aucun panneau dessiné dans l’atelier : dessinez le champ dans le calepinage.'
-    : `Panneaux dessinés dans l’atelier : ${panneaux}. Vérifiez que le devis en compte autant.`]
+    : `Panneaux dessinés dans l’atelier : ${panneaux}. Le devis en compte autant.`]
   if (manques.pompe) phrases.push('Aucun pompage calculé dans l’atelier : les valeurs viennent de la fiche du lead.')
   else if (!vide(saisie.heures_pompage)) {
     phrases.push(`Heures de pompage de l’atelier : ${String(saisie.heures_pompage).replace('.', ',')} h par jour. Le devis calcule l’eau avec le soleil du site.`)
   }
-  return { ...lead, entrees_pompage: { ...lead.entrees_pompage, entrees }, phrases_atelier: phrases }
+  return { ...lead, entrees_pompage: { ...lead.entrees_pompage, entrees }, phrases_atelier: phrases, panneaux_atelier: panneaux || null }
 }
