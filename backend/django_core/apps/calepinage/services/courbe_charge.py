@@ -432,7 +432,7 @@ def _kwh_par_mois(declaration):
     if ramenes:
         declaration.setdefault('_mentions', []).append(
             'Facture bimestrielle ramenée au mois (÷ 2) pour le(s) mois '
-            '{mois} — décision fondateur du 21/09.'.format(
+            '{mois}.'.format(
                 mois=', '.join(ramenes)))
     return mois
 
@@ -927,7 +927,7 @@ def _charges_annuelles(declaration, points, contigues, avertissements):
                 'Charge active de {debut} à {fin} ({origine}).'.format(
                     debut=min(mois_actifs), fin=max(mois_actifs),
                     origine='saison saisie' if saisis else
-                    'décision fondateur du 21/09 : climatisation et piscine '
+                    'saison habituelle : climatisation et piscine '
                     'tournent de mai à octobre'))
         blocs.append({
             'type': bloc.get('type') or code,

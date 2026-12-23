@@ -180,6 +180,7 @@ class EmpreinteAbsenteTest(unittest.TestCase):
         libelles = dict(lignes)
         self.assertNotIn(LIBELLE_EMPREINTE_LAYOUT, libelles)
         self.assertNotIn(LIBELLE_EMPREINTE_SIMULATION, libelles)
+        self.assertNotIn('Version du moteur', libelles)
         for libelle, valeur in lignes:
             self.assertTrue(str(valeur).strip(), libelle)
 

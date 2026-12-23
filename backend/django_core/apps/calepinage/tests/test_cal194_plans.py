@@ -22,7 +22,8 @@ import copy
 from django.test import SimpleTestCase
 
 from apps.calepinage.services.planche import (
-    CONTENU_IMPLANTATION, CONTENU_MASSE, CONTENU_TOITURE, PlancheRefusee,
+    CONTENU_IMPLANTATION, CONTENU_MASSE, CONTENU_POSE, CONTENU_TOITURE,
+    PlancheRefusee,
     _echelle_nommee, geometrie_de_planche, _mention_d_echelle, _rendre_plan_svg,
     svg_de_planche,
 )
@@ -61,6 +62,16 @@ class ParcelleTest(SimpleTestCase):
 
 
 class PlanDeMasseTest(SimpleTestCase):
+    def test_le_titre_du_plan_ne_porte_jamais_le_numero_interne(self):
+        titre = _rendre_plan_svg(FauxCalepinage(), contenu=CONTENU_POSE,
+                                 moment=MOMENT)
+        self.assertIn('Plan de pose — Toiture atelier', titre)
+        sans_titre = FauxCalepinage()
+        sans_titre.titre = ''
+        svg = _rendre_plan_svg(sans_titre, contenu=CONTENU_POSE, moment=MOMENT)
+        self.assertIn('Plan de pose — Étude photovoltaïque', svg)
+        self.assertNotIn('Calepinage', svg.split('Plan de pose')[1][:60])
+
     def test_sans_parcelle_le_plan_de_masse_est_refuse_en_la_nommant(self):
         with self.assertRaises(PlancheRefusee) as capture:
             _rendre_plan_svg(FauxCalepinage(), contenu=CONTENU_MASSE,

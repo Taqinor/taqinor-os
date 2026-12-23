@@ -45,6 +45,7 @@ FICHIERS = (
     _S + 'diagramme_energie.py',
     _S + 'diagramme_pertes.py',
     _S + 'export_tableur.py',
+    _S + 'feuille_surface_terrain.py',
     _S + 'libelle_materiel.py',
     _S + 'note_calcul.py',
     _S + 'periode_meteo.py',

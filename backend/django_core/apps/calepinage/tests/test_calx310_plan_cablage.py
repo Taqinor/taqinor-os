@@ -500,6 +500,13 @@ NU = SimpleNamespace(pk=None, company=None, titre='Villa Anfa',
 
 
 class RenduPartageTest(unittest.TestCase):
+    def test_sans_titre_saisi_aucun_numero_interne_en_titre(self):
+        nu = SimpleNamespace(**dict(vars(NU), pk=7, titre=''))
+        svg = _rendre_plan_cablage_svg(nu, moment=MOMENT,
+                                       affectation=AFFECTATION)
+        self.assertIn('Plan de câblage — Étude photovoltaïque', svg)
+        self.assertNotIn('Calepinage #', svg)
+
     def test_r92_10_le_pied_du_plan_porte_la_date_sans_empreinte(self):
         """R92-10 — le pied du plan remis ne porte que la date : ni
         l'empreinte technique, ni la version du moteur."""

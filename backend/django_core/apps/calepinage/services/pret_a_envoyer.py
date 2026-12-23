@@ -1336,6 +1336,9 @@ def controle_taille_sans_facture(calepinage):
     from .devis import lead_sans_facture_ni_taille, taille_non_dimensionnee
     from .mesures import mesures_du_document
 
+    # P99-10 — en pompage, le champ se dimensionne sur la pompe : ni facture ni taille souhaitée à contrôler.
+    if _pompage(calepinage):
+        return []
     libelle = 'Facture ou taille souhaitée renseignée'  # ACAL1332 (D-ACAL-77)
     # ACAL1342 — ni facture ni taille souhaitée : la réponse est connue, aucun balayage.
     if not lead_sans_facture_ni_taille(calepinage) \
@@ -1669,6 +1672,9 @@ def controle_pentes_confirmees(calepinage):
     libelle = 'Pentes et faces confirmées'
     messages = avertissements_hypotheses(
         getattr(calepinage, 'roof_layout', None))
+    # P99-10 — un champ au sol de pompage n'a ni pente ni face de toit à confirmer : pas de « Confirmées » à vide.
+    if not messages and _pompage(calepinage) and not _porte_un_toit(calepinage):
+        return []
     if not messages:
         return _controle('pentes_confirmees', libelle, 'ok', 'Confirmées',
                          cible=CIBLE_PENTE)
@@ -1676,6 +1682,14 @@ def controle_pentes_confirmees(calepinage):
                      '%d hypothèse(s) à confirmer' % len(messages),
                      cause=' '.join(messages), geste='Confirmer la pente',
                      cible=CIBLE_PENTE)
+
+
+def _porte_un_toit(calepinage):
+    """P99-10 — vrai quand la conception porte au moins un pan de toit (``mesures_du_document``)."""
+    from .mesures import mesures_du_document
+
+    mesures = mesures_du_document(getattr(calepinage, 'roof_layout', None))
+    return any(pan.get('kind') == 'toit' for pan in mesures.get('pans') or ())
 
 
 def agreger(calepinage, producteurs, *, etape=None):

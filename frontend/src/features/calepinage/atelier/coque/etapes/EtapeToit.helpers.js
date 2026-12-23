@@ -395,6 +395,24 @@ export function useDocumentADeQuoiPoser(api, intervalle = 500) {
   return api && lu.api === api ? lu.valeur : null
 }
 
+/** P99-02 — le calepinage de l'outil `api` est-il un champ au sol sans toit ? Relu toutes les `intervalle` ms ; `false` sans
+    outil ou sans document lisible. */
+export function useCalepinageAuSol(api, intervalle = 500) {
+  const [lu, setLu] = useState({ api: null, valeur: false })
+  useEffect(() => {
+    if (!api) return undefined
+    const lire = () => {
+      let valeur = false
+      try { valeur = estCalepinageAuSol(api.serializeLayout?.()) } catch { valeur = false }
+      setLu((avant) => (avant.api === api && avant.valeur === valeur ? avant : { api, valeur }))
+    }
+    lire()
+    const minuterie = window.setInterval(() => { if (!document.hidden) lire() }, intervalle)
+    return () => window.clearInterval(minuterie)
+  }, [api, intervalle])
+  return Boolean(api) && lu.api === api && lu.valeur
+}
+
 /**
  * L'écriture de la pente d'UN pan par la primitive de section (`layout/section/`, clé `zones`) —
  * la MÊME requête pour « Enregistrer la pente » (onglet Pente, `SaisiePente.jsx`) et « Confirmer » (carte « Pente et

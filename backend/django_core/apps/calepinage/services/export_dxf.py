@@ -51,6 +51,7 @@ from __future__ import annotations
 
 import math
 
+from .feuille_surface_terrain import centres_des_tables, titre_de_surface
 from .numeros_chaines import numeros_affichage
 
 __all__ = [
@@ -268,11 +269,15 @@ def _surfaces_de_pose(document, espace, geometrie):
             espace.add_lwpolyline(
                 [place(coin) for coin in coins], close=True,
                 dxfattribs=attributs)
+        # P99-09 — chaque table porte le même repère que sur le plan de pose.
+        for repere, centre in centres_des_tables(surface['coins_tables']):
+            espace.add_text(repere, height=HAUTEUR_TEXTE_M, dxfattribs=attributs).set_placement(
+                place(centre))
         modules = surface['modules']
         espace.add_text(
-            '%s (%s) — %s module(s), repère local' % (
-                surface['libelle'],
-                LIBELLE_GENRE_SURFACE.get(surface['kind'], surface['kind']),
+            '%s — %s module(s)' % (
+                titre_de_surface(surface['libelle'],
+                                 LIBELLE_GENRE_SURFACE.get(surface['kind'], surface['kind'])),
                 modules if modules is not None else 'non publié'),
             height=HAUTEUR_TEXTE_M, dxfattribs=attributs).set_placement(
                 place((sx0, sy1 + HAUTEUR_TEXTE_M * 2.0)))
