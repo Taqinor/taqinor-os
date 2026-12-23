@@ -120,6 +120,10 @@ describe('SuiviClient — ACHT1371', () => {
     const lien = within(screen.getByRole('region', { name: 'Vos documents' })).getByRole('link')
     expect(lien).toHaveAttribute('href', DOCUMENT.url)
     expect(lien).toHaveTextContent("Compte rendu d'intervention")
+    // ACHT1406 — pictogramme de 16 px et action en couleur de lien, comme la maquette
+    expect(lien.querySelector('.ch-suivi__doc-picto svg')).toHaveAttribute('width', '16')
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8')
+    expect(/\.ch-suivi__ouvrir\s*\{([^}]*)\}/.exec(css)[1]).toMatch(/color:\s*var\(--ch-lien\)/)
   })
 })
 

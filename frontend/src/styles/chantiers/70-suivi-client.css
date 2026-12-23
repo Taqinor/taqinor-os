@@ -168,12 +168,10 @@
   background: var(--ch-fond);
 }
 .chantiers-v2 .ch-suivi__doc-nom { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
-.chantiers-v2 .ch-suivi__ouvrir {
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
+/* ACHT1406 — l'action d'un document : couleur de lien de la maquette, sans
+   soulignement au repos. Le mot reste « Ouvrir » : le lien servi ouvre une page
+   (compte rendu), il ne télécharge pas un fichier. */
+.chantiers-v2 .ch-suivi__ouvrir { font-size: 13px; font-weight: 600; color: var(--ch-lien); }
 .chantiers-v2 .ch-suivi__vide { color: var(--ch-texte-3); }
 
 /* Bas : une personne à qui parler */
@@ -231,6 +229,6 @@
 }
 @media (hover: hover) {
   .chantiers-v2 .ch-suivi__reessayer:hover { background: color-mix(in srgb, var(--ch-navy) 88%, var(--ch-surface)); }
-  .chantiers-v2 .ch-suivi__document:hover .ch-suivi__ouvrir { text-decoration-thickness: 2px; }
+  .chantiers-v2 .ch-suivi__document:hover .ch-suivi__ouvrir { text-decoration: underline; text-underline-offset: 3px; }
   .chantiers-v2 .ch-suivi__appel:hover { background: var(--ch-surface-2); }
 }
