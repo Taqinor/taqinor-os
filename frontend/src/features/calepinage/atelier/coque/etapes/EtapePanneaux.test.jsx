@@ -2322,4 +2322,12 @@ describe('ACAL1917 — rechargement juste après l’enregistrement, simulation 
     expect(partSelonLaSimulation(null, { simule: true, simulation_perimee: false })).toBeNull()
     expect(partSelonLaSimulation(null, null)).toBeNull()
   })
+
+  it('plusieurs motifs servis, chacun fini par un point : la phrase ne porte jamais « . ; »', () => {
+    const motifs = ['Choisissez le mode météo.', 'Choisissez la fenêtre d’années.']
+    const dite = partSelonLaSimulation(null, {
+      simule: false, simulation_automatique: { manquants: motifs.map((motif) => ({ motif })) },
+    })
+    expect(dite.motif).toBe('Part de la consommation non calculée : la simulation attend ceci — Choisissez le mode météo ; Choisissez la fenêtre d’années.')
+  })
 })

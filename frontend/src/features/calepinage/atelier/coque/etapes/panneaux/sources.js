@@ -54,6 +54,10 @@ export function partNonLue(lue, kwc) {
   return null
 }
 
+/** Les motifs servis, sans doublon, joints par « ; » : seul le dernier garde son point final (jamais « . ; » à l'écran). */
+const enUnePhrase = (motifs) => [...new Set(motifs)]
+  .map((m, i, tous) => (i < tous.length - 1 ? m.replace(/[.\s]+$/, '') : m)).join(' ; ')
+
 /**
  * ACAL1917 (rejeu) — la part d'une carte quand la simulation n'est pas à jour : le serveur ne la calcule pas et dit « aucune
  * simulation à jour : lancez la simulation ». Pendant que la simulation tourne (`simulation_automatique.en_cours`), la carte
@@ -72,7 +76,7 @@ export function partSelonLaSimulation(part, resultat) {
     .map((m) => (typeof m?.motif === 'string' ? m.motif.trim() : '')).filter(Boolean)
   if (manquants.length > 0) {
     return { texte: null, court: 'simulation en attente',
-      motif: `Part de la consommation non calculée : la simulation attend ceci — ${[...new Set(manquants)].join(' ; ')}` }
+      motif: `Part de la consommation non calculée : la simulation attend ceci — ${enUnePhrase(manquants)}` }
   }
   // Rechargement juste après l'enregistrement : simulation pas finie, ni « en cours » ni donnée attendue servis, aucune part
   // lue — la carte le dit (sans pourcentage inventé) au lieu de rester muette.
