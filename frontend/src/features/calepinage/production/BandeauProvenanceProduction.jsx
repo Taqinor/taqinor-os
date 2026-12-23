@@ -9,7 +9,7 @@ import { PARAM_ONGLET } from '../atelier/onglets'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import { estProfilDepart, MENTION_PUBLIEE, referenceLisible } from '../reglages/profilDepart'
 import {
-  abonnerPeremptionDatee, estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, periodeMeteo, peremptionDateeMontee,
+  abonnerPeremptionDatee, devisRecuServi, estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, periodeMeteo, peremptionDateeMontee,
   phraseSimulationARefaire, simulationARefaire, valeurDuReglage,
 } from './BandeauProvenanceProduction.helpers'
 import { libelleSource } from './DiagrammePertes.helpers'
@@ -151,6 +151,7 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
       {!(enLecture && !data) && !annonceDansEtape && (
         <DevisAnnonce chiffrage={chiffrage} p50={aSimulation && !sansProduction ? p50 : null} borneHaute={borneHaute} devisLie={devisLie}
           kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception}
+          devisRecu={variante ? null : devisRecuServi(data)}
           motifEcart={variante || data?.ecart_devis != null ? '' : data?.ecart_devis_motif}
           nomDevisLie={data?.devis_lie_reference || data?.conception?.devis_lie?.reference || ''} />
       )}
@@ -221,11 +222,12 @@ export function AnnonceDuDevis({ calepinageId, data, contexte }) {
     <DevisAnnonce chiffrage={contexte?.chiffrage} p50={aSimulation ? p50 : null} classe="block cal-res-sourdine"
       borneHaute={aSimulation ? mentionBorneHaute(total) : null}
       devisLie={Boolean(contexte?.calepinage?.devis_lie || contexte?.calepinage?.devis || contexte?.variante?.devis)}
-      kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception} />
+      kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception}
+      devisRecu={variante ? null : devisRecuServi(data)} />
   )
 }
 
-function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwcPose = null, conception = null, motifEcart = '', nomDevisLie = '', classe = 'block' }) {
+function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwcPose = null, conception = null, motifEcart = '', nomDevisLie = '', devisRecu = null, classe = 'block' }) {
   const prod = chiffrage?.production_annuelle_kwh
   if (!prod) return null
   if (prod.etat === 'non_servi' || prod.etat === 'indisponible') {
@@ -275,7 +277,12 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
   // (taille de la pose enregistrée, « aucun devis lié à CE calepinage ») est dit en fin de ligne.
   const sansDevis = !annonce && !suite
   const sujet = annonce ?? (suite ? `Conception du lead ${surLaPose}` : 'Le futur devis annoncerait')
-  const finSansDevis = sansDevis ? ` ${taille ? `Pose enregistrée : ${taille} ; ` : ''}${taille ? 'aucun' : 'Aucun'} devis lié à ce calepinage.` : null
+  // R104-13 — un devis reçu par le client est servi (cité ailleurs sur l'écran) sans être lié à ce calepinage : il est nommé.
+  const nonLie = devisRecu
+    ? `e devis ${devisRecu.reference} ${devisRecu.statut === 'accepte' ? 'accepté' : 'envoyé'} du lead n’est pas lié à ce calepinage.`
+    : null
+  const sansLien = nonLie ? `${taille ? 'l' : 'L'}${nonLie}` : `${taille ? 'aucun' : 'Aucun'} devis lié à ce calepinage.`
+  const finSansDevis = sansDevis ? ` ${taille ? `Pose enregistrée : ${taille} ; ` : ''}${sansLien}` : null
   return (
     <span className={classe} data-testid="acal995-devis-annonce">
       {`${sujet} : ${chiffre}`}
