@@ -143,7 +143,7 @@ def _lire_conception(calepinage):
     memoire = getattr(calepinage, _MEMOIRE_CONCEPTION, None)
     if memoire is not None and memoire[0] == cle:
         return memoire[1]
-    from .produits_de_page import SANS_VERSION, conception_de_la_page  # lot 69 : sous la page, une requête pour ses leads
+    from .produits_de_page import SANS_VERSION, conception_de_la_page  # lot 69 : une requête par page
 
     lue = None if en_liste or not lead_id else conception_de_la_page(company, lead_id, sans_moteur=jugement)
     sans_moteur = en_liste or jugement  # jugement de liste : jamais de relance en file (une lecture reste une lecture)

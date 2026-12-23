@@ -667,9 +667,9 @@ def composition_a_blanc():
 
 
 def empreintes_du_materiel():
-    """Lot 69 — ``(marques, vivier, lead, catalogue entier)`` : les empreintes de ce que la composition lit pour le matériel
-    (``apps.ventes.selectors_calepinage.empreintes_du_materiel``), passées par ce module déjà importateur de
-    ventes (même cliquet)."""
+    """Lot 69 — ``(marques, vivier, lead, catalogue entier)`` : les empreintes de ce que la composition lit pour le
+    matériel (``apps.ventes.selectors_calepinage.empreintes_du_materiel``), passées par ce module déjà importateur
+    de ventes (même cliquet)."""
     from apps.ventes.selectors_calepinage import empreintes_du_materiel as portes
 
     return portes()
