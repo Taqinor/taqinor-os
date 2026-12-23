@@ -652,3 +652,13 @@ class ChoixDuCalepinageTest(BaseApiCalepinage):
         self.assertEqual((montre['devis']['designation'], demande['devis']['designation']), (huit.nom, huit.nom))
         self._garder('devis')
         self._plus_rien_a_choisir()
+
+    def test_quantite_saisie_le_calepinage_choisi_pose_la_sienne(self):
+        devis = self._generer(self.RESEAU_5)
+        pk = self._changer(devis, self.RESEAU_5, quantite=Decimal('2'), quantite_manuelle=True)
+        ecart, = self._vus()['ecarts']
+        self.assertEqual((ecart['devis']['quantite'], ecart['calepinage']['quantite']), (2, 1))
+        self._garder('calepinage')
+        self._mettre_a_jour()
+        self.assertEqual(LigneDevis.objects.get(pk=pk).quantite, 1)
+        self._plus_rien_a_choisir()
