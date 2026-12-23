@@ -76,3 +76,7 @@ Question : « Qui déploie les lots du calepinage à partir de maintenant ? » R
 - Cette exception est LIMITÉE aux lots du calepinage L5. TOUTE AUTRE session s'arrête toujours à la fusion : « mergé — à
   déployer par toi ». Tout le reste de ce fichier (minuterie jamais réactivée, séquence d'`origin/main`, vérification de
   l'extérieur après un déploiement) reste en vigueur.
+
+## Repris de l'index (23/12/2026)
+
+- second défaut corrigé (gros lot : « le backend n'a pas bougé », fastapi_ia jamais redémarré)

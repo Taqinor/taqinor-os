@@ -218,3 +218,11 @@ Demande du 23/12 : plus de questions pendant la campagne ; l'orchestrateur tranc
 - D-ACAL-345 (à confirmer) : C&I non arrêté à 200 panneaux ; plafond dur 2 000 ; avertissement au-delà de 200.
 - D-ACAL-346 (OUVERTE) : inclinaison 0° sous bacs lestés ; sens par rangée d'un toit Est-Ouest (à construire).
 - D-ACAL-347 (à confirmer) : devis révisé : études copiées comparées à chaque rendu et à l'envoi, recalculées ou retirées ; branche hors du lot 73.
+
+## Repris de l'index (23/12/2026)
+
+- 21/11 soir : vague 2 vérifiée contre le code (482 tâches)
+- à lire par Reda avant activation : liste d'ACAL1000 (ACAL1001) et liste d'ACAL1194 (ACAL921)
+- 22/11 : 74 tâches ACAL1204-1277 ; enregistrement docs/audits/acceptation/ACAL/2026-11-22-41cd61bd9.md ; ACAL1031 reste ouverte (preuves en direct clause par clause non faites)
+- 23/11 : campagne L5 (388 corrections rejouées, 3 vagues)
+- 26/11 : tour 5 joué (132 corrigées sur 199)
