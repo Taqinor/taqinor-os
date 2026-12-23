@@ -1218,6 +1218,23 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
         self.assertEqual(len([a for a in self._generer() if '100 m par sens' in a]), 1)
         self.assertEqual(self._metres() % 200, 0)
 
+    def test_longueur_effacee_revient_a_la_regle_de_depart_et_le_dit(self):
+        from apps.ventes.domain.catalogue import PHRASE_LONGUEUR_DC_SUPPOSEE
+
+        self._saisir(dc_m=41.2)
+        self._generer()
+        depart = self._metres()
+        self._saisir()
+        neuf = depart // 84 * 60  # ce qu'une génération neuve compte sans longueur
+        phrase = (f'Câble DC : {depart} m au devis, {neuf} m à 30 m par sens et par entrée MPPT '
+                  '(aucune longueur au calepinage).')
+        self.assertEqual(self._concordance(), (False, phrase))
+        avertissements = self._apercu()['avertissements']
+        self.assertIn(phrase, avertissements)
+        self.assertEqual(avertissements.count(PHRASE_LONGUEUR_DC_SUPPOSEE), 1)
+        self._resynchroniser()
+        self.assertEqual((self._metres(), self._concordance()), (neuf, (True, None)))
+
     def test_resynchronisation_d_un_brouillon_porte_la_longueur_saisie_apres(self):
         self._generer()
         depart = self._metres()

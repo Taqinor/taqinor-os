@@ -10,7 +10,7 @@ remplace les 30 m par sens de cette règle ; sans elle, la règle de départ res
 from decimal import Decimal
 
 from .catalogue import (
-    PHRASE_LONGUEUR_DC_SUPPOSEE, _arrondi_js, _est_au_metre, _is_cable_dc, _is_hybrid_inverter,
+    _arrondi_js, _est_au_metre, _is_cable_dc, _is_hybrid_inverter,
     _is_offgrid_inverter, _is_panel, _is_reseau_inverter, avertissements_de_longueur_dc, en_metres,
     metre_cable_dc, metre_cable_dc_par_paires)
 
@@ -50,12 +50,13 @@ def liaison_dc_du_devis(devis, layout=None):
 
 
 def ecarts_du_cable(devis, lignes, liaison, *, kwc, nb, nb_avec=None):
-    """``[(variante, mètres au devis, mètres voulus)]`` : les métrés de câble DC que la longueur du calepinage
-    changerait (ligne vendue au mètre, quantité non tapée par le vendeur). Même choix de ligne que la
+    """``[(variante, mètres au devis, mètres voulus)]`` : les métrés de câble DC que la longueur du calepinage, ou
+    la règle de départ quand il n'en porte pas (la même qu'à la génération), changerait (ligne vendue au
+    mètre, quantité non tapée par le vendeur). Même choix de ligne que la
     resynchronisation ; ``[]`` quand tout concorde ou que rien n'est à suivre."""
     from .lignes import _classe_ligne
 
-    if not (liaison and liaison['dc_m'] and nb > 0 and kwc and kwc > 0):
+    if liaison is None or not (nb > 0 and kwc and kwc > 0):
         return []
     cables = [li for li in lignes if li.produit is not None and not getattr(li, 'quantite_manuelle', False)
               and _classe_ligne(li, lambda nom: _is_cable_dc(nom) and _est_au_metre(nom))]
@@ -76,9 +77,13 @@ def phrases_du_cable(ecarts, liaison):
     from .lignes import VARIANTE_AVEC, VARIANTE_SANS
 
     options = {VARIANTE_SANS: ', option sans batterie', VARIANTE_AVEC: ', option avec batterie'}
-    return ['%s%s : %s m au devis, %s m au calepinage (liaison de %s m par sens).' % (
-        DEBUT_ECART_CABLE, options.get(variante, ''), en_metres(au_devis), en_metres(voulus),
-        en_metres(liaison['dc_m'])) for variante, au_devis, voulus in ecarts]
+    if not ecarts:
+        return []
+    raison = ('à 30 m par sens et par entrée MPPT (aucune longueur au calepinage)' if liaison['dc_m'] is None
+              else 'au calepinage (liaison de %s m par sens)' % en_metres(liaison['dc_m']))
+    return ['%s%s : %s m au devis, %s m %s.' % (
+        DEBUT_ECART_CABLE, options.get(variante, ''), en_metres(au_devis), en_metres(voulus), raison)
+        for variante, au_devis, voulus in ecarts]
 
 
 def apercu_confirme(intention):
@@ -114,8 +119,6 @@ def suivre_le_cable_dc(devis, lignes, liaison, porter, avertissements, *, kwc, n
             devis, kwc=kwc, paliers=max(1, _arrondi_js(kwc / 5)), nb=nb, nb_avec=nb_avec,
             longueur_m=(liaison or {}).get('dc_m')):
         portees += bool(porter(lambda nom: _is_cable_dc(nom) and _est_au_metre(nom), metres, variante=variante))
-    if portees and liaison and not liaison['dc_m']:
-        raisons.append(PHRASE_LONGUEUR_DC_SUPPOSEE)
     avertissements.extend(phrase for phrase in raisons if phrase not in avertissements)
     return portees
 
