@@ -462,6 +462,21 @@ class CotesDuToitSeulTest(SimpleTestCase):
         self.assertIn('Cheminée 1,20 m × 0,80 m ; aux bords', texte)
         self.assertRegex(texte, r'aux bords : N \d+,\d\d m, S \d+,\d\d m')
 
+    def test_p102_20_un_obstacle_qui_depasse_la_rive_n_est_pas_cote(self):
+        import re
+
+        from apps.calepinage.services.planche_pan import _svgs_de_pans
+
+        texte = ' '.join(re.findall(
+            r'>([^<>]+)</text>',
+            ''.join(_svgs_de_pans(_layout_avec_obstacles_hors_rive(), []))))
+        texte = ' '.join(texte.split())
+        # Mesurées depuis un coin hors du pan, les distances seraient celles
+        # de la rive d'en face (« E 1,50 m, O 1,50 m » pour 7,78 m réels).
+        self.assertIn('Obstacle 3,00 m × 2,00 m ; dépasse du bord du pan', texte)
+        self.assertNotIn('Obstacle 3,00 m × 2,00 m ; aux bords', texte)
+        self.assertIn('Cheminée 1,20 m × 0,80 m ; aux bords', texte)
+
     def test_p102_22_une_cote_ne_s_ecrit_pas_sur_la_valeur_descendue_de_la_precedente(self):
         import re
 
