@@ -1799,3 +1799,29 @@
 @media (min-width: 640px) and (max-width: 899px) {
   .cal-coque .cal-barre-projet .cal-etat-modifie { white-space: normal; max-width: 7rem; line-height: 1.2; }
 }
+
+/* ACAL1312 (D-ACAL-349) — déplacé de atelier/coque/tablette.css, en fin de feuille : même ordre de cascade. */
+/* P90-12 — 1024 à 1279 px (volet à côté de la carte) : comme sous 1024 px, le lecteur du soleil prend la largeur de la
+   carte et la légende se pose au-dessus ; à droite de la légende, « Été » passait sous le volet de l'étape. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .cal-coque .cal-carte-soleil .cal-pan-legende { bottom: calc(28px + 56px + 12px); }
+  .cal-coque .cal-carte-soleil .cal-pan-lecteur { left: 16px; right: 16px; }
+  .cal-coque .cal-carte-soleil .cal-pan-curseur { flex: 1 1 0; width: auto; min-width: 0; }
+}
+
+/* P101-09 — au doigt, les petites commandes relevées à l'écran font 44 px ; la souris garde le dessin de la maquette. */
+@media (pointer: coarse) {
+  .cal-coque .cel-avances .cel-avances-lien { min-height: 44px; }
+  .cal-coque [data-testid='cal-panneaux-disposition'] > summary { line-height: 44px; }
+  .cal-coque .cal-res-legende:has(> button) { height: auto; }
+  .cal-coque .cal-res-legende > button { min-width: 44px; min-height: 44px; }
+  .cal-coque .cal-brouillon-bouton { min-height: 44px; }
+}
+
+/* P101-09 (téléphone) — « Voir la fiche du module » : la zone invisible de 44 px ne valait qu'à partir de 640 px. */
+@media (pointer: coarse) and (max-width: 639px) {
+  .cal-coque .cal-cible-tactile { position: relative; }
+  .cal-coque .cal-cible-tactile::after {
+    content: ''; position: absolute; left: 50%; top: 50%; width: 100%; min-width: 44px; height: 44px; transform: translate(-50%, -50%);
+  }
+}
