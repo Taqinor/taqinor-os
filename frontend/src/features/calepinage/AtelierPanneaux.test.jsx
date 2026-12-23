@@ -1087,32 +1087,73 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
   const monter = (detail, props = {}) => render(<MemoryRouter><BoutonDevis calepinageId={detail.id} detail={detail} {...props} /></MemoryRouter>)
   beforeEach(() => { oublierIssuesDevis(); mocks.hasPermission.mockReturnValue(true) })
 
-  it('montre l’élément du devis et celui du calepinage ; « Garder le devis » envoie le choix avec le jeton lu', async () => {
+  const BOUTON = 'Garder ce choix et mettre à jour'
+  const APERCU_2178 = exempleContrat('calepinage', 'calepinage_apercu_resync')
+  const REFUS = exempleContrat('calepinage', 'calepinage_apercu_resync', 'reponse_409_choix_article')
+  // La lecture des écarts, avec les articles du refus servi (mêmes produits : la puissance du 409 s’y rattache).
+  const ECARTS_REFUS = { ...ECARTS, ecarts: [{ ...ECARTS.ecarts[0], ...REFUS.ecarts[0] }] }
+  const cocher = (carte, rang) => within(carte).getAllByRole('group')
+    .forEach((g) => fireEvent.click(within(g).getAllByRole('radio')[rang])) // 0 : devis, 1 : calepinage
+
+  it('deux cartes par article ; bouton inactif tant que tout n’est pas choisi du même côté ; « devis » part avec le jeton lu', async () => {
     calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS })
     calepinageApi.calepinages.arbitrerDevis.mockResolvedValue({ data: SANS_ECART })
+    calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({ data: APERCU_2178 })
     const onRelire = vi.fn()
-    monter(brouillon(2178), { onRelire })
+    const onRecharger = vi.fn()
+    monter(brouillon(2178), { onRelire, onRecharger })
     const carte = await screen.findByTestId('cal-ecarts-devis')
     expect(carte).toHaveTextContent(ECARTS.phrase)
     const onduleur = within(carte).getByTestId('cal-ecart-onduleur')
     expect(onduleur).toHaveTextContent('1 × Onduleur réseau 8 kW')
     expect(onduleur).toHaveTextContent('1 × Onduleur réseau 5 kW')
     expect(within(carte).getByTestId('cal-ecart-batterie')).toHaveTextContent('Aucun')
-    fireEvent.click(within(carte).getByRole('button', { name: 'Garder le devis' }))
-    await waitFor(() => expect(screen.queryByTestId('cal-ecarts-devis')).not.toBeInTheDocument())
+    const bouton = within(carte).getByRole('button', { name: BOUTON })
+    expect(bouton).toBeDisabled()
+    cocher(carte, 0)
+    fireEvent.click(within(onduleur).getAllByRole('radio')[1]) // côtés mêlés : un seul devis est gardé
+    expect(carte).toHaveTextContent('Un seul devis est gardé')
+    expect(bouton).toBeDisabled()
+    cocher(carte, 0)
+    fireEvent.click(bouton)
+    expect(await screen.findByTestId('cal-devis-resync-apercu')).toBeInTheDocument() // la mise à jour est relancée
     expect(calepinageApi.calepinages.arbitrerDevis.mock.calls[0].slice(0, 2)).toEqual([2178, { garde: 'devis', jeton: ECARTS.jeton }])
     expect(onRelire).toHaveBeenCalled()
+    expect(onRecharger).not.toHaveBeenCalled() // la page rechargée perdrait la mise à jour relancée
+    expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
   })
 
-  it('« Mettre à jour le devis » ouvre l’aperçu de la resynchronisation, sans écrire le devis', async () => {
-    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS })
-    calepinageApi.calepinages.arbitrerDevis.mockResolvedValue({ data: ECARTS })
-    calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({ data: exempleContrat('calepinage', 'calepinage_apercu_resync') })
-    monter(brouillon(2179))
-    fireEvent.click(await screen.findByRole('button', { name: 'Mettre à jour le devis' }))
+  it('409 `choix_article` de la mise à jour : jamais une erreur, « Quel matériel garder ? » avec la puissance servie', async () => {
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS_REFUS })
+    calepinageApi.calepinages.arbitrerDevis.mockResolvedValue({ data: ECARTS_REFUS })
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: APERCU_2178 })
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce({ response: { status: 409, data: REFUS }, config: {} })
+    monter(brouillon(2182))
+    await screen.findByTestId('cal-ecarts-devis')
+    fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
+    fireEvent.click(await screen.findByTestId('cal-devis-resync-confirmer'))
+    await waitFor(() => expect(calepinageApi.calepinages.ecartsDevis.mock.calls.length).toBeGreaterThan(1))
+    const carte = await screen.findByTestId('cal-ecarts-devis')
+    await waitFor(() => expect(carte).toHaveTextContent('Puissance : 5 kW'))
+    expect(carte).toHaveTextContent('Puissance : 8 kW')
+    expect(screen.queryByRole('alert')).toBeNull()
+    cocher(carte, 1)
+    fireEvent.click(within(carte).getByRole('button', { name: BOUTON }))
     expect(await screen.findByTestId('cal-devis-resync-apercu')).toBeInTheDocument()
     expect(calepinageApi.calepinages.arbitrerDevis.mock.calls[0][1].garde).toBe('calepinage')
-    expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+    expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
+  })
+
+  it('aperçu qui annonce `choix_article` : le choix s’ouvre à la place de la carte d’aperçu', async () => {
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS_REFUS })
+    calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({
+      data: exempleContrat('calepinage', 'calepinage_apercu_resync', 'exemple_choix_article') })
+    monter(brouillon(2183))
+    await screen.findByTestId('cal-ecarts-devis')
+    fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
+    await waitFor(() => expect(screen.getByTestId('cal-ecarts-devis')).toHaveTextContent('Puissance : 5 kW'))
+    expect(screen.queryByTestId('cal-devis-resync-apercu')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('un onduleur ou une batterie enregistrés font relire la carte, sans que le dessin change', async () => {
@@ -1125,16 +1166,19 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
     act(() => publierMateriel(9999)) // un autre calepinage : rien
     expect(calepinageApi.calepinages.ecartsDevis).toHaveBeenCalledTimes(1)
     act(() => publierMateriel(2181))
-    expect(await screen.findByTestId('cal-ecart-batterie')).toHaveTextContent('Calepinage : Aucune')
+    expect(await screen.findByTestId('cal-ecart-batterie')).toHaveTextContent(/Calepinage — mettre à jour le devis ?Aucune/)
   })
 
   it('un refus du serveur est dit sur la carte, qui relit les différences', async () => {
     calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS })
     calepinageApi.calepinages.arbitrerDevis.mockRejectedValue({ response: { status: 409, data: { jeton: 'Le devis a changé.' } } })
     monter(brouillon(2180))
-    fireEvent.click(await screen.findByRole('button', { name: 'Garder le devis' }))
+    const carte = await screen.findByTestId('cal-ecarts-devis')
+    cocher(carte, 0)
+    fireEvent.click(within(carte).getByRole('button', { name: BOUTON }))
     expect(await screen.findByText('Le devis a changé.')).toBeInTheDocument()
     await waitFor(() => expect(calepinageApi.calepinages.ecartsDevis).toHaveBeenCalledTimes(2))
+    expect(within(carte).getAllByRole('radio', { checked: true })).toHaveLength(ECARTS.ecarts.length) // le choix reste affiché
   })
 })
 

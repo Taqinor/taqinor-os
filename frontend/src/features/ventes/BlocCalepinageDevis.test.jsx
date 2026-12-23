@@ -404,6 +404,28 @@ describe('P98-03 / P98-13 — matériel différent, et variante non liée', () =
     await waitFor(() => expect(screen.queryByTestId('cal-badge-a-jour')).toBeNull())
   })
 
+  it('P98-03 — 409 `choix_article` de « Resynchroniser » : le choix s’ouvre, puis la mise à jour est relancée', async () => {
+    const refus = exempleContrat(APP, 'calepinage_apercu_resync', 'reponse_409_choix_article')
+    const lus = { ...ECARTS, ecarts: [{ ...ECARTS.ecarts[0], ...refus.ecarts[0] }] }
+    servirContrat('exemple_a_rejouer')
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValueOnce({ data: { ecarts: [] } }).mockResolvedValue({ data: lus })
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce({ response: { status: 409, data: refus } })
+    calepinageApi.calepinages.arbitrerDevis.mockResolvedValue({ data: lus })
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: exempleContrat(APP, 'calepinage_apercu_resync') })
+    render(<MemoryRouter><BlocCalepinageDevis devisId={lus.devis.id} statut="brouillon" /></MemoryRouter>)
+
+    fireEvent.click(await screen.findByRole('button', { name: /Resynchroniser/ }))
+    const carte = await screen.findByTestId('cal-ecarts-devis')
+    expect(carte).toHaveTextContent('Puissance : 8 kW')
+    expect(screen.queryByText(refus.detail, { selector: '[role="alert"]' })).toBeNull()
+    fireEvent.click(screen.getAllByRole('radio')[1])
+    fireEvent.click(screen.getByRole('button', { name: 'Garder ce choix et mettre à jour' }))
+
+    expect(await screen.findByTestId('cal-devis-resync-apercu')).toBeInTheDocument()
+    expect(calepinageApi.calepinages.arbitrerDevis.mock.calls[0][1].garde).toBe('calepinage')
+    expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
+  })
+
   it('P98-13 — une variante sans calepinage le dit, avec le lien vers celui d’origine', async () => {
     const origine = reponseContrat(APP, NOM, 'exemple')
     ventesApi.getDevisById.mockImplementation((id) => Promise.resolve(
