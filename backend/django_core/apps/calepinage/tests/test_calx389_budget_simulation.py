@@ -64,7 +64,8 @@ from unittest import mock
 
 from django.test import SimpleTestCase, tag
 
-from apps.calepinage.services import chaine_pertes, pvgis_serie, simulation
+from apps.calepinage.services import (chaine_pertes, chaine_reprise,
+                                      pvgis_serie, simulation)
 
 FIXTURE = (pathlib.Path(__file__).resolve().parent / 'fixtures'
            / 'calx389_serie_pvgis.json')
@@ -215,12 +216,19 @@ TAILLES = (1, 4, 12)
 # Elles sont comptées ici, pour que la quatrième, un jour, rougisse.
 SERIES_COMPLEMENTAIRES = 3
 
+# LA MÉMOIRE DU PRÉFIXE (lot 59, 041f3a9dcf) — la simulation module par module
+# n'appelle plus ``appliquer_chaine`` pour chaque accès distinct : les étapes
+# d'avant l'accès du module passent UNE fois par pan
+# (``chaine_reprise.prefixe``), puis chaque accès distinct REPREND la chaîne
+# (``chaine_reprise.reprendre``). Une reprise compte comme un passage (avec ses
+# points) : ``passages`` et ``points`` restent ceux ci-dessus. Les préfixes sont
+# comptés à part — un par pan ; un préfixe recalculé à chaque accès rougit.
 RELEVES = {
-    1: {'passages': 3, 'points': 864,
+    1: {'passages': 3, 'points': 864, 'prefixes': 1,
         'series_meteo': 1 + SERIES_COMPLEMENTAIRES, 'secondes': 0.074},
-    4: {'passages': 14, 'points': 4032,
+    4: {'passages': 14, 'points': 4032, 'prefixes': 4,
         'series_meteo': 4 + SERIES_COMPLEMENTAIRES, 'secondes': 0.261},
-    12: {'passages': 38, 'points': 10944,
+    12: {'passages': 38, 'points': 10944, 'prefixes': 12,
          'series_meteo': 12 + SERIES_COMPLEMENTAIRES, 'secondes': 0.748},
 }
 
@@ -237,6 +245,7 @@ PLAFOND_LINEARITE = 10
 GRANDEURS_TRAVAIL = (
     ('passages', 'passages dans la chaîne de pertes'),
     ('points', 'points horaires traversés par la chaîne'),
+    ('prefixes', 'préfixes de pan calculés'),
     ('series_meteo', 'séries météo demandées'),
 )
 
@@ -360,33 +369,68 @@ def _compteur_de_chaine(compte):
     return appliquer
 
 
+def _compteur_de_reprise(compte):
+    """``(prefixe, reprendre)`` RÉELS, comptés — le chemin module par module.
+
+    Une reprise est un passage dans la chaîne (elle en exécute la suite sur
+    tous les points du préfixe) ; le préfixe est compté à part.
+    """
+    prefixe_reel = chaine_reprise.prefixe
+    reprise_reelle = chaine_reprise.reprendre
+
+    def prefixe(serie, modele):
+        compte['prefixes'] += 1
+        return prefixe_reel(serie, modele)
+
+    def reprendre(etat_prefixe, travail, **options):
+        compte['passages'] += 1
+        compte['points'] += len(
+            (etat_prefixe[0].get('courante') or {}).get('points') or ())
+        return reprise_reelle(etat_prefixe, travail, **options)
+
+    return prefixe, reprendre
+
+
 def mesurer(nb_pans, *, repetitions=3, doubler=False):
-    """``{passages, points, series_meteo, secondes}`` d'une simulation.
+    """``{passages, points, prefixes, series_meteo, secondes}`` d'une simulation.
 
     Le temps est le MEILLEUR de ``repetitions`` exécutions (l'estimateur le
     moins sensible au bruit d'un poste partagé) ; le travail doit être
     identique d'une exécution à l'autre, sinon la mesure est refusée.
 
     ``doubler`` simule la régression que la garde doit attraper : chaque
-    passage dans la chaîne l'exécute DEUX fois (coût par pan doublé).
+    passage dans la chaîne (entier, préfixe ou reprise) l'exécute DEUX fois
+    (coût par pan doublé).
     """
     meilleur = None
     travail = None
     for _ in range(repetitions):
-        compte = {'passages': 0, 'points': 0}
+        compte = {'passages': 0, 'points': 0, 'prefixes': 0}
         comptee = _compteur_de_chaine(compte)
+        prefixe_compte, reprise_comptee = _compteur_de_reprise(compte)
         if doubler:
             def appliquer(serie, contexte, *args, **kwargs):
                 comptee(serie, contexte, *args, **kwargs)
                 return comptee(serie, contexte, *args, **kwargs)
+
+            def prefixe(serie, modele):
+                prefixe_compte(serie, dict(modele))
+                return prefixe_compte(serie, modele)
+
+            def reprendre(etat_prefixe, travail, **options):
+                reprise_comptee(etat_prefixe, dict(travail), **options)
+                return reprise_comptee(etat_prefixe, travail, **options)
         else:
             appliquer = comptee
+            prefixe, reprendre = prefixe_compte, reprise_comptee
         client = ClientFixture()
         calepinage = CalepinageEssai(document(nb_pans))
         gc.collect()
         with mock.patch.object(simulation, 'appliquer_chaine', appliquer), \
                 mock.patch.object(chaine_pertes, 'appliquer_chaine',
-                                  appliquer):
+                                  appliquer), \
+                mock.patch.object(chaine_reprise, 'prefixe', prefixe), \
+                mock.patch.object(chaine_reprise, 'reprendre', reprendre):
             debut = time.perf_counter()
             simulation.simuler_calepinage(
                 calepinage, client=client, materiel=MATERIEL,
@@ -409,7 +453,8 @@ def depassements(mesures, releves=None, *, marge_temps=MARGE_TEMPS,
     """Les dépassements du budget, en français, taille par taille.
 
     Args:
-        mesures: ``{nb_pans: {passages, points, series_meteo, secondes}}``.
+        mesures: ``{nb_pans: {passages, points, prefixes, series_meteo,
+            secondes}}``.
         releves: les relevés de référence (``RELEVES`` par défaut).
 
     Returns:
