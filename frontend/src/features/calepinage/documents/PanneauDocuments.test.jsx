@@ -747,15 +747,15 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
   it('Remettre dit à l’écran la version créée, puis « déjà remise » au second clic', async () => {
     servirInventaire('exemple')
     calepinageApi.calepinages.remettreDocument
-      .mockResolvedValueOnce({ data: { numero: 3, deja_remise: false } })
-      .mockResolvedValueOnce({ data: { numero: 3, deja_remise: true } })
+      .mockResolvedValueOnce({ data: documentContrat(APP, NOM).remise.exemple })
+      .mockResolvedValueOnce({ data: documentContrat(APP, NOM).remise.exemple_deja_remise_200 })
     const utilisateur = userEvent.setup()
 
     rendre()
     const bouton = await screen.findByTestId('cal-doc-remettre-rapport_etude')
     await utilisateur.click(bouton)
     expect(await screen.findByTestId('cal-doc-remise-retour-rapport_etude'))
-      .toHaveTextContent('Document remis : v3 est enregistrée.')
+      .toHaveTextContent('Document remis : v3 est enregistrée. Version du 04/10/2026 10:00.') // DOC-VERSIONS-PLAN
 
     await utilisateur.click(screen.getByTestId('cal-doc-remettre-rapport_etude'))
     await waitFor(() => expect(screen.getByTestId('cal-doc-remise-retour-rapport_etude'))

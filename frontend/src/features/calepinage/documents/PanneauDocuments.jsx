@@ -85,9 +85,12 @@ import PretAEnvoyer from '../commun/PretAEnvoyer'
 function retourDeRemise(donnees) {
   const numero = donnees?.numero
   const version = numero ? `v${numero}` : 'la dernière version'
-  return donnees?.deja_remise
+  // DOC-VERSIONS-PLAN — deux « vN » d'un plan de pose se confondent : la date ET l'heure SERVIES de la version les
+  // départagent (l'heure d'enregistrement de la pose n'est pas servie). Sans `produit_le`, rien n'est ajouté.
+  const quand = donnees?.produit_le ? ` Version du ${dateHeureMaroc(donnees.produit_le)}.` : ''
+  return (donnees?.deja_remise
     ? `Déjà remise : ce document est identique à ${version}, aucune nouvelle version n'a été créée.`
-    : `Document remis : ${version} est enregistrée.`
+    : `Document remis : ${version} est enregistrée.`) + quand
 }
 
 /** L62A-G2-03 — dit à l'écran pendant l'attente : la remise rend le document (jusqu'à deux minutes). */
