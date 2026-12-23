@@ -20,6 +20,8 @@ Run :
 import copy
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.utils import timezone
+from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.calepinage.models import (
     Calepinage, CalepinageVariante, CalepinageVersion,
@@ -30,7 +32,10 @@ from apps.calepinage.services.layout import (
 from apps.calepinage.services.lidar_ign import CLE_SUGGESTION
 from apps.calepinage.services.releve import enregistrer_releve
 from apps.calepinage.views.calepinages import CalepinageViewSet
-from apps.ventes.models import Devis
+from apps.ventes.models import Devis, DevisSignature
+from apps.ventes.tests.test_ydocf2_devis_freeze import (
+    ENTETE_PASSE_OUTRE, lignes_passe_outre, make_administrateur,
+)
 
 from .test_acal_layout_section import HORIZON
 from .test_acal_verrou_couverture import MOTIF, PNG, _poste
@@ -410,3 +415,56 @@ class GardeRoutesVerrouTest(BaseApiCalepinage):
                                 .filter(calepinage=self.calepinage)
                                 .values_list('pk', 'nom', 'retenue')),
                          variantes)
+
+    def test_devis_signe_ferme_a_tous_passe_outre_compris(self):
+        """Un devis SIGNÉ ÉLECTRONIQUEMENT est fermé pour TOUS : le
+        passe-outre du directeur, qui ouvre un devis accepté non signé, n'y
+        peut rien — 409 sans marqueur sur chaque route sous verrou."""
+        admin = self._client(
+            make_administrateur(self.company, 'cal_signe_adm'))
+        url = f'{self.base}layout/'
+        corps = {'roof_layout': _document(9)}
+        # Accepté NON signé : la règle d'avant, inchangée.
+        reponse = self._sonde_layout()
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertEqual(reponse.data['passe_outre'], 'directeur')
+        reponse = admin.post(url, corps, format='json',
+                             HTTP_IF_MATCH=self._jeton(), **ENTETE_PASSE_OUTRE)
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertNotIn('passe_outre', reponse.data)
+        reponse = self.api.post(url, corps, format='json',
+                                HTTP_IF_MATCH=self._jeton(),
+                                **ENTETE_PASSE_OUTRE)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(lignes_passe_outre(self.devis.pk).count(), 1)
+
+        DevisSignature.objects.create(
+            company=self.company, devis=self.devis,
+            signataire_nom='Signataire', consentement_explicite=True,
+            signed_at=timezone.now())
+        avant = Calepinage.objects.get(pk=self.calepinage.pk)
+        variantes = sorted(CalepinageVariante.objects
+                           .filter(calepinage=self.calepinage)
+                           .values_list('pk', 'nom', 'retenue'))
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}',
+            **ENTETE_PASSE_OUTRE)
+        for route, sonde in ROUTES_SOUS_VERROU.items():
+            if sonde == PAR_ENREGISTRER_LAYOUT:
+                continue
+            with self.subTest(route=route):
+                reponse = getattr(self, sonde)()
+                self.assertEqual(reponse.status_code, 409,
+                                 (route, getattr(reponse, 'data', None)))
+                self.assertIn('signé électroniquement', str(reponse.data))
+                self.assertIn('par personne', str(reponse.data))
+                self.assertNotIn('passe_outre', str(reponse.data))
+        apres = Calepinage.objects.get(pk=self.calepinage.pk)
+        for champ in ('roof_layout', 'pertes', 'approbation', 'roof_image'):
+            self.assertEqual(getattr(apres, champ), getattr(avant, champ),
+                             champ)
+        self.assertEqual(sorted(CalepinageVariante.objects
+                                .filter(calepinage=self.calepinage)
+                                .values_list('pk', 'nom', 'retenue')),
+                         variantes)
+        self.assertEqual(lignes_passe_outre(self.devis.pk).count(), 1)
