@@ -3,7 +3,7 @@ import { AlertTriangle } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import useResource from '../../../hooks/useResource'
-import { formatDateTime, formatNumber } from '../../../lib/format'
+import { dateHeureMaroc, formatNumber } from '../../../lib/format'
 import { Button, Card, Input, Label, Spinner } from '../../../ui'
 import { refusDepuisErreur, refusDepuisJob } from '../production/suiviSimulation'
 import useSuiviJob from '../production/useSuiviJob'
@@ -462,7 +462,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
 
       {dernier && (
         <p className="text-sm text-muted-foreground" role="status" data-testid="lot63-dernier-balayage">
-          Dernier balayage du {formatDateTime(dernier.le)}, optimisé pour{' '}
+          Dernier balayage du {dateHeureMaroc(dernier.le)}, optimisé pour{' '}
           {dernier.critere?.mois ? nomDuMois(dernier.critere.mois) : 'toute l’année'}
           {dernier.pan != null ? ` — pan n° ${dernier.pan}` : ''}.
         </p>

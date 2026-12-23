@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
-import { formatDateTime } from '../../../lib/format'
+import { dateHeureMaroc } from '../../../lib/format'
 import { Button, Card } from '../../../ui'
 import { useConfirmDialog } from '../../../ui/confirm'
 import LectureSeuleSociete from '../commun/LectureSeuleSociete'
@@ -323,7 +323,7 @@ function LigneGabarit({ gabarit, peutGerer, onChange }) {
       </div>
       {gabarit.depose_le && (
         <p className="text-xs text-muted-foreground">
-          {`Déposé le ${formatDateTime(gabarit.depose_le)}`}
+          {`Déposé le ${dateHeureMaroc(gabarit.depose_le)}`}
           {gabarit.depose_par?.nom_complet ? ` par ${gabarit.depose_par.nom_complet}` : ''}
         </p>
       )}

@@ -11,7 +11,7 @@ import HistogrammeEcretage from '../production/HistogrammeEcretage'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import { messageRefus } from '../commun/refusServeur'
 import Pourquoi from '../commun/Pourquoi'
-import { formatDateTime, formatNumber } from '../../../lib/format'
+import { dateHeureMaroc, formatNumber } from '../../../lib/format'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
 import { estIndeterminee, phraseChaine, volts } from './tensionsChaines'
 import { libelleEtat } from './etatVerdict'
@@ -154,7 +154,7 @@ function Motif({ motif }) {
 function dateLisible(iso) {
   const d = iso ? new Date(iso) : null
   if (!d || Number.isNaN(d.getTime())) return iso || ''
-  return formatDateTime(d)
+  return dateHeureMaroc(d)
 }
 
 const phraseDerogation = (d) => `Passée outre par ${d.auteur || '—'} le ${dateLisible(d.horodatage)}`

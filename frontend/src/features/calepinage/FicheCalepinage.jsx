@@ -10,7 +10,7 @@ import customFieldsApi from '../../api/customFieldsApi'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import SelecteurRattachement from './SelecteurRattachement'
 import useUtilisateursAssignables from './useUtilisateursAssignables'
-import { formatDateTime } from '../../lib/format'
+import { dateHeureMaroc } from '../../lib/format'
 // CALX344 — les étiquettes libres (records.Tag), lues/posées/retirées par la
 // porte `etiquettes/` (CALX343) : un composant à part, monté sous la fiche.
 import Etiquettes from './Etiquettes'
@@ -72,7 +72,7 @@ function rendreValeurChamp(valeur) {
 function moment(iso) {
   if (!iso) return '—'
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? String(iso) : formatDateTime(d)
+  return Number.isNaN(d.getTime()) ? String(iso) : dateHeureMaroc(d)
 }
 
 function Champ({ cle, label, children, large = false }) {

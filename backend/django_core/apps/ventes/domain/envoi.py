@@ -165,6 +165,7 @@ def figer_reglages_rendu(devis):
     from apps.parametres.models_tariff import TariffSettings
     from apps.parametres.selectors import company_identity, residential_tranches_for, tariff_for
     from apps.ventes.models import LigneDevis
+    from apps.ventes.quote_engine.lignes_classement import garantie_concordante
 
     company = devis.company
     redevance = TariffSettings.get(company=company).redevance_compteur_mad_mois
@@ -178,7 +179,10 @@ def figer_reglages_rendu(devis):
         produits[str(produit.pk)] = {
             'marque': produit.marque or '',
             'description': produit.description or '',
-            'garantie': produit.garantie or '',
+            # P94-03 — le texte que le brouillon imprimait (durées de la fiche).
+            'garantie': garantie_concordante(
+                produit.garantie, produit.garantie_mois,
+                produit.garantie_production_mois),
             'garantie_mois': produit.garantie_mois,
             'garantie_production_mois': produit.garantie_production_mois,
             # T4-V2-010 — la PREUVE du jour de l'envoi : la description figée

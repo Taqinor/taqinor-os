@@ -654,7 +654,9 @@ class ResyncAnnonceTest(BaseApiCalepinage):
 
     def test_p93_07_apercu_dit_la_batterie_demandee_et_non_proposee(self):
         """P93-07 — site commercial, fiche « Les deux options » : l'aperçu montre les deux options ; sans batterie
-        au catalogue il dit pourquoi elle n'est pas proposée, AVANT « Générer ». Mutant « écart omis » : rouge."""
+        au catalogue il dit pourquoi elle n'est pas proposée, AVANT « Générer ». Raccordement vide (aucun hybride
+        choisi au hasard) ou triphasé sans hybride triphasé : ni batterie ni silence. Mutant « écart omis » :
+        rouge."""
         from apps.stock.models import Produit
 
         self.lead.type_installation, self.lead.batterie_souhaitee = 'commercial', 'les_deux'
@@ -669,6 +671,16 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         def dites(donnees):
             return [e['message'] for e in donnees['ecarts'] if e['champ'] == 'batterie_souhaitee']
 
+        for raccordement, raison in (('', 'raccordement non renseigné sur la fiche'),
+                                     ('triphase', 'aucun onduleur hybride triphasé au catalogue')):
+            with self.subTest(raccordement=raccordement):  # catalogue monophasé seul
+                self.lead.raccordement = raccordement
+                self.lead.save(update_fields=['raccordement'])
+                donnees = apercu()
+                self.assertNotIn('avec', [o['option'] for o in donnees['options']], donnees)
+                self.assertEqual(dites(donnees), ['Batterie demandée sur la fiche, non proposée : %s.' % raison])
+        self.lead.raccordement = 'monophase'
+        self.lead.save(update_fields=['raccordement'])
         donnees = apercu()
         self.assertEqual((len(donnees['options']), dites(donnees)), (2, []), donnees)
         Produit.objects.filter(company=self.company, nom__startswith='Batterie').delete()

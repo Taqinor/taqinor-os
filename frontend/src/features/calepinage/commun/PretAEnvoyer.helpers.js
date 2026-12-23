@@ -5,6 +5,7 @@
 
 import { premierOngletEtape } from '../atelier/parcoursGuide'
 import { libelleEtat } from '../electrique/etatVerdict'
+import { heureMaroc } from '../../../lib/dateLocale'
 
 export const GROUPES = [
   { cle: 'toit', libelle: 'Toit' },
@@ -86,8 +87,8 @@ export function etatPret(controles, nARegler = null, mot = 'point') {
 export const MESSAGE_ECHEC = 'Le contrôle « Prêt à envoyer ? » n’a pas pu être lu.'
 export const MESSAGE_LENT = 'Le contrôle prend plus de temps que prévu.'
 export const estDelaiDepasse = (err) => err?.code === 'ECONNABORTED' || /timeout/i.test(String(err?.message ?? ''))
-/** L'heure d'une lecture servie, « HH:MM » (l'heure locale du poste). */
-export const heureDe = (date) => date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+/** L'heure d'une lecture servie, « HH:MM » (l'heure du Maroc, celle des documents — P94-08). */
+export const heureDe = (date) => heureMaroc(date)
 
 /** H3 — l'ordre d'une liste : bloquant, à régler, bon, puis info ; STABLE à état égal. */
 const RANG_LISTE = { bloquant: 0, a_regler: 1, ok: 2, info: 3 }

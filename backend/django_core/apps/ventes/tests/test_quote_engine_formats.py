@@ -2515,12 +2515,16 @@ class TestPageCalepinage(TestCase):
         fin = html.index('Calepinage — Réf.', debut)
         return html[debut:fin]
 
-    def test_la_page_porte_l_empreinte_et_la_version_du_moteur(self):
+    def test_la_page_ne_porte_aucune_mention_interne(self):
+        """P94-04 — ni empreinte, ni version du moteur, ni échelle d'un
+        tirage A3 sur la page A4 remise au client ; la barre reste."""
         self._creer_calepinage()
         html, _doc = self._render(self._options(include_calepinage=True))
         page = self._page_calepinage(html)
-        self.assertIn('calepinage ab12cd34ab12', page)   # hash COURT (12)
-        self.assertIn('moteur 2.1.0', page)
+        for interdit in ('ab12cd34ab12', 'moteur 2.1.0', 'tirage A3',
+                         'Échelle du tracé'):
+            self.assertNotIn(interdit, page)
+        self.assertIn('barre d&#x27;échelle', page)
 
     def test_la_page_ne_porte_aucun_montant(self):
         self._creer_calepinage()
@@ -2560,8 +2564,7 @@ class TestPageCalepinage(TestCase):
         un = build_quote_data(self.devis, self._options())
         deux = build_quote_data(self.devis, self._options())
         self.assertEqual(un['calepinage_svg'], deux['calepinage_svg'])
-        self.assertEqual(un['calepinage_empreinte'],
-                         deux['calepinage_empreinte'])
+        self.assertNotIn('calepinage_empreinte', un)
 
     def test_les_totaux_sont_inchanges(self):
         from apps.ventes.quote_engine.builder import build_quote_data

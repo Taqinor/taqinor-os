@@ -259,6 +259,37 @@ def _item_marque(it) -> str:
                         it.get("_produit_nom", ""))
 
 
+#: P94-03 — « 30 ans performance linéaire (87,4 %) » et « 12 ans produit » dans
+#: le texte libre ``garantie`` d'une fiche : la durée, son objet, son taux.
+_GARANTIE_PERFORMANCE_RE = re.compile(
+    r"(\d{1,2})(\s*ans\b[^·;,\n(\d]*\bperformance\b[^·;,\n(\d]*)"
+    r"(\([^)]*%[^)]*\))?", re.IGNORECASE)
+_GARANTIE_PRODUIT_RE = re.compile(
+    r"(\d{1,2})(\s*ans\s+produit\b)", re.IGNORECASE)
+
+
+def garantie_concordante(texte, garantie_mois, garantie_production_mois) -> str:
+    """P94-03 — le texte ``garantie`` d'une fiche, ses durées alignées sur les
+    champs STRUCTURÉS de la même fiche (ceux des badges du PDF complet) : le
+    PDF une page n'annonce plus 30 ans quand le PDF complet en garantit 25.
+
+    Un champ vide, une durée concordante ou un texte qui n'en cite pas : le
+    texte revient tel quel. Le taux (« 87,4 % ») est celui de la durée
+    remplacée : il part avec elle, aucun autre n'est inventé."""
+    texte = texte or ""
+
+    def aligne(mois, motif, chaine):
+        if not mois or int(mois) % 12:
+            return chaine
+        annees = str(int(mois) // 12)
+        return motif.sub(
+            lambda m: (m.group(0) if m.group(1) == annees
+                       else (annees + m.group(2)).rstrip()), chaine)
+
+    texte = aligne(garantie_mois, _GARANTIE_PRODUIT_RE, texte)
+    return aligne(garantie_production_mois, _GARANTIE_PERFORMANCE_RE, texte)
+
+
 #: ADVS7 — les champs de fiche produit figés à l'envoi (ADVS2).
 _CHAMPS_FICHE_FIGEE = ("marque", "description", "garantie", "garantie_mois",
                        "garantie_production_mois")
@@ -435,10 +466,20 @@ def _line_to_item(ligne, taux_tva: Decimal, fiches=None, *,
 def _item_du_devis(ligne, taux_tva: Decimal, devis) -> dict:
     """L'item de rendu d'une ligne de ``devis`` : fiches figées de l'envoi
     (ADVS7) et, pour les nouveaux rendus, description prouvée par la fiche
-    (T4-V2-010, ``regles_calcul.protection_fiche_ouverte``)."""
+    (T4-V2-010, ``regles_calcul.protection_fiche_ouverte``).
+
+    P94-03 — sur un BROUILLON, le texte de garantie suit les durées
+    structurées de la fiche (:func:`garantie_concordante`) ; un devis sorti du
+    brouillon garde le texte que son client a reçu (l'envoi fige désormais le
+    texte concordant, ``envoi.figer_reglages_rendu``)."""
     from apps.ventes.domain.regles_calcul import protection_fiche_ouverte
-    return _line_to_item(ligne, taux_tva, fiches_figees(devis),
+    item = _line_to_item(ligne, taux_tva, fiches_figees(devis),
                          protection_fiche=protection_fiche_ouverte(devis))
+    if getattr(devis, "statut", "brouillon") == "brouillon":
+        item["garantie"] = garantie_concordante(
+            item["garantie"], item["garantie_mois"],
+            item["garantie_production_mois"])
+    return item
 
 
 def puissance_panneaux_lignes(lignes) -> tuple[int, int]:

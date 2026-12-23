@@ -1,0 +1,61 @@
+"""P94-01 — les CHIFFRES d'un devis brouillon concordent-ils avec ceux de son calepinage,
+la pose étant la même ? « Devis à jour » se lisait à côté de 33 panneaux posés et 17 275 kWh
+pour un devis de 28 panneaux et 30 532 kWh : l'empreinte comparée est celle des seules surfaces
+que le devis chiffre, et la production n'était comparée que si sa base venait de la pose.
+
+Lu par ``selectors_calepinage`` (LE ``a_jour`` des écrans). Lecture seule."""
+
+#: P94-01 — la pose est la même, les chiffres non.
+ECART_PARTIEL = "Ce devis chiffre %d des %d panneaux posés dans le calepinage."
+ECART_PRODUCTION_DEVIS = "La production annoncée par ce devis n'est pas celle de la simulation du calepinage."
+
+
+def ecart_de_chiffres(devis, calepinage):
+    """P94-01 — la phrase de ce qui diffère entre un BROUILLON et son calepinage à pose égale, ``None`` quand tout
+    concorde ou que rien n'est mesurable. Un devis sorti du brouillon garde le verdict d'avant : son client a reçu
+    ses chiffres. Lecture seule, aucune requête."""
+    if getattr(devis, 'statut', None) != 'brouillon':
+        return None
+    from apps.ventes.selectors_calepinage import surfaces_chiffrees_du_devis
+
+    from .geometrie import pans_du_document, pans_vendus
+
+    selection = surfaces_chiffrees_du_devis(devis)
+    if selection is not None:
+        pans = pans_vendus(pans_du_document(getattr(calepinage, 'roof_layout', None) or {}))
+        poses = sum(int(p.get('modules') or 0) for p in pans)
+        chiffres = sum(int(p.get('modules') or 0) for p in pans if p.get('cle') in selection)
+        if poses != chiffres:
+            return ECART_PARTIEL % (chiffres, poses)
+    return None if _production_concorde(devis, calepinage) is not False else ECART_PRODUCTION_DEVIS
+
+
+def _production_concorde(devis, calepinage):
+    """P94-01 — la production annuelle de l'étude rangée du devis est-elle le P50 de la simulation rangée du
+    calepinage (tolérance du câblage), quelle que soit la source de sa base ? ``None`` quand l'une des deux n'est pas
+    lisible, ou que la simulation est incomplète ou faite sur une autre pose. Devis à deux options de tailles
+    différentes : l'une des deux suffit (une seule est celle de la pose)."""
+    from apps.ventes.coherence.registre import TOLERANCES
+
+    def nombre(valeur):
+        return float(valeur) if isinstance(valeur, (int, float)) and not isinstance(valeur, bool) and valeur > 0 else None
+
+    def bloc(porteur, cle):
+        lu = porteur.get(cle) if isinstance(porteur, dict) else None
+        return lu if isinstance(lu, dict) else {}
+
+    resultat = getattr(calepinage, 'resultat', None)
+    total = bloc(bloc(resultat, 'production'), 'total')
+    p50 = nombre(total.get('p50_kwh'))
+    if p50 is None or total.get('complete') is False:
+        return None
+    simulee = resultat.get('empreinte_pose_simulee')
+    if simulee and simulee != (getattr(calepinage, 'layout_hash', '') or ''):
+        return None
+    etude = getattr(devis, 'etude_params', None)
+    lues = [nombre(bloc(bloc(etude, cle), 'annuel').get('production_kwh'))
+            for cle in ('etude_horaire', 'etude_horaire_sans')]
+    lues = [kwh for kwh in lues if kwh is not None]
+    if not lues:
+        return None
+    return any(abs(kwh - p50) / p50 <= TOLERANCES['kwc_calepinage_ratio'] for kwh in lues)

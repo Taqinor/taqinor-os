@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 from html import escape
 
-from . import (energie_kwh_fr, nombre_tel_que_servi, note_de_periode,
+from . import (energie_kwh_fr, nombre_tel_que_servi, note_de_periode, phrase_batterie_du_devis,
                pourcentage_fr)
 from ..documents.libelles_document import libelle, non_calcule
 from .champs_lisibles import motif_pour_le_client
@@ -197,7 +197,11 @@ def html_de_section(contexte):
         blocs.append(_motif(autoconso['motif_absence']))
     else:
         blocs.append(_bloc_autoconsommation(autoconso, langue))
-    if isinstance(batterie, dict):
+    # P94-02 — le devis vend une batterie que ces taux ne comptent pas : c'est dit, jamais « aucune batterie ».
+    sans_celle_du_devis = phrase_batterie_du_devis(resultat)
+    if sans_celle_du_devis:
+        blocs.append('<p class="note">%s</p>' % sans_celle_du_devis)
+    elif isinstance(batterie, dict):
         if batterie.get('motif_absence'):
             blocs.append(_motif(batterie['motif_absence']))
         else:

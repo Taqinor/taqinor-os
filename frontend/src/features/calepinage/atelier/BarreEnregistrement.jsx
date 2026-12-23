@@ -1,4 +1,5 @@
 import { formaterHeureBrouillon } from './contexteAtelier'
+import { fuseauMaroc, todayLocalIso } from '../../../lib/dateLocale'
 import { Icone } from './coque/primitives'
 import { LIBELLE_ENREGISTREMENT_EN_COURS } from '../BoutonDevis'
 
@@ -18,9 +19,10 @@ import { LIBELLE_ENREGISTREMENT_EN_COURS } from '../BoutonDevis'
 function texteEnregistre(iso) {
   const heure = iso ? formaterHeureBrouillon(iso) : ''
   if (!heure) return null
-  const jour = new Date(Date.parse(iso))
-  if (jour.toDateString() === new Date().toDateString()) return `Enregistré à ${heure}`
-  return `Enregistré le ${jour.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} à ${heure}`
+  const jourMaroc = (instant) => todayLocalIso(instant, fuseauMaroc(instant)) // P94-08
+  const jour = jourMaroc(new Date(Date.parse(iso)))
+  if (jour === jourMaroc(new Date())) return `Enregistré à ${heure}`
+  return `Enregistré le ${jour.slice(8)}/${jour.slice(5, 7)} à ${heure}`
 }
 
 export default function BarreEnregistrement({

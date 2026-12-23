@@ -392,7 +392,7 @@ class MotifsLisiblesTest(unittest.TestCase):
 
     def test_le_rapport_imprime_le_constat_batterie_sans_consigne(self):
         """Reprise lot 22 — la section « autoconsommation » du rapport d'étude
-        (remis au client) imprime le motif rangé tel quel : le constat, jamais
+        (remis au client) imprime le constat du motif rangé, jamais
         une consigne d'installateur (ni geste, ni champ à renseigner)."""
         from apps.calepinage.services.etapes.batterie import (
             CLE_CONTEXTE, MOTIF_SANS_DECLARATION, _omission,

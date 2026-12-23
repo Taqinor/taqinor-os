@@ -205,6 +205,13 @@ def note_de_periode(resultat, langue='fr'):
     return '<p class="note">%s</p>' % escape(texte)
 
 
+def phrase_batterie_du_devis(resultat):
+    """P94-02 — la phrase SERVIE « Simulation faite sans la batterie du devis … » (échappée), ``''`` sinon.
+    Le geste servi à côté est pour l'atelier : le client peut recevoir ce rapport."""
+    servie = (resultat or {}).get('batterie_du_devis_non_simulee')
+    return escape(str(servie.get('phrase') or '')) if isinstance(servie, dict) else ''
+
+
 # ── Le pare-feu de montants, REPRIS de la note de calcul ────────────────────
 
 def verifier_etancheite(donnees, *, origine='resultat'):

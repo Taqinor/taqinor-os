@@ -159,9 +159,15 @@ class ContexteDevisLieTest(BaseApiCalepinage):
 
     def test_rejeu16_ordre_inverse_non_prouve_le_verdict_de_la_pose_reste(self):
         """Rejeu 16 — décâblé AVANT le devis : sa base rangée n'est pas celle de la pose (la pose
-        partiellement raccordée ne peut pas la ranger) ; l'ordre n'étant pas prouvé, ``a_jour`` reste
-        le verdict des empreintes. Empreintes différentes : ``False`` comme avant."""
+        partiellement raccordée ne peut pas la ranger) ; l'ordre n'étant pas prouvé, le câblage ne dit
+        rien et ``a_jour`` reste le verdict des empreintes tant que les productions concordent.
+        P94-01 : le brouillon annonce 14 342 kWh, la simulation 13 147 : ``False``, quelle que soit la
+        source de sa base. Empreintes différentes : ``False`` comme avant."""
         calepinage, devis = self._decable(Devis.Statut.BROUILLON, source='ville')
+        self.assertEqual(self._trois_lecteurs(calepinage, devis), (False, False, False))
+        Devis.objects.filter(pk=devis.pk).update(etude_params={
+            'etude_horaire': {**devis.etude_params['etude_horaire'], 'annuel': {'production_kwh': 13147.0}}})
+        devis.refresh_from_db()
         self.assertEqual(self._trois_lecteurs(calepinage, devis), (True, True, True))
         Calepinage.objects.filter(pk=calepinage.pk).update(layout_hash='b' * 64)
         calepinage.refresh_from_db()

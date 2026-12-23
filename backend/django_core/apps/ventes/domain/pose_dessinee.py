@@ -89,8 +89,8 @@ def plans_de_la_pose(pans, *, pente_fiche, angle_suppose, aspect_fiche=None):
         if aspect is None:
             supposes.add(cle)
         groupes[cle] = groupes.get(cle, 0.0) + pan['poids']
-    total = sum(groupes.values())
-    return [dict({'angle_deg': cle[0], 'aspect_deg': cle[1], 'part': round(poids / total, 6)},
+    somme_poids = sum(groupes.values())
+    return [dict({'angle_deg': cle[0], 'aspect_deg': cle[1], 'part': round(poids / somme_poids, 6)},
                  **({'orientation_supposee': True} if cle in supposes else {}))
             for cle, poids in sorted(groupes.items())]
 

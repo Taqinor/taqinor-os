@@ -230,7 +230,7 @@ def calepinage_du_devis(devis, company=None):
         return None
     pose = _conception_a_jour(devis, calepinage)
     pose = _pose_comparee_au_devis(devis, calepinage) if pose is None else pose  # rejeu 24 : ancien devis
-    a_jour = pose if pose is not True else _cablage_a_jour(devis, calepinage)
+    a_jour = pose if pose is not True else _chiffres_a_jour(devis, calepinage)
     return {
         'id': calepinage.pk,
         'titre': calepinage.titre or '',
@@ -315,7 +315,15 @@ def devis_a_jour(devis, calepinage):
     câblage a changé APRÈS le devis ⇒ ``False``. Base absente ou d'une autre source : l'ordre
     n'est pas prouvé, le verdict de la pose reste. Lecture seule : rien n'est écrit."""
     verdict = _conception_a_jour(devis, calepinage)
-    return verdict if verdict is not True else _cablage_a_jour(devis, calepinage)
+    return verdict if verdict is not True else _chiffres_a_jour(devis, calepinage)
+
+
+def _chiffres_a_jour(devis, calepinage):
+    """P94-01 — la pose étant à jour, le câblage (rejeu 16) puis les chiffres d'un brouillon
+    (``domain.concordance_calepinage``) concordent-ils ?"""
+    from .domain.concordance_calepinage import ecart_de_chiffres
+
+    return _cablage_a_jour(devis, calepinage) and ecart_de_chiffres(devis, calepinage) is None
 
 
 #: Lot 53 — les phrases du bandeau de l'édition d'un devis qui ne porte plus sa conception.
@@ -340,11 +348,15 @@ ECART_PRODUCTION = ("La conception a changé : des panneaux posés ont été rac
 def _ecart_en_mots(devis, calepinage, pose, a_jour):
     """Lot 53 — la phrase qui dit POURQUOI ``a_jour`` est faux, ``None`` quand il ne l'est pas : la pose
     a changé (le nombre de panneaux, quand les deux documents le disent et que le devis chiffre tout le
-    calepinage), sinon le câblage (:func:`_cablage_a_jour`). Lecture seule, aucun nombre inventé."""
+    calepinage), sinon le câblage (:func:`_cablage_a_jour`), sinon les chiffres (P94-01). Lecture seule, aucun nombre inventé."""
     if a_jour is not False:
         return None
     if pose is not False:
-        return ECART_PRODUCTION
+        # Le câblage d'abord (sa phrase dit la cause), puis P94-01 : le nombre de panneaux ou la production.
+        if not _cablage_a_jour(devis, calepinage):
+            return ECART_PRODUCTION
+        from .domain.concordance_calepinage import ecart_de_chiffres
+        return ecart_de_chiffres(devis, calepinage)
     from apps.ventes.quote_engine.builder import _compte_du_layout
 
     du_devis = _compte_du_layout(getattr(devis, 'roof_layout', None))
