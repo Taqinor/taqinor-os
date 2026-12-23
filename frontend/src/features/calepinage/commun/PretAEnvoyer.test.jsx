@@ -1240,6 +1240,15 @@ describe('Rejeu 31 (2) — « Le devis portera » ne double pas le mot du rôle'
     expect(screen.getByText('Avec batterie : module Jinko 710 Wc · onduleur Huawei SUN2000-10KTL')).toBeTruthy()
     expect(screen.queryByText(/onduleur onduleur|module module/i)).toBeNull()
   })
+
+  it('lot 74 — le nombre d’onduleurs saisi à l’étape Électrique est dit à côté de l’onduleur', async () => {
+    const apercu = exempleContrat('calepinage', 'calepinage_apercu_devis')
+    const options = apercu.options.map((o, i) => (i === 0 ? { ...o, onduleur_nombre: 3 } : o))
+    calepinageApi.calepinages.apercuDevis.mockResolvedValue({ data: { ...apercu, options } })
+    render(<ApercuMaterielDevis calepinageId={7} />)
+    expect(await screen.findByText('Sans batterie : Module 710 Wc · 3 × Onduleur réseau 6 kW')).toBeTruthy()
+    expect(screen.getByText('Avec batterie : Module 710 Wc · Onduleur hybride 6 kW')).toBeTruthy()
+  })
 })
 
 /* Rejeu 31 (4) — « Le devis portera » n'est plus serré dans la colonne droite du pied (à côté de la légende) : il prend

@@ -170,15 +170,6 @@ describe('Lane E9 — le matériel que le devis portera, dit avant le bouton', (
     expect(zone.compareDocumentPosition(bouton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('lot 74 — le nombre d’onduleurs saisi à l’étape Électrique est dit à côté de l’onduleur', async () => {
-    const apercu = exempleContrat('calepinage', 'calepinage_apercu_devis')
-    const options = apercu.options.map((o, i) => (i === 0 ? { ...o, onduleur_nombre: 3 } : o))
-    calepinageApi.calepinages.apercuDevis.mockResolvedValue({ data: { ...apercu, options } })
-    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
-    expect(await screen.findByText('Sans batterie : Module 710 Wc · 3 × Onduleur réseau 6 kW')).toBeInTheDocument()
-    expect(screen.getByText('Avec batterie : Module 710 Wc · Onduleur hybride 6 kW')).toBeInTheDocument()
-  })
-
   it('lane E9b — le brouillon que le bouton ouvrirait : son matériel et une phrase qui le dit', async () => {
     const brouillon = exempleContrat('calepinage', 'calepinage_apercu_devis', 'exemple_brouillon')
     calepinageApi.calepinages.apercuDevis.mockResolvedValue({ data: brouillon })

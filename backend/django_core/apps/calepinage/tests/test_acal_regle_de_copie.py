@@ -1450,7 +1450,7 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         (ecart,) = [e['message'] for e in apercu['ecarts'] if e['champ'] == 'nombre_onduleurs']
         self.assertIn('(3)', ecart)
         self.assertIn('Resynchroniser le devis', ecart)
-        # « Quel matériel garder ? » : le même onduleur, un d'un côté, trois de l'autre ; « Prêt à envoyer » dit le nombre.
+        # « Quel matériel garder ? » : le même onduleur, un puis trois ; « Prêt à envoyer » dit le nombre.
         (garder,) = [e for e in self.api.get(url + 'ecarts-devis/').data['ecarts'] if e['element'] == 'onduleur']
         self.assertEqual([(garder[cote]['designation'], garder[cote]['quantite']) for cote in ('devis', 'calepinage')],
                          [(nom, 1), (nom, 3)])
