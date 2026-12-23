@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { screen, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
@@ -20,6 +20,7 @@ import { navigateMock } from '../../test/toitureDesignHarnessNavigation'
 import { initRoofToolPro8, rendreCalepinage, reinitialiserBoot }
   from '../../test/toitureDesignHarness'
 import calepinageApi from '../../api/calepinageApi'
+import BandeauDevisLie from '../../features/calepinage/atelier/coque/BandeauDevisLie'
 import { MESSAGE_RIEN_A_CHANGER } from '../../features/calepinage/BoutonDevis'
 
 const CTX = exempleContrat('calepinage', 'calepinage_design_context')
@@ -92,6 +93,26 @@ describe('ToitureDesign — Réviser depuis la lecture seule (ACAL93)', () => {
     await userEvent.click(within(bandeau).getByTestId('acal-reviser-lecture-seule'))
     await waitFor(() => expect(reviserMock).toHaveBeenCalledTimes(1))
     expect(reviserMock.mock.calls[0][0].devis.id).toBe(CTX_ACCEPTE.calepinage.devis_lie.id)
+  })
+
+  // P95-02 — devis ENVOYÉ : l'atelier reste modifiable, et chaque étape dit que les changements n'entrent pas dans ce devis.
+  it('P95-02 — devis envoyé : dit sur toutes les étapes ; un brouillon ne dit rien', { timeout: 60000 }, async () => {
+    const envoye = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_envoye')
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: { ...envoye, carte: CTX.carte } })
+    rendreCalepinage(envoye.calepinage.id)
+    await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
+    await screen.findByTestId('cal-devis-envoye')
+    expect(screen.queryByTestId('pv20-lecture-seule')).toBeNull()
+    for (const etape of ['toit', 'panneaux', 'electrique', 'resultats', 'documents']) {
+      await userEvent.click(screen.getByTestId(`cal-etape-${etape}`))
+      await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', etape))
+      expect(screen.getByTestId('cal-devis-envoye')).toHaveTextContent(
+        `Le devis ${envoye.calepinage.devis_lie.reference} est chez le client et ne change plus : vos changements n’y entrent que par une nouvelle version.`)
+    }
+    cleanup()
+    expect(CTX.calepinage.devis_lie.statut).toBe('brouillon')
+    expect(render(<BandeauDevisLie contexte={CTX} />).container).toBeEmptyDOMElement()
+    expect(render(<BandeauDevisLie contexte={envoye} />).container).not.toBeEmptyDOMElement()
   })
 
   // ACAL351 S-H — devis lié ACCEPTÉ, Directeur qui peut passer outre (`true`) ou non : « Devis accepté : lecture seule »
