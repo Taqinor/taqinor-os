@@ -347,6 +347,25 @@ function lignesApercu(apercu) {
   return lignes
 }
 
+/* P98-04 — l'étude rangée du devis, avant → après, telle que SERVIE : `null` se dit, jamais 0. Une option que le devis
+   ne propose pas est omise ; sans droit de lire les devis (`totaux` null), l'argent est retiré : lignes omises. */
+export const MESSAGE_ETUDE_A_CONFIRMER = 'à confirmer par la simulation'
+const MESURES_ETUDE = [['production_kwh', 'Production', 'kWh/an'], ['economies_annuelles', 'Économies', 'MAD/an'],
+  ['payback_annees', 'Retour sur investissement', 'ans']]
+const OPTIONS_ETUDE = [['sans', 'Sans batterie'], ['avec', 'Avec batterie']]
+function lignesEtude(apercu) {
+  const etude = apercu?.etude
+  const options = OPTIONS_ETUDE.filter(([cle]) => etude?.avant?.[cle] || etude?.apres?.[cle])
+  const mesures = apercu?.totaux == null ? MESURES_ETUDE.slice(0, 1) : MESURES_ETUDE
+  return options.flatMap(([cle, option]) => mesures.map(([champ, libelle, unite]) => {
+    const lire = (moment) => {
+      const v = etude?.[moment]?.[cle]?.[champ]
+      return v == null ? MESSAGE_ETUDE_A_CONFIRMER : `${formatNumber(v, { maxDecimals: 1 })} ${unite}`
+    }
+    return `${options.length > 1 ? `${option} — ` : ''}${libelle} : ${lire('avant')} → ${lire('apres')}`
+  }))
+}
+
 export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler, calepinageId, peutDeroger = false }) {
   const lignes = lignesApercu(apercu)
   // Lot 69 — le refus que la confirmation opposerait (verdict électrique bloquant) est dit AVANT le clic : le bouton cède
@@ -371,6 +390,11 @@ export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler, ca
         <p className="mt-2 text-sm text-foreground">
           {`Total TTC : ${formatMAD(totaux.avant.ttc)} → ${formatMAD(totaux.apres.ttc)}`}
         </p>
+      )}
+      {lignesEtude(apercu).length > 0 && (
+        <ul className="mt-2 space-y-1 text-sm text-foreground" aria-label="Étude avant et après">
+          {lignesEtude(apercu).map((l) => <li key={l}>{l}</li>)}
+        </ul>
       )}
       {avertissements.length > 0 && (
         <ul className="mt-2 space-y-1 text-xs text-primary-text">

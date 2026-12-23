@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { render, screen, cleanup, waitFor, within, act } from '@testing-library/react'
+import { formatNumber } from '../../lib/format'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -1239,5 +1240,20 @@ describe('BoutonDevis — attente et succès', () => {
     vue.unmount()
     redireSuccesDevis(DETAIL.id) // l'atelier rechargé
     expect(sessionStorage.getItem(cle)).toBeNull()
+  })
+
+  it('P98-04 — l’aperçu dit l’étude avant → après ; une valeur inconnue s’écrit « à confirmer par la simulation »', async () => {
+    calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({ data: APERCU })
+    monter()
+    await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
+    const lignes = within(await screen.findByRole('list', { name: 'Étude avant et après' })).getAllByRole('listitem')
+    const n = (v) => formatNumber(v, { maxDecimals: 1 })
+    const { avant, apres } = APERCU.etude
+    const attendu = 'à confirmer par la simulation'
+    expect(lignes.map((l) => l.textContent)).toEqual([
+      `Production : ${n(avant.sans.production_kwh)} kWh/an → ${n(apres.sans.production_kwh)} kWh/an`,
+      `Économies : ${n(avant.sans.economies_annuelles)} MAD/an → ${attendu}`,
+      `Retour sur investissement : ${n(avant.sans.payback_annees)} ans → ${attendu}`,
+    ])
   })
 })

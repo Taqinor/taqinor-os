@@ -416,7 +416,7 @@ describe('P98-03 / P98-13 — matériel différent, et variante non liée', () =
 
     fireEvent.click(await screen.findByRole('button', { name: /Resynchroniser/ }))
     const carte = await screen.findByTestId('cal-ecarts-devis')
-    expect(carte).toHaveTextContent('Puissance : 8 kW')
+    await waitFor(() => expect(carte).toHaveTextContent('Puissance : 8 kW'))
     expect(screen.queryByText(refus.detail, { selector: '[role="alert"]' })).toBeNull()
     fireEvent.click(screen.getAllByRole('radio')[1])
     fireEvent.click(screen.getByRole('button', { name: 'Garder ce choix et mettre à jour' }))
