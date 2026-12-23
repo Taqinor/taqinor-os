@@ -1657,8 +1657,8 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
       `Part de la consommation calculée pour la conception du lead : ${kwc(2.13)} — votre pose en compte ${kwc(d.pose.kwc)}.`))
   })
 
-  /* D-ACAL-324 — les énergies simulées font 53 %, la conception du jour dit 55 % (les nombres de test_conso_couv_auto::test_acal2083_…) :
-     sans batterie, la simulation à jour fait foi ; avec batterie, la part de la conception du jour reste. Chacune dit sa source. */
+  // D-ACAL-324 — les énergies simulées font 53 %, la conception du jour dit 55 % (les nombres de test_conso_couv_auto::test_acal2083_…) :
+  // sans batterie, la simulation à jour fait foi ; avec batterie, la part de la conception du jour reste. Chacune dit sa source.
   it.each([['D-ACAL-324 — sans batterie', 53, 'pose', 0.53, 'Taux d’autoconsommation et couverture de la simulation heure par heure de cette pose.'], ['T4-X9-008 / ACAL2083 — avec batterie', 55, 'conception', 0.553, 'Taux lus sur la conception du lead (version 5, 16 panneaux).']])('%s, même taille : la jauge montre la part servie (%i %%) et dit sa source', async (_cas, part, taux_source, taux_couverture, definition) => {
     const base = COMPLET(), d = { ...base, conception: sans(), autoconsommation: { ...base.autoconsommation, taux_source, taux_couverture, definition, energie: { ...base.autoconsommation.energie, apres_batterie: taux_source === 'conception', autoconsomme_kwh: 5300, consommation_kwh: 10000 } } }
     calepinageApi.calepinages.designContext.mockResolvedValue(contexteDeTaille(d.pose.kwc, d.pose.total_modules))
