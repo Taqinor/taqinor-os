@@ -659,6 +659,7 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
         avertissement_phase_supposee_triphasee,
         avertissement_batterie_pin_sans_correspondance,
         avertissement_batterie_plafond_banc,
+        avertissement_batterie_sans_onduleur,
         avertissement_batterie_rupture_stock,
         avertissement_vivier_batterie_vide,
         ordonner_par_role,
@@ -1165,7 +1166,12 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
     # COP2-V3 — la banque IMPOSÉE remplace le pin et le choix économique.
     candidats = _candidats_imposes(imposes, batterie_imposee, candidats,
                                    _avertir)
-    if (veut_batterie and not candidats
+    if veut_batterie and onduleur_stockage is None:
+        # INVARIANT (lot 69, D) — jamais de batterie sans l'onduleur qui la porte (hybride, ou autonome sur un
+        # site isolé), imposée ou non : elle ne se raccorde à rien et le client la paierait.
+        candidats = []
+        _avertir(avertissement_batterie_sans_onduleur())
+    elif (veut_batterie and not candidats
             and not isinstance(batterie_imposee, dict)):
         # AUCUNE candidate — via le pin ou l'économie : la composition part
         # sans batterie (jamais une banque fabriquée), mais elle le DIT —
