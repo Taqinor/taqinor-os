@@ -97,11 +97,11 @@ export function useReprisesBrouillon({
       })
       if (!ok) return
     }
-    // R105-2 — le brouillon d'avant un changement fait ailleurs s'efface sous ses anciennes clés (geste choisi).
+    // R105-2 — le brouillon d'avant un changement fait ailleurs s'efface sous son ancienne clé (geste choisi).
     if (brouillonPropose?.perime) {
       effacerBrouillonsPerimes({
         storage: stockageBrouillonLocal(), calepinageId, utilisateurId: utilisateurCourantId, hashBase: hashBaseBrouillon,
-      })
+      }, brouillonPropose)
     }
     setBrouillonPropose(null)
     // T4-X8-010 — « Effacer ce brouillon » efface CE brouillon pour de bon : la copie locale (sa clé, empreinte serveur de

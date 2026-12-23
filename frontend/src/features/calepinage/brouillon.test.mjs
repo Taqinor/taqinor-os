@@ -541,7 +541,7 @@ test('R105-2 — le dossier a changé ailleurs : le brouillon n’est plus purg�
   assert.equal(brouillonPerimeAProposer({ storage: stockageQuiLeve(), ...ids, hashBase: empreinte, layoutServi: servi }), null)
 })
 
-test('R105-2 — les deux gestes : « reprendre sur la nouvelle version » re-range le brouillon sous l’empreinte servie, « effacer » retire tout', () => {
+test('R105-2 — les deux gestes : « reprendre sur la nouvelle version » re-range le brouillon sous l’empreinte servie, « effacer » retire le proposé', () => {
   const ids = { calepinageId: 41, utilisateurId: 7 }
   const [ancienne, nouvelle] = ['b'.repeat(64), 'a'.repeat(64)]
   const monTravail = { zones: [{ id: 'z1' }, { id: 'z2' }] }
@@ -566,11 +566,28 @@ test('R105-2 — les deux gestes : « reprendre sur la nouvelle version » re-ra
   assert.deepEqual(ecrits, [construireCle({ ...ids, hashBase: nouvelle })]) // parti par le miroir : la copie serveur suit
   assert.equal(lireBrouillon(storage, construireCle({ ...ids, hashBase: ancienne })), null)
   assert.equal(brouillonPerimeAProposer({ storage, ...ids, hashBase: nouvelle, layoutServi: { zones: [] } }), null)
-  // Effacer (geste choisi) : plus aucun brouillon d'une autre empreinte pour ce compte ; celui d'un collègue reste.
+  // Effacer (geste choisi) : le brouillon PROPOSÉ part ; celui d'un collègue reste.
   storage = preparer()
-  assert.equal(effacerBrouillonsPerimes({ storage, ...ids, hashBase: nouvelle }), 1)
+  assert.equal(effacerBrouillonsPerimes({ storage, ...ids, hashBase: nouvelle }, { layout: monTravail, horodatage: '2026-12-20T10:00:00.000Z', perime: true }), 1)
   assert.equal(lireBrouillon(storage, construireCle({ ...ids, hashBase: ancienne })), null)
   assert.ok(lireBrouillon(storage, construireCle({ calepinageId: 41, utilisateurId: 8, hashBase: ancienne })))
+})
+
+test('Constat 9 — « Effacer » ou « Reprendre » UN brouillon périmé ne retire que lui : les autres sont proposés à leur tour', () => {
+  const ids = { calepinageId: 41, utilisateurId: 7 }
+  const [cleA, cleB] = ['b', 'c'].map((c) => construireCle({ ...ids, hashBase: c.repeat(64) }))
+  const hashBase = 'a'.repeat(64)
+  for (const geste of ['effacer', 'reprendre']) {
+    const storage = stockageFactice()
+    ecrireBrouillon(storage, cleA, { zones: [{ id: 'recent' }] }, '2026-12-20T10:00:00.000Z')
+    ecrireBrouillon(storage, cleB, { zones: [{ id: 'autre-travail' }] }, '2026-12-19T10:00:00.000Z')
+    const propose = brouillonPerimeAProposer({ storage, ...ids, hashBase })
+    assert.equal(propose.layout.zones[0].id, 'recent')
+    if (geste === 'effacer') effacerBrouillonsPerimes({ storage, ...ids, hashBase }, propose)
+    else assert.equal(rebaserBrouillonPerime({ storage, ...ids, hashBase }, propose), true)
+    assert.equal(lireBrouillon(storage, cleA), null, `${geste} : le proposé quitte son ancienne clé`)
+    assert.equal(brouillonPerimeAProposer({ storage, ...ids, hashBase })?.layout.zones[0].id, 'autre-travail', `${geste} : l’autre reste proposable`)
+  }
 })
 
 test('R105-2 — enregistrer dans un onglet n’efface pas le brouillon écrit par un AUTRE onglet (même navigateur, même clé)', () => {

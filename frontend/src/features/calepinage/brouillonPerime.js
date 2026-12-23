@@ -55,7 +55,7 @@ export function brouillonPerimeAProposer({ storage, calepinageId, utilisateurId,
 
 /**
  * « Reprendre mon brouillon sur la nouvelle version » : le brouillon est re-rangé sous l'empreinte SERVIE (même date),
- * par `miroir` quand il est donné (la copie serveur suit), puis les anciennes clés sont retirées du stockage LOCAL seul
+ * par `miroir` quand il est donné (la copie serveur suit), puis SON ancienne clé est retirée du stockage LOCAL seul
  * (jamais par le miroir : son effacement partirait au serveur après l'envoi). `false` si l'écriture a échoué — rien
  * n'est alors retiré.
  */
@@ -63,12 +63,16 @@ export function rebaserBrouillonPerime({ storage, miroir = null, calepinageId, u
   if (!brouillon || brouillon.layout == null) return false
   const cle = construireCle({ calepinageId, utilisateurId, hashBase })
   if (!ecrireBrouillon(miroir ?? storage, cle, brouillon.layout, brouillon.horodatage, brouillon.etape)) return false
-  effacerBrouillonsPerimes({ storage, calepinageId, utilisateurId, hashBase })
+  effacerBrouillonsPerimes({ storage, calepinageId, utilisateurId, hashBase }, brouillon)
   return true
 }
 
-/** « Effacer ce brouillon » (geste choisi) : retire du stockage local tous les brouillons d'une autre empreinte. */
-export function effacerBrouillonsPerimes({ storage, calepinageId, utilisateurId, hashBase }) {
+/**
+ * « Effacer ce brouillon » (geste choisi) : retire du stockage local le brouillon PROPOSÉ, reconnu par son horodatage.
+ * Les autres brouillons périmés n'ont pas été montrés : ils restent rangés et seront proposés à leur tour.
+ */
+export function effacerBrouillonsPerimes({ storage, calepinageId, utilisateurId, hashBase }, brouillon) {
+  if (!brouillon?.horodatage) return 0
   return clesDesAutresEmpreintes({ storage, calepinageId, utilisateurId, hashBase })
-    .filter((cle) => retirer(storage, cle)).length
+    .filter((cle) => lireBrouillon(storage, cle)?.horodatage === brouillon.horodatage && retirer(storage, cle)).length
 }
