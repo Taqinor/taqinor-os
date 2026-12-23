@@ -10,6 +10,7 @@
      * les neuf clés d'API déjà exposées par le constructeur sont toujours là.
    ========================================================================== */
 import { describe, it, expect } from 'vitest';
+import { gardeRaccourcis, RACCOURCIS_DE_LECTURE } from './lectureSeule';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -489,5 +490,19 @@ describe('ACAL498 — typeObstacleMoteur = TYPES_MOTEUR du serveur', () => {
     for (const t of OBSTACLE_TYPES) {
       expect(typeObstacleMoteur(t.id), `type ${t.id}`).toBe(table[t.id] ?? 'NATURE_INCONNUE');
     }
+  });
+});
+
+describe('atelier en lecture seule', () => {
+  it('seuls les raccourcis de lecture restent actifs : toute autre action, même neuve, est fermée', () => {
+    const faits: string[] = [];
+    const noms = ['outilObstacle', 'supprimer', 'coller', 'actionNeuve', ...RACCOURCIS_DE_LECTURE];
+    let fige = true;
+    const gardes = gardeRaccourcis(Object.fromEntries(noms.map((n) => [n, () => { faits.push(n); }])), () => fige);
+    noms.forEach((n) => gardes[n]!());
+    expect(faits).toEqual([...RACCOURCIS_DE_LECTURE]);
+    fige = false;
+    gardes.supprimer!();
+    expect(faits.at(-1)).toBe('supprimer');
   });
 });

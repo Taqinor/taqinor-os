@@ -50,7 +50,9 @@ export default function ResumeAtelier({ lireLayout, calepinageId, rechargerLe })
   const servie = resultat?.pose
   const kwc = servie && servie.total_modules === vivant.panneaux ? nombre(servie.kwc) ?? vivant.kwc : vivant.kwc
 
-  const production = p50 !== null ? `P50 ${formatNumber(p50, { decimals: 0 })} kWh/an (simulation)` : '—'
+  // P95-11 — un P50 servi à 0 n'est pas une production : dit « non calculée », jamais « P50 0 kWh ».
+  let production = '—'
+  if (p50 !== null) production = p50 > 0 ? `P50 ${formatNumber(p50, { decimals: 0 })} kWh/an (simulation)` : 'Production non calculée'
   return (
     <p className="text-sm text-muted-foreground" data-testid="cal-resume-atelier">
       <span data-testid="cal-resume-panneaux">

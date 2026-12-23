@@ -17,6 +17,7 @@ import type { LayoutEditor } from './layoutEditor';
 import { estChampDeSaisie } from './clavier';
 import { decrireEcartObstacles, photoAtelierDepuisCtx } from './layoutHistory';
 import type { Ctx } from './context';
+import { atelierEnLectureSeule } from './lectureSeule';
 
 export interface AnnulerAtelierDeps {
   /** Le bouton « Effacer » : les deux boutons se posent juste avant. */
@@ -68,7 +69,7 @@ export function creerAnnulerAtelier(deps: AnnulerAtelierDeps): {
   };
   const ancre = deps.ancre;
   if (typeof document !== 'undefined') {
-    document.addEventListener('keydown', (e) => void surFrappe(e));
+    document.addEventListener('keydown', (e) => { if (!atelierEnLectureSeule()) void surFrappe(e); });
     if (ancre?.parentElement) {
       // ACAL1442 (lot 52) — le nom dit le geste (« Rétablir » seul doublait celui de la barre de la carte) ; le crochet
       // `data-geste-atelier` reçoit la cible 44 × 44 de 51-etape-toit.css (la classe copiée de l'ancre les laissait à 42).

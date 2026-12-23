@@ -2,7 +2,7 @@
 // pages/ventes/ToitureDesign.jsx (move only : seul `export` a été ajouté).
 import { refusServeur } from '../commun/refusServeur.js'
 import { formatNumber } from '../../../lib/format.js'
-import { heureMaroc } from '../../../lib/dateLocale.js'
+import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../../lib/dateLocale.js'
 
 // Convertit un data URL PNG en Blob (upload multipart de la 3D).
 export function dataUrlToBlob(dataUrl) {
@@ -423,6 +423,17 @@ export function stockageSessionLocal() {
 // fabriquée.
 export function formaterHeureBrouillon(horodatageIso) {
   return heureMaroc(Date.parse(horodatageIso)) // P94-08 — l'heure du Maroc, celle des documents
+}
+
+// P95-15 — le moment d'un calcul : l'heure seule s'il est du jour, sinon « JJ/MM/AAAA à HH:MM » (jour et heure du Maroc),
+// pour qu'un calcul d'il y a huit jours ne se lise jamais « ce matin ». '' pour un horodatage illisible.
+export function formaterMomentCalcul(horodatageIso, maintenant = new Date()) {
+  const heure = formaterHeureBrouillon(horodatageIso)
+  if (!heure) return ''
+  const jourMaroc = (instant) => todayLocalIso(instant, fuseauMaroc(instant))
+  const jour = jourMaroc(new Date(Date.parse(horodatageIso)))
+  if (jour === jourMaroc(maintenant)) return heure
+  return `${jour.slice(8)}/${jour.slice(5, 7)}/${jour.slice(0, 4)} à ${heure}`
 }
 
 // T4-U4-013 — l'état de LOCALISATION du site à l'ouverture de l'atelier (clé `siteLocalise` du

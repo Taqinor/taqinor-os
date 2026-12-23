@@ -56,6 +56,7 @@ import { monterAtelierPose } from './poseSurfaces'; // CALX123
 import { suivreAlt } from './altTracker';
 import { activerSuiviSite, localiserSite, localiserSiTraceVisible, etatSite } from './provenanceEpingle'; // T4-U4-013
 import { dateImageCapturee, lireImageCapture, noterSaisieRefusee, poserImageCapture } from './imageCapture'; // ACAL509
+import { atelierEnLectureSeule } from './lectureSeule';
 
 /**
  * WJ41 — libellés/messages de statut de la carte/géocodeur, tous LOCALISABLES.
@@ -1602,6 +1603,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
   // dans un champ de saisie (`estChampDeSaisie`), donc aucune saisie existante ne change.
   if (typeof document.addEventListener === 'function') {
     document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' && atelierEnLectureSeule()) return;
       clavier.frappe(e as unknown as Parameters<Clavier['frappe']>[0]);
     });
     // Lot 25 (F1) — en pose, un calage en cours prend Échap AVANT l'éditeur de pose (qui écoute le même `document`,
