@@ -347,6 +347,25 @@ function lignesApercu(apercu) {
   return lignes
 }
 
+/* P98-04 — l'étude rangée du devis, avant → après, telle que SERVIE : `null` se dit, jamais 0. Une option que le devis
+   ne propose pas est omise ; sans droit de lire les devis (`totaux` null), l'argent est retiré : lignes omises. */
+export const MESSAGE_ETUDE_A_CONFIRMER = 'à confirmer par la simulation'
+const MESURES_ETUDE = [['production_kwh', 'Production', 'kWh/an'], ['economies_annuelles', 'Économies', 'MAD/an'],
+  ['payback_annees', 'Retour sur investissement', 'ans']]
+const OPTIONS_ETUDE = [['sans', 'Sans batterie'], ['avec', 'Avec batterie']]
+function lignesEtude(apercu) {
+  const etude = apercu?.etude
+  const options = OPTIONS_ETUDE.filter(([cle]) => etude?.avant?.[cle] || etude?.apres?.[cle])
+  const mesures = apercu?.totaux == null ? MESURES_ETUDE.slice(0, 1) : MESURES_ETUDE
+  return options.flatMap(([cle, option]) => mesures.map(([champ, libelle, unite]) => {
+    const lire = (moment) => {
+      const v = etude?.[moment]?.[cle]?.[champ]
+      return v == null ? MESSAGE_ETUDE_A_CONFIRMER : `${formatNumber(v, { maxDecimals: 1 })} ${unite}`
+    }
+    return `${options.length > 1 ? `${option} — ` : ''}${libelle} : ${lire('avant')} → ${lire('apres')}`
+  }))
+}
+
 export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler, calepinageId, peutDeroger = false }) {
   const lignes = lignesApercu(apercu)
   // Lot 69 — le refus que la confirmation opposerait (verdict électrique bloquant) est dit AVANT le clic : le bouton cède
@@ -371,6 +390,11 @@ export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler, ca
         <p className="mt-2 text-sm text-foreground">
           {`Total TTC : ${formatMAD(totaux.avant.ttc)} → ${formatMAD(totaux.apres.ttc)}`}
         </p>
+      )}
+      {lignesEtude(apercu).length > 0 && (
+        <ul className="mt-2 space-y-1 text-sm text-foreground" aria-label="Étude avant et après">
+          {lignesEtude(apercu).map((l) => <li key={l}>{l}</li>)}
+        </ul>
       )}
       {avertissements.length > 0 && (
         <ul className="mt-2 space-y-1 text-xs text-primary-text">
@@ -546,6 +570,11 @@ function BoutonDevisCalepinageRendu({
   const [apercuResync, setApercuResync] = useIssueRetenue(calepinageId, 'apercuResync', utilisateurId)
   const [avisApercu, setAvisApercu] = useIssueRetenue(calepinageId, 'avisApercu', utilisateurId) // revue du 26/11 — pourquoi l'aperçu a été relu
   const [apercuFerme, setApercuFerme] = useIssueRetenue(calepinageId, 'apercuFerme', utilisateurId) // la carte fermée par une retouche de la scène
+  // P98-03 — le 409 `choix_article` (ou son annonce) ouvre « Quel matériel garder ? », jamais une erreur.
+  const [demandeChoix, setDemandeChoix] = useIssueRetenue(calepinageId, 'choixArticle', utilisateurId)
+  const [devisEnEcart, setDevisEnEcart] = useState(null)
+  const demanderLeChoix = (refus) => setDemandeChoix((avant) => ({
+    n: (avant?.n ?? 0) + 1, detail: refus.detail, articles: refus.ecarts }))
   const apercuPerime = useRef(false) // le dernier sync-devis a répondu 409 `apercu_perime` (ou `version_a_confirmer` : sa phrase)
   // Passe-outre du directeur (vague 2) — le Directeur a passé outre dans CE geste (enregistrement de la scène ou
   // aperçu) : l'aperçu puis sa confirmation portent l'en-tête, sans reposer la question.
@@ -622,7 +651,7 @@ function BoutonDevisCalepinageRendu({
   // resynchronisation reste en lien discret. Faux, inconnu, envoyé ou figé : le bouton d'avant, inchangé.
   const sceneRetoucheeVue = usePoseModifiee(calepinageId)
   const devisAJour = devisLie?.id != null && devisLie.id === devisAJourId && devisLie.statut === 'brouillon'
-    && !sceneRetoucheeVue && !enCours && !phaseDevis && !apercuResync
+    && !sceneRetoucheeVue && !enCours && !phaseDevis && !apercuResync && devisEnEcart !== devisLie.id
   // Lot 50 (rejeu 18) — « Resynchroniser le devis » sur un devis À JOUR rejouait côté serveur toute la resynchronisation
   // (`apercu-resync` : le pipeline de la génération, joué puis annulé) pour finir, plus d'une minute après, par « Rien à
   // changer ». Quand la liste « Prêt à envoyer ? » lue EN ENTIER, à jour, ne demande de resynchroniser ni la conception ni
@@ -739,6 +768,10 @@ function BoutonDevisCalepinageRendu({
       // Ce n'est pas une erreur : l'aperçu est relu et DIT ce que la version 2 portera (`syncConfirmee`).
       if (statut === 409 && data?.code === 'version_a_confirmer') {
         apercuPerime.current = data?.version_annoncee?.message || MESSAGE_ENVOYE_VERSION_2
+        return null
+      }
+      if (statut === 409 && data?.code === 'choix_article') {
+        demanderLeChoix(data)
         return null
       }
       // Recette R2-22 — le lead a déjà un brouillon libre : rattacher, ou créer un autre devis.
@@ -940,6 +973,7 @@ function BoutonDevisCalepinageRendu({
     setApercuScene(null) // la scène de l'aperçu à venir est lue par l'écran monté à son arrivée
     setAvisApercu(avis)
     setApercuFerme(false)
+    setDemandeChoix(null)
     if (!(await enregistrerDabord({ sansDevis: true }))) return
     if (lirePhaseDevis(calepinageId) != null) poserPhaseDevis(calepinageId, 'envoi')
     const params = selection.surfaces_chiffrees ? { surfaces: selection.surfaces_chiffrees.join(',') } : null
@@ -949,6 +983,10 @@ function BoutonDevisCalepinageRendu({
     if (!res) return
     if (res.config?._passeOutre === true) passeOutreGeste.current = true // « Passer outre » répondu sur l'aperçu
     const data = res.data ?? {}
+    if (data.refus_confirmation?.code === 'choix_article') {
+      demanderLeChoix(data.refus_confirmation)
+      return
+    }
     if (data.inchange) {
       setRetour({ messages: messagesDuServeur(data, ['avertissements']), manquantes: [], etatTitre: null, lignes: null,
         inchange: true, texteInchange: MESSAGE_RIEN_A_CHANGER, devisId: null, suite: null })
@@ -992,6 +1030,7 @@ function BoutonDevisCalepinageRendu({
       apercuConfirme.current = apercuResync // P98-06 — ce qui est écrit, pour le dire au succès
     }
     setApercuResync(null)
+    setDemandeChoix(null)
     const { derogation_electrique: _derogation, ...confirmation } = corps
     dernierCorpsSync.current = confirmation
     if (!corps.derogation_electrique) setBloquage({ geste: 'sync' })
@@ -1373,7 +1412,9 @@ function BoutonDevisCalepinageRendu({
       {/* ACAL2178 — le devis en brouillon et le calepinage diffèrent : le vendeur choisit lequel garder. */}
       {devisLie?.statut === 'brouillon' && !lectureSeule && !apercuResync && (
         <EcartsDevis calepinageId={calepinageId} signature={detail?.layout_hash ?? ''} desactive={desactive}
-          onGarderCalepinage={() => apercevoir()} onDevisGarde={relireEtRecharger} />
+          demande={demandeChoix} onDifferences={setDevisEnEcart}
+          // « Garder le devis » change le calepinage : la fiche est relue (jamais la page rechargée), puis la mise à jour.
+          onChoisi={async (garde) => { if (garde === 'devis') await onRelire?.(); await apercevoir() }} />
       )}
 
       {/* ACAL1320 — ce que la resynchronisation changera, DIT avant d'agir ; rien n'est écrit avant « Confirmer ». */}
