@@ -87,7 +87,7 @@ reste 4, garde refigée (`5cac505003…` après la fusion de la base). Aucun gel
 
 - `apps/web` : `npm run check` sans dépassement (56 erreurs gelées connues, plafond 114) ; vitest de
   `roofPro11`, de `src/lib` et des rejeux (`userJourneyPro11*`, `setbacksPV63`, `obstacleTypesPV61`) :
-  2 892 verts sur 2 892. Suite complète du site : seuls restent rouges des tests `seo-*` qui lisent un
+  2 918 verts sur 2 918. Suite complète du site : seuls restent rouges des tests `seo-*` qui lisent un
   build du site, absent ici (mêmes échecs sur la base).
 - `frontend` : vitest de `src/features/calepinage` 4 081 verts ; eslint propre sur les fichiers changés ;
   `vite build` puis `check_bundle_budget.mjs` : 4 337,9 Ko, budget respecté ; `budget.test.mjs` et
@@ -157,11 +157,18 @@ proches des changements, 344 verts sur 347, les 3 échecs sont des dépôts de f
      numérotation gardée pour les chantiers ouverts et les plans livrés, `VERSION_RENDU` à trancher, import CSV
      d'affectation (`services/import_affectation.py`) à traduire, tests à réécrire (`numerotation.test.ts`,
      `test_acal_numeros_stables_livrables.py:38`, `test_calx83_numerotation.py:159`). Rien n'est construit.
-2. `estimatorBrainGeom.ts::latticeDims` perd encore la dernière rangée sur 3 à 4 toits plats plein sud sur
-   100. Le commit qui le corrige existe (`ead6645b8c`, branche locale non poussée) mais rend rouges trois
-   tests existants, dont un vrai défaut ancien du solveur (`optimizer.ts` ignore l'écart entre modules :
-   toit en L, 18 annoncés, 16 posés). Non intégré.
-3. `coupuresPavage.ts` cale ses coupes sur le retrait latéral : propriété non prouvée avec des coupes.
+2. Dernière rangée du toit plat et annonce ≠ pose : CORRIGÉS au tour 2 (`e5f4c5e831` l'annonce de chaque
+   carte lit le pavage réel, module `roofPro11/poseAnnoncee.ts`, 60 cas de toits en L posaient moins
+   qu'annoncé sur 288, 0 après ; `3340aafb6d` la dernière rangée est posée quand sa profondeur tient ;
+   `abea221d7e` deux toits de test déplacés, preuve par les cotes, aucune assertion changée ; `f256631994`
+   propriété étendue). Reste un cas (8 × 10,3 m, écart 0,3 m, cible 13 : 9 posés comme annoncé, 10 tiendraient) :
+   `lib/estimatorBrainV7.ts` et V6 ignorent les écarts saisis entre panneaux et rangées.
+3. **Coupures de pavage : défaut confirmé, non corrigé, décision nécessaire.** Avec des coupures, réduire le
+   retrait latéral fait perdre des panneaux dans 170 cas sur 200 (exemple 12 × 9 m, 2 coupures, paysage :
+   12 à 0,5 m, 8 à 0,4 m). L'origine « bord gauche + retrait latéral » est écrite dans le contrat
+   (`roof_layout_v2.schema.json`, ACAL586) et appliquée par le serveur (`core/calepinage/ilots.py::zones_coupures`) :
+   la changer dans l'atelier seul le ferait diverger du serveur. Il faut changer ensemble le schéma,
+   `ilots.py`, `coupuresPavage.ts` et le passage de la coupure au pavage. Aucun test ne garde ce défaut.
 4. Le moteur serveur (`services/traduction.py::_degagement`) ignore le dégagement propre d'un obstacle
    (déjà vrai pour les gabarits de société) : avec le champ neuf, l'atelier et le serveur peuvent différer.
 5. Borne du champ « Dégagement » : 0 à 5 m, choisie faute de borne dans le code, à confirmer.
