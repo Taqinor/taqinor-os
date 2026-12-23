@@ -63,7 +63,22 @@ Rouges restants, par cause présumée (hypothèses tant que la lane n'a pas rend
 
 ### Tête d'intégration du banc
 
-`banc-final` (locale, non poussée) = `e7222f7256` + les sept branches `lot69/cloud-*` (T3 comprise), fusionnées sans conflit. Suite complète dessus (`--parallel 3`) : `apps.calepinage` 9 279 tests, 7 rouges (les 7 « nouveaux » ci-dessus, hors calx389) ; les 26 rouges de départ y sont verts. `apps.ventes`, `apps.crm`, `apps.stock`, `core` : en cours.
+`banc-final` (locale, non poussée) = `e7222f7256` + les sept premières branches `lot69/cloud-*` (T3 comprise), fusionnées sans conflit. Suite complète dessus, `--exclude-tag=pdf --exclude-tag=slow` :
+
+| Label | Exécutés | Rouges | Détail |
+|---|---|---|---|
+| `apps.calepinage` | 9 279 | 7 | Les 7 « nouveaux » ci-dessous (5 corrigés depuis par `lot69/cloud-io-layout`, 2 gardes de code restantes). Aucun des rouges calepinage de départ. |
+| `apps.ventes` | 12 099 | 4 | `test_empreintes_html_identiques` (environnement) + 3 nouveaux, lane en cours. |
+| `apps.crm` | 5 979 | 0 | |
+| `apps.stock` | 3 514 | 0 | Sur base fraîche. |
+| `core` | 3 591 | 1 | `test_endpoint_permission_inventory.test_inventory_artifact_is_in_sync`, lane en cours. |
+
+Erreur du banc, corrigée : un premier passage enchaînait les labels sur la même base de test et donnait 107 erreurs dans `apps.stock` et 127 dans `core` (clés étrangères sur les types de contenu). Rejoués sur base fraîche, ce sont les chiffres ci-dessus.
+
+Trois rouges `apps.ventes` nouveaux, **prouvés rouges sur `e7222f7256` pure** (lane `lot69/cloud-ventes-nouveaux` en cours) :
+- `test_build_from_layout.TestBuildFromLayout.test_d3_pose_muette_et_lead_sans_souhait_deux_options_si_elles_se_composent` (erreur) ;
+- `test_agr300_proposition_agricole_sans_economie_residentielle.Agr300PropositionReelleTests.test_r3_f3_pompage_interne_jamais_dans_la_charge_publique` ;
+- `test_split_devis_domaine.DeplacementsDomaineTests.test_regions_deplacees_fideles` (région `cal`, `SPL266`).
 
 ### T3 rejouée avec la base
 
