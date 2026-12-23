@@ -93,7 +93,7 @@ import { viderObstaclesAnnulable, LIBELLE_EFFACER_OBSTACLES_DU_PAN } from './ban
 import { bandesDepuisGabarit, estBande } from './bandeGabarit'; // ACAL1432
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
 import { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, positionDeCopie, obstacleDansLePan, obstaclesSurLeToit, pansDuToit, panQuiContient, rangerDansLeurPan, panDuClic, obstaclesDuPan, motifApresGeste, panQuiRecoit } from './obstacleHorsToit'; // ACAL2143, lot 65, Rejeu 32, D-ACAL-317
-import { brancherCotes, direSousChamp, purgerRefus, refusDeRayon } from './obstacleSaisie'; // OBS-VAL
+import { brancherCotes, direSousChamp, peindreAvis, purgerRefus, refusDeRayon } from './obstacleSaisie'; // OBS-VAL
 
 /** CAL72 — provenances proposées (vocabulaire `core.calepinage.types.Provenance`), avec
  *  libellé FR + note « bloque le compte » pour PLAN/DEVINE. */
@@ -1451,6 +1451,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     if (obsEditPanel) obsEditPanel.hidden = !o;
     syncEngageBanner(); // CAL72 — visible même sans sélection (porte sur TOUS les obstacles)
     purgerRefus(o?.id ?? null, obsLengthEl, obsWidthEl, obsHeightEl); // OBS-VAL
+    peindreAvis(obsEditPanel, o, ctx); // OBS-GRAND
     if (!o) return;
     if (obsLengthEl && document.activeElement !== obsLengthEl) obsLengthEl.value = fmt1(o.lengthM);
     if (obsWidthEl && document.activeElement !== obsWidthEl) obsWidthEl.value = fmt1(o.widthM);
@@ -1872,7 +1873,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   // frappe et relançait le re-pavage. OBS-VAL : au commit, une cote hors bornes est
   // refusée sous son champ (la valeur précédente reste).
   const parseNum = (s: string): number => parseFloat((s || '').replace(/\s/g, '').replace(',', '.'));
-  brancherCotes({ longueur: obsLengthEl, largeur: obsWidthEl, hauteur: obsHeightEl }, () => ctx.obstacles.find((x) => x.id === ctx.selectedObsId) ?? null, updateSelected, fmt1); // OBS-VAL
+  brancherCotes({ longueur: obsLengthEl, largeur: obsWidthEl, hauteur: obsHeightEl }, () => ctx.obstacles.find((x) => x.id === ctx.selectedObsId) ?? null, updateSelected, fmt1, ctx); // OBS-VAL, OBS-GRAND
   obsTypeEl?.addEventListener('change', () => {
     if (!ctx.selectedObsId) return;
     const type = obsTypeEl.value as ObstacleType;

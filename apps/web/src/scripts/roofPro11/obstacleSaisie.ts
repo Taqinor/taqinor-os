@@ -11,6 +11,9 @@ import {
   withHeight,
   type Obstacle,
 } from '../../lib/obstacles';
+import { pointInPolygon, type LngLat } from '../../lib/roof';
+import { DEG2M, DEG2RAD } from './constants';
+import { pansDuToit } from './obstacleHorsToit';
 
 /** Lecture d'un nombre tapé, virgule ou point. */
 export const lireSaisie = (s: string): number => parseFloat((s || '').replace(/\s/g, '').replace(',', '.'));
@@ -31,6 +34,54 @@ export const refusDeRayon = (saisie: string): string | null =>
   Number.isFinite(lireSaisie(saisie))
     ? refusDeCote(saisie, 'Le rayon', OBSTACLE_MIN_DIM_M / 2, OBSTACLE_MAX_DIM_M / 2)
     : null; // vide ou illisible : le refus existant du disque (« saisissez son rayon ») le dit déjà
+
+type Toit = Parameters<typeof pansDuToit>[0];
+
+/** OBS-GRAND — le pan qui contient le centre de l'obstacle et ses étendues nord-sud / est-ouest (m). */
+function panSous(o: Obstacle, toit: Toit): { sommets: LngLat[]; nsM: number; eoM: number } | null {
+  const sommets = pansDuToit(toit).map((p) => p.vertices ?? []).find(
+    (v) => v.length >= 3 && pointInPolygon([o.centerLng, o.centerLat], v as [number, number][]));
+  if (!sommets) return null;
+  const etendue = (i: 0 | 1) => Math.max(...sommets.map((p) => p[i])) - Math.min(...sommets.map((p) => p[i]));
+  return { sommets, nsM: etendue(1) * DEG2M, eoM: etendue(0) * DEG2M * Math.cos(o.centerLat * DEG2RAD) };
+}
+
+/** OBS-GRAND — refus d'une cote tapée qui fait dépasser le pan sur ses DEUX dimensions (une réduction reste permise). */
+export function refusPlusGrand(avant: Obstacle, apres: Obstacle, toit: Toit): string | null {
+  const pan = panSous(apres, toit);
+  const grandit = apres.lengthM > avant.lengthM || apres.widthM > avant.widthM;
+  if (!pan || !grandit || apres.lengthM <= pan.nsM || apres.widthM <= pan.eoM) return null;
+  return `Refusé. L’obstacle serait plus grand que le pan sur ses deux côtés (environ ${nombre(pan.nsM)} m du nord au sud, ${nombre(pan.eoM)} m d’est en ouest).`;
+}
+
+/** Ce qui est à dire de l'obstacle choisi (dessiné, tracé ou posé par gabarit compris). */
+export function avisObstacle(o: Obstacle, toit: Toit): string[] {
+  const pan = panSous(o, toit);
+  if (!pan) return [];
+  const demiNs = o.lengthM / 2 / DEG2M;
+  const demiEo = o.widthM / 2 / (DEG2M * Math.cos(o.centerLat * DEG2RAD));
+  const couvre = pan.sommets.every(([lng, lat]) => Math.abs(lng - o.centerLng) <= demiEo && Math.abs(lat - o.centerLat) <= demiNs);
+  if (couvre) return ['Cet obstacle couvre tout le pan. Aucun panneau n’y tiendra.'];
+  if (o.lengthM > pan.nsM || o.widthM > pan.eoM) return ['Cet obstacle est plus grand que le pan. Vérifiez ses cotes.'];
+  return [];
+}
+
+/** Les phrases d'information de l'obstacle choisi, au bas de son panneau d'édition. */
+export function peindreAvis(hote: HTMLElement | null, o: Obstacle | null, toit: Toit): void {
+  if (!hote) return;
+  const phrases = o ? avisObstacle(o, toit) : [];
+  let el = hote.querySelector<HTMLElement>('#rp9-obs-avis');
+  if (!el) {
+    if (!phrases.length) return;
+    el = hote.ownerDocument.createElement('p');
+    el.id = 'rp9-obs-avis';
+    el.className = 'text-xs text-alert-300';
+    el.setAttribute('role', 'status');
+    hote.appendChild(el);
+  }
+  el.textContent = phrases.join(' ');
+  el.hidden = !phrases.length;
+}
 
 /** La phrase SOUS le champ (dans son libellé, ou juste après un libellé en ligne). `null` l'efface. */
 export function direSousChamp(champ: HTMLInputElement, message: string | null, obstacleId = ''): void {
@@ -79,6 +130,7 @@ export function brancherCotes(
   choisi: () => Obstacle | null,
   appliquer: (transforme: (o: Obstacle) => Obstacle) => void,
   texte: (metres: number) => string,
+  toit: Toit = {},
 ): void {
   const brancher = (
     champ: HTMLInputElement | null, sujet: string, min: number, max: number, videPermis: boolean,
@@ -87,7 +139,8 @@ export function brancherCotes(
     const o = choisi();
     if (!o) return;
     const vide = !champ.value.trim();
-    const refus = vide && videPermis ? null : refusDeCote(champ.value, sujet, min, max);
+    let refus = vide && videPermis ? null : refusDeCote(champ.value, sujet, min, max);
+    if (!refus && !videPermis) refus = refusPlusGrand(o, poser(o, lireSaisie(champ.value)), toit);
     direSousChamp(champ, refus && `${refus} La valeur précédente est gardée.`, o.id);
     if (refus) {
       const v = actuelle(o);

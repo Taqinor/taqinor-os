@@ -1846,3 +1846,43 @@ describe('OBS-VAL — une cote hors bornes est refusée et dite sous son champ',
     expect(bloc.textContent).not.toContain('Le rayon doit être');
   });
 });
+
+// OBS-GRAND — un obstacle plus grand que le toit était accepté sans un mot.
+describe('OBS-GRAND — un obstacle plus grand que son pan est dit, ou refusé à la saisie', () => {
+  const cos = Math.cos(33.5 * DEG2RAD);
+  const pt = (x: number, y: number): LngLat => [-7.6 + x / (DEG2M * cos), 33.5 + y / DEG2M];
+  const pan: LngLat[] = [pt(-2, -2), pt(2, -2), pt(2, 2), pt(-2, 2)]; // 4 m sur 4 m
+  const monter = (lengthM: number, widthM: number) => {
+    document.body.innerHTML = '<div id="rp9-obs-edit"><label class="block"><input id="rp9-obs-length" /></label><label class="block"><input id="rp9-obs-width" /></label></div>';
+    const [lng, lat] = pt(0, 0);
+    const ctx = { obstacles: [{ id: 'obs-1', centerLng: lng, centerLat: lat, lengthM, widthM }], selectedObsId: 'obs-1', obstacleMode: false, environment: [], closed: true, vertices: pan, activeAreaId: 'a1', areas: [] } as unknown as Ctx;
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {} , redrawTrace: () => {} }).selectObstacle('obs-1');
+    const saisir = (id: string, v: string) => { const e = document.getElementById(id) as HTMLInputElement; e.value = v; e.dispatchEvent(new window.Event('change')); };
+    const avis = () => document.getElementById('rp9-obs-avis')?.textContent ?? '';
+    return { ctx, saisir, avis };
+  };
+  it('qui tient sur le pan : aucune phrase', () => {
+    expect(monter(1, 1).avis()).toBe('');
+  });
+  it('plus grand sur une seule dimension : accepté, et dit ; la phrase part quand la cote redevient juste', () => {
+    const { ctx, saisir, avis } = monter(1, 1);
+    saisir('rp9-obs-length', '6');
+    expect(ctx.obstacles[0].lengthM).toBe(6);
+    expect(avis()).toContain('Cet obstacle est plus grand que le pan');
+    saisir('rp9-obs-length', '1');
+    expect(avis()).toBe('');
+  });
+  it('plus grand sur les deux dimensions à la saisie : refusé sous le champ, la valeur reste', () => {
+    const { ctx, saisir } = monter(6, 1);
+    saisir('rp9-obs-width', '6');
+    expect(ctx.obstacles[0].widthM).toBe(1);
+    expect(document.getElementById('rp9-obs-width-refus')!.textContent).toContain('plus grand que le pan sur ses deux côtés');
+  });
+  it('dessiné sur tout le pan : « aucun panneau n’y tiendra », et on peut encore le réduire', () => {
+    const { ctx, saisir, avis } = monter(8, 8);
+    expect(avis()).toContain('Cet obstacle couvre tout le pan. Aucun panneau n’y tiendra.');
+    saisir('rp9-obs-width', '6');
+    expect(ctx.obstacles[0].widthM).toBe(6);
+  });
+});
