@@ -145,6 +145,45 @@ def _noms_des_pans(geometrie, vers_feuille, coins_du_module):
     return '<g class="noms-de-pans">%s</g>' % ''.join(textes) if textes else ''
 
 
+def _paginer(feuilles, pages_de_pan):
+    """P102-16 — « n / N » en bas à droite de chaque page d'un document de plusieurs pages (les feuilles A3, puis les
+    feuilles A4 de pan). Une seule page : rien ne change."""
+    from .planche import FORMAT_A3_MM, GRIS_TEXTE, MARGE_MM, _n
+
+    a3 = feuilles.count('<div class="feuille">') or 1
+    total = a3 + pages_de_pan.count('<div class="feuille-pan">')
+    morceaux = (feuilles + pages_de_pan).split('</svg>')
+    if total < 2 or len(morceaux) != total + 1:
+        return feuilles, pages_de_pan
+    for rang in range(total):
+        largeur, hauteur = FORMAT_A3_MM if rang < a3 else (297.0, 210.0)
+        morceaux[rang] += ('<text x="%s" y="%s" font-size="3" text-anchor="end" fill="%s">%d / %d</text>\n'
+                           % (_n(largeur - MARGE_MM), _n(hauteur - 3.5), GRIS_TEXTE, rang + 1, total))
+    coupe = len('</svg>'.join(morceaux[:a3])) if pages_de_pan else None
+    html = '</svg>'.join(morceaux)
+    if coupe is None:
+        return html, ''
+    coupe += len('</svg>') + (len('</div>') if feuilles.count('<div class="feuille">') else 0)
+    return html[:coupe], html[coupe:]
+
+
+def _pages_de_feuilles(svg):
+    """Chaque feuille d'un SVG empilé devient un ``<svg>`` A3 autonome, dans
+    sa propre ``div.feuille`` (une page)."""
+    import re
+
+    from .planche import DEBUT_FEUILLE, FIN_FEUILLE, FORMAT_A3_MM, _n
+
+    largeur, hauteur = FORMAT_A3_MM
+    ouverture = ('<svg xmlns="http://www.w3.org/2000/svg" version="1.1" '
+                 'width="%smm" height="%smm" viewBox="0 0 %s %s">'
+                 % (_n(largeur), _n(hauteur), _n(largeur), _n(hauteur)))
+    motif = re.compile(re.escape(DEBUT_FEUILLE) + r'\n<svg [^>]*>\n(.*?)\n'
+                       r'</svg>\n' + re.escape(FIN_FEUILLE), re.DOTALL)
+    return ''.join('<div class="feuille">%s\n%s\n</svg></div>'
+                   % (ouverture, corps) for corps in motif.findall(svg))
+
+
 def _par_chaine(electrique):
     """P96-04 — les modules par chaîne : le nombre publié, sinon la répartition
     lue sur l'affectation (« 6 et 5 »), sinon ``None``."""

@@ -56,7 +56,8 @@ from .feuille_surface_terrain import (
 from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
 from .planche_mentions import (
-    _date_du_pied, _nom_d_obstacle, _noms_des_pans, _par_chaine, _texte_d_orientation, _versants_est_ouest)
+    _date_du_pied, _nom_d_obstacle, _noms_des_pans, _pages_de_feuilles, _paginer, _par_chaine, _texte_d_orientation,
+    _versants_est_ouest)
 from .repere_tables import (
     PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
 from .valeurs import nombre as _nombre, pente_du_pan
@@ -1639,41 +1640,6 @@ def html_de_planche(svg, style_en_plus='', pages_en_plus=''):
         + style + style_en_plus + '</style></head><body>' + svg
         + pages_en_plus + '</body></html>'
     )
-
-
-def _paginer(feuilles, pages_de_pan):
-    """P102-16 — « n / N » en bas à droite de chaque page d'un document de plusieurs pages (les feuilles A3, puis les
-    feuilles A4 de pan). Une seule page : rien ne change."""
-    a3 = feuilles.count('<div class="feuille">') or 1
-    total = a3 + pages_de_pan.count('<div class="feuille-pan">')
-    morceaux = (feuilles + pages_de_pan).split('</svg>')
-    if total < 2 or len(morceaux) != total + 1:
-        return feuilles, pages_de_pan
-    for rang in range(total):
-        largeur, hauteur = FORMAT_A3_MM if rang < a3 else (297.0, 210.0)
-        morceaux[rang] += ('<text x="%s" y="%s" font-size="3" text-anchor="end" fill="%s">%d / %d</text>\n'
-                           % (_n(largeur - MARGE_MM), _n(hauteur - 3.5), GRIS_TEXTE, rang + 1, total))
-    coupe = len('</svg>'.join(morceaux[:a3])) if pages_de_pan else None
-    html = '</svg>'.join(morceaux)
-    if coupe is None:
-        return html, ''
-    coupe += len('</svg>') + (len('</div>') if feuilles.count('<div class="feuille">') else 0)
-    return html[:coupe], html[coupe:]
-
-
-def _pages_de_feuilles(svg):
-    """Chaque feuille d'un SVG empilé devient un ``<svg>`` A3 autonome, dans
-    sa propre ``div.feuille`` (une page)."""
-    import re
-
-    largeur, hauteur = FORMAT_A3_MM
-    ouverture = ('<svg xmlns="http://www.w3.org/2000/svg" version="1.1" '
-                 'width="%smm" height="%smm" viewBox="0 0 %s %s">'
-                 % (_n(largeur), _n(hauteur), _n(largeur), _n(hauteur)))
-    motif = re.compile(re.escape(DEBUT_FEUILLE) + r'\n<svg [^>]*>\n(.*?)\n'
-                       r'</svg>\n' + re.escape(FIN_FEUILLE), re.DOTALL)
-    return ''.join('<div class="feuille">%s\n%s\n</svg></div>'
-                   % (ouverture, corps) for corps in motif.findall(svg))
 
 
 def _assainir(texte):
