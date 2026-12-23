@@ -2493,32 +2493,6 @@ describe('Étape Résultats — mise en page de la coque (ACAL2076, ACAL2077)', 
   })
 })
 
-/* Lot 25 (critique K, A2) — le résultat que l'étape Résultats relit n'est publié que s'il vaut pour la version COURANTE de la
-   pose (même porte que `relireResultatPartage`) : une lecture partie avant un enregistrement ne devient jamais « fraîche ». */
-describe('Étape Résultats — publication versionnée du résultat lu (critique K, A2)', () => {
-  it('une réponse partie avant un enregistrement n’est pas publiée ; la lecture repart sur la version courante', async () => {
-    const { ecouterResultat } = await import('../../simulationFraiche')
-    const ancienne = COMPLET()
-    ancienne.production.total.p50_kwh = 11111
-    const recente = COMPLET()
-    recente.production.total.p50_kwh = 22222
-    let rendreAncienne
-    calepinageApi.calepinages.resultat
-      .mockReturnValueOnce(new Promise((ok) => { rendreAncienne = ok }))
-      .mockResolvedValue({ data: recente })
-    declarerSource(1, '1|v1')
-    const publies = []
-    const arret = ecouterResultat(1, (r) => publies.push(r.production.total.p50_kwh))
-    rendre()
-    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1))
-    declarerSource(1, '1|v2') // un enregistrement survient pendant la lecture
-    rendreAncienne({ data: ancienne })
-    await waitFor(() => expect(publies).toContain(22222))
-    expect(publies).not.toContain(11111)
-    arret()
-  })
-})
-
 /* ACAL1623 — la phrase du rendement hors de la plage de la société, servie par `parcours.manque`, se lit à l'étape
    Résultats en Guidé comme en Expert, et disparaît quand la borne n'est plus franchie. */
 describe('ACAL1623 — rendement hors de la plage vraisemblable, à l’étape Résultats', () => {

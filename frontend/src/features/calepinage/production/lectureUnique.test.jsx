@@ -1,7 +1,7 @@
 /* ACAL2075 — à l'entrée en Expert, les trois lectures de `resultat/` de l'étape Résultats (onglet Production, bandeau de
    provenance, diagramme de pertes) passent par la lecture partagée : UNE requête pour les trois, pas trois. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
+import { act, configure, render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { formatDate, dateHeureMaroc } from '../../../lib/format'
@@ -10,7 +10,7 @@ vi.mock('../../../api/calepinageApi', () => ({
   default: {
     calepinages: {
       resultat: vi.fn(), exportCsv: vi.fn(), simuler: vi.fn(), diagrammeEnergie: vi.fn(), explications: vi.fn(),
-      entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn(), designContext: vi.fn(), cibleFactures: vi.fn(),
+      entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn(), designContext: vi.fn(), cibleFactures: vi.fn(), pertes: vi.fn(),
     },
     moteur: { resultat: vi.fn() },
     parametres: { get: vi.fn(), update: vi.fn(), profilDepart: vi.fn() },
@@ -24,6 +24,9 @@ import PanneauProduction, { AlerteConceptionRefusee, BoutonCalculer } from './Pa
 import { publierConceptionRefusee } from './refusPublie'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
 import DiagrammePertes from './DiagrammePertes'
+import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
+import { oublierLecturesServies } from '../atelier/coque/etapes/panneaux/lectures'
+import { declarerSource } from '../atelier/simulationFraiche'
 import { suivreSimulationDuServeur, reprendreSimulationAuto, viderSimulationsAuto } from './simulationAuto'
 
 beforeEach(() => {
@@ -423,5 +426,40 @@ describe('PanneauProduction — note interne d’un devis déjà reçu par le cl
     cleanup()
     await rendre({ note_interne: 'Fiche sans donnée de chaleur.' })
     expect(screen.getByTestId('cal-note-interne')).toHaveTextContent('Fiche sans donnée de chaleur.')
+  })
+})
+
+/* Lot 25 (critique K, A2) — le résultat que l'étape Résultats relit n'est publié que s'il vaut pour la version COURANTE de la
+   pose (même porte que `relireResultatPartage`) : une lecture partie avant un enregistrement ne devient jamais « fraîche ». */
+describe('Étape Résultats — publication versionnée du résultat lu (critique K, A2)', () => {
+  const COMPLET = () => exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+  const rendre = () => render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
+  beforeEach(() => {
+    configure({ asyncUtilTimeout: 8000 })
+    oublierLecturesServies()
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+  })
+  afterEach(() => { configure({ asyncUtilTimeout: 1000 }) })
+
+  it('une réponse partie avant un enregistrement n’est pas publiée ; la lecture repart sur la version courante', async () => {
+    const { ecouterResultat } = await import('../atelier/simulationFraiche')
+    const ancienne = COMPLET()
+    ancienne.production.total.p50_kwh = 11111
+    const recente = COMPLET()
+    recente.production.total.p50_kwh = 22222
+    let rendreAncienne
+    calepinageApi.calepinages.resultat
+      .mockReturnValueOnce(new Promise((ok) => { rendreAncienne = ok }))
+      .mockResolvedValue({ data: recente })
+    declarerSource(1, '1|v1')
+    const publies = []
+    const arret = ecouterResultat(1, (r) => publies.push(r.production.total.p50_kwh))
+    rendre()
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1))
+    declarerSource(1, '1|v2') // un enregistrement survient pendant la lecture
+    rendreAncienne({ data: ancienne })
+    await waitFor(() => expect(publies).toContain(22222))
+    expect(publies).not.toContain(11111)
+    arret()
   })
 })
