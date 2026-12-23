@@ -69,17 +69,28 @@ def _total_nul(investissement):
         _positif(investissement.get(cle)) for cle in ('ht', 'ttc'))
 
 
+#: Lot 69 — les postes qu'aucune installation n'évite : à 0 MAD, ils manquent au total (jamais « offerts »).
+POSTES_OBLIGATOIRES = ('installation', 'transport')
+
+
+def _poste_obligatoire(designation):
+    from apps.ventes.domain.catalogue import classer_produit
+    return classer_produit(designation) in POSTES_OBLIGATOIRES
+
+
 def _articles_sans_prix_du_devis(lignes, a_renseigner, total_nul):
     """R92-11 — le nombre de lignes DU DEVIS sans prix : comptée (ni option,
     ni quantité nulle), montant nul. Sur un total positif, seulement les
-    panneaux, les onduleurs et les articles que l'étude dit « prix à
-    renseigner » : une prestation offerte à 0 MAD ne manque pas au total."""
+    panneaux, les onduleurs, l'installation, le transport et les articles que
+    l'étude dit « prix à renseigner » : une autre prestation offerte à 0 MAD
+    ne manque pas au total."""
     return sum(
         1 for li in lignes
         if not li.get('optionnelle') and _total_nul(li)
         and (li.get('quantite') is None or _positif(li.get('quantite')))
         and (total_nul or li.get('panneau') or li.get('onduleur')
-             or _norme(li.get('designation')) in a_renseigner))
+             or _norme(li.get('designation')) in a_renseigner
+             or _poste_obligatoire(li.get('designation'))))
 
 
 def investissement_non_chiffre(investissement, lignes, apercu, *,
