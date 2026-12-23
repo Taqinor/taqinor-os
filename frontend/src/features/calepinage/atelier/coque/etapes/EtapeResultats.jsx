@@ -29,7 +29,7 @@ import OutilPosePompage from '../../../commun/OutilPosePompage'
 import { useModeExpert } from '../../modeExpert'
 import { PARAM_ONGLET } from '../../onglets'
 import { premierOngletEtape } from '../../parcoursGuide'
-import { relireResultatPartage, erreurDefinitive, raisonDeRelance } from '../../simulationFraiche'
+import { relireResultatPartage, erreurDefinitive, raisonDeRelance, usePoseModifiee } from '../../simulationFraiche'
 import { publierRefus } from '../../../production/refusPublie'
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, raisonsProductionNulle } from '../../../production/productionNulle'
 import PanneauPertes from '../../PanneauPertes'
@@ -216,7 +216,9 @@ const ditTaille = ({ panneaux, kwc, watt = null }) => `${formatNumber(kwc, { dec
   typeof panneaux === 'number' ? ` (${panneauxDuModule(panneaux, watt)})` : ''}`
 
 /** R27-2 — exportée pour son test (le module de test de l’étape dépasse 2 000 lignes). */
-export function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null, sansChiffre = false, avant = false }) {
+export function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null, sansChiffre = false, avant = false, enregistree = false }) {
+  // R104-9 — une autre pose est à l'écran : celle des chiffres servis se nomme « la pose enregistrée », jamais « votre pose ».
+  const [laPose, deLaPose] = enregistree ? ['la pose enregistrée', 'de la pose enregistrée'] : ['votre pose', 'de votre pose']
   const kwh = typeof bloc.production_annuelle_kwh === 'number' ? bloc.production_annuelle_kwh : null
   const dit = (n) => `${formatNumber(n, { decimals: 0 })} kWh par an`
   // Lot 69 (Y5) — un chiffre montré avant toute simulation de la pose se dit comme tel.
@@ -246,7 +248,7 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
   ) : null
   const lieSansLaPose = lie && lie.a_jour === false && lie.devis !== envoye?.devis
   // ACAL2015 / D-ACAL-86 — la simulation à jour est LE chiffre : la carte ne garde que ses phrases sans chiffre.
-  if (sansChiffre && !(bloc.designations ?? []).length && !lieSansLaPose) return null
+  if (sansChiffre && !(bloc.designations ?? []).length && !lieSansLaPose && !lie?.ecart) return null
   return (
     <section className="cal-res-carte cal-res-carte-conception flex flex-col gap-1" data-zone="production-conception"
       data-chiffre={different ? 'deux' : 'un-seul'}>
@@ -254,11 +256,11 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
         <>
           <p>
             {`Production de la conception : ${dit(kwh)}, calculée pour la conception du lead : ${ditTaille(taille)} — `
-              + `votre pose en compte ${ditTaille({ panneaux: pose.total_modules, kwc: pose.kwc })}${estimation}.`}
+              + `${laPose} en compte ${ditTaille({ panneaux: pose.total_modules, kwc: pose.kwc })}${estimation}.`}
           </p>
           <p className="cal-res-sourdine">
-            {simulee ? 'La production simulée de votre pose est ci-dessous.'
-              : 'La production de votre pose sera celle de sa simulation.'}
+            {simulee ? `La production simulée ${deLaPose} est ci-dessous.`
+              : `La production ${deLaPose} sera celle de sa simulation.`}
           </p>
         </>
       ) : sansChiffre ? null : (
@@ -310,11 +312,12 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
       )}
       {/* T4-X7-006 — le devis LIÉ (la V2 brouillon après une révision) qui ne porte pas la pose enregistrée : l'écart
           reste NOMMÉ (servi `conception.devis_lie.a_jour`, prédicat des empreintes), avec le geste qui le comble. */}
-      {lieSansLaPose && (
+      {(lieSansLaPose || lie?.ecart) && (
         <p className="cal-res-sourdine" data-zone="devis-lie-pose">
           {'Le devis lié '}
           <Link to={`/ventes/devis/${lie.devis}`} className="cal-res-lien-devis">{lie.reference || 'voir le devis'}</Link>
-          {' ne porte pas votre pose : « Resynchroniser le devis » (étape Documents) le met sur la pose.'}
+          {lie.ecart ? ` : ${lie.ecart}` : ' ne porte pas votre pose : « Resynchroniser le devis » (étape Documents) le met sur la pose.'}
+          {lie.ecart && lieSansLaPose && lie.statut === 'brouillon' ? ' « Resynchroniser le devis » (étape Documents) montre ce qui changerait.' : ''}
         </p>
       )}
     </section>
@@ -610,6 +613,24 @@ function SimulationEnAttente({ calepinageId, manquants }) {
   )
 }
 
+/** R104-9 — la pose à l'écran n'est pas celle des chiffres servis (scène modifiée depuis l'enregistrement, signal de la
+    coque) : l'étape le DIT, avec les deux nombres quand ils diffèrent, et le geste. Rien n'est calculé : `enregistres` est
+    `pose.total_modules` servi, `ecran` le compte du document du constructeur. */
+function PoseEcranDifferente({ enregistres, ecran }) {
+  const n = (v) => `${formatNumber(v, { decimals: 0 })} panneau${v > 1 ? 'x' : ''}`
+  const autreCompte = typeof ecran === 'number' && ecran !== enregistres
+  return (
+    <section className="cal-res-alerte" data-zone="pose-ecran-differente" role="status">
+      <p className="cal-res-alerte-titre">
+        {autreCompte
+          ? `Les chiffres de cette étape sont ceux de la pose enregistrée de ${n(enregistres)} ; la pose à l’écran en compte ${formatNumber(ecran, { decimals: 0 })}, pas encore enregistrés.`
+          : `La pose à l’écran a été modifiée depuis son enregistrement : les chiffres de cette étape sont ceux de la pose enregistrée (${n(enregistres)}).`}
+      </p>
+      <p className="cal-res-alerte-texte">Enregistrez la pose, puis relancez la simulation pour voir ses résultats.</p>
+    </section>
+  )
+}
+
 export default function EtapeResultats({
   calepinageId = null, lectureSeule = false, parcours = null, action = null, intervalleMs = 2000, contexte: contexteAtelier = null,
   builderApi = null, // la pose à l'écran : dite quand l'enregistrée est vide (R40 D3)
@@ -637,7 +658,9 @@ export default function EtapeResultats({
   // T4-X5-001 — la taille de la conception (lecture partagée du design-context, jamais un second appel en vol).
   const contexte = useLectureServie('contexte', id, { actif: data?.conception != null })
   // R40 D3 — des panneaux posés à l'écran, aucun d'enregistré : l'étape dit la pose en cours (jamais « 0 », jamais « Posez »).
-  const poseEcran = usePoseVivante(data?.pose?.total_modules === 0, builderApi)
+  // R104-9 — la scène diffère du document enregistré (signal de la coque) : la pose à l'écran est suivie elle aussi.
+  const sceneModifiee = usePoseModifiee(id)
+  const poseEcran = usePoseVivante(data?.pose?.total_modules === 0 || sceneModifiee, builderApi)
   if (loading || error) {
     return (
       <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal236-erreur" forme="resultats"
@@ -684,6 +707,8 @@ export default function EtapeResultats({
     && (data?.conception?.devis_lie?.statut === 'brouillon' || data?.ecart_devis?.recu === false) // `recu` : servi sans conception
 
   const nonEnregistrees = data?.pose?.total_modules === 0 && poseEcran?.panneaux > 0
+  // R104-9 — des panneaux enregistrés, une scène modifiée : les chiffres servis sont ceux de la pose ENREGISTRÉE.
+  const autrePose = sceneModifiee && data?.pose?.total_modules > 0 && (poseEcran == null || poseEcran.panneaux > 0)
   const nulle = productionNulleAvecPanneaux(data) // Rejeu 24 — jamais « 0 kWh » pour une pose qui a des panneaux
   const kwcEcran = Number(String(poseEcran?.kwc ?? '').replace(/[^\d,]/g, '').replace(',', '.'))
   const dataAvant = nonEnregistrees
@@ -721,7 +746,7 @@ export default function EtapeResultats({
           : <p className="cal-res-carte" data-zone="production-sans-panneau">Posez des panneaux pour voir la production.</p>)
         : data?.conception
           ? <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet} taille={tailleConception}
-            p50={complet && !nulle ? total?.p50_kwh : null} sansChiffre={uniqueChiffre} avant={!simule} />
+            p50={complet && !nulle ? total?.p50_kwh : null} sansChiffre={uniqueChiffre} avant={!simule} enregistree={autrePose} />
           : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet}
             pose={data?.pose} />}
       {/* ACAL1638 / D-ACAL-203 — dès qu'un devis est lié, la ligne dit ce que le document imprime : le chiffre unique
@@ -733,6 +758,7 @@ export default function EtapeResultats({
 
   return (
     <div className="cal-res" data-zone="etape-resultats">
+      {autrePose && <PoseEcranDifferente enregistres={data.pose.total_modules} ecran={poseEcran?.panneaux ?? null} />}
       {!complet && paves}
       {simule && <PanneauxNonRaccordes data={data} />}
       {/* Lot 41 — la simulation a réussi, la conception est refusée : dit près du résultat (avant simulation, c'est la
@@ -753,10 +779,18 @@ export default function EtapeResultats({
       {/* ACAL1623 — le rendement hors de la plage de la société : la phrase SERVIE (`parcours.manque`, code
           `rendement_invraisemblable`), lue en Guidé comme en Expert ; absente dès que la borne n'est plus franchie. */}
       {simule && <RendementHorsPlage parcours={parcours} />}
+      {/* R104-11 — résultat incomplet (pas de tuiles) : la batterie du devis lié que la simulation ne compte pas reste dite
+          (phrase et geste SERVIS, ceux de la tuile « De la consommation » du résultat complet). */}
+      {incomplet && data?.batterie_du_devis_non_simulee?.phrase && (
+        <p className="cal-res-carte m-0" data-zone="batterie-du-devis" role="status">
+          {[data.batterie_du_devis_non_simulee.phrase, data.batterie_du_devis_non_simulee.geste].filter(Boolean).join(' ')}
+        </p>
+      )}
       {complet && (
         <>
-          <TuilesResultat data={data}
-            phraseCouverture={phraseCouvertureConception(data, contexte)} />
+          <TuilesResultat data={data} nomProduction={autrePose ? 'Production la première année · pose enregistrée' : null}
+            phraseCouverture={phraseCouvertureConception(data, contexte)}
+            leadId={contexteAtelier?.calepinage?.lead ?? (contexte.etat === 'ok' ? contexte.donnees?.calepinage?.lead : null) ?? null} />
           {paves}
           <PointsElectriquesARegler parcours={parcours} />
           <ChutesTension resultat={data} className="cal-res-carte flex flex-col gap-1"

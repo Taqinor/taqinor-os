@@ -60,6 +60,8 @@ export interface FreePanel {
 export interface FreeObstacle {
   ring: Vec2[];
   clearanceM: number;
+  /** P102-01 — ce n'est pas un obstacle mais ce que le pan partage avec un AUTRE pan : refus nommé `pan`. */
+  autrePan?: true;
 }
 
 /**
@@ -96,7 +98,7 @@ export interface FreeLayoutState {
 }
 
 /** Pourquoi un placement est refusé. Ordre = priorité d'affichage. */
-export type FreeViolation = 'outline' | 'overlap' | 'obstacle' | 'setback' | 'gap';
+export type FreeViolation = 'outline' | 'overlap' | 'obstacle' | 'pan' | 'setback' | 'gap';
 
 /** Verdict d'un placement + les distances MESURÉES (pour l'affichage honnête). */
 export interface FreeCheck {
@@ -303,7 +305,7 @@ export function checkRect(
     if (o.ring.length < 3) continue;
     const ringO = o.ring.map(([x, y]) => toUV(g, x, y));
     if (distRectToPolygon(r, ringO) <= o.clearanceM) {
-      violations.push('obstacle');
+      violations.push(o.autrePan ? 'pan' : 'obstacle');
       break;
     }
   }
@@ -313,7 +315,7 @@ export function checkRect(
   // — RELÂCHABLE : écart entre panneaux —
   if (!overlaps && panelM !== null && panelM < margins.gapM - FREE_EDGE_EPS_M) violations.push('gap');
 
-  const hard = violations.some((v) => v === 'outline' || v === 'overlap' || v === 'obstacle');
+  const hard = violations.some((v) => v === 'outline' || v === 'overlap' || v === 'obstacle' || v === 'pan');
   return { ok: violations.length === 0, violations, hard, edgeM, panelM };
 }
 
@@ -481,7 +483,7 @@ export function checkPanelRotation(
     // distance polygone-à-polygone (même esprit que distRectToPolygon, généralisé).
     const d = polyOverlap(corners, ringO) ? 0 : polySeparation(corners, ringO);
     if (d <= o.clearanceM) {
-      violations.push('obstacle');
+      violations.push(o.autrePan ? 'pan' : 'obstacle');
       break;
     }
   }
@@ -489,7 +491,7 @@ export function checkPanelRotation(
   if (!violations.includes('outline') && edgeM < margins.setbackM - FREE_EDGE_EPS_M) violations.push('setback');
   if (!overlaps && panelM !== null && panelM < margins.gapM - FREE_EDGE_EPS_M) violations.push('gap');
 
-  const hard = violations.some((v) => v === 'outline' || v === 'overlap' || v === 'obstacle');
+  const hard = violations.some((v) => v === 'outline' || v === 'overlap' || v === 'obstacle' || v === 'pan');
   return { ok: violations.length === 0, violations, hard, edgeM, panelM };
 }
 
@@ -904,7 +906,7 @@ export function hardViolationsFor(
     const ringO = o.ring.map(([x, y]) => toUV(g, x, y));
     const d = polyOverlap(corners as Vec2[], ringO) ? 0 : polySeparation(corners as Vec2[], ringO);
     if (d <= o.clearanceM) {
-      violations.push('obstacle');
+      violations.push(o.autrePan ? 'pan' : 'obstacle');
       break;
     }
   }

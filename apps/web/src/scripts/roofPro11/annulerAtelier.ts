@@ -83,6 +83,7 @@ export function creerAnnulerAtelier(deps: AnnulerAtelierDeps): {
         b.type = 'button';
         b.className = ancre.className;
         b.dataset.gesteAtelier = crochet;
+        b.disabled = true; // R105-13 — pile vide au montage ; ensuite `syncUndoRedoButtons` (layoutEditor) l'écrit.
         b.textContent = libelle;
         b.title = nom;
         b.setAttribute('aria-label', nom);

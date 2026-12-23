@@ -168,3 +168,12 @@ export function direEcartALaPose(poses: number, ctx: Pick<Ctx, 'neededPanels'> &
   const c = cibleDeLAtelier(ctx, watt);
   direEcartPoseRelue(poses, c ? c.panneaux : ctx.neededPanels, fmt, rouverte, `${c ? ` (${c.origine})` : ''}${suite}`, c ? 'cible' : 'à poser', c ? panneauxDesAutresPans(ctx) : 0);
 }
+
+/** « Posés ÷ … » de la fenêtre de pose. LA cible servie est celle du DOSSIER (P102-07) : elle fait face aux panneaux de tous les
+ *  pans, et le libellé le dit. Sans cible servie, le nombre à poser est celui du pan ouvert : seul ce pan compte, comme avant. */
+export function posesSurCible(surCePan: number, ctx: Pick<Ctx, 'neededPanels'> & Partial<Pick<Ctx, 'areas' | 'activeAreaId'>> & Parameters<typeof cibleDeLAtelier>[0], watt: number | null | undefined): { pct: number; libelle: string } {
+  const c = cibleDeLAtelier(ctx, watt);
+  const autres = c ? panneauxDesAutresPans(ctx) : 0;
+  const mot = c ? 'cible' : 'à poser';
+  return { pct: Math.round(((surCePan + autres) / (c ? c.panneaux : ctx.neededPanels)) * 100), libelle: `${autres > 0 ? 'Posés en tout' : 'Posés'} ÷ ${mot}` };
+}

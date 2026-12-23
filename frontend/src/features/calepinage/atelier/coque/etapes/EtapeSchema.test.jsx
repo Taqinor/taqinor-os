@@ -656,6 +656,25 @@ describe('Étape Résultats — une seule production annuelle, brouillon lié ou
     if (devisLie) expect(document.querySelector('[data-zone="devis-lie-pose"]')).toHaveTextContent('ne porte pas votre pose')
   })
 
+  it('R104-7 — l’écart servi du devis lié est dit tel quel ; le geste n’est proposé que sur un brouillon à revoir', async () => {
+    const lie = exempleContrat('calepinage', 'calepinage_resultat', 'r104_7_devis_lie')
+    const ligne = async (devisLie) => {
+      const d = resultat()
+      d.conception.devis_lie = devisLie
+      await ouvrir(d)
+      const texte = document.querySelector('[data-zone="devis-lie-pose"]')?.textContent ?? ''
+      cleanup()
+      return texte.replace(/\s/g, ' ')
+    }
+    const brouillon = await ligne(lie)
+    expect(brouillon).toContain(`Le devis lié ${lie.reference} : ${lie.ecart}`.replace(/\s/g, ' '))
+    expect(brouillon).toContain('« Resynchroniser le devis »')
+    expect(brouillon).not.toContain('ne porte pas votre pose')
+    const envoye = await ligne({ ...lie, statut: 'envoye', a_jour: true })
+    expect(envoye).toContain('9 229 MAD par an au devis')
+    expect(envoye).not.toContain('Resynchroniser')
+  })
+
   // D-ACAL-275 — « jamais pour un brouillon lié » ne dépend ni de la taille ni de la complétude : la conception d'une AUTRE
   // taille, ou un résultat incomplet (plafond « au plus »), ne font pas revenir « Le devis annonce » d'un brouillon.
   it.each([['autre taille', false], ['résultat incomplet', true]])('D-ACAL-275 — brouillon lié, %s : toujours aucun « Le devis annonce »', async (_nom, incomplet) => {
@@ -1063,18 +1082,7 @@ describe('Étape Résultats — points électriques à régler (ACAL2171)', () =
 // Ici car `EtapeResultats.test.jsx` dépasse 2 000 lignes.
 describe('Étape Résultats — chutes de tension (P102-03)', () => {
   beforeEach(preparerResultats)
-  const complet = () => {
-    const base = contrat('calepinage_resultat', 'exemple')
-    base.cascade.postes_lisibles = {
-      depart_kwh: 16800, arrivee_kwh: 13700, arrivee_pct: 81.4, total_pct: 18.6, motif_absence: '',
-      postes: [
-        { poste: 'ombres_proches', libelle: 'Ombres proches', perte_kwh: 504, perte_pct: 3.0, statut: 'compte', etapes: [] },
-        { poste: 'poussiere', libelle: 'Poussière', perte_kwh: null, perte_pct: null, statut: 'non_compte', etapes: [] },
-        { poste: 'chaleur', libelle: 'Chaleur', perte_kwh: 1075, perte_pct: 6.4, statut: 'compte', etapes: [] },
-      ],
-    }
-    return base
-  }
+  const complet = () => contrat('calepinage_resultat', 'exemple')
   it('la chute avec la longueur utilisée, et la longueur saisie pas encore comptée ; rien sans câble servi', async () => {
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...complet(), ...contrat('calepinage_resultat', 'longueurs_saisies_non_comptees') } })
     rendrePoints()

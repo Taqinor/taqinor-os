@@ -140,7 +140,7 @@ import {
   panVierge,
   poserModuleDeDepart, ajoutDePanEnCours, monterToitGriseSousTrace, // ACAL1273, ACAL1329
 } from './roofPro11/zones';
-import { avecPartiesCommunes, sansInterdire, zonesCommunes } from './roofPro11/recouvrementPans'; // P102-01
+import { avecPartiesCommunes, sansInterdire, zonesCommunes } from './roofPro11/recouvrementPans'; import { avecAutresPans, casesPermises, horsPartieCommune } from './roofPro11/poseCommune'; // P102-01
 import { monterAlignementRangees, pavageCellulesDe, pavagePoseDe, retraitAlignementM } from './roofPro11/alignementRangees'; // ACAL584
 import { gesteCurseurPente, gesteTypeDeToit, motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
 import { monterCotesAretes } from './roofPro11/cotesAretes'; // ACAL1328
@@ -3430,7 +3430,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       footprintPerPanelM2: plan.grid.footprintPerPanelM2,
       setbackM: retraitAlignementM(sel.margin, setbacks.lateralM), // R93 — le retrait RÉELLEMENT appliqué (Pleine rive = 0), comme l'alignement
       sourcesOmbreENU: sourcesOmbreENU(),
-      obstacles: freeGeomFrom(ctx.layoutPlan, obstaclesDuPan(ctx))?.obstacles, // R93 — empreinte + dégagement, comme l'alignement des rangées
+      obstacles: avecAutresPans(freeGeomFrom(ctx.layoutPlan, obstaclesDuPan(ctx)), ctx)?.obstacles, // R93 — empreinte + dégagement, comme l'alignement des rangées
     };
     const res = departagerRemplissage(entree, priorite);
     if (!res.departage || !res.panels.length) {
@@ -4157,7 +4157,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     const scene = sceneMoteur();
     const sortie = centresDepuisPlan(resultat, scene);
     if (!sortie) return false;
-    const centres = versRepereDuPack(sortie.centres, sortie.ancrage, ctx.layoutPlan.pack.origin);
+    const centres = horsPartieCommune(ctx, versRepereDuPack(sortie.centres, sortie.ancrage, ctx.layoutPlan.pack.origin));
     if (!centres.length) return false;
     // R75 — le compte que « Remplir automatiquement » a ANNONCÉ : s'il en manque, le bandeau le dit, avec la raison.
     const annonces = modulesAnnoncesParLePlan(resultat, centres.length);
@@ -4171,7 +4171,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     layoutEditor.ensureLayoutState();
     const st = ctx.layoutState;
     if (!st || !st.cells.length) return false;
-    const reposes = resnapEnMasse(st.cells, centres);
+    const reposes = resnapEnMasse(casesPermises(st), centres);
     if (!reposes.length) return false;
     ctx.pushWorkshopHistory?.();
     st.occupied.clear();
