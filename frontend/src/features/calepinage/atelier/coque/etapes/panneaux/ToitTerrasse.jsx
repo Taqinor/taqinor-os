@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { useModeExpert } from '../../../modeExpert'
 import { PARAM_ONGLET } from '../../../onglets'
+import { formatNumber } from '../../../../../../lib/format'
 
 /* Toit terrasse en Guidé : les valeurs que la pose APPLIQUE, lues et jamais recalculées.
    Inclinaison : le document de l'outil. Pas entre rangées et reculs : publiés par l'outil
@@ -10,7 +11,7 @@ const nombre = (brut) => {
   const n = brut == null || brut === '' ? NaN : Number(brut)
   return Number.isFinite(n) ? n : null
 }
-const fr = (n) => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })
+const fr = (n) => formatNumber(n, { maxDecimals: 2 })
 
 function reculAuBord() {
   const d = document.querySelector('.rp9-setbacks')?.dataset
