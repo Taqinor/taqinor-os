@@ -224,9 +224,10 @@ def reviser_devis(devis, *, user=None, etudes=ETUDES_REVISION):
     calepinage) : calculées dans le clonage, ses études ne le voyaient pas
     (``calepinage_du_devis(V+1)`` vide ⇒ ni l'ombrage servi, ni la pose
     réelle, ni les chaînes du calepinage) et rien ne les refaisait. Appelé
-    HORS transaction (la vue « Réviser ») : le clonage ne calcule plus rien,
-    les études sont calculées UNE fois, après la re-liaison, hors du verrou
-    de la V1, et avant le retour (la réponse les porte). Appelé DANS la
+    HORS transaction (la vue « Réviser ») : rien n'est calculé dans la requête
+    (lot 69, reviser-rapide) — la V+1 reprend les blocs résidentiels de la V1
+    avec leur empreinte, et UN job les vérifie après la re-liaison
+    (``domain/etudes_revision``). Appelé DANS la
     transaction d'un appelant (prix négocié, révision après visite,
     révision sur la conception) : le clonage les calcule comme avant, et
     elles sont refaites au commit seulement si un calepinage a été re-lié à
@@ -240,6 +241,7 @@ def reviser_devis(devis, *, user=None, etudes=ETUDES_REVISION):
     from django.db import transaction
     from apps.ventes.models import Devis
     from apps.ventes import activity
+    from apps.ventes.domain import etudes_revision
     from apps.ventes.domain.creation_clone import cloner_devis
     from apps.ventes.selectors import racine_groupe
 
@@ -272,6 +274,7 @@ def reviser_devis(devis, *, user=None, etudes=ETUDES_REVISION):
             version=old.version + 1,
             version_parent=racine_groupe(old), revision=True,
             etudes=au_clonage)
+        reprises = differees and etudes_revision.reprendre_etudes(old, nd)
         old.is_active = False
         old.superseded_by = nd
         old.save(update_fields=['is_active', 'superseded_by'])
@@ -284,7 +287,7 @@ def reviser_devis(devis, *, user=None, etudes=ETUDES_REVISION):
             # l'appelant calculera (celles que l'acceptation portera) voient
             # SON calepinage.
             relier_calepinage_de_la_revision(old, nd, user=user)
-        au_commit = _calcul_au_commit(etudes, a_relier, differees)
+        au_commit = _calcul_au_commit(etudes, a_relier)
 
     # ACAL91 (C-ACAL-115) — l'événement de domaine ``devis_revise`` part APRÈS
     # le commit (jamais pour une V+1 annulée par un rollback), UNE fois, en
@@ -302,10 +305,11 @@ def reviser_devis(devis, *, user=None, etudes=ETUDES_REVISION):
                     recepteur, old.reference, nd.reference, resultat)
         # R6-N1 — APRÈS les abonnés (calepinage re-lié, ou re-liaison en
         # échec journalisée) : les études de la V+1 voient sa conception.
-        if au_commit is not None:
+        if differees:
+            etudes_revision.mettre_en_file(nd, forcer=not reprises)
+        elif au_commit is not None:
             _etudes_apres_reliaison(
-                nd, differees=differees,
-                exiger_calepinage=au_commit == _AU_COMMIT_SI_RELIE)
+                nd, exiger_calepinage=au_commit == _AU_COMMIT_SI_RELIE)
 
     transaction.on_commit(_emettre_devis_revise)
     return nd
@@ -351,14 +355,12 @@ _AU_COMMIT_SI_RELIE = 'si_relie'
 _AU_COMMIT_TOUJOURS = 'toujours'
 
 
-def _calcul_au_commit(etudes, a_relier, differees):
+def _calcul_au_commit(etudes, a_relier):
     """R6-N1 (suite) — le calcul que ``_emettre_devis_revise`` fait après les
     abonnés, ou ``None``. Avant l'acceptation, l'appelant les calcule au prix
     négocié, dans sa transaction : rien. L'appelant de la visite les refait
     lui-même : rien. Après la recomposition de l'atelier : LE calcul de la
     V+1. Sinon : hier."""
-    if differees:
-        return _AU_COMMIT_TOUJOURS
     if etudes in (ETUDES_AVANT_ACCEPTATION, ETUDES_PAR_LA_MISE_A_JOUR):
         return None
     if a_relier and etudes == ETUDES_PAR_L_APPELANT:
@@ -406,12 +408,11 @@ def relier_calepinage_de_la_revision(ancien, nouveau, *, user=None):
     return calepinage is not None and calepinage.devis_id == nouveau.pk
 
 
-def _etudes_apres_reliaison(nd, *, differees, exiger_calepinage=True):
+def _etudes_apres_reliaison(nd, *, exiger_calepinage=True):
     """R6-N1 — les études de la V+1 ``nd``, après la re-liaison du calepinage.
 
-    ``differees`` (appel hors transaction) : le clonage n'a rien calculé — LE
-    calcul, une fois, sur l'instance rendue à la vue. Sinon le clonage les a
-    calculées sans calepinage : refaites seulement si un calepinage est
+    L'appelant tient une transaction (la vue « Réviser » passe par
+    ``domain/etudes_revision``) : le clonage les a calculées sans calepinage : refaites seulement si un calepinage est
     désormais celui de la V+1 et qu'elle est encore un brouillon actif (une
     V+1 déjà acceptée dans la transaction de l'appelant n'est jamais
     réécrite) ; sans calepinage, rien (le résultat d'hier, à l'octet).
@@ -423,18 +424,16 @@ def _etudes_apres_reliaison(nd, *, differees, exiger_calepinage=True):
     dérivées absentes)."""
     from apps.ventes.models import Devis
     try:
-        cible = nd
-        if not differees:
-            from apps.ventes.conception.porte_calepinage import (
-                calepinage_lie_au_devis as calepinage_du_devis)
-            if exiger_calepinage and calepinage_du_devis(
-                    nd.pk, nd.company) is None:
-                return
-            cible = Devis.objects.filter(
-                pk=nd.pk, company_id=nd.company_id, is_active=True,
-                statut=Devis.Statut.BROUILLON).first()
-            if cible is None:
-                return
+        from apps.ventes.conception.porte_calepinage import (
+            calepinage_lie_au_devis as calepinage_du_devis)
+        if exiger_calepinage and calepinage_du_devis(
+                nd.pk, nd.company) is None:
+            return
+        cible = Devis.objects.filter(
+            pk=nd.pk, company_id=nd.company_id, is_active=True,
+            statut=Devis.Statut.BROUILLON).first()
+        if cible is None:
+            return
         rafraichir_etudes_du_devis(cible, force=True)
     except Exception:  # noqa: BLE001 — la révision est actée, l'échec journalisé (D-ENF22-BLE001)
         logger.exception('R6-N1 : études de la révision %s non calculées',

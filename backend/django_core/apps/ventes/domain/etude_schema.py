@@ -27,6 +27,8 @@ produit ; l'écran, non. Ce module NOMME cette différence au lieu de la laisser
 se jouer au dernier arrivé.
 """
 
+from contextlib import contextmanager
+
 # ── Les PROPRIÉTAIRES (l'étape qui a le droit d'écrire une clé DÉRIVÉE) ──────
 #: L'écran / le générateur de devis (entrées du commercial).
 ECRAN = 'ecran'
@@ -813,6 +815,27 @@ def rendre_en_memoire(devis, bloc):
     devis.etude_params = bloc
 
 
+def ranger_bloc(devis, bloc):
+    """Lot 69 (reviser-rapide) — persiste un bloc DÉJÀ composé par ses écrivains
+    (calcul en mémoire, études reprises de la V1). Le jeton d'édition n'avance
+    pas (comme la tâche de simulation) : une étude rangée en arrière-plan ne
+    refuse jamais l'enregistrement d'un écran ouvert."""
+    devis.etude_params = bloc
+    devis.save(update_fields=['etude_params'])
+
+
+@contextmanager
+def calcul_en_memoire(devis):
+    """Lot 69 (reviser-rapide) — dans ce contexte, :func:`ecrire` fusionne sur
+    CETTE instance sans rien persister : un calcul long se fait hors verrou et
+    l'appelant range le résultat d'un coup (:func:`ranger_bloc`)."""
+    devis._etude_en_memoire = True
+    try:
+        yield devis
+    finally:
+        del devis._etude_en_memoire
+
+
 def ecrire(devis, *, proprietaire=None, **cles):
     """L'UNIQUE écrivain d'``etude_params`` — il FUSIONNE, il ne remplace pas.
 
@@ -834,6 +857,8 @@ def ecrire(devis, *, proprietaire=None, **cles):
     total ne sont touchés (règle #4). Rend le bloc résultant.
     """
     bloc = appliquer(devis, proprietaire=proprietaire, **cles)
+    if getattr(devis, '_etude_en_memoire', False) is True:
+        return bloc
     if getattr(devis, 'pk', None) is not None:
         devis.save(update_fields=['etude_params'])
         # QJR545 — ``update_fields`` n'écrit pas ``updated_at`` : le jeton

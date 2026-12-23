@@ -997,3 +997,15 @@ def task_calculer_ecretage_onduleur(devis_id, company_id):
 
     bloc = executer(devis_id, company_id)
     return bool(bloc)
+
+
+# Lot 69 (reviser-rapide) — les études d'une révision, hors de la requête
+# « Réviser » (``domain/etudes_revision``). Aucun retry : un échec est dit dans
+# l'historique du devis, et l'envoi ou l'enregistrement suivant recalcule.
+@shared_task(name='ventes.calculer_etudes_revision', acks_late=True,
+             soft_time_limit=600, time_limit=660)
+def task_calculer_etudes_revision(devis_id, company_id, forcer=True):
+    """Vérifie puis range les études de la nouvelle version d'un devis."""
+    from .domain.etudes_revision import executer
+
+    return executer(devis_id, company_id, forcer)

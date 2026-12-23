@@ -379,14 +379,19 @@ class EtudesDeLaV2SuiventLeCalepinageTest(BaseApiCalepinage):
     def _reviser(self, *, hors_transaction=False):
         from apps.ventes.horaire.ombrage import perte_ombrage_du_devis
         from apps.ventes.tests.test_acal_devis_revise_evenement import (
-            espionner_etudes, hors_transaction as forcer_hors_transaction)
+            espionner_etudes, file_des_etudes, hors_transaction as forcer_hors_transaction, jouer)
 
         journal = []
         espionner_etudes(self, journal, mesure=perte_ombrage_du_devis)
         if hors_transaction:
             forcer_hors_transaction(self)
+        jobs = file_des_etudes(self)
         with self.materiel(), self.captureOnCommitCallbacks(execute=True):
             v2 = reviser_devis(self.v1, user=self.user)
+        if hors_transaction:  # lot 69 (reviser-rapide) : rien dans la requête, un job
+            self.assertEqual((journal, len(jobs)), ([], 1))
+            with self.materiel():
+                jouer(jobs)
         return v2, [appel for appel in journal if appel[1] == v2.pk]
 
     def test_accepter_sans_profil_ne_perime_pas_la_simulation(self):

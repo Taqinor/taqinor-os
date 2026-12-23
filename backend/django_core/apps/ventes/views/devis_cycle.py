@@ -522,8 +522,11 @@ class DevisCycleActionsMixin:
                                 status=status.HTTP_409_CONFLICT)
             return Response({'detail': exc.message, 'code': exc.code},
                             status=status.HTTP_409_CONFLICT)
+        # Lot 69 — les études sont vérifiées par un job : l'écran le dit.
+        from ..domain.etudes_revision import recalcul_en_cours
         return Response(
-            DevisSerializer(nd, context={'request': request}).data,
+            {**DevisSerializer(nd, context={'request': request}).data,
+             'recalcul_en_cours': recalcul_en_cours(nd.pk)},
             status=status.HTTP_201_CREATED)
 
     # api-only: l'écran « Prix négocié » arrive avec le panneau de vente (VNT75/VNT79).

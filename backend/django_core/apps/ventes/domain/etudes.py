@@ -575,7 +575,7 @@ def rafraichir_dimensionnement_devis(devis, *, force=False):
         return None
 
 
-def rafraichir_etudes_du_devis(devis, *, force=False):
+def rafraichir_etudes_du_devis(devis, *, force=False, en_memoire=False):
     """L-1V (24/08/2026) — LES QUATRE ÉTUDES D'UN DEVIS, EN UN SEUL GESTE.
 
     LE TROU QUE CECI BOUCHE. Un devis porte quatre études dérivées de ses
@@ -602,22 +602,36 @@ def rafraichir_etudes_du_devis(devis, *, force=False):
 
     Rend le dict des quatre résultats (``None`` pour celles qui n'ont rien
     produit) — pour un appelant qui veut savoir, jamais pour décider.
+
+    ``en_memoire`` (lot 69, reviser-rapide) — sous
+    ``etude_schema.calcul_en_memoire`` : la conception électrique et l'écrêtage,
+    qui écrivent en base, sont laissés à :func:`suivre_la_composition`.
     """
     from apps.ventes.profils_comparatifs import (
         rafraichir_profils_comparatifs_devis)
-    from apps.ventes.electrical_service import (
-        rafraichir_conception_electrique_devis)
     from apps.ventes.domain.inclinaison_residentielle import plan_de_la_passe, plan_du_devis
 
     # Revue 2 du 03/12/2026 (constat 5) — UN plan d'inclinaison pour les études
     # de la passe : bloc horaire, dimensionnement et profils comparatifs ne
     # peuvent plus diverger si PVGIS change d'avis entre deux calculs.
     with plan_de_la_passe(devis, plan_du_devis(devis)):
-        return _quatre_etudes(devis, force, rafraichir_profils_comparatifs_devis,
-                              rafraichir_conception_electrique_devis)
+        return _quatre_etudes(devis, force, rafraichir_profils_comparatifs_devis, en_memoire)
 
 
-def _quatre_etudes(devis, force, rafraichir_profils_comparatifs_devis, rafraichir_conception_electrique_devis):
+def suivre_la_composition(devis):
+    """Ce que ``en_memoire`` a laissé : la conception électrique, qui écrit hors
+    d'``etude_params``, puis l'écrêtage mis en file."""
+    _rafraichir_conception_electrique(devis)
+    _mettre_ecretage_en_file(devis)
+
+
+def _rafraichir_conception_electrique(devis):
+    from apps.ventes.electrical_service import (
+        rafraichir_conception_electrique_devis)
+    return rafraichir_conception_electrique_devis(devis)
+
+
+def _quatre_etudes(devis, force, rafraichir_profils_comparatifs_devis, en_memoire=False):
     return {
         'etude_horaire': rafraichir_etude_horaire_devis(devis, force=force),
         'dimensionnement': rafraichir_dimensionnement_devis(devis,
@@ -625,7 +639,7 @@ def _quatre_etudes(devis, force, rafraichir_profils_comparatifs_devis, rafraichi
         'profils_comparatifs': rafraichir_profils_comparatifs_devis(
             devis, force=force),
         # Idempotente par empreinte : mêmes entrées ⇒ aucune écriture.
-        'conception_electrique': rafraichir_conception_electrique_devis(devis),
+        'conception_electrique': None if en_memoire else _rafraichir_conception_electrique(devis),
         # CIQ119 — commercial / industriel : l'étude suit les LIGNES facturées
         # (taille donnée, aucun redimensionnement) ; no-op sur tout autre marché.
         'etude_ci': _rafraichir_etude_ci(devis, force=force),
@@ -634,7 +648,7 @@ def _quatre_etudes(devis, force, rafraichir_profils_comparatifs_devis, rafraichi
         'etude_pompage': _rafraichir_etude_pompage(devis, force=force),
         # Fondateur 04/12/2026 (D1) — l'écrêtage de l'onduleur VENDU, simulé
         # sur le calepinage : un job Celery après la transaction, jamais ici.
-        'onduleur_ecretage': _mettre_ecretage_en_file(devis),
+        'onduleur_ecretage': None if en_memoire else _mettre_ecretage_en_file(devis),
     }
 
 

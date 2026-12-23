@@ -136,10 +136,34 @@ def hors_transaction(test):
     test.addCleanup(patch.stop)
 
 
+def file_des_etudes(test):
+    """Lot 69 (reviser-rapide) — la file du recalcul des révisions : rend la
+    liste des jobs demandés, que :func:`jouer` exécute quand le test le veut."""
+    from unittest import mock
+
+    from django.core.cache import cache
+
+    from apps.ventes.tasks import task_calculer_etudes_revision
+    cache.clear()
+    test.addCleanup(cache.clear)
+    jobs = []
+    patch = mock.patch.object(
+        task_calculer_etudes_revision, 'apply_async',
+        side_effect=lambda kwargs, **options: jobs.append(kwargs))
+    patch.start()
+    test.addCleanup(patch.stop)
+    return jobs
+
+
+def jouer(jobs):
+    from apps.ventes.tasks import task_calculer_etudes_revision
+    return [task_calculer_etudes_revision(**jobs.pop(0)) for _ in range(len(jobs))]
+
+
 class EtudesDeLaRevision(TestCase):
     """R6-N1 — sans calepinage, les études de la V2 sont celles d'hier ; hors
-    transaction (la vue), elles sont calculées UNE fois, APRÈS les abonnés de
-    ``devis_revise`` (le calepinage y est re-lié), hors du verrou de la V1."""
+    transaction (la vue), AUCUN calcul dans la requête : UN job, demandé APRÈS
+    les abonnés de ``devis_revise`` (le calepinage y est re-lié)."""
 
     setUp = ReviserEmetDevisRevise.setUp
     _abonner = ReviserEmetDevisRevise._abonner
@@ -190,12 +214,17 @@ class EtudesDeLaRevision(TestCase):
                                    ('abonne', v2.pk)])
 
     def test_hors_transaction_un_seul_calcul_apres_les_abonnes(self):
+        jobs = file_des_etudes(self)
         journal = []
         espionner_etudes(self, journal)
         self._abonne_temoin(journal)
         hors_transaction(self)
         with self.captureOnCommitCallbacks(execute=True):
             v2 = reviser_devis(self.v1, user=self.user)
+        self.assertEqual(journal, [('abonne', v2.pk)])  # rien dans la requête
+        self.assertEqual(jobs, [{'devis_id': v2.pk, 'forcer': True,
+                                 'company_id': self.company.pk}])
+        self.assertEqual(jouer(jobs), ['range'])
         self.assertEqual(journal, [('abonne', v2.pk),
                                    ('etudes', v2.pk, True, None)])
 
@@ -209,8 +238,10 @@ class EtudesDeLaRevision(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             hier = reviser_devis(jumelle, user=self.user)
         hors_transaction(self)
+        jobs = file_des_etudes(self)
         with self.captureOnCommitCallbacks(execute=True):
             v2 = reviser_devis(self.v1, user=self.user)
+        self.assertEqual(jouer(jobs), ['range'])
         hier.refresh_from_db()
         v2.refresh_from_db()
         for cle in ('etude_horaire', 'dimensionnement'):
@@ -268,17 +299,118 @@ class EtudesDeLaRevision(TestCase):
         self.assertIsNotNone((hier.etude_params or {}).get('etude_horaire'))
         self.assertEqual(v2.etude_params, hier.etude_params)
 
+    def _v1_etudiee(self):
+        """La V1 porte ses études réelles, comme un devis envoyé."""
+        from apps.ventes.domain.etudes import rafraichir_etudes_du_devis
+        self._etudier_v1()
+        rafraichir_etudes_du_devis(self.v1, force=True)
+        self.v1.refresh_from_db()
+
+    def _reviser_par_la_vue(self):
+        hors_transaction(self)
+        jobs = file_des_etudes(self)
+        with self.captureOnCommitCallbacks(execute=True):
+            v2 = reviser_devis(self.v1, user=self.user)
+        return v2, jobs
+
+    def test_etudes_de_la_v1_reprises_et_aucun_recalcul_si_a_jour(self):
+        """Entrées inchangées : la V2 porte dès sa naissance les études de la
+        V1, et le job n'en recalcule aucune (l'empreinte concorde)."""
+        from unittest import mock
+
+        from apps.ventes.domain.etudes_revision import recalcul_en_cours
+
+        self._v1_etudiee()
+        v2, jobs = self._reviser_par_la_vue()
+        cles = ('etude_horaire', 'dimensionnement', 'profils_comparatifs')
+        v2.refresh_from_db()
+        for cle in cles:
+            self.assertIsNotNone(v2.etude_params.get(cle), cle)
+            self.assertEqual(v2.etude_params[cle], self.v1.etude_params[cle], cle)
+        self.assertEqual([job['forcer'] for job in jobs], [False])
+        self.assertTrue(recalcul_en_cours(v2.pk))
+        avant, jeton = v2.etude_params, v2.updated_at
+        with mock.patch('apps.ventes.domain.etudes.rafraichir_etude_horaire') as horaire, \
+                mock.patch('apps.ventes.dimensionnement.recommander_taille') as tailles:
+            self.assertEqual(jouer(jobs), ['range'])
+        self.assertEqual((horaire.call_count, tailles.call_count), (0, 0))
+        v2.refresh_from_db()
+        self.assertEqual(v2.etude_params, avant)
+        self.assertEqual(v2.updated_at, jeton)
+        self.assertFalse(recalcul_en_cours(v2.pk))
+
+    def test_etude_perimee_recalculee_par_le_job_sans_bouger_le_jeton(self):
+        """Une facture corrigée depuis l'envoi : l'étude reprise est périmée,
+        le job la recalcule ; l'écran ouvert sur la V2 garde son jeton et la
+        V1 garde ses chiffres."""
+        self._v1_etudiee()
+        etudes_v1 = self.v1.etude_params
+        type(self.v1.lead).objects.filter(pk=self.v1.lead_id).update(facture_hiver=2600)
+        v2, jobs = self._reviser_par_la_vue()
+        v2.refresh_from_db()
+        jeton, reprise = v2.updated_at, v2.etude_params['etude_horaire']
+        self.assertEqual(jouer(jobs), ['range'])
+        v2.refresh_from_db()
+        self.assertNotEqual(v2.etude_params['etude_horaire'], reprise)
+        self.assertEqual(v2.updated_at, jeton)
+        self.v1.refresh_from_db()
+        self.assertEqual(self.v1.etude_params, etudes_v1)
+
+    def test_saisie_du_vendeur_pendant_le_calcul_jamais_ecrasee(self):
+        """Le vendeur enregistre pendant le premier calcul : rien n'est rangé
+        par-dessus, le job repart du devis d'aujourd'hui."""
+        from unittest import mock
+
+        from apps.ventes.domain import etudes
+        from apps.ventes.domain.etude_schema import ECRAN, ecrire
+
+        self._v1_etudiee()
+        v2, jobs = self._reviser_par_la_vue()
+        reelle, passes = etudes.rafraichir_etudes_du_devis, []
+
+        def _calcul(devis, **options):
+            passes.append(devis.pk)
+            if len(passes) == 1:
+                ecrire(Devis.objects.get(pk=v2.pk), proprietaire=ECRAN,
+                       scenario='Sans batterie')
+            return reelle(devis, **options)
+        with mock.patch.object(etudes, 'rafraichir_etudes_du_devis', side_effect=_calcul):
+            self.assertEqual(jouer(jobs), ['range'])
+        self.assertEqual(len(passes), 2)
+        v2.refresh_from_db()
+        self.assertEqual(v2.etude_params['scenario'], 'Sans batterie')
+        self.assertIsNotNone(v2.etude_params.get('etude_horaire'))
+
+    def test_v2_envoyee_avant_la_fin_du_job_termine_son_etude(self):
+        """L'envoi ne fige pas l'étude périmée de la V1 : il termine le calcul,
+        et le job n'écrit plus rien sur le devis envoyé."""
+        from apps.ventes.domain.etudes_revision import terminer_avant_envoi
+
+        self._v1_etudiee()
+        type(self.v1.lead).objects.filter(pk=self.v1.lead_id).update(facture_hiver=2600)
+        v2, jobs = self._reviser_par_la_vue()
+        reprise = v2.etude_params['etude_horaire']
+        envoyee = Devis.objects.get(pk=v2.pk)
+        terminer_avant_envoi(envoyee)
+        self.assertNotEqual(envoyee.etude_params['etude_horaire'], reprise)
+        Devis.objects.filter(pk=v2.pk).update(statut=Devis.Statut.ENVOYE)
+        figee = Devis.objects.get(pk=v2.pk).etude_params
+        self.assertEqual(jouer(jobs), ['sans_objet'])
+        self.assertEqual(Devis.objects.get(pk=v2.pk).etude_params, figee)
+
     def test_reponse_201_de_reviser_porte_les_etudes(self):
-        """R6-N1 (suite) — la vue « Réviser » (autocommit : son ``on_commit``
-        part tout de suite, rejoué ici) rend une V2 dont le corps 201 porte
-        les études calculées après la re-liaison."""
+        """R6-N1 (suite), lot 69 — la vue « Réviser » (autocommit : son
+        ``on_commit`` part tout de suite, rejoué ici) répond sans calculer : le
+        corps 201 porte les études reprises de la V1 et ``recalcul_en_cours``."""
         from unittest import mock
 
         from rest_framework.test import APIClient
         from rest_framework_simplejwt.tokens import AccessToken
 
-        self._etudier_v1()
+        self._v1_etudiee()
         hors_transaction(self)
+        jobs, journal = file_des_etudes(self), []
+        espionner_etudes(self, journal)
         api = APIClient()
         api.credentials(
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
@@ -288,6 +420,8 @@ class EtudesDeLaRevision(TestCase):
                 f'/api/django/ventes/devis/{self.v1.pk}/reviser/')
         self.assertEqual(reponse.status_code, 201, reponse.content)
         self.assertNotEqual(reponse.data['id'], self.v1.pk)
+        self.assertEqual((journal, len(jobs)), ([], 1))
+        self.assertIs(reponse.data['recalcul_en_cours'], True)
         for cle in ('etude_horaire', 'dimensionnement'):
             self.assertIsNotNone(
                 (reponse.data.get('etude_params') or {}).get(cle), cle)
@@ -295,16 +429,20 @@ class EtudesDeLaRevision(TestCase):
     def test_etudes_en_echec_journalisees_revision_actee(self):
         from unittest import mock
 
-        from apps.ventes.domain import revision
+        from apps.ventes.domain import etudes
+        from apps.ventes.domain.etudes_revision import (
+            NOTE_ECHEC, recalcul_en_cours)
 
-        hors_transaction(self)
-        with mock.patch.object(revision, 'rafraichir_etudes_du_devis',
+        v2, jobs = self._reviser_par_la_vue()
+        with mock.patch.object(etudes, 'rafraichir_etudes_du_devis',
                                side_effect=RuntimeError('PVGIS en panne')), \
-                self.assertLogs('apps.ventes.services', 'ERROR') as sortie, \
-                self.captureOnCommitCallbacks(execute=True):
-            v2 = reviser_devis(self.v1, user=self.user)
-        self.assertTrue(any('R6-N1' in ligne and v2.reference in ligne
-                            for ligne in sortie.output), sortie.output)
+                self.assertLogs('apps.ventes.services', 'ERROR') as sortie:
+            self.assertEqual(jouer(jobs), ['echec'])
+        self.assertTrue(any('R6-N1' in ligne for ligne in sortie.output),
+                        sortie.output)
+        # Dit dans l'historique de la V2 ; un envoi refera le calcul.
+        self.assertTrue(v2.activites.filter(body=NOTE_ECHEC).exists())
+        self.assertTrue(recalcul_en_cours(v2.pk))
         self.v1.refresh_from_db()
         self.assertFalse(self.v1.is_active)
         self.assertEqual(self.v1.superseded_by_id, v2.pk)
