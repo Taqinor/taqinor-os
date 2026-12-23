@@ -123,6 +123,17 @@ def conception_du_calepinage(calepinage):
     return _lire_conception(calepinage)[0]
 
 
+def conception_pour_un_dessin(calepinage):
+    """P94-02 — la même conception, telle que rangée, pour un dessin ou un bordereau : ce que cette instance a déjà
+    lu en entier n'est pas relu ; sinon une lecture de LISTE (ni relance en file, ni péremption)."""
+    memoire = getattr(calepinage, _MEMOIRE_CONCEPTION, None)
+    entiere = (getattr(calepinage, 'lead_id', None), getattr(calepinage, 'pk', None), False, False)
+    if isinstance(memoire, tuple) and memoire[0] == entiere:
+        return memoire[1][0]
+    with lecture_de_liste():
+        return conception_du_calepinage(calepinage)
+
+
 def refus_de_la_conception(calepinage):
     """Lot 42 (R42-1) — ``conception_refusee`` de ``GET resultat/`` : ``{champ, motif[, nature]}`` quand la
     conception COURANTE du porteur est refusée par le moteur, ``None`` sinon. État PERSISTANT, lu
