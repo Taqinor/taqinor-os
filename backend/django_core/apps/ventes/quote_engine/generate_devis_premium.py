@@ -3203,14 +3203,14 @@ def _cartes_ci_onepage(chiffres):
         return cellules
     eco = chiffres.get("economie_annuelle_mad")
     if eco is not None:
-        base = chiffres.get("base_economie")
+        base, soit, montant = ci_onepage.economie_en_avant(chiffres, fnum, _L)  # R92-16
         # AMOT84 — base et unité dans la langue du document (fr inchangé).
         libelle = (_L("op_economies_estimees_an")
                    + (f" ({_L('ci_' + base.lower())})"
                       if base in ("HT", "TTC") else
                       f" ({base})" if base else "")
-                   + ci_onepage.legende_retour(chiffres, _L) + ci_onepage.economie_ttc(chiffres, fnum, _L))
-        cellules.append((libelle, f"{ci_onepage.argent(eco, fnum)} {_L('ci_mad_an')}",  # AMOT126
+                   + ci_onepage.legende_retour(chiffres, _L) + soit)
+        cellules.append((libelle, f"{montant} {_L('ci_mad_an')}",  # AMOT126
                          _ancre_figure("economie_annuelle", ci_onepage.argent(eco, fnum))))
     payback = chiffres.get("payback_ans")
     if payback is not None:
