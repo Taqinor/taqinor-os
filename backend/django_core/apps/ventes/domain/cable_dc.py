@@ -10,7 +10,7 @@ remplace les 30 m par sens de cette règle ; sans elle, la règle de départ res
 from decimal import Decimal
 
 from .catalogue import (
-    _arrondi_js, _est_au_metre, _is_cable_dc, _is_hybrid_inverter,
+    LONGUEUR_DC_INHABITUELLE_M, _arrondi_js, _est_au_metre, _is_cable_dc, _is_hybrid_inverter,
     _is_offgrid_inverter, _is_panel, _is_reseau_inverter, avertissements_de_longueur_dc, en_metres,
     metre_cable_dc, metre_cable_dc_par_paires)
 
@@ -20,6 +20,11 @@ DEBUT_ECART_CABLE = 'Câble DC'
 #: Dite à la place d'une écriture : le métré change le prix, il attend l'aperçu confirmé.
 PHRASE_CABLE_A_CONFIRMER = (
     'Le câble DC du devis n’a pas été changé : ouvrez l’aperçu de la mise à jour et confirmez-le.')
+
+
+#: Dite quand la mise à jour entière attend l'aperçu (:func:`attente_de_l_apercu`).
+PHRASE_RIEN_SANS_APERCU = (
+    'Rien n’a été écrit au devis : ouvrez l’aperçu de la mise à jour et confirmez-le.')
 
 
 def _suit_les_paires(devis):
@@ -50,17 +55,40 @@ def liaison_dc_du_devis(devis, layout=None, source=None):
     return None if longueurs is None else {'dc_m': longueurs.get('dc_m')}
 
 
+def _cables_suivis(lignes):
+    """Les lignes de câble DC que la longueur du calepinage fait bouger : vendues au mètre, quantité non tapée."""
+    from .lignes import _classe_ligne
+
+    return [li for li in lignes if li.produit is not None and not getattr(li, 'quantite_manuelle', False)
+            and _classe_ligne(li, lambda nom: _is_cable_dc(nom) and _est_au_metre(nom))]
+
+
+def attente_de_l_apercu(devis, layout, designations, resultat):
+    """La réponse « rien n'est écrit » d'une resynchronisation de brouillon où entre une longueur inhabituelle
+    (``catalogue.LONGUEUR_DC_INHABITUELLE_M`` par sens ou plus) sans que ses totaux aient été montrés ; sinon
+    ``None``, l'écriture suit son cours. ``designations`` : ``apercu_confirme``, ou ``total_montre`` (l'assistant,
+    qui affiche l'ancien et le nouveau total avant de publier). ``resultat`` : ce que la resynchronisation vient
+    d'écrire, que l'appelant défait."""
+    from .lignes import _lignes_produit
+
+    vus = designations or {}
+    if vus.get('apercu_confirme') or vus.get('total_montre') or resultat.get('inchange'):
+        return None
+    longueur = (liaison_dc_du_devis(devis, layout) or {}).get('dc_m')
+    if longueur is None or longueur < LONGUEUR_DC_INHABITUELLE_M or not _cables_suivis(_lignes_produit(devis)):
+        return None
+    return {**resultat, 'inchange': True, 'lignes_modifiees': 0, 'lignes_ajoutees': 0,
+            'avertissements': [*avertissements_de_longueur_dc(longueur), PHRASE_RIEN_SANS_APERCU]}
+
+
 def ecarts_du_cable(devis, lignes, liaison, *, kwc, nb, nb_avec=None):
     """``[(variante, mètres au devis, mètres voulus)]`` : les métrés de câble DC que la longueur du calepinage, ou
     la règle de départ quand il n'en porte pas (la même qu'à la génération), changerait (ligne vendue au
     mètre, quantité non tapée par le vendeur). Même choix de ligne que la
     resynchronisation ; ``[]`` quand tout concorde ou que rien n'est à suivre."""
-    from .lignes import _classe_ligne
-
     if liaison is None or not (nb > 0 and kwc and kwc > 0):
         return []
-    cables = [li for li in lignes if li.produit is not None and not getattr(li, 'quantite_manuelle', False)
-              and _classe_ligne(li, lambda nom: _is_cable_dc(nom) and _est_au_metre(nom))]
+    cables = _cables_suivis(lignes)
     if not cables:
         return []
     ecarts = []

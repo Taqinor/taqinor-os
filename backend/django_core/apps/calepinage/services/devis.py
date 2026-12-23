@@ -1695,11 +1695,12 @@ def _devis_a_resynchroniser(calepinage, variante, layout, surfaces_chiffrees):
     return devis, layout
 
 
-def _designations_de(porteur, *, apercu_confirme=False):
+def _designations_de(porteur, *, apercu_confirme=False, montre=False):
     """D-ACAL-148 / 159 / 164 — les désignations de l'étape Électrique que la resynchro (et son
     aperçu) transmet à ``ventes``, qui les juge. Revue du 26/11 (D-ACAL-73) — ``apercu_confirme`` :
-    la resynchro a été confirmée sur la carte d'aperçu ; sans lui, un devis ENVOYÉ ne les reçoit pas."""
-    return {'onduleur': _onduleur_designe(porteur), 'batterie': _batterie_designee(porteur),
+    la resynchro a été confirmée sur la carte d'aperçu ; sans lui, un devis ENVOYÉ ne les reçoit pas.
+    ``montre`` : l'assistant a déjà affiché l'ancien et le nouveau total."""
+    return {'onduleur': _onduleur_designe(porteur), 'batterie': _batterie_designee(porteur), 'total_montre': montre,
             'apercu_confirme': bool(apercu_confirme), 'onduleur_ecarte': _onduleur_repris_ecarte(porteur)}
 
 
@@ -1809,7 +1810,7 @@ def resynchroniser_devis(calepinage, *, user=None,
     devis, layout = _devis_a_resynchroniser(calepinage, variante, layout, surfaces_chiffrees)
     if version_si_envoye:  # critique lot 69, point 6 : la route Ventes garde son comportement d'avant le lot
         _refuser_envoye_signe(devis)
-    designations = _designations_de(variante or calepinage, apercu_confirme=apercu_confirme)
+    designations = _designations_de(variante or calepinage, apercu_confirme=apercu_confirme, montre=version_annoncee)
     _exiger_apercu_a_jour(devis, layout, designations, apercu_confirme, jeton_apercu)
 
     envoye = version_si_envoye and cree_une_version(calepinage, variante, devis)

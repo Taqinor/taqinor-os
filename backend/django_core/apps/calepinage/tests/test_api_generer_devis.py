@@ -1292,6 +1292,52 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
         self.calepinage.refresh_from_db()
         enregistrer_layout(self.calepinage, pose, user=self.user)
 
+    def test_brouillon_une_longueur_inhabituelle_attend_l_apercu_confirme(self):
+        from apps.ventes.domain.cable_dc import PHRASE_RIEN_SANS_APERCU
+
+        def etat():
+            devis = Devis.objects.get(pk=self.calepinage.devis_id)
+            return (devis.total_ttc, devis.layout_hash, devis.etude_params, devis.regles_calcul,
+                    list(devis.lignes.order_by('pk').values()))
+
+        self._poser(14)
+        self._saisir(dc_m=12)
+        self._generer()
+        depart = etat()
+        for longueur in (100, 600):
+            with self.subTest(longueur=longueur):
+                self._poser(16)
+                self._saisir(dc_m=longueur)
+                reponse = self.api.post(f'{url_detail(self.calepinage.pk)}sync-devis/', {}, format='json')
+                self.assertEqual((reponse.status_code, reponse.data['inchange']), (200, True), reponse.data)
+                self.assertEqual((reponse.data['lignes_modifiees'], reponse.data['lignes_ajoutees']), (0, 0))
+                self.assertIn(PHRASE_RIEN_SANS_APERCU, reponse.data['avertissements'])
+                self.assertTrue(any(f'{longueur} m par sens' in a for a in reponse.data['avertissements']))
+                self.assertEqual(etat(), depart)
+                self.assertIs(self._concordance()[0], False)
+        apercu = self._apercu()
+        self.assertNotIn(PHRASE_RIEN_SANS_APERCU, apercu['avertissements'])
+        self.assertEqual(self._confirmer(apercu['jeton']).status_code, 200)
+        self.assertEqual(apercu['totaux']['apres']['ttc'], str(etat()[0].quantize(Decimal('0.01'))))
+
+    def test_brouillon_sous_le_seuil_ou_par_l_assistant_s_ecrit_comme_avant(self):
+        from apps.calepinage.services.devis import resynchroniser_devis
+
+        self._poser(14)
+        self._saisir(dc_m=12)
+        self._generer()
+        par_paire = self._metres() // 24
+        self._poser(16)
+        self._saisir(dc_m=99)
+        reponse = self.api.post(f'{url_detail(self.calepinage.pk)}sync-devis/', {}, format='json')
+        self.assertIs(reponse.data['inchange'], False, reponse.data)
+        self.assertEqual(self._metres(), par_paire * 198)
+        self._poser(14)
+        self._saisir(dc_m=600)  # l'assistant montre l'ancien et le nouveau total avant de publier
+        self.calepinage.refresh_from_db()
+        self.assertIs(resynchroniser_devis(self.calepinage, user=self.user, version_annoncee=True)['inchange'], False)
+        self.assertEqual(self._metres(), par_paire * 1200)
+
     def test_devis_envoye_le_total_montre_est_le_total_ecrit_dans_la_version_suivante(self):
         import datetime
 

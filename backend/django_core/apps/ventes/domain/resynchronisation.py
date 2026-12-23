@@ -1762,6 +1762,12 @@ def resynchroniser_conception(devis, layout, user=None, *, emettre=True,
     with transaction.atomic():
         resultat = sync_devis_from_layout(devis, layout, user, designations=designations)
         exiger_le_choix(devis, resultat, libre=forcer_etudes)
+        attente = attente_de_l_apercu(devis, layout, designations, resultat)
+        if attente:
+            transaction.set_rollback(True)
+    if attente:  # une longueur de câble inhabituelle : rien n'est écrit sans l'aperçu confirmé
+        _resynchroniser_instance_appelante(devis, None)
+        return attente
     if isinstance(resultat, dict) and resultat.get('inchange'):
         # ACAL1709 (décision du 15/12/2026, « Passer au vert ») — un BROUILLON jamais envoyé
         # dont aucune ligne ne change passe lui aussi au niveau courant, et ses études
@@ -1910,8 +1916,8 @@ def ecrire_conception_du_devis(devis, layout, user=None, *,
 # Imports EN BAS DE FICHIER, visant le module qui PORTE chaque corps.
 from apps.ventes.domain.bordereau import concevoir_electrique_du_devis  # noqa: E402 — anti-cycle (D-ENF22)
 from apps.ventes.domain.cable_dc import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
-    DEBUT_ECART_CABLE, apercu_confirme, ecarts_du_cable, liaison_dc_du_devis, raisons_du_cable,
-    suivre_le_cable_dc)
+    DEBUT_ECART_CABLE, apercu_confirme, attente_de_l_apercu, ecarts_du_cable, liaison_dc_du_devis,
+    raisons_du_cable, suivre_le_cable_dc)
 from apps.ventes.domain.catalogue import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     SOCLES_PAR_PANNEAU,
     STRUCTURES_PAR_PANNEAU,
