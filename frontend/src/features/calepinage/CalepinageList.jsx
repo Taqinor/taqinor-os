@@ -359,22 +359,32 @@ export default function CalepinageList() {
   )
 
   // T4-B4-002 — une lecture restée sans réponse (délai dépassé) est relancée une fois ; un échec qui dure garde « Réessayer ».
-  const { data, loading, error, refetch } = useResource(
-    (p) => lireAvecReprise(() => calepinageApi.calepinages.list({ ...p, page_size: TAILLE_PAGE })),
+  // Lot 69 — la réponse garde la DEMANDE qui l'a produite : après une page en échec, l'écran sait encore
+  // quelle page il montre.
+  const { data: lecture, loading, error, refetch } = useResource(
+    (p) => lireAvecReprise(() => calepinageApi.calepinages.list({ ...p, page_size: TAILLE_PAGE }))
+      .then((res) => ({ corps: res?.data ?? null, demande: p })),
     params,
     {
       initialData: null,
-      select: (res) => res?.data ?? null,
       errorMessage: (e) => errMsg(e, 'Impossible de charger les calepinages. Cliquez sur « Réessayer ».'),
     },
   )
 
+  const data = lecture?.corps ?? null
   const lignes = useMemo(() => unwrapList({ data }), [data])
   // Effectifs par statut servis avec la liste (une requête groupée côté serveur) : sans eux, aucun nombre.
   const compteurs = Array.isArray(data) ? null : (data?.compteurs_etape ?? null)
   const total = Array.isArray(data) ? data.length : (data?.count ?? lignes.length)
   const pageSuivante = Array.isArray(data) ? null : data?.next
   const pagePrecedente = Array.isArray(data) ? null : data?.previous
+  // Lot 69 — la pagination part de la page AFFICHÉE, jamais de la page demandée ; elle attend pendant une
+  // lecture, et se ferme quand les lignes affichées répondent à un autre filtre que celui posé.
+  const pageAffichee = lecture?.demande?.page || 1
+  const memeFiltre = JSON.stringify({ ...lecture?.demande, page: 0 }) === JSON.stringify({ ...params, page: 0 })
+  const paginationFermee = loading || !memeFiltre
+  // Redemander la page qui vient d'échouer ne change pas `params` : on relit.
+  const allerPage = (cible) => (cible === page ? refetch() : setPage(cible))
 
   // ACAL197 — options de statut : les trois statuts servis, toujours.
   const optionsStatut = STATUTS_CALEPINAGE
@@ -699,16 +709,16 @@ export default function CalepinageList() {
               <Button
                 size="sm"
                 variant="outline"
-                disabled={page <= 1 || (!Array.isArray(data) && !pagePrecedente)}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={paginationFermee || pageAffichee <= 1 || (!Array.isArray(data) && !pagePrecedente)}
+                onClick={() => allerPage(Math.max(1, pageAffichee - 1))}
               >
                 Précédent
               </Button>
               <Button
                 size="sm"
                 variant="outline"
-                disabled={!pageSuivante}
-                onClick={() => setPage((p) => p + 1)}
+                disabled={paginationFermee || !pageSuivante}
+                onClick={() => allerPage(pageAffichee + 1)}
               >
                 Suivant
               </Button>

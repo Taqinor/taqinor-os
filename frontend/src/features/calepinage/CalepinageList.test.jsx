@@ -407,6 +407,53 @@ describe('CalepinageList (CAL35)', () => {
     expect(screen.getByText(/calepinage\(s\) affiché\(s\)/).textContent).toBe(avant)
   })
 
+  // Lot 69 — une page qui échoue ou se charge ne vide rien et ne fait jamais sauter de page.
+  const PAGE_1 = { data: { count: 60, next: 'http://x/?page=2', previous: null, results: [AVEC_IMAGE] } }
+  const bouton = (nom) => screen.getByRole('button', { name: nom })
+
+  it('pendant le chargement d’une page : les lignes restent et « Suivant » attend (aucune page sautée)', async () => {
+    mocks.list.mockResolvedValueOnce(PAGE_1).mockReturnValue(new Promise(() => {}))
+    rendre()
+    await screen.findByTestId(`cal-vignette-${AVEC_IMAGE.id}`)
+    fireEvent.click(bouton('Suivant'))
+    expect(await screen.findByText('Actualisation de la liste…')).toBeInTheDocument()
+    expect(screen.getByTestId(`cal-vignette-${AVEC_IMAGE.id}`)).toBeInTheDocument()
+    expect(bouton('Suivant')).toBeDisabled()
+    expect(bouton('Précédent')).toBeDisabled()
+  })
+
+  it('échec de la page suivante : message et liste intacte ; « Suivant » et « Réessayer » redemandent la MÊME page', async () => {
+    mocks.list.mockResolvedValueOnce(PAGE_1)
+      .mockRejectedValue({ response: { status: 503, data: { detail: 'Service indisponible.' } } })
+    rendre()
+    await screen.findByTestId(`cal-vignette-${AVEC_IMAGE.id}`)
+    fireEvent.click(bouton('Suivant'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Service indisponible.')
+    expect(screen.getByTestId(`cal-vignette-${AVEC_IMAGE.id}`)).toBeInTheDocument()
+    const lectures = mocks.list.mock.calls.length
+    fireEvent.click(bouton('Suivant'))
+    await waitFor(() => expect(mocks.list.mock.calls.length).toBe(lectures + 1))
+    expect(derniersParams()).toEqual({ page: 2 })
+    mocks.list.mockResolvedValue({
+      data: { count: 60, next: null, previous: 'http://x/', results: [SANS_IMAGE] },
+    })
+    fireEvent.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId(`cal-vignette-${SANS_IMAGE.id}`)).toBeInTheDocument()
+    expect(derniersParams()).toEqual({ page: 2 })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('filtre en échec : la liste reste, et la pagination de l’ancien filtre n’est plus proposée', async () => {
+    mocks.list.mockResolvedValueOnce(PAGE_1)
+      .mockRejectedValue({ response: { status: 503, data: { detail: 'Service indisponible.' } } })
+    rendre()
+    await screen.findByTestId(`cal-vignette-${AVEC_IMAGE.id}`)
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'toit' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Service indisponible.')
+    expect(screen.getByTestId(`cal-vignette-${AVEC_IMAGE.id}`)).toBeInTheDocument()
+    expect(bouton('Suivant')).toBeDisabled()
+  })
+
   describe('ACAL1310 — les filtres vivent dans l’URL', () => {
     const Sonde = () => <span data-testid="sonde-url">{useLocation().search}</span>
     const rendreA = (url) => render(

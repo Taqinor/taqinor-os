@@ -143,6 +143,19 @@ class FiltresListeTest(BaseApiCalepinage):
             ids, {self.sur_lead.pk, self.sur_lead_2.pk, self.sur_client.pk})
         self.assertNotIn(self.etranger.pk, ids)
 
+    def test_les_pages_couvrent_la_societe_sans_la_voisine(self):
+        """Lot 69 — l'écran lit la liste par pages : chaque ligne une fois."""
+        lues, compte = [], set()
+        for page in (1, 2):
+            reponse = self.api.get(URL, {'page': page, 'page_size': 2})
+            self.assertEqual(reponse.status_code, 200, reponse.data)
+            compte.add(reponse.data['count'])
+            lues += [ligne['id'] for ligne in reponse.data['results']]
+        self.assertEqual(compte, {3})
+        self.assertIsNone(reponse.data['next'])
+        self.assertEqual(sorted(lues), sorted(
+            [self.sur_lead.pk, self.sur_lead_2.pk, self.sur_client.pk]))
+
     def test_filtre_lead(self):
         self.assertEqual(self._ids(lead=self.lead.pk), {self.sur_lead.pk})
 
