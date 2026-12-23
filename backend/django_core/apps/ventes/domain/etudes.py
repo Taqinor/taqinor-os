@@ -190,7 +190,9 @@ def _bloc_horaire_deja_a_jour(devis, kwc, cle='etude_horaire'):
         from apps.ventes.horaire.batterie_servie import batterie_servie_a_jour
         if not batterie_servie_a_jour(devis, bloc):
             return False
-        return True
+        # D-ACAL-324 — sans batterie : même règle pour le bilan de la simulation.
+        from apps.ventes.horaire.bilan_sans_batterie import bilan_sans_a_jour
+        return bilan_sans_a_jour(devis, bloc)
     except Exception:  # noqa: BLE001 — au moindre doute, on recalcule (D-ENF22-BLE001)
         logger.warning("etudes._bloc_horaire_deja_a_jour : erreur ignorée (mode dégradé)", exc_info=True)
         return False
@@ -738,6 +740,7 @@ CLES_DERIVEES_NON_COPIEES = (
     'base_production_envoi',
     # ACAL2148 (D-ACAL-311) — même règle pour le bilan batterie figé à l'envoi.
     'batterie_servie_envoi',
+    'bilan_sans_batterie_envoi',
     # Fondateur 04/12/2026 (D1) — l'écrêtage simulé appartient au devis qui
     # l'a calculé : une copie le recalcule sur sa propre conception.
     'onduleur_ecretage',

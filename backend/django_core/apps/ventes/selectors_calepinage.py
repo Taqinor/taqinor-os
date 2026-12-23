@@ -21,18 +21,44 @@ def bilan_batterie_du_calepinage(devis_id, company):
     return bilan_batterie_servi(devis_id, company)
 
 
+def bilan_sans_batterie_du_calepinage(devis_id, company):
+    """D-ACAL-324 — le bilan heure par heure du calepinage SANS batterie qui porte le devis
+    (``calepinage.services.batterie_devis``), en lecture seule ; ``None`` sinon."""
+    from apps.calepinage.services.batterie_devis import bilan_sans_batterie_servi
+    return bilan_sans_batterie_servi(devis_id, company)
+
+
+def bilan_sans_batterie_de_la_pose(calepinage_id, company):
+    """D-ACAL-324 — le même bilan lu par la conception du lead (aucun devis encore), sur le
+    calepinage de la société ; ``None`` sinon. Lecture seule."""
+    from apps.calepinage.services.batterie_devis import bilan_sans_batterie_de_la_pose as lire
+    return lire(calepinage_de_societe(calepinage_id, company) if calepinage_id else None)
+
+
+def lecture_sans_relance():
+    """D-ACAL-324 — le bloc ``with`` d'un contrôle en LECTURE SEULE : le calepinage est lu tel
+    que rangé, sans aucune relance mise en file (``devis_retenu.lecture_de_liste``)."""
+    from apps.calepinage.services.devis_retenu import lecture_de_liste
+    return lecture_de_liste()
+
+
 def refus_batterie_du_devis(devis_id, company):
     """C1 (lot 69, D-ACAL-311) — pour le contrôle avant envoi du calepinage, à côté de
     « un seul chiffre » : ``{cause, geste}`` quand le BROUILLON n'a pas pu lire la batterie
     du calepinage (ligne à régler, non bloquante), ``None`` sinon ou devis d'une autre
-    société. Lecture seule de l'étude rangée, rien n'est recalculé."""
+    société. D-ACAL-324 : ou, sans batterie, le bilan de la simulation (``sans_batterie``).
+    Lecture seule de l'étude rangée, rien n'est recalculé."""
     from .horaire.batterie_servie import refus_a_regler
+    from .horaire.bilan_sans_batterie import refus_sans_a_regler
     from .models import Devis
 
     if company is None or not devis_id:
         return None
     devis = Devis.objects.filter(company=company, pk=devis_id).first()
-    return refus_a_regler(devis) if devis is not None else None
+    if devis is None:
+        return None
+    sans = refus_sans_a_regler(devis)
+    return refus_a_regler(devis) or (dict(sans, sans_batterie=True) if sans else None)
 
 
 def conception_pour_lead(lead, company):

@@ -104,6 +104,7 @@ def _blocs_au_plan(devis, plan, *, kwc, batterie_kwh_utile, kwc_sans):
     from apps.ventes.domain.inclinaison_residentielle import series_du_plan
     from apps.ventes.etude_horaire import etude_horaire_pour_devis
     from apps.ventes.horaire.batterie_servie import batterie_unique
+    from apps.ventes.horaire.bilan_sans_batterie import bilan_sans_unique
     entrees = entrees_depuis_devis(devis)
     empreinte = (empreinte_entrees(entrees)
                  if entrees is not None and entrees.conso_kwh_mensuelles else None)
@@ -123,7 +124,8 @@ def _blocs_au_plan(devis, plan, *, kwc, batterie_kwh_utile, kwc_sans):
         if bloc_calcule is None:
             return None
         # ACAL2148 (D-ACAL-311) — UNE batterie : celle du calepinage, lue par une seule fonction.
-        bloc_calcule = batterie_unique(devis, bloc_calcule)
+        # D-ACAL-324 — sans batterie : le bilan de la simulation, taux et économies ensemble.
+        bloc_calcule = bilan_sans_unique(devis, batterie_unique(devis, bloc_calcule))
         bloc_calcule = dict(bloc_calcule, **rangement)
         bloc_calcule['_empreinte_entrees'] = empreinte
         return bloc_calcule
