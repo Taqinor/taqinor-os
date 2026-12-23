@@ -405,7 +405,12 @@ class MotifsLisiblesTest(unittest.TestCase):
                          champ=f'{CLE_CONTEXTE}.groupes')
         html = html_de_section({'resultat': {'batterie': bloc},
                                 'langue': 'fr'})
-        self.assertIn(escape(MOTIF_SANS_DECLARATION.strip()), html)
+        # R92-08 (c57933de75) — le constat reste ; la phrase qui s'adresse à
+        # l'équipe (« la proposition faite au client ») ne sort plus.
+        constat, suite = MOTIF_SANS_DECLARATION.strip().split(' : la batterie', 1)
+        attendu = '%s : la batterie%s.' % (constat, suite.split('.', 1)[0])
+        self.assertIn(escape(attendu), html)
+        self.assertNotIn('proposition faite au client', html)
         for consigne in ('ajoutez', 'relancez', 'choisissez',
                          'Champ manquant', 'À renseigner', 'devis lié'):
             self.assertNotIn(consigne, html)

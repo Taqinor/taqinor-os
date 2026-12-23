@@ -135,6 +135,13 @@ def conception_retenue_par_id(devis_id, company):
     return conception_retenue_du_devis_id(devis_id, company)
 
 
+def conception_retenue_prechargee(devis):
+    """La même conception, lue sur les lignes qu'une liste a déjà chargées (aucune requête)."""
+    from apps.ventes.selectors_calepinage import conception_retenue_du_devis_precharge
+
+    return conception_retenue_du_devis_precharge(devis)
+
+
 def versions_completes_anciennes(company, lead_id=None, **filtres):
     """Lot 60 — les conceptions complètes passées d'un porteur : lecture de ``ventes``, réacheminée telle quelle."""
     from apps.ventes.selectors_conception import versions_completes_anciennes as lues
