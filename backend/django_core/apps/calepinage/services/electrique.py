@@ -1267,7 +1267,7 @@ def _options_batterie(calepinage, donnees, materiel):
     batterie, _option = batterie_du_dossier(calepinage, donnees, materiel)
     if batterie is None:
         return {}
-    return {'batterie': True, 'batterie_designation': batterie['designation'],
+    return {'batterie': True, 'batterie_designation': batterie['designation'], 'batterie_unites': batterie['unites'],
             'batterie_kwh': batterie['capacite_kwh'], 'batterie_v_nominal': batterie['tension_v']}
 
 

@@ -101,6 +101,10 @@ class SchemaBatterie(BaseConceptionReelle):
                 seul = self._schema()
                 self.assertEqual(conception.entree.batterie, attendue)
                 self.assertEqual(seul['schema_electrique']['batterie'] is not None, attendue)
+                # P96-02 — et au bordereau servi, nommée et comptée.
+                bordereau = self.api.get(url_schema(self.calepinage.pk).replace('schema-unifilaire', 'resultat'))
+                self.assertEqual([(li['designation'], li['quantite']) for li in bordereau.data['nomenclature']
+                                  if li['categorie'] == 'Stockage'], [('Pack 10 kWh', 2)] if attendue else [])
                 for dessin in (embarque, seul):
                     blocs = [b for b in dessin['blocs'] if b['clef'] == 'batterie']
                     self.assertEqual(len(blocs), int(attendue))

@@ -177,6 +177,30 @@ class StructureCoffretsEtStockage(unittest.TestCase):
         self.assertEqual(_lignes(sans, "Batterie"), [])
         self.assertTrue(_lignes(avec, "Batterie"))
 
+    def test_le_calepinage_nomme_et_compte_la_batterie(self):
+        # P96-02 — la batterie du dossier est au bordereau du calepinage, et
+        # son câble, jamais mesuré, n'y porte pas de métrage.
+        for kwh, spec in ((20.0, "capacité nominale totale 20,0 kWh"),
+                          (0.0, "")):
+            with self.subTest(kwh=kwh):
+                entree = _entree(batterie=True, batterie_unites=2,
+                                 batterie_designation="Pack 10 kWh",
+                                 batterie_kwh=kwh)
+                chaines, protections, cables = _tout(entree)
+                servi = nomenclature(entree, chaines, protections, cables,
+                                     longueur_inconnue_sans_quantite=True)
+                (batterie,) = _lignes(servi, "Stockage")
+                self.assertEqual(
+                    (batterie.designation, batterie.quantite, batterie.unite,
+                     batterie.spec), ("Pack 10 kWh", 2, "u", spec))
+                (cable,) = _lignes(servi, "Batterie")
+                self.assertIsNone(cable.quantite)
+                self.assertIn("longueur non calculée", cable.spec)
+                # Le devis garde sa forme : le câble seul, chiffré.
+                devis = nomenclature(entree, chaines, protections, cables)
+                self.assertEqual(_lignes(devis, "Stockage"), [])
+                self.assertEqual(_lignes(devis, "Batterie")[0].quantite, 6.0)
+
     def test_aucune_ligne_ne_porte_de_prix(self):
         resultat = _bordereau(_entree(batterie=True, dc_m=30.0))
         for ligne in resultat.lignes:
