@@ -11,6 +11,11 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+// Chargés avec le fichier, pas dans le corps d'un test : la première transformation de ce graphe (3 à 12 s mesurés sur un
+// runner chargé) ne compte plus dans le délai du test qui l'exécute.
+import { JSDOM } from 'jsdom';
+import { createLayoutEditor } from '../src/scripts/roofPro11/layoutEditor';
+import { carteEditeurFactice, depsEditeur } from '../src/scripts/roofPro11/harnaisAtelier';
 import { poserTrianglesDeRangee } from '../src/scripts/roofPro11/piedsChassis';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf-8');
@@ -757,15 +762,12 @@ describe('pro-11 — W79 : la disposition personnalisée survit à une édition 
   // observé sur l'éditeur réel dans optimizer.test.ts (ACAL2032, `recalculer`) et layoutEditor.test.ts (re-snap).
 
   // ACAL2032 — exécuté sur l'éditeur réel (plus lu dans le source) : no-op hors disposition, re-snap (pas wipe), re-rendu.
-  it('reenterCustomLayout re-snappe en masse (re-snap, pas wipe) et re-rend tout', async () => {
-    const { JSDOM } = await import('jsdom');
+  it('reenterCustomLayout re-snappe en masse (re-snap, pas wipe) et re-rend tout', () => {
     const g = globalThis as unknown as { document?: Document; window?: Window };
     const avant = { document: g.document, window: g.window };
     const dom = new JSDOM('<!doctype html><body></body>');
     Object.assign(g, { document: dom.window.document, window: dom.window });
     try {
-      const { createLayoutEditor } = await import('../src/scripts/roofPro11/layoutEditor');
-      const { carteEditeurFactice, depsEditeur } = await import('../src/scripts/roofPro11/harnaisAtelier');
       const conteneur = dom.window.document.createElement('div');
       dom.window.document.body.appendChild(conteneur);
       const plan = (dx: number) => ({
