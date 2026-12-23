@@ -4,7 +4,7 @@
 
 ## Synthèse (fin de tour)
 
-Tête du lot testée : `e7222f7256`. Tête d'intégration du banc (locale, non poussée) : `7f02e3ea75` = `e7222f7256` + les dix branches ci-dessous, fusionnées sans conflit. Rien n'est fusionné ni proposé en PR.
+Tête du lot testée : `e7222f7256`. Tête d'intégration du banc (locale, non poussée) : `7f02e3ea75` = `e7222f7256` + les dix premières branches ci-dessous, fusionnées sans conflit. Rien n'est fusionné ni proposé en PR.
 
 ### Branches poussées
 
@@ -20,6 +20,7 @@ Tête du lot testée : `e7222f7256`. Tête d'intégration du banc (locale, non p
 | `lot69/cloud-io-layout` | `539bec19a6` | Tests | |
 | `lot69/cloud-calx389` | `5c694b22d6` | Test (instrument de mesure) | Rouge présent aussi sur `main` (suite de nuit) |
 | `lot69/cloud-ventes-nouveaux` | `af3014d697` | Tests (3 commits) | Une empreinte de code refigée |
+| `lot69/cloud-front-tests` | `55f379a24a` | Tests frontend | Hors de la tête d'intégration `7f02e3ea75` |
 
 ### Django sur la tête d'intégration `7f02e3ea75` (bases fraîches, `--exclude-tag=pdf --exclude-tag=slow`)
 
@@ -53,7 +54,16 @@ Sans charge, 4 workers. La passe entièrement verte datait de `e88a097a`.
 | `frontend` eslint | vert | |
 | `apps/web` vitest | 366 fichiers, 11 324 tests, **5 rouges** | `tests/layoutSerializeV2PV13.test.ts`, `tests/layoutSerializeW113.test.ts`, `tests/userJourneyPro11.test.ts` (golden ACAL383), `tests/seo-dist.test.ts` ×2 (ces deux-là lisent le HTML construit, et ce rejeu n'a pas refait `npm run build` : peut-être un artefact du banc) |
 
-Pas encore rejoués trois fois ni triés : stable ou intermittent non établi à cette heure.
+**`lot69/cloud-front-tests` @ `55f379a24a`** (tests seuls) :
+- Les 2 rouges vitest (ACAL1209, AGQ25) : stables 3 sur 3, « test en retard ». `a471f2c1fe` ajoute `useSearchParams` dans `useLeadClientEcran.js:29` ; les tests montaient le hook sans routeur. Ajout de `wrapper: MemoryRouter`, assertions inchangées. 71 tests, OK.
+- Les 3 rouges `node --test` de `features/crm/workspace` (dossier réservé, **rien modifié**) : tests en retard, le champ EZ5 n'a PAS perdu sa garantie (`ChampDecimal.jsx` est en texte, sans `step`, `pattern` ni `required` ; la cible part telle quelle, `devisTabLogique.js:105-108`). À corriger côté portable :
+  - `DevisTabKwcPalier.test.mjs:34` : `373ae0850c` a réécrit le commentaire (`DevisTab.jsx:335-336`) ; viser le code plutôt que la phrase ;
+  - `devisAutoKwc.ez5.test.mjs` ≈ l.45 : `33c91770a9` écrit `type="text" inputMode={entier ? 'numeric' : 'decimal'}` ;
+  - `devisAutoKwc.ez5.test.mjs` ≈ l.64 : `373ae0850c` passe par `ouvrirAvecCible(mode)` → `devisIntent(mode, kwcCible)` (`DevisTab.jsx:199-202`, `318`, `332`).
+- **À arbitrer** : depuis `373ae0850c`, une saisie illisible (« 1.234,5 ») est REFUSÉE avec un message et le devis est retenu. Voulu par le commit, à comparer à la règle « ne jamais rejeter un nombre tapé » (ici la fiche du lead, pas l'écran de création).
+- **Défaut probable, lu dans le code, non exécuté** : ce blocage ne vaut que pour les boutons de l'onglet Devis. Le bouton du rail (`IdentityRail.jsx:863`) et la palette (`LeadWorkspace.jsx:633`) passent par `LeadWorkspace.jsx:465-476` sans tester `data-refus` : après un refus, ils lanceraient le devis avec l'ancienne cible. Correction : le même test `#lw-devis-kwc[data-refus]` dans le `case 'open-devis'`. Fichiers réservés.
+
+`apps/web` (5 rouges) : lane en cours, non triés à cette heure.
 
 ### Défauts du produit trouvés et NON corrigés (fichiers réservés ou hors périmètre)
 
