@@ -372,6 +372,17 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         # La saisie est rangée à côté, telle que reçue : le panneau la recharge.
         self.assertEqual(self.calepinage.resultat['pompage_saisie']['hmt_saisie'],
                          self._complet()['hmt_saisie'])
+        # Panneau et rapport : les MÊMES heures, celles que le calcul a retenues.
+        self.assertEqual(self.calepinage.resultat['pompage_saisie']['heures_pompage'],
+                         stocke['entrees']['heures_pompage'])
+        # Un calcul rangé avant la saisie : ses entrées se rechargent au panneau.
+        from apps.calepinage.views.chiffrage_contexte import _saisie_du_pompage
+
+        ancienne = _saisie_du_pompage({'pompage_dernier': stocke})
+        self.assertEqual(ancienne['debit_souhaite_m3h'],
+                         stocke['entrees']['debit_souhaite_m3h'])
+        self.assertEqual(ancienne['heures_pompage'], stocke['entrees']['heures_pompage'])
+        self.assertIsNone(_saisie_du_pompage({}))
         # un nouveau POST remplace le précédent
         second = self._calepinage(dict(self._complet(), heures_pompage=5))
         self.assertTrue(second['enregistre'])

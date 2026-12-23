@@ -1088,6 +1088,20 @@ describe('ACAL1268 — le rail d’un lead de pompage', () => {
     expect(within(panneau).getByRole('link', { name: 'Ouvrir le devis agricole DEV-AGR-9' })).toHaveAttribute('href', '/ventes/devis/9')
   })
 
+  it('avant le devis, la carte dit ce qui manque avec son action ; le calcul du pompage reste accessible', async () => {
+    const sansDevis = { calepinage: { id: ID, lead: 5 }, chiffrage: { marche: 'agricole' }, cible: { devis_agricole: null } }
+    const { unmount } = rendreAvec(sansDevis, '?onglet=verdict-electrique')
+    await screen.findByTestId('cal-onglet-panneau', {}, { timeout: DELAI_PANNEAU })
+    const lien = (nom) => within(zone()).getByRole('link', { name: nom })
+    expect(lien('dessiner le champ')).toHaveAttribute('href', expect.stringContaining('onglet=terrain'))
+    expect(lien('calculer le pompage')).toHaveAttribute('href', expect.stringContaining('onglet=pompage'))
+    unmount()
+    rendreAvec({ ...sansDevis, pompage_saisie: { hmt_saisie: 80 } }, '?onglet=verdict-electrique')
+    await screen.findByTestId('cal-onglet-panneau', {}, { timeout: DELAI_PANNEAU })
+    expect(within(zone()).queryByRole('link', { name: 'calculer le pompage' })).toBeNull()
+    expect(lien('Ouvrir le calcul du pompage')).toHaveAttribute('href', expect.stringContaining('onglet=pompage'))
+  })
+
   it('un autre marché : aucune carte de renvoi', async () => {
     rendreAvec(CTX('residentiel'), '?onglet=production&mode=expert')
     await panneauOuvert()

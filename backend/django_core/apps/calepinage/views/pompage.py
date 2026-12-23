@@ -652,7 +652,9 @@ def pompage(self, request, pk=None):
         'alertes': alertes,
     })
     reponse['enregistre'], reponse['motif_non_enregistre'] = _enregistrer_dernier(
-        calepinage, request, reponse, _saisie_recue(corps))
+        calepinage, request, reponse,
+        # Les heures RETENUES (7 h par défaut) : panneau et rapport lisent la même valeur.
+        dict(_saisie_recue(corps), heures_pompage=heures))
     return Response(reponse)
 
 

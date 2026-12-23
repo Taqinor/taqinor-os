@@ -154,8 +154,12 @@ export const PHRASE_A_RECALCULER = PHRASE_CHAMP_A_RECALCULER
 /**
  * CAL89 — la DEMANDE envoyée au moteur (contrat `pose.json`, clé `demande`).
  * Aucune clé inventée : chaque nom est celui du document d'entrée du moteur.
+ *
+ * « Modules par table » d'un champ au sol = modules CÔTE À CÔTE le long de la rangée (`modules_par_rang` du moteur).
+ * La clé `modules_par_table` du moteur compte, elle, les modules empilés DANS LA PENTE : 10 par table y devenait une
+ * table de 10 modules de haut. L'ombrière (« Modules par travée ») garde cette lecture par `modulesDansLaPente`.
  */
-export function demandeMoteur(saisie, { alleeParDefautM = null, contourM = null } = {}) {
+export function demandeMoteur(saisie, { alleeParDefautM = null, contourM = null, modulesDansLaPente = false } = {}) {
   // ACAL2073 — un champ TRACÉ est posé DANS son contour (`contourM`, surface `polygone` du moteur) ; largeur ×
   // profondeur ne valent que pour un champ non tracé.
   // J1 — le contour tracé part TOURNÉ dans le repère des rangées ; le rectangle saisi y est déjà.
@@ -214,7 +218,9 @@ export function demandeMoteur(saisie, { alleeParDefautM = null, contourM = null 
       puissance_module_wc: puissance,
       inclinaison_deg: inclinaison === null ? 0 : inclinaison,
       orientation: 'PORTRAIT',
-      modules_par_table: modulesParTable === null ? 1 : modulesParTable,
+      ...(modulesDansLaPente
+        ? { modules_par_table: modulesParTable ?? 1 }
+        : { modules_par_table: 1, modules_par_rang: modulesParTable ?? 1 }),
       faitage_m: 0,
     }],
     parametres,

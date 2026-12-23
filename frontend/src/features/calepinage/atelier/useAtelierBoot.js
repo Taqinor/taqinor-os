@@ -132,7 +132,7 @@ export function demanderPlanSurfaceDepuis(ctx) {
       moduleLongM: surface.moduleLongM, moduleCourtM: surface.moduleCourtM, puissanceWc: surface.moduleWc,
       modulesParTable: surface.modulesParTable, alleeM: surface.alleeM,
     }
-    const base = demandeMoteur(saisie, { contourM: sol ? surface.contourM : null })
+    const base = demandeMoteur(saisie, { contourM: sol ? surface.contourM : null, modulesDansLaPente: surface.kind === 'ombriere' })
     // Lot 25 — la demande est-elle partie TOURNÉE ? Alors la réponse rendue porte `_repereTables` : l'enregistreur de
     // l'atelier (`engineDepuisReponseMoteur`) en tire le marqueur `engine.repereTables`. Sinon, la réponse telle quelle.
     const repere = sol ? repereDeLaDemande(saisie, surface.contourM) : null
