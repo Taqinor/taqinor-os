@@ -21,6 +21,8 @@ from apps.crm.models import Client
 from apps.stock.models import Produit
 from apps.ventes.domain.revision import reviser_devis
 from apps.ventes.models import Devis, LigneDevis
+from apps.ventes.tests import test_agr123_rafraichir_pompage as agricole
+from apps.ventes.tests import test_ciq119_rafraichir_ci as industriel
 from authentication.models import Company
 from core import event_catalog
 from core.events import devis_revise
@@ -645,3 +647,87 @@ class EtudesDeLaRevision(TestCase):
             # Rien ne survit au contrôle : le suivant relit le calepinage.
             etudes_perimees(v2)
             self.assertEqual((ombrage.call_count, pose.call_count), (2, 2))
+
+
+class _RendusSansRecalcul:
+    """Lot 69 — une V2 dont le calcul vient de passer est À JOUR : ses rendus
+    ne le relancent pas, que l'étude existe ou qu'elle soit impossible."""
+
+    _reviser_par_la_vue = EtudesDeLaRevision._reviser_par_la_vue
+    _api_et_rendus = EtudesDeLaRevision._api_et_rendus
+    _economie = EtudesDeLaRevision._economie
+
+    def _v2_calculee(self, v1):
+        """La V2 relue, son job passé ; ``self.calculs`` : ceux d'APRÈS lui."""
+        Devis.objects.filter(pk=v1.pk).update(statut=Devis.Statut.ENVOYE)
+        self.v1 = Devis.objects.get(pk=v1.pk)
+        v2, jobs = self._reviser_par_la_vue()
+        self.assertEqual(jouer(jobs), ['range'])
+        self.calculs = []
+        espionner_etudes(self, self.calculs)
+        self.rendeur, _rendus = self._api_et_rendus()
+        return Devis.objects.get(pk=v2.pk)
+
+    def _trois_rendus(self, v2):
+        """Le nombre de calculs lancés par trois ``/proposal/`` ; l'étude
+        rangée n'y bouge pas quand il est nul."""
+        self.calculs.clear()
+        avant = Devis.objects.get(pk=v2.pk).etude_params
+        for _ in range(3):
+            reponse = self.rendeur.get(f'/api/django/ventes/devis/{v2.pk}/proposal/')
+            self.assertEqual(reponse.status_code, 200)
+        if not self.calculs:
+            self.assertEqual(Devis.objects.get(pk=v2.pk).etude_params, avant)
+        return len(self.calculs)
+
+
+class RendusAgricoles(_RendusSansRecalcul, agricole._Base):
+
+    def test_trois_rendus_d_une_v2_agricole_a_jour_zero_recalcul(self):
+        v1 = self.devis(etude=dict(agricole.ENTREES))
+        agricole.rafraichir_etudes_du_devis(v1, force=True)
+        v2 = self._v2_calculee(v1)
+        self.assertEqual(v2.etude_params['pompe_kw'], 5.5)
+        self.assertEqual(self._trois_rendus(v2), 0)
+
+    def test_job_jamais_passe_le_premier_rendu_calcule_seul(self):
+        """Le marqueur et le job perdus : l'étude pompage manque, le premier
+        rendu la calcule, les suivants la relisent."""
+        from apps.ventes.domain.etudes import etude_params_pour_copie
+        v2 = self._v2_calculee(self.devis(etude=dict(agricole.ENTREES)))
+        Devis.objects.filter(pk=v2.pk).update(etude_params=etude_params_pour_copie(
+            v2.etude_params))
+        self.assertEqual(self._trois_rendus(v2), 1)
+        self.assertEqual(Devis.objects.get(pk=v2.pk).etude_params['pompe_kw'], 5.5)
+
+
+class RendusIndustriels(_RendusSansRecalcul, industriel._Base):
+
+    def test_trois_rendus_d_une_v2_a_jour_zero_recalcul(self):
+        v2 = self._v2_calculee(self._devis())
+        self.assertIsNotNone(v2.etude_params.get('etude_ci'))
+        self.assertEqual(self._trois_rendus(v2), 0)
+
+    def test_etude_impossible_non_relancee_par_les_rendus(self):
+        """PVGIS muet : aucun rendu ne le rappelle ; une saisie sur le devis ou
+        sur la fiche du lead, et l'envoi, refont le calcul."""
+        from apps.crm.models import Lead
+        from apps.ventes.domain.etudes_revision import terminer_avant_envoi
+        lead = Lead.objects.create(company=self.co, nom='Usine CIQ119')
+        v1 = self._devis()
+        Devis.objects.filter(pk=v1.pk).update(lead=lead)
+        self.production.side_effect, self.production.return_value = None, None
+        v2 = self._v2_calculee(v1)
+        self.assertIsNone(v2.etude_params.get('etude_ci'))
+        self.assertEqual(self._trois_rendus(v2), 0)
+        lead.save()
+        self.assertEqual(self._trois_rendus(v2), 1)
+        Devis.objects.get(pk=v2.pk).save()
+        self.assertEqual(self._trois_rendus(v2), 1)
+        # PVGIS répond de nouveau : l'envoi ne tient aucun compte de l'essai raté.
+        self.production.side_effect = industriel._production_casablanca
+        self.calculs.clear()
+        envoyee = Devis.objects.get(pk=v2.pk)
+        terminer_avant_envoi(envoyee)
+        self.assertEqual(len(self.calculs), 1)
+        self.assertIsNotNone(envoyee.etude_params.get('etude_ci'))

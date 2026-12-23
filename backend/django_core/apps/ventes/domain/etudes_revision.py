@@ -15,6 +15,11 @@ brouillon (:func:`assurer_etudes_a_jour`) et à l'envoi
 des entrées est recalculé dans la requête, et RETIRÉ si le calcul échoue : les
 chiffres de la V1 ne partent jamais sous la référence de la V+1.
 
+Une étude ABSENTE n'a pas d'empreinte à comparer : quand le calcul vient de
+passer sans rien pouvoir produire (C&I sans consommation, PVGIS injoignable),
+un RENDU ne le relance pas pendant ``DUREE_SANS_ETUDE_S`` (:func:`_deja_tentee`).
+Cette mémoire ne déclare jamais frais un bloc rangé, et l'envoi l'ignore.
+
 Aucun statut, aucune ligne, aucun total écrit (règle #4)."""
 import copy
 import functools
@@ -33,6 +38,8 @@ CLES_REPRISES = ('etude_horaire', CLE_ETUDE_HORAIRE_SANS, 'dimensionnement',
 DUREE_MARQUEUR_S = 24 * 3600
 ESSAIS = 3
 _FORCER, _VERIFIER = 'forcer', 'verifier'
+#: Durée pendant laquelle un rendu ne relance pas un calcul qui n'a produit aucune étude.
+DUREE_SANS_ETUDE_S = 10 * 60
 
 NOTE_ECHEC = ("Le recalcul de l'étude de cette version n'a pas abouti. "
               "Enregistrez le devis pour le relancer.")
@@ -177,22 +184,67 @@ def phrase_recalcul(devis):
     return PHRASE_RECALCUL if any(devis.etude_params[cle] == hier.get(cle) for cle in perimees) else ''
 
 
-def _recalcul_a_faire(devis):
+def _etude_absente(devis):
+    """Vrai quand la révision ne porte pas l'étude de son marché. Une étude
+    présente a été calculée POUR elle : la copie retire celles de la V1 (C&I,
+    pompage) et chaque enregistrement les rafraîchit."""
+    params, mode = devis.etude_params or {}, _mode(devis)
+    if mode in ('commercial', 'industriel'):
+        return not params.get('etude_ci')
+    if mode == 'agricole':
+        return not (params.get('provenance_pompage') or {}).get('_empreinte')
+    return mode == 'residentiel' and not params.get('etude_horaire')
+
+
+def _cle_sans_etude(devis):
+    """Le devis ET la fiche du lead dans la clé : une saisie sur l'un ou
+    l'autre relance le calcul au rendu suivant."""
+    lead = getattr(devis, 'lead', None)
+    return '%s:sans:%s:%s' % (_cle(devis.pk), devis.updated_at.timestamp(),
+                              lead.date_modification.timestamp() if lead else '')
+
+
+def _deja_tentee(devis):
+    """Le calcul vient-il de passer sur CE devis sans produire d'étude ?"""
+    from django.core.cache import cache
+    try:
+        return cache.get(_cle_sans_etude(devis)) is not None
+    except Exception:  # noqa: BLE001 — cache injoignable : on recalcule (D-ENF22-BLE001)
+        logger.warning('études de %s : cache illisible', devis.reference, exc_info=True)
+        return False
+
+
+def _noter_si_sans_etude(devis):
+    from django.core.cache import cache
+    if not devis.version_parent_id or not _etude_absente(devis):
+        return
+    try:
+        cache.set(_cle_sans_etude(devis), 1, DUREE_SANS_ETUDE_S)
+    except Exception:  # noqa: BLE001 — cache injoignable : le rendu suivant recalcule (D-ENF22-BLE001)
+        logger.warning('études de %s : cache non écrit', devis.reference, exc_info=True)
+
+
+def _recalcul_a_faire(devis, *, rendu=False):
     """``None`` quand rien n'est à refaire, sinon le ``force`` du recalcul. Une
     révision née SANS étude (C&I, pompage, V1 sans bloc horaire) attend le job :
-    son étude est calculée ici s'il n'est pas passé."""
+    son étude est calculée ici s'il n'est pas passé. ``rendu`` : un calcul qui
+    vient d'échouer à en produire une n'est pas relancé (:func:`_deja_tentee`)."""
+    from apps.ventes.domain import etudes
     from apps.ventes.domain.entrees import empreinte_entrees_du_devis
-    params, mode = devis.etude_params or {}, _mode(devis)
     if etudes_perimees(devis):
         return False
-    if not devis.version_parent_id:
+    if not devis.version_parent_id or not _etude_absente(devis) or (rendu and _deja_tentee(devis)):
         return None
-    if mode in ('commercial', 'industriel'):
-        return None if params.get('etude_ci') else True
-    if mode == 'residentiel':
-        # Sans consommation exploitable, aucune étude n'est possible : rien à refaire.
-        return None if params.get('etude_horaire') or not empreinte_entrees_du_devis(devis) else False
-    return False if mode == 'agricole' else None
+    mode = _mode(devis)
+    if mode == 'agricole':
+        return False
+    sans_panneau = not any(etudes.puissances_etude_horaire(devis))
+    if mode != 'residentiel':
+        return None if sans_panneau else True
+    if sans_panneau and (devis.etude_params or {}).get('dimensionnement'):
+        return None  # seul le tableau des tailles se calcule sans panneau : il est là
+    # Sans consommation exploitable, aucune étude n'est possible : rien à refaire.
+    return False if empreinte_entrees_du_devis(devis) else None
 
 
 def _recalculer(devis, forcer):
@@ -260,7 +312,7 @@ def assurer_etudes_a_jour(devis):
     from apps.ventes.models import Devis
     if devis is None or devis.statut != Devis.Statut.BROUILLON or not devis.is_active:
         return
-    forcer = _recalcul_a_faire(devis)
+    forcer = _recalcul_a_faire(devis, rendu=True)
     if forcer is None:
         return
     for _essai in range(ESSAIS):
@@ -317,6 +369,7 @@ def _calculer_puis_ranger(devis_id, company_id, forcer, *, document=False):
         verrou = _brouillon(devis_id, company_id, verrou=True)
         if verrou is not None:
             etudes.suivre_la_composition(verrou)
+            _noter_si_sans_etude(verrou)
     return 'range'
 
 
