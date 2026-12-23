@@ -21,8 +21,9 @@ annuelle déjà enregistrée, effectifs par statut.
   contredit n'est donc JAMAIS dit « à jour » : il est ``simulation_non_verifiee`` et servi avec la
   date de son calcul (``production_calculee_le``). L'ouverture du dossier (``GET resultat/``, empreinte
   complète) juge ; son verdict est rangé (:func:`ranger_jugement`) et la liste le répète.
-* ``compteurs_statut`` — les calepinages visibles, comptés par statut DÉRIVÉ en UNE
-  requête groupée (même annotation que le filtre ``?statut=``).
+* ``compteurs_statut`` / ``compteurs_etape`` — les calepinages visibles, comptés par statut
+  DÉRIVÉ et par étape commerciale en UNE requête groupée (mêmes annotations que les filtres
+  ``?statut=`` et ``?etape_commerciale=``).
 * ``points_a_regler`` (ACAL1333) — le DERNIER verdict « Prêt à envoyer ? » rangé par
   la lecture complète (:func:`ranger_verdict`), lu sur la colonne déjà chargée
   (:func:`verdict_range`) : la liste ne lance aucun contrôle.
@@ -39,6 +40,7 @@ from django.utils.dateparse import parse_datetime
 
 from core import cache as cache_societe
 
+from ..selectors import ETAPES_COMMERCIALES, annoter_etape_commerciale
 from .approbation import annoter_statut_derive
 from .comparaison import CLE_EMPREINTE_POSE, pose_simulee_perimee
 from .valeurs import nombre
@@ -478,13 +480,21 @@ def apercu_toit(calepinage):
     return getattr(calepinage, _ATTR_APERCU)
 
 
-def compteurs_statut(lignes):
-    """``{tous, brouillon, valide, perime, refuse}`` de ``lignes`` — un queryset DÉJÀ
-    borné société, vue du responsable, recherche et filtres, SAUF le statut : UNE
-    requête groupée."""
-    groupes = (annoter_statut_derive(lignes).order_by()
-               .values('statut_derive').annotate(n=Count('id')))
-    comptes = {statut: 0 for statut in STATUTS_COMPTES}
-    for groupe in groupes:
-        comptes[groupe['statut_derive']] = groupe['n']
-    return {'tous': sum(comptes.values()), **comptes}
+def effectifs_de_la_liste(lignes):
+    """``{(statut dérivé, étape commerciale): n}`` de ``lignes`` — un queryset DÉJÀ borné
+    société, vue du responsable, recherche et filtres, SAUF le statut et l'étape : UNE requête
+    groupée."""
+    groupes = (annoter_etape_commerciale(annoter_statut_derive(lignes)).order_by()
+               .values('statut_derive', 'etape_commerciale').annotate(n=Count('id')))
+    return {(groupe['statut_derive'], groupe['etape_commerciale']): groupe['n'] for groupe in groupes}
+
+
+def compteurs_des_puces(effectifs):
+    """``(compteurs_statut, compteurs_etape)`` servis, sommés sur :func:`effectifs_de_la_liste`."""
+    servis = []
+    for rang, valeurs in enumerate((STATUTS_COMPTES, ETAPES_COMMERCIALES)):
+        comptes = {valeur: 0 for valeur in valeurs}
+        for paire, n in effectifs.items():
+            comptes[paire[rang]] = comptes.get(paire[rang], 0) + n
+        servis.append({'tous': sum(comptes.values()), **comptes})
+    return tuple(servis)

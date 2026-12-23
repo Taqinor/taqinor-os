@@ -1,5 +1,6 @@
 """La LISTE des calepinages sert aussi ``compteurs_statut`` : les effectifs par statut
-pour les puces de l'écran, en UNE requête groupée (``services/lecture_liste.py``).
+et ``compteurs_etape``, ceux par étape commerciale, pour les puces de l'écran, en UNE requête
+groupée pour les deux (``services/lecture_liste.py``).
 
 Les effectifs suivent la recherche et les filtres de la liste mais PAS le filtre de
 statut (une puce « Brouillon » active ne fait pas tomber les autres à zéro), et la
@@ -8,8 +9,7 @@ car la requête est celle de ``get_queryset``.
 """
 from __future__ import annotations
 
-from .. import selectors
-from ..services.lecture_liste import compteurs_statut
+from ..services.lecture_liste import compteurs_des_puces, effectifs_de_la_liste
 
 __all__ = ['ListeCompteursMixin']
 
@@ -25,10 +25,9 @@ class ListeCompteursMixin:
         if isinstance(reponse.data, dict):
             self.sans_filtre_statut = True
             try:
-                lignes = self.get_queryset()
-                reponse.data['compteurs_statut'] = compteurs_statut(lignes)
-                # Lot 69 — effectifs des pastilles « étape commerciale » (même portée).
-                reponse.data['compteurs_etape'] = selectors.compteurs_etape(lignes)
+                statuts, etapes = compteurs_des_puces(effectifs_de_la_liste(self.get_queryset()))
+                reponse.data['compteurs_statut'] = statuts
+                reponse.data['compteurs_etape'] = etapes
             finally:
                 self.sans_filtre_statut = False
         return reponse
