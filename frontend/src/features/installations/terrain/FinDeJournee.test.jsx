@@ -236,6 +236,20 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(within(ligne).getByRole('img', { name: 'fait' })).toBeInTheDocument()
   })
 
+  it('lot 3 (ACHT1408 écart 5) — aucun rond vide : 0 relevé aujourd’hui se dit sur la ligne du total, sans ligne à part', () => {
+    const base = arret('exemple')
+    const stop = { ...base, bilan_du_jour: { ...base.bilan_du_jour, series_jour: 0, checklist_jour: { faits: 0, total: 11 } } }
+    const { container } = render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
+    const auj = screen.getByRole('region', { name: "Aujourd'hui" })
+    expect(auj).not.toHaveTextContent(/Numéros de série relevés aujourd/)
+    expect(auj.textContent).toContain(`numéros relevés · 0 aujourd'hui`)
+    expect(auj.querySelectorAll('.ch-fin__ligne')).toHaveLength(2)
+    // Plus aucun cercle (lucide « circle ») ni libellé « pas terminé » : un tiret neutre.
+    expect(container.querySelector('svg.lucide-circle')).toBeNull()
+    expect(within(auj).queryByRole('img', { name: 'pas terminé' })).toBeNull()
+    expect(within(auj).getByRole('img', { name: 'rien aujourd’hui' })).toHaveClass('lucide-minus')
+  })
+
   it('ACHT1408 A — après « Terminer », le constat a le rôle status, aucun bouton ne dit « envoyée »', async () => {
     etatFile.courant = { online: true, pending: 0, pendingPhotos: 0, failed: [], flushing: false }
     render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} onTerminee={vi.fn()} />)

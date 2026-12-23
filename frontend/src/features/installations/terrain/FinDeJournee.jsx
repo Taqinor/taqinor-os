@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Check, ChevronLeft, Circle, CloudUpload, FileText } from 'lucide-react'
+import { Check, ChevronLeft, CloudUpload, FileText, Minus } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import MicDicteeButton from '../../../components/MicDicteeButton'
@@ -32,11 +32,14 @@ function Chiffre({ valeur, libelle }) {
   )
 }
 
+/* lot 3 (ACHT1408 écart 5) — les lignes sont des CONSTATS, pas des tâches : une
+   coche quand il y a quelque chose à constater, sinon un tiret neutre. Jamais un
+   rond vide, qui se lisait comme une case à cocher. */
 function Ligne({ fait, children }) {
-  const Icone = fait ? Check : Circle
+  const Icone = fait ? Check : Minus
   return (
     <li className="ch-fin__ligne" data-fait={fait || undefined}>
-      <Icone className="size-[18px] shrink-0" role="img" aria-label={fait ? 'fait' : 'pas terminé'} />
+      <Icone className="size-[18px] shrink-0" role="img" aria-label={fait ? 'fait' : 'rien aujourd’hui'} />
       <span>{children}</span>
     </li>
   )
@@ -194,14 +197,16 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
               Check-list : <strong>{stop.checklist ? `${stop.checklist.faits} sur ${stop.checklist.total}` : A_RENSEIGNER}</strong>
               {ckJour ? ` · ${ckJour.faits} cochés aujourd'hui` : ''}
             </Ligne>
-            <Ligne fait={b.series_jour > 0}>Numéros de série relevés aujourd'hui : <strong>{b.series_jour ?? A_RENSEIGNER}</strong></Ligne>
             {/* ACHT1408 C (TelPhotos) — le total relevé est un constat : coché dès
-                que le relevé ET le total sont servis ; rond vide sinon. « posés » de
-                la maquette omis : aucun compte de panneaux posés n'est servi. */}
+                que le relevé ET le total sont servis ; tiret sinon. « posés » de
+                la maquette omis : aucun compte de panneaux posés n'est servi.
+                lot 3 (écart 5) — le relevé du jour se dit sur la MÊME ligne (la
+                maquette n'a pas de ligne « relevés aujourd'hui » à part). */}
             <Ligne fait={b.series_total != null && stop.series?.total != null}>
               {stop.series?.total != null
                 ? <>Au total : <strong>{b.series_total ?? A_RENSEIGNER}</strong> sur <strong>{stop.series.total}</strong> numéros relevés</>
                 : <><strong>{b.series_total ?? A_RENSEIGNER}</strong> numéros relevés · total <strong>{A_RENSEIGNER}</strong></>}
+              {b.series_jour != null && <> · <strong>{b.series_jour}</strong> aujourd'hui</>}
             </Ligne>
           </ul>
         </section>
