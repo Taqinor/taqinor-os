@@ -861,6 +861,15 @@ describe('Lot 23 — la vue client montre les chiffres de l’atelier', () => {
     expect(couverture({ ...SANS_COURBE, simulation_perimee: true })).toBeUndefined()
   })
 
+  it('P94-02 — batterie du devis non simulée : la part servie garde son chiffre et dit « sans la batterie du devis »', async () => {
+    const { tuilesClient } = await tuilesAvecMoteur()
+    const libelle = (resultat) => tuilesClient({ zones: [ZONE_POSE] }, resultat, CONCEPTION).find((t) => t.cle === 'couverture')
+    const batterie_du_devis_non_simulee = exempleContrat('calepinage', 'calepinage_resultat', 'batterie_du_devis_non_simulee')
+    expect(libelle(SIMULE)).toEqual(expect.objectContaining({ valeur: PART_SIMULEE, libelle: 'de votre consommation' }))
+    expect(libelle({ ...SIMULE, batterie_du_devis_non_simulee })).toEqual(expect.objectContaining({
+      valeur: PART_SIMULEE, libelle: 'de votre consommation, sans la batterie du devis' }))
+  })
+
   /* Lot 69 (D-ACAL-310) — UNE règle d'ordre, deux écrans : la page hôte relaie à l'outil ce que `partDeLaConsommation` dit (même
      chaîne que `ToitureDesign.jsx`), l'outil le peint (`couvertureServie`, arrondi de la carte), la vue client le lit. Même jeu
      (exemples du contrat ; la part simulée de 53 % et la conception à 100 % avec batterie dérivées en ne changeant que ces clés). */

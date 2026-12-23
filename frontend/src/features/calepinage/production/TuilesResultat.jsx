@@ -104,7 +104,7 @@ function Heros({ total, data, nom }) {
 const RAYON = 38
 const CIRCONFERENCE = 2 * Math.PI * RAYON
 
-function Consommation({ autoconsommation, phraseTailles = null }) {
+function Consommation({ autoconsommation, phraseTailles = null, batterieNonSimulee = null }) {
   const [ouvert, setOuvert] = useState(false)
   const taux = autoconsommation?.taux_couverture
   // ACAL1631 — la part n'est pas servie : la tuile reste, « — » et le MOTIF servi (la phrase de la tuile jumelle
@@ -144,6 +144,12 @@ function Consommation({ autoconsommation, phraseTailles = null }) {
         </svg>
         <span className="cal-res-tuile-valeur"><GrosChiffre valeur={pct} decimals={0} unite="%" /></span>
       </span>
+      {/* P94-02 — le devis lié vend une batterie que ce taux ne compte pas : la phrase et le geste SERVIS. */}
+      {batterieNonSimulee?.phrase && (
+        <span className="cal-res-tuile-note" data-tuile="batterie-du-devis">
+          {[batterieNonSimulee.phrase, batterieNonSimulee.geste].filter(Boolean).join(' ')}
+        </span>
+      )}
       {definition && (
         <>
           <button type="button" className="cal-res-lien" style={{ alignSelf: 'flex-start', minHeight: 0 }}
@@ -249,7 +255,8 @@ export default function TuilesResultat({ data, nomProduction = null, phraseCouve
   return (
     <section className="cal-res-tuiles" data-tuiles={nbTuiles} data-testid="cal-resultats-tuiles" aria-label="Résultats en un coup d'œil">
       <Heros total={data?.production?.total} data={data} nom={nomProduction} />
-      <Consommation autoconsommation={data?.autoconsommation} phraseTailles={phraseCouverture} />
+      <Consommation autoconsommation={data?.autoconsommation} phraseTailles={phraseCouverture}
+        batterieNonSimulee={data?.batterie_du_devis_non_simulee} />
       <Pertes total={data?.production?.total} plages={data?.cascade?.plages} />
       <EcartPvgis validation={data?.validation} />
     </section>

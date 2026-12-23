@@ -222,8 +222,11 @@ export function tuilesClient(document, resultat, chiffrage = null, moteur = null
   }
   // Lot 23 (rejeu R89) — LA PART EST CELLE QUE L'ATELIER DIT POUR LE MÊME ÉTAT, lue par ses sélecteurs (`chiffresServis.js`) ;
   // sinon la tuile est omise, jamais un ratio. Le pourcentage s'écrit comme la tuile « De la consommation » des Résultats.
+  // P94-02 (D-ACAL-311) — la simulation n'a pas compté la batterie que le devis vend : le libellé le dit, jamais un taux muet.
+  const sansCelleDuDevis = resultat?.batterie_du_devis_non_simulee?.phrase ? ', sans la batterie du devis' : ''
   const tuileCouverture = (part) => {
-    if (part?.taux != null) tuiles.push({ cle: 'couverture', valeur: `${formatNumber(part.taux * 100, { locale: 'fr', decimals: 0 })} %`, libelle: 'de votre consommation' })
+    if (part?.taux != null) tuiles.push({ cle: 'couverture', valeur: `${formatNumber(part.taux * 100, { locale: 'fr', decimals: 0 })} %`,
+      libelle: `de votre consommation${part.source === 'simulation' ? sansCelleDuDevis : ''}` })
     else if (part?.aLancer) tuiles.push({ cle: 'couverture', valeur: '—', libelle: PART_A_SIMULER }) // lot 69 — jamais une autre grandeur sous ce libellé
     return tuiles
   }
