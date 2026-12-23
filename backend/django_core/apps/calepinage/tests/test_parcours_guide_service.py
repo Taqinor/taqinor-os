@@ -396,6 +396,26 @@ class PompageDansLeRailTest(unittest.TestCase):
         self.assertEqual(electrique, 'a_faire')
         self.assertEqual([m for m in etat['manque'] if m['etape'] == 'electrique'], [])
 
+    def test_omb_proches_un_objet_haut_est_dit_a_compter_avant_toute_simulation(self):
+        from unittest import mock
+
+        from apps.calepinage.services import parcours_guide
+
+        cheminee = {'zones': [{'id': 'z1', 'obstacles': [{'id': 'o1', 'type': 'cheminee', 'heightM': 3}]}]}
+        patches = [
+            mock.patch('apps.calepinage.selectors.resultat_servi', return_value={}),
+            mock.patch('apps.calepinage.services.layout.layout_decrit_une_geometrie', return_value=True),
+            mock.patch('apps.calepinage.services.pret_a_envoyer._pompage', return_value=False),
+            mock.patch('apps.calepinage.services.pret_a_envoyer.agreger', return_value={'controles': []}),
+        ]
+        with contextlib.ExitStack() as pile:
+            for patch in patches:
+                pile.enter_context(patch)
+            for layout, attendu in ((cheminee, True), ({'zones': []}, False)):
+                etat = parcours_guide.etat_du_parcours(mock.Mock(roof_layout=layout, devis_id=None))
+                self.assertIs(etat['ombres_a_compter'], attendu)
+                self.assertEqual(set(etat), set(CONTRAT['exemple']))
+
 
 class AvertissementsServisNonFusionnesTest(unittest.TestCase):
     """ACAL1623 — ce que sert ``GET parcours/`` (``etat_du_parcours``) lit le résultat
