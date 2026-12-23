@@ -300,3 +300,33 @@ Aucun : 16 tâches en (a), 0 en (b)/(c)/(d)/(e).
 
 - **ACAL1675** — D-ACAL-360 (`garder_409`, prise par l'orchestrateur, à confirmer). Phrase : `[x-prêt après confirmation : le code rend déjà 409, épinglé par test_calx190_autoconsommation.py ; corriger le texte d'ACAL828 (400 → 409 pour une règle qui lie plusieurs valeurs ; 400 reste pour un format invalide). Aucun code.]`
 - **ACAL1720** — D-ACAL-361 (`invariant_si_cable`, prise par l'orchestrateur, à confirmer). Phrase : `[code livré : un pan câblé garde ses numéros engagés, les autres repartent de 1 ; le « fini quand » d'origine (1…N après tout repavage) est amendé par D-ACAL-361 ; preuve en direct due sur un pan non câblé (repart de 1) et un pan câblé (numéros gardés).]`
+
+## Construit par cette session (aucune tâche cochée)
+
+| Tâche | Ce qui a été fait | Reste avant la coche |
+|---|---|---|
+| ACAL2088 | « Appliquer ces réglages à… » ne réécrit plus un pan « existant » (case désactivée, pan hors des cibles et du compte). | Preuve à l'écran ; attend aussi ACAL1828 et ACAL549. |
+| ACAL2152 | Derniers mots d'insistance courts en capitales retirés des textes servis des étapes ; le test cherche une liste fermée de mots. | Preuve à l'écran (détail d'une perte). |
+| ACAL2153 (complément) | Phrases anglaises des « Référence » des étapes de pertes traduites ; titres et adresses gardés. | `electrique.py`, `polystring.py`, `micro_onduleurs.py` non traités (affichage non suivi). |
+| ACAL2146 | Le numéro de version affiché est celui que le serveur sert ; sans numéro, « une nouvelle version ». | « version 2 » reste en dur dans `ToitureDesign.jsx` (autre session), `PrixNegocieDialog.jsx` et `services/devis_retenu.py`. |
+| ACAL1312 | Les trois blocs @media de `tablette.css` passent dans la feuille 56 (D-ACAL-359). | Rendu tablette et tactile à voir à l'écran (jsdom n'évalue pas @media). |
+| ACAL2170 | `test.fixme` levé : la mesure des hauteurs joue sur un résultat simulé tiré du contrat. | La spec n'a pas été jouée ici (pas de pile e2e) : le job e2e la prouvera. |
+| ACAL2173 | Mesuré : 50 lignes en 0,10 à 0,12 s, 11 ou 12 requêtes, aucun devis composé, aucun calcul mis en file ; garde ajoutée. | Preuve à l'écran. Le plafond de 12 requêtes est atteint à froid, sans marge. |
+| ACAL765 | Le rapport d'étude imprime le CO₂ évité la première année quand la société a réglé un facteur sourcé (D-ACAL-358). | Aucun écran ne saisit ce facteur (API seule) : à router vers le plan Paramètres. Base du calcul : le P50 produit, alors que le devis C&I prend l'autoconsommé plus l'injecté valorisé. |
+| ACAL1298 | Onze écarts mesurés à la maquette v2 corrigés (pastille « En stock », hauteur de la carte « Le plus de panneaux », positions, icône, curseur). | Verdict d'un relecteur neuf ; écarts restants ci-dessous. |
+| ACAL2178 (pompe) | Construite puis retirée de cette branche : la version de la session cloud 2 est retenue. | Travail gardé sur `lot69/cloud7-pompe`. |
+
+### ACAL1298 — écarts restants, non corrigés (1440 × 900, clair, Guidé)
+
+- Carte « Couvrir la facture » : 101 px pour 79 à la maquette. Les chiffres et « ≈ N % de la consommation » demandent environ 336 px pour 306 disponibles : il faut choisir les mots (la maquette écrit « de la facture »).
+- Carte « Le plus de panneaux » : 78 px pour 73 (un test épingle le plancher de 78). Segments de 44 px pour 42 (cible tactile gardée). Bordure de carte 0,14 pour 0,12 (jeton partagé).
+- Le corps du panneau commence 3 px trop bas (feuille partagée `50-coque-atelier.css`).
+- Résumé sur la carte : 808 × 106 pour environ 471 × 62 (boutons « ? », phrases longues, simulation incomplète). Titre de l'alerte de perte sur trois lignes pour une.
+- « Personnaliser la disposition » et « Ombres à compter » ne sont pas dans la maquette ; « Ombres à compter » reste coupée par le pied.
+- « dépasse la consommation » : aucune donnée servie pour l'écrire. La légende dit « accès solaire N % » et non « N % ombragé » (voulu dans le code). Le curseur part de « 5 h » pour « 6 h ».
+- Non vérifié : alerte « N panneaux à l'ombre », thème sombre, tablette, téléphone, mode Expert, `e2e/calepinage-mesures-ecran`.
+
+### Constats sur des tâches « déjà construites », laissés à d'autres
+
+- ACAL2166 et ACAL890 / 891 : prises par la session cloud 2.
+- Les tests Django existants tentent de joindre PVGIS par `temperatures_tmy` (`test_agr125…`, deux de `test_acal_cible_lead`, deux de `test_design_context`) : sur ce banc le proxy a refusé chaque tentative (403), puis l'hôte a été coupé en local. Ces tests demandent un bouchon.
