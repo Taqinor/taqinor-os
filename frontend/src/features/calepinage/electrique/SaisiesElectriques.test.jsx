@@ -16,7 +16,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 
 import calepinageApi from '../../../api/calepinageApi'
 import SaisiesElectriques from './SaisiesElectriques'
-import { corpsDeSaisie, depuisEntree } from './SaisiesElectriques.helpers'
+import { corpsDeSaisie, corpsModifie, depuisEntree } from './SaisiesElectriques.helpers'
 
 const EXEMPLE = exempleContrat('calepinage', 'calepinage_entree_electrique')
 const VIDE = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_vide')
@@ -41,7 +41,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 describe('SaisiesElectriques (ACAL153)', () => {
-  it('préremplit depuis GET puis un enregistrement sans retouche renvoie un corps équivalent à l’entrée stockée', async () => {
+  it('préremplit depuis GET ; sans retouche le corps complet est équivalent à l’entrée stockée et rien n’est envoyé', async () => {
     servir(ENTREE)
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
 
@@ -54,8 +54,10 @@ describe('SaisiesElectriques (ACAL153)', () => {
 
     await userEvent.click(screen.getByTestId('acal153-enregistrer'))
 
-    await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalledTimes(1))
-    const [, corps] = calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[0]
+    // R105-7 — seuls les champs modifiés partent : sans retouche, aucune écriture (et l'écran le dit).
+    expect(await screen.findByTestId('acal153-etat')).toHaveTextContent('Aucune saisie à enregistrer.')
+    expect(calepinageApi.calepinages.enregistrerEntreeElectrique).not.toHaveBeenCalled()
+    const corps = corpsDeSaisie(depuisEntree(ENTREE), ENTREE)
     expect(Object.keys(corps).length).toBeGreaterThan(8)
     for (const [cle, valeur] of Object.entries(corps)) {
       expect({ cle, valeur }).toEqual({ cle, valeur: ENTREE[cle] })
@@ -108,6 +110,7 @@ describe('SaisiesElectriques (ACAL153)', () => {
 
     rendre()
     await screen.findByTestId('acal153-formulaire')
+    await userEvent.type(champ('dc_m'), '25')
     await userEvent.click(screen.getByTestId('acal153-enregistrer'))
     expect((await screen.findByTestId('acal153-bandeau')).textContent).toBe('Cette saisie est refusée.')
 
@@ -199,5 +202,116 @@ describe('SaisiesElectriques (ACAL153)', () => {
     rendre()
 
     expect(await screen.findByTestId('acal153-erreur')).toBeInTheDocument()
+  })
+})
+
+/* R105-7 — un petit serveur : l'entrée, son jeton, et la règle du vrai (`If-Match` périmé ⇒ 409, rien d'écrit ;
+   fusion par clé de premier niveau). `ecrireAilleurs` est l'autre onglet. */
+const serveur = (entree) => {
+  const refus = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_refus_409')
+  const etat = { entree, version: 1 }
+  const jeton = () => `jeton-${etat.version}`
+  calepinageApi.calepinages.entreeElectrique.mockImplementation(async () => (
+    { data: { ...EXEMPLE, entree: etat.entree, empreinte: jeton() } }))
+  calepinageApi.calepinages.enregistrerEntreeElectrique.mockImplementation(async (id, corps, config) => {
+    const recu = config?.headers?.['If-Match']
+    if (recu !== undefined && recu !== `"${jeton()}"`) {
+      throw Object.assign(new Error('409'), { response: { status: 409, data: { ...refus, empreinte_courante: jeton() } } })
+    }
+    etat.entree = { ...etat.entree, ...corps }
+    etat.version += 1
+    return { data: {} }
+  })
+  const ecrireAilleurs = (corps) => { etat.entree = { ...etat.entree, ...corps }; etat.version += 1 }
+  return { etat, ecrireAilleurs }
+}
+const envois = () => calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls
+const ouvrir = async () => {
+  const vue = rendre()
+  await screen.findByTestId('acal153-formulaire')
+  return vue
+}
+const remplacer = async (cle, valeur) => {
+  await userEvent.clear(champ(cle))
+  if (valeur !== '') await userEvent.type(champ(cle), valeur)
+}
+const cliquer = (id) => userEvent.click(screen.getByTestId(id))
+
+describe('R105-7 : deux onglets sur « Saisies électriques »', () => {
+  it('seul le champ modifié part, avec le jeton lu ; la valeur de l’autre onglet reste', async () => {
+    const { etat, ecrireAilleurs } = serveur({ ...ENTREE, dc_m: null })
+    await ouvrir()
+    ecrireAilleurs({ dc_m: 40 })
+    await remplacer('ac_m', '18')
+    await cliquer('acal153-enregistrer')
+
+    await waitFor(() => expect(etat.entree.ac_m).toBe(18))
+    expect(etat.entree.dc_m).toBe(40)
+    expect(envois()[0][1]).toEqual({ ac_m: 18 })
+    expect(envois()[0][2].headers['If-Match']).toBe('"jeton-1"')
+    // Champs différents : rien à arbitrer, l'écran montre la valeur de l'autre onglet.
+    expect(screen.queryByTestId('acal153-conflit')).toBeNull()
+    await waitFor(() => expect(champ('dc_m')).toHaveValue(40))
+  })
+
+  it('le même champ modifié ailleurs : rien n’est écrasé, l’écran le dit et propose deux gestes', async () => {
+    const { etat, ecrireAilleurs } = serveur(ENTREE)
+    await ouvrir()
+    ecrireAilleurs({ dc_m: 40 })
+    await remplacer('dc_m', '33')
+    await cliquer('acal153-enregistrer')
+
+    const avis = await screen.findByTestId('acal153-conflit')
+    expect(avis).toHaveTextContent('Ces réglages ont été modifiés ailleurs')
+    expect(avis).toHaveTextContent('Longueur de liaison DC (m) : 40 enregistré, 33 saisi ici')
+    expect(avis.textContent).not.toMatch(/409|document_modifie/)
+    expect(etat.entree.dc_m).toBe(40)
+    expect(champ('dc_m')).toHaveValue(33)
+  })
+
+  it('« Garder ma saisie » l’enregistre, sur l’état relu', async () => {
+    const { etat, ecrireAilleurs } = serveur(ENTREE)
+    await ouvrir()
+    ecrireAilleurs({ dc_m: 40, phases: 1 })
+    await remplacer('dc_m', '33')
+    await cliquer('acal153-enregistrer')
+    await screen.findByTestId('acal153-conflit')
+    await cliquer('acal153-garder')
+
+    await waitFor(() => expect(etat.entree.dc_m).toBe(33))
+    expect(etat.entree.phases).toBe(1)
+    await waitFor(() => expect(screen.queryByTestId('acal153-conflit')).toBeNull())
+  })
+
+  it('« Recharger » montre les valeurs enregistrées, rien n’est écrit', async () => {
+    const { etat, ecrireAilleurs } = serveur(ENTREE)
+    await ouvrir()
+    ecrireAilleurs({ dc_m: 40 })
+    await remplacer('dc_m', '33')
+    await cliquer('acal153-enregistrer')
+    await screen.findByTestId('acal153-conflit')
+    await cliquer('acal153-recharger')
+
+    await waitFor(() => expect(champ('dc_m')).toHaveValue(40))
+    expect(screen.queryByTestId('acal153-conflit')).toBeNull()
+    expect(etat.entree.dc_m).toBe(40)
+    expect(envois()).toHaveLength(1)
+  })
+
+  it('un cheminement écrit ailleurs (parcours d’un pan) n’est pas remplacé par la copie de l’écran', async () => {
+    const { etat, ecrireAilleurs } = serveur(ENTREE)
+    await ouvrir()
+    const pans = { z1: { motif_parcours: 'aller_retour' } }
+    ecrireAilleurs({ cheminement: { ...ENTREE.cheminement, pans } })
+    await remplacer('descente_m', '9')
+    await cliquer('acal153-enregistrer')
+
+    await waitFor(() => expect(etat.entree.cheminement).toEqual({ ...ENTREE.cheminement, descente_m: 9, pans }))
+  })
+
+  it('corpsModifie ne garde que les clés changées ; un champ vidé reste `null`', () => {
+    const saisie = depuisEntree(ENTREE)
+    expect(corpsModifie(saisie, ENTREE)).toEqual({})
+    expect(corpsModifie({ ...saisie, dc_m: '', ac_m: String(ENTREE.ac_m) }, ENTREE)).toEqual({ dc_m: null })
   })
 })
