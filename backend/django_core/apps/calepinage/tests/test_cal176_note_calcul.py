@@ -251,6 +251,11 @@ class MiseEnPageTest(SimpleTestCase):
             '(écart -5) — information : le devis n’est pas modifié.']
         html = _html_de_note_calcul(_construire_note_calcul(donnees, site=SITE))
         self.assertNotIn('devis', html)
+        from ..services.rapport.champs_lisibles import motif_pour_le_client
+
+        self.assertEqual(
+            motif_pour_le_client('Aucune batterie. À renseigner : Stratégie.'),
+            'Aucune batterie.')
         self.assertNotIn('Avertissements du moteur', html)
 
     def test_le_pied_de_page_est_a_l_heure_du_maroc_et_les_milliers_espaces(self):

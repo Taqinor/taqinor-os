@@ -748,7 +748,8 @@ def _html_de_note_calcul(note, *, garde=True):
     avertissements = ''.join('<li>%s</li>' % escape(t) for t in lus if t)
     verdict = _section_verdict(note.get('verdict') or {})
 
-    return (
+    from .rapport.champs_lisibles import sans_jargon_interne
+    html = (
         '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
         '<title>Note de calcul</title><style>'
         '@page{size:A4;margin:16mm 14mm 18mm 14mm;'
@@ -827,6 +828,7 @@ def _html_de_note_calcul(note, *, garde=True):
         'avertissements': ('<h2>Avertissements du moteur</h2><ul>%s</ul>'
                            % avertissements) if avertissements else '',
     }
+    return sans_jargon_interne(html)
 
 
 def rendre_note_calcul(calepinage, *, company=None, site=None, identite=None,
