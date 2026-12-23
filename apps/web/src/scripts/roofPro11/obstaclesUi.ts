@@ -44,7 +44,6 @@ import {
   obstacleCercle,
   obstacleDepuisGabarit,
   obstaclePolygone,
-  motifDegagementType,
   poserDegagementsSociete,
   type GabaritObstacle,
   type GabaritZone,
@@ -94,6 +93,7 @@ import { bandesDepuisGabarit, estBande } from './bandeGabarit'; // ACAL1432
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
 import { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, positionDeCopie, obstacleDansLePan, obstaclesSurLeToit, pansDuToit, panQuiContient, rangerDansLeurPan, panDuClic, obstaclesDuPan, motifApresGeste, panQuiRecoit } from './obstacleHorsToit'; // ACAL2143, lot 65, Rejeu 32, D-ACAL-317
 import { brancherCotes, direSousChamp, peindreAvis, purgerRefus, refusDeRayon } from './obstacleSaisie'; // OBS-VAL
+import { brancherDegagement, monterChampDegagement, peindreChampDegagement, peindreDegagements, phraseDegagement } from './obstacleDegagement'; // OBS-DEGAGEMENT
 
 /** CAL72 — provenances proposées (vocabulaire `core.calepinage.types.Provenance`), avec
  *  libellé FR + note « bloque le compte » pour PLAN/DEVINE. */
@@ -389,6 +389,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   const obsLengthEl = $<HTMLInputElement>('rp9-obs-length');
   const obsWidthEl = $<HTMLInputElement>('rp9-obs-width');
   const obsDimsEl = $('rp9-obs-dims');
+  const obsDegEl = monterChampDegagement(obsEditPanel, obsDimsEl); // OBS-DEGAGEMENT
   const obsDeleteBtn = $<HTMLButtonElement>('rp9-obs-delete');
   const obsPlusBtn = $<HTMLButtonElement>('rp9-obs-plus');
   const obsMinusBtn = $<HTMLButtonElement>('rp9-obs-minus');
@@ -430,19 +431,6 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     obsEditPanel.insertBefore(label, obsEditPanel.firstElementChild?.nextSibling ?? null); // ACAL1441 — le titre reste en tête
     return select;
   }
-  /** Libellé du dégagement courant (m), affiché sous le sélecteur. CALX104 — un obstacle
-   *  posé depuis un gabarit porte SON dégagement, qui prime sur celui de son type : on dit
-   *  alors lequel s'applique ET d'où il vient (la source saisie par la société). */
-  const clearanceLabel = (obs: Obstacle): { mesure: string; note: string | null } => {
-    const o = obs as ObstacleEtendu;
-    const mesure = `Dégagement autour : ${fmt1(degagementObstacle(o))} m`;
-    // ACAL499 — type neuf : la source du chiffre (société ou recul de base).
-    const motif = motifDegagementType(o.type);
-    if (o.degagementM == null) return { mesure, note: motif ? `(${motif})` : null };
-    // ACAL1441 — la source passe en note à part : la mesure reste sur une ligne.
-    return { mesure, note: `(gabarit de votre société — ${o.sourceDegagement ?? 'source non renseignée'})` };
-  };
-
   // CAL72 — SÉLECTEUR « provenance ». Même pattern que le sélecteur de type (PV61) : créé
   // ICI s'il n'existe pas déjà (aucune page n'a à être modifiée).
   const obsProvenanceEl = ensureProvenancePicker();
@@ -1434,6 +1422,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
         };
       }),
     } as never);
+    peindreDegagements(map, ctx.obstacles); // OBS-DEGAGEMENT
     apresRedessin?.(); if (ctx.selectedObsId && !ctx.obstacles.some((o) => o.id === ctx.selectedObsId)) { ctx.selectedObsId = null; syncObsEdit(); } // ACAL1032 (lot 62) — Annuler retire la sélection disparue et replie sa carte
   }
 
@@ -1450,7 +1439,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     const o = ctx.obstacles.find((x) => x.id === ctx.selectedObsId) ?? null;
     if (obsEditPanel) obsEditPanel.hidden = !o;
     syncEngageBanner(); // CAL72 — visible même sans sélection (porte sur TOUS les obstacles)
-    purgerRefus(o?.id ?? null, obsLengthEl, obsWidthEl, obsHeightEl); // OBS-VAL
+    purgerRefus(o?.id ?? null, obsLengthEl, obsWidthEl, obsHeightEl, obsDegEl); // OBS-VAL
     peindreAvis(obsEditPanel, o, ctx); // OBS-GRAND
     if (!o) return;
     if (obsLengthEl && document.activeElement !== obsLengthEl) obsLengthEl.value = fmt1(o.lengthM);
@@ -1459,7 +1448,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     // dimensions annonce le dégagement que ce type impose au calepinage.
     if (obsTypeEl && document.activeElement !== obsTypeEl) obsTypeEl.value = o.type ?? 'autre';
     if (obsDimsEl) {
-      const { mesure, note } = clearanceLabel(o);
+      const { mesure, note } = phraseDegagement(o);
       obsDimsEl.textContent = `${dimsLabel(o)} · ${mesure}`;
       if (note) {
         const noteEl = document.createElement('span');
@@ -1468,6 +1457,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
         obsDimsEl.appendChild(noteEl);
       }
     }
+    peindreChampDegagement(obsDegEl, o);
     // CAL66 — hauteur saisie (vide = obstacle plan, jamais un 0 inventé).
     if (obsHeightEl && document.activeElement !== obsHeightEl) obsHeightEl.value = o.heightM != null ? fmt1(o.heightM) : '';
     // CAL72 — provenance courante.
@@ -1874,6 +1864,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   // refusée sous son champ (la valeur précédente reste).
   const parseNum = (s: string): number => parseFloat((s || '').replace(/\s/g, '').replace(',', '.'));
   brancherCotes({ longueur: obsLengthEl, largeur: obsWidthEl, hauteur: obsHeightEl }, () => ctx.obstacles.find((x) => x.id === ctx.selectedObsId) ?? null, updateSelected, fmt1, ctx); // OBS-VAL, OBS-GRAND
+  brancherDegagement(obsDegEl, () => ctx.obstacles.find((x) => x.id === ctx.selectedObsId) ?? null, updateSelected);
   obsTypeEl?.addEventListener('change', () => {
     if (!ctx.selectedObsId) return;
     const type = obsTypeEl.value as ObstacleType;

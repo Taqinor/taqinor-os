@@ -1023,6 +1023,70 @@ describe('ACAL1441 — phrase de dégagement de la carte obstacle', () => {
   });
 });
 
+// OBS-DEGAGEMENT — le dégagement se règle dans la fiche (il devient celui de l'obstacle) et se dessine.
+describe('OBS-DEGAGEMENT — champ « Dégagement (m) » et pointillé sur le plan', () => {
+  const monter = () => {
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div><div id="rp9-obs-edit"><div><span id="rp9-obs-dims">—</span></div></div>';
+    const o = { id: 'obs-1', centerLng: -7.6, centerLat: 33.5, lengthM: 2, widthM: 2, type: 'cheminee' };
+    const ctx = { obstacles: [o], selectedObsId: null, obstacleMode: false, environment: [], closed: false, vertices: [], activeAreaId: 'a1', areas: [] } as unknown as Ctx;
+    const sources = new Map<string, { data: any; setData(d: unknown): void }>();
+    const couches: any[] = [];
+    const source = () => ({ data: null as any, setData(d: unknown) { this.data = d; } });
+    sources.set('rp9-obs', source());
+    const map = { getSource: (id: string) => sources.get(id), addSource: (id: string) => sources.set(id, source()), getLayer: () => undefined, addLayer: (c: unknown) => couches.push(c), getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    const ui = createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {} });
+    ui.redrawObstacles();
+    ui.selectObstacle('obs-1');
+    const champ = () => document.getElementById('rp9-obs-degagement') as HTMLInputElement;
+    const source2 = () => document.getElementById('rp9-obs-degagement-source')?.textContent;
+    const saisir = (v: string) => { champ().value = v; champ().dispatchEvent(new window.Event('change')); };
+    /** Écart (m) entre le bord est de l'obstacle et le pointillé. */
+    const ecart = () => {
+      const c = sources.get('rp9-obs-degagement')!.data.features[0].geometry.coordinates as number[][];
+      return (Math.max(...c.map((p) => p[0])) + 7.6) * DEG2M * Math.cos(33.5 * DEG2RAD) - 1;
+    };
+    return { ctx, champ, source: source2, saisir, ecart, couches, redire: () => ui.selectObstacle('obs-1') };
+  };
+  it('prérempli de la valeur appliquée, source dite, contour pointillé à cette distance', () => {
+    const m = monter();
+    expect(m.champ().value).toBe('0,5');
+    expect(m.source()).toBe('valeur du type');
+    expect(m.couches.find((c) => c.id === 'rp9-obs-degagement')).toMatchObject({ id: 'rp9-obs-degagement', paint: { 'line-dasharray': [2, 2] } });
+    expect(m.ecart()).toBeCloseTo(0.5, 3);
+  });
+  it('une valeur réglée par la société est dite comme telle', () => {
+    poserDegagementsSociete({ fenetre_toit: 0.8 });
+    const m = monter();
+    m.ctx.obstacles[0].type = 'fenetre_toit';
+    m.redire();
+    expect(m.champ().value).toBe('0,8');
+    expect(m.source()).toBe('réglage de votre société');
+    poserDegagementsSociete(null);
+  });
+  it('une saisie valide devient le dégagement propre, et un champ vidé rend celui du type', () => {
+    const m = monter();
+    m.saisir('1,25');
+    expect(m.ctx.obstacles[0]).toMatchObject({ degagementM: 1.25, sourceDegagement: 'saisi ici' });
+    expect(m.source()).toBe('saisi ici');
+    expect(m.champ().value).toBe('1,25');
+    expect(m.ecart()).toBeCloseTo(1.25, 3);
+    expect(document.getElementById('rp9-obs-dims')!.textContent).toContain('Dégagement autour : 1,25 m(saisi ici)');
+    expect(champsFormeObstacle(m.ctx.obstacles[0])).toEqual({ degagementM: 1.25, sourceDegagement: 'saisi ici' });
+    m.saisir('');
+    expect(m.ctx.obstacles[0]).not.toHaveProperty('degagementM');
+    expect(m.source()).toBe('valeur du type');
+    expect(m.champ().value).toBe('0,5');
+  });
+  it.each(['-1', '80', 'abc'])('« %s » est refusé sous le champ, la valeur reste', (saisie) => {
+    const m = monter();
+    m.saisir(saisie);
+    const phrase = m.champ().parentElement!.querySelector('[role="alert"]')?.textContent;
+    expect(phrase).toContain('Le dégagement doit être entre 0 m et 5 m.');
+    expect(m.champ().value).toBe('0,5');
+    expect(m.ctx.obstacles[0]).not.toHaveProperty('degagementM');
+  });
+});
+
 // obstacle 3D — « l'obstacle qui flotte en 3D avec une étiquette doublée ». (1) Sur un pan en pente, la boîte (verticale, base
 // plate) était posée à la hauteur de la dalle en son CENTRE : côté égout, sa base restait en l'air de ½ longueur × tan(pente).
 // (2) En vue Plan, la carte pose déjà la cote « L × l m » (couche rp9-obs-label, ACAL2121) ; l'étiquette 3D de la boîte s'y
