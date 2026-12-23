@@ -482,6 +482,15 @@ class _Recueil(list):
             super().append(message)
 
 
+def _metre_cable_dc_dit(nb_paires, pose_cablee, avertir):
+    """Le métré de câble DC par la longueur de liaison de la pose ; une pose lue SANS longueur garde la règle
+    de départ (30 m par sens), et ``avertir`` (``None`` sans câble au devis) la dit."""
+    pose = pose_cablee or {}
+    if avertir is not None and pose.get('longueur_dc_m', 0) is None:
+        avertir(PHRASE_LONGUEUR_DC_SUPPOSEE)
+    return metre_cable_dc_par_paires(nb_paires, pose.get('longueur_dc_m'))
+
+
 def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
                               avec_batterie=False, structure_type='acier',
                               structure_produit_id=None,
@@ -1353,14 +1362,12 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
     # C4/PVCBL — métrage AU MÈTRE : le DC suit les paires de MPPT, la terre
     # suit les paliers de 5 kWc (25 m de base + 15 m par palier).
     # RSIZ5 — paires DÉRIVÉES du champ et des onduleurs vendus (niveau 3).
-    ajouter('cable_dc', cable_dc, metre_cable_dc_par_paires(_paires_mppt(
+    ajouter('cable_dc', cable_dc, _metre_cable_dc_dit(_paires_mppt(
         mppt_paires, regles_2710, nb, kwp, panneau,
         [(o, quantite_onduleur(k)) for o, k in (
             ((onduleur_reseau, kw_reseau), (onduleur_hybride, kw_hybride))
             if deux_options else ((onduleur, kw_onduleur),))
-         if o is not None]), (pose_cablee or {}).get('longueur_dc_m')))
-    if cable_dc is not None and (pose_cablee or {}).get('longueur_dc_m', 0) is None:
-        _avertir(PHRASE_LONGUEUR_DC_SUPPOSEE)  # la pose est lue et ne porte aucune longueur : règle de départ, dite
+         if o is not None]), pose_cablee, _avertir if cable_dc is not None else None))
     ajouter('cable_terre', cable_terre, metre_cable_terre(blocs))
     # L-FORFAIT — une SEULE ligne par forfait, quantité 1, dont le prix
     # unitaire EST le total du barème (désignations inchangées). Barème absent
