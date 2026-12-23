@@ -186,6 +186,14 @@ class NoteConceptionRecalculeeTests(TestCase):
         self._envoyer(version=5)
         self.assertEqual(len(self._lignes()), 2)
 
+    def test_simulation_du_calepinage_refaite_n_ecrit_rien(self):
+        """D-ACAL-324 — chaque simulation relance la conception du lead : ce
+        n'est pas un geste du vendeur, l'historique n'en parle pas."""
+        self._envoyer(declencheur={**DECLENCHEUR, 'origine': 'calepinage_simule'})
+        self.assertEqual(self._lignes(), [])
+        self._envoyer(version=5)  # le vrai changement suivant, lui, s'écrit
+        self.assertEqual(len(self._lignes()), 1)
+
     def test_lead_d_une_autre_societe_n_ecrit_rien(self):
         self._envoyer(company_id=self.autre.pk)
         self.assertEqual(self._lignes(), [])
