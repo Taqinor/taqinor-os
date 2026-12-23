@@ -605,7 +605,8 @@ class CalepinageDeLeadTest(unittest.TestCase):
         toujours pas (aucune simulation périmée par un recalcul de la conception). Conception
         recalculée (version 3 → 5) : ``resultat_calepinage`` sert la part de la version 5, celle
         que lit le chiffrage du lead (une seule part), et la définition dit que les ÉNERGIES datent
-        de la version 3 et qu'il faut relancer la simulation. (Avant la décision, ce test figeait
+        de la version 3 — sans injonction : « à relancer » se décide sur l'empreinte, qui périme alors la
+        simulation (ce bloc, sans empreinte, ne se compare pas). (Avant la décision, ce test figeait
         l'inverse : le bloc de la version simulée, 53 % servis à côté d'un chiffrage à 55 %.)
         Mutants : rétablir le ``return`` de la garde ⇒ taux de la version 3, échec ; ne plus
         ajouter la note ⇒ échec."""
@@ -632,7 +633,7 @@ class CalepinageDeLeadTest(unittest.TestCase):
         self.assertIn('conception du lead (version 5, 16 panneaux)', servi['definition'])
         self.assertIn('consommation de la conception du lead version 3', servi['definition'])
         self.assertIn("aujourd'hui en version 5", servi['definition'])
-        self.assertIn('relancer la simulation', servi['definition'])
+        self.assertNotIn('relancer la simulation', servi['definition'])
         self.assertNotIn('taux simulés', servi['definition'])  # les taux servis ne sont pas ceux de la v3
         # Relu deux fois (copie déjà relue) : une seule note, mêmes taux.
         note = etape.NOTE_CONSO_D_UNE_AUTRE_VERSION.format(simulee=3, courante=5)
@@ -685,6 +686,51 @@ class CalepinageDeLeadTest(unittest.TestCase):
         self.assertEqual(round(servi['taux_couverture'] * 100, 1), chiffrage['valeur'])  # une seule part
         self.assertIn('conception du lead (version 5, 16 panneaux)', servi['definition'])
         self.assertEqual(servi['energie'], range_['energie'])
+
+    def test_acal2083_la_note_et_l_etat_servi_suivent_la_meme_empreinte(self):
+        """Une seule vérité entre le rapport et l'écran. Conception recalculée (version 3 → 5) à
+        consommation ÉGALE : la simulation reste servie et le bloc ne parle ni de relancer ni d'une
+        autre version. Consommation différente : la simulation est périmée (l'écran le dit et propose le
+        calcul), pour le calepinage comme pour sa VARIANTE, qui lit le lead de son calepinage."""
+        import types
+        from unittest import mock
+
+        from apps.calepinage.services.electrique import _simulation_servie
+        from apps.calepinage.services.etapes import autoconsommation as etape
+        from apps.calepinage.tests.test_calx190_autoconsommation import contexte_de_test, serie_de_test
+
+        def conception(version):
+            return {'taux_autoconsommation': 0.38, 'taux_couverture': 0.66, 'version': version,
+                    'panneaux': 16, 'kwc': None, 'batterie': False}
+
+        contexte = dict(contexte_de_test(), **{etape.CLE_TAUX_CONCEPTION: conception(3)})
+        contexte['consommation'] = dict(contexte['consommation'],
+                                        source={'origine': 'conception', 'version': 3, 'empreinte': 'a' * 64})
+        _serie, range_ = etape.bloc_autoconsommation(serie_de_test(), contexte)
+        servi = self._servi_par_resultat_calepinage(range_, conception(5))
+        self.assertIn('conception du lead (version 5, 16 panneaux)', servi['definition'])
+        self.assertNotIn("aujourd'hui en version", servi['definition'])
+        self.assertNotIn('relancer la simulation', servi['definition'])
+
+        pivot = types.SimpleNamespace(lead_id=7, roof_layout={},
+                                      resultat={'simulation': {'hash_entree': 'h'}, 'autoconsommation': range_})
+        variante = types.SimpleNamespace(calepinage=pivot, roof_layout={}, resultat=pivot.resultat)
+
+        def lue(empreinte):
+            return {'consumption': {'source': {'origine': 'conception', 'version': 5, 'empreinte': empreinte}}}
+
+        for porteur in (pivot, variante):
+            with mock.patch('apps.calepinage.services.consommation.document_avec_conso_de_la_conception',
+                            return_value=lue('a' * 64)):
+                blocs, perimee, motif, _le = _simulation_servie(porteur, 'h')
+            self.assertEqual((perimee, motif), (False, ''))
+            self.assertIsNotNone(blocs['autoconsommation'])
+            with mock.patch('apps.calepinage.services.consommation.document_avec_conso_de_la_conception',
+                            return_value=lue('b' * 64)):
+                blocs, perimee, motif, _le = _simulation_servie(porteur, 'h')
+            self.assertTrue(perimee)
+            self.assertIn('la consommation de la conception du lead a changé', motif)
+            self.assertIsNone(blocs['autoconsommation'])  # rien à imprimer à côté du motif
 
     def test_r95_reprise_sans_conso_de_conception_le_bloc_ne_change_pas_de_forme(self):
         """Consommation importée, saisie, ou calepinage sans lead : aucune clé ajoutée."""
