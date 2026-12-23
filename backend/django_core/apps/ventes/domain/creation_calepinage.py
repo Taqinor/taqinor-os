@@ -914,6 +914,17 @@ def batterie_a_rendre(verrou, layout):
             and scenario_de_resynchro(verrou, layout) == COMPOSITION_AVEC)
 
 
+def batterie_a_retirer(verrou, layout):
+    """Lot 73 — le miroir de :func:`batterie_a_rendre` : un premier brouillon qui porte une batterie alors que la
+    fiche du lead demande « sans » et que la pose n'a fait aucun choix ; la mise à jour la retire même sur un
+    dessin inchangé. Un devis envoyé, sa version suivante ou un devis « Les deux » ne sont pas concernés."""
+    from apps.ventes.domain.scenario import SCENARIO_LES_DEUX
+
+    deux = (getattr(verrou, 'etude_params', None) or {}).get('scenario') == SCENARIO_LES_DEUX
+    return (not deux and brouillon_premier(verrou) and scenario_ambigu(layout) and _a_une_batterie(verrou)
+            and souhait_explicite(getattr(verrou, 'lead', None)) == COMPOSITION_SANS)
+
+
 def _resynchro_inchangee(veut_batterie, stocke):
     return veut_batterie, {'modifiees': 0, 'a_ecrire': False, 'marqueur': stocke}
 

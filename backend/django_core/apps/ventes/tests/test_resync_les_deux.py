@@ -272,6 +272,55 @@ class TestTemoinNegatifDevisMono(_BaseDeuxOptions):
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertFalse(devis.lignes.filter(designation=BATTERIE).exists())
 
+    def _avec_accessoire(self, devis, **ligne):
+        """Le boîtier de contrôle de la batterie, vendu par ``devis`` (au prix du catalogue par défaut)."""
+        boitier, _cree = Produit.objects.get_or_create(
+            company=self.company, nom='Module de contrôle BOS', sku='L2OPT-BOS',
+            defaults={'prix_vente': Decimal('9000'), 'prix_achat': Decimal('1'), 'quantite_stock': 5,
+                      'role_ci': 'boitier_batterie_ht'})
+        champs = {'prix_unitaire': Decimal('9000'), 'remise': Decimal('0'), **ligne}
+        return devis.lignes.create(produit=boitier, designation=boitier.nom, quantite=Decimal('1'), ordre=9, **champs)
+
+    def test_la_batterie_part_avec_ses_accessoires_et_le_resume_le_dit(self):
+        for ligne, gardee in (({}, False), ({'prix_unitaire': Decimal('8000')}, True)):
+            with self.subTest(gardee=gardee):
+                devis = self._devis(scenario_stocke=SCENARIO_AVEC_BATTERIE, reseau=False)
+                accessoire = self._avec_accessoire(devis, **ligne)
+                resp = self._post(devis, layout(panels=16, kwc=8.8, scenario='reseau'))
+                self.assertEqual(resp.status_code, 200, resp.content)
+                self.assertFalse(devis.lignes.filter(designation=BATTERIE).exists())
+                self.assertEqual(devis.lignes.filter(pk=accessoire.pk).exists(), gardee)
+                phrase, = [a for a in resp.data['avertissements'] if a.startswith('Batterie retirée')]
+                self.assertIn(BATTERIE, phrase)
+                self.assertEqual(accessoire.designation in phrase, not gardee)
+                self.assertEqual(any(accessoire.designation in a and 'conservée' in a
+                                     for a in resp.data['avertissements']), gardee)
+
+    def test_dessin_inchange_la_batterie_part_quand_la_fiche_passe_a_sans(self):
+        """Le lead passe de « avec » à « sans » sans que le dessin bouge : le brouillon perd sa batterie, un
+        devis envoyé la garde. Mutant « court-circuit sur l'empreinte seule » : rouge."""
+        from django.utils import timezone
+
+        from apps.crm.models import Lead
+
+        for envoye in (False, True):
+            with self.subTest(envoye=envoye):
+                lead = Lead.objects.create(company=self.company, nom='L2OPT', prenom='Lead',
+                                           email='l2opt-%s@example.com' % envoye, batterie_souhaitee='avec')
+                devis = self._devis(scenario_stocke=SCENARIO_AVEC_BATTERIE, reseau=False)
+                Devis.objects.filter(pk=devis.pk).update(lead=lead)
+                corps = layout(panels=16, kwc=8.8, scenario='reseau')
+                self.assertEqual(self._post(devis, corps).status_code, 200)
+                self.assertTrue(devis.lignes.filter(designation=BATTERIE).exists())
+                Lead.objects.filter(pk=lead.pk).update(batterie_souhaitee='sans')
+                if envoye:
+                    Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.ENVOYE, date_envoi=timezone.now())
+                resp = self._post(devis, corps)
+                self.assertEqual(devis.lignes.filter(designation=BATTERIE).exists(), envoye, resp.data)
+                if not envoye:
+                    self.assertTrue(any('Batterie retirée' in a for a in resp.data['avertissements']), resp.data)
+                    self.assertTrue(self._post(devis, corps).data['inchange'])
+
 
 class TestQjr60QuantiteVerrouillee(_BaseDeuxOptions):
     """QJR60 / décision fondateur D12 — la resynchro RESPECTE une quantité
