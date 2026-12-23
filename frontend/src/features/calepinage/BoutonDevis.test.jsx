@@ -48,6 +48,7 @@ import {
 import { publierLecturePret, perimerLecturePret } from './commun/lecturePretAEnvoyer'
 import { publierRefus } from './production/refusPublie'
 import { nombreErreursEmises } from '../../lib/toast'
+import { phraseSuccesDevis, redireSuccesDevis } from './commun/succesDevis'
 import { finDeCoupure } from '../../lib/apiError'
 
 const DETAIL = exempleContrat('calepinage', 'calepinage_detail')
@@ -420,6 +421,21 @@ describe('BoutonDevis (CAL38)', () => {
     await vi.advanceTimersByTimeAsync(16000)
     await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(3))
     expect(screen.queryByTestId('cal-devis-refus')).toBeNull()
+  })
+
+  it('P98-06 — resynchronisation réussie : le succès dit les panneaux et le total servis, redit après rechargement', async () => {
+    calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [] } })
+    const vue = rendre({ onRecharger: vi.fn() })
+    await resynchroniserEtConfirmer()
+
+    const phrase = phraseSuccesDevis(APERCU_RESYNC, null)
+    expect(phrase).toContain(`${APERCU_RESYNC.panneaux} panneaux`)
+    expect(phrase).toContain('TTC')
+    await waitFor(() => expect(JSON.parse(sessionStorage.getItem(
+      `taqinor.calepinage.succes-devis.${DETAIL.id}`))?.phrase).toBe(phrase))
+    vue.unmount()
+    redireSuccesDevis(DETAIL.id) // l'atelier rechargé
+    expect(sessionStorage.getItem(`taqinor.calepinage.succes-devis.${DETAIL.id}`)).toBeNull()
   })
 
   it('version2-fin — mettre à jour sur un calepinage occupé : « Réessayer » relance la MISE À JOUR confirmée', async () => {

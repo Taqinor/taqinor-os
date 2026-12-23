@@ -14,6 +14,7 @@ import FicheCalepinage from './FicheCalepinage'
 // CAL38 — la SORTIE vers le devis (générer / resynchroniser). Elle se pose ici,
 // dans l'emplacement enregistré par CAL37 : l'atelier n'est pas rouvert.
 import BoutonDevis from './BoutonDevis'
+import { redireSuccesDevis } from './commun/succesDevis'
 import { LienDevisAgricole } from './commun/OutilPosePompage'
 import { libellePasseOutreDevisFige, phraseDevisFige } from './atelier/coque/projet'
 /* CAL101 — les raccourcis clavier de l'atelier et leur aide-mémoire (« ? »).
@@ -170,6 +171,8 @@ export default function AtelierPanneaux({
   /* ACAL942 — l'empreinte du document change à chaque enregistrement : la fiche
      (« Conception enregistrée : Oui ») se relit sans F5. */
   const empreinteDocument = contexte?.geometrie?.empreinte_document ?? null
+  // P98-06 — l'atelier rechargé après « Resynchroniser » redit le succès.
+  useEffect(() => { redireSuccesDevis(calepinageId) }, [calepinageId])
   useEffect(() => {
     if (!calepinageId) return undefined
     let annule = false

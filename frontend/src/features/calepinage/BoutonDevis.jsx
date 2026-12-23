@@ -22,7 +22,8 @@ import {
   DELAI_CREATION_VERSION_MS, libelleCreationVersion, relireCreationVersion, versionCreeeRelue,
 } from './useVersion2AConfirmer'
 import { formatMAD, formatNumber } from '../../lib/format'
-import { toastWarning } from '../../lib/toast'
+import { toastSuccess, toastWarning } from '../../lib/toast'
+import { annoncerSuccesDevis, phraseSuccesDevis } from './commun/succesDevis'
 import { avecPasseOutre, estRefusFranchissable } from '../../lib/passeOutre'
 import { reviserEtOuvrir } from '../ventes/reviserDevis'
 import {
@@ -520,6 +521,7 @@ function BoutonDevisCalepinageRendu({
   // Revue du 26/11 — le corps de la dernière resynchro CONFIRMÉE (sans dérogation), rejoué par « Passer outre ».
   const dernierCorpsSync = useRef({})
   const annonceSync = useRef(null) // Lot 69 — l'annonce de version de l'aperçu confirmé (relecture après un délai)
+  const apercuConfirme = useRef(null)
   // ACAL95 — le retour du serveur à LIRE avant de poursuivre :
   // `{messages, lignes, inchange, devisId, suite: 'recharger' | 'ouvrir' | null}`.
   const [retour, setRetour] = useIssueRetenue(calepinageId, 'retour', utilisateurId)
@@ -985,7 +987,10 @@ function BoutonDevisCalepinageRendu({
   }, (relu) => relu != null)
 
   const syncConfirmee = async (corps = {}) => {
-    if (apercuResync) annonceSync.current = apercuResync.version_creee ?? null
+    if (apercuResync) {
+      annonceSync.current = apercuResync.version_creee ?? null
+      apercuConfirme.current = apercuResync // P98-06 — ce qui est écrit, pour le dire au succès
+    }
     setApercuResync(null)
     const { derogation_electrique: _derogation, ...confirmation } = corps
     dernierCorpsSync.current = confirmation
@@ -1031,6 +1036,8 @@ function BoutonDevisCalepinageRendu({
       setRetour({ messages, manquantes, etatTitre, lignes: null, inchange: true, devisId: null, suite: null })
       return
     }
+    // P98-06 — le succès se dit, avant tout rechargement.
+    const phraseSucces = phraseSuccesDevis(apercuConfirme.current, data.version_creee)
     // Lot 69 — une version 2 créée (devis envoyé) se dit toujours, avec sa référence et son lien.
     const version = data.version_creee && typeof data.version_creee === 'object' ? data.version_creee : null
     const phraseVersion = typeof version?.message === 'string' && version.message.trim() ? [version.message] : []
@@ -1038,8 +1045,10 @@ function BoutonDevisCalepinageRendu({
     if (version || messages.length > 0 || manquantes.length > 0 || lignes) {
       setRetour({ messages: [...phraseVersion, ...messages], manquantes, etatTitre, lignes, inchange: false,
         devisId: null, suite: 'recharger', version })
+      toastSuccess(phraseSucces) // la page reste jusqu'à « J'ai lu »
       return
     }
+    annoncerSuccesDevis(calepinageId, phraseSucces)
     await relireEtRecharger()
   }
   const resynchroniser = unSeulGeste(syncConfirmee)
