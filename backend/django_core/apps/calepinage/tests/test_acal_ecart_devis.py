@@ -469,6 +469,41 @@ class EcartDevisTest(BaseApiCalepinage):
         self.devis.refresh_from_db()
         self.assertEqual(self.devis.etude_params['production_annuelle'], PRODUCTION_DEVIS)
 
+    def test_d_acal_106_ni_la_lecture_ni_l_enregistrement_ne_servent_la_phrase_sans_droit_devis(self):
+        """De bout en bout : un compte qui dessine mais ne lit pas les devis ne reçoit la phrase d'écart (et ses
+        MAD) ni de ``GET resultat/`` ni de la réponse de ``POST entree-electrique/`` ; qui lit les devis la reçoit."""
+        from django.contrib.auth import get_user_model
+
+        from apps.roles.models import Role
+        from apps.ventes.models import ConceptionLead, Devis
+
+        role = Role.objects.create(company=self.company, nom='Dessinateur sans ventes',
+                                   permissions=['calepinage_voir', 'calepinage_gerer'])
+        sans_devis = self._client(get_user_model().objects.create_user(
+            username='sans_ventes', password='x', company=self.company, role=role))
+        devis = Devis.objects.create(
+            company=self.company, client=self.client_a, reference='DEV-ECART-0001', statut='brouillon',
+            layout_hash='a' * 64, roof_layout={},
+            etude_params={'etude_horaire': {'annuel': {'economie_sans_mad': 9229.2, 'consommation_kwh': 9000}}})
+        cal = Calepinage.objects.create(company=self.company, client=self.client_a, devis=devis, titre='écart',
+                                        layout_hash='a' * 64, roof_layout={'result': {'count': 10}})
+        ConceptionLead.ranger(
+            calepinage_id=cal.pk, company=self.company, etat='complet', refus=None, marche='residentiel',
+            option_retenue='sans', blocs={}, entrees_utilisees={}, suppositions=[], empreinte='c' * 64,
+            empreinte_pose='', niveau_regles=14, version_moteur='essai', declencheur={},
+            valeurs={'sans': {'nb_panneaux': {'valeur': 10}, 'economies_annuelles': {'valeur': 8141.4},
+                              'consommation_annuelle': {'valeur': 9000}}})
+        base = '/api/django/calepinage/calepinages/%s/' % cal.pk
+        with mock.patch('urllib.request.urlopen', side_effect=OSError('réseau coupé (essai)')):
+            lie = self.api.get(base + 'resultat/').json()['conception']['devis_lie']
+            self.assertIn('MAD par an au devis', lie['ecart'])
+            for reponse in (sans_devis.get(base + 'resultat/'),
+                            sans_devis.post(base + 'entree-electrique/', {'phases': 3}, format='json')):
+                self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+                self.assertEqual(reponse.json()['conception']['devis_lie']['reference'], 'DEV-ECART-0001')
+                self.assertNotIn('ecart', reponse.json()['conception']['devis_lie'])
+                self.assertNotIn('MAD', reponse.content.decode())
+
 
 class EcartDevisSansRenduTest(SimpleTestCase):
     """L'écart de l'atelier lit la figure du devis par le sélecteur YSERV8,

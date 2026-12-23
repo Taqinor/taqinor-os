@@ -242,7 +242,7 @@ class ElectriqueActionsMixin:
         refuser_caractere_interdit(corps)  # 409 : inexprimable au schéma
         try:
             enregistrer_entree(calepinage, corps, user=request.user, empreinte=_jeton_if_match(request))
-            return Response(avec_motifs_lisibles(resultat_calepinage(calepinage)))
+            return Response(_sans_ecart_du_devis(avec_motifs_lisibles(resultat_calepinage(calepinage)), request.user))
         except DocumentModifie as conflit:
             return Response(conflit.corps(), status=status.HTTP_409_CONFLICT)
         except (EntreeInvalide, *_REFUS_DE_LECTURE) as refus:
