@@ -655,7 +655,7 @@ def entree_electrique(layout, module, onduleur, temperatures, *,
                       zone_keraunique=False, inclure_prise_terre=False,
                       plafond_kwc_par_onduleur=None, regime=None,
                       batterie=False, batterie_designation='',
-                      batterie_kwh=None, batterie_v_nominal=None,
+                      batterie_kwh=None, batterie_v_nominal=None, batterie_unites=0,
                       tolerance_orientation_deg=None):
     """L'``EntreeElectrique`` du noyau, construite depuis le CALEPINAGE.
 
@@ -688,7 +688,7 @@ def entree_electrique(layout, module, onduleur, temperatures, *,
         batterie=bool(batterie),
         batterie_designation=str(batterie_designation or ''),
         batterie_kwh=float(batterie_kwh or 0.0),
-        batterie_v_nominal=float(batterie_v_nominal or 0.0),
+        batterie_v_nominal=float(batterie_v_nominal or 0.0), batterie_unites=int(batterie_unites or 0),
         # Le calepinage câble des chaînes INÉGALES d'une entrée MPPT à l'autre
         # quand la partition égale ne tient pas (Isc d'entrée dépassé,
         # modules hors chaîne) ; une conception valide reste celle d'avant.
