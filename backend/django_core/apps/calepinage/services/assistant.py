@@ -113,8 +113,11 @@ def _bloc_devis(calepinage, ecart):
     """``({id, reference, statut, a_jour, ecart_pct} | None, signaux)``."""
     from ..serializers import peremption_du_calepinage
     from .devis import _devis_lie_actif
+    from .devis_retenu import devis_precharge
 
-    devis = _devis_lie_actif(calepinage)
+    devis = devis_precharge(calepinage)  # la file l'a déjà lu, avec ses lignes
+    if devis is None or not getattr(devis, 'is_active', True):
+        devis = _devis_lie_actif(calepinage)
     if devis is None:
         return None, ['devis_absent']
     perime = peremption_du_calepinage(devis, calepinage).get('layout_stale')
@@ -857,9 +860,10 @@ def file_a_traiter(user, *, limite=LIMITE_DEFAUT, maintenant=None):
     limite = max(1, min(int(limite), LIMITE_MAX))
     depuis = (maintenant or timezone.now()) - timedelta(days=FENETRE_JOURS)
     # Bascule 15 (ACAL921, point C) : le devis porté chargé d'avance — la lecture de face de chaque
-    # ligne suit son niveau sans requête de plus (budget CALX390).
+    # ligne suit son niveau sans requête de plus (budget CALX390). Ses lignes et leur produit aussi : la
+    # péremption et l'onduleur du devis lié (R92-12) les lisent pour chaque ligne de la file.
     candidats = (selectors.calepinages_visibles(user)
-                 .select_related('devis')
+                 .select_related('devis').prefetch_related('devis__lignes__produit')
                  .filter(updated_at__gte=depuis)
                  .order_by('-updated_at', '-id')[:CANDIDATS_MAX])
     from .devis_retenu import lecture_de_liste
