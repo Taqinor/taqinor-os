@@ -1130,6 +1130,44 @@ LIAISONS_SAISIES = (
 )
 
 
+#: P102-03 — l'``id`` d'une case de l'onglet « Saisies électriques » (``SaisiesElectriques.jsx::idChamp``).
+PREFIXE_CASE_LONGUEUR = 'acal153-champ-'
+#: La case du DÉTAIL des liaisons qui fait la longueur d'un côté quand ce n'est pas ``dc_m`` / ``ac_m``.
+CASE_DU_DETAIL = {COTE_DC: 'coffret_vers_onduleur_m', COTE_AC: 'onduleur_vers_tgbt_m'}
+
+
+def _case_de_longueur(cle):
+    return {'etape': 'electrique', 'onglet': 'saisies-electriques', 'champ': PREFIXE_CASE_LONGUEUR + cle}
+
+
+def cible_de_l_omission(omission, conception=None, materiel=None):
+    """P102-03 — la case de longueur qui LÈVE cette omission, ou ``None`` (elle se règle sur le tracé).
+
+    Une liaison saisie nomme sa case ; rien de tracé ni de saisi : la première des deux, sauf en régime
+    micro-onduleurs où ces longueurs ne comptent pas (:func:`_document_aux_longueurs_saisies`)."""
+    for _cote, cle, repere, _relie in LIAISONS_SAISIES:
+        if omission.get('troncon') == repere and omission.get('champ') == 'longueur_m':
+            return _case_de_longueur(cle)
+    if omission.get('champ') != CHAMP_CHEMINEMENTS or getattr(conception, 'micro_seul', False) \
+            or _branches_micro_du_champ(conception, materiel):
+        return None
+    return _case_de_longueur(LIAISONS_SAISIES[0][1])
+
+
+def cible_du_verdict(verdict, troncons, conception=None):
+    """P102-03 — la case de la longueur SAISIE que ce verdict juge ; ``None`` dès qu'un tronçon du côté est tracé.
+    C'est ``dc_m`` / ``ac_m`` si elle porte la longueur jugée, sinon la case du détail des liaisons."""
+    saisis = {repere: cle for _cote, cle, repere, _relie in LIAISONS_SAISIES}
+    du_cote = [t for t in troncons if t.get('cote') == verdict.get('cote')]
+    if len(du_cote) != 1 or du_cote[0].get('id') not in saisis:
+        return None
+    cle = saisis[du_cote[0]['id']]
+    globale = getattr(getattr(conception, 'entree', None), cle, None)
+    if globale and round(globale, 1) != round(du_cote[0].get('longueur_m') or 0, 1):
+        globale = None
+    return _case_de_longueur(cle if globale or conception is None else CASE_DU_DETAIL[verdict['cote']])
+
+
 def _document_aux_longueurs_saisies(document, conception, branches_ac=(), cheminement=None):
     """``(document, omissions)`` — sans AUCUN tracé, les longueurs saisies font les tronçons.
 

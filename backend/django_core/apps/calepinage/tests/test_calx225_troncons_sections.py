@@ -482,6 +482,45 @@ class LongueursSaisiesSansTraceTest(SimpleTestCase):
             self.assertIn('2,5 mm²', service._remede_de_chute(
                 'dc', 2.0, [dict(troncon, section_mm2=1.5)], 1.5))
 
+    def test_p102_03_regler_mene_au_champ_de_la_longueur(self, conception, _reglages):
+        """« Régler » ouvrait Cheminement, qui n'a AUCUN champ de longueur : la cible est la case fautive."""
+        def cible(paquet):
+            ligne = _chutes(paquet, self.faite, {})
+            self.assertEqual(ligne['etat'] in ('a_regler', 'bloquant'), True, ligne)
+            return ligne['cible']['onglet'], ligne['cible']['champ']
+
+        def case(cle):
+            return 'saisies-electriques', 'acal153-champ-%s' % cle
+
+        cas = (
+            ('DC manquante', {}, {'dc_m': 0.0, 'ac_m': 10.0}, case('dc_m')),
+            ('AC manquante', {}, {'dc_m': 15.0, 'ac_m': 0.0}, case('ac_m')),
+            ('rien de saisi', {}, {'dc_m': 0.0, 'ac_m': 0.0}, case('dc_m')),
+            ('DC trop longue', {}, {'dc_m': 20000.0, 'ac_m': 10.0}, case('dc_m')),
+            ('AC trop longue', {}, {'dc_m': 15.0, 'ac_m': 20000.0}, case('ac_m')),
+            ('AC trop longue, saisie dans le détail', {'onduleur_vers_tgbt_m': 20000.0},
+             {'dc_m': 15.0, 'ac_m': 0.0}, case('onduleur_vers_tgbt_m')))
+        for nom, cheminement, longueurs, attendue in cas:
+            with self.subTest(nom):
+                self.assertEqual(cible(self._paquet(conception, cheminement=cheminement, **longueurs)), attendue)
+        with self.subTest('micro-onduleurs : ces longueurs ne comptent pas, le tracé reste la voie'):
+            paquet = self._paquet(conception, dc_m=0.0, ac_m=0.0)
+            with patch.object(service, '_branches_micro_du_champ', return_value=('BR1',)):
+                self.assertEqual(cible(paquet), ('cheminement-cables', ''))
+
+    def test_p102_03_la_case_visee_existe_a_l_ecran(self, _conception, _reglages):
+        for parent in pathlib.Path(__file__).resolve().parents:
+            dossier = parent / 'frontend' / 'src' / 'features' / 'calepinage' / 'electrique'
+            if dossier.is_dir():
+                break
+        else:
+            self.skipTest('front absent de ce montage')
+        self.assertIn('`%s${cle}`' % service.PREFIXE_CASE_LONGUEUR,
+                      (dossier / 'SaisiesElectriques.jsx').read_text(encoding='utf-8'))
+        champs = (dossier / 'SaisiesElectriques.helpers.js').read_text(encoding='utf-8')
+        for cle in ('dc_m', 'ac_m', *service.CASE_DU_DETAIL.values()):
+            self.assertIn("{ cle: '%s'," % cle, champs)
+
     def test_d4_le_controle_juge_la_longueur_que_la_simulation_compte(self, conception, _reglages):
         from apps.calepinage.services.cables import cables_du_calepinage
         from apps.ventes.domain.regles_calcul import COUPURE_LONGUEURS_SAISIES
