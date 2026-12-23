@@ -379,7 +379,13 @@ class LivrablesCommeLeDevisTest(BaseApiCalepinage):
                 self.assertEqual(len(re.findall(
                     r'<polygon points="[^"]+" fill="%s"' % VERT_MODULE_FOND,
                     svg)), devis['modules'])
-                self.assertIn('azimut 90°', svg)
+                # R92-14 (5042dc815d) : versants en mots, plus d'azimut. La
+                # ligne est extraite : un échec n'embarque jamais le SVG.
+                self.assertEqual(
+                    re.findall(r'>(Pan Sud — [^<]*)</text>', svg),
+                    ['Pan Sud — versant Est : 2 panneaux, 1,44 kWc · '
+                     'versant Ouest : 2 panneaux, 1,44 kWc · '
+                     'inclinaison 10°'])
 
 
 class EmpreintesPlancheTest(SimpleTestCase):
