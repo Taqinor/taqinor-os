@@ -18,7 +18,7 @@ import importApi from '../../api/importApi'
 import installationsApi from '../../api/installationsApi'
 import { downloadBlobInGesture } from '../../utils/downloadBlob'
 import crmApi from '../../api/crmApi'
-import { useCanListAssignableUsers, useHasPermission } from '../../hooks/useHasPermission'
+import { useCanListAssignableUsers, useEstDirecteur, useHasPermission } from '../../hooks/useHasPermission'
 import { Button, Badge, Spinner, EmptyState, Card, StatusAccentCard, toast } from '../../ui'
 import PageErreurChargement from '../../components/PageErreurChargement'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
@@ -342,6 +342,8 @@ export default function InstallationsPage() {
   const peutExporter = useHasPermission('installation_export')
   // ADRG99 — (ré)affecter l'installateur : `technicien_assign` (route PATCH).
   const peutAffecter = useHasPermission('technicien_assign')
+  // ACHT1500 — Directeur : un saut d'étape au glisser part au serveur.
+  const sautDirecteur = useEstDirecteur()
   // ACHT1427 — attendre la vue servie : la vue « etat » n'affecte personne.
   const vueComplete = vueLue && !vueEtat
   useEffect(() => {
@@ -689,7 +691,7 @@ export default function InstallationsPage() {
           </>
         )}
         {!showSkeleton && enEtape && (
-          <VueParEtape items={filtered} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
+          <VueParEtape items={filtered} sautDirecteur={sautDirecteur} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
             mine={filters.mine === 'only'} onVue={setView} onTous={() => setFilters(EMPTY_FILTERS)}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
             onListeStatut={(statut) => { setFilters((f) => ({ ...f, statut })); setView('tableau') }}
@@ -709,7 +711,7 @@ export default function InstallationsPage() {
                     nouveauxIds={nouveauxIds} />
         )}
         {!showSkeleton && view === 'kanban' && (
-          <KanbanView items={filtered} onOpen={onOpen} onChangeStatus={onChangeStatus}
+          <KanbanView items={filtered} sautDirecteur={sautDirecteur} onOpen={onOpen} onChangeStatus={onChangeStatus}
                       users={users} onReassign={peutAffecter ? onReassign : undefined} nouveauxIds={nouveauxIds} />
         )}
         {!showSkeleton && view === 'calendrier' && (

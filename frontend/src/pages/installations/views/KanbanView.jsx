@@ -174,7 +174,9 @@ function DraggableCard({ inst, users, onReassign, isNew, onOpen, onChangeStatus 
 
 // ACHT1301 — câblage du glisser partagé par le kanban et la vue par étape :
 // capteurs, annonces FR, refus « un pas à la fois » dit en clair.
-function useGlisser(items, onChangeStatus) {
+// ACHT1500 — `sautDirecteur` : le Directeur n'est pas retenu par la règle « un pas »,
+// la requête part et le serveur décide (dialogue commun « Passer outre »).
+function useGlisser(items, onChangeStatus, sautDirecteur = false) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
@@ -196,9 +198,9 @@ function useGlisser(items, onChangeStatus) {
       return it?.reference ?? String(id)
     }
     return buildKanbanAnnouncements(labelFor, {
-      refus: (a, over) => refusDuGlisser(a.data?.current?.inst, over.id),
+      refus: (a, over) => (sautDirecteur ? null : refusDuGlisser(a.data?.current?.inst, over.id)),
     })
-  }, [items])
+  }, [items, sautDirecteur])
 
   const handleDragEnd = ({ active: a, over }) => {
     setActive(null)
@@ -206,7 +208,7 @@ function useGlisser(items, onChangeStatus) {
     if (!inst || inst.peut_modifier === false || !over || over.id === canonicalStatus(inst.statut)) return
     // N2 — n'accepte qu'un mouvement d'un seul pas sur l'entonnoir : un dépôt
     // à plus d'un pas « snap back » (aucune mutation) avec un message FR.
-    if (!canMoveStatus(inst.statut, over.id)) {
+    if (!canMoveStatus(inst.statut, over.id) && !sautDirecteur) {
       setRefusMsg(
         'Mouvement impossible : un chantier ne peut avancer ou reculer que '
         + "d'une étape à la fois dans l'entonnoir.")
@@ -243,12 +245,12 @@ function BandeauRefus({ msg }) {
   )
 }
 
-export default function KanbanView({ items, onOpen, onChangeStatus, users, onReassign, nouveauxIds }) {
+export default function KanbanView({ items, onOpen, onChangeStatus, users, onReassign, nouveauxIds, sautDirecteur = false }) {
   // VX135 — préférence reduced-motion lue en JS : tilt + dropAnimation
   // échappent tous deux au garde global CSS (transforms/animations posés
   // impérativement par dnd-kit).
   const prefersReducedMotion = usePrefersReducedMotion()
-  const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus)
+  const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus, sautDirecteur)
 
   const columns = useMemo(() => {
     const byCol = Object.fromEntries(INSTALLATION_STATUSES.map((s) => [s, []]))
@@ -398,11 +400,11 @@ function CarteGlissable({ inst, onOpen }) {
   )
 }
 
-function ColonneEtape({ cle, ligne, replie, onBasculer, vide, sansCarte, children }) {
+function ColonneEtape({ cle, ligne, replie, onBasculer, vide, sansCarte, sautDirecteur, children }) {
   const { setNodeRef, isOver, active } = useDroppable({ id: cle })
   // Rejeu 3 F — même règle que le dépôt (refusDuGlisser) : une colonne à plus
   // d'un pas de la carte saisie ne prend jamais l'allure d'une cible acceptée.
-  const refusee = !!active && refusDuGlisser(active.data?.current?.inst, cle) != null
+  const refusee = !sautDirecteur && !!active && refusDuGlisser(active.data?.current?.inst, cle) != null
   const libelle = statusLabel(cle)
   const n = Number.isInteger(ligne?.nombre) ? ligne.nombre : null
   const ttc = ligne?.a_encaisser_ttc
@@ -510,9 +512,9 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
   )
 }
 
-export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false }) {
+export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false, sautDirecteur = false }) {
   const prefersReducedMotion = usePrefersReducedMotion()
-  const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus)
+  const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus, sautDirecteur)
   const [clotureOuverte, setClotureOuverte] = useState(false)
   const aide = (items ?? []).some((it) => it.peut_modifier !== false) && ( // ACHT1441 — même lecture que DraggableCard (ACHT1426)
     <span className="cte-legende-texte">
@@ -539,7 +541,7 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
           <DndContext {...dndProps}>
             <div className="cte-board">
               {INSTALLATION_STATUSES.map((cle) => (
-                <ColonneEtape key={cle} cle={cle} ligne={comptes ? comptes[cle] : synthese?.par_etape?.find((l) => l.cle === cle)}
+                <ColonneEtape key={cle} cle={cle} sautDirecteur={sautDirecteur} ligne={comptes ? comptes[cle] : synthese?.par_etape?.find((l) => l.cle === cle)}
                   replie={cle === 'cloture' && !clotureOuverte} sansCarte={colonnes[cle].length === 0}
                   onBasculer={cle === 'cloture' ? () => setClotureOuverte((o) => !o) : undefined}
                   vide={cle === 'cloture' && colonnes[cle].length === 0 ? (

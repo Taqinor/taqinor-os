@@ -318,3 +318,14 @@ describe('Vue par étape · ACHT1400 écart 5 : chaque colonne a son sous-titre'
     expect(tete(cle)).not.toHaveTextContent(/Pose à venir|Réception à faire|puis clôture/)
   })
 })
+
+describe('Vue par étape · ACHT1500 : aucune colonne refusée pour le Directeur', () => {
+  it('Signé glissée sur Installé avec `sautDirecteur` : cible acceptée', () => {
+    glisse.inst = { ...inst, id: 80, statut: 'signe' }
+    glisse.sur = 'installe'
+    render(<VueParEtape items={[glisse.inst]} synthese={null} sautDirecteur onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    const colonne = document.getElementById('cte-col-installe')
+    expect(colonne).toHaveClass('cte-col--survol')
+    expect(colonne).not.toHaveAttribute('data-depot')
+  })
+})

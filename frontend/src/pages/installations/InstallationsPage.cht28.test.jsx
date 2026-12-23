@@ -544,4 +544,33 @@ describe('InstallationsPage (CHT28)', () => {
     fireEvent.click(container.querySelector('.cte-ligne'))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
+
+  // ACHT1500 — le Directeur peut sauter des étapes au glisser : la requête part,
+  // le serveur répond et le dialogue commun « Passer outre » fait le reste.
+  it.each([
+    ['cadre plein, « Par étape »', 'etape', { plein: true }],
+    ['« Kanban »', 'kanban', null],
+  ])('%s : saut de deux étapes — Directeur : la requête part ; autre profil : refus dit, aucune requête', async (_, vue, coque) => {
+    localStorage.setItem('taqinor.chantiers.view', vue)
+    const inst = { id: 73, reference: 'CH-L5-073', client_nom: 'Villa Saut', statut: 'signe' }
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
+    mocks.updateInstallation.mockResolvedValue({ data: { ...inst, statut: 'planifie' } })
+    const glisser = { active: { id: 73, data: { current: { inst } } }, over: { id: 'planifie' } }
+    const annonce = () => mocks.dnd.accessibility.announcements.onDragEnd(glisser)
+
+    renderPage('/chantiers', { user: { id: 3 }, role: 'admin', role_nom: 'Commercial', permissions: [] }, coque)
+    await screen.findByText('Villa Saut')
+    expect(annonce()).toMatch(/non déplacée/)
+    await act(async () => { mocks.dnd.onDragEnd(glisser) })
+    expect(screen.getByText(/d'une étape à la fois dans l'entonnoir/, { selector: '.kb-recul-msg' })).toBeInTheDocument()
+    expect(mocks.updateInstallation).not.toHaveBeenCalled()
+    cleanup()
+
+    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir'] }, coque)
+    await screen.findByText('Villa Saut')
+    expect(annonce()).not.toMatch(/non déplacée/)
+    await act(async () => { mocks.dnd.onDragEnd(glisser) })
+    await waitFor(() => expect(mocks.updateInstallation).toHaveBeenCalledWith(73, { statut: 'planifie' }))
+    expect(screen.queryByText(/Mouvement impossible/)).toBeNull()
+  })
 })
