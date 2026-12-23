@@ -48,7 +48,7 @@ class VersionDuRenduTest(SimpleTestCase):
         """Une version remise est resservie tant que l'empreinte tient : un
         rapport mis en page autrement doit donc monter ``VERSION_RENDU``."""
         from apps.calepinage.services import empreinte_livrable as module
-        from apps.calepinage.services.garde_rendu import (
+        from apps.calepinage.tests.garde_rendu import (
             COMMANDE, _empreinte_du_rendu)
 
         actuelle = _empreinte_du_rendu()

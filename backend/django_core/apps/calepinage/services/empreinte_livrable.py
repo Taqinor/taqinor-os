@@ -77,7 +77,7 @@ VERSION_RENDU = 3
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
 #: échoue : monter ``VERSION_RENDU`` d'un cran si le document imprimé change
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
-#: avec ``python backend/django_core/apps/calepinage/services/garde_rendu.py``.
+#: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
     3: '41f003dc131dbd8dba2df3d963b27a392b760af4080797507397c5e28f0bfcea',
 }
