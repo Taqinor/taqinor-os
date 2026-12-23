@@ -299,8 +299,7 @@ def _brouillon_a_arbitrer(calepinage):
 
 
 def _ecarts(calepinage, devis, *, entree=None, layout=None):
-    from apps.ventes.services import ligne_comparee_au_calepinage
-
+    from .ecart_devis import ligne_comparee_au_calepinage  # la porte de ventes (cliquet des imports croisés)
     from .electrique import entree_stockee
 
     lignes = _lignes_du_devis(devis)
