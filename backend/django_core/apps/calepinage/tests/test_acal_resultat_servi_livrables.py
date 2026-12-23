@@ -190,7 +190,7 @@ class PresentationCompacteSurResultatServiTest(SimpleTestCase):
         # Le motif est échappé par la mise en page : on compare son début.
         self.assertIn(MOTIF_SANS_RESULTAT[:30], html)
 
-    def test_presentation_pied_porte_l_empreinte_de_la_simulation_fraiche(
+    def test_presentation_fraiche_imprime_la_production_sans_empreinte(
             self):
         pivot = calepinage_simule_reel()
         with patch_materiel():
@@ -198,7 +198,11 @@ class PresentationCompacteSurResultatServiTest(SimpleTestCase):
             html = html_de_presentation_compacte(pivot)
         self.assertIn(TABLE_MENSUELLE, html)
         self.assertTrue(servi['hash_entree'])
-        self.assertIn(servi['hash_entree'][:12], html)
+        # c3ed00b2f6 : le pied porte la référence et la date, rien d'interne.
+        self.assertNotIn(servi['hash_entree'][:12], html)
+        pied = html.split('<div class="gabarit-pied">')[1].split('</div></div>')[0]
+        for interne in ('entrée ', 'simulation ', 'moteur '):
+            self.assertNotIn(interne, pied)
 
 
 class PlanDePoseEtClasseurSurResultatServiTest(SimpleTestCase):

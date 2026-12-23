@@ -505,7 +505,7 @@ class RenduPartageTest(unittest.TestCase):
         l'empreinte technique, ni la version du moteur."""
         svg = _rendre_plan_cablage_svg(NU, moment=MOMENT,
                                        affectation=AFFECTATION)
-        self.assertIn('>23/09/2026<', svg)
+        self.assertIn('>Émis le 23/09/2026<', svg)
         self.assertNotIn('calepinage abababababab', svg)
         self.assertNotIn('moteur ', svg)
 

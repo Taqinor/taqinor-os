@@ -605,13 +605,14 @@ def _sorti_du_brouillon_avant(devis, lire_instant) -> bool:
     """Le devis était-il déjà envoyé (ou accepté) quand la règle dont
     ``lire_instant`` rend la mise en service a commencé à servir ? Repère :
     ``date_envoi``, à défaut ``date_creation``. Un brouillon jamais envoyé :
-    non, sans lire l'instant. Instant ``None`` (pas en service) : oui."""
+    non, sans lire l'instant. Sorti du brouillon sans repère (doublure sans
+    dates) : oui, sans lire l'instant. Instant ``None`` (pas en service) : oui."""
     envoi = getattr(devis, 'date_envoi', None)
     if envoi is None and getattr(devis, 'statut', None) in (None, '', 'brouillon'):
         return False
     repere = envoi or getattr(devis, 'date_creation', None)
-    instant = lire_instant()
-    if repere is None or instant is None:
+    instant = lire_instant() if repere is not None else None
+    if instant is None:
         return True
     if getattr(repere, 'tzinfo', None) is None:
         repere = repere.replace(tzinfo=FUSEAU_SIGNATURE)
