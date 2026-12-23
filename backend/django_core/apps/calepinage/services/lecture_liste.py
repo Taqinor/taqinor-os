@@ -43,8 +43,7 @@ from core import cache as cache_societe
 from ..selectors import ETAPES_COMMERCIALES, annoter_etape_commerciale
 from .approbation import annoter_statut_derive
 from .comparaison import CLE_EMPREINTE_POSE, pose_simulee_perimee
-from .fraicheur import (  # noqa: F401 — natures republiées à leurs lecteurs
-    NATURE_SIMULATION_NON_VERIFIEE, NATURE_SIMULATION_PERIMEE, nature_de_la_simulation)
+from .fraicheur import NATURE_SIMULATION_NON_VERIFIEE, NATURE_SIMULATION_PERIMEE, nature_de_la_simulation
 from .valeurs import nombre
 
 #: Le nom que la liste des calepinages donne à chaque filtre (CalepinageList.jsx) :
@@ -364,7 +363,7 @@ def production_servie(calepinage):
         (energie or bool(getattr(calepinage, _ATTR_HASH_SIMULATION, None)))
         and (_perimee_sans_jugement(calepinage) or not _simulation_a_jour(calepinage)
              or _jugee_perimee(calepinage))))
-    resultat = (None if p50 is None or nature == NATURE_SIMULATION_PERIMEE else int(round(p50)), nature)
+    resultat = (int(round(p50)) if p50 is not None and nature == NATURE_SIMULATION_NON_VERIFIEE else None, nature)
     try:
         setattr(calepinage, _ATTR_PRODUCTION, resultat)
     except AttributeError:  # objet figé : pas de mémo, rien de faux
