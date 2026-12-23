@@ -407,8 +407,8 @@ class OnduleurDesigneJugeApresEnregistrementTest(SimpleTestCase):
                 'onduleur_provenance': 'explicite'}
         (jugees, note, _r), controle, _regle = self._lignes(pose)
         self.assertEqual((jugees['ratio_dc_ac']['valeur'], jugees['ratio_dc_ac']['conforme']), (1.14, True))
-        self.assertEqual(note, 'jugé pour l’onduleur désigné ; le calcul automatique aurait retenu '
-                               '« Onduleur triphasé 10 kW »')
+        self.assertEqual(note, 'jugé pour l’onduleur retenu ici, désigné ; onduleur de la conception du lead : '
+                               '« Onduleur triphasé 10 kW » ; pour en changer : carte Onduleur de l’étape Électrique')
         self.assertEqual(controle['etat'], 'ok')
         self.assertIn('1,14', controle['valeur_texte'])
         self.assertNotIn('0,57', controle['valeur_texte'])

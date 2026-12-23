@@ -368,7 +368,14 @@ class LiaisonDcTraceeTest(SimpleTestCase):
         self.assertEqual((seules['longueurs']['dc'], seules['longueurs']['ac']), (None, None))
         self.assertTrue(any('non saisie' in m for m in seules['omissions']), seules['omissions'])
         # ``dc_m`` saisi éteignait le tracé : le calcul d'alors ne publiait pas de W1.
-        self.assertIsNone(_w1(_cables(LAYOUT_TRACE, AVEC_DESCENTE, avant, saisie)))
+        eteint = _cables(LAYOUT_TRACE, AVEC_DESCENTE, avant, saisie)
+        self.assertIsNone(_w1(eteint))
+        # P102-03 — ce qui comptera ensuite est dit juste : la saisie si rien d'autre ne mesure, sinon le tracé.
+        phrases = {s['champ']: s['phrase'] for s in seules['longueurs']['saisies_non_comptees']}
+        self.assertEqual(set(phrases), {'dc_m', 'ac_m'})
+        self.assertNotIn('tracé', phrases['dc_m'])
+        [phrase] = eteint['longueurs']['saisies_non_comptees']
+        self.assertEqual((phrase['champ'], 'la longueur du tracé' in phrase['phrase']), ('dc_m', True))
         # Le cheminement détaillé, lui, a toujours compté.
         self.assertEqual(_sans_noyau(_cables(LAYOUT, CHEMINEMENT, avant, saisie)),
                          _sans_noyau(_cables(LAYOUT, CHEMINEMENT, _jour_longueurs_saisies(), saisie)))

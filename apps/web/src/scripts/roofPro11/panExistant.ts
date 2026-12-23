@@ -7,7 +7,9 @@ import { areaLabel } from '../../lib/roofAreas';
 import type { AreaRecord, CardData } from './types';
 import { annualSavingsMad } from '../../lib/estimatorBrainV2'; // ACAL1900 — économies de la pose tenue, plafonnées
 import type { Ctx } from './context';
-import { cibleDeLAtelier } from './affichageErp'; // T4-X8-012 (une cible)
+import { sansInterdire } from './recouvrementPans';
+import { panneauxDesAutresPans } from './poseEnregistree'; // P102-07
+import { cibleDeLAtelier, posesDuDossier } from './affichageErp'; // T4-X8-012 (une cible)
 import { createLayoutState, type LayoutState } from '../../lib/layoutVariability'; // ACAL1900
 import { resnapEnMasse } from './layoutResnap'; // ACAL1900 — même re-snap que W79
 import { checkRect, FREE_EDGE_EPS_M, hardViolationsFor, panelCornersFor, rectOfPanel, toUV, type FreeGeom, type FreeLayoutState, type FreePanel } from '../../lib/freeLayout'; // ACAL2032
@@ -42,7 +44,7 @@ export function redessinerSansReposer(ctx: Parameters<typeof poseTenue>[0] & Pic
   if (ctx.layoutPlan && motifPanExistant(ctx.areas?.find((a) => a.id === ctx.activeAreaId))) return void rendrePoseTenue?.();
   if (!rendrePoseTenue || !poseTenue(ctx)) return void resoudre();
   const tenue = ctx.layoutState;
-  resoudre();
+  sansInterdire(ctx, true, resoudre); // P102-01
   if (tenue) ctx.layoutState = remettreSurLePlan(tenue, ctx.layoutPlan?.grid.panels ?? []);
   rendrePoseTenue();
 }
@@ -129,11 +131,11 @@ export function carteDeLaPoseTenue(d: CardData, n: number, fmt: (n: number) => s
 }
 
 /** ACAL1900 — la phrase de l'écart entre la pose RELUE (ou tenue, `rouverte` faux) et la cible, ou `null` (pas de cible, ou égales). */
-export function noteEcartPoseRelue(poses: number, cible: number, fmt: (n: number) => string, rouverte = true, auDevis = '', mot: 'cible' | 'à poser' = 'cible'): string | null {
-  if (!(cible > 0) || !(poses > 0) || poses === cible || estLePlus(cible)) return null; // T4-X8-012 — jamais comparé au plafond « le plus »
-  const ecart = poses - cible;
+export function noteEcartPoseRelue(poses: number, cible: number, fmt: (n: number) => string, rouverte = true, auDevis = '', mot: 'cible' | 'à poser' = 'cible', autres = 0): string | null {
+  if (!(cible > 0) || !(poses > 0) || poses + autres === cible || estLePlus(cible)) return null; // T4-X8-012 — jamais comparé au plafond « le plus »
+  const ecart = poses + autres - cible; // P102-07 — le total des pans face à la cible du dossier
   const queLe = mot === 'cible' ? 'la cible' : 'le nombre à poser'; // deux nombres, deux mots : « cible » n'est dit que pour la cible servie
-  return `${fmt(poses)} posés / ${fmt(cible)} ${mot}${auDevis} — ${rouverte ? 'pose enregistrée rouverte' : 'pose tenue'} telle quelle `
+  return `${posesDuDossier(poses, autres)} / ${fmt(cible)} ${mot}${auDevis} — ${rouverte ? 'pose enregistrée rouverte' : 'pose tenue'} telle quelle `
     + `(${fmt(Math.abs(ecart))} de ${ecart > 0 ? 'plus' : 'moins'} que ${queLe}, rien n’est retiré ni ajouté).`;
 }
 
@@ -154,15 +156,15 @@ export function motifPanExistant(pan: Pick<AreaRecord, 'existant'> | null | unde
 }
 
 /** ACAL1900 — écrit l'écart de `noteEcartPoseRelue` dans la note du nombre de panneaux (`rp9-need-note`) ; rien sans écart ni note. */
-export function direEcartPoseRelue(poses: number, cible: number, fmt: (n: number) => string, rouverte = true, auDevis = '', mot: 'cible' | 'à poser' = 'cible'): void {
-  const note = noteEcartPoseRelue(poses, cible, fmt, rouverte, auDevis, mot);
+export function direEcartPoseRelue(poses: number, cible: number, fmt: (n: number) => string, rouverte = true, auDevis = '', mot: 'cible' | 'à poser' = 'cible', autres = 0): void {
+  const note = noteEcartPoseRelue(poses, cible, fmt, rouverte, auDevis, mot, autres);
   const el = note && typeof document !== 'undefined' ? document.getElementById('rp9-need-note') : null;
   if (el && note) el.textContent = note;
 }
 
 /** T4-X8-012 (une cible) — `direEcartPoseRelue` contre LA cible servie (comptée dans le module posé `watt`) et sa source, dans les
  *  mots de la carte « Cible — panneaux » ; sans cible servie : le nombre à poser, comme avant. `suite` = « · K au devis… ». */
-export function direEcartALaPose(poses: number, ctx: Pick<Ctx, 'neededPanels'> & Parameters<typeof cibleDeLAtelier>[0], watt: number | null | undefined, fmt: (n: number) => string, rouverte: boolean, suite: string): void {
+export function direEcartALaPose(poses: number, ctx: Pick<Ctx, 'neededPanels'> & Partial<Pick<Ctx, 'areas' | 'activeAreaId'>> & Parameters<typeof cibleDeLAtelier>[0], watt: number | null | undefined, fmt: (n: number) => string, rouverte: boolean, suite: string): void {
   const c = cibleDeLAtelier(ctx, watt);
-  direEcartPoseRelue(poses, c ? c.panneaux : ctx.neededPanels, fmt, rouverte, `${c ? ` (${c.origine})` : ''}${suite}`, c ? 'cible' : 'à poser');
+  direEcartPoseRelue(poses, c ? c.panneaux : ctx.neededPanels, fmt, rouverte, `${c ? ` (${c.origine})` : ''}${suite}`, c ? 'cible' : 'à poser', c ? panneauxDesAutresPans(ctx) : 0);
 }

@@ -705,13 +705,13 @@ def _batterie_de_l_apercu(devis, batterie_kwh_corps):
         return {'batterie_kwh_utile': batterie_kwh_corps}
     try:
         from apps.ventes.horaire.batterie_lignes import (
-            capacite_batterie_du_devis, ligne_dans_option,
+            capacite_batterie_du_devis, ligne_dans_option, lignes_lues,
             puissance_batterie_du_devis, rendement_batterie_du_devis,
         )
         from apps.ventes.domain.classe_ligne import role_de_ligne
         from apps.ventes.services import _parse_kwh, classer_produit
         nominal = 0.0
-        for ligne in devis.lignes.all():
+        for ligne in lignes_lues(devis):
             designation = getattr(ligne, 'designation', '') or ''
             # Lecteurs en aval (constat 5) — le rôle RANGÉ, comme
             # ``capacite_batterie_du_devis`` (le bloc du PDF) ; devis envoyé

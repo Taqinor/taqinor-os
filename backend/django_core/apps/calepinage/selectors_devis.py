@@ -512,3 +512,12 @@ def production_annoncee_du_devis(devis_id, company):
     """Relais de ``ventes.selectors_calepinage.production_annoncee_du_devis``."""
     from apps.ventes.selectors_calepinage import production_annoncee_du_devis as lire
     return lire(devis_id, company)
+
+
+def prefetch_lignes_avec_produit():
+    """Le préchargement des lignes de devis d'une page de liste, produit joint
+    (``apps.ventes.selectors_listes.prefetch_lignes_avec_produit``), passé par ce module déjà
+    importateur de ventes (cliquet ``test_imports_croises_ventes``)."""
+    from apps.ventes.selectors_listes import prefetch_lignes_avec_produit as prefetch
+
+    return prefetch()

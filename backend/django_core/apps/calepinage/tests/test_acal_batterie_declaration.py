@@ -194,8 +194,12 @@ class Declaration(BaseApiCalepinage):
         ancien = {'batterie': {'groupes': [], 'motif_absence': bloc.MOTIF_SANS_STRATEGIE + ' À renseigner.'}}
         self.assertTrue(refaire(ancien, contexte))
         self.assertFalse(refaire(ancien, {'batterie': {}}))  # le devis ne vend plus de batterie
-        for fait in ({'groupes': [{'groupe': 'G'}]}, {'groupes': [], 'motif_absence': 'Fiche sans rendement.'}):
-            self.assertFalse(refaire({'batterie': fait}, contexte))
+        self.assertFalse(refaire({'batterie': {'groupes': [{'groupe': 'G'}]}}, contexte))
+        # Omise pour une autre raison : une fois tant que le résultat ne dit pas quelle batterie il a omise.
+        muette = {'batterie': {'groupes': [], 'motif_absence': 'Fiche sans rendement.'}}
+        self.assertTrue(refaire(muette, contexte))
+        dite = dict(muette, simulation=batterie_du_devis.trace_simulee(contexte, muette))
+        self.assertFalse(refaire(dite, contexte))
 
     def test_p94_02_la_batterie_du_devis_changee_perime_la_simulation_qui_la_compte(self):
         resultat = self._batterie_du_devis((2, ''))[1]
@@ -514,6 +518,71 @@ class LeBoutonSimulerCompteLaBatterieDuDevisTest(TestCase):
         # Le deuxième clic n'a plus rien à refaire.
         reponse, _job = self._simuler()
         self.assertEqual((reponse.status_code, reponse.data.get('deja_calcule')), (200, True))
+
+    def _vendre_aussi_une_batterie_sans_fiche(self):
+        """Le devis vend en plus une batterie dont la fiche n'est pas remplie : la simulation omet le parc entier."""
+        from apps.ventes.models import LigneDevis
+
+        self._lier_un_devis()
+        produit = Produit.objects.create(company=self.societe, nom='Batterie autre 10', sku='B73-SF',
+                                         prix_vente=Decimal('1500'), quantite_stock=1)
+        ligne = LigneDevis.objects.create(devis=self.devis, produit=produit, designation=produit.nom,
+                                          quantite=Decimal(1), prix_unitaire=Decimal('1500'))
+        _reponse, job = self._simuler()
+        self.assertEqual(job.statut, 'done', job.message_erreur)
+        servi = self._servi()
+        self.assertEqual((servi['batterie']['groupes'], servi['simulation_perimee']), ([], False))
+        # Rien n'a changé : un deuxième clic ne recalcule pas en boucle.
+        reponse, _job = self._simuler()
+        self.assertEqual((reponse.status_code, reponse.data.get('deja_calcule')), (200, True))
+        return ligne
+
+    def test_b73_d1_le_devis_corrige_perime_la_simulation_sans_batterie_et_simuler_la_refait(self):
+        """Batterie sans fiche retirée, fiche remplie, ou produit remplacé : la simulation rangée sans batterie est
+        DITE périmée, aucun document ne l'imprime, et « Simuler » (sans ``forcer``) compte la batterie."""
+        from django.db import transaction
+
+        from apps.calepinage.services.rapport import resultat_du_rapport
+
+        ligne = self._vendre_aussi_une_batterie_sans_fiche()
+        omise = self._servi()['autoconsommation']['taux_couverture']
+
+        def remplir_la_fiche():
+            FicheTechnique.objects.create(company=self.societe, produit=ligne.produit, type_fiche='batterie', **FICHE)
+
+        def remplacer_le_produit():
+            ligne.produit, ligne.designation = self.batterie, self.batterie.nom
+            ligne.save()
+
+        for corriger, packs in ((ligne.delete, [2]), (remplir_la_fiche, [2, 1]), (remplacer_le_produit, [3])):
+            with self.subTest(correction=corriger.__name__), transaction.atomic():
+                corriger()
+                servi = self._servi()
+                self.assertEqual((servi['simulation_perimee'], servi['motif']),
+                                 (True, batterie_du_devis.MOTIF_BATTERIE_DU_DEVIS_CHANGEE))
+                self.assertEqual(servi['batterie_du_devis_non_simulee']['geste'], batterie_du_devis.GESTE_RELANCER)
+                with patch_materiel():
+                    self.assertIsNone(resultat_du_rapport(self.calepinage)[0]['production'])
+                reponse, job = self._simuler()
+                self.assertEqual((reponse.status_code, job and job.statut), (202, 'done'))
+                apres = self._servi()
+                self.assertEqual([groupe['packs'] for groupe in apres['batterie']['groupes']], packs)
+                self.assertFalse(apres['simulation_perimee'], apres['motif'])
+                self.assertGreater(apres['autoconsommation']['taux_couverture'], omise)
+                transaction.set_rollback(True)
+            ligne = type(ligne).objects.select_related('produit').get(devis=self.devis, produit__sku='B73-SF')
+
+    def test_b73_d1_une_simulation_omise_avant_cette_regle_se_refait_une_fois_a_la_main(self):
+        """Rangée sans dire QUELLE batterie elle a omise : jamais périmée d'office, mais « Simuler » la refait."""
+        self._vendre_aussi_une_batterie_sans_fiche().delete()
+        resultat = dict(self.calepinage.resultat)
+        resultat['simulation'] = {cle: valeur for cle, valeur in resultat['simulation'].items()
+                                  if not cle.startswith('batterie_du_devis')}
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat=resultat)
+        self.assertFalse(self._servi()['simulation_perimee'])
+        reponse, _job = self._simuler()
+        self.assertEqual(reponse.status_code, 202)
+        self.assertEqual(self._servi()['batterie']['groupes'][0]['packs'], 2)
 
     def test_a1_un_prix_a_renseigner_ne_garde_pas_la_simulation_sans_batterie(self):
         """Le marché refuse AVANT de lire la pose (prix manquant) : la simulation demandée se fait quand même."""

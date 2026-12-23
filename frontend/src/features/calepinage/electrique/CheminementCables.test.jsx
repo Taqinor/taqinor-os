@@ -135,6 +135,9 @@ describe('CheminementCables (CALX229)', () => {
 
     expect(await screen.findByTestId('calx229-total-dc')).toHaveTextContent('0,70 %')
     expect(screen.getByTestId('calx229-total-ac')).toHaveTextContent('1,18 %')
+    // Lot 69 (Y8) — des mots de vendeur, pas de développeur.
+    expect(document.body).toHaveTextContent('La longueur des câbles et la tension perdue en route')
+    expect(document.body.textContent).not.toMatch(/serveur|côté écran|tronçon par tronçon/)
   })
 
   it('ACAL874 — les chutes DC/AC cumulées, la section et la longueur de chaque tronçon portent leur « ? » (phrase du registre, valeur servie)', async () => {
@@ -165,6 +168,9 @@ describe('CheminementCables (CALX229)', () => {
     rendre()
 
     expect(await screen.findByTestId('calx229-vide')).toBeInTheDocument()
+    // P102-03 — aucun champ de longueur ici : le lien mène à la case, dans « Saisies électriques ».
+    expect(screen.getByRole('link', { name: 'Saisir les longueurs' }).getAttribute('href'))
+      .toMatch(/^\/calepinage\/[^/?]+\?onglet=saisies-electriques&champ=acal153-champ-dc_m$/)
     expect(await screen.findByTestId('calx229-omission-0')).toHaveTextContent(
       CONTRAT.exemple_vide.omissions[0].motif,
     )

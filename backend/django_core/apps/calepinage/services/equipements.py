@@ -28,7 +28,10 @@ fiche technique (``apps.stock.selectors.type_fiche_produit`` :
 ``module``/``onduleur``/``batterie``/``optimiseur``) et retient la PREMIÈRE
 ligne de chaque famille — un devis ne porte normalement qu'une seule
 référence par famille sur son option par défaut ; une famille sans ligne
-correspondante reste ``None`` (jamais un objet à moitié rempli).
+correspondante reste ``None`` (jamais un objet à moitié rempli). La batterie
+fait exception : ce sont TOUTES celles que le dossier retient au devis
+(``batterie_du_dossier``, la décision des documents et de la simulation),
+aucune quand l'installation retenue est sans batterie.
 
 Sans devis lié (calepinage autonome, ou devis d'une autre société) les
 quatre familles valent ``None`` et ``devis`` vaut ``None`` — jamais une
@@ -606,14 +609,10 @@ def reference_du_devis_lie(calepinage):
     return str(getattr(_devis_lie(calepinage), 'reference', '') or '').strip()
 
 
-def _bloc_equipement(ligne):
-    """Le bloc ``{produit, designation, quantite, specs, ...}`` d'UNE ligne."""
+def _bloc_equipement(ligne, famille):
+    """Le bloc ``{produit, designation, quantite, specs, ...}`` d'UNE ligne (``produit`` ``None`` : ligne libre)."""
     produit = ligne['produit']
-    famille = BUCKET_PAR_TYPE_FICHE.get(type_fiche_produit(produit))
-    if famille is None:
-        return None, None
-
-    specs = specs_for_produit(produit)
+    specs = (specs_for_produit(produit) or {}) if produit is not None else {}
     contrat = CHAMPS_PAR_FAMILLE[famille]
     champs_renseignes = [champ for champ in contrat if champ in specs]
     champs_manquants = [champ for champ in contrat if champ not in specs]
@@ -622,8 +621,8 @@ def _bloc_equipement(ligne):
     sources.update({champ: 'fiche' for champ in champs_renseignes})
 
     quantite = ligne['quantite']
-    bloc = {
-        'produit': produit.pk,
+    return {
+        'produit': getattr(produit, 'pk', None),
         'designation': ligne['designation'] or getattr(produit, 'nom', ''),
         'quantite': float(quantite) if quantite is not None else None,
         'specs': specs,
@@ -631,7 +630,36 @@ def _bloc_equipement(ligne):
         'champs_manquants': champs_manquants,
         'sources': sources,
     }
-    return famille, bloc
+
+
+def _batterie_retenue(calepinage):
+    """B73-D4 — la batterie du devis que le dossier retient (``batterie_du_dossier.lignes_de_batterie_du_devis``),
+    ``None`` sans elle. Plusieurs modèles : ``quantite`` les additionne, ``designation`` les nomme tous,
+    ``specs`` ne garde que ce qu'ils ont en commun, ``champs_manquants`` ce qui manque à l'un d'eux, et ``lignes``
+    (présente dans ce seul cas) porte le bloc de chacun."""
+    from .batterie_du_dossier import designation_du_parc, lignes_de_batterie_du_devis
+    from .produits_de_page import get_produit_scoped
+
+    company = getattr(calepinage, 'company', None)
+    blocs = [_bloc_equipement(dict(ligne, produit=get_produit_scoped(company, ligne['produit'])
+                                   if ligne['produit'] else None), 'batterie')
+             for ligne in lignes_de_batterie_du_devis(calepinage, {})[0]]
+    if len(blocs) < 2:
+        return blocs[0] if blocs else None
+    communs = {champ: valeur for champ, valeur in blocs[0]['specs'].items()
+               if all(champ in bloc['specs'] and bloc['specs'][champ] == valeur for bloc in blocs[1:])}
+    renseignes = [champ for champ in blocs[0]['champs_renseignes'] if champ in communs]
+    return {
+        'produit': blocs[0]['produit'],
+        'designation': designation_du_parc((round(bloc['quantite']), bloc['designation']) for bloc in blocs),
+        'quantite': sum(bloc['quantite'] for bloc in blocs),
+        'specs': communs,
+        'champs_renseignes': renseignes,
+        'champs_manquants': [champ for champ in CHAMPS_PAR_FAMILLE['batterie']
+                             if any(champ in bloc['champs_manquants'] for bloc in blocs)],
+        'sources': {'quantite': 'saisie', **{champ: 'fiche' for champ in renseignes}},
+        'lignes': blocs,
+    }
 
 
 @_pret_a_envoyer.une_fois_par_lecture('equipements')  # H5 — une fois par lecture
@@ -648,14 +676,15 @@ def equipements_du_calepinage(calepinage):
         return {'calepinage': calepinage.pk, 'devis': None, **resultat}
 
     for ligne in lignes_produits_calepinage(devis):
-        famille, bloc = _bloc_equipement(ligne)
-        if famille is None or resultat[famille] is not None:
-            # famille inconnue, ou déjà servie par une ligne antérieure — la
+        famille = BUCKET_PAR_TYPE_FICHE.get(type_fiche_produit(ligne['produit']))
+        if famille in (None, 'batterie') or resultat[famille] is not None:
+            # famille inconnue, batterie (ci-dessous), ou déjà servie par une ligne antérieure — la
             # PREMIÈRE ligne d'une famille est celle qui compte (repli sûr :
             # aucune règle métier ne dit laquelle choisir entre deux lignes
             # de la même famille sur un devis correctement composé).
             continue
-        resultat[famille] = bloc
+        resultat[famille] = _bloc_equipement(ligne, famille)
+    resultat['batterie'] = _batterie_retenue(calepinage)
 
     return {'calepinage': calepinage.pk, 'devis': devis.pk, **resultat}
 
@@ -705,6 +734,13 @@ def empreintes_du_materiel():
     return portes()
 
 
+def coupure_longueurs_saisies():
+    """P102-03 — le jour d'effet des longueurs saisies (``apps.ventes.selectors_conception``), même cliquet."""
+    from apps.ventes.selectors_conception import coupure_longueurs_saisies as lue
+
+    return lue()
+
+
 def lecture_des_conceptions_courantes():
     """Lot 69 — ``(conception_de_la_version, versions_courantes_des_leads)`` de ventes, pour la page de liste
     (``produits_de_page.conception_de_la_page``, même cliquet)."""
@@ -719,6 +755,14 @@ def classer_produit_nom(nom):
     from apps.ventes.selectors import classer_produit_nom as classer
 
     return classer(nom)
+
+
+def kwh_du_nom(nom):
+    """La capacité (kWh) écrite dans un NOM d'article, la lecture du devis PDF (``apps.ventes.services._parse_kwh``) ;
+    ``None`` sans elle. Passée par ce module déjà importateur de ventes (même cliquet)."""
+    from apps.ventes.services import _parse_kwh
+
+    return _parse_kwh(nom)
 
 
 def compatibilite_du_materiel(module, onduleur, company, batterie_id=None):

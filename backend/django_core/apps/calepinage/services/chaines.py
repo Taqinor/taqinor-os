@@ -587,7 +587,7 @@ def batterie_du_calepinage(calepinage, donnees, materiel=None, company=None, lig
 
     La déclaration est celle de l'ENTRÉE électrique enregistrée
     (``donnees['batterie']``). Le PRODUIT et les PACKS prennent, à défaut de
-    saisie, la ligne batterie du devis lié (``equipements_du_calepinage``) ;
+    saisie, ``ligne``, celle du devis lié (``{produit, quantite}``) ;
     leur provenance voyage (``explicite`` | ``devis`` | ``defaut``). Les
     grandeurs viennent de la FICHE du produit : rien n'est supposé.
 
@@ -598,7 +598,6 @@ def batterie_du_calepinage(calepinage, donnees, materiel=None, company=None, lig
         porte une déclaration de batterie (et pas seulement une ligne de devis).
     """
     from .batterie import specs_batterie
-    from .equipements import equipements_du_calepinage
     from .produits_de_page import get_produit_scoped
 
     company = company or getattr(calepinage, 'company', None)
@@ -608,14 +607,11 @@ def batterie_du_calepinage(calepinage, donnees, materiel=None, company=None, lig
         donnees, dict) else None
     saisie = dict(saisie) if isinstance(saisie, dict) else {}
 
-    equipements = {'batterie': ligne} if ligne is not None else equipements_du_calepinage(calepinage)
-    bloc = equipements.get('batterie') if isinstance(equipements,
-                                                     dict) else None
     produit_devis = None
     packs_devis = None
-    if isinstance(bloc, dict) and bloc.get('produit'):
-        produit_devis = bloc['produit']
-        quantite = _nombre(bloc.get('quantite'))
+    if isinstance(ligne, dict) and ligne.get('produit'):
+        produit_devis = ligne['produit']
+        quantite = _nombre(ligne.get('quantite'))
         if quantite is not None and quantite >= 1:
             packs_devis = int(round(quantite))
     identifiant = saisie.get('produit')

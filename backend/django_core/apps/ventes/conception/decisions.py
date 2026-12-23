@@ -346,8 +346,8 @@ def decider_agricole(*, lead, company):
                              '(raccordement du lead)', field='raccordement')
     corps['alim'] = alim
     # P99-12 — un champ déjà dessiné dans l'atelier du lead fait foi.
-    from apps.calepinage.selectors import calepinage_ouvert_du_lead, mesures_du_calepinage
-    dessines = mesures_du_calepinage(calepinage_ouvert_du_lead(company, lead.pk)).get('modules')
+    from apps.ventes.conception.porte_calepinage import panneaux_dessines_du_lead
+    dessines = panneaux_dessines_du_lead(company, lead)
     if dessines:
         corps['champ'] = {'nb_panneaux_pose': dessines}
     sortie = etudier_pompage(company, corps, lead=lead, sans_tmy=True)

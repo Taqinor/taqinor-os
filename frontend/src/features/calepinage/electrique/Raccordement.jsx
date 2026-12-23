@@ -351,8 +351,8 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
           <div className="flex flex-col gap-1">
             <h2 className="text-base font-semibold">Raccordement réseau</h2>
             <p className="text-sm text-muted-foreground">
-              Ce que le contrat de raccordement impose, et ce que le moteur en
-              tire — recopié du serveur, aucun calcul refait côté écran.
+              Ce que votre contrat avec le distributeur impose, et ce que cela
+              change pour l’installation.
             </p>
           </div>
         </header>

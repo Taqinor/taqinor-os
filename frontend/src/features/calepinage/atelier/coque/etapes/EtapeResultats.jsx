@@ -33,6 +33,7 @@ import { relireResultatPartage, erreurDefinitive, raisonDeRelance } from '../../
 import { publierRefus } from '../../../production/refusPublie'
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, raisonsProductionNulle } from '../../../production/productionNulle'
 import PanneauPertes from '../../PanneauPertes'
+import ChutesTension from '../../../electrique/ChutesTension'
 import { useLectureServie } from './panneaux/lectures'
 import { usePoseVivante } from './panneaux/constructeur'
 
@@ -215,9 +216,11 @@ const ditTaille = ({ panneaux, kwc, watt = null }) => `${formatNumber(kwc, { dec
   typeof panneaux === 'number' ? ` (${panneauxDuModule(panneaux, watt)})` : ''}`
 
 /** R27-2 — exportée pour son test (le module de test de l’étape dépasse 2 000 lignes). */
-export function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null, sansChiffre = false }) {
+export function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null, sansChiffre = false, avant = false }) {
   const kwh = typeof bloc.production_annuelle_kwh === 'number' ? bloc.production_annuelle_kwh : null
   const dit = (n) => `${formatNumber(n, { decimals: 0 })} kWh par an`
+  // Lot 69 (Y5) — un chiffre montré avant toute simulation de la pose se dit comme tel.
+  const estimation = avant && kwh != null ? ' — estimation avant simulation' : ''
   // T4-X5-001 — une pose d'une AUTRE taille que la conception : le chiffre de la conception dit sa taille, la pose est
   // renvoyée à sa propre simulation (jamais deux productions de deux tailles sans le dire). Même taille : une ligne.
   const autreTaille = kwh != null && tailleDifferente(taille?.kwc, pose?.kwc)
@@ -251,7 +254,7 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
         <>
           <p>
             {`Production de la conception : ${dit(kwh)}, calculée pour la conception du lead : ${ditTaille(taille)} — `
-              + `votre pose en compte ${ditTaille({ panneaux: pose.total_modules, kwc: pose.kwc })}.`}
+              + `votre pose en compte ${ditTaille({ panneaux: pose.total_modules, kwc: pose.kwc })}${estimation}.`}
           </p>
           <p className="cal-res-sourdine">
             {simulee ? 'La production simulée de votre pose est ci-dessous.'
@@ -259,7 +262,7 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
           </p>
         </>
       ) : sansChiffre ? null : (
-        <p>{kwh != null ? `Production de la conception : ${dit(kwh)}` : 'Production de la conception : non calculée'}</p>
+        <p>{kwh != null ? `Production de la conception : ${dit(kwh)}${estimation}` : 'Production de la conception : non calculée'}</p>
       )}
       {/* D-ACAL-109 / D-ACAL-110 — le matériel désigné à la main : quelle option il sert, l'arrondi au module désigné
           (phrases SERVIES par ventes, `conception.designations`, affichées telles quelles). */}
@@ -685,6 +688,11 @@ export default function EtapeResultats({
   const kwcEcran = Number(String(poseEcran?.kwc ?? '').replace(/[^\d,]/g, '').replace(',', '.'))
   const dataAvant = nonEnregistrees
     ? { ...data, pose: { ...data.pose, total_modules: poseEcran.panneaux, kwc: kwcEcran > 0 ? kwcEcran : null } } : data
+  // Lot 69 (Y5) — un chiffre de production est déjà à l'écran (conception, devis ou annonce) : le titre ne le nie pas.
+  const chiffreAffiche = [
+    data?.pose?.total_modules === 0 ? null : (data?.conception ?? blocDuDevis(data))?.production_annuelle_kwh,
+    brouillonLie ? null : data?.ecart_devis?.production_devis_kwh,
+  ].some((n) => typeof n === 'number')
 
   const detail = (
       <details open={ouvert} onToggle={(e) => setAvanceOuvert(e.currentTarget.open)}
@@ -713,7 +721,7 @@ export default function EtapeResultats({
           : <p className="cal-res-carte" data-zone="production-sans-panneau">Posez des panneaux pour voir la production.</p>)
         : data?.conception
           ? <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet} taille={tailleConception}
-            p50={complet && !nulle ? total?.p50_kwh : null} sansChiffre={uniqueChiffre} />
+            p50={complet && !nulle ? total?.p50_kwh : null} sansChiffre={uniqueChiffre} avant={!simule} />
           : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet}
             pose={data?.pose} />}
       {/* ACAL1638 / D-ACAL-203 — dès qu'un devis est lié, la ligne dit ce que le document imprime : le chiffre unique
@@ -736,7 +744,7 @@ export default function EtapeResultats({
       {!simule && !enCours && <SimulationEnAttente calepinageId={id} manquants={auto?.manquants} />}
       {!simule && !enCours && (
         <ResultatAvantSimulation calepinageId={id} data={dataAvant} parcours={parcours}
-          intervalleMs={intervalleMs} onTermine={refetch}
+          intervalleMs={intervalleMs} onTermine={refetch} chiffreAffiche={chiffreAffiche}
           enregistrerAvant={lectureSeule ? null : enregistrerAvant} aDesRetouches={aDesRetouches} />
       )}
       {(incomplet || (simule && periodeMeteo(data))) && (
@@ -751,6 +759,8 @@ export default function EtapeResultats({
             phraseCouverture={phraseCouvertureConception(data, contexte)} />
           {paves}
           <PointsElectriquesARegler parcours={parcours} />
+          <ChutesTension resultat={data} className="cal-res-carte flex flex-col gap-1"
+            classeTitre="cal-res-sourdine font-medium" />
           {/* ACAL995 — « Le futur devis annoncerait … » (ou « Le devis annonce ») : LA ligne du bandeau, au niveau essentiel, sous
               les tuiles. Une seule à l'écran : la ligne de l'écart servi (ACAL1638) la remplace quand elle est rendue plus haut. */}
           {!((!uniqueChiffre && typeof data?.ecart_devis?.production_devis_kwh === 'number') || (uniqueChiffre && !!data?.conception?.devis_lie)) && (
