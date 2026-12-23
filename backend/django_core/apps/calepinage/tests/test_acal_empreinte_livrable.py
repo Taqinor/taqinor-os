@@ -29,6 +29,7 @@ from apps.calepinage.services.empreinte_livrable import empreinte_des_entrees
 from apps.calepinage.services.layout import enregistrer_layout
 from apps.calepinage.services.resultat import modifier_resultat
 from apps.crm.models import Client, Lead
+from apps.parametres.models import CompanyProfile
 from apps.records.models import Attachment
 from apps.roles.models import Role
 from apps.stock.models import Produit
@@ -97,6 +98,19 @@ class EmpreinteLivrableTest(TestCase):
         def poser(resultat):
             resultat[cle] = valeur
         modifier_resultat(self.calepinage, poser)
+
+    def test_un_facteur_co2_saisi_change_l_empreinte(self):
+        """ACAL765 — la ligne CO₂ change le rapport : une version remise sans
+        elle n'est pas resservie ; une valeur sans source ne change rien."""
+        profil = CompanyProfile.get(company=self.societe)
+        profil.save()
+        avant = self._empreinte()
+        profil.facteur_co2_reseau_g_kwh = Decimal('630')
+        profil.save()
+        self.assertEqual(self._empreinte(), avant)
+        profil.facteur_co2_reseau_source = 'Essai'
+        profil.save()
+        self.assertNotEqual(self._empreinte(), avant)
 
     # ── les écrivains d'UNE entrée chacun ───────────────────────────────
     def _conception(self):

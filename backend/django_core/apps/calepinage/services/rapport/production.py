@@ -141,7 +141,29 @@ def _mois_libelle(mois, langue='fr'):
     return nombre_tel_que_servi(mois, langue)
 
 
-def _bloc_totaux(total, langue='fr'):
+def _ligne_co2(total, facteur, langue='fr'):
+    """ACAL765 (D-ACAL-358) — CO₂ évité la première année : le P50 servi ×
+    le facteur réglé par la société (tonnes au dixième, comme
+    ``ventes…ci.mentions.co2_evite``) ; ``''`` sans facteur ou sans P50."""
+    p50 = nombre(total.get('p50_kwh'))
+    if not facteur or p50 is None:
+        return ''
+    tonnes = round(p50 * float(facteur['g_kwh']) / 1e6, 1)
+    date = facteur.get('date')
+    date = (', %s %s' % (libelle('prod_co2_date', langue),
+                         date.strftime('%d/%m/%Y'))) if date else ''
+    valeur = libelle('prod_co2_detail', langue) % (
+        nombre_tel_que_servi(tonnes, langue),
+        nombre_tel_que_servi(facteur['kg_kwh'].normalize(), langue),
+        escape(facteur['source']), date)
+    mention = mention_borne_haute(total)
+    if mention:
+        valeur += ' <span class="detail mention-borne-haute">%s</span>' % (
+            escape(mention))
+    return _ligne('prod_co2', valeur, langue)
+
+
+def _bloc_totaux(total, langue='fr', facteur_co2=None):
     lignes = [
         # ACAL50 — la mention « borne haute » SOUS le P50 ; le PR d'un
         # résultat incomplet est « non publié — <motif> ».
@@ -152,6 +174,7 @@ def _bloc_totaux(total, langue='fr'):
                langue),
         _ligne('prod_specifique', _p50_et_mention(
             total, 'specific_yield_kwh_kwc', langue), langue),
+        _ligne_co2(total, facteur_co2, langue),
     ]
     return '<table class="production-totaux generique">%s</table>' % \
         ''.join(lignes)
@@ -467,7 +490,7 @@ def html_de_section(contexte):
         p, dict)]
     incertitude = resultat.get('incertitude') or {}
 
-    blocs = [_bloc_totaux(total, langue)]
+    blocs = [_bloc_totaux(total, langue, contexte.get('facteur_co2'))]
     if mensuel:
         gain = production.get('gain_inclinaison')
         blocs.append(_table_mensuelle(
