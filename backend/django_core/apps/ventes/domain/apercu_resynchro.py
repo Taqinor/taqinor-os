@@ -12,8 +12,9 @@ posés sous ce point de sauvegarde sont abandonnés avec lui (Django). Aucune se
 implémentation : ce qui est montré est ce que le geste réel ferait.
 
 Ce module ne joue PAS l'enveloppe :func:`resynchronisation.resynchroniser_conception` : ses suites
-(échéancier re-basé, affiche copiée dans le magasin d'objets, annonce ``layout_finalise``, études
-rafraîchies) ne changent ni les lignes ni les totaux, et l'affiche écrirait HORS de la base.
+(échéancier re-basé, affiche copiée dans le magasin d'objets, annonce ``layout_finalise``) ne changent ni
+les lignes ni les totaux, et l'affiche écrirait HORS de la base. P98-04 — les études, elles, changent des
+chiffres que le client lit : elles sont refaites sous le même point de sauvegarde (:mod:`apercu_etude`).
 
 Les montants sont LUS sur le devis (lignes : ``LigneDevis.total_ht`` ; totaux : ``Devis.total_ht``
 / ``total_ttc``, vue NET de ``domain.argent``) et servis en chaînes décimales au centime.
@@ -118,13 +119,16 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
 
     from apps.ventes.models import Devis
 
+    from .apercu_etude import chiffres_du_devis, etude_apres, etude_de_l_apercu
     from .choix_article import articles_a_trancher
     from .modifiabilite import apercu_conception_franchi
     from .resynchronisation import (MESSAGE_PRODUCTION_A_REPRENDRE, MESSAGE_REGLES_A_RELEVER, brouillon_a_relever,
                                     brouillon_production_a_reprendre, sync_devis_from_layout)
 
     jeton = jeton_de_resynchronisation(devis, layout, designations)  # AVANT de jouer : les entrées lues
-    avant = _photo(Devis.objects.get(pk=devis.pk))
+    depart = Devis.objects.get(pk=devis.pk)
+    avant = _photo(depart)
+    etude_avant = chiffres_du_devis(depart)
     statut = Devis.objects.filter(pk=devis.pk).values_list('statut', flat=True).first()
     traces_avant = _traces_de_correction(devis.pk)
     jeu = {}
@@ -147,6 +151,9 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
             # La trace « corrigé après envoi » que le geste réel POSERAIT (QJR518 : seulement quand un
             # contenu vu par le client change) — lue sous le point de sauvegarde, jamais devinée.
             jeu['trace'] = _traces_de_correction(devis.pk) > traces_avant
+            # P98-04 — en DERNIER : les études refaites ne doivent pas changer ce qui est lu au-dessus.
+            jeu['etude'] = (etude_apres(devis.pk) if jeu['releve'] or jeu['production']
+                            or not jeu['resultat'].get('inchange') else (etude_avant, True))
             raise _Annule
     except _Annule:
         pass
@@ -164,6 +171,7 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
             else [MESSAGE_PRODUCTION_A_REPRENDRE] if jeu['production'] else []),
         'panneaux': resultat.get('panneaux'), 'kwc': resultat.get('kwc'),
         'scenario': resultat.get('scenario'), 'batterie': resultat.get('batterie'),
+        'etude': etude_de_l_apercu(etude_avant, *jeu['etude']),
         'jeton': jeton,
         'articles_a_trancher': jeu['articles'],
     }

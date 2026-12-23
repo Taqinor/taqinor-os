@@ -164,6 +164,46 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertEqual(reel.data['avertissements'], apercu['avertissements'])
         self.assertEqual(v1.statut, 'envoye')  # le devis envoyé ne change pas, statut lu jamais écrit (règle #4)
         self.assertFalse(v1.activites.filter(field='correction_apres_envoi').exists())
+        from apps.ventes.domain.apercu_etude import chiffres_du_devis
+        self.assertEqual(apercu['etude']['apres'], chiffres_du_devis(v2))  # P98-04 : annoncé = écrit
+
+    def test_p98_04_l_apercu_montre_production_economies_et_retour_avant_apres(self):
+        """Brouillon, pose 12 → 14 panneaux : l'aperçu sert la production, les économies et le retour avant →
+        après, la mise à jour écrit exactement ceux-là ; sans simulation à jour, il dit « à confirmer ». Rejoué
+        ensuite, rien ne change : les deux côtés sont égaux et rien n'est à confirmer."""
+        import json
+        import pathlib
+
+        from apps.ventes.domain.apercu_etude import MESSAGE_A_CONFIRMER, chiffres_du_devis
+        from apps.ventes.models import Devis
+
+        modifie = copy.deepcopy(TOIT)
+        modifie['result']['panels'] = 14
+        enregistrer_layout(self.calepinage, modifie, user=self.user)
+        self.calepinage.refresh_from_db()
+        depart, avant = chiffres_du_devis(Devis.objects.get(pk=self.calepinage.devis_id)), self._etat_ecrit()
+        apercu = self._apercu_resync().data
+        self.assertEqual(self._etat_ecrit(), avant)
+        etude = apercu['etude']
+        contrat = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                              / 'calepinage_apercu_resync.json').read_text(encoding='utf-8'))['exemple']['etude']
+        self.assertEqual(set(etude), set(contrat))
+        self.assertEqual((etude['a_confirmer'], etude['message']), (True, MESSAGE_A_CONFIRMER))
+        self.assertEqual(contrat['message'], MESSAGE_A_CONFIRMER)
+        self.assertEqual(etude['avant'], depart)
+        option = next(cle for cle in ('sans', 'avec') if etude['avant'][cle])
+        self.assertEqual(set(etude['apres'][option]), set(contrat['avant']['sans']))
+        self.assertGreater(etude['apres'][option]['production_kwh'], etude['avant'][option]['production_kwh'])
+        self.assertGreater(etude['apres'][option]['economies_annuelles'], 0)
+
+        reel = self.api.post(f'{self.base}sync-devis/', {'apercu_confirme': True, 'jeton_apercu': apercu['jeton']},
+                             format='json')
+        self.assertEqual(reel.status_code, 200, reel.data)
+        ecrit = chiffres_du_devis(Devis.objects.get(pk=self.calepinage.devis_id))
+        self.assertEqual(ecrit, etude['apres'])
+        rejoue = self._apercu_resync().data
+        self.assertTrue(rejoue['inchange'], rejoue)
+        self.assertEqual(rejoue['etude'], {'avant': ecrit, 'apres': ecrit, 'a_confirmer': False, 'message': None})
 
     def _commercial_sur_devis_envoye(self, panneaux=14):
         """Un compte au rôle Commercial (permissions du registre) qui voit le lead, et le devis lié

@@ -370,6 +370,7 @@ class ApercuResyncSansBaseTest(SimpleTestCase):
         attendu = contrat['exemple_sans_lecture_devis']
         self.assertEqual(set(cache), set(attendu))
         self.assertEqual(set(cache['changements'][0]), set(attendu['changements'][0]))
+        self.assertEqual(cache['etude'], attendu['etude'])  # P98-04 : la production reste, ni économies ni retour
         self.assertIsNot(cache, complet)
         # Lot 69 — l'annonce de la version 2 : même règle de droit que le serveur, sans référence ni identifiant.
         from types import SimpleNamespace

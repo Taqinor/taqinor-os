@@ -1,6 +1,6 @@
 {
   "endpoint": "GET /api/django/calepinage/calepinages/<int:pk>/apercu-resync/",
-  "pourquoi": "ACAL1320 (D-ACAL-73 = corriger_dire, fondateur, 26/11/2026) — AVANT « Resynchroniser le devis », l'atelier dit ce que la resynchronisation CHANGERA au devis lié, et, pour un devis ENVOYÉ, que le devis que le client a déjà reçu ne change pas : la mise à jour créera une version 2 qui porte la correction (lot 69, fondateur 21/12/2026) ; rien n'est écrit avant que le vendeur confirme. UN SEUL calcul : la resynchronisation réelle (`apps.ventes.services.sync_devis_from_layout`, le mode « réconcilier » du pipeline, mêmes désignations de l'étape Électrique que `sync-devis`) est jouée DANS un point de sauvegarde qui est annulé (`apps/ventes/domain/apercu_resynchro.py`) : devis, lignes, journal, note « corrigé après envoi », échéancier, clauses, liens de partage, affiche et annonce `layout_finalise` intacts après l'aperçu. Mêmes décisions d'entrée que `sync-devis` (`services/devis_resync_apercu.py`) : feu vert, document de la VARIANTE quand `?devis=<id>` désigne le devis d'une variante de ce calepinage, `?surfaces=<clés séparées par des virgules>` (absent = la sélection écrite au devis, sinon tout), refus de lecture seule (409) ; le refus de STATUT de ventes remonte tel quel (409 `{detail, revision_possible}` : un devis accepté, refusé ou expiré se révise, il n'est jamais modifié — la règle de modifiabilité n'est pas élargie). Le verdict électrique ne refuse pas l'aperçu : il est jugé à la confirmation, par `sync-devis` (422 et dérogation inchangés), et `refus_confirmation` le dit AVANT le clic : `null`, ou `{code: 'verdict_electrique_bloquant', detail, bloquants, derogation_possible}` où `bloquants` sont les objets `{code, libelle, detail}` (+ `cible` quand un champ les règle) du 422 de `sync-devis`, jamais des chaînes (exemple `exemple_verdict_bloquant` ; la même garde que `sync-devis`, jouée à blanc : elle ne fait que lire le verdict, rien n'est écrit) ; la carte remplace alors le bouton de confirmation par la phrase du refus et le lien « Régler », sauf pour qui peut passer outre. `inchange` : la resynchronisation n'écrirait rien (« rien à changer ») — `ajouts`, `retraits` et `changements` vides, `totaux` égaux. `devis_id` : l'identifiant du devis lu par l'aperçu (lot 69 : après une confirmation restée sans réponse, l'écran relit l'aperçu ; si la version suivante existe déjà, c'est elle qu'il lit, et il en montre la référence et le lien) ; `null` sans le droit de lire les devis. `statut` : le statut du devis (`brouillon` | `envoye`) ; `version_creee` : `null`, ou, quand la mise à jour d'un devis envoyé créera une version suivante, `{version, remplace: {id, reference}, message}` (même forme que `version_creee` de la réponse de `sync-devis`, moins l'identifiant et la référence de la version créée, qui n'existent pas encore) ; sans le droit de lire les devis, `{version, message}` seulement. `ajouts` / `retraits` : `[{designation, variante, quantite, prix_unitaire, total_ht}]` — les lignes que la resynchronisation pose ou retire ; `changements` : `[{designation_avant, designation_apres, variante, quantite_avant, quantite_apres, prix_unitaire_avant, prix_unitaire_apres, total_ht_avant, total_ht_apres}]` (l'onduleur ou la batterie désignés à l'étape Électrique y paraissent avec leurs montants). `variante` : `''` (commune), `sans` ou `avec`. `totaux` : `{avant: {ht, ttc}, apres: {ht, ttc}}` — les totaux du devis (`Devis.total_ht` / `total_ttc`, vue NET de `ventes.domain.argent`) avant et après. Montants en chaînes décimales lues sur le devis, aucun calcul d'argent hors `apps/ventes`. `avertissements` : les phrases que la resynchronisation réelle imprimerait (mot pour mot). `panneaux`, `kwc`, `scenario`, `batterie` : ceux du compte rendu de la resynchronisation. D-ACAL-106 (« aucun devis ni aucun prix ») — pour un utilisateur SANS droit de lecture des devis (`apps.ventes.selectors_assistant.lit_les_devis`) : `reference` = null, chaque `prix_unitaire*` / `total_ht*` = null, `totaux` = null ; la désignation et la quantité restent (elles décrivent la pose). Mêmes droits que `sync-devis` (`PeutGererCalepinage`), 404 pour une autre société. Valeurs de l'exemple : des PLACEHOLDERS de forme. LOT 69 (P98-03) — un BROUILLON lié au calepinage dont l'onduleur ou la batterie a été changé à la main n'est plus gardé en silence : `refus_confirmation` porte `code: choix_article`, la phrase et `ecarts` (les deux articles, sans prix) ; la confirmation répondrait 409 (`reponse_409_choix_article`) sans rien écrire. Le choix se fait par `POST calepinages/<pk>/arbitrer-devis/` (`garde`: `devis` ou `calepinage`, `jeton` de `GET ecarts-devis/`), puis la mise à jour se relance.",
+  "pourquoi": "ACAL1320 (D-ACAL-73 = corriger_dire, fondateur, 26/11/2026) — AVANT « Resynchroniser le devis », l'atelier dit ce que la resynchronisation CHANGERA au devis lié, et, pour un devis ENVOYÉ, que le devis que le client a déjà reçu ne change pas : la mise à jour créera une version 2 qui porte la correction (lot 69, fondateur 21/12/2026) ; rien n'est écrit avant que le vendeur confirme. UN SEUL calcul : la resynchronisation réelle (`apps.ventes.services.sync_devis_from_layout`, le mode « réconcilier » du pipeline, mêmes désignations de l'étape Électrique que `sync-devis`) est jouée DANS un point de sauvegarde qui est annulé (`apps/ventes/domain/apercu_resynchro.py`) : devis, lignes, journal, note « corrigé après envoi », échéancier, clauses, liens de partage, affiche et annonce `layout_finalise` intacts après l'aperçu. Mêmes décisions d'entrée que `sync-devis` (`services/devis_resync_apercu.py`) : feu vert, document de la VARIANTE quand `?devis=<id>` désigne le devis d'une variante de ce calepinage, `?surfaces=<clés séparées par des virgules>` (absent = la sélection écrite au devis, sinon tout), refus de lecture seule (409) ; le refus de STATUT de ventes remonte tel quel (409 `{detail, revision_possible}` : un devis accepté, refusé ou expiré se révise, il n'est jamais modifié — la règle de modifiabilité n'est pas élargie). Le verdict électrique ne refuse pas l'aperçu : il est jugé à la confirmation, par `sync-devis` (422 et dérogation inchangés), et `refus_confirmation` le dit AVANT le clic : `null`, ou `{code: 'verdict_electrique_bloquant', detail, bloquants, derogation_possible}` où `bloquants` sont les objets `{code, libelle, detail}` (+ `cible` quand un champ les règle) du 422 de `sync-devis`, jamais des chaînes (exemple `exemple_verdict_bloquant` ; la même garde que `sync-devis`, jouée à blanc : elle ne fait que lire le verdict, rien n'est écrit) ; la carte remplace alors le bouton de confirmation par la phrase du refus et le lien « Régler », sauf pour qui peut passer outre. `inchange` : la resynchronisation n'écrirait rien (« rien à changer ») — `ajouts`, `retraits` et `changements` vides, `totaux` égaux. `devis_id` : l'identifiant du devis lu par l'aperçu (lot 69 : après une confirmation restée sans réponse, l'écran relit l'aperçu ; si la version suivante existe déjà, c'est elle qu'il lit, et il en montre la référence et le lien) ; `null` sans le droit de lire les devis. `statut` : le statut du devis (`brouillon` | `envoye`) ; `version_creee` : `null`, ou, quand la mise à jour d'un devis envoyé créera une version suivante, `{version, remplace: {id, reference}, message}` (même forme que `version_creee` de la réponse de `sync-devis`, moins l'identifiant et la référence de la version créée, qui n'existent pas encore) ; sans le droit de lire les devis, `{version, message}` seulement. `ajouts` / `retraits` : `[{designation, variante, quantite, prix_unitaire, total_ht}]` — les lignes que la resynchronisation pose ou retire ; `changements` : `[{designation_avant, designation_apres, variante, quantite_avant, quantite_apres, prix_unitaire_avant, prix_unitaire_apres, total_ht_avant, total_ht_apres}]` (l'onduleur ou la batterie désignés à l'étape Électrique y paraissent avec leurs montants). `variante` : `''` (commune), `sans` ou `avec`. `totaux` : `{avant: {ht, ttc}, apres: {ht, ttc}}` — les totaux du devis (`Devis.total_ht` / `total_ttc`, vue NET de `ventes.domain.argent`) avant et après. Montants en chaînes décimales lues sur le devis, aucun calcul d'argent hors `apps/ventes`. `avertissements` : les phrases que la resynchronisation réelle imprimerait (mot pour mot). `panneaux`, `kwc`, `scenario`, `batterie` : ceux du compte rendu de la resynchronisation. D-ACAL-106 (« aucun devis ni aucun prix ») — pour un utilisateur SANS droit de lecture des devis (`apps.ventes.selectors_assistant.lit_les_devis`) : `reference` = null, chaque `prix_unitaire*` / `total_ht*` = null, `totaux` = null ; la désignation et la quantité restent (elles décrivent la pose). Mêmes droits que `sync-devis` (`PeutGererCalepinage`), 404 pour une autre société. Valeurs de l'exemple : des PLACEHOLDERS de forme. LOT 69 (P98-03) — un BROUILLON lié au calepinage dont l'onduleur ou la batterie a été changé à la main n'est plus gardé en silence : `refus_confirmation` porte `code: choix_article`, la phrase et `ecarts` (les deux articles, sans prix) ; la confirmation répondrait 409 (`reponse_409_choix_article`) sans rien écrire. Le choix se fait par `POST calepinages/<pk>/arbitrer-devis/` (`garde`: `devis` ou `calepinage`, `jeton` de `GET ecarts-devis/`), puis la mise à jour se relance. LOT 69 (P98-04) — `etude` : la production (kWh/an), les économies (MAD/an) et le retour (années) de chaque option vendue, `avant` et `apres`, lus sur la source du PDF (`build_quote_data`) ; l'« après » est lu une fois les études refaites comme le geste réel les refait, sous le point de sauvegarde annulé. Une option que le devis ne propose pas, et un chiffre que le devis n'a pas (retour jamais atteint), valent null ; `etude` = null hors résidentiel ou si rien n'est lisible. `a_confirmer` vrai avec sa phrase `message` : l'« après » ne vient pas d'une simulation à jour du calepinage. Sans droit de lecture des devis : `economies_annuelles` et `payback_annees` = null, la production reste.",
   "exemple": {
     "inchange": false,
     "statut": "envoye",
@@ -57,6 +57,26 @@
     "kwc": 1.42,
     "scenario": "reseau",
     "batterie": false,
+    "etude": {
+      "avant": {
+        "sans": {
+          "production_kwh": 3400,
+          "economies_annuelles": 4200.0,
+          "payback_annees": 8.5
+        },
+        "avec": null
+      },
+      "apres": {
+        "sans": {
+          "production_kwh": 2270,
+          "economies_annuelles": 3100.0,
+          "payback_annees": 9.4
+        },
+        "avec": null
+      },
+      "a_confirmer": true,
+      "message": "Production, économies et retour sur investissement estimés pour la nouvelle composition : à confirmer par la simulation."
+    },
     "jeton": "0000000000000000000000000000000000000000000000000000000000000000",
     "refus_confirmation": null
   },
@@ -84,6 +104,26 @@
     "kwc": 2.13,
     "scenario": "reseau",
     "batterie": false,
+    "etude": {
+      "avant": {
+        "sans": {
+          "production_kwh": 3400,
+          "economies_annuelles": 4200.0,
+          "payback_annees": 8.5
+        },
+        "avec": null
+      },
+      "apres": {
+        "sans": {
+          "production_kwh": 3400,
+          "economies_annuelles": 4200.0,
+          "payback_annees": 8.5
+        },
+        "avec": null
+      },
+      "a_confirmer": false,
+      "message": null
+    },
     "jeton": "0000000000000000000000000000000000000000000000000000000000000000",
     "refus_confirmation": null
   },
@@ -117,6 +157,26 @@
     "kwc": 1.42,
     "scenario": "reseau",
     "batterie": false,
+    "etude": {
+      "avant": {
+        "sans": {
+          "production_kwh": 3400,
+          "economies_annuelles": null,
+          "payback_annees": null
+        },
+        "avec": null
+      },
+      "apres": {
+        "sans": {
+          "production_kwh": 2270,
+          "economies_annuelles": null,
+          "payback_annees": null
+        },
+        "avec": null
+      },
+      "a_confirmer": true,
+      "message": "Production, économies et retour sur investissement estimés pour la nouvelle composition : à confirmer par la simulation."
+    },
     "jeton": "0000000000000000000000000000000000000000000000000000000000000000",
     "refus_confirmation": null
   },
@@ -176,6 +236,26 @@
     "kwc": 1.42,
     "scenario": "reseau",
     "batterie": false,
+    "etude": {
+      "avant": {
+        "sans": {
+          "production_kwh": 3400,
+          "economies_annuelles": 4200.0,
+          "payback_annees": 8.5
+        },
+        "avec": null
+      },
+      "apres": {
+        "sans": {
+          "production_kwh": 2270,
+          "economies_annuelles": 3100.0,
+          "payback_annees": 9.4
+        },
+        "avec": null
+      },
+      "a_confirmer": true,
+      "message": "Production, économies et retour sur investissement estimés pour la nouvelle composition : à confirmer par la simulation."
+    },
     "jeton": "0000000000000000000000000000000000000000000000000000000000000000",
     "refus_confirmation": {
       "code": "verdict_electrique_bloquant",
@@ -231,6 +311,26 @@
     "kwc": 2.13,
     "scenario": "reseau",
     "batterie": false,
+    "etude": {
+      "avant": {
+        "sans": {
+          "production_kwh": 3400,
+          "economies_annuelles": 4200.0,
+          "payback_annees": 8.5
+        },
+        "avec": null
+      },
+      "apres": {
+        "sans": {
+          "production_kwh": 3400,
+          "economies_annuelles": 4200.0,
+          "payback_annees": 8.5
+        },
+        "avec": null
+      },
+      "a_confirmer": false,
+      "message": null
+    },
     "jeton": "0000000000000000000000000000000000000000000000000000000000000000",
     "refus_confirmation": {
       "code": "choix_article",
