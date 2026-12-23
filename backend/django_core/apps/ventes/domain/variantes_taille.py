@@ -209,7 +209,7 @@ def creer_variante_de_taille(source, echelle, *, user, version,
 
     from .creation_clone import cloner_devis, echeancier_pour_copie
     from .etudes import rafraichir_etudes_du_devis
-    from .lignes import retarifer_forfaits_par_panneau
+    from .lignes import porter_quantite, retarifer_forfaits_par_panneau
 
     identique = abs(echelle - 1.0) < 1e-9
     phrases = []
@@ -223,8 +223,7 @@ def creer_variante_de_taille(source, echelle, *, user, version,
             if phrases is None:
                 phrases = [PHRASE_LIGNE_A_LIGNE]
                 for ligne in copie.lignes.select_related('produit'):
-                    ligne.quantite = _quantite_ajustee(ligne, echelle)
-                    ligne.save(update_fields=['quantite'])
+                    porter_quantite(ligne, _quantite_ajustee(ligne, echelle))
                 retarifer_forfaits_par_panneau(copie, avertissements=phrases)
             echeancier_pour_copie(copie)
     copie.refresh_from_db()
