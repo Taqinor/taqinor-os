@@ -223,6 +223,24 @@ describe('O106-3 — réduire le retrait latéral ne fait jamais perdre de panne
     expect(Math.min(gauche, droite) - 1.303 / 2).toBeCloseTo(0.5, 3);
   });
 
+  it('toit plat, pose mixte : le compte ne baisse jamais, et chaque panneau respecte la marge', () => {
+    const fautes: string[] = [];
+    for (const t of [...TOITS_O106, { nom: 'biais 14 × 9', ring: tourne([[-7, -4.5], [7, -4.5], [5.1, 4.5], [-6.3, 4.5]], 13), obstacles: [tourne(boite(0.7, 1.1, -1.5, 0.8), 30)] }]) {
+      const poses = LATERAUX_O106.map((l) => posesPlat(t, l));
+      const comptes = poses.map((p) => p.mixed!.count);
+      if (comptes.some((n, i) => i > 0 && n < comptes[i - 1])) fautes.push(`${t.nom} : ${comptes.join(' ')}`);
+      const xs = poses[0].ringENU.map((p) => p[0]);
+      poses.forEach((pose, i) => {
+        const mixed = pose.mixed!;
+        for (const p of mixed.panels) {
+          const demi = ((p.orient ?? mixed.panelOrientation) === 'portrait' ? 1.303 : 2.384) / 2;
+          if (p.cx - demi < Math.min(...xs) + LATERAUX_O106[i] - 0.002 || p.cx + demi > Math.max(...xs) - LATERAUX_O106[i] + 0.002) fautes.push(`${t.nom} à ${LATERAUX_O106[i]} m`);
+        }
+      });
+    }
+    expect(fautes).toEqual([]);
+  });
+
   it.each(SENS_O106)('$nom : le compte ne baisse jamais quand la marge diminue', ({ pose }) => {
     const baisses: string[] = [];
     for (const t of TOITS_O106) {

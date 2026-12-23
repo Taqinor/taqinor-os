@@ -37,6 +37,7 @@ import { distToBoundary, geodesicAreaM2, geodesicPerimeterM, pointInPolygon, typ
 import { obstructionOverlapM2 } from './recouvrementObstacles';
 import { makeClearanceAt, makeHitsObstruction, makeCellInside } from './estimatorBrainGeom';
 import { paverUniforme } from './phasePavage';
+import { mieuxQueLeMixte } from './pavageMixte';
 import { PANEL2_WATT, PERIMETER_SETBACK_M, cotesDePavage, resolveSetbacks, extremityTotalM, type Panel2Module, type PerimeterSetbacks } from './roofPro2';
 import { projectRingENU, ringUVBounds } from './roofGrid';
 import { chassisApplicable, dimensionsChassis, developperChassis, panVide, type ChassisPose, type OptionChassis } from './estimatorBrainV2Blocs'; // ACAL583
@@ -1352,7 +1353,7 @@ export function packConfig(ring: LngLat[], latitudeDeg: number, opts: PackOption
     if (eastWest) return (mixedMemo = best);
     const cP = cellFor(moduleLongM, moduleCourtM);
     const cL = cellFor(moduleCourtM, moduleLongM);
-    const panels = packMixedCells(ringENU, obstructionsENU, azimuthDeg, setbacks, cP, cL, clearanceM, overhangM, opts.obstructionClearancesM);
+    const panels: PackedPanel[] = mieuxQueLeMixte(packMixedCells(ringENU, obstructionsENU, azimuthDeg, setbacks, cP, cL, clearanceM, overhangM, opts.obstructionClearancesM), { ringENU, obstructionsENU, azimuthDeg, setbacks, portrait: cP, landscape: cL, clearanceM, clearancesM: opts.obstructionClearancesM, overhangM, epsM: EDGE_EPS_M }); // O106-3
     if (panels.length <= best.count) return (mixedMemo = best);
     // Pose DOMINANTE = celle du plus grand nombre de panneaux : elle porte les
     // dimensions/pas de la grille ; chaque panneau garde SA pose dans `orient`.
