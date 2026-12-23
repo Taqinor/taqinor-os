@@ -706,11 +706,11 @@ describe('étape Panneaux — panneau de droite', () => {
     calepinageApi.calepinages.couverture.mockResolvedValue({ data: { couverture_pct: { valeur: null, unite: '%', etat: 'omis' }, motif: refus } })
     rendre()
     const bloc = await screen.findByTestId('cal-panneaux-prix-manquant')
-    expect(bloc.querySelector('p').textContent).toBe('Chiffrage indisponible : 2 prix de prestations C&I à renseigner')
+    expect(bloc.querySelector('p').textContent).toBe('Chiffrage indisponible : 2 prix de prestations à renseigner')
     expect([...bloc.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Structure', 'Câblage'])
     expect(within(bloc).getByRole('link')).toHaveAttribute('href', '/parametres?onglet=devis#prestations-ci')
     const bande = await within(noeudCarte).findByTestId('cal-puce-prix-manquant')
-    expect(bande).toHaveTextContent('2 prix de prestations C&I à renseigner')
+    expect(bande).toHaveTextContent('2 prix de prestations à renseigner')
     expect(noeudCarte).not.toHaveTextContent(refus)
     expect(screen.queryByText('Renseigner la facture du lead')).toBeNull()
   })
@@ -2180,7 +2180,7 @@ describe('ACAL1829 — l’étape Panneaux à sa maquette v2', () => {
     expect(puissance.querySelector('.cal-unite')).toHaveTextContent('kWc')
     expect(puissance.querySelector('.cal-indicateur-valeur')).toHaveTextContent('6,96 kWc')
     expect(cs(puissance.querySelector('.cal-unite')).fontSize).toBe('0.8125rem')
-    expect(cs(puce).height).toBe('62px')
+    expect(cs(puce).minHeight).toBe('62px') // R92-02 : plancher de la maquette, une valeur en mots fait grandir
   })
 })
 
