@@ -192,7 +192,7 @@ import {
   type KitScene,
   type DocumentMoteur,
 } from './roofPro11/entreeMoteur';
-import { createObstaclesUi, gestesObstacle, obstaclesSurLeToit, pansDuToit } from './roofPro11/obstaclesUi'; // ACAL2143
+import { createObstaclesUi, gestesObstacle, obstaclesSurLeToit, pansDuToit, obstaclesDuPan } from './roofPro11/obstaclesUi'; // ACAL2143, D-ACAL-317
 import {
   createMesureUi,
   formatMeasure,
@@ -514,7 +514,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // `anneauxObstruction` retombe sur `obstacleRing` pour un rectangle (et pour un contour
   // manquant/bancal) : un dossier sans forme saisie repave à l'identique.
   const obstructionRings = (): LngLat[][] => [
-    ...anneauxObstruction(obstaclesSurLeToit(obstacles, pansDuToit(ctx))), // CALX103/104 câblage ; ACAL2143 — hors du toit : ne retire rien
+    ...anneauxObstruction(obstaclesSurLeToit(obstaclesDuPan(ctx), pansDuToit(ctx))), // CALX103/104 câblage ; ACAL2143 — hors du toit : ne retire rien
     ...exclusionObstructionRings(ctx.exclusionZones),
     ...anneauxCoupuresDuPanActif(ctx, setbacks), // ACAL576 — bandes INTERDITES « tous les N modules » (EN DERNIER)
   ];
@@ -524,7 +524,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // dégagement NUL par zone bloquante (le retrait de la zone est déjà dans son anneau —
   // l'ajouter deux fois inventerait une marge).
   const obstructionClearances = (): number[] => [
-    ...obstructionClearancesFor(obstaclesSurLeToit(obstacles, pansDuToit(ctx))), // ACAL2143 — même filtre : listes parallèles
+    ...obstructionClearancesFor(obstaclesSurLeToit(obstaclesDuPan(ctx), pansDuToit(ctx))), // ACAL2143 — même filtre : listes parallèles
     ...exclusionObstructionRings(ctx.exclusionZones).map(() => 0),
     ...anneauxCoupuresDuPanActif(ctx, setbacks).map(() => 0), // ACAL576 — même ordre, dégagement NUL (la bande est la coupure)
   ];
@@ -3307,7 +3307,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (!origine) return [];
     const ancrage = { lng0: origine[0], lat0: origine[1] };
     const out: [number, number][] = [];
-    for (const o of ctx.obstacles) {
+    for (const o of obstaclesDuPan(ctx)) {
       if (!Number.isFinite(o.heightM as number) || !((o.heightM as number) > 0)) continue;
       const [est, nord] = versLocal(ancrage, o.centerLng, o.centerLat);
       out.push([est, nord]); // le repère ENU du pavage : est en x, nord en y
@@ -3442,7 +3442,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       footprintPerPanelM2: plan.grid.footprintPerPanelM2,
       setbackM: retraitAlignementM(sel.margin, setbacks.lateralM), // R93 — le retrait RÉELLEMENT appliqué (Pleine rive = 0), comme l'alignement
       sourcesOmbreENU: sourcesOmbreENU(),
-      obstacles: freeGeomFrom(ctx.layoutPlan, ctx.obstacles ?? [])?.obstacles, // R93 — empreinte + dégagement, comme l'alignement des rangées
+      obstacles: freeGeomFrom(ctx.layoutPlan, obstaclesDuPan(ctx))?.obstacles, // R93 — empreinte + dégagement, comme l'alignement des rangées
     };
     const res = departagerRemplissage(entree, priorite);
     if (!res.departage || !res.panels.length) {
@@ -4115,7 +4115,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
         id: a.id,
         label: a.label,
         vertices: actif ? ctx.vertices : a.vertices,
-        obstacles: actif ? ctx.obstacles : a.obstacles,
+        obstacles: obstaclesDuPan(ctx, a.id),
         pitchDeg: actif ? ctx.pitchDeg : a.pitchDeg,
         facingAzimuthDeg: actif ? ctx.facingAzimuthDeg : a.facingAzimuthDeg,
         neededPanels: actif ? ctx.neededPanels : a.neededPanels,

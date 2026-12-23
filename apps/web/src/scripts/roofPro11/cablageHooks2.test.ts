@@ -79,7 +79,7 @@ describe('CALX103/CALX104 câblage — le pavage évite la FORME réelle, plus l
   });
 
   it('l’entrée passe les obstacles par `anneauxObstruction` (et plus par `obstacleRing`)', () => {
-    expect(SOURCE_ENTREE).toContain('...anneauxObstruction(obstaclesSurLeToit(obstacles, pansDuToit(ctx))), // CALX103/104 câblage'); // ACAL2143 — hors du toit : ne retire rien
+    expect(SOURCE_ENTREE).toContain('...anneauxObstruction(obstaclesSurLeToit(obstaclesDuPan(ctx), pansDuToit(ctx))), // CALX103/104 câblage'); // ACAL2143 — hors du toit : ne retire rien
     expect(SOURCE_ENTREE).not.toContain('...obstacles.map(obstacleRing),');
   });
 });

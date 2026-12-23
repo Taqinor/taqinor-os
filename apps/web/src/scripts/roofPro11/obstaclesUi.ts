@@ -93,7 +93,7 @@ import { suivreAlt } from './altTracker';
 import { viderObstaclesAnnulable, LIBELLE_EFFACER_OBSTACLES_DU_PAN } from './bandeauAnnuler'; // ACAL413
 import { bandesDepuisGabarit, estBande } from './bandeGabarit'; // ACAL1432
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
-import { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, positionDeCopie, obstacleDansLePan, obstaclesSurLeToit, pansDuToit, panQuiContient, rangerDansLeurPan, panDuClic } from './obstacleHorsToit'; // ACAL2143, lot 65, Rejeu 32
+import { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, positionDeCopie, obstacleDansLePan, obstaclesSurLeToit, pansDuToit, panQuiContient, rangerDansLeurPan, panDuClic, obstaclesDuPan, motifApresGeste, panQuiRecoit } from './obstacleHorsToit'; // ACAL2143, lot 65, Rejeu 32, D-ACAL-317
 
 /** CAL72 — provenances proposées (vocabulaire `core.calepinage.types.Provenance`), avec
  *  libellé FR + note « bloque le compte » pour PLAN/DEVINE. */
@@ -335,7 +335,7 @@ export const MOTIF_SOMMET_CROISE = 'Déplacement refusé : le contour se croiser
 
 
 // ACAL2143 — la règle « hors du toit » vit dans `obstacleHorsToit.ts` (fichier > 2 000 lignes) ; ré-exportée telle quelle.
-export { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, obstaclesSurLeToit, pansDuToit };
+export { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, obstaclesSurLeToit, pansDuToit, obstaclesDuPan };
 
 /** ACAL77 — le sommet `idx` d'un contour FERMÉ peut-il aller en `cible` sans que le contour
  *  se croise ? PURE : la garde unique `isSimplePolygon` (lib/roof.ts) sur le candidat. */
@@ -1659,9 +1659,9 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     }
     setObstacleMode(false);
     const pose = ctx.obstacles.find((x) => x.id === id);
-    setStatus(pose && obstacleHorsDesPans(pose, pansTraces())
-      ? MOTIF_OBSTACLE_HORS_PAN
-      : 'Obstacle ajouté — le calepinage l’évite. Touchez-le pour l’ajuster, ou ajoutez-en un autre.');
+    setStatus((pose && motifApresGeste(pose, ctx)) // T4-U1-024, D-ACAL-317
+      ||
+      'Obstacle ajouté — le calepinage l’évite. Touchez-le pour l’ajuster, ou ajoutez-en un autre.');
   }
   /** T4-U1-024 — les pans tracés (fiches + contour fermé en cours). */
   function pansTraces(): Array<{ vertices?: LngLat[] | null }> {
@@ -1720,8 +1720,8 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     ctx.suppressClick = true; // évite la désélection au click de synthèse
     // Re-pavage + recalcul seulement si l'obstacle a réellement bougé.
     const deplace = moved ? ctx.obstacles.find((x) => x.id === moveObs.id) : null;
-    if (deplace && (panQuiContient(deplace, ctx) ?? ctx.activeAreaId) !== ctx.activeAreaId) ranger([deplace], deplace.id); else if (moved) recalc(); // lot 65
-    if (deplace && obstacleHorsDesPans(deplace, pansTraces())) setStatus(MOTIF_OBSTACLE_HORS_PAN); // T4-U1-024
+    if (deplace && panQuiRecoit(deplace, ctx) !== ctx.activeAreaId) ranger([deplace], deplace.id); else if (moved) recalc(); // lot 65, D-ACAL-317
+    const dit = deplace && motifApresGeste(deplace, ctx); if (dit) setStatus(dit); // T4-U1-024, D-ACAL-317
   }
 
   // — W92 — Déplacement d'un SOMMET du tracé (généralisation du glissé d'obstacle) —
