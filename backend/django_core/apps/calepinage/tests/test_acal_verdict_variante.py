@@ -11,12 +11,23 @@ une chaîne (conforme) ; 24 modules ⇒ deux chaînes en parallèle, 36,8 A
 from __future__ import annotations
 
 import copy
+import datetime
 from decimal import Decimal
 
+from unittest import mock
+
 from apps.calepinage.models import Calepinage, CalepinageVariante
-from apps.calepinage.services.electrique import CLE_ENTREE
+from apps.calepinage.services.assistant import _bloc_electrique
+from apps.calepinage.services.comparaison import verdict_electrique_de_la_variante
+from apps.calepinage.services.electrique import (
+    CLE_ENTREE, conception_du_calepinage, parametres_societe,
+)
+from apps.calepinage.services.feu_vert import _verifier_verdict_de_la_variante
 from apps.calepinage.services.parametres import enregistrer_parametres
+from apps.calepinage.services.simulation import empreinte_simulation
 from apps.stock.models import FicheTechnique, Produit
+from apps.ventes.domain.regles_calcul import COUPURE_LONGUEURS_SAISIES
+from core.conflit_etat import ConflitEtat
 
 from .test_api_liste import BaseApiCalepinage, url_detail
 
@@ -205,3 +216,45 @@ class Gouvernance(BaseApiCalepinage):
         self.assertIn(CODE_ISC, par_id[dense.pk]['bloquants'])
         self.assertNotEqual(par_id[sage.pk]['verdict'], 'bloquant')
         self.assertEqual(par_id[sage.pk]['bloquants'], [])
+
+    def _range(self, porteur, calepinage, jour, **autres):
+        """Range sur ``porteur`` une simulation FRAÎCHE calculée le ``jour``."""
+        _, materiel, donnees, document = conception_du_calepinage(
+            calepinage, layout=porteur.roof_layout)
+        empreinte = empreinte_simulation(
+            calepinage, document=document, donnees=donnees, materiel=materiel,
+            reglages=parametres_societe(calepinage))
+        porteur.resultat = dict(porteur.resultat or {}, **autres, simulation={
+            'hash_entree': empreinte, 'calcule_le': f'{jour.isoformat()}T12:00:00+00:00'})
+        porteur.save(update_fields=['resultat'])
+
+    def test_les_saisies_suivent_la_date_du_resultat_de_la_variante(self):
+        """Lot 73 (D4) — ``dc_m`` saisie, rien de tracé : la variante se juge
+        à la date de SON résultat rangé, jamais à celle du calepinage."""
+        enregistrer_parametres(self.company, {'imagerie': {'pays': 'fr'}})
+        coupure = datetime.date(*COUPURE_LONGUEURS_SAISIES)
+        veille = coupure - datetime.timedelta(days=1)
+        for jour_calepinage, jour_variante in ((veille, coupure), (coupure, veille)):
+            for modules in (12, 11):  # même dessin que le calepinage, puis un autre
+                with self.subTest(variante=str(jour_variante), modules=modules):
+                    self._juger(jour_calepinage, jour_variante, modules)
+
+    def _juger(self, jour_calepinage, jour_variante, modules):
+        comptees = jour_variante >= datetime.date(*COUPURE_LONGUEURS_SAISIES)
+        calepinage = self._calepinage(12)
+        calepinage.resultat = {CLE_ENTREE: dict(calepinage.resultat[CLE_ENTREE], dc_m=5000.0)}
+        self._range(calepinage, calepinage, jour_calepinage)
+        variante = self._variante(calepinage, modules, nom=f'{jour_variante}-{modules}')
+        self._range(variante, calepinage, jour_variante)
+        # Aujourd'hui = le jour du calepinage : seule la date de la variante peut donner l'attendu.
+        with mock.patch('django.utils.timezone.localdate', return_value=jour_calepinage):
+            compare = verdict_electrique_de_la_variante(variante)
+            assistant = _bloc_electrique(calepinage, variante)[0]
+            try:
+                _verifier_verdict_de_la_variante(calepinage, variante)
+                refus = ''
+            except ConflitEtat as erreur:
+                refus = str(erreur.detail)
+        self.assertEqual('chute_cumulee_dc' in compare['bloquants'], comptees, compare)
+        self.assertEqual('chute cumulée' in ' '.join(assistant['bloquants']), comptees, assistant)
+        self.assertEqual('chute cumulée' in refus, comptees, refus)
