@@ -56,6 +56,15 @@ Rouges restants, par cause présumée (hypothèses tant que la lane n'a pas rend
 - **`lot69/cloud-retard-ventes` @ `6111e10132`** (2 commits, tests seuls) — `test_acal_cible_lead` : test en retard sur `e2eb662f69` (P87-4), valeurs exactes figées (`refus_champ: 'facture_hiver'`, `refus_objet`), commit `5d99772b45`. `test_services_surface` : `postes_prix_a_renseigner` ajouté par `6c59f8f0ef` (P87-1) et réellement appelé hors de ventes, inscrit à la liste, commit `6111e10132`.
   **Reste rouge ICI seulement : `apps.ventes.tests.test_split_devis_solar.RenduHtmlSolarTests.test_empreintes_html_identiques`** — classé environnement, rien refigé. Le HTML résidentiel d'`origin/main` et de la tête est identique (diff vide) et le run CI 51208941401 sur `e7222f7256` montre ce test vert. Cause précise non identifiée (piste non prouvée : octets des PNG matplotlib/PIL, Python 3.11.18 ici contre l'image CI 3.11.11). Ne pas refiger depuis ce banc.
 
+- **`lot69/cloud-empreinte-budgets` @ `5eda8ed596`** (2 commits, tests seuls, **à relire de près : ce sont les fixtures qui changent**).
+  - `test_insensible_aux_champs_volatils`, commit `0c0025eb8b` : le champ en cause est la date `calcule_le`, reprise dans la phrase « depuis le calcul du JJ/MM/AAAA » du motif d'une simulation PÉRIMÉE ; l'empreinte la porte depuis `a6a94462e6` (« tout ce que le rapport imprime ») et la date est bien imprimée (rapport et présentation compacte). La fixture gardait une simulation périmée : le test la met à jour avant de redater, et gagne une assertion (périmée, redater change l'empreinte). Rien ajouté aux champs ignorés. **À arbitrer** : si cette date ne doit pas périmer une version remise, la retirer de l'empreinte dans `services/empreinte_livrable.py`.
+  - calx390 `test_a16_…`, commit `5eda8ed596` : selon la lane, ce test n'a jamais été vert (rouge dès sa création `89b8131f8f`, puis à `61855f7c1e` et `5944fdbcdb`) ; pas de lecture ajoutée par le lot. La fixture changeait `roof_layout` sans `layout_hash` ni pose simulée nommée, et ses onduleurs « Témoin … » n'étaient pas classés onduleur. Elle fait maintenant comme l'écrivain réel. Aucun budget ni attente modifié.
+  - 53 tests, OK. Une ligne `ValueError: could not convert string to float: '12,5'` sort dans le journal de ces modules, origine non cherchée.
+
+### Tête d'intégration du banc
+
+`banc-final` (locale, non poussée) = `e7222f7256` + les sept branches `lot69/cloud-*` (T3 comprise), fusionnées sans conflit. La suite complète des cinq labels tourne dessus (`--parallel 3`) ; résultats à suivre.
+
 Environnement seulement : `core.tests.test_startapp_erp` rougissait parce qu'un `black` présent sur cette machine réécrivait les guillemets ; retiré du PATH, vert.
 
 Non exécuté : le backend hors de ces cinq labels, les tests tagués `pdf` et `slow`, la suite RLS. Le réseau sortant est filtré ici (PVGIS refusé) ; effet sur des tests non vérifié.
