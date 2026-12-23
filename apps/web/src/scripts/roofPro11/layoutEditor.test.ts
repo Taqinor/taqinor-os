@@ -23,7 +23,7 @@ import { type Ctx } from './context';
 import { type LayoutPlan } from './types';
 import { createLayoutState } from '../../lib/layoutVariability';
 import { placeFreePanels, type FreePanel } from '../../lib/freeLayout';
-import { carteEditeurFactice, depsEditeur } from './harnaisAtelier';
+import { carteEditeurFactice, depsEditeur, rectRing } from './harnaisAtelier';
 import { viderCollage } from './collage'; // ACAL553
 import { afficherCauseGlisse, natureSilhouette, placerBulleCause, silhouetteDuLot, silhouetteGeoJSON, peindreSilhouette, texteDeMesure, zoneLibreDe, zoneVisibleDe, Z_CAUSE_GLISSE } from './silhouetteGlisse'; // ACAL551
 import { margesCarte, retenirMargesCarte } from './zoneLibre'; // ACAL551 (reprise)
@@ -1566,5 +1566,107 @@ describe('P101-00 — un second doigt rend le glissé de panneau à sa place', (
     emettre('touchmove', doigt(40));
     emettre('touchend', doigt(40));
     expect(panneau().cx).toBeCloseTo(0, 9);
+  });
+});
+
+// P102-01 (suite) — la pose À LA MAIN suit la règle du pavage automatique : rien ne se pose là où un autre pan est déjà.
+// Le pan ouvert est un carré de 80 m ; « Zone 1 » en recouvre la bande x de −35 à −5 (u de 5 à 35).
+describe('P102-01 — la pose à la main laisse vide la partie commune à deux pans', () => {
+  const COS = Math.cos((33.5 * Math.PI) / 180);
+  const AUTRE = rectRing(30, 60, -7.6 - 20 / (111320 * COS));
+  const CASES = [{ cx: 0, cy: 0 }, { cx: -4, cy: 0 }, { cx: -8, cy: 0 }, { cx: -12, cy: 0 }]; // la 2e touche Zone 1, les deux dernières y sont
+  const superposer = (ctx: Ctx, autre = AUTRE) => Object.assign(ctx as unknown as Record<string, unknown>, {
+    activeAreaId: 'b', vertices: rectRing(80, 80),
+    areas: [{ id: 'a', vertices: autre, obstacles: [] }, { id: 'b', vertices: [], obstacles: [] }],
+  });
+  const note = () => document.getElementById('rp9-layout-note')?.textContent ?? '';
+  const cases = (occupees: number[], autre = AUTRE) => {
+    document.body.innerHTML = '';
+    limiteInjectee.valeur = null;
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const map = { ...carteEditeurFactice(container), unproject: (p: { x: number; y: number }) => ({ lng: -7.6 + p.x / 10 / (111320 * COS), lat: 33.5 + p.y / 10 / 111320 }) } as unknown as ReturnType<typeof carteEditeurFactice>;
+    const plan = makePlan(40);
+    (plan.grid as unknown as { panels: unknown[] }).panels = CASES;
+    const ctx = makeFreeCtx(plan, []);
+    superposer(ctx, autre);
+    (ctx as unknown as { freeMode: boolean }).freeMode = false;
+    ctx.layoutState = createLayoutState(CASES, 0);
+    occupees.forEach((i) => ctx.layoutState!.occupied.add(i));
+    const editor = createLayoutEditor(ctx, makeDeps(map));
+    editor.renderLayoutPanel();
+    const appels = (map.on as unknown as ReturnType<typeof vi.fn>).mock.calls;
+    const sur = (type: string, x: number) => appels.filter((c) => c[0] === type).forEach((c) => c[1]({ point: { x: x * 10, y: 0 }, originalEvent: {}, preventDefault: () => {} }));
+    return { ctx, editor, sur, posees: () => [...ctx.layoutState!.occupied].sort((a, b) => a - b) };
+  };
+  const clic = (id: string) => (document.getElementById(id) as HTMLButtonElement).click();
+
+  it('« Remplir » remplit le reste du pan et dit pourquoi la partie commune reste vide', () => {
+    const { posees } = cases([0]);
+    clic('rp9-layout-fill');
+    expect(posees()).toEqual([0, 1]);
+    expect(note()).toContain('2 panneaux');
+    expect(note()).toContain('La partie commune avec le pan « Zone 1 » reste vide : un même endroit ne porte qu’un panneau.');
+  });
+  it('« + » dit pourquoi il s’éteint une fois le reste du pan rempli', () => {
+    const { posees } = cases([0]);
+    clic('rp9-layout-plus');
+    clic('rp9-layout-plus');
+    expect(posees()).toEqual([0, 1]);
+    expect((document.getElementById('rp9-layout-plus') as HTMLButtonElement).disabled).toBe(true);
+    expect(note()).toContain('La partie commune avec le pan « Zone 1 » reste vide');
+  });
+  it('le mini-plan refuse la case commune en nommant l’autre pan', () => {
+    const { posees } = cases([0]);
+    const touche = (i: number) => (document.querySelector(`.rp9-layout-cell[data-cell="${i}"]`) as HTMLButtonElement).click();
+    expect(document.querySelector('.rp9-layout-cell[data-cell="2"]')?.getAttribute('aria-label')).toBe('Emplacement commun à un autre pan 3');
+    touche(0);
+    touche(2);
+    expect(posees()).toEqual([0]);
+    expect(note()).toContain('pan « Zone 1 »');
+  });
+  it('glisser un panneau vers la partie commune le pose au plus près en dehors, et le dit', () => {
+    const { sur, posees } = cases([0]);
+    sur('mousedown', 0); sur('mousemove', -8); sur('mouseup', -8);
+    expect(posees()).toEqual([1]);
+    expect(note()).toContain('La partie commune avec le pan « Zone 1 » reste vide');
+  });
+  it('un panneau déjà en double (dossier rouvert) reste, mais peut sortir', () => {
+    const { ctx, sur, posees } = cases([0, 2]);
+    expect(posees()).toEqual([0, 2]);
+    sur('mousedown', -8); sur('mousemove', -4); sur('mouseup', -4);
+    expect(posees()).toEqual([0, 1]);
+    expect(ctx.layoutState!.cells).toHaveLength(4);
+  });
+  it('pans côte à côte : aucune case interdite, aucune phrase', () => {
+    const { posees } = cases([0], rectRing(30, 60, -7.6 - 60 / (111320 * COS)));
+    clic('rp9-layout-fill');
+    expect(posees()).toEqual([0, 1, 2, 3]);
+    expect(note()).not.toContain('commune');
+  });
+
+  const libre = (panels: FreePanel[]) => {
+    document.body.innerHTML = '';
+    const r = buildFreeEditor(40, panels);
+    superposer(r.ctx);
+    return r;
+  };
+  it('placement libre : une copie dans la partie commune est refusée ; au bord de l’autre pan, elle passe', () => {
+    const { editor } = libre([{ cx: 0, cy: 0 }]);
+    expect(editor.dupliquerSelection([0], 8)).toBe(false);
+    expect(editor.freePanels()).toHaveLength(1);
+    expect(note()).toContain('un autre pan occupe déjà cet endroit');
+    expect(editor.dupliquerSelection([0], 4)).toBe(true); // u de 3 à 5 : bord contre bord
+  });
+  it('placement libre : un collage dans la partie commune est refusé en bloc, avec la raison', () => {
+    viderCollage();
+    const src = buildFreeEditor(40, [0, 4].map((u) => ({ cx: -u, cy: 0 })));
+    src.editor.setSelection([0, 1]);
+    src.editor.copierSelection();
+    const { editor, ctx } = libre([]);
+    Object.assign((ctx as unknown as { areas: Record<string, unknown>[] }).areas[0], { vertices: rectRing(76, 76) });
+    expect(editor.collerSelection()).toBe(false);
+    expect(editor.freePanels()).toEqual([]);
+    expect(note()).toContain('un autre pan occupe déjà cet endroit');
   });
 });
