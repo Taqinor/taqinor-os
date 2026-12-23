@@ -314,6 +314,21 @@ class EcartsAvecLeDevisTest(BaseEquipements):
         self.assertEqual(ecart['calepinage']['produit'], self.choisi.pk)
         self.assertNotIn('prix', str(reponse.data))
 
+    def test_r92_12_onduleur_cable_autre_que_celui_du_devis_les_deux_sont_montres(self):
+        """R92-12 — rien de désigné à la main : l'onduleur câblé par la simulation reste, et s'il n'est pas celui du
+        devis la question montre les deux ; « Garder le devis » ramène celui du devis. Jamais un vide silencieux."""
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            roof_layout={'zones': [{'id': 'A', 'label': 'A', 'geometry': {
+                'panels': [{'cx': i, 'cy': 0} for i in range(6)]}}]},
+            resultat={'simulation': {'onduleur_retenu': {'produit': self.choisi.pk, 'nombre': 1, 'modules': 6}}})
+        reponse = self.api.get(self.url)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        ecart, = [e for e in reponse.data['ecarts'] if e['element'] == 'onduleur']
+        self.assertEqual((ecart['devis']['produit'], ecart['calepinage']['produit']), (self.vendu.pk, self.choisi.pk))
+        choix = self.api.post(self.url_choix, {'garde': 'devis', 'jeton': reponse.data['jeton']}, format='json')
+        self.assertEqual(choix.status_code, 200, choix.data)
+        self.assertEqual([e for e in choix.data['ecarts'] if e['element'] == 'onduleur'], [])
+
     def test_garder_le_devis_ramene_l_onduleur_du_devis(self):
         jeton = self.api.get(self.url).data['jeton']
         reponse = self.api.post(self.url_choix, {'garde': 'devis', 'jeton': jeton}, format='json')
