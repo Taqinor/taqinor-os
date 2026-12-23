@@ -258,12 +258,22 @@ test('Lot 73 : l’ordre des règles du pied — le bloc téléphone (colonne) v
   assert.equal(auTelephoneRes('.cal-res-pied > .cal-res-pied-ligne').flex, 'none')
 })
 
+// P101-12 — le pied non épinglé vaut du téléphone à la tablette (moins de 1 280 de large OU moins de 760 de haut) : ses règles vivent dans ce bloc.
+const SEUIL_PIED_LIBRE = '@media (max-width: 1279px), (max-height: 759px)'
+const auPiedLibreRes = (selecteur) => Object.assign({}, ...lireBlocs(css).filter((b) => b.selecteur === SEUIL_PIED_LIBRE).flatMap((b) => b.enfants)
+  .filter((b) => b.selecteur === selecteur).map((b) => b.declarations))
+
 // Lot 73 — 390 × 844 : le pied de Résultats suit le contenu (la colonne centrale défile, le pied n'est plus épinglé) et chacun des 12 mois garde 44 px de large (la rangée défile).
 test('Lot 73 : téléphone, le pied de Résultats n’est pas épinglé et les 12 mois gardent 44 px', () => {
   const r = "[data-etape='resultats']"
-  assert.equal(auTelephoneRes(`.cal-coque${r} .cal-coque-centre`)['overflow-y'], 'auto')
-  assert.deepEqual([auTelephoneRes(`.cal-coque${r} .cal-coque-plein`).flex, auTelephoneRes(`.cal-coque${r} .cal-coque-plein`).overflow], ['none', 'visible'])
-  assert.deepEqual([auTelephoneRes(`.cal-coque${r} .cal-coque-plein-pied`)['max-height'], auTelephoneRes(`.cal-coque${r} .cal-coque-plein-pied`).overflow], ['none', 'visible'])
+  const [centre, plein, pied] = ['centre', 'plein', 'plein-pied'].map((zone) => `.cal-coque${r} .cal-coque-${zone}`)
+  assert.equal(auPiedLibreRes(centre)['overflow-y'], 'auto')
+  assert.deepEqual([auPiedLibreRes(plein).flex, auPiedLibreRes(plein).overflow], ['none', 'visible'])
+  assert.deepEqual([auPiedLibreRes(pied)['max-height'], auPiedLibreRes(pied).overflow], ['none', 'visible'])
+  // Aucun bloc « téléphone » ne défait ces règles : à 390 px elles s'appliquent telles quelles.
+  assert.equal(auTelephoneRes(centre)['overflow-y'] ?? 'auto', 'auto')
+  assert.deepEqual([auTelephoneRes(plein).flex ?? 'none', auTelephoneRes(plein).overflow ?? 'visible'], ['none', 'visible'])
+  assert.deepEqual([auTelephoneRes(pied)['max-height'] ?? 'none', auTelephoneRes(pied).overflow ?? 'visible'], ['none', 'visible'])
   assert.equal(auTelephoneRes('.cal-res-defile')['overflow-x'], 'auto')
   assert.equal(auTelephoneRes('.cal-res-defile > .cal-res-graphe, .cal-res-defile > .cal-res-mois-noms')['min-width'], 'calc(36px + 12 * 44px)')
   assert.ok(/\.cal-res-defile \{ display: contents; \}/.test(feuilleRes('calepinage/54-etape-resultats.css')))
