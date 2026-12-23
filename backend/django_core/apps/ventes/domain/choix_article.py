@@ -28,16 +28,22 @@ def _entier(valeur):
 
 def ecart_article(element, ligne, produit, nombre):
     """Les deux articles côte à côte : celui de la ``ligne`` du devis, celui que le calepinage désigne.
-    ``puissance_kw`` est lue au nom de l'onduleur, ``None`` quand il ne la dit pas. Aucun prix."""
+    Marque, puissance et capacité nominale viennent de la fiche du produit ; la puissance d'un onduleur sans
+    fiche est lue à son nom. ``None`` quand rien ne la dit. Aucun prix."""
+    from apps.stock.selectors import caracteristiques_materiel
+
     from .catalogue import _parse_kw
 
-    def cote(pk, designation, quantite):
-        return {'produit': pk, 'designation': designation, 'quantite': _entier(quantite),
-                'puissance_kw': (_parse_kw(designation) or None) if element == 'onduleur' else None}
+    def cote(fiche, designation, quantite):
+        lues = caracteristiques_materiel(fiche)
+        if element == 'onduleur' and lues['puissance_kw'] is None:
+            lues['puissance_kw'] = _parse_kw(designation) or None
+        return {'produit': getattr(fiche, 'pk', None), 'designation': designation, 'quantite': _entier(quantite),
+                **lues}
 
     return {'element': element, 'libelle': LIBELLES[element],
-            'devis': cote(ligne.produit_id, ligne.designation or '', ligne.quantite),
-            'calepinage': cote(produit.pk, produit.nom, nombre)}
+            'devis': cote(ligne.produit, ligne.designation or '', ligne.quantite),
+            'calepinage': cote(produit, produit.nom, nombre)}
 
 
 def phrase_des_articles(articles):

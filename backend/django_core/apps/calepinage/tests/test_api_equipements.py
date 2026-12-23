@@ -321,9 +321,29 @@ class EcartsAvecLeDevisTest(BaseEquipements):
         self.assertEqual(set(reponse.data), set(exemple))
         ecart, = reponse.data['ecarts']
         self.assertEqual(set(ecart), set(exemple['ecarts'][0]))
+        self.assertEqual(set(ecart['devis']), set(exemple['ecarts'][0]['devis']))
         self.assertEqual(ecart['devis']['produit'], self.vendu.pk)
         self.assertEqual(ecart['calepinage']['produit'], self.choisi.pk)
         self.assertNotIn('prix', str(reponse.data))
+
+    def test_chaque_cote_porte_la_marque_la_puissance_et_la_capacite_nominale(self):
+        """Lot 69 — lues sur la fiche : la capacité est la NOMINALE (jamais l'utile) ; ``None`` sans publication."""
+        Produit.objects.filter(pk=self.vendu.pk).update(marque='Marque A')
+        batterie = self._produit(nom='Batterie 5 kWh', type_fiche='batterie', bat_kwh_nominal=Decimal('5.12'),
+                                 bat_kwh_usable=Decimal('4.6'))
+        module = self._produit(nom='Module 710 Wc', type_fiche='module', pmax_wc=710)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={'entree_electrique': {
+            'onduleur_produit': self.choisi.pk, 'nombre_onduleurs': 1,
+            'batterie': {'produit': batterie.pk, 'packs': 2}}})
+        cles = ('marque', 'puissance_kw', 'capacite_kwh')
+        onduleur, pack = self.api.get(self.url).data['ecarts']
+        self.assertEqual([[cote[cle] for cle in cles]
+                          for cote in (onduleur['devis'], onduleur['calepinage'], pack['calepinage'])],
+                         [['Marque A', 8.0, None], [None, 5.0, None], [None, None, 5.12]])
+        self.assertIsNone(pack['devis'])
+        from apps.stock.selectors import caracteristiques_materiel
+
+        self.assertEqual(caracteristiques_materiel(module)['puissance_kw'], 0.71)
 
     def test_r92_12_onduleur_cable_autre_que_celui_du_devis_les_deux_sont_montres(self):
         """R92-12 — rien de désigné à la main : l'onduleur câblé par la simulation reste, et s'il n'est pas celui du

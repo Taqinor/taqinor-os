@@ -286,6 +286,21 @@ def _jeton(ecarts):
     return hashlib.sha256(json.dumps(ecarts, sort_keys=True, default=str).encode('utf-8')).hexdigest()
 
 
+def _avec_caracteristiques(company, ecarts):
+    """Chaque côté des écarts, avec la marque, la puissance et la capacité nominale que sa fiche publie."""
+    from apps.stock.selectors import caracteristiques_materiel
+
+    from .produits_de_page import get_produit_scoped
+
+    def cote(element):
+        if element is None:
+            return None
+        produit = get_produit_scoped(company, element['produit']) if element['produit'] not in (None, '') else None
+        return {**element, **caracteristiques_materiel(produit)}
+
+    return [{**ecart, 'devis': cote(ecart['devis']), 'calepinage': cote(ecart['calepinage'])} for ecart in ecarts]
+
+
 def ecarts_avec_le_devis(calepinage, user):
     """Le document servi (contrat ``calepinage_ecarts_devis.json``). Lecture PURE, sans aucun prix."""
     from .devis import lit_les_devis
@@ -299,7 +314,8 @@ def ecarts_avec_le_devis(calepinage, user):
         return {**servi, 'motif': MOTIF_LECTURE_VENTES}
     ecarts = _ecarts(calepinage, devis)
     noms = ', '.join(ecart['libelle'].lower() for ecart in ecarts)
-    return {**servi, 'ecarts': ecarts, 'devis': {'id': devis.pk, 'reference': devis.reference},
+    return {**servi, 'ecarts': _avec_caracteristiques(calepinage.company, ecarts),
+            'devis': {'id': devis.pk, 'reference': devis.reference},
             'phrase': PHRASE % noms if ecarts else None, 'jeton': _jeton(ecarts)}
 
 
