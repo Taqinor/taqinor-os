@@ -92,7 +92,10 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: leur place (lot 69, obstacles).
 #: 8 (24/12/2026) : le dessin du schéma porte les sections des câbles de la
 #: nomenclature, avec ou sans cheminement tracé.
-VERSION_RENDU = 8
+#: 12 (25/12/2026 ; 9 à 11 sont prises par d'autres branches du lot) : le
+#: rapport d'étude nomme la pompe que le devis vend quand le dimensionnement
+#: est calculé avec une autre (D-ACAL-322).
+VERSION_RENDU = 12
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
@@ -100,6 +103,7 @@ VERSION_RENDU = 8
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
+    12: 'ec17c611edfef3d8be81394d9250110e7c0c177a82f734e0cd485f548e8ec531',
     8: 'e249585cb09b511a0cb07616b497d5e8b48d1bd81ece7487ec8857bef843ef5b',
     7: '060cbac416bc726f9ec07c493db0b7c1bb15142d9cd7fc893b7111b74ca0af7b',
     6: '9a67901a48ef58ac68b288fc37206df71adcbfa72cf6a5834196e116afdf5ad7',
@@ -196,13 +200,18 @@ def _saisies_stockees(calepinage):
 def _pompage(calepinage):
     """Ce que le rapport d'étude imprime d'un POMPAGE : le dernier
     dimensionnement enregistré (``resultat['pompage_dernier']``, sa date
-    comprise : elle est imprimée) et le marché, qui choisit les sections."""
+    comprise : elle est imprimée) et le marché, qui choisit les sections ;
+    D-ACAL-322 — la pompe du devis, seulement quand elle est une AUTRE (elle
+    s'imprime alors : une empreinte sans écart garde sa valeur)."""
+    from .ecart_devis import autre_pompe_au_devis
     from .rapport import est_pompage
 
     resultat = getattr(calepinage, 'resultat', None)
     resultat = resultat if isinstance(resultat, dict) else {}
+    autre = autre_pompe_au_devis(calepinage, resultat)
     return {'marche_pompage': bool(est_pompage(calepinage)),
-            'dernier': resultat.get('pompage_dernier')}
+            'dernier': resultat.get('pompage_dernier'),
+            **({'pompe_du_devis': autre} if autre else {})}
 
 
 def _annexes(calepinage):

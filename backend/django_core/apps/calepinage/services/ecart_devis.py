@@ -270,6 +270,30 @@ def avec_batterie_du_devis(servi, calepinage):
         'geste': geste_pour_la_compter(servi.get('batterie'), calepinage)})
 
 
+def pompe_du_devis(calepinage):
+    """D-ACAL-322 — la pompe que vend le devis agricole courant du lead :
+    ``{produit, designation, pompe_kw}`` ou ``None``. La MÊME lecture que celle de
+    l'atelier (``views.chiffrage_contexte``), bornée société, aucun prix. Même cliquet."""
+    from apps.ventes.selectors_calepinage import cible_du_devis_agricole_du_lead as cible
+
+    lu = cible(getattr(calepinage, 'lead_id', None), getattr(calepinage, 'company', None))
+    return (lu or {}).get('pompe')
+
+
+def autre_pompe_au_devis(calepinage, resultat):
+    """La désignation de la pompe du devis quand le dernier dimensionnement rangé
+    (``pompage_dernier``) est calculé avec une AUTRE, sinon ``''``. Rien n'est lu
+    sans pompe dimensionnée."""
+    dernier = (resultat if isinstance(resultat, dict) else {}).get('pompage_dernier')
+    calculee = (dernier if isinstance(dernier, dict) else {}).get('pompe') or {}
+    if not calculee.get('produit'):
+        return ''
+    vendue = pompe_du_devis(calepinage)
+    if not vendue or vendue['produit'] == calculee['produit']:
+        return ''
+    return str(vendue['designation'] or '')
+
+
 def suivre_le_calepinage(devis, elements):
     """P98-03 — la prochaine mise à jour pose l'article désigné au calepinage
     (``apps.ventes.services.suivre_le_calepinage``), passé par ce module déjà importateur de ventes
