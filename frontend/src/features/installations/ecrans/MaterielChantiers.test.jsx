@@ -323,6 +323,53 @@ describe('MaterielChantiers — ACHT1403 lot 3 : écarts de forme relevés face 
   })
 })
 
+describe('MaterielChantiers — ACHT1403 lot 3, écart 2 : « À charger demain matin » (contrat ACHT1513)', () => {
+  // Clés du contrat de `origin/lane/l5ch3-srv-syntheses` (commit 5a4f14dc61).
+  const SORTIE_SANS_LISTE = { equipe_id: 1, equipe: 'Équipe Hamza', initiale: 'H', chantier: 'Usine Atlas Plast — Mohammedia', lignes: [], installation_id: 105, intervention_id: 301, type_libelle: 'Pose', jour_rang: 4, jour_total: 4 }
+
+  it('une équipe sort demain sans liste préparée : dite, avec sa journée, jamais « Aucun chargement prévu »', async () => {
+    await rendre(reponse((d) => { d.a_charger.equipes = [SORTIE_SANS_LISTE] }))
+    const carte = screen.getByRole('region', { name: 'À charger demain matin' })
+    expect(within(carte).getByText('Équipe Hamza · Usine Atlas Plast — Mohammedia')).toBeTruthy()
+    expect(within(carte).getByText('Pose, jour 4 sur 4 · liste de chargement à préparer')).toBeTruthy()
+    expect(carte.textContent).not.toMatch(/Aucun chargement|Aucune équipe/)
+    // Rien à imprimer tant qu'aucune liste n'est préparée.
+    expect(within(carte).queryByRole('button', { name: /Imprimer/ })).toBeNull()
+  })
+
+  it('journée non servie (pose datée sans intervention) : la sortie reste dite, sans « jour N sur M » inventé', async () => {
+    await rendre(reponse((d) => { d.a_charger.equipes = [{ ...SORTIE_SANS_LISTE, intervention_id: null, type_libelle: null, jour_rang: null, jour_total: null }] }))
+    const carte = screen.getByRole('region', { name: 'À charger demain matin' })
+    expect(within(carte).getByText('liste de chargement à préparer')).toBeTruthy()
+    expect(carte.textContent).not.toMatch(/jour|null|undefined/)
+  })
+
+  it('deux sorties de la même équipe, une avec liste : chacune sa ligne, l’impression est proposée', async () => {
+    await rendre(reponse((d) => { d.a_charger.equipes = [d.a_charger.equipes[0], { ...SORTIE_SANS_LISTE, chantier: 'Riad Fassi — Fès', installation_id: 101, intervention_id: 302 }] }))
+    const carte = screen.getByRole('region', { name: 'À charger demain matin' })
+    expect(carte.querySelectorAll('.mat-equipe').length).toBe(2)
+    expect(carte.querySelectorAll('.mat-equipe__a-preparer').length).toBe(1)
+    expect(within(carte).getByRole('button', { name: 'Imprimer la liste de chargement' })).toBeTruthy()
+  })
+
+  it('personne ne sort demain (`equipes` vide) : « Aucune équipe ne sort demain. »', async () => {
+    await rendre(reponse((d) => { d.a_charger.equipes = [] }))
+    const carte = screen.getByRole('region', { name: 'À charger demain matin' })
+    expect(within(carte).getByText('Aucune équipe ne sort demain.')).toBeTruthy()
+    expect(within(carte).queryByRole('button', { name: /Imprimer/ })).toBeNull()
+  })
+
+  it('D-CHL5-10 : le lecteur sans droit d’achat voit la même sortie sans liste, et rien d’autre', async () => {
+    mocks.peutAcheter = false
+    const r = structuredClone(reponseContrat('installations', 'chantiers_materiel', 'exemple_technicien'))
+    r.data.a_charger.equipes = [SORTIE_SANS_LISTE]
+    mocks.get.mockResolvedValue(r)
+    render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
+    expect(await screen.findByText('Pose, jour 4 sur 4 · liste de chargement à préparer')).toBeTruthy()
+    expect(screen.queryByText('À commander maintenant')).toBeNull()
+  })
+})
+
 describe('GesteCommander — « Commander les manques » hors de la vue Matériel', () => {
   it('ouvre le même dialogue « Préparer la commande », limité au chantier', async () => {
     mocks.get.mockResolvedValue(reponse())

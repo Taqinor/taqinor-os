@@ -243,17 +243,28 @@ function EnteteMateriel({ date, q, setQ, a, sansRecherche = false }) {
 }
 
 /* « À charger demain matin » : seule partie servie à un lecteur sans droit
-   d'approvisionnement (technicien, commercial : `{date, a_charger}`). */
+   d'approvisionnement (technicien, commercial : `{date, a_charger}`).
+   ACHT1403 écart 2 (lot 3, contrat ACHT1513) : une entrée par équipe et par
+   chantier qui SORT demain, la même lecture que le Planning. Une sortie sans
+   liste préparée (`lignes` vide) est dite « liste de chargement à préparer »,
+   avec ce que le serveur sert de la journée (« Pose, jour 4 sur 4 ») ; rien
+   n'est déduit ici. `equipes` vide = personne ne sort demain. */
+const sortie = (e) => [e.type_libelle, Number.isInteger(e.jour_rang) && Number.isInteger(e.jour_total) ? `jour ${e.jour_rang} sur ${e.jour_total}` : null].filter(Boolean).join(', ')
 function SectionCharger({ a_charger }) {
   if (!a_charger) return null
+  const equipes = a_charger.equipes ?? []
+  const aImprimer = equipes.some((e) => e.lignes?.length > 0)
   return (
     <section className="mat-carte mat-charger" aria-label="À charger demain matin">
       <div className="mat-titre"><h2>À charger demain matin</h2><span>{jour(a_charger.jour, { weekday: 'short', day: 'numeric' })}</span></div>
-      {a_charger.equipes.length === 0 ? <p className="mat-vide">Aucun chargement prévu.</p> : a_charger.equipes.map((e) => (
-        <div key={`${e.equipe_id}-${e.chantier}`} className="mat-equipe"><span className="mat-initiale" aria-hidden="true">{e.initiale}</span>
-          <div><strong>{e.equipe} · {e.chantier}</strong><span>{e.lignes.map((l, i) => <span key={l.designation}>{i > 0 && ' · '}<b>{l.quantite}</b>{unite(l)} {de(l)}{minus(mesure(l).designation)}</span>)}</span></div></div>
+      {equipes.length === 0 ? <p className="mat-vide">Aucune équipe ne sort demain.</p> : equipes.map((e) => (
+        <div key={`${e.equipe_id}-${e.intervention_id ?? e.installation_id ?? e.chantier}`} className="mat-equipe"><span className="mat-initiale" aria-hidden="true">{e.initiale}</span>
+          <div><strong>{e.equipe} · {e.chantier}</strong>
+            {e.lignes?.length > 0
+              ? <span>{e.lignes.map((l, i) => <span key={l.designation}>{i > 0 && ' · '}<b>{l.quantite}</b>{unite(l)} {de(l)}{minus(mesure(l).designation)}</span>)}</span>
+              : <span className="mat-equipe__a-preparer">{[sortie(e), 'liste de chargement à préparer'].filter(Boolean).join(' · ')}</span>}</div></div>
       ))}
-      {a_charger.equipes.length > 0 && <button type="button" className="mat-geste mat-geste--large" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Imprimer la liste de chargement</button>}
+      {aImprimer && <button type="button" className="mat-geste mat-geste--large" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Imprimer la liste de chargement</button>}
     </section>
   )
 }

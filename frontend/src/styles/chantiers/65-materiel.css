@@ -265,6 +265,8 @@
 .chantiers-v2 .mat-equipe > div { flex: 1; min-width: 0; }
 .chantiers-v2 .mat-equipe strong { display: block; font-weight: 600; }
 .chantiers-v2 .mat-equipe > div > span { display: block; margin-top: 2px; font-size: 13px; color: var(--ch-texte-2); }
+/* ACHT1403 écart 2 (lot 3) : une sortie sans liste préparée se lit comme un reste à faire. */
+.chantiers-v2 .mat-equipe > div > .mat-equipe__a-preparer { color: var(--ch-or-texte); font-weight: 600; }
 .chantiers-v2 .mat-equipe b { color: var(--ch-texte-1); font-family: var(--ch-police-titre); }
 .chantiers-v2 .mat-initiale { flex: none; width: 34px; height: 34px; border-radius: 17px; background: var(--ch-navy); color: var(--ch-or); display: flex; align-items: center; justify-content: center; font: 700 13px var(--ch-police-titre); }
 .mat-bilan { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
