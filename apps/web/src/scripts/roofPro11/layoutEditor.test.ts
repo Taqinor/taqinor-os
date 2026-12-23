@@ -1532,3 +1532,51 @@ describe('ACAL549 — un réglage de pose saisi seul change le document enregist
     expect(JSON.parse(docRouvert())).toEqual(enregistre);
   });
 });
+
+// P100-02 — après un retrait, le panneau latéral (compte, kWc, plan) et la barre de sélection suivent le dessin.
+describe('P100-02 — « Retirer la sélection » met à jour les comptes affichés', () => {
+  function monter(mode: 'lattice' | 'free') {
+    document.body.innerHTML = '';
+    const { map } = makeMap();
+    const six = [0, -3, -6, -9, -12, -15].map((cx) => ({ cx, cy: 0 }));
+    const plan = makePlan(40);
+    (plan.grid as unknown as { panels: unknown[] }).panels = six.map((p) => ({ ...p }));
+    const ctx = makeFreeCtx(plan, []);
+    Object.assign(ctx, { freeMode: false, freeState: null, layoutOptimalCount: 6 });
+    let barre: { rafraichir: () => void } | undefined;
+    const editor = createLayoutEditor(ctx, { ...makeDeps(map), onSelectionChange: () => barre?.rafraichir() });
+    const hote = document.createElement('div');
+    document.body.appendChild(hote);
+    barre = creerBarreSelection({ hote: () => hote, editeur: editor, setStatus: () => {}, photographier: () => ctx.pushWorkshopHistory?.() });
+    expect(editor.hydrateLayout(six, [-7.6, 33.5], mode)).toBe(true);
+    const lu = (id: string) => document.getElementById(`rp9-layout-${id}`)?.textContent ?? '';
+    const barreVisible = () => (hote.querySelector('#rp9-barre-selection') as HTMLElement).style.display;
+    const clic = (txt: string) => [...hote.querySelectorAll('button')].find((b) => b.textContent === txt)!.click();
+    return { editor, lu, barreVisible, clic };
+  }
+
+  it.each(['lattice', 'free'] as const)('%s : bouton de la barre, puis Annuler et Rétablir', (mode) => {
+    const { editor, lu, barreVisible, clic } = monter(mode);
+    const kwcDeSix = lu('kwc');
+    expect(lu('count')).toBe('6');
+    editor.setSelection([4, 5]);
+    clic('Retirer la sélection');
+    expect(lu('count')).toBe('4');
+    expect(lu('kwc')).not.toBe(kwcDeSix);
+    expect(editor.selection()).toEqual([]);
+    expect(barreVisible()).toBe('none');
+    expect(editor.undo()).toBe(true);
+    expect(lu('count')).toBe('6');
+    expect(lu('kwc')).toBe(kwcDeSix);
+    expect(editor.redo()).toBe(true);
+    expect(lu('count')).toBe('4');
+  });
+
+  it('retrait direct (proposition d’ombrage, un seul panneau) : le compte et le plan suivent', () => {
+    const { editor, lu } = monter('lattice');
+    const libres = Number(lu('free'));
+    expect(editor.removeCells([0])).toBe(1);
+    expect(lu('count')).toBe('5');
+    expect(Number(lu('free'))).toBe(libres + 1);
+  });
+});

@@ -1107,7 +1107,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     recordHistory(); // PV26 + CAL100 — annulable comme n'importe quelle édition
     for (const i of cibles) st.occupied.delete(i);
     ctx.layoutSel = null;
-    renderCustomLayout();
+    renderCustomLayout(); setSelection(selection); renderLayoutPanel(); // P100-02 — comptes, plan et barre suivent le dessin
     return cibles.length;
   }
 
