@@ -253,3 +253,65 @@ def serie_ponderee(lat, lon, plan):
         total = kwh if total is None else [a + b for a, b in zip(total, kwh)]
         annees = annees or list(serie.get('annees') or [])
     return {'kwh_kwc': total, 'annees': annees} if total else None
+
+
+def serie_du_toit(lat, lon, toit):
+    """La série horaire du toit et son ``plan`` : celle des pans dessinés (``toit['plan_dessine']``),
+    sinon celle du plan du toit ; ``None`` sans série."""
+    from apps.parametres.pvgis_profils import serie_horaire_annee_type
+    from apps.ventes.moteur_ci.production import plan_de_production
+    dessin = (toit or {}).get('plan_dessine')
+    plan = dessin or plan_de_production(toit)
+    serie = serie_ponderee(lat, lon, dessin) if dessin else serie_horaire_annee_type(
+        lat, lon, angle_deg=plan['angle_deg'], aspect_deg=plan['aspect_deg'], montage=plan['montage'])
+    return dict(serie, plan=plan) if serie else None
+
+
+def reprendre_au_dessin(devis, toit, production_figee, base_production, etudier):
+    """``(toit de la série, étude refaite | None)`` pour ``etude_ci.etudier_ci``.
+
+    Sans pose simulée (``base_production``), la production se calcule aux pans dessinés : le toit les
+    porte. Une production figée d'un AUTRE dessin se refait (``etudier`` : la même étude sans elle) ;
+    si PVGIS ne rend rien, la production figée reste."""
+    from apps.parametres.pvgis_profils import plan_suppose
+
+    from .regles_calcul import angle_suppose_du_devis
+    if base_production:
+        return toit, None
+    dessin = plan_dessine_ci(devis, toit)
+    if figee_d_un_autre_dessin(devis, production_figee, dessin):
+        with plan_suppose(angle_suppose_du_devis(devis)):
+            refaite = etudier()
+        if refaite.get('production'):
+            return toit, refaite
+    return (dict(toit, plan_dessine=dessin) if dessin else toit), None
+
+
+def production_calculee(lecture, *, site, toit, toit_serie, base):
+    """``(production, hypothèses, alertes)`` d'une étude C&I dont la production n'est pas figée."""
+    from apps.ventes.moteur_ci.production import MESSAGE_ORIENTATION, bloc_production_ci, plan_de_production
+    from apps.ventes.quote_engine.pricing import PRODUCTION_DERATE
+
+    from .etude_ci import _alerte, _aujourdhui, _point_du_site
+    productibles, formes, source, serie = (tuple(lecture) + (None,))[:4]  # 3 = avant AMOT99
+    # Critique Fable (vague 2) : le point RÉELLEMENT appelé (GPS ou ville au gazetier), pour une
+    # étude reproductible.
+    lat, lon = _point_du_site(site)[:2]
+    production, hypotheses, alertes = bloc_production_ci(
+        productible_mensuel=productibles, formes_saison=formes, derate=PRODUCTION_DERATE,
+        coordonnees_figees={'lat': lat, 'lon': lon, 'date_appel': _aujourdhui().isoformat()},
+        # R1 (P4) — le plan du toit, série OU repli (pose estimée comprise).
+        source=source, toit=toit, serie=None if base else serie,
+        # ACAL1195 (D-ACAL-44) — la pose réelle passe devant PVGIS (12 valeurs, sans derate).
+        calepinage=base and {'id': base['source'], 'kwh_kwc_mensuel': base['kwh_kwc_mensuel']},
+        plan=(serie or {}).get('plan') or plan_de_production(toit_serie))
+    code = 'orientation_non_prise_en_compte'
+    if toit_serie.get('plan_dessine') and serie is None and not any(a['code'] == code for a in alertes):
+        # La série des pans dessinés manque : le repli plein sud reste, et c'est dit.
+        alertes = list(alertes) + [_alerte(code, 'toit', MESSAGE_ORIENTATION)]
+    return production, hypotheses, alertes
+
+
+def toit_rasant(toit, production):
+    """Le toit lu par la pose rasante : l'inclinaison dessinée sert, pas de seconde série."""
+    return dict(toit, pente_deg=production.get('inclinaison_deg')) if production_dessinee(production) else toit

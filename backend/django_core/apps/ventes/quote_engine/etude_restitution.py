@@ -138,6 +138,17 @@ def _source_meteo(etude):
     return libelle("res_src_fichier" if fichier else "res_src_pvgis", "fr")
 
 
+def _phrase_production(source, net_kwc):
+    """L'hypothèse de production, dite selon sa source (``net_kwc`` : déjà mis en forme ; ``roi['productible_source']``)."""
+    from .pricing import SYSTEM_LOSS_TOTAL as _LOSS
+    tete = f"Production estimée : ≈ {net_kwc} kWh par kWc et par an, "
+    if source == "calepinage_enregistre":  # ACAL973
+        return tete + "calepinage enregistré (pertes et ombrage de la pose réelle inclus)."
+    if source == "pose_dessinee":  # D-ACAL-325 — plan de la pose dessinée, sans simulation à jour
+        return tete + "selon la pente et l'orientation des panneaux dessinés, pertes déduites."
+    return tete + f"pertes système de {int(round(_LOSS * 100))} % déduites."
+
+
 def restituer_etude(*, _client_city, _co_productible, _corrige, _utility,
                     _bareme_horaire=False,
                     etude, puissance_kwc, roi, savings_model,
@@ -349,23 +360,7 @@ def restituer_etude(*, _client_city, _co_productible, _corrige, _utility,
         # moteur en retranchait 14 % de plus, soit 26 % cumulés).
         # QJR18 — la valeur vient de ``_prod_net_kwc`` (production rendue ÷
         # puissance rendue), plus d'un second derate appliqué au productible.
-        from .pricing import SYSTEM_LOSS_TOTAL as _LOSS
-        if roi.get("productible_source") == "calepinage_enregistre":  # ACAL973
-            hypotheses.append(
-                f"Production estimée : ≈ {_fr_int(_prod_net_kwc)} kWh par kWc "
-                "et par an, calepinage enregistré (pertes et ombrage de la "
-                "pose réelle inclus).")
-        elif roi.get("productible_source") == "pose_dessinee":
-            # D-ACAL-325 — plan de la pose dessinée, sans simulation à jour.
-            hypotheses.append(
-                f"Production estimée : ≈ {_fr_int(_prod_net_kwc)} kWh par kWc "
-                "et par an, selon la pente et l'orientation des panneaux "
-                "dessinés, pertes déduites.")
-        else:
-            hypotheses.append(
-                f"Production estimée : ≈ {_fr_int(_prod_net_kwc)} "
-                f"kWh par kWc et par an, pertes système de "
-                f"{int(round(_LOSS * 100))} % déduites.")
+        hypotheses.append(_phrase_production(roi.get("productible_source"), _fr_int(_prod_net_kwc)))
     # Q6 — le productible PVGIS de la ville du client, prêt à imprimer, ou None.
     # Deux conditions STRICTES : la ville doit être dans la table PVGIS (le
     # calcul, lui, retombe silencieusement sur Casablanca — pas l'affichage),
@@ -390,8 +385,7 @@ def restituer_etude(*, _client_city, _co_productible, _corrige, _utility,
         _ref = _ville_ref(_client_city)
         # D-ACAL-325 — la valeur de la pose dessinée n'est pas la donnée PVGIS
         # de la ville (plein sud) : la phrase s'omet.
-        _pose_dessinee = roi.get("productible_source") == "pose_dessinee"
-        if _ref and not _force_societe and not _pose_dessinee:
+        if _ref and not _force_societe and roi.get("productible_source") != "pose_dessinee":
             # QJR18 — MÊME valeur nette que la ligne d'hypothèse ci-dessus :
             # deux phrases du même document ne peuvent pas annoncer deux
             # productibles différents pour la même installation.

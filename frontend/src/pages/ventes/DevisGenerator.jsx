@@ -1635,9 +1635,8 @@ export default function DevisGenerator({
     marquerEnregistre, recommended, consoAnnuelleReelle,
     facturesSaisies, selectedLead, marcheCi, ctxProfilCi,
     consoCiConnue, aujourdhuiIso, ecoAvecCalendrier,
-    setEditDevis, setReserveEnregistrement,
+    setEditDevis, setReserveEnregistrement, atelier: embedded ? null : arriveeAtelier(searchParams),
     setErreursChamps, baremeSociete, embedded, onEnregistre, kpiTotal, provenanceMois, fHiver, fEte,
-    atelier: embedded ? null : arriveeAtelier(searchParams),
   })
 
   // EDC5 (fondateur 09/10/2026 — « revient d'un coup au devis ») — clavier
