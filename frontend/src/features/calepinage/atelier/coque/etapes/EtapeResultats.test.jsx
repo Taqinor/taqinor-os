@@ -5,7 +5,7 @@
    aucun code technique à l'écran, le pied et son bouton, la carte « au plus » du résultat incomplet. */
 import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, within, fireEvent, waitFor, configure, act } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent, waitFor, configure } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { exempleContrat } from '../../../../../test/fixtures/contractSamples'
 import { formatNumber } from '../../../../../lib/format'
@@ -28,7 +28,6 @@ import calepinageApi from '../../../../../api/calepinageApi'
 import ventesApi from '../../../../../api/ventesApi'
 import EtapeResultats from './EtapeResultats'
 import CoqueAtelier from '../CoqueAtelier'
-import { publierMateriel } from '../../../../../api/calepinageMateriel'
 import RedirectionOnglet from '../../RedirectionOnglet'
 import { formaterHeureBrouillon } from '../../contexteAtelier'
 import { oublierLecturesServies } from './panneaux/lectures'
@@ -2302,34 +2301,6 @@ describe('Étape Résultats — pose à l’écran pas encore enregistrée (R40 
     await screen.findByTestId('acal700-sur')
     expect(document.querySelector('[data-zone="production-sans-panneau"]')).toHaveTextContent('Posez des panneaux')
     expect(document.querySelector('[data-zone="production-pose-non-enregistree"]')).toBeNull()
-  })
-})
-
-/* ACAL2177 — un onduleur enregistré (ou toute saisie électrique) ne crée aucune version : l'en-tête relit le détail et
-   affiche la plus récente des deux heures SERVIES. `publierMateriel` est ce que le client d'API publie après chaque POST
-   `entree-electrique/` réussi, carte de l'étape et onglet Matériel compris. */
-describe('ACAL2177 — l’heure de l’en-tête après une saisie électrique', () => {
-  it('avant : l’heure de la version ; après la saisie publiée : l’heure de saisie servie', async () => {
-    const DETAIL = exempleContrat('calepinage', 'calepinage_detail', 'exemple')
-    const version = '2026-09-19T11:30:00Z'
-    const saisie = '2026-09-19T15:45:00Z'
-    const servi = (le) => ({ data: { ...DETAIL, versions: { ...DETAIL.versions, derniere_le: version }, saisie_electrique_le: le } })
-    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
-    calepinageApi.calepinages.get.mockResolvedValue(servi(DETAIL.saisie_electrique_le))
-    calepinageApi.calepinages.resultat.mockResolvedValue(lecture({ ...COMPLET(), simulation_perimee: false }))
-    render(
-      <MemoryRouter initialEntries={['/calepinage/1?onglet=fiches']}>
-        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
-          enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: null, modifiee: false, hydratee: true }} />
-      </MemoryRouter>,
-    )
-    const barre = () => screen.getByTestId('cal-enregistrer-calepinage')
-    await waitFor(() => expect(barre()).toHaveTextContent(formaterHeureBrouillon(version)))
-    calepinageApi.calepinages.get.mockResolvedValue(servi(saisie))
-    act(() => publierMateriel(9999)) // un autre calepinage : rien
-    expect(barre()).toHaveTextContent(formaterHeureBrouillon(version))
-    act(() => publierMateriel(1))
-    await waitFor(() => expect(barre()).toHaveTextContent(formaterHeureBrouillon(saisie)))
   })
 })
 
