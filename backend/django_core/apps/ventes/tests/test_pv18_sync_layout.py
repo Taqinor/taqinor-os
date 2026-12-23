@@ -406,6 +406,75 @@ class TestSyncLayout(TestCase):
         self.assertFalse(
             devis.lignes.filter(designation__icontains='Batterie').exists())
 
+    def _support(self, devis, ordre=4):
+        """Un accessoire que seul son nom dit « batterie » : ni rôle, ni fiche, ni catégorie, ni capacité."""
+        support = Produit.objects.create(
+            company=self.company, nom='Support batterie au sol', sku=f'PV18-SUP-{devis.pk}',
+            prix_vente=Decimal('800'), prix_achat=Decimal('500'), quantite_stock=100)
+        return devis.lignes.create(
+            produit=support, designation='Support batterie au sol',
+            quantite=Decimal('1'), prix_unitaire=Decimal('800'), ordre=ordre)
+
+    def test_le_support_reste_quand_la_batterie_part(self):
+        """Une batterie ET son support : « sans batterie » retire la batterie, jamais la ligne du support."""
+        devis = self._devis(panneaux=12)
+        devis.lignes.create(
+            produit=self.batterie, designation='Batterie Dyness 5 kWh',
+            quantite=Decimal('1'), prix_unitaire=Decimal('17000'), ordre=3)
+        support = self._support(devis)
+        resp = self._post(devis, layout(panels=12, scenario='reseau'))
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertFalse(resp.data['batterie'])
+        self.assertFalse(devis.lignes.filter(produit=self.batterie).exists())
+        self.assertTrue(devis.lignes.filter(pk=support.pk, quantite=1, prix_unitaire=800).exists())
+
+    def test_un_support_seul_n_est_pas_une_batterie(self):
+        """Un support SEUL : « sans batterie » le garde et le devis se dit « réseau » ; « avec batterie » pose une
+        vraie batterie (jamais un second support), une seule fois."""
+        devis = self._devis(panneaux=12)
+        support = self._support(devis)
+        for panneaux in (12, 14):  # la seconde relit un devis déjà mis à jour
+            resp = self._post(devis, layout(panels=panneaux, scenario='reseau'))
+            self.assertEqual(resp.status_code, 200, resp.content)
+            self.assertEqual((resp.data['batterie'], resp.data['scenario']), (False, 'reseau'))
+            self.assertTrue(devis.lignes.filter(pk=support.pk).exists())
+        for panneaux in (14, 16):
+            resp = self._post(devis, layout(panels=panneaux, scenario='avec_batterie'))
+            self.assertEqual(resp.status_code, 200, resp.content)
+            self.assertTrue(resp.data['batterie'])
+            self.assertEqual(sorted(devis.lignes.filter(designation__icontains='batterie')
+                                    .values_list('designation', flat=True)),
+                             ['Batterie Dyness 5 kWh', 'Support batterie au sol'])
+
+    def test_un_support_seul_laisse_le_lead_avec_recevoir_sa_batterie(self):
+        """``_a_une_batterie`` — brouillon au support seul, lead « avec », dessin inchangé : la batterie demandée
+        est rendue ; lead « sans » : rien n'est retiré."""
+        for souhait, attendue in (('avec', True), ('sans', False)):
+            corps = layout(panels=12)
+            with self.subTest(souhait=souhait):
+                devis = self._au_lead(self._devis(panneaux=12, hash_layout=layout_hash(corps)), souhait)
+                support = self._support(devis)
+                resp = self._post(devis, corps)
+                self.assertEqual(resp.status_code, 200, resp.content)
+                self.assertEqual(resp.data['batterie'], attendue)
+                self.assertEqual(devis.lignes.filter(produit=self.batterie).exists(), attendue)
+                self.assertTrue(devis.lignes.filter(pk=support.pk).exists())
+
+    def test_une_batterie_au_nom_muet_n_est_pas_posee_deux_fois(self):
+        """Une batterie choisie à la composition que seul son nom dit « batterie » : la mise à jour « avec » ne la
+        repose pas à côté d'elle-même."""
+        muette = Produit.objects.create(
+            company=self.company, nom='Pack lithium batterie', sku='PV18-MUETTE',
+            prix_vente=Decimal('9000'), prix_achat=Decimal('5000'), quantite_stock=10)
+        devis = self._devis(panneaux=12, etude={'composition_imposee': {'produits': {
+            'batterie': muette.pk, 'batterie_nombre': 1}}})
+        devis.lignes.create(produit=muette, designation=muette.nom, quantite=Decimal('1'),
+                            prix_unitaire=Decimal('9000'), ordre=3)
+        for panneaux in (12, 14):
+            resp = self._post(devis, layout(panels=panneaux, scenario='avec_batterie'))
+            self.assertEqual(resp.status_code, 200, resp.content)
+            self.assertEqual(devis.lignes.filter(produit=muette).count(), 1)
+
     def test_batterie_negociee_conservee_avec_avertissement(self):
         """QJR556 — une batterie ``prix_manuel`` SOUS le catalogue n'est
         jamais supprimée en silence par un layout « reseau » : elle reste, un

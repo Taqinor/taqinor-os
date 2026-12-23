@@ -110,6 +110,15 @@ def batterie_par_son_seul_nom(ligne):
         or getattr(produit.categorie, 'type_equipement', None) == 'batterie')
 
 
+def article_est_batterie(produit):
+    """Un article du catalogue que la mise à jour peut poser comme batterie : pas un accessoire que seul son nom y
+    range (:func:`batterie_par_son_seul_nom`), qu'elle ne reconnaîtrait plus ensuite sur le devis."""
+    from types import SimpleNamespace
+
+    return not batterie_par_son_seul_nom(
+        SimpleNamespace(designation=produit.nom, produit_id=produit.pk, produit=produit))
+
+
 def est_batterie_a_comparer(ligne):
     """La ligne porte LA batterie du choix par article : sa classe (rôle rangé, puis nom), sauf un accessoire que
     seul son nom y range ; une ligne que ni rôle ni nom ne classent (« Pack 10 kWh ») l'est quand sa FICHE le dit."""

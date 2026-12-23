@@ -902,10 +902,10 @@ def _reprendre_le_catalogue(verrou, onduleurs, precedent, veut_batterie, layout,
 
 
 def _a_une_batterie(verrou):
-    from apps.ventes.domain.catalogue import _is_battery
-    from apps.ventes.domain.lignes import _classe_ligne, _lignes_produit
+    from apps.ventes.domain.choix_article import est_batterie_a_comparer
+    from apps.ventes.domain.lignes import _lignes_produit
 
-    return any(_classe_ligne(li, _is_battery) for li in _lignes_produit(verrou))
+    return any(est_batterie_a_comparer(li) for li in _lignes_produit(verrou))
 
 
 def brouillon_premier(devis):
@@ -1008,11 +1008,12 @@ def option_batterie_gardee(verrou, intention, lignes, veut_batterie, avertisseme
     designe = (marqueur_stocke(verrou) or {}).get('onduleur')
     if not designe:
         return veut_batterie
-    from apps.ventes.domain.catalogue import _is_battery, _is_hybrid_inverter
+    from apps.ventes.domain.catalogue import _is_hybrid_inverter
+    from apps.ventes.domain.choix_article import est_batterie_a_comparer
     from apps.ventes.domain.lignes import _classe_ligne
 
     hybride = next((li for li in lignes if li.produit_id == designe and _classe_ligne(li, _is_hybrid_inverter)), None)
-    if hybride is None or not any(_classe_ligne(li, _is_battery) for li in lignes):
+    if hybride is None or not any(est_batterie_a_comparer(li) for li in lignes):
         return veut_batterie
     avertissements.append(MSG_RESYNC_OPTION_GARDEE % (hybride.designation or ''))
     return True

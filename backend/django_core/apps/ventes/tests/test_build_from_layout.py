@@ -709,6 +709,7 @@ class OnduleurDesigneDecisionSansBase(SimpleTestCase):
 
         hybride = SimpleNamespace(produit_id=5, produit=None, designation='Onduleur hybride Deye 5kW Monophasé')
         batterie = SimpleNamespace(produit_id=6, produit=None, designation='Batterie Dyness 5 kWh')
+        support = SimpleNamespace(produit_id=None, produit=None, designation='Support batterie au sol')
         calepinage = SimpleNamespace(cible=SimpleNamespace(source=SOURCE_DESIGNATIONS))
         hors = SimpleNamespace(cible=None)
         marque = {CLE_DESIGNATIONS: {'onduleur': 5, 'batterie': None}}
@@ -723,6 +724,8 @@ class OnduleurDesigneDecisionSansBase(SimpleTestCase):
                 ('envoye', {CLE_DESIGNATIONS: {}}, calepinage, [hybride, batterie], False, (False, [])),
                 ('envoye', marque, calepinage, [SimpleNamespace(**dict(vars(hybride), produit_id=9)), batterie],
                  False, (False, [])),
+                ('envoye', marque, calepinage, [hybride, support], False, (False, [])),
+                ('envoye', marque, calepinage, [hybride, support, batterie], False, (True, [phrase])),
                 ('envoye', marque, calepinage, [hybride], False, (False, []))):
             with self.subTest(statut=statut, layout=layout, lignes=len(lignes), veut=veut):
                 avertissements = []

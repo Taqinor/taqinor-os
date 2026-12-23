@@ -509,7 +509,7 @@ def _batterie_compatible(batterie, plage):
     return v_min <= tension <= v_max
 
 
-def _pick_batterie(company, *, onduleur=None, gamme=None):
+def _pick_batterie(company, *, onduleur=None, gamme=None, accepte=None):
     """La batterie du catalogue COMPATIBLE avec l'onduleur de la composition.
 
     Même sélection que ``_pick_product`` (produits tarifés de la société et
@@ -517,12 +517,15 @@ def _pick_batterie(company, *, onduleur=None, gamme=None):
     mais avec le garde data-driven ci-dessus au lieu du prédicat par mot-clé.
     ``onduleur=None`` (composition qui n'en a pas encore) ⇒ repli mot-clé, donc
     comportement historique intact. ``gamme`` (PVMRQ) est le libellé de gamme
-    du devis appelant, transmis tel quel à ``_pick_product``.
+    du devis appelant, transmis tel quel à ``_pick_product``. ``accepte`` :
+    un prédicat de plus sur le produit (la mise à jour du devis écarte un
+    accessoire nommé « … batterie »).
     """
     plage = _plage_batterie_de_l_onduleur(onduleur)
     return _pick_product(
         company, _is_battery, role='batterie', gamme=gamme,
-        produit_predicate=lambda p: _batterie_compatible(p, plage))
+        produit_predicate=lambda p: (_batterie_compatible(p, plage)
+                                     and (accepte is None or accepte(p))))
 
 
 # ── PVOND — VERROU DE COMPLÉTUDE, la moitié BACKEND ─────────────────────────

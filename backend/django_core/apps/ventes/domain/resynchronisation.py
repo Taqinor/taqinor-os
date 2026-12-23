@@ -621,8 +621,7 @@ def reconcilier(devis, intention):
         lignes = _lignes_produit(verrou)
         lignes_panneau = [li for li in lignes
                           if _classe_ligne(li, _is_panel)]
-        lignes_batterie = [li for li in lignes
-                           if _classe_ligne(li, _is_battery)]
+        lignes_batterie = [li for li in lignes if est_batterie_a_comparer(li)]  # jamais un « Support batterie »
         a_batterie = bool(lignes_batterie)
 
         # ── L-2OPT — LES DEUX VUES DU CHAMP PV ─────────────────────────────
@@ -1028,10 +1027,12 @@ def reconcilier(devis, intention):
             # (jamais le choix catalogue) ; plus tarifée : rien n'est posé.
             batterie, nombre_impose, imposee_manquante = batterie_de_resynchro(
                 verrou, _pick_batterie(
-                    verrou.company, onduleur=_hybride_du_devis, gamme=gamme),
+                    verrou.company, onduleur=_hybride_du_devis, gamme=gamme, accepte=article_est_batterie),
                 avertissements)
             if batterie is None and not imposee_manquante:
                 _avertir_sans_batterie(avertissements, _hybride_du_devis)
+            elif batterie is not None and any(li.produit_id == batterie.pk for li in lignes):
+                a_batterie = True  # déjà au devis, sous un nom que rien d'autre ne dit « batterie »
             elif batterie is not None:
                 creer_ligne(
                     verrou, produit=batterie, designation=batterie.nom,
@@ -1914,7 +1915,6 @@ from apps.ventes.domain.catalogue import (  # noqa: E402 — fin de module (anti
     STRUCTURES_PAR_PANNEAU,
     _arrondi_js,
     _est_au_metre,
-    _is_battery,
     _is_cable_dc,
     _is_cable_terre,
     _is_hybrid_inverter,
@@ -1926,6 +1926,10 @@ from apps.ventes.domain.catalogue import (  # noqa: E402 — fin de module (anti
     _pick_product,
     _plage_batterie_de_l_onduleur,
     metre_cable_terre,
+)
+from apps.ventes.domain.choix_article import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
+    article_est_batterie,
+    est_batterie_a_comparer,
 )
 from apps.ventes.domain.composition import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     VARIANTE_AVEC,
