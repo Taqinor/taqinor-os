@@ -2179,7 +2179,7 @@ describe('ACAL1916 — choisir un pan ne marque pas le document modifié', () =>
     const a = pan();
     expect(selectionSansChangement(a as never, vif(a), { count: 4, panels: [{ cx: 9, cy: 2 }] } as never)).toBe(false);
     expect(selectionSansChangement(a as never, { ...vif(a), pitchDeg: 22 }, a.geometrieEnregistree as never)).toBe(false);
-    expect(selectionSansChangement(a as never, { ...vif(a), neededPanels: 5 }, a.geometrieEnregistree as never)).toBe(false);
+    expect(selectionSansChangement(a as never, { ...vif(a), neededPanels: 5, neededAuto: false }, a.geometrieEnregistree as never)).toBe(false);
   });
   it('un pan sans pose enregistrée n’est jamais « inchangé »', () => {
     const a = { ...pan(), geometrieEnregistree: undefined };

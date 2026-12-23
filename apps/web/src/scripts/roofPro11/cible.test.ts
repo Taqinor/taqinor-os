@@ -1,7 +1,8 @@
 // ACAL99 — la cible VENDUE à la réouverture : jamais au-dessus de la conception enregistrée,
 // jamais le total du site au seul pan actif. PURE (aucun DOM, aucune carte).
 import { describe, expect, it } from 'vitest';
-import { besoinAutoRelu, repartirCibleVendue, neededAutoApresConservation, type PanCible } from './cible';
+import { billToAnnualKwh, neededPanelsForTarget } from '../../lib/estimatorBrainV2';
+import { besoinAutoRelu, repartirCibleVendue, appliquerObjectifsConserves, type PanCible } from './cible';
 import { hydrateFromDevis } from './prefill';
 import { cibleDepuisCarte, phraseCible } from './cibleProduction';
 
@@ -41,25 +42,30 @@ describe('ACAL99 — repartirCibleVendue', () => {
 });
 
 describe('ERR-ACAL351 — neededAuto intact sans geste', () => {
-  it('pan auto dont l’objectif conservé est son besoin relu : reste auto', () => {
-    expect(neededAutoApresConservation({ neededPanels: 8, neededAuto: true }, 8)).toBe(true);
-  });
-  it('objectif différent ou pan déjà figé : figé', () => {
-    expect(neededAutoApresConservation({ neededPanels: 8, neededAuto: true }, 6)).toBe(false);
-    expect(neededAutoApresConservation({ neededPanels: 8, neededAuto: false }, 8)).toBe(false);
+  it('le mode du pan ne change jamais à la réouverture : automatique reste automatique, choisi à la main reste à la main', () => {
+    const zones = [{ id: 'a', neededPanels: 0, neededAuto: true }, { id: 'b', neededPanels: 8, neededAuto: false }, { id: 'c', neededPanels: 0, neededAuto: true }];
+    appliquerObjectifsConserves(zones, { a: 6, b: 8 });
+    expect(zones).toEqual([{ id: 'a', neededPanels: 6, neededAuto: true }, { id: 'b', neededPanels: 8, neededAuto: false }, { id: 'c', neededPanels: 0, neededAuto: true }]);
   });
 });
 
 describe('ACAL367 — besoinAutoRelu', () => {
-  const doc = { zones: [{ id: 'z1', neededPanels: 23 }, { id: 'z2', neededPanels: 0 }] };
-  it('sans facture saisie : le besoin enregistré du pan', () => {
+  const doc = { zones: [{ id: 'z1', neededPanels: 17, geometry: { count: 23 } }, { id: 'z2', neededPanels: 17 }] };
+  it('sans facture saisie : le nombre dessiné de la pose enregistrée, jamais le nombre mémorisé (ACAL2167)', () => {
     expect(besoinAutoRelu(doc, 'z1', 0)).toBe(23);
   });
-  it('facture saisie, aucun document, pan inconnu ou besoin nul : aucun besoin à tenir', () => {
+  it('facture saisie, aucun document, pan inconnu ou sans pose : aucun besoin à tenir', () => {
     expect(besoinAutoRelu(doc, 'z1', 3000)).toBe(0);
     expect(besoinAutoRelu(null, 'z1', 0)).toBe(0);
     expect(besoinAutoRelu(doc, 'absent', 0)).toBe(0);
     expect(besoinAutoRelu(doc, 'z2', 0)).toBe(0);
+  });
+  it('pan automatique enregistré sans pose : recalculé depuis la consommation du document, jamais le nombre mémorisé', () => {
+    const vertices = [[-7.6, 33.59], [-7.59, 33.59], [-7.59, 33.6]];
+    const sansPose = { billKwh: billToAnnualKwh(1500), zones: [{ id: 'z1', neededAuto: true, neededPanels: 17, vertices }] };
+    expect(besoinAutoRelu(sansPose, 'z1', 0)).toBe(neededPanelsForTarget(billToAnnualKwh(1500), (33.59 + 33.59 + 33.6) / 3)); // comme la facture retapée
+    expect(besoinAutoRelu(sansPose, 'z1', 3000)).toBe(0); // une facture saisie reprend la main
+    expect(besoinAutoRelu({ ...sansPose, billKwh: null }, 'z1', 0)).toBe(0);
   });
 });
 

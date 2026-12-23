@@ -11,6 +11,8 @@ from __future__ import annotations
 import hashlib
 import json
 
+from .valeurs import nombre
+
 GARDER_DEVIS = 'devis'
 GARDER_CALEPINAGE = 'calepinage'
 
@@ -52,12 +54,10 @@ class ArbitrageRefuse(ValueError):
         self.champ = champ
 
 
-def _nombre(valeur):
+def _compte_lisible(valeur):
     """Un compte lisible : entier quand il l'est, ``None`` quand il n'est pas établi."""
-    if valeur is None:
-        return None
-    lu = float(valeur)
-    return int(lu) if lu.is_integer() else lu
+    lu = nombre(valeur)
+    return int(lu) if lu is not None and lu.is_integer() else lu
 
 
 def _meme_nom(gauche, droite):
@@ -89,13 +89,13 @@ def _cote_devis(lignes):
     noms = list(dict.fromkeys(ligne.get('designation') or '' for ligne in lignes))
     return {'produit': next(iter(produits)) if len(produits) == 1 else None,
             'designation': ' + '.join(nom for nom in noms if nom),
-            'quantite': _nombre(sum(ligne.get('quantite') or 0 for ligne in lignes))}
+            'quantite': _compte_lisible(sum(ligne.get('quantite') or 0 for ligne in lignes))}
 
 
 def _ecart(element, lignes, retenu):
     """L'écart d'UN élément (``{devis, calepinage}``), ``None`` quand une option du devis concorde."""
     calepinage = {'produit': retenu.get('produit'), 'designation': retenu.get('designation') or '',
-                  'quantite': _nombre(retenu.get('quantite'))}
+                  'quantite': _compte_lisible(retenu.get('quantite'))}
     portees = _portees(lignes)
     concordantes = [option for option in portees if any(_porte(ligne, retenu) for ligne in option)]
     if not concordantes:

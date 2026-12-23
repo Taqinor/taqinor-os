@@ -42,7 +42,9 @@ test('la saisie n’est JAMAIS rejetée ni arrondie (garde du générateur, port
   // 1ee2d72025 — saisie en texte (`ChampDecimal`, virgule ou point) : ni pas, ni rejet du navigateur, ni arrondi.
   assert.match(tab, /<ChampDecimal\s*\n\s*id="lw-devis-kwc"/)
   const decimal = read('ChampDecimal.jsx')
-  assert.match(decimal, /type="text" inputMode="decimal"/)
+  assert.match(decimal, /type="text" inputMode=\{entier \? 'numeric' : 'decimal'\}/)
+  // La cible kWc est une grandeur décimale : jamais le mode « compte entier ».
+  assert.doesNotMatch(champ, /\bentier\b/)
   assert.doesNotMatch(decimal, /Math\.(round|floor|ceil)|toFixed|parseInt|step="(?!any")/)
   assert.doesNotMatch(champ, /step="0\.\d+"/)
   // Aucun `required`/`pattern` : le champ est FACULTATIF, vide = comportement
@@ -60,8 +62,10 @@ test('le payload reste une CHAÎNE sans cible, et devient un objet avec cible', 
   // Les modes qui CRÉENT un devis passent par elle… ALEA55 — « onepage » et
   // « premium » n'en font plus partie : ce sont des FORMATS du PDF d'un devis
   // existant (menu « PDF » de la carte), jamais un second devis.
+  // 373ae0850c — ces modes passent par `ouvrirAvecCible`, seul appelant.
+  assert.match(tab, /const ouvrirAvecCible = \(mode\) => \{[\s\S]{0,200}?onAction\?\.\('open-devis', devisIntent\(mode, kwcCible\)\)/)
   for (const mode of ['auto', 'remise']) {
-    assert.match(tab, new RegExp(`devisIntent\\('${mode}', kwcCible\\)`),
+    assert.match(tab, new RegExp(`ouvrirAvecCible\\('${mode}'\\)`),
       `le mode ${mode} doit passer par devisIntent`)
   }
   // …et « edit » reste la chaîne nue : il ouvre le générateur, qui a son

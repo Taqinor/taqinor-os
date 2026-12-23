@@ -241,6 +241,15 @@ def _jour_de_coupure(decalage_jours=0):
             + datetime.timedelta(days=decalage_jours))
 
 
+def _jour_longueurs_saisies(decalage_jours=0):
+    import datetime
+
+    from apps.ventes.domain.regles_calcul import COUPURE_LONGUEURS_SAISIES
+
+    return (datetime.date(*COUPURE_LONGUEURS_SAISIES)
+            + datetime.timedelta(days=decalage_jours))
+
+
 def _longueurs_des_troncons(document):
     """``{id: longueur_m}`` tels que ``troncons.py`` les PUBLIE (pastille)."""
     from apps.calepinage.services.troncons import troncons_de_la_conception
@@ -333,7 +342,7 @@ class LiaisonDcTraceeTest(SimpleTestCase):
     def test_d4_dc_m_et_ac_m_servent_quand_rien_d_autre_ne_donne_la_longueur(self):
         import dataclasses
 
-        base, jour = _conception(), _jour_de_coupure()
+        base, jour = _conception(), _jour_longueurs_saisies()
         saisie = dataclasses.replace(base, entree=dataclasses.replace(base.entree, dc_m=25.0, ac_m=10.0))
         for layout, cheminement, w1, w2 in (
                 (LAYOUT, {}, 25.0, 10.0),
@@ -347,6 +356,38 @@ class LiaisonDcTraceeTest(SimpleTestCase):
         seules = _cables(LAYOUT, {}, jour, saisie)
         self.assertEqual({c['longueur_origine'] for c in seules['cables']}, {ORIGINE_SAISIE})
         self.assertFalse([m for m in seules['omissions'] if 'non saisi' in m], seules['omissions'])
+
+    def test_d4_un_calcul_d_avant_la_coupure_se_lit_avec_l_ancienne_regle(self):
+        import dataclasses
+
+        base, avant = _conception(), _jour_longueurs_saisies(-1)
+        saisie = dataclasses.replace(base, entree=dataclasses.replace(base.entree, dc_m=25.0, ac_m=10.0))
+        # Rien de tracé ni de détaillé : ni W1 ni W2, comme la perte rangée qui les omettait.
+        seules = _cables(LAYOUT, {}, avant, saisie)
+        self.assertEqual(seules['cables'], [])
+        self.assertEqual((seules['longueurs']['dc'], seules['longueurs']['ac']), (None, None))
+        self.assertTrue(any('non saisie' in m for m in seules['omissions']), seules['omissions'])
+        # ``dc_m`` saisi éteignait le tracé : le calcul d'alors ne publiait pas de W1.
+        self.assertIsNone(_w1(_cables(LAYOUT_TRACE, AVEC_DESCENTE, avant, saisie)))
+        # Le cheminement détaillé, lui, a toujours compté.
+        self.assertEqual(_sans_noyau(_cables(LAYOUT, CHEMINEMENT, avant, saisie)),
+                         _sans_noyau(_cables(LAYOUT, CHEMINEMENT, _jour_longueurs_saisies(), saisie)))
+
+    def test_d4_la_lecture_suit_la_date_de_la_simulation_servie(self):
+        import dataclasses
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.cables import jour_du_calcul_servi
+
+        base = _conception()
+        saisie = dataclasses.replace(base, entree=dataclasses.replace(base.entree, dc_m=25.0, ac_m=10.0))
+        porteur = SimpleNamespace(resultat={'simulation': {'hash_entree': 'x'}})
+        for decalage, attendus in ((-1, []), (0, ['W1', 'W2'])):
+            with self.subTest(decalage=decalage):
+                calcule_le = '%sT12:00:00+00:00' % _jour_longueurs_saisies(decalage).isoformat()
+                jour = jour_du_calcul_servi(porteur, False, calcule_le)
+                resultat = _cables(LAYOUT, {}, jour, saisie)
+                self.assertEqual([c['repere'] for c in resultat['cables']], attendus)
 
     def test_sans_trace_les_chiffres_d_aujourd_hui_octet_pour_octet(self):
         import json

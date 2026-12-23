@@ -2959,8 +2959,8 @@ export interface RoofLayoutZone {
   pitchDeg: number;
   /** Azimut de FACE des panneaux (0–360, 180 = plein sud). */
   facingAzimuthDeg: number;
-  /** Nombre de panneaux dimensionné par l'étude (0 = « tout ce qui tient »). */
-  neededPanels: number;
+  /** Nombre dimensionné par l'étude (0 = « tout ce qui tient ») ; `neededAuto` : pan automatique, sans pose servie rien n'est dessiné. */
+  neededPanels: number; neededAuto?: boolean;
   /**
    * WJ127 — Calepinage RÉEL de la zone (présent seulement si le backend l'a
    * fourni ET qu'il est exploitable — voir `parseRoofLayout`). Absent → la
@@ -3157,7 +3157,7 @@ export function parseRoofLayout(raw: unknown): RoofLayout | null {
       roofType,
       pitchDeg,
       facingAzimuthDeg,
-      neededPanels: needed,
+      neededPanels: needed, ...(zo.neededAuto === true ? { neededAuto: true } : {}),
       ...(geometry ? { geometry } : {}),
     });
   }
@@ -3534,7 +3534,7 @@ export function buildViewerModel(layout: RoofLayout | null): ViewerModel | null 
     const tiltDeg = real && z.geometry ? z.geometry.tiltDeg : z.roofType === 'pitched' ? z.pitchDeg : VIEWER_FLAT_TILT_DEG;
     const azimuthDeg = real && z.geometry ? z.geometry.azimuthDeg : z.facingAzimuthDeg;
     const packed = real ?? packZonePanels(ringENU, azimuthDeg, tiltDeg, z.roofType, z.neededPanels, obstaclesENU);
-    const panels = packed.panels; // ACON93 — plafond PAR ZONE (fin du budget partagé de 600)
+    const panels = !real && z.neededAuto ? [] : packed.panels; // pan automatique sans pose servie : aucun panneau inventé ; ACON93 — plafond PAR ZONE (fin du budget partagé de 600)
     totalPanels += panels.length;
     zones.push({
       ringENU,

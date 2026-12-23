@@ -26,6 +26,7 @@ Run :
 from __future__ import annotations
 
 import dataclasses
+import datetime
 import json
 import pathlib
 from unittest.mock import patch
@@ -406,12 +407,14 @@ class LongueursSaisiesSansTraceTest(SimpleTestCase):
 
     def test_d4_le_controle_juge_la_longueur_que_la_simulation_compte(self, conception, _reglages):
         from apps.calepinage.services.cables import cables_du_calepinage
+        from apps.ventes.domain.regles_calcul import COUPURE_LONGUEURS_SAISIES
 
+        jour = datetime.date(*COUPURE_LONGUEURS_SAISIES)
         for cheminement, attendu in (({}, 10.0), ({'onduleur_vers_tgbt_m': 40.0}, 40.0)):
             with self.subTest(cheminement=cheminement):
                 paquet = self._paquet(conception, cheminement=cheminement, dc_m=15.0, ac_m=10.0)
                 cables = {c['repere']: c for c in cables_du_calepinage(
-                    self.faite, cheminement=cheminement, norme=NORME_FR, layout=self.document)['cables']}
+                    self.faite, cheminement=cheminement, norme=NORME_FR, layout=self.document, jour=jour)['cables']}
                 troncons = par_id(paquet)
                 self.assertEqual(troncons['liaison AC']['longueur_m'], attendu)
                 for repere, cable in (('liaison DC', 'W1'), ('liaison AC', 'W2')):

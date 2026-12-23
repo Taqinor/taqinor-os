@@ -29,6 +29,7 @@ import { type Measurement, type MeasureKind, isMeasureValid } from './mesureUi';
 import { deduceEdgeTypes, fusionnerAretesSaisies, type SerializedEdge, type EdgeDeductionZone } from './edges';
 import { nettoyerEnvironment, type EnvironmentObject } from './environment';
 import { type ShadeObstruction } from '../../lib/shadingEngine'; // ACAL27
+import { garderBesoinRelu, poseAComparer, retirerPosesVues } from './besoinDuPanVu';
 import { serializeExclusionZones, deserializeExclusionZones, idPanEnDouble, type ExclusionZone, type PanAuChoix } from './zones';
 import { resolveSetbacks, PERIMETER_SETBACK_M, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { serializeHorizonProfile, type HorizonProfile } from '../../lib/horizonEngine';
@@ -391,7 +392,7 @@ export interface SerializedZone {
   facingAzimuthDeg?: number;
   facingManual: boolean;
   verrouille?: boolean; existant?: boolean; anneeMiseEnService?: number; coupuresPavage?: AreaRecord['coupuresPavage']; porteeEntrePieds?: AreaRecord['porteeEntrePieds']; chassis?: AreaRecord['chassis']; orientationChoisie?: AreaRecord['orientationChoisie']; fermeSousTable?: boolean; contourOuvert?: true; // lot 52 (b4) // lot 21 (R1) // ACAL585 // ACAL520 cadenas ; ACAL510 pan existant ; ACAL576 ; ACAL579 — émis seulement quand ils sont posés
-  neededPanels: number;
+  neededPanels?: number; // ACAL2167 — absent sur un pan automatique : recalculé à chaque ouverture, jamais stocké
   neededAuto: boolean;
   /** WJ24 — géométrie pleine par pan (optionnel, additif). Présent seulement si un plan
    *  de rendu existe pour la zone. Le round-trip deserializeLayout l'ignore (dérivé,
@@ -1001,7 +1002,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
       ...emettreSensChoisi(isActive ? sensEpingle(ctx) : a.orientationChoisie), // lot 21 — le sens épinglé du pan, absent si jamais choisi
       ...(a.fermeSousTable === true ? { fermeSousTable: true } : {}), // lot 21 (R1) — `edges.ts::panSousTable`
       ...(a.verrouille ? { verrouille: true } : {}), ...emettreCoupures(a.coupuresPavage), ...emettrePortee(a.porteeEntrePieds), ...emettreChassis(a.chassis), ...(a.existant ? { existant: true, ...(Number.isInteger(a.anneeMiseEnService) ? { anneeMiseEnService: a.anneeMiseEnService as number } : {}) } : {}), // ACAL520, ACAL510 — additifs
-      neededPanels: isActive ? ctx.neededPanels : a.neededPanels,
+      ...((isActive ? ctx.neededAuto : a.neededAuto) ? {} : { neededPanels: isActive ? ctx.neededPanels : a.neededPanels }), // ACAL2167 — pan automatique : rien n'est stocké
       neededAuto: isActive ? ctx.neededAuto : a.neededAuto,
       ...(a.buildingId ? { buildingId: a.buildingId } : {}), // CAL59 — additif
       ...(isActive && traceOuvert ? { contourOuvert: true as const } : {}), // lot 52 (b4)
@@ -1021,7 +1022,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
       garderVueCielRelue(zone.geometry, sources); // ACAL460
       return zone;
     }
-    const rp = a.renderPlan;
+    const rp = isActive && ctx.layoutPlan ? null : a.renderPlan; // ACAL2167 — pan actif : le plan VIVANT (l'écran), jamais un rendu plus ancien
     const g = rp
       ? { pack: rp.pack, grid: rp.grid, tiltDeg: rp.tiltDeg, family: rp.family, flush: rp.flush, count: rp.count }
       : isActive && ctx.layoutPlan
@@ -1161,6 +1162,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
   // l'écran (même source que le total « Plusieurs zones ») ; les économies ne sont JAMAIS
   // recalculées ni sommées ici (une somme zone à zone sur-compte le plafond facture) :
   // l'appelant fournit le chiffre affiché, sinon `null`.
+  const vues = retirerPosesVues(ctx, zones, serializeChoixConception(ctx)); // ACAL2167 — un pan seulement regardé n'écrit ni pose ni production
   let panelsTotal = 0;
   let kwcTotal = 0;
   for (const [i, z] of zones.entries()) {
@@ -1173,7 +1175,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
   // (`annualKwhEnregistre`, posée à la relecture), jamais 0. ACAL355 — chaque pan écrit
   // SA production (`zones[i].result`) et le total en est la somme.
   ctx.areas.forEach((a, i) => {
-    const kwh = a.result ? a.result.annualKwh : a.annualKwhEnregistre;
+    const kwh = a.result && !vues.has(a.id) ? a.result.annualKwh : a.annualKwhEnregistre;
     if (refuse[i] || typeof kwh !== 'number' || !Number.isFinite(kwh)) return;
     annualKwhTotal += kwh;
     zones[i].result = { annualKwh: kwh };
@@ -1372,13 +1374,7 @@ function reconcilierAvecDocumentRelu<T extends SerializedLayout>(layout: T, ctx:
     if (formeIntacte && aretesSaisiesIntactes) {
       if (Array.isArray(rz.edges)) z.edges = copieJson(rz.edges);
       else delete z.edges;
-    }
-    // Besoin AUTO (dérivé de la facture) : même facture, même pan ⇒ le besoin relu, jamais
-    // un 0 recalculé faute de facture saisie dans cette session.
-    if (formeIntacte && z.neededAuto === true && rz.neededAuto === true && typeof rz.neededPanels === 'number'
-      && memeJson(sortie.billKwh ?? null, relu.billKwh ?? null)) {
-      z.neededPanels = rz.neededPanels;
-    }
+      garderBesoinRelu(z, rz, memeJson([poseAComparer(z.geometry), z.obstacles ?? []], [poseAComparer(rz.geometry), rz.obstacles ?? []])); } // ACAL2167 — document ancien sans geste : réémis tel quel
     if (!memeJson(z.geometry ?? null, rz.geometry ?? null) || ['pitchDeg', 'facingAzimuthDeg'].some((k) => typeof rz[k] === 'number' && z[k] !== rz[k])) geometriesIntactes = false; // ACAL366 — pente/azimut changés ⇒ production recalculée
   }
   // Repère : celui du document tant que le pan actif est celui relu, à la même forme.
@@ -1524,7 +1520,9 @@ export function deserializeLayout(json: SerializedLayout): AreaRecord[] {
     ...emettreSensChoisi(z.orientationChoisie), // lot 21 — une valeur inconnue n'est pas reposée
     ...(z.fermeSousTable === true ? { fermeSousTable: true } : {}), // lot 21 (R1)
     ...(z.verrouille === true ? { verrouille: true } : {}), ...emettreCoupures(z.coupuresPavage), ...emettrePortee(z.porteeEntrePieds), ...emettreChassis(z.chassis), ...(z.existant === true ? { existant: true, anneeMiseEnService: Number.isInteger(z.anneeMiseEnService) ? z.anneeMiseEnService : null } : {}), // ACAL520, ACAL510
-    neededPanels: z.neededPanels,
+    // ACAL2167 (D-ACAL-318) — un document ancien porte encore un nombre sur un pan automatique : lu sans effet, il est
+    // recalculé à l'ouverture. Seul un nombre choisi à la main est repris.
+    neededPanels: z.neededAuto ? 0 : z.neededPanels ?? 0,
     neededAuto: z.neededAuto,
     result: null,
     renderPlan: null,
@@ -1596,7 +1594,8 @@ export function selectionSansChangement(
       && (['azimuthDeg', 'tiltDeg', 'mode'] as const).every((k) => memeJson(saved[k] ?? null, geo[k] ?? null))
       && (typeof saved.moduleId !== 'string' || saved.moduleId === geo.moduleId); // un modèle CHOISI depuis l'enregistrement est un changement d'entrée
   }
-  const cles = ['vertices', 'obstacles', 'roofType', 'pitchDeg', 'facingAzimuthDeg', 'facingManual', 'neededPanels', 'neededAuto'] as const;
+  const cles = (['vertices', 'obstacles', 'roofType', 'pitchDeg', 'facingAzimuthDeg', 'facingManual', 'neededPanels', 'neededAuto'] as const)
+    .filter((k) => k !== 'neededPanels' || !(a.neededAuto && vif.neededAuto)); // ACAL2167 — automatique des deux côtés : le nombre se re-dérive
   // Lot 69 (reprise) — hors pose intacte, TOUTE la pose compte (famille, sens, mode, module, origine… pas seulement nombre,
   // centres et angles) : une famille changée à centres égaux était sinon gardée à l'ancienne. Tables d'ombrage / accès solaire
   // relus restent ceux du document (hors empreinte).

@@ -1289,8 +1289,8 @@ class CoefficientDeChaleurAbsentTest(unittest.TestCase):
                     self.assertIn(dit, motif)
 
     def test_un_devis_recu_garde_son_resultat_et_une_note_interne(self):
-        """D-ACAL-316 (reprise) — devis envoyé ou accepté : la relance est
-        refusée, le résultat rangé reste servi, une note interne le dit ;
+        """D-ACAL-316 (reprise) — devis envoyé, accepté, refusé, expiré ou
+        remplacé : le résultat rangé reste servi, une note interne le dit ;
         brouillon : à relancer, sans note. Une variante suit son calepinage."""
         from types import SimpleNamespace
 
@@ -1304,10 +1304,15 @@ class CoefficientDeChaleurAbsentTest(unittest.TestCase):
             empreinte = pivot.resultat['simulation']['hash_entree']
             variante = SimpleNamespace(resultat=pivot.resultat, devis=None,
                                        calepinage=pivot)
-            for statut, garde in (('envoye', True), ('accepte', True),
-                                  ('brouillon', False)):
-                pivot.devis = SimpleNamespace(statut=statut)
-                with self.subTest(manque=manque, statut=statut):
+            # ``actif`` faux : devis remplacé par une révision (ou archivé).
+            for statut, actif, garde in (('envoye', True, True),
+                                         ('accepte', True, True),
+                                         ('refuse', True, True),
+                                         ('expire', True, True),
+                                         ('brouillon', False, True),
+                                         ('brouillon', True, False)):
+                pivot.devis = SimpleNamespace(statut=statut, is_active=actif)
+                with self.subTest(manque=manque, statut=statut, actif=actif):
                     self.assertEqual(
                         empreinte_deja_calculee(pivot, empreinte), garde)
                     for porteur in (pivot, variante):

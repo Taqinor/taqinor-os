@@ -59,6 +59,33 @@ describe('ACON93 - buildViewerModel, plafond par zone', () => {
   });
 });
 
+// ACAL2167 - un pan automatique sans pose servie n'a aucun nombre connu : la 3D du client n'y invente aucun panneau.
+describe('ACAL2167 - pan automatique sans géométrie', () => {
+  const pose = { ...GEO, count: 2, panels: [{ cx: 1, cy: 2 }, { cx: 3, cy: 2 }] };
+  const dessines = (zone: Record<string, unknown>, ...autres: Record<string, unknown>[]) =>
+    buildViewerModel(parseRoofLayout({ version: 2, zones: [zone, ...autres].map((z, i) => ({ id: `z${i}`, vertices: VERTS, ...z })) }))!;
+
+  it.each([{}, { neededPanels: 0 }, { neededPanels: 12 }])('aucun panneau dessiné sur ce pan (%j), son contour reste', (nombre) => {
+    const m = dessines({ neededAuto: true, ...nombre });
+    expect(m.zones[0].panels).toEqual([]);
+    expect(m.zones[0].ringENU).toHaveLength(4);
+    expect(m.totalPanels).toBe(0);
+  });
+
+  it('un autre pan posé garde ses panneaux réels, et eux seuls sont comptés', () => {
+    const m = dessines({ neededAuto: true }, { neededAuto: true, geometry: pose });
+    expect(m.zones.map((z) => z.panels.length)).toEqual([0, 2]);
+    expect(m.totalPanels).toBe(2);
+  });
+
+  it('un pan dont le nombre est choisi, ou un ancien document sans ce champ, reste dessiné comme avant', () => {
+    const ancien = dessines({ neededPanels: 3 });
+    expect(ancien.totalPanels).toBe(3);
+    expect(dessines({ neededPanels: 3, neededAuto: false })).toEqual(ancien);
+    expect(dessines({}).totalPanels).toBeGreaterThan(3);
+  });
+});
+
 const jour = (pct: number) => ({
   direct_kwh: Array(24).fill(0.5), batterie_kwh: Array(24).fill(0.25), reseau_kwh: Array(24).fill(0.25),
   couverture_pct: pct,

@@ -11,6 +11,7 @@ from django.test import SimpleTestCase, TestCase
 
 from apps.crm.models import Client, Lead
 from apps.stock.models import Produit
+from apps.ventes.models import Devis
 from apps.ventes.services import build_devis_from_layout
 
 User = get_user_model()
@@ -150,8 +151,14 @@ class TestBuildFromLayout(TestCase):
             with self.subTest(marche=marche):
                 verifier_le_devis(option, type_installation=marche)
         batteries = Produit.objects.filter(company=self.company, nom__startswith='Batterie')
+
+        def retirer_les_batteries():
+            # Une ligne de devis protège son produit : les devis composés plus haut sont retirés d'abord.
+            Devis.objects.filter(company=self.company).delete()
+            batteries.delete()
+
         for cas, retirer in (('sans prix', lambda: batteries.update(prix_vente=Decimal('0'))),
-                             ('absente', batteries.delete)):
+                             ('absente', retirer_les_batteries)):
             with self.subTest(batterie=cas):
                 retirer()
                 verifier_le_devis('sans')

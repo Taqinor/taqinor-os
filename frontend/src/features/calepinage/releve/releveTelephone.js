@@ -12,6 +12,7 @@
      * Photos → les photos de site (genres de `PhotoSite.Genre` : drone / oblique / sol)
        par `fileEnvoiPhotos.deposerOuMettreEnFile` (la file hors ligne existante).
    ========================================================================== */
+import { formatNumber } from '../../../lib/format'
 import { identiteCarte, villeDe } from '../CalepinageList.helpers'
 
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
@@ -227,7 +228,8 @@ export function dessinDuReleve({ plan, cotesToit, longueur, largeur }) {
 const cotesRelevees = (chaines) => [LONGUEUR, LARGEUR].map((nom) => metresSaisis(mesureDesChaines(chaines, nom)))
 /** Le relevé porte-t-il une longueur ou une largeur de toit ? */
 export const aDesCotesDeToit = (chaines) => cotesRelevees(chaines).some((v) => v !== null)
-const metresFr = (v) => v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })
+// Une décimale au moins, deux au plus.
+const metresFr = (v) => formatNumber(v, { decimals: 2 }).replace(/0$/, '')
 
 /**
  * P89-1 — la phrase qui dit que le relevé et le toit dessiné ne font pas les mêmes cotes, ou null (mêmes cotes, ou rien de

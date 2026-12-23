@@ -93,7 +93,7 @@ describe('W113 — serializeLayout / deserializeLayout (round-trip identité)', 
       savings: null, // jamais recalculées ici (une somme zone à zone sur-compte)
     });
     // enveloppe v2 : les champs ajoutés sont présents avec leurs défauts documentés.
-    expect(layout.scenario).toBe('reseau');
+    expect(layout.scenario).toBeUndefined(); // aucun défaut : le lead décide
     expect(layout.panelWatt).toBeGreaterThan(0);
     expect(layout.battery).toBeNull();
     expect(layout.source).toBe('lead');
