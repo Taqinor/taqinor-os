@@ -834,7 +834,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     tryBeginEnvMove([e.lngLat.lng, e.lngLat.lat], e.point);
   });
   map.on?.('touchmove', (e: maplibregl.MapTouchEvent) => {
-    if (!glisseEnv) return;
+    if (!glisseEnv || (e.points?.length ?? 1) > 1) return; // P101-00
     e.preventDefault?.();
     doEnvMove([e.lngLat.lng, e.lngLat.lat]);
   });
