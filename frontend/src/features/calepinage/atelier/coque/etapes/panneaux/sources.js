@@ -130,7 +130,7 @@ export function simulationIncomplete(resultat) {
 /**
  * Le module RÉELLEMENT posé sur chaque pan selon le serveur (`entree-electrique` → `materiel.modules_par_pan`,
  * ACAL359 ; à défaut `materiel.module`) — la même source que le schéma. Rend les désignations distinctes avec
- * leur produit, `[]` si rien n'est servi.
+ * leur produit et les pans qui les portent (`pans`, vide pour le module du projet), `[]` si rien n'est servi.
  */
 export function modulesServis(entree) {
   const materiel = entree?.materiel ?? {}
@@ -139,7 +139,9 @@ export function modulesServis(entree) {
   const vus = new Map()
   for (const l of lignes) {
     const nom = (l?.designation ?? '').trim()
-    if (nom && !vus.has(nom)) vus.set(nom, { designation: nom, produitId: l.produit_id ?? null })
+    if (!nom) continue
+    if (!vus.has(nom)) vus.set(nom, { designation: nom, produitId: l.produit_id ?? null, pans: [] })
+    if (l.pan) vus.get(nom).pans.push(String(l.pan).trim())
   }
   return [...vus.values()]
 }
