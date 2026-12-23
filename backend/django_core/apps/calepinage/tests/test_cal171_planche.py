@@ -298,6 +298,17 @@ class EnveloppeHtmlTest(SimpleTestCase):
         self.assertIn('size:A3 landscape', html)
         self.assertIn('<svg/>', html)
 
+    def test_p102_16_un_document_de_plusieurs_pages_les_numerote(self):
+        from apps.calepinage.services.planche_pan import STYLE_FEUILLE_PAN, _svgs_de_pans
+
+        planche = svg_de_planche(geometrie_de_planche(LAYOUT))
+        pages = ''.join('<div class="feuille-pan">%s</div>' % s for s in _svgs_de_pans(LAYOUT, []))
+        html = html_de_planche(planche, STYLE_FEUILLE_PAN, pages)
+        self.assertEqual(html.count('</svg>'), 2)
+        self.assertLess(html.index('>1 / 2</text>'), html.index('>2 / 2</text>'))
+        # Une seule page : rien n'est ajouté au dessin.
+        self.assertIn(planche, html_de_planche(planche))
+
     def test_le_nom_de_fichier_est_assaini(self):
         class Faux:
             pk = 41

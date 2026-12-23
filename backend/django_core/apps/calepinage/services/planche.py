@@ -1627,6 +1627,7 @@ def html_de_planche(svg, style_en_plus='', pages_en_plus=''):
         svg = _pages_de_feuilles(svg)
         style = ('.feuille{page-break-after:always;}'
                  '.feuille:last-child{page-break-after:auto;}')
+    svg, pages_en_plus = _paginer(svg, pages_en_plus)
     return (
         '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
         '<title>Planche de calepinage</title><style>'
@@ -1636,6 +1637,26 @@ def html_de_planche(svg, style_en_plus='', pages_en_plus=''):
         + style + style_en_plus + '</style></head><body>' + svg
         + pages_en_plus + '</body></html>'
     )
+
+
+def _paginer(feuilles, pages_de_pan):
+    """P102-16 — « n / N » en bas à droite de chaque page d'un document de plusieurs pages (les feuilles A3, puis les
+    feuilles A4 de pan). Une seule page : rien ne change."""
+    a3 = feuilles.count('<div class="feuille">') or 1
+    total = a3 + pages_de_pan.count('<div class="feuille-pan">')
+    morceaux = (feuilles + pages_de_pan).split('</svg>')
+    if total < 2 or len(morceaux) != total + 1:
+        return feuilles, pages_de_pan
+    for rang in range(total):
+        largeur, hauteur = FORMAT_A3_MM if rang < a3 else (297.0, 210.0)
+        morceaux[rang] += ('<text x="%s" y="%s" font-size="3" text-anchor="end" fill="%s">%d / %d</text>\n'
+                           % (_n(largeur - MARGE_MM), _n(hauteur - 3.5), GRIS_TEXTE, rang + 1, total))
+    coupe = len('</svg>'.join(morceaux[:a3])) if pages_de_pan else None
+    html = '</svg>'.join(morceaux)
+    if coupe is None:
+        return html, ''
+    coupe += len('</svg>') + (len('</div>') if feuilles.count('<div class="feuille">') else 0)
+    return html[:coupe], html[coupe:]
 
 
 def _pages_de_feuilles(svg):
