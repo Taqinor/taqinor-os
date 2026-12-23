@@ -265,6 +265,61 @@ class CalepinageDuDevisServiTest(TestCase):
         # Simulation faite sur une autre pose : rien n'est mesuré, le verdict de la pose reste.
         self.assertEqual(servi(30532.0, empreinte_pose_simulee=EMPREINTE_AUTRE), [True, None])
 
+    def _economies(self, au_devis, a_la_conception, *, pose='', nb=10, statut='brouillon'):
+        """R104-7 — ``(devis, calepinage)`` à pose égale : l'économie rangée du devis et celle de la conception."""
+        from apps.ventes.models import ConceptionLead
+
+        devis = self._devis()
+        devis.statut = statut
+        devis.etude_params = {'etude_horaire': {'annuel': {'economie_sans_mad': au_devis, 'consommation_kwh': 9000}}}
+        devis.save(update_fields=['statut', 'etude_params'])
+        calepinage = self._calepinage(devis, roof_layout={'result': {'count': 10}})
+        ConceptionLead.ranger(
+            calepinage_id=calepinage.pk, company=self.company, etat='complet', refus=None, marche='residentiel',
+            option_retenue='sans', blocs={}, entrees_utilisees={}, suppositions=[], empreinte='c' * 64,
+            empreinte_pose=pose, niveau_regles=14, version_moteur='essai', declencheur={},
+            valeurs={'sans': {'nb_panneaux': {'valeur': nb}, 'economies_annuelles': {'valeur': a_la_conception},
+                              'consommation_annuelle': {'valeur': 9000}}})
+        return devis, calepinage
+
+    def test_r104_7_une_autre_economie_n_est_pas_dite_a_jour(self):
+        """R104-7 — 9 229 MAD au devis, 8 141 à la conception (la fiche du lead) : l'écart est jugé et dit, le
+        brouillon n'est pas réécrit."""
+        from apps.ventes.selectors_conception import ecart_du_devis_lie
+
+        def lu(*args, **options):
+            devis, calepinage = self._economies(*args, **options)
+            avant = type(devis).objects.filter(pk=devis.pk).values().get()
+            servi = self._servi(devis)
+            self.assertEqual(ecart_du_devis_lie(devis, calepinage, servi['a_jour']),
+                             attendu_equipe(servi, options.get('statut')))
+            self.assertEqual(type(devis).objects.filter(pk=devis.pk).values().get(), avant)
+            return [servi['a_jour'], servi['ecart']]
+
+        def attendu_equipe(servi, statut):
+            return phrase if statut else servi['ecart']
+
+        phrase = ("L'économie annuelle n'est pas la même : 9\u202f229 MAD par an au devis, 8\u202f141 pour la "
+                  "conception du calepinage.")
+        self.assertEqual(lu(9229.2, 8141.4), [False, phrase])
+        self.assertEqual(lu(9229.2, 8141.4, pose=EMPREINTE), [False, phrase])
+        self.assertEqual(lu(9229.2, 9229.4), [True, None])
+        # Conception d'une autre pose ou d'une autre taille (pas encore refaite) : rien n'est comparé.
+        self.assertEqual(lu(9229.2, 8141.4, pose=EMPREINTE_AUTRE), [True, None])
+        self.assertEqual(lu(9229.2, 8141.4, nb=12), [True, None])
+        # Envoyé : le verdict ne bouge pas, l'équipe lit l'écart (``ecart_du_devis_lie``).
+        self.assertEqual(lu(9229.2, 8141.4, statut='envoye'), [True, None])
+
+    def test_r104_7_l_economie_ne_fait_pas_reprendre_une_etude_deja_a_jour(self):
+        """R104-7 — « Resynchroniser » refait les études d'un brouillon dont elles ne sont plus à jour ; déjà à
+        jour, l'écart d'économie seul est dit sans les refaire à chaque geste."""
+        from apps.ventes.domain.resynchronisation import brouillon_production_a_reprendre
+
+        devis, _calepinage = self._economies(9229.2, 8141.4)
+        for a_jour in (True, False):
+            with mock.patch('apps.ventes.domain.etudes._blocs_horaires_deja_a_jour', return_value=a_jour):
+                self.assertIs(brouillon_production_a_reprendre(devis), not a_jour)
+
     # Rejeu 23 — devis ENVOYÉ 0162 : la pose corrigée dans l'atelier, la resynchronisation refusée par le contrôle
     # électrique. La page du devis le dit (la pose diffère, pourquoi elle n'a pas été reprise) ; le devis garde ses
     # chiffres. Un brouillon a son bandeau « Resynchroniser » (lot 53) : pas cette phrase. À jour : rien.

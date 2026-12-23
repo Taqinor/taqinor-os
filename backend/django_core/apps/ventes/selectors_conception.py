@@ -281,6 +281,57 @@ def _mad(valeur):
     return '{:,.0f}'.format(valeur).replace(',', '\u202f')
 
 
+#: Le format des montants de la fiche du lead, lu aussi par ``domain.concordance_calepinage``.
+mad = _mad
+
+
+def economies_en_ecart(devis, calepinage):
+    """R104-7 — ``(économie du devis, économie de la conception)`` en MAD par an quand elles diffèrent au dirham
+    (la comparaison de :func:`_ecart_au_devis_range`), sinon ``None`` : rien de rangé d'un côté, conception
+    incomplète, d'un autre marché que le résidentiel, ou calculée sur une AUTRE pose que celle du calepinage. L'option
+    lue est une option que le devis VEND (la retenue d'abord) ; ses lignes ne sont lues que s'il y a un écart.
+    Lecture seule : une requête, ni relance ni péremption."""
+    from types import SimpleNamespace
+
+    from .conception.valeurs import _bilan
+    from .domain.ecretage_onduleur import _options_du_devis
+    from .quote_engine.builder import _compte_du_layout
+
+    params = getattr(devis, 'etude_params', None)
+    lead_id, pk = getattr(calepinage, 'lead_id', None), getattr(calepinage, 'pk', None)
+    if not (isinstance(params, dict) and params.get('etude_horaire') and (lead_id or pk)):
+        return None
+    version = (_versions(devis.company, lead_id, pk).filter(courante=True, etat='complet', marche='residentiel')
+               .values('option_retenue', 'valeurs', 'empreinte_pose').first())
+    if version is None or (version['empreinte_pose'] and version['empreinte_pose'] != calepinage.layout_hash):
+        return None
+    poses, trouves = _compte_du_layout(getattr(calepinage, 'roof_layout', None)), {}
+    for option, table in (version['valeurs'] or {}).items():
+        rangee = _bilan(SimpleNamespace(marche='residentiel', etude_params=params), option)[4]
+        economie = (table.get('economies_annuelles') or {}).get('valeur')
+        nb = (table.get('nb_panneaux') or {}).get('valeur')
+        if None in (rangee, economie) or (poses and nb and int(nb) != poses):
+            continue
+        if round(float(rangee)) != round(float(economie)):
+            trouves[option] = (float(rangee), float(economie))
+    vendues = _options_du_devis(devis) if trouves else ()
+    return next((trouves[option] for option in (version['option_retenue'], *trouves)
+                 if option in trouves and option in vendues), None)
+
+
+def ecart_du_devis_lie(devis, calepinage, a_jour):
+    """R104-7 — POURQUOI le devis LIÉ n'est pas celui du calepinage, pour l'équipe : la phrase que la page du devis
+    sert (``selectors_calepinage._ecart_en_mots``) pour un brouillon ; pour un devis sorti du brouillon, dont le
+    verdict et les chiffres ne bougent pas, l'écart d'économie seul. ``None`` : rien à dire. Lecture seule."""
+    from .domain.concordance_calepinage import ecart_d_economie
+    from .selectors_calepinage import _conception_a_jour, _ecart_en_mots
+
+    if getattr(devis, 'statut', None) == 'brouillon':
+        return (_ecart_en_mots(devis, calepinage, _conception_a_jour(devis, calepinage), a_jour)
+                if a_jour is False else None)
+    return ecart_d_economie(devis, calepinage) if a_jour else None
+
+
 def _ecart_au_devis_range(devis, option, table, retour):
     """R27-6 (D-ACAL-228) — « d'après le devis X » seulement avec les chiffres RANGÉS de X : quand
     l'économie que X porte (ses études, celles de son PDF : ``valeurs._bilan``) n'est plus celle

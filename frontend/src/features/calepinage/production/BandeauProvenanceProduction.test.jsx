@@ -836,6 +836,14 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     expect(t).not.toContain('annonce')
   })
 
+  it('R104-7 — l’écart servi du devis lié est dit tel quel, jamais « ne porte pas la pose »', async () => {
+    simule(bloc({ devis: 162, reference: 'DEV-202611-0162', statut: 'brouillon', a_jour: false, ecart: 'L’économie annuelle n’est pas la même.' }))
+    rendreAvec(ville, true)
+    const t = await texte()
+    expect(t).toContain('Le devis DEV-202611-0162 : L’économie annuelle n’est pas la même.')
+    expect(t).not.toContain('ne porte pas la pose')
+  })
+
   it('D-ACAL-275 — devis lié encore en BROUILLON, même à jour : la colonne Expert ne dit pas « Le devis annonce » (un seul chiffre)', async () => {
     simule(bloc({ devis: 162, reference: 'DEV-202611-0162', statut: 'brouillon', a_jour: true }))
     rendreAvec(ville, true)

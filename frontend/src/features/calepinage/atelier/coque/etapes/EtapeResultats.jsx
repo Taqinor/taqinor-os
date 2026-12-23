@@ -244,7 +244,7 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
   ) : null
   const lieSansLaPose = lie && lie.a_jour === false && lie.devis !== envoye?.devis
   // ACAL2015 / D-ACAL-86 — la simulation à jour est LE chiffre : la carte ne garde que ses phrases sans chiffre.
-  if (sansChiffre && !(bloc.designations ?? []).length && !lieSansLaPose) return null
+  if (sansChiffre && !(bloc.designations ?? []).length && !lieSansLaPose && !lie?.ecart) return null
   return (
     <section className="cal-res-carte cal-res-carte-conception flex flex-col gap-1" data-zone="production-conception"
       data-chiffre={different ? 'deux' : 'un-seul'}>
@@ -308,11 +308,12 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
       )}
       {/* T4-X7-006 — le devis LIÉ (la V2 brouillon après une révision) qui ne porte pas la pose enregistrée : l'écart
           reste NOMMÉ (servi `conception.devis_lie.a_jour`, prédicat des empreintes), avec le geste qui le comble. */}
-      {lieSansLaPose && (
+      {(lieSansLaPose || lie?.ecart) && (
         <p className="cal-res-sourdine" data-zone="devis-lie-pose">
           {'Le devis lié '}
           <Link to={`/ventes/devis/${lie.devis}`} className="cal-res-lien-devis">{lie.reference || 'voir le devis'}</Link>
-          {' ne porte pas votre pose : « Resynchroniser le devis » (étape Documents) le met sur la pose.'}
+          {lie.ecart ? ` : ${lie.ecart}` : ' ne porte pas votre pose : « Resynchroniser le devis » (étape Documents) le met sur la pose.'}
+          {lie.ecart && lieSansLaPose && lie.statut === 'brouillon' ? ' « Resynchroniser le devis » (étape Documents) montre ce qui changerait.' : ''}
         </p>
       )}
     </section>
