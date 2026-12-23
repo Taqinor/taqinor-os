@@ -244,6 +244,15 @@ class MiseEnPageTest(SimpleTestCase):
         self.assertIn('×1,2', html)
         self.assertIn('coordonnées GPS du lead', html)
 
+    def test_p96_05_un_avertissement_pour_l_equipe_ne_s_imprime_pas(self):
+        donnees = resultat()
+        donnees['avertissements'] = [
+            'Longueur de chaîne calculée 6 contre 11 à la conception '
+            '(écart -5) — information : le devis n’est pas modifié.']
+        html = _html_de_note_calcul(_construire_note_calcul(donnees, site=SITE))
+        self.assertNotIn('devis', html)
+        self.assertNotIn('Avertissements du moteur', html)
+
     def test_le_pied_de_page_est_a_l_heure_du_maroc_et_les_milliers_espaces(self):
         from ..services import note_calcul
 

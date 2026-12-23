@@ -739,10 +739,13 @@ def _html_de_note_calcul(note, *, garde=True):
 
     # Lot 69 D2/D3 : ni clé technique ni point décimal dans un avertissement imprimé.
     from .rapport import texte_aux_nombres_lisibles
-    from .rapport.champs_lisibles import motif_lisible
-    avertissements = ''.join(
-        '<li>%s</li>' % escape(texte_aux_nombres_lisibles(motif_lisible(str(texte))))
+    from .rapport.champs_lisibles import (
+        avertissement_pour_le_client, motif_lisible,
+    )
+    lus = (avertissement_pour_le_client(
+        texte_aux_nombres_lisibles(motif_lisible(str(texte))))
         for texte in note['avertissements'])
+    avertissements = ''.join('<li>%s</li>' % escape(t) for t in lus if t)
     verdict = _section_verdict(note.get('verdict') or {})
 
     return (
