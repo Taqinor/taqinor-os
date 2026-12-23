@@ -190,15 +190,21 @@ class PresentationCompacteSurResultatServiTest(SimpleTestCase):
         # Le motif est échappé par la mise en page : on compare son début.
         self.assertIn(MOTIF_SANS_RESULTAT[:30], html)
 
-    def test_presentation_pied_porte_l_empreinte_de_la_simulation_fraiche(
+    def test_presentation_pied_porte_la_reference_et_la_date_sans_empreinte(
             self):
+        # Règle fondateur : un document remis ne porte aucune empreinte.
+        from apps.calepinage.services.documents.gabarit_document import (
+            reference_du_dossier,
+        )
+
         pivot = calepinage_simule_reel()
         with patch_materiel():
             servi, _stocke = _resultat_servi_et_stocke(pivot)
             html = html_de_presentation_compacte(pivot)
         self.assertIn(TABLE_MENSUELLE, html)
         self.assertTrue(servi['hash_entree'])
-        self.assertIn(servi['hash_entree'][:12], html)
+        self.assertNotIn(servi['hash_entree'][:12], html)
+        self.assertIn(escape(reference_du_dossier(pivot)), html)
 
 
 class PlanDePoseEtClasseurSurResultatServiTest(SimpleTestCase):

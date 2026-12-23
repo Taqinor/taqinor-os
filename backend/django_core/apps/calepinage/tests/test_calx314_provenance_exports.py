@@ -173,9 +173,14 @@ class EmpreinteAbsenteTest(unittest.TestCase):
         for libelle, valeur in lignes_xlsx(exporter_xlsx(self.objet)):
             self.assertTrue(str(valeur or '').strip(), libelle)
 
-    def test_le_dxf_ecrit_non_calculee(self):
-        lignes = dict(lignes_dxf(exporter_dxf(self.objet)))
-        self.assertEqual(lignes[LIBELLE_EMPREINTE_LAYOUT], NON_CALCULEE)
+    def test_le_dxf_remis_ne_porte_ni_empreinte_ni_moteur(self):
+        lignes = lignes_dxf(exporter_dxf(self.objet))
+        attendu = provenance_document.sans_les_internes(lignes_de_provenance(self.objet))
+        self.assertEqual(lignes, [(libelle, str(valeur)) for libelle, valeur in attendu])
+        libelles = [libelle for libelle, _valeur in lignes]
+        self.assertTrue(libelles)
+        for interne in (LIBELLE_EMPREINTE_LAYOUT, LIBELLE_EMPREINTE_SIMULATION, 'Version du moteur'):
+            self.assertNotIn(interne, libelles)
 
 
 class PerteEnvoyeeConserveeTest(unittest.TestCase):

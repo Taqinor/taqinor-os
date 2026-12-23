@@ -295,20 +295,27 @@ class DevisDOr(SimpleTestCase):
                                                       standard=False)))
 
     # ── Estampille (étape 4) ───────────────────────────────────────────────
-    def test_le_cartouche_imprime_la_version_de_l_artefact(self):
+    def test_la_version_reste_dans_l_artefact_jamais_sur_le_cartouche(self):
         from core.electrique.version import VERSION_MOTEUR
         self.assertEqual(self.devis.electrical_design["version_moteur"],
                          VERSION_MOTEUR)
         svg = es.rendre_schema_du_devis(self.devis)
-        self.assertIn("v%s" % VERSION_MOTEUR, svg)
-        # Version de l'ARTEFACT, pas du moteur du jour : on la change dans
-        # l'étude rangée (même MAJEUR ⇒ aucun rejeu) et le cartouche suit.
+        # Le schéma est remis au client : ni version ni mention du moteur,
+        # le cartouche (référence, indice) reste dessiné.
+        self.assertNotIn(VERSION_MOTEUR, svg)
+        self.assertNotIn("Moteur", svg)
+        self.assertIn("Référence", svg)
+        self.assertIn("Indice", svg)
+        # La version rangée de l'ARTEFACT (même MAJEUR ⇒ aucun rejeu) n'est
+        # pas imprimée non plus, et reste telle quelle dans l'étude.
         artefact = dict(self.devis.electrical_design)
         majeur = VERSION_MOTEUR.split(".")[0]
         artefact["version_moteur"] = "%s.99.99" % majeur
         self.devis.electrical_design = artefact
-        self.assertIn("v%s.99.99" % majeur,
-                      es.rendre_schema_du_devis(self.devis))
+        self.assertNotIn("%s.99.99" % majeur,
+                         es.rendre_schema_du_devis(self.devis))
+        self.assertEqual(self.devis.electrical_design["version_moteur"],
+                         "%s.99.99" % majeur)
 
     def test_un_artefact_de_majeur_perime_est_rejoue_jamais_melange(self):
         """Un MAJEUR qui bouge invalide l'artefact : on le REJOUE plutôt que
