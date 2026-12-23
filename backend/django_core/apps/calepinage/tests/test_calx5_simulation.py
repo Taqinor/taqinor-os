@@ -107,8 +107,7 @@ class _Calepinage:
         self.roof_layout = layout if layout is not None else LAYOUT
         self.resultat = resultat
         self.pertes = pertes or []
-        self.company = None
-        self.company_id = None
+        self.company = self.company_id = None
 
 
 def _points():
