@@ -89,6 +89,12 @@ class PackTechniqueVersionneTest(_Base):
         self.assertNotEqual(versions[0].filename, versions[1].filename)
         self.assertTrue(versions[0].file_key)  # l'ancien rendu reste
 
+    def test_sans_titre_le_dossier_prend_le_nom_du_client(self):
+        self.calepinage.titre = ''
+        self.calepinage.save(update_fields=['titre'])
+        document = self._construire(1, 'a' * 16)['document']
+        self.assertEqual(document.nom, 'Dossier technique — Toiture 62')
+
 
 class DossierFinChantierVersionneTest(_Base):
     def _construire(self, marque, empreinte):
