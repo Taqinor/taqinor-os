@@ -84,3 +84,15 @@ class ContratReleveEstReelTest(SimpleTestCase):
         exemple = CONTRAT['exemple']
         self.assertEqual(set(exemple['releve']), set(exemple['releves'][0]))
         self.assertEqual(exemple['releve'], exemple['releves'][0])
+
+    def test_les_obstacles_releves_suivent_la_forme_du_contrat(self):
+        obstacles = CONTRAT['exemple']['releve']['obstacles']
+        self.assertTrue(obstacles)
+        for obstacle in obstacles:
+            self.assertEqual(set(obstacle), {
+                'type', 'largeur_m', 'longueur_m', 'hauteur_m',
+                'distance_gauche_m', 'distance_bas_m', 'note'})
+            self.assertIn(obstacle['type'], (
+                'cheminee', 'lanterneau', 'antenne', 'climatiseur', 'autre'))
+            self.assertGreater(obstacle['largeur_m'], 0)
+            self.assertGreater(obstacle['longueur_m'], 0)

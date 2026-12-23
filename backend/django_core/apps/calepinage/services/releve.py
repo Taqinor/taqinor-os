@@ -78,7 +78,16 @@ def _sans_caractere_interdit(valeur, champ):
         raise ReleveRefuse(
             "« %s » contient un caractere interdit (caractere nul ou "
             "illisible) : corrigez la saisie." % chemin, champ,
-            document_libre=champ == 'chaines')
+            document_libre=champ in ('chaines', 'obstacles'))
+
+
+def _obstacles_saisis(donnees):
+    """Lot 69 — les obstacles du corps, contrôlés (``[]`` sans saisie)."""
+    from .releve_obstacles import obstacles_du_document
+
+    brut = donnees.get('obstacles')
+    _sans_caractere_interdit(brut, 'obstacles')
+    return obstacles_du_document(brut, erreur=ReleveRefuse)
 
 
 def _nombre_valide(valeur, champ, libelle, *, obligatoire=False, positif=False):
@@ -228,7 +237,7 @@ def enregistrer_releve(calepinage, donnees, *, user=None):
     Args:
         calepinage: le pivot — sa société fait foi (posée côté serveur).
         donnees: ``{releve_le, chaines[], azimut_boussole_deg,
-            precision_azimut_deg, notes, photo_ids[]}``.
+            precision_azimut_deg, notes, photo_ids[], obstacles[]}``.
         user: l'auteur — posé côté serveur.
 
     Raises:
@@ -255,6 +264,7 @@ def enregistrer_releve(calepinage, donnees, *, user=None):
     _sans_caractere_interdit(donnees.get('chaines'), 'chaines')
     _sans_caractere_interdit(donnees.get('notes'), 'notes')
     geometrie = resoudre_chaines(donnees.get('chaines'))
+    obstacles = _obstacles_saisis(donnees)
 
     releve = ReleveTerrain(
         company=calepinage.company,
@@ -267,6 +277,7 @@ def enregistrer_releve(calepinage, donnees, *, user=None):
                                             'precision_azimut_deg',
                                             "Précision de l'azimut"),
         releve_le=releve_le,
+        obstacles=obstacles,
         notes=str(donnees.get('notes') or ''),
         releve_par=user if getattr(user, 'pk', None) else None,
     )
@@ -324,7 +335,7 @@ def modifier_releve(releve, donnees, *, user=None):
 
     Partiel : seules les clés PRÉSENTES de ``donnees`` changent
     (``releve_le``, ``chaines``, ``azimut_boussole_deg``,
-    ``precision_azimut_deg``, ``notes``, ``photo_ids``). La géométrie résolue
+    ``precision_azimut_deg``, ``notes``, ``photo_ids``, ``obstacles``). La géométrie résolue
     est recalculée quand ``chaines`` change ; mêmes refus nommés que
     ``enregistrer_releve`` (dont l'azimut sans précision déclarée).
 
@@ -363,6 +374,8 @@ def modifier_releve(releve, donnees, *, user=None):
         releve.precision_azimut_deg = _nombre_valide(
             donnees.get('precision_azimut_deg'), 'precision_azimut_deg',
             "Précision de l'azimut")
+    if 'obstacles' in donnees:
+        releve.obstacles = _obstacles_saisis(donnees)
     if 'notes' in donnees:
         _sans_caractere_interdit(donnees.get('notes'), 'notes')
         releve.notes = str(donnees.get('notes') or '')
@@ -416,6 +429,7 @@ def releve_en_ligne(releve):
         else None,
         'notes': releve.notes or '',
         'chaines': releve.chaines or [],
+        'obstacles': releve.obstacles or [],
         'geometrie': releve.geometrie,
         'azimut': _azimut(releve),
         'cotes_a_confirmer': (releve.geometrie or {}).get(
