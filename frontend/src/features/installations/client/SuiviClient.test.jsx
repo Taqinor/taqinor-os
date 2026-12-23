@@ -141,6 +141,26 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
     expect(await screen.findByText('Arrivée prévue mercredi 23 décembre, entre 9 h et 10 h.')).toBeInTheDocument()
   })
 
+  it('ACHT1406 écart 5 — une arrivée prévue un jour passé n’est jamais dite ; le jour même, elle l’est', async () => {
+    const suivi = { ...SUIVI, pose: { ...SUIVI.pose, fenetre_debut: null, fenetre_fin: null } }
+    const reponse = { data: {
+      statut: 'planifiee', eta_minutes: null, distance_km: null,
+      date_prevue: '2026-12-21', fenetre_debut: '09:00:00', fenetre_fin: '10:00:00', suivi_client: suivi,
+    } }
+    api.getInterventionPublique.mockResolvedValue(reponse)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(2026, 11, 22, 10, 0))
+      rendre()
+      await screen.findByRole('heading', { level: 1 })
+      expect(screen.queryByText(/Arrivée prévue/)).toBeNull()
+      cleanup()
+      vi.setSystemTime(new Date(2026, 11, 21, 7, 0))
+      rendre()
+      expect(await screen.findByText('Arrivée prévue lundi 21 décembre, entre 9 h et 10 h.')).toBeInTheDocument()
+    } finally { vi.useRealTimers() }
+  })
+
   it('fid-tel-2 — un rôle servi comme prénom (« Responsable ») n’est pas une personne : le nom de l’installateur', () => {
     render(<SuiviClient suivi={{ ...SUIVI, conseiller: { prenom: 'Responsable' } }} />)
     const pied = screen.getByRole('contentinfo')

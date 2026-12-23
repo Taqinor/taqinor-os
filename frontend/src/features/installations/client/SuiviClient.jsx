@@ -46,9 +46,17 @@ const estPrenom = (p) => typeof p === 'string' && p.trim() !== '' && !ROLES.has(
 
 // fid-tel-2 — l'intervention du lien (racine de la page publique) porte sa
 // fenêtre d'arrivée : dite quand la pose ne la sert pas déjà. Rien sans heure.
+// ACHT1406 écart 5 — une arrivée « prévue » un jour déjà passé n'est jamais dite
+// (le lien vit jusqu'au lendemain de la date prévue) : la ligne est omise.
+function aujourdhuiIso() {
+  const n = new Date()
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`
+}
 function ligneFenetre(intervention) {
   const debut = heure(intervention?.fenetre_debut)
   if (!debut) return null
+  const prevue = /^\d{4}-\d{2}-\d{2}/.exec(intervention?.date_prevue || '')
+  if (prevue && prevue[0] < aujourdhuiIso()) return null
   const fin = heure(intervention?.fenetre_fin)
   const jour = dateLongue(intervention?.date_prevue)
   const quand = jour ? ` ${jour},` : ''
