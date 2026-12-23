@@ -60,6 +60,36 @@ def _se_demande(devis, calepinage):
             and getattr(calepinage, 'devis_id', None) == devis.pk)
 
 
+def ligne_comparee(lignes, produit_id, famille=None, *, les_deux=False):
+    """LA ligne du devis que l'article désigné concerne : une seule règle pour la mise à jour (la ligne qu'elle
+    pose) et pour l'écart montré. ``lignes`` : celles de l'article (onduleurs, ou batteries). Un « les deux »
+    ne regarde que la ``famille`` désignée. Puis : une ligne comptée, de quantité non nulle ; celle qui porte déjà
+    le produit, sinon la première de sa famille, sinon la première. Fonction PURE."""
+    from .creation_calepinage import _famille_de_ligne
+
+    de_la_famille = [li for li in lignes if famille and _famille_de_ligne(li) == famille]
+    retenues = de_la_famille if les_deux and famille else list(lignes)
+    retenues = [li for li in retenues if getattr(li, 'compte_dans_totaux', True)] or retenues
+    retenues = [li for li in retenues if getattr(li, 'quantite', 1)] or retenues
+    return (next((li for li in retenues if li.produit_id == produit_id), None)
+            or next((li for li in retenues if li in de_la_famille), None) or next(iter(retenues), None))
+
+
+def _ligne_de_l_article(devis, element, produit_id, nom):
+    """:func:`ligne_comparee` parmi les lignes d'``element`` du ``devis`` ; ``None`` quand il n'en porte pas."""
+    from .catalogue import _is_battery
+    from .creation_calepinage import _est_onduleur, famille_lue_au_nom, forme_du_devis
+    from .lignes import _classe_ligne, _lignes_produit
+
+    onduleur = element == 'onduleur'
+    portees = [li for li in _lignes_produit(devis) if (_est_onduleur(li) if onduleur
+                                                       else _classe_ligne(li, _is_battery))]
+    if not portees:
+        return None
+    return ligne_comparee(portees, produit_id, famille_lue_au_nom(nom) if onduleur else None,
+                          les_deux=onduleur and forme_du_devis(devis)[2])
+
+
 def articles_en_ecart(devis, calepinage):
     """Les articles désignés à l'étape Électrique que le brouillon ne porte pas, alors qu'il en porte un autre du
     catalogue. Vide quand rien n'est désigné, que le produit désigné n'est pas chiffrable, ou que la question ne
@@ -71,22 +101,14 @@ def articles_en_ecart(devis, calepinage):
     designes = {element: lu for element, lu in articles_designes(calepinage).items() if lu}
     if not designes:
         return []
-    from .catalogue import _is_battery
-    from .creation_calepinage import _est_onduleur, _famille_de_ligne, famille_lue_au_nom
     from .etape_composer import _fiche_tarifee
-    from .lignes import _classe_ligne, _lignes_produit
 
-    lignes = [li for li in _lignes_produit(devis) if li.quantite]
     ecarts = []
     for element, lu in designes.items():
-        portees = [li for li in lignes if (_est_onduleur(li) if element == 'onduleur'
-                                           else _classe_ligne(li, _is_battery))]
-        produit = _fiche_tarifee(devis.company, lu['produit_id']) if portees else None
-        if produit is None or any(li.produit_id in (None, produit.pk) for li in portees):
-            continue
-        famille = famille_lue_au_nom(produit.nom) if element == 'onduleur' else None
-        ligne = next((li for li in portees if famille and _famille_de_ligne(li) == famille), portees[0])
-        ecarts.append(ecart_article(element, ligne, produit, lu['nombre']))
+        produit = _fiche_tarifee(devis.company, lu['produit_id'])
+        ligne = _ligne_de_l_article(devis, element, produit.pk, produit.nom) if produit is not None else None
+        if ligne is not None and ligne.produit_id not in (None, produit.pk):
+            ecarts.append(ecart_article(element, ligne, produit, lu['nombre']))
     return ecarts
 
 

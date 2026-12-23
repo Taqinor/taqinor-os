@@ -763,16 +763,23 @@ def _kwc_du_layout(layout):
     return lecture, (lecture.kwc or lecture.compte * float(lecture.watt or LAYOUT_WATT_REPLI) / 1000.0)
 
 
+def forme_du_devis(devis):
+    """``(phase, site isolé, « les deux »)`` d'un devis EXISTANT : la phase et le site isolé du lead, et le devis
+    déclaré « Les deux » (jamais sur un site isolé)."""
+    from apps.ventes.domain.scenario import SCENARIO_LES_DEUX
+
+    phase, isole = phase_et_isolement_pour_composer(getattr(devis, 'lead', None))
+    deux = (getattr(devis, 'etude_params', None) or {}).get('scenario') == SCENARIO_LES_DEUX
+    return phase, isole, deux and not isole
+
+
 def _decision_de_resynchro(verrou, layout, designe):
     """``(décision, scénario, phase, isolé)`` de :func:`onduleur_designe_pour_le_devis` pour un devis
     EXISTANT : le scénario du calepinage (« les deux » quand le devis est déclaré « Les deux »), la
     phase et le site isolé du lead, la batterie jugée par :func:`juger_la_batterie` — LES fonctions
     de la création, jamais une seconde règle."""
-    from apps.ventes.domain.scenario import SCENARIO_LES_DEUX
-
     lead = getattr(verrou, 'lead', None)
-    phase, isole = phase_et_isolement_pour_composer(lead)
-    deux = (getattr(verrou, 'etude_params', None) or {}).get('scenario') == SCENARIO_LES_DEUX
+    phase, isole, deux = forme_du_devis(verrou)
     scenario = (COMPOSITION_AVEC if isole else COMPOSITION_LES_DEUX if deux
                 else scenario_de_resynchro(verrou, layout))
     decision = (onduleur_designe_pour_le_devis(verrou.company, designe, scenario=scenario,
@@ -1077,17 +1084,18 @@ def appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batter
 
 def _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke, avertissements, *, repris=False,
                       a_trancher=None):
-    """La ligne d'onduleur (de SA famille dans un « les deux ») porte l'onduleur désigné ; la phrase
+    """La ligne d'onduleur (``choix_article.ligne_comparee``) porte l'onduleur désigné ; la phrase
     dit ce qu'il remplace. Point 2 — la désignation n'a pas changé (``precedent`` = celui-ci) mais la
     ligne ne le porte plus : le vendeur l'a changé à la main, la ligne est gardée et la phrase dite
     UNE fois (``onduleur_main`` du marqueur). Rend ``(1 si une ligne a bougé, changé à la main)``.
     ``repris`` (lot 22, C3) : l'onduleur est repris de l'original, les phrases le disent. ``a_trancher``
     (P98-03) : la liste qui reçoit les deux articles d'une ligne gardée."""
+    from apps.ventes.domain.choix_article import ligne_comparee
     from apps.ventes.domain.etape_composer import _fiche_tarifee
 
     produit = _fiche_tarifee(verrou.company, impose['produit_id'])
-    ligne = (next((li for li in onduleurs if _famille_de_ligne(li) == impose['categorie']), None)
-             if scenario == COMPOSITION_LES_DEUX else next(iter(onduleurs), None))
+    ligne = ligne_comparee(onduleurs, impose['produit_id'], impose['categorie'],
+                           les_deux=scenario == COMPOSITION_LES_DEUX)
     if produit is None or ligne is None:
         return 0, False
     if precedent == produit.pk and ligne.produit_id != produit.pk:
@@ -1182,6 +1190,7 @@ def _batterie_a_la_resynchro(verrou, brute, scenario, veut_batterie, stocke, ave
 
 def _poser_la_batterie(verrou, impose, batteries, veut_batterie, scenario, precedent, stocke, avertissements, *,
                        a_trancher=None):
+    from apps.ventes.domain.choix_article import ligne_comparee
     from apps.ventes.domain.etape_composer import _fiche_tarifee
     from apps.ventes.domain.lignes import creer_ligne
     from apps.ventes.domain.resynchronisation import _ordre_suivant
@@ -1189,7 +1198,7 @@ def _poser_la_batterie(verrou, impose, batteries, veut_batterie, scenario, prece
     produit = _fiche_tarifee(verrou.company, impose['produit_id'])
     if produit is None:
         return 0, False
-    ligne = next(iter(batteries), None)
+    ligne = ligne_comparee(batteries, produit.pk)
     if ligne is not None and precedent == produit.pk and ligne.produit_id != produit.pk:
         if not stocke.get('batterie_main'):  # point 2 — changée à la main depuis : gardée, dit une fois
             avertissements.append(MSG_RESYNC_BATTERIE_A_LA_MAIN % (ligne.designation or '', produit.nom))

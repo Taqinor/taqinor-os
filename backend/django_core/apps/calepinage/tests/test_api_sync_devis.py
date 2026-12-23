@@ -627,3 +627,12 @@ class ChoixDuCalepinageTest(BaseApiCalepinage):
             self.assertIn(phrase, dits)
             self.assertIn(phrase, annonce['avertissements'])
         self._plus_rien_a_choisir()
+
+    def test_deux_onduleurs_au_devis_la_carte_et_la_mise_a_jour_lisent_la_meme_ligne(self):
+        """La 2e ligne porte l'onduleur désigné : rien à choisir, d'aucun côté."""
+        devis = self._generer(self.RESEAU_5)
+        self._changer(devis, self.RESEAU_5, produit=self._produit('Onduleur réseau Growatt 8kW Monophasé', '16000'))
+        voulu = self._produit(self.RESEAU_5)
+        LigneDevis.objects.create(devis=devis, produit=voulu, designation=voulu.nom, quantite=Decimal('1'),
+                                  prix_unitaire=voulu.prix_vente, ordre=99)
+        self._plus_rien_a_choisir()
