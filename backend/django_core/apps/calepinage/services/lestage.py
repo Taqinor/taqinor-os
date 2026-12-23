@@ -209,9 +209,8 @@ def _parametre_saisi(cle, brut, champ):
         return None
     if not isinstance(brut, dict):
         raise _refus(
-            f"« {libelle} » se saisit avec sa source : "
-            '{"valeur": …, "source": "référence du texte"} '
-            f"(reçu : {type(brut).__name__}).", champ)
+            f"« {libelle} » se saisit avec sa source : une valeur et la "
+            "référence du texte.", champ)
     surplus = sorted(set(brut) - {'valeur', 'source'})
     if surplus:
         raise _refus(
@@ -282,10 +281,12 @@ def _zones_saisies(zones):
                 f'{prefixe}.parametres')
         hors_site = sorted(set(parametres) - set(PARAMETRES_DE_SITE))
         if hors_site:
+            cle = hors_site[0]
             raise _refus(
-                f"Zone « {code} » : « {hors_site[0]} » n'est pas un paramètre "
-                "de site — seuls se saisissent par zone : "
-                f"{', '.join(PARAMETRES_DE_SITE)}.",
+                f"Zone « {code} » : « {PARAMETRES.get(cle, (cle,))[0]} » n'est "
+                "pas un paramètre de site — seuls se saisissent par zone : "
+                + ', '.join(PARAMETRES[c][0] for c in PARAMETRES_DE_SITE)
+                + '.',
                 f'{prefixe}.parametres.{hors_site[0]}')
         propres_parametres = {}
         for cle, brut in parametres.items():
@@ -309,8 +310,8 @@ def _valeur_saisie(valeur, cle, libelle, champ=None):
         return valeur.strip()
     if isinstance(valeur, bool) or not isinstance(valeur, (int, float)):
         raise _refus(
-            f"« {libelle} » doit être un nombre "
-            f"(reçu : {type(valeur).__name__}).", champ)
+            f"« {libelle} » doit être un nombre (reçu : « {valeur} »).",
+            champ)
     if float(valeur) < 0:
         raise _refus(
             f"« {libelle} » ne peut pas être négative (reçu : {valeur}).",

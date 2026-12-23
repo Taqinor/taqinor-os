@@ -73,6 +73,18 @@ class SectionLestageTest(unittest.TestCase):
             normaliser_section_lestage({'coefficient_magique': _saisie(1.0)})
         self.assertEqual(capture.exception.champ, 'coefficient_magique')
 
+    def test_les_refus_ne_montrent_ni_cle_ni_type_de_code(self):
+        sans_source = {'coefficient_terrain': 1.0}
+        texte = {'coefficient_terrain': _saisie('abc')}
+        zone = {'zones': [{'code': 'x', 'libelle': 'X', 'parametres': {
+            'coefficient_frottement': _saisie(0.5)}}]}
+        for section in (sans_source, texte, zone):
+            with self.assertRaises(ReglageInvalide) as capture:
+                normaliser_section_lestage(section)
+            message = str(capture.exception)
+            for jargon in ('_', 'float', 'str', '{'):
+                self.assertNotIn(jargon, message)
+
     def test_valeur_non_numerique_refusee(self):
         with self.assertRaises(ReglageInvalide) as capture:
             normaliser_section_lestage(
