@@ -132,12 +132,13 @@ export function lireBrouillon(storage, cle) {
   }
 }
 
-/** Écrit `{layout, horodatage}` sous `cle`. `false` sur tout échec — jamais une exception. */
-export function ecrireBrouillon(storage, cle, layout, horodatage = new Date().toISOString()) {
+/** Écrit `{layout, horodatage}` sous `cle` (R105-5 : plus `etape`, l'étape de l'atelier où il est écrit, quand elle est
+    connue). `false` sur tout échec — jamais une exception. */
+export function ecrireBrouillon(storage, cle, layout, horodatage = new Date().toISOString(), etape = '') {
   const s = stockageUtilisable(storage)
   if (!s) return false
   try {
-    s.setItem(cle, JSON.stringify({ layout, horodatage }))
+    s.setItem(cle, JSON.stringify({ layout, horodatage, ...(typeof etape === 'string' && etape ? { etape } : {}) }))
     return true
   } catch {
     return false
@@ -201,6 +202,8 @@ export function creerGestionnaireBrouillon({
   hashBase,
   intervalleSecondes,
   obtenirLayout,
+  // R105-5 — l'étape de l'atelier au moment de l'écriture (clé d'étape, ou rien) : le bandeau dit où le brouillon s'est arrêté.
+  obtenirEtape = () => '',
   // ACAL1329 — vrai pendant le tracé d'un pan ajouté : AUCUNE écriture (ni lecture du document) avant le dernier point.
   enPause = () => false,
   // ACAL1345 — l'empreinte de COMPARAISON (le contenu écrit reste `obtenirLayout()` entier) : par défaut, celle du document.
@@ -235,7 +238,9 @@ export function creerGestionnaireBrouillon({
   const ecrire = (layout) => {
     const horodatage = new Date().toISOString()
     horodatagesConnus.add(horodatage)
-    return ecrireBrouillon(storage, cle, layout, horodatage)
+    let etape = ''
+    try { etape = obtenirEtape() ?? '' } catch { etape = '' }
+    return ecrireBrouillon(storage, cle, layout, horodatage, etape)
   }
 
   const lireLayout = () => {

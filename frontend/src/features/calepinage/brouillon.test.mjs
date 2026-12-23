@@ -20,6 +20,7 @@ import {
   memoriserReprise, consommerReprise, estPanneReseau,
 } from './brouillon.js'
 import { brouillonPerimeAProposer, effacerBrouillonsPerimes, rebaserBrouillonPerime } from './brouillonPerime.js'
+import { resumerBrouillon } from './brouillonResume.js'
 import { baseServeur, brouillonEcritParCePoste, brouillonLocalAProposer, creerStockageMiroir, empreinteSansVue, lireBrouillonServeur, libelleBrouillonPropose, nomCompletUtilisateur, sansVue, suivreGestes } from './brouillonServeur.js'
 import { documentContrat } from '../../test/fixtures/contractSamples.js'
 
@@ -627,6 +628,7 @@ test('ACAL400 — le miroir écrit en local ET envoie au serveur, puis efface de
       let n = 0
       return () => (n++ === 0 ? { zones: [] } : layout)
     })(),
+    obtenirEtape: () => CONTRAT_BROUILLON.corps_ecriture.etape, // R105-5 — le corps du contrat porte l'étape
     minuteur: { definir: () => 1, annuler: () => {} },
   })
   g.demarrer() // amorce : aucune écriture
@@ -667,14 +669,14 @@ test('ACAL400 — lecture serveur : exemple ⇒ proposé (serveur), exemple_vide
   const propose = await lireBrouillonServeur({
     lire: lire(exemple), calepinageId: 41, hashBase: exemple.base_empreinte,
   })
-  assert.deepEqual(propose, { layout: exemple.layout, horodatage: exemple.horodatage, serveur: true })
+  assert.deepEqual(propose, { layout: exemple.layout, horodatage: exemple.horodatage, serveur: true, etape: exemple.etape })
   assert.equal(await lireBrouillonServeur({
     lire: lire(CONTRAT_BROUILLON.exemple_vide), calepinageId: 41, hashBase: exemple.base_empreinte,
   }), null)
   // R105-2 — le document a changé ailleurs : le brouillon n'est plus caché, il se dit d'avant le changement.
   assert.deepEqual(await lireBrouillonServeur({
     lire: lire(exemple), calepinageId: 41, hashBase: 'autre-empreinte',
-  }), { layout: exemple.layout, horodatage: exemple.horodatage, serveur: true, perime: true })
+  }), { layout: exemple.layout, horodatage: exemple.horodatage, serveur: true, perime: true, etape: exemple.etape })
   assert.equal(await lireBrouillonServeur({
     lire: lire(exemple), calepinageId: 41, hashBase: 'autre-empreinte', layoutServi: exemple.layout,
   }), null)
@@ -1138,4 +1140,49 @@ test('P88-Y2 — page fermée avant le sondage : le brouillon est écrit tout de
   layout = { zones: [{ id: 'z2' }] }
   fenetre.dispatchEvent(new Event('pagehide'))
   assert.equal(storage._donnees.size, 0)
+})
+
+/* ── R105-5 — le bandeau dit ce que le brouillon CONTIENT ─────────────────── */
+test('R105-5 — résumé d’un brouillon : nombre de panneaux posés (pans + surfaces de pose) et étape où il a été écrit', () => {
+  const layout = {
+    zones: [
+      { id: 'z1', geometry: { panels: [{ cx: 0, cy: 0 }, { cx: 1, cy: 0 }, { cx: 2, cy: 0 }] } },
+      { id: 'z2', geometry: { count: 4 } }, // pose enregistrée sans liste : son compte
+      { id: 'z3' }, // pan sans pose
+    ],
+    poseSurfaces: [{ engine: { modules: 5 } }, { engine: null }],
+  }
+  assert.deepEqual(resumerBrouillon({ layout, horodatage: 't', etape: 'panneaux' }), { panneaux: 12, etape: 'panneaux', texte: '12 panneaux posés · étape Panneaux' })
+  assert.equal(resumerBrouillon({ layout: { zones: [{ geometry: { panels: [{}] } }] }, etape: 'toit' }).texte, '1 panneau posé · étape Toit')
+  // Étape inconnue (brouillon d'avant, ou clé qui n'est pas une étape) : elle n'est pas inventée.
+  assert.equal(resumerBrouillon({ layout: { zones: [] }, etape: 'ailleurs' }).texte, 'aucun panneau posé')
+  assert.equal(resumerBrouillon({ layout: null }).texte, '')
+  assert.equal(resumerBrouillon(null).texte, '')
+})
+
+test('R105-5 — l’étape voyage avec le brouillon : écrite par le gestionnaire, envoyée au serveur, relue des deux côtés', async () => {
+  const base = stockageFactice()
+  const envois = []
+  const miroir = creerStockageMiroir({ base, calepinageId: 41, envoyer: (id, corps) => { envois.push(corps); return Promise.resolve() } })
+  let layout = { zones: [{ id: 'z1' }] }
+  let etape = 'toit'
+  const gestionnaire = creerGestionnaireBrouillon({
+    storage: miroir, calepinageId: 41, utilisateurId: 7, hashBase: 'E1', intervalleSecondes: null,
+    obtenirLayout: () => layout, obtenirEtape: () => etape,
+  })
+  gestionnaire.notifierGeste() // amorce
+  layout = { zones: [{ id: 'z1' }, { id: 'z2' }] }; etape = 'panneaux'
+  assert.equal(gestionnaire.notifierGeste(), true)
+  assert.equal(lireBrouillon(base, gestionnaire.cle).etape, 'panneaux')
+  await new Promise((r) => setTimeout(r, 0))
+  assert.equal(envois.at(-1).etape, 'panneaux')
+  // Relu du serveur : l'étape suit ; vide ou absente : pas de clé.
+  const lire = (etapeServie) => () => Promise.resolve({ data: { layout, horodatage: 't', base_empreinte: 'E1', etape: etapeServie } })
+  assert.equal((await lireBrouillonServeur({ lire: lire('panneaux'), calepinageId: 41, hashBase: 'E1' })).etape, 'panneaux')
+  assert.equal('etape' in (await lireBrouillonServeur({ lire: lire(''), calepinageId: 41, hashBase: 'E1' })), false)
+  // Un brouillon d'avant un changement fait ailleurs garde la sienne, proposé puis re-rangé.
+  const propose = brouillonPerimeAProposer({ storage: base, calepinageId: 41, utilisateurId: 7, hashBase: 'E2' })
+  assert.equal(propose.etape, 'panneaux')
+  rebaserBrouillonPerime({ storage: base, calepinageId: 41, utilisateurId: 7, hashBase: 'E2' }, propose)
+  assert.equal(lireBrouillon(base, construireCle({ calepinageId: 41, utilisateurId: 7, hashBase: 'E2' })).etape, 'panneaux')
 })

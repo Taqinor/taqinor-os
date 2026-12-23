@@ -48,7 +48,9 @@ export function brouillonPerimeAProposer({ storage, calepinageId, utilisateurId,
       meilleur = { t: Number.isFinite(t) ? t : -Infinity, brouillon }
     }
   }
-  return meilleur ? { layout: meilleur.brouillon.layout, horodatage: meilleur.brouillon.horodatage, perime: true } : null
+  if (!meilleur) return null
+  const { layout, horodatage, etape } = meilleur.brouillon
+  return { layout, horodatage, perime: true, ...(typeof etape === 'string' && etape ? { etape } : {}) }
 }
 
 /**
@@ -60,7 +62,7 @@ export function brouillonPerimeAProposer({ storage, calepinageId, utilisateurId,
 export function rebaserBrouillonPerime({ storage, miroir = null, calepinageId, utilisateurId, hashBase }, brouillon) {
   if (!brouillon || brouillon.layout == null) return false
   const cle = construireCle({ calepinageId, utilisateurId, hashBase })
-  if (!ecrireBrouillon(miroir ?? storage, cle, brouillon.layout, brouillon.horodatage)) return false
+  if (!ecrireBrouillon(miroir ?? storage, cle, brouillon.layout, brouillon.horodatage, brouillon.etape)) return false
   effacerBrouillonsPerimes({ storage, calepinageId, utilisateurId, hashBase })
   return true
 }

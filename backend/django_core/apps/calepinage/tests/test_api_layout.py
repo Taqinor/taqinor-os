@@ -261,8 +261,8 @@ class BrouillonServeurTest(BaseApiCalepinage):
                 self.assertIsNone(self.api.get(url).data)
 
     def test_base_perimee_brouillon_toujours_rendu(self):
-        """R105-2 — le document a changé ailleurs : le brouillon n'est pas caché (il était rendu ``null``, donc perdu sans
-        un mot) ; il revient avec SA base, différente de l'empreinte servie — l'écran dit « modifié depuis »."""
+        """R105-2 — le document a changé ailleurs : le brouillon n'est pas caché (il était rendu ``null``, donc
+        perdu sans un mot) ; il revient avec SA base, différente de l'empreinte servie — l'écran dit « modifié depuis »."""
         url = url_brouillon(self.calepinage.pk)
         base = self._base()
         self.api.put(url, self._corps(base), format='json')
@@ -272,6 +272,20 @@ class BrouillonServeurTest(BaseApiCalepinage):
         self.assertEqual(lu['layout'], LAYOUT_2)
         self.assertEqual(lu['base_empreinte'], base)
         self.assertNotEqual(lu['base_empreinte'], self._base())
+
+    def test_etape_du_brouillon_rangee_et_rendue(self):
+        """R105-5 — le bandeau dit ce que le brouillon contient : l'étape où il a été écrit voyage avec lui
+        (facultative : un ancien client ne l'envoie pas, elle revient vide). Mutant : ne pas la ranger ⇒ '' , rouge."""
+        url = url_brouillon(self.calepinage.pk)
+        reponse = self.api.put(url, dict(self._corps(self._base()), etape='panneaux'), format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(reponse.data['etape'], 'panneaux')
+        self.assertEqual(self.api.get(url).data['etape'], 'panneaux')
+        self.api.put(url, self._corps(self._base()), format='json')
+        self.assertEqual(self.api.get(url).data['etape'], '')
+        refus = self.api.put(url, dict(self._corps(self._base()), etape='x' * 41), format='json')
+        self.assertEqual(refus.status_code, 400)
+        self.assertIn('etape', refus.data)
 
     def test_un_autre_utilisateur_ne_lit_pas_le_brouillon(self):
         from django.contrib.auth import get_user_model

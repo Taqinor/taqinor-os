@@ -96,6 +96,7 @@ import { contourExploitable } from '../../features/crm/workspace/traceToit'
 import { documentPorteUnePose } from '@roofpro/documentPose' // Lot 66 — même règle que l’outil
 import { useConsultationPan, useReprisesBrouillon, usePhotoToit } from '../../features/calepinage/atelier/useAtelierAnnexes.js'
 import BandeauBrouillon from '../../features/calepinage/atelier/BandeauBrouillon.jsx'
+import { lireEtapeMemorisee } from '../../features/calepinage/atelier/parcoursGuide.js'
 // CALX129 — bascule plein écran RÉVERSIBLE du conteneur de la scène 3D, MÊME
 // mécanique que celle de `Vue2DPlan.jsx` (CAL104) — voir l'en-tête du module.
 import {
@@ -459,7 +460,7 @@ function AtelierToiture({
 
   // CALX68 — les gestes du bandeau de reprise et du « Réessayer » du catalogue (useAtelierAnnexes).
   const { reprendreBrouillon, reessayerCatalogue, ignorerBrouillon } = useReprisesBrouillon({
-    builderApi, brouillonPropose, setBrouillonPropose, setGenError, calepinageId, utilisateurCourantId, hashBaseBrouillon,
+    builderApi, brouillonPropose, setBrouillonPropose, setGenError, calepinageId, utilisateurCourantId, hashBaseBrouillon, confirm,
   })
 
   // ACAL84 — en lecture seule, aucun brouillon n'est écrit : il n'y aurait
@@ -501,6 +502,7 @@ function AtelierToiture({
       hashBase: hashBaseBrouillon,
       intervalleSecondes: intervalleBrouillonSecondes,
       obtenirLayout: () => sansVue(builderApi.current?.serializeLayout?.() ?? null), // H1 — jamais un brouillon de vue
+      obtenirEtape: () => lireEtapeMemorisee(calepinageId), // R105-5 — le bandeau dira où le brouillon s'est arrêté
       enPause: () => builderApi.current?.ajoutDePanEnCours?.() === true // ACAL1329 — rien avant le dernier point
         || releveRef.current?.glisseEnCours() === true, // ACAL1347 — ni pendant un glissé : écrit après le relâchement
       hacher: empreinteSansVue, // ACAL1345 — choisir un pan dans la liste n'écrit aucun brouillon

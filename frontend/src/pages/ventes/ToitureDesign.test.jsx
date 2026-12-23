@@ -271,6 +271,33 @@ describe('ToitureDesign — mode devis (PV20)', () => {
     }
   })
 
+  it('R105-5 — le bandeau dit ce que le brouillon contient ; « Effacer ce brouillon » demande confirmation', async () => {
+    const id = CTX_CAL.calepinage.id
+    const cle = `calepinage_brouillon:${id}:anonyme:${CTX_CAL.geometrie.empreinte_document}`
+    const layout = { version: 2, zones: [{ id: 'z1', geometry: { panels: [{ cx: 0, cy: 0 }, { cx: 1, cy: 0 }] } }] }
+    window.localStorage.setItem(cle, JSON.stringify({ layout, horodatage: '2026-10-05T09:00:00.000Z', etape: 'panneaux' }))
+    try {
+      calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+      rendreCalepinage(id)
+      expect(await screen.findByTestId('cal-brouillon-resume')).toHaveTextContent('2 panneaux posés · étape Panneaux')
+      confirmMock.mockClear()
+      confirmMock.mockResolvedValueOnce(false) // « Garder le brouillon »
+      await userEvent.click(screen.getByTestId('cal-brouillon-ignorer'))
+      await waitFor(() => expect(confirmMock).toHaveBeenCalledWith(expect.objectContaining({
+        title: 'Effacer ce brouillon ?', confirmLabel: 'Effacer le brouillon', cancelLabel: 'Garder le brouillon',
+        description: expect.stringMatching(/05\/10\/2026.*2 panneaux posés · étape Panneaux/),
+      })))
+      expect(screen.getByTestId('cal-brouillon-bandeau')).toBeTruthy()
+      expect(window.localStorage.getItem(cle)).not.toBeNull()
+      expect(calepinageApi.calepinages.effacerBrouillon).not.toHaveBeenCalled()
+      await userEvent.click(screen.getByTestId('cal-brouillon-ignorer')) // confirmé (OUI par défaut du harnais)
+      await waitFor(() => expect(screen.queryByTestId('cal-brouillon-bandeau')).toBeNull())
+      expect(window.localStorage.getItem(cle)).toBeNull()
+    } finally {
+      window.localStorage.removeItem(cle)
+    }
+  })
+
   /* ACAL85 — une conception NON enregistrée ne se perd plus en silence :
      `useDirtyGuard` arme `beforeunload` et « Fermer » confirme d'abord. */
   describe('ACAL85 — garde de sortie de l’atelier', () => {

@@ -673,8 +673,10 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       expect(window.localStorage.getItem(cle)).not.toBeNull()
       // T4-X8-010 — le bouton dit ce qu'il fait, et le fait : CE brouillon est effacé, le bandeau ne revient pas pour lui.
       expect(screen.getByTestId('cal-brouillon-ignorer')).toHaveTextContent(/^Effacer ce brouillon$/)
+      const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true) // R105-5 — une confirmation avant d'effacer
       await userEvent.click(screen.getByTestId('cal-brouillon-ignorer'))
-      expect(screen.queryByTestId('cal-brouillon-bandeau')).toBeNull()
+      await waitFor(() => expect(screen.queryByTestId('cal-brouillon-bandeau')).toBeNull())
+      confirmer.mockRestore()
       expect(initRoofToolPro8).toHaveBeenCalledTimes(1)
       expect(window.localStorage.getItem(cle)).toBeNull()
       cleanup(); reinitialiserBoot()

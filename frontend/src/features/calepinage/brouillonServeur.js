@@ -199,12 +199,13 @@ export function creerStockageMiroir({ base, calepinageId, envoyer, effacer, sign
       const brouillon = lireBrouillonLocal(valeur)
       if (!brouillon) return
       const { layout, horodatage } = brouillon
+      const etape = typeof brouillon.etape === 'string' && brouillon.etape ? { etape: brouillon.etape } : {} // R105-5
       const hashBase = cle.slice(cle.lastIndexOf(':') + 1)
       const utilisateurId = cle.slice(prefixe.length, cle.indexOf(':', prefixe.length))
       memoriserEcritureDuPoste(local, { calepinageId, utilisateurId }, horodatage)
       const genEffacement = effacements.get(cle) ?? 0
       silencieux(() => (effacements.get(cle) ?? 0) === genEffacement
-        ? Promise.resolve(envoyer(calepinageId, { layout, horodatage, base_empreinte: baseServeur(hashBase) }))
+        ? Promise.resolve(envoyer(calepinageId, { layout, horodatage, base_empreinte: baseServeur(hashBase), ...etape }))
           .then((res) => { reussi(); return res }) : null, sinonRefus)
     },
     removeItem(cle) {
@@ -236,7 +237,8 @@ export async function lireBrouillonServeur({ lire, calepinageId, hashBase, layou
     // R105-2 — rangé sur une AUTRE empreinte (le dossier a changé depuis) : proposé quand même, et dit (`perime`).
     const perime = (b.base_empreinte ?? '') !== baseServeur(hashBase)
     const cePoste = brouillonEcritParCePoste(base, { calepinageId, utilisateurId }, b.horodatage)
-    return { layout: b.layout, horodatage: b.horodatage, serveur: true, ...(cePoste ? { cePoste: true } : {}), ...(perime ? { perime: true } : {}) }
+    const etape = typeof b.etape === 'string' && b.etape ? { etape: b.etape } : {} // R105-5
+    return { layout: b.layout, horodatage: b.horodatage, serveur: true, ...(cePoste ? { cePoste: true } : {}), ...(perime ? { perime: true } : {}), ...etape }
   } catch {
     return null
   }

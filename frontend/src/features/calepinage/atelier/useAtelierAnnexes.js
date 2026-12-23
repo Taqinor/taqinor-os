@@ -7,7 +7,9 @@ import { store } from '../../../store'
 import { normaliserTextureToit } from '../../crm/workspace/photoToit'
 import { construireCle, effacerBrouillon, memoriserReprise } from '../brouillon'
 import { effacerBrouillonsPerimes, rebaserBrouillonPerime } from '../brouillonPerime.js'
-import { creerStockageMiroir } from '../brouillonServeur.js'
+import { creerStockageMiroir, formaterDateHeureBrouillon } from '../brouillonServeur.js'
+import { resumerBrouillon } from '../brouillonResume.js'
+import { ETAPES } from './parcoursGuide.js'
 import { stockageBrouillonLocal, stockageSessionLocal } from './contexteAtelier.js'
 
 export function useConsultationPan({
@@ -32,6 +34,7 @@ export function useConsultationPan({
 
 export function useReprisesBrouillon({
   builderApi, brouillonPropose, setBrouillonPropose, setGenError, calepinageId, utilisateurCourantId, hashBaseBrouillon,
+  confirm = null,
 }) {
   // CALX68 — décision du bandeau de reprise : « Reprendre » substitue le
   // layout du brouillon AVANT le boot du constructeur (le seul moment où
@@ -76,7 +79,17 @@ export function useReprisesBrouillon({
     }
     window.location.reload()
   }
-  const ignorerBrouillon = () => {
+  const ignorerBrouillon = async () => {
+    // R105-5 — effacer un brouillon est sans retour : UNE confirmation, qui redit ce qu'il contient.
+    if (brouillonPropose && typeof confirm === 'function') {
+      const contenu = [formaterDateHeureBrouillon(brouillonPropose.horodatage), resumerBrouillon(brouillonPropose, ETAPES).texte].filter(Boolean).join(' — ')
+      const ok = await confirm({
+        title: 'Effacer ce brouillon ?',
+        description: `Le brouillon non enregistré${contenu ? ` du ${contenu}` : ''} sera effacé pour de bon. La conception enregistrée n’est pas touchée.`,
+        confirmLabel: 'Effacer le brouillon', cancelLabel: 'Garder le brouillon', destructive: true,
+      })
+      if (!ok) return
+    }
     // R105-2 — le brouillon d'avant un changement fait ailleurs s'efface sous ses anciennes clés (geste choisi).
     if (brouillonPropose?.perime) {
       effacerBrouillonsPerimes({
