@@ -87,7 +87,6 @@
     "annualKwh": 0,
     "savings": null
   },
-  "scenario": "reseau",
   "panelWatt": 720,
   "battery": null,
   "source": "lead",

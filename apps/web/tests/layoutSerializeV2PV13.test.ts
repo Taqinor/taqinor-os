@@ -85,7 +85,7 @@ describe('PV13 — la v2 AJOUTE sans rien retirer', () => {
     const l = serializeLayout(ctx, 9000);
     expect(l.version).toBe(2);
     expect(l.result).toBeDefined();
-    expect(l.scenario).toBe('reseau'); // défaut
+    expect('scenario' in l).toBe(false); // M2 : rien de choisi ⇒ clé absente
     expect(l.panelWatt).toBe(PANEL2_WATT);
     expect(l.battery).toBeNull();
     expect(l.source).toBe('lead');
