@@ -864,8 +864,9 @@ class FeuilleCoteeTest(SimpleTestCase):
             self.assertIn('%s : %s' % (nom, valeur), texte_de_svg(svg))
         self.assertIn('Distances mesurées en plan, projection horizontale '
                       'du pan', texte_de_svg(svg))
-        self.assertIn('Cheminee', svg)
-        self.assertIn('2,00 m', svg)
+        # La feuille remise ne porte pas le nom d'atelier de la zone.
+        self.assertNotIn('Cheminee', svg)
+        self.assertIn('Zone laissée libre : 2,00 m', texte_de_svg(svg))
 
     def test_champ_au_contact_quatre_lettres_distinctes_dans_la_feuille(self):
         """ACAL1712 — champ au contact des rives ouest et nord : quatre cotes
