@@ -1,6 +1,6 @@
 {
   "endpoint": "POST /api/django/calepinage/calepinages/<int:pk>/pompage/",
-  "pourquoi": "CONTRAT D'ABORD (PACT10/PACT11). CAL159 est l'écran de pompage du module (puits, besoin, réservoir, courbe de pompe avec point de fonctionnement, 12 volumes mensuels, pompe et variateur retenus) ; CAL155-CAL158 ont posé le dimensionnement dans `services/pompage.py` mais AUCUNE porte HTTP ne l'exposait — l'écran n'aurait eu d'autre choix que d'interpoler la courbe lui-même, ce que la tâche interdit explicitement (« toutes les valeurs viennent du backend, aucune interpolation de courbe côté écran »). Cet échantillon fige la forme AVANT les deux moitiés. POST et non GET : le calcul dépend entièrement d'une SAISIE (puits, besoin, réservoir, débit souhaité) qui n'a pas sa place dans une query-string, et il n'écrit RIEN — aucun statut, aucune version, aucune ligne de devis. Chaque grandeur porte sa SOURCE (`saisie` pour ce que l'utilisateur a tapé, `fiche` pour le catalogue, `calculee` pour une HMT itérée, `pvgis` pour l'irradiation réelle) — jamais une valeur par défaut inventée. Une donnée manquante fait tomber le bloc concerné à `null` (la carte disparaît côté écran) et NOMME le champ fautif dans `erreurs`, jamais un message générique ni un zéro de remplacement. `volumes` vaut `null` quand aucune pompe À COURBE n'est retenue : la règle fondateur « jamais de m³/jour pour une pompe sans courbe » est tenue côté serveur, l'écran écrit alors « non calculé — pompe sans courbe ». AUCUNE clé de prix d'achat ni de marge. ACAL2178 — `ecart_pompe` (forme : `exemple_ecart_pompe` de `calepinage_design_context.json`) : la pompe du devis agricole diffère de celle du calcul ; `null` quand elles sont d'accord, sans devis, ou pour un compte qui ne lit pas les devis. Le corps accepte `choix_pompe` : `{cote: 'devis' | 'calepinage', devis: <produit>, calepinage: <produit>}`.",
+  "pourquoi": "CONTRAT D'ABORD (PACT10/PACT11). CAL159 est l'écran de pompage du module (puits, besoin, réservoir, courbe de pompe avec point de fonctionnement, 12 volumes mensuels, pompe et variateur retenus) ; CAL155-CAL158 ont posé le dimensionnement dans `services/pompage.py` mais AUCUNE porte HTTP ne l'exposait — l'écran n'aurait eu d'autre choix que d'interpoler la courbe lui-même, ce que la tâche interdit explicitement (« toutes les valeurs viennent du backend, aucune interpolation de courbe côté écran »). Cet échantillon fige la forme AVANT les deux moitiés. POST et non GET : le calcul dépend entièrement d'une SAISIE (puits, besoin, réservoir, débit souhaité) qui n'a pas sa place dans une query-string, et il n'écrit RIEN — aucun statut, aucune version, aucune ligne de devis. Chaque grandeur porte sa SOURCE (`saisie` pour ce que l'utilisateur a tapé, `fiche` pour le catalogue, `calculee` pour une HMT itérée, `pvgis` pour l'irradiation réelle) — jamais une valeur par défaut inventée. Une donnée manquante fait tomber le bloc concerné à `null` (la carte disparaît côté écran) et NOMME le champ fautif dans `erreurs`, jamais un message générique ni un zéro de remplacement. `volumes` vaut `null` quand aucune pompe À COURBE n'est retenue : la règle fondateur « jamais de m³/jour pour une pompe sans courbe » est tenue côté serveur, l'écran écrit alors « non calculé — pompe sans courbe ». AUCUNE clé de prix d'achat ni de marge.",
   "exemple": {
     "calepinage": 1,
     "entrees": {
@@ -113,7 +113,6 @@
       {"code": "immersion_minimale", "champ": "profondeur_calage_m", "message": "Immersion minimale de la pompe (5,0 m) > hauteur d'eau au-dessus de la pompe (3,0 m)."},
       {"code": "plafond_forage", "champ": "debit_exploitation_m3h", "message": "Le forage ne donne que 7,7 m³/h : le débit de la pompe est plafonné à cette valeur, le volume pompé est réduit d’autant."}
     ],
-    "ecart_pompe": null,
     "enregistre": true,
     "motif_non_enregistre": null
   },
@@ -290,7 +289,6 @@
       "aucune pompe à courbe ne délivre le débit demandé à cette HMT — aucun m³/jour n'est publié (une pompe sans courbe ne produit jamais de volume chiffré)"
     ],
     "alertes": [],
-    "ecart_pompe": null,
     "enregistre": false,
     "motif_non_enregistre": "calcul incomplet : debit_souhaite_m3h, hmt_saisie"
   }

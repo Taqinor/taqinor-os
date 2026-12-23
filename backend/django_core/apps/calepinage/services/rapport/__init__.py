@@ -663,7 +663,6 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
         etat_de_conception, identite_du_calepinage, styles_de_societe,
     )
     from ..documents.libelles_document import libelle, resolution_langue
-    from ..arbitrage_devis import autre_pompe_au_devis
 
     resolution = resolution_langue(calepinage, langue)
     langue_servie = resolution['langue']
@@ -750,9 +749,6 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
         'company_id': getattr(calepinage, 'company_id', None),
         'pompage': pompage,
         'sans_simulation': bool(pompage and sans_sim),
-        # ACAL2178 — le devis vend une autre pompe et personne n'a encore choisi : la section le dit.
-        'autre_pompe_au_devis': any(ligne['code'] == 'pompage' for ligne in lignes)
-        and autre_pompe_au_devis(calepinage, resultat_stocke),
         'controles_bloquants': list(controles_bloquants or ()),
     }
 
@@ -776,7 +772,6 @@ def contexte_de_section(rapport, section):
         'company_id': rapport.get('company_id'),
         'pompage': bool(rapport.get('pompage')),
         'sans_simulation': bool(rapport.get('sans_simulation')),
-        'autre_pompe_au_devis': bool(rapport.get('autre_pompe_au_devis')),
         'controles_bloquants': rapport.get('controles_bloquants') or [],
         'libelle': functools.partial(libelle, langue=rapport['langue']),
     }

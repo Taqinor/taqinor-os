@@ -135,15 +135,6 @@ _RESERVES = (
     ('aucune variante du champ n’est retenue',
      'la puissance du champ solaire n’est pas encore arrêtée',
      'the solar array size is not yet set'),
-    # ACAL2178 — la pompe gardée du devis : le français servi parle à l'équipe, la pièce dit le fait.
-    ('la pompe gardée débite moins',
-     'Cette pompe débite moins que le débit souhaité à cette hauteur manométrique.',
-     'This pump delivers less than the desired flow at this head.'),
-    ('la pompe gardée n’a pas de courbe',
-     "Courbe constructeur de la pompe non publiée : aucun volume d'eau n'est calculé.",
-     'Pump manufacturer curve not published: no water volume is calculated.'),
-    ('la pompe du devis n’est plus dans', '', ''),
-    ('la pompe gardée n’est pas à la tension', '', ''),  # note de l'équipe, comme « l’autre tension »
     ('aucune pompe à courbe',
      "Aucune pompe n'est retenue pour ce débit à cette hauteur "
      "manométrique : aucun volume d'eau n'est publié.",
@@ -326,14 +317,6 @@ def _bloc_volumes(volumes, besoin, langue='fr'):
         entete, lignes, note)
 
 
-def _pompe_du_devis_gardee(contexte):
-    """ACAL2178 — la pompe imprimée est-elle celle du devis, gardée par l'utilisateur (choix rangé) ?"""
-    stocke = contexte.get('resultat_stocke') or {}
-    choix = (stocke.get('pompage_saisie') or {}).get('choix_pompe') or {}
-    pompe = (stocke.get('pompage_dernier') or {}).get('pompe') or {}
-    return choix.get('cote') == 'devis' and str(choix.get('devis')) == str(pompe.get('produit'))
-
-
 def html_de_section(contexte):
     """Le corps de la section ``pompage`` — servi, jamais recalculé."""
     bloc = (contexte.get('resultat_stocke') or {}).get('pompage_dernier') or {}
@@ -343,11 +326,7 @@ def html_de_section(contexte):
                      for cle, code in _ENTREES if cle in entrees]),
              _bloc_hmt(bloc.get('hmt') or {}, langue),
              _bloc_materiel(bloc.get('pompe'), bloc.get('variateur'), langue,
-                            # La note dit la règle de choix du calcul : fausse pour la pompe gardée du devis.
-                            debit_souhaite=None if _pompe_du_devis_gardee(contexte)
-                            else entrees.get('debit_souhaite_m3h')),
-             '<p class="note">%s</p>' % libelle('pmp_autre_pompe_au_devis', langue)
-             if contexte.get('autre_pompe_au_devis') else '',
+                            debit_souhaite=entrees.get('debit_souhaite_m3h')),
              _bloc_volumes(bloc.get('volumes'), bloc.get('besoin'), langue)]
     autonomie = (bloc.get('besoin') or {}).get('autonomie_jours')
     if autonomie is not None:
