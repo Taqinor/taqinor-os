@@ -630,13 +630,9 @@ def garde_sans_prix_de_l_etude(devis) -> bool:
     """R92-11 (23/12/2026) — ce devis garde-t-il le motif « non encore chiffré
     (N articles sans prix) » compté sur la composition de l'étude ? Seulement
     un devis sorti du brouillon avant :func:`instant_sans_prix_du_devis` : son
-    client a reçu ce document. Étude sans article à renseigner : la question
-    ne se pose pas (l'instant n'est pas lu)."""
-    params = getattr(devis, 'etude_params', None)
-    etude = params.get('etude_ci') if isinstance(params, dict) else None
-    composition = etude.get('composition') if isinstance(etude, dict) else None
-    if not isinstance(composition, dict) or not composition.get('prix_a_renseigner'):
-        return False
+    client a reçu ce document. Lot 69 — quelle que soit son étude : sans article
+    à renseigner, une ligne du devis à 0 MAD lui retirait un retour, un TRI et
+    un flux déjà reçus."""
     return _sorti_du_brouillon_avant(devis, instant_sans_prix_du_devis)
 
 

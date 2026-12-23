@@ -29,6 +29,9 @@ import crmApi from '../../../api/crmApi'
 import LeadsPage from './LeadsPage'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
+// La vue liste est `lazy` : elle se transforme ici, pas sous le délai d'un `findBy` (1 s) du premier test qui l'ouvre.
+await import('./views/ListView')
+
 const [PREMIERE, DEUXIEME] = PIPELINE_STAGES
 // Lignes tirées de l'exemple de contrat committé (crm/lead_list), champs utiles au test surchargés.
 const LISTE = exempleContrat('crm', 'lead_list')
@@ -61,7 +64,8 @@ async function menuPerdu() {
   return screen.queryByRole('menuitem', { name: /Marquer perdu/ })
 }
 
-const pickers = () => screen.findAllByTitle('Assigner un responsable')
+// Le premier montage à froid de la page dépasse la seconde par défaut (~2,1 s mesurées sous charge).
+const pickers = () => screen.findAllByTitle('Assigner un responsable', {}, { timeout: 10000 })
 
 beforeEach(() => {
   crmApi.getLeads.mockResolvedValue({ data: { ...LISTE, results: LEADS, next: null } })
@@ -69,7 +73,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); sessionStorage.clear() })
 
 describe('LeadsPage — droits métier (ADRG152)', () => {
-  it("Commercial : Responsable inerte ; Viewer : aucun geste d'écriture", async () => {
+  it("Commercial : Responsable inerte, « Marquer perdu » offert", async () => {
     for (const vue of ['liste', 'kanban']) {
       monter(COMMERCIAL, vue)
       const lignes = await pickers()
@@ -80,8 +84,10 @@ describe('LeadsPage — droits métier (ADRG152)', () => {
     // Commercial (`crm_modifier`) : « Marquer perdu » reste offert sur la carte.
     monter(COMMERCIAL, 'kanban')
     expect(await menuPerdu()).not.toBeNull()
-    cleanup()
-    // Viewer en kanban : « Responsable » inerte, aucun « Perdu », un glisser n'envoie aucun PATCH.
+  })
+
+  // Deux tests, pas un : à quatre montages de la page, le cumul dépassait sous charge les 20 s d'un seul test.
+  it("Viewer en kanban : « Responsable » inerte, aucun « Perdu », un glisser n'envoie aucun PATCH", async () => {
     monter(VIEWER, 'kanban')
     for (const b of await pickers()) expect(b).toBeDisabled()
     expect(await menuPerdu()).toBeNull()

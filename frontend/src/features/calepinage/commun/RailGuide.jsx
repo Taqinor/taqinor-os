@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { ContexteDevisSigne } from './devisSigne'
 import { ETAPES, aReglerDuRail } from '../atelier/parcoursGuide'
 import { Icone } from '../atelier/coque/primitives'
 import {
@@ -56,12 +58,15 @@ function RailVertical({ calepinageId, etapeActive, etats, manque, onChoisir, ava
   const refus = useRefusPublie(calepinageId)
   // Lot 22 (R81) — la liste n'est pas encore lue : le rail ne dit ni « fait » ni « à régler » (état neutre de chargement).
   const chargement = useLecturePretInitiale(calepinageId)
+  const signe = useContext(ContexteDevisSigne) // P95-03 — devis signé : le rail ne liste plus rien à faire
   return (
     <nav aria-label="Étapes" data-testid="cal-rail-etapes" className="cal-rail" hidden={cache || undefined}
       onKeyDown={aLaFleche} aria-busy={chargement || undefined}>
       {ETAPES.map((etape) => {
         const actif = etape.cle === etapeActive
-        const { aRegler, neutre } = aReglerDuRail({ cle: etape.cle, pret, refus, manque, chargement })
+        const releve = aReglerDuRail({ cle: etape.cle, pret, refus, manque, chargement })
+        const neutre = releve.neutre
+        const aRegler = signe ? 0 : releve.aRegler
         // Lot 11 — UN seul état, calculé ici : le compte « N à régler » affiché décide aussi de l'état (jamais « fait » + « N à régler »).
         // Lot 22 (R81) — liste pas encore lue : une étape « fait » n'est pas dite (elle le serait, puis autre chose).
         const etat = neutre && etats[etape.cle] === 'fait' ? undefined

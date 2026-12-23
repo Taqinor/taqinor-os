@@ -465,6 +465,31 @@ class TestPoseDessinee(unittest.TestCase):
         plans = self._base(self._devis(self.EST, self.OUEST), fiche=25)['plans']
         self.assertEqual({p['angle_deg'] for p in plans}, {25.0})
 
+    def test_pan_sans_azimut_prend_l_orientation_de_la_fiche_puis_le_plein_sud_suppose(self):
+        """Un pan dessiné SANS azimut devenait plein sud alors que la fiche déclare « Est » ; sans fiche, le
+        plein sud est dit supposé. L'azimut dessiné garde la priorité, une surface au sol ignore la fiche."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.domain.pose_dessinee import plan_dessine_ci, plans_de_la_pose, texte_des_plans
+        muet = {'nb_panneaux': 10, 'inclinaison_deg': 10}
+        for orientation, attendus in (('est', [-90.0]), (None, [0.0]), ('autre', [0.0])):
+            with self.subTest(orientation=orientation), mock.patch(
+                    'apps.crm.devis_selectors.lead_du_devis',
+                    return_value=SimpleNamespace(orientation=orientation)):
+                plans = self._base(self._devis(muet))['plans']
+                self.assertEqual([p['aspect_deg'] for p in plans], attendus)
+                self.assertEqual(bool(plans[0].get('orientation_supposee')), orientation != 'est')
+        devis = self._devis(muet, self.OUEST, mode_installation='commercial')
+        self.assertEqual([p['aspect_deg'] for p in plan_dessine_ci(devis, {'azimut_deg': -90})['plans']],
+                         [-90.0, 90.0])
+        sans_fiche = plan_dessine_ci(devis, {})
+        self.assertIn('10° sud (azimut 180°, 25 %, orientation supposée)', sans_fiche['source_angle'])
+        self.assertIn('10° ouest (azimut 270°, 75 %)', sans_fiche['source_angle'])
+        au_sol = plans_de_la_pose([{'poids': 5, 'toit': False, 'pente_deg': 15, 'aspect_deg': None}],
+                                  pente_fiche=None, angle_suppose=20, aspect_fiche=-90)
+        self.assertIn('sud (azimut 180°, 100 %, orientation supposée)', texte_des_plans(au_sol))
+
     def test_residentiel_le_productible_de_la_societe_garde_son_niveau(self):
         base = self._base(self._devis(self.EST, self.OUEST), societe=1500)
         # 1 500 saisi plein sud × (110 / 150) à la pose dessinée, pertes déduites.

@@ -30,6 +30,7 @@ from ..serializers import forme_reponse
 from ..serializers_pertes import (
     PertesCalepinageSerializer, PostesDePertesSerializer,
 )
+from ..services.batterie_du_devis import a_refaire_a_la_main
 from ..services.chaine_pertes import MeteoIndecise
 from ..services.pertes import CATALOGUE, CLES_SOCIETE_PAR_POSTE, PertesInvalides, postes_du_calepinage
 # Renommé à l'import : l'ACTION doit s'appeler ``enregistrer_pertes`` (le
@@ -259,7 +260,7 @@ def simuler(self, request, pk=None):
     * **202** — le travail est parti en tâche de fond (kind ``calepinage``,
       ``nature`` = ``simulation``), à suivre sur ``moteur/resultat/<job_id>/`` ;
     * **200** — ``forcer`` absent et empreinte inchangée : aucun recalcul, la
-      date du calcul existant est rendue ;
+      date du calcul existant est rendue (sauf un résultat rangé sans la batterie du devis lié) ;
     * **409** — refus NOMMANT le réglage ou le champ fautif (règle fondateur :
       jamais un « non enregistré » générique) : mode météo, pan équipé,
       épingle du site, températures saisies (ACAL126), variante sans
@@ -336,6 +337,8 @@ def simuler(self, request, pk=None):
     entete = entete if isinstance(entete, dict) else {}
     # Lot 22 (reprise R62) — LA garde du service : un résultat rangé comme
     # une année sur un fichier météo court se recalcule à la relance.
+    # P94-02 — et un résultat rangé sans la batterie du devis la compte à la relance.
+    forcer = forcer or a_refaire_a_la_main(porteur.resultat, contexte)
     if not forcer and empreinte_deja_calculee(porteur, meta['hash_entree']):
         # ACAL2070 (reprise) — la pose a pu changer sans toucher l'entrée :
         # la clé qui nomme la pose simulée suit, pour que la liste la serve.

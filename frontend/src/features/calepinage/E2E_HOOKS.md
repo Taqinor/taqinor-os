@@ -1075,7 +1075,7 @@ retiré plus un hook ajouté.
 | `cal-panneaux-module` | étape Panneaux : carte du modèle de panneau. |
 | `cal-pan-par-defaut` | étape Panneaux : pastille « Par défaut » du panneau par défaut de la société dans la liste des modèles (D-ACAL-169). |
 | `cal-panneaux-option-facture` | étape Panneaux : option « Couvrir la facture ». |
-| `cal-panneaux-prix-manquant` | étape Panneaux : « Chiffrage indisponible : N prix de prestations C&I à renseigner » dans la carte « Couvrir la facture » (refus_code `prix_a_renseigner`, lots 69 et 73). |
+| `cal-panneaux-prix-manquant` | étape Panneaux : « Chiffrage indisponible : N prix de prestations à renseigner » dans la carte « Couvrir la facture » (refus_code `prix_a_renseigner`, lots 69 et 73). |
 | `cal-panneaux-prix-manquant-plus` | étape Panneaux : la liste repliée des postes sans prix et le lien vers le réglage (ou « à régler par un administrateur »). |
 | `cal-puce-prix-manquant` | étape Panneaux, bande de la carte : le même dire sous « De la consommation » déplié (lot 73). |
 | `cal-conception-prix-manquant` | étape Résultats : le même dire dans le refus de la conception (lot 73). |

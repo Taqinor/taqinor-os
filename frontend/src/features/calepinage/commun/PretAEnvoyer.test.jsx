@@ -28,6 +28,7 @@ import PretAEnvoyer from './PretAEnvoyer'
 import { RefusReplie } from './GroupesPretAEnvoyer'
 import { libelleEtat } from '../electrique/etatVerdict'
 import RailGuide from './RailGuide'
+import { ContexteDevisSigne } from './devisSigne'
 import ApercuMaterielDevis from './ApercuMaterielDevis'
 import { ongletParCle } from '../atelier/onglets'
 import { premierOngletEtape } from '../atelier/parcoursGuide'
@@ -1263,5 +1264,21 @@ describe('Rejeu 31 (4) — « Le devis portera » en pleine largeur, sous les co
     ] } })
     render(<div data-testid="ici"><ApercuMaterielDevis calepinageId={7} /></div>)
     expect(screen.getByTestId('ici').contains(await screen.findByText('Le devis portera :'))).toBe(true)
+  })
+})
+
+describe('Prêt à envoyer ? sur un devis signé (P95-03)', () => {
+  it('les points sont relevés à la signature : ni « à régler », ni « Régler », ni « bloque le devis »', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue({ data: { ...pret, controles: ELECTRIQUES, pret: false, nombre_bloquants: 1, nombre_a_regler: 1 } })
+    render(
+      <MemoryRouter>
+        <ContexteDevisSigne.Provider value><PretAEnvoyer calepinageId={958} groupes testIdCompte="compte" /></ContexteDevisSigne.Provider>
+      </MemoryRouter>,
+    )
+    const compte = await screen.findByTestId('compte')
+    expect(compte).toHaveTextContent('2 points relevés à la signature, pour information.')
+    const carte = screen.getByTestId('cal-pret-a-envoyer')
+    expect(carte).not.toHaveTextContent(/à régler|bloque/i)
+    expect(within(carte).queryByRole('button', { name: /Régler/ })).toBeNull()
   })
 })

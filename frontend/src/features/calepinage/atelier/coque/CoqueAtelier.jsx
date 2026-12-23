@@ -5,7 +5,7 @@ import { ecouterMateriel } from '../../../../api/calepinageMateriel'
 import { ErrorBoundary, SkeletonCard, SkeletonText } from '../../../../ui'
 import BarreEnregistrement from '../BarreEnregistrement'
 import {
-  abonnerIssuesDevis, cleIssueDevis, estAtelierPompage, formaterHeureBrouillon, lireIssueDevis,
+  abonnerIssuesDevis, cleIssueDevis, estAtelierPompage, formaterMomentCalcul, lireIssueDevis,
 } from '../contexteAtelier'
 import { ecouterResultat, publierPoseModifiee, publierResultat } from '../simulationFraiche' // T4-X9-004 — un seul résultat relu, partagé
 import { useModeExpertParAdresse } from '../modeExpert'
@@ -19,6 +19,7 @@ import {
 import {
   DELAIS_RELECTURE_MS, PLAFOND_RECALCUL_MS, suiteDeRelectures, useAReglerPret, useEtatLecturePret, useLecturePretInitiale,
 } from '../../commun/lecturePretAEnvoyer'
+import { ContexteDevisSigne } from '../../commun/devisSigne'
 import { useRefusPublie } from '../../production/refusPublie'
 import { simulationPartielle } from '../../production/chiffresServis'
 import { BandeauAlertes } from './BandeauxCoque'
@@ -32,6 +33,7 @@ import PanneauEtape from './PanneauEtape'
 import { BoutonOr } from './primitives'
 import RailEtapes from './RailEtapes'
 import { useToastsHorsDuBouton } from './toastsAtelier'
+import { RAISON_LECTURE_SEULE } from '../../conflitEcriture'
 
 /* ============================================================================
    COQUE (maquettes 22/11) — L'ATELIER PLEIN ÉCRAN DU MODULE CALEPINAGE.
@@ -132,7 +134,7 @@ function useFermetureFeuille(feuille, fermer, cleLieu) {
 }
 
 const etatSimulation = (data) => (data?.calcule_le && data?.simulation_perimee === false
-  ? `Simulation ${simulationPartielle(data) ? 'partielle' : 'à jour'} · ${formaterHeureBrouillon(data.calcule_le)}` : null)
+  ? `Simulation ${simulationPartielle(data) ? 'partielle' : 'à jour'} · ${formaterMomentCalcul(data.calcule_le)}` : null)
 
 /** Le résultat SERVI (`resultat/`) à toute étape : « Simulation à jour · HH:MM » à
     Résultats, et la ligne « N panneaux · x kWc (· onduleur) » du bandeau (maquettes). `null` tant qu'il n'est pas lu. */
@@ -311,8 +313,9 @@ function useOutilsDessinInertes(ferme) {
     if (!ferme) return undefined
     const outils = [...(groupe.current?.querySelectorAll(OUTILS_DESSIN) ?? [])]
       .filter((el) => !el.matches(OUTILS_LECTURE) && !el.querySelector(OUTILS_LECTURE))
-    outils.forEach((el) => el.setAttribute('inert', ''))
-    return () => outils.forEach((el) => el.removeAttribute('inert'))
+    // Un élément `inert` ne reçoit plus le survol : la raison se pose sur son parent.
+    outils.forEach((el) => { el.setAttribute('inert', ''); el.parentElement?.setAttribute('title', RAISON_LECTURE_SEULE) })
+    return () => outils.forEach((el) => { el.removeAttribute('inert'); el.parentElement?.removeAttribute('title') })
   }, [ferme])
   return groupe
 }
@@ -338,7 +341,8 @@ export default function CoqueAtelier({
   const lecturePret = useAReglerPret(calepinageId)
   const refusPublie = useRefusPublie(calepinageId)
   const chargementPret = useLecturePretInitiale(calepinageId)
-  const aReglerTiroir = useEtatLecturePret(calepinageId) ? 0
+  const devisSigne = ecranProps.contexte?.calepinage?.devis_lie?.statut === 'accepte' // P95-03
+  const aReglerTiroir = useEtatLecturePret(calepinageId) || devisSigne ? 0
     : totalARegler({ pret: lecturePret, refus: refusPublie, manque: parcours.manque, chargement: chargementPret })
   const cleActive = resoudreOnglet(parametres.get(PARAM_ONGLET))?.cle ?? null
   const { cleEtape } = vueParcours(cleActive, parcours.etats, expert, parcours.memorisee)
@@ -579,9 +583,10 @@ export default function CoqueAtelier({
   ) : null
 
   return (
+    <ContexteDevisSigne.Provider value={devisSigne}>
     <ContexteCoque.Provider value={valeurCoque}>
       <div className="rp9-host cal-coque" data-testid="cal-coque" data-etape={cleEtape} data-cadre={cadre}
-        data-avance={expert ? '1' : '0'} data-expert={expert ? '1' : '0'} data-feuille={feuille ? '1' : undefined}
+        data-avance={expert ? '1' : '0'} data-expert={expert ? '1' : '0'} data-feuille={feuille ? '1' : undefined} data-lecture-seule={ecranProps.outilsFermes === true ? '1' : undefined}
         data-presentation={presentation ? '1' : undefined}>
         <BarreProjet cache={!!presentation} retour={retour} titre={titre} expert={expert} onExpert={basculerExpert}
           sousTitre={sousTitrePose(resultatServi, poseVivante, { pompage: estAtelierPompage(ecranProps.contexte) }) || sousTitre}
@@ -669,5 +674,6 @@ export default function CoqueAtelier({
         })}
       </div>
     </ContexteCoque.Provider>
+    </ContexteDevisSigne.Provider>
   )
 }

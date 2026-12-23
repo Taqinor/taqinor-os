@@ -29,7 +29,7 @@ import ventesApi from '../../../../../api/ventesApi'
 import EtapeResultats from './EtapeResultats'
 import CoqueAtelier from '../CoqueAtelier'
 import RedirectionOnglet from '../../RedirectionOnglet'
-import { formaterHeureBrouillon } from '../../contexteAtelier'
+import { formaterHeureBrouillon, formaterMomentCalcul } from '../../contexteAtelier'
 import { oublierLecturesServies } from './panneaux/lectures'
 import PanneauPertesUnifie from '../../PanneauPertesUnifie'
 
@@ -1055,7 +1055,7 @@ describe('Étape Résultats — le bandeau suit la fin du calcul (ACAL1653)', ()
       </MemoryRouter>,
     )
     await screen.findByTestId('cal-resultats-tuiles')
-    const attendu = `Simulation ${mot} · ${formaterHeureBrouillon('2026-11-26T14:32:00Z')}`
+    const attendu = `Simulation ${mot} · ${formaterMomentCalcul('2026-11-26T14:32:00Z')}`
     await waitFor(() => expect(screen.getByTestId('cal-etat-enregistrement')).toHaveTextContent(attendu))
     expect(screen.getByTestId('cal-etat-enregistrement')).not.toHaveTextContent(formaterHeureBrouillon('2026-11-26T13:10:00Z'))
   })

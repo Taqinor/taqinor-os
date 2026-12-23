@@ -33,6 +33,7 @@ import { PARAM_ONGLET } from '../../onglets'
 import PrixARenseigner from '../../../commun/PrixARenseigner'
 import CorrectionFiche from '../../../commun/CorrectionFiche'
 import { phrasePrixARenseigner, postesDuMotif } from '../../../commun/prixARenseigner.helpers'
+import { RAISON_LECTURE_SEULE } from '../../../conflitEcriture'
 
 /* Lot 69 (parcours-suite) — le code servi par `cible-factures/` quand un prix de prestation manque
    (`apps/ventes/domain/etude_ci.py::CODE_PRIX_A_RENSEIGNER`) et la ligne courte que la carte dit à sa place. */
@@ -516,7 +517,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
       </div>
       {solSeul && <ChampAuSolPose panneaux={solPose.panneaux} />}
       {!solSeul && <button type="button" className="cal-pan-option-pose" aria-pressed={factureChoisie}
-        disabled={lectureSeule || !cible?.panneaux || !besoin} onClick={() => { if (!factureChoisie) g.besoin(cible.panneaux) }}
+        disabled={lectureSeule || !cible?.panneaux || !besoin} title={lectureSeule ? RAISON_LECTURE_SEULE : undefined} onClick={() => { if (!factureChoisie) g.besoin(cible.panneaux) }}
         data-testid="cal-panneaux-option-facture">
         <span className="cal-pan-option-tete">
           <span className="cal-pan-option-nom">Couvrir la facture</span>
@@ -590,7 +591,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
         </p>
       )}
       <button type="button" className="cal-pan-option-pose" aria-pressed={max}
-        disabled={lectureSeule || !besoin} onClick={choisirLePlus} data-testid="cal-panneaux-option-max">
+        disabled={lectureSeule || !besoin} title={lectureSeule ? RAISON_LECTURE_SEULE : undefined} onClick={choisirLePlus} data-testid="cal-panneaux-option-max">
         <span className="cal-pan-option-nom">Le plus de panneaux</span>
         {ligneMax && <span className="cal-pan-option-ligne"><Ligne texte={ligneMax} /></span>}
         {maxEnCalcul && <span className="cal-pan-option-ligne" data-zone="max-en-calcul">calcul en cours</span>}
@@ -740,7 +741,7 @@ function PartNonLue({ part, cote }) {
   )
 }
 
-function AlerteOmbre({ ombre, g, calepinageId = null }) {
+function AlerteOmbre({ ombre, g, calepinageId = null, lectureSeule = false }) {
   const [, relire] = useState(0)
   if (!ombre || ombreGardee(calepinageId, ombre)) return null
   const garder = () => { garderOmbre(calepinageId, ombre); relire((v) => v + 1) }
@@ -793,7 +794,7 @@ function AlerteOmbre({ ombre, g, calepinageId = null }) {
           saison && heure != null ? `, surtout en ${saison} vers ${heure} h` : ''}.` : ''}
       </p>
       <div className="cal-pan-alerte-actions">
-        <BoutonMarine onClick={g.retirerOmbre}>
+        <BoutonMarine onClick={g.retirerOmbre} disabled={lectureSeule} title={lectureSeule ? RAISON_LECTURE_SEULE : undefined}>
           {n === 1 ? 'Retirer ce panneau' : `Retirer ces ${n} panneaux`}
         </BoutonMarine>
         <button type="button" className="cal-pan-garder" onClick={garder}>Garder</button>
@@ -1094,7 +1095,7 @@ export default function EtapePanneaux({
   const choixSens = (
     <div data-testid="cal-panneaux-sens-pose">
       <Segmente libelle="Sens de pose" grand className="cal-segmente-pose" options={SENS_AVEC_PICTO}
-        valeur={etat.orientation} onChange={(v) => { if (v !== etat.orientation) gestesEcran.orientation(v) }} />
+        valeur={etat.orientation} raison={lectureSeule ? RAISON_LECTURE_SEULE : null} onChange={(v) => { if (v !== etat.orientation) gestesEcran.orientation(v) }} />
     </div>
   )
   return (
@@ -1124,7 +1125,7 @@ export default function EtapePanneaux({
         )}
       </section>
       {/* Lot 64 (ACAL1296 / ACAL1829) — maquette v2 : l'alerte suit « Sens de pose » ; plus bas, elle tombait sous le pli à 1440 × 900. */}
-      <AlerteOmbre key={`${etat.ombre?.n ?? 0}-${etat.ombre?.perte ?? 0}`} ombre={etat.ombre} g={g} calepinageId={calepinageId} />
+      <AlerteOmbre key={`${etat.ombre?.n ?? 0}-${etat.ombre?.perte ?? 0}`} ombre={etat.ombre} g={g} calepinageId={calepinageId} lectureSeule={lectureSeule} />
       {/* Maquette v2 : pas de « Retirer un panneau » — il garde sa fonction (T4-X7-012) dans « Personnaliser la disposition ». */}
       <ToitTerrasse documentOutil={documentOutil} />
       <PersonnaliserDisposition lectureSeule={lectureSeule} rafraichir={rafraichir} etat={etat} g={g}

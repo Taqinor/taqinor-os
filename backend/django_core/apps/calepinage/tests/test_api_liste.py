@@ -143,6 +143,19 @@ class FiltresListeTest(BaseApiCalepinage):
             ids, {self.sur_lead.pk, self.sur_lead_2.pk, self.sur_client.pk})
         self.assertNotIn(self.etranger.pk, ids)
 
+    def test_les_pages_couvrent_la_societe_sans_la_voisine(self):
+        """Lot 69 — l'écran lit la liste par pages : chaque ligne une fois."""
+        lues, compte = [], set()
+        for page in (1, 2):
+            reponse = self.api.get(URL, {'page': page, 'page_size': 2})
+            self.assertEqual(reponse.status_code, 200, reponse.data)
+            compte.add(reponse.data['count'])
+            lues += [ligne['id'] for ligne in reponse.data['results']]
+        self.assertEqual(compte, {3})
+        self.assertIsNone(reponse.data['next'])
+        self.assertEqual(sorted(lues), sorted(
+            [self.sur_lead.pk, self.sur_lead_2.pk, self.sur_client.pk]))
+
     def test_filtre_lead(self):
         self.assertEqual(self._ids(lead=self.lead.pk), {self.sur_lead.pk})
 
@@ -1737,3 +1750,83 @@ class ProductionPerimeeParLeMaterielTest(BaseApiCalepinage):
 
         self.assertIsNone(ligne['production_kwh_an'])
         self.assertIsNone(ligne['production_nature'])
+
+
+class OnduleurDeListeSansRangementTest(BaseApiCalepinage):
+    """Liste — lignes à version courante SANS devis ni onduleur rangé : l'onduleur composé à un affichage
+    n'est pas recomposé au suivant (cache par société, clé = empreinte des entrées et du catalogue)."""
+
+    def setUp(self):
+        super().setUp()
+        from unittest import mock
+
+        from django.core.cache import cache
+
+        from apps.calepinage.services.electrique import enregistrer_fournisseur_temperatures
+        from apps.ventes import tasks
+
+        from . import test_calx390_budgets_requetes as budgets
+        from .test_acal_empreinte_simulation import _tmy_rejoue
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        relance = mock.patch.object(tasks.task_relancer_conception, 'apply_async')  # jamais le courtier
+        relance.start()
+        self.addCleanup(relance.stop)
+        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
+        self.budgets, self._rang = budgets, 0
+        self.lire = lambda: budgets._lire_liste(self)
+
+    def _devis(self):
+        return self.budgets.BudgetsRequetesCalepinageEnBaseTest._devis(self)
+
+    def _semer_reelles(self, produits, nombre, etiquette):
+        return self.budgets.LignesLuesUneFoisTest._semer_reelles(self, produits, nombre, etiquette)
+
+    def _semer(self, produits, nombre, etiquette):
+        return self.budgets.LignesLuesUneFoisTest._semer_libres(self, produits, nombre, etiquette)
+
+    def _mesurer(self):
+        """``(requêtes, compositions, natures)`` d'un SECOND affichage de la liste."""
+        from unittest import mock
+
+        from apps.calepinage.services import devis_apercu
+
+        self.lire()
+        with mock.patch.object(devis_apercu, '_apercu_complet', wraps=devis_apercu._apercu_complet) as compose:
+            lignes, capture = self.lire()
+        return (len(capture.captured_queries), compose.call_count,
+                {ligne['id']: ligne['production_nature'] for ligne in lignes})
+
+    def test_un_second_affichage_coute_autant_a_1_qu_a_5_lignes(self):
+        produits = self.budgets._catalogue_composable(self.company, 'cache')
+        self._semer(produits, 1, 'cache-1')
+        requetes_1, compositions_1, natures = self._mesurer()
+        self.assertEqual(len(natures), 1)
+        self._semer(produits, 4, 'cache-5')
+        requetes_5, compositions_5, natures = self._mesurer()
+        self.assertEqual(len(natures), 5)
+        self.assertEqual((compositions_1, compositions_5), (0, 0))
+        self.assertEqual(requetes_5, requetes_1)
+
+    def test_un_catalogue_ou_une_pose_qui_change_recompose(self):
+        from unittest import mock
+
+        from apps.calepinage.services import devis_apercu
+        from apps.stock.models import Produit
+
+        produits = self.budgets._catalogue_composable(self.company, 'cat')
+        pk, = self._semer(produits, 1, 'cat')
+        self.lire()
+        espion = mock.patch.object(devis_apercu, '_apercu_complet', wraps=devis_apercu._apercu_complet)
+        # Le panneau : hors du vivier onduleurs et batteries, dans l'empreinte du catalogue entier.
+        Produit.objects.filter(pk=produits['module']).update(prix_vente=13000)
+        with espion as compose:
+            self.lire()
+        self.assertEqual(compose.call_count, 1)
+        ligne = Calepinage.objects.get(pk=pk)
+        pose = dict(ligne.roof_layout, note_de_pose='changee')
+        Calepinage.objects.filter(pk=pk).update(roof_layout=pose)
+        with espion as compose:
+            self.lire()
+        self.assertEqual(compose.call_count, 1)
