@@ -132,6 +132,22 @@ describe('Lot 73 (sol-phrase) — Guidé, champ au sol : le réglage du terrain 
   })
 })
 
+describe('P99-02 — Guidé, ni contour ni champ : l’entrée « champ au sol » est à l’étape 1', () => {
+  it('le bouton pose ?onglet=terrain', async () => {
+    layout.mockResolvedValue({ data: { roof_layout: { zones: [] }, empreinte_document: 'jeton-1' } })
+    rendre({}, (hote) => { hote.querySelector('#rp9-add-area').disabled = true })
+    fireEvent.click(await screen.findByTestId('cal-toit-entree-terrain-ouvrir'))
+    expect(screen.getByTestId('sonde-url')).toHaveTextContent('onglet=terrain')
+  })
+  it('un champ au sol posé : plus de « contour du toit » ni de double entrée', async () => {
+    layout.mockResolvedValue({ data: { roof_layout: { zones: [], poseSurfaces: [{ id: 'sol-1', kind: 'sol' }] }, empreinte_document: 'jeton-1' } })
+    rendre({})
+    await screen.findByTestId('cal-toit-champ-sol')
+    expect(screen.queryByText(/contour du toit/)).toBeNull()
+    expect(screen.queryByTestId('cal-toit-entree-terrain')).toBeNull()
+  })
+})
+
 describe('Lot 73 (sol-guide-2) — champ au sol sans toit : « Créer le toit » n’est plus le premier geste', () => {
   const SOL = { id: 'sol-1', kind: 'sol', label: 'Champ au sol 1' }
   const servir = (poseSurfaces) => layout.mockResolvedValue({

@@ -8,7 +8,7 @@ import useDocumentCalepinage from '../../../useDocumentCalepinage'
 import { PiedEtape, SurCarte } from '../emplacements'
 import { BoutonMarine, BoutonOr, CarteFlottante, Icone, Indicateur, SectionEtape, Segmente } from '../primitives'
 import {
-  GESTES, aUnChampAuSol, ajoutTermine, annulerAjoutPan, appliquerCotes, commencerAjoutPan, confirmerPenteVivante, degres, enregistrerPentePan, estObjet, nomFace,
+  GESTES, aUnChampAuSol, estCalepinageAuSol, ajoutTermine, annulerAjoutPan, appliquerCotes, commencerAjoutPan, confirmerPenteVivante, degres, enregistrerPentePan, estObjet, nomFace,
   selectionnerObstacle, texteBesoin, useEtatToit,
 } from './EtapeToit.helpers'
 import { jourMois } from './panneaux/formats'
@@ -193,6 +193,9 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
   // Guidé : l'onglet « Terrain » n'est pas dans les essentiels ; un champ AU SOL (`poseSurfaces` de genre sol) y mène d'ici.
   const champAuSol = doc.etat === 'ok' && !estExpert()
     && aUnChampAuSol(doc.document)
+  // P99-02 — Guidé, aucun contour ni champ : l'entrée « champ au sol » est là dès l'étape 1.
+  const entreeTerrain = doc.etat === 'ok' && !estExpert() && !ferme && !aUnChampAuSol(doc.document)
+  const solSeul = !ferme && doc.etat === 'ok' && estCalepinageAuSol(doc.document)
   const ouvrirTerrain = () => {
     const suivants = new URLSearchParams(parametres)
     suivants.set(PARAM_ONGLET, 'terrain')
@@ -232,7 +235,9 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
           </div>
         </div>
       ) : (
-        <p className="cal-toit-pente-texte cal-toit-pente-vide">Tracez d’abord le contour du toit : sa pente et sa face s’afficheront ici.</p>
+        <p className="cal-toit-pente-texte cal-toit-pente-vide">{solSeul
+          ? 'Champ au sol : pas de toit à tracer.'
+          : 'Tracez d’abord le contour du toit : sa pente et sa face s’afficheront ici.'}</p>
       )}
       {aConfirmer && !inconnue && (
         <div className="cal-toit-pente-actions">
@@ -261,6 +266,14 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
           Champ au sol : ses dimensions se règlent dans l’onglet « Terrain ».{' '}
           <button type="button" className="cal-bouton-contour" data-testid="cal-toit-champ-sol-ouvrir" onClick={ouvrirTerrain}>
             Ouvrir l’onglet « Terrain »
+          </button>
+        </p>
+      )}
+      {entreeTerrain && (
+        <p className="cal-toit-pente-texte" data-testid="cal-toit-entree-terrain">
+          Pose au sol, sans toit ?{' '}
+          <button type="button" className="cal-bouton-contour" data-testid="cal-toit-entree-terrain-ouvrir" onClick={ouvrirTerrain}>
+            Dessiner un champ au sol
           </button>
         </p>
       )}
@@ -623,7 +636,7 @@ export default function EtapeToit({
         </details>
       ) : creation}
       <div className="cal-toit-bloc cal-toit-bloc-pente">
-        <SectionEtape titre="Pente et orientation">
+        <SectionEtape titre={!etat.outils.ferme && doc.etat === 'ok' && estCalepinageAuSol(doc.document) ? 'Champ au sol' : 'Pente et orientation'}>
           <CartePente calepinageId={calepinageId} builderApi={builderApi} documentVivant={documentVivant}
             lectureSeule={lectureSeule} enregistreLe={enregistreLe} pente={etat.pente} ferme={etat.outils.ferme && !horsEchelle} doc={doc} />
         </SectionEtape>
