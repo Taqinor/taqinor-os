@@ -258,7 +258,7 @@ describe('Étape Toit — le panneau de la maquette Main', () => {
     const carte = screen.getByTestId('cal-toit-pente-carte')
     await waitFor(() => expect(within(carte).getByText('22° · face sud')).toBeInTheDocument())
     expect(within(carte).getByText('À confirmer')).toBeInTheDocument()
-    expect(within(carte).getByText('Valeur de départ, pas une mesure : confirmez-la ou mesurez-la.')).toBeInTheDocument()
+    expect(within(carte).getByText('Valeur de départ, pas une mesure : à relever à la visite (fiche du prospect, champs « Inclinaison / pente (°) » et « Orientation »), puis à confirmer ici.')).toBeInTheDocument()
     expect(screen.getByTestId('cal-toit-pente-confirmer')).toHaveTextContent('Confirmer')
     expect(screen.getByTestId('cal-toit-pente-inconnue')).toHaveTextContent('Je ne la connais pas')
     const obstacles = screen.getByTestId('cal-toit-obstacles')

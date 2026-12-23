@@ -245,7 +245,7 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
               <p className="cal-toit-pente-texte">
                 {vue.plat
                   ? "Toit plat pris par défaut, pas une mesure : confirmez-le ou vérifiez-le."
-                  : "Valeur de départ, pas une mesure : confirmez-la ou mesurez-la."}
+                  : "Valeur de départ, pas une mesure : à relever à la visite (fiche du prospect, champs « Inclinaison / pente (°) » et « Orientation »), puis à confirmer ici."}
               </p>
             )}
             {aConfirmer && inconnue && (
