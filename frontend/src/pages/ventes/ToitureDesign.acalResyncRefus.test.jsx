@@ -49,9 +49,9 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 /** ae82388ee6 — « Resynchroniser » n'enregistre qu'une scène RETOUCHÉE : le geste (ACAL1661), puis sa retouche. */
-function scenePilotee() {
+function scenePilotee(api = {}) {
   const scene = vi.fn(() => ({ version: 2, zones: [] }))
-  reinitialiserBootMinimal({ serializeLayout: scene })
+  reinitialiserBootMinimal({ serializeLayout: scene, ...api })
   return (panneaux) => {
     fireEvent.pointerDown(document.body)
     scene.mockReturnValue({ version: 2, zones: [{ id: 'z1', neededAuto: false, neededPanels: panneaux }] })
@@ -152,7 +152,7 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
   // P95-07 — le directeur, devis ACCEPTÉ : « Passer outre : resynchroniser le devis accepté ». Sans retouche, rien n'est
   // écrit (ni conception, ni devis) et l'écran le dit ; avec retouche, le geste va jusqu'au devis ou dit pourquoi non.
   describe('P95-07 — passe-outre du directeur sur un devis accepté', () => {
-    const ouvrirEnDirecteur = async () => {
+    const ouvrirEnDirecteur = async (api) => {
       localStorage.setItem('calepinage.mode_expert.anonyme', '1')
       const lie = { ...CTX.calepinage.devis_lie, statut: 'accepte', conception_franchissable: true, a_jour: false }
       calepinageApi.calepinages.designContext.mockResolvedValue(
@@ -160,7 +160,7 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
       calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
         { data: { inchange: false, version: 4, empreinte_document: 'b'.repeat(64) }, config: { _passeOutre: true } })
       calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail'))
-      const retoucher = scenePilotee()
+      const retoucher = scenePilotee(api)
       rendreDevis(DEVIS_ID)
       const bouton = await screen.findByTestId('cal-resynchroniser-devis', {}, { timeout: 15000 })
       await waitFor(() => expect(bouton).toBeEnabled())
@@ -190,6 +190,20 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
       expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
       await userEvent.click(confirmer)
       await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1))
+    })
+
+    // P95-08 — la réponse donnée à l'enregistrement vaut pour l'image du MÊME geste : envoyée d'emblée en passe-outre, elle
+    // ne revient plus en 409 marqué, donc ne rouvre plus « Passer outre en tant que directeur ? ».
+    it('P95-08 — l’image du même enregistrement part déjà passée outre : aucun second dialogue', async () => {
+      calepinageApi.calepinages.apercuResync.mockResolvedValue(reponseContrat('calepinage', 'calepinage_apercu_resync'))
+      calepinageApi.calepinages.envoyerImage.mockResolvedValue({ data: {} })
+      const { bouton, retoucher } = await ouvrirEnDirecteur({ snapshot: vi.fn(() => 'data:image/png;base64,AAAA') })
+      retoucher(9)
+      await userEvent.click(bouton)
+      await screen.findByTestId('cal-devis-resync-confirmer')
+      expect(calepinageApi.calepinages.envoyerImage).toHaveBeenCalledTimes(1)
+      expect(calepinageApi.calepinages.envoyerImage.mock.calls[0][2]).toEqual(
+        { _passeOutre: true, headers: { 'X-Taqinor-Passe-Outre': 'directeur' } })
     })
 
     it('avec retouche, devis refusé par le serveur : le motif est écrit, jamais un silence', async () => {
