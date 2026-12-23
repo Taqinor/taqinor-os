@@ -538,3 +538,31 @@ describe('R41 — Tab depuis la hauteur d’un poteau envoie le focus au diamèt
     expect(document.activeElement).toBe(document.body);
   });
 });
+
+describe('P101-00 — un second doigt rend le repère d’environnement à son départ', () => {
+  it('glissé coupé : centre d’origine, photo jetée, aucun recalcul ; la suite du geste n’agit plus', () => {
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div><ul id="rp9-env-list"></ul>';
+    const jeter = vi.fn();
+    const ecouteurs: Array<[string, (e: object) => void]> = [];
+    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, jeterPhotoAtelier: jeter, environment: [newEnvironmentObject('env-1', 'arbre', [-7.6, 33.5])] } as unknown as Ctx;
+    const map = {
+      getSource: () => undefined, getLayer: () => ({}), getCanvas: () => ({ style: {} }), dragPan: { enable() {}, disable() {} },
+      on: (type: string, f: (e: object) => void) => { ecouteurs.push([type, f]); },
+      queryRenderedFeatures: () => [{ properties: { id: 'env-1' } }],
+    } as never;
+    const recomputeShading = vi.fn();
+    createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {}, recomputeShading });
+    const emettre = (type: string, lng: number, n = 1) => ecouteurs.filter((c) => c[0] === type)
+      .forEach((c) => c[1]({ lngLat: { lng, lat: 33.5 }, point: { x: 0, y: 0 }, points: Array(n).fill({}), preventDefault: () => {} }));
+    const centre = () => ctx.environment![0].centerLng;
+    emettre('touchstart', -7.6);
+    emettre('touchmove', -7.5999);
+    expect(centre()).toBeCloseTo(-7.5999, 9);
+    emettre('touchstart', -7.5999, 2);
+    expect(centre()).toBeCloseTo(-7.6, 9);
+    expect(jeter).toHaveBeenCalledTimes(1);
+    emettre('touchmove', -7.5998);
+    expect(centre()).toBeCloseTo(-7.6, 9);
+    expect(recomputeShading).not.toHaveBeenCalled();
+  });
+});

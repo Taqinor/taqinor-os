@@ -8,6 +8,7 @@
  * panneaux change ; le rendement par panneau et le pavage restent ceux de
  * l'optimiseur (recompute par COMPTAGE via la fenêtre de production).
  */
+import { rendreGlissePanneaux } from './gestesCarte'; // P101-00
 import { afficherRefusRemplir, limiteModules, noteToitRempli, refusLimiteModules } from './limiteModules'; // ACAL891
 import * as maplibregl from 'maplibre-gl';
 import {
@@ -2481,8 +2482,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     scheduleFreePreviewPaint();
   }
 
-  /** PV31 — au plus UN re-rendu 3D par image pendant un glissé (les événements pointeur
-   *  arrivent bien plus vite que l'écran ne rafraîchit). */
+  /** PV31 — au plus UN re-rendu 3D par image pendant un glissé. */
   let freePreviewPending = false;
   function scheduleFreePreviewPaint() {
     if (freePreviewPending) return;
@@ -2922,13 +2922,8 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (!hadGesture) clearSelectionOnEmptyClick(e.point);
   });
 
-  /**
-   * PV34 — FILET DE SÉCURITÉ : `map.on('mouseup')` ne se déclenche que si le bouton est
-   * relâché AU-DESSUS de la carte. Un cadre tracé jusqu'au bord de l'écran — ou un
-   * groupe glissé hors du conteneur — laissait donc le geste COLLÉ au curseur (cadre
-   * orphelin, pan de carte encore désactivé) jusqu'au prochain clic. On termine le geste
-   * au relâchement, où qu'il ait lieu, avec le point ramené dans le repère de la carte.
-   */
+  // PV34 — FILET DE SÉCURITÉ : `map.on('mouseup')` ne se déclenche pas si le bouton est relâché
+  // hors de la carte ; le geste restait COLLÉ au curseur. On le termine où qu'il ait lieu.
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('mouseup', (ev: MouseEvent) => {
       if (!layoutDrag && !marquee && !lasso) return;
@@ -2963,12 +2958,8 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     renderLayoutPanel();
   }
 
-  // W80 — TOUCH : glissé-déplacer au DOIGT, miroir du chemin souris, gardé par layoutMode
-  // (via beginLayoutDrag). On ne saisit qu'à UN seul doigt (un pinch/zoom à deux doigts ne
-  // doit pas déplacer un panneau). preventDefault en touchmove neutralise le pan de la carte
-  // pendant qu'on glisse le panneau (parité avec dragPan.disable du chemin souris).
-  // W88 — un APPUI LONG (sans glissé) au doigt SUPPRIME le panneau saisi : un minuteur démarré
-  // à touchstart, annulé si le doigt bouge (glissé) ou se relève avant l'échéance (tap bref).
+  // W80 — TOUCH : glissé-déplacer au DOIGT, miroir du chemin souris (beginLayoutDrag), à UN seul
+  // doigt. W88 — un APPUI LONG sans glissé SUPPRIME le panneau saisi (minuteur annulé sinon).
   const LONG_PRESS_MS = 500;
   let longPressTimer: ReturnType<typeof setTimeout> | null = null;
   function cancelLongPress() {
@@ -2977,8 +2968,20 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       longPressTimer = null;
     }
   }
+  /** P101-00 — second doigt (ou geste coupé) : panneaux, cadre ou lasso rendus, rien n'est posé. */
+  function annulerGlisseDisposition() {
+    const d = layoutDrag;
+    if (!d && !marquee && !lasso && !emptyPress) return;
+    layoutDrag = null; marquee = null; lasso = null; emptyPress = null; latticePreviewPending = null; ctx.layoutSel = null;
+    hideMarquee(); hideLasso(); peindreSilhouette(map, null); afficherCauseGlisse(map, null);
+    rendreGlissePanneaux(d, { libres: freeState()?.panels, jeterPhoto: dropFreeHistory, repeindre: renderCustomLayout });
+    paintPreviewSelection(selection);
+    map.dragPan.enable(); map.getCanvas().style.cursor = '';
+    renderLayoutPanel();
+  }
+  map.on('touchcancel', () => { cancelLongPress(); annulerGlisseDisposition(); });
   map.on('touchstart', (e) => {
-    if (e.points && e.points.length > 1) { cancelLongPress(); return; } // multi-touch (pinch) → pas un glissé panneau, ni un appui long (P101-00)
+    if (e.points && e.points.length > 1) { cancelLongPress(); annulerGlisseDisposition(); return; } // multi-touch (pinch) → pas un glissé panneau, ni un appui long (P101-00)
     if (atelierEnLectureSeule()) return;
     if (beginLayoutDrag(e.point)) {
       e.preventDefault();
@@ -2992,12 +2995,9 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
           layoutDrag = null;
           map.dragPan.enable();
           map.getCanvas().style.cursor = '';
-          // PV31 — la photo prise à la saisie n'a servi à rien (le doigt n'a pas bougé) :
-          // on la retire, la suppression reprend la sienne.
+          // PV31 — la photo de la saisie n'a servi à rien : la suppression reprend la sienne.
           if (wasFreeGrab) dropFreeHistory();
-          // PV31 — en placement LIBRE, l'index saisi indexe la LISTE des panneaux libres,
-          // pas une cellule de lattice : l'appui long doit retirer le panneau LIBRE (le
-          // chemin lattice mutait silencieusement une occupation qui ne gouverne plus rien).
+          // PV31 — en placement LIBRE, l'index saisi indexe la liste des panneaux libres, pas une cellule.
           if (freeActive()) freeRemoveAt(cell);
           else removePanelInScene(cell);
         }

@@ -561,12 +561,8 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     recalcWithShading();
   }
 
-  // ————————————————————————————————————————————————————————————————————
-  // CALX105 — MARQUEURS DES OBJETS D'ENVIRONNEMENT SUR LA CARTE
-  // Ils n'existaient nulle part sur la carte (seulement dans la liste et la 3D) : sans
-  // marqueur, il n'y a rien à cliquer ni à glisser. La source et la couche sont créées ICI,
-  // défensivement (style pas encore chargé, mode capture… = no-op silencieux).
-  // ————————————————————————————————————————————————————————————————————
+  // CALX105 — MARQUEURS des objets d'environnement sur la carte (sans marqueur, rien à saisir).
+  // Source et couche créées ICI, défensivement (style pas chargé, mode capture… = no-op).
   function ensureEnvLayer(): boolean {
     if (typeof map.getSource !== 'function' || typeof map.addSource !== 'function') return false;
     try {
@@ -670,14 +666,19 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     redrawEnvironment();
   }
 
+  /** P101-00 — second doigt : le repère retourne à son départ, la photo du glissé est jetée. */
+  function annulerEnvMove() {
+    if (glisseEnv?.moved) { doEnvMove([glisseEnv.startLng, glisseEnv.startLat]); ctx.jeterPhotoAtelier?.(); glisseEnv.moved = false; }
+    endEnvMove();
+  }
+
   function endEnvMove() {
     if (!glisseEnv) return;
     const bouge = glisseEnv.moved;
     glisseEnv = null;
     map.dragPan?.enable?.();
     ctx.suppressClick = true; // pas de pose/désélection parasite au click de synthèse
-    // L'ombrage ne change que si l'objet a RÉELLEMENT bougé.
-    if (bouge) {
+    if (bouge) { // l'ombrage ne change que si l'objet a RÉELLEMENT bougé
       renderEnvList();
       recalcWithShading();
     }
@@ -814,10 +815,8 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     queueMicrotask(() => deps.recomputeShading?.());
   }
 
-  // CALX105 — câblage carte : le clic POSE quand un mode est armé, le glissé DÉPLACE un
-  // marqueur. Enregistré ici (le dispatcher de l'entrée n'est pas modifié) ; ces écouteurs
-  // sont posés AVANT les siens, donc `tryBeginEnvMove` prend la main avant le glissé de
-  // sommet/obstacle — ceux-ci refusent d'ailleurs de démarrer pendant un glissé d'objet.
+  // CALX105 — câblage carte : le clic POSE quand un mode est armé, le glissé DÉPLACE un marqueur.
+  // Posés AVANT les écouteurs de l'entrée : `tryBeginEnvMove` prend la main avant sommet/obstacle.
   map.on?.('click', (e: maplibregl.MapMouseEvent) => {
     if (!poseArmee) return;
     poserEnvironment(poseArmee, [e.lngLat.lng, e.lngLat.lat]);
@@ -830,7 +829,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   });
   map.on?.('mouseup', () => endEnvMove());
   map.on?.('touchstart', (e: maplibregl.MapTouchEvent) => {
-    if (e.points && e.points.length !== 1) return;
+    if (e.points && e.points.length !== 1) { annulerEnvMove(); return; } // P101-00
     tryBeginEnvMove([e.lngLat.lng, e.lngLat.lat], e.point);
   });
   map.on?.('touchmove', (e: maplibregl.MapTouchEvent) => {
@@ -839,6 +838,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     doEnvMove([e.lngLat.lng, e.lngLat.lat]);
   });
   map.on?.('touchend', () => endEnvMove());
+  map.on?.('touchcancel', () => annulerEnvMove());
 
   // ————————————————————————————————————————————————————————————————————
   // CAL69 — TRACÉ DES ZONES INTERDITE / RÉSERVÉE / PRÉFÉRÉE
