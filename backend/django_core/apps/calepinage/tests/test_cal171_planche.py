@@ -466,6 +466,22 @@ class CotesDuToitSeulTest(SimpleTestCase):
         del obstacle['type']
         self.assertIn('>Obstacle</text>', svg_de_planche(geometrie_de_planche(layout)))
 
+    def test_plan_pan_obstacle_dessine_et_lisible_sur_la_page_du_pan(self):
+        import copy
+
+        from apps.calepinage.services.planche_pan import _svgs_de_pans
+
+        # Centre hors de tout pan (souche en bord de toit) : la page du pan qui l'a déclaré la porte.
+        layout = copy.deepcopy(LAYOUT)
+        layout['zones'][0]['obstacles'][0]['centerLng'] = -7.60001
+        pages = ''.join(_svgs_de_pans(layout, []))
+        self.assertIn('>Cheminée</text>', pages)
+        self.assertIn('>1,20 m × 0,80 m</text>', pages)
+        # Le nom et les cotes s'écrivent APRÈS les modules : aucun module ne les recouvre.
+        pages = ''.join(_svgs_de_pans(LAYOUT, []))
+        obstacle = pages.index('>Cheminée</text>')
+        self.assertGreater(obstacle, pages.rindex('fill="none"'))
+
     def test_p102_20_la_feuille_du_pan_cote_l_obstacle(self):
         import re
 

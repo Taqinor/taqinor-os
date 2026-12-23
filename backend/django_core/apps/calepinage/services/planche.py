@@ -697,6 +697,7 @@ def _obstacles_du_pan(zone, local, rang_pan):
         obstacles.append({
             'repere': str(obstacle.get('id') or 'OBS-%d-%d' % (rang_pan, rang)),
             'type': str(obstacle.get('type') or ''),
+            'pan': str(zone.get('id') or 'PAN-%d' % rang_pan),
             'x': est - est_ouest / 2.0,
             'y': nord - nord_sud / 2.0,
             'largeur': est_ouest,

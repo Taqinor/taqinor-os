@@ -980,6 +980,13 @@ def _pied_a4(texte):
             for rang, ligne in enumerate(lignes) if texte]
 
 
+def _obstacle_du_pan(obstacle, pan, pans):
+    """D-ACAL-317 — le pan qui contient son centre ; centre hors de tout pan : le pan qui l'a déclaré."""
+    centre = (obstacle['x'] + obstacle['largeur'] / 2.0, obstacle['y'] + obstacle['hauteur'] / 2.0)
+    contenants = [p['repere'] for p in pans if point_dans_polygone(centre, p['points'])]
+    return pan['repere'] in (contenants or [obstacle.get('pan')])
+
+
 def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
                     fixation=None, reperes=(), hors_pan=(), obstacles=()):
     """Le SVG A4 d'UN pan posé."""
@@ -1006,16 +1013,13 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
                   remplissage=GRIS_PAN, trait=TRAIT_PAN),
     ]
     # P96-12 — les obstacles du pan, dessinés et nommés comme sur l'A3.
-    obstacles_du_pan = [
-        o for o in obstacles
-        if point_dans_polygone((o['x'] + o['largeur'] / 2.0,
-                                o['y'] + o['hauteur'] / 2.0), pan['points'])]
+    obstacles_du_pan = [o for o in obstacles if _obstacle_du_pan(o, pan, pans)]
     for obstacle in obstacles_du_pan:
         corps.append(_polygone(_coins_d_obstacle(obstacle), vers_feuille,
                                contour=NOIR, remplissage='#ffffff'))
-        corps.append(_nom_d_obstacle(obstacle, vers_feuille))
     positions = _positions_des_numeros(modules_du_pan, chaines, vers_feuille)
     corps += [_forme_du_module(m, vers_feuille) for m in modules_du_pan]
+    corps += [_nom_d_obstacle(o, vers_feuille) for o in obstacles_du_pan]  # après les modules : jamais recouverts
     contour = [vers_feuille(p) for p in pan['points']]
     # ACAL2162 — le titre de la page est une zone réservée : aucune valeur ni lettre de cote n'y est posée.
     reserve = [_boite_de_texte(10.0, 14.0, 6.0, len(titre) + 2)]
