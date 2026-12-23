@@ -351,3 +351,25 @@ describe('étape Panneaux — toit terrasse', () => {
     expect(screen.queryByTestId('cal-panneaux-toit-terrasse')).toBeNull()
   })
 })
+
+// P99-05 — ici parce que EtapePanneaux.test.jsx est au mur des 2 000 lignes et que ce module monte déjà l'étape.
+describe('P99-05 — pompage : ni carte « Couvrir la facture » ni facture à renseigner', () => {
+  it('la carte facture est absente et la taille suit la pompe', async () => {
+    calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { simule: false } })
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: {} } })
+    const surCarte = document.createElement('div')
+    document.body.appendChild(surCarte)
+    render(
+      <MemoryRouter>
+        <ContexteCoque.Provider value={{ noeuds: { surCarte }, prendrePied: () => () => {} }}>
+          <EtapePanneaux calepinageId={7} contexte={{ calepinage: { lead: 40 }, devis_agricole_requis: true }} />
+        </ContexteCoque.Provider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText(/puissance de la pompe/)).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-panneaux-option-facture')).toBeNull()
+    expect(screen.queryByText('Renseigner la facture du lead')).toBeNull()
+  })
+})
