@@ -30,6 +30,7 @@ import math
 import re
 from html import escape
 
+from core.electrique.protections import MENTION_A_CONFIRMER_VISITE
 from core.electrique.schema import (
     _STYLES_DE_CHAINE, MENTION_A_CONFIRMER, MENTION_DECOUPLAGE, PALETTE_CHAINES,
     blocs_du_schema,
@@ -239,6 +240,27 @@ def _coffret(blocs, protections, clefs, masque, libelles):
     return {"organes": organes} if organes else None
 
 
+def _coffret_dc(coffret, resultat, libelles):
+    """Le coffret DC, plus le parafoudre que la règle n'a pas pu trancher.
+
+    P96-23 — sans longueur relevée, son absence passerait pour une décision :
+    l'organe est nommé avant le sectionneur, « à confirmer à la visite » à la
+    place du calibre et sans quantité.
+    """
+    a_confirmer = [{
+        "clef": "parafoudre_dc", "repere": organe.repere,
+        "titre": _texte(libelles.get("parafoudre_dc")) or "Parafoudre DC Type 2",
+        "calibre": MENTION_A_CONFIRMER_VISITE, "quantite": None,
+    } for organe in getattr(resultat, "a_confirmer", ()) or ()
+        if organe.repere == "PDC1"]
+    if not a_confirmer:
+        return coffret
+    organes = list((coffret or {}).get("organes") or ())
+    rang = next((i for i, organe in enumerate(organes)
+                 if organe["clef"].startswith("sectionneur_dc")), len(organes))
+    return {"organes": organes[:rang] + a_confirmer + organes[rang:]}
+
+
 def _simple(blocs, clef, libelles):
     for bloc in blocs:
         if bloc.clef == clef:
@@ -392,7 +414,9 @@ def document_schema_electrique(entree, resultat, *, chaines=None,
                       "designation": _texte(getattr(module, "designation", "")),
                       "puissance_wc": _positif(getattr(module, "pmax_wc", None))}},
         chaines_reparties=bool(servies), chaines=servies,
-        coffret_dc=_coffret(blocs, protections, _ORGANES_DC, masque, libelles),
+        coffret_dc=_coffret_dc(
+            _coffret(blocs, protections, _ORGANES_DC, masque, libelles),
+            resultat, libelles),
         onduleurs=[{"designation": _texte(getattr(onduleur, "designation", "")),
                     "puissance_kw": _positif(getattr(onduleur, "ac_kw", None)),
                     "nombre": _entier_positif(nombre_onduleurs),
