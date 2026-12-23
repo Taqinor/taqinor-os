@@ -49,6 +49,9 @@ ON_DEMAND_ALLOWLIST = {
     # Fondateur 04/12/2026 (D1) — écrêtage de l'onduleur vendu, mis en file après un
     # changement de lignes ou une simulation enregistrée ; jamais périodique.
     'ventes.calculer_ecretage_onduleur',
+    # Lot 69 (34c6eb6fd7) — études d'une V+1, mises en file par « Réviser » après le commit
+    # (``domain/etudes_revision.mettre_en_file``) ; jamais périodique.
+    'ventes.calculer_etudes_revision',
     # ENG18 — génération de variantes créatives : déclenchée à la demande
     # depuis la bibliothèque créative (jamais périodique).
     'adsengine.generate_creative_variants',
