@@ -2189,7 +2189,13 @@ const paramSite = ok ? parametresSite(data) : null;
 const TYPE_TOIT_LABELS: Record<string, { fr: string; en: string; ar: string }> = {
   pitched: { fr: 'Toiture en pente', en: 'Pitched roof', ar: 'سطح مائل' },
   flat: { fr: 'Toiture-terrasse', en: 'Flat roof', ar: 'سطح مستوٍ' },
+  sol: { fr: 'Au sol', en: 'Ground-mounted', ar: 'على الأرض' },
+  ombriere: { fr: 'Ombrière', en: 'Solar carport', ar: 'مظلة شمسية' },
+  facade: { fr: 'Façade', en: 'Façade', ar: 'واجهة' },
 };
+const typeToitTitre = paramSite?.typeToit === 'pitched' || paramSite?.typeToit === 'flat'
+  ? { fr: 'Type de toiture :', en: 'Roof type:', ar: 'نوع السطح:' }
+  : { fr: 'Type de pose :', en: 'Mounting:', ar: 'نوع التركيب:' }; // P97-02 — un champ au sol n'est pas une toiture.
 const typeToitLabel = paramSite?.typeToit ? (TYPE_TOIT_LABELS[paramSite.typeToit] ?? null) : null;
 
 /** PRÉ-VISITE — un lien public SANS prix réel n'est pas une proposition
@@ -7427,7 +7433,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                       )}
                       {typeToitLabel && (
                         <li>
-                          <span data-i18n data-fr="Type de toiture :" data-en="Roof type:" data-ar="نوع السطح:">Type de toiture :</span>
+                          <span data-i18n data-fr={typeToitTitre.fr} data-en={typeToitTitre.en} data-ar={typeToitTitre.ar}>{typeToitTitre.fr}</span>
                           <span class="ms-1 text-lune" data-i18n
                             data-fr={typeToitLabel.fr} data-en={typeToitLabel.en} data-ar={typeToitLabel.ar}>{typeToitLabel.fr}</span>
                         </li>
