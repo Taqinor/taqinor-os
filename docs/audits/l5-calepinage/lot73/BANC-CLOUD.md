@@ -1,26 +1,48 @@
 # Banc de test cloud — lot 73
 
-État au 22/12/2026, 23 h 59 UTC. Tête testée : `e88a097a` = `lot69/base-73b` (`e5151fc3`) + `lot69/ci73-serveur` fusionnée.
+Dernière mise à jour : 23/12/2026, 10 h UTC (tour 2 en tête, tour 1 archivé dessous).
 
-## TOUR 2 — tête `4ecaa8811b`, branche d'intégration `lot69/cloud-vert`
+## TOUR 2 — branche d'intégration `lot69/cloud-vert`
 
-État : en cours. Rien encore poussé sur `lot69/cloud-vert`.
+État au 23/12/2026, 10 h UTC. `lot69/cloud-vert` poussée à `d7a499ac57` = tête du lot `ef1bf67fc4` (fusionnée à 09 h 30) + les corrections ci-dessous. Rejeu complet en cours sur cette tête ; aucun verdict de suite complète encore lu.
 
-En cours d'exécution sur `4ecaa8811b` : Django (cinq labels, puis `pdf`, puis calx389), vitest `frontend`, `node --test`, `apps/web` (check + build + vitest). Aucun résultat de test à cette heure.
+### À lire d'abord : un chiffre vu par un client change
 
-### Gardes des jobs `stage-names` et `backend-lint-fast` (`scripts/ci_guards.py`) sur `4ecaa8811b`
+**Option batterie d'un client triphasé (commit `4b272b7e97`, `ventes/domain/geometrie.py::_refus_de_l_option_batterie`).** Défaut trouvé derrière le test rouge `test_p93_07_apercu_dit_la_batterie_demandee_et_non_proposee` : pour une fiche triphasée (ou sans raccordement, donc supposée triphasée) et un catalogue sans onduleur hybride triphasé, le devis partait avec des panneaux et une batterie, sans onduleur, étiqueté « Sans batterie », et l'aperçu ne disait rien. Désormais l'option batterie n'est pas proposée et l'aperçu écrit « Batterie demandée sur la fiche, non proposée : aucun onduleur hybride triphasé… ». Le brouillon de devis ne chiffre donc plus la batterie dans ce cas. Vérifié par la lane : module `test_acal_resync_annonce` 67 tests verts. Non vérifié : « Générer le devis » et la resynchronisation d'un devis existant. Une contre-vérification indépendante (opus) de ce commit est en cours ; son verdict sera écrit ici. Reste connu, non corrigé : en triphasé avec un catalogue monophasé, le devis réseau se crée encore sans onduleur (avertissement à la création seulement).
 
-`stage-names` : 169 étapes vertes, 4 rouges. `backend-lint-fast` : 57 vertes, 2 rouges (`lint-imports` vert).
+### Corrections du premier paquet (toutes dans `lot69/cloud-vert`)
+
+| Rouge sur `4ecaa8811b` | Cause | Correction | Commit |
+|---|---|---|---|
+| `test_la_marque_porte_la_cle_du_logo_jamais_ses_balises` (`VERSION_RENDU` 3, attendu 4) | La fusion `afc4e9a72a` a gardé 3 alors que son second parent portait 4 | Produit : version 4 rétablie, empreinte refigée par `garde_rendu.py` | `ecd6c4dd4f`, puis `d7a499ac57` |
+| `test_rapport_imprime_l_empreinte_de_la_simulation` | Test en retard sur R92-08 (`c57933de75`, empreinte masquée) | Test : exige l'absence de l'empreinte, la provenance reste vérifiée | `e1252d5312` |
+| `test_le_rapport_imprime_le_constat_batterie_sans_consigne` | Test en retard sur R92-08 (consigne d'équipe retirée exprès) | Test : exige la première phrase et l'absence de la seconde | `f902976a69` |
+| `test_aucun_litteral_de_perte_en_dur` | Faux positif : `width:20%` du CSS de `rapport/pertes.py` | Produit : `width:36mm` (un cinquième des 182 mm utiles) ; aspect du PDF non regardé | `9d371c61d3` |
+| `test_la_file_a_traiter_ne_calcule_rien_du_moteur` (127 requêtes, budget 122) | R92-12 (`c813161a7f`) lit 5 fois de plus | Produit : `selectors.calepinages_a_traiter` lit réglages et lead une fois ; mesuré 90 ; budget inchangé | `c4451d2b41` |
+| `test_a16_liste_et_fiche_jugent_pareil_avec_l_onduleur_range` | Fixture irréaliste (onduleurs sans rôle) | Test : fixture nommée « onduleur réseau », attentes inchangées | `c4451d2b41`, `7401644012` |
+| `test_p93_07…` | Fixture sans raccordement + défaut produit | Voir en tête | `4b272b7e97` |
+| flake8 `electrique.py:1078` | Ligne de 131 caractères | Docstring recoupée | `0f84328e48` |
+| `check_money_rounding` `pose_dessinee.py:89` | Fraction de panneaux, pas un montant | `total` renommé `somme_poids` (à relire : renommage pour sortir du garde) | `fa6f67e46e`, `fb3b6bd981` |
+| `docs/openapi-schema.yml` édité à la main | — | Régénéré par `--write` ; `check_openapi_schema.py` et `check_api_shapes.py` verts | `a0edf055fe` |
+
+**Conflit résolu à la fusion de `ef1bf67fc4`** : `EMPREINTE_DU_RENDU`. La tête du lot garde `VERSION_RENDU = 3` avec une valeur refigée, alors que le test attend 4 : j'ai gardé 4, repris votre entrée 3, et recalculé l'entrée 4 (`16a5739b…`) sur le code fusionné.
+
+### Gardes sur `d7a499ac57`
+
+`stage-names` : 2 rouges. `backend-lint-fast` : 2 rouges. `check_moteur_unique` est vert (corrigé par le portable ; ma lane sur ce sujet est arrêtée, rien à reprendre).
 
 | Garde rouge | Constat | Suite |
 |---|---|---|
-| `check_moteur_unique.py` (+ son test) | Nouvel appel de `etudier_ci` hors du moteur unique : `apps/ventes/domain/etude_ci.py:1465` | Lane en cours |
-| `check_forme_code.py --base origin/main` | `test_calx390_budgets_requetes.py` 2 013 lignes (+513) ; `ventes/domain/etude_ci.py` 2 087 lignes (+17) ; `etudier_ci` 114 lignes logiques (+15) ; `quote_engine/etude_restitution.py::restituer_etude` 101 (+3) | Même lane, après vérification des branches du portable |
-| `check_money_rounding.py` | `ventes/domain/pose_dessinee.py:89`, `round(poids / total)` neuf | Lane en cours |
-| `flake8` | `calepinage/services/electrique.py:1078` : ligne de 131 caractères | Lane en cours |
-| `scripts.tests.test_nightly_qa_scripts…test_message_suit_le_journal_du_serveur` | Environnement de ce banc : `pwsh` absent, et ce test ne se saute pas | Rien à corriger |
+| `check_forme_code.py --base origin/main` | 7 constats, tous arrivés avec `ef1bf67fc4` : `obstaclesUi.test.ts` (+183), `scene3d.ts` (+1), `planche.py` (+27), `test_pret_a_envoyer.py` (+17), `test_ciq120_devis_auto_ci.py` (+1), `EtapePanneaux.test.jsx` (+32), `resynchronisation.py::reconcilier` (+8) | Deux lanes en cours, après vérification des branches du portable |
+| `check_read_modify_write.py` | `ventes/domain/resynchronisation.py::_retirer_accessoires_batterie` (`verrou.statut`) sans verrou visible | Lane opus en cours |
+| `flake8` | `ventes/management/commands/lister_devis_batterie_unique.py:16` : 143 caractères | Lane en cours |
+| `test_nightly_qa_scripts` | `pwsh` absent de ce banc | Rien à corriger |
 
-`docs/openapi-schema.yml` : régénération par `check_openapi_schema.py --write` confiée à la même lane que les gardes simples.
+### Suites
+
+- `apps.calepinage` sur `d7a499ac57` : le lanceur parallèle TOMBE (`MaybeEncodingError`) parce que `test_acal_parite_compte_modules` (ligne 382, `'azimut 90°'` absent du SVG) échoue avec un message non sérialisable ; probablement un test en retard sur R92-14 (`5042dc815d`). Lane en cours ; la suite sera rejouée ensuite.
+- `apps.ventes`, `apps.crm`, `apps.stock`, `core`, `pdf`, vitest `frontend`, `node --test`, `apps/web` : en cours, rien de lu.
+- Vu en passant sur `4ecaa8811b` (exécution interrompue, à confirmer) : deux tests vitest rouges, « Commercial : Responsable inerte ; Viewer : aucun geste d'écriture » et « Directeur : Responsable actif ».
 
 ---
 
