@@ -215,7 +215,7 @@ def productible_de_la_pose(company, calepinage_id, materiel):
     (:func:`contexte_de_pose` ``simuler``), mise en file et dite
     (:class:`SimulationEnCours`) dans une requête. ``None`` sans calepinage. P94-02 — ``forcer_pose``
     dans l'état du contexte : la tâche re-simule UNE fois la pose, même à jour."""
-    from apps.calepinage.selectors_devis import productible_pose_du_calepinage
+    from apps.calepinage.selectors_devis import productible_pose_du_calepinage, seule_la_batterie_a_change
     from apps.ventes.coherence.registre import TOLERANCES
     from apps.ventes.selectors_calepinage import calepinage_de_societe
 
@@ -227,9 +227,11 @@ def productible_de_la_pose(company, calepinage_id, materiel):
         return productible_pose_du_calepinage(calepinage, tolerance_kwc_ratio=TOLERANCES['kwc_calepinage_ratio'])
     servi, contexte = lire(), _CONTEXTE_POSE.get() or {}
     forcer = bool(contexte.get('simuler') and contexte.get('forcer_pose'))
-    # Jamais simulée, ou simulation d'une AUTRE pose (``kwc_simule`` absent) ; un résultat
-    # incomplet (pertes non saisies) n'est pas refait : la simulation n'y changerait rien.
-    if servi is not None and not forcer and not (servi.get('perime') and servi.get('kwc_simule') is None):
+    # Jamais simulée, ou simulation d'une AUTRE pose (``kwc_simule`` absent) ou d'une autre batterie du devis
+    # (P94-02) ; un résultat incomplet (pertes non saisies) n'est pas refait : la simulation n'y changerait rien.
+    a_refaire = servi is None or (servi.get('perime') and (
+        servi.get('kwc_simule') is None or seule_la_batterie_a_change(servi)))
+    if not forcer and not a_refaire:
         return servi
     if contexte.get('simuler'):
         # Lot 22 (simulation 534) — l'issue dite est celle de la DERNIÈRE simulation de la

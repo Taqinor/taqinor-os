@@ -70,8 +70,9 @@ def _watt_du_panneau(devis, lignes_panneau):
         if _parse_watt(nom):
             return _parse_watt(nom)
     kwc = puissance_kwc_du_devis(devis)
-    total = sum(int(li.quantite or 0) for li in lignes_panneau)
-    return round(float(kwc) * 1000 / total) if kwc and total else 0
+    nb_panneaux = sum(int(li.quantite or 0) for li in lignes_panneau)
+    return round(float(kwc) * 1000 / nb_panneaux) \
+        if kwc and nb_panneaux else 0
 
 
 def _porter_l_option(copie, variante, avant, cible):
@@ -231,7 +232,7 @@ def creer_variante_de_taille(source, echelle, *, user, version,
 
     from .creation_clone import cloner_devis, echeancier_pour_copie
     from .etudes import rafraichir_etudes_du_devis
-    from .lignes import retarifer_forfaits_par_panneau
+    from .lignes import porter_quantite, retarifer_forfaits_par_panneau
 
     identique = abs(echelle - 1.0) < 1e-9
     phrases = []
@@ -245,8 +246,7 @@ def creer_variante_de_taille(source, echelle, *, user, version,
             if phrases is None:
                 phrases = [PHRASE_LIGNE_A_LIGNE]
                 for ligne in copie.lignes.select_related('produit'):
-                    ligne.quantite = _quantite_ajustee(ligne, echelle)
-                    ligne.save(update_fields=['quantite'])
+                    porter_quantite(ligne, _quantite_ajustee(ligne, echelle))
                 retarifer_forfaits_par_panneau(copie, avertissements=phrases)
             echeancier_pour_copie(copie)
     copie.refresh_from_db()

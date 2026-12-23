@@ -1345,12 +1345,11 @@ def ombrage_servi(devis_id, company):
         if _conception_a_jour(devis, variante or calepinage) is False:
             return {'perime': True, 'motif': MOTIF_CONCEPTION_DIVERGENTE,
                     'par_pan': {}, 'global': None}
+    from .services.batterie_du_devis import seule_la_batterie_a_change  # P94-02 : sans effet sur l'ombrage
     servi = resultat_servi(calepinage, variante=variante)
-    if servi.get('simulation_perimee'):
-        return {'perime': True, 'motif': servi.get('motif') or '',
-                'par_pan': {}, 'global': None}
-    cascade = servi.get('cascade')
-    if not servi.get('simule') or not isinstance(cascade, dict):
+    if servi.get('simulation_perimee') and not seule_la_batterie_a_change(servi):
+        return {'perime': True, 'motif': servi.get('motif') or '', 'par_pan': {}, 'global': None}
+    if not servi.get('simule') or not isinstance(servi.get('cascade'), dict):
         return None
     par_pan = {}
     lignes = [ligne for ligne in ((servi.get('ombrage') or {}).get('par_pan') or ())
@@ -1358,7 +1357,7 @@ def ombrage_servi(devis_id, company):
     for ligne in lignes:
         par_pan[str(ligne['pan'])] = ligne.get('perte_ombrage_pct')
     return {'perime': False, 'motif': '', 'par_pan': par_pan,
-            'global': _perte_ombrage_chiffree(devis, lignes, cascade)}
+            'global': _perte_ombrage_chiffree(devis, lignes, servi['cascade'])}
 
 
 def _perte_ombrage_chiffree(devis, lignes, cascade):

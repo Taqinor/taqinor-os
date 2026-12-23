@@ -528,6 +528,11 @@ class BaseDeProductionSansBaseTest(SimpleTestCase):
             'meteo_source': incomplet['meteo_source'], 'complete': False})
         self.assertEqual(motif, MOTIF_INCOMPLET_RETENU % incomplet['motif'])
         self.assertIsNone(base_depuis_servi(exemple['exemple_perime'])[0])
+        # P94-02 — complet et périmé par la seule batterie du devis : la production reste, le motif le dit.
+        batterie = dict(exemple['exemple'], perime=True, motif='la batterie du devis lié a changé')
+        base, motif = base_depuis_servi(batterie, kwc=71.0)
+        self.assertEqual((base['kwh_kwc_annuel'], motif),
+                         (exemple['exemple']['kwh_kwc_annuel'], 'la batterie du devis lié a changé'))
 
     def test_l67_source_meteo_de_la_pose_rangee_avec_la_base(self):
         """L67-METEO — la source météo du contrat de la pose suit la base jusqu'au bloc horaire RANGÉ

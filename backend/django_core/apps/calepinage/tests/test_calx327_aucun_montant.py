@@ -43,7 +43,7 @@ Deux exemptions de TEXTE, VÉRIFIÉES sur le dépôt réel (pas devinées)
 Un jeton de montant NU peut apparaître dans du texte LÉGITIME de ce module,
 et le pare-feu le SAIT plutôt que de rougir dessus :
 
-* « marge » — ``services/note_calcul.py`` imprime TOUJOURS
+* « marge » — ``services/note_calcul.py`` imprime, quand elle est mesurée,
   ``LIBELLE_MARGE['troncon_min_cm']``/``['bande_min_cm']`` (« Marge minimale
   de tronçon (cm) » / « … de bande (cm) », la table des marges GÉOMÉTRIQUES
   du régime de preuve, CAL177 — repris tel quel par la section « preuve » du
@@ -275,7 +275,11 @@ def _html_note_calcul():
         _construire_note_calcul, _html_de_note_calcul,
     )
 
-    note = _construire_note_calcul(_resultat(), site=SITE, identite=IDENTITE,
+    # P96-07 — la note n'imprime que les marges MESURÉES : sans elles,
+    # l'exemption de texte « marge » ne serait vérifiée contre rien.
+    resultat = _resultat()
+    resultat['marges'] = {'troncon_min_cm': 12, 'bande_min_cm': 8}
+    note = _construire_note_calcul(resultat, site=SITE, identite=IDENTITE,
                                    styles=STYLES)
     return _html_de_note_calcul(note)
 

@@ -118,6 +118,14 @@ def motif_batterie_changee(resultat, document, porteur):
     return '' if courante == simulee else MOTIF_BATTERIE_DU_DEVIS_CHANGEE
 
 
+def seule_la_batterie_a_change(servi):
+    """Vrai quand un résultat SERVI (``resultat/``, ou le contrat du productible posé qui en vient) n'est périmé que
+    par la batterie du devis : la pose et sa production n'ont pas bougé, elles restent servies, dites périmées."""
+    servi = servi if isinstance(servi, dict) else {}
+    return bool((servi.get('simulation_perimee') or servi.get('perime'))
+                and MOTIF_BATTERIE_DU_DEVIS_CHANGEE in str(servi.get('motif') or ''))
+
+
 def geste_pour_la_compter(bloc, calepinage):
     """Ce que l'atelier fait pour que la batterie du devis entre dans la simulation : relancer quand elle serait
     prise, la désigner sinon ; omise pour une cause nommée (fiche sans rendement…), le motif du bloc."""

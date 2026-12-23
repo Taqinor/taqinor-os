@@ -1089,6 +1089,23 @@ class ResyncAnnonceTest(BaseApiCalepinage):
                            if str(li.role_devis or '').startswith('onduleur_') or 'nduleur' in li.designation)
         return reponse.data, onduleurs, [li for li in lignes if li.role_devis == 'batterie']
 
+    def test_c1_brouillon_d_une_partie_des_panneaux_jamais_a_rejouer_sans_issue(self):
+        """9 des 14 panneaux, par choix : la phrase reste, et le devis est à jour après « Resynchroniser »."""
+        from apps.ventes.models import Devis
+        from apps.ventes.selectors_calepinage import calepinage_du_devis
+
+        zone = {'id': 'z1', 'label': 'Pan', 'roofType': 'flat', 'pitch': 10, 'azimuth': 180,
+                'vertices': [[0, 0], [10, 0], [10, 6], [0, 6]], 'geometry': {'count': 5}}
+        champ = {'id': 's1', 'kind': 'sol', 'label': 'Champ au sol', 'moduleWc': 550, 'rowAzimuthDeg': 180,
+                 'tiltDeg': 20, 'engine': {'modules': 9}}
+        enregistrer_layout(self.calepinage, {'zones': [zone], 'poseSurfaces': [champ], 'scenario': 'reseau'},
+                           user=self.user)
+        for inchange in (False, True):
+            self.assertIs(bool(self._resynchroniser({'surfaces_chiffrees': ['s1']})[0].get('inchange')), inchange)
+            lu = calepinage_du_devis(Devis.objects.get(pk=self.calepinage.devis_id))
+            self.assertEqual((lu['a_jour'], lu['ecart']),
+                             (True, 'Ce devis chiffre 9 des 14 panneaux posés dans le calepinage.'))
+
     def _growatt_8(self):
         from apps.stock.models import Produit
 
