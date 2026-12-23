@@ -49,6 +49,9 @@ const RESYNC_FAITE = 'Le devis a été resynchronisé sur sa conception.'
 const RESYNC_INCHANGEE = 'Rien n’a été réécrit : le devis porte déjà cette conception.'
 const RESYNC_REFUSEE = 'La resynchronisation n’a pas abouti. Ouvrez le calepinage pour la relancer.'
 
+const VARIANTE_NON_LIEE = 'Ce devis est une autre version d’un devis calepiné : il n’est pas lié à ce calepinage, '
+  + 'qui ne le met pas à jour. Pour changer ses panneaux, modifiez ses lignes ici.'
+
 /** La sélection de surfaces que le devis chiffre déjà (absente ⇒ tout le calepinage). */
 function selectionDuDevis(devis) {
   const choix = devis?.roof_layout?.choixConception?.surfacesChiffrees
@@ -62,6 +65,7 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
 
   const [devisEnEcart, setDevisEnEcart] = useState(null)
   const [apercu, setApercu] = useState(null)
+  const [origine, setOrigine] = useState(null) // P98-13 — le calepinage du devis dont celui-ci dérive
 
   const lire = useCallback(() => Promise.resolve(ventesApi.getDevisById(devisId))
     .then((r) => r?.data ?? null)
@@ -75,12 +79,33 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
   }, [devisId, lire])
 
   const calepinage = devis?.calepinage ?? null
+  const parent = devis && !calepinage ? devis.version_parent ?? null : null
+  useEffect(() => {
+    if (parent == null) return undefined
+    let vivant = true
+    Promise.resolve(ventesApi.getDevisById(parent)).then(
+      (r) => { if (vivant) setOrigine({ parent, calepinage: r?.data?.calepinage ?? null }) },
+      () => {}, // rien n'est affirmé sans lecture
+    )
+    return () => { vivant = false }
+  }, [parent])
   // Lot 69 (D-ACAL-73) — un devis devenu ENVOYÉ depuis la lecture : le serveur n'écrit rien et annonce la version 2.
   const version = useVersion2AConfirmer({
     calepinageId: calepinage?.id,
     onCreee: () => { lire().then((d) => setDevis(d)); onResynchronise?.() },
   })
-  if (!calepinage?.id) return null
+  if (!calepinage?.id) {
+    const autre = parent != null && origine?.parent === parent ? origine.calepinage : null
+    if (!autre?.id) return null
+    return (
+      <div className="border-t border-border pt-4" data-testid="cal-bloc-calepinage-devis">
+        <p className="text-sm text-foreground" role="status" data-testid="cal-devis-variante-non-liee">{VARIANTE_NON_LIEE}</p>
+        <Link to={`/calepinage/${autre.id}`} className="mt-1 inline-block text-sm font-medium underline-offset-4 hover:underline">
+          Ouvrir le calepinage
+        </Link>
+      </div>
+    )
+  }
 
   // P98-03 — un matériel différent attend un choix : le devis n'est pas « à jour ».
   const enEcart = devisEnEcart != null && String(devisEnEcart) === String(devisId)

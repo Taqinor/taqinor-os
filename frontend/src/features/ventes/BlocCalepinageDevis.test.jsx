@@ -381,7 +381,7 @@ describe('useVersion2AConfirmer — délai dépassé à la création de la versi
   })
 })
 
-describe('P98-03 — matériel différent', () => {
+describe('P98-03 / P98-13 — matériel différent, et variante non liée', () => {
   const ECARTS = exempleContrat(APP, 'calepinage_ecarts_devis')
 
   it('P98-03 — un onduleur différent : plus de « à jour », les deux sont montrés et le choix demandé', async () => {
@@ -391,5 +391,16 @@ describe('P98-03 — matériel différent', () => {
 
     expect(await screen.findByTestId('cal-ecarts-devis')).toHaveTextContent('Quel matériel garder ?')
     await waitFor(() => expect(screen.queryByTestId('cal-badge-a-jour')).toBeNull())
+  })
+
+  it('P98-13 — une variante sans calepinage le dit, avec le lien vers celui d’origine', async () => {
+    const origine = reponseContrat(APP, NOM, 'exemple')
+    ventesApi.getDevisById.mockImplementation((id) => Promise.resolve(
+      id === 3 ? origine : { data: { id, calepinage: null, version_parent: 3 } }))
+    render(<MemoryRouter><BlocCalepinageDevis devisId={9} statut="brouillon" /></MemoryRouter>)
+
+    expect(await screen.findByTestId('cal-devis-variante-non-liee')).toHaveTextContent('n’est pas lié')
+    expect(screen.getByRole('link', { name: 'Ouvrir le calepinage' }))
+      .toHaveAttribute('href', `/calepinage/${origine.data.calepinage.id}`)
   })
 })
