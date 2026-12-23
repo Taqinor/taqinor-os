@@ -26,8 +26,8 @@ const ici = (chemin: string) => fileURLToPath(new URL(chemin, import.meta.url));
 const contrat = JSON.parse(readFileSync(ici('../src/contract_samples/proposal_data.json'), 'utf-8'));
 const JETON = 'Zx8kq2Lm9Pq4Rt6Vw1Yb3Nc5Df7Gh0Jk';
 
-async function rendre(cle: string): Promise<string> {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(contrat[cle]), {
+async function rendre(cle: string, change: Record<string, unknown> = {}): Promise<string> {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ...contrat[cle], ...change }), {
     status: 200, headers: { 'content-type': 'application/json' },
   })));
   const container = await AstroContainer.create({ astroConfig: { site: 'https://taqinor.ma' } } as never);
@@ -164,5 +164,15 @@ describe('ATST5 — montants formatMAD de /proposition, page RENDUE', () => {
     expect([...sites].filter((s) => !COUVERTS.has(s) && !NON_RENDUS.has(s))).toEqual([]);
     expect([...NON_RENDUS].filter((s) => !sites.has(s))).toEqual([]); // liste qui ne fait que rétrécir
     expect([...COUVERTS].filter((s) => !sites.has(s) || NON_RENDUS.has(s))).toEqual([]);
+  });
+});
+
+describe('P97 — relecture d’écran de la page client', () => {
+  it('P97-03 : l’image d’étude d’un toit à zone réservée n’est pas montrée (son nom interne y est écrit)', async () => {
+    const image = { roof_image_url: '/api/django/ventes/proposal/x/roof-image/' };
+    const zone = { nature: 'INTERDITE', vertices: [[-7.6, 33.5], [-7.59, 33.5], [-7.59, 33.51]] };
+    const layout = contrat.exemple.roof_layout ?? {};
+    expect(await rendre('exemple', { ...image, roof_layout: { ...layout, exclusionZones: [] } })).toContain('data-hero-plan');
+    expect(await rendre('exemple', { ...image, roof_layout: { ...layout, exclusionZones: [zone] } })).not.toContain('data-hero-plan');
   });
 });

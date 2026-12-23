@@ -585,7 +585,10 @@ const noteClient = ok ? resolveNoteClient(data!) : null;
 const emetteur = identiteEmetteur(data && 'emetteur' in data ? data.emetteur : undefined);
 
 // ACAL314 — chemin du proxy Django ; ASEC53 — chargé par le relais same-origin (preuve OTP).
-const roofImg = urlAfficheToiture(API_BASE, data?.roof_image_url) ? relaisAfficheToiture(token) : null;
+// P97-03 — l'image d'étude d'un toit qui porte une zone réservée a été prise avec son repère interne écrit
+// dessus (« Bande technique — interdite ») : elle n'est pas montrée au client, la vue 3D suffit.
+const roofImg = urlAfficheToiture(API_BASE, data?.roof_image_url) && !data?.roof_layout?.exclusionZones?.length
+  ? relaisAfficheToiture(token) : null;
 const clientName = data?.client_name || q?.client_name || 'Client';
 const reference = data?.reference || q?.ref || '';
 const proposalDate = data?.date || q?.date || '';
@@ -2456,7 +2459,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
 
       {/* ── HÉRO (WJ28 — cinéma du chantier : ancré bas, entrée cine-in ; WJ35 —
            rythme rehaussé, cohérent avec l'accueil élevé v3, zéro CLS : min-h). */}
-      <section class="relative min-h-[72dvh] overflow-hidden sm:min-h-[78dvh]" data-track-section="hero">
+      <section class:list={['relative overflow-hidden', roofImg && 'min-h-[72dvh] sm:min-h-[78dvh]']} data-track-section="hero">
         {roofImg ? (
           <>
             {/* WJ34 — poster blur-up : la photo backend (URL dynamique, pas de
@@ -2486,7 +2489,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
         {/* Scrim pour garantir le contraste AA du texte par-dessus la photo. */}
         <div class="hero-scrim absolute inset-0" aria-hidden="true"></div>
         {/* 05/12/2026 (fondateur) — la pose n'est plus cachée sous le texte : le fond est flouté, le plan est servi NET dans son cadre, à côté du texte (au-dessus sur téléphone). */}
-        <div class="relative mx-auto flex min-h-[72dvh] w-full max-w-6xl flex-col justify-end px-5 pb-12 pt-24 sm:min-h-[78dvh] sm:px-8 sm:pb-16 sm:pt-32 lg:grid lg:grid-cols-2 lg:items-center lg:gap-12">
+        <div class:list={['relative mx-auto flex w-full max-w-6xl flex-col justify-end px-5 pb-12 pt-24 sm:px-8 sm:pb-16 sm:pt-32', roofImg && 'min-h-[72dvh] sm:min-h-[78dvh] lg:grid lg:grid-cols-2 lg:items-center lg:gap-12']}>
           {roofImg && <figure class="order-first mb-6 overflow-hidden rounded-2xl border border-white/15 shadow-2xl lg:order-last lg:mb-0"><img src={roofImg} alt={`Plan de pose — ${clientName}`} width="1600" height="900" class="aspect-[4/3] w-full scale-150 object-cover" loading="eager" decoding="async" data-hero-plan /></figure>}
           <div class="min-w-0">
           <p class="tech-label rule-brass cine-in text-brass-300" data-i18n
@@ -3328,7 +3331,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                   alt={`Étude de toiture — ${clientName}`}
                   width="1600"
                   height="1000"
-                  class="v3-grade absolute inset-0 h-full w-full object-cover"
+                  class="roof3d-poster v3-grade absolute inset-0 h-full w-full object-cover"
                   loading="lazy"
                   decoding="async"
                 />
@@ -9140,6 +9143,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
     });
 
     function showFallback(msg: string): void {
+      if (overlay) overlay.hidden = false; // l'affiche revient avec le voile (CSS `.roof3d-poster`)
       if (barreSoleil) barreSoleil.hidden = true;
       if (startBtn) startBtn.hidden = true;
       if (noteEl) noteEl.textContent = msg;
@@ -11543,6 +11547,13 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
   /* Scrim léger pour la lisibilité du bouton/note posés sur la photo. */
   .roof3d-scrim {
     background: linear-gradient(to top, rgb(7 11 29 / 0.55), rgb(7 11 29 / 0.15));
+  }
+
+  /* P97-03 — la scène 3D est transparente : une fois qu'elle est rendue (voile caché), l'image d'étude
+     restait visible derrière elle et chaque panneau se voyait deux fois. Elle revient avec le voile. */
+  .roof3d-stage:has(> #roof3d-overlay[hidden]) > .roof3d-poster,
+  .roof3d-stage:has(> #roof3d-overlay[hidden]) > .roof3d-scrim {
+    visibility: hidden;
   }
 
   /* WJ26 — étape active de la visite guidée : simple surlignage laiton (aucun
