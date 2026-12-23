@@ -47,7 +47,17 @@
 .chantiers-v2 .pl-grille {
   flex: 1 1 auto; display: grid; margin-top: 16px;
   grid-template-columns: 132px repeat(var(--pl-jours), minmax(0, 1fr));
-  grid-auto-rows: 44px minmax(150px, auto);
+  /* Lot 2 (Planning-1) — la tête fait 44 px, CHAQUE bande d'équipe au moins 112 px.
+     L'ancien `grid-auto-rows: 44px minmax(150px, auto)` alternait : une bande sur deux
+     retombait à 44 px, les libellés passaient sous l'avatar suivant et les cartes
+     perdaient leur nom de client. */
+  grid-template-rows: 44px;
+  /* Rejeu lot 2 R3 — en plein cadre la grille a une hauteur fixe et défile : sans place
+     libre, une piste `minmax(112px, auto)` reste à 112 px et la case du conflit (deux
+     cartes et l'alerte) débordait sur la bande du dessous. Le plancher de la piste est
+     son contenu ; les 112 px vivent sur l'équipe et la case. */
+  grid-auto-rows: minmax(min-content, auto);
+  align-content: start;
 }
 .chantiers-v2 .pl-grille__coin { align-self: center; font-size: 12px; font-weight: 600; color: var(--ch-texte-3); border-bottom: 1px solid var(--ch-filet); height: 100%; display: flex; align-items: center; }
 .chantiers-v2 .pl-grille__jour {
@@ -56,7 +66,7 @@
   font-size: 12px; font-weight: 600; color: var(--ch-texte-3); line-height: 44px;
 }
 .chantiers-v2 .pl-grille__jour strong { font: 600 18px var(--ch-police-titre); color: var(--ch-texte-1); }
-.chantiers-v2 .pl-equipe { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px 8px 0 0; border-bottom: 1px solid var(--ch-filet); }
+.chantiers-v2 .pl-equipe { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px 8px 0 0; border-bottom: 1px solid var(--ch-filet); min-height: 112px; }
 .chantiers-v2 .pl-equipe__initiale {
   margin-bottom: 8px; flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
   background: var(--ch-navy); color: var(--ch-or); font: 700 13px var(--ch-police-titre);
@@ -64,7 +74,7 @@
 .chantiers-v2 .pl-equipe__nom { font-size: 14px; font-weight: 600; }
 .chantiers-v2 .pl-equipe__membres { font-size: 12px; color: var(--ch-texte-3); }
 .chantiers-v2 .pl-case {
-  display: flex; flex-direction: column; gap: 6px; padding: 10px 5px; min-width: 0;
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 5px; min-width: 0; min-height: 112px;
   border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet);
 }
 .chantiers-v2 .pl-case[data-conflit='oui'] {
@@ -76,11 +86,21 @@
 .chantiers-v2 .pl-case__alerte { display: flex; align-items: flex-start; gap: 5px; font-size: 12px; font-weight: 600; color: var(--ch-refus); }
 .chantiers-v2 .pl-case__vide { padding: 4px; font-size: 12px; color: var(--ch-texte-3); }
 .chantiers-v2 .pl-carte {
-  display: flex; flex-direction: column; gap: 2px; min-height: var(--ch-cible); min-width: 0; overflow: hidden; hyphens: manual; padding: 6px 7px 7px 9px;
+  flex: 0 0 auto; display: flex; flex-direction: column; gap: 2px; min-height: var(--ch-cible); min-width: 0; overflow: hidden; hyphens: manual; padding: 6px 7px 7px 9px;
   border-radius: var(--ch-rayon-puce); border-left: 4px solid var(--ch-navy);
   background: color-mix(in srgb, var(--ch-navy) 9%, var(--ch-surface)); color: var(--ch-texte-1); text-decoration: none;
 }
 .chantiers-v2 .pl-carte[data-conflit='oui'] { border-left-color: var(--ch-refus); }
+/* Chantier daté sans intervention (rejeu lot 2 V1) : la carte et son bouton
+   « Planifier » forment une seule tuile de la case, qui grandit avec elle ;
+   le bouton garde ses 44 px au doigt et ne déborde jamais de la case. */
+.chantiers-v2 .pl-carte-bloc {
+  flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-bottom: 4px;
+  border-radius: var(--ch-rayon-puce); background: color-mix(in srgb, var(--ch-navy) 9%, var(--ch-surface));
+}
+.chantiers-v2 .pl-carte-bloc > .pl-bouton {
+  min-width: 0; margin: 0 4px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .chantiers-v2 .pl-carte__client { font-size: 13px; font-weight: 600; }
 .chantiers-v2 .pl-carte__detail { font-size: 12px; color: var(--ch-texte-2); }
 /* Jamais de césure au milieu d'un mot (« Casa-blanca ») : le nom tient sur une
@@ -126,6 +146,16 @@
 .chantiers-v2 .pl-placer__ok { font-size: 12px; font-weight: 600; color: var(--ch-ok); }
 .chantiers-v2 .pl-placer__manque { font-size: 12px; font-weight: 600; color: var(--ch-or-texte); }
 .chantiers-v2 .pl-placer__bouton { align-self: flex-start; margin-top: 6px; }
+/* ACHT1404 (T1-5) — carte prête : poignée de glisser (maquette), dépôt sur un jour. */
+.chantiers-v2 .pl-placer__aide { margin: 0 0 10px; font-size: 12px; color: var(--ch-texte-2); }
+.chantiers-v2 .pl-placer__item[draggable='true'] { position: relative; padding-right: 52px; cursor: grab; }
+.chantiers-v2 .pl-placer__poignee {
+  position: absolute; top: 4px; right: 4px; width: var(--ch-cible); height: var(--ch-cible);
+  display: grid; place-items: center; border: 0; border-radius: var(--ch-rayon-bouton);
+  background: transparent; color: var(--ch-texte-3); cursor: grab;
+}
+.chantiers-v2 .pl-placer__poignee:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 2px; }
+.chantiers-v2 .pl-case[data-survol='oui'] { outline: 2px dashed var(--ch-navy); outline-offset: -4px; border-radius: var(--ch-rayon-tuile); }
 .chantiers-v2 .pl-bouton {
   min-height: var(--ch-cible); padding: 0 16px; border: 0; border-radius: var(--ch-rayon-bouton); cursor: pointer;
   background: var(--ch-navy); color: var(--ch-navy-texte); font-weight: 600; font-size: 14px; font-family: inherit;
@@ -157,9 +187,22 @@
   .chantiers-v2 .pl-nav:hover,
   .chantiers-v2 .pl-bouton--doux:hover,
   .chantiers-v2 .pl-autres__bouton:hover,
-  .chantiers-v2 .pl-autres__choix:hover { background: var(--ch-surface-2); }
+  .chantiers-v2 .pl-autres__choix:hover,
+  .chantiers-v2 .pl-placer__poignee:hover { background: var(--ch-surface-2); }
   .chantiers-v2 .pl-carte:hover { border-left-width: 6px; }
   .chantiers-v2 .pl-placer__titre:hover { text-decoration: underline; }
+}
+/* Lot 2 (Planning-1) — en plein cadre au bureau, l'écran tient dans la fenêtre
+   (en-tête 56 + écart 16 + marges 32 = 104 px, comme « Tous les chantiers ») :
+   la grille fait défiler SES bandes, la tête des jours reste en haut et la
+   légende reste visible ; rien n'est rogné. */
+@media (min-width: 1101px) {
+  .ch-coque[data-cadre='plein'] .pl-planning { height: calc(100vh - 104px); min-height: 0; }
+  .ch-coque[data-cadre='plein'] .pl-semaine { min-height: 0; }
+  .ch-coque[data-cadre='plein'] .pl-grille { min-height: 0; overflow-y: auto; }
+  .ch-coque[data-cadre='plein'] .pl-grille__coin,
+  .ch-coque[data-cadre='plein'] .pl-grille__jour { position: sticky; top: 0; background: var(--ch-surface); }
+  .ch-coque[data-cadre='plein'] .pl-cote { min-height: 0; overflow-y: auto; }
 }
 @media (max-width: 1100px) {
   .chantiers-v2 .pl-planning { flex-direction: column; }

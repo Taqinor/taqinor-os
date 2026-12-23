@@ -1158,25 +1158,33 @@ class CoefficientDeChaleurAbsentTest(unittest.TestCase):
     coefficient rend le même résultat, au bit près, que l'ancien code."""
 
     @staticmethod
-    def _simuler(pivot, *, gamma=True, ancien=False):
+    def _simuler(pivot, *, gamma=True, noct=True, temperature=True,
+                 ancien=False):
         import copy
         from unittest import mock
 
         from apps.calepinage.services.simulation import simuler_calepinage
 
         from .test_acal_completude_simulation import REGLAGES_SIGMAS, SOCLE_SAISI
-        from .test_calx5_simulation import MATERIEL, _ClientRejoue
+        from .test_calx5_simulation import (
+            MATERIEL, _ClientRejoue, _reponse_meteo)
 
         materiel = copy.deepcopy(MATERIEL)
         if not gamma:
             materiel['module'].pop('temp_coeff_pmax_pct_c')
+        if noct:
+            materiel['module']['noct_c'] = 45.0
+        reponse = _reponse_meteo()
+        if not temperature:
+            for point in reponse['points']:
+                point.pop('t2m_c')
         pivot.pertes = list(SOCLE_SAISI)
         avant = (mock.patch.object(etape_thermique, 'socle_de_la_fiche',
                                    return_value=[]) if ancien
                  else contextlib.nullcontext())
         with avant:  # ``ancien`` : le code d'avant (la chaleur hors du socle)
             return simuler_calepinage(
-                pivot, client=_ClientRejoue(), materiel=materiel,
+                pivot, client=_ClientRejoue(reponse), materiel=materiel,
                 reglages=copy.deepcopy(REGLAGES_SIGMAS),
                 enregistrer=True)
 
@@ -1248,6 +1256,107 @@ class CoefficientDeChaleurAbsentTest(unittest.TestCase):
         self.assertEqual(motif_resultat_a_relancer(
             pivot.resultat, pivot.roof_layout), '')
         self.assertTrue(empreinte_deja_calculee(pivot, empreinte))
+
+    #: D-ACAL-316 — (ce qui manque, ce que le motif de l'étape dit, le fait
+    #: dit par la péremption).
+    AUTRES_DONNEES = (
+        ({'noct': False}, ('ni NOCT', 'fiche_module.noct_c'),
+         "la fiche du panneau n'a ni NOCT ni coefficient d'échange Uc"),
+        ({'temperature': False},
+         ("La météo ne donne pas la température de l'air",
+          'déposez un fichier météo', 'serie_horaire.t2m_c'),
+         "la météo ne donne pas la température de l'air"),
+    )
+
+    def test_sans_uc_ni_noct_ou_sans_temperature_meme_regle(self):
+        """D-ACAL-316 — même refus que sans coefficient : résultat incomplet,
+        PR et quantiles masqués, motif qui dit ce qui manque."""
+        for manque, dits, _fait in self.AUTRES_DONNEES:
+            with self.subTest(manque=manque):
+                pivot = self._pivot()
+                self._simuler(pivot, **manque)
+                total = pivot.resultat['production']['total']
+                self.assertFalse(total['complete'])
+                self.assertEqual(total['socle_manquant'], ['thermique'])
+                self.assertEqual(total['mention'],
+                                 'borne haute — 1 perte non renseignée')
+                for cle in ('performance_ratio', 'p75_kwh', 'p90_kwh',
+                            'p95_kwh'):
+                    self.assertIsNone(total[cle], cle)
+                motif = _etape_rangee(pivot.resultat,
+                                      'thermique')['motif_omission']
+                for dit in dits:
+                    self.assertIn(dit, motif)
+
+    def test_un_devis_recu_garde_son_resultat_et_une_note_interne(self):
+        """D-ACAL-316 (reprise) — devis envoyé ou accepté : la relance est
+        refusée, le résultat rangé reste servi, une note interne le dit ;
+        brouillon : à relancer, sans note. Une variante suit son calepinage."""
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.simulation import (
+            empreinte_deja_calculee, motif_resultat_a_relancer)
+
+        for manque in ({'gamma': False}, {'noct': False},
+                       {'temperature': False}):
+            pivot = self._pivot()
+            self._simuler(pivot, ancien=True, **manque)
+            empreinte = pivot.resultat['simulation']['hash_entree']
+            variante = SimpleNamespace(resultat=pivot.resultat, devis=None,
+                                       calepinage=pivot)
+            for statut, garde in (('envoye', True), ('accepte', True),
+                                  ('brouillon', False)):
+                pivot.devis = SimpleNamespace(statut=statut)
+                with self.subTest(manque=manque, statut=statut):
+                    self.assertEqual(
+                        empreinte_deja_calculee(pivot, empreinte), garde)
+                    for porteur in (pivot, variante):
+                        self.assertEqual(motif_resultat_a_relancer(
+                            pivot.resultat, pivot.roof_layout,
+                            lie=porteur) == '', garde)
+                        note = etape_thermique.note_chaleur_gardee(porteur)
+                        self.assertEqual(note.startswith(
+                            'Fiche sans donnée de chaleur'), garde, note)
+            self.assertNotIn('Fiche sans donnée de chaleur',
+                             str(pivot.resultat['avertissements']))
+
+    def test_l_ecran_dit_noct_ou_uc_en_clair_et_garde_le_code(self):
+        from apps.calepinage.services.rapport.champs_lisibles import (
+            avec_motifs_lisibles)
+
+        pivot = self._pivot()
+        self._simuler(pivot, noct=False)
+        servie = _etape_rangee(avec_motifs_lisibles(pivot.resultat),
+                               'thermique')
+        self.assertTrue(servie['motif_omission'].endswith(
+            'Fiche du panneau : renseignez la température nominale de '
+            "fonctionnement (NOCT) ou le coefficient d'échange (Uc)."),
+            servie['motif_omission'])
+        self.assertNotIn('fiche_module', servie['motif_omission'])
+        self.assertEqual(servie['champ_manquant'],
+                         etape_thermique.CHAMP_COEFFICIENTS_POSE)
+        self.assertIn('fiche_module.noct_c',  # le rangé garde son contrat
+                      _etape_rangee(pivot.resultat,
+                                    'thermique')['motif_omission'])
+
+    def test_un_range_complet_sans_ces_donnees_est_a_relancer(self):
+        from apps.calepinage.services.simulation import (
+            motif_resultat_a_relancer)
+
+        for manque, _dits, fait in self.AUTRES_DONNEES:
+            with self.subTest(manque=manque):
+                pivot = self._pivot()
+                self._simuler(pivot, ancien=True, **manque)
+                self.assertTrue(pivot.resultat['production']['total']['complete'])
+                self.assertEqual(
+                    motif_resultat_a_relancer(pivot.resultat,
+                                              pivot.roof_layout),
+                    "Simulation à relancer : la perte due à la chaleur "
+                    "n'était pas comptée (%s), et le résultat se disait "
+                    'complet.' % fait)
+                self._simuler(pivot, **manque)  # aucune boucle
+                self.assertEqual(motif_resultat_a_relancer(
+                    pivot.resultat, pivot.roof_layout), '')
 
 
 if __name__ == '__main__':

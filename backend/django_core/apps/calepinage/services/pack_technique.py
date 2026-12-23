@@ -450,6 +450,8 @@ def construire_pack(calepinage, *, company=None, created_by=None,
             "Un dossier technique se produit toujours dans une société.",
             piece='company')
 
+    if empreinte is None:  # AVANT le rendu : jamais un ancien PDF sous l'empreinte neuve
+        empreinte = _empreinte_des_dossiers(calepinage)
     pieces, signalements = _rendre_pieces(calepinage, company=company,
                                           rendus=rendus)
     if not pieces:
@@ -461,8 +463,7 @@ def construire_pack(calepinage, *, company=None, created_by=None,
         calepinage, pieces=pieces, famille='pack_technique',
         nom='Dossier technique — %s' % calepinage, folder_nom=DOSSIER,
         company=company, created_by=created_by,
-        empreinte=(empreinte if empreinte is not None
-                   else _empreinte_des_dossiers(calepinage)))
+        empreinte=empreinte)
     decrites = depot.get('pieces') or [(c, l, p) for c, l, _o, p in pieces]
     return {
         'document': depot['document'],
@@ -567,6 +568,8 @@ def construire_dossier_fin_chantier(calepinage, *, company=None,
             "Un dossier de fin de chantier se produit toujours dans une "
             "société.", piece='company')
 
+    if empreinte is None:  # AVANT le rendu : jamais un ancien PDF sous l'empreinte neuve
+        empreinte = _empreinte_des_dossiers(calepinage)
     if rendus is None:
         rendus = _rendus_dossier_fin_chantier(calepinage, company)
     pieces, signalements = _rendre_pieces(
@@ -581,8 +584,7 @@ def construire_dossier_fin_chantier(calepinage, *, company=None,
         nom='Dossier de fin de chantier — %s' % calepinage,
         folder_nom=DOSSIER_CHANTIER_GED, company=company,
         created_by=created_by,
-        empreinte=(empreinte if empreinte is not None
-                   else _empreinte_des_dossiers(calepinage)))
+        empreinte=empreinte)
     decrites = depot.get('pieces') or [(c, l, p) for c, l, _o, p in pieces]
     return {
         'document': depot['document'],

@@ -31,6 +31,7 @@ export function chainesServies(resultat) {
     if (!parChaine.has(cle)) {
       parChaine.set(cle, {
         chaine: ligne.chaine,
+        ...(ligne.chaine_affichee != null ? { chaineAffichee: ligne.chaine_affichee } : {}),
         nombre: 0,
         couleur: typeof ligne.couleur_chaine === 'string' && ligne.couleur_chaine ? ligne.couleur_chaine : null,
         mppt: ligne.mppt ?? null,
@@ -140,7 +141,8 @@ export function casesPastille(resultat, { cableEnAttente = false } = {}) {
 
 /** « Chaîne 1 · entrée 2 » — le libellé d'une chaîne de la légende (l'entrée MPPT seulement si servie). */
 export function libelleChaine(c) {
-  return c.mppt == null ? `Chaîne ${c.chaine}` : `Chaîne ${c.chaine} · entrée ${c.mppt}`
+  const numero = c.chaineAffichee ?? c.chaine
+  return c.mppt == null ? `Chaîne ${numero}` : `Chaîne ${numero} · entrée ${c.mppt}`
 }
 
 /** La phrase sous le schéma : « Dessiné tout seul à partir du raccordement : 2 chaînes de 6 panneaux,

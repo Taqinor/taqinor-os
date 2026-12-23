@@ -20,6 +20,7 @@ import {
 } from '../../commun/lecturePretAEnvoyer'
 import { useRefusPublie } from '../../production/refusPublie'
 import { BandeauAlertes } from './BandeauxCoque'
+import { LienDevisAgricole } from '../../commun/OutilPosePompage'
 import BarreProjet from './BarreProjet'
 import { usePoseVivante } from './etapes/panneaux/constructeur'
 import { documentServiVide, estObjet, useDocumentADeQuoiPoser, useToitDansOutil } from './etapes/EtapeToit.helpers'
@@ -283,6 +284,23 @@ function VersionCreee({ creee }) {
   )
 }
 
+/* P89-3 — en lecture seule, les contrôles du constructeur qui MODIFIENT le toit sont inertes (ni clic, ni clavier) ; mesurer et
+   régler le soleil restent ouverts : regarder n'écrit rien. Le DOM appartient au script : seul l'attribut `inert` est posé. */
+const OUTILS_DESSIN = ['#rp9-clear', '#rp9-add-area', '#rp9-parcelle', '#rp9-parcelle-clear', '#rp9-formes-toit', '#rp9-toit-cotes',
+  '#rp9-config > *'].join(', ')
+const OUTILS_LECTURE = '[data-mesure-kind], #rp9-mesure-list, #rp9-mesure-note, #rp9-sun-controls'
+function useOutilsDessinInertes(ferme) {
+  const groupe = useRef(null)
+  useEffect(() => {
+    if (!ferme) return undefined
+    const outils = [...(groupe.current?.querySelectorAll(OUTILS_DESSIN) ?? [])]
+      .filter((el) => !el.matches(OUTILS_LECTURE) && !el.querySelector(OUTILS_LECTURE))
+    outils.forEach((el) => el.setAttribute('inert', ''))
+    return () => outils.forEach((el) => el.removeAttribute('inert'))
+  }, [ferme])
+  return groupe
+}
+
 export default function CoqueAtelier({
   calepinageId, retour, titre, sousTitre, enregistrement = null, libelleDevis, devisPossible = true, devisAJour = null,
   devisFige = null,
@@ -290,6 +308,7 @@ export default function CoqueAtelier({
   ecranProps = {}, enregistreLe = null, onEtape = null, renderAtelierPanneaux = null,
 }) {
   const presentation = useContext(ContextePresentation)
+  const groupeToit = useOutilsDessinInertes(ecranProps.outilsFermes === true)
   useToastsHorsDuBouton() // ACAL2001 : les messages ne se posent plus sur le bouton d'étape
   const tiroir = useTiroir() && !presentation
   const [deplie, setDeplie] = useState(false)
@@ -552,6 +571,10 @@ export default function CoqueAtelier({
           sousTitre={sousTitrePose(resultatServi, poseVivante, { pompage: estAtelierPompage(ecranProps.contexte) }) || sousTitre}
           libelleDevis={libelleDevis} devisAJour={sceneModifiee ? null : devisAJour} refusDevis={sceneModifiee ? null : detailServi.refusDevis} devisEnCours={devisEnCours} attenteSimulation={attenteSimulation} attenteLecture={attenteLecture} onDevis={devisPossible ? onDevis : null}
           devisFige={devisFige}
+          lienDevis={estAtelierPompage(ecranProps.contexte) && (
+            <LienDevisAgricole contexte={ecranProps.contexte} data-testid="cal-generer-devis-haut" style={undefined}
+              className="cal-bouton-marine cal-bouton-devis inline-flex items-center justify-center no-underline" />
+          )}
           enregistrement={enregistrementVrai && <BarreEnregistrement {...enregistrementVrai} etatPropre={etatPropre}
             derniereVersionLe={derniereVersionLe} />} />
         <BandeauAlertes cache={!!presentation} calepinageId={calepinageId}>
@@ -600,7 +623,7 @@ export default function CoqueAtelier({
             {/* J1 — présentation : l'écran d'étape n'est pas monté (il ne tient aucun nœud `rp9-*`, il les LIT) — sa
                 caméra d'entrée (« Plan » à l'étape Toit) ne remet jamais la vue client de dessus. */}
             {carteVisible && !presentation && ecranMonte}
-            <div className="cal-coque-groupe" data-groupe="toit" hidden={!(expert || cleEtape === 'toit')}>
+            <div ref={groupeToit} className="cal-coque-groupe" data-groupe="toit" hidden={!(expert || cleEtape === 'toit')}>
               {groupes.outils}
               {groupes.toit}
             </div>

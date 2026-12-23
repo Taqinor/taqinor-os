@@ -36,46 +36,128 @@ def _est_pose(intervention):
     return intervention.type_intervention == 'pose' and not intervention.annulee
 
 
-def intervention_de_pose(installation, jour=None):
-    """L'intervention de pose retenue par la règle, ou ``None``. Lit le
+def _poses_du_chantier(installation):
+    """Les interventions de pose non annulées et datées du chantier : le
     préchargement ``interventions`` s'il existe (aucune requête), sinon une
-    requête."""
-    jour = jour or aujourd_hui_local()
+    requête ; aucune pour un chantier pas encore enregistré."""
     cache = getattr(installation, '_prefetched_objects_cache', {}) or {}
     if 'interventions' in cache:
-        poses = [i for i in installation.interventions.all() if _est_pose(i)]
-    else:
-        from .models import Intervention
-        poses = list(Intervention.objects.filter(
-            installation=installation, company_id=installation.company_id,
+        return [i for i in installation.interventions.all()
+                if _est_pose(i) and i.date_prevue is not None]
+    if installation.pk is None:
+        return []
+    from .models import Intervention
+    return list(Intervention.objects.filter(
+        installation=installation, company_id=installation.company_id,
+        type_intervention=Intervention.Type.POSE, annulee=False,
+        date_prevue__isnull=False).select_related('equipe_ref', 'technicien'))
+
+
+def intervention_de_pose(installation, jour=None):
+    """L'intervention de pose retenue par la règle, ou ``None``."""
+    return _choisir(_poses_du_chantier(installation), jour or aujourd_hui_local())
+
+
+def date_de_pose(installation, jour=None, poses=None):
+    """La date de pose du chantier (règle du module), ou ``None`` ; ``poses``
+    (``poses_par_chantier`` d'une liste) évite la requête par ligne."""
+    poses = _poses_du_chantier(installation) if poses is None else poses
+    pose = _choisir(poses, jour or aujourd_hui_local())
+    return pose.date_prevue if pose is not None else installation.date_pose_prevue
+
+
+def fin_de_pose(installation, debut, poses=None):
+    """Rejeu R6 / NEUF-6 — la fin de pose : la plus tardive de la fin prévue
+    (``date_pose_fin_prevue``) et du DERNIER jour de pose planifié (``poses`` :
+    interventions de pose actives datées, lues s'il le faut), sans retenir
+    une date qui précède la date de pose ``debut`` (une pose replanifiée plus
+    tard rend l'ancienne fin caduque). ``None`` sans aucune des deux. Lue par
+    l'en-tête (``equipe_pose``), la frise (« Installé prévu ») et le retard."""
+    poses = _poses_du_chantier(installation) if poses is None else poses
+    dates = [installation.date_pose_fin_prevue] + [i.date_prevue for i in poses]
+    return max((d for d in dates if d and (debut is None or d >= debut)), default=None)
+
+
+def fin_retenue(installation, jour, poses=None):
+    """ACHT1992 / N3 — LA fin de pose qui fait foi au jour ``jour`` : la fin de
+    pose de la date de pose retenue (règle du module), à défaut cette date.
+    Le retard la lit (``retard_chantier``) ; ``fin_retenue_sql`` en est la
+    traduction en requête, équivalente pour tout jour où le chantier est en
+    retard."""
+    poses = _poses_du_chantier(installation) if poses is None else poses
+    pose = _choisir(poses, jour)
+    debut = pose.date_prevue if pose is not None else installation.date_pose_prevue
+    return fin_de_pose(installation, debut, poses) or debut
+
+
+def fin_retenue_sql():
+    """``fin_retenue`` en expression SQL, par chantier : avec une pose datée,
+    la plus tardive du dernier jour de pose et de la fin prévue ; sans pose,
+    la plus tardive de la date et de la fin prévues. Quand une pose est à
+    venir, les deux règles donnent une date à venir : aucun retard."""
+    from django.db.models import Max, OuterRef, Subquery
+    from django.db.models.functions import Coalesce, Greatest
+    from .models import Intervention
+    derniere = Subquery(
+        Intervention.objects.filter(
+            installation=OuterRef('pk'), company_id=OuterRef('company_id'),
             type_intervention=Intervention.Type.POSE, annulee=False,
-            date_prevue__isnull=False).select_related('equipe_ref', 'technicien'))
-    return _choisir(poses, jour)
+            date_prevue__isnull=False)
+        .values('installation').annotate(d=Max('date_prevue')).values('d')[:1])
+    return Greatest(Coalesce(derniere, 'date_pose_prevue', 'date_pose_fin_prevue'),
+                    Coalesce('date_pose_fin_prevue', derniere, 'date_pose_prevue'))
 
 
-def date_de_pose(installation, jour=None):
-    """La date de pose du chantier (règle du module), ou ``None``."""
-    pose = intervention_de_pose(installation, jour)
+def poses_par_chantier(installations):
+    """``{pk: [interventions de pose actives datées]}`` pour une liste de
+    chantiers, en UNE requête (équipe et technicien chargés)."""
+    from .models import Intervention
+    installations = list(installations)
+    par_chantier = {inst.pk: [] for inst in installations}
+    if not installations:
+        return par_chantier
+    for it in (Intervention.objects
+               .filter(company_id__in={i.company_id for i in installations},
+                       installation_id__in=list(par_chantier),
+                       type_intervention=Intervention.Type.POSE, annulee=False,
+                       date_prevue__isnull=False)
+               .select_related('equipe_ref', 'technicien')):
+        par_chantier[it.installation_id].append(it)
+    return par_chantier
+
+
+def poses_retenues(installations, jour=None, par=None):
+    """``{pk: intervention de pose retenue | None}`` pour une liste de
+    chantiers, en UNE requête (``par`` : ``poses_par_chantier`` déjà lu)."""
+    installations = list(installations)
+    par = poses_par_chantier(installations) if par is None else par
+    jour = jour or aujourd_hui_local()
+    return {inst.pk: _choisir(par.get(inst.pk, []), jour) for inst in installations}
+
+
+def equipe_de_pose(pose):
+    """Rejeu R2 — L'équipe d'une pose : l'équipe de l'intervention retenue, à
+    défaut son technicien (``nom_client.nom_personne``, jamais un
+    identifiant) ; ``None`` sans pose ou sans personne. Le responsable du
+    chantier (par défaut son créateur) n'est PAS une équipe de pose : même
+    règle que les lignes du planning (``planning_semaine._cle_ligne``)."""
+    if pose is None:
+        return None
+    if pose.equipe_ref_id:
+        return pose.equipe_ref.nom
+    if pose.technicien_id:
+        from .nom_client import nom_personne
+        return nom_personne(pose.technicien)
+    return None
+
+
+def date_retenue(installation, pose):
+    """La règle du module appliquée à une pose déjà lue (``poses_retenues``)."""
     return pose.date_prevue if pose is not None else installation.date_pose_prevue
 
 
 def dates_de_pose(installations, jour=None):
     """``{pk: date|None}`` pour une liste de chantiers, en UNE requête."""
-    from .models import Intervention
     installations = list(installations)
-    if not installations:
-        return {}
-    jour = jour or aujourd_hui_local()
-    par_chantier = {}
-    for it in (Intervention.objects
-               .filter(company_id__in={i.company_id for i in installations},
-                       installation_id__in=[i.pk for i in installations],
-                       type_intervention=Intervention.Type.POSE, annulee=False,
-                       date_prevue__isnull=False)
-               .only('id', 'installation_id', 'date_prevue', 'type_intervention', 'annulee')):
-        par_chantier.setdefault(it.installation_id, []).append(it)
-    out = {}
-    for inst in installations:
-        pose = _choisir(par_chantier.get(inst.pk, []), jour)
-        out[inst.pk] = pose.date_prevue if pose is not None else inst.date_pose_prevue
-    return out
+    poses = poses_retenues(installations, jour)
+    return {inst.pk: date_retenue(inst, poses[inst.pk]) for inst in installations}

@@ -1,0 +1,253 @@
+{
+ "pages": [
+  {
+   "label": "lien /ma-journee",
+   "url": "/ma-journee",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers",
+   "url": "/chantiers",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers/demandes-achat",
+   "url": "/chantiers/demandes-achat",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /interventions",
+   "url": "/interventions",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /planification",
+   "url": "/planification",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /parc",
+   "url": "/parc",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /atelier",
+   "url": "/atelier",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /production",
+   "url": "/production",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /outillage",
+   "url": "/outillage",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers/aujourdhui",
+   "url": "/chantiers/aujourdhui",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers/materiel",
+   "url": "/chantiers/materiel",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /apps",
+   "url": "/apps",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 68 / client",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 68 / Aperçu",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 68 / Jalons & gates",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 68 / Photos",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 68 / Interventions",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 68 / Documents & historique",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 68 / Contrats",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 73 / client",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 73 / Aperçu",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 73 / Jalons & gates",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 73 / Photos",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 73 / Interventions",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 73 / Documents & historique",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 73 / Contrats",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  }
+ ],
+ "links": [
+  "/ma-journee",
+  "/chantiers",
+  "/chantiers/demandes-achat",
+  "/interventions",
+  "/planification",
+  "/parc",
+  "/atelier",
+  "/production",
+  "/outillage",
+  "/chantiers/aujourdhui",
+  "/chantiers/materiel",
+  "/apps"
+ ],
+ "elapsed": 82
+}

@@ -268,10 +268,50 @@ def _devis_lie(calepinage):
     return [conception, kwh]
 
 
+def _devis_agricole():
+    """Lot 69 (agricole-atelier) — un pompage ne se chiffre pas depuis l'atelier : « Générer le devis » y est refusé
+    (``devis._refuser_lead_agricole``, rendu 409 par ``views/calepinages._statut_refus_devis``). L'état le DIT,
+    jamais un « Prêt à envoyer » d'un devis que l'atelier ne peut pas produire. Code hors ``codes_produits`` :
+    ``codes_du_pompage`` du contrat. Le message est LA constante de ventes, jamais recopiée."""
+    from apps.ventes.services import MESSAGE_LEAD_AGRICOLE
+
+    return _controle('devis_agricole', 'Devis du pompage', 'bloquant',
+                     'Depuis l’écran devis agricole',
+                     cause=MESSAGE_LEAD_AGRICOLE,
+                     geste='Ouvrir le devis agricole')
+
+
+def lead_refuse_le_devis(calepinage):
+    """LE critère du refus serveur (``devis._refuser_lead_agricole``, lu sur la
+    fiche du lead), jamais recopié : ``True``/``False``, ``None`` sans lead lisible
+    (aucun lead, ou société non enregistrée : une copie en mémoire n'a pas de fiche en base,
+    comme ``devis_retenu._lire_conception``). La porte et l'atelier le lisent, pas le
+    marché d'une conception rangée."""
+    lead_id = getattr(calepinage, 'lead_id', None)
+    if not lead_id or getattr(getattr(calepinage, 'company', None), 'pk', None) is None:
+        return None
+    from apps.crm.selectors import get_company_lead
+
+    from .devis import DevisRefuse, _refuser_lead_agricole
+
+    try:
+        _refuser_lead_agricole(get_company_lead(
+            calepinage.company, lead_id, avec_corbeille=True))
+    except DevisRefuse:
+        return True
+    return False
+
+
 def controles_de_porte(calepinage):
     """Les cinq contrôles de porte, dans l'ordre du contrat. Ne lève pas."""
     # Lot 11 — un pompage ne produit aucune simulation : elle ne lui est pas demandée.
-    simulation = [] if _pompage(calepinage) else [_simulation(calepinage)]
+    # Lot 69 — son devis se fait depuis l'écran devis agricole : l'état explicite à la place.
+    # Le devis agricole suit le critère du refus serveur ; sans lead, le marché
+    # de la conception.
+    agricole = lead_refuse_le_devis(calepinage)
+    if agricole is None:
+        agricole = _pompage(calepinage)
+    simulation = [_devis_agricole()] if agricole else [_simulation(calepinage)]
     return [*_portes(calepinage), *simulation, *_devis_lie(calepinage)]
 
 
@@ -726,6 +766,11 @@ def _chutes(troncons):
               if not v.get('conforme')]
     lignes += [{'statut': 'omis', 'libelle': o.get('motif') or ''}
                for o in (troncons or {}).get('omissions') or ()]
+    # M3 — des longueurs saisies sans tracé lèvent le point, et l'écran le dit.
+    servis = (troncons or {}).get('troncons') or ()
+    if not lignes and servis and all(t.get('longueur_origine') == 'saisie' for t in servis):
+        return _elec('chutes_tension', libelle, 'ok',
+                     'Aucun point relevé (longueurs saisies, non tracées sur le plan)')
     return _depuis_motifs('chutes_tension', libelle, lignes,
                           geste='Revoir les sections de câble')
 
@@ -853,7 +898,7 @@ def controles_electriques(calepinage):
                       verdict=next((v for v in verdicts if v.get('code') == 'ratio_dc_ac'), None))
          if getattr(calepinage, 'appel_offre_id', None) else
          _ratio_de_la_conception(_verdicts_de_la_conception(calepinage), devis_recu=devis_recu)),
-        _chutes(troncons_du_calepinage(calepinage)),
+        _chutes(troncons_du_calepinage(calepinage, longueurs_saisies=True)),
         _depuis_motifs('terre_protections', 'Terre et protections', terre,
                        geste='Compléter la check-list de terre'),
     ]

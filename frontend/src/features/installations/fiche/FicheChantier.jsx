@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
+import recordsApi from '../../../api/recordsApi'
 import { waHref } from '../../../lib/contactLinks'
 import BandeauChantier from '../coque/BandeauChantier'
 import RailChantiers from '../coque/RailChantiers'
@@ -14,6 +15,8 @@ import ClientChantier from './ClientChantier'
 import ApercuClient from './ApercuClient'
 import { dateLongue } from './dates'
 import usePeutLireVentes from '../usePeutLireVentes'
+import { canonicalStatus } from '../statuses'
+import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 
 /* ACHT1200 — fiche chantier v2 (maquette Fiche) rendue DANS le dialogue de
    InstallationDetail, au-dessus de « Tout le détail » (les 7 onglets) : rien
@@ -101,6 +104,14 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
 
   const onNoter = (texte) => Promise.resolve()
     .then(() => installationsApi.noter(id, texte)).then(chargerFil)
+  // Dépôt sur la zone de note : pièces jointes du chantier (même flux que la
+  // galerie : records/attachments), puis relecture du fil.
+  const onDeposer = (fichiers) => Promise.all(fichiers.map((f) => recordsApi
+    .uploadAttachment('installations.installation', id, f))).then(chargerFil)
+  // « à facturer » mène à la vente du devis lié (même lien que la prochaine action).
+  const facturer = installation.devis
+    ? { href: `/ventes/devis?devis=${installation.devis}`, onClick: () => navigate(`/ventes/devis?devis=${installation.devis}`) }
+    : null
 
   // Le retour du bandeau ferme le dialogue (garde « modifications non
   // enregistrées » comprise) au lieu de naviguer sous un dialogue resté ouvert.
@@ -121,6 +132,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
 
   // Sans `entete` servi : le nom du client et la ville du site, la ville
   // n'étant pas redite quand le nom la porte déjà (« Villa Bennani — Casablanca »).
+  const enPose = !installation.annule && canonicalStatus(installation.statut) === 'en_cours'
   const nomClient = installation.client_nom || null
   const ville = installation.site_ville || null
   const entete = installation.entete ?? {
@@ -149,12 +161,22 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
             <ProchaineAction action={installation.prochaine_action ?? null}
               gestes={tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes })} />
           </div>
+          {/* Rejeu lot 2 R6 — la pose a commencé : « Planifier la pose » n'a plus
+              cours, « Replanifier la pose » ouvre le même dialogue (titre dédié),
+              pour qui peut planifier seulement. */}
+          {/* Rejeu 2 N3 — le dialogue part de la date que l'en-tête affiche (date de pose servie), pas du champ figé. */}
+          {enPose && (
+            <GestePlanifier sansRepli libelle="Replanifier la pose" className="ch-fiche__replanifier" onFait={chargerFil}
+              cible={{ installation_id: id, reference: installation.reference ?? null, client: entete.client || nomClient,
+                date: pose?.date_debut || installation.date_pose_prevue || '', replanifier: true }} />
+          )}
           <div className="ch-fiche__bas">
-            <FilChantier fil={fil} onNoter={onNoter} onVoirPlus={voirPlus}
+            <FilChantier fil={fil} onNoter={onNoter} onDeposer={onDeposer} onVoirPlus={voirPlus}
+              materielPret={(installation.pret_a_poser?.points ?? []).find((p) => p?.cle === 'materiel')?.valeur ?? null}
               onPastille={(code) => ouvrirOnglet?.(ONGLET_DE_LA_PASTILLE[code])} />
             <div className="ch-fiche__colonne">
               <PretAPoser pretAPoser={installation.pret_a_poser ?? null} />
-              {peutLireVentes && argent.etat === 'pret' && <ArgentChantier argent={argent.data} />}
+              {peutLireVentes && argent.etat === 'pret' && <ArgentChantier argent={argent.data} facturer={facturer} />}
               <ClientChantier installation={installation} />
             </div>
           </div>

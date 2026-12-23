@@ -15,7 +15,9 @@ Run (pur, sans base) :
     cd backend/django_core
     python -m pytest apps/calepinage/tests/test_calx318_document_asbuilt.py
 """
+import base64
 import importlib
+import io
 import pathlib
 import unittest
 from html import escape
@@ -23,6 +25,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from django.test import tag
+from PIL import Image
 
 from apps.calepinage.services.asbuilt import MENTION_SANS_SAISIE
 from apps.calepinage.services.documents import mise_en_page
@@ -30,6 +33,7 @@ from apps.calepinage.services.documents.document_asbuilt import (
     CODE_DOCUMENT,
     _construire_document,
     _html_de_document,
+    _photos_du_calepinage,
     html_du_document_asbuilt,
     rendre_document_asbuilt,
 )
@@ -182,6 +186,56 @@ class MiseEnPageTest(unittest.TestCase):
     def test_l_apercu_et_le_pdf_partagent_une_seule_fonction(self):
         self.assertIs(mise_en_page('document_asbuilt'),
                       html_du_document_asbuilt)
+
+
+def _image(taille, forme, mode='RGB', **options):
+    sortie = io.BytesIO()
+    Image.new(mode, taille).save(sortie, forme, **options)
+    return sortie.getvalue()
+
+
+class PhotosImprimeesTest(unittest.TestCase):
+    """Les photos sont embarquées à la taille d'impression, jamais en pleine
+    taille ; une image illisible est sautée avec sa légende."""
+
+    def _lire(self, pieces):
+        lignes = [SimpleNamespace(
+            attachment=SimpleNamespace(file_key=nom, mime='image/png'),
+            legende=nom) for nom in pieces]
+        with mock.patch('apps.calepinage.models.PhotoSite.objects') as objets, \
+                mock.patch('apps.calepinage.services.photos.photo_en_ligne',
+                           lambda p: {'legende': p.legende}), \
+                mock.patch('apps.calepinage.services.photos.lire_octets_piece',
+                           pieces.get):
+            objets.filter.return_value.select_related.return_value \
+                .order_by.return_value = lignes
+            return _photos_du_calepinage(SimpleNamespace(pk=1))
+
+    def _ouvrir(self, url):
+        entete, donnees = url.split(',', 1)
+        return entete, Image.open(io.BytesIO(base64.b64decode(donnees)))
+
+    def test_une_grande_photo_est_reduite_en_jpeg(self):
+        entete, image = self._ouvrir(self._lire(
+            {'a': _image((4000, 3000), 'PNG', 'RGBA')})[0]['url'])
+        self.assertEqual(entete, 'data:image/jpeg;base64')
+        self.assertEqual(image.size, (1600, 1200))
+
+    def test_l_orientation_exif_est_appliquee(self):
+        exif = Image.Exif()
+        exif[0x0112] = 6  # prise couchée : à tourner d'un quart de tour
+        _entete, image = self._ouvrir(self._lire(
+            {'a': _image((2000, 1000), 'JPEG', exif=exif)})[0]['url'])
+        self.assertEqual(image.size, (800, 1600))
+
+    def test_une_image_illisible_est_sautee_avec_sa_legende(self):
+        photos = self._lire({'cassee': b'pas une image',
+                             'bonne': _image((2, 2), 'PNG')})
+        self.assertEqual([p['legende'] for p in photos], ['bonne'])
+
+    def test_toutes_illisibles_restent_annoncees_indisponibles(self):
+        photos = self._lire({'cassee': b'pas une image'})
+        self.assertEqual(photos, [{'legende': 'cassee', 'url': ''}])
 
 
 class RenduPartageTest(unittest.TestCase):

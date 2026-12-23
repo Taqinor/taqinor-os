@@ -21,12 +21,13 @@
 }
 .chantiers-v2 .ch-journee__date { font-size: 14px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-journee__envoi {
-  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
-  min-height: 48px; padding: 0 14px; border-radius: 24px;
+  display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
+  min-height: 48px; padding: 0 14px 0 12px; border-radius: 24px;
   background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface));
   border: 1px solid color-mix(in srgb, var(--ch-or) 45%, var(--ch-surface));
-  color: var(--ch-texte-1); font-size: 14px; font-weight: 700;
+  color: color-mix(in srgb, var(--ch-or-texte) 60%, var(--ch-texte-1)); font-size: 14px; font-weight: 700;
 }
+.chantiers-v2 .ch-journee__envoi svg { color: var(--ch-or-texte); }
 .chantiers-v2 .ch-journee__envoi[data-echec] {
   border-color: var(--ch-refus); border-width: 2px;
 }
@@ -34,7 +35,7 @@
 
 /* Chantier en cours — carte navy (lueur or de la maquette). */
 .chantiers-v2 .ch-journee__hero {
-  display: flex; flex-direction: column; gap: 2px;
+  display: flex; flex-direction: column; gap: 0;
   padding: 18px 18px 16px; border-radius: 24px;
   background:
     radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--ch-or) 22%, transparent), transparent 60%),
@@ -54,21 +55,27 @@
   color: color-mix(in srgb, var(--ch-ok) 45%, var(--ch-navy-texte));
 }
 .chantiers-v2 .ch-journee__nom {
+  margin-top: 10px; letter-spacing: -0.02em;
   font-family: var(--ch-police-titre); font-size: 26px; font-weight: 700; line-height: 1.15;
 }
-.chantiers-v2 .ch-journee__nom button { min-height: 48px; text-align: left; }
-.chantiers-v2 .ch-journee__lieu { font-size: 15px; color: var(--ch-navy-detail); }
+/* ACHT1342 — cible de 48 px sans gonfler la carte (titre de 30 px à la maquette). */
+.chantiers-v2 .ch-journee__nom button { min-height: 48px; margin: -9px 0; text-align: left; }
+.chantiers-v2 .ch-journee__lieu { margin-top: 2px; font-size: 15px; color: var(--ch-navy-detail); }
 .chantiers-v2 .ch-journee__ck {
   display: flex; justify-content: space-between; align-items: baseline;
-  margin: 8px 0 6px; font-size: 14px; color: var(--ch-navy-detail);
+  margin: 10px 0 6px; font-size: 14px; color: var(--ch-navy-detail);
 }
-.chantiers-v2 .ch-journee__ck-val { font-size: 16px; font-weight: 700; color: var(--ch-navy-texte); }
+.chantiers-v2 .ch-journee__ck-val { font-size: 13px; }
+.chantiers-v2 .ch-journee__ck-val strong {
+  font-family: var(--ch-police-titre); font-size: 16px; font-weight: 700; color: var(--ch-navy-texte);
+}
+.chantiers-v2 .ch-journee__ck-val[data-vide] { font-style: italic; }
 .chantiers-v2 .ch-journee__barre {
   height: 8px; border-radius: 4px; overflow: hidden;
   background: color-mix(in srgb, var(--ch-navy-texte) 16%, transparent);
 }
-.chantiers-v2 .ch-journee__barre span { display: block; height: 100%; background: var(--ch-or); }
-.chantiers-v2 .ch-journee__liens { display: flex; gap: 10px; margin-top: 12px; }
+.chantiers-v2 .ch-journee__barre span { display: block; height: 100%; border-radius: 4px; background: var(--ch-navy-texte); }
+.chantiers-v2 .ch-journee__liens { display: flex; gap: 10px; margin-top: 14px; }
 .chantiers-v2 .ch-journee__liens a {
   flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 48px; border-radius: var(--ch-rayon-tuile);
@@ -78,8 +85,9 @@
 }
 
 /* À faire / Ensuite — listes blanches à lignes. */
-.chantiers-v2 .ch-journee__bloc { display: flex; flex-direction: column; gap: 8px; }
+.chantiers-v2 .ch-journee__bloc { display: flex; flex-direction: column; gap: 6px; }
 .chantiers-v2 .ch-journee__h2 {
+  padding: 0 4px; letter-spacing: -0.01em; line-height: 20px;
   font-family: var(--ch-police-titre); font-size: 18px; font-weight: 600; color: var(--ch-texte-1);
 }
 .chantiers-v2 .ch-journee__liste {
@@ -88,8 +96,12 @@
 }
 .chantiers-v2 .ch-journee__ligne {
   display: flex; align-items: center; gap: 10px; width: 100%;
-  min-height: 60px; padding: 6px 12px; text-align: left; color: var(--ch-texte-1);
+  min-height: 60px; padding: 0 12px; text-align: left; color: var(--ch-texte-1);
 }
+/* ACHT1342 — « Ensuite » : lignes de 52 et 48 px (maquette). */
+.chantiers-v2 .ch-journee__ligne--demain { min-height: 52px; gap: 12px; padding: 0 14px 0 12px; }
+.chantiers-v2 .ch-journee__ligne--demain .ch-journee__libelle { font-size: 15px; }
+.chantiers-v2 .ch-journee__ligne--charge { min-height: 48px; gap: 12px; padding: 0 12px; }
 .chantiers-v2 .ch-journee__ligne + .ch-journee__ligne { border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .ch-journee__ligne > svg { color: var(--ch-texte-2); }
 .chantiers-v2 .ch-journee__tuile {
@@ -98,14 +110,33 @@
 }
 .chantiers-v2 .ch-journee__libelle { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; }
 .chantiers-v2 .ch-journee__valeur {
-  font-family: var(--ch-police-titre); font-size: 17px; font-weight: 700; white-space: nowrap;
+  display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap;
 }
+/* ACHT1342 — le nombre en gras (19 px), l'unité en petit (14 px), maquette. */
+.chantiers-v2 .ch-journee__valeur strong {
+  font-family: var(--ch-police-titre); font-size: 19px; font-weight: 700; letter-spacing: -0.01em;
+}
+.chantiers-v2 .ch-journee__unite { font-size: 14px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-journee__valeur[data-ton='or'] strong { color: var(--ch-or-texte); }
+.chantiers-v2 .ch-journee__valeur[data-ton='or'] .ch-journee__unite {
+  color: color-mix(in srgb, var(--ch-or-texte) 60%, var(--ch-texte-1));
+}
+.chantiers-v2 .ch-journee__valeur[data-ton='fait'] .ch-journee__unite { font-size: 15px; font-weight: 600; color: var(--ch-texte-1); }
 .chantiers-v2 .ch-journee__valeur[data-vide],
 .chantiers-v2 .ch-journee__charge[data-vide] {
   font-family: inherit; font-size: 14px; font-weight: 500; font-style: italic; color: var(--ch-texte-2);
 }
 .chantiers-v2 .ch-journee__petit { display: block; font-size: 13px; color: var(--ch-texte-2); }
-.chantiers-v2 .ch-journee__charge { display: block; font-size: 15px; font-weight: 600; }
+.chantiers-v2 .ch-journee__ligne--demain .ch-journee__petit { font-size: 14px; font-weight: 400; }
+.chantiers-v2 .ch-journee__ligne--demain .ch-journee__petit strong { font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-journee__voir {
+  flex: none; min-height: 44px; display: flex; align-items: center; padding: 0 10px; border-radius: 10px;
+  font-size: 14px; font-weight: 600; color: var(--ch-or-texte); text-decoration: none;
+}
+/* fid-tel-2 — le résumé tient sur UNE ligne (maquette « 60 panneaux, 4 rails »). */
+.chantiers-v2 .ch-journee__charge {
+  display: block; overflow: hidden; font-size: 15px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis;
+}
 
 /* « Il me manque du matériel » — bouton secondaire, jamais or. */
 .chantiers-v2 .ch-journee__manque {
@@ -200,25 +231,33 @@
     padding: env(safe-area-inset-top) 0 0;
   }
   .layout:has(.ch-journee) main:focus { outline: none; }
-  .chantiers-v2.ch-journee { padding-bottom: 0; }
+  /* ACHT1342 — marges et rythme de la maquette : 16 px de côté, 14 px en haut,
+     10 px entre les blocs ; le pied (or + onglets) bord à bord. */
+  .chantiers-v2.ch-journee { padding: 14px 16px 0; gap: 10px; }
   .chantiers-v2 .ch-journee__zone-or {
-    margin: 0 -12px; padding: 8px 12px 0;
+    margin: 0 -16px; padding: 4px 16px 0;
     display: flex; flex-direction: column; gap: 8px;
     background: var(--ch-fond);
   }
+  .chantiers-v2.ch-journee .ch-barre { margin: 0 -16px; }
   .chantiers-v2 .ch-journee__zone-or::after { display: none; }
 }
 .chantiers-v2 .ch-barre {
   display: flex; margin: 0 -12px;
-  padding: 0 8px env(safe-area-inset-bottom);
-  background: var(--ch-surface); border-top: 1px solid var(--ch-filet);
+  padding: 0 0 env(safe-area-inset-bottom);
+  background: var(--ch-surface); box-shadow: 0 -1px 0 var(--ch-filet);
 }
+/* ACHT1342 — onglets de la maquette : 64 px, picto dans une pastille 56 × 28,
+   navy et picto or pour l'onglet courant (le libellé passe en gras aussi). */
 .chantiers-v2 .ch-barre__onglet {
-  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  min-height: 60px; font-size: 13px; font-weight: 600; color: var(--ch-texte-2);
-  border-top: 3px solid transparent;
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-height: 64px; font-size: 13px; font-weight: 500; color: var(--ch-texte-2);
 }
-.chantiers-v2 .ch-barre__onglet.is-actif { color: var(--ch-texte-1); font-weight: 700; border-top-color: var(--ch-or); }
+.chantiers-v2 .ch-barre__pastille {
+  display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 28px; border-radius: 14px;
+}
+.chantiers-v2 .ch-barre__onglet.is-actif { color: var(--ch-texte-1); font-weight: 700; }
+.chantiers-v2 .ch-barre__onglet.is-actif .ch-barre__pastille { background: var(--ch-actif); color: var(--ch-actif-picto); }
 .chantiers-v2 .ch-barre__plus { display: flex; flex-direction: column; padding: 0 16px 16px; }
 .chantiers-v2 .ch-barre__plus a {
   display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 4px;
@@ -236,4 +275,20 @@
   .chantiers-v2 .ch-journee__ligne:is(button):hover,
   .chantiers-v2 .ch-journee__manque:hover,
   .chantiers-v2 .ch-journee__plus:hover { background: color-mix(in srgb, var(--ch-navy) 5%, var(--ch-surface)); }
+}
+/* ACHT1342 — puce de suivi GPS (figé 14 : visible) à 13 px, « Pourquoi ? »
+   cible de 48 px sans épaissir la ligne. */
+.chantiers-v2 .ch-journee__gps [data-testid='gps-tracking-toggle'] button { min-height: 48px; margin: -15px 0; }
+/* ACHT1342 (écart B) — saisie des séries dans la feuille : champs de 48 px,
+   texte ≥ 13 px, bouton de fichier à la taille d'une cible. */
+.chantiers-v2 .ch-journee__series :is(input:not([type='file']), select) { min-height: 48px; font-size: 16px; }
+.chantiers-v2 .ch-journee__series :is(button, summary) { min-height: 48px; }
+/* fid-tel-2 — « Ajouter le relevé » et les boutons de la feuille : 15 px / 600. */
+.chantiers-v2 .ch-journee__series button:not([role='checkbox']) { font-size: 15px; font-weight: 600; }
+.chantiers-v2 .ch-journee__series :is(.text-\[12px\], label, summary) { font-size: 14px; }
+.chantiers-v2 .ch-journee__series input[type='file'] { min-height: 48px; font-size: 14px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-journee__series input[type='file']::file-selector-button {
+  min-height: 48px; margin-right: 12px; padding: 0 16px; border-radius: var(--ch-rayon-bouton);
+  border: 1px solid var(--ch-filet-fort); background: var(--ch-surface-2);
+  color: var(--ch-texte-1); font: 600 15px/1 inherit;
 }

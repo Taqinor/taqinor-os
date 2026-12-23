@@ -26,7 +26,7 @@ const nombre = (v, decimals) => (v === null || v === undefined ? 'non calculable
    onduleurs » — `ouvertDOffice` rend les cartes sans le lien interne, `donneesInitiales` (la réponse déjà
    lue par l'étape) évite une seconde lecture. Sans ces props, le comportement d'origine est inchangé. */
 export default function ConfigurationsOnduleur({
-  calepinageId, designations, lectureSeule = false, apresApplication = null, ouvertDOffice = false, donneesInitiales = null,
+  calepinageId, designations, lectureSeule = false, apresApplication = null, surRefus = null, ouvertDOffice = false, donneesInitiales = null,
 }) {
   const [donnees, setDonnees] = useState(donneesInitiales)
   const [ouvert, setOuvert] = useState(ouvertDOffice)
@@ -43,8 +43,9 @@ export default function ConfigurationsOnduleur({
     setEnCours(true)
     setErreur(null)
     calepinageApi.calepinages.enregistrerEntreeElectrique(calepinageId, { ...designations, onduleur_produit: produitId })
-      .then(() => Promise.all([apresApplication ? apresApplication() : null, charger()]))
+      .then(() => Promise.all([apresApplication ? apresApplication(produitId) : null, charger()]))
       .catch((err) => {
+        if (surRefus) { surRefus(err); return } // le refus est dit sous le sélecteur de l'écran, pas sous les cartes
         const parChamp = refusParChamp(err?.response?.data)
         setErreur(parChamp.onduleur_produit || Object.values(parChamp)[0] || 'Onduleur non enregistré : le serveur a refusé ce choix.')
       })

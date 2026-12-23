@@ -94,7 +94,7 @@ from ..services.devis_retenu import memoriser_option_dessinee
 from ..services.devis import (
     DevisRefuse, generer_devis, refus_calepinage_occupe, reponses_du_corps, resynchroniser_devis,
 )
-from ..services import bornes_saisie, lecture_liste
+from ..services import besoin_auto, bornes_saisie, lecture_liste
 from ..services.approbation import LIBELLES_STATUT, statut_derive
 from ..services.layout import (
     MESSAGE_JETON_VERSION_MANQUANT,
@@ -700,7 +700,7 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         calepinage = self.get_object()  # borné société par get_queryset
         if request.method.lower() == 'get':
             return Response({
-                'roof_layout': calepinage.roof_layout,
+                'roof_layout': besoin_auto.document_servi(calepinage.roof_layout),
                 'layout_hash': calepinage.layout_hash or None,
                 # ACAL22 — le jeton If-Match de la prochaine écriture.
                 'empreinte_document': (
@@ -1240,7 +1240,7 @@ def _reponse_ecriture(calepinage, resultat):
     """La réponse 200 d'une écriture du document (complète ou par section)."""
     version = resultat['version']
     return {
-        'roof_layout': calepinage.roof_layout,
+        'roof_layout': besoin_auto.document_servi(calepinage.roof_layout),
         'layout_hash': resultat['layout_hash'] or None,
         'inchange': resultat['inchange'],
         'version': version.pk if version is not None else None,
@@ -1537,7 +1537,7 @@ def _geometrie(calepinage, contexte_devis, geo=None):
                 pin = geo['pin']
         return {
             'source': 'calepinage',
-            'roof_layout': layout,
+            'roof_layout': besoin_auto.document_servi(layout),
             'pin': pin,
             'outline': outline,
             'contour_client': contour_client,

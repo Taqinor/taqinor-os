@@ -7,6 +7,7 @@ import { render, renderHook, screen, cleanup, within, fireEvent, waitFor, act } 
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
+vi.mock('../../../../../hooks/useHasPermission', async (vrai) => ({ ...(await vrai()), useHasPermission: () => true, useIsAdmin: () => true, useIsAdminOrResponsable: () => true }))
 vi.mock('../../../../../api/calepinageApi', () => ({
   default: { calepinages: {
     designContext: vi.fn(), cibleFactures: vi.fn(), modulesDisponibles: vi.fn(), entreeElectrique: vi.fn(), resultat: vi.fn(),
@@ -698,24 +699,20 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(document.body).not.toHaveTextContent('Aucune taille ne se tire des factures')
   })
 
-  it('lot 69 (parcours-suite) — prix manquant (`refus_code` servi) : une ligne courte dans la carte, la phrase servie repliée', async () => {
-    servir()
-    const exemple = exempleContrat('calepinage', 'calepinage_cible_factures', 'exemple_refus_prix')
+  it('lot 69 (parcours-suite) / lot 73 (P87-1) — prix manquants : le compte, la liste repliée, le lien, dans la carte ET la bande', async () => {
+    servir(); monterConstructeur({ cover: '' })
+    const { refus } = exempleContrat('calepinage', 'calepinage_cible_factures', 'exemple_refus_prix')
     calepinageApi.calepinages.cibleFactures.mockResolvedValue(reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_refus_prix'))
+    calepinageApi.calepinages.couverture.mockResolvedValue({ data: { couverture_pct: { valeur: null, unite: '%', etat: 'omis' }, motif: refus } })
     rendre()
     const bloc = await screen.findByTestId('cal-panneaux-prix-manquant')
-    expect(bloc.querySelector('p').textContent)
-      .toBe('Chiffrage indisponible : un prix manque dans les paramètres (à régler par un administrateur)')
-    // La phrase servie n'est pas affichée entière : abrégée, le reste derrière « Voir le détail ».
-    const plus = within(bloc).getByTestId('cal-panneaux-prix-manquant-plus')
-    expect(plus.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(plus)
-    expect(bloc.querySelector('.cdoc-refus-detail').textContent).toBe(exemple.refus)
-    // Dans le flux de la carte (aucun positionnement propre) ; un seul dire de la cause, sans renvoi vers la facture.
-    expect(bloc.closest('.cal-pan-section')).not.toBeNull()
-    expect(bloc.getAttribute('style')).toBeNull()
+    expect(bloc.querySelector('p').textContent).toBe('Chiffrage indisponible : 2 prix de prestations C&I à renseigner')
+    expect([...bloc.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Structure', 'Câblage'])
+    expect(within(bloc).getByRole('link')).toHaveAttribute('href', '/parametres?onglet=devis#prestations-ci')
+    const bande = await within(noeudCarte).findByTestId('cal-puce-prix-manquant')
+    expect(bande).toHaveTextContent('2 prix de prestations C&I à renseigner')
+    expect(noeudCarte).not.toHaveTextContent(refus)
     expect(screen.queryByText('Renseigner la facture du lead')).toBeNull()
-    expect(document.body.textContent.split('Chiffrage indisponible').length).toBe(2)
   })
 
   // Relecture E5 B1, lot 61 (R26-1) — le lead n'a encore aucune conception : son premier calcul est en file (`calcul_en_cours`,
@@ -2195,15 +2192,15 @@ describe('en-tête de pose — suit la pose affichée tant que la scène n’est
 
   it('sousTitrePose : la pose vivante prime sur la servie ; un retrait total dit « Aucun panneau posé »', () => {
     expect(sousTitrePose(servi)).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
-    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' })).toBe('non enregistré : 5 panneaux · 3,60 kWc · enregistré : 16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
-    expect(sousTitrePose(servi, { panneaux: 1, kwc: null })).toBe('non enregistré : 1 panneau · enregistré : 16 panneaux · 11,36 kWc · 1 onduleur 5 kW') // rien d’inventé : pas de kWc lu
-    expect(sousTitrePose(servi, { panneaux: 0, kwc: '0,00 kWc' })).toBe('non enregistré : aucun panneau · enregistré : 16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
+    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' })).toBe('5 panneaux · 3,60 kWc · 1 onduleur 5 kW — enregistré : 16 panneaux · 11,36 kWc')
+    expect(sousTitrePose(servi, { panneaux: 1, kwc: null })).toBe('1 panneau · 1 onduleur 5 kW — enregistré : 16 panneaux · 11,36 kWc') // rien d’inventé : pas de kWc lu
+    expect(sousTitrePose(servi, { panneaux: 0, kwc: '0,00 kWc' })).toBe('aucun panneau — enregistré : 16 panneaux · 11,36 kWc')
     expect(sousTitrePose(servi, null)).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
   })
 
   it('R70 — l’en-tête d’un lead de pompage ne dit jamais « onduleur » (un devis de pompage n’en a pas)', () => {
     expect(sousTitrePose(servi, null, { pompage: true })).toBe('16 panneaux · 11,36 kWc')
-    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' }, { pompage: true })).toBe('non enregistré : 5 panneaux · 3,60 kWc · enregistré : 16 panneaux · 11,36 kWc')
+    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' }, { pompage: true })).toBe('5 panneaux · 3,60 kWc — enregistré : 16 panneaux · 11,36 kWc')
     expect(sousTitrePose(servi, null, { pompage: true })).not.toMatch(/onduleur/)
     // hors pompage, rien ne change : l'onduleur servi reste dit
     expect(sousTitrePose(servi, null, { pompage: false })).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
@@ -2222,7 +2219,7 @@ describe('en-tête de pose — suit la pose affichée tant que la scène n’est
     expect(result.current).toEqual({ panneaux: 40, kwc: '28,40 kWc' })
     doc = { zones: [pan], poseSurfaces: [sol, omb] } // « Enregistrer l'ombrière » : la carte du pan ne bouge pas
     await waitFor(() => expect(result.current).toEqual({ panneaux: 56, kwc: '39,76 kWc' }), { timeout: 3000 })
-    expect(sousTitrePose({ pose: { total_modules: 54, kwc: 38.34 } }, result.current)).toBe('non enregistré : 56 panneaux · 39,76 kWc · enregistré : 54 panneaux · 38,34 kWc')
+    expect(sousTitrePose({ pose: { total_modules: 54, kwc: 38.34 } }, result.current)).toBe('56 panneaux · 39,76 kWc — enregistré : 54 panneaux · 38,34 kWc')
   })
 
   it('usePoseVivante : lit la carte du constructeur, la suit quand le module change, se tait hors scène modifiée', async () => {

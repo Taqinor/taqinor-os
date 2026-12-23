@@ -1,6 +1,6 @@
 """ACAL832 — la section « Consommation et hypothèses » du rapport d'étude.
 
-Imprime, TELS QUE SERVIS (``nombre_tel_que_servi``), les hypothèses de charge
+Imprime les hypothèses de charge (les énergies à l'unité, D5)
 prises pour le client : l'origine de la courbe, le total annuel, la part base
 et la part charges, une ligne par charge ajoutée (libellé, kWh/an, méthode,
 source, hypothèses) et le profil mensuel.
@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from html import escape
 
-from . import nombre_tel_que_servi, note_de_periode
+from . import energie_kwh_fr, note_de_periode
 from ..documents.libelles_document import LIBELLES, libelle
 from .production import _mois_libelle
 
@@ -38,7 +38,7 @@ ORIGINES_COURBE = {
 
 
 def _n(valeur, langue='fr'):
-    return nombre_tel_que_servi(valeur, langue)
+    return energie_kwh_fr(valeur, langue)
 
 
 def _table(entetes, lignes):

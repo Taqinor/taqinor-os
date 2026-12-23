@@ -124,6 +124,17 @@ class FormeDuContratTest(SimpleTestCase):
         self.assertEqual(reponse['dxf_sans_chaines_cause'], 'sans_affectation')
         self.assertIsNone(reponse['dxf_sans_chaines_motif'])
 
+    def test_lot69_la_note_d_un_pompage_est_servie_sans_objet(self):
+        from apps.calepinage.services.note_calcul import MOTIF_POMPAGE_SANS_NOTE
+
+        self.assertFalse(any(s['sans_objet'] for s in self.reponse['sorties']))
+        with mock.patch.object(vue_sorties, '_motif_note', return_value=MOTIF_POMPAGE_SANS_NOTE), \
+                mock.patch('apps.calepinage.services.export_dxf.affectation_pour_dxf', return_value=()), \
+                mock.patch(POURQUOI_SANS_CHAINE, return_value=('', '', None)):
+            reponse = vue_sorties.inventaire_des_sorties(FauxCalepinage())
+        self.assertEqual([s['code'] for s in reponse['sorties'] if s['sans_objet']],
+                         ['note_calcul_pdf'])
+
     def test_les_cles_d_une_sortie_sont_celles_du_contrat(self):
         attendues = sorted(CONTRAT['exemple']['sorties'][0])
         for sortie in self.reponse['sorties']:

@@ -1,0 +1,547 @@
+{
+ "sha": "e247ec336",
+ "date": "2026-12-22",
+ "groupe": "ACHT",
+ "etapes": [
+  {
+   "id": "P1",
+   "verdict": "PASS",
+   "trace": "p1.json, p1b.json, p1c.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Directeur 1440 : liste, filtres (Tous 13, En retard 2, Matériel manquant 1, Prêts à poser 1), recherche, fiche 72 et 69, Tout le détail 7 onglets, note 152 écrite sur 69 et relue « par Directeur » une fois. 0 pageerror ; seuls 404 = sonde volontaire chantiers/999999. « Passer outre un gel » NON JOUABLE : aucun gel franchissable dans le semis. Défaut vu sur ce parcours mais compté en P3 : N3-RESTE (Kasbah « En retard de 3 jours » avec pose le 24/12)."
+  },
+  {
+   "id": "P2",
+   "verdict": "PASS",
+   "trace": "p2_responsable.json, p2_technicien.json, p2_responsable_390.json, p2_technicien_390.json, p2_commercial.json, p2_adminventes.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Six passages (responsable et technicien à 1440 et 390, commercial, admin ventes) : 0 5xx, 0 pageerror. Seuls 4xx : 404 de périmètre (réception 75 pour le technicien, fiches 69/73 pour le commercial) dits en clair avec « Retour aux chantiers ». Aucun montant chez le technicien, aucun prix d'achat. Défaut S3 NEUF-3 (deux navigations empilées sur Demandes d'achat et Parc)."
+  },
+  {
+   "id": "P3",
+   "verdict": "FAIL",
+   "trace": "p3.json, p9a.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "FAIL"
+   },
+   "raison": "Responsable, Kasbah (72) : dialogue Replanifier part du 24/12 comme l'en-tête et la frise (N3 dialogue corrigé) mais la fiche, la ligne de liste et la carte Par étape disent « En retard de 3 jours » pour une pose prévue le 24/12 (API date_pose_prevue 16/12, retard.jours 3) : N3-RESTE S2. Plus NEUF-4 (Matériel « 0 prêt » face à Aujourd'hui « Prêts à poser 1 »), NEUF-5 (Kasbah « jour à dater » sur Matériel), NEUF-6 (frise « Installé prévu 24 déc. », Planning « Jour 4 sur 4 » le 25)."
+  },
+  {
+   "id": "P4",
+   "verdict": "FAIL",
+   "trace": "p4.json, p9b.json, p9c.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Technicien 390 : check-list « par Hamza Chef » (R1 corrigé), EPI coché puis décoché, numéro de série saisi, 0 échec, 0 console. FAIL : V2 persiste (« Il me manque du matériel » propose la prestation « Installation et mise en service » et remplit la Désignation, p9_manque_prestation.png) et N5 partiel (bloc d'outils d'Aujourd'hui dépasse de 7 px la carte d'en-tête)."
+  },
+  {
+   "id": "P5",
+   "verdict": "PASS",
+   "trace": "p5.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Lien de suivi public à 390 : aucun montant, aucun identifiant, « Arrivée prévue lundi 21 décembre, entre 9 h et 10 h », scrollWidth 390 ; faux jeton : page propre (404 de l'API attendu)."
+  },
+  {
+   "id": "P6",
+   "verdict": "PASS",
+   "trace": "p6.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Tablette 1180x820, réception 75 : réserve ajoutée, relue « Ouverte » après rechargement, levée par le dialogue, relue « Levée » après rechargement. 0 échec, 0 console."
+  },
+  {
+   "id": "P7",
+   "verdict": "PASS",
+   "trace": "p7_responsable.json, p7_directeur.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Responsable puis Directeur : glisser Boulangerie Nour (79) Signé -> Installé refusé en clair (toast « un chantier ne peut avancer ou reculer que d'une étape à la fois … elle reste dans la colonne Signé »), aucune requête d'écriture pendant le glisser ; PATCH direct 409 « Passage de Signé à Installé refusé : un pas à la fois. » ; statut relu « signe ». Aucun « passer outre » : attendu (règle d'ordre, GEL-K10 point 2). La seule ligne console 409 vient de la sonde PATCH voulue. Observation S3 : la colonne Installé s'allume comme cible pendant le glisser."
+  },
+  {
+   "id": "ACHT1410",
+   "verdict": "NON JOUABLE",
+   "trace": "p5.json",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   },
+   "raison": "lead = null sur tous les devis du semis (API lecture) : suivi_par null est attendu ; aucune donnée ne montre un conseiller."
+  },
+  {
+   "id": "ACHT1413",
+   "verdict": "NON JOUABLE",
+   "trace": "",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   },
+   "raison": "Aucune photo dans les données de la pile ; en téléverser une n'est pas une écriture permise."
+  },
+  {
+   "id": "ACHT1414",
+   "verdict": "PASS",
+   "trace": "p4.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "« Au total : 99 sur 222 » sur Ma journée du technicien."
+  },
+  {
+   "id": "ACHT1416",
+   "verdict": "PASS",
+   "trace": "p4.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Vu à l'écran ; dates des cases au 22/12 = horloge serveur (artefact)."
+  },
+  {
+   "id": "ACHT1421",
+   "verdict": "PASS",
+   "trace": "p4.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Aucun champ prix dans le formulaire de demande d'achat du technicien."
+  },
+  {
+   "id": "ACHT1423",
+   "verdict": "PASS",
+   "trace": "p2_responsable.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Liste et fiche nomment la même équipe ; « à choisir » sans équipe."
+  },
+  {
+   "id": "ACHT1424",
+   "verdict": "PASS",
+   "trace": "p3.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Carte Par étape et Matériel donnent le même manque (Riad Fassi 4 sur 6, les autres complets)."
+  },
+  {
+   "id": "ACHT1425",
+   "verdict": "PASS",
+   "trace": "p1.json, p3.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Par chantier un seul verdict : Youssef Bennani seul « prêt » (filtre de la liste, Aujourd'hui) et « Complet » sur Matériel. Le bandeau de Matériel compte des jours (« 0 prêt ») : NEUF-4."
+  },
+  {
+   "id": "ACHT1430",
+   "verdict": "PASS",
+   "trace": "p2_responsable.json, p3.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Planning : la pose d'Omar Tazi rangée sous « Hamza Chef », pas « Sans équipe » ; fil « par Directeur » une fois."
+  },
+  {
+   "id": "ACHT1431",
+   "verdict": "PASS",
+   "trace": "p9a.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Tout le détail de Kasbah : « Pose prévue le » 24/12/2026, « elle fait foi ». Mais le retard reste calculé sur le 16/12 (N3-RESTE)."
+  },
+  {
+   "id": "ACHT1433",
+   "verdict": "NON JOUABLE",
+   "trace": "",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   },
+   "raison": "GED vide sur la pile : aucun document classé à montrer."
+  },
+  {
+   "id": "ACHT1434",
+   "verdict": "FAIL",
+   "trace": "p10.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "FAIL"
+   },
+   "raison": "API argent du chantier 68 (lecture) : prochaine_echeance Acompte montant_ttc 96.00 pour un devis accepté DEV-DEMO-0003 de 110 400. L'écran ne montre pas de montant (« Acompte, à facturer »)."
+  },
+  {
+   "id": "ACHT1440",
+   "verdict": "PASS",
+   "trace": "p9a.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Par étape à 390 : défile en travers (1721 / 345), colonnes 210 à 284 px."
+  },
+  {
+   "id": "ACHT1441",
+   "verdict": "PASS",
+   "trace": "p9a.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Légende « Glisser … » pour le responsable, absente chez le technicien."
+  },
+  {
+   "id": "ACHT1442",
+   "verdict": "PASS",
+   "trace": "p9b.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Réception 390 : bouton Ajouter dans la carte, scrollWidth 390."
+  },
+  {
+   "id": "ACHT1443",
+   "verdict": "FAIL",
+   "trace": "p2_technicien_390.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "FAIL",
+    "10": "PASS"
+   },
+   "raison": "Aujourd'hui 390 technicien : bloc d'outils y 60..130 dépasse la carte d'en-tête y 67..123 de 7 px en haut et en bas."
+  },
+  {
+   "id": "ACHT1444",
+   "verdict": "NON JOUABLE",
+   "trace": "",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   },
+   "raison": "Il faudrait « Terminer la journée » (retour au dépôt), écriture hors de la liste permise."
+  },
+  {
+   "id": "ACHT1445",
+   "verdict": "PASS",
+   "trace": "p9b.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Aucun nom inversé (« Tazi Omar », « Bennani Youssef ») sur liste, Ma journée, fiche 73."
+  },
+  {
+   "id": "ACHT1446",
+   "verdict": "PASS",
+   "trace": "p9c.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Le technicien voit une seule carte LIV-202612-0006 sur 73 ; l'existence d'une variante écartée n'est pas prouvée (PASS limité)."
+  },
+  {
+   "id": "ACHT1447",
+   "verdict": "PASS",
+   "trace": "p2_adminventes.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Admin ventes : aucun 403 SAV, 0 toast."
+  },
+  {
+   "id": "ACHT1448",
+   "verdict": "NON JOUABLE",
+   "trace": "",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   },
+   "raison": "Aucun bon de livraison signé dans les données ; signer un acte est interdit."
+  },
+  {
+   "id": "ACHT1991",
+   "verdict": "PASS",
+   "trace": "p1b.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Champ type présent dans la réponse servie."
+  },
+  {
+   "id": "ACHT1992",
+   "verdict": "PASS",
+   "trace": "p1b.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "Le cockpit (API, Directeur) retient 72 et 71 en retard ; il cite date_pose_prevue 2026-12-16 pour Kasbah (source de N3-RESTE)."
+  }
+ ]
+}

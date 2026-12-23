@@ -11,6 +11,8 @@ _MOIS = ('janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août',
          'sept.', 'oct.', 'nov.', 'déc.')
 #: Gestes qui ouvrent un écran d'argent : aucun bouton sans les montants.
 _GESTES_VENTE = {'demander_acompte', 'facturer_etape'}
+#: Rejeu R2 — ce qui manque quand la pose a une date mais personne pour poser.
+EQUIPE_A_CHOISIR = 'équipe à choisir'
 
 
 def voit_montants_vente(user):
@@ -50,39 +52,43 @@ def preparations_chantiers(installations, user):
     (``compute_chantier_readiness``), date de pose (``date_de_pose``, règle
     unique, une requête groupée).
 
-    Requêtes : matériel et état de vente en nombre CONSTANT ; l'acompte et le
-    dossier réglementaire n'existent aujourd'hui que par devis (une requête
-    chacun pour un chantier ayant un devis, aucune sinon) : voir le rapport de
-    lane pour le sélecteur ``ventes`` en lot qui les rendrait constants."""
-    from apps.ventes.selectors import acompte_paye_pour_devis, etat_vente_map
+    Requêtes : matériel, état de vente et acompte (ACHT1991,
+    ``acomptes_payes_par_devis``, lu une fois pour toute la liste) en nombre
+    CONSTANT ; le dossier réglementaire reste lu par chantier."""
+    from apps.ventes.selectors import acomptes_payes_par_devis, etat_vente_map
     from .carte_chantier import resumes_materiel
-    from .date_de_pose import dates_de_pose
+    from .date_de_pose import date_retenue, equipe_de_pose, poses_retenues
 
     installations = list(installations)
-    dates = dates_de_pose(installations)
+    poses = poses_retenues(installations)
     montants = voit_montants_vente(user)
     resumes = resumes_materiel(installations)
     avec_devis = [i.devis for i in installations if i.devis_id]
     etats = etat_vente_map(avec_devis, user) if avec_devis else {}
+    # Un devis d'une autre société n'ouvre jamais la porte (même garde que
+    # ``acompte_paye_pour_devis``, qui filtrait sur ``company``).
+    acomptes = acomptes_payes_par_devis(
+        [i.devis for i in installations
+         if i.devis_id and i.devis.company_id == i.company_id]) if avec_devis else {}
     out = {}
     for installation in installations:
         etat = etats.get(installation.devis_id) if installation.devis_id else None
-        # ``company_id`` (pas ``company``) : lire la FK chargeait la société
-        # une fois PAR chantier (N+1 de ``chantiers/synthese/``).
-        acompte = acompte_paye_pour_devis(installation.devis_id, installation.company_id)
+        acompte = acomptes.get(installation.devis_id, False)
         # besoins=[] : le matériel est déjà lu en lot ; la lecture ne sert ici
         # qu'au dossier 82-21 (verdict et détail).
         lecture = compute_chantier_readiness(installation, besoins=[])
+        pose = poses.get(installation.pk)
         out[installation.pk] = _assembler(
             installation, resumes.get(installation.pk), etat, acompte, lecture,
-            montants, dates.get(installation.pk))
+            montants, date_retenue(installation, pose), equipe_de_pose(pose))
     return out
 
 
-def _assembler(installation, resume, etat, acompte, lecture, montants, date):
+def _assembler(installation, resume, etat, acompte, lecture, montants, date, equipe):
+    """Rejeu R2 — « Date et équipe » n'est acquis qu'avec une date ET une
+    équipe (``date_de_pose.equipe_de_pose``) ; sans équipe, la valeur le dit."""
     nb_manques = (resume or {}).get('manques') or 0
     dossier = next(c for c in lecture['checks'] if c['cle'] == 'dossier')
-    responsable = installation.technicien_responsable
     points = [
         ('acompte', acompte, 'Acompte reçu',
          etat['paye_ttc'] if acompte and montants and etat else None),
@@ -90,9 +96,8 @@ def _assembler(installation, resume, etat, acompte, lecture, montants, date):
          f"{resume['lignes_ok']} / {resume['lignes_total']}" if resume else None),
         ('dossier_82_21', lecture['dossier']['ok'], 'Dossier réseau (loi 82-21)',
          dossier['detail']),
-        ('date_equipe', date is not None, 'Date et équipe',
-         ' · '.join(filter(None, [_jour(date), responsable and (
-             responsable.first_name or responsable.username)])) if date else None),
+        ('date_equipe', date is not None and equipe is not None, 'Date et équipe',
+         f"{_jour(date)} · {equipe or EQUIPE_A_CHOISIR}" if date else None),
     ]
     pret = {'ok': all(p[1] for p in points),
             'nombre_ok': sum(1 for p in points if p[1]), 'total': len(points),
@@ -121,8 +126,8 @@ def _prochaine(installation, points, dossier, nb_manques, etat, montants, date):
             return _action('dossier_82_21', 'Faire avancer le dossier réseau',
                            dossier['detail'], None, montants)
         if manquant == 'date_equipe':
-            return _action('fixer_date_pose', 'Fixer la date de pose', None,
-                           'fixer_date_pose', montants)
+            return _action('fixer_date_pose', "Choisir l'équipe de pose" if date
+                           else 'Fixer la date de pose', None, 'fixer_date_pose', montants)
         return _action('poser', f'Poser le {_jour(date)}',
                        None, 'ouvrir_planning', montants)
     if statut == S.EN_COURS:

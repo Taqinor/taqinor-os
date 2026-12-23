@@ -1,0 +1,43 @@
+{
+ "sha": "2fa710fde",
+ "date": "2026-12-22",
+ "groupe": "ACHT",
+ "etapes": [
+  {
+   "id": "P3",
+   "verdict": "PASS",
+   "trace": "traces/p3.json, p3b.json, p3b_r.json, p3c.json, p3c_r.json, p3_textes.json, p3_api_aujourdhui.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "raison": "rev_responsable 1440 : Aujourd'hui, Matériel et Planning disent la même chose sur Riad Fassi (manque), Équipe Hamza (conflit du mer. 23), El Amrani et Nour (attendent l'acompte), Bennani (prêt à poser) et Kasbah (à l'heure, pose le 24, fin le 25). Usine « jour 2 » contre « jour 3 » : effet de l'horloge. 0 requête en échec ou console.error. Hors des trois écrans : NEUF-A, le pilotage affiche une pose au 28/12 en retard."
+  },
+  {
+   "id": "P4",
+   "verdict": "FAIL",
+   "trace": "traces/p4a.json, p4b.json, p4c.json, p4d.json, a1444b.json (+ _r)",
+   "oracles": {
+    "1": "PASS",
+    "2": "FAIL",
+    "3": "FAIL",
+    "4": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "FAIL"
+   },
+   "raison": "rev_technicien 390 : les parcours Ma journée, Sur le toit, Fin de journée, Aujourd'hui et Demandes d'achat sont propres (largeur 390, ACHT1443 dans la carte, liste « il me manque » sans prestation). Oracles 2 et 3 : « Terminer la journée » au jour 3 sur 4 envoie PATCH interventions/5 qui reçoit un 409, avec un console.error (NEUF-C). Oracle 10 : la carte dit « Check-list du jour 2 / 11 », la ligne « 3 points restants », la feuille 8/11 et le responsable 8/11 (NEUF-B)."
+  }
+ ]
+}

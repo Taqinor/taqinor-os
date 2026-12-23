@@ -21,4 +21,11 @@ describe('useConceptionEcran — lead sans conception (200 « aucune »)', () =>
     expect(result.current.servie).toBeNull()
     expect(ventesApi.apercuConception.mock.calls[0][0]).toMatchObject({ lead: 7, entrees: {}, imposes: {} })
   })
+
+  it('Lot 69 — calcul en file (200 « en_calcul ») : rien de rangé non plus, l’aperçu est demandé (jamais « N/A »)', async () => {
+    ventesApi.getConceptionLead.mockResolvedValue({ data: exempleContrat('ventes', 'conception_lead', 'exemple_en_calcul') })
+    const { result } = renderHook(() => useConceptionEcran({ leadId: 8, corps: null }))
+    await waitFor(() => expect(ventesApi.apercuConception.mock.calls.map(([corps]) => corps?.lead)).toContain(8))
+    expect(result.current.servie).toBeNull()
+  })
 })

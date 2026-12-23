@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { screen, cleanup, waitFor } from '@testing-library/react'
+import { fireEvent, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
@@ -46,6 +46,16 @@ beforeEach(() => {
     { data: { inchange: false, version: 4, empreinte_document: 'b'.repeat(64) } })
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+/** ae82388ee6 — « Resynchroniser » n'enregistre qu'une scène RETOUCHÉE : le geste (ACAL1661), puis sa retouche. */
+function scenePilotee() {
+  const scene = vi.fn(() => ({ version: 2, zones: [] }))
+  reinitialiserBootMinimal({ serializeLayout: scene })
+  return (panneaux) => {
+    fireEvent.pointerDown(document.body)
+    scene.mockReturnValue({ version: 2, zones: [{ id: 'z1', neededAuto: false, neededPanels: panneaux }] })
+  }
+}
 
 async function enregistrer() {
   rendreDevis(DEVIS_ID)
@@ -95,9 +105,11 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
     calepinageApi.calepinages.apercuResync.mockRejectedValue(
       { response: { status: 400, data: { approbation: [APPROBATION] } } })
     calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail'))
+    const retoucher = scenePilotee()
     rendreDevis(DEVIS_ID)
     const bouton = await screen.findByTestId('cal-resynchroniser-devis', {}, { timeout: 15000 })
     await waitFor(() => expect(bouton).toBeEnabled())
+    retoucher(9)
     await userEvent.click(bouton)
     const refus = await screen.findByTestId('cal-devis-refus')
     expect(refus).toHaveTextContent(APPROBATION)
@@ -165,13 +177,16 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
     calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail'))
     calepinageApi.calepinages.apercuResync.mockRejectedValue(
       { response: { status: 400, data: { approbation: [APPROBATION] } } })
+    const retoucher = scenePilotee()
     rendreDevis(DEVIS_ID)
     const bouton = await screen.findByTestId('cal-resynchroniser-devis', {}, { timeout: 15000 })
     await waitFor(() => expect(bouton).toBeEnabled())
+    retoucher(9)
     await userEvent.click(screen.getByRole('button', { name: /Enregistrer la conception/ }))
     expect(await screen.findByText(/Le devis envoyé n’est pas modifié par l’enregistrement/)).toBeInTheDocument()
     calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
       { data: { inchange: true, version: null, empreinte_document: 'b'.repeat(64) } })
+    retoucher(10)
     await userEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
     expect(await screen.findByTestId('cal-devis-refus')).toHaveTextContent(APPROBATION)
     expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).toHaveBeenCalledTimes(2)

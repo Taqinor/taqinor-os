@@ -8250,9 +8250,9 @@ decisions:
         texte: "Garder les numéros servis (état actuel, recommandé)"
       - cle: sans_trou
         texte: "Numéroter sans trou à l'affichage"
-    reponse: ouverte
-    date: "2026-12-21"
-    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    reponse: sans_trou
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
     taches: []
   - id: D-ACAL-316
     question: "Fiche sans Uc ni NOCT, ou série météo sans température : la simulation se déclare-t-elle aussi incomplète ?"
@@ -8261,9 +8261,9 @@ decisions:
         texte: "Oui, même règle que le coefficient de température (recommandé)"
       - cle: non
         texte: "Non, garder le calcul actuel"
-    reponse: ouverte
-    date: "2026-12-21"
-    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    reponse: oui_meme_regle
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
     taches: [ACAL2144]
   - id: D-ACAL-317
     question: "Obstacle à cheval sur deux pans : à quel pan appartient-il ?"
@@ -8272,9 +8272,9 @@ decisions:
         texte: "Rangé au pan de son centre (état actuel, recommandé)"
       - cle: refuse
         texte: "Refusé"
-    reponse: ouverte
-    date: "2026-12-21"
-    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    reponse: pan_de_son_centre
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
     taches: []
   - id: D-ACAL-318
     question: "Besoin enregistré d'un pan en automatique (0 puis 17 à la sortie du pan) : le garde-t-on dans le document ?"
@@ -8283,9 +8283,9 @@ decisions:
         texte: "Garder la mémoire du document (recommandé)"
       - cle: ne_rien_stocker
         texte: "Ne rien stocker"
-    reponse: ouverte
-    date: "2026-12-21"
-    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    reponse: ne_rien_stocker
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
     taches: [ACAL2167]
   - id: D-ACAL-319
     question: "Titre « Écrêtage de l'onduleur » ou « Panneaux pour l'onduleur » ?"
@@ -8305,9 +8305,9 @@ decisions:
         texte: "Ne plus l'imprimer dans ce cas (recommandé)"
       - cle: l_imprimer
         texte: "L'imprimer quand même"
-    reponse: ouverte
-    date: "2026-12-21"
-    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    reponse: ne_plus_l_imprimer
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
     taches: [ACAL2158]
   - id: D-ACAL-321
     question: "Atelier d'un calepinage lié à un devis brouillon : l'atelier juge-t-il l'onduleur que porte ce devis ?"
@@ -8316,10 +8316,34 @@ decisions:
         texte: "Oui : l'atelier juge l'onduleur du devis lié et le nomme à l'écran (recommandé)"
       - cle: garder_la_conception
         texte: "Non : l'atelier garde l'onduleur de la conception du lead et dit lequel il juge"
-    reponse: ouverte
+      - cle: montrer_l_ecart_et_choisir
+        texte: "Ni l'un ni l'autre en silence : l'atelier montre les anciens et les nouveaux éléments et demande lequel garder ; un seul devis reste, celui choisi"
+    reponse: montrer_l_ecart_et_choisir
     date: "2026-12-22"
-    source: "question relevée pendant le lot 73 (22/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    source: "fondateur (Reda), 22/12/2026 : « si le calepinage n'est pas d'accord avec l'onduleur du devis ou quoi que ce soit du devis, il me le demande en me montrant les nouveaux et les anciens éléments, pour qu'un seul devis soit gardé, celui que je choisis »"
     taches: [ACAL2178]
+  - id: D-ACAL-322
+    question: "Lead agricole qui a déjà son devis agricole : quelle pompe l'atelier affiche-t-il quand son calcul en trouve une autre ?"
+    options:
+      - cle: montrer_l_ecart_et_choisir
+        texte: "Même règle que D-ACAL-321 : l'atelier montre la pompe du devis et celle du calcul et demande laquelle garder"
+      - cle: pompe_du_calcul
+        texte: "L'atelier garde sa propre sélection"
+    reponse: montrer_l_ecart_et_choisir
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026 : « même réponse que pour l'onduleur »"
+    taches: []
+  - id: D-ACAL-323
+    question: "Pied de page du rapport d'étude remis au client : garde-t-on les numéros internes (calepinage, lead) ?"
+    options:
+      - cle: reference_du_devis_seule
+        texte: "Référence du devis et date ; plus de numéros internes"
+      - cle: garder_les_numeros_internes
+        texte: "Garder les numéros internes"
+    reponse: reference_du_devis_seule
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
+    taches: []
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
@@ -9025,3 +9049,63 @@ decisions:
     date: "2026-12-19"
     source: "fondateur (Reda), 19/12/2026 : « oui ouvre la lecture des chantiers au commercial mais restreinte juste l'état » ; construit par l'octroi existant `ventes_voir` (registre inchangé), garde serveur LectureDeLEtatSeulement et forme dédiée `vue: \"etat\"` ; la création du chantier depuis le devis (ASEC11) est gardée ; Admin Ventes garde tous ses accès — Reda, 19/12/2026 (distingué par le périmètre `ventes` de son rôle) ; « à facturer » reste servi aux rôles de vente (outil de facturation, servi avant ACHT1427)"
     taches: [ACHT1427]
+
+  - id: D-CHL5-21
+    question: "Le Directeur peut-il sauter une étape du chantier (glisser de « Signé » à « Installé ») en passant outre ?"
+    options:
+      - cle: ordre_sans_passe_outre
+        texte: "Non : « un pas à la fois » est une règle d'ordre (chaque étape déclenche ses effets : stock sorti à « Installé », garantie à « Réceptionné »), pas un gel par statut ; le Directeur avance étape par étape comme tout le monde — comportement actuel, figé par le gel K10"
+      - cle: passe_outre_directeur
+        texte: "Oui : le Directeur peut sauter des étapes par le dialogue « Passer outre », avec une ligne au journal (demande de rejouer les effets de chaque étape sautée)"
+    reponse: ouverte
+    date: "2026-12-22"
+    source: "question ouverte par le rejeu en direct n° 2 du lot 2 L5 Chantiers (22/12/2026) ; rien changé : `services.raison_machine_etats` (D-ACHT-2), `test_gel_l5_chantiers.py::test_saut_en_avant_409_texte_exact`, `docs/audits/l5-chantiers/lot1/GEL-K10.md` point 2"
+    taches: []
+
+  - id: D-CHL5-22
+    question: "Le Technicien peut-il ÉMETTRE un acte du dossier (bon de livraison, PV) depuis la fiche ?"
+    options:
+      - cle: statu_quo_emet
+        texte: "Oui, comme aujourd'hui : le droit d'écriture sur le chantier suffit, l'acte émis par lui est la version sans montant (D-CHL5-18) ; un test existant l'attend"
+      - cle: bureau_seul
+        texte: "Non : émettre un acte est un geste du bureau ; le technicien le fait seulement signer"
+    reponse: ouverte
+    date: "2026-12-22"
+    source: "question ouverte par le rejeu en direct du lot 2 L5 Chantiers (22/12/2026) au regard de D-CHL5-19 (« juste remplir les cases ») ; rien changé : `ActeEmettreView::_droits`, contrat `peut_emettre: true`"
+    taches: []
+
+  - id: D-CHL5-23
+    question: "Quand une échéance entre-t-elle dans « à encaisser » de la liste des chantiers ?"
+    options:
+      - cle: jalon_atteint_manuel
+        texte: "Comme aujourd'hui : seulement quand son jalon est marqué atteint (seule la réception le marque automatiquement) ; la colonne reste vide avant"
+      - cle: jalon_par_etape
+        texte: "Atteindre l'étape marque le jalon : « matériel commandé » rend la tranche matériel exigible, « installé » la tranche pose — la colonne se remplit dès ces étapes, comme sur la maquette"
+    reponse: ouverte
+    date: "2026-12-22"
+    source: "question ouverte par la lane de cohérence du lot 2 L5 Chantiers (22/12/2026) : la maquette montre un montant à encaisser dès « Planifié » ; rien changé (`synthese_chantiers::_a_encaisser`, règle du contrat `chantiers_a_facturer`)"
+    taches: []
+
+  - id: D-CHL5-24
+    question: "La page publique de suivi promet-elle « Nous vous écrivons à chaque étape » ?"
+    options:
+      - cle: pas_de_promesse
+        texte: "Non tant qu'aucun message automatique n'existe : la phrase de la maquette n'est pas reprise — défaut appliqué au lot 2"
+      - cle: construire_les_messages
+        texte: "Oui : construire l'envoi d'un message au client à chaque étape (WhatsApp ou courriel), puis afficher la phrase"
+    reponse: ouverte
+    date: "2026-12-22"
+    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 2 L5 Chantiers (22/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda"
+    taches: []
+
+  - id: D-CHL5-25
+    question: "Comment le module Chantiers nomme-t-il un compte sans prénom ni nom ?"
+    options:
+      - cle: courriel_puis_neutre
+        texte: "À l'écran : prénom et nom, à défaut le courriel, à défaut « un membre de l'équipe » ; jamais l'identifiant de connexion. Dans un journal ENREGISTRÉ (fil, trace d'intervention) : prénom et nom, à défaut l'identifiant, pour ne jamais effacer l'auteur — défaut appliqué au lot 2"
+      - cle: identifiant_partout
+        texte: "L'identifiant de connexion partout, comme avant"
+    reponse: ouverte
+    date: "2026-12-22"
+    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 2 L5 Chantiers (22/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; `apps/installations/nom_client.py::nom_personne` et `::nom_personne_trace` ; le vrai remède est de renseigner prénom et nom sur les comptes"
+    taches: [ACHT1430]

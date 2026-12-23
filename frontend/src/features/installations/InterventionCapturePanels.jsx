@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Tag, Mic, Square, Trash2, ListChecks, ShieldCheck, FileText, QrCode,
-  Wrench, AlertTriangle, ScanLine,
+  Wrench, AlertTriangle, ScanLine, Camera,
 } from 'lucide-react'
 import BarcodeScanner from '../pwa/BarcodeScanner'
 import { barcodeScanSupported } from '../pwa/useBarcodeScanner'
@@ -128,6 +128,8 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
   const [erreurComposant, setErreurComposant] = useState('')
   const [echec, setEchec] = useState(false) // AERR78 — illisible ≠ aucun
   const fileRef = useRef(null)
+  // lot 2 (fid-tel) — nom de la photo de plaque choisie, dit en français.
+  const [plaqueNom, setPlaqueNom] = useState('')
   // VX94 — refocus sur le premier champ après un ajout réussi (recette
   // `newCatRef` prouvée dans ProduitForm) : la saisie sérialisée au pouce
   // enchaîne sans viser « Ajouter » puis re-viser le champ.
@@ -235,6 +237,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
       }
       setDesignation(''); setNumero(''); setSource('saisie'); setCarac(CARAC_VIDES)
       if (fileRef.current) fileRef.current.value = ''
+      setPlaqueNom('')
       if (r.queued) {
         toast.success(QUEUED_MSG)
         if (!photoFilee) {
@@ -348,11 +351,20 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
               onChange={(e) => setCarac((c) => ({ ...c, fabricant: e.target.value }))} />
           </div>
         </details>
-        <label className="flex flex-col gap-1 text-[12px]">
-          Photo de la plaque
+        {/* lot 2 (fid-tel) — un bouton en français, jamais le « Choose File »
+            natif du navigateur ; le champ de fichier reste celui lu par add(). */}
+        <div className="flex flex-col gap-1 text-[13px]">
+          <span id="serie-plaque-libelle">Photo de la plaque</span>
           <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp"
-            className="text-[12px]" />
-        </label>
+            className="sr-only" tabIndex={-1} aria-labelledby="serie-plaque-libelle"
+            onChange={(e) => setPlaqueNom(e.target.files?.[0]?.name ?? '')} />
+          <Button type="button" variant="secondary" onClick={() => fileRef.current?.click()}>
+            <Camera className="size-4" aria-hidden="true" /> Choisir une photo
+          </Button>
+          <span className="text-muted-foreground" data-testid="serie-plaque-nom">
+            {plaqueNom || 'Aucune photo choisie'}
+          </span>
+        </div>
         <Button size="sm" disabled={busy} onClick={add}>
           <Tag className="size-4" aria-hidden="true" /> Ajouter le relevé
         </Button>

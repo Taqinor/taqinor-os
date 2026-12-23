@@ -1,0 +1,93 @@
+{
+ "name": "roam2_rev_technicien",
+ "user": "rev_technicien",
+ "failed": [],
+ "console": [],
+ "pageerror": [],
+ "mutations": [
+  {
+   "step": "init",
+   "status": 200,
+   "method": "POST",
+   "url": "/api/django/token/"
+  },
+  {
+   "step": "init",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "init",
+   "status": 200,
+   "method": "POST",
+   "url": "/api/django/crm/appareils-equipe/ce-navigateur/"
+  },
+  {
+   "step": "/chantiers?vue=etape",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/chantiers?id=73",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/chantiers?id=81",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/chantiers?id=68",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/interventions",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/planification",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/chantiers/materiel",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/atelier",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/production",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/ma-journee",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  }
+ ],
+ "dialogs": [],
+ "notes": [],
+ "measures": {},
+ "api": {},
+ "afterLogin": "http://127.0.0.1:5261/apps",
+ "welcome": 1
+}

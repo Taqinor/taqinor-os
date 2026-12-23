@@ -116,7 +116,7 @@ describe('D-ACAL-154 — taille visée portée par la fiche', () => {
         />
       </MemoryRouter>,
     )
-    expect(screen.getByLabelText(/Puissance cible/)).toHaveValue(6.5)
+    expect(screen.getByLabelText(/Puissance cible/)).toHaveValue('6.5')
     fireEvent.change(screen.getByLabelText(/Puissance cible/), { target: { value: '8' } })
     expect(onKwcCibleChange).toHaveBeenCalledWith('8')
     fireEvent.click(screen.getByRole('button', { name: /Devis automatique/ }))

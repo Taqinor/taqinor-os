@@ -317,7 +317,7 @@ def _table_blocs(blocs, langue_libelle):
             bloc_chaine = (
                 '<p class="note">Chaîne la plus faible du toit : chaîne %s '
                 '— accès solaire %s %% (raison : %s)</p>'
-                % (escape(str(chaine.get('chaine', ''))),
+                % (escape(str(chaine.get('chaine_affichee', chaine.get('chaine', '')))),
                    valeur_imprimable(_en_pourcent(chaine.get('acces_solaire'))),
                    escape(str(chaine.get('raison', '')))))
         lignes.append(

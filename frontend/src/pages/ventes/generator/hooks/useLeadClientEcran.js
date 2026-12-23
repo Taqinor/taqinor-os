@@ -10,6 +10,9 @@ import ventesApi from '../../../../api/ventesApi'
 // AGQ22 — libellé du champ du lead nommé par un 409 (carte unique).
 import fieldLabels from '../../../../features/crm/workspace/fieldLabels'
 import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import calepinageApi from '../../../../api/calepinageApi'
+import { leadAvecAtelier } from '../../../../features/ventes/quote/entreesPompageLead'
 // AGQ25 — journal du devis automatique, rendu unique partagé avec la fiche lead.
 export { default as AlertesDevisAuto } from '../../../crm/leads/AlertesDevisAuto'
 
@@ -22,6 +25,9 @@ export function useLeadClientEcran(ctx) {
     facturesProtegeesRef, reinitialiserFactures, setAvisFactures, consoMensuelle,
     pompeCv, pompeHmt, pompeDebit, baremeSociete, distributeurChoisi, setDistributeur,
   } = ctx
+  // `?calepinage=` : arrivée depuis l'atelier d'un lead agricole, dont le dimensionnement rangé prime sur la fiche.
+  const [parametresUrl] = useSearchParams()
+  const calepinageId = parametresUrl.get('calepinage')
   const vide = (v) => v == null || String(v).trim() === ''
   // ACAL1212 (revue 4) — la recherche du lead d'arrivée est TERMINÉE : lead appliqué (ou choisi/effacé au
   // sélecteur) ou introuvable. Auto-remplir n'attend plus ensuite un lead qui ne viendra jamais.
@@ -57,8 +63,12 @@ export function useLeadClientEcran(ctx) {
     if (LEAD_TYPE_TO_MODE[lead.type_installation] === 'agricole') {
       // La liste des leads ne porte pas `entrees_pompage` (détail seulement) :
       // on relit le lead ; une panne reste silencieuse (états laissés vides).
-      Promise.resolve().then(() => crmApi.getLead(lead.id))
-        .then((rep) => appliquerEntreesPompage(rep?.data))
+      const lireAtelier = calepinageId
+        ? Promise.resolve().then(() => calepinageApi.calepinages.designContext(calepinageId))
+          .then((rep) => rep?.data ?? null, () => null) // atelier illisible : la fiche du lead seule
+        : null
+      Promise.resolve().then(() => Promise.all([crmApi.getLead(lead.id), lireAtelier]))
+        .then(([rep, atelier]) => appliquerEntreesPompage(leadAvecAtelier(rep?.data, atelier)))
         .catch(() => { /* lead illisible : aucune entrée reprise */ })
     }
     // AGNR17 — un changement de lead repart d'un état VIDE : la conso et les

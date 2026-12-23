@@ -327,8 +327,10 @@ class ConceptionSurLaFicheLeadTest(TestCase):
         resp = self.api.get('/api/django/crm/leads/%s/' % self.lead.id)
         self.assertEqual(resp.status_code, 200)
         self.assertIn('conception', resp.data)
-        self.assertEqual(set(resp.data['conception']), {'kwc', 'image_url', 'calepinage', 'devis'})
+        # Y-3 — taille « moteur » (aucune pose) : la fiche la sert comme un besoin estimé.
+        self.assertEqual(set(resp.data['conception']), {'kwc', 'image_url', 'calepinage', 'devis', 'estime'})
         self.assertEqual(resp.data['conception']['kwc'], 7.7)
+        self.assertIs(resp.data['conception']['estime'], True)
 
     def test_liste_ne_porte_pas_la_conception(self):
         resp = self.api.get('/api/django/crm/leads/')

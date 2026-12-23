@@ -69,7 +69,7 @@ def conception_pour_lead(lead, company):
     dernier = tous.order_by('-date_creation', '-id').first()
     ouvert = _calepinage_ouvert_mesure(company, lead_id, avec_kwc=False)
     calepinage = ouvert['calepinage'] if ouvert else None
-    kwc = _kwc_de_la_conception(company, lead_id)
+    kwc, estime = _kwc_de_la_conception(company, lead_id)
 
     image_url = None
     if devis is not None and (devis.roof_image or '').strip():
@@ -77,8 +77,11 @@ def conception_pour_lead(lead, company):
         image_url = url_fichier_toiture_devis(devis.pk)
     # Clé ADDITIVE : le devis le plus récent du lead (statut : « vendus » ne se
     # dit que d'un devis accepté).
-    return {'kwc': kwc, 'image_url': image_url, 'calepinage': calepinage,
-            'devis': _devis_servi(dernier)}
+    servie = {'kwc': kwc, 'image_url': image_url, 'calepinage': calepinage,
+              'devis': _devis_servi(dernier)}
+    if estime:  # Y-3 — clé ADDITIVE : aucun panneau posé, ce kWc est un besoin estimé
+        servie['estime'] = True
+    return servie
 
 
 def _devis_servi(devis):
@@ -110,13 +113,15 @@ logger = logging.getLogger(__name__)
 def _kwc_de_la_conception(company, lead_id):
     """ACAL2021 — le kWc de l'option retenue de la conception COURANTE du lead
     (``kwc_de_la_conception_courante`` : une requête), ``None`` sans conception, en
-    refus ou sans valeur : jamais un kWc supposé."""
-    from .selectors_conception import kwc_de_la_conception_courante
-    brut = kwc_de_la_conception_courante(company, lead_id)
+    refus ou sans valeur : jamais un kWc supposé. Rend ``(kwc, estime)`` :
+    ``estime`` quand aucune pose ne donne la taille (besoin estimé, Y-3)."""
+    from .selectors_conception import _kwc_et_source_courants
+    brut, source = _kwc_et_source_courants(company, lead_id)
     try:
-        return float(brut) if brut not in (None, '') else None
+        kwc = float(brut) if brut not in (None, '') else None
     except (TypeError, ValueError):
-        return None
+        kwc = None
+    return kwc, kwc is not None and source not in ('pose', 'impose')
 
 
 def _calepinage_ouvert_mesure(company, lead_id, avec_kwc=True):
@@ -467,7 +472,9 @@ def cible_du_devis_agricole_du_lead(lead_id, company):
     récent QUI PORTE DES PANNEAUX (un brouillon vide plus récent ne masque pas un
     devis plus ancien), ou ``None``. La MÊME lecture que l'atelier devis
     (``cible_depuis_lignes``) : aucun second dimensionnement. Lecture seule,
-    bornée par ``company``."""
+    bornée par ``company``.
+
+    ``pompe`` : la ligne de pompe de CE devis (``_pompe_du_devis``) ou ``None``."""
     from .models import Devis
     from .selectors import devis_en_jeu
     from .services import cible_depuis_lignes
@@ -483,7 +490,28 @@ def cible_du_devis_agricole_du_lead(lead_id, company):
         if cible.get('panneaux'):
             return {'panneaux': int(cible['panneaux']), 'kwc': cible.get('kwc'),
                     'panel_watt': cible.get('panel_watt'),
-                    'devis': {'id': devis.pk, 'reference': devis.reference or ''}}
+                    'devis': {'id': devis.pk, 'reference': devis.reference or ''},
+                    'pompe': _pompe_du_devis(devis)}
+    return None
+
+
+def _pompe_du_devis(devis):
+    """La première ligne de POMPE du devis : ``{produit, designation, pompe_kw}``
+    ou ``None``. Lignes retenues (ni optionnelle, ni variante « avec »), rôle lu
+    par ``stock`` (``role_pompage_produit``). Aucun prix, jamais ``prix_achat``."""
+    from apps.stock.selectors import role_pompage_produit
+
+    lignes = (devis.lignes
+              .filter(type_ligne='produit', produit_id__isnull=False, optionnelle=False)
+              .exclude(variante='avec')
+              .select_related('produit', 'produit__categorie')
+              .order_by('id'))
+    for ligne in lignes:
+        if role_pompage_produit(ligne.produit) == 'pompe':
+            kw = ligne.produit.pompe_kw
+            return {'produit': ligne.produit_id,
+                    'designation': ligne.designation or ligne.produit.nom,
+                    'pompe_kw': float(kw) if kw else None}
     return None
 
 
@@ -1801,17 +1829,17 @@ def phase_saisie_du_lead(company, lead_id):
 
 def option_du_devis_pour_la_pose(company, lead_id, layout):
     """Rejeu 29 — l'option (``'sans'``, ``'avec'`` ou ``'les_deux'``) que « Générer le devis » compose pour
-    ``layout`` : la MÊME lecture que la création (``geometrie.scenario_du_layout``) ; une pose MUETTE lit
-    l'option du lead (D-ACAL-109), le lead n'est relu que dans ce cas."""
-    from apps.ventes.domain.geometrie import scenario_du_layout
+    ``layout`` : la MÊME lecture que la création (``geometrie.scenario_du_layout``) ; une pose sans choix
+    d'option (``geometrie.scenario_ambigu``) lit le lead (D-ACAL-109, M2), relu dans ce seul cas."""
+    from apps.ventes.domain.geometrie import scenario_ambigu, scenario_du_layout
 
     layout = layout if isinstance(layout, dict) else {}
     lead = None
-    if lead_id and not str(layout.get('scenario') or '').strip() and not layout.get('battery'):
+    if lead_id and scenario_ambigu(layout):
         from apps.crm.selectors import get_company_lead
 
         lead = get_company_lead(company, lead_id, avec_corbeille=True)
-    return scenario_du_layout(layout, lead=lead)
+    return scenario_du_layout(layout, lead=lead, company=company)
 
 
 #: Rejeu 29 (d) — LA raison d'un onduleur triphasé plus gros que la pose, servie à l'étape Électrique et à
@@ -1874,6 +1902,16 @@ def onduleurs_au_raccordement_du_lead(company, lead_id, produits):
     lead = get_company_lead(company, lead_id, avec_corbeille=True) if lead_id and produits else None
     phase = phase_et_isolement_pour_composer(lead)[0] if lead is not None else None
     return _vivier_onduleurs_par_phase(produits, phase)[0], phase
+
+
+def empreintes_du_materiel():
+    """Lot 69 — ``(marques épinglées, vivier onduleurs et batteries, lead)`` : les trois empreintes de ce que la
+    composition lit pour choisir le matériel (``domain.catalogue``, ``domain.taille``), rendues au calepinage
+    par cette porte. Lecture seule, résolues à l'appel."""
+    from .domain.catalogue import empreinte_des_marques_preferees, empreinte_du_vivier_onduleurs_batteries
+    from .domain.taille import empreinte_du_lead_pour_le_materiel
+
+    return empreinte_des_marques_preferees, empreinte_du_vivier_onduleurs_batteries, empreinte_du_lead_pour_le_materiel
 
 
 def conception_du_devis(devis_pk, company):

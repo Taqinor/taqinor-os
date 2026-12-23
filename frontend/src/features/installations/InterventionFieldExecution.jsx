@@ -13,7 +13,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   CheckCircle2, MapPin, Navigation, Truck, Camera, Trash2, AlertTriangle,
   PackageCheck, ShoppingCart, Images, RotateCw, Upload, X, Phone, UserPlus,
-  ShieldCheck, Wrench, Clock, ChevronLeft, Mic, ScanLine, Check,
+  ShieldCheck, Wrench, Clock, ChevronLeft, Mic, ScanLine, Check, CloudUpload, Smartphone,
 } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 import savApi from '../../api/savApi'
@@ -841,7 +841,8 @@ function PhotoThumb({ photo, onRemove, busy }) {
 // (op `chantier.cocher_checklist`) ; séries, mémos et les 12 onglets restent
 // dans le volet (`onTab`). Compteurs lus de `ma_tournee_journee` ; aucun prix.
 const ETAPES_TOIT = [
-  ['Arrivée sur le chantier', 'Arrivée déclarée par le bouton « Check-in »'],
+  // lot 2 (ACHT1407) — « Arrivée », comme la maquette.
+  ['Arrivée', 'Arrivée déclarée par le bouton « Check-in »'],
   ['Sécurité', 'Consignes à cocher puis signer'],
   ['Pose et photos', 'Photos demandées, check-list, numéros de série'],
   ['Fin de journée', 'Chantier nettoyé, photo, note pour demain'],
@@ -1007,21 +1008,35 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     [`${consignes.filter((c) => c.coche).length} sur ${consignes.length}`,
       consignes.map((c) => c.libelle).join(', ')],
   ]
-  const ligne = (i) => (
-    <li key={i} className="ch-toit__ligne" data-etape={ETAPES_TOIT[i][0]}
-      data-etat={i < courant ? 'fait' : 'a-venir'}>
-      <span className="ch-toit__puce">{i < courant ? <Check aria-label="Fait" /> : i + 1}</span>
-      <span className="ch-toit__ligne-texte">
-        <strong>{ETAPES_TOIT[i][0]}</strong>
-        <small>{valeurs[i]?.[1] ?? ETAPES_TOIT[i][1]}</small>
-      </span>
-      <em>{i < courant ? valeurs[i]?.[0] : 'à venir'}</em>
-    </li>
-  )
+  // lot 2 (ACHT1407) — maquette : nom et valeur sur la 1re ligne, la
+  // description dessous sur toute la largeur (une ligne) ; le temps 4 mène à
+  // « Fin de journée » (il ne restait qu'un texte mort).
+  const ligne = (i) => {
+    const contenu = (
+      <>
+        <span className="ch-toit__puce">{i < courant ? <Check aria-label="Fait" /> : i + 1}</span>
+        <span className="ch-toit__ligne-texte">
+          <span className="ch-toit__ligne-tete">
+            <strong>{ETAPES_TOIT[i][0]}</strong>
+            <em>{i < courant ? valeurs[i]?.[0] : 'à venir'}</em>
+          </span>
+          <small>{valeurs[i]?.[1] ?? ETAPES_TOIT[i][1]}</small>
+        </span>
+      </>
+    )
+    return (
+      <li key={i} className="ch-toit__ligne" data-etape={ETAPES_TOIT[i][0]}
+        data-etat={i < courant ? 'fait' : 'a-venir'}>
+        {i === 3
+          ? <Link to={`/ma-journee/fin-de-journee/${id}`} className="ch-toit__ligne-lien">{contenu}</Link>
+          : contenu}
+      </li>
+    )
+  }
   const pose = (
     <>
       <p className="ch-toit__rang" data-compteur="photos"><span>Photos demandées</span>
-        {enFile.length > 0 && <small>{enFile.length} à envoyer</small>}
+        {enFile.length > 0 && <small className="ch-toit__a-envoyer"><CloudUpload aria-hidden="true" />{enFile.length} à envoyer</small>}
         <span>{pd ? <><b>{pd.faits}</b> sur {pd.total}</> : 'à renseigner'}</span></p>
       <div className="ch-toit__grille">
         {slots.map((s) => (s.photos?.length ? (
@@ -1073,7 +1088,8 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           <strong>{stop.client_nom || stop.installation_reference || `Intervention ${id}`}</strong>
           <small>{stop.type_intervention_display || 'Intervention'}</small>
         </span>
-        <span className="ch-toit__envoi" role="status">{attente ? `${attente} à envoyer` : 'Tout est envoyé'}</span>
+        <span className="ch-toit__envoi" role="status">
+          <CloudUpload aria-hidden="true" />{attente ? `${attente} à envoyer` : 'Tout est envoyé'}</span>
       </header>
       <main className="ch-toit__corps">
         <OfflineSyncIndicator />
@@ -1098,9 +1114,15 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         <ol className="ch-toit__liste" data-a-venir="">{[0, 1, 2, 3, 4].slice(courant + 1).map(ligne)}</ol>
       </main>
       <footer className="ch-toit__pied">
-        <p>Tout est gardé sur le téléphone, même sans réseau (sauf les notes vocales).</p>
+        {/* lot 2 (ACHT1407, écart C) — la phrase de la maquette ; la note vocale
+            ne part qu'avec le réseau (pas de file, VX105) : hors ligne, le micro
+            se ferme et le pied le dit, au lieu de promettre puis de refuser. */}
+        <p><Smartphone aria-hidden="true" />{online
+          ? 'Tout est gardé sur le téléphone, même sans réseau.'
+          : 'Hors ligne : tout est gardé sur le téléphone. Note vocale au retour du réseau.'}</p>
         <div>
-          <button type="button" className="ch-toit__micro" aria-label="Note vocale" onClick={() => setVolet('memos')}>
+          <button type="button" className="ch-toit__micro" disabled={!online}
+            aria-label={online ? 'Note vocale' : 'Note vocale, au retour du réseau'} onClick={() => setVolet('memos')}>
             <Mic aria-hidden="true" /></button>
           <button type="button" className="ch-toit__or" disabled={busy} onClick={() => prendre(suivante)}>
             <Camera aria-hidden="true" /> Prendre la photo suivante</button>
@@ -1112,9 +1134,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         <SerialsPanel intervention={stop} onChanged={recharger} />
       </VoletSurPlace>
       <VoletSurPlace ouvert={volet === 'memos'} onFermer={() => setVolet(null)}
-        titre="Note vocale" description={online
-          ? 'La note vocale demande du réseau : elle part dès la fin de l’enregistrement.'
-          : 'La note vocale demande du réseau : vous êtes hors ligne, elle ne peut pas partir maintenant.'}>
+        titre="Note vocale" description="Elle part dès la fin de l’enregistrement.">
         <MemosPanel intervention={stop} onChanged={recharger} />
       </VoletSurPlace>
       <VisionneusePhoto photo={vue} onFermer={() => setVue(null)} />

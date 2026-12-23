@@ -20,7 +20,8 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.crm.models import Client, Lead
 from apps.installations.models import Installation
 from apps.installations.services import create_installation_from_devis
-from apps.ventes.models import Devis, Facture, Paiement
+from apps.stock.models import Produit
+from apps.ventes.models import Devis, Facture, LigneDevis, Paiement
 
 User = get_user_model()
 _seq = itertools.count(1)
@@ -75,6 +76,18 @@ def _acompte_paye(company, devis, client):
         date_paiement=facture.date_emission, mode='virement')
 
 
+def _pose_avec_technicien(company, inst, jour=datetime.date(2026, 12, 23)):
+    """Rejeu R2 — une intervention de pose datée, posée par un technicien
+    nommé : la date ET l'équipe de « Date et équipe »."""
+    from apps.installations.models import Intervention
+    tech = User.objects.create_user(
+        username=f'acht1001-poseur-{next(_seq)}', password='x', first_name='Karim',
+        last_name='Poseur', role_legacy='technicien', company=company)
+    return Intervention.objects.create(
+        company=company, installation=inst, type_intervention='pose',
+        date_prevue=jour, technicien=tech)
+
+
 COMPLEMENTS = ('entete', 'frise', 'etape_rang', 'etape_total', 'equipe_pose',
                'client_site')
 
@@ -112,6 +125,7 @@ class ProchaineActionTests(TestCase):
 
         jour = datetime.date(2026, 12, 23)
         pret = prepare(self.inst, self.devis, self.client_, True, jour)
+        _pose_avec_technicien(self.company, pret, jour)
         sans_acompte = prepare(*_chantier(self.company, self.user), False, jour)
         a_placer_pret = prepare(*_chantier(self.company, self.user), True, None)
         a_placer_non = prepare(*_chantier(self.company, self.user), False, None)
@@ -136,6 +150,65 @@ class ProchaineActionTests(TestCase):
         self.assertEqual(par_id[a_placer_non.pk]['manques'], ['acompte'])
         self.assertTrue(par_id[a_placer_pret.pk]['prete'])
 
+    def test_onglet_materiel_et_fiche_meme_verdict(self):
+        """ACHT1425 — l'onglet Matériel (``approvisionnement_chantier``) rend
+        le verdict de la fiche : sans acompte, pas prêt des deux côtés (même
+        avec un matériel sans manque) ; acompte reçu, prêt des deux côtés."""
+        sans_acompte, _, _ = _chantier(self.company, self.user)
+        _acompte_paye(self.company, self.devis, self.client_)
+        _pose_avec_technicien(self.company, self.inst)
+        for inst, attendu in ((self.inst, True), (sans_acompte, False)):
+            fiche = self.api.get(f'{BASE}{inst.pk}/').data['pret_a_poser']
+            r = self.api.get(f'{BASE}{inst.pk}/approvisionnement/')
+            self.assertEqual(r.status_code, 200, r.data)
+            resume = r.data['resume']
+            self.assertEqual(fiche['ok'], attendu, inst.pk)
+            self.assertEqual(resume['pret_a_poser'], fiche['ok'], inst.pk)
+            self.assertEqual('Acompte non reçu' in resume['raisons'], not attendu)
+
+    def _produit_en_rupture(self, nom):
+        return Produit.objects.create(
+            company=self.company, nom=nom, sku=f'C1-{next(_seq)}',
+            prix_vente=Decimal('100'), quantite_stock=0)
+
+    def test_nomenclature_vide_repli_devis_manques_jamais_pret(self):
+        """Critique C1 — nomenclature gelée vide, devis lié dont deux
+        articles manquent : la fiche lit le même repli que l'onglet Matériel,
+        les deux disent « pas prêt », les manques pour raison."""
+        _acompte_paye(self.company, self.devis, self.client_)
+        for nom in ('Panneau C1', 'Onduleur C1'):
+            LigneDevis.objects.create(
+                devis=self.devis, produit=self._produit_en_rupture(nom),
+                designation=nom, quantite=Decimal('2'),
+                prix_unitaire=Decimal('100'))
+        Installation.objects.filter(pk=self.inst.pk).update(bom=[])
+        fiche = self._detail()['pret_a_poser']
+        r = self.api.get(f'{BASE}{self.inst.pk}/approvisionnement/')
+        self.assertEqual(r.status_code, 200, r.data)
+        resume = r.data['resume']
+        self.assertEqual(resume['nb_manques'], 2)
+        self.assertIn('2 articles en manque', resume['raisons'])
+        self.assertFalse(resume['pret_a_poser'])
+        self.assertFalse(fiche['ok'])
+        self.assertFalse(_point(fiche, 'materiel')['ok'])
+
+    def test_installe_avec_manque_jamais_pret_a_l_onglet_materiel(self):
+        """Critique C1 — chantier « Installé » (la fiche le dit « posé ») dont
+        une ligne manque encore à l'onglet Matériel : jamais « prêt » avec une
+        raison."""
+        _acompte_paye(self.company, self.devis, self.client_)
+        produit = self._produit_en_rupture('Batterie C1')
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.INSTALLE,
+            bom=[{'produit_id': produit.id, 'designation': 'Batterie C1',
+                  'quantite': 3}])
+        r = self.api.get(f'{BASE}{self.inst.pk}/approvisionnement/')
+        self.assertEqual(r.status_code, 200, r.data)
+        resume = r.data['resume']
+        self.assertGreater(resume['nb_manques'], 0)
+        self.assertTrue(resume['raisons'])
+        self.assertFalse(resume['pret_a_poser'])
+
     def test_acompte_absent_prochaine_action_demander_acompte(self):
         data = self._detail()
         pret = data['pret_a_poser']
@@ -146,14 +219,36 @@ class ProchaineActionTests(TestCase):
         self.assertEqual(data['prochaine_action']['geste'], 'demander_acompte')
         self.assertEqual(data['prochaine_action']['libelle'], "Demander l'acompte")
 
+    def test_date_sans_equipe_pas_pret_a_poser(self):
+        """Rejeu R2 (villa Idrissi) — une date (``date_pose_prevue``) sans
+        intervention de pose ni équipe : « Date et équipe » n'est PAS acquis,
+        la ligne dit « équipe à choisir », le chantier n'est ni prêt à la
+        fiche, ni compté par la synthèse, et l'onglet Matériel le dit. Le
+        responsable (créateur du chantier) n'est pas une équipe de pose."""
+        _acompte_paye(self.company, self.devis, self.client_)
+        data = self._detail()
+        pret = data['pret_a_poser']
+        self.assertEqual((pret['ok'], pret['nombre_ok']), (False, 3))
+        self.assertFalse(_point(pret, 'date_equipe')['ok'])
+        self.assertEqual(_point(pret, 'date_equipe')['valeur'], '23 déc. · équipe à choisir')
+        self.assertNotIn(self.user.username, _point(pret, 'date_equipe')['valeur'])
+        self.assertEqual(data['prochaine_action']['libelle'], "Choisir l'équipe de pose")
+        synthese = self.api.get(f'{BASE}synthese/').data
+        self.assertNotIn(self.inst.pk, {c['installation_id']
+                                        for c in synthese['prets_a_poser']['chantiers']})
+        resume = self.api.get(f'{BASE}{self.inst.pk}/approvisionnement/').data['resume']
+        self.assertFalse(resume['pret_a_poser'])
+        self.assertIn('Équipe à choisir', resume['raisons'])
+
     def test_acompte_recu_tout_pret(self):
         _acompte_paye(self.company, self.devis, self.client_)
+        _pose_avec_technicien(self.company, self.inst)
         data = self._detail()
         pret = data['pret_a_poser']
         self.assertEqual((pret['ok'], pret['nombre_ok'], pret['total']), (True, 4, 4))
         self.assertTrue(_point(pret, 'acompte')['ok'])
         self.assertEqual(_point(pret, 'acompte')['valeur'], '1000.00')
-        self.assertEqual(_point(pret, 'date_equipe')['valeur'].split(' · ')[0], '23 déc.')
+        self.assertEqual(_point(pret, 'date_equipe')['valeur'], '23 déc. · Karim Poseur')
         self.assertEqual(data['prochaine_action']['cle'], 'poser')
         self.assertNotEqual(data['prochaine_action']['geste'], 'demander_acompte')
 
@@ -263,6 +358,24 @@ class ComplementsDetailTests(TestCase):
         self.assertIsNone(frise['receptionne']['date'])
         self.assertIsNone(frise['cloture']['mention'])
 
+    def test_frise_installe_jamais_avant_la_date_de_pose(self):
+        """Rejeu R6 (fiche Kasbah) — une fin de pose antérieure à la date de
+        pose retenue (pose replanifiée) n'est plus servie : « Installé prévu »
+        lit la date de pose, et l'en-tête ne sert aucune fin."""
+        Installation.objects.filter(pk=self.inst.pk).update(
+            date_pose_fin_prevue=datetime.date(2026, 12, 19))
+        data = self._detail()
+        installe = {e['cle']: e for e in data['frise']}['installe']
+        self.assertEqual((installe['date'], installe['mention']), ('2026-12-23', 'prévu 23 déc.'))
+        self.assertEqual(data['equipe_pose']['date_debut'], '2026-12-23')
+        self.assertIsNone(data['equipe_pose']['date_fin'])
+        Installation.objects.filter(pk=self.inst.pk).update(
+            date_pose_fin_prevue=datetime.date(2026, 12, 26))
+        data = self._detail()
+        installe = {e['cle']: e for e in data['frise']}['installe']
+        self.assertEqual(installe['mention'], 'prévu 26 déc.')
+        self.assertEqual(data['equipe_pose']['date_fin'], '2026-12-26')
+
     def test_equipe_pose_de_l_intervention_de_pose(self):
         from apps.installations.models import Equipe, Intervention
         data = self._detail()
@@ -327,7 +440,14 @@ class ComplementsDetailTests(TestCase):
         self.assertEqual(site['adresse'], '14, rue des Orangers, Casablanca')
         self.assertEqual(site['acces'], 'Portail vert')
         self.assertTrue(site['itineraire_possible'])
-        self.assertIsNone(site['suivi_par'])  # aucun sélecteur ne sert le commercial
+        self.assertIsNone(site['suivi_par'])  # ACHT1410 : le lead n'a pas de commercial
+        # ACHT1410 — le commercial du lead lié est servi (nom complet).
+        commercial = User.objects.create_user(
+            username=f'acht1410-{next(_seq)}', password='x',
+            company=self.company, first_name='Salma', last_name='Idrissi')
+        Installation.objects.filter(pk=self.inst.pk).update(lead_id=self.devis.lead_id)
+        Lead.objects.filter(pk=self.devis.lead_id).update(owner=commercial)
+        self.assertEqual(self._detail()['client_site']['suivi_par'], 'Salma Idrissi')
         role = Role.objects.create(company=self.company, nom='Sans PII',
                                    permissions=['installation_voir'])
         sans = User.objects.create_user(
@@ -382,3 +502,43 @@ class ComplementsDetailTests(TestCase):
         rows = rows['results'] if isinstance(rows, dict) else rows
         self.assertTrue(rows)
         self.assertEqual({r['peut_modifier'] for r in rows}, {False})
+
+
+class AcompteEnLotTests(TestCase):
+    """ACHT1991 — l'« acompte attendu » lu une fois pour toute la liste :
+    même verdict que la lecture par devis, requêtes CONSTANTES."""
+
+    def setUp(self):
+        self.company = _company()
+        self.user = User.objects.create_user(
+            username=f'acht1991-{next(_seq)}', password='x',
+            role_legacy='responsable', company=self.company)
+
+    def _requetes(self, devis):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from apps.ventes.selectors import acomptes_payes_par_devis
+        frais = list(Devis.objects.filter(pk__in=[d.pk for d in devis]))
+        with CaptureQueriesContext(connection) as ctx:
+            out = acomptes_payes_par_devis(frais)
+        return out, len(ctx.captured_queries)
+
+    def test_meme_verdict_que_par_devis_et_requetes_constantes(self):
+        from apps.ventes.selectors import acompte_paye_pour_devis
+        lots = [_chantier(self.company, self.user) for _ in range(3)]
+        _acompte_paye(self.company, lots[0][1], lots[0][2])
+        devis = [d for _, d, _ in lots]
+        out, n_trois = self._requetes(devis)
+        for d in devis:
+            self.assertEqual(out[d.pk], acompte_paye_pour_devis(d.pk, self.company.pk))
+        self.assertEqual([out[d.pk] for d in devis], [True, False, False])
+        _, n_un = self._requetes(devis[:1])
+        self.assertEqual(n_trois, n_un)
+
+    def test_echeances_servent_le_type_de_facture(self):
+        from apps.ventes.selectors import etat_vente
+        _, devis, _ = _chantier(self.company, self.user)
+        types = {str(v) for v in Facture.TypeFacture.values}
+        for e in etat_vente(devis, self.user)['prochaines_echeances']:
+            self.assertIn('type', e)
+            self.assertIn(e['type'], types)

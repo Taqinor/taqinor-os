@@ -51,6 +51,7 @@ Aucun prix, aucune maille d'argent (D-CALX 5). Fonctions PURES : ni base, ni
 réseau, ni horloge.
 """
 from __future__ import annotations
+from .numeros_chaines import numeros_affichage
 from .valeurs import nombre as _nombre
 
 __all__ = [
@@ -378,7 +379,7 @@ def agregation_production(production, affectation, *, cascades=None,
         if module not in affectes:
             _cumuler(hors, energies[module])
 
-    par_chaine = []
+    par_chaine, affiches = [], numeros_affichage(affectation)
     for cle in ordre_chaines:
         groupe = chaines[cle]
         publie = _publier(groupe, ('chaine', 'pan', 'onduleur', 'mppt'))
@@ -398,7 +399,7 @@ def agregation_production(production, affectation, *, cascades=None,
             omissions.append(
                 "chaîne %s%s : l'énergie de %s n'est pas lisible — la chaîne "
                 "ne publie aucune somme partielle."
-                % (groupe['chaine'], _du_pan(groupe['pan']),
+                % (affiches.get(groupe['chaine'], groupe['chaine']), _du_pan(groupe['pan']),
                    _panneaux(illisibles)))
 
     par_onduleur = []

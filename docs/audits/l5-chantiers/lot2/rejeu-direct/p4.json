@@ -1,0 +1,184 @@
+{
+ "p4.json": {
+  "requetes_en_echec": [],
+  "console": [],
+  "pageerror": [],
+  "dialogs": [],
+  "etapes": [
+   {
+    "etape": "ma journee",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p4_majournee.png"
+   },
+   {
+    "etape": "nom arret",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p4_sur_le_toit.png"
+   },
+   {
+    "etape": "serie",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p4_serie_ouvert.png"
+   },
+   {
+    "etape": "il me manque",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p4_toit_bas.png"
+   },
+   {
+    "etape": "fin de journee",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p4_fin_de_journee.png"
+   },
+   {
+    "etape": "ma journee retour",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p4_majournee_retour.png"
+   }
+  ],
+  "mesures": {
+   "mj_texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nTECHNICIEN\nMa journée\nChantiers\nDemandes d'achat\nInterventions\nPlanification\nParc installé\nAtelier\nProduction\nOutillage\nAujourd'hui\nMatériel\nToutes les apps\nDéconnexion\nBonjour Hamza\nLundi 21 décembre\nTout est envoyé\nMaintenant\nSur site depuis 09:12\nUsine Atlas Plast\nMohammedia · pose, jour 2 sur 4\nCheck-list du jour\n6 / 11\nItinéraire\nÀ faire sur ce chantier\nPhotos du jour\n6\nprises\nCheck-list\n5\npoints restants\nNuméros de série\n97\nsur 222\nEnsuite\nDemain mardi 22 · Usine Atlas Plast, jour 3 sur 4\nÀ charger demain matin\n216 panneaux mono 550W, 6 onduleurs réseau 10kW et 5 autres\nVoir la liste\nIl me manque du matériel\nSuivi interrompu — autorisez la géolocalisation\nPourquoi ?\nCarte et liste du jour\nContinuer le chantier\nMa journée\nMes chantiers\nPlus",
+   "mj_boutons": [
+    "Aller au contenu @-1,-1 1x1 A href=#contenu",
+    "CHANTIERS @-277,56 264x48 A href=/ma-journee",
+    "Ma journée @-269,148 248x36 A href=/ma-journee",
+    "Chantiers @-269,184 248x36 A href=/chantiers",
+    "Demandes d'achat @-269,220 248x36 A href=/chantiers/demandes-achat",
+    "Interventions @-269,256 248x36 A href=/interventions",
+    "Planification @-269,291 248x36 A href=/planification",
+    "Parc installé @-269,327 248x36 A href=/parc",
+    "Atelier @-269,363 248x36 A href=/atelier",
+    "Production @-269,399 248x36 A href=/production",
+    "Outillage @-269,435 248x36 A href=/outillage",
+    "Aujourd'hui @-269,471 248x36 A href=/chantiers/aujourdhui",
+    "Matériel @-269,507 248x36 A href=/chantiers/materiel",
+    "Toutes les apps @-268,740 245x38 A href=/apps",
+    "Déconnexion @-269,792 248x44 BUTTON",
+    "Tout est envoyé @218,14 156x48 BUTTON",
+    "Usine Atlas Plast @34,115 200x48 BUTTON",
+    "Itinéraire @34,240 322x48 A href=https://www.google.com/maps/dir/?api=1&destination=Mohammedia",
+    "Photos du jour 6 prises @16,340 358x60 BUTTON",
+    "Check-list 5 points restants @16,400 358x60 BUTTON",
+    "Numéros de série 97 sur 222 @16,460 358x60 BUTTON",
+    "Voir la liste @271,611 91x44 A href=/chantiers/materiel",
+    "Il me manque du matériel @16,666 358x48 BUTTON",
+    "Pourquoi ? @306,710 62x48 BUTTON",
+    "Carte et liste du jour @16,762 358x52 BUTTON",
+    "Continuer le chantier @16,716 358x56 BUTTON",
+    "Ma journée @0,780 130x64 A href=/ma-journee",
+    "Mes chantiers @130,780 130x64 A href=/chantiers",
+    "Plus @260,780 130x64 BUTTON"
+   ],
+   "mj_main": 1,
+   "apres_nom_url": "http://127.0.0.1:5261/ma-journee/sur-le-toit/4",
+   "toit_texte": "Usine Atlas Plast\nPose\nTout est envoyé\n2 sur 5 aujourd'hui\nArrivée\n09:12\nArrivée déclarée, sans position\n2\nSécurité\nEn cours\nEPI portés (casque, gants, chaussures, harnais si hauteur)\nConsignation électrique effectuée (VAT)\nZone de travail balisée et sécurisée\nÉchelle / échafaudage stable et vérifié\nProtections collectives ou harnais, et formation au travail en hauteur\nLevage (nacelle, grue) : périmètre balisé\nToiture fragile (fibrociment, lanterneaux) : cheminements protégés\nPlan de prévention et coactivité avec l'exploitant\nHabilitation électrique du personnel (référentiel à confirmer)\nCoupure et consignation coordonnées avec l'exploitant\nPermis de feu en cas de point chaud\nExtincteur à portée\nSigner les consignes\nTout le détail de l’intervention\n3\nPose et photos\nà venir\nPhotos demandées, check-list, numéros de série\n4\nFin de journée\nà venir\nChantier nettoyé, photo, note pour demain\n5\nSignature du client\nà venir\nLe dernier jour seulement\nTout est gardé sur le téléphone, même sans réseau.\nPrendre la photo suivante",
+   "toit_boutons": [
+    "Retour à Ma journée @4,8 48x48 A href=/ma-journee",
+    " @37,239 48x48 BUTTON",
+    " @37,313 48x48 BUTTON",
+    " @37,387 48x48 BUTTON",
+    " @37,461 48x48 BUTTON",
+    " @37,535 48x48 BUTTON",
+    " @37,609 48x48 BUTTON",
+    " @37,691 48x48 BUTTON",
+    " @37,773 48x48 BUTTON",
+    " @37,855 48x48 BUTTON",
+    " @37,937 48x48 BUTTON",
+    " @37,1011 48x48 BUTTON",
+    " @37,1085 48x48 BUTTON",
+    "Signer les consignes @28,1150 334x48 BUTTON",
+    "Tout le détail de l’intervention @85,1232 221x48 BUTTON",
+    "4 Fin de journée à venir Chantier nettoyé, photo, note pour  @27,1346 336x48 A href=/ma-journee/fin-de-journee/4",
+    "Note vocale @12,778 56x56 BUTTON",
+    "Prendre la photo suivante @78,778 300x56 BUTTON"
+   ],
+   "serie_texte_avant": "ERR locator.innerText: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[role=dialog]').f",
+   "toit_boutons2": [
+    "Retour à Ma journée @4,8 48x48 A href=/ma-journee",
+    " @37,239 48x48 BUTTON",
+    " @37,313 48x48 BUTTON",
+    " @37,387 48x48 BUTTON",
+    " @37,461 48x48 BUTTON",
+    " @37,535 48x48 BUTTON",
+    " @37,609 48x48 BUTTON",
+    " @37,691 48x48 BUTTON",
+    " @37,773 48x48 BUTTON",
+    " @37,855 48x48 BUTTON",
+    " @37,937 48x48 BUTTON",
+    " @37,1011 48x48 BUTTON",
+    " @37,1085 48x48 BUTTON",
+    "Signer les consignes @28,1150 334x48 BUTTON",
+    "Tout le détail de l’intervention @85,1232 221x48 BUTTON",
+    "4 Fin de journée à venir Chantier nettoyé, photo, note pour  @27,1346 336x48 A href=/ma-journee/fin-de-journee/4",
+    "Note vocale @12,778 56x56 BUTTON",
+    "Prendre la photo suivante @78,778 300x56 BUTTON"
+   ],
+   "fin_texte": "Fin de journée\nUsine Atlas Plast\nLun. 21 déc.\nAujourd'hui\nrempli par l'appli\nà renseigner\npanneaux posés\n6\nphotos\nCheck-list du jour : 6 sur 11\nNuméros de série relevés aujourd'hui : 97\nAu total : 97 sur 222 numéros relevés\nUn mot pour demain\nDicter\nTout est envoyé.\nTerminer la journée\nEnregistre votre retour au dépôt et le mot pour demain.",
+   "fin_boutons": [
+    "Retour à Ma journée @16,14 48x48 BUTTON",
+    "Dicter @266,339 56x56 BUTTON",
+    "Terminer la journée @16,747 322x56 BUTTON"
+   ],
+   "mj2_texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nTECHNICIEN\nMa journée\nChantiers\nDemandes d'achat\nInterventions\nPlanification\nParc installé\nAtelier\nProduction\nOutillage\nAujourd'hui\nMatériel\nToutes les apps\nDéconnexion\nBonjour Hamza\nLundi 21 décembre\nTout est envoyé\nMaintenant\nSur site depuis 09:12\nUsine Atlas Plast\nMohammedia · pose, jour 2 sur 4\nCheck-list du jour\n6 / 11\nItinéraire\nÀ faire sur ce chantier\nPhotos du jour\n6\nprises\nCheck-list\n5\npoints restants\nNuméros de série\n97\nsur 222\nEnsuite\nDemain mardi 22 · Usine Atlas Plast, jour 3 sur 4\nÀ charger demain matin\n216 panneaux mono 550W, 6 onduleurs réseau 10kW et 5 autres\nVoir la liste\nIl me manque du matériel\nSuivi interrompu — autorisez la géolocalisation\nPourquoi ?\nCarte et liste du jour\nContinuer le chantier\nMa journée\nMes chantiers\nPlus",
+   "api_tournee": "200 {\"date\":\"2026-12-22\",\"stops\":[{\"id\":5,\"gps_tracking_required\":false,\"gps_consentement\":\"actif\",\"gps_suivi_interrompu_depuis_min\":null,\"type_intervention_display\":\"Pose\",\"statut_display\":\"Prête\",\"statut_ordre\":1,\"technicien_nom\":\"rev_technicien\",\"equipe_noms\":[\"rev_hamza2\",\"rev_hamza3\",\"rev_technicien\"],\"camionnette_nom\":null,\"installation_reference\":\"CHT-202612-0006\",\"client_nom\":\"Usine Atlas Plast\",\"devis_reference\":\"DEV-L5-05\",\"site_ville\":\"Mohammedia\",\"gps_lat\":null,\"gps_lng\":null,\"contact_site_nom\":null,\"contact_site_telephone\":null,\"acces_instructions\":null,\"horaires_acces\":null,\"distance_site_km\":null,\"preparation_completion\":0,\"preparation_confirmee\":false,\"photos_obligatoires_manquantes\":6,\"crew_time\":{\"depart_depot_le\":null,\"arrivee_site_le\":null,\"retour_depot_le\":null,\"duree_sur_site_min\":null,\"trajet_aller_min\":null},\"reserves_ouvertes\":0,\"series_manquantes\":null,\"lock_version\":3,\"type_intervention\":\"pose\",\"statut\":\"prete\",\"priorite\":\"normale\",\"date_prevue\":\"2026-12-22\",\"date_realisee\":null,\"compte_rendu\":null,\"depart_depot_le\":null,\"arrivee_site_le\":null,\"arrivee_gps_lat\":null,\"arrivee_gps_lng\":null,\"retour_depot_le\":null,\"depart_gps_lat\":null,\"depart_gps_lng\":null,\"signature_client\":null,\"signataire_nom\":null,\"signe_le\":null,\"rdv_confirme\":false,\"rdv_confirme_le\":null,\"rdv_reschedule_count\":0,\"rappel_j1_traite_le\":null,\"fenetre_debut\":null,\"fenetre_fin\":null,\"arrivee_dans_fenetre\":null,\"cloturee_notifiee_le\":null,\"meteo_risque\":null,\"meteo_verifie_le\":null,\"annulee\":false,\"motif_annulation\":null,\"facture_id\":null,\"devis_upsell_id\":null,\"date_creation\":\"2026-12-21T22:23:43.023741Z\",\"company\":7480,\"installation\":73,\"ticket\":null,\"technicien\":6166,\"equipe_ref\":1,\"camionnette\":null,\"created_by\":null,\"equipe\":[6169,6170,6166],\"itineraire_url\":null,\"site_lat\":null,\"site_lng\":null,\"jour_chantier\":{\"n\":3,\"total\":4},\"photos_demandees\":{\"faits\":0,\"total\":6},\"checklist\":{\"faits\":6,\"total\":11},\"series\":{\"jour\":0,\"faits\":97,\"total\":222},\"bilan_du_jour\":{\"panneaux_poses\":null,\"photos\":0,\"checklist\":{\"faits\":6,\"total\":11},\"checklist_jour\":{\"faits\":0,\"total\":11},\"series_jour\":0,\"series_total\":97,\"duree_sur_site_min\":null}}],\"demain\":{\"date\":\"2026-12-23\",\"installation\":73,\"installation_reference\":\"CHT-202612-0006\",\"client_nom\":\"Usine Atlas Plast\",\"jour_chantier\":{\"n\":4,\"total\":4},\"heure_depart_depot\":null,\"a_charger\":null}}"
+  },
+  "erreurs_script": [
+   "plus tard: TimeoutError: locator.click: Timeout 2500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Plus tard' })\u001b[22m\n",
+   "check-list: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /Check-list/i }).first()\u001b[22m\n",
+   "photos du jour: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /Photos du jour|Photos/i }).first()\u001b[22m\n",
+   "serie: TimeoutError: locator.fill: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[placeholder*=érie], input[aria-label*=érie]').first()\u001b[22m\n",
+   "il me manque: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /Il me manque/i }).first()\u001b[22m\n"
+  ]
+ },
+ "p4b.json": {
+  "requetes_en_echec": [],
+  "console": [],
+  "pageerror": [],
+  "dialogs": [],
+  "etapes": [
+   {
+    "etape": "checklist",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p4b_checklist.png"
+   },
+   {
+    "etape": "photos",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p4b_photos.png"
+   },
+   {
+    "etape": "series",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p4b_series.png"
+   },
+   {
+    "etape": "manque",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p4b_manque.png"
+   }
+  ],
+  "mesures": {
+   "checklist": {
+    "url": "http://127.0.0.1:5261/ma-journee",
+    "dialogs": 1,
+    "texte": "Check-list\nCochez chaque point fait : c'est gardé sur le téléphone, même sans réseau.\n55%\nRepérage du toit\npar rev_technicien le 21/12/2026\nPose des rails\npar rev_technicien le 21/12/2026\nPose des crochets\npar rev_technicien le 21/12/2026\nPose des panneaux\npar rev_technicien le 21/12/2026\nCâblage DC\npar rev_technicien le 21/12/2026\nMise à la terre\npar rev_technicien le 21/12/2026\nCoffret DC\nOnduleur\nCâblage AC\nTests de mise en tension\nNettoyage du site"
+   },
+   "photos": {
+    "url": "http://127.0.0.1:5261/ma-journee",
+    "dialogs": 1,
+    "texte": "Photos du jour\nLes photos du chantier : touchez un emplacement pour prendre la photo.\nVoir aussi les photos du chantier\nPhotos obligatoires manquantes\nToiture avant pose\nTableau électrique (avant)\nToiture après pose\nOnduleur installé et raccordé\nTableau électrique (après)\nVue d'ensemble de l'installation\nRequises avant de passer l'intervention à « Terminée ».\nAvant\nToiture avant pose\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nEmplacement onduleur (avant)\nPhoto\nRafale\nCaméra\nAucune photo.\nTableau électrique (avant)\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nPendant\nStructure de fixation posée\nPhoto\nRafale\nCaméra\nAucune photo.\nPose des panneaux\nPhoto\nRafale\nCaméra\nAucune photo.\nCâblage DC/AC\nPhoto\nRafale\nCaméra\nAucune photo.\nAprès\nToiture après pose\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nOnduleur installé et raccordé\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nTableau électrique (après)\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nCompteur / point de comptage\nPhoto\nRafale\nCaméra\nAucune photo.\nVue d'ensemble de l'installation\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo."
+   },
+   "series": {
+    "url": "http://127.0.0.1:5261/ma-journee",
+    "dialogs": 1,
+    "texte": "Numéros de série\nScannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau.\nN° de série : 97/222 relevés\nPanneau mono 550W 96/216\nOnduleur réseau 10kW 1/6\nChoisissez le composant, scannez ou saisissez son numéro de série et photographiez la plaque. Le numéro peut rester vide — il ne bloque jamais la suite.\nChoisir le composant…\nPanneau mono 550W (96/216)\nOnduleur réseau 10kW (1/6)\nAutre composant\nScanner\nCaractéristiques\nPhoto de la plaque\nChoisir une photo\nAucune photo choisie\nAjouter le relevé\nPanneau 550 W\nSN-ATLAS-0001\nPanneau 550 W\nSN-ATLAS-0002\nPanneau 550 W\nSN-ATLAS-0003\nPanneau 550 W\nSN-ATLAS-0004\nPanneau 550 W\nSN-ATLAS-0005\nPanneau 550 W\nSN-ATLAS-0006\nPanneau 550 W\nSN-ATLAS-0007\nPanneau 550 W\nSN-ATLAS-0008\nPanneau 550 W\nSN-ATLAS-0009\nPanneau 550 W\nSN-ATLAS-0010\nPanneau 550 W\nSN-ATLAS-0011\nPanneau 550 W\nSN-ATLAS-0012\nPanneau 550 W\nSN-ATLAS-0013\nPanneau 550 W\nSN-ATLAS-0014\nPanneau 550 W\nSN-ATLAS-0015\nPanneau 550 W\nSN-ATLAS-0016\nPanneau 550 W\nSN-ATLAS-0017\nPanneau 550 W\nSN-ATLAS-0018\nPanneau 550 W\nSN-ATLAS-0019\nPanneau 550 W\nSN-ATLAS-0020\nPanneau 550 W\nSN-ATLAS-0021\nPanneau 550 W\nSN-ATLAS-0022\nPanneau 550 W\nSN-ATLAS-0023\nPanneau 550 W\nSN-ATLAS-0024\nPanneau 550 W\nSN-ATLAS-0025\nPanneau 550 W\nSN-ATLAS-0026\nPanneau 550 W\nSN-ATLAS-0027\nPanneau 550 W\nSN-ATLAS-0028\nPanneau 550 W\nSN-ATLAS-0029\nPanneau 550 W\nSN-ATLAS-0030\nPanneau 550 W\nSN-ATLAS-0031\nPanneau 550 W\nSN-ATLAS-0032\nPanneau 550 W\nSN-ATLAS-0033\nPanneau 550 W\nSN-ATLAS-0034\nPanneau 550 W\nSN-ATLAS-0"
+   },
+   "manque": {
+    "url": "http://127.0.0.1:5261/ma-journee",
+    "dialogs": 1,
+    "texte": "Il me manque du matériel\nVotre responsable reçoit la demande. Le chantier et l’intervention sont déjà renseignés.\nChantier\nUsine Atlas Plast · CHT-202612-0006\nIntervention\nPose du lundi 21 décembre\nChoisir dans le matériel du chantier\n— Choisir —\nPanneau mono 550W\nOnduleur réseau 10kW\nKit fixation toiture\nCrochets de toit inox\nStructures acier\nTableau De Protection AC/DC\nInstallation et mise en service\nDésignation\nQuantité\nNote\nAnnuler\nEnvoyer la demande"
+   },
+   "fin_largeurs": {
+    "doc_sw": 390,
+    "doc_cw": 390,
+    "inner": 390,
+    "body": 390,
+    "bands": [
+     "DIV.chantiers-v2 ch-coque w=354 x=0",
+     "DIV.ch-coque__ecran w=354 x=0",
+     "DIV.chantiers-v2 ch-fin w=354 x=0"
+    ]
+   }
+  }
+ }
+}

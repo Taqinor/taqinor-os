@@ -125,6 +125,8 @@ retiré plus un hook ajouté.
 | `cal-panneaux-part-non-lue` | étape Panneaux : sous une carte de taille, la part de la consommation en cours de lecture ou non lue, avec « réessayer ». |
 | `cal-devis-variante-manquante` | devis variante manquant. |
 | `cal-devis-surfaces` | étape Documents : surfaces chiffrées par le devis repliées sur une ligne qui se déplie (`<details>`, BoutonDevis `compact`). |
+| `cal-ecart` | un élément qui diffère entre le devis en brouillon et le calepinage (gabarit `cal-ecart-<élément>`, ACAL2178). |
+| `cal-ecarts-devis` | carte « Quel matériel garder ? » : les différences entre le devis en brouillon et le calepinage, avec « Garder le devis » / « Mettre à jour le devis » (ACAL2178). |
 | `cal-devis-reviser-lecture-seule` | devis « Réviser (nouvelle version) » depuis la lecture seule (ACAL93, T4-X7-016). |
 | `cal-devis-reviser-refus` | devis : la révision refusée ou échouée, dite sous le bouton (motif du serveur, lien vers la version plus récente ; T4-X7-016). |
 | `cal-devis-retouches` | devis retouches non enregistrées / lignes ajoutées (ACAL94/95). |
@@ -579,6 +581,7 @@ retiré plus un hook ajouté.
 | `cal-releve-chaine--retirer` | relevé chaîne retirer. |
 | `cal-releve-champ-notes` | relevé champ notes. |
 | `cal-releve-historique` | relevé : historique des relevés (liste, ligne par relevé). |
+| `cal-releve-obstacles` | relevé : obstacles relevés par le technicien (liste avec cotes, « à dessiner sur le toit »). |
 | `cal-releve-nouveau` | relevé : démarrer un nouveau relevé. |
 | `cal-releve-photo` | relevé : une photo rattachée (ligne). |
 | `cal-releve-photos` | relevé : photos rattachées au relevé. |
@@ -813,6 +816,7 @@ retiré plus un hook ajouté.
 | `cal-pompage-panel` | pompage panneau. |
 | `cal-pompage-point` | pompage point. |
 | `cal-pompage-pompe` | pompage pompe. |
+| `cal-pompage-pompe-devis` | pompage : la pompe nommée du devis agricole. |
 | `cal-pompage-refus` | pompage refus serveur. |
 | `cal-pompage-aide-calcul` | pompage ligne sous le bouton : le calcul enregistre les saisies dans le calepinage. |
 | `cal-pompage-enregistrement` | pompage après calcul : ce qui a été enregistré dans le calepinage, ou pourquoi rien ne l'a été. |
@@ -984,6 +988,8 @@ retiré plus un hook ajouté.
 | `cal-conception-auto-message` | atelier : message d’état de la conception automatique. |
 | `cal-conception-rapide` | atelier : bandeau « Conception rapide — à vérifier sur place » d’un calepinage `rapide` (ACAL1007). |
 | `cal-conception-rapide-verifier` | atelier : bouton « J’ai vérifié le toit » (l’enregistrement existant). |
+| `cal-releve-differe` | atelier : le relevé de terrain n’a pas les cotes du toit dessiné (P89-1). |
+| `cal-releve-differe-voir` | atelier : bouton « Voir le relevé » (ouvre le panneau « Relevé terrain »). |
 
 ## RailGuide — complément L5 (`commun/RailGuide.jsx`)
 
@@ -1069,8 +1075,12 @@ retiré plus un hook ajouté.
 | `cal-panneaux-module` | étape Panneaux : carte du modèle de panneau. |
 | `cal-pan-par-defaut` | étape Panneaux : pastille « Par défaut » du panneau par défaut de la société dans la liste des modèles (D-ACAL-169). |
 | `cal-panneaux-option-facture` | étape Panneaux : option « Couvrir la facture ». |
-| `cal-panneaux-prix-manquant` | étape Panneaux : « Chiffrage indisponible : un prix manque… » dans la carte « Couvrir la facture » (refus_code `prix_a_renseigner`, lot 69). |
-| `cal-panneaux-prix-manquant-plus` | étape Panneaux : « Voir le détail » de la phrase servie du prix manquant (lot 69). |
+| `cal-panneaux-prix-manquant` | étape Panneaux : « Chiffrage indisponible : N prix de prestations C&I à renseigner » dans la carte « Couvrir la facture » (refus_code `prix_a_renseigner`, lots 69 et 73). |
+| `cal-panneaux-prix-manquant-plus` | étape Panneaux : la liste repliée des postes sans prix et le lien vers le réglage (ou « à régler par un administrateur »). |
+| `cal-puce-prix-manquant` | étape Panneaux, bande de la carte : le même dire sous « De la consommation » déplié (lot 73). |
+| `cal-conception-prix-manquant` | étape Résultats : le même dire dans le refus de la conception (lot 73). |
+| `cal-correction-fiche` | étape Panneaux et Résultats : « (à corriger : …) Ouvrir la fiche du lead » d'un refus qui nomme un champ (lot 73). |
+| `cal-echec-heure` | étape Résultats et Production : « Échec du <date heure>. » sous le motif d'une simulation échouée (lot 73). |
 | `cal-panneaux-actualiser-conception` | étape Panneaux : « Actualiser » pendant le premier calcul de la conception du lead (relecture E5 B1). |
 | `cal-panneaux-option-max` | étape Panneaux : option « Le plus de panneaux ». |
 | `cal-panneaux-retirer-un` | étape Panneaux : « Retirer un panneau » en Guidé, grisé avec sa raison (T4-X7-012). |
@@ -1146,6 +1156,7 @@ retiré plus un hook ajouté.
 | `cal-doc-reessayer` | étape Documents : relancer la lecture de la liste des documents quand elle est lente ou en échec. |
 | `cal-docs-attente` | étape Documents : documents en cours de lecture. |
 | `cal-docs-attente-relancer` | étape Documents : « Relancer » de la carte dont la préparation dure plus d’une minute et demie (« La préparation dure plus longtemps que prévu »). |
+| `cal-docs-relancer` | étape Documents : lien « Relancer dans Résultats » d’une carte dont la simulation est à relancer (suffixe = clé). |
 | `cal-docs-vide` | étape Documents : aucun document servi. |
 | `cal-docs-info-devis` | étape Documents : bandeau d’information sur le devis. |
 | `cal-docs-avis` | étape Documents : l’avis servi sur une carte (suffixe = clé du document). |
@@ -1218,6 +1229,7 @@ retiré plus un hook ajouté.
 | `cal-elec-en-recalcul` | étape Électrique : bandeau « Raccordement en cours de calcul », tant que la conception du lead est recalculée après un enregistrement (`resultat/` › `conception.en_recalcul`) ; les chaînes et l’onduleur de l’ancienne version ne sont pas montrés, l’écran relit seul (plafond 90 s, puis « Relire »). |
 | `cal-elec-section-masquee` | étape Électrique : avis « La pose a changé depuis le raccordement » quand le lien d’un refus (« Régler ») mène à une section masquée ; il porte le bouton qui enregistre la pose et refait le raccordement |
 | `cal-periode-meteo` | bandeau de provenance de la production : phrase servie quand le fichier météo couvre moins de douze mois (mois manquants, geste à faire). |
+| `cal-note-interne` | onglet Production : note de l'équipe servie (`note_interne`) quand un devis envoyé ou accepté garde un résultat sans donnée de chaleur ; absente sinon |
 | `cal-periode-meteo-resultat` | résultat de production : carte portant cette même phrase servie à la place du résultat incomplet (le serveur ne publie alors aucune production annuelle). |
 | `cal-sur-non-raccordes` | carte « Ce qui est déjà sûr » (`CeQuiEstSur`), montée par le résultat incomplet ET par le résultat avant simulation (`ResultatAvantSimulation.jsx`) : phrase « N panneaux posés ne sont raccordés à aucune chaîne ». N est compté par l’écran dans la table servie `electrique.affectation` (lignes sans chaîne, `ResultatIncomplet.jsx::panneauxHorsChaine`, même garde que son jumeau serveur `chaines.py::bloc_electrique`) ; rien sans table servie, rien quand tout ou rien n’est raccordé. |
 | `cal-devis-a-jour-haut` | R41-8, devis lié à jour — bandeau : état « Devis à jour · réf. » à la place du bouton de devis. |

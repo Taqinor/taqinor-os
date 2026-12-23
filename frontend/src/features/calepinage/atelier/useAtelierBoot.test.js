@@ -882,6 +882,14 @@ describe('demanderPlanSurfaceDepuis — contour tracé tourné selon l’azimut 
       expect(demande.surfaces[0].azimut_deg).toBe(az)
     })
 
+  it('dix modules par table : côte à côte au sol, dans la pente pour une ombrière', async () => {
+    const sol = await demandePour({ ...CHAMP, modulesParTable: 10 })
+    expect(sol.kits[0]).toMatchObject({ modules_par_table: 1, modules_par_rang: 10 })
+    const ombriere = await demandePour({ ...CHAMP, kind: 'ombriere', modulesParTable: 2 })
+    expect(ombriere.kits[0].modules_par_table).toBe(2)
+    expect(ombriere.kits[0]).not.toHaveProperty('modules_par_rang')
+  })
+
   it('plein sud (180°) : le contour tracé part tel quel', async () => {
     const demande = await demandePour({ ...CHAMP, rowAzimuthDeg: 180 })
     expect(demande.contour).toEqual(CHAMP.contourM)
@@ -945,5 +953,32 @@ describe('L66R-G1-02 — la teinte des chaînes au démarrage de l’atelier', (
   it('conception en recalcul : aucune teinte tirée de chaînes qui vont changer seules', async () => {
     const enRecalcul = { ...servi, conception: { ...(servi.conception ?? {}), en_recalcul: true } }
     expect(await pousser(enRecalcul)).toHaveBeenCalledWith(null, 'chaine')
+  })
+})
+
+describe('ACAL2155 — raisonDeRelance : la cause servie de la simulation qui repart', () => {
+  it('nomme le motif servi quand la simulation est périmée ; sans motif ou à jour : rien (phrase générale)', async () => {
+    const { raisonDeRelance } = await import('./simulationFraiche')
+    expect(raisonDeRelance({ simulation_perimee: true, motif: 'le matériel a changé depuis le dernier calcul' }))
+      .toBe('La simulation est repartie d’elle-même : le matériel a changé depuis le dernier calcul.')
+    expect(raisonDeRelance({ simulation_perimee: true, motif: '' })).toBeNull()
+    expect(raisonDeRelance({ simulation_perimee: false, motif: 'le matériel a changé' })).toBeNull()
+    expect(raisonDeRelance(null)).toBeNull()
+    expect(raisonDeRelance({ simulation_perimee: true, motif: 'Simulation périmée : le matériel a changé.' }))
+      .toBe('La simulation est repartie d’elle-même : le matériel a changé.')
+  })
+})
+
+describe('ACAL2155 — cartesGuide : la péremption de la simulation, lue sur le même signal que Résultats', () => {
+  it('simulation en cours ⇒ « en_cours » ; conception du lead en recalcul seule ⇒ dite comme telle ; sinon « a_relancer » ; le plan de pose reste prêt', async () => {
+    const { cartesGuide } = await import('../documents/cartesGuide')
+    const motif = 'Note de calcul : simulation périmée : le matériel a changé depuis le calcul du 22/12/2026.'
+    const servi = [{ code: 'plan_pose_pdf', disponible: true, format: 'pdf' }, { code: 'note_calcul_pdf', disponible: false, motif_indisponible: motif, format: 'pdf' }, { code: 'dxf', disponible: true, format: 'dxf' }]
+    const docs = [{ code: 'plan_cablage', disponible: true }, { code: 'rapport_etude', disponible: false, manque: [{ libelle: 'Simulation à jour de la conception enregistrée' }] }]
+    const par = (cause, simulationEnCours = false) => Object.fromEntries(cartesGuide(docs, servi, { chainesDansLeDxf: false, enRecalcul: false, causeSansChaine: cause, simulationEnCours }).map((c) => [c.cle, c]))
+    const recalcul = par('en_recalcul')
+    expect([recalcul.schema.mention, recalcul.dxf.mention]).toEqual(['Provisoire — conception en recalcul', 'Provisoire — conception en recalcul'])
+    expect([recalcul.note_calcul.simulation, recalcul.rapport_etude.simulation]).toEqual(['conception_en_recalcul', 'conception_en_recalcul']); expect([par(null, true).note_calcul.simulation, par('en_recalcul', true).rapport_etude.simulation]).toEqual(['en_cours', 'en_cours'])
+    expect([recalcul.plan_pose.mention, recalcul.plan_pose.simulation]).toEqual([undefined, undefined]); expect(par('sans_affectation').note_calcul.simulation).toBe('a_relancer')
   })
 })

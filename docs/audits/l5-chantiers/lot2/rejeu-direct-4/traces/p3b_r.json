@@ -1,0 +1,375 @@
+{
+ "api68": {
+  "st": 200,
+  "ref": "CHT-202612-0001",
+  "statut": "signe",
+  "d": "2026-12-28",
+  "f": null,
+  "retard": {
+   "en_retard": true,
+   "jours": 1
+  },
+  "eq": {
+   "equipe_nom": null,
+   "date_debut": "2026-12-21",
+   "date_fin": "2026-12-21"
+  }
+ },
+ "api71": {
+  "st": 200,
+  "ref": "CHT-202612-0004",
+  "statut": "planifie",
+  "d": "2026-12-21",
+  "f": null,
+  "retard": {
+   "en_retard": true,
+   "jours": 1
+  },
+  "eq": {
+   "equipe_nom": null,
+   "date_debut": "2026-12-21",
+   "date_fin": null
+  }
+ },
+ "api72": {
+  "st": 200,
+  "ref": "CHT-202612-0005",
+  "statut": "en_cours",
+  "d": "2026-12-16",
+  "f": "2026-12-19",
+  "retard": {
+   "en_retard": false,
+   "jours": null
+  },
+  "eq": {
+   "equipe_nom": "Équipe Karim",
+   "date_debut": "2026-12-24",
+   "date_fin": "2026-12-25"
+  }
+ },
+ "api73": {
+  "st": 200,
+  "ref": "CHT-202612-0006",
+  "statut": "en_cours",
+  "d": "2026-12-20",
+  "f": "2026-12-23",
+  "retard": {
+   "en_retard": false,
+   "jours": null
+  },
+  "eq": {
+   "equipe_nom": "Équipe Hamza",
+   "date_debut": "2026-12-22",
+   "date_fin": "2026-12-23"
+  }
+ },
+ "report_retard": "200 {\"total\":2,\"items\":[{\"installation_id\":68,\"reference\":\"CHT-202612-0001\",\"client\":\"Tazi\",\"date_pose_prevue\":\"2026-12-28\",\"jours_retard\":1},{\"installation_id\":71,\"reference\":\"CHT-202612-0004\",\"client\":\"Idrissi\",\"date_pose_prevue\":\"2026-12-21\",\"jours_retard\":1}]}",
+ "fiche72": "Chantier — CHT-202612-0005\nHôtel Al Kasbah — Marrakech\nCHT-202612-0005 · Industriel / Commercial · 64 panneaux · 37 kWc · 3 onduleurs\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nEn cours\nétape 4 sur 7 · pose le jeudi 24 décembre, Équipe Karim\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape faite\n21 déc.\nEn cours\n— étape en cours\nVous êtes ici\nInstallé\n— étape à venir\nprévu 25 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\n\nTerminer la pose\n\nÉcrire sur WhatsApp\nReplanifier la pose\nLe fil du chantier\nMatériel\n6 / 6\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nLun. 21\n22:23\nCamionnette au garage : reprise prévue mardi, client à prévenir.\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Planifié → En cours\npar demo_admin@taqinor.local\nLun. 21\n22:23\nDate de pose prévue : — → 21 déc. 2026\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Matériel commandé → Planifié\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Signé → Matériel commandé\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation INST-STD soldée par DEV-L5-04 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation TAB-ACDC soldée par DEV-L5-04 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation STR-AC soldée par DEV-L5-04 (64 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation FIX-KIT soldée par DEV-L5-04 (6 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation OND-10KR soldée par DEV-L5-04 (3 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation PAN-550M soldée par DEV-L5-04 (64 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nChantier créé\nChantier créé à l'acceptation du devis DEV-L5-04 par demo_admin\nLun. 7\nPaiement reçu : 93 000 DH\nVirement · FAC-202612-0004\nPrêt à poser ?\n4 sur 4\nAcompte reçu\n93 000 DH\nMatériel complet\n6 / 6\nDossier réseau (loi 82-21)\nNon concerné.\nDate et équipe\n24 déc. · Équipe Karim\nL'argent\nVendu\n310 000 DH\nEncaissé\n93 000 DH\nReste\n217 000 DH\n\nProchaine échéance : Livraison du matériel, à facturer.\n\nHôtel Al Kasbah\n\nRoute de Fès, Marrakech\n\nAppeler\nWhatsApp\nItinéraire\nTout le détail\nOuvrir tout le détail",
+ "replanBtn": 1,
+ "replanDialog": "Replanifier la pose · Hôtel Al Kasbah\n\nCHT-202612-0005 · l’acompte encaissé est exigé ; le statut du chantier ne change pas.\n\nDate de pose\nTechnicien\nGarder le technicien actuel\nYoussef · homonyme 1 sur 2\nYoussef · homonyme 2 sur 2\nDirecteur\nAnas\nMehdi\nKarim\nRachid\nIlyas\nResponsable\nSolo\nHamza\nOmar\n\nLe client n’est pas prévenu automatiquement : après l’enregistrement, un message WhatsApp prêt vous est proposé.\n\nAnnuler\nReplanifier la pose",
+ "selects": [
+  {
+   "label": "Technicien\nGarder le technicien actuel\nYoussef · homonyme 1 sur 2\nYoussef · homonyme 2 sur 2\nDirecteur\nAnas\nMehdi\nKarim\nRachid\nIlyas\nResponsable\nSolo\nHamza\nOmar",
+   "value": "",
+   "options": [
+    "Garder le technicien actuel",
+    "Youssef · homonyme 1 sur 2",
+    "Youssef · homonyme 2 sur 2",
+    "Directeur",
+    "Anas",
+    "Mehdi",
+    "Karim",
+    "Rachid",
+    "Ilyas",
+    "Responsable",
+    "Solo",
+    "Hamza",
+    "Omar"
+   ]
+  }
+ ],
+ "inputs": [
+  {
+   "type": "text",
+   "name": "",
+   "value": "",
+   "label": "Écrire une note sur ce chantier"
+  },
+  {
+   "type": "text",
+   "name": "",
+   "value": "CHT-202612-0005",
+   "label": "Référence"
+  },
+  {
+   "type": "text",
+   "name": "",
+   "value": "—",
+   "label": "Raccordement"
+  },
+  {
+   "type": "text",
+   "name": "",
+   "value": "Industriel / Commercial",
+   "label": "Type"
+  },
+  {
+   "type": "text",
+   "name": "",
+   "value": "Hôtel Al Kasbah",
+   "label": "Client"
+  },
+  {
+   "type": "text",
+   "name": "",
+   "value": "DEV-L5-04",
+   "label": "Devis"
+  },
+  {
+   "type": "text",
+   "name": "",
+   "value": "Karim Poseur",
+   "label": "Technicien"
+  },
+  {
+   "type": "text",
+   "name": "",
+   "value": "Route de Fès, Marrakech",
+   "label": "Adresse du site"
+  },
+  {
+   "type": "text",
+   "name": "",
+   "value": "Marrakech",
+   "label": "Ville"
+  },
+  {
+   "type": "date",
+   "name": "",
+   "value": "2026-12-24",
+   "label": "Pose prévue le"
+  },
+  {
+   "type": "date",
+   "name": "",
+   "value": "",
+   "label": "Pose réelle le"
+  },
+  {
+   "type": "number",
+   "name": "",
+   "value": "37.00",
+   "label": "Puissance installée (kWc)"
+  },
+  {
+   "type": "number",
+   "name": "",
+   "value": "",
+   "label": "Jours-homme estimés"
+  },
+  {
+   "type": "number",
+   "name": "",
+   "value": "",
+   "label": "Jours-homme réels"
+  },
+  {
+   "type": "text",
+   "name": "",
+   "value": "",
+   "label": "Contact sur site"
+  },
+  {
+   "type": "text",
+   "name": "",
+   "value": "",
+   "label": "Téléphone du contact"
+  },
+  {
+   "type": "text",
+   "name": "",
+   "value": "",
+   "label": "Horaires d'accès"
+  },
+  {
+   "type": "number",
+   "name": "",
+   "value": "",
+   "label": "Puissance souscrite (kVA)"
+  },
+  {
+   "type": "text",
+   "name": "",
+   "value": "",
+   "label": "Référence / N° de dossier"
+  },
+  {
+   "type": "text",
+   "name": "",
+   "value": "",
+   "label": "Opérateur / interlocuteur"
+  },
+  {
+   "type": "date",
+   "name": "",
+   "value": "",
+   "label": "Date de dépôt"
+  },
+  {
+   "type": "date",
+   "name": "",
+   "value": "",
+   "label": "Date d'approbation"
+  },
+  {
+   "type": "date",
+   "name": "",
+   "value": "2026-12-24",
+   "label": "Date de pose"
+  }
+ ],
+ "dialogHtmlHasDemo": {
+  "demo_tech": [],
+  "rev_": []
+ },
+ "techBox": {
+  "x": 485,
+  "y": 468.90625,
+  "width": 470,
+  "height": 44
+ },
+ "listeErr": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^Liste$/ }).first()\u001b[22m\n\u001b[2m    - locator resolved to <button type=\"button\" aria-pres",
+ "rowKasbah": [],
+ "rowUsine": [],
+ "rowTazi": [],
+ "filtreErr": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /En retard/ }).first()\u001b[22m\n\u001b[2m    - locator resolved to <button type=\"button\" class=\"",
+ "filtreRetardRows": [],
+ "filtreReqs": [
+  "/api/django/installations/chantiers/planning-semaine/"
+ ],
+ "planning": {
+  "heads": [
+   {
+    "t": "Lun. 21",
+    "x": 325.6640625
+   },
+   {
+    "t": "Mar. 22",
+    "x": 456.9921875
+   },
+   {
+    "t": "Mer. 23",
+    "x": 588.3203125
+   },
+   {
+    "t": "Jeu. 24",
+    "x": 719.65625
+   },
+   {
+    "t": "Ven. 25",
+    "x": 850.9921875
+   },
+   {
+    "t": "Sam. 26",
+    "x": 982.3203125
+   }
+  ],
+  "items": [
+   {
+    "t": "Usine Atlas Plast",
+    "x": 329,
+    "y": 228
+   },
+   {
+    "t": "Jour 2 sur 4",
+    "x": 329,
+    "y": 288
+   },
+   {
+    "t": "Usine Atlas Plast",
+    "x": 460,
+    "y": 228
+   },
+   {
+    "t": "Jour 3 sur 4",
+    "x": 460,
+    "y": 288
+   },
+   {
+    "t": "Usine Atlas Plast",
+    "x": 592,
+    "y": 228
+   },
+   {
+    "t": "Jour 4 sur 4",
+    "x": 592,
+    "y": 288
+   },
+   {
+    "t": "Riad Fassi",
+    "x": 592,
+    "y": 325
+   },
+   {
+    "t": "Riad Fassi",
+    "x": 723,
+    "y": 228
+   },
+   {
+    "t": "Youssef Bennani",
+    "x": 854,
+    "y": 228
+   },
+   {
+    "t": "Jour 1 sur 2",
+    "x": 854,
+    "y": 288
+   },
+   {
+    "t": "Youssef Bennani",
+    "x": 986,
+    "y": 228
+   },
+   {
+    "t": "Jour 2 sur 2",
+    "x": 986,
+    "y": 288
+   },
+   {
+    "t": "Hôtel Al Kasbah",
+    "x": 723,
+    "y": 458
+   },
+   {
+    "t": "Jour 3 sur 4",
+    "x": 723,
+    "y": 518
+   },
+   {
+    "t": "Hôtel Al Kasbah",
+    "x": 854,
+    "y": 458
+   },
+   {
+    "t": "Jour 4 sur 4",
+    "x": 854,
+    "y": 518
+   },
+   {
+    "t": "Omar Tazi",
+    "x": 329,
+    "y": 682
+   },
+   {
+    "t": "Villa Idrissi",
+    "x": 329,
+    "y": 906
+   },
+   {
+    "t": "Décaler Riad Fassi au jeudi 24 décembre avec Youssef Technicien : premier créneau libre trouvé.",
+    "x": 1254,
+    "y": 180
+   }
+  ]
+ }
+}

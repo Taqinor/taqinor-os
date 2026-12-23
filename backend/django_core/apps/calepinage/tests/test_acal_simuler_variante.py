@@ -19,9 +19,13 @@ Run :
     python manage.py test apps.calepinage.tests.test_acal_simuler_variante -v2
 """
 import copy
+from types import SimpleNamespace
 from unittest import mock
 
+from django.test import SimpleTestCase
+
 from apps.calepinage.models import Calepinage, CalepinageVariante
+from apps.calepinage.services.comparaison import mesures_de_conception
 from apps.calepinage.services.simulation import simuler_calepinage
 from apps.calepinage.services.variantes import (
     creer_variante, modifier_variante,
@@ -121,6 +125,23 @@ class SimulerVarianteTest(BaseApiCalepinage):
         self.assertIn('variante', reponse.data)
         soumettre.assert_not_called()
 
+    def test_echec_de_preparation_ou_de_file_repond_en_clair(self):
+        """Lot 69 — ni 500 ni page de passerelle : une phrase qui dit quoi
+        faire, que la préparation casse ou que la file soit injoignable."""
+        corps = {'variante_id': self.a.pk, 'forcer': True}
+        cible = 'apps.calepinage.views.simulation.construire_contexte'
+        with mock.patch(cible, side_effect=KeyError('zones')):
+            reponse, soumettre = self._poster(corps)
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertIn('la variante « A »', reponse.data['variante'][0])
+        soumettre.assert_not_called()
+        with patch_materiel(), mock.patch(
+                'core.jobs.submit', side_effect=ConnectionError('redis')):
+            reponse = self.api.post(f'{self.base}simuler/', corps,
+                                    format='json')
+        self.assertEqual(reponse.status_code, 503, reponse.data)
+        self.assertIn('Réessayez', reponse.data['detail'])
+
     def test_resultat_du_calepinage_intact(self):
         avant = copy.deepcopy(Calepinage.objects.get(
             pk=self.calepinage.pk).resultat)
@@ -139,13 +160,12 @@ class SimulerVarianteTest(BaseApiCalepinage):
         # Lot 2 critique #30 — SIMULÉE, la variante garde ses modules / kWc
         # (lus dans sa conception, les blocs de simulation n'en portent pas).
         self.assertEqual(lignes['A']['total_modules'], 14)
-        # Le document de A ne déclare AUCUNE fiche module : son kWc n'est
-        # pas supposé (mesures_du_document, jamais panelWatt) — la ligne
-        # rend exactement la lecture de la conception.
-        from apps.calepinage.services.mesures import mesures_du_document
-        self.a.refresh_from_db()
-        self.assertEqual(lignes['A']['kwc'],
-                         mesures_du_document(self.a.roof_layout)['kwc'])
+        # Lot 69 — le document de A ne déclare AUCUNE fiche module : son kWc
+        # est celui de la pose du moteur (module du calepinage), comme pour le
+        # calepinage principal — simulée ou non, jamais « — » ni panelWatt.
+        puissance = MATERIEL['module']['pmax_wc']
+        self.assertEqual(lignes['A']['kwc'], round(14 * puissance / 1000, 3))
+        self.assertEqual(lignes['B']['kwc'], round(10 * puissance / 1000, 3))
         self.assertFalse(lignes['B']['simulee'])
         self.assertEqual(lignes['B']['source_mesures'], 'conception')
         self.assertEqual(lignes['B']['total_modules'], 10)
@@ -187,3 +207,30 @@ class SimulerVarianteTest(BaseApiCalepinage):
         self.assertEqual(ailleurs.status_code, 404)
         self.assertEqual(ailleurs.data, absente.data)
         soumettre.assert_not_called()
+
+
+class KwcDuComparatifCommeLaListe(SimpleTestCase):
+    """Un seul calcul : 10 modules dessinés à 720 Wc, fiche corrigée à 710."""
+
+    def _layout(self):
+        layout = _layout(_zone(1, 10, 180.0))
+        layout['modules'] = [{'id': 'm720', 'pmaxWc': 720}]
+        layout['zones'][0]['geometry']['moduleId'] = 'm720'
+        return layout
+
+    def test_pose_rangee_prime_sur_la_puissance_recopiee(self):
+        ligne = SimpleNamespace(
+            roof_layout=self._layout(), calepinage=None,
+            resultat={'pose': {'total_modules': 10, 'kwc': 7.1}})
+        self.assertEqual(mesures_de_conception(ligne)['kwc'], 7.1)
+
+    def test_sans_pose_rangee_la_fiche_du_stock_fait_foi(self):
+        ligne = SimpleNamespace(
+            roof_layout=self._layout(), resultat=None,
+            calepinage=SimpleNamespace(pk=1))
+        base = 'apps.calepinage.services.'
+        with mock.patch(base + 'electrique.conception_du_calepinage',
+                        return_value=(None,)), \
+                mock.patch(base + 'chaines.bloc_pose',
+                           return_value={'total_modules': 10, 'kwc': 7.1}):
+            self.assertEqual(mesures_de_conception(ligne)['kwc'], 7.1)

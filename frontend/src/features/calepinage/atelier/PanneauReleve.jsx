@@ -7,7 +7,7 @@ import { useConfirmDialog } from '../../../ui/confirm'
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
 import { RAISON_LECTURE_SEULE, lireConflit } from '../conflitEcriture'
 import {
-  COTE_VIDE, CHAINE_VIDE, champsDuReleve, corpsDuReleve, validerAvantEnvoi,
+  COTE_VIDE, CHAINE_VIDE, TYPES_OBSTACLE, champsDuReleve, corpsDuReleve, validerAvantEnvoi,
 } from '../releve/corpsReleve'
 
 /* ============================================================================
@@ -267,12 +267,40 @@ function erreursDuRefus(err, repli) {
 const LIBELLES_CHAMPS = {
   releve_le: 'Relevé le', azimut_boussole_deg: 'Azimut boussole',
   precision_azimut_deg: 'Précision de l’azimut', notes: 'Notes de terrain',
-  chaines: 'Chaînes de cotes', photo_ids: 'Photos',
+  chaines: 'Chaînes de cotes', photo_ids: 'Photos', obstacles: 'Obstacles',
 }
 const libelleChamp = (cle) => {
   const chaine = /^chaines\[(\d+)\]$/.exec(cle)
   if (chaine) return `Chaîne ${Number(chaine[1]) + 1}`
+  const obstacle = /^obstacles\[(\d+)\]/.exec(cle)
+  if (obstacle) return `Obstacle ${Number(obstacle[1]) + 1}`
   return LIBELLES_CHAMPS[cle] || cle
+}
+
+/* Lot 69 — un obstacle relevé, dit avec ses cotes (virgule française) ; une cote non relevée n'est pas écrite. */
+const metres = (v) => `${String(v).replace('.', ',')} m`
+function phraseObstacle(o) {
+  const nom = TYPES_OBSTACLE.find(([cle]) => cle === o.type)?.[1] ?? 'Obstacle'
+  return [
+    `${nom} ${String(o.largeur_m).replace('.', ',')} × ${metres(o.longueur_m)}`,
+    o.hauteur_m != null && `hauteur ${metres(o.hauteur_m)}`,
+    o.distance_gauche_m != null && `à ${metres(o.distance_gauche_m)} du bord gauche`,
+    o.distance_bas_m != null && `à ${metres(o.distance_bas_m)} du bord bas`,
+  ].filter(Boolean).join(', ') + (o.note ? ` — ${o.note}` : '')
+}
+
+function ObstaclesReleves({ obstacles }) {
+  if (obstacles.length === 0) return null
+  return (
+    <div className="mt-4 border-t border-border pt-3" data-testid="cal-releve-obstacles">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        Obstacles relevés — à dessiner sur le toit
+      </p>
+      <ul className="mt-1 text-sm text-foreground">
+        {obstacles.map((o, i) => <li key={i}>{phraseObstacle(o)}</li>)}
+      </ul>
+    </div>
+  )
 }
 
 function ErreurChamp({ champ, erreurs }) {
@@ -525,7 +553,9 @@ function AppliquerAzimutAuPan({
 
 export default function PanneauReleve({
   calepinageId: idPropose, lectureSeule = false, documentVivant = null,
+  saisieReleveOuverte = false, // P89-3 — droit de RELEVER sans celui de modifier : le relevé se saisit, la conception non
 }) {
+  const saisieFermee = lectureSeule && !saisieReleveOuverte
   const { id: idUrl } = useParams()
   const calepinageId = idPropose ?? idUrl
   const { confirmDelete } = useConfirmDialog()
@@ -549,6 +579,7 @@ export default function PanneauReleve({
   const [historique, setHistorique] = useState([])
   const [photosSite, setPhotosSite] = useState([])
   const [photoIds, setPhotoIds] = useState([])
+  const [obstacles, setObstacles] = useState([]) // lot 69 — ceux du relevé affiché, tels que servis (lecture seule ici)
 
   useEffect(() => {
     if (!calepinageId) return undefined
@@ -570,6 +601,7 @@ export default function PanneauReleve({
           setPrecisionDeg(champs.precisionDeg)
           setChaines(champs.chaines)
           setPhotoIds(champs.photoIds)
+          setObstacles(courant.obstacles ?? [])
           setResultat({ releve: courant })
         }
       })
@@ -602,6 +634,8 @@ export default function PanneauReleve({
 
     const corps = corpsDuReleve({ releveLe, chaines, azimutDeg, precisionDeg, notes, photoIds })
     const corriger = mode === 'corriger' && releveAfficheId
+    // Lot 69 — corriger : la clé est absente, le serveur garde sa liste ; une NOUVELLE ligne reprend les obstacles affichés.
+    if (!corriger && obstacles.length > 0) corps.obstacles = obstacles
     // Création : la clé est tirée avant le premier envoi et gardée tant que le corps ne change pas (réponse perdue ⇒ même clé).
     const cle = corriger ? null : cleDuCorps(cleReleve, corps)
     setEnCours(true)
@@ -612,6 +646,7 @@ export default function PanneauReleve({
         if (!corriger) oublierCle(cleReleve) // relevé pris : le suivant aura sa propre clé
         const donnees = res?.data ?? null
         setResultat(donnees)
+        if (donnees?.releve) setObstacles(donnees.releve.obstacles ?? [])
         if (donnees?.releves) setHistorique(donnees.releves)
         else if (corriger && donnees?.releve) {
           setHistorique((h) => h.map((r) => (r.id === donnees.releve.id ? donnees.releve : r)))
@@ -643,6 +678,7 @@ export default function PanneauReleve({
         setReleveCourantId(donnees?.releve_courant_id ?? null)
         setReleveAfficheId(donnees?.releve_courant_id ?? null)
         setResultat(null)
+        setObstacles((donnees?.releves ?? []).find((r) => r.id === donnees.releve_courant_id)?.obstacles ?? [])
         setMessage('Relevé supprimé.')
       })
       .catch((err) => {
@@ -712,6 +748,7 @@ export default function PanneauReleve({
         />
       </label>
       <ErreurChamp champ="notes" erreurs={erreurs} />
+      <ObstaclesReleves obstacles={obstacles} />
 
       {chaines.map((chaine, index) => (
         <BlocChaine
@@ -750,7 +787,7 @@ export default function PanneauReleve({
         </fieldset>
       )}
 
-      {lectureSeule && ( /* ACON10 — aucun bouton d'écriture actif, la raison dite */
+      {saisieFermee && ( /* ACON10 — aucun bouton d'écriture actif, la raison dite */
         <p className="mt-4 text-xs text-muted-foreground" data-testid="cal-releve-lecture-seule">
           {RAISON_LECTURE_SEULE}
         </p>
@@ -759,7 +796,7 @@ export default function PanneauReleve({
         <button
           type="button"
           onClick={() => enregistrer(releveAfficheId ? 'corriger' : 'creer')}
-          disabled={enCours || lectureSeule}
+          disabled={enCours || saisieFermee}
           data-testid="cal-releve-envoyer"
           className="block rounded bg-brass-500/20 px-4 py-2 text-sm font-semibold text-primary-text"
         >
@@ -772,7 +809,7 @@ export default function PanneauReleve({
             <button
               type="button"
               onClick={() => enregistrer('creer')}
-              disabled={enCours || lectureSeule}
+              disabled={enCours || saisieFermee}
               data-testid="cal-releve-nouveau"
               className="block rounded border border-border px-4 py-2 text-sm text-muted-foreground"
             >

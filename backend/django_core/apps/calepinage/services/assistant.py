@@ -790,7 +790,7 @@ def _simulation_stockee(calepinage):
         materiel = {**materiel, 'fiches_modules': fiches}
     aujourdhui = empreinte_simulation(calepinage, document=document, donnees=donnees,
                                       materiel=materiel, reglages=parametres_societe(calepinage))
-    if deposee != aujourdhui or motif_resultat_a_relancer(stocke, document):
+    if deposee != aujourdhui or motif_resultat_a_relancer(stocke, document, lie=calepinage):
         # Lot 22 (reprise R69) — la même porte que la lecture servie.
         return {'simule': False, 'simulation_perimee': True}
     production = stocke.get('production')

@@ -81,6 +81,17 @@ def _pdf_dune_page(texte=''):
 # ── Le corps de la section : module, onduleurs, batterie ────────────────────
 
 class HtmlDeSectionTest(unittest.TestCase):
+    def test_les_angles_des_pans_s_impriment_a_l_entier(self):
+        html = html_de_section(contexte({'pose': {'pans': [
+            {'pan': 'PAN-SE', 'modules': 8, 'kwc': 5.76,
+             'azimut_deg': 90.00002384928445, 'inclinaison_deg': 15.4},
+            {'pan': 'PAN-O', 'modules': 6, 'kwc': 4.32,
+             'azimut_deg': 270.0000238, 'inclinaison_deg': None},
+        ]}}))
+        self.assertIn('<td class="num">90</td><td class="num">15</td>', html)
+        self.assertIn('<td class="num">270</td><td class="num">—</td>', html)
+        self.assertNotIn('000023', html)
+
     def test_module_et_onduleurs_imprimes(self):
         resultat = {
             'pose': {'total_modules': 12, 'kwc': 8.64,

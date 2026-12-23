@@ -63,6 +63,7 @@ from core.electrique.schema_electrique import couleur_de_chaine
 
 from ..planche import PlancheRefusee
 from ..tensions_chaines import chaines_servies
+from ..numeros_chaines import numeros_affichage
 from ..chaines import COULEUR_NON_AFFECTE, PALETTE_CHAINES
 
 __all__ = [
@@ -207,13 +208,14 @@ def _plan_de_cablage(roof_layout, affectation):
     couleurs, legende = {}, []
     par_chaine = {}
     rangs = {}
+    affiches = numeros_affichage(lignes)  # D-ACAL-315
     for ligne in lignes:
         chaine = ligne.get('chaine')
         if chaine is None:
             continue
         if chaine not in couleurs:
             couleurs[chaine] = couleur_de_chaine(chaine)
-            entree = {'chaine': chaine, 'couleur': couleurs[chaine],
+            entree = {'chaine': chaine, 'chaine_affichee': affiches[chaine], 'couleur': couleurs[chaine],
                       'modules': 0, 'entrees': [], 'manuels': 0}
             par_chaine[chaine] = entree
             legende.append(entree)
@@ -237,6 +239,7 @@ def _plan_de_cablage(roof_layout, affectation):
         modules.append(dict(
             module,
             chaine=chaine,
+            chaine_affichee=affiches.get(chaine),
             onduleur=ligne.get('onduleur'),
             mppt=ligne.get('mppt'),
             rang=rangs.get(module['module']),
@@ -292,7 +295,7 @@ def _texte_tension(servie):
 
 
 def _lignes_de_chaine(entree, chaines=None):
-    titre = 'Chaîne %s — %s' % (entree['chaine'],
+    titre = 'Chaîne %s — %s' % (entree.get('chaine_affichee', entree['chaine']),
                                 _pluriel(entree['modules'], 'module'))
     lignes = [titre] + [_texte_entree(e) for e in entree['entrees']]
     if chaines is not None:

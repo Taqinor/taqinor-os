@@ -32,12 +32,12 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { X } from 'lucide-react'
 import api from '../../api/axios'
 import { store } from '../../store'
-import crmApi from '../../api/crmApi'
 // CAL37 — TROISIÈME mode du MÊME builder : un CALEPINAGE autonome (module
 // `apps/calepinage`), c'est-à-dire sans devis exigé. Voir le bloc de
 // commentaire de `bootCalepinage` plus bas.
 import calepinageApi from '../../api/calepinageApi'
 import { cleDuCorps, oublierCle } from '../../features/calepinage/cleIdempotence'
+import { RAISON_SANS_DROIT_MODIFIER } from '../../features/calepinage/conflitEcriture'
 // Lot 2 critique #27 — lecture du calepinage d'un devis (fiche devis) quand la
 // porte de résolution est refusée (403, droit de VOIR seulement).
 import ventesApi from '../../api/ventesApi'
@@ -65,7 +65,7 @@ import BandeauProvenanceProduction from '../../features/calepinage/production/Ba
 import { suivreSimulationDuServeur } from '../../features/calepinage/production/simulationAuto' // ACAL1987
 // CALX68 — brouillon LOCAL de l'atelier (mode calepinage) : minuterie/repli +
 // bandeau de reprise. Logique pure, voir l'en-tête de ce module.
-import { construireCle, creerGestionnaireBrouillon, effacerBrouillon, estPanneReseau, memoriserReprise } from '../../features/calepinage/brouillon'
+import { creerGestionnaireBrouillon, estPanneReseau } from '../../features/calepinage/brouillon'
 import { messageRefus } from '../../features/calepinage/commun/refusServeur' // ACAL2167 (b) — le motif nommé du 400
 import { ECRITURE_LENTE, MESSAGE_ENREGISTREMENT_EXPIRE, ecrireOuRelire, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
 import { creerStockageMiroir, libelleBrouillonPropose, nomCompletUtilisateur, sansVue, empreinteSansVue, suivreGestes } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
@@ -81,6 +81,7 @@ import { etatSimulation } from '../../features/calepinage/production/chiffresSer
 import { partDeLaConsommation } from '../../features/calepinage/client/vueClient.helpers' // lot 69 — une règle d'ordre de la part
 import { memeTaille, tailleDifferente } from '@roofpro/tailleConception'
 import BandeauConceptionRapide from '../../features/calepinage/atelier/BandeauConceptionRapide' // ACAL1007
+import BandeauReleveToit from '../../features/calepinage/atelier/BandeauReleveToit' // P89-1
 import { useDirtyGuard, confirmLeaveIfDirty } from '../../ui/useDirtyGuard'
 import { reviserEtOuvrir } from '../../features/ventes/reviserDevis'
 import AnnonceVersion2 from '../../features/calepinage/AnnonceVersion2'
@@ -93,13 +94,12 @@ import { estRefusFranchissable } from '../../lib/passeOutre'
 // la carte du calepinage 3D (voir ToitClientOverlay.jsx pour le pourquoi).
 import { contourExploitable } from '../../features/crm/workspace/traceToit'
 import { documentPorteUnePose } from '@roofpro/documentPose' // Lot 66 — même règle que l’outil
-// VT13 — la photo réelle du toit calée en visite terrain (porte VT12).
-import { normaliserTextureToit } from '../../features/crm/workspace/photoToit'
+import { useConsultationPan, useReprisesBrouillon, usePhotoToit } from '../../features/calepinage/atelier/useAtelierAnnexes.js'
 // CALX129 — bascule plein écran RÉVERSIBLE du conteneur de la scène 3D, MÊME
 // mécanique que celle de `Vue2DPlan.jsx` (CAL104) — voir l'en-tête du module.
 import {
   dataUrlToBlob, repereDuLead, contourUtilisableDuLead, httpMessage,
-  stockageBrouillonLocal, stockageSessionLocal,
+  stockageBrouillonLocal,
   messageRefusRepere, libelleEcartRepere, libelleCibleEstimee, phraseToitureLead,
   cibleActiveDuContexte, phraseSiteNonLocalise, estAtelierPompage, avertissementsDuContexte,
   abonnerIssuesDevis, motifDuCadreTailleAffiche, MOTIF_TAILLE_FACTURE_ABSENTE,
@@ -113,6 +113,8 @@ import { useAtelierVues } from '../../features/calepinage/atelier/useAtelierVues
 import { useAtelierBoot, pousserAffectationAtelier, MESSAGE_ACCES_REFUSE } from '../../features/calepinage/atelier/useAtelierBoot.js'
 import '../../styles/roofbuilder.css'
 const MESSAGE_INTROUVABLE = 'Calepinage introuvable.' // = le texte posé par useAtelierBoot sur un 404
+// P89-4 — le serveur ne dit pas si le dossier existe : l'écran nomme les DEUX causes, sans rien révéler.
+const PHRASE_INTROUVABLE = 'Ce calepinage n’existe pas, ou vous n’y avez pas accès (les techniciens voient les calepinages de leurs visites).'
 // T4-U4-027 — l'écriture du document : l'écran dit lui-même chaque refus (bannière 409, message sous la barre) — pas de toast.
 const HASH_SCENE_VIDE = 'scene-vide' // Lot 11 — la référence « modifié ? » d'un toit neuf (aucun layout au premier geste)
 /* ACAL1661 — tourner ou incliner la carte / la 3D n'est pas une modification. Seuls les gestes qui NE PEUVENT QUE régler la vue :
@@ -368,7 +370,6 @@ function AtelierToiture({
   // texture_calage}, les trois clés nulles quand il n'y a rien à montrer.
   // Elle se drape en calque de fond du contour (ToitClientOverlay) ; la
   // bascule « Photo réelle » la masque quand elle gêne la lecture du tracé.
-  const [photoToitCharge, setPhotoToitCharge] = useState(null)
   const [photoToitVisible, setPhotoToitVisible] = useState(true)
 
   const {
@@ -438,6 +439,7 @@ function AtelierToiture({
     gestesRef.current = suivi
     return () => { suivi.arreter(); gestesRef.current = null }
   }, [builderReady, sceneHydratee, hacherScene])
+  useConsultationPan({ builderReady, sceneHydratee, hacherScene, sceneEstModifiee, gestionnaireBrouillonRef, hashSceneReferenceRef })
   useEffect(() => { // ACAL1347 — la garde du relevé vit avec la scène hydratée
     if (!builderReady || !sceneHydratee) return undefined
     const garde = creerGardeReleve(document, window)
@@ -455,49 +457,10 @@ function AtelierToiture({
     setRepriseBrouillon(false)
   }
 
-  // CALX68 — décision du bandeau de reprise : « Reprendre » substitue le
-  // layout du brouillon AVANT le boot du constructeur (le seul moment où
-  // c'est possible — le builder n'expose aucune méthode de rechargement
-  // post-boot) ; « Ignorer » (T4-X8-010 : « Effacer ce brouillon ») boote avec
-  // le layout SERVEUR, sans y toucher — le document serveur reste intact dans
-  // les deux cas.
-  // ACAL84 — l'atelier a DÉJÀ booté sur la conception serveur (bandeau non
-  // bloquant) : « Reprendre » mémorise le brouillon pour le PROCHAIN boot
-  // (sessionStorage, consommé une fois par `useAtelierBoot`) puis recharge —
-  // le seul moyen d'hydrater le constructeur sur un autre document.
-  // « Effacer ce brouillon » ferme le bandeau ET efface ce brouillon (local et
-  // copie serveur) : la conception serveur est déjà à l'écran (T4-X8-010).
-  const reprendreBrouillon = () => {
-    const brouillon = brouillonPropose
-    if (!brouillon) return
-    const ok = memoriserReprise(stockageSessionLocal(),
-      { calepinageId, utilisateurId: utilisateurCourantId }, brouillon.layout)
-    if (!ok) {
-      setGenError('Reprise impossible : le stockage local de ce navigateur est indisponible.')
-      return
-    }
-    setBrouillonPropose(null)
-    window.location.reload()
-  }
-  // T4-B4-002 — catalogue illisible : « Réessayer » garde le tracé courant pour la reprise (même porte que
-  // « Reprendre le brouillon ») puis recharge l'atelier, qui relit le catalogue. Jamais un message mort.
-  const reessayerCatalogue = () => {
-    let layout = null
-    try { layout = builderApi.current?.serializeLayout?.() ?? null } catch { layout = null }
-    if (layout != null) {
-      memoriserReprise(stockageSessionLocal(), { calepinageId, utilisateurId: utilisateurCourantId }, layout)
-    }
-    window.location.reload()
-  }
-  const ignorerBrouillon = () => {
-    setBrouillonPropose(null)
-    // T4-X8-010 — « Effacer ce brouillon » efface CE brouillon pour de bon : la copie locale (sa clé, empreinte serveur de
-    // l'ouverture) — sinon le bandeau revenait à chaque ouverture — et, ACAL400, la copie SERVEUR. De nouveaux gestes
-    // écrivent un brouillon plus récent, qui relève le bandeau à l'ouverture suivante.
-    effacerBrouillon(stockageBrouillonLocal(),
-      construireCle({ calepinageId, utilisateurId: utilisateurCourantId, hashBase: hashBaseBrouillon }))
-    Promise.resolve(calepinageApi.calepinages.effacerBrouillon?.(calepinageId)).catch(() => {})
-  }
+  // CALX68 — les gestes du bandeau de reprise et du « Réessayer » du catalogue (useAtelierAnnexes).
+  const { reprendreBrouillon, reessayerCatalogue, ignorerBrouillon } = useReprisesBrouillon({
+    builderApi, brouillonPropose, setBrouillonPropose, setGenError, calepinageId, utilisateurCourantId, hashBaseBrouillon,
+  })
 
   // ACAL84 — en lecture seule, aucun brouillon n'est écrit : il n'y aurait
   // rien à reprendre (aucun enregistrement possible).
@@ -511,8 +474,10 @@ function AtelierToiture({
   // l'atelier reste alors ouvert, le refus marqué propose « Passer outre ».
   const gelFranchiParDirecteur = estCalepinage
     && contexte?.calepinage?.devis_lie?.conception_franchissable === true
+  // P89-3 — le DROIT d'enregistrer, servi par le serveur : sans lui l'atelier s'ouvre en lecture seule (jamais dessiner puis 403).
+  const sansDroitModifier = estCalepinage && contexte?.permissions?.peut_modifier === false
   const lectureSeuleContexte = (contexte != null && !contexte.modifiable && !gelFranchiParDirecteur)
-    || lectureSeuleImposee
+    || lectureSeuleImposee || sansDroitModifier
 
   // CALX68 — le planificateur d'écriture du brouillon : démarre une fois le
   // constructeur prêt (`builderReady`) et une empreinte de base connue
@@ -576,36 +541,7 @@ function AtelierToiture({
   // (`calepinage.lead` du contexte, nul quand il est né d'un client seul).
   const leadPourPhoto = estCalepinage ? (contexte?.calepinage?.lead ?? null)
     : (leadId || null)
-  // La texture est mémorisée AVEC l'id du lead : aucun `setState` synchrone
-  // dans le corps de l'effet (react-hooks v7) et jamais la photo d'un lead
-  // précédent — un id qui ne correspond plus n'est simplement pas lu.
-  // R5D-N2 — un écran ne demande pas ce qu'il sait refusé : sans le droit de lire les leads (`crm_voir`, la permission de la
-  // porte VT12 — un Technicien ne l'a pas), la photo n'est pas demandée (ni 403, ni toast à chaque ouverture, ni erreur de
-  // console). Lue sur le store comme le reste de l'écran ; liste vide (compte hérité) ou store absent : on demande, le serveur juge.
-  const droitLireLeads = () => {
-    try {
-      const permissions = store.getState()?.auth?.permissions
-      return !Array.isArray(permissions) || permissions.length === 0 || permissions.includes('crm_voir')
-    } catch { return true }
-  }
-  useEffect(() => {
-    if (!leadPourPhoto || !droitLireLeads()) return undefined
-    let annule = false
-    crmApi.getLeadPhotoToit(leadPourPhoto)
-      .then((res) => {
-        if (!annule) {
-          setPhotoToitCharge({
-            leadId: leadPourPhoto, texture: normaliserTextureToit(res?.data),
-          })
-        }
-      })
-      .catch(() => {
-        if (!annule) setPhotoToitCharge({ leadId: leadPourPhoto, texture: null })
-      })
-    return () => { annule = true }
-  }, [leadPourPhoto])
-  const photoToit = photoToitCharge && photoToitCharge.leadId === leadPourPhoto
-    ? photoToitCharge.texture : null
+  const photoToit = usePhotoToit(leadPourPhoto)
 
   // L-MAP — la bascule (rp9-chip) pilote le calque GÉO-RÉFÉRENCÉ du builder,
   // pas seulement la légende React. O3 (revue adversariale 26/08) — sans
@@ -1012,6 +948,7 @@ function AtelierToiture({
         // plus récent, il s'efface (repli sur `layout` si `serializeLayout()`
         // n'est déjà plus joignable).
         gestionnaireBrouillonRef.current?.effacerEtAmorcer(sansVue(layout)) // T4-U4-025 — référence = document enregistré
+        setBrouillonPropose(null) // Lot 73 (P87-3) — le brouillon n'existe plus : son bandeau non plus
         setHashBaseBrouillon(resultat?.empreinte_document || hashBaseBrouillon) // ACAL84
         if (!silencieux) toastInfo('Aucun changement')
         setGenStatus(null)
@@ -1038,6 +975,7 @@ function AtelierToiture({
       // ce qui fait démarrer une minuterie/clé neuve pour la suite de la
       // session (l'effet dédié plus haut réagit à `hashBaseBrouillon`).
       gestionnaireBrouillonRef.current?.effacerEtAmorcer(sansVue(layout)) // T4-U4-025 — référence = document enregistré
+      setBrouillonPropose(null) // P87-3
       // ACAL84 — la clé suivante est l'empreinte SERVEUR rendue par l'écriture.
       setHashBaseBrouillon(resultat?.empreinte_document || hashBaseBrouillon)
       setGenStatus(null)
@@ -1119,6 +1057,7 @@ function AtelierToiture({
       const nouvelle = res?.data?.empreinte_document
       if (nouvelle) setEmpreinteEcrite(nouvelle)
       gestionnaireBrouillonRef.current?.effacer()
+      setBrouillonPropose(null) // P87-3
       setHashBaseBrouillon(nouvelle || hashBaseBrouillon)
       marquerSceneEnregistree(layout)
       setEnregistreLe(res?.headers?.date || new Date().toISOString())
@@ -1221,6 +1160,7 @@ function AtelierToiture({
         // ACAL1816 — la même remise à zéro qu'« Enregistrer le calepinage » : le brouillon s'efface, la scène écrite
         // devient sa référence, la clé suit l'empreinte servie. Sans cela, le sondage de repli l'écrit et l'envoie.
         gestionnaireBrouillonRef.current?.effacerEtAmorcer()
+        setBrouillonPropose(null) // P87-3
         setHashBaseBrouillon(empreinteApres)
       },
     }, cle, valeur, empreinteApres),
@@ -1255,6 +1195,7 @@ function AtelierToiture({
   const lectureSeule = estCalepinage && lectureSeuleContexte
   const raisonLectureSeule = (contexte?.raison_lecture_seule ?? '').trim()
     || (lectureSeuleImposee ? RAISON_LECTURE_SEULE_DROIT : '')
+    || (sansDroitModifier ? RAISON_SANS_DROIT_MODIFIER : '')
   const avertissements = avertissementsDuContexte(contexte, { toitDansOutil }) // lot 64 — sans la phrase « aucune géométrie » dès qu'un toit existe
   // ACAL192 (D-ACAL-13) — le GPS du lead a été corrigé APRÈS le tracé et l'épingle a été
   // posée à la main (ou sa provenance est inconnue) : le serveur dit « a_decider », la
@@ -1413,7 +1354,8 @@ function AtelierToiture({
             <X className="size-5" aria-hidden="true" />
           </button>
         </div>
-        <p className="mt-6 text-sm text-destructive" role="alert" data-testid={loadError === MESSAGE_ACCES_REFUSE ? 'cal-acces-refuse' : 'cal-introuvable'}>{loadError}</p>
+        <p className="mt-6 text-sm text-destructive" role="alert" data-testid={loadError === MESSAGE_ACCES_REFUSE ? 'cal-acces-refuse' : 'cal-introuvable'}>{loadError === MESSAGE_ACCES_REFUSE ? loadError : PHRASE_INTROUVABLE}</p>
+        <Link to="/calepinage" className="mt-4 inline-flex min-h-[44px] items-center text-sm text-primary underline">Retour aux calepinages</Link>
       </div>
     )
   }
@@ -1459,7 +1401,9 @@ function AtelierToiture({
                 data-testid="cal-brouillon-reprendre"
                 className="cal-brouillon-bouton inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text"
               >
-                {`Reprendre le brouillon du ${libelleBrouillonPropose(brouillonPropose).quand}`}
+                {/* ACAL2155 — l'étiquette et la date sont deux lignes de la MÊME case : au téléphone la date ne passe plus sous le bouton. */}
+                <span className="cal-brouillon-bouton-libelle">Reprendre le brouillon</span>{' '}
+                <span className="cal-brouillon-bouton-date">{`du ${libelleBrouillonPropose(brouillonPropose).quand}`}</span>
               </button>
               <button
                 type="button"
@@ -1483,7 +1427,10 @@ function AtelierToiture({
         )}
         {siteNonLocalise && (
           <p className="mt-1 text-sm text-foreground" role="status" data-testid="pv-sans-gps">
-            {phraseSiteNonLocalise(contexte?.calepinage?.site_de_repli)}
+            {phraseSiteNonLocalise(contexte?.calepinage?.site_de_repli, { avecLead: !!contexte?.calepinage?.lead })}
+            {!contexte?.calepinage?.site_de_repli && contexte?.calepinage?.lead && (
+              <> <Link className="inline-flex min-h-11 items-center underline" to={`/crm/leads/${contexte.calepinage.lead}`}>Ouvrir la fiche du lead</Link></>
+            )}
           </p>
         )}
 
@@ -1531,7 +1478,7 @@ function AtelierToiture({
             )}
             {/* ACAL93 — le serveur dit que la révision est possible : le
                 bandeau l'OFFRE (jamais masquée par rôle, jamais refusée). */}
-            {contexte?.revision_possible && devisARevise && (
+            {contexte?.revision_possible && devisARevise && !sansDroitModifier && (
               <button
                 type="button"
                 onClick={() => reviser(devisARevise.id, devisARevise.reference)}
@@ -1669,10 +1616,11 @@ function AtelierToiture({
         ecranProps={{
           builderApi: builderApiActuel, onRecharger: rechargerAtelier,
           lectureSeule: lectureSeule || !!varianteId, documentVivant, contexte,
+          outilsFermes: lectureSeule, // P89-3 — les outils de dessin (une variante, elle, se dessine)
           // L'atelier charge (ou relance) encore son design-context : les étapes attendent, sans lecture à elles.
           contexteEnCours: contexte == null && !loadError,
           // D-ACAL-169 (rejeu 3) — « Raccorder automatiquement » range d'abord la pose (le serveur lit l'enregistré).
-          enregistrerAvant: enregistrerCalepinage, aDesRetouches: () => sceneHydratee && sceneEstModifiee(),
+          enregistrerAvant: enregistrerCalepinage, aDesRetouches: atelierSansCarte ? null : () => sceneHydratee && sceneEstModifiee(),
           onToitDansOutil: setToitDansOutil, // lot 64
           // Lot 73 (A), lot 69 — la garde sans toit attend ces sources de toit (et la lecture du brouillon) ; un chargement raté ne refuse jamais.
           brouillonPropose: brouillonPropose != null, brouillonRepris: repriseBrouillon, chargementEchoue: Boolean(loadError), brouillonEnLecture,
@@ -1687,6 +1635,7 @@ function AtelierToiture({
             {noteAuto}
             <BandeauConceptionRapide calepinageId={calepinageId} rechargerLe={enregistreLe} pret={builderReady && sceneHydratee}
               onVerifier={lectureSeule || varianteId ? null : enregistrerCalepinage} />
+            {!varianteId && <BandeauReleveToit calepinageId={calepinageId} rechargerLe={`${enregistreLe}|${empreinteDocument}`} />}
             {!lectureSeule && (
               <AlertesEnregistrement bloquageSync={bloquageSync} motifDerogation={motifDerogation}
                 setMotifDerogation={setMotifDerogation} motifDerogationErreur={motifDerogationErreur}
@@ -1724,7 +1673,7 @@ function AtelierToiture({
           // ACON80 — en mode variante, lecture seule jusqu'à ce que la route connaisse les variantes.
           lectureSeule: lectureSeule || !!varianteId, onRecharger: rechargerAtelier, documentVivant,
           // ACAL94 — Générer / Resynchroniser rangent d'abord l'écran ; Réviser sait s'il reste des retouches.
-          enregistrerAvant: enregistrerCalepinage, aDesRetouches: () => sceneHydratee && sceneEstModifiee(),
+          enregistrerAvant: enregistrerCalepinage, aDesRetouches: atelierSansCarte ? null : () => sceneHydratee && sceneEstModifiee(),
           atelierPret: sceneHydratee || atelierSansCarte,
         }}
       />

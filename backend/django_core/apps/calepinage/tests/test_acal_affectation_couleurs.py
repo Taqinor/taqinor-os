@@ -112,3 +112,47 @@ class AffectationCouleurs(unittest.TestCase):
             _svg_de_plan_cablage(_plan_de_cablage(LAYOUT_PLAN, avec)))
         self.assertIn(PALETTE_CHAINES[0],
                       _svg_de_plan_cablage(_plan_de_cablage(LAYOUT_PLAN, sans)))
+
+
+class NumerosSansTrou(unittest.TestCase):
+    """D-ACAL-315 (« sans trou ») : chaînes 1, 2, 4 servies, affichées 1, 2, 3, partout le même."""
+
+    def setUp(self):
+        self.conception = _conception()
+        # Deux chaînes automatiques (1 et 2) ; la réserve devient la chaîne 4.
+        brutes = [{'module': ligne['module'], 'chaine': 4, 'mppt': 2, 'onduleur': 1}
+                  for ligne in affectation(self.conception) if ligne['chaine'] is None]
+        self.donnees = {'affectation_manuelle': brutes}
+        self.table = affectation(self.conception, imposee=normaliser_affectation_imposee(brutes))
+
+    def test_table_identifiant_inchange_numero_sans_trou(self):
+        couples = {(li['chaine'], li['chaine_affichee']) for li in self.table if li['chaine'] is not None}
+        self.assertEqual(couples, {(1, 1), (2, 2), (4, 3)})
+        libres = [li for li in affectation(self.conception) if li['chaine'] is None]
+        self.assertTrue(libres and all(li['chaine_affichee'] is None for li in libres))
+
+    def test_schema_unifilaire_et_legende(self):
+        from core.electrique.schema_electrique import chaines_colorees
+        from apps.calepinage.services.sld import _chaines_de_l_affectation, _couleurs_des_chaines
+        schema = chaines_colorees(_chaines_de_l_affectation(self.conception, self.donnees))
+        self.assertEqual([c['numero'] for c in schema], [1, 2, 3])
+        libelles = _couleurs_des_chaines(self.conception, self.donnees)
+        self.assertEqual([nom for nom, _ in libelles], ['Chaîne 1', 'Chaîne 2', 'Chaîne 3'])
+
+    def test_tensions_fiche_de_pose_et_valeurs_attendues_disent_le_meme_numero(self):
+        from apps.calepinage.selectors_chantier import _libelle_de_chaine
+        from apps.calepinage.services.tensions_chaines import _chaines_du_cablage
+        from apps.calepinage.services.valeurs_attendues import valeurs_attendues
+        quatrieme = [li for li in self.table if li['chaine'] == 4]
+        self.assertTrue(_libelle_de_chaine(4, quatrieme).startswith('Chaîne 3 :'))
+        lignes, _ = valeurs_attendues(self.table, MODULE)
+        self.assertEqual([(li['chaine'], li['chaine_affichee']) for li in lignes], [(1, 1), (2, 2), (4, 3)])
+        reperes = [c.repere for c in _chaines_du_cablage(self.conception, self.table)]
+        self.assertEqual(sorted(reperes), ['CH1', 'CH2', 'CH3'])
+
+    def test_plan_de_cablage_imprime_le_numero_sans_trou(self):
+        table = [dict(li, chaine=4 if li['chaine'] == 2 else li['chaine']) for li in AFFECTATION]
+        svg = _svg_de_plan_cablage(_plan_de_cablage(LAYOUT_PLAN, table))
+        self.assertIn('Chaîne 2 —', svg)
+        self.assertNotIn('Chaîne 4', svg)
+        self.assertIn('data-chaine="4"', svg)

@@ -630,8 +630,9 @@ describe('PlancheSchema, légende et cartouche (ACAL1301)', () => {
       render(<PlancheSchema dessin={<svg />} largeurDessin={872} />)
       const vue = screen.getByTestId('csch-vue')
       await waitFor(() => expect(vue).toHaveAttribute('data-echelle', '0.894'))
-      expect(screen.getByTestId('csch-blocs').style.width).toBe('872px')
-      expect(screen.getByTestId('csch-blocs').style.marginLeft).toBe('-436px')
+      // P90-10 — l'échelle est portée par la taille du dessin : la boîte prend la taille DESSINÉE.
+      expect(parseFloat(screen.getByTestId('csch-blocs').style.width)).toBeCloseTo(872 * 0.894, 3)
+      expect(parseFloat(screen.getByTestId('csch-blocs').style.marginLeft)).toBeCloseTo(-436 * 0.894, 3)
       await userEvent.setup().click(screen.getByRole('button', { name: 'Zoomer' }))
       expect(Number(vue.getAttribute('data-echelle'))).toBeCloseTo(0.894 * 1.25, 3)
     })
@@ -652,6 +653,63 @@ describe('PlancheSchema, légende et cartouche (ACAL1301)', () => {
       expect(Number(vue.getAttribute('data-echelle'))).toBeCloseTo(0.389, 2) // l'ajustement complet : tout le dessin visible
       expect(screen.getByRole('button', { name: 'Dézoomer' })).toBeDisabled()
     })
+  })
+
+  it('P90-1/2 — vue de tablette 500×376 : dessin 872×640 trop grand pour rester lisible, on le dit ; « Ajuster » revient à l’ouverture', async () => {
+    const haut = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(376)
+    await avecCadre(500, async () => {
+      render(<PlancheSchema dessin={<svg />} largeurDessin={872} hauteurDessin={640} />)
+      const vue = screen.getByTestId('csch-vue')
+      await waitFor(() => expect(screen.getByTestId('csch-deborde')).toHaveTextContent('faites-le glisser'))
+      expect(vue).toHaveAttribute('data-echelle', '0.75')
+      const u = userEvent.setup()
+      await u.click(screen.getByRole('button', { name: 'Dézoomer' }))
+      await u.click(screen.getByRole('button', { name: 'Dézoomer' }))
+      // 0,75 → 0,6 → l'ajustement complet (0,573), plus un 0,5 qui le sautait.
+      expect(vue).toHaveAttribute('data-echelle', '0.573')
+      vue.focus()
+      await u.keyboard('{ArrowLeft}')
+      await u.click(screen.getByRole('button', { name: 'Ajuster' }))
+      expect(vue).toHaveAttribute('data-echelle', '0.75')
+      expect(screen.getByTestId('csch-blocs').style.transform).toContain('translate(0px, 0px)')
+    })
+    haut.mockRestore()
+  })
+
+  it('P90-1 — vue assez grande : tout le dessin tient à l’ouverture, sans phrase de défilement', async () => {
+    await avecCadre(780, async () => {
+      render(<PlancheSchema dessin={<svg />} largeurDessin={872} />)
+      await waitFor(() => expect(screen.getByTestId('csch-vue')).toHaveAttribute('data-echelle', '0.894'))
+      expect(screen.queryByTestId('csch-deborde')).toBeNull()
+    })
+  })
+
+  it('P90-10 — dessin et texte suivent UNE transformation : le `viewBox` du SVG, jamais un `scale()` CSS par-dessus', async () => {
+    const plan = { ...planSchemaEnBlocs(exempleContrat('calepinage', 'calepinage_sld'), exempleContrat('calepinage', 'calepinage_resultat')), largeur: 872, hauteur: 640 }
+    await avecCadre(780, async () => {
+      render(<PlancheSchema dessin={<SchemaEnBlocs plan={plan} />} largeurDessin={872} hauteurDessin={640} />)
+      await waitFor(() => expect(screen.getByTestId('csch-vue')).toHaveAttribute('data-echelle', '0.894'))
+      const blocs = screen.getByTestId('csch-blocs')
+      const svg = blocs.querySelector('svg')
+      expect(blocs.style.transform).not.toContain('scale')
+      expect(svg.getAttribute('viewBox')).toBe('0 0 872 640')
+      expect(parseFloat(svg.style.width)).toBeCloseTo(872 * 0.894, 3)
+      expect(parseFloat(svg.style.height)).toBeCloseTo(640 * 0.894, 3)
+    })
+  })
+
+  it('P90-3 — le zoom des blocs ne suit pas dans le schéma détaillé, et se retrouve au retour', async () => {
+    const u = userEvent.setup()
+    const blocs = <PlancheSchema dessin={<svg />} largeurDessin={872} />
+    const { rerender } = render(blocs)
+    const echelle = () => screen.getByTestId('csch-vue').getAttribute('data-echelle')
+    await u.click(screen.getByRole('button', { name: 'Dézoomer' }))
+    expect(echelle()).toBe('0.8')
+    rerender(<PlancheSchema balisage={{ __html: SVG }} />)
+    expect(echelle()).toBe('1')
+    await u.click(screen.getByRole('button', { name: 'Zoomer' }))
+    rerender(blocs)
+    expect(echelle()).toBe('0.8')
   })
 
   it('sans SVG : pas de zoom, les motifs (enfants) à la place', () => {

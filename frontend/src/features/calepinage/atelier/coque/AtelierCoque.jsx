@@ -36,7 +36,8 @@ export default function AtelierCoque({
       libelleDevis={devisLie ? 'Resynchroniser le devis' : 'Générer le devis'}
       // R41-8 — le brouillon lié porte déjà la pose enregistrée (dit par le serveur) : le haut DIT l'état, sans inviter.
       devisAJour={lectureSeule ? null : devisAJourDuContexte(contexte)}
-      devisPossible={!lectureSeule && !devisFige}
+      // Lot 69 — un lead agricole : pas de « Générer le devis » en haut (refusé, 409) ; le devis agricole est le bouton de l'atelier.
+      devisPossible={!lectureSeule && !devisFige && !estAtelierPompage(contexte)}
       devisFige={devisFige}
       carte={<BuilderCarte {...proprietesBuilder} />}
       statut={<StatutCarte />}
@@ -44,7 +45,8 @@ export default function AtelierCoque({
         outils: <BuilderOutils {...proprietesBuilder} />,
         toit: <BuilderToit {...proprietesBuilder} />,
         // La recommandation du constructeur (`rp9-results`, cible, besoin) accompagne la pose (étape Panneaux).
-        pose: <><BuilderPose {...proprietesBuilder} sansReseau={estAtelierPompage(contexte)} /><InspecteurBuilder estCalepinage sansReseau={estAtelierPompage(contexte)} /></>,
+        // P89-3 — en lecture seule, les gestes de pose sont inertes ; les résultats du constructeur restent lisibles.
+        pose: <><div className="contents" data-zone="gestes-pose" inert={lectureSeule || undefined}><BuilderPose {...proprietesBuilder} sansReseau={estAtelierPompage(contexte)} /></div><InspecteurBuilder estCalepinage sansReseau={estAtelierPompage(contexte)} /></>,
       }}
       alertes={alertes}
       avance={avance}

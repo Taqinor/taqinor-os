@@ -38,6 +38,7 @@ CLASSEMENT_RACINE = {
     'zones': IMPRIMEE,
     'result': IMPRIMEE,
     'scenario': IMPRIMEE,
+    'scenarioSource': IMPRIMEE,  # M2 : l'emporte sur le souhait du lead
     'panelWatt': IMPRIMEE,
     'battery': IMPRIMEE,
     'poseSurfaces': IMPRIMEE,

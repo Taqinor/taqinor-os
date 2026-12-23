@@ -524,6 +524,7 @@ class SchemaPublieDuDrainTest(SimpleTestCase):
                 ('calepinages/{id}/import-layout/', 'post'),
                 ('calepinages/{id}/evaluer-electrique/', 'post'),
                 ('calepinages/{id}/entree-electrique/', 'post'),
+                ('calepinages/{id}/arbitrer-devis/', 'post'),
                 ('calepinages/{id}/etiquettes/', 'post'),
                 ('calepinages/{id}/fixation/', 'post'),
                 ('calepinages/{id}/variantes/', 'post'),

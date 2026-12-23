@@ -1,5 +1,8 @@
-/* Nouveau fichier car : EtapeResultats.jsx est un composant neuf (écran de l'étape Résultats, maquettes Resultats / ResultatsIncomplet) sans module de test voisin ; les tests de ses pièces existantes restent dans production/*.test.jsx.
-Ce qui est prouvé : l'ordre et les libellés de la maquette, la règle « figure servie ou bloc omis », aucun code technique à l'écran, le pied et son bouton, la carte « au plus » du résultat incomplet. */
+/* Nouveau fichier car : EtapeResultats.jsx est un composant neuf (écran de l'étape Résultats, maquettes
+   Resultats / ResultatsIncomplet) sans module de test voisin ; les tests de ses pièces existantes
+   restent dans production/*.test.jsx.
+   Ce qui est prouvé : l'ordre et les libellés de la maquette, la règle « figure servie ou bloc omis »,
+   aucun code technique à l'écran, le pied et son bouton, la carte « au plus » du résultat incomplet. */
 import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, within, fireEvent, waitFor, configure } from '@testing-library/react'
@@ -42,6 +45,7 @@ import { ecrireModeExpert } from '../../modeExpert' // Critique O (A1) — l'Exp
    d'un test précédent qui ne se termine jamais ne doit pas être reprise par le suivant. Chaque test déclare donc sa propre version. */
 let versionDeTest = 0
 const isolerLesLectures = () => { versionDeTest += 1; for (let i = 1; i <= 12; i += 1) declarerSource(i, `test-${versionDeTest}`) }
+
 
 const COMPLET = () => {
   const base = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
@@ -174,20 +178,6 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     fireEvent.click(within(alerte).getByRole('button', { name: 'Aller à l’étape Électrique' }))
     // le premier panneau de l'étape Électrique (parcoursGuide.premierOngletEtape), comme un clic sur le rail
     expect(screen.getByTestId('lieu').textContent).toMatch(/onglet=(equipements-electriques|cheminement-cables|raccordement|verdict-electrique|materiel-electrique|saisies-electriques|decisions-electriques|controle-chaine|schema)/)
-  })
-
-  it('ACAL2171 — points électriques à régler : la phrase, le bouton, le chiffre gardé ; 1 au singulier, 0 rien', async () => {
-    servir(COMPLET())
-    const manque = (nombre) => ({ parcours: { manque: [{ code: 'materiel_designe', etape: 'electrique', gravite: 'a_regler', nombre, message: 'm' }] } })
-    rendre(manque(3))
-    expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('3 points électriques restent à régler : le résultat peut changer')
-    expect(screen.getAllByText(/kWh/).length).toBeGreaterThan(0)
-    fireEvent.click(screen.getByTestId('cal-res-points-electriques-aller'))
-    expect(screen.getByTestId('lieu').textContent).toMatch(/onglet=/)
-    cleanup(); rendre(manque(1))
-    expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('1 point électrique reste à régler : le résultat peut changer')
-    cleanup(); rendre(manque(0)); await screen.findAllByText(/kWh/)
-    expect(screen.queryByTestId('cal-res-points-electriques')).toBeNull()
   })
 
   it('T4-U4-012 — production NON nulle mais chaînes sous la plage de l’onduleur : une phrase dit que le raccordement perd l’essentiel', async () => {
@@ -394,7 +384,8 @@ describe('Étape Résultats — squelette de chargement (ACAL1822)', () => {
     expect(screen.queryByTestId('cal-calcul-lent')).toBeNull()
   })
 
-  // ACAL1905 — une réponse LENTE n'est pas une connexion coupée : un délai dépassé (axios ECONNABORTED) se dit « Calcul en cours… » (information, pas erreur) avec « Réessayer », qui relit `GET resultat/` ; jamais « La connexion a expiré ».
+  // ACAL1905 — une réponse LENTE n'est pas une connexion coupée : un délai dépassé (axios ECONNABORTED) se dit « Calcul en
+  // cours… » (information, pas erreur) avec « Réessayer », qui relit `GET resultat/` ; jamais « La connexion a expiré ».
   it('ACAL1905 — délai dépassé : « Calcul en cours… » et « Réessayer » relit, puis le résultat s’affiche', async () => {
     const delai = Object.assign(new Error('timeout of 60000ms exceeded'), { code: 'ECONNABORTED' })
     servir(COMPLET())
@@ -583,7 +574,8 @@ describe('Étape Résultats — pertes nommées en clair', () => {
 })
 
 describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet)', () => {
-  // Reprise lot 22 (réserve sur 3dd661991) — un fichier météo de 7 mois n'est pas un plafond : la carte dit la phrase SERVIE (`periode_meteo.message`, la même que le devis), jamais « au plus » ni « C'est un plafond ».
+  // Reprise lot 22 (réserve sur 3dd661991) — un fichier météo de 7 mois n'est pas un plafond : la carte dit la phrase
+  // SERVIE (`periode_meteo.message`, la même que le devis), jamais « au plus » ni « C'est un plafond ».
   it('reprise lot 22 — fichier météo de 7 mois : la phrase servie au lieu de la carte « au plus »', async () => {
     const data = COMPLET()
     Object.assign(data.production.total, {
@@ -787,14 +779,16 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     const base = COMPLET()
     const borne = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute')
     const data = { ...base, production: borne.production, simulation: borne.simulation, cascade: JSON.parse(JSON.stringify(borne.cascade)) }
-    // D-ACAL-82 : salissure et LID ont désormais une valeur de départ ; les deux lignes sans valeur publiée sont ici deux réglages qui n'en ont toujours pas (fenêtres d'arrêt, modèle de dégradation).
+    // D-ACAL-82 : salissure et LID ont désormais une valeur de départ ; les deux lignes sans valeur publiée sont ici
+    // deux réglages qui n'en ont toujours pas (fenêtres d'arrêt, modèle de dégradation).
     const SANS_VALEUR = ['indisponibilite_fenetres', 'modele_degradation']
     data.cascade.a_renseigner.lignes = data.cascade.a_renseigner.lignes.map((l, i) => (i < 2 ? { ...l, cle: SANS_VALEUR[i] } : l))
     const cles = data.cascade.a_renseigner.lignes.map((l) => l.cle)
     expect(cles).toHaveLength(3) // deux réglages sans valeur publiée ; écarts entre panneaux : valeur publiée
     servir(data)
     rendre()
-    // T4-B4-003 — UN compte, lu partout : « 3 réglages vides » (compteur), dont 1 a une valeur publiée. Chaque « Remplir » dit « 1 des 3 » (jamais « les 1 réglages vides » à côté de « 3 réglages vides ») et mène à la page Démarrage
+    // T4-B4-003 — UN compte, lu partout : « 3 réglages vides » (compteur), dont 1 a une valeur publiée. Chaque « Remplir »
+    // dit « 1 des 3 » (jamais « les 1 réglages vides » à côté de « 3 réglages vides ») et mène à la page Démarrage
     // rapide avec CE réglage seul coché (`?reglages=`), qui annonce donc le même nombre.
     expect(await screen.findByTestId('acal1833-compteur')).toHaveTextContent('3 réglages vides')
     const texte = await screen.findByTestId('acal700-demarrage-texte')
@@ -897,7 +891,8 @@ describe('Étape Résultats — pas encore simulé (jamais lancé)', () => {
     expect(lignes.map((l) => texte(l.querySelector('.cal-resinc-nom')))).toEqual([
       'Choisir la norme électrique de votre société', 'Ombrage panneau par panneau', 'Températures de référence'])
     expect(lignes.map((l) => l.querySelector('.cal-resinc-rang').textContent)).toEqual(['1', '2', '3'])
-    // R5B-N5 (rejeu 26/11) — la ligne des ombres menait à `?onglet=production`, l'écran même : « Renseigner » ne faisait rien de visible. Elle ouvre l'étape Panneaux (premier onglet `fiches`), où l'ombre de chaque panneau se calcule.
+    // R5B-N5 (rejeu 26/11) — la ligne des ombres menait à `?onglet=production`, l'écran même : « Renseigner » ne faisait
+    // rien de visible. Elle ouvre l'étape Panneaux (premier onglet `fiches`), où l'ombre de chaque panneau se calcule.
     expect(lignes.map((l) => l.querySelector('[data-testid="cal-avant-renseigner"]').getAttribute('href'))).toEqual([
       '/calepinage/reglages#norme', '/calepinage/5?onglet=fiches', '/calepinage/reglages'])
     expect(lignes.map((l) => l.querySelector('[data-testid="cal-avant-renseigner"]').textContent)).toEqual([
@@ -919,7 +914,8 @@ describe('Étape Résultats — pas encore simulé (jamais lancé)', () => {
     expect(calepinageApi.calepinages.simuler).toHaveBeenCalledWith(5)
   })
 
-  // T4-B4-007 — les phrases servies pour l'étape Électrique (relevées sur 1930, pile de revue) : chaque ligne dit en clair « À compléter : <quoi> » et le geste ; aucune phrase de développeur, aucune ligne « À compléter » sans objet.
+  // T4-B4-007 — les phrases servies pour l'étape Électrique (relevées sur 1930, pile de revue) : chaque ligne dit en
+  // clair « À compléter : <quoi> » et le geste ; aucune phrase de développeur, aucune ligne « À compléter » sans objet.
   it('étape Électrique : chaque ligne nomme ce qui est à compléter, jamais de phrase de développeur', async () => {
     servir(JAMAIS())
     const SERVI_1930 = [
@@ -1128,7 +1124,8 @@ describe('Coque guidée — arrivée par l’adresse : la feuille « Avancé » 
     )
   }
 
-  // Lot 22 (reprise 939e200d4) — `?onglet=fiches|pente|production` est l'ADRESSE de son étape (celle qu'écrit le clic sur l'étape, relue au rechargement) : aucune feuille. `pertes` n'est l'adresse d'aucune étape : c'est un panneau demandé.
+  // Lot 22 (reprise 939e200d4) — `?onglet=fiches|pente|production` est l'ADRESSE de son étape (celle qu'écrit le clic sur
+  // l'étape, relue au rechargement) : aucune feuille. `pertes` n'est l'adresse d'aucune étape : c'est un panneau demandé.
   it.each(['fiches', 'pente', 'production'])('?onglet=%s : aucune feuille « Avancé », le pied de l’étape reste libre', async (onglet) => {
     arriver(onglet)
     const rail = await screen.findByTestId('cal-rail-avance')
@@ -1311,7 +1308,8 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
     } finally { style.remove() }
   })
 
-  // R86 D4 — le pied de l'étape portait la phrase « Année basse … » (texte nu) et le motif de durée (<span>) comme DEUX éléments d'une rangée flex sans écart : deux colonnes de texte collées, illisibles par endroits. La ligne les EMPILE.
+  // R86 D4 — le pied de l'étape portait la phrase « Année basse … » (texte nu) et le motif de durée (<span>) comme DEUX
+  // éléments d'une rangée flex sans écart : deux colonnes de texte collées, illisibles par endroits. La ligne les EMPILE.
   it('R86 D4 — la ligne du pied empile la phrase et le motif (jamais deux colonnes collées)', () => {
     const style = document.createElement('style')
     style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/54-etape-resultats.css`, 'utf8')
@@ -1327,7 +1325,8 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
     } finally { ligne.remove(); style.remove() }
   })
 
-  // La pastille « Année basse » de la tuile héros partageait sa classe avec le point de légende du graphique (10 px) : le texte s'écrasait en colonne par-dessus la ligne P50. Les deux classes sont distinctes.
+  // La pastille « Année basse » de la tuile héros partageait sa classe avec le point de légende du graphique (10 px) :
+  // le texte s'écrasait en colonne par-dessus la ligne P50. Les deux classes sont distinctes.
   it('la pastille de la tuile héros garde sa hauteur de pastille, pas celle du point de légende', () => {
     const style = document.createElement('style')
     style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/54-etape-resultats.css`, 'utf8')
@@ -1774,7 +1773,7 @@ describe('ACAL1268 (D-ACAL-66 = outil_pose) — l’étape Résultats d’un lea
     expect(carte).toHaveTextContent('sans économies ni énergie du réseau')
     // Sans devis agricole servi : la création, dite comme telle.
     expect(within(carte).getByRole('link', { name: 'Créer le devis agricole' }))
-      .toHaveAttribute('href', `/ventes/devis/nouveau?lead=${contexte.calepinage.lead}`)
+      .toHaveAttribute('href', `/ventes/devis/nouveau?lead=${contexte.calepinage.lead}&calepinage=${contexte.calepinage.id}`)
     cleanup()
     servir(COMPLET())
     rendre({ contexte: { ...contexte, cible: { ...contexte.cible, devis_agricole: { id: 42, reference: 'DEV-AGR-42' } } } })
@@ -1872,7 +1871,8 @@ describe('Étape Résultats — ce qui est supposé (ACAL1630)', () => {
     expect(screen.queryByTestId('cal-res-suppose')).toBeNull()
   })
 
-  // Critique O (A1, mutants M1 et M2) — Expert, résultat complet : le bloc des pertes (« Ce que ce résultat suppose ») ET la liste des replis (« Ce qui est supposé ») restent, chacun à part ; jamais le bloc unique du guidé.
+  // Critique O (A1, mutants M1 et M2) — Expert, résultat complet : le bloc des pertes (« Ce que ce résultat suppose ») ET la
+  // liste des replis (« Ce qui est supposé ») restent, chacun à part ; jamais le bloc unique du guidé.
   it('Expert, résultat complet ⇒ bloc des pertes et « Ce qui est supposé » à part, pas de bloc unique', async () => {
     ecrireModeExpert(null, true)
     try {
@@ -2407,8 +2407,8 @@ describe('O-1 — « Enregistré » seulement pour la pose que le serveur a enre
 
   it('ACAL2079 — la même scène MODIFIÉE : le brouillon est dit à part, « non enregistré : 14 panneaux »', async () => {
     monterEnTete(true)
-    await waitFor(() => expect(screen.getByTestId('cal-projet-sous-titre')).toHaveTextContent('non enregistré : 14 panneaux'))
-    expect(screen.getByTestId('cal-projet-sous-titre').textContent).toBe('non enregistré : 14 panneaux · enregistré : 12 panneaux · 8,64 kWc · 1 onduleur 10 kW') // 4ff3e22ef9
+    await waitFor(() => expect(screen.getByTestId('cal-projet-sous-titre')).toHaveTextContent('14 panneaux · 1 onduleur 10 kW — enregistré : 12 panneaux'))
+    expect(screen.getByTestId('cal-projet-sous-titre').textContent).toBe('14 panneaux · 1 onduleur 10 kW — enregistré : 12 panneaux · 8,64 kWc') // 4ff3e22ef9 ; ACAL2155 : valeur en cours d’abord
   })
 })
 

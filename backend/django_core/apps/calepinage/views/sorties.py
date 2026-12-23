@@ -121,8 +121,12 @@ def _inventaire_des_sorties(calepinage):
     a_resultat = motif_note is None
     motif_lestage = _motif_plan_lestage(calepinage)  # ACAL565
 
+    # Lot 69 — « sans objet » (note de calcul d’un pompage) est SERVI : l’écran ne le déduit jamais du type de lead.
+    from ..services.note_calcul import MOTIF_POMPAGE_SANS_NOTE
+    note_sans_objet = motif_note == MOTIF_POMPAGE_SANS_NOTE
+
     def entree(code, libelle, extension, chemin, disponible, motif,
-               produit_par='serveur'):
+               produit_par='serveur', sans_objet=False):
         return {
             'code': code,
             'libelle': libelle,
@@ -131,6 +135,7 @@ def _inventaire_des_sorties(calepinage):
             'produit_par': produit_par,
             'disponible': bool(disponible),
             'motif_indisponible': None if disponible else motif,
+            'sans_objet': bool(sans_objet and not disponible),
         }
 
     dessinable = geometrie is not None
@@ -155,7 +160,8 @@ def _inventaire_des_sorties(calepinage):
         entree('plan_masse_pdf', 'Plan de masse (bâtiment dans sa parcelle)',
                'pdf', 'plan-masse.pdf/', a_parcelle, SANS_PARCELLE),
         entree('note_calcul_pdf', 'Note de calcul', 'pdf',
-               'note-calcul.pdf/', a_resultat, motif_note),
+               'note-calcul.pdf/', a_resultat, motif_note,
+               sans_objet=note_sans_objet),
         entree('dxf',
                'Export DXF (calques TOITURE / OBSTACLES / MODULES / COTES)',
                'dxf', 'export.dxf/', dessinable, motif_geometrie),

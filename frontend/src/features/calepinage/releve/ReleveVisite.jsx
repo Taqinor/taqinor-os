@@ -15,7 +15,7 @@ import { DEPUIS_RELEVE, planDessus, retourDuReleve, useMoteurToit } from '../cli
 import { champsDuReleve, corpsDuReleve, validerAvantEnvoi } from './corpsReleve'
 import {
   LARGEUR, LONGUEUR, avecMesure, chainesSaisies, dateDuJour, mesureDesChaines, mesureDuCapteur,
-  PHRASES_HORS_LIGNE, cotesDuToit, ligneProjet, noteHorsLigne, nomDirection, penteDuPan, phraseRetourHorsLigne, versPoint,
+  PHRASES_HORS_LIGNE, cotesDuToit, dessinDuReleve, ligneProjet, noteHorsLigne, nomDirection, penteDuPan, phraseRetourHorsLigne, versPoint,
   versVirgule,
 } from './releveTelephone'
 import usePhotosReleve from './usePhotosReleve'
@@ -24,6 +24,7 @@ import useReleveEnFile from './useReleveEnFile'
 import AnciennesEnFile from './AnciennesEnFile'
 import useBrouillonReleve, { compterMesures } from './useBrouillonReleve'
 import TuilesPhotos from './TuilesPhotos'
+import CarteObstacles from './CarteObstacles'
 import { CarteMesure, ChampDecimal, PictoBoussole } from './CarteMesure'
 
 /* ============================================================================
@@ -75,6 +76,9 @@ function champFautif(champs) {
   if (cle === 'precision_azimut_deg') return 'releve-precision'
   if (cle === 'notes') return 'releve-notes' // T4-X8-004 — un caractère refusé dans la note ramène la note
   if (cle.startsWith('azimut')) return 'releve-azimut-main'
+  const obstacle = /^obstacles\[(\d+)\](?:\.(\w+))?/.exec(cle) // lot 69 — le champ fautif de l'obstacle
+  if (obstacle) return `releve-obstacle-${obstacle[1]}-${obstacle[2] ?? 'type'}`
+  if (cle === 'obstacles') return 'releve-obstacle-ajouter'
   const chaine = /^chaines\[(\d+)\]/.exec(cle)
   if (chaine) return Number(chaine[1]) === 1 ? 'releve-largeur' : 'releve-longueur'
   return null
@@ -144,7 +148,7 @@ export default function ReleveVisite() {
 
   const [titre, setTitre] = useState('')
   const [releve, setReleve] = useState(() => ({
-    id: null, releveLe: '', notes: depart.notes?.texte ?? '', chaines: [], photoIds: [],
+    id: null, releveLe: '', notes: depart.notes?.texte ?? '', chaines: [], photoIds: [], obstacles: depart.obstacles,
     ...(depart.Longueur !== undefined ? { [`saisie${LONGUEUR}`]: depart.Longueur } : {}),
     ...(depart.Largeur !== undefined ? { [`saisie${LARGEUR}`]: depart.Largeur } : {}),
   }))
@@ -175,7 +179,7 @@ export default function ReleveVisite() {
       setMessage((m) => ({ texte: `Relevé envoyé.${m?.envoiPan ? ` ${m.envoiPan}` : ''}${ancien ? ` Relevé ${MENTION_ELEMENT_ANCIEN}.` : ''}`, ton: 'ok' }))
       setEnvois((e) => ({ ...e, releve: true }))
       // T4-U4-021 — le serveur a pris les mesures : le brouillon les rend, l'écran relit CE QUE LE SERVEUR TIENT.
-      brouillonRef.current.oublier([LONGUEUR, LARGEUR, 'boussole', 'notes'])
+      brouillonRef.current.oublier([LONGUEUR, LARGEUR, 'boussole', 'notes', 'obstacles'])
       relireRef.current(false)
       photos.recharger()
     },
@@ -206,6 +210,7 @@ export default function ReleveVisite() {
       setReleve((r) => ({
         id: courant.id, releveLe: c.releveLe, notes: garde.notes !== undefined ? r.notes : c.notes,
         chaines: chainesSaisies(c.chaines), photoIds: c.photoIds,
+        obstacles: garde.obstacles !== undefined ? r.obstacles : c.obstacles,
         ...(garderSaisies ? Object.fromEntries([LONGUEUR, LARGEUR].filter((n) => r[`saisie${n}`] !== undefined)
           .map((n) => [`saisie${n}`, r[`saisie${n}`]])) : {}),
       }))
@@ -242,6 +247,14 @@ export default function ReleveVisite() {
   }
   /* T4-X8-004 — « Notes de terrain » : le MÊME champ `notes` que le relevé du bureau (PanneauReleve), gardé au brouillon (même vidée). */
   const majNotes = (texte) => { setReleve((r) => ({ ...r, notes: texte })); brouillons.garder({ notes: { texte } }) } // enveloppée : une note vidée reste une saisie
+  /* Lot 69 — la liste des obstacles, gardée au brouillon (même vidée) ; un retrait décale les rangs : leurs refus partent. */
+  const majObstacles = (obstacles) => {
+    if (obstacles.length < (releve.obstacles?.length ?? 0)) {
+      setErreurs((e) => Object.fromEntries(Object.entries(e).filter(([c]) => !c.startsWith('obstacles'))))
+    }
+    setReleve((r) => ({ ...r, obstacles }))
+    brouillons.garder({ obstacles })
+  }
   const majPente = (p) => { setPente(p); brouillons.garder({ pente: p }) }
   /* ACAL1836 — sans mesure du relevé ni saisie, les cotes du toit DÉJÀ CRÉÉ (pan rectangulaire servi) sont reprises et DITES
      telles ; une saisie (même vide) les remplace. T4-X8-001 — une reprise n'est PAS une mesure : elle ne part jamais avec
@@ -365,7 +378,7 @@ export default function ReleveVisite() {
     const azimutTape = tape !== '' && Number.isFinite(Number(tape)) && tape !== azimutEcrit ? Number(tape) : null
     const chaines = chainesEnvoyees()
     const nonEnvoyees = phraseReprises(nomsRepris)
-    const fautes = validerAvantEnvoi(chaines, azimut, precision)
+    const fautes = validerAvantEnvoi(chaines, azimut, precision, releve.obstacles)
     setErreurs(fautes)
     setMessage(null)
     if (Object.keys(fautes).length) {
@@ -375,7 +388,7 @@ export default function ReleveVisite() {
     setEnCours(true)
     const corps = corpsDuReleve({
       releveLe: releve.releveLe || dateDuJour(), chaines, azimutDeg: azimut,
-      precisionDeg: precision, notes: releve.notes, photoIds: releve.photoIds,
+      precisionDeg: precision, notes: releve.notes, photoIds: releve.photoIds, obstacles: releve.obstacles,
     })
     const pretAEcrire = !!zone && doc.etat === 'ok'
     const penteAEcrire = !!pente && !pente.enregistree && pretAEcrire
@@ -408,7 +421,7 @@ export default function ReleveVisite() {
       oublierCle(cleReleve) // relevé pris : le suivant aura sa propre clé
       if (fileReleve.enAttente) await fileReleve.oublier() // l'envoi en ligne a réussi : la copie gardée ne repart pas
       if (!sansPanPourAzimut) brouillons.oublier() // le serveur a tout pris : le brouillon est rendu
-      else brouillons.oublier([LONGUEUR, LARGEUR, 'pente', 'boussole', 'notes'])
+      else brouillons.oublier([LONGUEUR, LARGEUR, 'pente', 'boussole', 'notes', 'obstacles'])
       if (brouillons.pan) brouillons.oublierPan()
       const nouvelId = res?.data?.releve?.id
       setReleve((r) => ({ ...r, id: nouvelId ?? r.id, releveLe: corps.releve_le }))
@@ -473,6 +486,7 @@ export default function ReleveVisite() {
   }
   const longueur = valeurChamp(LONGUEUR)
   const largeur = valeurChamp(LARGEUR)
+  const dessin = dessinDuReleve({ plan, cotesToit, longueur, largeur }) // P89-2 — le dessin à l'échelle de ses cotes
   if (accesRefuse) {
     return (
       <div className="cal-tel cal-tel-releve" data-testid="cal-releve" data-acces="refuse">
@@ -487,12 +501,12 @@ export default function ReleveVisite() {
   return (
     <div className="cal-tel cal-tel-releve" data-testid="cal-releve" data-feuille-reduite={feuilleReduite ? '1' : undefined}>
       {/* ACAL1836 — le toit relevé, derrière la feuille : son plan servi (le même que « Montrer au client »), ses cotes. */}
-      <div className="cal-tel-carte-toit" data-testid="releve-carte-toit">
-        {plan && <PlanDessus plan={plan} />}
+      <div className="cal-tel-carte-toit" data-testid="releve-carte-toit" data-dessin={dessin.source ?? undefined}>
+        {dessin.plan && <PlanDessus plan={dessin.plan} />}
         {/* ACAL1313 — document relu sans pan dessiné : la zone le dit (aucune image ni cote inventée). */}
         {!plan && doc.etat === 'ok' && (<p className="cal-tel-carte-vide" data-testid="releve-carte-vide">Aucun toit dessiné pour l’instant : le plan apparaîtra ici dès qu’un pan sera créé dans l’atelier.</p>)}
-        {longueur && <span className="cal-tel-cote cal-tel-cote-longueur" data-testid="releve-cote-longueur">{longueur}<small>m</small></span>}
-        {largeur && <span className="cal-tel-cote cal-tel-cote-largeur" data-testid="releve-cote-largeur">{largeur}<small>m</small></span>}
+        {longueur && dessin.montrerLongueur && <span className={`cal-tel-cote cal-tel-cote-${dessin.debout ? 'largeur' : 'longueur'}`} data-testid="releve-cote-longueur">{longueur}<small>m</small></span>}
+        {largeur && dessin.montrerLargeur && <span className={`cal-tel-cote cal-tel-cote-${dessin.debout ? 'longueur' : 'largeur'}`} data-testid="releve-cote-largeur">{largeur}<small>m</small></span>}
       </div>
 
       <header className="cal-tel-entete">
@@ -602,6 +616,7 @@ export default function ReleveVisite() {
             {Object.keys(erreurs).filter((c) => c.startsWith('chaines')).map((c) => (
               <p key={c} role="alert" className="cal-tel-erreur">{erreurs[c]}</p>
             ))}
+            <CarteObstacles obstacles={releve.obstacles} onChange={majObstacles} erreurs={erreurs} />
             <div className="cal-tel-champ">
               <label htmlFor="releve-notes" className="cal-tel-libelle">Notes de terrain</label>
               <textarea id="releve-notes" data-testid="releve-notes" className="cal-tel-notes" rows={3}

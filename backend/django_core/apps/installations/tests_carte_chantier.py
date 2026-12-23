@@ -116,6 +116,48 @@ class CarteChantierTests(TestCase):
         self.assertIsNone(lignes[sans.pk]['equipe_nom'])
         self.assertIsNone(lignes[sans.pk]['equipe_initiale'])
 
+    def test_pose_par_a_puis_visite_par_b_nomme_a_carte_et_fiche(self):
+        """ACHT1423 — une seule définition : la carte et l'entête de la fiche
+        nomment l'équipe de POSE (A), pas celle de la visite plus récente (B)."""
+        from apps.installations.entete_chantier import equipe_pose
+        inst = self._chantier()
+        a = Equipe.objects.create(company=self.company, nom='Équipe Alpha')
+        b = Equipe.objects.create(company=self.company, nom='Équipe Beta')
+        Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            equipe_ref=a, date_prevue=datetime.date(2026, 12, 10))
+        Intervention.objects.create(
+            company=self.company, installation=inst,
+            type_intervention='controle', equipe_ref=b,
+            date_prevue=datetime.date(2026, 12, 20))
+        ligne = self._liste()[inst.pk]
+        self.assertEqual((ligne['equipe_nom'], ligne['equipe_initiale']),
+                         ('Équipe Alpha', 'A'))
+        inst = Installation.objects.prefetch_related(
+            'interventions__equipe_ref').get(pk=inst.pk)
+        self.assertEqual(equipe_pose(inst)['equipe_nom'], 'Équipe Alpha')
+
+    def test_sortie_partielle_meme_manque_que_l_ecran_materiel(self):
+        """ACHT1424 — le déjà sorti est retranché : la carte et l'écran
+        Matériel (``approvisionnement_chantier``) disent le même manque."""
+        from apps.installations.models import InstallationActivity
+        from apps.installations.selectors import approvisionnement_chantier
+        inst = self._chantier(requis=8)  # stock 5 : manque 3 sans sortie
+        carte = self._liste()[inst.pk]['materiel_resume']
+        self.assertEqual((carte['manques'], carte['libelle']), (1, '0 / 1'))
+        InstallationActivity.objects.create(
+            company=self.company, installation=inst,
+            kind=InstallationActivity.Kind.MODIFICATION,
+            field='reservation_soldee_vente', old_value='FAC-1',
+            new_value=f'{self.produit.id}:4')
+        carte = self._liste()[inst.pk]['materiel_resume']
+        ecran = approvisionnement_chantier(inst)['lignes']
+        self.assertEqual(ecran[0]['deja_sorti'], 4)
+        self.assertEqual(carte['manques'],
+                         sum(1 for li in ecran if li['manque'] > 0))
+        self.assertEqual((carte['manques'], carte['etat'], carte['libelle']),
+                         (0, 'complet', '1 / 1'))
+
     def test_initiale_sans_le_mot_equipe_et_nom_vide(self):
         from apps.installations.carte_chantier import initiale_equipe
         self.assertEqual(initiale_equipe('Équipe Hamza'), 'H')
@@ -183,8 +225,10 @@ class CarteChantierTests(TestCase):
         annule = self._chantier(requis=8)
         Installation.objects.filter(pk=annule.pk).update(annule=True)
         lignes = self._liste()
-        self.assertEqual(lignes[complet.pk]['etat_carte']['niveau'], 'tout_va_bien')
+        # Rejeu R5 : sans devis, aucun acompte reçu ⇒ jamais « tout va bien ».
+        self.assertEqual(lignes[complet.pk]['etat_carte']['niveau'], 'a_regler')
         self.assertTrue(lignes[complet.pk]['etat_carte']['libelle'].startswith('Pose prévue le '))
+        self.assertTrue(lignes[complet.pk]['etat_carte']['libelle'].endswith(', acompte non reçu'))
         self.assertIsNone(lignes[complet.pk]['action'])
         self.assertEqual(lignes[manque.pk]['etat_carte'],
                          {'niveau': 'a_regler', 'libelle': '1 article manque'})
@@ -208,3 +252,30 @@ class CarteChantierTests(TestCase):
                 reference=f'BCF-1300-{next(_seq)}', chantier_origine=inst,
                 date_livraison_prevue=datetime.date(2026, 12, jour))
         self.assertEqual(self._liste()[inst.pk]['livraison_prevue'], '2026-12-22')
+
+    def test_carte_lit_acompte_et_equipe_de_la_pose_comme_la_fiche(self):
+        """Rejeu R5 (Omar Tazi) — chantier signé posé au planning par un
+        technicien, acompte non reçu : la carte ne dit plus « tout va bien »
+        mais « acompte non reçu », comme la fiche ; l'équipe de la carte est
+        celle de la pose (son technicien) ; acompte reçu : « tout va bien ».
+        Une ``date_pose_prevue`` restée après la pose (ancien J+7) n'est pas un
+        « jour 2 sur 2 » introuvable."""
+        from apps.installations.entete_chantier import _jour
+        from apps.installations.selectors_lot import jours_de_pose_par_chantier
+        from apps.installations.tests_prochaine_action import (
+            _acompte_paye, _chantier, _pose_avec_technicien)
+        inst, devis, client = _chantier(self.company, self.user)
+        demain = datetime.date.today() + datetime.timedelta(days=1)
+        pose = _pose_avec_technicien(self.company, inst, demain)
+        Installation.objects.filter(pk=inst.pk).update(
+            statut=Installation.Statut.SIGNE, date_pose_prevue=demain + datetime.timedelta(days=7))
+        ligne = self._liste()[inst.pk]
+        self.assertEqual(ligne['etat_carte'], {'niveau': 'a_regler',
+                                               'libelle': f'Pose prévue le {_jour(demain)}, acompte non reçu'})
+        self.assertEqual((ligne['equipe_nom'], ligne['equipe_initiale']), ('Karim Poseur', 'K'))
+        fiche = self.api.get(f'{BASE}{inst.pk}/').data['pret_a_poser']
+        self.assertFalse(next(p for p in fiche['points'] if p['cle'] == 'acompte')['ok'])
+        self.assertEqual(jours_de_pose_par_chantier(self.company, [inst.pk])[inst.pk],
+                         ([pose.date_prevue], None))
+        _acompte_paye(self.company, devis, client)
+        self.assertEqual(self._liste()[inst.pk]['etat_carte']['niveau'], 'tout_va_bien')

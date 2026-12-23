@@ -31,7 +31,55 @@ def avec_chiffrage(contexte, calepinage, user=None):
         calepinage=_conception_servie(contexte, calepinage),
         company=getattr(calepinage, 'company', None)))
     servi = servi if _lit_les_devis(user) else _sans_montants(servi)
+    from ..services.pret_a_envoyer import lead_refuse_le_devis
+
+    requis = lead_refuse_le_devis(calepinage)
+    servi['devis_agricole_requis'] = requis
+    servi, pompe = _devis_agricole_du_lead(servi, calepinage, requis)
+    servi['pompe_devis'] = pompe if _nomme_les_devis(user) else None
+    # La saisie du dernier pompage enregistré : le panneau la recharge.
+    servi['pompage_saisie'] = _saisie_du_pompage(getattr(calepinage, 'resultat', None))
+    servi['permissions'] = _droits(user)
     return servi if _nomme_les_devis(user) else _sans_devis_nomme(servi)
+
+
+def _saisie_du_pompage(resultat):
+    """La saisie rangée avec le dernier dimensionnement. Un calcul rangé AVANT que la
+    saisie le soit rend ses propres entrées : le panneau montre ce que le rapport
+    imprime. ``None`` sans dimensionnement."""
+    resultat = resultat if isinstance(resultat, dict) else {}
+    saisie = resultat.get('pompage_saisie')
+    if isinstance(saisie, dict):
+        return saisie
+    dernier = resultat.get('pompage_dernier')
+    entrees = dernier.get('entrees') if isinstance(dernier, dict) else None
+    if not isinstance(entrees, dict):
+        return None
+    return {cle: valeur for cle, valeur in entrees.items()
+            if valeur not in (None, '', [])} or None
+
+
+def _devis_agricole_du_lead(contexte, calepinage, requis):
+    """``(contexte, pompe)`` d'un calepinage de pompage. ``pompe`` :
+    ``{devis: {id, reference}, produit, designation, pompe_kw}`` ou ``None`` (lue
+    par le sélecteur de ventes, aucun prix). Quand le lead exige le devis
+    agricole mais que la conception rangée ne le dit pas encore,
+    ``cible.devis_agricole`` est complété : l'atelier ouvre le devis existant."""
+    if requis is None:
+        requis = (contexte.get('chiffrage') or {}).get('marche') == 'agricole'
+    if not requis:
+        return contexte, None
+    from apps.ventes.selectors_calepinage import cible_du_devis_agricole_du_lead
+
+    lu = cible_du_devis_agricole_du_lead(
+        getattr(calepinage, 'lead_id', None), getattr(calepinage, 'company', None))
+    if not lu:
+        return contexte, None
+    cible = contexte.get('cible')
+    if isinstance(cible, dict) and cible.get('devis_agricole') is None:
+        contexte = dict(contexte, cible=dict(cible, devis_agricole=lu['devis']))
+    pompe = lu.get('pompe')
+    return contexte, dict(pompe, devis=lu['devis']) if pompe else None
 
 
 def _nomme_les_devis(user):
@@ -50,6 +98,19 @@ def _sans_devis_nomme(contexte):
     if not isinstance(cible, dict) or cible.get('devis_agricole') is None:
         return contexte
     return dict(contexte, cible=dict(cible, devis_agricole={'id': None, 'reference': None}))
+
+
+def _droits(user):
+    """Ce que CE compte peut faire ici — les codes que ``permissions.py`` vérifie
+    à l'écriture. L'atelier s'ouvre en lecture seule sans ``peut_modifier``, au
+    lieu de laisser dessiner puis de refuser l'enregistrement (403)."""
+    from core.permissions import _user_has_or_legacy
+
+    from ..permissions import CAL_GERER, CAL_RELEVE
+
+    gere = user is None or _user_has_or_legacy(user, CAL_GERER)
+    return {'peut_modifier': gere,
+            'peut_relever': gere or _user_has_or_legacy(user, CAL_RELEVE)}
 
 
 def _lit_les_devis(user):

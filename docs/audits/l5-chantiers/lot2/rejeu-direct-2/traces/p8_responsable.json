@@ -1,0 +1,174 @@
+{
+ "requetes_en_echec": [],
+ "console": [],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "aujourdhui",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_responsable_aujourdhui.png"
+  },
+  {
+   "etape": "chantiers",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_responsable_chantiers.png"
+  },
+  {
+   "etape": "fiche69",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_responsable_fiche69.png"
+  },
+  {
+   "etape": "fiche73",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_responsable_fiche73.png"
+  },
+  {
+   "etape": "planning",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_responsable_planning.png"
+  },
+  {
+   "etape": "materiel",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_responsable_materiel.png"
+  },
+  {
+   "etape": "demandes",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_responsable_demandes.png"
+  },
+  {
+   "etape": "reception75",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_responsable_reception75.png"
+  },
+  {
+   "etape": "replanifier annuler",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_responsable_replanifier_annule.png"
+  }
+ ],
+ "mesures": {
+  "ecrans": [
+   {
+    "nom": "aujourdhui",
+    "url": "/aujourdhui",
+    "logins": [
+     "rev_responsable"
+    ],
+    "montants": [],
+    "sw": [
+     1440,
+     1440
+    ],
+    "debut": "Aller au contenu TAQINOR Démo ERP SOLAIRE RESPONSABLE Choisissez une application pour commencer. Toutes les apps Déconnexion ERP Agentique ⌘K 1 FR Clair Système Sombre R rev_responsable Page introuvable (404) La page demandée n'existe pas ou a été déplacée. Re"
+   },
+   {
+    "nom": "chantiers",
+    "url": "/chantiers",
+    "logins": [],
+    "montants": [
+     "2\n40 000 DH"
+    ],
+    "sw": [
+     1440,
+     1440
+    ],
+    "debut": "Chantiers Lundi 21 décembre Tout est à jour · 10:30 Aujourd'hui Chantiers Planning Matériel Parc posé Plus 13 chantiers en cours Tous 13 En retard 2 Matériel manquant 1 Prêts à poser 1 Mes chantiers Par étape Liste Signé 3 Acompte, puis commande Boulangerie No"
+   },
+   {
+    "nom": "fiche69",
+    "url": "/chantiers?id=69",
+    "logins": [
+     "demo_admin"
+    ],
+    "montants": [
+     "2\n40 000 DH",
+     "18600.00 DH",
+     "18 600 DH",
+     "62 000 DH",
+     "43 400 DH"
+    ],
+    "sw": [
+     1440,
+     1440
+    ],
+    "debut": "Chantiers Lundi 21 décembre Tout est à jour · 10:30 Aujourd'hui Chantiers Planning Matériel Parc posé Plus 13 chantiers en cours Tous 13 En retard 2 Matériel manquant 1 Prêts à poser 1 Mes chantiers Par étape Liste Signé 3 Acompte, puis commande Boulangerie No"
+   },
+   {
+    "nom": "fiche73",
+    "url": "/chantiers?id=73",
+    "logins": [
+     "demo_admin"
+    ],
+    "montants": [
+     "2\n40 000 DH",
+     "294000.00 DH",
+     "294 000 DH",
+     "980 000 DH",
+     "686 000 DH"
+    ],
+    "sw": [
+     1440,
+     1440
+    ],
+    "debut": "Chantiers Lundi 21 décembre Tout est à jour · 10:30 Aujourd'hui Chantiers Planning Matériel Parc posé Plus 13 chantiers en cours Tous 13 En retard 2 Matériel manquant 1 Prêts à poser 1 Mes chantiers Par étape Liste Signé 3 Acompte, puis commande Boulangerie No"
+   },
+   {
+    "nom": "planning",
+    "url": "/planning",
+    "logins": [
+     "rev_responsable"
+    ],
+    "montants": [],
+    "sw": [
+     1440,
+     1440
+    ],
+    "debut": "Aller au contenu TAQINOR Démo ERP SOLAIRE RESPONSABLE Choisissez une application pour commencer. Toutes les apps Déconnexion ERP Agentique ⌘K 1 FR Clair Système Sombre R rev_responsable Page introuvable (404) La page demandée n'existe pas ou a été déplacée. Re"
+   },
+   {
+    "nom": "materiel",
+    "url": "/materiel",
+    "logins": [
+     "rev_responsable"
+    ],
+    "montants": [],
+    "sw": [
+     1440,
+     1440
+    ],
+    "debut": "Aller au contenu TAQINOR Démo ERP SOLAIRE RESPONSABLE Choisissez une application pour commencer. Toutes les apps Déconnexion ERP Agentique ⌘K 1 FR Clair Système Sombre R rev_responsable Page introuvable (404) La page demandée n'existe pas ou a été déplacée. Re"
+   },
+   {
+    "nom": "demandes",
+    "url": "/chantiers/demandes-achat",
+    "logins": [
+     "rev_responsable"
+    ],
+    "montants": [],
+    "sw": [
+     1440,
+     1440
+    ],
+    "debut": "Aller au contenu TAQINOR Démo ERP SOLAIRE CHANTIERS RESPONSABLE Ma journée Chantiers Demandes d'achat Approvisionnement Import & douane Interventions Planification Suivi GPS Parc installé Atelier Paramétrage des kits Production Outillage Aujourd'hui Matériel T"
+   },
+   {
+    "nom": "reception75",
+    "url": "/chantiers/reception?id=75",
+    "logins": [],
+    "montants": [
+     "24 300 DH"
+    ],
+    "sw": [
+     1440,
+     1440
+    ],
+    "debut": "Réception avec le client Réception — Omar Chraibi — Rabat Résidentiel · 14 panneaux · 8,1 kWc · 1 onduleur À l'heure 1 Vérifier ensemble En cours · Aucun essai saisi 2 Réserves 2 ouvertes 3 Documents remis 1 sur 6 prêts · 5 manquent 4 Signature À émettre Ce qu"
+   }
+  ],
+  "mutations": [],
+  "rp_ouvert": 1,
+  "rp_apres_annuler": 0,
+  "onglets72": {}
+ },
+ "erreurs_script": [
+  "parc: TimeoutError: locator.click: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('a:visible, button:visible').filter({ hasText: /Parc (posé|installé)/ }).first()\u001b[22m\n",
+  "vue Kanban: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^Kanban$/ }).first()\u001b[22m\n",
+  "vue Calendrier: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^Calendrier$/ }).first()\u001b[22m\n",
+  "tout le detail 72: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[role=tab]:visible').filter({ hasText: 'Entonnoir' }).first()\u001b[22m\n\u001b[2m    - locator resolved to <button role=\"tab\" type=\"button\" tabindex=\"-1\" data-state=\"active\" aria-selected=\"true\" data-orientation=\"hor"
+ ]
+}

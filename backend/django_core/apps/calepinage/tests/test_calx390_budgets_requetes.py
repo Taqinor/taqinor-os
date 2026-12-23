@@ -1087,9 +1087,11 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         """Liste sans composition — parité liste / fiche sur quatre lignes à l'onduleur RANGÉ : à jour, pose
         changée (60 modules), onduleur rangé archivé au catalogue, onduleur désigné à la main. La fiche juge
         comme ``GET resultat/`` (empreinte du jour HORS du bloc de liste : la composition à chaque lecture). La
-        composition (doublée : elle prend l'onduleur de la ligne tant qu'il est actif) ne sert, côté liste, QUE
-        la ligne à l'onduleur archivé (repli exact). Hors parité, documenté : une fiche technique changée qui
-        ferait retenir un AUTRE onduleur (``devis_apercu._onduleur_range_pour_la_liste``)."""
+        composition (doublée : elle prend l'onduleur de la ligne tant qu'il est actif) ne sert AUCUNE ligne tant que
+        le catalogue ne bouge pas ; un onduleur archivé change le vivier de la société, donc l'empreinte des entrées
+        de chaque ligne que la composition décide (61855f7c1e, voulu) : la ligne à jour et celle à l'onduleur archivé
+        recomposent, jamais la pose changée ni l'onduleur désigné à la main. Hors parité, documenté : une fiche
+        technique changée qui ferait retenir un AUTRE onduleur (``devis_apercu._onduleur_range_pour_la_liste``)."""
         import copy
 
         from apps.calepinage.services import devis_apercu, lecture_liste
@@ -1119,6 +1121,9 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         pose = copy.deepcopy(LAYOUT_SIMULABLE)
         pose['zones'][0]['geometry']['count'] = 60
         Calepinage.objects.filter(pk=lignes['pose_changee']).update(roof_layout=pose)
+        with composition as compose:
+            _lire_liste(self)
+        self.assertEqual(compose.call_count, 0, compose.call_args_list)  # catalogue inchangé : l'onduleur rangé sert
         Produit.objects.filter(pk=choisis[lignes['onduleur_archive']]).update(is_archived=True)
         with composition as compose:
             servies, _capture = _lire_liste(self)
@@ -1131,7 +1136,8 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertEqual(liste, fiche)
         self.assertEqual((liste[lignes['a_jour']], liste[lignes['designe_a_la_main']], liste[lignes['pose_changee']]),
                          ('simulation', 'simulation', 'simulation_perimee'))
-        self.assertEqual({appel.args[0].pk for appel in compose.call_args_list}, {lignes['onduleur_archive']})
+        self.assertEqual({appel.args[0].pk for appel in compose.call_args_list},
+                         {lignes['a_jour'], lignes['onduleur_archive']})
 
     def test_a18_liste_et_fiche_jugent_pareil_quand_le_lead_ou_un_brouillon_change(self):
         """Suite de a16, avec la composition RÉELLE (jamais doublée) : l'en-tête rangé comme la simulation le range
@@ -1186,11 +1192,13 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
     def test_a19_la_vraie_simulation_range_l_onduleur_retenu_et_ses_entrees(self):
         """Le VRAI ``simuler_calepinage`` (seule la composition de l'aperçu est doublée : elle prend l'onduleur
         réel de la ligne) range dans l'en-tête l'onduleur retenu, celui du devis, l'empreinte de ses entrées telle
-        que la liste la recalcule, ``brouillon`` faux, et AUCUNE provenance (personne ne la lit)."""
+        que la liste la recalcule, ``brouillon`` faux, et AUCUNE provenance (personne ne la lit). Réglages : le mode
+        météo saisi du cas (``_reglages_du_cas``), sans lui la simulation refuse ; le matériel reste réel."""
         from apps.calepinage.services import devis_apercu
         from apps.calepinage.services.electrique import CLE_SIMULATION, enregistrer_fournisseur_temperatures
         from apps.calepinage.services.simulation import simuler_calepinage
 
+        from .acal_livrables_helpers import _reglages_du_cas
         from .test_acal_empreinte_simulation import _tmy_rejoue
         from .test_calx5_simulation import _ClientRejoue
 
@@ -1198,7 +1206,8 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         produits = self._produits_reels(self.company, 'a19')
         pk, = self._semer_libres(produits, 1, 'a19')
         composition = {'source': 'composition', 'options': [{'onduleur_produit': produits['onduleur']}]}
-        with mock.patch.object(devis_apercu, '_apercu_complet', return_value=(composition, None)):
+        with mock.patch.object(devis_apercu, '_apercu_complet', return_value=(composition, None)), \
+                mock.patch('apps.calepinage.services.electrique.parametres_societe', side_effect=_reglages_du_cas):
             simuler_calepinage(Calepinage.objects.get(pk=pk), client=_ClientRejoue(), enregistrer=True)
         ligne = Calepinage.objects.get(pk=pk)
         range_ = ligne.resultat[CLE_SIMULATION][devis_apercu.CLE_ONDULEUR_RETENU]

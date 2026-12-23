@@ -8,9 +8,11 @@ CÔTÉ CLIENT : AUCUN prix d'achat, AUCUNE marge — jamais. Le matériel
 réellement consommé n'affiche que désignation + quantités (prévu/utilisé) et la
 justification d'écart ; jamais un prix interne. Complète le PV de réception.
 """
+import logging
+
 from apps.ventes.utils.pdf import _company_context, _html_to_pdf, _render_html
 
-import logging
+from .nom_client import nom_affiche_client
 
 logger = logging.getLogger(__name__)
 
@@ -243,7 +245,7 @@ def compte_rendu_pdf(intervention):
         'statut': intervention.get_statut_display(),
         'chantier_reference': inst.reference if inst else '',
         'client': client,
-        'client_nom': (f"{client.nom} {client.prenom or ''}".strip()
+        'client_nom': (nom_affiche_client(client.prenom, client.nom)
                        if client else ''),
         'site_ville': getattr(inst, 'site_ville', '') or '',
         'site_adresse': getattr(inst, 'site_adresse', '') or '',

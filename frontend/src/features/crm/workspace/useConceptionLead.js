@@ -52,12 +52,26 @@ function absente(e, leadId) {
   }
 }
 
+/** Lot 69 — le serveur DIT un calcul de la conception en file ou en cours (200 `etat: 'en_calcul'`, contrat `exemple_en_calcul`) :
+ *  « en cours de calcul » quoi que disent les heuristiques (lead récent, action), relu de façon bornée (même minuterie, même
+ *  bornage) ; passé le bornage, l'état reste dit et l'historique relu (« Conception recalculée ») relit la carte. */
+export const estConceptionEnCalcul = (data) => data?.etat === 'en_calcul'
+
+function enCalcul(e, leadId) {
+  poser(e, { statut: 'attente', donnees: null })
+  if (e.essais >= ATTENTE_MAX_RELECTURES) return
+  e.essais += 1
+  clearTimeout(e.minuterie)
+  e.minuterie = setTimeout(() => { e.minuterie = null; if (entrees.get(leadId) === e) lire(leadId) }, ATTENTE_DELAI_MS)
+}
+
 function lire(leadId) {
   const e = entree(leadId)
   if (e.enVol) { e.rejouer = true; return }
   e.enVol = true
   Promise.resolve().then(() => ventesApi.getConceptionLead(leadId)) // jamais d'exception synchrone dans l'abonnement
     .then(({ data }) => {
+      if (estConceptionEnCalcul(data)) { enCalcul(e, leadId); return }
       if (estAucuneConception(data)) { absente(e, leadId); return }
       e.attente = false; e.essais = 0; poser(e, { statut: 'ok', donnees: data ?? null })
     })

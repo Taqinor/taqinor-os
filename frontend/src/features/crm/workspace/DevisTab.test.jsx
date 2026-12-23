@@ -186,6 +186,15 @@ describe('LW21 — CTA devis automatique', () => {
     expect(onAction).toHaveBeenCalledWith('open-devis', { mode: 'auto', targetKwc: '3' })
   })
 
+  it('une cible illisible (« 1.234,5 ») n’ouvre aucun devis avec une autre taille', async () => {
+    const user = userEvent.setup()
+    const { onAction } = renderTab()
+    await user.type(screen.getByLabelText(/Puissance cible/), '1.234,5')
+    await user.click(screen.getByRole('button', { name: /Devis automatique/ }))
+    expect(onAction).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Écrivez par exemple 1234,5')
+  })
+
   // AGNR39 — au pompage, aucune cible kWc : ni champ, ni cible envoyée ; le
   // C&I garde le champ et sa cible.
   it('lead agricole : pas de champ « puissance cible », intention sans cible', async () => {

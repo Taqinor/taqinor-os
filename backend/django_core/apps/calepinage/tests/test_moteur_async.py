@@ -468,7 +468,11 @@ class DernierEchecServiSansBaseTest(SimpleTestCase):
         self._echec_de_la_relance()
         etat = self._etat()
         self.assertEqual(sorted(etat), sorted(self.attendu))
-        self.assertEqual(etat, self.attendu)
+        # Lot 73 (P87-2) — ``le`` est l'heure réelle de l'échec : présente, et hors de la comparaison au contrat.
+        self.assertTrue(etat['dernier_echec'].pop('le'))
+        sans_heure = {k: v for k, v in self.attendu['dernier_echec'].items() if k != 'le'}
+        attendu = {**self.attendu, 'dernier_echec': sans_heure}
+        self.assertEqual(etat, attendu)
 
     def test_un_calcul_en_cours_ne_redit_pas_l_echec(self):
         self._echec_de_la_relance()

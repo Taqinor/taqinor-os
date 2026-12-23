@@ -385,6 +385,19 @@ def code_prix_a_renseigner():
     return CODE_PRIX_A_RENSEIGNER
 
 
+def postes_prix_a_renseigner(message):
+    """Les postes NOMMÉS par la phrase « prix à renseigner », en liste (``[]`` pour toute autre phrase) : relus du
+    gabarit même du moteur (``etude_ci.MESSAGE_PRIX_A_RENSEIGNER``), donc valables pour une conception déjà rangée."""
+    from apps.ventes.domain.etude_ci import MESSAGE_PRIX_A_RENSEIGNER
+
+    avant, apres = MESSAGE_PRIX_A_RENSEIGNER.split('%s')
+    texte = str(message or '')
+    debut, fin = texte.find(avant), texte.find(apres)
+    if debut < 0 or fin < 0:
+        return []
+    return [p.strip() for p in texte[debut + len(avant):fin].split(', ') if p.strip()]
+
+
 def jeton_de_la_relance(company_id, *, lead_id=None, calepinage_id=None):
     """ACAL1501 (O-7) — le jeton de LA relance du moteur en file ou en cours pour ce porteur
     (marqueur ADEV139 de ``conception/receivers``), ``None`` sinon ou une fois la tâche finie,

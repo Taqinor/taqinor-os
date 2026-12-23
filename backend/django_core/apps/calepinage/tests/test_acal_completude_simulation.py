@@ -68,17 +68,21 @@ def _compte(mention):
     return int(mention.split('—')[1].split()[0])
 
 
+#: D-ACAL-316 — la fiche porte sa NOCT : sans Uc ni NOCT, la chaleur entre au socle.
+MATERIEL_CHAUD = dict(MATERIEL, module=dict(MATERIEL['module'], noct_c=45.0))
+
 _SERIE_PAN = {'pas_minutes': 60, 'colonne_energie': 'p_w',
               'points': [{'annee': 2020, 'mois': 6, 'jour': 21,
                           'heure': heure, 'p_w': 1000.0 * heure,
-                          'gi_w_m2': 100.0 * heure}
+                          'gi_w_m2': 100.0 * heure, 't2m_c': 25.0}
                          for heure in range(8, 16)]}
 
 
 def _chaine_de_pan(postes):
     """La cascade RÉELLE d'un pan dont seuls ``postes`` sont saisis."""
-    # Lot 67 — la fiche porte son coefficient de chaleur : sans lui, la chaleur entre au socle.
-    contexte = {'meteo': {'heure': {'base': None}}, 'fiche_module': {'temp_coeff_pmax_pct_c': -0.35},
+    # Lot 67 — la fiche porte ses données de chaleur : sans elles, la chaleur entre au socle.
+    contexte = {'meteo': {'heure': {'base': None}},
+                'fiche_module': {'temp_coeff_pmax_pct_c': -0.35, 'noct_c': 45.0},
                 'postes_saisis': postes, 'hash_entree': 'acal49'}
     return appliquer_chaine(_SERIE_PAN, contexte, phase='pan')[1]
 
@@ -87,7 +91,7 @@ def _simuler(*, pertes=None, layout=None, reglages=None, client=None):
     calepinage = _Calepinage(layout=copy.deepcopy(layout or LAYOUT),
                              pertes=pertes)
     return simuler_calepinage(
-        calepinage, client=client or _ClientRejoue(), materiel=MATERIEL,
+        calepinage, client=client or _ClientRejoue(), materiel=MATERIEL_CHAUD,
         reglages=reglages or REGLAGES_SIGMAS, enregistrer=False)['blocs']
 
 
