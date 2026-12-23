@@ -624,7 +624,8 @@ class LaLectureMontreCeQueLaSimulationACalcule(SimpleTestCase):
 
     def test_p95_13_la_planche_porte_la_longueur_que_l_ecran_montre(self):
         """Longueur DC saisie (28 m), simulation servie d'avant la coupure : l'écran dit « non tracé »,
-        la planche ne porte aucun métré. À partir de la coupure, 28 m partout (deux entrées, quatre conducteurs : 112,0 m)."""
+        la planche ne porte aucun métré. À partir de la coupure, 28 m partout (deux entrées, quatre conducteurs :
+        112,0 m)."""
         import dataclasses
         from unittest import mock
 

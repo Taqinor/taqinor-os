@@ -646,6 +646,21 @@ class LeTableauEstLaListeDesProtections(unittest.TestCase):
                          ["non calculée"] * len(resultat.cables))
         self.assertNotIn("0,0 m", _textes(rendre_schema(entree, resultat)))
 
+    def test_le_parafoudre_dc_sans_longueur_est_note_a_confirmer(self):
+        texte = ("parafoudre DC : à confirmer à la visite — longueur de la "
+                 "liaison DC non relevée")
+        for dc_m, attendu in ((0.0, 1), (9.0, 0), (30.0, 0)):
+            entree = dataclasses.replace(_mono_reseau(), dc_m=dc_m)
+            resultat = concevoir(entree)
+            for standard in (False, True):
+                with self.subTest(dc_m=dc_m, standard=standard):
+                    svg = rendre_schema(entree, resultat, standard=standard)
+                    self.assertEqual(_textes(svg).count(texte), attendu)
+                    self.assertEqual(svg.count("data-note="), attendu)
+                    self.assertEqual(
+                        svg.count("<g data-cable="),
+                        0 if standard else len(resultat.cables))
+
     def test_le_tableau_a_ses_entetes(self):
         entree = _mono_reseau()
         textes = _textes(rendre_schema(entree, concevoir(entree)))
@@ -950,6 +965,19 @@ class LeDocumentSchemaElectrique(unittest.TestCase):
             self.assertEqual(_formes(doc[cle]), _formes(avec[cle]), cle)
         self.assertEqual(_formes(doc["coffret_ac"]["organes"][0]),
                          _formes(avec["coffret_ac"]["organes"][0]))
+
+    def test_le_parafoudre_dc_sans_longueur_est_dans_le_coffret(self):
+        from core.electrique.schema_electrique import rendre_schema_electrique_svg
+        for dc_m, attendu in ((0.0, "à confirmer à la visite"), (9.0, None)):
+            doc = self._doc(dataclasses.replace(_hybride_batterie(), dc_m=dc_m))
+            organes = [o for o in doc["coffret_dc"]["organes"]
+                       if o["clef"] == "parafoudre_dc"]
+            with self.subTest(dc_m=dc_m):
+                self.assertEqual([o["calibre"] for o in organes],
+                                 [attendu] if attendu else [])
+                self.assertEqual("à confirmer à la visite"
+                                 in rendre_schema_electrique_svg(doc),
+                                 bool(attendu))
 
     def test_douze_chaines_ont_douze_couleurs_distinctes(self):
         from core.electrique.schema_electrique import couleur_de_chaine

@@ -112,6 +112,20 @@ class ChecklistDecidee(BaseApiCalepinage):
             self.assertIsNone(ligne['quantite'])
             self.assertIn('longueur non calculée', ligne['spec'])
 
+    def test_parafoudre_dc_sans_longueur_a_confirmer_jamais_ecarte(self):
+        # P96-14 : une liaison non relevée ne prouve pas l'absence du parafoudre.
+        resultat = self._resultat()
+        (ligne,) = [ligne for ligne in resultat['nomenclature']
+                    if ligne['designation'].startswith('PDC1')]
+        self.assertIsNone(ligne['quantite'])
+        self.assertIn(
+            'parafoudre DC : à confirmer à la visite — longueur de la '
+            'liaison DC non relevée', resultat['avertissements'])
+        self.assertNotIn('parafoudre DC non exigé',
+                         json.dumps(resultat, ensure_ascii=False, default=str))
+        _entetes, lignes = table_nomenclature(resultat)
+        self.assertIn('à confirmer à la visite', [li[1] for li in lignes])
+
     def test_terre_sans_longueur_non_calculee(self):
         (terre,) = [ligne for ligne in self._resultat()['nomenclature']
                     if ligne['categorie'] == 'Mise à la terre'

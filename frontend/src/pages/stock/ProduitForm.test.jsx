@@ -185,11 +185,11 @@ describe('CCAT5 — rôle de devis : libellés français et aide batterie C&I', 
 
   it("onduleur hybride et batterie : l'aide « avec batterie » des devis C&I s'affiche", async () => {
     await ouvrir({ ...BATTERIE, role_devis: 'batterie' })
-    expect(screen.getByText(/option « avec batterie » des devis C&I/)).toBeInTheDocument()
+    expect(screen.getByText(/option « avec batterie » des devis commerce et industrie/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Rôle de devis'), { target: { value: 'onduleur_hybride' } })
-    expect(screen.getByText(/option « avec batterie » des devis C&I/)).toBeInTheDocument()
+    expect(screen.getByText(/option « avec batterie » des devis commerce et industrie/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Rôle de devis'), { target: { value: 'panneau' } })
-    expect(screen.queryByText(/option « avec batterie » des devis C&I/)).toBeNull()
+    expect(screen.queryByText(/option « avec batterie » des devis commerce et industrie/)).toBeNull()
   })
 })
 
