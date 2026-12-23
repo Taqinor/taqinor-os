@@ -252,6 +252,22 @@ class BudgetsRequetesCalepinageEnBaseTest(
             reponse = self.api.get(LISTE)
         self.assertEqual(reponse.status_code, 200)
 
+    def test_le_count_de_la_page_vient_des_effectifs_sans_count_de_plus(self):
+        self._semer_liste(3)
+        Calepinage.objects.filter(pk=Calepinage.objects.order_by('pk').first().pk).update(
+            devis=None, dernier_verdict={'bloquants': 0, 'empreinte': 'a' * 64})
+        for suffixe, attendu in (('', 3), ('?statut=brouillon', 3), ('?statut=valide', 0),
+                                 ('?etape_commerciale=pret_a_envoyer', 1),
+                                 ('?statut=brouillon&etape_commerciale=brouillon', 2)):
+            with CaptureQueriesContext(connection) as capture:
+                donnees = self.api.get(LISTE + suffixe).data
+            self.assertEqual((donnees['count'], len(donnees['results'])), (attendu, attendu), suffixe)
+            self.assertEqual(donnees['compteurs_statut']['tous'], 3, suffixe)
+            self.assertFalse([q for q in capture.captured_queries if 'COUNT(*)' in q['sql']], suffixe)
+        page = self.api.get(LISTE + '?page_size=2&page=2').data
+        self.assertEqual((page['count'], len(page['results'])), (3, 1))
+        self.assertEqual(self.api.get(LISTE + '?page_size=2&page=3').status_code, 404)
+
     def test_la_garde_mord_sans_le_prefetch_des_lignes(self):
         """Témoin : sans ``prefetch_related('devis__lignes')``, ça grandit."""
         def sans_prefetch(vue, queryset):

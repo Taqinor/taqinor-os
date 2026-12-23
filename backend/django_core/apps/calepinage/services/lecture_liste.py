@@ -489,6 +489,13 @@ def effectifs_de_la_liste(lignes):
     return {(groupe['statut_derive'], groupe['etape_commerciale']): groupe['n'] for groupe in groupes}
 
 
+def effectif_filtre(effectifs, statut=None, etape_commerciale=None):
+    """Nombre de lignes de :func:`effectifs_de_la_liste` que les deux filtres retiennent
+    (vide ou ``None`` : pas de filtre)."""
+    return sum(n for (statut_lu, etape_lue), n in effectifs.items()
+               if statut in (None, '', statut_lu) and etape_commerciale in (None, '', etape_lue))
+
+
 def compteurs_des_puces(effectifs):
     """``(compteurs_statut, compteurs_etape)`` servis, sommés sur :func:`effectifs_de_la_liste`."""
     servis = []
