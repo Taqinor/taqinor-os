@@ -85,8 +85,8 @@ def plans_de_la_pose(pans, *, pente_fiche, angle_suppose):
         aspect = pan['aspect_deg'] if pan['aspect_deg'] is not None else 0.0
         cle = (round(float(pente), 1), round(float(aspect), 1))
         groupes[cle] = groupes.get(cle, 0.0) + pan['poids']
-    total = sum(groupes.values())
-    return [{'angle_deg': angle, 'aspect_deg': aspect, 'part': round(poids / total, 6)}
+    somme_poids = sum(groupes.values())
+    return [{'angle_deg': angle, 'aspect_deg': aspect, 'part': round(poids / somme_poids, 6)}
             for (angle, aspect), poids in sorted(groupes.items())]
 
 

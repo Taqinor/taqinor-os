@@ -481,10 +481,21 @@ def deux_options_ecrites(lead):
 
 
 def _refus_de_l_option_batterie(lead, company):
-    """Les phrases de :func:`verifier` quand ``company`` ne sait pas composer l'option batterie, sinon ``None``."""
-    return verifier(IntentionComposition(
-        company=company if company is not None else getattr(lead, 'company', None),
-        nb_panneaux=1, scenario=COMPOSITION_AVEC))
+    """Les phrases de :func:`verifier` quand ``company`` ne sait pas composer l'option batterie, sinon ``None`` ;
+    un client TRIPHASÉ sans hybride triphasé aussi (la composition refuse de coter un monophasé : sans ce juge,
+    la batterie partait au devis sans onduleur)."""
+    from apps.ventes.domain.composition import _vivier_onduleurs_par_phase
+    from apps.ventes.domain.taille import phase_et_isolement_pour_composer
+
+    company = company if company is not None else getattr(lead, 'company', None)
+    raisons = verifier(IntentionComposition(company=company, nb_panneaux=1, scenario=COMPOSITION_AVEC))
+    phase = phase_et_isolement_pour_composer(lead)[0]
+    if raisons or phase != 'triphase' or _pick_product(
+            company, _is_hybrid_inverter, role='onduleur_hybride',
+            produit_predicate=lambda p: bool(_vivier_onduleurs_par_phase([p], phase)[0])):
+        return raisons
+    return ['Aucun onduleur hybride triphasé disponible au catalogue pour ce raccordement triphasé (vérifiez '
+            '« Raccordement » sur la fiche).']
 
 
 def _option_du_lead_pour_la_pose(lead, company):
