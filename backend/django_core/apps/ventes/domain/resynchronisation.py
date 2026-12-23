@@ -124,16 +124,17 @@ def _refus_resynchro(devis):
     Passe-outre du directeur (vague 2, 03/12/2026) — le gel par statut d'un
     devis ACTIF accepté, refusé ou expiré tombe quand le geste de CETTE
     requête l'a déjà franchi pour ce devis : une conception
-    (``modifiabilite.passe_outre_conception``, accordée à l'entrée du geste —
-    :func:`ecrire_conception_du_devis`, « Resynchroniser le devis » du
-    calepinage — jamais un devis agricole ou multi-villa) ou une taille
-    d'offre. Ce refus ne s'accorde rien lui-même : un autre geste qui
-    resynchronise en passant (« Reprendre les valeurs du lead ») garde la
-    règle de l'équipe. Sinon le refus est celui de l'équipe, marqué
-    ``passe_outre`` pour le seul Directeur (``SyncLayoutError.passe_outre``)."""
+    (``modifiabilite.passe_outre_conception``, accordée à l'entrée du geste,
+    jamais un devis multi-villa) ou une taille d'offre. Ce refus ne s'accorde
+    rien lui-même : un autre geste qui resynchronise en passant garde la règle
+    de l'équipe, marquée ``passe_outre`` pour le seul Directeur.
+    D-AGR-16 — un devis AGRICOLE ne se resynchronise JAMAIS, à aucun statut ni
+    pour aucun compte : le calepinage lié n'écrit pas ses lignes."""
     from apps.ventes.domain.modifiabilite import (
-        CALEPINAGE, TAILLE, apercu_en_cours, gel_par_statut,
-        marques_conception, passe_outre_deja_accorde, verdict)
+        CALEPINAGE, RAISON_LIGNES_AGRICOLE, TAILLE, _est_agricole, apercu_en_cours,
+        gel_par_statut, marques_conception, passe_outre_deja_accorde, verdict)
+    if _est_agricole(devis):
+        return SyncLayoutError(RAISON_LIGNES_AGRICOLE)
     v = verdict(devis, CALEPINAGE)
     if v['modifiable']:
         return None
@@ -329,6 +330,31 @@ def _retirer_accessoires_huawei_orphelins(verrou, lignes_avant, avertissements):
     return retirees
 
 
+#: ``Produit.role_ci`` des articles qui ne servent qu'à une batterie (HT24, ``core.product_roles``).
+ROLES_ACCESSOIRES_BATTERIE = ('boitier_batterie_ht', 'rack_batterie_ht')
+
+
+def _retirer_accessoires_batterie(verrou, avertissements):
+    """Lot 73 — la dernière batterie d'un BROUILLON vient de partir : son boîtier de contrôle et son rack ne
+    servent plus à rien et partent avec elle, sauf une ligne au prix ou à la quantité saisis à la main, gardée
+    et dite (même garde que la batterie). Rend les désignations retirées."""
+    if verrou.statut != verrou.Statut.BROUILLON:
+        return []
+    retires = []
+    for ligne in list(verrou.lignes.select_related('produit')):
+        if getattr(ligne.produit, 'role_ci', '') not in ROLES_ACCESSOIRES_BATTERIE:
+            continue
+        nom = ligne.designation or 'ligne sans désignation'
+        if _est_au_prix_catalogue(ligne) and not _quantite_verrouillee(ligne):
+            ligne.delete()
+            retires.append(nom)
+        else:
+            avertissements.append(
+                'La batterie a été retirée, mais « %s » porte un prix ou une quantité saisis à la main : la ligne '
+                'est conservée. Retirez-la à la main, elle ne sert qu\'avec une batterie.' % nom)
+    return retires
+
+
 def _kit_hors_composition_residentielle(devis, agricole, multi_villa):
     """Le kit de ce devis ne se déduit-il PAS d'une composition résidentielle ?
 
@@ -406,6 +432,17 @@ def _scenario_voulu(verrou, layout, exacte=False):
 
     scenario = scenario_du_layout(layout) if exacte else scenario_de_resynchro(verrou, layout)
     return scenario in (COMPOSITION_AVEC, COMPOSITION_LES_DEUX), not exacte and batterie_a_rendre(verrou, layout)
+
+
+def _batterie_a_retirer(verrou, intention, layout, lignes, lignes_batterie):
+    """Lot 73 — porte de :func:`creation_calepinage.batterie_a_retirer` : le dessin n'a pas changé, mais une
+    batterie au prix du catalogue doit quitter ce brouillon (jamais celle qu'un hybride désigné impose,
+    :func:`_option_gardee`)."""
+    from apps.ventes.domain.creation_calepinage import batterie_a_retirer
+
+    return (any(_est_au_prix_catalogue(li) and not _quantite_verrouillee(li) for li in lignes_batterie)
+            and batterie_a_retirer(verrou, layout)
+            and not _option_gardee(verrou, intention, lignes, False, []))
 
 
 def reconcilier(devis, intention):
@@ -642,7 +679,9 @@ def reconcilier(devis, intention):
                                                   dict) else {}
         range_ok = (not (toiture and toiture.get('pans'))
                     or bool(stocke.get('_pans_geometry'))) and not designations['a_ecrire']
-        if nouveau_hash and verrou.layout_hash == nouveau_hash and range_ok and not a_rendre:
+        a_retirer = (not cible_exacte and not veut_batterie and not devis_deux_options
+                     and _batterie_a_retirer(verrou, intention, layout, lignes, lignes_batterie))
+        if nouveau_hash and verrou.layout_hash == nouveau_hash and range_ok and not a_rendre and not a_retirer:
             return {
                 'inchange': True,
                 'panneaux': total_panneaux,
@@ -1037,7 +1076,7 @@ def reconcilier(devis, intention):
             # — prix_manuel, remise, prix ≠ catalogue, pas de prix) ou à
             # QUANTITÉ FIGÉE (D12) n'est jamais supprimée en silence ; elle
             # reste, l'écran le dit, et elle ne compte pas comme modifiée.
-            batteries_conservees = []
+            batteries_conservees, retirees = [], []
             for ligne in lignes_batterie:
                 if (not _est_au_prix_catalogue(ligne)
                         or _quantite_verrouillee(ligne)):
@@ -1049,9 +1088,17 @@ def reconcilier(devis, intention):
                         's\'il n\'a rien à y faire.'
                         % (ligne.designation or 'ligne sans désignation'))
                     continue
+                retirees.append(ligne.designation or 'ligne sans désignation')
                 ligne.delete()
                 lignes_modifiees += 1
             a_batterie = bool(batteries_conservees)
+            # Lot 73 — ses accessoires partent avec la dernière batterie, et le résumé du geste le dit.
+            if not a_batterie:
+                accessoires = _retirer_accessoires_batterie(verrou, avertissements)
+                lignes_modifiees += len(accessoires)
+                retirees += accessoires
+            if retirees:
+                avertissements.append('Batterie retirée : %s.' % ', '.join('« %s »' % nom for nom in retirees))
 
         # ── L'ONDULEUR DOIT S'ACCORDER AU SCÉNARIO (batterie fantôme) ──
         #
@@ -1820,7 +1867,7 @@ def ecrire_conception_du_devis(devis, layout, user=None, *,
     Rend le dict de la resynchro, INCHANGÉ. Aucun statut écrit (règle #4).
 
     Raises:
-        SyncLayoutError: devis figé (accepté, refusé, expiré, remplacé).
+        SyncLayoutError: devis figé (accepté, refusé, expiré, remplacé), ou agricole.
         ConceptionRefusee: refus du calepinage (statut + corps du module).
     """
     # Passe-outre du directeur (vague 2) — le geste « changer la conception »

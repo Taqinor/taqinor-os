@@ -90,6 +90,7 @@ from .releve import ReleveTerrainMixin
 # CAL174 — les SOUS-RESSOURCES de sortie vivent dans leur propre module de vues, greffées ICI.
 from .sorties import SortiesMixin
 from .liste_compteurs import ListeCompteursMixin  # effectifs par statut de la liste
+from .detail_horodatages import compteur_versions, saisie_electrique_le
 from ..services.devis_retenu import memoriser_option_dessinee
 from ..services.devis import (
     DevisRefuse, generer_devis, refus_calepinage_occupe, reponses_du_corps, resynchroniser_devis,
@@ -1713,7 +1714,8 @@ def detail_calepinage(calepinage, request=None):
         # l'en-tête de l'atelier n'a pas de troisième vérité.
         'layout_stale': peremption['layout_stale'],
         'layout_nb_panneaux': peremption['layout_nb_panneaux'],
-        'versions': _compteur_versions(calepinage),
+        'versions': compteur_versions(calepinage),
+        'saisie_electrique_le': saisie_electrique_le(calepinage),
         'variantes': variantes,
         'image': image_apercu(calepinage),
         'contexte_geographique': cal_selectors.contexte_geographique(
@@ -1898,25 +1900,6 @@ def _schema_version(layout):
         if isinstance(valeur, int) and not isinstance(valeur, bool):
             return valeur
     return None
-
-
-def _compteur_versions(calepinage):
-    """``{total, courante_id, derniere_le}`` — ``null`` quand il n'y a rien.
-
-    Discipline du contrat : un calepinage SANS historique rend ``null``, pas
-    ``0``. Publier un zéro ferait lire « aucune version enregistrée » là où
-    rien n'a encore été mesuré.
-    """
-    from .. import selectors as cal_selectors
-
-    derniere = cal_selectors.versions(calepinage).first()
-    if derniere is None:
-        return {'total': None, 'courante_id': None, 'derniere_le': None}
-    return {
-        'total': cal_selectors.versions(calepinage).count(),
-        'courante_id': derniere.pk,
-        'derniere_le': _horodatage(derniere.created_at),
-    }
 
 
 def _compteur_variantes(calepinage):

@@ -706,6 +706,28 @@ class PoseServieKwcTest(BaseApiCalepinage):
         self.assertEqual(pose['nb_panneaux'], 12)
         self.assertAlmostEqual(pose['kwc'], 12 * 710 / 1000)
 
+    def test_acal2175_un_champ_au_sol_porte_le_compte_de_sa_pose(self):
+        """ACAL2175 — un champ au sol (``zones`` vide, pose dans ``poseSurfaces``) n'a aucun compte
+        demandé par la facture : sa pose, même incomplète pour la simulation, donne la taille
+        (``a_la_main``), avec son compte RÉEL. Sans panneau posé : rien ; un toit garde sa marque."""
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.services.pose_pour_moteur import pose_servie
+
+        def servie(poses, zones=()):
+            layout = {'version': 2, 'pin': {'lat': 33.5731, 'lng': -7.5898}, 'zones': list(zones), 'poseSurfaces': [{
+                'id': 'champ-1', 'kind': 'sol', 'label': 'Champ', 'moduleWc': 710, 'tiltDeg': 20,
+                'rowAzimuthDeg': 90, 'engine': {'modules': poses}}]}
+            calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Pose 2175',
+                                                   roof_layout=layout, layout_hash='e' * 64)
+            pose = pose_servie(self.company, calepinage.pk)
+            return pose['nb_panneaux'], pose['complete'], pose['a_la_main']
+
+        toit = copy.deepcopy(calx5.LAYOUT)['zones'][0]
+        toit['geometry']['poseManuelle'] = False
+        self.assertEqual(servie(408), (408, False, True))
+        self.assertEqual(servie(0), (0, False, False))
+        self.assertEqual(servie(408, [toit]), (420, False, False))  # toit posé par l'outil : sa marque décide
+
     def test_acal2095_le_couple_est_juge_sur_les_chaines_de_la_pose(self):
         """ACAL2095 — ``refus_du_couple_sur_la_pose`` : aucun refus pour une pose dont les chaînes
         tiennent dans l'onduleur ; le refus bloquant d'une chaîne hors plage ; ``None`` pour un

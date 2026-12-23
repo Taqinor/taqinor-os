@@ -75,7 +75,13 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: 3 (22/12/2026) : les changements de rendu de décembre (angles arrondis,
 #: nombres et textes lisibles) et le pied du rapport d'étude, sans numéro
 #: interne.
-VERSION_RENDU = 3
+#: 4 (23/12/2026) : la table des pertes du rapport à largeurs de colonnes
+#: fixes (rapport trop lent pour être servi) ; la liste plate ne sort plus de
+#: la page, la table IAM garde sa largeur naturelle.
+#: 4 aussi : un métré de terre sans longueur connue s'imprime « à mesurer à
+#: la visite », plus « 0 m » ; de même la terre forfaitaire quand une longueur
+#: manque, et un métré partiel dit les tronçons à mesurer.
+VERSION_RENDU = 4
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
@@ -83,7 +89,8 @@ VERSION_RENDU = 3
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
-    3: '4e80cf252e9360291d70a26266df660fefe061752dace27b666955ea65077a52',
+    4: '8e5aedf53d56b24f4a7c9566eea672d0a3924c945c5ab7e528d0d50cd2eeff2d',
+    3: '78fb1bb80754aa9c0311f14596ac58a1663457d27b88da3a1e3dedfc9a3f91b5',
 }
 
 

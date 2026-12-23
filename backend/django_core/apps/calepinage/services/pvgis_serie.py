@@ -214,6 +214,12 @@ MOTIF_TMY_HORIZONTAL = (
     'modules avant la chaîne de pertes.')
 
 
+#: R92-09 — LA phrase d'une source météo qui ne répond pas (coupure, délai, surcharge, refus, réponse illisible) :
+#: la même partout, sans code ni nom technique ; la cause reste au journal.
+MOTIF_SOURCE_MUETTE = ("La source météo ne répond pas pour l'instant. Réessayez plus tard : "
+                       "rien n'est perdu.")
+
+
 class PvgisIndisponible(RuntimeError):
     """PVGIS injoignable, surchargé ou incohérent — AUCUNE production publiée.
 
@@ -652,7 +658,6 @@ class ClientPvgis:
             return en_cache, True
 
         url = self.construire_url(service, params)
-        dernier_motif = ''
         delai = timeout_s if timeout_s is not None else self.timeout_s
         coupures = 0
         tentative = 0
@@ -670,13 +675,9 @@ class ClientPvgis:
                 if reprendre and self._reprendre_apres_coupure(coupures, delai):
                     coupures += 1
                     continue
-                raise PvgisIndisponible(
-                    'PVGIS est injoignable ou trop lent à répondre : '
-                    'aucune production n\'est publiée — le module ne '
-                    'remplace jamais une mesure manquante par une estimation '
-                    'de repli.', passager=True)
+                raise PvgisIndisponible(MOTIF_SOURCE_MUETTE, passager=True)
             if statut == 529:
-                dernier_motif = 'PVGIS est surchargé'
+                logger.info('PVGIS est surchargé')
                 if tentative < self.retentatives_529:
                     self._dormir(ATTENTE_529_S * (tentative + 1))
                     tentative += 1
@@ -684,22 +685,16 @@ class ClientPvgis:
                 break
             if statut != 200:
                 logger.info('PVGIS a refusé la demande : statut %s', statut)
-                raise PvgisIndisponible(
-                    'PVGIS a refusé la demande : aucune production n\'est '
-                    'publiée.')
+                raise PvgisIndisponible(MOTIF_SOURCE_MUETTE)
             try:
                 charge = json.loads(corps)
             except ValueError:
                 logger.info('PVGIS : réponse illisible')
-                raise PvgisIndisponible(
-                    'La réponse de PVGIS est illisible : aucune production '
-                    'n\'est publiée.')
+                raise PvgisIndisponible(MOTIF_SOURCE_MUETTE)
             self.cache.poser(cle, charge, texte=corps)
             return charge, False
 
-        raise PvgisIndisponible(
-            f'{dernier_motif} après {self.retentatives_529 + 1} tentatives : '
-            'aucune production n\'est publiée.', passager=True)
+        raise PvgisIndisponible(MOTIF_SOURCE_MUETTE, passager=True)
 
     # ── l'irradiance NUE, celle que la chaîne de pertes consomme ────────
     def serie_irradiance(self, *, lat, lon, inclinaison_deg, aspect_deg,

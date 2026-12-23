@@ -10,7 +10,9 @@ passe par ces deux fonctions, porte ``services`` du calepinage.
   pour mot, que ``services/manquants_simulation.py``, plus le module ou
   l'onduleur non désigné) ; ``a_la_main`` = la marque ``geometry.poseManuelle``
   écrite par l'outil de toiture (relecture E6 M2), sinon (document d'avant la
-  marque) le compte POSÉ diffère du compte demandé (``neededPanels``).
+  marque) le compte POSÉ diffère du compte demandé (``neededPanels``) ; une pose
+  portée par les seules surfaces hors toit (champ au sol, ombrière, façade) n'a
+  ni marque ni compte demandé : incomplète, elle donne quand même la taille (ACAL2175).
 * :func:`simuler_pose` — la production de LA simulation de la pose
   (``simulation.simuler_calepinage``, non modifiée, une seule simulation) pour
   le matériel du moteur ; ``Calepinage.resultat`` en garde le DÉTAIL au même
@@ -94,6 +96,14 @@ def _a_la_main(layout, nb):
     return bool(nb) and demande is not None and nb != demande
 
 
+def _pose_hors_toit_seule(mesures):
+    """ACAL2175 — tous les panneaux posés le sont HORS du toit (champ au sol, ombrière, façade :
+    ``poseSurfaces``), d'après LE compte de :func:`mesures.mesures_du_document`. Rien n'y vient
+    de la facture : ``zones`` ne porte ni marque ni ``neededPanels``."""
+    kinds = {pan['kind'] for pan in mesures['pans'] if pan['modules'] > 0}
+    return bool(kinds) and 'toit' not in kinds
+
+
 def _manquants(calepinage, materiel=None):
     """``(contexte, meta, manquants)`` — manques de la simulation de cette pose."""
     from .manquants_simulation import manquants_de_simulation
@@ -129,8 +139,11 @@ def pose_servie(company, calepinage_id):
         _contexte, _meta, manquants = _manquants(calepinage)
         module_produit = _produit_du_module_pose(layout)
     nb = mesures['modules']
-    return {'nb_panneaux': nb, 'kwc': mesures['kwc'], 'complete': bool(nb) and not manquants,
-            'a_la_main': bool(nb) and _a_la_main(layout, nb),
+    complete = bool(nb) and not manquants
+    # ACAL2175 — une pose COMPLÈTE donne déjà la taille au moteur (décision du 18/12/2026), avec le
+    # module qu'il choisit : seule la pose hors toit incomplète laissait la facture dimensionner.
+    a_la_main = bool(nb) and (_pose_hors_toit_seule(mesures) and not complete or _a_la_main(layout, nb))
+    return {'nb_panneaux': nb, 'kwc': mesures['kwc'], 'complete': complete, 'a_la_main': a_la_main,
             'empreinte_pose': calepinage.layout_hash or '', 'manquants': manquants,
             'module_produit': module_produit}
 

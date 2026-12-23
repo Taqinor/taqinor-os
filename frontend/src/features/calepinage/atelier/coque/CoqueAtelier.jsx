@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
+import { ecouterMateriel } from '../../../../api/calepinageMateriel'
 import { ErrorBoundary, SkeletonCard, SkeletonText } from '../../../../ui'
 import BarreEnregistrement from '../BarreEnregistrement'
 import {
@@ -177,11 +178,19 @@ function useResultatServi(calepinageId, actif, relecture) {
   return actif ? data : null
 }
 
-/** Le détail servi (une seule lecture) : l'heure de la dernière version (`versions.derniere_le`). T4-B4-009 : le
+/** ACAL2177 — la plus récente des deux heures SERVIES (`null` ignorée) : jamais l'horloge du navigateur. */
+const plusRecente = (a, b) => (b && (!a || Date.parse(b) > Date.parse(a)) ? b : a ?? null)
+
+/** Le détail servi : l'heure de la dernière version (`versions.derniere_le`) et celle de l'en-tête (`enteteLe`, qui
+    compte aussi `saisie_electrique_le`), relu après chaque saisie électrique. T4-B4-009 : le
     bandeau ne lit plus le nom du lead ici (il remplaçait le nom du calepinage APRÈS le chargement, puis à chaque
     relecture) — un seul nom, celui du calepinage. */
 function useDetailServi(calepinageId, relecture, sceneModifiee = false) {
-  const [detail, setDetail] = useState({ le: null, panneaux: null, refusDevis: null, lu: false, relecture: undefined })
+  const [detail, setDetail] = useState({ le: null, enteteLe: null, panneaux: null, refusDevis: null, lu: false, relecture: undefined })
+  // ACAL2177 — une saisie électrique (publiée par le client d'API) ne crée aucune version : le détail est relu, sans
+  // effacer la lecture tenue (`relecture` inchangée).
+  const [saisies, setSaisies] = useState(0)
+  useEffect(() => ecouterMateriel(calepinageId, () => setSaisies((n) => n + 1)), [calepinageId])
   // Lot 41 — la lecture servie APRÈS laquelle la scène a été modifiée (« état d'après une lecture », posé au rendu) :
   // tant que la scène n'a pas bougé depuis la dernière lecture, cette lecture reste l'état connu.
   const [modifieeApres, setModifieeApres] = useState(false) // `false` : jamais modifiée (une relecture vaut une chaîne ou null)
@@ -194,13 +203,19 @@ function useDetailServi(calepinageId, relecture, sceneModifiee = false) {
       .then((rep) => {
         const n = rep?.data?.layout_nb_panneaux
         if (vivant) {
-          setDetail({ le: rep?.data?.versions?.derniere_le ?? null, panneaux: Number.isInteger(n) ? n : null,
+          const le = rep?.data?.versions?.derniere_le ?? null
+          setDetail({ le, enteteLe: plusRecente(le, rep?.data?.saisie_electrique_le), panneaux: Number.isInteger(n) ? n : null,
             refusDevis: rep?.data?.devis_refus_connu || null, lu: Boolean(rep?.data), relecture })
         }
       })
-      .catch(() => { if (vivant) setDetail({ le: null, panneaux: null, refusDevis: null, lu: false, echec: true, relecture }) })
+      .catch(() => {
+        if (!vivant) return
+        // Une relecture de saisie qui échoue garde la lecture déjà tenue de ce même enregistrement.
+        setDetail((p) => (p.lu && p.relecture === relecture ? p
+          : { le: null, enteteLe: null, panneaux: null, refusDevis: null, lu: false, echec: true, relecture }))
+      })
     return () => { vivant = false }
-  }, [calepinageId, relecture])
+  }, [calepinageId, relecture, saisies])
   // T4-U4-015 — l'heure lue AVANT le dernier enregistrement n'est jamais servie pour lui (aucun « 16:10 » le temps
   // que la relecture revienne) : `null` jusqu'à la relecture qui suit cet enregistrement.
   // Lot 23 / O-1 — `lu` : le serveur a relu le document APRÈS cet enregistrement ; `panneaux` : le compte de ce document
@@ -211,8 +226,8 @@ function useDetailServi(calepinageId, relecture, sceneModifiee = false) {
   // qu'elle revienne, au lieu de reproposer « Enregistrer le calepinage ». Une scène modifiée puis enregistrée attend, elle,
   // la relecture (T4-U4-015, lot 23 / O-1).
   const garde = !courant && detail.lu && !sceneModifiee && modifieeApres !== detail.relecture
-  if (garde) return { le: detail.le, panneaux: detail.panneaux, refusDevis: detail.refusDevis, lu: true, echec: false }
-  return { le: courant ? detail.le : null, panneaux: courant ? detail.panneaux : null,
+  if (garde) return { le: detail.le, enteteLe: detail.enteteLe, panneaux: detail.panneaux, refusDevis: detail.refusDevis, lu: true, echec: false }
+  return { le: courant ? detail.le : null, enteteLe: courant ? detail.enteteLe : null, panneaux: courant ? detail.panneaux : null,
     refusDevis: courant ? detail.refusDevis : null, lu: courant && detail.lu, echec: courant && detail.echec === true }
 }
 
@@ -576,7 +591,7 @@ export default function CoqueAtelier({
               className="cal-bouton-marine cal-bouton-devis inline-flex items-center justify-center no-underline" />
           )}
           enregistrement={enregistrementVrai && <BarreEnregistrement {...enregistrementVrai} etatPropre={etatPropre}
-            derniereVersionLe={derniereVersionLe} />} />
+            derniereVersionLe={detailServi.enteteLe} />} />
         <BandeauAlertes cache={!!presentation} calepinageId={calepinageId}>
           <VersionCreee creee={lieu.state?.versionCreee} />
           {refusSansToit && sansToit && (

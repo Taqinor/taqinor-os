@@ -1038,6 +1038,7 @@ export const ALL_HOOKS = [
   'cal-sundiagram-graduation',
   'cal-detection-obstacle-cible',
   'cal-panneaux-disposition',
+  'cal-panneaux-toit-terrasse',
   'cal-toit-plat-confirme',
   'cal-doc-sorties-apercu',
   // ── Lot 10 (hooks lus par les tests d'écran de la coque) ──

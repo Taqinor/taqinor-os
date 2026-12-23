@@ -185,6 +185,9 @@ class CalepinageDepuisModeleCorpsSerializer(drf_serializers.Serializer):
         required=False, min_value=1, max_value=ID_MAX)
     devis_id = drf_serializers.IntegerField(
         required=False, min_value=1, max_value=ID_MAX)
+    # D-AGR-16 — avec ``devis_id`` : l'ouvert du lead d'où vient le geste.
+    calepinage_id = drf_serializers.IntegerField(
+        required=False, min_value=1, max_value=ID_MAX)
     titre = ChaineStricte(required=False, allow_blank=True, max_length=200,
                           trim_whitespace=False)
     preset_id = ChaineStricte(required=False, allow_blank=True,
@@ -236,6 +239,9 @@ def _depuis_modele_corps(self, request):
     Un modèle d'une autre société est INTROUVABLE (404) ; un jeu de réglages
     inconnu est refusé en nommant ``preset_id`` ; ``preset_id`` absent ⇒
     création strictement identique à la porte d'aujourd'hui.
+
+    D-AGR-16 — ``{devis_id, calepinage_id}`` : le devis se rattache à CE
+    calepinage ouvert de son lead (404 sinon), jamais à un neuf.
     """
     from ..services.creation import (
         CreationRefusee, DevisTenuParUnArchive, corps_conflit,
@@ -269,7 +275,8 @@ def _depuis_modele_corps(self, request):
         elif devis_id:
             calepinage, cree = obtenir_ou_creer_pour_devis(
                 devis_id, company, user=request.user, titre=titre,
-                preset_id=preset_id)
+                preset_id=preset_id,
+                calepinage_id=corps.get('calepinage_id'))
             if not cree:
                 # ACAL295 — l'existant hors de la vue de l'appelant : 409
                 # sans identifiant ni nom ; visible : servi comme avant.

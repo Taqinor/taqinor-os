@@ -57,6 +57,7 @@ _ATTR_EMPREINTE_POSE = '_liste_empreinte_pose_simulee'
 _ATTR_HASH_SIMULATION = '_liste_hash_simulation'
 _ATTR_PRODUCTION = '_liste_production_servie'
 _ATTR_RESULTAT_JUGE = '_liste_resultat_du_jugement'
+_ATTR_VERSION_SIMULATION = '_liste_version_simulation'
 
 #: ``production_nature`` : ce que ``production_kwh_an`` est.
 NATURE_SIMULATION = 'simulation'
@@ -77,7 +78,8 @@ def annoter(queryset):
            _ATTR_MODULES_SIMULES: KeyTextTransform('total_modules', pose),
            _ATTR_KWC_SIMULE: KeyTextTransform('kwc', pose),
            _ATTR_EMPREINTE_POSE: KeyTextTransform(CLE_EMPREINTE_POSE, 'resultat'),
-           _ATTR_HASH_SIMULATION: KeyTextTransform('hash_entree', en_tete)})
+           _ATTR_HASH_SIMULATION: KeyTextTransform('hash_entree', en_tete),
+           _ATTR_VERSION_SIMULATION: KeyTextTransform('version_simulation', en_tete)})
 
 
 def _positif(texte):
@@ -198,10 +200,21 @@ def _a_juger_a_jour(calepinage):
             and not _perimee_sans_jugement(calepinage))
 
 
+def _autre_version(calepinage):
+    """P93-02 — simulation rangée sous une AUTRE version du calcul : l'empreinte du jour porte la
+    version, elle ne peut plus être égale. Périmée sans rien recomposer. Version absente : on juge."""
+    from .simulation import VERSION_SIMULATION
+
+    rangee = getattr(calepinage, _ATTR_HASH_SIMULATION, None)
+    version = getattr(calepinage, _ATTR_VERSION_SIMULATION, None)
+    return (bool(rangee) and isinstance(version, str) and bool(version)
+            and version != VERSION_SIMULATION)
+
+
 def _perimee_sans_jugement(calepinage):
     """Lot 73 (E2) — la ligne est déjà périmée par sa POSE (autre toit, pose modifiée, autre kWc) :
     :func:`production_servie` ne la juge pas, son ``resultat`` n'est donc jamais chargé."""
-    if _autre_toit(calepinage) or pose_simulee_perimee(
+    if _autre_version(calepinage) or _autre_toit(calepinage) or pose_simulee_perimee(
             getattr(calepinage, _ATTR_EMPREINTE_POSE, None), getattr(calepinage, 'layout_hash', None)):
         return True
     simule, carte = _kwc_simule(calepinage), kwc_pose(calepinage)

@@ -31,9 +31,10 @@ GESTE_BATTERIE_RETIREE = '« Garder le devis » retire la batterie désignée da
 GESTE_BATTERIE_A_LA_MAIN = ('Le devis ne désigne pas une batterie unique du catalogue : choisissez-la à l’étape '
                             'Électrique, ou mettez à jour le devis.')
 GESTE_BATTERIE_ABSENTE = ('« Garder le devis » désigne cette batterie dans le calepinage. Pour un projet sans '
-                          'batterie, retirez-la du devis : sa mise à jour ne la retire pas toujours.')
+                          'batterie, gardez le calepinage puis mettez à jour le devis : elle en sera retirée.')
 GESTE_BATTERIE_ABSENTE_A_LA_MAIN = ('Le devis ne désigne pas une batterie unique du catalogue : choisissez-la à '
-                                    'l’étape Électrique, ou retirez-la du devis.')
+                                    'l’étape Électrique, ou gardez le calepinage puis mettez à jour le devis : elle en '
+                                    'sera retirée.')
 AUCUNE_BATTERIE = 'aucune batterie'
 
 PHRASE = ('Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : %s. Le contrôle électrique '
@@ -323,6 +324,27 @@ def _reprises_du_devis(ecarts, batterie_stockee):
     return donnees
 
 
+def _choisir_sans_batterie(calepinage, ecarts, user):
+    """Lot 73 — « Garder le calepinage » devant une batterie que seul le devis porte : l'installation est SANS
+    batterie. Le document l'écrit comme un CHOIX (``scenarioSource``), sans quoi la mise à jour du devis lirait
+    une pose muette et garderait la batterie. Un calepinage sans dessin n'a rien à porter."""
+    from .layout import LayoutRefuse, enregistrer_layout
+
+    layout = calepinage.roof_layout
+    if not isinstance(layout, dict) or not layout or not any(
+            ecart['element'] == 'batterie' and ecart['calepinage'] is None for ecart in ecarts):
+        return
+    voulu = {cle: valeur for cle, valeur in layout.items() if cle != 'battery'}
+    voulu.update(scenario='reseau', scenarioSource='choix')
+    if voulu == layout:
+        return
+    try:
+        enregistrer_layout(calepinage, voulu, user=user, libelle='Installation sans batterie')
+    except LayoutRefuse as refus:
+        raise ArbitrageRefuse(str(refus), champ='garde') from refus
+    calepinage.refresh_from_db()
+
+
 def arbitrer(calepinage, garde, jeton, *, user):
     """Applique le choix du vendeur sur les écarts qu'il a VUS, puis rend les écarts relus.
 
@@ -344,10 +366,12 @@ def arbitrer(calepinage, garde, jeton, *, user):
         donnees = _reprises_du_devis(vus['ecarts'], entree_stockee(calepinage).get('batterie'))
         if not donnees:
             raise ArbitrageRefuse(MESSAGE_RIEN_A_REPRENDRE, champ='garde')
-    elif not onduleur_designe_a_la_main(calepinage):
-        # La resynchronisation ne porte au devis qu'un onduleur DÉSIGNÉ : celui qui est jugé le devient.
-        donnees = {'onduleur_produit': ecart['calepinage']['produit'] for ecart in vus['ecarts']
-                   if ecart['element'] == 'onduleur'}
+    else:
+        if not onduleur_designe_a_la_main(calepinage):
+            # La resynchronisation ne porte au devis qu'un onduleur DÉSIGNÉ : celui qui est jugé le devient.
+            donnees = {'onduleur_produit': ecart['calepinage']['produit'] for ecart in vus['ecarts']
+                       if ecart['element'] == 'onduleur'}
+        _choisir_sans_batterie(calepinage, vus['ecarts'], user)
     if donnees:
         enregistrer_entree(calepinage, donnees, user=user)
         calepinage.refresh_from_db()

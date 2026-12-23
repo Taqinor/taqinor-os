@@ -914,6 +914,17 @@ def batterie_a_rendre(verrou, layout):
             and scenario_de_resynchro(verrou, layout) == COMPOSITION_AVEC)
 
 
+def batterie_a_retirer(verrou, layout):
+    """Lot 73 — le miroir de :func:`batterie_a_rendre` : un premier brouillon qui porte une batterie alors que la
+    fiche du lead demande « sans » et que la pose n'a fait aucun choix ; la mise à jour la retire même sur un
+    dessin inchangé. Un devis envoyé, sa version suivante ou un devis « Les deux » ne sont pas concernés."""
+    from apps.ventes.domain.scenario import SCENARIO_LES_DEUX
+
+    deux = (getattr(verrou, 'etude_params', None) or {}).get('scenario') == SCENARIO_LES_DEUX
+    return (not deux and brouillon_premier(verrou) and scenario_ambigu(layout) and _a_une_batterie(verrou)
+            and souhait_explicite(getattr(verrou, 'lead', None)) == COMPOSITION_SANS)
+
+
 def _resynchro_inchangee(veut_batterie, stocke):
     return veut_batterie, {'modifiees': 0, 'a_ecrire': False, 'marqueur': stocke}
 
@@ -1409,10 +1420,22 @@ def build_devis_from_layout(*, layout, user, company, lead=None, client=None,
     annonces += suppositions + ([phrase_phase] if phrase_phase else [])
     if journal is not None and suppositions:  # la même phrase à l'aperçu (round 4)
         journal['suppositions_toit'] = suppositions
+    # P93-07 — la batterie demandée sur la fiche et non proposée est DITE, avant (aperçu) et après le geste.
+    non_proposee = (batterie_demandee_non_proposee(layout, lead, company)
+                    if intention.scenario == COMPOSITION_SANS else None)
+    if non_proposee:
+        annonces.append(non_proposee)
     if a_blanc:
+        from apps.ventes.domain.composition import avertissement_option_avec_retiree
         from apps.ventes.domain.pipeline import composer_l_intention, specs_de_composition
 
-        return specs_de_composition(composer_l_intention(None, intention, [])[2])
+        dites = []
+        composition = composer_l_intention(None, intention, dites)[2]
+        retiree = avertissement_option_avec_retiree()  # l'option retirée par la composition elle-même (stock…)
+        non_proposee = non_proposee or (retiree if retiree in dites else None)
+        if journal is not None and non_proposee:
+            journal['batterie_non_proposee'] = non_proposee
+        return specs_de_composition(composition)
     resultat = appliquer(None, intention)
     devis = resultat['devis']
     line_specs = resultat['composition']
@@ -1488,6 +1511,7 @@ from apps.ventes.domain.catalogue import (  # noqa: E402 — fin de module (anti
 )
 from apps.ventes.domain.geometrie import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     arbitrer_compte_calepinage,
+    batterie_demandee_non_proposee,
     lire_layout,
     modeles_designes,
     scenario_ambigu,

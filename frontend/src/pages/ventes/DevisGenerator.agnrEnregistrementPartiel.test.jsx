@@ -15,6 +15,10 @@ vi.mock('../../api/crmApi', async () => (await import('../../test/mocksApiDevis.
 vi.mock('../../api/stockApi', async () => (await import('../../test/mocksApiDevis.js')).apiAutoMock())
 vi.mock('../../api/parametresApi', async () => (await import('../../test/mocksApiDevis.js')).apiAutoMock())
 vi.mock('../../api/ventesApi', async () => (await import('../../test/mocksApiDevis.js')).apiAutoMock())
+vi.mock('../../api/axios', () => ({ default: { get: vi.fn(() => new Promise(() => {})), post: vi.fn(() => new Promise(() => {})) } }))
+vi.mock('../../api/calepinageApi', () => ({
+  default: { calepinages: { designContext: vi.fn(async () => ({ data: null })), depuisModele: vi.fn() } },
+}))
 
 const REFUS = {
   response: {
@@ -93,4 +97,72 @@ describe('AGNR21 — enregistrement partiel', () => {
     expect(vue.ventesApi.replaceLignesDevis.mock.calls.at(-1)[0]).toBe(900)
     expect(vue.ventesApi.createDevisAtomic).toHaveBeenCalledTimes(1)
   }, 60000)
+})
+
+// D-AGR-16 — le devis agricole créé depuis l'atelier est LIÉ au calepinage qui
+// l'a produit (`depuis-modele` adopte l'ouvert du lead).
+describe('D-AGR-16 — devis agricole créé depuis l’atelier', () => {
+  const creer = async (parametres, reponse) => {
+    const vue = await monter(`/ventes/devis/nouveau?lead=${LEAD.id}${parametres}`, {
+      leads: [{ ...LEAD, type_installation: 'agricole' }],
+      avant: ({ ventesApi }) => {
+        ventesApi.createDevisAtomic.mockResolvedValue({
+          data: { id: 900, reference: 'DEV-202610-0900', statut: 'brouillon' },
+        })
+      },
+    })
+    // Le kit du contrat, réduit aux deux produits que le catalogue du harnais porte.
+    const contrat = exempleContrat('ventes', 'etude_pompage_preview', 'exemple')
+    const produits = { pompe: 201, variateur: 202 }
+    const apercu = { ...contrat, kit: { ...contrat.kit, options: [], inclus: contrat.kit.inclus
+      .filter((l) => produits[l.cle]).map((l) => ({ ...l, produit: produits[l.cle] })) } }
+    const axios = (await import('../../api/axios')).default
+    axios.post.mockImplementation((url) => (String(url).includes('etude-pompage/preview')
+      ? Promise.resolve({ data: apercu })
+      : new Promise(() => {})))
+    const { calepinages } = (await import('../../api/calepinageApi')).default
+    calepinages.depuisModele.mockImplementation(reponse)
+    await attendreStable(vue.container, act)
+    await cliquerEnregistrer(/^Pompe neuve$/)
+    await cliquerEnregistrer(/^Volume déclaré$/)
+    for (const [id, value] of [['gen-besoin-volume', '120'], ['gen-hmt', '60']]) {
+      await act(async () => { fireEvent.change(document.getElementById(id), { target: { value } }) })
+    }
+    await attendreStable(vue.container, act)
+    await act(async () => { fireEvent.click(screen.getByTestId('btn-auto-remplir')) })
+    await attendreStable(vue.container, act)
+    await cliquerEnregistrer(/Créer le devis/)
+    await waitFor(() => expect(vue.ventesApi.createDevisAtomic,
+      screen.queryByTestId('erreur-enregistrement')?.textContent).toHaveBeenCalledTimes(1), { timeout: 5000 })
+    await attendreStable(vue.container, act)
+    return calepinages
+  }
+
+  it('la liaison part après la création, avec le devis créé', async () => {
+    const calepinages = await creer('&calepinage=5', async () => ({ data: { id: 5 } }))
+    expect(calepinages.depuisModele).toHaveBeenCalledTimes(1)
+    expect(calepinages.depuisModele).toHaveBeenCalledWith(
+      { devis_id: 900, calepinage_id: 5 }, { idempotencyKey: 'lien-devis-900' })
+  }, 90000)
+
+  it('sans atelier d’arrivée : aucune liaison', async () => {
+    const calepinages = await creer('', async () => ({ data: { id: 5 } }))
+    expect(calepinages.depuisModele).not.toHaveBeenCalled()
+  }, 90000)
+
+  it('ce qui n’est pas lié est dit, le devis reste enregistré', async () => {
+    const { lierDevisALAtelier } = await import('../../features/ventes/quote/hooks/usePersistanceDevis.js')
+    const { calepinages } = (await import('../../api/calepinageApi')).default
+    const base = { atelier: { calepinage: '5', lead: '77' }, mode: 'agricole', leadId: 77, devisId: 900 }
+    calepinages.depuisModele.mockReset()
+    calepinages.depuisModele.mockRejectedValueOnce({ response: { data: { detail: 'Calepinage archivé.' } } })
+    expect(await lierDevisALAtelier(base)).toMatch(/non rattaché à son calepinage : Calepinage archivé\./)
+    calepinages.depuisModele.mockResolvedValueOnce({ data: { id: 6 } })
+    expect(await lierDevisALAtelier(base)).toMatch(/un autre calepinage/)
+    // Autre marché, ou lead changé à l'écran : aucun appel.
+    calepinages.depuisModele.mockClear()
+    expect(await lierDevisALAtelier({ ...base, mode: 'residentiel' })).toBe('')
+    expect(await lierDevisALAtelier({ ...base, leadId: 78 })).toBe('')
+    expect(calepinages.depuisModele).not.toHaveBeenCalled()
+  })
 })

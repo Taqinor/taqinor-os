@@ -39,7 +39,7 @@ CHAMPS_IMPOSES = ('nb_panneaux', 'panneau_produit_id', 'onduleur_produit_id',
 
 #: Seuil « recommander ET signaler » (décision du 23/10, > 120 panneaux).
 PANNEAUX_A_SIGNALER = 120
-#: La borne publiée de ``DevisAutoRequest.nb_panneaux``.
+#: La borne publiée de ``DevisAutoRequest.nb_panneaux`` : elle juge un nombre TAPÉ, jamais une pose réelle.
 NB_PANNEAUX_MAX = 200
 RATIO_DC_AC = (0.8, 1.4)
 
@@ -283,8 +283,9 @@ def _fmt(valeur):
     return fmt(valeur)
 
 
-def _refuser_modes(imposes, *, target_kwc, scenario, lead):
-    """Les règles d'entrée du mode imposé — refus 409 nommant le champ."""
+def _refuser_modes(imposes, *, target_kwc, scenario, lead, nb_de_la_pose=None):
+    """Les règles d'entrée du mode imposé — refus 409 nommant le champ. ``nb_de_la_pose`` : voir
+    :func:`preparer_imposition`."""
     marche = (getattr(lead, 'type_installation', '') or '').strip().lower()
     if marche and marche != 'residentiel':
         raise AutoDevisError(
@@ -295,7 +296,8 @@ def _refuser_modes(imposes, *, target_kwc, scenario, lead):
         raise AutoDevisError(
             'Composition imposée : indiquez le nombre de panneaux.',
             field='nb_panneaux')
-    if not 1 <= int(imposes['nb_panneaux']) <= NB_PANNEAUX_MAX:
+    nb = int(imposes['nb_panneaux'])
+    if not 1 <= nb <= NB_PANNEAUX_MAX and not (nb >= 1 and nb == nb_de_la_pose):
         # Borne de ``DevisAutoRequest`` ; le dry-run (``devis/composition/``)
         # publie une borne plus large et passe aussi par ici.
         raise AutoDevisError(
@@ -556,13 +558,17 @@ def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
 
 def preparer_imposition(*, company, lead, imposes, scenario=None,
                         target_kwc=None, user=None, hors_reseau=False,
-                        pose_cablee=None):
+                        pose_cablee=None, nb_de_la_pose=None):
     """Résout et contrôle une composition imposée SANS rien écrire : rend
     ``(Imposition, alertes, phase du lead, hors réseau)``. Partagée par la
     création (:func:`build_devis_auto_impose`) et le dry-run
     ``POST devis/composition/`` (règle U3 : l'aperçu et la création composent
     le même kit). Sans lead (dry-run), ``hors_reseau`` vient de l'appelant et
-    aucune phase n'est déclarée."""
+    aucune phase n'est déclarée.
+
+    ``nb_de_la_pose`` (ACAL2175) : le compte RÉELLEMENT posé, relu du calepinage par le moteur ou par le
+    brouillon qui suit sa version — jamais par une requête. Ce compte-là n'est pas une saisie :
+    :data:`NB_PANNEAUX_MAX` ne le refuse pas ; tout autre nombre reste borné."""
     from django.utils import timezone
 
     from apps.ventes.domain import resolution_catalogue as rc
@@ -571,7 +577,7 @@ def preparer_imposition(*, company, lead, imposes, scenario=None,
     alertes = []
     demande = (scenario or '').strip().lower()
     marche = _refuser_modes(imposes, target_kwc=target_kwc, scenario=demande,
-                            lead=lead)
+                            lead=lead, nb_de_la_pose=nb_de_la_pose)
     if lead is not None and not marche:
         _alerter(alertes, 'type_installation_suppose', (
             "Type d'installation non renseigné sur le lead : résidentiel "

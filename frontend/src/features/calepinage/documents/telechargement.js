@@ -39,6 +39,30 @@ export const MINUTES_DE_DELAI = DELAI_TELECHARGEMENT_MS / 60000
 export const DELAI_PREPARATION_LONGUE_MS = 90000
 export const OPTIONS_TELECHARGEMENT = { timeout: DELAI_TELECHARGEMENT_MS, suppressErrorToast: true }
 
+/* ACAL2174 — une préparation longue (rapport d'étude) répond 202 « en cours » : la même demande est répétée
+   jusqu'au fichier (200) ou au refus (rejet axios, seul cas où l'écran offre « Relancer »). Le serveur clôt
+   lui-même en échec une préparation sans issue : aucun plafond ici. */
+export const INTERVALLE_ETAT_MS = 3000
+/* Coupures réseau d'affilée tolérées PENDANT l'attente avant de rendre l'erreur. */
+const COUPURES_TOLEREES = 3
+
+export async function attendreLeDocument(demander, { abandon = () => false } = {}) {
+  let reponse = await demander()
+  let coupures = 0
+  while (reponse?.status === 202) {
+    await new Promise((suite) => { setTimeout(suite, INTERVALLE_ETAT_MS) })
+    if (abandon()) return null
+    try {
+      reponse = await demander()
+      coupures = 0
+    } catch (erreur) {
+      coupures += 1
+      if (erreur?.response || coupures >= COUPURES_TOLEREES) throw erreur
+    }
+  }
+  return reponse
+}
+
 /** Le corps JSON d'une erreur axios dont la réponse est un BLOB
     (`responseType: 'blob'` — c'est le cas de tout téléchargement de ce
     panneau) : le corps d'erreur voyage lui aussi en blob, il faut le relire

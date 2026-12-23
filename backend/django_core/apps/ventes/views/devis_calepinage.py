@@ -704,8 +704,8 @@ class DevisCalepinageActionsMixin:
         # QJR516 — POST gardé (geste ETUDE).
         # Passe-outre du directeur (vague 2) — l'écriture passe par le
         # calepinage lié : la garde est celle de la CONCEPTION
-        # (``modifiabilite.passe_outre_conception`` — jamais un devis inactif,
-        # agricole ou multi-villa), que le verrou du calepinage et la resynchro
+        # (``modifiabilite.passe_outre_conception`` — jamais un devis inactif
+        # ou multi-villa), que le verrou du calepinage et la resynchro
         # relisent ensuite. Le refus de l'équipe ne change pas.
         if _refus_modifiabilite(devis, 'ETUDE'):
             from ..domain.modifiabilite import (

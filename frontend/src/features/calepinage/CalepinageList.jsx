@@ -146,6 +146,8 @@ function responsableDe(ligne) {
 /* CALX342 — la BORNE du comparatif de calepinages : celle du serveur
    (`services/comparaison_projets.py::BORNE_PROJETS`, CALX341 — PV*SOL compare
    5 projets). Une case de plus serait refusée 400 sous le champ `ids`. */
+// P93-02 — 50 lignes dépassaient le délai réseau (31 s mesurées) ; 25 répondaient en 7 s.
+const TAILLE_PAGE = 24
 const BORNE_COMPARAISON = 5
 
 /* ── La carte (maquette « Liste ») ────────────────────────────────────────
@@ -358,12 +360,12 @@ export default function CalepinageList() {
 
   // T4-B4-002 — une lecture restée sans réponse (délai dépassé) est relancée une fois ; un échec qui dure garde « Réessayer ».
   const { data, loading, error, refetch } = useResource(
-    (p) => lireAvecReprise(() => calepinageApi.calepinages.list(p)),
+    (p) => lireAvecReprise(() => calepinageApi.calepinages.list({ ...p, page_size: TAILLE_PAGE })),
     params,
     {
       initialData: null,
       select: (res) => res?.data ?? null,
-      errorMessage: (e) => errMsg(e, 'Impossible de charger les calepinages.'),
+      errorMessage: (e) => errMsg(e, 'Impossible de charger les calepinages. Cliquez sur « Réessayer ».'),
     },
   )
 
@@ -637,7 +639,12 @@ export default function CalepinageList() {
         </Card>
       ) : null}
 
-      {loading ? (
+      {/* P93-02 — une relecture longue ne vide jamais la liste déjà affichée. */}
+      {loading && lignes.length > 0 ? (
+        <p role="status" className="text-sm text-muted-foreground">Actualisation de la liste…</p>
+      ) : null}
+
+      {loading && lignes.length === 0 ? (
         /* Squelette de la forme des vignettes (image + titre + ligne) : la liste met 4 à 6 s à arriver, l'écran ne reste pas vide. */
         <div role="status" aria-label="Chargement des calepinages" className="cliste-grille grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -670,7 +677,7 @@ export default function CalepinageList() {
         />
       ) : null}
 
-      {!loading && lignes.length > 0 ? (
+      {lignes.length > 0 ? (
         <>
           <div className="cliste-grille grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {lignes.map((ligne) => (

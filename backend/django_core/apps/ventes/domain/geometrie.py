@@ -474,11 +474,26 @@ def souhait_explicite(lead):
     return COMPOSITION_AVEC if choix == 'avec' else None
 
 
+def deux_options_ecrites(lead):
+    """P93-07 — « Les deux options » ÉCRIT sur la fiche : une demande de batterie, jamais un champ vide
+    (``option_de_la_pose`` rend ``'les_deux'`` dans les deux cas)."""
+    return (getattr(lead, 'batterie_souhaitee', '') or '').strip() == COMPOSITION_LES_DEUX
+
+
+def _refus_de_l_option_batterie(lead, company):
+    """Les phrases de :func:`verifier` quand ``company`` ne sait pas composer l'option batterie, sinon ``None``."""
+    return verifier(IntentionComposition(
+        company=company if company is not None else getattr(lead, 'company', None),
+        nb_panneaux=1, scenario=COMPOSITION_AVEC))
+
+
 def _option_du_lead_pour_la_pose(lead, company):
     """Lot 73 (D3) — l'option d'une pose MUETTE : ``option_de_la_pose`` (D-ACAL-109). Les DEUX options d'un
-    lead sans souhait écrit valent pour le seul marché résidentiel, et seulement quand ``company`` sait composer
-    l'option batterie (:func:`verifier`) : une option non composée n'est pas proposée, le devis sort en réseau.
-    Un souhait écrit n'est jamais retiré ici : sans batterie au catalogue, il reste un refus nommé."""
+    lead sans souhait écrit valent pour le seul marché résidentiel ; ÉCRITES sur la fiche, elles valent aussi en
+    commercial et en industriel (P93-07). Dans tous les cas seulement quand ``company`` sait composer l'option
+    batterie (:func:`verifier`) : une option non composée n'est pas proposée, le devis sort en réseau et
+    :func:`batterie_demandee_non_proposee` le dit. « Avec » seul n'est jamais retiré ici : sans batterie au
+    catalogue, il reste un refus nommé."""
     from apps.ventes.conception.autre_option import option_de_la_pose
     from apps.ventes.domain.etude_schema import MARCHES_CI
 
@@ -486,11 +501,32 @@ def _option_du_lead_pour_la_pose(lead, company):
     if option != COMPOSITION_LES_DEUX:
         return option
     marche = (getattr(lead, 'type_installation', '') or '').strip().lower()
-    company = company if company is not None else getattr(lead, 'company', None)
-    if marche in MARCHES_CI + ('agricole',) or verifier(IntentionComposition(
-            company=company, nb_panneaux=1, scenario=COMPOSITION_AVEC)):
+    if (marche == 'agricole' or (marche in MARCHES_CI and not deux_options_ecrites(lead))
+            or _refus_de_l_option_batterie(lead, company)):
         return COMPOSITION_SANS
     return option
+
+
+#: Un pompage ne compose jamais de batterie : dit à l'écran interne quand la fiche en demande une.
+POMPAGE_SANS_BATTERIE = 'Pompage : pas de batterie dans la composition'
+
+
+def batterie_demandee_non_proposee(layout, lead, company=None):
+    """P93-07 — la phrase INTERNE d'une fiche qui demande « Les deux options » quand le devis de ``layout`` sort
+    sans batterie parce que le catalogue ne la compose pas ; ``None`` sinon (rien de demandé, option choisie dans
+    le document, batterie composable, site isolé). Fiche agricole : :data:`POMPAGE_SANS_BATTERIE`, jamais le
+    silence."""
+    if lead is None or not deux_options_ecrites(lead) or not scenario_ambigu(layout):
+        return None
+    if str(getattr(lead, 'type_installation', None) or '').strip().lower() == 'agricole':
+        return POMPAGE_SANS_BATTERIE
+    from apps.ventes.conception.autre_option import option_de_la_pose
+
+    raisons = _refus_de_l_option_batterie(lead, company) if option_de_la_pose(lead) else None
+    if not raisons:
+        return None
+    texte = ' '.join(raisons)
+    return 'Batterie demandée sur la fiche, non proposée : %s' % (texte[:1].lower() + texte[1:])
 
 
 def scenario_du_layout(layout, lead=None, company=None):
@@ -503,7 +539,8 @@ def scenario_du_layout(layout, lead=None, company=None):
     l'option du ``lead`` (:func:`_option_du_lead_pour_la_pose`, jugée au catalogue de
     ``company``), sans lead ``'sans'``, le défaut d'hier ;
     ``'reseau'`` sans marque de choix (:func:`scenario_ambigu`) ⇒ le souhait
-    EXPLICITE du ``lead``, sinon le document.
+    EXPLICITE du ``lead`` (« les deux options » écrites comprises, P93-07),
+    sinon le document.
     """
     brut = str((layout or {}).get('scenario') or '').lower()
     if lead is not None and not brut and not (layout or {}).get('battery'):
@@ -512,6 +549,8 @@ def scenario_du_layout(layout, lead=None, company=None):
         brut = {'avec': 'batterie'}.get(option, option or '')
     elif lead is not None and scenario_ambigu(layout) and souhait_explicite(lead):
         return souhait_explicite(lead)
+    elif lead is not None and scenario_ambigu(layout) and deux_options_ecrites(lead):
+        brut = _option_du_lead_pour_la_pose(lead, company) or brut
     if brut in (COMPOSITION_LES_DEUX, 'les deux', 'les-deux'):
         return COMPOSITION_LES_DEUX
     if ('batterie' in brut or 'hybride' in brut

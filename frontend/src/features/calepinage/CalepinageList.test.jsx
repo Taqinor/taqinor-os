@@ -41,7 +41,12 @@ const rendre = () => render(
   <MemoryRouter><ThemeProvider><CalepinageList /></ThemeProvider></MemoryRouter>,
 )
 
-const derniersParams = () => mocks.list.mock.calls.at(-1)?.[0] ?? {}
+// Les filtres de la dernière lecture ; la taille de page (constante de l'écran) a son propre test.
+const derniersParams = () => {
+  const filtres = { ...(mocks.list.mock.calls.at(-1)?.[0] ?? {}) }
+  delete filtres.page_size
+  return filtres
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -388,6 +393,18 @@ describe('CalepinageList (CAL35)', () => {
     fireEvent.click(within(alerte).getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByText('2 projets')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  // P93-02 — la liste se demande par petites pages, et une relecture ne la vide jamais.
+  it('lit des pages de 24 lignes et garde la liste affichée pendant une relecture', async () => {
+    rendre()
+    expect(await screen.findByText('2 projets')).toBeInTheDocument()
+    expect(mocks.list.mock.calls.at(-1)[0]).toMatchObject({ page_size: 24 })
+    const avant = screen.getByText(/calepinage\(s\) affiché\(s\)/).textContent
+    mocks.list.mockReturnValue(new Promise(() => {}))
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'toit' } })
+    expect(await screen.findByText('Actualisation de la liste…')).toBeInTheDocument()
+    expect(screen.getByText(/calepinage\(s\) affiché\(s\)/).textContent).toBe(avant)
   })
 
   describe('ACAL1310 — les filtres vivent dans l’URL', () => {

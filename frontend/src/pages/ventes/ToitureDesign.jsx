@@ -470,7 +470,7 @@ function AtelierToiture({
   const erreurBarre = genError ?? (catalogueIndisponible ? MESSAGE_CATALOGUE_INDISPONIBLE : null) ?? refusBrouillon
   // Passe-outre du directeur (vague 2) — le serveur dit lui-même si CE compte
   // franchit le gel de la conception du devis lié (`devis_lie.conception_franchissable` :
-  // Directeur, devis en vigueur accepté/refusé/expiré, ni agricole ni multi-villa) ;
+  // Directeur, devis en vigueur accepté/refusé/expiré ou agricole envoyé, pas multi-villa) ;
   // l'atelier reste alors ouvert, le refus marqué propose « Passer outre ».
   const gelFranchiParDirecteur = estCalepinage
     && contexte?.calepinage?.devis_lie?.conception_franchissable === true
@@ -504,7 +504,7 @@ function AtelierToiture({
       enPause: () => builderApi.current?.ajoutDePanEnCours?.() === true // ACAL1329 — rien avant le dernier point
         || releveRef.current?.glisseEnCours() === true, // ACAL1347 — ni pendant un glissé : écrit après le relâchement
       hacher: empreinteSansVue, // ACAL1345 — choisir un pan dans la liste n'écrit aucun brouillon
-      enregistrementEnCours: () => enregistrementEnVolRef.current, // T4-U4-025
+      enregistrementEnCours: () => enregistrementEnVolRef.current, aucunGeste: () => gestesRef.current?.aGeste() === false, // T4-U4-025, ACAL1661
       referenceInitiale: () => hashSceneReferenceRef.current, // T4-U4-025 — clé neuve : référence = document enregistré
     })
     gestionnaireBrouillonRef.current = gestionnaire

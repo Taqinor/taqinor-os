@@ -279,6 +279,35 @@ def _ouvert_aux_nouveaux_rendus(devis, niveau, coupure) -> bool:
     return jour >= date(*coupure)
 
 
+def instant_ville_ancree():
+    """Lot 69 (ville-inconnue) — l'instant RÉEL de mise en service de
+    :func:`ville_ancree_ouverte` (``apps.ventes.selectors_deploiement``, clé propre) ;
+    ``None`` : pas encore en service. Import local : ce module est importé par les modèles."""
+    from apps.ventes.selectors_deploiement import instant_ville_ancree as lire
+    return lire()
+
+
+def ville_ancree_ouverte(devis) -> bool:
+    """Lot 69 (ville-inconnue) — « nouveaux rendus seulement » (même portée que
+    :func:`_ouvert_aux_nouveaux_rendus`, sur l'instant RÉEL de mise en service, jamais une date
+    écrite d'avance) : le productible d'une ville hors table se lit sur son ancre pour ``None``
+    (aperçu), une doublure sans champ, un BROUILLON jamais envoyé et un devis envoyé depuis cet
+    instant. Un devis sorti du brouillon avant (repère : ``date_envoi``, à défaut
+    ``date_creation``), ou tant que l'instant n'est pas posé, garde le chiffre qu'il a imprimé."""
+    envoi = getattr(devis, 'date_envoi', None)
+    if envoi is None and getattr(devis, 'statut', None) in (None, '', 'brouillon'):
+        return True
+    repere = envoi or getattr(devis, 'date_creation', None)
+    if repere is None:
+        return True
+    instant = instant_ville_ancree()
+    if instant is None:
+        return False
+    if getattr(repere, 'tzinfo', None) is None:
+        repere = repere.replace(tzinfo=FUSEAU_SIGNATURE)
+    return repere >= instant
+
+
 #: Mise en service du retrait des coupures du lot 20 (D-ACAL-194) ; ne concerne QUE les signatures
 #: électroniques. Lot 20 fusionné sur main le 05/12/2026 à 23:02 UTC (23:02 à Casablanca aussi, en UTC+0
 #: avec la tzdata épinglée : la date ci-dessous tombe 58 min APRÈS la fusion) : date
@@ -611,6 +640,25 @@ def garde_sans_prix_de_l_etude(devis) -> bool:
     return _sorti_du_brouillon_avant(devis, instant_sans_prix_du_devis)
 
 
+def instant_mise_en_avant_meme_base():
+    """R92-16 — l'instant RÉEL de la mise en avant en une seule base ;
+    ``None`` : pas encore en service."""
+    from apps.ventes.selectors_deploiement import instant_mise_en_avant_meme_base as lire
+    return lire()
+
+
+def drapeaux_mise_en_avant(devis) -> dict:
+    """R92-16 — ``{'mise_en_avant_meme_base': True}`` pour un devis commerce ou
+    industrie (avec son étude) pas encore sorti du brouillon avant
+    :func:`instant_mise_en_avant_meme_base`, ``{}`` sinon."""
+    params = getattr(devis, 'etude_params', None)
+    if not (isinstance(params, dict) and isinstance(params.get('etude_ci'), dict)):
+        return {}
+    if _sorti_du_brouillon_avant(devis, instant_mise_en_avant_meme_base):
+        return {}
+    return {'mise_en_avant_meme_base': True}
+
+
 def drapeaux_nouveaux_rendus(devis, *, annexe=False) -> dict:
     """Les drapeaux de rendu « nouveaux rendus seulement » posés par le builder
     (D-ACAL-102, D-ACAL-111 à 114, lot 8 : :func:`drapeaux_pdf_2611`,
@@ -619,7 +667,7 @@ def drapeaux_nouveaux_rendus(devis, *, annexe=False) -> dict:
     technique ; le builder ne le passe pas (l'annexe pose le sien elle-même),
     sa charge reste donc identique."""
     return {**drapeaux_phrases_profil(devis), **drapeaux_pdf_2511(devis), **drapeaux_pdf_2611(devis),
-            **drapeaux_visite_avant_signature(devis),
+            **drapeaux_visite_avant_signature(devis), **drapeaux_mise_en_avant(devis),
             **(drapeaux_schema_electrique(devis) if annexe else {})}
 
 
@@ -864,3 +912,20 @@ def longueurs_saisies_ouvertes(jour) -> bool:
     :data:`COUPURE_LONGUEURS_SAISIES`."""
     from datetime import date
     return jour >= date(*COUPURE_LONGUEURS_SAISIES)
+
+
+#: Liaison AC tracée — le tracé AC du plan (onduleur → coffret AC → TGBT) donne
+#: la longueur du câble ``W2`` dans la SIMULATION et la vérification de chute du
+#: calepinage, avant les longueurs saisies
+#: (``services/liaison_dc_tracee.py::liaison_ac_tracee``). Même règle de date que
+#: :data:`COUPURE_LONGUEURS_SAISIES` : calculs faits à partir de ce jour
+#: seulement, une simulation rangée d'avant se LIT avec l'ancienne règle. À
+#: repousser avec elle si le lot 73 n'est pas déployé le 23/12 au plus tard.
+COUPURE_LIAISON_AC_TRACEE = (2026, 12, 24)
+
+
+def liaison_ac_tracee_ouverte(jour) -> bool:
+    """Un calcul du calepinage fait le ``jour`` (``datetime.date``) prend-il le
+    tracé AC du plan ? Voir :data:`COUPURE_LIAISON_AC_TRACEE`."""
+    from datetime import date
+    return jour >= date(*COUPURE_LIAISON_AC_TRACEE)

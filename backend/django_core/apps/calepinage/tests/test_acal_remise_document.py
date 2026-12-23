@@ -45,7 +45,9 @@ from apps.roles.models import Role
 from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
 from authentication.models import Company
 
-from .acal_livrables_helpers import calepinage_simule_reel, patch_materiel
+from .acal_livrables_helpers import (
+    calepinage_simule_reel, get_apres_preparation, patch_materiel,
+)
 
 User = get_user_model()
 
@@ -135,7 +137,7 @@ class RemiseDocumentTest(TestCase):
                        'export-projet.json/'):
             for _ in range(3):
                 with patch_materiel():
-                    self.api.get(self._url(chemin))
+                    get_apres_preparation(self.api, self._url(chemin))
         self.assertEqual(_pieces(self.calepinage).count(), 0)
         self.assertEqual(
             versions_du_document(self.calepinage, 'rapport_etude'), [])
@@ -210,8 +212,9 @@ class RemiseDocumentTest(TestCase):
             'apps.calepinage.services.rapport.rendre_rapport',
             return_value=b'%PDF-rendu-a-neuf')
         with rendu as moteur, patch_materiel():
-            lecture = self.api.get(self._url('rapport-etude.pdf/'),
-                                   {'langue': 'fr'})
+            lecture = get_apres_preparation(
+                self.api, self._url('rapport-etude.pdf/'),
+                {'langue': 'fr'})
         self.assertEqual(lecture.status_code, 200)
         moteur.assert_not_called()
         self.assertTrue(lecture.content.startswith(b'%PDF'))
@@ -219,8 +222,9 @@ class RemiseDocumentTest(TestCase):
 
         self._modifier_le_toit()
         with rendu as moteur, patch_materiel():
-            relecture = self.api.get(self._url('rapport-etude.pdf/'),
-                                     {'langue': 'fr'})
+            relecture = get_apres_preparation(
+                self.api, self._url('rapport-etude.pdf/'),
+                {'langue': 'fr'})
         moteur.assert_called_once()
         self.assertEqual(relecture.content, b'%PDF-rendu-a-neuf')
 
@@ -244,8 +248,9 @@ class RemiseDocumentTest(TestCase):
         self.assertEqual(remise.data['empreinte'], avant)
         with mock.patch(moteur, return_value=b'%PDF-rendu-a-neuf'), \
                 patch_materiel():
-            lecture = self.api.get(self._url('rapport-etude.pdf/'),
-                                   {'langue': 'fr'})
+            lecture = get_apres_preparation(
+                self.api, self._url('rapport-etude.pdf/'),
+                {'langue': 'fr'})
         self.assertEqual(lecture.content, b'%PDF-rendu-a-neuf')
 
     def test_l_ombrage_ne_relit_le_toit_que_dans_la_societe_du_rapport(self):
@@ -282,7 +287,8 @@ class RemiseDocumentTest(TestCase):
             refus = api_lecteur.get(self._url('rapport-etude.pdf/'), demande)
             self.assertEqual(refus.status_code, 403)
             moteur.assert_not_called()
-            neuf = self.api.get(self._url('rapport-etude.pdf/'), demande)
+            neuf = get_apres_preparation(
+                self.api, self._url('rapport-etude.pdf/'), demande)
         self.assertEqual(neuf.status_code, 200)
         self.assertEqual(neuf.content, b'%PDF-rendu-a-neuf')
         self.assertEqual(_pieces(self.calepinage).count(), 1)
@@ -305,7 +311,8 @@ class RemiseDocumentTest(TestCase):
                 patch_materiel():
             self.api.get(self._url('rapport-etude.pdf/'))
             moteur.assert_not_called()
-            self.api.get(self._url('rapport-etude.pdf/'), {'langue': 'fr'})
+            get_apres_preparation(
+                self.api, self._url('rapport-etude.pdf/'), {'langue': 'fr'})
         moteur.assert_called_once()
 
     def test_code_inconnu_refuse_sous_code(self):
@@ -325,8 +332,9 @@ class RemiseDocumentTest(TestCase):
                 return_value='2026-10-06T12:00:00Z')
             with self.subTest(code=code), heure:
                 with patch_materiel():
-                    lecture = self.api.get(self._url(CHEMIN_GET[code]),
-                                           {'langue': 'fr'})
+                    lecture = get_apres_preparation(
+                        self.api, self._url(CHEMIN_GET[code]),
+                        {'langue': 'fr'})
                 remise = self._remettre(code=code)
                 if lecture.status_code != 200:
                     # Même rendu ⇒ même refus, relayé tel quel, rien d'écrit.

@@ -416,5 +416,153 @@ class TestPurete(unittest.TestCase):
         self.assertTrue(os.path.exists(module_production.__file__))
 
 
+class TestPoseDessinee(unittest.TestCase):
+    """D-ACAL-325 — sans simulation servie, le repli lit l'inclinaison et l'orientation des pans
+    DESSINÉS, pondérées par leurs panneaux. PVGIS est doublé : aucun réseau, aucune base de données."""
+
+    EST = {'nb_panneaux': 10, 'inclinaison_deg': 10, 'azimut_deg': 90}
+    OUEST = {'nb_panneaux': 30, 'inclinaison_deg': 10, 'azimut_deg': 270}
+    SUD_15 = {'nb_panneaux': 20, 'inclinaison_deg': 15, 'azimut_deg': 180}
+    # kWh/kWc par mois rendus par le PVGIS doublé, selon l'azimut (0 = sud, −90 = est).
+    MENSUEL = {-90.0: 80.0, 90.0: 120.0, 0.0: 150.0}
+
+    def _devis(self, *pans, **champs):
+        from types import SimpleNamespace
+        valeurs = dict(pk=1, statut='brouillon', date_envoi=None, regles_calcul=15, company=None, lead=None,
+                       mode_installation='residentiel', roof_layout=None,
+                       etude_params={'toiture': {'pans': list(pans)}})
+        return SimpleNamespace(**dict(valeurs, **champs))
+
+    def _base(self, devis, *, fiche=None, societe=None, ombrage=None, muet=False, **kwargs):
+        from unittest import mock
+
+        from apps.ventes.domain import pose_dessinee
+        ici = 'apps.ventes.domain.inclinaison_residentielle.'
+        with mock.patch(ici + '_toiture', return_value={'inclinaison_deg': fiche}), \
+                mock.patch(ici + '_lieu', return_value=('Casablanca', 33.5, -7.6)), \
+                mock.patch('apps.ventes.horaire.ombrage.perte_ombrage_du_devis', return_value=ombrage), \
+                mock.patch('apps.ventes.horaire.productible_societe.productible_du_devis',
+                           return_value=societe), \
+                mock.patch.object(pose_dessinee, '_mensuel_du_plan', side_effect=lambda plan, *lieu: (
+                    None if muet else [self.MENSUEL[plan['aspect_deg']]] * 12)):
+            return pose_dessinee.base_pose_dessinee(devis, **kwargs)
+
+    def test_residentiel_production_ponderee_par_les_panneaux(self):
+        base = self._base(self._devis(self.EST, self.OUEST))
+        # (10 × 80 + 30 × 120) / 40 = 110, pertes système déduites ; jamais l'azimut moyen (sud).
+        self.assertAlmostEqual(base['kwh_kwc_mensuel'][0], 110 * PRODUCTION_DERATE, places=2)
+        self.assertEqual(base['source'], 'pose_dessinee')
+        self.assertTrue(base['pertes_incluses'])
+        self.assertEqual([(p['angle_deg'], p['aspect_deg'], p['part']) for p in base['plans']],
+                         [(10.0, -90.0, 0.25), (10.0, 90.0, 0.75)])
+        ombree = self._base(self._devis(self.EST, self.OUEST), ombrage=10)
+        self.assertLess(ombree['kwh_kwc_annuel'], base['kwh_kwc_annuel'])
+
+    def test_residentiel_la_fiche_garde_la_priorite_sur_la_pente(self):
+        self.assertEqual(self._base(self._devis(self.SUD_15))['plans'][0]['angle_deg'], 15.0)
+        # Fiche remplie et pan plein sud : c'est déjà le plan du repli, rien ne change.
+        self.assertIsNone(self._base(self._devis(self.SUD_15), fiche=25))
+        plans = self._base(self._devis(self.EST, self.OUEST), fiche=25)['plans']
+        self.assertEqual({p['angle_deg'] for p in plans}, {25.0})
+
+    def test_residentiel_le_productible_de_la_societe_garde_son_niveau(self):
+        base = self._base(self._devis(self.EST, self.OUEST), societe=1500)
+        # 1 500 saisi plein sud × (110 / 150) à la pose dessinée, pertes déduites.
+        self.assertAlmostEqual(base['kwh_kwc_annuel'], 1500 * 110 / 150 * PRODUCTION_DERATE, delta=0.5)
+
+    def test_residentiel_pvgis_muet_ou_liste(self):
+        devis = self._devis(self.EST, self.OUEST)
+        self.assertIsNone(self._base(devis, muet=True))
+        rangee = self._base(devis)
+        self.assertEqual(self._base(devis, rangee=rangee, muet=True), rangee)
+        self.assertEqual(self._base(devis, rangee=rangee, en_liste=True, muet=True), rangee)
+        self.assertIsNone(self._base(devis, en_liste=True))
+
+    def _fermes(self, mode):
+        for champs in ({'statut': 'envoye'}, {'statut': 'accepte'}, {'statut': 'signe'},
+                       {'date_envoi': datetime.datetime(2026, 12, 1)}, {'regles_calcul': 14}):
+            yield champs, self._devis(self.EST, self.OUEST, mode_installation=mode, **champs)
+
+    def test_devis_envoye_accepte_signe_ou_anterieur_inchange(self):
+        from apps.ventes.domain.pose_dessinee import figee_d_un_autre_dessin, plan_dessine_ci
+        for champs, devis in self._fermes('residentiel'):
+            with self.subTest(marche='residentiel', **champs):
+                self.assertIsNone(self._base(devis))
+        for champs, devis in self._fermes('commercial'):
+            with self.subTest(marche='commercial', **champs):
+                self.assertIsNone(plan_dessine_ci(devis, {}))
+                self.assertFalse(figee_d_un_autre_dessin(devis, {'inclinaison_source': 'x'}, None))
+
+    def test_ci_plan_dessine_et_priorite_de_la_fiche(self):
+        from apps.ventes.domain.pose_dessinee import plan_dessine_ci
+        devis = self._devis(self.EST, self.OUEST, mode_installation='commercial')
+        plan = plan_dessine_ci(devis, {})
+        self.assertEqual(plan['angle_deg'], 10.0)
+        self.assertIsNone(plan['aspect_deg'])  # deux orientations : aucun azimut unique n'est publié
+        self.assertTrue(plan['source_angle'].startswith(module_production.SOURCE_ANGLE_POSE_DESSINEE))
+        self.assertEqual(plan_dessine_ci(devis, {'pente_deg': 5})['angle_deg'], 5.0)
+        self.assertIsNone(plan_dessine_ci(self._devis(mode_installation='commercial'), {}))
+
+    def test_ci_serie_horaire_ponderee_et_jamais_partielle(self):
+        from unittest import mock
+
+        from apps.ventes.domain import etude_ci
+        from apps.ventes.domain.pose_dessinee import plan_dessine_ci
+        plan = plan_dessine_ci(self._devis(self.EST, self.OUEST, mode_installation='commercial'), {})
+
+        def pvgis(_lat, _lon, *, angle_deg, aspect_deg, montage):
+            return {'kwh_kwc': [self.MENSUEL[aspect_deg]] * 8760, 'annees': [2015] * 12}
+        cible = 'apps.parametres.pvgis_profils.serie_horaire_annee_type'
+        with mock.patch(cible, side_effect=pvgis):
+            serie = etude_ci._serie_horaire(33.5, -7.6, {'plan_dessine': plan})
+        self.assertEqual(len(serie['kwh_kwc']), 8760)
+        self.assertAlmostEqual(serie['kwh_kwc'][0], 110.0, places=3)
+        self.assertEqual(serie['plan'], plan)
+        with mock.patch(cible, side_effect=lambda *a, aspect_deg, **k: (
+                pvgis(*a, aspect_deg=aspect_deg, **k) if aspect_deg < 0 else None)):
+            self.assertIsNone(etude_ci._serie_horaire(33.5, -7.6, {'plan_dessine': plan}))
+
+    def _etudier(self, devis, *, serie=True, **kwargs):
+        from unittest import mock
+
+        from apps.ventes.domain import etude_ci
+        lus = []
+
+        def lire(_site, *, toit=None):
+            lus.append((toit or {}).get('plan_dessine'))
+            mensuel, formes, source = _sources('Casablanca')
+            plan = (toit or {}).get('plan_dessine') or plan_de_production(toit)
+            return mensuel, formes, source, ({'kwh_kwc': [0.15] * 8760, 'annees': [2015] * 12, 'plan': plan}
+                                             if serie else None)
+        entrees = {'mode': 'commercial', 'site': {'ville': 'Casablanca'}, 'taille_explicite_kwc': 50}
+        with mock.patch.object(etude_ci, 'lire_production', side_effect=lire):
+            return etude_ci.etudier_ci(None, entrees, devis=devis, **kwargs), lus
+
+    def test_ci_etude_calculee_sur_la_pose_dessinee_et_dite_estimee(self):
+        devis = self._devis(self.EST, self.OUEST, mode_installation='commercial')
+        etude, lus = self._etudier(devis)
+        self.assertEqual([p['angle_deg'] for p in lus[0]['plans']], [10.0, 10.0])
+        self.assertTrue(etude['production']['inclinaison_source'].startswith('pose dessinée au calepinage'))
+        hyp = [h for h in etude['hypotheses'] if h['cle'] == 'inclinaison_deg']
+        self.assertEqual([h['statut'] for h in hyp], ['estimation'])
+        # PVGIS muet : le chemin d'aujourd'hui sert, et l'orientation non prise en compte est dite.
+        muette, _lus = self._etudier(devis, serie=False)
+        self.assertIn('orientation_non_prise_en_compte', {a['code'] for a in muette['alertes']})
+
+    def test_ci_production_figee_d_un_autre_dessin_recalculee_au_brouillon_seulement(self):
+        figee = self._etudier(None)[0]['production']
+        brouillon = self._devis(self.EST, self.OUEST, mode_installation='commercial')
+        etude, lus = self._etudier(brouillon, production_figee=figee)
+        self.assertEqual(len(lus), 1)
+        self.assertTrue(etude['production']['inclinaison_source'].startswith('pose dessinée au calepinage'))
+        # Même dessin : la production figée sert, rien n'est relu.
+        self.assertEqual(self._etudier(brouillon, production_figee=etude['production'])[1], [])
+        for champs, devis in self._fermes('commercial'):
+            with self.subTest(**champs):
+                gardee, lus = self._etudier(devis, production_figee=figee)
+                self.assertEqual(lus, [])
+                self.assertEqual(gardee['production']['kwh_kwc_mensuel'], figee['kwh_kwc_mensuel'])
+
+
 if __name__ == '__main__':
     unittest.main()

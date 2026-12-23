@@ -585,7 +585,7 @@ def _consommation(res, tarif, alertes, hypotheses):
                  else _serie_hiver_ete(res, hiver))
         convertis = [_kwh_depuis_mad(mad, tarif, td) for mad in serie]
         if all(v is not None for v in convertis):
-            source = 'factures MAD converties au tarif C&I (%s)' % (
+            source = 'factures MAD converties au tarif commerce et industrie (%s)' % (
                 tarif.get('mention') or tarif.get('origine'))
             if len(montants) != 12 and res.ete_lu and res.valeur('_ete_differente_lead') \
                     and (_num(res.valeur('_facture_ete_lead')) or 0) > 0:
@@ -720,16 +720,12 @@ def lire_production(site, toit=None):
 def _serie_horaire(lat, lon, toit):
     if lat is None or lon is None:
         return None
-    from apps.parametres.pvgis_profils import serie_horaire_annee_type
-    from apps.ventes.moteur_ci.production import plan_de_production
-    plan = plan_de_production(toit)
+    from .pose_dessinee import serie_du_toit
     try:
-        serie = serie_horaire_annee_type(lat, lon, angle_deg=plan['angle_deg'],
-                                         aspect_deg=plan['aspect_deg'], montage=plan['montage'])
+        return serie_du_toit(lat, lon, toit)
     except Exception:  # noqa: BLE001 — série absente : repli dit, jamais l'étude omise
         logger.warning('AMOT99 — série horaire PVGIS indisponible', exc_info=True)
         return None
-    return dict(serie, plan=plan) if serie else None
 
 
 def _toit_declare(res):
@@ -942,10 +938,9 @@ def _serie_rasante(site, toit_serie, toit_declare, production, *, figee, bloc_fi
     jamais rappelé — seule la série rasante FIGÉE du devis
     (``production_figee_rasante``, B2) sert, avec ses traces ; ni une pente
     déclarée, ni une autre pose (``toit_rasant``) n'ouvrent de seconde série."""
+    from apps.parametres.pvgis_profils import plan_suppose
     from apps.ventes.moteur_ci.production import (
-        bloc_production_ci, plan_de_production, production_pour_bilan, toit_rasant,
-        traces_production,
-    )
+        bloc_production_ci, plan_de_production, production_pour_bilan, toit_rasant, traces_production)
     from apps.ventes.quote_engine.pricing import PRODUCTION_DERATE
     etat = {'lire': None}
     if figee:
@@ -961,7 +956,8 @@ def _serie_rasante(site, toit_serie, toit_declare, production, *, figee, bloc_fi
     def lire():
         if 'bloc' not in etat:
             etat['bloc'] = None
-            lecture = lire_production(site, toit=rasant)
+            with plan_suppose(production.get('inclinaison_supposee_deg')):  # le plan de SA production
+                lecture = lire_production(site, toit=rasant)
             if lecture:
                 prod_r, formes_r, source_r, serie_r = (tuple(lecture) + (None,))[:4]
                 bloc, hyp, al = bloc_production_ci(
@@ -1331,7 +1327,7 @@ def _jours_types_de_charge(company, res, mode, categorie, rythme, mesuree, regis
 #: l'alerte bloquante (et donc le refus, ADEV78) le DIT avant de nommer les
 #: candidats exclus.
 MESSAGE_MONO_SANS_ONDULEUR = (
-    "Raccordement monophasé déclaré : aucun onduleur C&I monophasé éligible et "
+    "Raccordement monophasé déclaré : aucun onduleur commerce et industrie monophasé éligible et "
     "pricé au catalogue (aucun triphasé n'est proposé à sa place).")
 
 
@@ -1385,7 +1381,7 @@ def _alertes_postes(composition, avec):
     if manquants:
         composition.update(prix_a_renseigner=manquants, incomplet=True)
         alertes.append(_alerte('prix_a_renseigner', 'composition.lignes',
-                               '%d articles C&I sans prix de vente : devis incomplet.'
+                               '%d articles commerce et industrie sans prix de vente : devis incomplet.'
                                % len(manquants)))
     if composition.get('a_chiffrer_visite'):
         alertes.append(_alerte(
@@ -1419,11 +1415,10 @@ def etudier_ci(company, entrees, *, devis=None, lead=None, production_figee=None
     from apps.ventes import tarif_ci
     from apps.ventes.moteur_ci.composition import composer_ci
     from apps.ventes.moteur_ci.onduleurs import combiner_onduleurs
-    from apps.ventes.moteur_ci.production import (
-        bloc_production_ci, plan_de_production, production_pour_bilan, traces_production,
-    )
+    from apps.ventes.moteur_ci.production import production_pour_bilan, traces_production
     from apps.ventes.moteur_ci.taille import dimensionner_ci
-    from apps.ventes.quote_engine.pricing import PRODUCTION_DERATE
+
+    from .pose_dessinee import production_calculee, reprendre_au_dessin, toit_rasant
 
     alertes, hypotheses = [], []
     res = resoudre_entrees(entrees, devis=devis, lead=lead, provenance_corps=provenance_corps)
@@ -1451,8 +1446,14 @@ def etudier_ci(company, entrees, *, devis=None, lead=None, production_figee=None
 
     site = res.valeur('site') or {}
     toit_declare, toit_serie = _toit_declare(res)
-    lecture = None if production_figee else lire_production(site, toit=toit_serie)
-    if lecture is None and not production_figee:
+    # D-ACAL-325 — sans pose simulée, la production se calcule aux pans DESSINÉS (brouillon seulement).
+    toit_serie, refaite = reprendre_au_dessin(
+        devis, toit_serie, production_figee, base_production, site=site, toit_declare=toit_declare,
+        lire=lire_production)
+    if refaite:
+        production_figee = production_figee_rasante = None
+    lecture = None if production_figee or refaite else lire_production(site, toit=toit_serie)
+    if lecture is None and not production_figee and not refaite:
         alertes.append(_alerte('production_indisponible', 'production',
                                'Profil PVGIS indisponible : production non calculée, étude omise.',
                                niveau='bloquant'))
@@ -1463,29 +1464,16 @@ def etudier_ci(company, entrees, *, devis=None, lead=None, production_figee=None
         # ré-enregistrement sans changement, CIQ334/CIQ346).
         hyp_prod, al_prod = traces_production(
             production, source=source_production_figee, toit=toit_declare)
-        alertes.extend(al_prod)
-        hypotheses.extend(hyp_prod)
     else:
-        productibles, formes, source, serie = (tuple(lecture) + (None,))[:4]  # 3 = avant AMOT99
-        production, hyp_prod, al_prod = bloc_production_ci(
-            productible_mensuel=productibles, formes_saison=formes,
-            derate=PRODUCTION_DERATE,
-            # Critique Fable (vague 2) : le point RÉELLEMENT appelé (GPS ou
-            # ville au gazetier), pour une étude reproductible.
-            coordonnees_figees={'lat': _point_du_site(site)[0], 'lon': _point_du_site(site)[1],
-                                'date_appel': _aujourdhui().isoformat()},
-            # R1 (P4) — le plan du toit, série OU repli (pose estimée comprise).
-            source=source, toit=toit_declare, serie=None if base_production else serie,
-            # ACAL1195 (D-ACAL-44) — la pose réelle passe devant PVGIS (12 valeurs, sans derate).
-            calepinage=base_production and {'id': base_production['source'],
-                                            'kwh_kwc_mensuel': base_production['kwh_kwc_mensuel']},
-            plan=(serie or {}).get('plan') or plan_de_production(toit_serie))
-        alertes.extend(al_prod)
-        hypotheses.extend(hyp_prod)
+        production, hyp_prod, al_prod = refaite or production_calculee(
+            lecture, site=site, toit=toit_declare, toit_serie=toit_serie, base=base_production)
+    alertes.extend(al_prod)
+    hypotheses.extend(hyp_prod)
     if production is None:
         return _sans_cles_interdites(_vide_etude(res, alertes, hypotheses))
-    rasante = _serie_rasante(site, toit_serie, toit_declare, production, figee=bool(production_figee),
-                             bloc_figee=production_figee_rasante, source_figee=source_production_figee)
+    rasante = _serie_rasante(site, toit_rasant(toit_serie, production), toit_declare, production,
+                             figee=bool(production_figee), bloc_figee=production_figee_rasante,
+                             source_figee=source_production_figee)
 
     if conso is None:
         alertes.append(_alerte('consommation_absente', 'consommation',  # T4-U2-021 : MT + facture
@@ -1681,12 +1669,12 @@ CHAMPS_COMPOSITION = frozenset({'composition', 'onduleurs', 'taille_explicite_kw
 #: ADEV78 — refus d'une étude SANS taille et sans alerte bloquante, par
 #: raison d'arrêt : « aucune taille rentable » est réservé à l'horizon.
 MESSAGES_ARRET = {
-    'horizon_marginal': ('Aucune taille C&I rentable dans l’horizon de %d ans.'
+    'horizon_marginal': ('Aucune taille commerce et industrie rentable dans l’horizon de %d ans.'
                          % HORIZON_MARGINAL_CI, 'taille'),
     'toit': ('Contenance du toit inférieure à la première tranche de 5 kWc : '
-             'aucune taille C&I.', 'surface_toiture_m2'),
+             'aucune taille commerce et industrie.', 'surface_toiture_m2'),
     'puissance_souscrite': ('Puissance souscrite déclarée inférieure à la première '
-                            'tranche de 5 kWc : aucune taille C&I.', 'compteur_puissance_kva'),
+                            'tranche de 5 kWc : aucune taille commerce et industrie.', 'compteur_puissance_kva'),
 }
 #: Lot 69 (parcours-suite) — le CODE du refus « prix à renseigner », servi à côté de la phrase (jamais lu dedans) :
 #: ``decider_ci`` le porte sur ``AutoDevisError.code``, le moteur de conception le range en ``refus.refus_code``.
@@ -1704,13 +1692,14 @@ class RefusCI(tuple):
 
 
 MESSAGE_PRIX_A_RENSEIGNER = (
-    "Prix à renseigner avant un devis automatique C&I : %s. À régler par "
-    "un administrateur dans Paramètres › Devis › Prestations C&I, ou sur la fiche de l'article.")
+    "Prix à renseigner avant un devis automatique commerce et industrie : %s. "
+    "À régler par un administrateur dans Paramètres › Devis › Prestations "
+    "commerce et industrie, ou sur la fiche de l'article.")
 #: CORC6 (27/10/2026, constat CCAT) — une prestation chiffrée (forfait réglé)
 #: SANS article au catalogue comptait dans l'étude et disparaissait du devis.
 MESSAGE_PRESTATION_SANS_ARTICLE = (
     "Article manquant au catalogue pour : %s. Le prix est réglé dans Paramètres "
-    "› Devis › Prestations C&I, mais aucun article du Stock ne porte ce rôle : "
+    "› Devis › Prestations commerce et industrie, mais aucun article du Stock ne porte ce rôle : "
     "créez-le (ou désarchivez-le) avant un devis automatique.")
 MESSAGE_MAD_SANS_CONTRAT = (
     "Facture en MAD sans contrat d'électricité déclaré : précisez le contrat "
@@ -1772,7 +1761,8 @@ def refus_devis_auto_ci(etude):
     # refuser en nommant les postes et le chemin où les régler (jamais un 0).
     manquants = (etude.get('composition') or {}).get('prix_a_renseigner') or []
     if taille.get('raison_arret') == 'prix_manquants' or manquants:
-        return RefusCI(MESSAGE_PRIX_A_RENSEIGNER % ', '.join(str(m) for m in manquants),
+        from apps.ventes.moteur_ci.composition import nom_client  # R92-04
+        return RefusCI(MESSAGE_PRIX_A_RENSEIGNER % ', '.join(nom_client(str(m)) for m in manquants),
                        'composition', CODE_PRIX_A_RENSEIGNER)
     # CORC6 — une ligne chiffrée sans article ne s'écrit pas au devis (et le
     # regroupement « Installation clé en main » ne la reconnaîtrait pas) :

@@ -57,6 +57,10 @@ PALETTE_CHAINES = (
     'rgb(212, 61, 71)',    # rouge
     'rgb(115, 102, 199)',  # violet
     'rgb(153, 133, 26)',   # ocre
+    'rgb(24, 45, 122)',    # bleu nuit
+    'rgb(128, 22, 56)',    # bordeaux
+    'rgb(128, 76, 38)',    # brun
+    'rgb(112, 168, 0)',    # vert anis
 )
 
 #: Formats de planche, en pixels CSS à 96 ppp (A4 paysage 297 × 210 mm,
@@ -635,7 +639,9 @@ def lignes_tableau(resultat, standard=False, entree=None, blocs=None,
     for cable in resultat.cables:
         lignes.append((cable.repere, cable.designation,
                        "%s mm²" % fr(cable.section_mm2, 1),
-                       "%s m" % fr(cable.longueur_m * cable.nb_conducteurs, 1)))
+                       # P93-05 — une longueur inconnue ne s'écrit pas « 0,0 m ».
+                       "%s m" % fr(cable.longueur_m * cable.nb_conducteurs, 1)
+                       if (cable.longueur_m or 0) > 0 else "non calculée"))
     return tuple(lignes)
 
 

@@ -17,7 +17,7 @@ from datetime import datetime
 from django.test import SimpleTestCase
 
 from apps.calepinage.services.planche import (
-    TAILLE_HASH_COURT, _empreinte_du_calepinage, hash_court,
+    TAILLE_HASH_COURT, hash_court, pied_du_calepinage,
     rendre_planche_svg, texte_d_empreinte,
 )
 from apps.calepinage.tests.test_cal171_planche import LAYOUT
@@ -59,9 +59,9 @@ class TexteDEmpreinteTest(SimpleTestCase):
                          'calepinage aaaaaaaaaaaa · 20/09/2026')
         self.assertEqual(texte_d_empreinte('', '', MOMENT), '20/09/2026')
 
-    def test_l_empreinte_est_lue_du_calepinage_jamais_recalculee(self):
-        self.assertIn('aaaaaaaaaaaa',
-                      _empreinte_du_calepinage(FauxCalepinage(), moment=MOMENT))
+    def test_r92_10_le_pied_d_un_plan_ne_porte_que_la_date(self):
+        self.assertEqual(
+            pied_du_calepinage(FauxCalepinage(), moment=MOMENT), '20/09/2026')
 
 
 class DeuxRendusTest(SimpleTestCase):
@@ -70,20 +70,10 @@ class DeuxRendusTest(SimpleTestCase):
         premier = rendre_planche_svg(calepinage, moment=MOMENT)
         second = rendre_planche_svg(calepinage, moment=MOMENT)
         self.assertEqual(premier, second)
-        self.assertIn('calepinage aaaaaaaaaaaa', premier)
+        self.assertIn('20/09/2026', premier)
 
-    def test_une_conception_modifiee_change_l_empreinte_imprimee(self):
-        # `layout_hash` EST l'empreinte de la conception (CAL13) : deux
-        # conceptions différentes ne peuvent pas porter le même pied.
-        avant = rendre_planche_svg(FauxCalepinage(layout_hash=HASH_A),
-                                   moment=MOMENT)
-        apres = rendre_planche_svg(FauxCalepinage(layout_hash=HASH_B),
-                                   moment=MOMENT)
-        self.assertNotEqual(avant, apres)
-        self.assertIn('calepinage bbbbbbbbbbbb', apres)
-        self.assertNotIn('calepinage aaaaaaaaaaaa', apres)
-
-    def test_la_version_du_moteur_voyage_jusqu_au_pied_de_planche(self):
+    def test_r92_10_aucune_empreinte_technique_sur_le_plan(self):
         svg = rendre_planche_svg(
             FauxCalepinage(version_moteur='calepinage-2.3.1'), moment=MOMENT)
-        self.assertIn('moteur calepinage-2.3.1', svg)
+        self.assertNotIn('aaaaaaaaaaaa', svg)
+        self.assertNotIn('moteur ', svg)

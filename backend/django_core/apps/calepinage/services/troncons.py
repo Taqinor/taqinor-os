@@ -739,6 +739,17 @@ def _metre_par_section(troncons):
 ORDRE_DES_COTES = (COTE_DC, COTE_AC, COTE_TERRE)
 
 
+def _troncons_sans_longueur_par_cote(troncons):
+    """``{côté: nombre de tronçons sans longueur}``."""
+    nombres = {}
+    for troncon in troncons or ():
+        if (isinstance(troncon, dict)
+                and _nombre(troncon.get('longueur_m')) is None):
+            cote = troncon.get('cote')
+            nombres[cote] = nombres.get(cote, 0) + 1
+    return nombres
+
+
 def metre_de_cable(troncons):
     """CALX227 — ``[{section_mm2, cote, longueur_m, nb_conducteurs,
     repere_des_troncons}]``.
@@ -754,8 +765,13 @@ def metre_de_cable(troncons):
     section) : un nombre unique serait faux pour l'un des deux, et aucune
     moyenne n'a de sens sur un conducteur.
 
+    ``troncons_non_mesures`` — présente seulement quand des tronçons de ce
+    CÔTÉ n'ont pas de longueur (donc pas de section) : la somme de la ligne
+    est alors partielle.
+
     Fonction PURE : elle ne lit que la liste de tronçons qu'on lui passe.
     """
+    non_mesures = _troncons_sans_longueur_par_cote(troncons)
     lignes = {}
     for troncon in troncons or ():
         if not isinstance(troncon, dict):
@@ -788,6 +804,8 @@ def metre_de_cable(troncons):
     for clef in sorted(lignes, key=_rang):
         ligne = lignes[clef]
         ligne['longueur_m'] = round(ligne['longueur_m'], 2)
+        if non_mesures.get(ligne['cote']):
+            ligne['troncons_non_mesures'] = non_mesures[ligne['cote']]
         publiees.append(ligne)
     return publiees
 
@@ -1128,7 +1146,26 @@ def _document_aux_longueurs_saisies(document, conception, branches_ac=(), chemin
     return dict(document or {}, electrical=dict(electrique, cheminements=traces)), manques + ecarts
 
 
-def troncons_du_calepinage(calepinage, *, layout=None, longueurs_saisies=False):
+def _saisies_comptees(calepinage, porteur, document, donnees, materiel, reglages):
+    """Lot 73 (D4) — les longueurs saisies comptent-elles pour CETTE lecture ? La MÊME décision que les câbles de
+    ``GET resultat/`` : la date de la simulation rangée ENCORE servie (``jour_du_calcul_servi``), passée à
+    ``longueurs_saisies_ouvertes``. Sans résultat rangé, ou périmé : la règle d'un calcul d'aujourd'hui.
+    ``porteur`` porte le résultat jugé : le calepinage, ou la VARIANTE dont ``document`` est le dessin."""
+    from .cables import jour_du_calcul_servi
+    from .electrique import CLE_SIMULATION, _simulation_servie
+    from .equipements import longueurs_saisies_ouvertes
+    from .simulation import empreinte_simulation
+
+    stocke = getattr(porteur, 'resultat', None)
+    if not (isinstance(stocke, dict) and stocke.get(CLE_SIMULATION)):
+        return longueurs_saisies_ouvertes()
+    empreinte = empreinte_simulation(
+        calepinage, document=document, donnees=donnees, materiel=materiel, reglages=reglages)
+    _, perimee, _, calcule_le = _simulation_servie(porteur, empreinte)
+    return longueurs_saisies_ouvertes(jour_du_calcul_servi(porteur, perimee, calcule_le))
+
+
+def troncons_du_calepinage(calepinage, *, layout=None, longueurs_saisies=False, porteur_simulation=None):
     """CALX224-226 — le métré et la chute, tronçon par tronçon, de CE
     calepinage.
 
@@ -1144,17 +1181,29 @@ def troncons_du_calepinage(calepinage, *, layout=None, longueurs_saisies=False):
     ``longueurs_saisies`` (M3, D4) : sans tracé, les longueurs saisies comptent comme
     deux tronçons saisis. Demandé par ce qui JUGE ou AFFICHE la chute (« Prêt à
     envoyer ? », verdict, onglet des câbles) ; jamais par le métré ni par le
-    raccordement, qui ne lisent que les tronçons du plan.
+    raccordement, qui ne lisent que les tronçons du plan. Même demandées, elles suivent
+    la date du résultat rangé (:func:`_saisies_comptees`).
+
+    ``porteur_simulation`` : la VARIANTE dont ``layout`` est le dessin — c'est la
+    date de SON résultat qui compte (comme ``resultat_calepinage``). Sans
+    ``layout``, c'est le calepinage qui est jugé.
     """
     from .electrique import conception_du_calepinage, parametres_societe
 
-    norme = norme_des_troncons(parametres_societe(calepinage))
+    reglages = parametres_societe(calepinage)
+    norme = norme_des_troncons(reglages)
     conception, materiel, donnees, document = conception_du_calepinage(
         calepinage, layout=layout)
     branches = _branches_micro_du_champ(conception, materiel)
     manques = []
     if longueurs_saisies:
-        document, manques = _document_aux_longueurs_saisies(
+        complete, manques = _document_aux_longueurs_saisies(
             document, conception, branches, (donnees or {}).get('cheminement'))
+        # La date n'est lue que si les saisies changeraient quelque chose.
+        porteur = calepinage if layout is None or porteur_simulation is None else porteur_simulation
+        if (complete is not document or manques) and not _saisies_comptees(
+                calepinage, porteur, document, donnees, materiel, reglages):
+            complete, manques = document, []
+        document = complete
     paquet = troncons_de_la_conception(conception, document, norme, branches)
     return dict(paquet, omissions=[*paquet['omissions'], *manques]) if manques else paquet

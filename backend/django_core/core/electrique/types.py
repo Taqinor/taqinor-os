@@ -616,7 +616,8 @@ class LigneNomenclature:
 
     categorie: str
     designation: str
-    quantite: float
+    #: ``None`` : câble de longueur non calculée (demandé par le calepinage).
+    quantite: Optional[float]
     unite: str
     spec: str = ""
     produit_id: Optional[int] = None

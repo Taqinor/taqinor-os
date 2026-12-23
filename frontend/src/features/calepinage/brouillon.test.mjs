@@ -243,7 +243,7 @@ test('demarrer — sans réglage : sondage de repli, notifierGeste reste directe
 
 /* ── T4-U4-025 — le brouillon serveur : aucun PUT sans changement, anti-rebond, jamais pendant un enregistrement ── */
 const PERIODE_SONDAGE_MS = 4000
-function atelierFactice({ obtenirLayout, enregistrementEnCours, referenceInitiale } = {}) {
+function atelierFactice({ obtenirLayout, enregistrementEnCours, referenceInitiale, aucunGeste } = {}) {
   const puts = []
   const deletes = []
   const { minuteur, tic } = minuteurFactice()
@@ -255,7 +255,7 @@ function atelierFactice({ obtenirLayout, enregistrementEnCours, referenceInitial
   const g = creerGestionnaireBrouillon({
     storage: miroir, calepinageId: 41, utilisateurId: 7, hashBase: 'h1',
     intervalleSecondes: null, // le produit : aucun réglage ⇒ sondage de repli
-    obtenirLayout, hacher: empreinteSansVue, enregistrementEnCours, referenceInitiale, minuteur,
+    obtenirLayout, hacher: empreinteSansVue, enregistrementEnCours, referenceInitiale, aucunGeste, minuteur,
   })
   const attendre = async (ms) => { for (let t = 0; t < ms; t += PERIODE_SONDAGE_MS) tic(1); await new Promise((r) => setImmediate(r)) }
   return { g, puts, deletes, attendre }
@@ -267,6 +267,23 @@ test('T4-U4-025 — atelier ouvert 60 s sans geste ⇒ 0 PUT brouillon', async (
   g.demarrer()
   await attendre(60_000)
   assert.equal(puts.length, 0)
+})
+
+test('ACAL1661 — ce que l’outil réécrit sans geste n’est pas un brouillon ; après un geste, la retouche l’est', async () => {
+  let doc = { zones: [{ id: 'z1' }] }
+  let geste = false
+  const { g, puts, attendre } = atelierFactice({ obtenirLayout: () => structuredClone(doc), aucunGeste: () => !geste })
+  g.demarrer()
+  doc = { zones: [{ id: 'z1', neededPanels: 9 }] }
+  await attendre(20_000)
+  assert.equal(g.enregistrerMaintenant(), false)
+  assert.equal(puts.length, 0)
+  geste = true
+  await attendre(20_000) // le geste seul ne fait rien partir : la réécriture d'avant est déjà la référence
+  assert.equal(puts.length, 0)
+  doc = { zones: [{ id: 'z1', neededPanels: 12 }] }
+  await attendre(20_000)
+  assert.equal(puts.length, 1)
 })
 
 test('T4-U4-025 — un document qui change à CHAQUE lecture (horodatage recalculé) n’envoie pas un PUT par tic', async () => {
@@ -1031,4 +1048,25 @@ test('ACAL400 — deux miroirs successifs partageant le même `signaler` : le pr
   neuf.setItem(cle, corps)
   await new Promise((r) => setTimeout(r, 0))
   assert.deepEqual(dits, [phrase, null])
+})
+
+test('P88-Y2 — page fermée avant le sondage : le brouillon est écrit tout de suite, plus rien après arreter()', () => {
+  const storage = stockageFactice()
+  const { minuteur } = minuteurFactice()
+  const fenetre = Object.assign(new EventTarget(), { document: { visibilityState: 'visible' } })
+  let layout = { zones: [] }
+  const gestionnaire = creerGestionnaireBrouillon({
+    storage, calepinageId: 1, utilisateurId: 2, hashBase: 'h', obtenirLayout: () => layout, minuteur, fenetre,
+  })
+  gestionnaire.demarrer()
+  layout = { zones: [{ id: 'z1' }] } // le tracé vient d'être fermé : aucun tic n'a encore passé
+  fenetre.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(storage._donnees.size, 0, 'page toujours visible : rien')
+  fenetre.dispatchEvent(new Event('pagehide'))
+  assert.equal(storage._donnees.size, 1)
+  gestionnaire.arreter()
+  gestionnaire.effacer()
+  layout = { zones: [{ id: 'z2' }] }
+  fenetre.dispatchEvent(new Event('pagehide'))
+  assert.equal(storage._donnees.size, 0)
 })

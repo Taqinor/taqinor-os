@@ -41,6 +41,9 @@ def saison_du_mois(mois):
 #: ACAL1169 — la supposition DITE (règle du 17/11) : forme horaire des jours types = profil PVGIS du site.
 FORME_HORAIRE_BASE = 'profil PVGIS du site, orientation des pans non prise en compte'
 AVERTISSEMENT_FORME_HORAIRE = 'production de la pose réelle ; forme horaire supposée : ' + FORME_HORAIRE_BASE
+#: D-ACAL-325 — la même, quand la base est ESTIMÉE aux pans dessinés (``domain/pose_dessinee.py``).
+AVERTISSEMENT_POSE_DESSINEE = ('production estimée à la pose dessinée au calepinage ; forme horaire supposée : '
+                               + FORME_HORAIRE_BASE)
 
 
 def serie_de_base_production(base_production, mensuel):
@@ -63,6 +66,7 @@ def bloc_base_production(base_production):
     méthode du PDF ; une base qui ne la dit pas garde le bloc d'hier, à l'octet."""
     cles = ('kwh_kwc_annuel', 'kwh_kwc_mensuel', 'pertes_incluses', 'source')
     cles += ('meteo_source',) if base_production.get('meteo_source') else ()
+    cles += ('plans',) if base_production.get('plans') else ()  # D-ACAL-325 : les plans dessinés
     return dict({c: base_production.get(c) for c in cles}, forme_horaire=FORME_HORAIRE_BASE)
 
 
@@ -71,5 +75,7 @@ def publier_base_production(resultat, base_production):
     porte ``base_production`` et son avertissement de forme horaire (ajouté à ``resultat['avertissements']``)."""
     if base_production:
         resultat['base_production'] = bloc_base_production(base_production)
-        resultat['avertissements'].append(AVERTISSEMENT_FORME_HORAIRE)
+        resultat['avertissements'].append(
+            AVERTISSEMENT_POSE_DESSINEE if base_production.get('source') == 'pose_dessinee'
+            else AVERTISSEMENT_FORME_HORAIRE)
     return resultat

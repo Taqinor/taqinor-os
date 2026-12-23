@@ -152,7 +152,7 @@ export function raisonCatalogueCi(devisAuto) {
 // Le texte de la note chatter « Demander au responsable » : nomme les postes.
 export function noteDemandeCatalogueCi(devisAuto) {
   const postes = devisAuto?.catalogue_ci?.manquants ?? []
-  return 'Demande au responsable : le devis automatique C&I est bloqué, '
+  return 'Demande au responsable : le devis automatique commerce et industrie est bloqué, '
     + `${raisonCatalogueCi(devisAuto)}. Postes à chiffrer : ${postes.join(' ; ')}.`
 }
 

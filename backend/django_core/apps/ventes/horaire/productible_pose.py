@@ -248,6 +248,35 @@ def diagnostic_base_de_production(devis, *, kwc=None, marches=('residentiel',)):
         return None, 'marché non résidentiel'
     if getattr(devis, 'statut', 'brouillon') != 'brouillon':
         return _base_rangee(devis)
+    base, motif = _base_du_brouillon(devis, kwc)
+    if base is None and getattr(devis, 'mode_installation', None) == 'residentiel':
+        dessinee = _base_dessinee(devis)
+        if dessinee:
+            return dessinee, MOTIF_POSE_DESSINEE % motif
+    return base, motif
+
+
+#: D-ACAL-325 (fondateur, 23/12/2026) — le motif rendu AVEC la base estimée aux pans dessinés.
+MOTIF_POSE_DESSINEE = 'production estimée à la pose dessinée au calepinage (inclinaison et orientation des pans) : %s'
+
+
+def _base_dessinee(devis):
+    """D-ACAL-325 — la base ESTIMÉE aux pans dessinés (``domain/pose_dessinee.py``) d'un brouillon
+    résidentiel sans simulation servie. Un brouillon déjà envoyé une fois garde celle qui est rangée."""
+    from apps.ventes.domain.inclinaison_residentielle import a_quitte_le_brouillon
+    from apps.ventes.domain.pose_dessinee import SOURCE_POSE_DESSINEE, base_pose_dessinee
+    try:
+        rangee = _base_rangee(devis)[0]
+        if a_quitte_le_brouillon(devis):
+            return rangee if rangee and rangee.get('source') == SOURCE_POSE_DESSINEE else None
+        return base_pose_dessinee(devis, rangee=rangee, en_liste=_EN_LISTE.get())
+    except Exception:  # noqa: BLE001 — dessin ou PVGIS illisible : chemin d'aujourd'hui (D-ENF22-BLE001)
+        logger.warning('pose dessinée illisible (devis %s)', getattr(devis, 'pk', None), exc_info=True)
+        return None
+
+
+def _base_du_brouillon(devis, kwc):
+    """``(base | None, motif)`` d'un brouillon : la pose simulée servie, sinon le plan par défaut rangé."""
     try:
         servi = _servi_du_brouillon(devis)
         rangee = _base_du_plan_rangee(devis) if servi is None else None

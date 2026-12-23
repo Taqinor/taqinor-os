@@ -12,7 +12,9 @@ import { kwh } from '../../../production/ResultatHeros.helpers'
 import { SurCarte } from '../emplacements'
 import { ContexteCoque } from '../contexteCoque'
 import { BoutonMarine, CarteFlottante, Icone, Indicateur, Segmente } from '../primitives'
+import useTablette from '../useTablette'
 import { BESOIN_MAX, chiffreMaxEnAttente, contextePan, garderOmbre, gestes, ombreGardee, phraseTaillesDeLaBande, useAttenteBornee, useConstructeur, usePoseVivante } from './panneaux/constructeur'
+import ToitTerrasse from './panneaux/ToitTerrasse'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
@@ -642,14 +644,16 @@ function RetirerUnPanneau({ etat, lectureSeule, g }) {
     gestes de la barre de carte, `EtapeToit.helpers.js::GESTES`) ; leur état est LU sur ces contrôles, jamais supposé.
     Lot 42 (maquette v2 : ni ces six contrôles ni « Retirer un panneau ») — UN seul contrôle, le titre repliable : le
     contenu, « Retirer un panneau » compris (T4-X7-012), n'est monté qu'ouvert (deux gestes, clavier compris). */
-function PersonnaliserDisposition({ lectureSeule, rafraichir, etat, g }) {
+function PersonnaliserDisposition({ lectureSeule, rafraichir, etat, g, sens = null }) {
   const [, relire] = useState(0)
   const [ouvert, setOuvert] = useState(false)
   const basculer = (e) => { e.preventDefault(); setOuvert((o) => !o) }
+  // P89-9 — sur tablette, le choix du sens de pose (`sens`) est rangé ici : le titre le nomme.
+  const titre = sens ? 'Plus : sens de pose et disposition' : 'Personnaliser la disposition'
   if (!ouvert) {
     return (
       <details className="cal-pan-section" data-testid="cal-panneaux-disposition" open={false}>
-        <summary className="cal-pan-titre" onClick={basculer}>Personnaliser la disposition</summary>
+        <summary className="cal-pan-titre" onClick={basculer}>{titre}</summary>
       </details>
     )
   }
@@ -665,7 +669,8 @@ function PersonnaliserDisposition({ lectureSeule, rafraichir, etat, g }) {
   }
   return (
     <details className="cal-pan-section" data-testid="cal-panneaux-disposition" open>
-      <summary className="cal-pan-titre" onClick={basculer}>Personnaliser la disposition</summary>
+      <summary className="cal-pan-titre" onClick={basculer}>{titre}</summary>
+      {sens}
       {modes.length > 0 && (
         <Segmente libelle="Alignement des rangées" options={modes} valeur={liste.value}
           onChange={(v) => { if (!lectureSeule) geste(() => aligner(v))() }} />
@@ -835,11 +840,26 @@ function productionDeLaPuce(production) {
   return simulation ? ['Production · simulation', valeur] : ['Production · estimation', `${valeur} · hors ombres proches`]
 }
 
+/** P89-9 — sur tablette, les « ? » des chiffres de la carte sont rangés derrière ce « Plus » ; montés ouvert seulement. */
+function SourcesDesChiffres({ lus }) {
+  const [ouvert, setOuvert] = useState(false)
+  const basculer = (e) => { e.preventDefault(); setOuvert((o) => !o) }
+  return (
+    <details className="cal-pan-puce-phrase cal-pan-puce-sources" open={ouvert}>
+      <summary onClick={basculer}>Plus : d’où viennent ces chiffres ?</summary>
+      {ouvert && lus.filter(([, , aide]) => aide).map(([libelle, , aide]) => (
+        <p key={libelle} className="cal-pan-puce-source"><span>{libelle}</span>{aide}</p>
+      ))}
+    </details>
+  )
+}
+
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
 function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, prixManquants = [], partPubliee = null, chiffrage = null, echecLecture = false, reessayerLecture = null }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
+  const tablette = useTablette()
   const calculEnCours = !publiee && (enAttente || simulationEnCours)
   const autrePan = !publiee && site?.panneaux > 0 && site.panneaux !== (figures.panneaux || 0)
   const pan = autrePan && figures.panneaux > 0 ? ' · ce pan' : ''
@@ -913,12 +933,13 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   return (
     <CarteFlottante className="cal-pan-puce" data-testid="cal-sur-carte-resume">
       {lus.map(([libelle, valeur, aide]) => (
-        <Indicateur key={libelle} libelle={aide ? <>{libelle}{aide}</> : libelle} valeur={/\d/.test(valeur) ? <ValeurUnite texte={valeur} />
+        <Indicateur key={libelle} libelle={aide && !tablette ? <>{libelle}{aide}</> : libelle} valeur={/\d/.test(valeur) ? <ValeurUnite texte={valeur} />
           : valeur === '—' && libelle === 'De la consommation' ? (publiee ? <PartPuceOmise court={partPubliee?.court} motif={partPubliee?.motif} postes={prixManquants} />
             : <PartPuceOmise resultat={resultat} partDeLaConception={partDeLaConception} motif={calculEnCours ? null : motifPart} postes={prixManquants}
               court={calculEnCours ? 'calcul en cours' : null} />)
             : <span className="cal-valeur-texte">{valeur}</span>} />
       ))}
+      {tablette && lus.some(([, , aide]) => aide) && <SourcesDesChiffres lus={lus} />}
       {horsLigne && <p className="cal-pan-puce-phrase">{horsLigne}</p>}
       {phrase && <p className="cal-pan-puce-phrase">{phrase}</p>}
       {nonRaccordesTexte && <p className="cal-pan-puce-phrase" data-testid="cal-puce-non-raccordes">{nonRaccordesTexte}</p>}
@@ -1057,6 +1078,7 @@ export default function EtapePanneaux({
   const luePart = useCouvertureALaTaille(calepinageId, kwcSansPart)
   // Lot 23 / O-2 — scène modifiée non enregistrée : la simulation servie est celle d'une AUTRE pose, jamais dite ici.
   const poseModifiee = usePoseModifiee(calepinageId)
+  const tablette = useTablette()
   useCarteSoleilALEntree(etat.soleil.carte != null, rafraichir) // ACAL1981 — partagé avec la coque en Expert (ACAL1984)
   // Un clic sur une carte de taille peut faire passer le constructeur d'un sens de pose à l'autre : l'écran le dit.
   const [avant, setAvant] = useState(null)
@@ -1069,6 +1091,12 @@ export default function EtapePanneaux({
     besoin: (n) => { setAvant(sensPose); g.besoin(n) },
     orientation: (v) => { setAvant(null); g.orientation(v) },
   }
+  const choixSens = (
+    <div data-testid="cal-panneaux-sens-pose">
+      <Segmente libelle="Sens de pose" grand className="cal-segmente-pose" options={SENS_AVEC_PICTO}
+        valeur={etat.orientation} onChange={(v) => { if (v !== etat.orientation) gestesEcran.orientation(v) }} />
+    </div>
+  )
   return (
     <div className="cal-pan">
       <ChoixModule etat={etat} entrees={servi.entrees} servis={servi.servis} lectureSeule={lectureSeule} g={g}
@@ -1085,10 +1113,10 @@ export default function EtapePanneaux({
             </p>
           )}
         </div>
-        <div data-testid="cal-panneaux-sens-pose">
-          <Segmente libelle="Sens de pose" grand className="cal-segmente-pose" options={SENS_AVEC_PICTO}
-            valeur={etat.orientation} onChange={(v) => { if (v !== etat.orientation) gestesEcran.orientation(v) }} />
-        </div>
+        {tablette && etat.orientation !== 'auto' && (
+          <p className="cal-pan-note" data-zone="sens-choisi">{libelleSens(etat.orientation)}</p>
+        )}
+        {!tablette && choixSens}
         {bascule && (
           <p className="cal-pan-note" data-zone="sens-bascule" role="status">
             {`Le sens de pose est passé de ${libelleSens(bascule.de)} à ${libelleSens(bascule.vers)} pour cette taille.`}
@@ -1098,7 +1126,9 @@ export default function EtapePanneaux({
       {/* Lot 64 (ACAL1296 / ACAL1829) — maquette v2 : l'alerte suit « Sens de pose » ; plus bas, elle tombait sous le pli à 1440 × 900. */}
       <AlerteOmbre key={`${etat.ombre?.n ?? 0}-${etat.ombre?.perte ?? 0}`} ombre={etat.ombre} g={g} calepinageId={calepinageId} />
       {/* Maquette v2 : pas de « Retirer un panneau » — il garde sa fonction (T4-X7-012) dans « Personnaliser la disposition ». */}
-      <PersonnaliserDisposition lectureSeule={lectureSeule} rafraichir={rafraichir} etat={etat} g={g} />
+      <ToitTerrasse documentOutil={documentOutil} />
+      <PersonnaliserDisposition lectureSeule={lectureSeule} rafraichir={rafraichir} etat={etat} g={g}
+        sens={tablette ? choixSens : null} />
       <AvisOmbresNonComptees manque={parcours?.manque} />
       <SurCarte>
         {/* ACAL2138 — la carte résumé vient APRÈS la carte d'ensoleillement : à même empilement, le dernier posé est au-dessus, ses trois valeurs ne passent plus dessous. */}
