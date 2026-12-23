@@ -10,7 +10,8 @@ import { effacerBrouillonsPerimes, rebaserBrouillonPerime } from '../brouillonPe
 import { creerStockageMiroir, formaterDateHeureBrouillon } from '../brouillonServeur.js'
 import { resumerBrouillon } from '../brouillonResume.js'
 import { ETAPES } from './parcoursGuide.js'
-import { stockageBrouillonLocal, stockageSessionLocal } from './contexteAtelier.js'
+import { httpMessage, stockageBrouillonLocal, stockageSessionLocal } from './contexteAtelier.js'
+import { SESSION_RESTORED_EVENT } from '../../../providers/session-bridge'
 
 export function useConsultationPan({
   builderReady, sceneHydratee, hacherScene, sceneEstModifiee, gestionnaireBrouillonRef, hashSceneReferenceRef,
@@ -48,6 +49,12 @@ export function useReprisesBrouillon({
   // le seul moyen d'hydrater le constructeur sur un autre document.
   // « Effacer ce brouillon » ferme le bandeau ET efface ce brouillon (local et
   // copie serveur) : la conception serveur est déjà à l'écran (T4-X8-010).
+  // La reconnexion sur place a réussi : la phrase « session expirée » part aussitôt (toute autre erreur reste).
+  useEffect(() => {
+    const lever = () => setGenError((erreur) => (erreur === httpMessage(401) ? null : erreur))
+    window.addEventListener(SESSION_RESTORED_EVENT, lever)
+    return () => window.removeEventListener(SESSION_RESTORED_EVENT, lever)
+  }, [setGenError])
   const reprendreBrouillon = () => {
     const brouillon = brouillonPropose
     if (!brouillon) return

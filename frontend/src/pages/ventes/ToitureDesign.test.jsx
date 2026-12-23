@@ -50,6 +50,7 @@ import ventesApi from '../../api/ventesApi'
 import crmApi from '../../api/crmApi'
 import calepinageApi from '../../api/calepinageApi'
 import { toastInfo } from '../../lib/toast'
+import { emitSessionRestored } from '../../providers/session-bridge'
 import ToitureDesign from './ToitureDesign'
 import { MESSAGE_DEVIS_ERREUR_SERVEUR } from '../../features/calepinage/BoutonDevis' // ACAL2078
 import { publierPoseModifiee } from '../../features/calepinage/atelier/simulationFraiche' // ACAL2112
@@ -263,6 +264,7 @@ describe('ToitureDesign — mode devis (PV20)', () => {
       expect(await screen.findByTestId('cal-brouillon-perime')).toHaveTextContent(/le dossier a été modifié depuis/)
       expect(screen.getByTestId('cal-brouillon-bandeau').textContent).toMatch(/Brouillon non enregistré du 01\/10\/2026/)
       expect(screen.getByTestId('cal-brouillon-reprendre')).toHaveTextContent(/Reprendre mon brouillon sur la nouvelle version/)
+      expect(screen.getByTestId('cal-brouillon-reprendre').textContent).toBe('Reprendre mon brouillon sur la nouvelle version') // téléphone — la date vit dans le titre, jamais sur le bouton
       expect(screen.getByTestId('cal-brouillon-detail')).toHaveTextContent(/il remplacera ce qui a été enregistré entre-temps/)
       expect(window.localStorage.getItem(ancienne)).not.toBeNull() // l'ouverture ne l'a pas retiré
       await userEvent.click(screen.getByTestId('cal-brouillon-ignorer')) // effacé parce que l'utilisateur l'a choisi
@@ -476,6 +478,18 @@ describe('ToitureDesign — mode devis (PV20)', () => {
         voir.remove()
       }
     }, 40000)
+
+    it('session expirée : la phrase part dès la reconnexion sur place, sans attendre le clic suivant', async () => {
+      calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+      calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockRejectedValue({ response: { status: 401, data: { detail: 'Token is invalid or expired' } } })
+      bootHydrate()
+      rendreCalepinage(CTX_CAL.calepinage.id)
+      await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
+      await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
+      expect((await screen.findAllByText(/Votre session a expiré/)).length).toBeGreaterThan(0)
+      act(() => emitSessionRestored())
+      await waitFor(() => expect(screen.queryByText(/Votre session a expiré/)).toBeNull())
+    })
 
     it('R105-6 — « Recharger » sur une scène modifiée : UNE seule confirmation, puis le rechargement sans celle du navigateur', async () => {
       calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
