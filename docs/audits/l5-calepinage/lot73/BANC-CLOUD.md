@@ -63,7 +63,19 @@ Rouges restants, par cause présumée (hypothèses tant que la lane n'a pas rend
 
 ### Tête d'intégration du banc
 
-`banc-final` (locale, non poussée) = `e7222f7256` + les sept branches `lot69/cloud-*` (T3 comprise), fusionnées sans conflit. La suite complète des cinq labels tourne dessus (`--parallel 3`) ; résultats à suivre.
+`banc-final` (locale, non poussée) = `e7222f7256` + les sept branches `lot69/cloud-*` (T3 comprise), fusionnées sans conflit. Suite complète dessus (`--parallel 3`) : `apps.calepinage` 9 279 tests, 7 rouges (les 7 « nouveaux » ci-dessus, hors calx389) ; les 26 rouges de départ y sont verts. `apps.ventes`, `apps.crm`, `apps.stock`, `core` : en cours.
+
+### T3 rejouée avec la base
+
+`e7222f7256` + `lot69/cloud-note-relance`, 82 modules de test liés à l'autoconsommation et à la péremption, `--parallel 1`, sans exclusion de tags : 3 415 tests, **5 rouges, aucun dû à T3** — les mêmes 5 sont rouges sur `e7222f7256` seule : `test_imports_croises_ventes` (corrigé par `lot69/cloud-imports-croises`) et 4 tests de `test_calx389_budget_simulation` (voir ci-dessous).
+
+### Rouges NOUVEAUX sur `e7222f7256` (absents de la première passe, prouvés rouges sur la tête pure du lot, sans nos branches)
+
+| Tests | Lane en cours |
+|---|---|
+| `test_cal216_import_export` (3 : `test_avec_document_rend_le_document_tel_quel`, `test_import_d_un_export_plus_ancien_garde_le_plafond`, `test_pan_sans_cles_neuves_garde_son_hash`) ; `test_calx28_io_layout_aller_retour` (2 : `test_export_puis_import_laisse_layout_hash_inchange`, `test_reimport_du_fichier_exporte_tel_quel_laisse_la_conception_identique`) | `lot69/cloud-io-layout` |
+| `test_acal_nombre_unique.test_aucune_nouvelle_copie` ; `test_acal_services_sans_orphelin.test_aucun_module_de_services_sans_importeur_hors_tests` | `lot69/cloud-gardes-code` |
+| `test_calx389_budget_simulation` (4 : `test_le_travail_est_exactement_celui_du_releve` ×3, `test_un_doublement_du_cout_par_pan_fait_rougir_le_budget`) — hors de la passe ordinaire (tag exclu), peut-être lié au réseau filtré de ce banc | `lot69/cloud-calx389` |
 
 Environnement seulement : `core.tests.test_startapp_erp` rougissait parce qu'un `black` présent sur cette machine réécrivait les guillemets ; retiré du PATH, vert.
 
