@@ -83,6 +83,8 @@ import { publierLecturePret } from './commun/lecturePretAEnvoyer'
 import { avertissementsDuContexte, oublierIssuesDevis } from './atelier/contexteAtelier'
 import { MESSAGE_GENERATION_NON_CONFIRMEE } from './delaiReseau'
 import { brancherDemandePasseOutre, demanderPasseOutre } from '../../lib/passeOutre'
+import userEvent from '@testing-library/user-event'
+import { phraseSuccesDevis, redireSuccesDevis } from './commun/succesDevis'
 
 /* D-ACAL-177 : les panneaux de l'atelier vivent dans UN module, chargé paresseusement (l'étape Documents en vient). Sa
    première transformation sous vitest dure plus que le délai d'un test : on la paie ici, une fois, pour tout le fichier. */
@@ -1151,5 +1153,47 @@ describe('Lot 64 — liste des suggestions d’adresse ancrée sous le champ « 
     expect(liste.previousElementSibling).toBe(champ)
     expect(liste.classList.contains('absolute')).toBe(true)
     expect([...liste.classList].filter((c) => /^-?(top|bottom|inset)(-|$)/.test(c))).toEqual([])
+  })
+})
+
+/* P98-02 / P98-06 — l'attente qui continue sur un calepinage occupé, et le succès de la resynchronisation dit.
+   (Hébergé ici : BoutonDevis.test.jsx est au plafond de 2 000 lignes.) */
+describe('BoutonDevis — attente et succès', () => {
+  const APERCU = exempleContrat('calepinage', 'calepinage_apercu_resync')
+  const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+  const monter = (props = {}) => render(<MemoryRouter><BoutonDevis calepinageId={DETAIL.id} detail={DETAIL} {...props} /></MemoryRouter>)
+  beforeEach(() => { oublierIssuesDevis(); sessionStorage.clear(); mocks.hasPermission.mockReturnValue(true) })
+  afterEach(() => { cleanup(); vi.useRealTimers() })
+
+  it('P98-02 — calepinage encore occupé pendant l’attente de simulation : l’attente continue, aucun refus', async () => {
+    const refus = (code) => ({ response: { status: 409, data: { detail: 'Simulation.', code } }, config: {} })
+    calepinageApi.calepinages.genererDevis
+      .mockRejectedValueOnce(refus('simulation_en_cours'))
+      .mockRejectedValueOnce(refus('calepinage_occupe'))
+      .mockResolvedValueOnce({ data: exempleContrat('calepinage', 'calepinage_publication') })
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    monter({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    await vi.advanceTimersByTimeAsync(16000)
+    await vi.advanceTimersByTimeAsync(16000)
+    await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(3))
+    expect(screen.queryByTestId('cal-devis-refus')).toBeNull()
+  })
+
+  it('P98-06 — resynchronisation réussie : les panneaux et le total servis sont dits, et redits après rechargement', async () => {
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: APERCU })
+    calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [] } })
+    const cle = `taqinor.calepinage.succes-devis.${DETAIL.id}`
+    const vue = monter({ onRecharger: vi.fn() })
+    await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
+    await userEvent.click(await screen.findByTestId('cal-devis-resync-confirmer'))
+
+    const phrase = phraseSuccesDevis(APERCU, null)
+    expect(phrase).toContain(`${APERCU.panneaux} panneaux`)
+    expect(phrase).toContain('TTC')
+    await waitFor(() => expect(JSON.parse(sessionStorage.getItem(cle))?.phrase).toBe(phrase))
+    vue.unmount()
+    redireSuccesDevis(DETAIL.id) // l'atelier rechargé
+    expect(sessionStorage.getItem(cle)).toBeNull()
   })
 })
