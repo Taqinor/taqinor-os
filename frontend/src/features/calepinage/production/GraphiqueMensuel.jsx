@@ -10,7 +10,7 @@ import {
   CHART_GRID_STYLE, CHART_TOKENS, animationDuration,
 } from '../../../ui/charts/chart-theme.js'
 import { echelle, lectureMensuelle } from './GraphiqueMensuel.helpers'
-import { motifSelonLeVerdict } from './chiffresServis'
+import { motifSelonLeVerdict, natureSimulation } from './chiffresServis'
 import { journeesTypes, lireCsvHoraire, texteDuFichier } from './serieHoraire'
 
 /* ACAL453 — GRAPHIQUE MENSUEL Production / Consommation / Autoconsommée.
@@ -124,7 +124,7 @@ const COLONNES_JOURNEE = 'annee,mois,jour,heure,production_kw,irradiance_plan_w_
 export function MoisParMois({ data, nomProduction = null, calepinageId = null }) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
-  const perime = data?.simulation_perimee === true
+  const perime = natureSimulation(data) === 'simulation_perimee'
   const { prod, conso } = lectureMensuelle(data)
   const [touche, setTouche] = useState(null)
   const [periode, setPeriode] = useState('annee')

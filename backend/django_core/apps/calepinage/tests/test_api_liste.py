@@ -1750,3 +1750,64 @@ class ProductionPerimeeParUneSaisieTest(BaseApiCalepinage):
 
         self.assertIsNone(ligne['production_kwh_an'])
         self.assertIsNone(ligne['production_nature'])
+
+
+class FraicheurListeEtResultatTest(BaseApiCalepinage):
+    """R104-3 — pour un même dossier, la liste et ``GET resultat/`` disent la fraîcheur par la même fonction :
+    elles ne se contredisent jamais, et le verdict que la liste répète est l'objet que ``resultat/`` sert."""
+
+    def _dossier(self, **total):
+        from apps.calepinage.services.electrique import resultat_calepinage
+
+        calepinage = Calepinage.objects.create(
+            company=self.company, client=self.client_a, titre='Simulé',
+            roof_layout={'version': 2, 'zones': [{'id': 'a', 'label': 'A', 'geometry': {'count': 8}}]})
+        empreinte = resultat_calepinage(Calepinage.objects.get(pk=calepinage.pk))['hash_entree']
+        self._ranger(calepinage.pk, empreinte, total)
+        return calepinage.pk
+
+    def _ranger(self, pk, empreinte, total):
+        Calepinage.objects.filter(pk=pk).update(resultat={
+            'production': {'total': total},
+            'simulation': {'hash_entree': empreinte, 'calcule_le': '2026-10-02T14:20:00Z'}})
+
+    def _natures(self, pk):
+        """``(liste, resultat, liste)`` : la ligne avant puis après l'ouverture du dossier."""
+        def ligne():
+            reponse = self.api.get(URL, {'page_size': 50})
+            self.assertEqual(reponse.status_code, 200, reponse.data)
+            return next(lue for lue in self._lignes(reponse) if lue['id'] == pk)['production_nature']
+
+        avant = ligne()
+        servi = self.api.get(f'{URL}{pk}/resultat/')
+        self.assertEqual(servi.status_code, 200, servi.data)
+        return avant, servi.data['production_nature'], ligne()
+
+    def test_a_jour_a_l_ouverture_non_verifiee_dans_la_liste(self):
+        self.assertEqual(self._natures(self._dossier(p50_kwh=10106.4)),
+                         ('simulation_non_verifiee', 'simulation_a_jour', 'simulation_non_verifiee'))
+
+    def test_perimee_a_l_ouverture_la_liste_le_repete(self):
+        pk = self._dossier(p50_kwh=10106.4)
+        self._ranger(pk, 'f' * 64, {'p50_kwh': 10106.4})
+        self.assertEqual(self._natures(pk), ('simulation_non_verifiee', 'simulation_perimee', 'simulation_perimee'))
+
+    def test_jamais_simulee_nulle_des_deux_cotes(self):
+        pk = Calepinage.objects.create(company=self.company, client=self.client_a, titre='Nu').pk
+        self.assertEqual(self._natures(pk), (None, None, None))
+
+    def test_periode_partielle_la_liste_ne_dit_pas_jamais_simulee(self):
+        """Un fichier météo de moins de douze mois : simulée, sans P50 annuel (aucun chiffre sur la carte)."""
+        pk = self._dossier(p50_kwh=None, periode_kwh=5200.0)
+        self.assertEqual(self._natures(pk),
+                         ('simulation_non_verifiee', 'simulation_a_jour', 'simulation_non_verifiee'))
+
+    def test_le_verdict_range_est_celui_qui_est_servi(self):
+        from unittest import mock
+
+        pk = self._dossier(p50_kwh=10106.4)
+        with mock.patch('apps.calepinage.services.lecture_liste.cache_societe.set') as rangement:
+            servi = self.api.get(f'{URL}{pk}/resultat/').data['production_nature']
+        verdicts = [appel.args[2] for appel in rangement.call_args_list
+                    if str(appel.args[1]).startswith('calepinage.liste.jugement:')]
+        self.assertEqual(verdicts, [{'nature': servi}])

@@ -27,6 +27,7 @@ import PiedResultats from './PiedResultats'
 import LigneSurLaDuree from './LigneSurLaDuree'
 import { ProductionDuDevis, ProductionDeLaConception } from '../atelier/coque/etapes/EtapeResultats'
 import ResultatAvantSimulation from './ResultatAvantSimulation'
+import { etatSimulation, mentionSimulation, natureSimulation, simulationAJour } from './chiffresServis'
 import { productionPubliee } from '../atelier/coque/etapes/panneaux/sources'
 
 // Charge du contrat partagé (variante nommée), servie par le mock d'API,
@@ -358,6 +359,38 @@ describe('R104-3 — une simulation servie « à jour » ne demande pas d’êtr
 
   it('périmée : le motif servi reste entier (la relance est alors la bonne réponse)', () => {
     expect(tuile(sansConso(true))).toHaveTextContent(MOTIF)
+  })
+
+  // La nature SERVIE (`production_nature`, la même fonction serveur que la liste) décide ; sans elle (serveur d'avant),
+  // `simule` et `simulation_perimee`. Batterie du devis changée : les chiffres restent servis, jamais dits à jour.
+  it('la nature servie décide, le repli ne sert que sans elle', () => {
+    const lu = (etat, plus = {}) => {
+      const d = { ...exempleContrat('calepinage', 'calepinage_resultat', etat), ...plus }
+      return [natureSimulation(d), simulationAJour(d), etatSimulation(d).simule]
+    }
+    expect(lu('exemple')).toEqual(['simulation_a_jour', true, true])
+    expect(lu('exemple_perime')).toEqual(['simulation_perimee', false, false])
+    expect(lu('exemple_vide')).toEqual([null, false, false])
+    const batterieChangee = { simulation_perimee: true, production_nature: 'simulation_perimee' }
+    expect(lu('exemple', batterieChangee)).toEqual(['simulation_perimee', false, false])
+    expect(lu('exemple', { production_nature: 'simulation_perimee' })).toEqual(['simulation_perimee', false, false])
+    expect(lu('exemple', { production_nature: undefined })).toEqual(['simulation_a_jour', true, true])
+    expect(lu('exemple', { production_nature: undefined, simulation_perimee: true })).toEqual(['simulation_perimee', false, false])
+  })
+
+  it('la barre de l’atelier dit la même chose que l’étape : à jour, partielle, ou rien', () => {
+    const d = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    const partielle = { avertissements: ['10 panneaux sont câblés mais absents de la simulation : …'] }
+    expect(mentionSimulation(d)).toBe('Simulation à jour')
+    expect(mentionSimulation({ ...d, ...partielle })).toBe('Simulation partielle')
+    expect(mentionSimulation({ ...d, ...partielle, production_nature: 'simulation_perimee' })).toBeNull()
+    // Un calcul rangé sans aucune production (`simule` faux) : l'étape n'affiche aucun chiffre, la barre ne dit pas « à jour ».
+    expect(mentionSimulation({ ...d, simule: false, production_nature: null, simulation_perimee: false })).toBeNull()
+    expect(mentionSimulation(null)).toBeNull()
+  })
+
+  it('la nature servie « périmée » garde le motif entier', () => {
+    expect(tuile({ ...sansConso(false), production_nature: 'simulation_perimee' })).toHaveTextContent(MOTIF)
   })
 })
 

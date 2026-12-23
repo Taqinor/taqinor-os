@@ -39,6 +39,7 @@ from django.test import SimpleTestCase
 from apps.calepinage.services.electrique import (
     BLOCS_SIMULATION, CLE_SIMULATION, enregistrer_entree, resultat_calepinage,
 )
+from apps.calepinage.services.fraicheur import avec_nature, nature_de_la_simulation
 from apps.calepinage.tests._m0_en_attente import EN_ATTENTE_RESULTAT
 
 ECHANTILLONS = (pathlib.Path(__file__).resolve().parents[1]
@@ -455,7 +456,9 @@ class ContratPartageTest(SimpleTestCase):
     """
 
     def _servi(self, calepinage):
-        return set(resultat_calepinage(calepinage, materiel=MATERIEL))
+        # R104-3 — ``production_nature`` est posée par la VUE (``avec_nature``), jamais par le résultat que
+        # les documents impriment et empreintent (``empreinte_livrable``).
+        return set(avec_nature(resultat_calepinage(calepinage, materiel=MATERIEL)))
 
     def test_les_cles_promises_par_chaque_etat_sont_servies(self):
         etats = {
@@ -499,6 +502,47 @@ class ContratPartageTest(SimpleTestCase):
     def test_l_echantillon_ne_promet_pas_la_serie_horaire(self):
         for etat in ('exemple', 'exemple_perime', 'exemple_vide'):
             self.assertNotIn('serie_horaire', CONTRAT[etat])
+
+
+class NatureDeLaSimulationTest(SimpleTestCase):
+    """R104-3 — une seule fonction dit la fraîcheur, avec un seul vocabulaire, pour la liste et pour
+    ``GET resultat/`` : un même dossier n'est jamais dit à jour d'un côté et périmé de l'autre."""
+
+    def _servi(self, layout, resultat):
+        return avec_nature(resultat_calepinage(_Calepinage(layout, resultat=resultat), materiel=MATERIEL))
+
+    def test_a_jour_perimee_et_jamais_simulee(self):
+        range_ = _document_simule(_empreinte_du_document(LAYOUT))
+        for layout, resultat, nature, etat in (
+                (LAYOUT, range_, 'simulation_a_jour', 'exemple'),
+                (LAYOUT_MODIFIE, range_, 'simulation_perimee', 'exemple_perime'),
+                (LAYOUT, None, None, 'exemple_vide')):
+            with self.subTest(etat=etat):
+                self.assertEqual(self._servi(layout, resultat)['production_nature'], nature)
+                self.assertEqual(CONTRAT[etat]['production_nature'], nature)
+
+    def test_batterie_du_devis_changee_simulee_mais_perimee(self):
+        """P94-02 — les blocs restent servis (``simule`` vrai) : la nature reste « périmée »."""
+        from unittest import mock
+
+        from apps.calepinage.services.batterie_du_devis import MOTIF_BATTERIE_DU_DEVIS_CHANGEE
+
+        with mock.patch('apps.calepinage.services.simulation.motif_resultat_a_relancer',
+                        return_value=MOTIF_BATTERIE_DU_DEVIS_CHANGEE):
+            servi = self._servi(LAYOUT, _document_simule(_empreinte_du_document(LAYOUT)))
+
+        self.assertTrue(servi['simule'])
+        self.assertTrue(servi['simulation_perimee'])
+        self.assertEqual(servi['production_nature'], 'simulation_perimee')
+
+    def test_le_resultat_des_documents_ne_porte_pas_la_cle(self):
+        """Une clé neuve dans ``resultat_calepinage`` changerait l'empreinte de chaque document déjà remis."""
+        self.assertNotIn('production_nature', resultat_calepinage(_Calepinage(LAYOUT), materiel=MATERIEL))
+
+    def test_la_liste_ne_dit_jamais_a_jour(self):
+        self.assertEqual(nature_de_la_simulation(energie=True, contredite=False), 'simulation_non_verifiee')
+        self.assertEqual(nature_de_la_simulation(energie=True, contredite=True), 'simulation_perimee')
+        self.assertIsNone(nature_de_la_simulation(energie=False, contredite=False))
 
 
 class SupposeServiParResultatTest(SimpleTestCase):

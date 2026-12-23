@@ -27,6 +27,7 @@
       }
     }
   },
+  "r104_3_note": "R104-3 (23/12/2026) — `production_nature` : la fraîcheur de la simulation servie, dite par LA MÊME fonction que la liste (`services/fraicheur.py::nature_de_la_simulation`, `calepinage_liste.json`). `simulation_a_jour` : l'empreinte entière vient d'être comparée et rien n'a changé ; `simulation_perimee` : elle ne décrit plus le dossier (vaut aussi quand seule la batterie du devis a changé : `simule` reste alors `true` et les chiffres restent servis) ; `null` : aucune simulation. `simulation_non_verifiee` n'est servie que par la liste. La valeur servie est celle que la liste répète ensuite. `simule`, `simulation_perimee` et `motif` restent servis tels quels ; l'écran lit `production_nature` et ne retombe sur eux que devant un serveur d'avant. Clé de la réponse `GET resultat/` (variante comprise), jamais du résultat que les documents impriment.",
   "exemple": {
     "calepinage": 1,
     "variante": 11,
@@ -1035,6 +1036,7 @@
       "poste_principal": null
     },
     "simulation_perimee": false,
+    "production_nature": "simulation_a_jour",
     "motif": "",
     "avertissements": [],
     "nomenclature": [
@@ -1457,6 +1459,7 @@
     "ombrage": null,
     "validation": null,
     "simulation_perimee": true,
+    "production_nature": "simulation_perimee",
     "motif": "simulation périmée : le document ou un réglage de la société a changé depuis le calcul du 19/09/2026",
     "avertissements": [
       "simulation périmée : le document ou un réglage de la société a changé depuis le calcul du 19/09/2026"
@@ -1653,6 +1656,7 @@
     "ombrage": null,
     "validation": null,
     "simulation_perimee": false,
+    "production_nature": null,
     "motif": "",
     "avertissements": [
       "Calepinage non simulé : la pose est connue, la production ne l'est pas."
@@ -2683,6 +2687,7 @@
       "poste_principal": null
     },
     "simulation_perimee": false,
+    "production_nature": "simulation_a_jour",
     "motif": "",
     "avertissements": [],
     "nomenclature": [

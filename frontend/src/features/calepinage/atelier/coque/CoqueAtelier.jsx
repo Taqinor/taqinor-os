@@ -22,7 +22,7 @@ import {
 import { ContexteDevisSigne } from '../../commun/devisSigne'
 import { useRefusPublie } from '../../production/refusPublie'
 import BandeauDevisLie from './BandeauDevisLie'
-import { simulationPartielle } from '../../production/chiffresServis'
+import { mentionSimulation } from '../../production/chiffresServis'
 import { BandeauAlertes } from './BandeauxCoque'
 import { LienDevisAgricole } from '../../commun/OutilPosePompage'
 import BarreProjet from './BarreProjet'
@@ -134,8 +134,9 @@ function useFermetureFeuille(feuille, fermer, cleLieu) {
   }, [feuille])
 }
 
-const etatSimulation = (data) => (data?.calcule_le && data?.simulation_perimee === false
-  ? `Simulation ${simulationPartielle(data) ? 'partielle' : 'à jour'} · ${formaterMomentCalcul(data.calcule_le)}` : null)
+// R104-3 — le verdict vient de `chiffresServis.js` (la nature servie), le même que l'étape Résultats ; ici, l'heure en plus.
+const etatSimulation = (data) => (data?.calcule_le && mentionSimulation(data)
+  ? `${mentionSimulation(data)} · ${formaterMomentCalcul(data.calcule_le)}` : null)
 
 /** Le résultat SERVI (`resultat/`) à toute étape : « Simulation à jour · HH:MM » à
     Résultats, et la ligne « N panneaux · x kWc (· onduleur) » du bandeau (maquettes). `null` tant qu'il n'est pas lu. */

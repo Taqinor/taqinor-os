@@ -9,13 +9,27 @@ import { estIncomplet } from './BandeauProvenanceProduction.helpers'
    (la vue client charge le moteur à part, ACAL1353) : rien n'est calculé, tout est lu.
    ========================================================================== */
 
+/* R104-3 — UNE vérité sur la fraîcheur, celle que le serveur sert : `production_nature`, la nature que la liste sert aussi
+   (serveur : `services/fraicheur.py::nature_de_la_simulation`). Un verdict périmé (servi par l'une ou l'autre clé) l'emporte ;
+   sans production simulée (`simule`), aucune nature. `simule` + `simulation_perimee` ne servent que de repli, pour un serveur
+   qui ne sert pas encore la clé. */
+export function natureSimulation(resultat) {
+  const servie = resultat?.production_nature
+  if (resultat?.simulation_perimee === true || servie === 'simulation_perimee') return 'simulation_perimee'
+  if (resultat?.simule !== true) return null
+  if (servie !== undefined) return servie
+  return resultat.simulation_perimee === false ? 'simulation_a_jour' : 'simulation_non_verifiee'
+}
+export const simulationAJour = (resultat) => natureSimulation(resultat) === 'simulation_a_jour'
+
 /**
  * L'état de la simulation servie : `simule` (simulée ET non périmée), `incomplet` (borne haute : des pertes non
  * comptées), `complet` (simulée, à jour, complète, P50 servi) — LA « Simulation à jour » dont l'étape Résultats
  * montre le P50 sous « Production la première année » (D-ACAL-86 : le chiffre le plus réaliste).
  */
 export function etatSimulation(resultat) {
-  const simule = resultat?.simule === true && resultat?.simulation_perimee !== true
+  const nature = natureSimulation(resultat)
+  const simule = nature !== null && nature !== 'simulation_perimee'
   const total = resultat?.production?.total
   const incomplet = simule && estIncomplet(total)
   const complet = simule && !incomplet && typeof total?.p50_kwh === 'number'
@@ -27,6 +41,10 @@ export function etatSimulation(resultat) {
     « Simulation partielle », jamais « Simulation à jour ». */
 export const simulationPartielle = (resultat) => Array.isArray(resultat?.avertissements)
   && resultat.avertissements.some((t) => typeof t === 'string' && /câblés? mais absents? de la simulation/.test(t))
+
+/** Ce que la barre de l'atelier dit de la simulation, `null` quand elle n'est pas à jour (R104-3 : même verdict que l'étape). */
+export const mentionSimulation = (resultat) => (simulationAJour(resultat)
+  ? `Simulation ${simulationPartielle(resultat) ? 'partielle' : 'à jour'}` : null)
 
 /**
  * Rejeu 24 — la simulation sert 0 kWh pour une pose qui a des panneaux (cascade : chaque heure hors de la plage de
@@ -42,7 +60,7 @@ export function productionNulleAvecPanneaux(resultat) {
 export const MOTIF_PRODUCTION_NULLE = 'Aucune production trouvée : le raccordement des panneaux à l’onduleur est à '
   + 'corriger à l’étape Électrique, puis la simulation à relancer.'
 
-/* R104-3 — UNE vérité sur la fraîcheur, celle que le serveur sert (`simule`, `simulation_perimee`). Le motif rangé par le
+/* R104-3 — le motif suit le verdict (`simulationAJour`). Le motif rangé par le
    calcul quand la consommation manque finit par « …, ou relancez la simulation si elle l'est déjà » : vrai seulement tant que
    la simulation n'est PAS dite à jour (une consommation saisie depuis la périme, `simulation.py::conso_changee`). Servie à
    jour, l'écran ne redemande pas de la relancer à côté de « Simulation à jour » : la proposition conditionnelle est retirée,
@@ -50,8 +68,7 @@ export const MOTIF_PRODUCTION_NULLE = 'Aucune production trouvée : le raccordem
 const RELANCE_SI_DEJA_SAISIE = /,?\s*ou relancez la simulation si elle l[’']est déjà/i
 export function motifSelonLeVerdict(motif, resultat) {
   if (typeof motif !== 'string' || !motif) return ''
-  const aJour = resultat?.simule === true && resultat?.simulation_perimee === false
-  return aJour ? motif.replace(RELANCE_SI_DEJA_SAISIE, '') : motif
+  return simulationAJour(resultat) ? motif.replace(RELANCE_SI_DEJA_SAISIE, '') : motif
 }
 
 /* R104-4 / R104-6 — la part couverte, l'autoconsommation et le surplus ne sont pas servis : POURQUOI, et QUEL CHAMP les

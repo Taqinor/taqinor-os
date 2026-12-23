@@ -44,6 +44,7 @@ from ..services.electrique import (
     entree_electrique_servie, entree_stockee, evaluation_electrique,
     resultat_calepinage, verdict_publiable, _valider_produits_designes,
 )
+from ..services.fraicheur import avec_nature
 from ..services.lecture_liste import ranger_jugement
 from ..services.pret_a_envoyer import points_a_regler
 from ..services.protections import DecisionInvalide
@@ -114,8 +115,8 @@ class ElectriqueActionsMixin:
         l'écran recalculerait une partition — donc une AUTRE partition que
         celle qui a été dimensionnée.
 
-        Lecture : rien n'est écrit en base, aucun statut n'est touché. Le verdict rendu (simulation
-        périmée ou non) est rangé en cache pour que la liste le répète (``lecture_liste.ranger_jugement``).
+        Lecture : rien n'est écrit en base, aucun statut n'est touché. Le verdict servi (R104-3,
+        ``production_nature``) est rangé tel quel pour que la liste le répète (``lecture_liste.ranger_jugement``).
         """
         from .. import selectors
 
@@ -151,15 +152,15 @@ class ElectriqueActionsMixin:
             # Le devis lié et ses lignes, lus une fois pour tout le résultat (comme ``selectors.resultat_servi``).
             with selectors.lignes_lues_une_fois():
                 if variante is None:
-                    servi = resultat_calepinage(calepinage)
+                    servi = avec_nature(resultat_calepinage(calepinage))
                     ranger_jugement(calepinage, servi)
                     return Response(_avec_note_interne(_avec_refus_de_conception(
                         avec_motifs_lisibles(servi), calepinage), calepinage))
                 # Lot 2 critique #17 — la simulation servie est celle de LA
                 # variante (ACAL112 l'écrit sur ``variante.resultat``).
-                servi = resultat_calepinage(
+                servi = avec_nature(resultat_calepinage(
                     calepinage, layout=variante.roof_layout,
-                    porteur_simulation=variante)
+                    porteur_simulation=variante))
             servi['variante'] = {'id': variante.pk, 'nom': variante.nom}
             return Response(_avec_note_interne(
                 _avec_refus_de_conception(avec_motifs_lisibles(servi), calepinage), variante))
