@@ -1848,6 +1848,24 @@ class PompageSansSimulationTest(unittest.TestCase):
         self.assertNotIn('Pertes totales', html)
         self.assertNotIn('Production annuelle', html)
 
+    def test_un_pompage_simule_dit_variateur_jamais_onduleur_ni_batterie(self):
+        from apps.calepinage.services.rapport import electrique, nomenclature, systeme
+
+        resultat = {
+            'pose': {'kwc': 5.4, 'total_modules': 10},
+            'electrique': {'onduleurs': [{'reference': 'VEICHI SI23 7,5 kW', 'nombre': 1, 'n_mppt': 1}]},
+            'batterie': {'groupes': [{'groupe': 'A', 'packs': 1}]},
+        }
+        html = ''.join(module.html_de_section({'resultat': resultat, 'pompage': True})
+                       for module in (systeme, electrique, nomenclature))
+        self.assertIn('<h3>Variateurs</h3>', html)
+        self.assertIn('Variateur VEICHI SI23', html)
+        self.assertNotIn('Onduleur', html)
+        self.assertNotIn('Batterie', html)
+        reseau = systeme.html_de_section({'resultat': resultat})
+        self.assertIn('<h3>Onduleurs</h3>', reseau)
+        self.assertIn('<h3>Batterie</h3>', reseau)
+
     def test_un_autre_calepinage_garde_ses_pages_de_production(self):
         codes = [s['code'] for s in rapport(pompage=False)['sections']]
         for gardee in ('production', 'pertes', 'electrique'):
