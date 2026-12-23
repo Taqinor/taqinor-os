@@ -206,6 +206,12 @@ describe('P97 — relecture d’écran de la page client', () => {
     expect(deux).toContain('L’autre option a son propre dimensionnement');
   });
 
+  it('P97-11 : le tableau « Ce qui change » n’impose aucune largeur minimale au téléphone', async () => {
+    const tailles = JSON.parse(readFileSync(ici('../../../backend/django_core/apps/ventes/contract_samples/offres_tailles.json'), 'utf-8')).exemple;
+    const table = /<table class="([^"]*)" data-tailles-comparatif/.exec(await rendre('exemple', tailles))!;
+    expect(table[1].split(' ').filter((c) => c.startsWith('min-w-'))).toEqual([]);
+  });
+
   it('P97-08 : la baisse du cumul est expliquée par le remplacement servi de l’onduleur, et seulement si elle existe', async () => {
     const montante = Array.from({ length: 25 }, (_, i) => -40000 + 6000 * i);
     const enBaisse = montante.map((v, i) => (i >= 11 ? v - 28000 : v));

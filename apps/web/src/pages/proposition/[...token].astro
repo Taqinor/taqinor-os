@@ -5427,12 +5427,12 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
           <div class="mt-6 overflow-x-auto" style="overscroll-behavior-x: contain;">
             <p class="tech-label text-lune-faint" data-i18n
               data-fr="Ce qui change" data-en="What changes" data-ar="ما الذي يتغير">Ce qui change</p>
-            <table class="mt-3 w-full min-w-[420px] text-sm" data-tailles-comparatif>
+            <table class="tailles-comparatif mt-3 w-full text-xs sm:min-w-[420px] sm:text-sm" data-tailles-comparatif>
               <thead>
                 <tr class="text-lune-faint">
                   <th class="py-2 text-start font-normal"><span class="sr-only" data-i18n data-fr="Critère" data-en="Criterion" data-ar="المعيار">Critère</span></th>
                   {tailles.offres.map((t) => (
-                    <th class="py-2 text-end font-normal" data-taille-col={t.cle}>{t.titre}</th>
+                    <th class="py-2 ps-2 text-end font-normal" data-taille-col={t.cle}>{t.titre}</th>
                   ))}
                 </tr>
               </thead>
@@ -5442,9 +5442,9 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                   <tbody data-tailles-comparatif-corps data-taille-variante={v} hidden={v !== tailleVarianteDefaut}>
                     {(taillesComparatif[v] ?? []).map((l) => (
                       <tr class="border-t border-white/10" data-taille-ligne={l.cle}>
-                        <td class="py-2 pe-3 text-lune-soft"><span data-i18n data-fr={l.fr} data-en={l.en} data-ar={l.ar}>{l.fr}</span></td>
+                        <td class="py-2 text-lune-soft"><span data-i18n data-fr={l.fr} data-en={l.en} data-ar={l.ar}>{l.fr}</span></td>
                         {l.cellules.map((c, ci) => (
-                          <td class="py-2 text-end text-lune" dir="ltr" data-i18n={l.i18n?.[ci] ? '' : undefined} data-fr={l.i18n?.[ci]?.fr} data-en={l.i18n?.[ci]?.en} data-ar={l.i18n?.[ci]?.ar}>{c}</td>
+                          <td class="py-2 ps-2 text-end text-lune" dir="ltr" data-i18n={l.i18n?.[ci] ? '' : undefined} data-fr={l.i18n?.[ci]?.fr} data-en={l.i18n?.[ci]?.en} data-ar={l.i18n?.[ci]?.ar}>{c}</td>
                         ))}
                       </tr>
                     ))}
@@ -5453,11 +5453,11 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                         du devis dit « la référence », pas un tiret. */}
                     {taillesDiffMateriel[v] && (
                       <tr class="border-t border-white/10" data-taille-ligne="materiel">
-                        <td class="py-2 pe-3 text-lune-soft"><span data-i18n data-fr="Matériel" data-en="Equipment" data-ar="المعدات">Matériel</span></td>
+                        <td class="py-2 text-lune-soft"><span data-i18n data-fr="Matériel" data-en="Equipment" data-ar="المعدات">Matériel</span></td>
                         {tailles.offres.map((t) => {
                           const diff = varianteAffichee(t, avecBatterie)?.famillesDiff ?? null;
                           return (
-                            <td class="py-2 text-end text-lune-soft">
+                            <td class="py-2 ps-2 text-end text-lune-soft">
                               {t.estLeDevis && !diff && varianteAffichee(t, avecBatterie) ? (
                                 <span class="text-lune-faint" data-i18n data-fr="la référence" data-en="the reference" data-ar="المرجع">la référence</span>
                               ) : (
