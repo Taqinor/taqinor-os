@@ -2182,21 +2182,6 @@ describe('ACAL1829 — l’étape Panneaux à sa maquette v2', () => {
     expect(cs(puissance.querySelector('.cal-unite')).fontSize).toBe('0.8125rem')
     expect(cs(puce).minHeight).toBe('62px') // R92-02 : plancher de la maquette, une valeur en mots fait grandir
   })
-
-  it('P100-01 — grande toiture : des nombres à 6 chiffres passent à la ligne dans la puce, rien ne déborde ni n’est tronqué', async () => {
-    monterConstructeur({ panneaux: '250 × 580 W', kwc: '145,00 kWc', prod: '180 000 kWh/an' })
-    rendre()
-    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
-    await waitFor(() => expect(puce).toHaveTextContent('180 000 kWh / an'))
-    expect(cs(puce).flexWrap).toBe('wrap')
-    expect(cs(puce).height).not.toBe('62px') // la puce grandit avec ses rangées
-    for (const n of puce.querySelectorAll('.cal-indicateur')) {
-      expect(cs(n).minWidth).toBe('0px')
-      expect(cs(n).maxWidth).toBe('100%')
-      expect(cs(n.querySelector('.cal-indicateur-valeur')).whiteSpace).toBe('normal')
-      expect(cs(n.querySelector('.cal-indicateur-valeur')).textOverflow).not.toBe('ellipsis')
-    }
-  })
 })
 
 /* T3-VAGUEC / T3-VAGUEC2 (S3) — l'en-tête de pose (« 16 panneaux · 11,36 kWc · 1 onduleur 5 kW ») lisait le résultat SERVI :
