@@ -118,7 +118,7 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
 
   const demanderLeChoix = (refus) => {
     if (refus?.code !== 'choix_article') return false
-    setDemande((avant) => ({ n: (avant?.n ?? 0) + 1, detail: refus.detail, articles: refus.ecarts }))
+    setDemande((avant) => ({ n: (avant?.n ?? 0) + 1, detail: refus.detail }))
     return true
   }
 
@@ -189,7 +189,7 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
 
   // « Garder le devis » a changé le calepinage : le devis est relu, puis la mise à jour est relancée dans les deux cas.
   const apresLeChoix = async (garde) => {
-    if (garde === 'devis') await relireDevis()
+    if (Object.values(garde).includes('devis')) await relireDevis()
     await apercevoir()
   }
 
@@ -235,7 +235,7 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
       {statut === 'brouillon' && !apercu && (
         <div className="mt-2">
           <EcartsDevis calepinageId={calepinage.id} signature={calepinage.layout_hash ?? ''} desactive={enCours}
-            demande={demande} articles={calepinage.articles} onDifferences={setDevisEnEcart} onChoisi={apresLeChoix} />
+            demande={demande} onDifferences={setDevisEnEcart} onChoisi={apresLeChoix} />
         </div>
       )}
       {apercu && (

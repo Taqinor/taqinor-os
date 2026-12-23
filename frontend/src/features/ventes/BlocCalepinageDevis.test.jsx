@@ -435,7 +435,7 @@ describe('P98-03 / P98-13 — matériel différent, et variante non liée', () =
     fireEvent.click(screen.getByRole('button', { name: 'Garder ce choix et mettre à jour' }))
 
     expect(await screen.findByTestId('cal-devis-resync-apercu')).toBeInTheDocument()
-    expect(calepinageApi.calepinages.arbitrerDevis.mock.calls[0][1].garde).toBe('calepinage')
+    expect(calepinageApi.calepinages.arbitrerDevis.mock.calls[0][1].garde).toEqual({ onduleur: 'calepinage' })
     expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
   })
 
