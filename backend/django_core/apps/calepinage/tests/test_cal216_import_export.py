@@ -36,10 +36,16 @@ _SCHEMA = (Path(__file__).resolve().parents[1] / 'contract_samples'
 with open(_SCHEMA, encoding='utf-8') as _fichier:
     _DOCUMENT_VALIDE = json.load(_fichier)['exemple']
 
-#: Le même document une fois RANGÉ : le premier pan est en taille automatique, son besoin ne s'enregistre pas
-#: (D-ACAL-318) ; celui du second, choisi à la main, reste.
-_DOCUMENT_RANGE = copy.deepcopy(_DOCUMENT_VALIDE)
-del _DOCUMENT_RANGE['zones'][0]['neededPanels']
+#: Le même document une fois RANGÉ : l'exemple ne porte déjà aucun besoin sur son pan automatique (D-ACAL-318).
+_DOCUMENT_RANGE = _DOCUMENT_VALIDE
+
+
+class ExempleDuContratTest(SimpleTestCase):
+    def test_un_pan_automatique_ne_porte_pas_de_besoin(self):
+        """D-ACAL-318 — l'exemple suit la règle qu'il décrit."""
+        for zone in _DOCUMENT_VALIDE['zones']:
+            if zone.get('neededAuto'):
+                self.assertNotIn('neededPanels', zone)
 
 
 class ExportLayoutTest(TestCase):

@@ -78,7 +78,7 @@
       ]
     },
     "scenarioSource": {
-      "description": "Lot 73 (M2) — « choix » : `scenario` a été choisi dans l'atelier et l'emporte sur le souhait de batterie du lead. Clé absente : « reseau » peut être l'ancien défaut, le souhait explicite du lead l'emporte.",
+      "description": "Lot 73 (M2) — « choix » : `scenario` a été choisi (dans l'atelier, ou par la taille retenue à la composition du devis) et l'emporte sur le souhait de batterie du lead. Clé absente : « reseau » peut être l'ancien défaut, le souhait explicite du lead l'emporte.",
       "type": "string",
       "enum": [
         "choix"
@@ -2727,7 +2727,6 @@
         "pitchDeg": 15.0,
         "facingAzimuthDeg": 180.0,
         "facingManual": false,
-        "neededPanels": 12,
         "neededAuto": true,
         "geometry": {
           "azimuthDeg": 180.0,
