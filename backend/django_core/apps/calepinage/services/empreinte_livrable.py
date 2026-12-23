@@ -54,10 +54,8 @@ from __future__ import annotations
 import hashlib
 import json
 
-from .garde_rendu import empreinte_du_rendu
-
 __all__ = ['CHAMPS_VOLATILS', 'EMPREINTE_DU_RENDU', 'VERSION_RENDU',
-           'empreinte_des_entrees', 'empreinte_du_rendu']
+           'empreinte_des_entrees']
 
 #: Les clés ignorées PARTOUT dans la simulation servie et les saisies : des
 #: horodatages de calcul / de saisie, jamais une donnée imprimée.
@@ -75,13 +73,13 @@ CLES_NON_IMPRIMEES = frozenset({'simulation_automatique'})
 #: interne.
 VERSION_RENDU = 3
 
-#: Le code de rendu du rapport FIGÉ à cette version (:func:`empreinte_du_rendu`).
+#: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
 #: échoue : monter ``VERSION_RENDU`` d'un cran si le document imprimé change
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/services/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
-    3: 'e69374a652536a2c90c02bb178e3e5ad8c76dda15527a7cb3733bcb5049b6352',
+    3: '9e64225dd4ee3c36210c2e81c49d66175357f5f857c2f86c26a6a0452f8a6bb2',
 }
 
 

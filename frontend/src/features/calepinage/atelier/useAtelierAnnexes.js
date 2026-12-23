@@ -1,0 +1,114 @@
+// Lot 73 — trois gestes annexes de l'atelier, sortis de pages/ventes/ToitureDesign.jsx (corps inchangés ;
+// seuls l'enveloppe des hooks et les imports sont ajoutés).
+import { useEffect, useState } from 'react'
+import crmApi from '../../../api/crmApi'
+import calepinageApi from '../../../api/calepinageApi'
+import { store } from '../../../store'
+import { normaliserTextureToit } from '../../crm/workspace/photoToit'
+import { construireCle, effacerBrouillon, memoriserReprise } from '../brouillon'
+import { stockageBrouillonLocal, stockageSessionLocal } from './contexteAtelier.js'
+
+export function useConsultationPan({
+  builderReady, sceneHydratee, hacherScene, sceneEstModifiee, gestionnaireBrouillonRef, hashSceneReferenceRef,
+}) {
+  useEffect(() => { // Lot 69 — « Voir » un pan (bouton de l'outil) consulte : un document propre avant le clic le reste après
+    if (!builderReady || !sceneHydratee) return undefined
+    let suite = null
+    const surVoir = (e) => e.target?.closest?.('[data-area-select]')
+    const avant = (e) => { // en capture : AVANT que l'outil ne change de pan
+      if (!surVoir(e)) return
+      const propre = !sceneEstModifiee()
+      const brouillon = gestionnaireBrouillonRef.current?.preparerConsultation()
+      suite = () => { if (propre) hashSceneReferenceRef.current = hacherScene(); brouillon?.() }
+    }
+    const apres = (e) => { if (surVoir(e)) { suite?.(); suite = null } }
+    document.addEventListener('click', avant, true)
+    document.addEventListener('click', apres)
+    return () => { document.removeEventListener('click', avant, true); document.removeEventListener('click', apres) }
+  }, [builderReady, sceneHydratee, hacherScene, sceneEstModifiee, gestionnaireBrouillonRef, hashSceneReferenceRef])
+}
+
+export function useReprisesBrouillon({
+  builderApi, brouillonPropose, setBrouillonPropose, setGenError, calepinageId, utilisateurCourantId, hashBaseBrouillon,
+}) {
+  // CALX68 — décision du bandeau de reprise : « Reprendre » substitue le
+  // layout du brouillon AVANT le boot du constructeur (le seul moment où
+  // c'est possible — le builder n'expose aucune méthode de rechargement
+  // post-boot) ; « Ignorer » (T4-X8-010 : « Effacer ce brouillon ») boote avec
+  // le layout SERVEUR, sans y toucher — le document serveur reste intact dans
+  // les deux cas.
+  // ACAL84 — l'atelier a DÉJÀ booté sur la conception serveur (bandeau non
+  // bloquant) : « Reprendre » mémorise le brouillon pour le PROCHAIN boot
+  // (sessionStorage, consommé une fois par `useAtelierBoot`) puis recharge —
+  // le seul moyen d'hydrater le constructeur sur un autre document.
+  // « Effacer ce brouillon » ferme le bandeau ET efface ce brouillon (local et
+  // copie serveur) : la conception serveur est déjà à l'écran (T4-X8-010).
+  const reprendreBrouillon = () => {
+    const brouillon = brouillonPropose
+    if (!brouillon) return
+    const ok = memoriserReprise(stockageSessionLocal(),
+      { calepinageId, utilisateurId: utilisateurCourantId }, brouillon.layout)
+    if (!ok) {
+      setGenError('Reprise impossible : le stockage local de ce navigateur est indisponible.')
+      return
+    }
+    setBrouillonPropose(null)
+    window.location.reload()
+  }
+  // T4-B4-002 — catalogue illisible : « Réessayer » garde le tracé courant pour la reprise (même porte que
+  // « Reprendre le brouillon ») puis recharge l'atelier, qui relit le catalogue. Jamais un message mort.
+  const reessayerCatalogue = () => {
+    let layout = null
+    try { layout = builderApi.current?.serializeLayout?.() ?? null } catch { layout = null }
+    if (layout != null) {
+      memoriserReprise(stockageSessionLocal(), { calepinageId, utilisateurId: utilisateurCourantId }, layout)
+    }
+    window.location.reload()
+  }
+  const ignorerBrouillon = () => {
+    setBrouillonPropose(null)
+    // T4-X8-010 — « Effacer ce brouillon » efface CE brouillon pour de bon : la copie locale (sa clé, empreinte serveur de
+    // l'ouverture) — sinon le bandeau revenait à chaque ouverture — et, ACAL400, la copie SERVEUR. De nouveaux gestes
+    // écrivent un brouillon plus récent, qui relève le bandeau à l'ouverture suivante.
+    effacerBrouillon(stockageBrouillonLocal(),
+      construireCle({ calepinageId, utilisateurId: utilisateurCourantId, hashBase: hashBaseBrouillon }))
+    Promise.resolve(calepinageApi.calepinages.effacerBrouillon?.(calepinageId)).catch(() => {})
+  }
+  return { reprendreBrouillon, reessayerCatalogue, ignorerBrouillon }
+}
+
+/** VT13 — la texture de la photo réelle du toit de CE lead (`null` : rien à montrer). */
+export function usePhotoToit(leadPourPhoto) {
+  const [photoToitCharge, setPhotoToitCharge] = useState(null)
+  // La texture est mémorisée AVEC l'id du lead : aucun `setState` synchrone
+  // dans le corps de l'effet (react-hooks v7) et jamais la photo d'un lead
+  // précédent — un id qui ne correspond plus n'est simplement pas lu.
+  // R5D-N2 — un écran ne demande pas ce qu'il sait refusé : sans le droit de lire les leads (`crm_voir`, la permission de la
+  // porte VT12 — un Technicien ne l'a pas), la photo n'est pas demandée (ni 403, ni toast à chaque ouverture, ni erreur de
+  // console). Lue sur le store comme le reste de l'écran ; liste vide (compte hérité) ou store absent : on demande, le serveur juge.
+  const droitLireLeads = () => {
+    try {
+      const permissions = store.getState()?.auth?.permissions
+      return !Array.isArray(permissions) || permissions.length === 0 || permissions.includes('crm_voir')
+    } catch { return true }
+  }
+  useEffect(() => {
+    if (!leadPourPhoto || !droitLireLeads()) return undefined
+    let annule = false
+    crmApi.getLeadPhotoToit(leadPourPhoto)
+      .then((res) => {
+        if (!annule) {
+          setPhotoToitCharge({
+            leadId: leadPourPhoto, texture: normaliserTextureToit(res?.data),
+          })
+        }
+      })
+      .catch(() => {
+        if (!annule) setPhotoToitCharge({ leadId: leadPourPhoto, texture: null })
+      })
+    return () => { annule = true }
+  }, [leadPourPhoto])
+  const photoToit = photoToitCharge && photoToitCharge.leadId === leadPourPhoto
+    ? photoToitCharge.texture : null
+  return photoToit
+}
