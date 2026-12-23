@@ -381,11 +381,14 @@ def _empreinte_sorties(document):
 #: Les sorties produites par le code d'AVANT le lot 25 (planche.py, export_dxf.py,
 #: export_tableur.py de dd5d4f37) pour ``champ_trace(az, marqueur=False)`` —
 #: figées AVANT le correctif ; un document sans marqueur ne doit pas en bouger.
+#: Regelées au lot 69 : le SEUL écart avec les sorties d'avant est la suppression
+#: du mot « moteur » de deux libellés du SVG (« Modules posés : N », « Repère
+#: local (m) … ») ; contour, tables DXF et tableur sont identiques.
 EMPREINTES_AVANT_LOT25 = {
-    180: 'd3be399f8fd7806ec629cb5a4c4ee9b2ce8de47906fadc5aa9e9dc2310fe6692',
-    90: '8bfd50a6b6ecab6130d3c042434e22fc59412c91af692114bbf69560e3eb6ecf',
-    270: '65f105a1472547a73dd99ad268476bbc6a42be53417effd055f32a02f0e9f45e',
-    135: '985f2acae2d6ba1a0c6ca95661f5009f99d055bcfb6696e7c1c1c23ce457d74c',
+    180: '0b36b8b8378426da48ab1f1e20d0be13dea7e05b4ea4e226bd2c944190206718',
+    90: 'c65394c33939d43e862cb492988b9f90d982bc7dc1dd87b13724df1b73d5dbf9',
+    270: '1552640596e092361744aca03100531f7372040797d5d57e8e88b21c78e50bbe',
+    135: '460c759986998e8a7ea6f49313cc36da8e15fc3d8e357837b6c09a91bdd09664',
 }
 
 
