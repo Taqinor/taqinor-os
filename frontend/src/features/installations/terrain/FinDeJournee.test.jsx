@@ -250,6 +250,16 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(within(auj).getByRole('img', { name: 'rien aujourd’hui' })).toHaveClass('lucide-minus')
   })
 
+  it('lot 3 (ACHT1408 écart 2) — l’en-tête dit « Usine Atlas Plast · jour 2 sur 4 » ; sans rang servi, le nom seul', () => {
+    const stop = arret('exemple')
+    const { container, unmount } = render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
+    expect(container.querySelector('.ch-fin__sous').textContent).toBe(
+      `Usine Atlas Plast · jour ${stop.jour_chantier.n} sur ${stop.jour_chantier.total}`)
+    unmount()
+    const sans = render(<FinDeJournee stop={{ ...stop, jour_chantier: null }} date={DATE} onRetour={() => {}} />)
+    expect(sans.container.querySelector('.ch-fin__sous').textContent).toBe('Usine Atlas Plast')
+  })
+
   it('ACHT1408 A — après « Terminer », le constat a le rôle status, aucun bouton ne dit « envoyée »', async () => {
     etatFile.courant = { online: true, pending: 0, pendingPhotos: 0, failed: [], flushing: false }
     render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} onTerminee={vi.fn()} />)

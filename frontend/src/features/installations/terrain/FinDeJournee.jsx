@@ -169,7 +169,12 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
         </button>
         <div className="min-w-0 flex-1">
           <h1 className="ch-fin__titre">Fin de journée</h1>
-          <span className="ch-fin__sous">{stop.client_nom || stop.installation_reference || '—'}</span>
+          {/* lot 3 (ACHT1408 écart 2) — « Usine Atlas Plast · jour 3 sur 4 » : le rang
+              servi (`jour_chantier`), le même que dans le pied ; omis s'il est nul. */}
+          <span className="ch-fin__sous">
+            {[stop.client_nom || stop.installation_reference || '—',
+              jc?.n > 0 && jc.total > 0 ? `jour ${jc.n} sur ${jc.total}` : null].filter(Boolean).join(' · ')}
+          </span>
         </div>
         {jour && <span className="ch-fin__jour">{jour}</span>}
       </header>
