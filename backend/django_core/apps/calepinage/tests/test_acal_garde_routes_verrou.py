@@ -81,6 +81,7 @@ ROUTES_SOUS_VERROU = {
     ('POST', 'raccordement'): '_sonde_raccordement',
     ('POST', 'approbation'): '_sonde_approbation',
     ('POST', 'releve'): '_sonde_creer_releve',  # ACON10
+    ('POST', 'releve-visite'): '_sonde_releve_visite',
     ('POST', 'photos'): '_sonde_ajouter_photo',  # ACON13
     ('PATCH', PHOTO): '_sonde_modifier_photo',
     ('DELETE', PHOTO): '_sonde_supprimer_photo',
@@ -142,7 +143,6 @@ ROUTES_HORS_VERROU = {
                                    "d'exploitation rangée à part, jamais la "
                                    "conception d'un calepinage",
     ('PATCH', PHOTO + '/calage'): 'photos de site (calage)',
-    ('POST', 'releve-visite'): 'relevé terrain : reprise de la visite',
     ('POST', 'image-document'): 'documents : images des livrables',
     ('POST', 'dossier-fin-chantier'): 'documents : dossier de fin de chantier',
     ('POST', 'generer-dossier'): 'documents réglementaires',
@@ -165,8 +165,8 @@ ROUTES_HORS_VERROU = {
     ('POST', 'import-projet'): 'création par import de projet',
     ('POST', 'preparer'): 'assistant : ouvre/retrouve le calepinage du lead '
                           '(porte unique depuis-lead) puis reprend la visite '
-                          '(même service que releve-visite), mêmes motifs que '
-                          'ces deux routes',
+                          '(même service que releve-visite, qui porte le '
+                          'verrou)',
     ('POST', 'publier-devis'): 'assistant : publication au devis par les '
                                'services de generer-devis / sync-devis ; refuse '
                                'lui-même un devis lié figé (409 devis_fige, '
@@ -335,6 +335,16 @@ class GardeRoutesVerrouTest(BaseApiCalepinage):
 
     def _sonde_supprimer_photo(self):
         return self.api.delete(f'{self.base}photos/1/')
+
+    def _sonde_releve_visite(self):
+        # Une visite VALIDÉE à reprendre : le refus observé est bien le verrou.
+        from apps.visites.models import VisiteTerrain
+
+        VisiteTerrain.objects.get_or_create(
+            company=self.company, lead=self.lead,
+            statut=VisiteTerrain.Statut.VALIDEE,
+            defaults={'mesures': {'toiture': {'pente_deg': 15}}})
+        return self._post('releve-visite/', {})
 
     def _sonde_modifier_releve(self):
         return self.api.patch(f'{self.base}releve/{self.releve.pk}/',
