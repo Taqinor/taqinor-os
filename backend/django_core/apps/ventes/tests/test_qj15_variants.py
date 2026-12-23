@@ -361,3 +361,91 @@ class TestVariantSummaries(TestCase):
         self.assertAlmostEqual(summaries[0]['total_ttc'], 21100.0, places=0)
         # prix_achat must not appear
         self.assertNotIn('prix_achat', summaries[0])
+
+
+class VarianteEntiereTest(TestCase):
+    """Une variante de taille se recompose : jamais « 9,6 panneaux » ni
+    « 0,8 onduleur »."""
+
+    def setUp(self):
+        self.company = make_company('qj15-entier')
+        self.user = make_user(self.company)
+        self.client_obj = make_client(self.company)
+        self.api = APIClient()
+        self.api.force_authenticate(user=self.user)
+        self.produits = {
+            cle: make_produit(self.company, nom, f'QJ15E-{cle}', prix)
+            for cle, nom, prix in (
+                ('panneau', 'Panneau Jinko 550W Mono', '1100'),
+                ('ond5', 'Onduleur réseau Huawei 5kW Monophasé', '9000'),
+                ('ond6', 'Onduleur réseau Huawei 6kW Monophasé', '10000'),
+                ('ond8', 'Onduleur réseau Huawei 8kW Monophasé', '12000'),
+                ('struct', 'Structures acier galvanisé', '300'),
+                ('socle', 'Socles béton', '50'))}
+
+    def _devis(self, quantites, **champs):
+        devis = make_devis(self.company, self.user, self.client_obj,
+                           f'DEV-QJ15E-{Devis.objects.count()}')
+        for champ, valeur in champs.items():
+            setattr(devis, champ, valeur)
+        devis.save()
+        for ordre, (cle, quantite, variante) in enumerate(quantites):
+            produit = self.produits[cle]
+            LigneDevis.objects.create(
+                devis=devis, produit=produit, designation=produit.nom,
+                quantite=Decimal(quantite), prix_unitaire=produit.prix_vente,
+                remise=Decimal('0'), ordre=ordre, variante=variante)
+        return devis
+
+    def _variante(self, devis, echelle):
+        reponse = self.api.post(
+            f'/api/django/ventes/devis/{devis.id}/dupliquer-variante/',
+            {'scales': [echelle]}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        copie = Devis.objects.get(pk=reponse.data[0]['id'])
+        return copie, [(li.produit.nom, li.quantite, li.variante)
+                       for li in copie.lignes.order_by('ordre', 'id')]
+
+    KIT = [('panneau', '12', ''), ('ond6', '1', ''), ('struct', '12', ''),
+           ('socle', '24', '')]
+
+    def test_moins_vingt_pour_cent_de_douze_panneaux(self):
+        source = self._devis(self.KIT, roof_layout={'result': {'panels': 12}})
+        copie, lignes = self._variante(source, 0.8)
+        # 12 × 0,8 = 9,6 → 10 panneaux (5,5 kWc) : l'onduleur du calcul est le
+        # plus petit modèle d'au moins 80 % de la puissance (4,4 kW → 5 kW).
+        self.assertEqual(lignes, [
+            ('Panneau Jinko 550W Mono', Decimal('10'), ''),
+            ('Onduleur réseau Huawei 5kW Monophasé', Decimal('1'), ''),
+            ('Structures acier galvanisé', Decimal('10'), ''),
+            ('Socles béton', Decimal('20'), '')])
+        self.assertIsNone(copie.roof_layout)
+        self.assertIsNone(copie.layout_hash)
+        notes = ' '.join(copie.activites.values_list('body', flat=True))
+        self.assertIn('pas liée au calepinage', notes)
+
+    def test_un_onduleur_au_prix_negocie_est_garde_et_dit(self):
+        source = self._devis(self.KIT)
+        source.lignes.filter(produit=self.produits['ond6']).update(
+            prix_unitaire=Decimal('8000'))
+        copie, lignes = self._variante(source, 0.8)
+        self.assertIn(
+            ('Onduleur réseau Huawei 6kW Monophasé', Decimal('1'), ''), lignes)
+        notes = ' '.join(copie.activites.values_list('body', flat=True))
+        self.assertIn('a été gardé', notes)
+
+    def test_deux_options_de_tailles_differentes_gardent_chacune_la_sienne(self):
+        source = self._devis([
+            ('panneau', '10', 'sans'), ('panneau', '14', 'avec'),
+            ('struct', '10', 'sans'), ('struct', '14', 'avec')])
+        _copie, lignes = self._variante(source, 1.2)
+        self.assertEqual([(q, v) for _n, q, v in lignes], [
+            (Decimal('12'), 'sans'), (Decimal('17'), 'avec'),
+            (Decimal('12'), 'sans'), (Decimal('17'), 'avec')])
+
+    def test_hors_residentiel_aucune_fraction_d_article(self):
+        source = self._devis(self.KIT, mode_installation='commercial')
+        _copie, lignes = self._variante(source, 0.8)
+        self.assertEqual([q for _n, q, _v in lignes],
+                         [Decimal('10'), Decimal('1'), Decimal('10'),
+                          Decimal('19')])
