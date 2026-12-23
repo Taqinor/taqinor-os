@@ -49,11 +49,15 @@ Branche `lot69/cloud-note-relance` @ `72b0f1e5d0` (un commit, 2 fichiers : `serv
 
 Verts : `check_test_placement --base origin/main`, `check_tests_source_regex`, `check_frontend_errors`, `check_api_shapes`, `check_resultat_ecrivain_unique`, `check_ownership`, `check_taches_cablage`, `check_ancres_taches`.
 
-Rouges (les deux sont traités par une lane du portable, non corrigés ici) :
+Rouge NOUVEAU (job CI `frontend-static`, fichier réservé, non corrigé ici) :
+
+- `node --test "src/**/*.test.mjs"` (frontend) : 4 730 tests, 4 726 verts, 3 sautés, **1 rouge** — `src/lib/format.guard.test.mjs:82` « VX75 — aucun nouveau .toLocaleString( hors lib/format.js » : `frontend/src/features/calepinage/releve/releveTelephone.js:230` appelle un `.toLocaleString(` natif. Défaut du produit (garde non relevable). Correction : passer par `formatNumber` / `formatDate` de `lib/format.js` à cette ligne. Dossier `releve/**` réservé.
+
+Rouges déjà connus (traités par une lane du portable, non corrigés ici) :
 
 - `check_forme_code --base origin/main` : `frontend/src/pages/ventes/ToitureDesign.jsx`, 2 007 lignes, +30 lignes logiques nettes (budget 0).
 - `check_services_appeles` : `backend/django_core/apps/calepinage/services/garde_rendu.py:139` `empreinte_du_rendu` sans appelant hors test (commit `d316c30d`).
 
-`eslint` du frontend (`npm run lint`) : vert. `lint-imports` (depuis `backend/django_core`) : 22 contrats tenus, 0 cassé. `node --test "src/**/*.test.mjs"` : vert.
+`eslint` du frontend (`npm run lint`) : vert. `lint-imports` (depuis `backend/django_core`) : 22 contrats tenus, 0 cassé.
 
 En cours : `flake8 backend --max-line-length=120 --exclude=migrations,parked`.
