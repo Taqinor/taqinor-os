@@ -64,3 +64,13 @@ En cours — complété plus bas à chaque avancée.
 ## Branches en attente — verdicts
 
 Une section par branche, ajoutée à chaque verdict.
+
+### `lot69/cable-trace-devis` @ `81b9ed1aaa`, fusionnée sur `ffbd2de254` — **PEUT ENTRER**
+
+- **Conflit** : un seul, mécanique, `ventes/domain/resynchronisation.py::brouillon_production_a_reprendre` — la base passe la comparaison des articles de `==` à `startswith`, la branche ajoute `not …startswith(DEBUT_ECART_CABLE)`. Résolution jouée : garder les deux (la ligne câble, puis la ligne articles en `startswith`).
+- **Migrations** : aucune.
+- **Tests rejoués sur Postgres** : 40 modules Django (les 3 modifiés + génération, resynchro, composition) → 1 268 tests, 0 rouge ; 14 modules de plus (dont `test_acal_empreinte_livrable`, agricole, envoyé) → 378 tests, 0 rouge ; vitest `BlocCalepinageDevis` + `DevisGeneratorOffresRecompose` 38/38 ; `node --test` 4 737 tests, 0 échec ; eslint, flake8, `lint-imports` (22/0), forme du code, placement des tests, OpenAPI, arrondis, registre des dérogations, erreurs et paramètres frontend : verts.
+- **Rouges apportés** : aucun. **Hérités** : aucun.
+- **Lecture** : rien de bloquant (pas de `prix_achat` en sortie, aucun test retiré ; l'aperçu d'un devis envoyé crée la V+1 puis l'annule dans une transaction).
+- **Optionnel, lu sans rejeu** : `cable_dc.py::attente_de_l_apercu` ne compare pas les quantités (une liaison ≥ 100 m déjà portée fait attendre l'aperçu à toute resynchro) ; `concordance_calepinage.py::ecart_de_chiffres` : un autre écart passe devant et masque la phrase « Câble DC » ; `catalogue.py::metre_cable_dc_par_paires` se dit miroir exact de `solar.js::metreCableDcParPaires`, qui n'a pas la longueur.
+- **Non vérifié** : suite complète, parcours navigateur, PDF relu à l'œil.
