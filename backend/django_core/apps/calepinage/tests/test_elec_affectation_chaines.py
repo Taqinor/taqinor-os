@@ -425,7 +425,8 @@ class ValeursAttenduesParChaineTest(SimpleTestCase):
 
         self.assertEqual(manquants, [])
         self.assertEqual(lignes, [{
-            'chaine': 1, 'modules': 10, 'voc_stc_v': 495.0, 'isc_stc_a': 13.9,
+            'chaine': 1, 'chaine_affichee': 1, 'modules': 10,
+            'voc_stc_v': 495.0, 'isc_stc_a': 13.9,
             'pmax_stc_w': 7100.0, 'sources': ['fiche module Module X'],
             'corrigee': False}])
 
