@@ -13,8 +13,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import json
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -102,6 +104,178 @@ class ClaimTests(unittest.TestCase):
     def test_bail_porte_un_message_json(self):
         self.lancer("claim", "app:crm", "--owner", "X/1", "--branch", "dev-all")
         self.assertEqual(self.baux()["app_crm"]["branch"], "dev-all")
+
+
+# --- Autres outils des runs de plan : crochet de routage des agents, registre des verdicts ---
+import garde_agents as garde  # noqa: E402 — après sys.path
+import registre_verdicts as registre  # noqa: E402 — après sys.path
+
+
+def _appel_agent(type_agent, modele=None, prompt='fais la lane'):
+    entree = {'subagent_type': type_agent, 'prompt': prompt}
+    if modele:
+        entree['model'] = modele
+    return {'tool_name': 'Agent', 'tool_input': entree}
+
+
+def _appel_bash(commande, dans_agent=True, **plus):
+    evenement = {'tool_name': 'Bash', 'tool_input': {'command': commande, **plus}}
+    if dans_agent:
+        evenement['agent_id'] = 'a1'
+    return evenement
+
+
+class RoutageDesModeles(unittest.TestCase):
+    def test_lane_sur_opus_refusee(self):
+        self.assertIn('Sonnet', garde.decision(_appel_agent('lane-legere', 'opus')))
+
+    def test_lane_sur_fable_refusee(self):
+        self.assertIsNotNone(garde.decision(_appel_agent('lane-legere', 'claude-fable-5-2')))
+
+    def test_tri_sur_opus_refuse(self):
+        self.assertIsNotNone(garde.decision(_appel_agent('trieur-leger', 'opus')))
+
+    def test_lane_sur_sonnet_ou_sans_modele_passe(self):
+        self.assertIsNone(garde.decision(_appel_agent('lane-legere', 'sonnet')))
+        self.assertIsNone(garde.decision(_appel_agent('lane-legere')))
+
+    def test_raison_ecrite_laisse_passer(self):
+        prompt = 'MODEL-REASON: moteur de devis, règle 4\nfais la lane'
+        self.assertIsNone(garde.decision(_appel_agent('lane-legere', 'opus', prompt)))
+
+    def test_marque_sans_raison_ne_suffit_pas(self):
+        self.assertIsNotNone(garde.decision(_appel_agent('lane-legere', 'opus', 'MODEL-REASON:   ')))
+
+    def test_verificateur_et_relecteur_sur_opus_passent(self):
+        self.assertIsNone(garde.decision(_appel_agent('verificateur-leger', 'opus')))
+        self.assertIsNone(garde.decision(_appel_agent('relecteur-leger', 'opus')))
+
+    def test_ancien_nom_de_l_outil(self):
+        evenement = _appel_agent('lane-legere', 'opus')
+        evenement['tool_name'] = 'Task'
+        self.assertIsNotNone(garde.decision(evenement))
+
+
+class AttentesDesSousAgents(unittest.TestCase):
+    def test_boucle_d_attente_longue_refusee(self):
+        commande = "timeout 590 bash -c 'until [ -f /opt/tq/DB_READY ]; do sleep 5; done'"
+        self.assertIn('590', garde.decision(_appel_bash(commande)))
+
+    def test_boucle_d_attente_courte_passe(self):
+        commande = "timeout 240 bash -c 'until [ -f /opt/tq/DB_READY ]; do sleep 5; done'"
+        self.assertIsNone(garde.decision(_appel_bash(commande)))
+
+    def test_sleep_long_refuse_et_minutes_comprises(self):
+        self.assertIsNotNone(garde.decision(_appel_bash('sleep 600; tail -5 log.txt')))
+        self.assertIsNotNone(garde.decision(_appel_bash('sleep 10m')))
+        self.assertIsNone(garde.decision(_appel_bash('sleep 30 && tail -5 log.txt')))
+
+    def test_vraie_commande_longue_jamais_refusee(self):
+        self.assertIsNone(garde.decision(_appel_bash('timeout 900 python manage.py test apps.ventes')))
+
+    def test_arriere_plan_passe(self):
+        self.assertIsNone(garde.decision(_appel_bash('sleep 600', run_in_background=True)))
+
+    def test_orchestrateur_non_concerne(self):
+        self.assertIsNone(garde.decision(_appel_bash('sleep 600', dans_agent=False)))
+
+    def test_boucle_sans_timeout_passe(self):
+        self.assertIsNone(garde.decision(_appel_bash('until curl -s localhost; do sleep 5; done')))
+
+
+class SortieDuCrochet(unittest.TestCase):
+    def _lancer(self, texte):
+        sortie = io.StringIO()
+        with mock.patch('sys.stdin', io.StringIO(texte)), mock.patch('sys.stdout', sortie):
+            code = garde.main()
+        return code, sortie.getvalue()
+
+    def test_refus_au_format_documente(self):
+        code, texte = self._lancer(json.dumps(_appel_agent('lane-legere', 'opus')))
+        self.assertEqual(code, 0)
+        reponse = json.loads(texte)['hookSpecificOutput']
+        self.assertEqual(reponse['hookEventName'], 'PreToolUse')
+        self.assertEqual(reponse['permissionDecision'], 'deny')
+        self.assertTrue(reponse['permissionDecisionReason'])
+
+    def test_entree_illisible_ou_inattendue_laisse_passer(self):
+        for texte in ('', 'pas du json', '[]', '{"tool_name": "Bash", "tool_input": null}',
+                      '{"tool_name": "Read", "tool_input": {"file_path": "x"}}'):
+            self.assertEqual(self._lancer(texte), (0, ''), texte)
+
+    def test_reglage_du_depot_branche_le_crochet(self):
+        with open(ROOT / '.claude/settings.json', encoding='utf-8') as flux:
+            crochets = json.load(flux)['hooks']['PreToolUse']
+        self.assertEqual([c['matcher'] for c in crochets], ['Agent|Task|Bash'])
+        self.assertIn('scripts/garde_agents.py', crochets[0]['hooks'][0]['command'])
+
+
+class RaisonAJuger(unittest.TestCase):
+    def test_jamais_jugee(self):
+        self.assertEqual(registre.raison_a_juger(None), 'jamais jugée')
+
+    def test_verdict_negatif_reutilise_si_code_inchange(self):
+        entree = {'verdict': 'D', 'sha': 'abc', 'fichiers': ['a.py']}
+        self.assertIsNone(registre.raison_a_juger(entree, changes=lambda sha, f: []))
+
+    def test_code_change_rejuge(self):
+        entree = {'verdict': 'D', 'sha': 'abc', 'fichiers': ['a.py', 'b.py']}
+        raison = registre.raison_a_juger(entree, changes=lambda sha, f: ['b.py'])
+        self.assertIn('b.py', raison)
+
+    def test_verdict_positif_jamais_reutilise(self):
+        entree = {'verdict': 'A', 'sha': 'abc', 'fichiers': ['a.py']}
+        self.assertIn('preuve stricte', registre.raison_a_juger(entree, changes=lambda s, f: []))
+
+    def test_sans_fichier_ou_commit_inconnu_rejuge(self):
+        self.assertIsNotNone(registre.raison_a_juger({'verdict': 'C', 'sha': 'abc'}))
+        entree = {'verdict': 'C', 'sha': 'abc', 'fichiers': ['a.py']}
+        self.assertIn('inconnu', registre.raison_a_juger(entree, changes=lambda s, f: None))
+
+
+class BoutEnBoutSurUnVraiDepot(unittest.TestCase):
+    def setUp(self):
+        self.dossier = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dossier.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.dossier.name)
+        self._git('init', '-q')
+        self._ecrire('a.py', 'x = 1\n')
+        self._ecrire('b.py', 'y = 1\n')
+        self._commit('depart')
+
+    def _git(self, *args):
+        subprocess.run(('git', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c',
+                        'commit.gpgsign=false') + args, check=True, capture_output=True)
+
+    def _ecrire(self, nom, texte):
+        with open(nom, 'w', encoding='utf-8') as flux:
+            flux.write(texte)
+
+    def _commit(self, message):
+        self._git('add', '-A')
+        self._git('commit', '-q', '-m', message)
+
+    def _a_juger(self, *ids):
+        sortie = io.StringIO()
+        with contextlib.redirect_stdout(sortie):
+            self.assertEqual(registre.main(['r.jsonl', 'a-juger', *ids]), 0)
+        return [ligne.split('\t')[0] for ligne in sortie.getvalue().splitlines()]
+
+    def test_cycle_noter_puis_a_juger(self):
+        self.assertEqual(self._a_juger('T1', 'T2'), ['T1', 'T2'])
+        registre.main(['r.jsonl', 'noter', 'T1', 'D', '--fichiers', 'a.py', '--preuve', 'p.md'])
+        registre.main(['r.jsonl', 'noter', 'T2', 'C', '--fichiers', 'b.py'])
+        self.assertEqual(self._a_juger('T1', 'T2'), [])
+        self._ecrire('b.py', 'y = 2\n')
+        self._commit('corrige b')
+        self.assertEqual(self._a_juger('T1', 'T2'), ['T2'])
+        registre.main(['r.jsonl', 'noter', 'T2', 'A', '--fichiers', 'b.py'])
+        self.assertEqual(self._a_juger('T1', 'T2'), ['T2'])
+
+    def test_ligne_illisible_ignoree(self):
+        self._ecrire('r.jsonl', 'pas du json\n{"sans": "id"}\n')
+        self.assertEqual(registre.lire('r.jsonl'), {})
 
 
 if __name__ == "__main__":

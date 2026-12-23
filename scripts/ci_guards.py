@@ -58,13 +58,6 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # (nom affiche, commande shell, repertoire de travail relatif a la racine du depot)
 GARDES = {
     'stage-names': [
-        # Pilote d'économie de tokens L5 : crochet de routage des modèles et registre des verdicts.
-        ('Tests du crochet PreToolUse garde_agents (modèle des lanes, attentes des sous-agents)',
-         'python -m unittest scripts.tests.test_garde_agents -v',
-         '.'),
-        ('Tests du registre des verdicts de tri (une tâche rejugée seulement si son code a bougé)',
-         'python -m unittest scripts.tests.test_registre_verdicts -v',
-         '.'),
         # APRF29 — tout appel fetchAllPages( transmet page_size à sa requête (ou exception datée).
         ('Check fetchAllPages sans taille de page (page_size, APRF29)',
          'python scripts/check_fetchallpages_taille_page.py',
@@ -446,7 +439,7 @@ GARDES = {
         ('Tests registre des invariants : fichier absent = rouge (ADCG81)',
          'python -m unittest scripts.tests.test_check_invariants -v',
          '.'),
-        ('Tests des baux plan_claims : aucun bail perdu en silence (ADCG85, ADCG86)',
+        ('Tests des baux plan_claims (ADCG85, ADCG86), du crochet garde_agents et du registre des verdicts',
          'python -m unittest scripts.tests.test_plan_claims -v',
          '.'),
         ('Check CODEMAP structural fingerprint',
