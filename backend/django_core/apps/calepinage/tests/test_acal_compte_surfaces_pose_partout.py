@@ -194,9 +194,12 @@ EMPREINTE_SOL_SANS_DEVIS_AVANT = '8a6445d1b7a9d8285d75863f330841318d520bab989aaa
 
 
 def _devis_lie(regles):
-    """Le devis lié, relu par la porte ``ventes.selectors`` (aucun ORM)."""
+    """Le devis lié, relu par la porte ``ventes.selectors`` (aucun ORM) ; sans aucune ligne (P94-02 :
+    le dossier y cherche la batterie vendue)."""
+    lignes = mock.MagicMock()
+    lignes.select_related.return_value.order_by.return_value = []
     return mock.patch('apps.ventes.selectors.get_devis_by_pk',
-                      return_value=SimpleNamespace(regles_calcul=regles, company_id=None))
+                      return_value=SimpleNamespace(regles_calcul=regles, company_id=None, lignes=lignes))
 
 
 def _servi_sans_ecart(pivot):

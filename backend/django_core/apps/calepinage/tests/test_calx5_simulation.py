@@ -108,6 +108,7 @@ class _Calepinage:
         self.resultat = resultat
         self.pertes = pertes or []
         self.company = None
+        self.company_id = None
 
 
 def _points():
