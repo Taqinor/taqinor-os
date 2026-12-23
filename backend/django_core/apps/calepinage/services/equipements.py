@@ -537,6 +537,15 @@ def pans_du_document(document):
     return lire(document)
 
 
+def postes_prix_a_renseigner(refus):
+    """Lot 73 (P87-1) — les postes sans prix que nomme un refus, lus par la porte
+    ``apps.ventes.services.postes_prix_a_renseigner``, passés par ce module déjà importateur de ventes
+    (même cliquet ``test_imports_croises_ventes``)."""
+    from apps.ventes.services import postes_prix_a_renseigner as lire
+
+    return lire(refus)
+
+
 def _devis_lie(calepinage):
     """Le devis lié au calepinage, borné à SA société — ou ``None``."""
     devis_id = getattr(calepinage, 'devis_id', None)
