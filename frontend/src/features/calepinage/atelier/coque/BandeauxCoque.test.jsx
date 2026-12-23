@@ -1483,7 +1483,8 @@ describe('P90-8 — bandeau du brouillon hors téléphone : les deux actions res
 /* Lot 69, P90-12 — à 1024 × 768, le lecteur du soleil partait à droite de la légende avec un curseur à largeur fixe : « Été »
    passait sous le volet de l'étape. jsdom n'évalue pas `@media` : on lit la requête dans le CSSOM, puis on pose ses règles
    sur les VRAIES feuilles ; la largeur se revoit à l'écran. */
-describe('P90-12 — lecteur du soleil entre 1024 et 1279 px : toute la largeur, curseur rétrécissable', () => {
+// ACAL1835 (5) : le repli s'arrête à 1 179 px ; dès 1 180 px (maquette Tablette) le lecteur tient à droite de la légende.
+describe('P90-12 — lecteur du soleil entre 1024 et 1179 px : toute la largeur, curseur rétrécissable', () => {
   afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
   it('le lecteur est borné à droite, son curseur rétrécit, la légende se pose au-dessus', () => {
     const poser = (texte) => {
@@ -1494,7 +1495,7 @@ describe('P90-12 — lecteur du soleil entre 1024 et 1279 px : toute la largeur,
     }
     const lire = (f) => readFileSync(`${globalThis.process.cwd()}/src/${f}`, 'utf8')
     const feuille = poser(lire('styles/calepinage/56-coque-responsive.css'))
-    const tablette = [...feuille.sheet.cssRules].filter((r) => r.media?.mediaText === '(min-width: 1024px) and (max-width: 1279px)')
+    const tablette = [...feuille.sheet.cssRules].filter((r) => r.media?.mediaText === '(min-width: 1024px) and (max-width: 1179px)')
     const regles = tablette.flatMap((r) => [...r.cssRules]).map((r) => r.cssText).join('\n')
     expect(regles).toContain('.cal-pan-curseur')
     feuille.remove()
