@@ -19,6 +19,9 @@
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
+/* ACHT1406 écart 1 — dans l'aperçu « Ce que voit le client » (dialogue de la
+   fiche), la page prend la hauteur de son contenu : pas de vide sous le pied. */
+.chantiers-v2.ch-apercu .chantiers-v2.ch-suivi { min-height: 0; }
 .chantiers-v2 .ch-suivi__entete {
   display: flex;
   align-items: center;
