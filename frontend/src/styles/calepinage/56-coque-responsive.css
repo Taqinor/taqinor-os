@@ -1818,3 +1818,10 @@
   .cal-res-poste > .cal-res-sourdine { grid-column: 1 / -1; grid-row: 2; }
   .cal-res-poste > .cal-res-poste-pct { grid-column: 2; grid-row: 1; }
 }
+
+/* TEL-390 — Documents sur téléphone : le détail d'un point à régler était coupé à deux lignes (« annonce 14,40 kWc, la fiche
+   des… ») et un détail trop court pour « Tout voir » n'avait aucun moyen de se lire. La page défile déjà : tout se lit. */
+@media (max-width: 639px) {
+  .cdoc-ecran .cdoc-ligne-detail { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; overflow-wrap: anywhere; }
+  .cdoc-ecran .cdoc-ligne-plus { display: none; }
+}
