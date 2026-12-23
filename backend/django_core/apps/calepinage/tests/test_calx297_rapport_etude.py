@@ -1856,7 +1856,7 @@ class EndpointRapportEnBaseTest(BaseApiCalepinage):
                 'apps.calepinage.services.electrique.resultat_calepinage',
                 return_value=resultat()), \
                 mock.patch('core.pdf.render_pdf', return_value=PDF) as rendu:
-            reponse = (api or self.api).get(self._url(calepinage, suite))
+            reponse = self.get_prepare(self._url(calepinage, suite), api=api)
         return reponse, rendu
 
     def test_le_pdf_se_telecharge_borne_societe(self):

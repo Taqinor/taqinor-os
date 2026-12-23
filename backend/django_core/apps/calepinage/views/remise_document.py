@@ -74,6 +74,9 @@ class _RequeteDeRendu:
     """La requête vue par le handler GET : MÊME utilisateur, MÊME requête,
     seuls les paramètres de lecture (``langue``) viennent du corps."""
 
+    #: ACAL2174 — la remise attend les octets : aucune préparation différée.
+    rendu_immediat = True
+
     def __init__(self, requete, parametres):
         self._requete = requete
         self.query_params = parametres

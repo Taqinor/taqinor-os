@@ -25,12 +25,14 @@ import logging
 
 from celery import shared_task
 
+from .services.documents import preparation_rapport
+
 logger = logging.getLogger(__name__)
 
 __all__ = ['KIND_CALEPINAGE', 'NATURE_BALAYAGE', 'NATURE_SIMULATION',
            'balayer_calepinage', 'calculer_calepinage', 'cle_resultat',
-           'cle_job', 'recalculer_pose_calepinage', 'relancer_moteur_calepinage', 'resultat_du_job',
-           'simuler_calepinage']
+           'cle_job', 'preparer_rapport_etude', 'recalculer_pose_calepinage',
+           'relancer_moteur_calepinage', 'resultat_du_job', 'simuler_calepinage']
 
 #: Type logique du job de fond (``BackgroundJob.kind``) — UN SEUL pour tout le
 #: module, y compris les soumissions multiples.
@@ -487,6 +489,54 @@ def simuler_calepinage(job_id=None, company_id=None, calepinage_id=None,
     job.marquer_termine(cle_job(job.pk, calepinage.pk))
     from .services.simulation_auto import oublier_dernier_echec
     oublier_dernier_echec(job.company_id, calepinage.pk)  # lot 69 : un calcul réussi efface la cause d'avant
+    return {'statut': 'done', 'calepinage': calepinage.pk}
+
+
+@shared_task(name='calepinage.preparer_rapport',
+             soft_time_limit=preparation_rapport.LIMITE_DOUCE_S,
+             time_limit=preparation_rapport.LIMITE_DURE_S)
+def preparer_rapport_etude(job_id=None, company_id=None, calepinage_id=None,
+                           langue=None, cle=None):
+    """ACAL2174 — met en page le rapport d'étude hors requête et publie
+    l'issue (``pret`` avec le PDF, ou ``echec`` avec le champ et le motif
+    français) sous la clé d'état que la route relit. Aucune version remise
+    n'est écrite (ACAL222) et aucun statut ne bouge."""
+    from core.models import BackgroundJob
+
+    from .models import Calepinage
+    from .services.rapport import RapportRefuse
+
+    job = BackgroundJob.objects.filter(pk=job_id).first()
+    if job is None:
+        logger.info('calepinage.preparer_rapport : job #%s introuvable', job_id)
+        return {'statut': 'inconnu'}
+
+    def echec(champ, motif):
+        preparation_rapport.publier(job.company_id, cle, preparation_rapport.ECHEC,
+                                    champ=champ, motif=motif)
+        job.marquer_echec(motif)
+        return {'statut': 'failed', 'champ': champ}
+
+    calepinage = (Calepinage.objects
+                  .filter(pk=calepinage_id, company=job.company)
+                  .first())
+    if calepinage is None:
+        return echec('resultat', 'Calepinage introuvable : la préparation est abandonnée.')
+    motif_livraison = _livraison_de_trop(job)  # ACAL1622 — même borne
+    if motif_livraison:
+        return echec('resultat', motif_livraison)
+    job.marquer_progression(5)
+    try:
+        octets = preparation_rapport.octets_du_rapport(calepinage, langue)
+    except RapportRefuse as refus:
+        return echec(refus.champ or 'resultat', str(refus))
+    except Exception:  # l'issue est publiée, pas avalée
+        logger.exception('calepinage.preparer_rapport : calepinage #%s en échec',
+                         calepinage_id)
+        return echec('resultat', preparation_rapport.MOTIF_ECHEC)
+    preparation_rapport.publier(job.company_id, cle, preparation_rapport.PRET,
+                                octets=bytes(octets))
+    job.marquer_termine(cle)
     return {'statut': 'done', 'calepinage': calepinage.pk}
 
 

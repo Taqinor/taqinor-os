@@ -58,7 +58,12 @@ export function chercherCles(arbre, motif, chemin = '', sortie = []) {
 
 /** Octets d'une réponse GET (PDF, CSV) avec la session de la page. */
 export async function octets(page, chemin) {
-  const reponse = await page.request.get(`${BASE_API}${chemin}`)
+  let reponse = await page.request.get(`${BASE_API}${chemin}`)
+  // ACAL2174 — 202 = préparation en cours : la même route est redemandée.
+  for (let essai = 0; reponse.status() === 202 && essai < 100; essai += 1) {
+    await new Promise((suite) => { setTimeout(suite, 3000) })
+    reponse = await page.request.get(`${BASE_API}${chemin}`)
+  }
   const corps = await reponse.body().catch(() => Buffer.alloc(0))
   return { statut: reponse.status(), type: reponse.headers()['content-type'] || '', corps }
 }

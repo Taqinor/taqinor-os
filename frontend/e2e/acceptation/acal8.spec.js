@@ -199,7 +199,12 @@ sortie(tache(job_id=${accuse.job_id}, company_id=${SOC}.pk, calepinage_id=${Numb
   return (await lireJob(request, accuse.job_id)).resultat
 }
 async function rapportEtude(request, id) {
-  const r = await request.get(`${CAL}/calepinages/${id}/rapport-etude.pdf`, T)
+  let r
+  // ACAL2174 — 202 = préparation en cours : la même route est redemandée.
+  await expect.poll(async () => {
+    r = await request.get(`${CAL}/calepinages/${id}/rapport-etude.pdf`, T)
+    return r.status()
+  }, { timeout: 240_000, intervals: [3000] }).not.toBe(202)
   expect(r.status(), `rapport-etude.pdf → ${r.status() === 200 ? '' : (await r.text()).slice(0, 400)}`).toBe(200)
   expect(r.headers()['content-type']).toContain('application/pdf')
   return (await textePdf(await r.body())).replace(/\s+/g, ' ')

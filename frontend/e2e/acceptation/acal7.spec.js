@@ -1125,7 +1125,8 @@ etape('PA2.5-ACAL475-rapport-note-validation', ['ACAL475'], async ({ page, conte
     const carte = page.locator('[data-testid^="cal-doc-sortie-"]').filter({ hasText: /rapport d.étude/i }).first()
     await expect(carte, 'sortie « Rapport d’étude »').toBeVisible(T)
     const code = (await carte.getAttribute('data-testid')).replace('cal-doc-sortie-', '')
-    const pdf = page.waitForResponse((x) => /rapport-etude\.pdf/.test(new URL(x.url()).pathname), { timeout: 240_000 })
+    // ACAL2174 — les réponses 202 « en cours » précèdent le fichier.
+    const pdf = page.waitForResponse((x) => /rapport-etude\.pdf/.test(new URL(x.url()).pathname) && x.status() !== 202, { timeout: 240_000 })
     await carte.getByTestId(`cal-doc-bouton-${code}`).click()
     const r = await pdf
     expect(r.status(), `rapport-etude.pdf → ${r.status()}`).toBe(200)
