@@ -941,6 +941,10 @@ class LeDocumentSchemaElectrique(unittest.TestCase):
         self.assertEqual(_formes(doc["coffret_ac"]["organes"][0]),
                          _formes(avec["coffret_ac"]["organes"][0]))
 
+    def test_douze_chaines_ont_douze_couleurs_distinctes(self):
+        from core.electrique.schema_electrique import couleur_de_chaine
+        self.assertEqual(len({couleur_de_chaine(n) for n in range(1, 13)}), 12)
+
     def test_quatre_chaines_sur_deux_entrees_colorees_par_la_palette(self):
         from core.electrique.schema import PALETTE_CHAINES
         doc = self._doc(chaines=self.QUATRE_CHAINES)

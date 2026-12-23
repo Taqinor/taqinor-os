@@ -57,6 +57,10 @@ PALETTE_CHAINES = (
     'rgb(212, 61, 71)',    # rouge
     'rgb(115, 102, 199)',  # violet
     'rgb(153, 133, 26)',   # ocre
+    'rgb(24, 45, 122)',    # bleu nuit
+    'rgb(128, 22, 56)',    # bordeaux
+    'rgb(128, 76, 38)',    # brun
+    'rgb(112, 168, 0)',    # vert anis
 )
 
 #: Formats de planche, en pixels CSS à 96 ppp (A4 paysage 297 × 210 mm,
