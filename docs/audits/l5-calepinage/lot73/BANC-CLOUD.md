@@ -40,7 +40,20 @@ Tête du lot testée : `e7222f7256`. Tête d'intégration du banc (locale, non p
 | `apps.calepinage.tests.test_acal_nombre_unique.NombreUniqueTest.test_aucune_nouvelle_copie` | Défaut du produit, **fichier réservé** | `services/arbitrage_devis.py:55`, `_nombre` recopié par `745fe2b203`. Correctif proposé plus bas. |
 | `apps.calepinage.tests.test_acal_services_sans_orphelin.ServicesSansOrphelinTest.test_aucun_module_de_services_sans_importeur_hors_tests` | Sujet de la lane du portable | `services/garde_rendu.py` sans importeur hors tests. |
 | `apps.ventes.tests.test_split_devis_solar.RenduHtmlSolarTests.test_empreintes_html_identiques` | Environnement de ce banc | HTML identique à `origin/main` ; vert en CI sur `e7222f7256` selon le run 51208941401. Cause précise non identifiée. |
-| `frontend/src/lib/format.guard.test.mjs` « VX75 » (`node --test`) | Défaut du produit, **fichier réservé** | `features/calepinage/releve/releveTelephone.js:230`, `.toLocaleString(` natif. Vu sur `e88a097a` ; rejeu sur `e7222f7256` en cours. |
+| `frontend/src/lib/format.guard.test.mjs` « VX75 » (`node --test`) | Défaut du produit, **fichier réservé** | `features/calepinage/releve/releveTelephone.js:230`, `.toLocaleString(` natif. Encore rouge sur `e7222f7256`. |
+
+### JavaScript rejoué sur la tête du lot `e7222f7256` — des rouges NOUVEAUX (deux lanes en cours)
+
+Sans charge, 4 workers. La passe entièrement verte datait de `e88a097a`.
+
+| Suite | Résultat | Rouges |
+|---|---|---|
+| `frontend` vitest | 1 150 fichiers, 14 500 tests, **2 rouges** | `src/pages/ventes/DevisGeneratorEditBlocs.test.jsx` (ACAL1209, « choix manuel ⇒ un lead ré-appliqué ne change pas le distributeur ») ; `src/pages/ventes/generator/PanneauAgricole.test.jsx` (AGQ25, `test_journal_affiche_apres_creation`) |
+| `frontend` `node --test` | 4 733 tests, **4 rouges** | VX75 (déjà connu) ; `features/crm/workspace/DevisTabKwcPalier.test.mjs:33` (QJR41) ; `features/crm/workspace/devisAutoKwc.ez5.test.mjs:40` et `:54` — dossier `features/crm/**` réservé, diagnostic seulement |
+| `frontend` eslint | vert | |
+| `apps/web` vitest | 366 fichiers, 11 324 tests, **5 rouges** | `tests/layoutSerializeV2PV13.test.ts`, `tests/layoutSerializeW113.test.ts`, `tests/userJourneyPro11.test.ts` (golden ACAL383), `tests/seo-dist.test.ts` ×2 (ces deux-là lisent le HTML construit, et ce rejeu n'a pas refait `npm run build` : peut-être un artefact du banc) |
+
+Pas encore rejoués trois fois ni triés : stable ou intermittent non établi à cette heure.
 
 ### Défauts du produit trouvés et NON corrigés (fichiers réservés ou hors périmètre)
 
@@ -54,7 +67,6 @@ Tête du lot testée : `e7222f7256`. Tête d'intégration du banc (locale, non p
 ### Non exécuté
 
 - Backend hors des cinq labels ; tests tagués `pdf` ; les tests tagués `slow` autres que calx389 ; suite RLS.
-- vitest sur `e7222f7256` : rejeu en cours (la passe complète verte date de `e88a097a`, 813 fichiers ont changé depuis).
 - Playwright, `apps/yanbow-web`.
 - Réseau sortant filtré sur ce banc (PVGIS refusé) : effet éventuel sur des tests non mesuré.
 
@@ -63,7 +75,7 @@ Tête du lot testée : `e7222f7256`. Tête d'intégration du banc (locale, non p
 | Tâche | État |
 |---|---|
 | T1 — tests Django | Fini pour les cinq labels ; 3 rouges restants, tous expliqués. |
-| T2 — vitest | Fini sur `e88a097a` (tout vert, 1 rouge `node --test`) ; rejeu sur `e7222f7256` en cours. |
+| T2 — vitest | Vert sur `e88a097a` ; **11 rouges sur `e7222f7256`** (2 vitest frontend, 4 node:test, 5 vitest web), tri en cours. |
 | T3 — note « relancer la simulation » | Poussée et rejouée avec la base. |
 | T4 — gardes hôte | Finies sur `7f02e3ea75` : toutes vertes. |
 
