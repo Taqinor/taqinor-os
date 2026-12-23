@@ -1,4 +1,5 @@
 // Nouveau fichier car : composant partagé neuf (page publique à jeton + aperçu interne).
+import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -93,6 +94,19 @@ describe('SuiviClient — ACHT1371', () => {
   it('ACHT1406 — aucune promesse d’envoi non tenue (« Nous vous écrivons à chaque étape » absente)', () => {
     const { container } = render(<SuiviClient suivi={SUIVI} />)
     expect(container.textContent).not.toMatch(/Nous vous écrivons|le jour même|remises le jour de la réception/)
+  })
+
+  it('ACHT1406 écart 1 — le pied suit le contenu : aucune marge automatique qui ouvre un vide avant lui', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8')
+    const regle = /\.ch-suivi__contact\s*\{([^}]*)\}/.exec(css.replace(/\/\*[\s\S]*?\*\//g, ''))[1]
+    expect(regle).toMatch(/position:\s*sticky/)
+    expect(regle).toMatch(/margin:\s*0 -16px;/)
+    expect(regle).not.toMatch(/margin[^;]*auto/)
+    // le pied est le dernier bloc, juste après la dernière carte
+    const { container } = render(<SuiviClient suivi={SUIVI} />)
+    const blocs = [...container.querySelector('.ch-suivi').children]
+    expect(blocs.at(-1)).toHaveClass('ch-suivi__contact')
+    expect(blocs.at(-2)).toHaveClass('ch-suivi__carte')
   })
 
   it('documents : seulement ceux servis', () => {

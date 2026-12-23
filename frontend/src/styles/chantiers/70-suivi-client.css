@@ -1,7 +1,7 @@
 /* ACHT1371 — « Suivi du client » (maquette TelClient.dc.html, 390 × 844) : page
    publique à jeton et aperçu interne. Jetons --ch- seulement (mélanges par
-   color-mix) ; aucune couleur ni z-index en dur ; le bas « à qui parler » colle
-   au bas de l'écran sans défiler. Texte ≥ 13 px, cibles ≥ 48 px. */
+   color-mix) ; aucune couleur ni z-index en dur ; le bas « à qui parler » suit
+   le contenu et colle au bas de l'écran quand la page défile. Texte ≥ 13 px, cibles ≥ 48 px. */
 .chantiers-v2.ch-suivi {
   box-sizing: border-box;
   display: flex;
@@ -184,12 +184,13 @@
   align-items: flex-start;
   gap: 8px;
   box-sizing: border-box;
-  /* fin-ecrans T2-1 — la bande garde sa hauteur (68 px) et se pose EN BAS de
-     l'écran (margin-top: auto) : plus de bande blanche étirée sous le contenu
-     sur une page courte ; sur une page longue elle reste collée en bas */
+  /* ACHT1406 écart 1 — le pied SUIT le contenu : plus de grand vide entre la
+     dernière carte et lui sur une page courte (un bloc non servi est omis et le
+     pied remonte). Il garde sa hauteur (68 px) et, sur une page longue, reste
+     collé au bas de l'écran (sticky). */
   flex: none;
   min-height: 68px;
-  margin: auto -16px 0;
+  margin: 0 -16px;
   padding: 10px 16px;
   background: var(--ch-surface);
   box-shadow: 0 -1px 0 var(--ch-filet), 0 -8px 24px color-mix(in srgb, var(--ch-navy) 6%, transparent);
