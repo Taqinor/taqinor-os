@@ -1913,3 +1913,13 @@ describe('OBS-CHEVAUCHE — un recouvrement ou un débord sur le pan voisin est 
     expect(avis(-0.2)).toBe('Cet obstacle déborde sur le pan voisin. Il est compté sur ce pan seulement.');
   });
 });
+
+describe('OBS-TEXTES — la page d’aperçu ne promet pas un dégagement unique', () => {
+  it('le dégagement dépend du type : la phrase ne donne pas 0,3 m pour tous', async () => {
+    const { readFileSync } = await import('node:fs');
+    const page = readFileSync('src/pages/preview/toiture-3d-pro-11.astro', 'utf8').replace(/\s+/g, ' ');
+    expect(degagementObstacle({ type: 'cheminee' } as never)).toBe(0.5);
+    expect(page).not.toContain('0,3 m est réservé');
+    expect(page).toContain('Un dégagement est réservé autour de chaque obstacle, selon son type.');
+  });
+});
