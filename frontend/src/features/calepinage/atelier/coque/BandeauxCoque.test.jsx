@@ -16,6 +16,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
 import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
+import { partSelonLaSimulation } from './etapes/panneaux/sources'
 
 const relances = []
 const MOTIF = 'Zone 1 : le module « Module 715 W » ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste.'
@@ -1419,6 +1420,16 @@ describe('Lot 69 — feuille 42 : la rangée des cotes et la saisie du coin se g
   })
 })
 
+/* ACAL2166 — Expert, tracé en cours : à 136 px du bas (place de la pastille d'état du Guidé) la bande des deux boutons remontait
+   sur la consigne « un clic par coin » dès que la carte est courte (1 100 px de large). La règle est lue (jsdom n'évalue pas
+   @media) ; la géométrie se mesure au navigateur. */
+describe('ACAL2166 — feuille 42 : en Expert hors téléphone, la bande du tracé reste au bas de la carte', () => {
+  it('bottom 12 px, dans un bloc min-width 640 px', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/42-trace-toit.css`, 'utf8')
+    expect(css).toMatch(/@media \(min-width: 640px\) \{\s*\.cal-coque\.cal-coque\[data-expert='1'\] [^{]*> div:has\(> #rp9-finish\) \{\s*bottom: 12px;/)
+  })
+})
+
 /* Lot 73 — thème sombre : la pastille d'état sur la carte (#rp9-status, #rp9-jeu-reglages) est lisible (4,5:1 mini). */
 describe('Lot 73 — thème sombre : la pastille d’état de la carte garde un fond plein et le texte principal', () => {
   afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
@@ -1547,5 +1558,15 @@ describe('Lecture seule — l’inspecteur du constructeur est inerte comme les 
 
   it('compte qui passe outre (l’écran n’est pas en lecture seule) : l’inspecteur reste actif', () => {
     expect(inertes(false)).toEqual(BLOCS.map(() => false))
+  })
+})
+
+describe('Attente de la simulation — plusieurs motifs servis, chacun fini par un point', () => {
+  it('la phrase ne porte jamais « . ; »', () => {
+    const motifs = ['Choisissez le mode météo.', 'Choisissez la fenêtre d’années.']
+    const dite = partSelonLaSimulation(null, {
+      simule: false, simulation_automatique: { manquants: motifs.map((motif) => ({ motif })) },
+    })
+    expect(dite.motif).toBe('Part de la consommation non calculée : la simulation attend ceci — Choisissez le mode météo ; Choisissez la fenêtre d’années.')
   })
 })

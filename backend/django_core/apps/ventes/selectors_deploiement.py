@@ -72,11 +72,14 @@ CLE_OPTION_NON_ACTIVEE = 'en-service:ventes.option_non_activee'
 #: (``core.electrique.schema``) : un devis accepté ou signé avant cet instant
 #: garde, à l'octet, le dessin qu'il a signé.
 CLE_SCHEMA_TEXTES_ENTIERS = 'en-service:ventes.schema_textes_entiers'
+#: R104-15 du 23/12/2026 — même mécanisme, clé PROPRE à la règle « la page Étude ne
+#: sort que si elle porte une donnée saisie » : un devis envoyé avant garde sa page.
+CLE_ETUDE_SANS_SAISIE = 'en-service:ventes.etude_sans_saisie'
 #: Les clés posées à la mise en service (chacune une fois, la plus ancienne gagne).
 CLES_MISE_EN_SERVICE = (CLE_RETRAIT_COUPURES, CLE_UNE_PAGE_SANS_ECONOMIE, CLE_INCLINAISON_20, CLE_PDF_LOT10,
                         CLE_NOTE_RATIO_CHAMP, CLE_SANS_PRIX_DU_DEVIS, CLE_VILLE_ANCREE,
                         CLE_MISE_EN_AVANT_TTC, CLE_OPTION_NON_ACTIVEE,
-                        CLE_SCHEMA_TEXTES_ENTIERS)
+                        CLE_SCHEMA_TEXTES_ENTIERS, CLE_ETUDE_SANS_SAISIE)
 
 #: ``dispatch_uid`` du récepteur : un seul branchement par processus.
 UID_MISE_EN_SERVICE = 'ventes_lot22_mise_en_service_retrait_coupures'
@@ -144,6 +147,12 @@ def instant_option_non_activee():
     """B73-D3 — l'instant où la batterie en option non activée a cessé d'entrer dans
     l'étude, ou ``None`` s'il ne sert pas encore."""
     return _instant_en_service(CLE_OPTION_NON_ACTIVEE)
+
+
+def instant_etude_sans_saisie():
+    """R104-15 — l'instant où la page Étude sans donnée saisie a cessé de sortir,
+    ou ``None`` s'il ne sert pas encore."""
+    return _instant_en_service(CLE_ETUDE_SANS_SAISIE)
 
 
 def instant_retrait_note_ratio_champ():

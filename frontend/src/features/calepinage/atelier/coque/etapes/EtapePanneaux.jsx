@@ -187,17 +187,31 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
   }
 }
 
+/** R104-2 — des panneaux sont POSÉS mais aucun module n'est écrit sur le pan : la carte dit le module de la pose, celui que le
+    serveur donne à ce pan (`modules_par_pan`, le même que l'étude électrique et le schéma), jamais « Module par défaut ».
+    Un pan ouvert parmi plusieurs ne lit que SA ligne. Rien de servi (ou pas encore lu) : le modèle est dit non choisi. */
+function modulePose(panneaux, fiche, servis, pan) {
+  const poses = pan ? servis.filter((x) => x.pans.includes(pan.nom)) : servis
+  if (poses.length === 1) {
+    const f = poses[0].produitId == null ? null : fiche(`produit-${poses[0].produitId}`)
+    return { nom: poses[0].designation, ligne: f ? ligneModule(f) : '' }
+  }
+  if (poses.length > 1) return { nom: `${poses.length} modèles`, ligne: poses.map((x) => x.designation).join(' · ') }
+  return { nom: 'Modèle des panneaux posés non choisi', ligne: `${compte(panneaux)} ${panneaux > 1 ? 'posés' : 'posé'}`, aucun: true }
+}
+
 /** Ce que la carte du modèle affiche : le choix vivant du constructeur (le module écrit sur le pan). Sans module sur
-    le pan : l'état honnête, LE MÊME sur toutes les tailles et quel que soit l'état des lectures (« Aucun panneau
+    le pan ni panneau posé (posé : `modulePose`) : l'état honnête, LE MÊME sur toutes les tailles et quel que soit l'état des lectures (« Aucun panneau
     choisi sur ce toit » + le module par défaut AVEC LEQUEL l'atelier calcule — c'est lui qui fait la puissance de la
     puce) ; ce que l'étude électrique utilise est dit à part, sous la liste (`noteEtude`), quand il est servi — jamais
     le défaut présenté comme le panneau du projet, jamais une phrase qui change selon la vitesse du réseau (H2). */
-function moduleAffiche(module, fiches, servis, pan = null) {
+function moduleAffiche(module, fiches, servis, pan = null, panneaux = 0) {
   const fiche = (id) => fiches.get(id)?.module ?? null
   if (module.valeur) {
     const o = module.options.find((x) => x.valeur === module.valeur)
     return { nom: fiche(module.valeur)?.libelle ?? o?.libelle ?? '', ligne: ligneModule(fiche(module.valeur)), enStock: fiches.get(module.valeur)?.en_stock === true }
   }
+  if (panneaux > 0) return modulePose(panneaux, fiche, servis, pan)
   const defaut = ligneModule(MODULE_PAR_DEFAUT_ATELIER)
   const utilise = servis.length > 1
     ? `${servis.length} modèles (${servis.map((x) => x.designation).join(' · ')})` : (servis[0]?.designation ?? '')
@@ -220,7 +234,7 @@ function ChoixModule({ etat, entrees, servis, lectureSeule, g, departExplication
     : [{ valeur: '', libelle: MODULE_PAR_DEFAUT_ATELIER.libelle, grise: false }]
   const fiche = (valeur) => (valeur ? fiches.get(valeur)?.module : MODULE_PAR_DEFAUT_ATELIER)
   const nom = (o) => fiches.get(o.valeur)?.module.libelle ?? sansParenthese(o.libelle)
-  const affiche = moduleAffiche(module, fiches, servis, etat.pan)
+  const affiche = moduleAffiche(module, fiches, servis, etat.pan, etat.figures?.panneaux)
   // La mention du script qui répète le module par défaut n'est pas redite ; « à confirmer » et la synthèse le sont.
   // Lot 64 (ACAL1829) — « Module posé : X. » quand X est le nom de la carte ne redit rien (maquette v2 : aucune ligne).
   // Lot 69 (ACAL2159) — aucun pan sélectionné sur la carte : la carte reste visible, désactivée, et dit le geste.

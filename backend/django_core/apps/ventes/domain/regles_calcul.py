@@ -320,6 +320,26 @@ def option_non_activee_ignoree(devis) -> bool:
     return _ouvert_depuis_la_mise_en_service(devis, lambda: instant_option_non_activee())
 
 
+def instant_etude_sans_saisie():
+    """R104-15 — l'instant RÉEL de mise en service de :func:`drapeau_etude_sans_saisie` (même porte) ;
+    ``None`` : pas encore en service."""
+    from apps.ventes.selectors_deploiement import instant_etude_sans_saisie as lire
+    return lire()
+
+
+def drapeau_etude_sans_saisie(devis, data) -> dict:
+    """R104-15 (23/12/2026) — ``{'etude_saisie_requise': True}`` quand la page « Étude » demandée d'un devis
+    résidentiel ne doit sortir que si elle porte une donnée d'étude (production et prix par kWc sont déjà en
+    page 1). « Nouveaux rendus seulement » : un devis envoyé ou accepté avant la mise en service garde la
+    page qu'il a reçue. Page non demandée ou autre marché : ``{}``."""
+    marche = (getattr(devis, 'mode_installation', None) or 'residentiel').strip().lower()
+    if marche != 'residentiel' or not data.get('include_etude') or not data.get('etude'):
+        return {}
+    if not _ouvert_depuis_la_mise_en_service(devis, lambda: instant_etude_sans_saisie()):
+        return {}
+    return {'etude_saisie_requise': True}
+
+
 def ville_ancree_ouverte(devis) -> bool:
     """Lot 69 (ville-inconnue) — « nouveaux rendus seulement » (même portée que
     :func:`_ouvert_aux_nouveaux_rendus`, sur l'instant RÉEL de mise en service, jamais une date
