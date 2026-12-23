@@ -422,6 +422,43 @@ class Champ(unittest.TestCase):
         self.assertEqual(res["variateur"]["id"], 24)
         self.assertIn("variateur_suivant", [a["code"] for a in res["alertes"]])
 
+    def _champ_sur(self, **fiche):
+        return dimensionner_champ(
+            besoin_m3_jour_mois=[20.0] * 12, hmt_m=40, panneau=PANNEAU,
+            variateurs_candidats=[
+                _var(26, 5.5, 380, fiche=dict(FICHE_250_780, **fiche))],
+            p_plaque_kw=5.5, profils_horaires=PROFILS)["chaines"]
+
+    def test_p99_17_tension_hors_plage_jamais_verifiee(self):
+        # Voc à froid hors de la plage recommandée saisie sur la fiche : la
+        # chaîne reste chiffrée, mais n'est plus dite « vérifiée ».
+        bonne = self._champ_sur(var_voc_reco_min_v=300, var_voc_reco_max_v=700)
+        self.assertTrue(bonne["verifiable"])
+        self.assertIsNone(bonne["motif"])
+        hors = self._champ_sur(var_voc_reco_min_v=620, var_voc_reco_max_v=750)
+        self.assertLess(hors["voc_froid_v"], 620)
+        self.assertFalse(hors["verifiable"])
+        self.assertIn("620-750 V", hors["motif"])
+        self.assertEqual(hors["paralleles"], 1)
+
+    def test_p99_17_plage_absente_de_la_fiche_nommee(self):
+        chaines = self._champ_sur(ond_mppt_v_max=None)
+        self.assertFalse(chaines["verifiable"])
+        self.assertIn("plage du variateur non renseignée sur sa fiche",
+                      chaines["motif"])
+
+    def test_p99_17_courant_mppt_absent_en_parallele_nomme(self):
+        fiche = dict(FICHE_250_780, ond_mppt_v_max=400, ond_v_max_abs=450,
+                     ond_mppt_v_min=150, ond_i_max_mppt_a=None)
+        res = dimensionner_champ(
+            besoin_m3_jour_mois=[135.0] * 12, hmt_m=58.7, panneau=PANNEAU,
+            variateurs_candidats=[_var(27, 7.5, 380, fiche=fiche)],
+            pompe={"courbe_pompe": OSP_30_8}, p_plaque_kw=7.5,
+            profils_horaires=PROFILS)
+        self.assertGreater(res["chaines"]["paralleles"], 1)
+        self.assertFalse(res["chaines"]["verifiable"])
+        self.assertIn("courant MPPT", res["chaines"]["motif"])
+
     def test_ratio_hors_bande_alerte_seule(self):
         res = dimensionner_champ(
             besoin_m3_jour_mois=[20.0] * 12, hmt_m=40, panneau=PANNEAU,

@@ -432,6 +432,9 @@ def _chaines_pour(variateur, module, nb, temperatures):
                 % (nb, serie * paralleles, paralleles, serie)))
         nb = serie * paralleles
 
+    # Une chaîne n'est « vérifiée » que si CHAQUE borne a été comparée et tenue :
+    # chaque réserve ci-dessous porte sa cause (constat P99-17).
+    reserves = []
     i_max = onduleur.i_max_mppt_a
     if paralleles > 1:
         if i_max > 0 and paralleles * module.imp_a > i_max:
@@ -446,6 +449,8 @@ def _chaines_pour(variateur, module, nb, temperatures):
                 "courant_mppt_non_verifiable", "variateur.fiche",
                 "Courant MPPT de %s non publié : %d chaînes en parallèle non "
                 "vérifiées." % (nom, paralleles)))
+            reserves.append("courant MPPT de %s non renseigné sur sa fiche"
+                            % nom)
 
     voc_froid = serie * fenetre.voc_froid_unitaire_v
     vmp_chaud = serie * fenetre.vmp_chaud_unitaire_v
@@ -458,18 +463,23 @@ def _chaines_pour(variateur, module, nb, temperatures):
             "Champ imposé par la fenêtre du variateur : Voc à froid %s V hors "
             "de la plage recommandée %s-%s V de %s."
             % (_fr(voc_froid, 0), _fr(reco_min, 0), _fr(reco_max, 0), nom)))
+        reserves.append(
+            "tension à froid %s V hors de la plage recommandée %s-%s V de %s"
+            % (_fr(voc_froid, 0), _fr(reco_min, 0), _fr(reco_max, 0), nom))
     if fenetre.bornes_non_verifiables:
         alertes.append(_alerte(
             "bornes_non_verifiables", "variateur.fiche",
             "Bornes non vérifiables sur la fiche de %s : %s."
             % (nom, ", ".join(fenetre.bornes_non_verifiables))))
+        reserves.append("plage du variateur non renseignée sur sa fiche (%s)"
+                        % ", ".join(fenetre.bornes_non_verifiables))
     alerte_coeff = _alerte_coefficients(module)  # AGM4 : chaîne calculée
     if alerte_coeff:
         alertes.append(alerte_coeff)
     chaines = {
         "serie": serie, "paralleles": paralleles,
         "voc_froid_v": round(voc_froid), "vmp_chaud_v": round(vmp_chaud),
-        "verifiable": True, "motif": None,
+        "verifiable": not reserves, "motif": " ; ".join(reserves) or None,
         "temperatures": {"froid_c": froid, "chaud_c": chaud,
                          "source": source, "mention": mention or None},
     }
