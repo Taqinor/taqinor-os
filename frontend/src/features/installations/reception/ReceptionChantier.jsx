@@ -5,13 +5,13 @@ import documentsApi from '../../../api/documentsApi'
 import { formatDate, formatNumber, toNumber } from '../../../lib/format'
 import { downloadBlob } from '../../../utils/downloadBlob'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
-import BandeauChantier from '../coque/BandeauChantier'
 import SignatureActeDialog from '../../../pages/installations/contrats/SignatureActeDialog'
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
 import { actionPrincipale, detailErreur, libelleAction, libelleStatut } from '../../../pages/installations/contrats/outils'
 import pointsRecette from './pointsRecette'
 import { STATUS_LABELS, canonicalRank, canonicalStatus } from '../statuses'
 import usePeutLireVentes from '../usePeutLireVentes'
+import { useFieldOutbox } from '../offline/useFieldOutbox'
 
 /* ACHT1380 — « Réception avec le client » (tablette, maquette Reception) : les
    gestes EXISTANTS de la réception rangés sur un écran. Chaque geste appelle la
@@ -70,6 +70,9 @@ export default function ReceptionChantier() {
   const [aLever, setALever] = useState(null)
   const [wa, setWa] = useState(null) // message WhatsApp prêt à partir
   const peutLireVentes = usePeutLireVentes()
+  // Saisies de CETTE tablette encore en file (réseau absent) : compteur unique du terminal.
+  const file = useFieldOutbox()
+  const aEnvoyer = (file?.pending ?? 0) + (file?.pendingPhotos ?? 0)
 
   // Rejeu lot 2 V6 — le chantier d'abord : s'il n'est pas lisible pour ce
   // profil (404), les lectures qui en dépendent ne partent pas (elles
@@ -194,13 +197,33 @@ export default function ReceptionChantier() {
   return (
     <main className="chantiers-v2 ch-reception">
       <h1 className="ch-reception__cache">Réception avec le client</h1>
-      {/* ACHT1405 (T1-7) — devant le client, le bandeau ne lit pas la référence
-          interne (maquette : panneaux · kWc · date · équipe). Date et équipe ne
-          sont pas servies dans `entete` : omises (clés manquantes). */}
-      <div className="ch-reception__bandeau">
-        <BandeauChantier entete={{ ...entete, client: `Réception — ${entete.client || inst.reference || 'chantier'}` }}
-          retard={inst.retard ?? null} annule={annule} retourVers={`/chantiers?id=${id}`} />
-      </div>
+      {/* ACHT1405 écart 4 — l'en-tête de la maquette : « Réception — client, ville »
+          (un seul tiret), sous-ligne panneaux · kWc (jamais la référence interne,
+          T1-7) ; à droite « Tout est enregistré sur la tablette » et, s'il reste
+          des saisies en file sur cette tablette, « N à envoyer » (même compteur
+          que Sur le toit). Date de pose et équipe : clés non servies (temps B). */}
+      <header className="ch-bandeau ch-reception__entete">
+        <Link to={`/chantiers?id=${id}`} className="ch-bandeau__retour" aria-label="Retour à la fiche du chantier">
+          <Svg taille={22}><path d="M15 18l-6-6 6-6" /></Svg>
+        </Link>
+        <span className="ch-bandeau__filet" aria-hidden="true" />
+        <div className="ch-bandeau__titres">
+          <span className="ch-bandeau__titre">{`Réception — ${[entete.client || inst.reference || 'chantier', entete.ville].filter(Boolean).join(', ')}`}</span>
+          {entete.resume_materiel ? <span className="ch-bandeau__sous">{entete.resume_materiel}</span> : null}
+        </div>
+        <span className="ch-bandeau__espace" />
+        {annule ? <span className="ch-bandeau__pastille">Annulé</span> : (
+          <>
+            <span className="ch-reception__enregistre"><Svg taille={18} trait={2.4}><path d="M20 6L9 17l-5-5" /></Svg>Tout est enregistré sur la tablette</span>
+            {aEnvoyer > 0 ? (
+              <span className="ch-reception__a-envoyer">
+                <Svg><path d="M7 18a4 4 0 010-8 5.5 5.5 0 0110.6 1.6A3.3 3.3 0 0117.5 18z" /><path d="M12 16v-5M9.8 13.2L12 11l2.2 2.2" /></Svg>
+                {`${aEnvoyer} à envoyer`}
+              </span>
+            ) : null}
+          </>
+        )}
+      </header>
       <div className="ch-reception__gauche">
         <nav className="ch-reception__etapes" aria-label="Étapes de la réception">
           <ol>

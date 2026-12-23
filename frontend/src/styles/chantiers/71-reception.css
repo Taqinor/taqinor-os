@@ -18,7 +18,16 @@
   color: var(--ch-texte-1);
   font-size: 14px;
 }
-.chantiers-v2 .ch-reception__bandeau { grid-column: 1 / -1; }
+.chantiers-v2 .ch-reception__entete { grid-column: 1 / -1; height: 56px; gap: 12px; padding: 0 18px 0 4px; }
+.chantiers-v2 .ch-reception__entete .ch-bandeau__retour { width: 48px; height: 48px; border-radius: var(--ch-rayon-bouton); }
+.chantiers-v2 .ch-reception__entete .ch-bandeau__titre { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .ch-reception__entete .ch-bandeau__sous { font-size: 14px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .ch-reception__enregistre { flex: none; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--ch-ok); }
+.chantiers-v2 .ch-reception__a-envoyer {
+  flex: none; height: 32px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 0 12px;
+  border-radius: 16px; border: 1px solid color-mix(in srgb, var(--ch-or) 45%, var(--ch-surface));
+  background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface)); color: var(--ch-or-texte); font-size: 14px; font-weight: 600;
+}
 .chantiers-v2 .ch-reception__gauche { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 /* Colonne droite : UNE carte (pièces remises, filet, signature), comme la maquette. */
 .chantiers-v2 .ch-reception__droite {

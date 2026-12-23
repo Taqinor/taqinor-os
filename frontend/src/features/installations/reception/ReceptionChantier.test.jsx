@@ -27,6 +27,9 @@ vi.mock('../../../api/documentsApi', () => ({
   },
 }))
 vi.mock('../../../utils/downloadBlob', () => ({ downloadBlob: vi.fn() }))
+// File hors ligne du terminal : état piloté par le test (jamais IndexedDB).
+const file = vi.hoisted(() => ({ etat: { online: true, pending: 0, pendingPhotos: 0 } }))
+vi.mock('../offline/useFieldOutbox', () => ({ useFieldOutbox: () => file.etat }))
 
 const chantier = (extra = {}) => {
   const { data } = reponseContrat('installations', 'chantier_pret_a_poser')
@@ -68,14 +71,14 @@ const regle = (bloc, selecteur) => {
 }
 
 describe('ACHT1380 — Réception avec le client', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => { vi.clearAllMocks(); file.etat = { online: true, pending: 0, pendingPhotos: 0 } })
 
   it('ACHT1405 · bandeau sans référence interne ; plus de lien « Tout le détail du chantier »', async () => {
     preparer()
     monter()
     await screen.findByRole('button', { name: 'Faire signer la réception' })
     expect(document.querySelector('.ch-bandeau').textContent).not.toMatch(/CHT-\d/)
-    expect(screen.getByRole('link', { name: 'Retour aux chantiers' })).toHaveAttribute('href', '/chantiers?id=101')
+    expect(screen.getByRole('link', { name: 'Retour à la fiche du chantier' })).toHaveAttribute('href', '/chantiers?id=101')
     expect(screen.queryByRole('link', { name: 'Tout le détail du chantier' })).toBeNull()
   })
 
@@ -358,5 +361,23 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(screen.getByRole('button', { name: 'Faire signer la réception' }).closest('.ch-reception__docs')).toBeNull()
     expect(regle(tablette, '.chantiers-v2 .ch-reception__droite')).toMatch(/overflow: hidden/)
     expect(regle(tablette, '.chantiers-v2 .ch-reception__docs')).toMatch(/overflow-y: auto/)
+  })
+
+  it('ACHT1405 écart 4 · en-tête : un seul tiret, « Tout est enregistré sur la tablette », « N à envoyer » seulement s\'il en reste', async () => {
+    preparer({ inst: chantier({ entete: { client: 'Omar Chraibi', ville: 'Rabat', type_libelle: 'Résidentiel', resume_materiel: '14 panneaux · 8,1 kWc' }, retard: { en_retard: false, jours: 0 } }) })
+    file.etat = { online: true, pending: 1, pendingPhotos: 1 }
+    const { unmount } = monter()
+    await screen.findByRole('button', { name: 'Faire signer la réception' })
+    const entete = document.querySelector('.ch-reception__entete')
+    expect(entete.querySelector('.ch-bandeau__titre').textContent).toBe('Réception — Omar Chraibi, Rabat')
+    expect(entete.querySelector('.ch-bandeau__sous').textContent).toBe('14 panneaux · 8,1 kWc')
+    expect(entete.textContent).toMatch(/Tout est enregistré sur la tablette/)
+    expect(entete.textContent).toMatch(/2 à envoyer/)
+    expect(entete.textContent).not.toMatch(/À l'heure|Résidentiel/)
+    unmount()
+    file.etat = { online: true, pending: 0, pendingPhotos: 0 }
+    monter()
+    await screen.findByRole('button', { name: 'Faire signer la réception' })
+    expect(document.querySelector('.ch-reception__entete').textContent).not.toMatch(/à envoyer/)
   })
 })
