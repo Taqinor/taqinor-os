@@ -73,7 +73,10 @@ CLES_NON_IMPRIMEES = frozenset({'simulation_automatique'})
 #: 3 (22/12/2026) : les changements de rendu de décembre (angles arrondis,
 #: nombres et textes lisibles) et le pied du rapport d'étude, sans numéro
 #: interne.
-VERSION_RENDU = 3
+#: 4 (23/12/2026) : la table des pertes du rapport à largeurs de colonnes
+#: fixes (rapport trop lent pour être servi) ; la liste plate ne sort plus de
+#: la page, la table IAM garde sa largeur naturelle.
+VERSION_RENDU = 4
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`empreinte_du_rendu`).
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
@@ -81,6 +84,7 @@ VERSION_RENDU = 3
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/services/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
+    4: 'c235a8dba4610bb753725392942097feeb9b9a3c13796fd9e15beb808e726b31',
     3: 'e69374a652536a2c90c02bb178e3e5ad8c76dda15527a7cb3733bcb5049b6352',
 }
 
