@@ -8,6 +8,9 @@
 .cel-ecran { display: flex; flex-direction: column; gap: 16px; font-size: 0.875rem; color: var(--cal-texte-1); }
 .cel-libelle { font-size: 0.8125rem; font-weight: 600; color: var(--cal-texte-2); }
 .cel-onduleur { display: flex; flex-direction: column; gap: 8px; }
+.cel-nombre { display: flex; flex-direction: column; gap: 4px; }
+.cel-nombre-ligne { display: flex; align-items: center; gap: 8px; }
+.cel-nombre-ligne input { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0 12px; }
 .cel-choix {
   position: relative;
   display: flex;

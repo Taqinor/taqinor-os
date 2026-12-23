@@ -1093,6 +1093,7 @@ retiré plus un hook ajouté.
 | `cal-carte-soleil` | étape Panneaux : légende d’ensoleillement et lecteur du soleil sur la carte. |
 | `cal-elec-devis-retenu` | étape Électrique : « Repris du devis <référence> (option …) » sous la carte de l’onduleur, avec l’écart d’une saisie contraire (ACAL1952). |
 | `cal-elec-onduleur` | étape Électrique : carte de l’onduleur. |
+| `cal-elec-nombre-onduleurs` | étape Électrique, carte de l’onduleur : le nombre d’onduleurs saisi (`nombre_onduleurs`) ; vide = le calcul propose (P100-07). |
 | `cal-elec-onduleur-raison` | étape Électrique, carte de l’onduleur : la raison servie d’un triphasé plus gros que la pose (`onduleur_raison`) ; absente sans raison. |
 | `cal-elec-onduleur-propose` | étape Électrique, carte de l’onduleur : « proposé par le calcul : X », affiché à côté de la valeur quand aucun onduleur n’est désigné ; absent sinon. |
 | `cal-elec-onduleur-placer` | étape Électrique, barre de la carte : « Placer l’onduleur » (arme la pose ; le toucher de la carte le pose et propose son tracé DC — ACAL1317). |

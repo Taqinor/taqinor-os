@@ -554,3 +554,42 @@ describe('CarteOnduleur : l\u2019enregistrement d\u2019un onduleur est annoncé,
     expect(choix.textContent).not.toContain('à désigner')
   })
 })
+
+describe('P100-07 — le nombre d’onduleurs se saisit dans la carte de l’onduleur', () => {
+  const entree = (nombre) => ({ entree: nombre ? { nombre_onduleurs: nombre } : {}, materiel: {}, candidats: { onduleurs: [] } })
+  const poste = vi.fn()
+  const apres = vi.fn()
+  beforeEach(() => {
+    poste.mockReset().mockResolvedValue({ data: {} })
+    apres.mockReset()
+    calepinageApi.calepinages.enregistrerEntreeElectrique = poste
+  })
+  afterEach(() => { delete calepinageApi.calepinages.enregistrerEntreeElectrique })
+  const carte = (nombre) => render(<CarteOnduleur id={1} entree={entree(nombre)} configs={{ configurations: [] }}
+    resultat={RESULTAT} lectureSeule={false} onApplique={apres} />)
+  const saisir = (valeur) => {
+    fireEvent.change(screen.getByTestId('cal-elec-nombre-onduleurs'), { target: { value: valeur } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  }
+
+  it('relit le nombre enregistré, envoie le nombre saisi seul puis relit ; vide = `null` (le calcul propose)', async () => {
+    carte(3)
+    expect(screen.getByTestId('cal-elec-nombre-onduleurs').value).toBe('3')
+    saisir('4')
+    await waitFor(() => expect(apres).toHaveBeenCalled())
+    expect(poste).toHaveBeenCalledWith(1, { nombre_onduleurs: 4 })
+    await waitFor(() => expect(screen.getByTestId('cal-elec-nombre-onduleurs').disabled).toBe(false))
+    saisir('')
+    await waitFor(() => expect(poste).toHaveBeenLastCalledWith(1, { nombre_onduleurs: null }))
+  })
+
+  it('rien n’est rejeté à l’écran : le refus du serveur est dit sous la case', async () => {
+    poste.mockRejectedValue({ response: { data: { nombre_onduleurs: 'Le nombre d’onduleurs doit être un entier.' } } })
+    carte(0)
+    saisir('2.5')
+    expect((await screen.findByRole('alert')).textContent).toBe('Le nombre d’onduleurs doit être un entier.')
+    expect(poste).toHaveBeenCalledWith(1, { nombre_onduleurs: 2.5 })
+    expect(screen.getByTestId('cal-elec-nombre-onduleurs').value).toBe('2.5')
+    expect(apres).not.toHaveBeenCalled()
+  })
+})
