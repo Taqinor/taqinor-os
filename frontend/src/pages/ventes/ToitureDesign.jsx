@@ -564,7 +564,9 @@ function AtelierToiture({
   // vérifier » et son bouton Recommencer survivaient à l'enregistrement
   // jusqu'au F5. Mode lead : aucun contexte agrégé, rien à relire. Échec =
   // best-effort, l'écran garde le contexte précédent (jamais d'état inventé).
-  const rafraichirContexte = async () => {
+  // Lot 69 — `garderJeton` : le dessin à l'écran n'a pas été écrit par l'appelant, son jeton d'écriture reste le sien
+  // (un dessin changé ailleurs est toujours refusé à l'enregistrement, jamais écrasé).
+  const rafraichirContexte = async ({ garderJeton = false } = {}) => {
     try {
       let res = null
       if (estCalepinage && calepinageId) {
@@ -578,7 +580,7 @@ function AtelierToiture({
         setContexte(res.data)
         // Le jeton relu au serveur fait foi (ACAL23) : plus besoin de celui
         // rendu par la dernière écriture.
-        setEmpreinteEcrite(null)
+        setEmpreinteEcrite((ecrite) => (garderJeton ? ecrite ?? empreinteDocument : null))
       }
     } catch (err) {
       // Best-effort : le contexte précédent reste affiché ; ACAL2029 — l'outil garde ses dernières valeurs et le DIT.
@@ -1672,6 +1674,8 @@ function AtelierToiture({
           builderApi: builderApiActuel,
           // ACON80 — en mode variante, lecture seule jusqu'à ce que la route connaisse les variantes.
           lectureSeule: lectureSeule || !!varianteId, onRecharger: rechargerAtelier, documentVivant,
+          // Lot 69 — un matériel du devis gardé change le calepinage : dossier et écrans d'étape relus, jamais la page.
+          onRafraichir: async () => { setEnregistreLe(heureDistincte(new Date().toISOString())); await rafraichirContexte({ garderJeton: true }) },
           // ACAL94 — Générer / Resynchroniser rangent d'abord l'écran ; Réviser sait s'il reste des retouches.
           enregistrerAvant: enregistrerCalepinage, aDesRetouches: atelierSansCarte ? null : () => sceneHydratee && sceneEstModifiee(),
           atelierPret: sceneHydratee || atelierSansCarte,
