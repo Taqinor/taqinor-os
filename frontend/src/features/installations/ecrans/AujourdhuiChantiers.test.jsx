@@ -86,9 +86,11 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     d.sur_le_terrain = d.sur_le_terrain.map((t) => ({ ...t, checklist: null, photos: null, series: null, client_prevenu_a: null }))
     d.meteo_a_risque = []
     const { container } = rendre(d)
-    // lot 2 — barre et ligne restent (maquette), vides et « à renseigner » : aucun chiffre.
+    // lot 2 — équipe arrivée : barre et ligne restent (maquette), vides et « à renseigner » : aucun chiffre.
+    // lot 3 (écart 7) — l'équipe encore en route n'a ni barre ni compteurs (maquette, carte Youssef).
     const barres = screen.getAllByRole('img', { name: 'Check-list du jour : à renseigner' })
-    expect(barres).toHaveLength(d.sur_le_terrain.length)
+    expect(barres).toHaveLength(d.sur_le_terrain.filter((t) => t.statut === 'sur_site').length)
+    expect(barres.length).toBeGreaterThan(0)
     barres.forEach((b) => expect(b.children).toHaveLength(0))
     const ligne = container.querySelector('.ch-auj__faits')
     expect([...ligne.children].slice(0, 3).map((s) => s.textContent))
@@ -268,5 +270,27 @@ describe('ACHT1402 lot 3 — forme de la vue Aujourd\'hui', () => {
     // 1440 − 32 (marges) − 76 (rail) − 16 = 1316 px pour l'écran, écarts de 16 px.
     expect(500 + 3 * 256 + 3 * 16).toBe(1316)
     expect(500 + 484 + 300 + 2 * 16).toBe(1316)
+  })
+
+  it('écart 7 — équipe en route sans rien de mesuré : ni barre ni compteurs (maquette, carte Youssef) ; les faits servis restent', () => {
+    const { container } = rendre(exemple())
+    const [hamza, youssef] = container.querySelectorAll('.ch-auj__terrain .ch-auj__equipe:not(.ch-auj__equipe--libre)')
+    expect(within(hamza).getByRole('img', { name: 'Check-list du jour : 6 points sur 11' })).toBeInTheDocument()
+    expect(youssef.textContent).toContain('En route · arrivée vers 09:20')
+    expect(youssef.querySelector('.ch-auj__progression')).toBeNull()
+    expect([...youssef.querySelector('.ch-auj__faits').children].map((e) => e.textContent))
+      .toEqual(['Client prévenu à 08:30', 'Essai de débit à faire'])
+    expect(youssef.textContent).not.toContain('à renseigner')
+    // Une mesure servie pour une équipe en route : la ligne revient, le reste dit « à renseigner ».
+    const d = exemple()
+    d.sur_le_terrain[1] = { ...d.sur_le_terrain[1], photos: 2 }
+    const autre = rendre(d).container.querySelectorAll('.ch-auj__terrain .ch-auj__equipe:not(.ch-auj__equipe--libre)')[1]
+    expect([...autre.querySelector('.ch-auj__faits').children].slice(0, 3).map((e) => e.textContent))
+      .toEqual(['Check-list à renseigner', 'Photos 2', 'Numéros de série à renseigner'])
+    // Équipe en route sans aucun fait servi : pas de ligne vide.
+    const e = exemple()
+    e.sur_le_terrain[1] = { ...e.sur_le_terrain[1], client_prevenu_a: null, a_faire: null }
+    expect(rendre(e).container.querySelectorAll('.ch-auj__faits')).toHaveLength(1)
+    expect(regle('.chantiers-v2 .ch-auj__progression + .ch-auj__faits')).toMatch(/margin-top:\s*8px/)
   })
 })

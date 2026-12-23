@@ -152,13 +152,16 @@ function Equipe({ t }) {
   const etat = etatEquipe(t)
   const ck = t.checklist && entier(t.checklist.faits) && entier(t.checklist.total) && t.checklist.total > 0 ? t.checklist : null
   const series = t.series && entier(t.series.releves) && entier(t.series.attendues) ? t.series : null
-  // lot 2 — la barre et la ligne check-list / photos / séries sont TOUJOURS là
-  // (maquette) ; une clé non servie y dit « à renseigner », jamais un chiffre.
+  // lot 2 — équipe arrivée (sur site, rentrée) : la barre et la ligne check-list /
+  // photos / séries sont là (maquette, carte Hamza) ; une clé non servie y dit
+  // « à renseigner », jamais un chiffre. lot 3 (écart 7) — équipe pas encore arrivée
+  // et rien de mesuré : ni barre ni compteurs (maquette, carte Youssef « En route »).
+  const mesures = t.statut === 'sur_site' || t.statut === 'rentre' || Boolean(ck) || entier(t.photos) || Boolean(series)
   const vide = <strong className="ch-auj__a-renseigner">{A_RENSEIGNER}</strong>
   const faits = [
-    <span key="ck">Check-list {ck ? <strong>{ck.faits} / {ck.total}</strong> : vide}</span>,
-    <span key="ph">Photos {entier(t.photos) ? <strong>{t.photos}</strong> : vide}</span>,
-    <span key="se">Numéros de série {series ? <strong>{series.releves} / {series.attendues}</strong> : vide}</span>,
+    mesures && <span key="ck">Check-list {ck ? <strong>{ck.faits} / {ck.total}</strong> : vide}</span>,
+    mesures && <span key="ph">Photos {entier(t.photos) ? <strong>{t.photos}</strong> : vide}</span>,
+    mesures && <span key="se">Numéros de série {series ? <strong>{series.releves} / {series.attendues}</strong> : vide}</span>,
     t.client_prevenu_a && <span key="cp">Client prévenu à {t.client_prevenu_a}</span>,
     t.a_faire && <span key="af">{t.a_faire}</span>,
   ].filter(Boolean)
@@ -176,8 +179,8 @@ function Equipe({ t }) {
         <div className="ch-auj__progression" role="img" aria-label={`Check-list du jour : ${ck.faits} points sur ${ck.total}`}>
           <span style={{ width: `${Math.min(100, Math.round((ck.faits / ck.total) * 100))}%` }} />
         </div>
-      ) : <div className="ch-auj__progression ch-auj__progression--vide" role="img" aria-label="Check-list du jour : à renseigner" />}
-      <div className="ch-auj__faits">{faits}</div>
+      ) : mesures ? <div className="ch-auj__progression ch-auj__progression--vide" role="img" aria-label="Check-list du jour : à renseigner" /> : null}
+      {faits.length ? <div className="ch-auj__faits">{faits}</div> : null}
     </article>
   )
 }
