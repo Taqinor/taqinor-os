@@ -136,7 +136,8 @@ describe('ACAL499 — dégagement d’un type neuf lu dans les réglages de la s
 });
 
 describe('PV61 — les packers appliquent DEUX dégagements distincts', () => {
-  const ring = rect(24, 14);
+  // O106-3 : à 24 m de large, la grille recalée loge autant avec 0,3 m qu'avec 0,5 m ; à 26 m, les reculs se voient.
+  const ring = rect(26, 14);
   // Deux obstacles IDENTIQUES (même taille), l'un cheminée (0,50 m), l'autre antenne (0,30 m).
   const cheminee = obs('o1', -6, 0, 1.5, 'cheminee');
   const antenne = obs('o2', 6, 0, 1.5, 'antenne');

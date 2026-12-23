@@ -174,7 +174,7 @@ describe('PV63 — le solveur vivant honore les retraits saisis', () => {
   });
 });
 
-// ═══════════ O106-3 — toits d'essai des marges latérales ═══════════
+// ═══════════ O106-3 — une marge plus petite ne fait jamais perdre de panneaux ═══════════
 const tourne = (pts: [number, number][], deg: number): LngLat[] => {
   const [c, s] = [Math.cos(deg * DEG2RAD), Math.sin(deg * DEG2RAD)];
   return pts.map(([x, y]) => at(x * c - y * s, x * s + y * c));
@@ -209,7 +209,29 @@ const SENS_O106: { nom: string; pose: (t: (typeof TOITS_O106)[number], l: number
 ];
 const largeurO106 = (sens: string) => (sens.endsWith('portrait') ? 1.303 : 2.384);
 
-describe('O106-3 — la marge latérale demandée est respectée des deux côtés', () => {
+describe('O106-3 — réduire le retrait latéral ne fait jamais perdre de panneaux', () => {
+  it('le cas du relecteur (pan de 7,30 × 7 m, portrait) : 8 panneaux à 1,5 m donnaient 6 à 0,3 m', () => {
+    const pan = { nom: 'pan du relecteur', ring: rect(7.3, 7), obstacles: [] };
+    expect(posesPente(pan, 1.5).portrait.count).toBeGreaterThan(0);
+    expect(posesPente(pan, 0.3).portrait.count).toBe(8);
+  });
+
+  it('quand la grille est déjà pleine, la première colonne reste posée sur la marge demandée', () => {
+    const { ringENU, portrait } = posesPlat({ nom: 'grand rectangle', ring: rect(20, 14), obstacles: [] }, 0.5);
+    const bords = [portrait.panels.map((p) => p.cx), ringENU.map((p) => p[0])];
+    const [gauche, droite] = [Math.min(...bords[0]) - Math.min(...bords[1]), Math.max(...bords[1]) - Math.max(...bords[0])];
+    expect(Math.min(gauche, droite) - 1.303 / 2).toBeCloseTo(0.5, 3);
+  });
+
+  it.each(SENS_O106)('$nom : le compte ne baisse jamais quand la marge diminue', ({ pose }) => {
+    const baisses: string[] = [];
+    for (const t of TOITS_O106) {
+      const comptes = LATERAUX_O106.map((l) => pose(t, l).count);
+      if (comptes.some((n, i) => i > 0 && n < comptes[i - 1])) baisses.push(`${t.nom} : ${comptes.join(' ')}`);
+    }
+    expect(baisses).toEqual([]);
+  });
+
   it.each(SENS_O106)('$nom : chaque panneau respecte la marge latérale demandée, à gauche comme à droite', ({ nom, pose }) => {
     const demi = largeurO106(nom) / 2;
     const fautes: string[] = [];

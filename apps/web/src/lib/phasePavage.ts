@@ -4,8 +4,15 @@
  *
  * Marge latérale : un panneau ne dépasse la marge demandée ni à gauche ni à droite. Le départ du
  * balayage ne bornait que la gauche ; à droite seule la distance à la rive était respectée.
+ *
+ * Colonnes : la grille partait TOUJOURS de la marge latérale. Changer la marge décalait donc toutes
+ * les colonnes, qui retombaient plus mal sur la rive d'en face, un bord biais ou un obstacle, et une
+ * marge plus petite pouvait loger MOINS de panneaux. Le départ historique reste la règle ; il ne cède
+ * qu'à un départ qui loge STRICTEMENT plus. Le meilleur départ se cherche parmi les débuts de bandes
+ * libres : glisser la grille vers la gauche jusqu'à buter ne fait perdre aucun panneau.
  */
-import { makeCellTests, latticeDims } from './estimatorBrainGeom';
+import { makeCellTests, makeClearanceAt, latticeDims } from './estimatorBrainGeom';
+import { bandesDansLeToit, compterDans, horsObstacles, type Bande, type ToitEnBandes } from './bandesLibres';
 import { ringUVBounds, uvToENU } from './roofGrid';
 import { extremityTotalM, type PerimeterSetbacks } from './roofPro2';
 
@@ -62,7 +69,9 @@ function preparer(d: DemandeDePavage) {
   // CAL76 — c'est le TOTAL extrémité + joint qui borne l'empilement.
   const extremite = extremityTotalM(d.setbacks);
   const jeu = d.overhangM + d.epsM;
+  const enUV = ([x, y]: Pt): Pt => [x * u[0] + y * u[1], x * s[0] + y * s[1]];
   return {
+    enUV,
     colPitch,
     cols: dims.cols,
     rows: dims.rows,
@@ -104,9 +113,58 @@ function balayer(d: DemandeDePavage, r: Repere, uStart: number, cols: number): P
   return panels;
 }
 
+/** Bandes libres de chaque rangée, une liste par panneau de la cellule (les deux moitiés d'un chevron se comptent à part). */
+function bandesDesRangees(d: DemandeDePavage, r: Repere): Bande[][] {
+  const { panelDepthM, rowWidthM } = d.cell;
+  const toit: ToitEnBandes = {
+    ring: d.ringENU.map(r.enUV),
+    obstacles: d.obstructionsENU.map((o) => o.map(r.enUV)),
+    degagementDe: makeClearanceAt(d.clearancesM, d.clearanceM),
+    margeM: d.setbacks.parapetM - d.overhangM - d.epsM,
+    gauche: r.gauche,
+    droite: r.droite,
+  };
+  const out: Bande[][] = [];
+  for (let i = 0; i < r.rows; i++) {
+    const v0 = r.vStart + i * d.cell.pitchM;
+    const v1 = v0 + d.cell.cellDepthM;
+    if (v1 > r.vFin) break;
+    const dansLeToit = bandesDansLeToit(toit, v0, v1, rowWidthM);
+    for (let k = 0; dansLeToit.length && k < d.cell.panelsPerCell; k++) {
+      out.push(horsObstacles(toit, dansLeToit, v0 + panelDepthM * k, v0 + panelDepthM * (k + 1), rowWidthM));
+    }
+  }
+  return out;
+}
+
+/** Première colonne de la grille qui loge le plus de panneaux, `null` si aucune ne fait mieux que `aBattre`.
+ *  À compte égal, le départ le plus proche de l'historique : la pose bouge le moins possible. */
+function meilleurDepart(bandes: Bande[], r: Repere, aBattre: number): number | null {
+  const ecart = (phase: number) => {
+    const e = (((phase - r.uStart) % r.colPitch) + r.colPitch) % r.colPitch;
+    return Math.min(e, r.colPitch - e);
+  };
+  let choix: number | null = null;
+  let n = aBattre;
+  for (const phase of new Set(bandes.map((b) => b[0]))) {
+    const m = compterDans(bandes, phase, r.colPitch);
+    if (m > n || (choix !== null && m === n && ecart(phase) < ecart(choix) - 1e-9)) {
+      n = m;
+      choix = phase;
+    }
+  }
+  return choix === null ? null : choix - Math.ceil((choix - r.gauche) / r.colPitch) * r.colPitch;
+}
+
 /** Pave de vrais rectangles de panneaux dans le tracé (retraits, débord et obstacles respectés). */
 export function paverUniforme(d: DemandeDePavage): PanneauPave[] {
   if (d.ringENU.length < 3) return [];
   const r = preparer(d);
-  return r ? balayer(d, r, r.uStart, r.cols) : [];
+  if (!r) return [];
+  const historique = balayer(d, r, r.uStart, r.cols);
+  if (d.centreSeul) return historique; // ancienne règle, gardée pour la seule mesure
+  const depart = meilleurDepart(bandesDesRangees(d, r).flat(), r, historique.length);
+  if (depart === null) return historique;
+  const mieux = balayer(d, r, depart, Math.ceil((r.droite - depart) / r.colPitch) + 1);
+  return mieux.length > historique.length ? mieux : historique;
 }
