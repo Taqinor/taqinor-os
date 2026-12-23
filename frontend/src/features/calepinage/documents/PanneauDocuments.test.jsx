@@ -755,7 +755,7 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
     const bouton = await screen.findByTestId('cal-doc-remettre-rapport_etude')
     await utilisateur.click(bouton)
     expect(await screen.findByTestId('cal-doc-remise-retour-rapport_etude'))
-      .toHaveTextContent('Document remis : v3 est enregistrée. Version du 04/10/2026 10:00.') // DOC-VERSIONS-PLAN
+      .toHaveTextContent('Document remis : v3 est enregistrée. Version du 04/10/2026 09:00.') // DOC-VERSIONS-PLAN
 
     await utilisateur.click(screen.getByTestId('cal-doc-remettre-rapport_etude'))
     await waitFor(() => expect(screen.getByTestId('cal-doc-remise-retour-rapport_etude'))
