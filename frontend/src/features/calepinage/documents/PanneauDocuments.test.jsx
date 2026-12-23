@@ -840,6 +840,42 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
     expect(within(carte).getByTestId('cal-doc-erreurs')).not.toHaveTextContent('injoignable')
   })
 
+  it.each([
+    ['le fichier est proposé', false],
+    ['l’échec est dit en clair', true],
+  ])('P102-18 : as-built en tâche de fond (202) : « en préparation », bouton réactivé, %s', async (_cas, echec) => {
+    servirInventaire('exemple')
+    const { statut, corps } = preparation().echec
+    const issue = calepinageApi.calepinages.telechargerDocument.mockResolvedValueOnce(reponseEnCours())
+    if (echec) issue.mockRejectedValueOnce({ response: { status: statut, data: new Blob([JSON.stringify(corps)]) } })
+    else issue.mockResolvedValueOnce({ status: 200, data: new Blob(['%PDF']), headers: {} })
+
+    rendre()
+    const bouton = await screen.findByTestId('cal-doc-bouton-document_asbuilt')
+    const carte = screen.getByTestId('cal-doc-sortie-document_asbuilt')
+    vi.useFakeTimers()
+    try {
+      await act(async () => { fireEvent.click(bouton) })
+      expect(within(carte).getByTestId('acal769-attente')).toHaveTextContent('Préparation en cours')
+      expect(bouton).toBeDisabled()
+      expect(downloadBlob).not.toHaveBeenCalled()
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+    } finally {
+      vi.useRealTimers()
+    }
+    await waitFor(() => expect(bouton).toBeEnabled())
+    expect(within(carte).queryByTestId('acal769-attente')).toBeNull()
+    expect(calepinageApi.calepinages.telechargerDocument).toHaveBeenCalledTimes(2)
+    if (echec) {
+      const erreurs = await within(carte).findByTestId('cal-doc-erreurs')
+      expect(erreurs.textContent).toBe(corps.resultat)
+      expect(downloadBlob).not.toHaveBeenCalled()
+    } else {
+      expect(downloadBlob).toHaveBeenCalledTimes(1)
+      expect(within(carte).queryByTestId('cal-doc-erreurs')).toBeNull()
+    }
+  })
+
   it('une version perimee est signalee, une version a jour aussi', async () => {
     servirInventaire('exemple')
     rendre()

@@ -133,6 +133,26 @@ class ConceptionReelle(BaseConceptionReelle):
         self.assertEqual(premier.status_code, 200, premier.data)
         self.assertEqual(premier.data['svg'], second.data['svg'])
 
+    def test_p102_12_relie_a_un_devis_signe_le_calepinage_garde_les_textes_entiers(self):
+        """Seul le schéma du DEVIS garde le dessin signé : l'étape Électrique
+        et le document du calepinage écrivent leurs textes en entier."""
+        import datetime
+        import re
+
+        from apps.ventes.models import Devis
+
+        self._norme_francaise()
+        nom = 'Onduleur hybride triphasé de référence très longue 10 kW, version export'
+        Produit.objects.filter(pk=self.onduleur.pk).update(nom=nom)
+        self.calepinage.devis = Devis.objects.create(
+            company=self.company, client=self.client_a, reference='DEV-P102-12',
+            statut=Devis.Statut.ACCEPTE, date_acceptation=datetime.date(2026, 11, 12))
+        self.calepinage.save()
+        svg = self.api.get(url_schema(self.calepinage.pk)).data['svg']
+        textes = re.findall(r'<text[^>]*>([^<]*)</text>', svg)
+        self.assertEqual([texte for texte in textes if texte.endswith('…')], [])
+        self.assertIn(nom, ' '.join(textes))
+
     def test_sans_norme_topologie_sans_calibre(self):
         reponse = self.api.get(url_schema(self.calepinage.pk))
         self.assertEqual(reponse.status_code, 200, reponse.data)

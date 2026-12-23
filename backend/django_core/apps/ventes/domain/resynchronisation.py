@@ -1674,11 +1674,16 @@ def brouillon_production_a_reprendre(devis):
         return False
     lie = calepinage_du_devis(devis)
     from .choix_article import phrase_des_articles
+    from .concordance_calepinage import DEBUT_ECART_ECONOMIE
+    from .etudes import _blocs_horaires_deja_a_jour, puissances_etude_horaire
 
     articles = (lie or {}).get('articles')
+    if str((lie or {}).get('ecart') or '').startswith(DEBUT_ECART_ECONOMIE):
+        # R104-7 — l'économie seule diffère : rien à reprendre quand l'étude est déjà celle de ses entrées.
+        return not _blocs_horaires_deja_a_jour(devis, *puissances_etude_horaire(devis))
     return (bool(lie) and lie.get('a_jour') is False
             and not str(lie.get('ecart') or '').startswith(DEBUT_ECART_CABLE)
-            and not (articles and lie.get('ecart') == phrase_des_articles(articles)))
+            and not (articles and str(lie.get('ecart') or '').startswith(phrase_des_articles(articles))))
 
 
 def _relever_regles_du_brouillon(devis):

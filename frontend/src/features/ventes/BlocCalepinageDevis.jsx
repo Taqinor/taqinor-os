@@ -243,7 +243,7 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
       {statut === 'brouillon' && !apercu && (
         <div className="mt-2">
           <EcartsDevis calepinageId={calepinage.id} signature={calepinage.layout_hash ?? ''} desactive={enCours}
-            demande={demande} onDifferences={setDevisEnEcart} onChoisi={apresLeChoix} />
+            demande={demande} dejaDit={calepinage.ecart ?? ''} onDifferences={setDevisEnEcart} onChoisi={apresLeChoix} />
         </div>
       )}
       {apercu && (

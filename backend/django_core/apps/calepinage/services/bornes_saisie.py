@@ -126,10 +126,15 @@ def _pan_trop_grand(nouveau, ancien=None, *, refus=None):
 
     Un tracé refusé à l'écran n'est jamais rangé : le serveur le refuse aussi, en nommant le pan.
     Même règle que les autres bornes : un tracé déjà stocké tel quel ne bloque pas un autre geste.
+    Un contour qui se croise n'est pas mesuré : son propre refus (ACAL76, « se croise »), plus précis, le nomme.
     """
+    from .layout import contours_croises
+
     anciens = {str(z.get('id')): z.get('vertices') for z in _zones(ancien)} if ancien is not None else None
     for index, zone in enumerate(_zones(nouveau)):
         if anciens is not None and anciens.get(str(zone.get('id'))) == zone.get('vertices'):
+            continue
+        if contours_croises({'zones': [{'vertices': zone.get('vertices')}]}):
             continue
         sommets = _sommets(zone)
         aire = aire_contour_m2(sommets)

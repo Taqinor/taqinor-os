@@ -151,6 +151,12 @@ class InventaireVideTest(SansBaseMixin, unittest.TestCase):
         self.assertEqual([d['code'] for d in servi['documents']],
                          list(CODES_NEUF))
 
+    def test_le_vide_ne_presume_pas_d_un_toit(self):
+        """Sans conception, la surface (toit, sol, ombrière) est inconnue : aucune carte ne dit « toit »."""
+        inventaire = inventaire_des_documents(FauxVide())
+        textes = json.dumps([inventaire, CONTRAT['exemple_vide']], ensure_ascii=False)
+        self.assertNotIn('toit', textes.lower())
+
     def test_correspond_mot_pour_mot_a_l_exemple_vide_committe(self):
         servi = inventaire_des_documents(FauxVide())
         attendu = copy.deepcopy(CONTRAT['exemple_vide'])

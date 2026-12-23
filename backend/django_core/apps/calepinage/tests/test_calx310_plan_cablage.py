@@ -266,6 +266,29 @@ class NumerosDesModulesTest(unittest.TestCase):
                    if e.tag.endswith('text')), list(range(13, 25)))
 
 
+class NomsDesPansTest(unittest.TestCase):
+    def test_p102_17_chaque_pan_est_nomme_hors_de_ses_modules(self):
+        import re
+
+        from apps.calepinage.services.planche import svg_de_planche
+
+        toit = layout()
+        second = copy.deepcopy(toit['zones'][0])
+        second.update(id='z2', label='Pan Nord', vertices=[
+            [lng, lat + 0.0002] for lng, lat in second['vertices']])
+        second['geometry']['origin'] = [-7.6, 33.5002]
+        toit['zones'].append(second)
+        plan = _plan_de_cablage(toit, AFFECTATION)
+        for svg in (svg_de_planche(plan['geometrie']), svg_de(plan)):
+            for nom in ('Pan Sud', 'Pan Nord'):
+                self.assertEqual(len(re.findall(r'class="nom-de-pan"[^>]*>%s<' % nom, svg)), 1)
+        # Sur le plan de câblage, le nom est écrit APRÈS les modules (jamais dessous).
+        svg = svg_de(plan)
+        self.assertGreater(svg.index('class="nom-de-pan"'), svg.index('class="cablage"'))
+        # Un seul pan : rien n'est ajouté.
+        self.assertNotIn('nom-de-pan', svg_de(_plan_de_cablage(LAYOUT, AFFECTATION)))
+
+
 class EmpriseVraieDesModulesTest(unittest.TestCase):
     """ACAL605 — plan et calque CHAINES dessinent l'emprise VRAIE."""
 

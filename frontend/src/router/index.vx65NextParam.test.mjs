@@ -39,7 +39,10 @@ test("Login.jsx lit '?next=' via useSearchParams et le suit seulement s'il est s
   assert.match(loginSrc, /useSearchParams/)
   assert.match(loginSrc, /safeNextPath/)
   // Garde anti-open-redirect : chemin interne uniquement, jamais protocole-relatif.
-  assert.match(loginSrc, /!next\.startsWith\('\/'\)\s*\|\|\s*next\.startsWith\('\/\/'\)/)
+  // R105-11 — l'adresse est RÉSOLUE comme le navigateur : même origine exigée, en plus du refus de `//`
+  // (comportement prouvé par `pages/Login.test.jsx`).
+  assert.match(loginSrc, /!next\.startsWith\('\/'\)\s*\|\|\s*next\.startsWith\('\/\/'\)\)\s*return null/)
+  assert.match(loginSrc, /url\.origin !== window\.location\.origin\s*\|\|\s*url\.pathname\.startsWith\('\/\/'\)\)\s*return null/)
   // VX46 a introduit le module d'atterrissage préféré : `?next=` reste PRIORITAIRE
   // (garde intacte), le repli n'est plus le `/dashboard` codé en dur.
   // ODY3 — la résolution est passée dans `lib/apps/landing.js` (préférence VX46

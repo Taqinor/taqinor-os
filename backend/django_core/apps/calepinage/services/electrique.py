@@ -920,7 +920,7 @@ def _checklist_terre_tolerante(conception, decisions, norme, company):
                  % (refus, refus.champ or 'terre')])
 
 
-def enregistrer_entree(calepinage, donnees, *, user=None):
+def enregistrer_entree(calepinage, donnees, *, user=None, empreinte=None):
     """Pose l'entrée électrique sur le calepinage (mise à jour PARTIELLE).
 
     La société n'est jamais lue d'ici : elle est celle du calepinage, et
@@ -968,8 +968,7 @@ def enregistrer_entree(calepinage, donnees, *, user=None):
         entree_stockee(calepinage))
     # ACAL150 — TOUTE la saisie est validée AVANT la moindre écriture : un
     # refus laisse ``resultat['entree_electrique']`` intact.
-    fusionnee = dict(entree_stockee(calepinage))
-    fusionnee.update(reglages)
+    fusionnee = {**entree_stockee(calepinage), **reglages}
     _valider_entree(calepinage, fusionnee, reglages)
     traces = None
     if CLE_DEROGATIONS in donnees:
@@ -1012,7 +1011,7 @@ def enregistrer_entree(calepinage, donnees, *, user=None):
         resultat[CLE_ENTREE] = eteindre_le_suivi(resultat, reglages, entree)
         return entree
 
-    posee = modifier_saisie_electrique(calepinage, _poser)  # ACAL2177
+    posee = modifier_saisie_electrique(calepinage, _poser, empreinte=empreinte)  # ACAL2177, R105-7
     from .journal import noter
     from .layout import simuler_apres_enregistrement
     from .simulation_auto import relancer_sur_designation
@@ -1232,14 +1231,14 @@ def entree_electrique_servie(calepinage, stockee):
     # ACAL359 — le module RÉELLEMENT posé sur chaque pan (relu à chaque GET,
     # jamais persisté) ; mêmes règles que l'alerte d'ACAL358.
     from .modules_pans import modules_par_pan_servis
-
+    from .resultat import empreinte_entree  # R105-7 : le jeton de version
     materiel['modules_par_pan'] = modules_par_pan_servis(
         calepinage, materiel, resolu, _fiches_modules_du_document(
             getattr(calepinage, 'company', None),
             getattr(calepinage, 'roof_layout', None), resolu),
         lambda specs: _champs_manquants('module', specs), _nombre)
     return {
-        'calepinage': getattr(calepinage, 'pk', None), 'entree': entree,
+        'calepinage': getattr(calepinage, 'pk', None), 'entree': entree, 'empreinte': empreinte_entree(stockee),
         'materiel': materiel,
         'absents': [role for role in ROLES_MATERIEL if materiel[role] is None],
         # ACAL1667 — l'avertissement de la déclaration STOCKÉE, relu à chaque GET (rouvrir ⇒ le revoir)
