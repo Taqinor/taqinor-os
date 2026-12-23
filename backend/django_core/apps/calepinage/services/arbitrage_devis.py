@@ -399,7 +399,7 @@ def arbitrer(calepinage, garde, jeton, *, user):
         calepinage.refresh_from_db()
     if garde != GARDER_DEVIS:
         # P98-03 — la mise à jour posera l'article choisi, même sur une ligne du devis changée à la main.
-        from apps.ventes.services import suivre_le_calepinage
+        from .ecart_devis import suivre_le_calepinage  # la porte de ventes (cliquet des imports croisés)
 
         suivre_le_calepinage(_brouillon_a_arbitrer(calepinage), [ecart['element'] for ecart in vus['ecarts']])
     return ecarts_avec_le_devis(calepinage, user)
