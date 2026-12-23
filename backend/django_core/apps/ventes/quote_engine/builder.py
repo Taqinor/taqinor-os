@@ -2322,7 +2322,8 @@ def build_quote_data(devis, pdf_options=None) -> dict:
                            getattr(devis, "reference", "?"), _msg)
             data.setdefault("avertissements_internes", []).append(_msg)
 
-    return _avec_regles_pose_reelle(data, regles_au_moins(devis, REGLES_POSE_REELLE_2111), devis)  # ACAL1033
+    return data if _totaux_seuls else _avec_regles_pose_reelle(  # ACAL1033 ; APRF3 : la liste ne lit aucun drapeau
+        data, regles_au_moins(devis, REGLES_POSE_REELLE_2111), devis)
 
 
 def ecarts_totaux_imprimes(data, ttc_noyau=None, *, tol=0.011):
