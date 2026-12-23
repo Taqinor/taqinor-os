@@ -59,3 +59,37 @@ depuis les modèles, sans rejouer les 2 400 migrations (mesuré : 546 migrations
 - À la fusion avec d'autres lanes qui touchent le code de rendu, l'empreinte de la cause 12 sera à refiger
   (`python backend/django_core/apps/calepinage/tests/garde_rendu.py`).
 - Rouges connus restants dans la liste du run 51425661641 : 0.
+
+## Suite 1 : branche `lot69/cloud3-ci74b` (fusionnée)
+
+| Commit | Cause |
+|---|---|
+| b3c1841412 | Le test de la garde `next` de la connexion lisait l'ancienne forme du code de `Login.jsx` ; il lit la nouvelle. |
+| 93057df138 | Fuzz : la lecture de facture reçoit une vraie image au lieu d'octets au hasard (constat nouveau du mode PR). |
+| bffa7b7f93 | Régression de temps réelle (`cal224`) : la pose des noms de pans parcourait tous les modules pour chaque étiquette. Une grille de voisinage ramène 150 ms à 12 ms, dessin identique à l'octet. |
+
+Dans la première passe j'avais classé à tort ce rouge de temps comme du bruit de machine.
+
+## Suite 2 : branche `lot69/cloud3-ci74c` (file permanente du 23/12)
+
+Base : `origin/lot69/base-73b` à ffbd2de254.
+
+| Commit | Cause | Preuve |
+|---|---|---|
+| 3e335eb044 | Découpe en triangles d'un toit en L dont le creux tombe sur une diagonale : faux recouvrement de pans, dans les deux jumeaux (`core/calepinage/recouvrement.py`, `roofPro11/recouvrementPans.ts`). | 4 rotations fausses sur 14 avant, 0 après ; test Python et test vitest rouges sans la correction. |
+| ef8bd48850, aa5b525545 | Rouge `stage-names` du run 51460188377 : la ligne calepinage de l'index de mémoire dépassait 300 caractères. Le premier commit en laissait 312 (mesuré en octets par erreur), le second la remet à la forme de `main` (286). | `python -m unittest scripts.tests.test_plan_claims` : OK. |
+| aa7ba2e15b | Feuille A4 par pan (P102-20) : un obstacle qui dépasse la rive recevait les distances de la rive d'en face (« N 0,05 m » pour 7,05 m réels). Il est maintenant écrit « dépasse du bord du pan, non coté ». | Test rouge sans la correction ; 154 tests des planches par pan verts ; empreinte de rendu inchangée. |
+
+### Exécuté sur cette base
+
+- Fuzz en mode PR avec stockage S3 local : `apps.calepinage` 182 opérations, `apps.ventes` 362 opérations, 0 constat nouveau dans les deux.
+- Revue adverse du diff du lot par dossier (services, documents et `core`, toit `roofPro11`, front calepinage) ; `ventes`, vues calepinage et tests affaiblis encore en cours à l'écriture de ces lignes.
+- Jumeau Python / TypeScript du recouvrement de pans : 20 016 cas comparés, aucun écart d'aire à 0,01 m² près.
+
+### Constats non corrigés, à trancher par l'orchestrateur
+
+1. `VERSION_RENDU` reste à 4 alors que le lot change le contenu du rapport d'étude (ligne « Profil d'horizon », section pompage omise) et le dessin des planches. Sans défaut si aucun document du niveau 4 n'a été remis en production avant ce lot ; état de la production non vérifié (hors de mes droits).
+2. Les noms des pans (P102-17) apparaissent sur la planche client ; la coupure « devis signé » de D-ACAL-351 est en cours de vérification.
+3. Libellé de l'atelier : « Aucune prise de terre n'est au devis » (`GroupesPretAEnvoyer.jsx`) alors que la condition du serveur est la case du calepinage (« n'est vendue sur ce dossier »). Choix de mots, non modifié.
+4. `roofPro11/panneauxEnDouble.ts` : `retirerDUnAutrePan` réduit les panneaux sans recalculer `kwc` ; atteignabilité en cours de vérification.
+5. Pour 0,06 m² de recouvrement, le serveur écrit « 0,1 » et l'atelier « 0,06 » (arrondi différent, même calcul).
