@@ -24,6 +24,7 @@ import LigneSurLaDuree from './LigneSurLaDuree'
 import CartePostesPertes from './CartePostesPertes'
 import LigneValeursPubliees from './LigneValeursPubliees'
 import ResultatIncomplet from './ResultatIncomplet'
+import { raisonPartAbsente } from './chiffresServis'
 import {
   kwh, kwhParKwc, nonPublie, pourcentagePerf,
 } from './ResultatHeros.helpers'
@@ -750,13 +751,13 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
           non calculée » ni « Production mensuelle non calculée » à côté) ; « non calculée » = jamais simulé. */}
       <ResultatHeros total={production?.total} simule={data?.simule === true && !perime} perime={perime}
         plages={data?.cascade?.plages}
-        autoconsommation={data?.autoconsommation} />
+        autoconsommation={data?.autoconsommation} resultat={data} />
       {data?.simule === true && !perime && <PartiesProduction parties={production?.parties} />}
       {data?.simule === true && !perime && <EcartPvgis validation={data?.validation} />}
       {data?.simule === true && !perime && <PourquoiProduction cascade={data?.cascade} />}
       {data?.simule === true && !perime && <LigneSurLaDuree production={production} incertitude={data?.incertitude} />}
       {data?.simule === true && !perime && <ResultatIncomplet calepinageId={id} data={data} parcours={parcours} />}
-      {data?.simule === true && !perime && <GraphiqueMensuel autoconsommation={data?.autoconsommation} production={data?.production} />}
+      {data?.simule === true && !perime && <GraphiqueMensuel autoconsommation={data?.autoconsommation} production={data?.production} resultat={data} />}
       <ReglagesUtilises simulation={data?.simulation} ouvert={sourcesOuvertes} onBascule={setSourcesOuvertes} />
       {/* ENF15 — `meteo` / `incertitude` servis par `GET resultat/` (CALX143/144). */}
       {data?.simule && <SourceMeteo meteo={data?.meteo} />}
@@ -790,7 +791,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
         d'export, ni second « Simulation périmée : relancez-la »). */}
     {!perime && <TapisHoraire calepinageId={id} serie={data?.serie_horaire}
       geometriePresente={geometriePresente} cascade={data?.cascade}
-      motifConsommation={data?.autoconsommation?.motif_absence} />}
+      motifConsommation={raisonPartAbsente(data)} />}
     {/* ACAL781 — « Charges ajoutées » est placée SOUS la journée type (ACAL446) : après le tapis, jamais au-dessus. */}
     <ChargesAjoutees consommation={data?.consommation} />
     </>

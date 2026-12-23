@@ -10,7 +10,7 @@ import {
   CHART_GRID_STYLE, CHART_TOKENS, animationDuration,
 } from '../../../ui/charts/chart-theme.js'
 import { echelle, lectureMensuelle } from './GraphiqueMensuel.helpers'
-import { motifSelonLeVerdict, natureSimulation } from './chiffresServis'
+import { motifSelonLeVerdict, natureSimulation, raisonPartAbsente } from './chiffresServis'
 import { journeesTypes, lireCsvHoraire, texteDuFichier } from './serieHoraire'
 
 /* ACAL453 — GRAPHIQUE MENSUEL Production / Consommation / Autoconsommée.
@@ -24,7 +24,9 @@ const MOIS_COURT = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin',
 const kwhOuNonCalcule = (v) => (v === null || v === undefined
   ? 'non calculée' : `${formatNumber(v, { decimals: 0 })} kWh`)
 
-export default function GraphiqueMensuel({ autoconsommation, production = null }) {
+export default function GraphiqueMensuel({ autoconsommation, production = null, resultat = null }) {
+  // R104-3 — la part absente s'explique par `raisonPartAbsente` (le motif suit le verdict de la simulation).
+  const source = resultat ?? { autoconsommation }
   const parMois = autoconsommation?.par_mois
   const avecCharge = Array.isArray(parMois) && parMois.length > 0
   const mensuel = Array.isArray(production?.mensuel) ? production.mensuel : []
@@ -33,8 +35,8 @@ export default function GraphiqueMensuel({ autoconsommation, production = null }
       <div data-testid="acal453-vide">
         <ChartEmpty
           title="Graphique mensuel indisponible"
-          description={autoconsommation?.motif_absence
-            || 'Production, consommation et autoconsommation non calculées.'}
+          description={autoconsommation?.motif_absence || resultat?.consommation_a_renseigner
+            ? raisonPartAbsente(source) : 'Production, consommation et autoconsommation non calculées.'}
         />
       </div>
     )
@@ -56,8 +58,7 @@ export default function GraphiqueMensuel({ autoconsommation, production = null }
     <div data-testid="acal453-graphique">
       {!avecCharge && (
         <p className="mb-1 text-xs text-muted-foreground" data-testid="acal453-motif">
-          {`Consommation et énergie autoconsommée non tracées : ${autoconsommation?.motif_absence
-            || 'aucune consommation connue pour ce calepinage.'}`}
+          {`Consommation et énergie autoconsommée non tracées : ${raisonPartAbsente(source)}`}
         </p>
       )}
       <ChartFrame

@@ -3,6 +3,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, configure, render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { useEffect } from 'react'
+import { useModeExpert } from '../atelier/modeExpert'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { formatDate, dateHeureMaroc } from '../../../lib/format'
 
@@ -546,5 +548,36 @@ describe('Étape Résultats — batterie du devis non simulée, résultat incomp
     await waitFor(() => expect(document.querySelector('[data-zone="batterie-du-devis"]')).not.toBeNull())
     expect(document.querySelector('[data-zone="batterie-du-devis"]').textContent).toBe(`${servie.phrase} ${servie.geste}`)
     expect(screen.queryByTestId('cal-resultats-tuiles')).toBeNull()
+  })
+})
+
+/* R104-3 — simulation À JOUR : aucun lecteur Expert ne redemande de la relancer (motif serveur `MOTIF_SANS_COURBE`). */
+describe('Expert, simulation à jour : la part absente sans « relancez la simulation » (R104-3)', () => {
+  const MOTIF = 'L\'autoconsommation n\'est pas calculée : saisissez la consommation, ou relancez la simulation si elle l\'est déjà.'
+  function ModeExpert({ actif }) {
+    const [, basculer] = useModeExpert()
+    useEffect(() => { basculer(actif) }, [actif, basculer])
+    return null
+  }
+
+  it('tuile « De la consommation », graphique mensuel et journée type suivent le verdict', async () => {
+    const d = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    Object.assign(d, { simule: true, simulation_perimee: false, production_nature: 'simulation_a_jour' })
+    d.pose = { ...d.pose, total_modules: 10 }
+    d.autoconsommation = { taux_couverture: null, par_mois: null, motif_absence: MOTIF }
+    d.production.mensuel = [{ mois: 6, p50_kwh: 1200 }]
+    const lecture = (data) => ({ data })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture(d))
+    calepinageApi.calepinages.exportCsv.mockResolvedValue({ data: ['annee;mois;jour;heure;production_kw;irradiance_plan_w_m2',
+      ...[11, 12].map((h) => `2021;6;15;${h};5,0;800,00`)].join('\r\n') })
+    render(<MemoryRouter><ModeExpert actif /><PanneauProduction calepinageId={7} /></MemoryRouter>)
+    const lecteurs = [await screen.findByTestId('acal709-couverture'), await screen.findByTestId('acal453-motif'),
+      await screen.findByTestId('acal446-sans-charge')]
+    for (const lecteur of lecteurs) {
+      expect(lecteur).toHaveTextContent('saisissez la consommation')
+      expect(lecteur).not.toHaveTextContent('relancez la simulation')
+    }
+    cleanup()
+    render(<ModeExpert actif={false} />)
   })
 })
