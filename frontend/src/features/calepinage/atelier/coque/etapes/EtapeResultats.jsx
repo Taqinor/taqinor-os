@@ -108,6 +108,9 @@ function useReviser(devis, { surLaConception = false } = {}) {
 const RefusDeRevision = ({ refus }) => (refus
   ? <p role="alert" className="cal-res-sourdine text-red-700" data-zone="reviser-refus">{refus}</p> : null)
 
+/** P95-06 — le devis reçu par le client se nomme par SON statut servi : un devis accepté n'est pas dit « envoyé ». */
+const etatDuDevis = (statut) => (statut === 'accepte' ? 'accepté' : 'envoyé')
+
 /** Rejeu 24 — exportée pour son test (le module de test de l'étape dépasse 2 000 lignes). Un P50 de 0 pour une pose qui a
     des panneaux (`pose`) n'est pas un chiffre : la ligne dit la raison, jamais « 0 kWh ». */
 export function ProductionDuDevis({ bloc, p50, incomplet = false, pose = null }) {
@@ -150,7 +153,7 @@ export function ProductionDuDevis({ bloc, p50, incomplet = false, pose = null })
       {simule != null && kwh != null && bloc.statut && (
         <>
           <p className="cal-res-sourdine">
-            Le devis envoyé n’est pas modifié : « Réviser le devis » crée une nouvelle version à ajuster sur la simulation de la pose.
+            {`Le devis ${etatDuDevis(bloc.statut)} n’est pas modifié : « Réviser le devis » crée une nouvelle version à ajuster sur la simulation de la pose.`}
           </p>
           <button type="button" className="cal-res-lien" style={{ alignSelf: 'flex-start' }} disabled={enCours}
             onClick={reviser} data-testid="cal-reviser-devis-ecart">
@@ -168,7 +171,7 @@ const LIBELLE_OPTION = { sans: 'option sans batterie', avec: 'option avec batter
 /* ACAL700 (décision du fondateur du 06/12/2026) : la production de la pose porte UN seul nom, « Production la première
    année » (maquette v2), même quand la conception est servie à côté : l'ancien nom « Production simulée de la pose » est retiré. */
 /** T4-X7-006 — « Réviser le devis » de la conception : ce que le serveur fait réellement. */
-const PHRASE_REVISER_SUR_LA_CONCEPTION = 'Le devis envoyé n’est pas modifié : « Réviser le devis » en crée une '
+const phraseReviserSurLaConception = (statut) => `Le devis ${etatDuDevis(statut)} n’est pas modifié : « Réviser le devis » en crée une `
   + 'nouvelle version, copie de ce devis remise sur la conception du lead si elle a changé depuis. Votre pose n’y entre '
   + 'qu’en resynchronisant cette nouvelle version (étape Documents).'
 
@@ -234,6 +237,10 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
   const option = different && envoye?.option && envoye.option !== bloc.option ? ` (${LIBELLE_OPTION[envoye.option] ?? envoye.option})` : ''
   const [enCours, reviser, refus] = useReviser(envoye, { surLaConception: true })  // T4-X5-011 : V2 sur la conception
   const lien = envoye ? <Link to={`/ventes/devis/${envoye.devis}`} className="cal-res-lien-devis">{envoye.reference || 'voir le devis'}</Link> : null
+  // P95-06 — une version plus récente le remplace : dit aussi quand les chiffres sont égaux (l'en-tête nomme la nouvelle).
+  const remplace = plusRecente ? (
+    <>{', remplacé par '}<Link to={`/ventes/devis/${plusRecente.devis}`} className="cal-res-lien-devis">{plusRecente.reference}</Link>{','}</>
+  ) : null
   const lieSansLaPose = lie && lie.a_jour === false && lie.devis !== envoye?.devis
   // ACAL2015 / D-ACAL-86 — la simulation à jour est LE chiffre : la carte ne garde que ses phrases sans chiffre.
   if (sansChiffre && !(bloc.designations ?? []).length && !lieSansLaPose) return null
@@ -263,15 +270,15 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
         </details>
       ) : <p key={phrase} className="cal-res-sourdine" data-zone="designation-conception">{phrase}</p>))}
       {envoye && duDevis == null && (
-        <p className="cal-res-sourdine">{'Le devis envoyé '}{lien}{' ne porte pas de production enregistrée.'}</p>
+        <p className="cal-res-sourdine">{`Le devis ${etatDuDevis(envoye.statut)} `}{lien}{remplace}{' ne porte pas de production enregistrée.'}</p>
       )}
       {envoye && duDevis != null && !different && (
-        <p className="cal-res-sourdine">{'Le devis envoyé '}{lien}{' porte le même chiffre.'}</p>
+        <p className="cal-res-sourdine">{`Le devis ${etatDuDevis(envoye.statut)} `}{lien}{remplace}{' porte le même chiffre.'}</p>
       )}
       {different && (
         <>
           <p>
-            {'Devis '}{lien}{` envoyé${envoye.envoye_le ? ` le ${formatDate(envoye.envoye_le)}` : ''}${option} : ${dit(duDevis)}`}
+            {'Devis '}{lien}{`${envoye.statut === 'accepte' ? ' accepté,' : ''} envoyé${envoye.envoye_le ? ` le ${formatDate(envoye.envoye_le)}` : ''}${option} : ${dit(duDevis)}`}
           </p>
           {/* R28-3 (ACAL1956) — POURQUOI la pose en donne une autre : la phrase SERVIE (`devis_envoye.raison_ecart`), telle quelle. */}
           {envoye.raison_ecart?.phrase && <p className="cal-res-sourdine" data-zone="raison-ecart">{envoye.raison_ecart.phrase}</p>}
@@ -284,7 +291,7 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
                 <Link to={`/ventes/devis/${plusRecente.devis}`} className="cal-res-lien-devis">{plusRecente.reference}</Link>
                 {plusRecente.statut === 'brouillon' ? ' (brouillon).' : '.'}
               </>
-            ) : PHRASE_REVISER_SUR_LA_CONCEPTION}
+            ) : phraseReviserSurLaConception(envoye.statut)}
             {reviserPossible && (
               <>
                 {' '}
