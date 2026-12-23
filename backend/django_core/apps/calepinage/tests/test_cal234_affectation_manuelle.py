@@ -245,7 +245,11 @@ class VerdictTest(unittest.TestCase):
             {'module': 'PAN-A#3', 'chaine': 7},
         ])
         self.assertEqual(len(refus), 1)
-        self.assertIn('Chaîne 7', refus[0])
+        # D-ACAL-315 — l'identifiant 7 est la 2e chaîne de la table : affichée « 2 ».
+        table = affectation(_conception(), imposee=normaliser_affectation_imposee(
+            [{'module': 'PAN-A#%d' % rang, 'chaine': 7} for rang in (1, 2, 3)]))
+        self.assertEqual({x['chaine_affichee'] for x in table if x['chaine'] == 7}, {2})
+        self.assertIn('Chaîne 2 (pan PAN-A)', refus[0])
         self.assertIn('PAN-A', refus[0])
         self.assertIn('tension à froid', refus[0])
         # La borne VRAIE : celle que le noyau calcule (Voc 400 V par module,
@@ -307,11 +311,12 @@ class VerdictTest(unittest.TestCase):
 
     def test_onduleur_et_entree_mppt_inexistants_refuses_en_disant_ce_qui_existe(self):
         """Lot 50 (rejeu 18) — chaîne 99 / MPPT 99 / onduleur 9 sur UN onduleur à 2 entrées MPPT : refusée, et la
-        phrase dit ce qui existe (le verdict sert l'évaluation à chaud, l'import CSV et la publication)."""
+        phrase dit ce qui existe (le verdict sert l'évaluation à chaud, l'import CSV et la publication).
+        D-ACAL-315 — l'identifiant 99 s'affiche « 3 », après les deux chaînes automatiques."""
         refus = self._verdict([{'module': 'PAN-A#1', 'chaine': 99, 'mppt': 99, 'onduleur': 9}])
-        self.assertIn("Chaîne 99 : l'onduleur 9 n'existe pas, le matériel désigné n'en compte qu'un : "
+        self.assertIn("Chaîne 3 : l'onduleur 9 n'existe pas, le matériel désigné n'en compte qu'un : "
                       "choisissez 1.", refus)
-        self.assertIn("Chaîne 99 : chaque onduleur n'a que 2 entrées MPPT : choisissez 1 ou 2.", refus)
+        self.assertIn("Chaîne 3 : chaque onduleur n'a que 2 entrées MPPT : choisissez 1 ou 2.", refus)
         refus = self._verdict([{'module': 'PAN-A#1', 'chaine': 1, 'mppt': 3, 'onduleur': 1}])
         self.assertIn("Chaîne 1 : l'onduleur 1 n'a que 2 entrées MPPT : choisissez 1 ou 2.", refus)
         self.assertEqual([m for m in self._verdict([{'module': 'PAN-A#1', 'chaine': 1, 'mppt': 2, 'onduleur': 1}])

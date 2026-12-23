@@ -89,7 +89,8 @@ class VerdictUnique(BaseApiCalepinage):
         motifs = self._motifs(verdict, CODE_AFFECTATION)
         self.assertTrue(motifs, verdict['motifs'])
         self.assertTrue(motifs[0]['libelle'].startswith(
-            'Chaîne 2 (pan PAN-A) : 20 modules, maximum'), motifs[0])
+            # D-ACAL-315 — seule chaîne (identifiant 2) : affichée « 1 ».
+            'Chaîne 1 (pan PAN-A) : 20 modules, maximum'), motifs[0])
         self.assertIn(motifs[0]['statut'], REFUSANTS)
         self.assertFalse(verdict['publiable'])
         self.assertFalse(evaluation_electrique(calepinage)['publiable'])
