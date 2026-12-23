@@ -1517,6 +1517,18 @@ describe('P101-09 — au doigt, les petites commandes relevées font 44 px', () 
   })
 })
 
+describe('P101-08 — tablette en hauteur : l’état « non enregistré » laisse sa place au nom', () => {
+  it('la règle existe entre 640 et 899 px', () => {
+    const s = document.createElement('style')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    document.head.appendChild(s)
+    const regles = [...s.sheet.cssRules].filter((r) => r.media?.mediaText === '(min-width: 640px) and (max-width: 899px)')
+      .flatMap((r) => [...r.cssRules]).map((r) => r.cssText).join('\n')
+    s.remove()
+    expect(regles).toMatch(/cal-etat-modifie\s*\{[^}]*white-space: normal/)
+  })
+})
+
 describe('Lecture seule — l’inspecteur du constructeur est inerte comme les gestes de pose (AtelierCoque)', () => {
   const BLOCS = ['#rp9-results', '#rp9-areas-window', '#rp9-cons-window', '[data-cons-charges]']
   const inertes = (lectureSeule) => {

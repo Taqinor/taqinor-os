@@ -1793,3 +1793,9 @@
 @media (min-width: 1280px) and (min-height: 760px) {
   .cal-coque[data-expert='0'] .cal-coque-plein:has(> .cal-coque-ecran-hote > .cal-res) { container-type: size; }
 }
+
+/* P101-08 — tablette en hauteur : « Modifications non enregistrées » sur une ligne ne laissait que ~65 px au nom, coupé au milieu
+   d'un mot (« Calepina / ge 876 ») ; l'état passe sur deux lignes et rend la place au nom. */
+@media (min-width: 640px) and (max-width: 899px) {
+  .cal-coque .cal-barre-projet .cal-etat-modifie { white-space: normal; max-width: 7rem; line-height: 1.2; }
+}
