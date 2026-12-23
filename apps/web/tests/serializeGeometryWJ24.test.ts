@@ -63,7 +63,8 @@ function makeCtx(areas: AreaRecord[], activeId: string): Ctx {
 
 describe('WJ24 — serializeLayout élargi (géométrie par pan, additif)', () => {
   it('émet TOUJOURS tous les champs antérieurs (backward-compat backend)', () => {
-    const ctx = makeCtx([zone('area-1', renderPlanFor())], 'area-1');
+    // nombre TAPÉ (neededAuto false) : le champ neededPanels est rangé.
+    const ctx = makeCtx([{ ...zone('area-1', renderPlanFor()), neededAuto: false }], 'area-1');
     const layout = serializeLayout(ctx, 8000);
     const z = layout.zones[0];
     // champs historiques présents et inchangés
@@ -75,6 +76,12 @@ describe('WJ24 — serializeLayout élargi (géométrie par pan, additif)', () =
     // champ antérieur ne bouge (c'est ce que la boucle ci-dessus vérifie).
     expect(layout.version).toBe(2);
     expect(layout.billKwh).toBe(8000);
+  });
+
+  it('pan automatique : aucun nombre demandé n’est rangé (D-ACAL-318)', () => {
+    const z = serializeLayout(makeCtx([zone('area-1', renderPlanFor())], 'area-1'), 8000).zones[0];
+    expect(z.neededAuto).toBe(true);
+    expect(z).not.toHaveProperty('neededPanels');
   });
 
   it('ajoute la géométrie pleine par pan quand un plan de rendu existe', () => {
@@ -117,7 +124,8 @@ describe('WJ24 — serializeLayout élargi (géométrie par pan, additif)', () =
     const back = deserializeLayout(layout);
     expect(back.length).toBe(1);
     expect(back[0].vertices).toEqual(ctx.areas[0].vertices);
-    expect(back[0].neededPanels).toBe(10);
+    expect(back[0].neededPanels).toBe(0); // pan automatique : recalculé à l'ouverture
+    expect(back[0].neededAuto).toBe(true);
     expect(back[0].renderPlan).toBeNull(); // dérivé, recalculé au boot
   });
 });
