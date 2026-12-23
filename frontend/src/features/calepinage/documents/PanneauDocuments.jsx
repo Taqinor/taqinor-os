@@ -16,7 +16,7 @@ import {
 import Pourquoi from '../commun/Pourquoi'
 import { estDelaiDepasse } from '../commun/PretAEnvoyer.helpers'
 import { deposerCarteDeChaleur, svgTexteEnPng } from './deposerImage'
-import { cartesGuide, chainesDansLeDxf } from './cartesGuide'
+import { attendLeCalcul, cartesGuide, chainesDansLeDxf } from './cartesGuide'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import ColonneDocuments, { AvisDeCarte } from './ColonneDocuments'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
@@ -1072,6 +1072,18 @@ function PanneauDocumentsDuCalepinage({
     }
   }
 
+  // P93-04 — la carte du schéma livre `schema-unifilaire.pdf/` : quand l'inventaire la dit en attente du calcul,
+  // on demande à la source d'Électrique > Voir si le schéma se dessine déjà.
+  const schemaEnAttente = guide && attendLeCalcul((data?.documents || []).find((d) => d.code === 'plan_cablage'))
+  const [schemaDessine, setSchemaDessine] = useState(false)
+  useEffect(() => {
+    if (!schemaEnAttente || !id) return undefined
+    let vivant = true
+    calepinageApi.calepinages.schemaUnifilaire(id)
+      .then((rep) => { if (vivant) setSchemaDessine(Boolean(rep?.data?.svg)) })
+      .catch(() => { if (vivant) setSchemaDessine(false) })
+    return () => { vivant = false }
+  }, [schemaEnAttente, id, enregistreLe])
   // ACAL942 — une relecture (après un enregistrement, une remise…) ne vide jamais la liste déjà lue : l'attente et l'erreur
   // ne remplacent l'écran que tant qu'il n'y a encore RIEN à montrer.
   if (loading && !data) return <Spinner />
@@ -1091,6 +1103,7 @@ function PanneauDocumentsDuCalepinage({
       simulationEnCours: resultatServi?.simulation_automatique?.en_cours === true,
       causeSansChaine: inventaireSorties?.dxf_sans_chaines_cause ?? null,
       motifSansChaine: inventaireSorties?.dxf_sans_chaines_motif ?? null,
+      schemaDessine: schemaEnAttente && schemaDessine,
     })
   const carteDxf = chainesServies === null ? null : (cartes.find((c) => c.cle === 'dxf') ?? null)
 

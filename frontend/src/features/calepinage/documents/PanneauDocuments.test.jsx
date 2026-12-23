@@ -38,6 +38,7 @@ vi.mock('../../../api/calepinageApi', () => ({
       pretAEnvoyer: vi.fn(), // ACAL1193
       explications: vi.fn(() => Promise.resolve({ data: { entrees: [] } })), // ACAL1193
       sldPdf: vi.fn(), // ACAL1723
+      schemaUnifilaire: vi.fn(() => Promise.resolve({ data: { svg: null } })), // P93-04
       resultat: vi.fn(() => Promise.resolve({ data: null })), // ACAL1721 c2b — l'affectation publiée que lit le DXF
     },
   },
@@ -1743,6 +1744,20 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
       <EtapeDocuments calepinageId={1} actionDevis={<button type="button">Générer le devis</button>} />
     </MemoryRouter>,
   )
+
+  it('sans simulation, la carte du schéma est prête quand Électrique le dessine ; le plan de câblage attend', async () => {
+    servirPieceCablagePrete()
+    const inventaire = await calepinageApi.calepinages.documents()
+    Object.assign(inventaire.data.documents.find((d) => d.code === 'plan_cablage'), {
+      disponible: false, motif_indisponible: 'Il manque le calcul.',
+      manque: [{ champ: 'resultat', libelle: 'Résultat de calcul enregistré (simulation)', ou_saisir: '', onglet: null }] })
+    calepinageApi.calepinages.documents.mockResolvedValue(inventaire)
+    calepinageApi.calepinages.schemaUnifilaire.mockResolvedValue({ data: { svg: '<svg/>' } })
+    monter()
+    const bouton = await screen.findByTestId('cal-docs-telecharger-schema')
+    await waitFor(() => expect(bouton).not.toBeDisabled())
+    expect(screen.getByTestId('cal-docs-plan-cablage-schema')).toBeDisabled()
+  })
 
   it('« Télécharger » de la carte appelle le PDF du schéma unifilaire, jamais le plan de câblage', async () => {
     servirPieceCablagePrete()
