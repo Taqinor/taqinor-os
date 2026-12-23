@@ -385,3 +385,18 @@ describe('P98-07 — « Ajouter un panneau » : le besoin du script, un de plus 
     expect(gestes.ajouterUnPanneau(undefined)).toBe(false)
   })
 })
+
+/* ANNULER-RETRAIT — « Retirer un panneau » passe par le champ du besoin. Un geste fait par code est un geste FINI :
+   il dit `input` (le script pose) puis `change` (le geste est clos), sinon deux retraits d'affilée ne font qu'un seul
+   pas d'« Annuler » (l'historique des réglages attend la validation de la saisie). */
+describe('ANNULER-RETRAIT — un retrait par le champ du besoin est un geste clos', () => {
+  it('« Retirer un panneau » dit input puis change sur le champ du besoin', () => {
+    document.body.innerHTML = '<input id="rp9-need-input" value="23">'
+    const champ = document.getElementById('rp9-need-input')
+    const dits = []
+    for (const type of ['input', 'change']) champ.addEventListener(type, () => dits.push(`${type}:${champ.value}`))
+    expect(gestes.retirerUnPanneau(23)).toBe(true)
+    expect(gestes.retirerUnPanneau(22)).toBe(true)
+    expect(dits).toEqual(['input:22', 'change:22', 'input:21', 'change:21'])
+  })
+})

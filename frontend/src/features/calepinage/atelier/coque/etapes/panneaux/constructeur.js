@@ -402,6 +402,8 @@ export const gestes = {
     const champ = $('rp9-need-input')
     if (!champ || champ.disabled) return false
     poserEtDire(champ, n, 'input')
+    // ANNULER-RETRAIT — un geste fait par code est fini : `change` le clôt, chaque retrait est un pas d'« Annuler ».
+    champ.dispatchEvent(new Event('change', { bubbles: true }))
     return true
   },
   /** T4-X7-012 (décision du 25/11 : « Add a button ») — un panneau de moins sur le pan : le besoin ramené à la pose
