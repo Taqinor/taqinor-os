@@ -4,7 +4,7 @@ import { SlidersHorizontal } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import { Button, Card, Input, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
-import { AvisConflit } from './AvisSaisies'
+import { AvisConflit, AvisRetrouvees } from './AvisSaisies'
 import {
   CHAMPS, EXIGENCE, GRANDEURS, nombreFr, propositionTemperatures,
 } from './SaisiesElectriques.helpers'
@@ -60,13 +60,18 @@ function Champ({ cle, libelle, unite, genre, valeur, erreur, onChange, id = idCh
   )
 }
 
+/** Un calepinage, un formulaire : changer de calepinage repart d'un état neuf (la saisie de l'un ne passe pas à l'autre). */
 export default function SaisiesElectriques({ calepinageId, lectureSeule = false } = {}) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
+  return <FormulaireSaisies key={id} id={id} lectureSeule={lectureSeule} />
+}
 
+function FormulaireSaisies({ id, lectureSeule }) {
   const {
-    entree, saisie, erreurs, erreurLecture, enregistrement, message, conflits, changer, enregistrer, garder, recharger,
-  } = useSaisiesElectriques(id)
+    entree, saisie, erreurs, erreurLecture, enregistrement, message, conflits, retrouvees, changer, enregistrer, quitterChamp,
+    garder, recharger, abandonner,
+  } = useSaisiesElectriques(id, { lectureSeule })
   // ACAL974 — la proposition du serveur (`temperatures` de evaluer-electrique), facultative.
   const [temperatures, setTemperatures] = useState(null)
 
@@ -92,6 +97,11 @@ export default function SaisiesElectriques({ calepinageId, lectureSeule = false 
   const soumettre = (evenement) => {
     evenement.preventDefault()
     enregistrer()
+  }
+  // R105-1 — comme à l'étape Toit : le champ quitté s'enregistre. Le clic sur « Enregistrer » le fait déjà.
+  const surSortie = ({ target, relatedTarget, currentTarget }) => {
+    if (!target.matches('input, select') || relatedTarget?.type === 'submit') return
+    quitterChamp([...currentTarget.elements].some((el) => el.validity?.badInput))
   }
 
   if (erreurLecture) {
@@ -146,9 +156,10 @@ export default function SaisiesElectriques({ calepinageId, lectureSeule = false 
               {sansChamp.map(([, texte]) => texte).join(' ')}
             </p>
           ) : null}
+        <AvisRetrouvees visibles={retrouvees} onAbandonner={abandonner} />
         <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule} />
 
-        <form className="flex flex-col gap-4" onSubmit={soumettre} data-testid="acal153-formulaire">
+        <form className="flex flex-col gap-4" onSubmit={soumettre} onBlur={surSortie} data-testid="acal153-formulaire">
           {groupes.map((groupe) => (
             <fieldset key={groupe} className="flex flex-col gap-3">
               <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{groupe}</legend>

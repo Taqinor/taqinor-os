@@ -40,3 +40,20 @@ export function AvisConflit({ conflits, onGarder, onRecharger, lectureSeule }) {
     </div>
   )
 }
+
+/** R105-1 — une saisie faite avant de quitter l'étape, jamais enregistrée, rendue au retour. */
+export function AvisRetrouvees({ visibles, onAbandonner }) {
+  if (!visibles) return null
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-2 rounded border border-border p-3 text-sm"
+      data-testid="acal153-retrouvees"
+    >
+      <p>Ce que vous aviez saisi ici n’est pas enregistré. Vérifiez, puis enregistrez.</p>
+      <Button type="button" size="sm" variant="outline" onClick={onAbandonner} data-testid="acal153-abandonner">
+        Abandonner ma saisie
+      </Button>
+    </div>
+  )
+}

@@ -3,11 +3,13 @@
    Les réponses viennent de l'exemple COMMITTÉ `calepinage_entree_electrique.json` ; seule la
    façade `calepinageApi` est mockée, le composant ne l'est pas. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { createMemoryRouter, Link, MemoryRouter, RouterProvider } from 'react-router-dom'
+import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
+vi.mock('../../../lib/toast', async (importOriginal) => ({ ...(await importOriginal()), toastError: vi.fn() }))
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
     calepinages: { entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn(), evaluerElectrique: vi.fn() },
@@ -15,6 +17,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 }))
 
 import calepinageApi from '../../../api/calepinageApi'
+import { toastError } from '../../../lib/toast'
 import SaisiesElectriques from './SaisiesElectriques'
 import { corpsDeSaisie, corpsModifie, depuisEntree } from './SaisiesElectriques.helpers'
 
@@ -35,6 +38,7 @@ const champ = (cle) => document.getElementById(`acal153-champ-${cle}`)
 
 beforeEach(() => {
   vi.clearAllMocks()
+  sessionStorage.clear()
   // ACAL974 — la proposition est facultative : sans réponse, rien ne s'affiche.
   calepinageApi.calepinages.evaluerElectrique.mockRejectedValue(new Error('indisponible'))
 })
@@ -94,8 +98,8 @@ describe('SaisiesElectriques (ACAL153)', () => {
     await userEvent.type(champ('perte_a_vide_kw-valeur'), '0.8')
     await userEvent.click(screen.getByTestId('acal153-enregistrer'))
 
-    await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalled())
-    const [, corps] = calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[0]
+    await waitFor(() => expect(envois().at(-1)[1].transformateur.perte_a_vide_kw).toBeTruthy())
+    const [, corps] = envois().at(-1)
     expect(corps.transformateur).toMatchObject({ declare: true, perte_a_vide_kw: { valeur: 0.8, source: null } })
     expect(await screen.findByTestId('acal153-erreur-perte_a_vide_kw')).toHaveTextContent(message)
     expect(screen.queryByTestId('acal153-bandeau')).toBeNull()
@@ -120,21 +124,18 @@ describe('SaisiesElectriques (ACAL153)', () => {
   })
 
   it('champ vidé = null, jamais 0', async () => {
-    servir(ENTREE)
-    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+    const { etat } = serveur(ENTREE)
 
-    rendre()
-    await screen.findByTestId('acal153-formulaire')
+    await ouvrir()
     await userEvent.clear(champ('dc_m'))
     await userEvent.clear(champ('descente_m'))
     await userEvent.click(screen.getByTestId('acal153-enregistrer'))
 
-    await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalled())
-    const [, corps] = calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[0]
-    expect(corps.dc_m).toBeNull()
-    expect(corps.cheminement.descente_m).toBeNull()
+    // Chaque champ part à son départ (R105-1) : c'est l'entrée enregistrée qui fait foi.
+    await waitFor(() => expect(etat.entree.cheminement.descente_m).toBeNull())
+    expect(etat.entree.dc_m).toBeNull()
     // Les autres clés du cheminement sont conservées telles quelles.
-    expect(corps.cheminement.coffret_vers_onduleur_m).toBe(6)
+    expect(etat.entree.cheminement.coffret_vers_onduleur_m).toBe(6)
   })
 
   it('ACAL974 : la proposition du TMY s’affiche « à confirmer », le bouton remplit sans enregistrer', async () => {
@@ -313,5 +314,113 @@ describe('R105-7 : deux onglets sur « Saisies électriques »', () => {
     const saisie = depuisEntree(ENTREE)
     expect(corpsModifie(saisie, ENTREE)).toEqual({})
     expect(corpsModifie({ ...saisie, dc_m: '', ac_m: String(ENTREE.ac_m) }, ENTREE)).toEqual({ dc_m: null })
+  })
+})
+
+/* R105-1 — un champ tapé n'est plus perdu sans le dire. Comme à l'étape Toit, il s'enregistre au départ du champ ; ce qui
+   ne peut pas l'être (refusé, incomplet) reste gardé dans l'onglet et l'écran prévient avant de quitter. */
+const quitterLaPage = () => fireEvent(window, new Event('beforeunload', { cancelable: true })) === false
+const brouillons = () => Object.keys(sessionStorage).filter((cle) => cle.includes('saisies_electriques'))
+
+describe('R105-1 : un champ tapé n’est jamais perdu en silence', () => {
+  it('le champ s’enregistre quand on le quitte, sans toucher au bouton', async () => {
+    const { etat } = serveur(ENTREE)
+    await ouvrir()
+    await remplacer('dc_m', '33')
+    expect(quitterLaPage()).toBe(true)
+    await userEvent.tab()
+
+    await waitFor(() => expect(etat.entree.dc_m).toBe(33))
+    expect(envois()).toHaveLength(1)
+    expect(await screen.findByText('Saisies enregistrées.')).toBeInTheDocument()
+    expect(quitterLaPage()).toBe(false)
+    expect(brouillons()).toEqual([])
+  })
+
+  it('une température seule attend l’autre : rien n’est refusé en cours de frappe, l’écran dit ce qui manque', async () => {
+    const { etat } = serveur(VIDE.entree)
+    await ouvrir()
+    await userEvent.type(champ('temperature_min_c'), '-3')
+    await userEvent.tab()
+    expect(await screen.findByTestId('acal153-etat')).toHaveTextContent('Pas encore enregistré : saisissez les deux températures.')
+    expect(envois()).toHaveLength(0)
+
+    await userEvent.type(champ('temperature_max_c'), '65')
+    await userEvent.tab()
+    await waitFor(() => expect(etat.entree).toMatchObject({ temperature_min_c: -3, temperature_max_c: 65 }))
+  })
+
+  it('un transformateur sans source attend sa source, les autres champs partent', async () => {
+    const { etat } = serveur(VIDE.entree)
+    await ouvrir()
+    await userEvent.type(champ('perte_a_vide_kw-valeur'), '0.8')
+    await userEvent.tab()
+    expect(await screen.findByTestId('acal153-etat')).toHaveTextContent('Pas encore enregistré : donnez la valeur et la source de chaque grandeur du transformateur.')
+    await userEvent.type(champ('dc_m'), '25')
+    await userEvent.tab()
+    await waitFor(() => expect(etat.entree.dc_m).toBe(25))
+    expect(envois().every(([, corps]) => !('transformateur' in corps))).toBe(true)
+    expect(champ('perte_a_vide_kw-valeur')).toHaveValue(0.8)
+    expect(quitterLaPage()).toBe(true)
+  })
+
+  it('changement d’étape avec un champ refusé : l’erreur est dite, la saisie est rendue au retour, « Abandonner » la retire', async () => {
+    const { etat } = serveur(ENTREE)
+    const vue = await ouvrir()
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue(
+      { response: { status: 400, data: { regime: 'Régime de neutre « XX » inconnu.' } } })
+    await remplacer('regime', 'XX')
+    fireEvent.blur(champ('regime'))
+    vue.unmount()
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringContaining('Régime de neutre « XX » inconnu.')))
+
+    await ouvrir()
+    expect(champ('regime')).toHaveValue('XX')
+    expect(screen.getByTestId('acal153-retrouvees')).toHaveTextContent('n’est pas enregistré')
+    await cliquer('acal153-abandonner')
+    expect(champ('regime')).toHaveValue(etat.entree.regime)
+    expect(screen.queryByTestId('acal153-retrouvees')).toBeNull()
+    expect(brouillons()).toEqual([])
+  })
+
+  it('une saisie retrouvée dont le champ a changé ailleurs demande un choix, elle ne remplace rien', async () => {
+    const { etat, ecrireAilleurs } = serveur(ENTREE)
+    const vue = await ouvrir()
+    await remplacer('dc_m', '33')
+    vue.unmount() // le démontage seul : aucun départ de champ
+    ecrireAilleurs({ dc_m: 40 })
+    await ouvrir()
+    expect(await screen.findByTestId('acal153-conflit')).toHaveTextContent('Longueur de liaison DC (m) : 40 enregistré, 33 saisi ici')
+    expect(etat.entree.dc_m).toBe(40)
+  })
+
+  it('aller sur une autre page avec une saisie refusée pose la question', async () => {
+    serveur(ENTREE)
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue(
+      { response: { status: 400, data: { regime: 'Régime de neutre « XX » inconnu.' } } })
+    const routeur = createMemoryRouter([
+      { path: '/etude', element: <><Link to="/fiche">Fiche</Link><SaisiesElectriques calepinageId={5} /></> },
+      { path: '/fiche', element: <p>la fiche</p> },
+    ], { initialEntries: ['/etude'] })
+    render(<ConfirmProvider><RouterProvider router={routeur} /></ConfirmProvider>)
+    await screen.findByTestId('acal153-formulaire')
+    await remplacer('regime', 'XX')
+    await userEvent.tab()
+    await screen.findByTestId('acal153-erreur-regime')
+    await userEvent.click(screen.getByText('Fiche'))
+
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Des saisies électriques ne sont pas enregistrées')
+    expect(screen.queryByText('la fiche')).toBeNull()
+  })
+
+  it('lecture seule : quitter un champ n’écrit rien', async () => {
+    serveur(ENTREE)
+    render(<MemoryRouter><SaisiesElectriques calepinageId={5} lectureSeule /></MemoryRouter>)
+    await screen.findByTestId('acal153-formulaire')
+    fireEvent.change(champ('dc_m'), { target: { value: '33' } })
+    fireEvent.blur(champ('dc_m'))
+    await waitFor(() => expect(champ('dc_m')).toHaveValue(33))
+    expect(envois()).toHaveLength(0)
+    expect(brouillons()).toEqual([])
   })
 })

@@ -1,15 +1,24 @@
 /* R105-7 — l'état des « Saisies électriques » : l'entrée LUE (le repère), son jeton de version (`empreinte`) et la saisie de
    l'écran. Une écriture n'envoie que les clés changées, avec le jeton lu. Refusée parce que les réglages ont changé
    ailleurs (409 `document_modifie`), elle relit et rapproche : des champs différents se rejoignent sans rien demander ; un
-   même champ changé des deux côtés ouvre un conflit que seul l'utilisateur tranche. */
+   même champ changé des deux côtés ouvre un conflit que seul l'utilisateur tranche.
+   R105-1 — un champ s'enregistre quand on le quitte (comme à l'étape Toit). Ce qui n'est pas enregistré est gardé dans
+   l'onglet et rendu au retour ; quitter la page avec une saisie en attente pose la question. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
+import { useNavigationGuard } from '../../../hooks/useNavigationGuard'
+import { toastError } from '../../../lib/toast'
+import { useDirtyGuard } from '../../../ui/useDirtyGuard'
 import { lireConflit } from '../conflitEcriture'
+import { garderBrouillonSaisies, lireBrouillonSaisies } from './brouillonSaisies'
 import { refusParChamp } from './entreeElectrique'
-import { corpsModifie, depuisEntree, rapprocher } from './SaisiesElectriques.helpers'
+import { corpsAuDepart, corpsModifie, depuisEntree, rapprocher } from './SaisiesElectriques.helpers'
 
 const NON_ACCEPTEE = 'Saisies non enregistrées : le serveur n’a pas accepté la saisie.'
 const RELECTURE_EN_PANNE = 'Saisies non enregistrées : ces réglages ont été modifiés ailleurs et n’ont pas pu être relus. Réessayez.'
+const MODIFIEES_AILLEURS = 'Saisies non enregistrées : ces réglages ont été modifiés ailleurs.'
+const ILLISIBLE = 'Pas encore enregistré : un nombre n’est pas lisible, corrigez-le.'
+const QUITTER = 'Des saisies électriques ne sont pas enregistrées. Restez sur la page pour les enregistrer.'
 /** Relectures sans conflit tentées de suite (d'autres cartes écrivent la même entrée) avant de rendre la main. */
 const ESSAIS = 3
 
@@ -26,20 +35,30 @@ const configEcriture = (empreinte) => ({
   ...(empreinte ? { headers: { 'If-Match': `"${empreinte}"` } } : {}),
 })
 
-export function useSaisiesElectriques(id) {
+const resteAEnvoyer = ({ entree, saisie, conflit }) => (
+  Boolean(saisie) && (Boolean(conflit) || Object.keys(corpsModifie(saisie, entree)).length > 0))
+
+export function useSaisiesElectriques(id, { lectureSeule = false } = {}) {
   // Le `ref` porte l'état COURANT pour une écriture en cours (on tape pendant qu'elle part) ; l'état React l'affiche.
   const courant = useRef(VIDE)
   const [etat, setEtat] = useState(VIDE)
   const enCours = useRef(false)
+  const aRefaire = useRef(null) // un départ de champ pendant une écriture : rejoué à sa fin
+  const corpsRefuse = useRef('') // un même corps refusé n'est pas renvoyé à chaque départ de champ
+  const monte = useRef(false)
+  const enLecture = useRef(lectureSeule)
   const [enregistrement, setEnregistrement] = useState(false)
   const [erreurLecture, setErreurLecture] = useState(null)
   const [erreurs, setErreurs] = useState({})
   const [message, setMessage] = useState('')
+  const [retrouvees, setRetrouvees] = useState(false)
 
   const poser = useCallback((partie) => {
     courant.current = { ...courant.current, ...partie }
+    const { entree, saisie } = courant.current
+    if (!enLecture.current) garderBrouillonSaisies(id, resteAEnvoyer(courant.current) ? { entree, saisie } : null)
     setEtat(courant.current)
-  }, [])
+  }, [id])
   const changer = (fn) => { setMessage(''); poser({ saisie: fn(courant.current.saisie) }) }
 
   /** L'état relu, posé sous la saisie ; `false` quand un même champ a changé des deux côtés (rien n'est alors remplacé). */
@@ -53,28 +72,46 @@ export function useSaisiesElectriques(id) {
     return true
   }, [poser])
 
+  useEffect(() => { enLecture.current = lectureSeule }, [lectureSeule])
+
   useEffect(() => {
-    let monte = true
+    monte.current = true
+    let actif = true
     lireServeur(id)
       .then((lu) => {
-        if (!monte) return
-        poser({ ...lu, saisie: depuisEntree(lu.entree), conflit: null })
+        if (!actif) return
+        const garde = enLecture.current ? null : lireBrouillonSaisies(id)
+        if (garde) {
+          poser(garde)
+          accueillir(garde.entree, lu)
+          setRetrouvees(true)
+        } else poser({ ...lu, saisie: depuisEntree(lu.entree), conflit: null })
         setErreurLecture(null)
       })
-      .catch(() => { if (monte) setErreurLecture('Saisies électriques indisponibles.') })
-    return () => { monte = false }
-  }, [id, poser])
+      .catch(() => { if (actif) setErreurLecture('Saisies électriques indisponibles.') })
+    return () => { actif = false; monte.current = false }
+  }, [id, poser, accueillir])
 
   /** Une écriture, rejouée sur l'état relu tant que rien n'est à trancher. Rend le message à montrer. */
-  const ecrire = async () => {
+  const ecrire = async (partiel) => {
     for (let essai = 1; ; essai += 1) {
       const { entree, empreinte, saisie } = courant.current
-      const corps = corpsModifie(saisie, entree)
-      if (Object.keys(corps).length === 0) return essai === 1 ? 'Aucune saisie à enregistrer.' : ''
+      const { corps, attente } = partiel ? corpsAuDepart(saisie, entree) : { corps: corpsModifie(saisie, entree), attente: '' }
+      if (Object.keys(corps).length === 0) {
+        if (!attente) setErreurs({}) // revenu à la valeur enregistrée : plus rien n'est refusé
+        corpsRefuse.current = ''
+        return partiel || essai > 1 ? attente : 'Aucune saisie à enregistrer.'
+      }
+      if (partiel && corpsRefuse.current === JSON.stringify(corps)) return attente
+      setErreurs({})
+      setEnregistrement(true) // seulement quand quelque chose part : la garde de sortie se lève pendant ce temps
       try {
         await calepinageApi.calepinages.enregistrerEntreeElectrique(id, corps, configEcriture(empreinte))
       } catch (err) {
-        if (!lireConflit(err)?.documentModifie || essai === ESSAIS) throw err
+        if (!lireConflit(err)?.documentModifie || essai === ESSAIS) {
+          corpsRefuse.current = err?.response ? JSON.stringify(corps) : ''
+          throw err
+        }
         const lu = await lireServeur(id).catch(() => null)
         if (!lu) throw Object.assign(new Error('relecture'), { phrase: RELECTURE_EN_PANNE })
         if (!accueillir(entree, lu)) return ''
@@ -86,28 +123,52 @@ export function useSaisiesElectriques(id) {
       const lu = await lireServeur(id).catch(() => null)
       if (lu) accueillir(base, lu)
       else poser({ entree: base })
-      return 'Saisies enregistrées.'
+      setRetrouvees(false)
+      return ['Saisies enregistrées.', attente].filter(Boolean).join(' ')
     }
   }
 
-  const enregistrer = async () => {
-    if (enCours.current || courant.current.conflit) return
+  /** L'écran n'est plus là pour montrer le refus (étape quittée) : il est dit en notification. */
+  const direSiParti = (texte) => {
+    if (!monte.current) toastError(`${texte} Rouvrez « Saisies électriques » pour les retrouver.`)
+  }
+
+  /** `partiel` : au départ d'un champ ; sinon le bouton, qui envoie tout. */
+  const enregistrer = async ({ partiel = false } = {}) => {
+    if (courant.current.conflit) return
+    if (enCours.current) {
+      aRefaire.current = { partiel: partiel && aRefaire.current?.partiel !== false }
+      return
+    }
     enCours.current = true
-    setEnregistrement(true)
-    setErreurs({})
-    setMessage('')
+    if (!partiel) setMessage('')
     try {
-      setMessage(await ecrire())
+      const texte = await ecrire(partiel)
+      // Un départ de champ sans rien à écrire laisse « Saisies enregistrées. » en place.
+      setMessage((avant) => texte || (avant === ILLISIBLE ? '' : avant))
+      if (courant.current.conflit) direSiParti(MODIFIEES_AILLEURS)
     } catch (err) {
       const conflit = lireConflit(err)?.documentModifie
       const parChamp = err?.phrase || conflit ? {} : refusParChamp(err?.response?.data)
-      setErreurs(Object.keys(parChamp).length
+      const refus = Object.keys(parChamp).length
         ? parChamp
-        : { saisies: err?.phrase ?? (conflit ? RELECTURE_EN_PANNE : NON_ACCEPTEE) })
+        : { saisies: err?.phrase ?? (conflit ? RELECTURE_EN_PANNE : NON_ACCEPTEE) }
+      setErreurs(refus)
+      direSiParti(refus.saisies ?? `Saisies non enregistrées : ${Object.values(refus).join(' ')}`)
     } finally {
       enCours.current = false
       setEnregistrement(false)
     }
+    const suite = aRefaire.current
+    aRefaire.current = null
+    if (suite) await enregistrer(suite)
+  }
+
+  /** Au départ d'un champ. Un nombre que le navigateur ne sait pas lire vaut « vide » pour l'écran : ne jamais l'envoyer. */
+  const quitterChamp = (illisible) => {
+    if (lectureSeule) return
+    if (illisible) setMessage(ILLISIBLE)
+    else enregistrer({ partiel: true })
   }
 
   /** « Garder ma saisie » : elle repart de l'état relu ; changé encore ailleurs entre-temps, il sera redemandé. */
@@ -124,9 +185,22 @@ export function useSaisiesElectriques(id) {
     poser({ ...conflit, saisie: depuisEntree(conflit.entree), conflit: null })
   }
 
+  /** « Abandonner ma saisie » : retour aux valeurs enregistrées, rien n'est écrit. */
+  const abandonner = () => {
+    setErreurs({})
+    setMessage('')
+    setRetrouvees(false)
+    poser({ saisie: depuisEntree(courant.current.entree) })
+  }
+
   const { entree, saisie, conflit } = etat
+  const enAttente = !lectureSeule && resteAEnvoyer(etat)
+  useDirtyGuard(enAttente, QUITTER)
+  // Une écriture partie au départ du champ va au bout même si l'écran est quitté : pas de question pour elle.
+  useNavigationGuard(enAttente && !enregistrement, QUITTER)
   return {
-    entree, saisie, erreurs, erreurLecture, enregistrement, message, changer, enregistrer, garder, recharger,
+    entree, saisie, erreurs, erreurLecture, enregistrement, message, changer, enregistrer, quitterChamp, garder,
+    recharger, abandonner, retrouvees: retrouvees && enAttente && !conflit,
     conflits: conflit ? rapprocher(entree, saisie, conflit.entree).conflits : null,
   }
 }

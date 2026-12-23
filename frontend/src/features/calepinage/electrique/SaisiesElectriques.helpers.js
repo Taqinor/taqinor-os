@@ -146,6 +146,28 @@ export function corpsModifie(saisie, entree) {
     .filter(([cle, valeur]) => JSON.stringify(valeur) !== JSON.stringify(lu[cle])))
 }
 
+/**
+ * R105-1 — ce qui peut partir au DÉPART d'un champ : le corps modifié sans les saisies à moitié faites, que le serveur
+ * refuserait en pleine frappe (une température sans l'autre, une grandeur du transformateur sans sa source). `attente` dit
+ * ce qui manque. Le bouton « Enregistrer », lui, envoie tout : le serveur juge.
+ */
+export function corpsAuDepart(saisie, entree) {
+  const corps = corpsModifie(saisie, entree)
+  const attente = []
+  const [min, max] = ['temperature_min_c', 'temperature_max_c']
+  if ((min in corps || max in corps) && (nombreOuNull(saisie[min]) === null) !== (nombreOuNull(saisie[max]) === null)) {
+    delete corps[min]
+    delete corps[max]
+    attente.push('saisissez les deux températures')
+  }
+  const partielle = (g) => Boolean(g) && (g.valeur === null || g.source === null)
+  if (corps.transformateur && GRANDEURS.some(({ cle }) => partielle(corps.transformateur[cle]))) {
+    delete corps.transformateur
+    attente.push('donnez la valeur et la source de chaque grandeur du transformateur')
+  }
+  return { corps, attente: attente.length ? `Pas encore enregistré : ${attente.join(' ; ')}.` : '' }
+}
+
 const avecUnite = ({ libelle, unite }) => (unite ? `${libelle} (${unite})` : libelle)
 
 /** Le libellé de chaque valeur du formulaire, par son chemin dans la saisie. */
