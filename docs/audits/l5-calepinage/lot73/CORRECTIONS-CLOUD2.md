@@ -427,7 +427,7 @@ Trois fusions sans conflit. `check_forme_code` OK, `check_test_placement` OK, `c
 | Batterie classée par son rôle + tests « accepté inchangé » | `lot69/cloud2-batterie-par-role` | `cloud2-choix-article-restes` | — | en cours (opus) |
 | Légende des plans d'une grande toiture + réparation du garde de taille | `lot69/cloud2-plan-grand` | `cloud2-grande-toiture-serveur` | `5350624aba0` puis suite | câblage FAIT ; pose et garde EN COURS |
 | Textes servis en clair | `lot69/cloud2-textes-serveur` | base | `c565ea9d1a0` | FINI |
-| Bandeau « Position approximative », reste ACAL2166 | `lot69/cloud2-bandeau-position` | base | — | en cours |
+| Bandeau « Position approximative », reste ACAL2166 | `lot69/cloud2-bandeau-position` | base | `d062457a12a` | FINI, 1 décision |
 
 ### Textes servis en clair (`lot69/cloud2-textes-serveur`, tête `c565ea9d1a0`, quatre commits)
 - `f015489f1de` lestage : la mention « à saisir » dit « Surface d'un module posé » et « Masse résistante (module +
@@ -472,6 +472,23 @@ Les autres branches non fusionnées (`-ecran`, `-outil`, `choix-article-restes`,
   A3 de pose sans numéros, chaînes distinguables seulement par des couleurs qui se répètent ; câblage à 2 000 : flèches en fouillis.
 - Pas vérifié : vrai calepinage (montages synthétiques), toiture à plusieurs pans, chevauchement légende / flèche nord en A4
   entre 23 et 29 chaînes, CI.
+
+### Bandeau de position et reste d'ACAL2166 (`lot69/cloud2-bandeau-position`, tête `d062457a12a`, trois commits)
+- `b2d4e7a9206` bandeau « Position approximative » : CAUSE RELUE par la lane — quand le toit est tracé mais que le site
+  n'est pas placé, le calcul se fait réellement au point de repli ; le bandeau RESTE donc, mais sa phrase ne dit plus
+  « avant de le tracer » et dit « pas sur le toit tracé ». Texte d'avant tracé inchangé. Rouge 1 échec / 65 → 164 verts
+  (`useAtelierBoot` + `ToitureDesign.calepinage`), `ToitureDesignCibleAvec` 10/10. `ToitureDesign.jsx` non modifié
+  (vérifié par moi dans le diff).
+- `0acc23a8c81` + `d062457a12a` reste d'ACAL2166 : en Expert, étape Toit, largeur ≥ 1 024 et hauteur ≤ 740 px, la carte
+  garde 160 px de haut et le centre défile. MESURÉ dans Chromium (API simulée) : à 1100×650, avant carte de 68 px et
+  « Annuler » posé sur la consigne ; après carte de 160 px, écart de 36 px. 1100×701 et 1100×741 sans recouvrement ;
+  1100×800 et 1440×900 identiques avant / après ; 768×1024 sans recouvrement après (non mesuré avant).
+  `BandeauxCoque` 98 verts, `themeAtelier` 125/125, eslint propre.
+- NON MODIFIÉ, DÉCISION À PRENDRE : « Calcul prêt. Comparez les configurations… » — `roof-tool-pro11.ts:2391` l'écrit à
+  chaque recalcul dans `#rp9-status`, et la pastille de statut est rendue à TOUTES les étapes jusqu'au message suivant.
+  Soit la masquer hors Toit / Panneaux (en choisissant le sort des messages d'erreur), soit la garder.
+- Gardes `check_forme_code` (rejoué par moi) et `check_test_placement` OK ; aucun `data-testid` neuf ; aucune ligne de test retirée.
+- Pas vérifié : CI ; navigateur avec un toit hydraté ou un long message de statut.
 
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
