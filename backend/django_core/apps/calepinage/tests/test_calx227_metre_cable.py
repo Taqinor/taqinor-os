@@ -277,6 +277,21 @@ class NomenclatureLitLeMetreTest(unittest.TestCase):
         (ligne,) = terre(30.0, 0.0, sans_quantite=False)
         self.assertAlmostEqual(ligne.quantite, 18.0, places=1)
 
+    def test_un_metre_partiel_dit_les_troncons_a_mesurer(self):
+        # Un tronçon sans longueur n'a pas de section : il compte par CÔTÉ.
+        metre = metre_de_cable([
+            _troncon('ch1', COTE_DC, 18.4, 6.0),
+            _troncon('ch2', COTE_DC, None, None),
+            _troncon('ch3', COTE_DC, None, None),
+            _troncon('ac1', COTE_AC, 10.0, 10.0, conducteurs=3),
+        ])
+        dc, ac = metre
+        self.assertEqual(dc['troncons_non_mesures'], 2)
+        self.assertNotIn('troncons_non_mesures', ac)
+        lignes = self._lignes_de_cablage(metre)
+        self.assertIn('2 tronçon(s) à mesurer à la visite', lignes[0].spec)
+        self.assertNotIn('à mesurer', lignes[1].spec)
+
     def test_un_couple_sans_conducteurs_homogenes_publie_le_cheminement(self):
         metre = metre_de_cable([
             _troncon('ch1', COTE_AC, 10.0, 10.0, conducteurs=3),

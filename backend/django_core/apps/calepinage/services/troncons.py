@@ -739,6 +739,17 @@ def _metre_par_section(troncons):
 ORDRE_DES_COTES = (COTE_DC, COTE_AC, COTE_TERRE)
 
 
+def _troncons_sans_longueur_par_cote(troncons):
+    """``{côté: nombre de tronçons sans longueur}``."""
+    nombres = {}
+    for troncon in troncons or ():
+        if (isinstance(troncon, dict)
+                and _nombre(troncon.get('longueur_m')) is None):
+            cote = troncon.get('cote')
+            nombres[cote] = nombres.get(cote, 0) + 1
+    return nombres
+
+
 def metre_de_cable(troncons):
     """CALX227 — ``[{section_mm2, cote, longueur_m, nb_conducteurs,
     repere_des_troncons}]``.
@@ -754,8 +765,13 @@ def metre_de_cable(troncons):
     section) : un nombre unique serait faux pour l'un des deux, et aucune
     moyenne n'a de sens sur un conducteur.
 
+    ``troncons_non_mesures`` — présente seulement quand des tronçons de ce
+    CÔTÉ n'ont pas de longueur (donc pas de section) : la somme de la ligne
+    est alors partielle.
+
     Fonction PURE : elle ne lit que la liste de tronçons qu'on lui passe.
     """
+    non_mesures = _troncons_sans_longueur_par_cote(troncons)
     lignes = {}
     for troncon in troncons or ():
         if not isinstance(troncon, dict):
@@ -788,6 +804,8 @@ def metre_de_cable(troncons):
     for clef in sorted(lignes, key=_rang):
         ligne = lignes[clef]
         ligne['longueur_m'] = round(ligne['longueur_m'], 2)
+        if non_mesures.get(ligne['cote']):
+            ligne['troncons_non_mesures'] = non_mesures[ligne['cote']]
         publiees.append(ligne)
     return publiees
 

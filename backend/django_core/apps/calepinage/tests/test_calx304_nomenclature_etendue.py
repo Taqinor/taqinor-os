@@ -147,6 +147,18 @@ class TableNomenclatureEtendueTest(unittest.TestCase):
         self.assertEqual([ligne[1] for ligne in lignes[-2:]],
                          ['à mesurer à la visite'] * 2)
 
+    def test_metre_partiel_s_imprime_comme_partiel_jamais_comme_total(self):
+        resultat = dict(RESULTAT_BASE, nomenclature=[{
+            'categorie': 'Câblage DC', 'designation': 'Câble solaire DC 6 mm²',
+            'quantite': 36.8, 'unite': 'm',
+            'spec': 'tronçon(s) ch1 ; 18,40 m de cheminement × 2 '
+                    'conducteur(s) ; 1 tronçon(s) à mesurer à la visite',
+            'produit_id': None, 'reference': None}])
+        _entetes, lignes = table_nomenclature(resultat)
+        attendu = '36,8 m mesurés, 1 tronçon(s) à mesurer à la visite'
+        self.assertEqual(lignes[-1][1], attendu)
+        self.assertIn(attendu, html_de_section(contexte(resultat)))
+
     def test_puissance_du_module_sans_decimale_inutile(self):
         # Lot 69 D3 : « 710 Wc », jamais « 710.0 Wc ».
         resultat = dict(RESULTAT_BASE, pose={

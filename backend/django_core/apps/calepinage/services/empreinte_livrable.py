@@ -77,7 +77,7 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: interne.
 #: 4 (23/12/2026) : un métré de terre sans longueur connue s'imprime « à
 #: mesurer à la visite », plus « 0 m » ; de même la terre forfaitaire quand
-#: une longueur manque.
+#: une longueur manque, et un métré partiel dit les tronçons à mesurer.
 VERSION_RENDU = 4
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
@@ -86,7 +86,7 @@ VERSION_RENDU = 4
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
-    4: '07959d78e2982864bf4b5b6855a1f6d733cc5cbae07b5434257927dc8315217f',
+    4: 'e7cd983a2cbdf37e755c13e6f448b3f007e8def5d3195348e2c3ee651975584d',
     3: '8751d1823967f4d3f75cccbffdaa0f00d1351c9abcc0d224aea2c11e646290ee',
 }
 

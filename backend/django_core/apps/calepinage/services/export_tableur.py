@@ -35,6 +35,8 @@ filtre est silencieuse ; un refus ne l'est pas.
 """
 from __future__ import annotations
 
+import re
+
 from .libelle_materiel import libelle_onduleur_imprime
 from .garde_montants import MOTS_D_ARGENT, mots_d_argent
 from .rangees import rangees_du_pan
@@ -215,8 +217,12 @@ def _lignes_bordereau_electrique(resultat):
     ``resultat['nomenclature']`` ne publie d'ailleurs déjà QUE des lignes
     dont la quantité est connue (CALX247 — sans règle de bordereau saisie,
     les lignes de structure sont absentes, pas nulles)."""
-    from core.electrique.nomenclature import SPEC_LONGUEUR_NON_CALCULEE
+    from core.electrique.nomenclature import (
+        MENTION_TRONCONS_A_MESURER, SPEC_LONGUEUR_NON_CALCULEE,
+    )
+    from core.electrique.types import fr
 
+    partiel = re.compile(r'\d+ ' + re.escape(MENTION_TRONCONS_A_MESURER) + '$')
     lignes = []
     for entree in (resultat or {}).get('nomenclature') or ():
         if not isinstance(entree, dict):
@@ -228,6 +234,12 @@ def _lignes_bordereau_electrique(resultat):
                 or SPEC_LONGUEUR_NON_CALCULEE in str(entree.get('spec') or '')):
             # Lot 69 D4 : une longueur inconnue ne s'imprime jamais « 0,0 m ».
             quantite = A_MESURER_A_LA_VISITE
+        elif entree.get('unite') == 'm' and quantite:
+            mention = partiel.search(str(entree.get('spec') or ''))
+            if mention:
+                # Un métré partiel ne s'imprime jamais comme un total.
+                quantite = '%s m mesurés, %s' % (fr(quantite, 1),
+                                                 mention.group(0))
         if quantite is None:
             continue
         lignes.append([_designation_bordereau(entree), quantite,

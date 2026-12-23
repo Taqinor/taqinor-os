@@ -26,11 +26,14 @@ __all__ = [
     "CATEGORIE_PAR_REPERE", "MOTIF_STRUCTURE_NON_SOURCEE",
     "CATEGORIE_PAR_COTE", "REPERE_PAR_COTE", "LIBELLE_PAR_COTE",
     "ResultatNomenclature", "nomenclature", "nomenclature_dict",
-    "SPEC_LONGUEUR_NON_CALCULEE",
+    "SPEC_LONGUEUR_NON_CALCULEE", "MENTION_TRONCONS_A_MESURER",
 ]
 
 #: Ce que dit la spécification d'un câble dont aucune longueur n'est connue.
 SPEC_LONGUEUR_NON_CALCULEE = "longueur non calculée"
+
+#: Ce que dit la spécification d'un métré PARTIEL, précédé du nombre.
+MENTION_TRONCONS_A_MESURER = "tronçon(s) à mesurer à la visite"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # CALX246 — RATTACHER CHAQUE LIGNE À UNE RÉFÉRENCE DU CATALOGUE
@@ -267,6 +270,11 @@ def _ligne_de_metre(ajouter, ligne, cables, sans_quantite=False):
         spec = ("%s ; longueur de cheminement — nombre de conducteurs non "
                 "homogène sur ce couple, quantité à multiplier à la "
                 "commande" % detail)
+    non_mesures = ligne.get("troncons_non_mesures")
+    if non_mesures and quantite is not None \
+            and (ligne.get("longueur_m") or 0) > 0:
+        # La somme ne porte que les tronçons mesurés : elle le dit.
+        spec = "%s ; %d %s" % (spec, non_mesures, MENTION_TRONCONS_A_MESURER)
     ajouter(_par_cote(CATEGORIE_PAR_COTE, cote, "Câblage"),
             "%s %s mm²" % (_designation_de_cote(cables, cote),
                            fr(section, 1)),
