@@ -84,7 +84,8 @@ CSS_SECTION = (
     # prend le reste ; un en-tête kWh passe à la ligne entre deux mots.
     '.pertes-cascade{table-layout:fixed;}'
     '.pertes-cascade th:nth-child(1){width:6%;}'
-    '.pertes-cascade th:nth-child(2){width:20%;}'
+    # 36 mm : un cinquième des 182 mm utiles de la page A4.
+    '.pertes-cascade th:nth-child(2){width:36mm;}'
     '.pertes-cascade th:nth-child(3){width:8%;}'
     '.pertes-cascade th.kwh{width:12%;white-space:normal;}'
     '.pertes-cascade .kwh .detail{white-space:normal;}'
