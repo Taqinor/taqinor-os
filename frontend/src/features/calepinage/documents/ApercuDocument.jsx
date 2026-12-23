@@ -34,7 +34,7 @@ function PremierePage({ html, titre }) {
   )
 }
 
-export default function ApercuDocument({ carte, enCours, onApercu, onTelecharger, chargerHtml, chargerPdf = null, note = null }) {
+export default function ApercuDocument({ carte, enCours, apercuEnVol = false, onApercu, onTelecharger, chargerHtml, chargerPdf = null, note = null }) {
   const [lu, setLu] = useState({ cle: null, html: null })
   const [page, setPage] = useState({ cle: null, image: null })
   const pdfReel = carte.apercu === 'pdf' && carte.disponible && typeof chargerPdf === 'function'
@@ -79,6 +79,8 @@ export default function ApercuDocument({ carte, enCours, onApercu, onTelecharger
             <span className="cdoc-apercu-sous" data-testid="cal-docs-colonne-legende">
               {html || image ? 'Aperçu de la première page' : 'Modèle de page de ce document'}
             </span>
+            {/* P101-15 — un Aperçu prend des secondes : l'attente se dit. */}
+            {apercuEnVol ? <span className="cdoc-apercu-sous" role="status">Préparation de l’aperçu, patientez…</span> : null}
             {/* le motif SERVI en entier (la carte le coupe à une ligne) */}
             {!carte.disponible && carte.motif
               ? <span className="cdoc-apercu-motif" data-testid="cal-docs-colonne-motif">{carte.motif}</span> : null}
