@@ -8,7 +8,7 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 | Tâche | Branche | SHA de tête | État |
 |---|---|---|---|
 | T1 rapport PDF lent | `lot69/cloud2-rapport-rapide` | `022394f4` | FAIT ; un test voisin rouge à départager sur Postgres (voir section) |
-| T2 ville inconnue | `lot69/cloud2-ville-inconnue` | — | en cours |
+| T2 ville inconnue | `lot69/cloud2-ville-inconnue` | `b675ce85` | FAIT ; DES CHIFFRES CHANGENT pour les nouveaux devis (voir section) ; pas encore rejoué sur base migrée |
 | T3 câbles, date de coupure | `lot69/cloud2-cables-niveau` | `605b06d4` | FAIT ; 3 modules à base non encore exécutés ; DATE de coupure à confirmer (voir section) |
 | T4 chaleur, statuts refusé / expiré / remplacé | `lot69/cloud2-chaleur-statuts` | `73116640` | FAIT ; pas encore rejoué sur base migrée (voir section) |
 | T5 tri des 56 lignes `[ ]` | — | — | fait (lecture du code seulement, section T5 ci-dessous) |
@@ -36,6 +36,25 @@ toutes deux toucher `apps/calepinage/services/simulation.py` (lignes différente
 - À DÉPARTAGER : `test_acal_empreinte_livrable.py::test_insensible_aux_champs_volatils` est rouge dans le run de l'agent, et il dit qu'il l'est aussi avec les deux fichiers de la base ; mais ce run tournait sur une base SANS migrations (base Postgres de la session pas prête). Rejeu sur la base migrée : résultat ajouté plus bas quand il sera fait.
 - Gardes : `lint-imports`, `check_test_placement`, `py_compile` OK ; `check_forme_code` et `check_services_appeles` : seuls les deux constats de la base.
 - Hors périmètre, vu : dans le diagramme de cascade (`services/diagramme_pertes.py`), un libellé long est tronqué (« mbrage proche… »), avant comme après.
+
+## T2 — `lot69/cloud2-ville-inconnue` @ `b675ce85fc64ccd4e09b28e56a36acc435a9a4ee` — FAIT (modèle opus)
+
+Chemins relatifs à `backend/django_core/apps/ventes`.
+
+- Appelants établis : `productible_for_city` ← `quote_engine/etude_chiffrage.py:309 _productible_canonique` (appelé par `chiffrer_etude`) et `solar_design.py:2411` (sous `compare_scenarios`, sans appelant de production : laissé). `refus_localisation` ← `conception/moteur.py:218`, `selectors_conception.py:574`, `management/commands/remplir_conceptions.py:151`.
+- Existant : `ancre_de_reference` servait déjà l'étude HORAIRE (alerte `ville_reference` rangée dans `etude_params.journal_auto.alertes`, lue par l'écran conception et l'éditeur). Le productible ANNUEL (devis sans bloc horaire) l'ignorait : c'était lui, le repli muet sur Casablanca.
+- Chemin retenu : l'ancre existante, au point de CALCUL (nouveau `domain/ville_production.py`) : ville, sinon point GPS du lead. Une ville tapée que rien ne situe est REFUSÉE par le moteur de conception (champ `ville` nommé) et à l'envoi (409 `ville_introuvable`, `domain/envoi.py:334`). Le rendu n'a pas été modifié.
+- Écran interne : l'éditeur de devis affiche « Production estimée sur <ville de référence>, ville du lead « <ville> » non reconnue : corrigez la ville de la fiche. » (champ serveur `alerte_ville_production` + `useChargeurEdition.js`). Aucun fichier réservé touché.
+- DEVIS ENVOYÉS — mécanisme : `/proposal` recalcule à chaque rendu et le productible de ville n'était PAS figé ; la correction les aurait donc changés. Protection posée : `domain/regles_calcul.py:290 ville_ancree_ouverte`, sur l'instant RÉEL de mise en service (clé `en-service:ventes.ville_ancree`, modèle de `inclinaison_20`) : un devis sorti du brouillon avant garde son chiffre ; l'ancre GPS est figée à l'envoi (`envoi.py:614`). Preuve : mutant « règle ouverte à tous » → 3 tests rouges.
+- CHIFFRES QUI CHANGENT (brouillons, et devis envoyés APRÈS la mise en service ; ville hors table, SANS bloc horaire, sans pose réelle, sans productible société ni production saisie ; économies et retour suivent). kWh/kWc, au lieu de 1651 : Ouarzazate 1848, Laâyoune 1900, Dakhla 1930, Taroudant 1763, Bouskoura 1687, Skhirat 1676, Oujda ≈ 1668, Ifrane 1660, Meknès 1647, Nador 1576 ; Fès inchangé. Exemple : 5,5 kWc à Ouarzazate, 8 447 → 9 455 kWh/an.
+- Exécuté : rouge sur la base (`test_pdf_ville_figee` + `test_devis_sent` : `Ran 43, FAILED (failures=7, errors=9)`, dont `(1651, 8447) != (1848, 9455)` et `ConflitEtat not raised`), vert `Ran 43, OK`. Front : `DevisGeneratorLeadLectureSeule` `1 failed | 3 passed` puis `4 passed` ; `DevisGenerator*` 315 passed ; `hooks.test.mjs` 15 pass. `lint-imports` 22/0, `check_test_placement`, py_compile, flake8, eslint OK.
+- 30 modules voisins : `Ran 1192, FAILED (failures=3, errors=4)` — les 7 mêmes échouent À L'IDENTIQUE sans la correction (`test_calx390` a16 et a19, `test_conception_lead` adev151 et 4 de `ContratConceptionLeadTests`), sur une base SANS migrations : à départager sur la base migrée (noté plus bas quand ce sera fait). Écran non vu dans un navigateur.
+- RESTES :
+  - (a) À TRANCHER PAR LE FONDATEUR : ville VIDE, ou devis sans lead → Casablanca reste utilisée ; c'est DIT à l'écran, mais l'envoi n'est pas bloqué.
+  - (b) Les 15 alias (Settat, Safi, Essaouira…) gardent la valeur des 5 villes de la petite table ; la table des 32 donnerait 1707, 1794, 1818.
+  - (c) `selectors_conception.py:574` et `remplir_conceptions.py:151` ne passent pas `situe_par_la_pose` : un lead à ville illisible mais pose complète y est encore dit « à corriger », ou sauté.
+  - (d) Accepter directement un brouillon sans l'envoyer : le 409 n'y est pas posé (chemin non testé).
+  - (e) Agricole : exclu de la nouvelle règle (réservé) ; s'il passe par `_productible_canonique` il garde le repli muet — pompage non audité.
 
 ## T3 — `lot69/cloud2-cables-niveau` @ `605b06d4bf` — FAIT, avec trois points à lire
 
