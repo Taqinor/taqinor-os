@@ -592,3 +592,56 @@ class EtudesDeLaRevision(TestCase):
         self.assertFalse(self.v1.is_active)
         self.assertEqual(self.v1.superseded_by_id, v2.pk)
         self.assertEqual(self.v1.statut, Devis.Statut.ENVOYE)
+
+    def _requetes(self, lire, *, sans=None):
+        """Nombre de requêtes de ``lire`` ; ``sans`` : le contrôle de fraîcheur
+        neutralisé (la lecture telle qu'elle était avant lui)."""
+        from contextlib import nullcontext
+        from unittest import mock
+
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        neutre = mock.patch('apps.ventes.domain.etudes_revision.' + sans,
+                            return_value='') if sans else nullcontext()
+        with neutre, CaptureQueriesContext(connection) as lues:
+            self.assertEqual(lire().status_code, 200)
+        return len(lues)
+
+    def test_budget_d_une_lecture_de_revision_a_jour(self):
+        """Lot 69 — sur une V2 À JOUR, le contrôle de fraîcheur lit ses entrées
+        une seule fois (il ajoutait plus de 30 requêtes par lecture) : les
+        lignes, le calepinage, sa variante et le devis. Rien sur la V1 envoyée."""
+        v2, jobs = self._v2_perimee()
+        self.assertEqual(jouer(jobs), ['range'])
+        api, _rendus = self._api_et_rendus()
+        url = '/api/django/ventes/devis/%s/'
+
+        def _surcout(pk, suite, controle):
+            def lire():
+                return api.get(url % pk + suite)
+            lire()  # les réglages gardés par le processus sont lus ici
+            return self._requetes(lire) - self._requetes(lire, sans=controle)
+        self.assertEqual(_surcout(self.v1.pk, '', 'phrase_recalcul'), 0)
+        self.assertLessEqual(_surcout(v2.pk, '', 'phrase_recalcul'), 5)
+        self.assertLessEqual(_surcout(v2.pk, 'proposal/', 'assurer_etudes_a_jour'), 6)
+        self.assertLessEqual(_surcout(v2.pk, 'pdf-partage/', 'assurer_etudes_a_jour'), 6)
+        v1_lue = self._requetes(lambda: api.get(url % self.v1.pk))
+        self.assertLessEqual(self._requetes(lambda: api.get(url % v2.pk)) - v1_lue, 10)
+
+    def test_conception_servie_lue_une_fois_par_controle(self):
+        """Lot 69 — l'ombrage et la pose servis par le calepinage (une vingtaine
+        de requêtes chacun sur un devis relié) : une lecture pour tous les blocs."""
+        from unittest import mock
+
+        from apps.ventes.domain.etudes_revision import etudes_perimees
+        v2, jobs = self._v2_perimee()
+        self.assertEqual(jouer(jobs), ['range'])
+        v2 = Devis.objects.get(pk=v2.pk)
+        with mock.patch('apps.calepinage.selectors.ombrage_servi', return_value=None) as ombrage, \
+                mock.patch('apps.calepinage.selectors_devis.productible_pose_servi',
+                           return_value=None) as pose:
+            self.assertEqual(etudes_perimees(v2), [])
+            self.assertEqual((ombrage.call_count, pose.call_count), (1, 1))
+            # Rien ne survit au contrôle : le suivant relit le calepinage.
+            etudes_perimees(v2)
+            self.assertEqual((ombrage.call_count, pose.call_count), (2, 2))

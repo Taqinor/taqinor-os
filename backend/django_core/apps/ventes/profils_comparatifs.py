@@ -305,7 +305,7 @@ def _calculer_profils_comparatifs(devis):
     }
 
 
-def _empreinte_profils(devis):
+def _empreinte_profils(devis, base=None):
     """QJR44 — l'estampille de CE bloc : les entrées du moteur PLUS la
     composition dont il dépend.
 
@@ -318,12 +318,12 @@ def _empreinte_profils(devis):
 
     ``None`` = non dérivable (devis non résidentiel, sans société, sans profil
     exploitable, sans panneau lisible) : aucun bloc ne peut alors être déclaré
-    frais.
+    frais. ``base`` : l'empreinte des entrées quand l'appelant la tient déjà.
     """
     from apps.ventes.domain.entrees import empreinte_entrees_du_devis
     from apps.ventes.horaire.batterie_lignes import capacite_batterie_du_devis
 
-    base = empreinte_entrees_du_devis(devis)
+    base = base or empreinte_entrees_du_devis(devis)
     if not base:
         return None
     kwc = _kwc_du_devis(devis)

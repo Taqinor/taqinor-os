@@ -17,6 +17,7 @@ chiffres de la V1 ne partent jamais sous la référence de la V+1.
 
 Aucun statut, aucune ligne, aucun total écrit (règle #4)."""
 import copy
+import functools
 import logging
 
 from apps.ventes.domain.etudes import CLE_ETUDE_HORAIRE_SANS
@@ -109,34 +110,16 @@ def _mode(devis):
 def etudes_perimees(devis):
     """Les blocs résidentiels RANGÉS dont l'empreinte n'est plus celle des
     entrées d'aujourd'hui (mêmes contrôles que les rafraîchisseurs) ; un bloc
-    absent n'affiche aucun chiffre et n'est pas listé. Au doute : périmé."""
-    from apps.ventes.domain import etudes
-    from apps.ventes.domain.entrees import empreinte_entrees
-    from apps.ventes.profils_comparatifs import _empreinte_profils
+    absent n'affiche aucun chiffre et n'est pas listé. Au doute : périmé.
+
+    Appelée à chaque lecture d'un brouillon : les entrées communes aux blocs et
+    la conception du calepinage sont lues UNE fois, puis comparées en mémoire."""
+    from apps.ventes.horaire.productible_pose import conception_lue_une_fois
     params = devis.etude_params or {}
     presents = [cle for cle in CLES_REPRISES if params.get(cle)]
     if not presents or _mode(devis) != 'residentiel':
         return []
-
-    def _horaire(cle, rang):
-        return etudes._bloc_horaire_deja_a_jour(
-            devis, etudes.puissances_etude_horaire(devis)[rang], cle=cle)
-
-    def _estampille(cle, empreinte):
-        return bool(empreinte) and params[cle].get('_empreinte') == empreinte
-
-    def _dimensionnement():
-        entrees = etudes.entrees_dimensionnement_du_devis(devis)
-        if entrees is None or not entrees['conso_kwh_mensuelles']:
-            return False
-        return _estampille('dimensionnement', empreinte_entrees(entrees))
-
-    controles = {
-        'etude_horaire': lambda: _horaire('etude_horaire', 0),
-        CLE_ETUDE_HORAIRE_SANS: lambda: _horaire(CLE_ETUDE_HORAIRE_SANS, 1),
-        'dimensionnement': _dimensionnement,
-        'profils_comparatifs': lambda: _estampille('profils_comparatifs', _empreinte_profils(devis)),
-    }
+    controles = _controles(devis, params)
 
     def _a_jour(cle):
         try:
@@ -144,7 +127,39 @@ def etudes_perimees(devis):
         except Exception:  # noqa: BLE001 — au doute, périmé (D-ENF22-BLE001)
             logger.warning('fraîcheur de %s illisible sur %s', cle, devis.reference, exc_info=True)
             return False
-    return [cle for cle in presents if not _a_jour(cle)]
+    with conception_lue_une_fois():
+        return [cle for cle in presents if not _a_jour(cle)]
+
+
+def _controles(devis, params):
+    """``{clé du bloc: contrôle}`` d'une passe : puissances et empreinte des
+    entrées calculées au premier contrôle qui les demande, une seule fois."""
+    from apps.ventes.domain import etudes
+    from apps.ventes.domain.entrees import empreinte_entrees_du_devis
+    from apps.ventes.profils_comparatifs import _empreinte_profils
+
+    @functools.cache
+    def _puissances():
+        return etudes.puissances_etude_horaire(devis)
+
+    @functools.cache
+    def _empreinte():
+        return empreinte_entrees_du_devis(devis)
+
+    def _horaire(cle, rang):
+        return etudes._bloc_horaire_deja_a_jour(
+            devis, _puissances()[rang], cle=cle, empreinte=_empreinte())
+
+    def _estampille(cle, empreinte):
+        return bool(empreinte) and params[cle].get('_empreinte') == empreinte
+
+    return {
+        'etude_horaire': lambda: _horaire('etude_horaire', 0),
+        CLE_ETUDE_HORAIRE_SANS: lambda: _horaire(CLE_ETUDE_HORAIRE_SANS, 1),
+        'dimensionnement': lambda: _estampille('dimensionnement', _empreinte()),
+        'profils_comparatifs': lambda: _estampille(
+            'profils_comparatifs', _empreinte_profils(devis, base=_empreinte())),
+    }
 
 
 def phrase_recalcul(devis):

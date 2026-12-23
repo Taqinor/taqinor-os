@@ -123,7 +123,7 @@ def suivre_ligne_inclinaison(devis, bloc):
         ecrire(devis, proprietaire=AUTO_DEVIS, journal_auto=neuf)
 
 
-def _bloc_horaire_deja_a_jour(devis, kwc, cle='etude_horaire'):
+def _bloc_horaire_deja_a_jour(devis, kwc, cle='etude_horaire', empreinte=None):
     """CJ2b — le bloc rangé sur ce devis décrit-il DÉJÀ cette composition ?
 
     RAISON D'ÊTRE : ÉVITER UN RECALCUL INUTILE DANS UN HANDLER HTTP. Un calcul
@@ -161,7 +161,8 @@ def _bloc_horaire_deja_a_jour(devis, kwc, cle='etude_horaire'):
 
     I7 — ``cle`` : le bloc à contrôler (``etude_horaire``, ou
     ``etude_horaire_sans`` pour l'option SANS d'un devis divergent). Mêmes
-    trois contrôles pour l'un et l'autre.
+    trois contrôles pour l'un et l'autre. ``empreinte`` : celle des entrées
+    d'aujourd'hui quand l'appelant la tient déjà (lue ici sinon).
     """
     bloc = (getattr(devis, 'etude_params', None) or {}).get(cle)
     if not isinstance(bloc, dict) or not kwc:
@@ -181,7 +182,7 @@ def _bloc_horaire_deja_a_jour(devis, kwc, cle='etude_horaire'):
         if actuelle is not None and abs(float(actuelle) - float(rangee)) > 0.05:
             return False
         from apps.ventes.domain.entrees import empreinte_entrees_du_devis
-        empreinte = empreinte_entrees_du_devis(devis)
+        empreinte = empreinte or empreinte_entrees_du_devis(devis)
         if not empreinte or bloc.get('_empreinte_entrees') != empreinte:
             return False
         # ACAL2148 (reprise lot 69, point 4) — la batterie du calepinage fait partie des

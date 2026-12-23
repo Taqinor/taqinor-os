@@ -208,6 +208,19 @@ def lignes_de_la_page():
     return page_de_liste()
 
 
+@contextlib.contextmanager
+def conception_lue_une_fois():
+    """Lot 69 — le bloc d'une COMPARAISON d'empreintes (``domain/etudes_revision``, lecture
+    pure) : la ligne du calepinage, sa pose et son ombrage servis y sont lus une fois pour tous
+    les blocs d'étude (``apps.calepinage.selectors.lignes_lues_une_fois``, vidée par tout enregistrement).
+    Jamais autour d'un calcul ni d'un rendu ; rien ne survit au bloc."""
+    from apps.calepinage.selectors import lignes_lues_une_fois
+
+    from .ombrage import ombrage_lu_une_fois
+    with lignes_lues_une_fois(), servi_lu_une_fois(), ombrage_lu_une_fois():
+        yield
+
+
 def _servi_du_brouillon(devis):
     from apps.calepinage.selectors_devis import productible_pose_servi
 

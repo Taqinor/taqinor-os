@@ -20,6 +20,8 @@ devis envoyé avant la correction garde la production que le client a reçue.
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import logging
 
 from apps.ventes.domain.regles_calcul import (
@@ -29,6 +31,33 @@ logger = logging.getLogger("apps.ventes.etude_horaire")
 
 #: Provenance publiée dans le bloc horaire (``ombrage.source``).
 SOURCE_OMBRAGE_CALEPINAGE = 'calepinage'
+
+#: Lot 69 — l'ombrage servi, lu une fois par bloc (:func:`ombrage_lu_une_fois`) ;
+#: ``None`` hors du bloc : chaque lecture relit le calepinage.
+_SERVI_MEMO = contextvars.ContextVar('ombrage_servi_memo', default=None)
+
+
+@contextlib.contextmanager
+def ombrage_lu_une_fois():
+    """Lot 69 — le bloc d'une comparaison d'empreintes (lecture pure, ouvert par
+    ``productible_pose.conception_lue_une_fois``) ; rien ne survit au bloc."""
+    jeton = _SERVI_MEMO.set({})
+    try:
+        yield
+    finally:
+        _SERVI_MEMO.reset(jeton)
+
+
+def _ombrage_servi(devis):
+    from apps.calepinage.selectors import ombrage_servi
+
+    company = getattr(devis, 'company', None)
+    memo, cle = _SERVI_MEMO.get(), (devis.pk, getattr(company, 'pk', None))
+    if memo is None:
+        return ombrage_servi(devis.pk, company)
+    if cle not in memo:
+        memo[cle] = ombrage_servi(devis.pk, company)
+    return memo[cle]
 
 
 def perte_ombrage_du_devis(devis):
@@ -48,8 +77,7 @@ def perte_ombrage_du_devis(devis):
         # la simulation vivante (page publique = PDF).
         return _perte_rangee(devis)
     try:
-        from apps.calepinage.selectors import ombrage_servi
-        servi = ombrage_servi(devis.pk, getattr(devis, 'company', None))
+        servi = _ombrage_servi(devis)
     except Exception:  # noqa: BLE001 — lecture cross-app, jamais bloquante (D-ENF22-BLE001)
         logger.warning('ombrage du calepinage illisible (devis %s)',
                        getattr(devis, 'pk', None), exc_info=True)
