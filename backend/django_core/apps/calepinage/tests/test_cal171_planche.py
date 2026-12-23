@@ -259,6 +259,10 @@ class ConceptionRapideTest(SimpleTestCase):
         # c3ed00b2f6 : sans titre saisi, aucun numéro interne en titre.
         self.assertNotIn('Calepinage 9', complet)
         self.assertEqual(complet, svg_de_planche(geometrie_de_planche(LAYOUT), pied='pied'))
+        titre = _Pivot('complet')
+        titre.titre = 'Villa Atlas'
+        self.assertEqual(rendre_planche_svg(titre, pied='pied'),
+                         svg_de_planche(geometrie_de_planche(LAYOUT), titre='Villa Atlas', pied='pied'))
 
     def test_rendement_de_la_pose_jamais_servi(self):
         from apps.calepinage.selectors_devis import productible_pose_du_calepinage

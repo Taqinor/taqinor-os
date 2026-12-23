@@ -192,6 +192,11 @@ class PresentationCompacteSurResultatServiTest(SimpleTestCase):
 
     def test_presentation_fraiche_imprime_la_production_sans_empreinte(
             self):
+        # Règle fondateur : un document remis ne porte aucune empreinte.
+        from apps.calepinage.services.documents.gabarit_document import (
+            reference_du_dossier,
+        )
+
         pivot = calepinage_simule_reel()
         with patch_materiel():
             servi, _stocke = _resultat_servi_et_stocke(pivot)
@@ -203,6 +208,7 @@ class PresentationCompacteSurResultatServiTest(SimpleTestCase):
         pied = html.split('<div class="gabarit-pied">')[1].split('</div></div>')[0]
         for interne in ('entrée ', 'simulation ', 'moteur '):
             self.assertNotIn(interne, pied)
+        self.assertIn(escape(reference_du_dossier(pivot)), html)
 
 
 class PlanDePoseEtClasseurSurResultatServiTest(SimpleTestCase):
