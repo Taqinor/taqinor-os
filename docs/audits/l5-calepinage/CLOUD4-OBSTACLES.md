@@ -1,0 +1,155 @@
+# Cloud 4 — obstacles, ombres, marges de l'outil de toit
+
+Branche `lot69/cloud4-obstacles`, partie de `origin/lot69/base-73b` (`92cf61fe84`), le 23/12/2026 ;
+la base mise à jour (`ffbd2de254`) y est fusionnée (`fc3564b847`, garde de rendu refigée `5cac505003…`).
+Un relecteur a joué les obstacles, les ombres et les marges sur le lot 72. Chaque constat a été
+revérifié à cette tête par un test rouge avant sa correction, un commit par constat.
+Aucune PR, aucune fusion, aucun déploiement, aucun accès à la production, aucun appel sortant
+abouti (voir « Incidents »).
+
+## Majeurs
+
+### O106-6 — « Pleine rive » ne tenait pas après enregistrement puis réouverture
+
+| Commit | Cause | Correction |
+|---|---|---|
+| `1dc1b69e17` | `roof-tool-pro11.ts::applyDevisHydration` et `loadArea` appelaient `recalc`, qui re-pavait par recherche libre selon la facture du moment ; `layoutEditor.ts::hydrateLayout` perdait ensuite les panneaux sans emplacement, sans rien dire ; le redessin d'ombrage faisait pareil. | Module neuf `roofPro11/poseRejouee.ts` : à la réouverture la pose enregistrée est tenue (sens, inclinaison, marge, taille) et jamais re-pavée. |
+| `29b56a9264` | Toit plat : la marge épinglée était commune à tout le document. | Chaque pan garde la sienne (`orientationDocument.ts`). |
+| `225e52d7ba` | Une facture tapée après réouverture, disposition fermée, re-pavait la pose. | La pose tenue le reste. |
+
+Preuve exécutée : `allerRetourDocument.test.ts`, atelier réel sous jsdom, sérialiser → relire → mêmes
+centres de panneaux, même géométrie, même puce, mêmes réglages. 17 échecs sur 30 avec les sources de la
+base, 34 sur 34 ici. Cas couverts : pente et plat × marge non épinglée / « Pleine rive » / « Garder la
+marge » × retraits par défaut ou saisis (les quatre retraits et les marges libres) ; deux pans, actif et
+non actif ; pose retouchée à la main avec ombrage relu et facture tapée ; pose libre ; retraits ne
+laissant aucune place ; un geste de marge re-pave toujours.
+`optimizer.ts` touché à lignes nettes nulles (4 lignes : « Panneaux qui tiennent » annonce le maximum
+du toit, pas la pose tenue).
+
+### O106-3 — réduire un retrait faisait perdre des panneaux
+
+| Commit | Cause | Correction |
+|---|---|---|
+| `ea62aca9a1` | Le balayage (`estimatorBrainV2.ts::packCells`, `estimatorBrainV3.ts::packFlushCells`) partait de la marge latérale à gauche mais ne vérifiait à droite que la distance à la rive : à 1,5 m demandés, un panneau pouvait finir à 0,5 m. | Marge tenue des deux côtés ; les deux balayages recopiés vivent dans `lib/phasePavage.ts`. |
+| `8ee5a24164` | La grille était calée sur `uMin + retrait latéral` : changer la marge décalait toutes les colonnes. | Le départ des colonnes ne bouge que s'il en tient strictement plus. |
+| `dde450ef42`, `f9166cfe30` | La pose mixte remplissait chaque rangée au plus pressé. | `lib/pavageMixte.ts`, `lib/bandesLibres.ts`. |
+| `2f1e9d43ec`, `b89b2f9cd1` | Même mécanisme sur les rangées (`vStart = vMin + extrémité`). | La première rangée essaie des départs tous les 5 cm : extrémité, acrotère, joint, pose mixte comprise. |
+| `b311e8c66e` | Test existant « rejeu 24 » : sur 6,6 m, cinq colonnes tiennent réellement (5 × 1,303 + 4 × 0,02 = 6,595 m), l'ancien pavage en refusait une. | Toit d'essai passé à 6,5 m, aucune assertion changée (vert sur la base comme ici). |
+
+Preuve exécutée : test de propriété dans `apps/web/tests/setbacksPV63.test.ts` (rouge avant) : rectangle,
+rectangle tourné de 4° et 17°, trapèze, L, L tourné de 9°, rectangle avec cheminée, rectangle tourné à
+deux obstacles ; retraits 1,5 / 1,2 / 1,0 / 0,75 / 0,5 / 0,4 / 0,3 / 0,15 / 0 ; pente, plat plein sud,
+plat est-ouest, portrait, paysage, mixte. Cas du relecteur (pan 7,30 × 7 m, portrait) : avant 8 à 1,5 m
+puis 6 à 0,3 m (les 8 dépassaient la marge à droite) ; maintenant 6 puis 8.
+Tirage hors dépôt, 100 toits × 8 marges : latéral 0 perte ; extrémité 78 à 94 toits perdants avant, 0
+après ; joint 62 à 71 avant, 0 après.
+
+À savoir :
+- Le pavage vit dans `apps/web/src/lib/` (hors du dossier `roofPro11`), partagé avec l'estimateur du site
+  public : les poses neuves du site changent aussi.
+- Aux marges par défaut, 47 à 69 % des toits tirés au hasard (tournés, en L, avec obstacles) gagnent des
+  panneaux s'ils sont re-pavés, aucun n'en perd ; rectangles droits sans obstacle : 0 sur 800. Une pose
+  enregistrée n'est plus re-pavée à la réouverture (O106-6), elle ne bouge donc pas.
+- Temps de pavage : grands toits 1,2 à 2,1 fois plus long, petits toits tournés jusqu'à 3 fois (1,0 →
+  3,2 ms) ; trois zones à 30 obstacles : 3,7 → 6,9 s.
+- La garantie vaut par pas de 5 cm : au centimètre, 1 perte d'un panneau sur 3 000 paires (652 avant).
+
+## Moyens
+
+| Constat | Commit | Ce qui change | Preuve |
+|---|---|---|---|
+| Valeurs absurdes d'obstacle remplacées sans phrase | `2b92f2da57` | Cote hors bornes refusée, valeur précédente gardée, phrase sous le champ (module `roofPro11/obstacleSaisie.ts`, bornes déjà dans le code). | `obstaclesUi.test.ts` rouge → vert |
+| Obstacle plus grand que le toit accepté | `18c9167c95` | Refus si une cote saisie déborde des deux côtés du pan ; dessin, gabarit ou un seul côté : accepté avec une phrase. | idem |
+| « Acrotère » sur toit en pente | `4ea1676e9d`, `3bfc29e6a5` | En pente : « Retrait au pourtour » ; relevé d'acrotère vide masqué, rempli expliqué. | idem + `edgesUi.test.ts` |
+| Le Guidé ne dit pas « Pleine rive » | `f6805c26ab` | `ToitTerrasse.jsx` dit « Pleine rive … » ou « Marge gardée : … », à plat et en pente. | `EtapeToit.toitVide.test.jsx` |
+| Plan de pose : obstacle sans nom ni cote | `90ee31444d` | Nom (libellés de l'atelier, sinon « Obstacle ») et cotes enregistrées, Ø d'un rond, hauteur si connue. | `test_cal171_planche` |
+| Obstacle absent de la page du pan | `60df329ddf` | Dessiné sur la page de son pan (centre hors de tout pan : le pan qui l'a déclaré), nom et cotes écrits après les modules. | idem |
+| Toit plat : hauteurs d'acrotère et d'étage effacées | `78718fb8b9`, `8d071653b3` | Champs « nombre » vidés par la virgule, devenus champs texte décimaux ; une hauteur sans provenance reste dans son champ avec une phrase. | `batiment.test.ts` (3 rouges → verts) |
+| Ni fenêtre de toit ni chauffe-eau solaire | `a9da67aa98` | Deux types ajoutés partout (outil, `lib/obstacles.ts`, schéma du document, dégagements serveur, noms imprimés, `obstructionMath.js`), sans valeur de dégagement inventée. | `obstacleTypesPV61`, `test_degagements`, `test_calx85_obstacle_formes` |
+| Dégagement ni réglable ni dessiné | `48464b280f`, `e2e5d5c3f4`, `4ef28d4f9b` | Champ « Dégagement (m) » dans la fiche, source dite dessous, contour pointillé, tu en mode présentation (`roofPro11/obstacleDegagement.ts`). | `obstaclesUi.test.ts`, `zones.test.ts` |
+| « Ombres proches : à renseigner » avec une cheminée posée | `a2e4fb3d7a` | Clé `ombres_a_compter` servie par le parcours : l'écran dit « à compter », jamais « à renseigner », tant qu'aucun taux simulé n'est servi. | `test_parcours_guide_service`, test du bandeau |
+
+## Mineurs
+
+| Constat | Commit | Ce qui change |
+|---|---|---|
+| Pas de rotation d'obstacle | `3fa346e597` | Aucun angle n'existe au document : rien de construit, la fiche dit de tracer un obstacle de biais en polygone. |
+| Textes contradictoires | `138a66ea26` | La page d'aperçu promettait 0,3 m pour tous alors que la cheminée a 0,50 m. |
+| Obstacles superposés ou à cheval | `fad4975987` | Deux phrases d'information ; un obstacle à cheval est compté sur le seul pan de son centre (vérifié dans le code). |
+| Mise en page | — | Non traité. |
+
+## Rendu des documents
+
+Le plan de pose, la planche A3 et les pages de pan changent quand il y a un obstacle. `VERSION_RENDU`
+reste 4, garde refigée (`5cac505003…` après la fusion de la base). Aucun gel par date : un plan régénéré porte les nouveaux libellés.
+
+## Contrôles lancés à la tête de la branche
+
+- `apps/web` : `npm run check` sans dépassement (56 erreurs gelées connues, plafond 114) ; vitest de
+  `roofPro11`, de `src/lib` et des rejeux (`userJourneyPro11*`, `setbacksPV63`, `obstacleTypesPV61`) :
+  2 892 verts sur 2 892. Suite complète du site : seuls restent rouges des tests `seo-*` qui lisent un
+  build du site, absent ici (mêmes échecs sur la base).
+- `frontend` : vitest de `src/features/calepinage` 4 081 verts ; eslint propre sur les fichiers changés ;
+  `vite build` puis `check_bundle_budget.mjs` : 4 337,9 Ko, budget respecté ; `budget.test.mjs` et
+  `themeAtelier.test.mjs` verts ; `e2eHooks.test.mjs` 3 sur 3 (aucun `data-testid="cal-*"` neuf).
+- Serveur, sur une vraie base Postgres locale : modules touchés (`test_cal171_planche`,
+  `test_calx85_obstacle_formes`, `test_degagements`, `test_parcours_guide_service`) et voisins
+  (`test_acal_degagements_societe_compte`, `test_acal_numeros_stables_livrables`) : 176 verts ;
+  flake8 (120) propre ; `garde_rendu.py` égal à la valeur figée.
+- `check_forme_code.py` et `check_test_placement.py` (`--base origin/main`) : OK. `obstaclesUi.ts` 1 987
+  lignes, `prefill.ts` et `optimizer.ts` sans ligne nette, aucun fichier de test neuf.
+- `check_duplicats_litteraux.py` : un doublon reste, déjà dans la base et hors de cette branche
+  (`EtapeResultats.test.jsx` / `EtapeSchema.test.jsx`).
+
+## Rejeu à l'écran
+
+En cours (pile locale de l'ERP, Playwright) : résultat inscrit ici dès qu'il est rendu.
+
+## Tour 2 (en cours)
+
+Téléphone (feuille de réglages à 844 × 390, « facture manquante » à 390 px, en-tête, « Annuler / Rétablir »
+hors écran, zones tactiles sous 44 px) ; « Annuler » grisé après « Retirer un panneau » (coordonné avec
+`lot69/cloud5-brouillon`) ; restes du pavage (points 2 et 3 des restes).
+
+## Restes
+
+1. **Numéros de modules avec des trous (« 26-43 », « 1, 2, 5…20 » après un retrait) : ARRÊTÉ, décision du
+   fondateur nécessaire.** Défaut reproduit (20 modules, n° 3 et 4 retirés : planche, tableur, DXF et plan de
+   câblage donnent tous 1, 2, 5…20, cohérents entre eux). Deux lanes se sont arrêtées au même endroit :
+   - `docs/audits/decisions.yml` : D-ACAL-315 (22/12, fondateur) dit « sans trou » pour les CHAÎNES seulement ;
+     D-ACAL-341 (23/12, prise par l'orchestrateur, à confirmer) dit l'inverse pour les MODULES (repères stables).
+   - Garantie réelle en cause : les numéros de modules sont figés en base dans la check-list du chantier
+     (`apps/installations/checklist_calepinage.py:69-73`, libellé de `apps/calepinage/selectors_chantier.py:100-122`,
+     figé par `apps/installations/services.py:430-438`, D-ACHT-2) et relus par « Ma journée ». Compacter les
+     numéros à l'affichage ferait dire « n°10-18 » au plan et « du n°12 au n°20 » à la check-list d'un chantier
+     ouvert, sans avertissement : risque de câbler les mauvais modules.
+   - Option A : garder les repères stables (aucun code). Option B : « sans trou » à l'affichage, calculé en un
+     seul endroit (modèle : `services/numeros_chaines.py`), identifiants internes inchangés, ancienne
+     numérotation gardée pour les chantiers ouverts et les plans livrés, `VERSION_RENDU` à trancher, import CSV
+     d'affectation (`services/import_affectation.py`) à traduire, tests à réécrire (`numerotation.test.ts`,
+     `test_acal_numeros_stables_livrables.py:38`, `test_calx83_numerotation.py:159`). Rien n'est construit.
+2. `estimatorBrainGeom.ts::latticeDims` perd encore la dernière rangée sur 3 à 4 toits plats plein sud sur
+   100. Le commit qui le corrige existe (`ead6645b8c`, branche locale non poussée) mais rend rouges trois
+   tests existants, dont un vrai défaut ancien du solveur (`optimizer.ts` ignore l'écart entre modules :
+   toit en L, 18 annoncés, 16 posés). Non intégré.
+3. `coupuresPavage.ts` cale ses coupes sur le retrait latéral : propriété non prouvée avec des coupes.
+4. Le moteur serveur (`services/traduction.py::_degagement`) ignore le dégagement propre d'un obstacle
+   (déjà vrai pour les gabarits de société) : avec le champ neuf, l'atelier et le serveur peuvent différer.
+5. Borne du champ « Dégagement » : 0 à 5 m, choisie faute de borne dans le code, à confirmer.
+6. Rotation d'obstacle : chantier à part (types et schéma, géométrie, traduction serveur, 3D, ombre, plan).
+7. Plan de pose : ronds et polygones restent dessinés en rectangle ; chevauchement possible des libellés
+   de deux obstacles proches (aucun PDF regardé à l'œil).
+8. `releve_obstacles.py` et `corpsReleve.js` (sous-ensemble fermé des types du relevé) non étendus aux
+   deux types neufs.
+9. O106-6 : un trou connu (pavage vide et `kwc` absent du document : rien n'est complété ni dit) ;
+   retraits ne laissant aucune place : le total du site s'affiche vide ; `appliquerSection('environment')`
+   re-pave encore (aucun appelant trouvé dans `frontend`) ; la tenue ne vaut que dans l'ERP.
+10. `apps/web/tests/obstacleCommitClampW81.test.ts` : son cas passe de « borné » à « refusé » (voulu).
+
+## Incidents
+
+- Des tests existants tentent de joindre le service d'ensoleillement (`re.jrc.ec.europa.eu`) : le proxy de
+  la session a refusé chaque tentative, rien n'est passé. Les lancements suivants ont été faits toute
+  sortie réseau coupée. Le test fautif n'a pas été identifié.
+- La première construction de la base de test s'était arrêtée avant la fin : les premiers lancements
+  serveur n'avaient joué que des tests sans base. Ils ont été rejoués sur la base complète (chiffres ci-dessus).
