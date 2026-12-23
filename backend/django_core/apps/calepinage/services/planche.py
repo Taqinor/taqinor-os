@@ -1929,7 +1929,8 @@ def _rendre_plan_pose_svg(calepinage, *, moment=None, **options):
         lambda lignes, **plus: _rendre_plan_svg(calepinage, contenu=CONTENU_POSE, moment=moment, bandeau=lignes,
                                                 affectation=affectation_servie(resultat), **options, **plus),
         bandeau, titre=options.get('titre') or 'Plan de pose — %s' % calepinage,
-        sous_titre=options.get('sous_titre', ''), pied=options.get('pied') or pied_du_calepinage(calepinage, moment=moment))
+        sous_titre=options.get('sous_titre', ''),
+        pied=options.get('pied') or pied_du_calepinage(calepinage, moment=moment))
 
 
 def rendre_plan_pose_pdf(calepinage, *, company=None, **options):
