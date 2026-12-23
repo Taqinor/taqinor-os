@@ -35,18 +35,13 @@ def specs_for_produit(produit):
     return lu_pour_la_page(cle, lambda: stock.specs_for_produit(produit))
 
 
-#: La page a lu les versions de ce lead : il n'en a aucune (rendu au jugement de liste seul).
-SANS_VERSION = object()
-
-
-def conception_de_la_page(company, lead_id, *, sans_moteur=False):
+def conception_de_la_page(company, lead_id):
     """Lot 69 — la conception COURANTE du lead, sous la page de liste : celle que
     ``conception_ou_calcul(company, lead_id)`` rend quand une version est rangée (forme du contrat, sans
     le suivi des devis, péremption lue). Les versions de TOUS les leads de la page sont lues en UNE requête
     (``apps.ventes.selectors_conception.versions_courantes_des_leads``) ; la forme est lue à la demande, une
-    fois par lead, par page et par mode. ``None`` hors page, sans société ou sans version rangée : l'appelant
-    lit alors comme avant. ``sans_moteur`` (le jugement de liste, ``devis_retenu.jugement_de_liste``) : la
-    forme SANS péremption (aucune relance en file) ni payback (aucun devis lu) — le jugement n'en lit rien."""
+    fois par lead et par page. ``None`` hors page, sans société ou sans version rangée : l'appelant
+    lit alors comme avant."""
     from ..selectors import lignes_rangees_de_la_page, memoire_de_la_page
     from .equipements import lecture_des_conceptions_courantes
 
@@ -60,11 +55,8 @@ def conception_de_la_page(company, lead_id, *, sans_moteur=False):
                                 if getattr(ligne, 'lead_id', None)}
         ids = sorted(pk for pk in ids if pk not in lues)
         versions = versions_courantes_des_leads(company, ids)
-        lues.update({pk: [versions.get(pk), None, None] for pk in ids})
-    lue, rang = lues[str(lead_id)], 2 if sans_moteur else 1
-    if lue[0] is None and sans_moteur:
-        return SANS_VERSION  # rien à relire lead par lead : la lecture sans moteur rendrait « aucune »
-    if lue[0] is not None and lue[rang] is None:
-        lue[rang] = conception_de_la_version(lue[0], suivi_des_devis=False, peremption=not sans_moteur,
-                                             payback=not sans_moteur)
-    return lue[rang]
+        lues.update({pk: [versions.get(pk), None] for pk in ids})
+    lue = lues[str(lead_id)]
+    if lue[0] is not None and lue[1] is None:
+        lue[1] = conception_de_la_version(lue[0], suivi_des_devis=False, peremption=True, payback=True)
+    return lue[1]

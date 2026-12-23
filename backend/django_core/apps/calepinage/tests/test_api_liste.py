@@ -1711,34 +1711,31 @@ class EtapeCommercialeListeTest(BaseApiCalepinage):
         self.assertEqual(self._titres(statut='valide'), set())
 
 
-class ProductionPerimeeParLeMaterielTest(BaseApiCalepinage):
-    """Lot 69 — la carte de la liste juge la péremption par la MÊME règle que l'étape Résultats
-    (empreinte de simulation d'aujourd'hui contre celle de l'en-tête) : un matériel changé depuis
-    le calcul ne laisse jamais servir l'ancien P50 comme un chiffre actuel."""
+class ProductionPerimeeParUneSaisieTest(BaseApiCalepinage):
+    """Lot 69 — la carte de la liste compare les empreintes par partie rangées par la simulation à celles du
+    jour : une saisie changée depuis le calcul ne laisse jamais servir l'ancien P50 comme un chiffre actuel."""
 
-    EMPREINTE = 'e' * 64
-
-    def _ligne(self, *, empreinte_du_jour):
+    def _ligne(self, *, pertes_du_jour):
         from unittest import mock
 
         calepinage = Calepinage.objects.create(
             company=self.company, client=self.client_a, titre='Simulé',
             resultat={'production': {'total': {'p50_kwh': 10106.4}},
-                      'simulation': {'hash_entree': self.EMPREINTE}})
-        with mock.patch('apps.calepinage.services.electrique.empreinte_simulation_du_jour',
-                        return_value=empreinte_du_jour):
+                      'simulation': {'hash_entree': 'e' * 64, 'parties': {'pertes': 'e' * 64}}})
+        with mock.patch('apps.calepinage.services.lecture_liste._parties_du_jour',
+                        return_value={'pertes': pertes_du_jour}):
             reponse = self.api.get(URL, {'page_size': 50})
         self.assertEqual(reponse.status_code, 200, reponse.data)
         return next(ligne for ligne in self._lignes(reponse) if ligne['id'] == calepinage.pk)
 
-    def test_materiel_change_depuis_le_calcul_aucun_p50_et_la_nature_le_dit(self):
-        ligne = self._ligne(empreinte_du_jour='f' * 64)
+    def test_saisie_changee_depuis_le_calcul_aucun_p50_et_la_nature_le_dit(self):
+        ligne = self._ligne(pertes_du_jour='f' * 64)
 
         self.assertIsNone(ligne['production_kwh_an'])
         self.assertEqual(ligne['production_nature'], 'simulation_perimee')
 
     def test_simulation_a_jour_le_p50_est_inchange(self):
-        ligne = self._ligne(empreinte_du_jour=self.EMPREINTE)
+        ligne = self._ligne(pertes_du_jour='e' * 64)
 
         self.assertEqual(ligne['production_kwh_an'], 10106)
         self.assertEqual(ligne['production_nature'], 'simulation')
@@ -1750,83 +1747,3 @@ class ProductionPerimeeParLeMaterielTest(BaseApiCalepinage):
 
         self.assertIsNone(ligne['production_kwh_an'])
         self.assertIsNone(ligne['production_nature'])
-
-
-class OnduleurDeListeSansRangementTest(BaseApiCalepinage):
-    """Liste — lignes à version courante SANS devis ni onduleur rangé : l'onduleur composé à un affichage
-    n'est pas recomposé au suivant (cache par société, clé = empreinte des entrées et du catalogue)."""
-
-    def setUp(self):
-        super().setUp()
-        from unittest import mock
-
-        from django.core.cache import cache
-
-        from apps.calepinage.services.electrique import enregistrer_fournisseur_temperatures
-        from apps.ventes import tasks
-
-        from . import test_calx390_budgets_requetes as budgets
-        from .test_acal_empreinte_simulation import _tmy_rejoue
-
-        cache.clear()
-        self.addCleanup(cache.clear)
-        relance = mock.patch.object(tasks.task_relancer_conception, 'apply_async')  # jamais le courtier
-        relance.start()
-        self.addCleanup(relance.stop)
-        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
-        self.budgets, self._rang = budgets, 0
-        self.lire = lambda: budgets._lire_liste(self)
-
-    def _devis(self):
-        return self.budgets.BudgetsRequetesCalepinageEnBaseTest._devis(self)
-
-    def _semer_reelles(self, produits, nombre, etiquette):
-        return self.budgets.LignesLuesUneFoisTest._semer_reelles(self, produits, nombre, etiquette)
-
-    def _semer(self, produits, nombre, etiquette):
-        return self.budgets.LignesLuesUneFoisTest._semer_libres(self, produits, nombre, etiquette)
-
-    def _mesurer(self):
-        """``(requêtes, compositions, natures)`` d'un SECOND affichage de la liste."""
-        from unittest import mock
-
-        from apps.calepinage.services import devis_apercu
-
-        self.lire()
-        with mock.patch.object(devis_apercu, '_apercu_complet', wraps=devis_apercu._apercu_complet) as compose:
-            lignes, capture = self.lire()
-        return (len(capture.captured_queries), compose.call_count,
-                {ligne['id']: ligne['production_nature'] for ligne in lignes})
-
-    def test_un_second_affichage_coute_autant_a_1_qu_a_5_lignes(self):
-        produits = self.budgets._catalogue_composable(self.company, 'cache')
-        self._semer(produits, 1, 'cache-1')
-        requetes_1, compositions_1, natures = self._mesurer()
-        self.assertEqual(len(natures), 1)
-        self._semer(produits, 4, 'cache-5')
-        requetes_5, compositions_5, natures = self._mesurer()
-        self.assertEqual(len(natures), 5)
-        self.assertEqual((compositions_1, compositions_5), (0, 0))
-        self.assertEqual(requetes_5, requetes_1)
-
-    def test_un_catalogue_ou_une_pose_qui_change_recompose(self):
-        from unittest import mock
-
-        from apps.calepinage.services import devis_apercu
-        from apps.stock.models import Produit
-
-        produits = self.budgets._catalogue_composable(self.company, 'cat')
-        pk, = self._semer(produits, 1, 'cat')
-        self.lire()
-        espion = mock.patch.object(devis_apercu, '_apercu_complet', wraps=devis_apercu._apercu_complet)
-        # Le panneau : hors du vivier onduleurs et batteries, dans l'empreinte du catalogue entier.
-        Produit.objects.filter(pk=produits['module']).update(prix_vente=13000)
-        with espion as compose:
-            self.lire()
-        self.assertEqual(compose.call_count, 1)
-        ligne = Calepinage.objects.get(pk=pk)
-        pose = dict(ligne.roof_layout, note_de_pose='changee')
-        Calepinage.objects.filter(pk=pk).update(roof_layout=pose)
-        with espion as compose:
-            self.lire()
-        self.assertEqual(compose.call_count, 1)

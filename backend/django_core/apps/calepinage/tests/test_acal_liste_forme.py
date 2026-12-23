@@ -456,23 +456,26 @@ class LectureDeLaCarteSansBaseTest(SimpleTestCase):
         self.assertIsNone(lecture_liste.production_annuelle(modifiee))
         self.assertIsNone(lecture_liste.production_annuelle(modifiee))  # relire : identique
 
-    def test_lot69_materiel_change_la_nature_est_dite_et_le_p50_n_est_pas_servi(self):
-        """Lot 69 — sans base : l'en-tête rangé nomme l'empreinte du calcul ; l'empreinte du jour
-        (matériel changé) diffère ⇒ ni P50 ni silence : « simulation_perimee »."""
+    def test_lot69_saisie_changee_la_nature_est_dite_et_le_p50_n_est_pas_servi(self):
+        """Lot 69 — sans base : l'en-tête rangé porte les empreintes par partie du calcul ; une partie du
+        jour diffère ⇒ ni P50 ni silence : « simulation_perimee »."""
         from unittest import mock
 
+        from apps.calepinage.services import lecture_liste
         from apps.calepinage.services.lecture_liste import production_annuelle, production_nature
 
         def ligne():
             return SimpleNamespace(_liste_p50_texte='10106.4', _liste_modules_simules_texte='8',
-                                   _liste_mesures={'modules': 8}, _liste_hash_simulation='a' * 64)
+                                   _liste_mesures={'modules': 8},
+                                   **{lecture_liste._ATTR_HASH_SIMULATION: 'a' * 64,
+                                      lecture_liste._ATTR_PARTIES: {'pertes': 'a' * 64, 'site': 'c' * 64}})
 
-        cible = 'apps.calepinage.services.electrique.empreinte_simulation_du_jour'
-        with mock.patch(cible, return_value='b' * 64):
+        cible = 'apps.calepinage.services.lecture_liste._parties_du_jour'
+        with mock.patch(cible, return_value={'pertes': 'b' * 64}):
             perimee = ligne()
             self.assertIsNone(production_annuelle(perimee))
             self.assertEqual(production_nature(perimee), 'simulation_perimee')
-        with mock.patch(cible, return_value='a' * 64) as jour:
+        with mock.patch(cible, return_value={'pertes': 'a' * 64}) as jour:
             fraiche = ligne()
             self.assertEqual(production_annuelle(fraiche), 10106)
             self.assertEqual(production_nature(fraiche), 'simulation')
@@ -916,15 +919,8 @@ class ValeursRangeesDeLaListeTest(BaseApiCalepinage):
 
 
 class OnduleurRangeDeLaListeTest(BaseApiCalepinage):
-    """Lot 69 — la liste des calepinages juge « à jour » sur l'onduleur RANGÉ par la simulation
-    (``devis_apercu._onduleur_range_pour_la_liste``) : ce que la composition lit doit entrer dans l'empreinte
-    rangée sous ``entrees``. Les lignes semées et le catalogue viennent de ``test_calx390_budgets_requetes``."""
-
-    _devis = calx390.LignesLuesUneFoisTest._devis
-    _produits_reels = calx390.LignesLuesUneFoisTest._produits_reels
-    _semer_reelles = calx390.LignesLuesUneFoisTest._semer_reelles
-    _semer_libres = calx390.LignesLuesUneFoisTest._semer_libres
-    _ranger_l_onduleur = staticmethod(calx390.LignesLuesUneFoisTest._ranger_l_onduleur)
+    """Lot 69 — l'onduleur RANGÉ par la simulation (``devis_apercu.onduleur_retenu_a_ranger``) : ce que la
+    composition lit doit entrer dans l'empreinte rangée sous ``entrees``."""
 
     def setUp(self):
         super().setUp()
@@ -1008,97 +1004,6 @@ class OnduleurRangeDeLaListeTest(BaseApiCalepinage):
         self.assertEqual(refus.exception.field, 'type_installation')
         self.assertIn('type_installation', lues)  # la mesure a vu la composition
         self.assertEqual(lues - set(CHAMPS_DU_LEAD_POUR_LE_MATERIEL) - {'id', 'company_id'}, set())
-
-    @staticmethod
-    def _fiche(pk):
-        """Le verdict de la FICHE (``GET resultat/`` : l'empreinte du jour, la composition à chaque lecture)."""
-        from apps.calepinage.services import lecture_liste
-        from apps.calepinage.services.electrique import CLE_SIMULATION, empreinte_simulation_du_jour
-
-        ligne = Calepinage.objects.get(pk=pk)
-        return (lecture_liste.NATURE_SIMULATION if empreinte_simulation_du_jour(ligne)
-                == ligne.resultat[CLE_SIMULATION]['hash_entree'] else lecture_liste.NATURE_SIMULATION_PERIMEE)
-
-    @staticmethod
-    def _ranger_comme_la_simulation(pk):
-        """L'en-tête que la simulation range : l'onduleur du devis lu par la composition, puis l'empreinte du jour."""
-        from apps.calepinage.services import devis_apercu
-        from apps.calepinage.services.electrique import CLE_SIMULATION, empreinte_simulation_du_jour
-
-        ligne = Calepinage.objects.get(pk=pk)
-        range_ = devis_apercu.onduleur_retenu_a_ranger(
-            ligne, None, {'produits': {'onduleur': devis_apercu.onduleur_du_devis(ligne)}})
-        ligne.resultat[CLE_SIMULATION].update(range_)
-        ligne.resultat[CLE_SIMULATION]['hash_entree'] = empreinte_simulation_du_jour(ligne)
-        Calepinage.objects.filter(pk=pk).update(resultat=ligne.resultat)
-        return range_[devis_apercu.CLE_ONDULEUR_RETENU]
-
-    def test_batterie_videe_apres_la_simulation_la_liste_recompose(self):
-        """BATHOMO — ``ventes.domain.catalogue._batterie_en_stock`` sort du vivier une batterie à 0 en stock : le
-        devis à deux options (réseau, hybride avec batterie) n'en garde qu'une et ``onduleur_du_devis`` passe de
-        ``None`` à l'onduleur réseau, lead inchangé. La batterie vidée après la simulation change l'empreinte rangée
-        (``empreinte_du_vivier_onduleurs_batteries``) : la liste recompose CETTE ligne et rend le verdict de la fiche.
-        Mutant « vivier figé » (l'empreinte d'avant) : la liste ne recompose plus et contredit la fiche."""
-        from decimal import Decimal
-
-        from apps.calepinage.services import devis_apercu
-        from apps.stock.models import Produit
-        from apps.ventes.domain.catalogue import empreinte_du_vivier_onduleurs_batteries
-
-        produits = self._produits_reels(self.company, 'stock')
-        noms = (('batterie', 'Batterie lithium 5 kWh stock'), ('hybride', 'Onduleur hybride 10 kW stock'))
-        vivier = {role: Produit.objects.create(
-            company=self.company, nom=nom, sku='C69-%s-stock' % role, prix_achat=Decimal('1'),
-            prix_vente=Decimal('9000'), quantite_stock=3).pk for role, nom in noms}
-        pk, = self._semer_libres(produits, 1, 'stock')
-
-        def composer(calepinage, _options, ids=False):
-            options = [{'onduleur_produit': produits['onduleur']}]
-            if Produit.objects.get(pk=vivier['batterie']).quantite_stock > 0:
-                options.append({'onduleur_produit': vivier['hybride']})
-            return {'source': 'composition', 'options': options}, None
-
-        composition = mock.patch.object(devis_apercu, '_apercu_complet', side_effect=composer)
-        with composition:
-            self.assertIsNone(self._ranger_comme_la_simulation(pk)['devis'])  # deux options, deux onduleurs
-        with composition as compose:
-            calx390._lire_liste(self)
-        self.assertEqual(compose.call_count, 0)  # entrées du jour : l'onduleur rangé sert
-        avant = empreinte_du_vivier_onduleurs_batteries(self.company)
-        Produit.objects.filter(pk=vivier['batterie']).update(quantite_stock=0)
-        with composition:
-            fiche = self._fiche(pk)
-        with composition as compose:
-            servies, _capture = calx390._lire_liste(self)
-        self.assertEqual({ligne['id']: ligne['production_nature'] for ligne in servies}, {pk: fiche})
-        self.assertEqual({appel.args[0].pk for appel in compose.call_args_list}, {pk})
-        fige = mock.patch('apps.ventes.domain.catalogue.empreinte_du_vivier_onduleurs_batteries', return_value=avant)
-        with composition as compose, fige:
-            servies, _capture = calx390._lire_liste(self)
-        self.assertEqual(compose.call_count, 0)
-        self.assertNotEqual(servies[0]['production_nature'], fiche)  # le trou que l'empreinte ferme
-
-    def test_lead_mis_a_la_corbeille_apres_la_simulation_la_liste_recompose(self):
-        """Corbeille — ``services.devis._lead_et_client`` refuse de composer pour un lead à la corbeille : l'onduleur
-        du devis passe de l'onduleur rangé à ``None``. Composition RÉELLE (catalogue composable, lead résidentiel
-        monophasé sans batterie) : l'onduleur rangé n'est pas ``None`` ; le lead mis à la corbeille après la
-        simulation change l'empreinte rangée, la liste recompose la ligne et rend le verdict de la fiche."""
-        from apps.calepinage.services import devis_apercu
-        from apps.crm.models import Lead
-
-        produits = calx390._catalogue_composable(self.company, 'corbeille')
-        pk, = self._semer_libres(produits, 1, 'corbeille')
-        lead_id = Calepinage.objects.get(pk=pk).lead_id
-        Lead.all_objects.filter(pk=lead_id).update(
-            raccordement='monophase', type_installation='residentiel', batterie_souhaitee='sans')
-        self.assertIsNotNone(self._ranger_comme_la_simulation(pk)['devis'])
-        Lead.all_objects.filter(pk=lead_id).update(is_deleted=True)
-        espion = mock.patch.object(devis_apercu, '_apercu_complet', wraps=devis_apercu._apercu_complet)
-        with espion as compose:
-            servies, _capture = calx390._lire_liste(self)
-        self.assertEqual({ligne['id']: ligne['production_nature'] for ligne in servies}, {pk: self._fiche(pk)})
-        self.assertIn(pk, {appel.args[0].pk for appel in compose.call_args_list})
-        self.assertIsNone(devis_apercu.onduleur_du_devis(Calepinage.objects.get(pk=pk)))
 
 
 class PageDesDevisEtPageConcueTest(AssertQueryBudgetMixin, BaseApiCalepinage):
