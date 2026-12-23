@@ -149,14 +149,54 @@ def _dessin_d_obstacle(obstacle, vers_feuille, **style):
         _n(x), _n(y), _n(r), trace[trace.index(' fill='):])
 
 
-def _nom_d_obstacle(obstacle, vers_feuille):
-    """Le nom puis les cotes, écrits sous l'obstacle dessiné (les deux plans)."""
-    points = [vers_feuille(c) for c in _coins_d_obstacle(obstacle)]
-    x = (min(p[0] for p in points) + max(p[0] for p in points)) / 2.0
-    y = max(p[1] for p in points) + 2.8
-    lignes = (NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle'), _cotes_d_obstacle(obstacle))
-    return ''.join('<text x="%.2f" y="%.2f" font-size="2.6" text-anchor="middle" fill="#000000">%s</text>'
-                   % (x, y + 2.9 * rang, texte) for rang, texte in enumerate(lignes))
+def _modules_sur_la_feuille(geometrie, vers_feuille, coins_du_module):
+    """Le pourtour de chaque module sur la feuille (son seul centre quand l'emprise n'est pas connue)."""
+    modules = []
+    for pan in geometrie['pans']:
+        pan = pan if 'module_m' in pan else dict(pan, module_m=geometrie.get('module_m'))
+        for centre in pan['modules']:
+            coins = coins_du_module(pan, centre)
+            modules.append([vers_feuille(c) for c in (coins or (centre,) * 4)])
+    return modules
+
+
+def _boite_englobante(points):
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
+def _places_d_un_libelle(cadre, demi):
+    """Les places essayées, dans l'ordre : dessous, dessus, à droite, à gauche, puis un et deux crans plus loin."""
+    x0, y0, x1, y1 = cadre
+    x, y = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+    for ecart in (0.0, 6.0, 12.0):
+        yield x, y1 + 2.8 + ecart
+        yield x, y0 - 3.9 - ecart
+        yield x1 + 1.0 + demi + ecart, y - 0.5
+        yield x0 - 1.0 - demi - ecart, y - 0.5
+
+
+def _noms_des_obstacles(obstacles, vers_feuille, modules=(), reserves=()):
+    """PLAN-LIBELLES — ``(textes, boites)`` : le nom puis les cotes de chaque obstacle (les deux plans), sans
+    recouvrir un autre libellé, un obstacle ni un module. Aucune place libre : sous l'obstacle."""
+    from .planche_pan import _libre
+
+    formes = [[vers_feuille(c) for c in _coins_d_obstacle(o)] for o in obstacles]
+    boites, textes = [], []
+    for obstacle, forme in zip(obstacles, formes):
+        lignes = (NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle'), _cotes_d_obstacle(obstacle))
+        demi = 0.3 * 2.6 * max(len(ligne) for ligne in lignes)
+
+        def boite(place):
+            return (place[0] - demi, place[1] - 2.6, place[0] + demi, place[1] + 3.5)
+
+        places = list(_places_d_un_libelle(_boite_englobante(forme), demi))
+        x, y = next((p for p in places
+                     if _libre(boite(p), boites + list(reserves), (), formes + list(modules))), places[0])
+        boites.append(boite((x, y)))
+        textes.append(''.join('<text x="%.2f" y="%.2f" font-size="2.6" text-anchor="middle" fill="#000000">%s</text>'
+                              % (x, y + 2.9 * rang, texte) for rang, texte in enumerate(lignes)))
+    return textes, boites
 
 
 def _cases(cadre, pas=10.0):
@@ -173,12 +213,7 @@ def _noms_des_pans(geometrie, vers_feuille, coins_du_module):
     pans = geometrie.get('pans') or []
     if len(pans) < 2:
         return ''
-    modules = []
-    for pan in pans:
-        pan = pan if 'module_m' in pan else dict(pan, module_m=geometrie.get('module_m'))
-        for centre in pan['modules']:
-            coins = coins_du_module(pan, centre)
-            modules.append([vers_feuille(c) for c in (coins or (centre,) * 4)])
+    modules = _modules_sur_la_feuille(geometrie, vers_feuille, coins_du_module)
     # Une grille de 10 mm range les modules : un essai ne relit que ceux de ses cases, jamais les 2 000.
     grille = {}
     for rang, coins in enumerate(modules):

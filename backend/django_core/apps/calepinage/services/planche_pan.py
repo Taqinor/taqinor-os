@@ -27,7 +27,7 @@ from core.calepinage.geometrie import point_dans_polygone
 from .chaines import COULEUR_NON_AFFECTE
 from .planche_chaines import _boite_du_texte, ecarter_du_cadre, reporter_hors_du_cadre
 from .planche_mentions import (
-    NOMS_D_OBSTACLES, _coins_d_obstacle, _cotes_d_obstacle, _dessin_d_obstacle, _nom_d_obstacle,
+    NOMS_D_OBSTACLES, _coins_d_obstacle, _cotes_d_obstacle, _dessin_d_obstacle, _noms_des_obstacles,
 )
 from .planche import (
     GRIS_PAN, GRIS_TEXTE, MENTION_NON_CHAINE, NOIR, ORANGE,
@@ -1019,10 +1019,14 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
                                         contour=NOIR, remplissage='#ffffff'))
     positions = _positions_des_numeros(modules_du_pan, chaines, vers_feuille)
     corps += [_forme_du_module(m, vers_feuille) for m in modules_du_pan]
-    corps += [_nom_d_obstacle(o, vers_feuille) for o in obstacles_du_pan]  # après les modules : jamais recouverts
     contour = [vers_feuille(p) for p in pan['points']]
     # ACAL2162 — le titre de la page est une zone réservée : aucune valeur ni lettre de cote n'y est posée.
     reserve = [_boite_de_texte(10.0, 14.0, 6.0, len(titre) + 2)]
+    noms, boites_des_noms = _noms_des_obstacles(
+        obstacles_du_pan, vers_feuille, [[vers_feuille(c) for c in m['coins']] for m in modules_du_pan if m['coins']],
+        reserve)
+    corps += noms  # après les modules : jamais recouverts
+    reserve += boites_des_noms  # aucune valeur de cote sur un nom d'obstacle
     corps += _cotes_dessinees(distances, cotes_de_zones, vers_feuille,
                               _numeros_de_modules(modules_du_pan, vers_feuille, positions) + reserve,
                               list(zip(contour, contour[1:] + contour[:1])),

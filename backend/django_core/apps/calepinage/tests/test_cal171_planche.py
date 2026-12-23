@@ -494,6 +494,44 @@ class CotesDuToitSeulTest(SimpleTestCase):
         for svg in dessins():
             self.assertEqual([len(p.split()) for p in re.findall(trace, svg)], [5])
 
+    def test_plan_libelles_deux_obstacles_proches_et_un_module_dessous(self):
+        import copy
+        import re
+
+        from apps.calepinage.services.planche_pan import _svgs_de_pans
+
+        layout = copy.deepcopy(LAYOUT)
+        modele = layout['zones'][0]['obstacles'][0]
+
+        def pose(repere, est, nord):
+            return dict(modele, id=repere, widthM=0.6, lengthM=0.6,
+                        centerLng=-7.6 + est * 1.0778e-5, centerLat=33.5 + nord * 8.98e-6)
+
+        # Deux souches à 30 cm l'une de l'autre, une troisième près du bord bas, juste au-dessus d'un module.
+        layout['zones'][0]['obstacles'] = [pose('a', 4.0, 5.0), pose('b', 4.9, 5.0), pose('c', 1.0, 2.1)]
+        for svg in (svg_de_planche(geometrie_de_planche(layout)), ''.join(_svgs_de_pans(layout, []))):
+            boites = []
+            for x, y, texte in re.findall(
+                    r'<text x="([\d.]+)" y="([\d.]+)" font-size="2\.6" text-anchor="middle"[^>]*>([^<]*)</text>', svg):
+                demi = 0.3 * 2.6 * len(texte)
+                boites.append((float(x) - demi, float(y) - 2.6, float(x) + demi, float(y)))
+            self.assertEqual(len(boites), 6)
+            formes = []
+            for classe, points, fond in re.findall(
+                    r'<polygon (class="obstacle" )?points="([^"]+)" fill="([^"]+)"', svg):
+                if fond == '#111111':  # la flèche du nord
+                    continue
+                xs, ys = zip(*[[float(v) for v in p.split(',')] for p in points.split()])
+                formes.append((bool(classe), (min(xs), min(ys), max(xs), max(ys))))
+            aire = max((b[2] - b[0]) * (b[3] - b[1]) for _o, b in formes)
+            modules = [b for obstacle, b in formes if not obstacle and (b[2] - b[0]) * (b[3] - b[1]) < aire / 3.0]
+            self.assertEqual(len(modules), 2)
+            autres = modules + [b for obstacle, b in formes if obstacle]
+            for rang, boite in enumerate(boites):
+                for autre in boites[rang + 1:] + autres:
+                    self.assertFalse(boite[0] < autre[2] and autre[0] < boite[2]
+                                     and boite[1] < autre[3] and autre[1] < boite[3], (boite, autre))
+
     def test_plan_pan_obstacle_dessine_et_lisible_sur_la_page_du_pan(self):
         import copy
 
