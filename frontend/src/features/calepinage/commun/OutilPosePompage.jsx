@@ -32,7 +32,7 @@ function PrealablesDevisAgricole({ contexte }) {
   const manques = manquesAtelierPompage(contexte)
   if (!manques.champ && !manques.pompe) return null
   return (
-    <ul className="m-0 flex flex-col gap-1 pl-4" data-testid="cal-prealables-devis-agricole">
+    <ul className="m-0 flex flex-col gap-1 pl-4">
       {manques.champ && <li>Aucun panneau dessiné : <Link to="?onglet=terrain" className="cal-res-lien">dessiner le champ</Link>.</li>}
       {manques.pompe && <li>Aucun pompage calculé : <Link to="?onglet=pompage" className="cal-res-lien">calculer le pompage</Link>.</li>}
     </ul>
