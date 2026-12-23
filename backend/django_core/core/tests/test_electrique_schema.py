@@ -13,6 +13,7 @@ pans, hybride avec batterie.
 Aucune base de données : ``unittest`` pur.
 """
 
+import dataclasses
 import re
 import unittest
 import xml.etree.ElementTree as ET
@@ -635,6 +636,15 @@ class LeTableauEstLaListeDesProtections(unittest.TestCase):
                               % protection.repere)
             for cable in resultat.cables:
                 self.assertIn(cable.repere, textes)
+
+    def test_une_longueur_inconnue_se_dit_non_calculee(self):
+        entree = dataclasses.replace(_mono_reseau(), dc_m=0.0, ac_m=0.0)
+        resultat = concevoir(entree)
+        self.assertTrue(resultat.cables)
+        quantites = [ligne[3] for ligne in lignes_tableau(resultat)]
+        self.assertEqual(quantites[-len(resultat.cables):],
+                         ["non calculée"] * len(resultat.cables))
+        self.assertNotIn("0,0 m", _textes(rendre_schema(entree, resultat)))
 
     def test_le_tableau_a_ses_entetes(self):
         entree = _mono_reseau()
