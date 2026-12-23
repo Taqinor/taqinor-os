@@ -102,6 +102,7 @@ import { motifPanExistant, direEcartALaPose, phrasePoseLibreTenue, tenirPoseLibr
 import { EVT_POSE_RELUE } from './alignementRangees'; // ACAL1521
 import { buildFallbackLayoutDom } from './layoutEditorFallbackDom'; // PV29
 import { estRefus, kwcDuPan, lireModulesDisponibles, moduleEffectifDuPan } from './moduleSelect'; // ACAL1520 ; lot 22 (reprise)
+import { atelierEnLectureSeule } from './lectureSeule';
 
 /** Décimal à 1 chiffre, à la française (identique à l'entrée). */
 const fmt1 = (n: number): string =>
@@ -2145,7 +2146,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   }
 
   document.addEventListener('keydown', (e) => {
-    if (!ctx.layoutMode || !ctx.layoutState) return;
+    if (!ctx.layoutMode || !ctx.layoutState || atelierEnLectureSeule()) return;
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
     // ACAL553 — Ctrl + C / V : jamais dans un champ de saisie ; sans sélection libre, la touche reste au navigateur.
@@ -2886,6 +2887,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
 
   // — Souris —
   map.on('mousedown', (e) => {
+    if (atelierEnLectureSeule()) return;
     // PV25 — Maj + glissé = rectangle de sélection (marquee) au lieu d'un déplacement.
     // PV29 — Alt = modificateur de SUPPRESSION (un clic nu sélectionne désormais).
     // PV34 — Ctrl/⌘ = modificateur de BASCULE (ajouter/retirer un panneau du groupe). On
@@ -2901,7 +2903,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   // sans mode à activer (le zoom au double-clic est déjà désactivé par l'entrée). C'est le
   // geste « prendre la rangée » : ensuite un glissé (ou les flèches) l'emmène en bloc.
   map.on('dblclick', (e) => {
-    if (!ctx.layoutMode || isObstacleMode() || !ctx.layoutState) return;
+    if (!ctx.layoutMode || isObstacleMode() || !ctx.layoutState || atelierEnLectureSeule()) return;
     const hit = layoutPanelAt(e.point);
     if (hit == null) return;
     if (selectRow(hit).length) e.preventDefault();
@@ -2980,6 +2982,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   }
   map.on('touchstart', (e) => {
     if (e.points && e.points.length > 1) return; // multi-touch (pinch) → pas un glissé panneau
+    if (atelierEnLectureSeule()) return;
     if (beginLayoutDrag(e.point)) {
       e.preventDefault();
       // W88 — appui long → suppression du panneau saisi (s'il n'a pas bougé entre-temps).

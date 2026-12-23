@@ -31,6 +31,7 @@ import PanneauEtape from './PanneauEtape'
 import { BoutonOr } from './primitives'
 import RailEtapes from './RailEtapes'
 import { useToastsHorsDuBouton } from './toastsAtelier'
+import { RAISON_LECTURE_SEULE } from '../../conflitEcriture'
 
 /* ============================================================================
    COQUE (maquettes 22/11) — L'ATELIER PLEIN ÉCRAN DU MODULE CALEPINAGE.
@@ -310,8 +311,9 @@ function useOutilsDessinInertes(ferme) {
     if (!ferme) return undefined
     const outils = [...(groupe.current?.querySelectorAll(OUTILS_DESSIN) ?? [])]
       .filter((el) => !el.matches(OUTILS_LECTURE) && !el.querySelector(OUTILS_LECTURE))
-    outils.forEach((el) => el.setAttribute('inert', ''))
-    return () => outils.forEach((el) => el.removeAttribute('inert'))
+    // Un élément `inert` ne reçoit plus le survol : la raison se pose sur son parent.
+    outils.forEach((el) => { el.setAttribute('inert', ''); el.parentElement?.setAttribute('title', RAISON_LECTURE_SEULE) })
+    return () => outils.forEach((el) => { el.removeAttribute('inert'); el.parentElement?.removeAttribute('title') })
   }, [ferme])
   return groupe
 }
@@ -580,7 +582,7 @@ export default function CoqueAtelier({
   return (
     <ContexteCoque.Provider value={valeurCoque}>
       <div className="rp9-host cal-coque" data-testid="cal-coque" data-etape={cleEtape} data-cadre={cadre}
-        data-avance={expert ? '1' : '0'} data-expert={expert ? '1' : '0'} data-feuille={feuille ? '1' : undefined}
+        data-avance={expert ? '1' : '0'} data-expert={expert ? '1' : '0'} data-feuille={feuille ? '1' : undefined} data-lecture-seule={ecranProps.outilsFermes === true ? '1' : undefined}
         data-presentation={presentation ? '1' : undefined}>
         <BarreProjet cache={!!presentation} retour={retour} titre={titre} expert={expert} onExpert={basculerExpert}
           sousTitre={sousTitrePose(resultatServi, poseVivante, { pompage: estAtelierPompage(ecranProps.contexte) }) || sousTitre}
