@@ -103,3 +103,12 @@ def libelles_ventes(user, *, devis=None, facture=None):
         if trouve is not None:
             out['facture'] = _libelle_facture(trouve)
     return out
+
+
+def devis_fige_par_statut(devis):
+    """P95-09 — le mot du statut (« accepté », « refusé », « expiré ») d'un
+    devis ACTIF que ``domain/modifiabilite`` gèle par son statut, ``''`` sinon.
+    Un tel devis ne se resynchronise pas : il se révise. Lecture pure."""
+    from .domain.modifiabilite import _libelle_statut, gel_par_statut
+
+    return _libelle_statut(devis).lower() if gel_par_statut(devis) else ''

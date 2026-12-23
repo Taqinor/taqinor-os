@@ -238,7 +238,7 @@ def _controle_devis_fige(code, libelle, devis, constat, cible=CIBLE_DOCUMENTS):
     """La ligne « info » d'un devis gelé par son statut, ou ``None`` : elle dit
     ce que le devis garde et renvoie à « Réviser », jamais à « Resynchroniser »
     (le serveur le refuserait)."""
-    from apps.ventes.selectors_calepinage import devis_fige_par_statut
+    from apps.ventes.selectors_libelles import devis_fige_par_statut
 
     statut = devis_fige_par_statut(devis)
     if not statut:
