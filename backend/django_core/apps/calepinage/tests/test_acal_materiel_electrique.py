@@ -889,6 +889,27 @@ class MaterielRetenuParLeDevis(BaseMateriel):
         self.assertIn('au devis DEV-ACAL56-1', ecarts[0])
         self.assertIn('Onduleur hybride 10 kW', ecarts[0])
 
+    def test_devis_envoye_sur_un_autre_onduleur_que_la_simulation_la_phrase_le_dit(self):
+        """Lot 69 — devis envoyé avec B, simulation câblée sur A : l'arbitrage n'existe que sur un brouillon,
+        l'écran Électrique le dit donc lui-même. Brouillon, devis concordant ou pas de simulation : rien."""
+        self._conception()
+        phrase = (f'Le devis envoyé porte {self.hybride.nom} ; ce calepinage est câblé sur {self.onduleur.nom}. '
+                  'Révisez le devis en version 2 pour les aligner.')
+        devis = self._devis(self.module_devis, self.hybride)
+        calepinage = self._calepinage(devis=devis)
+        cable = dict(calepinage.resultat, simulation={'onduleur_retenu': {'produit': self.onduleur.pk}})
+        for statut, resultat, attendu in (('envoye', cable, [phrase]), ('brouillon', cable, []),
+                                          ('envoye', calepinage.resultat, [])):
+            with self.subTest(statut=statut, simule='simulation' in resultat):
+                Devis.objects.filter(pk=devis.pk).update(statut=statut)
+                type(calepinage).objects.filter(pk=calepinage.pk).update(resultat=resultat)
+                bloc = self.api.get(url_entree(calepinage.pk)).data['devis_retenu']
+                self.assertEqual(bloc['ecarts'], attendu)
+        LigneDevis.objects.filter(devis=devis, produit=self.hybride).update(
+            produit=self.onduleur, designation=self.onduleur.nom)
+        type(calepinage).objects.filter(pk=calepinage.pk).update(resultat=cable)
+        self.assertEqual(self.api.get(url_entree(calepinage.pk)).data['devis_retenu']['ecarts'], [])
+
     def test_sans_devis_inchange(self):
         reponse = self.api.get(url_entree(self._calepinage().pk))
         self.assertIsNone(reponse.data['devis_retenu'])

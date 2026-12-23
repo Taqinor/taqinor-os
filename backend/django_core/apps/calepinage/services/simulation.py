@@ -53,7 +53,7 @@ from .chaine_pertes import (
     appliquer_chaine,
     bloc_serie_horaire, completude_de_la_chaine, decision_meteo,
 )
-from . import batterie_du_devis as _bat, consommation as _conso
+from . import agregation_electrique as _agr, batterie_du_devis as _bat, consommation as _conso
 from .etapes.autoconsommation import (CLE_TAUX_CONCEPTION, bloc_autoconsommation, taux_de_la_conception,
                                       motif_conso_de_la_conception_changee as conso_changee)
 from .etapes.batterie import bloc_batterie
@@ -69,7 +69,7 @@ from .pvgis_serie import (
 )
 from . import irradiation_mensuelle as _irr
 from . import (devis_apercu as _devis_apercu, etapes as _etapes, production_parties as _parties,
-               transposition as _transposition)
+               periode_meteo as _periode, transposition as _transposition)
 from .a_renseigner import construire as construire_a_renseigner
 from .bifacial_sheds import CLE_HORIZONTALE_LEGALE
 from .horizon import profil_depuis_document
@@ -1303,14 +1303,14 @@ def motif_resultat_a_relancer(resultat, document, porteur=None, *, lie=None):
     servie, donc ``productible_de_la_pose`` des devis),
     ``assistant._simulation_stockee`` et
     ``comparaison.simulation_perimee_de_la_variante`` (le comparatif des
-    variantes). Quatre causes, ciblées, sans toucher ``VERSION_SIMULATION`` (qui périmerait tout) :
-    une période partielle publiée comme une année (R62), une chaleur de champ au sol ou d'ombrière
-    non comptée (R69), conso de la conception (R27-5) ou batterie du devis changée. ``lie`` : porte le devis."""
+    variantes). Causes ciblées (``VERSION_SIMULATION`` périmerait tout) : période partielle (R62), chaleur non
+    comptée (R69), panneaux absents (P95-12), conso de la conception (R27-5) ou batterie du devis changée.
+    ``lie`` : porte le devis."""
     from .etapes.thermique import motif_chaleur_non_comptee
-    from .periode_meteo import motif_range_comme_annuel
 
-    return (motif_range_comme_annuel(resultat) or motif_chaleur_non_comptee(resultat, document, lie or porteur)
-            or conso_changee(resultat, document, porteur) or _bat.motif_batterie_changee(resultat, document, porteur))
+    return (_periode.motif_range_comme_annuel(resultat) or motif_chaleur_non_comptee(resultat, document, lie or porteur)
+            or _agr.motif_absents(resultat, document, lie or porteur) or conso_changee(resultat, document, porteur)
+            or _bat.motif_batterie_changee(resultat, document, porteur))
 
 
 def _ajouter_avertissement(blocs, texte):

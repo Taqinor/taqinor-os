@@ -44,7 +44,7 @@ __all__ = ["build_electrical_design", "conception_electrique_stockee",
            "groupes_protections", "objets_moteur_depuis_contrat",
            "artefact_a_rejouer", "FORMAT_CONTRAT",
            "VARIABLES_MODULE_REQUISES", "VARIABLES_ONDULEUR_REQUISES",
-           "DC_M_MINIMUM", "DC_M_PAR_DEFAUT", "AC_M_DEFAUT"]
+           "DC_M_PAR_DEFAUT", "AC_M_DEFAUT"]
 
 #: L-1V (24/08/2026) — VERSION DU FORMAT de l'artefact ``electrical_design``.
 #: Elle entre dans l'empreinte des entrées : un devis dont l'étude a été rangée
@@ -62,7 +62,6 @@ FORMAT_CONTRAT = 2
 #: longueur individuelle (``core.electrique.cables.dimensionner_cables``,
 #: qui compte les conducteurs pour le métrage total du bordereau). AC
 #: onduleur → tableau : 15 m. Les deux sont surchargeables (``dc_m``/``ac_m``).
-DC_M_MINIMUM = 10.0
 DC_M_PAR_DEFAUT = 30.0
 AC_M_DEFAUT = 15.0
 
@@ -856,7 +855,10 @@ def construire_entree_et_source(devis, overrides=None, *,
         source_temperatures = SOURCE_DEFAUT
     # ACAL165 — longueurs : surcharge, sinon la SAISIE du calepinage.
     ac_defaut = site.get("ac_m") or AC_M_DEFAUT
-    if "dc_m" in reglages or "ac_m" in reglages:
+    # 0, négatif, vide ou illisible n'est pas une mesure : non saisie, donc la même suite.
+    saisies = {cle: metres for cle in ("dc_m", "ac_m")
+               if 0 < (metres := _flottant(reglages.get(cle), 0.0)) < float("inf")}
+    if saisies:
         source_longueurs = SOURCE_SURCHARGE
     elif site.get("dc_m") or site.get("ac_m"):
         source_longueurs = SOURCE_CALEPINAGE
@@ -868,7 +870,7 @@ def construire_entree_et_source(devis, overrides=None, *,
         onduleur=onduleur,
         groupes=groupes,
         dc_m=0.0,
-        ac_m=_flottant(reglages.get("ac_m"), ac_defaut),
+        ac_m=saisies.get("ac_m", ac_defaut),
         phases=phases,
         regime=regime,
         batterie=(bool(reglages["batterie"]) if "batterie" in reglages
@@ -893,10 +895,7 @@ def construire_entree_et_source(devis, overrides=None, *,
         chaines_inegales_sur_bloquant_seul=chaines_inegales_ouvertes(devis),
     )
 
-    if "dc_m" in reglages:
-        dc_m = _flottant(reglages.get("dc_m"), DC_M_MINIMUM)
-    else:
-        dc_m = site.get("dc_m") or DC_M_PAR_DEFAUT
+    dc_m = saisies.get("dc_m") or site.get("dc_m") or DC_M_PAR_DEFAUT
     source = {"temperatures": source_temperatures,
               "longueurs": source_longueurs, "regime": source_regime}
     if sur_surfaces:  # ACAL2159 — la marque rangée avec l'étude (absente : empreintes d'avant inchangées)

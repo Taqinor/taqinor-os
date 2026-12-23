@@ -52,7 +52,7 @@ from core.calepinage.pans_poses import POSES, pans_poses
 
 from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
-from .planche_mentions import _date_du_pied, _texte_d_un_versant, _versants_est_ouest
+from .planche_mentions import _date_du_pied, _texte_d_orientation, _versants_est_ouest
 from .repere_tables import (
     PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
 from .valeurs import nombre as _nombre, pente_du_pan
@@ -1090,32 +1090,6 @@ def _source_de_zone(zone):
         return source_de_zone(zone)
     except ValueError:
         return ''
-
-
-def _degres(valeur):
-    """« 180° » / « 15,5° » — jamais un entier forcé sur une mesure décimale."""
-    nombre = float(valeur)
-    if abs(nombre - round(nombre)) < 0.05:
-        return '%d°' % int(round(nombre))
-    return ('%.1f' % nombre).replace('.', ',') + '°'
-
-
-def _texte_d_orientation(pan):
-    """« Pan Sud — azimut 180° · inclinaison 15° », les absences OMISES.
-
-    Un pan dont l'azimut n'est pas connu n'affiche PAS « 0° » : il n'affiche
-    pas d'azimut. Le zéro d'une mesure absente est un mensonge lisible.
-    """
-    mentions = [_texte_d_un_versant(v) for v in pan.get('versants') or ()]
-    if not mentions and pan.get('azimut_deg') is not None:
-        mentions.append('azimut %s' % _degres(pan['azimut_deg']))
-    if pan.get('pente_deg') is not None:
-        mentions.append('inclinaison %s' % _degres(pan['pente_deg']))
-    if not mentions:
-        return ''
-    nom = pan.get('libelle') or pan.get('repere') or ''
-    return '%s — %s' % (nom, ' · '.join(mentions)) if nom \
-        else ' · '.join(mentions)
 
 
 def _lignes_d_orientation(geometrie):

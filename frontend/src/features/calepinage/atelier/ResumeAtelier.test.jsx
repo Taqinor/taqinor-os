@@ -5,11 +5,12 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react'
 
 let resultatServi = null
-vi.mock('./simulationFraiche', () => ({ useSimulationEtDuree: () => ({ p50: null, resultat: resultatServi }) }))
+let p50Servi = null
+vi.mock('./simulationFraiche', () => ({ useSimulationEtDuree: () => ({ p50: p50Servi, resultat: resultatServi }) }))
 
 const { default: ResumeAtelier } = await import('./ResumeAtelier')
 
-afterEach(() => { cleanup(); vi.useRealTimers(); resultatServi = null })
+afterEach(() => { cleanup(); vi.useRealTimers(); resultatServi = null; p50Servi = null })
 
 const DOCUMENT = {
   result: { panels: 5, kwc: 3.55 },
@@ -39,6 +40,13 @@ describe('ResumeAtelier — un seul compte pour tout le calepinage (R5B-N2)', ()
     resultatServi = { pose: { total_modules: 11, kwc: 7.87 } }
     render(<ResumeAtelier calepinageId={2} lireLayout={() => document861} />)
     expect(kwc()).toBe('8,61 kWc')
+  })
+
+  it('P95-11 — un P50 servi à 0 : « Production non calculée », jamais « P50 0 kWh »', () => {
+    p50Servi = 0
+    render(<ResumeAtelier calepinageId={2} lireLayout={() => DOCUMENT} />)
+    expect(screen.getByTestId('cal-resume-production')).toHaveTextContent('Production non calculée')
+    expect(screen.getByTestId('cal-resume-atelier')).not.toHaveTextContent('P50 0')
   })
 
   it('aucune pose comptée sur le document : le `result` servi, comme avant', () => {

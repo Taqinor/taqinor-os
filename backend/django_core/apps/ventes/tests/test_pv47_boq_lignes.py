@@ -290,6 +290,31 @@ class AjouterBoqEndpointTest(TestCase):
         self.assertEqual(resp.data['remplacees'], [])
         self.assertEqual(len(resp.data['avertissements']), 2)
 
+    def test_quantite_nulle_ou_inconnue_ligne_omise_et_champ_nomme(self):
+        """Ni ligne à 0 m, ni « 1 » fabriqué : la ligne est omise, le champ à remplir est nommé,
+        et la ligne de même rôle déjà au devis N'EST PAS retirée."""
+        devis = self._make_devis()
+        for brut in (0, 0.0, None, '', 'abc', -4, 'NaN', 'Infinity'):
+            with self.subTest(brut=brut):
+                LigneDevis.objects.filter(devis=devis).delete()
+                Devis.objects.filter(pk=devis.pk).update(electrical_design={'bom': [
+                    *({**item, 'quantite': brut} for item in BOM[:3]), BOM[3]]})
+                cable = LigneDevis.objects.create(
+                    devis=devis, designation='Câble solaire Nexans 6mm² (au mètre)', quantite=60,
+                    prix_unitaire=Decimal('13'), role_devis='cable_dc', ligne_composee=True)
+                resp = self.api.post(self._url(devis), {}, format="json")
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual([li['produit'] for li in resp.data['lignes']],
+                                 [self.disjoncteur.pk])
+                self.assertEqual(resp.data['manques'], [])
+                self.assertEqual(resp.data['remplacees'], [])
+                self.assertTrue(LigneDevis.objects.filter(pk=cable.pk).exists())
+                dc, ac, organe = resp.data['avertissements']
+                self.assertIn('Liaison DC (m)', dc)
+                self.assertIn('Liaison AC (m)', ac)
+                self.assertIn('Parafoudre DC', organe)
+                self.assertNotIn('Liaison', organe)
+
     def test_aucun_prix_achat_dans_la_reponse(self):
         devis = self._make_devis()
         resp = self.api.post(self._url(devis), {}, format="json")

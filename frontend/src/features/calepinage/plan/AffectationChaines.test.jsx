@@ -1490,3 +1490,12 @@ describe('D-ACAL-315 — chaînes affichées sans trou', () => {
     expect(apercu.map((l) => [l.chaine, l.chaine_affichee])).toEqual([[1, 1], [4, 2]])
   })
 })
+
+describe('BarreRaccordement en lecture seule', () => {
+  it('« Modifier une chaîne » est inactif avec sa raison', () => {
+    render(<MemoryRouter><BarreRaccordement calepinageId={7} lectureSeule onModifier={() => {}} /></MemoryRouter>)
+    const bouton = screen.getByRole('button', { name: 'Modifier une chaîne' })
+    expect(bouton.disabled).toBe(true)
+    expect(bouton.title).toMatch(/révisez le devis/i)
+  })
+})

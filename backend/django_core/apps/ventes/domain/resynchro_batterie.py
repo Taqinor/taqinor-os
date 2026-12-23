@@ -17,7 +17,8 @@ def _retirer_accessoires_batterie(verrou, avertissements):
     from apps.ventes.domain.composition import _est_au_prix_catalogue
     from apps.ventes.domain.resynchronisation import _quantite_verrouillee
 
-    if verrou.statut != verrou.Statut.BROUILLON:
+    # Statut relu sous le verrou de l'appelant (même transaction : la ligne est déjà tenue, rien n'attend).
+    if not type(verrou).objects.select_for_update().filter(pk=verrou.pk, statut=verrou.Statut.BROUILLON).exists():
         return []
     retires = []
     for ligne in list(verrou.lignes.select_related('produit')):

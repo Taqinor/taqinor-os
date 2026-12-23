@@ -218,6 +218,29 @@ class TestBuildFromLayout(TestCase):
                                                       'batterie disponible'), phrase)
                     self.assertIn(phrase, creation['avertissements'])
 
+    def test_jamais_de_batterie_sans_hybride_du_raccordement_du_client(self):
+        """Lot 69 — catalogue au seul hybride MONOPHASÉ : un client triphasé (ou un site commercial au
+        raccordement vide) recevait un onduleur réseau et une batterie, au prix des deux.
+        Le devis sort sans batterie et la raison est dite, y
+        compris pour le résidentiel sans souhait écrit. Mutant « refus sans la phase » : rouge."""
+        demandee, defaut = 'Batterie demandée sur la fiche, non proposée : ', 'Option batterie non proposée : '
+        layout = {'result': {'panels': 12, 'kwc': 6.6}}
+        cas = [(marche, 'les_deux', demandee) for marche in ('residentiel', 'commercial', 'industriel')]
+        for marche, souhait, debut in cas + [('residentiel', '', defaut)]:
+            for raccordement, raison in (('triphase', 'aucun onduleur hybride triphasé au catalogue.'),
+                                         ('', 'raccordement non renseigné sur la fiche.')):
+                if marche == 'residentiel' and not raccordement:
+                    continue  # D-ACAL-109 : les deux options restent (test_dacal109_…)
+                with self.subTest(marche=marche, souhait=souhait, raccordement=raccordement):
+                    lead = self._lead(batterie_souhaitee=souhait, type_installation=marche,
+                                      raccordement=raccordement)
+                    journal = {}
+                    devis = build_devis_from_layout(layout=dict(layout), user=self.user, company=self.company,
+                                                    lead=lead, journal=journal)
+                    desigs = [li.designation for li in devis.lignes.all()]
+                    self.assertFalse([d for d in desigs if 'atterie' in d or 'hybride' in d], desigs)
+                    self.assertIn(debut + raison, journal['avertissements'])
+
     def test_une_fiche_agricole_qui_demande_la_batterie_n_est_jamais_muette(self):
         """Pompage : la composition n'a pas de batterie, l'écran interne le dit ; rien de demandé, rien de dit."""
         from apps.ventes.domain.geometrie import batterie_demandee_non_proposee

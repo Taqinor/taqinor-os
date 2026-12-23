@@ -907,6 +907,27 @@ def scenario_de_resynchro(verrou, layout):
     return scenario_du_layout(layout)
 
 
+def deux_options_non_portees(verrou, layout):
+    """Lot 69 (D) — la phrase d'un premier brouillon SANS batterie alors que « Les deux options » est écrit sur
+    la fiche du lead et que la pose n'a rien choisi : la mise à jour garde ses lignes, et le dit. Une liste (vide
+    quand il n'y a rien à dire)."""
+    from apps.ventes.domain.scenario import SCENARIO_LES_DEUX
+
+    lead = getattr(verrou, 'lead', None)
+    if (lead is None or not deux_options_ecrites(lead) or not scenario_ambigu(layout)
+            or (getattr(verrou, 'etude_params', None) or {}).get('scenario') == SCENARIO_LES_DEUX
+            or not brouillon_premier(verrou) or _a_une_batterie(verrou)):
+        return []
+    return [batterie_demandee_non_proposee(layout, lead, getattr(verrou, 'company', None))
+            or MSG_DEUX_OPTIONS_NON_PORTEES]
+
+
+#: Lot 69 (D) — la batterie se composerait aujourd'hui, ce brouillon a été créé sans elle.
+MSG_DEUX_OPTIONS_NON_PORTEES = (
+    'La fiche demande les deux options, ce devis ne porte que celle sans batterie : ses lignes sont gardées. '
+    "Pour proposer les deux options, ajoutez l'option avec batterie dans le devis.")
+
+
 def batterie_a_rendre(verrou, layout):
     """Lot 73 (M2) — un premier brouillon né « sans » alors que le lead demande « avec » et que la pose n'a
     fait aucun choix : la mise à jour lui rend sa batterie même sur un dessin inchangé."""
@@ -1512,6 +1533,7 @@ from apps.ventes.domain.catalogue import (  # noqa: E402 — fin de module (anti
 from apps.ventes.domain.geometrie import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     arbitrer_compte_calepinage,
     batterie_demandee_non_proposee,
+    deux_options_ecrites,
     lire_layout,
     modeles_designes,
     scenario_ambigu,

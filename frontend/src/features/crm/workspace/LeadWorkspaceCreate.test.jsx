@@ -14,6 +14,8 @@ vi.mock('../../../api/crmApi', () => ({
     getMotifsPerte: () => Promise.resolve({ data: [] }),
     getLead: () => Promise.resolve({ data: {} }),
     getLeadDuplicates: () => Promise.resolve({ data: [] }),
+    // La ville tapée est vérifiée 700 ms après (SectionContact) : sans elle, la minuterie lève dès que le test dure.
+    villeStatut: () => Promise.resolve({ data: { statut: 'connue' } }),
     updateLead: () => Promise.resolve({ data: {} }),
     createLead: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
   },

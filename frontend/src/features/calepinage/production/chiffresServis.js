@@ -22,6 +22,12 @@ export function etatSimulation(resultat) {
   return { simule, incomplet, complet }
 }
 
+/** Lot 69 (P95-12) — des panneaux câblés manquent à la simulation : la phrase SERVIE dans `avertissements`, celle que la note
+    de calcul et le rapport impriment (serveur : `agregation_electrique.py::simulation_partielle`). Un écran qui la reçoit dit
+    « Simulation partielle », jamais « Simulation à jour ». */
+export const simulationPartielle = (resultat) => Array.isArray(resultat?.avertissements)
+  && resultat.avertissements.some((t) => typeof t === 'string' && /câblés? mais absents? de la simulation/.test(t))
+
 /**
  * Rejeu 24 — la simulation sert 0 kWh pour une pose qui a des panneaux (cascade : chaque heure hors de la plage de
  * l'onduleur, `etapes/mppt.py::_examiner`). Ce 0 n'est pas un chiffre à montrer : l'écran dit la raison en clair.

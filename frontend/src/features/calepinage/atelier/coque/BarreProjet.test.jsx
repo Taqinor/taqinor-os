@@ -8,7 +8,7 @@ import BarreProjet from './BarreProjet'
 import { sousTitrePose } from './projet'
 import CoqueAtelier from './CoqueAtelier'
 import { publierMateriel } from '../../../../api/calepinageMateriel'
-import { formaterHeureBrouillon } from '../contexteAtelier'
+import { formaterHeureBrouillon, formaterMomentCalcul } from '../contexteAtelier'
 import { exempleContrat, reponseContrat } from '../../../../test/fixtures/contractSamples'
 
 /* ACAL2079 — la coque montée lit `resultat/` et `calepinages/<id>/` (relecture de l'enregistrement) ; le reste de l'API est
@@ -973,5 +973,14 @@ describe('ACAL2177 — l’heure de l’en-tête après une saisie électrique',
     expect(barre()).toHaveTextContent(formaterHeureBrouillon(version))
     act(() => publierMateriel(1))
     await waitFor(() => expect(barre()).toHaveTextContent(formaterHeureBrouillon(saisie)))
+  })
+})
+
+describe('Simulation à jour : la date dès que le calcul n’est pas du jour (P95-15)', () => {
+  it('du jour : l’heure seule ; un autre jour : date et heure du Maroc ; illisible : rien', () => {
+    const maintenant = new Date('2026-12-23T10:00:00Z')
+    expect(formaterMomentCalcul('2026-12-23T03:48:00Z', maintenant)).toBe('03:48')
+    expect(formaterMomentCalcul('2026-12-15T03:48:00Z', maintenant)).toBe('15/12/2026 à 03:48')
+    expect(formaterMomentCalcul('', maintenant)).toBe('')
   })
 })
