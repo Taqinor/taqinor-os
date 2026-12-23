@@ -5,6 +5,9 @@ l'orientation d'un pan, et la date d'émission du pied de planche (R92-10).
 """
 from __future__ import annotations
 
+from xml.sax.saxutils import escape
+
+from core.calepinage.geometrie import point_dans_polygone
 from core.calepinage.pans_poses import lire_pans, orientation_du_pan
 
 #: R92-14 — les huit points cardinaux, en mots, depuis le nord (sens horaire).
@@ -101,6 +104,45 @@ def _nom_d_obstacle(obstacle, vers_feuille):
             % (sum(p[0] for p in points) / 4.0,
                max(p[1] for p in points) + 2.8,
                NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle')))
+
+
+def _noms_des_pans(geometrie, vers_feuille, coins_du_module):
+    """P102-17 — sur un toit à plusieurs pans, le nom de chaque pan, écrit dans son contour là où il ne recouvre aucun
+    module (à défaut juste au-dessus ou au-dessous). Un seul pan : ``''``."""
+    from .planche_pan import _libre
+
+    pans = geometrie.get('pans') or []
+    if len(pans) < 2:
+        return ''
+    modules = []
+    for pan in pans:
+        pan = pan if 'module_m' in pan else dict(pan, module_m=geometrie.get('module_m'))
+        for centre in pan['modules']:
+            coins = coins_du_module(pan, centre)
+            modules.append([vers_feuille(c) for c in (coins or (centre,) * 4)])
+    textes, poses = [], []
+    for pan in pans:
+        nom = str(pan.get('libelle') or pan.get('repere') or '')
+        points = [vers_feuille(p) for p in pan['points']]
+        if not nom or len(points) < 3:
+            continue
+        xs, ys = [p[0] for p in points], [p[1] for p in points]
+        cx, cy = sum(xs) / len(xs), sum(ys) / len(ys)
+        demi = 0.6 * 3.5 * len(nom) / 2.0
+
+        def boite(centre):
+            return (centre[0] - demi, centre[1] - 2.8, centre[0] + demi, centre[1] + 0.8)
+
+        dedans = [(x, y) for x in (min(xs) + i * (max(xs) - min(xs)) / 12.0 for i in range(1, 12))
+                  for y in (min(ys) + j * (max(ys) - min(ys)) / 12.0 for j in range(1, 12))
+                  if point_dans_polygone((x, y), points)]
+        essais = sorted(dedans + [(cx, cy)], key=lambda p: (p[0] - cx) ** 2 + (p[1] - cy) ** 2)
+        essais += [(cx, min(ys) - 1.5), (cx, max(ys) + 4.0)]
+        x, y = next((e for e in essais if _libre(boite(e), poses, (), modules)), (cx, min(ys) - 1.5))
+        poses.append(boite((x, y)))
+        textes.append('<text class="nom-de-pan" x="%.2f" y="%.2f" font-size="3.5" font-weight="bold" '
+                      'text-anchor="middle" fill="#000000">%s</text>' % (x, y, escape(nom)))
+    return '<g class="noms-de-pans">%s</g>' % ''.join(textes) if textes else ''
 
 
 def _par_chaine(electrique):

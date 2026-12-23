@@ -663,6 +663,11 @@ def _svg_de_plan_cablage(plan, *, titre='', sous_titre='', pied=''):
             if module['manuel']:
                 couche.append(_marque_manuelle(module, vers_feuille))
     couche.append('</g>')
+    # P102-17 — les noms des pans, écrits par la planche de toiture, repassent AU-DESSUS des modules teintés.
+    noms = re.search(r'<g class="noms-de-pans">.*?</g>', base, re.DOTALL)
+    if noms:
+        base = base.replace(noms.group(0), '', 1)
+        couche.append(noms.group(0))
     couche.append(_legende_svg(plan))
     # ACAL260 — un SVG empilé (toit + surfaces de pose) reçoit la couche dans
     # SA PREMIÈRE feuille (celle du toit), dont elle partage le repère.
