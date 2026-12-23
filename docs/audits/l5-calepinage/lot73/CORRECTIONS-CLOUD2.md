@@ -31,7 +31,7 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 | T8 nomenclature, câble « non calculée » | `lot69/cloud2-nomenclature` | `67338227` | FAIT (301 + 218 tests OK) |
 | T8 restes : terre forfaitaire, métré partiel | `lot69/cloud2-nomenclature-restes` | `95ddac5c` | FAIT (2 commits, contient `67338227` ; 222 tests OK) |
 | T8 reste : ligne de câble à quantité 0 sur un devis | `lot69/cloud2-cable-devis-zero` | — | en cours (constat à établir d'abord, opus) |
-| T9 liste des calepinages (composition rangée, chargement par pages) | `lot69/cloud2-liste-rapide` | — | en cours |
+| T9 liste des calepinages (composition en cache, pagination) | `lot69/cloud2-liste-rapide` | `6e2a4de5` | FAIT avec une limite (premier affichage) ; écran non joué |
 
 ### ALERTE — ACAL2175 fusionnée à moitié
 
@@ -94,6 +94,17 @@ Sur la base, `services/empreinte_livrable.py` sert `VERSION_RENDU = 3` alors que
 - NON vérifié : le parcours à l'écran ; ce que devient la clé `saisie_electrique_le` à la DUPLICATION ou à la RESTAURATION d'un calepinage (à regarder avant de cocher) ; suite complète et build.
 - À rejouer (bureau puis 390 × 844) : ouvrir un calepinage, noter l'heure, attendre 1 min ; étape Électrique > « Comparer avec N autres onduleurs » > Appliquer → toast « Onduleur enregistré » et nouvelle heure ; idem depuis l'onglet Matériel et le sélecteur d'onduleur de la carte ; recharger : même heure.
 - Rouge de la base à passer au banc de test : un test « file à traiter » (nom exact dans le rapport de l'agent, non départagé ici).
+
+### T9 — `lot69/cloud2-liste-rapide` @ `6e2a4de52d58e20b950005c0fe57517398829afb` — FAIT, avec une limite
+
+- A, serveur (`a745f69f8`, + `a89e79111` flake8). Mesure, lignes à version courante sans devis ni onduleur rangé, 1 / 5 lignes, au DEUXIÈME affichage : avant 55 / 191 requêtes et 1 / 5 compositions ; après 24 / 24 requêtes et 0 composition. Correction : cache par société, clé = pose + empreinte du catalogue entier + `updated_at`, durée 1 h, lu par la LISTE seule ; pas de migration. `ventes/selectors_calepinage.empreintes_du_materiel` rend désormais 4 valeurs ; la conception absente d'un lead n'est plus relue.
+  - LIMITE : le PREMIER affichage (cache froid, ou après 1 h, ou après un changement de catalogue) compose encore une fois par ligne. La voie « ranger la composition avec la simulation » n'a pas été prise ; à décider si ce premier affichage reste trop lent.
+  - Test : `test_api_liste.OnduleurDeListeSansRangementTest`, rouge `(1, 5) != (0, 0)` puis vert. Aucun budget relevé. `test_calx390` a19 passe (sur la base aussi) ; a16 reste rouge (`Items in the second set but not the first: 101`), comme sur la base.
+- B, écran (`6e2a4de52`). CONSTAT : la liste paginait DÉJÀ (24 par page, lignes gardées pendant le chargement) ; la route est inchangée (`count/next/previous/results`, `page`, `page_size`), aucun contrat modifié. Le vrai défaut trouvé : « Suivant » sautait une page après une page en cours ou en échec. Corrigé : « Précédent / Suivant » grisés pendant une lecture et après un filtre en échec ; un échec laisse la liste, dit l'erreur et offre « Réessayer ». Le délai de 20 s (+ 1 relance) par page RESTE.
+  - Tests : vitest rouge `3 failed | 66 passed` puis 72/72 ; eslint OK. Le test back de pagination (autre société exclue) est vert d'emblée (rouge obtenu seulement par mutation temporaire de `core/pagination.py`, restaurée).
+- Gardes : flake8, `lint-imports` 22/0, placement, `check_services_appeles`, `check_api_shapes` OK ; `check_forme_code` : les 4 constats de la base.
+- ROUGES DE LA BASE `4ecaa8811b` reproduits par l'agent sans son code (pour le banc de test) : `test_calx390` a16 ; `test_la_file_a_traiter_ne_calcule_rien_du_moteur` (127 > 122 requêtes) ; `test_la_marque_porte_la_cle_du_logo_jamais_ses_balises` (`3 != 4`, corrigé par `lot69/cloud2-version-rendu`) ; `test_p93_07_apercu_dit_la_batterie_demandee_et_non_proposee` (`(1, []) != (2, [])`).
+- À rejouer : `/calepinage` avec plus de 24 lignes, « Suivant » (lignes gardées, boutons grisés) ; réseau coupé, « Suivant » → liste intacte, message et « Réessayer » ; réseau rétabli, « Réessayer » → page 2 ; réseau coupé, taper une recherche → liste gardée, pagination grisée.
 
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
