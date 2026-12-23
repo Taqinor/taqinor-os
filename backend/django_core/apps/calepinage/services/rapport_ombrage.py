@@ -97,7 +97,7 @@ AVERTISSEMENT_SANS_COURSE_SOLEIL = (
 _ORIGINES_EMPLOYEES = ('dem_pvgis', 'profil_mesure', 'saisie')
 
 
-def etape_du_calcul(resultat, code):
+def _etape_du_calcul(resultat, code):
     """P102-13 — ``(appliquée, motif)`` de l'étape ``code`` des cascades servies,
     ``(None, '')`` quand aucune ne la porte (rien ne s'affirme)."""
     resultat = resultat if isinstance(resultat, dict) else {}
@@ -122,7 +122,7 @@ def horizon_de_la_simulation(resultat):
     origine = str((meteo.get('horizon') or {}).get('origine') or '')
     if origine in _ORIGINES_EMPLOYEES:
         return origine
-    appliquee, _motif = etape_du_calcul(resultat, 'horizon')
+    appliquee, _motif = _etape_du_calcul(resultat, 'horizon')
     if appliquee:
         return 'conception'
     return 'aucun' if meteo or appliquee is False else None
@@ -362,7 +362,7 @@ def _construire_rapport_ombrage(calepinage, *, langue=None, resultat=None,
         'matrice_12x24': matrice,
         'moyennes_mensuelles': _moyennes_mensuelles(matrice),
         'horizon': horizon,
-        'matrice_employee': etape_du_calcul(resultat, 'ombrage_proche'),
+        'matrice_employee': _etape_du_calcul(resultat, 'ombrage_proche'),
         'horizon_employe': horizon_de_la_simulation(resultat),
         'avertissements': [AVERTISSEMENT_SANS_COURSE_SOLEIL],
     }

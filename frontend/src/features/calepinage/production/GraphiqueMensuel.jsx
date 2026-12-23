@@ -10,6 +10,7 @@ import {
   CHART_GRID_STYLE, CHART_TOKENS, animationDuration,
 } from '../../../ui/charts/chart-theme.js'
 import { echelle, lectureMensuelle } from './GraphiqueMensuel.helpers'
+import { motifSelonLeVerdict } from './chiffresServis'
 import { journeesTypes, lireCsvHoraire, texteDuFichier } from './serieHoraire'
 
 /* ACAL453 — GRAPHIQUE MENSUEL Production / Consommation / Autoconsommée.
@@ -175,8 +176,7 @@ export function MoisParMois({ data, nomProduction = null, calepinageId = null })
       {/* ACAL1631 — la consommation n'est pas servie : une ligne le dit (le motif servi), jamais un graphe muet. */}
       {avecProd && !avecConso && (
         <p className="cal-res-sourdine" data-testid="cal-res-mois-sans-conso">
-          {`Consommation non tracée : ${typeof data?.autoconsommation?.motif_absence === 'string' && data.autoconsommation.motif_absence
-            ? data.autoconsommation.motif_absence : 'aucune consommation connue pour ce calepinage.'}`}
+          {`Consommation non tracée : ${motifSelonLeVerdict(data?.autoconsommation?.motif_absence, data) || 'aucune consommation connue pour ce calepinage.'}`}
         </p>
       )}
       {enJournee ? (

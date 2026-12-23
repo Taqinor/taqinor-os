@@ -166,3 +166,11 @@ def refus_choix_article(articles):
     from apps.ventes.services import refus_choix_article as refus
 
     return refus(articles)
+
+
+def ligne_comparee_au_calepinage(devis, element, produit_id, nom):
+    """Lot 69 — l'identifiant de LA ligne du devis comparée à l'article désigné par le calepinage
+    (``apps.ventes.services.ligne_comparee_au_calepinage``). Même cliquet."""
+    from apps.ventes.services import ligne_comparee_au_calepinage as ligne
+
+    return ligne(devis, element, produit_id, nom)

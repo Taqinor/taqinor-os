@@ -31,6 +31,8 @@ const mocks = vi.hoisted(() => ({
   simulerVariante: vi.fn(), resultatJob: vi.fn(),
   // ACAL878
   explications: vi.fn(),
+  // R104-10
+  versions: vi.fn(),
 }))
 
 vi.mock('../../api/calepinageApi', () => ({
@@ -43,6 +45,7 @@ vi.mock('../../api/calepinageApi', () => ({
       supprimerVariante: mocks.supprimerVariante,
       simulerVariante: mocks.simulerVariante,
       explications: mocks.explications,
+      versions: mocks.versions,
     },
     moteur: { resultat: mocks.resultatJob },
   },
@@ -71,6 +74,9 @@ const rendre = (props = {}) => render(
 
 beforeEach(() => {
   vi.clearAllMocks()
+  window.sessionStorage.clear()
+  mocks.versions.mockResolvedValue({ data: [] })
+  mocks.layout.mockResolvedValue({ data: { roof_layout: null, layout_hash: null } })
   mocks.comparer.mockResolvedValue({ data: CONTRAT })
   mocks.retenirVariante.mockResolvedValue({ data: {} })
 })
@@ -711,5 +717,158 @@ describe('VariantesCompare — clé d’idempotence de « Retenir » (lot 70)', 
     appuyer()
     await waitFor(() => expect(mocks.retenirVariante).toHaveBeenCalledTimes(3))
     expect(cleDe(2)).not.toBe(cleDe(1))
+  })
+})
+
+describe('VariantesCompare — revenir au choix précédent (R104-10)', () => {
+  const avecRetenue = (id) => ({
+    ...CONTRAT, retenue_id: id, lignes: CONTRAT.lignes.map((l) => ({ ...l, est_retenue: l.id != null && l.id === id })),
+  })
+  /** Un serveur minimal : « retenir » bascule la retenue ET le document courant (services/variantes.py). */
+  const serveur = ({ retenue = RETENUE.id, hash = (id) => `h${id}` } = {}) => {
+    const etat = { retenue, hash: 'h-avant' }
+    if (retenue != null) etat.hash = `h${retenue}`
+    mocks.comparer.mockImplementation(async () => ({ data: avecRetenue(etat.retenue) }))
+    mocks.layout.mockImplementation(async () => ({ data: { roof_layout: {}, layout_hash: etat.hash } }))
+    mocks.versions.mockImplementation(async () => ({ data: [{ id: 77, libelle: 'Avant l’essai', layout_hash: etat.hash }] }))
+    mocks.retenirVariante.mockImplementation(async (_c, id) => { etat.retenue = id; etat.hash = hash(id); return { data: {} } })
+    return etat
+  }
+  const retenirAutre = async () => {
+    const tableau = (await screen.findByTestId(`cal-ecart_modules-${AUTRE.id}`)).closest('table')
+    const dupliquer = within(tableau).getByTestId(`cal-variante-dupliquer-${AUTRE.id}`)
+    fireEvent.click(within(dupliquer.closest('td')).getByRole('button', { name: 'Retenir' }))
+    await screen.findByTestId(`cal-retenue-${AUTRE.id}`)
+  }
+  const boutonRetour = () => screen.findByRole('button', { name: 'Revenir à la pose précédente' })
+
+  it('rien n’est proposé tant que rien n’a été retenu ici', async () => {
+    rendre()
+    await screen.findByTestId('cal-tableau-variantes')
+    expect(screen.queryByRole('button', { name: 'Revenir à la pose précédente' })).not.toBeInTheDocument()
+  })
+
+  it('revenir retient la variante d’avant, relit l’atelier et rend exactement les chiffres de départ', async () => {
+    serveur()
+    const onRecharger = vi.fn().mockResolvedValue(undefined)
+    rendre({ onRecharger })
+    const depart = (await screen.findByTestId('cal-tableau-variantes')).textContent
+    await retenirAutre()
+    fireEvent.click(await boutonRetour())
+    await screen.findByTestId(`cal-retenue-${RETENUE.id}`)
+    expect(mocks.retenirVariante).toHaveBeenLastCalledWith('1', RETENUE.id, AVEC_CLE)
+    expect(screen.getByTestId('cal-tableau-variantes').textContent).toBe(depart)
+    await waitFor(() => expect(onRecharger).toHaveBeenCalledTimes(2))
+    expect(await screen.findByText(/est de nouveau retenue, avec exactement la pose d’avant/)).toBeInTheDocument()
+  })
+
+  it('l’offre survit au rechargement de la page (onRecharger recharge tout l’atelier)', async () => {
+    serveur()
+    const { unmount } = rendre()
+    await retenirAutre()
+    await boutonRetour()
+    unmount()
+    rendre()
+    expect(await boutonRetour()).toBeInTheDocument()
+  })
+
+  it('l’offre disparaît si une autre variante a été retenue ailleurs entre-temps', async () => {
+    const etat = serveur()
+    const { unmount } = rendre()
+    await retenirAutre()
+    await boutonRetour()
+    unmount()
+    etat.retenue = NON_SIMULEE.id
+    rendre()
+    await screen.findByTestId('cal-tableau-variantes')
+    expect(screen.queryByRole('button', { name: 'Revenir à la pose précédente' })).not.toBeInTheDocument()
+  })
+
+  it('un refus du serveur est dit en clair, sans numéro d’erreur, et le retour reste possible', async () => {
+    serveur()
+    rendre()
+    await retenirAutre()
+    mocks.retenirVariante.mockRejectedValue({ response: { status: 409, data: { variante: 'Le devis lié est figé.' } } })
+    fireEvent.click(await boutonRetour())
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('Le devis lié est figé.')
+    expect(alerte).not.toHaveTextContent('409')
+    await waitFor(async () => expect(await boutonRetour()).not.toBeDisabled())
+  })
+
+  it('une pose revenue DIFFÉRENTE de celle d’avant est dite, avec la version à restaurer', async () => {
+    serveur({ hash: (id) => `autre-${id}` })
+    rendre()
+    await retenirAutre()
+    fireEvent.click(await boutonRetour())
+    expect(await screen.findByText(/n’est pas exactement celle d’avant/)).toHaveTextContent('Avant l’essai')
+    expect(screen.getByRole('link', { name: 'Ouvrir les versions' })).toHaveAttribute('href', expect.stringContaining('onglet=versions'))
+  })
+
+  it('sans variante retenue avant : pas de bouton, mais la marche à suivre et la version nommée', async () => {
+    serveur({ retenue: null })
+    rendre()
+    await retenirAutre()
+    const lien = await screen.findByRole('link', { name: 'Ouvrir les versions' })
+    expect(lien.closest('[data-zone="retour-variante"]')).toHaveTextContent('Avant l’essai')
+    expect(lien.closest('[data-zone="retour-variante"]')).toHaveTextContent('dupliquez')
+    expect(screen.queryByRole('button', { name: 'Revenir à la pose précédente' })).not.toBeInTheDocument()
+  })
+})
+
+describe('VariantesCompare — chaque « — » porte sa raison (R104-5)', () => {
+  const VIDE = {
+    role: '', statut: '', module: null, total_modules: null, total_optimal: null, kwc: null, orientation: null, marges: null,
+    methode: null, ecart_modules: null, ecart_kwc: null, ecart_p50_kwh: null,
+  }
+  const servir = (lignes) => mocks.comparer.mockResolvedValue({ data: { ...CONTRAT, lignes } })
+  const legende = () => document.querySelector('[data-zone="legende-absences"]')
+  const tirets = (racine) => [...racine.querySelectorAll('*')]
+    .filter((n) => [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim() === '—'))
+
+  it('au survol, en clair dans la cellule, et une seule fois dans la légende', async () => {
+    servir(CONTRAT.lignes.map((l) => (l.id === AUTRE.id ? { ...l, ...VIDE } : l)))
+    rendre()
+    const tableau = await screen.findByTestId('cal-tableau-variantes')
+    const vus = tirets(tableau)
+    expect(vus.length).toBeGreaterThanOrEqual(10)
+    for (const n of vus) {
+      const raison = n.getAttribute('title')
+      expect(raison).toBeTruthy()
+      expect(n).toHaveTextContent(raison)
+      expect(within(legende()).getAllByText(raison)).toHaveLength(1)
+    }
+    expect(screen.getByTestId(`cal-marges-${AUTRE.id}`)).toHaveTextContent('aucune marge mesurée sur cette pose')
+    expect(screen.getByTestId(`cal-ecart_kwc-${AUTRE.id}`)).toHaveTextContent('écart : valeur absente de cette colonne')
+  })
+
+  it('une référence sans valeur est nommée, une seule colonne aussi', async () => {
+    servir(CONTRAT.lignes.map((l) => (l.id === RETENUE.id ? { ...l, kwc: null, ecart_kwc: null } : { ...l, ecart_kwc: null })))
+    const { unmount } = rendre()
+    expect(await screen.findByTestId(`cal-ecart_kwc-${AUTRE.id}`))
+      .toHaveTextContent(`écart : valeur absente de « ${RETENUE.nom} »`)
+    unmount()
+    servir([{ ...RETENUE, ecart_modules: null, ecart_kwc: null }])
+    rendre()
+    expect(await screen.findByTestId(`cal-ecart_kwc-${RETENUE.id}`)).toHaveTextContent('écart : il faut deux colonnes')
+  })
+
+  it('côte à côte : P50, écart P50 et ombrage absents disent pourquoi, en clair', async () => {
+    servir(CONTRAT.lignes.filter((l) => l.id === RETENUE.id || l.id === AUTRE.id).map((l) => (l.id === AUTRE.id
+      ? { ...l, ...VIDE, production: { ...l.production, p50_kwh: null, performance_ratio: null, pertes_dominantes: [] } } : l)))
+    rendre()
+    const cote = await screen.findByTestId('cal-cote-a-cote')
+    for (const n of tirets(cote)) expect(n).toHaveTextContent(n.getAttribute('title') || 'raison manquante')
+    expect(cote).toHaveTextContent('ombrage absent des pertes servies')
+    expect(cote).toHaveTextContent('non servi par le calcul')
+    expect(screen.getByTestId(`cal-p50-${AUTRE.id}`)).toHaveTextContent('non servi par le calcul')
+  })
+
+  it('aucun « — » dans le tableau : aucune légende', async () => {
+    servir([RETENUE])
+    rendre()
+    const tableau = await screen.findByTestId('cal-tableau-variantes')
+    expect(tirets(tableau)).toHaveLength(0)
+    expect(legende()).toBeNull()
   })
 })
