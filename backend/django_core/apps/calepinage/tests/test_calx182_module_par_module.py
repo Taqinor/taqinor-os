@@ -40,6 +40,7 @@ from unittest import mock
 import numpy as np
 from django.test import SimpleTestCase
 
+from apps.calepinage.services import agregation_electrique
 from apps.calepinage.services import (chaine_colonnes, chaine_pertes,
                                       chaine_reprise, etapes, ombrage_chaines,
                                       simulation, simulation_modules)
@@ -49,6 +50,8 @@ from apps.calepinage.services import thermique as thermique_modele
 from apps.calepinage.services.etapes import salissure as etapes_salissure
 from apps.calepinage.services.etapes import thermique as etapes_thermique
 from apps.calepinage.tests import test_calx389_budget_simulation as budget
+
+GARDE = 'apps.calepinage.services.verrou.devis_garde_le_resultat'
 
 #: La méthode d'accès solaire que le document déclare (CALX158).
 METHODE = {'horizon': False, 'rangees': False,
@@ -369,6 +372,46 @@ class TableDAccesPerimee(SimpleTestCase):
                 self.assertIn('%d valeurs pour 12 panneaux' % len(valeurs), motif)
                 omissions = agregation_production(bloc, contexte['affectation'])['omissions']
                 self.assertFalse([o for o in omissions if 'absent' in o])
+
+    def _range(self, *autres):
+        absents = [('PAN-A#%d' % n, 'PAN-A') for n in range(10)]
+        return {'avertissements': [agregation_electrique._phrase_absents_de_la_simulation(absents), *autres]}
+
+    def test_p95_12_un_resultat_range_avec_des_panneaux_absents_est_a_relancer(self):
+        # Rangé avant le correctif, servi « à jour » alors que la note disait 10 panneaux absents.
+        layout = pose_de([0.9, 0.8])['ombrage']['layout']
+        with mock.patch(GARDE, return_value=False):
+            motif = simulation.motif_resultat_a_relancer(self._range(), layout)
+            self.assertIn('« PAN-A »', motif)
+            self.assertTrue(motif.startswith('simulation périmée : '))
+            # Un calcul d'aujourd'hui dit « Ombrage à recalculer » : jamais redemandé en boucle.
+            refait = self._range(ombrage_chaines.motifs_acces_perime(layout)[0])
+            self.assertEqual(agregation_electrique.motif_absents_a_relancer(refait, layout), '')
+            # Table à la bonne taille, ou aucun absent : cette cause ne joue pas.
+            a_jour = pose_de([0.9] * 12)['ombrage']['layout']
+            self.assertEqual(agregation_electrique.motif_absents_a_relancer(self._range(), a_jour), '')
+            for sain in (None, {}, {'avertissements': None}, {'avertissements': ['Autre phrase.']}):
+                self.assertEqual(agregation_electrique.motif_absents_a_relancer(sain, layout), '')
+        # Le client a reçu ce chiffre : le résultat est gardé.
+        with mock.patch(GARDE, return_value=True):
+            self.assertEqual(agregation_electrique.motif_absents_a_relancer(self._range(), layout, object()), '')
+
+    def test_p95_12_une_simulation_partielle_n_est_jamais_dite_a_jour(self):
+        from apps.calepinage.services import pret_a_envoyer
+
+        porteur = mock.Mock(resultat={'simulation': {'hash_entree': 'a' * 64}, 'hash_entree': 'a' * 64})
+        un_seul = {'avertissements': [
+            agregation_electrique._phrase_absents_de_la_simulation([('PAN-A#1', 'PAN-A')])]}
+        for servi, etat, dit in ((self._range(), 'a_regler', 'Partielle'), (un_seul, 'a_regler', 'Partielle'),
+                                 ({'avertissements': []}, 'ok', 'À jour')):
+            with mock.patch.object(pret_a_envoyer, '_resultat', return_value=servi), \
+                    mock.patch('apps.calepinage.services.comparaison._hash_de_simulation', return_value='a' * 64), \
+                    mock.patch('apps.calepinage.services.comparaison.simulation_perimee_du_calepinage',
+                               return_value=False):
+                controle = pret_a_envoyer._simulation(porteur)
+            self.assertEqual((controle['etat'], controle['valeur_texte']), (etat, dit))
+            if etat != 'ok':
+                self.assertEqual(controle['cause'], servi['avertissements'][0])
 
     def test_lot69_sortie_precoce_dit_aussi_ombrage_a_recalculer(self):
         # Sans plan (ou sans météo), le calcul s'arrête tôt : la table périmée est dite quand même.

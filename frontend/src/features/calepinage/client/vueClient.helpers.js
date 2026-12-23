@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
 import { formatNumber } from '../../../lib/format'
 import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
-import { etatSimulation, partDAutreTaille, partDeLaConceptionDite, partServie, productionComptee } from '../production/chiffresServis'
+import { etatSimulation, partDAutreTaille, partDeLaConceptionDite, partServie, productionComptee, simulationPartielle } from '../production/chiffresServis'
 
 /** T4-X8-007 — l'état d'adresse posé par le relevé (« Voir en 3D ») : la vue client sait qu'on vient de lui. */
 export const DEPUIS_RELEVE = { depuis: 'releve' }
@@ -138,6 +138,7 @@ export const PRODUCTION_A_LA_MISE_A_JOUR = 'Production : calculée à la mise à
     « Estimation de la pose » — D-ACAL-88 (réponse `estimation_pose` : « l'estimation de la pose, dite « estimation de la
     pose » »). */
 export const ETIQUETTE_SIMULATION = 'Simulation à jour'
+export const ETIQUETTE_PARTIELLE = 'Simulation partielle' // lot 69 (P95-12) — des panneaux câblés manquent au calcul
 export const ETIQUETTE_ESTIMATION = 'Estimation de la pose'
 
 /** Lot 23 — la simulation de l'étape Résultats est-elle celle de CE document ? À jour et complète (LE sélecteur de l'étape,
@@ -239,7 +240,7 @@ export function tuilesClient(document, resultat, chiffrage = null, moteur = null
     if (!(total.p50_kwh > 0)) return tuileKwc() // une production nulle ne se montre pas en grand ; jamais un autre chiffre à sa place
     tuiles.push({
       cle: 'kwh', valeur: nombreGrand(Math.round(total.p50_kwh)), libelle: 'kWh la première année',
-      etiquette: ETIQUETTE_SIMULATION, marine: true, nature: 'simulation', anneeMoyenne: total.portee === 'annee_moyenne',
+      etiquette: simulationPartielle(resultat) ? ETIQUETTE_PARTIELLE : ETIQUETTE_SIMULATION, marine: true, nature: 'simulation', anneeMoyenne: total.portee === 'annee_moyenne',
       // ACAL1602 / ACAL1912 — un P50 compté sur les seuls panneaux raccordés se dit avec SON compte, la phrase de l'étape
       // Résultats (`productionComptee`, clé servie `panneaux_non_raccordes`) : jamais « 15 panneaux » muet à côté d'un P50 de 14.
       comptee: productionComptee(resultat, { locale: 'fr' })?.comptee ?? null,

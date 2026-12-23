@@ -56,6 +56,7 @@ from .valeurs import nombre as _nombre
 
 __all__ = [
     'ETAPE_MISMATCH', 'ETAPE_ECRETAGE', 'affectation_du_calepinage',
+    'simulation_partielle', 'motif_absents_a_relancer',
     'agregation_production', 'phrase_non_raccordes', 'plans_raccordes',
 ]
 
@@ -257,6 +258,58 @@ def _phrase_absents_de_la_simulation(absents):
                 "n'est pas connue. %s" % (sujet, geste))
     return ("%s sont câblés mais absents de la simulation : leur production "
             "n'est pas connue. %s" % (sujet, geste))
+
+
+#: Lot 69 (P95-12) — le fragment des deux tournures de
+#: :func:`_phrase_absents_de_la_simulation`, au singulier et au pluriel.
+_ABSENTS_DITS = ('est câblé mais absent de la simulation',
+                 'sont câblés mais absents de la simulation')
+
+#: Un résultat rangé quand une table d'accès solaire d'une autre pose
+#: retirait des panneaux du calcul : la vraie cause, et ce que fait la relance.
+MOTIF_ABSENTS_A_RELANCER = (
+    "simulation périmée : les ombres enregistrées sont celles d'une autre pose "
+    'et des panneaux câblés manquaient au calcul (pan {pans}). Relancez la '
+    'simulation : elle comptera tous les panneaux posés')
+
+
+def simulation_partielle(resultat):
+    """Lot 69 (P95-12) — LA condition « des panneaux câblés manquent à la
+    simulation » : la phrase servie dans ``avertissements`` (celle que la note
+    et le rapport impriment), ``''`` sinon. Un écran qui la reçoit ne dit
+    jamais « à jour »."""
+    avertissements = resultat.get('avertissements') if isinstance(resultat, dict) else None
+    for texte in avertissements if isinstance(avertissements, list) else ():
+        if isinstance(texte, str) and any(dit in texte for dit in _ABSENTS_DITS):
+            return texte
+    return ''
+
+
+def motif_absents_a_relancer(resultat, document, porteur=None):
+    """Lot 69 (P95-12) — le motif de péremption d'un résultat rangé avant que
+    la table d'accès d'une autre pose cesse d'être lue, ``''`` sinon.
+
+    Seulement quand la relance le corrige : la phrase des absents est rangée,
+    la table du document est toujours celle d'une autre pose, et le résultat ne
+    dit pas « Ombrage à recalculer » (un calcul d'aujourd'hui le dirait : il
+    n'est donc jamais redemandé deux fois). Un résultat gardé par son devis
+    (déjà reçu par le client) n'est jamais périmé ici ; le devis n'est lu que si
+    la cause existe."""
+    from .ombrage_chaines import pans_a_acces_perime
+
+    if not simulation_partielle(resultat):
+        return ''
+    if any('Ombrage à recalculer' in str(texte) for texte in resultat['avertissements']):
+        return ''
+    pans = [pan for pan, _valeurs, _panneaux_poses in pans_a_acces_perime(document)]
+    if not pans:
+        return ''
+    from .verrou import devis_garde_le_resultat
+
+    if devis_garde_le_resultat(porteur):
+        return ''
+    return MOTIF_ABSENTS_A_RELANCER.format(
+        pans=', '.join('« %s »' % pan if pan else 'non nommé' for pan in pans))
 
 
 def _cumuler(groupe, ligne):

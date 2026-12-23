@@ -787,6 +787,9 @@ describe('Lot 23 — la vue client montre les chiffres de l’atelier', () => {
     expect(kwh.etiquette).toBe('Simulation à jour')
     expect(kwh.libelle).toBe('kWh la première année')
     expect(JSON.stringify(kwh)).not.toMatch(/estimation/i)
+    // P95-12 — des panneaux câblés absents du calcul : le même P50, jamais dit « à jour »
+    const partielle = { ...SIMULE, avertissements: ['10 panneaux du pan « Pan Sud » sont câblés mais absents de la simulation : …'] }
+    expect(tuilesClient(document, partielle, CONCEPTION).find((t) => t.cle === 'kwh').etiquette).toBe('Simulation partielle')
     // périmée ou jamais simulée : la production de la conception (jamais un troisième chiffre), dite « estimation de la pose »
     for (const avant of [PERIME, JAMAIS]) {
       const conception = tuilesClient(document, avant, CONCEPTION).find((t) => t.cle === 'kwh')

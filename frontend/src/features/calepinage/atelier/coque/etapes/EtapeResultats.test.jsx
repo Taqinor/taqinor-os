@@ -1038,9 +1038,9 @@ describe('Étape Résultats — la simulation part seule (ACAL1987)', () => {
    la barre écoute le résultat publié par l'étape (même canal que le résumé Expert). */
 describe('Étape Résultats — le bandeau suit la fin du calcul (ACAL1653)', () => {
   // ACAL1653 (revue) — par la VRAIE coque : sa lecture de l'ouverture (`etatPropre`) primait sur la fin du calcul publiée.
-  it('fin de simulation : le bandeau de la coque dit l\'heure du calcul qui vient de finir, pas celle de la lecture d\'avant', async () => {
+  it.each(['à jour', 'partielle'])('fin de simulation (%s) : le bandeau de la coque dit l\'heure du calcul qui vient de finir, pas celle d\'avant', async (mot) => {
     const ancien = { ...COMPLET(), simulation_perimee: false, calcule_le: '2026-11-26T13:10:00Z' }
-    const recent = { ...COMPLET(), simulation_perimee: false, calcule_le: '2026-11-26T14:32:00Z' }
+    const recent = { ...ancien, calcule_le: '2026-11-26T14:32:00Z', avertissements: mot === 'partielle' ? ['10 panneaux sont câblés mais absents de la simulation : …'] : [] } // P95-12
     calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
     calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
     calepinageApi.calepinages.resultat
@@ -1055,7 +1055,7 @@ describe('Étape Résultats — le bandeau suit la fin du calcul (ACAL1653)', ()
       </MemoryRouter>,
     )
     await screen.findByTestId('cal-resultats-tuiles')
-    const attendu = `Simulation à jour · ${formaterHeureBrouillon('2026-11-26T14:32:00Z')}`
+    const attendu = `Simulation ${mot} · ${formaterHeureBrouillon('2026-11-26T14:32:00Z')}`
     await waitFor(() => expect(screen.getByTestId('cal-etat-enregistrement')).toHaveTextContent(attendu))
     expect(screen.getByTestId('cal-etat-enregistrement')).not.toHaveTextContent(formaterHeureBrouillon('2026-11-26T13:10:00Z'))
   })

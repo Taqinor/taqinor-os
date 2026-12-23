@@ -1303,14 +1303,14 @@ def motif_resultat_a_relancer(resultat, document, porteur=None, *, lie=None):
     servie, donc ``productible_de_la_pose`` des devis),
     ``assistant._simulation_stockee`` et
     ``comparaison.simulation_perimee_de_la_variante`` (le comparatif des
-    variantes). Trois causes, ciblées, sans toucher ``VERSION_SIMULATION`` (qui périmerait tout) :
-    une période partielle publiée comme une année (R62), une chaleur de champ au sol ou d'ombrière
-    non comptée (R69), conso de la conception changée (R27-5, ``porteur``). ``lie`` : porte le devis."""
+    variantes). Causes ciblées (``VERSION_SIMULATION`` périmerait tout) : période partielle (R62), chaleur non
+    comptée (R69), panneaux absents (P95-12), conso changée (R27-5, ``porteur``). ``lie`` : porte le devis."""
+    from .agregation_electrique import motif_absents_a_relancer as motif_absents
     from .etapes.thermique import motif_chaleur_non_comptee
     from .periode_meteo import motif_range_comme_annuel
 
     return (motif_range_comme_annuel(resultat) or motif_chaleur_non_comptee(resultat, document, lie or porteur)
-            or conso_changee(resultat, document, porteur))
+            or motif_absents(resultat, document, lie or porteur) or conso_changee(resultat, document, porteur))
 
 
 def _ajouter_avertissement(blocs, texte):
