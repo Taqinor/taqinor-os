@@ -1,0 +1,64 @@
+"""Mentions écrites de la planche « Plan de pose » (voisin de ``planche.py``).
+
+Les versants d'une pose est-ouest (R92-14), lus comme le devis et mis en mots,
+et la date d'émission du pied de planche (R92-10).
+"""
+from __future__ import annotations
+
+from core.calepinage.pans_poses import lire_pans, orientation_du_pan
+
+#: R92-14 — les huit points cardinaux, en mots, depuis le nord (sens horaire).
+_POINTS_CARDINAUX = ('Nord', 'Nord-Est', 'Est', 'Sud-Est', 'Sud', 'Sud-Ouest',
+                     'Ouest', 'Nord-Ouest')
+
+
+def _versants_est_ouest(roof_layout, zone):
+    """R92-14 — les versants d'une pose est-ouest, lus comme le devis.
+
+    ``[{'nom', 'modules', 'kwc'}]``. Le compte et les kWc viennent des faces
+    DÉCLARÉES sur les panneaux (``orientation_du_pan``) et du kWc du pan
+    (``lire_pans``). Sans face déclarée, ``modules`` et ``kwc`` valent ``None``
+    (aucun partage supposé n'est imprimé).
+    """
+    faces = orientation_du_pan(zone).get('faces') or ()
+    if not faces:
+        return []
+    seul = dict(roof_layout, zones=[zone], poseSurfaces=[])
+    lus = lire_pans(seul)
+    kwc = lus[0]['kwc'] if lus else None
+    versants = []
+    for face in faces:
+        connu = not face['hypothese']
+        versants.append({
+            'nom': _POINTS_CARDINAUX[int((face['azimut_deg'] + 22.5) // 45) % 8],
+            'modules': face['modules'] if connu else None,
+            'kwc': kwc * face['part'] if connu and kwc else None,
+        })
+    return versants
+
+
+def _texte_d_un_versant(versant):
+    """« versant Est : 8 panneaux, 4,4 kWc » — les absences OMISES."""
+    chiffres = []
+    if versant.get('modules'):
+        chiffres.append('%d panneau%s' % (versant['modules'],
+                                          'x' if versant['modules'] > 1 else ''))
+    if versant.get('kwc'):
+        chiffres.append('%s kWc' % ('%.2f' % versant['kwc'])
+                        .rstrip('0').rstrip('.').replace('.', ','))
+    if not chiffres:
+        return 'versant %s' % versant['nom']
+    return 'versant %s : %s' % (versant['nom'], ', '.join(chiffres))
+
+
+def _date_du_pied(moment=None):
+    """R92-10 — la date d'émission, seule ligne technique d'un plan remis.
+
+    L'empreinte de la conception et la version du moteur sont INTERNES (base,
+    écrans d'administration) : aucun plan remis ne les imprime.
+    """
+    if moment is None:
+        from django.utils import timezone
+
+        moment = timezone.localtime(timezone.now())
+    return moment.strftime('%d/%m/%Y')
