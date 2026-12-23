@@ -105,6 +105,28 @@ def _reference_successeur(devis):
         return None
 
 
+#: Un devis que le client a signé électroniquement n'est corrigé par
+#: PERSONNE, Directeur compris : le refus le dit à la place du statut, n'est
+#: jamais marqué ``passe_outre`` et ne se franchit pas.
+RAISON_SIGNE = ('Devis signé électroniquement : il ne peut plus être modifié '
+                'par personne, révisez-le')
+
+
+def signe_electroniquement(devis):
+    """Le devis porte-t-il la signature électronique du client ? Le prédicat
+    est celui de ``selectors_calepinage.devis_est_signe`` (ACAL2056)."""
+    from apps.ventes.selectors_calepinage import devis_est_signe
+    return devis_est_signe(devis)
+
+
+def phrase_du_refus(devis, phrase_equipe):
+    """La phrase d'un refus d'édition qu'une garde écrit elle-même :
+    ``phrase_equipe``, sauf sur un devis signé électroniquement."""
+    if signe_electroniquement(devis):
+        return RAISON_SIGNE + '.'
+    return phrase_equipe
+
+
 def revision_possible(devis):
     """D-QJR5-2 — actif ET pas brouillon (envoyé, accepté, refusé, expiré)."""
     return bool(getattr(devis, 'is_active', True)
@@ -127,13 +149,15 @@ def verdict(devis, geste=ENTETE):
                   else 'Devis archivé : il ne se modifie plus')
         return {'modifiable': False, 'raison_non_modifiable': raison,
                 'revision_possible': False}
-    if geste == CALEPINAGE and _conception_agricole_figee(devis):
-        return {'modifiable': False, 'revision_possible': revisable,
-                'raison_non_modifiable': RAISON_CONCEPTION_AGRICOLE_ENVOYE}
-    if statut in GESTES[geste]:
+    agricole = geste == CALEPINAGE and _conception_agricole_figee(devis)
+    if statut in GESTES[geste] and not agricole:
         return {'modifiable': True, 'raison_non_modifiable': '',
                 'revision_possible': revisable}
-    if statut == 'accepte':
+    if signe_electroniquement(devis):
+        raison = RAISON_SIGNE
+    elif agricole:
+        raison = RAISON_CONCEPTION_AGRICOLE_ENVOYE
+    elif statut == 'accepte':
         raison = 'Devis accepté : révisez-le'
     elif statut in STATUTS_CLOS:
         raison = 'Révisez-le (nouvelle version)'
@@ -223,28 +247,27 @@ def _conception_agricole_figee(devis):
 def gel_du_geste(devis, geste):
     """Le refus de CE geste est-il un gel que le Directeur passe outre ? Le
     gel par statut, plus — pour la seule conception — le devis agricole
-    ACTIF envoyé (D-AGR-16) : aucun autre geste ne change sur un envoyé."""
-    return gel_par_statut(devis) or (
+    ACTIF envoyé (D-AGR-16) : aucun autre geste ne change sur un envoyé.
+    Jamais sur un devis signé électroniquement : fermé pour tous. Tous les
+    passe-outre d'un devis (édition, conception, aperçu, resynchro) passent
+    par ici."""
+    gel = gel_par_statut(devis) or (
         geste == CALEPINAGE and bool(getattr(devis, 'is_active', True))
         and _conception_agricole_figee(devis))
+    return bool(gel) and not signe_electroniquement(devis)
 
 
 def effet_edition_passe_outre(devis):
     """La conséquence, dite au Directeur avant son oui. Lue dans le code :
     BOM du chantier, lignes de facture et actes émis sont COPIÉS à leur
     création ; le bon de commande lit les totaux du devis et le plan de
-    facturation calcule les tranches non facturées sur son TTC courant ; le
-    sceau de signature n'est jamais réécrit."""
+    facturation calcule les tranches non facturées sur son TTC courant. Un
+    devis signé électroniquement n'arrive jamais ici (:func:`gel_du_geste`)."""
     if getattr(devis, 'statut', None) == _ACCEPTE:
         effet = ('Il reste accepté, même référence. Le chantier, les factures '
                  'et les actes déjà émis ne changent pas ; le bon de commande '
                  'et les tranches non facturées suivent le nouveau total, et '
                  'la signature du client reste celle du contenu signé.')
-        signature = getattr(devis, 'signature', None)
-        if signature is not None and not signature.signed_pdf_key:
-            # ``pdf_signe._rendre_si_scelle`` : sceau rompu → rendu refusé.
-            effet += (' L’exemplaire signé n’a pas encore été produit : '
-                      'après cette modification, il ne pourra plus l’être.')
         return effet
     return (f'Il reste « {_libelle_statut(devis)} », même référence et même '
             'lien client.')

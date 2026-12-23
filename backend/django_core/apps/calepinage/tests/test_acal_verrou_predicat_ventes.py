@@ -23,6 +23,8 @@ Run :
 """
 from decimal import Decimal
 
+from django.utils import timezone
+
 from apps.calepinage.models import Calepinage, CalepinageVersion
 from apps.calepinage.services.layout import empreinte_document
 from apps.calepinage.services.verrou import est_verrouille
@@ -673,6 +675,42 @@ class MiroirEnvoyeTest(BaseApiCalepinage):
                 self.assertNotIn('passe_outre_effet', reponse.data)
         calepinage.refresh_from_db()
         self.assertEqual(calepinage.roof_layout, _layout(10))
+        self.assertEqual(self._lignes(devis), lignes_avant)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, Devis.Statut.ACCEPTE)
+        self.assertFalse(lignes_passe_outre(devis.pk).exists())
+
+    def test_signe_ferme_aux_trois_portes_passe_outre_compris(self):
+        """Devis accepté SIGNÉ ÉLECTRONIQUEMENT — sync-devis du calepinage,
+        sync-layout et layout des ventes, par le Directeur avec l'en-tête :
+        409 non marqué, rien d'écrit, aucune ligne au journal."""
+        from apps.ventes.models import DevisSignature
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, lignes_passe_outre)
+
+        devis, calepinage = self._accepte_concu('Signé', 12)
+        DevisSignature.objects.create(
+            company=self.company, devis=devis, signataire_nom='Signataire',
+            consentement_explicite=True, signed_at=timezone.now())
+        lignes_avant = self._lignes(devis)
+        ventes = f'/api/django/ventes/devis/{devis.pk}/'
+        portes = (
+            ('sync-devis', f'{url_detail(calepinage.pk)}sync-devis/', {}),
+            ('sync-layout', f'{ventes}sync-layout/', _layout(12)),
+            ('layout', f'{ventes}layout/', _layout(12)),
+        )
+        for nom, url, corps in portes:
+            with self.subTest(porte=nom):
+                entetes = (en_tete_jeton(devis.pk)
+                           if nom != 'sync-devis' else {})
+                reponse = self.api.post(url, corps, format='json',
+                                        **entetes, **ENTETE_PASSE_OUTRE)
+                self.assertEqual(reponse.status_code, 409, reponse.data)
+                self.assertIn('signé électroniquement', str(reponse.data))
+                self.assertNotIn('passe_outre', str(reponse.data))
+        calepinage.refresh_from_db()
+        self.assertEqual(calepinage.roof_layout, _layout(12))
+        self.assertIsNone(calepinage.roof_image or None)
         self.assertEqual(self._lignes(devis), lignes_avant)
         devis.refresh_from_db()
         self.assertEqual(devis.statut, Devis.Statut.ACCEPTE)

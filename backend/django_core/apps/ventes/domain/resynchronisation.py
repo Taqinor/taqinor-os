@@ -132,7 +132,8 @@ def _refus_resynchro(devis):
     (``pompage_resync``) ; sorti du brouillon, il garde ses lignes."""
     from apps.ventes.domain.modifiabilite import (
         CALEPINAGE, RAISON_LIGNES_AGRICOLE, TAILLE, _est_agricole, apercu_en_cours,
-        gel_par_statut, marques_conception, passe_outre_deja_accorde, verdict)
+        gel_par_statut, marques_conception, passe_outre_deja_accorde,
+        phrase_du_refus, verdict)
     if _est_agricole(devis) and devis.statut != 'brouillon':
         return SyncLayoutError(RAISON_LIGNES_AGRICOLE)
     v = verdict(devis, CALEPINAGE)
@@ -147,9 +148,9 @@ def _refus_resynchro(devis):
     if not devis.is_active:
         detail = v['raison_non_modifiable'] + '.'
     else:
-        detail = (
+        detail = phrase_du_refus(devis, (
             'Devis « %s » : son calepinage est figé, ce document est '
-            'clos.' % devis.get_statut_display())
+            'clos.') % devis.get_statut_display())
     refus = SyncLayoutError(detail, revision_possible=v['revision_possible'])
     refus.passe_outre = marques_conception(devis)
     return refus

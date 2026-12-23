@@ -478,7 +478,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       .setLngLat(center)
       .addTo(map);
     // `on` optionnel : un marqueur sans émetteur (doublure de test) reste un repère fixe.
-    marker.on?.('dragend', () => {
+    marker.on?.('dragend', () => { if (atelierEnLectureSeule()) return void marker.setLngLat(center); // lecture seule : l'épingle revient
       const p = marker.getLngLat();
       deplacerEpingleALaMain(ctx, [p.lng, p.lat]);
       setStatus('Épingle déplacée à la main — elle ne suivra plus le GPS du lead.');
@@ -2841,14 +2841,13 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   map.on('mousedown', (e) => {
     suppressClick = false;
     const lngLatAppui: LngLat = [e.lngLat.lng, e.lngLat.lat];
-    // CALX108 câblage — AVANT tout le reste : le geste réservé du fond ne doit jamais
-    // partir en dessin d'obstacle ni en glissé de sommet.
+    if (atelierEnLectureSeule()) return; // la carte se déplace encore : ni le fond ni le toit ne bougent
+    // CALX108 câblage — le geste réservé du fond ne part jamais en dessin ni en glissé de sommet.
     if (gesteFond(etatGesteFond(lngLatAppui, Boolean(e.originalEvent?.altKey))) === 'deplacer') {
       glisseFond = lngLatAppui;
       map.dragPan?.disable?.();
       return;
     }
-    if (atelierEnLectureSeule()) return; // la carte se déplace encore, rien ne se dessine ni ne se déplace
     if (obstacleMode) {
       beginDraw([e.lngLat.lng, e.lngLat.lat], e.point);
       return;
@@ -2890,7 +2889,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       const p = map.unproject([(original?.clientX ?? 0) - r.left, (original?.clientY ?? 0) - r.top]);
       return [p.lng, p.lat] as LngLat;
     }, etatGesteFond);
-    if (!rotationDeg) return;
+    if (!rotationDeg || atelierEnLectureSeule()) return;
     e.preventDefault();
     mapDraw.ajusterFond({ rotationDeg }); // CALX108 câblage
   });
@@ -2969,7 +2968,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // W77 — double-tap tactile = « terminer » (le dblclick desktop ne se déclenche pas au
     // doigt de façon fiable). On ne finit QUE si le tap précédent est proche dans le temps
     // ET l'espace ; sinon ce sont deux coins distincts (le synthétique `click` les posera).
-    if (obstacleMode || closed) return;
+    if (obstacleMode || closed || atelierEnLectureSeule()) return;
     const now = Date.now();
     const pt = e.point;
     const isDoubleTap = now - lastTapMs <= TAP_FINISH_MS && pointsProches(pt, lastTapPt, DOUBLE_TAP_PX); // ACAL926

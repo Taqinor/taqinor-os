@@ -14,11 +14,13 @@ import { CONS_WINDOW_HTML } from '@roofpro/consumptionMarkup' // ERR-ACAL311-PAN
 const CONS_WINDOW_INNER = { __html: CONS_WINDOW_HTML }
 
 // ACAL1268 — `sansReseau` (lead de pompage) : ni production visée, ni production, ni couverture, ni économies, ni consommation.
-export default function InspecteurBuilder({ estCalepinage = false, sansReseau = false }) {
+export default function InspecteurBuilder({ estCalepinage = false, sansReseau = false, lectureSeule = false }) {
+  // Lecture seule : chaque bloc est inerte. Attribut posé sur les blocs eux-mêmes : aucun conteneur en plus.
+  const inerte = lectureSeule || undefined
   return (
     <>
         {/* RECOMMANDATION (panneaux/optimiseur visibles ici) */}
-        <div id="rp9-results" className="rp9-results rounded-xl border border-border bg-card mt-6 p-6">
+        <div id="rp9-results" inert={inerte} className="rp9-results rounded-xl border border-border bg-card mt-6 p-6">
           <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Recommandation</p>
           <p id="rp9-reco-title" className="fig mt-4 text-2xl text-primary-text">—</p>
           <div className="mt-5 border border-border bg-card/60 p-4">
@@ -68,7 +70,7 @@ export default function InspecteurBuilder({ estCalepinage = false, sansReseau = 
             (`zones.ts renderAreasPanel`). Non conditionnel au mode — comme `#rp9-results`
             ci-dessus, c'est un module du CONSTRUCTEUR partagé par les trois modes ; un
             conteneur `hidden` par défaut ne change rien au mode devis. */}
-        <div id="rp9-areas-window" hidden className="rounded-xl border border-border bg-card mt-6 p-5 sm:p-6">
+        <div id="rp9-areas-window" inert={inerte} hidden className="rounded-xl border border-border bg-card mt-6 p-5 sm:p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Total — toutes les zones</p>
             <p className="text-xs text-muted-foreground">Chaque zone est dimensionnée puis ajustable ; les totaux additionnent toutes les zones.</p>
@@ -104,20 +106,20 @@ export default function InspecteurBuilder({ estCalepinage = false, sansReseau = 
         </div>
 
         {/* ACAL546 — « Comparer les poses » (toit plat), sans colonne en MAD ; mode calepinage seulement. */}
-        {estCalepinage && <TableauComparatif />}
+        {estCalepinage && <TableauComparatif inerte={inerte} />}
 
         {/* ERR-ACAL311-PANNEAU-ABSENT-ERP — « Affiner ma consommation » (`#rp9-cons-window`) :
             balisage UNIQUE partagé avec la preview publique (`@roofpro/consumptionMarkup`),
             sans lequel `consumption.ts monterProposition` ne montait rien ici (« Reprendre du
             lead », CSV, Ramadan, classe tarifaire). Objet constant (CONS_WINDOW_INNER) : React ne la réécrit pas. */}
-        <div hidden={sansReseau}
+        <div hidden={sansReseau} inert={inerte}
           // check-no-danger-allow: CONS_WINDOW_HTML est une chaîne CONSTANTE du dépôt (@roofpro/consumptionMarkup), aucune donnée utilisateur
           dangerouslySetInnerHTML={CONS_WINDOW_INNER}
         />
 
         {/* ACAL780 — charges à venir (voiture électrique, pompe à chaleur) : niveau expert, monté par
             `consumption.ts` ; `hidden` tant que le Mode expert n'est pas actif. */}
-        <div data-cons-charges hidden className="mt-2" />
+        <div data-cons-charges inert={inerte} hidden className="mt-2" />
     </>
   )
 }

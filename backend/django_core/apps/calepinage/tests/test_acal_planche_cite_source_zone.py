@@ -12,6 +12,7 @@ from apps.calepinage.services.planche import (
     geometrie_de_planche, rendre_planche_svg,
 )
 
+from .acal_livrables_helpers import texte_des_lignes_svg
 from .test_cal171_planche import LAYOUT
 from .test_cal173_empreinte import MOMENT, FauxCalepinage
 
@@ -29,8 +30,9 @@ def calepinage(**zone):
 class SourceDeZoneTest(SimpleTestCase):
     def test_la_legende_cite_la_source_de_la_zone(self):
         svg = rendre_planche_svg(calepinage(source=SOURCE), moment=MOMENT)
-        self.assertIn('Zone laissée libre (sans panneau) — ' + 'Arrêté X', svg)
-        self.assertIn('bande coupe-feu', svg)
+        # La légende va à la ligne : le libellé se lit d'un bout à l'autre.
+        self.assertIn('Zone laissée libre (sans panneau) — ' + SOURCE,
+                      texte_des_lignes_svg(svg))
 
     def test_zone_sans_source_sans_citation(self):
         svg = rendre_planche_svg(calepinage(), moment=MOMENT)

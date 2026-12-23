@@ -31,14 +31,14 @@ def ecart_agricole(devis, calepinage):
     return ECART_AGRICOLE % (au_devis, poses)
 
 
-def ecart_de_chiffres(devis, calepinage):
-    """P94-01 — la phrase de ce qui diffère entre un BROUILLON et son calepinage à pose égale, ``None`` quand tout
-    concorde ou que rien n'est mesurable. Un devis sorti du brouillon garde le verdict d'avant : son client a reçu
-    ses chiffres. Lecture seule, aucune requête."""
+def ecart_de_selection(devis, calepinage):
+    """La phrase d'un BROUILLON qui chiffre VOLONTAIREMENT une partie des panneaux posés, sinon ``None``. C'est le
+    choix du commercial : la phrase se lit, mais le devis est à jour (le resynchroniser ne changerait rien, il
+    garde sa sélection). Lecture seule, aucune requête."""
     if getattr(devis, 'statut', None) != 'brouillon':
         return None
     if getattr(devis, 'mode_installation', None) == 'agricole':
-        return ecart_agricole(devis, calepinage)
+        return None
     from apps.ventes.selectors_calepinage import surfaces_chiffrees_du_devis
 
     from .geometrie import pans_du_document, pans_vendus
@@ -50,6 +50,18 @@ def ecart_de_chiffres(devis, calepinage):
         chiffres = sum(int(p.get('modules') or 0) for p in pans if p.get('cle') in selection)
         if poses != chiffres:
             return ECART_PARTIEL % (chiffres, poses)
+    return None
+
+
+def ecart_de_chiffres(devis, calepinage):
+    """P94-01 — la phrase de ce que « Resynchroniser » corrigerait entre un BROUILLON et son calepinage à pose
+    égale, ``None`` quand tout concorde ou que rien n'est mesurable (une partie seulement des panneaux : la
+    production de la pose entière n'est pas la sienne, :func:`ecart_de_selection` le dit). Un devis sorti du
+    brouillon garde le verdict d'avant : son client a reçu ses chiffres. Lecture seule, aucune requête."""
+    if getattr(devis, 'mode_installation', None) == 'agricole':
+        return ecart_agricole(devis, calepinage)
+    if getattr(devis, 'statut', None) != 'brouillon' or ecart_de_selection(devis, calepinage):
+        return None
     return None if _production_concorde(devis, calepinage) is not False else ECART_PRODUCTION_DEVIS
 
 
