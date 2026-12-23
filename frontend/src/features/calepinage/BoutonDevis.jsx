@@ -225,8 +225,8 @@ export const MESSAGE_SYNC_NON_CONFIRMEE = 'Le serveur n’a pas répondu à temp
   + 'pas encore. Patientez un instant, puis cliquez de nouveau sur « Resynchroniser le devis » : l’écran dira ce qui '
   + 'reste à changer.'
 /* Lot 69 (version2-fin) — 409 `calepinage_occupe` sans phrase du serveur : la même chose, en clair. */
-export const MESSAGE_CALEPINAGE_OCCUPE = 'Une simulation est en cours sur ce calepinage : rien n’a été écrit. '
-  + 'Réessayez dans un instant.'
+export const MESSAGE_CALEPINAGE_OCCUPE = 'Une simulation est en cours sur ce calepinage : le devis n’a pas été '
+  + 'créé ni modifié. Réessayez dans un instant.'
 const DELAI_SURVEILLANCE_RETOUCHES_MS = 500
 // D-ACAL-276 (ACAL1239) — le 409 `simulation_en_cours` : la pose se simule d'abord, l'écran relance la génération seul
 // (toutes les 15 s, 3 minutes au plus) ; au-delà, il rend la main, en clair.
@@ -720,7 +720,9 @@ function BoutonDevisCalepinageRendu({
       // `finally` (le bouton ne redevient jamais cliquable entre deux essais) ; le texte du 409 n'est plus une 3ᵉ phrase.
       // Lot 51 (rejeu 20) — pendant cette attente, une relance sans réponse (statut 0) ou encore en vol (409 « en cours »,
       // clé gardée) est la même attente : ni échec ni conflit, la relance suivante reprend la même demande.
-      const relanceEnVol = attente && (statut === 0 || (statut === 409 && data?.code === 'idempotency_en_cours'))
+      // P98-02 — de même le calepinage encore tenu par cette simulation (409 `calepinage_occupe`) pendant l'attente.
+      const relanceEnVol = attente && (statut === 0
+        || (statut === 409 && ['idempotency_en_cours', 'calepinage_occupe'].includes(data?.code)))
       if (relanceEnVol || (statut === 409 && data?.code === 'simulation_en_cours')) {
         poserIssueDevis(cleIssueDevis(calepinageId, 'attente-simulation'), true,
           { calepinageId, epoque: epoqueIssuesDevis(calepinageId) })

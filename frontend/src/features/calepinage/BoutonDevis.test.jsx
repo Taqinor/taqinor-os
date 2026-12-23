@@ -408,6 +408,20 @@ describe('BoutonDevis (CAL38)', () => {
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
   })
 
+  it('P98-02 — calepinage encore occupé pendant l’attente de simulation : l’attente continue, aucun refus', async () => {
+    calepinageApi.calepinages.genererDevis
+      .mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Simulation.', code: 'simulation_en_cours' } }, config: {} })
+      .mockRejectedValueOnce({ response: { status: 409, data: OCCUPE }, config: {} })
+      .mockResolvedValueOnce({ data: exempleContrat('calepinage', 'calepinage_publication') })
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    await vi.advanceTimersByTimeAsync(16000)
+    await vi.advanceTimersByTimeAsync(16000)
+    await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(3))
+    expect(screen.queryByTestId('cal-devis-refus')).toBeNull()
+  })
+
   it('version2-fin — mettre à jour sur un calepinage occupé : « Réessayer » relance la MISE À JOUR confirmée', async () => {
     calepinageApi.calepinages.syncDevis.mockRejectedValueOnce({ response: { status: 409, data: OCCUPE }, config: {} })
       .mockResolvedValueOnce({ data: exempleContrat('calepinage', 'calepinage_publication', 'sync_devis') })
