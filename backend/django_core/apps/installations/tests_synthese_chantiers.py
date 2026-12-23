@@ -469,3 +469,30 @@ class AEncaisserParTrancheTests(TestCase):
              'montant_ttc': '10000.00'}]})
         self.assertEqual(total, Decimal('40000.00'))
         self.assertEqual(nb, 1)
+
+
+class ContratLot3SyntheseTests(TestCase):
+    """Lot 3 — forme des clés ajoutées au contrat (ACHT1511, ACHT1904)."""
+    setUp = SyntheseChantiersTests.setUp
+    _chantier = SyntheseChantiersTests._chantier
+    _get = SyntheseChantiersTests._get
+
+    def test_forme_lot3_positions_et_clients_sans_nouvelle(self):
+        self._chantier(site_ville='Fès', gps_lat=Decimal('34.033100'),
+                       gps_lng=Decimal('-5.000300'))
+        self._chantier(site_ville='Salé')
+        data = self._get('synthese')
+        attendu = SYNTHESE['exemple']
+        self.assertEqual(set(data), set(attendu))
+        self.assertEqual(len(data['positions']), 2)
+        for p in data['positions']:
+            self.assertEqual(set(p), set(attendu['positions'][0]))
+        self.assertEqual(set(data['clients_sans_nouvelle']),
+                         set(attendu['clients_sans_nouvelle']))
+        self.assertEqual(data['clients_sans_nouvelle']['seuil_jours'], 7)
+        vide = self._get('synthese', _api(User.objects.create_user(
+            username=f'acht1310-v-{next(_seq)}', password='x',
+            company=_societe('acht1310-vide'), role_legacy='responsable')))
+        self.assertEqual(vide['positions'], SYNTHESE['exemple_vide']['positions'])
+        self.assertEqual(vide['clients_sans_nouvelle'],
+                         SYNTHESE['exemple_vide']['clients_sans_nouvelle'])

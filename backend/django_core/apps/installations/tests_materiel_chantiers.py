@@ -293,3 +293,29 @@ class MaterielChantiersTests(TestCase):
         self.assertEqual([j['date'] for j in data['poses_7_jours']['par_jour']],
                          [jour.isoformat(), (jour + timedelta(days=7)).isoformat()])
         self.assertEqual(data['poses_7_jours']['avec_manque'], 2)
+
+
+class ContratLot3MaterielTests(TestCase):
+    """Lot 3 — ACHT1513 : forme de ``a_charger`` (une sortie de demain sans
+    liste de chargement préparée est servie, ``lignes`` vide)."""
+    setUp = MaterielChantiersTests.setUp
+    _chantier = MaterielChantiersTests._chantier
+    _bom = MaterielChantiersTests._bom
+    _get = MaterielChantiersTests._get
+
+    def test_forme_lot3_a_charger_sert_la_sortie_de_demain_sans_liste(self):
+        from apps.installations.models import Equipe, Intervention
+        demain = date.today() + timedelta(days=1)
+        inst = self._chantier('CH-M-L3', self._bom(), pose=demain,
+                              statut=Installation.Statut.EN_COURS)
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
+        interv = Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            date_prevue=demain, equipe_ref=equipe)
+        groupes = self._get()['a_charger']['equipes']
+        self.assertEqual(len(groupes), 1)
+        g = groupes[0]
+        self.assertEqual(set(g), set(CONTRAT['exemple']['a_charger']['equipes'][0]))
+        self.assertEqual((g['installation_id'], g['intervention_id'], g['equipe'], g['lignes']),
+                         (inst.pk, interv.pk, 'Équipe Hamza', []))
+        self.assertEqual((g['jour_rang'], g['jour_total']), (1, 1))

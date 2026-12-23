@@ -254,3 +254,27 @@ class PlanningSemaineTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual({e['nom']: e['initiale'] for e in r.data['equipes']},
                          {'  ': None, 'Équipe Hamza': 'H'})
+
+
+class ContratLot3PlanningTests(TestCase):
+    """Lot 3 — forme des clés ajoutées au contrat (ACHT1511, 1527, 1900, 1901)."""
+    setUp = PlanningSemaineTests.setUp
+    _chantier = PlanningSemaineTests._chantier
+    _interv = PlanningSemaineTests._interv
+    _get = PlanningSemaineTests._get
+
+    def test_forme_lot3_suit_le_contrat(self):
+        a = self._chantier('Usine')
+        self._interv(a, LUNDI)
+        r = self._get()
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(set(r.data), set(CONTRAT))
+        carte = r.data['equipes'][0]['jours'][0]['cartes'][0]
+        self.assertEqual(set(carte), set(CONTRAT['equipes'][0]['jours'][0]['cartes'][0]))
+        self.assertEqual((carte['latitude'], carte['longitude']), (None, None))
+        self.assertEqual(set(r.data['charge'][0]), set(CONTRAT['charge'][0]))
+        self.assertEqual(r.data['legende'], CONTRAT['legende'])
+        self.assertEqual(r.data['indisponibilites'], [])
+        self.assertIs(r.data['peut_saisir_indisponibilite'], True)
+        self.assertIsNone(r.data['meteo'])   # aucune prévision en cache
+        self.assertIsNone(r.data['a_confirmer_par_client'])
