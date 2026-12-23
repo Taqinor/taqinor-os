@@ -41,6 +41,8 @@ import useVersion2AConfirmer from '../calepinage/useVersion2AConfirmer'
    Résultats (`sync-devis`), avec la sélection de surfaces que le devis chiffre
    déjà (jamais élargie en silence). Envoyé, accepté, refusé ou expiré : aucun
    bandeau, rien n'est proposé — un devis parti n'est jamais réécrit ici.
+   Un brouillon qui chiffre VOLONTAIREMENT une partie des panneaux est à jour :
+   sa phrase `ecart` se lit seule, sans « à rejouer » ni bouton (rien à changer).
    ========================================================================== */
 
 const RESYNC_FAITE = 'Le devis a été resynchronisé sur sa conception.'
@@ -141,6 +143,9 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
             Resynchroniser
           </button>
         </div>
+      )}
+      {aJour === true && statut === 'brouillon' && calepinage.ecart && (
+        <p className="mt-1 text-sm text-muted-foreground" data-testid="cal-devis-partiel">{calepinage.ecart}</p>
       )}
       {retour && <p className="mt-1 text-sm text-muted-foreground" role="status">{retour}</p>}
       <AnnonceVersion2 version={version} />
