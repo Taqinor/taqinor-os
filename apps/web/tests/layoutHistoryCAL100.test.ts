@@ -308,6 +308,37 @@ describe('R105-12 — Annuler rend les réglages de pose', () => {
     expect(joues).toBeGreaterThan(20);
   }, 120_000);
 
+  // « Retirer un panneau » de l'ERP (`constructeur.js::gestes.besoin`) : la pose − 1 posée dans le champ du besoin, puis validée.
+  it('« Retirer un panneau » : chaque appui est un pas, Annuler rend le panneau et Rétablir le retire', async () => {
+    const a = await atelier();
+    const annuler = q<HTMLButtonElement>('#rp9-layout-undo');
+    taper('rp9-need-input', '12');
+    const douze = a.etat();
+    taper('rp9-need-input', '11');
+    const onze = a.etat();
+    taper('rp9-need-input', '10');
+    const dix = a.etat();
+    expect(annuler.disabled).toBe(false);
+    a.annuler();
+    expect(ecart(a.etat(), onze)).toBe('');
+    a.annuler();
+    expect(ecart(a.etat(), douze)).toBe('');
+    a.retablir(); a.retablir();
+    expect(ecart(a.etat(), dix)).toBe('');
+  }, 60_000);
+
+  it('un historique vidé clôt la saisie ouverte : le réglage suivant allume Annuler', async () => {
+    const a = await atelier();
+    const saisir = (v: string) => { const c = champ('rp9-need-input'); c.value = v; c.dispatchEvent(new Event('input', { bubbles: true })); };
+    saisir('12'); // saisie jamais validée
+    a.editeur.setLayoutMode(true); // nouvelle session de disposition : l'historique repart vide
+    const avant = a.etat();
+    saisir('11');
+    expect(q<HTMLButtonElement>('#rp9-layout-undo').disabled).toBe(false);
+    a.annuler();
+    expect(ecart(a.etat(), avant)).toBe('');
+  }, 60_000);
+
   it('Ctrl+Z dans un champ ne défait aucun réglage', async () => {
     const a = await atelier();
     REGIMES['pose personnalisée'](a);

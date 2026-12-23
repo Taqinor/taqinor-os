@@ -1176,7 +1176,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   }
   /** ACAL1527 — vider l'historique de l'atelier éteint ↶ / ↷ dans le même geste (jamais un bouton allumé sur une pile vide). */
   function viderHistoriqueAtelier() {
-    workshopHistory.clear();
+    workshopHistory.clear(); if (!ctx.gesteReglage?.enCours) ctx.gesteReglage = null; // la saisie ouverte se clôt avec la pile
     syncUndoRedoButtons();
   }
   ctx.pushWorkshopHistory = pushWorkshopHistory; ctx.jeterPhotoAtelier = () => { if (ctx.gesteReglage) ctx.gesteReglage.poussee = false; workshopHistory.drop(); syncUndoRedoButtons(); }; ctx.poseALaMain = { retirer: removeCells, redessiner: () => { ensureLayoutState(); if (ctx.layoutPlan) { renderCustomLayout(); renderLayoutPanel(); } else renderAreasPanel(); } }; // auto-enregistrement ; P101-00 ; P102-01
