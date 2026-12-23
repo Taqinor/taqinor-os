@@ -1532,3 +1532,30 @@ describe('ACAL549 — un réglage de pose saisi seul change le document enregist
     expect(JSON.parse(docRouvert())).toEqual(enregistre);
   });
 });
+
+describe('P101-00 — un second doigt rend le glissé de panneau à sa place', () => {
+  it('pose libre : le panneau glissé revient au départ, la carte est rendue', () => {
+    const { map } = makeMap();
+    const origine: [number, number] = [-7.6, 33.5];
+    (map as unknown as { unproject: unknown }).unproject = (p: { x: number; y: number }) => ({
+      lng: origine[0] + p.x / (111320 * Math.cos((origine[1] * Math.PI) / 180)),
+      lat: origine[1] + p.y / 111320,
+    });
+    const ctx = makeFreeCtx(makePlan(40), [{ cx: 0, cy: 0 }]);
+    (ctx as unknown as { layoutState: unknown }).layoutState = { cells: [], occupied: new Set() };
+    createLayoutEditor(ctx, makeDeps(map));
+    const appels = (map.on as unknown as ReturnType<typeof vi.fn>).mock.calls;
+    const emettre = (type: string, e: object) => appels.filter((c) => c[0] === type).forEach((c) => c[1](e));
+    const doigt = (x: number, n = 1) => ({ point: { x, y: 0 }, points: Array(n).fill({ x, y: 0 }), preventDefault: () => {} });
+    const panneau = () => (ctx as unknown as { freeState: { panels: FreePanel[] } }).freeState.panels[0];
+    emettre('touchstart', doigt(0));
+    emettre('touchmove', doigt(30));
+    expect(panneau().cx).toBeGreaterThan(5);
+    emettre('touchstart', doigt(30, 2));
+    expect(panneau().cx).toBeCloseTo(0, 9);
+    expect(map.dragPan.enable).toHaveBeenCalled();
+    emettre('touchmove', doigt(40));
+    emettre('touchend', doigt(40));
+    expect(panneau().cx).toBeCloseTo(0, 9);
+  });
+});

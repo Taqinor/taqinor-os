@@ -20,7 +20,7 @@ import { ECO_POMPAGE_VIDE } from '../../../features/ventes/quote/etudeMarcheBloc
 import { documentContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
 import {
   POMPAGE_SAISIE_VIDE, etatPompageEcran, poserSaisie,
-  construireCorpsPompage, manquantsPompage,
+  construireCorpsPompage, manquantsPompage, devisSansVariateur,
 } from '../../../features/ventes/etudePompagePreviewPur'
 
 vi.mock('../../../api/crmApi', () => ({
@@ -401,6 +401,20 @@ describe('résultat serveur (AGR129)', () => {
     render(<PanneauAgricole {...PROPS_VIDES} apercuPompage={{ donnees }} />)
     expect(screen.getByTestId('refus-auto-remplir').textContent)
       .toMatch(/Auto-remplir indisponible.*Variateur : kW de plaque à relever/)
+  })
+
+  it('P99-16 — variateur supprimé du devis : la phrase, jamais « vérifiées »', () => {
+    const produits = [{ id: 1, nom: 'Pompe OSP', role_pompage: 'pompe' }, { id: 2, nom: 'VEICHI SI23', role_pompage: 'variateur_pompage' }]
+    const ligne = (produit) => ({ produit, typeLigne: 'produit' })
+    expect(devisSansVariateur([], produits)).toBe(false)
+    expect(devisSansVariateur([ligne('1'), ligne('2')], produits)).toBe(false)
+    expect(devisSansVariateur([ligne('1')], produits)).toBe(true)
+    const donnees = { ...REPONSE, champ: { ...REPONSE.champ, chaines: { ...REPONSE.champ?.chaines, verifiable: true } } }
+    const { rerender } = render(<PanneauAgricole {...PROPS_VIDES} apercuPompage={{ donnees }} />)
+    expect(screen.getByTestId('resultat-chaines')).toHaveTextContent('vérifiées')
+    rerender(<PanneauAgricole {...PROPS_VIDES} apercuPompage={{ donnees }} sansVariateur />)
+    expect(screen.queryByTestId('resultat-chaines')).toBeNull()
+    expect(screen.getByText('Ce devis n’a plus de variateur : les chaînes ne peuvent pas être vérifiées.')).toBeInTheDocument()
   })
 
   it('kit complet : aucun refus affiché', () => {

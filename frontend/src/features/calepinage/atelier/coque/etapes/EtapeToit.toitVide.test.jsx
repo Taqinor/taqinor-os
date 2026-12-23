@@ -2,7 +2,7 @@
    sur deux fonctions PURES et un crochet de EtapeToit.helpers.js, plus le cas « aucun toit tracé » de l'étape (déplacé de EtapeToit.test.jsx, mur des 2 000 lignes) : la garde « aucun toit »
    de la coque lit le document servi (documentServiVide) puis l'outil (useDocumentADeQuoiPoser). */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, renderHook, screen, cleanup, within, waitFor, fireEvent } from '@testing-library/react'
+import { act, render, renderHook, screen, cleanup, within, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import * as H from './EtapeToit.helpers'
 import calepinageApi from '../../../../../api/calepinageApi'
@@ -55,11 +55,11 @@ function rendre(props, avant) {
     { container: panneau },
   )
 }
+const PAN = { id: 'area-1', vertices: [[0, 0], [10, 0], [10, 6]] }
 beforeEach(() => { vi.clearAllMocks() })
 afterEach(() => { cleanup(); document.body.innerHTML = ''; oublierLecturesServies() })
 
 describe('Lot 69 (toit-vide) — de quoi poser : un pan d’au moins 3 sommets ou une surface de pose', () => {
-  const PAN = { id: 'area-1', vertices: [[0, 0], [10, 0], [10, 6]] }
   it('documentADeQuoiPoser : pans (zones ou areas), surfaces de pose seules, et les documents vides', () => {
     expect(H.documentADeQuoiPoser({ zones: [PAN] })).toBe(true)
     expect(H.documentADeQuoiPoser({ areas: [PAN] })).toBe(true)
@@ -94,6 +94,32 @@ describe('Lot 69 (toit-vide) — de quoi poser : un pan d’au moins 3 sommets o
     expect(result.current).toBe(true)
     rerender({ api: null })
     expect(result.current).toBeNull()
+  })
+})
+
+describe('P99-02 — useCalepinageAuSol : le titre du panneau suit la surface sans relire l’outil pour rien', () => {
+  afterEach(() => vi.useRealTimers())
+  it('le servi avant l’hydratation, l’outil ensuite, puis plus rien sans geste ni pendant un glissé', () => {
+    vi.useFakeTimers()
+    const SOL = { zones: [], poseSurfaces: [{ id: 'sol-1', kind: 'sol' }] }
+    const serializeLayout = vi.fn(() => ({ zones: [PAN] }))
+    const api = { serializeLayout }
+    const { result, rerender } = renderHook(({ actif }) => H.useCalepinageAuSol(api, actif, SOL), { initialProps: { actif: false } })
+    act(() => { vi.advanceTimersByTime(6000) })
+    expect(result.current).toBe(true)
+    expect(serializeLayout).not.toHaveBeenCalled()
+    rerender({ actif: true })
+    act(() => { vi.advanceTimersByTime(6000) })
+    expect(result.current).toBe(false)
+    expect(serializeLayout).toHaveBeenCalledTimes(1)
+    serializeLayout.mockReturnValue(SOL)
+    fireEvent.pointerDown(document.body)
+    fireEvent.pointerMove(document.body, { buttons: 1 })
+    act(() => { vi.advanceTimersByTime(6000) })
+    expect(serializeLayout).toHaveBeenCalledTimes(1)
+    fireEvent.pointerUp(document.body)
+    act(() => { vi.advanceTimersByTime(1500) })
+    expect(result.current).toBe(true)
   })
 })
 
@@ -357,7 +383,7 @@ describe('P99-05 — pompage : ni carte « Couvrir la facture » ni facture à r
   it('la carte facture est absente et la taille suit la pompe', async () => {
     calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
     calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
-    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { simule: false } })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { statut: 'absent' } })
     calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: {} } })
     const surCarte = document.createElement('div')
     document.body.appendChild(surCarte)

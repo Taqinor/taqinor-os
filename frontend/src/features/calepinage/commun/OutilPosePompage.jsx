@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom'
 import { manquesAtelierPompage } from '../../ventes/quote/entreesPompageLead'
+import { PHRASE_SANS_VARIATEUR } from '../../ventes/etudePompagePreviewPur'
+import { totalPose } from '../surfacePose'
 
 /* ACAL1268 (D-ACAL-66 = outil_pose) — l'atelier d'un lead de POMPAGE est un outil de pose : le renvoi clair vers le devis
    agricole, là où le pompage se chiffre. `phrase` dit ce que l'écran ne montre pas. Le lien ouvre le devis agricole dont la
@@ -39,12 +41,29 @@ function PrealablesDevisAgricole({ contexte }) {
   )
 }
 
+/* P99-15 — le brouillon et la pose ne comptent pas les mêmes panneaux : les deux nombres (servis) et le geste. Le devis lié
+   propose l'aperçu avant → après ; un devis envoyé garde ses lignes, rien n'est dit. */
+function EcartDevisPompage({ contexte }) {
+  const devis = contexte?.devis_pompage
+  const poses = totalPose(contexte?.geometrie?.roof_layout)?.panneaux ?? 0
+  if (!devis?.brouillon || !(devis.panneaux > 0) || !(poses > 0) || devis.panneaux === poses) return null
+  const id = devis.lie ? contexte?.cible?.devis_agricole?.id : null
+  return (
+    <p role="alert" className="m-0">
+      {devis.panneaux} panneaux au devis, {poses} posés dans l’atelier.
+      {id != null && <> <Link to={`/ventes/devis/${id}`} className="cal-res-lien">Mettre à jour le devis</Link></>}
+    </p>
+  )
+}
+
 export default function OutilPosePompage({ contexte, phrase }) {
   return (
     <section className="cal-res-carte flex flex-col gap-1" data-zone="pompage-outil-pose" role="status">
       <p className="m-0">{phrase}</p>
       <p className="cal-res-sourdine m-0">Le pompage se chiffre depuis le devis agricole.</p>
       <PrealablesDevisAgricole contexte={contexte} />
+      <EcartDevisPompage contexte={contexte} />
+      {contexte?.devis_pompage?.variateur === false && <p role="alert" className="m-0">{PHRASE_SANS_VARIATEUR}</p>}
       {/* Le parcours Guidé n'a pas d'étape Pompage : son entrée est ici, que le pompage soit déjà calculé ou non. */}
       {(contexte?.pompage_saisie || contexte?.cible?.devis_agricole?.id != null) && <Link to="?onglet=pompage" className="cal-res-lien" style={{ alignSelf: 'flex-start' }}>Ouvrir le calcul du pompage</Link>}
       <LienDevisAgricole contexte={contexte} />

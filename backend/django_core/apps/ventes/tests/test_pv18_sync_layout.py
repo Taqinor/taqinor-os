@@ -1078,13 +1078,24 @@ class TestCompletionDuKit(TestCase):
         Devis.objects.filter(pk=devis.pk).update(
             mode_installation=Devis.ModeInstallation.AGRICOLE)
         avant = devis.lignes.count()
+        # P99-15 — en brouillon, les panneaux suivent la pose ; aucun article de toiture n'est ajouté.
         resp = self._post(devis, layout(panels=16, kwc=8.8))
-        # D-AGR-16 — le kit vient du calcul de pompage : la resynchronisation
-        # est refusée (409, nommé), rien n'est écrit.
-        self.assertEqual(resp.status_code, 409, resp.data)
-        self.assertIn('Devis agricole', str(resp.data['detail']))
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data['panneaux'], 16)
         self.assertEqual(devis.lignes.count(), avant)
         self.assertFalse(devis.lignes.filter(designation='Socles').exists())
+
+    def test_devis_agricole_envoye_garde_ses_lignes(self):
+        self._catalogue()
+        devis = self._squelette()
+        Devis.objects.filter(pk=devis.pk).update(
+            mode_installation=Devis.ModeInstallation.AGRICOLE, statut='envoye')
+        avant = list(devis.lignes.order_by('pk').values_list('designation', 'quantite'))
+        resp = self._post(devis, layout(panels=16, kwc=8.8))
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertIn('Devis agricole', str(resp.data['detail']))
+        self.assertEqual(
+            list(devis.lignes.order_by('pk').values_list('designation', 'quantite')), avant)
 
     def test_devis_multi_villa_le_kit_n_est_pas_devine(self):
         self._catalogue()

@@ -360,6 +360,20 @@ def titre_du_dossier(calepinage):
     return _projet_de_garde(calepinage, {'client': client}, 'fr')
 
 
+def nom_de_dossier(calepinage, prefixe):
+    """Le nom RANGÉ en GED d'un dossier (il devient un nom de fichier : téléchargement, « …-signe.pdf »).
+
+    Jamais le nom du client : le titre saisi, sinon la référence du devis lié, sinon le libellé neutre et le numéro
+    interne. Le titre IMPRIMÉ dans le document reste :func:`titre_du_dossier`. Borné à la longueur du champ (255).
+    """
+    from ..equipements import reference_du_devis_lie
+    from ..rapport import PROJET_NEUTRE
+
+    titre = (_texte(getattr(calepinage, 'titre', '')) or reference_du_devis_lie(calepinage)
+             or '%s %s' % (PROJET_NEUTRE['fr'], calepinage.pk))
+    return ('%s — %s' % (prefixe, titre))[:255]
+
+
 def _css_du_gabarit(styles, *, format_page='A4'):
     """La feuille du gabarit : boîtes de marge, pagination, typographie.
 

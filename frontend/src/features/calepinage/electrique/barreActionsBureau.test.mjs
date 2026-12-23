@@ -163,6 +163,15 @@ test('R44-1 / ACAL2118 — à 820, la valeur du câble passe à la ligne et barr
   assert.ok(statut >= finLegende, `la note d’état (bas ${statut}) recouvre la légende (haut ${finLegende})`)
 })
 
+test('P101-06 — à 1 024 de large, la note d’état reste au-dessus de la barre et sous la moitié de la carte', () => {
+  const media = lireBlocs(css).filter((b) => b.selecteur === '@media (min-width: 1024px) and (max-width: 1279px)')
+    .flatMap((b) => b.enfants).filter((r) => r.selecteur.includes("[data-etape='electrique']") && r.selecteur.endsWith(':not(:has(.cel-barre-message)) .cal-coque-statut'))
+  assert.equal(media.length, 1)
+  const bas = media[0].declarations.bottom.replace(/^calc\(|\)$/g, '').split('+').reduce((s, v) => s + px(v.trim()), 0)
+  assert.ok(bas >= 28 + 56 + 12 + 104, `la note d’état (bas ${bas}) recouvre la barre en deux rangées`)
+  assert.ok(bas + 82 < 768 / 2, `la note d’état (haut ${bas + 82}) dépasse la moitié de la carte : elle serait comptée en marge haute`)
+})
+
 // R45-3 (rejeu 10, 820 × 1 180) — la rangée unique qui défile gardait ses derniers boutons SOUS le panneau droit.
 test('R45-3 — à 820, la barre d’actions s’arrête au bord du panneau : ses boutons passent à la ligne, aucun ne défile dessous', () => {
   const outils = regle(reglesTabletteElectrique(), '.cel-barre-outils')
