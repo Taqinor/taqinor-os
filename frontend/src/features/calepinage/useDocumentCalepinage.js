@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import calepinageApi from '../../api/calepinageApi'
 import { lireConflit } from './conflitEcriture'
 import { messageRefus } from './commun/refusServeur'
-import { ecrireOuRelire } from './delaiReseau'
+import { ecrireOuRelire, estDelaiDepasse, MESSAGE_ENREGISTREMENT_EXPIRE } from './delaiReseau'
 import { memeReglage } from './electrique/ecritureElectrique'
 
 /* ============================================================================
@@ -191,6 +191,8 @@ export async function ecrireSection({
     }
     return { ok: true, empreinte: apres, ...(res?.aRecharger ? { avis: MESSAGE_RECHARGER } : {}) }
   } catch (e) {
+    // Réponse perdue et rien de confirmé à la relecture : l'écriture peut encore aboutir, aucun échec n'est affirmé.
+    if (estDelaiDepasse(e)) return { ok: false, conflit: false, motif: MESSAGE_ENREGISTREMENT_EXPIRE }
     // ACAL280 — DEUX 409 : jeton périmé (`document_modifie` → relire) ≠ verrou
     // (devis accepté : SON motif, jamais « a changé ailleurs ») ; un 400 dit le
     // motif de son champ (décodeur commun). Jamais un message générique quand

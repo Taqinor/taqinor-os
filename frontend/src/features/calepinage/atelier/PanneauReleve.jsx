@@ -4,6 +4,8 @@ import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import { cleDuCorps, oublierCle } from '../cleIdempotence'
 import { enregistrerSectionOuRelire, MESSAGE_RECHARGER } from '../useDocumentCalepinage'
+import { estDelaiDepasse } from '../delaiReseau'
+import { SANS_REPONSE } from '../electrique/ecritureElectrique'
 import { useConfirmDialog } from '../../../ui/confirm'
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
 import { RAISON_LECTURE_SEULE, lireConflit } from '../conflitEcriture'
@@ -511,7 +513,7 @@ function AppliquerAzimutAuPan({
           ok: false,
           texte: conflit?.documentModifie
             ? 'Le calepinage a changé ailleurs : rechargez avant d’appliquer l’azimut.'
-            : (conflit?.motif ?? premierMessage(err)),
+            : (conflit?.motif ?? (estDelaiDepasse(err) ? SANS_REPONSE : premierMessage(err))),
         })
       })
       .finally(() => setEnCours(false))

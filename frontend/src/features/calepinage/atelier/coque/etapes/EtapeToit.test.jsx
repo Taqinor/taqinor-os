@@ -394,6 +394,15 @@ describe('Étape Toit — « Pente et orientation »', () => {
     expect(doc.appliquerSection).toHaveBeenCalledWith('zones', [{ ...A, ...champs }, B], null)
   })
 
+  it('réponse perdue et relecture qui ne confirme pas : la pente est dite non confirmée, jamais un échec affirmé', async () => {
+    const { enregistrerPentePan } = await import('./EtapeToit.helpers')
+    enregistrerSectionLayout.mockRejectedValue({ code: 'ECONNABORTED' })
+    layout.mockRejectedValue({ response: { status: 503 } })
+    const doc = { empreinte: 'jeton-1', document: { zones: [ZONE] }, appliquerSection: vi.fn(), recharger: vi.fn() }
+    const rendu = await enregistrerPentePan({ calepinageId: 7, doc, zone: ZONE, zones: [ZONE], champs: { pitchDeg: 22 } })
+    expect(rendu).toEqual({ ok: false, message: expect.stringMatching(/l’enregistrement n’est pas confirmé/) })
+  })
+
   it('« Je ne la connais pas » : rien n’est écrit, la valeur reste « À confirmer », la visite la vérifiera', async () => {
     rendre()
     await waitFor(() => expect(screen.getByText('22° · face sud')).toBeInTheDocument())

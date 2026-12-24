@@ -6,6 +6,8 @@ import RetourAtelier from './atelier/RetourAtelier'
 import { RAISON_LECTURE_SEULE, lireConflit } from './conflitEcriture'
 import { messageRefus } from './commun/refusServeur'
 import { demarrerCapteurs, lireInclinaison, lireVisee, arreter as arreterCapteurs } from './capteursTelephone'
+import { estDelaiDepasse } from './delaiReseau'
+import { SANS_REPONSE } from './electrique/ecritureElectrique'
 import { enregistrerPentePan } from './atelier/coque/etapes/EtapeToit.helpers'
 // Lot 22 (reprise 74ec38028) — un `type="number"` laissait un Chrome en anglais avaler la virgule (« 22,5 » lu 225).
 import ChampDecimal from '../../pages/ventes/generator/ChampDecimal'
@@ -361,7 +363,7 @@ export default function SaisiePente({
       setMessage(`Pente mesurée au téléphone enregistrée sur le pan « ${zone.label || zone.id} ».${
         res?.aRecharger ? ` ${MESSAGE_RECHARGER}` : ''}`)
     } catch (e) {
-      setRefusTel({ champ: 'capteur', motif: messageRefus(e, 'La mesure n’a pas pu être enregistrée.') })
+      setRefusTel({ champ: 'capteur', motif: estDelaiDepasse(e) ? SANS_REPONSE : messageRefus(e, 'La mesure n’a pas pu être enregistrée.') })
     }
   }
 

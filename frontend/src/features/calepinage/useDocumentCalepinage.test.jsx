@@ -20,6 +20,7 @@ vi.mock('../../api/calepinageApi', () => ({
 }))
 
 const { default: useDocumentCalepinage, ecrireSection, appliquerSectionEcrite, enregistrerSectionOuRelire } = await import('./useDocumentCalepinage')
+const { MESSAGE_ENREGISTREMENT_EXPIRE } = await import('./delaiReseau')
 
 beforeEach(() => { vi.clearAllMocks() })
 afterEach(() => { cleanup() })
@@ -245,6 +246,16 @@ describe('ecrireSection — écriture retrouvée après un délai dépassé', ()
       expect(atelier.empreinte).toBe('E0')
     }
   })
+
+  it.each([
+    ['pas retrouvée', () => layout.mockResolvedValue({ data: { roof_layout: AVANT, empreinte_document: 'E0' } })],
+    ['relecture impossible', () => layout.mockRejectedValue({ response: { status: 503 } })],
+  ])('%s : dite non confirmée, jamais un échec affirmé', async (_cas, preparer) => {
+    enregistrerSectionLayout.mockRejectedValue(EXPIRE)
+    preparer()
+    const res = await ecrireSection({ calepinageId: 7, cle: 'horizonProfile', valeur: PROFIL, empreinte: 'E0', documentLu: lu() })
+    expect(res).toEqual({ ok: false, conflit: false, motif: MESSAGE_ENREGISTREMENT_EXPIRE })
+  }, 10000)
 
   it('pan : un autre champ du même pan ou un autre pan changé ailleurs ne sont jamais adoptés', async () => {
     const PANS = [{ id: 'z1', pitchDeg: 22, label: 'A' }, { id: 'z2', pitchDeg: 10 }]

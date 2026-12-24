@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { messageRefus } from '../../../commun/refusServeur'
 import { lireConflit } from '../../../conflitEcriture'
 import { enregistrerSectionOuRelire, MESSAGE_RECHARGER } from '../../../useDocumentCalepinage'
+import { estDelaiDepasse } from '../../../delaiReseau'
+import { SANS_REPONSE } from '../../../electrique/ecritureElectrique'
 import { useGardeReleve } from '../../../gardeReleve'
 import { fmtKwc } from './panneaux/sources'
 import { formatNumber } from '../../../../../lib/format'
@@ -521,7 +523,8 @@ export async function enregistrerPentePan({ calepinageId, doc, documentVivant = 
       return { ok: false, message: 'La conception a changé ailleurs : elle est relue, recommencez.' }
     }
     // ACAL280 — le motif serveur (400 : son champ) avant tout repli.
-    return { ok: false, message: conflit ? conflit.motif : messageRefus(e, 'La pente n’a pas pu être enregistrée.') }
+    return { ok: false, message: conflit ? conflit.motif
+      : estDelaiDepasse(e) ? SANS_REPONSE : messageRefus(e, 'La pente n’a pas pu être enregistrée.') }
   }
 }
 
