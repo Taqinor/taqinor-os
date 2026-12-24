@@ -190,3 +190,5 @@ Commits : 7c0e6f967a (photos), 35deb800de (GPS), cdd9d66a5d (« Mes chantiers »
 **Vu, pas corrigé** : dans `PhotosPanel`, ouvrir « Rafale » sur un second emplacement avant d'avoir envoyé la première range toutes les photos dans le second.
 
 **Non vérifié** : pile réelle, vrai téléphone, e2e, tests serveur.
+
+**Après le pli de l'intégration (tour 3)** : conflit dans `InterventionFieldExecution.tour2.test.jsx` résolu en gardant les deux blocs (15 tests ici, 13 côté lot, 11 communs, 17 après). `src/features/installations` et `src/pages/interventions` : 814 verts. `src/pages/installations` : 590 verts, le test rouge du Planning signalé plus haut passe désormais.
