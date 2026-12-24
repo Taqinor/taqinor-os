@@ -1538,3 +1538,30 @@ Aucune n'entre telle quelle.
 L'annexe d'un devis C&I de 100 kWc qui vend 2 onduleurs dessine « 4 × 50 kW » (200 kWc : 4 vendus, « 8 × 50 kW ») : `ventes/electrical_service.py:1670::_quantites_de_l_option` compte aussi la ligne « Disjoncteur AC 80 A 4P — sortie Onduleur… », dont le `role_devis` est `onduleur_reseau`.
 
 ### Rouge de l'assemblage confirmé : 3 goldens `ci_fiches_completes` (`test_conception_lead`), rouges sur 85 nue (une note diffère).
+
+## CONTRE-VÉRIFIÉE : `lot69/cloud-pose-en-l-corrige` @ `fa8b908389` — **PEUT ÊTRE REPRISE, et vite — avec une correction à livrer avec elle** (vérificateur Opus, juge indépendant de la sonde de la lane)
+
+L'original fautif (`pose-en-l` `60ec43799c`) est déjà dans `integration-83`, `84`, `85` et `cloud-banc83/84` (absent de `main` et de 81) : ces assemblages portent le défaut de marge tant que cette branche n'est pas reprise.
+
+**Marges** — coins de chaque panneau, tolérance 1 mm ; toits en L : 1 056 cas (66 formes × 16 jeux de marges). Poses fautives, toutes causes :
+
+| Pose (L) | Branche | `pose-en-l` d'origine | 81 (sans ailes) |
+|---|---|---|---|
+| Plat : simple / mixte / automatique | 10 / 4 / **0** | 10 / 202 / **180** | 10 / 6 / 3 |
+| 15° : simple / mixte-auto | 97 / 4 | 97 / 239 | 97 / 54 |
+| 30° : simple / mixte-auto | 76 / 3 | 76 / 223 | 76 / 39 |
+| Non-L (304 cas), auto plat / 15° / 30° | 9 / 18 / 6 | 31 / 45 / 53 | 21 / 41 / 49 |
+
+- Branche : 0 faute latérale, 0 d'extrémité, 0 dans une pose par ailes. Ses fautes restantes (acrotère sur toits tournés ou bords obliques, dont 1 coin hors toit à 30°) sont **les mêmes poses que 81** — défaut HÉRITÉ, à décrire à part. Chevauchement et obstacle : 0. Rectangle, carré, trapèzes, triangle, hexagone : 48/48 identiques à 81.
+- **Nombre** : en automatique, jamais moins de panneaux ni de kWh que 81 ; 24/26/27/29 confirmés (81 : 24/24/26/28), ainsi que les 26 panneaux à 0,61 m de l'original. Plus gros gains : +6 panneaux (9 cas), sans faute. Atelier sous jsdom : 212 relevés, 0 écart entre l'écran, le total de zone et le document. 14 documents de 81 rouverts sans geste : compte gardé. Réserve : « mixte » FORCÉ à plat pose 1 panneau de moins dans 36 cas (mais plus de kWh).
+- **Tests** : `setbacksPV63` identique à 81 (44/44) ; O1 37 → 38 légitime (38 posés, 0 faute) ; seuil 30 et forme D4 revenus à l'origine ; aucun test affaibli. Suite `apps/web` entière : 366 fichiers, 11 673 verts sur 11 675, les 2 rouges (`seo-*`) dus à un `dist` périmé (147/147 après build). Aucun conflit avec 83, 84, `cloud-banc83` ; fusion d'essai sur `cloud-banc83` : 202/202.
+
+**CORRECTION 1 — à livrer avec elle (pire que 81)** : `apps/web/src/scripts/roofPro11/layoutEditor.ts:1470` (`enterFreeMode`) ne recopie que `cx`/`cy`/`face` et perd `orient` ; `prefill.ts` (~1072-1081) sérialise sans. Toit en L, pose automatique, clic « Placement libre », aucun autre geste : le compte ne change pas, mais **les empreintes relues se chevauchent** (2 à 33 paires ; L 16 × 14, retrait 0,5 : 45 panneaux, 33 paires), et cela reste à la réouverture. Branche 13 cas sur 18, 81 0 sur 18 (même ligne dans 81, mais il fallait d'abord choisir « mixte »). **Lane du banc lancée, sur la même branche.**
+
+**CORRECTION 2 — peut suivre (jamais pire que 81)** : `apps/web/src/lib/estimatorBrainV7.ts:378` (`avecAiles`) abandonne les ailes dès que la gagnante sans ailes est Est-Ouest, même quand les ailes plein sud font mieux : sous-annonce jusqu'à 7,6 % de kWh en L (17,8 % sur un T avec obstacle). C'est aussi la vraie cause des 10 baisses de monotonie restantes (sur 726 ; 81 : 17) — **l'explication de la lane (« héritées, dues au choix d'inclinaison ») est FAUSSE**.
+
+**Temps** (médiane de 5, à plat, machine chargée) : 29 panneaux 200-266 ms contre 28-62 (×4 à ×7) ; 107 : ×8 à ×10 ; 248 : ×8 à ×9 ; 553 : ×0,4 (ailes non essayées). Le curseur d'inclinaison recalcule à chaque cran sans temporisation (`roof-tool-pro11.ts` ~3786-3797) : 0,18 à 0,48 s par cran (81 : 0,06 à 0,13). Aucun test ne borne ce temps.
+
+**À trancher par le fondateur** : (a) lenteur du curseur — temporiser ou borner ? ; (b) un rectangle tourné de 20° avec un sommet en trop sur un mur est pris pour un L : 39 panneaux / 28,08 kWc contre 36 / 25,92 sans ce sommet, marges tenues ; (c) les bords de l'encoche ne reçoivent que la marge d'acrotère (hérité).
+
+**Non vérifié** : rendu 3D réel du mode libre, planche PDF serveur.
