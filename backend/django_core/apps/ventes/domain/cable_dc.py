@@ -55,6 +55,35 @@ def liaison_dc_du_devis(devis, layout=None, source=None):
     return None if longueurs is None else {'dc_m': longueurs.get('dc_m')}
 
 
+def liaison_a_porter(devis, layout=None):
+    """La liaison que lit la resynchronisation : celle du brouillon (:func:`liaison_dc_du_devis`), ou celle d'un
+    devis déjà parti dont le calepinage lié change les PANNEAUX. ``si_panneaux`` : tant qu'ils ne changent pas, ce
+    devis garde le câble qu'il porte et rien n'en est dit."""
+    from .regles_calcul import REGLES_CORRIGEES_2710, regles_au_moins
+
+    if _suit_les_paires(devis) or not regles_au_moins(devis, REGLES_CORRIGEES_2710):
+        return liaison_dc_du_devis(devis, layout)
+    from apps.ventes.conception.porte_calepinage import longueurs_de_cable_du_devis
+
+    longueurs = longueurs_de_cable_du_devis(devis, layout)
+    return None if longueurs is None else {'dc_m': longueurs.get('dc_m'), 'si_panneaux': True}
+
+
+def refus_sur_place(devis):
+    """Pourquoi un geste de Ventes (appliquer une taille, reprendre les valeurs du lead, assistant) ne recompose pas
+    ce devis sur place, sinon ``None`` : il est parti chez le client et il est lié à un calepinage. La nouvelle
+    version, elle, garde le calepinage et sa longueur de câble. Le statut est lu, jamais écrit."""
+    if devis.statut == 'brouillon':
+        return None
+    from apps.ventes.conception.porte_calepinage import longueurs_de_cable_du_devis
+
+    if longueurs_de_cable_du_devis(devis) is None:
+        return None
+    return ('Le devis %s est déjà parti chez le client : ses panneaux et son câble ne changent plus sur place. '
+            'Créez une nouvelle version : elle garde la longueur de câble du calepinage, et vous relisez son total '
+            'avant de l’envoyer.' % devis.reference)
+
+
 def _cables_suivis(lignes):
     """Les lignes de câble DC que la longueur du calepinage fait bouger : vendues au mètre, quantité non tapée."""
     from .lignes import _classe_ligne
@@ -64,7 +93,7 @@ def _cables_suivis(lignes):
 
 
 def attente_de_l_apercu(devis, layout, designations, resultat):
-    """La réponse « rien n'est écrit » d'une resynchronisation de brouillon où entre une longueur inhabituelle
+    """La réponse « rien n'est écrit » d'une resynchronisation où entre une longueur inhabituelle
     (``catalogue.LONGUEUR_DC_INHABITUELLE_M`` par sens ou plus) sans que ses totaux aient été montrés ; sinon
     ``None``, l'écriture suit son cours. ``designations`` : ``apercu_confirme``, ou ``total_montre`` (l'assistant,
     qui affiche l'ancien et le nouveau total avant de publier). ``resultat`` : ce que la resynchronisation vient
@@ -74,7 +103,7 @@ def attente_de_l_apercu(devis, layout, designations, resultat):
     vus = designations or {}
     if vus.get('apercu_confirme') or vus.get('total_montre') or resultat.get('inchange'):
         return None
-    longueur = (liaison_dc_du_devis(devis, layout) or {}).get('dc_m')
+    longueur = (liaison_a_porter(devis, layout) or {}).get('dc_m')
     if longueur is None or longueur < LONGUEUR_DC_INHABITUELLE_M or not _cables_suivis(_lignes_produit(devis)):
         return None
     return {**resultat, 'inchange': True, 'lignes_modifiees': 0, 'lignes_ajoutees': 0,
@@ -86,14 +115,14 @@ def ecarts_du_cable(devis, lignes, liaison, *, kwc, nb, nb_avec=None):
     la règle de départ quand il n'en porte pas (la même qu'à la génération), changerait (ligne vendue au
     mètre, quantité non tapée par le vendeur). Même choix de ligne que la
     resynchronisation ; ``[]`` quand tout concorde ou que rien n'est à suivre."""
-    if liaison is None or not (nb > 0 and kwc and kwc > 0):
+    if liaison is None or liaison.get('si_panneaux') or not (nb > 0 and kwc and kwc > 0):
         return []
     cables = _cables_suivis(lignes)
     if not cables:
         return []
     ecarts = []
     for variante, metres in metres_dc_du_devis(devis, kwc=kwc, paliers=1, nb=nb, nb_avec=nb_avec,
-                                               longueur_m=liaison['dc_m']):
+                                               longueur_m=liaison['dc_m'], par_paires=True):
         siens = [Decimal(str(li.quantite or 0)) for li in cables
                  if variante is None or (li.variante or '') == variante]
         if siens and max(siens) != metres:
@@ -138,6 +167,8 @@ def suivre_le_cable_dc(devis, lignes, liaison, porter, avertissements, *, kwc, n
     ``porter(prédicat, mètres, variante=)`` écrit la ligne. Rend le nombre de lignes portées."""
     if kwc <= 0:
         return 0
+    if liaison is not None and panneaux_ont_change:
+        liaison = {**liaison, 'si_panneaux': False}
     ecarts = ecarts_du_cable(devis, lignes, liaison, kwc=kwc, nb=nb, nb_avec=nb_avec)
     if not (ecarts or panneaux_ont_change):
         return 0
@@ -146,7 +177,7 @@ def suivre_le_cable_dc(devis, lignes, liaison, porter, avertissements, *, kwc, n
     portees = 0
     for variante, metres in () if not reporte else metres_dc_du_devis(
             devis, kwc=kwc, paliers=max(1, _arrondi_js(kwc / 5)), nb=nb, nb_avec=nb_avec,
-            longueur_m=(liaison or {}).get('dc_m')):
+            longueur_m=(liaison or {}).get('dc_m'), par_paires=liaison is not None):
         portees += bool(porter(lambda nom: _is_cable_dc(nom) and _est_au_metre(nom), metres, variante=variante))
     avertissements.extend(phrase for phrase in raisons if phrase not in avertissements)
     return portees
@@ -212,17 +243,18 @@ def _metre(lignes, nb, kwc, longueur_m=None):
     return metre_cable_dc_par_paires(_paires_mppt(1, True, nb, kwc, panneau, vendus), longueur_m)
 
 
-def metres_dc_du_devis(devis, *, kwc, paliers, nb, nb_avec=None, longueur_m=None):
+def metres_dc_du_devis(devis, *, kwc, paliers, nb, nb_avec=None, longueur_m=None, par_paires=False):
     """``[(variante, mètres)]`` : ce que chaque ligne de câble DC doit porter.
 
     ``variante`` vaut ``None`` (toutes les lignes) sauf quand les deux options ont
     leur propre champ (``nb_avec``) : chacune a alors son métré, et une ligne
     commune prend le plus grand des deux. Un devis aux règles d'avant le
-    27/10/2026, ou déjà envoyé, garde le compte par palier. ``longueur_m`` : la
+    27/10/2026, ou déjà envoyé, garde le compte par palier, sauf ``par_paires`` (son calepinage lié
+    a changé ses panneaux). ``longueur_m`` : la
     liaison DC du calepinage (:func:`liaison_dc_du_devis`), sinon 30 m par sens."""
     from .lignes import VARIANTE_AVEC, VARIANTE_SANS, _lignes_produit
 
-    if not _suit_les_paires(devis):
+    if not (par_paires or _suit_les_paires(devis)):
         return [(None, metre_cable_dc(paliers))]
     lignes = _lignes_produit(devis)
     if nb_avec is None:

@@ -920,14 +920,19 @@ def reappliquer_lead(devis, *, user=None, company=None):
        correction est tracée en un point (« valeurs du lead reprises »).
 
     La garde de statut est celle de l'appelant (``exiger_modifiable``) ; le
-    statut est LU, jamais écrit (règle #4). Rend ``{champs_repris,
+    statut est LU, jamais écrit (règle #4). Un devis parti chez le client et lié
+    à un calepinage lève ``DevisNonModifiable`` (``cable_dc.refus_sur_place``). Rend ``{champs_repris,
     corrige_apres_envoi, avertissements}``.
     """
     from apps.crm.selectors import lead_du_devis, lead_values_changed_since
     from apps.ventes.domain.modifiabilite import (
-        consigner_correction_apres_envoi, debut_de_geste_devis,
+        DevisNonModifiable, consigner_correction_apres_envoi, debut_de_geste_devis,
         empreinte_visible, rebaser_echeancier_ou_409, ttc_du_devis)
+    from apps.ventes.domain.cable_dc import refus_sur_place
 
+    parti = refus_sur_place(devis)
+    if parti:
+        raise DevisNonModifiable(parti, statut=devis.statut, revision_possible=True)
     company = company or getattr(devis, 'company', None)
     ancienne = (getattr(devis, 'etude_params', None) or {}).get('provenance')
     champs = (lead_values_changed_since(ancienne, company=company)

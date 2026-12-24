@@ -659,9 +659,9 @@ def reconcilier(devis, intention):
                     or bool(stocke.get('_pans_geometry'))) and not designations['a_ecrire']
         a_retirer = (not cible_exacte and not veut_batterie and not devis_deux_options
                      and _batterie_a_retirer(verrou, intention, layout, lignes, lignes_batterie))
-        # Le câble DC suit la liaison du calepinage lié (kit résidentiel, brouillon) : elle vit hors du layout.
+        # Le câble DC suit la liaison du calepinage lié (kit résidentiel) : elle vit hors du layout.
         liaison = (None if _kit_hors_composition_residentielle(verrou, agricole, multi_villa)
-                   else liaison_dc_du_devis(verrou, layout))
+                   else liaison_a_porter(verrou, layout))
         ecarts_cable, confirme = ecarts_du_cable(
             verrou, lignes, liaison, nb=total_panneaux, nb_avec=total_panneaux_avec if devis_variante else None,
             kwc=kwc_vendu_du_layout(layout, toiture) or _kwc_des_panneaux(total_panneaux, watt)
@@ -1921,7 +1921,7 @@ def ecrire_conception_du_devis(devis, layout, user=None, *,
 # Imports EN BAS DE FICHIER, visant le module qui PORTE chaque corps.
 from apps.ventes.domain.bordereau import concevoir_electrique_du_devis  # noqa: E402 — anti-cycle (D-ENF22)
 from apps.ventes.domain.cable_dc import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
-    DEBUT_ECART_CABLE, apercu_confirme, attente_de_l_apercu, ecarts_du_cable, liaison_dc_du_devis,
+    DEBUT_ECART_CABLE, apercu_confirme, attente_de_l_apercu, ecarts_du_cable, liaison_a_porter,
     raisons_du_cable, suivre_le_cable_dc)
 from apps.ventes.domain.catalogue import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     SOCLES_PAR_PANNEAU,

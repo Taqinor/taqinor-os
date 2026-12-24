@@ -53,10 +53,12 @@ def _texte(valeur):
 def refus_de_statut(devis):
     """Le refus d'un devis qui ne se corrige plus (geste TAILLE du prédicat
     unique ``domain/modifiabilite``), avec la phrase qui dit quoi faire."""
+    from .cable_dc import refus_sur_place
     from .modifiabilite import TAILLE, verdict
 
     if verdict(devis, TAILLE)['modifiable']:
-        return None
+        parti = refus_sur_place(devis)
+        return TailleRefusee(parti, field='statut', code='revision_possible') if parti else None
     ref = devis.reference
     if not devis.is_active:
         return TailleRefusee(

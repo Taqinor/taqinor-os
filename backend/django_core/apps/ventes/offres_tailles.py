@@ -1787,6 +1787,8 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None):
       chatter « corrigé après envoi : taille d'offre », marqueur
       ``resync_apres_envoi``, même lien, statut « envoyé ») ;
       accepté/refusé/expiré refusés avec ``revision_possible`` (« Réviser »).
+      Lié à un calepinage, un devis parti chez le client ne se corrige pas sur
+      place : « Réviser » (``domain/cable_dc.refus_sur_place``).
     * **Une ligne NÉGOCIÉE n'est jamais réécrite en silence.** Une substitution
       de matériel re-tarife la ligne ; si celle-ci porte un prix ou une remise
       qui ne sont plus ceux du catalogue (``_est_au_prix_catalogue``), le geste
@@ -1834,6 +1836,10 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None):
         raise ApplicationImpossible(
             garde['raison_non_modifiable'] + '.',
             revision_possible=garde['revision_possible'])
+    from apps.ventes.domain.cable_dc import refus_sur_place
+    parti = refus_sur_place(devis)
+    if parti:
+        raise ApplicationImpossible(parti, revision_possible=True)
 
     if cle != 'recommande':
         raise ApplicationImpossible(

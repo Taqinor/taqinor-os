@@ -212,14 +212,20 @@ class DevisCycleActionsMixin:
         les valeurs du lead » : études recalculées depuis le lead courant,
         compte de panneaux réconcilié (prix négociés, lignes manuelles,
         sections et notes intacts), estampille reposée. Brouillon et envoyé
-        sur place (envoyé : correction tracée) ; figé → 409 ``devis_fige``."""
+        sur place (envoyé : correction tracée) ; figé, ou parti chez le
+        client et lié à un calepinage → 409 ``devis_fige``."""
+        from ..domain.modifiabilite import DevisNonModifiable
         from ..domain.pipeline import reappliquer_lead
         devis = self.get_object()  # borné société
         refus = self._refus_derive_fige(devis, request)
         if refus is not None:
             return refus
-        resultat = reappliquer_lead(devis, user=request.user,
-                                    company=request.user.company)
+        try:
+            resultat = reappliquer_lead(devis, user=request.user,
+                                        company=request.user.company)
+        except DevisNonModifiable as erreur:
+            return Response({'detail': erreur.detail, 'code': 'devis_fige'},
+                            status=status.HTTP_409_CONFLICT)
         return self._reponse_derive(request, devis, resultat)
 
     @extend_schema(request=None,

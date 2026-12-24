@@ -1444,3 +1444,89 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
                 self.assertIsNone(liaison_dc_du_devis(devis))
                 self.api.post(f'{url_detail(self.calepinage.pk)}sync-devis/', {}, format='json')
                 self.assertEqual(int(devis.lignes.get(designation__startswith='Câble solaire').quantite), depart)
+
+    # ── Les gestes de Ventes qui recomposent un devis lié (taille, valeurs du lead) ──
+    def _chiffrer(self, longueur, panneaux=14):
+        """Un devis neuf généré à ``panneaux`` panneaux et ``longueur`` mètres par sens, étude horaire rangée."""
+        from apps.stock.models import Produit
+        from apps.ventes.domain.etudes import rafraichir_etudes_du_devis
+        from apps.ventes.tests.test_composition_source_unique import CATALOGUE
+        from apps.ventes.tests.test_devis_auto import VILLE_ANCRE
+
+        connus = set(Produit.objects.filter(company=self.company).values_list('nom', flat=True))
+        for nom, sku, prix in CATALOGUE + [('Onduleur réseau Huawei 8kW Monophasé', 'R8', '17000'),
+                                           ('Onduleur hybride Deye 8kW Monophasé', 'H8', '20800')]:
+            if nom not in connus and '710W' not in nom:
+                Produit.objects.create(company=self.company, nom=nom, sku=f'C{sku}', prix_vente=Decimal(prix),
+                                       prix_achat=Decimal('1'), quantite_stock=1000)
+        Lead.objects.filter(pk=self.lead.pk).update(facture_hiver=Decimal('2500'), ville=VILLE_ANCRE)
+        Devis.objects.filter(lead_id=self.lead.pk).update(is_active=False)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=None)
+        self._poser_a(panneaux)
+        self._saisir(**({'dc_m': longueur} if longueur else {}))
+        reponse = self.api.post(url_generer(self.calepinage.pk),
+                                {'creer_autre_devis': True, 'confirmer_taille': True}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.calepinage.refresh_from_db()
+        with mock.patch('urllib.request.urlopen', side_effect=OSError('hors réseau')):
+            rafraichir_etudes_du_devis(Devis.objects.get(pk=self.calepinage.devis_id), force=True)
+        return Devis.objects.get(pk=self.calepinage.devis_id)
+
+    def _poser_a(self, panneaux):
+        pose = copy.deepcopy(TOIT)
+        pose['result'].update(panels=panneaux, kwc=round(panneaux * .55, 3))
+        self.calepinage.refresh_from_db()
+        enregistrer_layout(self.calepinage, pose, user=self.user)
+
+    def _ecrit(self, devis):
+        relu = Devis.objects.get(pk=devis.pk)
+        return relu.total_ttc, relu.etude_params, list(relu.lignes.order_by('pk').values())
+
+    def _appliquer_la_taille(self, devis, panneaux, **corps):
+        from apps.ventes.offres_tailles import enregistrer_config
+
+        enregistrer_config(Devis.objects.get(pk=devis.pk), 'recommande', {'nb_panneaux': panneaux})
+        return self.api.post(f'/api/django/ventes/devis/{devis.pk}/offres-tailles/appliquer/',
+                             {'cle': 'recommande', **corps}, format='json')
+
+    def _reprendre_le_lead(self, devis, **corps):
+        """La facture du lead a changé : le moteur recommande un autre compte de panneaux."""
+        Lead.objects.filter(pk=self.lead.pk).update(
+            facture_hiver=Decimal('1900'), facture_ete=Decimal('2100'), ete_differente=True)
+        return self.api.post(f'/api/django/ventes/devis/{devis.pk}/reappliquer-lead/', corps, format='json')
+
+    def test_devis_envoye_aucun_geste_ne_le_recompose_sur_place(self):
+        from apps.ventes.domain.taille_assistant import TailleRefusee, mesurer
+
+        for longueur in (600, 12, None):
+            devis = self._chiffrer(longueur)
+            Devis.objects.filter(pk=devis.pk).update(statut='envoye')
+            recu = self._ecrit(devis)
+            with self.subTest(geste='taille', longueur=longueur):
+                reponse = self._appliquer_la_taille(devis, 16)
+                self.assertEqual((reponse.status_code, reponse.data.get('revision_possible')), (409, True),
+                                 reponse.data)
+                self.assertIn('nouvelle version', reponse.data['detail'])
+                self.assertEqual(self._ecrit(devis), recu)
+            with self.subTest(geste='lead', longueur=longueur):
+                reponse = self._reprendre_le_lead(devis)
+                self.assertEqual((reponse.status_code, reponse.data.get('code')), (409, 'devis_fige'), reponse.data)
+                self.assertIn('nouvelle version', reponse.data['detail'])
+                self.assertEqual(self._ecrit(devis), recu)
+            with self.subTest(geste='assistant', longueur=longueur):
+                with self.assertRaises(TailleRefusee) as refus:
+                    mesurer(Devis.objects.get(pk=devis.pk), 16, utilisateur=self.user)
+                self.assertEqual(refus.exception.corps['code'], 'revision_possible')
+                self.assertEqual(self._ecrit(devis), recu)
+
+    def test_devis_envoye_corrige_par_la_route_ventes_garde_la_longueur_tracee(self):
+        from apps.calepinage.services.devis import resynchroniser_devis
+
+        devis = self._chiffrer(13)
+        par_paire = self._metres() // 26
+        Devis.objects.filter(pk=devis.pk).update(statut='envoye')
+        self._poser_a(16)
+        self.calepinage.refresh_from_db()
+        resynchroniser_devis(self.calepinage, user=self.user, devis_id=devis.pk, version_si_envoye=False)
+        self.assertEqual(self._metres() % 26, 0, self._metres())
+        self.assertGreaterEqual(self._metres(), par_paire * 26)
