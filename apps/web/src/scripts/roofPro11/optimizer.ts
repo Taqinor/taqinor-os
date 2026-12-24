@@ -118,7 +118,7 @@ import { heatmapAccessValues } from './shadingUi'; // ACAL552
 import { memoParCle } from './memoParCle'; import { autreSensDe, causeDuPanVide, contourPanENU, estTraceTropGrand, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2'; import { peindreMargeAppliquee } from './alignementRangees'; // lot 64 (ACAL547)
 import { verrousPoseLibre } from './freeMode'; // ACAL1528
-import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { panneauxDesAutresPans } from './poseEnregistree'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; import { horsTenue, horsTenueSi } from './poseRejouee'; import { tenirLAnnonce } from './poseAnnoncee'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11, O106-6
+import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { panneauxDesAutresPans } from './poseEnregistree'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; import { horsTenue, horsTenueSi } from './poseRejouee'; import { sousLaMarge, tenirLAnnonce } from './poseAnnoncee'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11, O106-6
 
 // ═══════════ PV64 — TROIS VARIANTES LISIBLES DU BALAYAGE DÉJÀ CALCULÉ ═══════════
 // Le balayage V6 (`fineGridMatrixV6`) évalue déjà des centaines de configurations, mais
@@ -1255,7 +1255,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   function renderVariantCards() {
     const host = variantsHost();
     if (!host) return;
-    const cards = pickVariantCards(ctx.matrixResult, cibleServie()); // ACAL1505 — la cible servie, seule
+    const balayage = sousLaMarge(ctx.matrixResult, ctx.sel?.margin), cards = pickVariantCards(balayage, cibleServie()); // ACAL1505 — la cible servie, seule ; R2 — sous la marge que l'écran montre
     if (!cards.length || ctx.roofType !== 'flat') {
       host.innerHTML = '';
       host.hidden = true;
@@ -1284,7 +1284,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       btn.addEventListener('click', () => applyVariant(c));
       host.appendChild(btn);
     }
-    const max = phraseCouvertureMax(ctx.matrixResult, modeErp() ? partPeinte ?? 0 : 0, modeErp() ? { pct: derniereCarte ? couvertureServie(etatEco(ctx).chiffrage, chiffresDeLaPose(derniereCarte, moduleDuPanActif(), prodServieAuKwc, partRaccordee()).kwc) : null, panneaux: derniereCarte?.count } : undefined, cibleServie()); // ACAL547 + R3-04 ; ERP : la part SERVIE de la carte, jamais l'estimation ; ACAL1505 : la cible servie, même critère que la carte
+    const max = phraseCouvertureMax(balayage, modeErp() ? partPeinte ?? 0 : 0, modeErp() ? { pct: derniereCarte ? couvertureServie(etatEco(ctx).chiffrage, chiffresDeLaPose(derniereCarte, moduleDuPanActif(), prodServieAuKwc, partRaccordee()).kwc) : null, panneaux: derniereCarte?.count } : undefined, cibleServie()); // ACAL547 + R3-04 ; ERP : la part SERVIE de la carte, jamais l'estimation ; ACAL1505 : la cible servie, même critère que la carte
     if (max) { // ACAL1505 — la phrase peut porter la source de la cible (texte servi) : posée en texte, jamais en HTML
       const p = document.createElement('p');
       p.className = 'rp9-variant-why'; p.setAttribute('role', 'note'); p.dataset.couvertureMax = ''; p.textContent = max;

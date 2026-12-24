@@ -9,7 +9,16 @@
  */
 import { annualSavingsMad } from '../../lib/estimatorBrainV2';
 import { productionFields } from '../../lib/estimatorBrainCommun';
+import type { MatrixV6Result } from '../../lib/estimatorBrainV6';
 import type { AxisLocks, LiveConfigEval, LiveSolveResult } from '../../lib/estimatorBrainV7';
+
+/** Le balayage réduit aux lignes posées sous la marge que l'écran montre (la choisie, sinon celle appliquée) : les cartes de variante et la
+ *  phrase du maximum comptent sous elle, et un clic ne la change jamais. Aucune ligne sous cette marge (retraits saisis :
+ *  « Garder » seule est balayée) ⇒ le balayage tel quel. */
+export function sousLaMarge(resultat: MatrixV6Result | null | undefined, marge: string | null | undefined): MatrixV6Result | null | undefined {
+  const rows = resultat?.rows?.filter((r) => r.margin === marge) ?? [];
+  return resultat && rows.length ? { ...resultat, rows } : resultat;
+}
 
 /** Le même gagnant avec `n` panneaux : puissance, production et économie de ces `n` panneaux. */
 function reduit(w: LiveConfigEval, n: number, cible: number): LiveConfigEval {
