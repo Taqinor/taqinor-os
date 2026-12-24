@@ -163,7 +163,7 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   color: var(--ch-or-texte); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 /* La position se saisit d'ici : le lien prend toute la case, 44 px au doigt. */
-.chantiers-v2 .pl-meteo__saisir { flex: 1 1 auto; min-height: var(--ch-cible); margin: -7px 0; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 600; line-height: 1.2; color: var(--ch-or-texte); text-align: left; text-decoration: underline; cursor: pointer; }
+.chantiers-v2 .pl-meteo__saisir { flex: 1 1 auto; min-height: var(--ch-cible); margin: -11px 0; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 600; line-height: 1.2; color: var(--ch-or-texte); text-align: left; text-decoration: underline; cursor: pointer; }
 .chantiers-v2 .pl-meteo__saisir:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 2px; }
 .chantiers-v2 .pl-meteo__risque svg { flex: 0 0 auto; }
 .chantiers-v2 .pl-carte__alerte { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--ch-or-texte); }
@@ -378,7 +378,7 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-legende { flex: 0 0 auto; }
   /* ACHT1404 — « Charge de la semaine » tient au-dessus du pli : la colonne fait la fenêtre, et
      c'est « À placer » qui cède la place et défile dans son cadre. */
-  .ch-coque[data-cadre='plein'] .pl-cote { height: calc(100vh - 104px); min-height: 480px; gap: 10px; }
+  .ch-coque[data-cadre='plein'] .pl-cote { height: calc(100vh - 104px); min-height: 480px; }
   .ch-coque[data-cadre='plein'] .pl-conflit { flex: 0 0 auto; padding: 12px 18px; gap: 5px; }
   .ch-coque[data-cadre='plein'] .pl-conflit__titre { font-size: 15px; }
   .ch-coque[data-cadre='plein'] .pl-conflit__texte { line-height: 1.35; }
@@ -394,11 +394,8 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-charge { flex: 0 0 auto; padding: 12px 18px 6px; }
   .ch-coque[data-cadre='plein'] .pl-cote__titre { margin-bottom: 5px; }
   .ch-coque[data-cadre='plein'] .pl-charge__equipe { gap: 2px; margin-bottom: 6px; }
-  /* Des bandes plus serrées : toutes les lignes de la semaine à l'écran. */
-  .ch-coque[data-cadre='plein'] .pl-semaine { padding-top: 14px; }
-  .ch-coque[data-cadre='plein'] .pl-grille { margin-top: 8px; grid-template-rows: 36px; }
-  .ch-coque[data-cadre='plein'] .pl-grille[data-meteo='oui'] { grid-template-rows: 36px min-content; }
-  .ch-coque[data-cadre='plein'] .pl-grille__jour { line-height: 36px; }
+  /* Des bandes plus serrées : toutes les lignes de la semaine à l'écran. Les lignes du haut (barre,
+     jours, météo) et la légende gardent, elles, les hauteurs de la maquette (T12-PLA-1). */
   .ch-coque[data-cadre='plein'] .pl-equipe { gap: 4px; padding: 8px 8px 6px 0; }
   .ch-coque[data-cadre='plein'] .pl-equipe__qui { gap: 2px; }
   .ch-coque[data-cadre='plein'] .pl-rang { margin: 6px 4px 4px; }
@@ -421,7 +418,6 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-carte__detail,
   .ch-coque[data-cadre='plein'] .pl-carte__alerte,
   .ch-coque[data-cadre='plein'] .pl-grille .pl-case__alerte { margin-top: 0; line-height: 1.25; }
-  .ch-coque[data-cadre='plein'] .pl-legende { min-height: 40px; }
   .ch-coque[data-cadre='plein'] .pl-grille__coin,
   .ch-coque[data-cadre='plein'] .pl-grille__jour { position: sticky; top: 0; z-index: var(--z-dropdown); background: var(--ch-surface); }
 }
