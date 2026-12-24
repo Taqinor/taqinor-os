@@ -854,6 +854,30 @@ const installationsApi = {
     api.get(`/installations/chantiers/${id}/lien-whatsapp/`, { params: { message }, suppressErrorToast: true }),
   planifierPose: (id, corps) =>
     api.post(`/installations/chantiers/${id}/planifier-pose/`, corps, { suppressErrorToast: true }),
+  // ACHT1902 — réponse du CLIENT sur sa page publique (jeton du lien, sans compte) :
+  // confirmer la date de pose ou en proposer une autre (contrat
+  // chantier_confirmation_date_pose.json) ; la page dit elle-même un refus.
+  repondreDatePosePublique: (token, corps) =>
+    api.post(`/public/installations/intervention/${token}/date-de-pose/`, corps, { suppressErrorToast: true }),
+  // ACHT1900 — indisponibilité d'ÉQUIPE saisie par le responsable (contrat
+  // chantiers_planning_semaine.json, bloc `saisie_indisponibilite`) ; l'écran dit le refus.
+  saisirIndisponibiliteEquipe: (equipeId, corps) =>
+    api.post(`/installations/equipes/${equipeId}/indisponibilites/`, corps, { suppressErrorToast: true }),
+  retirerIndisponibilitesEquipe: (equipeId, ids) =>
+    api.post(`/installations/equipes/${equipeId}/indisponibilites/retirer/`, { ids }, { suppressErrorToast: true }),
+  // ACHT1902 — confirmations de la date de pose, en lot pour le planning (contrat
+  // chantier_confirmation_date_pose.json, `exemple_lot`) ; lecture seule.
+  getConfirmationsDatePose: () =>
+    api.get('/installations/chantiers/confirmations-date-pose/', { suppressErrorToast: true }),
+  // ACHT1405 — Réception (contrat chantier_reception.json, lecture seule) : date de pose, équipe,
+  // signature, photo et mémo des réserves. L'écran dit lui-même une lecture refusée (aucun toast).
+  getChantierReception: (id) => api.get(`/installations/chantiers/${id}/reception/`, { suppressErrorToast: true }),
+  // ACHT1903 (technicien) — trois photos pour le client, relues par le bureau
+  // (contrat intervention_photos_client.json) ; l'écran dit lui-même le refus.
+  getPhotosClient: (id) =>
+    api.get(`/installations/interventions/${id}/photos-client/`, { suppressErrorToast: true }),
+  choisirPhotosClient: (id, photos) =>
+    api.post(`/installations/interventions/${id}/photos-client/`, { photos }, { suppressErrorToast: true }),
 }
 
 export default installationsApi

@@ -1,0 +1,207 @@
+"""Chantiers L5, lot 3 — règles d'étape décidées par Reda le 23/12/2026.
+
+Module à part : ``services.py`` et ``views/installation.py`` sont des murs
+(≥ 2 000 lignes). Rien ici n'écrit ``Installation.statut`` : tout passage se
+fait par ``services.changer_statut_chantier`` (gardes et effets de l'étape).
+"""
+from .models import Installation
+
+Statut = Installation.Statut
+
+# ── ACHT1908 (D-CHL5-17) — « Matériel commandé » exige un bon ENVOYÉ ────────
+RAISON_BON_AU_BROUILLON = (
+    "Le chantier reste à l'étape « Signé » : un bon de commande au brouillon "
+    "ne suffit pas. Il passera à « Matériel commandé » quand un bon de "
+    "commande fournisseur de ce chantier sera envoyé.")
+STATUT_BON_BROUILLON = 'brouillon'
+
+
+def bon_envoye_existe(installation):
+    """Un bon de commande fournisseur de CE chantier est-il envoyé (ou déjà
+    reçu) ? Annulés et brouillons ne comptent pas. Lu par le sélecteur des
+    achats, borné à la société du chantier."""
+    from apps.achats.selectors import bcf_du_chantier
+    return any(bon['statut'] != STATUT_BON_BROUILLON
+               for bon in bcf_du_chantier(installation))
+
+
+def avancer_apres_commande(installation, user):
+    """Après ``commander-besoin`` (des bons au BROUILLON viennent de naître) :
+    le chantier « Signé » ne passe à « Matériel commandé » que si un bon de ce
+    chantier est déjà ENVOYÉ. Ne lève jamais ; rend la raison (texte) pour
+    laquelle il n'avance pas, ou None.
+
+    Une garde de l'étape (étape bloquante, site professionnel…) garde sa
+    propre phrase, dite en premier comme avant."""
+    from . import services
+    if Installation.canonical_statut(installation.statut) != Statut.SIGNE:
+        return None
+    raisons = services._raisons_transition(
+        installation, Statut.MATERIEL_COMMANDE, user, None, None)
+    if raisons:
+        return ' ; '.join(raisons)
+    if not bon_envoye_existe(installation):
+        return RAISON_BON_AU_BROUILLON
+    _avance, raison = services.avancer_materiel_commande_si_couvert(
+        installation, user, exiger_couverture=False,
+        note=("Chantier passé à « Matériel commandé » (un bon de commande "
+              "fournisseur de ce chantier est envoyé)."))
+    return raison
+
+
+# ── ACHT1500 (D-CHL5-21) — le Directeur saute des étapes par passe-outre ────
+EFFET_SAUT = (
+    "Le chantier traversera dans l'ordre : {etapes}. Chaque étape produira "
+    "ses effets (dates, jalons, stock sorti à « Installé », parc et garantie "
+    "à « Réceptionné ») et le saut sera inscrit à l'historique du chantier.")
+SAUT_ARRETE = "Saut arrêté à l'étape « {etape} » : {raisons} Rien n'a été modifié."
+
+
+def _libelle(statut):
+    return str(dict(Statut.choices).get(statut, statut))
+
+
+def etapes_du_saut(etat_avant, nouveau_statut):
+    """Les statuts canoniques qu'un saut EN AVANT de plus d'un rang traverse,
+    cible comprise, dans l'ordre de l'entonnoir de la société (le même que
+    ``services.raison_machine_etats``). Liste vide quand il n'y a pas de
+    saut en avant : pas adjacent, recul, chantier annulé, statut inconnu."""
+    from . import services
+    if getattr(etat_avant, 'annule', False):
+        return []
+    depart = Installation.canonical_statut(etat_avant.statut)
+    cible = Installation.canonical_statut(nouveau_statut)
+    ordre = services._ordre_statuts_effectif(etat_avant.company)
+    if depart not in ordre or cible not in ordre:
+        ordre = list(Installation.STATUT_ORDER)
+    if depart not in ordre or cible not in ordre:
+        return []
+    i, j = ordre.index(depart), ordre.index(cible)
+    return ordre[i + 1:j + 1] if j - i > 1 else []
+
+
+def effet_du_saut(etapes):
+    """La conséquence annoncée au Directeur avant son oui."""
+    return EFFET_SAUT.format(etapes=', '.join(_libelle(e) for e in etapes))
+
+
+def _sauter(installation, etapes, nouveau_statut, request, etat_avant, motifs):
+    """Traverse CHAQUE étape par ``services.changer_statut_chantier`` (gardes
+    et effets de chacune, rien de levé en silence), dans une transaction : une
+    étape refusée annule tout le saut. Puis une ligne au journal d'activité et
+    une note à l'historique du chantier."""
+    from django.db import transaction
+
+    from core import passe_outre
+
+    from . import activity, services
+    depart, recu, avant = etat_avant.statut, None, etat_avant
+    with transaction.atomic():
+        for etape in etapes:
+            cible = nouveau_statut if etape == etapes[-1] else etape
+            try:
+                recu = services.changer_statut_chantier(
+                    installation, cible, request.user, etat_avant=avant, **motifs)
+            except services.TransitionRefusee as exc:
+                raise services.TransitionRefusee([SAUT_ARRETE.format(
+                    etape=_libelle(etape), raisons=' ; '.join(exc.raisons))])
+            avant = None  # l'étape suivante relit l'état que celle-ci a écrit
+        trajet = ', '.join(_libelle(e) for e in etapes)
+        geste = (f'Saut du chantier {installation.reference} de '
+                 f'« {_libelle(Installation.canonical_statut(depart))} » à '
+                 f'« {_libelle(etapes[-1])} » (étapes traversées dans '
+                 f"l'ordre : {trajet})")
+        passe_outre.tracer(
+            installation, geste, request=request,
+            changes=[{'field': 'statut', 'old': depart, 'new': nouveau_statut}])
+        activity.log_note(installation, request.user,
+                          f'{passe_outre.PREFIXE_JOURNAL} : {geste}.')
+    return recu
+
+
+def changer_ou_sauter(installation, nouveau_statut, request, *, etat_avant,
+                      **motifs):
+    """Le changement de statut du PATCH : un pas par le service, ou — pour un
+    Directeur qui a confirmé « Passer outre » — un saut en avant étape par
+    étape. Tout refus sort en 409 rangé sous ``statut`` ; seul le refus « un
+    pas à la fois » d'un saut en avant est marqué passable outre (et pour un
+    Directeur seulement : ``passe_outre.marquer``)."""
+    from core import passe_outre
+    from core.conflit_etat import ConflitEtat
+
+    from . import services
+    etapes = etapes_du_saut(etat_avant, nouveau_statut)
+    saute = bool(etapes) and passe_outre.accorde(request)
+    try:
+        if saute:
+            return _sauter(installation, etapes, nouveau_statut, request,
+                           etat_avant, motifs)
+        return services.changer_statut_chantier(
+            installation, nouveau_statut, request.user, etat_avant=etat_avant,
+            **motifs)
+    except services.TransitionRefusee as exc:
+        corps = {'statut': exc.raisons}
+        if etapes and not saute:
+            corps = passe_outre.marquer(corps, request,
+                                        effet=effet_du_saut(etapes))
+        raise ConflitEtat(corps)
+
+
+# ── ACHT1428 — pas de PV de réception avant l'étape « Installé » ────────────
+RAISON_PV_AVANT_INSTALLE = (
+    "Le PV de réception ne peut pas encore être émis : le chantier est à "
+    "l'étape « {etape} » et la pose n'est pas terminée. Passez d'abord le "
+    "chantier à l'étape « Installé ».")
+EFFET_PV_AVANT_INSTALLE = (
+    "Le PV de réception sera émis alors que le chantier n'est pas encore à "
+    "l'étape « Installé ».")
+
+
+def raison_pv_reception_avant_installe(installation):
+    """La phrase qui refuse d'émettre le PV de réception (ce qui ne va pas,
+    quelle étape manque), ou None à partir de l'étape « Installé ». Un statut
+    hors entonnoir n'est jamais refusé ici (rien n'est deviné)."""
+    canon = Installation.canonical_statut(installation.statut)
+    ordre = list(Installation.STATUT_ORDER)
+    if canon not in ordre or ordre.index(canon) >= ordre.index(Statut.INSTALLE):
+        return None
+    return RAISON_PV_AVANT_INSTALLE.format(etape=_libelle(canon))
+
+
+def _geste_pv_avant_installe(installation):
+    return (f'Émission du PV de réception du chantier '
+            f'{installation.reference} avant l\'étape « Installé »')
+
+
+def refus_emission_pv_reception(installation, request=None):
+    """Pour un chemin d'émission qui sert ses refus dans SA forme (les actes
+    du dossier contractuel, ``apps/documents``) : ``(phrase, effet)`` quand
+    l'émission du PV de réception est refusée, sinon None. Le passe-outre
+    d'un Directeur (en-tête commun) laisse passer et inscrit une ligne au
+    journal d'activité."""
+    from core import passe_outre
+    raison = raison_pv_reception_avant_installe(installation)
+    if raison is None:
+        return None
+    if passe_outre.accorde(request):
+        passe_outre.tracer(installation, _geste_pv_avant_installe(installation),
+                           request=request)
+        return None
+    return raison, EFFET_PV_AVANT_INSTALLE
+
+
+def garder_emission_pv_reception(installation, request=None, user=None):
+    """Pour tout autre chemin qui émettrait le PV de réception d'un chantier.
+
+    Avant « Installé » : 409 en mots clairs (``ConflitEtat``), marqué passable
+    outre pour un Directeur ; rejoué avec l'en-tête commun par un Directeur,
+    l'émission passe et laisse une ligne au journal d'activité. À partir de
+    « Installé » : ne fait rien. Rend vrai quand un passe-outre a servi."""
+    from core import passe_outre
+    raison = raison_pv_reception_avant_installe(installation)
+    if raison is None:
+        return False
+    return passe_outre.franchir(
+        {'detail': raison}, request=request, user=user, objet=installation,
+        geste=_geste_pv_avant_installe(installation),
+        effet=EFFET_PV_AVANT_INSTALLE)

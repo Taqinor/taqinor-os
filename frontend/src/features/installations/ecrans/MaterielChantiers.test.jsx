@@ -3,6 +3,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import postcss from 'postcss'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), peutAcheter: true }))
@@ -184,7 +188,7 @@ describe('MaterielChantiers — NEUF-4 rejeu 3', () => {
   it('le bandeau compte des JOURS de début de pose et le dit : jamais « prêt » (mot des chantiers prêts à poser)', async () => {
     const { container } = await rendre()
     const bandeau = container.querySelector('.mat-sept')
-    expect(bandeau.querySelector('.mat-sept__total').textContent).toMatch(/^5\s*jours où une pose commence : 3 au matériel complet et 2 avec un manque$/)
+    expect(bandeau.querySelector('.mat-sept__total').textContent).toMatch(/^5\s*jours où une pose commence : 3 complets et 2 avec un manque$/)
     expect(bandeau.textContent).not.toMatch(/prêt/)
     expect(bandeau.querySelector('.mat-sept__jour--pret').textContent).toMatch(/complet$/)
   })
@@ -240,6 +244,129 @@ describe('MaterielChantiers — réponse réduite et plafond (variantes du contr
   it('ACHT1403 : titre d’onglet « Chantiers — Matériel »', async () => {
     await rendre()
     expect(document.title).toBe('Chantiers — Matériel')
+  })
+})
+
+/* Géométrie : jsdom ne calcule aucune position. Ces tests lisent les RÈGLES de
+   la feuille (postcss) et la structure rendue ; les pixels restent « à juger à
+   l'écran ». */
+const FEUILLE = postcss.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../styles/chantiers/65-materiel.css'), 'utf8'))
+/* Déclarations d'un sélecteur exact ; `dans` = paramètres de la règle @ qui l'enveloppe (null : aucune). */
+const regle = (selecteur, dans = null) => {
+  const decls = {}
+  FEUILLE.walkRules((r) => {
+    const env = r.parent.type === 'atrule' ? r.parent.params : null
+    if (env !== dans || !r.selectors.includes(selecteur)) return
+    r.walkDecls((d) => { decls[d.prop] = d.value })
+  })
+  return decls
+}
+const PLEIN = '(min-width: 1366px) and (min-height: 760px)'
+const plein = (classe) => regle(`.ch-coque[data-cadre='plein'] ${classe}`, PLEIN)
+
+describe('MaterielChantiers — ACHT1403 lot 3, écart 1 : l’action principale sans défiler', () => {
+  it('la colonne de droite ne s’étire plus à la hauteur de la liste ; le bouton or suit les articles', () => {
+    expect(regle('.chantiers-v2 .mat-colonne')['align-self']).toBe('flex-start')
+    expect(regle('.chantiers-v2 .mat-commande').flex).toBe('none')
+    expect(regle('.chantiers-v2 .mat-bouton-or')['margin-top']).toBe('16px')
+  })
+
+  it('en plein cadre au bureau, l’écran tient dans la fenêtre : chaque liste défile dans sa carte', () => {
+    expect(plein('.mat')).toMatchObject({ height: 'calc(100vh - 104px)', 'min-height': '0' })
+    expect(plein('.mat-rangee--bas')).toMatchObject({ flex: '1 1 0', 'min-height': '0' })
+    expect(plein('.mat-liste > ul')).toMatchObject({ 'min-height': '0', 'overflow-y': 'auto' })
+    expect(plein('.mat-commande ul')).toMatchObject({ 'min-height': '0', 'overflow-y': 'auto' })
+    // Le bouton or et « À charger demain matin » ne défilent pas avec les articles.
+    expect(plein('.mat-bouton-or')['margin-top']).toBe('auto')
+    expect(plein('.mat-charger')['overflow-y']).toBe('auto')
+  })
+
+  it('le bouton or et « À charger demain matin » sont HORS des deux listes qui défilent', async () => {
+    const { container } = await rendre()
+    const colonne = container.querySelector('.mat-colonne')
+    const bouton = screen.getByRole('button', { name: /Préparer la commande/ })
+    expect(bouton.closest('ul')).toBeNull()
+    expect(bouton.parentElement).toBe(colonne.querySelector('.mat-commande'))
+    expect([...colonne.children].map((e) => e.getAttribute('aria-label'))).toEqual(['À commander maintenant', 'À charger demain matin'])
+  })
+})
+
+describe('MaterielChantiers — ACHT1403 lot 3, écart 3 : le bandeau des 7 jours', () => {
+  it('phrase courte, accordée : « 1 complet », « 0 complet », jamais « au matériel complet » ni « prêt »', async () => {
+    const { container } = await rendre(reponse((d) => { d.poses_7_jours.prets = 1 }))
+    const phrase = container.querySelector('.mat-sept__total').textContent
+    expect(phrase).toMatch(/: 1 complet et 2 avec un manque$/)
+    expect(phrase).not.toMatch(/au matériel|prêt/)
+  })
+
+  it('une pastille de jour garde un cinquième de la rangée (plus « flex: 1 » qui l’étirait à deux jours)', () => {
+    expect(regle('.chantiers-v2 .mat-sept__jour').flex).toBe('0 1 calc((100% - 32px) / 5)')
+    expect(regle('.chantiers-v2 .mat-sept__total')['align-items']).toBe('last baseline')
+  })
+})
+
+describe('MaterielChantiers — ACHT1403 lot 3 : écarts de forme relevés face à la maquette', () => {
+  it('« À commander maintenant » : la quantité « × N » est un morceau à part, sur la ligne du nom', async () => {
+    const { container } = await rendre()
+    const fois = [...container.querySelectorAll('.mat-commande li strong .mat-fois')]
+    expect(fois.length).toBe(reponse().data.a_commander.length)
+    fois.forEach((f) => expect(f.textContent).toMatch(/^× \d/))
+    expect(regle('.chantiers-v2 .mat-commande li strong .mat-fois')).toMatchObject({ display: 'inline', 'font-family': 'var(--ch-police-titre)' })
+  })
+
+  it('écran resserré : « Imprimer la liste de chargement » garde la largeur de sa carte', () => {
+    expect(regle('.chantiers-v2 .mat-geste--large', 'mat (max-width: 1239px)').width).toBe('100%')
+  })
+
+  it('tuile « liv. » : le jour a la teinte de la pastille « En route »', () => {
+    expect(regle('.chantiers-v2 .mat-tuile--liv strong').color).toBe(regle('.chantiers-v2 .mat-pastille--en_route').color)
+  })
+})
+
+describe('MaterielChantiers — ACHT1403 lot 3, écart 2 : « À charger demain matin » (contrat ACHT1513)', () => {
+  // Clés du contrat de `origin/lane/l5ch3-srv-syntheses` (commit 5a4f14dc61).
+  const SORTIE_SANS_LISTE = { equipe_id: 1, equipe: 'Équipe Hamza', initiale: 'H', chantier: 'Usine Atlas Plast — Mohammedia', lignes: [], installation_id: 105, intervention_id: 301, type_libelle: 'Pose', jour_rang: 4, jour_total: 4 }
+
+  it('une équipe sort demain sans liste préparée : dite, avec sa journée, jamais « Aucun chargement prévu »', async () => {
+    await rendre(reponse((d) => { d.a_charger.equipes = [SORTIE_SANS_LISTE] }))
+    const carte = screen.getByRole('region', { name: 'À charger demain matin' })
+    expect(within(carte).getByText('Équipe Hamza · Usine Atlas Plast — Mohammedia')).toBeTruthy()
+    expect(within(carte).getByText('Pose, jour 4 sur 4 · liste de chargement à préparer')).toBeTruthy()
+    expect(carte.textContent).not.toMatch(/Aucun chargement|Aucune équipe/)
+    // Rien à imprimer tant qu'aucune liste n'est préparée.
+    expect(within(carte).queryByRole('button', { name: /Imprimer/ })).toBeNull()
+  })
+
+  it('journée non servie (pose datée sans intervention) : la sortie reste dite, sans « jour N sur M » inventé', async () => {
+    await rendre(reponse((d) => { d.a_charger.equipes = [{ ...SORTIE_SANS_LISTE, intervention_id: null, type_libelle: null, jour_rang: null, jour_total: null }] }))
+    const carte = screen.getByRole('region', { name: 'À charger demain matin' })
+    expect(within(carte).getByText('liste de chargement à préparer')).toBeTruthy()
+    expect(carte.textContent).not.toMatch(/jour|null|undefined/)
+  })
+
+  it('deux sorties de la même équipe, une avec liste : chacune sa ligne, l’impression est proposée', async () => {
+    await rendre(reponse((d) => { d.a_charger.equipes = [d.a_charger.equipes[0], { ...SORTIE_SANS_LISTE, chantier: 'Riad Fassi — Fès', installation_id: 101, intervention_id: 302 }] }))
+    const carte = screen.getByRole('region', { name: 'À charger demain matin' })
+    expect(carte.querySelectorAll('.mat-equipe').length).toBe(2)
+    expect(carte.querySelectorAll('.mat-equipe__a-preparer').length).toBe(1)
+    expect(within(carte).getByRole('button', { name: 'Imprimer la liste de chargement' })).toBeTruthy()
+  })
+
+  it('personne ne sort demain (`equipes` vide) : « Aucune équipe ne sort demain. »', async () => {
+    await rendre(reponse((d) => { d.a_charger.equipes = [] }))
+    const carte = screen.getByRole('region', { name: 'À charger demain matin' })
+    expect(within(carte).getByText('Aucune équipe ne sort demain.')).toBeTruthy()
+    expect(within(carte).queryByRole('button', { name: /Imprimer/ })).toBeNull()
+  })
+
+  it('D-CHL5-10 : le lecteur sans droit d’achat voit la même sortie sans liste, et rien d’autre', async () => {
+    mocks.peutAcheter = false
+    const r = structuredClone(reponseContrat('installations', 'chantiers_materiel', 'exemple_technicien'))
+    r.data.a_charger.equipes = [SORTIE_SANS_LISTE]
+    mocks.get.mockResolvedValue(r)
+    render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
+    expect(await screen.findByText('Pose, jour 4 sur 4 · liste de chargement à préparer')).toBeTruthy()
+    expect(screen.queryByText('À commander maintenant')).toBeNull()
   })
 })
 

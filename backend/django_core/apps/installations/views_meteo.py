@@ -74,9 +74,10 @@ def _message(forecast):
         return None
     pluie = forecast.get('precipitation_mm')
     vent = forecast.get('windgusts_kmh')
-    if pluie is not None and pluie >= weather.SEUIL_PLUIE_MM:
+    causes = weather.causes_du_risque(forecast) or []   # ACHT1901 — seuils uniques
+    if 'pluie' in causes:
         return f"Pluie prévue aujourd'hui ({pluie:g} mm) — pose à replanifier ?"
-    if vent is not None and vent >= weather.SEUIL_VENT_KMH:
+    if 'vent' in causes:
         return f"Vent fort prévu aujourd'hui (rafales {vent:g} km/h)."
     return None
 

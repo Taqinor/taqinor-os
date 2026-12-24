@@ -30,4 +30,11 @@ Ce sont des décisions DE REDA (plus des défauts de l'orchestrateur). Elles se 
 | D-CHL5-16 (ACHT1907) | Lien de suivi expiré : page neutre, sans marque | confirmé, rien à construire |
 | Pages « Plus » | passent en plein cadre avec le rail des Chantiers (une seule navigation) | ACHT1523 |
 
-Non tranché (reste fermé, rien à construire) : une route pour SUPPRIMER une réserve.
+## Réponses complémentaires de Reda (nuit du 23 au 24/12/2026, questionnaire interactif)
+
+| Sujet | Réponse de Reda | Conséquence |
+|---|---|---|
+| Retirer une réserve saisie par erreur | OUI, avec trace : le bureau peut retirer une réserve avant la signature du PV, avec une ligne au journal ; après signature, seul le Directeur. Rien n'est effacé en base (retrait marqué). | ACHT1528 (serveur : `srv-fiche` ; écran : `reception`) |
+| Gel K10 et les deux règles changées (D-CHL5-21, D-CHL5-17) | Si le gel ne peut pas rester vert tel quel, l'ORCHESTRATEUR recale les SEULES attentes que ces deux décisions changent, chacune nommée au contrat de sortie. Une session de construction ne modifie toujours pas le gel : elle dit quel test tombe et pourquoi. | orchestrateur |
+| Sessions cloud coupées par la limite d'usage | L'orchestrateur reprend les lots bloqués en local (agents légers, mêmes briefs, mêmes branches). | orchestrateur |
+| Écrans encore PROCHE quand tout est prouvé | Continuer les tours jusqu'à FIDÈLE ou jusqu'à un écart qui ne se ferme pas sans Reda, puis UNE fusion à la fin. | orchestrateur |

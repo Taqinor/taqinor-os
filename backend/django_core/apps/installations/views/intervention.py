@@ -2482,7 +2482,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                    or localdate())
         qs = (Intervention.objects.actives()  # ACHT51 — hors annulées
               .filter(company=company, technicien=request.user, date_prevue=jour)
-              .select_related('installation', 'installation__client',
+              .select_related('installation', 'installation__client', 'installation__lead',
                               'technicien', 'camionnette')
               # AUD324 — mêmes préchargements que le kanban/le calendrier.
               .prefetch_related(*dispatch_prefetches()))
@@ -2512,7 +2512,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             current_lng = float(best.installation.gps_lng or 0)
             remaining.remove(best)
         stops = []
-        complements = journee_terrain.calculer_arrets(company, ordered)  # ACHT1340
+        complements = journee_terrain.calculer_arrets(company, ordered, request.user)  # ACHT1340
         # AUD324 (suite) — UN SEUL contexte pour toute la passe de
         # sérialisation. Le cache de shot-list mémoïsé par
         # `InterventionSerializer._shotlist` vit dans le contexte : un
