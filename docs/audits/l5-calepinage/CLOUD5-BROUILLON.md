@@ -127,3 +127,46 @@ sont plafonnées à trois par calepinage et par compte (`f6fe95d7f3`) ; au-delà
 Suite combinée après toutes ces corrections : page, atelier, fournisseurs de session et crochets,
 166 fichiers / 4 671 tests verts ; `brouillon.test.mjs` 72 ; `e2eHooks.test.mjs` 3 ; gardes de forme,
 de placement des tests et d'erreurs d'écran vertes. `ToitureDesign.jsx` : 1 552 lignes.
+
+### Rejeux dans un navigateur automatisé (pile locale jetable, jamais la production)
+
+Pile : frontend construit depuis la branche, serveur Django local sur une base de démonstration, sans
+fond de carte (clé factice). Deux comptes différents n'ont pas été essayés : « collègue » = deux
+navigateurs séparés du même compte. Téléphone et tablette en émulation seulement.
+
+Premier rejeu (code de `89f3d873af`) : R105-2, R105-5, R105-3, R105-6, R105-9, R105-12 et
+« Retirer un panneau » puis Annuler sont VUS à l'écran, textes lus ; l'archivé s'ouvrait en lecture seule
+mais son motif était caché en mode Guidé (corrigé depuis, `5e11111e6a`, non revu à l'écran).
+
+Second rejeu (code de `6228c8f225`) : VUS — brouillon périmé avec ses deux gestes ; Annuler sur quatre
+réglages ; « Recharger » une seule confirmation ; Précédent du navigateur = une question, étapes libres,
+rien après enregistrement ; collègue non écrasé après une relecture de contexte (refus 409, son travail
+intact) ; renvoi réseau sans version en double ni faux refus ; brouillon proposé non choisi gardé ;
+quitter pendant la capture 3D sans brouillon résiduel ; reprise écartée dite en clair ; reconnexion sur
+place. Non jouable tel qu'écrit : « Enregistrer » sans modification (le bouton n'existe pas alors).
+
+Ce second rejeu a trouvé un brouillon fantôme en quittant pendant l'envoi (corrigé : `83ff9d0b11`), un
+bandeau qui accusait « une autre session » (`d0509673ed`) et des questions qui annonçaient un travail
+« perdu » alors qu'il est gardé en brouillon (`d1068878ab`). Ces trois corrections ne sont pas encore
+revues à l'écran.
+
+### Vus à l'écran, hors de ce périmètre (coque et outil, lane `lot69/cycle-108`)
+
+1. Fiche d'un calepinage archivé, après rechargement : « Archiver | Dupliquer | Marquer comme modèle »,
+   pas « Restaurer » ; conseil « Réviser (nouvelle version) » sans devis. Restauration par Paramètres > Corbeille seulement.
+2. Archivé : « Lancer la simulation » reste actif (refus propre) ; juste après l'archivage, l'en-tête garde « Générer le devis ».
+3. Téléphone 390 × 844, feuille dépliée, réseau coupé : le message « Pas de réseau… » passe derrière
+   « Guidé / Expert / Générer le devis ». Tablette 820 : il déborde sur « Position approximative ».
+4. Téléphone, lead sans facture : résumé de la feuille coupé des deux côtés. Fenêtre de 820 : « Panneaux » et « Puissance » superposés.
+5. À l'étape Panneaux, le motif de lecture seule se lit dans la bande et dans la fiche (deux fois).
+
+### Restes connus
+
+- « Garder le calepinage » (arbitrage d'une batterie portée par le devis seul) change l'empreinte du
+  document sans la rendre : l'enregistrement suivant reçoit un faux « modifié ailleurs ». Antérieur au lot, côté serveur.
+- Une écriture de variante ne porte pas de jeton : deux personnes sur la même variante s'écrasent (choix antérieur).
+- Deux onglets du même compte sur le même calepinage partagent la même clé de brouillon.
+- Tests rouges sans cette branche : `DevisGeneratorEditEnvoye.test.jsx` (toujours, sur la base),
+  `CockpitHome.test.jsx` (par intermittence), 5 cas de `test_acal_design_context_devis` sur une base locale
+  montée sans rejouer les migrations, et les tests `seo-*` de `apps/web` qui parcourent un site construit.
+- Les migrations n'ont pas été rejouées en entier (trop longues ici) : les tests Django ont tourné sur des tables créées depuis les modèles.
