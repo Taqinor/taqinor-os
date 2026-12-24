@@ -33,6 +33,20 @@
 }
 .chantiers-v2 .ch-journee__envoi[data-echec] svg { color: var(--ch-refus); }
 
+/* Rejeu P4 n°1 (9) — journée déjà finie, dite au-dessus du chantier suivant :
+   cible de 48 px, 14 px de hauteur prise, rendus par la carte resserrée (mesuré
+   avec la barre de check-list du chantier suivant : 840 px pour 844). */
+.chantiers-v2 .ch-journee__finie {
+  position: relative; display: flex; align-items: center; min-height: 48px; margin: -17px 0; padding: 0 4px;
+  font-size: 14px; font-weight: 600; white-space: pre; color: var(--ch-texte-1); text-decoration: none;
+}
+.chantiers-v2 .ch-journee__finie > svg { flex: none; }
+.chantiers-v2 .ch-journee__finie > svg:first-child { margin-right: 6px; color: var(--ch-ok); }
+.chantiers-v2 .ch-journee__finie-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .ch-journee__finie + .ch-journee__hero { padding: 12px 18px 10px; }
+.chantiers-v2 .ch-journee__finie + .ch-journee__hero .ch-journee__liens { margin-top: 6px; }
+.chantiers-v2 .ch-journee__finie + .ch-journee__hero .ch-journee__nom { margin-top: 6px; }
+
 /* Chantier en cours — carte navy (lueur or de la maquette). */
 .chantiers-v2 .ch-journee__hero {
   display: flex; flex-direction: column; gap: 0;
@@ -105,11 +119,13 @@
   font-family: var(--ch-police-titre); font-size: 18px; font-weight: 600; color: var(--ch-texte-1);
 }
 /* ACHT1341 (lot 3, écart 1) — rang du titre : la puce de suivi GPS à droite,
-   sans hauteur ajoutée (elle passe à la ligne seulement si son texte est long). */
+   sans hauteur ajoutée. Rejeu P4 n°1 (6) — elle ne passe JAMAIS à la ligne :
+   GPS refusé, la seconde ligne coupait « Il me manque du matériel ». */
 .chantiers-v2 .ch-journee__h2-rang {
-  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 12px;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 0 12px;
 }
-.chantiers-v2 .ch-journee__h2-rang .ch-journee__gps { margin-left: auto; padding-right: 4px; }
+.chantiers-v2 .ch-journee__h2-rang .ch-journee__h2 { flex: none; }
+.chantiers-v2 .ch-journee__h2-rang .ch-journee__gps { min-width: 0; margin-left: auto; padding-right: 4px; }
 .chantiers-v2 .ch-journee__liste {
   display: flex; flex-direction: column; border-radius: 18px;
   background: var(--ch-surface); box-shadow: var(--ch-ombre-posee);
@@ -178,10 +194,18 @@
   color: var(--ch-texte-1); font-size: 15px; font-weight: 600;
 }
 /* fix-tel S2 — refus dit en clair (hors ligne, sans chantier), jamais un code. */
+/* Rejeu P4 n°1 (6) — la réponse et « Autre demande » tiennent dans les 48 px du
+   bouton qu'elles remplacent ; deux lignes au plus, le texte entier au survol. */
+.chantiers-v2 .ch-journee__manque-rang { display: flex; gap: 8px; height: 48px; }
+.chantiers-v2 .ch-journee__manque-rang .ch-journee__manque { flex: none; padding: 0 12px; font-size: 14px; }
 .chantiers-v2 .ch-journee__info {
-  padding: 10px 14px; border-radius: var(--ch-rayon-tuile);
+  flex: 1; min-width: 0; display: flex; align-items: center;
+  padding: 0 12px; border-radius: var(--ch-rayon-tuile);
   background: var(--ch-surface); border: 1px solid var(--ch-filet);
-  color: var(--ch-texte-1); font-size: 14px;
+  color: var(--ch-texte-1); font-size: 13px; line-height: 17px;
+}
+.chantiers-v2 .ch-journee__info span {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
 /* fin-tel — feuille « Il me manque du matériel » : désignation, quantité,
    note ; aucun champ de prix. Chantier et intervention déjà renseignés. */
@@ -230,7 +254,12 @@
 .chantiers-v2 .ch-journee__cible { min-height: 48px; }
 /* La carte (Leaflet) garde ses calques dans son propre empilement : la zone or
    collante reste au-dessus sans z-index. */
-.chantiers-v2 .ch-journee__carte { isolation: isolate; }
+.chantiers-v2 .ch-journee__carte { position: relative; isolation: isolate; }
+/* Rejeu P4 n°1 (10) — « Liste des points de la carte (accès clavier) » : la liste
+   du jour est juste dessous ; ce repli ne s'affiche qu'au focus clavier. */
+.chantiers-v2 .ch-journee__carte .mapview-keyboard-list:not(:focus-within) {
+  position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
 
 /* L'unique bouton or, collé au bas de l'écran (zone du pouce). */
 .chantiers-v2 .ch-journee__zone-or {

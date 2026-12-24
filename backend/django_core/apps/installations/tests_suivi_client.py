@@ -17,14 +17,17 @@ from decimal import Decimal
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.crm.models import Client, Lead
-from apps.installations.models import Installation, Intervention
+from apps.installations import confirmation_pose
+from apps.installations.models import Installation, Intervention, ReponseDatePose
 from apps.installations.services import create_installation_from_devis
+from apps.records.models import Activity
 from apps.roles.models import Role
 from apps.stock.models import Produit
 from apps.ventes.models import Devis
@@ -36,6 +39,8 @@ PUBLIC = '/api/django/public/installations/intervention/'
 CONTRAT = json.loads((Path(__file__).resolve().parent / 'contract_samples'
                       / 'chantier_suivi_client.json').read_text(encoding='utf-8'))
 NEUTRE = {'detail': 'Lien invalide ou expiré.'}
+CONTRAT_CONFIRMATION = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                                   / 'chantier_confirmation_date_pose.json').read_text(encoding='utf-8'))
 MOTS_INTERDITS = ('prix', 'cout', 'marge', 'montant', 'achat', 'username', 'email', 'produit', 'gps')
 
 
@@ -138,7 +143,7 @@ class SuiviClientTests(TestCase):
         self.assertEqual([e['etat'] for e in corps['etapes'][:4]], ['fait', 'fait', 'en_cours', 'a_venir'])
         self.assertEqual(corps['etapes'][0]['date'], '2026-12-01')
         self.assertEqual(corps['pose']['fenetre_debut'], '08:00:00')
-        self.assertIsNone(corps['pose']['confirmation_client'])
+        self.assertEqual(corps['pose']['confirmation_client']['etat'], 'a_confirmer')  # ACHT1902
         self.assertEqual(corps['documents'], [])
         self.assertEqual(corps['equipe'], {'chef_prenom': 'Hamza', 'effectif': 1})
         self.assertEqual(corps['conseiller'], {'prenom': 'Salma', 'telephone': None})
@@ -284,6 +289,529 @@ class SuiviClientTests(TestCase):
         User.objects.filter(pk=self.chef.pk).update(
             first_name='Hamza', last_name='Alami', email='h.alami@example.invalid')
         self.assertEqual(self._public().json()['technicien_nom'], 'Hamza Alami')
+
+
+class ConfirmationDatePoseTests(TestCase):
+    """ACHT1902 (D-CHL5-3, D-CHL5-16) — confirmation de la date de pose : la
+    source ``confirmation_pose.py``, les routes du bureau et la réponse du
+    client par son lien de suivi (contrat
+    ``contract_samples/chantier_confirmation_date_pose.json``)."""
+
+    def setUp(self):
+        self.company = _company()
+        call_command('init_roles', verbosity=0)
+        self.directeur = self._user('Directeur', 'Salma', 'Idrissi')
+        self.technicien = self._user('Technicien', 'Hamza', 'Alami')
+        self.inst = self._chantier(self.company, self.directeur)
+        self.jour_pose = date.today() + timedelta(days=3)
+        self.interv = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE, technicien=self.technicien,
+            date_prevue=self.jour_pose, fenetre_debut=time(8, 0), fenetre_fin=time(9, 0))
+        self.token = self.interv.ensure_lien_client_token()
+
+    def _user(self, role, prenom='', nom='', company=None):
+        company = company or self.company
+        return User.objects.create_user(
+            username=f'conf-pose-{next(_seq)}', password='x', company=company,
+            first_name=prenom, last_name=nom,
+            role=Role.objects.get(company=company, nom=role))
+
+    def _chantier(self, company, auteur):
+        n = next(_seq)
+        client = Client.objects.create(
+            company=company, nom='Bennani', prenom='Youssef',
+            email=f'conf-pose-{n}@example.invalid')
+        lead = Lead.objects.create(company=company, nom='Bennani', prenom='Youssef', stage='SIGNED')
+        devis = Devis.objects.create(
+            company=company, reference=f'DEV-CONF-{n}', client=client, lead=lead,
+            statut=Devis.Statut.ACCEPTE, taux_tva=Decimal('20'), created_by=auteur)
+        inst, _ = create_installation_from_devis(devis, auteur, company)
+        Installation.objects.filter(pk=inst.pk).update(statut=Installation.Statut.PLANIFIE)
+        inst.refresh_from_db()
+        return inst
+
+    def _url(self, inst=None):
+        return f'{BASE}{(inst or self.inst).pk}/confirmation-date-pose/'
+
+    def _repondre(self, corps, token=None):
+        return APIClient().post(f'{PUBLIC}{token or self.token}/date-de-pose/', corps, format='json')
+
+    def _suivi_public(self):
+        return APIClient().get(f'{PUBLIC}{self.token}/').json()['suivi_client']['pose']['confirmation_client']
+
+    def _taches(self):
+        return Activity.objects.filter(
+            company=self.company, object_id=self.inst.pk,
+            content_type=ContentType.objects.get_for_model(Installation),
+            summary=confirmation_pose.RESUME_TACHE)
+
+    # ── lecture ──────────────────────────────────────────────────────────
+    def test_a_confirmer_tant_que_le_client_n_a_pas_repondu(self):
+        r = _auth(self.directeur).get(self._url())
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(set(r.json()), set(CONTRAT_CONFIRMATION['exemple']))
+        attendu = dict(CONTRAT_CONFIRMATION['exemple_a_confirmer'], installation=self.inst.pk,
+                       date=self.jour_pose.isoformat())
+        self.assertEqual(r.json(), attendu)
+        self.assertEqual(self._suivi_public(), {
+            'etat': 'a_confirmer', 'date': self.jour_pose.isoformat(),
+            'confirmee_le': None, 'canal': None, 'date_proposee': None})
+
+    def test_rien_a_confirmer_une_fois_la_pose_commencee_ou_la_date_passee(self):
+        Installation.objects.filter(pk=self.inst.pk).update(statut=Installation.Statut.EN_COURS)
+        r = _auth(self.directeur).get(self._url())
+        self.assertEqual(r.json(), dict(CONTRAT_CONFIRMATION['exemple_sans_objet'], installation=self.inst.pk))
+        self.assertIsNone(self._suivi_public())
+        r = self._repondre({'reponse': 'confirmer', 'date': self.jour_pose.isoformat()})
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(r.json(), {'detail': confirmation_pose.MESSAGE_SANS_OBJET})
+        Installation.objects.filter(pk=self.inst.pk).update(statut=Installation.Statut.PLANIFIE)
+        Intervention.objects.filter(pk=self.interv.pk).update(
+            date_prevue=date.today() - timedelta(days=1))
+        self.inst.refresh_from_db()
+        self.assertIsNone(confirmation_pose.date_a_confirmer(self.inst))
+        self.assertFalse(ReponseDatePose.objects.exists())
+
+    # ── critique du lot 3 ────────────────────────────────────────────────
+    def _etat(self):
+        return _auth(self.directeur).get(self._url()).json()['etat']
+
+    def test_revenir_a_l_ancienne_date_ne_fait_pas_revivre_la_confirmation(self):
+        """Date A confirmée, puis B, puis retour à A : à confirmer de nouveau."""
+        a, b = self.jour_pose, self.jour_pose + timedelta(days=4)
+        self._repondre({'reponse': 'confirmer', 'date': a.isoformat()})
+        self.assertEqual(self._etat(), 'confirmee')
+        for jour in (b, a):
+            self.interv.date_prevue = jour
+            self.interv.save()
+        ligne = ReponseDatePose.objects.get(installation=self.inst, date_pose=a)
+        self.assertIsNotNone(ligne.perimee_le)
+        self.assertEqual(self._etat(), 'a_confirmer')
+        self.assertEqual(self._suivi_public()['etat'], 'a_confirmer')
+        # Le client reconfirme la même date : la réponse revit, sans doublon.
+        r = self._repondre({'reponse': 'confirmer', 'date': a.isoformat()})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self._etat(), 'confirmee')
+        self.assertEqual(ReponseDatePose.objects.filter(installation=self.inst, date_pose=a).count(), 1)
+
+    def test_une_pose_partie_n_est_plus_a_confirmer(self):
+        Intervention.objects.filter(pk=self.interv.pk).update(statut=Intervention.Statut.SUR_SITE)
+        self.inst.refresh_from_db()
+        self.assertIsNone(confirmation_pose.date_a_confirmer(self.inst))
+        self.assertEqual(self._etat(), 'sans_objet')
+
+    def test_au_deuxieme_jour_de_pose_plus_rien_n_est_a_confirmer(self):
+        """Le chantier n'est pas encore « en cours » mais le 1er jour est passé."""
+        aujourd_hui = date.today()
+        Intervention.objects.filter(pk=self.interv.pk).update(
+            date_prevue=aujourd_hui - timedelta(days=1), statut=Intervention.Statut.TERMINEE)
+        Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE, technicien=self.technicien,
+            date_prevue=aujourd_hui)
+        self.inst.refresh_from_db()
+        self.assertIsNone(confirmation_pose.date_a_confirmer(self.inst))
+        self.assertEqual(self._etat(), 'sans_objet')
+        self.assertEqual(confirmation_pose.confirmations_date_pose([self.inst]), [])
+
+    def test_une_seule_tache_vivante_par_chantier_close_a_la_confirmation(self):
+        """Le client propose le 15, le 16, puis le 15 : une tâche ; il confirme
+        ensuite : plus aucune tâche ouverte."""
+        j15, j16 = self.jour_pose + timedelta(days=5), self.jour_pose + timedelta(days=6)
+        for proposee in (j15, j16, j15):
+            r = self._repondre({'reponse': 'autre_date', 'date': self.jour_pose.isoformat(),
+                                'date_proposee': proposee.isoformat()})
+            self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self._taches().count(), 1)
+        tache = self._taches().get()
+        self.assertFalse(tache.done)
+        self.assertIn(f'{j15:%d/%m/%Y}', tache.note)
+        r = self._repondre({'reponse': 'confirmer', 'date': self.jour_pose.isoformat()})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertFalse(self._taches().filter(done=False).exists())
+        self.assertEqual(self._taches().count(), 1)  # rien n'est supprimé
+
+    # ── le client répond par son lien ────────────────────────────────────
+    def test_le_client_confirme_par_son_lien_et_le_rejeu_n_ecrit_rien_de_plus(self):
+        corps = {'reponse': 'confirmer', 'date': self.jour_pose.isoformat()}
+        r = self._repondre(corps)
+        self.assertEqual(r.status_code, 200, r.content)
+        conf = r.json()['confirmation_client']
+        self.assertEqual(set(conf), set(CONTRAT_CONFIRMATION['exemple_reponse_publique']['confirmation_client']))
+        self.assertEqual((conf['etat'], conf['canal'], conf['date']),
+                         ('confirmee', 'lien_client', self.jour_pose.isoformat()))
+        self.assertIsNotNone(conf['confirmee_le'])
+        self.assertEqual(self._repondre(corps).json()['confirmation_client'], conf)  # rejeu
+        self.assertEqual(ReponseDatePose.objects.filter(installation=self.inst).count(), 1)
+        self.assertEqual(self._suivi_public(), conf)
+        bureau = _auth(self.directeur).get(self._url()).json()
+        self.assertEqual((bureau['etat'], bureau['par'], bureau['canal']),
+                         ('confirmee', 'le client', 'lien_client'))
+        self.assertFalse(self._taches().exists())
+
+    def test_autre_date_cree_une_tache_et_ne_touche_jamais_le_planning(self):
+        proposee = self.jour_pose + timedelta(days=5)
+        corps = {'reponse': 'autre_date', 'date': self.jour_pose.isoformat(),
+                 'date_proposee': proposee.isoformat()}
+        r = self._repondre(corps)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['confirmation_client'], {
+            'etat': 'autre_date_proposee', 'date': self.jour_pose.isoformat(),
+            'confirmee_le': None, 'canal': None, 'date_proposee': proposee.isoformat()})
+        self.assertEqual(self._repondre(corps).status_code, 200)  # rejeu
+        tache = self._taches().get()  # une seule tâche
+        self.assertEqual(tache.assigned_to, self.directeur)  # créateur actif du chantier
+        self.assertEqual(tache.due_date, date.today())
+        self.assertIn(proposee.strftime('%d/%m/%Y'), tache.note)
+        self.interv.refresh_from_db()
+        self.inst.refresh_from_db()
+        self.assertEqual(self.interv.date_prevue, self.jour_pose)  # planning inchangé
+        self.assertEqual(Intervention.objects.filter(installation=self.inst).count(), 1)
+        bureau = _auth(self.directeur).get(self._url()).json()
+        self.assertEqual((bureau['etat'], bureau['date_proposee'], bureau['tache']),
+                         ('autre_date_proposee', proposee.isoformat(), tache.pk))
+        self.assertIsNone(bureau['par'])
+        # Une AUTRE date proposée : la réponse suit, une tâche de plus (une par date).
+        corps['date_proposee'] = (proposee + timedelta(days=1)).isoformat()
+        self.assertEqual(self._repondre(corps).status_code, 200)
+        self.assertEqual(self._taches().count(), 2)
+        self.assertEqual(ReponseDatePose.objects.filter(installation=self.inst).count(), 1)
+
+    def test_corps_public_borne_aucun_champ_libre(self):
+        j = self.jour_pose.isoformat()
+        plus_tard = (self.jour_pose + timedelta(days=5)).isoformat()
+        refuses = [
+            ({'reponse': 'confirmer', 'date': j, 'message': 'Bonjour'}, 'detail'),
+            ({'reponse': 'peut-etre', 'date': j}, 'reponse'),
+            ({'reponse': 'confirmer'}, 'date'),
+            ({'reponse': 'confirmer', 'date': '23/12/2026'}, 'date'),
+            ({'reponse': 'confirmer', 'date': j, 'date_proposee': plus_tard}, 'date_proposee'),
+            ({'reponse': 'autre_date', 'date': j}, 'date_proposee'),
+            ({'reponse': 'autre_date', 'date': j, 'date_proposee': j}, 'date_proposee'),
+            ({'reponse': 'autre_date', 'date': j,
+              'date_proposee': date.today().isoformat()}, 'date_proposee'),
+            ({'reponse': 'autre_date', 'date': j,
+              'date_proposee': (date.today() + timedelta(days=181)).isoformat()}, 'date_proposee'),
+            ([1, 2], 'detail'),
+        ]
+        echecs = []
+        for corps, champ in refuses:
+            r = self._repondre(corps)
+            if r.status_code != 400 or champ not in r.json():
+                echecs.append((corps, r.status_code, r.content))
+        self.assertEqual(echecs, [])
+        self.assertFalse(ReponseDatePose.objects.exists())
+        self.assertFalse(self._taches().exists())
+
+    def test_date_lue_perimee_409_en_clair_et_rien_d_ecrit(self):
+        ancienne = self.jour_pose
+        nouvelle = self.jour_pose + timedelta(days=1)
+        Intervention.objects.filter(pk=self.interv.pk).update(date_prevue=nouvelle)
+        r = self._repondre({'reponse': 'confirmer', 'date': ancienne.isoformat()})
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn(nouvelle.strftime('%d/%m/%Y'), r.json()['detail'])
+        self.assertFalse(ReponseDatePose.objects.exists())
+
+    def test_mauvais_jeton_404_neutre_sans_rien_ecrire(self):
+        corps = {'reponse': 'confirmer', 'date': self.jour_pose.isoformat()}
+        r = self._repondre(corps, token='inconnu-xyz')
+        self.assertEqual((r.status_code, r.json()), (404, NEUTRE))
+        Installation.objects.filter(pk=self.inst.pk).update(annule=True)
+        r = self._repondre(corps)
+        self.assertEqual((r.status_code, r.json()), (404, NEUTRE))
+        Installation.objects.filter(pk=self.inst.pk).update(annule=False)
+        Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
+        r = self._repondre(corps)
+        self.assertEqual((r.status_code, r.json()), (404, NEUTRE))
+        self.assertFalse(ReponseDatePose.objects.exists())
+
+    def test_une_reponse_ne_vaut_que_pour_sa_date(self):
+        self._repondre({'reponse': 'confirmer', 'date': self.jour_pose.isoformat()})
+        nouvelle = self.jour_pose + timedelta(days=2)
+        Intervention.objects.filter(pk=self.interv.pk).update(date_prevue=nouvelle)
+        bureau = _auth(self.directeur).get(self._url()).json()
+        self.assertEqual((bureau['etat'], bureau['date'], bureau['confirmee_le']),
+                         ('a_confirmer', nouvelle.isoformat(), None))
+        self.assertEqual(ReponseDatePose.objects.count(), 1)  # rien d'effacé
+
+    # ── le bureau coche une confirmation reçue par téléphone ─────────────
+    def test_le_bureau_coche_la_confirmation_par_telephone(self):
+        api = _auth(self.directeur)
+        r = api.post(self._url(), {'date': self.jour_pose.isoformat()}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        corps = r.json()
+        self.assertEqual(set(corps), set(CONTRAT_CONFIRMATION['exemple']))
+        self.assertEqual((corps['etat'], corps['canal'], corps['par'], corps['peut_confirmer']),
+                         ('confirmee', 'telephone', 'Salma Idrissi', True))
+        r = api.post(self._url(), {'date': self.jour_pose.isoformat()}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)  # recocher : même état
+        self.assertEqual(ReponseDatePose.objects.count(), 1)
+        self.assertEqual(self._suivi_public()['etat'], 'confirmee')
+
+    def test_cocher_une_date_qui_n_est_plus_la_date_de_pose_409(self):
+        api = _auth(self.directeur)
+        hier = (self.jour_pose - timedelta(days=1)).isoformat()
+        r = api.post(self._url(), {'date': hier}, format='json')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn(self.jour_pose.strftime('%d/%m/%Y'), str(r.json()))
+        r = api.post(self._url(), {}, format='json')
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertIn('date', r.json())
+        self.assertFalse(ReponseDatePose.objects.exists())
+
+    def test_le_technicien_ne_coche_pas_403(self):
+        r = _auth(self.technicien).post(
+            self._url(), {'date': self.jour_pose.isoformat()}, format='json')
+        self.assertEqual(r.status_code, 403, r.content)
+        self.assertFalse(ReponseDatePose.objects.exists())
+
+    def test_le_lecteur_de_l_etat_ne_lit_pas_403(self):
+        commercial = self._user('Commercial', 'Nadia', 'Tazi')
+        api = _auth(commercial)
+        self.assertEqual(api.get(self._url()).status_code, 403)
+        self.assertEqual(api.get(f'{BASE}confirmations-date-pose/').status_code, 403)
+
+    def test_chantier_d_une_autre_societe_404(self):
+        from authentication.models import Company
+        autre = Company.objects.create(slug=f'conf-pose-x-{next(_seq)}', nom='Autre')
+        call_command('init_roles', verbosity=0)
+        etranger = self._chantier(autre, self._user('Directeur', company=autre))
+        api = _auth(self.directeur)
+        self.assertEqual(api.get(self._url(etranger)).status_code, 404)
+        r = api.post(self._url(etranger), {'date': self.jour_pose.isoformat()}, format='json')
+        self.assertEqual(r.status_code, 404, r.content)
+        self.assertFalse(ReponseDatePose.objects.exists())
+
+    # ── en lot (planning, listes) ────────────────────────────────────────
+    def test_lot_une_ligne_par_chantier_a_confirmer_les_sans_objet_ecartes(self):
+        sans_date = self._chantier(self.company, self.directeur)  # aucune date de pose
+        Installation.objects.filter(pk=sans_date.pk).update(date_pose_prevue=None)
+        self._repondre({'reponse': 'confirmer', 'date': self.jour_pose.isoformat()})
+        r = _auth(self.directeur).get(f'{BASE}confirmations-date-pose/')
+        self.assertEqual(r.status_code, 200, r.content)
+        lignes = r.json()['confirmations']
+        self.assertEqual([ligne['installation'] for ligne in lignes], [self.inst.pk])
+        self.assertEqual(set(lignes[0]), set(CONTRAT_CONFIRMATION['exemple_lot']['confirmations'][0]))
+        self.assertEqual((lignes[0]['etat'], lignes[0]['par']), ('confirmee', 'le client'))
+        seule = _auth(self.directeur).get(self._url()).json()
+        self.assertEqual(lignes[0], seule)  # même source, même valeur
+
+
+class PhotosClientTests(TestCase):
+    """ACHT1903 (D-CHL5-4) — trois photos pour le client : le technicien
+    choisit, le bureau relit, seules les acceptées paraissent sur la page
+    publique (contrat ``contract_samples/intervention_photos_client.json``)."""
+    setUp = ConfirmationDatePoseTests.setUp
+    _user = ConfirmationDatePoseTests._user
+    _chantier = ConfirmationDatePoseTests._chantier
+    INTERVENTIONS = '/api/django/installations/interventions/'
+    PHOTO_PUBLIQUE = '/api/django/public/installations/photo-client/'
+
+    def _photo(self, interv=None, nom='slot:panneaux_en_pose|a.jpg', mime='image/jpeg'):
+        from apps.records.models import Attachment
+        interv = interv or self.interv
+        return Attachment.objects.create(
+            company=interv.company, content_type=ContentType.objects.get_for_model(Intervention),
+            object_id=interv.pk, file_key=f'k/{next(_seq)}', filename=nom, mime=mime)
+
+    def _choisir(self, ids, user=None, interv=None):
+        return _auth(user or self.technicien).post(
+            f'{self.INTERVENTIONS}{(interv or self.interv).pk}/photos-client/',
+            {'photos': ids}, format='json')
+
+    def _relire(self, photo_id, decision, user=None, inst=None):
+        return _auth(user or self.directeur).post(
+            f'{BASE}{(inst or self.inst).pk}/photos-client/{photo_id}/relire/',
+            {'decision': decision}, format='json')
+
+    def _nouvelles_photo(self):
+        corps = APIClient().get(f'{PUBLIC}{self.token}/').json()['suivi_client']
+        return [n for n in corps['nouvelles'] if n['type'] == 'photo']
+
+    def test_le_technicien_choisit_et_remplace_son_choix_en_attente(self):
+        from apps.installations.models import PhotoClient
+        contrat = _contrat('intervention_photos_client.json')
+        a, b, c = self._photo(), self._photo(nom='b.jpg'), self._photo(nom='c.jpg')
+        r = self._choisir([a.pk, b.pk])
+        self.assertEqual(r.status_code, 200, r.content)
+        corps = r.json()
+        self.assertEqual(set(corps), set(contrat['exemple']))
+        self.assertEqual(set(corps['photos'][0]), set(contrat['exemple']['photos'][0]))
+        self.assertEqual((corps['max'], corps['peut_choisir']), (3, True))
+        etats = {p['id']: p['etat'] for p in corps['photos']}
+        self.assertEqual(etats, {a.pk: 'choisie', b.pk: 'choisie', c.pk: None})
+        self.assertEqual({p['id']: p['creneau'] for p in corps['photos']}[a.pk], 'panneaux_en_pose')
+        self.assertEqual(self._choisir([a.pk, b.pk]).status_code, 200)  # rejeu
+        self.assertEqual(PhotoClient.objects.count(), 2)
+        r = self._choisir([c.pk])  # remplace le choix en attente
+        self.assertEqual({p['id']: p['etat'] for p in r.json()['photos']},
+                         {a.pk: None, b.pk: None, c.pk: 'choisie'})
+        self.assertEqual(self._nouvelles_photo(), [])  # rien de relu : rien au client
+
+    def test_au_plus_trois_photos_et_seulement_celles_de_l_intervention(self):
+        from apps.installations.models import PhotoClient
+        photos = [self._photo(nom=f'{i}.jpg') for i in range(4)]
+        r = self._choisir([p.pk for p in photos])
+        self.assertEqual(r.status_code, 400, r.content)  # plus de 3 identifiants
+        self.assertIn('photos', r.json())
+        r = self._choisir([photos[0].pk, photos[0].pk])
+        self.assertEqual(r.status_code, 400, r.content)  # doublon
+        self.assertEqual(self._choisir([photos[0].pk]).status_code, 200)
+        choisie = PhotoClient.objects.get()
+        self.assertEqual(self._relire(choisie.pk, 'accepter').status_code, 200)
+        # 1 acceptée + 3 en attente = 4 : refusé, rien n'est écrit.
+        r = self._choisir([p.pk for p in photos[1:]])
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(r.json()['detail'], 'Au plus 3 photos pour le client.')
+        self.assertEqual(PhotoClient.objects.count(), 1)
+        autre = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE, technicien=self.technicien,
+            date_prevue=self.jour_pose + timedelta(days=1))
+        etrangere = self._photo(interv=autre)
+        pdf = self._photo(nom='plan.pdf', mime='application/pdf')
+        for pk in (etrangere.pk, pdf.pk):
+            r = self._choisir([pk])
+            self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(PhotoClient.objects.count(), 1)
+
+    def test_seule_l_equipe_de_l_intervention_ou_le_bureau_choisit(self):
+        from apps.installations.models import PhotoClient
+        a = self._photo()
+        autre_tech = self._user('Technicien', 'Karim', 'Saidi')
+        r = self._choisir([a.pk], user=autre_tech)
+        self.assertIn(r.status_code, (403, 404), r.content)  # hors équipe (ou hors portée)
+        self.assertFalse(PhotoClient.objects.exists())
+        self.assertEqual(self._choisir([a.pk], user=self.directeur).status_code, 200)
+        Intervention.objects.filter(pk=self.interv.pk).update(annulee=True)
+        r = self._choisir([], user=self.directeur)
+        self.assertIn(r.status_code, (404, 409), r.content)  # annulée : plus de choix
+        self.assertEqual(PhotoClient.objects.count(), 1)
+
+    def test_le_bureau_relit_et_seule_l_acceptee_parait_chez_le_client(self):
+        from unittest import mock
+
+        from apps.installations.models import PhotoClient
+        contrat = _contrat('intervention_photos_client.json')
+        a, b = self._photo(), self._photo(nom='b.jpg')
+        self._choisir([a.pk, b.pk])
+        r = _auth(self.directeur).get(f'{BASE}{self.inst.pk}/photos-client/')
+        self.assertEqual(r.status_code, 200, r.content)
+        corps = r.json()
+        self.assertEqual(set(corps), set(contrat['exemple_bureau']))
+        self.assertEqual(set(corps['photos'][0]), set(contrat['exemple_bureau']['photos'][0]))
+        self.assertIs(corps['peut_relire'], True)
+        self.assertEqual({p['choisie_par'] for p in corps['photos']}, {'Hamza Alami'})
+        pa = PhotoClient.objects.get(attachment=a)
+        pb = PhotoClient.objects.get(attachment=b)
+        r = self._relire(pa.pk, 'accepter')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual((r.json()['etat'], r.json()['relue_par']), ('acceptee', 'Salma Idrissi'))
+        self.assertEqual(self._relire(pb.pk, 'retirer').json()['etat'], 'retiree')
+        nouvelles = self._nouvelles_photo()
+        self.assertEqual(nouvelles, [{
+            'type': 'photo', 'date': self.jour_pose.isoformat(),
+            'texte': 'Photo de votre chantier',
+            'photo_url': f'{self.PHOTO_PUBLIQUE}{pa.token}/'}])
+        texte = json.dumps(nouvelles)
+        self.assertNotIn(str(a.pk), texte.replace(pa.token, ''))  # jamais l'id de la pièce
+        self.assertNotIn('a.jpg', texte)
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
+            ok = APIClient().get(f'{self.PHOTO_PUBLIQUE}{pa.token}/')
+            self.assertEqual((ok.status_code, ok.content), (200, b'image'))
+            for token in (pb.token, 'inconnu-xyz'):  # retirée, inconnue : 404 neutre
+                r = APIClient().get(f'{self.PHOTO_PUBLIQUE}{token}/')
+                self.assertEqual((r.status_code, r.json()), (404, NEUTRE))
+            # Le bureau revient sur sa décision : la photo quitte la page aussitôt.
+            self.assertEqual(self._relire(pa.pk, 'retirer').json()['etat'], 'retiree')
+            r = APIClient().get(f'{self.PHOTO_PUBLIQUE}{pa.token}/')
+            self.assertEqual((r.status_code, r.json()), (404, NEUTRE))
+        self.assertEqual(self._nouvelles_photo(), [])
+        # Une photo relue garde son état : le technicien ne la redemande pas.
+        self._choisir([a.pk, b.pk])
+        self.assertEqual(set(PhotoClient.objects.values_list('etat', flat=True)), {'retiree'})
+
+    def test_jamais_plus_de_trois_photos_acceptees(self):
+        """Critique du lot 3 : accepter A et B, retirer C, choisir D, accepter
+        D puis C → la 4e acceptation est refusée en clair."""
+        from apps.installations.models import PhotoClient
+        from apps.installations.photos_client import MESSAGE_MAX_ACCEPTEES
+        a, b, c, d = (self._photo(nom=f'{n}.jpg') for n in 'abcd')
+        self._choisir([a.pk, b.pk, c.pk])
+        ligne = {p.attachment_id: p for p in PhotoClient.objects.all()}
+        self.assertEqual(self._relire(ligne[a.pk].pk, 'accepter').status_code, 200)
+        self.assertEqual(self._relire(ligne[b.pk].pk, 'accepter').status_code, 200)
+        self.assertEqual(self._relire(ligne[c.pk].pk, 'retirer').status_code, 200)
+        self.assertEqual(self._choisir([d.pk]).status_code, 200)
+        pd = PhotoClient.objects.get(attachment=d)
+        self.assertEqual(self._relire(pd.pk, 'accepter').status_code, 200)
+        r = self._relire(ligne[c.pk].pk, 'accepter')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(r.json()['detail'], MESSAGE_MAX_ACCEPTEES)
+        self.assertEqual(PhotoClient.objects.filter(etat='acceptee').count(), 3)
+        self.assertEqual(len(self._nouvelles_photo()), 3)
+        # Retirer une photo libère une place.
+        self.assertEqual(self._relire(pd.pk, 'retirer').status_code, 200)
+        self.assertEqual(self._relire(ligne[c.pk].pk, 'accepter').status_code, 200)
+
+    def _fichier(self, user, att, interv=None):
+        return _auth(user).get(
+            f'{self.INTERVENTIONS}{(interv or self.interv).pk}/photos/{att.pk}/fichier/')
+
+    def test_le_technicien_lit_la_photo_qu_il_vient_de_poser(self):
+        """Rejeu P4 n° 1, défaut 1 : l'adresse servie par ``photos-client``
+        rend le fichier au technicien de l'intervention."""
+        from unittest import mock
+        a = self._photo()
+        url = next(p['url'] for p in _auth(self.technicien).get(
+            f'{self.INTERVENTIONS}{self.interv.pk}/photos-client/').json()['photos'])
+        self.assertEqual(url, f'{self.INTERVENTIONS}{self.interv.pk}/photos/{a.pk}/fichier/')
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
+            r = _auth(self.technicien).get(url)
+        self.assertEqual((r.status_code, r.content), (200, b'image'))
+        self.assertEqual(r['X-Content-Type-Options'], 'nosniff')
+
+    def test_un_technicien_sans_lien_avec_l_intervention_ne_lit_pas_la_photo(self):
+        from unittest import mock
+        a = self._photo()
+        etranger = self._user('Technicien', 'Karim', 'Saidi')
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
+            self.assertEqual(self._fichier(etranger, a).status_code, 404)
+
+    def test_un_technicien_d_une_autre_societe_ne_lit_pas_la_photo(self):
+        from unittest import mock
+        a = self._photo()
+        autre_societe = _company()
+        call_command('init_roles', verbosity=0)
+        ailleurs = self._user('Technicien', 'Nabil', 'Fassi', company=autre_societe)
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
+            self.assertEqual(self._fichier(ailleurs, a).status_code, 404)
+
+    def test_la_photo_d_une_autre_intervention_n_est_pas_servie_par_celle_ci(self):
+        from unittest import mock
+        autre = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE, technicien=self.technicien,
+            date_prevue=self.jour_pose + timedelta(days=1))
+        b = self._photo(interv=autre)
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
+            self.assertEqual(self._fichier(self.directeur, b).status_code, 404)
+            self.assertEqual(self._fichier(self.directeur, b, interv=autre).status_code, 200)
+
+    def test_relire_reserve_au_bureau_et_borne_au_chantier(self):
+        from apps.installations.models import PhotoClient
+        a = self._photo()
+        self._choisir([a.pk])
+        photo = PhotoClient.objects.get()
+        r = self._relire(photo.pk, 'accepter', user=self.technicien)
+        self.assertEqual(r.status_code, 403, r.content)
+        self.assertEqual(self._relire(photo.pk, 'peut-etre').status_code, 400)
+        autre = self._chantier(self.company, self.directeur)
+        self.assertEqual(self._relire(photo.pk, 'accepter', inst=autre).status_code, 404)
+        photo.refresh_from_db()
+        self.assertEqual(photo.etat, 'choisie')
+        self.assertIsNone(photo.relue_le)
 
 
 def _contrat(nom):

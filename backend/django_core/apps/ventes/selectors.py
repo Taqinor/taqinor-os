@@ -40,6 +40,7 @@ __all__ = [
     'resume_portail_client', 'schema_unifilaire_svg', 'logo_entete_html', 'logos_societe_html',
     'signature_velocity_by_month_and_mode',
     'signed_clients_cross_sell_segments', 'totaux_multi_proprietes', 'tranche_facturee', 'tranches_facturees',
+    'echeances_a_venir',
     'tva_buckets', 'verdict_batterie_onduleur', 'verdict_panneau_onduleur',
     'conception_courante', 'historique_conception', 'manques_du_moteur', 'ecart_devis', 'champs_entrees',
 ]
@@ -1761,7 +1762,7 @@ from .selectors_facturation import (  # noqa: E402 — ré-export (SPL143) (D-EN
     etat_recouvrement_client,
     analyse_facturation,
     devis_a_facturer,
-    tranche_facturee, tranches_facturees,
+    tranche_facturee, tranches_facturees, echeances_a_venir,
     jours_impaye_facture,
     carnet_commande_par_mois,
     factures_via_bon_commande,

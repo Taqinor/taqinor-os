@@ -8,6 +8,8 @@ Comportement strictement identique aux requêtes inline d'origine.
 import logging
 from django.db.models import Sum
 
+from .nom_client import nom_personne
+
 
 def installation_for_devis(devis, company=None):
     """Le chantier lié à un devis (ou None). Lecture seule.
@@ -900,11 +902,7 @@ def plan_de_charge_equipes(company, debut, fin, heures_par_jour=8):
     def _nom(user, uid):
         if user is None:
             return str(uid)
-        nom = ''
-        getter = getattr(user, 'get_full_name', None)
-        if callable(getter):
-            nom = (getter() or '').strip()
-        return nom or getattr(user, 'username', str(uid))
+        return nom_personne(user)  # ACHT1503
 
     techniciens = []
     total_affecte = 0
@@ -1062,11 +1060,7 @@ def nivellement_charge(company, debut, fin, heures_par_jour=8):
         user = users.get(uid)
         if user is None:
             return str(uid)
-        getter = getattr(user, 'get_full_name', None)
-        nom = ''
-        if callable(getter):
-            nom = (getter() or '').strip()
-        return nom or getattr(user, 'username', str(uid))
+        return nom_personne(user)  # ACHT1503
 
     # Marge restante par technicien sous-chargé (capacité − charge), mutée au fil
     # des propositions pour répartir équitablement.
@@ -1285,11 +1279,7 @@ def conflits_affectation(company, debut, fin):
         user = users.get(uid)
         if user is None:
             return str(uid)
-        getter = getattr(user, 'get_full_name', None)
-        nom = ''
-        if callable(getter):
-            nom = (getter() or '').strip()
-        return nom or getattr(user, 'username', str(uid))
+        return nom_personne(user)  # ACHT1503
 
     def _nom_camion(eid):
         # Nom déjà capté sur l'instance FK chargée ; sinon repli sur l'id.
@@ -1339,6 +1329,50 @@ def conflits_affectation(company, debut, fin):
 # [date_debut, date_fin] inclusive. Le plan de charge (FG299), la détection de
 # conflits (FG300) et le nivellement (FG301) peuvent appeler ``ressource_indisponible``
 # pour EXCLURE une ressource absente. Pure lecture, scopée société.
+# ACHT1900 — une ligne peut aussi viser une ÉQUIPE (``equipe``, ``technicien``
+# NULL) : elle vaut pour chacun de ses membres. ``absences_des_personnes`` est LA
+# lecture « cette personne ou son équipe est-elle absente ».
+
+def indisponibilites_actives():
+    """ACHT1900 — LE point de départ de toute lecture d'indisponibilité : les
+    lignes NON retirées (``retiree_le`` vide). Un retrait est marqué, jamais
+    effacé ; une ligne retirée ne compte plus nulle part. Le champ arrive par la
+    migration 0146 : tant qu'il manque, aucune ligne ne peut être retirée et rien
+    n'est filtré. Le filtre société reste à la charge de l'appelant."""
+    from .models import IndisponibiliteRessource
+
+    lignes = IndisponibiliteRessource.objects.all()
+    if any(f.name == 'retiree_le' for f in IndisponibiliteRessource._meta.get_fields()):
+        lignes = lignes.filter(retiree_le__isnull=True)
+    return lignes
+
+
+def absences_des_personnes(company, technicien_ids, debut, fin):
+    """ACHT1900 — ``{technicien_id: [(date_debut, date_fin), ...]}`` : les
+    absences qui touchent la fenêtre [debut, fin] inclusive, qu'elles visent la
+    PERSONNE ou une ÉQUIPE de la société dont elle est membre. Une personne sans
+    absence n'a pas d'entrée ; fenêtre absente ou inversée : ``{}``.
+    UNE requête quel que soit le nombre de personnes, scopée société."""
+    from django.db.models import Q
+
+    ids = set(technicien_ids)
+    ids.discard(None)
+    if not ids or debut is None or fin is None or fin < debut:
+        return {}
+    # Un seul ``filter`` : la jointure des membres sert au filtre ET à la
+    # colonne lue, donc une ligne d'équipe rend une rangée par membre demandé.
+    lignes = indisponibilites_actives().filter(
+        Q(technicien_id__in=ids)
+        | Q(equipe__company=company, equipe__membres__in=ids),
+        company=company, date_debut__lte=fin, date_fin__gte=debut,
+    ).order_by('date_debut', 'id').values_list(
+        'technicien_id', 'equipe__membres', 'date_debut', 'date_fin')
+    absences = {}
+    for tech_id, membre_id, du, au in lignes:
+        for personne in {tech_id, membre_id} & ids:
+            absences.setdefault(personne, []).append((du, au))
+    return absences
+
 
 def ressource_indisponible(company, user_or_vehicle, debut, fin):
     """FG302 — ``True`` si la ressource ``user_or_vehicle`` est marquée
@@ -1353,14 +1387,14 @@ def ressource_indisponible(company, user_or_vehicle, debut, fin):
 
     Garde les fenêtres None/inversées : renvoie ``False`` (aucune contrainte) si
     la fenêtre est absente ou inversée, ou si la ressource est ``None``. Lecture
-    seule, scopée société (jamais d'indisponibilité d'une autre société)."""
-    from django.db.models import Q
-    from .models import IndisponibiliteRessource
+    seule, scopée société (jamais d'indisponibilité d'une autre société).
 
+    ACHT1900 — un technicien est aussi indisponible quand une ÉQUIPE dont il est
+    membre l'est (``absences_des_personnes``) ; une ligne retirée ne compte pas."""
     if user_or_vehicle is None or debut is None or fin is None or fin < debut:
         return False
 
-    # Résout la ressource en filtre technicien OU camionnette.
+    # Résout la ressource : technicien OU camionnette.
     tech_id = None
     camion_id = None
     if isinstance(user_or_vehicle, int):
@@ -1374,15 +1408,13 @@ def ressource_indisponible(company, user_or_vehicle, debut, fin):
             # Utilisateur (ou tout autre objet porteur d'un pk) → technicien.
             tech_id = getattr(user_or_vehicle, 'pk', None)
 
-    if tech_id is None and camion_id is None:
+    if tech_id is not None:
+        return bool(absences_des_personnes(company, [tech_id], debut, fin))
+    if camion_id is None:
         return False
 
-    cible = Q(technicien_id=tech_id) if tech_id is not None \
-        else Q(camionnette_id=camion_id)
-
-    return (IndisponibiliteRessource.objects
-            .filter(company=company)
-            .filter(cible)
+    return (indisponibilites_actives()
+            .filter(company=company, camionnette_id=camion_id)
             .filter(date_debut__lte=fin, date_fin__gte=debut)
             .exists())
 
@@ -1490,11 +1522,7 @@ def planning_camionnettes(company, debut, fin, capacite_jour=1):
         user = users.get(uid)
         if user is None:
             return str(uid)
-        getter = getattr(user, 'get_full_name', None)
-        nom = ''
-        if callable(getter):
-            nom = (getter() or '').strip()
-        return nom or getattr(user, 'username', str(uid))
+        return nom_personne(user)  # ACHT1503
 
     # Jours d'indisponibilité par camionnette (FG302) recoupant la fenêtre.
     indispo_jours = _camionnette_indispo_jours(
@@ -1573,13 +1601,12 @@ def _camionnette_indispo_jours(company, camion_ids, debut, fin):
     {camionnette_id: set(date)}. Lecture seule, scopée société. Une
     indisponibilité [d, f] est tronquée à la fenêtre demandée."""
     import datetime
-    from .models import IndisponibiliteRessource
 
     out = {}
     if not camion_ids or debut is None or fin is None or fin < debut:
         return out
 
-    rows = (IndisponibiliteRessource.objects
+    rows = (indisponibilites_actives()
             .filter(company=company)
             .filter(camionnette_id__in=list(camion_ids))
             .filter(date_debut__lte=fin, date_fin__gte=debut)
@@ -2771,7 +2798,7 @@ def intervention_export_row(interv):
         client_nom = f'{client_nom} {getattr(client, "nom", "") or ""}'.strip()
     duree = field_capture.crew_time(interv).get('duree_sur_site_min')
     equipe_noms = ', '.join(
-        u.username for u in interv.equipe.all()) if interv.pk else ''
+        nom_personne(u) for u in interv.equipe.all()) if interv.pk else ''
     return [
         inst.reference if inst else '',
         client_nom,
@@ -2781,7 +2808,7 @@ def intervention_export_row(interv):
         interv.get_priorite_display(),
         interv.date_prevue,
         interv.date_realisee,
-        getattr(interv.technicien, 'username', '') or '',
+        nom_personne(interv.technicien) or '',
         equipe_noms,
         duree if duree is not None else '',
     ]

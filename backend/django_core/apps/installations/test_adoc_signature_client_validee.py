@@ -31,7 +31,7 @@ PNG = ('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAf'
 
 
 # Le gel GED au geste (ADOC71) est hors sujet ici : neutralisé.
-@patch('apps.documents.builders.figer_documents_signes', return_value={})
+@patch('apps.documents.builders.figer_bon_livraison_signe', return_value={})
 class SignatureClientValideeTests(TestCase):
     def setUp(self):
         n = next(_seq)

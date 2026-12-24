@@ -30,6 +30,7 @@ from .assistant import ChantierAssistantMixin  # copilote vague 2 (CHTA)
 from .chantier_fiche import ACTIONS_FICHE, ChantierFicheMixin  # ACHT1002 — lectures de la fiche
 from .chantier_synthese import ACTIONS_SYNTHESE, ChantierSyntheseMixin  # ACHT1310 — synthèse + « Aujourd'hui »
 from .intervention import dispatch_prefetches
+from ..nom_client import nom_personne
 from apps.records.serializers import AttachmentSerializer
 from ..serializers_commissioning import (
     CommissioningRecordSerializer, HandoverPackSerializer,
@@ -1192,21 +1193,23 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             inst, request.user,
             f"Signature client enregistrée sur le bon de livraison "
             f"({nom or 'anonyme'}).")
-        # ADOC71 — PV et BL figés en GED À L'INSTANT de la signature (le
-        # document remis = l'état signé, même si personne ne le télécharge).
+        # ADOC71 — BL figé en GED À L'INSTANT de la signature (le document
+        # remis = l'état signé, même si personne ne le télécharge).
+        # ACHT1532 — le BL SEUL : jamais de PV de réception par ce geste (il
+        # n'existe qu'à partir de « Installé », par le parcours Réception).
         # Une panne GED/MinIO n'empêche jamais la signature : avertissement
         # journalisé + note au chatter ; le premier GET fige alors (ADOC70).
         try:
-            from apps.documents.builders import figer_documents_signes
-            figer_documents_signes(inst)
+            from apps.documents.builders import figer_bon_livraison_signe
+            figer_bon_livraison_signe(inst)
         except Exception as exc:  # la signature prime
             logger.warning("signer client : échec ignoré, comportement dégradé", exc_info=True)
             logging.getLogger(__name__).warning(
-                "ADOC71 — gel GED du PV/BL du chantier %s impossible : %s",
+                "ADOC71 — gel GED du BL du chantier %s impossible : %s",
                 inst.pk, exc)
             activity.log_note(
                 inst, request.user,
-                "Gel GED du PV et du bon de livraison différé (stockage "
+                "Gel GED du bon de livraison différé (stockage "
                 "indisponible) : il se fera au premier téléchargement.")
         return Response(
             InstallationSerializer(inst, context={'request': request}).data)
@@ -1437,8 +1440,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                 'client_nom': (f'{inst.client.prenom or ""} {inst.client.nom}'.strip()
                                if inst.client_id else None),
                 'statut': inst.statut,
-                'technicien_responsable': getattr(
-                    inst.technicien_responsable, 'username', None),
+                'technicien_responsable': nom_personne(inst.technicien_responsable),
                 'jalons': {
                     'signature': str(inst.date_signature) if inst.date_signature else None,
                     'materiel_commande': str(inst.date_materiel_commande) if inst.date_materiel_commande else None,
