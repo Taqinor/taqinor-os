@@ -56,6 +56,28 @@ class TestCalendarIcs(TestCase):
         self.assertIn('BEGIN:VEVENT', body)
         self.assertIn('SUMMARY:Pose', body)
 
+    def test_flux_dit_la_date_de_pose_pas_la_colonne(self):
+        """Échouerait sans la correction : le flux portait la colonne
+        ``date_pose_prevue`` et la date seulement estampillée."""
+        colonne = date.today() + timedelta(days=20)
+        pose = date.today() + timedelta(days=9)
+        inst = self._chantier(reference='CH-IV', date_pose_prevue=colonne,
+                              technicien_responsable=self.user)
+        Intervention.objects.create(
+            company=self.company, installation=inst,
+            type_intervention='pose', date_prevue=pose)
+        estampille = self._chantier(
+            reference='CH-EST', date_pose_prevue=colonne,
+            technicien_responsable=self.user,
+            custom_data={'date_pose_estampillee': str(colonne)})
+        resp = self.api.get(f'/api/django/reporting/calendar.ics?token={self.token}')
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode('utf-8')
+        self.assertIn(f'UID:pose-{inst.pk}@taqinor', body)
+        self.assertIn(f"DTSTART;VALUE=DATE:{pose.strftime('%Y%m%d')}", body)
+        self.assertNotIn(f"DTSTART;VALUE=DATE:{colonne.strftime('%Y%m%d')}", body)
+        self.assertNotIn(f'UID:pose-{estampille.pk}@taqinor', body)
+
     def test_flux_sans_a_faire_de_lead_archive(self):
         """ASUP45 — l'agenda du téléphone et l'écran Calendrier ne servent plus
         l'à-faire d'un lead archivé ou supprimé ; celui d'un lead actif reste."""

@@ -290,11 +290,13 @@ def pv_reception(contenu):
                                      or reception.get('avec_reserves'))},
     ])
     delai = reception.get('delai_levee_reserves')
-    # Des réserves sont portées : le délai saisi, sinon l'échéance de chaque
-    # réserve (sur sa ligne), sinon UNE formule — jamais une promesse vide.
-    sous = libelle('a_lever_sous', langue, delai=delai) if delai else ''
-    if not delai and not sans and not reception.get('reserves_datees'):
-        sous = libelle('delai_de_levee_a_convenir', langue)
+    # UNE seule échéance dite, jamais une promesse vide : dès qu'une réserve
+    # porte la sienne (sur sa ligne), le titre n'en dit aucune autre ; sinon
+    # le délai saisi sur l'acte ; sinon une formule.
+    sous = ''
+    if not reception.get('reserves_datees'):
+        sous = (libelle('a_lever_sous', langue, delai=delai) if delai
+                else '' if sans else libelle('delai_de_levee_a_convenir', langue))
     if contenu.get('sans_montant'):
         # D-CHL5-18 : ni part du solde retenue, ni solde à régler.
         corps += c.encadre(

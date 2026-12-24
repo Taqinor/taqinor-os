@@ -255,6 +255,45 @@ class ApprovisionnementEndpointTests(ApproBase):
 
 
 class CommanderBesoinTests(ApproBase):
+    def test_prestation_ni_commandee_ni_bloquante_ni_a_preparer(self):
+        """ROUGE sans la correction : deux prestations à stock nul (rôle déclaré
+        dans une catégorie matérielle, nom seul) étaient en manque, bloquaient
+        la pose, revenaient dans « sans fournisseur » et figuraient dans la
+        liste de préparation du terrain."""
+        accessoires = Categorie.objects.create(
+            company=self.company, nom='Accessoires', type_equipement='accessoire')
+        prestations = [Produit.objects.create(
+            company=self.company, nom=nom, sku=f'PRS-{nom[:3]}', quantite_stock=0,
+            prix_vente=Decimal('500'), **champs) for nom, champs in (
+                ('Forfait chantier', {'categorie': accessoires,
+                                      'role_devis': 'installation'}),
+                ('Transport', {}))]
+        services = [{'produit_id': p.id, 'designation': p.nom, 'quantite': 1.0}
+                    for p in prestations]
+        panneau, _batterie, cable = self.chantier.bom
+        self.chantier.bom = [cable, *services]
+        self.chantier.save(update_fields=['bom'])
+        r = self.api.get(f'{BASE}/{self.chantier.id}/approvisionnement/')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual([li['produit_id'] for li in r.data['lignes']], [self.cable.id])
+        self.assertEqual(r.data['resume']['nb_manques'], 0)
+        self.assertIsNone(_gate_check_materiel(self.chantier))
+        intervention = Intervention.objects.create(
+            company=self.company, installation=self.chantier, type_intervention='pose',
+            date_prevue=date.today() + timedelta(days=1))
+        preparation = field_services.ensure_preparation(intervention)
+        self.assertEqual([li.produit_id for li in preparation.materiel.all()],
+                         [self.cable.id])
+        # Un vrai manque : lui seul est commandé.
+        self.chantier.bom = [panneau, cable, *services]
+        self.chantier.save(update_fields=['bom'])
+        r = self.api.post(f'{BASE}/{self.chantier.id}/commander-besoin/',
+                          {}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual([li['produit'] for b in r.data['bons_commande']
+                          for li in b['lignes']], [self.panneau.id])
+        self.assertEqual(r.data['sans_fournisseur'], [])
+
     def test_un_bcf_par_fournisseur_et_avance_statut(self):
         r = self.api.post(f'{BASE}/{self.chantier.id}/commander-besoin/',
                           {}, format='json')
