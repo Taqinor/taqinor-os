@@ -813,3 +813,28 @@ Aux zooms 19-21, écart > 5 % : 7 cas sur 1 764 (tête) contre 175 à 178 (`main
 - `main` `c18d34dc4a` (lot 78) contient la base `f778bdb634` ; fusionné dans la branche (`bcc82d575e`). Seul conflit : `test_calx297_rapport_etude.py`. Prendre tout le fichier de `main` retirait des tests d'`integration-79` (`SansNoteInterneTest`, `PublicsDesPiecesTest`, dates JJ/MM/AAAA) et laissait 1 erreur sur 151 ; la lane a donc fait une fusion à trois (`93661d04ed`) : seule la méthode en conflit suit `main`. Django `test_calx297` + `test_cal223_contrats` : 155 tests, OK. vitest 36 fichiers : 2 070/2 070 ; `npm run check` rc 0 ; `check_forme_code`, `check_test_placement`, `check_duplicats_litteraux` OK.
 - **Piège** : la branche est partie d'`integration-79` (`7bd4fa2bb4`, absent de `main`). Contre `main` elle apporte 122 fichiers (20 `apps/web`, 48 `backend/django_core`, 54 `frontend/src`). Les correctifs du banc proprement dits = 8 fichiers `apps/web`.
 - **Pour l'orchestrateur** : une branche étroite `lot69/cloud-toits-110-corrige` est en cours de fabrication — `toits-110` (`b056c2ed5b`) + les six commits du site public repris par `cherry-pick -x` (`e79213664f`, `e015741bbf`, `b66e3ce1a8`, `d26c6b3936`, `7de0a97f14`, `247bd8042e`), sans `cc3b16a59c`. C'est ELLE qu'il faudra reprendre à la place de `toits-110`.
+
+## Assemblage `lot69/integration-80b` @ `c57e71df7d` — **PAS PRÊT POUR LA CI : 5 points apportés** (juge Opus)
+
+Jugé : `integration-80b` (contient la 80 ; `integration-80` `cb4870910e` n'a ni la base `f778bdb634` ni les 79/79b). `main` `c18d34dc4a` se fusionne proprement et rend un arbre identique. 205 fichiers depuis la base, aucune migration neuve.
+
+**Entrées** : `cloud4-obstacles`, `cloud5-brouillon`, `cloud6-resultats-serveur`, `cloud7-taches`, `dev-lot78`, 79, 79b (dont `preuves-00`, `toits-110`, `restes-108`, `pdf-104d`, `docs-107`/`107b`, `coches-79`). **Absentes** : `cloud-banc79`, `pose-en-l`, `cable-trace-devis-4`, `delais-80`, `preuves-02/03/04`, `electrique-lecture`, `telephone-109`, les suites `cloud4b` à `cloud7b`, `cloud8-preuves`.
+
+| N° | Constat | Origine | Correctif |
+|---|---|---|---|
+| 1 | Garde `check_calepinage_ecrivains_layout` rc 1 + son test `test_depot_reel_vert` : `atelier/ecritureConception.js:34` appelle `enregistrerLayoutCalepinageConditionnel(` hors de `ToitureDesign.jsx` | APPORTÉ (`cloud5-brouillon`, `3cc46ac8bc`) | lane du banc en cours (`lot69/cloud-banc80`) |
+| 2 | `PanneauBatterie.test.jsx:1422` (ACAL1644) : attend `{suppressErrorToast}`, reçoit aussi `silencieuxExpiration: true` | APPORTÉ (`preuves-00`, `698e6c83a7`) | idem |
+| 3 | `ToitureDesign.golden.test.jsx`, modes devis et calepinage : `data-repete="0"` en trop sur `cal-coque-statut` | APPORTÉ (`cloud7-taches`, `7215e9b2fb`) | idem |
+| 4 | **Site public : contour croisé transmis** — 4 coins / 10,0 m² au lieu de 3 / 50,0 m² | APPORTÉ (`toits-110`) | `cloud-banc79` `e79213664f` |
+| 5 | **Site public : le double-clic ne ferme plus** — 24/30 fermés (les 6 échecs : sens antihoraire) ; base 30/30 | APPORTÉ (`toits-110`) | `cloud-banc79` `e015741bbf` + `7de0a97f14` |
+| 6 | Aire nulle transmise ([A,B,B], 3 coins alignés) | hérité | `cloud-banc79` `b66e3ce1a8` |
+
+Les points 4 et 5 ne rougissent PAS la CI : ils cassent le tracé du site public en silence. `lot69/cloud-banc79` @ `93661d04ed` se fusionne proprement avec 80b et, sur la même sonde, donne 3 coins / 50,0 m², 30/30, et rien de transmis pour l'aire nulle. (L'arbre fusionné 80b + `cloud-banc79` lui-même n'a pas été testé.)
+
+**Défauts connus, absents de 80b** : pose par ailes dans la marge (`pose-en-l` non entrée) ; `longueur_a_ranger` (`cable-trace-devis-4` non entrée) ; garde de forme (`BandeauxCoque.test.jsx` 1 484 lignes, `PanneauDocuments.test.jsx` 1 999) ; comparatif de variantes (5 modules verts).
+
+**Gardes** : `backend-lint-fast` 59/59 ; `stage-names` 195/198 (point 1 ×2 + pwsh du banc) ; `lint-imports` 22/22 ; OpenAPI strict, eslint, `npm run check` web, check-hex, build front verts ; `VERSION_RENDU` 7, empreinte conforme. **Tests ciblés** : Django 4 075, 0 échec ; vitest front 133 fichiers 4 630/4 633 (points 2 et 3) ; vitest web 1 166/1 166 ; `node --test` 4 749, 0 échec.
+
+**Au fondateur** : D-ACAL-364 (une seule conception par lead quand on simule une variante) à confirmer ; point 1, si aucune correction du produit ne tient : admettre `ecritureConception.js` dans le garde (dont la liste « ne peut que rétrécir ») ou ramener l'appel dans `ToitureDesign.jsx`.
+
+**Non vérifié** : bandit, semgrep, e2e, api-fuzz, suites complètes, build `apps/web`, écran réel.
