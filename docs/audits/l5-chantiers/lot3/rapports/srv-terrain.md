@@ -30,6 +30,14 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+## EN TÊTE — CI rouge du paquet 0 causée par mon correctif du PV (corrigée)
+
+- Cause : j'ai ajouté deux clés au contenu d'un PV de réception (`reserves_chantier`, `reserves_ecrites`) sans les porter à l'échantillon `apps/documents/contract_samples/acte_contractuel.json` ; `test_formes_egales_aux_echantillons` compare les CLÉS servies à celles de l'échantillon, sans écart admis. La forme d'une réserve n'a pas changé (une chaîne).
+- Correction : les deux clés (listes vides) ajoutées à `exemple_pv_reception`. Pas de générateur dans le dépôt pour cet échantillon (`apercu_actes` le LIT) : modifié à la main, deux lignes. `reception.avec_reserves` n'y figure pas exprès : la clé n'est servie que s'il existe une réserve ouverte. L'acte de livraison ne change pas de forme (même clé `suite`, autre texte).
+- Récursion du lanceur : rien d'auto-référent dans le contenu. Preuve jouée hors base sur de fausses réserves (2 ouvertes, 1 levée, 1 retirée) : le sélecteur rend `(liste de chaînes, ensemble de chaînes)`, le contenu construit passe `json.dumps` (version sans montant comprise). La récursion vient du message d'échec du sous-test que le lanceur parallèle ne sait pas transmettre ; elle disparaît avec l'échec.
+- Non lancé ici : le test en base lui-même, et les tests d'écran qui lisent cet échantillon (`ContratsChantier.test.jsx`).
+
 ## EN TÊTE — tour 3, suite (24/12) : fin de journée et critique adverse
 
 Tests en base écrits, NON lancés (ni base ni Docker). Lancés ici sans base : 4 tests de forme (`ContratLot3FormeTests`, dont prénom et coupure à l'annulation) et 17 tests de rendu des actes → OK. `flake8`, `lint-imports` (22 tenus), `check_api_shapes`, `check_openapi_shapes`, `check_openapi_schema`, `check_ownership`, `check_forme_code --base origin/main` → OK.

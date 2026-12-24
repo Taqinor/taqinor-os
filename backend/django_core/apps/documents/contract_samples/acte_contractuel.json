@@ -1152,6 +1152,8 @@
         }
       ],
       "reserves": [],
+      "reserves_chantier": [],
+      "reserves_ecrites": [],
       "paiement": {
         "total_regle": "88650.00",
         "pourcentage_regle": "90",
