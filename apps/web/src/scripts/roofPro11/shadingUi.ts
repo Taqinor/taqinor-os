@@ -996,10 +996,9 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     ctx.batiments = res.batiments;
     if (provenance) {
       if (batErreurEl) batErreurEl.textContent = res.refus.map((r) => r.message).join(' ');
-      if (res.refus.length) {
-        setStatus('Hauteur non enregistrée — champ « Provenance de la hauteur » à renseigner.');
-        batSourceEl?.focus?.();
-      }
+      const refus = 'Hauteur non enregistrée — champ « Provenance de la hauteur » à renseigner.';
+      if (res.refus.length) { setStatus(refus); batSourceEl?.focus?.(); }
+      else if ($('rp9-status')?.textContent === refus) setStatus(''); // N3 — la saisie acceptée efface la bulle
       hauteurRefusee = res.refus.length && nombreSaisi(heightEl) !== (batimentActif()?.hauteurM ?? null)
         ? { cle: buildingKey(), texte: heightEl?.value ?? '' } : null;
     }

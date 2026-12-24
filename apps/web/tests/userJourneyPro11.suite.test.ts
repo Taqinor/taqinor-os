@@ -1535,3 +1535,30 @@ describe('suite pro-11 — E110-10 : le plan dessine les mêmes panneaux que la 
     planEtTroisD();
   }, 120000);
 });
+
+// N3 — la bulle « Hauteur non enregistrée » s'efface dès que la provenance manquante est renseignée.
+describe('suite pro-11 — N3 : la bulle de refus de hauteur ne survit pas à la saisie acceptée', () => {
+  it('7 m sans provenance puis « plan architecte » : hauteur rangée, bulle effacée ; une autre bulle reste', async () => {
+    const { createShadingUi } = await import('../src/scripts/roofPro11/shadingUi');
+    document.body.innerHTML = '<p id="rp9-status"></p><div id="rp9-shade-batiment"><input id="rp9-shade-height"><p id="rp9-shade-height-note"></p></div>';
+    const zone = { id: 'z1', label: 'Pan', vertices: [], obstacles: [], buildingId: null };
+    const ctx = {
+      areas: [zone], activeAreaId: 'z1', vertices: [], closed: false, obstacles: [], batiments: [],
+      shadeObstructions: [], activeArea: () => zone, pushWorkshopHistory: () => {},
+    };
+    const bulle = document.getElementById('rp9-status')!;
+    createShadingUi(ctx as never, { map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: (m) => { bulle.textContent = m; }, recalcDisplays: () => {}, applyHeatmap: () => {} });
+    const saisir = (id: string, v: string) => {
+      const champ = document.getElementById(id) as HTMLInputElement;
+      champ.value = v;
+      champ.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    saisir('rp9-shade-height', '7');
+    expect(bulle.textContent).toContain('Hauteur non enregistrée');
+    saisir('rp11-bat-source', 'plan architecte');
+    expect(bulle.textContent).toBe('');
+    bulle.textContent = 'Toit créé.';
+    saisir('rp9-shade-height', '8');
+    expect(bulle.textContent).toBe('Toit créé.');
+  });
+});
