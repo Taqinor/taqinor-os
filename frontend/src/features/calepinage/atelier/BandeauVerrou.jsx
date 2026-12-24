@@ -23,8 +23,9 @@ export default function BandeauVerrou({ contexte, calepinageId }) {
   const onglet = params.get(PARAM_ONGLET)
   // Sans droit avec un motif servi : le bandeau, seul à parler, dit aussi qui peut modifier.
   const geste = GESTES_BANDEAU[etat] ?? (etat === 'sans_droit' && raison !== RAISON_SANS_DROIT_MODIFIER ? SORTIES_FERMETURE.sans_droit : null)
+  // Classes de fermeture : la bande de la coque ne replie ni ne coupe ce bandeau (motif et sortie restent lus).
   return (
-    <div className="mt-4 border border-brass-400/40 p-3" data-testid="cal-bandeau-lecture-seule">
+    <div className="cal-alerte-entiere cal-bandeau-fermeture mt-4 border border-brass-400/40 p-3" data-testid="cal-bandeau-lecture-seule">
       <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">
         {etat === 'revisable' || etat === 'fige' ? 'Conception figée' : 'Lecture seule'}
       </p>
