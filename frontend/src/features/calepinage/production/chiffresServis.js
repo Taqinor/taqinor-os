@@ -42,6 +42,36 @@ export function productionNulleAvecPanneaux(resultat) {
 export const MOTIF_PRODUCTION_NULLE = 'Aucune production trouvée : le raccordement des panneaux à l’onduleur est à '
   + 'corriger à l’étape Électrique, puis la simulation à relancer.'
 
+/* R104-3 — UNE vérité sur la fraîcheur, celle que le serveur sert (`simule`, `simulation_perimee`). Le motif rangé par le
+   calcul quand la consommation manque finit par « …, ou relancez la simulation si elle l'est déjà » : vrai seulement tant que
+   la simulation n'est PAS dite à jour (une consommation saisie depuis la périme, `simulation.py::conso_changee`). Servie à
+   jour, l'écran ne redemande pas de la relancer à côté de « Simulation à jour » : la proposition conditionnelle est retirée,
+   le reste du motif est gardé mot pour mot. Aucun autre motif n'est touché. */
+const RELANCE_SI_DEJA_SAISIE = /,?\s*ou relancez la simulation si elle l[’']est déjà/i
+export function motifSelonLeVerdict(motif, resultat) {
+  if (typeof motif !== 'string' || !motif) return ''
+  const aJour = resultat?.simule === true && resultat?.simulation_perimee === false
+  return aJour ? motif.replace(RELANCE_SI_DEJA_SAISIE, '') : motif
+}
+
+/* R104-4 / R104-6 — la part couverte, l'autoconsommation et le surplus ne sont pas servis : POURQUOI, et QUEL CHAMP les
+   débloque. Tout est lu : le bloc `autoconsommation` absent ⇒ la simulation ne les sert pas ; son motif servi sinon (suivant
+   le verdict, R104-3) ; `consommation` nul ⇒ la simulation n'a eu aucun profil de consommation, et le champ qui le donne est
+   la facture (ou les kWh) de la fiche du lead (`consommation.py::champ_facture_du_lead`) — lien seulement si le lead est connu. */
+export const MOTIF_AUTOCONSOMMATION_NON_SERVIE = 'Part couverte, autoconsommation et surplus non servis par cette simulation.'
+export function raisonPartAbsente(resultat) {
+  if (!resultat?.autoconsommation) return MOTIF_AUTOCONSOMMATION_NON_SERVIE
+  return motifSelonLeVerdict(resultat.autoconsommation.motif_absence, resultat) || 'Aucune consommation connue.'
+}
+export function champDeLaConsommation(resultat, leadId = null) {
+  if (!resultat?.autoconsommation || partServie(resultat.autoconsommation) != null || resultat.consommation) return null
+  const pour = 'Pour la part couverte, l’autoconsommation et le surplus, renseignez'
+  return leadId != null && leadId !== ''
+    ? { texte: `${pour} la facture mensuelle (ou la consommation en kWh) sur la fiche du lead.`,
+      lien: `/crm/leads/${encodeURIComponent(leadId)}?champ=facture_hiver`, libelle: 'Ouvrir la fiche du lead' }
+    : { texte: `${pour} la consommation du site : facture ou kWh par mois sur la fiche du lead, ou « Affiner ma consommation » à l’étape Panneaux.`, lien: null, libelle: null }
+}
+
 /* ---------------------------------------------------------------------------
    LA PART DE LA CONSOMMATION — les trois lectures de l'atelier, une seule fois.
    --------------------------------------------------------------------------- */

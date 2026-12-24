@@ -23,13 +23,15 @@ import { type Ctx } from './context';
 import { type LayoutPlan } from './types';
 import { createLayoutState } from '../../lib/layoutVariability';
 import { placeFreePanels, type FreePanel } from '../../lib/freeLayout';
-import { carteEditeurFactice, depsEditeur } from './harnaisAtelier';
+import { carteEditeurFactice, depsEditeur, rectRing } from './harnaisAtelier';
 import { viderCollage } from './collage'; // ACAL553
 import { afficherCauseGlisse, natureSilhouette, placerBulleCause, silhouetteDuLot, silhouetteGeoJSON, peindreSilhouette, texteDeMesure, zoneLibreDe, zoneVisibleDe, Z_CAUSE_GLISSE } from './silhouetteGlisse'; // ACAL551
 import { margesCarte, retenirMargesCarte } from './zoneLibre'; // ACAL551 (reprise)
 import type { FreeCheck, FreeGeom } from '../../lib/freeLayout'; // ACAL551
 import { enregistrerAtelier, exempleRoofLayoutV2, ouvrirAtelier } from './harnaisDocument'; // ACAL549
 import { reinitialiserNumerotation } from './numerotation'; // ACAL549
+import { mentionDoublons, signalerPansSuperposes } from './panneauxEnDouble'; // P102-01
+import { poserPlansEnregistres } from './poseEnregistree'; // P102-01
 import { serializeLayout } from './prefill'; // ACAL1528 — le document relu après un collage
 import { packFlushPlane } from '../../lib/estimatorBrainV3'; // Lot 69 (R1)
 import { PANEL2_LONG_M, PANEL2_SHORT_M } from '../../lib/roofPro2'; // Lot 69 (R1)
@@ -1414,14 +1416,14 @@ describe('Demande croisée — l\'historique de l\'atelier rend le pan actif et 
 
 // R2-09 / R2-05 — LE formateur de puissance (virgule, 2 décimales) et le libellé « Posés ÷ cible » (atelier ERP seulement).
 describe('R2-09 / R2-05 — fenêtre de pose : kWc au format français, « Posés ÷ cible » en ERP seulement', () => {
-  const rendre = (opts: Record<string, unknown>, pourquoi = '') => {
+  const rendre = (opts: Record<string, unknown>, pourquoi = '', suite: Record<string, unknown> = {}) => {
     document.body.innerHTML = `<div id="hote"><dd id="rp9-layout-cover">—</dd><dt id="dt-cover">Couverture besoin${pourquoi}</dt></div>`;
     const { map } = makeMap();
     const plan = makePlan(40);
     (plan.grid as unknown as { panels: unknown[] }).panels = [{ cx: 0, cy: 0 }];
     const ctx = makeFreeCtx(plan, [{ cx: 0, cy: 0 }, { cx: -4, cy: 0 }, { cx: -8, cy: 0 }]);
     (ctx as unknown as { opts: unknown }).opts = opts;
-    (ctx as unknown as { neededPanels: number }).neededPanels = 6;
+    Object.assign(ctx, { neededPanels: 6, ...suite });
     const editor = createLayoutEditor(ctx, makeDeps(map));
     editor.renderLayoutPanel();
     return { kwc: document.getElementById('rp9-layout-kwc')?.textContent, cover: document.getElementById('rp9-layout-cover')?.textContent,
@@ -1444,6 +1446,15 @@ describe('R2-09 / R2-05 — fenêtre de pose : kWc au format français, « Posé
     expect(rendre({ chiffrage: null }).cover).toBe('50 %');
     expect(rendre(servie(4, 550)).cover).toBe('50 %'); // aucun compte servi pour ce module : le nombre à poser, comme avant
     expect(rendre({ hydrate: servie(4).hydrate }).cover).toBe('50 %'); // site public : jamais lu
+  });
+
+  // P102-07 (suite) — la cible est celle du dossier : le pourcentage compte aussi les panneaux des autres pans, et le libellé le dit.
+  it('à plusieurs pans, « Posés ÷ cible » compte tout le dossier ; sans cible servie, le nombre à poser reste celui du pan ouvert', () => {
+    const servie = { chiffrage: null, hydrate: { devis: { origineCible: 'factures', libelleOrigineCible: 'Factures du lead', cible: { panneaux: 12, panel_watt: 720 } } } };
+    const pans = { activeAreaId: 'b', areas: [{ id: 'a', geometrieEnregistree: { panels: [], count: 6, kwc: 0 }, result: null }, { id: 'b', result: null }] };
+    expect(rendre(servie, '', pans)).toMatchObject({ cover: '75 %', dt: 'Posés en tout ÷ cible' }); // (6 + 3) / 12
+    expect(rendre({ chiffrage: null }, '', pans)).toMatchObject({ cover: '50 %', dt: 'Posés ÷ à poser' }); // 3 / 6
+    expect(rendre({}, '', pans).dt).toBe('Couverture besoin');
   });
 
   // Même règle que « N posés / M cible » : « cible » seulement si une cible est servie, sinon « à poser ».
@@ -1587,5 +1598,215 @@ describe('P101-00 — un second doigt rend le glissé de panneau à sa place', (
     emettre('touchmove', doigt(40));
     emettre('touchend', doigt(40));
     expect(panneau().cx).toBeCloseTo(0, 9);
+  });
+});
+
+// P102-01 (suite) — la pose À LA MAIN suit la règle du pavage automatique : rien ne se pose là où un autre pan est déjà.
+// Le pan ouvert est un carré de 80 m ; « Zone 1 » en recouvre la bande x de −35 à −5 (u de 5 à 35).
+describe('P102-01 — la pose à la main laisse vide la partie commune à deux pans', () => {
+  const COS = Math.cos((33.5 * Math.PI) / 180);
+  const AUTRE = rectRing(30, 60, -7.6 - 20 / (111320 * COS));
+  const CASES = [{ cx: 0, cy: 0 }, { cx: -4, cy: 0 }, { cx: -8, cy: 0 }, { cx: -12, cy: 0 }]; // la 2e touche Zone 1, les deux dernières y sont
+  const superposer = (ctx: Ctx, autre = AUTRE) => Object.assign(ctx as unknown as Record<string, unknown>, {
+    activeAreaId: 'b', vertices: rectRing(80, 80),
+    areas: [{ id: 'a', vertices: autre, obstacles: [] }, { id: 'b', vertices: [], obstacles: [] }],
+  });
+  const note = () => document.getElementById('rp9-layout-note')?.textContent ?? '';
+  const cases = (occupees: number[], autre = AUTRE) => {
+    document.body.innerHTML = '';
+    limiteInjectee.valeur = null;
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const map = { ...carteEditeurFactice(container), unproject: (p: { x: number; y: number }) => ({ lng: -7.6 + p.x / 10 / (111320 * COS), lat: 33.5 + p.y / 10 / 111320 }) } as unknown as ReturnType<typeof carteEditeurFactice>;
+    const plan = makePlan(40);
+    (plan.grid as unknown as { panels: unknown[] }).panels = CASES;
+    const ctx = makeFreeCtx(plan, []);
+    superposer(ctx, autre);
+    (ctx as unknown as { freeMode: boolean }).freeMode = false;
+    ctx.layoutState = createLayoutState(CASES, 0);
+    occupees.forEach((i) => ctx.layoutState!.occupied.add(i));
+    const editor = createLayoutEditor(ctx, makeDeps(map));
+    editor.renderLayoutPanel();
+    const appels = (map.on as unknown as ReturnType<typeof vi.fn>).mock.calls;
+    const sur = (type: string, x: number) => appels.filter((c) => c[0] === type).forEach((c) => c[1]({ point: { x: x * 10, y: 0 }, originalEvent: {}, preventDefault: () => {} }));
+    return { ctx, editor, sur, posees: () => [...ctx.layoutState!.occupied].sort((a, b) => a - b) };
+  };
+  const clic = (id: string) => (document.getElementById(id) as HTMLButtonElement).click();
+
+  it('« Remplir » remplit le reste du pan et dit pourquoi la partie commune reste vide', () => {
+    const { posees } = cases([0]);
+    clic('rp9-layout-fill');
+    expect(posees()).toEqual([0, 1]);
+    expect(note()).toContain('2 panneaux');
+    expect(note()).toContain('La partie commune avec le pan « Zone 1 » reste vide : un même endroit ne porte qu’un panneau.');
+  });
+  it('« + » dit pourquoi il s’éteint une fois le reste du pan rempli', () => {
+    const { posees } = cases([0]);
+    clic('rp9-layout-plus');
+    clic('rp9-layout-plus');
+    expect(posees()).toEqual([0, 1]);
+    expect((document.getElementById('rp9-layout-plus') as HTMLButtonElement).disabled).toBe(true);
+    expect(note()).toContain('La partie commune avec le pan « Zone 1 » reste vide');
+  });
+  it('le mini-plan refuse la case commune en nommant l’autre pan', () => {
+    const { posees } = cases([0]);
+    const touche = (i: number) => (document.querySelector(`.rp9-layout-cell[data-cell="${i}"]`) as HTMLButtonElement).click();
+    expect(document.querySelector('.rp9-layout-cell[data-cell="2"]')?.getAttribute('aria-label')).toBe('Emplacement commun à un autre pan 3');
+    touche(0);
+    touche(2);
+    expect(posees()).toEqual([0]);
+    expect(note()).toContain('pan « Zone 1 »');
+  });
+  it('glisser un panneau vers la partie commune le pose au plus près en dehors, et le dit', () => {
+    const { sur, posees } = cases([0]);
+    sur('mousedown', 0); sur('mousemove', -8); sur('mouseup', -8);
+    expect(posees()).toEqual([1]);
+    expect(note()).toContain('La partie commune avec le pan « Zone 1 » reste vide');
+  });
+  it('un panneau déjà en double (dossier rouvert) reste, mais peut sortir', () => {
+    const { ctx, sur, posees } = cases([0, 2]);
+    expect(posees()).toEqual([0, 2]);
+    sur('mousedown', -8); sur('mousemove', -4); sur('mouseup', -4);
+    expect(posees()).toEqual([0, 1]);
+    expect(ctx.layoutState!.cells).toHaveLength(4);
+  });
+  it('pans côte à côte : aucune case interdite, aucune phrase', () => {
+    const { posees } = cases([0], rectRing(30, 60, -7.6 - 60 / (111320 * COS)));
+    clic('rp9-layout-fill');
+    expect(posees()).toEqual([0, 1, 2, 3]);
+    expect(note()).not.toContain('commune');
+  });
+
+  const libre = (panels: FreePanel[]) => {
+    document.body.innerHTML = '';
+    const r = buildFreeEditor(40, panels);
+    superposer(r.ctx);
+    return r;
+  };
+  it('placement libre : une copie dans la partie commune est refusée ; au bord de l’autre pan, elle passe', () => {
+    const { editor } = libre([{ cx: 0, cy: 0 }]);
+    expect(editor.dupliquerSelection([0], 8)).toBe(false);
+    expect(editor.freePanels()).toHaveLength(1);
+    expect(note()).toContain('un autre pan occupe déjà cet endroit');
+    expect(editor.dupliquerSelection([0], 4)).toBe(true); // u de 3 à 5 : bord contre bord
+  });
+  it('placement libre : un collage dans la partie commune est refusé en bloc, avec la raison', () => {
+    viderCollage();
+    const src = buildFreeEditor(40, [0, 4].map((u) => ({ cx: -u, cy: 0 })));
+    src.editor.setSelection([0, 1]);
+    src.editor.copierSelection();
+    const { editor, ctx } = libre([]);
+    Object.assign((ctx as unknown as { areas: Record<string, unknown>[] }).areas[0], { vertices: rectRing(76, 76) });
+    expect(editor.collerSelection()).toBe(false);
+    expect(editor.freePanels()).toEqual([]);
+    expect(note()).toContain('un autre pan occupe déjà cet endroit');
+  });
+
+  // Un dossier déjà superposé garde ses panneaux en double à l'ouverture : le geste de sortie les retire, sur le pan le plus récent.
+  const poseDe = (centres: { cx: number; cy: number }[]) => ({ azimuthDeg: 0, tiltDeg: 0, family: 'south', flush: false, kwc: centres.length * 0.5,
+    count: centres.length, origin: [-7.6, 33.5], panels: centres, solarAccess: { values: centres.map(() => 1) } });
+  type Pan = { id: string; geometrieEnregistree?: ReturnType<typeof poseDe>; renderPlan?: { count: number } | null; annualKwhEnregistre?: number; result?: unknown; verrouille?: boolean };
+  const dossier = (occupees: number[], autre: { cx: number; cy: number }[], ouvertEnPremier = false) => {
+    const r = cases(occupees);
+    const areas = (r.ctx as unknown as { areas: Pan[] }).areas;
+    Object.assign(areas[0], { geometrieEnregistree: poseDe(autre), roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 180, label: 'Zone', neededPanels: 0, result: null, renderPlan: null, annualKwhEnregistre: 900 });
+    poserPlansEnregistres(areas as never, 'b');
+    if (ouvertEnPremier) areas.reverse();
+    document.body.insertAdjacentHTML('beforeend', '<div><p id="rp9-status"></p></div>');
+    signalerPansSuperposes(r.ctx);
+    return { ...r, autre: () => (r.ctx as unknown as { areas: Pan[] }).areas.find((a) => a.id === 'a')!, dit: () => document.getElementById('rp9-doublons')?.textContent ?? '' };
+  };
+  const retirer = () => clic('rp9-doublons-retirer');
+  it('dossier rouvert superposé : le nombre de doublons est dit, « Retirer » les ôte du pan le plus récent, Annuler les rend', () => {
+    const { ctx, editor, posees, autre, dit } = dossier([0, 1, 2, 3], [{ cx: -8, cy: 0 }, { cx: -12, cy: 0 }, { cx: -30, cy: 0 }]);
+    expect(dit()).toContain('2 panneaux sont posés là où un autre pan en a déjà');
+    expect(mentionDoublons(ctx)).toBe(' (dont 2 en double)');
+    expect(posees()).toEqual([0, 1, 2, 3]); // rien n'est retiré sans geste
+    retirer();
+    expect(posees()).toEqual([0, 1]);
+    expect(autre().geometrieEnregistree!.panels).toHaveLength(3);
+    expect(mentionDoublons(ctx)).toBe('');
+    expect(dit()).toContain('2 panneaux en double retirés (pan « Zone 2 »)');
+    expect(document.getElementById('rp9-doublons-retirer')!.hidden).toBe(true);
+    editor.undo();
+    expect(posees()).toEqual([0, 1, 2, 3]);
+    signalerPansSuperposes(ctx);
+    expect(dit()).toContain('2 panneaux sont posés');
+    expect(dit()).not.toContain('retirés');
+  });
+  it('le pan le plus récent n’est pas ouvert : sa pose enregistrée est allégée, le pan ouvert ne bouge pas, Annuler rend tout', () => {
+    const { editor, posees, autre } = dossier([0, 2], [{ cx: -8, cy: 0 }, { cx: -30, cy: 0 }], true);
+    retirer();
+    expect(posees()).toEqual([0, 2]);
+    expect(autre().geometrieEnregistree).toMatchObject({ panels: [{ cx: -30, cy: 0 }], count: 1, kwc: 0.5, poseManuelle: true });
+    expect(autre().geometrieEnregistree).not.toHaveProperty('solarAccess');
+    expect(autre()).toMatchObject({ annualKwhEnregistre: 450, renderPlan: { count: 1 } });
+    editor.undo();
+    expect(autre().geometrieEnregistree!.panels).toHaveLength(2);
+    expect(autre()).toMatchObject({ annualKwhEnregistre: 900, renderPlan: { count: 2 } });
+  });
+  it('un pan entièrement en double, ou verrouillé, n’est pas vidé : la raison est dite', () => {
+    const vide = dossier([2, 3], [{ cx: -8, cy: 0 }, { cx: -12, cy: 0 }]);
+    retirer();
+    expect(vide.posees()).toEqual([2, 3]);
+    expect(vide.dit()).toContain('Tous les panneaux du pan « Zone 2 » sont en double : supprimez ce pan ou corrigez son contour.');
+    const ferme = dossier([0, 2], [{ cx: -8, cy: 0 }]);
+    (ferme.ctx as unknown as { areas: Pan[] }).areas[1].verrouille = true;
+    retirer();
+    expect(ferme.posees()).toEqual([0, 2]);
+    expect(ferme.dit()).toContain('Le pan « Zone 2 » est verrouillé');
+  });
+  it('pans superposés, panneaux à des endroits différents : aucun panneau en double, aucun bouton', () => {
+    dossier([0, 2], [{ cx: -30, cy: 0 }]);
+    expect(document.getElementById('rp9-superposition')).not.toBeNull();
+    expect(document.getElementById('rp9-doublons')).toBeNull();
+  });
+});
+
+// P100-02 — après un retrait, le panneau latéral (compte, kWc, plan) et la barre de sélection suivent le dessin.
+describe('P100-02 — « Retirer la sélection » met à jour les comptes affichés', () => {
+  function monter(mode: 'lattice' | 'free') {
+    document.body.innerHTML = '';
+    const { map } = makeMap();
+    const six = [0, -3, -6, -9, -12, -15].map((cx) => ({ cx, cy: 0 }));
+    const plan = makePlan(40);
+    (plan.grid as unknown as { panels: unknown[] }).panels = six.map((p) => ({ ...p }));
+    const ctx = makeFreeCtx(plan, []);
+    Object.assign(ctx, { freeMode: false, freeState: null, layoutOptimalCount: 6 });
+    let barre: { rafraichir: () => void } | undefined;
+    const editor = createLayoutEditor(ctx, { ...makeDeps(map), onSelectionChange: () => barre?.rafraichir() });
+    const hote = document.createElement('div');
+    document.body.appendChild(hote);
+    barre = creerBarreSelection({ hote: () => hote, editeur: editor, setStatus: () => {}, photographier: () => ctx.pushWorkshopHistory?.() });
+    expect(editor.hydrateLayout(six, [-7.6, 33.5], mode)).toBe(true);
+    const lu = (id: string) => document.getElementById(`rp9-layout-${id}`)?.textContent ?? '';
+    const barreVisible = () => (hote.querySelector('#rp9-barre-selection') as HTMLElement).style.display;
+    const clic = (txt: string) => [...hote.querySelectorAll('button')].find((b) => b.textContent === txt)!.click();
+    return { editor, lu, barreVisible, clic };
+  }
+
+  it.each(['lattice', 'free'] as const)('%s : bouton de la barre, puis Annuler et Rétablir', (mode) => {
+    const { editor, lu, barreVisible, clic } = monter(mode);
+    const kwcDeSix = lu('kwc');
+    expect(lu('count')).toBe('6');
+    editor.setSelection([4, 5]);
+    clic('Retirer la sélection');
+    expect(lu('count')).toBe('4');
+    expect(lu('kwc')).not.toBe(kwcDeSix);
+    expect(editor.selection()).toEqual([]);
+    expect(barreVisible()).toBe('none');
+    expect(editor.undo()).toBe(true);
+    expect(lu('count')).toBe('6');
+    expect(lu('kwc')).toBe(kwcDeSix);
+    expect(editor.redo()).toBe(true);
+    expect(lu('count')).toBe('4');
+  });
+
+  it('retrait direct (proposition d’ombrage, un seul panneau) : le compte et le plan suivent', () => {
+    const { editor, lu } = monter('lattice');
+    const libres = Number(lu('free'));
+    expect(editor.removeCells([0])).toBe(1);
+    expect(lu('count')).toBe('5');
+    expect(Number(lu('free'))).toBe(libres + 1);
   });
 });

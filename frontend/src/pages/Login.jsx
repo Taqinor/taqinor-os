@@ -139,8 +139,13 @@ const onBlur = (e) => {
 // R105-11 — on RÉSOUT l'adresse comme le navigateur : `/\\hôte` ou une tabulation
 // glissée entre deux barres mènent aussi ailleurs sans commencer par `//`.
 const safeNextPath = (next) => {
-  if (!next || !next.startsWith('/')) return null
-  const url = new URL(next, window.location.origin)
+  if (!next || !next.startsWith('/') || next.startsWith('//')) return null
+  let url
+  try {
+    url = new URL(next, window.location.origin)
+  } catch {
+    return null // adresse illisible (`/\\`) : la connexion, elle, a réussi
+  }
   if (url.origin !== window.location.origin || url.pathname.startsWith('//')) return null
   return url.pathname + url.search + url.hash
 }
