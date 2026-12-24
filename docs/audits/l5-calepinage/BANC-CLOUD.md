@@ -1730,3 +1730,36 @@ Deux défauts du PRODUIT, présents dans `main`, dans la création rapide d'un p
 - Tests : 5 tests neufs rouges sur la base, `ProduitPicker.test.jsx` 31/31 ; autres appelants (bons de commande fournisseur, `QuickCreateModalHost`, générateur de devis…) 7 fichiers 150/150. Tests existants ADAPTÉS au changement voulu (ils attendent le bouton actif avant de cliquer), aucune assertion affaiblie selon la lane — **à contre-vérifier**.
 - Gardes verts ; aucun conflit avec `main` (`235d6c3b2a`).
 - Non vérifié : navigateur, lecteur d'écran, suite complète.
+
+## `restes-88`, `restes-89`, `preuves-05`, `cloud7b-suite` (têtes neuves) — juge Opus ; base `integration-85` (`be970933dd`, puis `f78e8e23f9`)
+
+Aucune n'entre en l'état. **À savoir pour l'assemblage** : `main` (`235d6c3b2a`) et `integration-85` portent **deux empreintes différentes pour la version 7 du rendu** (`060cbac4…` dans `main`, `e85d3dff…` dans 85) — au prochain apport de `main` dans 85, garder celle de `main`. 85 `f78e8e23f9` est à `VERSION_RENDU` 8.
+
+### `lot69/restes-88` @ `8d6e3533e3` — **NE PEUT PAS ENTRER en l'état — la plus proche** (1 commit, aucun conflit)
+
+- L'affirmation est JUSTE : la flèche du plan de câblage suit les numéros, une pointe par rangée ; 85 dessine 6-5-1-2-3-4 sous la légende « sens de numérotation ». Django 176 verts (182 une fois fusionnée) ; le test neuf des trois rangées échoue bien sur l'ancien code.
+- **Motif** : attentes retournées ou desserrées sans décision citée — `test_calx310_plan_cablage.py` (ordre DXF 6-5-1-2-3-4 → 1 à 6 ; 17 pas exacts → « ≥ 12 »), `test_cal211_plan_pose.py` (nombre de tracés exact → « ≥ », contrôle des croisements réduit à l'ordre saisi). D-ACAL-200 (fondateur) n'est pas touchée.
+- Plans imprimés changés avec `VERSION_RENDU` restée à 7 (déjà dans `main`) ; `garde_rendu.py` ne surveille ni `plan_cablage.py` ni `planche_pan.py`. Levé si elle entre sur la version 8.
+- **Sortie** : remettre des comptes exacts, faire inscrire la décision, entrer sur la version 8.
+
+### `lot69/restes-89` @ `93584ac02c` — **NE PEUT PAS ENTRER en l'état : forme + 5 conflits ; le fond est bon**
+
+- Même sujet que `preuves-08` : une pose Est-Ouest, à l'est ou à 10° ne reçoit plus les kWh ni les MAD d'une conception plein sud. Tests rouges sur l'ancien code (4 + 3 + 6), verts à la tête (Django 21, frontend 402, web 44).
+- `apps/web/src/scripts/roofPro11/optimizer.ts` grossit (2 039 → 2 046 ; 85 : 2 030) ; 5 conflits (`roof-tool-pro11.ts`, `optimizer.ts`, `types.ts`, deux tests). **Sortie** : sortir `rejugerChiffrage` d'`optimizer.ts`, rebaser sur 85.
+- Optionnel : la vue client dit « Production en cours de calcul pour votre toiture » sans vérifier qu'un calcul tourne (`vueClient.helpers.js:264`).
+
+### `lot69/preuves-05-defauts` @ `2478a0a03b` — **NE PEUT PAS ENTRER** (3 motifs, dont un nouveau sur un devis envoyé)
+
+- (ii) NON levé : calcul des chaînes changé sans décision (`core/electrique/chaines.py:616`, `267ccc9fd1`) — 17 panneaux 1 × 14 → 2 × 8 ; 19 → 2 × 9 ; 23 → 2 × 11 ; 29 (36 A / 600 V) 2 × 11 → 4 × 7. (iii) NON levé : `54-etape-resultats.css:257-259` à 28 px / marge 19, maquette 38 px / 16.
+- (i) éclairci : un devis se crée avec des panneaux hors chaîne — **comme sur 85, qui n'a ni refus ni avertissement** ; la branche ajoute un point « à régler » (« N panneaux sur M ne sont raccordés à aucune chaîne… »). C'est un mieux.
+- **NOUVEAU — document d'un devis ENVOYÉ changé** (`192465ca23`, `agregation_electrique.py::non_raccordes_du_jour`) : résultat gardé, production comptée avec 5 panneaux hors chaîne, mais le rapport régénéré en annonce 1. Les tests de la branche le figent (`test_acal_empreinte_simulation.py:752, 768`).
+- **Fichier interdit touché** : `services/simulation.py` (2 150 → 2 151) ; `electrique.py` +1 (4 123), `test_pret_a_envoyer.py` +2 ; `assertEqual(VERSION_RENDU, 7)` desserré en `assertGreaterEqual`.
+- Django 481, vitest 509 : 0 échec.
+
+### `lot69/cloud7b-suite` @ `1fabe5cc89` — **NE PEUT PAS ENTRER** (32 commits hors de 85 ; 10 conflits contre `f78e8e23f9`)
+
+- C1 NON levé (`services/etapes/autoconsommation.py` +24 −2 ; `CLOUD7-TRI.md:107, 297` dit lui-même ACAL2024 contredite par D-ACAL-324). **Nouveau fichier interdit touché : `apps/ventes/domain/geometrie.py` +8 (`batterie_choisie`, `500b510d2b`).**
+- C2 LEVÉ : batterie non livrable → fiche `sans`, atelier 9 120 MAD et 40 % (`sans_batterie`) ; 13 715 MAD seulement si le vendeur a choisi la batterie. D-ACAL-366 reste « à confirmer par le fondateur ».
+- C3 NON levé (`check_frontend_query_params` rc 1, `useLeadDraft.js:207`). C4 NON levé (`ComparerModules.test.jsx`, attendus retournés sans décision).
+- `VERSION_RENDU` 10, clé 10 en double ; grossissent : `test_conception_lead.py` +3, `EtapePanneaux.test.jsx` +2, `ci.yml` +3 ; `services/devis.py` atteindrait 2 000 lignes une fois fusionné.
+- Django 454, vitest 272 + 30 : 0 échec.
