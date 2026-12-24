@@ -1,0 +1,129 @@
+"""« Aucun montant visible sans le droit » — la règle partagée, sans base.
+
+G3 (détecteur unique, deux modes), N° 40 (document du client : jamais la
+mention interne, un mot d'argent sans nombre ne retire rien), N° 11 / G1
+(un texte masqué ne se réécrit sur aucun chemin : sérialiseur, vue, synchro)."""
+from types import SimpleNamespace
+
+from django.test import SimpleTestCase
+
+from core import montants_ecrits as M
+from core import texte_libre as T
+
+
+def _compte(*codes, **champs):
+    return SimpleNamespace(is_authenticated=True, is_superuser=False, role_id=1,
+                           role=SimpleNamespace(permissions=list(codes)), **champs)
+
+
+TECH = _compte('installation_voir', 'intervention_gerer')
+BUREAU = _compte('ventes_voir', 'prix_vente_voir')
+
+
+class DetecteurTests(SimpleTestCase):
+    FUITES = ('solde : 4 500', 'chèque de 12 000', '12 mille DH', '12 k DH',
+              'acompte de 12k', 'virement de 3000', 'règlement en espèces de 500',
+              'prix convenu 4500', 'remise de 500', 'retenue de 900', 'prix 4500',
+              'facture F-2026-0042 de 4 500', 'payé 900 hier', '900DHTTC')
+    LISIBLES = ('Prix du câble à revoir, rangée 3 panneau 12', 'Prix convenu 0661234567',
+                'Prix convenu, tél 06 61 23 45 67', 'prix convenu +212661234567',
+                'remise en état de 4 chevrons', '96 panneaux', '15 % du solde',
+                'remise de 15 %', 'payé en 3 jours', 'facture F-2026-0042')
+
+    def test_fuites_du_verificateur_fermees(self):
+        for texte in self.FUITES:
+            lu = M.sans_montant(texte, '[x]', expression=True)
+            self.assertIn('[x]', lu, texte)
+            self.assertNotRegex(lu.replace('F-2026-0042', ''), r'\d', texte)
+
+    def test_rien_n_est_masque_a_tort(self):
+        for texte in self.LISIBLES:
+            self.assertEqual(M.portees(texte), [], texte)
+
+    def test_multiplicateur_compte_pour_mille(self):
+        self.assertEqual([int(m) for m in M.montants_en_dirhams('12 mille DH, 5 KDH, 900 DH')],
+                         [12000, 5000, 900])
+
+    def test_deux_modes_une_detection(self):
+        texte = 'Goulotte à refixer, retenue de 900 DH\nJoint à refaire'
+        self.assertEqual(M.sans_montant(texte, '[x]', expression=True),
+                         'Goulotte à refixer, retenue de [x]\nJoint à refaire')
+        self.assertEqual(M.sans_montant(texte, '[x]'), '[x]\nJoint à refaire')
+
+
+class LectureEtDocumentTests(SimpleTestCase):
+    RESERVES = ('Carrelage fendu, retenue de 900 DH',
+                'Prix du câble à revoir, rangée 3 panneau 12',
+                'Goulotte à refixer')
+
+    def test_lecture_seule_l_expression_part(self):
+        self.assertEqual(T.sans_montant(self.RESERVES[0], TECH),
+                         f'Carrelage fendu, retenue de {T.MENTION}')
+        self.assertEqual(T.sans_montant(self.RESERVES[0], BUREAU), self.RESERVES[0])
+
+    def test_document_du_client_jamais_la_mention_interne(self):
+        """N° 40 — trois réserves, document demandé par un Technicien."""
+        imprime = [T.pour_document(r, TECH) for r in self.RESERVES]
+        self.assertNotIn(T.MENTION, ' '.join(imprime))
+        self.assertEqual(imprime[0], M.MENTION_ACTE['fr'])
+        self.assertEqual(imprime[1:], list(self.RESERVES[1:]))
+        self.assertEqual([T.pour_document(r, BUREAU) for r in self.RESERVES],
+                         list(self.RESERVES))
+
+    def test_client_du_portail_et_lecture_publique_lisent_tout(self):
+        self.assertFalse(T.masque(_compte(portee='client')))
+        self.assertFalse(T.masque(SimpleNamespace(is_authenticated=False)))
+
+
+class EcritureTests(SimpleTestCase):
+    def test_synchro_hors_ligne_le_champ_masque_est_ignore(self):
+        """N° 11 — pas de refus qui bloquerait la file : le champ part, le
+        reste de l'élément est gardé."""
+        corps = {'ligne': 4, 'quantite_utilisee': '3',
+                 'justification': f'Casse, facturé {T.MENTION}'}
+        garde, ignores = T.sans_reecriture(corps, TECH)
+        self.assertEqual(ignores, ['justification'])
+        self.assertEqual(garde, {'ligne': 4, 'quantite_utilisee': '3'})
+        self.assertEqual(T.sans_reecriture(corps, BUREAU), (corps, []))
+
+    def test_tout_serialiseur_masque_refuse_la_reecriture(self):
+        """G1 — propriété du point de passage : chaque sérialiseur qui masque
+        en lecture passe d'abord par la garde d'écriture du mixin."""
+        from core.conflit_etat import ConflitEtat
+
+        def tous(cls):
+            for fils in cls.__subclasses__():
+                yield fils
+                yield from tous(fils)
+        from importlib import import_module
+        for module in ('apps.installations.serializers', 'apps.sav.serializers',
+                       'apps.installations.serializers_commissioning'):
+            import_module(module)
+        masques = list(tous(T.SansMontantMixin))
+        self.assertGreaterEqual(len(masques), 12)
+        for cls in masques:
+            self.assertIs(cls.to_internal_value, T.SansMontantMixin.to_internal_value, cls)
+            faux = SimpleNamespace(context={'request': SimpleNamespace(user=TECH)})
+            with self.assertRaises(ConflitEtat, msg=cls):
+                cls.to_internal_value(faux, {'description': f'Fendu {T.MENTION}'})
+
+    def test_toute_vue_d_un_serialiseur_masque_porte_la_garde(self):
+        """G1 — les vues à actions propres (qui n'écrivent pas par le
+        sérialiseur) refusent aussi : garde de vue sur chacune."""
+        from django.urls import get_resolver
+        sans_garde, gardees = [], []
+
+        def vues(motifs):
+            for motif in motifs:
+                if hasattr(motif, 'url_patterns'):
+                    yield from vues(motif.url_patterns)
+                else:
+                    yield getattr(motif.callback, 'cls', None)
+        for vue in set(vues(get_resolver().url_patterns)):
+            serialiseur = getattr(vue, 'serializer_class', None)
+            if isinstance(serialiseur, type) and issubclass(serialiseur, T.SansMontantMixin):
+                (gardees if issubclass(vue, T.EcritureSansMentionMixin) else sans_garde).append(vue.__name__)
+        self.assertGreaterEqual(len(gardees), 4)
+        # Le ticket SAV écrit sa description par son sérialiseur, déjà gardé
+        # (test ci-dessus) ; sa vue est un fichier-mur, sans ligne ajoutée.
+        self.assertEqual(sorted(sans_garde), ['TicketViewSet'])

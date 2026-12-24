@@ -1,16 +1,15 @@
-"""P45-01 (rejeu des droits, tour 5) — « aucun montant visible sans le droit ».
+"""« Aucun montant visible sans le droit » — LA règle du texte libre, partagée
+par le chantier, le SAV et les actes (d'où sa place dans ``core``).
 
-Le texte LIBRE d'une réserve (description, résolution, motif de retrait) et sa
-trace (fil du chantier, historique du chantier et de l'intervention) passent
-par UNE fonction, ``sans_montant`` : pour un compte qui ne voit pas les
-montants de vente (``prochaine_action.voit_montants_vente``, la règle du lot),
-toute ligne qui porte un montant écrit est remplacée EN ENTIER par la mention
-neutre — jamais le seul mot « DH », qui laisserait le chiffre.
+LECTURE : pour un compte INTERNE qui ne voit pas les montants de vente, seule
+l'EXPRESSION du montant écrit est remplacée par la mention interne ; le reste
+de la phrase (le défaut à réparer, l'échéance) reste. Le texte enregistré
+n'est jamais modifié : le Directeur et le Responsable le lisent entier.
+DOCUMENT du client : jamais la mention interne (``pour_document``).
+ÉCRITURE : un texte masqué ne se réécrit jamais par-dessus l'original, sur
+AUCUN chemin — sérialiseur masqué, vue, synchro hors ligne.
 
-La DÉTECTION n'est pas recopiée ici : c'est celle des actes
-(``apps.documents.contrats.services.texte_sans_montant``, motif
-``MONTANT_ECRIT``). Le texte enregistré n'est jamais modifié : le Directeur
-et le Responsable le lisent entier."""
+La DÉTECTION n'est pas ici : ``core.montants_ecrits`` (module unique)."""
 MENTION = '[montant réservé au bureau]'
 
 #: Les clés de texte LIBRE masquées dans une réponse sérialisée (réserve,
@@ -20,7 +19,7 @@ CLES = ('description', 'resolution', 'body', 'old_value', 'new_value',
         'notes', 'mes_pv_notes', 'acces_instructions', 'motif_annulation',
         'compte_rendu', 'transcript', 'transcription', 'justification',
         'caption', 'note', 'observations', 'commentaire', 'commentaire_ecart',
-        'resume_resolution')
+        'resume_resolution', 'instructions')
 
 REFUS_REECRITURE = ("Ce texte contient un montant réservé au bureau : "
                     "demandez au bureau de le modifier.")
@@ -35,13 +34,25 @@ def lecteur(user=None):
     return getattr(audit_registry.current_request(), 'user', None)
 
 
+def voit_montants_vente(user):
+    """``ventes_voir`` ET ``prix_vente_voir`` ; un compte hérité sans rôle fin
+    garde l'accès historique (même repli que ``can_view_sale_prices``)."""
+    if user is None or not getattr(user, 'is_authenticated', False):
+        return False
+    if getattr(user, 'is_superuser', False):
+        return True
+    if not getattr(user, 'role_id', None):
+        return True
+    codes = user.role.permissions or []
+    return 'ventes_voir' in codes and 'prix_vente_voir' in codes
+
+
 def masque(user=None):
     """Faut-il masquer pour ce lecteur ? Oui pour un compte INTERNE connecté
     qui ne voit pas les montants de vente. Rien n'est touché hors requête
     (tâche, commande), pour une lecture publique sans compte, ni pour le
     client connecté au portail, qui lit sa propre réserve en entier (décision
     de l'orchestrateur)."""
-    from .prochaine_action import voit_montants_vente
     user = lecteur(user)
     if user is None or not getattr(user, 'is_authenticated', False):
         return False
@@ -54,13 +65,32 @@ def sans_montant(texte, user=None):
     """``texte`` tel que ``user`` (défaut : le lecteur de la requête) le lit."""
     if not texte or not isinstance(texte, str) or not masque(user):
         return texte
-    from apps.documents.contrats.services import texte_sans_montant
-    return texte_sans_montant(texte, mention=MENTION)
+    from .montants_ecrits import sans_montant as _regle
+    return _regle(texte, MENTION, expression=True)
+
+
+def pour_document(texte, user=None, langue='fr'):
+    """``texte`` tel qu'il s'imprime sur un DOCUMENT du client demandé par
+    ``user`` : jamais la mention interne. Un profil sans le droit obtient la
+    version sans montant du document (mode ACTE : la ligne qui porte un vrai
+    montant est remplacée par la mention des actes) ; les autres, le texte
+    entier. Un mot d'argent sans nombre ne retire rien."""
+    if not texte or not isinstance(texte, str) or not masque(user):
+        return texte
+    from . import montants_ecrits as M
+    return M.sans_montant(texte, M.MENTION_ACTE.get(langue) or M.MENTION_ACTE['fr'])
 
 
 class SansMontantMixin:
     """Sérialiseur DRF — masque ``CLES`` (et le motif du ``retrait``) pour le
     lecteur de la requête (celle du contexte, à défaut la requête en cours)."""
+
+    def to_internal_value(self, data):
+        # Propriété du point de passage : qui masque en lecture refuse en
+        # écriture le texte masqué (409, rien n'est écrit), quelle que soit
+        # la vue qui porte ce sérialiseur.
+        refuser_reecriture(data, getattr(self.context.get('request'), 'user', None))
+        return super().to_internal_value(data)
 
     def to_representation(self, instance):
         donnees = super().to_representation(instance)
@@ -94,6 +124,16 @@ def refuser_reecriture(corps, user=None):
     if masque(user) and _porte_la_mention(corps):
         from core.conflit_etat import ConflitEtat
         raise ConflitEtat({'detail': REFUS_REECRITURE, 'code': 'montant_reserve_au_bureau'})
+
+
+def sans_reecriture(corps, user=None):
+    """Synchro HORS LIGNE — pas de 409 qui bloquerait la file : ``(corps sans
+    les champs qui portent la mention, [champs ignorés])``. L'élément est
+    accepté, CES champs gardent leur valeur d'origine ; l'appelant trace."""
+    if not isinstance(corps, dict) or not masque(user):
+        return corps, []
+    ignores = [cle for cle, valeur in corps.items() if _porte_la_mention(valeur)]
+    return {c: v for c, v in corps.items() if c not in ignores}, ignores
 
 
 class EcritureSansMentionMixin:
