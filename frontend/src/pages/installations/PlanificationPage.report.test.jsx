@@ -107,7 +107,9 @@ describe('PlanificationPage — Planning de la semaine : report', () => {
     expect(screen.getByText('Équipe : Équipe Karim. La pose s’affichera sur sa ligne.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Remettre au lun. 5' }))
-    expect(dit).toHaveBeenCalledWith('Pose planifiée le jeudi 24 décembre.')
+    // L'avis du coin de l'écran couvrait la charge (tour 7) : le bandeau de la grille le dit seul.
+    expect(document.querySelector('.pl-placee')).toHaveTextContent('au jeu. 24 décembre.')
+    expect(dit).not.toHaveBeenCalled()
     expect(api.updateIntervention).toHaveBeenCalledWith(302, { equipe_ref: 9 }, { suppressErrorToast: true })
     api.getIntervention.mockResolvedValue({ data: { date_prevue: '2026-12-24', technicien: PROPOSE, technicien_nom: 'Karim', equipe_ref: 9 } })
     await waitFor(() => expect(screen.getByLabelText('Technicien')).toHaveValue(String(PROPOSE)))
@@ -188,7 +190,9 @@ describe('PlanificationPage — Planning de la semaine : report', () => {
     expect(screen.getByText('Pose de 2 jours, déplacée en entier : samedi 26 décembre, lundi 28 décembre.')).toBeInTheDocument()
     expect(api.planifierPose).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
-    await waitFor(() => expect(dit).toHaveBeenCalledWith('Pose planifiée du samedi 26 décembre au lundi 28 décembre.'))
+    await waitFor(() => expect(document.querySelector('.pl-placee')).toHaveTextContent('La pose finit le lundi 28 décembre.'))
+    expect(document.querySelector('.pl-placee')).toHaveTextContent('Villa Bennani : pose déplacée du mer. 23 au sam. 26 décembre.')
+    expect(dit).not.toHaveBeenCalled()
     expect(api.planifierPose).toHaveBeenCalledWith(chantier, { date_pose_prevue: '2026-12-26', date_pose_fin_prevue: '2026-12-28' })
     expect(api.updateIntervention.mock.calls).toEqual([[304, { date_prevue: '2026-12-28' }, { suppressErrorToast: true }]])
   })
@@ -264,6 +268,30 @@ describe('PlanificationPage — Planning de la semaine : report', () => {
     expect(api.updateIntervention.mock.calls[0][1]).not.toHaveProperty('technicien')
   })
 
+  it('tour 7 (forme) · la carte est à sa nouvelle date dès l’écriture, avant que le serveur resserve la semaine', async () => {
+    const d = sansConflit()
+    servir(d)
+    let resservir
+    api.planifierPose.mockResolvedValue({ data: { planning: { intervention_pose: { id: 302 } } } })
+    api.getLienWhatsappChantier.mockResolvedValue({ data: {} })
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Riad Fassi' }))
+    fireEvent.change(await screen.findByLabelText('Date de pose'), { target: { value: '2026-12-26' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Replanifier la pose' })).toBeEnabled())
+    api.getPlanningSemaine.mockReturnValue(new Promise((r) => { resservir = r }))
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    await waitFor(() => expect(carteDe('Riad Fassi').closest('.pl-rang')).toHaveAttribute('data-du', '2026-12-26'))
+    expect(screen.getByText('Mise à jour de la semaine…')).toHaveAttribute('role', 'status')
+    // Rien ne se redate deux fois sur une grille pas encore relue.
+    expect(screen.queryByRole('button', { name: 'Changer la date : Riad Fassi' })).toBeNull()
+    d.equipes[0].jours[4].cartes = d.equipes[0].jours[0].cartes
+    d.equipes[0].jours[0].cartes = []
+    resservir({ data: d })
+    // La relecture fait foi, même quand elle dit autre chose.
+    await waitFor(() => expect(carteDe('Riad Fassi').closest('.pl-rang')).toHaveAttribute('data-du', '2026-12-25'))
+    expect(screen.queryByText('Mise à jour de la semaine…')).toBeNull()
+  })
+
   it('tour 5 (J1) · chantier en retard, pose commencée : le jour restant se reporte, par le bouton ou en le glissant', async () => {
     const dit = vi.spyOn(toast, 'success').mockImplementation(() => {})
     kasbah(['terminee', 'validee', 'a_preparer'])
@@ -274,7 +302,8 @@ describe('PlanificationPage — Planning de la semaine : report', () => {
     fireEvent.change(champ, { target: { value: '2026-12-29' } })
     expect(screen.getByText('Déjà commencé, ne bouge pas : dimanche 20 décembre, lundi 21 décembre. Le jour restant se déplace : mardi 29 décembre.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
-    await waitFor(() => expect(dit).toHaveBeenCalledWith('Pose planifiée le mardi 29 décembre.'))
+    await waitFor(() => expect(document.querySelector('.pl-placee')).toHaveTextContent('au mar. 29 décembre.'))
+    expect(dit).not.toHaveBeenCalled()
     expect(api.planifierPose).toHaveBeenCalledWith(72, { date_pose_prevue: '2026-12-29' })
     expect(api.updateIntervention).not.toHaveBeenCalled()
     // Glissée sur un autre jour : même fenêtre, le jour déposé est proposé.
