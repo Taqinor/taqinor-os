@@ -419,6 +419,26 @@ describe('PanneauPertes — écriture restée sans réponse', () => {
     if (!reussie) expect(champ).toHaveValue(tapee)
   })
 
+  /* Poste mensuel : l'envoi n'a pas de `pct`, le serveur y range la moyenne (`services/pertes.py`). */
+  it.each([['les douze mois écrits', 0, true], ['un mois différent', 1, false]])('poste mensuel, %s', async (_cas, ecart, reussie) => {
+    let servi = null
+    pertes.mockImplementation(async () => ({ data: { ...REPONSE_VIDE, postes: servi ? [servi] : [] } }))
+    enregistrerPertes.mockImplementation(async (id, { postes: [envoye] }) => {
+      expect(envoye).not.toHaveProperty('pct')
+      servi = { ...envoye, pct: 2, mensuel: envoye.mensuel.map((v, i) => (i === 0 ? v + ecart : v)) }
+      throw EXPIRE
+    })
+    rendre()
+    await screen.findByTestId('cal-pertes-poste-salissure')
+    for (let i = 0; i < 12; i += 1) {
+      fireEvent.change(screen.getByTestId(`cal-pertes-salissure-mois-${i}`), { target: { value: '2' } })
+    }
+    fireEvent.change(champSource('salissure'), { target: { value: 'pvgis' } })
+    fireEvent.click(screen.getByTestId('cal-pertes-enregistrer'))
+    expect(await screen.findByText(reussie ? 'Postes de pertes enregistrés.' : /n’est pas confirmé/, {}, { timeout: 4500 }))
+      .toBeInTheDocument()
+  })
+
   it('la relecture montre l’ancien état : l’échec est dit en clair, jamais un refus', async () => {
     pertes.mockResolvedValue({ data: REPONSE_VIDE })
     enregistrerPertes.mockRejectedValue(EXPIRE)

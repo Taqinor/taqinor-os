@@ -211,7 +211,7 @@ function postesEcrits(data, envoyes, lignes) {
     // Référence vide envoyée : le serveur range celle du catalogue (`services/pertes.py::valider_postes`).
     const admises = texteDe(p.reference) ? [texteDe(p.reference)]
       : ['', texteDe(lignes.find((l) => l.poste === p.poste)?.reference)]
-    return Boolean(servi) && admises.includes(texteDe(servi.reference)) && ['pct', 'mensuel', 'source', 'force', 'motif_force']
+    return Boolean(servi) && admises.includes(texteDe(servi.reference)) && [...(p.mensuel ? [] : ['pct']), 'mensuel', 'source', 'force', 'motif_force'] // mensuel : `pct` est la moyenne du serveur
       .every((cle) => memeReglage(valeurDe(servi, cle), valeurDe(p, cle)))
   })
 }
