@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
+import { VignettesServies } from './PhotoServie'
 import { phraseDuTitre } from './phrases'
 
 /* ACHT1201 — « Le fil du chantier » (maquette Fiche). Présentation pure : rend
@@ -224,11 +225,7 @@ export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, on
                   {ligne ? <span style={styles.detail(e.genre)}>{ligne}</span> : null}
                 </div>
                 {Array.isArray(e.vignettes) && e.vignettes.length > 0 ? (
-                  <span className="ch-fil__vignettes" style={styles.vignettes}>
-                    {e.vignettes.slice(0, 4).map((v) => (
-                      <img key={v.id} src={v.url} alt={v.nom || 'Photo du chantier'} loading="lazy" style={styles.vignette} />
-                    ))}
-                  </span>
+                  <VignettesServies vignettes={e.vignettes.slice(0, 4)} style={styles.vignettes} styleImage={styles.vignette} />
                 ) : null}
               </li>
             )
