@@ -94,6 +94,7 @@ import { motifPanVerrouille } from './panVerrouille'; // ACAL520
 import { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, positionDeCopie, obstacleDansLePan, obstaclesSurLeToit, pansDuToit, panQuiContient, rangerDansLeurPan, panDuClic, obstaclesDuPan, motifApresGeste, panQuiRecoit } from './obstacleHorsToit'; // ACAL2143, lot 65, Rejeu 32, D-ACAL-317
 import { brancherCotes, direAideBiais, direSousChamp, peindreAvis, purgerRefus, refusDeRayon } from './obstacleSaisie'; // OBS-VAL
 import { brancherDegagement, monterChampDegagement, peindreChampDegagement, peindreDegagements, phraseDegagement } from './obstacleDegagement'; // OBS-DEGAGEMENT
+import { poserZonesTactiles } from './ficheObstacle'; // D-A
 
 /** CAL72 — provenances proposées (vocabulaire `core.calepinage.types.Provenance`), avec
  *  libellé FR + note « bloque le compte » pour PLAN/DEVINE. */
@@ -386,6 +387,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   const obstacleClearBtn = $<HTMLButtonElement>('rp9-obstacle-clear');
   if (obstacleClearBtn) obstacleClearBtn.textContent = LIBELLE_EFFACER_OBSTACLES_DU_PAN; // lot 69 — l'action ne touche que le pan actif
   const obsEditPanel = $('rp9-obs-edit');
+  if (obsEditPanel) poserZonesTactiles(obsEditPanel.ownerDocument); // D-A
   const obsLengthEl = $<HTMLInputElement>('rp9-obs-length');
   const obsWidthEl = $<HTMLInputElement>('rp9-obs-width');
   const obsDimsEl = $('rp9-obs-dims');

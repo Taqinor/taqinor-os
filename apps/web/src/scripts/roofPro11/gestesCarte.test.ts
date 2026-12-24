@@ -4,6 +4,8 @@ import { geleDefilementPendantGeste, optionsGestesCarte, poserGardeDeuxDoigts, t
 import { reafficherEpingleApresEffacement } from './repriseEpingle'; // ACAL1423
 import { masquerMarqueur } from './epingleClient';
 import { peindreAvis } from './obstacleSaisie'; // D-D
+import { createObstaclesUi } from './obstaclesUi'; // D-A, D-C
+import { type Ctx } from './context';
 
 describe('ACAL952 — gestes de la carte au toucher', () => {
   it('pointeur tactile : gestes coopératifs et libellé français', () => {
@@ -117,5 +119,26 @@ describe('D-D : l’avis d’un obstacle se dit sous ses cotes, pas au bas de la
     const hote = document.getElementById('rp9-obs-edit');
     peindreAvis(hote, o as never, { obstacles: [o, { ...o, id: 'b' }] } as never);
     expect(document.getElementById('cotes')?.nextElementSibling?.textContent).toBe('Cet obstacle en recouvre un autre.');
+  });
+});
+
+/** Le vrai atelier d'obstacles, la carte réduite à ce qu'il lit (`sous` = l'obstacle rendu sous le doigt). */
+function atelierObstacles(corps: string, sous = '') {
+  document.head.innerHTML = '';
+  document.body.innerHTML = `<button id="rp9-obstacle"></button>${corps}`;
+  const ctx = { obstacles: [], exclusionZones: [], areas: [], selectedObsId: null, obstacleMode: false, environment: [], closed: true, vertices: [] } as unknown as Ctx;
+  const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, triggerRepaint: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => (sous ? [{ properties: { id: sous } }] : []) } as never;
+  const dits: string[] = [];
+  const ui = createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: (m) => dits.push(m), redrawTrace: () => {} });
+  return { ctx, ui, dits };
+}
+
+describe('D-A : au doigt, la fiche d’obstacle et le bloc Bâtiment font 44 px', () => {
+  it('l’atelier pose la règle, sous `pointer: coarse` seulement', () => {
+    atelierObstacles('<div id="rp9-obs-edit"></div>');
+    const css = [...document.querySelectorAll('style')].map((e) => e.textContent).join('');
+    expect(css).toMatch(/^@media \(pointer: coarse\) \{/);
+    for (const zone of ['#rp9-obs-edit', '#rp9-shade-batiment', '#rp11-batiment']) expect(css).toContain(zone);
+    expect(css).toContain('min-height: 44px');
   });
 });
