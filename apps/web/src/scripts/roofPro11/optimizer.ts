@@ -108,7 +108,7 @@ import {
   type FiltrageAccesSolaire,
 } from './shadingUi'; // CALX115 — le seuil d'accès solaire lu par le posable
 import { $, celluleEconomies, fmt, fmtKwc, fmtKwcCourt, fmtMad, renommerDt } from './dom';
-import { chiffrageDeLaPose, plansPoses, signatureDePose, peindreTotalProduction, kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, valeursGardees, compteDevis, couvertureServie, consommationServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent, texteProductionServie, celluleProduction, peindreProductionsComparatif, estLaPoseAffichee } from './affichageErp'; import { cePanEstLeSite, peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
+import { rejugerChiffrage, peindreTotalProduction, kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, valeursGardees, compteDevis, couvertureServie, consommationServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent, texteProductionServie, celluleProduction, peindreProductionsComparatif, estLaPoseAffichee } from './affichageErp'; import { cePanEstLeSite, peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
 import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type RenderSceneFn } from './types'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
 import { type Ctx } from './context';
 import { besoinAutoRelu } from './cible'; // ACAL367
@@ -1042,7 +1042,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const locks = buildFlatLocks(); ctx.configAffichee = null;
     let res = resoudreVivant(locks); if (ctx.neededAuto) ctx.neededPanels = res.neededPanels > 0 ? clampNeeded(res.neededPanels) : besoinAutoRelu(ctx.documentRelu, ctx.activeAreaId, monthlyBill());
     if (modeErp() && ctx.neededPanels > 0 && !poseTenue(ctx)) ({ res, plus: plusVivant } = tenirLAnnonce(res, locks, ctx.neededPanels, () => (ctx.neededPanels >= BESOIN_PLAFOND ? res.winner : gagnantAuPlafond()), (w, n) => poseSousSeuil(paveDuGagnant(w).grid, false, n).placed)); // O106-3 — annonce = pose
-    ctx.liveResult = res; if (modeErp()) rejugerChiffrage(false); // lot 64 (ACAL547) — une autre inclinaison/orientation à kWc égal : jamais les chiffres servis d'une autre pose (carte ET Total)
+    ctx.liveResult = res; if (modeErp()) rejugerChiffrage(ctx, etatEco(ctx), false); // lot 64 (ACAL547) — une autre inclinaison/orientation à kWc égal : jamais les chiffres servis d'une autre pose (carte ET Total)
     const hasLocks = !!(locks.orientation || locks.tiltDeg != null || locks.layout || locks.margin || locks.need != null);
     ctx.useRecommended = !hasLocks;
     mapWinnerToSel(res.winner);
@@ -1117,19 +1117,11 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       : raisonSansValeur(chiffrage, derniereCarte?.kwc, 'économie').replace(/^—$/, '')); // ACAL2029 — la phrase des valeurs gardées ; T4-X9-007 (la phrase est sous les cartes) ; ACAL2022 + M5 (la vraie raison, avec les deux tailles) — l'estimation du navigateur n'est plus montrée en ERP
   }
 
-  /** P08-1 — le bloc servi relu pour LA pose à l'écran (toutes les zones), jugée par la fonction de la page hôte ; le Total
-   *  (zones.ts) le relit dans `ctx.opts`. */
-  function rejugerChiffrage(adopter: boolean): void {
-    const e = etatEco(ctx), juger = ctx.opts?.jugerLaPose;
-    e.chiffrage = chiffrageDeLaPose(e, ctx.roofType === 'pitched' ? null : signatureDePose(ctx.liveResult?.winner), adopter, juger && ((c) => juger({ chiffrage: c, plans: plansPoses(ctx) })));
-    if (ctx.opts) ctx.opts.chiffrage = e.chiffrage;
-  }
-
   /** ACAL994 — après « Enregistrer » : le bloc relu remplace le précédent ; la carte et le Total sont repeints à l'instant. */
   function majChiffrage(chiffrage: ChiffrageAtelier | null, panneauxDevis?: number | null) {
     if (panneauxDevis !== undefined) ctx.panneauxDevis = compteDevis(panneauxDevis); // R2-13 — le compte du devis relu avec le contexte
     const e = etatEco(ctx);
-    if (chiffrage) e.dernier = chiffrage; e.horsLigne = valeursGardees(chiffrage, e.dernier, e.horsLigne, derniereCarte?.kwc); e.brut = e.horsLigne ? e.dernier : chiffrage; rejugerChiffrage(chiffrage != null); // lot 64 — un bloc relu est celui de la pose affichée ; ACAL2022 — hors ligne après un servi : dernier calcul, dit ; ACAL2029 — réseau coupé aussi (un bloc relu alors n'est pas un recalcul)
+    if (chiffrage) e.dernier = chiffrage; e.horsLigne = valeursGardees(chiffrage, e.dernier, e.horsLigne, derniereCarte?.kwc); e.brut = e.horsLigne ? e.dernier : chiffrage; rejugerChiffrage(ctx, e, chiffrage != null); // lot 64 — un bloc relu est celui de la pose affichée ; ACAL2022 — hors ligne après un servi : dernier calcul, dit ; ACAL2029 — réseau coupé aussi (un bloc relu alors n'est pas un recalcul)
     const cibles = [['carte', $('rp9-reco-savings')], ['total', ctx.dom.areasTotalSavingsEl]] as const;
     for (const [id, el] of cibles) if (el && e.estimes[id] !== undefined) el.textContent = economieAffichee(ctx, id, e.estimes[id]); // T4-X9-003 — le kWc mémorisé de chaque case (celui que la carte et le Total ont peint)
     etiquetteEconomie();
@@ -1451,7 +1443,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     if (!ctx.closed || ctx.vertices.length < 3 || ctx.roofType !== 'pitched' || refusPanExistant(annoncer) || (!annoncer && poseTenue(ctx))) return; // ACAL574, ACAL1404, ACAL1900
     const locks = buildPitchedLocks(); ctx.configAffichee = null;
     const res = resoudrePente(locks);
-    ctx.pitchedLiveResult = res; if (modeErp()) rejugerChiffrage(false);
+    ctx.pitchedLiveResult = res; if (modeErp()) rejugerChiffrage(ctx, etatEco(ctx), false);
     if (ctx.neededAuto) ctx.neededPanels = res.neededPanels > 0 ? clampNeeded(res.neededPanels) : besoinAutoRelu(ctx.documentRelu, ctx.activeAreaId, monthlyBill());
     const hasLocks = !!(locks.layout || locks.margin || locks.need != null);
     renderPitchedWinner(res, !hasLocks);
