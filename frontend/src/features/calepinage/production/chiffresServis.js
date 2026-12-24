@@ -99,7 +99,7 @@ export function champDeLaConsommation(resultat, leadId = null) {
   return leadId != null && leadId !== ''
     ? { texte: `${pour} la facture mensuelle (ou la consommation en kWh) sur la fiche du lead.`,
       lien: `/crm/leads/${encodeURIComponent(leadId)}?champ=facture_hiver`, libelle: 'Ouvrir la fiche du lead' }
-    : { texte: `${pour} la consommation du site : facture ou kWh par mois sur la fiche du lead, ou « Affiner ma consommation » à l’étape Panneaux.`, lien: null, libelle: null }
+    : { texte: `${pour} la consommation du site : facture ou kWh par mois sur la fiche du lead, ou « Affiner ma consommation » à l’étape Panneaux, en mode Expert.`, lien: null, libelle: null }
 }
 
 /** R104-11 — la batterie que le devis du dossier vend et que la simulation ne compte pas : UNE phrase et son geste, ou `null`.

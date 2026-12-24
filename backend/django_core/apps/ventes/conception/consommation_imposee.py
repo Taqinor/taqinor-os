@@ -20,6 +20,8 @@ entrées, le lead n'est jamais écrit, et la conception le DIT (entrée + suppos
 """
 import math
 
+from core.calepinage.lieux_atelier import lieu_affiner_consommation
+
 CLE = 'consommation'
 SOURCES = ('releve', 'factures', 'facture_reelle', 'saisie')
 KWH_ANNUEL_MAX = 5_000_000.0
@@ -28,8 +30,8 @@ TOLERANCE_KWH = 1.0
 CODE = 'consommation_du_releve'
 CODE_IMPOSEE = 'consommation_imposee'
 MESSAGE_RELEVE = ('Consommation prise du relevé collé au calepinage (%s kWh par mois) : celle de la fiche du '
-                  'lead n\'est pas utilisée. Pour revenir à celle du lead : « Reprendre du lead » dans « Affiner ma '
-                  'consommation » à l\'étape Panneaux du calepinage, en mode Expert.')
+                  'lead n\'est pas utilisée. Pour revenir à celle du lead : « Reprendre du lead » dans '
+                  + lieu_affiner_consommation(' du calepinage') + '.')
 MESSAGE_IMPOSEE = ('Consommation imposée par le devis (%s kWh par mois, %s) : celle de la fiche du lead n\'est pas '
                    'utilisée.')
 MESSAGE_DOUZE_MOIS = ' Les douze mois reçus sont ramenés à leur moyenne mensuelle par le moteur.'
