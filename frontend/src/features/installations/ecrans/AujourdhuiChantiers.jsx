@@ -6,6 +6,7 @@ import savApi from '../../../api/savApi'
 import CoqueChantiers from '../coque/CoqueChantiers'
 import { useCadrePlein } from '../coque/contexteCoque'
 import { AJourModule, ChampRechercheModule, DansEnteteModule } from '../coque/EnteteModule'
+import { todayLocalIso } from '../../../lib/dateLocale'
 import { formatNumber, toNumber } from '../../../lib/format'
 import { normalise } from '../../../lib/apps/appSearch'
 import { lireToutesLesPages } from '../../../utils/fetchAllPages'
@@ -247,11 +248,13 @@ function LigneArgent({ argent, cible }) {
 /* Verdict 2 (2) — conflits du Planning (équipe OU personne prise sur deux chantiers le même
    jour). La synthèse ne les sert pas : ils sont lus à LEUR source, `planning-semaine`, sur les
    deux semaines que couvrent les 7 jours. `null` = pas (encore) lus : l'écran n'affirme rien. */
-const lundiDe = (iso, semaines = 0) => {
+// Jour servi (`AAAA-MM-JJ`) + n jours : un calcul de calendrier, écrit et relu dans le même fuseau.
+const plusJours = (iso, n) => {
   const d = new Date(`${iso}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + 7 * semaines)
-  return d.toISOString().slice(0, 10)
+  d.setUTCDate(d.getUTCDate() + n)
+  return todayLocalIso(d, 'UTC')
 }
+const lundiDe = (iso, semaines = 0) => plusJours(iso, 7 * semaines - ((new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7))
 const enMots = (noms) => (noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}` : noms.join(''))
 
 function conflitsDe(semaine, jour) {
@@ -430,8 +433,6 @@ function Terrain({ terrain, equipes, meteo, voirPlanning }) {
    « Sur le terrain » ne montre pas (posé, ou sans intervention) garde sa ligne « Auj. », sinon il
    ne serait nulle part. Une absence qui se répète est dite une fois, avec son dernier jour ;
    au bord de la fenêtre servie, la fin n'est pas connue : « au moins ». */
-const plusJours = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
-
 function semaineDe(jours, aujourdhui, equipes) {
   const bord = aujourdhui ? plusJours(aujourdhui, 7) : null
   const absences = new Map()
