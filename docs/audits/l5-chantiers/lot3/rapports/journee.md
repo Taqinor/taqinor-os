@@ -285,6 +285,8 @@ Commits : 8410847bed et 480b4a3ead (« Ensuite », « À charger » : à prendre
 - La mesure à 360×800 est faite au navigateur, hors de la suite : jsdom ne calcule pas la mise en page. L'essai de la suite vérifie que le bouton est dans le pied collant et que la forme resserrée s'applique.
 - `demain.installations` ne compte que les interventions dont la personne est le technicien. Celles de son équipe, que l'écran Matériel montre, n'apparaissent pas dans « Ensuite ». À trancher au serveur : `journee_terrain.demain`, filtre `technicien=`.
 
-**Essais** : 7 échouent sur l'ancien code et passent sur le nouveau. `node:test` 4 743 verts, 0 échec ; eslint, propriété, doublons : verts. Suite entière : lancée sur cette version, résultat au commit suivant.
+**Essais** : 7 échouent sur l'ancien code et passent sur le nouveau. `node:test` 4 743 verts, 0 échec ; eslint, propriété, doublons : verts. Suite entière (ca63484c6e) : 15 789 verts sur 15 789, 1 173 fichiers, un passage. Après la fusion suivante de l'intégration : interventions, installations et features/installations 1 643 verts, `node:test` 4 743 verts.
 
 **Non vérifié** : pile réelle, vrai téléphone, e2e.
+
+**`verdicts-6/TelJournee.md` relu après coup** : aucun point de plus pour cet écran. Un détail reste : le résumé « À charger » tient sur une ligne et peut se couper après le premier article (« 12 panneaux mono 550W, 1 on… »), comme la maquette le veut sur une ligne ; la liste entière est derrière « Voir la liste ». T6-J6 est au cadre commun.
