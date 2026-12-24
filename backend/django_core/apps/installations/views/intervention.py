@@ -1657,10 +1657,10 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             permission_classes=[IsResponsableOrAdmin])
     def supprimer_memo(self, request, pk=None):
         """F13 — supprime un mémo vocal (objet audio + enregistrement). Corps :
-        {"memo": <id>}."""
+        {"memo": <id>}. P48-01 : 403 pour qui ne pourrait pas le modifier."""
         from apps.records.storage import delete_attachment
         interv = self.get_object()
-        memo = interv.voice_memos.filter(id=oa.id_ou_none(request.data.get('memo'))).first()
+        memo = intervention_liens.memo_a_supprimer(interv, request)
         if memo is None:
             return Response({'detail': 'Mémo inconnu.'},
                             status=oa.statut_inconnu(request.data.get('memo')))

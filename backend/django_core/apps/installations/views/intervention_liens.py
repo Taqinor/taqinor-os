@@ -191,8 +191,8 @@ class JourChantierMixin:
 
     def list(self, request, *args, **kwargs):
         """ACHT1529 — chaque ligne de la liste porte ``peut_valider``,
-        ``peut_annuler``, ``peut_redater`` (une valeur par compte, aucune
-        requête) : l'écran retire les boutons sans deviner."""
+        ``peut_annuler``, ``peut_redater``, ``peut_partager_rapport`` (une
+        valeur par compte, aucune requête) : l'écran retire les boutons sans deviner."""
         reponse = super().list(request, *args, **kwargs)
         corps = getattr(reponse, 'data', None)
         lignes = corps.get('results') if isinstance(corps, dict) else corps
@@ -234,6 +234,23 @@ def texte_garde(objet, champ, nouveau, request):
     if garde != getattr(objet, champ, None):
         noter_retouche(objet, champ, request.user)   # qui écrit devient l'auteur
     return garde
+
+
+MESSAGE_MEMO_RESERVE = (
+    "Ce mémo contient un montant réservé au bureau : vous ne pouvez ni le "
+    "modifier ni le supprimer. Demandez au bureau de le supprimer.")
+
+
+def memo_a_supprimer(interv, request):
+    """P48-01 — le mémo désigné par le corps (``None`` : inconnu). Qui peut
+    modifier un texte peut le supprimer, et personne d'autre : un mémo réservé
+    pour ce compte (``core.texte_libre.reserve``, la règle de ``modifier-memo``)
+    → 403 en clair, rien n'est touché."""
+    from core import texte_libre
+    memo = interv.voice_memos.filter(id=oa.id_ou_none(request.data.get('memo'))).first()
+    if memo is not None and texte_libre.reserve(memo, 'transcript', request.user):
+        raise PermissionDenied(refus_de_role(MESSAGE_MEMO_RESERVE))
+    return memo
 
 
 def reserve_en_vigueur(interv, pk, geste):

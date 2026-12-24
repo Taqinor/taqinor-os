@@ -12,6 +12,7 @@ import {
   Skeleton, Spinner,
 } from '../../ui'
 import { TICKET_TYPES } from '../../features/sav/ticketStatuses'
+import useDroitMetier from '../../features/sav/useDroitMetier'
 
 // Passe-outre du directeur (03/12/2026) — « Supprimer le ticket », au seul Directeur.
 export { default as SupprimerTicketDirecteur } from './SupprimerTicketDirecteur'
@@ -107,9 +108,12 @@ export function ScannerQrPleinEcran({ onDetected, onClose }) {
   )
 }
 
-/** Export Excel de la liste affichée (`cible` = cible d'import/export). */
+/** Export Excel de la liste affichée (`cible` = cible d'import/export).
+    P47-07 — absent sans `sav_export`, le droit que le serveur exige pour les deux cibles SAV. */
 export function BoutonExportExcel({ cible, ids }) {
   const [busy, setBusy] = useState(false)
+  const peutExporter = useDroitMetier('sav_export')
+  if (!peutExporter) return null
   return (
     <Button variant="outline" size="sm" disabled={busy}
             onClick={() => {

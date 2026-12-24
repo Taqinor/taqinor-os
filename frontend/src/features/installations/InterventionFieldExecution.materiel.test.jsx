@@ -90,7 +90,7 @@ vi.mock('../../lib/monitoring', () => ({
 
 vi.mock('./offline/OfflineSyncIndicator', () => ({ default: () => <div data-testid="bandeau-synchro" /> }))
 
-import { PreparationPanel, PhotosPanel, SurLeToit } from './InterventionFieldExecution'
+import { PreparationPanel, PhotosPanel, SurLeToit, TrajetPanel } from './InterventionFieldExecution'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 
 const INTERVENTION = { id: 11 }
@@ -556,5 +556,29 @@ describe('PhotosPanel — verdict P4 n°1 (G4)', () => {
       expect(await screen.findAllByRole('button', { name: `Voir la photo ${n}` })).toHaveLength(1)
       expect(screen.getAllByRole('button', { name: `Supprimer la photo ${n}` })).toHaveLength(1)
     }
+  })
+})
+
+describe('Infos client — P47-05 : « Aucun ticket » seulement si le serveur a compté zéro', () => {
+  const infos = (ticketsSav) => {
+    api.getInstallation.mockResolvedValue({ data: { tickets_sav: ticketsSav } })
+    return render(<MemoryRouter><TrajetPanel intervention={{ id: 11, installation: 73 }} /></MemoryRouter>)
+  }
+  const servi = (variante) => exempleContrat('installations', 'chantier_pret_a_poser', variante).tickets_sav
+
+  it('ticket hors de portée : la raison servie', async () => {
+    const resume = servi('exemple_technicien_sans_ventes')
+    infos(resume)
+    expect(await screen.findByText(`Tickets SAV : ${resume.motif}.`)).toBeInTheDocument()
+    expect(screen.queryByText('Aucun ticket SAV ouvert.')).toBeNull()
+  })
+
+  it('zéro ticket : « Aucun ticket SAV ouvert. » ; résumé absent : rien n’est affirmé', async () => {
+    const { unmount } = infos(servi('exemple_vide'))
+    expect(await screen.findByText('Aucun ticket SAV ouvert.')).toBeInTheDocument()
+    unmount()
+    infos(undefined)
+    expect(await screen.findByText('Tickets SAV non chargés.')).toBeInTheDocument()
+    expect(screen.queryByText('Aucun ticket SAV ouvert.')).toBeNull()
   })
 })

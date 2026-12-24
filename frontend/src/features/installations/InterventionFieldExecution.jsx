@@ -54,6 +54,7 @@ import {
 } from '../ged/capture'
 import { garantieLabel, garantieColor } from '../sav/equipement'
 import { TICKET_OPEN_STATUSES, TICKET_STATUS_LABELS } from '../sav/ticketStatuses'
+import { phraseTicketsSav } from './fiche/phrases'
 import { brouillonDuMot, etatJournee, finDeJourneeLe } from './terrain/etatJournee'
 import { garderDepuisImage, lireVignette } from './terrain/vignettes'
 import { lireAvecCopie, lirePhotos, lireSecurite } from './terrain/copieTerrain'
@@ -386,6 +387,7 @@ function ClientInfoPanel({ intervention }) {
   const [equipements, setEquipements] = useState([])
   const [tickets, setTickets] = useState([])
   const [dateMes, setDateMes] = useState(null)
+  const [ticketsSav, setTicketsSav] = useState(null) // P47-05 : { nombre, visibles, code, motif }
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -404,7 +406,10 @@ function ClientInfoPanel({ intervention }) {
       const enListe = (rows) => (Array.isArray(rows) ? rows : (rows?.results ?? []))
       if (eq.status === 'fulfilled') setEquipements(enListe(eq.value))
       if (tk.status === 'fulfilled') setTickets(enListe(tk.value))
-      if (inst.status === 'fulfilled') setDateMes(inst.value.data?.date_mise_en_service ?? null)
+      if (inst.status === 'fulfilled') {
+        setDateMes(inst.value.data?.date_mise_en_service ?? null)
+        setTicketsSav(inst.value.data?.tickets_sav ?? null)
+      }
     }).finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
   }, [installationId])
@@ -454,7 +459,9 @@ function ClientInfoPanel({ intervention }) {
             )}
           </span>
         ) : (
-          <span className="text-muted-foreground">Aucun ticket SAV ouvert.</span>
+          <span className="text-muted-foreground">
+            {phraseTicketsSav(ticketsSav, tickets.length, 'Aucun ticket SAV ouvert.') ?? 'Aucun ticket SAV ouvert.'}
+          </span>
         )}
       </div>
       {/* Date de mise en service. */}

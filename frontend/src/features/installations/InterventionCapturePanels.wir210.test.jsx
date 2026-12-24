@@ -58,7 +58,7 @@ const api = vi.hoisted(() => ({
   renseignerFiche: vi.fn(),
   getReserves: vi.fn(),
   ajouterReserve: vi.fn(),
-  getMemos: vi.fn(), modifierMemo: vi.fn(), getToolReturn: vi.fn(), getSerialsAttendus: vi.fn(),
+  getMemos: vi.fn(), modifierMemo: vi.fn(), supprimerMemo: vi.fn(), getToolReturn: vi.fn(), getSerialsAttendus: vi.fn(),
   getSafety: vi.fn(), cocherSafety: vi.fn(), signerSafety: vi.fn(),
 }))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
@@ -552,6 +552,49 @@ describe('Textes libres — rien ne part sans changement, un montant masqué ne 
       fireEvent.blur(c)
       expect(api[envoi]).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('Mémos — corbeille selon le droit servi, jamais sans confirmation (P48-01)', () => {
+  const MEMO = {
+    id: 3, transcript: 'Rail coupé au repère B', transcrit: true, peut_supprimer: true,
+    created_by_nom: 'Yassine Amrani', date_creation: '2026-12-22T09:00:00Z',
+  }
+  const ouvrir = (memos) => {
+    api.getMemos.mockResolvedValue({ data: memos })
+    api.supprimerMemo.mockResolvedValue({ data: null })
+    render(<ConfirmProvider><MemosPanel intervention={INTERVENTION} /></ConfirmProvider>)
+    return userEvent.setup()
+  }
+
+  it('mémo réservé au bureau : aucune corbeille ; les autres gardent la leur', async () => {
+    ouvrir([{ ...MEMO, transcript: 'Retenue de [montant réservé au bureau]', peut_supprimer: false }, { ...MEMO, id: 4 }])
+    expect(await screen.findByRole('button', { name: 'Supprimer le mémo 2' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Supprimer le mémo 1' })).toBeNull()
+  })
+
+  it('la question cite le mémo ; annuler ne supprime rien, confirmer supprime', async () => {
+    const user = ouvrir([MEMO])
+    const corbeille = await screen.findByRole('button', { name: 'Supprimer le mémo 1' })
+    await user.click(corbeille)
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite).toHaveTextContent('« Rail coupé au repère B »')
+    expect(boite).toHaveTextContent('Yassine Amrani')
+    expect(api.supprimerMemo).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(api.supprimerMemo).not.toHaveBeenCalled()
+
+    await user.click(corbeille)
+    await screen.findByRole('alertdialog')
+    await user.click(screen.getByRole('button', { name: 'Supprimer' }))
+    await waitFor(() => expect(api.supprimerMemo).toHaveBeenCalledWith(42, 3, ''))
+  })
+
+  it('mémo sans transcription : la question le dit', async () => {
+    const user = ouvrir([{ ...MEMO, transcript: '' }])
+    await user.click(await screen.findByRole('button', { name: 'Supprimer le mémo 1' }))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('enregistrement sans transcription')
   })
 })
 

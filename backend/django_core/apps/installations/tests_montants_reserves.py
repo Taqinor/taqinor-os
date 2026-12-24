@@ -211,6 +211,46 @@ class AutresLecteursTests(_Socle, TestCase):
         lu = self._lu(self.tech, f'{BASE}/chantiers/{self.inst.id}/reserves/')
         self.assertNotIn(CHIFFRE, lu)
 
+    def _memo(self, texte, auteur):
+        from apps.installations.models import VoiceMemo
+        return VoiceMemo.objects.create(
+            company=self.company, intervention=self.iv, transcript=texte, created_by=auteur)
+
+    def _supprimer_memo(self, user, memo):
+        return _api(user).post(f'{BASE}/interventions/{self.iv.id}/supprimer-memo/',
+                               {'memo': memo.id}, format='json')
+
+    def _peut_supprimer(self, user, memo):
+        r = _api(user).get(f'{BASE}/interventions/{self.iv.id}/memos/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return {m['id']: m['peut_supprimer'] for m in r.data}[memo.id]
+
+    def test_p48_01_memo_du_bureau_ni_modifie_ni_supprime_par_le_technicien(self):
+        memo = self._memo(TEXTE, self.resp)
+        self.assertIs(self._peut_supprimer(self.tech, memo), False)
+        r = self._supprimer_memo(self.tech, memo)
+        self.assertEqual(r.status_code, 403, getattr(r, 'data', r))
+        self.assertEqual(r.data['code'], 'droit_manquant')
+        self.assertIn('réservé au bureau', r.data['detail'])
+        memo.refresh_from_db()   # intact
+        self.assertEqual(memo.transcript, TEXTE)
+
+    def test_p48_01_auteur_ou_bureau_supprime_le_memo_et_la_trace_reste(self):
+        from apps.installations.models import VoiceMemo
+        for user, auteur in ((self.tech, self.tech), (self.resp, self.resp), (self.directeur, self.resp)):
+            memo = self._memo(TEXTE, auteur)
+            self.assertIs(self._peut_supprimer(user, memo), True, user.username)
+            r = self._supprimer_memo(user, memo)
+            self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
+            self.assertFalse(VoiceMemo.objects.filter(pk=memo.pk).exists())
+        fil = self._lu(self.directeur, f'{BASE}/interventions/{self.iv.id}/historique/')
+        self.assertEqual(fil.count('Mémo vocal supprimé'), 3)
+
+    def test_p48_01_un_memo_sans_montant_se_modifie_donc_se_supprime(self):
+        memo = self._memo('Rail coupé au bon repère.', self.resp)
+        self.assertIs(self._peut_supprimer(self.tech, memo), True)
+        self.assertEqual(self._supprimer_memo(self.tech, memo).status_code, 204)
+
     def test_champs_libres_du_chantier(self):
         Installation.objects.filter(pk=self.inst.pk).update(
             notes=TEXTE, acces_instructions=TEXTE)
