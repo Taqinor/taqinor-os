@@ -1076,3 +1076,38 @@ describe('FERMETURE — variante : l’étape Toit n’a aucun geste d’écritu
     expect(enregistrer).not.toHaveBeenCalled() // les écritures réseau sont jugées par ToitureDesign.test.jsx
   })
 })
+
+describe('FERMETURE — dossier fermé : constructeur désactivé, aucune consigne de tracé (R5-4)', () => {
+  const RAISON = 'Devis « Accepté » : utilisez « Réviser » pour en créer une nouvelle version.'
+  const FERME = { modifiable: false, permissions: { peut_modifier: true }, raison_lecture_seule: RAISON,
+    geometrie: { source: 'calepinage', roof_layout: null } }
+  const monter = (recherche = '') => render(
+    <MemoryRouter initialEntries={[`/calepinage/1${recherche}`]}>
+      <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+        enregistrement={{ libelle: 'Enregistrer la conception', onEnregistrer: () => {}, hydratee: false }}
+        ecranProps={{ contexte: FERME, lectureSeule: true, outilsFermes: true }} />
+    </MemoryRouter>)
+
+  it('un contrôle du constructeur inséré APRÈS le montage est désactivé, avec la raison en infobulle', async () => {
+    const { container } = monter()
+    const groupe = container.querySelector('[data-groupe="toit"]')
+    groupe.insertAdjacentHTML('beforeend', '<div id="rp9-formes-toit"><button type="button">Plat</button></div>'
+      + '<form id="rp9-toit-cotes"><input aria-label="Longueur (m)"><button type="submit">Créer le toit</button></form>')
+    const controles = () => [...groupe.querySelectorAll('#rp9-formes-toit button, #rp9-toit-cotes input, #rp9-toit-cotes button')]
+    await waitFor(() => expect(controles().map((c) => c.disabled)).toEqual([true, true, true]))
+    for (const c of controles()) expect(c.title).toContain('Réviser')
+    controles()[2].disabled = false // le script réactive son bouton (`montrerAttente`) : la fermeture reprend la main
+    await waitFor(() => expect(controles()[2].disabled).toBe(true))
+  })
+
+  it('la phrase « À régler — Tracez d’abord le toit » ne se dit pas sur un dossier fermé', async () => {
+    monter('?onglet=fiches')
+    await act(async () => { await Promise.resolve() })
+    expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull()
+  })
+
+  it('la carte d’aide « Localisez le toit » (#rp9-etat-vide) est masquée en lecture seule', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
+    expect(css).toMatch(/\.cal-coque\[data-lecture-seule\] #rp9-etat-vide \{ display: none; \}/)
+  })
+})

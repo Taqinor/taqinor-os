@@ -789,3 +789,15 @@ describe('Lot 69 — étape Électrique en lecture seule', () => {
     expect(await screen.findByTestId('acal284-passer-outre-ratio_dc_ac')).toBeDisabled()
   })
 })
+
+describe('FERMETURE — « Nombre d’onduleurs » et « Enregistrer » disent pourquoi ils sont fermés (R5-4)', () => {
+  it('lecture seule : champ, bouton et sélecteur portent le motif', () => {
+    render(<CarteOnduleur id={1} entree={{ materiel: {}, candidats: { onduleurs: [] } }} configs={{ configurations: [] }}
+      resultat={RESULTAT} lectureSeule motif="Devis accepté." onApplique={() => {}} />)
+    for (const el of [screen.getByTestId('cal-elec-nombre-onduleurs'), screen.getByRole('button', { name: 'Enregistrer' }),
+      screen.getByLabelText('Onduleur')]) {
+      expect(el).toBeDisabled()
+      expect(el).toHaveAttribute('title', 'Devis accepté.')
+    }
+  })
+})

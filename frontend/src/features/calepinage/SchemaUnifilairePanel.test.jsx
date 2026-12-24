@@ -1385,3 +1385,12 @@ it('FERMETURE — « Enregistrer » du schéma dit la raison de l’atelier (dos
   render(<MemoryRouter><SchemaUnifilairePanel calepinageId={12} lectureSeule fermeture={fermeture} /></MemoryRouter>)
   expect(await screen.findByTestId('acal161-enregistrer')).toHaveAttribute('title', motifFermeture(fermeture))
 })
+
+describe('FERMETURE — schéma d’un dossier fermé sans panneau : le constat, sans consigne (R5-4)', () => {
+  it('ni « posez les panneaux » ni bouton', () => {
+    render(<MotifsSchema ferme donnees={{ bloquants: ['Aucun panneau n\'est posé : posez les panneaux à l\'étape Panneaux, le schéma se dessinera ensuite.'], manquantes: [] }}
+      onPoserPanneaux={() => {}} />)
+    expect(screen.getByRole('listitem')).toHaveTextContent(/^Aucun panneau n['’]est posé\.$/)
+    expect(screen.queryByRole('button', { name: /étape Panneaux/ })).toBeNull()
+  })
+})

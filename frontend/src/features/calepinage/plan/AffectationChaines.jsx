@@ -196,8 +196,8 @@ export function BarreRaccordement({
       {/* Relecture 65 — sans panneau posé, la cause est celle-là : rien n'est demandé au serveur, le renvoi mène aux panneaux. */}
       {sansPanneau && (
         <div className="cel-barre-message" role="status">
-          <p>Aucun panneau n’est posé : posez les panneaux à l’étape Panneaux.</p>
-          {typeof onAllerAuxPanneaux === 'function' && (
+          <p>{lectureSeule ? 'Aucun panneau n’est posé.' : 'Aucun panneau n’est posé : posez les panneaux à l’étape Panneaux.'}</p>
+          {!lectureSeule && typeof onAllerAuxPanneaux === 'function' && (
             <button type="button" className="cel-barre-texte" onClick={onAllerAuxPanneaux}>Aller à l’étape Panneaux</button>
           )}
         </div>

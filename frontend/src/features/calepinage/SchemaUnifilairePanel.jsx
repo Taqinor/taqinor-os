@@ -35,7 +35,7 @@ const LISTES = [
 
 /* `onPoserPanneaux` : fourni par l'étape Schéma de l'atelier (qui sait ouvrir l'étape Panneaux) ; la page autonome
    n'en a pas et n'affiche aucun lien. */
-export function MotifsSchema({ donnees, onPoserPanneaux = null }) {
+export function MotifsSchema({ donnees, onPoserPanneaux = null, ferme = false }) {
   const blocs = LISTES
     .map(({ cle, titre }) => {
       const lignes = donnees?.[cle] || []
@@ -59,9 +59,10 @@ export function MotifsSchema({ donnees, onPoserPanneaux = null }) {
         {bloc.titre}
       </div>
       <ul className="list-disc pl-5 text-sm text-muted-foreground">
-        {bloc.lignes.map((ligne) => <li key={ligne}>{ligne}</li>)}
+        {/* FERMETURE (R5-4) — dossier fermé : le constat, sans la consigne du serveur. */}
+        {bloc.lignes.map((ligne) => <li key={ligne}>{ferme && SANS_PANNEAU.test(ligne) ? 'Aucun panneau n’est posé.' : ligne}</li>)}
       </ul>
-      {onPoserPanneaux && bloc.lignes.some((l) => SANS_PANNEAU.test(l)) ? (
+      {!ferme && onPoserPanneaux && bloc.lignes.some((l) => SANS_PANNEAU.test(l)) ? (
         <Button type="button" variant="outline" size="sm" className="self-start" onClick={onPoserPanneaux}>
           Aller à l’étape Panneaux
         </Button>
@@ -749,7 +750,7 @@ export default function SchemaUnifilairePanel({ calepinageId, lectureSeule = fal
             <EditionSchema id={id} donnees={data} onPoste={setPoste} lectureSeule={lectureSeule} fermeture={fermeture} />
           </>
         )
-        : <MotifsSchema donnees={data} />}
+        : <MotifsSchema donnees={data} ferme={lectureSeule} />}
     </Card>
     </>
   )

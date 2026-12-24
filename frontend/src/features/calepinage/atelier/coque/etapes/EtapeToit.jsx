@@ -14,7 +14,7 @@ import {
 import { jourMois } from './panneaux/formats'
 import { useCibleFactures } from './panneaux/lectures'
 import { estAtelierPompage } from '../../contexteAtelier'
-import { fermetureAtelier, raisonLectureSeule } from '../../../conflitEcriture'
+import { motifFermeture, fermetureAtelier, raisonLectureSeule } from '../../../conflitEcriture'
 import ValeurUnite from './panneaux/ValeurUnite'
 
 /* ============================================================================
@@ -50,14 +50,14 @@ const DUREE_BULLE_MS = 8000
 /* ACAL1293 — `lecture` : la cote du TOIT ENTIER (plusieurs pans, réponse n° 8) se LIT, elle ne se saisit pas : un <output>
    nommé par son libellé, pas un champ désactivé (deux contrôles de plus à l'écran, sans nom quand la cote est inconnue). Le
    champ saisissable porte son nom en `aria-label` : la mesure de l'écran (`mesurerPremierEcran`) ne lit pas les <label>. */
-function Champ({ id, libelle, valeur, onChange, onBlur, desactive, lecture = false, erreur = '' }) {
+function Champ({ id, libelle, valeur, onChange, onBlur, desactive, raison, lecture = false, erreur = '' }) {
   return (
     <div className="cal-toit-champ">
       <label htmlFor={id}>{libelle}</label>
       <div className="cal-toit-saisie">
         {lecture ? <output id={id} className="cal-toit-lecture">{valeur || '—'}</output> : (
           <input id={id} type="text" inputMode="decimal" autoComplete="off" value={valeur} aria-label={libelle}
-            onChange={onChange} onBlur={onBlur} disabled={desactive}
+            onChange={onChange} onBlur={onBlur} disabled={desactive} title={raison}
             aria-invalid={erreur ? 'true' : undefined} aria-describedby={erreur ? `${id}-erreur` : undefined} />)}
         {(!lecture || valeur) && <span aria-hidden="true">m</span>}
       </div>
@@ -71,7 +71,7 @@ function Champ({ id, libelle, valeur, onChange, onBlur, desactive, lecture = fal
     la pose dans le vrai contrôle du script, qui la valide. Plusieurs pans (réponses n° 8 puis n° 2, 06/12) : les champs du
     haut sont ceux du TOIT ENTIER (lecture seule, vides faute de cotes connues) et la ligne « Pan sélectionné » porte deux
     champs, nommés « du pan », qui se modifient comme avant : même geste (`appliquerCotes`). */
-function Dimensions({ cotes, relire, pans = null }) {
+function Dimensions({ cotes, relire, raison, pans = null }) {
   const [brouillon, setBrouillon] = useState(null)
   const [tente, setTente] = useState(false) // Y2 — un champ vide ne se dit qu'après avoir demandé à poser la cote
   const toitEntier = cotes.mode === 'pan' && pans > 1
@@ -99,7 +99,7 @@ function Dimensions({ cotes, relire, pans = null }) {
     .filter(([cle]) => !desactive && refusCote(cle, valeurs[cle], tente)).map(([, nom]) => nom)
   const paire = (id, v, suffixe, off, lecture = false) => ['longueur', 'largeur'].map((cle) => (
     <Champ key={cle} id={`${id}-${cle}`} libelle={`${cle === 'longueur' ? 'Longueur' : 'Largeur'}${suffixe}`} valeur={v[cle]}
-      onChange={changer(cle)} onBlur={surSortie} desactive={off} lecture={lecture}
+      onChange={changer(cle)} onBlur={surSortie} desactive={off} raison={raison} lecture={lecture}
       erreur={lecture || off ? '' : refusCote(cle, v[cle], tente)} />))
   return (
     <div className="cal-toit-bloc cal-toit-bloc-dimensions">
@@ -107,7 +107,7 @@ function Dimensions({ cotes, relire, pans = null }) {
         {fautifs.length > 0 && <p className="cal-toit-erreur" role="status">{`À corriger dans Dimensions : ${fautifs.join(' et ')}.`}</p>}
         <form noValidate onSubmit={appliquer} className="cal-toit-dimensions" data-testid="cal-toit-dimensions">
           {paire('cal-toit', toitEntier ? (cotes.toit ?? { longueur: '', largeur: '' }) : valeurs, '', desactive, toitEntier)}
-          {cotes.mode === 'creer' && <button type="submit" className="cal-bouton-contour cal-toit-creer" disabled={cotes.desactive}>Créer le toit</button>}
+          {cotes.mode === 'creer' && <button type="submit" className="cal-bouton-contour cal-toit-creer" disabled={cotes.desactive} title={raison}>Créer le toit</button>}
         </form>
         {/* R5B-N7 (rejeu 26/11) — toit 10 × 8 créé en 2 pans : « Largeur » relisait 4 (la largeur du PAN sélectionné) sans
             le dire. Réponses n° 8 et n° 2 (06/12) : les champs du haut portent le toit entier ; la ligne secondaire porte la
@@ -156,6 +156,7 @@ const estExpert = () => document.querySelector('.cal-coque')?.dataset.expert ===
 
 function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, fermeture, enregistreLe, pente, ferme, doc }) {
   const { recharger } = doc
+  const motif = lectureSeule ? motifFermeture(fermeture) : undefined // FERMETURE (R5-4)
   const [message, setMessage] = useState(null)
   const [inconnue, setInconnue] = useState(false)
   const [envoi, setEnvoi] = useState(false)
@@ -264,11 +265,11 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, fe
       ) : (
         <p className="cal-toit-pente-texte cal-toit-pente-vide">{solSeul
           ? 'Champ au sol : pas de toit à tracer.'
-          : 'Tracez d’abord le contour du toit : sa pente et sa face s’afficheront ici.'}</p>
+          : (lectureSeule ? 'Aucun contour de toit enregistré.' : 'Tracez d’abord le contour du toit : sa pente et sa face s’afficheront ici.')}</p>
       )}
       {aConfirmer && !inconnue && (
         <div className="cal-toit-pente-actions">
-          <BoutonMarine onClick={confirmer} disabled={lectureSeule || envoi} data-testid="cal-toit-pente-confirmer">
+          <BoutonMarine onClick={confirmer} disabled={lectureSeule || envoi} title={motif} data-testid="cal-toit-pente-confirmer">
             Confirmer
           </BoutonMarine>
           <button type="button" className="cal-bouton-contour" data-testid="cal-toit-pente-inconnue"
@@ -299,7 +300,8 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, fe
       {entreeTerrain && (
         <p className="cal-toit-pente-texte" data-testid="cal-toit-entree-terrain">
           Pose au sol, sans toit ?{' '}
-          <button type="button" className="cal-bouton-contour" data-testid="cal-toit-entree-terrain-ouvrir" onClick={ouvrirTerrain}>
+          <button type="button" className="cal-bouton-contour" data-testid="cal-toit-entree-terrain-ouvrir" onClick={ouvrirTerrain}
+            disabled={lectureSeule} title={motif}>
             Dessiner un champ au sol
           </button>
         </p>
@@ -649,7 +651,7 @@ export default function EtapeToit({
       <div className="cal-toit-bloc cal-toit-bloc-forme">
         <SectionEtape titre="Forme" />
       </div>
-      <Dimensions cotes={ajout || outilsFermes ? { ...(ajout ?? etat).cotes, desactive: true } : etat.cotes} relire={relire} pans={etat.pans} />
+      <Dimensions cotes={ajout || outilsFermes ? { ...(ajout ?? etat).cotes, desactive: true } : etat.cotes} relire={relire} raison={raisonFermes} pans={etat.pans} />
     </>
   )
   const motifPied = horsEchelle ? MOTIF_ECHELLE : (etat.sansToit ? MOTIF_SANS_TOIT : null)

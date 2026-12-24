@@ -320,6 +320,23 @@ function VersionCreee({ creee }) {
 const OUTILS_DESSIN = ['#rp9-clear', '#rp9-add-area', '#rp9-parcelle', '#rp9-parcelle-clear', '#rp9-formes-toit', '#rp9-toit-cotes',
   '#rp9-config > *'].join(', ')
 const OUTILS_LECTURE = '[data-mesure-kind], #rp9-mesure-list, #rp9-mesure-note, #rp9-sun-controls'
+/* FERMETURE (R5-4) — chaque contrôle de ces outils est aussi DÉSACTIVÉ, raison en infobulle, y compris ceux que le script
+   insère ou réactive après coup (« Plat », « Longueur (m) », « Créer le toit »). */
+function desactiverControles(racine, raison) {
+  if (!racine) return undefined
+  const touches = new Set()
+  const poser = () => {
+    for (const el of racine.querySelectorAll(`:is(${OUTILS_DESSIN}) :is(button, input, select), :is(${OUTILS_DESSIN}):is(button)`)) {
+      if (el.matches(OUTILS_LECTURE) || el.closest(OUTILS_LECTURE)) continue
+      if (!el.disabled) { el.disabled = true; touches.add(el) }
+      if (el.title !== raison) el.title = raison
+    }
+  }
+  poser()
+  const obs = new MutationObserver(poser)
+  obs.observe(racine, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'title'] })
+  return () => { obs.disconnect(); touches.forEach((el) => { el.disabled = false; el.removeAttribute('title') }) }
+}
 function useOutilsDessinInertes(ferme, raison) {
   const groupe = useRef(null)
   useEffect(() => {
@@ -330,6 +347,7 @@ function useOutilsDessinInertes(ferme, raison) {
     outils.forEach((el) => { el.setAttribute('inert', ''); el.parentElement?.setAttribute('title', raison) })
     return () => outils.forEach((el) => { el.removeAttribute('inert'); el.parentElement?.removeAttribute('title') })
   }, [ferme, raison])
+  useEffect(() => (ferme ? desactiverControles(groupe.current, raison) : undefined), [ferme, raison])
   return groupe
 }
 
@@ -411,7 +429,7 @@ export default function CoqueAtelier({
   // Lot 73 (A) — un brouillon PROPOSÉ (pas encore repris) donnera peut-être un toit au rechargement : garde inerte.
   // Lot 69 (onduleur-sol, relecture) — de même tant que la lecture du brouillon SERVEUR est en cours (`useAtelierBoot`) :
   // il arrive après le premier rendu, la garde l'attend au lieu de refuser puis de perdre l'étape demandée.
-  const gardeArmable = !presentation && !expert && !estAtelierPompage(ecranProps.contexte) && Boolean(calepinageId)
+  const gardeArmable = !outilsFermes && !presentation && !expert && !estAtelierPompage(ecranProps.contexte) && Boolean(calepinageId)
     && estObjet(geometrieServie) && documentServiVide(geometrieServie.roof_layout) && ecranProps.brouillonPropose !== true
     && ecranProps.brouillonEnLecture !== true
   // Tant que l'outil n'a pas hydraté (`hydratee === false`) rien n'a pu y être tracé : le refus tombe sans attendre l'outil

@@ -287,6 +287,10 @@ export function brancherRepliImagerie<S>(
 ): void {
   let bascule = false;
   const refusees = new Set<string>();
+  // FERMETURE (R5-4) — atelier en lecture seule (`data-lecture-seule` sur la coque) : un constat, sans invitation à tracer.
+  const direImagerie = (): void => setStatus(typeof document !== 'undefined' && document.querySelector?.('.cal-coque[data-lecture-seule]')
+    ? STATUT_IMAGERIE_INDISPONIBLE.replace(/ : tracez.*$/, '.')
+    : STATUT_IMAGERIE_INDISPONIBLE);
   let suivi = false;
   const suivreTheme = (): void => {
     if (suivi) return;
@@ -315,16 +319,16 @@ export function brancherRepliImagerie<S>(
         const dessous = calques.find((c) => c.source !== err.sourceId)?.id;
         map.addLayer?.({ id: 'fond-sans-imagerie', type: 'background', paint: { 'background-color': themeSombreActif() ? FOND_SANS_IMAGERIE_SOMBRE : FOND_SANS_IMAGERIE_CLAIR } }, dessous);
       }
-      setStatus(STATUT_IMAGERIE_INDISPONIBLE);
+      direImagerie();
       suivreTheme();
       return;
     }
     console.warn('[roof-tool-pro6] erreur carte (non bloquante) :', err?.error?.message ?? e);
     if (bascule || err?.sourceId || map.isStyleLoaded()) return;
     bascule = true;
-    setStatus(STATUT_IMAGERIE_INDISPONIBLE);
+    direImagerie();
     map.setStyle(styleSansImagerie(maptilerKey, themeSombreActif()) as S);
-    map.once('load', () => setStatus(STATUT_IMAGERIE_INDISPONIBLE));
+    map.once('load', () => direImagerie());
     suivreTheme();
   });
 }

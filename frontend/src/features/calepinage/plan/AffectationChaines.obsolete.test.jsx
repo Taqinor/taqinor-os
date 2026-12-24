@@ -21,7 +21,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 }))
 
 import calepinageApi from '../../../api/calepinageApi'
-import AffectationChaines from './AffectationChaines'
+import AffectationChaines, { BarreRaccordement } from './AffectationChaines'
 
 const perime = () => reponseContrat('calepinage', 'calepinage_resultat', 'exemple_perime')
 const [OBSOLETE] = perime().data.electrique.affectation_obsolete
@@ -173,5 +173,13 @@ describe('AffectationChaines — numéros hors du matériel (lot 50, rejeu 18)',
     expect(await screen.findByTestId('cal234-erreur-onduleur')).toHaveTextContent(onduleur)
     expect(screen.getByTestId('cal234-erreur-mppt')).toHaveTextContent(mppt)
     expect(screen.queryByText('Affectation manuelle enregistrée.')).toBeNull()
+  })
+})
+
+describe('FERMETURE — sans panneau sur un dossier fermé : un constat, aucune invitation (R5-4)', () => {
+  it('ni « posez les panneaux » ni bouton vers l’étape Panneaux', () => {
+    render(<BarreRaccordement calepinageId={1} sansPanneau lectureSeule onAllerAuxPanneaux={() => {}} onRaccorde={() => {}} onModifier={() => {}} />)
+    expect(screen.getByRole('status')).toHaveTextContent(/^Aucun panneau n’est posé\.$/)
+    expect(screen.queryByRole('button', { name: 'Aller à l’étape Panneaux' })).toBeNull()
   })
 })
