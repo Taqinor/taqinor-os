@@ -1368,6 +1368,18 @@ describe('suite pro-11 — E110-11 : un toit effacé ne rend jamais son ancienne
     expect(txt('rp9-layout-count')).toBe(neuf);
   }, 120000);
 
+  it('W3c — « Effacer » vide les textes de la recommandation avec le toit', async () => {
+    const ids = ['rp9-reco-title', 'rp9-need-note', 'rp9-reco-kwc', 'rp9-reco-panels', 'rp9-reco-why'];
+    await bootSuite(undefined, { avantBoot: () => {} });
+    const vierges = ids.map(txt);
+    setBill('3000'); traceRoof(fakeMaps[0]); await flush();
+    expect(ids.map(txt).slice(0, 2)).not.toEqual(vierges.slice(0, 2));
+    effacer(); await flush();
+    expect(ids.map(txt)).toEqual(vierges);
+    traceRoof(fakeMaps[0]); await flush();
+    expect(txt('rp9-reco-title')).not.toBe(vierges[0]);
+  }, 120000);
+
   it('« Rétablir » après « Effacer » et un nouveau tracé ne ramène jamais le toit effacé', async () => {
     const api = await atelierLibre();
     clic('rp9-layout-mode-free'); clic('rp9-layout-minus'); clic('rp9-layout-minus'); geste('annuler'); await flush();

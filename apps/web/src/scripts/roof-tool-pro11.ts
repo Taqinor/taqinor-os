@@ -213,7 +213,7 @@ import { appliquerHypotheses, etatHypotheses, sourcePenteClic, type EtatHypothes
 import { monterAidePente } from './roofPro11/penteAide'; // ACAL416
 import { type TableOmbrage } from './roofPro11/tableOmbrage'; // ACAL459
 import { type FacteurVueCiel } from './roofPro11/vueCiel'; // ACAL460
-import { consigneTrace, creerEtatVide, pointeurTactile, statutCalculPret } from './roofPro11/etatVide'; // ACAL420
+import { consigneTrace, creerEtatVide, memoriserCarteVierge, pointeurTactile, statutCalculPret } from './roofPro11/etatVide'; // ACAL420
 import { creerBandeauAnnuler, demanderEffacer, fermerAuProchainGeste } from './roofPro11/bandeauAnnuler'; // ACAL413
 import { CLE_COTES_TOIT, avecCotesToit, monterToitParCotes } from './roofPro11/toitParCotes'; // ACAL422 · ACAL1706
 import { optionsGestesCarte, geleDefilementPendantGeste, poserGardeDeuxDoigts } from './roofPro11/gestesCarte'; // ACAL952, P101-00
@@ -313,7 +313,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   const needInputEl = $<HTMLInputElement>('rp9-need-input');
   const needMinusEl = $<HTMLButtonElement>('rp9-need-minus');
   const needPlusEl = $<HTMLButtonElement>('rp9-need-plus');
-  const needNoteEl = $('rp9-need-note');
+  const needNoteEl = $('rp9-need-note'), viderCarte = memoriserCarteVierge(); // W3c
   // V2 : contrôle d'inclinaison (curseur 5–35° + bouton « reco »).
   const tiltRangeEl = $<HTMLInputElement>('rp9-tilt-range');
   const tiltValueEl = $('rp9-tilt-value');
@@ -2593,7 +2593,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (layoutPanelEl) layoutPanelEl.hidden = true;
     if (layoutWindowEl) layoutWindowEl.hidden = true;
     if (layoutNoteEl) layoutNoteEl.textContent = '';
-    syncChips();
+    syncChips(); viderCarte(); // W3c
     appliquerVue(map, 'dessus', facingAzimuthDeg, !!opts.reducedMotion); // ACAL435 — même cible (0, 0) et même 600 ms
     updateCompass();
     setStatus(consigneTrace('efface', pointeurTactile(window)));
