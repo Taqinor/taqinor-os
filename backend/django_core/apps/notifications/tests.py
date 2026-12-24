@@ -791,6 +791,34 @@ class SweepTaskTests(TestCase):
         self.assertIsNotNone(n)
         self.assertIn('5 jours', n.body)
 
+    def test_sweep_chantier_due_suit_la_date_de_pose(self):
+        """Échouerait sans la correction : le rappel disait la colonne
+        ``date_pose_prevue`` (5 jours) et partait aussi pour la date seulement
+        estampillée (count 2)."""
+        from datetime import date, timedelta
+        from apps.crm.models import Client
+        from apps.installations.models import Installation, Intervention
+        from .sweeps import _sweep_chantier_due
+
+        client = Client.objects.create(company=self.company, nom='ClientIV')
+        colonne = date.today() + timedelta(days=5)
+        chantier = Installation.objects.create(
+            company=self.company, client=client, reference='CH-SW-IV',
+            statut=Installation.Statut.SIGNE, date_pose_prevue=colonne)
+        Intervention.objects.create(
+            company=self.company, installation=chantier,
+            type_intervention='pose', date_prevue=date.today() + timedelta(days=3))
+        Installation.objects.create(
+            company=self.company, client=client, reference='CH-SW-EST',
+            statut=Installation.Statut.SIGNE, date_pose_prevue=colonne,
+            custom_data={'date_pose_estampillee': str(colonne)})
+
+        self.assertEqual(_sweep_chantier_due(self.company), 1)
+        n = Notification.objects.get(
+            recipient=self.manager, event_type=EventType.CHANTIER_DUE)
+        self.assertIn('3 jours', n.body)
+        self.assertIn('CH-SW-IV', n.body)
+
     def test_sweep_scoped_per_company(self):
         """Les notifications d'une sweep ne sortent pas vers une autre société."""
         from datetime import date, timedelta

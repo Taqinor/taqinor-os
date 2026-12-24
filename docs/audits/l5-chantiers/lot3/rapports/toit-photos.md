@@ -194,3 +194,25 @@ Aucun de ces fichiers n'est encore cité dans `PLAN_AUDIT_CHANTIERS.md`, que cet
   - Nouveau fichier car : `frontend/src/features/installations/terrain/FinDeJournee.tour3.test.jsx`
   - Nouveau fichier car : `frontend/src/features/installations/terrain/etatJournee.test.js`
   - Nouveau fichier car : `frontend/src/pages/interventions/FinDeJourneePage.tour3.test.jsx`
+
+## Suite : verdict du tour 4 (`verdicts-4/TelToit.md` ; `TelFin.md` pas encore publié)
+
+| Point | Sort | Ce qui change |
+|---|---|---|
+| T4-TOIT-1 | corrigé | La signature des consignes compte comme un envoi en cours et le bouton dit « Envoi… ». Même règle pour les autres gestes directs des panneaux : suppressions, transcription, réserve levée, retour d'outils, fiche, consommation, « Tout est chargé » |
+| T4-TOIT-2 | corrigé | La case se coche au toucher, les autres restent utilisables ; un refus la remet comme avant et le dit. La signature attend la fin des envois |
+| T4-TOIT-3 | corrigé | Supprimer un numéro fait relire le compte de l'écran |
+| T4-TOIT-4 | corrigé | La ligne demande « Supprimer ce relevé ? » (« Garder » / « Supprimer ») |
+| T4-TOIT-5 | corrigé | Consignes en erreur du serveur : bouton photo fermé, « Photo possible une fois les consignes lues. », et « Réessayer » le rouvre. Sans réseau ni copie il reste ouvert : rien ne le débloquerait sur le toit |
+| T4-TOIT-6 et chevron du tour 3 | corrigé | Le chevron suit le mot « Check-list », dans la colonne |
+| G8 | corrigé | « Arrivée » s'ouvre sur place en feuille basse ; « Tout le détail de l'intervention » y reste, les douze parties aussi. Les heures restent corrigeables, « déjà noté » |
+| G6 | en partie | La fenêtre de validation redit l'écart (« Panneau, 96 sur 216 ») avant la sortie de stock. La quantité proposée reste celle du serveur : ne plus pré-remplir au prévu est une décision côté serveur |
+| T4-FIN-1 | corrigé | Sans réponse du serveur, le mot rejoint la file et part seul. Il est dit « Gardé sur le téléphone, envoyé au retour du réseau. » jusqu'à sa sortie de la file ; « Ma journée » le compte. Avant de le renvoyer, la file relit le journal : une réponse perdue ne crée pas de doublon. Un refus au renvoi est dit avec sa raison, et le mot reste |
+| T4-FIN-2 | corrigé | Fin de journée et mot ne déclenchent plus « Connexion perdue… » ; le pied dit « Journée terminée à HH:MM. Gardé sur le téléphone, envoyé au retour du réseau. » |
+| T4-FIN-3 à 7 | **non traités** | leur texte est dans `TelFin.md`, absent de `origin/dev-l5-chantiers-lot3` au moment d'écrire |
+
+**Reste** : le message « Connexion perdue » peut encore sortir sur « Sur le toit » pour une coche, un numéro ou une photo mis en file (signalé « à vérifier » par le relecteur) ; les appels concernés d'`installationsApi.js` ne sont pas modifiables ici (ajout seul). Un mot envoyé un autre jour que celui de la saisie porte la date de l'envoi dans l'historique.
+
+**Touché hors de mes fichiers** : `offline/fieldOutbox.js`, `offline/useFieldOutbox.js`, `installationsApi.js` (ajouts en fin de fichier).
+
+**Vérification** : tests de rendu et de file, rendu local 390 × 844 (844 px, « Sur le toit » et « Fin de journée » inchangés hors chevron). La feuille « Arrivée », la confirmation de suppression et le pied hors ligne sont testés mais **pas vus à l'écran**. Rien rejoué sur la pile réelle.

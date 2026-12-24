@@ -9,7 +9,7 @@ import {
 } from './moduleGating'
 import { moduleConfigs } from './moduleRoutes'
 import { registrePermissions } from '../test/fixtures/contractSamples'
-import { LECTURE_RECEPTION } from '../features/installations/gardesLecture'
+import { LECTURE_RECEPTION, ROLES_PERIMETRE_VENTES } from '../features/installations/gardesLecture'
 
 describe('ODX6 — moduleGating (gating par module actif/désactivé)', () => {
   it('selectModulesDesactives : repli [] si absent', () => {
@@ -162,6 +162,11 @@ describe('écrans Chantiers — garde de route = droit du serveur, par rôle et 
     // L'entrée de menu, quand il y en a une, répond comme sa route.
     const entree = config.nav.items.find((it) => it.to === chemin)
     if (entree) expect(ouvre(entree, nom), 'menu').toBe(attendu)
+  })
+
+  it('les rôles ouverts par leur nom sont exactement ceux du périmètre `ventes` au registre', () => {
+    const { SYSTEM_ROLE_PERIMETRES: perimetres } = registre.dicts
+    expect([...ROLES_PERIMETRE_VENTES].sort()).toEqual(Object.keys(perimetres).filter((r) => perimetres[r] === 'ventes').sort())
   })
 
   it('le nom du rôle n’ouvre rien à lui seul ailleurs ; compte hérité : réception inchangée', () => {
