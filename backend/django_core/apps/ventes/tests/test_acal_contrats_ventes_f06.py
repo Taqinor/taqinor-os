@@ -11,6 +11,7 @@ La moitié servie de ``source_entree`` (conception électrique) est livrée par
 ACAL165 : la clé vit désormais DANS ``exemple`` (comparé à la sortie réelle par
 ``test_pv41_conception_electrique``) ; ce test en garde les valeurs admises.
 """
+import ast
 import json
 from decimal import Decimal
 from pathlib import Path
@@ -164,3 +165,28 @@ class ExempleEtudeHoraireEcretage(SimpleTestCase):
                 self.assertIn('17,6 A', phrase)
                 self.assertIn('13,5 A', phrase)
                 self.assertNotIn('répartir', phrase)
+
+
+class TextesConsommationDuReleveTests(SimpleTestCase):
+    """TEXTES — aucune « étape Consommation » n'existe au calepinage : le relevé CSV s'importe et se
+    remplace dans « Affiner ma consommation », à l'étape Panneaux."""
+
+    def test_le_message_du_releve_nomme_le_vrai_endroit(self):
+        from apps.ventes.conception.consommation_imposee import MESSAGE_RELEVE
+        self.assertIn('« Reprendre du lead »', MESSAGE_RELEVE)
+        self.assertIn('« Affiner ma consommation » à l\'étape Panneaux', MESSAGE_RELEVE)
+
+    def test_aucun_texte_servi_ne_cite_une_etape_consommation(self):
+        apps_dir = SAMPLES.parents[1]
+        fautifs = []
+        for chemin in sorted(apps_dir.rglob('*.py')):
+            if {'tests', 'migrations'} & set(chemin.parts) or chemin.name.startswith('test'):
+                continue
+            for noeud in ast.walk(ast.parse(chemin.read_text(encoding='utf-8'))):
+                if isinstance(noeud, ast.Constant) and isinstance(noeud.value, str) \
+                        and 'étape Consommation' in noeud.value:
+                    fautifs.append(str(chemin.relative_to(apps_dir)))
+        for chemin in sorted(apps_dir.glob('*/contract_samples/*.json')):
+            if 'étape Consommation' in chemin.read_text(encoding='utf-8'):
+                fautifs.append(str(chemin.relative_to(apps_dir)))
+        self.assertEqual(fautifs, [])

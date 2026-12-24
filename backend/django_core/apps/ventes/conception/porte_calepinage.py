@@ -406,7 +406,7 @@ def productible_du_plan_par_defaut(company, lead, kwc, produits):
             'complete': True, 'pertes_et_ombrage_inclus': True}, suppositions, ''
 
 
-#: Reste d'ACAL2020 — l'origine du RELEVÉ collé à l'étape Consommation (``consumption.source``
+#: Reste d'ACAL2020 — l'origine du RELEVÉ collé à l'étape Panneaux (``consumption.source``
 #: du document, écrite par ``calepinage/services/consommation.py::proposer_consommation``).
 ORIGINE_RELEVE = 'csv'
 
