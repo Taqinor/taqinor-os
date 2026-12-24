@@ -12,7 +12,10 @@ import { Button, Input, toast } from '../../ui'
 
    Les deux pages publiques ne montrent aucune donnée interne : ni coût
    d'achat, ni marge, ni chatter (garanti côté serveur par les payloads
-   `intervention_public_payload` / `intervention_rapport_public_payload`). */
+   `intervention_public_payload` / `intervention_rapport_public_payload`).
+
+   P47-07 — le lien du compte-rendu est un geste du bureau : le bloc entier ne
+   s'affiche que si le serveur sert `peut_partager_rapport` vrai. */
 
 function LienPublic({
   titre, aide, icone, libelleBouton, charger, couper, testId,
@@ -109,16 +112,18 @@ export default function InterventionLiensPublicsPanel({ intervention }) {
         libelleBouton="Générer le lien de suivi"
         charger={() => installationsApi.getLienClientIntervention(id)}
       />
-      <LienPublic
-        testId="lien-rapport-intervention"
-        titre="Partager le compte-rendu signé"
-        aide="Lien public du compte-rendu (photos, matériel posé, réserves,
-              signature) avec son PDF. Jeton distinct du suivi."
-        icone={<FileText className="size-4 text-muted-foreground" aria-hidden="true" />}
-        libelleBouton="Générer le lien du compte-rendu"
-        charger={() => installationsApi.getLienRapportIntervention(id)}
-        couper={() => installationsApi.couperLienRapportIntervention(id)}
-      />
+      {intervention.peut_partager_rapport === true && (
+        <LienPublic
+          testId="lien-rapport-intervention"
+          titre="Partager le compte-rendu signé"
+          aide="Lien public du compte-rendu (photos, matériel posé, réserves,
+                signature) avec son PDF. Jeton distinct du suivi."
+          icone={<FileText className="size-4 text-muted-foreground" aria-hidden="true" />}
+          libelleBouton="Générer le lien du compte-rendu"
+          charger={() => installationsApi.getLienRapportIntervention(id)}
+          couper={() => installationsApi.couperLienRapportIntervention(id)}
+        />
+      )}
     </div>
   )
 }

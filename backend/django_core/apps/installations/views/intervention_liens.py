@@ -191,8 +191,8 @@ class JourChantierMixin:
 
     def list(self, request, *args, **kwargs):
         """ACHT1529 — chaque ligne de la liste porte ``peut_valider``,
-        ``peut_annuler``, ``peut_redater`` (une valeur par compte, aucune
-        requête) : l'écran retire les boutons sans deviner."""
+        ``peut_annuler``, ``peut_redater``, ``peut_partager_rapport`` (une
+        valeur par compte, aucune requête) : l'écran retire les boutons sans deviner."""
         reponse = super().list(request, *args, **kwargs)
         corps = getattr(reponse, 'data', None)
         lignes = corps.get('results') if isinstance(corps, dict) else corps
