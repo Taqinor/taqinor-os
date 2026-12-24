@@ -137,6 +137,12 @@ def _raison_du_prix(ligne):
     return RAISON_PRIX_DIFFERENT
 
 
+def _au_catalogue(ligne):
+    """Le produit de la ligne peut-il encore être composé : ni archivé, ni sans prix de vente."""
+    produit = getattr(ligne, 'produit', None)
+    return bool(getattr(produit, 'prix_vente', None)) and not getattr(produit, 'is_archived', False)
+
+
 def _raison_de_garder(ligne):
     return (RAISON_QUANTITE_TAPEE if getattr(ligne, 'quantite_manuelle', False)
             else _raison_du_prix(ligne))
@@ -329,10 +335,12 @@ class _Atelier:
                 self._retirer(ligne)
         return ecart == 0
 
-    def porter(self, famille, cibles, forcer=False):
+    def porter(self, famille, cibles, forcer=False, parmi=None):
         """Porte chaque option à ``cibles[option]`` : la ligne commune pour qui n'a pas la
-        sienne, puis les lignes propres. ``False`` si une quantité verrouillée l'interdit."""
-        groupes = {v: self.famille(famille, v) for v in self.options}
+        sienne, puis les lignes propres. ``False`` si une quantité verrouillée l'interdit.
+        ``parmi(ligne)`` : les seules lignes de la famille que ce compte concerne."""
+        groupes = {v: list(filter(parmi, self.famille(famille, v))) if parmi else self.famille(famille, v)
+                   for v in self.options}
         if not self.deux:
             v = self.options[0]
             return self._ajuster(groupes[v], cibles[v], forcer)
@@ -371,6 +379,10 @@ class _Atelier:
                     _Cible(kit).lignes('onduleur') if kit else [] for kit in (
                         _composition(self.contexte, n, True, None) for n in (int(self.avant[v]), self.nb)))
             if not actuels or not voulus or _signature(actuels) == _signature(voulus):
+                continue
+            if not self.compte_change and not all(_au_catalogue(li) for li in actuels):
+                # Même compte : un onduleur sorti du catalogue reste celui que le devis vend.
+                self.onduleur_garde.add(v)
                 continue
             raison = next(filter(None, map(_raison_de_garder, actuels)), '')
             if raison:
@@ -435,13 +447,40 @@ class _Atelier:
                 self.plan.substitutions[role] = ligne.designation
 
     def quantites_au_compte(self):
+        from apps.ventes.domain.catalogue import _est_au_metre
         for famille in CLASSES_AU_COMPTE:
             if not self.famille(famille):
                 continue
             if self.standard(famille):
                 self.remplacer(self.famille(famille), self._voulues(famille))
             elif self.compte_change:
-                self.porter(famille, {v: _somme(self.cible[v].lignes(famille)) for v in self.options})
+                # Un métrage ne se pose que sur un câble vendu au mètre, jamais sur un rouleau.
+                self.porter(famille, {v: _somme(self.cible[v].lignes(famille)) or self._regle(famille, v)
+                                      for v in self.options},
+                            parmi=(lambda li: _est_au_metre(li.designation or ''))
+                            if famille.startswith('cable') else None)
+
+    def kwc_et_paliers(self):
+        from apps.ventes.domain.catalogue import _arrondi_js
+        kwc = round(self.nb * float(self.contexte.panel_watt) / 1000.0, 3)
+        return kwc, max(1, _arrondi_js(kwc / 5))
+
+    def _regle(self, famille, option):
+        """La quantité au nouveau compte quand le catalogue ne pose plus la famille (produit archivé
+        ou sans prix) : la règle que la composition applique. La ligne du devis, elle, reste."""
+        from apps.ventes.domain.cable_dc import _metre, _suit_les_paires, pose_du_cable
+        from apps.ventes.domain.catalogue import metre_cable_dc, metre_cable_terre
+        from apps.ventes.domain.composition import quantites_derivees_du_compte
+        derivees = quantites_derivees_du_compte(self.nb)
+        if famille in derivees:
+            return derivees[famille]
+        kwc, paliers = self.kwc_et_paliers()
+        if famille == 'cable_terre':
+            return metre_cable_terre(paliers)
+        if not _suit_les_paires(self.devis):
+            return metre_cable_dc(paliers)
+        return _metre([li for li in self.vue(option) if li.produit is not None], self.nb, kwc,
+                      (pose_du_cable(self.devis) or {}).get('longueur_dc_m'))
 
     def reste_du_kit(self):
         """Forfaits et accessoires : la composition de la taille là où le devis la suivait,
@@ -552,11 +591,10 @@ class _AtelierVillas(_Atelier):
     def quantites_au_compte(self):
         from apps.ventes.domain.cable_dc import metres_dc_du_devis
         from apps.ventes.domain.catalogue import (
-            SOCLES_PAR_PANNEAU, STRUCTURES_PAR_PANNEAU, _arrondi_js, metre_cable_terre)
+            SOCLES_PAR_PANNEAU, STRUCTURES_PAR_PANNEAU, metre_cable_terre)
         if not self.compte_change:
             return
-        kwc = round(self.nb * float(self.contexte.panel_watt) / 1000.0, 3)
-        paliers = max(1, _arrondi_js(kwc / 5))
+        kwc, paliers = self.kwc_et_paliers()
         variantes = ('sans', 'avec') if self._varies() else (None,)
         self._porter_la_plus_grosse('cable_terre', metre_cable_terre(paliers), None)
         for variante in variantes:

@@ -458,6 +458,60 @@ class CatalogueQuiABougeTests(_BasePrixCarte):
         self.assertEqual(self.ligne(devis, 'Onduleur').produit, autre)
         self.assertEqual(self.ligne(devis, 'Onduleur').prix_unitaire, autre.prix_vente)
 
+    @contextlib.contextmanager
+    def _retire_du_catalogue(self, produit, **champs):
+        """Le produit archivé, ou à prix 0, le temps d'un cas."""
+        ligne = Produit.objects.filter(pk=produit.pk)
+        ligne.update(**champs)
+        yield
+        ligne.update(is_archived=produit.is_archived, prix_vente=produit.prix_vente)
+
+    def test_un_produit_archive_ou_sans_prix_garde_sa_ligne(self):
+        """Le catalogue ne pose plus la fixation : la ligne du devis reste, à son prix, au nouveau compte."""
+        for champs in ({'is_archived': True}, {'prix_vente': 0}):
+            for famille, par_panneau in (('Structures', 1), ('Socles', 2)):
+                for scenario, prix in (('sans', (62600,)), ('avec', (97800,)), ('les_deux', (62600, 97800))):
+                    with self.subTest(famille=famille, scenario=scenario, **champs):
+                        devis = self.dossier(12, scenario)
+                        avant = self.ligne(devis, famille)
+                        with self._retire_du_catalogue(avant.produit, **champs):
+                            dit = self._appliquee(devis, 16)
+                        self.assertEqual(tuple(self.totaux(devis).values()), prix)
+                        ligne = self.ligne(devis, famille)
+                        self.assertEqual((ligne.pk, ligne.quantite, ligne.prix_unitaire),
+                                         (avant.pk, 16 * par_panneau, avant.prix_unitaire))
+                        self.assertNotIn('non ajoutée', dit)
+
+    def test_un_cable_que_le_catalogue_ne_pose_plus_garde_sa_ligne(self):
+        """Au mètre, il suit le compte ; en rouleau, il garde sa quantité, même quand le catalogue
+        pose un câble au mètre ; jamais il ne disparaît."""
+        for nom in ('Câble DC solaire (au mètre)', 'Câble DC solaire (100m)', 'Câble de terre (au mètre)'):
+            with self.subTest(nom=nom):
+                cable = Produit.objects.create(
+                    company=self.company, nom=nom, prix_vente=10, prix_achat=1, quantite_stock=1)
+                # La même taille composée avec le câble en vente dit la quantité attendue.
+                attendu = 3 if '100m' in nom else self.ligne(self.dossier(16), nom).quantite
+                Produit.objects.filter(pk=cable.pk).update(prix_vente=0)
+                devis = self.dossier(12)
+                devis.lignes.filter(designation__startswith=nom.split(' (')[0]).delete()
+                devis.lignes.create(produit=cable, designation=nom, quantite=3, taux_tva=20,
+                                    prix_unitaire=Decimal('12.5'), ordre=80)
+                self._appliquee(devis, 16)
+                ligne = self.ligne(devis, nom)
+                self.assertEqual((ligne.quantite, ligne.prix_unitaire), (attendu, Decimal('12.5')))
+                Produit.objects.filter(pk=cable.pk).update(prix_vente=10)
+
+    def test_un_onduleur_archive_reste_quand_le_compte_ne_bouge_pas(self):
+        for champs in ({'is_archived': True}, {'prix_vente': 0}):
+            for scenario, debut in (('sans', 'Onduleur réseau'), ('avec', 'Onduleur hybride')):
+                with self.subTest(scenario=scenario, **champs):
+                    devis = self.dossier(12, scenario)
+                    avant, ligne = self.totaux(devis), self.ligne(devis, debut)
+                    with self._retire_du_catalogue(ligne.produit, **champs):
+                        self._appliquee(devis, 12)
+                    self.assertEqual(self.totaux(devis), avant)
+                    self.assertEqual(self.ligne(devis, debut).produit_id, ligne.produit_id)
+
 
 class CarteDesVillasTests(_BasePrixCarte):
     """Plusieurs villas : la carte chiffre ce que l'application ÉCRIT, groupe par groupe."""
