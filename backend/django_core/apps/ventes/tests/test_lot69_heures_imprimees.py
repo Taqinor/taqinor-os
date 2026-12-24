@@ -1,0 +1,37 @@
+"""Lot 69 (D-ACAL-120) — les heures et jours imprimés par ``apps.ventes``.
+
+Sans base : un instant près de minuit UTC donne le JOUR du Maroc
+(``core.dates``), quel que soit le fuseau du processus.
+"""
+import datetime as dt
+from types import SimpleNamespace
+from unittest import mock
+
+from django.test import SimpleTestCase
+
+UTC = dt.timezone.utc
+# Avant le 20/09/2026 : Maroc à UTC+1, donc déjà le 19 à Casablanca.
+ETE = dt.datetime(2026, 9, 18, 23, 30, tzinfo=UTC)
+# Après : Maroc à UTC+0.
+HIVER = dt.datetime(2026, 12, 24, 23, 30, tzinfo=UTC)
+CAS = ((ETE, dt.date(2026, 9, 19)), (HIVER, dt.date(2026, 12, 24)))
+
+
+class CartoucheSchemaTests(SimpleTestCase):
+    def test_date_du_cartouche(self):
+        from apps.ventes import electrical_service as es
+        for instant, jour in CAS:
+            devis = SimpleNamespace(
+                pk=1, date_creation=instant, reference='DEV-DEMO', client=None)
+            with mock.patch.object(es, '_artefact_rejouable', return_value={}), \
+                    mock.patch.object(es, 'fiches_manquantes_du_devis',
+                                      return_value=[]), \
+                    mock.patch.object(es, 'objets_moteur_depuis_contrat',
+                                      return_value=(None, None)), \
+                    mock.patch('apps.ventes.domain.regles_calcul.'
+                               'schema_textes_entiers_ouvert',
+                               return_value=True), \
+                    mock.patch('core.electrique.schema.rendre_schema') as rendre:
+                es.rendre_schema_du_devis(devis)
+            self.assertEqual(rendre.call_args.kwargs['cartouche']['date'],
+                             jour.strftime('%d/%m/%Y'))
