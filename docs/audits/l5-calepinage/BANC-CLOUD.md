@@ -1772,3 +1772,23 @@ Aucune n'entre en l'état. **À savoir pour l'assemblage** : `main` (`235d6c3b2a
 - Non vérifié : navigateur réel, lecteur d'écran.
 
 **À savoir** : `schema-ci-chaines` a reçu `88b977a75d` (« un disjoncteur "sortie Onduleur" n'est plus compté comme un onduleur ») — le même défaut que `cloud-onduleurs-annexe` du banc, corrigé autrement. Comparaison des deux demandée au juge.
+
+## Assemblage préparé par le banc : `lot69/cloud-banc85` @ `ff0c5c8d1c` (= `integration-85` `f78e8e23f9` + `main` `235d6c3b2a` + `cloud-banc84` + `cloud-pose-en-l-corrige` `fa8b908389` + gardes) — **CI complète et relecture adverse LANCÉES ; ne pas reprendre avant**
+
+| Garde | rc sur 85 | rc ici |
+|---|---|---|
+| `check_calepinage_ecrivains_layout` | 1 | 0 |
+| `check_openapi_schema` | 1 | 0 (par les fusions) |
+| `check_money_rounding` | 1 | 0 |
+| `check_override_registry` | 1 | 0 |
+| `check_ancres_taches` | 1 | 0 |
+| `check_filtre_chemins_ci` | 1 | 0 |
+| `check_frontend_query_params` | 1 | 0 |
+| test de `check_calepinage_cles_document` | rouge | vert |
+| `check_seuils_electriques` | 1 | **1 (laissé : `tensions_dc.py:20, 26`, pas de source)** |
+
+- Fusions : `main` (conflits : empreinte de `docs/CODEMAP.md`, régénérée par le script ; `empreinte_livrable.py` — version 7 = valeur de `main`, version 8 recalculée par `garde_rendu`) ; `cloud-banc84` (`ecritureConception.js` et `ToitureDesign.jsx` du banc — **la version du banc perdait la prop `lectureSeule` que 85 pose sur `<NoteCalepinageAuto>` : remise** ; `ToitureDesign.jsx` 1 550 lignes, `main` 1 562) ; `cloud-pose-en-l-corrige` (aucun conflit ; `setbacksPV63` 44/44).
+- Correctifs, un commit par cause : ancre ACAL921, chemin du garde des clés, filtre de `ci.yml`, `BoutonDevis.test.jsx` ramené à 2 286 lignes, arrondi monétaire de `plan_taille.py`, écritures de quantité par un écrivain `lignes.poser_quantite`, annotation `parametres-requete` dans `calepinageApi.js`.
+- **Trois de ces correctifs sont à relire de près avant toute reprise** (demandé au vérificateur) : l'écrivain neuf verdit-il le garde en respectant son intention ou en le contournant ? l'annotation de `calepinageApi.js` déclare-t-elle un paramètre que le serveur lit vraiment ? l'empreinte 8 « recalculée » réécrit-elle une valeur déjà figée dans 85 ?
+- Tests de la lane : `node --test` 4 754 (0 échec) ; vitest goldens + `Rail.usage` + `lectureUnique` + `BoutonDevis` 291/291 ; Django 8 modules de `plan_taille` / offres 421 verts ; lint, imports, migrations verts.
+- **NON corrigé, à l'orchestrateur** : `composition.py` (Transport au barème de la ville, devis envoyé compris) ; `preuves-04` (étude d'un devis envoyé réécrite, `_fenetre`, 1 000 V sans source) ; `56-coque-responsive.css` 2 193 lignes (`main` : 2 096) — déplacer le bloc changerait l'ordre de la cascade, il faut réécrire les règles ou accepter la taille ; le placement libre (`fcf16610c8`) n'y est pas encore.
