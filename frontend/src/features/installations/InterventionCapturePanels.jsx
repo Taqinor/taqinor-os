@@ -278,7 +278,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
     (sid, motif) => installationsApi.supprimerSerial(id, sid, motif), load)
   const remove = suppression.remove
 
-  if (loading) return <PanelLoading label="numéros de série" />
+  if (loading) return <PanelLoading label="des numéros de série" />
   if (echec) return <PanelUnavailable label="Numéros de série non chargés." onRetry={load} />
   return (
     <ErrorBoundary>
@@ -485,7 +485,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
     } finally { setBusy(false) }
   }
 
-  if (loading) return <PanelLoading label="matériel consommé" />
+  if (loading) return <PanelLoading label="du matériel consommé" />
   if (!data) return <PanelUnavailable label="Réconciliation indisponible." />
 
   return (
@@ -613,7 +613,7 @@ export function MemosPanel({ intervention, onChanged }) {
     catch (err) { toastErreurNonAffichee(err, 'Édition impossible.') }
   }
 
-  if (loading) return <PanelLoading label="mémos vocaux" />
+  if (loading) return <PanelLoading label="des mémos vocaux" />
   if (echec) return <PanelUnavailable label="Mémos non chargés." onRetry={load} />
   return (
     <ErrorBoundary>
@@ -685,7 +685,7 @@ export function ReservesPanel({ intervention, onChanged }) {
     catch (err) { toastErreurNonAffichee(err, 'Résolution impossible.') } finally { setBusy(false) }
   }
 
-  if (loading) return <PanelLoading label="réserves" />
+  if (loading) return <PanelLoading label="des réserves" />
   if (echec) return <PanelUnavailable label="Réserves non chargées." onRetry={load} />
   return (
     <ErrorBoundary>
@@ -753,7 +753,7 @@ export function ToolReturnPanel({ intervention, onChanged }) {
     } catch (err) { toastErreurNonAffichee(err, 'Confirmation impossible.') } finally { setBusy(false) }
   }
 
-  if (loading) return <PanelLoading label="retour d'outillage" />
+  if (loading) return <PanelLoading label="du retour d'outillage" />
   if (echec) return <PanelUnavailable label="Retours d'outils non chargés." onRetry={load} />
   if (rows.length === 0) return <PanelUnavailable label="Aucun outil dans le kit de préparation." />
   return (
@@ -800,7 +800,7 @@ export function SafetyPanel({ intervention, onChanged }) {
   const sign = async () => {
     setBusy(true)
     try { await installationsApi.signerSafety(id); toast.success('Consignes signées.'); await load(); onChanged?.() }
-    catch (err) { toast.error(apiErrorMessage(err, 'Signature impossible.')) } finally { setBusy(false) }
+    catch (err) { toastEchecSansFile(err, 'Consignes non signées', 'Signature impossible.') } finally { setBusy(false) }
   }
 
   if (loading) return <PanelLoading label="des consignes de sécurité" />
@@ -854,7 +854,7 @@ export function FichePanel({ intervention, onChanged }) {
     }
   }
 
-  if (loading) return <PanelLoading label="la fiche" />
+  if (loading) return <PanelLoading label="de la fiche" />
   if (!releve) return null
   return (
     <ErrorBoundary>
