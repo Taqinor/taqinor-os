@@ -319,3 +319,29 @@ La pile jugée ne contenait pas les correctifs du tour 6 ; ils ne sont pas refai
 Rouges aussi hors lane : `LeadCardDensity.apx2.test.mjs` (une couleur en dur dans la feuille de style du calepinage) et `check_test_placement.py`, qui attend au pli les tâches cochées citant les fichiers de test neufs. `check_openapi_schema.py` ne se joue pas ici (Django absent).
 
 **Vérification** : 1 903 tests vitest verts (périmètre chantiers), les quatre tests neufs du tour 7 rouges sans le correctif ; `node --test` : tout vert sauf le test de la carte de lead ci-dessus. Vu à 390 × 844 sur un serveur simulé ; pile réelle, version installée et téléphone non rejoués.
+
+## Suite : verdict du tour 8
+
+**Touché hors de mes fichiers**, à relire d'abord :
+- `frontend/src/api/axios.js`, une ligne : quand le téléphone se sait hors ligne, une LECTURE sans réponse ne lève plus « Connexion perdue ». Une écriture perdue se dit toujours. **Cela vaut pour tout l'ERP.**
+- `features/adminops/adminopsApi.js` (`trackerUsage`) et `api/crmApi.js` (`enregistrerNavigateurEquipe`) : ces deux envois de fond du cadre sont muets.
+- `terrain/saisiesEnAttente.js` et `offline/useFieldOutbox.js` : voir T8-TOIT-1 et T8-TOIT-2.
+
+La pile jugée (`6fbe5d202a`) ne contenait pas `723e357eb9`, le correctif du tour 7 pour T4-FIN-2.
+
+| Point | État | Constat |
+|---|---|---|
+| T4-FIN-2 | corrigé | Émetteur : `api/axios.js`, texte dans `lib/voice.js:37`, levé par les lectures du cadre de l'ERP et non par « Ma journée ». Le tour 7 couvrait l'écran ouvert après un geste gardé ; la ligne ci-dessus couvre aussi l'ouverture sans aucun geste |
+| T5-TOIT-3 | corrigé | Une photo prise compte tout de suite : « 1 à envoyer · 1 sur 4 », puis « 1 sur 4 » une fois partie |
+| T8-TOIT-1 | corrigé | Le message de refus d'une coche se retire quand le renvoi réussit, sur le toit comme dans la check-list (message et texte sous l'étape) |
+| T8-TOIT-2 | corrigé | Ce qui a été refusé repart seul après 15 s, 30 s, 1 min, 2 min puis 5 min, écran resté ouvert. Après cinq essais, « N en échec » attend un appui. Un conflit ne repart jamais seul ; une photo ou un mot ne repart seul que si la panne vient du serveur (5xx) |
+| Garde « MUET » | fermée | `9ba09259d3` ; garde verte |
+| `tour2.test.jsx:230` | corrigé à la cause probable | Le test attendait déjà avec `findBy…`. Si le réseau tombait entre le premier rendu et la pose de l'écouteur, l'événement était perdu : `useFieldOutbox` relit maintenant l'état du réseau en posant l'écouteur. Rouge de CI non reproduit ici ; six passages verts pendant que la suite entière tournait |
+
+**Limite de T8-TOIT-2** : la file des gestes ne garde pas le code du refus. Une coche refusée pour un vrai motif est donc aussi retentée, cinq fois au plus.
+
+**Tests changés de sens** : les tests de la check-list doublent maintenant `cocherChecklistMuet` ; l'un attend le message avec son identifiant.
+
+**Rouge venu de la branche commune, non touché** : `PlanificationPage.droits.test.jsx` (P45-02), rouge aussi sans mes changements.
+
+**Vérification**, après fusion de `dev-l5-chantiers-lot3` : vitest entier, 16 041 verts et 3 rouges, tous sur des fichiers d'autres lanes ; après une seconde fusion de la branche commune, périmètre chantiers, `src/api` et `src/lib` : 2 143 verts, 1 rouge (ci-dessus) ; `node --test`, 4 759 verts, 0 rouge ; eslint propre sur les chantiers, les interventions et `src/api` ; gardes vertes : paramètres de requête, contrat d'API, erreurs, propriété, étapes, plateforme, forme du code, doublons. `docs/api-contracts.md` régénéré (une entrée). Vu à 390 × 844 dans l'application bâtie, serveur simulé : photo prise, coche hors ligne, coche refusée puis renvoyée, renvoi seul après 15 s, fin de journée hors ligne puis « Ma journée ». Pile réelle et téléphone non rejoués.

@@ -9,7 +9,7 @@ import { MemoryRouter } from 'react-router-dom'
 // Tour 3 — « Sur le toit » : envois en cours, images sans réseau, pied, noms des tuiles, signature.
 const api = vi.hoisted(() => Object.fromEntries([
   'getPhotos', 'getSafety', 'getChecklist', 'ajouterPhotoMuet', 'getSerials', 'getSerialsAttendus',
-  'cocherChecklist', 'getMemos', 'getInstallation', 'cocherSafety', 'signerSafety', 'supprimerSerial', 'getPreparation', 'syncField', 'departDepot', 'retourDepot',
+  'cocherChecklistMuet', 'getMemos', 'getInstallation', 'cocherSafety', 'signerSafety', 'supprimerSerial', 'getPreparation', 'syncField', 'departDepot', 'retourDepot',
 ].map((nom) => [nom, vi.fn()])))
 const vignettes = vi.hoisted(() => ({ garderDepuisImage: vi.fn(), lireVignette: vi.fn() }))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
@@ -20,6 +20,7 @@ vi.mock('./SignatureClientPanel', () => ({ SignatureClientPanel: () => <p>cadre 
 vi.mock('../../lib/monitoring', async () => (await import('../../test/mocksMaJournee')).monitoringMuet())
 vi.mock('../../pages/preferences/prefs', async (vrai) => (await import('../../test/mocksMaJournee')).sansCompression(vrai))
 
+import { toast } from '../../ui/Toaster'
 import { SurLeToit, TrajetPanel } from './InterventionFieldExecution'
 import { SafetyPanel, SerialsPanel } from './InterventionCapturePanels'
 import { binaryOutbox, fieldOutbox, FIELD_OPS, withOfflineFallback } from './offline/fieldOutbox'
@@ -330,6 +331,8 @@ describe('Sur le toit — tour 5', () => {
     await userEvent.upload(container.querySelector('footer input[type=file]'), fichier)
     await waitFor(() => expect(tuile(container).querySelector('img')).toHaveAttribute('src', 'blob:prise'))
     expect(images[0].size).toBe(3)
+    // Tour 8 — prise, elle compte ; « à envoyer » le dit à côté.
+    expect(container.querySelector('[data-compteur="photos"]')).toHaveTextContent('1 à envoyer1 sur 1')
     // Une fois envoyée, l'image prise reste le repli de l'image servie.
     api.getPhotos.mockResolvedValue(PHOTOS([slot('rails', 'Rails', [PRISE])]))
     await waitFor(() => expect(repondre).toBeTypeOf('function'))
@@ -343,7 +346,7 @@ describe('Sur le toit — tour 5', () => {
 
   it('T6-TOIT-1 — coche refusée : la case revient, « 1 en échec » avec son motif ; l’appui réessaie', async () => {
     api.getChecklist.mockResolvedValue({ data: { items: [{ cle: 'a', libelle: 'Serrage', fait: false }] } })
-    api.cocherChecklist.mockRejectedValue({ response: { status: 500, data: { detail: 'Le serveur a refusé.' } } })
+    api.cocherChecklistMuet.mockRejectedValue({ response: { status: 500, data: { detail: 'Le serveur a refusé.' } } })
     api.syncField.mockRejectedValue({ response: { status: 500, data: { detail: 'Le serveur a refusé.' } } })
     const { container } = toit()
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Serrage' }))
@@ -353,8 +356,10 @@ describe('Sur le toit — tour 5', () => {
     expect(await screen.findByText(/Serrage — Le serveur a refusé/)).toBeInTheDocument()
     api.syncField.mockImplementation(async (ops) => ({ data: { results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'applied' })) } }))
     await waitFor(() => expect(reessayer).toBeEnabled())
+    const retirer = vi.spyOn(toast, 'dismiss')
     await userEvent.click(reessayer)
     await waitFor(() => expect(pastille(container)).toHaveTextContent('Tout est envoyé'))
+    expect(retirer).toHaveBeenCalledWith('checklist:40:a') // tour 8 — le message « refusé » part avec le refus
     const [op] = api.syncField.mock.calls.at(-1)[0]
     expect(op).toMatchObject({ op_type: FIELD_OPS.COCHER_CHECKLIST, payload: { cle: 'a', fait: true } })
     expect(op).not.toHaveProperty('libelle')

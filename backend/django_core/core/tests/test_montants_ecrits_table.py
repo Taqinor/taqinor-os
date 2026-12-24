@@ -55,3 +55,54 @@ class TableDesCasTests(SimpleTestCase):
                 self.assertEqual(M.portees(phrase), [])
                 self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), phrase)
                 self.assertEqual(M.sans_montant(phrase, '[x]'), phrase)
+
+
+#: Gelé n° 40 — réserves dans un document du client : (texte, ce qui
+#: s'imprime sans le droit). Un SECOND défaut ne disparaît jamais ; seule la
+#: proposition bornée des deux côtés et sans mot de défaut part en entier.
+DEUX = [
+ ("Câble à tirer, retenue de 900 DH et goulotte à refixer", "Câble à tirer et goulotte à refixer"),
+ ("Montant 45 tordu, à remplacer", "Montant 45 tordu, à remplacer"),
+ ("Onduleur à refixer, retenue de 900 DH jusqu'à la reprise (avant le 15/01)", "Onduleur à refixer (avant le 15/01)"),
+ ("Retenue de 900 DH, goulotte à refixer et câble à tirer", "Goulotte à refixer et câble à tirer"),
+ ("Goulotte à refixer et câble à tirer, retenue de 900 DH", "Goulotte à refixer et câble à tirer"),
+ ("Goulotte à refixer, retenue de 900 DH, câble à tirer", "Goulotte à refixer, câble à tirer"),
+ ("Goulotte à refixer mais retenue de 900 DH, câble à tirer", "Goulotte à refixer, câble à tirer"),
+ ("Goulotte à refixer, retenue de 900 DH mais câble à tirer", "Goulotte à refixer mais câble à tirer"),
+ ("Goulotte à refixer puis câble à tirer, geste de 500 DH promis.", "Goulotte à refixer puis câble à tirer."),
+ ("Retenue de 900 DH, goulotte à refixer, remise de 300 DH, câble à tirer", "Goulotte à refixer, câble à tirer"),
+ ("Goulotte à refixer avec retenue de 900 DH et câble abîmé facturé 300 DH", "Goulotte à refixer et câble abîmé"),
+ ("Tuile cassée ; reste 4 500 à encaisser ; photo à refaire", "Tuile cassée ; photo à refaire"),
+ ("Goulotte à refixer. Geste de 500 DH promis. Joint à refaire", "Goulotte à refixer. Joint à refaire"),
+ ("Câble abîmé - facturé 300 DH - à remplacer", "Câble abîmé - à remplacer"),
+ ("Joint à refaire\nRetenue de 900 DH\nGoulotte à refixer", "Joint à refaire\nGoulotte à refixer"),
+ ("Carrelage fendu retenue 900 DH et vis manquante", "Carrelage fendu et vis manquante"),
+ ("Câble à remplacer pour 300 DH, goulotte à refixer", "Câble à remplacer, goulotte à refixer"),
+ ("Retenue de 500 dirhams", ""),
+ ("Prix du câble à revoir, rangée 3 panneau 12", "Prix du câble à revoir, rangée 3 panneau 12"),
+ ("Carrelage fendu avec retenue de 900 DH (signalée le 01/12/2026)", "Carrelage fendu (signalée le 01/12/2026)"),
+ ("Retenue de 900 DH (signalée le 01/12/2026 ; à lever avant le 15/01/2027 ; responsable : Karim)",
+  "(signalée le 01/12/2026 ; à lever avant le 15/01/2027 ; responsable : Karim)"),
+ ("Onduleur rayé, retenue de 900 DH.", "Onduleur rayé."),
+]
+
+
+class ReservesADeuxDefautsTests(SimpleTestCase):
+    def test_table(self):
+        self.assertGreaterEqual(len(DEUX), 12)
+        for texte, attendu in DEUX:
+            with self.subTest(texte=texte):
+                lu = M.sans_proposition(texte)
+                self.assertEqual(lu, attendu)
+                self.assertEqual(M.portees(lu), [])
+                self.assertNotIn('réservé au bureau', lu)
+
+    def test_aucun_defaut_ne_disparait(self):
+        defauts = ('à tirer', 'à refixer', 'à remplacer', 'à refaire', 'abîmé', 'fendu',
+                   'manquante', 'cassée', 'tordu', 'rayé')
+        for texte, _ in DEUX:
+            lu = M.sans_proposition(texte).lower()
+            for mot in defauts:
+                if mot in texte.lower():
+                    with self.subTest(texte=texte, defaut=mot):
+                        self.assertIn(mot, lu)

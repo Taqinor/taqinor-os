@@ -103,7 +103,12 @@ export default function ChantierChecklist({
   }, [installationId])
   useEffect(() => { load() }, [load])
   // Une coche gardée puis refusée par le serveur : la case revient à son état.
-  useSaisiesEnAttente(load)
+  const relire = useCallback((saisies) => {
+    setErreurs((prev) => Object.fromEntries(Object.entries(prev).filter(([cle]) => saisies.ops.some((o) => (
+      o.serverError && o.cible === `checklist:${installationId}:${cle}`)))))
+    return load()
+  }, [load, installationId])
+  useSaisiesEnAttente(relire)
 
   const toggle = async (item, fait) => {
     const payload = { cle: item.cle, fait }
@@ -120,7 +125,7 @@ export default function ChantierChecklist({
       // field_sync_cocher_checklist.json) : elle n'est plus perdue hors-ligne.
       const equipements = payload.equipements ?? []
       const r = await withOfflineFallback(
-        () => installationsApi.cocherChecklist(installationId, payload),
+        () => installationsApi.cocherChecklistMuet(installationId, payload),
         FIELD_OPS.COCHER_CHECKLIST,
         { chantier: installationId, cle: item.cle, fait, equipements },
         { refus: { cible: `checklist:${installationId}:${item.cle}`, libelle: item.libelle } })
@@ -148,7 +153,7 @@ export default function ChantierChecklist({
         || (Array.isArray(data?.cle) ? data.cle[0] : null)
         || "Impossible d'enregistrer cette étape. Réessayez."
       setErreurs((prev) => ({ ...prev, [item.cle]: message }))
-      toast.error(message)
+      toast.error(message, { id: `checklist:${installationId}:${item.cle}` })
     }
   }
 

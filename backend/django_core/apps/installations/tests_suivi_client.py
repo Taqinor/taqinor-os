@@ -1220,7 +1220,10 @@ class PhotosClientTests(TestCase):
             'texte': 'Photo de votre chantier',
             'photo_url': f'{self.PHOTO_PUBLIQUE}{pa.token}/'}])
         texte = json.dumps(nouvelles)
-        self.assertNotIn(str(a.pk), texte.replace(pa.token, ''))  # jamais l'id de la pièce
+        # Jamais l'adresse interne de la pièce : l'URL servie est EXACTEMENT
+        # celle du jeton (égalité ci-dessus), pas un chemin par identifiant.
+        self.assertNotIn(f'/{a.pk}/', texte)
+        self.assertNotIn('attachments', texte)
         self.assertNotIn('a.jpg', texte)
         with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
             ok = APIClient().get(f'{self.PHOTO_PUBLIQUE}{pa.token}/')
