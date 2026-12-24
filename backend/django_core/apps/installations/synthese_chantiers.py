@@ -29,7 +29,7 @@ from django.utils import timezone
 
 from core.dates import aujourd_hui_local
 
-from .carte_chantier import initiale_equipe, position_du_site, resumes_materiel
+from .carte_chantier import initiale_equipe, phrase_reception, position_du_site, resumes_materiel
 from .date_de_pose import FENETRE_JOURS, poses_par_chantier
 from .models import Equipe, Installation, Intervention
 from .prochaine_action import voit_montants_vente
@@ -331,13 +331,10 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour, interventions=())
             'geste': 'commander_manques' if peut_commander else None})
     for c in actifs:
         if Installation.canonical_statut(c.statut) == Installation.Statut.INSTALLE and not c.date_reception:
-            depuis = ''
-            if c.date_pose_reelle and c.date_pose_reelle <= jour:
-                n = (jour - c.date_pose_reelle).days
-                depuis = f" depuis {n} jour{'s' if n > 1 else ''}"
             a_regler.append({
                 'genre': 'reception', 'installation_id': c.pk, 'reference': c.reference,
-                'titre': _titre(c), 'detail': f'Installé{depuis}, réception pas encore faite.',
+                # ACHT1512 — la phrase de la carte de « Par étape », une source.
+                'titre': _titre(c), 'detail': f'{phrase_reception(c, jour)}.',
                 'bouton': 'Fixer la réception', 'geste': 'fixer_reception'})
     return a_regler
 
