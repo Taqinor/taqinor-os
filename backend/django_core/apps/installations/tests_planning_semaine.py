@@ -436,7 +436,7 @@ class ContratLot3PlanningTests(TestCase):
              risque['nature'], risque['causes']),
             (lundi.isoformat(), a.pk, iv.pk, 'pose', ['pluie']))
         self.assertEqual(risque['texte'],
-                         'Pluie annoncée lundi 21 à Fès : pose à revoir (Riad Fassi).')
+                         f'Pluie annoncée lundi {lundi.day} à Fès : pose à revoir (Riad Fassi).')
 
     def test_acht1901_meteo_bureau_seulement_et_jamais_sur_un_travail_passe(self):
         """ACHT1901 (D-CHL5-2, critique S1 et M1) — le rôle Technicien reçoit
