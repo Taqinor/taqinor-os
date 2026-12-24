@@ -229,7 +229,11 @@ def texte_garde(objet, champ, nouveau, request):
     (``core.texte_libre.garder``) : la valeur à poser, ou celle en base quand
     le champ est ignoré (noté dans la réponse, tracé)."""
     from core import texte_libre
-    return texte_libre.garder(objet, champ, nouveau, request.user, request)
+    from ..auteurs_textes import noter_retouche
+    garde = texte_libre.garder(objet, champ, nouveau, request.user, request)
+    if garde != getattr(objet, champ, None):
+        noter_retouche(objet, champ, request.user)   # qui écrit devient l'auteur
+    return garde
 
 
 def reserve_en_vigueur(interv, pk, geste):
