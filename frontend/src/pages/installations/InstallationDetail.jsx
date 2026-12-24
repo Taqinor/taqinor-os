@@ -13,9 +13,10 @@ import PastilleReserves, { ListeReserves } from '../../features/installations/fi
 import useReservesOuvertes, { questionReception } from '../../features/installations/fiche/useReservesOuvertes'
 import { SERIE_NON_ENREGISTREE, retourDeLaFiche, serieTapee } from '../../features/installations/fiche/sortieFiche'
 import MiseEnService from '../../features/installations/fiche/MiseEnService'
+import ChoixTechnicien from '../../features/installations/fiche/ChoixTechnicien'
 import TableInterventions from '../../features/installations/fiche/TableInterventions'
 import { ANCRES_APERCU } from '../../features/installations/fiche/ancresApercu'
-import { nomDuCollegue, pourAnnulation } from '../../features/installations/fiche/interventions'
+import { pourAnnulation } from '../../features/installations/fiche/interventions'
 import PhotosReservees from '../../features/installations/fiche/PhotosReservees'
 import useContactClient from '../../features/installations/fiche/useContactClient'
 import usePeutOuvrirPlanning from '../../features/installations/fiche/usePeutOuvrirPlanning'
@@ -1859,18 +1860,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                          onChange={(e) => setInterv(s => ({ ...s, date_prevue: e.target.value }))} />
                 </FormField>
                 <FormField label="Technicien" htmlFor="iv-tech">
-                  <Select value={interv.technicien || ALL_NONE}
-                          onValueChange={(v) => setInterv(s => ({ ...s, technicien: v === ALL_NONE ? '' : v }))}>
-                    <SelectTrigger id="iv-tech"><SelectValue placeholder="—" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={ALL_NONE}>—</SelectItem>
-                      {users.map((u) => (
-                        <SelectItem key={u.id} value={String(u.id)}>
-                          {nomDuCollegue(u)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <ChoixTechnicien id="iv-tech" users={users} valeur={interv.technicien}
+                                   onChange={(v) => setInterv(s => ({ ...s, technicien: v }))} />
                 </FormField>
                 <FormField label="Compte rendu" htmlFor="iv-cr">
                   <Input id="iv-cr" value={interv.compte_rendu}
