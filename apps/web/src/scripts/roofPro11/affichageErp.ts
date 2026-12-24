@@ -28,6 +28,10 @@ export function raisonSansValeur(chiffrage: ChiffrageAtelier | null | undefined,
   // T4-X9-007 — tailles différentes : la case d'un chiffre clé dit « — » ; la phrase se lit UNE fois, en texte courant,
   // sous les cartes qu'elle explique (`phraseTaillesDuChiffrage`).
   if (tailleDifferente(serviNb(chiffrage?.kwc), kwc)) return '—';
+  // P08-1 — la conception ne lit pas l'orientation de la pose affichée : ni son chiffre ni une promesse, le geste (simuler).
+  const non = (chiffrage as { poseNonSimulee?: { pose: string; hypothese: string } } | null | undefined)?.poseNonSimulee;
+  if (non) return grandeur === 'économie' ? `économie non calculée pour votre pose ${non.pose}`
+    : `estimation de la conception (${non.hypothese}) : votre pose ${non.pose} n’est pas encore simulée, lancez la simulation (étape Résultats)`;
   // Lot 69 (ACAL853) — la production affichée est le P50 du rapport : l'économie servie (calculée sur la production de la
   // conception) est retirée par la page hôte ; celle du P50 vient avec la mise à jour du devis, jamais calculée ici.
   if (grandeur === 'économie' && chiffrage?.economie_annee1_mad?.etat === ETAT_DEVIS_A_METTRE_A_JOUR) return ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS;
@@ -244,18 +248,42 @@ export function productionServie(chiffrage: ChiffrageAtelier | null | undefined,
   return prod != null && memeTaille(serviNb(chiffrage?.kwc), kwc) ? prod : null;
 }
 
-/** Lot 64 (ACAL547) — la pose d'un gagnant vivant : famille, inclinaison, axe d'azimut (le nombre est déjà dans le kWc). */
-export const signatureDePose = (w: { family: string; tiltDeg: number; orientation?: string } | null | undefined): string | null =>
-  (w ? `${w.family}|${Math.round(w.tiltDeg)}|${w.orientation === 'aligned' ? 'aligned' : 'south'}` : null);
+/** Lot 64 (ACAL547) — la pose d'un gagnant vivant : famille, inclinaison, axe d'azimut (le nombre est déjà dans le kWc).
+ *  P08-1 — une pose « alignée » dont l'azimut est 180 est la pose plein sud. */
+export const signatureDePose = (w: { family: string; tiltDeg: number; orientation?: string; azimuthDeg?: number } | null | undefined): string | null =>
+  (w ? `${w.family}|${Math.round(w.tiltDeg)}|${w.orientation === 'aligned' && !(Math.abs((w.azimuthDeg ?? 0) - 180) <= 0.5) ? 'aligned' : 'south'}` : null);
+
+/** P08-1 — les sources SERVIES d'une production qui ne lit pas l'orientation de la pose dessinée : la conception du lead est
+ *  estimée plein sud (ou sur un plan par défaut). « calepinage_enregistre » et « simulation » lisent la pose : ils restent. */
+const SOURCES_SANS_LA_POSE: Record<string, string> = { standard_ville: 'pose plein sud', plan_par_defaut: 'plan par défaut' };
+const POSE_NON_SIMULEE = 'pose_non_simulee';
+
+/** P08-1 — à l'écran une pose qui n'est pas plein sud (Est-Ouest, alignée au toit) : la production, l'économie et les parts
+ *  d'une conception estimée sans cette orientation ne sont pas les siennes. Elles sont retirées ; le bloc dit la pose et
+ *  l'hypothèse servie. Sinon `null`. */
+function poseNonSimulee(brut: ChiffrageAtelier, pose: string): ChiffrageAtelier | null {
+  const [famille, inclinaison, axe] = pose.split('|');
+  const hypothese = SOURCES_SANS_LA_POSE[brut.production_annuelle_kwh?.source ?? ''];
+  if (!hypothese || brut.production_annuelle_kwh?.etat !== 'servi' || (famille !== 'eastwest' && axe !== 'aligned')) return null;
+  const retire = { valeur: null, etat: POSE_NON_SIMULEE };
+  return { ...brut, production_annuelle_kwh: retire, economie_annee1_mad: retire, couverture_pct: retire, autoconsommation_pct: retire,
+    poseNonSimulee: { pose: `${famille === 'eastwest' ? 'Est-Ouest' : 'alignée au toit'} ${inclinaison}°`, hypothese } } as ChiffrageAtelier;
+}
 
 /** Lot 64 (ACAL547) — le bloc servi est calculé pour UNE pose, celle qui était à l'écran quand il est arrivé (boot ou relecture
  *  après « Enregistrer ») ; il ne nomme ni son inclinaison ni son orientation, seulement son kWc. À kWc égal, une AUTRE pose
  *  (inclinaison ou orientation changée, une carte de variante cliquée) ne reprend jamais ses chiffres : le kWc reste, production,
  *  économie, parts et simulation sont retirées et chaque case dit « au prochain enregistrement ». Rien n'est recalculé ici.
- *  `e.pose` : la pose du bloc (`adopter` : un bloc relu vient d'arriver) ; hors ligne, les valeurs gardées restent (ACAL2029). */
+ *  `e.pose` : la pose du bloc (`adopter` : un bloc relu vient d'arriver) ; hors ligne, les valeurs gardées restent (ACAL2029).
+ *  P08-1 — adopter la pose ne suffit pas quand la production servie ignore l'orientation (`poseNonSimulee`) : enregistrer
+ *  n'y changera rien, la case le dit au lieu de promettre « au prochain enregistrement ». */
 export function chiffrageDeLaPose(e: { brut?: ChiffrageAtelier | null; pose?: string | null; horsLigne: string }, pose: string | null, adopter: boolean): ChiffrageAtelier | null | undefined {
   if (adopter || e.pose == null) e.pose = pose;
-  if (!e.brut || e.horsLigne || pose == null || pose === e.pose) return e.brut;
+  if (!e.brut || pose == null) return e.brut;
+  const autre = !e.horsLigne && pose !== e.pose;
+  const sansOrientation = poseNonSimulee(e.brut, pose);
+  if (sansOrientation) return (autre ? { ...sansOrientation, simulation: null } : sansOrientation) as ChiffrageAtelier;
+  if (!autre) return e.brut;
   const retire = { valeur: null, etat: 'autre_pose' };
   return { ...e.brut, production_annuelle_kwh: retire, economie_annee1_mad: retire, couverture_pct: retire, autoconsommation_pct: retire, simulation: null } as ChiffrageAtelier;
 }

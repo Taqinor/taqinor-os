@@ -275,3 +275,40 @@ describe('ACAL2150 — l’écart arrondi à 0 % ne porte aucune mention', () =>
     expect(avec(5050)).toBe(`${fr(5000)} kWh/an · estimation · simulation : ${fr(5050)} kWh/an (écart − 1 %)`);
   });
 });
+
+// Lot 69 (P08-1) — la conception servie (source « standard_ville ») est estimée plein sud : une pose Est-Ouest à la même
+// puissance ne reprend ni sa production ni ses économies ; l'écran dit que la pose n'est pas simulée.
+describe('P08-1 — la production d’une conception plein sud n’est pas celle d’une pose Est-Ouest', () => {
+  const conception = (source: string) => ({ kwc: { valeur: 5.76, etat: 'servi' }, production_annuelle_kwh: { valeur: 8919, etat: 'servi', source },
+    economie_annee1_mad: { valeur: 12599, etat: 'servi', option: 'sans_batterie' } });
+  const ecran = (famille: 'south' | 'eastwest', source = 'standard_ville') => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    vi.useFakeTimers(); // inclinaison verrouillée : l’affinage PVGIS débattu ne part jamais
+    const doc = (g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dl><div><dd id="rp9-reco-savings"></dd></div></dl><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document);
+    try {
+      const { ctx, deps } = montagePlat(rectRing(12, 9), { chiffrage: conception(source), rendementPvgis: null }, 8);
+      Object.assign(ctx.sel, { family: famille, tilt: famille === 'eastwest' ? 10 : 'reco' });
+      if (famille === 'eastwest') ['family', 'tilt'].forEach((k) => ctx.pinned.add(k as never));
+      createOptimizer(ctx, { ...deps, monthlyBill: () => 800 } as never).liveResolveFlat();
+      const texte = (id: string) => doc.getElementById(id)?.textContent ?? '';
+      return { kwc: texte('rp9-reco-kwc'), prod: texte('rp9-reco-prod'), eco: texte('rp9-reco-savings') };
+    } finally { vi.useRealTimers(); g.document = avant; }
+  };
+
+  it('plein sud : les chiffres servis, comme avant', () => {
+    expect(ecran('south')).toEqual({ kwc: '5,76 kWc', prod: `${fr(8919)} kWh/an · estimation`, eco: `${fmtMad(12599)}/an` });
+  });
+  it('Est-Ouest à la même puissance : ni la production ni les MAD de la conception, la raison et le geste dits', () => {
+    const vu = ecran('eastwest');
+    expect(vu.kwc).toBe('5,76 kWc');
+    expect(vu.prod).not.toContain(fr(8919));
+    expect(vu.prod).toContain('plein sud');
+    expect(vu.prod).toContain('votre pose Est-Ouest 10°');
+    expect(vu.prod).toContain('lancez la simulation');
+    expect(vu.eco).toBe('économie non calculée pour votre pose Est-Ouest 10°');
+  });
+  it('conception calculée sur la pose enregistrée : ses chiffres restent, Est-Ouest compris', () => {
+    expect(ecran('eastwest', 'calepinage_enregistre').prod).toBe(`${fr(8919)} kWh/an · estimation`);
+  });
+});
