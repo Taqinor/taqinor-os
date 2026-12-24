@@ -826,6 +826,30 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     </MemoryRouter>,
   )
 
+  /* ACAL2144 — sans coefficient sur la fiche, le résultat incomplet NOMME le champ à remplir et « Renseigner » mène à la
+     fiche du panneau au catalogue (là où la valeur se saisit), pas à l'étape Panneaux qui n'a aucun champ de ce nom. */
+  it('ACAL2144 — une ligne de la fiche du panneau nomme le champ et « Renseigner » mène à la fiche au catalogue', () => {
+    const ligne = {
+      ...BORNE.cascade.a_renseigner.lignes[0], nature: 'fiche_panneau', motif: undefined, section: 'fiche_module',
+      cle: 'temp_coeff_pmax_pct_c', cible: { onglet: 'fiches', champ: 'temp_coeff_pmax_pct_c' },
+    }
+    const aRenseigner = { ...BORNE.cascade.a_renseigner, lignes: [ligne] }
+    const monter = (parcours) => render(
+      <MemoryRouter>
+        <ResultatIncomplet calepinageId={1} parcours={parcours}
+          data={{ production: BORNE.production, cascade: { ...BORNE.cascade, a_renseigner: aRenseigner } }} />
+      </MemoryRouter>,
+    )
+    monter({ manque: [{ code: 'fiche_panneau', cible: { produit_id: 42 } }] })
+    expect(screen.getByTestId('acal700-ligne'))
+      .toHaveTextContent('Absent de la fiche du panneau : Coefficient de température de Pmax (%/°C)')
+    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=42')
+    cleanup()
+    // Le parcours ne nomme aucun panneau : le catalogue, jamais un onglet sans le champ.
+    monter(null)
+    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock')
+  })
+
   /* L62A-G2-05 — le banc lisait 19 (« C'est un plafond »), 8 (« à renseigner ») et 7 (rapport, « Prêt à envoyer ? »)
      pour UN résultat. Le nombre servi est la longueur de `production.total.socle_manquant` : la phrase, le compteur et
      « et K autres » le disent tous ; une ligne hors socle est listée (on peut la renseigner) mais n'est pas comptée. */
