@@ -894,6 +894,9 @@ class FeuilleCoteeTest(SimpleTestCase):
                 r'<g data-cote="(\w)">.*?<text x="([-\d.]+)" y="([-\d.]+)" '
                 r'font-size="3.2" font-weight="bold"', svg))
         self.assertEqual(sorted(lettres), ['E', 'N', 'O', 'S'])
+        self.assertEqual(sorted(re.findall(
+            r'<g data-cote="(\w)">.*?font-size="3.2" font-weight="bold" fill="[^"]*">([^<]*)</text>', svg)),
+            [('E', 'E'), ('N', 'N'), ('O', 'O'), ('S', 'S')])
         self.assertEqual(len(set(lettres.values())), 4, lettres)
         for cote, (x, y) in lettres.items():
             self.assertGreaterEqual(x, 0.0, cote)
