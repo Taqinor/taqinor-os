@@ -31,6 +31,7 @@ import { createOptimizer } from './optimizer'; import { montagePlat } from './mo
 import { remettreSurLePlan } from './panExistant'; import { createLayoutState } from '../../lib/layoutVariability'; // rejeu 18
 import { buildAffectationColoring } from './scene3d'; // ACAL1641
 import { brancherSurvolModules, poserAffectationChaines } from './survolModules'; // ACAL1641 — survol joué
+import { afficherCauseGlisse } from './silhouetteGlisse'; // E110-13
 import { numeroterDocument, poserEtiquettesNumeros, registreAtelier } from './numerotation'; // ACAL1641 — pose à obstacle relue
 
 // ACAL1641 — le contexte de la VRAIE entrée (`initRoofToolPro8`) : sans WebGL en jsdom, on relève le `ctx` passé à la scène.
@@ -473,6 +474,31 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     expect(bulle.texte()).not.toBe('');
     expect(SOURCE_ENTREE).toContain('brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage); brancherPoseDuPanActif(() => poseDessineeDuPanActif(ctx)); // ACAL1641');
     expect(SOURCE_ENTREE).toContain('poserAffectationChaines(ctx, rows, mode); // ACAL1641');
+  });
+
+  // E110-13 — la bulle de module (fixe, au curseur) se posait sur la bulle qui dit la cause du refus d'un glissé.
+  it('E110-13 — pendant un glissé ou un refus affiché : aucune bulle de survol ; elle revient après', () => {
+    const hote = document.body.appendChild(document.createElement('div'));
+    const ecouteurs = new Map<string, (e?: unknown) => void>();
+    const carte = { on: (type: string, f: (e?: unknown) => void) => void ecouteurs.set(type, f), getContainer: () => hote };
+    const bulle = creerInfoBulleOmbrage();
+    brancherSurvolModules(carte as never, { layoutMode: true, obstacleMode: false, layoutState: {} } as never, (p) => p as number, () => 'Module 1', bulle);
+    const survoler = (buttons: number) => ecouteurs.get('mousemove')!({ point: 0, originalEvent: { clientX: 40, clientY: 30, buttons } });
+    const cause = () => hote.querySelector<HTMLElement>('#rp9-glisse-cause')!;
+    survoler(0);
+    expect(bulle.texte()).toBe('Module 1');
+    survoler(1); // bouton tenu : un glissé
+    expect(bulle.texte()).toBe('');
+    survoler(0);
+    afficherCauseGlisse(carte, 'Ici : il chevaucherait un autre panneau.', { x: 40, y: 30 }); // le refus arrive : la bulle de survol s'efface
+    expect(bulle.texte()).toBe('');
+    survoler(0); // et ne revient pas tant qu'il est affiché
+    expect(bulle.texte()).toBe('');
+    expect(cause().hidden).toBe(false);
+    afficherCauseGlisse(carte, null);
+    survoler(0);
+    expect(bulle.texte()).toBe('Module 1');
+    hote.remove();
   });
 
   // Le branchement DANS L'ENTRÉE (`roof-tool-pro11.ts`) : l'outil réel est monté, l'affectation passe par la méthode
