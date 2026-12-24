@@ -313,6 +313,47 @@ describe('MaterielElectrique — relecture en échec (ELEC-GARDE)', () => {
   })
 })
 
+describe('ConfigurationsOnduleur — relecture en échec (ELEC-GARDE)', () => {
+  const CONF = exempleContrat('calepinage', 'calepinage_configurations_onduleur')
+  const comparaison = () => calepinageApi.calepinages.configurationsOnduleur
+  const panne = (status) => Object.assign(new Error('panne'), status ? { response: { status, data: {} } } : {})
+  const ouvrir = async () => {
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: EXEMPLE })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+    rendre()
+    await screen.findByTestId('acal149-formulaire')
+    await userEvent.click(screen.getByTestId('acal617-lien'))
+  }
+
+  it.each([['réseau', undefined], ['503', 503]])('%s : les cartes restent, « pas à jour » une fois, « Réessayer » relit', async (_, status) => {
+    comparaison().mockResolvedValueOnce({ data: CONF }).mockRejectedValueOnce(panne(status)).mockResolvedValue({ data: CONF })
+    await ouvrir()
+    await userEvent.click(await screen.findByTestId('acal617-appliquer-43'))
+    expect(await screen.findByTestId('acal617-pas-a-jour')).toHaveTextContent('Pas à jour')
+    expect(screen.getAllByText(/Pas à jour/)).toHaveLength(1)
+    expect(screen.getByTestId('acal617-carte-43')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('acal617-pas-a-jour')).toBeNull())
+    expect(comparaison()).toHaveBeenCalledTimes(3)
+  })
+
+  it.each([403, 404])('%s : pas « pas à jour » ni « Réessayer », la phrase d’avant', async (status) => {
+    comparaison().mockRejectedValue(panne(status))
+    await ouvrir()
+    expect(await screen.findByTestId('acal617-erreur')).toHaveTextContent('Comparaison indisponible.')
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
+  it('première lecture en échec : dite en clair avec « Réessayer », qui relit', async () => {
+    comparaison().mockRejectedValueOnce(panne()).mockResolvedValue({ data: CONF })
+    await ouvrir()
+    expect(await screen.findByTestId('acal617-erreur')).toHaveTextContent('Comparaison indisponible.')
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('acal617-carte-43')).toBeInTheDocument()
+    expect(screen.queryByTestId('acal617-erreur')).toBeNull()
+  })
+})
+
 describe('MaterielElectrique — deux onglets (lot 69)', () => {
   it('le même matériel changé ailleurs n’est pas remplacé en silence', async () => {
     const sansModule = { ...EXEMPLE, materiel: { ...EXEMPLE.materiel, module: null } }

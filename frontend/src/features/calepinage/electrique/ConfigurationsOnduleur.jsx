@@ -2,7 +2,8 @@ import { useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { formatNumber } from '../../../lib/format'
 import { Badge, Button, Spinner } from '../../../ui'
-import { AvisConflit } from './AvisSaisies'
+import { AvisConflit, AvisRelecture } from './AvisSaisies'
+import { lectureRelancable } from './ecritureElectrique'
 import { refusParChamp } from './entreeElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
 
@@ -34,11 +35,12 @@ export default function ConfigurationsOnduleur({
 }) {
   const [donnees, setDonnees] = useState(donneesInitiales)
   const [ouvert, setOuvert] = useState(ouvertDOffice)
-  const [erreur, setErreur] = useState(null)
+  const [erreur, setErreur] = useState(null) // le refus d'une application
+  const [echecLecture, setEchecLecture] = useState(null) // { relancable } : la dernière lecture des cartes a échoué
 
   const charger = () => calepinageApi.calepinages.configurationsOnduleur(calepinageId)
-    .then((res) => { setDonnees(res?.data ?? null); setErreur(null) })
-    .catch(() => setErreur('Comparaison indisponible.'))
+    .then((res) => { setDonnees(res?.data ?? null); setErreur(null); setEchecLecture(null) })
+    .catch((err) => setEchecLecture({ relancable: lectureRelancable(err) }))
 
   const { ecrire, enCours, conflits, garder, recharger } = useEcritureElectrique(calepinageId, {
     relire: () => Promise.all([surRecharger?.(), charger()]),
@@ -69,7 +71,14 @@ export default function ConfigurationsOnduleur({
           Comparer avec d’autres onduleurs
         </button>
       )}
-      {ouvert && !donnees && !erreur && <Spinner />}
+      {ouvert && !donnees && !erreur && !echecLecture && <Spinner />}
+      {/* Cartes déjà lues : gardées et marquées ; sans carte, l'échec se dit seul. */}
+      {echecLecture?.relancable && (donnees
+        ? <AvisRelecture testid="acal617-pas-a-jour" onReessayer={charger} />
+        : <AvisRelecture texte="Comparaison indisponible." testid="acal617-erreur" onReessayer={charger} />)}
+      {echecLecture && !echecLecture.relancable && (
+        <p role="alert" className="text-sm text-destructive" data-testid="acal617-erreur">Comparaison indisponible.</p>
+      )}
       {erreur && <p role="alert" className="text-sm text-destructive" data-testid="acal617-erreur">{erreur}</p>}
       <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
       {donnees?.motif_vide && <p className="text-sm text-muted-foreground" data-testid="acal617-vide">{donnees.motif_vide}</p>}
