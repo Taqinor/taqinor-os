@@ -1325,3 +1325,55 @@ describe('suite pro-11 — V3 : un toit en pente rouvert garde le comparatif des
     expect(comparatif()).toEqual(avant);
   }, 120000);
 });
+
+describe('suite pro-11 — E110-11 : un toit effacé ne rend jamais son ancienne pose libre', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0; setupDom(); vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    banc.plan = true; carteAtelier = true;
+  });
+  afterEach(() => { banc.plan = false; carteAtelier = false; vi.unstubAllGlobals(); vi.resetModules(); });
+  const clic = (id: string) => document.getElementById(id)!.click();
+  const libre = () => document.getElementById('rp9-layout-mode-free')?.getAttribute('aria-pressed') === 'true';
+  const effacer = () => { clic('rp9-clear'); Array.from(document.querySelectorAll<HTMLButtonElement>('#rp9-question-effacer button')).find((b) => b.textContent === 'Effacer')!.click(); };
+  const geste = (g: string) => document.querySelector<HTMLButtonElement>(`[data-geste-atelier="${g}"]`)!.click();
+  /** Le panneau de disposition du repli (celui de l'ERP, avec le bouton « Libre »). */
+  async function atelierLibre() {
+    const api = await bootSuite(undefined, { avantBoot: () => { for (const e of Array.from(document.querySelectorAll('[id^=rp9-layout-]'))) e.remove(); } });
+    setBill('3000'); traceRoof(fakeMaps[0]); await flush();
+    clic('rp9-layout-toggle');
+    return api;
+  }
+
+  it('« Effacer » oublie la pose libre : le toit neuf est pavé comme un toit neuf, mode automatique', async () => {
+    await atelierLibre();
+    const neuf = txt('rp9-layout-count');
+    clic('rp9-layout-mode-free'); clic('rp9-layout-minus'); clic('rp9-layout-minus');
+    expect(Number(txt('rp9-layout-count'))).toBeLessThan(Number(neuf));
+    effacer();
+    traceRoof(fakeMaps[0]); await flush();
+    clic('rp9-layout-toggle'); // « Effacer » a fermé le panneau : on le rouvre sur le toit neuf
+    expect(libre()).toBe(false);
+    expect(txt('rp9-layout-count')).toBe(neuf);
+  }, 120000);
+
+  it('« Rétablir » après « Effacer » et un nouveau tracé ne ramène jamais le toit effacé', async () => {
+    const api = await atelierLibre();
+    clic('rp9-layout-mode-free'); clic('rp9-layout-minus'); clic('rp9-layout-minus'); geste('annuler'); await flush();
+    effacer(); traceRoof(fakeMaps[0], 12); await flush();
+    const zones = () => JSON.stringify((api().serializeLayout() as { zones: unknown[] }).zones);
+    const neuf = zones();
+    geste('retablir'); await flush();
+    expect(zones()).toBe(neuf);
+  }, 120000);
+
+  it('« Annuler » juste après « Effacer » rend toujours le toit ET sa pose libre', async () => {
+    const api = await atelierLibre();
+    const neuf = txt('rp9-layout-count');
+    clic('rp9-layout-mode-free'); clic('rp9-layout-minus'); clic('rp9-layout-minus');
+    effacer(); geste('annuler'); await flush();
+    clic('rp9-finish'); await flush();
+    const z = (api().serializeLayout() as { zones: { geometry?: { panels: unknown[]; mode?: string } }[] }).zones[0];
+    expect(z.geometry?.mode).toBe('free');
+    expect(z.geometry?.panels.length).toBe(Number(neuf) - 1); // la photo d'avant le dernier geste, comme avant
+  }, 120000);
+});

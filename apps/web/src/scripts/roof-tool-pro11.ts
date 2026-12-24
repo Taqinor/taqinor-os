@@ -2515,7 +2515,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
    *  la facture ni la liste des zones. Partagé par « Effacer » (reset complet) et
    *  « + Ajouter une zone » (nouveau tracé vierge sur la même facture). */
   function clearEditorState() {
-    layoutEditor.poseLibreAuPanActif(); // lot 22 — un pan neuf ne reçoit pas le placement libre du pan quitté
+    layoutEditor.poseLibreAuPanActif(true); // lot 22 + E110-11 — un pan neuf (ou un toit effacé) ne reçoit aucun placement libre d'avant
     vertices = [];
     closed = false;
     obstacles = [];

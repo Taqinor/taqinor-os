@@ -166,7 +166,7 @@ export interface LayoutEditor {
   reenterCustomLayout: (prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number], planAvant?: LayoutPlan | null) => void; // Lot 69 (reprise, Q5 ; R1)
   /** Lot 22 (reprise pose libre) — retire de l'éditeur un placement libre qui n'est pas celui du pan actif (à appeler
    *  dès que le pan actif change : « Voir », ajout, suppression d'un pan). */
-  poseLibreAuPanActif: () => void;
+  poseLibreAuPanActif: (oublier?: boolean) => void;
   /** PV25 — indices actuellement SÉLECTIONNÉS (sélection multiple), triés. */
   selection: () => number[];
   /** PV25 — remplace la sélection multiple (indices non occupés ignorés). */
@@ -606,15 +606,15 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   /** Lot 22 (reprise pose libre) — le placement libre appartient à SON pan : dès que le pan actif n'est plus celui-là,
    *  l'état libre (panneaux, historique, géométrie figée) quitte l'éditeur au lieu d'être reposé sur le pan suivant. La
    *  pose du pan quitté n'est pas perdue : elle a été enregistrée sur ce pan (`capturerGeometrieActive`) et revient
-   *  par `hydrateLayout` quand on y retourne. */
-  function poseLibreAuPanActif(): void {
-    const pan = ctx.activeAreaId ?? null;
+   *  par `hydrateLayout` quand on y retourne. E110-11 — `oublier` : le toit est effacé, la pose part même sous le même id. */
+  function poseLibreAuPanActif(oublier = false): void {
+    const pan = ctx.activeAreaId ?? null; if (oublier) workshopHistory.oublierRetablir(); // jamais « Rétablir » le toit effacé
     if (!ctx.freeMode && !ctx.freeState) { panPoseLibre = undefined; return; }
-    if (panPoseLibre === undefined) { panPoseLibre = pan; return; }
-    if (panPoseLibre === pan) return;
+    if (panPoseLibre === undefined && !oublier) { panPoseLibre = pan; return; }
+    if (panPoseLibre === pan && !oublier) return;
     ctx.freeMode = false;
     ctx.freeState = null;
-    if (ctx.poseLibreFigee && ctx.poseLibreFigee.areaId !== pan) ctx.poseLibreFigee = null;
+    if (ctx.poseLibreFigee && (oublier || ctx.poseLibreFigee.areaId !== pan)) ctx.poseLibreFigee = null;
     panPoseLibre = undefined;
     freeHistory.clear();
     setSelection([]);
