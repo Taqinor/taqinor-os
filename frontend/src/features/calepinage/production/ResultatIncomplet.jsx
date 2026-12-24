@@ -87,7 +87,7 @@ export function CeQuiEstSur({ data, parcours, avecNote = true, calepinageId = nu
   const ombres = (data?.cascade?.postes_lisibles?.postes || [])
     .find((p) => p.poste === 'ombres_proches' && p.statut === 'compte')
   // Item 14 (T4-U1-023) — des objets hauts sont posés mais leur ombre n'est pas comptée : « à compter », jamais « à renseigner ».
-  const ombresAMesurer = (parcours?.manque || []).some((m) => m?.code === 'ombres_non_mesurees')
+  const ombresAMesurer = Boolean(parcours?.ombres_a_compter) || (parcours?.manque || []).some((m) => m?.code === 'ombres_non_mesurees')
   const modules = data?.pose?.total_modules
   // Le kWc dit à côté des panneaux POSÉS est celui de la pose (un fait servi, même sans simulation) : depuis
   // ACAL1602 `production.total.kwc` ne compte que les panneaux raccordés — il ne se lit ici qu'à défaut.

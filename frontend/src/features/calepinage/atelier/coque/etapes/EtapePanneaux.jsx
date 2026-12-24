@@ -20,13 +20,14 @@ import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, declarerSource, ecouterResultat, relireResultatPartage, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { partDeLaPosePubliee, partSimuleeALaTaille } from './panneaux/partPubliee' // Rejeu 24 (ACAL2028), lot 60
-import { fmtKwc, modulesServis, partNonLue, partSelonLaSimulation, partServie, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
+import { fmtKwc, modulesServis, partNonLue, partSelonLaSimulation, partServie, productionPubliee, productionSelonLaSimulation, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, raisonsProductionNulle } from '../../../production/productionNulle' // Lot 59 (rejeu 25)
 import Pourquoi from '../../../commun/Pourquoi' // ACAL1728 — le « ? » unique des chiffres
 import { RefusReplie } from '../../../commun/GroupesPretAEnvoyer' // Lot 69 (parcours-suite) — le détail replié d'un refus long
 import { useConfirmDialog } from '../../../../../ui/confirm' // ACAL2091 — le cadre de confirmation de l'application
+import { Outil } from './EtapeToit'
 import { GESTES, estCalepinageAuSol, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler / Rétablir de la barre de carte
 import { useCarteSoleilALEntree } from '../../carteSoleilALEntree' // ACAL1981 / ACAL1984
 import { PARAM_ONGLET } from '../../onglets'
@@ -726,6 +727,19 @@ function PersonnaliserDisposition({ lectureSeule, rafraichir, etat, g, sens = nu
   )
 }
 
+/** TEL-ANNULER — au téléphone, Annuler et Rétablir sur la carte : ceux de « Personnaliser la disposition » sont au fond du
+    tiroir réduit. Mêmes gestes que la barre de l'étape Toit ; la feuille 56 la montre au téléphone seulement. */
+function HistoriqueCarte({ lectureSeule, rafraichir }) {
+  const outils = lireOutils(document)
+  const geste = (nom) => () => { GESTES[nom](document); rafraichir() }
+  return (
+    <CarteFlottante role="toolbar" aria-label="Historique de la pose" className="cal-barre-outils-carte cal-barre-historique">
+      <Outil nom="annuler" libelle="Annuler" desactive={lectureSeule || !outils.annuler} onClick={geste('annuler')} />
+      <Outil nom="retablir" libelle="Rétablir" desactive={lectureSeule || !outils.retablir} onClick={geste('retablir')} />
+    </CarteFlottante>
+  )
+}
+
 const PICTO_PORTRAIT = (
   <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><rect x="0.75" y="0.75" width="8.5" height="14.5" rx="1" /></svg>
 )
@@ -905,6 +919,8 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   const calculEnCours = !publiee && (enAttente || simulationEnCours)
   const autrePan = !publiee && site?.panneaux > 0 && site.panneaux !== (figures.panneaux || 0)
   const pan = autrePan && figures.panneaux > 0 ? ' · ce pan' : ''
+  // X1 (cloud4) — « au prochain enregistrement » ne tient pas quand la simulation tourne ou attend une donnée.
+  const prodEtat = publiee || enAttente || figures.productionKwh != null ? null : productionSelonLaSimulation(figures.production, resultat)
   // ACAL1728 (reprise d'ACAL876) — chaque chiffre porte son « ? » (phrase du REGISTRE servi, `commun/Pourquoi.jsx`) : la
   // production publiée, celles de l'étape Résultats ; la pose du constructeur, celles de sa carte « Recommandation ».
   const indicateurs = publiee
@@ -924,6 +940,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
       // arbre) : nommée « estimation » (maquette v2) et dite « hors ombres proches » ; « simulation » seulement quand le
       // constructeur la lit au P50 d'une simulation complète (`affichageErp.texteProductionServie`). Jamais un chiffre prétendu ombré.
       [...(enAttente ? ['Production', 'Calcul en cours']
+        : prodEtat ? ['Production', '—']
         : figures.productionKwh != null ? productionDeLaPuce(figures.production)
         // M5 — la raison est celle que dit le constructeur (`affichageErp.raisonSansValeur`) : « au prochain enregistrement » seulement là où il
         // est vrai, sinon « calculée pour la conception du lead : X kWc — votre pose en compte Y kWc ».
@@ -937,9 +954,12 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
         <Pourquoi key="?" cle="toit.reco_couverture" />],
     ]
   const lus = indicateurs.filter(([, valeur]) => valeur)
+  // TEL-FACTURE — une raison écrite à la place d'un chiffre (« non calculée : renseignez la facture ») prend sa propre ligne.
+  const enPhrase = (t) => t.length > 20 && !/^[≈\d]/.test(t)
   // ACAL2138 — Panneaux / Puissance / Production, les valeurs MÊMES de la carte, publiées pour la poignée du tiroir (téléphone).
   const resumeTiroir = lus.filter(([libelle]) => libelle !== 'Total du site' && libelle !== 'De la consommation')
-    .map(([libelle, valeur], i) => ({ libelle, valeur, court: i === 0 && /^\d+$/.test(valeur) ? `${valeur} panneau${Number(valeur) > 1 ? 'x' : ''}`
+    .map(([libelle, lue]) => [libelle, libelle === 'Production' && prodEtat ? prodEtat.court : lue])
+    .map(([libelle, valeur], i) => ({ libelle, valeur, phrase: enPhrase(valeur), court: i === 0 && /^\d+$/.test(valeur) ? `${valeur} panneau${Number(valeur) > 1 ? 'x' : ''}`
       // ACAL1501 — sur la poignée (téléphone), l'estimation reste nommée, en un mot : jamais un chiffre nu pris pour une production ombrée.
       : libelle === 'Production · estimation' ? valeur.replace(/ · hors ombres proches$/, ' · estimation') : valeur }))
   // ACAL2029 — les chiffres du constructeur sont ceux de son dernier calcul (recalcul injoignable) : DIT à côté d'eux, dans la
@@ -975,7 +995,8 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   return (
     <CarteFlottante className="cal-pan-puce" data-testid="cal-sur-carte-resume">
       {lus.map(([libelle, valeur, aide]) => (
-        <Indicateur key={libelle} libelle={aide && !tablette ? <>{libelle}{aide}</> : libelle} valeur={/\d/.test(valeur) ? <ValeurUnite texte={valeur} />
+        <Indicateur key={libelle} className={libelle === 'De la consommation' ? '' : libelle === 'Total du site' || enPhrase(valeur) ? 'cal-pan-puce-garde cal-pan-puce-ligne' : 'cal-pan-puce-garde'} libelle={aide && !tablette ? <>{libelle}{aide}</> : libelle} valeur={/\d/.test(valeur) ? <ValeurUnite texte={valeur} />
+          : valeur === '—' && libelle === 'Production' && prodEtat ? <PartPuceOmise court={prodEtat.court} motif={prodEtat.motif} />
           : valeur === '—' && libelle === 'De la consommation' ? (publiee ? <PartPuceOmise court={partPubliee?.court} motif={partPubliee?.motif} postes={prixManquants} />
             : <PartPuceOmise resultat={resultat} partDeLaConception={partDeLaConception} motif={calculEnCours ? null : motifPart} postes={prixManquants}
               court={calculEnCours ? 'calcul en cours' : null} />)
@@ -1173,6 +1194,7 @@ export default function EtapePanneaux({
         sens={tablette ? choixSens : null} />
       <AvisOmbresNonComptees manque={parcours?.manque} />
       <SurCarte>
+        <HistoriqueCarte lectureSeule={lectureSeule} rafraichir={rafraichir} />
         {/* ACAL2138 — la carte résumé vient APRÈS la carte d'ensoleillement : à même empilement, le dernier posé est au-dessus, ses trois valeurs ne passent plus dessous. */}
         <CarteSoleil>
           {etat.soleil.carte && <LegendeSoleil carte={etat.soleil.carte} g={g} builderApi={builderApi} />}

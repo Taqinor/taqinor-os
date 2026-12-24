@@ -1028,3 +1028,100 @@ test('ACAL988 — WebKit iPhone 13 : tap coin, « + » / « − », plein écran
     await navigateur.close()
   }
 })
+
+// Téléphone (lot téléphone, TEL-*) : mesures réelles que jsdom ne sait pas faire.
+async function ouvrirAuTelephone(page) {
+  await carteRefusee(page.context())
+  const id = await calepinageVide(page.request, { layout: true, site: true })
+  await page.goto(`/calepinage/${id}`)
+  await expect(page.getByTestId('cal-rail-etapes')).toBeVisible({ timeout: 240_000 })
+}
+const boite = (page, selecteur) => page.locator(selecteur).first().boundingBox()
+
+test.describe('TEL-COUCHE — téléphone couché 844×390', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })
+  test('le corps de la feuille de réglages a au moins la moitié de l’écran et la carte reste visible', async ({ page }) => {
+    test.setTimeout(600_000)
+    await ouvrirAuTelephone(page)
+    for (const etape of ['cal-etape-toit', 'cal-etape-panneaux']) {
+      await page.getByTestId(etape).click()
+      await expect.poll(async () => (await boite(page, '.cal-coque .cal-panneau-etape-corps'))?.height ?? 0).toBeGreaterThanOrEqual(195)
+      expect((await boite(page, '.cal-coque .cal-coque-centre')).width, 'la carte reste visible').toBeGreaterThanOrEqual(300)
+    }
+  })
+})
+
+test.describe('TEL-FACTURE — facture manquante au téléphone 390×844', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  test('la raison passe sous les chiffres, rien ne déborde de l’écran', async ({ page }) => {
+    test.setTimeout(600_000)
+    await page.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
+      const reelle = await route.fetch()
+      const corps = await reelle.json()
+      corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-tel', mapboxToken: null }
+      const c = corps.chiffrage
+      c.recalcul_en_cours = false
+      c.production_annuelle_kwh = { valeur: null, unite: 'kWh/an', source: null, etat: 'indisponible' }
+      c.omissions = [{ grandeur: 'production_annuelle_kwh', motif: 'renseignez la facture' }]
+      await route.fulfill({ response: reelle, json: corps })
+    })
+    await ouvrirAuTelephone(page)
+    await page.getByTestId('cal-etape-panneaux').click()
+    const phrase = page.locator('.cal-tiroir-phrase')
+    await expect(phrase).toContainText('renseignez la facture')
+    const b = await phrase.boundingBox()
+    expect(b.x).toBeGreaterThanOrEqual(0)
+    expect(b.x + b.width).toBeLessThanOrEqual(390.5)
+    expect(b.y, 'la raison est sous les chiffres').toBeGreaterThan((await boite(page, '.cal-tiroir-resume')).y + 8)
+  })
+})
+
+test.describe('TEL-ENTETE — en-tête compact au téléphone 390×844', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  test('bandeau du projet et alertes tiennent dans le haut de l’écran, aucune phrase coupée', async ({ page }) => {
+    test.setTimeout(600_000)
+    await ouvrirAuTelephone(page)
+    expect((await boite(page, '.cal-coque .cal-barre-projet')).height).toBeLessThanOrEqual(110)
+    const bande = page.locator('.cal-coque .cal-coque-alertes')
+    if (await bande.isVisible()) {
+      const b = await bande.boundingBox()
+      expect(b.y + b.height, 'fin de la bande des alertes').toBeLessThanOrEqual(200)
+      const coupees = await bande.locator('p:not(.sr-only)').evaluateAll((ps) => ps.filter((p) => p.scrollWidth > p.clientWidth + 1 || p.scrollHeight > p.clientHeight + 1).length)
+      expect(coupees).toBe(0)
+    }
+  })
+})
+
+for (const [largeur, hauteur] of [[390, 844], [844, 390]]) {
+  test.describe(`TEL-ANNULER — Annuler et Rétablir sans balayer (${largeur}×${hauteur})`, () => {
+    test.use({ viewport: { width: largeur, height: hauteur }, hasTouch: true, isMobile: true })
+    test('les deux boutons de l’étape Panneaux sont dans l’écran et sous le doigt', async ({ page }) => {
+      test.setTimeout(600_000)
+      await ouvrirAuTelephone(page)
+      await page.getByTestId('cal-etape-panneaux').click()
+      const barre = page.getByRole('toolbar', { name: 'Historique de la pose' })
+      for (const name of ['Annuler', 'Rétablir']) {
+        const bouton = barre.getByRole('button', { name })
+        await expect(bouton).toBeInViewport({ ratio: 1 })
+        expect(await bouton.evaluate((b) => {
+          const r = b.getBoundingClientRect()
+          return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+        }), `${name} n’est recouvert par rien`).toBe(true)
+      }
+    })
+  })
+}
+
+test.describe('TEL-44 — au téléphone, les liens et le « ? » des résultats font 44 px', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  test('chaque lien de liste, chaque « ? » et le lien de la fiche du lead ont une cible de 44 px', async ({ page }) => {
+    test.setTimeout(600_000)
+    await ouvrirAuTelephone(page)
+    await page.getByTestId('cal-etape-resultats').click()
+    const cibles = page.locator('.cal-coque li a.underline, .cal-coque li button[aria-label^="Pourquoi"]').filter({ visible: true })
+    for (const cible of await cibles.all()) {
+      await cible.scrollIntoViewIfNeeded()
+      expect((await cible.boundingBox()).height, await cible.textContent()).toBeGreaterThanOrEqual(43.5)
+    }
+  })
+})

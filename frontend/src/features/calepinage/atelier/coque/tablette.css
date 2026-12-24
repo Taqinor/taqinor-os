@@ -38,6 +38,9 @@
   .cal-coque .cal-res-legende:has(> button) { height: auto; }
   .cal-coque .cal-res-legende > button { min-width: 44px; min-height: 44px; }
   .cal-coque .cal-brouillon-bouton { min-height: 44px; }
+  /* CHAMPS-36 — « Longueur » / « Largeur » d'un obstacle (36 px) et « Réessayer » de l'erreur de chargement. */
+  .cal-coque :is(#rp9-obs-length, #rp9-obs-width) { min-height: 44px; }
+  .cal-coque [data-testid='cal-erreur-chargement'] button { min-height: 44px; }
 }
 
 /* P101-09 (téléphone) — « Voir la fiche du module » : la zone invisible de 44 px ne valait qu'à partir de 640 px. */

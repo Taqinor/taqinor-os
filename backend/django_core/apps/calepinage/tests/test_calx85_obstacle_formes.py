@@ -40,6 +40,7 @@ from .test_pret_a_envoyer import _Document, _forme_du_contrat
 from apps.calepinage.services.io_layout import (
     ImportLayoutRefuse, valider_document,
 )
+from apps.calepinage.services.planche_mentions import NOMS_D_OBSTACLES
 
 ECHANTILLONS = (pathlib.Path(__file__).resolve().parents[1]
                 / 'contract_samples')
@@ -138,6 +139,15 @@ class CleAdditiveTest(SimpleTestCase):
 
     def test_un_document_avec_les_trois_formes_est_valide(self):
         self.assertEqual(erreurs(document_avec_formes()), [])
+
+    def test_obs_types_neufs_passent_la_porte_et_sont_nommes(self):
+        for nom, libelle in (('fenetre_toit', 'Fenêtre de toit'),
+                             ('chauffe_eau_solaire', 'Chauffe-eau solaire')):
+            document = document_avec_formes()
+            document['zones'][0]['obstacles'][0]['type'] = nom
+            self.assertEqual(erreurs(document), [])
+            valider_document(document)
+            self.assertEqual(NOMS_D_OBSTACLES[nom], libelle)
 
     def test_retirer_les_cles_rend_le_document_de_depart(self):
         """Définition opérationnelle d'« additif » : rien d'autre ne change."""

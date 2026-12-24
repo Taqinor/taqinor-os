@@ -7,6 +7,7 @@
    câblage de l'inventaire `documents/`) ; « ← Raccordement » rouvre l'étape Électrique. Toutes les charges utiles viennent
    des échantillons de contrat. */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { exempleContrat } from '../../../../../test/fixtures/contractSamples'
@@ -873,6 +874,24 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
   }
   afterEach(() => oublierLecturesServies())
 
+  it('TEL-ANNULER : Annuler et Rétablir sont sur la carte, au téléphone, avec les gestes du constructeur', () => {
+    constructeur()
+    const annuler = document.createElement('button')
+    annuler.id = 'rp9-layout-undo'
+    const geste = vi.fn()
+    annuler.addEventListener('click', geste)
+    document.body.appendChild(annuler)
+    ouvrir(cibleServie('exemple'), new Promise(() => {}))
+    const barre = screen.getByRole('toolbar', { name: 'Historique de la pose' })
+    fireEvent.click(within(barre).getByRole('button', { name: 'Annuler' }))
+    expect(geste).toHaveBeenCalledOnce()
+    expect(within(barre).getByRole('button', { name: 'Rétablir' })).toBeDisabled()
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    expect(css).toContain('.cal-coque .cal-coque-sur-carte .cal-barre-historique.cal-barre-historique { display: none; }')
+    expect(css).toMatch(/@media \(max-width: 639px\), \(orientation: landscape\)[^{]+\{\s*\.cal-coque [^{]+\.cal-barre-historique\.cal-barre-historique \{ display: flex;/)
+    annuler.remove()
+  })
+
   it('à l’ouverture puis au rechargement, chaque carte dit panneaux · kWc · part servie ; en vol, aucun pourcentage', async () => {
     let repondre
     constructeur()
@@ -891,6 +910,16 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     await waitFor(() => expect(rouverte.facture).toHaveTextContent('12 panneaux · 6,96 kWc · Factures du lead · ≈ 62 % de la consommation'))
     await waitFor(() => expect(rouverte.max).toHaveTextContent('20 panneaux · 11,60 kWc · ≈ 68 % de la consommation'))
     expect(rouverte.max).not.toHaveTextContent('105')
+  })
+
+  it('TEL-FACTURE : la raison de la production prend sa ligne, les chiffres gardent la leur', async () => {
+    constructeur()
+    document.body.insertAdjacentHTML('beforeend', '<p id="rp9-reco-prod">production non calculée : renseignez la facture</p>')
+    ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture') }))
+    const puce = await screen.findByTestId('cal-sur-carte-resume')
+    const phrase = await waitFor(() => { const n = puce.querySelector('.cal-pan-puce-ligne'); expect(n).toHaveTextContent('renseignez la facture'); return n })
+    expect(phrase).toHaveClass('cal-pan-puce-garde')
+    expect([...puce.querySelectorAll('.cal-pan-puce-garde:not(.cal-pan-puce-ligne)')].map((n) => n.textContent).join(' ')).toContain('2,90')
   })
 
   // Lot 69 (parcours, point 14) — la part de « Le plus de panneaux » pas encore lue : sous la carte, une phrase le dit (en vol
