@@ -67,3 +67,40 @@ Non corrigés, à décider :
   compris dossier vide — c'est le défilement voulu vers la carte (lot 67, avec ses tests). Pistes : ne pas
   défiler sur un dossier sans toit, annuler dès que l'utilisateur a touché la page ;
 - une adresse sur un onglet non premier défile toujours vers lui, au rechargement aussi (voulu).
+
+## Suite du 24/12
+
+**Point 1** — la base porte désormais la correction faite ailleurs (`f778bdb634`, même cause, même remède) :
+la base est refusionnée et sa version du parcours ACAL2038 est gardée telle quelle (aucune différence avec
+la base sur ces lignes). Rien d'AUTRE n'a été trouvé sur ce parcours : aucun défaut du produit. Seul reste
+de cette branche dans le fichier : la même course dans ACAL1641 (l. 1131-1134, un retrait seul), rouge
+reproduit sous charge par Playwright, vert après.
+
+**Point 3, suite** — seconde vague (réponses simulées, pas de vrai serveur) : étape Électrique, choix du
+nombre d'onduleurs et dérogation (`d321bc2639`) ; dans la page, variante, renvoi après panne et mise à jour
+du devis (`73d96c8ba1`, le renvoi d'une variante écrivait le calepinage principal) ; pose réelle, retrait
+et version (`7c425efc6f`) ; simulation et reprise du matériel (`80677d436f`) ; fiche : archiver, restaurer,
+modèle (`8dc725a98f` ; « dupliquer » ne relit ni ne renvoie, l'écran invite à vérifier la liste).
+
+Les six constats de la contre-relecture sont corrigés, rouge puis vert : jeton adopté seulement si le reste
+du document est celui lu (`5dbaa73005`) ; référence d'un poste de pertes comparée (`2db3ede299`) ;
+affectation manuelle des chaînes retrouvée (`ea6c53b8a7`) ; poste mensuel retrouvé (`c5186c823a`) ; plus de
+message flottant à côté d'un succès retrouvé (`bcbf41eb6b`) ; « non confirmé » au lieu d'un échec affirmé
+(`07e8467245`) ; plus : horizon « Vérification… » (`d818993442`), écriture électrique retrouvée notée même
+si l'écran n'a pas pu se relire (`8a2b80e056`).
+
+Restes : `PanneauAllees` garde toujours l'ancien jeton après une réponse retrouvée et demande de recharger ;
+« Appliquer la cote » du relevé n'est pas relu ; une simulation lancée à la main et encore en file n'est pas
+visible dans le résultat servi (côté serveur) : l'écran dit « non confirmé » ; les familles listées plus
+haut comme hors vagues ; `useSaisiesElectriques` (autre lane) ; vu au passage, non corrigé : la fiche d'un
+calepinage déjà archivé s'ouvre sans son bandeau (lecture du code).
+
+**Point 4, suite** — téléphone en Expert : un geste de l'utilisateur annule le défilement tardif vers la
+carte (`b430c58da1`) ; aucun défilement sur un dossier sans toit tracé (`89f8230f98`). MESURÉ par
+Playwright (390 × 844) : dossier vide 413 → 0 px ; avec toit sans geste 413 → 413 (voulu) ; avec toit et
+geste avant 413 → 0. Ce second garde-fou lisait le document au montage et cassait quatre tests de la page :
+corrigé (`3106a3ce61`), le document n'est lu que si le défilement allait partir, jamais avant l'hydratation.
+
+**Contrôles sur la tête** : page + calepinage + API, 146 fichiers / 4 793 tests verts ; lint propre sur
+calepinage, pages ventes, API et e2e ; gardes de forme, de placement, d'erreurs d'écran et de contrats
+d'API vertes. Non relancés : suite frontend entière, `apps/web`, parcours e2e autres que ceux cités, CI.
