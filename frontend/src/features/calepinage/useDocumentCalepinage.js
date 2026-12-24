@@ -14,12 +14,14 @@ import { avancerJeton } from './brouillon'
    le reste de la conception était écrasé (portes ATL-G1-04 / SIT-03).
 
    Ce hook est l'UNIQUE lecture :
-     { etat: 'chargement' | 'ok' | 'erreur', document, empreinte, recharger }
+     { etat: 'chargement' | 'ok' | 'erreur', document, empreinte, perime, recharger }
    * `ok` seulement quand le serveur a répondu : `document` est alors l'objet
      lu (jamais `null`) et `empreinte` son jeton d'écriture (empreinte
      « document », contrat `calepinage_layout_section.json`) ;
    * un échec de lecture donne `erreur` — jamais un document vide : l'écran
      désactive ses boutons d'enregistrement et le dit ;
+   * Lot 69 — une RELECTURE en échec garde le document déjà lu du même calepinage, `perime` vrai :
+     l'écran l'affiche « pas à jour » ; le jeton reste `null`, rien ne s'écrit sur cette base ;
    * `appliquerSection(cle, valeur, empreinte)` reporte localement une section
      que l'écran vient d'écrire (document et jeton restent alignés).
 
@@ -49,6 +51,12 @@ export default function useDocumentCalepinage(calepinageId, { actif = true } = {
   useEffect(() => {
     if (!actif || !calepinageId) return undefined
     let annule = false
+    const echec = () => setLecture((avant) => ({
+      cle,
+      ...ILLISIBLE,
+      id: calepinageId,
+      garde: avant.id === calepinageId ? (avant.etat === 'ok' ? avant.document : avant.garde) ?? null : null,
+    }))
     // `then` : un échec SYNCHRONE de l'appel est aussi une lecture en échec.
     Promise.resolve()
       .then(() => calepinageApi.calepinages.layout(calepinageId))
@@ -56,12 +64,13 @@ export default function useDocumentCalepinage(calepinageId, { actif = true } = {
         if (annule) return
         const donnees = res?.data
         if (!estDocument(donnees)) {
-          setLecture({ cle, ...ILLISIBLE })
+          echec()
           return
         }
         const brut = donnees.roof_layout
         setLecture({
           cle,
+          id: calepinageId,
           etat: 'ok',
           document: estDocument(brut) ? brut : {},
           // ACAL360 — un document vide n'a pas d'empreinte : son jeton est ''.
@@ -69,7 +78,7 @@ export default function useDocumentCalepinage(calepinageId, { actif = true } = {
         })
       })
       .catch(() => {
-        if (!annule) setLecture({ cle, ...ILLISIBLE })
+        if (!annule) echec()
       })
     return () => { annule = true }
   }, [calepinageId, actif, cle])
@@ -86,9 +95,12 @@ export default function useDocumentCalepinage(calepinageId, { actif = true } = {
 
   let courant = lecture.cle === cle ? lecture : CHARGEMENT
   if (actif && !calepinageId) courant = ILLISIBLE
+  // `garde` n'existe que sur une lecture en échec ; elle reste servie pendant le « Réessayer ».
+  const garde = lecture.id === calepinageId ? lecture.garde ?? null : null
   return {
     etat: courant.etat,
-    document: courant.document,
+    document: courant.document ?? garde,
+    perime: garde !== null,
     empreinte: courant.empreinte,
     // Change à CHAQUE lecture serveur (jamais à une application locale) : un
     // écran s'en sert pour n'hydrater sa saisie qu'une fois par lecture.
