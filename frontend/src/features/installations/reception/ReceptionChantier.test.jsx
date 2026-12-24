@@ -938,13 +938,18 @@ describe('ACHT1380 — Réception avec le client', () => {
     installationsApi.getChantierReception.mockResolvedValue({ data: { ...vide, date_pose: null, date_pose_fin: null, equipe_nom: null, reserves: [
       { ...servie, id: 801, photo: null, memo: { ...servie.memo, transcription: '' }, retrait: null },
       { ...servie, id: 802, description: 'Joint à reprendre', photo: null, memo: null, retrait: null },
+      { ...servie, id: 803, photo: null, memo: { ...servie.memo, url: null, audio_reserve: true, transcription: 'Retenue de [montant réservé au bureau]' }, retrait: null },
     ] } })
     monter()
     await screen.findByRole('button', { name: 'Faire signer la réception' })
     expect(document.querySelector('.ch-reception__entete .ch-bandeau__sous').textContent).toBe('pose : à renseigner · équipe : à renseigner')
-    const [sansTexte, nue] = document.querySelectorAll('.ch-reception__reserve')
+    const [sansTexte, nue, reservee] = document.querySelectorAll('.ch-reception__reserve')
     expect(sansTexte.querySelector('audio')).toHaveAttribute('src', servie.memo.url)
     expect(sansTexte.querySelector('.ch-reception__memo')).toBeNull()
+    // Son réservé au bureau : la phrase, jamais un lecteur mort.
+    expect(reservee.querySelector('audio')).toBeNull()
+    expect(within(reservee).getByText('Enregistrement réservé au bureau')).toBeInTheDocument()
+    expect(within(sansTexte).queryByText('Enregistrement réservé au bureau')).toBeNull()
     expect(nue.querySelector('audio')).toBeNull()
     expect(nue.querySelector('.ch-reception__memo')).toBeNull()
     expect(nue.querySelector('img')).toBeNull()

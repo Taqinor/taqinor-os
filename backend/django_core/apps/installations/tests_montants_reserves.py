@@ -251,18 +251,86 @@ class AutresLecteursTests(_Socle, TestCase):
         self.assertIs(self._peut_supprimer(self.tech, memo), True)
         self.assertEqual(self._supprimer_memo(self.tech, memo).status_code, 204)
 
-    def test_p49_01_qui_lit_le_memo_l_entend(self):
-        from unittest import mock
-
+    def _piece(self, nom='son.webm', mime='audio/webm'):
         from django.contrib.contenttypes.models import ContentType
 
         from apps.records.models import Attachment
-        memo = self._memo('Goulotte à refixer.', self.resp)
-        memo.audio = Attachment.objects.create(
+        return Attachment.objects.create(
             company=self.company, content_type=ContentType.objects.get_for_model(Intervention),
-            object_id=self.iv.id, file_key='test/son.webm', filename='son.webm',
-            size=3, mime='audio/webm')
+            object_id=self.iv.id, file_key=f'test/{nom}', filename=nom, size=3, mime=mime)
+
+    def _memo_sonore(self, texte, auteur):
+        memo = self._memo(texte, auteur)
+        memo.audio = self._piece()
         memo.save(update_fields=['audio'])
+        return memo
+
+    def _ecoutes(self, user, memo):
+        """Le même son par ses deux adresses : la sienne et celle des photos."""
+        base = f'{BASE}/interventions/{self.iv.id}'
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'son', None)):
+            return [_api(user).get(f'{base}/{chemin}/fichier/')
+                    for chemin in (f'memos/{memo.id}', f'photos/{memo.audio_id}')]
+
+    def _son_servi(self, user, memo):
+        """``(adresse, réservé)`` du mémo, dans ``memos/`` puis à la réception."""
+        lu = _api(user).get(f'{BASE}/interventions/{self.iv.id}/memos/')
+        self.assertEqual(lu.status_code, 200, lu.data)
+        ligne = {m['id']: m for m in lu.data}[memo.id]
+        Reserve.objects.filter(installation=self.inst, retiree_le__isnull=True).update(memo=memo)
+        lu = _api(user).get(f'{BASE}/chantiers/{self.inst.id}/reception/')
+        self.assertEqual(lu.status_code, 200, lu.data)
+        recu = [r['memo'] for r in lu.data['reserves'] if r['memo']][0]
+        return ((ligne['audio_url'], ligne['audio_reserve']), (recu['url'], recu['audio_reserve']))
+
+    def _pieces_de_la_galerie(self, user):
+        r = _api(user).get(f'{BASE}/interventions/{self.iv.id}/photos/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return [p['id'] for p in r.data['sans_creneau']]
+
+    def test_son_d_un_memo_a_montant_reserve_sur_tous_ses_chemins(self):
+        """Un son ne se masque pas en partie : texte réservé, son réservé."""
+        memo = self._memo_sonore(TEXTE, self.resp)
+        self.assertEqual(self._son_servi(self.tech, memo), ((None, True), (None, True)))
+        self.assertNotIn(memo.audio_id, self._pieces_de_la_galerie(self.tech))
+        for r in self._ecoutes(self.tech, memo):
+            self.assertEqual(r.status_code, 403, getattr(r, 'data', r))
+            self.assertEqual(r.data['code'], 'droit_manquant')
+            self.assertIn('Enregistrement réservé au bureau', r.data['detail'])
+        with mock.patch('apps.records.views.fetch_attachment', return_value=(b'son', None)):
+            r = _api(self.tech).get(f'/api/django/records/attachments/{memo.audio_id}/download/')
+        self.assertEqual(r.status_code, 404)
+        # Le bureau l'entend, par les deux adresses.
+        for user in (self.resp, self.directeur):
+            for url, reserve in self._son_servi(user, memo):
+                self.assertTrue(url.endswith(f'/memos/{memo.id}/fichier/'), url)
+                self.assertIs(reserve, False)
+            self.assertIn(memo.audio_id, self._pieces_de_la_galerie(user))
+            for r in self._ecoutes(user, memo):
+                self.assertEqual((r.status_code, r.content), (200, b'son'), user.username)
+
+    def test_l_auteur_entend_toujours_son_memo(self):
+        from apps.installations.auteurs_textes import noter_retouche
+        memo = self._memo_sonore(TEXTE, self.tech)
+        for retouche in (False, True):   # puis le bureau retouche le texte
+            if retouche:
+                noter_retouche(memo, 'transcript', self.resp)
+            for url, reserve in self._son_servi(self.tech, memo):
+                self.assertTrue(url)
+                self.assertIs(reserve, False)
+            self.assertEqual([r.status_code for r in self._ecoutes(self.tech, memo)], [200, 200])
+
+    def test_memo_sans_montant_ou_sans_transcription_reste_audible(self):
+        for texte in ('Goulotte à refixer.', ''):
+            memo = self._memo_sonore(texte, self.resp)
+            for url, reserve in self._son_servi(self.tech, memo):
+                self.assertTrue(url)
+                self.assertIs(reserve, False)
+            self.assertIn(memo.audio_id, self._pieces_de_la_galerie(self.tech))
+            self.assertEqual([r.status_code for r in self._ecoutes(self.tech, memo)], [200, 200])
+
+    def test_p49_01_qui_lit_le_memo_l_entend(self):
+        memo = self._memo_sonore('Goulotte à refixer.', self.resp)
         etranger = User.objects.create_user(
             username='tech2-p49', password='x', company=self.company, role=self.tech.role)
         autre = Intervention.objects.create(

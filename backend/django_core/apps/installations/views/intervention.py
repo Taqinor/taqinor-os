@@ -915,7 +915,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         interv = self.get_object()
         field_services.seed_shotlist_slots(interv.company)
         slots = field_services.active_shotlist(interv.company)
-        by_slot = field_services.photos_by_slot(interv)
+        by_slot = field_services.pieces_lisibles_par_creneau(interv, request.user)
         metas = field_services.metas_photos_intervention(interv)
 
         def photo_payload(att):

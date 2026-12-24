@@ -480,12 +480,39 @@ def url_photo(intervention_id, attachment_id):
             f'/photos/{attachment_id}/fichier/')
 
 
-def url_son_memo(memo):
-    """P49-01 — adresse du SON d'un mémo (``None`` : aucun son), servie par
+MESSAGE_SON_RESERVE = (
+    "Enregistrement réservé au bureau : ce mémo contient un montant.")
+
+
+def son_reserve(memo, user=None):
+    """Le SON de ``memo`` est-il réservé pour ``user`` (défaut : le lecteur de
+    la requête) ? Un son ne se masque pas en partie : quand le texte du mémo
+    est réservé (``core.texte_libre.reserve``, le verdict qui masque ce texte),
+    l'enregistrement l'est tout entier. Le bureau l'entend, et qui l'a
+    enregistré aussi, même si un autre a retouché le texte depuis. Un mémo sans
+    texte n'est pas réservé : rien n'y dit un montant."""
+    from core import texte_libre
+    user = texte_libre.lecteur(user)
+    return bool(memo.audio_id) and texte_libre.reserve(memo, 'transcript', user) and (
+        memo.created_by_id is None or memo.created_by_id != user.pk)
+
+
+def sons_reserves(intervention, user=None):
+    """Les pièces jointes de l'intervention qui sont le son d'un mémo réservé
+    pour ``user`` (``son_reserve``) ; aucune requête pour le bureau."""
+    from core import texte_libre
+    if not texte_libre.masque(user):
+        return set()
+    return {m.audio_id for m in intervention.voice_memos.all() if son_reserve(m, user)}
+
+
+def url_son_memo(memo, user=None):
+    """P49-01 — adresse du SON d'un mémo (``None`` : aucun son, ou son réservé
+    au bureau, ``son_reserve``), servie par
     ``views.photos_client.SonMemoInterventionView`` à qui lit les mémos de
     l'intervention ; même raison que ``url_photo``."""
     return (f'/api/django/installations/interventions/{memo.intervention_id}'
-            f'/memos/{memo.pk}/fichier/') if memo.audio_id else None
+            f'/memos/{memo.pk}/fichier/') if memo.audio_id and not son_reserve(memo, user) else None
 
 
 def intervention_photos(intervention):
@@ -561,6 +588,14 @@ def photos_by_slot(intervention):
         cle = _slot_of_attachment(att)
         out.setdefault(cle, []).append(att)
     return out
+
+
+def pieces_lisibles_par_creneau(intervention, user):
+    """``photos_by_slot`` telle que ``user`` la lit : sans le son d'un mémo
+    réservé (``sons_reserves``) — ni son adresse, ni sa corbeille."""
+    reserves = sons_reserves(intervention, user)
+    return {cle: [att for att in pieces if att.pk not in reserves]
+            for cle, pieces in photos_by_slot(intervention).items()}
 
 
 _SLOT_PREFIX = 'slot:'

@@ -20,7 +20,8 @@ from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin, LectureDuModule
 from core.conflit_etat import ConflitEtat
 
-from .. import photos_client
+from .. import field_services, photos_client
+from ..droits_intervention import refus_de_role
 from ..permissions import (
     LectureDeLEtatSeulement,
     FicheReserveeAuBureau, REFUS_VUE_ETAT, lit_seulement_l_etat, peut_modifier_la_fiche,
@@ -102,12 +103,20 @@ def _fichier(data, mime):
     return reponse
 
 
+def _refuser_son_reserve(intervention, piece, request):
+    """Le son d'un mémo dont le texte porte un montant réservé au bureau
+    (``field_services.son_reserve``) : 403, quelle que soit l'adresse."""
+    if piece is not None and piece.pk in field_services.sons_reserves(intervention, request.user):
+        raise PermissionDenied(refus_de_role(field_services.MESSAGE_SON_RESERVE))
+
+
 class PhotoInterventionView(oa.JsonOnlyMixin, APIView):
     """Rejeu P4 n° 1, défaut 1 — le FICHIER d'une photo d'intervention, servi
     dans la portée de l'intervention (``interventions_de_terrain``). Un compte au
     rôle Technicien ne lit que les photos des interventions dont il est le
     technicien ou un membre de l'équipe. Hors portée, autre société, pièce
-    d'une autre intervention ou fichier absent : 404."""
+    d'une autre intervention ou fichier absent : 404. Le son d'un mémo réservé
+    au bureau : 403, comme sur sa propre route."""
     permission_classes = [LectureDeLEtatSeulement, LectureDuModule]  # refus d'état codé d'abord
 
     @oa.extend_schema(responses={(200, '*/*'): oa.OpenApiTypes.BINARY})
@@ -121,6 +130,7 @@ class PhotoInterventionView(oa.JsonOnlyMixin, APIView):
             raise NotFound('Intervention introuvable.')
         att = (photos_client.photo_de_l_intervention(intervention, photo_id)
                if 1 <= int(photo_id) <= oa.ID_MAX else None)
+        _refuser_son_reserve(intervention, att, request)
         data = fetch_attachment(att.file_key)[0] if att is not None else None
         if not data:
             raise NotFound('Photo introuvable.')
@@ -130,7 +140,8 @@ class PhotoInterventionView(oa.JsonOnlyMixin, APIView):
 class SonMemoInterventionView(oa.JsonOnlyMixin, APIView):
     """P49-01 — le SON d'un mémo vocal : qui lit les mémos de l'intervention
     (``memos/`` : ``interventions_de_terrain``) les entend. Hors portée, mémo
-    d'une autre intervention, sans son ou fichier absent : 404."""
+    d'une autre intervention, sans son ou fichier absent : 404. Texte réservé
+    au bureau pour ce compte : 403, le son ne se masque pas en partie."""
     permission_classes = [LectureDeLEtatSeulement, LectureDuModule]  # refus d'état codé d'abord
 
     @oa.extend_schema(responses={(200, '*/*'): oa.OpenApiTypes.BINARY})
@@ -140,6 +151,7 @@ class SonMemoInterventionView(oa.JsonOnlyMixin, APIView):
         memo = (intervention.voice_memos.select_related('audio').filter(pk=memo_id).first()
                 if 1 <= int(memo_id) <= oa.ID_MAX else None)
         son = memo.audio if memo is not None else None
+        _refuser_son_reserve(intervention, son, request)
         data = fetch_attachment(son.file_key)[0] if son is not None else None
         if not data:
             raise NotFound('Mémo introuvable.')
