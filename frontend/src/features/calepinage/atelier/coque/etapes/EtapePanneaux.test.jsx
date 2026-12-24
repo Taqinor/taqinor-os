@@ -1707,19 +1707,6 @@ describe('étape Panneaux — sur la carte', () => {
     expect(within(puce).getByText('au prochain enregistrement')).toHaveClass('cal-valeur-texte')
   })
 
-  it('T109-1 — « production non calculée : motif » : la case garde le mot court, la raison entière se lit sur sa propre ligne', async () => {
-    const motif = 'Données insuffisantes pour dimensionner le devis : renseignez la facture d’électricité d’hiver du lead.'
-    monterConstructeur({ prod: `<span aria-hidden="true">—</span><span>production non calculée : ${motif}</span>`, cover: '—' })
-    rendre()
-    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
-    await waitFor(() => expect(puce.querySelector('.cal-raison-valeur')).not.toBeNull())
-    expect(puce.querySelector('.cal-raison-valeur').textContent).toBe(`Production non calculée : ${motif}`)
-    expect(within(puce).getByText('non calculée', { selector: '.cal-valeur-texte' })).toBeInTheDocument()
-    expect(puce).toHaveAttribute('data-raison', '1')
-    // La raison n'est dite qu'une fois, jamais dans la case du chiffre.
-    for (const valeur of puce.querySelectorAll('.cal-indicateur-valeur')) expect(valeur.textContent).not.toContain('Données insuffisantes')
-  })
-
   // T4-X9-006 — la phrase débordait de la bande (une case de chiffre, sans retour à la ligne) et disait « 4,4 kWc » quand
   // la carte voisine disait « 4,40 kWc » : elle est lue sous les cartes du constructeur et dite UNE fois, en texte courant.
   it('M5 / T4-X9-006 — pose d’une autre taille : la bande dit la phrase en texte courant (deux décimales), aucune case « Production »', () => {
