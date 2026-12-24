@@ -252,6 +252,8 @@
     intervention:inconnu, max:inconnu, peut_choisir:booleen, photos:liste
 - frontend/src/api/installationsApi.js :: cocherChecklist -> /api/django/installations/chantiers/<>/cocher-checklist
     cle:inconnu, completion:inconnu, detail:inconnu, equipements_crees:inconnu, items:inconnu, resultats_series:inconnu
+- frontend/src/api/installationsApi.js :: cocherChecklistMuet -> /api/django/installations/chantiers/<>/cocher-checklist
+    cle:inconnu, completion:inconnu, detail:inconnu, equipements_crees:inconnu, items:inconnu, resultats_series:inconnu
 - frontend/src/api/installationsApi.js :: commanderBesoin -> /api/django/installations/chantiers/<>/commander-besoin
     bons_commande:inconnu, detail:texte, fournisseur:texte, fournisseurs:objet, sans_fournisseur:inconnu, statut_chantier:inconnu, statut_raison:inconnu
 - frontend/src/api/installationsApi.js :: confirmerToolReturn -> /api/django/installations/interventions/<>/confirmer-tool-return

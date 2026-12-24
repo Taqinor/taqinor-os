@@ -81,6 +81,14 @@ describe('tour 7 — un geste gardé dans la file ne déclenche jamais « Connex
     await lireLeCadre()
     expect(toasts).toEqual([])
   })
+  it('tour 8 — sans aucun geste, une lecture hors ligne ne dit rien ; une écriture perdue se dit', async () => {
+    coupe = true
+    enLigne.mockReturnValue(false)
+    await lireLeCadre()
+    expect(toasts).toEqual([])
+    await Promise.allSettled([api.post('/installations/essai/', {})])
+    expect(toasts).toHaveLength(1)
+  })
   it('le réseau revenu, une nouvelle coupure sans geste est redite une fois', async () => {
     coupe = true
     await cocher()

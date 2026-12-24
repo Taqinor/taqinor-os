@@ -16,7 +16,7 @@ import {
   discardModuleOp, flushModuleOutboxes, notifyOfflineOutboxChange, onOfflineOutboxChange,
   pendingModuleOps,
 } from '../../../lib/offlineOutbox'
-import { SANS_PHOTO, fieldOutbox, binaryOutbox } from './fieldOutbox'
+import { SANS_PHOTO, fieldOutbox, binaryOutbox, planifierReessai } from './fieldOutbox'
 import { useEnvoisEnCours } from './envoisEnCours'
 
 export function useFieldOutbox() {
@@ -49,6 +49,7 @@ export function useFieldOutbox() {
       setPending((all.length - fail.length) + (mods.length - modFail.length) + autres)
       setPendingPhotos(bin.length - binFail.length - autres)
       setFailed([...fail, ...binFail, ...modFail])
+      planifierReessai(all, bin)
     } catch { console.warn('useFieldOutbox (useFieldOutbox) : défensif') }
   }, [])
 
@@ -101,6 +102,8 @@ export function useFieldOutbox() {
     if (typeof window !== 'undefined') {
       window.addEventListener('online', goOnline)
       window.addEventListener('offline', goOffline)
+      // Le réseau a pu tomber entre le premier rendu et l'écoute : l'événement est alors passé.
+      if (navigator.onLine === false) goOffline()
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.addEventListener('message', onSwMessage)
       }
