@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 
 from .views.commissioning import PhotoReserveView, RecettePompageViewSet, RetirerReserveView
 from .views.confirmation_pose import ConfirmationDatePoseView, ConfirmationsDatePoseView  # ACHT1902
+from .views.chantier_synthese import NouvelleDonneeView  # ACHT1904 (S7)
 from .views.gps_tracking import InterventionPresenceView
 from .views.photos_client import (  # ACHT1903
     PhotoInterventionView, PhotosClientChantierView, PhotosClientInterventionView,
@@ -198,5 +199,9 @@ urlpatterns = [
          name='installations-chantier-photos-client'),
     path('chantiers/<int:pk>/photos-client/<int:photo_id>/relire/',
          RelirePhotoClientView.as_view(), name='installations-chantier-photo-client-relire'),
+    # ACHT1904 (S7) — « Donner des nouvelles » enregistre le geste : la ligne
+    # « client sans nouvelle » d'« Aujourd'hui » disparaît. Avant le routeur.
+    path('chantiers/<int:pk>/nouvelle-donnee/', NouvelleDonneeView.as_view(),
+         name='installations-chantier-nouvelle-donnee'),
     path('', include(router.urls)),
 ]

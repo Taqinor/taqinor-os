@@ -344,28 +344,68 @@ class ContratLot3MaterielTests(TestCase):
         self.assertEqual((sortie['equipe'], sortie['intervention_id'], sortie['lignes']),
                          (None, None, []))
 
-    def test_acht1513_technicien_lit_la_sortie_de_demain(self):
-        """D-CHL5-10 tient : sans droit d'achat, ``{date, a_charger}`` seulement,
-        et la sortie de demain y est (même lecture que le Planning)."""
-        from apps.installations.models import Equipe, Intervention
-        role = Role.objects.create(company=self.company, nom='Technicien',
-                                   permissions=['installation_voir'])
-        tech = User.objects.create_user(username='tech-1513', password='x',
+    def _technicien(self, username):
+        """Rôle « Technicien » RÉEL : il porte ``records_scope_equipe`` (un
+        rôle sans marqueur de portée voit tout et masquerait l'écart)."""
+        role, _ = Role.objects.get_or_create(
+            company=self.company, nom='Technicien',
+            defaults={'permissions': list(dict(CANONICAL_SYSTEM_ROLES)['Technicien'])})
+        return User.objects.create_user(username=username, password='x',
                                         company=self.company, role=role)
+
+    def _get_en_tant_que(self, user):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        r = api.get(URL)
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        return r.data
+
+    def test_acht1513_technicien_lit_la_sortie_de_demain(self):
+        """D-CHL5-10 tient : sans droit d'achat, ``{date, a_charger}`` seulement.
+        Le technicien est affecté à l'INTERVENTION de demain sans être le
+        responsable du chantier. Sans la correction : la portée « chantiers dont
+        je suis responsable » écarte la sortie (``a_charger.equipes`` vide)."""
+        from apps.installations.models import Equipe, Intervention
+        tech = self._technicien('tech-1513')
+        chef = self._technicien('chef-1513')
         demain = date.today() + timedelta(days=1)
         inst = self._chantier('CH-M-T', self._bom(), pose=demain,
                               statut=Installation.Statut.EN_COURS)
-        inst.technicien_responsable = tech
+        inst.technicien_responsable = chef
         inst.save(update_fields=['technicien_responsable'])
         equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
-        equipe.membres.add(tech)
-        Intervention.objects.create(
+        interv = Intervention.objects.create(
             company=self.company, installation=inst, type_intervention='pose',
             date_prevue=demain, equipe_ref=equipe, technicien=tech)
-        api = APIClient()
-        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(tech)}')
-        r = api.get(URL)
-        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
-        self.assertEqual(set(r.data), {'date', 'a_charger'})
-        self.assertEqual([g['installation_id'] for g in r.data['a_charger']['equipes']],
-                         [inst.pk])
+        data = self._get_en_tant_que(tech)
+        self.assertEqual(set(data), {'date', 'a_charger'})
+        self.assertEqual(
+            [(g['installation_id'], g['intervention_id'])
+             for g in data['a_charger']['equipes']],
+            [(inst.pk, interv.pk)])
+
+    def test_acht1513_technicien_ne_lit_pas_la_sortie_d_un_autre(self):
+        """La portée ne s'élargit qu'à SES interventions : ni le chantier d'un
+        autre technicien, ni l'autre équipe du chantier où il intervient. Sans
+        la correction, sa propre sortie manque ; avec un élargissement au
+        chantier entier, celle de l'autre équipe apparaîtrait."""
+        from apps.installations.models import Equipe, Intervention
+        tech = self._technicien('tech-1513b')
+        autre = self._technicien('autre-1513b')
+        demain = date.today() + timedelta(days=1)
+        partage = self._chantier('CH-M-P', self._bom(), pose=demain,
+                                 statut=Installation.Statut.EN_COURS)
+        ailleurs = self._chantier('CH-M-A', self._bom(), pose=demain,
+                                  statut=Installation.Statut.EN_COURS)
+        a = Equipe.objects.create(company=self.company, nom='Équipe A')
+        b = Equipe.objects.create(company=self.company, nom='Équipe B')
+        mienne = Intervention.objects.create(
+            company=self.company, installation=partage, type_intervention='pose',
+            date_prevue=demain, equipe_ref=a, technicien=tech)
+        for chantier in (partage, ailleurs):
+            Intervention.objects.create(
+                company=self.company, installation=chantier, type_intervention='pose',
+                date_prevue=demain, equipe_ref=b, technicien=autre)
+        groupes = self._get_en_tant_que(tech)['a_charger']['equipes']
+        self.assertEqual([(g['installation_id'], g['intervention_id']) for g in groupes],
+                         [(partage.pk, mienne.pk)])
