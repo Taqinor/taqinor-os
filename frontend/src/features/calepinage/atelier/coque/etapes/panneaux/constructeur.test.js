@@ -8,7 +8,7 @@ import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp'
 import { DELAI_ATTENTE_CHIFFRE_MS, accorderNote, chiffreMaxEnAttente, contextePan, garderOmbre, gestes, lireConstructeur, ombreGardee, oublierOmbresGardees, phraseTaillesDeLaBande, signatureOmbre, useAttenteBornee, usePoseVivante } from './constructeur'
 import { oublierLecturesServies, useCibleFactures } from './lectures'
 import calepinageApi from '../../../../../../api/calepinageApi'
-import { reponseContrat } from '../../../../../../test/fixtures/contractSamples'
+import { exempleContrat, reponseContrat } from '../../../../../../test/fixtures/contractSamples'
 import EtapeResultats from '../EtapeResultats'
 
 vi.mock('../../../../../../api/calepinageApi', () => ({ default: {
@@ -414,9 +414,13 @@ describe('GUIDE-PUISSANCE — Résultats, « Ce qui est déjà sûr »', () => {
   afterEach(() => { cleanup() })
 
   const rendre = (panneauxEcran) => {
-    calepinageApi.calepinages.resultat.mockResolvedValue({ data: {
-      simule: false, pose: { total_modules: 26, kwc: null, pans: [] }, production: { total: { kwc: null } }, pertes: [],
-    } })
+    // La forme servie vient du contrat `calepinage_resultat` ; seuls les champs du cas sont posés.
+    const servi = structuredClone(exempleContrat('calepinage', 'calepinage_resultat'))
+    servi.simule = false
+    servi.pertes = []
+    servi.pose = { total_modules: 26, kwc: null, pans: [] }
+    servi.production = { total: { kwc: null } }
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi })
     for (const nom of ['explications', 'designContext', 'pertes', 'get']) calepinageApi.calepinages[nom].mockResolvedValue({ data: {} })
     calepinageApi.parametres.get.mockResolvedValue({ data: {} })
     const zone = { geometry: { panels: Array.from({ length: panneauxEcran }, () => ({})), count: panneauxEcran, kwc: panneauxEcran * 0.72 } }

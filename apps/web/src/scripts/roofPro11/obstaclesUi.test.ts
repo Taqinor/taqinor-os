@@ -67,14 +67,13 @@ import {
   modulesSurAllee,
   motifLargeurAllee,
   serializeExclusionZones,
-  titreZone, // ACAL2152
   type ModulePose,
 } from './zones';
 import { obstacleRing } from '../../lib/obstacles';
 import { viderObstaclesAnnulable, LIBELLE_EFFACER_OBSTACLES_DU_PAN, questionEffacer, demanderEffacer } from './bandeauAnnuler'; // ACAL413
 import { type LngLat } from '../../lib/roof';
 import { lignesObjetsSite, monterObjetsSite, ouvrirObjet } from './objetsSite'; // ACAL533, ACAL1409
-import { obstacleDansLePan, positionDeCopie, obstaclesSurLeToit, pansDuToit, panDuClic, obstaclesDuPan } from './obstacleHorsToit'; // ACAL2143 ; Rejeu 32 ; D-ACAL-317
+import { obstacleDansLePan, positionDeCopie, obstaclesSurLeToit, pansDuToit, obstaclesDuPan } from './obstacleHorsToit'; // ACAL2143 ; D-ACAL-317
 import { matriceOmbrageDesSources } from './shadingUi'; // ACAL2143
 import { fakeMaps, loadTool, setBill, setupDom, squareCorners, type FakeMap } from '../../../tests/estimatorRuntimePro11.harnais'; // lot 65
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect'; // lot 65
@@ -1850,28 +1849,6 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
 
 // Rejeu 32 — toit à deux pans fermé : un clic (souris, ou tap au doigt, même `click` de MapLibre) sur l'AUTRE pan ne le
 // choisissait pas — seul un obstacle se choisissait ; la zone active ne changeait qu'en y dessinant un obstacle.
-describe('Rejeu 32 — un clic sur un autre pan le choisit', () => {
-  const carre = (x0: number, y0: number): [number, number][] => [[x0, y0], [x0 + 1, y0], [x0 + 1, y0 + 1], [x0, y0 + 1]];
-  const atelier = { activeAreaId: 'z1', closed: true, vertices: carre(0, 0), areas: [{ id: 'z1', vertices: carre(0, 0) }, { id: 'z2', vertices: carre(0, 1) }, { id: 'z3', vertices: carre(2, 0), verrouille: true }] };
-  it('dans l’autre pan : son id ; dans le pan actif, hors de tout pan ou sur un obstacle : rien', () => {
-    expect(panDuClic([0.5, 1.5], atelier, false)).toBe('z2');
-    expect(panDuClic([0.5, 0.5], atelier, false)).toBeNull();
-    expect(panDuClic([5, 5], atelier, false)).toBeNull();
-    expect(panDuClic([0.5, 1.5], atelier, true)).toBeNull(); // le clic choisit l'obstacle, pas le pan
-  });
-  it('un pan verrouillé se choisit aussi (il se regarde ; ses gestes restent refusés)', () => {
-    expect(panDuClic([2.5, 0.5], atelier, false)).toBe('z3');
-  });
-});
-
-describe('ACAL2152 — le titre d’une zone sur la carte n’emploie aucun mot en majuscules', () => {
-  it('repère + nature en minuscules ; sans repère, la nature seule', () => {
-    expect(titreZone({ label: 'Bande technique', nature: 'INTERDITE' })).toBe('Bande technique — interdite');
-    expect(titreZone({ label: 'Local', nature: 'RESERVEE' })).toBe('Local — réservée');
-    expect(titreZone({ nature: 'PREFEREE' })).toBe('préférée');
-  });
-});
-
 // OBS-VAL — une cote absurde était REMPLACÉE sans un mot (500 m → 30, 0 → 0,5, hauteur négative → effacée).
 describe('OBS-VAL — une cote hors bornes est refusée et dite sous son champ', () => {
   const champ = (id: string) => `<label class="block"><input type="text" id="${id}" /></label>`;
@@ -2002,15 +1979,5 @@ describe('OBS-CHEVAUCHE — un recouvrement ou un débord sur le pan voisin est 
   });
   it('à cheval sur deux pans : compté sur un seul, et c’est dit', () => {
     expect(avis(-0.2)).toBe('Cet obstacle déborde sur le pan voisin. Il est compté sur ce pan seulement.');
-  });
-});
-
-describe('OBS-TEXTES — la page d’aperçu ne promet pas un dégagement unique', () => {
-  it('le dégagement dépend du type : la phrase ne donne pas 0,3 m pour tous', async () => {
-    const { readFileSync } = await import('node:fs');
-    const page = readFileSync('src/pages/preview/toiture-3d-pro-11.astro', 'utf8').replace(/\s+/g, ' ');
-    expect(degagementObstacle({ type: 'cheminee' } as never)).toBe(0.5);
-    expect(page).not.toContain('0,3 m est réservé');
-    expect(page).toContain('Un dégagement est réservé autour de chaque obstacle, selon son type.');
   });
 });

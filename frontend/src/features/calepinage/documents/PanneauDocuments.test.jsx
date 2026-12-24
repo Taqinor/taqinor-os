@@ -7,19 +7,10 @@ import { readFileSync } from 'node:fs'
 import { dateHeureMaroc } from '../../../lib/format'
 import { join } from 'node:path'
 
-/* ============================================================================
-   CALX320 — le panneau « Documents » BASCULE sur l'inventaire `documents/`
-   (CALX291/321/322), DISTINCT de `sorties/` (CALX19/20-24, retiré de CE
-   panneau — voir l'en-tête de `PanneauDocuments.jsx`).
-   ----------------------------------------------------------------------------
-   PACT10/PACT13 — AUCUNE CHARGE UTILE RETAPÉE ICI : les payloads viennent du
-   document committé `backend/django_core/apps/calepinage/contract_samples/
-   calepinage_documents.json`, le MÊME que le test backend
-   `apps/calepinage/tests/test_calx291_contrat_documents.py` affirme. Un mock
-   écrit à la main serait une DEUXIÈME source de vérité (l'incident
-   « AO — Tableau de bord » du 03/08/2026, exactement ce que ces helpers
-   empêchent).
-   ========================================================================== */
+/* CALX320 — le panneau « Documents » lit l'inventaire `documents/` (CALX291/321/322), distinct de `sorties/` (voir
+   `PanneauDocuments.jsx`). PACT10/PACT13 — aucune charge utile retapée ici : les payloads viennent du document committé
+   `contract_samples/calepinage_documents.json`, le même que `apps/calepinage/tests/test_calx291_contrat_documents.py`
+   affirme (un mock écrit à la main serait une deuxième source de vérité). */
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
@@ -1820,7 +1811,6 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
   })
 })
 
-
 describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma dessiné (ACAL1723)', () => {
   const pret = exempleContrat(APP, 'calepinage_pret_a_envoyer', 'exemple')
   const servirPieceCablagePrete = () => {
@@ -1988,9 +1978,7 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
   })
 })
 
-/* Reprise de 9609fe480 — `useResource` garde la dernière lecture quand ses paramètres changent : passer du calepinage A
-   (lu) au calepinage B dont la lecture échoue laissait les cartes de A à l'écran (`error && !data` faux, `data` = A). Un
-   autre calepinage est un autre panneau : rien de A ne survit au changement d'identifiant. */
+/* Reprise de 9609fe480 — un autre calepinage est un autre panneau : une lecture de B en échec ne garde rien de A. */
 describe('PanneauDocuments — changer de calepinage (reprise 9609fe480)', () => {
   it('A lu, puis B dont la lecture échoue : l’erreur de B, aucune carte de A', async () => {
     calepinageApi.calepinages.documents.mockImplementation((id) => (String(id) === '1'
