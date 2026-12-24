@@ -416,59 +416,236 @@ class SyntheseChantiersTests(TestCase):
 
 
 class AEncaisserParTrancheTests(TestCase):
-    """CRITIQUE I1 — le montant d'une tranche due est celui de SON échéance
-    (même tranche), jamais celui de l'échéance de même rang ; une tranche due
-    dont le montant n'est pas lisible n'entre ni dans le montant ni dans
-    ``nb_etapes`` (le compte et la somme couvrent les mêmes étapes)."""
+    """CRITIQUE I1, ACHT1991, ACHT1530 — un jalon prend SA tranche (clé, puis
+    phase), jamais celle de même rang ; rien n'est deviné. Sans base : les
+    tranches d'une vente sont données à ``_tranche_du_jalon``."""
 
-    def _calcul(self, dues, echeances_par_devis):
-        from types import SimpleNamespace
+    STANDARD = (('acompte', 'acompte'), ('materiel', 'intermediaire'), ('solde', 'solde'))
+
+    def _cle(self, nature, phase, cles=STANDARD, prises=()):
+        from apps.installations.synthese_chantiers import _tranche_du_jalon
+        tranches = [{'cle': c, 'type': t} for c, t in cles]
+        rang = _tranche_du_jalon(nature, phase, tranches, set(prises))
+        return None if rang is None else tranches[rang]['cle']
+
+    def test_chaque_jalon_prend_sa_tranche(self):
+        """Avant ACHT1530 un jalon « intermediaire » ne trouvait jamais la clé
+        ``materiel`` : la tranche matériel n'était jamais comptée."""
+        self.assertEqual(self._cle('acompte', None), 'acompte')
+        self.assertEqual(self._cle('solde', 'reception'), 'solde')
+        self.assertEqual(self._cle('intermediaire', 'appro'), 'materiel')
+        self.assertEqual(self._cle('intermediaire', None), 'materiel')
+
+    def test_mise_en_service_par_sa_phase_meme_derniere_tranche(self):
+        cles = (('commande', 'acompte'), ('livraison_materiel', 'intermediaire'),
+                ('mise_en_service', 'solde'))
+        self.assertEqual(self._cle('intermediaire', 'mes', cles), 'mise_en_service')
+        self.assertEqual(self._cle('acompte', None, cles), 'commande')
+
+    def test_jamais_la_tranche_d_une_autre_phase(self):
+        """Un jalon de pose sans tranche de pose ne prend pas le matériel."""
+        self.assertIsNone(self._cle('intermediaire', 'pose'))
+        self.assertIsNone(self._cle('solde', 'reception', self.STANDARD[:2]))
+        self.assertIsNone(self._cle('solde', 'reception', (('liberation_retenue', 'solde'),)))
+
+    def test_une_tranche_prise_ne_l_est_plus(self):
+        self.assertIsNone(self._cle('intermediaire', None, prises=(1,)))
+
+
+class ToutesTranchesExigiblesTests(TestCase):
+    """ACHT1530 — « À encaisser » : toute tranche exigible et non payée,
+    facturée ou non, sur de vraies ventes (échéancier 30 / 60 / 10)."""
+
+    _chantier = SyntheseChantiersTests._chantier
+    _get = SyntheseChantiersTests._get
+
+    def setUp(self):
+        SyntheseChantiersTests.setUp(self)
+        self.inst, self.devis = self._vente()
+
+    def _vente(self, company=None, statut=Installation.Statut.MATERIEL_COMMANDE):
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis, LigneDevis
+        company = company or self.company
+        n = next(_seq)
+        client = Client.objects.create(company=company, nom=f'Client {n}', prenom='ACHT1530')
+        devis = Devis.objects.create(
+            company=company, reference=f'DEV-ACHT1530-{n:04d}', client=client,
+            statut=Devis.Statut.ACCEPTE, date_acceptation=self.jour, taux_tva=Decimal('20'))
+        LigneDevis.objects.create(
+            devis=devis, produit=self.produit, designation='Panneau',
+            quantite=Decimal('10'), prix_unitaire=Decimal('1000'))
+        return self._chantier(statut, company=company, client=client, devis=devis), devis
+
+    def _jalon(self, tranche, phase, inst=None):
+        from apps.installations.models import JalonProjet
+        inst = inst or self.inst
+        return JalonProjet.objects.create(
+            company=inst.company, installation=inst, phase=phase, libelle=phase or 'Libre',
+            tranche_echeancier=tranche, atteint=True)
+
+    def _facture(self, cle, nature, statut='emise'):
+        """Facture de la tranche ``cle`` au montant de l'échéancier."""
+        from apps.ventes.models import Facture
+        e = self._echeance(cle)
+        ttc = Decimal(e['montant_ttc'])
+        ht = (ttc / Decimal('1.2')).quantize(Decimal('0.01'))
+        return ttc, Facture.objects.create(
+            company=self.company, reference=f'FAC-ACHT1530-{next(_seq):04d}', devis=self.devis,
+            client=self.devis.client, type_facture=nature, statut=statut, cle_tranche=cle,
+            libelle=f"{e['libelle']} 60 %", taux_tva=Decimal('20'),
+            montant_ht=ht, montant_tva=ttc - ht, montant_ttc=ttc)
+
+    def _tranches(self, api=None):
+        return self._get('synthese', api)['a_encaisser']['tranches']
+
+    def _echeance(self, cle):
+        from apps.ventes.models import Devis
+        from apps.ventes.selectors import etat_vente
+        return next(x for x in etat_vente(Devis.objects.get(pk=self.devis.pk))['prochaines_echeances']
+                    if x['cle'] == cle)
+
+    def test_materiel_exigible_compte_avec_le_libelle_de_l_echeancier(self):
+        """Échoue sans ACHT1530 : le jalon « intermediaire » ne trouvait pas
+        la clé ``materiel`` et l'acompte sans jalon n'était pas compté."""
+        self._jalon('intermediaire', 'appro')
+        bloc = self._get('synthese')
+        tranches = bloc['a_encaisser']['tranches']
+        attendu = [self._echeance('acompte'), self._echeance('materiel')]
+        self.assertEqual(tranches, [
+            {'installation_id': self.inst.pk, 'cle': e['cle'], 'libelle': e['libelle'],
+             'montant_ttc': f"{Decimal(e['montant_ttc']):.2f}"} for e in attendu])
+        self.assertEqual(set(tranches[0]), set(SYNTHESE['exemple']['a_encaisser']['tranches'][0]))
+        total = f"{sum(Decimal(e['montant_ttc']) for e in attendu):.2f}"
+        self.assertEqual(bloc['a_encaisser']['montant_ttc'], total)
+        self.assertEqual(bloc['a_encaisser']['nb_etapes'], 2)
+        par = {e['cle']: e['a_encaisser_ttc'] for e in bloc['par_etape']}
+        self.assertEqual(par['materiel_commande'], total)
+
+    def test_mise_en_service_exigible_comptee(self):
+        """Échoue sans ACHT1530 : aucune règle ne reliait la phase « mes » à
+        sa tranche. L'état de la vente est simulé (échéancier C&I)."""
         from unittest import mock
-        from apps.installations.synthese_chantiers import _a_encaisser
-        devis = {pk: SimpleNamespace(pk=100 + pk) for pk in (1, 2, 3)}
-        etats = {100 + pk: {'prochaines_echeances': e} for pk, e in echeances_par_devis.items()}
-        with mock.patch('apps.installations.services.chantiers_a_facturer', return_value=dues), \
-                mock.patch('apps.ventes.selectors.etat_vente_map', return_value=etats):
-            return _a_encaisser(None, None, {1, 2, 3},
-                                {1: 'planifie', 2: 'planifie', 3: 'installe'}, devis.get)
+        self._jalon('intermediaire', 'mes')
+        etat = {'factures': [], 'prochaines_echeances': [
+            {'cle': 'livraison_materiel', 'libelle': 'Livraison du matériel',
+             'type': 'intermediaire', 'montant_ttc': '5000.00'},
+            {'cle': 'mise_en_service', 'libelle': 'Mise en service',
+             'type': 'intermediaire', 'montant_ttc': '2000.00'}]}
+        with mock.patch('apps.ventes.selectors.etat_vente_map',
+                        return_value={self.devis.pk: etat}):
+            self.assertEqual(self._tranches(), [
+                {'installation_id': self.inst.pk, 'cle': 'mise_en_service',
+                 'libelle': 'Mise en service', 'montant_ttc': '2000.00'}])
 
-    def test_le_solde_du_prend_le_montant_du_solde_pas_du_premier_rang(self):
-        dues = [{'installation_id': 1, 'tranche': 'solde'}]
-        par_etape, total, nb = self._calcul(dues, {1: [
-            {'cle': 'materiel', 'libelle': 'Matériel', 'montant_ttc': '40000.00'},
-            {'cle': 'solde', 'libelle': 'Solde', 'montant_ttc': '10000.00'}]})
-        self.assertEqual(total, Decimal('10000.00'))
-        self.assertEqual(par_etape, {'planifie': Decimal('10000.00')})
+    def test_facturee_impayee_comptee_puis_payee_absente(self):
+        """Échoue sans ACHT1530 : une tranche facturée sortait du compte dès
+        l'émission, payée ou non."""
+        self._jalon('intermediaire', 'appro')
+        ttc, facture = self._facture('materiel', 'intermediaire')
+        materiel = [t for t in self._tranches() if t['cle'] == 'materiel']
+        self.assertEqual(materiel, [{
+            'installation_id': self.inst.pk, 'cle': 'materiel',
+            'libelle': 'Livraison du matériel', 'montant_ttc': f'{ttc:.2f}'}])
+        type(facture).objects.filter(pk=facture.pk).update(statut='payee')
+        # Payée : absente, et le jalon ne prend pas une autre tranche.
+        self.assertEqual([t['cle'] for t in self._tranches()], ['acompte'])
+
+    def test_brouillon_compte_encore(self):
+        self._jalon('intermediaire', 'appro')
+        self._facture('materiel', 'intermediaire', statut='brouillon')
+        self.assertEqual([t['cle'] for t in self._tranches()], ['acompte', 'materiel'])
+
+    def test_meme_tranche_jamais_deux_fois(self):
+        """Deux jalons pour la même tranche, un jalon d'acompte en plus de la
+        règle sans jalon, un second chantier du même devis : une fois."""
+        self._jalon('acompte', 'etude')
+        self._jalon('intermediaire', 'appro')
+        self._jalon('intermediaire', None)
+        self._chantier(Installation.Statut.SIGNE, client=self.devis.client, devis=self.devis)
+        self.assertEqual([t['cle'] for t in self._tranches()], ['acompte', 'materiel'])
+
+    def test_jalon_non_atteint_et_chantier_cloture(self):
+        """Un jalon défait n'est plus exigible ; un chantier clôturé garde la
+        tranche d'un jalon atteint, sans acompte supposé."""
+        jalon = self._jalon('solde', 'reception')
+        type(jalon).objects.filter(pk=jalon.pk).update(atteint=False)
+        self.assertEqual([t['cle'] for t in self._tranches()], ['acompte'])
+        type(jalon).objects.filter(pk=jalon.pk).update(atteint=True)
+        Installation.objects.filter(pk=self.inst.pk).update(statut=Installation.Statut.CLOTURE)
+        self.assertEqual([t['cle'] for t in self._tranches()], ['solde'])
+        self.assertEqual([x['installation_id'] for x in self._get('aujourdhui')['a_regler']
+                          if x['genre'] == 'a_encaisser'], [self.inst.pk])
+
+    def test_a_regler_une_ligne_par_chantier_meme_source(self):
+        """Échoue sans ACHT1530 : « À régler » n'avait aucune ligne d'argent."""
+        self._jalon('intermediaire', 'appro')
+        lignes = [x for x in self._get('aujourdhui')['a_regler'] if x['genre'] == 'a_encaisser']
+        self.assertEqual(len(lignes), 1)
+        self.assertEqual(set(lignes[0]), set(AUJOURDHUI['exemple_ligne_a_encaisser']))
+        self.assertEqual(lignes[0]['geste'], 'facturer_etape')
+        for libelle in ('Acompte (', 'Livraison du matériel ('):
+            self.assertIn(libelle, lignes[0]['detail'])
+
+    def _compte(self, *codes):
+        from apps.roles.models import Role
+        role = Role.objects.create(
+            company=self.company, nom=f'ACHT1530 {next(_seq)}', permissions=list(codes))
+        return User.objects.create_user(
+            username=f'acht1530-{next(_seq)}', password='x', company=self.company, role=role)
+
+    def test_sans_droit_aux_montants_aucun_montant(self):
+        """``ventes_voir`` seul : les tranches, sans aucun montant (ni clé, ni
+        texte d'« À régler ») ; sans ``ventes_voir`` : rien."""
+        from apps.installations import synthese_chantiers as sc
+        self._jalon('intermediaire', 'appro')
+        chantiers = Installation.objects.filter(company=self.company)
+        for codes, attendu in ((('installation_voir', 'ventes_voir'), 2),
+                               (('installation_voir',), 0)):
+            with self.subTest(codes=codes):
+                compte = self._compte(*codes)
+                servi = sc.tranches_a_encaisser(self.company, compte, chantiers)
+                self.assertEqual([t['montant_ttc'] for t in servi.get(self.inst.pk, [])],
+                                 [None] * attendu)
+                donnees = sc.aujourdhui(chantiers, compte, self.company, False)
+                lignes = [x for x in donnees['a_regler'] if x['genre'] == 'a_encaisser']
+                self.assertEqual(len(lignes), 1 if attendu else 0)
+                self.assertNotIn('DH', json.dumps(donnees['a_regler'], ensure_ascii=False))
+                self.assertEqual('a_encaisser' in donnees['synthese'], bool(attendu))
+                if attendu:
+                    bloc = donnees['synthese']['a_encaisser']
+                    self.assertIsNone(bloc['montant_ttc'])
+                    self.assertEqual([t['montant_ttc'] for t in bloc['tranches']], [None, None])
+
+    def test_autre_societe_rien(self):
+        from apps.installations import synthese_chantiers as sc
+        autre, _devis = self._vente(company=_societe('acht1530b'))
+        self._jalon('intermediaire', 'appro', autre)
+        self.assertNotIn(autre.pk, {t['installation_id'] for t in self._tranches()})
+        self.assertEqual(sc.tranches_a_encaisser(self.company, self.user, [autre]), {})
+
+    def test_nombre_de_requetes_constant(self):
+        """Autant de requêtes pour sept ventes que pour une."""
+        from apps.installations import synthese_chantiers as sc
+        self._jalon('intermediaire', 'appro')
+        self._facture('materiel', 'intermediaire')
+
+        def mesure():
+            chantiers = list(Installation.objects.filter(company=self.company)
+                             .select_related('client', 'devis'))
+            with CaptureQueriesContext(connection) as ctx:
+                servi = sc.tranches_a_encaisser(self.company, self.user, chantiers)
+            return len(servi), len(ctx)
+        mesure()  # caches chauds
+        nb, un = mesure()
         self.assertEqual(nb, 1)
-
-    def test_tranche_sans_montant_lisible_hors_du_compte(self):
-        dues = [{'installation_id': 1, 'tranche': 'acompte'},
-                {'installation_id': 2, 'tranche': 'acompte'},     # devis hors tête : []
-                {'installation_id': 3, 'tranche': 'solde'}]       # aucune échéance « solde »
-        par_etape, total, nb = self._calcul(dues, {
-            1: [{'cle': 'acompte', 'libelle': 'Acompte', 'montant_ttc': '30000.00'}],
-            2: [],
-            3: [{'cle': 'acompte', 'libelle': 'Acompte', 'montant_ttc': '5000.00'}]})
-        self.assertEqual(total, Decimal('30000.00'))
-        self.assertEqual(par_etape, {'planifie': Decimal('30000.00')})
-        self.assertEqual(nb, 1)
-
-    def test_rien_de_lisible_total_nul(self):
-        _p, total, nb = self._calcul([{'installation_id': 2, 'tranche': 'acompte'}], {2: []})
-        self.assertIsNone(total)
-        self.assertEqual(nb, 0)
-
-    def test_type_de_facture_servi_ne_masque_pas_la_cle(self):
-        """ACHT1991 — ``type`` est le type de FACTURE (``materiel`` y vaut
-        ``intermediaire``) : la tranche due se lit sur la clé, jamais sur lui."""
-        dues = [{'installation_id': 1, 'tranche': 'materiel'}]
-        par_etape, total, nb = self._calcul(dues, {1: [
-            {'cle': 'materiel', 'libelle': 'Matériel', 'type': 'intermediaire',
-             'montant_ttc': '40000.00'},
-            {'cle': 'solde', 'libelle': 'Solde', 'type': 'solde',
-             'montant_ttc': '10000.00'}]})
-        self.assertEqual(total, Decimal('40000.00'))
-        self.assertEqual(nb, 1)
+        premier = self.devis
+        for _ in range(6):
+            inst, self.devis = self._vente()
+            self._jalon('intermediaire', 'appro', inst)
+            self._facture('materiel', 'intermediaire')
+        self.devis = premier
+        self.assertEqual(mesure(), (7, un))
 
 
 class ContratLot3SyntheseTests(TestCase):

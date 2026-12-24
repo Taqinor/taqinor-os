@@ -157,58 +157,117 @@ class FilChantierTests(TestCase):
         self.technicien.first_name, self.technicien.last_name = 'Hamza', 'Chef'
         self.assertEqual(champ.to_representation(self.technicien), 'Hamza Chef')
 
-    def test_acht1503_aucun_champ_nom_ne_sert_l_identifiant(self):
-        """ACHT1503 (D-CHL5-25) — les quinze champs ``*_nom`` d'une personne
-        qui servaient encore l'identifiant de connexion servent
-        ``nom_personne`` ; plus aucun champ du sérialiseur ne lit ``username``."""
-        import inspect
-
-        from rest_framework import serializers as drf
-
-        from apps.installations import serializers as module
-        from apps.installations.nom_client import NomPersonneLu
-        personnes = set()
-        for nom, classe in inspect.getmembers(module, inspect.isclass):
-            if not issubclass(classe, drf.Serializer):
-                continue
-            for cle, champ in getattr(classe, '_declared_fields', {}).items():
-                self.assertNotIn('username', str(getattr(champ, 'source', None) or ''), (nom, cle))
-                if isinstance(champ, NomPersonneLu):
-                    personnes.add((nom, cle))
-        attendus = {
-            ('InterventionPreparationSerializer', 'confirme_par_nom'),
-            ('MaterielConsommationSerializer', 'valide_par_nom'),
-            ('VoiceMemoSerializer', 'created_by_nom'),
-            ('ReserveSerializer', 'assignee_nom'),
-            ('SafetyCheckItemSerializer', 'coche_par_nom'),
-            ('SafetySignoffSerializer', 'signe_par_nom'),
-            ('ProjetSerializer', 'responsable_nom'),
-            ('ProjetTacheSerializer', 'assigne_nom'),
-            ('EtapeApprobationAchatSerializer', 'approbateur_nom'),
-            ('OrdreAssemblageSerializer', 'responsable_nom'),
-            ('EtapeOrdreSerializer', 'fait_par_nom'),
-            ('LotPrelevementSerializer', 'operateur_nom'),
-            ('GpsConsentRecordSerializer', 'technicien_nom'),
-            ('PositionTechnicienSerializer', 'technicien_nom'),
-            ('GeofenceAlertSerializer', 'technicien_nom'),
-        }
-        self.assertLessEqual(attendus, personnes)
-        self.assertNotIn("'username'", inspect.getsource(module))
-        # Le champ sert le nom, à défaut le courriel : jamais l'identifiant.
-        champ = module.ReserveSerializer().fields['assignee_nom']
+    def _nommer_le_technicien(self):
         self.technicien.first_name, self.technicien.last_name = 'Hamza', 'Chef'
-        self.assertEqual(champ.to_representation(self.technicien), 'Hamza Chef')
-        self.assertNotEqual(champ.to_representation(self.commercial), self.commercial.username)
+        self.technicien.username = 'compte.interne'  # introuvable ailleurs dans les réponses
+        self.technicien.save(update_fields=['first_name', 'last_name', 'username'])
 
-    def test_acht1503_plus_aucun_lecteur_ne_sert_l_identifiant(self):
-        """ACHT1503 — les lecteurs hors sérialiseur (GPS, planning, exports,
-        synthèse, assistant, bon d'assemblage) passent par la règle de nom."""
-        racine = Path(__file__).resolve().parent
-        for nom in ('gps_tracking_service.py', 'planification_lot.py', 'selectors.py',
-                    'selectors_assistant.py', 'synthese_chantiers.py', 'activity_kitting.py',
-                    'assembly_pdf.py', 'bi_datasets.py', 'views/intervention.py'):
-            with self.subTest(module=nom):
-                self.assertNotIn('username', (racine / nom).read_text(encoding='utf-8'))
+    def test_acht1503_les_quinze_champs_nom_servent_le_nom_de_la_personne(self):
+        """ACHT1503 (D-CHL5-25) — chaque champ ``*_nom`` d'une personne sert
+        prénom et nom, à défaut le courriel : jamais l'identifiant."""
+        from apps.installations import serializers as s
+        self._nommer_le_technicien()
+        for classe, cle in (
+                (s.InterventionPreparationSerializer, 'confirme_par_nom'),
+                (s.MaterielConsommationSerializer, 'valide_par_nom'),
+                (s.VoiceMemoSerializer, 'created_by_nom'),
+                (s.ReserveSerializer, 'assignee_nom'),
+                (s.SafetyCheckItemSerializer, 'coche_par_nom'),
+                (s.SafetySignoffSerializer, 'signe_par_nom'),
+                (s.ProjetSerializer, 'responsable_nom'),
+                (s.ProjetTacheSerializer, 'assigne_nom'),
+                (s.EtapeApprobationAchatSerializer, 'approbateur_nom'),
+                (s.OrdreAssemblageSerializer, 'responsable_nom'),
+                (s.EtapeOrdreSerializer, 'fait_par_nom'),
+                (s.LotPrelevementSerializer, 'operateur_nom'),
+                (s.GpsConsentRecordSerializer, 'technicien_nom'),
+                (s.PositionTechnicienSerializer, 'technicien_nom'),
+                (s.GeofenceAlertSerializer, 'technicien_nom')):
+            with self.subTest(champ=f'{classe.__name__}.{cle}'):
+                champ = classe().fields[cle]
+                # L'objet lu porte la personne sous la relation du champ.
+                objet = SimpleNamespace(**{champ.source: self.technicien})
+                self.assertEqual(
+                    champ.to_representation(champ.get_attribute(objet)), 'Hamza Chef')
+                self.assertNotEqual(
+                    champ.to_representation(self.commercial), self.commercial.username)
+
+    def test_acht1503_les_lecteurs_nomment_la_personne_jamais_l_identifiant(self):
+        """ACHT1503 — planning, charge, conflits, alertes GPS, synthèse,
+        assistant, photos, calendrier, Gantt et bon d'assemblage : chacun est
+        exécuté et dit « Hamza Chef », jamais l'identifiant du compte."""
+        from django.contrib.contenttypes.models import ContentType
+
+        from apps.installations import (
+            activity_kitting, assembly_pdf, gps_tracking_service, planification_lot,
+            selectors, selectors_assistant, synthese_chantiers,
+        )
+        from apps.installations.models import Intervention, Kit, OrdreAssemblage
+        from apps.records.models import Attachment
+        from apps.stock.models import EmplacementStock
+        self._nommer_le_technicien()
+        lundi = date(2026, 12, 21)
+        camion = EmplacementStock.objects.create(company=self.company, nom='Camionnette A')
+        poses = [Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='pose',
+            technicien=self.technicien, date_prevue=lundi, camionnette=camion,
+            created_by=self.directeur) for _ in range(2)]
+        Attachment.objects.create(
+            company=self.company, content_type=ContentType.objects.get_for_model(Intervention),
+            object_id=poses[0].pk, file_key='k/1503', filename='p.jpg', mime='image/jpeg',
+            uploaded_by=self.technicien)
+        ordre = OrdreAssemblage.objects.create(
+            company=self.company, reference='ASM-1503', responsable=self.technicien,
+            kit=Kit.objects.create(company=self.company, nom='Coffret'))
+        activity_kitting.log_creation(ordre, self.technicien)
+        api = _auth(self.directeur)
+
+        def lire(chemin, **params):
+            r = api.get(f'/api/django/installations/{chemin}', params)
+            self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+            return r.data
+
+        def propositions():
+            ctx = planification_lot.contexte_planification(
+                self.company, [self.technicien], lundi, 1)
+            return planification_lot.propositions_chantier(self.inst, ctx, lundi, 1, 3)
+
+        def alerte_gps():
+            with mock.patch.object(gps_tracking_service, '_notifier_responsables') as notifier:
+                gps_tracking_service._notifier_sortie_perimetre(SimpleNamespace(
+                    intervention=poses[0], technicien=self.technicien,
+                    distance_site_km=4, rayon_attendu_km=1))
+            return notifier.call_args.args[1:]
+
+        def bon_d_assemblage():
+            with mock.patch.object(assembly_pdf, '_render_html', return_value='') as rendu, \
+                    mock.patch.object(assembly_pdf, '_html_to_pdf', return_value=b''):
+                assembly_pdf.bon_assemblage_pdf(ordre)
+            return rendu.call_args.args[1]['responsable']
+
+        lecteurs = {
+            'charge': lambda: selectors.plan_de_charge_equipes(self.company, lundi, lundi),
+            'nivellement': lambda: selectors.nivellement_charge(
+                self.company, lundi, lundi)['surcharges'],
+            'conflits': lambda: selectors.conflits_affectation(self.company, lundi, lundi),
+            'camionnettes': lambda: selectors.planning_camionnettes(self.company, lundi, lundi),
+            'créneaux': propositions,
+            'alerte GPS': alerte_gps,
+            'synthèse': lambda: synthese_chantiers._nom_technicien(self.technicien),
+            'assistant': lambda: selectors_assistant._nom(self.technicien),
+            'photos': lambda: lire(f'interventions/{poses[0].pk}/photos/'),
+            'calendrier': lambda: [
+                ligne['technicien'] for ligne in lire('interventions/calendrier/')],
+            'Gantt': lambda: lire('chantiers/gantt/'),
+            "journal d'assemblage": lambda: list(
+                ordre.activites.values_list('body', flat=True)),
+            "bon d'assemblage": bon_d_assemblage,
+        }
+        for nom, lecteur in lecteurs.items():
+            with self.subTest(lecteur=nom):
+                texte = json.dumps(lecteur(), default=str, ensure_ascii=False)
+                self.assertIn('Hamza Chef', texte)
+                self.assertNotIn(self.technicien.username, texte)
 
     def test_entree_photo_sert_quatre_vignettes_et_le_compte_entier(self):
         """ACHT1413 — 9 photos du jour : le titre dit 9, quatre vignettes."""
