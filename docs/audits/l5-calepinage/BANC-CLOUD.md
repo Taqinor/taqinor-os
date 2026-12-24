@@ -920,3 +920,7 @@ Fusion locale, jamais poussée. Aucun conflit (8 fichiers, +296 −24). Les fich
 - **Optionnel (limite antérieure au lot)** : le garde ne voit que l'appel textuel `nom(` — un alias dans un fichier hors atelier le laisse vert. Le durcir (refuser toute RÉFÉRENCE à `enregistrerLayoutCalepinage…` hors atelier et `calepinageApi.js`) ne toucherait aucun code hors tests aujourd'hui.
 
 **Recette contre-vérifiée pour `integration-80b`** : `lot69/cloud-banc80` (3 rouges CI) + `lot69/cloud-toits-110-corrige` (tracé du site public). Le banc assemble les trois dans `lot69/cloud-assemble-80` et y rejoue la CI complète.
+
+## `lot69/cloud-assemble-80` @ `f46ec60c74` — l'assemblage proposé par le banc (CI complète en cours)
+
+`integration-80b` (`c57e71df7d`) + `lot69/cloud-banc80` (`863c6f1fc2`, les 3 rouges CI) + `lot69/cloud-toits-110-corrige` (`86c094f7c6`, tracé du site public) + `main` (`c18d34dc4a`). Fusions sans conflit, branche du banc, rien d'autre touché. Un vérificateur Opus y rejoue toute la CI (8 fragments Django, gardes, OpenAPI, lint-imports, node, eslint, vitest frontend et web, builds) et classe chaque rouge : apporté, hérité de `main`, ou propre au banc. Reste hors de cette branche : l'empreinte `docs/CODEMAP.md` (à l'orchestrateur, en dernier).
