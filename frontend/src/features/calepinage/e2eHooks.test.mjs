@@ -657,6 +657,8 @@ export const ALL_HOOKS = [
   'cal-doc-sorties',
   'cal-doc-sorties-carte',
   'cal-doc-sorties-motif',
+  'cal-doc-groupe',
+  'cal-doc-public',
   // ── equipements/FichesIncompletes.jsx ──
   'cal-fiche-manquant',
   'cal-fiche-requis',
@@ -1042,6 +1044,8 @@ export const ALL_HOOKS = [
   'cal-docs-attente-relancer',
   'cal-docs-relancer',
   'cal-docs-vide',
+  'cal-docs-vers-expert', 'cal-docs-lever',
+  'cal-docs-public',
   'cal-docs-info-devis',
   'cal-docs-avis',
   'cal-docs-affecter',

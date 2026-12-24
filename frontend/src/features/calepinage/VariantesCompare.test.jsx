@@ -910,3 +910,36 @@ describe('VariantesCompare — N25, N26 (rejeu navigateur)', () => {
     expect(screen.getByTestId('acal978-ouvrir-atelier')).toBeInTheDocument()
   })
 })
+
+describe('VariantesCompare — le comparatif qui ne répond pas', () => {
+  const sansReponse = () => Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })
+
+  it('un délai dépassé se dit comme tel, et « Réessayer » recharge', async () => {
+    mocks.comparer.mockRejectedValueOnce(sansReponse()).mockResolvedValue({ data: CONTRAT })
+    rendre()
+    expect(await screen.findByRole('alert')).toHaveTextContent('La réponse n’est pas arrivée à temps')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('cal-tableau-variantes')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('un refus servi garde sa phrase, avec « Réessayer »', async () => {
+    mocks.comparer.mockRejectedValue({ response: { status: 403, data: { detail: 'Accès refusé à ce dossier.' } } })
+    rendre()
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('Accès refusé à ce dossier.')
+    expect(alerte).not.toHaveTextContent('arrivée à temps')
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+  })
+
+  it('un rafraîchissement en échec ne vide jamais le comparatif affiché', async () => {
+    mocks.comparer.mockResolvedValueOnce({ data: CONTRAT }).mockRejectedValue(sansReponse())
+    rendre()
+    await screen.findByTestId('cal-tableau-variantes')
+    const cellule = screen.getByTestId(`cal-ecart_modules-${AUTRE.id}`).closest('table')
+    fireEvent.click(within(cellule).getAllByRole('button', { name: 'Retenir' })[0])
+    expect(await screen.findByRole('alert')).toHaveTextContent('n’a pas été actualisé')
+    expect(screen.getByTestId('cal-tableau-variantes')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+  })
+})

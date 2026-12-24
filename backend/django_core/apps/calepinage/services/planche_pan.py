@@ -275,6 +275,8 @@ MENTION_PROJECTION = ('Distances mesurées en plan, projection horizontale '
                       'du pan')
 MOTIF_SANS_ORIENTATION = ('orientation du module non enregistrée : '
                           'distances non calculées')
+MOTIF_SANS_DIMENSIONS = ('dimensions du module non enregistrées : '
+                         'distances non calculées')
 #: Les quatre sens de mesure (repère local : le nord est +y, l'est +x).
 SENS_DE_MESURE = (('N', (0.0, 1.0)), ('S', (0.0, -1.0)),
                   ('E', (1.0, 0.0)), ('O', (-1.0, 0.0)))
@@ -330,7 +332,7 @@ def _distances_aux_rives(pan, modules_du_pan):
     if not modules_du_pan:
         return {}, ''
     if any(m['coins'] is None for m in modules_du_pan):
-        return {}, MOTIF_SANS_ORIENTATION
+        return {}, MOTIF_SANS_ORIENTATION if pan.get('module_m') else MOTIF_SANS_DIMENSIONS
     sommets = [coin for m in modules_du_pan for coin in m['coins']]
     sortie = {}
     for cote, sens in SENS_DE_MESURE:

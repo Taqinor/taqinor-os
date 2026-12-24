@@ -92,6 +92,11 @@ LIBELLES = {
     'garde_produit_le': {'fr': 'Date de production',
                          'en': 'Date of issue'},
     'non_renseigne': {'fr': 'non renseigné', 'en': 'not provided'},
+    # D107-14 — l'instant où la pose dessinée a été enregistrée.
+    'version_enregistree': {'fr': 'Version enregistrée le {date} à {heure}',
+                            'en': 'Version saved on {date} at {heure}'},
+    'version_du': {'fr': 'Version du {date} à {heure}',
+                   'en': 'Version of {date} at {heure}'},
 
     # ── Phrases fixes du rapport ──────────────────────────────────────────
     'donnee_manquante': {'fr': 'Donnée manquante', 'en': 'Missing data'},

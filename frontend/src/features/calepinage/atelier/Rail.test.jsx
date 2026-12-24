@@ -188,6 +188,31 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
   })
 })
 
+/* ACAL437 — jsdom ne mesure rien : la règle testée est « le panneau déclare la hauteur de SON contenu, la même sous le
+   squelette et une fois chargé ». Hauteurs relevées à l'écran : Production 1 103 à 2 520 px, Pertes 2 671, Schéma 1 391,
+   Dossiers 144 (moins que le squelette de 192). */
+describe('ACAL437 — le panneau réserve la hauteur du contenu attendu', () => {
+  it.each([
+    ['production', '1100px'], ['pertes', '2600px'], ['schema', '1390px'], ['dossiers', '192px'],
+  ])('onglet %s : %s sous le squelette comme après', async (cle, hauteur) => {
+    const entree = ongletParCle(cle)
+    const original = entree.composant
+    let arrivee
+    entree.composant = lazy(() => new Promise((ok) => { arrivee = ok }))
+    try {
+      rendreRail(`?mode=expert&onglet=${cle}`)
+      const panneau = await screen.findByTestId('cal-onglet-panneau')
+      within(panneau).getByRole('status', { name: 'Chargement…' })
+      expect(panneau.style.minHeight).toBe(hauteur)
+      arrivee({ default: () => <p data-testid="acal437-contenu">Contenu réel</p> })
+      await within(panneau).findByTestId('acal437-contenu')
+      expect(screen.getByTestId('cal-onglet-panneau').style.minHeight).toBe(hauteur)
+    } finally {
+      entree.composant = original
+    }
+  })
+})
+
 describe('CALX1 — le registre `atelier/onglets.js`', () => {
   it('chaque entrée porte la forme attendue, avec une clé et un ordre uniques', () => {
     expect(ONGLETS.length, 'registre vide').toBeGreaterThan(0)
