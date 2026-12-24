@@ -269,7 +269,7 @@ describe('ACAL1514 — « Couvrir la facture » après rechargement', () => {
     const max = screen.getByTestId('cal-panneaux-option-max')
     await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 8,52 kWc · Factures du lead · ≈ 63 % de la consommation'))
     expect(max).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 91 % de la consommation20 panneaux · 14,20 kWc$/))
+    await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 91 % de la consommation20 panneaux · 14,20 kWc \(estimation\)$/))
     expect(mocks.couverture).toHaveBeenCalledWith(7, 14.2)
     expect(max).not.toHaveTextContent('105')
   })
@@ -282,7 +282,7 @@ describe('ACAL1514 — « Couvrir la facture » après rechargement', () => {
     await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 8,52 kWc · Factures du lead · ≈ 63 % de la consommation'))
     expect(facture).toHaveAttribute('aria-pressed', 'true')
     expect(max).toHaveAttribute('aria-pressed', 'false')
-    await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 91 % de la consommation20 panneaux · 14,20 kWc$/))
+    await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 91 % de la consommation20 panneaux · 14,20 kWc \(estimation\)$/))
     expect(mocks.couverture).toHaveBeenCalledWith(7, 14.2)
   })
 
