@@ -66,9 +66,17 @@ export const jalonsAvant = (lignes, jour) => lignes.filter((x) => APRES_LA_POSE.
 // Les interventions d'un chantier, lues : les jours de pose qui bougent (pas commencés, dans l'ordre
 // où `planifier-pose` les prend) et ce qui suit la pose. UNE règle pour la proposition et pour la
 // fenêtre qui la valide (PLA6-M3) : la première ne promet rien que la seconde contredise.
+const LUNDI = '2026-01-05'
 export const NON_COMMENCEES = ['a_preparer', 'prete']
 export const joursOuverts = (lignes) => lignes.filter((x) => x.type_intervention === 'pose' && x.date_prevue && NON_COMMENCEES.includes(x.statut))
   .sort((a, b) => (a.date_prevue === b.date_prevue ? a.id - b.id : a.date_prevue < b.date_prevue ? -1 : 1))
+// PLA7-F1 — une pose retirée du planning garde ses interventions, sans date : replacée, elle reprend
+// TOUS ses jours. Une seule suffit à `planifier-pose`, qui la date lui-même.
+export const joursSansDate = (lignes) => {
+  const l = lignes.filter((x) => x.type_intervention === 'pose' && !x.date_prevue && !x.annulee && NON_COMMENCEES.includes(x.statut)).sort((a, b) => a.id - b.id)
+  return l.length > 1 && !lignes.some((x) => x.type_intervention === 'pose' && x.date_prevue && !x.annulee) ? l : []
+}
+export const joursSuivis = (n, debut) => joursDeplaces(Array.from({ length: n }, (_, i) => decaler(LUNDI, i + Math.floor(i / 6))), debut)
 export const jalonsLus = (lignes, fin) => jalonsAvant(lignes.filter((x) => !['terminee', 'validee'].includes(x.statut))
   .map((x) => ({ id: x.id, statut: x.statut, type: x.type_intervention, type_libelle: x.type_intervention_display, date: x.date_prevue })), fin)
 export const nomJalon = (x) => (x.type === 'raccordement' ? 'son raccordement' : 'sa mise en service')
