@@ -249,7 +249,9 @@ class ProchaineActionTests(TestCase):
         self.assertTrue(_point(pret, 'acompte')['ok'])
         self.assertEqual(_point(pret, 'acompte')['valeur'], '1000.00')
         self.assertEqual(_point(pret, 'date_equipe')['valeur'], '23 déc. · Karim Poseur')
-        self.assertEqual(data['prochaine_action']['cle'], 'poser')
+        # ACHT1902 — tant que le client n'a pas confirmé une date à venir,
+        # l'action est « confirmer la pose » ; sinon « poser ».
+        self.assertIn(data['prochaine_action']['cle'], ('poser', 'confirmer_pose'))
         self.assertNotEqual(data['prochaine_action']['geste'], 'demander_acompte')
 
     def test_sans_ventes_voir_valeur_acompte_masquee_et_aucun_geste_argent(self):

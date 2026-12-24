@@ -70,6 +70,9 @@ def preparations_chantiers(installations, user):
     acomptes = acomptes_payes_par_devis(
         [i.devis for i in installations
          if i.devis_id and i.devis.company_id == i.company_id]) if avec_devis else {}
+    # ACHT1902 — confirmation de la date par le client, en lot (deux requêtes).
+    from .confirmation_pose import confirmations_date_pose
+    confirmations = {c['installation']: c for c in confirmations_date_pose(installations)}
     out = {}
     for installation in installations:
         etat = etats.get(installation.devis_id) if installation.devis_id else None
@@ -80,11 +83,13 @@ def preparations_chantiers(installations, user):
         pose = poses.get(installation.pk)
         out[installation.pk] = _assembler(
             installation, resumes.get(installation.pk), etat, acompte, lecture,
-            montants, date_retenue(installation, pose), equipe_de_pose(pose))
+            montants, date_retenue(installation, pose), equipe_de_pose(pose),
+            confirmations.get(installation.pk))
     return out
 
 
-def _assembler(installation, resume, etat, acompte, lecture, montants, date, equipe):
+def _assembler(installation, resume, etat, acompte, lecture, montants, date, equipe,
+               confirmation=None):
     """Rejeu R2 — « Date et équipe » n'est acquis qu'avec une date ET une
     équipe (``date_de_pose.equipe_de_pose``) ; sans équipe, la valeur le dit."""
     nb_manques = (resume or {}).get('manques') or 0
@@ -105,10 +110,37 @@ def _assembler(installation, resume, etat, acompte, lecture, montants, date, equ
                        for c, ok, lib, val in points]}
     return {'pret_a_poser': pret,
             'prochaine_action': _prochaine(installation, points, dossier, nb_manques,
-                                           etat, montants, date)}
+                                           etat, montants, date, confirmation)}
 
 
-def _prochaine(installation, points, dossier, nb_manques, etat, montants, date):
+def _action_de_pose(installation, date, confirmation, montants):
+    """Tout est prêt : « poser », sauf si le client n'a pas encore confirmé la
+    date (``confirmation_pose``, la source unique) : « confirmer la pose »,
+    avec la raison en détail."""
+    etat = (confirmation or {}).get('etat')
+    if etat == 'a_confirmer':
+        return _action('confirmer_pose', _confirmer_avec(installation),
+                       f"Pose du {_jour(date)} : le client n'a pas encore confirmé.",
+                       None, montants)
+    if etat == 'autre_date_proposee':
+        from datetime import date as _date
+        proposee = _date.fromisoformat(confirmation['date_proposee'])
+        return _action('confirmer_pose', _confirmer_avec(installation),
+                       f'Pose du {_jour(date)} : le client propose plutôt le {_jour(proposee)}, '
+                       'à confirmer avec lui.',
+                       None, montants)
+    return _action('poser', f'Poser le {_jour(date)}', None, 'ouvrir_planning', montants)
+
+
+def _confirmer_avec(installation):
+    from .nom_client import nom_affiche_client
+    client = getattr(installation, 'client', None)
+    nom = nom_affiche_client(client.prenom, client.nom) if client is not None else None
+    return f'Confirmer la pose avec {nom}' if nom else 'Confirmer la pose avec le client'
+
+
+def _prochaine(installation, points, dossier, nb_manques, etat, montants, date,
+               confirmation=None):
     S = Installation.Statut
     statut = Installation.canonical_statut(installation.statut)
     if installation.annule or statut == S.CLOTURE:
@@ -128,8 +160,7 @@ def _prochaine(installation, points, dossier, nb_manques, etat, montants, date):
         if manquant == 'date_equipe':
             return _action('fixer_date_pose', "Choisir l'équipe de pose" if date
                            else 'Fixer la date de pose', None, 'fixer_date_pose', montants)
-        return _action('poser', f'Poser le {_jour(date)}',
-                       None, 'ouvrir_planning', montants)
+        return _action_de_pose(installation, date, confirmation, montants)
     if statut == S.EN_COURS:
         return _action('terminer_pose', 'Terminer la pose', None,
                        'donner_nouvelles', montants)
