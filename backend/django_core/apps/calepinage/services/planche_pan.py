@@ -765,6 +765,11 @@ def _cotes_sur_la_feuille(distances, zones, vers_feuille, numeros, fixes, module
         else:
             trace, lx, ly = _cote_verticale_hors_des_numeros(trace, lx, ly, obstacles, fixes + autres, modules, autres)
         traits[cote] = _traits_de_cote(trace)  # Lot 69 — y compris le trait de rappel d'une valeur sortie du cadre
+        # P2 — lettre ramenée par le bord de la feuille sur la valeur de sa propre cote : elle passe dessous ou dessus.
+        valeurs = _boites_des_textes(trace)
+        if not _libre(_boite_de_texte(lx, ly, 3.2, 1), valeurs):
+            ly = next((y for y in (max(v[3] for v in valeurs) + 3.4, min(v[1] for v in valeurs) - 0.2)
+                       if _libre(_boite_de_texte(lx, y, 3.2, 1), obstacles + valeurs)), ly)
         groupe = ecarter_du_cadre(
             '<g data-cote="%s">%s<text x="%s" y="%s" font-size="3.2" font-weight="bold" fill="%s">%s'
             '</text></g>' % (cote, trace, _n(lx), _n(ly), NOIR, cote), CADRE_DESSIN_MM,
@@ -773,10 +778,14 @@ def _cotes_sur_la_feuille(distances, zones, vers_feuille, numeros, fixes, module
         # Lot 69 (D6) — sans place libre à la taille normale : la lettre passe dans la marge de la feuille, la valeur
         # est lue dans la légende des mesures.
         posees += [b for b in _boites_des_textes(trace)] + [_boite_de_texte(lx, ly, 3.2, 1)]
+        # P2 — la lettre passée dans la marge évite les textes déjà posés ET la valeur de sa propre cote : « S »,
+        # « O » et « 0,15 m » se tassaient dans le coin bas gauche.
+        pris = obstacles + [_boite_du_texte(dict(re.findall(r'([\w-]+)="([^"]*)"', m.group(1))), m.group(2))
+                            for m in re.finditer(r'<text ([^>]*)>([^<]*)</text>', groupe) if m.group(2) != cote]
         morceau = _relier_le_rappel(reporter_hors_du_cadre(
             groupe, CADRE_DESSIN_MM, cote,
             lambda boite: 1.0 <= boite[0] and boite[2] <= COLONNE_X_MM - 1.0 and 0.0 <= boite[1]
-            and boite[3] <= FORMAT_A4_MM[1]))
+            and boite[3] <= FORMAT_A4_MM[1] and _libre(boite, pris)))
         # P102-22 — ET là où ils FINISSENT (après l'écartement du cadre) : la cote suivante s'écrivait sur la valeur
         # que le cadre avait fait descendre.
         posees += [_boite_du_texte(dict(re.findall(r'([\w-]+)="([^"]*)"', m.group(1))), m.group(2))

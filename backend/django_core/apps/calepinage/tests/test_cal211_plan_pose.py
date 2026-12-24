@@ -1284,6 +1284,32 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
         self.assertEqual(restes, [])
         self.assertGreater(avec_rappel, 0)
 
+    def test_p2_aux_coins_aucune_lettre_ni_cote_n_en_recoupe_une_autre(self):
+        """P2 (relecture du PDF) — « S », « O » et « 0,15 m » tassés dans le coin : une lettre passée dans la marge de
+        la feuille ne regardait ni les textes déjà posés ni la valeur de sa propre cote. Marges ordinaires aux quatre
+        rives (cas fixes puis 300 grilles tirées, graine 5) : aucun texte de cote n'en recoupe un autre."""
+        import random
+
+        cas = [('landscape', 6, 4, 0, 0.15, 0.15, 0.3), ('landscape', 5, 6, 0, 0.5, 0.05, 0.5),
+               ('portrait', 7, 4, 1.0, 0.15, 0.15, 0.3), ('portrait', 8, 4, 0, 0.3, 0.15, 0.5)]
+        rng = random.Random(5)
+        marges = [0, 0, 0.05, 0.15, 0.15, 0.3, 0.5, 1.0]
+        cas += [(rng.choice(['portrait', 'landscape']), rng.randint(1, 10), rng.randint(1, 6),
+                 *(rng.choice(marges) for _ in range(4))) for _ in range(300)]
+        restes = []
+        for pose, colonnes, rangees, ouest, est, sud, nord in cas:
+            demi = (0.55, 0.85) if pose == 'portrait' else (0.85, 0.55)
+            svg, _nombre = self.pan_grille(pose, ouest + est + colonnes * 2 * demi[0],
+                                           sud + nord + rangees * 2 * demi[1], colonnes, rangees, ouest, sud, 180.0)
+            cotes = [b for g in re.findall(r'<g data-cote="\w">.*?</g>', svg) for b in boites_de_textes(g)]
+            textes = boites_de_textes(svg)
+            reste = [(a[4], b[4]) for i, a in enumerate(textes) for b in textes[i + 1:]
+                     if (a in cotes or b in cotes)
+                     and a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]]
+            if reste:
+                restes.append(((pose, colonnes, rangees, ouest, est, sud, nord), reste))
+        self.assertEqual(restes, [])
+
     def test_lot69_d6_pan_plein_aucune_lettre_ni_cote_sur_le_trait_du_cadre_quatre_orientations(self):
         """Lot 69 D6 — géométrie pure sur pan réel : pour quatre orientations de pan, aucune boîte de lettre (N, E, S,
         O) ni de valeur de cote ne recoupe un trait du cadre du dessin (les modules : voir le test des pans pleins)."""
