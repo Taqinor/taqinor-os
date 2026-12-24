@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 import RetourAtelier from '../atelier/RetourAtelier'
 import Pourquoi from '../commun/Pourquoi'
 import { PHRASE_SANS_VARIATEUR } from '../../ventes/etudePompagePreviewPur'
@@ -612,7 +613,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
     ? `Repris de la fiche du lead${prefill[cle].libelle ? ` · ${prefill[cle].libelle}` : ''}` : null)
 
   const calculer = (evenement) => {
-    evenement.preventDefault()
+    evenement?.preventDefault?.()
     if (!calepinageId) return
     setEnCours(true)
     setRefus(null)
@@ -632,7 +633,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
         setResultat(res?.data ?? null)
       })
       .catch((e) => {
-        setResultat(null)
+        // Lot 69 — le résultat déjà affiché reste ; il est dit « pas à jour ».
         setRefus(e?.response?.data?.detail
           || 'Le dimensionnement n’a pas pu être calculé.')
       })
@@ -739,6 +740,10 @@ export default function PompagePanel({ calepinageId: idPropose }) {
 
       {resultat && (
         <div className="mt-6 border-t border-border pt-5">
+          {refus && (
+            <AvisLectureEnEchec testId="cal-pompage-pas-a-jour" perimee message="Le dernier calcul n’a pas abouti."
+              onReessayer={calculer} />
+          )}
           {resultat.enregistre === true && (
             <p className="mb-4 text-sm text-foreground" role="status" data-testid="cal-pompage-enregistrement">
               Enregistré dans le calepinage : ce dimensionnement.
