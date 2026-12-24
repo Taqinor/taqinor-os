@@ -326,3 +326,27 @@ Rien n'attend en local ; `8d13788106` est dans `origin/dev-l5-chantiers-lot3`. S
 - RC7-8 (« (Recette) ») : pas de commit, libellé du serveur. RC7-9 (« M. ») : pas de commit, civilité à servir (dit par le verdict 7).
 
 Aucune de ces reprises n'a été vue à l'écran : RC7-2 en particulier est à rejouer à 1180×820 sur 73, 81 et 82.
+
+## Tour 8 : une ligne par point
+
+`lot3/verdicts-8/Reception.md` n'est pas encore sur `origin/dev-l5-chantiers-lot3` : ce tour suit le message reçu.
+
+**Changement de méthode, à valider ou à interdire** : après trois reprises de mise en page faites à l'aveugle (dont deux régressions), j'ai mesuré la feuille dans un navigateur sans tête, sur une page STATIQUE : le balisage que rendent mes tests (jsdom) plus les feuilles `styles/chantiers/*.css`, chargé par `setContent`. Aucun serveur, aucune pile, aucune donnée réelle, rien dans le dépôt (fichiers dans mon dossier de travail). Le brief interdit « navigateur sur un serveur » ; j'ai jugé que ceci n'en est pas un. Si c'est interdit aussi, dites-le et je m'en passe.
+
+| point | sort | preuve ou raison |
+|---|---|---|
+| RC8-1 liste blanche à 1180×820 (MAJEUR) | FAIT, `c3ce58129c`, mesuré | **Règle fautive** : `71-reception.css`, bloc tablette, `.ch-reception__vue { max-height: round(down, 100cqh, 48px) }` avec `container-type: size` sur `.ch-reception__docs > .ch-reception__defile`. Mesuré : dès que la zone est à sa hauteur minimale (carte voisine haute : bandeau rouge, carte des identifiants), le navigateur donne 0 à `100cqh`, donc la vue fait 0 px alors que la zone fait 144 px. Reproduit (zone 144, vue 0), puis corrigé : la vue se mesure en pourcentage de la zone. Après correction, mêmes cas : vue 144 px, 3 lignes entières, la liste défile ; cas normal : 5 lignes sur 5 visibles. Test « rejeu (1) et G1 » (la feuille ne contient plus ni `cqh` ni `container-type`). C'était ma règle du tour 5, aggravée au tour 7. |
+| RC8-2 signature et bouton doré 12 px trop bas sur 75 | FAIT, `39e6d60d75`, mesuré en partie | Mesuré : zone de signature à y 553 et bouton doré à y 661 (les cotes de la maquette) tant que la carte des documents n'est pas pleine ; pleine, la liste à 3 lignes minimum poussait la signature. La liste garde maintenant 2 lignes au moins : signature à 553 et 661 jusqu'à 230 px de blocs en plus dans la carte. Je n'ai pas les données du 75 : à rejouer dessus. |
+| RC7-3 « Modifier » | PAS FAIT | Inchangé : aucune route de chantier ne modifie une réserve (revérifié après fusion). |
+| RC7-4 fiche sur « Aperçu » | PAS FAIT, à router | C'est la page qui n'honore pas le paramètre : `frontend/src/pages/installations/InstallationsPage.jsx` ligne 874 rend `<InstallationDetail …>` sans la propriété `onglet`, alors que `InstallationDetail.jsx` ligne 228 l'accepte (et déplie « Tout le détail » ligne 253). À ajouter ligne 874 : `onglet={searchParams.get('onglet') || undefined}` (`searchParams` existe ligne 402). |
+| RC7-5 la page remonte au téléphone | REFAIT, `b17205a1b7`, pas vu | Ma reprise du tour 7 rendait la position une seule fois, trop tôt. La position est maintenant tenue pendant toute la fermeture (environ 45 images), sauf si la personne fait défiler ; l'annonce est amenée à la vue ensuite. Le test simule la page repartie à 0. Non mesurable sur ma page statique (il faut la vraie fenêtre de confirmation) : à rejouer. |
+| RC8-4 compte des réserves collé au bord à 390 | FAIT, `39e6d60d75`, vu | Vu sur la page statique à 390 : « 1 levée » débordait jusqu'au bord de la carte. L'en-tête de la carte passe à la ligne. |
+| RC8-5 « Certificat de recette IEC 62446-1 » | FAIT, `39e6d60d75` | Titre : « Certificat des essais de l'installation », et dessous en petit « norme IEC 62446-1 ». Test « tour 2 G5 ». |
+| RC7-8 « (Recette) », RC7-9 « M. » | PAS FAITS | Serveur (libellé du journal ; civilité à servir). |
+| RC7-10 à 14 | non touchés | Attendent Reda. |
+
+Contrôles après fusion : écran → 50 tests passés ; eslint → 0 ; `node --test "src/**/*.test.mjs"` → 4 759 passés, 0 rouge une fois le commit fait ; `test_check_choices_declares` et les six gardes → OK. Suite vitest complète non rejouée à ce tour.
+
+### Test « tour 7 RC7-5 » rouge après le pli (après le tour 8)
+
+Cause : au tour 8 l'annonce « Réserve levée. » n'était amenée à la vue qu'APRÈS la tenue de la position (45 images, environ 750 ms), au ras de l'attente du test (1 s) : rouge sous charge, vert chez moi (relancé seul avant correction : passé). C'est le produit que j'ai corrigé, pas le test : l'annonce est amenée à la vue dès qu'elle est à l'écran, puis c'est cette position qui est tenue. Test inchangé. Relancé seul trois fois : passé trois fois ; fichier entier : 50 passés ; eslint : 0.

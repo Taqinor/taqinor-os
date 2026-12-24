@@ -117,6 +117,26 @@ class MaterielChantiersTests(TestCase):
         self.assertEqual(data['chantiers'][0]['livraison_prevue'], '2026-12-22')
         self.assertEqual(data['en_attente_livraison']['nombre'], 1)
 
+    def test_en_attente_de_livraison_client_oppose_sans_geste_de_contact(self):
+        """Client opposé au contact : l'attente est dite, « Donner des
+        nouvelles » n'est pas offert ; opposition levée : il l'est."""
+        from apps.crm.models import Lead
+        lead = Lead.objects.create(
+            company=self.company, nom='Opposé', ne_plus_contacter=True)
+        c = self._chantier('CH-M-OPP', self._bom())
+        Installation.objects.filter(pk=c.pk).update(lead=lead)
+        bon = BonCommandeFournisseur.objects.create(
+            company=self.company, reference='BCF-M-OPP', fournisseur=self.four,
+            statut=BonCommandeFournisseur.Statut.ENVOYE, chantier_origine=c)
+        LigneBonCommandeFournisseur.objects.create(
+            bon_commande=bon, produit=self.coffret, quantite=1,
+            prix_achat_unitaire=Decimal('500'))
+        ligne = self._get()['chantiers'][0]
+        self.assertEqual((ligne['etat'], ligne['geste']), ('en_route', None))
+        Lead.objects.filter(pk=lead.pk).update(ne_plus_contacter=False)
+        ligne = self._get()['chantiers'][0]
+        self.assertEqual((ligne['etat'], ligne['geste']), ('en_route', 'donner_nouvelles'))
+
     def test_nomenclature_vide_est_dite_pas_complete(self):
         self._chantier('CH-M-3', [], pose=self.demain)
         data = self._get()
@@ -185,6 +205,8 @@ class MaterielChantiersTests(TestCase):
                              (today + timedelta(days=2), 'a_preparer')):
             Intervention.objects.create(company=self.company, installation=inst,
                                         type_intervention='pose', date_prevue=jour,
+                                        arrivee_site_le=(timezone.now() - timedelta(days=6)
+                                                         if statut == 'terminee' else None),
                                         statut=statut)
         pose = self._get()['deja_sur_chantier'][0]
         self.assertEqual(set(pose), set(CONTRAT['exemple']['deja_sur_chantier'][0]))
@@ -196,6 +218,8 @@ class MaterielChantiersTests(TestCase):
         """S3 / N5 — pose commencée à J-4, reprise à J+3 : la carte disait le
         premier jour, le Matériel la reprise. ROUGE sans la correction : les
         deux ``date_pose`` diffèrent."""
+        from django.utils import timezone
+
         from core.dates import aujourd_hui_local
         from apps.installations.carte_chantier import cartes_de_la_page
         from apps.installations.models import Intervention
@@ -206,7 +230,8 @@ class MaterielChantiersTests(TestCase):
         for n, statut in ((-4, 'terminee'), (3, 'a_preparer')):
             Intervention.objects.create(
                 company=self.company, installation=en_pose, type_intervention='pose',
-                date_prevue=jour + timedelta(days=n), statut=statut)
+                date_prevue=jour + timedelta(days=n), statut=statut,
+                arrivee_site_le=timezone.now() - timedelta(days=4) if n < 0 else None)
         data = self._get()
         servis = {c['installation_id']: (c['date_pose'], c['prochaine_journee'])
                   for c in data['chantiers'] + data['deja_sur_chantier']}
@@ -231,7 +256,8 @@ class MaterielChantiersTests(TestCase):
                 date_prevue=jour + timedelta(days=n))
         poses = self._get()['poses_7_jours']
         self.assertEqual(poses['par_jour'], [
-            {'date': (jour + timedelta(days=n)).isoformat(), 'etat': 'pret', 'manques': 0}
+            {'date': (jour + timedelta(days=n)).isoformat(), 'etat': 'pret', 'manques': 0,
+             'nb_poses': 1, 'nb_interventions': 1}
             for n in (1, 2, 3)])
 
     def test_n2b_prestation_ni_dans_les_manques_ni_a_commander(self):

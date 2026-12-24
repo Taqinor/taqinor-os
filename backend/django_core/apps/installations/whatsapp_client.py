@@ -4,11 +4,65 @@ L'écran ne fabrique jamais lui-même un lien ``wa.me`` pré-rempli : il le dema
 au serveur, qui refuse (409) quand le client a demandé à ne plus être contacté
 (``apps.crm.selectors.peut_contacter``, loi 09-08). Rien ne part tout seul :
 le lien ne fait qu'ouvrir WhatsApp, l'utilisateur envoie.
+
+``refuser_envoi`` est la garde des autres émetteurs (rappel de la veille, avis
+de livraison, avis de jalon, lien de suivi, acte du dossier) : ils l'appellent
+AVANT de construire un message, un brouillon ou un lien vers le client.
 """
+import logging
+
+logger = logging.getLogger(__name__)
 
 LONGUEUR_MAX_MESSAGE = 2000
 MOTIF_SANS_NUMERO = 'Aucun numéro de contact sur la fiche'
 MOTIF_NUMERO_INUTILISABLE = "Le numéro de contact de la fiche n'est pas un numéro WhatsApp valide"
+
+#: Pourquoi on n'écrit pas au client : ``code`` stable d'un 409 → ``detail``.
+CODE_CLIENT_OPPOSE = 'client_oppose'
+CODE_CONTACT_NON_VERIFIE = 'contact_non_verifie'
+DETAILS_REFUS = {
+    CODE_CLIENT_OPPOSE: 'Ce client a demandé à ne plus être contacté.',
+    CODE_CONTACT_NON_VERIFIE: ("Impossible de vérifier si ce client accepte d'être contacté : "
+                               "rien n'est envoyé. Réessayez."),
+}
+
+
+def refus_de_contact(installation):
+    """``None`` si on peut écrire au client du chantier, sinon la clé de
+    ``DETAILS_REFUS``. Garde illisible (pas de chantier, exception) : refus,
+    dit comme tel, jamais « opposé ». Lecture pure, ne lève jamais."""
+    try:
+        if installation is None:
+            return CODE_CONTACT_NON_VERIFIE
+        from apps.crm.selectors import peut_contacter
+        return None if peut_contacter(installation) else CODE_CLIENT_OPPOSE
+    except Exception:
+        logger.warning('Garde de contact illisible (chantier %s) : rien ne part',
+                       getattr(installation, 'pk', None), exc_info=True)
+        return CODE_CONTACT_NON_VERIFIE
+
+
+def tracer_non_envoye(installation, user, quoi):
+    """Une ligne au fil du chantier : « <quoi> non envoyé : client opposé au
+    contact. ». Ce n'est PAS une nouvelle donnée au client (note sans marque,
+    cf. ``synthese_chantiers.dernieres_nouvelles``). Ne lève jamais."""
+    from django.db import transaction
+
+    from . import activity
+    try:
+        with transaction.atomic():
+            activity.log_note(installation, user, f'{quoi} non envoyé : client opposé au contact.')
+    except Exception:
+        logger.warning('Trace « non envoyé » impossible (chantier %s)',
+                       getattr(installation, 'pk', None), exc_info=True)
+
+
+def refuser_envoi(installation, user, quoi):
+    """``refus_de_contact``, avec sa trace quand le client est opposé."""
+    refus = refus_de_contact(installation)
+    if refus == CODE_CLIENT_OPPOSE:
+        tracer_non_envoye(installation, user, quoi)
+    return refus
 
 
 def _texte(valeur):

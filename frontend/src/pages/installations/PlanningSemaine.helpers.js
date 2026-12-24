@@ -40,7 +40,13 @@ export const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`
 export const EN_LETTRES = { 2: 'deux', 3: 'trois', 4: 'quatre' }
 
 export const norme = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
-export const correspond = (q, ...champs) => !q || champs.some((c) => norme(c).includes(q))
+// PLA8-F1 — chaque mot cherché l'est séparément, dans tous les champs : « kasbah marrakech » trouve
+// « Hôtel Al Kasbah » à « Marrakech ». `q` est déjà passé par `norme`.
+export const correspond = (q, ...champs) => {
+  if (!q) return true
+  const tout = champs.map(norme).join(' ')
+  return q.split(/\s+/).every((mot) => tout.includes(mot))
+}
 
 export const lundiDe = (iso) => decaler(iso, -((utc(iso).getUTCDay() + 6) % 7))
 export function lundisDuMois(mois) {

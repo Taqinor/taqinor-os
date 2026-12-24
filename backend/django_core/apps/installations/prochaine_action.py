@@ -154,7 +154,9 @@ def _action_de_pose(installation, date, confirmation, montants, cle=None, ecrire
     compte peut écrire au client (``permissions.peut_ecrire_au_client``, la
     règle de la route ``lien-whatsapp``) ; sinon aucun geste. Le rappel porte
     sur la date prévue : si le client en propose une autre, le geste est de
-    replanifier, pas de lui rappeler la date qu'il refuse."""
+    replanifier, pas de lui rappeler la date qu'il refuse. Client opposé au
+    contact : aucun rappel offert (la route le refuserait) ; la date qu'il
+    propose lui-même se replanifie au planning, sans le prévenir."""
     from .carte_chantier import cle_de_pose
     if (cle or cle_de_pose(confirmation)) == 'poser':
         return _action('poser', f'Poser le {_jour(date)}', None, 'ouvrir_planning', montants)
@@ -166,6 +168,10 @@ def _action_de_pose(installation, date, confirmation, montants, cle=None, ecrire
         from datetime import date as _date
         detail = (f'Pose du {_jour(date)} : le client propose plutôt le '
                   f'{_jour(_date.fromisoformat(proposee))}, à confirmer avec lui.')
+    if ecrire:
+        from .whatsapp_client import refus_de_contact
+        if refus_de_contact(installation):
+            geste = 'ouvrir_planning' if proposee else None
     return _action('confirmer_pose', _confirmer_avec(installation), detail,
                    geste if ecrire else None, montants)
 

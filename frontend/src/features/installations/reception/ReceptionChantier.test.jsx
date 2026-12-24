@@ -483,14 +483,17 @@ describe('ACHT1380 — Réception avec le client', () => {
     // Tour 2 (E11, G6) — la section ne défile plus : seule la zone des lignes défile, le bouton du pack reste dessous.
     expect(regle(tablette, '.chantiers-v2 .ch-reception__docs')).toMatch(/flex: 1 1 auto; min-height: auto; overflow: visible/)
     // RC7-2 — la liste garde trois lignes au moins (elle était tombée à 0 px sous un bandeau).
-    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/min-height: 144px/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/min-height: 96px/)
     // RC7-7 — lignes de 48 px exactement : la vue tombe entre deux lignes.
     expect(regle(tablette, '.chantiers-v2 .ch-reception__pieces li')).toMatch(/height: 48px; min-height: 48px/)
     expect(regle(tablette, '.chantiers-v2 .ch-reception__pieces li .ch-reception__droit')).toMatch(/flex: none/)
-    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/flex: 1 1 auto; min-height: 144px;/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/flex: 1 1 96px; min-height: 96px;/)
     // RC5-4 — la vue qui défile s'arrête sur une ligne entière (multiple de 48 px).
     expect(regle(tablette, '.chantiers-v2 .ch-reception__vue')).toMatch(/overflow-y: auto/)
-    expect(tablette).toMatch(/\.ch-reception__vue \{ max-height: round\(down, 100cqh, 48px\); \}/)
+    expect(tablette).toMatch(/\.ch-reception__vue \{ max-height: round\(down, 100%, 48px\); \}/)
+    // RC8-1 — la hauteur de la vue ne dépend PLUS d'une unité de conteneur : mesurée dans un navigateur,
+    // `100cqh` valait 0 dès que la zone était à sa hauteur minimale (liste de 0 px, carte blanche).
+    expect(feuille).not.toMatch(/cqh|container-type/)
     expect(regle(tablette, '.chantiers-v2 .ch-reception__pieces li')).toMatch(/min-height: 48px/)
     expect(tablette).toMatch(/\.ch-reception__separateur,\s*\.chantiers-v2 \.ch-reception__signature \{ flex: none; \}/)
     expect(feuille).not.toMatch(/ch-reception__autres/)
@@ -635,11 +638,15 @@ describe('ACHT1380 — Réception avec le client', () => {
     Element.prototype.scrollIntoView = versVue
     Object.defineProperty(window, 'scrollY', { value: 640, configurable: true })
     monter()
+    const pageA = (y) => Object.defineProperty(window, 'scrollY', { value: y, configurable: true })
     fireEvent.click(await screen.findByRole('button', { name: 'Lever' }))
+    pageA(0) // la fenêtre de confirmation a remonté la page (relevé du relecteur : 374 px puis 0)
     fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(defiler).toHaveBeenCalledWith(0, 640))
     defiler.mockClear()
+    pageA(640)
     fireEvent.click(screen.getByRole('button', { name: 'Lever' }))
+    pageA(0)
     fireEvent.click(await screen.findByRole('button', { name: 'Lever la réserve' }))
     expect(await screen.findByText('Réserve levée.')).toHaveClass('ch-reception__annonce')
     await waitFor(() => expect(defiler).toHaveBeenCalledWith(0, 640))
@@ -700,6 +707,12 @@ describe('ACHT1380 — Réception avec le client', () => {
       { type: 'commissioning', libelle: 'Certificat de recette IEC 62446-1', reference: null, present: false, obligatoire: true },
     ] } })
     monter()
+    // RC8-5 — la pièce se dit en mots du client, la norme en petit (jamais « IEC » dans le titre).
+    const certificat = (await screen.findByText("Certificat des essais de l'installation")).closest('li')
+    expect(certificat.querySelector('strong').textContent).not.toMatch(/IEC/)
+    expect(certificat.querySelector('small').textContent).toBe('norme IEC 62446-1')
+    // RC8-4 — au téléphone le compte des réserves passe à la ligne.
+    expect(feuille).toMatch(/\.ch-reception__reserves \.ch-reception__tete \{ flex-wrap: wrap; row-gap: 4px; \}/)
     fireEvent.click(await screen.findByRole('button', { name: 'Faire signer la réception' }))
     const dialogue = await screen.findByRole('alertdialog')
     const lignes = [...dialogue.querySelectorAll('li')].map((li) => li.textContent)

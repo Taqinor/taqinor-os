@@ -45,7 +45,7 @@ from rest_framework.response import Response
 from authentication.permissions import IsAnyRole
 from core import platform
 from core.recherche_fts import requete_prefixe, trigramme_disponible
-from core.texte_libre import sans_montant
+from core.texte_libre import TexteLu, sans_montant
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers as drf_serializers
@@ -225,9 +225,11 @@ def _spec_ticket(co, q, user=None):
         fts, '-id')
     # P47-03 — le montant est masqué AVANT la coupe à 40 caractères : coupé
     # d'abord, « 900 DH » deviendrait « 900 D » et ne serait plus reconnu.
+    # ``TexteLu`` : déjà jugé (auteur compris), le passage final le laisse.
     return 'ticket', 'Tickets SAV', qs, lambda t: {
         'id': t.id, 'label': t.reference,
-        'sublabel': (sans_montant(t.description, user) or '')[:40]}
+        'sublabel': TexteLu((sans_montant(
+            t.description, user, t, 'description') or '')[:40])}
 
 
 def _spec_bon_commande(co, q, user=None):
@@ -765,7 +767,8 @@ def notifications(request):
                     .select_related('assigned_to')
                     .order_by('due_date')[:20])
     activites = [
-        {'id': a.id, 'label': a.summary or 'Activité',
+        {'id': a.id,
+         'label': sans_montant(a.summary, request.user, a, 'summary') or 'Activité',
          'date': a.due_date.isoformat() if a.due_date else None,
          'lead_id': (a.object_id if a.content_type_id == _lead_ct_id() else None)}
         for a in overdue_acts

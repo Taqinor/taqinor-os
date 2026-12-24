@@ -56,7 +56,8 @@ def notify_livraison_transition(livraison, statut, *, request=None, user=None):
     """XSTK22 — notifie le client d'une transition de livraison (best-effort).
 
     N'envoie RIEN si le statut n'a pas de clé de template associée, ou si le
-    client n'a ni téléphone ni email. Jamais d'exception remontée — une
+    client n'a ni téléphone ni email, ou s'il est opposé au contact (une ligne
+    au fil du chantier le dit). Jamais d'exception remontée — une
     notification échouée est journalisée et ignorée. Renvoie
     ``{'sent', 'wa_draft_url', 'email_sent', 'tache_whatsapp'}`` — AMSG56 :
     ``sent`` vrai seulement si l'e-mail est réellement parti ou si le
@@ -77,6 +78,9 @@ def notify_livraison_transition(livraison, statut, *, request=None, user=None):
         installation = livraison.installation
         client = getattr(installation, 'client', None) if installation else None
         if client is None:
+            return result
+        from .whatsapp_client import refuser_envoi
+        if refuser_envoi(installation, user, f'Avis de livraison {livraison.reference}'):
             return result
 
         ctx = {

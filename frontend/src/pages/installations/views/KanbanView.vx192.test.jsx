@@ -1,5 +1,7 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { act, render, screen, cleanup, fireEvent, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import useEstTelephone from '../../../hooks/useEstTelephone'
 import KanbanView, { StatusMover, VueParEtape, refusDuDepot } from './KanbanView'
 import { ListeChantiers } from './ListView'
 import { refusDuGlisser } from '../../../features/installations/statuses'
@@ -7,6 +9,8 @@ import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import {
   buildKanbanAnnouncements,
 } from '../../../features/kanban/kanbanA11y'
+
+vi.mock('../../../hooks/useEstTelephone', () => ({ default: vi.fn(() => false) }))
 
 /* VX192 — accessibilité clavier du kanban CHANTIERS : (1) un sélecteur d'étape
    accessible sous chaque carte (StatusMover) restreint aux statuts atteignables
@@ -554,16 +558,14 @@ describe('Tous les chantiers · verdict 1', () => {
 
   it.each(['Industriel / Commercial', 'Agricole (pompage)', 'Résidentiel'])('C5-8 (tour 6) — « %s » : les mots servis, comme la fiche', (type) => {
     const { container } = etape([c(1, 'signe', { type_installation_display: type, puissance_kwc: 16 })])
-    expect(container.querySelector('.cte-type').textContent.replaceAll('\u00a0', ' ')).toBe(`${type} · 16 kWc`)
+    expect(container.querySelector('.cte-type').textContent.split(' · ')[0]).toBe(type)
   })
 
-  it('C7-2 (tour 7) — type long : une ligne, le type se coupe, jamais la puissance ; entier au survol', () => {
-    const { container } = etape([c(1, 'signe', { type_installation_display: 'Industriel / Commercial', puissance_kwc: 120 })])
-    const type = container.querySelector('.cte-type')
-    expect(type).toHaveAttribute('title', 'Industriel / Commercial · 120\u00a0kWc')
-    expect(type.querySelector('.cte-type-mot')).toHaveTextContent('Industriel / Commercial')
-    expect(type.querySelector('.cte-type-mot')).not.toHaveTextContent('kWc')
-    expect(type.querySelector('.cte-puissance').textContent.replaceAll('\u00a0', ' ')).toBe('120 kWc')
+  it.each([
+    ['Industriel / Commercial', 'Mohammedia · 120 kWc', 'Industriel / Commercial'], ['Résidentiel', 'Mohammedia', 'Résidentiel · 120 kWc'],
+  ])('C7-2 (tour 8) — « %s » : jamais coupé, jamais deux lignes ; la puissance d’un type long suit la ville', (type, ville, ligne) => {
+    const { container } = etape([c(1, 'signe', { ville: 'Mohammedia', type_installation_display: type, puissance_kwc: 120 })])
+    expect(['.cte-ville', '.cte-type'].map((q) => container.querySelector(q).textContent.replaceAll('\u00a0', ' '))).toEqual([ville, ligne])
   })
 
   it.each([['par étape', (i, p) => etape(i, p)], ['liste', (i, p) => render(<ListeChantiers items={i} onOpen={vi.fn()} onVue={vi.fn()} {...p} />)]])(
@@ -580,6 +582,17 @@ describe('Tous les chantiers · verdict 1', () => {
       vue(items, { synthese: { ...synthese, prets_a_poser: servi(1), prets_a_dater: servi(1, 2) } })
       expect(screen.getByRole('button', { name: /^Prêts à poser/ })).toHaveTextContent(/2$/)
     })
+
+  it.each([
+    ['Pose prévue le 28 déc., à confirmer avec le client, dossier réseau à renseigner', 'a_surveiller', ['Pose lun. 28 déc., client à confirmer', 'Dossier réseau à renseigner']],
+    ['Acompte reçu, matériel complet : date de pose à fixer, dossier réseau à renseigner', 'a_surveiller', ['Matériel complet, date de pose à fixer', 'Dossier réseau à renseigner']],
+    ['Pose prévue le 28 déc., dossier réseau non approuvé', 'a_surveiller', ['Pose lun. 28 déc.', 'Dossier réseau non approuvé']],
+    ['Dossier réseau à renseigner', 'a_surveiller', ['Dossier réseau à renseigner']],
+  ])('C8-2 (tour 8) — « %s » : le dossier réseau a sa ligne, rien n’est coupé', (libelle, niveau, attendu) => {
+    const { container } = etape([c(1, 'planifie', { date_pose: '2026-12-28', etat_carte: { niveau, libelle } })])
+    expect([...container.querySelectorAll('.cte-etat-texte')].map((e) => e.textContent.replaceAll('\u00a0', ' '))).toEqual(attendu)
+    expect(container.querySelector('.cte-etat')).toHaveAttribute('title', libelle)
+  })
 
   it('E11 — « Équipe à choisir » avant la pose, « Équipe non renseignée » après', () => {
     etape([c(1, 'planifie'), c(2, 'receptionne')])
@@ -694,5 +707,36 @@ describe('Tous les chantiers · verdict 2', () => {
   it('A9 — la carte s’annonce en français, jamais « draggable »', () => {
     const { container } = etape([c(1, 'signe')])
     expect(container.querySelector('.cte-ouvrir')).toHaveAttribute('aria-roledescription', 'carte à déplacer')
+  })
+})
+
+describe('VueParEtape au téléphone', () => {
+  const POSE = { id: 1, reference: 'CH-1', client_nom: 'Usine Atlas', statut: 'en_cours' }
+  const monter = (props) => render(<MemoryRouter><VueParEtape onOpen={vi.fn()} onChangeStatus={vi.fn()} {...props} /></MemoryRouter>)
+  // Chaque colonne à 200 px de la précédente : jsdom ne met rien en page.
+  const poser = () => vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
+    const i = this.classList.contains('cte-col') ? [...this.parentElement.children].indexOf(this) : 0
+    return { left: i * 200, right: 0, top: 0, bottom: 0, width: 0, height: 0 }
+  })
+  beforeEach(() => useEstTelephone.mockReturnValue(true))
+  afterEach(() => { vi.restoreAllMocks(); useEstTelephone.mockReturnValue(false) })
+
+  it('s’ouvre sur la première étape qui a un chantier ; au bureau, rien ne bouge', () => {
+    poser()
+    const { container } = monter({ items: [POSE] })
+    const board = container.querySelector('.cte-board')
+    const rang = [...board.children].indexOf(container.querySelector('#cte-col-en_cours'))
+    expect(rang).toBeGreaterThan(0)
+    expect(board.scrollLeft).toBe(rang * 200)
+    cleanup()
+    useEstTelephone.mockReturnValue(false)
+    expect(monter({ items: [POSE] }).container.querySelector('.cte-board').scrollLeft).toBe(0)
+  })
+
+  it('rien de confié : la phrase, une seule fois', () => {
+    const texte = 'Aucun chantier ne vous est confié pour le moment.'
+    monter({ items: [], aucun: texte, restreint: true })
+    expect(screen.getAllByRole('status').filter((e) => e.textContent.startsWith('Aucun chantier'))).toHaveLength(1)
+    expect(screen.getByText(texte)).toBeInTheDocument()
   })
 })

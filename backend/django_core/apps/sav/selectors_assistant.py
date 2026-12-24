@@ -18,12 +18,13 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from core.scoping import scope_client_queryset, scope_queryset, visible_user_ids
-from core.texte_libre import sans_montant
+from core.texte_libre import TexteLu, sans_montant
 
 from . import machine_etats
 from .models import ContratMaintenance, Ticket, TicketActivity
 from .selectors import pieces_unifiees, ticket_en_retard_sla
 from .selectors_libelles import _equipements_visibles as equipements_visibles
+from .textes_reserves import valeur_historique
 
 #: Parc : 5 clients par défaut, 10 au plus ; au plus 20 équipements par client.
 LIMITE_PARC_DEFAUT = 5
@@ -403,14 +404,15 @@ def _texte_activite(activite, user=None):
     qu'écrits ; un champ modifié « Priorité : Normale → Haute » (le CONTENU de
     la description n'est pas recopié)."""
     if activite.kind != TicketActivity.Kind.MODIFICATION:
-        texte = activite.body or ''
+        texte = sans_montant(activite.body or '', user, activite, 'body')
     elif activite.field == 'description':
         texte = 'Description modifiée'
     else:
-        texte = (f'{activite.field_label or activite.field} : '
-                 f'{activite.old_value or "—"} → {activite.new_value or "—"}')
-    # Masqué AVANT la coupe : un montant tronqué ne doit pas passer.
-    return sans_montant(texte, user)[:TEXTE_ACTIVITE_MAX]
+        avant = valeur_historique(activite, 'old_value', user) or '—'
+        apres = valeur_historique(activite, 'new_value', user) or '—'
+        texte = f'{activite.field_label or activite.field} : {avant} → {apres}'
+    # Masqué AVANT la coupe ; ligne jugée, le passage ne la remasque pas.
+    return TexteLu(texte[:TEXTE_ACTIVITE_MAX])
 
 
 def dernieres_activites(ticket, user=None):

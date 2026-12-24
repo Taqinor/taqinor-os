@@ -161,6 +161,9 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   border-radius: 8px; border: 1px solid color-mix(in srgb, var(--ch-or) 45%, var(--ch-surface)); background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface));
   color: var(--ch-or-texte); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+/* La position se saisit d'ici : le lien prend toute la case, 44 px au doigt. */
+.chantiers-v2 .pl-meteo__saisir { flex: 1 1 auto; min-height: var(--ch-cible); margin: -7px 0; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 600; line-height: 1.2; color: var(--ch-or-texte); text-align: left; text-decoration: underline; cursor: pointer; }
+.chantiers-v2 .pl-meteo__saisir:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 2px; }
 .chantiers-v2 .pl-meteo__risque svg { flex: 0 0 auto; }
 .chantiers-v2 .pl-carte__alerte { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--ch-or-texte); }
 .chantiers-v2 .pl-equipe { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px 8px 12px 0; border-bottom: 1px solid var(--ch-filet); }
@@ -261,6 +264,7 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
 .chantiers-v2 .pl-cote { flex: 0 0 340px; width: 340px; display: flex; flex-direction: column; gap: 16px; }
 .chantiers-v2 .pl-cote__titre { margin: 0 0 12px; font: 600 18px var(--ch-police-titre); }
 .chantiers-v2 .pl-cote__titre span { margin-left: 6px; font: 400 13px 'Hanken Grotesk', system-ui, sans-serif; color: var(--ch-texte-3); }
+.chantiers-v2 .pl-cote__titre span > strong { font-weight: 600; color: var(--ch-texte-2); }
 .chantiers-v2 .pl-conflit {
   display: flex; flex-direction: column; gap: 8px; padding: 20px 22px; border-radius: var(--ch-rayon-carte);
   background: radial-gradient(circle at 100% 0, color-mix(in srgb, var(--ch-or) 22%, transparent), transparent 55%), var(--ch-navy);
@@ -380,6 +384,10 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-placer { flex: 1 1 0px; box-sizing: border-box; min-height: 132px; padding: 12px 18px 8px; overflow-y: auto; scrollbar-width: thin; }
   .ch-coque[data-cadre='plein'] .pl-placer__item { flex: 0 0 auto; padding: 6px 12px 7px 10px; margin-bottom: 6px; }
   .ch-coque[data-cadre='plein'] .pl-placer__texte { gap: 0; }
+  /* Carte qui attend : ce qu'elle attend suit les panneaux sur la même ligne quand il y tient. Une
+     carte de plus au-dessus du pli. */
+  .ch-coque[data-cadre='plein'] .pl-placer__item[data-prete='non'] .pl-placer__texte { flex-flow: row wrap; align-items: baseline; column-gap: 10px; }
+  .ch-coque[data-cadre='plein'] .pl-placer__item[data-prete='non'] :is(.pl-placer__titre, .pl-placer__suite, .pl-placer__dossier) { flex: 1 0 100%; }
   .ch-coque[data-cadre='plein'] .pl-placer__ok,
   .ch-coque[data-cadre='plein'] .pl-placer__manque { margin-top: 1px; }
   .ch-coque[data-cadre='plein'] .pl-charge { flex: 0 0 auto; padding: 12px 18px 6px; }
