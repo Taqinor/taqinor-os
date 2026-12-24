@@ -101,6 +101,18 @@ class AffectationCouleurs(unittest.TestCase):
         self.assertIn(ligne['couleur_chaine'], PALETTE_CHAINES)
         self.assertNotEqual(ligne['couleur_chaine'], COULEUR_NON_AFFECTE)
 
+    def test_les_tensions_servies_portent_la_couleur_de_leur_chaine(self):
+        # ELEC-AFFECTATION — l'aperçu d'une proposition teinte avec ces valeurs.
+        from apps.calepinage.services.tensions_chaines import tensions_par_chaine
+
+        self.assertEqual(len(set(PALETTE_CHAINES)), len(PALETTE_CHAINES))
+        lignes = tensions_par_chaine(_conception())
+        self.assertGreaterEqual(len(lignes), 2)
+        self.assertEqual([ligne['couleur'] for ligne in lignes],
+                         list(PALETTE_CHAINES[:len(lignes)]))
+        for ligne in lignes:
+            self.assertIn(ligne['couleur_mppt'], PALETTE_CHAINES)
+
     def test_le_seuil_manque_est_dit_demarrage_ou_bas_de_plage(self):
         # ELEC-AFFECTATION — 177 V dépasse le démarrage (160 V) mais pas le bas
         # de plage MPPT (200 V) : non conforme, et ce n'est pas le démarrage.

@@ -330,7 +330,7 @@ describe('AffectationChaines (ACAL619) — la tension des chaînes affectées', 
   })
 })
 
-describe('ELEC-AFFECTATION — la proposition se voit : phrase de tension, verdict à l’écran', () => {
+describe('ELEC-AFFECTATION — la proposition se voit : couleurs, phrase de tension, verdict à l’écran', () => {
   const [LIGNE] = exempleContrat('calepinage', 'calepinage_evaluation_electrique').chaines
   const servir = (chaines) => calepinageApi.calepinages.evaluerElectrique
     .mockResolvedValue({ data: { ...VERDICT_CONFORME, chaines } })
@@ -341,6 +341,21 @@ describe('ELEC-AFFECTATION — la proposition se voit : phrase de tension, verdi
     saisir('onduleur', '1')
     fireEvent.click(screen.getByTestId('cal234-affecter'))
   }
+  const teinte = (module) => screen.getByTestId(`cal234-module-${module}`).style.backgroundColor
+
+  it('N chaînes proposées ⇒ N couleurs différentes (jamais la teinte de l’ancienne chaîne)', async () => {
+    const couleurs = contratResultat().data.electrique.affectation.map((l) => l.couleur_chaine)
+    servir([{ ...LIGNE, chaine: 3, couleur: 'rgb(46, 163, 89)', couleur_mppt: 'rgb(36, 130, 214)' }])
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    affecter([B2], '3')
+    await waitFor(() => expect(teinte(B2)).toBe('rgb(46, 163, 89)'))
+    expect(new Set([teinte(A1), teinte(B1), teinte(B2)]).size).toBe(3)
+    // Un module rendu à une chaîne existante prend SA teinte, sans attendre le serveur.
+    affecter([B1], '1')
+    expect(teinte(B1)).toBe(couleurs[0])
+  })
+
   it.each([
     [177, 160, true, /Vmp à chaud 177 V < bas de plage MPPT 200 V \(démarrage 160 V atteint\)/],
     [150, 160, false, /Vmp à chaud 150 V < démarrage 160 V/],

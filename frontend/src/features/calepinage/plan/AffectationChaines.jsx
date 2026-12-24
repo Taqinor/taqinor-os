@@ -7,7 +7,7 @@ import RetourAtelier from '../atelier/RetourAtelier'
 import { phraseACompleter, useCompteACompleter } from '../atelier/parcoursGuide'
 import {
   affectationComplete, couleurParModule, drapeauOptimiseur, libelleGroupe, marquerModules, onduleursInexistants,
-  identifiantDeNumero, numerosAffiches, renumeroter, grilleDesModules, positionsDesModules, phrasesAffectation,
+  identifiantDeNumero, numerosAffiches, renumeroter, grilleDesModules, positionsDesModules, phrasesAffectation, recolorer,
 } from './AffectationChaines.helpers'
 import { etatAffiche, etatPerime, libelleEtat } from '../electrique/etatVerdict'
 import { reessayerRelecture, useEtatLecturePret } from '../commun/lecturePretAEnvoyer'
@@ -267,7 +267,7 @@ function manuellesDuServeur(lignes) {
 }
 
 /** La table AFFICHÉE = table serveur + proposition locale par-dessus. */
-function tableAffichee(lignes, proposition) {
+function tableAffichee(lignes, proposition, chaines) {
   const table = (lignes || []).map((ligne) => {
     const impose = proposition.get(ligne.module)
     if (!impose) return ligne
@@ -283,7 +283,7 @@ function tableAffichee(lignes, proposition) {
     if (!('optimiseur' in impose)) delete affichee.optimiseur
     return affichee
   })
-  return proposition.size ? renumeroter(table) : table
+  return proposition.size ? recolorer(renumeroter(table), lignes, chaines) : table
 }
 
 /** Un entier strictement positif saisi, ou `null` (module décâblé). */
@@ -364,7 +364,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
   const stockees = useMemo(() => new Map((lecture?.entree?.affectation_manuelle || [])
     .filter((ligne) => ligne?.module).map((ligne) => [ligne.module, ligne])), [lecture])
   const lignes = useMemo(
-    () => tableAffichee(lignesServeur, editions), [lignesServeur, editions],
+    () => tableAffichee(lignesServeur, editions, verdict?.chaines), [lignesServeur, editions, verdict],
   )
   const { couleurs, legende } = useMemo(
     () => couleurParModule(lignes, mode), [lignes, mode],

@@ -2,8 +2,8 @@
 
 Le noyau ne juge que la plus longue et la plus courte chaîne ; l'atelier veut
 lire, chaîne par chaîne (automatique ou imposée à la main), N modules, la
-tension à froid et sa limite, la tension à chaud, la tension de démarrage et le
-bas de plage MPPT.
+tension à froid et sa limite, la tension à chaud, la tension de démarrage, le
+bas de plage MPPT et les teintes de la chaîne.
 
 Aucune règle neuve : la tension d'une chaîne = la somme des tensions UN module
 de chacun de ses modules, lues sur les chaînes conçues du MÊME pan ; les tests
@@ -58,6 +58,9 @@ def _ligne(numero, modules, unitaires, onduleur, temperatures):
         'mppt_min_v': float(onduleur.mppt_v_min or 0) or None,
         'demarrage_conforme': None,
         'vmp_chaud_conforme': None, 'isc_a': None,
+        # ELEC-AFFECTATION — les teintes de CETTE table (aperçu à l'écran).
+        'couleur': modules[0].get('couleur_chaine'),
+        'couleur_mppt': modules[0].get('couleur_mppt'),
         'temperature_source': getattr(temperatures, 'source', None),
         'indetermine': indetermine,
     }
