@@ -31,8 +31,9 @@ from apps.installations.models import (
     Equipe, IndisponibiliteRessource, Installation, Intervention,
 )
 from apps.installations.planification_lot import contexte_planification, suggerer_creneaux_lot
+from apps.installations.indisponibilites import absences_des_personnes
 from apps.installations.selectors import (
-    _camionnette_indispo_jours, absences_des_personnes, ressource_indisponible,
+    _camionnette_indispo_jours, ressource_indisponible,
     suggerer_creneau,
 )
 from apps.stock.models import EmplacementStock
@@ -415,6 +416,21 @@ class TestIndisponibiliteEquipeRoutes(TestCase):
         self.assertEqual(ligne.retiree_par_id, self.user.pk)
         self.assertEqual(self._lire(), [])
         self.assertFalse(ressource_indisponible(self.company, self.membres[0], LUNDI, LUNDI))
+
+    def test_une_borne_seule_ou_une_fenetre_inversee_ne_refuse_jamais(self):
+        """Constat du fuzz d'API : une requête conforme au schéma ne reçoit
+        jamais 400. ``fin`` seule lit les 60 jours qui la précèdent ; une
+        fenêtre inversée rend une liste vide ; une fenêtre immense est bornée."""
+        cree = self._poser().data
+        seule = self.api.get(self.url, {'fin': '2000-01-01'})
+        self.assertEqual((seule.status_code, seule.data), (200, []))
+        jusqua = self.api.get(self.url, {'fin': VENDREDI.isoformat()})
+        self.assertEqual((jusqua.status_code, jusqua.data), (200, [cree]))
+        inversee = self.api.get(self.url, {'debut': VENDREDI.isoformat(), 'fin': LUNDI.isoformat()})
+        self.assertEqual((inversee.status_code, inversee.data), (200, []))
+        for bornes in ({'debut': '0001-01-01', 'fin': '9999-12-31'}, {'debut': '9999-12-31'},
+                       {'fin': '0001-01-01'}):
+            self.assertEqual(self.api.get(self.url, bornes).status_code, 200, bornes)
 
     def test_refus_nommes(self):
         r = self._poser(au=(LUNDI - datetime.timedelta(days=1)).isoformat())

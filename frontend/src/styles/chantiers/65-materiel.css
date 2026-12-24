@@ -6,6 +6,9 @@
   gap: 16px;
   color: var(--ch-texte-1);
   font-size: 14px;
+  /* Interligne de la maquette (celui de la police), pas le 1,5 hérité de l'ERP :
+     une ligne de chantier fait ~80 px au lieu de 88. */
+  line-height: normal;
   font-variant-numeric: tabular-nums;
   container: mat / inline-size;
 }
@@ -88,7 +91,7 @@
 .chantiers-v2 .mat-sept__total > strong { font: 700 58px/1 var(--ch-police-titre); letter-spacing: -0.025em; color: var(--ch-navy-texte); }
 .chantiers-v2 .mat-sept__total b { font-weight: 600; color: var(--ch-navy-texte); }
 .chantiers-v2 .mat-sept__total b.mat-sept__manque,
-.chantiers-v2 .mat-sept__jour--manque span { color: color-mix(in srgb, var(--ch-or) 62%, var(--ch-navy-texte)); }
+.chantiers-v2 .mat-sept__jour.mat-sept__jour--manque span { color: color-mix(in srgb, var(--ch-or) 62%, var(--ch-navy-texte)); }
 .chantiers-v2 .mat-sept ul { margin: auto 0 0; padding: 0; list-style: none; display: flex; gap: 8px; font-size: 12px; }
 .chantiers-v2 .mat-sept__jour {
   /* ACHT1403 écart 3 (lot 3) : une pastille garde la largeur de la maquette
@@ -107,6 +110,7 @@
 }
 .chantiers-v2 .mat-sept__jour strong { font-weight: 600; }
 .chantiers-v2 .mat-sept__jour span { display: flex; align-items: center; gap: 5px; color: var(--ch-navy-detail); }
+.chantiers-v2 .mat-sept__jour span > b { width: 12px; text-align: center; }
 .chantiers-v2 .mat-sept__jour svg { stroke: color-mix(in srgb, var(--ch-ok) 55%, var(--ch-navy-texte)); stroke-width: 3; }
 .chantiers-v2 .mat-sept__jour--manque {
   background: color-mix(in srgb, var(--ch-or) 16%, transparent);
@@ -127,7 +131,18 @@
 
 /* Par chantier */
 .chantiers-v2 .mat-liste { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 22px 22px 14px; }
-.chantiers-v2 .mat-liste > ul { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.chantiers-v2 .mat-defile { position: relative; display: flex; flex-direction: column; margin-top: 12px; }
+.chantiers-v2 .mat-defile__suite {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 64px;
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px;
+  background: linear-gradient(to top, var(--ch-surface) 45%, transparent); pointer-events: none;
+}
+.chantiers-v2 .mat-defile__suite button {
+  pointer-events: auto; height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 14px;
+  border: 0; border-radius: 16px; background: var(--ch-navy); color: var(--ch-navy-texte);
+  font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.chantiers-v2 .mat-liste .mat-defile > ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
 .chantiers-v2 .mat-ligne { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .mat-intertitre { padding: 14px 0 6px; border-top: 1px solid var(--ch-filet); font-size: 12px; font-weight: 600; color: var(--ch-texte-3); }
 .chantiers-v2 .mat-intertitre + .mat-ligne { border-top: 0; padding-top: 8px; }
@@ -230,7 +245,7 @@
 .chantiers-v2 .mat-colonne { flex: 0 0 400px; align-self: flex-start; display: flex; flex-direction: column; gap: 16px; }
 .chantiers-v2 .mat-commande { flex: none; display: flex; flex-direction: column; }
 .chantiers-v2 .mat-commande .mat-sous { margin-top: 4px; }
-.chantiers-v2 .mat-commande ul { margin: 12px 0 0; padding: 0; list-style: none; }
+.chantiers-v2 .mat-commande ul { margin: 0; padding: 0; list-style: none; }
 .chantiers-v2 .mat-commande li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .mat-commande li > div { flex: 1; min-width: 0; }
 .chantiers-v2 .mat-commande li strong,
@@ -263,12 +278,39 @@
 .chantiers-v2 .mat-charger h2 { font-size: 16px; }
 .chantiers-v2 .mat-equipe { margin-top: 12px; display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: var(--ch-rayon-tuile); background: var(--ch-fond); }
 .chantiers-v2 .mat-equipe > div { flex: 1; min-width: 0; }
-.chantiers-v2 .mat-equipe strong { display: block; font-weight: 600; }
+.chantiers-v2 .mat-equipe strong { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chantiers-v2 .mat-equipe > div > span { display: block; margin-top: 2px; font-size: 13px; color: var(--ch-texte-2); }
 /* ACHT1403 écart 2 (lot 3) : une sortie sans liste préparée se lit comme un reste à faire. */
 .chantiers-v2 .mat-equipe > div > .mat-equipe__a-preparer { color: var(--ch-or-texte); font-weight: 600; }
 .chantiers-v2 .mat-equipe b { color: var(--ch-texte-1); font-family: var(--ch-police-titre); }
 .chantiers-v2 .mat-initiale { flex: none; width: 34px; height: 34px; border-radius: 17px; background: var(--ch-navy); color: var(--ch-or); display: flex; align-items: center; justify-content: center; font: 700 13px var(--ch-police-titre); }
+/* Champ de recherche du module à la hauteur de la maquette (40 px, bureau). */
+.ch-coque .ch-entete__outils .mat-champ .ch-entete__champ { height: 40px; }
+
+/* Dialogues « Préparer la commande » et « Liste de chargement ». `padding-top` :
+   `safe-top` de DialogContent le ramène à 0 hors téléphone à encoche. */
+.chantiers-v2.mat-dialogue { padding-top: max(20px, env(safe-area-inset-top)); color: var(--ch-texte-1); font-size: 14px; }
+.chantiers-v2 .mat-articles { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.chantiers-v2 .mat-articles li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--ch-filet); }
+.chantiers-v2 .mat-articles li > :first-child { flex: 1; min-width: 0; }
+.chantiers-v2 .mat-articles strong { font-weight: 600; overflow-wrap: anywhere; }
+.chantiers-v2 .mat-articles small { font-size: 12px; font-weight: 400; color: var(--ch-texte-3); }
+.chantiers-v2 .mat-articles div > span { display: block; margin-top: 2px; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .mat-articles .mat-fois { flex: none; font: 600 15px var(--ch-police-titre); }
+.chantiers-v2 .mat-dialogue__pied { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.chantiers-v2 .mat-dialogue__bouton {
+  min-height: var(--ch-cible); display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px;
+  border: 0; border-radius: 12px; background: var(--ch-navy); color: var(--ch-navy-texte);
+  font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.chantiers-v2 .mat-dialogue__bouton--or { background: var(--ch-or); color: var(--ch-action-texte); font-weight: 700; box-shadow: var(--ch-action-ombre); }
+.chantiers-v2 .mat-dialogue__bouton--doux { background: var(--ch-fond); color: var(--ch-texte-1); }
+.chantiers-v2 .mat-dialogue__bouton:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+.chantiers-v2 .mat-dialogue__bouton:disabled { opacity: 0.6; cursor: default; }
+/* « Imprimer » depuis la liste d'un chantier : la liste seule, pas l'écran derrière. */
+@media print {
+  body:has(.mat-dialogue--chargement) #root { display: none; }
+}
 .mat-bilan { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 
 @media (hover: hover) {
@@ -288,10 +330,11 @@
   .ch-coque[data-cadre='plein'] .mat-rangee { flex: none; }
   .ch-coque[data-cadre='plein'] .mat-rangee--bas { flex: 1 1 0; min-height: 0; }
   .ch-coque[data-cadre='plein'] .mat-liste { min-height: 0; }
-  .ch-coque[data-cadre='plein'] .mat-liste > ul { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  .ch-coque[data-cadre='plein'] .mat-defile { flex: 0 1 auto; min-height: 0; }
+  .ch-coque[data-cadre='plein'] .mat-defile > ul { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
   .ch-coque[data-cadre='plein'] .mat-colonne { align-self: stretch; min-height: 0; }
   .ch-coque[data-cadre='plein'] .mat-commande { flex: 1 1 0; min-height: 0; }
-  .ch-coque[data-cadre='plein'] .mat-commande ul { flex: 0 1 auto; min-height: 0; margin-bottom: 16px; overflow-y: auto; }
+  .ch-coque[data-cadre='plein'] .mat-commande .mat-defile { margin-bottom: 16px; }
   .ch-coque[data-cadre='plein'] .mat-bouton-or { margin-top: auto; }
   .ch-coque[data-cadre='plein'] .mat-charger { flex: 0 1 auto; min-height: 0; max-height: 50%; overflow-y: auto; }
 }
@@ -323,6 +366,11 @@
   .chantiers-v2 .mat-colonne { flex-basis: 100%; }
 }
 @media (max-width: 767px) {
+  /* Le beige du module jusqu'aux bords : au téléphone la coque est DANS le cadre
+     de l'ERP, dont la marge montrait le fond bleuté. L'ombre remplit le cadre
+     (il la coupe à ses bords) sans agrandir la page. */
+  .chantiers-v2.ch-coque:has(.mat) { background: var(--ch-fond); box-shadow: 0 0 0 100vmax var(--ch-fond); }
+  .chantiers-v2 .mat-dialogue__bouton { flex: 1 1 auto; min-height: 48px; }
   .chantiers-v2 .mat { font-size: 15px; }
   .chantiers-v2 .mat-entete { height: auto; flex-wrap: wrap; padding: 10px 14px; }
   .chantiers-v2 .mat-recherche { width: 100%; height: 48px; margin-left: 0; }

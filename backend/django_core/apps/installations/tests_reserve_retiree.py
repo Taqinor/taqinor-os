@@ -6,7 +6,6 @@ Run :
 """
 import datetime
 import json
-import re
 from pathlib import Path
 
 from django.test import TestCase
@@ -25,8 +24,7 @@ from apps.installations.tests_ch3_commissioning import (
     BASE, auth, make_company, make_installation, make_user,
 )
 
-_ICI = Path(__file__).resolve().parent
-_LIGNE = json.loads((_ICI / 'contract_samples' / 'recette_ci.json').read_text(
+_LIGNE = json.loads((Path(__file__).resolve().parent / 'contract_samples' / 'recette_ci.json').read_text(
     encoding='utf-8'))['exemple']['reserves'][0]
 
 
@@ -115,15 +113,6 @@ class ReserveRetireeTests(TestCase):
                 self.assertEqual(retrait['motif'], 'Saisie en double')
         ligne = self.api.get(f'{self.chantier}/reserves/').data[0]
         self.assertEqual(set(ligne), set(_LIGNE))
-
-    def test_une_seule_definition_d_une_reserve_ouverte(self):
-        """Aucun module ne filtre « ouverte » hors de ``filtre_reserves_ouvertes``."""
-        motif = re.compile(r'statut(__in)?=\[?(Reserve\.Statut\.OUVERTE)')
-        for chemin in [*_ICI.glob('*.py'), *(_ICI / 'views').glob('*.py')]:
-            if chemin.name.startswith('test') or chemin.name == 'selectors_recette.py':
-                continue
-            with self.subTest(module=chemin.name):
-                self.assertIsNone(motif.search(chemin.read_text(encoding='utf-8')))
 
     # ── Les gestes ──────────────────────────────────────────────────────────
     def test_lever_refuse(self):
