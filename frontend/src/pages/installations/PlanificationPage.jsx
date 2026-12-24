@@ -11,13 +11,13 @@
 // Ne touche PAS à InstallationDetail.jsx / InstallationsPage.jsx (Group CH
 // possède la refonte du statut/stepper) : ce module est une surface neuve,
 // autonome, réutilisant le kit ui/ existant (Card, Tabs, DataTable, Select…).
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import {
   DndContext, DragOverlay, PointerSensor, TouchSensor,
   useDraggable, useDroppable, useSensor, useSensors,
 } from '@dnd-kit/core'
 import { useHasPermission, useIsAdmin, useIsAdminOrResponsable, useCanListAssignableUsers } from '../../hooks/useHasPermission'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import crmApi from '../../api/crmApi'
 import useDroitMetier from '../../features/sav/useDroitMetier'
 import {
@@ -49,6 +49,9 @@ import { TableauLignes } from '../../ui/TableauDefilant'
 import ApercuWhatsAppDialog from '../../components/ApercuWhatsAppDialog'
 import { useCadrePlein } from '../../features/installations/coque/contexteCoque'
 import { DansEnteteModule, ChampRechercheModule } from '../../features/installations/coque/EnteteModule'
+
+// La carte (Leaflet) est un gros module : chargée à la demande, comme « Ma tournée ».
+const MapView = lazy(() => import('../../components/MapView'))
 
 function todayISO() {
   return todayLocalIso()
@@ -1187,12 +1190,12 @@ const moisVoisin = (mois, n) => {
 }
 
 // Le sélecteur de la maquette (« Affichage » : Semaine, Mois, Carte). « Carte » ne
-// s'affiche que le jour où le serveur sert la position des chantiers (ACHT1511) :
-// d'ici là le bouton est omis plutôt que mort.
-function SelecteurAffichage({ affichage, choisir }) {
+// s'affiche que si au moins un chantier de la semaine a une position SERVIE
+// (ACHT1511, `latitude` / `longitude`) : sinon le bouton est omis plutôt que mort.
+function SelecteurAffichage({ affichage, choisir, avecCarte }) {
   return (
     <div className="pl-vues" role="group" aria-label="Affichage">
-      {[['semaine', 'Semaine'], ['mois', 'Mois']].map(([cle, libelle]) => (
+      {[['semaine', 'Semaine'], ['mois', 'Mois'], ...(avecCarte ? [['carte', 'Carte']] : [])].map(([cle, libelle]) => (
         <button key={cle} type="button" className="pl-vues__choix" aria-pressed={affichage === cle} onClick={() => choisir(cle)}>{libelle}</button>
       ))}
     </div>
@@ -1249,6 +1252,45 @@ const Nuage = () => (
   </svg>
 )
 
+// Vue « Carte » (ACHT1511) : un repère par chantier de la semaine qui a une position
+// servie ; l'étiquette dit ses jours et son équipe. Les chantiers sans position sont
+// comptés en clair, jamais placés au hasard.
+function PlanningCarte({ equipes, q }) {
+  const naviguer = useNavigate()
+  const { reperes, sansPosition } = useMemo(() => {
+    const parChantier = new Map()
+    for (const eq of equipes) for (const j of eq.jours ?? []) for (const c of j.cartes ?? []) {
+      if (!correspond(q, c.client, c.ville, c.reference, eq.nom)) continue
+      const k = parChantier.get(c.installation_id) ?? { c, jours: new Set(), equipes: new Set() }
+      k.jours.add(j.date); k.equipes.add(eq.nom)
+      parChantier.set(c.installation_id, k)
+    }
+    const tous = [...parChantier.values()]
+    const places = tous.filter(({ c }) => c.latitude != null && c.longitude != null)
+    return {
+      sansPosition: tous.length - places.length,
+      reperes: places.map(({ c, jours, equipes: noms }) => ({
+        id: c.installation_id, lat: Number(c.latitude), lng: Number(c.longitude),
+        label: `${[c.client, c.ville].filter(Boolean).join(' — ')} · ${[...jours].sort().map((d) => `${abrege(d)} ${quantieme(d)}`).join(', ')} · ${[...noms].join(', ')}`,
+      })),
+    }
+  }, [equipes, q])
+  return (
+    <div className="pl-carte-vue" data-testid="planning-carte">
+      {reperes.length === 0
+        ? <p className="pl-placer__detail">Aucun chantier de la semaine ne correspond avec une position.</p>
+        : (
+          <Suspense fallback={<Spinner />}>
+            <MapView markers={reperes} height="100%" onMarkerClick={(m) => naviguer(`/chantiers?id=${m.id}`)} />
+          </Suspense>
+        )}
+      {sansPosition > 0 && (
+        <p className="pl-carte-vue__note">{`${sansPosition} ${pluriel(sansPosition, 'chantier')} sans position : ${sansPosition > 1 ? 'ils ne sont' : 'il n’est'} pas sur la carte. La position se renseigne sur la fiche du chantier.`}</p>
+      )}
+    </div>
+  )
+}
+
 function CartePlanning({ c, onPlanifier, estompe = false, risque = null, attente = null }) {
   const morceaux = [c.ville, c.type_libelle, kwc(c.puissance_kwc)].filter(Boolean)
   const detail = morceaux.join(' · ')
@@ -1298,6 +1340,7 @@ export function PlanningSemaine() {
   const [survol, setSurvol] = useState(null)
   // ACHT1404 écart 4 — affichage (Semaine / Mois), recherche et heure de la dernière lecture.
   const [mois, setMois] = useState(null)
+  const [carte, setCarte] = useState(false)
   const [recherche, setRecherche] = useState('')
   const [luA, setLuA] = useState(null)
   // ACHT1900 — saisie (`indispo` = date de départ ou vrai) et retrait confirmé d'une indisponibilité.
@@ -1384,7 +1427,9 @@ export function PlanningSemaine() {
     },
   } : {})
   const q = norme(recherche)
-  const choisirAffichage = (cle) => setMois(cle === 'mois' ? decaler(data.debut, 3).slice(0, 7) : null)
+  const choisirAffichage = (cle) => { setCarte(cle === 'carte'); setMois(cle === 'mois' ? decaler(data.debut, 3).slice(0, 7) : null) }
+  const avecCarte = cartesServies.some((c) => c.latitude != null && c.longitude != null)
+  const enCarte = carte && avecCarte && !mois
   // En-tête de la maquette : la recherche puis « Tout est à jour · heure » (l'heure de
   // la dernière lecture réussie du planning). En plein cadre ils se rangent dans
   // l'en-tête du module ; sinon au-dessus de la grille.
@@ -1404,13 +1449,14 @@ export function PlanningSemaine() {
           <button type="button" className="pl-nav" aria-label={mois ? 'Mois suivant' : 'Semaine suivante'} onClick={() => (mois ? setMois(moisVoisin(mois, 1)) : setDebut(decaler(data.debut, 7)))}><Fleche d="M9 18l6-6-6-6" /></button>
           <h2 className="pl-barre__titre">{mois ? titreMois(mois) : `Semaine du ${quantieme(data.debut)} ${moisFr(data.debut)}`}</h2>
           {!mois && <span className="pl-barre__sous">{`${abrege(premier)} ${quantieme(premier)} au ${abrege(dernier)} ${quantieme(dernier)} · ${equipes.length} ${pluriel(equipes.length, 'équipe')}`}</span>}
-          {!mois && peutSaisir && equipesNommees.length > 0 && (
+          {!mois && !enCarte && peutSaisir && equipesNommees.length > 0 && (
             <button type="button" className="pl-bouton pl-bouton--doux pl-barre__geste" onClick={() => setIndispo(true)}>Équipe indisponible</button>
           )}
-          <SelecteurAffichage affichage={mois ? 'mois' : 'semaine'} choisir={choisirAffichage} />
+          <SelecteurAffichage affichage={mois ? 'mois' : enCarte ? 'carte' : 'semaine'} choisir={choisirAffichage} avecCarte={avecCarte} />
         </div>
         {mois && <PlanningMois key={mois} mois={mois} q={q} onSemaine={(lundi) => { setDebut(lundi); setMois(null) }} />}
-        {!mois && <div className="pl-grille" data-meteo={data.meteo ? 'oui' : undefined} style={{ '--pl-jours': jours.length }}>
+        {enCarte && <PlanningCarte equipes={equipes} q={q} />}
+        {!mois && !enCarte && <div className="pl-grille" data-meteo={data.meteo ? 'oui' : undefined} style={{ '--pl-jours': jours.length }}>
           <span className="pl-grille__coin">Équipes</span>
           {jours.map((j) => (
             <span key={j.date} className="pl-grille__jour"><span>{majuscule(abrege(j.date))}</span><strong>{quantieme(j.date)}</strong></span>

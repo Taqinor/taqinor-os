@@ -43,6 +43,10 @@
 }
 .chantiers-v2 .pl-vues__choix[aria-pressed='true'] { background: var(--ch-navy); color: var(--ch-navy-texte); box-shadow: var(--ch-ombre-posee); }
 .chantiers-v2 [data-hors-recherche='oui'] { opacity: 0.35; }
+/* Vue « Carte » (ACHT1511) : la carte prend la place de la grille. */
+.chantiers-v2 .pl-carte-vue { flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; min-height: 420px; margin: 16px 0; }
+.chantiers-v2 .pl-carte-vue > :first-child { flex: 1 1 auto; min-height: 0; }
+.chantiers-v2 .pl-carte-vue__note { flex: 0 0 auto; margin: 0; font-size: 12px; color: var(--ch-texte-2); }
 /* Vue « Mois » : une colonne par jour servi (lun. au sam.), une ligne par semaine. */
 .chantiers-v2 .pl-mois { flex: 1 1 auto; display: grid; margin-top: 16px; grid-template-columns: repeat(var(--pl-jours), minmax(0, 1fr)); grid-template-rows: 32px; grid-auto-rows: minmax(88px, auto); align-content: start; }
 .chantiers-v2 .pl-mois__tete { padding-left: 10px; font-size: 12px; font-weight: 600; color: var(--ch-texte-3); border-bottom: 1px solid var(--ch-filet); line-height: 32px; }

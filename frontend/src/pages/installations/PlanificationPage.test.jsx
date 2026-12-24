@@ -19,6 +19,8 @@ const crm = vi.hoisted(() => ({ getAssignableUsers: vi.fn() }))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
 vi.mock('../../api/crmApi', () => ({ default: crm }))
 vi.mock('../../ui/confirm', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+// La carte Leaflet ne se dessine pas sous jsdom : doublure qui montre ses repères.
+vi.mock('../../components/MapView', () => ({ default: ({ markers }) => <ul data-testid="carte-doublure">{markers.map((m) => <li key={m.id} data-lat={m.lat} data-lng={m.lng}>{m.label}</li>)}</ul> }))
 
 import PlanificationPage, { OutilsChantierTab } from './PlanificationPage'
 import { moveInterventionLocal } from './PlanificationPage.helpers'
@@ -374,6 +376,26 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('ACHT1511 · « Carte » n’apparaît que si une position est servie ; elle place les chantiers et compte ceux sans position', async () => {
+    const d = lot3()
+    const cartes = d.equipes[0].jours[0].cartes
+    Object.assign(cartes[0], { latitude: 33.6861, longitude: -7.3828 })
+    Object.assign(cartes[1], { latitude: 34.0331, longitude: -5.0003 })
+    Object.assign(d.equipes[0].jours[2].cartes[0], { latitude: null, longitude: null })
+    api.getPlanningSemaine.mockResolvedValue({ data: d })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    await userEvent.click(within(screen.getByRole('group', { name: 'Affichage' })).getByRole('button', { name: 'Carte' }))
+    const liste = await screen.findByTestId('carte-doublure')
+    expect([...liste.children].map((li) => li.textContent)).toEqual([
+      'Usine Atlas Plast — Mohammedia · lun. 21 · Équipe Hamza', 'Riad Fassi — Fès · lun. 21 · Équipe Hamza'])
+    expect(liste.children[1]).toHaveAttribute('data-lat', '34.0331')
+    expect(screen.getByText('1 chantier sans position : il n’est pas sur la carte. La position se renseigne sur la fiche du chantier.')).toBeInTheDocument()
+    expect(document.querySelector('.pl-grille')).toBeNull()
+    await userEvent.click(within(screen.getByRole('group', { name: 'Affichage' })).getByRole('button', { name: 'Semaine' }))
+    expect(document.querySelector('.pl-grille')).not.toBeNull()
+  })
+
   // Lot 2 cohérence 3 : chantier daté SANS intervention (intervention_id / jour_* à null).
   const avecCartesSansIntervention = (n) => {
     const fige = JSON.parse(JSON.stringify(reponseContrat('installations', 'chantiers_planning_semaine').data))
@@ -432,7 +454,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(plein.join('\n')).toMatch(/\.pl-legende \{ position: sticky; bottom: 0/)
   })
 
-  it('ACHT1404 écart 4 · sélecteur « Affichage » Semaine / Mois ; « Autres vues » reste joignable ; « Carte » attend les positions', async () => {
+  it('ACHT1404 écart 4 · sélecteur « Affichage » Semaine / Mois ; « Autres vues » reste joignable ; pas de « Carte » sans position servie', async () => {
     renderPage('responsable', droits)
     await screen.findByText('Semaine du 21 décembre')
     const groupe = screen.getByRole('group', { name: 'Affichage' })
