@@ -669,6 +669,7 @@ def document_asbuilt_pdf(self, request, pk=None):
     planche « en regard » vide, et l'absence de photo est DITE — jamais un
     document manquant pour autant.
     """
+    from ..services.asbuilt import conception_du_chantier
     from ..services.documents import preparation_rapport
     from ..services.planche import nom_de_fichier
     from .sorties import MIME_PDF, reponse_de_fichier
@@ -691,7 +692,9 @@ def document_asbuilt_pdf(self, request, pk=None):
         calepinage, preparation_rapport.ASBUILT)
     return reponse_de_fichier(
         octets, mime=MIME_PDF,
-        nom_fichier=nom_de_fichier(calepinage, 'document-asbuilt.pdf'))
+        nom_fichier=nom_de_fichier(
+            calepinage, 'document-asbuilt.pdf',
+            document=conception_du_chantier(calepinage)[0]))
 
 
 CalepinageViewSet.document_asbuilt_pdf = document_asbuilt_pdf

@@ -21,7 +21,7 @@ import {
 } from '../../lib/freeLayout';
 import { distToSegment } from '../../lib/roof';
 import { freeGeomFrom } from './freeMode'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
-import { resolveSetbacks, retraitsSaisis, type PerimeterSetbacks } from '../../lib/roofPro2';
+import { extremityTotalM, formatRetraitM, resolveSetbacks, retraitsSaisis, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { modeExpertActif } from './orientationOmbre';
 import { rangeesDeModules } from './numerotation';
 import { type Ctx } from './context';
@@ -81,6 +81,36 @@ export function peindreMargeAppliquee(doc: Document, margin: 'keep' | 'remove', 
     ? 'Pleine rive : aucun retrait n’est appliqué, les panneaux vont jusqu’au bord. Les retraits ci-dessous s’appliquent avec « Garder la marge » ; en saisir un la choisit.'
     : retraitsSaisis(retraits) ? 'Retrait saisi : la marge est gardée, la pleine rive n’est plus essayée.' : '';
   note.hidden = !note.textContent;
+  const dits = doc.getElementById('rp9-setback-note'); // N1 — « Retraits appliqués » ne se dit jamais en pleine rive
+  if (dits) dits.hidden = retiree && !!dits.textContent?.startsWith('Retraits appliqués');
+}
+
+/** N2 — la phrase « Retraits appliqués… » dit la distance QUE LE PAVAGE applique : au bord, le plus grand du retrait et de
+ *  l'acrotère (grille rentrée de l'un, chaque coin tenu à l'autre), jamais leur somme. */
+export function phraseRetraits(s: PerimeterSetbacks): string {
+  const m = formatRetraitM;
+  const bord = (v: number) => `le plus grand des deux : ${m(Math.max(v, s.parapetM))} m au bord`;
+  const bout = extremityTotalM(s);
+  return (
+    `Retraits appliqués : latéral ${m(s.lateralM)} m (latéral ou acrotère, ${bord(s.lateralM)}) · ` +
+    `extrémité ${m(s.extremityM)} m · acrotère ${m(s.parapetM)} m · joint ${m(s.jointM)} m, extrémité et joint ensemble : ${m(bout)} m ` +
+    `(ou acrotère, ${bord(bout)}).`
+  );
+}
+
+/** N1 — un retrait SAISI (lisible, même égal au défaut) choisit « Garder la marge » ; `true` si la marge change, donc à repaver.
+ *  La valeur seule ne le dit pas : 0,5 retapé vaut le défaut, et la pleine rive revenait toute seule. */
+export function garderMargeSaisie(ctx: Pick<Ctx, 'roofType' | 'sel' | 'pinned' | 'pitchedLocks'>, champ: { value: string }): boolean {
+  const note = document.getElementById('rp9-setback-note');
+  if (note) note.hidden = false;
+  const texte = champ.value.replace(/\s/g, '').replace(',', '.');
+  if (!texte || !Number.isFinite(Number(texte))) return false;
+  champ.value = champ.value.replace('.', ','); // N5 — un point validé se relit à la virgule, la frappe reste la sienne
+  const change = (ctx.roofType === 'pitched' ? ctx.pitchedLocks.margin : ctx.sel.margin) !== 'keep';
+  ctx.pinned.add('margin');
+  ctx.sel = { ...ctx.sel, margin: 'keep' };
+  ctx.pitchedLocks.margin = 'keep';
+  return change;
 }
 
 /** OBS-ACROTERE — un acrotère n'existe que sur un toit plat. En pente, le 3ᵉ retrait RESTE appliqué (tout le pourtour) : il
@@ -505,6 +535,10 @@ export interface DepsAlignement {
   ancre: () => HTMLElement | null;
 }
 
+/** Lot 69 — pose par ailes : l'alignement ne connaît qu'UNE cote de module ; sur deux sens il ferait se chevaucher. */
+export const MOTIF_DEUX_SENS = 'Ce pan mêle des modules portrait et paysage : l’alignement des rangées n’y est pas proposé. Rien n’a bougé.';
+const deuxSens = (ctx: Ctx): boolean => new Set(ctx.layoutPlan?.grid.panels.map((p) => p.orient)).size > 1;
+
 /** Monte le sélecteur « Alignement des rangées » (niveau expert) sous la priorité de pose. */
 export function monterAlignementRangees(d: DepsAlignement): void {
   const ancre = d.ancre();
@@ -576,6 +610,11 @@ export function monterAlignementRangees(d: DepsAlignement): void {
     const poses = d.pose();
     if (!g || !poses.length) {
       note.textContent = 'Aucun module posé : rien à aligner.';
+      return;
+    }
+    if (deuxSens(d.ctx)) {
+      note.textContent = MOTIF_DEUX_SENS;
+      select.value = etat.courant = 'gauche';
       return;
     }
     if (mode !== 'gauche' && avant === 'gauche') etat.origine = poses.map((p) => ({ ...p }));

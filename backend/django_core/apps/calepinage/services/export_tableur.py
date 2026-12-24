@@ -200,10 +200,6 @@ def _designation_bordereau(ligne):
     return cellule
 
 
-#: La quantité d'un câble dont la longueur n'est pas connue (jamais « 0,0 m »).
-A_MESURER_A_LA_VISITE = 'à mesurer à la visite'
-
-
 def _puissance_imprimee(puissance):
     """« 710 » pour 710.0 ; une puissance à décimales garde sa virgule (« 712,5 »)."""
     if isinstance(puissance, float) and puissance.is_integer():
@@ -225,7 +221,7 @@ def _lignes_bordereau_electrique(resultat):
     dont la quantité est connue (CALX247 — sans règle de bordereau saisie,
     les lignes de structure sont absentes, pas nulles)."""
     from core.electrique.nomenclature import (
-        MENTION_TRONCONS_A_MESURER, SPEC_LONGUEUR_NON_CALCULEE,
+        MENTION_TRONCONS_A_MESURER, SPEC_LONGUEUR_NON_CALCULEE, metre_imprime,
     )
     from core.electrique.protections import MENTION_A_CONFIRMER_VISITE
     from core.electrique.types import fr
@@ -241,7 +237,7 @@ def _lignes_bordereau_electrique(resultat):
                 or quantite == 0
                 or SPEC_LONGUEUR_NON_CALCULEE in str(entree.get('spec') or '')):
             # Lot 69 D4 : une longueur inconnue ne s'imprime jamais « 0,0 m ».
-            quantite = A_MESURER_A_LA_VISITE
+            quantite = metre_imprime(None)
         elif entree.get('unite') == 'm' and quantite:
             mention = partiel.search(str(entree.get('spec') or ''))
             if mention:

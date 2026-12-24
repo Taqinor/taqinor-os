@@ -241,6 +241,15 @@ test('ACAL1807 : carte visible ≥ 45 % de la hauteur à 390 × 664, tiroir réd
   }
   await page.getByRole('button', { name: 'Agrandir ou réduire le panneau du bas' }).click()
   await expect(tiroir).toHaveAttribute('data-deplie', '1')
+  // Rien n'est perdu pour autant : la carte dégagée ne vaut que si les chiffres et leur « ? » (ACAL1728, ACAL876) se lisent dans
+  // le tiroir ouvert. La page est restée à l'étape Panneaux.
+  const puce = tiroir.getByTestId('cal-sur-carte-resume')
+  await expect(puce).toBeInViewport()
+  await expect(puce.getByText('De la consommation')).toBeInViewport()
+  const pourquoi = puce.getByRole('button', { name: 'Pourquoi ce chiffre ?' })
+  await expect(pourquoi.first()).toBeInViewport()
+  await pourquoi.first().tap()
+  await expect(page.getByRole('dialog').first()).toBeInViewport()
 })
 
 // ACAL1809 — « Relevé » est dans le bandeau, visible dans le premier écran (390 × 844), ≥ 44 × 44, et ouvre le relevé.

@@ -8,7 +8,7 @@ import { fakeMaps, FakeMap, loadTool, setBill, setupDom, squareCorners, traceRoo
 import type { Ctx } from '../src/scripts/roofPro11/context';
 import type { LayoutEditor } from '../src/scripts/roofPro11/layoutEditor';
 import type { RoofToolApi } from '../src/scripts/roofPro11/types';
-import { createWorkshopHistory, copyWorkshopSnapshot, type WorkshopSnapshot } from '../src/scripts/roofPro11/layoutHistory';
+import { createWorkshopHistory, copyWorkshopSnapshot, decrireEcartObstacles, type WorkshopSnapshot } from '../src/scripts/roofPro11/layoutHistory';
 import { type Obstacle } from '../src/lib/obstacles';
 import { type AreaRecord } from '../src/scripts/roofPro11/types';
 
@@ -355,4 +355,20 @@ describe('R105-12 — Annuler rend les réglages de pose', () => {
       expect(await jouer(regime, n, 10, n % 2 === 0)).toBeGreaterThan(4);
     }, 60_000);
   }
+});
+
+// N4 — « Effacer » puis « Annuler » rend tout le toit : la bulle nomme ce geste, pas un obstacle remis.
+describe('N4 — la bulle nomme le toit effacé ou rétabli', () => {
+  const coins: [number, number][] = [[-7.6, 33.5], [-7.5999, 33.5], [-7.5999, 33.5001]];
+  const toit = snap({ vertices: coins, closed: true, obstacles: [obstacle()] });
+  const vide = snap({ vertices: [], closed: false });
+
+  it('le toit revient ou disparaît avec ses obstacles', () => {
+    expect(decrireEcartObstacles(vide, toit)).toBe('toit rétabli');
+    expect(decrireEcartObstacles(toit, vide)).toBe('toit effacé');
+  });
+
+  it('toit en place : seul l’obstacle est nommé', () => {
+    expect(decrireEcartObstacles(snap({ vertices: coins, closed: true }), toit)).toBe('obstacle remis (cheminée)');
+  });
 });

@@ -86,7 +86,9 @@ def _hors_ce_que_le_moteur_designera(calepinage, manquants):
 
 def _manquants_du_materiel(contexte, calepinage):
     """Le module ou l'onduleur non désigné : ils font partie de la pose.
-    Un POMPAGE n'a pas d'onduleur (D-ACAL-178) : jamais servi comme manquant."""
+    Un POMPAGE (D-ACAL-178) et un champ 100 % micro-onduleurs (ACAL162) n'ont pas
+    d'onduleur de chaîne : jamais servi comme manquant."""
+    from .micro_onduleurs import est_micro_onduleur
     from .rapport import est_pompage
 
     manquants = []
@@ -94,7 +96,8 @@ def _manquants_du_materiel(contexte, calepinage):
         manquants.append(_ligne_materiel(
             'materiel.module', "Aucun module n'est désigné pour cette pose : "
             'choisissez le panneau posé.'))
-    if not contexte.get('fiche_onduleur') and not est_pompage(calepinage):
+    if (not contexte.get('fiche_onduleur') and not est_pompage(calepinage)
+            and not est_micro_onduleur(contexte.get('fiche_optimiseur'))):
         manquants.append(_ligne_materiel(
             'materiel.onduleur', "Aucun onduleur n'est désigné pour cette "
             'pose : choisissez l\'onduleur.'))
@@ -420,16 +423,22 @@ def par_le_moteur(calepinage):
     return moteur_simule_la_pose()
 
 
-def soumettre_relance_du_moteur(calepinage, *, user, hash_entree, forcer=False):
+def soumettre_relance_du_moteur(calepinage, *, user, hash_entree, forcer=False, variante_id=None):
     """ACAL2019 — le bouton au niveau 15 : UN job du kind ``calepinage`` (même accusé
     202, même suivi ``moteur/resultat/<job_id>/``) dont la tâche relance le moteur unique
     en forçant (``tasks.relancer_moteur_calepinage``). Le marqueur « simulation en cours »
     porte ce job : l'écran dit « Simulation en cours… » par le même chemin. ``forcer`` (P94-02) : la pose est
-    re-simulée même quand la simulation rangée est à jour (elle a omis la batterie du devis)."""
-    from ..tasks import relancer_moteur_calepinage
+    re-simulée même quand la simulation rangée est à jour (elle a omis la batterie du devis).
+    ``variante_id`` (D-ACAL-279) : la variante passe par la MÊME tâche, SANS ce marqueur, qui dit
+    la seule pose principale."""
+    from ..tasks import NATURE_SIMULATION, relancer_moteur_calepinage, soumettre_sur_calepinage
 
-    return _soumettre_suivi(relancer_moteur_calepinage, calepinage, user, hash_entree,
-                            **({'forcer': True} if forcer else {}))
+    options = {'forcer': True} if forcer else {}
+    if variante_id:
+        return soumettre_sur_calepinage(
+            relancer_moteur_calepinage, company=calepinage.company, user=user,
+            calepinage_id=calepinage.pk, nature=NATURE_SIMULATION, variante_id=variante_id, **options)
+    return _soumettre_suivi(relancer_moteur_calepinage, calepinage, user, hash_entree, **options)
 
 
 def _soumettre_suivi(tache, calepinage, user, hash_entree, **options):

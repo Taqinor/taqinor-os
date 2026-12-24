@@ -1020,6 +1020,7 @@ class EcretageEmpreinteStableALEngagementTests(SimpleTestCase):
             'apps.ventes.electrical_service.synchroniser_batterie_avant_gel': {},
             'apps.ventes.horaire.batterie_servie.bilan_a_ranger_a_l_envoi': {'return_value': None},
             'apps.ventes.conceptions_options.figer_conceptions_des_options': {},
+            'apps.ventes.conception.porte_calepinage.longueurs_de_cable_du_devis': {'return_value': None},
             'apps.ventes.utils.echeancier.figer_echeancier': {},
             'apps.ventes.domain.etude_schema.ecrire': {'side_effect': ecrire},
             'django.db.transaction.atomic': {'return_value': contextlib.nullcontext()},

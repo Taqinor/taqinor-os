@@ -22,12 +22,16 @@ def composer_devis_residentiel(*, company, kwc=None, nb_panneaux=0,
                                dimensionnement_avec=None,
                                hors_reseau=False, ville='', modeles=None,
                                onduleur_impose=None, batterie_imposee=None,
-                               panneau_prefere_id=None):
+                               panneau_prefere_id=None, pose_cablee=None):
     """U3 — LE DRY-RUN : compose sans RIEN créer, et rend le résultat en clair.
 
     ``panneau_prefere_id`` (D-ACAL-169) — le panneau par défaut de la société
     quand ``panel_watt`` est SA puissance (posé par l'appelant, jamais lu ici) ;
     ``None`` (LE DÉFAUT) ⇒ dry-run strictement inchangé.
+
+    ``pose_cablee`` — la longueur de liaison DC du calepinage lié au devis que
+    l'écran modifie (``cable_dc.pose_du_cable``, résolue par l'appelant) : le
+    câble du dry-run est celui du calepinage. ``None`` ⇒ la règle de départ.
 
     ``modeles`` / ``onduleur_impose`` / ``batterie_imposee`` (COP2-V3) — la
     composition IMPOSÉE, déjà résolue par
@@ -150,6 +154,7 @@ def composer_devis_residentiel(*, company, kwc=None, nb_panneaux=0,
         onduleur_impose=onduleur_impose,
         batterie_imposee=batterie_imposee,
         panneau_prefere_id=panneau_prefere_id,  # D-ACAL-169
+        pose_cablee=pose_cablee,
     ))
 
     roles = list(getattr(lignes, 'roles', ()) or ())
