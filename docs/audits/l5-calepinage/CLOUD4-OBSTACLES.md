@@ -125,10 +125,9 @@ Défauts vus pendant ce rejeu :
 - Au premier coin posé, la carte passe de 547 à 495 px de haut : le sol glisse de 26 px sous le curseur.
   Non traité.
 
-## Tour 2 (en cours)
+## Tour 2
 
-Téléphone (feuille de réglages à 844 × 390, « facture manquante » à 390 px, en-tête, « Annuler / Rétablir »
-hors écran, zones tactiles sous 44 px) : en cours. Restes du pavage (points 2 et 3 des restes) : en cours.
+Téléphone et restes du pavage : voir « Tour 3 » et les restes 2 et 3.
 
 « Annuler » grisé après « Retirer un panneau » : la cause est `roof-tool-pro11.ts::setNeeded`, qui ne pousse
 aucune photo d'historique ; la branche `lot69/cloud5-brouillon` le corrige déjà (R105-12, `gesteReglage.ts`),
@@ -139,6 +138,48 @@ disait que « input », deux retraits d'affilée ne faisaient qu'un pas d'« Ann
 Serveur : la suite complète du calepinage n'est pas concluante dans ce conteneur (pas de stockage MinIO,
 limite de connexions, code fusionné pendant le run). Rejoués en série sur la vraie base : 12 modules
 proches des changements, 344 verts sur 347, les 3 échecs sont des dépôts de fichier vers MinIO absent.
+
+## Tour 3 (24/12)
+
+Base `origin/lot69/base-73b` (`1e42e5cf2f`) fusionnée dans la branche (`813e1eb9c6`), un conflit dans
+`BandeauxCoque.test.jsx` (les deux côtés gardés, 104 tests verts).
+
+| Constat | Commit | Preuve exécutée |
+|---|---|---|
+| Le serveur ignorait le dégagement propre d'un obstacle (`traduction.py::_degagement`) | `254d3f9823` | rouge 5 échecs (`0.5 != 0.1`…), puis `test_traduction_layout` 45 verts sur la vraie base ; contrainte du projet et plancher de provenance restent des maximums ; `VERSION_RENDU` 4, empreinte inchangée |
+| O106-6, suite : après réouverture, le compte de la pose devenait un plafond (« Pleine rive » restait à 12 au lieu de 21, besoin « 12 » au lieu de « — ») | `c675aa0baa` | cause `cible.ts::besoinAutoRelu` ; module `roofPro11/besoinRouvert.ts` ; essais pente et plat « même geste sur dossier neuf = après réouverture », rouges d'abord ; 2 940 verts |
+| Guidé, Résultats : « Puissance : à renseigner » alors que l'étape Panneaux disait 18,72 kWc | `6ba6b78c9b` | rouge 1 échec, puis coque 703 verts ; même source que la bande Panneaux, au même compte seulement |
+| En pente, les cartes de variantes du toit plat restaient (« 30 panneaux » pour une pose de 26) | `93b57f1726` | rouge `[false, 3]`, puis `variantCardsPV64` 42 verts |
+| Toit en pente rouvert : le comparatif ne montrait plus qu'un sens de pose | `5ed05bd0ec` | rouge 1 ligne au lieu de 4, puis vert, pose inchangée ; `optimizer.ts` zéro ligne nette |
+| Téléphone couché : feuille de réglages de 29 px | `e863bb2389` | essai sur la feuille de style ; à l'écran : voir rejeu |
+| Téléphone : la raison de la production remplaçait la valeur | `4fde9695d4` | essai du tiroir (`cal-tiroir-resume`) |
+| Téléphone : en-tête de ~280 px, bandeau coupé | `88c2ca0904`, `142bdb9079` | essais de `BandeauxCoque.test.jsx` |
+| Téléphone : « Annuler / Rétablir » hors écran | `7ef6565122` | essai d'`EtapePanneaux` |
+| Zones tactiles sous 44 px (liens des résultats, « ? ») | `d08fcfeca0` | essai sur la feuille de style |
+
+Écart de périmètre à connaître : les corrections du téléphone touchent `frontend/src/styles/calepinage/56-coque-responsive.css`
+(la feuille de style de la coque du calepinage, hors de `features/calepinage/**`) et ajoutent des cas à
+`frontend/e2e/calepinage_tactile.spec.js` (fichier existant, non joué ici).
+
+Contrôles à la tête : outil de toit + pavage + parcours 2 941 verts avant la fusion de la base (relancés après :
+voir fin du rapport) ; `npm run check` sans dépassement ; `frontend` calepinage 4 148 verts, eslint propre,
+`e2eHooks` 3/3, budgets 136/136, construction + budget de poids OK (659 morceaux) ; `check_forme_code` et
+`check_test_placement` OK ; `garde_rendu.py` `VERSION_RENDU` 4. `check_duplicats_litteraux.py` est ROUGE sur
+un bloc qui vient de la base elle-même (`PanneauMasseLestage.helpers.js:33-39` / `reglages/profilDepart.js:154-160`,
+rouge aussi sur `origin/lot69/base-73b` seule) : pas de cette branche, non touché.
+
+Confirmés, non corrigés ici :
+- « Annuler » après « Est-Ouest », « Paysage », « Pleine rive » ou un clic sur une carte : c'est le geste
+  d'avant (l'obstacle) qui est défait, le choix reste, « Annuler » devient gris. Cause `roofPro11/layoutHistory.ts:129`
+  (la photo d'historique ne porte ni le choix ni les verrous) : fichier de la lane `lot69/cloud5-brouillon`, dont
+  `c2e2db58a6` (R105-12) apporte le mécanisme. À rejouer après la réunion des deux branches.
+- Toit plat : le titre dit « Plein sud 0° » quand le curseur commence à 5° (`lib/estimatorBrainV6.ts:255` essaie 0°,
+  `roof-tool-pro11.ts:3796` borne le curseur à 5°). À trancher : retirer 0° de la grille ou ouvrir le curseur.
+- Puissance sans modèle choisi : 720 W est la valeur par défaut de l'outil ; l'atelier affiche 18,72 kWc quand le
+  serveur (documents, devis) tient la puissance pour inconnue. Si ce chiffre ne doit pas s'afficher, les étapes
+  Panneaux et Résultats sont à changer ensemble.
+- Suite voisine du serveur : `test_acal_horizon_document…test_simulation_accepte_le_profil_du_document`
+  (`KeyError: 'userhorizon'`) échoue par intermittence, avec ou sans cette branche ; cause non cherchée.
 
 ## Restes
 
@@ -169,8 +210,9 @@ proches des changements, 344 verts sur 347, les 3 échecs sont des dépôts de f
    (`roof_layout_v2.schema.json`, ACAL586) et appliquée par le serveur (`core/calepinage/ilots.py::zones_coupures`) :
    la changer dans l'atelier seul le ferait diverger du serveur. Il faut changer ensemble le schéma,
    `ilots.py`, `coupuresPavage.ts` et le passage de la coupure au pavage. Aucun test ne garde ce défaut.
-4. Le moteur serveur (`services/traduction.py::_degagement`) ignore le dégagement propre d'un obstacle
-   (déjà vrai pour les gabarits de société) : avec le champ neuf, l'atelier et le serveur peuvent différer.
+4. Dégagement propre d'un obstacle : le serveur le lit depuis `254d3f9823` (0 à 5 m). Au-delà de 5 m (gabarit
+   de société), l'atelier garde la valeur et le serveur revient à la règle du type ; l'atelier n'applique pas les
+   planchers de provenance du serveur. L'écart de compte moteur levé n'a pas été remesuré après correctif.
 5. Borne du champ « Dégagement » : 0 à 5 m, choisie faute de borne dans le code, à confirmer.
 6. Rotation d'obstacle : chantier à part (types et schéma, géométrie, traduction serveur, 3D, ombre, plan).
 7. Plan de pose : ronds et polygones dessinés à leur vraie forme (`0d542926bd`), libellés décalés quand ils
