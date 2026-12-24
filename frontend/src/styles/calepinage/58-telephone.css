@@ -58,7 +58,12 @@
 }
 .cal-tel-cote small { margin-left: 3px; font-size: inherit; font-weight: 500; color: var(--cal-texte-2); }
 .cal-tel-cote-longueur { top: 86px; left: 50%; transform: translateX(-50%); }
-.cal-tel-cote-largeur { right: 24px; top: 138px; }
+/* ACAL1836 — contre le bord droit du toit dessiné, pas au bord de la carte : le plan est centré dans une boîte
+   de (100 % − 40 px) sur (hauteur de la carte − 124 px). Sans plan : au bord droit. */
+.cal-tel-cote-largeur {
+  top: 138px;
+  left: min(calc(50% + min(50% - 20px, (var(--cal-tel-feuille-haut) - 84px) * var(--cal-toit-ratio, 100) / 2) * var(--cal-toit-part, 1) + 6px), calc(100% - 76px));
+}
 
 /* ── En-tête : une pièce flottante (366 × 58 à 390), jamais une barre pleine ── */
 .cal-tel-entete {
@@ -442,7 +447,7 @@
 @media (min-width: 900px) {
   .cal-tel-releve .cal-tel-carte-toit { inset: 0 50% calc(66px + max(env(safe-area-inset-bottom, 0px), 18px)) 0; height: auto; }
   .cal-tel-releve .cal-tel-carte-toit .cal-client-plan { inset: 84px auto auto 32px; width: calc(100% - 64px); height: calc(100% - 300px); }
-  .cal-tel-releve .cal-tel-cote-largeur { top: 40%; right: 36px; }
+  .cal-tel-releve .cal-tel-cote-largeur { top: 40%; left: auto; right: 36px; }
   .cal-tel-releve .cal-tel-entete { right: calc(50% + 12px); }
   .cal-tel-releve .cal-tel-feuille { inset: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
   .cal-tel-releve .cal-tel-poignee { display: none; }

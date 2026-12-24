@@ -826,6 +826,10 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
     expect(within(screen.getByTestId('releve-carte-toit')).getByTestId('client-plan')).toBeInTheDocument()
     expect(screen.getByTestId('releve-cote-longueur')).toHaveTextContent('12,4')
     expect(screen.getByTestId('releve-cote-largeur')).toHaveTextContent('8,6')
+    // La cote de droite se place contre le bord dessiné : la carte dit à la feuille de style les proportions du plan.
+    const carte = screen.getByTestId('releve-carte-toit')
+    expect(Number(carte.style.getPropertyValue('--cal-toit-ratio'))).toBeCloseTo(16.4 / 12.6, 2)
+    expect(Number(carte.style.getPropertyValue('--cal-toit-part'))).toBeCloseTo(12.4 / 16.4, 2)
     fireEvent.click(screen.getByTestId('releve-terminer'))
     await waitFor(() => expect(api.corrigerReleve).toHaveBeenCalledTimes(1))
     expect(api.corrigerReleve.mock.calls[0][2].chaines).toEqual([])

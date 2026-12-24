@@ -225,6 +225,14 @@ export function dessinDuReleve({ plan, cotesToit, longueur, largeur }) {
   }
 }
 
+/* ACAL1836 — les proportions du plan tel que `PlanDessus` le dessine (2 m de marge autour, centré) : la feuille de
+   style en déduit où tombe le bord droit du toit, pour y coller la cote de droite. */
+export function proportionsDuPlan(plan) {
+  if (!plan) return undefined
+  const [large, haut] = [plan.maxX - plan.minX, plan.maxY - plan.minY]
+  return { '--cal-toit-ratio': (large + 4) / (haut + 4), '--cal-toit-part': large / (large + 4) }
+}
+
 const cotesRelevees = (chaines) => [LONGUEUR, LARGEUR].map((nom) => metresSaisis(mesureDesChaines(chaines, nom)))
 /** Le relevé porte-t-il une longueur ou une largeur de toit ? */
 export const aDesCotesDeToit = (chaines) => cotesRelevees(chaines).some((v) => v !== null)

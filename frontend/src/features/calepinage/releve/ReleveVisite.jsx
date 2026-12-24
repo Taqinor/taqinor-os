@@ -15,7 +15,7 @@ import { DEPUIS_RELEVE, planDessus, retourDuReleve, useMoteurToit } from '../cli
 import { champsDuReleve, corpsDuReleve, validerAvantEnvoi } from './corpsReleve'
 import {
   LARGEUR, LONGUEUR, avecMesure, chainesSaisies, dateDuJour, mesureDesChaines, mesureDuCapteur,
-  PHRASES_HORS_LIGNE, cotesDuToit, dessinDuReleve, ligneProjet, noteHorsLigne, nomDirection, penteDuPan, phraseRetourHorsLigne, versPoint,
+  PHRASES_HORS_LIGNE, cotesDuToit, dessinDuReleve, proportionsDuPlan, ligneProjet, noteHorsLigne, nomDirection, penteDuPan, phraseRetourHorsLigne, versPoint,
   versVirgule,
 } from './releveTelephone'
 import usePhotosReleve from './usePhotosReleve'
@@ -501,7 +501,7 @@ export default function ReleveVisite() {
   return (
     <div className="cal-tel cal-tel-releve" data-testid="cal-releve" data-feuille-reduite={feuilleReduite ? '1' : undefined}>
       {/* ACAL1836 — le toit relevé, derrière la feuille : son plan servi (le même que « Montrer au client »), ses cotes. */}
-      <div className="cal-tel-carte-toit" data-testid="releve-carte-toit" data-dessin={dessin.source ?? undefined}>
+      <div className="cal-tel-carte-toit" data-testid="releve-carte-toit" data-dessin={dessin.source ?? undefined} style={proportionsDuPlan(dessin.plan)}>
         {dessin.plan && <PlanDessus plan={dessin.plan} />}
         {/* ACAL1313 — document relu sans pan dessiné : la zone le dit (aucune image ni cote inventée). */}
         {!plan && doc.etat === 'ok' && (<p className="cal-tel-carte-vide" data-testid="releve-carte-vide">Aucun toit dessiné pour l’instant : le plan apparaîtra ici dès qu’un pan sera créé dans l’atelier.</p>)}
