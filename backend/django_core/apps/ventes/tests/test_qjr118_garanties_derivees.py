@@ -310,6 +310,25 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
             with self.subTest(texte=texte, mois=mois, production=production):
                 self.assertEqual(self._item('envoye', mois, production, texte, nom)['garantie'], texte)
 
+    def test_les_cycles_d_une_batterie_restent_imprimes(self):
+        """D-ACAL-356 : « 6 000 cycles » n'est pas une durée. La phrase réécrite
+        depuis les champs les garde, et relue après l'envoi elle ne bouge plus."""
+        deux = '10 ans produit · 10 ans performance'
+        for mois, production, texte, attendu in (
+                (120, 120, 'Garantie constructeur 10 ans · 6 000 cycles (0,2C, 25 °C, DoD 90 %)',
+                 f'{deux} · 6 000 cycles (0,2C, 25 °C, DoD 90 %)'),
+                (120, 120, 'Garantie constructeur 10 ans (≥ 6000 cycles, EOL 70 %)', f'{deux} · ≥ 6000 cycles'),
+                (120, 120, "Garantie 10 ans, jusqu'à 6000-8000 cycles", f"{deux} · jusqu'à 6000-8000 cycles"),
+                (120, 120, 'Garantie 5 ans · 6 000 cycles (ou 5 ans)', f'{deux} · 6 000 cycles'),
+                (120, 120, 'Garantie 10 ans', deux),
+                (120, None, 'Garantie 5 ans · 6 000 cycles', '10 ans · 6 000 cycles')):
+            with self.subTest(texte=texte, production=production):
+                imprimee = self._item('brouillon', mois, production, texte, 'Batterie Deye 16 kWh')['garantie']
+                self.assertEqual(imprimee, attendu)
+                for statut in ('envoye', 'accepte'):
+                    self.assertEqual(
+                        self._item(statut, mois, production, imprimee, 'Batterie Deye 16 kWh')['garantie'], attendu)
+
     def test_r104_8_champ_vide_le_texte_n_est_pas_lu(self):
         """Champs vides : texte et repli d'avant, aucune durée tirée du texte ;
         en pompage, aucune garantie (AGR305)."""

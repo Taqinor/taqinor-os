@@ -301,6 +301,12 @@ _AUTRE_DUREE_RE = re.compile(
     r"\d|\b(?:ans?|ann[ée]es?|mois|jours?|years?|yrs?|months?|days?|d[ée]cennale?|trentenaire|lifetime)\b"
     r"|\bà\s+vie\b|[\u0600-\u08FF]", re.IGNORECASE)
 _PERFORMANCE_DITE_RE = re.compile(r"\b(?:perform\w*|production|rendement|lin[ée]aire|linear)\b", re.IGNORECASE)
+#: Les cycles garantis d'une batterie, avec leur réserve (« jusqu'à », « ≥ »), leur
+#: fourchette et leurs conditions d'essai : pas une durée, recopiés tels quels.
+_CYCLES_RE = re.compile(
+    r"(?:(?:jusqu['’]à|environ|[≥>≤<~≈])\s*)?(?<![\d.,])(?:\d[\d\s.,]*(?:-|–|à)\s*)?"
+    r"\d{1,3}(?:[\s.,]?\d{3})*\s*cycles\b(?:\s*\((?![^)]*\b(?:ans?|ann[ée]es?|mois|years?)\b)[^)]*\))?",
+    re.IGNORECASE)
 _PRODUIT_DIT_RE = re.compile(r"\b(?:produit|product|mat[ée]riel)\b", re.IGNORECASE)
 
 
@@ -318,6 +324,12 @@ def _duree_citee_re(mois):
     return re.compile(annees + rf"(?<![\d.,]){int(mois)}\s*mois\b", re.IGNORECASE)
 
 
+def _avec_cycles(garantie, texte) -> str:
+    """``garantie`` réécrite depuis les champs, suivie des cycles que disait ``texte``."""
+    cycles = _CYCLES_RE.search(texte)
+    return f"{garantie} · {cycles.group(0)}" if cycles else garantie
+
+
 def _garantie_a_champ_vide(texte, garantie_mois, garantie_production_mois) -> str:
     """D-ACAL-356 — fiche dont un champ attendu est vide : règle d'avant
     (:func:`garantie_concordante`), sauf si le texte parle de la garantie du
@@ -329,8 +341,8 @@ def _garantie_a_champ_vide(texte, garantie_mois, garantie_production_mois) -> st
     parle_de_performance = _PERFORMANCE_DITE_RE.search(texte) is not None
     if garantie_mois:
         concerne = not parle_de_performance or _PRODUIT_DIT_RE.search(texte) is not None
-        return f"{_duree_garantie(mois)} produit" if concerne else texte
-    return f"{_duree_garantie(mois)} performance" if parle_de_performance else texte
+        return _avec_cycles(f"{_duree_garantie(mois)} produit", texte) if concerne else texte
+    return _avec_cycles(f"{_duree_garantie(mois)} performance", texte) if parle_de_performance else texte
 
 
 def garantie_imprimee(texte, produit_nom, garantie_mois, garantie_production_mois) -> str:
@@ -338,7 +350,8 @@ def garantie_imprimee(texte, produit_nom, garantie_mois, garantie_production_moi
     celles des champs STRUCTURÉS de la fiche (les mêmes que les badges), jamais
     une durée tirée du texte libre. Le texte reste, avec ce qu'il dit d'autre
     (taux, cycles), seulement s'il dit exactement les durées des champs et aucune
-    autre ; sinon les champs s'impriment : « 12 ans produit · 25 ans performance ».
+    autre ; sinon les champs s'impriment : « 12 ans produit · 25 ans performance »,
+    suivis des cycles que disait le texte.
 
     Texte vide : il le reste (le gabarit lit déjà le champ). Champ attendu vide
     (la performance n'est attendue que d'un panneau) :
@@ -352,15 +365,15 @@ def garantie_imprimee(texte, produit_nom, garantie_mois, garantie_production_moi
     if not garantie_production_mois:
         reste, citations = _duree_citee_re(garantie_mois).subn(" ", texte)
         d_accord = citations == 1 and not _AUTRE_DUREE_RE.search(_MESURE_RE.sub(" ", reste))
-        return texte if d_accord else produit
+        return texte if d_accord else _avec_cycles(produit, texte)
     # Deux durées : laquelle est laquelle ne se devine pas, le texte doit être
     # la phrase attendue (« linéaire » et le taux entre parenthèses admis).
     performance = _duree_garantie(garantie_production_mois)
     attendue = (rf"{produit}\s+produit\s*[·,;/+-]\s*{performance}\s+(performance|production)"
                 r"(\s+linéaire)?(\s*\(\s*\d+([.,]\d+)?\s*%\s*\))?")
-    if re.fullmatch(attendue, texte.strip(), re.IGNORECASE):
+    if re.fullmatch(attendue, _CYCLES_RE.sub("", texte, count=1).strip(" ·"), re.IGNORECASE):
         return texte
-    return f"{produit} produit · {performance} performance"
+    return _avec_cycles(f"{produit} produit · {performance} performance", texte)
 
 
 #: ADVS7 — les champs de fiche produit figés à l'envoi (ADVS2).
