@@ -57,6 +57,10 @@ const duree = (mois) => {
    « Identifiants de l'application ». Le reste va sous « Autres pièces ». */
 // Rejeu G7 — une pièce que le serveur dit « Non concerné » (dossier 82-21 hors champ) n'est ni
 // remise ni manquante : elle se lit, sans coche, et sort du compte.
+// source-choix: installations.Reserve.origine
+const ORIGINES_RESERVE = [
+  { value: 'recette', label: 'Recette' },
+]
 const horsCompte = (p) => p.reference === 'Non concerné'
 function rangerPieces(pieces, inst) {
   const principales = []
@@ -569,9 +573,8 @@ export default function ReceptionChantier() {
             if (description) {
               setNotee(null); setFaite(null)
               geste('reserves', async () => {
-                // Gardé : origine « recette » (le journal dit « (Recette) »). Le serveur exige une réserve de CETTE
-                // origine pour « Conforme avec réserves » (services.recette_a_reserve_ouverte) : « reception » la casserait.
-                const creee = (await installationsApi.ajouterReserveChantier(id, { description, origine: 'recette', bloquante: false, date_echeance: echeance || null, responsable: responsable.trim() }))?.data
+                // Gardé : le journal dit « (Recette) » ; le changer se décide au serveur (voir le rapport, tour 5).
+                const creee = (await installationsApi.ajouterReserveChantier(id, { description, origine: ORIGINES_RESERVE[0].value, bloquante: false, date_echeance: echeance || null, responsable: responsable.trim() }))?.data
                 setTexte(''); setEcheance(''); setResponsable('')
                 // La réserve est notée ; sa photo part ensuite (un refus de la photo se lit sous le champ).
                 if (photoNouvelle && creee?.id) { setPhotoNouvelle(null); await envoyerPhoto(creee.id, photoNouvelle) }
