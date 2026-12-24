@@ -139,8 +139,11 @@
 /* lot 2 — « Remis au client » : une CASE carrée comme la maquette, cochée
    (pleine, vert) si la pièce est servie présente, vide et neutre sinon : le
    mot « Manquant » dit l'absence, sans pastille rouge à chaque ligne. */
-.chantiers-v2 .ch-reception__piece .ch-reception__case { width: 22px; height: 22px; border-radius: 4px; font-size: 13px; }
-.chantiers-v2 .ch-reception__piece[data-present='non'] .ch-reception__case { border-color: var(--ch-filet-fort); background: var(--ch-surface); }
+/* RC6-5 — état LU (pastille ronde ou tiret), jamais un dessin de case à cocher. */
+.chantiers-v2 .ch-reception__piece { cursor: default; }
+.chantiers-v2 .ch-reception__piece .ch-reception__case { width: 22px; height: 22px; border-radius: 50%; font-size: 13px; }
+.chantiers-v2 .ch-reception__piece[data-present='non'] .ch-reception__case,
+.chantiers-v2 .ch-reception__piece[data-present='sans'] .ch-reception__case { border-color: transparent; background: transparent; color: var(--ch-texte-3); }
 .chantiers-v2 .ch-reception__grille {
   margin: 12px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px;
 }
@@ -290,7 +293,6 @@
 /* écart 2 — sous le bouton doré : un paragraphe, puis les liens du procès-verbal sur UNE ligne. */
 .chantiers-v2 .ch-reception__signature .ch-reception__apres { margin-top: -2px; font-size: 14px; }
 .chantiers-v2 .ch-reception__vue:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 2px; }
-.chantiers-v2 .ch-reception__piece[data-present='sans'] .ch-reception__case { border-style: dashed; }
 .chantiers-v2 .ch-reception__liens { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; margin-top: 4px; }
 .chantiers-v2 .ch-reception__liens .ch-reception__lien {
   display: inline-flex; padding: 0; border: 0; background: none; cursor: pointer; font-family: inherit;
@@ -339,8 +341,10 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   /* écart 2 — la colonne de droite ne défile plus : la signature (zone, bouton
      doré, paragraphe) garde toujours sa place en bas, jamais coupée ; seule la
      liste des pièces remises défile si elle déborde. */
-  .chantiers-v2 .ch-reception__droite { min-height: 0; overflow: hidden; }
-  .chantiers-v2 .ch-reception__docs { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  /* RC6-7 — la liste garde au moins trois lignes : si un bandeau la serre (chantier pas encore installé),
+     c'est le volet qui défile, jamais une liste réduite à une ligne. */
+  .chantiers-v2 .ch-reception__droite { min-height: 0; overflow-x: hidden; overflow-y: auto; }
+  .chantiers-v2 .ch-reception__docs { flex: 1 0 auto; min-height: 300px; overflow: hidden; }
   .chantiers-v2 .ch-reception__docs > * { flex: none; }
   /* Tour 2 (E11, G6) — seule la liste défile ; une ombre en bas dit qu'il reste des lignes
      (elle disparaît en fin de liste) ; le bouton du pack reste sous la zone, jamais coupé. */
@@ -378,7 +382,10 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   .chantiers-v2 .ch-reception__ajout .ch-reception__bouton--picto { width: 48px; padding: 0; justify-content: center; }
   .chantiers-v2 .ch-reception__ajout .ch-reception__bouton--picto span,
   .chantiers-v2 .ch-reception__photo--vide span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .chantiers-v2 .ch-reception__ajout .ch-reception__champ { flex: 1 1 0; }
+  .chantiers-v2 .ch-reception__ajout .ch-reception__champ { flex: 1 1 0; padding: 0 10px; }
+  /* RC6-8 — l'amorce tient en entier : le « + » s'efface, le texte passe à 14 px. */
+  .chantiers-v2 .ch-reception__ajout .ch-reception__champ > svg { display: none; }
+  .chantiers-v2 .ch-reception__ajout .ch-reception__champ input { font-size: 14px; }
   .chantiers-v2 .ch-reception__entete .ch-reception__enregistre { flex-basis: 100%; padding-left: 60px; box-sizing: border-box; }
 }
 
