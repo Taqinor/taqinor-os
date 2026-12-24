@@ -859,6 +859,16 @@ const installationsApi = {
   // chantier_confirmation_date_pose.json) ; la page dit elle-même un refus.
   repondreDatePosePublique: (token, corps) =>
     api.post(`/public/installations/intervention/${token}/date-de-pose/`, corps, { suppressErrorToast: true }),
+  // ACHT1900 — indisponibilité d'ÉQUIPE saisie par le responsable (contrat
+  // chantiers_planning_semaine.json, bloc `saisie_indisponibilite`) ; l'écran dit le refus.
+  saisirIndisponibiliteEquipe: (equipeId, corps) =>
+    api.post(`/installations/equipes/${equipeId}/indisponibilites/`, corps, { suppressErrorToast: true }),
+  retirerIndisponibilitesEquipe: (equipeId, ids) =>
+    api.post(`/installations/equipes/${equipeId}/indisponibilites/retirer/`, { ids }, { suppressErrorToast: true }),
+  // ACHT1902 — confirmations de la date de pose, en lot pour le planning (contrat
+  // chantier_confirmation_date_pose.json, `exemple_lot`) ; lecture seule.
+  getConfirmationsDatePose: () =>
+    api.get('/installations/chantiers/confirmations-date-pose/', { suppressErrorToast: true }),
 }
 
 export default installationsApi
