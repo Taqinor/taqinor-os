@@ -158,7 +158,7 @@ import { epingleAReposer } from './roofPro11/epingleSite'; // ACAL1926
 import { enregistrerOrbite } from './roofPro11/videoOrbite'; // ACAL896
 import { factureCarteDe, lireFactureSaisie } from './roofPro11/factureCarte'; // ACAL777
 import { bandesDuPan, enveloppeAccesSolaire, type MemoAcces } from './roofPro11/bandesAcces'; // ACAL721
-import { etiquette, registreAtelier } from './roofPro11/numerotation'; // CALX403 câblage — le repère d'un module vient du DOCUMENT
+import { etiquette, modulesAffiches, registreAtelier } from './roofPro11/numerotation'; // CALX403 câblage — le repère d'un module vient du DOCUMENT
 import { poserSourceCellulesSurAllees } from './roofPro11/teinteAllees'; // CALX403 câblage
 import { creerInfoBulleOmbrage } from './roofPro11/infoBulleOmbrage'; // CALX122 câblage
 import { brancherSurvolModules, poserAffectationChaines } from './roofPro11/survolModules'; import { brancherPoseDuPanActif } from './roofPro11/motifPanVide'; // ACAL1641 — survol et affectation, testables ; pan ouest
@@ -3350,7 +3350,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
    *  sinon son rang — jamais un numéro inventé. MÊME expression que `shadingUi`. */
   function repereModulePose(rang: number): string {
     const panId = ctx.activeAreaId;
-    return etiquette(registreAtelier.modules(panId)[rang], registreAtelier.convention(panId)) || `nº${rang + 1}`;
+    return etiquette(modulesAffiches(registreAtelier.modules(panId), registreAtelier.convention(panId))[rang], registreAtelier.convention(panId)) || `nº${rang + 1}`;
   }
 
   /** CALX403 — les modules posés vus par `obstaclesUi` : repère + emprise au sol ENU.

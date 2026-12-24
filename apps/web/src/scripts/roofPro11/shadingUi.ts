@@ -66,7 +66,7 @@ import {
 } from './batiment'; // CALX100 — la hauteur vient du DOCUMENT, plus d'une Map locale
 import { OBSTACLE_TYPES } from './types'; // ACAL1532 — la seule définition des types d'obstacle
 import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317 — les obstacles rangés au pan actif par leur centre
-import { etiquette, registreAtelier, saisieCourante } from './numerotation'; // CALX111 câblage ; ACAL1296 (c)
+import { etiquette, modulesAffiches, registreAtelier, saisieCourante } from './numerotation'; // CALX111 câblage ; ACAL1296 (c)
 import { $, esc } from './dom';
 import { TEINTE_OMBRAGE_NON_CALCULE, phraseCouleursAcces, poserLegendeAcces } from './legendeAcces'; // ACAL441, ACAL1821, ACAL1984
 import { signerSources, tableOmbrage, type TableOmbrage } from './tableOmbrage'; // ACAL459
@@ -1418,7 +1418,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
    */
   function etiquetteModule(i: number): string {
     const panId = ctx.activeAreaId;
-    return designationModuleVise(i, registreAtelier.modules(panId)[i], registreAtelier.convention(panId), saisieCourante().actif);
+    return designationModuleVise(i, modulesAffiches(registreAtelier.modules(panId), registreAtelier.convention(panId))[i], registreAtelier.convention(panId), saisieCourante().actif);
   }
 
   /** ACAL1532 — les obstacles de toit dont l'ombre atteint les modules SIGNALÉS (même `perModule` que la proposition :

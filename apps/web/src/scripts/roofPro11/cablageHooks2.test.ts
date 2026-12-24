@@ -147,7 +147,7 @@ describe('CALX403 câblage — les modules en travers d’une allée sont nommé
     expect(SOURCE_ENTREE).toContain('modulesPoses: () => modulesPosesPourAllees(), // CALX403 câblage');
     expect(SOURCE_ENTREE).toContain('poserSourceCellulesSurAllees(ctx, () => cellulesSurAlleesCourantes()); // CALX403 câblage');
     // Le repère d'un module posé est CELUI DU DOCUMENT (CALX111), pas un index maison.
-    expect(SOURCE_ENTREE).toContain('etiquette(registreAtelier.modules(panId)[rang], registreAtelier.convention(panId))');
+    expect(SOURCE_ENTREE).toContain('etiquette(modulesAffiches(registreAtelier.modules(panId), registreAtelier.convention(panId))[rang]');
   });
 
   it('la scène appelle la teinte sur le buffer d’instances de la zone ACTIVE', () => {

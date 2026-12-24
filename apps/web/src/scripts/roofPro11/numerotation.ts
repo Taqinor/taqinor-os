@@ -372,6 +372,27 @@ export function etiquette(
   return prefixe ? `${prefixe} nº${n}` : `nº${n}`;
 }
 
+/**
+ * D-ACAL-315 « sans trou » — LE numéro AFFICHÉ (un seul calcul dans l'atelier). Le `n` du document reste l'identifiant
+ * (chaînes, ombrage, enregistrements) ; l'écran montre le rang du module parmi les modules POSÉS du pan, dans l'ordre
+ * des `n`, compté à partir du premier numéro saisi : N panneaux = N numéros qui se suivent. Rend des COPIES dont le `n`
+ * est le numéro à montrer ; un module sans `n` n'en reçoit pas. Jumeau serveur : `apps/calepinage/services/
+ * numeros_panneaux.py` (même document d'essai, `tests/fixtures/numeros_affiches.json`).
+ */
+export function modulesAffiches<M extends { n?: number | null }>(
+  modules: readonly M[],
+  convention?: { depart?: number | null } | null,
+): M[] {
+  const stockes = modules.map((m) => m.n).filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1);
+  const rangs = new Map([...new Set(stockes)].sort((a, b) => a - b).map((n, rang) => [n, rang]));
+  const depart = convention?.depart;
+  const premier = typeof depart === 'number' && Number.isInteger(depart) && depart >= 1 ? depart : 1;
+  return modules.map((m) => {
+    const rang = typeof m.n === 'number' ? rangs.get(m.n) : undefined;
+    return rang === undefined ? m : { ...m, n: premier + rang };
+  });
+}
+
 // ════════════════════════════ Registre de session ════════════════════════════
 // Le document est la seule SOURCE des numéros ; entre deux écritures, l'atelier a quand
 // même besoin de se souvenir de ce qu'il a attribué (le tableau `panels` est reconstruit à
@@ -907,9 +928,9 @@ export function etiquettes3d(
   if (!etat.actif) return [];
   if (typeof zoom !== 'number' || !Number.isFinite(zoom) || zoom < etat.zoomMin) return [];
   const etiquettes: EtiquetteModule[] = [];
-  modules.forEach((module, index) => {
-    const n = numeros.get(cleEmplacement(module.cx, module.cy));
-    const texte = etiquette({ ...module, n }, convention);
+  const poses = modules.map((module) => ({ ...module, n: numeros.get(cleEmplacement(module.cx, module.cy)) }));
+  modulesAffiches(poses, convention).forEach((module, index) => {
+    const texte = etiquette(module, convention);
     if (texte) etiquettes.push({ index, texte });
   });
   return etiquettes;
@@ -937,8 +958,9 @@ export function etiquettesPlan(
   if (plan.panels.length !== modules.length) return [];
   if (!(plan.pxPerM >= ECHELLE_MIN_ETIQUETTE_PX_PAR_M)) return [];
   const etiquettes: EtiquettePlan[] = [];
+  const affiches = modulesAffiches(modules, convention);
   plan.panels.forEach((quad, index) => {
-    const texte = etiquette(modules[index], convention);
+    const texte = etiquette(affiches[index], convention);
     if (!texte || !quad.length) return;
     let sx = 0;
     let sy = 0;

@@ -18,6 +18,7 @@ import {
   etiquette,
   etiquettes3d,
   etiquettesPlan,
+  modulesAffiches,
   nomRangee,
   numeroterDocument,
   ordreAttribution,
@@ -29,6 +30,7 @@ import {
   type ModuleNumerote,
   type ModulePose,
 } from './numerotation';
+import parite from '../../../../../backend/django_core/apps/calepinage/tests/fixtures/numeros_affiches.json';
 
 /** Pan orienté plein sud : le repère de pose se confond alors avec (cx, cy) — rangées = cy. */
 const SUD = 180;
@@ -300,13 +302,13 @@ describe('CALX111 — étiquettes 3D', () => {
     expect(etiquettes3d(poses, numeros, null, null, etat)).toEqual([]);
   });
 
-  it('au-delà du zoom saisi : le TEXTE vient de `n`, avec le trou du nº 3', () => {
+  it('au-delà du zoom saisi : le TEXTE vient de `n`, resserré (D-ACAL-315)', () => {
     const etat = { ...saisieCourante(), actif: true };
     const posees = etiquettes3d(poses, numeros, { prefixe: 'PV' }, ZOOM_MIN_ETIQUETTES, etat);
     expect(posees).toEqual([
       { index: 0, texte: 'PV nº1' },
       { index: 1, texte: 'PV nº2' },
-      { index: 2, texte: 'PV nº4' },
+      { index: 2, texte: 'PV nº3' },
     ]);
   });
 
@@ -348,7 +350,7 @@ describe('CALX111 — étiquettes de la vue plan', () => {
     const etat = { ...saisieCourante(), actif: true };
     expect(etiquettesPlan(plan, modules, null, etat)).toEqual([
       { index: 0, texte: 'nº1', x: 5, y: 10 },
-      { index: 1, texte: 'nº4', x: 35, y: 10 },
+      { index: 1, texte: 'nº2', x: 35, y: 10 }, // n stocké 4, resserré (D-ACAL-315)
     ]);
   });
 
@@ -709,5 +711,37 @@ describe('Numérotation stable — un numéro engagé désigne une seule place',
     expect(n[0]).toBe(1);
     expect(n.slice(-2)).toEqual([41, 42]);
     expect(new Set(n).size).toBe(n.length);
+  });
+});
+describe('D-ACAL-315 « sans trou » — le numéro affiché d’un panneau', () => {
+  it('donne sur le document d’essai les mêmes numéros que le serveur (plan de pose, chaînes, export)', () => {
+    const lus: Record<string, number | null | undefined> = {};
+    for (const zone of parite.document.zones) {
+      const stockes = zone.geometry.panels;
+      modulesAffiches(stockes, zone.geometry.numerotation).forEach((module, rang) => {
+        lus[`${zone.id}#${stockes[rang].n}`] = module.n;
+      });
+    }
+    expect(lus).toEqual(parite.affiches);
+  });
+
+  it('resserre les étiquettes après un retrait, et Annuler / Rétablir rend les mêmes numéros', () => {
+    const registre = creerRegistre();
+    const poser = (modules: ModulePose[]) => {
+      registre.appliquer('zA', modules, CONVENTION, SUD);
+      const stockes = registre.modules('zA');
+      const plan = { panels: stockes.map(() => [[0, 0]] as [number, number][]), pxPerM: 100 };
+      const saisie = { actif: true, zoomMin: ZOOM_MIN_ETIQUETTES };
+      const textes = etiquettesPlan(plan, stockes, CONVENTION, saisie).map((e) => e.texte);
+      const enScene = etiquettes3d(modules, registre.numerosAffiches('zA'), CONVENTION, ZOOM_MIN_ETIQUETTES, saisie);
+      expect(enScene.map((e) => e.texte)).toEqual(textes);
+      return { textes, stockes: numerosDe(stockes) };
+    };
+    const avant = poser(QUATRE);
+    const sansLeDeuxieme = poser([QUATRE[0], QUATRE[2], QUATRE[3]]);
+    expect(sansLeDeuxieme.textes).toEqual(['PV nº1', 'PV nº2', 'PV nº3']);
+    expect(sansLeDeuxieme.stockes).toEqual([1, 3, 4]); // l’identifiant stocké ne change pas
+    expect(poser(QUATRE)).toEqual(avant); // Annuler
+    expect(poser([QUATRE[0], QUATRE[2], QUATRE[3]])).toEqual(sansLeDeuxieme); // Rétablir
   });
 });
