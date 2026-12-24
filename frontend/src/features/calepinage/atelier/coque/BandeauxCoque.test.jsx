@@ -1571,3 +1571,22 @@ describe('Attente de la simulation — plusieurs motifs servis, chacun fini par 
     expect(dite.motif).toBe('Part de la consommation non calculée : la simulation attend ceci — Choisissez le mode météo ; Choisissez la fenêtre d’années.')
   })
 })
+
+/* ACAL2164 — la bande « Terminer le tracé » (BuilderCarte, centrée en bas de la carte) laisse 74 px de chaque côté à la
+   pile de zoom (46 px à 16 px du bord droit, plus 12 px d'écart). Au repos (bouton inerte), rien n'est borné. */
+describe('ACAL2164 — « Terminer le tracé » ne recouvre pas la pile de zoom', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+
+  it.each([
+    ['tracé en cours : bande bornée hors de la pile', '', 'calc(100% - 148px)'],
+    ['bouton inerte : aucune borne', 'disabled', 'none'],
+  ])('%s', (_cas, inerte, attendu) => {
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    document.head.appendChild(style)
+    document.body.innerHTML = `<div class="cal-coque"><div class="rp9-map-wrap"><div data-testid="bande">
+      <button id="rp9-finish" ${inerte}>Terminer le tracé</button><button id="rp9-undo-point" hidden>Annuler le dernier point</button>
+    </div></div></div>`
+    expect(getComputedStyle(document.querySelector('[data-testid="bande"]')).maxWidth).toBe(attendu)
+  })
+})
