@@ -277,32 +277,45 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
     expect(carte()).not.toHaveTextContent(/jour 1|Fin de la pose/)
   }))
 
-  it('PC5-02, PC5-04 — `prochain_passage` servi : une seule date de retour, quel que soit le lien, et dans l’aperçu', () => le24(() => {
-    const pose = { date_debut: '2026-12-19', date_fin: '2026-12-28', duree_jours: 10, commencee: true, jour: null }
-    const rendu = (intervention, plus = {}) => {
-      render(<SuiviClient suivi={{ ...chantier(4, pose), ...plus }} intervention={intervention} />)
+  it('PC5-02, PC5-04 — retour de l’équipe = `pose.prochain_jour` : la même carte sur tous les liens et dans l’aperçu', () => le24(() => {
+    const rendu = (pose, lien) => {
+      render(<SuiviClient suivi={chantier(4, { commencee: true, jour: null, ...pose })} intervention={lien} />)
       const t = carte().textContent.replace(/\s/g, ' ')
       cleanup()
       return t
     }
-    const passage = (p = {}) => ({ prochain_passage: { date: '2026-12-27', fenetre_debut: null, fenetre_fin: null, type: 'pose', ...p } })
-    // le lien du 27, celui du 28 et l'aperçu (sans lien) : mot pour mot la même carte
-    const [a27, a28, apercu] = ['2026-12-27', '2026-12-28', null].map((d) => rendu(d && { date_prevue: d }, passage()))
-    expect(a27).toMatch(/Pose commencée samedi 19 décembre\.Votre équipe revient dimanche 27 décembre\./)
-    expect(a27).not.toMatch(/Fin de la pose|Passage/)
-    expect([a28, apercu]).toEqual([a27, a27])
-    expect(rendu({ date_prevue: '2026-12-28' }, passage({ type: 'controle', date: '2026-12-30' }))).toMatch(/Contrôle prévu mercredi 30 décembre\./)
-    expect(rendu({ date_prevue: '2026-12-27' }, { prochain_passage: null })).not.toMatch(/revient|Passage/)
-    // clé non servie : aucun lien n'annonce un « retour », la fin de pose est la même partout
-    expect(rendu({ date_prevue: '2026-12-27' })).toMatch(/Fin de la pose prévue lundi 28 décembre\..*Passage prévu dimanche 27 décembre\./)
-    expect(rendu({ date_prevue: '2026-12-28' })).toMatch(/Fin de la pose prévue lundi 28 décembre\./)
-    expect(rendu({ date_prevue: '2026-12-28' })).not.toMatch(/revient|Passage/)
-    expect(rendu(null, passage({ fenetre_debut: '08:00:00', fenetre_fin: '09:00:00' })))
-      .toMatch(/revient dimanche 27 décembre, entre 8 h et 9 h\.(?!.*Arrivée prévue)/)
-    expect(rendu(null)).toMatch(/Fin de la pose prévue lundi 28 décembre\./)
-    expect(rendu(null)).toMatch(/Trois personnes\.$/) // jamais « pendant dix jours » : l'interruption n'est pas du travail
-    expect(rendu({ date_prevue: '2026-12-30' })).toMatch(/Passage prévu mercredi 30 décembre\./)
-    expect(rendu({ date_prevue: '2026-12-30' })).not.toContain('revient')
+    // Kasbah : pose du 19 au 28, personne aujourd'hui, retour le 27
+    const kasbah = { date_debut: '2026-12-19', date_fin: '2026-12-28', duree_jours: 10, prochain_jour: '2026-12-27' }
+    const cartes = ['2026-12-20', '2026-12-27', '2026-12-28', null].map((d) => rendu(kasbah, d && { date_prevue: d }))
+    expect(cartes[0]).toMatch(/Pose commencée samedi 19 décembre\.Votre équipe revient dimanche 27 décembre\./)
+    expect(cartes[0]).toMatch(/Trois personnes\.$/) // jamais « pendant dix jours » : l'interruption n'est pas du travail
+    expect(new Set(cartes).size).toBe(1)
+    // Atlas : sur place aujourd'hui, suite demain
+    const atlas = { date_debut: '2026-12-23', date_fin: '2026-12-26', jour: { n: 2, total: 4 }, prochain_jour: '2026-12-25' }
+    expect(rendu(atlas, { date_prevue: '2026-12-24' })).toMatch(/jour 2 sur 4\..*Votre équipe revient vendredi 25 décembre\./)
+    // rien de planifié après aujourd'hui : la fin prévue ; après la fin de pose, le passage du lien est autre chose
+    expect(rendu({ ...kasbah, prochain_jour: null }, null)).toMatch(/Fin de la pose prévue lundi 28 décembre\./)
+    expect(rendu({ ...kasbah, prochain_jour: null }, { date_prevue: '2026-12-27' })).not.toMatch(/revient|Passage/)
+    expect(rendu(kasbah, { date_prevue: '2026-12-30' })).toMatch(/revient dimanche 27.*Passage prévu mercredi 30 décembre\./)
+    expect(rendu(kasbah, { date_prevue: '2026-12-27', fenetre_debut: '08:00:00', fenetre_fin: '09:00:00' }))
+      .toMatch(/Arrivée prévue dimanche 27 décembre, entre 8 h et 9 h\./)
+  }))
+
+  it('PC5-02 — toute clé lue par la page existe dans le contrat servi (une clé inventée rougit)', () => le24(() => {
+    const absentes = new Set()
+    const garde = (objet, chemin) => new Proxy(objet, { get(cible, cle, recepteur) {
+      const v = Reflect.get(cible, cle, recepteur)
+      if (typeof cle === 'string' && !Array.isArray(cible) && !(cle in cible)) absentes.add(`${chemin}.${cle}`)
+      return v && typeof v === 'object' ? garde(v, `${chemin}.${cle}`) : v
+    } })
+    const PLEIN = { ...EXEMPLE, documents: [DOCUMENT] }
+    for (let n = 1; n <= 7; n += 1) {
+      const pose = n === 4 ? { ...PLEIN.pose, commencee: true, a_venir: false, jour: { n: 2, total: 2 } } : PLEIN.pose
+      const etapes = PLEIN.etapes.map((e, i) => ({ ...e, etat: i < n - 1 ? 'fait' : i === n - 1 ? 'en_cours' : 'a_venir' }))
+      render(<SuiviClient suivi={garde({ ...PLEIN, etape_courante: n, etapes, pose }, 'suivi_client')} onRepondre={vi.fn()} />)
+      cleanup()
+    }
+    expect([...absentes]).toEqual([])
   }))
 
   it('PC4-04 — passage prévu sans heure : le jour seul ; jamais passé, jamais en double de la pose', () => le24(() => {
