@@ -192,6 +192,7 @@ def _serials_payload(intervention):
 def _consommation_payload(intervention):
     """Matériel réellement consommé — désignation + quantités + justification.
     JAMAIS de prix d'achat ni de marge."""
+    from core.texte_libre import pour_document
     cons = getattr(intervention, 'consommation', None)
     if cons is None:
         return []
@@ -201,7 +202,7 @@ def _consommation_payload(intervention):
             'quantite_prevue': li.quantite_prevue,
             'quantite_utilisee': li.quantite_utilisee,
             'variance': li.variance,
-            'justification': li.justification,
+            'justification': pour_document(li.justification),  # B3 : comme le JSON
             'hors_nomenclature': li.hors_nomenclature,
         }
         for li in cons.lignes.all()
@@ -211,10 +212,11 @@ def _consommation_payload(intervention):
 def _reserves_payload(intervention, prenoms=False):
     # N° 40 — DOCUMENT du client : jamais la mention interne, quel que soit
     # le profil qui le télécharge (sans le droit : version sans montant).
-    from core.texte_libre import pour_document
+    from core.texte_libre import pour_document, reserve_pour_document
     return [
         {
-            'description': pour_document(r.description),
+            # La réserve reste imprimée : seule la proposition du montant part.
+            'description': reserve_pour_document(r.description, rang),
             'statut': r.get_statut_display(),
             # APDF41 — jamais l'identifiant de connexion sur un document
             # client (nom complet, sinon raison sociale).
@@ -222,7 +224,8 @@ def _reserves_payload(intervention, prenoms=False):
                          or None) if r.assignee_id else None,
             'resolution': pour_document(r.resolution),
         }
-        for r in intervention.reserves.all() if r.retiree_le is None  # ACHT1528
+        for rang, r in enumerate(
+            (r for r in intervention.reserves.all() if r.retiree_le is None), start=1)  # ACHT1528
     ]
 
 

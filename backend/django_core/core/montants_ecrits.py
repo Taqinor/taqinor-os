@@ -241,3 +241,25 @@ def sans_proposition(texte):
         colle = not gauche or not droite or droite[0] in ',.!?)\n' or gauche.endswith(('\n', '('))
         texte = gauche + ('' if colle else ' ') + droite
     return texte
+
+
+#: Une réserve dont il ne reste aucun mot du défaut une fois le montant
+#: retiré : elle reste imprimée (autant de lignes que de réserves ouvertes).
+RESERVE_SANS_DETAIL = {'fr': 'Réserve n° {n} — détail au dossier du chantier',
+                       'ar': 'تحفظ رقم {n} — التفاصيل في ملف الورش'}
+
+
+def reserve_sans_montant(ligne, numero, langue='fr'):
+    """Gelé n° 40 (règle précisée) — une RÉSERVE dans la version sans montant
+    d'un acte : elle reste imprimée (défaut, date limite, responsable) ; seule
+    la proposition qui porte le montant est retirée, sans mention. S'il ne
+    reste aucun mot du défaut : « Réserve n° N — détail au dossier du
+    chantier », suivie de sa date et de son responsable."""
+    if not isinstance(ligne, str) or not portees(ligne):
+        return ligne
+    reste = sans_proposition(ligne).strip()
+    defaut, parenthese, suite = reste.partition('(')
+    if any(c.isalpha() for c in defaut):
+        return reste
+    libelle = (RESERVE_SANS_DETAIL.get(langue) or RESERVE_SANS_DETAIL['fr']).format(n=numero)
+    return f'{libelle} {parenthese}{suite}'.strip() if parenthese else libelle
