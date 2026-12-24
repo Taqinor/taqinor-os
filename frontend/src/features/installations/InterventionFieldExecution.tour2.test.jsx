@@ -180,6 +180,61 @@ describe('Sur le toit — ce qui se lit (tour 2)', () => {
   })
 })
 
+describe('Photos — rafale et état du réseau (tour 3)', () => {
+  const rafale = async (vue, n = 2) => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Rafale' }))
+    await userEvent.upload(vue.container.querySelector('input[type=file][multiple]'),
+      Array.from({ length: n }, (_, i) => new File([`jpg${i}`], `p${i}.jpg`, { type: 'image/jpeg' })))
+    await screen.findByRole('button', { name: `Envoyer ${n} photo${n > 1 ? 's' : ''}` })
+  }
+  beforeEach(() => { URL.createObjectURL ??= () => 'blob:x' })
+
+  it('T3-J2 — sans réseau, feuille fermée avant « Envoyer » : les photos sont dans la file', async () => {
+    const vue = onglet()
+    await rafale(vue)
+    coupure()
+    vue.unmount()
+    await waitFor(async () => expect(await binaryOutbox.pending()).toHaveLength(2))
+    expect((await binaryOutbox.pending()).map((o) => o.meta.slot)).toEqual(['rails', 'rails'])
+    expect(api.ajouterPhoto).not.toHaveBeenCalled()
+  })
+
+  it('T3-J2 — avec réseau, feuille fermée avant « Envoyer » : elles partent, une fois chacune', async () => {
+    api.ajouterPhoto.mockResolvedValue({ data: {} })
+    const vue = onglet()
+    await rafale(vue)
+    vue.unmount()
+    await waitFor(() => expect(api.ajouterPhoto).toHaveBeenCalledTimes(2))
+    await waitFor(async () => expect(await binaryOutbox.pending()).toHaveLength(0))
+  })
+
+  it('T3-J2 — « Tout effacer » ou « Envoyer » puis fermer : rien n’est refilé', async () => {
+    api.ajouterPhoto.mockResolvedValue({ data: {} })
+    const vue = onglet()
+    await rafale(vue, 1)
+    await userEvent.click(screen.getByRole('button', { name: 'Tout effacer' }))
+    await rafale(vue, 1)
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer 1 photo' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Envoyer/ })).not.toBeInTheDocument())
+    vue.unmount()
+    await act(async () => {})
+    expect(api.ajouterPhoto).toHaveBeenCalledTimes(1)
+    expect(await binaryOutbox.pending()).toHaveLength(0)
+  })
+
+  it('T3-J3, J7 — hors ligne : un seul état, et l’accord juste', async () => {
+    const vue = onglet()
+    await screen.findByRole('button', { name: 'Rafale' })
+    coupure()
+    act(() => { window.dispatchEvent(new Event('offline')) })
+    expect(await screen.findByTestId('offline-sync-indicator')).toHaveTextContent('Hors ligne — rien en attente d’envoi.')
+    expect(vue.container).not.toHaveTextContent('Connexion rétablie')
+    await rafale(vue, 1)
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer 1 photo' }))
+    expect(await screen.findByTestId('offline-photos-pending')).toHaveTextContent(/^1 photo en attente/)
+  })
+})
+
 describe('Sur le toit — au chargement (rejeu P4 n° 2, P42-09)', () => {
   it('aucun temps « En cours » avant la réponse sur la sécurité, puis le bon', async () => {
     let repondre

@@ -262,11 +262,25 @@ def _pluriel(n, singulier, pluriel):
     return f'{n} {singulier if n == 1 else pluriel}'
 
 
+def phrase_finie(phrase):
+    """M4 — la phrase avec UN seul point final : un mois abrégé (« 28 déc. »)
+    ou un nom de société (« S.A. ») en porte déjà un."""
+    return phrase if phrase.endswith('.') else f'{phrase}.'
+
+
+def date_de_pose_dite(faits):
+    """S3 — LA date de pose que la carte sert (``date_pose``) : le premier jour
+    d'une pose commencée, comme ``entete_chantier.equipe_pose`` (fiche, page du
+    client) ; sinon la date retenue. La journée du jour et la prochaine se
+    disent dans la phrase de l'état, jamais ici."""
+    return faits.get('debut_pose') or faits.get('date')
+
+
 def phrase_reception(chantier, jour):
     """ACHT1512 — LA phrase d'un chantier installé dont la réception n'est pas
     faite : « Installé depuis 9 jours, réception pas encore faite ». Une seule
     source pour la carte de « Par étape » et la ligne « À régler » de
-    « Aujourd'hui » (``synthese_chantiers._a_regler``) ; la fiche dit le même
+    « Aujourd'hui » (toutes deux par ``etape_utile``) ; la fiche dit le même
     geste (``prochaine_action`` : « Fixer la réception avec le client »)."""
     depuis = ''
     if chantier.date_pose_reelle and chantier.date_pose_reelle < jour:
@@ -712,8 +726,10 @@ def cartes_de_la_page(chantiers, user=None):
     encaisser »)."""
     from core.dates import aujourd_hui_local
     from .date_de_pose import poses_par_chantier
+    from .materiel_chantiers import chantiers_en_manque
     chantiers = list(chantiers)
     materiel = resumes_materiel(chantiers)
+    en_manque = {c.pk for c in chantiers_en_manque(chantiers, materiel)}
     aujourd_hui = aujourd_hui_local()
     # Rejeu R2/R5 — la pose retenue (une requête) donne la date ET l'équipe,
     # comme « Date et équipe » de la fiche ; l'acompte est lu en lot.
@@ -728,14 +744,18 @@ def cartes_de_la_page(chantiers, user=None):
     cartes = {}
     for chantier in chantiers:
         fait = faits[chantier.pk]
-        equipe, pose, livraison = fait['equipe'], fait['date'], livraisons.get(chantier.pk)
+        equipe, livraison = fait['equipe'], livraisons.get(chantier.pk)
+        pose = date_de_pose_dite(fait)
         etat, action = etats[chantier.pk]
         cartes[chantier.pk] = {
             'equipe_nom': equipe, 'equipe_initiale': initiale_equipe(equipe),
             'materiel_resume': materiel[chantier.pk],
+            # S5 — LE filtre « Matériel manquant », la règle de son compteur
+            # (``chantiers/synthese/`` ``filtres.materiel_manquant``).
+            'materiel_manquant': chantier.pk in en_manque,
             # srv-complements — livraison, état et petit bouton de la carte.
             'livraison_prevue': livraison.isoformat() if livraison else None,
-            # Rejeu C1 — LA date de pose (règle unique ``date_de_pose``).
+            # Rejeu C1, S3 — LA date de pose, celle de l'entête de la fiche.
             'date_pose': pose.isoformat() if pose else None,
             'etat_carte': etat, 'action': action,
             # ACHT1904 — second fait, à côté de l'état (qui dit le plus urgent)

@@ -128,14 +128,12 @@ class JourChantierMixin:
     seulement (jamais sur la liste)."""
 
     def retrieve(self, request, *args, **kwargs):
-        from ..journee_terrain import masquer_telephone_refuse
         from ..selectors_lot import jour_sur_total, jours_de_pose_par_chantier
         interv = self.get_object()
         data = dict(self.get_serializer(interv).data)
         data['jour_chantier'] = jour_sur_total(interv, jours_de_pose_par_chantier(
             interv.company, {interv.installation_id}))
         data.update(droits_intervention(request.user))  # ACHT1529
-        masquer_telephone_refuse([data], request.user)  # ACHT1516
         return Response(data)
 
     def list(self, request, *args, **kwargs):
@@ -150,8 +148,6 @@ class JourChantierMixin:
             for ligne in lignes:
                 if isinstance(ligne, dict):
                     ligne.update(droits)
-            from ..journee_terrain import masquer_telephone_refuse
-            masquer_telephone_refuse(lignes, request.user)  # ACHT1516
         return reponse
 
 
