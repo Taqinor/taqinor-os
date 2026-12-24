@@ -43,10 +43,10 @@
 .chantiers-v2 .ch-fin__nombre { font-family: var(--ch-police-titre); font-size: 26px; font-weight: 700; line-height: 30px; }
 .chantiers-v2 .ch-fin__h { font-size: 14px; font-weight: 500; }
 .chantiers-v2 .ch-fin__vide { font-size: 15px; font-weight: 600; line-height: 30px; color: var(--ch-texte-2); font-style: italic; }
-.chantiers-v2 .ch-fin__libelle { font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-fin__libelle { font-size: 13px; line-height: 18px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-fin__lignes {
   /* lot 3 (ACHT1408) — rangs de 26 px serrés, comme la maquette. */
-  display: flex; flex-direction: column; gap: 0; padding-top: 6px; border-top: 1px solid var(--ch-filet);
+  display: flex; flex-direction: column; gap: 0; border-top: 1px solid var(--ch-filet);
 }
 .chantiers-v2 .ch-fin__ligne { display: flex; align-items: center; gap: 8px; min-height: 26px; font-size: 14px; }
 .chantiers-v2 .ch-fin__ligne svg { color: var(--ch-texte-2); }
@@ -142,7 +142,7 @@
 /* L'unique bouton or, collé au bas de l'écran (zone du pouce). */
 .chantiers-v2 .ch-fin__pied {
   position: sticky; bottom: 0; margin: auto -12px 0; padding: 12px 16px 14px;
-  display: flex; flex-direction: column; gap: 8px;
+  display: flex; flex-direction: column; gap: 6px;
   /* lot 3 (ACHT1408) — pied posé par une ombre vers le HAUT (maquette). */
   background: var(--ch-surface);
   box-shadow: 0 -1px 0 var(--ch-filet), 0 -8px 24px color-mix(in srgb, var(--ch-navy) 6%, transparent);
@@ -162,7 +162,7 @@
 .chantiers-v2 .ch-fin__confirme svg { color: var(--ch-ok); }
 .chantiers-v2 .ch-fin__confirme[data-en-file] svg { color: var(--ch-texte-2); }
 .chantiers-v2 .ch-fin__pied .ch-fin__secondaire { width: 100%; }
-.chantiers-v2 .ch-fin__aide { font-size: 13px; text-align: center; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-fin__aide { font-size: 13px; line-height: 18px; text-align: center; color: var(--ch-texte-2); }
 @media (hover: hover) {
   .chantiers-v2 .ch-fin__retour:hover,
   .chantiers-v2 .ch-fin__secondaire:hover { background: color-mix(in srgb, var(--ch-navy) 5%, var(--ch-surface)); }

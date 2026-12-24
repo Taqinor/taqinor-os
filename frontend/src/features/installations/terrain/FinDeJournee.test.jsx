@@ -371,6 +371,14 @@ describe('FinDeJournee (ACHT1361)', () => {
       const ligne = within(auj).getByText('Chantier nettoyé, photo prise').closest('li')
       expect(ligne).toHaveAttribute('data-fait', 'true')
       expect(within(auj).queryByRole('button', { name: /Prendre la photo/ })).not.toBeInTheDocument()
+      // Le relevé du jour ne se répète pas sous le grand chiffre : la ligne du total tient sur une ligne.
+      expect(auj).not.toHaveTextContent(/aujourd'hui\s*$|· 40 aujourd'hui/)
+    })
+    it('jour intermédiaire, avant « Terminer » : une seule phrase sous le bouton or', () => {
+      const { container } = render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
+      const aides = [...container.querySelectorAll('.ch-fin__pied .ch-fin__aide')]
+      expect(aides).toHaveLength(1)
+      expect(aides[0]).toHaveTextContent(/^Jour 2 sur 4 : l’intervention reste ouverte/)
     })
     it('photo pas encore prise : elle se prend ICI, au créneau « chantier_nettoye », puis la ligne se coche', async () => {
       const user = userEvent.setup()
