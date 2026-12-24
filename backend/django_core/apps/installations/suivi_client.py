@@ -357,6 +357,9 @@ def suivi_client(installation, request=None):
             'a_venir': a_venir,
             'commencee': bool(en_cours.get('debut_pose')),
             'jour': en_cours.get('pose_du_jour'),  # {n, total} ou None
+            # PC5-02 — le prochain jour de présence est celui du CHANTIER (le
+            # prochain jour de pose planifié), le même quel que soit le lien.
+            'prochain_jour': _iso(en_cours.get('prochaine_pose')),
             # ACHT1902 — source unique ``confirmation_pose`` (forme réduite).
             'confirmation_client': confirmation_client(installation),
             'equipe_sur_place': _equipe_sur_place(installation),

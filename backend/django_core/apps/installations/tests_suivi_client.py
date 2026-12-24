@@ -274,6 +274,15 @@ class SuiviClientTests(TestCase):
         Installation.objects.filter(pk=self.inst.pk).update(
             statut=Installation.Statut.EN_COURS, date_pose_prevue=demain)
         corps = self._personnel().json()
+        # PC5-02 — deux liens du même chantier (pose d'hier, pose de demain)
+        # servent le MÊME prochain jour de présence : celui du chantier.
+        self.assertEqual(corps['pose']['prochain_jour'], demain.isoformat())
+        liens = [i.ensure_lien_client_token() for i in Intervention.objects.filter(
+            installation=self.inst, type_intervention=Intervention.Type.POSE, annulee=False)]
+        self.assertGreaterEqual(len(liens), 2)
+        servis = {APIClient().get(f'{PUBLIC}{jeton}/').json()['suivi_client']['pose']['prochain_jour']
+                  for jeton in liens}
+        self.assertEqual(servis, {demain.isoformat()})
         self.assertEqual(corps['pose']['date_debut'], hier.isoformat())
         self.assertIs(corps['pose']['commencee'], True)
         self.assertIs(corps['pose']['a_venir'], False)
