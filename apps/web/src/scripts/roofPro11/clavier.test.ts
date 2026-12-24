@@ -366,8 +366,8 @@ describe('CALX128 — chaque refus du tracé émet une annonce qui nomme sa rais
 
   it('un point qui ferait CROISER le tracé (nœud papillon) est refusé, et le refus le dit', () => {
     const { draw, ctx } = atelier();
-    // Nœud papillon tracé AU CLAVIER SEUL : coins (0,0) → (E,0) → (0,N) → (E,N), dont les
-    // deux diagonales se croisent. Le garde W76 doit refuser le QUATRIÈME coin.
+    // Coins au CLAVIER SEUL : (0,0) → (E,0) → (0,N), puis (E,−N), dont le côté recoupe le premier
+    // côté POSÉ. E110-2 — la fermeture implicite, pas encore tracée, n'est plus jugée.
     frappe(draw, 'Enter'); // coin 1, au centre
     frappe(draw, 'ArrowRight', { shiftKey: true });
     frappe(draw, 'Enter'); // coin 2, à l'est
@@ -375,7 +375,9 @@ describe('CALX128 — chaque refus du tracé émet une annonce qui nomme sa rais
     frappe(draw, 'ArrowUp', { shiftKey: true });
     frappe(draw, 'Enter'); // coin 3, au nord du coin 1
     expect(ctx.vertices).toHaveLength(3);
-    frappe(draw, 'ArrowRight', { shiftKey: true }); // curseur au nord-est : diagonale croisée
+    frappe(draw, 'ArrowRight', { shiftKey: true });
+    frappe(draw, 'ArrowDown', { shiftKey: true });
+    frappe(draw, 'ArrowDown', { shiftKey: true }); // curseur au sud-est, sous le premier côté
     const a = frappe(draw, 'Enter');
     expect(a?.nature).toBe('refus');
     expect(a?.texte).toContain('croiserait');

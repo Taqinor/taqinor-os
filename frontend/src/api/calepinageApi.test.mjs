@@ -162,7 +162,7 @@ test('CAL33 — les neuf actions exigées par la tâche sont déclarées', () =>
     // d'appelant, retiré par la garde d'usage) ; la ressource reste servie.
     variantes: /creerVariante: \(id, corps\) => api\.post\(`\$\{pivot\(id\)\}variantes\/`, corps\)/,
     retenir: /retenirVariante: \(id, varianteId, config\) =>\s*\n?\s*api\.post\(`\$\{pivot\(id\)\}variantes\/\$\{varianteId\}\/retenir\/`, undefined, config\)/,
-    comparer: /comparer: \(id\) => api\.get\(`\$\{pivot\(id\)\}comparer\/`\)/,
+    comparer: /comparer: \(id\) => api\.get\(`\$\{pivot\(id\)\}comparer\/`, \{ silencieuxExpiration: true, timeout: 60000 \}\)/,
     moteur: /calculer: \(corps\) => api\.post\('\/calepinage\/moteur\/calculer\/', corps\)/,
     // ACAL1946 : `idempotencyKey` part en en-tête `Idempotency-Key`, le reste de `config` (T4-X5-007) traverse.
     'generer-devis': /genererDevis: \(id, corps, \{ idempotencyKey, \.\.\.config \} = \{\}\) => api\.post\(`\$\{pivot\(id\)\}generer-devis\/`, corps, \{/,

@@ -699,7 +699,11 @@ def nom_de_livrable(calepinage, quoi, extension='pdf'):
     while '--' in assaini:
         assaini = assaini.replace('--', '-')
     assaini = assaini.strip('-')[:60].strip('-')
-    return '%s-%s.%s' % (quoi, assaini or getattr(calepinage, 'pk', None) or 'sans-numero', extension)
+    # D107-14 — l'instant de la pose : deux versions ne portent plus le même nom.
+    from ..services.versions import suffixe_de_version
+
+    return '%s-%s%s.%s' % (quoi, assaini or getattr(calepinage, 'pk', None) or 'sans-numero',
+                           suffixe_de_version(calepinage), extension)
 
 
 def _selon_la_surface(calepinage, sorties):
