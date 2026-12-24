@@ -1996,9 +1996,9 @@ describe('Devis envoyé — le bandeau dit aussi ce qui reste modifiable', () =>
   })
 })
 
-/* Lot 69, ACAL1807 — au téléphone, le toit d'abord. jsdom n'évalue pas les requêtes de largeur : on lit la feuille,
+/* Lot 69, ACAL1807 et N4 — au téléphone, le toit d'abord. jsdom n'évalue pas les requêtes de largeur : on lit la feuille,
    on exige que TOUT y soit sous 600 px, puis on joue ses règles avec les vraies feuilles de la coque ; l'écran mesure. */
-describe('Lot 69 — téléphone : la carte de chiffres rend la carte du toit', () => {
+describe('Lot 69 — téléphone : carte de chiffres et bandeau de brouillon rendent la carte du toit', () => {
   afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
   const poser = (texte) => {
     const s = document.createElement('style')
@@ -2032,5 +2032,16 @@ describe('Lot 69 — téléphone : la carte de chiffres rend la carte du toit', 
     expect(vu('.cal-pan-puce')).not.toBe('none')
     expect(vu('.cal-pan-puce-phrase')).not.toBe('none')
     expect(vu('#chiffre')).toBe('none')
+  })
+
+  it('bandeau du brouillon : les deux actions et « Voir le détail » sur une seule rangée', () => {
+    jouer()
+    document.body.innerHTML = `<div class="cal-coque" data-pl="1"><div class="cal-coque-alertes" data-deplie="0">
+      <div class="cal-coque-alertes-contenu"><div class="cal-brouillon-bandeau"><p class="cal-brouillon-titre">Brouillon</p>
+      <button data-testid="cal-brouillon-detail-toggle" aria-expanded="false">Voir le détail</button>
+      <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton" id="a">Reprendre</button>
+      <button class="cal-brouillon-bouton" id="b">Effacer</button></div></div></div></div></div>`
+    const rangee = (s) => getComputedStyle(document.querySelector(s))
+    for (const s of ['#a', '#b']) expect(rangee(s).gridRow || rangee(s).gridRowStart).toMatch(/^2/)
   })
 })
