@@ -383,3 +383,24 @@ Base `fe2e579907`, `main` `75d4ab66ae`. Les trois motifs du refus à `744d28cc11
 **Tests (échantillon)** : Django 45 modules → 1 144 tests, 0 échec ; vitest `apps/web` 1 367 + 374 verts.
 
 **Suite** : le banc ferme les rouges mécaniques 1 à 6 sur sa propre branche `lot69/cloud-banc76` (partie de la tête de l'assemblage, un commit par cause) ; les points 7, 8 et les deux « à trancher » restent à l'orchestrateur.
+
+## Branche du banc `lot69/cloud-banc76` @ `0a1e3e8c7e` — rouges mécaniques de l'assemblage fermés
+
+Partie de `lot69/integration-76` @ `2ed4377fb5` (l'assemblage avait déjà corrigé 4 des 6 rouges entre-temps). Deux commits du banc, aucun chiffre client changé (un commentaire et des fichiers de test) :
+
+| Rouge | État |
+|---|---|
+| 1. `check_frontend_query_params` (`PanneauDocuments.jsx`) | **corrigé `3873f53cb8`** — marqueur `parametres-requete: (aucun …)` ; la vue `dossier_fin_chantier` (`views/documents.py:797-837`) ne lit aucun paramètre |
+| 2. `check_api_shapes` (`constructeur.test.js`) | déjà vert dans l'assemblage (`17be89b479`) |
+| 3. `check_duplicats_litteraux` (`zones.test.ts` / `jeuReglages.test.ts`) | **corrigé `0a1e3e8c7e`** — `ouvrirBoiteReport` dans `harnaisAtelier.ts`, mêmes assertions, vitest 189/189 |
+| 4. `check_forme_code` (deux fichiers > 2 000 lignes) | déjà vert (`17be89b479`), compte de tests identique avant/après (209 et 274) |
+| 5. hook `cal-doc-co2-omis` hors contrat | déjà vert (`46f4de0861`) — `node --test` 4 749, 0 échec |
+| 6. `BandeauxCoque.test.jsx` CHAMPS-36 | déjà vert (`2ed4377fb5`) ; le déplacement de la règle était voulu (`c56e2be534`, ACAL1312) |
+
+Sur la tête du banc : `check_frontend_query_params`, `check_api_shapes`, `check_duplicats_litteraux`, `check_tests_source_regex` rc 0 ; `check_forme_code` et `check_test_placement` verts ; eslint rc 0.
+
+**À reprendre par l'orchestrateur** : les deux commits `3873f53cb8` et `0a1e3e8c7e` (cherry-pick ou fusion de `lot69/cloud-banc76` ; `git merge-tree` avec `integration-76` @ `83b9e1d4f6` : aucun conflit). Les commits sont signés « Claude Sonnet 5.6 » par la lane.
+
+**Non vérifié** : aucune garde rejouée sur `integration-76` @ `83b9e1d4f6` (qui a fusionné la base depuis) ; `tsc` d'`apps/web` signale des erreurs de types jsdom dans `zones.test.ts` et `jeuReglages.test.ts` (l. 965, 1000, 2162-2179), hors des lignes touchées — à établir si elles existent sur l'assemblage.
+
+**Restent à l'orchestrateur** : `documents/publics.js` contre D-ACAL-372 ; le pavage ≈ 3,2 fois plus lent entré dans l'assemblage ; la limite de « Remplir » 500 / 2 000.
