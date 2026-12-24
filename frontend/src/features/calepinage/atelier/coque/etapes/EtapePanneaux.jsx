@@ -20,7 +20,7 @@ import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, declarerSource, ecouterResultat, relireResultatPartage, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { partDeLaPosePubliee, partSimuleeALaTaille } from './panneaux/partPubliee' // Rejeu 24 (ACAL2028), lot 60
-import { fmtKwc, modulesServis, partNonLue, partSelonLaSimulation, partServie, productionPubliee, productionSelonLaSimulation, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
+import { fmtKwc, autrePose, modulesServis, partNonLue, partSelonLaSimulation, partServie, productionPubliee, productionSelonLaSimulation, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, raisonsProductionNulle } from '../../../production/productionNulle' // Lot 59 (rejeu 25)
@@ -113,7 +113,7 @@ const sansParenthese = (t) => (t ?? '').replace(/\s*\([^)]*\)\s*$/, '')
 
 /** Les lectures servies de l'écran, par l'outil commun `useResource` (une lecture chacune ; résultat relu à
     chaque enregistrement). */
-function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
+function useServi(calepinageId, enregistreLe, servi = null, attendre = false, ecran = null) {
   // La taille des factures : l'accesseur PARTAGÉ avec l'étape Toit (trois états ; le design-context de l'atelier,
   // `ecranProps.contexte`, prime — relu ici seulement sans lui, REP-995).
   const facture = useCibleFactures(calepinageId, servi, { attendre })
@@ -124,12 +124,18 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
   const catalogue = lu?.data
   const tableEnRelecture = facture.conceptionLue != null && lu?.conception !== facture.conceptionLue
   const entree = useResource((id) => calepinageApi.calepinages.entreeElectrique(id), calepinageId, selectData).data
-  const lectureResultat = useResource((p) => calepinageApi.calepinages.resultat(p.id), { id: calepinageId, enregistreLe },
-    selectData)
+  // La réponse porte l'enregistrement pour lequel elle a été demandée : `useResource` garde l'ancienne pendant la relecture.
+  const lectureResultat = useResource((p) => calepinageApi.calepinages.resultat(p.id)
+    .then((r) => ({ data: r?.data ?? null, pour: p.enregistreLe })), { id: calepinageId, enregistreLe })
   const sourceResultat = `${calepinageId ?? ''}|${enregistreLe ?? ''}`
   // Lot 24 / O-7 — la relecture commune (publiée aux autres écrans) remplace la lecture du chargement dès qu'elle a servi.
   const [relu, setRelu] = useState(null)
-  const resultat = relu?.source === sourceResultat ? relu.data : lectureResultat.data
+  const relue = relu?.source === sourceResultat
+  const lue = relue ? relu.data : lectureResultat.data?.data ?? null
+  // UN-CHIFFRE-PANNEAUX — relecture pas revenue (ou en échec) après l'enregistrement : la réponse tenue, si elle est celle
+  // d'une AUTRE pose que l'écran (`ecran`, absent scène modifiée), n'est pas lue — aucun de ses chiffres à côté.
+  const avantEnregistrement = !relue && lectureResultat.data != null && lectureResultat.data.pour !== enregistreLe
+  const resultat = avantEnregistrement && autrePose(lue?.pose, ecran) ? null : lue
   // Lot 23 / O-7 — la simulation partie seule à l'enregistrement est DITE en file par le serveur : la bande le dit (jamais
   // « à refaire ») et relit `resultat/` d'elle-même, tant que le serveur la dit en cours.
   const simulationEnCours = resultat?.simulation_automatique?.en_cours === true
@@ -1162,7 +1168,6 @@ export default function EtapePanneaux({
   // Lot 73 (sol-guide-2) — calepinage AU SOL (champ posé, aucun toit) : même lecture du document que `usePoseVivante`.
   let documentOutil = null
   try { documentOutil = builderApi?.serializeLayout?.() ?? null } catch { documentOutil = null }
-  const servi = useServi(calepinageId, enregistreLe, contexte, contexteEnCours)
   // Lot 23 / O-2 — scène modifiée non enregistrée : la simulation servie est celle d'une AUTRE pose, jamais dite ici.
   // UN-CHIFFRE-PANNEAUX — SEUL ce signal dit « non enregistré » (celui de l'en-tête) : un résultat servi d'une autre pose
   // (relecture pas revenue après l'enregistrement) ne le dit jamais.
@@ -1170,6 +1175,9 @@ export default function EtapePanneaux({
   // UN-CHIFFRE-PANNEAUX — scène enregistrée, même compte : la puissance est LA servie (`resultat.pose`, celle de l'en-tête),
   // jamais le produit panneaux × watt du document.
   const figuresLues = sansPuissanceNulle(lu.figures, site)
+  const servi = useServi(calepinageId, enregistreLe, contexte, contexteEnCours, poseModifiee ? null : {
+    panneaux: site?.panneaux ?? figuresLues.panneaux, watt: figuresLues.watt, kwc: kwcDuTexte(site?.kwc ?? figuresLues.kwc),
+  })
   const enr = servi.resultat?.pose
   const estLEnregistree = !poseModifiee && enr?.total_modules > 0 && enr.kwc > 0 && figuresLues.panneaux === enr.total_modules
     && (site?.panneaux ?? enr.total_modules) === enr.total_modules

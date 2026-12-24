@@ -987,6 +987,16 @@ describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
     expect(bande()).not.toMatch(/non enregistré|8,64|13 000/)
   })
 
+  it.each(['vol', 'échec'])('module 720 → 580 W ENREGISTRÉ, relecture en %s : aucun chiffre de l’ancienne pose', async (mode) => {
+    monter({ resultat: enregistre(), enregistreLe: 't1', panneaux: '12 × 720 W', kwc: '8,64 kWc', lePlus: true, tiennent: 12 })
+    await waitFor(() => expect(bande()).toContain('13 000 kWh'))
+    await enregistrerEnAtelier(mode, { panneaux: '12 × 580 W', kwc: '6,96 kWc' })
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(bande()).toContain('6,96 kWc'))
+    await waitFor(() => expect(bande()).toContain(mode === 'échec' ? 'n’a pas pu être lue' : 'Calcul en cours'))
+    expect(bande() + max().textContent).not.toMatch(/8,64|13 000|71|non enregistré/)
+  })
+
   it('« Total du site » : le kWc servi quand la scène est enregistrée, sinon le chiffre de l’écran est dit', async () => {
     // toit 12 × (8,61 kWc) + champ au sol de 18 modules : 30 panneaux, 21,39 kWc calculés à l’écran ; servi : 21,30 kWc
     const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { count: 12, kwc: 8.61 } }],
