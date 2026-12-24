@@ -1314,9 +1314,17 @@ export function PlanningSemaine() {
             }),
           ])}
         </div>}
+        {/* ACHT1527 — la légende SERVIE (les quatre formes de la maquette, dans l'ordre) ;
+            un serveur d'avant le lot 3 garde les deux entrées d'origine. */}
         <div className="pl-legende">
-          <span><span className="pl-legende__plein" aria-hidden="true" />Plein : planifié</span>
-          <span><span className="pl-legende__conflit" aria-hidden="true" />Bordure orange et ⚠ : deux chantiers le même jour</span>
+          {(data.legende ?? []).length > 0
+            ? data.legende.map((l) => <span key={l.cle}><span className="pl-legende__forme" data-forme={l.cle} aria-hidden="true" />{l.libelle}</span>)
+            : (
+              <>
+                <span><span className="pl-legende__plein" aria-hidden="true" />Plein : planifié</span>
+                <span><span className="pl-legende__conflit" aria-hidden="true" />Bordure orange et ⚠ : deux chantiers le même jour</span>
+              </>
+            )}
         </div>
       </section>
       <div className="pl-cote">
@@ -1325,7 +1333,7 @@ export function PlanningSemaine() {
             <span className="pl-conflit__sur"><Alerte />{data.conflits.length === 1 ? `Un conflit ${jourFr(conflit.date)} ${quantieme(conflit.date)}` : `${data.conflits.length} conflits, le premier ${jourFr(conflit.date)} ${quantieme(conflit.date)}`}</span>
             <p className="pl-conflit__titre">{`${/^équipe /i.test(conflit.equipe_nom ?? '') ? `L’${conflit.equipe_nom}` : conflit.equipe_nom} a ${EN_LETTRES[conflit.cartes.length] ?? conflit.cartes.length} chantiers le même jour`}</p>
             <p className="pl-conflit__texte">{remede
-              ? `Décaler ${clientDe(remede.installation_id) ?? remede.reference} au ${dateLongue(remede.date)} avec ${remede.technicien_nom} : premier créneau libre trouvé.`
+              ? `Décaler ${clientDe(remede.installation_id) ?? remede.reference} au ${dateLongue(remede.date)} avec ${[remede.nom_personne?.trim() || remede.technicien_nom, remede.equipe_nom && `(${remede.equipe_nom})`].filter(Boolean).join(' ')} : premier créneau libre trouvé.`
               : 'Aucun créneau libre trouvé dans les jours qui suivent : choisissez une date sur la fiche du chantier.'}</p>
             {remede && peutPlanifier && (conflit.cartes ?? []).every(peutModifierCarte) && (
               <button type="button" className="pl-conflit__action" onClick={() => setCible({ ...remede, replanifier: true, client: clientDe(remede.installation_id) ?? remede.reference })}>
@@ -1382,9 +1390,21 @@ export function PlanningSemaine() {
             const dates = jours.map((j) => j.date).filter((d) => occupes.has(d))
             const court = (d) => `${abrege(d)} ${quantieme(d)}`
             const suivis = dates.every((d, i) => i === 0 || jours.findIndex((j) => j.date === d) === jours.findIndex((j) => j.date === dates[i - 1]) + 1)
-            const plage = dates.length === 0 ? null : dates.length === 1 ? court(dates[0])
+            // ACHT1527 — `premier_jour` / `dernier_jour` SERVIS font foi (« lun. 21 au jeu. 24 ») ;
+            // sans eux (serveur d'avant le lot 3) la plage se lit sur les cartes de la grille.
+            const servi = ch.premier_jour !== undefined
+            const [du, au] = [ch.premier_jour, ch.dernier_jour]
+            const plageCartes = dates.length === 0 ? null : dates.length === 1 ? court(dates[0])
               : suivis ? `${court(dates[0])} au ${court(dates[dates.length - 1])}` : dates.map(court).join(', ')
-            const long = dates.length > 1 && suivis ? `du ${jourFr(dates[0])} ${quantieme(dates[0])} au ${jourFr(dates[dates.length - 1])} ${quantieme(dates[dates.length - 1])}` : dates.map((d) => `${jourFr(d)} ${quantieme(d)}`).join(', ')
+            const longCartes = dates.length > 1 && suivis ? `du ${jourFr(dates[0])} ${quantieme(dates[0])} au ${jourFr(dates[dates.length - 1])} ${quantieme(dates[dates.length - 1])}` : dates.map((d) => `${jourFr(d)} ${quantieme(d)}`).join(', ')
+            const plageServie = !du ? null : !au || au === du ? court(du) : `${court(du)} au ${court(au)}`
+            const longServi = !du ? '' : !au || au === du ? `${jourFr(du)} ${quantieme(du)}` : `du ${jourFr(du)} ${quantieme(du)} au ${jourFr(au)} ${quantieme(au)}`
+            // Jours où TOUTE l'équipe est indisponible (ACHT1900) : hachurés, et dits (« congé ven. 25 »).
+            const absents = new Set(ch.jours_indisponibles ?? [])
+            const motifDe = (d) => (data.indisponibilites ?? []).find((x) => x.toute_l_equipe && x.equipe_id === ch.equipe_id && (x.jours ?? []).includes(d))?.libelle
+            const absences = [...absents].map((d) => `${(motifDe(d) ?? 'indisponible').toLowerCase()} ${court(d)}`)
+            const plage = [servi ? plageServie : plageCartes, ...absences].filter(Boolean).join(' · ') || null
+            const long = [servi ? longServi : longCartes, ...absences].filter(Boolean).join(', ')
             const enDouble = [...doubles].map((d) => jourFr(d)).join(', ')
             return (
               <div key={ch.equipe_id ?? (ch.technicien_id ? `t${ch.technicien_id}` : 'sans')} className="pl-charge__equipe" role="img"
@@ -1392,7 +1412,7 @@ export function PlanningSemaine() {
                 <div className="pl-charge__ligne"><span>{ch.nom}</span><strong>{ch.jours_occupes}</strong>
                   <em>{[pluriel(ch.jours_occupes, 'jour'), plage].filter(Boolean).join(' · ')}</em></div>
                 <div className="pl-charge__barre">
-                  {jours.map((j) => <span key={j.date} data-etat={doubles.has(j.date) ? 'double' : occupes.has(j.date) ? 'occupe' : 'libre'} />)}
+                  {jours.map((j) => <span key={j.date} data-etat={doubles.has(j.date) ? 'double' : occupes.has(j.date) ? 'occupe' : absents.has(j.date) ? 'indisponible' : 'libre'} />)}
                 </div>
                 {enDouble && <span className="pl-charge__double">{majuscule(`${enDouble} en double`)}</span>}
               </div>

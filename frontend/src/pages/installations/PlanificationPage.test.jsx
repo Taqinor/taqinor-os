@@ -197,6 +197,44 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(document.querySelector('button.pl-placer__poignee')).toBeNull()
   })
 
+  // Lot 3 — les clés du contrat de `lane/l5ch3-srv-syntheses` (sha 5a4f14dc), recopiées
+  // ici tant que l'exemple partagé de la branche d'intégration est celui d'avant.
+  const lot3 = () => {
+    const d = JSON.parse(JSON.stringify(reponseContrat('installations', 'chantiers_planning_semaine').data))
+    d.equipes.push({ equipe_id: 8, technicien_id: null, nom: 'Équipe Youssef', initiale: 'Y', nb_membres: 2, jours: d.jours.map((j) => ({ date: j.date, cartes: [] })) })
+    Object.assign(d.conflits[0].remede, { nom_personne: 'Karim Bennis', equipe_nom: 'Équipe Karim' })
+    d.charge = [
+      { ...d.charge[0], nb_chantiers: 3, premier_jour: '2026-12-21', dernier_jour: '2026-12-23', jours_indisponibles: [] },
+      { equipe_id: 8, technicien_id: null, nom: 'Équipe Youssef', nb_cartes: 0, jours_occupes: 0, jours_en_double: [], nb_chantiers: 0, premier_jour: null, dernier_jour: null, jours_indisponibles: ['2026-12-25'] },
+    ]
+    d.indisponibilites = [
+      { ids: [41, 42], equipe_id: 8, equipe_nom: 'Équipe Youssef', toute_l_equipe: true, personnes: ['Youssef Amrani', 'Anas Tahiri'], du: '2026-12-25', au: '2026-12-25', type: 'conge', type_libelle: 'Congé', motif: null, libelle: 'Congé', jours: ['2026-12-25'] },
+      { ids: [43], equipe_id: 7, equipe_nom: 'Équipe Hamza', toute_l_equipe: false, personnes: ['Omar Idrissi'], du: '2026-12-22', au: '2026-12-23', type: 'arret', type_libelle: 'Arrêt (maladie / panne)', motif: 'véhicule au garage', libelle: 'véhicule au garage', jours: ['2026-12-22', '2026-12-23'] },
+    ]
+    d.meteo = { seuil_pluie_mm: 5, seuil_vent_kmh: 40, risques: [{ date: '2026-12-21', installation_id: 103, intervention_id: 302, client: 'Riad Fassi', ville: 'Fès', nature: 'pose', causes: ['pluie'], texte: 'Pluie annoncée lundi 21 à Fès : la pose du Riad Fassi est à revoir.' }] }
+    d.peut_saisir_indisponibilite = true
+    d.legende = [
+      { cle: 'confirmee', libelle: 'Plein : confirmé' }, { cle: 'a_confirmer', libelle: 'Contour pointillé : à confirmer par le client' },
+      { cle: 'propose', libelle: 'Bleu nuit pointillé : proposé, à valider' }, { cle: 'indisponible', libelle: 'Hachuré : indisponible' },
+    ]
+    return d
+  }
+
+  it('ACHT1527 · charge lue sur `premier_jour` / `dernier_jour`, conflit nommé par une personne, légende servie', async () => {
+    api.getPlanningSemaine.mockResolvedValue({ data: lot3() })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    const lignes = [...document.querySelectorAll('.pl-charge__ligne')].map((l) => l.textContent)
+    expect(lignes[0]).toBe('Équipe Hamza2jours · lun. 21 au mer. 23')
+    expect(lignes[1]).toBe('Équipe Youssef0jour · congé ven. 25')
+    const barre = document.querySelectorAll('.pl-charge__barre')[1]
+    expect([...barre.children].map((b) => b.getAttribute('data-etat'))).toEqual(['libre', 'libre', 'libre', 'libre', 'indisponible', 'libre'])
+    expect(screen.getByText(/avec Karim Bennis \(Équipe Karim\) : premier créneau libre trouvé\./)).toBeInTheDocument()
+    expect([...document.querySelectorAll('.pl-legende > span')].map((e) => e.textContent)).toEqual([
+      'Plein : confirmé', 'Contour pointillé : à confirmer par le client', 'Bleu nuit pointillé : proposé, à valider', 'Hachuré : indisponible'])
+    expect([...document.querySelectorAll('.pl-legende__forme')].map((e) => e.getAttribute('data-forme'))).toEqual(['confirmee', 'a_confirmer', 'propose', 'indisponible'])
+  })
+
   // Lot 2 cohérence 3 : chantier daté SANS intervention (intervention_id / jour_* à null).
   const avecCartesSansIntervention = (n) => {
     const fige = JSON.parse(JSON.stringify(reponseContrat('installations', 'chantiers_planning_semaine').data))
