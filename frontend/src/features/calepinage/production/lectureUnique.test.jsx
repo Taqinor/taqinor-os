@@ -852,6 +852,8 @@ describe('UN-CHIFFRE-EXPERT — parité : en-tête, Résultats et Expert, mêmes
     expect(expert.match(new RegExp(`Puissance installée${kwc.source}`))?.[1]).toBe(enTete.match(kwc)[1])
     expect(pertes(tuiles, 'Pertes au total')).toBe('20,1')
     expect(pertes(expert, 'Pertes totales')).toBe(pertes(tuiles, 'Pertes au total'))
+    // Le productible : mêmes décimales (aucune, comme Résultats et la maquette v2).
+    expect(expert.match(/([\d\s]+(?:,\d+)?) kWh\/kWc/)?.[1].trim()).toBe(tuiles.match(/([\d\s]+(?:,\d+)?) kWh par kWc/)?.[1].trim())
   })
 })
 

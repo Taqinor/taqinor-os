@@ -5,7 +5,7 @@ import TuileCouverture from './TuileCouverture'
 import { estIncomplet } from './BandeauProvenanceProduction.helpers'
 import Pourquoi from '../commun/Pourquoi'
 import {
-  kwh, kwhParKwc, motifsDesQuantilesAbsents, nonCalculee, nonPublie, pourcentagePerf,
+  kwh, motifsDesQuantilesAbsents, nonCalculee, nonPublie, pourcentagePerf,
 } from './ResultatHeros.helpers'
 
 /* ACAL443 — LA HIÉRARCHIE DU RÉSULTAT : un chiffre héros (P50 annuel), trois
@@ -52,7 +52,8 @@ export default function ResultatHeros({ total, simule, motif, avertissements, pl
         <Stat label={<>Puissance installée<Pourquoi cle="production.kwc" valeurs={resultat} /></>}
           value={nonCalculee(kwcPose, (x) => `${formatNumber(x, { decimals: 2 })} kWc`)} />
         <Stat label={<>Productible<Pourquoi cle="production.productible" valeurs={servi} /></>}
-          value={kwhParKwc(total?.specific_yield_kwh_kwc)} />
+          // UN-CHIFFRE-PANNEAUX — sans décimale, comme Résultats (maquette v2).
+          value={nonCalculee(total?.specific_yield_kwh_kwc, (x) => `${formatNumber(x, { decimals: 0 })} kWh/kWc`)} />
         <Stat label={<>Pertes totales<Pourquoi cle="production.pertes_totales" valeurs={servi} /></>}
           value={nonCalculee(total?.total_loss_pct,
           (x) => formatPercent(x, { decimals: 1 }))}
