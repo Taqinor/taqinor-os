@@ -65,7 +65,7 @@ const nomCreneau = (cle) => {
   return mots ? mots[0].toUpperCase() + mots.slice(1) : ''
 }
 
-function PourLeClient({ interventionId }) {
+function PourLeClient({ interventionId, onRetenues }) {
   const [donnees, setDonnees] = useState(null)
   const [choix, setChoix] = useState([])
   const [busy, setBusy] = useState(false)
@@ -91,6 +91,9 @@ function PourLeClient({ interventionId }) {
       .catch(() => {})
     return () => { vivant = false }
   }, [interventionId, lire])
+  // Le pied ne parle du client que sur un choix que le serveur connaît.
+  const retenu = !!donnees?.photos.some((p) => p.etat === 'choisie' || p.etat === 'acceptee')
+  useEffect(() => { onRetenues(retenu) }, [retenu, onRetenues])
   if (!donnees) return null
   const { photos, peut_choisir: peutChoisir } = donnees
   const max = donnees.max ?? 3
@@ -223,6 +226,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const [refus, setRefus] = useState(null)
   const [enFile, setEnFile] = useState(false)
   const [apercu, setApercu] = useState(null)
+  const [photosRetenues, setPhotosRetenues] = useState(false)
   // fix-tel S2 — la journée est terminée (ici ou déjà côté serveur) ; le
   // verrou empêche un second « retour » sur un double appui.
   const [termine, setTermine] = useState(false)
@@ -403,7 +407,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           </ul>
         </section>
 
-        <PourLeClient interventionId={stop.id} />
+        <PourLeClient interventionId={stop.id} onRetenues={setPhotosRetenues} />
 
         <section aria-label="Un mot pour demain" className="ch-fin__carte ch-fin__mot">
           <h2 className="ch-fin__h2">Un mot pour demain</h2>
@@ -474,18 +478,16 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
             {/* fin-tel — un constat, pas un bouton : icône + texte, sans cadre. */}
             {enFile ? <CloudUpload className="size-5 shrink-0" aria-hidden="true" />
               : <Check className="size-5 shrink-0" aria-hidden="true" />}
-            {enFile ? 'Journée terminée, en attente d’envoi : elle part dès qu’il y a du réseau.'
-              : 'Journée terminée, envoyée.'}
+            {(enFile ? 'Journée terminée, en attente d’envoi : elle part dès qu’il y a du réseau.'
+              : 'Journée terminée, envoyée.') + (jourIntermediaire ? ' L’intervention reste ouverte.' : '')}
           </p>
-        ) : (retourLe || !jourIntermediaire) && (
-          /* lot 3 (ACHT1408) — une seule phrase sous le bouton or (maquette) : un
-             jour intermédiaire dit seulement que l'intervention reste ouverte. */
+        ) : (
+          /* Une seule phrase sous le bouton or. Rien ne part seul au client. */
           <p className="ch-fin__aide">
             {retourLe ? `Retour au dépôt enregistré à ${retourLe}.`
-              : 'Enregistre votre retour au dépôt et le mot pour demain.'}
+              : photosRetenues ? 'Le client verra les photos relues par le bureau.'
+                : 'Enregistre votre retour au dépôt et le mot pour demain.'}
           </p>)}
-        {jourIntermediaire && (
-          <p className="ch-fin__aide">{`Jour ${jc.n} sur ${jc.total} : l’intervention reste ouverte ; elle passe à « Terminée » le dernier jour de pose.`}</p>)}
         {/* Action SECONDAIRE, une fois la journée terminée (2 gestes : lien + WhatsApp). */}
         {(fini || enSuspens) && !technicien && (
           <button type="button" className="ch-fin__secondaire" onClick={envoyerCompteRendu}>

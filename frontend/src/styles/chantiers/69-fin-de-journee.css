@@ -178,7 +178,7 @@
 .chantiers-v2 .ch-fin__confirme svg { color: var(--ch-ok); }
 .chantiers-v2 .ch-fin__confirme[data-en-file] svg { color: var(--ch-texte-2); }
 .chantiers-v2 .ch-fin__pied .ch-fin__secondaire { width: 100%; }
-.chantiers-v2 .ch-fin__aide { font-size: 13px; line-height: 18px; text-align: center; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-fin__aide { min-height: 36px; font-size: 13px; line-height: 18px; text-align: center; color: var(--ch-texte-2); }
 @media (hover: hover) {
   .chantiers-v2 .ch-fin__retour:hover,
   .chantiers-v2 .ch-fin__secondaire:hover { background: color-mix(in srgb, var(--ch-navy) 5%, var(--ch-surface)); }
