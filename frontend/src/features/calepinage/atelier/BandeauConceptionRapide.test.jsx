@@ -199,6 +199,16 @@ describe('Lot 66 — conception rapide : jamais repliée derrière une autre ale
 describe('BandeauxAtelier — les bandeaux d’état sortis de ToitureDesign', () => {
   const rendre = (props) => render(<MemoryRouter><BandeauxAtelier status="Prêt" {...props} /></MemoryRouter>)
 
+  it('FERMETURE — devis accepté sans pose : la fermeture et « Réviser » en tête, aucune invitation à placer le repère', () => {
+    const { container } = rendre({ estCalepinage: true, lectureSeule: true, siteLocalise: null,
+      contexte: { revision_possible: true, raison_lecture_seule: 'Devis accepté : sa conception est figée.' }, devisARevise: { id: 1, reference: 'D' } })
+    const [, premiere] = container.children // le premier est le statut « sr-only »
+    expect(premiere).toBe(screen.getByTestId('pv20-lecture-seule'))
+    expect(premiere).toHaveClass('cal-alerte-entiere') // jamais repliée dans la bande
+    expect(premiere).toContainElement(screen.getByTestId('acal-reviser-lecture-seule'))
+    expect(screen.queryByText(/Placez le repère/)).toBeNull()
+  })
+
   it('lecture seule sans droit : le motif, aucun bouton de révision', () => {
     rendre({ estCalepinage: true, lectureSeule: true, sansDroitModifier: true,
       contexte: { revision_possible: true }, devisARevise: { id: 1, reference: 'D' } })
@@ -255,6 +265,13 @@ describe('NoteCalepinageAuto — la note « calepinage automatique » sortie de 
     expect(screen.getByTestId('rp9-calepinage-auto-note')).toHaveTextContent('à vérifier')
     fireEvent.click(screen.getByTestId('rp9-recommencer-trace-client'))
     expect(recommencerDepuisTraceClient).toHaveBeenCalledTimes(1)
+  })
+
+  it('FERMETURE — atelier fermé : la note reste, « Recommencer » (un geste d’écriture) n’est plus proposé', () => {
+    render(<NoteCalepinageAuto estCalepinage builderApi={{ current: null }}
+      contexte={{ ...contexte({ _origine_calepinage: 'contour_client', zones: [{}] }), modifiable: false, raison_lecture_seule: 'Devis accepté.' }} />)
+    expect(screen.getByTestId('rp9-calepinage-auto-note')).toHaveTextContent('à vérifier')
+    expect(screen.queryByTestId('rp9-recommencer-trace-client')).toBeNull()
   })
 
   it('une conception avec zones, sans estampille : rien', () => {

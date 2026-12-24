@@ -29,12 +29,55 @@ export default function BandeauxAtelier({
     || (estCalepinage && !!contexte && !contexte?.geometrie?.pin && siteLocalise === undefined)
   )
   // T4-U4-013 — calepinage : l'atelier SAIT que personne n'a localisé le site (tracé à l'échelle
-  // du pays, aucune adresse retenue) ; le bandeau le dit avec le geste, et s'efface dès qu'il est fait.
-  const siteNonLocalise = !loadError && estCalepinage && siteLocalise === null
+  // du pays, aucune adresse retenue) ; le bandeau le dit avec le geste, et s'efface dès qu'il est fait. Atelier
+  // fermé, le geste est impossible : la fermeture a la priorité, la phrase ne sort pas.
+  const siteNonLocalise = !loadError && estCalepinage && siteLocalise === null && !lectureSeule
 
   return (
     <>
     <p className={estCalepinage ? 'sr-only' : 'mt-2 text-sm text-muted-foreground'} aria-live="polite">{status}</p>
+    {/* PV20 — LECTURE SEULE : le motif vient du serveur, jamais rédigé ici. */}
+    {/* FERMETURE — EN TÊTE de la bande et jamais replié (`cal-alerte-entiere`) : motif et « Réviser » se voient à l'arrivée. */}
+    {/* FERMETURE — dossier archivé : `BandeauArchive` (en tête de la coque) le dit et porte « Restaurer » ; ici, les seuls gestes. */}
+    {lectureSeule && (contexte?.archive !== true || devisSynchronise) && (
+      <div className="cal-alerte-entiere cal-bandeau-fermeture rounded-xl border border-border bg-card mt-6 border-brass-400/40 p-5" data-testid="pv20-lecture-seule">
+        {contexte?.archive !== true && (<>
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Lecture seule</p>
+          <p className="mt-3 text-sm text-foreground" role="status">
+            {fermeture.raison}
+          </p>
+          {/* FERMETURE — sans droit avec un motif servi : ce bandeau, seul à parler, dit qui peut modifier. */}
+          {fermeture.etat === 'sans_droit' && fermeture.raison !== RAISON_SANS_DROIT_MODIFIER && (
+            <p className="mt-1 text-sm text-muted-foreground">{SORTIES_FERMETURE.sans_droit}</p>
+          )}
+        </>)}
+        {/* La visionneuse 3D plein écran est une route DEVIS
+            (`/ventes/devis/:id/3d`) : hors mode devis elle n'existe pas,
+            et un lien mort serait pire que pas de lien. */}
+        {devisSynchronise && (
+          <Link
+            to={`/ventes/devis/${devisId}/3d`}
+            className="mt-4 inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text"
+          >
+            Voir en 3D
+          </Link>
+        )}
+        {/* ACAL93 — le serveur dit que la révision est possible : le
+            bandeau l'OFFRE (jamais masquée par rôle, jamais refusée). */}
+        {contexte?.revision_possible && devisARevise && !sansDroitModifier && (
+          <button
+            type="button"
+            onClick={() => reviser(devisARevise.id, devisARevise.reference)}
+            disabled={sending}
+            data-testid="acal-reviser-lecture-seule"
+            className="mt-4 ml-3 inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Réviser (nouvelle version)
+          </button>
+        )}
+      </div>
+    )}
+
     {apercuMessage && (
       <p className="mt-1 text-sm text-primary-text" role="status" data-testid="apercu-3d-avertissement">
         {apercuMessage}
@@ -80,47 +123,6 @@ export default function BandeauxAtelier({
 
     {loadError && (
       <p className="mt-3 text-sm text-destructive" role="alert" data-testid="cal-erreur-chargement">{loadError}{estCalepinage && <> Rien n’a été modifié. <button type="button" className="ml-2 font-semibold underline" data-testid="cal-reessayer-chargement" onClick={() => window.location.reload()}>Réessayer</button></>}</p>
-    )}
-
-    {/* PV20 — LECTURE SEULE : le motif vient du serveur, jamais rédigé ici. */}
-    {/* FERMETURE — dossier archivé : `BandeauArchive` (en tête de la coque) le dit et porte « Restaurer » ; ici, les seuls gestes. */}
-    {lectureSeule && (contexte?.archive !== true || devisSynchronise) && (
-      <div className="rounded-xl border border-border bg-card mt-6 border-brass-400/40 p-5" data-testid="pv20-lecture-seule">
-        {contexte?.archive !== true && (<>
-          <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Lecture seule</p>
-          <p className="mt-3 text-sm text-foreground" role="status">
-            {fermeture.raison}
-          </p>
-          {/* FERMETURE — sans droit avec un motif servi : ce bandeau, seul à parler, dit qui peut modifier. */}
-          {fermeture.etat === 'sans_droit' && fermeture.raison !== RAISON_SANS_DROIT_MODIFIER && (
-            <p className="mt-1 text-sm text-muted-foreground">{SORTIES_FERMETURE.sans_droit}</p>
-          )}
-        </>)}
-        {/* La visionneuse 3D plein écran est une route DEVIS
-            (`/ventes/devis/:id/3d`) : hors mode devis elle n'existe pas,
-            et un lien mort serait pire que pas de lien. */}
-        {devisSynchronise && (
-          <Link
-            to={`/ventes/devis/${devisId}/3d`}
-            className="mt-4 inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text"
-          >
-            Voir en 3D
-          </Link>
-        )}
-        {/* ACAL93 — le serveur dit que la révision est possible : le
-            bandeau l'OFFRE (jamais masquée par rôle, jamais refusée). */}
-        {contexte?.revision_possible && devisARevise && !sansDroitModifier && (
-          <button
-            type="button"
-            onClick={() => reviser(devisARevise.id, devisARevise.reference)}
-            disabled={sending}
-            data-testid="acal-reviser-lecture-seule"
-            className="mt-4 ml-3 inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            Réviser (nouvelle version)
-          </button>
-        )}
-      </div>
     )}
 
     {/* ACAL192 (D-ACAL-13) — GPS du lead corrigé après le tracé : décider. */}

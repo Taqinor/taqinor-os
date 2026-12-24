@@ -2066,3 +2066,9 @@
 
 /* UN-CHIFFRE-CLIENT — la panne de lecture dans la vue client : la notice existante, dans le flux du bloc des chiffres. */
 .cal-client-marine-bloc > .cal-client-repli-retard { position: static; }
+
+/* FERMETURE — le bandeau qui dit pourquoi l'atelier est fermé, avec ses sorties : titre court, motif entier, boutons à la
+   suite (à la ligne s'il manque de la place), jamais coupés ni collés. */
+.cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 6px; padding-block: 6px; }
+.cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > p:first-child { flex: none; }
+.cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > :is(button, a) { margin: 0; }
