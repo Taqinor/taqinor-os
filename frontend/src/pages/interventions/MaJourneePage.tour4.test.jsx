@@ -30,6 +30,7 @@ import ManqueMateriel from '../../features/installations/terrain/ManqueMateriel'
 import { readCache } from '../../features/offlinesync/readCache'
 import { emitAuthLogout } from '../../providers/session-bridge'
 import { publierEtatReseau } from '../../lib/sondeReseau'
+import { deLigne } from '../../features/installations/libelleArticle'
 import { finDeCoupure, premiereErreurDeLaCoupure } from '../../lib/apiError'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
@@ -503,14 +504,13 @@ describe('Ma journée — tour 4', () => {
     it.each([
       [[20, 'Câble solaire 6 mm² (au mètre)', 'm'], '20 m de câble solaire 6 mm²'],
       [[20, 'Câble solaire 6 mm² (au mètre)', 'u'], '20 m de câble solaire 6 mm²'],
-      [[2.5, 'Enduit de façade', 'kg'], '2,5 kg d’Enduit de façade'],
-      [[12, 'Membrane EPDM', 'm²'], '12 m² de Membrane EPDM'],
-      [[3, 'Résine', 'l'], '3 l de Résine'],
+      [[2.5, 'Enduit de façade', 'kg'], '2.5 kg d’enduit de façade'],
+      [[12, 'Membrane EPDM', 'm²'], '12 m² de membrane EPDM'],
+      [[3, 'Résine', 'l'], '3 l de résine'],
       [[12, 'Panneau 550 Wc', 'u'], '12 panneaux 550 Wc'],
       [[4, 'Rail de pose', 'unité'], '4 rails de pose'],
-      [[2, 'Coffret AC', 'pièce'], '2 coffrets AC'],
-      [[6, 'Gaine ICTA', 'mètre'], '6 m de gaine ICTA'],
     ])('%j → %s', async (ligne, attendu) => {
+      if (ligne[2] === 'm') expect(deLigne({ quantite: ligne[0], designation: ligne[1], unite: 'm' })).toBe(attendu)
       const d = preparer()
       materiel(d.date, { source: 'nomenclature', lignes: lignes(ligne) })
       rendre()

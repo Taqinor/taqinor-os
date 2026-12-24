@@ -25,6 +25,7 @@ import PlanPoseTerrain from '../../features/installations/PlanPoseTerrain'
 import { safeGet, safeRemove, safeSet } from '../../lib/safeStorage'
 import installationsApi from '../../api/installationsApi'
 import { premiereErreurDeLaCoupure } from '../../lib/apiError'
+import { deLigne, mesure } from '../../features/installations/libelleArticle'
 import {
   Skeleton, Spinner, EmptyState, Badge, StatusPill, StatusAccentCard, Button,
   Sheet, SheetContent, SheetHeader, SheetTitle,
@@ -251,24 +252,16 @@ const NOMS_MATERIEL = new Set(['panneau', 'module', 'rail', 'onduleur', 'micro-o
   'câble', 'cable', 'connecteur', 'coffret', 'crochet', 'pince', 'structure', 'profilé', 'boîtier',
   'disjoncteur', 'parafoudre', 'compteur', 'gaine', 'tube', 'support', 'fixation', 'attache',
   'rallonge', 'sectionneur', 'fusible', 'kit', 'cornière', 'lest', 'écrou', 'boulon', 'vis'])
-// Tour 8 (T8-3) — ce qui se mesure ne se compte pas : « 20 m de câble solaire 6 mm² », jamais
-// « 20 câbles ». L'unité est SERVIE (`lignes[].unite`) ; « (au mètre) » dans la désignation vaut
-// « m », et cette mention disparaît alors. À la pièce (« u ») : pas d'unité. Mêmes règles que Matériel.
-const AU_METRE = /\s*\((?:au|le|par) m[eè]tre\)\s*$/i
-const A_LA_PIECE = /^(?:u|unit[eé]s?|pi[eè]ces?)?$/i // `unite_stock` est un texte libre
-function quantiteMateriel({ quantite: q, designation: brute, unite }) {
-  const quantite = String(q).replace('.', ',')
-  const designation = String(brute ?? '').replace(AU_METRE, '')
-  const code = String(unite ?? '').trim()
-  const mesure = !A_LA_PIECE.test(code) ? code.replace(/^m[eè]tres?$/i, 'm') : AU_METRE.test(brute ?? '') ? 'm' : null
+// Tour 8 (T8-J1) — ce qui se mesure ne se compte pas : « 20 m de câble solaire 6 mm² », jamais
+// « 20 câbles ». Le libellé est alors celui de l'écran Matériel (`deLigne`), jamais une copie.
+function quantiteMateriel(l) {
+  if (mesure(l).unite) return deLigne(l)
+  const { quantite } = l
+  const designation = String(l.designation ?? '')
   const [mot, ...reste] = designation.split(' ')
   const nom = mot.toLowerCase()
-  if (mesure) {
-    const dit = NOMS_MATERIEL.has(nom) ? [nom, ...reste].join(' ') : designation
-    return `${quantite} ${mesure} ${/^[aeiouyéèêh]/i.test(dit) ? 'd’' : 'de '}${dit}`
-  }
   if (!NOMS_MATERIEL.has(nom)) return `${quantite} ${designation}`
-  const accorde = Number(q) > 1 && !/[sxz]$/.test(nom) ? `${nom}${/(eau|au|eu)$/.test(nom) ? 'x' : 's'}` : nom
+  const accorde = Number(quantite) > 1 && !/[sxz]$/.test(nom) ? `${nom}${/(eau|au|eu)$/.test(nom) ? 'x' : 's'}` : nom
   return [quantite, accorde, ...reste].join(' ')
 }
 

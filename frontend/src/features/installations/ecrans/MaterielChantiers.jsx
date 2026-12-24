@@ -16,6 +16,7 @@ import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 import { decaler, direDossier, lundiDe, minuscule, posable } from '../../../pages/installations/PlanningSemaine.helpers'
 import toutesLesPages from '../../../pages/parametres/toutesLesPages'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
+import { accord, de, deLigne, mesure, unite } from '../libelleArticle'
 
 /* ACHT1321 — vue « Matériel » de tous les chantiers (maquette Materiel.dc.html,
    contrat contract_samples/chantiers_materiel.json). AUCUN prix : seules des
@@ -28,34 +29,6 @@ import { useIsMobile } from '../../../ui/ResponsiveDialog'
 const Passe = ({ children }) => children
 const jour = (iso, o) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...o })
 const maj = (s) => s.charAt(0).toUpperCase() + s.slice(1)
-const minus = (s) => (/^[A-ZÀ-Ý][a-zà-ÿ]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s)
-// Un article vendu « (au mètre) » se compte en mètres (« 20 m de câble »), la
-// mention quitte alors la désignation. Une quantité à la pièce (« u », « unité »)
-// se dit sans unité, comme la maquette (« 1 coffret AC », « × 1 »). Seules la
-// quantité, l'unité et la désignation SERVIES sont lues.
-const AU_METRE = /\s*\((?:au|le|par) m[eè]tre\)\s*$/i
-const EN_LETTRES = new Set(['unité', 'unite', 'unités', 'unites'])
-const mesure = (l) => {
-  const auMetre = AU_METRE.test(l.designation ?? '')
-  const designation = auMetre ? l.designation.replace(AU_METRE, '') : (l.designation ?? '')
-  const code = String(l.unite ?? '').trim()
-  const lettres = EN_LETTRES.has(code.toLowerCase())
-  if (auMetre && (!code || code === 'u' || lettres)) return { unite: 'm', designation }
-  if (!code || code === 'u' || lettres) return { unite: '', designation }
-  return { unite: code, designation }
-}
-const unite = (l) => { const u = mesure(l).unite; return u ? ` ${u}` : '' }
-const de = (l) => (unite(l) ? (/^[aeiouyéèêh]/i.test(mesure(l).designation) ? 'd’' : 'de ') : '')
-/* « 12 panneaux », « 2 onduleurs hybrides » : seuls ces noms (et l'adjectif qui les
-   suit) prennent le pluriel ; une marque ou un modèle n'est jamais accordé. */
-const NOM = 'panneau|tableau|coffret|rail|crochet|onduleur|batterie|connecteur|module|structure|support|fixation|disjoncteur|parafoudre|pompe|variateur'
-const ACCORD = new RegExp(`^((?:micro-)?(?:${NOM}))((?: (?:solaire|hybride|photovolta[iï]que|monophasé|triphasé))*)(?![\\p{L}-])`, 'iu')
-const accord = (l) => {
-  const nom = minus(mesure(l).designation)
-  if (!(Number(l.quantite) > 1) || unite(l)) return nom
-  return nom.replace(ACCORD, (_, n, adj) => `${n}${/eau$/i.test(n) ? 'x' : 's'}${adj.replace(/(\S)(?= |$)/g, '$1s')}`)
-}
-const deLigne = (l) => `${l.quantite}${unite(l)} ${de(l)}${accord(l)}`
 /* Un article sans stock n'est pas « à charger », il est MANQUANT, même commandé et
    en route : l'état de chaque ligne est SERVI (`a_charger.equipes[].lignes[].etat`),
    jamais recalculé ici ; la même lecture tient la carte, le papier et la vue réduite. */
