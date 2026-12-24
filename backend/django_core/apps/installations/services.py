@@ -6159,11 +6159,11 @@ def avancer_materiel_commande_si_couvert(installation, user=None, *,
                                          exiger_couverture=True, note=None):
     """Revue chantier (F2) — chantier « Signé » → « Matériel commandé » par
     ``changer_statut_chantier`` (gardes + cascade), UNE implémentation pour
-    `commander-besoin` (tentative au brouillon, ``exiger_couverture=False`` :
-    passe pour une société sans étapes) et l'ENVOI d'un BCF du chantier
-    (``stock`` : « Matériel commandé » est atteint quand les commandes sont
-    ENVOYÉES — avec l'étape bloquante `approvisionnement`, un brouillon ne
-    sécurise rien). Avec ``exiger_couverture``, rien n'est tenté tant que
+    `commander-besoin` (``regles_etape.avancer_apres_commande``) et l'ENVOI
+    d'un BCF du chantier (``stock``). ACHT1908 (D-CHL5-17) : les deux passent
+    ``exiger_couverture=False`` — UN bon envoyé suffit ; l'étape bloquante
+    `approvisionnement` d'une société à étapes garde sa propre garde (tout
+    le manque couvert). Avec ``exiger_couverture``, rien n'est tenté tant que
     ``compute_besoin_materiel`` montre un manque. Ne lève jamais : renvoie
     ``(avancé, raison)`` — raison None quand rien n'est à dire."""
     from apps.stock.services import compute_besoin_materiel
@@ -6187,7 +6187,10 @@ def avancer_materiel_commande_si_couvert(installation, user=None, *,
     activity.log_note(
         installation, user,
         note or ("Chantier passé à « Matériel commandé » (bons de commande "
-                 "fournisseur envoyés : le besoin matériel est couvert)."))
+                 "fournisseur envoyés : le besoin matériel est couvert)."
+                 if exiger_couverture else
+                 "Chantier passé à « Matériel commandé » (un bon de commande "
+                 "fournisseur de ce chantier est envoyé)."))
     return True, None
 
 
