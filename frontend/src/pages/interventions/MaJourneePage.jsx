@@ -803,6 +803,7 @@ export default function MaJourneePage() {
           la donnée plutôt que de la faire passer pour fraîche. */}
       <DonneesHorsLigneBanner cachedAt={cachedAt} />
 
+      {courant && <JourneesFinies finis={finis} />}
       {courant && <ChantierEnCours stop={courant} onToit={versLeToit} onLigne={ouvrirLigne} />}
       {/* Revue chantier 26/10/2026 — suivi de position de l'intervention EN
           COURS (en route / sur site) : démarre seul ; fondateur 27/10/2026 —
@@ -813,7 +814,6 @@ export default function MaJourneePage() {
       {!loading && (
         <Ensuite demain={demain} aCote={sessionGps && (
           <div className="ch-journee__gps">
-      {courant && <JourneesFinies finis={finis} />}
             <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps} compact
               journeeFinie={suiviTermine(sessionGps)} />
           </div>)} />)}
