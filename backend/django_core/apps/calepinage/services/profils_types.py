@@ -438,7 +438,7 @@ def profil_depuis_import(company, apercu, *, cle, libelle, famille, origine):
     """
     from django.core.exceptions import ValidationError
     from django.db import transaction
-    from django.utils import timezone
+    from core.dates import aujourd_hui_local
 
     from ..models import ProfilTypeConsommation
 
@@ -506,7 +506,7 @@ def profil_depuis_import(company, apercu, *, cle, libelle, famille, origine):
 
     points_lus = (apercu or {}).get('points_lus') or len(valeurs)
     pas_minutes = (apercu or {}).get('pas_minutes') or 60
-    date_import = timezone.now().strftime('%Y-%m-%d')
+    date_import = aujourd_hui_local().isoformat()
     provenance = (
         f'Import CSV « {origine} » — {points_lus} points, pas '
         f'{pas_minutes} min, importé le {date_import}.'

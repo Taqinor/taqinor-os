@@ -386,9 +386,9 @@ def _verification_perimee(verifie_le, max_jours, aujourdhui=None):
     jamais vérifié) — jamais ``False`` : « non vérifié » n'est pas « à jour »."""
     if verifie_le is None or not max_jours:
         return None
-    import datetime
+    from core.dates import aujourd_hui_local
 
-    aujourdhui = aujourdhui or datetime.date.today()
+    aujourdhui = aujourdhui or aujourd_hui_local()
     return (aujourdhui - verifie_le).days > max_jours
 
 

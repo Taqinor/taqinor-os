@@ -336,12 +336,11 @@ def pied_html(provenance, *, mentions=(), etat=None, reference=None):
 def reference_du_dossier(calepinage, *, produit_le=None, document=None):
     """La première ligne du pied : devis lié (sinon titre saisi), date et
     instant où la pose (``document``, sinon la courante) a été enregistrée."""
-    from django.utils import timezone
+    from core.dates import date_locale, maintenant_local
 
     from ..rapport import _reference_du_pied
 
-    produit_le = produit_le or timezone.localtime(
-        timezone.now()).strftime('%d/%m/%Y')
+    produit_le = produit_le or date_locale(maintenant_local())
     return _reference_du_pied(calepinage, {'produit_le': produit_le},
                               document=document)
 
@@ -584,21 +583,21 @@ def identite_du_calepinage(calepinage, *, titre_document='', moment=None):
     Le client est lu par les sélecteurs du CRM (``client_label``, sinon le
     lead d'origine), bornés à la société du calepinage — jamais un import de
     ``apps.crm.models``. ``moment`` est fourni par l'appelant pour un rendu
-    reproductible ; à défaut, c'est l'heure LOCALE du serveur (aware), jamais
-    un constructeur naïf.
+    reproductible ; à défaut, c'est l'instant courant. La date imprimée est
+    celle du Maroc (``core.dates``).
     """
+    from core.dates import date_locale, maintenant_local
+
     client = client_du_calepinage(calepinage)
     if moment is None:
-        from django.utils import timezone
-
-        moment = timezone.localtime(timezone.now())
+        moment = maintenant_local()
     return {
         'titre_document': _texte(titre_document),
         # ACAL300 — « Calepinage #N » à défaut de titre saisi : jamais vide,
         # jamais le nom d'une personne.
         'projet': _texte(str(calepinage)),
         'client': client,
-        'produit_le': moment.strftime('%d/%m/%Y'),
+        'produit_le': date_locale(moment),
     }
 
 
@@ -635,13 +634,11 @@ ETAT_COURANT = {'verrouille': False, 'verrouille_le': '', 'archive': False,
 
 
 def _date_lisible(moment):
-    """``jj/mm/aaaa`` à l'heure LOCALE d'un instant aware, ou ``''``."""
-    if moment is None:
-        return ''
-    try:
-        from django.utils import timezone
+    """``jj/mm/aaaa`` à l'heure du Maroc d'un instant, ou ``''``."""
+    from core.dates import date_locale
 
-        return timezone.localtime(moment).strftime('%d/%m/%Y')
+    try:
+        return date_locale(moment)
     except (ValueError, TypeError, AttributeError):
         return ''
 

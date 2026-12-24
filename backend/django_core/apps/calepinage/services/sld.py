@@ -983,7 +983,7 @@ def cartouche_du_calepinage(calepinage):
     D107-14 — ``indice`` dit la version dessinée (l'instant où la pose a été
     enregistrée) ; absent quand cet instant n'est pas connu.
     """
-    from django.utils import timezone
+    from core.dates import date_locale, maintenant_local
 
     from .equipements import (
         MENTION_EN_RECALCUL, conception_en_recalcul, reference_du_devis_lie,
@@ -1000,7 +1000,7 @@ def cartouche_du_calepinage(calepinage):
         **({'indice': indice} if indice else {}),
         'client': _nom_du_client_ou_du_lead(calepinage),
         'reference': reference,
-        'date': timezone.localtime(timezone.now()).strftime('%d/%m/%Y'),
+        'date': date_locale(maintenant_local()),
     }
 
 

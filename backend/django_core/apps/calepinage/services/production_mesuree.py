@@ -16,6 +16,8 @@ import math
 
 from django.db import transaction
 
+from core.dates import aujourd_hui_local
+
 from . import valeurs
 
 __all__ = ['MesureRefusee', 'enregistrer_mesures', 'etat_production_mesuree']
@@ -37,7 +39,7 @@ MOTIF_SANS_SIMULATION = ("Simulation absente ou périmée : le P50 mensuel n'est
 
 def _annee_maximale():
     """La dernière année admise : l'année courante + 1."""
-    return datetime.date.today().year + 1
+    return aujourd_hui_local().year + 1
 
 
 class MesureRefusee(ValueError):

@@ -17,7 +17,7 @@ import logging
 import re
 from html import escape
 
-from core.dates import TZ_METIER
+from core.dates import date_heure_locale
 
 from . import nombre_tel_que_servi
 from ..documents.libelles_document import libelle
@@ -59,7 +59,7 @@ def _instant_lisible(brut):
         return str(brut)
     if instant.tzinfo is None:
         instant = instant.replace(tzinfo=_dt.timezone.utc)
-    return instant.astimezone(TZ_METIER).strftime('%d/%m/%Y %H:%M')
+    return date_heure_locale(instant)
 
 
 # Réserves techniques des volumes -> phrase client (repère, français, anglais).

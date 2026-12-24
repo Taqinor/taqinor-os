@@ -606,7 +606,8 @@ def _instant_du_maroc(texte):
     """Un instant ISO (souvent en UTC, « …Z ») écrit à l'heure du Maroc :
     « 21/12/2026 à 14 h 05 ». Illisible : le texte tel quel, jamais inventé."""
     from datetime import datetime, timezone
-    from zoneinfo import ZoneInfo
+
+    from core.dates import formater_local
 
     brut = str(texte or '').strip()
     try:
@@ -615,8 +616,7 @@ def _instant_du_maroc(texte):
         return brut
     if instant.tzinfo is None:
         instant = instant.replace(tzinfo=timezone.utc)
-    local = instant.astimezone(ZoneInfo('Africa/Casablanca'))
-    return local.strftime('%d/%m/%Y à %H h %M')
+    return formater_local(instant, '%d/%m/%Y à %H h %M')
 
 
 def _pied_de_page(provenance, *, version=''):

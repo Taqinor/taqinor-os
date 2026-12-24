@@ -446,15 +446,13 @@ def _date_d_envoi(iso):
     """``envoye_le`` servi (ISO) → jj/mm/aaaa à l'heure métier ; ``''`` illisible."""
     import datetime as _dt
 
-    from core.dates import TZ_METIER
+    from core.dates import date_locale
 
     try:
         instant = _dt.datetime.fromisoformat(str(iso).replace('Z', '+00:00'))
     except ValueError:
         return ''
-    if instant.tzinfo is not None:
-        instant = instant.astimezone(TZ_METIER)
-    return instant.strftime('%d/%m/%Y')
+    return date_locale(instant)
 
 
 def _bloc_devis_envoye(resultat, total, langue='fr'):

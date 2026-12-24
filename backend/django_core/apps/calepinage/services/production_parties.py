@@ -13,7 +13,7 @@ de valeur (``None``) et la mention le dit — aucune dégradation supposée.
 """
 from __future__ import annotations
 
-import datetime
+from core.dates import aujourd_hui_local
 
 from .etapes.vieillissement import tableau_pluriannuel
 
@@ -55,7 +55,7 @@ def _partie(lignes, ages, contexte):
 
 def parties_de_la_production(document, par_pan, contexte, maintenant=None):
     """``{existant, ajoute, total, mention}`` ou ``None`` sans pan existant."""
-    annee = (maintenant or datetime.datetime.now(datetime.timezone.utc)).year
+    annee = aujourd_hui_local(maintenant).year
     existants = {}
     for zone in (document or {}).get('zones') or []:
         if isinstance(zone, dict) and zone.get('existant'):

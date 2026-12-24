@@ -485,13 +485,9 @@ def _image_porte_son_echelle(moment):
 
 
 def _date_de_depot(moment):
-    if moment is None:
-        return 'date non enregistrée'
-    from django.utils import timezone
+    from core.dates import date_locale
 
-    if timezone.is_aware(moment):
-        moment = timezone.localtime(moment)
-    return moment.strftime('%d/%m/%Y')
+    return date_locale(moment, 'date non enregistrée')
 
 
 def html_carte_de_chaleur(calepinage):

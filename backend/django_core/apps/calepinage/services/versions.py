@@ -121,19 +121,23 @@ def instant_de_la_pose(calepinage, document=None):
 def mention_de_version(calepinage, document=None, *, langue='fr',
                        code='version_enregistree'):
     """« Version enregistrée le 01/12/2026 à 10:05 », ``''`` sans instant."""
+    from core.dates import date_locale, heure_locale
+
     from .documents.libelles_document import libelle
 
     instant = instant_de_la_pose(calepinage, document)
     if instant is None:
         return ''
     return libelle(code, langue).format(
-        date=instant.strftime('%d/%m/%Y'), heure=instant.strftime('%H:%M'))
+        date=date_locale(instant), heure=heure_locale(instant))
 
 
 def suffixe_de_version(calepinage, document=None):
     """« -2026-12-01-10h05m00s » pour un nom de fichier, ``''`` sans instant."""
-    instant = instant_de_la_pose(calepinage, document)
-    return instant.strftime('-%Y-%m-%d-%Hh%Mm%Ss') if instant else ''
+    from core.dates import formater_local
+
+    return formater_local(instant_de_la_pose(calepinage, document),
+                          '-%Y-%m-%d-%Hh%Mm%Ss')
 
 
 #: CALX366 — marqueur « prendre le résultat du calepinage » (le défaut) : un

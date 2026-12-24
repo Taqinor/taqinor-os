@@ -23,7 +23,6 @@ et en nommant le changement de modèle voulu :
 """
 from __future__ import annotations
 
-import datetime
 import json
 import pathlib
 import urllib.parse
@@ -33,6 +32,7 @@ import httpx
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.parametres.villes_maroc import coordonnees_ville
+from core.dates import aujourd_hui_local
 
 DOSSIER = (pathlib.Path(__file__).resolve().parents[2] / 'tests'
            / 'fixtures_pvgis')
@@ -91,7 +91,7 @@ class Command(BaseCommand):
         parser.add_argument('--annee', type=int, default=2020)
 
     def handle(self, *args, **options):
-        aujourd_hui = datetime.date.today().isoformat()
+        aujourd_hui = aujourd_hui_local().isoformat()
         for site in options['sites']:
             coordonnees = coordonnees_ville(site)
             if coordonnees is None:

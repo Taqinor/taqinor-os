@@ -404,11 +404,9 @@ def _date_du_pied(moment=None):
     L'empreinte de la conception et la version du moteur sont INTERNES (base,
     écrans d'administration) : aucun plan remis ne les imprime.
     """
-    if moment is None:
-        from django.utils import timezone
+    from core.dates import date_locale, maintenant_local
 
-        moment = timezone.localtime(timezone.now())
-    return 'Émis le %s' % moment.strftime('%d/%m/%Y')
+    return 'Émis le %s' % date_locale(moment or maintenant_local())
 
 
 #: ACAL601 — la légende d'un module dont l'orientation n'est pas enregistrée.
