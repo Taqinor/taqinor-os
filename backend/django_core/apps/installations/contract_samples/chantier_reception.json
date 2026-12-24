@@ -1,0 +1,47 @@
+{
+  "endpoint": "GET /api/django/installations/chantiers/<int:pk>/reception/",
+  "forme_serveur": "partielle",
+  "pourquoi": "Réception avec le client (Reception.dc.html : en-tête « Réception — Villa Chraibi, Rabat · 14 panneaux · 8,1 kWc · mercredi 23 déc. · Équipe Youssef », réserves avec photo et note dictée, zone de signature). LOT 3 (23/12/2026, lane srv-fiche), contrat écrit AVANT le code ; l'écran `ReceptionChantier.jsx` (lot reception) lit cet exemple. Lecture seule, greffée sur `InstallationViewSet` (société + portée du `get_queryset`, octroi `LectureDuModule` : qui lit la fiche lit cette route ; le lecteur restreint à l'état reçoit le même 403 que sur `fil/` ; autre société ou hors portée : 404). Jamais servie par une route publique. ACHT1507 — `date_pose` = LA date de pose du chantier (`date_de_pose.py`, règle unique), `date_pose_fin` = la fin de pose (`fin_de_pose`), `equipe_nom` = l'équipe de pose (`entete_chantier.equipe_du_chantier`, à défaut le technicien de la pose par son nom) ; chacune `null` sans source. ACHT1508 — `signature` = `null` tant que la réception n'est pas signée ; après signature {image, signataire_nom, signe_le, mode} : `image` est le tracé (data-URL PNG) du procès-verbal de réception signé (acte `pv_reception` du dossier contractuel), `null` pour une signature sur papier ; à défaut d'acte signé, la signature posée sur le chantier par `signer-client` ; `mode` ∈ sur_place, papier, distance. ACHT1509 — `reserves` = toutes les réserves du chantier (celles posées sur le chantier et celles de ses interventions), mêmes clés que le bloc `reserves` de `recette_ci.json` plus `photo` ({id, url, nom} ou `null`) et `memo` ({id, url, transcription} ou `null`) : `url` est celle que sert `records` (même origine, lisible par qui lit la fiche), `memo.url` est `null` si l'audio n'existe plus, `transcription` est `null` tant qu'aucun texte n'existe. Aucun montant, aucun prix. Nombre de requêtes constant quel que soit le nombre de réserves. ÉCRITURE : cette route n'écrit rien ; joindre une photo ou un mémo à une réserve posée sur le chantier n'a pas encore de route (les réserves d'intervention les reçoivent par la saisie terrain).",
+  "exemple": {
+    "installation": 75,
+    "date_pose": "2026-12-23",
+    "date_pose_fin": "2026-12-23",
+    "equipe_nom": "Équipe Youssef",
+    "signature": {
+      "image": "data:image/png;base64,iVBORw0KGgo=",
+      "signataire_nom": "Omar Chraibi",
+      "signe_le": "2026-12-23T12:05:00+01:00",
+      "mode": "sur_place"
+    },
+    "reserves": [
+      {
+        "id": 14,
+        "description": "Goulotte du garage à refixer",
+        "origine": "reception",
+        "bloquante": false,
+        "date_echeance": "2026-12-25",
+        "responsable": "Équipe Karim",
+        "statut": "ouverte",
+        "levee_le": null,
+        "photo": {
+          "id": 51,
+          "url": "/api/django/records/attachments/51/download/",
+          "nom": "goulotte.jpg"
+        },
+        "memo": {
+          "id": 7,
+          "url": "/api/django/records/attachments/52/download/",
+          "transcription": "La goulotte du garage se décolle sur un mètre."
+        }
+      }
+    ]
+  },
+  "exemple_avant_signature": {
+    "installation": 75,
+    "date_pose": "2026-12-23",
+    "date_pose_fin": null,
+    "equipe_nom": null,
+    "signature": null,
+    "reserves": []
+  }
+}

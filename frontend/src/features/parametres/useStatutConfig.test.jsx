@@ -127,8 +127,8 @@ describe('useStatutConfig (APAR54)', () => {
       ] },
     })
     // Les pastilles par statut lisent la synthèse servie et n'existent que dans la
-    // vue Liste (« Par étape », défaut en plein cadre, a ses colonnes) : Liste forcée.
-    localStorage.setItem('taqinor.chantiers.view', 'liste')
+    // vue Tableau (« Par étape », défaut en plein cadre, a ses colonnes) : Tableau forcé.
+    localStorage.setItem('taqinor.chantiers.view', 'tableau')
     mocks.getChantiersSynthese.mockResolvedValue(reponseContrat('installations', 'chantiers_synthese'))
     renderPage(<InstallationsPage />)
     await waitFor(() => expect(screen.getByTitle('Filtrer : Clôturé')).toBeTruthy())

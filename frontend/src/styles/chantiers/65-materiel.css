@@ -81,14 +81,20 @@
   box-shadow: 0 18px 40px color-mix(in srgb, var(--ch-navy) 28%, transparent);
 }
 .chantiers-v2 .mat-sept > span { font-size: 13px; font-weight: 500; color: var(--ch-navy-detail); }
-.chantiers-v2 .mat-sept__total { margin: 4px 0 0; display: flex; align-items: baseline; gap: 10px; color: var(--ch-navy-detail); }
+/* ACHT1403 écart 3 (lot 3) : si la phrase passe quand même à la ligne (écran
+   étroit), sa DERNIÈRE ligne reste sur la ligne de base du chiffre : le bloc
+   ne grandit pas. */
+.chantiers-v2 .mat-sept__total { margin: 4px 0 0; display: flex; align-items: baseline; align-items: last baseline; gap: 10px; color: var(--ch-navy-detail); }
 .chantiers-v2 .mat-sept__total > strong { font: 700 58px/1 var(--ch-police-titre); letter-spacing: -0.025em; color: var(--ch-navy-texte); }
 .chantiers-v2 .mat-sept__total b { font-weight: 600; color: var(--ch-navy-texte); }
 .chantiers-v2 .mat-sept__total b.mat-sept__manque,
 .chantiers-v2 .mat-sept__jour--manque span { color: color-mix(in srgb, var(--ch-or) 62%, var(--ch-navy-texte)); }
 .chantiers-v2 .mat-sept ul { margin: auto 0 0; padding: 0; list-style: none; display: flex; gap: 8px; font-size: 12px; }
 .chantiers-v2 .mat-sept__jour {
-  flex: 1;
+  /* ACHT1403 écart 3 (lot 3) : une pastille garde la largeur de la maquette
+     (un cinquième de la rangée) même quand deux jours seulement sont servis ;
+     au-delà de cinq jours elles se resserrent. */
+  flex: 0 1 calc((100% - 32px) / 5);
   min-width: 0;
   height: 42px;
   box-sizing: border-box;
@@ -142,6 +148,8 @@
 .chantiers-v2 .mat-tuile b { font-size: 12px; font-weight: 700; color: var(--ch-or-texte); white-space: nowrap; }
 .chantiers-v2 .mat-tuile--liv { background: color-mix(in srgb, var(--ch-or) 12%, var(--ch-surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ch-or) 40%, var(--ch-surface)); }
 .chantiers-v2 .mat-tuile--liv span { color: var(--ch-or-texte); }
+/* ACHT1403 (lot 3) : le jour de livraison a la teinte de sa pastille « En route » (maquette). */
+.chantiers-v2 .mat-tuile--liv strong { color: color-mix(in srgb, var(--ch-or-texte) 70%, var(--ch-texte-1)); }
 .chantiers-v2 .mat-tuile--libre { background: transparent; border: 1px dashed var(--ch-filet-fort); }
 .chantiers-v2 .mat-tuile--pose { background: var(--ch-navy); color: var(--ch-navy-texte); }
 .chantiers-v2 .mat-tuile--pose span,
@@ -216,19 +224,25 @@
 .chantiers-v2 .mat-pied { margin: auto 0 0; padding-top: 12px; border-top: 1px solid var(--ch-filet); display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ch-texte-3); }
 
 /* Colonne droite */
-.chantiers-v2 .mat-colonne { flex: 0 0 400px; display: flex; flex-direction: column; gap: 16px; }
-.chantiers-v2 .mat-commande { flex: 1; display: flex; flex-direction: column; }
+/* ACHT1403 écart 1 (lot 3) : la colonne garde SA hauteur ; elle ne s'étire plus
+   à celle de la liste, le bouton or suit donc les articles au lieu de tomber
+   au bas d'un grand blanc. */
+.chantiers-v2 .mat-colonne { flex: 0 0 400px; align-self: flex-start; display: flex; flex-direction: column; gap: 16px; }
+.chantiers-v2 .mat-commande { flex: none; display: flex; flex-direction: column; }
 .chantiers-v2 .mat-commande .mat-sous { margin-top: 4px; }
 .chantiers-v2 .mat-commande ul { margin: 12px 0 0; padding: 0; list-style: none; }
 .chantiers-v2 .mat-commande li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .mat-commande li > div { flex: 1; min-width: 0; }
 .chantiers-v2 .mat-commande li strong,
 .chantiers-v2 .mat-commande li > div span { display: block; }
-.chantiers-v2 .mat-commande li > div span { margin-top: 2px; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .mat-commande li > div > span { margin-top: 2px; font-size: 13px; color: var(--ch-texte-2); }
+/* ACHT1403 (lot 3) : « × 20 m » dans la police des chiffres, sur la ligne du nom (maquette). */
+.chantiers-v2 .mat-commande li strong .mat-fois { display: inline; font-family: var(--ch-police-titre); }
 .chantiers-v2 .mat-icone { flex: none; width: 40px; height: 40px; border-radius: var(--ch-rayon-bouton); background: var(--ch-fond); display: flex; align-items: center; justify-content: center; color: var(--ch-texte-2); }
 .chantiers-v2 .mat-stock { flex: none; font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--ch-refus) 78%, var(--ch-texte-1)); }
 .chantiers-v2 .mat-bouton-or {
-  margin-top: auto;
+  flex: none;
+  margin-top: 16px;
   height: 52px;
   display: flex;
   align-items: center;
@@ -251,6 +265,8 @@
 .chantiers-v2 .mat-equipe > div { flex: 1; min-width: 0; }
 .chantiers-v2 .mat-equipe strong { display: block; font-weight: 600; }
 .chantiers-v2 .mat-equipe > div > span { display: block; margin-top: 2px; font-size: 13px; color: var(--ch-texte-2); }
+/* ACHT1403 écart 2 (lot 3) : une sortie sans liste préparée se lit comme un reste à faire. */
+.chantiers-v2 .mat-equipe > div > .mat-equipe__a-preparer { color: var(--ch-or-texte); font-weight: 600; }
 .chantiers-v2 .mat-equipe b { color: var(--ch-texte-1); font-family: var(--ch-police-titre); }
 .chantiers-v2 .mat-initiale { flex: none; width: 34px; height: 34px; border-radius: 17px; background: var(--ch-navy); color: var(--ch-or); display: flex; align-items: center; justify-content: center; font: 700 13px var(--ch-police-titre); }
 .mat-bilan { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
@@ -261,6 +277,25 @@
   .chantiers-v2 .mat-bouton-or:hover { filter: brightness(1.04); }
 }
 
+/* ACHT1403 écart 1 (lot 3) — en plein cadre au bureau l'écran tient dans la
+   fenêtre, comme la maquette (en-tête 56 + écart 16 + marges 32 = 104 px, même
+   calcul que « Tous les chantiers » et le Planning) : la liste des chantiers
+   et celle des articles défilent CHACUNE dans sa carte ; le bouton or et « À
+   charger demain matin » restent visibles sans défiler. Fenêtre trop basse ou
+   trop étroite : la page défile comme avant, rien n'est rogné. */
+@media (min-width: 1366px) and (min-height: 760px) {
+  .ch-coque[data-cadre='plein'] .mat { height: calc(100vh - 104px); min-height: 0; }
+  .ch-coque[data-cadre='plein'] .mat-rangee { flex: none; }
+  .ch-coque[data-cadre='plein'] .mat-rangee--bas { flex: 1 1 0; min-height: 0; }
+  .ch-coque[data-cadre='plein'] .mat-liste { min-height: 0; }
+  .ch-coque[data-cadre='plein'] .mat-liste > ul { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  .ch-coque[data-cadre='plein'] .mat-colonne { align-self: stretch; min-height: 0; }
+  .ch-coque[data-cadre='plein'] .mat-commande { flex: 1 1 0; min-height: 0; }
+  .ch-coque[data-cadre='plein'] .mat-commande ul { flex: 0 1 auto; min-height: 0; margin-bottom: 16px; overflow-y: auto; }
+  .ch-coque[data-cadre='plein'] .mat-bouton-or { margin-top: auto; }
+  .ch-coque[data-cadre='plein'] .mat-charger { flex: 0 1 auto; min-height: 0; max-height: 50%; overflow-y: auto; }
+}
+
 /* Place réelle de l'écran (menu de l'application ouvert ou non) : quand la
    ligne d'un chantier n'a plus la place, jauge, état et geste passent sous le
    nom ; la colonne de droite reste visible. Plus étroit encore, tout s'empile. */
@@ -268,8 +303,6 @@
   .chantiers-v2 .mat-sept { flex-basis: 440px; padding: 20px 22px; }
   .chantiers-v2 .mat-compte { padding: 18px; }
   .chantiers-v2 .mat-colonne { flex-basis: 340px; }
-  .chantiers-v2 .mat-commande { flex: none; }
-  .chantiers-v2 .mat-bouton-or { margin-top: 16px; }
   /* Une ligne par chantier reste sur UN étage (~78 px, maquette) : colonnes
      resserrées, textes coupés proprement par une ellipse (titre complet au survol). */
   .chantiers-v2 .mat-ligne { gap: 12px; padding: 9px 0; }
@@ -281,6 +314,8 @@
   .chantiers-v2 .mat-jauge > div:first-child { white-space: nowrap; overflow: hidden; }
   .chantiers-v2 .mat-pastille { width: 104px; }
   .chantiers-v2 .mat-geste { width: 156px; padding: 0 8px; font-size: 13px; }
+  /* ACHT1403 (lot 3) : « Imprimer la liste de chargement » garde toute la largeur de sa carte. */
+  .chantiers-v2 .mat-geste--large { width: 100%; }
 }
 @container mat (max-width: 899px) {
   .chantiers-v2 .mat-rangee { flex-wrap: wrap; }
