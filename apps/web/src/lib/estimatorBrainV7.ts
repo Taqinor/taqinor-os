@@ -371,15 +371,18 @@ function layoutCandidates(locked: LayoutAxis | undefined): LayoutAxis[] {
   return locked ? [locked] : ['portrait', 'landscape'];
 }
 
-/** Lot 69 — L / T : la pose par ailes, essayée sur la SEULE configuration gagnante (le pavage coûte cher).
+/** Lot 69 — L / T : la pose par ailes, essayée à chaque inclinaison du balayage, sur la seule orientation et la seule
+ *  marge gagnantes (le pavage coûte cher). La meilleure inclinaison sans ailes n'est pas toujours la meilleure avec.
  *  L'ancien mélange rangée par rangée n'entre jamais dans l'automatique (rangées trop serrées). */
-function avecAiles(ctx: SolveCtx, base: LiveConfigEval): LiveConfigEval {
+function avecAiles(ctx: SolveCtx, base: LiveConfigEval, tiltVerrouille: number | undefined): LiveConfigEval {
   if (base.orientation === 'eastwest' || ctx.chassis || !contourRentrant(ctx.ring)) return base;
   let mieux = base;
-  for (const { family, azimuthDeg } of familyAzes(base.orientation, ctx.roofAz)) {
-    const e = evalOne(ctx, base.orientation, family, azimuthDeg, base.tiltDeg, 'mixed', base.margin);
-    // jamais moins AU RÉSULTAT que sans les ailes : ni un panneau ni un kWh de moins.
-    if (e.parAiles && e.placedCount >= base.placedCount && e.annualKwh >= base.annualKwh && betterLive(e, mieux)) mieux = e;
+  for (const tiltDeg of tiltCandidates(ctx, tiltVerrouille, base.orientation)) {
+    for (const { family, azimuthDeg } of familyAzes(base.orientation, ctx.roofAz)) {
+      const e = evalOne(ctx, base.orientation, family, azimuthDeg, tiltDeg, 'mixed', base.margin);
+      // jamais moins AU RÉSULTAT que sans les ailes : ni un panneau ni un kWh de moins.
+      if (e.parAiles && e.placedCount >= base.placedCount && e.annualKwh >= base.annualKwh && betterLive(e, mieux)) mieux = e;
+    }
   }
   return mieux;
 }
@@ -407,7 +410,7 @@ function solveConstrained(ctx: SolveCtx, locks: AxisLocks, turned: boolean): Liv
 /** `solveConstrained`, puis la pose par ailes quand la pose est libre. */
 function resoudre(ctx: SolveCtx, locks: AxisLocks, turned: boolean): LiveConfigEval {
   const base = solveConstrained(ctx, locks, turned);
-  return locks.layout ? base : avecAiles(ctx, base);
+  return locks.layout ? base : avecAiles(ctx, base, locks.tiltDeg);
 }
 
 export interface LiveSolveOptions {

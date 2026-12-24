@@ -455,6 +455,19 @@ describe('pose par ailes d’un L ou d’un T', () => {
     }
   });
 
+  it('lot 69 (O1) — les ailes sont essayées à chaque inclinaison : le T2 en pose 37, aucune des 60 formes ne pose moins', () => {
+    // relevé à la main sur la version précédente (ailes essayées à la seule inclinaison gagnante sans ailes), facture 100 000
+    const avant = [
+      33, 35, 24, 41, 51, 44, 30, 36, 35, 46, 34, 52, 49, 72, 32,
+      51, 34, 42, 64, 58, 28, 59, 44, 60, 39, 50, 42, 29, 25, 33,
+      78, 80, 33, 59, 45, 35, 51, 40, 43, 43, 24, 66, 46, 47, 36,
+      32, 45, 51, 41, 18, 25, 25, 59, 52, 60, 42, 26, 53, 35, 45,
+    ];
+    const poses = formes().map((f) => solveLive(geo(f.pts), LAT, 100000, [], {}).winner.placedCount);
+    expect(poses[32], 'T2 : verrouiller 0° en posait déjà 37').toBe(37);
+    expect(poses.flatMap((n, i) => (n < avant[i] ? [`${formes()[i].nom} : ${n} < ${avant[i]}`] : []))).toEqual([]);
+  }, 240000);
+
   it('un rectangle reste exactement comme avant : ni candidat de plus, ni panneau déplacé', () => {
     const rect = geo([[0, 0], [14, 0], [14, 12], [0, 12]]);
     expect(contourRentrant(rect)).toBe(false);
