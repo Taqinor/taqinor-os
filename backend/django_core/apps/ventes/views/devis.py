@@ -680,11 +680,13 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
             lead_obj = None
         # COP2-V3 — composition IMPOSÉE : même résolution et mêmes contrôles
         # que ``POST devis/auto/`` (règle U3), rien n'est écrit.
+        from ..conception.ville_sans_lead import nommer_le_champ_de_l_ecran, phase_tapee
         from ..domain.composition_imposee import (
             imposition_du_corps, preparer_imposition)
         # ``nb_panneaux`` seul reste l'entrée NON imposée historique du dry-run.
         imposes = imposition_du_corps(corps, nb_panneaux_seul_impose=False)
-        impose = {}
+        phase_ecran = phase_tapee(lead_obj, corps)  # R11-20
+        impose = {'phase': phase_ecran} if phase_ecran else {}
         alertes_imposees = []
         try:
             if imposes:
@@ -701,7 +703,7 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
                 nb_panneaux = Decimal(imposition.nb_panneaux)
                 panel_watt = Decimal(str(imposition.panel_watt))
                 impose = {
-                    'scenario': imposition.scenario, 'phase': phase,
+                    'scenario': imposition.scenario, 'phase': phase or phase_ecran,
                     'modeles': [{'produit_id': imposition.panneau_id,
                                  'watt': imposition.panel_watt,
                                  'count': imposition.nb_panneaux}],
@@ -739,6 +741,7 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
             resultat['avertissements'].append(alerte['message'])
         if auto.motif and corps.get('panel_watt') is None and not impose:
             resultat['avertissements'].append(auto.motif)
+        resultat['avertissements'] = nommer_le_champ_de_l_ecran(lead_obj, resultat['avertissements'])
         return Response(dict(resultat, panneau_par_defaut=auto.resume()), status=status.HTTP_200_OK)
 
     @extend_schema(request=D.AutoDevisRequest,

@@ -492,6 +492,8 @@ CompositionRequest = {
             'taux_tva': {'type': 'number', 'minimum': 0, 'maximum': 100},
             'mppt_paires': {'type': 'integer', 'minimum': 1, 'maximum': 1000},
             'hors_reseau': {'type': 'boolean'},
+            # R11-20 — sans lead, les phases saisies à l'écran.
+            'phase': {'type': 'string', 'enum': ['monophase', 'triphase']},
             'lead': {'type': 'integer', 'nullable': True, 'minimum': 1,
                      'maximum': 2147483647},
             # COP2-V3 — la composition IMPOSÉE, mêmes champs et mêmes bornes

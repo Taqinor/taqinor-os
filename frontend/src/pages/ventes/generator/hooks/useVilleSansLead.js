@@ -1,9 +1,18 @@
-// R11-20 — la ville saisie sur un devis sans lead, liée au client pour lequel
-// elle a été choisie (changer de client ne garde pas la ville du précédent).
+// R11-20 — devis SANS lead : ce que seul le générateur peut dire (la ville et les
+// phases du compteur). Une saisie ne vaut que pour le client où elle a été faite ;
+// à la réouverture, le devis rend ce qu'il a enregistré (`enregistrees`).
 import { useState } from 'react'
 
-export function useVilleSansLead(clientId) {
-  const [saisie, setSaisie] = useState({ client: '', ville: '' })
+export function useSaisiesSansLead(clientId, enregistrees) {
   const client = String(clientId || '')
-  return [saisie.client === client ? saisie.ville : '', (ville) => setSaisie({ client, ville })]
+  const [saisie, setSaisie] = useState({ client: '' })
+  const propre = saisie.client === client ? saisie : {}
+  const reprise = enregistrees?.client === client ? enregistrees : {}
+  const poser = (cle) => (valeur) => setSaisie({ ...propre, client, [cle]: valeur })
+  return {
+    ville: propre.ville ?? reprise.ville ?? '',
+    phase: propre.phase ?? reprise.phase ?? '',
+    setVille: poser('ville'),
+    setPhase: poser('phase'),
+  }
 }

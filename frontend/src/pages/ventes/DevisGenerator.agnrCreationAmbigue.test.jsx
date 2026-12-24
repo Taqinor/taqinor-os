@@ -7,7 +7,7 @@
 // Harnais du golden (seules les quatre API sont mockées, jamais l'écran).
 import { describe, it, expect, vi } from 'vitest'
 import { cycleEcran } from '../../test/cycleEcran'
-import { act, fireEvent, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 
 import { DATE_FIGEE, LEAD, monter, attendreStable, autoRemplirAvecPanneaux } from './DevisGeneratorGoldenHarnais'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
@@ -86,5 +86,27 @@ describe('AGNR40 — création à issue inconnue', () => {
     await attendreStable(vue.container, act, { stables: 5 })
     expect(vue.container.textContent).not.toMatch(/déjà en cours de traitement/)
     expect(vue.container.textContent).not.toMatch(MESSAGE)
+  }, 60000)
+})
+
+describe('R11-20 — devis sans lead : les saisies propres au générateur', () => {
+  it('« Phases du compteur » part avec la composition et avec le devis créé', async () => {
+    const vue = await monter('/ventes/devis/nouveau?client=7', {
+      avant: ({ ventesApi }) => {
+        ventesApi.composerDevis.mockResolvedValue({ data: exempleContrat('ventes', 'devis_composition', 'exemple') })
+        ventesApi.createDevisAtomic.mockResolvedValue({ data: { id: 902, reference: 'DEV-202610-0902', statut: 'brouillon' } })
+      },
+    })
+    await attendreStable(vue.container, act)
+    await act(async () => { fireEvent.keyDown(document.getElementById('gen-phases'), { key: 'Enter' }) })
+    await act(async () => { fireEvent.click(screen.getByRole('option', { name: 'Monophasé' })) })
+    await autoRemplirAvecPanneaux('8')
+    await waitFor(() => expect(vue.ventesApi.composerDevis).toHaveBeenCalled())
+    await attendreStable(vue.container, act)
+    expect(vue.ventesApi.composerDevis.mock.calls.at(-1)[0].phase).toBe('monophase')
+
+    await cliquerCreer()
+    await waitFor(() => expect(vue.ventesApi.createDevisAtomic).toHaveBeenCalledTimes(1), { timeout: 5000 })
+    expect(vue.ventesApi.createDevisAtomic.mock.calls[0][0].etude_params.phases).toBe('monophase')
   }, 60000)
 })

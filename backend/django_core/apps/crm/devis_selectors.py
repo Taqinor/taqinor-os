@@ -840,13 +840,38 @@ def site_du_client(client):
             'date': getattr(client, 'date_creation', None)}
 
 
+def ville_de_calcul_du_client(client):
+    """R11-20 — la ville de calcul d'un client, ou ``''`` : celle de sa fiche
+    quand elle situe la production, sinon son adresse quand elle nomme UNE
+    seule ville connue. Jamais devinée."""
+    from apps.parametres.pvgis_profils import ancre_de_reference, ancre_de_reference_adresse
+    from apps.parametres.villes_resolution import nom_canonique
+    ville = site_du_client(client)['ville']
+    if ville and ancre_de_reference(ville):
+        return ville
+    ancre = ancre_de_reference_adresse(getattr(client, 'adresse', '') or '')
+    return nom_canonique(ancre['cle']) if ancre else ''
+
+
+def _ville_sans_lead(devis):
+    """R11-20 — la ville d'un devis sans lead : celle tapée sur le générateur
+    (``etude_params['site']``), sinon, tant que le devis est un brouillon, celle
+    du client. Un devis parti ne change pas de ville."""
+    site = (getattr(devis, 'etude_params', None) or {}).get('site') or {}
+    saisie = str(site.get('ville') or '').strip()
+    if saisie or getattr(devis, 'statut', None) != 'brouillon':
+        return saisie
+    return ville_de_calcul_du_client(getattr(devis, 'client', None))
+
+
 def site_location_for_devis(devis):
     """DC13 — localisation du chantier à créer depuis un devis.
 
     Renvoie ``{'site_adresse', 'site_ville', 'gps_lat', 'gps_lng'}``. Quand le
     devis porte un lead, on reprend ses valeurs (comportement historique).
     Pour un devis SANS lead, ``site_adresse`` retombe sur ``client.adresse`` au
-    lieu de rester vide (le client n'a ni ville ni GPS → restent None).
+    lieu de rester vide, et la ville est celle de :func:`_ville_sans_lead`
+    (le GPS reste None).
     Point d'entrée cross-app LECTURE SEULE pour que ``installations`` n'importe
     pas ``apps.crm.models`` ; ``create_installation_from_devis`` consomme ce
     seul accesseur. Aucune donnée fabriquée.
@@ -866,7 +891,7 @@ def site_location_for_devis(devis):
     client = getattr(devis, 'client', None)
     return {
         'site_adresse': getattr(client, 'adresse', None) if client else None,
-        'site_ville': None,
+        'site_ville': _ville_sans_lead(devis) or None,
         'gps_lat': None,
         'gps_lng': None,
     }

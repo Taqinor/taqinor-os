@@ -25,7 +25,6 @@ import { consommationImposeeDeEtat } from '../../../../features/ventes/quote/eta
 import {
   chiffresConception, compositionDesLignes, corpsApercuConception, useConceptionEcran,
 } from './useConceptionEcran'
-import { useVilleSansLead } from './useVilleSansLead'
 
 export function useApercuEtude(ctx) {
   const {
@@ -33,7 +32,7 @@ export function useApercuEtude(ctx) {
     realBillMad, distributeur, baremeSociete, provenanceMois, leadDuDevis, leads,
     leadId, modeInstallation, clientsConnus, clientId, confirm, fHiver, fEte,
     sizing, dispatchSizing, produits, monthly, realBillSaisi, distributeurChoisi, consoStockee, totals,
-    showSans, showAvec, editId, editDevis, dirty = false,
+    showSans, showAvec, editId, editDevis, dirty = false, sansLead,
   } = ctx
 
   // La capacité batterie se juge sur des lignes DIFFÉRÉES (la frappe reste instantanée).
@@ -151,13 +150,12 @@ export function useApercuEtude(ctx) {
   // chaque option à l'écran (jamais un prix d'achat), envoyé avec l'aperçu.
   // Rejeu 25 — un devis piloté par un calepinage À JOUR, rouvert sans retouche : l'aperçu nomme ce calepinage (le
   // moteur lit la pose simulée, le chiffre de la fiche du lead et de la page du client) ; retouché : « Estimation ».
-  const [villeSansLead, setVilleSansLead] = useVilleSansLead(clientId)
   const calepinageDuDevis = editId ? editDevis?.calepinage : null
   const calepinagePose = calepinageDuDevis?.a_jour === true && !dirty ? calepinageDuDevis.id : null
   const corpsConception = corpsApercuConception({
     leadId, modeInstallation, fHiver, fEte, consommation: consommationImposee, calepinage: calepinagePose,
     investissement: { sans: totals?.totalSans, avec: totals?.totalAvec },
-    clientId, ville: villeSansLead,
+    clientId, ville: sansLead.ville,
   })
   // E7d — la composition des LIGNES par option montrée (compte, panneau, onduleur,
   // batterie) : la conception servie doit la porter ; sinon l'aperçu est redemandé en
@@ -338,6 +336,9 @@ export function useApercuEtude(ctx) {
     batterieInvendableServeur, apercuEcoAvec, apercuPaybackSans, apercuPaybackAvec, apercuPaybackSansJamais,
     apercuPaybackAvecJamais, signerEcoOuRoi, chartData, apercuPaybackSansAbsent, apercuPaybackAvecAbsent,
     apercuAvecAbsent,
-    champVille: { refus: refusDesigne, value: villeSansLead, onChange: setVilleSansLead },
+    champVille: {
+      refus: refusDesigne, value: sansLead.ville, onChange: sansLead.setVille,
+      phase: sansLead.phase, onPhase: modeInstallation === 'residentiel' ? sansLead.setPhase : null,
+    },
   }
 }

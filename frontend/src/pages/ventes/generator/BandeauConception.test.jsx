@@ -17,7 +17,7 @@ vi.mock('../../../api/ventesApi', () => ({
 import ventesApi from '../../../api/ventesApi'
 import BandeauConception from './BandeauConception'
 import { conceptionRangee, corpsApercuConception } from './hooks/useConceptionEcran'
-import { useVilleSansLead } from './hooks/useVilleSansLead'
+import { useSaisiesSansLead } from './hooks/useVilleSansLead'
 import ChampVilleSansLead from './ChampVilleSansLead'
 import BandeauxEdition from './BandeauxEdition'
 
@@ -253,12 +253,22 @@ describe('R11-20 — la ville d’un devis sans lead', () => {
     expect(corpsApercuConception({ modeInstallation: 'residentiel', clientId: '12', ville: 'Rabat' })).toBeNull()
   })
 
-  it('la ville saisie ne suit pas un autre client', () => {
-    const { result, rerender } = renderHook((id) => useVilleSansLead(id), { initialProps: '1' })
-    result.current[1]('Rabat')
-    rerender('1')
-    expect(result.current[0]).toBe('Rabat')
+  it('la ville et les phases saisies ne suivent pas un autre client ; un devis rouvert les rend', () => {
+    const enregistrees = { client: '1', ville: 'Agadir', phase: 'monophase' }
+    const { result, rerender } = renderHook((id) => useSaisiesSansLead(id, enregistrees), { initialProps: '1' })
+    expect([result.current.ville, result.current.phase]).toEqual(['Agadir', 'monophase'])
+    act(() => result.current.setVille('Rabat'))
+    act(() => result.current.setPhase(''))
+    expect([result.current.ville, result.current.phase]).toEqual(['Rabat', ''])
     rerender('2')
-    expect(result.current[0]).toBe('')
+    expect([result.current.ville, result.current.phase]).toEqual(['', ''])
+  })
+
+  it('devis rouvert : la ville enregistrée s’affiche sans refus ; « Phases du compteur » en résidentiel', () => {
+    const { rerender } = render(<ChampVilleSansLead refus={null} value="Agadir" onChange={() => {}} />)
+    expect(screen.getByText('Agadir')).toBeTruthy()
+    expect(screen.queryByText('Phases du compteur')).toBeNull()
+    rerender(<ChampVilleSansLead refus={null} value="" onChange={() => {}} phase="" onPhase={() => {}} />)
+    expect(screen.getByText('Phases du compteur')).toBeTruthy()
   })
 })

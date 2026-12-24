@@ -196,6 +196,7 @@ import { useLignesEcran } from './generator/hooks/useLignesEcran'
 import { useCompositionEcran } from './generator/hooks/useCompositionEcran'
 import { useLeadClientEcran } from './generator/hooks/useLeadClientEcran'
 import { useApercuEtude } from './generator/hooks/useApercuEtude'
+import { useSaisiesSansLead } from './generator/hooks/useVilleSansLead'
 import { useBrouillonEcran } from './generator/hooks/useBrouillonEcran'
 // SPL43 — aides de module déplacées (fabrique de lignes, défauts d'écran).
 import {
@@ -461,6 +462,8 @@ export default function DevisGenerator({
       ? String(searchParams.get('client'))
       : '',
   )
+  // R11-20 — ville et phases saisies quand le devis n'a pas de lead.
+  const sansLead = useSaisiesSansLead(clientId, editDevis?.saisiesSansLead)
   // QG3 — création rapide de client sans quitter le devis (chemin sans lead).
   const [clientQuickCreateOpen, setClientQuickCreateOpen] = useState(false)
   const [dateValidite, setDateValidite] = useState('')
@@ -998,7 +1001,7 @@ export default function DevisGenerator({
     lines, kwpLignes, kwpAvec, realBillMode, realBillKwh,
     realBillMad, distributeur, baremeSociete, provenanceMois, leadDuDevis, leads,
     leadId, modeInstallation, clientsConnus, clientId, confirm, editId, editDevis, fHiver, fEte,
-    sizing, dispatchSizing, produits, monthly, realBillSaisi, distributeurChoisi, consoStockee, totals, showSans, showAvec, dirty,
+    sizing, dispatchSizing, produits, monthly, realBillSaisi, distributeurChoisi, consoStockee, totals, showSans, showAvec, dirty, sansLead,
   })
 
   // ── Mode d'installation (Résidentiel / Industriel-Commercial / Agricole) ──
@@ -1506,7 +1509,7 @@ export default function DevisGenerator({
     structureProduitId, recalcDimTick, setPompageAutoFilled, setOnduleursIncomplets,
     setAutoFillLoading, setCompositionErreur, profilCi, horsReseau, kwp, selectedLead,
     etudeHoraireDonnees, etudeHoraireChargement, marcheCi, ctxProfilCi, apercuCi, resolveKwcAvec,
-    recomposerLignes, avecQuantitesFigees, apercuPompage, tvaStandard: quoteLogic.tvaStandard, sizing, lines, editId, roi, leadAttendu: editId || arriveeResolue ? null : (embedded ? leadIdProp : searchParams.get('lead')),
+    recomposerLignes, avecQuantitesFigees, apercuPompage, tvaStandard: quoteLogic.tvaStandard, sizing, lines, editId, roi, phaseSansLead: sansLead.phase, leadAttendu: editId || arriveeResolue ? null : (embedded ? leadIdProp : searchParams.get('lead')),
   })
 
   const selectedClient = clientsConnus.find(c => String(c.id) === String(clientId))
@@ -1618,7 +1621,7 @@ export default function DevisGenerator({
     setConflitVerrou, armerJeton, setRechargeEdit,
     recommendedChoice, overridesReg, produits,
     setOverridesReg, setOverridesErreur,
-    messageErreurOverrides, leadId, setLeadId, clientId,
+    messageErreurOverrides, leadId, setLeadId, clientId, sansLead,
     setClientId, dateValidite, note, echeancierSaisie,
     echeancierAEnvoyer, conditions, conditionsServies,
     monthly, distributeur, realBillMode, realBillSaisi,

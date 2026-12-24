@@ -1079,11 +1079,13 @@ def consigner_ville_calcul(devis):
 
 def ville_calcul_du_devis(devis):
     """ADEV133 — la ``ville_calcul`` que :func:`consigner_ville_calcul`
-    consigne (``None`` sans lead) ; aucune écriture."""
-    from apps.crm.selectors import lead_du_devis, ville_effective
+    consigne ; aucune écriture. Sans lead (R11-20), la ville du devis
+    (générateur ou client), ``None`` quand il n'y en a pas."""
+    from apps.crm.selectors import lead_du_devis, site_location_for_devis, ville_effective
     lead = lead_du_devis(devis)
     if lead is None:
-        return None
+        ville = site_location_for_devis(devis)['site_ville']
+        return {'ville': ville, 'reference': ville} if ville else None
     return {'ville': (getattr(lead, 'ville', '') or '').strip(),
             'reference': ville_effective(lead)}
 

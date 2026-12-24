@@ -286,7 +286,7 @@ def avertissement_aucun_onduleur_triphase():
             'triphasé (tarifé, fiche technique complète) au catalogue.')
 
 
-def avertissement_phase_supposee_triphasee():
+def avertissement_phase_supposee_triphasee(sans_lead=False):
     """RSIZ6 — raccordement NON renseigné et onduleur triphasé retenu.
 
     Sans phase déclarée, l'heuristique historique (« ≥ 10 kW ⇒ triphasé »,
@@ -294,9 +294,11 @@ def avertissement_phase_supposee_triphasee():
     commercial doit le SAVOIR avant d'envoyer, un client monophasé ne peut
     pas raccorder un onduleur triphasé.
     """
+    # R11-20 — sans lead il n'y a pas de fiche : le champ est sur le générateur.
+    ou_le_dire = ('choisissez « Phases du compteur » sur cet écran' if sans_lead
+                  else 'renseignez le raccordement sur la fiche')
     return ('Raccordement non renseigné — onduleur TRIPHASÉ retenu. Vérifiez '
-            "que le client dispose d'un abonnement triphasé et renseignez le "
-            'raccordement sur la fiche.')
+            "que le client dispose d'un abonnement triphasé et %s." % ou_le_dire)
 
 
 def _vivier_onduleurs_par_phase(candidats, phase):

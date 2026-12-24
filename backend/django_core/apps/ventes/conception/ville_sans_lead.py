@@ -4,11 +4,13 @@ Elle vient du champ « Ville » du générateur, sinon du client choisi (la vill
 sa fiche, sinon son adresse quand elle nomme UNE seule ville connue). Jamais
 devinée ; la société vient toujours de l'appelant, jamais du corps.
 """
-from apps.crm.selectors import get_company_client, site_du_client
+from apps.crm.selectors import get_company_client, ville_de_calcul_du_client
 from apps.parametres.pvgis_profils import (
-    PRODUCTIBLE_MENSUEL_VILLE, ancre_de_reference, ancre_de_reference_adresse,
+    PRODUCTIBLE_MENSUEL_VILLE,
 )
 from apps.parametres.villes_resolution import nom_canonique
+from apps.ventes.domain.composition import avertissement_phase_supposee_triphasee
+from apps.ventes.domain.resolution_catalogue import PHASES
 
 
 def villes_du_moteur():
@@ -17,13 +19,19 @@ def villes_du_moteur():
     return sorted(nom_canonique(cle) for cle in PRODUCTIBLE_MENSUEL_VILLE)
 
 
-def ville_du_client(client):
-    """La ville de calcul d'un client, ou ``''``."""
-    ville = site_du_client(client)['ville']
-    if ville and ancre_de_reference(ville):
-        return ville
-    ancre = ancre_de_reference_adresse(getattr(client, 'adresse', '') or '')
-    return nom_canonique(ancre['cle']) if ancre else ''
+def phase_tapee(lead, corps):
+    """Sans lead, les phases saisies à l'écran (``monophase``/``triphase``), sinon ``None``."""
+    phase = corps.get('phase')
+    return phase if lead is None and phase in PHASES else None
+
+
+def nommer_le_champ_de_l_ecran(lead, avertissements):
+    """Sans lead, l'avertissement de raccordement nomme le champ du générateur."""
+    if lead is not None:
+        return avertissements
+    de_la_fiche = avertissement_phase_supposee_triphasee()
+    return [avertissement_phase_supposee_triphasee(sans_lead=True) if texte == de_la_fiche else texte
+            for texte in avertissements]
 
 
 def completer_la_ville(company, client_id, entrees):
@@ -37,5 +45,5 @@ def completer_la_ville(company, client_id, entrees):
         return entrees, False
     if str(entrees.get('ville') or '').strip():
         return entrees, True
-    ville = ville_du_client(client)
+    ville = ville_de_calcul_du_client(client)
     return (dict(entrees, ville=ville) if ville else entrees), True
