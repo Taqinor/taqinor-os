@@ -65,6 +65,37 @@ def equipe_nom_du_chantier(installation):
     return equipe_de_pose(intervention_de_pose(installation))
 
 
+def acte_de_reception_signe(installation):
+    """L'acte « Réception des travaux » SIGNÉ du dossier contractuel, le plus
+    récemment signé ; ``None`` sinon (relation inverse de
+    ``documents.ActeContractuel``, FK chaîne vers le chantier)."""
+    return (installation.actes_contractuels
+            .filter(type='pv_reception', statut='signe')
+            .order_by('-signe_le', '-id').first())
+
+
+def signature_de_reception(installation):
+    """ACHT1508 — ``{image, signataire_nom, signe_le, mode}`` une fois la
+    réception signée : l'acte signé fait foi, à défaut la signature posée sur
+    le chantier (``signer-client``) ; ``None`` avant. ``image`` ``None`` pour
+    une signature sur papier : il n'y a pas de tracé à montrer."""
+    from django.utils import timezone
+    acte = acte_de_reception_signe(installation)
+    if acte is not None:
+        source, mode = acte, acte.mode_signature or None
+    elif installation.signe_le and installation.signature_client:
+        source, mode = installation, 'sur_place'
+    else:
+        return None
+    return {
+        'image': source.signature_client or None,
+        'signataire_nom': (source.signataire_nom or '').strip() or None,
+        'signe_le': (timezone.localtime(source.signe_le).isoformat(timespec='seconds')
+                     if source.signe_le else None),
+        'mode': mode,
+    }
+
+
 def reception_du_chantier(installation):
     """Lot 3 — ``GET chantiers/{id}/reception/`` (contrat
     ``contract_samples/chantier_reception.json``). Lecture seule, aucun prix.
@@ -80,6 +111,6 @@ def reception_du_chantier(installation):
         'date_pose': debut.isoformat() if debut else None,
         'date_pose_fin': fin.isoformat() if fin else None,
         'equipe_nom': equipe_nom_du_chantier(installation),
-        'signature': None,
+        'signature': signature_de_reception(installation),
         'reserves': reserves_contrat(installation),
     }

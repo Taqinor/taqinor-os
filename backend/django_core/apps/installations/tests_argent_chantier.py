@@ -332,6 +332,39 @@ class ReceptionChantierTests(TestCase):
         self.assertEqual((data['date_pose'], data['date_pose_fin'], data['equipe_nom']),
                          (None, None, None))
 
+    TRACE = 'data:image/png;base64,iVBORw0KGgo='
+
+    def test_acht1508_signature_du_pv_signe_servie_a_qui_lit_la_fiche(self):
+        from django.apps import apps as registre
+        from django.utils import timezone
+        acte = registre.get_model('documents', 'ActeContractuel')
+        pv, _ = acte.objects.get_or_create(
+            company=self.company, chantier=self.inst, type='pv_reception')
+        self.assertIsNone(self._reception()['signature'])
+        acte.objects.filter(pk=pv.pk).update(
+            statut='signe', signe_le=timezone.now(), signataire_nom='Omar Chraibi',
+            signature_client=self.TRACE, mode_signature='sur_place')
+        signature = self._reception()['signature']
+        self.assertEqual(set(signature), set(_RECEPTION['exemple']['signature']))
+        self.assertEqual(signature['image'], self.TRACE)
+        self.assertEqual(signature['signataire_nom'], 'Omar Chraibi')
+        self.assertEqual(signature['mode'], 'sur_place')
+        r = _auth(self.commercial).get(f'{BASE}{self.inst.id}/reception/')
+        self.assertEqual(r.status_code, 403)
+        acte.objects.filter(pk=pv.pk).update(signature_client='', mode_signature='papier')
+        signature = self._reception()['signature']
+        self.assertIsNone(signature['image'])
+        self.assertEqual(signature['mode'], 'papier')
+
+    def test_acht1508_a_defaut_la_signature_posee_sur_le_chantier(self):
+        from django.utils import timezone
+        type(self.inst).objects.filter(pk=self.inst.pk).update(
+            signature_client=self.TRACE, signataire_nom='Omar Chraibi',
+            signe_le=timezone.now())
+        signature = self._reception()['signature']
+        self.assertEqual(signature['image'], self.TRACE)
+        self.assertEqual(signature['mode'], 'sur_place')
+
     def test_acht1528_forme_d_une_reserve_et_du_retrait(self):
         """Contrat du retrait : chaque ligne porte ``retrait`` (``null`` en
         vigueur) ; la route d'écriture rend la MÊME ligne ; l'écran sait s'il
