@@ -2765,11 +2765,10 @@ def reserves_chantier_qs(installation):
 
 
 def reserves_ouvertes(installation, *, bloquantes=None):
-    """CIQ628 — réserves OUVERTES du chantier (``bloquantes`` True/False
-    filtre, None = toutes)."""
-    from .models import Reserve
-    qs = reserves_chantier_qs(installation).filter(
-        statut=Reserve.Statut.OUVERTE)
+    """CIQ628 — réserves OUVERTES (et non retirées, ACHT1528) du chantier
+    (``bloquantes`` True/False filtre, None = toutes)."""
+    from .selectors_recette import filtre_reserves_ouvertes
+    qs = reserves_chantier_qs(installation).filter(filtre_reserves_ouvertes())
     if bloquantes is not None:
         qs = qs.filter(bloquante=bloquantes)
     return list(qs)
@@ -2800,7 +2799,8 @@ def avertissement_reserves_ouvertes(installation):
 
 def reserve_contrat(reserve):
     """CIQ628 — une réserve au format du contrat ``recette_ci.json``
-    (bloc ``reserves``)."""
+    (bloc ``reserves``) ; ``retrait`` = ``None`` tant qu'elle est en vigueur."""
+    from .selectors_recette import retrait_reserve
     return {
         'id': reserve.id,
         'description': reserve.description or '',
@@ -2812,12 +2812,14 @@ def reserve_contrat(reserve):
         'statut': reserve.statut,
         'levee_le': (reserve.resolue_le.isoformat()
                      if reserve.resolue_le else None),
+        'retrait': retrait_reserve(reserve),
     }
 
 
 def reserves_contrat(installation):
     """CIQ628 — bloc ``reserves`` du contrat pour un chantier."""
-    return [reserve_contrat(r) for r in reserves_chantier_qs(installation)]
+    return [reserve_contrat(r)
+            for r in reserves_chantier_qs(installation).select_related('retiree_par')]
 
 
 def creer_reserve_chantier(installation, user, *, description, origine,
@@ -2852,8 +2854,10 @@ def lever_reserve_chantier(reserve, user, *, resolution=''):
 
     from . import activity
     from .models import Reserve
+    from .selectors_recette import refuser_reserve_retiree
     with transaction.atomic():  # ACSV40 — relue sous verrou : jamais levée deux fois
-        verrou = Reserve.objects.select_for_update().get(pk=reserve.pk)
+        verrou = refuser_reserve_retiree(
+            Reserve.objects.select_for_update().get(pk=reserve.pk), 'levée')
         if verrou.statut == Reserve.Statut.RESOLUE:
             from core.conflit_etat import ConflitEtat
             raise ConflitEtat(f'Réserve déjà levée le {timezone.localtime(verrou.resolue_le):%d/%m/%Y}.'
@@ -2989,9 +2993,9 @@ def recette_a_reserve_ouverte(installation):
     """CIQ628 — vrai si le chantier porte au moins une réserve d'origine
     ``recette`` ouverte."""
     from .models import Reserve
+    from .selectors_recette import filtre_reserves_ouvertes
     return reserves_chantier_qs(installation).filter(
-        origine=Reserve.Origine.RECETTE,
-        statut=Reserve.Statut.OUVERTE).exists()
+        filtre_reserves_ouvertes(), origine=Reserve.Origine.RECETTE).exists()
 
 
 _GATE_CHECKS = [
