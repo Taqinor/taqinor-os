@@ -13,8 +13,10 @@ import calepinageApi from '../../../api/calepinageApi'
 import { ecouterMateriel, publierMateriel } from '../../../api/calepinageMateriel'
 import { formatNumber } from '../../../lib/format'
 import { refusServeur } from './refusServeur'
+import AvisLectureEnEchec from './AvisLectureEnEchec'
 
 const MESSAGE_CHOIX_ECHOUE = 'Votre choix n’a pas été enregistré. Réessayez.'
+const MESSAGE_LECTURE = 'Les différences avec le devis n’ont pas pu être lues.'
 
 const elementLisible = (element, cle) => {
   if (!element) return cle === 'batterie' ? 'Aucune' : 'Aucun'
@@ -51,15 +53,17 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
     if (calepinageId == null) return undefined
     let vivant = true
     Promise.resolve().then(() => calepinageApi.calepinages.ecartsDevis(calepinageId, { suppressErrorToast: true })).then(
-      (res) => { if (vivant) setLu({ cle, donnees: res?.data ?? null }) },
-      () => { if (vivant) setLu({ cle, donnees: null }) }, // rien n'est affirmé sans lecture
+      (res) => { if (vivant) setLu({ cle, id: calepinageId, donnees: res?.data ?? null }) },
+      // Lot 69 — le dernier contenu lu de CE calepinage reste, marqué en échec ; rien n'est affirmé sans lecture.
+      () => { if (vivant) setLu((p) => ({ cle, id: calepinageId, donnees: p.id === calepinageId ? p.donnees : null, echec: true })) },
     )
     return () => { vivant = false }
   }, [calepinageId, cle, tour, numeroDemande])
   // Un onduleur ou une batterie enregistrés ne changent pas l'empreinte du dessin (`signature`) : on relit aussi là.
   useEffect(() => ecouterMateriel(calepinageId, () => setTour((n) => n + 1)), [calepinageId])
 
-  const donnees = lu.cle === cle ? lu.donnees : null
+  const echec = lu.cle === cle && Boolean(lu.echec)
+  const donnees = lu.cle === cle || (lu.echec && lu.id === calepinageId) ? lu.donnees : null
   const ecarts = donnees?.ecarts ?? []
   // P98-03 — l'écran hôte apprend qu'un choix est attendu, et sur quel devis : il ne dit plus « à jour ».
   const devisEnEcart = ecarts.length ? donnees.devis?.id ?? null : null
@@ -67,7 +71,7 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
   const juge = donnees?.onduleur_du_devis
   const onduleurJuge = juge && !dejaDit?.includes(juge) ? juge : null
   const question = donnees?.phrase || demande?.detail
-  const visible = ecarts.length > 0 || Boolean(onduleurJuge) || (Boolean(demande?.detail) && lu.cle === cle)
+  const visible = echec || ecarts.length > 0 || Boolean(onduleurJuge) || (Boolean(demande?.detail) && lu.cle === cle)
   useEffect(() => {
     if (numeroDemande && visible) cadre.current?.scrollIntoView?.({ block: 'nearest' })
   }, [numeroDemande, visible])
@@ -76,7 +80,7 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
   const cotes = choisis.jeton === donnees?.jeton ? choisis.cotes : {}
   const garde = ecarts.every((e) => cotes[e.element])
     ? Object.fromEntries(ecarts.map((e) => [e.element, cotes[e.element]])) : null
-  const bloque = desactive || enCours
+  const bloque = desactive || enCours || echec
 
   const choisir = async () => {
     if (enCours || !garde) return
@@ -85,7 +89,7 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
     try {
       const res = await calepinageApi.calepinages.arbitrerDevis(calepinageId, { garde, jeton: donnees.jeton },
         { suppressErrorToast: true })
-      setLu({ cle, donnees: res?.data ?? null })
+      setLu({ cle, id: calepinageId, donnees: res?.data ?? null })
       publierMateriel(calepinageId) // l'onduleur ou la batterie désignés ont pu changer
       await onChoisi?.(garde)
     } catch (erreur) {
@@ -118,6 +122,9 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
     <section ref={cadre} className="space-y-2 rounded-md border border-border p-3 text-sm text-foreground"
       aria-labelledby={titre} data-testid="cal-ecarts-devis">
       <h3 id={titre} className="font-semibold">Quel matériel garder ?</h3>
+      {echec && (
+        <AvisLectureEnEchec message={MESSAGE_LECTURE} perimee={Boolean(donnees)} onReessayer={() => setTour((n) => n + 1)} />
+      )}
       {question && <p role="status">{question}</p>}
       {onduleurJuge && <p role="status">{onduleurJuge}</p>}
       <ul className="space-y-2">
