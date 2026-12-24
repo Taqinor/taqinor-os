@@ -314,6 +314,86 @@ class ConceptionReelle(BaseConceptionReelle):
                                   cartouche=cartouche))
 
 
+class TensionDuMaterielDcTest(BaseConceptionReelle):
+    """Une chaîne au-dessus de la tension du matériel DC (sectionneur, parafoudre)
+    mais sous le maximum de l'onduleur (1100 V) : l'étape Électrique, « Prêt à
+    envoyer ? » et le schéma disent le même bloquant ; le catalogue de la société
+    le lève quand il porte un matériel de tension suffisante."""
+
+    CODE = 'CH_VOC_FROID_AU_DESSUS_ORGANES_DC'
+
+    def setUp(self):
+        super().setUp()
+        self._norme_francaise()
+        zone = dict(LAYOUT['zones'][0], neededPanels=20, result={'count': 20})
+        self.calepinage.roof_layout = dict(LAYOUT, zones=[zone])
+        self.calepinage.save(update_fields=['roof_layout'])
+        enregistrer_entree(self.calepinage, {
+            'module_produit': self.module.pk, 'onduleur_produit': self.onduleur.pk,
+            'temperature_min_c': -5.0, 'temperature_max_c': 70.0, 'phases': 3,
+            'affectation_manuelle': [
+                {'module': 'z1#%d' % n, 'chaine': 1, 'mppt': 1, 'onduleur': 1}
+                for n in range(1, 21)]})
+
+    def _organe(self, type_, tension, company=None):
+        produit = Produit.objects.create(
+            company=company or self.company, nom=f'{type_} {tension}', sku=f'DC-{type_}-{tension}',
+            prix_achat=Decimal('99'), prix_vente=Decimal('150'), quantite_stock=1)
+        FicheTechnique.objects.create(
+            company=company or self.company, produit=produit, type_fiche='protection',
+            prot_type=type_, prot_cote='dc', prot_tension_v=tension)
+
+    def _evaluation(self):
+        reponse = self.api.post(f'{url_detail(self.calepinage.pk)}evaluer-electrique/', {}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data
+
+    def _motif(self, evaluation):
+        return next((m for m in evaluation['publication']['motifs'] if m['code'] == self.CODE), None)
+
+    def test_le_meme_bloquant_a_l_etape_au_controle_et_au_schema(self):
+        evaluation = self._evaluation()
+        motif = self._motif(evaluation)
+        self.assertIsNotNone(motif, evaluation['publication'])
+        self.assertEqual(motif['statut'], 'bloquant')
+        self.assertFalse(evaluation['publiable'])
+        ligne = evaluation['chaines'][0]
+        self.assertGreater(ligne['voc_froid_v'], 1000.0)
+        self.assertLess(ligne['voc_froid_v'], 1100.0)
+        self.assertEqual(ligne['voc_froid_limite_v'], 1000.0)
+        self.assertIs(ligne['voc_froid_conforme'], False)
+        from core.electrique.types import fr
+        self.assertIn(fr(ligne['voc_froid_v'], 1), motif['libelle'])
+        self.assertIn('panneaux par chaîne', motif['libelle'])
+
+        controle = self.api.get(f'{url_detail(self.calepinage.pk)}pret-a-envoyer/',
+                                {'etape': 'electrique'}).data
+        dossier = next(c for c in controle['controles'] if c['code'] == 'verdict_electrique')
+        self.assertEqual(dossier['etat'], 'bloquant')
+        point = next(p for p in dossier['points'] if p['code'] == self.CODE)
+        self.assertEqual(point['phrase'], motif['libelle'])
+        self.assertEqual(point['geste'], 'Revoir les chaînes')
+
+        schema = self.api.get(url_schema(self.calepinage.pk)).data
+        self.assertFalse(schema['svg'])
+        self.assertIn(motif['libelle'], schema['bloquants'])
+
+    def test_le_materiel_du_catalogue_leve_le_bloquant_et_le_schema_le_designe(self):
+        for type_ in ('sectionneur', 'parafoudre'):
+            self._organe(type_, 1500.0)
+        evaluation = self._evaluation()
+        self.assertIsNone(self._motif(evaluation), evaluation['publication'])
+        self.assertIs(evaluation['chaines'][0]['voc_froid_conforme'], True)
+        svg = self.api.get(url_schema(self.calepinage.pk)).data['svg']
+        self.assertIn('1500 V DC', svg)
+        self.assertNotIn('1000 V DC', svg)
+
+    def test_le_materiel_d_une_autre_societe_ne_compte_pas(self):
+        for type_ in ('sectionneur', 'parafoudre'):
+            self._organe(type_, 1500.0, company=self.autre)
+        self.assertIsNotNone(self._motif(self._evaluation()))
+
+
 class CoupureUrgenceDcDessineeTest(SimpleTestCase):
     """ACAL1551 — « arrêt rapide exigé : oui » ajoute SOC1 « Coupure
     d'urgence DC (arrêt rapide) » : il est DESSINÉ côté continu (bloc

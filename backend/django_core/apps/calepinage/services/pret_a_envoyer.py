@@ -400,6 +400,10 @@ def _depuis_motifs(code, libelle, motifs, *, geste):
                  cible=motifs[0].get('cible') or _cible_du_code(motifs[0].get('code'), defaut))
 
 
+#: Une chaîne dépasse la tension assignée du matériel DC disponible.
+CODE_ORGANES_DC = 'CH_VOC_FROID_AU_DESSUS_ORGANES_DC'
+
+
 def _geste_et_onglet(code, libelle, defaut):
     """T4-U4-007 — ``(geste, onglet)`` d'un motif de publication : les gestes
     des contrôles de cette page, rangés par famille de code ; sinon ``defaut``
@@ -414,7 +418,7 @@ def _geste_et_onglet(code, libelle, defaut):
         return 'Revoir les sections de câble', _ONGLET_DU_CONTROLE['chutes_tension']
     if code in ('POLYSTRING', 'CH_PANS_PARTAGENT_UNE_ENTREE', 'AFFECTATION_REFUSEE'):
         return 'Revoir l’affectation des chaînes', _ONGLET_DU_CONTROLE['verdict_electrique']
-    if code == 'voc_cold_under_vmax':
+    if code in ('voc_cold_under_vmax', CODE_ORGANES_DC):
         return 'Revoir les chaînes', _ONGLET_DU_CONTROLE['verdict_electrique']
     if code == 'vmp_hot_over_mppt_min':
         return GESTE_TENSION_CHAUD, _ONGLET_DU_CONTROLE['verdict_electrique']

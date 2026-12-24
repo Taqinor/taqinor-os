@@ -66,6 +66,11 @@ def note_de_calcul(entree, resultat_chaines=None, evaluation=None,
             "onduleur %s : %s"
             % (fr_v(fenetre.voc_froid_unitaire_v, 2),
                fr_v(onduleur.v_max_abs), _plafond(fenetre.max_par_voc)))
+        if fenetre.organe_ferme_la_plage:
+            lignes.append(
+                "borne haute — tension assignée du matériel DC %s : %s"
+                % (fr_v(fenetre.limite_organes_v),
+                   _plafond(fenetre.max_par_organe)))
         lignes.append(
             "borne haute — Vmp à froid %s par module, haut de plage MPPT %s : "
             "%s"

@@ -1379,6 +1379,7 @@ def conception_du_calepinage(calepinage, *, entree=None, layout=None,
     réglages société DÉJÀ lus (lot 54 : un balayage les lit une fois), sinon relus ici.
     """
     from .chaines import concevoir_par_pan, tolerance_orientation_societe
+    from .produits_de_page import tensions_organes_dc
 
     donnees, document, materiel, sans_fiche = _entrees_de_simulation(
         calepinage, entree=entree, layout=layout, materiel=materiel)
@@ -1396,6 +1397,7 @@ def conception_du_calepinage(calepinage, *, entree=None, layout=None,
         optimiseur_specs=materiel.get('optimiseur'),
         fiches_modules=materiel.get('fiches_modules'),
         produits_sans_fiche=sans_fiche,
+        tensions_organes_dc=tensions_organes_dc(getattr(calepinage, 'company', None), materiel['onduleur']),
         # ACAL650 — tolérance d'orientation SAISIE (sourcée) ou None.
         tolerance_orientation_deg=tolerance_orientation_societe(
             parametres_societe(calepinage) if reglages is None else reglages),

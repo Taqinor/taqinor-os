@@ -651,7 +651,7 @@ def entree_electrique(layout, module, onduleur, temperatures, *,
                       plafond_kwc_par_onduleur=None, regime=None,
                       batterie=False, batterie_designation='',
                       batterie_kwh=None, batterie_v_nominal=None, batterie_unites=0, batterie_lignes=(),
-                      tolerance_orientation_deg=None):
+                      tolerance_orientation_deg=None, tensions_organes_dc=()):
     """L'``EntreeElectrique`` du noyau, construite depuis le CALEPINAGE.
 
     Les températures viennent de CAL123 (``services.electrique``) : elles sont
@@ -688,6 +688,7 @@ def entree_electrique(layout, module, onduleur, temperatures, *,
         # quand la partition égale ne tient pas (Isc d'entrée dépassé,
         # modules hors chaîne) ; une conception valide reste celle d'avant.
         chaines_inegales_entre_entrees=True,
+        tensions_organes_dc=tuple(tensions_organes_dc or ()),
     )
 
 
@@ -863,6 +864,8 @@ def _concevoir_par_module(pans, fiches_par_pan, module, onduleur,
             temp_source=getattr(temperatures, 'source', None),
             temp_mention=getattr(temperatures, 'mention', '') or '',
             longueur_chaine_forcee=options.get('longueur_forcee'),
+            dc_m=float(options.get('dc_m') or 0.0), zone_keraunique=bool(options.get('zone_keraunique')),
+            tensions_organes_dc=tuple(options.get('tensions_organes_dc') or ()),
             chaines_inegales_entre_entrees=True)
         resultat = concevoir_chaines(entree)
         for repartition in resultat.repartitions:
@@ -2028,6 +2031,12 @@ def _hors_fenetre(conception, pans, nombre):
                 "le haut de plage MPPT %s (%d modules au plus)"
                 % (fr_v(fenetre.vmp_froid_unitaire_v * nombre), froid,
                    fr_v(onduleur.mppt_v_max), fenetre.max_par_mppt))
+        if fenetre.max_par_organe is not None and nombre > fenetre.max_par_organe:
+            causes.append(
+                "la tension à froid de la chaîne (Voc %s à %s °C) dépasse les %s "
+                "du matériel DC disponible (%d modules au plus)"
+                % (fr_v(fenetre.voc_froid_unitaire_v * nombre), froid,
+                   fr_v(fenetre.limite_organes_v), fenetre.max_par_organe))
     elif nombre < fenetre.longueur_min:
         borne = 'minimum %d' % fenetre.longueur_min
         vmp = fr_v(fenetre.vmp_chaud_unitaire_v * nombre)
