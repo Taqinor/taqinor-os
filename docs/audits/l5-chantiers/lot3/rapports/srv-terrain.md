@@ -39,6 +39,19 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+## EN TÊTE — Conflit de fusion résolu (`faits_chantier.py`) : la source unique de la détection des montants
+
+Fusion de `origin/dev-l5-chantiers-lot3` (tête cfa850ec65), sans rebase ni force. Les deux intentions sont gardées.
+
+- **SOURCE UNIQUE** : `apps/documents/contrats/faits_chantier.py` — le motif `MONTANT_ECRIT`, `porte_un_montant(texte)` (la détection, booléen) et `texte_sans_montant(texte, langue='fr', mention=None)` (chaque LIGNE qui porte un montant est remplacée EN ENTIER par la mention ; jamais le seul mot « DH »). `mention` (apport du « serveur règles ») : la phrase d'un autre lecteur que l'acte, même détection.
+- **QUI L'APPELLE** :
+  - les actes : `contenu.sans_montant` → `faits_chantier.champs_libres_sans_montant` (réserves, conditions particulières, suite de la livraison, constats, délai de levée) et `contenu.py` (paragraphes d'articles : `porte_un_montant`) ;
+  - le chantier (« serveur règles ») : `installations/texte_libre.py` → `documents/contrats/services.texte_sans_montant` (un passe-plat de trois lignes vers la fonction ci-dessus, avec sa propre mention) pour le fil et le texte des réserves des profils sans le droit.
+- Vérifié : aucun autre motif de devise dans `apps/installations` (recherche du motif) ; une seule règle.
+- Rejoué après fusion : 108 tests sans base OK ; flake8 ; `lint-imports` 22 kept, 0 broken ; `check_tests_source_regex`, `check_api_shapes`, `check_openapi_shapes`, `check_frontend_errors`, `check_ownership`, `check_forme_code` OK. La liste des classes sans base rejouées est celle d'avant la fusion (27 classes) : une classe sans base AJOUTÉE par une autre session n'y est pas.
+- **GARDE ROUGE, HORS DE MON LOT, toujours là après fusion** : `check_garde_contact` échoue sur `apps/installations/whatsapp_client.py:50` (`_lien_ou_motif()`, lien wa.me sans garde de contact). Rouge aussi sur la branche du lot SEULE (vérifié à a8c21ecf6b, commit « un seul numéro contactable par chantier » d'une autre session). Non touché.
+
 ## EN TÊTE — Rejeu des droits du tour 5 : P45-04 (phrases de l'acte contre l'état du chantier) et règle unique des montants
 
 Un seul commit pour les deux points (ils touchent les mêmes fichiers). Tests en base NON lancés ici.
