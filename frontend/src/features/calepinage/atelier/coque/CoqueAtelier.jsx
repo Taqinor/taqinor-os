@@ -14,6 +14,7 @@ import { useCarteSoleilALEntree } from '../carteSoleilALEntree' // ACAL1984 — 
 import { usePlanALEntreeDEtape } from './usePlanALEntreeDEtape' // T4-X5-017 — cadrage sorti tel quel (partagé avec le plein écran)
 import {
   CADRES, ETAPES, ecranCoque, etapeDeOnglet, memoriserEtape, ongletDansLaFeuille, premierOngletEtape, totalARegler, useParcours,
+  noterEtapeAvantRestauration, lireEtapeAvantRestauration, oublierEtapeAvantRestauration,
   vueParcours,
 } from '../parcoursGuide'
 import {
@@ -369,7 +370,8 @@ export default function CoqueAtelier({
   // N7 — « Versions de la pose » est rangé sous Documents sans en être l'étape : en guidé, la barre garde allumée celle
   // d'où l'on vient (aucune à l'arrivée par le lien). Ajustement au rendu, comme `ongletVu` plus bas.
   const surLesVersions = !expert && cleActive === 'versions'
-  const [etapeDOrigine, setEtapeDOrigine] = useState(null)
+  const [etapeDOrigine, setEtapeDOrigine] = useState(() => lireEtapeAvantRestauration(calepinageId)) // N24 — rechargée après « Confirmer »
+  useEffect(() => oublierEtapeAvantRestauration(calepinageId), [calepinageId])
   if (!surLesVersions && etapeDOrigine !== cleEtape) setEtapeDOrigine(cleEtape)
 
   // T4-X3-007 — un lien SUIVI dans l'atelier (clic sur un lien qui change `?onglet=`) vers un panneau que l'écran de l'étape
@@ -578,6 +580,10 @@ export default function CoqueAtelier({
   }
   useEffect(() => () => window.clearTimeout(lancementDevis.current.minuterie), [])
 
+  // N24 — depuis les versions, le rechargement qui suit la restauration emporte l'étape d'origine avec lui.
+  const rechargementDesVersions = surLesVersions && etapeDOrigine && ecranProps.onRecharger ? {
+    onRecharger: () => { noterEtapeAvantRestauration(calepinageId, etapeDOrigine); return ecranProps.onRecharger() },
+  } : {}
   const Ecran = ecran?.composant ?? null
   const ecranMonte = Ecran && (
     <ErrorBoundary key={`${cleEtape}:${cleActive ?? ''}`} fallback={(
@@ -594,7 +600,7 @@ export default function CoqueAtelier({
         {/* Un onglet ouvert par l'URL (`?onglet=`) : l'écran monté EST son panneau (`cal-onglet-panneau`,
             le hook du rail d'onglets, qui ne monte pas de panneau en guidé dans la coque). */}
         <div className="cal-coque-ecran-hote" data-testid={cleActive ? 'cal-onglet-panneau' : undefined}>
-          <Ecran {...ecranProps} calepinageId={calepinageId} parcours={parcours} ouvert={cleActive}
+          <Ecran {...ecranProps} {...rechargementDesVersions} calepinageId={calepinageId} parcours={parcours} ouvert={cleActive}
             action={action} enregistreLe={derniereVersionLe || enregistreLe} enregistrementEnCours={enregistrement?.enCours === true}
             actionDevis={<span ref={setNoeudDevis} className="contents" />} />
         </div>

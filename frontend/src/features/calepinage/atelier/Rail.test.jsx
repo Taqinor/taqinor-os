@@ -33,6 +33,7 @@ vi.mock('../../../api/calepinageApi', async () => (await import('../../../test/f
       : prop === 'simuler' ? (...a) => mocks.simuler(...a)
         : prop === 'get' ? (...a) => mocks.get(...a)
         : prop === 'resultat' ? (...a) => mocks.resultat(...a)
+        : prop === 'versions' ? () => mocks.versions()
         : prop === 'pretAEnvoyer' ? (...a) => mocks.pretAEnvoyer(...a)
         : prop === 'sorties' ? (...a) => mocks.sorties(...a)
           : prop === 'entreeElectrique' ? (...a) => mocks.entreeElectrique(...a) : () => Promise.resolve({ data: {} })) }),
@@ -44,7 +45,7 @@ vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } })
    `AtelierPanneaux.test.jsx`). Sans lui, le panneau lève et le rail affiche
    son bandeau d'échec au lieu du contenu. */
 const mocks = vi.hoisted(() => ({
-  hasPermission: vi.fn(() => false), get: vi.fn(() => Promise.resolve({ data: {} })), parcours: vi.fn(), resultat: vi.fn(() => Promise.resolve({ data: {} })), modulesDisponibles: vi.fn(), simuler: vi.fn(),
+  hasPermission: vi.fn(() => false), get: vi.fn(() => Promise.resolve({ data: {} })), parcours: vi.fn(), versions: vi.fn(() => Promise.resolve({ data: [] })), resultat: vi.fn(() => Promise.resolve({ data: {} })), modulesDisponibles: vi.fn(), simuler: vi.fn(),
   pretAEnvoyer: vi.fn(() => Promise.resolve({ data: {} })), entreeElectrique: vi.fn(() => Promise.resolve({ data: {} })), sorties: vi.fn(() => Promise.resolve({ data: {} })),
 }))
 vi.mock('../../../hooks/useHasPermission', () => ({
@@ -1349,6 +1350,34 @@ describe('N7 — le panneau des versions n’allume pas l’étape Documents', (
     await screen.findByTestId('cal-etape-documents')
     await act(async () => {})
     expect(allumees()).toEqual([])
+  }, 60_000)
+
+  it('N24 — la page rechargée après « Confirmer » garde allumée l’étape d’origine, une seule fois', async () => {
+    mocks.versions.mockResolvedValue({ data: [{ id: 3, libelle: 'Version 3' }, { id: 2, libelle: 'Version 2' }] })
+    const recharger = vi.fn()
+    const premier = render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=production']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <><CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} ecranProps={{ onRecharger: recharger }} /><OuvrirVersions /></>
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(allumees()).toEqual(['resultats']), { timeout: DELAI_PANNEAU })
+    fireEvent.click(screen.getByRole('button', { name: 'versions' }))
+    fireEvent.click(await screen.findByTestId('cal-versions-restaurer-2', {}, { timeout: DELAI_PANNEAU }))
+    fireEvent.click(screen.getByTestId('cal-versions-confirmer-2'))
+    await waitFor(() => expect(recharger).toHaveBeenCalled())
+    premier.unmount() // la page est rechargée
+    const second = monter('/calepinage/1?onglet=versions')
+    await screen.findByTestId('cal-etape-documents')
+    await act(async () => {})
+    expect(allumees()).toEqual(['resultats'])
+    second.unmount()
+    monter('/calepinage/1?onglet=versions') // une arrivée suivante par le lien
+    await screen.findByTestId('cal-etape-documents')
+    await act(async () => {})
+    expect(allumees()).toEqual([])
+    mocks.versions.mockImplementation(() => Promise.resolve({ data: [] }))
   }, 60_000)
 })
 
