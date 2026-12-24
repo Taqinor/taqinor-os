@@ -1916,7 +1916,7 @@ describe('Étape Résultats — « Le devis annonce » (ACAL1638)', () => {
     servir(d)
     rendre()
     const ligne = await screen.findByTestId('acal1638-devis-annonce')
-    expect(ligne).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an \(étude technique : \+3,2 %\)$/)
+    expect(ligne).toHaveTextContent(/^Le devis DEV-\d{6}-\d{4} annonce : 12\s600 kWh\/an \(étude technique : \+3,2 %\)$/)
   })
 
   it('sans devis lié, ou écart non servi ⇒ aucune ligne ; sans écart servi, le chiffre seul', async () => {
@@ -1929,7 +1929,7 @@ describe('Étape Résultats — « Le devis annonce » (ACAL1638)', () => {
     d.ecart_devis = { ...ECART, ecart_pct: null }
     servir(d)
     rendre()
-    expect(await screen.findByTestId('acal1638-devis-annonce')).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an$/)
+    expect(await screen.findByTestId('acal1638-devis-annonce')).toHaveTextContent(/^Le devis DEV-\d{6}-\d{4} annonce : 12\s600 kWh\/an$/)
   })
 })
 
@@ -1951,16 +1951,16 @@ describe('Étape Résultats — un seul chiffre tant que le devis est un brouill
     await screen.findByTestId('cal-resultats-tuiles')
     expect(screen.queryByTestId('acal1638-devis-annonce')).toBeNull()
     expect(screen.queryByTestId('acal995-devis-annonce')).toBeNull()
-    expect(document.body.textContent).not.toMatch(/Le devis annonce/)
+    expect(document.body.textContent).not.toMatch(/Le devis (\S+ )?annonce/)
   })
 
-  it('devis envoyé ⇒ la ligne « Le devis annonce » est là', async () => {
+  it('devis envoyé V1 puis brouillon V2 plus récent lié ⇒ la ligne sert le chiffre et la référence de V1 (ACAL2015)', async () => {
     const d = COMPLET()
-    d.ecart_devis = ECART_275
+    d.ecart_devis = { ...ECART_275, production_devis_kwh: 10570, recu: false }
     d.conception = conceptionSans({})
-    servir(d)
-    rendre()
-    expect(await screen.findByTestId('acal1638-devis-annonce')).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an/)
+    Object.assign(d.conception.devis_envoye, { production_annuelle_kwh: 9609 })
+    servir(d); rendre()
+    expect(await screen.findByTestId('acal1638-devis-annonce')).toHaveTextContent(/^Le devis DEV-202611-0001 annonce : 9\s609 kWh\/an$/)
   })
 })
 

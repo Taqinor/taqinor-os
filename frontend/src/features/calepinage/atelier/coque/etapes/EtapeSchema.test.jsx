@@ -650,7 +650,7 @@ describe('Étape Résultats — une seule production annuelle, brouillon lié ou
     // D-ACAL-275 — brouillon lié (devis non envoyé) ou sans devis : UN seul chiffre, la simulation ; « Le devis annonce »
     // ne revient qu'une fois le devis ENVOYÉ (ACAL1638, couvert par `EtapeResultats.test.jsx`).
     expect(productionsRendues(d)).toEqual([d.production.total.p50_kwh])
-    expect(document.body).not.toHaveTextContent(/Le devis annonce/)
+    expect(document.body).not.toHaveTextContent(/Le devis (\S+ )?annonce/)
     expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('Production la première année')
     // Les phrases de la conception sans chiffre restent dites.
     expect(document.body).toHaveTextContent(d.conception.designations[0])
@@ -691,7 +691,7 @@ describe('Étape Résultats — une seule production annuelle, brouillon lié ou
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
     render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
     await screen.findByTestId(incomplet ? 'acal700-incomplet' : 'cal-resultats-tuiles')
-    expect(document.body).not.toHaveTextContent(/Le devis annonce/)
+    expect(document.body).not.toHaveTextContent(/Le devis (\S+ )?annonce/)
     expect(screen.queryByTestId('acal1638-devis-annonce')).toBeNull()
   })
 })
@@ -768,7 +768,7 @@ describe('Étape Résultats guidée — « Le devis annonce » dès qu’un devi
     const d = contrat('calepinage_resultat', 'exemple')
     d.ecart_devis = ecart()
     const ligne = await ouvrir(d, 23)
-    expect(ligne).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an \(étude technique : \+3,2 %\)$/)
+    expect(ligne).toHaveTextContent(/^Le devis DEV-202610-0042 annonce : 12\s600 kWh\/an \(étude technique : \+3,2 %\)$/)
   })
 
   it('ACAL2150 — écart servi à 0,0 % ⇒ « identique à l’étude technique », aucun écart chiffré', async () => {
@@ -776,7 +776,7 @@ describe('Étape Résultats guidée — « Le devis annonce » dès qu’un devi
     d.ecart_devis = ecart()
     d.ecart_devis.ecart_pct = 0
     const ligne = await ouvrir(d, 2150)
-    expect(ligne).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an \(identique à l’étude technique\)$/)
+    expect(ligne).toHaveTextContent(/^Le devis DEV-202610-0042 annonce : 12\s600 kWh\/an \(identique à l’étude technique\)$/)
   })
 
   it('résultat incomplet ⇒ la ligne reste, avec le chiffre du devis et sans écart', async () => {
@@ -788,7 +788,7 @@ describe('Étape Résultats guidée — « Le devis annonce » dès qu’un devi
     d.ecart_devis = ecart()
     const ligne = await ouvrir(d, 24)
     await screen.findByTestId('acal700-incomplet')
-    expect(ligne).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an$/)
+    expect(ligne).toHaveTextContent(/^Le devis DEV-202610-0042 annonce : 12\s600 kWh\/an$/)
   })
 })
 

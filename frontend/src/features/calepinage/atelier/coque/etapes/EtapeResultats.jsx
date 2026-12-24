@@ -361,17 +361,32 @@ function EntreeVersions({ calepinageId }) {
   )
 }
 
-/** ACAL1638 — « Le devis annonce » (ACAL995) à l'étape guidée : le chiffre IMPRIMÉ par le devis lié (`ecart_devis`
-    servi, ACAL104) et l'écart avec l'étude technique TEL QUE SERVI ; l'écart est tu quand la simulation est incomplète
-    (un plafond n'est pas un chiffre à comparer). Sans devis lié ou sans chiffre servi : rien. */
-function DevisAnnonce({ ecart, complet }) {
-  const kwh = ecart?.production_devis_kwh
-  if (typeof kwh !== 'number') return null
-  const pct = complet && typeof ecart.ecart_pct === 'number' ? ecart.ecart_pct : null
+/** ACAL2015 / D-ACAL-275 — ce que lit « Le devis annonce » : le devis ENVOYÉ, jamais un brouillon. Quand le devis LIÉ n'est
+    pas envoyé (une révision plus récente s'est rattachée au calepinage), la ligne lit le devis envoyé servi (`devis_envoye`
+    de la conception, sinon `production_devis`) : son chiffre, sa référence, aucun écart (aucun n'est servi pour lui). Sinon
+    le devis lié tel que servi (`ecart_devis`). Rien à dire : `null`. */
+function devisQuiAnnonce(data) {
+  const ecart = data?.ecart_devis
+  const envoye = data?.conception?.devis_envoye ?? data?.production_devis
+  if (ecart?.recu === false || data?.conception?.devis_lie?.statut === 'brouillon') {
+    return typeof envoye?.production_annuelle_kwh === 'number' && envoye.devis !== ecart?.devis
+      ? { reference: envoye.reference, kwh: envoye.production_annuelle_kwh, pct: null, autreQueLie: true } : null
+  }
+  return typeof ecart?.production_devis_kwh === 'number'
+    ? { reference: ecart.reference, kwh: ecart.production_devis_kwh, pct: ecart.ecart_pct, autreQueLie: false } : null
+}
+
+/** ACAL1638 — « Le devis annonce » (ACAL995) à l'étape guidée : le chiffre IMPRIMÉ par le devis envoyé, nommé par sa
+    référence, et l'écart avec l'étude technique TEL QUE SERVI ; l'écart est tu quand la simulation est incomplète
+    (un plafond n'est pas un chiffre à comparer). Sans chiffre servi : rien. */
+function DevisAnnonce({ annonce, complet }) {
+  if (!annonce) return null
+  const { reference, kwh, pct } = annonce
+  const ecartPct = complet && typeof pct === 'number' ? pct : null
   return (
     <p className="cal-res-sourdine m-0" data-testid="acal1638-devis-annonce">
-      {`Le devis annonce : ${formatNumber(kwh, { decimals: 0 })} kWh/an`}
-      {pct !== null && ` (${ecartEstNul(pct) ? 'identique à l’étude technique' : `étude technique : ${formatEcartPct(pct)}`})`}
+      {`Le devis ${reference ? `${reference} ` : ''}annonce : ${formatNumber(kwh, { decimals: 0 })} kWh/an`}
+      {ecartPct !== null && ` (${ecartEstNul(ecartPct) ? 'identique à l’étude technique' : `étude technique : ${formatEcartPct(ecartPct)}`})`}
     </p>
   )
 }
@@ -762,6 +777,8 @@ export default function EtapeResultats({
   const brouillonLie = !data?.conception?.devis_envoye
     && (data?.conception?.devis_lie?.statut === 'brouillon' || data?.ecart_devis?.recu === false) // `recu` : servi sans conception
 
+  const annonce = devisQuiAnnonce(data) // ACAL2015 — le devis envoyé, même quand un brouillon plus récent est lié
+
   const nonEnregistrees = data?.pose?.total_modules === 0 && poseEcran?.panneaux > 0
   // R104-9 — des panneaux enregistrés, une scène modifiée : les chiffres servis sont ceux de la pose ENREGISTRÉE.
   const autrePose = sceneModifiee && data?.pose?.total_modules > 0 && (poseEcran == null || poseEcran.panneaux > 0)
@@ -805,7 +822,7 @@ export default function EtapeResultats({
             pose={data?.pose} />}
       {/* ACAL1638 / D-ACAL-203 — dès qu'un devis est lié, la ligne dit ce que le document imprime : le chiffre unique
           (ACAL2015) ne remplace que la production de la conception, jamais ce que le devis annonce. */}
-      {!uniqueChiffre && !brouillonLie && <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />}
+      {(annonce?.autreQueLie || !uniqueChiffre) && <DevisAnnonce annonce={annonce} complet={complet} />}
       <DevisSansEcart data={data} />
     </>
   )
@@ -853,7 +870,7 @@ export default function EtapeResultats({
             classeTitre="cal-res-sourdine font-medium" />
           {/* ACAL995 — « Le futur devis annoncerait … » (ou « Le devis annonce ») : LA ligne du bandeau, au niveau essentiel, sous
               les tuiles. Une seule à l'écran : la ligne de l'écart servi (ACAL1638) la remplace quand elle est rendue plus haut. */}
-          {!((!uniqueChiffre && typeof data?.ecart_devis?.production_devis_kwh === 'number') || (uniqueChiffre && !!data?.conception?.devis_lie)) && (
+          {!(annonce?.autreQueLie || (!uniqueChiffre && typeof data?.ecart_devis?.production_devis_kwh === 'number') || (uniqueChiffre && !!data?.conception?.devis_lie)) && (
             <AnnonceDuDevis calepinageId={id} data={data} contexte={contexteAtelier ?? (contexte.etat === 'ok' ? contexte.donnees : null)} />
           )}
           <section className="cal-res-milieu">
