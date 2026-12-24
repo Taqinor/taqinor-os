@@ -1803,7 +1803,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    */
   function confirmDiscardEdits(): boolean {
     if (!hasManualEdits()) return true;
-    const count = ctx.layoutState ? ctx.layoutState.occupied.size : 0;
+    const count = freeActive() ? ctx.freeState!.panels.length : (ctx.layoutState?.occupied.size ?? 0);
     const ask =
       deps.confirmDiscard ??
       ((msg: string) => (typeof window !== 'undefined' && typeof window.confirm === 'function' ? window.confirm(msg) : true));

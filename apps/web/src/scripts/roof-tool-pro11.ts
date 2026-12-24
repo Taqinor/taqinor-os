@@ -3564,7 +3564,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   document.querySelectorAll<HTMLButtonElement>('[data-orient]').forEach((b) => {
     b.addEventListener('click', () => {
       if (!changerSensSiPermis(ctx, b.dataset.orient as OrientMode, axisChangeAllowed, setStatus)) return; // PV28 ; W35 « Auto »/re-clic → AUTO ; lot 21 mémorisé sur le pan, refus dit à l'écran
-      renderActive();
+      renderActive(); if (layoutEditor.isFreeMode()) { freeState = null; layoutEditor.setFreeMode(true); } // pose libre : remplacement confirmé — le document tient la pose affichée
     });
   });
   // W34 — Groupe AZIMUT (plein sud / aligné toit) = sous-axe de l'orientation.

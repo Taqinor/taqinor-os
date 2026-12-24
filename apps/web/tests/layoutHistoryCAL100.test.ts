@@ -391,6 +391,24 @@ const texte = (id: string) => document.getElementById(id)!.textContent!;
 const sensLus = (g: PanEcrit) => g.panels.every((p) => (g.panelOrientation === 'mixed' ? !!p.orient : !p.orient || p.orient === g.panelOrientation));
 
 describe('pose libre mixte - le sélecteur de sens : l’écran et le document disent le même pan', () => {
+  it.each(['landscape', 'portrait'])('puce « %s » : même nombre et même kWc à l’écran, au document et à la réouverture', async (sens) => {
+    const a = await atelier(tracerL);
+    a.editeur.setLayoutMode(true);
+    a.editeur.setFreeMode(true);
+    expect(panEcrit(a).panelOrientation).toBe('mixed');
+    q(`[data-orient="${sens}"]`).click();
+    const g = panEcrit(a);
+    expect(g.panels).toHaveLength(g.count);
+    expect(sensLus(g)).toBe(true);
+    for (const id of ['rp9-reco-panels', 'rp9-areas-total-panels']) expect(texte(id)).toContain(`${g.count} ×`);
+    expect(texte('rp9-layout-count')).toBe(String(g.count));
+    expect(texte('rp9-reco-kwc')).toContain(g.kwc.toFixed(2).replace('.', ','));
+    const relu = await atelier(null, a.api.serializeLayout());
+    fakeMaps[0].fire('load', {});
+    expect(panEcrit(relu).count).toBe(g.count);
+    expect(panEcrit(relu).kwc).toBeCloseTo(g.kwc, 6);
+  }, 60_000);
+
   it('un autre réglage en pose libre : le sens écrit au pan reste celui des modules tenus', async () => {
     const a = await atelier(tracerL);
     a.editeur.setLayoutMode(true);
