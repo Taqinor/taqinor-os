@@ -332,14 +332,15 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
     expect(lignes.map((l) => l.getAttribute('data-cause'))).toEqual(['pluie', 'vent', 'pluie'])
     lignes.forEach((l) => expect(l.querySelector('svg')).toHaveAttribute('aria-hidden', 'true'))
   })
-  it('ACHT1904 — « Client sans nouvelle depuis N jours » dans « À régler », avec « Donner des nouvelles » ; sans le droit d\'écrire au client, il mène à la fiche', () => {
+  it('ACHT1904 — « Client sans nouvelle depuis N jours » dans « À régler », avec « Donner des nouvelles » ; sans le droit d\'écrire au client, « Ouvrir la fiche », jamais un geste que la fiche n\'offre pas', () => {
     rendre(exemple(), { role: 'normal', permissions: ['installation_voir'] })
     const regler = screen.getByRole('region', { name: 'À régler maintenant' })
     const servie = exemple().a_regler.find((l) => l.genre === 'client_sans_nouvelle')
     expect(servie.detail).toMatch(/^Client sans nouvelle depuis \d+ jours/)
     const ligne = within(regler).getByText(servie.detail).closest('li')
     expect(ligne.querySelector('.ch-auj__point')).toHaveAttribute('data-genre', 'client_sans_nouvelle')
-    expect(within(ligne).getByRole('link', { name: 'Donner des nouvelles' })).toHaveAttribute('href', '/chantiers?id=107')
+    expect(within(ligne).getByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', '/chantiers?id=107')
+    expect(within(ligne).queryByText('Donner des nouvelles')).toBeNull()
   })
 
   const donnerDesNouvelles = async () => {
@@ -869,6 +870,37 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     const tuile = screen.getByRole('region', { name: 'Prêts à poser' })
     expect(tuile.querySelector('.ch-auj__valeur').textContent).toBe('1 chantier')
     expect(tuile.querySelector('.ch-auj__pied').textContent).toBe('Villa Idrissi : prêt, dossier réseau non approuvé')
+  })
+
+  it('tour 9 (2) — client opposé : le motif sur une ligne, entier en infobulle, dans la hauteur d\'un bouton', async () => {
+    const motif = 'Ce client a demandé à ne plus être contacté.'
+    argentServi(null)
+    installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue({ response: { status: 409, data: { detail: motif } } })
+    const d = exemple()
+    d.a_regler = [LIGNE('acompte_attendu')]
+    rendre(d)
+    expect(await within(regler()).findByText(motif)).toHaveAttribute('title', motif)
+    expect(regle('.chantiers-v2 .ch-auj__motif')).toContain('text-overflow: ellipsis')
+    expect(regle('.chantiers-v2 .ch-auj__refus')).toContain('height: var(--ch-cible)')
+  })
+
+  it('tour 9 (3) — une personne seule : des mots neutres ; une équipe garde son accord', () => {
+    const dit = (statut, nb, chargeA) => { const d = exemple(); d.sur_le_terrain = [{ ...d.sur_le_terrain[1], statut, nb_poseurs: nb, etat_libelle: null, ...(chargeA ? {} : { arrivee_prevue: null }) }]; const v = rendre(d, { chargeA }); const e = v.container.querySelector('.ch-auj__etat').textContent; v.unmount(); return e }
+    expect(dit('pas_parti', null)).toBe('Pas encore en route')
+    expect(dit('pas_parti', null, new Date(2026, 11, 18, 12, 48))).toBe('Arrivée prévue à 09:20, pas encore en route')
+    expect(dit('rentre', null)).toBe('De retour au dépôt')
+    expect(dit('pas_parti', 2)).toBe('Pas encore partie')
+  })
+
+  it('tour 9 (4, 5) — « jour N sur M » ne se coupe pas ; un état long prend sa propre ligne', () => {
+    const d = exemple()
+    Object.assign(d.sur_le_terrain[0], { jour: 1, jours_total: 1 })
+    Object.assign(d.sur_le_terrain[1], { arrivee_prevue: null, etat_libelle: 'en route depuis 08:35, attendue à 09:00, pas d\'arrivée notée' })
+    const { container } = rendre(d)
+    expect(screen.getByText('jour 1 sur 1')).toHaveClass('ch-auj__insecable')
+    expect(regle('.chantiers-v2 .ch-auj__insecable')).toContain('white-space: nowrap')
+    expect(container.querySelector('.ch-auj__etat[data-statut="en_route"]').dataset.long).toBe('oui')
+    expect(regle(".chantiers-v2 .ch-auj__etat[data-long='oui']")).toContain('flex: 1 0 100%')
   })
 
   it('AU7-3 — heure prévue dépassée : « attendue depuis », ou « pas encore partie » ; jamais « arrivée vers »', () => {

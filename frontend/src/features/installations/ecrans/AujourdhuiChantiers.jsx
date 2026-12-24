@@ -36,7 +36,7 @@ import { toast } from '../../../ui'
    message WhatsApp prêt (rien ne part seul) ; sans le droit de planifier, le
    bouton devient « Ouvrir le planning ». « Commander les manques » ouvre le MÊME
    dialogue « Préparer la commande » que la vue Matériel. « Donner des nouvelles »
-   (ACHT1904) propose le message WhatsApp prêt ; sans ce droit, il mène à la fiche. « Fixer la réception »
+   (ACHT1904) propose le message WhatsApp prêt ; sans ce droit, « Ouvrir la fiche ». « Fixer la réception »
    ouvre l'écran de réception du chantier, pas sa fiche (qui redemandait le geste). */
 
 const A_RENSEIGNER = 'à renseigner'
@@ -136,11 +136,12 @@ function EnCours({ s }) {
    opposé : son motif est dit tel quel et aucun lien de repli n'est fabriqué ici.
    Ouvrir WhatsApp note le geste au journal du chantier (`nouvelle-donnee`), puis relit la
    journée : la ligne « sans nouvelle » disparaît. Fermer l'aperçu ne note rien.
-   Mêmes droits que la route `lien-whatsapp` ; sans eux, la fiche du chantier. */
+   Mêmes droits que la route `lien-whatsapp` ; sans eux, la fiche n'offre pas ce geste non plus :
+   le bouton dit « Ouvrir la fiche ». */
 const MESSAGE_NOUVELLES = 'Bonjour, nous revenons vers vous au sujet de votre installation solaire. N’hésitez pas à nous répondre ici pour toute question.'
 function GesteNouvelles({ l, vers, className, onFait }) {
   return (
-    <GesteMessage id={l.installation_id} reference={l.reference} vers={vers} className={className} libelle={l.bouton} repli={l.bouton}
+    <GesteMessage id={l.installation_id} reference={l.reference} vers={vers} className={className} libelle={l.bouton} repli="Ouvrir la fiche"
       titre={`Donner des nouvelles à ${clientDe(l)}`} message={MESSAGE_NOUVELLES}
       conseil="Complétez le message dans WhatsApp avec l’avancement du chantier." noteAuJournal="Ouvrir WhatsApp note au journal que vous avez donné des nouvelles."
       noter={async () => { await installationsApi.noterNouvelleDonnee(l.installation_id); await onFait?.() }} />
@@ -207,7 +208,7 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
   if (motif) return (
     <div className="ch-auj__refus">
       <button type="button" className={className.replace(' ch-auj__bouton--or', '')} disabled aria-describedby={`${idMotif}-motif`}>{libelle}</button>
-      <span id={`${idMotif}-motif`} className="ch-auj__motif" role="status">{motif}</span>
+      <span id={`${idMotif}-motif`} className="ch-auj__motif" role="status" title={motif}>{motif}</span>
     </div>
   )
   return (<>
@@ -546,20 +547,24 @@ function heurePassee(t, lueA) {
 // Heure passée, retour, fin : le dernier fait réel, dans les mots du serveur (`etat_libelle`).
 const faitReel = (x) => (x.etat_libelle ? x.etat_libelle[0].toUpperCase() + x.etat_libelle.slice(1) : null)
 
+// `nb_poseurs` nul : une personne seule, pas une équipe. Son genre n'est pas servi : mots neutres.
 function etatEquipe(t, lueA) {
+  const seul = t.nb_poseurs === null
   if (t.statut === 'sur_site') return `Sur site${t.depuis ? ` depuis ${t.depuis}` : ''}`
   const passee = heurePassee(t, lueA)
   if (!t.arrivee_prevue && faitReel(t)) return faitReel(t)
-  if (t.statut === 'pas_parti') return passee ? `Prévue à ${t.arrivee_prevue}, pas encore partie` : 'Pas encore partie'
-  if (t.statut === 'rentre') return 'Rentrée au dépôt'
+  if (t.statut === 'pas_parti') {
+    if (seul) return passee ? `Arrivée prévue à ${t.arrivee_prevue}, pas encore en route` : 'Pas encore en route'
+    return passee ? `Prévue à ${t.arrivee_prevue}, pas encore partie` : 'Pas encore partie'
+  }
+  if (t.statut === 'rentre') return seul ? 'De retour au dépôt' : 'Rentrée au dépôt'
   if (!t.arrivee_prevue) return 'En route'
   return passee ? `En route · attendue depuis ${t.arrivee_prevue}` : `En route · arrivée vers ${t.arrivee_prevue}`
 }
 
 function Equipe({ t, lueA }) {
-  const sousTitre = [t.chantier || A_RENSEIGNER,
-    [minuscule(t.libelle), entier(t.jour) && entier(t.jours_total) ? `jour ${t.jour} sur ${t.jours_total}` : null].filter(Boolean).join(', ')]
-    .filter(Boolean).join(' · ')
+  const rang = entier(t.jour) && entier(t.jours_total) ? `jour ${t.jour} sur ${t.jours_total}` : null
+  const quoi = [t.chantier || A_RENSEIGNER, minuscule(t.libelle)].filter(Boolean).join(' · ')
   const etat = etatEquipe(t, lueA)
   const ck = t.checklist && entier(t.checklist.faits) && entier(t.checklist.total) && t.checklist.total > 0 ? t.checklist : null
   const series = t.series && entier(t.series.releves) && entier(t.series.attendues) ? t.series : null
@@ -584,7 +589,7 @@ function Equipe({ t, lueA }) {
         <span className="ch-auj__initiale" aria-hidden="true">{t.initiale || '·'}</span>
         <div className="ch-auj__ligne-texte">
           <span className="ch-auj__fort">{t.equipe || 'Équipe à renseigner'}{entier(t.nb_poseurs) && t.nb_poseurs > 0 ? ` · ${t.nb_poseurs} ${pluriel(t.nb_poseurs, 'poseur')}` : ''}</span>
-          <Link to={fiche(t.installation_id)} state={DEPUIS_ICI} className="ch-auj__detail ch-auj__lien-discret">{sousTitre}</Link>
+          <Link to={fiche(t.installation_id)} state={DEPUIS_ICI} className="ch-auj__detail ch-auj__lien-discret">{quoi}{rang ? <>{t.libelle ? ', ' : ' · '}<span className="ch-auj__insecable">{rang}</span></> : null}</Link>
         </div>
         <span className="ch-auj__etat" data-statut={t.statut} data-long={etat.length > 30 ? 'oui' : undefined}>{etat}</span>
       </div>
