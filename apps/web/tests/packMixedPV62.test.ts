@@ -305,6 +305,49 @@ describe('pose par ailes d’un L ou d’un T', () => {
     return out;
   }
 
+  /** Rangées trop serrées, TOUTES paires : deux modules en vis-à-vis (ils se recouvrent d'est en ouest) laissent au moins
+   *  l'écart anti-ombrage de la pose qui l'exige. */
+  function serres(panneaux: PackedPanel[], uniforme: 'portrait' | 'landscape', cos: number, pas: Record<'portrait' | 'landscape', number>): string[] {
+    const cote = (p: PackedPanel) => {
+      const o = p.orient ?? uniforme;
+      const l = o === 'portrait' ? 1.303 : 2.384, d = (o === 'portrait' ? 2.384 : 1.303) * cos;
+      return { x: p.cx, y: p.cy, l, d, jeu: pas[o] - d };
+    };
+    const r = panneaux.map(cote);
+    const out: string[] = [];
+    for (let i = 0; i < r.length; i++)
+      for (let j = i + 1; j < r.length; j++) {
+        const a = r[i], b = r[j];
+        if (Math.abs(a.x - b.x) >= (a.l + b.l) / 2 - 1e-3) continue;
+        const vide = Math.abs(a.y - b.y) - (a.d + b.d) / 2;
+        if (vide < Math.max(a.jeu, b.jeu) - 2e-3) out.push(`rangées serrées ${i}/${j} : ${vide.toFixed(2)} m`);
+      }
+    return out;
+  }
+
+  it('D1 — à plat, le remplissage automatique ne pose jamais de rangées plus serrées que l’anti-ombrage', () => {
+    const verifier = (nom: string, pts: Pt[], facture: number) => {
+      const w = solveLive(geo(pts), LAT, facture, [], {}).winner;
+      if (w.layout !== 'mixed') return;
+      // la grille que l'atelier redessine pour ce gagnant (optimizer.ts)
+      const pack = packConfig(geo(pts), LAT, {
+        family: w.family, tiltDeg: w.tiltDeg, azimuthDeg: w.azimuthDeg, setbackM: w.margin === 'keep' ? PERIMETER_SETBACK_M : 0,
+        setbacksM: w.margin === 'keep' ? undefined : { lateralM: 0, extremityM: 0, parapetM: 0 },
+      });
+      const grille = pack.mixed;
+      const pas = { portrait: pack.portrait.rowPitchM, landscape: pack.landscape.rowPitchM };
+      // le repère du pavage suit l'azimut : on juge les rangées dans ce repère
+      const az = (pack.azimuthDeg * Math.PI) / 180, s = [Math.sin(az), Math.cos(az)], u = [-s[1], s[0]];
+      const tournes = grille.panels.map((p) => ({ ...p, cx: p.cx * u[0] + p.cy * u[1], cy: p.cx * s[0] + p.cy * s[1] }));
+      const uniforme = grille.slopeLenM > grille.rowWidthM ? 'portrait' : 'landscape';
+      expect(serres(tournes, uniforme, Math.cos((w.tiltDeg * Math.PI) / 180), pas), nom).toEqual([]);
+    };
+    // le L 12 × 10, encoche 5 × 4, tourné de 180°, à 2 500 DH
+    verifier('L 12×10', [[12, 10], [0, 10], [0, 4], [5, 4], [5, 0], [12, 0]], 2500);
+    verifier('L 16×14', [[16, 14], [0, 14], [0, 6], [7, 6], [7, 0], [16, 0]], 5000);
+    formes().slice(0, 12).forEach((f) => verifier(f.nom, f.pts, 100000));
+  }, 240000);
+
   /** Obstacle plus grand qu'un module (il ne peut pas se cacher entre les points sondés). */
   const obstacleDe = (pts: Pt[], i: number): Pt[] => {
     const haut = Math.max(...pts.map((p) => p[1]));
@@ -322,7 +365,7 @@ describe('pose par ailes d’un L ou d’un T', () => {
         const pack = mode === 'pente'
           ? packFlushPlane({ ring, pitchDeg: 15, facingAzimuthDeg: 180, obstructions: obs })
           : packConfig(ring, LAT, { family: 'south', tiltDeg: 13, azimuthDeg: 180, obstructions: obs });
-        const pose = pack.mixed ?? pack.best;
+        const pose = (mode === 'pente' ? pack.mixed : (pack.mixed as { parAiles?: true }).parAiles ? pack.mixed : undefined) ?? pack.best;
         const actuel = Math.max(pack.portrait.count, pack.landscape.count);
         expect(pose.count, `${mode} ${f.nom}`).toBeGreaterThanOrEqual(actuel);
         expect(pose.count).toBe(pose.panels.length);
@@ -333,7 +376,9 @@ describe('pose par ailes d’un L ou d’un T', () => {
         const oEnu = avecObstacle ? obs[0].map(enu) : ([[1e6, 1e6], [1e6 + 1, 1e6 + 1]] as Pt[]);
         const uniforme = pack.best === pack.landscape ? 'landscape' : 'portrait';
         const cos = Math.cos(((mode === 'pente' ? 15 : 13) * Math.PI) / 180);
-        if (pose !== pack.best) expect(fautes(pack.ringENU, pose.panels, uniforme, cos, oEnu), `${mode} ${f.nom}`).toEqual([]);
+        const pas = { portrait: pack.portrait.rowPitchM, landscape: pack.landscape.rowPitchM };
+        if (pose !== pack.best)
+          expect([...fautes(pack.ringENU, pose.panels, uniforme, cos, oEnu), ...serres(pose.panels, uniforme, cos, pas)], `${mode} ${f.nom}`).toEqual([]);
       });
       expect(gagnantes, mode).toBeGreaterThan(30);
     }

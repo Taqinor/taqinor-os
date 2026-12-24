@@ -159,6 +159,8 @@ export interface LiveConfigEval extends EvalProductionSourced {
   orientationLabel: string;
   layoutLabel: string;
   label: string;
+  /** Lot 69 — la grille « mixte » évaluée est posée aile par aile (seule pose mixte que l'automatique retient). */
+  parAiles?: true;
 }
 
 const ORIENT_FR: Record<OrientationAxis, string> = {
@@ -332,6 +334,7 @@ function evalOne(
     orientationLabel,
     layoutLabel: LAYOUT_FR[layout],
     label: `${tiltDeg}° · ${orientationLabel} · ${LAYOUT_FR[layout]}`,
+    ...(layout === 'mixed' && grid.parAiles && { parAiles: true as const }),
   };
 }
 
@@ -363,10 +366,21 @@ function tiltCandidates(ctx: SolveCtx, locked: number | undefined, orientation: 
   if (orientation === 'eastwest') return [...EW_TILTS];
   return matrixTiltGrid(ctx.latitudeDeg);
 }
-function layoutCandidates(locked: LayoutAxis | undefined, ailes: boolean): LayoutAxis[] {
-  // PV62 — 'mixed' coûte un pavage fin : en AUTO il n'est balayé que sur un contour à coin
-  // rentrant (lot 69, pose par ailes). Sur un toit convexe le balayage reste identique.
-  return locked ? [locked] : ailes ? ['portrait', 'landscape', 'mixed'] : ['portrait', 'landscape'];
+function layoutCandidates(locked: LayoutAxis | undefined): LayoutAxis[] {
+  // PV62 — 'mixed' n'est PAS balayé en AUTO : sur un contour rentrant, `avecAiles` l'essaie après coup.
+  return locked ? [locked] : ['portrait', 'landscape'];
+}
+
+/** Lot 69 — L / T : la pose par ailes, essayée sur la SEULE configuration gagnante (le pavage coûte cher).
+ *  L'ancien mélange rangée par rangée n'entre jamais dans l'automatique (rangées trop serrées). */
+function avecAiles(ctx: SolveCtx, base: LiveConfigEval): LiveConfigEval {
+  if (base.orientation === 'eastwest' || ctx.chassis || !contourRentrant(ctx.ring)) return base;
+  let mieux = base;
+  for (const { family, azimuthDeg } of familyAzes(base.orientation, ctx.roofAz)) {
+    const e = evalOne(ctx, base.orientation, family, azimuthDeg, base.tiltDeg, 'mixed', base.margin);
+    if (e.parAiles && betterLive(e, mieux)) mieux = e;
+  }
+  return mieux;
 }
 function marginCandidates(locked: MarginAxis | undefined, setbacksM?: Partial<PerimeterSetbacks>): MarginAxis[] {
   return locked ? [locked] : retraitsSaisis(setbacksM) ? ['keep'] : ['keep', 'remove']; // ACAL1902
@@ -378,8 +392,7 @@ function solveConstrained(ctx: SolveCtx, locks: AxisLocks, turned: boolean): Liv
   let winner: LiveConfigEval | null = null;
   for (const orientation of orientationCandidates(ctx, locks.orientation, turned)) {
     for (const tiltDeg of tiltCandidates(ctx, locks.tiltDeg, orientation)) {
-      const ailes = orientation !== 'eastwest' && !ctx.chassis && contourRentrant(ctx.ring);
-      for (const layout of layoutCandidates(locks.layout, ailes)) {
+      for (const layout of layoutCandidates(locks.layout)) {
         for (const margin of marginCandidates(locks.margin, ctx.setbacksM)) {
           const e = bestForOrientation(ctx, orientation, tiltDeg, layout, margin);
           if (!winner || betterLive(e, winner)) winner = e;
@@ -387,7 +400,7 @@ function solveConstrained(ctx: SolveCtx, locks: AxisLocks, turned: boolean): Liv
       }
     }
   }
-  return winner!;
+  return locks.layout ? winner! : avecAiles(ctx, winner!);
 }
 
 export interface LiveSolveOptions {

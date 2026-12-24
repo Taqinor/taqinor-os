@@ -36,7 +36,7 @@
 import { distToBoundary, geodesicAreaM2, geodesicPerimeterM, pointInPolygon, type LngLat } from './roof';
 import { obstructionOverlapM2 } from './recouvrementObstacles';
 import { makeClearanceAt, makeHitsObstruction, makeCellInside, makeCellTests, latticeDims } from './estimatorBrainGeom';
-import { PANEL2_WATT, PERIMETER_SETBACK_M, cotesDePavage, resolveSetbacks, extremityTotalM, type Panel2Module, type PerimeterSetbacks } from './roofPro2'; import { auMieuxDesAiles } from './remplissageAiles';
+import { PANEL2_WATT, PERIMETER_SETBACK_M, cotesDePavage, resolveSetbacks, extremityTotalM, type Panel2Module, type PerimeterSetbacks } from './roofPro2'; import { panneauxMixtes } from './remplissageAiles';
 import { projectRingENU, ringUVBounds, uvToENU } from './roofGrid';
 import { chassisApplicable, dimensionsChassis, developperChassis, panVide, type ChassisPose, type OptionChassis } from './estimatorBrainV2Blocs'; // ACAL583
 import { YIELD_TABLE } from './yieldTable';
@@ -918,7 +918,7 @@ export interface PackedPanel {
 
 export interface PanelGrid {
   /** PV62 — 'mixed' = pose choisie rangée par rangée ; chaque panneau porte alors `orient`. */
-  panelOrientation: PanelOrientationMode;
+  panelOrientation: PanelOrientationMode; parAiles?: true; // lot 69 : grille posée aile par aile (seule pose mixte que l'automatique retient)
   count: number;
   kwc: number;
   /** Pas d'empilement appliqué (m) : rangée Sud, ou paire de chevrons E-O. */
@@ -1402,7 +1402,7 @@ export function packConfig(ring: LngLat[], latitudeDeg: number, opts: PackOption
     if (eastWest) return (mixedMemo = best);
     const cP = cellFor(moduleLongM, moduleCourtM);
     const cL = cellFor(moduleCourtM, moduleLongM);
-    const panels: PackedPanel[] = auMieuxDesAiles(packMixedCells(ringENU, obstructionsENU, azimuthDeg, setbacks, cP, cL, clearanceM, overhangM, opts.obstructionClearancesM), { anneau: ringENU, azimutDeg: azimuthDeg, obstructions: obstructionsENU, degagementsM: opts.obstructionClearancesM, degagementM: clearanceM, retraits: setbacks, debordM: overhangM, tolM: EDGE_EPS_M, jeuColonneM: colGapM }, [{ orient: 'portrait' as const, largeurM: cP.rowWidthM, profondeurM: cP.cellDepthM, pasRangeeM: cP.pitchM }, { orient: 'landscape' as const, largeurM: cL.rowWidthM, profondeurM: cL.cellDepthM, pasRangeeM: cL.pitchM }]); // lot 69 : L / T par ailes
+    const { panels, parAiles } = panneauxMixtes<PackedPanel, PanelLayoutOrient>(best.panels, { anneau: ringENU, azimutDeg: azimuthDeg, obstructions: obstructionsENU, degagementsM: opts.obstructionClearancesM, degagementM: clearanceM, retraits: setbacks, debordM: overhangM, tolM: EDGE_EPS_M, jeuColonneM: colGapM }, [{ orient: 'portrait' as const, largeurM: cP.rowWidthM, profondeurM: cP.cellDepthM, pasRangeeM: cP.pitchM }, { orient: 'landscape' as const, largeurM: cL.rowWidthM, profondeurM: cL.cellDepthM, pasRangeeM: cL.pitchM }], () => packMixedCells(ringENU, obstructionsENU, azimuthDeg, setbacks, cP, cL, clearanceM, overhangM, opts.obstructionClearancesM)); // lot 69 : L / T par ailes
     if (panels.length <= best.count) return (mixedMemo = best);
     // Pose DOMINANTE (la plus nombreuse) : elle porte les cotes de la grille ; chacun garde SON `orient`.
     let nPortrait = 0;
@@ -1412,7 +1412,7 @@ export function packConfig(ring: LngLat[], latitudeDeg: number, opts: PackOption
     const rowWidthM = dominant === 'portrait' ? moduleCourtM : moduleLongM;
     mixedMemo = {
       panelOrientation: 'mixed',
-      count: panels.length,
+      count: panels.length, ...(parAiles && { parAiles }),
       kwc: (panels.length * moduleWatt) / 1000,
       rowPitchM: cellFor(slopeLenM, rowWidthM).pitchM,
       panels,

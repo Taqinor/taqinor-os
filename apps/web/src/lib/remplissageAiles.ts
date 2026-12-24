@@ -186,6 +186,18 @@ export function auMieuxDesAiles<T extends { cx: number; cy: number }, O extends 
   return ailes.length > deja.length ? ailes : deja;
 }
 
+/** La pose « Mixte » : les ailes si elles logent plus que la meilleure pose unique (`parAiles`), sinon l'ancien mélange
+ *  rangée par rangée — que le remplissage AUTOMATIQUE ne retient jamais (ses rangées peuvent être trop serrées). */
+export function panneauxMixtes<T extends { cx: number; cy: number }, O extends string>(
+  unique: T[],
+  pan: PanAPaver,
+  poses: PoseAile<O>[],
+  ancien: () => T[],
+): { panels: T[]; parAiles?: true } {
+  const ailes = auMieuxDesAiles(unique, pan, poses);
+  return ailes === unique ? { panels: ancien() } : { panels: ailes as T[], parAiles: true };
+}
+
 /** La pose par ailes mise en grille (cotes de la pose dominante) si elle loge plus que `meilleure`, sinon rien. */
 export function grilleDesAiles<G extends { panels: { cx: number; cy: number }[] }>(
   meilleure: G,
