@@ -761,7 +761,10 @@ describe('IdentityRail — QJR590 fiche client liée', () => {
     render(<IdentityRail state={makeState({ ...GET_LEAD, client_ecart: [] })} onAction={vi.fn()} users={[]} />)
     const bandeau = screen.getByTestId('lw-client-lie')
     expect(bandeau.textContent).not.toContain('diffère')
-    expect(within(bandeau).queryByRole('button')).toBeNull()
+    expect(within(bandeau).queryByRole('button', { name: 'Mettre à jour la fiche client' })).toBeNull()
+    // Le seul geste du bandeau sans écart : le CIN de la fiche client liée.
+    expect(within(bandeau).getAllByRole('button')).toHaveLength(1)
+    expect(within(bandeau).getByTestId('lw-cin-ouvrir')).toBeInTheDocument()
   })
 
   it('pas de client lié → pas de bandeau', () => {
