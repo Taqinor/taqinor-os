@@ -348,7 +348,7 @@ const composer = (chiffrage: object | null, raccordes: number, annualKwh = 26000
   try {
     const modules = new Map(Array.from({ length: n }, (_, i) => [`area-1#${i + 1}`, [0, 0, 0]] as const));
     const chaines = new Map(Array.from({ length: raccordes }, (_, i) => [`area-1#${i + 1}`, 'chaîne 1'] as const));
-    const GRILLE = { count: n, kwc: 12.1, panels: [], rowWidthM: 2, footprintPerPanelM2: 2, slopeLenM: 1 };
+    const GRILLE = { panelOrientation: 'portrait', count: n, kwc: 12.1, panels: [], rowWidthM: 2, footprintPerPanelM2: 2, slopeLenM: 1 };
     const gagnant = { family: 'south', tiltDeg: 20, layout: 'portrait', margin: 'keep', orientation: 'south', placedCount: n, kwc: 12.1, annualKwh, savingsLow: 1, savingsHigh: 2 };
     const ligne = { family: 'south', tiltDeg: 20, orientation: 'portrait', layoutLabel: 'portrait', margin: 'keep', azimuthAxis: 'south', azimuthDeg: 180, placedCount: 22, fitCount: 22, kwc: 15.62, annualKwh, pctOfTarget: 90, label: 'x' };
     const pan = { id: 'area-1', label: '', vertices: rectRing(20, 14), obstacles: [], roofType: 'flat', pitchDeg: 22, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, result: null, renderPlan: null, moduleId: 'produit-7' };
@@ -358,7 +358,7 @@ const composer = (chiffrage: object | null, raccordes: number, annualKwh = 26000
       liveResult: { winner: gagnant, target: 30000 }, matrixResult: { rows: [ligne] }, shadeAnnualFactor: 1, horizonAnnualFactor: 1,
       dom: { areasWindowEl: doc.getElementById('rp9-areas'), areasListEl: doc.getElementById('liste'), areasTotalProdEl: doc.getElementById('tot-prod'), areasTotalKwcEl: doc.getElementById('tot-kwc') } } as unknown as Ctx;
     const deps = { renderScene: vi.fn(), paintComparison: vi.fn(), highlightRow: vi.fn(), syncProductionWindow: vi.fn(), prefillLead: vi.fn(), syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 800, obstructionRings: vi.fn(() => []), setStatus: vi.fn() };
-    createOptimizer(ctx, deps as never).renderConfig({ pack: { origin: [-7, 33], ringENU: [], azimuthDeg: 0, portrait: GRILLE, landscape: GRILLE } as never, grid: GRILLE as never, family: 'south', tiltDeg: 20, azimuthDeg: 0, isReco: true, title: 't', why: 'w', rowId: null });
+    createOptimizer(ctx, deps as never).renderConfig({ pack: { origin: [-7, 33], ringENU: [], azimuthDeg: 0, portrait: GRILLE, landscape: GRILLE } as never, grid: GRILLE as never, family: 'south', tiltDeg: 20, azimuthDeg: 180, isReco: true, title: 't', why: 'w', rowId: null });
     createZones(ctx, { setStatus: vi.fn() }).renderAreasPanel();
     const t = (id: string) => (doc.getElementById(id)?.textContent ?? '').replace(/[\u202f\u00a0]/g, ' ');
     return { carte: t('rp9-reco-prod'), bande: t('rp9-reco-band'), total: t('tot-prod'), variante: t('rp9-variants'), kwc: t('rp9-reco-kwc'), totalKwc: t('tot-kwc'), ligne: (doc.querySelector('[data-area-row]')?.textContent ?? '').replace(/[\u202f\u00a0]/g, ' ') };
