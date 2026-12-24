@@ -2013,3 +2013,18 @@ Aucun constat neuf propre à 86 ; aucun test affaibli vu. Aucune des 9 branches 
 Verts : `stage-names` 195/198 (seuils + son auto-test apportés ; pwsh propre au banc), `backend-lint`, `lint-imports`, migrations, `garde_rendu`, `VERSION_RENDU` 7 comme `main` ; Django 12 modules 450/450 ; frontend 13 fichiers 896/896 ; web 9 fichiers 513/513 + `npm run check`. Non couvert : suites complètes, e2e, pdf.
 
 **Par qui chaque point tombe** : 2, 3, 10 → `cloud-banc84` ; 4 → `cloud-pose-en-l-corrige` `fa8b908389` ; 5 à 9 → décision du fondateur sur `preuves-04` (ou la sortir de l'assemblage) ; 17 → à trancher (le garde passe).
+
+## `lot69/cloud-restes-87-corrige` @ `01e1a83f31` — le lien de variante revient dans l'écran (lane du banc, mesuré dans Chromium ; contre-vérification Opus lancée, ne pas reprendre avant)
+
+- Règle : `56-coque-responsive.css` ~l. 1484 reçoit `:not(.cal-bandeau-fermeture)` ; l. 2151 `padding-block: var(--cal-fermeture-retrait, 6px)` ; `50-coque-atelier.css` ~l. 498 pose 0 px sur la variante à lien. Feuille 56 : 2 226 lignes avant et après. Aucun `!important`.
+
+| Cas, en scène courte (360 × 740, 390 × 664, 360 × 640) | Lien : points visibles / 27 | Débordement | Hauteur du bandeau (85 → avant → après) |
+|---|---|---|---|
+| Variante seule, + 1, + 3 avertissements | 0 → 27 (44 px de haut) | 85-186 px → 0 | 56 → 72 → 100-136 px |
+| `role=alert`, conflit 409 (aussi 390 × 844) | 0 → 27 | 85-115 px → 0 | 56 → 72 → 116 px |
+| « Lecture seule » sans droit (hérité de 85, corrigé au passage) | sans bouton | 781-811 px → 0 | 32 → 32 → **152 px** |
+
+- À 820 et 1 280 px, la variante revient à 44 px (= 85). « Réviser », figé directeur, archivé : mesures identiques avant / après.
+- **Prix à connaître** : en scène courte le bandeau entier prend de la carte — 360 × 640, variante seule : scène 362 px (85) → 302 ; avec `role=alert` : 256 → 176. À juger par la contre-vérification.
+- Tests : 29 fichiers, 1 936 verts, 6 rouges (les `Rail.usage` de 85) ; `node --test` 151/151 ; gardes verts ; test de lecture des feuilles ajouté.
+- Non vérifié : WebKit, appareil réel, e2e.
