@@ -441,6 +441,8 @@ class CreationInterventionTests(TestCase):
     Technicien ne crée pas (planifier est un geste du bureau, ACHT1529), et un
     statut refusé ne laisse plus la ligne créée."""
 
+    JOUR = PoseSurEquipeAbsenteTests.JOUR
+    LIBRE = PoseSurEquipeAbsenteTests.LIBRE
     setUp = PoseSurEquipeAbsenteTests.setUp
     _api = PoseSurEquipeAbsenteTests._api
 

@@ -103,3 +103,12 @@ Cause confirmée à la lecture : le geste de l'écran est `POST chantiers/<pk>/p
 - **G8 — NON reproduit, partiellement traité.** Sans le verdict je ne sais pas sur quel écran ni quel jour « Hamza Chef » est servi « Libre ». Hypothèse, non vérifiée : un chef d'équipe qui n'est pas dans les membres avait sa pose sur une ligne personnelle, donc son équipe se lisait libre. La correction G3 compte désormais le chef comme appartenant à son équipe pour le geste « planifie la pose ». Si le défaut vient d'ailleurs (lecture de la charge dans `planning_semaine`), il reste entier : à reprendre avec le verdict.
 
 Changement de comportement à connaître : en masse, une pose réaffectée à un technicien membre d'une équipe absente va elle aussi dans `non_resolues`.
+
+## CI rouge sur la tête 92d11988ca — deux causes dans ce lot, corrigées
+
+Tests à base toujours **non lancés ici** : la CI jugera. Gardes vertes (flake8, `lint-imports`, `check_api_shapes.py`, `check_forme_code.py`).
+
+1. **`CreationInterventionTests` (3 tests en erreur)** : la classe empruntait le `setUp` de `PoseSurEquipeAbsenteTests` sans ses dates. `JOUR` et `LIBRE` y sont maintenant définis. J'ai relu tous les tests écrits au tour 3 (attributs, aides, imports) : rien d'autre de ce genre trouvé à la lecture.
+2. **`apps/roles/tests.py::test_roles_systeme_suivent_la_grille`** (fichier non touché) : deux corrections.
+   - À la CRÉATION d'une intervention, la grille des rôles parle maintenant AVANT mon refus : un Technicien qui crée en affectant quelqu'un reçoit de nouveau le refus qui nomme `technicien_assign`. Sans affectation, il reçoit toujours « réservé au bureau ».
+   - Tous mes refus de rôle portent `code: 'droit_manquant'` : interventions (PATCH, POST, annuler, supprimer, masse, `confirmer-rdv` avec date) et agenda. **Aussi posé sur le refus partagé « Seul le bureau modifie la fiche du chantier. »** (`FicheReserveeAuBureau`, qui garde `planifier-pose`, `avancer-etape` et les autres écritures de la fiche) : ce refus n'est pas de mon lot, la phrase est inchangée, seule la clé `code` s'ajoute au corps. Les exemples de contrat qui le citent ne montrent que `detail` ; je ne les ai pas modifiés.

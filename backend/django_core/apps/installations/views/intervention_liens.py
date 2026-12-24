@@ -9,7 +9,9 @@ from rest_framework.response import Response
 from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin
 
-from ..droits_intervention import MESSAGE_RESERVE_AU_BUREAU, droits_intervention
+from ..droits_intervention import (
+    MESSAGE_RESERVE_AU_BUREAU, droits_intervention, refus_de_role,
+)
 from ..permissions import peut_modifier_la_fiche
 from . import _openapi as oa
 
@@ -62,9 +64,15 @@ class InterventionReserveeAuBureauMixin:
                 or corps.get('statut') not in STATUTS_DU_TERRAIN)
 
     def check_permissions(self, request):
-        if not peut_modifier_la_fiche(request.user) and self._geste_du_bureau(request):
-            self.permission_denied(request, message=MESSAGE_RESERVE_AU_BUREAU)
+        refuse = (not peut_modifier_la_fiche(request.user)
+                  and self._geste_du_bureau(request))
+        # À la création, la grille des rôles parle d'abord : son refus nomme
+        # le droit manquant (``technicien_assign``, ASEC50).
+        if refuse and getattr(self, 'action', None) != 'create':
+            self.permission_denied(request, message=refus_de_role(MESSAGE_RESERVE_AU_BUREAU))
         super().check_permissions(request)
+        if refuse:
+            self.permission_denied(request, message=refus_de_role(MESSAGE_RESERVE_AU_BUREAU))
 
 
 class CreationAtomiqueMixin:

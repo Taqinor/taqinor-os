@@ -92,7 +92,9 @@ class FicheReserveeAuBureau(BasePermission):
     hérité sans rôle fin, ni superutilisateur n'est touché — le Directeur
     n'est donc jamais bloqué (``core/passe_outre.py`` inchangé)."""
 
-    message = 'Seul le bureau modifie la fiche du chantier.'
+    # Le code machine que la grille des rôles attend de tout refus de droit.
+    message = {'detail': 'Seul le bureau modifie la fiche du chantier.',
+               'code': 'droit_manquant'}
 
     def has_permission(self, request, view):
         return peut_modifier_la_fiche(getattr(request, 'user', None))
