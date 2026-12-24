@@ -297,8 +297,8 @@ describe('ACHT1402 lot 3 — forme de la vue Aujourd\'hui', () => {
 
 /* ACHT1900 / ACHT1901 / ACHT1904 (affichage) — verrou sur le contrat ACTUEL
    (chantiers_aujourdhui.json) : ces trois décisions du 23/12 s'affichent déjà dès que
-   leurs clés sont servies. Le contrat du lot serveur (lane/l5ch3-srv-syntheses, commit
-   5a4f14dc61) est ADDITIF : mêmes clés d'affichage, plus `nature` et `causes` sur la météo
+   leurs clés sont servies. Le contrat du lot serveur (srv-syntheses, plié le 24/12) est
+   ADDITIF : mêmes clés d'affichage, plus `nature` et `causes` sur la météo
    (seule clé nouvelle lue ici), `positions` et `clients_sans_nouvelle` dans la synthèse. */
 describe('lot 3 temps B — affichage sur le contrat actuel', () => {
   it('ACHT1900 — indisponibilité d\'équipe : carte « Équipes sorties » et carte en pointillés, là où la maquette les montre', () => {
@@ -312,7 +312,10 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
   it('ACHT1901 — météo à risque : la phrase servie, telle quelle, en bas de « Sur le terrain » ; rien si la liste est vide ou absente', () => {
     const { container } = rendre(exemple())
     const zone = container.querySelector('.ch-auj__terrain .ch-auj__meteo-zone')
-    expect(zone.textContent).toBe('Pluie annoncée mardi 22 à Fès : l\'électricité du Riad Fassi est à revoir.')
+    // Le texte attendu est CELUI du contrat (le serveur écrit la phrase) : jamais recopié ici.
+    const servis = exemple().meteo_a_risque.map((m) => m.texte)
+    expect(servis.length).toBeGreaterThan(0)
+    expect([...zone.querySelectorAll('.ch-auj__meteo')].map((l) => l.textContent)).toEqual(servis)
     const d = exemple()
     delete d.meteo_a_risque
     expect(rendre(d).container.querySelector('.ch-auj__meteo')).toBeNull()
@@ -333,7 +336,9 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
   it('ACHT1904 — « Client sans nouvelle depuis N jours » dans « À régler », avec « Donner des nouvelles » vers la fiche', () => {
     rendre(exemple())
     const regler = screen.getByRole('region', { name: 'À régler maintenant' })
-    const ligne = within(regler).getByText('Client sans nouvelle depuis 9 jours (attente de livraison).').closest('li')
+    const servie = exemple().a_regler.find((l) => l.genre === 'client_sans_nouvelle')
+    expect(servie.detail).toMatch(/^Client sans nouvelle depuis \d+ jours/)
+    const ligne = within(regler).getByText(servie.detail).closest('li')
     expect(ligne.querySelector('.ch-auj__point')).toHaveAttribute('data-genre', 'client_sans_nouvelle')
     expect(within(ligne).getByRole('link', { name: 'Donner des nouvelles' })).toHaveAttribute('href', '/chantiers?id=107')
   })
