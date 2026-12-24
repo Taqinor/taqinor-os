@@ -26,6 +26,36 @@ const ENTREES_DU_CALEPINAGE = {
   },
 }
 
+/* P100-14 — les mots du métier à la place des clés techniques (mêmes libellés que `services/lestage.py`,
+   qui ne les sert que pour les paramètres DÉJÀ saisis). */
+const LIBELLES = {
+  masse_volumique_air_kg_m3: 'Masse volumique de l’air',
+  vitesse_vent_reference_m_s: 'Vitesse de vent de référence',
+  categorie_terrain: 'Catégorie de terrain',
+  coefficient_terrain: 'Coefficient de terrain',
+  coefficient_pression_soulevement: 'Coefficient de pression (soulèvement)',
+  coefficient_pression_horizontal: 'Coefficient de pression (horizontal)',
+  coefficient_frottement: 'Coefficient de frottement',
+  charge_neige_kn_m2: 'Charge de neige',
+  acceleration_pesanteur_m_s2: 'Accélération de la pesanteur',
+  masse_structure_kg_par_module: 'Masse de structure par module (kit)',
+  surface_module_m2: ENTREES_DU_CALEPINAGE.surface_module_m2.libelle,
+  masse_module_kg: ENTREES_DU_CALEPINAGE.masse_module_kg.libelle,
+  masse_resistante_kg: ENTREES_DU_CALEPINAGE.masse_resistante_kg.libelle,
+  [CLE_POINTS_FIXATION]: 'Nombre de points de fixation par module',
+}
+
+export function libelleDe(cle) {
+  return LIBELLES[cle] || String(cle).replaceAll('_', ' ')
+}
+
+/** Une phrase servie dont certaines données sont nommées par leur clé : la clé devient son libellé. */
+export function enClair(texte) {
+  return Object.keys(LIBELLES).filter((cle) => cle.includes('_'))
+    .sort((a, b) => b.length - a.length)
+    .reduce((phrase, cle) => phrase.replaceAll(cle, LIBELLES[cle]), String(texte))
+}
+
 /**
  * CALX17 — la PROVENANCE d'une entrée de ligne : la source SAISIE quand le
  * serveur la publie, la fiche produit quand l'entrée vient du calepinage, et
@@ -36,7 +66,7 @@ export function provenanceEntree(cle, parametres) {
     .find((parametre) => parametre?.cle === cle)
   if (saisi) {
     return {
-      libelle: saisi.libelle || cle,
+      libelle: saisi.libelle || libelleDe(cle),
       valeur: saisi.valeur,
       unite: saisi.unite || '',
       provenance: saisi.source,
@@ -46,7 +76,7 @@ export function provenanceEntree(cle, parametres) {
   if (connue) {
     return { libelle: connue.libelle, valeur: null, unite: '', provenance: connue.provenance }
   }
-  return { libelle: cle, valeur: null, unite: '', provenance: null }
+  return { libelle: libelleDe(cle), valeur: null, unite: '', provenance: null }
 }
 
 /**
@@ -55,7 +85,7 @@ export function provenanceEntree(cle, parametres) {
  *
  * Elle n'est publiée que si les DEUX nombres sont servis. Le nombre de points
  * par module n'appartient à aucun réglage servi aujourd'hui : la ligne est
- * donc omise, en NOMMANT le champ attendu (`points_fixation_par_module`).
+ * donc omise, en NOMMANT la donnée attendue (en mots, P100-14).
  * Une valeur par défaut (« 4 points, comme d'habitude ») produirait une charge
  * de fixation fausse sur une toiture réelle.
  */
@@ -83,13 +113,13 @@ export function chargeParPointDeFixation(donnees) {
   }
   if (manquants.length) {
     const noms = manquants.includes(CLE_POINTS_FIXATION)
-      ? `« ${CLE_POINTS_FIXATION} » (nombre de points de fixation par module, non servi par les réglages de lestage)`
-      : `« ${CODE_EFFORT} » (l’effort de soulèvement n’est pas calculé)`
+      ? 'le nombre de points de fixation par module (les réglages de lestage ne permettent pas encore de le saisir)'
+      : 'l’effort de soulèvement par module (il n’est pas calculé)'
     return {
       ...commun,
       valeur: null,
       manquants,
-      mention: `Charge par point de fixation non publiée — champ manquant : ${noms}.`,
+      mention: `Charge par point de fixation non publiée — il manque ${noms}.`,
     }
   }
   return {

@@ -4332,7 +4332,7 @@ class PoseReelleTests(_emprunt(RelanceConceptionTests, '_relancer'), _emprunt(Fi
         return {'nb_panneaux': nb, 'kwc': None, 'complete': complete, 'a_la_main': a_la_main,
                 'empreinte_pose': 'f' * 64, 'manquants': [], 'module_produit': module}
 
-    def _calculer(self, company, lead, *, niveau=None, pose=None, calepinage_id=77):
+    def _calculer(self, company, lead, *, niveau=None, pose=None, calepinage_id=77, **kw):
         from apps.ventes.conception import porte_calepinage as P
         from apps.ventes.conception.moteur import calculer_conception
         from apps.ventes.domain import regles_calcul as RC
@@ -4341,7 +4341,7 @@ class PoseReelleTests(_emprunt(RelanceConceptionTests, '_relancer'), _emprunt(Fi
         with mock.patch.object(RC, 'REGLES_COURANTES', niveau or RC.REGLES_COURANTES), \
                 mock.patch.object(P, 'pose_du_calepinage', return_value=pose) as lue, \
                 mock.patch.object(P, 'productible_de_la_pose', return_value=self._servi()) as simulee:
-            resultat = calculer_conception(lead, company, calepinage_id=calepinage_id)
+            resultat = calculer_conception(lead, company, calepinage_id=calepinage_id, **kw)
         return resultat, lue, simulee
 
     def test_niveau_14_la_facade_n_est_jamais_appelee_parite_intacte(self):
