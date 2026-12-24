@@ -380,3 +380,14 @@ describe('ACAL979 — la valeur héritée du réglage société', () => {
     expect(screen.queryByTestId('acal979-societe-iam')).toBeNull()
   })
 })
+
+describe('lot 69 — une lecture des postes en échec ne montre jamais un panneau vide', () => {
+  it('dit l’échec, propose « Réessayer » (sans bouton d’enregistrement), puis relit', async () => {
+    pertes.mockRejectedValueOnce(new Error('boom')).mockResolvedValue({ data: REPONSE_VIDE })
+    rendre()
+    expect(await screen.findByRole('alert')).toHaveTextContent('pas pu être lus')
+    expect(screen.queryByTestId('cal-pertes-enregistrer')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('cal-pertes-poste-iam')).toBeInTheDocument()
+  })
+})
