@@ -7,7 +7,7 @@ import { formatNumber, formatPercent } from '../../../lib/format'
 import { Badge, Button, Card, Input, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
 import { messageLectureSimulation } from '../delaiReseau'
-import { AvisConflit } from './AvisSaisies'
+import { AlerteEcriture, AvisConflit } from './AvisSaisies'
 import { PORTE_RACCORDEMENT } from './ecritureElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
 import RegimeEtInjection from './RegimeEtInjection'
@@ -201,7 +201,7 @@ const CLASSE_BANDEAU = 'border border-destructive/50 bg-destructive/5 px-3 py-2 
 
 function BandeauRefus({ erreurs }) {
   // Lot 80 — `sansReponse` : le serveur n'a rien refusé (délai, relecture…) ; sa phrase se lit seule, aucun champ à corriger.
-  if (erreurs.sansReponse) return <p role="alert" data-testid="calx244-bandeau" className={CLASSE_BANDEAU}>{erreurs.sansReponse}</p>
+  if (erreurs.sansReponse) return <AlerteEcriture signal={erreurs} data-testid="calx244-bandeau" className={CLASSE_BANDEAU}>{erreurs.sansReponse}</AlerteEcriture>
   const cles = Object.keys(erreurs).filter((cle) => cle !== 'error') // `error` : l'enveloppe du serveur, pas un champ
   if (cles.length === 0) return null
   const libelleDe = libelleDuRefus
@@ -209,8 +209,8 @@ function BandeauRefus({ erreurs }) {
   // Aucun champ nommé (permission, repli) : la PHRASE du serveur reste lue, sous le bandeau.
   const generaux = cles.filter((cle) => !libelleDe(cle))
   return (
-    <p
-      role="alert"
+    <AlerteEcriture
+      signal={erreurs}
       data-testid="calx244-bandeau"
       className={CLASSE_BANDEAU}
     >
@@ -229,7 +229,7 @@ function BandeauRefus({ erreurs }) {
         </span>
       ))}
       {generaux.map((cle) => <span key={cle} className="block" data-testid="calx244-refus-general">{erreurs[cle]}</span>)}
-    </p>
+    </AlerteEcriture>
   )
 }
 
