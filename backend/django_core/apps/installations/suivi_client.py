@@ -69,13 +69,13 @@ def _prenom(user):
 
 
 def nom_public(user):
-    """ACHT1519 — une personne nommée au CLIENT : prénom et nom saisis, sinon
+    """ACHT1519 — une personne nommée au CLIENT : son PRÉNOM seul (rejeu C1 :
+    jamais le nom de famille, l'écran dit « L'équipe de Hamza »), sinon
     ``None``. Jamais l'identifiant de connexion, un courriel (ni sa partie
     avant « @ ») ni un repli sur la raison sociale : le bloc est alors omis."""
     if user is None:
         return None
-    nom = ' '.join(p for p in ((getattr(user, 'first_name', '') or '').strip(),
-                               (getattr(user, 'last_name', '') or '').strip()) if p)
+    nom = (getattr(user, 'first_name', '') or '').strip()
     interdits = {(getattr(user, 'username', '') or '').strip().lower(),
                  (getattr(user, 'email', '') or '').strip().lower(),
                  (getattr(user, 'email', '') or '').split('@')[0].strip().lower()}
@@ -110,6 +110,11 @@ def _equipe_sur_place(installation):
 
 
 def _etapes(installation):
+    # Rejeu C1 — même date d'étape que la frise de la fiche (jalon saisi,
+    # sinon passage noté au journal, sinon création pour « signé ») : la
+    # fiche ne dit plus « Signé 24 déc. » quand la page du client ne dit rien.
+    from .entete_chantier import _date_atteinte, _passages_au_journal
+    journal = _passages_au_journal(installation)
     canon = Installation.canonical_statut(installation.statut)
     ordre = [str(s) for s in Installation.STATUT_ORDER]
     rang = ordre.index(canon) if canon in ordre else 0
@@ -118,7 +123,7 @@ def _etapes(installation):
     for i, cle in enumerate(ordre):
         libelle, champ_date = MOTS_DU_CLIENT[cle]
         etat = 'fait' if i < rang or tout_fait else ('en_cours' if i == rang else 'a_venir')
-        date = getattr(installation, champ_date) if champ_date else None
+        date = _date_atteinte(installation, cle, journal) if champ_date else None
         # ACHT1519 — chronologie croissante dans l'ordre des étapes : une date
         # antérieure à une étape précédente, ou portée par une étape pas
         # encore atteinte, est OMISE (jamais corrigée).
@@ -138,6 +143,27 @@ def garanties(installation):
         if mois and mois > 0:
             lignes.append({'cle': cle, 'libelle': libelle, 'duree_mois': int(mois)})
     return lignes
+
+
+def nouvelle_de_visite(installation):
+    """ACHT1520 — la visite technique FAITE avant le chantier, si elle existe
+    (lead lié, visite réalisée) : une ligne datée ; sinon rien."""
+    from apps.visites.selectors_delais import date_visite_faite_du_lead
+    jour = date_visite_faite_du_lead(installation.company, installation.lead_id)
+    if jour is None:
+        return []
+    return [{'type': 'visite', 'date': jour.isoformat(),
+             'texte': 'La visite technique est faite.', 'photo_url': None}]
+
+
+def _duree_jours(installation, debut, fin):
+    """Durée de la pose : celle saisie, sinon comptée du début à la fin servis
+    (les deux jours compris) ; ``None`` sans l'un ni l'autre."""
+    if installation.duree_pose_jours:
+        return installation.duree_pose_jours
+    if debut is not None and fin is not None and fin >= debut:
+        return (fin - debut).days + 1
+    return None
 
 
 def nouvelles(etapes, photos=()):
@@ -231,7 +257,7 @@ def suivi_client(installation, request=None):
         'pose': {
             'date_debut': _iso(debut),
             'date_fin': _iso(fin),
-            'duree_jours': installation.duree_pose_jours,
+            'duree_jours': _duree_jours(installation, debut, fin),
             'fenetre_debut': _iso(getattr(fenetre, 'fenetre_debut', None)),
             'fenetre_fin': _iso(getattr(fenetre, 'fenetre_fin', None)),
             'a_venir': a_venir,
@@ -242,7 +268,8 @@ def suivi_client(installation, request=None):
         'equipe': ({'chef_prenom': _prenom(pose_interv.technicien),
                     'effectif': len(membres_intervention(pose_interv))}
                    if pose_interv is not None else None),
-        'nouvelles': nouvelles(etapes, nouvelles_du_chantier(installation)),
+        'nouvelles': nouvelles(etapes, [*nouvelle_de_visite(installation),
+                                        *nouvelles_du_chantier(installation)]),
         'garanties': garanties(installation),
         'documents': _documents(installation, request),
         'conseiller': _conseiller(installation),

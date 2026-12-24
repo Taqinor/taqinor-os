@@ -117,6 +117,7 @@ export default function ReceptionChantier() {
   const [occupe, setOccupe] = useState(false)
   const [refus, setRefus] = useState({})
   const [aEmettre, setAEmettre] = useState(false)
+  const [versRemise, setVersRemise] = useState(false)
   const [aSigner, setASigner] = useState(false)
   const [suite, setSuite] = useState(null)
   const [notee, setNotee] = useState(null)
@@ -154,7 +155,9 @@ export default function ReceptionChantier() {
     const recette = inst ? await (inst.type_installation === 'agricole'
       ? installationsApi.getRecettePompage(id) : installationsApi.getRecette(id)).then((x) => x.data, () => null) : null
     const etat = { inst, recette, reserves: Array.isArray(lire(r[1])) ? lire(r[1]) : [], pack: lire(r[2]),
-      dossier: lire(r[3]), argent: lire(r[4]), reception: lire(r[5]), erreurDossier: r[3].status === 'rejected' ? await detailErreur(r[3].reason) : null }
+      dossier: lire(r[3]), argent: lire(r[4]), reception: lire(r[5]),
+      // Rejeu G2 — les DEUX lectures des réserves refusées : l'écran ne sait rien, il n'affirme rien.
+      reservesRefusees: r[1].status === 'rejected' && r[5].status === 'rejected', erreurDossier: r[3].status === 'rejected' ? await detailErreur(r[3].reason) : null }
     setD(etat)
     return etat
   }), [id, peutLireVentes])
@@ -183,7 +186,7 @@ export default function ReceptionChantier() {
   const annule = !!(inst.annule || dossier?.chantier?.annule)
   const reception = d.reception ?? {}
   // En-tête (ACHT1507) : la date de pose et l'équipe SERVIES, omises sans source.
-  const sousLigne = [inst.entete?.resume_materiel, jourFr(reception.date_pose), reception.equipe_nom].filter(Boolean).join(' · ')
+  const sousLigne = [inst.entete?.resume_materiel, jourFr(reception.date_pose) ? `pose le ${jourFr(reception.date_pose)}` : null, reception.equipe_nom].filter(Boolean).join(' · ')
   /* UNE liste : celle de la route de la réception quand elle répond (réserves du chantier ET
      de ses interventions, un seul modèle donc des identifiants uniques, avec photo, note
      dictée et retrait) ; sinon celle des réserves du chantier. « Lever » et « Retirer »
@@ -194,6 +197,7 @@ export default function ReceptionChantier() {
   const reserves = toutes.filter((r) => !r.retrait)
   // Le serveur dit si CE compte peut retirer maintenant (bureau avant signature, Directeur après, jamais le Technicien).
   const peutRetirer = reception.peut_retirer_reserve === true
+  const reservesInconnues = d.reservesRefusees === true
   // Qui remplit les cases du chantier joint une photo (`peut_remplir` servi par la fiche).
   const peutPhoto = inst.peut_remplir === true && !annule
   const envoyerPhoto = async (reserveId, fichier) => {
@@ -220,8 +224,13 @@ export default function ReceptionChantier() {
   const levees = reserves.filter((r) => r.statut !== 'ouverte')
   const bloquanteOuverte = ouvertes.some((r) => r.bloquante)
   const pieces = Array.isArray(pack?.pieces) ? pack.pieces : []
-  const remises = pieces.filter((p) => p.present).length
   const remis = rangerPieces(pieces, inst)
+  // Rejeu (2) — UNE liste, comme la maquette : toutes les pièces servies se lisent sans tiroir, et
+  // le compte suit les LIGNES visibles (« 4 sur 6 » = quatre cases cochées sous les yeux). L'accès
+  // à l'application qui manque compte pour une ligne.
+  const lignes = [...remis.principales, ...remis.autres]
+  const totalLignes = lignes.length + (remis.identifiants && !remis.identifiants.present ? 1 : 0)
+  const remises = lignes.filter((l) => l.coche).length
   const acte = dossier?.actes?.find((a) => a.type === 'pv_reception' && !a.ecarte) ?? null
   const action = acte && !annule ? actionPrincipale(acte) : null
   const reste = toNumber(argent?.reste_ttc)
@@ -283,22 +292,23 @@ export default function ReceptionChantier() {
   const entete = inst.entete ?? { client: inst.client_nom || null, ville: inst.site_ville || null }
   // ACHT1405 écart 7 — chaque temps tient sur UNE ligne (maquette : « Fait · 6 sur 6 »,
   // « En cours · 1 notée », « 6 sur 7 · 1 manque », « À faire avec le client ») : mots courts.
-  const manquantes = pieces.length - remises
+  const manquantes = totalLignes - remises
   const etapes = [
     ['verifier', 'Vérifier ensemble', juges.length ? `${conformes} sur ${juges.length}` : (resultat ?? 'aucun essai'), fiche?.passe === true || ['conforme', 'reserves'].includes(fiche?.resultat)],
-    ['reserves', 'Réserves', ouvertes.length ? pluriel(ouvertes.length, 'ouverte') : (reserves.length ? 'toutes levées' : 'aucune'), ouvertes.length === 0],
-    ['documents', 'Documents remis', pieces.length ? `${remises} sur ${pieces.length}${manquantes ? ` · ${manquantes} manque${manquantes > 1 ? 'nt' : ''}` : ''}` : 'pack à préparer', pieces.length > 0 && manquantes === 0],
+    ['reserves', 'Réserves', reservesInconnues ? 'non disponibles' : ouvertes.length ? pluriel(ouvertes.length, 'ouverte') : (reserves.length ? 'toutes levées' : 'aucune'), !reservesInconnues && ouvertes.length === 0],
+    ['documents', 'Documents remis', pieces.length ? `${remises} sur ${totalLignes}${manquantes ? ` · ${manquantes} manque${manquantes > 1 ? 'nt' : ''}` : ''}` : 'pack à préparer', pieces.length > 0 && manquantes === 0],
     ['signature', 'Signature', annule ? 'Chantier annulé' : (ETAT_ACTE[acte?.statut] ?? 'Acte à préparer'), acte?.statut === 'signe'],
   ]
   // Part faite des documents : la barre du temps 3 se remplit d'autant (maquette : or sur 86 %).
-  const partDocuments = pieces.length && manquantes ? Math.round((remises / pieces.length) * 100) : null
+  const partDocuments = pieces.length && manquantes ? Math.round((remises / totalLignes) * 100) : null
   // Le temps EN COURS : le premier qui n'est pas fait. Lui seul porte l'anneau.
-  const courant = etapes.find(([, , , fait]) => !fait)?.[0] ?? null
+  const courant = etapes.find(([cle, , , fait]) => !fait && !(cle === 'reserves' && reservesInconnues))?.[0] ?? null
   const marque = (cle) => (courant === cle ? 'oui' : 'non')
   const versDocuments = () => {
     const cible = document.getElementById('reception-documents')
     cible?.scrollIntoView?.({ block: 'start' })
     cible?.focus()
+    setVersRemise(true)
   }
 
   return (
@@ -372,13 +382,22 @@ export default function ReceptionChantier() {
           ) : (
             <div className="ch-reception__vide" role="status">
               <p className="ch-reception__note">{fiche
-                ? "La fiche de recette est ouverte, mais aucun résultat d'essai n'y est encore saisi."
-                : "Aucune fiche de recette : aucun essai n'est encore saisi pour ce chantier."}</p>
-              <a className="ch-reception__bouton ch-reception__bouton--lien" href={`/chantiers?id=${id}`}>Saisir les essais (fiche du chantier, onglet Jalons)</a>
+                ? "La fiche de recette est ouverte, mais aucun résultat d'essai n'y est encore saisi. Les essais se saisissent dans la fiche du chantier, onglet Jalons."
+                : "Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons."}</p>
+              <a className="ch-reception__bouton ch-reception__bouton--lien" href={`/chantiers?id=${id}`}>Ouvrir la fiche du chantier</a>
             </div>
           )}
         </section>
         <section id="reception-reserves" className="ch-carte ch-reception__reserves" data-courant={marque('reserves')} aria-label="Réserves">
+          {reservesInconnues ? (
+            /* Rejeu G2 — réserves refusées par le serveur (profil ou portée) : ni liste, ni compte,
+               ni « aucune ». L'écran dit seulement qu'il ne les a pas. */
+            <>
+              <div className="ch-reception__tete"><h2 className="ch-reception__titre">Réserves</h2></div>
+              <p className="ch-reception__note" role="status">Les réserves de ce chantier ne sont pas disponibles pour votre compte : rien n'est affirmé ici. Demandez-les au bureau.</p>
+            </>
+          ) : (
+            <>
           {/* ACHT1405 écart 5 — la forme de la maquette : titre, pastille « en cours »,
               compte des réserves notées, la phrase, puis une carte par réserve. Les
               réserves levées restent lisibles derrière « N levées » (rien n'est retiré). */}
@@ -466,45 +485,31 @@ export default function ReceptionChantier() {
           </form>
           {refusDe('reserves')}
           <div className="ch-reception__pied">
-            <span>Rien d'autre à noter ? Passez aux documents remis, à droite.</span>
+            <span role="status">{versRemise ? 'Aucune autre réserve : la suite est à droite, les documents remis puis la signature.' : "Rien d'autre à noter ? Passez aux documents remis, à droite."}</span>
             <button type="button" className="ch-reception__bouton" onClick={versDocuments}>Aucune autre réserve</button>
           </div>
+                    </>
+          )}
         </section>
       </div>
-      <aside className="ch-reception__droite" aria-label="Remise et signature" data-courant={courant === 'documents' || courant === 'signature' ? 'oui' : 'non'}>
+      <aside className="ch-reception__droite" aria-label="Remise et signature" data-courant={versRemise || courant === 'documents' || courant === 'signature' ? 'oui' : 'non'}>
         {/* ACHT1405 écart 6 — « Remis au client aujourd'hui » à la forme de la maquette :
             les garanties avec leur durée, le schéma, puis la carte « Identifiants de
             l'application ». Tout vient des pièces SERVIES du pack (présentes ou non) :
             aucune route ne garde une coche « remis », la case se LIT. Les pièces que
-            la maquette ne montre pas restent sous « Autres pièces du dossier », avec
-            « Générer le pack de remise » (rien n'est retiré). */}
+            la maquette ne montre pas suivent dans la MÊME liste (plus de tiroir : il
+            poussait le bouton doré hors de la fenêtre), puis « Générer le pack de remise ». */}
         <section id="reception-documents" className="ch-reception__docs" aria-labelledby="reception-documents-titre" tabIndex={-1}>
           <div className="ch-reception__tete">
             <h2 id="reception-documents-titre" className="ch-reception__titre">Remis au client aujourd'hui</h2>
-            {pieces.length ? <span className="ch-reception__compte" data-complet={remises === pieces.length ? 'oui' : 'non'}>{`${remises} sur ${pieces.length}`}</span> : null}
+            {pieces.length ? <span className="ch-reception__compte" data-complet={manquantes === 0 ? 'oui' : 'non'}>{`${remises} sur ${totalLignes}`}</span> : null}
           </div>
           {pieces.length ? (
             <>
-              <ul className="ch-reception__pieces">{remis.principales.map(lignePiece)}</ul>
+              <ul className="ch-reception__pieces">{lignes.map(lignePiece)}</ul>
               {remis.detail ? <p className="ch-reception__detail" title={remis.detail}>{remis.detail}</p> : null}
             </>
           ) : <p className="ch-reception__note">Le pack de remise n'est pas encore préparé : aucune pièce à lister.</p>}
-          {remis.autres.length || (pack && !pack.persiste) ? (
-            <details className="ch-reception__autres">
-              <summary>
-                <span>Autres pièces du dossier</span>
-                {remis.autres.length ? <span className="ch-reception__droit">{`${remis.autres.filter((l) => l.coche).length} sur ${remis.autres.length}`}</span> : null}
-              </summary>
-              {remis.autres.length ? <ul className="ch-reception__pieces">{remis.autres.map(lignePiece)}</ul> : null}
-              <p className="ch-reception__note">{pieces.length
-                ? "Cette liste suit les pièces réelles du dossier : elle se met à jour seule et ne se coche pas ici."
-                : "Générez le pack : il rassemble les pièces réelles du dossier."}</p>
-              {pack && !pack.persiste && (
-                <button type="button" className="ch-reception__bouton" disabled={occupe}
-                  onClick={() => geste('pack', () => installationsApi.genererPackRemise(id))}>Générer le pack de remise</button>
-              )}
-            </details>
-          ) : null}
           {remis.identifiants && !remis.identifiants.present ? (
             <div className="ch-reception__identifiants">
               <div><span className="ch-reception__rond" role="img" aria-label="manque" /><strong>Identifiants de l'application</strong></div>
@@ -512,11 +517,16 @@ export default function ReceptionChantier() {
               <p>à créer avec le client</p>
             </div>
           ) : null}
+          {pack && !pack.persiste && (
+            <button type="button" className="ch-reception__bouton" disabled={occupe}
+              onClick={() => geste('pack', () => installationsApi.genererPackRemise(id))}>Générer le pack de remise</button>
+          )}
           {refusDe('pack')}
         </section>
         <hr className="ch-reception__separateur" />
         <section id="reception-signature" className="ch-reception__signature" aria-labelledby="reception-signature-titre">
           <h2 id="reception-signature-titre" className="ch-reception__cache">Signature de la réception</h2>
+          {refusDe('acte')}
           {annule ? <p className="ch-reception__refus" role="status">Ce chantier est annulé : la réception ne peut plus être signée.</p> : null}
           {tropTot ? (
             <p id="reception-trop-tot" className="ch-reception__refus" role="status">
@@ -567,7 +577,6 @@ export default function ReceptionChantier() {
             </p>
           ) : null}
           {suite ? <p className="ch-reception__note" role="status">{suite}</p> : null}
-          {refusDe('acte')}
           {/* ACHT1405 (T1-10) — plus de « Tout le détail du chantier » : le retour du bandeau mène à la fiche. */}
         </section>
       </aside>

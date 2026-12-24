@@ -29,12 +29,15 @@ export default function CoqueChantiers({ config, badgeMateriel: badgeEcran = nul
   // Emplacement de la recherche dans l'en-tête : l'écran y rend SA recherche (portail).
   const [emplacement, setEmplacement] = useState(null)
   const emplacementRecherche = plein ? emplacement : null
+  // Place du geste propre à l'écran, à droite de l'en-tête.
+  const [actions, setActions] = useState(null)
+  const emplacementActions = plein ? actions : null
   // ACHT1427 — l'écran signale la vue SERVIE « etat » : ni rail des autres vues
   // ni en-tête de module (leurs routes répondraient 403 à ce lecteur).
   const [vueEtat, signalerVueEtat] = useState(false)
   const coque = useMemo(
-    () => ({ config, badgeMateriel, plein: plein && !vueEtat, emplacementRecherche, signalerVueEtat }),
-    [config, badgeMateriel, plein, vueEtat, emplacementRecherche],
+    () => ({ config, badgeMateriel, plein: plein && !vueEtat, emplacementRecherche, emplacementActions, signalerVueEtat }),
+    [config, badgeMateriel, plein, vueEtat, emplacementRecherche, emplacementActions],
   )
   // Plein cadre (bureau) : la route passe par `WithAtelier`, sans `<main>` de l'ERP — l'écran porte le
   // repère `main` (WCAG 1.3.1 / 2.4.1, règle axe `landmark-one-main`). Ailleurs, le cadre de l'ERP a le sien.
@@ -42,7 +45,7 @@ export default function CoqueChantiers({ config, badgeMateriel: badgeEcran = nul
   return (
     <ContexteCoque.Provider value={coque}>
       <div className="chantiers-v2 ch-coque" data-cadre={plein && !vueEtat ? 'plein' : undefined}>
-        {plein && !vueEtat && <EnteteModule chemin={pathname} poserEmplacement={setEmplacement} />}
+        {plein && !vueEtat && <EnteteModule chemin={pathname} poserEmplacement={setEmplacement} poserActions={setActions} />}
         {!vueEtat && <RailChantiers config={config} badgeMateriel={badgeMateriel} />}
         <Ecran className="ch-coque__ecran">{children}</Ecran>
       </div>

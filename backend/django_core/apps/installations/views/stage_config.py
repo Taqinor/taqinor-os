@@ -15,6 +15,7 @@ from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
 from authentication.permissions import LectureDuModule
+from core import passe_outre
 from core.viewsets import CompanyScopedModelViewSet
 from apps.core.destroy_mixins import UsageGuardedDestroyMixin
 
@@ -27,27 +28,12 @@ READ_ACTIONS = ['list', 'retrieve']
 
 
 class IsDirecteur(BasePermission):
-    """Réservé au Directeur.
-
-    Autorité : le rôle système « Directeur » (via son signal de permission le
-    plus élevé — le Journal d'activité, réservé Directeur par défaut). Un
-    superuser passe toujours ; un compte HÉRITÉ sans rôle fin garde l'accès
-    historique (palier admin legacy) pour ne jamais régresser un propriétaire
-    existant."""
+    """Réservé au Directeur : la règle est celle, unique, de
+    ``core.passe_outre.est_directeur`` (jamais recopiée ici)."""
     message = "Configuration réservée au Directeur."
 
     def has_permission(self, request, view):
-        user = request.user
-        if not (user and user.is_authenticated):
-            return False
-        if user.is_superuser:
-            return True
-        # Rôle fin : le Directeur porte `journal_activite_voir` (réservé
-        # Directeur par défaut) — le signal le plus discriminant du palier.
-        if getattr(user, 'role_id', None):
-            return 'journal_activite_voir' in (user.role.permissions or [])
-        # Compte hérité sans rôle fin → palier admin legacy (propriétaire).
-        return getattr(user, 'is_admin_role', False)
+        return passe_outre.est_directeur(request.user)
 
 
 class StageModeleViewSet(oa.JsonOnlyMixin, UsageGuardedDestroyMixin, CompanyScopedModelViewSet):

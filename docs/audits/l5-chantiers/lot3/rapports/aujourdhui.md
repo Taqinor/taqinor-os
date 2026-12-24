@@ -73,3 +73,13 @@ Mesures ci-dessous : page STATIQUE (exemple du contrat, coque et rail réels, en
 5. AUJ-2 : « Donner des nouvelles » rend 403 au responsable. L'écran exige déjà responsable ou administrateur et `installation_gerer`, comme la route `lien-whatsapp` ; cause du refus non établie.
 
 **À nettoyer par la lane de la coque :** deux règles mortes de `61-coque.css` (`.ch-auj__recherche`, `.ch-auj__touche`).
+
+## Constat bloquant S7 (24/12) : « Donner des nouvelles » est enregistré
+
+Fusion de `origin/dev-l5-chantiers-lot3` (de917924a6), sans rebase. Cette section remplace la réserve « la ligne ne disparaît PAS après l'envoi » écrite plus haut.
+
+- **Corrigé sur Aujourd'hui** : « Ouvrir WhatsApp » appelle `noterNouvelleDonnee`, puis relit la journée ; la ligne disparaît. L'aperçu dit que l'ouverture est notée au journal. Fermer l'aperçu ne note rien. Enregistrement refusé : le motif est dit, la ligne reste.
+- **Tests** : l'écran entier est rendu, le geste cliqué ; l'appel (chantier 107) et la disparition sont vérifiés, ainsi que la fermeture sans envoi et le refus.
+- **Limite** : l'ERP sait que WhatsApp a été ouvert, pas que le message est parti. Un message abandonné dans WhatsApp est quand même noté « Nouvelles données au client ».
+- **Même manque ailleurs, non touché (pas mes fichiers)** : `MaterielChantiers.jsx`, `GesteNouvelles` (l. 106-132) : le geste ouvre désormais WhatsApp, plus seulement la fiche, mais n'appelle pas `noterNouvelleDonnee` ; `FicheChantier.jsx`, `donner_nouvelles` (l. 55) : ouvre un lien fait par l'écran, sans enregistrer et sans le refus « client opposé ».
+- **AUJ-2 (403)** : `lien-whatsapp` est lu AVANT l'enregistrement ; un compte à qui il est refusé ne peut ni écrire ni noter. srv-syntheses ne reproduit pas le refus (cause probable : le rôle du compte du banc) ; à rejouer sur la pile.

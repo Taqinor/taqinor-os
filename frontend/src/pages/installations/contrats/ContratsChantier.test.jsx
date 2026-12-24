@@ -36,8 +36,9 @@ const refus = (variante) => ({
 })
 
 const RESPONSABLE = { role: 'responsable', role_nom: 'Commercial responsable', permissions: [] }
-// Le Directeur : rôle fin portant `journal_activite_voir` (useEstDirecteur).
-const DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: ['journal_activite_voir'] }
+// Le Directeur : rôle fin portant le droit dédié `passe_outre_directeur` (APOD17), que
+// `useEstDirecteur` lira (APOD2), et « Voir le journal », lu d'ici là.
+const DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: ['passe_outre_directeur', 'journal_activite_voir'] }
 
 function monter(props = {}, auth = RESPONSABLE) {
   const store = configureStore({

@@ -55,20 +55,12 @@ CODE_ECRITURE = 'installation_gerer'
 
 
 class EstDirecteur(BasePermission):
-    """Réservé au Directeur (même règle que la configuration des étapes de
-    chantier) : superuser ; rôle fin portant ``journal_activite_voir`` ;
-    compte hérité sans rôle fin au palier administrateur."""
+    """Réservé au Directeur : la règle est celle, unique, de
+    ``core.passe_outre.est_directeur`` (jamais recopiée ici)."""
     message = 'Réservé au Directeur.'
 
     def has_permission(self, request, view):
-        user = request.user
-        if not (user and user.is_authenticated):
-            return False
-        if user.is_superuser:
-            return True
-        if getattr(user, 'role_id', None):
-            return 'journal_activite_voir' in (user.role.permissions or [])
-        return bool(getattr(user, 'is_admin_role', False))
+        return passe_outre.est_directeur(request.user)
 
 
 def _refus(code, detail, statut_http=status.HTTP_400_BAD_REQUEST):

@@ -52,8 +52,9 @@ lignes d'état quand deux faits sont « à surveiller », le pied avec le lien �
 
 ## Verdict 1 du relecteur (tête eea8a886a9), corrigé
 
-Travail fait d'après la liste reçue par message et les captures `preuve-1/`. `verdicts-1/Chantiers.md` n'était pas encore
-poussé : **E6 et E14 à E17, absents du message, n'ont pas été lus**.
+Verdict écrit lu depuis. E14 à E17 sont les clés serveur listées plus bas. **E6 gardé** : la recherche reste à 44 px
+(maquette 40), la cible tactile du module, et sa taille vient de la coque, hors de ce lot. Le badge « Nouveau » étiré de la
+Liste (E12) est réduit à son texte. Pas changé : le mot « entonnoir » du refus (G6).
 
 | Écart | Ce qui a changé |
 |---|---|
@@ -91,3 +92,10 @@ poussé : **E6 et E14 à E17, absents du message, n'ont pas été lus**.
   eslint 0 ; `check_ownership.py` OK. Un test par écart corrigé dans « Tous les chantiers · verdict 1 », sauf E1, E2, E3,
   E5, E10, G6 et G7, vus au navigateur ou à la capture seulement. Le mode sombre n'a pas été regardé.
 - À rejouer sur la pile réelle par un relecteur.
+
+## Garde `check_tests_source_regex.py`
+
+Le test du menu « Plus » lisait la feuille de style. Il est remplacé par `VueParEtape.menuPlus.test.jsx`, qui monte la coque,
+le rail et l'écran avec les vraies feuilles, ouvre le menu et compare son rang de peinture à celui de tout l'écran ; ses 11
+liens prennent le focus. Rouge si on retire la correction, vert avec. Le menu n'est pas passé dans un portail : `RailChantiers.jsx`
+n'est pas à ce lot, et le rang suffit (11 entrées sur 11 vues au premier plan au navigateur).
