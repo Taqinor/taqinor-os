@@ -210,6 +210,38 @@
   font-weight: 600;
 }
 
+/* Dernières nouvelles (ACHT1406, ACHT1903) : date, phrase, vignettes de 44 px */
+.chantiers-v2 .ch-suivi__nouvelles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.chantiers-v2 .ch-suivi__nouvelle { display: flex; align-items: center; gap: 8px; min-height: 20px; }
+.chantiers-v2 .ch-suivi__nouvelle-date { flex: none; width: 48px; font-size: 13px; font-weight: 600; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-suivi__nouvelle-texte { flex: 1; min-width: 0; font-size: 13px; line-height: 18px; }
+.chantiers-v2 .ch-suivi__vignette {
+  flex: none;
+  display: block;
+  overflow: hidden;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--ch-fond);
+}
+.chantiers-v2 .ch-suivi__vignette > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.chantiers-v2 .ch-suivi__filet { height: 1px; margin: 9px 0; background: var(--ch-filet); }
+.chantiers-v2 .ch-suivi__carte > .ch-suivi__garanties {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 2px 0 0;
+  color: var(--ch-texte-3);
+}
+.chantiers-v2 .ch-suivi__garanties > svg { flex: none; margin-top: 1px; }
+
 /* Vos documents */
 .chantiers-v2 .ch-suivi__documents { margin: 2px 0 0; padding: 0; list-style: none; }
 .chantiers-v2 .ch-suivi__documents > li + li { border-top: 1px solid var(--ch-filet); }

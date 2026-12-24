@@ -226,6 +226,86 @@ describe('SuiviClient — ACHT1902, le client confirme sa date de pose', () => {
   })
 })
 
+describe('SuiviClient — ACHT1406 / ACHT1903, nouvelles, photos relues et garanties', () => {
+  // copie de l'exemple du contrat (lane/l5ch3-srv-terrain 99f54bc4)
+  const PHOTO = '/api/django/public/installations/photo-client/JETON-A/'
+  const NOUVELLES = [
+    { type: 'photo', date: '2026-12-05', texte: 'Photo de votre chantier', photo_url: PHOTO },
+    { type: 'etape', date: '2026-12-04', texte: 'Votre matériel est commandé.', photo_url: null },
+    { type: 'etape', date: '2026-12-01', texte: 'Votre devis est signé.', photo_url: null },
+  ]
+  const GARANTIES = [
+    { cle: 'installation', libelle: 'Garantie de pose', duree_mois: 24 },
+    { cle: 'etancheite', libelle: "Garantie d'étanchéité", duree_mois: 120 },
+  ]
+
+  it('« Dernières nouvelles » : les lignes servies, dans l’ordre servi, dans la carte des documents', () => {
+    const { container } = render(<SuiviClient suivi={{ ...SUIVI, nouvelles: NOUVELLES }} />)
+    const carte = screen.getByRole('region', { name: 'Nouvelles et documents' })
+    expect(within(carte).getByRole('heading', { name: 'Dernières nouvelles' })).toBeInTheDocument()
+    const lignes = [...carte.querySelectorAll('.ch-suivi__nouvelle')]
+    expect(lignes.map((li) => li.querySelector('.ch-suivi__nouvelle-texte').textContent))
+      .toEqual(['Photo de votre chantier', 'Votre matériel est commandé.', 'Votre devis est signé.'])
+    expect(lignes.map((li) => li.querySelector('.ch-suivi__nouvelle-date').textContent.replace(/\s/g, ' ')))
+      .toEqual(['5 déc.', '4 déc.', '1er déc.'])
+    expect(within(carte).getByRole('heading', { name: 'Vos documents' })).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/\bDH\b|MAD|€|prix|marge|montant/i)
+  })
+
+  it('ACHT1903 — une photo relue par le bureau paraît en vignette, par son lien à jeton', () => {
+    render(<SuiviClient suivi={{ ...SUIVI, nouvelles: NOUVELLES }} />)
+    const lien = screen.getByRole('link', { name: /^Voir la photo du samedi 5\sdécembre$/ })
+    expect(lien).toHaveAttribute('href', PHOTO)
+    expect(lien.querySelector('img')).toHaveAttribute('src', PHOTO)
+    // les lignes d'étape n'ont pas de vignette
+    expect(document.querySelectorAll('.ch-suivi__vignette')).toHaveLength(1)
+  })
+
+  it('ACHT1903 — les trois photos d’un même jour tiennent sur une seule ligne', () => {
+    const trois = ['A', 'B', 'C'].map((j) => ({
+      type: 'photo', date: '2026-12-05', texte: 'Photo de votre chantier',
+      photo_url: `/api/django/public/installations/photo-client/${j}/`,
+    }))
+    render(<SuiviClient suivi={{ ...SUIVI, nouvelles: [...trois, NOUVELLES[1]] }} />)
+    const lignes = [...document.querySelectorAll('.ch-suivi__nouvelle')]
+    expect(lignes).toHaveLength(2)
+    expect(lignes[0].querySelectorAll('.ch-suivi__vignette')).toHaveLength(3)
+    expect(lignes[0]).toHaveTextContent('Photos de votre chantier')
+    expect(screen.getByRole('link', { name: /^Voir la photo 3 du samedi 5\sdécembre$/ })).toBeInTheDocument()
+  })
+
+  it('une photo sans lien servi, ou vers un autre site en clair, n’est jamais affichée', () => {
+    const douteuses = [
+      { type: 'photo', date: '2026-12-05', texte: 'Photo de votre chantier', photo_url: null },
+      { type: 'photo', date: '2026-12-05', texte: 'Photo de votre chantier', photo_url: 'http://exemple.invalid/x.jpg' },
+      { type: 'photo', date: '2026-12-05', texte: 'Photo de votre chantier', photo_url: '//exemple.invalid/x.jpg' },
+    ]
+    render(<SuiviClient suivi={{ ...SUIVI, nouvelles: douteuses }} />)
+    expect(document.querySelector('.ch-suivi__vignette')).toBeNull()
+    expect(screen.queryByText('Dernières nouvelles')).toBeNull()
+  })
+
+  it('sans nouvelle servie : aucun bloc « Dernières nouvelles », la carte reste « Vos documents »', () => {
+    render(<SuiviClient suivi={SUIVI} />)
+    expect(screen.queryByText('Dernières nouvelles')).toBeNull()
+    expect(screen.getByRole('region', { name: 'Vos documents' })).toBeInTheDocument()
+    expect(document.querySelector('.ch-suivi__filet')).toBeNull()
+  })
+
+  it('garanties : seulement celles servies, durée en années ou en mois ; liste vide = ligne omise', () => {
+    render(<SuiviClient suivi={{ ...SUIVI, garanties: GARANTIES }} />)
+    const ligne = document.querySelector('.ch-suivi__garanties')
+    expect(ligne.textContent.replace(/\s/g, ' ')).toBe("Garantie de pose : 2 ans · Garantie d'étanchéité : 10 ans")
+    cleanup()
+    render(<SuiviClient suivi={{ ...SUIVI, garanties: [{ cle: 'installation', libelle: 'Garantie de pose', duree_mois: 18 },
+      { cle: 'etancheite', libelle: "Garantie d'étanchéité", duree_mois: null }] }} />)
+    expect(document.querySelector('.ch-suivi__garanties').textContent.replace(/\s/g, ' ')).toBe('Garantie de pose : 18 mois')
+    cleanup()
+    render(<SuiviClient suivi={SUIVI} />)
+    expect(document.querySelector('.ch-suivi__garanties')).toBeNull()
+  })
+})
+
 describe('InterventionSuiviPublicPage — ACHT1371', () => {
   const rendre = () => render(
     <MemoryRouter initialEntries={['/intervention/JETON']}>

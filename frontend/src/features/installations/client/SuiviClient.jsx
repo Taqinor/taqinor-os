@@ -121,6 +121,43 @@ const Icone = ({ d, taille = 18, trait = 2 }) => (
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={d} /></svg>
 )
 
+/* ACHT1406 / ACHT1903 — « Dernières nouvelles » (clé `nouvelles`, au plus 8 lignes
+   servies, de la plus récente à la plus ancienne). Une ligne `etape` porte les
+   mots du serveur ; une ligne `photo` est une photo choisie par le technicien ET
+   relue par le bureau (D-CHL5-4), servie par un jeton propre à la photo. Les
+   photos d'un même jour tiennent sur UNE ligne, comme la maquette. Rien n'est
+   inventé : sans ligne servie, le bloc n'existe pas. */
+const urlSure = (u) => (typeof u === 'string' && (/^\/(?!\/)/.test(u) || /^https:\/\//.test(u)) ? u : null)
+function lignesNouvelles(nouvelles) {
+  const lignes = []
+  for (const n of Array.isArray(nouvelles) ? nouvelles : []) {
+    const texte = typeof n?.texte === 'string' ? n.texte.trim() : ''
+    const photo = n?.type === 'photo' ? urlSure(n.photo_url) : null
+    if (n?.type === 'photo' && !photo) continue
+    if (!texte && !photo) continue
+    const avant = lignes[lignes.length - 1]
+    if (photo && avant?.photos.length > 0 && avant.date === n.date) { avant.photos.push(photo); continue }
+    lignes.push({ date: n.date || null, texte, photos: photo ? [photo] : [] })
+  }
+  return lignes.map((l) => (l.photos.length > 1 && l.texte === 'Photo de votre chantier'
+    ? { ...l, texte: 'Photos de votre chantier' } : l))
+}
+
+/* ACHT1406 — ligne des garanties : seulement celles RÉELLEMENT saisies sur le
+   chantier (clé `garanties`, libellé du serveur + durée) ; liste vide = ligne omise. */
+function dureeEnMots(mois) {
+  if (!entierPositif(mois)) return null
+  if (mois % 12 !== 0) return `${mois}${NB}mois`
+  return mois === 12 ? `1${NB}an` : `${mois / 12}${NB}ans`
+}
+function ligneGaranties(garanties) {
+  const morceaux = (Array.isArray(garanties) ? garanties : [])
+    .map((g) => (typeof g?.libelle === 'string' && g.libelle.trim() && dureeEnMots(g.duree_mois)
+      ? `${g.libelle.trim()}${NB}: ${dureeEnMots(g.duree_mois)}` : null))
+    .filter(Boolean)
+  return morceaux.length > 0 ? morceaux.join(' · ') : null
+}
+
 /* ACHT1902 — la réponse du client à sa date de pose. États servis :
    a_confirmer / confirmee / autre_date_proposee (rien à confirmer = `null`, le
    bloc n'existe pas). Le serveur écrit tout : la confirmation, ou la tâche du
@@ -232,6 +269,8 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const s = suivi || {}
   const etapes = Array.isArray(s.etapes) ? s.etapes : []
   const documents = Array.isArray(s.documents) ? s.documents : []
+  const nouvelles = lignesNouvelles(s.nouvelles)
+  const garanties = ligneGaranties(s.garanties)
   const idx = etapes.findIndex((e) => e.etat === 'en_cours')
   const rang = Number.isInteger(s.etape_courante) ? s.etape_courante : idx >= 0 ? idx + 1 : null
   const courante = idx >= 0 ? etapes[idx] : rang ? etapes[rang - 1] : null
@@ -332,7 +371,27 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
 
       {children}
 
-      <section className="ch-suivi__carte" aria-label="Vos documents">
+      <section className="ch-suivi__carte" aria-label={nouvelles.length > 0 ? 'Nouvelles et documents' : 'Vos documents'}>
+        {nouvelles.length > 0 && (
+          <>
+            <Sous className="ch-suivi__h2">Dernières nouvelles</Sous>
+            <ol className="ch-suivi__nouvelles">
+              {nouvelles.map((n) => (
+                <li key={`${n.date}|${n.texte}|${n.photos[0] || ''}`} className="ch-suivi__nouvelle">
+                  <span className="ch-suivi__nouvelle-date">{dateCourte(n.date)}</span>
+                  <span className="ch-suivi__nouvelle-texte">{n.texte}</span>
+                  {n.photos.map((url, i) => (
+                    <a key={url} className="ch-suivi__vignette" href={url} target="_blank" rel="noopener noreferrer"
+                      aria-label={`Voir la photo${n.photos.length > 1 ? ` ${i + 1}` : ''}${dateLongue(n.date) ? ` du ${dateLongue(n.date)}` : ''}`}>
+                      <img src={url} alt="" width="44" height="44" loading="lazy" />
+                    </a>
+                  ))}
+                </li>
+              ))}
+            </ol>
+            <div className="ch-suivi__filet" aria-hidden="true" />
+          </>
+        )}
         <Sous className="ch-suivi__h2">Vos documents</Sous>
         {documents.length > 0 ? (
           <ul className="ch-suivi__documents">
@@ -353,6 +412,12 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
           </ul>
         ) : (
           <p className="ch-suivi__vide">Aucun document à consulter pour le moment.</p>
+        )}
+        {garanties && (
+          <p className="ch-suivi__garanties">
+            <Icone taille={16} trait={1.9} d="M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 000-17zM12 7.5V12l3 2" />
+            <span>{garanties}</span>
+          </p>
         )}
       </section>
 
