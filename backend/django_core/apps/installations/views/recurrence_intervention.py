@@ -45,8 +45,11 @@ class RecurrenceInterventionViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet)
         if self.action in ('list', 'retrieve'):
             return [LectureDuModule()]
         # Critique tour 3 : une récurrence CRÉE des interventions datées.
-        return [IsResponsableOrAdmin(), DroitDeLaGrille('intervention_gerer')(),
-                PlanifierAuBureau()]
+        gardes = [IsResponsableOrAdmin(), DroitDeLaGrille('intervention_gerer')()]
+        # Un verbe que la route ne sert à personne (``action`` vide : DRF juge
+        # les permissions AVANT de répondre 405) garde ses gardes d'avant, pour
+        # que le Technicien lise 405 comme tout le monde.
+        return gardes + ([PlanifierAuBureau()] if self.action else [])
 
     def get_queryset(self):
         qs = super().get_queryset()
