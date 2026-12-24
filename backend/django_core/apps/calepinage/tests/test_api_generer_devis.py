@@ -865,6 +865,21 @@ class AvertissementsDuDevisFinalTest(BaseApiCalepinage):
         ligne = self._journal_passe_outre().get(object_id=str(devis.pk))
         self.assertIn(self.petit.nom, ligne.detail)
 
+    def test_passe_outre_du_couple_couvre_la_tension_du_materiel_dc(self):
+        """Une chaîne au-dessus de la tension du matériel DC (bloquant né avec f7f9ee12dd) est jugée par le même
+        contrôle de chaîne que les autres bloquants du couple : le passe-outre du Directeur tient, le journal le dit.
+        Sans l'en-tête, le refus demeure. Mutant « code hors de CODES_BLOQUANTS_DU_COUPLE » ⇒ 409, rouge."""
+        organes = {'code': 'CH_VOC_FROID_AU_DESSUS_ORGANES_DC', 'libelle': 'Chaîne au-dessus du matériel DC.',
+                   'detail': 'Voc à froid 1 078,8 V > 1 000 V'}
+        self._poser(entree={'onduleur_produit': self.petit.pk, 'nombre_onduleurs': 1})
+        patch, _ = self._verdict_reduit([organes])
+        with patch:
+            self._generer(statut=409)
+            self.assertFalse(self._journal_passe_outre().exists())
+            reponse, devis = self._generer(HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
+        self.assertTrue(reponse.data['devis'])
+        self.assertTrue(self._journal_passe_outre().filter(object_id=str(devis.pk)).exists())
+
     def test_acal2145_autre_bloquant_reste_refuse_et_nomme(self):
         """Passe-outre du couple accordé, mais un AUTRE contrôle bloque (terre non justifiée) : 409 qui ne liste
         QUE ce bloquant restant, dit que le passe-outre est accordé ; aucun devis, aucune ligne au journal."""

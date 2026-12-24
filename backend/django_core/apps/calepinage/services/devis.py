@@ -1367,7 +1367,8 @@ GESTE_COUPLE_PASSE_OUTRE = ('devis généré avec le panneau « %(panneau)s » e
 #: outre le couple, ces bloquants sont le même fait : ils ne refusent plus le devis une seconde fois.
 CODES_BLOQUANTS_DU_COUPLE = frozenset({
     'CH_VOC_FROID_AU_DESSUS_V_MAX', 'CH_VMP_FROID_AU_DESSUS_MPPT', 'CH_VMP_CHAUD_SOUS_MPPT',
-    'CH_VMP_CHAUD_SOUS_DEMARRAGE', 'CH_ISC_CUMULE_HORS_SPECIFICATION', 'CH_FENETRE_VIDE'})
+    'CH_VMP_CHAUD_SOUS_DEMARRAGE', 'CH_ISC_CUMULE_HORS_SPECIFICATION', 'CH_FENETRE_VIDE',
+    'CH_VOC_FROID_AU_DESSUS_ORGANES_DC'})
 #: Le motif de la dérogation électrique que ce passe-outre consigne (fil des dérogations et chatter).
 MOTIF_COUPLE_PASSE_OUTRE = ('Passe-outre du directeur : le panneau « %(panneau)s » et l’onduleur « %(onduleur)s » '
                             'sont posés malgré leur incompatibilité (%(raison)s)')
