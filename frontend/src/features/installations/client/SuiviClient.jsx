@@ -365,7 +365,9 @@ function avecLeJourDeLaPose(etapes, nouvelles, pose) {
 const jourFutur = (iso) => (lireDate(iso) && iso.slice(0, 10) > aujourdhuiIso() ? iso.slice(0, 10) : null)
 function retourDeLEquipe(pose) {
   const jour = pose?.commencee ? jourFutur(pose.prochain_jour) : null
-  return jour ? `Votre équipe revient ${dateLongue(jour)}.` : null
+  // PC7-02 — la fin prévue reste dite ; tombant ce même jour, elle tient dans la même phrase.
+  const dernier = jour && jourFutur(pose.date_fin) === jour ? ', dernier jour prévu de la pose' : ''
+  return jour ? `Votre équipe revient ${dateLongue(jour)}${dernier}.` : null
 }
 /* PC4-02 — pose commencée : le jour en cours sur le total, son premier jour, puis la suite. */
 function lignesDePoseEnCours(pose, datePose, retour) {
@@ -376,7 +378,7 @@ function lignesDePoseEnCours(pose, datePose, retour) {
     entierPositif(n) && entierPositif(total) && total > 1 && n <= total ? `Aujourd'hui, jour ${n} sur ${total}.` : null,
     datePose ? `Pose commencée ${datePose}.` : null,
     retour,
-    !retour && fin ? `Fin de la pose prévue ${dateLongue(fin)}.` : null,
+    fin && !(retour && fin === jourFutur(pose.prochain_jour)) ? `Fin de la pose prévue ${dateLongue(fin)}.` : null,
   ].filter(Boolean)
 }
 /* PC3-06 — hors pose, la carte dit la date de l'étape si elle est servie, et l'étape suivante. */
