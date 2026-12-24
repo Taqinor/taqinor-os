@@ -570,3 +570,32 @@ La réserve du constat ci-dessus est levée : **aucun rouge n'est dû au garde.*
 - Fusion avec `lot69/cloud-banc74` : `git merge-tree` sans conflit.
 
 **À reprendre par l'orchestrateur** : `49c9697c4c` et `95d08a7643`. Effet attendu en CI : plus aucun appel réel à PVGIS, Meta ni MapTiler depuis les tests Django et ce test web.
+
+## Assemblage `lot69/integration-79` @ `e8dd088164` — **PAS PRÊT POUR LA CI** (juge Opus)
+
+Base `0867dc1ea4` et `main` `cf030ad5a9` sont ancêtres. Entrées : `docs-107b`, `toits-110`, `restes-108`. 97 fichiers, aucune migration.
+
+| N° | Rouge / défaut | Origine | Correctif |
+|---|---|---|---|
+| 1 | **Contour croisé transmis au lead** (site public → devis automatique faux) | APPORTÉ par `toits-110` (refusée par le banc à `71fdfdd1ab`) | lane du banc en cours sur `lot69/cloud-banc79` |
+| 2 | Empreinte `docs/CODEMAP.md` périmée | APPORTÉ (4 fichiers neufs, `publics.js` supprimé) | à refaire en tout dernier (orchestrateur) |
+| 3 | `check_frontend_query_params` (`PanneauDocuments.jsx:865`) | hérité de la base | `3873f53cb8` (`lot69/cloud-banc76`) |
+| 4 | `node --test` : 3 échecs (SPL291 ×2, SPL292) | hérité | `33dc945c9d` (`lot69/cloud-banc76`) ou `ci-78` |
+| 5 | `check_openapi_schema` : 4 opérations `parametres/facteur-co2/` absentes | hérité | `lot69/ci-78` |
+| 6 | `test_check_api_shapes` : `RESOLUES` ignore les portes du facteur CO₂ | hérité | `ci-78` |
+| 7 | `check_resultat_ecrivain_unique` + son test (`services/variantes.py:497`) | hérité | `ci-78` |
+| 8 | Django `test_calx297_rapport_etude…test_imprime_les_valeurs_de_l_exemple_du_contrat` (l. 1045) : attend « (règle COUV-AUTO) », absent de l'exemple servi | hérité (rouge sur la base) | **aucun trouvé** (ni `ci-78`, ni `dev-lot78`) — lane du banc en cours |
+
+**Essai de combinaison** (worktree du juge, rien poussé) : `lot69/ci-78` (`62c6a3fed8`) fusionne sans conflit ; avec `3873f53cb8` en plus, les points 3 à 7 passent au vert (`src/api/*.test.mjs` 177/177). Restent 1, 2 et 8.
+
+**Preuve du point 1** : `mapDraw.ts::addVertex` passe par `traceValide.ts::refusCoin`, qui ne juge plus le côté de fermeture ; `captureBoot.ts:285::currentOutline` transmet dès 3 coins sans tester `closed`. Sonde navigateur, coins (0,0)(10,0)(10,10)(14,6) non fermés : l'assemblage transmet 4 coins croisés, 10,0 m² ; la base refuse le 4ᵉ coin et garde 50,1 m². Sonde serveur, `plafond_physique_du_contour` : 3 panneaux au lieu de 16 ; avec (15,5), aire nulle et plafond `None` — plus de limite de toit. Le trajet lead → devis est lu, pas exécuté de bout en bout.
+
+**État des défauts connus** : publics des documents — LEVÉ (table unique `publics_pieces.py`, conforme à D-ACAL-372) ; `VERSION_RENDU` 6, entrées 3 et 4 de `main` intactes ; cartes Éco/Max sur câble vivant — absent ; pompe d'un brouillon au rapport — absent ; plan multi-feuilles — levé.
+
+**À trancher par le fondateur** : le pavage ≈ 3 fois plus lent (« Zone 1 → Zone 2 → Zone 1 » seul : assemblage 9,25 et 8,20 s, `main` 2,80 s ; aucune décision écrite) ; la limite de « Remplir automatiquement » — `PLAFOND_MODULES = 2000` en dur, **déjà sur `main`**, contre 500 dans le JSON (D-ACAL-345 « à confirmer ») ; le public de `dossier_fin_chantier` et de `plan_cablage`.
+
+**Gardes** : `backend-lint-fast` 59/59 ; `stage-names` 192/198 (points 2, 3, 6, 7 ×2 + le test pwsh du banc) ; `lint-imports` 22/22, flake8, eslint, `npm run check` verts ; OpenAPI rouge (point 5). **Tests** : Django 37 modules → 1 031 tests, 1 échec (point 8) ; vitest 490 + 470 verts ; `node --test` 4 748, 3 échecs (point 4).
+
+**Optionnel** : `planche_mentions.py` et `planche_pan.py` manquent dans `FICHIERS` de `garde_rendu.py` — un futur changement de rendu y passerait sans rougir.
+
+**Non vérifié** : suites entières, tests `pdf`/`slow`, e2e, bandit et api-fuzz (deux commits de `ci-78` les visent).
