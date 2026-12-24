@@ -37,9 +37,10 @@ def lignes_jumelles(ligne, lignes):
     """Les AUTRES ``lignes`` comptées du même produit vendues avec la ``ligne`` (deux lignes d'une pièce valent une
     ligne de deux) : celles de sa variante, et toutes quand l'une est COMMUNE, puisqu'une option vend ses lignes
     communes plus les siennes. Fonction PURE."""
-    memes = [li for li in lignes if li.pk != ligne.pk and ligne.produit_id is not None
-             and li.produit_id == ligne.produit_id and getattr(li, 'compte_dans_totaux', True) and li.quantite]
-    if ligne.variante and all(li.variante for li in memes):
+    memes = [li for li in lignes if li is not ligne and ligne.produit_id is not None
+             and li.produit_id == ligne.produit_id and li.pk != ligne.pk
+             and getattr(li, 'compte_dans_totaux', True) and li.quantite]
+    if memes and ligne.variante and all(li.variante for li in memes):
         return [li for li in memes if li.variante == ligne.variante]
     return memes
 
@@ -305,7 +306,8 @@ def onduleurs_a_cote(ligne, onduleurs):
     def place(li):
         return getattr(li, 'role_devis', None) or _famille_de_ligne(li), li.variante or ''
 
-    return [li for li in onduleurs if li.pk and li.pk != ligne.pk and li.produit_id != ligne.produit_id
+    return [li for li in onduleurs if li is not ligne and li.pk and li.pk != ligne.pk
+            and li.produit_id != ligne.produit_id
             and place(li) == place(ligne) and getattr(li, 'compte_dans_totaux', True) and li.quantite]
 
 
