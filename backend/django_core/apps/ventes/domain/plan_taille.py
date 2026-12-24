@@ -39,15 +39,20 @@ MSG_PANNEAUX_VERROUILLES = (
     'taille de %s panneaux. Corrigez cette quantité sur le devis, ou revenez à une '
     'taille qui la respecte.')
 MSG_ONDULEUR_GARDE = (
-    "L'onduleur « %s » porte un prix ou une quantité saisis à la main : il est "
-    'gardé, alors que %s panneaux appellent « %s ».')
+    "L'onduleur « %s » %s : il est gardé, alors que %s panneaux appellent « %s ».")
+RAISON_PRIX_TAPE = 'porte un prix saisi à la main'
+RAISON_QUANTITE_TAPEE = 'porte une quantité saisie à la main'
+RAISON_REMISE = 'porte une remise négociée'
+RAISON_HORS_CATALOGUE = "n'a pas de prix au catalogue"
+RAISON_PRIX_DIFFERENT = 'porte un prix différent du catalogue actuel'
 MSG_VILLAS_NON_REPARTIES = (
     'Ce devis compte plusieurs villas : %s panneaux ne peuvent pas être répartis entre elles '
     'automatiquement. Corrigez le nombre de panneaux villa par villa sur le devis.')
-MSG_MATERIEL_ADAPTE = 'Matériel adapté à %s panneaux : « %s » remplace « %s ».'
+MSG_MATERIEL_ADAPTE = (
+    'Matériel adapté à %s panneaux : « %s » remplace « %s », au prix catalogue du jour.')
 MSG_SUBSTITUTION_NEGOCIEE = (
-    'La ligne « %s » porte un prix ou une remise négociés : '
-    'la remplacer par « %s » les effacerait. Remettez la ligne '
+    'La ligne « %s » %s : '
+    'la remplacer par « %s » effacerait le prix convenu. Remettez la ligne '
     'au prix catalogue, ou faites la substitution à la main '
     'sur le devis.')
 
@@ -105,15 +110,29 @@ def _famille(role):
     return role
 
 
-def _au_prix_catalogue(ligne):
+def _raison_du_prix(ligne):
+    """Pourquoi le prix de la ligne appartient au VENDEUR ; vide s'il vient du catalogue.
+
+    Une ligne posée par la composition (``ligne_composee``) reçoit la marque ``prix_manuel``
+    dès que quelqu'un tape son prix. Sans cette marque, un prix différent de celui du
+    catalogue dit seulement que le CATALOGUE a bougé depuis : rien n'a été négocié. Une ligne
+    dont la provenance n'est pas connue garde le bénéfice du doute, et la phrase le dit.
+    """
+    if getattr(ligne, 'prix_manuel', False):
+        return RAISON_PRIX_TAPE
     prix = getattr(getattr(ligne, 'produit', None), 'prix_vente', None)
-    return (prix is not None and not getattr(ligne, 'prix_manuel', False)
-            and _decimal(ligne.prix_unitaire).quantize(Decimal('0.01'))
-            == _decimal(prix).quantize(Decimal('0.01')))
+    if prix is None:
+        return RAISON_HORS_CATALOGUE
+    if getattr(ligne, 'ligne_composee', None) or (
+            _decimal(ligne.prix_unitaire).quantize(Decimal('0.01'))
+            == _decimal(prix).quantize(Decimal('0.01'))):
+        return ''
+    return RAISON_PRIX_DIFFERENT
 
 
-def _saisie_a_la_main(ligne):
-    return getattr(ligne, 'quantite_manuelle', False) or not _au_prix_catalogue(ligne)
+def _raison_de_garder(ligne):
+    return (RAISON_QUANTITE_TAPEE if getattr(ligne, 'quantite_manuelle', False)
+            else _raison_du_prix(ligne))
 
 
 class _Cible:
@@ -346,11 +365,12 @@ class _Atelier:
                         _composition(self.contexte, n, True, None) for n in (int(self.avant[v]), self.nb)))
             if not actuels or not voulus or _signature(actuels) == _signature(voulus):
                 continue
-            if any(_saisie_a_la_main(li) for li in actuels):
+            raison = next(filter(None, map(_raison_de_garder, actuels)), '')
+            if raison:
                 self.onduleur_garde.add(v)
                 if _puissance(actuels) is None or _puissance(actuels) < (_puissance(voulus) or 0):
                     self.plan.avertissements.append(
-                        MSG_ONDULEUR_GARDE % (_noms(actuels), self.nb, _noms(voulus)))
+                        MSG_ONDULEUR_GARDE % (_noms(actuels), raison, self.nb, _noms(voulus)))
                 continue
             if _signature(actuels) != _signature(repere):
                 puissance = _puissance(actuels)
@@ -376,7 +396,7 @@ class _Atelier:
             return
         voulues = self.cible['avec'].lignes('batterie')
         modules = int(self.config.get('batterie_nb_modules') or 0)
-        saisie = any(_saisie_a_la_main(li) for li in actuelles)
+        saisie = any(_raison_de_garder(li) for li in actuelles)
         remplacer = False
         if voulues and not saisie:
             onduleur = next(iter(self.famille('onduleur', 'avec')), None)
@@ -397,12 +417,12 @@ class _Atelier:
             self.plan.batterie_modules = modules
 
     def substitutions(self, produits):
-        from apps.ventes.domain.composition import _est_au_prix_catalogue
         for role, produit in produits.items():
             for ligne in [li for li in self.lignes if self.role(li) == role]:
-                if not _est_au_prix_catalogue(ligne):
+                raison = _raison_du_prix(ligne) or (RAISON_REMISE if _decimal(ligne.remise) else '')
+                if raison:
                     self.plan.blocage = self.plan.blocage or MSG_SUBSTITUTION_NEGOCIEE % (
-                        ligne.designation or 'sans nom', getattr(produit, 'nom', '') or 'ce produit')
+                        ligne.designation or 'sans nom', raison, getattr(produit, 'nom', '') or 'ce produit')
                 self._changer_produit(ligne, produit, getattr(produit, 'nom', ''),
                                       getattr(produit, 'prix_vente', None))
                 self.plan.substitutions[role] = ligne.designation

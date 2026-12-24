@@ -403,6 +403,60 @@ class CarteEgaleDevisTests(_BasePrixCarte):
             lignes, list(devis.lignes.values_list('pk', 'designation', 'quantite', 'prix_unitaire')))
 
 
+class CatalogueQuiABougeTests(_BasePrixCarte):
+    """Un prix qui diffère du catalogue parce que LE CATALOGUE a bougé n'a pas été négocié."""
+
+    def _hausse(self, scenario='sans', **provenance):
+        """Le devis est composé, puis tous les prix du catalogue montent de 10 %."""
+        devis = self.dossier(12, scenario)
+        if provenance:
+            devis.lignes.update(**provenance)
+        for produit in Produit.objects.filter(company=self.company):
+            Produit.objects.filter(pk=produit.pk).update(prix_vente=produit.prix_vente * Decimal('1.1'))
+        return self.relire(devis)
+
+    def _appliquee(self, devis, nb, **config):
+        devis = self.regler(devis, nb, **config)
+        carte = self.prix_des_cartes(devis)['recommande']
+        rendu = self.appliquer(devis)
+        self.assertEqual(carte, self.totaux(devis))
+        return ' '.join(rendu['avertissements'])
+
+    def test_onduleur_compose_suit_la_taille_au_prix_du_jour(self):
+        for scenario, debut in (('sans', 'Onduleur réseau'), ('avec', 'Onduleur hybride')):
+            with self.subTest(scenario=scenario):
+                devis = self._hausse(scenario)
+                panneau = self.ligne(devis, 'Panneau').prix_unitaire
+                self.assertIn('8kW', self.ligne(devis, debut).designation)
+                dit = self._appliquee(devis, 16)
+                onduleur = self.ligne(devis, debut)
+                self.assertIn('10kW', onduleur.designation)
+                self.assertEqual(onduleur.prix_unitaire, onduleur.produit.prix_vente)
+                self.assertIn('« %s » remplace' % onduleur.designation, dit)
+                self.assertIn('au prix catalogue du jour', dit)
+                self.assertNotIn('à la main', dit)
+                # Le matériel gardé garde aussi le prix que le devis lui donne.
+                self.assertEqual(self.ligne(devis, 'Panneau').prix_unitaire, panneau)
+
+    def test_provenance_inconnue_garde_l_onduleur_pour_la_vraie_raison(self):
+        """Rien ne prouve que le prix vient du catalogue : gardé, sans inventer de saisie."""
+        for provenance in (None, False):
+            with self.subTest(provenance=provenance):
+                devis = self._hausse(ligne_composee=provenance)
+                nom = self.ligne(devis, 'Onduleur').designation
+                dit = self._appliquee(devis, 16)
+                self.assertEqual(self.ligne(devis, 'Onduleur').designation, nom)
+                self.assertIn('un prix différent du catalogue actuel', dit)
+                self.assertNotIn('à la main', dit)
+
+    def test_substitution_acceptee(self):
+        devis = self._hausse()
+        autre = Produit.objects.get(company=self.company, nom__startswith='Onduleur réseau Huawei 12kW')
+        self._appliquee(devis, 12, equipements={'onduleur_reseau': autre.pk})
+        self.assertEqual(self.ligne(devis, 'Onduleur').produit, autre)
+        self.assertEqual(self.ligne(devis, 'Onduleur').prix_unitaire, autre.prix_vente)
+
+
 class CarteDesVillasTests(_BasePrixCarte):
     """Plusieurs villas : la carte chiffre ce que l'application ÉCRIT, groupe par groupe."""
 
@@ -526,7 +580,7 @@ class CarteSansPrixTests(_BasePrixCarte):
         devis = self.poser_tailles(self.dossier(12), 10, 16)
         devis.lignes.filter(designation__startswith='Onduleur').update(remise=Decimal('10'))
         autre = Produit.objects.get(company=self.company, nom__startswith='Onduleur réseau Huawei 12kW')
-        self._refus(devis, 12, 'négociés', equipements={'onduleur_reseau': autre.pk})
+        self._refus(devis, 12, 'une remise négociée', equipements={'onduleur_reseau': autre.pk})
 
     def test_taille_que_les_villas_ne_portent_pas(self):
         devis = self.poser_tailles(self.villas(self.dossier(12)), 20, 28)
