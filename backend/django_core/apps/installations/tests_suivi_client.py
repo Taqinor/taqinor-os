@@ -166,6 +166,76 @@ class SuiviClientTests(TestCase):
             role=Role.objects.get(company=autre, nom='Directeur'))
         self.assertEqual(self._personnel(user=intrus).status_code, 404)
 
+    # ── ACHT1519 — date de pose unique, chronologie, rien dans le passé ─────
+    def test_fin_de_pose_suit_la_regle_unique_pas_la_fin_prevue_brute(self):
+        """Un dernier jour de pose planifié APRÈS la fin prévue : c'est lui la
+        fin servie (``date_de_pose.fin_de_pose``). Mutant : relire
+        ``date_pose_fin_prevue`` seule ⇒ échec."""
+        dernier = date.today() + timedelta(days=6)
+        Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE, technicien=self.chef,
+            date_prevue=dernier)
+        pose = self._personnel().json()['pose']
+        self.assertEqual(pose['date_debut'], (date.today() + timedelta(days=3)).isoformat())
+        self.assertEqual(pose['date_fin'], dernier.isoformat())
+        self.assertIs(pose['a_venir'], True)
+
+    def test_jamais_une_arrivee_prevue_dans_le_passe(self):
+        """Pose datée d'hier (lien encore servi) : ``a_venir`` faux, aucune
+        fenêtre d'arrivée, ni dans ``pose`` ni à la racine publique."""
+        hier = date.today() - timedelta(days=1)
+        Intervention.objects.filter(pk=self.interv.pk).update(date_prevue=hier)
+        Installation.objects.filter(pk=self.inst.pk).update(
+            date_pose_prevue=hier, date_pose_fin_prevue=None)
+        corps = self._public().json()
+        pose = corps['suivi_client']['pose']
+        self.assertEqual(pose['date_debut'], hier.isoformat())
+        self.assertIs(pose['a_venir'], False)
+        for bloc in (pose, corps):
+            self.assertIsNone(bloc['fenetre_debut'])
+            self.assertIsNone(bloc['fenetre_fin'])
+        self.assertIsNone(corps['eta_minutes'])
+
+    def test_arrivee_enregistree_plus_de_fenetre_prevue(self):
+        from django.utils import timezone
+        Intervention.objects.filter(pk=self.interv.pk).update(
+            date_prevue=date.today(), arrivee_site_le=timezone.now())
+        corps = self._public().json()
+        self.assertIsNone(corps['fenetre_debut'])
+        self.assertIsNone(corps['suivi_client']['pose']['fenetre_debut'])
+        self.assertIs(corps['suivi_client']['pose']['a_venir'], True)
+
+    def test_chronologie_des_etapes_croissante_ou_date_omise(self):
+        """« Matériel commandé · 21 déc. » puis « Pose · 18 déc. » : la date
+        qui remonte le temps est omise ; celle d'une étape à venir aussi."""
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.EN_COURS, date_materiel_commande=date(2026, 12, 21),
+            date_pose_reelle=date(2026, 12, 18), date_reception=date(2026, 12, 30))
+        etapes = {e['cle']: e for e in self._personnel().json()['etapes']}
+        self.assertEqual(etapes['signe']['date'], '2026-12-01')
+        self.assertEqual(etapes['materiel_commande']['date'], '2026-12-21')
+        self.assertEqual(etapes['en_cours']['etat'], 'en_cours')
+        self.assertIsNone(etapes['en_cours']['date'])
+        self.assertEqual(etapes['receptionne']['etat'], 'a_venir')
+        self.assertIsNone(etapes['receptionne']['date'])
+        servies = [e['date'] for e in etapes.values() if e['date']]
+        self.assertEqual(servies, sorted(servies))
+
+    def test_technicien_nomme_au_client_jamais_un_compte(self):
+        """Racine publique ``technicien_nom`` : prénom et nom, sinon ``null`` ;
+        jamais l'identifiant, un courriel ni la raison sociale."""
+        self.assertEqual(self._public().json()['technicien_nom'], 'Hamza')
+        for champs in ({'first_name': '', 'last_name': ''},
+                       {'first_name': 'hamza.connexion', 'last_name': ''},
+                       {'first_name': 'hamza@example.invalid', 'last_name': ''},
+                       {'first_name': 'hamza', 'last_name': '', 'email': 'hamza@example.invalid'}):
+            User.objects.filter(pk=self.chef.pk).update(**champs)
+            self.assertIsNone(self._public().json()['technicien_nom'], champs)
+        User.objects.filter(pk=self.chef.pk).update(
+            first_name='Hamza', last_name='Alami', email='h.alami@example.invalid')
+        self.assertEqual(self._public().json()['technicien_nom'], 'Hamza Alami')
+
 
 def _contrat(nom):
     return json.loads((Path(__file__).resolve().parent / 'contract_samples'
