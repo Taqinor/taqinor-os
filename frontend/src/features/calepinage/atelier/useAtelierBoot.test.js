@@ -703,7 +703,7 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
   it('ACAL853 — tailles égales et simulation complète : le P50 « simulation », sans écart ni économie de la conception ; sinon « estimation »', async () => {
     const { chiffrageAvecSimulation, p50Frais, kwcFrais } = await import('./simulationFraiche')
     const { etatSimulation } = await import('../production/chiffresServis')
-    const { texteTotalProduction, texteEconomie, raisonSansValeur, productionServie, ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS } = await import('@roofpro/affichageErp')
+    const { texteTotalProduction, texteEconomie, raisonSansValeur, productionServie, p50ADate, ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS } = await import('@roofpro/affichageErp')
     const frais = exempleContrat('calepinage', 'calepinage_resultat')
     const p50 = p50Frais(frais), kwc = kwcFrais(frais), fr = (n) => n.toLocaleString('fr-FR')
     expect(etatSimulation(frais).complet).toBe(true)
@@ -712,7 +712,8 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     const bloc = (c, complet = true) => chiffrageAvecSimulation(c, p50, null, kwc, null, { productionDuRapport: complet })
     // Tailles égales, simulation complète : le P50 partout, dit « simulation » ; ni « écart + 0 % », ni l'économie de l'autre production.
     const egal = bloc(conception(kwc))
-    expect(productionServie(egal, kwc)).toBe(p50)
+    expect(productionServie(egal, kwc)).toBeNull() // UN-CHIFFRE-PROD : le P50 se lit tel quel (`p50ADate`), jamais par la conception
+    expect(p50ADate(egal, kwc)).toBe(p50)
     expect(texteTotalProduction(1, kwc, true, egal)).toBe(`${fr(p50)} kWh/an · simulation`)
     expect(texteEconomie(egal, kwc, '1 MAD/an')).toBe(ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS)
     expect(raisonSansValeur(egal, kwc, 'économie')).toBe('économie : à la mise à jour du devis')
@@ -992,13 +993,20 @@ describe('ACAL2155 — raisonDeRelance : la cause servie de la simulation qui re
 describe('ACAL2155 — cartesGuide : la péremption de la simulation, lue sur le même signal que Résultats', () => {
   it('simulation en cours ⇒ « en_cours » ; conception du lead en recalcul seule ⇒ dite comme telle ; sinon « a_relancer » ; le plan de pose reste prêt', async () => {
     const { cartesGuide } = await import('../documents/cartesGuide')
-    const motif = 'Note de calcul : simulation périmée : le matériel a changé depuis le calcul du 22/12/2026.'
-    const servi = [{ code: 'plan_pose_pdf', disponible: true, format: 'pdf' }, { code: 'note_calcul_pdf', disponible: false, motif_indisponible: motif, format: 'pdf' }, { code: 'dxf', disponible: true, format: 'dxf' }]
-    const docs = [{ code: 'plan_cablage', disponible: true }, { code: 'rapport_etude', disponible: false, manque: [{ libelle: 'Simulation à jour de la conception enregistrée' }] }]
-    const par = (cause, simulationEnCours = false) => Object.fromEntries(cartesGuide(docs, servi, { chainesDansLeDxf: false, enRecalcul: false, causeSansChaine: cause, simulationEnCours }).map((c) => [c.cle, c]))
-    const recalcul = par('en_recalcul')
-    expect([recalcul.schema.mention, recalcul.dxf.mention]).toEqual(['Provisoire — conception en recalcul', 'Provisoire — conception en recalcul'])
-    expect([recalcul.note_calcul.simulation, recalcul.rapport_etude.simulation]).toEqual(['conception_en_recalcul', 'conception_en_recalcul']); expect([par(null, true).note_calcul.simulation, par('en_recalcul', true).rapport_etude.simulation]).toEqual(['en_cours', 'en_cours'])
+    const motif = 'Note de calcul : simulation périmée : le matériel a changé depuis le calcul du 22/12/2026.'
+
+    const servi = [{ code: 'plan_pose_pdf', disponible: true, format: 'pdf' }, { code: 'note_calcul_pdf', disponible: false, motif_indisponible: motif, format: 'pdf' }, { code: 'dxf', disponible: true, format: 'dxf' }]
+
+    const docs = [{ code: 'plan_cablage', disponible: true }, { code: 'rapport_etude', disponible: false, manque: [{ libelle: 'Simulation à jour de la conception enregistrée' }] }]
+
+    const par = (cause, simulationEnCours = false) => Object.fromEntries(cartesGuide(docs, servi, { chainesDansLeDxf: false, enRecalcul: false, causeSansChaine: cause, simulationEnCours }).map((c) => [c.cle, c]))
+
+    const recalcul = par('en_recalcul')
+
+    expect([recalcul.schema.mention, recalcul.dxf.mention]).toEqual(['Provisoire — conception en recalcul', 'Provisoire — conception en recalcul'])
+
+    expect([recalcul.note_calcul.simulation, recalcul.rapport_etude.simulation]).toEqual(['conception_en_recalcul', 'conception_en_recalcul']); expect([par(null, true).note_calcul.simulation, par('en_recalcul', true).rapport_etude.simulation]).toEqual(['en_cours', 'en_cours'])
+
     expect([recalcul.plan_pose.mention, recalcul.plan_pose.simulation]).toEqual([undefined, undefined]); expect(par('sans_affectation').note_calcul.simulation).toBe('a_relancer')
   })
 })
