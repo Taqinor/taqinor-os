@@ -368,6 +368,9 @@ class ContexteSonde:
     #: BROUILLON (``panneau_defaut.panneau_du_contexte``) ; ``None`` (LE DÉFAUT)
     #: ou un choix sans produit ⇒ la sonde d'aujourd'hui.
     panneau_defaut: object = None
+    #: La longueur de liaison DC du calepinage lié (``cable_dc.pose_du_cable``) : une autre taille se chiffre au
+    #: câble tracé, comme le devis qui serait généré à cette taille. ``None`` ⇒ la règle de départ.
+    pose_cablee: object = None
 
 
 def contexte_sonde_neuf(*, devis=None, panneau=None, **champs):
@@ -421,6 +424,7 @@ def contexte_sonde_du_devis(devis, *, reglages=None):
     hors-réseau et ville du barème — lus UNE fois, sur le devis et son lead."""
     from apps.crm.selectors import lead_du_devis
     from apps.ventes.compatibilites import froid_du_lead
+    from apps.ventes.domain.cable_dc import pose_du_cable
     from apps.ventes.domain.composition import structure_produit_id_du_devis
     from apps.ventes.domain.gammes import gamme_nom
     from apps.ventes.domain.regles_calcul import (
@@ -452,7 +456,8 @@ def contexte_sonde_du_devis(devis, *, reglages=None):
         regles_2710=regles_au_moins(devis, REGLES_CORRIGEES_2710),
         froid=froid_du_lead(lead, devis),  # ADEV156
         # D-ACAL-169 — un devis BROUILLON se sonde sur SA ligne panneau.
-        panneau_defaut=panneau_du_devis(devis))
+        panneau_defaut=panneau_du_devis(devis),
+        pose_cablee=pose_du_cable(devis))
 
 
 def composer_sonde(contexte, nb_panneaux, *, avec_batterie, cible_kwh=None,
@@ -483,7 +488,8 @@ def composer_sonde(contexte, nb_panneaux, *, avec_batterie, cible_kwh=None,
         reglages=contexte.reglages,
         regles_2710=getattr(contexte, 'regles_2710', True),
         froid=getattr(contexte, 'froid', None),
-        panneau_prefere_id=_panneau_prefere(contexte, watt)))  # D-ACAL-169
+        panneau_prefere_id=_panneau_prefere(contexte, watt),  # D-ACAL-169
+        pose_cablee=getattr(contexte, 'pose_cablee', None)))
 
 
 def sonder_wattage(contexte):

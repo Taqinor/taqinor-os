@@ -1587,3 +1587,17 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
         self._saisir(dc_m=13)
         self.assertEqual(suivre_la_conception(version), [devis.pk])
         self.assertEqual(self._metres() % 26, 0, self._metres())
+
+    def test_les_cartes_de_taille_montrent_le_prix_du_devis_genere_a_cette_taille(self):
+        from apps.ventes.offres_tailles import deriver, enregistrer_config
+        from apps.ventes.quote_engine.builder import build_quote_data
+
+        for longueur in (None, 12, 99, 600):
+            with self.subTest(longueur=longueur):
+                devis = self._chiffrer(longueur)
+                enregistrer_config(devis, 'max', {'nb_panneaux': 18})
+                devis = Devis.objects.get(pk=devis.pk)
+                cartes = {carte['cle']: carte for carte in deriver(devis, build_quote_data(devis))['offres']}
+                montre = Decimal(str(cartes['max']['sans']['prix_ttc']))
+                # Carte et devis arrondissent chacun à la centaine : 100 DH d'écart au plus, avec ou sans longueur.
+                self.assertAlmostEqual(montre, self._chiffrer(longueur, 18).total_ttc, delta=Decimal('100'))
