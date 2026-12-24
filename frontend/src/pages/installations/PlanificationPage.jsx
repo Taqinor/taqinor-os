@@ -46,7 +46,7 @@ import { toastWithUndo } from '../../lib/toast'
 import { formatDate } from '../../lib/format'
 import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import {
-  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, posable, attendAvantDate, direDossier, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonRemede, phraseConflit, bandeMeteo,
+  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonRemede, phraseConflit, bandeMeteo,
   refusServeur,
 } from './PlanningSemaine.helpers'
 import { Alerte, BandeEquipe, BandeMeteo, Coche, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
@@ -945,7 +945,7 @@ export function OutilsChantierTab() {
 // chantiers_planning_semaine.json). Dates en français par tables fixes, jamais
 // la langue du navigateur. Indisponibilités, météo et « à confirmer par le
 // client » sont servies null (ACHT1900-1902) : rien n'est dessiné pour elles.
-const MANQUES = { acompte: "l'acompte", materiel: 'le matériel', dossier_82_21: 'le dossier 82-21' }
+const MANQUES = { acompte: "l'acompte", materiel: 'le matériel' }
 const CHAMPS_REFUS = { date_prevue: 'Date de pose', date_pose_prevue: 'Date de pose', date_pose_fin_prevue: 'Fin de pose', technicien: 'Technicien' }
 
 // Planifier = la route EXISTANTE planifier-pose (garde d'acompte serveur). Le refus
@@ -1485,8 +1485,6 @@ export function PlanningSemaine() {
   // sert sans elles. Gardées, et relues après chaque écriture, elles y ont leur case pointillée (E5).
   const [quittees, setQuittees] = useState([])
   const [panneaux, setPanneaux] = useState({})
-  // Le chantier d'une carte « À placer » dont le dossier réseau manque, lu sur sa fiche ; `null` = illisible.
-  const [fiches, setFiches] = useState({})
   // Les interventions des chantiers proposés : la proposition se juge sur ce que lit sa fenêtre.
   const [suites, setSuites] = useState({})
   const cadre = useRef(null)
@@ -1524,14 +1522,13 @@ export function PlanningSemaine() {
   }, [q, data, mois])
   // Le planning ne sert pas (encore) les panneaux d'« À placer » : ils se lisent sur la fiche, UN
   // chantier à la fois. Une clé servie passe devant ; une lecture en échec ne dit rien.
-  const sansPanneaux = (data?.a_placer ?? []).filter((p) => p.nb_panneaux === undefined || (p.manques ?? []).includes('dossier_82_21')).map((p) => p.installation_id).join(',')
+  const sansPanneaux = (data?.a_placer ?? []).filter((p) => p.nb_panneaux === undefined).map((p) => p.installation_id).join(',')
   useEffect(() => {
     let vivant = true
     const lire = async () => {
       for (const id of sansPanneaux.split(',').filter(Boolean)) {
         const r = await installationsApi.getInstallation(id).catch(() => null)
         if (!vivant) return
-        setFiches((x) => ({ ...x, [id]: r?.data ?? null }))
         const n = Number(/(\d+) panneaux?\b/.exec(r?.data?.entete?.resume_materiel ?? '')?.[1])
         if (n > 0) setPanneaux((x) => ({ ...x, [id]: n }))
       }
@@ -1539,16 +1536,15 @@ export function PlanningSemaine() {
     lire().catch(() => {})
     return () => { vivant = false }
   }, [sansPanneaux])
-  // AU5-1 — ces lectures ne servent qu'à proposer un remède : sans le droit de planifier, aucune.
-  const aJuger = !peutPlanifier ? '' : [...new Set([...quittees, data].flatMap((s) => (s?.conflits ?? []).map((k) => k.remede?.installation_id)).filter((x) => x != null))].sort().join(',')
+  // AU5-1 — un compte sans code des chantiers (Admin Ventes) ne demande rien : le serveur refuserait.
+  const aJuger = !litInterventions ? '' : [...new Set([...quittees, data].flatMap((s) => (s?.conflits ?? []).map((k) => k.remede?.installation_id)).filter((x) => x != null))].sort().join(',')
   useEffect(() => {
-    if (!litInterventions) return undefined
     let vivant = true
     Promise.all(aJuger.split(',').filter(Boolean).map(async (id) => {
       try { const l = await toutesLesPages((params) => installationsApi.getInterventions(params, { suppressErrorToast: true }), { installation: Number(id) }); return [id, Array.isArray(l) ? l : null] } catch { return [id, null] }
     })).then((l) => { if (vivant) setSuites(Object.fromEntries(l)) })
     return () => { vivant = false }
-  }, [aJuger, data, litInterventions])
+  }, [aJuger, data])
   if (erreur) {
     return <p role="alert" className="pl-refus">{erreur} <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setTour((t) => t + 1)}>Réessayer</button></p>
   }
@@ -1618,7 +1614,7 @@ export function PlanningSemaine() {
   // ACHT1404 (T1-5) — « À placer » se glisse sur un jour de la grille, comme la maquette :
   // le dépôt ouvre le MÊME dialogue, date du jour déposé pré-remplie (rien n'est écrit
   // avant « Planifier la pose »). La poignée reste un bouton : clavier et tablette.
-  const placables = (data.a_placer ?? []).filter((p) => posable(p) && peutPlanifier && p.peut_modifier !== false)
+  const placables = (data.a_placer ?? []).filter((p) => p.prete && peutPlanifier && p.peut_modifier !== false)
   const viser = (p, date) => setCible({ installation_id: p.installation_id, reference: p.reference, client: p.client, ...(date ? { date } : {}) })
   // G6 — une pose déjà datée se glisse aussi. Déposée sur une AUTRE ligne, elle annonce son équipe
   // (ou sa personne) ; sur la sienne, seul le jour change.
@@ -1696,6 +1692,7 @@ export function PlanningSemaine() {
             {placee.avant && placee.avant.date >= todayISO()
               ? <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setCible({ ...placee, replanifier: true, date: placee.avant.date, technicien_id: placee.avant.technicien_id, nom_personne: placee.avant.nom_personne, equipe_id: placee.avant.equipe_id, ancienne_date: placee.date })}>{placee.avant.date === placee.date ? 'Remettre comme avant' : `Remettre au ${abrege(placee.avant.date)} ${quantieme(placee.avant.date)}`}</button>
               : <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setCible({ ...placee, jours_avant: undefined, replanifier: true, ancienne_date: placee.date })}>Changer la date</button>}
+            {!placee.avant && <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setARetirer({ installation_id: placee.installation_id, reference: placee.reference, client: placee.client })}>Retirer du planning</button>}
             <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setPlacee(null)}>Masquer</button>
           </div>
         )}
@@ -1767,10 +1764,11 @@ export function PlanningSemaine() {
           <h2 className="pl-cote__titre">À placer <span>prêts à poser, sans date</span></h2>
           {(data.a_placer ?? []).length === 0 && <p className="pl-placer__detail">{equipes.some((e) => e.lecture_partielle) ? 'Aucun chantier sans date parmi ceux que vous suivez.' : 'Aucun chantier sans date.'}</p>}
           {(data.a_placer ?? []).length > 0 && !peutPlanifier && !isMobile && <p className="pl-placer__detail pl-placer__lecture">Lecture seule avec votre compte : un responsable des chantiers fixe les dates.</p>}
-          {[...(data.a_placer ?? [])].sort((a, b) => posable(b) - posable(a)).map((p) => {
-            const prete = posable(p)
-            const dossier = (p.manques ?? []).includes('dossier_82_21') && fiches[p.installation_id] !== undefined ? direDossier(fiches[p.installation_id]) : null
-            const manques = attendAvantDate(p).map((m) => MANQUES[m]).filter(Boolean)
+          {[...(data.a_placer ?? [])].sort((a, b) => Boolean(b.prete) - Boolean(a.prete)).map((p) => {
+            const prete = Boolean(p.prete)
+            // Le dossier réseau avertit sans bloquer : dit tel que servi (`null` = en règle, clé absente = inconnu).
+            const dossier = p.avertissement_dossier
+            const manques = (p.manques ?? []).map((m) => MANQUES[m]).filter(Boolean)
             const placable = placables.includes(p)
             const nbPanneaux = p.nb_panneaux ?? panneaux[p.installation_id]
             const points = <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{[5, 12, 19].flatMap((y) => [9, 15].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.6" />))}</svg>
@@ -1790,7 +1788,7 @@ export function PlanningSemaine() {
                   <Link to={`/chantiers?id=${p.installation_id}`} className="pl-placer__titre">{p.ville ? `${p.client} — ${p.ville}` : p.client}</Link>
                   <span className="pl-placer__detail">{[nbPanneaux > 0 && `${nbPanneaux} ${nbPanneaux > 1 ? 'panneaux' : 'panneau'}`, kwc(p.puissance_kwc) ?? 'Puissance à renseigner'].filter(Boolean).join(' · ')}</span>
                   {prete
-                    ? <span className="pl-placer__ok"><Coche taille={12} />{p.prete ? 'Prête : matériel, acompte et dossier 82-21 en règle' : 'Prête : matériel et acompte en règle'}</span>
+                    ? <span className="pl-placer__ok"><Coche taille={12} />{dossier === null ? 'Prête : matériel, acompte et dossier 82-21 en règle' : 'Prête : matériel et acompte en règle'}</span>
                     : <span className="pl-placer__manque">{`Attend ${manques.join(' et ') || 'sa préparation'}`}</span>}
                   {dossier && <Link to={`/chantiers?id=${p.installation_id}`} className="pl-placer__dossier" title="N’empêche pas de fixer la date. Le champ est sur la fiche, dans « Tout le détail », Dossier réglementaire." aria-label={`${dossier} : ouvrir la fiche de ${p.client}`}>{dossier}</Link>}
                   {!prete && manques.length > 0 && (

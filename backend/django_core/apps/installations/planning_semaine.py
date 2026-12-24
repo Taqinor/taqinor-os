@@ -37,6 +37,7 @@ from .selectors_lot import (
     jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose, statuts_avant_pose,
     verdict_de_pose,
 )
+from .selectors_portee import equipes_du_compte, interventions_du_compte
 
 #: Lundi à samedi ; un 7e jour (dimanche) s'ajoute quand il porte une carte.
 NB_JOURS = 6
@@ -263,25 +264,19 @@ def _miennes(company, user, debut, fin):
     pas dans sa portée (la portée d'un chantier se lit au responsable et au
     créateur : le poseur affecté lisait « Libre » le jour où il pose).
 
-    « Le concernent » = ``selectors.scoper_interventions`` (la règle de la
-    liste des interventions) OU l'équipe canonique dont il est membre ou chef,
-    OU l'équipe ponctuelle de l'intervention : ``scoper_interventions`` ne
-    connaît que ``technicien`` et ``created_by``. ``None`` pour un compte qui
-    voit tout. Le lecteur « état seulement » n'est jamais élargi. Deux
+    « Le concernent » = ``selectors_portee.interventions_du_compte``, la source
+    de la liste, de l'accueil et de la fiche. ``None`` pour un compte qui voit
+    tout. Le lecteur « état seulement » n'est jamais élargi. Deux
     requêtes, quel que soit le nombre de chantiers."""
     if visible_user_ids(user) is None:
         return None
     if lit_seulement_l_etat(user):
         return set(), set()
-    equipes = set(Equipe.objects.filter(company=company)
-                  .filter(Q(membres=user) | Q(chef=user)).values_list('id', flat=True))
+    equipes = set(equipes_du_compte(user).values_list('id', flat=True))
     base = Intervention.objects.filter(
         company=company, annulee=False, date_prevue__range=(debut, fin),
         installation__company=company, installation__annule=False)
-    portee = selectors.scoper_interventions(base, user).order_by().values('pk')
-    return set(base.filter(
-        Q(pk__in=portee) | Q(equipe_ref__in=equipes)
-        | Q(equipe_ref__isnull=True, equipe=user)).values_list('pk', flat=True)), equipes
+    return set(interventions_du_compte(base, user).values_list('pk', flat=True)), equipes
 
 
 def qui_sort(company, installations, debut, fin, miennes=()):

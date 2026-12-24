@@ -274,3 +274,15 @@ Pile relue : ff56ad77f1. `verdicts-7/Aujourdhui.md` pas encore poussé : travail
 **Fichiers d'une autre lane touchés** (AU5-1) : `PlanificationPage.jsx` et `installationsApi.js`.
 
 **À juger à l'écran** : mesures sur page STATIQUE (1440 × 900). Rien n'a été rejoué sur la pile réelle.
+
+### Suite du verdict 7 (24/12 après-midi) : verdict complet lu, contrat serveur eb591079cd suivi
+
+Les corrections ci-dessus étaient poussées à 1d91bb2713 et déjà fusionnées dans `dev-l5-chantiers-lot3`. Le serveur a ensuite servi de nouvelles clés ; l'écran les suit, un commit par point :
+- **AU6-1** : ligne `acompte_attendu` avec sa phrase et « Demander l'acompte », sinon « Ouvrir la fiche ». La ligne `dossier` demandée plus haut n'existe pas : le dossier réseau ne met plus un chantier « à régler ». « + N autres » ne sort plus que si le serveur compte plus qu'il ne liste.
+- **AU7-1, AU7-3** : états `rentre` et `terminee` et mots `etat_libelle` du serveur (« attendue à 09:00, pas d'arrivée notée »).
+- **AU4-10** : « Villa Idrissi : prêt, dossier réseau non approuvé » ; ce dossier n'est plus cité parmi ce qui manque pour être prêt.
+
+**Reste au serveur, AU6-2** : `sur_le_terrain[]` et `jours[]` partent encore de `scoper_interventions`, pas de `planifiees`.
+
+CHOIX : acompte attendu sans tranche servie : le message dit « Demander », sans montant, jamais « Relancer ».
+CHOIX : pas de sous-agents, tous les points étant dans le même fichier.
