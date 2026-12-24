@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { adopterAnciennes, anciennesEnFile, supprimerAnciennes } from '../fileEnvoiPhotos'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 
 const AUCUNE = { releve: false, photos: 0 }
 
@@ -19,13 +20,21 @@ function texteAnciennes({ releve, photos }) {
 export default function AnciennesEnFile({ calepinageId, onApres }) {
   const [anciennes, setAnciennes] = useState(AUCUNE)
   const [enCours, setEnCours] = useState(false)
+  const [echec, setEchec] = useState(false) // Lot 69 — la file non relue se dit, le lu reste
   const relire = useCallback(
-    () => Promise.resolve(anciennesEnFile(calepinageId)).then((a) => setAnciennes(a ?? AUCUNE)).catch(() => {}),
+    () => Promise.resolve(anciennesEnFile(calepinageId))
+      .then((a) => { setAnciennes(a ?? AUCUNE); setEchec(false) })
+      .catch(() => setEchec(true)),
     [calepinageId],
   )
   useEffect(() => { if (calepinageId) relire() }, [calepinageId, relire])
 
-  if (!anciennes.releve && !anciennes.photos) return null
+  const presentes = anciennes.releve || anciennes.photos > 0
+  const avis = echec && (
+    <AvisLectureEnEchec perimee={presentes} testId="releve-anciennes-illisibles"
+      message="Les envois gardés avant la mise à jour n’ont pas pu être relus sur cet appareil." onReessayer={relire} />
+  )
+  if (!presentes) return avis || null
   const agir = async (geste) => {
     setEnCours(true)
     try {
@@ -37,6 +46,8 @@ export default function AnciennesEnFile({ calepinageId, onApres }) {
     }
   }
   return (
+    <>
+    {avis}
     <section className="cal-tel-note" role="status" data-testid="releve-anciennes">
       <span>{texteAnciennes(anciennes)}</span>
       <button type="button" className="cal-tel-pied-secondaire" disabled={enCours}
@@ -44,5 +55,6 @@ export default function AnciennesEnFile({ calepinageId, onApres }) {
       <button type="button" className="cal-tel-pied-secondaire" disabled={enCours}
         onClick={() => agir(supprimerAnciennes)} data-testid="releve-anciennes-supprimer">Supprimer</button>
     </section>
+    </>
   )
 }
