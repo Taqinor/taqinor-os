@@ -140,24 +140,27 @@ def reserves_pour_acte(installation):
     plus récente (``filtre_reserves_ouvertes`` : ni levées ni retirées). Une
     ligne = le libellé, puis entre parenthèses le jour du signalement et,
     quand ils sont saisis, l'échéance de levée et le responsable (ce que
-    l'écran affiche). ``datees`` : toutes portent une échéance. Ni photo,
-    ni montant."""
+    l'écran affiche). ``datees`` : AU MOINS UNE porte une échéance — l'acte
+    ne dit alors aucun autre délai (une seule échéance dite), et une réserve
+    sans échéance le dit sur sa ligne. Ni photo, ni montant."""
     from django.utils import timezone
 
     from .services import reserves_ouvertes
-    lignes, datees = [], True
-    for reserve in sorted(reserves_ouvertes(installation), key=lambda r: (r.date_creation, r.pk)):
+    reserves = sorted(reserves_ouvertes(installation), key=lambda r: (r.date_creation, r.pk))
+    datees = any(r.date_echeance for r in reserves)
+    lignes = []
+    for reserve in reserves:
         libelle = ' '.join((reserve.description or '').split()) or 'Réserve'
         jour = timezone.localtime(reserve.date_creation).strftime('%d/%m/%Y')
         if reserve.date_echeance:
             jour += f' ; à lever avant le {reserve.date_echeance:%d/%m/%Y}'
-        else:
-            datees = False
+        elif datees:
+            jour += ' ; délai de levée à convenir'
         responsable = ' '.join((reserve.responsable or '').replace('(', ' ').replace(')', ' ').split())
         if responsable:
             jour += f' ; responsable : {responsable}'
         lignes.append(f'{libelle} (signalée le {jour})')
-    return lignes, bool(lignes) and datees
+    return lignes, datees
 
 
 def refuser_reserve_retiree(reserve, geste):

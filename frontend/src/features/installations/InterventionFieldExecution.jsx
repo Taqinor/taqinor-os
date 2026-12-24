@@ -247,7 +247,7 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
   const confirmer = async () => {
     setBusy(true)
     try {
-      const r = await installationsApi.confirmerCharge(id)
+      const r = await suivreEnvoi(() => installationsApi.confirmerCharge(id))
       setPrep(r.data); onChanged?.()
       toast.success('Préparation confirmée — « Tout est chargé ».')
     } catch (e) {
@@ -1125,6 +1125,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const [safety, setSafety] = useState(null)
   // P42-09 — tant que la sécurité n'est pas lue, aucun temps n'est dit « En cours ».
   const [securiteLue, setSecuriteLue] = useState(false)
+  const [securiteEnPanne, setSecuriteEnPanne] = useState(false)
   const [slots, setSlots] = useState([])
   const [items, setItems] = useState([])
   // C7 (rejeu) — check-list refusée (403/404) ou non chargée : dit en clair,
@@ -1150,7 +1151,8 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
 
   // Un échec ne vide jamais ce qui est affiché : dernières valeurs, sinon la copie du téléphone.
   const load = useCallback(() => Promise.all([
-    lireSecurite(id).then((r) => setSafety(r.data)).catch(() => undefined).finally(() => setSecuriteLue(true)),
+    lireSecurite(id).then((r) => { setSafety(r.data); setSecuriteEnPanne(false) })
+      .catch((err) => setSecuriteEnPanne(!!err?.response)).finally(() => setSecuriteLue(true)),
     lirePhotos(id)
       .then(({ data }) => {
         setSlots(Object.values(data?.groupes ?? {}).flat().filter((s) => s.obligatoire))
@@ -1244,6 +1246,8 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   // de l'intervention », absent de la maquette, ne reste que tant qu'aucun
   // temps n'est fait (rien d'autre n'y mènerait).
   const ROUVRIR = ['trajet', 'safety']
+  // Tour 4 (G8) — « Arrivée » s'ouvre sur place ; les douze parties restent un appui plus loin.
+  const rouvrir = (onglet) => (onglet === 'trajet' ? setVolet('trajet') : setDetail(onglet))
   // lot 3 (ACHT1521, R5-3) — la journée terminée (retour au dépôt noté) : le
   // temps 4 ne dit plus « à venir », il dit l'heure du retour.
   const retourLe = heureDe(stop.retour_depot_le)
@@ -1283,11 +1287,11 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           : journeeFinie && ouvrir[i] ? (
             <button type="button" className="ch-toit__ligne-lien"
               aria-label={`${ETAPES_TOIT[i][0]} : ${bilan[i].valeur}. Ouvrir`}
-              onClick={() => setDetail(ouvrir[i])}>{contenu}</button>
+              onClick={() => rouvrir(ouvrir[i])}>{contenu}</button>
           ) : i < courant && ROUVRIR[i] ? (
             <button type="button" className="ch-toit__ligne-lien"
               aria-label={`${ETAPES_TOIT[i][0]}, faite${valeurs[i]?.[0] ? ` : ${valeurs[i][0]}` : ''}. Rouvrir`}
-              onClick={() => setDetail(ROUVRIR[i])}>{contenu}</button>
+              onClick={() => rouvrir(ROUVRIR[i])}>{contenu}</button>
           ) : contenu}
       </li>
     )
@@ -1331,10 +1335,9 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         <button type="button" className="ch-toit__rang ch-toit__rang-lien" data-compteur="checklist"
           aria-label={`Check-list : ${cl ? `${cl.faits} sur ${cl.total}` : 'à renseigner'}. Voir tout, cocher ou décocher`}
           disabled={!stop.installation} onClick={() => setVolet('checklist')}>
-          <span>Check-list</span>
+          <span>Check-list<ChevronRight aria-hidden="true" /></span>
           {cl && cl.faits < cl.total && <small>les deux suivants</small>}
-          <span>{cl ? <><b>{cl.faits}</b> / {cl.total}</> : 'à renseigner'}</span>
-          <ChevronRight aria-hidden="true" /></button>)}
+          <span>{cl ? <><b>{cl.faits}</b> / {cl.total}</> : 'à renseigner'}</span></button>)}
       {items.filter((it) => !it.fait).slice(0, 2).map((it) => (
         <label key={it.cle} className="ch-toit__case">
           <Checkbox aria-label={it.libelle} disabled={busy} onCheckedChange={(v) => v && cocher(it)} />
@@ -1352,10 +1355,12 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     </>
   )
 
-  // La photo du bouton doré attend la pose ; une sécurité non lue (réseau) ne la bloque pas.
+  // La photo du bouton doré attend la pose ; une sécurité non lue faute de réseau ne la bloque pas (rien ne la
+  // débloquerait sur le toit), une réponse en erreur du serveur si : « Réessayer » est sous le doigt.
   const motifPhoto = journeeFinie || enLecture ? null
     : !arrivee ? 'Photo possible une fois l’arrivée notée.'
-      : safety && !safety.signe ? 'Photo possible une fois la sécurité signée.' : null
+      : safety && !safety.signe ? 'Photo possible une fois la sécurité signée.'
+        : !safety && securiteEnPanne ? 'Photo possible une fois les consignes lues.' : null
 
   if (detail) {
     return <DetailSurLeToit intervention={stop} onChanged={recharger} ongletInitial={detail} onRetour={fermerDetail} />
@@ -1437,6 +1442,11 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         </div>)}
         <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
       </footer>
+      <VoletSurPlace ouvert={volet === 'trajet'} onFermer={() => setVolet(null)}
+        titre="Arrivée" description="Les heures notées aujourd'hui. Un geste refait remplace l'heure.">
+        <TrajetPanel intervention={stop} onChanged={recharger} />
+        <button type="button" className="ch-toit__detail" onClick={() => { setVolet(null); setDetail('prep') }}>Tout le détail de l’intervention</button>
+      </VoletSurPlace>
       <VoletSurPlace ouvert={volet === 'serials'} onFermer={() => setVolet(null)}
         titre="Numéros de série" description="Scannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau.">
         <SerialsPanel intervention={stop} onChanged={recharger} />

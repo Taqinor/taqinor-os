@@ -107,7 +107,8 @@ class CarteChantierTests(TestCase):
         commander », 1 sur 2, pour une ligne « Installation » qui ne se
         commande pas. Trois façons de la reconnaître : rôle déclaré, catégorie
         de type service, nature gelée dans la nomenclature. Un chantier qui
-        n'a que des prestations n'attend rien : complet, aucun article."""
+        n'a que des prestations n'a aucun article à compter : « à renseigner »
+        sur les deux écrans (ROUGE sans la correction : « complet », 0 / 0)."""""
         from apps.stock.models import Categorie
         cat = Categorie.objects.create(
             company=self.company, nom='Main-d’œuvre', type_equipement='service')
@@ -140,11 +141,10 @@ class CarteChantierTests(TestCase):
                 ligne = ecran[inst.pk]
                 self.assertEqual((ligne['etat'], ligne['articles_ok'], ligne['articles_total']),
                                  ('complet', 1, 1))
-        resume, ligne = cartes[seule.pk]['materiel_resume'], ecran[seule.pk]
-        self.assertEqual((resume['etat'], resume['libelle'], resume['manques']),
-                         ('complet', 'aucun article', 0))
+        ligne = ecran[seule.pk]
+        self.assertIsNone(cartes[seule.pk]['materiel_resume'])
         self.assertEqual((ligne['etat'], ligne['articles_total'], ligne['manque']),
-                         ('complet', 0, []))
+                         ('sans_nomenclature', None, []))
 
     def test_nomenclature_vide_est_null_et_installe_est_pose(self):
         vide = self._chantier(bom=False)
@@ -403,6 +403,71 @@ class PhraseDEtatUtileTests(TestCase):
         self._confirmer(inst, demain)
         self.assertEqual(verifier('poser', 'tout_va_bien', pose),
                          ('poser', 'a_surveiller', 'Matériel en route'))
+
+    def test_prestations_a_zero_quatre_lecteurs_disent_complet(self):
+        """Tout le matériel est en stock, deux prestations sont à 0 : l'une
+        rangée dans une catégorie MATÉRIELLE avec son rôle déclaré, l'autre
+        reconnue à son seul nom. ROUGE sans la correction : le besoin les
+        comptait, « 2 articles en manque » et pose bloquée, quand la fiche
+        disait prêt."""
+        from apps.installations.selectors import approvisionnement_chantier
+        from apps.installations.services import _gate_check_materiel
+        from apps.stock.models import Categorie
+        from apps.stock.services import compute_besoin_materiel
+        inst = self._pret(timezone.localdate() + datetime.timedelta(days=1))
+        accessoires = Categorie.objects.create(
+            company=self.company, nom='Accessoires', type_equipement='accessoire')
+        par_role, par_nom = (Produit.objects.create(
+            company=self.company, nom=nom, sku=f'PRS-{next(_seq)}', prix_vente=500,
+            quantite_stock=0, **champs) for nom, champs in (
+                ('Forfait chantier', {'categorie': accessoires,
+                                      'role_devis': 'installation'}),
+                ('Transport', {})))
+        inst.bom = inst.bom + [{'produit_id': p.id, 'designation': p.nom, 'quantite': 1}
+                               for p in (par_role, par_nom)]
+        inst.save(update_fields=['bom'])
+        self.assertEqual([b['produit_id'] for b in compute_besoin_materiel(inst)],
+                         [self.produit.id])
+        resume = approvisionnement_chantier(inst)['resume']
+        self.assertEqual((resume['nb_lignes'], resume['nb_manques']), (1, 0))
+        self.assertIsNone(_gate_check_materiel(inst))
+        fiche = self.api.get(f'{BASE}{inst.pk}/').data['prochaine_action']
+        self.assertEqual(fiche['cle'], 'confirmer_pose')  # pas « Commander le matériel »
+        carte = self._liste()[inst.pk]['materiel_resume']
+        self.assertEqual((carte['etat'], carte['libelle'], carte['manques']),
+                         ('complet', '1 / 1', 0))
+        r = self.api.get(f'{BASE}materiel/')
+        self.assertEqual(r.status_code, 200, r.data)
+        ligne = next(c for c in r.data['chantiers'] if c['installation_id'] == inst.pk)
+        self.assertEqual((ligne['etat'], ligne['articles_ok'], ligne['articles_total'],
+                          ligne['manque']), ('complet', 1, 1, []))
+        self.assertEqual(r.data['a_commander'], [])
+
+    def test_premier_jour_de_pose_passe_jamais_tout_va_bien(self):
+        """ROUGE sans la correction : pose prévue hier, fin prévue dans trois
+        jours, chantier toujours « Planifié » ⇒ carte verte « Pose prévue le
+        X ». Une fin dépassée reste dite d'abord : « En retard »."""
+        from apps.installations.entete_chantier import _jour
+        jour = timezone.localdate()
+        hier = jour - datetime.timedelta(days=1)
+        inst = self._pret(hier)
+
+        def carte(fin):
+            Installation.objects.filter(pk=inst.pk).update(date_pose_fin_prevue=fin)
+            return self._liste()[inst.pk]['etat_carte']
+        a_venir = jour + datetime.timedelta(days=3)
+        self.assertEqual(carte(a_venir), {
+            'niveau': 'a_surveiller',
+            'libelle': f'Pose prévue le {_jour(hier)}, pas commencée'})
+        # L'équipe a clos sa journée : dire « pas commencée » serait faux.
+        Intervention.objects.filter(installation=inst).update(
+            statut=Intervention.Statut.TERMINEE)
+        self.assertEqual(carte(a_venir), {
+            'niveau': 'a_surveiller',
+            'libelle': f'Pose prévue le {_jour(hier)}, commencée, étape à passer en cours'})
+        retard = carte(hier)
+        self.assertEqual(retard['niveau'], 'a_regler')
+        self.assertTrue(retard['libelle'].startswith('En retard de 1 jour'), retard)
 
     def test_confirmations_lues_en_lot(self):
         """ACHT1902 — mutant : une confirmation (réponse ou poses) lue par
@@ -783,6 +848,19 @@ class PhraseDEtatUtileTests(TestCase):
         self.assertEqual(cartes[inst.pk]['series_onduleur'], ['SN-OND-1'])
         self.assertEqual(cartes[vide.pk]['reserves_ouvertes'], 0)
         self.assertEqual(cartes[vide.pk]['series_onduleur'], [])
+
+    def test_reserves_d_un_chantier_annule_non_mesurees(self):
+        """ROUGE sans la correction : ``0`` était servi pour un chantier annulé
+        dont les réserves ne sont pas lues ; l'absence se dit ``None``."""
+        from apps.installations.carte_chantier import cartes_de_la_page
+        from apps.installations.models import Reserve
+        inst = self._chantier()
+        inst.annule = True
+        inst.save(update_fields=['annule'])
+        Reserve.objects.create(
+            company=self.company, installation=inst, origine='reception',
+            description='Goulotte à reprendre')
+        self.assertIsNone(cartes_de_la_page([inst], self.user)[inst.pk]['reserves_ouvertes'])
 
     def test_s5_la_liste_sert_chaque_cle_calculee_par_la_carte(self):
         """S5 — ``cartes_de_la_page`` calculait ``materiel_manquant``,

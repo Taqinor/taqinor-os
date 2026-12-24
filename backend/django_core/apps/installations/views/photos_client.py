@@ -22,7 +22,7 @@ from core.conflit_etat import ConflitEtat
 
 from .. import photos_client
 from ..permissions import (
-    FicheReserveeAuBureau, PHRASE_VUE_ETAT, lit_seulement_l_etat, peut_modifier_la_fiche,
+    FicheReserveeAuBureau, REFUS_VUE_ETAT, lit_seulement_l_etat, peut_modifier_la_fiche,
 )
 from . import _openapi as oa
 
@@ -58,7 +58,7 @@ class PhotosClientInterventionView(oa.JsonOnlyMixin, APIView):
     def _intervention(self, request, pk):
         from ..selectors import interventions_visibles
         if lit_seulement_l_etat(request.user):
-            raise PermissionDenied(PHRASE_VUE_ETAT)
+            raise PermissionDenied(REFUS_VUE_ETAT)
         if not 1 <= int(pk) <= oa.ID_MAX:  # id hors borne : 404, jamais un 500 ORM
             raise NotFound('Intervention introuvable.')
         intervention = interventions_visibles(request.user).filter(pk=pk).first()
@@ -125,7 +125,7 @@ class _ChantierMixin:
     def _chantier(self, request, pk):
         from ..confirmation_pose import chantiers_lisibles
         if lit_seulement_l_etat(request.user):
-            raise PermissionDenied(PHRASE_VUE_ETAT)
+            raise PermissionDenied(REFUS_VUE_ETAT)
         if not 1 <= int(pk) <= oa.ID_MAX:
             raise NotFound('Chantier introuvable.')
         installation = chantiers_lisibles(request).filter(pk=pk).first()
