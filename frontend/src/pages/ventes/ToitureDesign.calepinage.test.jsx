@@ -28,10 +28,9 @@ vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, 
 import '../../test/toitureDesignHarnessCalepinage'
 import {
   installerHooksCalepinage, initRoofToolPro8, rendreCalepinage, rendreDevis, reinitialiserBoot, reinitialiserBootMinimal,
-  LAYOUT, snapshot, apiBuilder, serializeLayout,
+  LAYOUT, snapshot, apiBuilder, serializeLayout, detailAvecUnPan,
 } from '../../test/toitureDesignHarness'
 import ventesApi from '../../api/ventesApi'
-import { detailAvecUnPan } from '../../test/detailAvecUnPan'
 import calepinageApi from '../../api/calepinageApi'
 import { toastInfo } from '../../lib/toast'
 import { reprendreSimulationAuto } from '../../features/calepinage/production/simulationAuto'
