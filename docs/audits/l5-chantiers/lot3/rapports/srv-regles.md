@@ -370,3 +370,21 @@ Ni base ni Docker : **aucun des deux tests n'a été relancé ici**. Lancés ici
 ### Rappel `api-fuzz-pr (3)`
 
 Traité au tour précédent par la voie A (plus aucun fichier d'`apps/sav` dans le diff ; section ci-dessus). Le ticket SAV reste en clair pour le Technicien tant que le lot du SAV n'a pas pris la voie B.
+
+## Tour 7 à l'écran — « Horaires » de la fiche d'arrivée en clair : le point de passage monte à la VUE
+
+Vu sur la pile ff56ad77f1, donc AVANT mon commit « toute chaîne de la réponse ». Ce commit couvrait déjà les sérialiseurs ; il ne couvrait pas les réponses bâties à la main (en-tête du chantier, tournée, fiche d'arrivée : `entete_chantier.py` joint consignes et horaires hors sérialiseur).
+
+**Changé** (`core/texte_libre.py`) :
+- `LectureSansMontantMixin.finalize_response` : pour un profil interne sans le droit des montants, TOUTE chaîne de la réponse JSON d'une vue, à toute profondeur, passe par la règle — sérialiseur ou objet bâti à la main, refus compris. Un fichier (PDF, photo) n'est pas touché.
+- `EcritureSansMentionMixin` en hérite (lecture + refus 409 d'un corps qui porte la mention).
+- **Où il est posé** : sur `views/_openapi.py::JsonOnlyMixin`, que toutes les vues de l'app des chantiers portent ; ajouté aux quatre vues qui ne l'avaient pas (`ControleBudgetaireCommandeView`, `PhotoInterventionView` ; `FieldSyncView` et `TourneeLivraisonView` en lecture seule, sans 409 pour ne pas bloquer la file hors ligne).
+- **Liste blanche explicite** (`PAS_DU_TEXTE_LIBRE`) : `url`, `reference`, `numero`, `email`, `telephone`, `code`, `token`, `jeton`, `lien`, `slug`, `uuid`, `client_op_id`, et toute clé finissant par `_url`. Tout le reste est relu.
+
+**Test générique exécuté ici, vert** : chaque vue interne de l'app des chantiers résolue par le routeur porte le point de passage (plus de 50 vues) ; seule exception, nommée dans le test : `views_meteo.meteo_terrain` (météo, aucun texte libre). Autre test exécuté : une réponse bâtie à la main passe par le crochet réel de la vue (« 9 h - 12 h, pourboire [montant réservé au bureau] » pour le Technicien, texte entier pour le bureau, `url` intacte). Total sans base : 13 tests `core.tests.test_texte_libre` + 6 `RegleSansBaseTests`, verts. **Non lancé** : tout test à base.
+
+**Limites dites** :
+- la couverture est celle de l'app des chantiers. Un texte du chantier servi par une AUTRE app (reporting, GED, SAV, documents, portail) n'est pas masqué ;
+- un montant écrit sans devise ni mot d'argent (« 900 » seul) n'est pas reconnu, où qu'il soit ;
+- les vues d'achats et de stock de l'app reçoivent le même masque : un profil sans `prix_vente_voir` n'y lit plus de montant ÉCRIT en toutes lettres dans un texte ; les montants servis en nombres ne sont pas concernés (ils ont leurs propres droits) ;
+- **risque de tests existants** : un test qui attend, pour un Technicien, une chaîne exacte portant un montant écrit passera au rouge ; non recensé.

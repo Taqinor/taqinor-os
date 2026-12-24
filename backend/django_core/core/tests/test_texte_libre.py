@@ -4,6 +4,7 @@ G3 (détecteur unique, deux modes), N° 40 (document du client : jamais la
 mention interne, un mot d'argent sans nombre ne retire rien), N° 11 / G1
 (un texte masqué ne se réécrit sur aucun chemin : sérialiseur, vue, synchro)."""
 from types import SimpleNamespace
+from unittest import mock
 
 from django.test import SimpleTestCase
 
@@ -125,6 +126,51 @@ class EcritureTests(SimpleTestCase):
             faux = SimpleNamespace(context={'request': SimpleNamespace(user=TECH)})
             with self.assertRaises(ConflitEtat, msg=cls):
                 cls.to_internal_value(faux, {'description': f'Fendu {T.MENTION}'})
+
+    def test_toute_vue_du_chantier_porte_le_point_de_passage(self):
+        """Lecture ET écriture : chaque vue interne de l'app des chantiers
+        (sérialiseur ou réponse bâtie à la main) passe par ``core.texte_libre``.
+        Les vues publiques (sans compte) n'ont rien à masquer."""
+        from django.urls import get_resolver
+        sans, avec, hors_ligne = [], 0, []
+
+        def vues(motifs):
+            for motif in motifs:
+                if hasattr(motif, 'url_patterns'):
+                    yield from vues(motif.url_patterns)
+                else:
+                    yield getattr(motif.callback, 'cls', None)
+        for vue in {v for v in vues(get_resolver().url_patterns) if v is not None}:
+            module = vue.__module__
+            if not module.startswith('apps.installations.') or 'public' in module:
+                continue
+            if issubclass(vue, T.EcritureSansMentionMixin):
+                avec += 1
+            elif issubclass(vue, T.LectureSansMontantMixin):
+                hors_ligne.append(vue.__name__)
+            else:
+                sans.append(f'{module}.{vue.__name__}')
+        # Seule exception : la météo du terrain (vue fonction, aucun texte libre).
+        self.assertEqual(sorted(sans), ['apps.installations.views_meteo.meteo_terrain'])
+        # Lecture seule, sans refus 409 : la synchro (file hors ligne) et la tournée.
+        self.assertEqual(sorted(hors_ligne), ['FieldSyncView', 'TourneeLivraisonView'])
+        self.assertGreater(avec, 50)
+
+    def test_reponse_batie_a_la_main_masquee_par_la_vue(self):
+        """La ligne « Horaires » de la fiche d'arrivée : servie hors sérialiseur."""
+        from rest_framework.response import Response
+        from rest_framework.views import APIView
+
+        class Vue(T.LectureSansMontantMixin, APIView):
+            pass
+        for user, attendu in ((TECH, f'9 h - 12 h, pourboire {T.MENTION}'), (BUREAU, None)):
+            texte = '9 h - 12 h, pourboire 900 DH'
+            reponse = Response({'acces': {'horaires': texte}, 'url': 'https://x/900 DH'})
+            requete = SimpleNamespace(user=user, accepted_renderer=None)
+            with mock.patch.object(APIView, 'finalize_response', lambda self, rq, rp, *a, **k: rp):
+                donnees = Vue().finalize_response(requete, reponse).data
+            self.assertEqual(donnees['acces']['horaires'], attendu or texte)
+            self.assertEqual(donnees['url'], 'https://x/900 DH')  # liste blanche
 
     def test_toute_vue_d_un_serialiseur_masque_porte_la_garde(self):
         """G1 — les vues à actions propres (qui n'écrivent pas par le

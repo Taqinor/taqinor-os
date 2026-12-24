@@ -72,6 +72,13 @@ def pour_document(texte, user=None, langue='fr'):
     return M.sans_montant(texte, M.MENTION_ACTE.get(langue) or M.MENTION_ACTE['fr'])
 
 
+#: Liste blanche EXPLICITE — les clés qui ne sont jamais du texte libre (une
+#: adresse web, un identifiant technique) : jamais relues par la règle. Tout
+#: le reste de la réponse l'est.
+PAS_DU_TEXTE_LIBRE = ('url', 'reference', 'numero', 'email', 'telephone', 'code',
+                      'token', 'jeton', 'lien', 'slug', 'uuid', 'client_op_id')
+
+
 def _lecture(valeur, user, profondeur=0):
     """``valeur`` (réponse sérialisée) telle que ``user`` la lit : TOUTE chaîne,
     à toute profondeur (listes et objets imbriqués), passe par
@@ -84,7 +91,8 @@ def _lecture(valeur, user, profondeur=0):
         return valeur
     if isinstance(valeur, dict):
         for cle in valeur:
-            valeur[cle] = _lecture(valeur[cle], user, profondeur + 1)
+            if not (isinstance(cle, str) and (cle in PAS_DU_TEXTE_LIBRE or cle.endswith('_url'))):
+                valeur[cle] = _lecture(valeur[cle], user, profondeur + 1)
     elif isinstance(valeur, list):
         valeur[:] = [_lecture(v, user, profondeur + 1) for v in valeur]
     return valeur
@@ -138,9 +146,22 @@ def sans_reecriture(corps, user=None):
     return {c: v for c, v in corps.items() if c not in ignores}, ignores
 
 
-class EcritureSansMentionMixin:
-    """Vue DRF — toute écriture passe par ``refuser_reecriture`` (un seul
-    point de passage, après les permissions de la vue)."""
+class LectureSansMontantMixin:
+    """Vue DRF — LE point de passage des réponses : pour un profil interne
+    sans le droit des montants, TOUTE chaîne de la réponse JSON (sérialiseur
+    ou objet bâti à la main : en-tête, tournée, fiche d'arrivée, refus) est
+    servie sans montant écrit. Un fichier (PDF, photo) n'est pas touché."""
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        donnees = getattr(response, 'data', None)
+        if isinstance(donnees, (dict, list)) and masque(getattr(request, 'user', None)):
+            _lecture(donnees, request.user)
+        return super().finalize_response(request, response, *args, **kwargs)
+
+
+class EcritureSansMentionMixin(LectureSansMontantMixin):
+    """Vue DRF — lecture ci-dessus, et toute écriture passe par
+    ``refuser_reecriture`` (un seul point de passage, après les permissions)."""
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
