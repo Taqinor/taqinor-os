@@ -68,3 +68,31 @@ conforme (C20) »), `python scripts/check_api_shapes.py` (« OK : 395 endpoint(s
     (non vérifié par exécution).
 - Écran : `InstallationDetail.jsx` envoie `motif_reouverture` par `updateInstallation` ; le rejeu avec l'en-tête est
   celui de l'intercepteur commun, non rejoué ici (à juger à l'écran).
+
+## Suite 2 — critique serveur du lot 4, tour 1 (après fusion de `dev-l5-chantiers-lot4` à 2c4f857ed5)
+Tests à base toujours ÉCRITS, NON LANCÉS. Contrôles lancés, verts : flake8 (aucune sortie), `py_compile`,
+`lint-imports` (22 kept, 0 broken), `check_forme_code`, `check_api_shapes`, `check_ownership`. Aucun sous-agent :
+deux écarts de moins de 40 lignes sur les mêmes fichiers.
+- **M1 (APOD14) — FAIT.** `documents_remis_au_client` ne part plus du plus ancien dépôt de chaque source
+  (`find_document_by_source`, corbeille comprise) mais des documents VIVANTS partagés à l'ancien client : nouveau
+  sélecteur `apps/ged/selectors.py::noms_documents_partages_par_sources`. Test :
+  `tests_aud326_cloture_gelee.py::ChampsGelesPasseOutreTests::test_document_redepose_apres_corbeille_est_nomme`.
+  Par profil, par la route : Responsable refusé en 400 avec « Chantier clôturé — champ gelé » et client inchangé
+  (ajouté à `::test_client_change_l_effet_nomme_les_documents_remis`) ; Directeur qui écrit avec sa ligne au journal :
+  déjà tenu par `::test_directeur_avec_entete_modifie_et_journalise` (existant, non modifié).
+- **Même fonction, même trace (point 2) — FAIT.** Réouverture et annulation passent par `core.passe_outre.franchir`,
+  la fonction que lit le lot 3 ; `franchir` reçoit maintenant `motif=` et le remet à `tracer` : la ligne s'écrit
+  « Passe-outre du directeur : Réouverture du chantier clôturé <réf> — motif : <motif> », comme le saut du lot 3.
+  Tests : `— motif : …` vérifié dans les deux tests « passe et est journalisé ». Le recul de plusieurs rangs du
+  lot 3 exclut le chantier clôturé (`regles_etape.etapes_du_recul`) : la réouverture n'a qu'un chemin.
+- **Portée « MES chantiers » :** aucun calcul de portée dans les fichiers de ce lot (rien à changer).
+- **APOD10 :** non touchée.
+- **CHOIX :** le passe-outre des CHAMPS gelés (puissance, client) reste tracé SANS motif exigé. Le gel K10
+  (`PasseOutreChampsGelesTests`) fige « en-tête seul ⇒ 200 », et le dialogue n'envoie son motif que si le serveur le
+  demande (`motif_requis`). Exiger un motif ici changerait le gel : décision à prendre, non prise.
+- **CHOIX :** les points OPTIONNELS de la critique (annulation non atomique, abonnement SUSPENDU non résilié, PATCH qui
+  mêle champ gelé et statut) ne sont pas traités : hors des tâches, aucun n'est un défaut de la clause.
+- Noms vérifiés par grep avant de pousser : `Document.supprime_le`, `AuditLog.user/detail/changes`,
+  `deposit_document(versionner_si_modifie=)`, `partager_document_avec_client_portail`, `MESSAGE` du gel,
+  `Installation.notes`, `AbonnementMonitoring.motif_resiliation/resilie_par`, `ActeContractuel.Type/Statut`.
+- Attention : le commit M1 appelle `franchir(motif=)` que seul le commit suivant ajoute ; les deux se plient ensemble.
