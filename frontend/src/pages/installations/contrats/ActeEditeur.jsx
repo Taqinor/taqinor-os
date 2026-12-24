@@ -552,7 +552,9 @@ export default function ActeEditeur({
           avant={(
             <>
               {acte && onApercu && (
-                <Button variant="ghost" className="contrats-acte__bouton" onClick={() => onApercu(langue)}>
+                <Button variant="ghost" className="contrats-acte__bouton" disabled={modifie}
+                        title={modifie ? 'Enregistrez d’abord vos modifications.' : undefined}
+                        onClick={() => onApercu(langue)}>
                   Aperçu (PDF)
                 </Button>
               )}

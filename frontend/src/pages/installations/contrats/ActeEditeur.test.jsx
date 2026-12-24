@@ -329,6 +329,25 @@ describe('Éditeur d’un acte', () => {
     expect(modele).toBeDisabled()
   })
 
+  // ACTR76 — l'aperçu montre le texte du SERVEUR : jamais offert sur des frappes non enregistrées.
+  it('l’aperçu est désactivé tant que des modifications ne sont pas enregistrées', async () => {
+    const user = userEvent.setup()
+    const onApercu = vi.fn()
+    monter({ onApercu })
+    const apercu = await screen.findByRole('button', { name: 'Aperçu (PDF)' })
+    expect(apercu).toBeEnabled()
+    expect(apercu).not.toHaveAttribute('title')
+    await salir(user)
+    expect(apercu).toBeDisabled()
+    expect(apercu).toHaveAttribute('title', 'Enregistrez d’abord vos modifications.')
+    await user.click(apercu)
+    expect(onApercu).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(apercu).toBeEnabled())
+    await user.click(apercu)
+    expect(onApercu).toHaveBeenCalledWith('fr')
+  })
+
   it('F6 — si l’arabe ne se charge pas, le brouillon français ne reste pas sous l’étiquette arabe', async () => {
     documentsApiMock.acte.mockImplementation((id, langue) => (langue === 'ar'
       ? Promise.reject({ response: { data: { detail: 'Traduction indisponible.', code: 'x' } } })
