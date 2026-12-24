@@ -49,6 +49,15 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+## EN TÊTE — CHOIX (redit) : émetteurs contractuels vers un client opposé — RIEN changé, la décision D-ACVI-10 du fondateur l'interdit à une session
+
+- Demande reçue une seconde fois (vérification « une seule source », tête af9c55eb59) : faire lire `peut_contacter` à `rappel_rdv_j1`, à `livraison_client_notify` et au bouton WhatsApp des actes, et à tout émetteur d'`installations` et de `documents` vers le client.
+- **CHOIX : non fait, pour la même raison qu'au tour précédent.** Ces émetteurs ne sont pas un oubli de la garde : ils sont inscrits, ligne par ligne, dans la liste blanche de `scripts/check_garde_contact.py` sous « transactionnel (D-ACVI-10) … permis même à un opposé », et D-ACVI-10 (`docs/audits/decisions.yml`, réponse `contractuel_autorise`, 05/11/2026, « Reda, question interactive ») dit en toutes lettres que les messages de chantier vers un client sous contrat PARTENT. La demande est l'option `tout_bloquer` que Reda a écartée ce jour-là.
+- « Option la plus sûre » ne tranche pas ici : elle dit à la fois « ne contacte aucun client opposé » et « ne change aucun comportement gelé ». Défaire une réponse écrite du fondateur n'est pas un choix de session, ni le mien ni celui de l'orchestrateur. La question est posée à Reda dans mes réponses ; elle n'a pas encore de réponse.
+- Prêt dès son « oui, tout bloquer » : un commit (garde lue par `apps.crm.selectors`, trace au fil du chantier, 409 lisible sur le bouton, retrait des lignes de la liste blanche, un test par émetteur).
+- Tests P47 rouges : poussés à `ad7d2fa328` (section suivante).
+
 ## EN TÊTE — CI rouge (tête 9b4d877c92) : deux de mes tests du tour 7
 
 1. **`test_p47_02_pdf_public…` : « 0611223344 » trouvé — VRAI défaut du produit, corrigé.** Le numéro est celui du CONTACT SUR SITE (champ interne), imprimé dans le bloc « Client & site » à la place du téléphone du client. Cause EXÉCUTÉE ici : `_telephone_imprime(inst, numero)` retombe sur le contact sur site quand `numero` vaut `None`, et un client sans téléphone donne justement `None` (avant : `'0611223344'` ; après : `''`). Correction : `compte_rendu_pdf` passe `telephone du client or ''` — un client sans numéro n'emprunte plus jamais celui du contact sur site, par aucune des deux portes. Le test est inchangé : il avait raison. Relu contre le gabarit entier : après ce correctif, les seuls champs du chantier imprimés par la porte publique sont la référence, l'adresse et la ville du site, et le téléphone du CLIENT.
