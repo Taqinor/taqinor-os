@@ -273,3 +273,13 @@
 .cal-coque .cal-prix ul { margin: 0; padding-left: 18px; max-height: 140px; overflow: auto; list-style: disc; }
 .cal-coque .cal-prix summary { cursor: pointer; }
 .cal-coque .cal-pan-puce .cal-pan-puce-motif { display: block; max-height: 40vh; overflow: auto; max-width: 220px; font-size: 0.75rem; line-height: 1.4; color: var(--cal-texte-2); white-space: normal; }
+/* ACAL1807 — au téléphone la puce est en tête du corps du tiroir, dans le flux : deux chiffres par rangée, phrases entières. */
+.cal-coque .cal-panneau-etape .cal-pan-puce {
+  position: static; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 0; align-items: start;
+  height: auto; min-height: 0; max-width: none; margin-bottom: 12px; padding: 8px 0; white-space: normal; box-shadow: none;
+}
+.cal-coque .cal-panneau-etape .cal-pan-puce > p { grid-column: 1 / -1; }
+.cal-coque .cal-panneau-etape .cal-pan-puce .cal-indicateur:nth-child(odd)::before { display: none; }
+/* Le libellé revient à la ligne DANS sa colonne (sur une ligne, il couvrait le « ? » voisin) ; le « ? » passe au-dessus. */
+.cal-coque .cal-panneau-etape .cal-pan-puce .cal-indicateur-libelle { display: flex; align-items: center; min-width: 0; white-space: normal; }
+.cal-coque .cal-panneau-etape .cal-pan-puce .cal-indicateur-libelle > button { position: relative; z-index: 1; }

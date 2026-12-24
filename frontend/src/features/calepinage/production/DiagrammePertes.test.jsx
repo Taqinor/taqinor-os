@@ -7,7 +7,7 @@
    « — », et l'absence de pertes (non simulé) dit pourquoi plutôt que
    d'afficher un graphe vide silencieux. */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -15,7 +15,7 @@ import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fi
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
-    calepinages: { resultat: vi.fn(), simuler: vi.fn(), explications: vi.fn() },
+    calepinages: { resultat: vi.fn(), simuler: vi.fn(), explications: vi.fn(), exportCsv: vi.fn() },
     moteur: { resultat: vi.fn() },
   },
 }))
@@ -25,6 +25,8 @@ vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true
 
 import calepinageApi from '../../../api/calepinageApi'
 import DiagrammePertes from './DiagrammePertes'
+import PanneauProduction from './PanneauProduction'
+import { HAUTEUR_RESERVEE } from '../atelier/onglets'
 import CartePostesPertes, { DuSoleilAuReseau } from './CartePostesPertes'
 import ResultatIncomplet from './ResultatIncomplet'
 import ResultatAvantSimulation from './ResultatAvantSimulation'
@@ -66,7 +68,7 @@ describe('DiagrammePertes (CAL143)', () => {
     rendre()
     const etat = screen.getByRole('status', { name: 'Chargement…' })
     expect(etat.querySelector('.skeleton-shimmer'), 'la roue seule : aucun squelette').not.toBeNull()
-    expect(etat.style.minHeight, 'la hauteur du contenu est réservée').toBe('720px')
+    expect(etat.style.minHeight, 'la hauteur du contenu est réservée').toBe(HAUTEUR_RESERVEE)
     expect(screen.queryByTestId('cal143-cascade')).toBeNull()
 
     const donnees = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
@@ -74,6 +76,22 @@ describe('DiagrammePertes (CAL143)', () => {
     servir_({ data: donnees })
     await screen.findByTestId('cal143-cascade')
     expect(screen.queryByRole('status', { name: 'Chargement…' })).toBeNull()
+    expect(screen.getByTestId('cal143-panneau').style.minHeight, 'pertes calculées').toBe(HAUTEUR_RESERVEE)
+  })
+
+  it('ACAL437 — pertes non calculées : même hauteur que le squelette, le vide se tient à la place du diagramme', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide') })
+    rendre()
+    const vide = await screen.findByText('Pertes non calculées')
+    const panneau = screen.getByTestId('cal143-panneau')
+    expect(panneau.style.minHeight).toBe(HAUTEUR_RESERVEE)
+    expect(vide.closest('.flex-1')?.parentElement).toBe(panneau)
+  })
+
+  it.each(['exemple', 'exemple_perime', 'exemple_vide'])('ACAL437 — « %s » : Pertes et Production gardent la hauteur réservée par le squelette, rien ne remonte', async (cas) => {
+    servir(cas)
+    render(<MemoryRouter><DiagrammePertes calepinageId={1} /><PanneauProduction calepinageId={1} /></MemoryRouter>)
+    for (const testId of ['cal143-panneau', 'cal236-panneau']) expect((await screen.findByTestId(testId)).style.minHeight, testId).toBe(HAUTEUR_RESERVEE)
   })
 
   it('affiche chaque poste du contrat, avec sa source', async () => {
@@ -459,7 +477,8 @@ describe('DiagrammePertes — cascade séquentielle (CALX48)', () => {
       )
       expect(screen.getByTestId('cal143-panneau')).not.toHaveTextContent(/non calculées|pas encore/)
       // Lot 52 (point 6) — l'onglet Pertes fait taire, lui aussi, la ligne non datée du bandeau de provenance.
-      expect(peremptionDateeMontee(1)).toBe(true)
+      // L'inscription vit dans un effet passif de `BandeauPerime` : la phrase est au DOM avant lui (course vue en CI).
+      await waitFor(() => expect(peremptionDateeMontee(1)).toBe(true))
     })
 
   it('ACAL873 — chaque étape de la cascade (hors Total) porte son « ? » qui dit la phrase du registre', async () => {

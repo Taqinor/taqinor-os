@@ -212,7 +212,7 @@ function ecartsParEtape(mesure, basePar) {
 // ── ACAL989 : matrice de visibilité des six éléments d'action, par appareil et par moment ──
 const APPAREILS = [
   { cle: '1440x900', largeur: 1440, hauteur: 900 },
-  { cle: '390x844', largeur: 390, hauteur: 844 },
+  { cle: '390x844', largeur: 390, hauteur: 844 }, { cle: '1180x820', largeur: 1180, hauteur: 820 }, // ACAL1348 : la tablette aussi
 ]
 const testid = (id) => `[data-testid="${id}"]`
 // Liste de données : élément -> sélecteur -> moments où il sert (« Générer » devient « Resynchroniser » une fois le devis lié).
@@ -1388,9 +1388,9 @@ async function simulationParRoute(context, etat) {
       await route.fulfill({ status: 404, contentType: 'application/json', body: '{"detail":"Aucun résultat."}' })
       return
     }
-    const reelle = await route.fetch()
-    let corps = {}
-    try { corps = await reelle.json() } catch { corps = {} }
+    const reelle = await route.fetch().catch(() => null) // nul : le cas s’est fini avec la requête en vol
+    if (!reelle) return route.abort().catch(() => {})
+    const corps = await reelle.json().catch(() => ({}))
     const auto = corps?.simulation_automatique || {}
     if (etat.simulation === 'perimee') Object.assign(corps, { simulation_perimee: true, simulation_automatique: { ...auto, en_cours: false } })
     if (etat.simulation === 'fraiche') Object.assign(corps, { simulation_perimee: false, simulation_automatique: { ...auto, en_cours: false } })

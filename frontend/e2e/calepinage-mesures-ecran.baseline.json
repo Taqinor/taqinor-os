@@ -70,6 +70,25 @@
         "generer": 0,
         "rail": 0
       }
+    },
+    "1180x820": {
+      "avant_trace": {
+        "consigne": 0,
+        "terminer": 1,
+        "rail": 0
+      },
+      "apres_fermeture": {
+        "resume": 1,
+        "enregistrer": 0,
+        "generer": 0,
+        "rail": 0
+      },
+      "apres_generer": {
+        "resume": 1,
+        "enregistrer": 0,
+        "generer": 0,
+        "rail": 0
+      }
     }
   }
 }

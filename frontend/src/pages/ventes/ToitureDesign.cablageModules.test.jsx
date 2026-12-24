@@ -462,6 +462,33 @@ describe('ACAL311 — consommation proposée par le serveur', () => {
       expect(within(barre).queryByRole('button')).toBeNull()
     })
 
+    it('brouillon REPRIS puis refus « modifiée ailleurs » : « Recharger » pose LA question de l’atelier, une fois, puis recharge sans celle du navigateur', async () => {
+      const id = CTX.calepinage.id
+      const base = CTX.geometrie.empreinte_document
+      // Le parcours réel : le brouillon reste rangé, et sa reprise est mémorisée.
+      window.localStorage.setItem(`calepinage_brouillon:${id}:anonyme:${base}`, JSON.stringify({ layout: SCENE, horodatage: '2026-10-05T09:00:00.000Z' }))
+      expect(memoriserReprise(window.sessionStorage, { calepinageId: id, utilisateurId: null }, SCENE, { base })).toBe(true)
+      try {
+        ouvrir(SCENE)
+        enregistrer().mockRejectedValue({ response: { status: 409, data: { code: 'document_modifie', detail: 'Modifiée ailleurs.' } } })
+        const barre = await screen.findByTestId('cal-enregistrer-calepinage')
+        const bouton = await within(barre).findByRole('button', { name: 'Enregistrer le calepinage' }, { timeout: 10000 })
+        await waitFor(() => expect(bouton).toBeEnabled())
+        await userEvent.click(bouton)
+        confirmMock.mockClear()
+        rechargerSansGardeMock.mockClear()
+        confirmMock.mockResolvedValueOnce(true)
+        await userEvent.click(await screen.findByRole('button', { name: /^Recharger/ }))
+        await waitFor(() => expect(confirmMock).toHaveBeenCalledTimes(1))
+        const { description } = confirmMock.mock.calls[0][0]
+        expect(description).toContain('gardées en brouillon')
+        expect(description).toContain('Recharger quand même ?')
+        await waitFor(() => expect(rechargerSansGardeMock).toHaveBeenCalledTimes(1))
+      } finally {
+        cleanup(); window.localStorage.clear(); window.sessionStorage.clear()
+      }
+    }, 20000)
+
     it('Constat 2 — « Reprendre » sur une scène modifiée : une seule confirmation (« Rester » ne laisse aucune reprise en attente), puis le rechargement sans celle du navigateur', async () => {
       const id = CTX.calepinage.id
       const base = CTX.geometrie.empreinte_document
@@ -500,6 +527,13 @@ describe('ACAL311 — consommation proposée par le serveur', () => {
       await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
       expect(JSON.stringify(initRoofToolPro8.mock.calls[0][0].hydrate)).not.toContain('ancien-dessin')
       expect(window.sessionStorage.getItem(cle)).toBeNull()
+      // … et c'est DIT : le travail écarté est gardé, le bandeau le propose.
+      const bandeau = await screen.findByTestId('cal-brouillon-bandeau')
+      expect(within(bandeau).getByTestId('cal-brouillon-reprise-ecartee')).toHaveTextContent(
+        'Ce brouillon n’a pas été repris : la conception a été enregistrée entre-temps. Votre travail est gardé')
+      expect(within(bandeau).getByTestId('cal-brouillon-reprendre')).toBeEnabled()
+      expect(Object.values({ ...window.localStorage }).join()).toContain('ancien-dessin')
+      cleanup(); window.localStorage.clear()
     })
   })
 })

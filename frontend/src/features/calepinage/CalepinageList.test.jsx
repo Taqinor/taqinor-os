@@ -214,10 +214,21 @@ describe('CalepinageList (CAL35)', () => {
     await waitFor(() => expect(derniersParams()).toEqual({ client: '9' }))
   })
 
-  it('le libellé de statut d’une ligne est celui du SERVEUR', async () => {
+  it.each([
+    ['brouillon', 'Brouillon'], ['pret_a_envoyer', 'Prêt à envoyer'],
+    ['devis_envoye', 'Devis envoyé'], ['signe', 'Signé'],
+  ])('ACAL1310 — la carte dit l’étape que comptent les pastilles (%s), pas l’état d’approbation', async (etape, libelle) => {
+    mocks.list.mockResolvedValue({
+      data: {
+        count: 1, next: null, previous: null,
+        results: [{ ...AVEC_IMAGE, statut: 'brouillon', statut_libelle: 'Validé', etape_commerciale: etape }],
+      },
+    })
     rendre()
-    await screen.findByTestId(`cal-vignette-${AVEC_IMAGE.id}`)
-    expect(screen.getAllByText(AVEC_IMAGE.statut_libelle).length).toBeGreaterThan(0)
+    const carte = await screen.findByTestId(`cal-vignette-${AVEC_IMAGE.id}`)
+    expect(within(carte).getByText(libelle)).toBeInTheDocument()
+    expect(within(carte).queryByText('Validé')).toBeNull()
+    expect(screen.getByRole('button', { name: libelle })).toBeInTheDocument()
   })
 
   it('état vide : il EXPLIQUE le geste de création', async () => {
@@ -598,6 +609,8 @@ describe('CalepinageList (ACAL115)', () => {
     })
     rendre()
     expect(await within(await screen.findByTestId(`cal-vignette-${AVEC_IMAGE.id}`)).findByText('Périmé')).toBeInTheDocument()
+    // ACAL1310 — l’étape (celle des pastilles) reste dite à côté de l’alerte.
+    expect(within(screen.getByTestId(`cal-vignette-${AVEC_IMAGE.id}`)).getByText('Devis envoyé ·')).toBeInTheDocument()
   })
 })
 
@@ -761,7 +774,7 @@ describe('CalepinageList — maquette Liste', () => {
     expect(screen.getByTestId('cal-signal-343')).toHaveTextContent('À relire')
     expect(screen.getByTestId('cal-signal-343')).toHaveAttribute('data-ton', 'relire')
     expect(screen.queryByTestId('cal-signal-344')).toBeNull()
-    const etat = within(screen.getByTestId('cal-vignette-341')).getByText(range.statut_libelle)
+    const etat = within(screen.getByTestId('cal-vignette-341')).getByText('Devis envoyé')
     expect(etat.className).toContain('cliste-etat')
     expect(etat.closest('.cliste-apercu')).not.toBeNull()
   })
