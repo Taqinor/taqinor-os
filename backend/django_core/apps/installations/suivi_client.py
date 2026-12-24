@@ -65,9 +65,9 @@ def _iso(valeur):
 
 
 def _prenom(user):
-    """Prénom seul ; jamais l'identifiant de connexion ni un e-mail."""
-    prenom = (getattr(user, 'first_name', '') or '').strip() if user else ''
-    return prenom if prenom and '@' not in prenom else None
+    """Prénom seul, par la règle unique ``nom_public`` : jamais l'identifiant
+    de connexion ni un courriel, même saisis dans le champ prénom."""
+    return nom_public(user)
 
 
 def nom_public(user):
@@ -214,16 +214,16 @@ def _salutation(installation):
 
 def _conseiller(installation):
     """ACHT1502 — ``{prenom, telephone}`` du conseiller : le commercial du lead
-    (sélecteur de l'en-tête), à défaut le créateur du devis (prénom seul).
-    ``telephone`` ``None`` sans numéro saisi : l'écran garde celui de la
-    société. Jamais un identifiant ni un courriel ; ``None`` sans prénom."""
+    et lui seul (sélecteur de l'en-tête, la MÊME règle que la fiche). L'auteur
+    du devis n'est PAS un conseiller : sans commercial sur le lead, ``None``,
+    et la page dit le contact de la société (clé ``societe``), jamais un nom
+    de personne. ``telephone`` ``None`` sans numéro saisi. Jamais un
+    identifiant ni un courriel."""
     lu = _de_l_entete('conseiller_du_chantier', installation) or {}
     prenom = (lu.get('prenom') or '').strip()
     if prenom and '@' not in prenom:
         return {'prenom': prenom, 'telephone': (lu.get('telephone') or '').strip() or None}
-    devis = installation.devis if installation.devis_id else None
-    prenom = _prenom(getattr(devis, 'created_by', None))
-    return {'prenom': prenom, 'telephone': None} if prenom else None
+    return None
 
 
 def _documents(installation, request):
