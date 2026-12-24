@@ -1,5 +1,5 @@
 // Nouveau fichier car : vue neuve
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -17,7 +17,7 @@ import AujourdhuiChantiers, { VueAujourdhui } from './AujourdhuiChantiers'
    chantiers_aujourdhui tel quel : « À encaisser » absent quand non servi (jamais
    « 0 DH »), un seul bouton or, chaque bouton vers un écran routé existant. */
 
-vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersAujourdhui: vi.fn(), getChantiersMateriel: vi.fn(), commanderBesoin: vi.fn(), getLienWhatsappChantier: vi.fn(), getInstallations: vi.fn() } }))
+vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersAujourdhui: vi.fn(), getChantiersMateriel: vi.fn(), commanderBesoin: vi.fn(), getLienWhatsappChantier: vi.fn(), getInstallations: vi.fn(), noterNouvelleDonnee: vi.fn() } }))
 vi.mock('../../../api/savApi', () => ({ default: { getEquipements: vi.fn() } }))
 
 const exemple = () => reponseContrat('installations', 'chantiers_aujourdhui').data
@@ -362,6 +362,57 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
       expect(ouvrir).toHaveBeenCalledWith('https://wa.me/212600000000?text=x', '_blank', 'noopener')
       expect(screen.queryByRole('dialog')).toBeNull()
     } finally { ouvrir.mockRestore() }
+  })
+  describe('ACHT1904 — le geste est enregistré', () => {
+    const LIGNE = 'Ferme Aït Lahcen — Berrechid'
+    let ouvrir, dire
+    beforeEach(() => {
+      ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
+      dire = vi.spyOn(toast, 'error').mockImplementation(() => {})
+      const apres = reponseContrat('installations', 'chantiers_aujourdhui')
+      apres.data.a_regler = apres.data.a_regler.filter((l) => l.genre !== 'client_sans_nouvelle')
+      installationsApi.getChantiersAujourdhui.mockReset().mockResolvedValueOnce(reponseContrat('installations', 'chantiers_aujourdhui')).mockResolvedValue(apres)
+      installationsApi.getChantiersMateriel.mockResolvedValue({ data: {} })
+      installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/212600000000?text=x' } })
+      installationsApi.noterNouvelleDonnee.mockReset()
+    })
+    afterEach(() => { ouvrir.mockRestore(); dire.mockRestore() })
+    const jusquAuDialogue = async () => {
+      const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s } })
+      render(<Provider store={store}><MemoryRouter initialEntries={['/chantiers/aujourdhui']}><AujourdhuiChantiers config={config} /></MemoryRouter></Provider>)
+      const utilisateur = userEvent.setup()
+      await utilisateur.click(await screen.findByRole('button', { name: 'Donner des nouvelles' }))
+      return { utilisateur, dialogue: await screen.findByRole('dialog') }
+    }
+
+    it('ouvrir WhatsApp note le geste sur CE chantier, puis la ligne disparaît', async () => {
+      installationsApi.noterNouvelleDonnee.mockResolvedValue({ data: { installation_id: 107, derniere_nouvelle: '2026-12-24' } })
+      const { utilisateur, dialogue } = await jusquAuDialogue()
+      expect(screen.getByText(LIGNE)).toBeInTheDocument()
+      expect(installationsApi.noterNouvelleDonnee).not.toHaveBeenCalled()
+      await utilisateur.click(within(dialogue).getByRole('button', { name: /Ouvrir WhatsApp/ }))
+      expect(ouvrir).toHaveBeenCalledTimes(1)
+      expect(installationsApi.noterNouvelleDonnee.mock.calls).toEqual([[107]])
+      await waitFor(() => expect(screen.queryByText(LIGNE)).toBeNull())
+      expect(screen.getByText('À régler maintenant')).toBeInTheDocument()
+      expect(dire).not.toHaveBeenCalled()
+    })
+
+    it('fermer l\'aperçu sans ouvrir WhatsApp ne note rien', async () => {
+      const { utilisateur, dialogue } = await jusquAuDialogue()
+      await utilisateur.click(within(dialogue).getByRole('button', { name: 'Annuler' }))
+      expect(installationsApi.noterNouvelleDonnee).not.toHaveBeenCalled()
+      expect(screen.getByText(LIGNE)).toBeInTheDocument()
+    })
+
+    it('enregistrement refusé : le motif est dit et la ligne reste', async () => {
+      installationsApi.noterNouvelleDonnee.mockRejectedValue({ response: { status: 403, data: { detail: 'Seul le bureau modifie la fiche du chantier.' } } })
+      const { utilisateur, dialogue } = await jusquAuDialogue()
+      await utilisateur.click(within(dialogue).getByRole('button', { name: /Ouvrir WhatsApp/ }))
+      await waitFor(() => expect(dire).toHaveBeenCalledWith(expect.stringMatching(/pas été noté.*Seul le bureau/)))
+      expect(screen.getByText(LIGNE)).toBeInTheDocument()
+      expect(installationsApi.getChantiersAujourdhui).toHaveBeenCalledTimes(1)
+    })
   })
   it('ACHT1904 — sans numéro au contact du chantier, le dialogue le dit', async () => {
     installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/?text=x' } })
