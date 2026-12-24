@@ -86,6 +86,24 @@ class ArgentChantierTests(TestCase):
         self.assertIsNone(r.data['cout']['depense'])  # aucune consommation validée
         self.assertIsInstance(r.data['vendu_ttc'], str)
 
+    def test_lot3_forme_prochaine_echeance_et_cout(self):
+        """ACHT1510 (contrat du lot 3) — la prochaine échéance porte son
+        pourcentage, ``cout`` dit d'où vient « dépensé à ce jour »."""
+        from unittest import mock
+        etat = {'prix_convenu_ttc': '62000.00', 'paye_ttc': '18600.00',
+                'reste_a_payer_ttc': '43400.00',
+                'prochaines_echeances': [{'cle': 'materiel', 'type': 'intermediaire',
+                                          'libelle': '40 % à la livraison du matériel',
+                                          'montant_ttc': '24800.00'}]}
+        with mock.patch('apps.ventes.selectors.etat_vente', return_value=etat):
+            r = self._argent(self.directeur)
+        self.assertEqual(r.status_code, 200, r.data)
+        attendu = CONTRAT['exemple']
+        self.assertEqual(set(r.data), set(attendu))
+        self.assertEqual(set(r.data['prochaine_echeance']), set(attendu['prochaine_echeance']))
+        self.assertEqual(r.data['prochaine_echeance']['pourcentage'], 40)
+        self.assertEqual(set(r.data['cout']), set(attendu['cout']))
+
     def test_directeur_sans_prix_achat_voir_sans_cout(self):
         role = self.directeur.role
         role.permissions = [p for p in role.permissions if p != 'prix_achat_voir']
@@ -143,8 +161,11 @@ _ROUTES = {
     'argent': 'argent', 'fil': 'fil', 'suivi_client': 'suivi-client',
     'materiel': 'materiel', 'planning_semaine': 'planning-semaine',
     'synthese': 'synthese', 'aujourdhui': 'aujourdhui',
+    'reception': 'reception',  # lot 3 — ACHT1507 / 1508 / 1509
 }
-_DETAIL = {'argent', 'fil', 'suivi_client'}
+_DETAIL = {'argent', 'fil', 'suivi_client', 'reception'}
+_RECEPTION = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                         / 'chantier_reception.json').read_text(encoding='utf-8'))
 _MATERIEL = json.loads((Path(__file__).resolve().parent / 'contract_samples'
                         / 'chantiers_materiel.json').read_text(encoding='utf-8'))
 
@@ -253,3 +274,25 @@ class LecturesGreffeesParRoleTests(TestCase):
                 else:
                     self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
                     self.assertNotIn(self.inst.reference, json.dumps(r.data, default=str))
+
+
+class ReceptionChantierTests(TestCase):
+    """Lot 3 — ``GET chantiers/{id}/reception/`` (contrat
+    ``contract_samples/chantier_reception.json``) : date de pose et équipe
+    (ACHT1507), signature après signature (ACHT1508), photo et mémo des
+    réserves (ACHT1509)."""
+    setUp = ArgentChantierTests.setUp
+    _user = ArgentChantierTests._user
+
+    def _reception(self, user=None):
+        r = _auth(user or self.directeur).get(f'{BASE}{self.inst.id}/reception/')
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        return r.data
+
+    def test_forme_du_contrat_avant_signature(self):
+        data = self._reception()
+        self.assertEqual(set(data), set(_RECEPTION['exemple']))
+        self.assertEqual(set(data), set(_RECEPTION['exemple_avant_signature']))
+        self.assertEqual(data['installation'], self.inst.id)
+        self.assertIsNone(data['signature'])
+        self.assertEqual(data['reserves'], [])
