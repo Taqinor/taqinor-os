@@ -15,6 +15,8 @@ Run (sans base de données) :
     docker compose exec django_core python manage.py test \
         apps.ventes.tests.test_qjr118_garanties_derivees -v 2
 """
+import itertools
+import random
 import re
 from pathlib import Path
 from unittest import mock
@@ -25,6 +27,7 @@ from apps.ventes.quote_engine.commercial import (
     render as c_render, renderer as c_renderer, sample_data as c_sample)
 from apps.ventes.quote_engine.industriel import (
     render as i_render, renderer as i_renderer, sample_data as i_sample)
+from apps.ventes.quote_engine.lignes_classement import garantie_imprimee
 from apps.ventes.quote_engine.residential import theme
 from apps.ventes.quote_engine.residential import trust as r_trust
 
@@ -446,6 +449,45 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
                     self.assertEqual(self._item('accepte', mois, production, texte)['garantie'], texte)
                     self.assertEqual(self._item('envoye', mois, production, texte, mode_installation='agricole')[
                         'garantie'], texte)
+
+    PRODUIT = (
+        'Garantie produit 15 ans', '15 ans produit', 'produit : 15 ans', '15 years product warranty', 'matériel 15 ans',
+        'garantie constructeur 15 ans', '15 ans pièces', '15 ans produit (hors pose)', '15-year product')
+    PERFORMANCE = (
+        'performance 30 ans', '30 ans performance linéaire (87,4 %)', '30 ans de puissance garantie à 87,4 %',
+        '87,4 % à 30 ans', '30 years linear power output', 'production linéaire 30 ans', 'rendement 80 % à 30 ans',
+        'puissance ≥ 87,4 % après 30 ans')
+    AUTRE_OBJET = (
+        None, 'connecteurs 9 ans', "main-d'œuvre 9 ans", '9 ans structure', 'onduleur 9 ans (rendement 98 %)',
+        'garantie fabricant connecteurs 9 ans', "9 ans main-d'œuvre prise en charge à 100 %",
+        'matériel de fixation 9 ans')
+
+    def test_aucune_garantie_perdue_aucune_duree_sur_le_mauvais_objet(self):
+        """D-ACAL-356 : 4 000 phrases tirées (graine fixe) parmi 57 024 : une à trois
+        garanties, neuf séparateurs, tous les ordres. Le texte sort tel quel, ou seule
+        la garantie du champ rempli change ; relu, il ne bouge plus."""
+        cas = [
+            (separateur.join(dites[i] for i in ordre), dites, champ)
+            for produit, performance, autre, separateur in itertools.product(
+                self.PRODUIT, self.PERFORMANCE, self.AUTRE_OBJET,
+                (', ', ' · ', ' ; ', ' et ', ' / ', ' - ', '. ', '\n', ' + '))
+            for dites in [[produit, performance] + ([autre] if autre else [])]
+            for ordre in itertools.permutations(range(len(dites))) for champ in (0, 1)]
+        self.assertEqual(len(cas), 57024)
+        reecrits = 0
+        for texte, dites, champ in random.Random(356).sample(cas, 4000):
+            durees, neuve = ((144, None), '12 ans') if champ == 0 else ((None, 300), '25 ans')
+            imprimee = garantie_imprimee(texte, 'Panneau Jinko 710W', *durees)
+            with self.subTest(texte=texte, durees=durees, imprimee=imprimee):
+                self.assertEqual(garantie_imprimee(imprimee, 'Panneau Jinko 710W', *durees), imprimee)
+                if imprimee == texte:
+                    continue
+                reecrits += 1
+                for i, dite in enumerate(dites):
+                    (self.assertNotIn if i == champ else self.assertIn)(dite, imprimee)
+                self.assertEqual(len(re.findall(rf'\b{neuve}', imprimee)), 1)
+        # Garder tous les textes tels quels ne suffit pas : la durée du champ doit sortir.
+        self.assertGreater(reecrits, 3600)
 
     def test_la_page_unique_dit_la_duree_du_badge(self):
         """D-ACAL-356 : la page unique et le badge du PDF complet disent la même durée."""
