@@ -11,8 +11,10 @@ Lecture seule, scopée société.
 """
 import datetime
 
+from .nom_client import nom_personne
 from .selectors import (
-    _haversine_km, _techniciens_eligibles, interventions_actives, membres_intervention,
+    _haversine_km, _techniciens_eligibles, absences_des_personnes, interventions_actives,
+    membres_intervention,
 )
 
 
@@ -27,23 +29,18 @@ def duree_valide(duree_jours):
 def contexte_planification(company, techniciens, date_cible, duree_jours):
     """Ressources de la fenêtre de recherche, chargées UNE fois : occupation
     (ACHT39 : `interventions_actives`, équipe canonique résolue) `par_jour` /
-    `occupe`, et indisponibilités FG302 par technicien (`indispos`) — mêmes
-    lignes que `ressource_indisponible` (technicien, société, chevauchement)."""
-    from .models import IndisponibiliteRessource
-
+    `occupe`, et indisponibilités FG302 par technicien (`indispos`) —
+    même lecture que `ressource_indisponible` : `absences_des_personnes`, donc
+    aussi l'absence d'une équipe dont le technicien est membre (ACHT1900)."""
     fin_fenetre = date_cible + datetime.timedelta(days=14 + duree_jours * 2 + 4)
-    par_jour, occupe, indispos = {}, {}, {}
+    par_jour, occupe = {}, {}
     for iv in interventions_actives(
             company, date_cible, fin_fenetre).select_related('installation'):
         par_jour.setdefault(iv.date_prevue, []).append(iv)
         for membre_id in membres_intervention(iv):
             occupe.setdefault(membre_id, []).append(iv.date_prevue)
-    lignes = IndisponibiliteRessource.objects.filter(
-        company=company, technicien_id__in=[t.id for t in techniciens],
-        date_debut__lte=fin_fenetre, date_fin__gte=date_cible,
-    ).values_list('technicien_id', 'date_debut', 'date_fin')
-    for tech_id, debut, fin in lignes:
-        indispos.setdefault(tech_id, []).append((debut, fin))
+    indispos = absences_des_personnes(
+        company, [t.id for t in techniciens], date_cible, fin_fenetre)
     return {'techniciens': techniciens, 'par_jour': par_jour,
             'occupe': occupe, 'indispos': indispos}
 
@@ -100,7 +97,7 @@ def propositions_chantier(chantier, ctx, date_cible, duree_jours, n):
                          if jour <= j < jour + datetime.timedelta(days=14))
             candidats.append({
                 'technicien_id': tech.id,
-                'nom': (getattr(tech, 'get_full_name', lambda: '')() or tech.username),
+                'nom': nom_personne(tech),
                 'date': jour.isoformat(),
                 'charge': charge,
                 'distance_km': round(distance, 1) if distance is not None else None,

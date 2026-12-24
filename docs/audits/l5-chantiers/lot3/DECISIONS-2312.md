@@ -38,3 +38,15 @@ Ce sont des décisions DE REDA (plus des défauts de l'orchestrateur). Elles se 
 | Gel K10 et les deux règles changées (D-CHL5-21, D-CHL5-17) | Si le gel ne peut pas rester vert tel quel, l'ORCHESTRATEUR recale les SEULES attentes que ces deux décisions changent, chacune nommée au contrat de sortie. Une session de construction ne modifie toujours pas le gel : elle dit quel test tombe et pourquoi. | orchestrateur |
 | Sessions cloud coupées par la limite d'usage | L'orchestrateur reprend les lots bloqués en local (agents légers, mêmes briefs, mêmes branches). | orchestrateur |
 | Écrans encore PROCHE quand tout est prouvé | Continuer les tours jusqu'à FIDÈLE ou jusqu'à un écart qui ne se ferme pas sans Reda, puis UNE fusion à la fin. | orchestrateur |
+
+## Réponses de Reda du 24/12/2026 (questionnaire interactif, après les critiques adverses)
+
+| Sujet | Réponse de Reda | Conséquence |
+|---|---|---|
+| Le technicien et ses interventions (le serveur acceptait qu'il valide et annule) | Bureau seul : valider, annuler et redater une intervention sont réservés au responsable et au Directeur ; le technicien coche, relève, photographie et note. Refus en clair, boutons retirés pour lui. | ACHT1529 (serveur : `srv-terrain` ; écran : `transverse`) |
+| Colonne « À encaisser » | Toute tranche exigible et non payée y figure (acompte, matériel, mise en service, solde). Remplace sur ce point « acompte et solde seulement » (D-CHL5-11). | ACHT1530 (`srv-syntheses`, écrans tels que servis) |
+| Passage MANUEL à « Matériel commandé » | Exige aussi un bon de commande envoyé ; refus en clair pour tous, le Directeur passe outre. Les attentes du gel K10 que cela change sont recalées par l'orchestrateur et nommées au contrat de sortie. | ACHT1531 (`srv-regles`) |
+| Signature du bon de livraison | Elle ne fige plus que le bon de livraison ; le PV de réception n'existe qu'à partir de « Installé », par le parcours de Réception ; rien n'est partagé au portail du client avant. | ACHT1532 (`srv-regles`) |
+| Tranche due à « Installé » | La tranche « mise en service » quand l'échéancier en a une ; sinon rien, le solde reste dû à la réception. | ACHT1533 (`srv-regles` ; clé de l'échéance sur le jalon : migration par `srv-terrain`) |
+
+Choix de l'orchestrateur, à confirmer par Reda au rapport : le suivi GPS s'arrête quand la journée du technicien est terminée.

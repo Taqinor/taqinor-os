@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -166,13 +166,38 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
   })
 })
 
+describe('PhotosPanel — rejeu P4-1', () => {
+  const avecPhoto = { data: { groupes: { avant: [{ cle: 's1', libelle: 'Toiture avant pose', obligatoire: true, photos: [
+    { id: 9, url: 'http://x/p.jpg', filename: 'p.jpg', created_at: null }] }] }, autres: [], obligatoires_manquants: [] } }
+  it('défaut 7 — Photo, Rafale et Caméra passent à la ligne au lieu de sortir de l’écran', async () => {
+    api.getPhotos.mockResolvedValue(avecPhoto)
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    const gestes = (await screen.findByRole('button', { name: 'Caméra' })).parentElement
+    expect(within(gestes).getAllByRole('button').map((b) => b.textContent.trim())).toEqual(['Photo', 'Rafale', 'Caméra'])
+    expect(gestes).toHaveClass('flex-wrap')
+    expect(gestes.closest('[data-tete-creneau]')).toHaveClass('flex-wrap')
+  })
+  it('défaut 1 — image en 404 : dite en clair, sur la vignette et en grand, jamais une image cassée', async () => {
+    api.getPhotos.mockResolvedValue(avecPhoto)
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    const vignette = await screen.findByRole('button', { name: 'Voir la photo p.jpg' })
+    fireEvent.error(within(vignette).getByRole('img'))
+    expect(vignette).toHaveTextContent('Image non affichée')
+    expect(within(vignette).queryByRole('img')).not.toBeInTheDocument()
+    await userEvent.click(vignette)
+    const grand = await screen.findByRole('dialog')
+    fireEvent.error(within(grand).getByRole('img', { name: 'p.jpg' }))
+    expect(grand).toHaveTextContent('La photo est enregistrée, mais son image ne s’affiche pas.')
+  })
+})
+
 // ACHT1350 — « Sur le toit » : arrêt lu du contrat `ma_tournee_journee`, plus les
 // champs du sérialiseur d'intervention (arrivée déclarée, client).
 describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
   const STOP = {
     ...exempleContrat('installations', 'ma_tournee_journee').stops[0],
     installation: 12, client_nom: 'Usine Atlas Plast',
-    arrivee_site_le: '2026-12-18T08:12:00', arrivee_gps_lat: 33.5, arrivee_gps_lng: -7.5,
+    arrivee_site_le: '2026-12-18T08:12:00Z', arrivee_gps_lat: 33.5, arrivee_gps_lng: -7.5,
   }
   beforeEach(() => {
     api.getSafety.mockResolvedValue({ data: { signe: true, items: [
@@ -329,7 +354,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
 
   it('lot 3 (ACHT1521, R5-3) — journée terminée : le temps 4 ne dit plus « à venir », il dit l’heure du retour', async () => {
     const { container } = render(<MemoryRouter>
-      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00' }} /></MemoryRouter>)
+      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
     await screen.findByText('3 sur 3')
     const temps4 = container.querySelector('[data-etape="Fin de journée"]')
     expect(temps4).toHaveAttribute('data-etat', 'fait')
@@ -339,6 +364,52 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     // La signature, elle, reste à venir ; le temps 4 mène toujours à l'écran Fin de journée.
     expect(container.querySelector('[data-etape="Signature du client"]')).toHaveTextContent('à venir')
     expect(screen.getByRole('link', { name: /Fin de journée/ })).toHaveAttribute('href', `/ma-journee/fin-de-journee/${STOP.id}`)
+  })
+
+  it('rejeu P4-1 (défaut 8) — journée finie, sécurité non signée : plus de geste de travail, l’état réel de chaque temps', async () => {
+    api.getSafety.mockResolvedValue({ data: { signe: false, items: [{ cle: 'harnais', libelle: 'Harnais', coche: false }] } })
+    const { container } = render(<MemoryRouter>
+      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Sécurité : non signée. Ouvrir' })).toBeInTheDocument()
+    expect(container.querySelector('.ch-toit__compte').textContent).toBe('Journée terminée')
+    expect(container.querySelector('.ch-toit__courante')).toBeNull()
+    expect(screen.queryByText('En cours')).not.toBeInTheDocument()
+    expect(screen.queryByText(/sur 5 aujourd/)).not.toBeInTheDocument()
+    expect(container.querySelector('.ch-toit__or')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Prendre la photo|Note vocale|Scanner/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(container.querySelector('[data-etape="Sécurité"]')).toHaveAttribute('data-etat', 'a-venir')
+    expect(container.querySelector('[data-etape="Pose et photos"]')).toHaveTextContent('5 sur 6 photos')
+    expect(screen.getByRole('link', { name: 'Voir le bilan du jour' })).toHaveAttribute('href', `/ma-journee/fin-de-journee/${STOP.id}`)
+  })
+
+  it('rejeu P4-1 (défaut 1) — tuile dont l’image est en 404 : « Image non affichée », libellé et coche gardés', async () => {
+    render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    const tuile = await screen.findByRole('button', { name: 'Voir la photo Rails' })
+    fireEvent.error(tuile.querySelector('img'))
+    expect(tuile).toHaveTextContent('Image non affichéeRails')
+    expect(tuile.querySelector('img')).toBeNull()
+    expect(tuile.querySelector('.ch-toit__pastille[data-role="prise"]')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['hiver, GMT', '2026-12-24T08:12:00Z', '08:12'],
+    ['été 2026, encore UTC+1', '2026-07-15T08:12:00Z', '09:12'],
+    ['été 2027, GMT toute l’année', '2027-07-15T08:12:00Z', '08:12'],
+  ])('heure du Maroc (%s) : la même sur tout téléphone', async (_cas, instant, attendu) => {
+    render(<MemoryRouter><SurLeToit intervention={{ ...STOP, arrivee_site_le: instant }} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(screen.getByRole('button', { name: `Arrivée, faite : ${attendu}. Rouvrir` })).toBeInTheDocument()
+    // « Tout le détail », onglet Trajet : la date et l'heure par le même formateur.
+    await userEvent.click(screen.getByRole('button', { name: /^Arrivée, faite/ }))
+    expect(await screen.findByText(new RegExp(`${attendu}$`))).toBeInTheDocument()
+  })
+
+  it('rejeu P4-1 (défaut 8) — dernier jour, retour noté sans « Terminée » : les gestes restent pour compléter', async () => {
+    const { container } = render(<MemoryRouter>
+      <SurLeToit intervention={{ ...STOP, jour_chantier: { n: 4, total: 4 }, retour_depot_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(container.querySelector('.ch-toit__or')).toHaveTextContent('Prendre la photo suivante')
   })
 
   it('lot 3 (ACHT1407) — « Pose et photos » dépliée : tuiles, pastilles, compteurs et Scanner comme la maquette', async () => {

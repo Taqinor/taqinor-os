@@ -240,3 +240,94 @@ class TestRisqueMeteoBureau(TestCase):
             [{'jour': self.JOUR, 'type': 'mise_en_service', 'lat': 30.42, 'lng': -9.6}])
         self.assertEqual((connues, risques[0]['causes']), (1, ['vent']))
         self.assertTrue(risques[0]['texte'].startswith('Vent fort annoncé lundi 21'))
+
+
+class TestAlimentationDuCache(TestCase):
+    """ACHT1901 — le balayage quotidien remplit le cache lu par le bureau pour
+    les travaux exposés des 7 prochains jours. Sans la correction,
+    ``weather.memoriser_previsions`` n'a aucun appelant : ces tests échouent
+    (aucune prévision en cache, pas de clé ``sites_prevus``)."""
+
+    LAT, LNG = Decimal('35.760100'), Decimal('-5.830100')
+
+    def setUp(self):
+        from django.core.cache import cache
+        self.cache = cache
+        self.company = make_company()
+        self.client_obj = Client.objects.create(
+            company=self.company, nom='Client', prenom='ACHT1901',
+            email=f'acht1901-{next(_seq)}@example.invalid')
+        self.aujourdhui = casablanca_today()
+        self.jours = [self.aujourdhui + timedelta(days=i) for i in range(8)]
+        for jour in self.jours:
+            cle = weather.cle_prevision(self.LAT, self.LNG, jour)
+            self.cache.delete(cle)
+            self.addCleanup(self.cache.delete, cle)
+
+    def _make_inst(self, lat=LAT, lng=LNG, **champs):
+        return Installation.objects.create(
+            company=self.company, reference=f'CHT-ACHT1901-{next(_seq)}',
+            client=self.client_obj, gps_lat=lat, gps_lng=lng, **champs)
+
+    def _make_interv(self, inst, type_intervention, dans=5, **champs):
+        return Intervention.objects.create(
+            company=self.company, installation=inst,
+            type_intervention=type_intervention,
+            date_prevue=self.jours[dans], **champs)
+
+    def _reponse_plage(self, jour_de_pluie=5):
+        return _fake_requests_success({'daily': {
+            'time': [j.isoformat() for j in self.jours],
+            'precipitation_sum': [12.0 if i == jour_de_pluie else 0.0 for i in range(8)],
+            'windgusts_10m_max': [10.0] * 8}})
+
+    def _balayer(self, fake_requests):
+        with patch.dict(sys.modules, {'requests': fake_requests}):
+            return meteo_planning_j3()
+
+    def test_acht1901_un_raccordement_a_j5_a_sa_prevision_en_cache(self):
+        self._make_interv(self._make_inst(), Intervention.Type.RACCORDEMENT)
+        fake_requests = self._reponse_plage()
+        result = self._balayer(fake_requests)
+        self.assertEqual((result['sites_prevus'], result['cibles']), (1, 0))
+        params = fake_requests.get.call_args.kwargs['params']
+        self.assertEqual((params['start_date'], params['end_date']),
+                         (self.jours[0].isoformat(), self.jours[7].isoformat()))
+        risques, connues = weather.risques_meteo(
+            [{'jour': self.jours[5], 'type': 'raccordement',
+              'lat': float(self.LAT), 'lng': float(self.LNG)}])
+        self.assertEqual((connues, risques[0]['causes']), (1, ['pluie']))
+
+    def test_acht1901_un_seul_appel_de_plage_par_site(self):
+        self._make_interv(self._make_inst(), Intervention.Type.RACCORDEMENT)
+        voisin = self._make_inst(lat=Decimal('35.760300'))  # même clé arrondie
+        self._make_interv(voisin, Intervention.Type.POSE, dans=6)
+        fake_requests = self._reponse_plage()
+        result = self._balayer(fake_requests)
+        self.assertEqual(fake_requests.get.call_count, 1)
+        self.assertEqual(result['sites_prevus'], 1)
+
+    def test_acht1901_une_pose_datee_sans_intervention_est_prevue(self):
+        self._make_inst(date_pose_prevue=self.jours[5])
+        fake_requests = self._reponse_plage()
+        result = self._balayer(fake_requests)
+        self.assertEqual(fake_requests.get.call_count, 1)
+        self.assertEqual(result['sites_prevus'], 1)
+
+    def test_acht1901_non_expose_annule_ou_sans_position_aucun_appel(self):
+        self._make_interv(self._make_inst(), Intervention.Type.CONTROLE)
+        self._make_interv(self._make_inst(), Intervention.Type.POSE, annulee=True)
+        self._make_interv(self._make_inst(lat=None, lng=None), Intervention.Type.RACCORDEMENT)
+        self._make_inst(date_pose_prevue=self.jours[5], annule=True)
+        fake_requests = self._reponse_plage()
+        result = self._balayer(fake_requests)
+        fake_requests.get.assert_not_called()
+        self.assertEqual(result['sites_prevus'], 0)
+
+    def test_acht1901_panne_reseau_le_balayage_ne_leve_pas(self):
+        self._make_interv(self._make_inst(), Intervention.Type.MISE_EN_SERVICE)
+        fake_requests = MagicMock()
+        fake_requests.get.side_effect = Exception('API down')
+        result = self._balayer(fake_requests)
+        self.assertEqual(fake_requests.get.call_count, 1)
+        self.assertEqual(result['sites_prevus'], 0)

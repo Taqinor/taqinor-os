@@ -7,6 +7,7 @@ import {
   RotateCw, Milestone, Printer, PenLine, Share2,
 } from 'lucide-react'
 import { updateInstallation } from '../../features/installations/store/installationsSlice'
+import ChampStatut from '../../features/installations/fiche/ChampStatut'
 import { fetchProduits } from '../../features/stock/store/stockSlice'
 import { typeOfProduit } from '../../features/stock/catalogue'
 import installationsApi from '../../api/installationsApi'
@@ -31,9 +32,7 @@ import {
 } from '../../features/ventes/previewPdf'
 import {
   INSTALLATION_STATUSES,
-  statusLabel,
   INTERVENTION_TYPES,
-  adjacentStatuses,
   canMoveStatus, canRecordCommissioning,
   canonicalStatus,
   nextBestAction,
@@ -349,7 +348,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // / ticket / besoin) dont les échecs étaient avalés (catch vides).
   const [actionError, setActionError] = useState(null)
   const actionMsg = (err, fallback) =>
-    err?.response?.data?.detail || (typeof fallback === 'string' ? fallback : 'Action impossible.')
+    err?.response?.data?.detail || err?.detail || err?.statut?.[0] || (typeof fallback === 'string' ? fallback : 'Action impossible.')
 
   // CHT20 — RegulatoryDossier (ventes) lié au devis de ce chantier, s'il
   // existe : distinct de la couche 82-21 posée directement sur le chantier
@@ -1161,7 +1160,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               autres se comptent dans « +N alertes » (popover). Les 5 messages
               d'origine (annulation, action impossible, devis modifié,
               nomenclature absente, prochaine action N1) sont tous conservés. */}
-          {fiche ? fiche({ installation: current, chargement: !detailCharge, alertes: bannieres((a) => a.key !== 'next-action'), fermer, onglet: tab, ouvrirOnglet, gestesRares })
+          {fiche ? fiche({ installation: current, chargement: !detailCharge, alertes: bannieres((a) => a.key !== 'next-action'), fermer, onglet: tab, ouvrirOnglet, rafraichir: refreshInstallation, gestesRares })
             : bannieres(Boolean)}
           {/* ACHT1200 — sous la fiche v2 : « Tout le détail ». L'action N1
               calculée ici n'y est rendue que si le serveur ne sert PAS de
@@ -1317,41 +1316,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <FormField label="Technicien" htmlFor="ch-tec">
                   <Input id="ch-tec" value={current.technicien_nom ?? '—'} readOnly />
                 </FormField>
-                <FormField label="Statut" htmlFor="ch-statut">
-                  <Select
-                    value={fields.statut ?? ''}
-                    disabled={!!current.annule}
-                    onValueChange={(v) => {
-                      // Garde de transition côté client : on n'accepte qu'un pas
-                      // (avant/arrière) depuis le statut STOCKÉ du chantier, ou la
-                      // valeur déjà sélectionnée. Un saut non-adjacent est empêché.
-                      if (v === fields.statut
-                          || canMoveStatus(current.statut, v)
-                          || v === current.statut) {
-                        set('statut', v)
-                      }
-                    }}
-                  >
-                    <SelectTrigger id="ch-statut"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {/* Statut hérité éventuel conservé en tête pour ne pas le perdre. */}
-                      {fields.statut && !INSTALLATION_STATUSES.includes(fields.statut) && (
-                        <SelectItem value={fields.statut}>
-                          {statusLabel(fields.statut)} (ancien)
-                        </SelectItem>
-                      )}
-                      {/* Seuls le statut courant et ses voisins (±1) sont offerts. */}
-                      {adjacentStatuses(current.statut).map((k) => (
-                        <SelectItem key={k} value={k}>{statusLabel(k)}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {current.annule
-                      ? 'Chantier annulé — réactivez-le pour changer son statut.'
-                      : 'Le statut n’avance ou ne recule que d’une étape à la fois.'}
-                  </p>
-                </FormField>
+                <ChampStatut statut={current.statut} valeur={fields.statut} annule={!!current.annule}
+                  onChange={(v) => set('statut', v)} />
                 <FormField label="Adresse du site" htmlFor="ch-adr" className="sm:col-span-2">
                   <Input id="ch-adr" value={fields.site_adresse ?? ''} onChange={(e) => set('site_adresse', e.target.value)} />
                 </FormField>

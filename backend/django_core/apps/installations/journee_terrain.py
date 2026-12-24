@@ -136,6 +136,8 @@ def calculer_arrets(company, interventions, user=None):
     """``{intervention_id: {photos_demandees, checklist, series, bilan_du_jour,
     contact_site}}`` ; ``user`` : le compte qui lit (coordonnées client)."""
     from .field_services import active_shotlist
+    from .droits_intervention import droits_intervention
+    from .photos_client import compteurs_par_intervention
     if not interventions:
         return {}
     obligatoires = [s.cle for s in active_shotlist(company) if s.obligatoire]
@@ -144,6 +146,9 @@ def calculer_arrets(company, interventions, user=None):
     nb_photos, creneaux = _photos(company, interventions)
     series_jour, series_cumul, panneaux = _series(company, interventions)
     attendus = _attendus(company, interventions)
+    # ACHT1903 — photos proposées pour le client : une requête pour tous.
+    pour_le_client = compteurs_par_intervention(company, [i.pk for i in interventions])
+    droits = droits_intervention(user)
     # ACHT1342 / critique C4 : « jour N sur M », la règle unique.
     jours_pose = jours_de_pose_par_chantier(
         company, {i.installation_id for i in interventions})
@@ -163,6 +168,10 @@ def calculer_arrets(company, interventions, user=None):
         out[iv.pk] = {
             'jour_chantier': jour_sur_total(iv, jours_pose),
             'contact_site': contact,
+            'photos_client': pour_le_client[iv.pk],
+            # ACHT1529 — gestes du bureau : une valeur par compte, aucune requête.
+            'peut_valider': droits['peut_valider'], 'peut_annuler': droits['peut_annuler'],
+            'peut_redater': droits['peut_redater'],
             'photos_demandees': _paire(couverts, len(obligatoires)),
             'checklist': checklist,
             'series': {'jour': series_jour[iv.pk], 'faits': cumul,
@@ -191,10 +200,13 @@ def demain(company, technicien, jour):
     """Première intervention du lendemain du technicien : chantier et lignes de
     la préparation pas encore chargées. ``None`` sans intervention ; ``a_charger``
     ``None`` sans préparation (jamais une liste vide qui dirait « rien »)."""
-    from .models import Intervention
+    from .selectors import interventions_actives
     lendemain = date.fromisoformat(str(jour)) + timedelta(days=1)
-    iv = (Intervention.objects.actives()
-          .filter(company=company, technicien=technicien, date_prevue=lendemain)
+    # Rejeu P4 n° 1 (défaut 4) — LA lecture de « qui sort ce jour-là » du
+    # Planning et du Matériel (``selectors.interventions_actives``, celle de
+    # ``planning_semaine.qui_sort``), bornée au technicien.
+    iv = (interventions_actives(company, lendemain, lendemain)
+          .prefetch_related(None).filter(technicien=technicien)
           .select_related('installation', 'installation__client')
           .prefetch_related('preparation__materiel')
           .order_by('id').first())

@@ -17,7 +17,7 @@ Contrôles finaux (sur le dernier commit) : `npx eslint` sur `PlanificationPage.
 | ACHT1901 (écart 7) | bd427d02 | Bande « Météo sur les sites » : pastille le seul jour à risque, rappel sur la carte ; rien si `meteo` est nul | vert |
 | ACHT1902 | 92e94db1 | Carte de pose en pointillé « Client à confirmer » / « Le client propose le … », lue sur `confirmations-date-pose` en lot | vert (2 tests) |
 
-Contrats lus : `origin/lane/l5ch3-srv-syntheses` 5a4f14dc (`chantiers_planning_semaine.json`) et `origin/lane/l5ch3-srv-terrain` 99f54bc4 (`chantier_confirmation_date_pose.json`). L'exemple partagé de la branche d'intégration est encore celui d'avant : les clés du lot 3 sont recopiées dans le test (fabrique `lot3()`), à remplacer par `reponseContrat` après le pli.
+Contrats lus : `origin/lane/l5ch3-srv-syntheses` 5a4f14dc (`chantiers_planning_semaine.json`) et `origin/lane/l5ch3-srv-terrain` 99f54bc4 (`chantier_confirmation_date_pose.json`). Depuis le pli, le test lit l'exemple partagé (voir « Reprise après le pli »).
 
 Lecteurs trouvés avant de changer une valeur : « Autres vues » et la liste « Vues de la planification » sont lues par `e2e/acceptation/adrg.spec.js`, `adrg9.spec.js`, `adrg14.spec.js` (gardées telles quelles) ; `GestePlanifier` par Aujourd'hui, Matériel et la fiche (inchangé, leurs tests passent) ; `technicien_nom` du remède par le dialogue « Planifier » (gardé, `nom_personne` ne sert qu'à la phrase) ; « Aucun chantier » du Planning n'avait pas d'autre lecteur.
 
@@ -34,3 +34,17 @@ Gardé ou non fait, et pourquoi :
 À juger à l'écran (1440×900) : la hauteur des bandes à trois et à six équipes, la légende collée en bas quand la page défile (dépend d'un ancêtre sans `overflow`), l'ordre recherche / « Tout est à jour » / « Autres vues » dans l'en-tête, la place du bouton « Équipe indisponible » à gauche du sélecteur, les hachures et la pastille météo, la vue « Mois » (une lecture par semaine) et la vue « Carte » (Leaflet, non rendue sous jsdom).
 
 Fichiers partagés touchés (ajout seul, en fin de bloc) : `frontend/src/api/installationsApi.js` (`saisirIndisponibiliteEquipe`, `retirerIndisponibilitesEquipe`, `getConfirmationsDatePose`). `PlanificationGrilleContrat.test.mjs` : la liste des écritures permises gagne les deux routes d'indisponibilité.
+
+## Reprise après le pli des lots serveur (24/12/2026)
+
+`origin/dev-l5-chantiers-lot3` fusionnée deux fois (`--no-ff`, jusqu'à d865e110), aucun rebase. Reproduit ici : 8 échecs dans `PlanificationPage.test.jsx` ; le neuvième (écart 2) est la fin de ligne CRLF du poste fixe.
+
+- Cause : la forme du contrat n'a pas changé depuis ma lecture (seule la phrase météo est reformulée). C'est la fabrique de test `lot3()` qui était en faute : elle ajoutait une « Équipe Youssef » que l'exemple plié contient déjà, et quatre tests prenaient l'exemple partagé pour la réponse d'un serveur d'avant le lot 3. AUCUN changement d'écran n'était nécessaire ; `PlanificationPage.jsx` et `66-planning.css` sont inchangés.
+- Correctif (4ad28898) : `lot3()` est l'exemple partagé tel quel ; `avantLot3()` en retire les clés du lot 3 pour les tests de repli ; les comptes (indisponibilités, jours, charge, légende, repères de la carte) se calculent sur l'exemple ; les formes d'ACHT1902 viennent de `chantier_confirmation_date_pose.json`. Limite : les tests nomment encore des clients et des équipes de l'exemple, un renommage les casserait.
+- Écart 2 : expression régulière avec `\r?\n`. Prouvé en convertissant la feuille en CRLF le temps d'un run : 41 passés sur 41, feuille rendue ensuite.
+- Contrôles après la seconde fusion : `PlanificationPage.test.jsx` et `PlanificationGrille.test.jsx` verts ; `PlanificationGrilleContrat.test.mjs` vert ; eslint, `check_api_shapes.py` et `check_ownership.py` : code 0.
+
+Rouge sur la branche d'intégration, hors de mes fichiers, NON corrigé :
+- `AujourdhuiChantiers.test.jsx`, 2 échecs (ACHT1901, phrase météo reformulée au contrat ; ACHT1904, « Client sans nouvelle depuis 9 jours (attente de livraison). ») : lot `aujourdhui`.
+- `jetons-v2.test.mjs`, ACHT1100 : `71-reception.css` lit `--ch-reception-part`, posé en ligne par `ReceptionChantier.jsx` et absent des jetons : lot `reception`.
+- `check_api_contract.py` : la route publique `…/date-de-pose/` n'existe pas encore. Elle est dans 242e86b0 (`lane/l5ch3-srv-terrain`), pas plié. Le même commit porte `chantiers/confirmations-date-pose/`, que lit le Planning : tant qu'il n'est pas plié, aucune carte « Client à confirmer » ne s'affiche (lecture en échec prévue et testée). À plier AVANT de juger ACHT1902 à l'écran.

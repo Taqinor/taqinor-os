@@ -200,6 +200,16 @@ class FilChantierTests(TestCase):
         self.assertEqual(champ.to_representation(self.technicien), 'Hamza Chef')
         self.assertNotEqual(champ.to_representation(self.commercial), self.commercial.username)
 
+    def test_acht1503_plus_aucun_lecteur_ne_sert_l_identifiant(self):
+        """ACHT1503 — les lecteurs hors sérialiseur (GPS, planning, exports,
+        synthèse, assistant, bon d'assemblage) passent par la règle de nom."""
+        racine = Path(__file__).resolve().parent
+        for nom in ('gps_tracking_service.py', 'planification_lot.py', 'selectors.py',
+                    'selectors_assistant.py', 'synthese_chantiers.py', 'activity_kitting.py',
+                    'assembly_pdf.py', 'bi_datasets.py', 'views/intervention.py'):
+            with self.subTest(module=nom):
+                self.assertNotIn('username', (racine / nom).read_text(encoding='utf-8'))
+
     def test_entree_photo_sert_quatre_vignettes_et_le_compte_entier(self):
         """ACHT1413 — 9 photos du jour : le titre dit 9, quatre vignettes."""
         from django.contrib.contenttypes.models import ContentType

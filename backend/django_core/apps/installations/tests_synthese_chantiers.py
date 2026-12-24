@@ -603,6 +603,79 @@ class ContratLot3SyntheseTests(TestCase):
             (demain.isoformat(), 'Fès', inst.pk, 'electricite', ['vent']))
         self.assertTrue(risques[0]['texte'].startswith('Vent fort annoncé '))
 
+    def _technicien(self, inst):
+        from apps.roles.models import Role
+        tech = User.objects.create_user(
+            username=f'crit-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom='Technicien'))
+        Installation.objects.filter(pk=inst.pk).update(technicien_responsable=tech)
+        return tech
+
+    def test_acht1901_meteo_a_risque_bureau_seulement_et_pas_sur_un_travail_fini(self):
+        """Critique S1 et M1 — le rôle Technicien ne reçoit aucun risque météo
+        (D-CHL5-2, bureau seulement) ; un raccordement terminé n'est plus « à
+        revoir »."""
+        from django.core.cache import cache
+        from apps.installations import weather
+        from apps.installations.models import Intervention
+        demain = self.jour + timedelta(days=1)
+        inst = self._chantier(site_ville='Fès', gps_lat=Decimal('34.033100'),
+                              gps_lng=Decimal('-5.000300'))
+        iv = Intervention.objects.create(
+            company=self.company, installation=inst,
+            type_intervention='raccordement', date_prevue=demain)
+        cle = weather.cle_prevision(34.03, -5.0, demain)
+        cache.set(cle, {'precipitation_mm': 0.0, 'windgusts_kmh': 55.0}, 60)
+        self.addCleanup(cache.delete, cle)
+        self.assertEqual(len(self._get('aujourdhui')['meteo_a_risque']), 1)
+        tech = self._technicien(inst)
+        self.assertEqual(self._get('aujourdhui', _api(tech))['meteo_a_risque'], [])
+        Intervention.objects.filter(pk=iv.pk).update(statut='terminee')
+        self.assertEqual(self._get('aujourdhui')['meteo_a_risque'], [])
+
+    def test_pose_datee_sans_intervention_dans_les_sept_jours(self):
+        """Critique S5 — une pose datée par la seule ``date_pose_prevue`` (aucune
+        intervention), que le Planning et le Matériel montrent, est aussi dans
+        les 7 jours d'« Aujourd'hui » et dans sa météo à risque."""
+        from django.core.cache import cache
+        from apps.installations import weather
+        jeudi = self.jour + timedelta(days=3)
+        inst = self._chantier(site_ville='Fès', gps_lat=Decimal('34.033100'),
+                              gps_lng=Decimal('-5.000300'), date_pose_prevue=jeudi)
+        cle = weather.cle_prevision(34.03, -5.0, jeudi)
+        cache.set(cle, {'precipitation_mm': 9.0, 'windgusts_kmh': 0.0}, 60)
+        self.addCleanup(cache.delete, cle)
+        data = self._get('aujourdhui')
+        jour = next(j for j in data['jours'] if j['date'] == jeudi.isoformat())
+        ligne = next(li for li in jour['lignes'] if li['installation_id'] == inst.pk)
+        self.assertEqual(set(ligne), {'libelle', 'installation_id', 'equipe', 'a_deplacer'})
+        self.assertEqual((ligne['equipe'], ligne['a_deplacer']), (None, False))
+        self.assertTrue(ligne['libelle'].endswith(', Pose'))
+        self.assertEqual([r['installation_id'] for r in data['meteo_a_risque']], [inst.pk])
+
+    def test_acht1904_donner_des_nouvelles_retire_la_ligne(self):
+        """Critique S7 — « Donner des nouvelles » enregistre le geste au journal
+        du chantier : la ligne « sans nouvelle » disparaît. Jamais le rôle
+        Technicien (403) ; le chantier d'une autre société : 404."""
+        from apps.installations.models import InstallationActivity
+        muet = self._vieux_chantier(9, date_pose_prevue=self.jour + timedelta(days=20))
+        self.assertIn(muet.pk, self._sans_nouvelle())
+        url = f'{BASE}{muet.pk}/nouvelle-donnee/'
+        tech = self._technicien(muet)
+        self.assertEqual(_api(tech).post(url).status_code, 403)
+        self.assertIn(muet.pk, self._sans_nouvelle())
+        r = self.api.post(url)
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data, {'installation_id': muet.pk,
+                                  'derniere_nouvelle': self.jour.isoformat()})
+        trace = InstallationActivity.objects.get(installation=muet, field='nouvelle_client')
+        self.assertEqual((trace.user_id, trace.company_id), (self.user.pk, self.company.pk))
+        self.assertNotIn(muet.pk, self._sans_nouvelle())
+        self.assertEqual([x for x in self._get('aujourdhui')['a_regler']
+                          if x['genre'] == 'client_sans_nouvelle'], [])
+        ailleurs = self._chantier(company=_societe('s7-autre'))
+        self.assertEqual(self.api.post(f'{BASE}{ailleurs.pk}/nouvelle-donnee/').status_code, 404)
+
     def _vieux_chantier(self, jours, **kw):
         """Chantier créé il y a ``jours`` jours (``date_creation`` est posée
         à l'enregistrement : on la recule en base)."""
