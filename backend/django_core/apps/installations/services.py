@@ -4859,6 +4859,7 @@ def appliquer_replanification_masse(company, *, jour, motif, user,
     créneau disponible dans la fenêtre XFSM2) sont laissées INTACTES et
     listées à part. Renvoie
     ``{jour, deplacees: [...], non_resolues: [intervention_id...]}``."""
+    from core.conflit_etat import ConflitEtat
     from django.db import transaction
     from . import intervention_activity
     from .models import Intervention
@@ -4883,8 +4884,12 @@ def appliquer_replanification_masse(company, *, jour, motif, user,
             nouveau_tech_id = proposition['technicien_id']
             # ACHT38 — service unique : date parsée, compteur, confirmation
             # remise à zéro (la trace de masse ci-dessous reste la ligne).
-            replanifier(interv, nouvelle_date, motif, user,
-                        technicien_id=nouveau_tech_id, trace=False)
+            try:
+                replanifier(interv, nouvelle_date, motif, user,
+                            technicien_id=nouveau_tech_id, trace=False)
+            except ConflitEtat:  # équipe absente ce jour-là : laissée intacte
+                non_resolues.append(interv.id)
+                continue
             intervention_activity.log_note(
                 interv, user,
                 f"Replanification en masse ({motif or 'sans motif'}) : "

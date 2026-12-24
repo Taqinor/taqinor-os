@@ -36,3 +36,19 @@ Lu : le message de l'orchestrateur et `preuve-1/TelClient-reel.png` ; `verdicts-
 Tests : `src/features/installations/client` 40 passés (3 neufs rouges avant, verts après) ; `fiche` + `InterventionPublicPages` 130 passés ; eslint code 0.
 Reste hors de mes fichiers : `frontend/index.html` porte « TAQINOR — ERP Agentique » en titre statique, visible un instant avant que la page démarre, même sur un lien public ; `InterventionRapportPublicPage.jsx` ne pose aucun titre d'onglet (même défaut C2 sur le lien du compte rendu).
 Côté SERVEUR (srv-terrain, non corrigé ici) : `duree_jours` non servie ; date de signature nulle ; `civilite` absente (« Bonjour Youssef ») ; garanties non servies ; visite technique absente des nouvelles ; conseiller servi « Responsable » sans téléphone (l'écran retombe sur la société) ; C1 : la réponse publique porte `technicien_nom` avec le nom de famille, que la page n'affiche plus quand le suivi est servi.
+
+## Relecture 2 (verdict PROCHE sur 1c6d99e04c, `verdicts-2/TelClient.md`) — suites du 24/12
+Preuve : l'application CONSTRUITE (`vite build`), fichiers servis au navigateur par interception, API = exemple du contrat, aucun serveur. Ce n'est pas la pile réelle : à rejuger à l'écran.
+
+| Point | Sort | Preuve |
+|---|---|---|
+| T2-1 GRAVE, bandeau écrasé, page qui ne défile pas | corrigé. Cause : `#root` est une rangée flex bloquée à la hauteur de l'écran, elle étirait la page à cette hauteur ; le bandeau (`overflow: hidden`) était le seul bloc à pouvoir rétrécir. La page prend maintenant la hauteur de son contenu, aucun bloc ne rétrécit, le document défile, le pied reste collé en bas | `frontend/e2e/installations-suivi-client-tailles.spec.js`, 9 tailles de 320 × 568 à 430 × 932, 18 tests : ancien code 14 rouges sur le bandeau coupé, nouveau 18 verts, trois passages de suite (rien de coupé, chaque geste atteint au doigt, défilement réel à la molette ; à confirmer, confirmée, formulaire ouvert, en route) |
+| T2-4 « 10 h. » seul | corrigé : « entre 9 h et 10 h » insécable | même spec + test unitaire |
+| T2-5 bouton sur deux lignes à 360 px | corrigé, « votre installateur » aussi ; à 320 px le lien passe sous le bouton et la date reste entière | même spec, captures regardées à 320, 360, 390 |
+| 390 × 844 | inchangé : bandeau 217, bouton 230, pied 776 à 844 | mesuré |
+| T2-2 titre du HTML brut | NON FAIT, hors de mes fichiers : un seul `frontend/index.html` pour tout l'ERP. Faisable sans toucher la coque, dans `frontend/nginx.conf` (propriétaire deploy) : un `location ^~ /intervention/` qui sert `index.html` en remplaçant titre et description par `sub_filter`. Non essayé. Un téléphone où l'ERP est installé recevrait encore la page gardée par le service worker | — |
+| E1 « Garanties et notices » | la ligne s'affiche dès que `garanties` est servie (test) ; sur la pile, la liste est VIDE : aucune durée saisie sur ces chantiers | — |
+| E4 vide avant le pied, carte de 155 px | conséquence des données (ni garantie, ni photo, ni document servis), rien à corriger à l'écran | — |
+
+Côté SERVEUR (non corrigé ici) : date de réception du matériel non servie (« reçu le … ») ; « Bonjour Coopérative » : une société est saluée par son prétendu prénom, il manque de quoi distinguer une société d'une personne ; civilité et conseiller non servis ; le lien créé par le bureau pointe vers le port du serveur (404) au lieu de l'écran.
+À faire par l'orchestrateur : la nouvelle spec n'est PAS dans la liste explicite de `.github/workflows/ci.yml` (ligne « installations.spec.js installations-a11y.spec.js ») ; sans cet ajout elle ne tourne que dans la passe e2e complète de `release-verify.yml`. T2-6 (« 28 déc.. ») est un écran du lot fiche.

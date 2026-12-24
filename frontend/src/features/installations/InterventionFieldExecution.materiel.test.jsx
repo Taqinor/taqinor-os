@@ -34,6 +34,8 @@ const outbox = vi.hoisted(() => ({
 vi.mock('./offline/fieldOutbox', () => ({
   withOfflineFallback: outbox.withOfflineFallback,
   FIELD_OPS: outbox.FIELD_OPS,
+  BINARY_OPS: { PHOTO_INTERVENTION: 'intervention.photo' },
+  fieldOutbox: { pending: () => Promise.resolve([]) },
   queuePhoto: vi.fn(),
   OutboxQuotaError: class OutboxQuotaError extends Error {},
   // ACHT1350 — état d'envoi PAR photo : la file binaire existante.
@@ -435,12 +437,12 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(await screen.findByText('Ma journée')).toBeInTheDocument()
   })
 
-  it('verdict tour 1 — photos sans emplacement : « 6 prises » comme Ma journée, à côté de « 0 sur 6 »', async () => {
+  it('verdict tour 1 — photos sans emplacement : « prises » (serveur 6 + 1 en file) à côté de « 0 sur 6 »', async () => {
     api.getPhotos.mockResolvedValue({ data: { groupes: {}, autres: [{ cle: 'vieux', photos: [{ id: 1 }, { id: 2 }] }],
       sans_creneau: [3, 4, 5, 6].map((id) => ({ id })), obligatoires_manquants: [] } })
     const stop = { ...STOP, photos_demandees: { faits: 0, total: 6 }, bilan_du_jour: { ...STOP.bilan_du_jour, photos: 6 } }
     const { container } = render(<MemoryRouter><SurLeToit intervention={stop} /></MemoryRouter>)
-    await waitFor(() => expect(container.querySelector('[data-compteur="photos"]')).toHaveTextContent('6 prises0 sur 6'))
+    await waitFor(() => expect(container.querySelector('[data-compteur="photos"]')).toHaveTextContent('7 prises0 sur 6'))
   })
 
   it('verdict tour 1 — libellé long marqué pour deux lignes ; après l’arrivée, « Check-in » n’est plus plein', async () => {
@@ -546,8 +548,10 @@ describe('PhotosPanel — verdict P4 n°1 (G4)', () => {
       groupes: { avant: [{ cle: 'toit', libelle: 'Toit', phase: 'avant', obligatoire: true, photos: [] }], pendant: [], apres: [] },
       autres: [], sans_creneau: [photo(1), photo(2)], obligatoires_manquants: [] } })
     render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
-    const groupe = await screen.findByRole('group', { name: 'Photos sans emplacement' })
-    expect(groupe).toHaveTextContent('Sans emplacement')
-    expect(groupe.querySelectorAll('img')).toHaveLength(2)
+    // Tour 2 — chaque photo UNE fois, donc une seule corbeille par photo.
+    for (const n of ['p1.jpg', 'p2.jpg']) {
+      expect(await screen.findAllByRole('button', { name: `Voir la photo ${n}` })).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: `Supprimer la photo ${n}` })).toHaveLength(1)
+    }
   })
 })

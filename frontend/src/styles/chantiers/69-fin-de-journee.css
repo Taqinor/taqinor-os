@@ -96,19 +96,21 @@
 .chantiers-v2 .ch-fin__photo-rond svg { width: 14px; height: 14px; stroke-width: 3; }
 .chantiers-v2 .ch-fin__photo[data-etat='retiree'] .ch-fin__photo-rond { display: none; }
 .chantiers-v2 .ch-fin__photo[data-etat='retiree'] img { opacity: 0.45; }
+/* Une ligne de 22 px en bas à gauche : la pastille ne mange jamais la photo. */
 .chantiers-v2 .ch-fin__photo-nom {
   position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); box-sizing: border-box; height: 22px;
-  display: inline-block; padding: 0 7px; border-radius: 7px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  display: flex; gap: 4px; padding: 0 6px; border-radius: 7px; overflow: hidden; white-space: nowrap;
   background: color-mix(in srgb, var(--ch-navy) 80%, transparent); color: var(--ch-navy-texte);
   font-size: 13px; font-weight: 500; line-height: 22px;
 }
-.chantiers-v2 .ch-fin__photo-nom[data-long] {
-  left: 4px; bottom: 4px; max-width: calc(100% - 8px); height: auto; padding: 1px 6px; text-align: start; line-height: 15px;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal;
+.chantiers-v2 .ch-fin__photo-nom:has(> .ch-fin__moment) { left: 4px; max-width: calc(100% - 8px); gap: 3px; padding: 0 5px; }
+.chantiers-v2 .ch-fin__photo-nom > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .ch-fin__photo-nom > .ch-fin__moment { flex: none; }
+/* « Voir les N autres » : une case de la grille, pas une rangée de plus. */
+.chantiers-v2 .ch-fin__autres {
+  padding: 4px; border-radius: 12px; background: var(--ch-surface-2); border: 1px solid var(--ch-filet);
+  color: var(--ch-texte-1); font-size: 13px; line-height: 18px; font-weight: 600;
 }
-.chantiers-v2 .ch-fin__photo-nom:has(> span) { display: block; }
-.chantiers-v2 .ch-fin__photo-nom > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.chantiers-v2 .ch-fin__client .ch-fin__secondaire { margin-top: 10px; }
 
 .chantiers-v2 .ch-fin__secondaire {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -193,5 +195,6 @@
 .chantiers-v2 .ch-fin__aide { min-height: 36px; font-size: 13px; line-height: 18px; text-align: center; color: var(--ch-texte-2); }
 @media (hover: hover) {
   .chantiers-v2 .ch-fin__retour:hover,
+  .chantiers-v2 .ch-fin__autres:hover,
   .chantiers-v2 .ch-fin__secondaire:hover { background: color-mix(in srgb, var(--ch-navy) 5%, var(--ch-surface)); }
 }

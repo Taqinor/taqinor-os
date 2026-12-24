@@ -15,6 +15,9 @@ et J+7 compris, rejeu C9), la même fenêtre que « Aujourd'hui ».
 Le technicien et le commercial (ni ``stock_modifier`` ni ``achats_commander``)
 ne lisent que ``{date, a_charger}`` (ACHT1320, D-CHL5-10), chacun dans SA portée.
 
+« Chantier en manque » (badge « Matériel » du menu, écran Matériel) = UNE
+décision, ``chantiers_en_manque``.
+
 MAT-1 — le compte d'un chantier (prêts, en route, manques) vient de
 ``carte_chantier.comptes_materiel``, la même source que la carte et la fiche.
 
@@ -23,7 +26,6 @@ nomenclature du chantier (``source`` = ``nomenclature``)."""
 from collections import OrderedDict
 from datetime import date, timedelta
 
-from django.apps import apps as django_apps
 from django.db.models import F, Q
 from django.utils import timezone
 
@@ -55,6 +57,19 @@ _ATTENTES = {'acompte': "attend l'acompte",
 #: Qui agit sur l'approvisionnement lit la vue entière ; les autres lecteurs du
 #: module (technicien, commercial) ne lisent que ``{date, a_charger}``.
 CODES_VUE_APPRO = ('stock_modifier', 'achats_commander')
+
+
+def chantiers_en_manque(chantiers, materiel):
+    """LA source du badge « Matériel » et de ``manques_a_commander`` : la liste
+    des chantiers de ``chantiers``, non annulés, dont le statut canonique est
+    « à venir » (``STATUTS_A_VENIR``) ET dont ``materiel[pk]['etat']`` vaut
+    ``a_commander``. ``materiel`` = forme de ``carte_chantier.resumes_materiel``
+    (``{pk: {..., 'etat': ...}}``, ``comptes_materiel`` porte le même ``etat``).
+    Fonction pure : aucune requête."""
+    return [c for c in chantiers
+            if not c.annule
+            and Installation.canonical_statut(c.statut) in STATUTS_A_VENIR
+            and (materiel.get(c.pk) or {}).get('etat') == 'a_commander']
 
 
 def voit_l_approvisionnement(user):
@@ -214,6 +229,8 @@ def _lignes_nomenclature(company, chantiers):
     (``quantites_nomenclature_chantier``). Chantier déjà installé : rien.
     Prestation exclue (nature gelée OU catégorie actuelle, la règle de
     ``field_services._sync_materiel``) ; une ligne libre reste servie."""
+    from apps.stock.selectors import produits_qs
+
     from .field_services import _bom_lines
     from .services import _freeze_bom, _nature_ligne_bom
     avant = _statuts_avant_installe()
@@ -230,9 +247,8 @@ def _lignes_nomenclature(company, chantiers):
         return {}
     produits = {}
     if ids:
-        produits = {p.pk: p for p in django_apps.get_model('stock', 'Produit')
-                    .objects.filter(company=company, pk__in=ids)
-                    .select_related('categorie')}
+        produits = {p.pk: p for p in produits_qs(company)
+                    .filter(pk__in=ids).select_related('categorie')}
     requis = {pk: {li['produit_id']: 1 for li in lignes if li['produit_id']}
               for pk, lignes in boms.items()}
     sorties = _deja_sorties_en_lot(
@@ -387,11 +403,12 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
         if (it.type_intervention == Intervention.Type.POSE and it.date_prevue == today
                 and not it.annulee):
             poses_du_jour.setdefault(it.installation_id, it)
-        if it.equipe_ref_id and it.installation_id not in equipes:
+        # Une intervention annulée n'est jamais l'équipe du chantier.
+        if not it.annulee and it.equipe_ref_id and it.installation_id not in equipes:
             equipes[it.installation_id] = it.equipe_ref.nom
-    # Rejeu R2/R5 — l'équipe d'un chantier à venir est CELLE DE SA POSE
-    # (``equipe_de_pose``, la règle de « Date et équipe ») ; en pose, repli
-    # sur la première équipe nommée.
+    # Rejeu R2/R5 — l'équipe d'un chantier est CELLE DE SA POSE retenue
+    # (``equipe_de_pose``, la règle de « Date et équipe ») ; en pose, à défaut,
+    # la première équipe nommée d'une intervention non annulée.
     # NEUF-5 — les poses des chantiers à venir ET en pose, en une requête.
     retenues = poses_retenues(a_venir + en_pose, today, poses_par_chantier(a_venir + en_pose))
     equipes_pose = {pk: equipe_de_pose(p) for pk, p in retenues.items()}
@@ -404,6 +421,7 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     par_jour = OrderedDict()
     preparations = preparations_chantiers(a_venir, user)  # LA définition, en lot
     comptes = comptes_materiel(a_venir)  # MAT-1 : LE compte, en lot
+    en_manque = {c.pk for c in chantiers_en_manque(a_venir, comptes)}
     notes = _notes_de_livraison(company, [i.pk for i in a_venir])
     demandes = _demandes_en_attente(company, [i.pk for i in en_pose])
     for inst in a_venir:
@@ -411,6 +429,8 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
         ligne, manques = _evaluer(inst, appro, equipes_pose.get(inst.pk), unite, dates[inst.pk],
                                   preparations[inst.pk], comptes[inst.pk], notes.get(inst.pk))
         lignes_ch.append(ligne)
+        if inst.pk not in en_manque:  # UNE décision, celle du badge
+            manques = []
         if manques:
             manques_par.append({'installation_id': inst.pk, 'client': ligne['client'],
                                 'articles': len(manques)})
@@ -444,7 +464,8 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
         'manques_a_commander': {'articles': sum(m['articles'] for m in manques_par),
                                 'chantiers': len(manques_par), 'par_chantier': manques_par},
         'chantiers': lignes_ch,
-        'deja_sur_chantier': [_en_pose(i, interventions.get(i.pk), equipes.get(i.pk),
+        'deja_sur_chantier': [_en_pose(i, interventions.get(i.pk),
+                                       equipes_pose.get(i.pk) or equipes.get(i.pk),
                                        poses_du_jour.get(i.pk), jours_pose, dates[i.pk],
                                        demandes.get(i.pk))
                               for i in en_pose],

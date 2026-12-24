@@ -486,7 +486,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         from ..services import verifier_gate_acompte_planification
         raison = verifier_gate_acompte_planification(installation)
         if raison:
-            motif_override = (self.request.data.get('motif_override_acompte') or '').strip()
+            motif_override = intervention_liens.motif_override_acompte(self.request)
             if not motif_override:
                 raise ConflitEtat({'date_prevue': [raison]})
             activity.log_note(installation, self.request.user,
@@ -865,13 +865,12 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             return Response(
                 {'detail': field_services.MESSAGE_INTERVENTION_ANNULEE},
                 status=status.HTTP_409_CONFLICT)
-        from apps.ventes.services import public_url
         token = interv.ensure_lien_client_token()
         path = f'/intervention/{token}'
         return Response({
             'token': token,
             'path': path,
-            'url': public_url(path, request),  # AMSG69 — base publique
+            'url': field_services.url_page_client(path, request),  # adresse de l'écran
         })
 
     @oa.extend_schema(
@@ -2487,8 +2486,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
               .prefetch_related(*dispatch_prefetches()))
         intervs = list(qs)
         if not intervs:
-            return Response({'date': jour, 'stops': [], 'demain': journee_terrain.demain(
-                company, request.user, jour)})
+            return Response({'date': jour, 'stops': [], 'fuseau': journee_terrain.FUSEAU,
+                             'demain': journee_terrain.demain(company, request.user, jour)})
         # Nearest-neighbour depuis (0,0) si aucun dépôt GPS connu (dépôt = départ
         # du premier point disponible — on part de coordonnées nulles).
         depot_lat, depot_lng = 0.0, 0.0
@@ -2538,8 +2537,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 'site_lng': float(lng) if lng else None,
                 **complements[iv.pk],
             })
-        return Response({'date': jour, 'stops': stops, 'demain': journee_terrain.demain(
-            company, request.user, jour)})
+        return Response({'date': jour, 'stops': stops, 'fuseau': journee_terrain.FUSEAU,
+                         'demain': journee_terrain.demain(company, request.user, jour)})
 
     # ── FG299 — plan de charge des équipes (capacité vs affecté) ─────────────
     @oa.extend_schema(
