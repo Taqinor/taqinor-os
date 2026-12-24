@@ -344,14 +344,17 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   /* RC6-7 — la liste garde au moins trois lignes : si un bandeau la serre (chantier pas encore installé),
      c'est le volet qui défile, jamais une liste réduite à une ligne. */
   .chantiers-v2 .ch-reception__droite { min-height: 0; overflow-x: hidden; overflow-y: auto; }
-  .chantiers-v2 .ch-reception__docs { flex: 1 0 auto; min-height: 300px; overflow: hidden; }
+  /* RC7-2 — la carte prend la place libre et ne descend jamais sous son contenu (la liste y compte pour
+     trois lignes au moins) : sans `overflow`, son minimum est celui de son contenu ; si un bandeau la
+     serre, c'est le volet qui défile. Plus jamais une liste de 0 px. */
+  .chantiers-v2 .ch-reception__docs { flex: 1 1 auto; min-height: auto; overflow: visible; }
   .chantiers-v2 .ch-reception__docs > * { flex: none; }
   /* Tour 2 (E11, G6) — seule la liste défile ; une ombre en bas dit qu'il reste des lignes
      (elle disparaît en fin de liste) ; le bouton du pack reste sous la zone, jamais coupé. */
   /* RC5-4 — la zone prend la place libre ; la VUE qui défile s'arrête sur une ligne entière
      (multiple de 48 px, hauteur d'une ligne) : plus de ligne tranchée au repos. */
   .chantiers-v2 .ch-reception__docs > .ch-reception__defile {
-    flex: 1 1 auto; min-height: 0; margin-top: 8px; container-type: size; overflow: hidden;
+    flex: 1 1 auto; min-height: 144px; margin-top: 8px; container-type: size; overflow: hidden;
   }
   .chantiers-v2 .ch-reception__vue {
     max-height: 100cqh; overflow-y: auto; scroll-snap-type: y proximity;
@@ -362,7 +365,9 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   .chantiers-v2 .ch-reception__separateur,
   .chantiers-v2 .ch-reception__signature { flex: none; }
   @supports (max-height: round(down, 100cqh, 48px)) { .chantiers-v2 .ch-reception__vue { max-height: round(down, 100cqh, 48px); } }
-  .chantiers-v2 .ch-reception__pieces li { min-height: 48px; padding: 4px 0; scroll-snap-align: start; }
+  /* RC7-7 — chaque ligne fait 48 px exactement (le détail long s'abrège) : la vue tombe toujours entre deux lignes. */
+  .chantiers-v2 .ch-reception__pieces li { height: 48px; min-height: 48px; padding: 4px 0; overflow: hidden; scroll-snap-align: start; }
+  .chantiers-v2 .ch-reception__pieces li small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chantiers-v2 .ch-reception__droite { gap: 0; }
 }
 @media (max-width: 960px) {
@@ -406,3 +411,6 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   /* RC4-11 — « facultatif », « non concerné » en entier. */
   .chantiers-v2 .ch-reception__droit { max-width: none; white-space: normal; overflow: visible; text-align: right; }
 }
+
+/* RC7-5 — l'annonce d'un geste (« Réserve levée. ») reste visible près de la liste, même page défilée. */
+.chantiers-v2 .ch-reception__annonce { position: sticky; bottom: 8px; scroll-margin: 16px; background: var(--ch-surface); }

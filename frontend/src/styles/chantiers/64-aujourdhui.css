@@ -201,6 +201,7 @@
 .chantiers-v2 .ch-auj__gestes > .ch-auj__refus { flex: none; max-width: 193px; }
 /* AU6-3 — bouton inactif et son motif dessous (client opposé, pas de numéro). */
 .chantiers-v2 .ch-auj__refus { flex: 0 0 193px; display: flex; flex-direction: column; gap: 4px; }
+.chantiers-v2 .ch-auj__bouton--attente,
 .chantiers-v2 .ch-auj__refus > .ch-auj__bouton:disabled { opacity: .55; cursor: not-allowed; }
 .chantiers-v2 .ch-auj__motif { font-size: 13px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__bouton--or {
@@ -213,6 +214,7 @@
   box-shadow: var(--ch-action-ombre);
 }
 .chantiers-v2 .ch-auj__bouton--plein { margin-top: auto; width: 100%; }
+.chantiers-v2 .ch-auj__autres { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; border-top: 1px solid var(--ch-filet); font-weight: 600; color: var(--ch-refus); }
 .chantiers-v2 .ch-auj__note { margin: auto 0 0; padding-top: 12px; border-top: 1px solid var(--ch-filet); font-size: 13px; color: var(--ch-texte-3); }
 
 /* Sur le terrain. */
@@ -238,6 +240,7 @@
 .chantiers-v2 .ch-auj__etat[data-statut='pas_parti'] { color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__progression { margin-top: 10px; height: 6px; border-radius: 3px; background: var(--ch-a-venir); overflow: hidden; }
 .chantiers-v2 .ch-auj__progression > span { display: block; height: 100%; border-radius: 3px; background: var(--ch-navy); }
+.chantiers-v2 .ch-auj__etat[data-statut='pas_parti'] { flex: 0 1 auto; max-width: 120px; white-space: normal; text-align: right; }
 .chantiers-v2 .ch-auj__faits { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__cartes[data-serre='oui'] { gap: 6px; }
 .chantiers-v2 .ch-auj__cartes[data-serre='oui'] .ch-auj__equipe { padding: 6px 16px; }
