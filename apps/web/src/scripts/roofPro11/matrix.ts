@@ -210,7 +210,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
       btn.setAttribute('aria-pressed', String(saisie === c.id));
       btn.addEventListener('click', () => {
         poserCibleOptimisation(saisie === c.id ? null : c.id);
-        recomputeMatrix();
+        recomputeMatrix(ctx.poseAuto); // lot 69 — même toit, même facture : la pose automatique ne change pas
         renderCibleChips();
       });
       host.appendChild(btn);
@@ -255,7 +255,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
         ? ` <span class="rp9-reco-ligne"${cache} style="color:var(--color-brass-300)">✓ Recommandé · ${esc(libelleCible(matrixResult.cible.appliquee).toLowerCase())}</span>`
         : '';
       tr.innerHTML =
-        `<td>${r.label}${badge}</td>` +
+        `<td>${r.label}${badge}${isMatrixWinner(r) ? raisonSansReco(ctx, r.placedCount) : ''}</td>` +
         `<td class="num">${fmt(r.placedCount)}</td>` +
         `<td class="num">${fmtKwcCourt(r.kwc)}</td>` +
         `<td class="num">${fmt(Math.round(r.annualKwh))}</td>` +
@@ -316,7 +316,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
 
   /** Recalcule la matrice (estimation instantanée) et la peint. Le balayage PVGIS au
    *  GPS exact suit en asynchrone (computeMatrixPvgis). */
-  function recomputeMatrix() {
+  function recomputeMatrix(poseDuMemeToit?: number) {
     if (!ctx.closed || ctx.vertices.length < 3 || ctx.roofType !== 'flat') return;
     const ring: LngLat[] = anneauPose(); // ACAL1504
     // W73 — note la matrice sur la MÊME source PVGIS que la carte « reco » : on passe le
@@ -326,7 +326,8 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
     // CALX114 — le MÊME objectif saisi que l'affinage PVGIS (`optimizer.buildMatrix`) :
     // la ligne badgée et la carte reco ne peuvent pas classer sur deux objectifs.
     // ACAL1505 — cible du balayage = facture saisie, sinon celle du lead (mode calepinage : aucun champ `rp9-bill`).
-    ctx.poseAuto = undefined; // un autre toit : la pose automatique n'est pas encore résolue
+    // un autre toit : la pose automatique n'est pas encore résolue (`typeof` : jamais un événement pris pour un nombre)
+    ctx.poseAuto = typeof poseDuMemeToit === 'number' ? poseDuMemeToit : undefined;
     ctx.matrixResult = fineGridMatrixV6(ring, ctx.centroidLat, factureCarteDe(monthlyBill(), ctx.opts?.factureMensuelleMad), obstructionRings(), {
       yieldFn: matrixYieldFn,
       ...toitDuBalayage(), // demande croisée — le même toit que buildMatrix et le solveur vivant
@@ -355,6 +356,19 @@ export function estLigneRecommandee(ctx: Pick<Ctx, 'poseAuto' | 'matrixResult'>,
   return ctx.poseAuto != null ? poses === ctx.poseAuto : !ctx.matrixResult?.maxInconnu;
 }
 
+/** La courte ligne qui dit POURQUOI aucune ligne n'est recommandée. */
+function phraseSansReco(poseAuto: number | undefined): string {
+  return poseAuto != null
+    ? `Aucune ligne n’est recommandée : le remplissage automatique pose ${fmt(poseAuto)} panneaux, un autre nombre que cette ligne.`
+    : 'Aucune ligne n’est recommandée pour l’instant : sur un toit à plusieurs ailes, une pose aile par aile peut loger davantage.';
+}
+
+/** La ligne gagnante porte la phrase, masquée tant que son badge est affiché. */
+function raisonSansReco(ctx: Pick<Ctx, 'poseAuto' | 'matrixResult'>, poses: number): string {
+  const cache = estLigneRecommandee(ctx, poses) ? ' hidden' : '';
+  return `<small class="rp9-reco-absente"${cache}><br>${phraseSansReco(ctx.poseAuto)}</small>`;
+}
+
 /** Après la résolution vivante : retire (ou rend) le badge sans repeindre le tableau, et tait la carte « Optimum »
  *  qui annoncerait un autre nombre. */
 export function accorderRecommandee(ctx: Pick<Ctx, 'poseAuto' | 'matrixResult'>): void {
@@ -362,6 +376,10 @@ export function accorderRecommandee(ctx: Pick<Ctx, 'poseAuto' | 'matrixResult'>)
   if (!gagnant) return;
   const ok = estLigneRecommandee(ctx, gagnant.placedCount);
   for (const e of Array.from(document.querySelectorAll<HTMLElement>('.rp9-reco-ligne'))) e.hidden = !ok;
+  for (const e of Array.from(document.querySelectorAll<HTMLElement>('.rp9-reco-absente'))) {
+    e.hidden = ok;
+    e.innerHTML = `<br>${phraseSansReco(ctx.poseAuto)}`;
+  }
   const carte = document.getElementById('rp9-optimum-card');
   if (carte && !ok) carte.hidden = true;
 }

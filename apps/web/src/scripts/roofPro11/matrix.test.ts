@@ -8,7 +8,7 @@
 // ne la fournit pas, un clic écrit `optimisation.cible` et RE-CLASSE la matrice, et la
 // phrase du classement est toujours affichée — y compris quand rien n'a été saisi.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMatrix } from './matrix';
+import { accorderRecommandee, createMatrix } from './matrix';
 import { poserChoixOptimisation, cibleOptimisationSaisie, createOptimizer } from './optimizer';
 import { fineGridMatrixV6, matrixGroupKey } from '../../lib/estimatorBrainV6';
 import { billToAnnualKwh, viderCacheRecouvrement } from '../../lib/estimatorBrainV2'; // ACAL1505 — la cible de la carte ; lot 64
@@ -651,5 +651,28 @@ describe('« Recommandé » ne contredit jamais la pose automatique', () => {
     await createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]).computeMatrixPvgis();
     expect(posee, 'les ailes doivent gagner sur ce L').toBeGreaterThan(ctx.matrixResult!.winner.placedCount);
     expect(Array.from(document.querySelectorAll<HTMLElement>('.rp9-reco-ligne')).filter((e) => !e.hidden)).toHaveLength(0);
+    // lot 69 (O2) — quand aucune ligne n'est recommandée, une phrase dit pourquoi, avec le nombre réellement posé
+    const raison = document.querySelector<HTMLElement>('.rp9-reco-absente')!;
+    expect(raison.hidden).toBe(false);
+    expect(raison.textContent).toContain(`le remplissage automatique pose ${posee} panneaux`);
+  }, 120000);
+
+  it('L — cliquer la puce d’objectif ne perd pas le badge : il est recalculé avec la matrice', () => {
+    const m = (Math.PI / 180) * WGS84_RADIUS;
+    const l = [[0, 0], [16, 0], [16, 7], [9, 7], [9, 12], [0, 12]].map(([x, y]) => [-7.6 + x / (m * Math.cos((LAT * Math.PI) / 180)), LAT + y / m] as LngLat);
+    document.body.innerHTML = '<div id="rp9-compare-wrap"><table><tbody id="rp9-compare"></tbody></table></div>';
+    const ctx = { ...makeCtx(), vertices: l, matrixResult: null } as unknown as Ctx;
+    const tableau = createMatrix(ctx, { renderConfig: () => {}, monthlyBill: () => 100000, obstructionRings: () => [] });
+    tableau.recomputeMatrix();
+    ctx.poseAuto = ctx.matrixResult!.winner.placedCount; // ce que la résolution vivante a posé
+    accorderRecommandee(ctx);
+    const visibles = () => Array.from(document.querySelectorAll<HTMLElement>('.rp9-reco-ligne')).filter((e) => !e.hidden).length;
+    expect(visibles()).toBe(1);
+    const puce = () => document.querySelector<HTMLButtonElement>('#rp9-cible button[data-cible]')!;
+    puce().click();
+    expect(visibles()).toBe(ctx.matrixResult!.winner.placedCount === ctx.poseAuto ? 1 : 0);
+    puce().click(); // objectif retiré : le classement d'avant revient
+    expect(visibles()).toBe(1);
+    expect(document.querySelector<HTMLElement>('.rp9-reco-absente')!.hidden).toBe(true);
   }, 120000);
 });
