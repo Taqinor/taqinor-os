@@ -1271,9 +1271,8 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
   // ACAL31 — ce que l'atelier n'a pas changé repart tel qu'il a été LU.
   // ACAL193 — puis la provenance de l'épingle (après le repère relu : un déplacement à la
   // main l'emporte sur l'épingle du document).
-  const emis = emettreProvenanceEpingle(reconcilierAvecDocumentRelu(ecrit, ctx), ctx);
-  garderPanneauDesPans(emis, ctx.documentRelu as Parameters<typeof garderPanneauDesPans>[1]); // en dernier : `modules[]` émis est connu
-  return emis;
+  // `garderPanneauDesPans` en dernier : `modules[]` émis est connu.
+  return garderPanneauDesPans(emettreProvenanceEpingle(reconcilierAvecDocumentRelu(ecrit, ctx), ctx), ctx.documentRelu as Parameters<typeof garderPanneauDesPans>[1]);
 }
 
 /** ACAL1415 — `geometry.moduleChoisi: true` seulement pour un pan CHOISI dont le `moduleId` émis est le sien ;

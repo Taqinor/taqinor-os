@@ -669,15 +669,16 @@ export function ecrireModulesDansDocument<T extends DocumentAvecModules>(
  * gardée ; et si le document émis prêtait quand même une fiche que le document relu ne prêtait pas, la racine dit la
  * puissance de la pose. Sans pan de cette sorte, rien n'est touché.
  */
-export function garderPanneauDesPans(
-  layout: DocumentAvecModules,
+export function garderPanneauDesPans<T extends DocumentAvecModules>(
+  layout: T,
   relu: { modules?: unknown; panelWatt?: unknown } | null | undefined,
-): void {
+): T {
   const sansModule = layout.zones.flatMap((z) => (z.geometry && z.geometry.count > 0 && !z.geometry.moduleId ? [z.geometry] : []));
-  if (!relu || !sansModule.length) return;
+  if (!relu || !sansModule.length) return layout;
   if (positif(relu.panelWatt)) layout.panelWatt = relu.panelWatt as number;
   const prete = moduleDeclare(layout);
-  if (!prete || moduleDeclare(relu)?.id === prete.id) return;
+  if (!prete || moduleDeclare(relu)?.id === prete.id) return layout;
   const autre = sansModule.map((g) => (g.kwc * 1000) / g.count).find((w) => w > 0 && Math.abs(w - Number(prete.pmaxWc)) >= ECART_WATT);
   if (autre !== undefined) layout.panelWatt = Math.round(autre * 100) / 100;
+  return layout;
 }
