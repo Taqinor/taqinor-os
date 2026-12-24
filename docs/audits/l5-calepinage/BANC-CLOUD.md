@@ -2081,3 +2081,25 @@ Méthode : devis fabriqués par le code de `main`, relus par `main` puis par la 
 6. Optionnel : bloc « avec » fantôme des C&I neufs à une option (`total_avec` 341 200 → 343 400, non affiché a priori) ; la V2 d'un ancien devis garde l'ancienne provision.
 
 Goldens : seul `role_devis` des disjoncteurs change. « tableau » est un rôle déjà valide. Dossier 82-21 non touché. Non vérifié : tests pdf / slow, bon de commande, facture, stock, écrêtage d'un C&I neuf avec calepinage.
+
+## CONTRE-VÉRIFIÉE (Opus, Chromium, 10 tailles) : `lot69/cloud-restes-87-corrige` @ `01e1a83f31` — **PEUT ÊTRE REPRISE** (= `restes-87` + assemblage 85 + les trois corrections du banc)
+
+- Le défaut est corrigé et rien n'a régressé : lien de variante 27 points visibles sur 27, 44 px de haut, débordement 0 (65 à 95 px avant), aucun recouvrement, texte du bandeau ENTIER (sur 85 il était réduit à « LECTURE … », motif invisible).
+- Autres bandeaux de fermeture (« Réviser », directeur, archivé, conflit) : identiques avant / après. « Sans droit » et « Devis refusé » (sans bouton) : la phrase sortait de l'écran de 726 px sur 85 ; elle se lit en entier.
+- À 600, 820 et 1 280 px : comme sur 85. Aucun `@media` ajouté ; `langageVisuel` 10/10. Test ajouté : 3 mutations, 3 rouges ; `check_tests_source_regex` rc 0 sans exception.
+- Suites : 411 verts, 6 rouges (les 6 `Rail.usage`, rouges aussi sur 85 rejoué) ; `node --test` des tests CSS 509/509 ; gardes verts. Contre `integration-86` : 2 conflits (`empreinte_livrable.py`, CODEMAP) déjà présents entre 85 et 86, aucun sur le frontend.
+
+**Contrepartie à connaître (optionnel, apporté par la correction)** — hauteur de carte en scène courte, 85 → tête :
+
+| Cas | Bandeau | Carte visible |
+|---|---|---|
+| 360 × 640, variante seule | 56 → 116 px | 266 → 206 px |
+| 360 × 640, variante + alerte bloquante | 56 → 116 px | 160 → **80 px** (la coque défile de 24 px ; lien, « Réessayer » et rail atteignables ; 85 avait déjà 80 px avec le bandeau du directeur) |
+| 390 × 664, variante seule | 56 → 116 px | 336 → 276 px (la maison fige 299 px à cette taille, mais ses tests e2e n'ouvrent pas de dossier fermé) |
+| « Sans droit » avec motif, 360 × 640 | 32 → 152 px | 216 px |
+
+De 600 à 639 px en scène courte le lien prend trois rangées au lieu d'une.
+
+**Hérités de 85, hors de cette branche, à traiter à part** : à 820 × 1 180 le bandeau du directeur fait **516 px** (motif à un mot par ligne, sous « Réviser ») ; en scène courte « Dossier archivé » n'affiche pas son motif et le conflit 409 est coupé (« il ne peut p… ») alors que la feuille 50 le veut entier.
+
+**Reste propre à `restes-87`** : `56-coque-responsive.css` 2 193 (85) → 2 226 lignes — le fichier de plus de 2 000 lignes grossit ; à trancher ou à déplacer. Non vérifié : WebKit, appareil réel, carte réelle, e2e.
