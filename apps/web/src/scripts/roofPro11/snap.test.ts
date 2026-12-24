@@ -29,7 +29,8 @@ import {
 } from './snap';
 import { DEG2M, DEG2RAD, MOROCCO_CENTER, WGS84_RADIUS } from './constants';
 import { lireCotes, monterToitParCotes, rectangleDepuisCotes } from './toitParCotes';
-import { monterFormesToit } from './formesToit';
+import { decouperContour, formeDuToit, monterFormesToit } from './formesToit';
+import { generateRoofShapePans } from './scene3d';
 import { type AreaRecord } from '../../lib/roofAreas';
 import { geodesicAreaM2 } from '../../lib/roof';
 import { type LngLat } from '../../lib/roof';
@@ -1002,5 +1003,34 @@ describe('E110-1 — « En L » / « En T » puis « Créer le toit » : le cont
     expect(m.appliques).toHaveLength(1);
     const aire = m.appliques[0].reduce((s, p) => s + geodesicAreaM2(p.vertices), 0);
     expect(aire).toBeCloseTo(geodesicAreaM2(m.contour()), 1);
+  });
+});
+
+describe('E110-6 — « 4 pans » : faîtage sur un rectangle, pyramide sur un carré', () => {
+  const harnais = () => import('./harnaisAtelier');
+  it('14 × 9 m : un faîtage de 5 m, la même profondeur (4,5 m) et une face sortante par pan', async () => {
+    const { rectRing } = await harnais();
+    const lat0 = 33.5;
+    const k = 111320 * Math.cos((lat0 * Math.PI) / 180);
+    const pans = generateRoofShapePans(rectRing(14, 9), 'hip');
+    const enM = pans.map((p) => p.vertices.map(([lng, lat]): [number, number] => [(lng + 7.6) * k, (lat - lat0) * 111320]));
+    const longs = enM.filter((v) => v.length === 4);
+    const faitage = longs[0].filter(([x, y]) => longs[1].some(([u, w]) => Math.hypot(x - u, y - w) < 0.01));
+    expect(faitage).toHaveLength(2);
+    expect(Math.hypot(faitage[0][0] - faitage[1][0], faitage[0][1] - faitage[1][1])).toBeCloseTo(5, 1);
+    for (const [i, v] of enM.entries()) {
+      // La profondeur de chaque pan, mesurée dans le sens de sa face : la même pente donne la même hauteur.
+      const az = (pans[i].facingAzimuthDeg * Math.PI) / 180;
+      const s = v.map(([x, y]) => x * Math.sin(az) + y * Math.cos(az));
+      expect(Math.max(...s) - Math.min(...s)).toBeCloseTo(4.5, 1);
+    }
+    expect(pans.map((p) => Math.round(p.facingAzimuthDeg) % 360).sort((a, b) => a - b)).toEqual([0, 90, 180, 270]);
+    const v = decouperContour(rectRing(14, 9), 'hip', 22, []);
+    expect(v.ok && formeDuToit(v.pans)).toBe('hip'); // la tuile « 4 pans » d'un toit rouvert
+  });
+
+  it('carré : quatre triangles, sans faîtage', async () => {
+    const { rectRing } = await harnais();
+    expect(generateRoofShapePans(rectRing(6, 6), 'hip').map((p) => p.vertices.length)).toEqual([3, 3, 3, 3]);
   });
 });
