@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { ReactReduxContext } from 'react-redux'
 import { Camera, Check, ChevronLeft, CloudUpload, FileText, Minus } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
@@ -66,6 +67,9 @@ function PourLeClient({ interventionId }) {
   const [busy, setBusy] = useState(false)
   const [refus, setRefus] = useState(null)
   const [tout, setTout] = useState(false)
+  // Libellés des créneaux tels que le serveur les écrit (« Câblage ») ; à
+  // défaut, la clé du créneau en clair.
+  const [libelles, setLibelles] = useState({})
   const lire = useCallback((d) => {
     setDonnees(d)
     setChoix((d?.photos ?? []).filter((p) => p.etat === 'choisie').map((p) => p.id))
@@ -74,6 +78,12 @@ function PourLeClient({ interventionId }) {
     let vivant = true
     Promise.resolve(installationsApi.getPhotosClient?.(interventionId))
       .then((r) => { if (vivant && r?.data?.photos) lire(r.data) })
+      .catch(() => {})
+    Promise.resolve(installationsApi.getPhotos?.(interventionId))
+      .then((r) => {
+        const creneaux = Object.values(r?.data?.groupes ?? {}).flat()
+        if (vivant) setLibelles(Object.fromEntries(creneaux.map((c) => [c.cle, c.libelle])))
+      })
       .catch(() => {})
     return () => { vivant = false }
   }, [interventionId, lire])
@@ -125,7 +135,7 @@ function PourLeClient({ interventionId }) {
         <div className="ch-fin__photos">
           {montrees.map((p) => {
             const rang = choix.indexOf(p.id)
-            const nom = nomCreneau(p.creneau)
+            const nom = libelles[p.creneau] || nomCreneau(p.creneau)
             const etat = p.etat === 'acceptee' ? 'relue' : p.etat === 'retiree' ? 'retiree' : rang >= 0 ? 'choisie' : 'libre'
             const dit = etat === 'relue' ? 'relue par le bureau, gardée pour le client'
               : etat === 'retiree' ? 'retirée par le bureau'
@@ -185,6 +195,9 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   // verrou empêche un second « retour » sur un double appui.
   const [termine, setTermine] = useState(false)
   const verrou = useRef(false)
+  // lot 3 (ACHT1906, D-CHL5-15) — le lien du compte rendu reste au bureau : le
+  // serveur le refuse au Technicien, l'écran ne lui propose pas un bouton mort.
+  const technicien = useContext(ReactReduxContext)?.store?.getState?.()?.auth?.role_nom === 'Technicien'
   const b = stop.bilan_du_jour ?? {}
   // lot 3 (ACHT1517) — « Chantier nettoyé, photo prise » : la photo EST la preuve
   // (créneau `chantier_nettoye`). Clé absente = ligne omise ; faux = la photo se
@@ -434,7 +447,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
         {jourIntermediaire && (
           <p className="ch-fin__aide">{`Jour ${jc.n} sur ${jc.total} : l’intervention reste ouverte ; elle passe à « Terminée » le dernier jour de pose.`}</p>)}
         {/* Action SECONDAIRE, une fois la journée terminée (2 gestes : lien + WhatsApp). */}
-        {(fini || enSuspens) && (
+        {(fini || enSuspens) && !technicien && (
           <button type="button" className="ch-fin__secondaire" onClick={envoyerCompteRendu}>
             <FileText className="size-5" aria-hidden="true" /> Envoyer le compte rendu au client
           </button>)}

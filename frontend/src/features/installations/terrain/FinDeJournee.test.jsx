@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { ReactReduxContext } from 'react-redux'
 import FinDeJournee from './FinDeJournee'
 
 vi.mock('../../../api/installationsApi', () => ({
@@ -13,6 +14,7 @@ vi.mock('../../../api/installationsApi', () => ({
     // ACHT1903 — sans réponse du serveur, « Pour le client » n'est pas rendu.
     getPhotosClient: vi.fn(() => Promise.reject(new Error('non servi'))),
     choisirPhotosClient: vi.fn(),
+    getPhotos: vi.fn(() => Promise.reject(new Error('non servi'))),
   },
 }))
 vi.mock('../offline/fieldOutbox', () => ({
@@ -319,6 +321,13 @@ describe('FinDeJournee (ACHT1361)', () => {
       expect(screen.queryByText(/Le client reçoit|avant l'envoi/i)).not.toBeInTheDocument()
     })
 
+    it('le libellé du créneau est celui du serveur (« Câblage »), pas la clé brute', async () => {
+      installationsApi.getPhotosClient.mockResolvedValue(photosClient())
+      installationsApi.getPhotos.mockResolvedValueOnce({ data: { groupes: { avant: [], pendant: [{ cle: 'cablage', libelle: 'Câblage', photos: [] }], apres: [] } } })
+      render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
+      expect(await screen.findByRole('button', { name: 'Photo Câblage, relue par le bureau, gardée pour le client' })).toBeInTheDocument()
+    })
+
     it('un second appui retire la photo ; un refus du serveur est dit et le choix revient', async () => {
       const user = userEvent.setup()
       installationsApi.getPhotosClient.mockResolvedValue(photosClient())
@@ -359,6 +368,15 @@ describe('FinDeJournee (ACHT1361)', () => {
       await waitFor(() => expect(installationsApi.getPhotosClient).toHaveBeenCalled())
       expect(screen.queryByRole('region', { name: 'Photos pour le client' })).not.toBeInTheDocument()
     })
+  })
+
+  it.each([['Technicien', 0], ['Directeur', 1]])('lot 3 (ACHT1906, D-CHL5-15) — %s, journée terminée : le lien du compte rendu reste au bureau', async (role, attendu) => {
+    const store = { getState: () => ({ auth: { role_nom: role } }), subscribe: () => () => {}, dispatch: () => {} }
+    render(<ReactReduxContext.Provider value={{ store }}><FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} /></ReactReduxContext.Provider>)
+    await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
+    await waitFor(() => expect(installationsApi.retourDepot).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Terminer la journée/ })).not.toBeInTheDocument())
+    expect(screen.queryAllByRole('button', { name: /Envoyer le compte rendu/ })).toHaveLength(attendu)
   })
 
   describe('lot 3 (ACHT1517) — bilan servi : panneaux posés et « Chantier nettoyé, photo prise »', () => {
