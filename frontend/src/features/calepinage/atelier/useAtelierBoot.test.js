@@ -992,13 +992,13 @@ describe('ACAL2155 — raisonDeRelance : la cause servie de la simulation qui re
 describe('ACAL2155 — cartesGuide : la péremption de la simulation, lue sur le même signal que Résultats', () => {
   it('simulation en cours ⇒ « en_cours » ; conception du lead en recalcul seule ⇒ dite comme telle ; sinon « a_relancer » ; le plan de pose reste prêt', async () => {
     const { cartesGuide } = await import('../documents/cartesGuide')
-    const motif = 'Note de calcul : simulation périmée : le matériel a changé depuis le calcul du 22/12/2026.'
-    const servi = [{ code: 'plan_pose_pdf', disponible: true, format: 'pdf' }, { code: 'note_calcul_pdf', disponible: false, motif_indisponible: motif, format: 'pdf' }, { code: 'dxf', disponible: true, format: 'dxf' }]
-    const docs = [{ code: 'plan_cablage', disponible: true }, { code: 'rapport_etude', disponible: false, manque: [{ libelle: 'Simulation à jour de la conception enregistrée' }] }]
-    const par = (cause, simulationEnCours = false) => Object.fromEntries(cartesGuide(docs, servi, { chainesDansLeDxf: false, enRecalcul: false, causeSansChaine: cause, simulationEnCours }).map((c) => [c.cle, c]))
-    const recalcul = par('en_recalcul')
-    expect([recalcul.schema.mention, recalcul.dxf.mention]).toEqual(['Provisoire — conception en recalcul', 'Provisoire — conception en recalcul'])
-    expect([recalcul.note_calcul.simulation, recalcul.rapport_etude.simulation]).toEqual(['conception_en_recalcul', 'conception_en_recalcul']); expect([par(null, true).note_calcul.simulation, par('en_recalcul', true).rapport_etude.simulation]).toEqual(['en_cours', 'en_cours'])
+    const motif = 'Note de calcul : simulation périmée : le matériel a changé depuis le calcul du 22/12/2026.'
+    const servi = [{ code: 'plan_pose_pdf', disponible: true, format: 'pdf' }, { code: 'note_calcul_pdf', disponible: false, motif_indisponible: motif, format: 'pdf' }, { code: 'dxf', disponible: true, format: 'dxf' }]
+    const docs = [{ code: 'plan_cablage', disponible: true }, { code: 'rapport_etude', disponible: false, manque: [{ libelle: 'Simulation à jour de la conception enregistrée' }] }]
+    const par = (cause, simulationEnCours = false) => Object.fromEntries(cartesGuide(docs, servi, { chainesDansLeDxf: false, enRecalcul: false, causeSansChaine: cause, simulationEnCours }).map((c) => [c.cle, c]))
+    const recalcul = par('en_recalcul')
+    expect([recalcul.schema.mention, recalcul.dxf.mention]).toEqual(['Provisoire — conception en recalcul', 'Provisoire — conception en recalcul'])
+    expect([recalcul.note_calcul.simulation, recalcul.rapport_etude.simulation]).toEqual(['conception_en_recalcul', 'conception_en_recalcul']); expect([par(null, true).note_calcul.simulation, par('en_recalcul', true).rapport_etude.simulation]).toEqual(['en_cours', 'en_cours'])
     expect([recalcul.plan_pose.mention, recalcul.plan_pose.simulation]).toEqual([undefined, undefined]); expect(par('sans_affectation').note_calcul.simulation).toBe('a_relancer')
   })
 })
@@ -1037,5 +1037,41 @@ describe('useResolutionDevis — la route devis résout le calepinage lié (ACAL
     await waitFor(() => expect(result.current.resolution).toEqual({ calepinageId: 44, erreur: null, lectureSeule: true }))
     expect(RAISON_LECTURE_SEULE_DROIT).toMatch(/^Lecture seule/)
     lire.mockRestore()
+  })
+})
+
+describe('Bandeau de position — une fois le toit tracé, la phrase ne dit plus « avant de le tracer »', () => {
+  const phrase = async () => (await import('./contexteAtelier')).phraseSiteNonLocalise('Casablanca (ville de référence)')
+  const AVANT = 'Position approximative : centre de Casablanca. Placez le repère sur le toit : « Localiser », ou zoomez jusqu’au toit avant de le tracer.'
+  const APRES = 'Position approximative : le calcul se fait au centre de Casablanca, pas sur le toit tracé. Placez le repère sur le toit : « Localiser ».'
+
+  it('le tracé rend le bandeau à jour (nouveau rendu de la page), le démontage le remet', async () => {
+    calepinageApi.calepinages.designContext = vi.fn(() => new Promise(() => {}))
+    const liste = document.createElement('ul')
+    liste.id = 'rp9-areas-list'
+    liste.innerHTML = '<li data-area-row="a">Zone 1 — à tracer</li>'
+    document.body.appendChild(liste)
+    window.__taqinorRoofBooted = false
+    const rien = () => {}
+    const ctx = {
+      cibleId: '2046', calepinageId: 2046, estCalepinage: true, builderApi: { current: null }, reducedMotion: false,
+      setBrouillonPropose: rien, setBuilderApiActuel: rien, setBuilderReady: rien, setContexte: rien,
+      setCatalogueIndisponible: rien, setContourMessage: rien, setHashBaseBrouillon: rien, setLead: rien,
+      setLoadError: rien, setStatus: rien, setSceneHydratee: rien, setRepereErreur: rien,
+    }
+    try {
+      let rendus = 0
+      const { unmount } = renderHook(() => { rendus += 1; return useAtelierBoot(ctx) })
+      expect(await phrase()).toBe(AVANT)
+      const avant = rendus
+      await act(async () => { liste.firstElementChild.textContent = 'Zone 1 — 84 m²' })
+      await waitFor(() => expect(rendus).toBeGreaterThan(avant))
+      expect(await phrase()).toBe(APRES)
+      unmount()
+      expect(await phrase()).toBe(AVANT)
+    } finally {
+      liste.remove()
+      window.__taqinorRoofBooted = false
+    }
   })
 })
