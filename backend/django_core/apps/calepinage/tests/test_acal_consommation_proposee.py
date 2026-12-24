@@ -1395,6 +1395,72 @@ class FactureCorrigeeApresLaSimulationTest(_Base):
         avant, apres = self._facture_corrigee_puis(demander, self._figer)
         self.assertEqual(apres, avant)
 
+    def _suivre_les_taches(self, geste):
+        """``geste()`` puis les tâches de relance qu'il a mises en file, jouées comme le fait le worker (hors
+        de la requête). Rend ``(réponse, nombre de tâches)``."""
+        from unittest import mock
+
+        from apps.ventes import tasks as taches_ventes
+
+        with mock.patch.object(taches_ventes.task_relancer_conception, 'apply_async') as relance, \
+                self.captureOnCommitCallbacks(execute=True):
+            reponse = geste()
+        for appel in relance.call_args_list:
+            taches_ventes.task_relancer_conception(**appel.kwargs['kwargs'])
+        return reponse, relance.call_count
+
+    def _enregistrer_la_pose(self, **entetes):
+        from apps.calepinage.services.layout import empreinte_document
+
+        self.calepinage.refresh_from_db()
+        document = copy.deepcopy(self.calepinage.roof_layout)
+        document['zones'][0]['geometry']['count'] -= 1
+        return self.api.post(f'{BASE}{self.calepinage.pk}/layout/', document, format='json',
+                             HTTP_IF_MATCH='"%s"' % empreinte_document(self.calepinage.roof_layout), **entetes)
+
+    def _simulation(self):
+        self.calepinage.refresh_from_db()
+        return self.calepinage.resultat['simulation']
+
+    def test_lot69_passe_outre_du_directeur_la_pose_modifiee_est_re_simulee(self):
+        """Lot 69 — le passe-outre est un GESTE d'écriture : la pose qu'il modifie sous un devis ACCEPTÉ est
+        re-simulée d'elle-même. Sans l'en-tête : refus, aucune tâche, rien d'écrit."""
+        from apps.ventes.tests.test_ydocf2_devis_freeze import ENTETE_PASSE_OUTRE
+
+        def geste():
+            avant = self._simulation()
+            refus, taches = self._suivre_les_taches(self._enregistrer_la_pose)
+            self.assertEqual((refus.status_code, taches), (409, 0), refus.data)
+            self.assertEqual(self._simulation(), avant)
+            reponse, taches = self._suivre_les_taches(lambda: self._enregistrer_la_pose(**ENTETE_PASSE_OUTRE))
+            self.assertEqual((reponse.status_code, taches), (200, 1), reponse.data)
+            self.assertNotEqual(self._simulation(), avant)
+        self._facture_corrigee_puis(geste, self._figer)
+
+    def test_lot69_passe_outre_ne_couvre_ni_une_lecture_ni_un_dossier_archive(self):
+        """La lecture du directeur (même en-tête) ne lance rien ; la tâche née d'une lecture n'écrit rien APRÈS
+        un passe-outre ; un dossier archivé entre le geste et sa tâche garde son résultat."""
+        from apps.ventes.tests.test_ydocf2_devis_freeze import ENTETE_PASSE_OUTRE
+
+        def geste():
+            avant = self._simulation()
+            lu, taches = self._suivre_les_taches(
+                lambda: self.api.get(f'{BASE}{self.calepinage.pk}/resultat/', **ENTETE_PASSE_OUTRE))
+            self.assertEqual((lu.status_code, taches), (200, 0))
+            self.assertEqual(self._simulation(), avant)
+
+            def modifier_puis_archiver():
+                reponse = self._enregistrer_la_pose(**ENTETE_PASSE_OUTRE)
+                self._archiver()
+                return reponse
+            reponse, taches = self._suivre_les_taches(modifier_puis_archiver)
+            self.assertEqual((reponse.status_code, taches), (200, 1), reponse.data)
+            self.assertEqual(self._simulation(), avant)
+            Calepinage.objects.filter(pk=self.calepinage.pk).update(archive_le=None)
+            self._tache_directe()
+            self.assertEqual(self._simulation(), avant)
+        self._facture_corrigee_puis(geste, self._figer)
+
     def test_lot69_lecture_seule_la_conso_changee_ne_remet_rien_en_file(self):
         """Lecteur, archivé, figé : « Calcul à refaire » est dit, sans attente promise ni relance ; et cette
         lecture ne prive pas l'éditeur du dossier libre de la sienne."""

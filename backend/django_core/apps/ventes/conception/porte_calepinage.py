@@ -212,12 +212,21 @@ def contexte_de_la_relance(auteur):
 CLE_GARDE_LE_GEL = 'garde_le_gel'
 
 
+#: Lot 69 — clé du contexte de pose : l'identifiant du calepinage figé que le directeur vient de modifier en
+#: passe-outre (geste d'écriture voulu) ; lui seul est re-simulé par cette relance.
+CLE_PASSE_OUTRE = 'passe_outre'
+
+
 def _pose_non_modifiable(calepinage):
-    """Lot 69 — calepinage archivé, ou figé par son devis (accepté, refusé, expiré, remplacé)."""
+    """Lot 69 — calepinage archivé, ou figé par son devis (accepté, refusé, expiré, remplacé) sauf passe-outre
+    du directeur porté par cette relance (:data:`CLE_PASSE_OUTRE`)."""
     from apps.calepinage.services.archivage import est_archive
     from apps.calepinage.services.verrou import est_verrouille
 
-    return est_archive(calepinage) or est_verrouille(calepinage)
+    if est_archive(calepinage):
+        return True
+    franchi = (_CONTEXTE_POSE.get() or {}).get(CLE_PASSE_OUTRE)
+    return franchi != calepinage.pk and est_verrouille(calepinage)
 
 
 def productible_de_la_pose(company, calepinage_id, materiel):
