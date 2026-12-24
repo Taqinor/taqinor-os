@@ -1,0 +1,7 @@
+/* Lot 69 (ACAL1807, N4) — au téléphone, le toit d'abord. Importée par `BandeauxCoque.jsx`. Tout est sous 600 px. */
+@media (max-width: 600px) {
+  /* ACAL1807 — étape Panneaux guidée : la poignée du tiroir dit déjà « panneaux · kWc · kWh » ; la carte posée sur le toit
+     ne les répète pas. Elle ne reste que pour ce que la poignée ne dit pas (une phrase, le total du site). */
+  .cal-coque[data-etape='panneaux'][data-expert='0']:has(.cal-tiroir-resume) .cal-coque-sur-carte .cal-pan-puce .cal-pan-puce-garde:not(.cal-pan-puce-ligne) { display: none; }
+  .cal-coque[data-etape='panneaux'][data-expert='0']:has(.cal-tiroir-resume) .cal-coque-sur-carte .cal-pan-puce:not(:has(.cal-pan-puce-phrase, .cal-pan-puce-ligne)) { display: none; }
+}
