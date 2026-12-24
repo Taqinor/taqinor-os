@@ -22,6 +22,7 @@ from core.conflit_etat import ConflitEtat
 
 from .. import photos_client
 from ..permissions import (
+    LectureDeLEtatSeulement,
     FicheReserveeAuBureau, REFUS_VUE_ETAT, lit_seulement_l_etat, peut_modifier_la_fiche,
 )
 from . import _openapi as oa
@@ -53,7 +54,7 @@ def _ecrit_au_bureau(request, view):
 
 
 class PhotosClientInterventionView(oa.JsonOnlyMixin, APIView):
-    permission_classes = [LectureDuModule]
+    permission_classes = [LectureDeLEtatSeulement, LectureDuModule]  # refus d'état codé d'abord
 
     def _intervention(self, request, pk):
         from ..selectors import interventions_visibles
@@ -82,7 +83,7 @@ class PhotosClientInterventionView(oa.JsonOnlyMixin, APIView):
     def post(self, request, pk):
         intervention = self._intervention(request, pk)
         if not self._peut_choisir(request, intervention):
-            raise PermissionDenied(MESSAGE_CHOIX_RESERVE)
+            raise PermissionDenied({'detail': MESSAGE_CHOIX_RESERVE, 'code': 'droit_manquant'})
         ids = oa.corps_valide(ChoixPhotosRequete, request)['photos']
         try:
             photos_client.choisir(intervention, ids, request.user)
@@ -97,7 +98,7 @@ class PhotoInterventionView(APIView):
     rôle Technicien ne lit que les photos des interventions dont il est le
     technicien ou un membre de l'équipe. Hors portée, autre société, pièce
     d'une autre intervention ou fichier absent : 404."""
-    permission_classes = [LectureDuModule]
+    permission_classes = [LectureDeLEtatSeulement, LectureDuModule]  # refus d'état codé d'abord
 
     @oa.extend_schema(responses={(200, '*/*'): oa.OpenApiTypes.BINARY})
     def get(self, request, pk, photo_id):
@@ -135,7 +136,7 @@ class _ChantierMixin:
 
 
 class PhotosClientChantierView(_ChantierMixin, oa.JsonOnlyMixin, APIView):
-    permission_classes = [LectureDuModule]
+    permission_classes = [LectureDeLEtatSeulement, LectureDuModule]  # refus d'état codé d'abord
 
     @oa.extend_schema(responses=oa.OBJ)
     def get(self, request, pk):
