@@ -102,3 +102,4 @@ Feuilles touchées : `60-jetons-v2.css`, `61-coque.css`, `63-tous-les-chantiers.
 - Un test par écran, sur l'exemple du contrat `chantier_reserve_retirer`.
 
 **Contrôles après fusion** : `src/features/installations` 517 verts ; `src/pages/installations` et `src/pages/interventions` : 617 verts sur 618, le rouge venait de mon nouveau test (corrigé, son fichier rejoué : 22 verts). eslint 0, construction OK, formes d'API, propriété et étapes OK.
+- `check_forme_code` est repassée VERTE avec l'intégration. `check_test_placement` est ROUGE sur 5 fichiers d'autres lots : les 3 déjà cités, plus `fiche/HistoriqueChantier.test.jsx` et `fiche/useConfirmationPose.test.jsx` (lot `fiche`), même remède sur leur tâche cochée.
