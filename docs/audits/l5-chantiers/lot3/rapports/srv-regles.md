@@ -239,3 +239,20 @@ Défaut du TEST, pas de la vue : son intervention n'avait ni le Technicien comme
 ### P45-02 — liste des équipes pour qui ouvre le Planning
 
 `views/equipe.py::LectureDesEquipes`, sur la seule action `list` : passe un rôle du module, ou le profil qui lit les chantiers par l'octroi de la vue chantier sans être réduit à la vue d'état (Admin Ventes). Le Commercial, qui n'ouvre pas le Planning, reste refusé. Lecture seule ; créer, modifier, supprimer et la fiche d'une équipe restent fermés. Le sérialiseur des équipes ne porte aucun coût. Tests : Admin Ventes 200 puis 403 sur les écritures, Commercial 403, Technicien 200.
+
+## P45-01, suite — lecteurs non couverts relevés par le vérificateur adverse
+
+Tests à base **non lancés ici** (CI) : `AutresLecteursTests` dans `apps/installations/tests_p45_montants_reserves.py`. Lancés ici, verts : les 6 tests sans base (`RegleSansBaseTests`). Gardes vertes : flake8, `lint-imports` (22 kept), `check_api_shapes.py`, `check_ownership.py`, `check_forme_code.py`. Gel non touché. **Détection non touchée** (elle est à la session « serveur terrain et client »).
+
+**Un point de passage en lecture** : `texte_libre.SansMontantMixin` (une liste de clés de texte libre, `texte_libre.CLES`), posé sur les sérialiseurs ; `texte_libre.sans_montant` pour les lecteurs qui ne sont pas des sérialiseurs.
+
+1. **Note dictée** : `selectors_recette._memo` (`transcription`) et `VoiceMemoSerializer` (`transcript`). Test.
+2. **Ticket SAV né d'une réserve** : `apps/sav/serializers.py::TicketSerializer` porte le mixin (`description`, `resume_resolution`) ; il importe la règle, aucun modèle. C'est la consigne de ce message ; jusqu'ici `apps/sav` m'était interdit. Test. **Non couvert, dit** : la RECHERCHE de tickets filtre encore sur la description brute (`sav/views.py`, `search_fields`) : un Technicien qui cherche « 900 » retrouve le ticket sans en lire le chiffre.
+3. **Champs libres du chantier** (`notes`, `mes_pv_notes`, `acces_instructions`, `motif_annulation`) et **de l'intervention** (`compte_rendu`, `motif_annulation`) : mixin sur `InstallationSerializer` et `InterventionSerializer`. Tests (notes, instructions d'accès, compte rendu).
+4. **Lus seulement** — mixin posé, **sans test de route propre** : justification de consommation, légende de photo (`caption`), note de retour d'outil, observations de re-vérification et de mise en service, commentaire d'écart de la recette de pompage. **Non couverts** : le PDF de consommation, les commentaires génériques de `records` et le filtre de la GED (apps de fondation, que le masque du chantier ne peut pas atteindre sans inverser les dépendances : à porter par une règle dans `core`, décision d'architecture).
+
+**Écriture** : `texte_libre.EcritureSansMentionMixin`, un seul point de passage sur les deux vues (chantier et intervention : `modifier-reserve`, note dictée, PATCH, synchro). Un corps reçu d'un profil sans le droit qui porte « [montant réservé au bureau] » : 409 « Ce texte contient un montant réservé au bureau : demandez au bureau de le modifier. », rien n'est écrit. Test par la route `modifier-reserve`.
+
+**Client** : le masque ne vise que les comptes INTERNES (`portee`) ; le client du portail lit sa réserve entière. Le « Technicien responsable » reste masqué. Test sans base.
+
+**Mode LECTURE de la détection** : pas encore sur la branche d'intégration à ma lecture. Le jour où il l'est, UN seul appel est à changer : `texte_libre.sans_montant` (qui appelle aujourd'hui `documents.contrats.services.texte_sans_montant`, ligne entière remplacée).
