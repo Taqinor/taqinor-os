@@ -1,0 +1,20 @@
+{
+  "endpoint": "GET|PUT /api/django/calepinage/parametres/facteur-co2/",
+  "pourquoi": "D-ACAL-374 — le facteur d'émission du réseau de la société, saisi avec les réglages du calepinage. `valeur_kg_kwh` en kg CO₂ par kWh (chaîne décimale), `date` de la valeur (AAAA-MM-JJ), `source` (200 caractères au plus). Aucun défaut : tout est vide tant que personne n'a saisi. `complet` : les trois sont là, la ligne CO₂ évité s'imprime. PUT : les trois renseignés, ou les trois vides (retrait) ; un refus 400 nomme chaque champ. Écrire exige `calepinage_approuver` (403 `reglages_societe`). Les valeurs ci-dessous sont des valeurs d'essai, aucune n'est un facteur publié.",
+  "exemple": {
+    "valeur_kg_kwh": "0.5",
+    "date": "2026-01-15",
+    "source": "Source d’essai",
+    "complet": true
+  },
+  "exemple_vide": {
+    "valeur_kg_kwh": null,
+    "date": null,
+    "source": "",
+    "complet": false
+  },
+  "exemple_refus": {
+    "date": ["Indiquez la date de la valeur."],
+    "source": ["Indiquez la source de la valeur."]
+  }
+}

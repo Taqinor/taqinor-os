@@ -20,14 +20,21 @@ Run :
 """
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.calepinage.models import ParametresCalepinage
 from apps.calepinage.services.parametres import enregistrer_parametres
+from apps.calepinage.services.rapport.production import (
+    _ligne_co2, facteur_co2_imprimable,
+)
 from apps.parametres.models_audit import SettingsAuditLog
+from apps.parametres.selectors import facteur_co2_reseau
 from apps.roles.models import Role
 from apps.roles.permissions_registre import (
     DIRECTEUR_PERMISSIONS, RESPONSABLE_PERMISSIONS,
@@ -327,3 +334,88 @@ class DecisionACAL61Test(TestCase):
         self.assertEqual(reponse.status_code, 200, reponse.data)
         self.calepinage.refresh_from_db()
         self.assertEqual(self.calepinage.titre, 'Réglé par le commercial')
+
+
+URL_CO2 = f'{URL}facteur-co2/'
+
+#: Valeurs d'ESSAI (aucune n'est un facteur publié ni un défaut).
+SAISIE_CO2 = {'valeur_kg_kwh': '0.5', 'date': '2026-01-15',
+              'source': 'Source d’essai'}
+
+
+class FacteurCo2SaisissableTest(TestCase):
+    """D-ACAL-374 — le facteur d'émission de la société se saisit (valeur, date,
+    source) : sans écran d'écriture, la ligne CO₂ ne revenait sur aucun
+    document. Même droit que les autres réglages du calepinage."""
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='CO2 Co', slug='co2-reglage')
+        self.voisine = Company.objects.create(nom='CO2 Voisine',
+                                              slug='co2-voisine')
+        roles = {nom: Role.objects.create(
+            company=self.company, nom=nom, permissions=list(perms))
+            for nom, perms in (('Responsable', RESPONSABLE_PERMISSIONS),
+                               ('Directeur', DIRECTEUR_PERMISSIONS))}
+        self.resp = User.objects.create_user(
+            username='co2_resp', password='x', company=self.company,
+            role=roles['Responsable'])
+        self.dir = User.objects.create_user(
+            username='co2_dir', password='x', company=self.company,
+            role=roles['Directeur'])
+        self.api_resp = _client(self.resp)
+        self.api_dir = _client(self.dir)
+
+    def test_rien_tant_que_personne_n_a_saisi(self):
+        reponse = self.api_dir.get(URL_CO2)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(reponse.data, {
+            'valeur_kg_kwh': None, 'date': None, 'source': '',
+            'complet': False})
+
+    def test_la_saisie_complete_rend_la_ligne_imprimable(self):
+        reponse = self.api_dir.put(
+            URL_CO2, dict(SAISIE_CO2, company=self.voisine.pk), format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(reponse.data, dict(SAISIE_CO2, complet=True))
+        self.assertEqual(self.api_dir.get(URL_CO2).data, reponse.data)
+        facteur = facteur_co2_reseau(self.company)
+        self.assertTrue(facteur_co2_imprimable(facteur))
+        ligne = str(_ligne_co2({'p50_kwh': 10000}, facteur))
+        for morceau in ('5,0 t', '0,5', 'Source d’essai', '15/01/2026'):
+            self.assertIn(morceau, ligne)
+        self.assertIsNone(facteur_co2_reseau(self.voisine))
+        lignes = SettingsAuditLog.objects.filter(
+            company=self.company, field__startswith='facteur_co2_reseau')
+        self.assertEqual(lignes.count(), 3)
+        self.assertEqual({ligne.user_id for ligne in lignes}, {self.dir.pk})
+
+    def test_tout_vider_retire_le_facteur(self):
+        self.api_dir.put(URL_CO2, SAISIE_CO2, format='json')
+        reponse = self.api_dir.put(
+            URL_CO2, {'valeur_kg_kwh': None, 'date': None, 'source': ''},
+            format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertIsNone(facteur_co2_reseau(self.company))
+        self.assertIs(reponse.data['complet'], False)
+
+    def test_un_refus_nomme_le_champ_et_n_ecrit_rien(self):
+        demain = (timezone.localdate() + timedelta(days=1)).isoformat()
+        for champ, valeur in (
+                ('valeur_kg_kwh', '0'), ('valeur_kg_kwh', '-0.5'),
+                ('valeur_kg_kwh', '500'), ('valeur_kg_kwh', None),
+                ('valeur_kg_kwh', 'abc'), ('date', demain), ('date', None),
+                ('date', '15/01'), ('source', '   '), ('source', 'x' * 201)):
+            with self.subTest(champ=champ, valeur=valeur):
+                reponse = self.api_dir.put(
+                    URL_CO2, dict(SAISIE_CO2, **{champ: valeur}),
+                    format='json')
+                self.assertEqual(reponse.status_code, 400, reponse.data)
+                self.assertIn(champ, reponse.data)
+                self.assertIsNone(facteur_co2_reseau(self.company))
+
+    def test_meme_droit_que_les_autres_reglages(self):
+        reponse = self.api_resp.put(URL_CO2, SAISIE_CO2, format='json')
+        self.assertEqual(reponse.status_code, 403, reponse.data)
+        self.assertIn('reglages_societe', reponse.data)
+        self.assertIsNone(facteur_co2_reseau(self.company))
+        self.assertEqual(self.api_resp.get(URL_CO2).status_code, 200)
