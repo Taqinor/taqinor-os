@@ -362,9 +362,9 @@ function LigneChantier({ inst, onOpen, nouveau }) {
   )
 }
 
-export function ListeChantiers({ items, synthese, onOpen, mine, onMine, onTous, onVue, restreint, attente, filtre, onFiltre, nouveauxIds }) {
+export function ListeChantiers({ items, synthese, onOpen, mine, onMine, onTous, onVue, restreint, attente, aucun, filtre, onFiltre, nouveauxIds }) {
   return (
-    <CadreTousLesChantiers vue="liste" attente={attente} items={items} synthese={synthese} mine={mine} onMine={onMine}
+    <CadreTousLesChantiers vue="liste" attente={attente} aucun={aucun} items={items} synthese={synthese} mine={mine} onMine={onMine}
       onTous={onTous} onVue={onVue} restreint={restreint} filtre={filtre} onFiltre={onFiltre}>
       {({ colonnes, actif }) => {
         const lignes = INSTALLATION_STATUSES.flatMap((s) => colonnes[s])
@@ -425,9 +425,9 @@ function PlanChantiers({ positions, colonnes, items, onOpen }) {
   )
 }
 
-export function CarteChantiers({ items, synthese, onOpen, mine, onMine, onTous, onVue, restreint, attente, filtre, onFiltre }) {
+export function CarteChantiers({ items, synthese, onOpen, mine, onMine, onTous, onVue, restreint, attente, aucun, filtre, onFiltre }) {
   return (
-    <CadreTousLesChantiers vue="carte" attente={attente} items={items} synthese={synthese} mine={mine} onMine={onMine}
+    <CadreTousLesChantiers vue="carte" attente={attente} aucun={aucun} items={items} synthese={synthese} mine={mine} onMine={onMine}
       onTous={onTous} onVue={onVue} restreint={restreint} filtre={filtre} onFiltre={onFiltre}>
       {({ colonnes, actif }) => (
         <PlanChantiers positions={synthese?.positions} items={items} onOpen={onOpen}
