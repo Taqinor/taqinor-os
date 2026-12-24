@@ -349,8 +349,8 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
               {stop.series?.total != null
                 ? <>Au total : <strong>{b.series_total ?? A_RENSEIGNER}</strong> sur <strong>{stop.series.total}</strong> numéros relevés</>
                 : <><strong>{b.series_total ?? A_RENSEIGNER}</strong> numéros relevés · total <strong>{A_RENSEIGNER}</strong></>}
-              {/* Le relevé du jour ne se répète pas quand « panneaux posés » le dit déjà en grand. */}
-              {b.series_jour != null && b.panneaux_poses == null && <> · <strong>{b.series_jour}</strong> aujourd'hui</>}
+              {/* Le relevé du jour ne se tait que s'il répète « panneaux posés » : un onduleur relevé en plus reste dit. */}
+              {b.series_jour != null && b.series_jour !== b.panneaux_poses && <> · <strong>{b.series_jour}</strong> aujourd'hui</>}
             </Ligne>
             {b.chantier_nettoye != null && (
               <Ligne fait={nettoye}>

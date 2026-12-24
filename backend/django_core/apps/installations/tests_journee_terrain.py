@@ -284,6 +284,22 @@ class JourneeTerrainTests(TestCase):
         stop = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
         self.assertIs(stop['bilan_du_jour']['chantier_nettoye'], True)
 
+    # ── ACHT1903 — photos proposées pour le client ───────────────────────
+    def test_photos_client_comptees_par_arret(self):
+        from apps.installations.models import PhotoClient
+        iv = self._iv()
+        autre = self._iv(inst=self._chantier('JT-P'))
+        stop = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
+        self.assertEqual(stop['photos_client'], {'choisies': 0, 'acceptees': 0, 'max': 3})
+        for cible, etat in ((iv, 'choisie'), (iv, 'acceptee'), (iv, 'retiree'), (autre, 'choisie')):
+            self._photo(cible, f'p{next(_seq)}.jpg')
+            PhotoClient.objects.create(
+                company=self.company, installation=cible.installation, intervention=cible,
+                attachment=Attachment.objects.order_by('-id').first(), etat=etat,
+                token=f'jeton-{next(_seq)}')
+        stop = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
+        self.assertEqual(stop['photos_client'], {'choisies': 1, 'acceptees': 1, 'max': 3})
+
     def test_cable_archive_hors_parc_jamais_compte(self):
         """Critique C3 — un câble ARCHIVÉ (type hors parc) ne porte pas de
         série : 12 panneaux seulement, le chiffre de ``serials-attendus``."""
