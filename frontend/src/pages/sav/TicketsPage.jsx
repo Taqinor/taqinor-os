@@ -1903,8 +1903,7 @@ export default function TicketsPage() {
     { id: 'technicien_nom', header: 'Technicien', width: 140, accessor: (r) => r.technicien_nom ?? '—' },
   ], [])
 
-  if (refuse && !peutLire) return <TicketsReserves /> // P49-03 — un refus de droit n'est pas une panne
-  return (
+  return refuse && !peutLire ? <TicketsReserves /> : ( // P49-03 — un refus de droit n'est pas une panne
     <TooltipProvider delayDuration={200}>
       <div ref={racineRef} className="ui-root flex flex-col gap-5 p-1">
         <header className="flex flex-wrap items-end justify-between gap-3">

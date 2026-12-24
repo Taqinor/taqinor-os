@@ -23,7 +23,7 @@ from core.unicite import UniciteEn409Mixin
 from .garde_absence import PoseEquipePresenteMixin
 from .listes_prechargees import totaux_temps_memo
 from .carte_chantier import champ_de_carte
-from .champs_detail import ComplementDetail, PeutSupprimerTexteLu
+from .champs_detail import ComplementDetail, PeutSupprimerTexteLu, SonDuMemo
 from .serializers_droits import DroitsDuDetailMixin
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
 from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve
@@ -1089,7 +1089,7 @@ class MaterielConsommationSerializer(SansMontantMixin, serializers.ModelSerializ
 
 # ── F13/F14 — mémo vocal ──────────────────────────────────────────────────────
 class VoiceMemoSerializer(SansMontantMixin, serializers.ModelSerializer):
-    audio_url = serializers.SerializerMethodField()
+    audio_url = SonDuMemo()  # P49-01
     created_by_nom = NomPersonneLu(source='created_by')  # ACHT1503
     peut_supprimer = PeutSupprimerTexteLu('transcript')  # P48-01
 
@@ -1098,11 +1098,6 @@ class VoiceMemoSerializer(SansMontantMixin, serializers.ModelSerializer):
         fields = ['id', 'intervention', 'cible', 'audio', 'audio_url', 'transcript', 'transcrit',
                   'created_by_nom', 'date_creation', 'peut_supprimer']
         read_only_fields = ['intervention', 'audio', 'transcrit', 'date_creation']
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_audio_url(self, obj):
-        from .field_services import url_son_memo
-        return url_son_memo(obj)
 
 
 # ── F16 — réserve (punch-list) ────────────────────────────────────────────────
