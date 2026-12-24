@@ -16,6 +16,7 @@ from apps.ventes.selectors import factures_de_la_vente, paiements_des_factures
 
 from .carte_chantier import comptes_materiel
 from .nom_client import nom_personne as _nom_personne
+from .photos_client import nombre_de_photos
 from .prochaine_action import voit_montants_vente
 from .selectors import chantier_photos
 
@@ -184,7 +185,8 @@ def fil_du_chantier(installation, user, page=1, taille=TAILLE_PAGE):
         e['date_heure'] = timezone.localtime(e['date_heure']).isoformat(timespec='seconds')
     return {
         'installation': installation.id,
-        'compteurs': {'materiel': _compteur_materiel(installation), 'photos': len(photos),
+        'compteurs': {'materiel': _compteur_materiel(installation),
+                      'photos': len(photos) + nombre_de_photos(installation),
                       'documents': _nombre_documents(installation)},
         'entrees': servies,
         'suite': max(0, len(entrees) - debut - len(servies)),
