@@ -940,7 +940,7 @@ describe('Lot 49 — bandeau du brouillon au téléphone : titre entier, boutons
       <div class="cal-coque-alertes-contenu"><div class="cal-brouillon-bandeau" data-testid="cal-brouillon-bandeau">
       <p class="cal-brouillon-titre">Brouillon non enregistré du 05/12/2026 à 14:10</p><p data-testid="cal-brouillon-detail" role="status">Un brouillon…</p>
       <button data-testid="cal-brouillon-detail-toggle" aria-expanded="false">Voir le détail</button>
-      <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton"><span class="cal-brouillon-bouton-libelle">Reprendre le brouillon</span> <span class="cal-brouillon-bouton-date">du 19/12/2026 à 10:42</span></button>
+      <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton">Reprendre le brouillon</button>
       <button class="cal-brouillon-bouton">Effacer ce brouillon</button></div></div></div></div></div>`
     const vu = (s) => getComputedStyle(document.querySelector(s))
     expect(vu('.cal-brouillon-bandeau').display).toBe('grid')
@@ -963,12 +963,8 @@ describe('Lot 49 — bandeau du brouillon au téléphone : titre entier, boutons
     expect(bouton.whiteSpace).toBe('normal')
     expect(bouton.minWidth).toBe('0px')
     expect(bouton.minHeight).toBe('44px')
-    // ACAL2155 — la date reste DANS le bouton : hauteur libre (jamais fixée), contenu en colonne, date d'un bloc non coupé.
+    // ACAL2155 — hauteur libre (jamais fixée) : un libellé long passe à la ligne DANS le bouton. La date, elle, vit dans le titre.
     expect(getComputedStyle(reprendre).height).not.toMatch(/px$/)
-    expect(getComputedStyle(reprendre).display).toBe('flex')
-    expect(getComputedStyle(reprendre).flexDirection).toBe('column')
-    expect(vu('.cal-brouillon-bouton-date').whiteSpace).toBe('nowrap')
-    expect(vu('.cal-brouillon-bouton-date').display).toBe('block')
   })
 
   // CI 50508888148 (ACAL1824, « Site non localisé », 390 × 664) — la carte passait sous le tiroir replié : la marge basse du
@@ -1576,5 +1572,28 @@ describe('Attente de la simulation — plusieurs motifs servis, chacun fini par 
       simule: false, simulation_automatique: { manquants: motifs.map((motif) => ({ motif })) },
     })
     expect(dite.motif).toBe('Part de la consommation non calculée : la simulation attend ceci — Choisissez le mode météo ; Choisissez la fenêtre d’années.')
+  })
+})
+
+/* P100-01 — grande toiture : la puce des chiffres (`cal-pan-puce`, structure de `primitives.jsx::Indicateur`) sous les vraies
+   feuilles ; la largeur peinte se mesure à l'écran, jsdom ne met rien en page. */
+describe('P100-01 — des nombres à 6 chiffres passent à la ligne dans la puce, rien n’est tronqué', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  it('la puce grandit avec ses rangées et chaque valeur se replie', () => {
+    for (const f of ['49-jetons-v2.css', '50-coque-atelier.css', '52-etape-panneaux.css']) {
+      const s = document.createElement('style')
+      s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')
+      document.head.appendChild(s)
+    }
+    document.body.innerHTML = `<div class="cal-coque"><div class="cal-coque-sur-carte"><div class="cal-pan-puce">
+      <div class="cal-indicateur"><span class="cal-indicateur-libelle">Production</span>
+      <span class="cal-indicateur-valeur">180 000 <span class="cal-unite">kWh / an</span></span></div></div></div></div>`
+    const vu = (s) => getComputedStyle(document.querySelector(s))
+    expect(vu('.cal-pan-puce').flexWrap).toBe('wrap')
+    expect(vu('.cal-pan-puce').height).not.toBe('62px')
+    expect(vu('.cal-indicateur').minWidth).toBe('0px')
+    expect(vu('.cal-indicateur').maxWidth).toBe('100%')
+    expect(vu('.cal-indicateur-valeur').whiteSpace).toBe('normal')
+    expect(vu('.cal-indicateur-valeur').textOverflow).not.toBe('ellipsis')
   })
 })

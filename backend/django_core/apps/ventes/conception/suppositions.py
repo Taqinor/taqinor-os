@@ -36,6 +36,16 @@ def suppositions_de(resultat, *, froid=None):
     return dites
 
 
+def signaler_la_grande_taille(resultat):
+    """P100-03 (« > 120 panneaux = recommander ET signaler », fondateur 23/10) — la phrase du journal sur une
+    grande installation, servie avec la conception ; ``[]`` quand le calcul n'en a pas dit."""
+    from apps.ventes.domain.composition_imposee import CODE_PANNEAUX_NOMBREUX
+
+    return [{'code': alerte['code'], 'champ': 'nb_panneaux', 'valeur': None, 'source': 'moteur',
+             'message': alerte['message']}
+            for alerte in resultat.journal.get('alertes') or [] if alerte.get('code') == CODE_PANNEAUX_NOMBREUX]
+
+
 def _message(resultat, alerte):
     """La phrase du journal ; relecture E5 (b) — une facture d'été SAISIE sans « Été
     différent » : la phrase dit de cocher la case (la renseigner ne servirait à rien)."""
