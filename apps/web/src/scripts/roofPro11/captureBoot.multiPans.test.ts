@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 type Handler = (e: unknown) => void;
 const handlers: Record<string, Handler[]> = {};
 const sources: Record<string, { data: unknown }> = {};
+const vue = { zoom: 10 };
 
 vi.mock('maplibre-gl', () => {
   class FakeMap {
@@ -33,7 +34,20 @@ vi.mock('maplibre-gl', () => {
       const s = sources[id];
       return s ? { setData: (d: unknown) => { s.data = d; } } : undefined;
     }
-    getZoom() { return 10; }
+    getZoom() { return vue.zoom; }
+    // Web Mercator, tuiles de 512 px : la convention de MapLibre (origine = coin nord-ouest du monde).
+    project([lng, lat]: [number, number]) {
+      const monde = 512 * 2 ** vue.zoom;
+      const y = Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+      return { x: (monde * (lng + 180)) / 360, y: (monde * (1 - y / Math.PI)) / 2 };
+    }
+    unproject({ x, y }: { x: number; y: number }) {
+      const monde = 512 * 2 ** vue.zoom;
+      return {
+        lng: (x / monde) * 360 - 180,
+        lat: (Math.atan(Math.exp(Math.PI * (1 - (2 * y) / monde))) * 360) / Math.PI - 90,
+      };
+    }
     jumpTo() {}
     flyTo() {}
     getCenter() { return { lng: -7.6, lat: 33.5 }; }
@@ -43,6 +57,8 @@ vi.mock('maplibre-gl', () => {
 });
 vi.mock('maplibre-gl/dist/maplibre-gl.css?url', () => ({ default: 'x.css' }));
 
+import { Map as CarteFactice } from 'maplibre-gl';
+import { geodesicAreaM2 } from '../../lib/roof';
 import { bootCaptureOnly, buildRoofLayout, type CaptureState } from './captureBoot';
 
 const fire = (ev: string, e: unknown) => (handlers[ev] ?? []).forEach((h) => h(e));
@@ -75,6 +91,7 @@ function monter(extra: Partial<Parameters<typeof bootCaptureOnly>[0]> = {}) {
 }
 
 beforeEach(() => {
+  vue.zoom = 10;
   document.body.innerHTML = `
     <div id="rp9-map"></div><p id="rp9-status"></p>
     <button id="rp9-finish" disabled></button>
@@ -276,5 +293,106 @@ describe('toits-110 — un contour en cours qui se croise n’est jamais transmi
     press('rp9-finish');
     expect(dernier().pans).toEqual([]);
     expect(dernier().outline).toEqual([]);
+  });
+
+  // Un double-clic RÉEL : la main bouge de quelques pixels entre les deux `click`, et 1 px vaut 3 à 25 cm au sol.
+  type Px = { x: number; y: number };
+  const carte = new CarteFactice({} as never);
+  const enPx = (x: number, y: number): Px => carte.project(coin(x, y));
+  const auPx = (ev: string, point: Px) => fire(ev, { point, lngLat: carte.unproject(point as never), preventDefault: () => {} });
+  const clicsPx = (...metres: Array<[number, number]>) => metres.forEach(([x, y]) => auPx('click', enPx(x, y)));
+  const doubleClicPx = ([x, y]: [number, number], [dx, dy]: [number, number], premier: [number, number] = [0, 0]) => {
+    const p = enPx(x, y);
+    auPx('click', { x: p.x + premier[0], y: p.y + premier[1] });
+    auPx('click', { x: p.x + dx, y: p.y + dy });
+    auPx('dblclick', { x: p.x + dx, y: p.y + dy });
+  };
+  const aire = (pan: Array<[number, number]>) => geodesicAreaM2(pan.map(([lat, lng]) => [lng, lat]));
+  const inverse = (c: Array<[number, number]>) => [c[0], ...c.slice(1).reverse()];
+  const RECTANGLE: Array<[number, number]> = [[0, 0], [12, 0], [12, 9], [0, 9]];
+  const ouvrirAuZoom = (zoom: number) => {
+    vue.zoom = zoom;
+    monter({ roofInputMode: () => 'draw' });
+  };
+  const fermeA = (coins: Array<[number, number]>, m2: number) => {
+    expect(statut()).toMatch(/^Contour tracé/);
+    expect(dernier().pans).toHaveLength(1);
+    const pan = dernier().pans[0] as Array<[number, number]>;
+    expect(pan).toHaveLength(coins.length);
+    expect(Math.abs(aire(pan) / m2 - 1)).toBeLessThan(0.01);
+  };
+
+  const GIGUES: Array<[number, number]> = [[1, 1], [2, 1], [-1, 1], [3, -2], [4, 0]];
+  const CAS = [18, 21].flatMap((zoom) => (['antihoraire', 'horaire'] as const).flatMap((sens) =>
+    GIGUES.map((g) => ({ zoom, sens, dx: g[0], dy: g[1] }))));
+
+  it.each(CAS)('double-clic réel décalé de ($dx, $dy) px, zoom $zoom, sens $sens : fermé à 4 coins', ({ zoom, sens, dx, dy }) => {
+    const coins = sens === 'horaire' ? inverse(RECTANGLE) : RECTANGLE;
+    ouvrirAuZoom(zoom);
+    clicsPx(...coins.slice(0, 3));
+    doubleClicPx(coins[3], [dx, dy]);
+    fermeA(coins, 108);
+  });
+
+  it.each(CAS)('4 coins posés puis double-clic décalé de ($dx, $dy) px sur le dernier, zoom $zoom, sens $sens : fermé', ({ zoom, sens, dx, dy }) => {
+    const coins = sens === 'horaire' ? inverse(RECTANGLE) : RECTANGLE;
+    ouvrirAuZoom(zoom);
+    clicsPx(...coins);
+    doubleClicPx(coins[3], [dx, dy], [dx, dy]);
+    expect(statut()).toMatch(/^Contour tracé/);
+    expect(Math.abs(aire(dernier().pans[0] as Array<[number, number]>) / 108 - 1)).toBeLessThan(0.03);
+  });
+
+  it.each(CAS)('dernier coin recliqué à ($dx, $dy) px sans double-clic, puis « Terminer », zoom $zoom, sens $sens : fermé', ({ zoom, sens, dx, dy }) => {
+    const coins = sens === 'horaire' ? inverse(RECTANGLE) : RECTANGLE;
+    ouvrirAuZoom(zoom);
+    clicsPx(...coins);
+    const p = enPx(...coins[3]);
+    auPx('click', { x: p.x + dx, y: p.y + dy });
+    press('rp9-finish');
+    expect(statut()).toMatch(/^Contour tracé/);
+  });
+
+  it('double-clic décalé en premier geste : un seul coin est posé, le toit se trace ensuite normalement', () => {
+    ouvrirAuZoom(19);
+    doubleClicPx(RECTANGLE[0], [2, 1]);
+    clicsPx(...RECTANGLE.slice(1));
+    press('rp9-finish');
+    fermeA(RECTANGLE, 108);
+  });
+
+  it('un coin puis double-clic décalé sur le 2ᵉ : pas de toit en lamelle fermé à deux coins', () => {
+    ouvrirAuZoom(19);
+    clicsPx(RECTANGLE[0]);
+    doubleClicPx(RECTANGLE[1], [2, 3]);
+    expect(dernier().pans).toEqual([]);
+    clicsPx(...RECTANGLE.slice(2));
+    press('rp9-finish');
+    fermeA(RECTANGLE, 108);
+  });
+
+  // Deux coins LÉGITIMES proches à l'écran ne sont jamais fusionnés : seul le geste double-clic répète un coin.
+  it('décrochement de 5 cm au zoom 22 (3 px) : les 6 coins sont posés et fermés', () => {
+    const coins: Array<[number, number]> = [[0, 0], [12, 0], [12, 5], [11.95, 5], [11.95, 9], [0, 9]];
+    ouvrirAuZoom(22);
+    clicsPx(...coins.slice(0, 5));
+    doubleClicPx(coins[5], [2, 1]);
+    fermeA(coins, 107.8);
+  });
+
+  it('toit de 12 × 2 m au zoom 18, dernier côté de 2 m (8 px) : le double-clic garde ses 4 coins', () => {
+    const coins: Array<[number, number]> = [[0, 0], [0, 2], [12, 2], [12, 0]];
+    ouvrirAuZoom(18);
+    clicsPx(...coins.slice(0, 3));
+    doubleClicPx(coins[3], [1, 1]);
+    fermeA(coins, 24);
+  });
+
+  it('toit de 2 × 2 m au zoom 18 (8 px de côté) : aucun coin fusionné ; le 4ᵉ clic, sur la pastille du 1ᵉʳ coin, ferme', () => {
+    ouvrirAuZoom(18);
+    clicsPx([0, 0], [2, 0], [2, 2]);
+    expect(dernier().outline).toHaveLength(3);
+    clicsPx([0, 2]);
+    fermeA([[0, 0], [2, 0], [2, 2]], 2); // T4-B4-005, inchangé : à ce zoom la pastille (14 px) couvre tout le toit
   });
 });
