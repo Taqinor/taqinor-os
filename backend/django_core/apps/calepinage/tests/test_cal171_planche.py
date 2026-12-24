@@ -473,7 +473,7 @@ class CotesDuToitSeulTest(SimpleTestCase):
         texte = ' '.join(texte.split())
         # Mesurées depuis un coin hors du pan, les distances seraient celles
         # de la rive d'en face (« E 1,50 m, O 1,50 m » pour 7,78 m réels).
-        self.assertIn('Obstacle 3,00 m × 2,00 m ; dépasse du bord du pan', texte)
+        self.assertIn('Obstacle 3,00 m × 2,00 m ; au ras du bord du pan ou au-delà, non coté', texte)
         self.assertNotIn('Obstacle 3,00 m × 2,00 m ; aux bords', texte)
         self.assertIn('Cheminée 1,20 m × 0,80 m ; aux bords', texte)
 
