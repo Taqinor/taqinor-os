@@ -307,9 +307,23 @@
 .chantiers-v2 .mat-dialogue__bouton--doux { background: var(--ch-fond); color: var(--ch-texte-1); }
 .chantiers-v2 .mat-dialogue__bouton:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
 .chantiers-v2 .mat-dialogue__bouton:disabled { opacity: 0.6; cursor: default; }
-/* « Imprimer » depuis la liste d'un chantier : la liste seule, pas l'écran derrière. */
+/* La liste de chargement sur papier : quand la feuille est là, elle SEULE
+   s'imprime (ni l'écran, ni le dialogue, ni son voile), noir sur blanc même en
+   thème sombre (`color-scheme` clair + couleurs système). */
+.mat-feuille { display: none; }
 @media print {
-  body:has(.mat-dialogue--chargement) #root { display: none; }
+  html:has(.mat-feuille),
+  body:has(> .mat-feuille) { height: auto !important; overflow: visible !important; position: static !important; }
+  body:has(> .mat-feuille) > :not(.mat-feuille) { display: none !important; }
+  .chantiers-v2.mat-feuille { display: block; color-scheme: light; background: Canvas; color: CanvasText; font-size: 12pt; line-height: 1.4; }
+  .chantiers-v2.mat-feuille :is(h1, h2) { margin: 0; color: inherit; font-family: var(--ch-police-titre); font-weight: 700; }
+  .chantiers-v2.mat-feuille h1 { font-size: 20pt; }
+  .chantiers-v2.mat-feuille h2 { font-size: 15pt; break-after: avoid; }
+  .chantiers-v2.mat-feuille section { margin-top: 14pt; }
+  .chantiers-v2.mat-feuille p { margin: 2pt 0 0; color: inherit; break-after: avoid; }
+  .chantiers-v2.mat-feuille table { width: 100% !important; margin-top: 8pt; }
+  .chantiers-v2.mat-feuille :is(th, td) { padding: 5pt 4pt; border-bottom: 1px solid CanvasText; background: transparent; color: inherit; text-align: left; font-size: 12pt; }
+  .chantiers-v2.mat-feuille :is(th, td):last-child { width: 90pt; text-align: right; font-weight: 700; }
 }
 .mat-bilan { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 

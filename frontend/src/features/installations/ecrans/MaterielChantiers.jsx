@@ -1,4 +1,5 @@
 import { createElement, useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal, flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { Anchor, ArrowDown, Cable, Check, FileText, Package, Printer, Search, Server, ShoppingCart, SolarPanel, Truck, Zap } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
@@ -141,6 +142,27 @@ function GesteChargement({ c, libelle }) {
     {ouvert && <DialogueChargement c={c} onFermer={() => setOuvert(false)} />}
   </>)
 }
+/* La feuille de papier : seule imprimée quand elle est là (65-materiel.css,
+   `@media print` masque tout le reste de la page), invisible à l'écran. Posée
+   sur `body`, hors du dialogue et de son voile. Aucun prix. */
+function Feuille({ sousTitre, blocs }) {
+  return createPortal(
+    <div className="chantiers-v2 mat-feuille" aria-hidden="true">
+      <h1>Liste de chargement</h1>
+      {sousTitre && <p>{sousTitre}</p>}
+      {blocs.map((b) => (
+        <section key={b.cle}>
+          <h2>{b.titre}</h2>
+          <p>{b.detail}</p>
+          <table>
+            <thead><tr><th>Article</th><th>Quantité</th></tr></thead>
+            <tbody>{b.lignes.map((l) => <tr key={l.cle}><td>{mesure(l).designation}{l.deja_sorti > 0 && ` (déjà sorti : ${l.deja_sorti})`}</td><td>{l.quantite}{unite(l)}</td></tr>)}</tbody>
+          </table>
+        </section>
+      ))}
+    </div>, document.body)
+}
+
 function DialogueChargement({ c, onFermer }) {
   const [lignes, setLignes] = useState(null)
   const [erreur, setErreur] = useState(null)
@@ -152,12 +174,13 @@ function DialogueChargement({ c, onFermer }) {
     return () => { vivant = false }
   }, [c.installation_id])
   const quand = c.date_pose ? `pose ${jour(c.date_pose, { weekday: 'long', day: 'numeric', month: 'long' })}` : 'date à fixer'
+  const detail = [c.reference, quand, c.equipe || 'équipe à choisir'].filter(Boolean).join(' · ')
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onFermer() }}>
       <DialogContent className="chantiers-v2 mat-dialogue mat-dialogue--chargement">
         <DialogHeader>
           <DialogTitle>Liste de chargement · {c.client}</DialogTitle>
-          <DialogDescription>{[c.reference, quand, c.equipe || 'équipe à choisir'].join(' · ')}</DialogDescription>
+          <DialogDescription>{detail}</DialogDescription>
         </DialogHeader>
         {erreur && <p role="alert">{erreur}</p>}
         {!erreur && !lignes && <p role="status">Lecture de la liste…</p>}
@@ -170,6 +193,7 @@ function DialogueChargement({ c, onFermer }) {
           <button type="button" className="mat-dialogue__bouton mat-dialogue__bouton--doux" onClick={onFermer}>Fermer</button>
           {lignes?.length > 0 && <button type="button" className="mat-dialogue__bouton" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Imprimer</button>}
         </div>
+        {lignes?.length > 0 && <Feuille blocs={[{ cle: c.installation_id, titre: c.client, detail, lignes: lignes.map((l) => ({ cle: l.produit_id ?? l.designation, designation: l.designation, quantite: l.requis, deja_sorti: l.deja_sorti })) }]} />}
       </DialogContent>
     </Dialog>
   )
@@ -358,6 +382,13 @@ function EnteteMateriel({ date, q, setQ, a, sansRecherche = false }) {
    choisir », comme dans la liste. `equipes` vide = personne ne sort demain. */
 const sortie = (e) => [e.type_libelle, Number.isInteger(e.jour_rang) && Number.isInteger(e.jour_total) ? `jour ${e.jour_rang} sur ${e.jour_total}` : null].filter(Boolean).join(', ')
 function SectionCharger({ a_charger, clients }) {
+  const [impression, setImpression] = useState(false)
+  // La feuille existe le temps de l'impression seulement : Ctrl+P sur l'écran reste l'écran.
+  const imprimer = () => {
+    flushSync(() => setImpression(true))
+    window.addEventListener('afterprint', () => setImpression(false), { once: true })
+    window.print()
+  }
   if (!a_charger) return null
   const equipes = a_charger.equipes ?? []
   const aImprimer = equipes.some((e) => e.lignes?.length > 0)
@@ -371,7 +402,9 @@ function SectionCharger({ a_charger, clients }) {
               ? <span>{e.lignes.map((l, i) => <span key={l.designation}>{i > 0 && ' · '}<b>{l.quantite}</b>{unite(l)} {de(l)}{minus(mesure(l).designation)}</span>)}</span>
               : <span className="mat-equipe__a-preparer">{[sortie(e), 'liste à préparer'].filter(Boolean).join(' · ')}</span>}</div></div>
       ))}
-      {aImprimer && <button type="button" className="mat-geste mat-geste--large" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Imprimer la liste de chargement</button>}
+      {aImprimer && <button type="button" className="mat-geste mat-geste--large" onClick={imprimer}><Printer size={17} aria-hidden="true" />Imprimer la liste de chargement</button>}
+      {impression && <Feuille sousTitre={`À charger pour le ${jour(a_charger.jour, { weekday: 'long', day: 'numeric', month: 'long' })}`}
+        blocs={equipes.filter((e) => e.lignes?.length > 0).map((e, i) => ({ cle: i, titre: e.chantier, detail: [e.equipe || 'équipe à choisir', sortie(e)].filter(Boolean).join(' · '), lignes: e.lignes.map((l) => ({ ...l, cle: l.designation })) }))} />}
     </section>
   )
 }

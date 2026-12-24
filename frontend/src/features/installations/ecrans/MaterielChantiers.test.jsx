@@ -522,6 +522,44 @@ describe('MaterielChantiers — ACHT1403, verdict 1 du lot 3', () => {
   })
 })
 
+describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
+  const ligneDe = (nom) => screen.getByRole('link', { name: nom }).closest('li')
+
+  it('G1 : « Imprimer » la liste d’un chantier sort une feuille propre, posée sur la page et seule imprimée', async () => {
+    const imprime = vi.spyOn(window, 'print').mockImplementation(() => {})
+    mocks.appro.mockResolvedValue(reponseContrat('installations', 'chantier_approvisionnement'))
+    await rendre()
+    const u = userEvent.setup()
+    await u.click(within(ligneDe(/Villa Bennani/)).getByRole('button', { name: 'Liste de chargement' }))
+    await u.click(await screen.findByRole('button', { name: 'Imprimer' }))
+    expect(imprime).toHaveBeenCalledTimes(1)
+    const feuille = document.querySelector('body > .mat-feuille')
+    expect(feuille.textContent).toMatch(/^Liste de chargementVilla Bennani/)
+    expect(feuille.textContent).toMatch(/pose mercredi 23 décembre · Équipe Hamza/)
+    const lignes = [...feuille.querySelectorAll('tbody tr')].map((l) => l.textContent)
+    expect(lignes.some((l) => /^Panneau Canadian Solar 710W.*10$/.test(l))).toBe(true)
+    expect(lignes.some((l) => /^Câble solaire 6 mm².*60 m$/.test(l))).toBe(true)
+    expect(feuille.textContent).not.toMatch(/DH|MAD|prix/i)
+    expect(regle('body:has(> .mat-feuille) > :not(.mat-feuille)', 'print').display).toMatch(/^none/)
+    expect(regle('.mat-feuille').display).toBe('none')
+    await u.click(screen.getAllByRole('button', { name: 'Fermer' })[0])
+    expect(document.querySelector('.mat-feuille')).toBeNull()
+    imprime.mockRestore()
+  })
+
+  it('G1 : « Imprimer la liste de chargement » du lendemain : même feuille, retirée après l’impression', async () => {
+    let feuille
+    const imprime = vi.spyOn(window, 'print').mockImplementation(() => { feuille = document.querySelector('body > .mat-feuille')?.textContent })
+    await rendre()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Imprimer la liste de chargement' }))
+    expect(feuille).toMatch(/À charger pour le samedi 19 décembre/)
+    expect(feuille).toMatch(/Usine Atlas Plast — Mohammedia/)
+    window.dispatchEvent(new Event('afterprint'))
+    await vi.waitFor(() => expect(document.querySelector('.mat-feuille')).toBeNull())
+    imprime.mockRestore()
+  })
+})
+
 describe('GesteCommander — « Commander les manques » hors de la vue Matériel', () => {
   it('ouvre le même dialogue « Préparer la commande », limité au chantier', async () => {
     mocks.get.mockResolvedValue(reponse())
