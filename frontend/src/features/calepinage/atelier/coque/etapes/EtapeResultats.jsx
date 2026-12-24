@@ -3,7 +3,7 @@ import { panneauxDuModule } from '../../cibleAuModule'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import useResource from '../../../../../hooks/useResource'
 import { ecartEstNul, formatDate, formatEcartPct, formatNumber } from '../../../../../lib/format'
-import { reviserEtOuvrir } from '../../../../ventes/reviserDevis'
+import { reviserDepuisAtelier } from '../../gardeSortie'
 import { AnnonceDuDevis, Suppose } from '../../../production/BandeauProvenanceProduction'
 import { periodeMeteo } from '../../../production/BandeauProvenanceProduction.helpers'
 import {
@@ -85,7 +85,7 @@ function useReviser(devis, { surLaConception = false } = {}) {
     setRefus('')
     let v2 = null
     try {
-      await reviserEtOuvrir({
+      await reviserDepuisAtelier({
         devis: { id: devis.devis, reference: devis.reference, statut: devis.statut },
         surLaConception,
         onRefus: setRefus,

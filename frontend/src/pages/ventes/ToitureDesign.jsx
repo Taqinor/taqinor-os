@@ -79,7 +79,6 @@ import BandeauConceptionRapide from '../../features/calepinage/atelier/BandeauCo
 import BandeauReleveToit from '../../features/calepinage/atelier/BandeauReleveToit' // P89-1
 import { useDirtyGuard, rechargerSansGarde } from '../../ui/useDirtyGuard'
 import { nomDeCetAppareil } from '../../features/calepinage/commun/appareil.js'
-import { reviserEtOuvrir } from '../../features/ventes/reviserDevis'
 import AnnonceVersion2 from '../../features/calepinage/AnnonceVersion2'
 import useVersion2AConfirmer, { donneesVersionAConfirmer } from '../../features/calepinage/useVersion2AConfirmer'
 // Passe-outre du directeur (vague 2, 03/12/2026) — la conception d'un devis figé
@@ -102,7 +101,7 @@ import {
   cibleActiveDuContexte, estAtelierPompage,
   abonnerIssuesDevis, motifDuCadreTailleAffiche, MOTIF_TAILLE_FACTURE_ABSENTE,
 } from '../../features/calepinage/atelier/contexteAtelier.js'
-import { useGardeSortie, phraseDeSortie } from '../../features/calepinage/atelier/gardeSortie'
+import { useGardeSortie, phraseDeSortie, reviserDepuisAtelier } from '../../features/calepinage/atelier/gardeSortie'
 import { ecrireSansPerdreLaReponse, useJetonEcriture, useRenvoiAuRetourDuReseau } from '../../features/calepinage/atelier/ecritureConception.js' // lot 69
 import BuilderDom from '../../features/calepinage/atelier/BuilderDom.jsx'
 import OutilsVue from '../../features/calepinage/atelier/OutilsVue.jsx'
@@ -1082,7 +1081,7 @@ function AtelierToiture({
     setGenStatus('Création de la révision…')
     let v2 = null
     try {
-      await reviserEtOuvrir({
+      await reviserDepuisAtelier({ // Lot 69 — la question de sortie vient avant la création
         devis: { id: idDevis, reference, statut: contexte?.calepinage?.devis_lie?.statut ?? contexte?.devis?.statut }, // P95-04
         onApres: (nouveau) => { v2 = nouveau; setConflit(null) },
         navigate: () => { if (v2?.id != null) navigate(`/ventes/devis/${v2.id}/design`) },

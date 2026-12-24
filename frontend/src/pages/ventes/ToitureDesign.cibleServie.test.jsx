@@ -21,9 +21,12 @@ import '../../test/toitureDesignHarnessCalepinage'
 import { navigateMock, confirmMock } from '../../test/toitureDesignHarnessNavigation'
 import { installerHooksCalepinage, initRoofToolPro8, rendreCalepinage, rendreDevis, reinitialiserBoot, brancherBoot, serializeLayout, snapshot, LAYOUT } from '../../test/toitureDesignHarness'
 import calepinageApi from '../../api/calepinageApi'
+import ventesApi from '../../api/ventesApi'
 import { toastInfo } from '../../lib/toast'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import ToitureDesign from './ToitureDesign'
+import BoutonDevis from '../../features/calepinage/BoutonDevis'
+import { ProductionDuDevis } from '../../features/calepinage/atelier/coque/etapes/EtapeResultats'
 import { ECRANS_ETAPE, ETAPES } from '../../features/calepinage/atelier/parcoursGuide'
 
 installerHooksCalepinage()
@@ -749,11 +752,12 @@ describe('Lot 69 — le renvoi au retour du réseau', () => {
 describe('Lot 69 — quitter l’atelier avec un travail non enregistré', () => {
   const ATELIER = `/calepinage/${CTX_CAL.calepinage.id}`
   const AutreGarde = () => { useNavigationGuard(false); return null }
-  const monter = async () => {
+  const monter = async (voisin = null) => {
     const routeur = createMemoryRouter([
+      { path: '/ventes/devis/:id/design', element: <p>la version 2</p> },
       { path: '/liste', element: <p>la liste</p> },
       { path: '/calepinage', element: <p>les calepinages</p> },
-      { path: '/calepinage/:id', element: <><ToitureDesign mode="calepinage" /><AutreGarde /></> },
+      { path: '/calepinage/:id', element: <><ToitureDesign mode="calepinage" /><AutreGarde />{voisin}</> },
     ], { initialEntries: ['/liste', ATELIER], initialIndex: 1 })
     navigateMock.mockImplementation((...a) => routeur.navigate(...a))
     render(<RouterProvider router={routeur} />)
@@ -883,4 +887,51 @@ describe('Lot 69 — quitter l’atelier avec un travail non enregistré', () =>
       refus.mockRestore()
     }
   }, 30_000)
+  // Les trois « Réviser » de l'atelier : chacun crée la version 2 PUIS navigue vers elle.
+  const DETAIL_CAL = exempleContrat('calepinage', 'calepinage_detail')
+  const PRODUCTION = { devis: 41, reference: 'DEV-41', statut: 'envoye', production_annuelle_kwh: 12600 }
+  const LIE_FRANCHI = { ...CTX_RO.calepinage.devis_lie, conception_franchissable: true }
+  describe.each([
+    ['le bandeau du devis figé', 'acal-reviser-lecture-seule', null, { ...CTX_RO, calepinage: { ...CTX_RO.calepinage, devis_lie: LIE_FRANCHI } }],
+    ['l’étape Résultats', 'cal-reviser-devis-ecart', <ProductionDuDevis key="r" bloc={PRODUCTION} p50={13000} />, null],
+    ['l’étape Documents', 'cal-devis-reviser-lecture-seule',
+      <BoutonDevis key="d" calepinageId={DETAIL_CAL.id} detail={DETAIL_CAL} lectureSeule revisionPossible />, null],
+  ])('« Réviser » depuis %s', (_ou, bouton, voisin, ctx) => {
+    const ouvrir = async () => {
+      serveurDuDocument()
+      if (ctx) calepinageApi.calepinages.designContext.mockImplementation(async () => ({ data: ctx }))
+      vi.spyOn(window, 'confirm').mockReturnValue(true) // « Réviser le devis accepté ? »
+      ventesApi.reviserDevis.mockReset()
+      ventesApi.reviserDevis.mockResolvedValue({ data: { id: 913, reference: 'DEV-V2', version: 2 } })
+      const routeur = await monter(voisin)
+      await screen.findByTestId(bouton, {}, { timeout: 15_000 })
+      await new Promise((ok) => setTimeout(ok, 1600)) // la scène de référence est relevée
+      modifierLaPose(9)
+      return routeur
+    }
+    afterEach(() => { vi.mocked(window.confirm).mockRestore?.() })
+
+    it('« Rester » : la question vient AVANT la création, aucune version n’est créée', async () => {
+      const routeur = await ouvrir()
+      confirmMock.mockResolvedValue(false)
+      await userEvent.click(screen.getByTestId(bouton))
+      await act(() => new Promise((ok) => setTimeout(ok, 200)))
+      expect(confirmMock).toHaveBeenCalledTimes(1)
+      expect(ventesApi.reviserDevis).not.toHaveBeenCalled()
+      expect(routeur.state.location.pathname).toBe(ATELIER)
+      expect(screen.getByTestId(bouton)).toBeEnabled()
+    }, 40_000)
+
+    it('« Quitter » : UNE question, une version créée, et elle s’ouvre', async () => {
+      const routeur = await ouvrir()
+      let creees = null
+      confirmMock.mockImplementation(async () => { creees ??= ventesApi.reviserDevis.mock.calls.length; return true })
+      await userEvent.click(screen.getByTestId(bouton))
+      expect(await screen.findByText('la version 2')).toBeInTheDocument()
+      expect(routeur.state.location.pathname).toBe('/ventes/devis/913/design')
+      expect(creees).toBe(0)
+      expect(confirmMock).toHaveBeenCalledTimes(1)
+      expect(ventesApi.reviserDevis).toHaveBeenCalledTimes(1)
+    }, 40_000)
+  })
 })
