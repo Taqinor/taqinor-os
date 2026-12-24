@@ -98,6 +98,15 @@ def _lecture(valeur, user, profondeur=0):
     return valeur
 
 
+def lecture(donnees, user=None):
+    """PUBLIC — une réponse (objet, liste, imbriqués) telle que ``user``
+    (défaut : le lecteur de la requête en cours) la lit : toute chaîne passe
+    par ``sans_montant``. Pour une réponse bâtie hors d'une vue qui porte
+    ``LectureSansMontantMixin`` (résultats de recherche, charge d'un PDF
+    interne). Modifie et rend ``donnees``."""
+    return _lecture(donnees, lecteur(user)) if masque(user) else donnees
+
+
 class SansMontantMixin:
     """Sérialiseur DRF — LE point de passage : en lecture, toute chaîne de la
     réponse (imbriquée comprise) est servie sans montant écrit au lecteur de
