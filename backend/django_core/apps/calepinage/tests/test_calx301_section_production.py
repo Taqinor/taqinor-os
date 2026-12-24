@@ -359,9 +359,14 @@ class Co2EviteTest(unittest.TestCase):
                       '(factor 0.63 kg/kWh, source Essai &lt;ONEE&gt;, date '
                       '15/01/2026)</td></tr>', html)
 
-    def test_sans_date_la_date_est_omise(self):
+    def test_sans_date_aucune_ligne(self):
+        # D-ACAL-374 — un facteur non daté n'est pas traçable : rien.
         html = self._html(self._resultat(), dict(self.FACTEUR, date=None))
-        self.assertIn('source Essai &lt;ONEE&gt;)</td></tr>', html)
+        self.assertNotIn('CO₂', html)
+
+    def test_sans_source_aucune_ligne(self):
+        html = self._html(self._resultat(), dict(self.FACTEUR, source='  '))
+        self.assertNotIn('CO₂', html)
 
     def test_sans_facteur_aucune_ligne_et_rendu_inchange(self):
         resultat = self._resultat()

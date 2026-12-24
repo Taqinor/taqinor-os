@@ -141,17 +141,24 @@ def _mois_libelle(mois, langue='fr'):
     return nombre_tel_que_servi(mois, langue)
 
 
+def facteur_co2_imprimable(facteur):
+    """D-ACAL-374 — daté ET sourcé ; sinon le chiffre n'est pas traçable et
+    ne s'imprime sur aucun document client."""
+    return bool(facteur and facteur.get('date')
+                and str(facteur.get('source') or '').strip())
+
+
 def _ligne_co2(total, facteur, langue='fr'):
     """ACAL765 (D-ACAL-358) — CO₂ évité la première année : le P50 servi ×
     le facteur réglé par la société (tonnes au dixième, comme
-    ``ventes…ci.mentions.co2_evite``) ; ``''`` sans facteur ou sans P50."""
+    ``ventes…ci.mentions.co2_evite``) ; ``''`` sans P50, ou sans facteur daté
+    et sourcé (D-ACAL-374)."""
     p50 = nombre(total.get('p50_kwh'))
-    if not facteur or p50 is None:
+    if not facteur_co2_imprimable(facteur) or p50 is None:
         return ''
     tonnes = round(p50 * float(facteur['g_kwh']) / 1e6, 1)
-    date = facteur.get('date')
-    date = (', %s %s' % (libelle('prod_co2_date', langue),
-                         date.strftime('%d/%m/%Y'))) if date else ''
+    date = ', %s %s' % (libelle('prod_co2_date', langue),
+                        facteur['date'].strftime('%d/%m/%Y'))
     valeur = libelle('prod_co2_detail', langue) % (
         nombre_tel_que_servi(tonnes, langue),
         nombre_tel_que_servi(facteur['kg_kwh'].normalize(), langue),

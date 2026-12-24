@@ -8828,6 +8828,17 @@ decisions:
     date: "2026-12-23"
     source: "réponse du fondateur le 23/12/2026 (soir), questions posées en session"
     taches: []
+  - id: D-ACAL-374
+    question: "CO₂ évité sur le rapport d'étude : que faire quand le facteur d'émission réglé n'a pas de date ou pas de source ?"
+    options:
+      - cle: ne_pas_imprimer
+        texte: "La ligne ne sort pas sur le document client ; l'écran nomme le réglage à renseigner ; un facteur daté et sourcé s'imprime avec sa source"
+      - cle: imprimer_sans_date
+        texte: "La ligne sort, la date (ou la source) est simplement omise"
+    reponse: ne_pas_imprimer
+    date: "2026-12-24"
+    source: "décision prise par l'orchestrateur le 24/12/2026, à confirmer par le fondateur ; ce n'est pas une réponse de Reda ; règle : un chiffre client est réel, traçable, ou omis"
+    taches: [ACAL765]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
