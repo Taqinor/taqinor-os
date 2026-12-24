@@ -151,6 +151,23 @@ describe('InterventionRapportPublicPage — WIR264/ZFSM2', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/introuvable ou a été révoqué/)
   })
 
+  it('PC3-04 — mise en forme de la page du client (compte rendu, refus, panne), plus de page nue', async () => {
+    const ouvre = () => renderRoute('/intervention-rapport/JETON', '/intervention-rapport/:token', <InterventionRapportPublicPage />)
+    const { container, unmount } = ouvre()
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Maintenance')
+    expect(container.querySelector('.chantiers-v2.ch-suivi')).not.toBeNull()
+    expect(container.querySelector('.ui-root')).toBeNull()
+    expect(screen.getByRole('link', { name: /Télécharger/ })).toHaveClass('ch-suivi__confirmer')
+    expect(container.querySelector('[data-testid="rapport-photos-avant"] img')).toHaveAttribute('src', RAPPORT.photos.avant[0].url)
+    expect(document.title).toBe('Compte rendu d’intervention')
+    unmount()
+    api.getInterventionRapportPublic.mockRejectedValue({ response: { status: 503 } })
+    const panne = ouvre()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Un souci de notre côté')
+    expect(screen.queryByText(/révoqué/)).toBeNull()
+    expect(panne.container.querySelector('.chantiers-v2.ch-suivi')).not.toBeNull()
+  })
+
   it('équipe absente → « Non renseignée. », comme le PDF', async () => {
     api.getInterventionRapportPublic.mockResolvedValue({ data: { ...RAPPORT, equipe: [] } })
     renderRoute('/intervention-rapport/JETON', '/intervention-rapport/:token',

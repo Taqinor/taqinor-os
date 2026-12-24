@@ -338,6 +338,13 @@
   .chantiers-v2 .ch-suivi__document:hover .ch-suivi__ouvrir { text-decoration: underline; text-underline-offset: 3px; }
   .chantiers-v2 .ch-suivi__appel:hover { background: var(--ch-surface-2); }
 }
+/* Relecture 3, PC3-04 — page publique du compte rendu : lignes « nom … valeur », lien-bouton */
+.chantiers-v2 .ch-suivi__lignes { margin: 4px 0 0; padding: 0; list-style: none; }
+.chantiers-v2 .ch-suivi__lignes > li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 14px; line-height: 19px; }
+.chantiers-v2 .ch-suivi__lignes > li + li { border-top: 1px solid var(--ch-filet); }
+.chantiers-v2 .ch-suivi__lignes > li > span { min-width: 0; overflow-wrap: anywhere; }
+.chantiers-v2 .ch-suivi__lignes b { flex: none; font-weight: 600; }
+.chantiers-v2 a.ch-suivi__confirmer { flex: none; text-decoration: none; }
 /* Relecture 2, T2-5 — téléphones étroits : le bouton et le pied restent sur leurs lignes */
 @media (max-width: 379px) {
   .chantiers-v2 .ch-suivi__confirmer { gap: 6px; padding: 0 6px; }
