@@ -14,6 +14,7 @@ import {
   Badge, Button, Card, Input, Spinner,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '../../ui'
+import ZoneEcriture from './commun/ZoneEcriture'
 
 /* ============================================================================
    CAL42 — COMPARER LES VARIANTES d'un calepinage (CAL105 fondue ici).
@@ -272,9 +273,11 @@ function RetourVariante({ offre, dernier, lignes, onRevenir, enCours, refus }) {
               : `Revenir remet la pose d’avant « ${quittee} » : aucune variante ne sera retenue, et « ${quittee} » reste dans la liste.`}
           </p>
           {offre.avertissements.map((phrase) => <p key={phrase} className="text-muted-foreground">{phrase}</p>)}
+          <ZoneEcriture>
           <Button size="sm" variant="outline" disabled={enCours} onClick={() => onRevenir(offre)}>
             Revenir à la pose précédente
           </Button>
+          </ZoneEcriture>
         </>
       ) : null}
       {refus ? (
@@ -642,12 +645,14 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-semibold">Comparer les variantes</h1>
+        <ZoneEcriture>
         <Button size="sm" variant="outline" onClick={ouvrirCreation}
           data-testid="cal-variante-nouvelle">
           {nombreVariantes
             ? 'Nouvelle variante depuis la conception courante'
             : 'Créer une variante depuis la conception courante'}
         </Button>
+        </ZoneEcriture>
       </div>
 
       {/* ACAL109 (D-ACAL-2) — ce que « Retenir » change, et ce que le devis chiffre. */}
@@ -671,6 +676,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
       />
 
       {formulaire ? (
+        <ZoneEcriture>
         <Card className="space-y-2 p-3" data-testid="cal-variante-formulaire">
           <div className="text-sm font-medium">
             {{
@@ -702,6 +708,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
             </Button>
           </div>
         </Card>
+        </ZoneEcriture>
       ) : null}
 
       {erreurAction ? (
@@ -788,6 +795,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
                 </td>
               ) : (
                 <td key={cle(ligne)} className="space-y-1 p-3">
+                  <ZoneEcriture>
                   {ligne.est_retenue ? (
                     <span
                       className="inline-flex items-center gap-1 text-sm text-muted-foreground"
@@ -876,6 +884,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
                       </Button>
                     )}
                   </div>
+                  </ZoneEcriture>
                 </td>
               )))}
             </tr>

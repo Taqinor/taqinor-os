@@ -15,6 +15,7 @@ import Pourquoi from '../commun/Pourquoi'
 import {
   CHAMPS, PLAGES_MAXIMUM, champExpertEnErreur, libelleDuRefus, TONS_STATUT, corpsDeSaisie, erreursParChamp, libelleStatut, limitesDistributeurSaisies, saisieVide,
 } from './Raccordement.helpers'
+import ZoneEcriture from '../commun/ZoneEcriture'
 
 /* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
 const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
@@ -57,6 +58,7 @@ function PropositionLead({ proposition, peutReprendre, onReprendre, lectureSeule
       {peutReprendre
         ? (
           <div>
+            <ZoneEcriture>
             <Button
               type="button"
               onClick={onReprendre}
@@ -66,6 +68,7 @@ function PropositionLead({ proposition, peutReprendre, onReprendre, lectureSeule
             >
               Reprendre les valeurs du lead
             </Button>
+            </ZoneEcriture>
             <span className="ml-2 text-xs text-muted-foreground">Rien n’est enregistré avant « Enregistrer ».</span>
           </div>
         )
@@ -391,6 +394,7 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
             + 'Production signale un résultat périmé.'}
         </p>
 
+        <ZoneEcriture>
         <form className="flex flex-col gap-3" onSubmit={enregistrer} data-testid="calx244-formulaire">
           <fieldset disabled={lectureSeule} className="grid gap-3 sm:grid-cols-2">
             {CHAMPS.filter((champ) => !champ.expert).map((champ) => (
@@ -422,6 +426,7 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
             </Button>
           </div>
         </form>
+        </ZoneEcriture>
 
         <section className="flex flex-wrap gap-4 text-sm" data-testid="calx244-calcul">
           <span>
