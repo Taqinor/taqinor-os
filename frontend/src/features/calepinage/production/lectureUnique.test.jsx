@@ -1148,3 +1148,20 @@ describe('UN-CHIFFRE-RESULTATS — les blocs de l’Expert disent « pose enregi
     expect(document.querySelectorAll(MENTION)).toHaveLength(0)
   })
 })
+
+/* UN-CHIFFRE-RESULTATS (rejeu 5, R5-8) — « Productible » calculé sur les seuls panneaux raccordés le dit. */
+describe('UN-CHIFFRE-RESULTATS — la tuile « Productible » dit sa base quand raccordé ≠ posé', () => {
+  const tuile = (total, resultat) => render(<MemoryRouter><ResultatHeros total={total} simule resultat={resultat} /></MemoryRouter>)
+
+  it('raccordé ≠ posé : la légende le dit', () => {
+    const d = avecNonRaccordes()
+    tuile(d.production.total, d)
+    expect(screen.getByText('Sur les seuls panneaux raccordés')).toBeInTheDocument()
+  })
+
+  it('tout raccordé : rien de plus', () => {
+    const d = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    tuile(d.production.total, d)
+    expect(screen.queryByText(/panneaux raccordés/i)).toBeNull()
+  })
+})

@@ -40,6 +40,9 @@ export default function ResultatHeros({ total, simule, motif, avertissements, pl
   // La puissance INSTALLÉE est celle de la pose (`pose.kwc`, comme partout ailleurs) : `total.kwc` ne compte que les
   // panneaux raccordés. Le « ? » du registre lit `pose.kwc` sur le résultat entier, comme la tuile.
   const kwcPose = resultat?.pose?.kwc
+  // UN-CHIFFRE-RESULTATS (rejeu 5, R5-8) — le productible servi porte sur `total.kwc` (les seuls panneaux raccordés) :
+  // à côté d'une « Puissance installée » différente, la tuile dit sa base.
+  const base = [total?.kwc, kwcPose].map((x) => (typeof x === 'number' ? formatNumber(x, { decimals: 2 }) : null))
   return (
     <div className="flex flex-col gap-3" data-testid="cal236-total">
       <MentionPoseEnregistree />
@@ -55,7 +58,9 @@ export default function ResultatHeros({ total, simule, motif, avertissements, pl
           value={nonCalculee(kwcPose, (x) => `${formatNumber(x, { decimals: 2 })} kWc`)} />
         <Stat label={<>Productible<Pourquoi cle="production.productible" valeurs={servi} /></>}
           // UN-CHIFFRE-PANNEAUX — sans décimale, comme Résultats (maquette v2).
-          value={nonCalculee(total?.specific_yield_kwh_kwc, (x) => `${formatNumber(x, { decimals: 0 })} kWh/kWc`)} />
+          value={nonCalculee(total?.specific_yield_kwh_kwc, (x) => `${formatNumber(x, { decimals: 0 })} kWh/kWc`)}
+          hint={typeof total?.specific_yield_kwh_kwc === 'number' && base[0] && base[1] && base[0] !== base[1]
+            ? 'Sur les seuls panneaux raccordés' : undefined} />
         <Stat label={<>Pertes totales<Pourquoi cle="production.pertes_totales" valeurs={servi} /></>}
           value={nonCalculee(total?.total_loss_pct,
           (x) => formatPercent(x, { decimals: 1 }))}
