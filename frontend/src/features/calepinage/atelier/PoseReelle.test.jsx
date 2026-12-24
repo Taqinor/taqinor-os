@@ -289,3 +289,40 @@ describe('PoseReelle (CALX367) — créer une version depuis les écarts', () =>
     expect(screen.getByTestId('cal-pose-bandeau')).toHaveTextContent('Version refusée')
   })
 })
+
+describe('PoseReelle — écriture restée sans réponse', () => {
+  const EXPIRE = { code: 'ECONNABORTED' }
+  const saisir = async () => {
+    rendre()
+    const grille = await screen.findByTestId('cal-pose-grille')
+    fireEvent.change(within(grille).getByTestId('cal-pose-position-z2'), { target: { value: 'Décalé de 10 cm' } })
+    fireEvent.click(within(grille).getByTestId('cal-pose-enregistrer-z2'))
+  }
+
+  it('la relecture porte la saisie du pan : dit enregistrée', async () => {
+    const avant = reponseContrat('calepinage', NOM, 'exemple_vide')
+    let corps = null
+    calepinageApi.calepinages.poseReelle.mockImplementation(async () => (corps ? {
+      data: {
+        ...avant.data,
+        lignes: avant.data.lignes.map((l) => (String(l.zone_id ?? l.pan) === corps.pan
+          ? { ...l, ecarts_position: corps.ecarts_position } : l)),
+      },
+    } : avant))
+    calepinageApi.calepinages.enregistrerPoseReelle
+      .mockImplementation(async (id, envoye) => { corps = envoye; throw EXPIRE })
+    await saisir()
+    expect(await screen.findByTestId('cal-pose-message')).toHaveTextContent('enregistrée')
+    expect(screen.queryByText(/refusée par le serveur/)).toBeNull()
+  })
+
+  it('la relecture montre l’ancien état : l’échec est dit en clair, jamais un refus', async () => {
+    servir('exemple_vide')
+    calepinageApi.calepinages.enregistrerPoseReelle.mockRejectedValue(EXPIRE)
+    await saisir()
+    expect(await screen.findByTestId('cal-pose-erreur-detail', {}, { timeout: 4500 }))
+      .toHaveTextContent('n’est pas confirmé')
+    expect(screen.queryByText(/refusée/)).toBeNull()
+    expect(screen.queryByTestId('cal-pose-message')).toBeNull()
+  })
+})

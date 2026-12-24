@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
+import { ecrireOuRetrouver, estDelaiDepasse, MESSAGE_ENREGISTREMENT_EXPIRE } from '../delaiReseau'
 import { useConfirmDialog } from '../../../ui/confirm'
 // Lot 22 (reprise 74ec38028) — un `type="number"` laissait un Chrome en anglais avaler la virgule (« 1,5 » lu 15).
 import ChampDecimal from '../../../pages/ventes/generator/ChampDecimal'
@@ -59,6 +60,17 @@ const VIDE = { modules: '', position: '', date: '', dateModifiee: false, brouill
    Le libellé n'est qu'un affichage. */
 const cleDe = (ligne) => String(ligne?.zone_id ?? ligne?.pan ?? '')
 const libelleDe = (ligne) => ligne?.libelle || ligne?.pan || cleDe(ligne)
+
+/* Écriture restée sans réponse : la ligne relue du pan porte-t-elle la saisie envoyée ? */
+function saisieEcrite(data, corps) {
+  const ligne = (data.lignes || []).find((l) => cleDe(l) === corps.pan)
+  if (!ligne) return false
+  const lue = saisieDe(ligne)
+  const [envoye, ecrit] = [String(corps.modules_poses ?? '').trim(), lue.modules.trim()]
+  return (envoye === '' ? ecrit === '' : ecrit !== '' && Number(ecrit) === Number(envoye))
+    && lue.position.trim() === String(corps.ecarts_position ?? '').trim()
+    && (corps.releve_le === undefined || lue.date === corps.releve_le)
+}
 
 function saisiesDe(lignes) {
   const saisies = {}
@@ -150,12 +162,21 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
     // La date n'est envoyee que si modifiee : une correction du texte conserve
     // la date et l'auteur du releve (ACAL245).
     if (saisie.dateModifiee) corps.releve_le = saisie.date
-    Promise.resolve(calepinageApi.calepinages.enregistrerPoseReelle(calepinageId, corps))
+    ecrireOuRetrouver(
+      async () => calepinageApi.calepinages.enregistrerPoseReelle(calepinageId, corps),
+      async () => calepinageApi.calepinages.poseReelle(calepinageId),
+      (data) => saisieEcrite(data, corps),
+    )
       .then((res) => {
         appliquer(res, pan)
         setMessage(`Pose du pan ${libelle} enregistrée.`)
       })
-      .catch((err) => setRefus({ pan, libelle, champs: corpsRefus(err, 'La saisie a été refusée par le serveur.') }))
+      .catch((err) => setRefus({
+        pan, libelle,
+        expire: estDelaiDepasse(err),
+        champs: estDelaiDepasse(err) ? { detail: MESSAGE_ENREGISTREMENT_EXPIRE }
+          : corpsRefus(err, 'La saisie a été refusée par le serveur.'),
+      }))
       .finally(() => setEnCours(null))
   }
 
@@ -220,7 +241,7 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
           className="mt-3 rounded border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-red-200"
         >
           {refus.pan
-            ? `Saisie refusée — pan ${refus.libelle || refus.pan}${nomsRefus.length ? ` : ${nomsRefus.join(', ')}` : ''}`
+            ? `${refus.expire ? 'Enregistrement non confirmé' : 'Saisie refusée'} — pan ${refus.libelle || refus.pan}${nomsRefus.length ? ` : ${nomsRefus.join(', ')}` : ''}`
             : 'Version refusée'}
         </p>
       )}
