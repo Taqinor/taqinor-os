@@ -12,7 +12,7 @@ from collections import deque
 
 import check_api_contract as contract
 
-#: Natures JSON d'une valeur.
+# Natures comparables entre un dictionnaire Python et un litteral JS.
 OBJET, LISTE, NOMBRE, TEXTE, BOOLEEN, INCONNU = (
     "objet", "liste", "nombre", "texte", "booleen", "inconnu")
 

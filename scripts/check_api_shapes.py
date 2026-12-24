@@ -111,8 +111,6 @@ TYPE_DE_CLE = "par_symbole"  # AMET100 — cle de contenu `fichier::symbole` (ja
 BASELINE_PATH = ROOT / "scripts" / "api_shapes_allow.txt"
 CONTRACT_PATH = ROOT / "docs" / "api-contracts.md"
 
-# Natures comparables entre un dictionnaire Python et un litteral JS.
-
 MAX_DEPTH = 4
 
 # PACT175 (a) — verbe HTTP -> methode DRF servie par un ViewSet de routeur.
