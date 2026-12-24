@@ -974,6 +974,17 @@ describe('Lot 21 — le sens de pose choisi suit son pan', () => {
     expect(ctx.pitchedLocks.layout).toBe('landscape');
   });
 
+  it('P102-02 — toit en pente : la marge choisie suit son pan, jamais celle du pan précédent', () => {
+    const ctx = sens([zone('A'), zone('B')]);
+    ctx.roofType = 'pitched';
+    ctx.pitchedLocks.margin = 'keep';
+    memoriserSensDuPan(ctx.activeArea(), ctx); // `zones.ts::snapshotActiveAreaGeometry`
+    ouvrir(ctx, 'B');
+    expect(ctx.pitchedLocks.margin).toBeUndefined();
+    ouvrir(ctx, 'A');
+    expect(ctx.pitchedLocks.margin).toBe('keep');
+  });
+
   it('O3 — un pan NEUF (« + Ajouter une zone ») n’hérite pas du sens du pan précédent : rien n’est enregistré tant qu’on n’a pas cliqué', () => {
     for (const [roofType, choisi] of [['pitched', 'landscape'], ['flat', 'portrait']] as const) {
       const ctx = sens([zone('A', { roofType }), zone('B', { roofType })]);

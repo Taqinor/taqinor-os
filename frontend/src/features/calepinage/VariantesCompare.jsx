@@ -66,8 +66,38 @@ const apresRetenirSansSimulation = (nom, simulationPerimee) => `« ${nom} » est
     ? ' : la production affichée n’est qu’une estimation de l’atelier, et la simulation de la conception précédente ne s’applique plus. Simulation à refaire à l’étape Les résultats.'
     : '.')
 
-/** Une grandeur non mesurée s'écrit « — », jamais `0`. */
-const ou = (valeur, rendu) => (valeur === null || valeur === undefined ? '—' : rendu(valeur))
+/** Une grandeur non mesurée vaut `null` ici — jamais `0` ; `Absent` l'écrit « — » AVEC sa raison (R104-5). */
+const ou = (valeur, rendu) => (valeur === null || valeur === undefined ? null : rendu(valeur))
+
+/* R104-5 — un « — » ne reste jamais muet : sa raison est au survol, dans la cellule (lecteur d'écran, ou texte visible
+   avec `enClair`) et dans la légende du tableau. Les raisons sont DÉRIVÉES de ce que le serveur sert, jamais devinées. */
+const NON_SERVI = 'non servi par le calcul'
+function Absent({ raison, enClair = false }) {
+  return (
+    <span title={raison}>
+      —<span className={enClair ? 'text-xs text-muted-foreground' : 'sr-only'}>{` (${raison})`}</span>
+    </span>
+  )
+}
+const ouAbsent = (valeur, raison, enClair = false) => valeur ?? <Absent raison={raison} enClair={enClair} />
+
+/* Les cas où le serveur sert un écart `null` (`selectors.py::_ecart`) : une seule colonne, valeur absente d'ici ou de la
+   référence (la retenue, sinon la conception courante). */
+function raisonEcart(ligne, lignes, lire) {
+  if (lignes.length < 2) return 'écart : il faut deux colonnes'
+  if (lire(ligne) == null) return 'écart : valeur absente de cette colonne'
+  const reference = lignes.find((l) => l.est_retenue) ?? lignes.find((l) => l.courante)
+  if (reference && lire(reference) == null) return `écart : valeur absente de « ${reference.nom} »`
+  return `écart : ${NON_SERVI}`
+}
+function raisonEcartP50(ligne, lignes) {
+  const reference = lignes.find((l) => l.est_retenue) ?? lignes.find((l) => l.courante)
+  if (lignes.length > 1 && reference && !reference.simulee) {
+    return perimee(reference) ? `écart : simulation à relancer pour « ${reference.nom} »`
+      : `écart : « ${reference.nom} » pas encore simulée`
+  }
+  return raisonEcart(ligne, lignes, (l) => l.production?.p50_kwh)
+}
 
 /* VX75 — le formatage des nombres vit dans `lib/format.js`, JAMAIS un
    `.toLocaleString` natif ici : une locale recopiée dans un écran est une
@@ -85,26 +115,26 @@ const ecart = (v, decimales = 0) => ou(v, (x) => {
 const pourcentage = (v) => ou(v, (x) => `${(Number(x) * 100).toFixed(1).replace('.', ',')} %`)
 
 function orientationTexte(o) {
-  if (!o) return '—'
+  if (!o) return null
   const morceaux = [
     o.orientation_module,
     o.axe_rangee ? `rangées ${String(o.axe_rangee).replace('_', '-').toLowerCase()}` : null,
     o.azimut_deg != null ? `azimut ${nombre(o.azimut_deg)}°` : null,
     o.inclinaison_deg != null ? `inclinaison ${nombre(o.inclinaison_deg)}°` : null,
   ].filter(Boolean)
-  return morceaux.length ? morceaux.join(' · ') : '—'
+  return morceaux.length ? morceaux.join(' · ') : null
 }
 
 function margesTexte(ligne) {
   const m = ligne?.marges
-  if (!m) return '—'
+  if (!m) return null
   const morceaux = [
     m.troncon_min_cm != null ? `tronçon ${nombre(m.troncon_min_cm, 1)} cm` : null,
     m.bande_min_cm != null ? `bande ${nombre(m.bande_min_cm, 1)} cm` : null,
     m.rangee_critique || null,
     m.obstacle_critique || null,
   ].filter(Boolean)
-  return morceaux.length ? morceaux.join(' · ') : '—'
+  return morceaux.length ? morceaux.join(' · ') : null
 }
 
 /* Le seul indicateur d'ombrage que le contrat publie : le poste `shading` des
@@ -125,42 +155,165 @@ const cle = (ligne) => (ligne.courante ? 'courante' : String(ligne.id))
 const perimee = (ligne) => ligne.simulation_perimee === true
 const sansProduction = (ligne) => (perimee(ligne) ? 'à relancer' : 'non simulée')
 
+/** Le module servi (ACAL595) ; une partie manquante est nommée, jamais un « — » au milieu du texte. */
+function moduleTexte(m) {
+  if (!m) return null
+  if (m.mixte) return 'mixte'
+  if (!m.libelle && m.pmax_wc == null) return null
+  return `${m.libelle || 'modèle non renseigné'} · ${m.pmax_wc == null ? 'puissance non renseignée' : `${nombre(m.pmax_wc)} Wc`}`
+}
+
+/* `rendu` rend `null` quand la grandeur manque ; `raison(ligne, lignes)` dit alors pourquoi. */
 const LIGNES_TABLEAU = [
-  { id: 'role', libelle: 'Rôle', rendu: (l) => l.role || '—' },
-  { id: 'statut', libelle: 'Statut', rendu: (l) => l.statut || '—' },
+  { id: 'role', libelle: 'Rôle', rendu: (l) => l.role || null, raison: () => `rôle ${NON_SERVI}` },
+  { id: 'statut', libelle: 'Statut', rendu: (l) => l.statut || null, raison: () => `statut ${NON_SERVI}` },
   // ACAL600 — le module servi (ACAL595) ; « à re-poser » vit dans le NOM (ACAL594).
-  { id: 'module', libelle: 'Module', rendu: (l) => {
-    const m = l.module
-    const texte = !m ? '—' : m.mixte ? 'mixte' : `${m.libelle || '—'} · ${nombre(m.pmax_wc)} Wc`
-    return String(l.nom || '').endsWith('— à re-poser')
-      ? <>{texte}<span className="block text-xs text-muted-foreground">À re-poser dans l’atelier : les cotes du module diffèrent</span></>
-      : texte
-  } },
+  {
+    id: 'module',
+    libelle: 'Module',
+    rendu: (l) => moduleTexte(l.module),
+    raison: () => 'module non renseigné sur cette pose',
+    note: (l) => (String(l.nom || '').endsWith('— à re-poser')
+      ? <span className="block text-xs text-muted-foreground">À re-poser dans l’atelier : les cotes du module diffèrent</span>
+      : null),
+  },
   {
     id: 'modules',
     libelle: 'Modules',
     aide: <Pourquoi cle="comparatif.modules" />, // ACAL878
-    rendu: (l) => (l.total_optimal != null && l.total_optimal !== l.total_modules
+    rendu: (l) => (l.total_modules != null && l.total_optimal != null && l.total_optimal !== l.total_modules
       ? `${nombre(l.total_modules)} (optimal : ${nombre(l.total_optimal)})`
       : nombre(l.total_modules)),
+    raison: () => 'nombre de modules non renseigné sur cette pose',
   },
-  { id: 'kwc', libelle: 'Puissance (kWc)', aide: <Pourquoi cle="comparatif.kwc" />, rendu: (l) => nombre(l.kwc, 2) },
-  { id: 'orientation', libelle: 'Orientation', rendu: (l) => orientationTexte(l.orientation) },
-  { id: 'marges', libelle: 'Marges', rendu: margesTexte },
-  { id: 'methode', libelle: 'Méthode', rendu: (l) => l.methode || '—' },
+  {
+    id: 'kwc',
+    libelle: 'Puissance (kWc)',
+    aide: <Pourquoi cle="comparatif.kwc" />,
+    rendu: (l) => nombre(l.kwc, 2),
+    raison: () => 'puissance non renseignée sur cette pose',
+  },
+  {
+    id: 'orientation',
+    libelle: 'Orientation',
+    rendu: (l) => orientationTexte(l.orientation),
+    raison: () => 'orientation non renseignée sur cette pose',
+  },
+  { id: 'marges', libelle: 'Marges', rendu: margesTexte, raison: () => 'aucune marge mesurée sur cette pose' },
+  { id: 'methode', libelle: 'Méthode', rendu: (l) => l.methode || null, raison: () => `méthode ${NON_SERVI}` },
   {
     id: 'ecart_modules',
     libelle: 'Écart modules / retenue',
     aide: <Pourquoi cle="comparatif.ecart" />,
     rendu: (l) => ecart(l.ecart_modules),
+    raison: (l, lignes) => raisonEcart(l, lignes, (x) => x.total_modules),
   },
   {
     id: 'ecart_kwc',
     libelle: 'Écart kWc / retenue',
     aide: <Pourquoi cle="comparatif.ecart" />,
     rendu: (l) => ecart(l.ecart_kwc, 2),
+    raison: (l, lignes) => raisonEcart(l, lignes, (x) => x.kwc),
   },
 ]
+const RANGEE = Object.fromEntries(LIGNES_TABLEAU.map((rangee) => [rangee.id, rangee]))
+const p50Texte = (l) => (l.simulee ? nombre(l.production?.p50_kwh) : sansProduction(l))
+const prTexte = (l) => (l.simulee ? pourcentage(l.production?.performance_ratio) : sansProduction(l))
+
+/* La légende du tableau : les raisons RENCONTRÉES, une fois chacune, par les mêmes fonctions que les cellules. */
+function LegendeAbsences({ lignes }) {
+  const raisons = new Set()
+  lignes.forEach((l) => {
+    LIGNES_TABLEAU.forEach((rangee) => { if (rangee.rendu(l) == null) raisons.add(rangee.raison(l, lignes)) })
+    if (p50Texte(l) == null || prTexte(l) == null) raisons.add(NON_SERVI)
+  })
+  if (!raisons.size) return null
+  return (
+    <div className="border-t border-border/60 p-3 text-xs text-muted-foreground" data-zone="legende-absences">
+      <p>Pourquoi un « — » dans ce tableau :</p>
+      <ul className="list-disc pl-5">{[...raisons].map((raison) => <li key={raison}>{raison}</li>)}</ul>
+    </div>
+  )
+}
+
+/* R104-10 — le choix d'AVANT, gardé le temps de la session : après « Retenir », `onRecharger` recharge toute la page
+   (`ToitureDesign.jsx::rechargerAtelier`), un état React seul serait perdu au moment même où l'offre doit paraître. */
+const cleRetourVariante = (id) => `taqinor:calepinage:retour-variante:${id}`
+function lireRetour(id) {
+  try { return JSON.parse(window.sessionStorage.getItem(cleRetourVariante(id)) || 'null') } catch { return null }
+}
+function garderRetour(id, retour) {
+  try {
+    window.sessionStorage.setItem(cleRetourVariante(id), JSON.stringify(retour))
+    return true
+  } catch { return false } // stockage refusé : l'offre vit alors dans l'état du composant seulement
+}
+
+/** L'empreinte de la conception courante et la version qui la porte ; `null` = pas lue (jamais un blocage du geste). */
+async function lirePoseCourante(id) {
+  const [layout, versions] = await Promise.all([
+    calepinageApi.calepinages.layout(id).catch(() => null),
+    calepinageApi.calepinages.versions(id).catch(() => null),
+  ])
+  const empreinte = layout?.data?.layout_hash || null
+  const tete = Array.isArray(versions?.data) ? versions.data[0] : null
+  const version = empreinte && tete?.layout_hash === empreinte
+    ? (tete.libelle || `Version ${tete.id}`) : null
+  return { empreinte, version }
+}
+
+const LienVersions = () => (
+  <Link to={{ search: `?${PARAM_ONGLET}=versions` }} className="underline">Ouvrir les versions</Link>
+)
+const LienElectrique = () => (
+  <Link to={{ search: `?${PARAM_ONGLET}=decisions-electriques` }} className="underline">Ouvrir l’étape Électrique</Link>
+)
+
+/* R104-10 — défaire un « Retenir ». Le chemin EXACT est de retenir de nouveau la variante d'avant : restaurer une version
+   pendant que la nouvelle est retenue écraserait la conception de celle-ci (`services/layout.py`, ACON25). Sans retenue
+   antérieure, aucune action serveur ne « dé-retient » : l'écran dit la marche à suivre. */
+function RetourVariante({ retour, lignes, onRevenir, enCours, refus }) {
+  const retenue = lignes.find((l) => l.est_retenue)
+  if (!retour || !retenue || retenue.id !== retour.retenue?.id) return null
+  const versionDite = retour.version ? `la version « ${retour.version} »` : 'la version enregistrée juste avant ce choix'
+  if (retour.fait) {
+    return (
+      <Card className="p-3 text-sm" role="status" data-zone="retour-variante">
+        {retour.exact === true ? `« ${retenue.nom} » est de nouveau retenue, avec exactement la pose d’avant.` : (
+          <>
+            {retour.exact === false
+              ? `« ${retenue.nom} » est de nouveau retenue, mais sa pose n’est pas exactement celle d’avant : pour la retrouver, restaurez ${versionDite}. `
+              : `« ${retenue.nom} » est de nouveau retenue ; la pose d’avant n’a pas pu être comparée. En cas de doute, regardez ${versionDite}. `}
+            <LienVersions />
+          </>
+        )}
+      </Card>
+    )
+  }
+  const precedente = lignes.find((l) => l.id != null && l.id === retour.precedente?.id)
+  return (
+    <Card className="space-y-2 p-3 text-sm" data-zone="retour-variante">
+      {precedente ? (
+        <>
+          <p>{`Avant « ${retenue.nom} », la variante retenue était « ${precedente.nom} ». Revenir la retient de nouveau et remet sa pose ; « ${retenue.nom} » reste dans la liste.`}</p>
+          <Button size="sm" variant="outline" disabled={enCours} onClick={() => onRevenir(precedente)}>
+            Revenir à la pose précédente
+          </Button>
+        </>
+      ) : (
+        <p>
+          {`${retour.precedente ? `La variante retenue avant « ${retenue.nom} » n’existe plus` : `Avant « ${retenue.nom} », aucune variante n’était retenue`}. Pour retrouver la pose d’avant : dupliquez d’abord « ${retenue.nom} » (la restauration remplace la pose de la variante retenue), puis restaurez ${versionDite}. `}
+          <LienVersions />
+        </p>
+      )}
+      {refus ? (
+        <p role="alert" className="text-xs text-destructive">
+          {refus.message}{refus.electrique ? <> <LienElectrique /></> : null}
+        </p>
+      ) : null}
+    </Card>
+  )
+}
 
 function EtiquetteVariante({ ligne }) {
   return (
@@ -236,6 +389,10 @@ function CoteACote({ lignes }) {
   const paire = [gauche, droite].map(
     (choisie) => lignes.find((l) => cle(l) === String(choisie)) || null)
 
+  // La même valeur et la même raison que la rangée du tableau, la raison écrite en toutes lettres.
+  const enClair = (rangee, ligne, valeur = RANGEE[rangee].rendu(ligne)) => (
+    ouAbsent(valeur, RANGEE[rangee].raison(ligne, lignes), true))
+
   if (lignes.length < 2) {
     return (
       <Card className="p-4 text-sm text-muted-foreground" data-testid="cal-cote-a-cote-vide">
@@ -267,24 +424,31 @@ function CoteACote({ lignes }) {
             {ligne ? (
               <>
                 <EtiquetteVariante ligne={ligne} />
-                <Ligne libelle="Plan" valeur={`${orientationTexte(ligne.orientation)} — ${ligne.methode || '—'}`} />
-                <Ligne libelle="Modules" valeur={nombre(ligne.total_modules)} />
-                <Ligne libelle="Puissance (kWc)" valeur={nombre(ligne.kwc, 2)} />
+                <Ligne libelle="Plan" valeur={(
+                  <>
+                    {enClair('orientation', ligne)}{' · '}{enClair('methode', ligne)}
+                  </>
+                )} />
+                <Ligne libelle="Modules" valeur={enClair('modules', ligne, nombre(ligne.total_modules))} />
+                <Ligne libelle="Puissance (kWc)" valeur={enClair('kwc', ligne)} />
                 <Ligne
                   libelle="Ombrage (poste de perte)"
                   valeur={ligne.simulee
-                    ? ou(ombragePublie(ligne), (p) => `${nombre(p.pct, 1)} % — ${p.source}`)
+                    ? ouAbsent(ou(ombragePublie(ligne), (p) => (p.pct == null ? null
+                      : `${nombre(p.pct, 1)} % — ${p.source || 'source non servie'}`)), 'ombrage absent des pertes servies', true)
                     : sansProduction(ligne)}
                 />
                 <Ligne
                   libelle="Production P50 (kWh)"
-                  valeur={ligne.simulee ? nombre(ligne.production?.p50_kwh) : sansProduction(ligne)}
+                  valeur={ouAbsent(p50Texte(ligne), NON_SERVI, true)}
                 />
-                <Ligne libelle="Écart modules / retenue" valeur={ecart(ligne.ecart_modules)} />
-                <Ligne libelle="Écart kWc / retenue" valeur={ecart(ligne.ecart_kwc, 2)} />
+                <Ligne libelle="Écart modules / retenue" valeur={enClair('ecart_modules', ligne)} />
+                <Ligne libelle="Écart kWc / retenue" valeur={enClair('ecart_kwc', ligne)} />
                 <Ligne
                   libelle="Écart P50 / retenue"
-                  valeur={ligne.simulee ? ecart(ligne.ecart_p50_kwh) : sansProduction(ligne)}
+                  valeur={ligne.simulee
+                    ? ouAbsent(ecart(ligne.ecart_p50_kwh), raisonEcartP50(ligne, lignes), true)
+                    : sansProduction(ligne)}
                 />
               </>
             ) : <span className="text-muted-foreground">Choisissez une variante.</span>}
@@ -384,12 +548,27 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
     : lignes.find((l) => l.id === retenueSansSimulationId && l.est_retenue && !l.simulee) ?? null
   const simulationPerimee = lignes.find((l) => l.courante)?.simulation_perimee === true
   const cleRetenir = useRef(null)
+  // R104-10 — `{ precedente, retenue, empreinte, version }`, puis `fait`/`exact` une fois revenu. Le serveur garde le dernier
+  // mot : rien ne s'affiche si la variante qu'il dit retenue n'est pas celle de ce geste.
+  const [retourLocal, setRetourLocal] = useState(null)
+  const retour = useMemo(
+    () => (retourLocal?.calepinage === id ? retourLocal : lireRetour(id)), [retourLocal, id])
+  const noterRetour = (valeur) => {
+    const garde = { ...valeur, calepinage: id }
+    garderRetour(id, garde)
+    setRetourLocal(garde)
+  }
+  const [refusRetour, setRefusRetour] = useState(null)
+  const cleRevenir = useRef(null)
   const retenir = async (ligne) => {
     setErreurAction(null)
     setRefusRetenir(null)
+    setRefusRetour(null)
     setRetenueSansSimulationId(null)
     setEnCours(ligne.id)
+    const avant = lignes.find((l) => l.est_retenue)
     try {
+      const pose = await lirePoseCourante(id) // AVANT le geste : ce à quoi « revenir » sera comparé
       // T4-X9-010 — le refus est dit sous le bouton : le toast global (qui imprimait la clé interne) est coupé.
       // Lot 70 — clé d'idempotence (le serveur la lit : deux « retenir » de la même clé ne basculent qu'une fois) : réponse
       // perdue puis nouvel appui = MÊME clé ; `config` va tel quel à axios, l'en-tête n'a pas besoin d'un autre paramètre.
@@ -398,6 +577,9 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
         headers: { 'Idempotency-Key': cleDuCorps(cleRetenir, { id, variante: ligne.id }) },
       })
       oublierCle(cleRetenir)
+      noterRetour({
+        precedente: avant ? { id: avant.id, nom: avant.nom } : null, retenue: { id: ligne.id }, ...pose,
+      })
       if (!ligne.simulee) setRetenueSansSimulationId(ligne.id)
       // On RECHARGE : c'est le serveur qui dé-retient la précédente.
       await refetch()
@@ -409,6 +591,37 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
       if (e?.response) oublierCle(cleRetenir) // un refus servi : la prochaine tentative est une nouvelle demande
       const message = texteBloquant(errMsg(e, 'Impossible de retenir cette variante.'))
       setRefusRetenir({ id: ligne.id, message, electrique: /électrique/i.test(message) })
+    } finally {
+      setEnCours(null)
+    }
+  }
+
+  /* R104-10 — le retour : la MÊME bascule serveur que « Retenir », vers la variante d'avant. */
+  const revenir = async (precedente) => {
+    setErreurAction(null)
+    setRefusRetenir(null)
+    setRefusRetour(null)
+    setRetenueSansSimulationId(null)
+    setEnCours(precedente.id)
+    try {
+      await calepinageApi.calepinages.retenirVariante(id, precedente.id, {
+        suppressErrorToast: true,
+        headers: { 'Idempotency-Key': cleDuCorps(cleRevenir, { id, variante: precedente.id }) },
+      })
+      oublierCle(cleRevenir)
+      const { empreinte } = await lirePoseCourante(id)
+      noterRetour({
+        ...retour,
+        retenue: { id: precedente.id },
+        fait: true,
+        exact: empreinte && retour.empreinte ? empreinte === retour.empreinte : null,
+      })
+      await refetch()
+      if (typeof onRecharger === 'function') await onRecharger()
+    } catch (e) {
+      if (e?.response) oublierCle(cleRevenir)
+      const message = texteBloquant(errMsg(e, 'Impossible de revenir à la variante précédente.'))
+      setRefusRetour({ message, electrique: /électrique/i.test(message) })
     } finally {
       setEnCours(null)
     }
@@ -498,6 +711,8 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
         </Card>
       ) : null}
 
+      <RetourVariante retour={retour} lignes={lignes} onRevenir={revenir} enCours={enCours != null} refus={refusRetour} />
+
       {formulaire ? (
         <Card className="space-y-2 p-3" data-testid="cal-variante-formulaire">
           <div className="text-sm font-medium">
@@ -575,7 +790,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
                 </th>
                 {lignes.map((ligne) => (
                   <td key={cle(ligne)} className="p-3" data-testid={`cal-${rangee.id}-${cle(ligne)}`}>
-                    {rangee.rendu(ligne)}
+                    {ouAbsent(rangee.rendu(ligne), rangee.raison(ligne, lignes))}{rangee.note?.(ligne)}
                   </td>
                 ))}
               </tr>
@@ -586,7 +801,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
               </th>
               {lignes.map((ligne) => (
                 <td key={cle(ligne)} className="p-3" data-testid={`cal-p50-${cle(ligne)}`}>
-                  {ligne.simulee ? nombre(ligne.production?.p50_kwh) : sansProduction(ligne)}
+                  {ouAbsent(p50Texte(ligne), NON_SERVI)}
                 </td>
               ))}
             </tr>
@@ -596,7 +811,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
               </th>
               {lignes.map((ligne) => (
                 <td key={cle(ligne)} className="p-3" data-testid={`cal-pr-${cle(ligne)}`}>
-                  {ligne.simulee ? pourcentage(ligne.production?.performance_ratio) : sansProduction(ligne)}
+                  {ouAbsent(prTexte(ligne), NON_SERVI)}
                 </td>
               ))}
             </tr>
@@ -645,9 +860,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
                       data-testid={`cal-variante-refus-${ligne.id}`}>
                       {refusRetenir.message}
                       {refusRetenir.electrique ? (
-                        <> <Link to={{ search: `?${PARAM_ONGLET}=decisions-electriques` }} className="underline">
-                          Ouvrir l’étape Électrique
-                        </Link></>
+                        <> <LienElectrique /></>
                       ) : null}
                     </p>
                   ) : null}
@@ -711,6 +924,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
             </tr>
           </tbody>
         </table>
+        <LegendeAbsences lignes={lignes} />
       </Card>
       )}
 

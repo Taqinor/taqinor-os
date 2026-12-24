@@ -7,6 +7,7 @@ import { formatDate, formatNumber, toNumber } from '../../../lib/format'
 import { downloadBlob } from '../../../utils/downloadBlob'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import SignatureActeDialog from '../../../pages/installations/contrats/SignatureActeDialog'
+import { estRefusFranchissable } from '../../../lib/passeOutre'
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
 import { actionPrincipale, detailErreur, libelleAction, libelleStatut } from '../../../pages/installations/contrats/outils'
 import pointsRecette from './pointsRecette'
@@ -116,8 +117,12 @@ export default function ReceptionChantier() {
   const [texte, setTexte] = useState('')
   const [occupe, setOccupe] = useState(false)
   const [refus, setRefus] = useState({})
+  // « Annuler » au dialogue commun du passe-outre : un CHOIX du Directeur, pas un refus à
+  // afficher (même règle que l'onglet Contrats). L'erreur revient encore marquée franchissable.
+  const noterRefus = (zone, err) => { if (!estRefusFranchissable(err)) setRefus((e) => ({ ...e, [zone]: err })) }
   const [aEmettre, setAEmettre] = useState(false)
   const [versRemise, setVersRemise] = useState(false)
+  const [avertis, setAvertis] = useState([])
   const [aSigner, setASigner] = useState(false)
   const [suite, setSuite] = useState(null)
   const [notee, setNotee] = useState(null)
@@ -167,7 +172,7 @@ export default function ReceptionChantier() {
   const geste = async (zone, appel) => {
     setOccupe(true)
     setRefus((e) => ({ ...e, [zone]: null }))
-    try { await appel(); await charger() } catch (err) { setRefus((e) => ({ ...e, [zone]: err })) } finally { setOccupe(false) }
+    try { await appel(); await charger() } catch (err) { noterRefus(zone, err) } finally { setOccupe(false) }
   }
   const [messages, setMessages] = useState({})
   useEffect(() => {
@@ -247,11 +252,14 @@ export default function ReceptionChantier() {
     setOccupe(true)
     setRefus((e) => ({ ...e, acte: null }))
     try {
-      await documentsApi.emettreActe(acte.id)
+      // Le serveur peut émettre ET prévenir (`avertissements_geste` : PDF non rangé…) :
+      // la phrase s'affiche et RESTE, elle n'est jamais jetée ni remplacée par un succès.
+      const emis = await documentsApi.emettreActe(acte.id)
+      setAvertis(Array.isArray(emis?.data?.avertissements_geste) ? emis.data.avertissements_geste.filter((x) => typeof x === 'string' && x.trim()) : [])
       const frais = (await charger())?.dossier?.actes?.find((a) => a.type === 'pv_reception' && !a.ecarte)
       if (frais && actionPrincipale(frais) === 'signer') setASigner(true)
       else setSuite("L'acte est émis, mais le serveur ne l'ouvre pas encore à la signature : voyez l'onglet Contrats du chantier.")
-    } catch (err) { setRefus((e) => ({ ...e, acte: err })) } finally { setOccupe(false) }
+    } catch (err) { noterRefus('acte', err) } finally { setOccupe(false) }
   }
   // D-CHL5-18 — l'aperçu et l'envoi suivent ce que le serveur sert (`lisible`,
   // `peut_envoyer`) ; sans le droit des prix, le PDF et le lien sont sans montant.
@@ -259,7 +267,7 @@ export default function ReceptionChantier() {
   const apercuActe = async () => {
     setOccupe(true)
     setRefus((e) => ({ ...e, acte: null }))
-    try { downloadBlob((await documentsApi.pdfActe(acte.id)).data, `${acte.reference}.pdf`) } catch (err) { setRefus((e) => ({ ...e, acte: err })) } finally { setOccupe(false) }
+    try { downloadBlob((await documentsApi.pdfActe(acte.id)).data, `${acte.reference}.pdf`) } catch (err) { noterRefus('acte', err) } finally { setOccupe(false) }
   }
   const envoyer = async () => {
     setOccupe(true)
@@ -267,7 +275,7 @@ export default function ReceptionChantier() {
     try {
       const { data } = await documentsApi.whatsappActe(acte.id, 'fr')
       setWa({ reference: acte.reference, message: data?.message ?? '', url: data?.url ?? '', wa_url: data?.wa_url ?? '', signable: !!data?.signable })
-    } catch (err) { setRefus((e) => ({ ...e, acte: err })) } finally { setOccupe(false) }
+    } catch (err) { noterRefus('acte', err) } finally { setOccupe(false) }
   }
   // fin-ecrans T2-1 — une fois signée, la réception le DIT (date, signataire
   // servis par l'acte) à la place de la zone et du bouton doré.
@@ -527,6 +535,7 @@ export default function ReceptionChantier() {
         <section id="reception-signature" className="ch-reception__signature" aria-labelledby="reception-signature-titre">
           <h2 id="reception-signature-titre" className="ch-reception__cache">Signature de la réception</h2>
           {refusDe('acte')}
+          {avertis.length ? <ul className="ch-reception__refus ch-reception__avertis" role="alert">{avertis.map((x) => <li key={x}>{x}</li>)}</ul> : null}
           {annule ? <p className="ch-reception__refus" role="status">Ce chantier est annulé : la réception ne peut plus être signée.</p> : null}
           {tropTot ? (
             <p id="reception-trop-tot" className="ch-reception__refus" role="status">

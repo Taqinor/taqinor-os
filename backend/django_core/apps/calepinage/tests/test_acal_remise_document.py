@@ -27,6 +27,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
+from django.core.cache import cache
 from django.db import connections
 from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from rest_framework.test import APIClient
@@ -102,6 +103,10 @@ def _pieces(calepinage):
 
 class RemiseDocumentTest(TestCase):
     def setUp(self):
+        # SQLite rend les mêmes ids après l'annulation d'un test : sans vidage,
+        # un état de préparation resté en cache serait relu. PostgreSQL ne
+        # réémet jamais un id, et la clé porte société et calepinage.
+        cache.clear()
         self.societe, self.user, self.calepinage = _societe('a')
         self.api = APIClient()
         self.api.credentials(

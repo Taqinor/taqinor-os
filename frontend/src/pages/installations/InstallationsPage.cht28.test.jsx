@@ -645,7 +645,7 @@ describe('InstallationsPage (CHT28)', () => {
     await screen.findByText('Villa Saut')
     expect(annonce()).toMatch(/non déplacée/)
     await act(async () => { mocks.dnd.onDragEnd(glisser) })
-    expect(screen.getByText(/d'une étape à la fois dans l'entonnoir/, { selector: '.kb-recul-msg [role="status"]' })).toBeInTheDocument()
+    expect(screen.getByText(/d'une étape à la fois\.$/, { selector: '.kb-recul-msg [role="status"]' })).toBeInTheDocument()
     expect(mocks.updateInstallation).not.toHaveBeenCalled()
     cleanup()
 
@@ -670,7 +670,7 @@ describe('InstallationsPage (CHT28)', () => {
     await screen.findByText('Villa Recul')
     expect(mocks.dnd.accessibility.announcements.onDragEnd(glisser)).toMatch(/non déplacée/)
     await act(async () => { mocks.dnd.onDragEnd(glisser) })
-    expect(screen.getByText(/d'une étape à la fois dans l'entonnoir/, { selector: '.kb-recul-msg [role="status"]' })).toBeInTheDocument()
+    expect(screen.getByText(/d'une étape à la fois\.$/, { selector: '.kb-recul-msg [role="status"]' })).toBeInTheDocument()
     expect(mocks.updateInstallation).not.toHaveBeenCalled()
   })
 })

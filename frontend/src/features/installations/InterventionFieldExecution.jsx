@@ -9,11 +9,11 @@
 //     checklist des photos obligatoires manquantes (garde « Terminée »).
 // Tout le texte est en français ; les identifiants techniques restent en anglais.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   CheckCircle2, MapPin, Navigation, Truck, Camera, Trash2, AlertTriangle,
   PackageCheck, ShoppingCart, Images, RotateCw, Upload, X, Phone, UserPlus,
-  ShieldCheck, Wrench, Clock, ChevronLeft, Mic, ScanLine, Check, CloudUpload, Smartphone,
+  ShieldCheck, Wrench, Clock, ChevronLeft, ChevronRight, Mic, ScanBarcode, Check, CloudUpload, Smartphone,
 } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 import savApi from '../../api/savApi'
@@ -22,7 +22,7 @@ import {
   Button, Badge, Spinner, Checkbox, Progress, toast,
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from '../../ui'
-import { dateHeureMaroc, formatDate } from '../../lib/format'
+import { dateHeureMaroc, formatDate, formatNumber } from '../../lib/format'
 import { telHref } from '../../lib/contactLinks'
 import { downloadVCard } from '../../lib/vcard'
 import {
@@ -43,6 +43,7 @@ import CameraCapture from '../pwa/CameraCapture'
 // fix-tel S2 — « Sur le toit » est une route plein écran : le verrou d'écran local reste monté.
 import AppLockGate from '../pwa/AppLockGate'
 import { compressPhotoForUpload } from '../../pages/preferences/prefs'
+import ChantierChecklist from '../../pages/installations/ChantierChecklist'
 import {
   makeCapturedPage, rotatePageInList, removePageFromList, rotateImageBlob,
 } from '../ged/capture'
@@ -122,12 +123,14 @@ export async function envoyerPhoto(id, file, slot) {
   try {
     await installationsApi.ajouterPhoto(id, toSend, slot, undefined, geo)
     toast.success('Photo ajoutée.')
+    return true
   } catch (err) {
     if (!isNetworkFailure(err)) throw err
     // EZ8 — coupure réseau : la photo part en FILE, elle n'est pas perdue.
-    if (await filerPhoto(toSend, { intervention: id, slot })) {
-      toast.success('Photo en file — envoi automatique au retour du réseau.')
-    }
+    // Faux : ni envoyée ni mise en file, l'appelant ne doit pas la compter comme prise.
+    const filee = await filerPhoto(toSend, { intervention: id, slot })
+    if (filee) toast.success('Photo en file — envoi automatique au retour du réseau.')
+    return filee
   }
 }
 
@@ -251,9 +254,9 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
               <Checkbox checked={m.charge} disabled={busy}
                 onCheckedChange={(v) => toggleMateriel(m, !!v)} />
               <span className="flex-1">{m.designation}</span>
-              <Badge tone="neutral">× {m.quantite_requise}</Badge>
+              <Badge tone="neutral">× {formatNumber(m.quantite_requise, { maxDecimals: 2 })}</Badge>
               {m.manquant && (
-                <Badge tone="danger" title={`Manque ${m.quantite_manquante}`}>
+                <Badge tone="danger" title={`Manque ${formatNumber(m.quantite_manquante, { maxDecimals: 2 })}`}>
                   <AlertTriangle className="size-3" aria-hidden="true" /> Manquant
                 </Badge>
               )}
@@ -520,7 +523,8 @@ export function TrajetPanel({ intervention, onChanged }) {
         <Button size="sm" variant="outline" onClick={stampDepart} disabled={busy}>
           <Truck className="size-4" aria-hidden="true" /> Départ dépôt
         </Button>
-        <Button size="sm" onClick={checkin} disabled={busy}>
+        {/* Une fois l'arrivée notée, ce n'est plus le geste à faire : plus de bouton plein. */}
+        <Button size="sm" variant={intervention.arrivee_site_le ? 'outline' : undefined} onClick={checkin} disabled={busy}>
           <Navigation className="size-4" aria-hidden="true" /> Check-in (arrivée)
         </Button>
         <Button size="sm" variant="outline" onClick={stampRetour} disabled={busy}>
@@ -807,10 +811,10 @@ export function PhotosPanel({ intervention, onChanged }) {
       )}
 
       {/* Photos rattachées à un créneau désormais retiré/désactivé. */}
-      {(data.autres ?? []).length > 0 && (
+      {photosHorsCreneau(data).length > 0 && (
         <div className="flex flex-col gap-2">
           <span className="font-medium text-muted-foreground">Hors créneau</span>
-          {(data.autres ?? []).map((slot) => (
+          {photosHorsCreneau(data).map((slot) => (
             <div key={slot.cle} className="flex flex-wrap gap-2 rounded border border-border p-2">
               {slot.photos.map((p) => (
                 <PhotoThumb key={p.id} photo={p} onRemove={remove} busy={busy || suppression.busy} />
@@ -821,6 +825,12 @@ export function PhotosPanel({ intervention, onChanged }) {
       )}
     </div>
   )
+}
+
+// Photos d'un créneau retiré (`autres`) et photos prises sans créneau (`sans_creneau`).
+function photosHorsCreneau(data) {
+  const sans = data?.sans_creneau ?? []
+  return [...(data?.autres ?? []), ...(sans.length ? [{ cle: 'sans_creneau', photos: sans }] : [])]
 }
 
 // Rejeu P4-1 (défaut 1, côté écran) — une photo enregistrée dont l'image ne se
@@ -846,9 +856,11 @@ function PhotoThumb({ photo, onRemove, busy }) {
         onFermer={() => setVue(false)} />
       <button type="button" disabled={busy}
         onClick={() => onRemove(photo.id)}
-        title="Supprimer la photo"
-        className="absolute -right-1.5 -top-1.5 rounded-full bg-destructive p-0.5 text-white shadow disabled:opacity-50">
-        <Trash2 className="size-3" aria-hidden="true" />
+        title="Supprimer la photo" aria-label={`Supprimer la photo ${photo.filename ?? ''}`.trim()}
+        className="absolute -right-3 -top-3 flex size-12 items-center justify-center disabled:opacity-50">
+        {/* 24 px à l'œil, 48 px sous le doigt. */}
+        <span className="flex size-6 items-center justify-center rounded-full bg-destructive text-white shadow">
+          <Trash2 className="size-3.5" aria-hidden="true" /></span>
       </button>
       <div className="mt-0.5 max-w-20 truncate text-[10px] text-muted-foreground">
         {photo.lat != null && photo.lng != null && (
@@ -920,8 +932,9 @@ const PANNEAUX_DETAIL = [
   ['plan', 'Plan'], ['photos', 'Photos'], ['serials', 'N° de série'], ['conso', 'Consommation'],
   ['memos', 'Notes vocales'], ['reserves', 'Réserves'], ['signature', 'Signature'], ['outils', 'Outils'],
 ]
-function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitial = 'prep' }) {
-  const [onglet, setOnglet] = useState(ongletInitial)
+function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitial }) {
+  // Une adresse à l'onglet inconnu ouvre la première partie, jamais un écran vide.
+  const [onglet, setOnglet] = useState(PANNEAUX_DETAIL.some(([cle]) => cle === ongletInitial) ? ongletInitial : 'prep')
   const p = { intervention: stop, onChanged }
   return (
     <div className="chantiers-v2 ch-toit ch-toit-detail">
@@ -959,6 +972,8 @@ function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitia
 // lot 3 (ACHT1407 écart 2) — « jour 2 sur 4 » : rang servi par `jour_chantier`
 // {n, total} (contrat ma_tournee_journee, même règle que Ma journée) ; absent
 // ou null = rien d'affiché, jamais un rang inventé.
+// Au-delà, un libellé ne tient pas sur une ligne de tuile (104 px) : il en prend deux, jamais coupé.
+const estLong = (libelle) => (libelle ?? '').length > 15
 const libelleJour = (j) => (j && j.n > 0 && j.total > 0 ? `jour ${j.n} sur ${j.total}` : null)
 // L'heure du Maroc (formateur commun), jamais celle du téléphone ni de sa base de fuseaux.
 const heureDe = (iso) => (iso ? heureMaroc(iso) || null : null)
@@ -969,6 +984,8 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const cible = useRef(null)
   const [safety, setSafety] = useState(null)
   const [slots, setSlots] = useState([])
+  // Photos prises sans emplacement : elles comptent dans « N prises » (Ma journée), pas dans les demandées.
+  const [horsListe, setHorsListe] = useState(0)
   const [enFile, setEnFile] = useState([])
   const [items, setItems] = useState([])
   // C7 (rejeu) — check-list refusée (403/404) ou non chargée : dit en clair,
@@ -979,15 +996,25 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const [volet, setVolet] = useState(null)
   // fin-tel — visionneuse d'une photo prise, et « Tout le détail » plein écran.
   const [vue, setVue] = useState(null)
-  // lot 3 (ACHT1407 écart 3) — `detail` = l'onglet ouvert (null = fermé).
-  const [detail, setDetail] = useState(null)
+  // lot 3 (ACHT1407 écart 3) — `detail` = l'onglet ouvert (null = fermé). Il vit
+  // dans l'adresse (`?detail=`) : le Retour du téléphone referme le détail au
+  // lieu de quitter « Sur le toit ».
+  const [recherche, setRecherche] = useSearchParams()
+  const { state: origine } = useLocation()
+  const naviguer = useNavigate()
+  const detail = recherche.get('detail')
+  const setDetail = (onglet) => setRecherche({ detail: onglet }, { state: { depuisLeToit: true } })
+  const fermerDetail = () => (origine?.depuisLeToit ? naviguer(-1) : setRecherche({}, { replace: true }))
   const { online, pending, pendingPhotos, failed, flushing, flush, persistentPhotos } = useFieldOutbox()
 
   const load = useCallback(() => Promise.all([
     installationsApi.getSafety(id).then((r) => setSafety(r.data)).catch(() => setSafety(null)),
     installationsApi.getPhotos(id)
-      .then((r) => setSlots(Object.values(r.data?.groupes ?? {}).flat().filter((s) => s.obligatoire)))
-      .catch(() => setSlots([])),
+      .then((r) => {
+        setSlots(Object.values(r.data?.groupes ?? {}).flat().filter((s) => s.obligatoire))
+        setHorsListe(photosHorsCreneau(r.data).flatMap((s) => s.photos ?? []).length)
+      })
+      .catch(() => { setSlots([]); setHorsListe(0) }),
     binaryOutbox.pending()
       .then((ops) => setEnFile(ops.filter((o) => o.meta?.intervention === id).map((o) => o.meta.slot)))
       .catch(() => setEnFile([])),
@@ -1062,7 +1089,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const bilan = journeeFinie ? [
     { fait: !!arrivee, valeur: arrivee ?? 'non déclarée' },
     { fait: !!safety?.signe, valeur: !safety ? 'à renseigner' : safety.signe ? valeurs[1][0] : 'non signée' },
-    { fait: !!pd && pd.faits >= pd.total, valeur: pd ? `${pd.faits} sur ${pd.total} photos` : 'à renseigner' },
+    { fait: !!pd && pd.faits >= pd.total, valeur: pd ? `${pd.faits} sur ${pd.total} demandées` : 'à renseigner' },
     { fait: true, valeur: retourLe ?? 'faite' },
   ] : []
   const ouvrir = ['trajet', 'safety', 'photos']
@@ -1102,11 +1129,13 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     <>
       <p className="ch-toit__rang" data-compteur="photos"><span>Photos demandées</span>
         {enFile.length > 0 && <small className="ch-toit__a-envoyer"><CloudUpload aria-hidden="true" />{enFile.length} à envoyer</small>}
+        {horsListe > 0 && stop.bilan_du_jour?.photos > 0 && (
+          <small>{stop.bilan_du_jour.photos} prise{stop.bilan_du_jour.photos > 1 ? 's' : ''}</small>)}
         <span>{pd ? <><b>{pd.faits}</b> sur {pd.total}</> : 'à renseigner'}</span></p>
       <div className="ch-toit__grille">
         {slots.map((s) => (s.photos?.length ? (
           // fin-tel B — la photo prise s'ouvre SUR PLACE, en plein écran (jamais un nouvel onglet).
-          <button key={s.cle} type="button" className="ch-toit__tuile" data-etat="prise"
+          <button key={s.cle} type="button" className="ch-toit__tuile" data-etat="prise" data-long={estLong(s.libelle) || undefined}
             aria-label={`Voir la photo ${s.libelle}`}
             onClick={() => setVue({ url: s.photos[0].url, libelle: s.libelle })}>
             {/* lot 3 (ACHT1407) — maquette : libellé sur un dégradé en bas, coche
@@ -1115,7 +1144,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
             <i className="ch-toit__pastille" data-role="prise"><Check aria-hidden="true" /></i>
           </button>
         ) : (
-          <button key={s.cle} type="button" className="ch-toit__tuile" disabled={busy}
+          <button key={s.cle} type="button" className="ch-toit__tuile" disabled={busy} data-long={estLong(s.libelle) || undefined}
             data-etat={enFile.includes(s.cle) ? 'en-file' : s === suivante ? 'suivante' : 'a-prendre'}
             onClick={() => prendre(s)}>
             {enFile.includes(s.cle)
@@ -1130,9 +1159,14 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         <p className="ch-toit__rang" data-compteur="checklist"><span>Check-list</span>
           <small role="status">{checklistRefus}</small></p>
       ) : (
-        <p className="ch-toit__rang" data-compteur="checklist"><span>Check-list</span>
+        // Une étape cochée quitte les « deux suivants » : la liste entière s'ouvre ici, où elle se décoche.
+        <button type="button" className="ch-toit__rang ch-toit__rang-lien" data-compteur="checklist"
+          aria-label={`Check-list : ${cl ? `${cl.faits} sur ${cl.total}` : 'à renseigner'}. Voir tout, cocher ou décocher`}
+          disabled={!stop.installation} onClick={() => setVolet('checklist')}>
+          <span>Check-list</span>
           {cl && cl.faits < cl.total && <small>les deux suivants</small>}
-          <span>{cl ? <><b>{cl.faits}</b> / {cl.total}</> : 'à renseigner'}</span></p>)}
+          <span>{cl ? <><b>{cl.faits}</b> / {cl.total}</> : 'à renseigner'}</span>
+          <ChevronRight aria-hidden="true" /></button>)}
       {items.filter((it) => !it.fait).slice(0, 2).map((it) => (
         <label key={it.cle} className="ch-toit__case">
           <Checkbox aria-label={it.libelle} disabled={busy} onCheckedChange={(v) => v && cocher(it)} />
@@ -1141,17 +1175,17 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       ))}
       <div className="ch-toit__series" data-compteur="series">
         {/* lot 3 (ACHT1407) — deux lignes comme la maquette : le libellé, puis
-            « 96 / 216 ». Le compte du jour se lit en Fin de journée. « panneaux »
-            de la maquette omis : le total compte TOUS les produits à numéro. */}
+            « 96 / 216 ». Le compte du jour se lit en Fin de journée. « appareils »,
+            pas « panneaux » : le total compte aussi les onduleurs. */}
         <span><small>Numéros de série</small>
-          <span><b>{se?.faits ?? 0}</b> / {se?.total ?? 'à renseigner'}</span></span>
-        <button type="button" onClick={() => setVolet('serials')}><ScanLine aria-hidden="true" /> Scanner</button>
+          <span><b>{se?.faits ?? 0}</b> / {se?.total != null ? `${se.total} appareils` : 'à renseigner'}</span></span>
+        <button type="button" onClick={() => setVolet('serials')}><ScanBarcode aria-hidden="true" /> Scanner</button>
       </div>
     </>
   )
 
   if (detail) {
-    return <DetailSurLeToit intervention={stop} onChanged={recharger} ongletInitial={detail} onRetour={() => setDetail(null)} />
+    return <DetailSurLeToit intervention={stop} onChanged={recharger} ongletInitial={detail} onRetour={fermerDetail} />
   }
   return (
     <div className="chantiers-v2 ch-toit">
@@ -1224,6 +1258,10 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       <VoletSurPlace ouvert={volet === 'serials'} onFermer={() => setVolet(null)}
         titre="Numéros de série" description="Scannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau.">
         <SerialsPanel intervention={stop} onChanged={recharger} />
+      </VoletSurPlace>
+      <VoletSurPlace ouvert={volet === 'checklist'} onFermer={() => setVolet(null)}
+        titre="Check-list" description="Cochez chaque point fait. Un point coché par erreur se décoche ici.">
+        <ChantierChecklist installationId={stop.installation} onChanged={recharger} />
       </VoletSurPlace>
       <VoletSurPlace ouvert={volet === 'memos'} onFermer={() => setVolet(null)}
         titre="Note vocale" description="Elle part dès la fin de l’enregistrement.">

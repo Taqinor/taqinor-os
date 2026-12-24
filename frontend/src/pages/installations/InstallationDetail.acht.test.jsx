@@ -193,14 +193,19 @@ describe('InstallationDetail — ACHT3 gestes refusés masqués', () => {
     const technicien = { role: 'normal', role_nom: 'Technicien', permissions: ['chantiers_voir', 'installation_gerer', 'intervention_gerer'] }
     const interventions = [{ id: 5, type_intervention: 'pose', date_prevue: '2026-12-24' }]
     const gestes = () => [screen.queryByRole('button', { name: 'Éditer' }), screen.queryByRole('button', { name: "Annuler l'intervention" })]
-    const ouvrirInterventions = async () => { await user.click(await screen.findByRole('tab', { name: /Interventions/ })); await screen.findByRole('button', { name: 'Ajouter' }) }
+    const ouvrirInterventions = async () => { await user.click(await screen.findByRole('tab', { name: /Interventions/ })); await screen.findByRole('button', { name: 'Ouvrir la planification' }) }
     rendre({ id: 16, reference: 'CH-16', statut: 'planifie', annule: false, interventions, peut_modifier: false, peut_remplir: true }, technicien)
     await ouvrirInterventions()
     expect(gestes()).toEqual([null, null])
+    // T3 — planifier est un geste du bureau : ni formulaire d'ajout, ni chaîne standard.
+    expect(screen.queryByRole('button', { name: 'Ajouter' })).toBeNull()
+    expect(screen.queryByLabelText('Date prévue')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Créer les interventions standard' })).toBeNull()
     cleanup()
     rendre({ id: 17, reference: 'CH-17', statut: 'planifie', annule: false, interventions, peut_modifier: true, peut_remplir: true })
     await ouvrirInterventions()
     gestes().forEach((b) => expect(b).toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Ajouter' })).toBeInTheDocument()
     cleanup()
     // Clés servies par ligne : elles priment.
     rendre({ id: 18, reference: 'CH-18', statut: 'planifie', annule: false, peut_modifier: true, peut_remplir: true,
@@ -208,6 +213,21 @@ describe('InstallationDetail — ACHT3 gestes refusés masqués', () => {
     await ouvrirInterventions()
     expect(gestes()[0]).toBeInTheDocument()
     expect(gestes()[1]).toBeNull()
+  })
+
+  // T2 — aucun champ ouvert sans bouton d'enregistrement.
+  it('Technicien : les champs de la fiche sont en lecture seule ; ouverts au bureau', async () => {
+    const technicien = { role: 'normal', role_nom: 'Technicien', permissions: ['chantiers_voir', 'installation_gerer', 'intervention_gerer'] }
+    const editables = () => ['Statut', 'Ville', 'Notes', 'Pose réelle le', 'Référence / N° de dossier'].map((l) => screen.getByLabelText(l).matches(':disabled'))
+    rendre({ id: 19, reference: 'CH-19', statut: 'planifie', annule: false, peut_modifier: false, peut_remplir: true }, technicien)
+    await screen.findByText(/Lecture seule/)
+    expect(editables()).toEqual([true, true, true, true, true])
+    expect(screen.queryByRole('button', { name: 'Mettre à jour' })).toBeNull()
+    cleanup()
+    rendre({ id: 20, reference: 'CH-20', statut: 'planifie', annule: false, peut_modifier: true, peut_remplir: true })
+    await screen.findByRole('button', { name: 'Mettre à jour' })
+    expect(editables()).toEqual([false, false, false, false, false])
+    expect(screen.queryByText(/Lecture seule/)).toBeNull()
   })
 
   // ADRG117 — les types d'intervention ne servent qu'au formulaire d'intervention (`intervention_gerer`).

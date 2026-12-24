@@ -23,6 +23,19 @@ def type_fiche_produit(produit):
     return fiche.type_fiche if fiche is not None else ''
 
 
+def caracteristiques_materiel(produit):
+    """Lot 69 — ce qui distingue deux matériels à l'écran, PAR UNITÉ : ``{marque, puissance_kw, capacite_kwh}``.
+    La puissance est celle de l'onduleur (AC) ou du panneau (STC), la capacité est la NOMINALE de la batterie.
+    ``None`` pour ce que la fiche ne publie pas ; jamais un prix."""
+    specs, famille = specs_for_produit(produit), type_fiche_produit(produit)
+    brute = {'onduleur': specs.get('ac_kw'), 'module': specs.get('pmax_wc')}.get(famille)
+    puissance = float(brute or 0) / (1000 if famille == 'module' else 1)
+    capacite = float((specs.get('kwh_nominal') if famille == 'batterie' else None) or 0)
+    return {'marque': (getattr(produit, 'marque', None) or '').strip() or None,
+            'puissance_kw': round(puissance, 4) if puissance > 0 else None,
+            'capacite_kwh': round(capacite, 3) if capacite > 0 else None}
+
+
 def specs_for_produit(produit):
     """PV6 — sous-ensemble de spécifications électriques/dimensions d'un
     produit, lues sur sa FicheTechnique (PV5) et scopées par son

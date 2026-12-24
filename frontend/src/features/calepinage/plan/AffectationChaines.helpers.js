@@ -181,3 +181,60 @@ export function couleurParModule(lignes, mode) {
     .sort((a, b) => (a.cle === null ? 1 : 0) - (b.cle === null ? 1 : 0))
   return { couleurs, legende }
 }
+
+/* P100-04 — LA GRILLE SUIT LE TOIT DESSINÉ. Les centres (`zones[].geometry.panels[].cx/cy`, mètres, x vers l'est,
+   y vers le nord) viennent du document enregistré ; les clés sont celles du serveur (`cle_de_pan` « zone.id » ou
+   « PAN-<rang> », `cle_de_module` « <pan>#<n> », `n` = le numéro stable s'il est porté par tous, sinon le rang). */
+const TOLERANCE_RANGEE_M = 0.25
+
+export function positionsDesModules(document) {
+  const positions = new Map()
+  const zones = document?.zones ?? document?.areas ?? document?.pans
+  if (!Array.isArray(zones)) return positions
+  zones.forEach((zone, rangZone) => {
+    const panneaux = zone?.geometry?.panels
+    if (!Array.isArray(panneaux)) return
+    const numeros = panneaux.map((p) => p?.n)
+    const stables = numeros.every((n) => Number.isInteger(n) && n > 0) && new Set(numeros).size === numeros.length
+    // Le côté vers lequel le pan regarde va en BAS de la grille (plein sud → nord en haut, comme le plan).
+    const azimut = Number.isFinite(zone.geometry.azimuthDeg) ? zone.geometry.azimuthDeg : 180
+    const a = (azimut * Math.PI) / 180
+    const cle = String(zone.id || `PAN-${rangZone + 1}`)
+    panneaux.forEach((p, i) => {
+      if (!Number.isFinite(p?.cx) || !Number.isFinite(p?.cy)) return
+      positions.set(`${cle}#${stables ? numeros[i] : i + 1}`, {
+        u: p.cy * Math.sin(a) - p.cx * Math.cos(a),
+        v: p.cx * Math.sin(a) + p.cy * Math.cos(a),
+      })
+    })
+  })
+  return positions
+}
+
+/** Rang et colonne (dès 1) de chaque module d'un groupe, ou `null` dès qu'UN module n'a pas de position connue. */
+export function grilleDesModules(modules, positions) {
+  if (!modules.length || modules.some((m) => !positions.has(m))) return null
+  const tries = modules.map((module) => ({ module, ...positions.get(module) })).sort((x, y) => x.v - y.v)
+  const rangees = []
+  tries.forEach((t) => {
+    const derniere = rangees[rangees.length - 1]
+    if (derniere && t.v - derniere[0].v <= TOLERANCE_RANGEE_M) derniere.push(t)
+    else rangees.push([t])
+  })
+  rangees.forEach((r) => r.sort((x, y) => x.u - y.u))
+  const ecarts = rangees.flatMap((r) => r.slice(1).map((t, i) => t.u - r[i].u)).filter((e) => e > TOLERANCE_RANGEE_M)
+  const pas = ecarts.length ? ecarts.reduce((min, e) => Math.min(min, e), ecarts[0]) : 1
+  const gauche = tries.reduce((min, t) => Math.min(min, t.u), tries[0].u)
+  const cases = new Map()
+  let colonnes = 1
+  rangees.forEach((r, indice) => {
+    let precedente = 0
+    r.forEach((t) => {
+      // Un trou (obstacle, allée) laisse une colonne vide ; deux modules ne partagent jamais une case.
+      precedente = Math.max(precedente + 1, Math.round((t.u - gauche) / pas) + 1)
+      cases.set(t.module, { rang: indice + 1, colonne: precedente })
+      colonnes = Math.max(colonnes, precedente)
+    })
+  })
+  return { cases, colonnes }
+}

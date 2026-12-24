@@ -390,6 +390,8 @@ export function httpMessage(status, responseData) {
     if (Array.isArray(errors) && errors.length > 0) return errors[0]
     return "Le devis n'a pas pu être créé : données du tracé invalides. Vérifiez le toit puis réessayez."
   }
+  // R105-10 — 401 : la session a expiré, rien n’est parti ; l’écran et le brouillon local restent.
+  if (status === 401) return 'Votre session a expiré : reconnectez-vous, votre travail est gardé.'
   if (status === 403) return "Accès refusé pour ce lead. Contactez un administrateur."
   if (status === 404) return "Lead introuvable côté ERP. Vérifiez le lien puis réessayez."
   if (status >= 500) return 'Le serveur ne répond pas pour le moment : réessayez dans un instant.'

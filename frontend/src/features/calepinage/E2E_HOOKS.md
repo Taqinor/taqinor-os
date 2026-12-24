@@ -1065,6 +1065,7 @@ retiré plus un hook ajouté.
 | `cal-barre-outils-carte` | étape Toit : barre d’outils flottante au bas de la carte. |
 | `cal-toit-formes` | étape Toit : grille des formes du toit. |
 | `cal-toit-dimensions` | étape Toit : longueur et largeur du toit. |
+| `cal-toit-erreur-cote` | étape Toit : refus d'une cote, sous son champ. |
 | `cal-toit-pente-carte` | étape Toit : carte « Pente et orientation ». |
 | `cal-toit-pente-confirmer` | étape Toit : bouton « Confirmer » de la pente. |
 | `cal-toit-pente-inconnue` | étape Toit : bouton « Je ne la connais pas ». |
@@ -1095,6 +1096,7 @@ retiré plus un hook ajouté.
 | `cal-carte-soleil` | étape Panneaux : légende d’ensoleillement et lecteur du soleil sur la carte. |
 | `cal-elec-devis-retenu` | étape Électrique : « Repris du devis <référence> (option …) » sous la carte de l’onduleur, avec l’écart d’une saisie contraire (ACAL1952). |
 | `cal-elec-onduleur` | étape Électrique : carte de l’onduleur. |
+| `cal-elec-nombre-onduleurs` | étape Électrique, carte de l’onduleur : le nombre d’onduleurs saisi (`nombre_onduleurs`) ; vide = le calcul propose (P100-07). |
 | `cal-elec-onduleur-raison` | étape Électrique, carte de l’onduleur : la raison servie d’un triphasé plus gros que la pose (`onduleur_raison`) ; absente sans raison. |
 | `cal-elec-onduleur-propose` | étape Électrique, carte de l’onduleur : « proposé par le calcul : X », affiché à côté de la valeur quand aucun onduleur n’est désigné ; absent sinon. |
 | `cal-elec-onduleur-placer` | étape Électrique, barre de la carte : « Placer l’onduleur » (arme la pose ; le toucher de la carte le pose et propose son tracé DC — ACAL1317). |
@@ -1180,6 +1182,25 @@ retiré plus un hook ajouté.
 | `cal-releve` | écran « Relevé de visite » au téléphone (`/calepinage/:id/releve`). |
 | `cal-vue-client` | écran « Montrer au client » (`/calepinage/:id/client`). |
 | `cal-client-moteur-echec` | « Montrer au client » : le moteur du toit n’a pas pu se charger (panneaux non dessinés) — « Réessayer » recharge la page (ACAL1353). |
+
+## BandeauBrouillon — sorti de `ToitureDesign.jsx` (`atelier/BandeauBrouillon.jsx`)
+
+| Hook | Sémantique |
+|---|---|
+| `cal-brouillon-bandeau` | bandeau de reprise d’un brouillon non enregistré (jamais bloquant ; présent tant que l’utilisateur n’a pas choisi). |
+| `cal-brouillon-detail` | bandeau de brouillon : la phrase de détail (repliée au téléphone). |
+| `cal-brouillon-detail-toggle` | bandeau de brouillon : « Voir le détail » / « Masquer le détail » (téléphone). |
+| `cal-brouillon-ignorer` | bandeau de brouillon : « Effacer ce brouillon ». |
+| `cal-brouillon-perime` | bandeau de brouillon : la mention « le dossier a été modifié depuis » (brouillon d’avant un enregistrement fait ailleurs, R105-2). |
+| `cal-brouillon-reprendre` | bandeau de brouillon : « Reprendre le brouillon » (ou « Reprendre mon brouillon sur la nouvelle version »). |
+| `cal-brouillon-resume` | bandeau de brouillon : ce qu’il contient (« 14 panneaux posés · étape Panneaux », R105-5). |
+
+## BandeauxAtelier — déplacés de `ToitureDesign.jsx` (`atelier/BandeauxAtelier.jsx`)
+
+| Hook | Sémantique |
+|---|---|
+| `cal-erreur-chargement` | le chargement a échoué : le message, « Rien n’a été modifié » en mode calepinage. |
+| `cal-reessayer-chargement` | « Réessayer » de ce message (recharge la page). |
 
 ## AlertesEnregistrement — déplacées de `ToitureDesign.jsx` (`atelier/AlertesEnregistrement.jsx`)
 
