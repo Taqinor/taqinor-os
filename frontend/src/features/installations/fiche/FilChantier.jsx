@@ -27,8 +27,10 @@ function dateDuFil(iso) {
 // Passe 2 bureau — une date ISO brute servie dans un titre ou un détail
 // (« Date de pose prévue : — → 2026-12-21 ») est dite en mots ; rien d'autre ne change.
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
+// « au lieu du 26 déc.. » : le point du mois abrégé finit déjà la phrase (« … » n'est pas touché).
+const POINT_DOUBLE = /(?<!\p{L})(janv|févr|avr|juil|sept|oct|nov|déc)\.\.(?!\.)/giu
 const lisible = (t) => (typeof t === 'string'
-  ? t.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (s, a, m, j) => (MOIS[+m - 1] && +j >= 1 && +j <= 31 ? `${+j === 1 ? '1er' : +j} ${MOIS[+m - 1]} ${a}` : s))
+  ? t.replace(POINT_DOUBLE, '$1.').replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (s, a, m, j) => (MOIS[+m - 1] && +j >= 1 && +j <= 31 ? `${+j === 1 ? '1er' : +j} ${MOIS[+m - 1]} ${a}` : s))
   : t)
 // Compteur de la pastille Matériel : celui du fil, à défaut celui que sert
 // « Prêt à poser » (point `materiel`, forme « n / m ») ; sinon aucun nombre.

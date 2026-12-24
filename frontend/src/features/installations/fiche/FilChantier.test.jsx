@@ -211,6 +211,12 @@ describe('ACHT1201 — FilChantier', () => {
     } finally { window.matchMedia = mm }
   })
 
+  it.each([['Le client propose le 27 déc. au lieu du 26 déc..', 'Le client propose le 27 déc. au lieu du 26 déc.'], ['À voir en déc...', 'À voir en déc...']])(
+    'point du mois abrégé : « %s » se lit « %s »', (servi, lu) => {
+      render(<FilChantier fil={{ compteurs: {}, entrees: [{ id: 'n', genre: 'note', date_heure: '2026-12-20T09:00:00+01:00', titre: servi }] }} />)
+      expect(titres()).toEqual([lu])
+    })
+
   it.each([[0, 'Photos'], [9, 'Photos 9']])('compteur de photos servi %s : la pastille dit « %s »', (photos, nom) => {
     render(<FilChantier fil={{ entrees: [], compteurs: { photos } }} />)
     expect(screen.getByRole('button', { name: nom })).toBeInTheDocument()
