@@ -979,3 +979,19 @@ describe('MaterielChantiers — ACHT1403, verdict 7 du lot 3', () => {
     } finally { vi.useRealTimers() }
   })
 })
+
+describe('MaterielChantiers — ACHT1403 : chaque ligne mène à sa fiche', () => {
+  it('chaque ligne, à poser comme déjà sur le chantier, porte /chantiers?id=<son chantier> sur le nom du client', async () => {
+    const r = reponse((d) => { d.deja_sur_chantier.push({ ...structuredClone(d.deja_sur_chantier[0]), installation_id: 990, client: 'Villa Témoin', ville: 'Rabat' }) })
+    const attendus = [...r.data.chantiers, ...r.data.deja_sur_chantier].map((c) => [`${c.client}${c.ville ? ` — ${c.ville}` : ''}`, `/chantiers?id=${c.installation_id}`])
+    expect(r.data.chantiers.length).toBeGreaterThan(1)
+    expect(r.data.deja_sur_chantier.length).toBeGreaterThan(1)
+    const { container } = await rendre(r)
+    // Une ligne sans lien rend [null, null] : elle ne peut pas passer inaperçue.
+    const rendus = [...container.querySelectorAll('.mat-ligne')].map((li) => {
+      const lien = li.querySelector('.mat-ligne__texte a')
+      return [lien?.textContent ?? null, lien?.getAttribute('href') ?? null]
+    })
+    expect(rendus).toEqual(attendus)
+  })
+})
