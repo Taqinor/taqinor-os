@@ -39,6 +39,7 @@ from authentication.models import Company
 from core.models import TenantTheme
 
 from .acal_livrables_helpers import calepinage_simule_reel, patch_materiel
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 User = get_user_model()
 
@@ -399,7 +400,7 @@ class EmpreinteLivrableTest(TestCase):
             self.assertEqual((marque['logo_html'], marque['logo_garde_html']),
                              ('', ''))
         self.assertEqual(empreinte_livrable._marque(None)['logo_cle'], '')
-        self.assertEqual(empreinte_livrable.VERSION_RENDU, 5)
+        self.assertEqual(empreinte_livrable.VERSION_RENDU, 6)
 
     def test_sensible_a_la_langue_et_aux_sections(self):
         base = self._empreinte('fr', None)

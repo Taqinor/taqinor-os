@@ -632,7 +632,7 @@ describe('Suppose — « Ce qui est supposé » (ACAL980)', () => {
       .toHaveAttribute('href', '/calepinage/7?onglet=materiel-electrique')
     const lead = etiquette('consommation_facture_lead')
     expect(lead).toHaveTextContent(/^À vérifier : /)
-    expect(within(lead).getByRole('link', { name: /fiche du lead/ })).toHaveAttribute('href', '/crm/leads/42')
+    expect(within(lead).getByRole('link', { name: /fiche du lead/ })).toHaveAttribute('href', '/crm/leads/42?champ=facture_hiver')
     expect(screen.queryAllByText(/À renseigner/)).toHaveLength(1)
   })
 

@@ -49,6 +49,7 @@ from .acal_livrables_helpers import LAYOUT_SIMULABLE, patch_materiel
 from .test_cal171_planche import LAYOUT
 from apps.calepinage.models import Calepinage
 from .test_api_liste import BaseApiCalepinage, url_detail
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 RACINE_APP = pathlib.Path(__file__).resolve().parents[1]
 CONTRAT = json.loads(

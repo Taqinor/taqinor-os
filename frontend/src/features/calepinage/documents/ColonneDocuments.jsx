@@ -9,6 +9,7 @@ import Vignette from './Vignettes'
 import { CARTE_PAR_DEFAUT } from './cartesGuide'
 import { publicDeLaPiece } from './publicDesPieces'
 import { useModeExpert } from '../atelier/modeExpert'
+import Attente from './Attente'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
 import { lienEtape, lienManque } from '../production/lienManque'
@@ -134,7 +135,7 @@ export function AvisDeCarte({ carte }) {
   )
 }
 
-function Carte({ calepinageId, carte, publics, controles, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
+function Carte({ calepinageId, carte, publics, controles, choisie, enCours, enFond, erreurs, onChoisir, onTelecharger }) {
   const { disponible } = carte
   // Lot 69 — une préparation qui dure : au-delà du délai, la carte le dit et propose de relancer (pièces `documents/` seulement).
   const [longue, setLongue] = useState(false)
@@ -185,11 +186,10 @@ function Carte({ calepinageId, carte, publics, controles, choisie, enCours, erre
           <p className="cdoc-carte-motif" data-testid={`cal-docs-motif-${carte.cle}`}>{carte.motif}</p>
         ) : null}
         {preparation ? (
-          <p className="cdoc-carte-motif" role="status" data-testid="cal-docs-attente">
-            {longue
+          <Attente className="cdoc-carte-motif cdoc-carte-mention" role="status" data-testid="cal-docs-attente"
+            texte={longue
               ? 'La préparation dure plus longtemps que prévu : elle continue, patientez.'
-              : `Préparation en cours : jusqu'à ${MINUTES_DE_DELAI} minutes.`}
-          </p>
+              : enFond ? 'Préparation en cours.' : `Préparation en cours : jusqu'à ${MINUTES_DE_DELAI} minutes.`} />
         ) : null}
         <Erreurs erreurs={erreurs} />
         {!enCours && erreurs?.length && carte.source === 'document' && !carte.livre ? (
@@ -209,7 +209,7 @@ function Carte({ calepinageId, carte, publics, controles, choisie, enCours, erre
 }
 
 export default function ColonneDocuments({
-  calepinageId = null, cartes, enregistreLe = null, enCoursDe, apercuEnVolDe = () => false, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null, publics,
+  calepinageId = null, cartes, enregistreLe = null, enCoursDe, enFondDe = () => false, apercuEnVolDe = () => false, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null, devisEnvoye = null, publics,
 }) {
   const [expert, basculerExpert] = useModeExpert()
   const lecture = useEtatLecturePret(calepinageId)
@@ -240,6 +240,7 @@ export default function ColonneDocuments({
       <div className="cdoc-docs-tete">
         <h2 id="cdoc-docs-titre" className="cdoc-titre">Documents du projet</h2>
         {heure ? <span className="cdoc-sous">{`Faits à partir de la version enregistrée à ${heure}.`}</span> : null}
+        {devisEnvoye}
       </div>
       {cartes.length === 0 ? (
         <>
@@ -252,7 +253,7 @@ export default function ColonneDocuments({
             onTelecharger={onTelecharger} chargerHtml={chargerHtml} chargerPdf={chargerPdf} note={note} />
           <div className="cdoc-cartes">
             {cartes.map((carte) => (
-              <Carte key={carte.cle} calepinageId={calepinageId} carte={carte} publics={publics} controles={controles} choisie={carte.cle === choisie.cle} enCours={enCoursDe(carte)}
+              <Carte key={carte.cle} calepinageId={calepinageId} carte={carte} publics={publics} controles={controles} choisie={carte.cle === choisie.cle} enCours={enCoursDe(carte)} enFond={enFondDe(carte)}
                 erreurs={erreursDe(carte)} onChoisir={setCleChoisie} onTelecharger={onTelecharger} />
             ))}
             {/* D107-9 — le Guidé ne montre que cinq pièces : il dit où sont les autres et y mène. */}

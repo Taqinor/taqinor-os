@@ -9,7 +9,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
 vi.mock('../../../api/calepinageApi', () => ({
-  default: { calepinages: { resultat: vi.fn() }, parametres: { get: vi.fn() } },
+  default: { calepinages: { resultat: vi.fn(), pertes: vi.fn() }, parametres: { get: vi.fn() } },
 }))
 
 vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
@@ -23,10 +23,14 @@ import ResultatIncomplet from './ResultatIncomplet'
 import ResultatHeros from './ResultatHeros'
 import TuileCouverture from './TuileCouverture'
 import TuilesResultat from './TuilesResultat'
+import { MoisParMois } from './GraphiqueMensuel'
 import PiedResultats from './PiedResultats'
 import LigneSurLaDuree from './LigneSurLaDuree'
-import { ProductionDuDevis, ProductionDeLaConception } from '../atelier/coque/etapes/EtapeResultats'
+import EtapeResultats, { ProductionDuDevis, ProductionDeLaConception } from '../atelier/coque/etapes/EtapeResultats'
+import { oublierLecturesServies } from '../atelier/coque/etapes/panneaux/lectures'
+import { declarerSource } from '../atelier/simulationFraiche'
 import ResultatAvantSimulation from './ResultatAvantSimulation'
+import { etatSimulation, mentionSimulation, natureSimulation, simulationAJour } from './chiffresServis'
 import { productionPubliee } from '../atelier/coque/etapes/panneaux/sources'
 
 // Charge du contrat partagé (variante nommée), servie par le mock d'API,
@@ -359,6 +363,46 @@ describe('R104-3 — une simulation servie « à jour » ne demande pas d’êtr
   it('périmée : le motif servi reste entier (la relance est alors la bonne réponse)', () => {
     expect(tuile(sansConso(true))).toHaveTextContent(MOTIF)
   })
+
+  // La nature SERVIE (`production_nature`, la même fonction serveur que la liste) décide ; sans elle (serveur d'avant),
+  // `simule` et `simulation_perimee`. Batterie du devis changée : les chiffres restent servis, jamais dits à jour.
+  it('la nature servie décide, le repli ne sert que sans elle', () => {
+    const lu = (etat, plus = {}) => {
+      const d = { ...exempleContrat('calepinage', 'calepinage_resultat', etat), ...plus }
+      return [natureSimulation(d), simulationAJour(d), etatSimulation(d).simule]
+    }
+    expect(lu('exemple')).toEqual(['simulation_a_jour', true, true])
+    expect(lu('exemple_perime')).toEqual(['simulation_perimee', false, false])
+    expect(lu('exemple_vide')).toEqual([null, false, false])
+    const batterieChangee = { simulation_perimee: true, production_nature: 'simulation_perimee' }
+    expect(lu('exemple', batterieChangee)).toEqual(['simulation_perimee', false, false])
+    expect(lu('exemple', { production_nature: 'simulation_perimee' })).toEqual(['simulation_perimee', false, false])
+    expect(lu('exemple', { production_nature: undefined })).toEqual(['simulation_a_jour', true, true])
+    expect(lu('exemple', { production_nature: undefined, simulation_perimee: true })).toEqual(['simulation_perimee', false, false])
+  })
+
+  it('P50 rangé sans empreinte (R104-3-P50) : ni à jour ni périmée, « non vérifiée : relancez la simulation »', () => {
+    const d = { ...exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide'), production_nature: 'simulation_non_verifiee' }
+    expect([d.simule, natureSimulation(d), etatSimulation(d).simule, mentionSimulation(d)])
+      .toEqual([false, 'simulation_non_verifiee', false, null])
+    render(<MemoryRouter><ResultatAvantSimulation calepinageId={1} data={d} /></MemoryRouter>)
+    expect(screen.getByTestId('cal-avant-titre')).toHaveTextContent('Simulation non vérifiée : relancez la simulation')
+  })
+
+  it('la barre de l’atelier dit la même chose que l’étape : à jour, partielle, ou rien', () => {
+    const d = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    const partielle = { avertissements: ['10 panneaux sont câblés mais absents de la simulation : …'] }
+    expect(mentionSimulation(d)).toBe('Simulation à jour')
+    expect(mentionSimulation({ ...d, ...partielle })).toBe('Simulation partielle')
+    expect(mentionSimulation({ ...d, ...partielle, production_nature: 'simulation_perimee' })).toBeNull()
+    // Un calcul rangé sans aucune production (`simule` faux) : l'étape n'affiche aucun chiffre, la barre ne dit pas « à jour ».
+    expect(mentionSimulation({ ...d, simule: false, production_nature: null, simulation_perimee: false })).toBeNull()
+    expect(mentionSimulation(null)).toBeNull()
+  })
+
+  it('la nature servie « périmée » garde le motif entier', () => {
+    expect(tuile({ ...sansConso(false), production_nature: 'simulation_perimee' })).toHaveTextContent(MOTIF)
+  })
 })
 
 /* R104-4 / R104-6 — autoconsommation et surplus absents : l'écran dit POURQUOI (consommation inconnue, simulation sans
@@ -396,6 +440,31 @@ describe('R104-4 / R104-6 — une part absente dit pourquoi et quel champ la dé
     expect(t.querySelector('.cal-res-tuile-valeur').textContent).toBe('—')
     expect(t).toHaveTextContent('non servis par cette simulation')
     expect(t).not.toHaveTextContent('Aucune consommation connue')
+  })
+
+  /* Le serveur dit la raison, le champ et la cible (`consommation_a_renseigner`) : l'écran les LIT, sans déduire. */
+  const servie = (exemple) => exempleContrat('calepinage', 'calepinage_resultat', exemple)
+
+  it('raison, champ et cible SERVIS : la tuile les dit et mène à la fiche servie, jamais au lead deviné', () => {
+    const attendu = servie('consommation_a_renseigner')
+    const t = tuile({ ...sansConso(), consommation_a_renseigner: attendu }, { leadId: 77 })
+    expect(t).toHaveTextContent(attendu.raison)
+    expect(t).not.toHaveTextContent('saisissez la consommation')
+    const champ = t.querySelector('[data-tuile="champ-a-renseigner"]')
+    expect(champ).toHaveTextContent(attendu.champ)
+    expect(within(champ).getByRole('link', { name: 'Ouvrir la fiche du lead' })).toHaveAttribute('href', `/crm/leads/${attendu.cible.lead}?champ=facture_hiver`)
+  })
+
+  it('servie sans cible : le champ sans lien ; sans champ (hors réseau) : la raison seule', () => {
+    const sansLead = servie('consommation_a_renseigner_sans_lead')
+    const champ = tuile({ ...sansConso(), consommation_a_renseigner: sansLead }, { leadId: 77 }).querySelector('[data-tuile="champ-a-renseigner"]')
+    expect(champ).toHaveTextContent(sansLead.champ)
+    expect(within(champ).queryByRole('link')).toBeNull()
+    cleanup()
+    const horsReseau = servie('consommation_a_renseigner_hors_reseau')
+    const t = tuile({ ...sansConso(), consommation_a_renseigner: horsReseau }, { leadId: 77 })
+    expect(t).toHaveTextContent(horsReseau.raison)
+    expect(t.querySelector('[data-tuile="champ-a-renseigner"]')).toBeNull()
   })
 
   it('part servie : aucune ligne « à renseigner »', () => {
@@ -449,5 +518,74 @@ describe('R104-11 — la batterie du devis non simulée est dite sur chaque éta
     const t = tuile(d)
     expect(t.querySelector('.cal-res-tuile-valeur').textContent).toBe('—')
     expect(t.querySelector('[data-tuile="batterie-du-devis"]')).toHaveTextContent(servie.phrase)
+  })
+
+  it('`batterie_du_devis` servie (devis du lead, sans consommation) : dite sans l’ancienne clé, et seule quand les deux le sont', () => {
+    const neuve = exempleContrat('calepinage', 'calepinage_resultat', 'batterie_du_devis_option')
+    const d = { ...base(), batterie_du_devis: neuve }
+    d.autoconsommation = { ...d.autoconsommation, taux_couverture: null }
+    expect(tuile(d).querySelector('[data-tuile="batterie-du-devis"]').textContent).toBe(`${neuve.phrase} ${neuve.geste}`)
+    cleanup()
+    delete d.batterie_du_devis_non_simulee
+    expect(tuile(d).querySelector('[data-tuile="batterie-du-devis"]').textContent).toBe(`${neuve.phrase} ${neuve.geste}`)
+  })
+})
+
+/* R104-4 — facture saisie mais non convertie : le lien ouvre la fiche sur le champ NOMMÉ (le kWh mensuel déclaré). */
+describe('Part de la consommation — la cible vise le champ nommé (R104-4)', () => {
+  it('le lien de la tuile ouvre la fiche sur conso_mensuelle_kwh', () => {
+    const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
+    d.autoconsommation = { ...d.autoconsommation, taux_couverture: null }
+    d.consommation_a_renseigner = exempleContrat('calepinage', 'calepinage_resultat', 'consommation_a_renseigner_fiche_non_lue')
+    render(<MemoryRouter><TuilesResultat data={d} /></MemoryRouter>)
+    expect(screen.getByRole('link', { name: 'Ouvrir la fiche du lead' }))
+      .toHaveAttribute('href', '/crm/leads/1742?champ=conso_mensuelle_kwh')
+  })
+})
+
+/* R104-6 — une seule raison pour la part absente : « Mois par mois » dit celle de la tuile. */
+describe('Part de la consommation — une seule raison en Guidé (R104-6)', () => {
+  it('« Mois par mois » redit la raison servie, pas le motif rangé', () => {
+    const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
+    d.autoconsommation = { taux_couverture: null, par_mois: null, motif_absence: 'saisissez la consommation' }
+    d.production.mensuel = [{ mois: 6, p50_kwh: 1200 }]
+    d.consommation_a_renseigner = exempleContrat('calepinage', 'calepinage_resultat', 'consommation_a_renseigner')
+    render(<MemoryRouter><TuilesResultat data={d} /><MoisParMois data={d} calepinageId={1} /></MemoryRouter>)
+    const { raison } = d.consommation_a_renseigner
+    expect(document.querySelector('[data-tuile="couverture"]')).toHaveTextContent(raison)
+    expect(screen.getByTestId('cal-res-mois-sans-conso').textContent).toBe(`Consommation non tracée : ${raison}`)
+  })
+})
+
+/* R104-11 — période météo partielle (aucun P50 annuel) : ni tuiles ni « incomplet », mais la batterie du devis et la
+   consommation à renseigner restent dites. */
+describe('Étape Résultats — période météo partielle : batterie et consommation dites (R104-11)', () => {
+  beforeEach(() => {
+    oublierLecturesServies()
+    declarerSource(1, `r104-11-periode-${Math.random()}`)
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+  })
+
+  it('la phrase de la batterie, la raison, le champ et le lien de la fiche sont à l’écran', async () => {
+    const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
+    const batterie = exempleContrat('calepinage', 'calepinage_resultat', 'batterie_du_devis')
+    const conso = exempleContrat('calepinage', 'calepinage_resultat', 'consommation_a_renseigner')
+    Object.assign(d, {
+      simule: true, simulation_perimee: false, conception: null, batterie_du_devis: batterie, consommation_a_renseigner: conso,
+      periode_meteo: { mois: [1, 2], manquants: [3], perimee: false, message: 'Le fichier météo ne couvre que 2 mois.' },
+    })
+    d.autoconsommation = { ...d.autoconsommation, taux_couverture: null }
+    Object.assign(d.production.total, { p50_kwh: null, complete: false })
+    const lecture = (data) => ({ data })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture(d))
+    render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
+    await screen.findByTestId('cal-periode-meteo-resultat', {}, { timeout: 8000 })
+    expect(document.querySelector('[data-zone="batterie-du-devis"]').textContent).toBe(`${batterie.phrase} ${batterie.geste}`)
+    const bloc = document.querySelector('[data-zone="consommation-a-renseigner"]')
+    expect(bloc).toHaveTextContent(conso.raison)
+    expect(bloc).toHaveTextContent(conso.champ)
+    expect(within(bloc).getByRole('link', { name: 'Ouvrir la fiche du lead' }))
+      .toHaveAttribute('href', '/crm/leads/1742?champ=facture_hiver')
+    expect(screen.queryByTestId('cal-resultats-tuiles')).toBeNull()
   })
 })

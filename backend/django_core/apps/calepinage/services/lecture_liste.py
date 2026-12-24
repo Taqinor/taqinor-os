@@ -43,6 +43,7 @@ from core import cache as cache_societe
 from ..selectors import ETAPES_COMMERCIALES, annoter_etape_commerciale
 from .approbation import annoter_statut_derive
 from .comparaison import CLE_EMPREINTE_POSE, pose_simulee_perimee
+from .fraicheur import NATURE_SIMULATION_NON_VERIFIEE, NATURE_SIMULATION_PERIMEE, nature_de_la_simulation
 from .valeurs import nombre
 
 #: Le nom que la liste des calepinages donne à chaque filtre (CalepinageList.jsx) :
@@ -55,6 +56,7 @@ LIBELLES_FILTRES = {'lead': 'Lead', 'client': 'Client',
 STATUTS_COMPTES = ('brouillon', 'valide', 'perime', 'refuse')
 
 _ATTR_P50 = '_liste_p50_texte'
+_ATTR_PERIODE = '_liste_periode_texte'
 _ATTR_MODULES_SIMULES = '_liste_modules_simules_texte'
 _ATTR_KWC_SIMULE = '_liste_kwc_simule_texte'
 _ATTR_KWC_PRODUCTION = '_liste_kwc_production_texte'
@@ -84,10 +86,6 @@ DUREE_RESUME_S = 24 * 3600
 #: redevient « non vérifiée » avec sa date : on perd une information, jamais on n'en affirme une fausse.
 DUREE_JUGEMENT_S = 90 * 24 * 3600
 
-#: ``production_nature`` : ce que ``production_kwh_an`` est.
-NATURE_SIMULATION_NON_VERIFIEE = 'simulation_non_verifiee'
-NATURE_SIMULATION_PERIMEE = 'simulation_perimee'
-
 
 def annoter(queryset):
     """La requête de liste sans ses colonnes lourdes (:data:`COLONNES_LOURDES`). Les valeurs
@@ -105,6 +103,7 @@ def _extraits():
     pose = KeyTextTransform('pose', 'resultat')
     en_tete = KeyTextTransform(CLE_SIMULATION, 'resultat')
     return {_ATTR_P50: KeyTextTransform('p50_kwh', total),
+            _ATTR_PERIODE: KeyTextTransform('periode_kwh', total),
             _ATTR_KWC_PRODUCTION: KeyTextTransform('kwc', total),
             _ATTR_MODULES_SIMULES: KeyTextTransform('total_modules', pose),
             _ATTR_KWC_SIMULE: KeyTextTransform('kwc', pose),
@@ -311,9 +310,9 @@ def _cle_du_jugement(pk, empreinte, calcule_le):
 
 
 def ranger_jugement(calepinage, servi):
-    """Range le verdict de l'empreinte ENTIÈRE que ``GET resultat/`` vient de rendre (``servi``) :
-    périmée ou non. Sans simulation empreintée, rien n'a été jugé : rien n'est rangé. Best-effort
-    (cache par société), aucune requête SQL."""
+    """Range le verdict de l'empreinte ENTIÈRE que ``GET resultat/`` sert : la ``production_nature`` de
+    ``servi`` (``fraicheur.avec_nature``), telle quelle, jamais jugée une seconde fois. Sans simulation
+    empreintée, rien n'a été jugé : rien n'est rangé. Best-effort (cache par société), aucune requête SQL."""
     from .electrique import CLE_SIMULATION
 
     resultat = calepinage.resultat if isinstance(calepinage.resultat, dict) else {}
@@ -322,7 +321,7 @@ def ranger_jugement(calepinage, servi):
         return
     cache_societe.set(
         calepinage.company_id, _cle_du_jugement(calepinage.pk, en_tete['hash_entree'], en_tete.get('calcule_le')),
-        {'perimee': bool(servi.get('simulation_perimee'))}, DUREE_JUGEMENT_S)
+        {'nature': servi['production_nature']}, DUREE_JUGEMENT_S)
 
 
 def _jugee_perimee(calepinage):
@@ -335,11 +334,14 @@ def _jugee_perimee(calepinage):
         return False
     juge = cache_societe.get(
         societe, _cle_du_jugement(pk, empreinte, getattr(calepinage, _ATTR_CALCULE_LE, None)))
-    return isinstance(juge, dict) and juge.get('perimee') is True
+    # ``perimee`` : la forme d'avant R104-3, encore en cache jusqu'à :data:`DUREE_JUGEMENT_S`.
+    return isinstance(juge, dict) and (juge.get('nature') == NATURE_SIMULATION_PERIMEE
+                                       or juge.get('perimee') is True)
 
 
 def production_servie(calepinage):
-    """``(p50, nature)`` de la carte, jugés UNE fois par ligne.
+    """``(p50, nature)`` de la carte, jugés UNE fois par ligne ; la nature est dite par la fonction de
+    ``GET resultat/`` (:func:`fraicheur.nature_de_la_simulation`).
 
     * ``(p50, 'simulation_non_verifiee')`` — le P50 enregistré, que rien de rangé ne contredit ;
       l'empreinte entière n'est pas jugée ici : la carte l'écrit avec sa date
@@ -347,6 +349,7 @@ def production_servie(calepinage):
     * ``(None, 'simulation_perimee')`` — un P50 est rangé mais ne décrit plus le dossier (autre
       nombre de modules, autre kWc, pose modifiée, saisie ou réglage changé, ou verdict rendu à
       l'ouverture du dossier) : jamais servi, la carte le dit au lieu de l'afficher comme actuel ;
+    * ``(None, 'simulation_non_verifiee')`` — simulée sans P50 annuel (période partielle) ;
     * ``(None, None)`` — aucune simulation lisible (ou ligne non annotée)."""
     memo = getattr(calepinage, _ATTR_PRODUCTION, None)
     if memo is not None:
@@ -354,18 +357,37 @@ def production_servie(calepinage):
     if not hasattr(calepinage, _ATTR_P50):
         return (None, None)  # ligne non annotée (détail, écriture) : la liste est seule à le servir
     p50 = _positif(getattr(calepinage, _ATTR_P50))
-    if p50 is None:
-        resultat = (None, None)
-    elif (_perimee_sans_jugement(calepinage) or not _simulation_a_jour(calepinage)
-          or _jugee_perimee(calepinage)):
-        resultat = (None, NATURE_SIMULATION_PERIMEE)
-    else:
-        resultat = (int(round(p50)), NATURE_SIMULATION_NON_VERIFIEE)
+    energie = p50 is not None or any(
+        nombre(getattr(calepinage, nom, None)) is not None for nom in (_ATTR_P50, _ATTR_PERIODE))
+    nature = nature_de_la_simulation(energie=energie, contredite=(
+        (energie or bool(getattr(calepinage, _ATTR_HASH_SIMULATION, None)))
+        and (_perimee_sans_jugement(calepinage) or not _simulation_a_jour(calepinage)
+             or _jugee_perimee(calepinage))))
+    resultat = (int(round(p50)) if p50 is not None and nature == NATURE_SIMULATION_NON_VERIFIEE else None, nature)
     try:
         setattr(calepinage, _ATTR_PRODUCTION, resultat)
     except AttributeError:  # objet figé : pas de mémo, rien de faux
         pass
     return resultat
+
+
+def nature_rangee(porteur):
+    """R104-3-P50 — la nature que la LISTE dit d'une énergie rangée SANS ``hash_entree`` (``resultat/`` n'a
+    alors aucune empreinte à juger et ne servait rien) ; ``None`` dans tous les autres cas. Une variante n'est
+    pas dans la liste : rien ne la vérifie."""
+    from .electrique import CLE_SIMULATION
+
+    resultat = porteur.resultat if isinstance(porteur.resultat, dict) else {}
+    en_tete, production = resultat.get(CLE_SIMULATION), resultat.get('production')
+    total = production.get('total') if isinstance(production, dict) else None
+    if (isinstance(en_tete, dict) and en_tete.get('hash_entree')) or not isinstance(total, dict) or all(
+            nombre(total.get(cle)) is None for cle in ('p50_kwh', 'periode_kwh')):
+        return None
+    if hasattr(porteur, 'calepinage_id'):
+        return NATURE_SIMULATION_NON_VERIFIEE
+    ligne = type(porteur).objects.filter(company_id=porteur.company_id, pk=porteur.pk).annotate(
+        **_extraits()).first()
+    return None if ligne is None else production_servie(ligne)[1]
 
 
 def production_annuelle(calepinage):

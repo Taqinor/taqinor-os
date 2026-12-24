@@ -47,14 +47,19 @@ LIBELLE_AVANT_RESTAURATION = 'Avant restauration de #{version}'
 #: ACAL117 — la conception d'origine d'une copie (``variantes.dupliquer``).
 LIBELLE_CONCEPTION_ORIGINE = "Conception d'origine (copie de #{source})"
 
+#: R104-10 — l'état d'avant « Retenir » et d'avant « ne plus retenir » (``services.variantes``).
+LIBELLE_AVANT_RETENUE = 'Avant de retenir « {nom} »'
+LIBELLE_AVANT_RETOUR = 'Avant de ne plus retenir « {nom} »'
+
 #: Les versions PIVOTS ne sont JAMAIS purgées (``purger_versions``) : la
 #: preuve de ce qui a été envoyé (ACAL92), le retour arrière d'une
-#: restauration (ACAL45), l'origine d'une copie (ACAL117). Préfixes tirés des
+#: restauration (ACAL45), l'origine d'une copie (ACAL117), ce que « Retenir »
+#: et « Revenir » défont (R104-10-d). Préfixes tirés des
 #: libellés ci-dessus — un seul endroit à tenir.
 PREFIXES_VERSIONS_PIVOTS = tuple(
     gabarit.split('{', 1)[0] for gabarit in (
         LIBELLE_VERSION_ENVOYEE, LIBELLE_AVANT_RESTAURATION,
-        LIBELLE_CONCEPTION_ORIGINE))
+        LIBELLE_CONCEPTION_ORIGINE, LIBELLE_AVANT_RETENUE, LIBELLE_AVANT_RETOUR))
 
 
 class VersionInvalide(ValueError):

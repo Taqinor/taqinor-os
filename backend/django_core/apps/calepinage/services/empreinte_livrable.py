@@ -81,11 +81,13 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: 4 aussi : un métré de terre sans longueur connue s'imprime « à mesurer à
 #: la visite », plus « 0 m » ; de même la terre forfaitaire quand une longueur
 #: manque, et un métré partiel dit les tronçons à mesurer.
-#: 5 (24/12/2026) : les notes internes ne sortent que des pièces internes ; les
+#: 5 (24/12/2026) : le plan de pose n'imprime plus de cote fausse pour un
+#: obstacle au bord du pan (``planche_pan._cotes_des_obstacles``).
+#: 6 (24/12/2026) : les notes internes ne sortent que des pièces internes ; les
 #: documents et leurs noms disent l'heure d'enregistrement de la pose dessinée.
-#: 5 aussi : le schéma porte la référence du devis lié et la date d'édition ;
+#: 6 aussi : le schéma porte la référence du devis lié et la date d'édition ;
 #: le « Document as-built » s'appelle « Plan de recollement (as-built) ».
-VERSION_RENDU = 5
+VERSION_RENDU = 6
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
@@ -93,7 +95,8 @@ VERSION_RENDU = 5
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
-    5: '289df3f1ee82fc5b74b7ecce5c7486fdb6e7a41591127e3f13714387a3947487',
+    6: '289df3f1ee82fc5b74b7ecce5c7486fdb6e7a41591127e3f13714387a3947487',
+    5: '4765d4c7207c5cf3cedfb31d0123120774d9d7777fad84d99b2cdb0905d38335',
     4: '4765d4c7207c5cf3cedfb31d0123120774d9d7777fad84d99b2cdb0905d38335',
     3: '78fb1bb80754aa9c0311f14596ac58a1663457d27b88da3a1e3dedfc9a3f91b5',
 }

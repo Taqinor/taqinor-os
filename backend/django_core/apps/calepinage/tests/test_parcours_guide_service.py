@@ -18,6 +18,7 @@ import unittest
 from apps.calepinage.services.parcours_guide import (
     ETAPES, _etapes_du_parcours, regrouper_manque,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 CONTRAT = json.loads((pathlib.Path(__file__).resolve().parents[1]
                       / 'contract_samples'

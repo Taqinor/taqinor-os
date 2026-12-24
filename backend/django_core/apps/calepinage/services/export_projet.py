@@ -358,6 +358,9 @@ def document_de_projet(calepinage, *, moment=None, resultat=_LIRE,
         equipements = equipements_du_calepinage(calepinage)
 
     resultat_exporte = copy.deepcopy(servi) if simule else None
+    # D-ACAL-106 — la phrase d'écart du devis lié porte ses montants (« 9 229 MAD par an au devis ») : jamais
+    # dans ce fichier, que ``_verifier_aucun_montant`` ne garde que par les NOMS de clés.
+    ((((resultat_exporte or {}).get('conception') or {}).get('devis_lie')) or {}).pop('ecart', None)
     pertes = (resultat_exporte or {}).get('pertes')
     document = {
         'format_version': FORMAT_VERSION,

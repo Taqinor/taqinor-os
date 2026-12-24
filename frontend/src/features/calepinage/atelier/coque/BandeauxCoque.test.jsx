@@ -940,7 +940,7 @@ describe('Lot 49 — bandeau du brouillon au téléphone : titre entier, boutons
       <div class="cal-coque-alertes-contenu"><div class="cal-brouillon-bandeau" data-testid="cal-brouillon-bandeau">
       <p class="cal-brouillon-titre">Brouillon non enregistré du 05/12/2026 à 14:10</p><p data-testid="cal-brouillon-detail" role="status">Un brouillon…</p>
       <button data-testid="cal-brouillon-detail-toggle" aria-expanded="false">Voir le détail</button>
-      <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton"><span class="cal-brouillon-bouton-libelle">Reprendre le brouillon</span> <span class="cal-brouillon-bouton-date">du 19/12/2026 à 10:42</span></button>
+      <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton">Reprendre le brouillon</button>
       <button class="cal-brouillon-bouton">Effacer ce brouillon</button></div></div></div></div></div>`
     const vu = (s) => getComputedStyle(document.querySelector(s))
     expect(vu('.cal-brouillon-bandeau').display).toBe('grid')
@@ -963,12 +963,8 @@ describe('Lot 49 — bandeau du brouillon au téléphone : titre entier, boutons
     expect(bouton.whiteSpace).toBe('normal')
     expect(bouton.minWidth).toBe('0px')
     expect(bouton.minHeight).toBe('44px')
-    // ACAL2155 — la date reste DANS le bouton : hauteur libre (jamais fixée), contenu en colonne, date d'un bloc non coupé.
+    // ACAL2155 — hauteur libre (jamais fixée) : un libellé long passe à la ligne DANS le bouton. La date, elle, vit dans le titre.
     expect(getComputedStyle(reprendre).height).not.toMatch(/px$/)
-    expect(getComputedStyle(reprendre).display).toBe('flex')
-    expect(getComputedStyle(reprendre).flexDirection).toBe('column')
-    expect(vu('.cal-brouillon-bouton-date').whiteSpace).toBe('nowrap')
-    expect(vu('.cal-brouillon-bouton-date').display).toBe('block')
   })
 
   // CI 50508888148 (ACAL1824, « Site non localisé », 390 × 664) — la carte passait sous le tiroir replié : la marge basse du
@@ -1185,6 +1181,15 @@ describe('BandeauAlertes — « En savoir plus » quand la phrase est coupée en
     await act(async () => {})
     expect(screen.queryByRole('button', { name: 'En savoir plus' })).toBeNull()
   })
+
+  it('N4 — le statut lu aux seuls lecteurs d’écran (1 px de large, toujours « coupé ») ne propose rien à déplier', async () => {
+    const lu = function () { return this.classList.contains('sr-only') }
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function () { return lu.call(this) ? 300 : 0 })
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function () { return lu.call(this) ? 1 : 0 })
+    render(<BandeauAlertes><p className="sr-only" aria-live="polite">Statut long</p><p>Phrase courte.</p></BandeauAlertes>)
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: 'En savoir plus' })).toBeNull()
+  })
 })
 
 /* Lot 69 (toit-vide) — un calepinage RÉELLEMENT neuf (rien à poser ni dans le document servi, ni dans l'outil) n'ouvre pas les
@@ -1358,6 +1363,37 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
     fireEvent.click(screen.getByTestId('cal-etape-panneaux'))
     // L'étape suit l'adresse après le clic : on attend l'état (poste lent), pas la lecture synchrone qui précède le rendu.
     await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux'), { timeout: 10_000 })
+  })
+
+  // Le clic qui suit la DISPARITION du refus, avant les effets passifs (machine chargée) : hors `act`, et l'ordonnanceur de
+  // React rend la main à chaque tâche (`performance.now` avance de 10 ms par lecture) — la fenêtre s'ouvre à coup sûr.
+  it('calepinage neuf : un clic sur Panneaux dès que le refus disparaît de l’écran ouvre Panneaux', async () => {
+    let doc = { zones: [PAN_VIDE] }
+    monter('?onglet=plan', { outil: () => doc })
+    await act(async () => { await Promise.resolve() })
+    fireEvent.click(screen.getByTestId('cal-etape-panneaux'))
+    expect(await screen.findByTestId('cal-refus-sans-toit')).toBeInTheDocument()
+    let horloge = performance.now()
+    vi.spyOn(performance, 'now').mockImplementation(() => { horloge += 10; return horloge })
+    const enAct = globalThis.IS_REACT_ACT_ENVIRONMENT
+    globalThis.IS_REACT_ACT_ENVIRONMENT = false
+    try {
+      const clique = new Promise((fini) => {
+        const obs = new MutationObserver(() => {
+          if (document.querySelector('[data-testid="cal-refus-sans-toit"]')) return
+          obs.disconnect()
+          screen.getByTestId('cal-etape-panneaux').click() // clic natif : aucun `act`, comme un vrai geste
+          fini()
+        })
+        obs.observe(document.body, { childList: true, subtree: true })
+      })
+      doc = { zones: [PAN] }
+      await clique
+    } finally {
+      globalThis.IS_REACT_ACT_ENVIRONMENT = enAct
+    }
+    await act(async () => {}) // achève les rendus demandés par le clic : l'état se lit ensuite sans course à l'horloge
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux')
   })
 
   it('garde inerte quand la réponse n’est pas sûre : outil absent, sans `serializeLayout`, document servi non lu, pas de calepinage', async () => {
@@ -1567,6 +1603,19 @@ describe('Attente de la simulation — plusieurs motifs servis, chacun fini par 
       simule: false, simulation_automatique: { manquants: motifs.map((motif) => ({ motif })) },
     })
     expect(dite.motif).toBe('Part de la consommation non calculée : la simulation attend ceci — Choisissez le mode météo ; Choisissez la fenêtre d’années.')
+  })
+})
+
+/* ACAL2166 (reste) — Expert, fenêtre de bureau basse (1 100 × 650) : la carte tombait à 68 px sous l'adresse et les réglages,
+   la consigne (12 à 68 px) et « Annuler le dernier point » (44 px au bas) se recouvraient. La carte garde 160 px à l'étape
+   Toit et le centre défile. Règle lue (jsdom n'évalue pas @media) ; la géométrie s'est mesurée au navigateur. */
+describe('ACAL2166 — feuille 42 : en Expert sur bureau bas, la carte du Toit garde 160 px', () => {
+  it('min-width 1024 et max-height 740 : min-height 160 px sur la carte, le centre défile', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/42-trace-toit.css`, 'utf8')
+    const bloc = css.split('@media (min-width: 1024px) and (max-height: 740px) {')[1] ?? ''
+    expect(bloc).toMatch(/\[data-etape='toit'\]\[data-expert='1'\] \.cal-coque-centre \{ overflow-y: auto; \}/)
+    expect(bloc).toMatch(/\[data-etape='toit'\]\[data-expert='1'\] \.cal-coque-scene \{ flex: 1 0 auto; \}/)
+    expect(bloc).toMatch(/\.rp9-map-wrap:not\(\[data-plein-ecran='1'\]\) \{ min-height: 160px; \}/)
   })
 })
 

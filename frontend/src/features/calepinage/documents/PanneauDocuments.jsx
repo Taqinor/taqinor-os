@@ -11,7 +11,7 @@ import { useModeExpert } from '../atelier/modeExpert'
 import { ecouterDevisGenere } from '../atelier/contexteAtelier'
 import EntreeFichierJson from '../commun/EntreeFichierJson'
 import {
-  MINUTES_DE_DELAI, OPTIONS_TELECHARGEMENT, attendreLeDocument, erreurDeTelechargement,
+  MINUTES_DE_DELAI, OPTIONS_TELECHARGEMENT, attendreLeDocument, erreurDeComposition, erreurDeTelechargement,
 } from './telechargement'
 import Pourquoi from '../commun/Pourquoi'
 import { estDelaiDepasse } from '../commun/PretAEnvoyer.helpers'
@@ -20,6 +20,8 @@ import { attendLeCalcul, cartesGuide, chainesDansLeDxf } from './cartesGuide'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import ColonneDocuments, { AvisDeCarte } from './ColonneDocuments'
 import { grouperParPublic, publicDeLaPiece } from './publicDesPieces'
+import Attente from './Attente'
+import DevisEnvoye from './DevisEnvoye'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 
 /* ============================================================================
@@ -85,16 +87,25 @@ import PretAEnvoyer from '../commun/PretAEnvoyer'
 function retourDeRemise(donnees) {
   const numero = donnees?.numero
   const version = numero ? `v${numero}` : 'la dernière version'
-  return donnees?.deja_remise
+  // DOC-VERSIONS-PLAN — deux « vN » d'un plan de pose se confondent : la date ET l'heure SERVIES de la version les
+  // départagent (l'heure d'enregistrement de la pose n'est pas servie). Sans `produit_le`, rien n'est ajouté.
+  const quand = donnees?.produit_le ? ` Version du ${dateHeureMaroc(donnees.produit_le)}.` : ''
+  return (donnees?.deja_remise
     ? `Déjà remise : ce document est identique à ${version}, aucune nouvelle version n'a été créée.`
-    : `Document remis : ${version} est enregistrée.`
+    : `Document remis : ${version} est enregistrée.`) + quand
 }
+
+const TEXTE_ATTENTE = `Préparation en cours : jusqu'à ${MINUTES_DE_DELAI} minutes.`
+const TEXTE_ATTENTE_FOND = 'Préparation en cours.' // DOC-ATTENTE-2 — en arrière-plan : aucun maximum promis
 
 /** L62A-G2-03 — dit à l'écran pendant l'attente : la remise rend le document (jusqu'à deux minutes). */
 const REMISE_EN_COURS = `Remise en cours : le document est rendu puis rangé, cela peut prendre jusqu'à ${MINUTES_DE_DELAI} minutes.`
 
 function RetourRemise({ retour, code }) {
   if (!retour) return null
+  if (retour === REMISE_EN_COURS) {
+    return <Attente texte={retour} role="status" className="mt-2 text-xs text-foreground" data-testid={`cal-doc-remise-retour-${code}`} />
+  }
   return (
     <p role="status" className="mt-2 text-xs text-foreground" data-testid={`cal-doc-remise-retour-${code}`}>
       {retour}
@@ -270,8 +281,8 @@ function PublicDeLaPiece({ code, publics }) {
     historique). ACAL223 : sélecteur de langue (cartes `langues` à deux
     entrées), Remettre (versionne), Aperçu HTML, DXF, méthode POST. */
 function CarteDocument({
-  entree, calepinageId, enCours, onTelecharger, erreurs,
-  langue, onLangue, onRemettre, enRemise, onApercu, onAutreFormat, resultatPost, retourRemise,
+  entree, calepinageId, enCours, enFond, onTelecharger, erreurs,
+  langue, onLangue, onRemettre, enRemise, onApercu, onAutreFormat, resultatPost, retourRemise, publics,
 }) {
   const estPost = entree.methode === 'POST'
   const langues = entree.langues || []
@@ -284,7 +295,7 @@ function CarteDocument({
         <div>
           <p className="text-sm font-medium text-foreground">{entree.libelle}</p>
           <p className="text-xs uppercase tracking-wide text-muted-foreground">{entree.format}</p>
-          <PublicDeLaPiece code={entree.code} />
+          <PublicDeLaPiece code={entree.code} publics={publics} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -297,10 +308,8 @@ function CarteDocument({
           >
             {estPost ? 'Composer' : 'Télécharger'}
           </Button>
-          {enCours && !estPost && (
-            <p className="w-full text-xs text-muted-foreground" data-testid="acal769-attente">
-              {`Préparation en cours : jusqu'à ${MINUTES_DE_DELAI} minutes.`}
-            </p>
+          {enCours && (
+            <Attente texte={enFond ? TEXTE_ATTENTE_FOND : TEXTE_ATTENTE} className="w-full text-xs text-muted-foreground" data-testid="acal769-attente" />
           )}
           {entree.apercu && (
             <Button
@@ -369,6 +378,9 @@ function CarteDocument({
       <VersionsDocument versions={entree.versions} code={entree.code} />
       <ResultatPost resultat={resultatPost} />
       <ErreursSortie erreurs={erreurs} />
+      {estPost && erreurs?.length && !enCours ? (
+        <Button size="sm" variant="outline" className="mt-2" onClick={onTelecharger}>Réessayer</Button>
+      ) : null}
       <RetourRemise retour={retourRemise} code={entree.code} />
     </div>
   )
@@ -630,6 +642,9 @@ function SectionSorties({
                   {sortie.motif_indisponible}
                 </p>
               )}
+              {enCours === sortie.code && (
+                <Attente texte={TEXTE_ATTENTE} className="mt-1 text-xs text-muted-foreground" data-testid="acal769-attente" />
+              )}
               {pack && <ResultatPost resultat={resultatPack} />}
               <ErreursSortie erreurs={erreurs[sortie.code]} />
               <RetourRemise retour={retoursRemise?.[sortie.code]} code={sortie.code} />
@@ -656,6 +671,7 @@ function SectionSorties({
             >
               Exporter pour Google Earth
             </Button>
+            {enCours === 'kml' && <Attente texte={TEXTE_ATTENTE} className="text-xs text-muted-foreground" />}
             <ErreursSortie erreurs={erreurs.kml} />
           </div>
         )}
@@ -712,14 +728,15 @@ function PanneauDocumentsDuCalepinage({
   useEffect(() => ecouterDevisGenere(id, () => { refetch(); relireSorties() }), [id, refetch, relireSorties])
   // L62A ACAL1721 c2b — l'affectation PUBLIÉE (`resultat/`), celle que lit l'export DXF : la carte DXF de l'écran guidé
   // ne promet la chaîne que si le fichier la porte. Lecture partagée (`relireResultatPartage`) et résultats publiés.
+  // DOC-DEVIS-ENVOYE — lue aussi en Expert : elle porte le devis que le client a reçu.
   const [resultatServi, setResultatServi] = useState(null)
   useEffect(() => {
-    if (!guide || !id) return undefined
+    if (!id) return undefined
     let vivant = true
     relireResultatPartage(id).then((rep) => { if (vivant) setResultatServi(rep?.data ?? null) }).catch(() => {})
     const arret = ecouterResultat(id, (r) => { if (vivant && r) setResultatServi(r) })
     return () => { vivant = false; arret() }
-  }, [guide, id, enregistreLe])
+  }, [id, enregistreLe])
   // ACAL2155 — un changement de matériel ne change pas `enregistreLe` : les deux inventaires se relisent quand la fraîcheur
   // servie de la simulation, ou l'état « en recalcul » de la conception, change (sinon une carte reste « Prêt »).
   const empreinteFraicheur = resultatServi
@@ -738,9 +755,9 @@ function PanneauDocumentsDuCalepinage({
   // `code` -> vrai pendant son téléchargement (plusieurs pièces peuvent attendre en même temps).
   const [enCours, setEnCours] = useState({})
   const marquerEnCours = (code, vrai) => setEnCours((precedent) => {
-    if (Boolean(precedent[code]) === vrai) return precedent
+    if ((precedent[code] ?? false) === vrai) return precedent
     const suivant = { ...precedent }
-    if (vrai) suivant[code] = true
+    if (vrai) suivant[code] = vrai // `true`, ou 'fond' : préparation passée en arrière-plan (202)
     else delete suivant[code]
     return suivant
   })
@@ -831,14 +848,14 @@ function PanneauDocumentsDuCalepinage({
         // Le dossier de fin de chantier (seule pièce POST) ne lit aucun
         // `?langue=` : rien n'est transmis en query (D1 — un paramètre non
         // déclaré est refusé par le serveur).
-        const reponse = await calepinageApi.calepinages.declencherDocument(entree.endpoint)
+        const reponse = await calepinageApi.calepinages.declencherDocument(entree.endpoint, undefined, OPTIONS_TELECHARGEMENT)
         setResultatsPost((precedent) => ({ ...precedent, [code]: reponse.data }))
       } else {
         // ACAL2174 — « en cours » (202) s'interroge jusqu'au fichier ; l'écran quitté, l'interrogation s'arrête.
         const reponse = await attendreLeDocument(() => (params
           ? calepinageApi.calepinages.telechargerDocument(entree.endpoint, params, OPTIONS_TELECHARGEMENT)
           : calepinageApi.calepinages.telechargerDocument(entree.endpoint, undefined, OPTIONS_TELECHARGEMENT)
-        ), { abandon: () => quitte.current })
+        ), { abandon: () => quitte.current, enFond: () => { if (courant()) marquerEnCours(code, 'fond') } })
         // Cette même pièce relancée pendant que celui-ci tardait : seule la réponse du dernier appel livre un fichier.
         if (!courant() || !reponse) return
         downloadBlob(reponse.data, filenameFromResponse(reponse, nomDeRepli(code)))
@@ -846,7 +863,9 @@ function PanneauDocumentsDuCalepinage({
       await refetch()
     } catch (erreur) {
       if (!courant()) return
-      const details = await erreurDeTelechargement(erreur, { delai: true })
+      const details = entree.methode === 'POST'
+        ? await erreurDeComposition(erreur)
+        : await erreurDeTelechargement(erreur, { delai: true })
       setErreurs((precedent) => ({ ...precedent, [code]: details }))
     } finally {
       enVol.current[code] = false
@@ -1148,6 +1167,7 @@ function PanneauDocumentsDuCalepinage({
   const vueExpert = (
     <Card className="flex flex-col gap-3 p-4" data-testid="cal-doc-panneau">
       <h2 className="text-base font-semibold">Documents</h2>
+      {guide ? null : <DevisEnvoye resultat={resultatServi} className="text-sm text-foreground" />}
       {data?.layout_hash && (
         <p className="text-xs text-muted-foreground" data-testid="cal-doc-empreinte">
           Empreinte de la conception : <code>{data.layout_hash.slice(0, 12)}</code>
@@ -1167,9 +1187,11 @@ function PanneauDocumentsDuCalepinage({
         rendreDocument={(entree) => (
             <CarteDocument
               key={entree.code}
+              publics={data?.publics}
               entree={entree}
               calepinageId={id}
               enCours={Boolean(enCours[entree.code])}
+              enFond={enCours[entree.code] === 'fond'}
               onTelecharger={() => telecharger(entree.code)}
               erreurs={erreurs[entree.code]}
               langue={langueDe(entree)}
@@ -1225,7 +1247,9 @@ function PanneauDocumentsDuCalepinage({
         calepinageId={id}
         cartes={cartes}
         enregistreLe={enregistreLe}
+        devisEnvoye={<DevisEnvoye resultat={resultatServi} className="cdoc-sous" />}
         enCoursDe={(c) => (estDocument(c) ? Boolean(enCours[c.code]) : enCoursSortie === c.code)}
+        enFondDe={(c) => estDocument(c) && enCours[c.code] === 'fond'}
         apercuEnVolDe={(c) => apercuEnVol === c.code}
         erreursDe={(c) => (estDocument(c) ? erreurs[c.code] : erreursSorties[c.code])}
         publics={data?.publics}

@@ -2,7 +2,8 @@ import { useParams } from 'react-router-dom'
 import {
   Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis, Tooltip,
 } from 'recharts'
-import { relireResultatPartage } from '../atelier/simulationFraiche'
+import { useEffect, useState } from 'react'
+import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import useResource from '../../../hooks/useResource'
 import { formatNumber, formatPercent } from '../../../lib/format'
 import { Card } from '../../../ui'
@@ -107,10 +108,14 @@ export default function DiagrammePertes({ calepinageId, sourcesOuvertes, onSourc
   const id = calepinageId ?? idRoute
   const expert = useExpertParUrl()
 
-  const { data, loading, error, refetch } = useResource(
+  const { data: lu, loading, error, refetch } = useResource(
     () => relireResultatPartage(id), id, // ACAL2075 — lecture partagée
     { select: (r) => r.data, errorMessage: 'Diagramme de pertes indisponible.' },
   )
+  // N12 — la dernière lecture PUBLIÉE prime (enregistrement, fin de simulation, autre écran), sans seconde requête.
+  const [publie, setPublie] = useState(null)
+  useEffect(() => ecouterResultat(id, (d) => setPublie({ id, data: d })), [id])
+  const data = publie?.id === id ? publie.data : lu
 
   if (loading || error) {
     return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal143-erreur" />

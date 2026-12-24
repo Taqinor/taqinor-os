@@ -821,7 +821,13 @@ def _cotes_des_obstacles(pan, obstacles):
             texte_de_longueur(obstacle['hauteur']))
         if obstacle.get('provenance') not in ('RELEVE', 'MESURE', ''):
             texte += ', à confirmer'
-        if distances:
+        if not all(point_dans_polygone(coin, pan['points'])
+                   for coin in _coins_d_obstacle(obstacle)):
+            # Un coin de son emprise hors du pan : le rayon tiré vers une rive toucherait
+            # la rive d'en face, et la feuille imprimerait une fausse cote. L'emprise est un
+            # rectangle : un obstacle rond peut y être sans dépasser, d'où « au ras ».
+            texte += ' ; au ras du bord du pan ou au-delà, non coté'
+        elif distances:
             texte += ' ; aux bords : ' + ', '.join(
                 '%s %s' % (cote, texte_de_longueur(m['distance']))
                 for cote, m in distances.items())

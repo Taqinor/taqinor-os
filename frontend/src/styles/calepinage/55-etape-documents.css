@@ -246,9 +246,6 @@
   background: color-mix(in srgb, var(--cal-ok) 14%, var(--cal-surface)); color: var(--cal-ok);
 }
 .cdoc-pastille[data-ton='manque'] { height: auto; min-height: 22px; background: var(--cal-surveiller-fond); color: var(--cal-surveiller-texte); }
-/* D107-9 — l'état et le destinataire sur la MÊME ligne : la hauteur de la carte ne change pas. */
-.cdoc-carte-etat { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.cdoc-carte-public { font-size: 12px; line-height: 1.4; color: var(--cal-texte-2); }
 .cdoc-pastille-point { flex: none; width: 6px; height: 6px; border-radius: 3px; background: currentColor; }
 .cdoc-icone {
   flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; cursor: pointer;
@@ -276,3 +273,7 @@
   background: var(--cal-surface); border-radius: var(--cal-rayon-piece); box-shadow: var(--cal-ombre-posee);
 }
 
+
+/* DOC-PUBLIC — à qui s'adresse la pièce, à côté de sa pastille (carte guidée). */
+.cdoc-carte-etat { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.cdoc-carte-public { font-size: 12px; line-height: 1.4; color: var(--cal-texte-3); }

@@ -39,6 +39,8 @@ Module PUR : aucune base, aucun réseau, aucun prix.
 """
 from __future__ import annotations
 
+import re
+
 from apps.ventes.solar_design import hourly_self_consumption
 
 __all__ = ['BilanInvalide', 'MOTIF_SANS_COURBE', 'bilan_autoconsommation',
@@ -258,3 +260,16 @@ def bilan_autoconsommation(charge_horaire, production_horaire, *,
             'besoins.'),
         'motif': '',
     }
+
+
+#: N18 — un code de règle interne ne se dit pas au vendeur.
+_CODE_DE_REGLE = re.compile(r'\s*\(règle\s+COUV-AUTO\)')
+
+
+def sans_code_de_regle(servi):
+    """N18 — le résultat SERVI à l'écran, sa définition des taux débarrassée du code de règle. La valeur
+    rangée n'est pas touchée (empreinte des livrables) ; le rapport fait de même pour son compte."""
+    bloc = servi.get('autoconsommation')
+    if not isinstance(bloc, dict) or not isinstance(bloc.get('definition'), str):
+        return servi
+    return dict(servi, autoconsommation=dict(bloc, definition=_CODE_DE_REGLE.sub('', bloc['definition'])))

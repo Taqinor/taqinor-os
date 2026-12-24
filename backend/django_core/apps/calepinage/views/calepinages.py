@@ -1011,7 +1011,7 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         Le calcul est celui du sélecteur : une variante non simulée le DIT et
         ses grandeurs valent ``null`` ; les écarts sont relatifs à la retenue.
         """
-        return Response(selectors.comparer_variantes(self.get_object()))
+        return Response(selectors.comparer_variantes(self.get_object(), request.user))
 
     # ── L'historique : visible, et REJOUABLE sans être réécrit ─────────────
     @extend_schema(responses=VERSION_LIGNE)
@@ -1394,8 +1394,8 @@ def contexte_conception(calepinage, request=None):
         'geometrie': geometrie,
         'cible': cible,
         'carte': config_carte(),
-        'modifiable': not _raison_lecture_seule(contexte_devis),
-        'raison_lecture_seule': _raison_lecture_seule(contexte_devis),
+        'modifiable': not _raison_lecture_seule(contexte_devis, calepinage),
+        'raison_lecture_seule': _raison_lecture_seule(contexte_devis, calepinage),
         'avertissements': _avertissements(geometrie, cible, contexte_devis),
         # Lot 64 — la phrase « pas de géométrie » (ou ``None``), que l'atelier retire quand un toit existe.
         'avertissement_sans_geometrie': _avertissement_sans_geometrie(geometrie),
@@ -1471,7 +1471,8 @@ def _devis_lie_resume(contexte_devis, devis=None, user=None, calepinage=None):
     if not isinstance(bloc, dict):
         return None
     return {**{cle: bloc.get(cle) for cle in ('id', 'reference', 'statut', 'client_nom')},
-            'conception_franchissable': conception_franchissable(devis, user),
+            'conception_franchissable': (bool(conception_franchissable(devis, user))
+                                         and not _raison_lecture_seule(None, calepinage)),
             'a_jour': devis_a_jour(devis, calepinage)}
 
 
@@ -1627,15 +1628,15 @@ def _batterie_de_la_cible(calepinage, cible):
     return (getattr(lead, 'batterie_souhaitee', '') or '') == 'avec'
 
 
-def _raison_lecture_seule(contexte_devis):
+def _raison_lecture_seule(contexte_devis, calepinage=None):
     """La phrase FRANÇAISE du serveur ventes, reprise MOT POUR MOT.
 
     Ni traduite, ni adoucie : si l'écran disait autre chose que la porte
     d'écriture, l'utilisateur apprendrait le refus deux fois, et différemment.
+    Cycle 108 — un calepinage ARCHIVÉ le dit d'abord, dès l'ouverture.
     """
-    if contexte_devis is None:
-        return ''
-    return contexte_devis.get('raison_lecture_seule') or ''
+    from ..services.archivage import raison_si_archive
+    return raison_si_archive(calepinage) or (contexte_devis or {}).get('raison_lecture_seule') or ''
 
 
 #: Lot 64 — la phrase « pas de géométrie » du calepinage, servie aussi seule (``avertissement_sans_geometrie``) :

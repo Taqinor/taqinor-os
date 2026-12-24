@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
+import { createElement } from 'react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { fallbackPerKwc } from '@rooflib/productionEngine'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -11,6 +13,8 @@ import {
   demanderPlanSurfaceDepuis, // J1
   pousserAffectationAtelier, // L66R-G1-02
 } from './useAtelierBoot'
+import ventesApi from '../../../api/ventesApi'
+import { useResolutionDevis, RAISON_LECTURE_SEULE_DROIT } from './useResolutionDevis'
 import { reglagesAtelierDesParametres, httpMessage } from './contexteAtelier' // ACAL1754
 import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422
 import { resolveImageryProvider } from '@rooflib/roofConfig' // ACAL1754 — le résolveur de la carte, lu tel quel
@@ -996,5 +1000,78 @@ describe('ACAL2155 — cartesGuide : la péremption de la simulation, lue sur le
     expect([recalcul.schema.mention, recalcul.dxf.mention]).toEqual(['Provisoire — conception en recalcul', 'Provisoire — conception en recalcul'])
     expect([recalcul.note_calcul.simulation, recalcul.rapport_etude.simulation]).toEqual(['conception_en_recalcul', 'conception_en_recalcul']); expect([par(null, true).note_calcul.simulation, par('en_recalcul', true).rapport_etude.simulation]).toEqual(['en_cours', 'en_cours'])
     expect([recalcul.plan_pose.mention, recalcul.plan_pose.simulation]).toEqual([undefined, undefined]); expect(par('sans_affectation').note_calcul.simulation).toBe('a_relancer')
+  })
+})
+
+describe('useResolutionDevis — la route devis résout le calepinage lié (ACAL37)', () => {
+  const monter = (url = '/ventes/devis/7/design') => renderHook(() => useResolutionDevis(), {
+    wrapper: ({ children }) => createElement(MemoryRouter, { initialEntries: [url] },
+      createElement(Routes, null,
+        createElement(Route, { path: '/ventes/devis/:id/design', element: children }),
+        createElement(Route, { path: '/sans-devis', element: children }))),
+  })
+
+  it('aucun devis dans l’URL ⇒ le dit, sans appel', () => {
+    const { result } = monter('/sans-devis')
+    expect(result.current.resolution).toEqual({ calepinageId: null, erreur: 'Aucun devis indiqué.' })
+  })
+
+  it('résout le calepinage lié à CE devis', async () => {
+    calepinageApi.calepinages.depuisModele = vi.fn(() => Promise.resolve({ data: { id: 31, devis: { id: 7 } } }))
+    const { result } = monter()
+    await waitFor(() => expect(result.current.resolution).toEqual({ calepinageId: 31, erreur: null }))
+    expect(result.current.devisId).toBe('7')
+    expect(calepinageApi.calepinages.depuisModele.mock.calls[0][0]).toEqual({ devis_id: 7 })
+  })
+
+  it('404 sans détail ⇒ « Devis introuvable. »', async () => {
+    calepinageApi.calepinages.depuisModele = vi.fn(() => Promise.reject({ response: { status: 404 } }))
+    const { result } = monter()
+    await waitFor(() => expect(result.current.resolution.erreur).toBe('Devis introuvable.'))
+  })
+
+  it('403 ⇒ le calepinage lu sur la fiche devis, en lecture seule', async () => {
+    calepinageApi.calepinages.depuisModele = vi.fn(() => Promise.reject({ response: { status: 403 } }))
+    const lire = vi.spyOn(ventesApi, 'getDevisById').mockResolvedValue({ data: { calepinage: { id: 44 } } })
+    const { result } = monter()
+    await waitFor(() => expect(result.current.resolution).toEqual({ calepinageId: 44, erreur: null, lectureSeule: true }))
+    expect(RAISON_LECTURE_SEULE_DROIT).toMatch(/^Lecture seule/)
+    lire.mockRestore()
+  })
+})
+
+describe('Bandeau de position — une fois le toit tracé, la phrase ne dit plus « avant de le tracer »', () => {
+  const phrase = async () => (await import('./contexteAtelier')).phraseSiteNonLocalise('Casablanca (ville de référence)')
+  const AVANT = 'Position approximative : centre de Casablanca. Placez le repère sur le toit : « Localiser », ou zoomez jusqu’au toit avant de le tracer.'
+  const APRES = 'Position approximative : le calcul se fait au centre de Casablanca, pas sur le toit tracé. Placez le repère sur le toit : « Localiser ».'
+
+  it('le tracé rend le bandeau à jour (nouveau rendu de la page), le démontage le remet', async () => {
+    calepinageApi.calepinages.designContext = vi.fn(() => new Promise(() => {}))
+    const liste = document.createElement('ul')
+    liste.id = 'rp9-areas-list'
+    liste.innerHTML = '<li data-area-row="a">Zone 1 — à tracer</li>'
+    document.body.appendChild(liste)
+    window.__taqinorRoofBooted = false
+    const rien = () => {}
+    const ctx = {
+      cibleId: '2046', calepinageId: 2046, estCalepinage: true, builderApi: { current: null }, reducedMotion: false,
+      setBrouillonPropose: rien, setBuilderApiActuel: rien, setBuilderReady: rien, setContexte: rien,
+      setCatalogueIndisponible: rien, setContourMessage: rien, setHashBaseBrouillon: rien, setLead: rien,
+      setLoadError: rien, setStatus: rien, setSceneHydratee: rien, setRepereErreur: rien,
+    }
+    try {
+      let rendus = 0
+      const { unmount } = renderHook(() => { rendus += 1; return useAtelierBoot(ctx) })
+      expect(await phrase()).toBe(AVANT)
+      const avant = rendus
+      await act(async () => { liste.firstElementChild.textContent = 'Zone 1 — 84 m²' })
+      await waitFor(() => expect(rendus).toBeGreaterThan(avant))
+      expect(await phrase()).toBe(APRES)
+      unmount()
+      expect(await phrase()).toBe(AVANT)
+    } finally {
+      liste.remove()
+      window.__taqinorRoofBooted = false
+    }
   })
 })

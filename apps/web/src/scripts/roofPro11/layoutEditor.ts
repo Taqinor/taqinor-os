@@ -59,9 +59,10 @@ import { creerCalqueReperes, glisserAimante } from './reperesAlignement'; // ACA
 import { actionDisposition, actionAtelierCtrl } from './raccourcisAtelier';
 import { copierSelection as memoriserLot, collerAuPoint } from './collage'; // ACAL553
 import {
-  createLayoutHistory, createValueHistory, createWorkshopHistory, photoAtelierDepuisCtx, restaurerEnvZonesMesures, restaurerPanEtSurfaces,
+  copieAires, createLayoutHistory, createValueHistory, createWorkshopHistory, photoAtelierDepuisCtx, restaurerEnvZonesMesures, restaurerPanEtSurfaces,
   type WorkshopSnapshot,
 } from './layoutHistory';
+import { type RendrePose, photoDuGeste } from './gesteReglage'; // R105-12
 // PV30 — placement libre : géométrie PURE + pont vers le pavage gagnant.
 import {
   moveFreePanels,
@@ -144,6 +145,8 @@ export interface LayoutEditorDeps {
   /** Lot 69 (reprise) — l'empreinte de la pose vivante du pan actif (`prefill.empreintePoseVivante`), prise à la fin du
    *  rejeu d'une pose enregistrée. Optionnel : absent, le rejeu ne pose aucun marqueur (« Voir » capture alors la pose). */
   empreintePoseVivante?: () => string | null;
+  /** R105-12 — rend les réglages de pose et la pose de la photo (`gesteReglage.ts::creerRendrePose`). Absent = rien de plus. */
+  rendrePose?: RendrePose;
   /** ACAL411 — appelé à chaque synchro des contrôles de sélection (la barre Pivoter/Aligner s'y recale). */
   onSelectionChange?: () => void;
 }
@@ -1099,38 +1102,22 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     return cibles.length;
   }
 
-  function undo(): boolean {
-    if (!workshopHistory.canUndo()) return false;
-    const prev = workshopHistory.undo(snapshotWorkshop());
-    if (!prev) return false;
-    applyWorkshopSnapshot(prev);
-    renderCustomLayout();
-    renderLayoutPanel();
+  function rejouer(sens: 'undo' | 'redo'): boolean {
+    ctx.gesteReglage = null; // R105-12 — Annuler clôt la saisie en cours : le réglage suivant aura sa propre photo
+    const avant = snapshotWorkshop();
+    const photo = workshopHistory[sens](avant);
+    if (!photo) return false;
+    applyWorkshopSnapshot(photo);
+    const dessiner = () => { renderCustomLayout(); renderLayoutPanel(); };
+    if (deps.rendrePose) deps.rendrePose(avant, photo, dessiner); else dessiner(); // R105-12 — réglages, champs et pavage de la photo
     syncUndoRedoButtons(); // ACAL1403
     signalerPoseRelue(); // ACAL1521
-    if (layoutNoteEl) {
-      layoutNoteEl.textContent = freeActive()
-        ? `Action annulée — ${fmt(ctx.freeState?.panels.length ?? 0)} panneaux posés.`
-        : `Action annulée — ${fmt(ctx.layoutState?.occupied.size ?? 0)} panneaux posés.`;
-    }
+    const n = freeActive() ? ctx.freeState?.panels.length : ctx.layoutState?.occupied.size;
+    if (layoutNoteEl) layoutNoteEl.textContent = `Action ${sens === 'undo' ? 'annulée' : 'rétablie'} — ${fmt(n ?? 0)} panneaux posés.`;
     return true;
   }
-  function redo(): boolean {
-    if (!workshopHistory.canRedo()) return false;
-    const next = workshopHistory.redo(snapshotWorkshop());
-    if (!next) return false;
-    applyWorkshopSnapshot(next);
-    renderCustomLayout();
-    renderLayoutPanel();
-    syncUndoRedoButtons(); // ACAL1403
-    signalerPoseRelue(); // ACAL1521
-    if (layoutNoteEl) {
-      layoutNoteEl.textContent = freeActive()
-        ? `Action rétablie — ${fmt(ctx.freeState?.panels.length ?? 0)} panneaux posés.`
-        : `Action rétablie — ${fmt(ctx.layoutState?.occupied.size ?? 0)} panneaux posés.`;
-    }
-    return true;
-  }
+  const undo = (): boolean => rejouer('undo');
+  const redo = (): boolean => rejouer('redo');
 
   // ═══════════ CAL100 — historique GÉNÉRALISÉ (tracé + obstacles + zones + pose) ═══════════
   // `history`/`freeHistory` ci-dessus ne couvraient que l'occupation de la disposition —
@@ -1156,7 +1143,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     // jamais réassignée, toujours vidée + repeuplée.
     if (Array.isArray(ctx.areas)) {
       ctx.areas.length = 0;
-      ctx.areas.push(...s.areas.map((a) => ({ ...a, vertices: a.vertices.map((v) => [v[0], v[1]] as LngLat), obstacles: a.obstacles.map((o) => ({ ...o })) })));
+      ctx.areas.push(...copieAires(s.areas));
     }
     ctx.roofType = s.roofType;
     ctx.pitchDeg = s.pitchDeg;
@@ -1174,7 +1161,8 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    *  éditer le tracé, ou changer la pose du pan actif. */
   function pushWorkshopHistory() {
     ctx.poseRejouee = null; // Lot 69 — un geste va toucher l'atelier : « Voir » devra le réécrire
-    workshopHistory.push(snapshotWorkshop());
+    const avant = photoDuGeste(ctx, snapshotWorkshop); // R105-12 — un réglage de pose : sa photo d'AVANT le geste, une seule fois
+    if (avant) workshopHistory.push(avant);
     syncUndoRedoButtons(); // ACAL1403 — Annuler s'allume dès qu'un geste est à défaire
   }
   /** ACAL1403 — SEULE écriture de `disabled` des boutons Annuler / Rétablir. */
@@ -1188,10 +1176,10 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   }
   /** ACAL1527 — vider l'historique de l'atelier éteint ↶ / ↷ dans le même geste (jamais un bouton allumé sur une pile vide). */
   function viderHistoriqueAtelier() {
-    workshopHistory.clear();
+    workshopHistory.clear(); if (!ctx.gesteReglage?.enCours) ctx.gesteReglage = null; // la saisie ouverte se clôt avec la pile
     syncUndoRedoButtons();
   }
-  ctx.pushWorkshopHistory = pushWorkshopHistory; ctx.jeterPhotoAtelier = () => { workshopHistory.drop(); syncUndoRedoButtons(); }; ctx.poseALaMain = { retirer: removeCells, redessiner: () => { ensureLayoutState(); if (ctx.layoutPlan) { renderCustomLayout(); renderLayoutPanel(); } else renderAreasPanel(); } }; // auto-enregistrement ; P101-00 ; P102-01
+  ctx.pushWorkshopHistory = pushWorkshopHistory; ctx.jeterPhotoAtelier = () => { if (ctx.gesteReglage) ctx.gesteReglage.poussee = false; workshopHistory.drop(); syncUndoRedoButtons(); }; ctx.poseALaMain = { retirer: removeCells, redessiner: () => { ensureLayoutState(); if (ctx.layoutPlan) { renderCustomLayout(); renderLayoutPanel(); } else renderAreasPanel(); } }; // auto-enregistrement ; P101-00 ; P102-01
 
   function layoutCap(): number {
     const fit = ctx.layoutPlan ? ctx.layoutPlan.grid.panels.length : 0;
@@ -2148,7 +2136,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       if (fait) { e.preventDefault(); e.stopPropagation(); }
       return;
     }
-    const geste = mod ? actionDisposition(e) : null; // ACAL414 — Ctrl+Z / Y lus dans la table
+    const geste = mod && !saisie ? actionDisposition(e) : null; // ACAL414 — Ctrl+Z / Y lus dans la table ; R105-12 — dans un champ, seule la frappe s'annule
     if (geste) {
       if (geste === 'annuler' ? undo() : redo()) e.preventDefault();
       return;

@@ -650,9 +650,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
 
   it('brouillon trouvé → l’atelier boote SANS attendre le choix, clé = empreinte serveur', async () => {
     const cle = `calepinage_brouillon:${CTX.calepinage.id}:anonyme:${CTX.geometrie.empreinte_document}`
-    const orpheline = `calepinage_brouillon:${CTX.calepinage.id}:anonyme:${'0'.repeat(64)}`
     window.localStorage.setItem(cle, JSON.stringify({ layout: { version: 2, zones: [{ id: 'brouillon' }] }, horodatage: '2026-10-05T09:00:00.000Z' }))
-    window.localStorage.setItem(orpheline, JSON.stringify({ layout: { version: 2, zones: [] }, horodatage: '2026-10-01T09:00:00.000Z' }))
     try {
       calepinageApi.calepinages.designContext.mockResolvedValue(
         reponseContrat('calepinage', 'calepinage_design_context'))
@@ -672,13 +670,13 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalledTimes(1))
       expect(initRoofToolPro8.mock.calls[0][0].hydrate.devis.geometrie.roof_layout)
         .toEqual(CTX.geometrie.roof_layout)
-      // La clé périmée est purgée à l'ouverture, la courante reste.
-      expect(window.localStorage.getItem(orpheline)).toBeNull()
       expect(window.localStorage.getItem(cle)).not.toBeNull()
       // T4-X8-010 — le bouton dit ce qu'il fait, et le fait : CE brouillon est effacé, le bandeau ne revient pas pour lui.
       expect(screen.getByTestId('cal-brouillon-ignorer')).toHaveTextContent(/^Effacer ce brouillon$/)
+      const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true) // R105-5 — une confirmation avant d'effacer
       await userEvent.click(screen.getByTestId('cal-brouillon-ignorer'))
-      expect(screen.queryByTestId('cal-brouillon-bandeau')).toBeNull()
+      await waitFor(() => expect(screen.queryByTestId('cal-brouillon-bandeau')).toBeNull())
+      confirmer.mockRestore()
       expect(initRoofToolPro8).toHaveBeenCalledTimes(1)
       expect(window.localStorage.getItem(cle)).toBeNull()
       cleanup(); reinitialiserBoot()
@@ -696,7 +694,6 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       await waitFor(() => expect(screen.queryByTestId('cal-brouillon-bandeau')).toBeNull())
     } finally {
       window.localStorage.removeItem(cle)
-      window.localStorage.removeItem(orpheline)
     }
   })
 
@@ -1383,7 +1380,7 @@ describe('ACAL945 — enregistrer hors ligne sans mentir', () => {
     fireEvent.click(libelle.closest('button'))
   }
 
-  it('réseau coupé : « Pas de réseau — enregistré sur ce téléphone », jamais « erreur 0 » ; `online` ⇒ UN seul second appel, même empreinte', async () => {
+  it('réseau coupé : « Pas de réseau — enregistré sur cet appareil » (R105-9 : jamais « ce téléphone » sans téléphone ; jsdom ne dit pas l’appareil), jamais « erreur 0 » ; `online` ⇒ UN seul second appel, même empreinte', async () => {
     amorcer()
     const enregistrer = calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel
     enregistrer.mockRejectedValueOnce({ code: 'ERR_NETWORK', message: 'Network Error' })
@@ -1391,7 +1388,7 @@ describe('ACAL945 — enregistrer hors ligne sans mentir', () => {
     rendreCalepinage(CTX.calepinage.id)
     await modifierPuisEnregistrer()
 
-    expect(await screen.findByText(/Pas de réseau — enregistré sur ce téléphone, envoi automatique au retour du réseau\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Pas de réseau — enregistré sur cet appareil, envoi automatique au retour du réseau\./)).toBeInTheDocument()
     expect(screen.queryByText(/erreur 0/)).toBeNull()
     expect(enregistrer).toHaveBeenCalledTimes(1)
 

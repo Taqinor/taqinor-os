@@ -32,6 +32,7 @@ from apps.ventes.etude import (
     _zone_production_weights,
     _zone_shading,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 #: Énergie retirée par l'étape fictive des fixtures (kWh sur 10 000).
 ENERGIE_RETIREE_KWH = 1000.0

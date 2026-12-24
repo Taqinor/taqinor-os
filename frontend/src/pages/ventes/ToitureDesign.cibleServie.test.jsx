@@ -341,7 +341,7 @@ describe('Lot 56 — un « Enregistrer » cliqué pendant un enregistrement en v
     // quand même faire relire le document servi (compte de panneaux, heure), sinon la barre compare la scène au compte
     // relu après le PREMIER et reste « Modifications non enregistrées » (banc CI du lot 56, 4 passes sur 5).
     const date = 'Sun, 20 Dec 2026 06:30:00 GMT'
-    const version = (n) => { const j = new Date(); j.setHours(9, n, 0, 0); return n ? j.toISOString() : null } // 0 : rien d'écrit
+    const version = (n) => { const j = new Date(); j.setUTCHours(9, n, 0, 0); return n ? j.toISOString() : null } // 0 : rien d'écrit ; heure du Maroc (UTC), jamais celle du poste
     const detail = reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')
     calepinageApi.calepinages.get.mockImplementation(() => Promise.resolve({ ...detail,
       data: { ...detail.data, versions: { ...detail.data.versions, derniere_le: version(abouties) } } }))

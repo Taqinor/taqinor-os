@@ -2242,13 +2242,13 @@ describe('en-tête de pose — suit la pose affichée tant que la scène n’est
 describe('étape Panneaux — « Retirer un panneau » (T4-X7-012)', () => {
   it('renvoie au script la pose − 1', () => {
     const { espion } = monterConstructeur({ besoin: '12', panneaux: '12 × 580 W', kwc: '6,96 kWc' })
-    const surInput = espion('#rp9-need-input', 'input')
+    const surInput = espion('#rp9-need-input', 'input'), surChange = espion('#rp9-need-input', 'change')
     rendre()
     const bouton = within(ouvrirDisposition()).getByTestId('cal-panneaux-retirer-un')
     expect(bouton).toHaveTextContent('Retirer un panneau')
     expect(bouton).toBeEnabled()
     fireEvent.click(bouton)
-    expect(surInput).toHaveBeenCalledTimes(1)
+    expect(surInput).toHaveBeenCalledTimes(1); expect(surChange).toHaveBeenCalledTimes(1) // saisie validée : ce geste a son propre pas d'Annuler
     expect(document.getElementById('rp9-need-input').value).toBe('11')
   })
 

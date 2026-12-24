@@ -197,8 +197,9 @@ class ReglesCalculTests(SimpleTestCase):
         self.assertEqual(_avec_regles_pose_reelle({}, False, devis(statut='envoye', date_envoi=avant)),
                          {'phrases_profil_ouvertes': True, 'phrases_pdf_2611': True,
                           'visite_avant_signature': True})
+        # R104-14 — seul drapeau du cas FERMÉ : signé avant, il garde sa page « Bon pour accord ».
         self.assertEqual(_avec_regles_pose_reelle(
-            {}, False, devis(statut='envoye', date_envoi=avant, signature=object())), {})
+            {}, False, devis(statut='envoye', date_envoi=avant, signature=object())), {'page_accord_d_avant': True})
         self.assertEqual(_avec_regles_pose_reelle({}, True, None),
                          {'regles_pose_reelle': True, 'phrases_pdf_2511': True,
                           'phrases_pdf_2611': True, 'visite_avant_signature': True})

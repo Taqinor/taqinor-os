@@ -13,7 +13,8 @@ Ce qui est prouvé ici :
   ``null`` — jamais ``0`` ;
 * l'écart est relatif à la retenue (``0`` sur elle) et vaut ``null`` quand il
   n'y a rien à quoi se comparer (une seule variante) ;
-* une variante d'un autre calepinage est introuvable (404).
+* une variante d'un autre calepinage est introuvable (404) ;
+* R104-10 — ``ne-plus-retenir`` a les refus de ``retenir`` et la forme de son contrat.
 
 Run :
     python manage.py test apps.calepinage.tests.test_api_variantes -v2
@@ -32,6 +33,10 @@ from .test_api_liste import BaseApiCalepinage, url_detail
 CONTRAT = json.loads(
     (pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
      / 'variantes_comparer.json').read_text(encoding='utf-8'))
+
+CONTRAT_RETOUR = json.loads(
+    (pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+     / 'calepinage_variante_ne_plus_retenir.json').read_text(encoding='utf-8'))
 
 RESULTAT_SIMULE = {
     'total_modules': 12, 'kwc': 8.64, 'total_optimal': 12, 'optimal': True,
@@ -63,6 +68,10 @@ def url_variante(pk, vid):
 
 def url_retenir(pk, vid):
     return f'{url_detail(pk)}variantes/{vid}/retenir/'
+
+
+def url_ne_plus_retenir(pk, vid):
+    return f'{url_detail(pk)}variantes/{vid}/ne-plus-retenir/'
 
 
 def url_comparer(pk):
@@ -212,6 +221,110 @@ class RetenirTest(BaseVariantes):
         reponse = self.api_sans.post(
             url_retenir(self.calepinage.pk, self.b.pk), {}, format='json')
         self.assertEqual(reponse.status_code, 403)
+
+
+class NePlusRetenirTest(BaseVariantes):
+    """R104-10 — ``POST variantes/<id>/ne-plus-retenir/``."""
+
+    def setUp(self):
+        super().setUp()
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(roof_layout={'zones': [{'id': 'z1', 'panels': 7}]})
+        self.a, self.b = (CalepinageVariante.objects.create(
+            company=self.company, calepinage=self.calepinage, nom=nom, roof_layout=dessin)
+            for nom, dessin in (('A', DESSIN), ('B', DESSIN_12_MODULES)))
+        self.assertEqual(self._post(url_retenir, self.a).status_code, 200)
+        self.assertEqual(self._post(url_retenir, self.b).status_code, 200)
+
+    def _post(self, url, variante, api=None, **entetes):
+        return (api or self.api).post(url(self.calepinage.pk, variante.pk), {}, format='json', **entetes)
+
+    def _retenues(self):
+        return list(self.calepinage.variantes.filter(retenue=True).values_list('pk', flat=True))
+
+    def test_formes_du_contrat_et_offre_lue_du_serveur(self):
+        servi = self.api.get(url_comparer(self.calepinage.pk)).data
+        self.assertEqual(set(servi['retour_possible']), set(CONTRAT['exemple']['retour_possible']))
+        self.assertEqual(servi['retour_possible']['precedente'], {'id': self.a.pk, 'nom': 'A'})
+        self.assertIsNone(servi['dernier_retour'])
+        reponse = self._post(url_ne_plus_retenir, self.b)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(set(reponse.data), set(CONTRAT_RETOUR['exemple']))
+        self.assertTrue(reponse.data['exacte'])
+        self.assertEqual(self._retenues(), [self.a.pk])
+        dernier = self.api.get(url_comparer(self.calepinage.pk)).data['dernier_retour']
+        self.assertEqual(set(dernier), set(CONTRAT['exemple_vide']['dernier_retour']))
+        self.assertTrue(dernier['exacte'])
+
+    def test_meme_cle_ne_revient_qu_une_fois(self):
+        cle = {'HTTP_IDEMPOTENCY_KEY': 'cle-retour-r104'}
+        premiere = self._post(url_ne_plus_retenir, self.b, **cle)
+        seconde = self._post(url_ne_plus_retenir, self.b, **cle)
+        self.assertEqual((premiere.status_code, seconde.status_code), (200, 200), seconde.data)
+        self.assertEqual(self._retenues(), [self.a.pk])
+
+    def test_verrou_meme_refus_409_que_retenir(self):
+        from django.utils import timezone
+
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(archive_le=timezone.now())
+        refus, retour = self._post(url_retenir, self.a), self._post(url_ne_plus_retenir, self.b)
+        self.assertEqual((refus.status_code, retour.status_code), (409, 409), retour.data)
+        # Même corps, au numéro de requête près (propre à chaque appel).
+        corps = [json.loads(r.content) for r in (retour, refus)]
+        for un in corps:
+            un.get('error', {}).pop('request_id', None)
+        self.assertEqual(*corps)
+        self.assertEqual(self._retenues(), [self.b.pk])
+
+    def test_pas_la_retenue_409(self):
+        reponse = self._post(url_ne_plus_retenir, self.a)
+        self.assertEqual(reponse.status_code, 409)
+        self.assertEqual(set(reponse.data), set(CONTRAT_RETOUR['refus_pas_retenue']))
+        self.assertEqual(self._retenues(), [self.b.pk])
+
+    def test_autre_societe_404_et_variante_d_un_autre_calepinage_404(self):
+        self.assertEqual(self._post(url_ne_plus_retenir, self.b, api=self.api_autre).status_code, 404)
+        ailleurs = CalepinageVariante.objects.create(
+            company=self.company, nom='Ailleurs', roof_layout=DESSIN,
+            calepinage=Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Autre'))
+        reponse = self._post(url_ne_plus_retenir, ailleurs)
+        self.assertEqual((reponse.status_code, reponse.data), (404, CONTRAT_RETOUR['refus_introuvable']))
+        self.assertEqual(self._retenues(), [self.b.pk])
+
+    def test_sans_permission_403(self):
+        self.assertEqual(self._post(url_ne_plus_retenir, self.b, api=self.api_sans).status_code, 403)
+        self.assertEqual(self._retenues(), [self.b.pk])
+
+    def _devis_accepte(self):
+        from apps.ventes.models import Devis
+
+        devis = Devis.objects.create(company=self.company, client=self.client_a, reference='DEV-R104-10',
+                                     statut=Devis.Statut.ACCEPTE)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=devis)
+
+    def test_devis_accepte_l_offre_porte_le_refus_que_le_geste_repondrait(self):
+        """R104-10-a — jamais un bouton voué au 409 : la raison est servie avec l'offre."""
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+        from django.contrib.auth import get_user_model
+
+        self._devis_accepte()
+        role = Role.objects.create(company=self.company, nom='Responsable R104', permissions=[
+            c for c in DIRECTEUR_PERMISSIONS if c not in {'journal_activite_voir', 'passe_outre_directeur'}])
+        api = self._client(get_user_model().objects.create_user(
+            username='cal_r104_resp', password='x', company=self.company, role=role))
+        offre = api.get(url_comparer(self.calepinage.pk)).data['retour_possible']
+        reponse = self._post(url_ne_plus_retenir, self.b, api=api)
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertEqual(offre['refus'], reponse.data['variante'][0])
+
+    def test_devis_accepte_le_directeur_garde_le_geste(self):
+        """Comme « Retenir » : le Directeur franchit le gel par le dialogue commun, le bouton reste."""
+        from apps.ventes.tests.test_ydocf2_devis_freeze import ENTETE_PASSE_OUTRE
+
+        self._devis_accepte()
+        self.assertIsNone(self.api.get(url_comparer(self.calepinage.pk)).data['retour_possible']['refus'])
+        reponse = self._post(url_ne_plus_retenir, self.b, **ENTETE_PASSE_OUTRE)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
 
 
 class ComparerTest(BaseVariantes):
