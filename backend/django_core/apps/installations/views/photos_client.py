@@ -8,7 +8,7 @@
 * ``POST chantiers/<id>/photos-client/<photo_id>/relire/`` — le bureau accepte
   ou retire.
 
-Société et portée par ``selectors.interventions_visibles`` /
+Société et portée par ``selectors_portee.interventions_de_terrain`` /
 ``chantiers_visibles`` (sinon 404). Aucun envoi vers l'extérieur.
 """
 from rest_framework import serializers
@@ -57,12 +57,14 @@ class PhotosClientInterventionView(oa.JsonOnlyMixin, APIView):
     permission_classes = [LectureDeLEtatSeulement, LectureDuModule]  # refus d'état codé d'abord
 
     def _intervention(self, request, pk):
-        from ..selectors import interventions_visibles
+        from ..models import Intervention
+        from ..selectors_portee import interventions_de_terrain
         if lit_seulement_l_etat(request.user):
             raise PermissionDenied(REFUS_VUE_ETAT)
         if not 1 <= int(pk) <= oa.ID_MAX:  # id hors borne : 404, jamais un 500 ORM
             raise NotFound('Intervention introuvable.')
-        intervention = interventions_visibles(request.user).filter(pk=pk).first()
+        intervention = interventions_de_terrain(Intervention.objects.filter(
+            company=request.user.company), request.user).filter(pk=pk).first()
         if intervention is None:
             raise NotFound('Intervention introuvable.')
         return intervention
@@ -94,7 +96,7 @@ class PhotosClientInterventionView(oa.JsonOnlyMixin, APIView):
 
 class PhotoInterventionView(oa.JsonOnlyMixin, APIView):
     """Rejeu P4 n° 1, défaut 1 — le FICHIER d'une photo d'intervention, servi
-    dans la portée de l'intervention (``interventions_visibles``). Un compte au
+    dans la portée de l'intervention (``interventions_de_terrain``). Un compte au
     rôle Technicien ne lit que les photos des interventions dont il est le
     technicien ou un membre de l'équipe. Hors portée, autre société, pièce
     d'une autre intervention ou fichier absent : 404."""

@@ -153,7 +153,7 @@ def seed_types_intervention(company):
     p6=oa.qs('statut'),
     p7=oa.qs('type_installation'),
     p8=oa.qi('technicien'),
-    p9=oa.qs('serie'),
+    p9=oa.qs('serie', desc='Fragment de numéro de série (relevé à la pose ou au parc), casse ignorée.'),
 )
 class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAssistantMixin, oa.JsonOnlyMixin,
                           CompanyScopedModelViewSet):
