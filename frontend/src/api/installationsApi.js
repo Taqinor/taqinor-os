@@ -869,6 +869,9 @@ const installationsApi = {
   // chantier_confirmation_date_pose.json, `exemple_lot`) ; lecture seule.
   getConfirmationsDatePose: () =>
     api.get('/installations/chantiers/confirmations-date-pose/', { suppressErrorToast: true }),
+  // ACHT1405 — Réception (contrat chantier_reception.json, lecture seule) : date de pose, équipe,
+  // signature, photo et mémo des réserves. L'écran dit lui-même une lecture refusée (aucun toast).
+  getChantierReception: (id) => api.get(`/installations/chantiers/${id}/reception/`, { suppressErrorToast: true }),
 }
 
 export default installationsApi
