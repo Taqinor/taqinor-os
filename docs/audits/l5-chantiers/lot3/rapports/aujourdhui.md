@@ -286,3 +286,26 @@ Les corrections ci-dessus étaient poussées à 1d91bb2713 et déjà fusionnées
 
 CHOIX : acompte attendu sans tranche servie : le message dit « Demander », sans montant, jamais « Relancer ».
 CHOIX : pas de sous-agents, tous les points étant dans le même fichier.
+
+## Verdict 9 du relecteur neuf (24/12, PROCHE, aucun majeur) : six mineurs
+
+Pile relue : a564847dcd. `verdicts-9/Aujourdhui.md` n'est pas encore poussé : travail fait sur le résumé de l'orchestrateur.
+
+| Point | Fait |
+|---|---|
+| 1. « Donner des nouvelles » de l'Admin Ventes | Sans le droit d'écrire au client, le bouton dit « Ouvrir la fiche ». |
+| 2. « Villa Opposée » | Dans « Voir le détail », 65 px comme les autres lignes. Motif sur une ligne tronquée, entier en `title` ; entier à l'écran sur téléphone. |
+| 3. Une personne seule | `nb_poseurs` nul : « Pas encore en route », « De retour au dépôt ». Une équipe garde « Pas encore partie ». |
+| 4. « jour 1 sur 1 » | Insécable. |
+| 5. État d'« Équipe Youssef » | Une ligne, sous le chantier, dès que le texte dépasse 30 caractères. |
+| 6. Dialogue de Kasbah | Le bouton dit « Préparation… », puis la fenêtre s'ouvre une fois, ses lectures finies (échec compris). |
+
+CHOIX (1) : aucun écran n'offre ce geste à l'Admin Ventes, le serveur le lui refuse aussi. La ligne garde donc un accès, sous un nom vrai.
+CHOIX (3) : le genre d'une personne n'est pas servi, d'où des mots neutres plutôt que « parti ». Les mots `etat_libelle` du serveur (« attendu », « rentré ») restent tels quels.
+CHOIX (6) : l'attente n'est posée que depuis Aujourd'hui (`attendre`) ; Planning, Matériel et la fiche ouvrent comme avant.
+
+**« Commander les manques », 20,5 s puis 2,4 s** : pas de cascade au clic, UN seul appel, `GET installations/chantiers/materiel/`, qui calcule le matériel de TOUS les chantiers pour n'en garder qu'un. Mais Aujourd'hui lance déjà ses lectures par bouton (`argent` et `lien-whatsapp`), une par étape une fois « Voir le détail » ouvert : le clic peut attendre derrière elles. La part de chaque cause n'est PAS mesurée ici (pas de pile). Remèdes possibles, au serveur : un filtre par chantier sur cette route ; servir le motif du contact et l'état de facturation avec la liste.
+
+**Fichier d'une autre lane touché** (point 6) : `PlanificationPage.jsx`, commit isolé.
+
+**À juger à l'écran** : mesures sur page STATIQUE (1440 × 900), rien rejoué sur la pile réelle.
