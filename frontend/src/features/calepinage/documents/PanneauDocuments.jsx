@@ -20,6 +20,7 @@ import { attendLeCalcul, cartesGuide, chainesDansLeDxf } from './cartesGuide'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import ColonneDocuments, { AvisDeCarte } from './ColonneDocuments'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
+import ZoneEcriture, { ZoneSelon } from '../commun/ZoneEcriture'
 
 /* ============================================================================
    CALX320 — LE PANNEAU « DOCUMENTS » BASCULE SUR L'INVENTAIRE `documents/`.
@@ -305,6 +306,7 @@ function CarteDocument({
             </Button>
           )}
           {entree.disponible && !estPost && (
+            <ZoneEcriture>
             <Button
               size="sm"
               variant="outline"
@@ -314,6 +316,7 @@ function CarteDocument({
             >
               Remettre
             </Button>
+            </ZoneEcriture>
           )}
           {(entree.autres_formats || []).map((f) => (
             <Button
@@ -388,6 +391,7 @@ function SectionConception({
         >
           Exporter la conception (JSON)
         </Button>
+        <ZoneEcriture>
         <Button
           size="sm"
           variant="outline"
@@ -397,6 +401,8 @@ function SectionConception({
         >
           Importer une conception
         </Button>
+        </ZoneEcriture>
+        <ZoneEcriture>
         <EntreeFichierJson
           entreeRef={entreeFichier}
           ariaLabel="Importer un document de conception (JSON)"
@@ -407,6 +413,7 @@ function SectionConception({
             if (fichier) onImporter(fichier)
           }}
         />
+        </ZoneEcriture>
       </div>
       {confirmation && (
         <p
@@ -420,6 +427,7 @@ function SectionConception({
       {/* T4-X5-009 — un fichier sans toit sur une conception dessinée : le
           serveur n'a RIEN écrit ; le remplacement n'a lieu qu'ici, confirmé. */}
       {remplacement && (
+        <ZoneEcriture>
         <div
           role="alert"
           className="mt-2 flex flex-col gap-2 rounded-md border border-warning/50 p-2 text-xs text-foreground"
@@ -441,6 +449,7 @@ function SectionConception({
             </Button>
           </div>
         </div>
+        </ZoneEcriture>
       )}
       <ErreursSortie erreurs={erreurs} />
     </div>
@@ -586,6 +595,8 @@ function SectionSorties({
                         Aperçu
                       </Button>
                     )}
+                    {/* Composer ÉCRIT le dossier ; télécharger ne fait que lire. */}
+                    <ZoneSelon ecrit={pack}>
                     <Button
                       size="sm"
                       variant="outline"
@@ -596,7 +607,9 @@ function SectionSorties({
                     >
                       {pack ? 'Composer le dossier technique' : 'Télécharger'}
                     </Button>
+                    </ZoneSelon>
                     {sortie.disponible && SORTIES_REMETTABLES.has(sortie.code) && (
+                      <ZoneEcriture>
                       <Button
                         size="sm"
                         variant="outline"
@@ -606,6 +619,7 @@ function SectionSorties({
                       >
                         Remettre
                       </Button>
+                      </ZoneEcriture>
                     )}
                   </div>
                 )}

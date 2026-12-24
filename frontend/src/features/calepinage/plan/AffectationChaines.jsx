@@ -16,6 +16,7 @@ import { useEcritureElectrique } from '../electrique/useEcritureElectrique'
 import ImportAffectation from './ImportAffectation'
 import OutilsOnduleur from '../electrique/OutilsOnduleur'
 import { toucheAnnulation } from '../electrique/onduleurSurCarte'
+import ZoneEcriture from '../commun/ZoneEcriture'
 
 /* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
 const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
@@ -929,6 +930,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         : null}
 
       {/* ACAL631 — un CSV valide REMPLIT la proposition (rien n'est enregistré avant « Enregistrer »). */}
+      <ZoneEcriture>
       <ImportAffectation
         calepinageId={id}
         lectureSeule={lectureSeule}
@@ -937,6 +939,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
           setEnregistre(null)
         }}
       />
+      </ZoneEcriture>
 
       {/* LE VERDICT — RECOPIÉ du serveur, jamais reformulé. */}
       <section className="flex flex-col gap-1" data-testid="cal234-verdict">

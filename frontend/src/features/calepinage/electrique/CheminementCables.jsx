@@ -10,6 +10,7 @@ import { celluleLongueur, libelleChamp, libelleCote } from './CheminementCables.
 import ParcoursDuPan from './ParcoursDuPan'
 import Pourquoi from '../commun/Pourquoi'
 import { lienManque } from '../production/lienManque'
+import ZoneEcriture from '../commun/ZoneEcriture'
 
 /* ============================================================================
    CALX229 — L'ONGLET « CHEMINEMENT & CÂBLES » DE L'ATELIER.
@@ -80,6 +81,7 @@ function ProposerTrace({ builderApi, lectureSeule }) {
     <option key={e.id} value={e.id}>{e.label || e.id}</option>
   ))]
   return (
+    <ZoneEcriture>
     <section className="flex flex-wrap items-end gap-3" data-testid="acal472-bloc">
       {champ('cote', cote, setCote, 'Côté', ['dc', 'ac', 'terre'].map((c) => (
         <option key={c} value={c}>{libelleCote(c)}</option>
@@ -89,6 +91,7 @@ function ProposerTrace({ builderApi, lectureSeule }) {
       <Button type="button" onClick={proposer} disabled={lectureSeule} data-testid="acal472-proposer">Proposer le tracé</Button>
       {resultat && <p className="w-full text-sm" data-testid="acal472-resultat">{resultat}</p>}
     </section>
+    </ZoneEcriture>
   )
 }
 
