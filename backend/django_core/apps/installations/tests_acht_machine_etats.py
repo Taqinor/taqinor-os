@@ -281,6 +281,26 @@ class PvReceptionAvantInstalleTests(SimpleTestCase):
             self.assertEqual(
                 json.loads(json.dumps(ctx.exception.detail)), attendu)
 
+    def test_refus_servi_au_dossier_contractuel(self):
+        """``refus_emission_pv_reception`` (appelé par ``apps/documents``) :
+        (phrase, effet) tant que le passe-outre n'est pas accordé ; accordé,
+        il laisse passer et inscrit le journal."""
+        chantier = self._chantier(self.S.SIGNE)
+        pv = _contrat()['pv_reception_avant_installe']
+        for directeur, entete in ((False, False), (False, True), (True, False)):
+            raison, effet = regles_etape.refus_emission_pv_reception(
+                chantier, self._requete(directeur, entete))
+            self.assertIn("à l'étape « Signé »", raison)
+            self.assertEqual(
+                effet, pv['exemple_409_directeur'][passe_outre.CLE_EFFET])
+        with mock.patch('core.passe_outre.tracer') as trace:
+            self.assertIsNone(regles_etape.refus_emission_pv_reception(
+                chantier, self._requete(True, True)))
+        self.assertIn('PV de réception du chantier CH-1428',
+                      trace.call_args.args[1])
+        self.assertIsNone(regles_etape.refus_emission_pv_reception(
+            self._chantier(self.S.INSTALLE), self._requete(False, False)))
+
     def test_directeur_passe_outre_et_le_journal_le_dit(self):
         chantier = self._chantier(self.S.PLANIFIE)
         with mock.patch('core.passe_outre.tracer') as trace:

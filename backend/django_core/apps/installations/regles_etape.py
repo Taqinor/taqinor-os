@@ -168,8 +168,30 @@ def raison_pv_reception_avant_installe(installation):
     return RAISON_PV_AVANT_INSTALLE.format(etape=_libelle(canon))
 
 
+def _geste_pv_avant_installe(installation):
+    return (f'Émission du PV de réception du chantier '
+            f'{installation.reference} avant l\'étape « Installé »')
+
+
+def refus_emission_pv_reception(installation, request=None):
+    """Pour un chemin d'émission qui sert ses refus dans SA forme (les actes
+    du dossier contractuel, ``apps/documents``) : ``(phrase, effet)`` quand
+    l'émission du PV de réception est refusée, sinon None. Le passe-outre
+    d'un Directeur (en-tête commun) laisse passer et inscrit une ligne au
+    journal d'activité."""
+    from core import passe_outre
+    raison = raison_pv_reception_avant_installe(installation)
+    if raison is None:
+        return None
+    if passe_outre.accorde(request):
+        passe_outre.tracer(installation, _geste_pv_avant_installe(installation),
+                           request=request)
+        return None
+    return raison, EFFET_PV_AVANT_INSTALLE
+
+
 def garder_emission_pv_reception(installation, request=None, user=None):
-    """À appeler par TOUT chemin qui émet le PV de réception d'un chantier.
+    """Pour tout autre chemin qui émettrait le PV de réception d'un chantier.
 
     Avant « Installé » : 409 en mots clairs (``ConflitEtat``), marqué passable
     outre pour un Directeur ; rejoué avec l'en-tête commun par un Directeur,
@@ -181,6 +203,5 @@ def garder_emission_pv_reception(installation, request=None, user=None):
         return False
     return passe_outre.franchir(
         {'detail': raison}, request=request, user=user, objet=installation,
-        geste=(f'Émission du PV de réception du chantier '
-               f'{installation.reference} avant l\'étape « Installé »'),
+        geste=_geste_pv_avant_installe(installation),
         effet=EFFET_PV_AVANT_INSTALLE)

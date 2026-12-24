@@ -31,7 +31,7 @@
   "pv_reception_avant_installe": {
     "tache": "ACHT1428 (Reda 23/12/2026) : le serveur refuse d'émettre le PV de réception avant l'étape « Installé » ; le Directeur passe outre par le même dialogue commun.",
     "regle_servie_par": "apps.installations.regles_etape.raison_pv_reception_avant_installe(installation) : la phrase du refus, ou None à partir de « Installé ». La garde complète (409 marqué pour un Directeur, ligne au journal quand il passe outre) : apps.installations.regles_etape.garder_emission_pv_reception(installation, request).",
-    "branchement": "La règle et sa garde sont livrées et testées par le lot srv-regles ; l'appel dans le chemin d'émission (apps/documents, POST documents/actes/<pk>/emettre/ pour un acte de type réception) n'est PAS posé par ce lot : apps/documents n'est dans la liste de fichiers d'aucun lot du lot 3.",
+    "branchement": "Posé sur POST /api/django/documents/actes/<pk>/emettre/ pour un acte de type pv_reception (bureau, tablette du technicien : même route). Le refus y est servi dans la forme des actes : les exemples ci-dessous plus `code: \"etat_invalide\"`. Modifier ou régénérer un PV déjà émis n'est pas concerné ; le lien public ne fait que signer un PV déjà émis.",
     "exemple_409_equipe": {
       "detail": "Le PV de réception ne peut pas encore être émis : le chantier est à l'étape « Planifié » et la pose n'est pas terminée. Passez d'abord le chantier à l'étape « Installé »."
     },
