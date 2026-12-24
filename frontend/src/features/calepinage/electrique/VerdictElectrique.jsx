@@ -10,6 +10,8 @@ import BouclesDeChaines from './BouclesDeChaines'
 import HistogrammeEcretage from '../production/HistogrammeEcretage'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import { messageRefus } from '../commun/refusServeur'
+import { ecrireOuRetrouver } from '../delaiReseau'
+import { phraseSansReponse } from './ecritureElectrique'
 import Pourquoi from '../commun/Pourquoi'
 import { dateHeureMaroc, formatNumber } from '../../../lib/format'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
@@ -235,11 +237,16 @@ function BlocDerogations({ calepinageId, lectureSeule }) {
 
   const passerOutre = async (code, motif) => {
     try {
-      await calepinageApi.calepinages.enregistrerEntreeElectrique(calepinageId, { derogations: [{ code, motif }] })
+      // Délai dépassé : le résultat est relu avant d'annoncer un échec.
+      await ecrireOuRetrouver(
+        async () => calepinageApi.calepinages.enregistrerEntreeElectrique(calepinageId, { derogations: [{ code, motif }] }),
+        async () => calepinageApi.calepinages.resultat(calepinageId),
+        (data) => (data.derogations ?? []).some((d) => d.code === code && d.motif?.trim() === motif.trim()),
+      )
       relire()
       return null
     } catch (e) {
-      return messageRefus(e, 'La dérogation a été refusée par le serveur.')
+      return phraseSansReponse(e) ?? messageRefus(e, 'La dérogation a été refusée par le serveur.')
     }
   }
 
