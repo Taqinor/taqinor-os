@@ -152,6 +152,8 @@ TABLE = [
 #: Montants SANS devise que la règle laisse lisibles, et pourquoi.
 LIMITES_CONNUES = {
     'Payé 1200/2400': "deux nombres séparés par une barre : la forme d'une date ou d'une référence",
+    'Montant 1 250': "« montant » est aussi une pièce de structure (« Montant 45 tordu ») : sans devise ni "
+                     "« de », le nombre qui le suit est un repère (règle tranchée, gelé n° 40)",
     'Il nous manque 900 balles': "argot sans devise ni mot d'argent ; « balles » est aussi un nom d'objet",
 }
 

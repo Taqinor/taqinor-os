@@ -293,7 +293,7 @@ def phrase_finie(phrase):
 
 def date_de_pose_dite(faits):
     """S3 — LA date de pose que la carte sert (``date_pose``) : le début RÉEL
-    d'une pose commencée (``debuts_reels_de_pose``), comme
+    d'une pose commencée ou finie (``debuts_reels_de_pose``), comme
     ``entete_chantier.equipe_pose`` (fiche, page du client) ; sans fait réel,
     la date PRÉVUE retenue, jamais dite comme un début. La journée du jour et
     la prochaine se disent dans la phrase de l'état, jamais ici."""
@@ -512,17 +512,19 @@ def _ajouter_pose_passee(faits, chantiers, par, jour):
 DOSSIER_A_RENSEIGNER = 'à renseigner'
 
 
-def verdict_du_dossier(statut, refuse=False):
+def verdict_du_dossier(statut, refuse=False, non_concerne=False):
     """``(en règle ?, détail)`` : LA règle de l'état du dossier réseau, pour la
-    fiche, la carte et ``services.compute_chantier_readiness``. ``statut`` :
-    celui du dossier réglementaire, à défaut la saisie du chantier. « Non
-    concerné » est la valeur PAR DÉFAUT du champ, donc l'absence de donnée :
-    « à renseigner », jamais un vert (l'Aperçu suggère au même moment une
-    déclaration ou un accord ; la loi 82-21 n'exempte aucune installation)."""
+    fiche, la carte, le Matériel, le Planning, la Réception et
+    ``services.compute_chantier_readiness``. ``statut`` : celui du dossier
+    réglementaire, à défaut la saisie du chantier. DEUX états distincts :
+    « Non concerné » dit par quelqu'un (``non_concerne`` :
+    ``dossier_reseau.dit_non_concerne``) n'est jamais un manque ; la même
+    valeur restée PAR DÉFAUT est l'absence de donnée, « à renseigner », jamais
+    un vert."""
     from .services import _STATUTS_CHANTIER_APPROUVES, RAISON_DOSSIER_REFUSE
     Dossier = Installation.DossierStatut
     if statut == Dossier.NON_CONCERNE and not refuse:
-        return False, DOSSIER_A_RENSEIGNER
+        return (True, str(Dossier.NON_CONCERNE.label)) if non_concerne else (False, DOSSIER_A_RENSEIGNER)
     mot = RAISON_DOSSIER_REFUSE if refuse else str(Dossier(statut).label)
     if not refuse and statut in _STATUTS_CHANTIER_APPROUVES:
         return True, mot
@@ -535,6 +537,7 @@ def dossiers_en_lot(chantiers):
     ``services.etat_dossier_8221``, qui lit un chantier à la fois : le dossier
     réglementaire le plus récent du devis, de la même société ; à défaut la
     saisie chantier."""
+    from .dossier_reseau import dit_non_concerne
     from .services import STATUT_DOSSIER_VERS_CHANTIER
     statuts = {}
     avec_devis = [c for c in chantiers if c.devis_id and c.company_id]
@@ -554,7 +557,7 @@ def dossiers_en_lot(chantiers):
             c.dossier_statut if reglementaire is None
             else STATUT_DOSSIER_VERS_CHANTIER.get(
                 reglementaire, Installation.DossierStatut.A_DEPOSER),
-            reglementaire == 'refuse')
+            reglementaire == 'refuse', dit_non_concerne(c))
     return out
 
 
@@ -733,17 +736,23 @@ def _ajouter_jours_de_pose(faits, chantiers, par, jour):
     """Complète ``faits`` pour la carte d'un chantier en cours : « jour N sur
     M » de la pose du jour et prochaine journée (jours PRÉVUS), début RÉEL de
     la pose (``debuts_reels_de_pose``). En lot par société ; aucune requête
-    sans chantier en cours. ``par`` ne porte que les poses datées : le début
-    réel, qui lit aussi les poses sans date, fait sa propre lecture."""
+    sans chantier en cours ni posé. ``par`` ne porte que les poses datées : le
+    début réel, qui lit aussi les poses sans date, fait sa propre lecture. Pose
+    FINIE : le début réel seul, celui de l'en-tête (``periode_pose``)."""
+    from .periode_pose import pose_finie
     from .selectors_lot import (
         debuts_reels_de_pose, jour_sur_total, jours_de_pose_par_chantier,
     )
     en_cours = [c for c in chantiers if not c.annule
                 and Installation.canonical_statut(c.statut) == Installation.Statut.EN_COURS]
-    for societe in {c.company_id for c in en_cours}:
+    posees = [c for c in chantiers if pose_finie(c)]
+    for societe in {c.company_id for c in en_cours + posees}:
         lignes = [c for c in en_cours if c.company_id == societe]
         jours_pose = jours_de_pose_par_chantier(societe, [c.pk for c in lignes])
-        debuts = debuts_reels_de_pose(societe, [c.pk for c in lignes])
+        finies = [c for c in posees if c.company_id == societe]
+        debuts = debuts_reels_de_pose(societe, [c.pk for c in lignes + finies])
+        for c in finies:
+            faits[c.pk]['debut_pose'] = debuts.get(c.pk)
         for c in lignes:
             poses = sorted(par.get(c.pk, ()), key=lambda p: (p.date_prevue, p.pk))
             du_jour = next((p for p in poses if p.date_prevue == jour), None)
@@ -760,6 +769,9 @@ def pose_commencee(chantier):
     debut_pose}`` ; ``{}`` hors « En cours » ou annulé."""
     from core.dates import aujourd_hui_local
     from .date_de_pose import poses_par_chantier
+    if chantier.annule or (Installation.canonical_statut(chantier.statut)
+                           != Installation.Statut.EN_COURS):
+        return {}
     faits = {chantier.pk: {}}
     _ajouter_jours_de_pose(faits, [chantier], poses_par_chantier([chantier]), aujourd_hui_local())
     return faits[chantier.pk]

@@ -119,7 +119,8 @@ class NTSRV28FicheTicketPdfTest(TestCase):
         journal passent par le point de masque de l'écran (l'expression part,
         la phrase reste) ; le responsable lit tout."""
         from apps.roles.models import Role
-        texte = 'Onduleur à refixer, 900 DH facturés, reste 4 500 à encaisser.'
+        from core import texte_libre
+        texte = 'Onduleur à refixer.\n900 DH facturés, reste 4 500 à encaisser.'
         tech = User.objects.create_user(
             username='ntsrv28_tech', password='x', company=self.company,
             role=Role.objects.create(company=self.company, nom='Technicien',
@@ -136,6 +137,9 @@ class NTSRV28FicheTicketPdfTest(TestCase):
             self.assertNotIn('900 DH', lu, chemin)
             self.assertNotIn('4 500', lu, chemin)
             self.assertIn('Onduleur à refixer', lu, chemin)
+            # Rapport remis au client : jamais la mention interne ; fiche
+            # interne : la mention, comme à l'écran.
+            self.assertEqual(texte_libre.MENTION in lu, chemin == 'fiche-pdf', chemin)
             entier = self._html_par_la_route(chemin, self.user)
             self.assertIn('900 DH', entier, chemin)
             self.assertIn('4 500', entier, chemin)

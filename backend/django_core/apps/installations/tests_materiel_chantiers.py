@@ -851,8 +851,9 @@ class CompteUniqueMaterielTests(TestCase):
                 date_prevue=jour + timedelta(days=n))
         poses = self._get()['poses_7_jours']
         self.assertEqual(poses['par_jour'], [
-            {'date': (jour + timedelta(days=n)).isoformat(), 'etat': etat, 'manques': m}
-            for n, etat, m in ((0, 'pret', 0), (1, 'pret', 0), (2, 'manque', 1))])
+            {'date': (jour + timedelta(days=n)).isoformat(), 'etat': etat, 'manques': m,
+             'nb_poses': nb, 'nb_interventions': nb}
+            for n, etat, m, nb in ((0, 'pret', 0, 1), (1, 'pret', 0, 1), (2, 'manque', 1, 2))])
         self.assertEqual((poses['jours'], poses['prets'], poses['avec_manque']), (3, 2, 1))
 
     def test_bandeau_un_raccordement_avec_manque_n_est_pas_pret(self):
@@ -876,7 +877,9 @@ class CompteUniqueMaterielTests(TestCase):
                 date_prevue=jour + timedelta(days=n))
         j3 = (jour + timedelta(days=3)).isoformat()
         poses = self._get()['poses_7_jours']
-        self.assertEqual(poses['par_jour'], [{'date': j3, 'etat': 'manque', 'manques': 2}])
+        self.assertEqual(poses['par_jour'], [
+            {'date': j3, 'etat': 'manque', 'manques': 2,
+             'nb_poses': 0, 'nb_interventions': 1}])
         self.assertEqual((poses['jours'], poses['prets'], poses['avec_manque']), (1, 0, 1))
         lundi = jour + timedelta(days=3)
         lundi -= timedelta(days=lundi.weekday())
@@ -887,6 +890,24 @@ class CompteUniqueMaterielTests(TestCase):
                   if j['date'] == j3 for c in j['cartes']]
         self.assertEqual([(c['installation_id'], c['materiel_manques']) for c in cartes],
                          [(fassi.pk, 2)])
+
+    def test_bandeau_pose_et_raccordement_comptes_et_distingues(self):
+        """``poses_7_jours`` compte toute intervention qui sort, sous un nom qui
+        dit « pose ». ROUGE sans la correction : ni ``libelle``, ni
+        ``nb_poses``, ni ``nb_interventions`` n'étaient servis."""
+        from core.dates import aujourd_hui_local
+        from apps.installations.models import Intervention
+        jour = aujourd_hui_local() + timedelta(days=2)
+        for ref, type_iv in (('CH-J-P', 'pose'), ('CH-J-R', 'raccordement')):
+            Intervention.objects.create(
+                company=self.company, type_intervention=type_iv, date_prevue=jour,
+                installation=self._chantier(ref, self._bom(),
+                                            statut=Installation.Statut.EN_COURS))
+        poses = self._get()['poses_7_jours']
+        self.assertEqual(
+            [(j['date'], j['nb_poses'], j['nb_interventions']) for j in poses['par_jour']],
+            [(jour.isoformat(), 1, 2)])
+        self.assertEqual((poses['jours'], poses['libelle']), (1, "1 jour d'intervention"))
 
     def _complet_acompte_recu(self, ref, **champs):
         """Chantier signé, matériel complet, sans date, acompte encaissé."""
@@ -914,13 +935,15 @@ class CompteUniqueMaterielTests(TestCase):
         ROUGE sans la correction : ``geste`` valait ``None``, la ligne disait
         l'attente du dossier et la clé ``avertissement`` n'existait pas."""
         depose = self._complet_acompte_recu(
-            'CH-DOS-D', regime_8221=Installation.Regime8221.DECLARATION,
+            'CH-DOS-D', regime_8221=Installation.Regime8221.DECLARATION_BT,
             dossier_statut=Installation.DossierStatut.DEPOSE)
         libre = self._complet_acompte_recu(
             'CH-DOS-N', regime_8221=Installation.Regime8221.NON_CONCERNE,
-            dossier_statut=Installation.DossierStatut.NON_CONCERNE)
+            dossier_statut=Installation.DossierStatut.NON_CONCERNE,
+            custom_data={'dossier_non_concerne': True})
+        vide = self._complet_acompte_recu('CH-DOS-V')  # T7-4 : personne n'a répondu
         lignes = {c['installation_id']: c for c in self._get()['chantiers']}
-        for inst in (depose, libre):
+        for inst in (depose, libre, vide):
             ligne = lignes[inst.pk]
             self.assertEqual(
                 (ligne['etat'], ligne['ligne_etat'], ligne['geste']),
@@ -929,6 +952,8 @@ class CompteUniqueMaterielTests(TestCase):
         self.assertEqual(lignes[depose.pk]['avertissement'],
                          'Loi 82-21 : Dossier requis non approuvé (Déposé).')
         self.assertIsNone(lignes[libre.pk]['avertissement'])
+        self.assertEqual(lignes[vide.pk]['avertissement'],
+                         'Dossier réseau (loi 82-21) à renseigner')
 
     def test_n14_designations_cle_de_recherche(self):
         """ROUGE sans la correction : pas de clé ``designations`` ; chercher

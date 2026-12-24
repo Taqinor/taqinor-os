@@ -824,6 +824,11 @@ class PhraseDEtatUtileTests(TestCase):
             Installation.objects.filter(pk=inst.pk).update(
                 regime_8221=autre, dossier_statut=saisie)
             pks.append(inst.pk)
+        dit = _chantier(self.company, self.user)[0]  # T7-4 : dit « non concerné »
+        Installation.objects.filter(pk=dit.pk).update(
+            regime_8221='non_concerne', dossier_statut='non_concerne',
+            custom_data={'dossier_non_concerne': True})
+        pks.append(dit.pk)
         for statut in Dossier.Statut:
             inst, devis, _client = _chantier(self.company, self.user)
             Dossier.objects.create(company=self.company, devis=devis, statut=statut)
@@ -836,6 +841,7 @@ class PhraseDEtatUtileTests(TestCase):
             check = next(k for k in compute_chantier_readiness(c)['checks']
                          if k['cle'] == 'dossier')
             self.assertEqual(lot[c.pk], (check['statut'] == 'ok', check['detail']), c.pk)
+        self.assertEqual(lot[dit.pk], (True, 'Non concerné'))
 
     def test_argent_reserves_et_dossiers_lus_en_lot(self):
         """ACHT1512 — mutant : une facture, une réserve ou un dossier lu par

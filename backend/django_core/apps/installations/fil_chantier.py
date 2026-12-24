@@ -87,7 +87,7 @@ def _sorties_par_la_vente(lignes):
 
 def _passages_a_planifie(activites):
     """``({id du changement de statut: précision}, {ids des notes fondues})`` —
-    le passage à « Planifié » écrit deux lignes au journal (le changement, puis
+    avant le 24/12/2026, ce passage écrivait deux lignes au journal (le changement, puis
     « Chantier passé à Planifié, <date> ») : le fil n'en sert qu'UNE, le
     changement, avec la date en détail. Même auteur, même geste (moins d'une
     minute) ; une note seule reste servie. Rien n'est réécrit au journal."""
@@ -131,7 +131,7 @@ def _journal(installation, user=None):
         else:
             titre = f"{a.field_label or a.field} : {lu(a.old_value) or '—'} → {lu(a.new_value) or '—'}"
             yield _entree(f'stat-{a.id}', 'statut', a.created_at, titre,
-                          precisions.get(a.id), auteur=_nom(a.user))
+                          precisions.get(a.id) or lu(a.body) or None, auteur=_nom(a.user))
 
 
 def _photos(photos):

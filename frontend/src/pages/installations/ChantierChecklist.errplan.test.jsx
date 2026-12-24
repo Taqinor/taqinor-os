@@ -7,7 +7,7 @@ import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const { installationsApiMock } = vi.hoisted(() => ({
-  installationsApiMock: { getChecklist: vi.fn(), cocherChecklist: vi.fn() },
+  installationsApiMock: { getChecklist: vi.fn(), cocherChecklistMuet: vi.fn() },
 }))
 vi.mock('../../api/installationsApi', () => ({ default: installationsApiMock }))
 vi.mock('../../api/recordsApi', () => import('./ChantierChecklist.testkit.js').then((m) => m.recordsApiMock()))
@@ -32,7 +32,7 @@ beforeEach(async () => {
   installationsApiMock.getChecklist.mockResolvedValue({
     data: { items: [item(false)], completion: 0 },
   })
-  installationsApiMock.cocherChecklist.mockResolvedValue({
+  installationsApiMock.cocherChecklistMuet.mockResolvedValue({
     data: { items: [item(true)], completion: 100 },
   })
 })
@@ -44,7 +44,7 @@ describe('ChantierChecklist — ERR117', () => {
     render(<ChantierChecklist installationId={42} produits={[]} />)
     await screen.findByText('Pose des panneaux')
     await user.click(screen.getByRole('checkbox'))
-    await waitFor(() => expect(installationsApiMock.cocherChecklist).toHaveBeenCalled())
+    await waitFor(() => expect(installationsApiMock.cocherChecklistMuet).toHaveBeenCalled())
     expect(await screen.findByText('Pose des panneaux')).toBeInTheDocument()
     expect(screen.queryByText(/Aucune étape/)).not.toBeInTheDocument()
     expect(await screen.findByText(/100/)).toBeInTheDocument()
@@ -57,7 +57,7 @@ describe('ChantierChecklist — ERR117', () => {
     reseau.mockRestore()
   })
   it('tour 6 — coche refusée par le serveur : la case reste vide et le motif se lit', async () => {
-    installationsApiMock.cocherChecklist.mockRejectedValue({ response: { status: 500, data: { detail: 'Le serveur a refusé.' } } })
+    installationsApiMock.cocherChecklistMuet.mockRejectedValue({ response: { status: 500, data: { detail: 'Le serveur a refusé.' } } })
     render(<ChantierChecklist installationId={42} produits={[]} />)
     await userEvent.click(await screen.findByRole('checkbox'))
     expect((await screen.findAllByText(/Le serveur a refusé/)).length).toBeGreaterThan(0)

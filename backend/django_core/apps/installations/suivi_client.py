@@ -13,8 +13,9 @@ l'en-tête de la fiche (ACHT1501 / ACHT1502), la règle n'est pas recopiée ici.
 Rejeu C1 — ``pose.date_debut`` et l'équipe viennent de ``date_de_pose`` (règle
 unique : intervention de pose non annulée la plus proche, sinon
 ``date_pose_prevue``) ; dès l'étape « Pose », ``date_debut`` est le début RÉEL
-quand il est connu (``debut_reel_de_pose``, la même lecture que la carte et la
-fiche du bureau), et « commencée » comme la date de l'étape ne viennent que de
+quand il est connu, puis ``date_fin`` le dernier jour réellement fait : la
+composition de la fiche du bureau (``periode_pose.periode_de_pose``),
+et « commencée » comme la date de l'étape ne viennent que de
 lui, jamais d'une date seulement prévue. Étape : celle du STATUT du chantier
 (``STATUT_ORDER``), rien d'autre — la fiche et le client disent la même étape.
 
@@ -25,7 +26,7 @@ from django.utils import timezone
 
 from core.dates import aujourd_hui_local
 
-from .date_de_pose import date_de_pose, fin_de_pose, intervention_de_pose
+from .date_de_pose import intervention_de_pose
 from .models import Installation, Intervention
 
 #: Les sept étapes dites avec les MOTS DU CLIENT (exception voulue de la
@@ -205,10 +206,29 @@ def nouvelle_de_visite(installation):
              'texte': 'La visite technique est faite.', 'photo_url': None}]
 
 
-def _duree_jours(installation, debut, fin):
+def nouvelle_de_planification(installation, etapes, debut):
+    """ACHT1520 — l'étape passée « Pose planifiée » : une ligne au jour du
+    passage noté au journal, quand une date de pose EXISTE (sinon la pose n'est
+    pas planifiée). L'étape, elle, reste sans date (on la lirait comme le jour
+    de la pose). Un passage hors chronologie (avant l'étape précédente, après
+    le début de la pose) est omis, jamais corrigé."""
+    from .entete_chantier import _passages_au_journal
+    etat = {e['cle']: e for e in etapes}
+    if debut is None or etat['planifie']['etat'] == 'a_venir':
+        return []
+    jour = _passages_au_journal(installation).get(Installation.Statut.PLANIFIE)
+    avant = [e['date'] for e in (etat['signe'], etat['materiel_commande']) if e['date']]
+    if jour is None or jour > debut or any(jour.isoformat() < d for d in avant):
+        return []
+    return [{'type': 'etape', 'date': jour.isoformat(),
+             'texte': 'Votre pose est planifiée.', 'photo_url': None}]
+
+
+def _duree_jours(installation, debut, fin, faite=False):
     """Durée de la pose : celle saisie, sinon comptée du début à la fin servis
-    (les deux jours compris) ; ``None`` sans l'un ni l'autre."""
-    if installation.duree_pose_jours:
+    (les deux jours compris) ; ``None`` sans l'un ni l'autre. Pose ``faite``
+    aux deux bouts connus : ses jours réels, pas la durée prévue."""
+    if installation.duree_pose_jours and not (faite and fin):
         return installation.duree_pose_jours
     if debut is not None and fin is not None and fin >= debut:
         return (fin - debut).days + 1
@@ -341,19 +361,14 @@ def suivi_client(installation, request=None):
     from .confirmation_pose import confirmation_client
     from .photos_client import nouvelles_du_chantier
 
-    # PC3-02 — UNE date de pose pour toute la page : dès l'étape « Pose », le
-    # début réel quand il est connu ; sinon la date de pose du chantier (règle
-    # du module), qui n'est que prévue.
-    from .carte_chantier import pose_commencee
-    en_cours = pose_commencee(installation)  # {} hors « En cours » ou annulé
-    reel = debut_reel_de_pose(installation)
-    etape_courante, etapes = _etapes(installation, reel)
-    pose_atteinte = any(e['cle'] == 'en_cours' and e['etat'] != 'a_venir' for e in etapes)
+    # PC3-02 — UNE période de pose pour toute la page, celle de l'en-tête de la
+    # fiche : jours réels dès qu'ils sont connus, sinon la date prévue.
+    # ACHT1519 — ``a_venir`` et les fenêtres : jamais dans le passé.
+    from .periode_pose import periode_de_pose
+    periode = periode_de_pose(installation)
+    en_cours, debut, fin = periode['en_cours'], periode['debut'], periode['fin']
+    etape_courante, etapes = _etapes(installation, debut_reel_de_pose(installation))
     pose_interv = intervention_de_pose(installation)
-    debut = (reel if pose_atteinte else None) or date_de_pose(installation)
-    # ACHT1519 — la fin suit la règle unique (``fin_de_pose``), celle de la
-    # fiche ; ``a_venir`` et les fenêtres : jamais dans le passé.
-    fin = fin_de_pose(installation, debut) if debut is not None else None
     a_venir = None if debut is None else debut >= aujourd_hui_local()
     fenetre = pose_interv if (a_venir and arrivee_a_venir(pose_interv)) else None
     client = installation.client if installation.client_id else None
@@ -366,11 +381,12 @@ def suivi_client(installation, request=None):
         'pose': {
             'date_debut': _iso(debut),
             'date_fin': _iso(fin),
-            'duree_jours': _duree_jours(installation, debut, fin),
+            'periode': periode['periode'],  # « pose du 10 au 12 déc. », pose finie
+            'duree_jours': _duree_jours(installation, debut, fin, periode['faite']),
             'fenetre_debut': _iso(getattr(fenetre, 'fenetre_debut', None)),
             'fenetre_fin': _iso(getattr(fenetre, 'fenetre_fin', None)),
             'a_venir': a_venir,
-            'commencee': bool(en_cours) and reel is not None,
+            'commencee': bool(en_cours.get('debut_pose')),
             'jour': en_cours.get('pose_du_jour'),  # {n, total} ou None
             # PC5-02 — le prochain jour de présence est celui du CHANTIER (le
             # prochain jour de pose planifié), le même quel que soit le lien.
@@ -381,6 +397,7 @@ def suivi_client(installation, request=None):
         },
         'equipe': _equipe_montree(installation, pose_interv, debut),
         'nouvelles': nouvelles(etapes, [*nouvelle_de_visite(installation),
+                                        *nouvelle_de_planification(installation, etapes, debut),
                                         *nouvelles_du_chantier(installation)]),
         'garanties': garanties(installation),
         'documents': _documents(installation, request),
