@@ -86,7 +86,9 @@ beforeEach(() => {
   oublierIssuesDevis() // ACAL1946 — l'issue retenue d'un test ne déborde pas sur le suivant
   calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: APERCU_RESYNC })
 })
-afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers() }) // ACAL1972 — les minuteries factices rendues ici
+// ACAL1972 — les minuteries factices rendues ici ; l'atelier du test se ferme comme le vrai (`useAtelierBoot`) : une relecture
+// encore en cours s'arrête au lieu d'appeler le serveur factice du test suivant.
+afterEach(() => { cleanup(); oublierIssuesDevis(DETAIL.id); vi.clearAllMocks(); vi.useRealTimers() })
 
 /* ACAL2002 — un seul bouton doré : « Générer le devis » n'est le bouton d'étape v2 que là où il EST l'action de l'étape
    (Documents en Guidé) ; ailleurs il reste à filet (ACAL1802 : l'or sur la seule action suivante). Les jetons du bouton
@@ -1091,6 +1093,26 @@ describe('BoutonDevis — enregistrer avant le geste (ACAL94)', () => {
     // l'aperçu, puis une relecture tout de suite et une toutes les 10 s pendant 3 minutes
     expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(
       2 + DUREE_RELECTURE_VERSION_MS / INTERVALLE_RELECTURE_VERSION_MS)
+  })
+
+  it('atelier quitté pendant la relecture d’une création sans réponse : le serveur n’est plus relu ; portail remonté : si', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const relectures = () => calepinageApi.calepinages.apercuResync.mock.calls.length
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(
+      Object.assign(new Error('timeout of 120000ms exceeded'), { code: 'ECONNABORTED' }))
+    const vue = rendre({ enregistrerAvant: vi.fn(async () => true), onRecharger: vi.fn() })
+    await resynchroniserEtConfirmer()
+    await waitFor(() => expect(relectures()).toBe(2)) // l'aperçu, puis la relecture immédiate
+    // Le portail de Documents se remonte : l'atelier est toujours ouvert, la création est encore suivie.
+    vue.unmount()
+    rendre({ enregistrerAvant: vi.fn(async () => true), onRecharger: vi.fn() })
+    await vi.advanceTimersByTimeAsync(INTERVALLE_RELECTURE_VERSION_MS)
+    expect(relectures()).toBe(3)
+    // L'atelier se ferme (`useAtelierBoot` oublie les issues du calepinage) : plus aucun appel.
+    cleanup()
+    oublierIssuesDevis(DETAIL.id)
+    await vi.advanceTimersByTimeAsync(3 * INTERVALLE_RELECTURE_VERSION_MS)
+    expect(relectures()).toBe(3)
   })
 
   it('lot 69 (version2-duree) — « Créer la version 2 » attend le délai du serveur, dit « Création de la version 2… », relit et nomme la version', async () => {

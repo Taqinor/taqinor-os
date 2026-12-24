@@ -406,6 +406,19 @@ describe('useVersion2AConfirmer — délai dépassé à la création de la versi
     expect(result.current.etat.refus).toBe(MESSAGE_VERSION_NON_CONFIRMEE)
   })
 
+  it('écran quitté pendant la relecture : le serveur n’est plus relu', async () => {
+    const vue = await hookAnnonce(vi.fn())
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(delaiDepasse())
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: contratResync('exemple') })
+    let envoi
+    await act(async () => { envoi = vue.result.current.confirmer(); await vi.advanceTimersByTimeAsync(0) })
+    expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(2) // l'annonce, puis la relecture immédiate
+    vue.unmount()
+    await vi.runAllTimersAsync()
+    await envoi
+    expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(2)
+  })
+
   it('ACAL2146 — version 3 restée sans réponse : le message et l’attente nomment la version 3', async () => {
     const apercu = contratResync('exemple')
     apercu.version_creee.version = 3
