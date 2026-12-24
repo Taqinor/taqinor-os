@@ -962,6 +962,23 @@ describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
     await waitFor(() => expect(autre.textContent.replace(/\s+/g, ' ')).toContain('8,61 kWc (non enregistré)'))
   })
 
+  it('« Total du site » : le kWc servi quand la scène est enregistrée, sinon le chiffre de l’écran est dit', async () => {
+    // toit 12 × (8,61 kWc) + champ au sol de 18 modules : 30 panneaux, 21,39 kWc calculés à l’écran ; servi : 21,30 kWc
+    const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { count: 12, kwc: 8.61 } }],
+      poseSurfaces: [{ kind: 'sol', id: 'sol-1', engine: { modules: 18 }, moduleWc: 710 }] }) }
+    const lu = (carte) => carte.textContent.replace(/\s+/g, ' ')
+    const carte = monter({ resultat: enregistre({ total_modules: 30, kwc: 21.3 }, 'exemple_perime'), builderApi })
+    await waitFor(() => expect(lu(carte)).toContain('30 panneaux · 21,30 kWc'))
+    expect(lu(carte)).not.toMatch(/21,39|estimation|non enregistré/)
+    await bouger(true)
+    await waitFor(() => expect(lu(carte)).toContain('30 panneaux · 21,39 kWc (non enregistré)'))
+    await bouger(false)
+    cleanup()
+    noeuds.splice(0).forEach((n) => n.remove())
+    const sans = monter({ builderApi }) // aucune pose servie : le total de l’écran est une estimation
+    await waitFor(() => expect(lu(sans)).toContain('30 panneaux · 21,39 kWc (estimation)'))
+  })
+
   it.each(['exemple', 'exemple_perime'])('parité (%s) : l’en-tête et l’étape Panneaux disent le même kWc et le même compte', async (exemple) => {
     const resultat = enregistre({}, exemple)
     const entete = sousTitrePose(resultat, null)

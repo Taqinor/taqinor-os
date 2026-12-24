@@ -948,6 +948,10 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   const pan = autrePan && figures.panneaux > 0 ? ' · ce pan' : ''
   // X1 (cloud4) — « au prochain enregistrement » ne tient pas quand la simulation tourne ou attend une donnée.
   const prodEtat = publiee || enAttente || figures.productionKwh != null ? null : productionSelonLaSimulation(figures.production, resultat)
+  // UN-CHIFFRE-PANNEAUX — « Total du site » : le kWc SERVI à scène enregistrée et au même compte, sinon le calcul de l'écran, DIT.
+  const servie = autrePan && !nonEnregistre && resultat?.pose?.total_modules === site.panneaux && resultat.pose.kwc > 0 ? fmtKwc(resultat.pose.kwc) : null
+  const kwcSite = !site?.kwc || PUISSANCE_NULLE.test(site.kwc.trim()) ? null
+    : servie ?? `${site.kwc} (${nonEnregistre ? 'non enregistré' : 'estimation'})`
   // ACAL1728 (reprise d'ACAL876) — chaque chiffre porte son « ? » (phrase du REGISTRE servi, `commun/Pourquoi.jsx`) : la
   // production publiée, celles de l'étape Résultats ; la pose du constructeur, celles de sa carte « Recommandation ».
   const indicateurs = publiee
@@ -962,7 +966,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
       [`Panneaux${pan}`, figures.panneaux ? String(figures.panneaux) : null, <Pourquoi key="?" cle="toit.reco_panneaux" />],
       // UN-CHIFFRE-PANNEAUX — le kWc d’une pose à l’écran non enregistrée se dit, avec les mots de l’en-tête.
       [`Puissance${pan}`, nonEnregistre && KWC_CHIFFRE.test(figures.kwc ?? '') ? `${figures.kwc} (non enregistré)` : figures.kwc, <Pourquoi key="?" cle="toit.reco_puissance" />],
-      ...(autrePan ? [['Total du site', [`${site.panneaux} panneaux`, PUISSANCE_NULLE.test((site.kwc ?? '').trim()) ? null : site.kwc].filter(Boolean).join(' · ')]] : []),
+      ...(autrePan ? [['Total du site', [`${site.panneaux} panneaux`, kwcSite].filter(Boolean).join(' · ')]] : []),
       // ACAL2022 — la production est celle de la conception SERVIE ; pendant le dessin, « au prochain enregistrement ».
       // ACAL1501 — la production servie avant simulation est celle de la conception, SANS les ombres proches dessinées (cheminée,
       // arbre) : nommée « estimation » (maquette v2) et dite « hors ombres proches » ; « simulation » seulement quand le
