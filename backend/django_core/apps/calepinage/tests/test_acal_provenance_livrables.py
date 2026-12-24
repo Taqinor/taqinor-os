@@ -143,7 +143,7 @@ class ProvenanceLivrablesTest(SimpleTestCase):
                              resultat={'simulation': _entete()})
         document = _construire_document(
             nu, ecarts=ECARTS_3_PANS_1_RELEVE, photos=[], svg_planche='',
-            site=SITE, identite=_identite('Document as-built'),
+            site=SITE, identite=_identite('Plan de recollement (as-built)'),
             styles=STYLES)
         self._verifier(document['provenance'])
         self.assertNotIn(layout_hash[:12], _html_de_document(document))
@@ -156,6 +156,6 @@ class ProvenanceLivrablesTest(SimpleTestCase):
                                  resultat=None)
         vide = _construire_document(
             jamais, ecarts=ECARTS_3_PANS_1_RELEVE, photos=[], svg_planche='',
-            site=SITE, identite=_identite('Document as-built'),
+            site=SITE, identite=_identite('Plan de recollement (as-built)'),
             styles=STYLES)
         self.assertEqual(vide['provenance']['hash_entree'], '')

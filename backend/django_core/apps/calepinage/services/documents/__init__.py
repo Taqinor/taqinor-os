@@ -205,14 +205,14 @@ MANQUE_CASCADE_DIAGRAMME = {
 }
 
 #: ``dossier_fin_chantier`` (ACAL220) — disponible dès qu'UNE pièce
-#: fusionnable existe (plan de pose, as-built, plan de câblage, manuel).
+#: fusionnable existe (plan de pose, recollement, plan de câblage, manuel).
 MOTIF_SANS_PIECE_DOSSIER = (
     "Aucune pièce à fusionner : le dossier de fin de chantier assemble le "
-    "plan de pose, le document as-built, le plan de câblage et le manuel, "
+    "plan de pose, le plan de recollement (as-built), le plan de câblage et le manuel, "
     "et aucune n'est disponible.")
 MANQUE_PIECES_DOSSIER = {
     'champ': 'pieces',
-    'libelle': 'Au moins une pièce fusionnable (plan de pose, as-built, '
+    'libelle': 'Au moins une pièce fusionnable (plan de pose, recollement, '
                'plan de câblage, manuel)',
     'ou_saisir': "Enregistrer une conception dans l'atelier 3D, puis "
                  "ouvrir l'onglet Documents.",
@@ -236,7 +236,7 @@ _DEFINITIONS_DOCUMENTS = (
     ('manuel_proprietaire',
      'Manuel propriétaire (mise en service et entretien)',
      'pdf', 'manuel-proprietaire.pdf/', 'serveur'),
-    ('document_asbuilt', "Document as-built (conforme à l'exécution)",
+    ('document_asbuilt', "Plan de recollement (as-built)",
      'pdf', 'document-asbuilt.pdf/', 'serveur'),
     ('dossier_fin_chantier',
      'Dossier de fin de chantier (pièces techniques fusionnées)',
