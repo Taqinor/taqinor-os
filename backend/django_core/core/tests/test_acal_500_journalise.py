@@ -435,8 +435,10 @@ class GardePvgisTest(SimpleTestCase):
                     mock.patch('socket.getaddrinfo',
                                side_effect=AssertionError('sortie réseau tentée')):
                 with self.assertRaisesRegex(urllib.error.URLError, 'aucune sortie vers PVGIS'):
-                    urllib.request.urlopen(appel, timeout=1)
+                    # nosec B310 : la garde refuse l'appel avant toute connexion.
+                    urllib.request.urlopen(appel, timeout=1)  # nosec B310
 
     def test_acal1606_les_autres_adresses_passent(self):
-        with urllib.request.urlopen('data:,ok') as reponse:
+        # nosec B310 : URL « data: » littérale, sans réseau ni fichier.
+        with urllib.request.urlopen('data:,ok') as reponse:  # nosec B310
             self.assertEqual(reponse.read(), b'ok')

@@ -79,7 +79,10 @@ AVEC_PRODUCTEUR_PUR = ('calepinage_equipements.json',
                        # ACAL56 — l'entrée électrique servie : producteur
                        # PUR sur un calepinage nu
                        # (``services/electrique.py::entree_electrique_servie``).
-                       'calepinage_entree_electrique.json')
+                       'calepinage_entree_electrique.json',
+                       # D-ACAL-374 — le facteur CO₂ saisi : sans société, la
+                       # vue rend la forme vide sans aucune base.
+                       'calepinage_facteur_co2.json')
 
 #: Les autres, avec la RAISON — aucun n'est oublié, chacun est un choix.
 SANS_PRODUCTEUR_PUR = {
@@ -1312,6 +1315,11 @@ class ClesServiesTest(unittest.TestCase):
         for liste in ('valeurs', 'sans_source'):
             for ligne in servi[liste]:
                 self.assertEqual(sorted(ligne), sorted(attendu[liste][0]))
+
+    def test_facteur_co2(self):
+        from apps.calepinage.views.facteur_co2 import _reponse
+        for cle in ('exemple', 'exemple_vide'):
+            self._comparer('calepinage_facteur_co2.json', _reponse(None), cle)
 
     def test_parametres_de_societe(self):
         # ``kits`` est une clé DÉRIVÉE (CAL246), publiée par la vue et jamais
