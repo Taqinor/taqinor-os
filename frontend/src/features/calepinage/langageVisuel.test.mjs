@@ -127,3 +127,37 @@ test('ACAL1823 : une page qui lit --cal-surface porte la classe qui le définit'
   }).map((p) => relative(SRC, p).split(sep).join('/'))
   assert.deepEqual(fautifs, [])
 })
+
+/* Lot 69 (ACAL1312) — `tablette.css` (importée par la coque) portait encore trois `@media` : elles vivent dans la feuille 56,
+   mêmes sélecteurs, mêmes déclarations. Mutant : changer une valeur ou remettre un `@media` à côté de la coque. */
+test('ACAL1312 : aucune règle @media dans les feuilles de la coque, les trois de la tablette à l’identique dans la 56', () => {
+  const coque = new URL('./atelier/coque/', import.meta.url)
+  const lire = (u) => readFileSync(u, 'utf8').replace(/\r\n/g, '\n')
+  const avecMedia = readdirSync(coque, { recursive: true }).filter((n) => n.endsWith('.css'))
+    .filter((n) => /^@media/m.test(lire(new URL(n.replace(/\\/g, '/'), coque))))
+  assert.deepEqual(avecMedia, [])
+  const feuille56 = lire(new URL('../../styles/calepinage/56-coque-responsive.css', import.meta.url))
+  for (const bloc of [
+    `@media (min-width: 1024px) and (max-width: 1279px) {
+  .cal-coque .cal-carte-soleil .cal-pan-legende { bottom: calc(28px + 56px + 12px); }
+  .cal-coque .cal-carte-soleil .cal-pan-lecteur { left: 16px; right: 16px; }
+  .cal-coque .cal-carte-soleil .cal-pan-curseur { flex: 1 1 0; width: auto; min-width: 0; }
+}
+`,
+    `@media (pointer: coarse) {
+  .cal-coque .cel-avances .cel-avances-lien { min-height: 44px; }
+  .cal-coque [data-testid='cal-panneaux-disposition'] > summary { line-height: 44px; }
+  .cal-coque .cal-res-legende:has(> button) { height: auto; }
+  .cal-coque .cal-res-legende > button { min-width: 44px; min-height: 44px; }
+  .cal-coque .cal-brouillon-bouton { min-height: 44px; }
+}
+`,
+    `@media (pointer: coarse) and (max-width: 639px) {
+  .cal-coque .cal-cible-tactile { position: relative; }
+  .cal-coque .cal-cible-tactile::after {
+    content: ''; position: absolute; left: 50%; top: 50%; width: 100%; min-width: 44px; height: 44px; transform: translate(-50%, -50%);
+  }
+}
+`,
+  ]) assert.ok(feuille56.includes(bloc), `bloc absent ou changé : ${bloc.split('\n')[0]}`)
+})
