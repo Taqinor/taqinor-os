@@ -1,0 +1,308 @@
+"""Le détecteur de montants écrits (``core.montants_ecrits``) — il ne sert
+plus qu'aux DOCUMENTS DU CLIENT (décision « cacher les textes », 24/12/2026).
+
+Quatre tables paramétrées : ``MASQUE`` / ``LISIBLE`` (exemples des tours 5 à
+7 du rejeu des droits), ``DEUX`` (gelé n° 40 : réserves à deux défauts),
+``CRITIQUE`` (les 140 phrases du relecteur, recopiées telles quelles, avec
+``LIMITES_CONNUES``), ``CONTRE_VERIFICATION`` (phrases hors réglage)."""
+from django.test import SimpleTestCase
+
+from core import montants_ecrits as M
+
+MASQUE = [
+ ('Retenue de 900 DH sur le solde.', 'Retenue de [x] sur le solde.'),
+ ('retenue de 900', 'retenue de [x]'), ('solde : 4 500', 'solde : [x]'),
+ ('chèque de 12 000', 'chèque de [x]'), ('12 mille DH', '[x]'), ('12 k DH', '[x]'),
+ ('acompte de 12k', 'acompte de [x]'), ('virement de 3000', 'virement de [x]'),
+ ('règlement en espèces de 500', 'règlement en espèces de [x]'),
+ ('prix convenu 4500', 'prix convenu [x]'), ('remise de 500', 'remise de [x]'),
+ ('prix 4500', 'prix [x]'), ('facture F-2026-0042 de 4 500', 'facture F-2026-0042 de [x]'),
+ ('payé 900 hier', 'payé [x] hier'), ('900DHTTC', '[x]'), ('DH 900', '[x]'), ('5 KDH', '[x]'),
+ ('cinq mille dirhams', '[x]'), ('1500 درهم', '[x]'), ('900 €', '[x]'),
+ ('reste 4 500 à encaisser', 'reste [x] à encaisser'), ('reste à payer 4500', 'reste à payer [x]'),
+ ('900 à régler samedi', '[x] à régler samedi'),
+ ('Le client paie 12 000 en espèces', 'Le client paie [x] en espèces'),
+ ('Il doit encore 3 200', 'Il doit encore [x]'), ('gardien 900 DH', 'gardien [x]'),
+ ('9 h - 12 h, pourboire 900 DH', '9 h - 12 h, pourboire [x]'),
+ ('il nous doit 4 500', 'il nous doit [x]'), ('versé 2 000 ce matin', 'versé [x] ce matin'),
+ ('à rembourser : 350', 'à rembourser : [x]'), ('acompte : 2 000', 'acompte : [x]'),
+ ('solde de 12 000 à la réception', 'solde de [x] à la réception'),
+ ('devis de 81 000', 'devis de [x]'), ('retenue de 900 jusqu\'à la reprise', 'retenue de [x] jusqu\'à la reprise'),
+ ('chèque de 12 000 remis hier', 'chèque de [x] remis hier'),
+ ('Onduleur rayé, retenue de 900 DH.', 'Onduleur rayé, retenue de [x].'),
+ ('Reste 8 100 DH à régler', 'Reste [x] à régler'),
+]
+LISIBLE = [
+ 'Prix du câble à revoir, rangée 3 panneau 12', 'Prix convenu 0661234567',
+ 'Prix convenu, tél 06 61 23 45 67', 'prix convenu +212661234567', 'remise en état de 4 chevrons',
+ 'Il faut avoir 3 câbles', 'Il doit poser 12 panneaux', 'il doit revenir le 15', 'Il doit 3 câbles au voisin',
+ '96 panneaux', '3 jours', '10 mm²', 'le 15/01/2027', '06 12 34 56 78', '15 % du solde', 'remise de 15 %',
+ 'payé en 3 jours', 'facture F-2026-0042', 'norme européenne', 'Eurotherm', 'Eurocable 6 mm²',
+ 'onduleur 5 kW', 'reste 4 panneaux à poser', '3 câbles à remplacer', 'Goulotte à refixer',
+ 'Tableau AC à étiqueter (avant le 15/01/2027)', 'paiement prévu le 15 janvier', 'solde des 3 rangées à poser',
+ 'facture des 12 modules reçue', 'CH-2026-0042', '81000.00', '2027-01-15',
+]
+
+
+class TableDesCasTests(SimpleTestCase):
+    def test_table(self):
+        self.assertGreaterEqual(len(MASQUE) + len(LISIBLE), 40)
+        for phrase, attendu in MASQUE:
+            with self.subTest(masque=phrase):
+                self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), attendu)
+        for phrase in LISIBLE:
+            with self.subTest(lisible=phrase):
+                self.assertEqual(M.portees(phrase), [])
+                self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), phrase)
+                self.assertEqual(M.sans_montant(phrase, '[x]'), phrase)
+
+
+#: Gelé n° 40 — réserves dans un document du client : (texte, ce qui
+#: s'imprime sans le droit). Un SECOND défaut ne disparaît jamais ; seule la
+#: proposition bornée des deux côtés et sans mot de défaut part en entier.
+DEUX = [
+ ("Câble à tirer, retenue de 900 DH et goulotte à refixer", "Câble à tirer et goulotte à refixer"),
+ ("Montant 45 tordu, à remplacer", "Montant 45 tordu, à remplacer"),
+ ("Onduleur à refixer, retenue de 900 DH jusqu'à la reprise (avant le 15/01)", "Onduleur à refixer (avant le 15/01)"),
+ ("Retenue de 900 DH, goulotte à refixer et câble à tirer", "Goulotte à refixer et câble à tirer"),
+ ("Goulotte à refixer et câble à tirer, retenue de 900 DH", "Goulotte à refixer et câble à tirer"),
+ ("Goulotte à refixer, retenue de 900 DH, câble à tirer", "Goulotte à refixer, câble à tirer"),
+ ("Goulotte à refixer mais retenue de 900 DH, câble à tirer", "Goulotte à refixer, câble à tirer"),
+ ("Goulotte à refixer, retenue de 900 DH mais câble à tirer", "Goulotte à refixer mais câble à tirer"),
+ ("Goulotte à refixer puis câble à tirer, geste de 500 DH promis.", "Goulotte à refixer puis câble à tirer."),
+ ("Retenue de 900 DH, goulotte à refixer, remise de 300 DH, câble à tirer", "Goulotte à refixer, câble à tirer"),
+ ("Goulotte à refixer avec retenue de 900 DH et câble abîmé facturé 300 DH", "Goulotte à refixer et câble abîmé"),
+ ("Tuile cassée ; reste 4 500 à encaisser ; photo à refaire", "Tuile cassée ; photo à refaire"),
+ ("Goulotte à refixer. Geste de 500 DH promis. Joint à refaire", "Goulotte à refixer. Joint à refaire"),
+ ("Câble abîmé - facturé 300 DH - à remplacer", "Câble abîmé - à remplacer"),
+ ("Joint à refaire\nRetenue de 900 DH\nGoulotte à refixer", "Joint à refaire\nGoulotte à refixer"),
+ ("Carrelage fendu retenue 900 DH et vis manquante", "Carrelage fendu et vis manquante"),
+ ("Câble à remplacer pour 300 DH, goulotte à refixer", "Câble à remplacer, goulotte à refixer"),
+ ("Retenue de 500 dirhams", ""),
+ ("Prix du câble à revoir, rangée 3 panneau 12", "Prix du câble à revoir, rangée 3 panneau 12"),
+ ("Carrelage fendu avec retenue de 900 DH (signalée le 01/12/2026)", "Carrelage fendu (signalée le 01/12/2026)"),
+ ("Retenue de 900 DH (signalée le 01/12/2026 ; à lever avant le 15/01/2027 ; responsable : Karim)",
+  "(signalée le 01/12/2026 ; à lever avant le 15/01/2027 ; responsable : Karim)"),
+ ("Onduleur rayé, retenue de 900 DH.", "Onduleur rayé."),
+]
+
+
+class ReservesADeuxDefautsTests(SimpleTestCase):
+    def test_table(self):
+        self.assertGreaterEqual(len(DEUX), 12)
+        for texte, attendu in DEUX:
+            with self.subTest(texte=texte):
+                lu = M.sans_proposition(texte)
+                self.assertEqual(lu, attendu)
+                self.assertEqual(M.portees(lu), [])
+                self.assertNotIn('réservé au bureau', lu)
+
+    def test_aucun_defaut_ne_disparait(self):
+        defauts = ('à tirer', 'à refixer', 'à remplacer', 'à refaire', 'abîmé', 'fendu',
+                   'manquante', 'cassée', 'tordu', 'rayé')
+        for texte, _ in DEUX:
+            lu = M.sans_proposition(texte).lower()
+            for mot in defauts:
+                if mot in texte.lower():
+                    with self.subTest(texte=texte, defaut=mot):
+                        self.assertIn(mot, lu)
+
+
+CRITIQUE = [
+    ('retenue de 900 DH', True),
+    ('DH 900', True),
+    ('5 KDH', True),
+    ('900 D.H.', True),
+    ('900-DH', True),
+    ('900DHTTC', True),
+    ('12 mille DH', True),
+    ('solde : 4 500', True),
+    ('chèque de 12 000', True),
+    ('reste 4 500 à encaisser', True),
+    ('Le client paie 12 000 en espèces', True),
+    ('Il doit encore 3 200', True),
+    ('1 200,50 dirhams', True),
+    ('2.500 MAD', True),
+    ('٩٠٠ درهم', True),
+    ('900 درهم', True),
+    ('900 dhs', True),
+    ('acompte versé 15 000', True),
+    ('Le client me doit 2 000', True),
+    ('Il a donné 5000 cash', True),
+    ('Il a versé 3 000 hier', True),
+    ('Remise de 10 000 accordée', True),
+    ('On lui rembourse 1 500', True),
+    ('Total 45 000 TTC', True),
+    ('45 000 TTC', True),
+    ('Total : 45 000', True),
+    ('Pénalité de 2 000', True),
+    ('Marge 12 000 sur ce chantier', True),
+    ('Tarif 3 500 la journée', True),
+    ('Coût des travaux de reprise du mur : 4 800', True),
+    ('Prix convenu avec le client hier : 7 000', True),
+    ('Avoir de 650', True),
+    ('Reste à payer 8 000', True),
+    ('Facturer 350 en plus', True),
+    ('MAD 1,200.00', True),
+    ('12k DH', True),
+    ('acompte de 12k', True),
+    ('cinq mille dirhams', True),
+    ('deux briques et demie de dirhams', True),
+    ('4 500 dh à récupérer', True),
+    ('4500drh', True),
+    ('4500 Dhs.', True),
+    ('900 DH/jour', True),
+    ('300€', True),
+    ('€ 300', True),
+    ('$ 500', True),
+    ('500 USD', True),
+    ('caution 2 000', True),
+    ("prime de 500 pour l'équipe", True),
+    ('devis de 85 000', True),
+    ('Devis à 85 000', True),
+    ('facturé 1 200', True),
+    ('Payé 1200/2400', True),
+    ('versement 5 000', True),
+    ('Virement reçu 20 000', True),
+    ('Solde (4 500) à voir', True),
+    ('Solde, soit 4 500', True),
+    ('paiement du solde de tout compte 9 000', True),
+    ('retenue 900,00', True),
+    ('Il nous manque 900 balles', True),
+    ('900 dirham', True),
+    ('dix mille DH', True),
+    ('4 500 à encaisser', True),
+    ('Encaisser 4500 au client', True),
+    ('Il faut récupérer 4 500 chez le client', True),
+    ('Montant 1 250', True),
+    ('12.000,00 DH', True),
+    ('900\xa0DH', True),
+    ('900\nDH', True),
+    ('prix 0612', True),
+    ('5 000 riyals', True),
+    ('100 000 centimes', True),
+    ('Prix du câble à revoir, rangée 3 panneau 12', False),
+    ('Il faut avoir 12 câbles', False),
+    ('Il faut avoir 12 vis inox', False),
+    ('remise en état de 4 chevrons', False),
+    ('Prix convenu 06 61 23 45 67', False),
+    ('Prix convenu, appeler le 0661234567', False),
+    ('Prix convenu, appeler le +212 661 23 45 67', False),
+    ('norme européenne', False),
+    ('Eurotherm', False),
+    ('5 centimetres', False),
+    ('5 centimètres', False),
+    ('avant le 15/01', False),
+    ('6 mm²', False),
+    ('12 panneaux de 580 W', False),
+    ('devis n° 2026-0412', False),
+    ('facture F-2026-118', False),
+    ('Facture 2026-118 à joindre', False),
+    ('Devis de 12 panneaux', False),
+    ("Devis d'extension 2 onduleurs", False),
+    ('Remise des clés à 14h30', False),
+    ('Remise des 4 clés au client', False),
+    ('Remise à la terre 10 ohms', False),
+    ('Remise en eau 2 bars', False),
+    ('Avoir 3 échelles sur place', False),
+    ('Il devait avoir 2 ouvriers', False),
+    ('On doit avoir 25 cm entre les rails', False),
+    ('Tranche 2 du chantier', False),
+    ('Tranchée de 40 cm', False),
+    ('Tranchées 12 mètres', False),
+    ('Tranche de 6 disjoncteurs', False),
+    ("Retenue d'eau 200 litres", False),
+    ('Retenue par 4 vis', False),
+    ("Paysage : 3 arbres font de l'ombre", False),
+    ('Pays 212', False),
+    ('Payer attention au rail 4', False),
+    ('Coût en temps : 2 jours', False),
+    ('Montant 3 du portique', False),
+    ('Montants 60x60 à visser', False),
+    ('Montant gauche 120 cm', False),
+    ('Facture ONEE à photographier, compteur 45872', False),
+    ('Facture ONEE 45872 à photographier', False),
+    ('Onduleur 10 K, 3 phases', False),
+    ('Tension 400 V', False),
+    ('Irradiance 950 W/m²', False),
+    ('Code portail 4512', False),
+    ('Le client a 2 chiens', False),
+    ('N° de série 123456789', False),
+    ('Rendez-vous le 15 janvier 2027', False),
+    ('Livraison le 3 mars', False),
+    ('Prix fixé le 12 janvier', False),
+    ('Paiement reçu le 15 janvier 2027', False),
+    ('Solde prévu semaine 12', False),
+    ('Câble 4x6 mm²', False),
+    ('Température 45 °C', False),
+    ('Rail de 3 200 mm', False),
+    ('Rail MAD-12', False),
+    ('Couple de serrage 14 Nm', False),
+    ('Couple de serrage 12 N.m, avoir 2 clés', False),
+    ('Encaissement de la boîte 60 mm', False),
+    ('Encaisser 3 boîtes dans le mur', False),
+    ('Le mur a été payé', False),
+    ('Avoirs : 2 rails restants', False),
+    ("Espèces d'oiseaux : 3 nids", False),
+    ('Un centime de jeu', False),
+    ('Réserve n° 3 sur le solde', False),
+    ('Acompte de 30 % reçu', False),
+    ('Virement attendu sous 48 h', False),
+    ('la dhs', False),
+]
+
+#: Montants SANS devise que la règle laisse lisibles, et pourquoi.
+LIMITES_CONNUES = {
+    'Montant 1 250': "« montant » est aussi une pièce de structure (« Montant 45 tordu ») : sans devise ni "
+                     "« de », le nombre qui le suit est un repère (règle tranchée, gelé n° 40)",
+}
+
+
+class TableDeLaCritiqueTests(SimpleTestCase):
+    def test_table(self):
+        self.assertEqual(len(CRITIQUE), 140)
+        self.assertLessEqual(len(LIMITES_CONNUES), 10)
+        phrases = {phrase for phrase, _ in CRITIQUE}
+        for phrase, masquee in CRITIQUE:
+            with self.subTest(phrase=phrase):
+                pris = bool(M.portees(phrase))
+                if phrase in LIMITES_CONNUES:
+                    # Une limite connue est une phrase à masquer, sans devise, qui ne l'est pas.
+                    self.assertTrue(masquee)
+                    self.assertFalse(pris, 'limite levée : la retirer de LIMITES_CONNUES')
+                    self.assertFalse(M.AVEC_DEVISE.search(phrase))
+                else:
+                    self.assertEqual(pris, masquee)
+                if not pris:
+                    self.assertEqual(M.sans_montant(phrase, '[#]', expression=True), phrase)
+        self.assertLessEqual(set(LIMITES_CONNUES), phrases)
+
+
+#: Contre-vérification du 24/12 (R3) — phrases HORS de celles sur lesquelles
+#: la règle a été réglée : (phrase, ce qui est pris, dans l'ordre).
+CONTRE_VERIFICATION = [
+    ('SOLDE 4 500', ['4 500']), ('RETENUE DE 900', ['900']), ('PAYÉ 900', ['900']),
+    ('Payé 3 000 espèces', ['3 000']), ('Entre 900 et 1 200 DH', ['Entre 900 et 1 200 DH']),
+    ('de 900 à 1 200 DH', ['de 900 à 1 200 DH']), ('900-1200 DH', ['900-1200 DH']),
+    ('Payé 1200/2400', ['1200/2400']), ('Il nous manque 900 balles', ['900 balles']),
+    ('deux briques et demie de dirhams', ['deux briques et demie de dirhams']),
+    ('Reste 4 500 de solde', ['4 500']), ('900 de retenue', ['900']),
+    ('Compteur à remplacer, facturé 900', ['900']),
+    # Jamais pris : un nombre après un mot de mesure, une unité, un rang.
+    ('Compteur total : 45872', []), ('Pression réglée : 3', []), ('Total modules : 96', []),
+    ('Tension 230 V', []), ('Production 4500 kWh', []), ('Total : 12 m de câble', []),
+    ('Intensité totale 16 A', []), ('Total 96 %', []), ('total 30 mm', []),
+    ('Payé le 12/01', []), ('4 balles de laine', []), ('12 briques cassées', []),
+    ('FACTURE ONEE 45872', []), ('Montant 45 tordu, à remplacer', []),
+]
+
+
+class ContreVerificationTests(SimpleTestCase):
+    def test_table(self):
+        for phrase, attendu in CONTRE_VERIFICATION:
+            with self.subTest(phrase=phrase):
+                self.assertEqual([phrase[a:b] for a, b in M.portees(phrase)], attendu)
+
+    def test_rang_puis_montant_le_rang_reste(self):
+        for phrase in ('Rangée 3 - 900 DH', 'panneau 12 à 900 DH'):
+            self.assertEqual([phrase[a:b] for a, b in M.portees(phrase)], ['900 DH'])
