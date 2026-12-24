@@ -277,8 +277,9 @@ PUBLIER_DEVIS = AgentAction(
     risk=RISK_OUTWARD,
     confirm_summary=(
         "Mettre le devis à jour depuis la conception de ce calepinage, aux "
-        "totaux affichés (un devis envoyé est corrigé en place). Aucun PDF, "
-        "aucun envoi au client."),
+        "totaux affichés (un devis déjà envoyé reste intact : une nouvelle "
+        "version en brouillon porte la mise à jour). Aucun PDF, aucun envoi "
+        "au client."),
     lot=LOT_COPILOTE,
     objets={'id': 'calepinage', 'devis': 'devis', 'rattacher_devis': 'devis'},
 )
