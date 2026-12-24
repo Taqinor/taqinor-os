@@ -1425,7 +1425,8 @@ class ContratLot3FormeTests(SimpleTestCase):
 
     def test_p47_02_compte_rendu_public_sans_section_acces_au_site(self):
         """P47-02 — par la porte publique, AUCUN champ interne d'accès n'est
-        remis au gabarit du compte rendu ; par la porte du bureau, ils y sont."""
+        remis au gabarit du compte rendu ; par la porte du bureau, ils y sont,
+        sans aucun montant écrit."""
         from types import SimpleNamespace
 
         from . import intervention_pdf
@@ -1444,7 +1445,13 @@ class ContratLot3FormeTests(SimpleTestCase):
             **base, **intervention_pdf._acces_au_site(chantier, public=False)})
         for interdit in ('Accès au site', 'Gardien Ahmed', '900 DH', '4 500', '8h-17h'):
             self.assertNotIn(interdit, rendu_public, interdit)
-            self.assertIn(interdit, rendu_bureau, interdit)
+        # Porte du bureau : la section, le contact et les horaires y sont ; un
+        # montant écrit dans une consigne n'y est JAMAIS (document remis au
+        # client, quel que soit le profil qui l'imprime).
+        for garde in ('Accès au site', 'Gardien Ahmed', '8h-17h'):
+            self.assertIn(garde, rendu_bureau, garde)
+        for montant in ('900 DH', '4 500'):
+            self.assertNotIn(montant, rendu_bureau, montant)
 
     def test_jetons_des_liens_publics_masques_dans_les_journaux(self):
         """Critique tour 5 (S1) — page du client, compte rendu, photo, acte à
