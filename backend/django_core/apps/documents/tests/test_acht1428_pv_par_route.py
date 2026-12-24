@@ -9,7 +9,7 @@ from django.test import TestCase
 from apps.documents.contrats import services as S
 from apps.documents.contrats import types as T
 from apps.documents.tests.test_contrats_api import (
-    ACTE, PASSE_OUTRE, Vente, api, directeur_de, figer, lignes_passe_outre,
+    ACTE, DOSSIER, PASSE_OUTRE, Vente, api, directeur_de, figer, lignes_passe_outre,
 )
 from apps.installations.models import Installation
 
@@ -68,7 +68,35 @@ class PvReceptionParRouteTests(TestCase):
             statut='signe')
         url = ACTE.format(acte.pk) + 'emettre/'
         self._refus_d_etape(lambda c, **e: c.post(url, **e), acte)
-        self._passe_par_le_directeur(lambda c, **e: c.post(url, **e))
+        # Tour 5, F-9 — l'émission anticipée se motive : sans motif, 409 qui
+        # le demande, rien d'émis ; avec, elle passe et le motif est inscrit.
+        r = self.dir.post(url, **PASSE_OUTRE)
+        self.assertEqual((r.status_code, r.data['motif_requis'], r.data['passe_outre']),
+                         (409, 'motif_passe_outre', 'directeur'), r.data)
+        self.assertEqual(self.v.acte(T.RECEPTION).statut, T.BROUILLON)
+        self.assertFalse(lignes_passe_outre().exists())
+        self._passe_par_le_directeur(lambda c, **e: c.post(
+            url, {'motif_passe_outre': 'Client absent en janvier'}, format='json', **e))
+        self.assertTrue(lignes_passe_outre().filter(
+            detail__contains='Client absent en janvier').exists())
+
+    def _emettables(self, client):
+        r = client.get(DOSSIER.format(self.v.chantier.pk))
+        self.assertEqual(r.status_code, 200, r.data)
+        return {a['type'] for a in r.data['actes'] if a['peut_emettre']}
+
+    def test_f9_la_reception_n_est_proposee_qu_a_partir_d_installe(self):
+        """Tour 5, F-9 — ROUGE sans la correction : « Émettre » était servi
+        sur la réception d'un chantier « En cours », puis refusé. La livraison
+        reste émettable ; le Directeur garde le geste (passe-outre motivé)."""
+        for statut, proposee in (('signe', False), ('en_cours', False),
+                                 ('installe', True), ('receptionne', True)):
+            Installation.objects.filter(pk=self.v.chantier.pk).update(statut=statut)
+            with self.subTest(statut=statut):
+                equipe = self._emettables(self.api)
+                self.assertEqual(T.RECEPTION in equipe, proposee)
+                self.assertIn(T.LIVRAISON, equipe)
+                self.assertIn(T.RECEPTION, self._emettables(self.dir))
 
     def test_acht1428_regenerer_le_pv_d_un_chantier_recule(self):
         """ROUGE AVANT : le PV émis était réémis sans garde ni passe-outre."""

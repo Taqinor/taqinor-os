@@ -426,6 +426,20 @@ class JourneeTerrainTests(TestCase):
         iv.arrivee_site_le = None
         self.assertIsNone(_duree_sur_site(iv, maintenant))
 
+    def test_demain_dit_tous_les_chantiers_du_lendemain(self):
+        """Deux poses le lendemain : l'écran filtrait le « à charger » du
+        Matériel sur le seul premier chantier et disait « Rien » pour l'autre.
+        ``installations`` les porte tous, dans l'ordre, sans doublon."""
+        lendemain = self.jour + timedelta(days=1)
+        autre = self._chantier('JT-2')
+        self._iv(jour=lendemain)
+        self._iv(inst=autre, jour=lendemain)
+        self._iv(inst=autre, jour=lendemain,
+                 type_intervention=Intervention.Type.MISE_EN_SERVICE)
+        demain = self._lire()['demain']
+        self.assertEqual(demain['installation'], self.inst.pk)
+        self.assertEqual(demain['installations'], [self.inst.pk, autre.pk])
+
     def test_demain_chantier_et_a_charger(self):
         self.assertIsNone(self._lire()['demain'])  # rien demain
         veille = self._iv(jour=self.jour + timedelta(days=1))

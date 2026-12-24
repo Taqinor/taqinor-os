@@ -149,4 +149,14 @@ describe('PretAPoser — point final d’une valeur texte', () => {
     'l’abréviation « %s » en fin de valeur garde son point', (mois) => {
       expect(rendre(`23 ${mois}`)).toBe(`23 ${mois}`)
     })
+
+  it.each([['declaration_bt', false], ['non_concerne', true], [null, true]])(
+    '« Non concerné » avec le régime suggéré %s : coché = %s', (code, coche) => {
+      const points = exemple.points.map((p) => (p.cle === 'dossier_82_21' ? { ...p, ok: true, valeur: 'Non concerné.' } : p))
+      const { container } = render(<PretAPoser pretAPoser={{ ...exemple, points }} regimeSuggere={code && { code, label: code }} />)
+      const ligne = container.querySelector('[data-cle="dossier_82_21"]')
+      expect(within(ligne).getByRole('img', { name: coche ? 'fait' : 'à faire' })).toBeInTheDocument()
+      expect(ligne).toHaveTextContent(coche ? 'Non concerné' : 'à renseigner')
+      expect(compteur(container)).toBe(`${exemple.nombre_ok - (coche ? 0 : 1)} sur ${exemple.total}`)
+    })
 })

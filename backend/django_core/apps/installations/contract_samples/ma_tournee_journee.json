@@ -62,6 +62,9 @@
     "demain": {
       "date": "2026-12-19",
       "installation": 12,
+      "installations": [
+        12
+      ],
       "installation_reference": "CH-2026-0012",
       "client_nom": "Usine Atlas Plast",
       "jour_chantier": {
