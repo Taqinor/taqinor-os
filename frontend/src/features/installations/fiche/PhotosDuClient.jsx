@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import installationsApi from '../../../api/installationsApi'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import { errorMessageFrom } from '../../../lib/toast'
+import PhotoServie from './PhotoServie'
 import { dateCourte } from './dates'
 
 /* ACHT1903 (D-CHL5-4) — les photos que le technicien a choisies pour le client,
@@ -103,9 +104,7 @@ export default function PhotosDuClient({ id, client = null, actif = true }) {
           const nom = ['Photo', jour ? `du ${jour}` : null, p.choisie_par ? `choisie par ${p.choisie_par}` : null].filter(Boolean).join(' ')
           return (
             <li key={p.id} data-etat={p.etat}>
-              <a href={p.url} target="_blank" rel="noopener noreferrer" aria-label={`Voir en grand : ${nom}`}>
-                <img src={p.url} alt={nom} loading="lazy" />
-              </a>
+              <PhotoServie src={p.url} alt={nom} lien={`Voir en grand : ${nom}`} />
               <span className="ch-photos-client__etat" title={p.relue_par ? `Relue par ${p.relue_par}` : undefined}>
                 {ETATS[p.etat] ?? 'état à renseigner'}
               </span>

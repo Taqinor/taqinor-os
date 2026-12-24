@@ -15,6 +15,7 @@ from authentication.permissions import IsResponsableOrAdmin, LectureDuModule
 from core.mixins import SameCompanyFKSerializerMixin
 from core.viewsets import CompanyScopedModelViewSet
 
+from ..droits_intervention import PlanifierAuBureau
 from ..models import RecurrenceIntervention
 from . import _openapi as oa
 
@@ -43,7 +44,12 @@ class RecurrenceInterventionViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet)
     def get_permissions(self):
         if self.action in ('list', 'retrieve'):
             return [LectureDuModule()]
-        return [IsResponsableOrAdmin(), DroitDeLaGrille('intervention_gerer')()]
+        # Critique tour 3 : une récurrence CRÉE des interventions datées.
+        gardes = [IsResponsableOrAdmin(), DroitDeLaGrille('intervention_gerer')()]
+        # Un verbe que la route ne sert à personne (``action`` vide : DRF juge
+        # les permissions AVANT de répondre 405) garde ses gardes d'avant, pour
+        # que le Technicien lise 405 comme tout le monde.
+        return gardes + ([PlanifierAuBureau()] if self.action else [])
 
     def get_queryset(self):
         qs = super().get_queryset()

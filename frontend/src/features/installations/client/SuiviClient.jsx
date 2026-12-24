@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatNumber, normalizePhoneE164 } from '../../../lib/format'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
+import PiedContact, { Icone } from './PiedContact'
 
 /* ACHT1371 — « Suivi du client » (maquette TelClient.dc.html, 390 × 844).
    Composant de PRÉSENTATION pur : `suivi` = réponse du contrat
@@ -91,9 +92,13 @@ function momentAttendu(jourIso, debut, fin) {
 }
 function ligneFenetre(intervention) {
   const debut = heure(intervention?.fenetre_debut)
-  if (!debut) return null
   const prevue = /^\d{4}-\d{2}-\d{2}/.exec(intervention?.date_prevue || '')
   if (prevue && prevue[0] < aujourdhuiIso()) return null
+  if (!debut) {
+    // PC4-04 — passage prévu sans heure saisie (un contrôle, par exemple) : le jour seul.
+    if (!prevue) return null
+    return `${intervention.type === 'controle' ? 'Contrôle' : 'Passage'} prévu ${prevue[0] === aujourdhuiIso() ? "aujourd'hui" : dateLongue(prevue[0])}.`
+  }
   const fin = heure(intervention?.fenetre_fin)
   const moment = momentAttendu(intervention?.date_prevue, intervention.fenetre_debut, intervention.fenetre_fin)
   if (moment) return `L'équipe est attendue ${moment}.`
@@ -117,6 +122,8 @@ const entierPositif = (n) => Number.isInteger(n) && n > 0
 // Relecture 1 — durée de la pose : celle servie, sinon le nombre de jours du premier au
 // dernier jour servis, compris. Un dimanche au milieu rend ce compte douteux : rien n'est dit.
 function dureeDePose(pose) {
+  // PC4-03 — pose commencée : les jours de travail servis (`jour.total`), jamais l'interruption comptée.
+  if (pose?.commencee) return pose.jour?.total ?? null
   if (entierPositif(pose?.duree_jours)) return pose.duree_jours
   const a = lireDate(pose?.date_debut)
   const b = lireDate(pose?.date_fin)
@@ -164,11 +171,6 @@ function Puce({ etat }) {
   }
   return <span className="ch-suivi__puce" data-etat="a_venir" role="img" aria-label="à venir"><span /></span>
 }
-
-const Icone = ({ d, taille = 18, trait = 2 }) => (
-  <svg width={taille} height={taille} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={trait}
-    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={d} /></svg>
-)
 
 /* ACHT1406 / ACHT1903 — « Dernières nouvelles » (clé `nouvelles`, au plus 8 lignes
    servies, de la plus récente à la plus ancienne). Une ligne `etape` porte les
@@ -219,7 +221,8 @@ const DELAI_MAX_JOURS = 180
 function motsDuRefus(e) {
   const statut = e?.response?.status
   const corps = e?.response?.data
-  if (!statut || statut >= 500) return 'Un souci de notre côté, réessayez dans un instant.'
+  if (!statut) return "Aucune réponse reçue. Vérifiez votre connexion internet, puis réessayez."
+  if (statut >= 500) return 'Un souci de notre côté, réessayez dans un instant.'
   if (statut === 404) return "Ce lien n'est plus valide. Répondez au message qui vous l'a transmis pour en recevoir un nouveau."
   if (statut === 429) return "Trop d'essais à la suite. Réessayez dans une minute."
   if (typeof corps?.detail === 'string' && corps.detail.trim()) return corps.detail
@@ -325,6 +328,64 @@ function titreDeLEtape(etape, datePose, passee) {
     default: return etape?.libelle ? <>Votre installation : <Fort>{etape.libelle}</Fort></> : 'Votre installation solaire'
   }
 }
+/* PC4-01 — dès l'étape « Pose », son jour est `pose.date_debut` (date servie, celle de la
+   fiche) : la date portée par l'étape peut être celle du changement de statut, elle n'est lue
+   ni dans la liste ni dans les nouvelles. Une étape d'AVANT datée après ce jour a le même
+   défaut : sa date est tue. Une nouvelle d'étape restée sans date n'est pas montrée. */
+const ETAPE_DE_LA_NOUVELLE = {
+  'Votre devis est signé.': 'signe',
+  'Votre matériel est commandé.': 'materiel_commande',
+  'Votre matériel est reçu.': 'materiel_commande',
+  'La pose a commencé.': 'en_cours',
+}
+function avecLeJourDeLaPose(etapes, nouvelles, pose) {
+  const rangPose = etapes.findIndex((e) => e.cle === 'en_cours')
+  if (rangPose < 0 || etapes[rangPose].etat === 'a_venir') return { etapes, nouvelles }
+  const jour = datePassee(pose?.date_debut)?.slice(0, 10) ?? null
+  const dater = (cle, date) => {
+    if (cle === 'en_cours') return jour
+    const i = etapes.findIndex((e) => e.cle === cle)
+    return jour && i >= 0 && i < rangPose && (date || '').slice(0, 10) > jour ? null : date
+  }
+  return {
+    etapes: etapes.map((e) => ({ ...e, date: dater(e.cle, e.date) })),
+    nouvelles: nouvelles
+      .map((n) => (n?.type === 'etape' ? { ...n, date: dater(ETAPE_DE_LA_NOUVELLE[n.texte], n.date) } : n))
+      .filter((n) => n?.type !== 'etape' || n.date)
+      .sort((a, b) => (b?.date || '').localeCompare(a?.date || '')),
+  }
+}
+/* PC5-02 / PC5-04 — le prochain jour de présence a UNE source : `suivi_client.prochain_passage`
+   ({ date, fenetre_debut, fenetre_fin, type }, `null` sans passage prévu), la même pour tous les
+   liens d'un chantier et pour l'aperçu de la fiche. Tant que la clé n'est pas servie, l'écran ne
+   lit que la date du lien ouvert : un « passage », jamais « votre équipe revient » (deux liens
+   d'un même chantier donnaient deux dates de retour). */
+function passagePrevu(suivi, intervention) {
+  const p = suivi.prochain_passage
+  if (p === undefined) return intervention
+  return p && { date_prevue: p.date, fenetre_debut: p.fenetre_debut, fenetre_fin: p.fenetre_fin, type: p.type }
+}
+/* PC4-03 — pose commencée, personne aujourd'hui : le prochain passage de pose est le retour. */
+const jourFutur = (iso) => (lireDate(iso) && iso.slice(0, 10) > aujourdhuiIso() ? iso.slice(0, 10) : null)
+function retourDeLEquipe(pose, passage) {
+  const jour = passage?.type === 'pose' ? jourFutur(passage.date_prevue) : null
+  if (!pose?.commencee || pose.jour || !jour) return null
+  const de = heure(passage.fenetre_debut)
+  const a = heure(passage.fenetre_fin)
+  return `Votre équipe revient ${dateLongue(jour)}${de && a ? `, ${plage(de, a)}` : de ? `, à partir de ${de}` : ''}.`
+}
+/* PC4-02 — pose commencée : le jour en cours sur le total, son premier jour, puis la suite. */
+function lignesDePoseEnCours(pose, datePose, retour) {
+  if (!pose?.commencee) return datePose ? [`Date de votre pose${NB}: ${datePose}.`] : []
+  const { n, total } = pose.jour || {}
+  const fin = jourFutur(pose.date_fin)
+  return [
+    entierPositif(n) && entierPositif(total) && total > 1 && n <= total ? `Aujourd'hui, jour ${n} sur ${total}.` : null,
+    datePose ? `Pose commencée ${datePose}.` : null,
+    retour,
+    !retour && fin ? `Fin de la pose prévue ${dateLongue(fin)}.` : null,
+  ].filter(Boolean)
+}
 /* PC3-06 — hors pose, la carte dit la date de l'étape si elle est servie, et l'étape suivante. */
 function lignesDeLEtape(etapes, rang, datePose) {
   const etape = etapes[rang - 1]
@@ -349,9 +410,10 @@ function lignesDeLEtape(etapes, rang, datePose) {
 export default function SuiviClient({ suivi, niveauTitre = 1, children = null, arrivee = null, intervention = null,
   onRepondre = null }) {
   const s = suivi || {}
-  const etapes = Array.isArray(s.etapes) ? s.etapes : []
+  const { etapes, nouvelles: servies } = avecLeJourDeLaPose(Array.isArray(s.etapes) ? s.etapes : [],
+    Array.isArray(s.nouvelles) ? s.nouvelles : [], s.pose)
   const documents = Array.isArray(s.documents) ? s.documents : []
-  const nouvelles = lignesNouvelles(s.nouvelles)
+  const nouvelles = lignesNouvelles(servies)
   const garanties = ligneGaranties(s.garanties)
   const idx = etapes.findIndex((e) => e.etat === 'en_cours')
   // PC3-05 — une seule clé : l'étape marquée « Vous êtes ici », à défaut le rang servi.
@@ -384,15 +446,24 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   } else titre = titreDeLEtape(courante, datePose, passee)
   // Rejeu N3 — l'étape est celle du statut ; une arrivée du jour ajoute seulement
   // cette ligne, et la date de pose reste dite jusqu'à la fin de la pose.
+  // PC4-04 — le passage du lien est déjà dit par l'heure de la pose, le retour de l'équipe, le
+  // jour de pose en cours, « en route », ou parce que c'est le jour même de la pose.
+  const passage = passagePrevu(s, intervention)
+  const retour = rang === 4 ? retourDeLEquipe(s.pose, passage) : null
+  const jourDuLien = (passage?.date_prevue || '').slice(0, 10)
+  const jourDejaDit = enRoute || (rang === 4 && !!s.pose?.jour && jourDuLien === aujourdhuiIso())
+    || (avantPose && !!jourDuLien && [s.pose?.date_debut, rang === 4 && s.pose?.date_fin].some((d) => d && d.slice(0, 10) === jourDuLien))
+  const dejaDit = !!retour || (avantPose && !!heure(s.pose?.fenetre_debut))
+    || (jourDejaDit && !heure(passage?.fenetre_debut))
   const lignes = [
     ...lignesArrivee(arrivee, enRoute),
     surPlace ? "Votre équipe est sur place aujourd'hui." : null,
     rang < 3 && datePose ? `Votre pose ${passee ? 'était' : 'est'} prévue ${datePose}.` : null,
     ...(enRoute || surPlace ? [] : lignesDeLEtape(etapes, rang, datePose)),
-    rang === 4 && datePose ? `Date de votre pose : ${datePose}.` : null,
+    ...(rang === 4 ? lignesDePoseEnCours(s.pose, datePose, retour) : []),
     passee && !enRoute && !surPlace && finPassee ? 'La nouvelle date est à fixer avec vous.' : null,
     ...(avantPose && !passee ? lignesEquipe(s.pose, s.equipe) : []),
-    !surPlace && !passee && !(avantPose && heure(s.pose?.fenetre_debut)) ? ligneFenetre(intervention) : null,
+    !surPlace && !passee && !dejaDit ? ligneFenetre(passage) : null,
   ].filter(Boolean)
 
   // ACHT1902 — la question n'est posée que si le serveur la sert, avant la pose,
@@ -449,7 +520,8 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
                 <Puce etat={e.etat} />
                 <span className="ch-suivi__libelle">
                   {e.libelle}
-                  {date && <span className="ch-suivi__quand"> · {date}</span>}
+                  {/* PC3-12 — « Matériel reçu le 15 déc. » */}
+                  {date && <span className="ch-suivi__quand">{e.libelle === 'Matériel reçu' ? ' le ' : ' · '}{date}</span>}
                 </span>
                 {e.etat === 'en_cours' && <span className="ch-suivi__ici">Vous êtes ici</span>}
               </li>
@@ -492,7 +564,8 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
                   </span>
                   <span className="ch-suivi__doc-nom">
                     {doc.libelle}
-                    {dateCourte(doc.date) && <span className="ch-suivi__quand"> · {dateCourte(doc.date)}</span>}
+                    {/* PC3-13 — le point médian passe à la ligne AVEC sa date */}
+                    {dateCourte(doc.date) && <span className="ch-suivi__quand"> ·{NB}{dateCourte(doc.date)}</span>}
                   </span>
                   <span className="ch-suivi__ouvrir">Ouvrir</span>
                 </a>
@@ -510,26 +583,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
         )}
       </section>
 
-      {(nomContact || e164) && (
-        <footer className="ch-suivi__contact">
-          <span className="ch-suivi__qui">
-            {nomContact && <span className="ch-suivi__qui-nom">{nomContact}</span>}
-            {nomContact && <span className="ch-suivi__qui-role">{roleContact}</span>}
-          </span>
-          {e164 && (
-            <>
-              <a className="ch-suivi__appel" href={`https://wa.me/${e164}`} target="_blank" rel="noopener noreferrer">
-                <Icone d="M4 20l1.4-4.2A8 8 0 1112 20a8 8 0 01-3.6-.9z" />
-                WhatsApp
-              </a>
-              <a className="ch-suivi__appel" href={`tel:+${e164}`}>
-                <Icone d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2" />
-                Appeler
-              </a>
-            </>
-          )}
-        </footer>
-      )}
+      <PiedContact nom={nomContact} role={roleContact} e164={e164} />
     </div>
   )
 }

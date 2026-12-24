@@ -23,6 +23,22 @@
 .chantiers-v2 .ch-reception__entete .ch-bandeau__titre { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chantiers-v2 .ch-reception__entete .ch-bandeau__sous { font-size: 14px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chantiers-v2 .ch-reception__enregistre { flex: none; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--ch-ok); }
+.chantiers-v2 .ch-reception__enregistre[data-etat='echec'] { color: var(--ch-or-texte); }
+.chantiers-v2 .ch-reception__enregistre[data-etat='hors-ligne'] { color: var(--ch-texte-2); }
+/* G12 — « sur la tablette » ne se dit que sur un écran tactile. */
+.chantiers-v2 .ch-reception__sur-tablette { display: none; }
+@media (pointer: coarse) { .chantiers-v2 .ch-reception__sur-tablette { display: inline; } }
+/* RC4-3 — responsable et délai d'une réserve en cours de saisie. */
+.chantiers-v2 .ch-reception__precisions { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 12px; }
+.chantiers-v2 .ch-reception__precisions label { flex: 1 1 180px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-reception__ajout .ch-reception__precisions input {
+  height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: var(--ch-rayon-bouton);
+  border: 1px solid var(--ch-filet-fort); outline: 0; background: var(--ch-surface); color: var(--ch-texte-1); font: inherit; flex: none;
+}
+.chantiers-v2 .ch-reception__ajout .ch-reception__precisions input:focus-visible { box-shadow: 0 0 0 2px var(--ch-navy); }
+/* RC5-2 — le texte sur toute la ligne, les deux précisions dessous, puis les boutons à droite. */
+.chantiers-v2 .ch-reception__ajout:has(.ch-reception__precisions) { flex-wrap: wrap; justify-content: flex-end; }
+.chantiers-v2 .ch-reception__ajout:has(.ch-reception__precisions) .ch-reception__champ { flex-basis: 100%; }
 .chantiers-v2 .ch-reception__a-envoyer {
   flex: none; height: 32px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 0 12px;
   border-radius: 16px; border: 1px solid color-mix(in srgb, var(--ch-or) 45%, var(--ch-surface));
@@ -60,7 +76,8 @@
 .chantiers-v2 .ch-reception__compte[data-complet='non'] { color: var(--ch-or-texte); }
 .chantiers-v2 .ch-reception__detail {
   margin: 0; font-size: 12px; line-height: 18px; color: var(--ch-texte-2);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  /* Tour 4 (RC4-11) — « Garantie non renseignée : … » se lit en entier (deux lignes au besoin). */
+  white-space: normal; overflow-wrap: anywhere;
 }
 /* La carte « Identifiants de l'application » de la maquette (pièce qui manque). */
 .chantiers-v2 .ch-reception__identifiants {
@@ -97,6 +114,10 @@
 .chantiers-v2 .ch-reception__etapes small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chantiers-v2 .ch-reception__etapes li[data-etape='documents'][data-fait='non'] .ch-reception__barre[style] {
   background: linear-gradient(90deg, var(--ch-or) 0 var(--reception-part), var(--ch-a-venir) var(--reception-part) 100%);
+}
+/* RC5 — temps 3 courant : la part non remise est bleu nuit (plus de barre grise sur le temps en cours). */
+.chantiers-v2 .ch-reception__etapes li[data-courant='oui'][data-etape='documents'][data-fait='non'] .ch-reception__barre[style] {
+  background: linear-gradient(90deg, var(--ch-or) 0 var(--reception-part), var(--ch-navy) var(--reception-part) 100%);
 }
 .chantiers-v2 .ch-reception__etapes li[data-etape='documents'][data-fait='non'] .ch-reception__barre[style] + span small { color: var(--ch-or-texte); font-weight: 600; }
 .chantiers-v2 .ch-reception__etapes strong { display: block; font-size: 14px; line-height: 20px; font-weight: 600; }
@@ -206,7 +227,7 @@
 }
 .chantiers-v2 .ch-reception__bouton {
   min-height: 48px; padding: 0 18px; flex: none;
-  border: 0; border-radius: var(--ch-rayon-bouton);
+  border: 0; border-radius: 12px; /* maquette : 12 px (le jeton commun vaut 11) */
   background: var(--ch-fond); color: var(--ch-texte-1); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
 }
 .chantiers-v2 .ch-reception__docs .ch-reception__bouton { align-self: flex-start; margin-top: 8px; }
@@ -239,7 +260,7 @@
 .chantiers-v2 .ch-reception__zone strong { grid-column: 1; grid-row: 1; font-size: 14px; font-weight: 600; }
 .chantiers-v2 .ch-reception__zone small { grid-column: 2; grid-row: 1; font-size: 14px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-reception__zone span {
-  grid-column: 1 / -1; grid-row: 2; align-self: end; padding-bottom: 6px; text-align: center;
+  grid-column: 1 / -1; grid-row: 2; align-self: end; padding-bottom: 6px; margin-bottom: 8px; text-align: center;
   border-bottom: 1px solid var(--ch-filet-fort); font-size: 16px; font-weight: 500; color: var(--ch-texte-2);
 }
 .chantiers-v2 .ch-reception__or {
@@ -268,9 +289,9 @@
 }
 /* écart 2 — sous le bouton doré : un paragraphe, puis les liens du procès-verbal sur UNE ligne. */
 .chantiers-v2 .ch-reception__signature .ch-reception__apres { margin-top: -2px; font-size: 14px; }
-.chantiers-v2 .ch-reception__defile:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 2px; }
+.chantiers-v2 .ch-reception__vue:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 2px; }
 .chantiers-v2 .ch-reception__piece[data-present='sans'] .ch-reception__case { border-style: dashed; }
-.chantiers-v2 .ch-reception__liens { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; margin-top: -8px; }
+.chantiers-v2 .ch-reception__liens { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; margin-top: 4px; }
 .chantiers-v2 .ch-reception__liens .ch-reception__lien {
   display: inline-flex; padding: 0; border: 0; background: none; cursor: pointer; font-family: inherit;
 }
@@ -323,15 +344,21 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   .chantiers-v2 .ch-reception__docs > * { flex: none; }
   /* Tour 2 (E11, G6) — seule la liste défile ; une ombre en bas dit qu'il reste des lignes
      (elle disparaît en fin de liste) ; le bouton du pack reste sous la zone, jamais coupé. */
+  /* RC5-4 — la zone prend la place libre ; la VUE qui défile s'arrête sur une ligne entière
+     (multiple de 48 px, hauteur d'une ligne) : plus de ligne tranchée au repos. */
   .chantiers-v2 .ch-reception__docs > .ch-reception__defile {
-    flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-top: 8px;
+    flex: 1 1 auto; min-height: 0; margin-top: 8px; container-type: size; overflow: hidden;
+  }
+  .chantiers-v2 .ch-reception__vue {
+    max-height: 100cqh; overflow-y: auto; scroll-snap-type: y proximity;
     background:
       linear-gradient(var(--ch-surface), var(--ch-surface)) bottom / 100% 28px no-repeat local,
       linear-gradient(transparent, color-mix(in srgb, var(--ch-texte-1) 16%, transparent)) bottom / 100% 14px no-repeat scroll;
   }
   .chantiers-v2 .ch-reception__separateur,
   .chantiers-v2 .ch-reception__signature { flex: none; }
-  .chantiers-v2 .ch-reception__pieces li { min-height: 48px; padding: 4px 0; }
+  @supports (max-height: round(down, 100cqh, 48px)) { .chantiers-v2 .ch-reception__vue { max-height: round(down, 100cqh, 48px); } }
+  .chantiers-v2 .ch-reception__pieces li { min-height: 48px; padding: 4px 0; scroll-snap-align: start; }
   .chantiers-v2 .ch-reception__droite { gap: 0; }
 }
 @media (max-width: 960px) {
@@ -345,6 +372,15 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   .chantiers-v2 .ch-reception__ajout { flex-wrap: wrap; }
   .chantiers-v2 .ch-reception__champ { flex-basis: 140px; }
 }
+/* RC5 — téléphone : « Photo » en pictogramme seul (48 px) pour que « Ajouter » reste sur la ligne du champ ;
+   la place de la photo (56 px) ne porte que son pictogramme (le nom reste lu) ; la coche de l'en-tête s'écarte du bord. */
+@media (max-width: 480px) {
+  .chantiers-v2 .ch-reception__ajout .ch-reception__bouton--picto { width: 48px; padding: 0; justify-content: center; }
+  .chantiers-v2 .ch-reception__ajout .ch-reception__bouton--picto span,
+  .chantiers-v2 .ch-reception__photo--vide span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .chantiers-v2 .ch-reception__ajout .ch-reception__champ { flex: 1 1 0; }
+  .chantiers-v2 .ch-reception__entete .ch-reception__enregistre { flex-basis: 100%; padding-left: 60px; box-sizing: border-box; }
+}
 
 /* Tour 3 (Y4) — téléphone : l'en-tête ne coupe plus la date ni l'équipe (la ligne se replie). */
 @media (max-width: 767px) {
@@ -352,11 +388,14 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   .chantiers-v2 .ch-reception__entete .ch-bandeau__titre,
   .chantiers-v2 .ch-reception__entete .ch-bandeau__sous { white-space: normal; overflow: visible; text-overflow: clip; }
 }
-/* Tour 3 (M2) — sous 480 px la carte de réserve passe en colonne : photo, puis le texte sur
-   toute la largeur, puis les boutons dessous (le texte tombait à 18 px, « Lever » le recouvrait). */
+/* Tour 3 (M2) puis tour 4 (RC4-12) — sous 480 px : la vignette à gauche du texte, qui prend le reste
+   de la ligne, puis les boutons côte à côte dessous. Plus de mot par ligne, plus de carte de 300 px. */
 @media (max-width: 480px) {
-  .chantiers-v2 .ch-reception__liste li { flex-direction: column; align-items: stretch; gap: 10px; }
-  .chantiers-v2 .ch-reception__liste li > span:not(.ch-reception__puce) { flex: none; width: 100%; }
-  .chantiers-v2 .ch-reception__liste li > .ch-reception__bouton { align-self: flex-start; }
+  .chantiers-v2 .ch-reception__liste li { flex-wrap: wrap; align-items: flex-start; gap: 10px 12px; }
+  .chantiers-v2 .ch-reception__liste .ch-reception__photo { width: 56px; height: 56px; }
+  .chantiers-v2 .ch-reception__liste li > span:not(.ch-reception__puce) { flex: 1 1 calc(100% - 68px); min-width: 0; }
+  .chantiers-v2 .ch-reception__liste li > .ch-reception__bouton { flex: none; }
   .chantiers-v2 .ch-reception__liste .ch-reception__memo { white-space: normal; }
+  /* RC4-11 — « facultatif », « non concerné » en entier. */
+  .chantiers-v2 .ch-reception__droit { max-width: none; white-space: normal; overflow: visible; text-align: right; }
 }

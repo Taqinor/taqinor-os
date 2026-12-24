@@ -24,6 +24,7 @@ import {
 import { dateHeureMaroc, formatNumber, toNumber } from '../../lib/format'
 import { libelleRetrait } from './statuses'
 import { withOfflineFallback, FIELD_OPS, queuePhoto } from './offline/fieldOutbox'
+import { suivreEnvoi } from './offline/envoisEnCours'
 import { compressPhotoForUpload } from '../../pages/preferences/prefs'
 import { renderTrustedSvg } from '../../lib/trustedSvg'
 import { apiErrorMessage, estEcritureExpiree } from '../../lib/apiError'
@@ -106,7 +107,7 @@ export function useSuppressionAvecMotif(supprimer, apres) {
   const envoyer = async (cible, texte) => {
     setBusy(true)
     try {
-      await supprimer(cible, texte)
+      await suivreEnvoi(() => supprimer(cible, texte))
       setAttente(null); setMotif('')
       await apres()
     } catch (err) {
@@ -174,7 +175,13 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
   const aEnvoyer = enFile(ops, FIELD_OPS.SERIAL, id)
     .filter((p) => !dejaLus.has(numeroNormalise(p.numero_serie)))
 
-  const produits = attendus?.produits || []
+  // Les compteurs comprennent les numéros gardés sur le téléphone, comme le total de l'écran.
+  const gardes = [...new Map(aEnvoyer.map((p) => [numeroNormalise(p.numero_serie), p])).entries()]
+    .filter(([numeroGarde]) => numeroGarde).map(([, p]) => p)
+  const produits = (attendus?.produits || []).map((p) => {
+    const n = gardes.filter((g) => String(g.produit) === String(p.produit_id)).length
+    return n ? { ...p, releve: p.releve + n, manquant: Math.max(0, p.manquant - n) } : p
+  })
   const avecListe = produits.length > 0
   // Aucun composant présélectionné à l'aveugle (un onduleur scanné sans toucher
   // la liste partirait sous « panneaux ») : défaut UNIQUEMENT s'il ne reste
@@ -292,8 +299,10 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
     } finally { setBusy(false) }
   }
   const suppression = useSuppressionAvecMotif(
-    (sid, motif) => installationsApi.supprimerSerial(id, sid, motif), load)
-  const remove = suppression.remove
+    // Le compte de l'écran d'où l'on vient se relit aussi.
+    (sid, motif) => installationsApi.supprimerSerial(id, sid, motif), async () => { await load(); onChanged?.() })
+  // Une corbeille touchée par erreur dans une longue liste ne supprime rien : la ligne demande d'abord.
+  const [aSupprimer, setASupprimer] = useState(null)
 
   if (loading) return <PanelLoading label="des numéros de série" />
   if (estRefus(echec)) return <PanelUnavailable label="Numéros de série non chargés." onRetry={load} />
@@ -321,7 +330,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
         <div data-testid="serials-progression"
           className="flex flex-col gap-1 rounded border border-border p-2">
           <span className="font-medium">
-            N° de série : {attendus.nb_releves}/{attendus.nb_attendus} relevés
+            N° de série : {attendus.nb_releves + gardes.length}/{attendus.nb_attendus} relevés
           </span>
           <div className="flex flex-wrap gap-1">
             {produits.map((p) => (
@@ -431,7 +440,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
       {!echec && lus.length === 0 && aEnvoyer.length === 0
         ? <span className="text-[12px] text-muted-foreground">Aucun relevé.</span>
         : lus.map((s) => (
-          <div key={s.id} className="flex items-center justify-between gap-2 rounded border border-border p-2">
+          <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-border p-2">
             <div className="min-w-0 flex-1">
               <div className="truncate font-medium">{s.designation || s.produit_nom || '—'}</div>
               <div className="break-all text-[13px] text-muted-foreground">
@@ -443,14 +452,21 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
               {s.plaque_url && (
                 <a href={s.plaque_url} target="_blank" rel="noreferrer"
                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[13px] underline">plaque</a>)}
-              <button type="button" disabled={busy || suppression.busy} onClick={() => remove(s.id)}
-                title="Supprimer" className={CORBEILLE}
+              <button type="button" disabled={busy || suppression.busy} onClick={() => setASupprimer(s.id)}
+                title="Supprimer" className={CORBEILLE} aria-expanded={aSupprimer === s.id}
                 aria-label={s.numero_serie
                   ? `Supprimer le numéro ${s.numero_serie}`
                   : `Supprimer le relevé ${s.designation || s.produit_nom || ''}`.trim()}>
                 <Trash2 className="size-4" aria-hidden="true" />
               </button>
             </div>
+            {aSupprimer === s.id && (
+              <div role="group" aria-label="Confirmer la suppression" className="flex w-full items-center justify-end gap-2">
+                <span className="flex-1">Supprimer ce relevé ?</span>
+                <Button type="button" variant="outline" className="min-h-[44px]" onClick={() => setASupprimer(null)}>Garder</Button>
+                <Button type="button" variant="destructive" className="min-h-[44px]"
+                  onClick={() => { setASupprimer(null); suppression.remove(s.id) }}>Supprimer</Button>
+              </div>)}
           </div>
         ))}
     </div>
@@ -514,7 +530,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
     if (!extra.designation.trim()) return
     setBusy(true)
     try {
-      await installationsApi.ajouterLigneConsommation(id, extra)
+      await suivreEnvoi(() => installationsApi.ajouterLigneConsommation(id, extra))
       setExtra({ designation: '', quantite_utilisee: '' })
       extraFirstRef.current?.focus()
       await load()
@@ -524,14 +540,17 @@ export function ConsommationPanel({ intervention, onChanged }) {
     // AERR77 — sortie de stock définitive (aucune dé-validation) : boîte nommée.
     const nom = intervention.reference ?? intervention.installation_reference ?? `#${id}`
     const articles = (data?.lignes || []).map((li) => `${formatNumber(li.quantite_utilisee ?? 0)} × ${li.designation}`).join(', ')
+    // Une quantité restée au prévu alors que moins d'appareils sont relevés se redit avant la sortie de stock.
+    const ecarts = (data?.lignes || []).filter((li) => releves(li) > 0 && releves(li) < toNumber(li.quantite_utilisee))
+      .map((li) => `${li.designation}, ${formatNumber(releves(li))} sur ${formatNumber(li.quantite_utilisee)}`).join(' ; ')
     if (!(await confirm({
       title: `Valider la consommation de ${nom} ?`,
-      description: `Sortiront du stock : ${articles || 'aucun article'}. Validation définitive : la consommation ne sera plus modifiable.`,
+      description: `${ecarts ? `Moins de numéros relevés que d'appareils utilisés : ${ecarts}. ` : ''}Sortiront du stock : ${articles || 'aucun article'}. Validation définitive : la consommation ne sera plus modifiable.`,
       confirmLabel: 'Valider', cancelLabel: 'Annuler', destructive: false,
     }))) return
     setBusy(true)
     try {
-      await installationsApi.validerConsommation(id)
+      await suivreEnvoi(() => installationsApi.validerConsommation(id))
       toast.success('Consommation validée — stock mis à jour.')
       await load(); onChanged?.()
     } catch (err) {
@@ -674,7 +693,7 @@ export function MemosPanel({ intervention, onChanged }) {
         const blob = new Blob(chunks.current, { type: 'audio/webm' })
         const file = new File([blob], 'memo.webm', { type: 'audio/webm' })
         setBusy(true)
-        try { await installationsApi.ajouterMemo(id, file); await load(); onChanged?.() }
+        try { await suivreEnvoi(() => installationsApi.ajouterMemo(id, file)); await load(); onChanged?.() }
         catch (err) {
           // VX105 — le mémo n'est PAS filé (pas d'outbox binaire — FG386) : un
           // échec réseau = mémo perdu. Message DISTINCT et persistant, jamais
@@ -699,7 +718,7 @@ export function MemosPanel({ intervention, onChanged }) {
     (mid, motif) => installationsApi.supprimerMemo(id, mid, motif), load)
   const remove = suppression.remove
   const saveTranscript = async (mid, transcript) => {
-    try { await installationsApi.modifierMemo(id, mid, transcript); await load() }
+    try { await suivreEnvoi(() => installationsApi.modifierMemo(id, mid, transcript)); await load() }
     catch (err) { toastErreurNonAffichee(err, 'Édition impossible.') }
   }
 
@@ -771,7 +790,7 @@ export function ReservesPanel({ intervention, onChanged }) {
   }
   const resolve = async (rid) => {
     setBusy(true)
-    try { await installationsApi.resoudreReserve(id, { reserve: rid, resolution: '' }); await load(); onChanged?.() }
+    try { await suivreEnvoi(() => installationsApi.resoudreReserve(id, { reserve: rid, resolution: '' })); await load(); onChanged?.() }
     catch (err) { toastErreurNonAffichee(err, 'Résolution impossible.') } finally { setBusy(false) }
   }
 
@@ -831,13 +850,13 @@ export function ToolReturnPanel({ intervention, onChanged }) {
 
   const toggle = async (line, rendu) => {
     setBusy(true)
-    try { await installationsApi.cocherToolReturn(id, { ligne: line, rendu }); await load() }
+    try { await suivreEnvoi(() => installationsApi.cocherToolReturn(id, { ligne: line, rendu })); await load() }
     catch (err) { toastErreurNonAffichee(err, 'Mise à jour impossible.') } finally { setBusy(false) }
   }
   const confirm = async () => {
     setBusy(true)
     try {
-      const r = await installationsApi.confirmerToolReturn(id)
+      const r = await suivreEnvoi(() => installationsApi.confirmerToolReturn(id))
       const nr = r.data?.non_rendus ?? []
       if (nr.length) toast.error(`Outils non rendus : ${nr.join(', ')}`)
       else toast.success("Retour d'outillage confirmé.")
@@ -882,39 +901,45 @@ export function SafetyPanel({ intervention, onChanged }) {
   useEffect(() => { load() }, [load])
   const { ops } = useSaisiesEnAttente(load)
   const coches = new Map(enFile(ops, FIELD_OPS.COCHER_SAFETY, id).map((p) => [p.cle, !!p.coche]))
-  const items = (data?.items || []).map((it) => (
-    !data.signe && coches.has(it.cle) ? { ...it, coche: coches.get(it.cle) } : it))
+  // La case répond au doigt ; seule celle qui part attend, un refus la remet comme avant.
+  const [gestes, setGestes] = useState(() => new Map())
+  const signature = busy ? 'Envoi…' : 'Signer les consignes'
+  const poserGeste = (cle, coche) => setGestes((g) => {
+    const suite = new Map(g)
+    if (coche === undefined) suite.delete(cle); else suite.set(cle, coche)
+    return suite
+  })
+  const items = (data?.items || []).map((it) => {
+    if (data.signe) return it
+    return { ...it, coche: gestes.get(it.cle) ?? coches.get(it.cle) ?? it.coche }
+  })
 
   const toggle = async (cle, coche) => {
-    setBusy(true)
+    if (gestes.has(cle)) return
+    poserGeste(cle, coche)
     try {
       const r = await withOfflineFallback(
         () => installationsApi.cocherSafety(id, cle, coche),
         FIELD_OPS.COCHER_SAFETY, { intervention: id, cle, coche })
       if (r.queued) toast.success(QUEUED_MSG)
       await load()
-    } catch (err) { toastErreurNonAffichee(err, 'Mise à jour impossible.') } finally { setBusy(false) }
+    } catch (err) { toastErreurNonAffichee(err, 'Mise à jour impossible.') } finally { poserGeste(cle) }
   }
   const sign = async () => {
     setBusy(true)
-    try { await installationsApi.signerSafety(id); toast.success('Consignes signées.'); await load(); onChanged?.() }
+    try { await suivreEnvoi(() => installationsApi.signerSafety(id)); toast.success('Consignes signées.'); await load(); onChanged?.() }
     catch (err) { toastEchecSansFile(err, 'Consignes non signées', 'Signature impossible.') } finally { setBusy(false) }
   }
 
   if (loading) return <PanelLoading label="des consignes de sécurité" />
-  if (!data) return <PanelUnavailable label="Consignes indisponibles." onRetry={load} />
+  if (!data) return <PanelUnavailable label="Consignes indisponibles."
+    onRetry={async () => { await load(); onChanged?.() }} />
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-2 py-2 text-sm">
-      {!data.signe && (copieDu || coches.size > 0) && (
-        <p role="status" className="rounded border border-border p-2 text-[13px]">
-          Sans réseau, les cases cochées sont gardées sur le téléphone et partent au retour du réseau.
-          La signature, elle, n'est pas gardée : signez quand le réseau est revenu.
-        </p>
-      )}
       {items.map((it) => (
         <label key={it.cle} className="flex items-center gap-2 rounded border border-border p-2">
-          <Checkbox checked={it.coche} disabled={busy || data.signe}
+          <Checkbox checked={it.coche} disabled={busy || data.signe} aria-busy={gestes.has(it.cle) || undefined}
             onCheckedChange={(v) => toggle(it.cle, !!v)} />
           {/* lot 3 (ACHT1407 écart 1) — l'icône garde 16 × 16 quel que soit le texte. */}
           <ShieldCheck className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -923,7 +948,14 @@ export function SafetyPanel({ intervention, onChanged }) {
       ))}
       {data.signe
         ? <Badge tone="success">Signé par {data.signe_par_nom} le {dateHeureMaroc(data.signe_le)}</Badge>
-        : <Button size="sm" disabled={busy || coches.size > 0 || items.some((it) => !it.coche)} onClick={sign}>Signer les consignes</Button>}
+        : <Button size="sm" disabled={busy || gestes.size > 0 || coches.size > 0 || items.some((it) => !it.coche)} onClick={sign}>{signature}</Button>}
+      {/* Sous les cases : son arrivée ne les déplace pas sous le doigt. */}
+      {!data.signe && (copieDu || coches.size > 0) && (
+        <p role="status" className="rounded border border-border p-2 text-[13px]">
+          Sans réseau, les cases cochées sont gardées sur le téléphone et partent au retour du réseau.
+          La signature, elle, n'est pas gardée : signez quand le réseau est revenu.
+        </p>
+      )}
     </div>
     </ErrorBoundary>
   )
@@ -946,7 +978,7 @@ export function FichePanel({ intervention, onChanged }) {
 
   const envoyer = async (v, valeur) => {
     try {
-      await installationsApi.renseignerFiche(id, v.id, valeur)
+      await suivreEnvoi(() => installationsApi.renseignerFiche(id, v.id, valeur))
       setErreurs((e) => ({ ...e, [v.id]: null }))
       await load()
       setBrouillons((b) => { const { [v.id]: _, ...reste } = b; return reste })

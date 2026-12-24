@@ -12,8 +12,15 @@ import { useState } from 'react'
 import { CloudOff, RefreshCw, AlertTriangle } from 'lucide-react'
 import { Button, Badge } from '../../../ui'
 import { useFieldOutbox } from './useFieldOutbox'
-import { fieldOutbox } from './fieldOutbox'
+import { BINARY_OPS, fieldOutbox } from './fieldOutbox'
 import { estConflit } from './outbox'
+
+// Ce qu'un technicien lit d'un envoi refusé, plutôt que son code.
+const NOMS = {
+  [BINARY_OPS.PHOTO_INTERVENTION]: 'Photo', [BINARY_OPS.CHOIX_PHOTOS_CLIENT]: 'Photos pour le client',
+  [BINARY_OPS.MOT_POUR_DEMAIN]: 'Mot pour demain',
+}
+const accord = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
 export default function OfflineSyncIndicator() {
   const {
@@ -41,22 +48,22 @@ export default function OfflineSyncIndicator() {
                 className="underline decoration-dotted underline-offset-2"
                 onClick={() => setShowFailed((v) => !v)}
               >
-                {failed.length} action(s) en échec — voir détail
+                {accord(failed.length, 'action')} en échec — voir détail
               </button>
             )
             : enAttente > 0
               ? (
                 <>
-                  {pending > 0 && <>{pending} action(s) en attente de synchro</>}
+                  {pending > 0 && <>{accord(pending, 'action')} en attente de synchro</>}
                   {pending > 0 && pendingPhotos > 0 && ' · '}
                   {pendingPhotos > 0 && (
                     <span data-testid="offline-photos-pending">
-                      {pendingPhotos} photo(s) en attente d’envoi
+                      {accord(pendingPhotos, 'photo')} en attente d’envoi
                     </span>
                   )}
                 </>
               )
-              : 'Connexion rétablie.'}
+              : 'rien en attente d’envoi.'}
         </span>
         {hasFailed && <Badge tone="danger">{failed.length}</Badge>}
         {enAttente > 0 && !hasFailed && <Badge tone="warning">{enAttente}</Badge>}
@@ -83,7 +90,7 @@ export default function OfflineSyncIndicator() {
           {failed.map((op) => (
             <li key={op.client_op_id} className="flex items-center justify-between gap-2">
               <span className="flex-1 text-destructive">
-                {op.op_type} — {op.serverError}
+                {NOMS[op.op_type] ?? op.op_type} — {op.serverError}
                 {op.attempts > 1 ? ` (${op.attempts} tentatives)` : ''}
               </span>
               {/* ACHT33 — une op en conflit se REJOUE (le terminal écrase la

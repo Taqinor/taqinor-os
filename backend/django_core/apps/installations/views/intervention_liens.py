@@ -13,6 +13,7 @@ from ..droits_intervention import (
     MESSAGE_RESERVE_AU_BUREAU, droits_intervention, refus_de_role,
 )
 from ..permissions import peut_modifier_la_fiche
+from ..texte_libre import EcritureSansMentionMixin
 from . import _openapi as oa
 
 # ACHT1906 / D-CHL5-15 — le technicien écrit ses notes (``noter``) ; envoyer ou
@@ -33,7 +34,7 @@ class LienRapportAuBureauMixin:
     def check_permissions(self, request):
         if (getattr(self, 'action', None) in ACTIONS_DU_LIEN_RAPPORT
                 and not peut_modifier_la_fiche(request.user)):
-            self.permission_denied(request, message=MESSAGE_LIEN_RAPPORT_AU_BUREAU)
+            self.permission_denied(request, message=refus_de_role(MESSAGE_LIEN_RAPPORT_AU_BUREAU))
         super().check_permissions(request)
 
 
@@ -43,7 +44,17 @@ class LienRapportAuBureauMixin:
 STATUTS_DU_TERRAIN = frozenset({'a_preparer', 'prete', 'en_route', 'sur_site', 'terminee'})
 
 
-class InterventionReserveeAuBureauMixin:
+class RequeteLisibleMixin(EcritureSansMentionMixin):
+    """Critique tour 5 — le motif du passe-outre reste lisible par les gardes
+    appelées depuis un service (``garde_acompte.motif_passe_outre``)."""
+
+    def initial(self, request, *args, **kwargs):
+        from ..garde_acompte import memoriser_requete
+        memoriser_requete(request)
+        super().initial(request, *args, **kwargs)
+
+
+class InterventionReserveeAuBureauMixin(RequeteLisibleMixin):
     """Refuse au rôle Technicien (``peut_modifier_la_fiche``, la règle de la
     fiche du chantier) : annuler, supprimer, et toute modification autre que
     le seul ``statut`` vers un statut du terrain. Garde posée dans
@@ -86,6 +97,45 @@ class CreationAtomiqueMixin:
             return super().create(request, *args, **kwargs)
 
 
+EFFET_SUPPRESSION = ("L'intervention et son compte-rendu seront supprimés "
+                     "définitivement ; ce passe-outre sera inscrit au journal.")
+RAISON_MOTIF_SUPPRESSION = (
+    "Suppression refusée : écrivez le motif de ce passe-outre. Il sera "
+    "inscrit à l'historique du chantier avec votre nom.")
+
+
+def garder_suppression(interv, message, request):
+    """Critique tour 4 — une intervention signée ou validée ne se supprime
+    pas (409, phrase de l'équipe inchangée) ; le Directeur passe outre avec
+    l'en-tête ET un motif (``motif_passe_outre``, corps), inscrits au journal
+    du chantier. Sans ``message`` : rien."""
+    from core import passe_outre
+    from core.conflit_etat import ConflitEtat
+
+    from ..regles_etape import CHAMP_MOTIF_SAUT, CLE_MOTIF_REQUIS, motif_du_saut
+    if not message:
+        return
+    if not passe_outre.accorde(request):
+        raise passe_outre.refus({'detail': message}, request, effet=EFFET_SUPPRESSION)
+    motif = motif_du_saut(request)
+    if not motif:
+        raise ConflitEtat(dict(passe_outre.marquer(
+            {'detail': RAISON_MOTIF_SUPPRESSION}, request, effet=EFFET_SUPPRESSION),
+            **{CLE_MOTIF_REQUIS: CHAMP_MOTIF_SAUT}))
+    passe_outre.tracer(
+        interv.installation or interv,
+        f"Suppression d'une intervention signée ou validée "
+        f"({interv.get_type_intervention_display()} n° {interv.pk})",
+        request=request, motif=motif)
+
+
+def installateur_par_defaut(intervention, installateur, request):
+    """Critique tour 3 — affecte l'installateur du chantier puis le juge
+    (``garde_absence.affecter_installateur``)."""
+    from .. import garde_absence
+    garde_absence.affecter_installateur(intervention, installateur, request)
+
+
 def motif_override_acompte(request):
     """Le motif qui lève la garde d'acompte d'une pose n'est lu que d'un
     compte qui fait les gestes du bureau sur une intervention
@@ -111,7 +161,7 @@ class NoteDeSonInterventionMixin:
         if getattr(self, 'action', None) == 'noter' and not peut_modifier_la_fiche(request.user):
             from ..gps_tracking_service import membre_de_l_intervention
             if not membre_de_l_intervention(obj, request.user):
-                self.permission_denied(request, message=MESSAGE_NOTE_HORS_EQUIPE)
+                self.permission_denied(request, message=refus_de_role(MESSAGE_NOTE_HORS_EQUIPE))
 
 
 class JourChantierMixin:
@@ -121,14 +171,12 @@ class JourChantierMixin:
     seulement (jamais sur la liste)."""
 
     def retrieve(self, request, *args, **kwargs):
-        from ..journee_terrain import masquer_telephone_refuse
         from ..selectors_lot import jour_sur_total, jours_de_pose_par_chantier
         interv = self.get_object()
         data = dict(self.get_serializer(interv).data)
         data['jour_chantier'] = jour_sur_total(interv, jours_de_pose_par_chantier(
             interv.company, {interv.installation_id}))
         data.update(droits_intervention(request.user))  # ACHT1529
-        masquer_telephone_refuse([data], request.user)  # ACHT1516
         return Response(data)
 
     def list(self, request, *args, **kwargs):
@@ -143,8 +191,6 @@ class JourChantierMixin:
             for ligne in lignes:
                 if isinstance(ligne, dict):
                     ligne.update(droits)
-            from ..journee_terrain import masquer_telephone_refuse
-            masquer_telephone_refuse(lignes, request.user)  # ACHT1516
         return reponse
 
 

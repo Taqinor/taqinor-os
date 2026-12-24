@@ -2,7 +2,7 @@
   "endpoint": "GET /api/django/installations/chantiers/",
   "cle": "clés additives de chaque élément de `results` (liste paginée)",
   "forme_serveur": "partielle",
-  "pourquoi": "Écran Chantiers (Chantiers.dc.html, vues Par étape / Liste / Carte : ville, « Résidentiel · 6,96 kWc », pastille d'équipe H/K/Y, « équipe à choisir », « Matériel 14 / 14 », « Manque 2 », « Livraison mar. 22 », phrase d'état « 2 articles manquent pour lundi 21 », niveau à régler / à surveiller / tout va bien). Route pas encore servie : tâche serveur à venir (moitié neuve du lot 1, voir docs/audits/l5-chantiers/lot1/MOITIES-SERVEUR.md). Contrat écrit AVANT le code (PACT10) ; le front importe cet exemple, le test serveur affirmera la forme. Valeurs fictives (faits de maquettes/CORRECTIONS-1.md §2), aucune donnée réelle. Tâche : clés additives de `InstallationSerializer` en liste (une requête groupée, pas une par ligne ; le ModelViewSet n'est pas lisible statiquement, donc `partielle`). Les clés déjà servies (`client_nom`, `statut`, `statut_ordre`, `date_pose_prevue`, `puissance_installee_kwc`…) ne sont pas répétées. `equipe_nom`/`equipe_initiale` = `null` sans équipe affectée (le front écrit « équipe à choisir »). `materiel_resume` = `null` si la nomenclature est vide (jamais « 0 / 0 ») ; sinon {lignes_ok, lignes_total, manques, etat(complet|a_commander|en_route|pose), libelle} ; `etat` « pose » = matériel posé (chantier Installé ou au-delà). `etat_carte` = {niveau(a_regler|a_surveiller|tout_va_bien), libelle} : phrase construite par le serveur à partir de faits mesurés (manques, retard, jours sans nouvelle du client) ; aucun chiffre sans source. `action` = {libelle, geste} du petit bouton de la carte (« Matériel à commander », « Acompte attendu ») ou `null`. `livraison_prevue` = date de livraison du BCF envoyé, `null` sinon. `retard` = {en_retard, jours} calculé par le SERVEUR seul, règle unique : fin prévue (`date_pose_fin_prevue`, à défaut `date_pose_prevue`) strictement avant le jour serveur, chantier ni Installé ni au-delà (Réceptionné, Clôturé) ni annulé ; `jours` = jour serveur moins fin prévue, `null` si pas en retard (jamais 0). Le client ne recalcule rien (les deux calculs actuels, `statuses.js::isPoseEnRetard` et `reports_chantier.py::chantiers_en_retard`, divergent : à remplacer par un seul `selectors.py::chantiers_en_retard`). Liste fermée des `geste` (clé d'action, jamais un libellé) : envoyer_rappel_whatsapp, commander_manques, fixer_date_pose, replanifier_prevenir, fixer_reception, donner_nouvelles, facturer_etape, demander_acompte, voir_demande, preparer_commande, imprimer_chargement, ouvrir_planning ; `null` = aucun bouton. Le front mappe chaque clé à son bouton et à son droit ; une clé inconnue n'affiche aucun bouton. Droit : `installation_voir` ; aucun prix, le technicien reçoit la même forme (aucun montant dans cette liste ; le « 24 800 DH à encaisser » par colonne vient de `chantiers/synthese/`). Aucun prix d'achat ni marge. SERVI (lane srv-complements, `carte_chantier.cartes_de_la_page`, une requête groupée de plus) : `livraison_prevue` = plus proche `date_livraison_prevue` des BCF ENVOYÉS dont le chantier est `chantier_origine`, `null` sinon ; `etat_carte` = retard serveur (« En retard de N jours », a_regler) > manques du matériel (« N articles manquent pour la pose du 21 déc. », a_regler) > matériel en route (« Matériel en route, livraison 22 déc. », a_surveiller) > « Pose prévue le 23 déc. » ou libellé du statut (tout_va_bien) ; `null` si chantier annulé ; « client à confirmer », et « reprise mar. 22 » n'ont pas de source servie : jamais écrits ; les jours sans nouvelle du client ne sont pas dits ici mais par `sans_nouvelle_jours`. `action` = « Matériel à commander »/commander_manques quand des manques sont mesurés, `null` sinon ; « Acompte attendu »/demander_acompte n'est PAS servi (aucun sélecteur ventes groupé de l'acompte : une lecture par chantier serait nécessaire). ACHT1426/ACHT1432 — `peut_modifier` (booléen) = ce compte peut-il modifier la fiche (même garde `FicheReserveeAuBureau` que le détail, ne dépend que du compte : faux pour le rôle Technicien, vrai sinon) ; l'écran désactive glisser, sélecteur d'étape et gestes de planification quand il vaut faux. Rejeu C1 — `date_pose` = LA date de pose du chantier (règle unique `date_de_pose.py` : intervention de pose non annulée et datée la plus proche du jour, sinon `date_pose_prevue`), `null` sans date ; la carte Kanban la lit au lieu de `date_pose_prevue`. ALIAS (déjà servis, jamais dupliqués) : `ville` = `site_ville`, `type_libelle` = `type_installation_display`, `puissance_kwc` = `puissance_installee_kwc` ; `retard` déjà servi.",
+  "pourquoi": "Écran Chantiers (Chantiers.dc.html, vues Par étape / Liste / Carte : ville, « Résidentiel · 6,96 kWc », pastille d'équipe H/K/Y, « équipe à choisir », « Matériel 14 / 14 », « Manque 2 », « Livraison mar. 22 », phrase d'état « 2 articles manquent pour lundi 21 », niveau à régler / à surveiller / tout va bien). Route pas encore servie : tâche serveur à venir (moitié neuve du lot 1, voir docs/audits/l5-chantiers/lot1/MOITIES-SERVEUR.md). Contrat écrit AVANT le code (PACT10) ; le front importe cet exemple, le test serveur affirmera la forme. Valeurs fictives (faits de maquettes/CORRECTIONS-1.md §2), aucune donnée réelle. Tâche : clés additives de `InstallationSerializer` en liste (une requête groupée, pas une par ligne ; le ModelViewSet n'est pas lisible statiquement, donc `partielle`). Les clés déjà servies (`client_nom`, `statut`, `statut_ordre`, `date_pose_prevue`, `puissance_installee_kwc`…) ne sont pas répétées. `equipe_nom`/`equipe_initiale` = `null` sans équipe affectée (le front écrit « équipe à choisir »). `materiel_resume` = `null` si la nomenclature est vide ou ne porte que des prestations (jamais « 0 / 0 ») ; sinon {lignes_ok, lignes_total, manques, etat(complet|a_commander|en_route|pose), libelle} ; `etat` « pose » = matériel posé (chantier Installé ou au-delà). `etat_carte` = {niveau(a_regler|a_surveiller|tout_va_bien), libelle} : phrase construite par le serveur à partir de faits mesurés (manques, retard, jours sans nouvelle du client) ; aucun chiffre sans source. `action` = {libelle, geste} du petit bouton de la carte (« Matériel à commander », « Acompte attendu ») ou `null`. `livraison_prevue` = date de livraison du BCF envoyé, `null` sinon. `retard` = {en_retard, jours} calculé par le SERVEUR seul, règle unique : fin prévue (`date_pose_fin_prevue`, à défaut `date_pose_prevue`) strictement avant le jour serveur, chantier ni Installé ni au-delà (Réceptionné, Clôturé) ni annulé ; `jours` = jour serveur moins fin prévue, `null` si pas en retard (jamais 0). Le client ne recalcule rien (les deux calculs actuels, `statuses.js::isPoseEnRetard` et `reports_chantier.py::chantiers_en_retard`, divergent : à remplacer par un seul `selectors.py::chantiers_en_retard`). Liste fermée des `geste` (clé d'action, jamais un libellé) : envoyer_rappel_whatsapp, commander_manques, fixer_date_pose, replanifier_prevenir, fixer_reception, donner_nouvelles, facturer_etape, demander_acompte, voir_demande, preparer_commande, imprimer_chargement, ouvrir_planning ; `null` = aucun bouton. Le front mappe chaque clé à son bouton et à son droit ; une clé inconnue n'affiche aucun bouton. Droit : `installation_voir` ; aucun prix, le technicien reçoit la même forme (aucun montant dans cette liste ; le « 24 800 DH à encaisser » par colonne vient de `chantiers/synthese/`). Aucun prix d'achat ni marge. SERVI (lane srv-complements, `carte_chantier.cartes_de_la_page`, une requête groupée de plus) : `livraison_prevue` = plus proche `date_livraison_prevue` des BCF ENVOYÉS dont le chantier est `chantier_origine`, `null` sinon ; `etat_carte` = retard serveur (« En retard de N jours », a_regler) > manques du matériel (« N articles manquent pour la pose du 21 déc. », a_regler) > matériel en route (« Matériel en route, livraison 22 déc. », a_surveiller) > « Pose prévue le 23 déc. » ou libellé du statut (tout_va_bien) ; `null` si chantier annulé ; « client à confirmer », et « reprise mar. 22 » n'ont pas de source servie : jamais écrits ; les jours sans nouvelle du client ne sont pas dits ici mais par `sans_nouvelle_jours`. `action` = « Matériel à commander »/commander_manques quand des manques sont mesurés, `null` sinon ; « Acompte attendu »/demander_acompte n'est PAS servi (aucun sélecteur ventes groupé de l'acompte : une lecture par chantier serait nécessaire). ACHT1426/ACHT1432 — `peut_modifier` (booléen) = ce compte peut-il modifier la fiche (même garde `FicheReserveeAuBureau` que le détail, ne dépend que du compte : faux pour le rôle Technicien, vrai sinon) ; l'écran désactive glisser, sélecteur d'étape et gestes de planification quand il vaut faux. Rejeu C1 — `date_pose` = LA date de pose du chantier (règle unique `date_de_pose.py` : intervention de pose non annulée et datée la plus proche du jour, sinon `date_pose_prevue`), `null` sans date ; la carte Kanban la lit au lieu de `date_pose_prevue`. ALIAS (déjà servis, jamais dupliqués) : `ville` = `site_ville`, `type_libelle` = `type_installation_display`, `puissance_kwc` = `puissance_installee_kwc` ; `retard` déjà servi. S5 — clés SERVIES en liste seulement, calculées par `carte_chantier.cartes_de_la_page` pour toute la page (une requête chacune) : `reserves_ouvertes` = réserves ouvertes et non retirées, à tout statut, 0 si aucune, `null` pour un chantier annulé (non mesuré). `series_onduleur` = n° de série des onduleurs du parc (`sav.Equipement`, ni remplacé ni au rebut), liste vide si aucun n'est saisi. `etat_carte` : « Mise en service aujourd'hui » / « Mise en service prévue le X » pour un chantier installé dont l'intervention de mise en service est datée ; « Livraison du matériel à encaisser » = première tranche due, sans montant, pour qui a `ventes_voir`, sinon « Solde à encaisser ». `sans_nouvelle_jours` (ACHT1904) = nombre de jours sans nouvelle donnée au client, dès 7 jours révolus (même règle et même seuil que `clients_sans_nouvelle` de `chantiers/synthese/`), `null` sinon et pour un chantier annulé ou clôturé ; clé à part, quel que soit le niveau d'`etat_carte`, qui reste le fait le plus urgent : une carte « En retard de 2 jours » peut aussi dire « Client sans nouvelle depuis 8 jours ». `materiel_manquant` (S5) = ce chantier compte dans `filtres.materiel_manquant` et dans le badge Matériel (`materiel_chantiers.chantiers_en_manque` : chantier à venir dont l'état du matériel est « à commander ») ; c'est la clé que lit le filtre « Matériel manquant », jamais `materiel_resume.manques`, qui reste dit aussi pour une pose en cours. `etat_carte` avant « En cours » : premier jour de pose passé, fin prévue encore à venir ⇒ a_surveiller, « Pose prévue le 21 déc., pas commencée » (« …, commencée, étape à passer en cours » si l'équipe est partie) ; fin dépassée ⇒ « En retard » d'abord.",
   "exemple": {
     "ville": "Casablanca",
     "type_libelle": "Résidentiel",
@@ -27,7 +27,11 @@
       "libelle": "Pose mer. 23, client à confirmer"
     },
     "action": null,
-    "peut_modifier": true
+    "peut_modifier": true,
+    "materiel_manquant": false,
+    "reserves_ouvertes": 0,
+    "series_onduleur": [],
+    "sans_nouvelle_jours": null
   },
   "exemple_equipe_a_choisir_sans_materiel": {
     "ville": "Témara",
@@ -50,7 +54,11 @@
       "libelle": "Acompte attendu",
       "geste": "demander_acompte"
     },
-    "peut_modifier": true
+    "peut_modifier": true,
+    "materiel_manquant": false,
+    "reserves_ouvertes": 0,
+    "series_onduleur": [],
+    "sans_nouvelle_jours": null
   },
   "exemple_manque": {
     "ville": "Fès",
@@ -79,7 +87,13 @@
       "libelle": "Matériel à commander",
       "geste": "commander_manques"
     },
-    "peut_modifier": true
+    "peut_modifier": true,
+    "materiel_manquant": true,
+    "reserves_ouvertes": 2,
+    "series_onduleur": [
+      "SN-EXEMPLE-1"
+    ],
+    "sans_nouvelle_jours": 8
   },
   "exemple_en_retard": {
     "ville": "Marrakech",
@@ -105,16 +119,10 @@
       "libelle": "En retard de 2 jours, reprise mar. 22"
     },
     "action": null,
-    "peut_modifier": true
-  },
-  "cles_calculees_a_exposer": {
-    "pourquoi": "Calculées par `carte_chantier.cartes_de_la_page` pour toute la page (une requête chacune), PAS ENCORE servies par la route : `InstallationSerializer` doit les exposer en liste. `reserves_ouvertes` = réserves ouvertes et non retirées, à tout statut, 0 si aucune. `series_onduleur` = n° de série des onduleurs du parc (`sav.Equipement`, ni remplacé ni au rebut), liste vide si aucun n'est saisi. `etat_carte` : « Mise en service aujourd'hui » / « Mise en service prévue le X » pour un chantier installé dont l'intervention de mise en service est datée ; « Livraison du matériel à encaisser » = première tranche due, sans montant, pour qui a `ventes_voir`, sinon « Solde à encaisser ». `sans_nouvelle_jours` (ACHT1904) = nombre de jours sans nouvelle donnée au client, dès 7 jours révolus (même règle et même seuil que `clients_sans_nouvelle` de `chantiers/synthese/`), `null` sinon et pour un chantier annulé ou clôturé ; clé à part, quel que soit le niveau d'`etat_carte`, qui reste le fait le plus urgent : une carte « En retard de 2 jours » peut aussi dire « Client sans nouvelle depuis 8 jours ». Valeurs fictives.",
-    "cles": {
-      "reserves_ouvertes": 2,
-      "series_onduleur": [
-        "SN-EXEMPLE-1"
-      ],
-      "sans_nouvelle_jours": 8
-    }
+    "peut_modifier": true,
+    "materiel_manquant": false,
+    "reserves_ouvertes": 0,
+    "series_onduleur": [],
+    "sans_nouvelle_jours": null
   }
 }

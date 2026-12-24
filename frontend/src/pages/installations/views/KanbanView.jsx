@@ -4,7 +4,7 @@
 // statut (optimistic) ; cette vue ne mute rien directement.
 // J43 — cartes portées sur le système de design (StatusPill, Progress, Select)
 // SANS toucher au câblage du drag (dnd-kit) : la structure kb-* est conservée.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { MapPin, Zap, CalendarDays, ChevronRight, ChevronLeft } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import {
@@ -32,6 +32,7 @@ import {
   SelectItem,
 } from '../../../ui'
 import { formatDate, formatNumber } from '../../../lib/format'
+import useEstTelephone from '../../../hooks/useEstTelephone'
 import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion'
 import { ColonneStatut, SelectReaffectation } from '../../../ui/kanbanAffectation'
 
@@ -174,15 +175,16 @@ function DraggableCard({ inst, users, onReassign, isNew, onOpen, onChangeStatus 
 // capteurs, annonces FR, refus « un pas à la fois » dit en clair.
 // ACHT1500 (contrat `chantier_changer_statut`) — la phrase du refus local d'un
 // dépôt, ou null s'il part au serveur. Le Directeur (`sautDirecteur`) n'est pas
-// retenu pour un saut EN AVANT d'un chantier non annulé : le serveur décide
-// (dialogue commun « Passer outre »). Recul de plus d'un pas : refusé à tous.
+// retenu, en avant comme en arrière : le serveur décide (dialogue commun « Passer
+// outre »). Restent refusés ici les deux cas que le serveur refuse à tous : un chantier
+// annulé, et un Clôturé (il se rouvre depuis sa fiche, avec un motif).
 // eslint-disable-next-line react-refresh/only-export-components -- règle pure testée, lue par les seules vues de ce fichier
 export function refusDuDepot(inst, versStatut, sautDirecteur = false) {
   const refus = refusDuGlisser(inst, versStatut)
   if (!refus) return null
   const rang = canonicalRank(inst.statut)
   const passeOutre = sautDirecteur && !inst.annule && rang >= 0
-    && INSTALLATION_STATUSES.indexOf(versStatut) > rang + 1
+    && canonicalStatus(inst.statut) !== 'cloture'
   return passeOutre ? null : refus
 }
 
@@ -339,7 +341,7 @@ const SOUS_TITRES = {
 const FILTRES = [
   { cle: 'tous', libelle: 'Tous', garde: () => true },
   { cle: 'en_retard', libelle: 'En retard', forme: 'a_regler', garde: (it) => it.retard?.en_retard === true },
-  { cle: 'materiel_manquant', libelle: 'Matériel manquant', forme: 'a_regler', garde: (it) => (it.materiel_resume?.manques ?? 0) > 0 },
+  { cle: 'materiel_manquant', libelle: 'Matériel manquant', forme: 'a_regler', garde: (it) => it.materiel_manquant === true },
   { cle: 'prets_a_poser', libelle: 'Prêts à poser', forme: 'tout_va_bien', garde: (it, prets) => prets.has(it.id) },
 ]
 // ACHT1400 — pictogramme « Par étape » de la maquette (trois colonnes de hauteurs inégales, celui du rail).
@@ -400,10 +402,9 @@ export function MaterielCarte({ inst }) {
 }
 
 // Phrase d'état SERVIE (`etat_carte`), préfixée du retard servi — carte et ligne.
-// ACHT1904 — `sansNouvelle` = jours servis par la synthèse : la ligne « à
-// surveiller » de la maquette. Elle s'ajoute à la phrase servie, qui dit un fait
-// utile (ACHT1512 : date ou jour de pose…), et se tait si l'état est déjà
-// « à régler » ou le dit déjà.
+// ACHT1904 — `sans_nouvelle_jours` servi par chantier (nul sous le seuil) : la ligne « à
+// surveiller » de la maquette. Elle s'ajoute à la phrase servie, « à régler » compris (là, en
+// mots courts : une seule ligne de plus sur la carte), et se tait si la phrase le dit déjà.
 // `sansDate` (Liste) : la date de pose a sa colonne, la phrase ne la répète pas.
 const DATE_DANS_PHRASE = /^(Pose prévue|\d+ articles? manquent? pour la pose) (?:le|du) (\d{1,2}) [^\s,]+/
 const phraseSansDate = (libelle, iso) => {
@@ -413,7 +414,7 @@ const phraseSansDate = (libelle, iso) => {
 // Verdict 2 — une date dite dans une phrase servie ne se coupe jamais (« 24 / déc. ») et prend son
 // jour de semaine quand une date servie de la carte (pose, livraison) la confirme.
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
-const DATE_DITE = /(le |du )?\b(\d{1,2}) (janv\.|févr\.|mars|avr\.|mai|juin|juil\.|août|sept\.|oct\.|nov\.|déc\.)/g
+const DATE_DITE = /(?:(?:lun|mar|mer|jeu|ven|sam|dim)\. )?(le |du )?\b(\d{1,2}) (janv\.|févr\.|mars|avr\.|mai|juin|juil\.|août|sept\.|oct\.|nov\.|déc\.)/g
 const datesEntieres = (phrase, inst) => phrase.replace(DATE_DITE, (tout, mot = '', jour, mois) => {
   const iso = [datePoseDe(inst), inst.livraison_prevue].find((d) => {
     const [, m, j] = String(d ?? '').slice(0, 10).split('-').map(Number)
@@ -452,17 +453,19 @@ const phraseDeCarte = (phrase, inst) => {
 // eslint-disable-next-line react-refresh/only-export-components -- règle pure, lue aussi par la vue « Carte »
 export const niveauDe = (inst) => (libelleRetard(inst?.retard) ? 'a_regler' : inst?.etat_carte?.niveau)
 
-export function EtatCarte({ inst, sansNouvelle, sansDate, carte = false }) {
+export function EtatCarte({ inst, sansDate, carte = false }) {
   const etat = inst.etat_carte && { ...inst.etat_carte, libelle: phraseSansDate(inst.etat_carte.libelle, sansDate) }
   const retard = libelleRetard(inst.retard)
   const niveau = niveauDe(inst)
   const phrase = retard && !etat?.libelle?.includes(retard) ? [retard, etat?.libelle].filter(Boolean).join(' · ') : etat?.libelle
-  const relance = Number.isInteger(sansNouvelle) && niveau !== 'a_regler' && !/sans nouvelle/i.test(etat?.libelle ?? '')
-    ? `Client sans nouvelle depuis ${sansNouvelle} jour${sansNouvelle > 1 ? 's' : ''}` : null
+  const muet = inst.sans_nouvelle_jours
+  const jours = Number.isInteger(muet) && !/sans nouvelle/i.test(etat?.libelle ?? '') ? `${muet}\u00a0jour${muet > 1 ? 's' : ''}` : null
+  const relance = jours && `Client sans nouvelle depuis ${jours}`
+  const courte = carte && niveau === 'a_regler'
   return (<>
     {phrase && <LigneEtat niveau={niveau} entiere={carte ? phrase : undefined}
       phrase={datesEntieres(carte ? phraseDeCarte(phrase, inst) : phrase, inst)} />}
-    {relance && <LigneEtat niveau="a_surveiller" phrase={relance} />}
+    {relance && <LigneEtat niveau="a_surveiller" phrase={courte ? `Sans nouvelle, ${jours}` : relance} entiere={courte ? relance : undefined} />}
   </>)
 }
 
@@ -499,14 +502,14 @@ export function TypePuissance({ inst }) {
   )
 }
 
-function CarteEtape({ inst, sansNouvelle }) {
+function CarteEtape({ inst }) {
   return (
     <span className="cte-carte">
       <span className="cte-nom">{inst.client_nom || 'Client à renseigner'}</span>
       <span className="cte-ville">{inst.ville || inst.site_ville || 'Ville à renseigner'}</span>
       <TypePuissance inst={inst} />
       <span className="sr-only">{inst.reference}</span>
-      <EtatCarte inst={inst} sansNouvelle={sansNouvelle} carte />
+      <EtatCarte inst={inst} carte />
       <span className="cte-pied">
         <MaterielCarte inst={inst} />
         {inst.equipe_initiale
@@ -517,7 +520,7 @@ function CarteEtape({ inst, sansNouvelle }) {
   )
 }
 
-function CarteGlissable({ inst, onOpen, sansNouvelle }) {
+function CarteGlissable({ inst, onOpen }) {
   const fige = inst.peut_modifier === false // ACHT1426
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: inst.id, data: { inst }, disabled: fige, attributes: ROLE_CARTE })
   // Verdict 2 (D3) — une carte qu'on ne peut pas glisser s'ouvre quand même : dnd-kit la
@@ -525,7 +528,7 @@ function CarteGlissable({ inst, onOpen, sansNouvelle }) {
   return (
     <button ref={setNodeRef} type="button" className={isDragging ? 'cte-ouvrir cte-ouvrir--source' : 'cte-ouvrir'}
       onClick={() => onOpen?.(inst)} {...(fige ? null : { ...listeners, ...attributes })}>
-      <CarteEtape inst={inst} sansNouvelle={sansNouvelle} />
+      <CarteEtape inst={inst} />
     </button>
   )
 }
@@ -577,7 +580,7 @@ const allerA = (cle) => document.getElementById(`cte-col-${cle}`)?.scrollIntoVie
 
 // ACHT1400 — cadre commun à « Par étape » et « Liste » : titre, filtres à pastilles,
 // sélecteur de vue, message « rien à montrer » et pied (légende, lien « Tableau »).
-export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTous, onVue, restreint = false, attente = false, bandeau, aide, children, filtre: filtreImpose, onFiltre }) {
+export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTous, onVue, restreint = false, attente = false, aucun = null, bandeau, aide, children, filtre: filtreImpose, onFiltre }) {
   // La page tient la pastille pour qu'elle suive les vues ; sans elle, état local.
   const [filtreLocal, setFiltreLocal] = useState('tous')
   const filtre = filtreImpose ?? filtreLocal
@@ -591,10 +594,6 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
     }
     return par
   }, [items, synthese, filtre])
-  // ACHT1904 — id → jours sans nouvelle, tels que servis (lus par carte et ligne).
-  const sansNouvelle = useMemo(() => new Map(
-    (synthese?.clients_sans_nouvelle?.chantiers ?? []).map((c) => [c.installation_id, c.jours]),
-  ), [synthese])
   const enCours = synthese?.en_cours
   const actif = filtre !== 'tous' || restreint
   const affiches = INSTALLATION_STATUSES.filter((s) => s !== 'cloture').reduce((n, s) => n + colonnes[s].length, 0)
@@ -638,8 +637,11 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
       </div>
       {/* Verdict 1 (G3) — messages posés PAR-DESSUS le tableau (63-tous-les-chantiers.css) : il ne descend plus. */}
       <div className="cte-corps" aria-busy={attente || undefined}>
-        {children({ colonnes, actif, sansNouvelle })}
-        {actif && !attente && affiches === 0 && (
+        {children({ colonnes, actif })}
+        {aucun && !attente && (
+          <p className="cte-vide cte-vide--filtre cte-vide--aucun" role="status">{aucun}</p>
+        )}
+        {!aucun && actif && !attente && affiches === 0 && (
           <p className="cte-vide cte-vide--filtre" role="status">
             Aucun chantier en cours ne correspond à ces filtres ou à cette recherche.{onTous ? ' « Tous » les retire.' : ''}
           </p>
@@ -660,10 +662,21 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
   )
 }
 
-export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false, attente, sautDirecteur = false, filtre, onFiltre }) {
+export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false, attente, aucun, sautDirecteur = false, filtre, onFiltre }) {
   const prefersReducedMotion = usePrefersReducedMotion()
   const { dndProps, active, refusMsg, issue, fermerRefus } = useGlisser(items, onChangeStatus, sautDirecteur)
   const [clotureOuverte, setClotureOuverte] = useState(false)
+  // Tour 3 — au téléphone, le tableau s'ouvre sur la première étape qui a des chantiers.
+  const telephone = useEstTelephone()
+  const boardRef = useRef(null)
+  const amene = useRef(false)
+  useEffect(() => {
+    const board = boardRef.current
+    if (!telephone || amene.current || !board || !items?.length) return
+    amene.current = true
+    const col = board.querySelector('.cte-col:not(.cte-col--sans-carte)')
+    if (col) board.scrollLeft += col.getBoundingClientRect().left - board.getBoundingClientRect().left
+  }, [telephone, items])
   const aide = (items ?? []).some((it) => it.peut_modifier !== false) && ( // ACHT1441 — même lecture que DraggableCard (ACHT1426)
     <span>
       Glisser une carte d&apos;une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l&apos;écran dit quoi.
@@ -671,8 +684,8 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
   )
   return (
     <CadreTousLesChantiers vue="etape" items={items} synthese={synthese} mine={mine} onMine={onMine} filtre={filtre} onFiltre={onFiltre}
-      onTous={onTous} onVue={onVue} restreint={restreint} attente={attente} bandeau={<BandeauRefus msg={refusMsg} issue={issue} onFermer={fermerRefus} />} aide={aide}>
-      {({ colonnes, actif, sansNouvelle }) => {
+      onTous={onTous} onVue={onVue} restreint={restreint} attente={attente} aucun={aucun} bandeau={<BandeauRefus msg={refusMsg} issue={issue} onFermer={fermerRefus} />} aide={aide}>
+      {({ colonnes, actif }) => {
         const comptes = actif ? comptesAffiches(colonnes, synthese?.par_etape) : null
         const remplies = INSTALLATION_STATUSES.filter((s) => colonnes[s].length > 0)
         return (<>
@@ -687,7 +700,7 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
             </nav>
           )}
           <DndContext {...dndProps}>
-            <div className="cte-board">
+            <div className="cte-board" ref={boardRef}>
               {INSTALLATION_STATUSES.map((cle) => (
                 <ColonneEtape key={cle} cle={cle} sautDirecteur={sautDirecteur} ligne={comptes ? comptes[cle] : synthese?.par_etape?.find((l) => l.cle === cle)}
                   replie={cle === 'cloture' && !clotureOuverte} sansCarte={colonnes[cle].length === 0}
@@ -703,12 +716,12 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
                       )}
                     </p>
                   ) : null}>
-                  {colonnes[cle].map((inst) => <CarteGlissable key={inst.id} inst={inst} onOpen={onOpen} sansNouvelle={sansNouvelle.get(inst.id)} />)}
+                  {colonnes[cle].map((inst) => <CarteGlissable key={inst.id} inst={inst} onOpen={onOpen} />)}
                 </ColonneEtape>
               ))}
             </div>
             <DragOverlay dropAnimation={prefersReducedMotion ? DROP_ANIMATION_REDUCED : DROP_ANIMATION}>
-              {active ? <div className="cte-ouvrir cte-ouvrir--glisse"><CarteEtape inst={active} sansNouvelle={sansNouvelle.get(active.id)} /></div> : null}
+              {active ? <div className="cte-ouvrir cte-ouvrir--glisse"><CarteEtape inst={active} /></div> : null}
             </DragOverlay>
           </DndContext>
         </>)

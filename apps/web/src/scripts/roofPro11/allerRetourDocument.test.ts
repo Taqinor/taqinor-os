@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /* ============================================================================
    ACAL31 — ALLER-RETOUR OCTET-IDENTIQUE DE L'ATELIER (C-ACAL-045, LIVEX-06).
    ----------------------------------------------------------------------------
@@ -10,7 +11,7 @@
    Le même scénario est rejoué au boot RÉEL de l'atelier (devis ET lead) dans
    tests/estimatorRuntimePro10Pro11.test.ts (« runtime ACAL31 »).
    ========================================================================== */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hydrateFromDevis } from './prefill';
 import { registreAtelier, reinitialiserNumerotation } from './numerotation';
 import { identifiantsModulesParCellule } from './libellesAffectation'; // R3 (visuel lot 7)
@@ -20,6 +21,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020';
 import { racineDepot } from './harnaisAtelier';
+import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
+import { FakeMap, fakeMaps, loadTool, setBill, setupDom } from '../../../tests/estimatorRuntimePro11.harnais';
 
 
 const EXEMPLE = exempleRoofLayoutV2();
@@ -194,5 +197,298 @@ describe('ACAL1970 — motif d’un pan en pente nord vide : aller-retour octet-
       noterMotifPanVide(panId, motifPenteNord(true, 0, 7, 0, 22));
     }) as unknown as Record<string, unknown>;
     expect(sortie.motifsPansVides).toEqual({ [panId]: motifPenteNord(true, 0, 7, 0, 22) });
+  });
+});
+
+/* O106-6 — l'atelier RÉEL (`initRoofToolPro8`) : enregistrer, fermer, rouvrir sans un geste. La facture affichée à la
+   réouverture n'est pas celle de l'enregistrement (cas de terrain : 12 panneaux enregistrés, 8 affichés). */
+describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marges', () => {
+  type Zone = Record<string, unknown> & { id: string };
+  type Geo = { panels: { cx: number; cy: number }[]; count: number; kwc: number; poseManuelle: boolean; mode?: string; panelOrientation?: string };
+  type Doc = Record<string, unknown> & { zones: (Zone & { geometry: Geo; margeChoisie?: string })[] };
+  type Api = { serializeLayout: () => Doc; appliquerSection: (cle: string, valeur: unknown) => void };
+
+  /** Un pan rectangulaire de l × p mètres, tourné de `rot` rad, décalé de `est` mètres. */
+  const rectangle = (l: number, p: number, rot = 0, est = 0) => [[-l / 2, -p / 2], [l / 2, -p / 2], [l / 2, p / 2], [-l / 2, p / 2]].map(([x, y]) => [
+    -7.62 + (est + x * Math.cos(rot) - y * Math.sin(rot)) / (111320 * Math.cos((33.59 * Math.PI) / 180)),
+    33.59 + (x * Math.sin(rot) + y * Math.cos(rot)) / 111320,
+  ]);
+  const pan = (id: string, roofType: string, vertices: number[][]): Zone => ({
+    id, label: id, vertices, obstacles: [], roofType, pitchDeg: 22, facingAzimuthDeg: 180, facingManual: true, neededAuto: true,
+  });
+  const documentDe = (zones: Zone[], suite: Record<string, unknown> = {}) => ({
+    version: 2, pin: { lat: 33.59, lng: -7.62 }, outline: [], billKwh: null, activeAreaId: zones[0].id, zones, ...suite,
+  });
+  const copie = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+  async function ouvrir(doc: unknown, facture: string): Promise<Api> {
+    vi.resetModules();
+    fakeMaps.length = 0;
+    setupDom();
+    (document.getElementById('rp9-bill') as HTMLInputElement).value = facture;
+    const init = await loadTool();
+    let api: Api | null = null;
+    init({
+      maptilerKey: 't', reducedMotion: true, roofType: createRoofTypeSelect(document), chiffrage: null, rendementPvgis: null,
+      hydrate: { devis: { id: null, geometrie: { roof_layout: copie(doc) }, cibleVendue: false } },
+      onApiReady: (a: Api) => { api = a; },
+    } as never);
+    fakeMaps[0].fire('load', {});
+    await new Promise((r) => setTimeout(r, 30));
+    return api!;
+  }
+  const enregistrer = (api: Api) => copie(api.serializeLayout());
+  const centres = (doc: Doc, i = 0) => (doc.zones[i].geometry?.panels ?? []).map((p) => `${Math.round(p.cx * 1000)}:${Math.round(p.cy * 1000)}`).sort();
+  const marge = () => [...document.querySelectorAll('[data-margin][aria-pressed="true"]')].map((b) => b.getAttribute('data-margin')).join('/');
+  const choisir = (m: string) => (document.querySelector(`[data-margin="${m}"]`) as HTMLElement).click();
+  const epinglerGarder = (doc: Doc, toit: string) => {
+    if (toit === 'flat') doc.choixConception = { sel: { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' }, epingles: ['margin'] };
+    else doc.zones[0].margeChoisie = 'keep';
+  };
+  const voir = (id: string) => (document.querySelector(`[data-area-select="${id}"]`) as HTMLElement).click();
+
+  const proto = FakeMap.prototype as unknown as Record<string, unknown>;
+  const avant = { addLayer: proto.addLayer, parent: Object.getPrototypeOf(FakeMap.prototype) as object };
+  beforeEach(() => {
+    // La couche 3D est montée (sans WebGL) : c'est elle qui porte le plan de pose.
+    proto.addLayer = function addLayer(this: unknown, l: { onAdd?: (m: unknown, gl: unknown) => void }) {
+      try { l.onAdd?.(this, {}); } catch { /* pas de WebGL sous jsdom */ }
+      return this;
+    };
+    proto.getPitch = () => 45;
+    proto.getZoom = () => 19;
+    Object.setPrototypeOf(FakeMap.prototype, new Proxy({}, { get: (_t, k) => (typeof k === 'string' ? () => undefined : undefined) }));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('hors ligne'))));
+  });
+  afterEach(() => {
+    proto.addLayer = avant.addLayer;
+    delete proto.getPitch;
+    delete proto.getZoom;
+    Object.setPrototypeOf(FakeMap.prototype, avant.parent);
+    vi.unstubAllGlobals();
+  });
+
+  const RETRAITS = { setbacksM: { lateralM: 0.4, extremityM: 0.6, parapetM: 0.7, jointM: 0.2 }, freeMargins: { setbackM: 0.15, gapM: 0.03 } };
+  for (const toit of ['pitched', 'flat']) {
+    for (const choix of ['', 'remove', 'keep']) {
+      for (const retraits of [false, true]) {
+        it(`${toit === 'flat' ? 'toit plat' : 'toit en pente'}, marge ${choix || 'non épinglée'}, retraits ${retraits ? 'saisis' : 'par défaut'}`, async () => {
+          let api = await ouvrir(documentDe([pan('z1', toit, rectangle(10, 7, 0.3))], retraits ? RETRAITS : {}), '2500');
+          if (choix) choisir(choix);
+          const enregistre = enregistrer(api), puce = marge();
+          expect(centres(enregistre).length).toBeGreaterThan(7);
+          api = await ouvrir(enregistre, '900');
+          const relu = enregistrer(api);
+          expect(centres(relu)).toEqual(centres(enregistre));
+          expect(relu.zones[0].geometry).toEqual(enregistre.zones[0].geometry);
+          expect(marge()).toBe(puce);
+          if (choix) expect(puce).toBe(choix);
+          for (const cle of ['setbacksM', 'freeMargins', 'choixConception']) expect(relu[cle]).toEqual(enregistre[cle]);
+          if (retraits) expect(relu).toMatchObject(RETRAITS);
+        });
+      }
+    }
+
+    it(`${toit === 'flat' ? 'toit plat' : 'toit en pente'}, deux pans : chacun garde sa pose et sa marge, actif ou non`, async () => {
+      let api = await ouvrir(documentDe([pan('z1', toit, rectangle(10, 7)), pan('z2', toit, rectangle(8, 6, 0, 40))]), '2500');
+      choisir('remove');
+      voir('z2');
+      choisir('keep');
+      const enregistre = enregistrer(api);
+      expect(enregistre.zones.map((z) => z.geometry.panels.length).every((n) => n > 3)).toBe(true);
+      api = await ouvrir(enregistre, '900');
+      expect(marge()).toBe('keep');
+      voir('z1');
+      expect(marge()).toBe('remove');
+      voir('z2');
+      expect(marge()).toBe('keep');
+      const relu = enregistrer(api);
+      for (const i of [0, 1]) expect(centres(relu, i)).toEqual(centres(enregistre, i));
+    });
+
+    it(`${toit === 'flat' ? 'toit plat' : 'toit en pente'} : ni un ombrage relu ni une facture tapée ne re-pavent la pose rouverte (retouchée à la main)`, async () => {
+      const enregistre = enregistrer(await ouvrir(documentDe([pan('z1', toit, rectangle(8, 6))]), '2500'));
+      const g = enregistre.zones[0].geometry;
+      g.panels.splice(2, 2);
+      g.count = g.panels.length;
+      g.poseManuelle = true;
+      const api = await ouvrir(enregistre, '900');
+      expect(centres(enregistrer(api))).toEqual(centres(enregistre));
+      api.appliquerSection('horizonProfile', { points: [{ azimuthDeg: 90, elevationDeg: 5 }, { azimuthDeg: 270, elevationDeg: 8 }] });
+      expect(centres(enregistrer(api))).toEqual(centres(enregistre));
+      setBill('700');
+      await new Promise((r) => setTimeout(r, 450));
+      expect(centres(enregistrer(api))).toEqual(centres(enregistre));
+      expect(enregistrer(api).zones[0].geometry.poseManuelle).toBe(true);
+    });
+
+    it(`${toit === 'flat' ? 'toit plat' : 'toit en pente'} : une pose libre revient entière, avec ses marges libres`, async () => {
+      const enregistre = enregistrer(await ouvrir(documentDe([pan('z1', toit, rectangle(8, 6))], RETRAITS), '2500'));
+      const g = enregistre.zones[0].geometry;
+      Object.assign(g, { mode: 'free', poseManuelle: true });
+      g.panels.splice(1, 1);
+      g.count = g.panels.length;
+      const relu = enregistrer(await ouvrir(enregistre, '900'));
+      expect(centres(relu)).toEqual(centres(enregistre));
+      expect(relu.zones[0].geometry.mode).toBe('free');
+      expect(relu).toMatchObject(RETRAITS);
+    });
+
+    it(`${toit === 'flat' ? 'toit plat' : 'toit en pente'} : des retraits qui ne laissent plus aucune place ne vident pas la pose enregistrée`, async () => {
+      const enregistre = enregistrer(await ouvrir(documentDe([pan('z1', toit, rectangle(8, 6))]), '2500'));
+      enregistre.setbacksM = { lateralM: 3.9, extremityM: 2.9, parapetM: 2.9 };
+      for (const epinglee of [false, true]) {
+        if (epinglee) epinglerGarder(enregistre, toit);
+        const relu = enregistrer(await ouvrir(enregistre, '900'));
+        expect(centres(relu)).toEqual(centres(enregistre));
+        expect(relu.zones[0].geometry.kwc).toBeCloseTo(enregistre.zones[0].geometry.kwc, 6);
+      }
+    });
+
+    it(`${toit === 'flat' ? 'toit plat' : 'toit en pente'} : une pose que plus aucun pavage n'offre revient entière`, async () => {
+      const enregistre = enregistrer(await ouvrir(documentDe([pan('z1', toit, rectangle(10, 7))]), '2500'));
+      // Pose « Pleine rive » décalée de 7 cm, sous une marge épinglée « Garder » : aucune grille ne la porte.
+      for (const p of enregistre.zones[0].geometry.panels) p.cx += 0.07;
+      epinglerGarder(enregistre, toit);
+      const relu = enregistrer(await ouvrir(enregistre, '900'));
+      expect(centres(relu)).toEqual(centres(enregistre));
+      expect(relu.zones[0].geometry.kwc).toBeCloseTo(enregistre.zones[0].geometry.kwc, 6);
+      expect(relu.zones[0].geometry.poseManuelle).toBe(false);
+    });
+  }
+
+  /* Reprise — un geste qui re-pave après la réouverture vaut le même geste sur un dossier jamais enregistré : le compte de
+     la pose rouverte n'est ni un besoin, ni un plafond. */
+  const cliquer = (sel: string) => (document.querySelector(sel) as HTMLElement).click();
+  const saisir = (id: string, v: string) => {
+    const el = document.getElementById(id) as HTMLInputElement;
+    el.value = v;
+    for (const e of ['input', 'change']) el.dispatchEvent(new Event(e, { bubbles: true }));
+  };
+  const besoin = () => (document.getElementById('rp9-need-input') as HTMLInputElement).value;
+  const lesGestes: Record<string, () => void> = {
+    'Pleine rive': () => choisir('remove'),
+    'Garder la marge': () => choisir('keep'),
+    'Paysage': () => cliquer('[data-orient="landscape"]'),
+    'Portrait': () => cliquer('[data-orient="portrait"]'),
+    'retrait latéral saisi': () => saisir('rp9-setback-lateral', '0.1'),
+    'Réinitialiser': () => cliquer('#rp9-optimum'),
+    'besoin tapé': () => saisir('rp9-need-input', '15'),
+  };
+  const resultat = (api: Api) => {
+    const doc = enregistrer(api), z = doc.zones[0];
+    return { pose: centres(doc), besoin: besoin(), neededAuto: z.neededAuto, neededPanels: z.neededPanels, marge: marge(), kwc: z.geometry.kwc };
+  };
+  const gestesDuToit: Record<string, Record<string, () => void>> = {
+    pitched: { 'pente': () => cliquer('[data-pitch="30"]') },
+    flat: { 'inclinaison': () => saisir('rp9-tilt-range', '20') },
+  };
+  for (const toit of ['pitched', 'flat']) {
+    for (const [nom, geste] of Object.entries({ ...lesGestes, ...gestesDuToit[toit] })) {
+      // Avec une facture, le besoin vient d'elle : deux gestes suffisent à le vérifier.
+      it.each(nom === 'Pleine rive' || nom === 'Réinitialiser' ? ['', '900'] : [''])(`${toit === 'flat' ? 'toit plat' : 'toit en pente'}, « ${nom} » après réouverture = « ${nom} » sur le dossier jamais enregistré (facture « %s »)`, async (facture) => {
+        const neuf = await ouvrir(documentDe([pan('z1', toit, rectangle(10, 8))]), facture);
+        choisir('keep');
+        const enregistre = enregistrer(neuf), affiche = resultat(neuf);
+        geste();
+        const attendu = resultat(neuf);
+        const api = await ouvrir(enregistre, facture);
+        expect(resultat(api)).toEqual(affiche);
+        if (!facture) expect(besoin()).toBe('—');
+        geste();
+        expect(resultat(api)).toEqual(attendu);
+        // Un second aller-retour ne ramène pas l'ancien compte.
+        const encore = await ouvrir(enregistrer(api), facture);
+        expect(resultat(encore)).toEqual(attendu);
+      });
+    }
+  }
+
+  it.each(['pitched', 'flat'])('%s, deux pans : revoir un pan ou redessiner l’ombrage ne lui rend pas son compte pour besoin', async (toit) => {
+    const neuf = await ouvrir(documentDe([pan('z1', toit, rectangle(10, 8)), pan('z2', toit, rectangle(8, 6, 0, 40))]), '');
+    choisir('keep');
+    const enregistre = enregistrer(neuf);
+    choisir('remove');
+    const attendu = resultat(neuf);
+    const api = await ouvrir(enregistre, '');
+    api.appliquerSection('horizonProfile', { points: [{ azimuthDeg: 90, elevationDeg: 0 }, { azimuthDeg: 270, elevationDeg: 0 }] });
+    expect(besoin()).toBe('—');
+    voir('z2');
+    expect(besoin()).toBe('—');
+    voir('z1');
+    expect(besoin()).toBe('—');
+    expect(centres(enregistrer(api))).toEqual(centres(enregistre));
+    choisir('remove');
+    expect(resultat(api)).toEqual(attendu);
+  });
+
+  /* R1 — le toit à deux pans (12 × 9 m, pan sud posé, pan nord vide par nature), sans facture : avant comme après
+     réouverture, mêmes cotes et mêmes comptes, la cause du pan vide dite, et les panneaux du pan sud toujours dessinés
+     quand on regarde le pan nord, même après être passé par l'étape Toit (pose masquée). */
+  it('R3 — toit en pente sans facture : « % du besoin » vaut « — », aucun « 0 % » inventé', async () => {
+    await ouvrir(documentDe([pan('z1', 'pitched', rectangle(10, 8))]), '');
+    const parts = () => [...document.querySelectorAll('#rp9-compare tr')].map((tr) => tr.querySelectorAll('td')[4].textContent);
+    expect(parts().length).toBeGreaterThan(0);
+    expect(parts().filter((c) => c !== '—')).toEqual([]);
+    await ouvrir(documentDe([pan('z1', 'pitched', rectangle(10, 8))]), '2500'); // besoin connu : un pourcentage
+    expect(parts().filter((c) => !/^\d+ %$/.test(c ?? ''))).toEqual([]);
+  });
+
+  it('R1 — deux pans rouverts : cotes, comptes, cause du pan vide et panneaux dessinés tiennent', async () => {
+    let dessinees = 0;
+    vi.doMock('./poseMasquee', async (orig) => {
+      const m = await orig<typeof import('./poseMasquee')>();
+      return { ...m, celluleDessinee: (...a: Parameters<typeof m.celluleDessinee>) => {
+        const k = m.celluleDessinee(...a); if (k) dessinees++; return k;
+      } };
+    });
+    const { decouperContour } = await import('./formesToit');
+    const decoupe = decouperContour(rectangle(12, 9) as never, 'gable', 22, []);
+    if (!decoupe.ok) throw new Error(decoupe.motif);
+    const zones = decoupe.pans.map((a) => ({ ...copie(a), neededAuto: true })) as unknown as Zone[];
+    const champ = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
+    const pause = () => new Promise((r) => setTimeout(r, 450));
+    const [sud, nord] = [...zones].sort((a, b) => Math.abs(Number(a.facingAzimuthDeg) - 180) - Math.abs(Number(b.facingAzimuthDeg) - 180)).map((z) => z.id);
+    const releve = async (api: Api) => {
+      const vu: Record<string, unknown> = {};
+      for (const id of [sud, nord]) {
+        document.querySelector<HTMLElement>(`[data-area-select="${id}"]`)?.click();
+        await pause();
+        vu[id] = { longueur: champ('rp9-pan-longueur'), largeur: champ('rp9-pan-largeur'), note: document.getElementById('rp9-need-note')!.textContent };
+      }
+      // L'étape Toit du Guidé masque la pose pendant qu'on est sur le pan sud, puis on touche le pan nord.
+      voir(sud); await pause();
+      const coque = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'cal-coque' }));
+      coque.setAttribute('data-pose-masquee', '1');
+      dessinees = 0;
+      document.dispatchEvent(new CustomEvent('cal:pose-etape'));
+      expect(dessinees).toBe(0); // masquée : aucun panneau sur la carte
+      coque.remove();
+      dessinees = 0;
+      voir(nord); await pause();
+      expect(dessinees).toBe(15); // les panneaux du pan sud, vus depuis le pan nord
+      const doc = enregistrer(api);
+      return { vu, poses: [sud, nord].map((id) => doc.zones.find((z) => z.id === id)!.geometry?.panels?.length ?? 0), doc };
+    };
+    const neuf = await releve(await ouvrir(documentDe(zones), ''));
+    const relu = await releve(await ouvrir(neuf.doc, ''));
+    vi.doUnmock('./poseMasquee');
+    expect(neuf.poses).toEqual([15, 0]);
+    expect(relu.poses).toEqual(neuf.poses);
+    for (const { vu } of [neuf, relu]) {
+      expect((vu[nord] as { note: string }).note).toBe('Aucun module : pan en pente (22°) orienté au nord (azimut 0°).');
+    }
+    for (const id of [sud, nord]) {
+      const cotes = (v: unknown) => { const { longueur, largeur } = v as Record<string, string>; return [longueur, largeur]; };
+      expect(cotes(relu.vu[id])).toEqual(cotes(neuf.vu[id]));
+    }
+  });
+
+  it('un geste de marge après réouverture re-pave toujours', async () => {
+    const enregistre = enregistrer(await ouvrir(documentDe([pan('z1', 'pitched', rectangle(10, 7))]), '2500'));
+    const api = await ouvrir(enregistre, '2500');
+    choisir('keep');
+    expect(marge()).toBe('keep');
+    expect(centres(enregistrer(api)).length).toBeLessThan(centres(enregistre).length);
   });
 });

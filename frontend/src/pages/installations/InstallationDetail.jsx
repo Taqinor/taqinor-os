@@ -9,9 +9,13 @@ import {
 import { updateInstallation } from '../../features/installations/store/installationsSlice'
 import ChampStatut from '../../features/installations/fiche/ChampStatut'
 import ChampsDeLaFiche from '../../features/installations/fiche/ChampsDeLaFiche'
-import PastilleReserves from '../../features/installations/fiche/PastilleReserves'
+import PastilleReserves, { ListeReserves } from '../../features/installations/fiche/PastilleReserves'
+import useReservesOuvertes, { questionReception } from '../../features/installations/fiche/useReservesOuvertes'
 import { SERIE_NON_ENREGISTREE, retourDeLaFiche, serieTapee } from '../../features/installations/fiche/sortieFiche'
 import MiseEnService from '../../features/installations/fiche/MiseEnService'
+import GestesIntervention from '../../features/installations/fiche/GestesIntervention'
+import { etatIntervention, nomDuCollegue, pourAnnulation } from '../../features/installations/fiche/interventions'
+import usePeutOuvrirPlanning from '../../features/installations/fiche/usePeutOuvrirPlanning'
 import HistoriqueChantier from '../../features/installations/fiche/HistoriqueChantier'
 import { fetchProduits } from '../../features/stock/store/stockSlice'
 import { typeOfProduit } from '../../features/stock/catalogue'
@@ -29,6 +33,7 @@ import { openPdfInGesture } from '../../utils/pdfBlob'
 import { errorMessageFrom } from '../../lib/toast'
 import { estRefusFranchissable } from '../../lib/passeOutre' // APOD12 : « Annuler » du passe-outre ne laisse aucun message
 import { toast, useConfirmDialog } from '../../ui/confirm'
+import { useIsMobile } from '../../ui/ResponsiveDialog'
 import { useCanListAssignableUsers, useCanLireVentes, useEstDirecteur, useHasPermission } from '../../hooks/useHasPermission'
 // VX156 — le moment « chantier terminé » (mise en service) porte la voix Taqinor.
 import { voice } from '../../lib/voice'
@@ -247,6 +252,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   const [ongletLocal, setOngletLocal] = useState('apercu')
   // Fiche v2 : « Tout le détail » replié à l'ouverture (déplié si un onglet est imposé).
   const [detailOuvert, setDetailOuvert] = useState(Boolean(onglet))
+  const isMobile = useIsMobile()
+  const reservesOuvertes = useReservesOuvertes(id, detailOuvert || !fiche, current)
   const tab = onglet ?? ongletLocal
   const setTab = (v) => { setOngletLocal(v); onOngletChange?.(v) }
   // N1 — pastille / geste → « Tout le détail » : une fois le corps RENDU
@@ -378,8 +385,10 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // G2 (ACHT1529) — redater, réaffecter ou annuler une intervention : bureau seul. Clé servie par
   // ligne ; absente (interventions imbriquées), `peut_modifier` du chantier porte la même règle.
   const droitInterv = (iv, cle) => iv[cle] ?? (current?.peut_modifier !== false)
+  const apresGesteInterv = async () => { await refreshInstallation(); loadHistorique() }
   // T3 — planifier (ajouter, chaîne standard, récurrences) est un geste du bureau (24/12/2026).
   const peutPlanifier = peutInterv && current?.peut_modifier !== false
+  const peutPlanning = usePeutOuvrirPlanning(current)
   const startEditInterv = (iv) => setEditInterv({
     id: iv.id,
     date_prevue: iv.date_prevue ?? '',
@@ -802,14 +811,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // (le serveur tamponne date_reception et journalise l'ajout au parc).
   const [receptBusy, setReceptBusy] = useState(false)
   const marquerReceptionne = async () => {
-    // Avertissement (non bloquant) si la checklist n'est pas à 100 %.
-    const comp = current.checklist_completion
-    if (Number.isInteger(comp) && comp < 100
-        && !window.confirm(
-          `La checklist n'est complétée qu'à ${comp} %. `
-          + 'Passer quand même le chantier à « Réceptionné » ?')) {
-      return
-    }
+    // Avertissement (non bloquant) : réserves ouvertes nommées, checklist incomplète.
+    const question = await questionReception(id, current.checklist_completion)
+    if (question && !await confirmerMes(question)) return
     setReceptBusy(true)
     try {
       await dispatch(updateInstallation({
@@ -1129,8 +1133,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // action). « Mettre à jour » n'est or que s'il y a des modifications non
   // enregistrées ; « Annuler le chantier » est un contour discret (même nom,
   // même confirmation). Hors fiche v2, rendu inchangé.
-  const actions = (
-    <FormActions className={fiche ? 'ch-fiche__actions' : undefined}>
+  const gestesDuChantier = (<>
       <SupprimerChantierDirecteur installation={current} onDeleted={onSaved} />
       {peutGerer && !current.annule && (
         <Button variant={fiche ? 'outline' : 'destructive'}
@@ -1144,6 +1147,12 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
           Marquer réceptionné
         </Button>
       )}
+  </>)
+  // Au téléphone, seuls « Mettre à jour » et « Fermer » restent collés en bas ; les autres défilent.
+  const actions = (<>
+    {fiche && isMobile && <div className="ch-fiche__gestes">{gestesDuChantier}</div>}
+    <FormActions className={fiche ? 'ch-fiche__actions' : undefined}>
+      {!(fiche && isMobile) && gestesDuChantier}
       <Button variant="outline" onClick={fermer}>Fermer</Button>
       {enregistre && !dirty && !saving && (
         <span className="self-center text-sm text-muted-foreground" role="status">Enregistré.</span>
@@ -1157,6 +1166,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
         {saving ? 'Enregistrement…' : 'Mettre à jour'}
       </Button>}
     </FormActions>
+  </>
   )
   const champMotifReouverture = (
     <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-motif-reouverture">
@@ -1217,7 +1227,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               <TabsTrigger value="jalons" className="min-h-11 shrink-0">
                 <Milestone className="size-4" aria-hidden="true" />
                 Jalons
-                <PastilleReserves id={id} actif={detailOuvert || !fiche} version={current} />
+                <PastilleReserves reserves={reservesOuvertes} />
               </TabsTrigger>
               <TabsTrigger value="materiel" className="min-h-11 shrink-0">
                 <Package className="size-4" aria-hidden="true" />
@@ -1559,6 +1569,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             </TabsContent>
 
             <TabsContent value="jalons" className="flex flex-col gap-4">
+            <ListeReserves reserves={reservesOuvertes} />
             {/* ── CH6 — parcours d'étapes/gates guidé (remplace le simple statut) :
                 chaque étape du cycle de vie configurable (CH1), l'état de son
                 gate (CH2, raisons de blocage en français), la prochaine action
@@ -1810,21 +1821,22 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   >
                     Créer les interventions standard
                   </Button>}
-                  <Button size="sm" variant="ghost" onClick={() => navigate('/planification')}>
+                  {peutPlanning && <Button size="sm" variant="ghost" onClick={() => navigate('/planification')}>
                     Ouvrir la planification
-                  </Button>
+                  </Button>}
                 </span>
               )}
             >
               {interventions.length === 0 ? (
                 <Hint>Aucune intervention.</Hint>
               ) : (
-                <MiniTable head={['Type', 'Prévue', 'Réalisée', 'Technicien', 'Compte rendu', '']}>
+                <MiniTable head={['Type', 'État', 'Prévue', 'Réalisée', 'Technicien', 'Compte rendu', '']}>
                   {interventions.map((iv) => {
                     const editing = editInterv?.id === iv.id
                     return (
                       <tr key={iv.id} className="border-t border-border">
                         <td className="px-3 py-2">{iv.type_intervention_display ?? iv.type_intervention}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{etatIntervention(iv)}</td>
                         <td className="px-3 py-2">
                           {editing ? (
                             <Input type="date" aria-label="Prévue" value={editInterv.date_prevue}
@@ -1846,7 +1858,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                                 <SelectItem value={ALL_NONE}>—</SelectItem>
                                 {users.map((u) => (
                                   <SelectItem key={u.id} value={String(u.id)}>
-                                    {u.username ?? u.nom ?? `#${u.id}`}
+                                    {nomDuCollegue(u)}
                                   </SelectItem>
                                 ))}
                               </SelectContent>
@@ -1870,10 +1882,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                               </Button>
                             </span>
                           ) : (
-                            <span className="flex gap-1">
-                              {droitInterv(iv, 'peut_redater') && <Button size="sm" variant="outline" onClick={() => startEditInterv(iv)}>Éditer</Button>}
-                              {!iv.annulee && droitInterv(iv, 'peut_annuler') && <Button size="sm" variant="ghost" onClick={() => setAnnulerInterv(iv)}>Annuler l&apos;intervention</Button>}
-                            </span>
+                            <GestesIntervention iv={iv} peutRedater={droitInterv(iv, 'peut_redater')} peutAnnuler={droitInterv(iv, 'peut_annuler')}
+                              onEditer={() => startEditInterv(iv)} onAnnuler={() => setAnnulerInterv(iv)} onSupprimee={apresGesteInterv} />
                           )}
                         </td>
                       </tr>
@@ -1906,7 +1916,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                       <SelectItem value={ALL_NONE}>—</SelectItem>
                       {users.map((u) => (
                         <SelectItem key={u.id} value={String(u.id)}>
-                          {u.username ?? u.nom ?? `#${u.id}`}
+                          {nomDuCollegue(u)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -2106,8 +2116,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
         </AlertDialogContent>
       </AlertDialog>
 
-      <AnnulerInterventionDialog intervention={annulerInterv} onClose={() => setAnnulerInterv(null)}
-        onDone={async () => { setAnnulerInterv(null); await refreshInstallation(); loadHistorique() }} />
+      <AnnulerInterventionDialog intervention={pourAnnulation(annulerInterv)} onClose={() => setAnnulerInterv(null)}
+        onDone={async () => { setAnnulerInterv(null); await apresGesteInterv() }} />
       {/* NTMOB16 — signature client tracée sur le bon de livraison chantier. */}
       <SignatureLivraisonDialog
         open={signatureOpen}

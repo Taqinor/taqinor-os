@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fineGridMatrixV6, type MatrixEvalV6, type MatrixV6Result } from '../src/lib/estimatorBrainV6';
 import { createOptimizer, phraseCouvertureMax, pickVariantCards } from '../src/scripts/roofPro11/optimizer';
+import { sousLaMarge } from '../src/scripts/roofPro11/poseAnnoncee';
 import { texteTotalProduction } from '../src/scripts/roofPro11/affichageErp';
 import { fmt, fmtKwc } from '../src/scripts/roofPro11/dom';
 import { montagePlat } from '../src/scripts/roofPro11/montageOptimiseur.testutil'; // lot 17 — le clic sur la carte
@@ -208,7 +209,7 @@ describe('lot 66 (ACAL547) — chaque carte dit SES chiffres, quelle que soit la
     const vertices = rotatedRect(20, 10, 0);
     const { ctx, deps } = montagePlat(vertices, {}, 7);
     createOptimizer(ctx, deps).buildMatrix(vertices as never, 900);
-    const dense = pickVariantCards(ctx.matrixResult).find((c) => c.id === 'south-max')!.row;
+    const dense = pickVariantCards(sousLaMarge(ctx.matrixResult, ctx.sel.margin)).find((c) => c.id === 'south-max')!.row; // R2 — sous la marge de l'écran
     const carte = (id: string) => document.querySelector<HTMLButtonElement>(`button[data-variant="${id}"]`)!;
     const lire = (id: string) => [carte(id).getAttribute('aria-pressed'), carte(id).querySelector('.rp9-variant-figures')!.textContent];
     const n = Number(/^(\d+) panneaux suffisent/.exec(carte('couvre-besoin').title)![1]);
@@ -274,5 +275,46 @@ describe('lot 64 (ACAL547) — la production SERVIE n’est jamais celle d’une
     retraits.lateralM = 0.3; // l'utilisateur tape un retrait (ACAL1902 : un retrait saisi est un minimum)
     opt.liveResolveFlat();
     expect(vu()).toEqual(['keep', 'non', expect.stringContaining('la marge est gardée')]);
+  });
+});
+
+describe('V1 — toit passé en pente : aucune carte de variante du toit plat ne reste', () => {
+  const monter = () => {
+    document.body.innerHTML = '<div id="rp9-results"><div id="rp9-variants"></div></div><p id="rp9-need-note"></p>';
+    const vertices = rotatedRect(20, 15, 0);
+    const { ctx, deps } = montagePlat(vertices, {}, 30);
+    const opt = createOptimizer(ctx, deps);
+    opt.buildMatrix(vertices as never, 900);
+    return { ctx, deps, opt };
+  };
+  it('la pose en pente repeinte vide et cache les cartes (chiffres calculés à 0°, sur un toit qui n’est plus plat)', () => {
+    const { ctx, opt } = monter();
+    const hote = document.getElementById('rp9-variants')!;
+    expect(hote.querySelectorAll('button[data-variant]').length).toBeGreaterThan(0);
+    Object.assign(ctx, { roofType: 'pitched', pitchDeg: 22, facingAzimuthDeg: 180, pitchedLocks: {}, pitchedYieldCache: new Map() });
+    opt.liveResolvePitched();
+    expect([hote.hidden, hote.querySelectorAll('button[data-variant]').length]).toEqual([true, 0]);
+  });
+});
+
+describe('R2 — les cartes annoncent le compte sous la marge choisie, et un clic ne change jamais la marge', () => {
+  it('« Garder » choisie : chaque carte compte sa ligne « Garder », et son clic pose ce nombre sans toucher à la marge', () => {
+    document.body.innerHTML = '<div id="rp9-results"><div id="rp9-variants"></div></div><p id="rp9-need-note"></p>';
+    const vertices = rotatedRect(10, 7, 0);
+    const { ctx, deps } = montagePlat(vertices, { chiffrage: null }, 6);
+    ctx.pinned.add('margin'); // la puce « Garder la marge » cliquée
+    createOptimizer(ctx, deps).buildMatrix(vertices as never, 900);
+    const carte = (id: string) => document.querySelector<HTMLButtonElement>(`button[data-variant="${id}"]`)!;
+    const sousGarder = ctx.matrixResult!.rows.filter((r) => r.margin === 'keep');
+    const max = (famille: string) => Math.max(...sousGarder.filter((r) => r.family === famille).map((r) => r.fitCount));
+    expect(Math.max(...ctx.matrixResult!.rows.map((r) => r.fitCount))).toBeGreaterThan(Math.max(...sousGarder.map((r) => r.fitCount))); // « Pleine rive » en tiendrait plus
+    const attendues = pickVariantCards({ ...ctx.matrixResult!, rows: sousGarder });
+    for (const id of ['south-max', 'eastwest']) {
+      const n = attendues.find((c) => c.id === id)!.row.fitCount;
+      if (id === 'south-max') expect(n).toBe(max('south'));
+      expect(carte(id).querySelector('.rp9-variant-figures')!.textContent).toMatch(new RegExp(`(^|: )${n} panneaux · `));
+      carte(id).click();
+      expect([ctx.sel.margin, ctx.neededPanels, vi.mocked(deps.renderScene).mock.calls.at(-1)![4]]).toEqual(['keep', n, n]);
+    }
   });
 });

@@ -20,7 +20,7 @@ function SqueletteResultats() {
   )
 }
 
-/* D-ACAL-197 (ACAL437) — `hauteurMin` : le squelette réserve la hauteur du contenu final (Production), l'écran ne saute pas à l'arrivée.
+/* D-ACAL-197 (ACAL437) — `hauteurMin` : le squelette réserve la hauteur du contenu final (Production, Pertes), l'écran ne saute pas à l'arrivée.
    ACAL1905 — `onRetry` : un bouton « Réessayer » sous l'erreur. Un délai dépassé (`error === MESSAGE_CALCUL_LENT`, posé par
    `messageResultatIndisponible`) se dit « Calcul en cours… » en information — pas en erreur : la connexion n'est pas coupée. */
 export default function EtatEcranAtelier({ id, loading, error, testIdErreur, forme = null, onRetry = null, hauteurMin = null }) {

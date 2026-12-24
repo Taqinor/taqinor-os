@@ -48,6 +48,7 @@ from .acal_livrables_helpers import (
 )
 from .test_cal171_planche import LAYOUT
 from .test_cal173_empreinte import MOMENT, FauxCalepinage
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 RACINE_APP = pathlib.Path(__file__).resolve().parents[1]
 RESULTAT = json.loads(

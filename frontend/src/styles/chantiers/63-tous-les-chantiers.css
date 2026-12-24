@@ -245,8 +245,11 @@
 .chantiers-v2 .cte-deplier svg { width: 18px; height: 18px; }
 
 /* ---- Cartes ---- */
+/* Tour 4 — `flex: none` : la hauteur minimale fixée ici laissait les cartes rétrécir et se
+   chevaucher dans une colonne pleine, au lieu de la faire défiler. */
 .chantiers-v2 .cte-ouvrir {
   display: block;
+  flex: none;
   width: 100%;
   min-height: var(--ch-cible);
   padding: 0;
@@ -285,6 +288,10 @@
   color: var(--ch-texte-1);
   text-wrap: pretty;
 }
+/* ACHT1904 — seconde ligne d'état d'une carte, serrée sous la première. */
+.chantiers-v2 .cte-carte .cte-etat + .cte-etat { margin-top: 4px; }
+/* Tour 5 — sous un « à régler », elle prend le corps du pied (12 px) : une seule ligne jusqu'à trois chiffres. */
+.chantiers-v2 .cte-carte .cte-etat--a_regler + .cte-etat { margin-top: 2px; font-size: 12px; line-height: 16px; }
 .chantiers-v2 .cte-etat .cte-forme { flex: 0 0 auto; margin-top: 3px; }
 .chantiers-v2 .cte-etat-texte { min-width: 0; }
 /* Verdict 2 — deux lignes par phrase de carte ; verdict 3 (A1) — une troisième quand trois faits se cumulent. Entier au survol. */
@@ -303,6 +310,10 @@
 .chantiers-v2 .cte-forme--tout_va_bien { fill: var(--ch-ok); }
 /* ACHT1400 — champ de recherche dont l'input remplit la hauteur du libellé (N3 : 21 px). */
 .chantiers-v2 .ch-entete__champ input { align-self: stretch; }
+/* Tour 5 (C5-5) — champ vide : la croix invisible du navigateur prenait la place de la dernière lettre de l'invite. */
+.chantiers-v2 .ch-entete__champ input:placeholder-shown::-webkit-search-cancel-button { display: none; }
+/* Tour 5 (C5-2) — dialogues ouverts d'ici : `.safe-top` (global) ramenait leur marge haute à 0, titre collé au bord. */
+body:has(.cte-corps) [role='alertdialog'].safe-top { padding-top: max(20px, env(safe-area-inset-top)); }
 .chantiers-v2 .cte-pied {
   display: flex;
   align-items: center;
@@ -448,6 +459,7 @@
   .chantiers-v2 .cte-ligne { grid-template-columns: minmax(0, 1fr); }
   /* lot 2 — une colonne sans carte reste (rien ne disparaît), plus étroite. */
   .chantiers-v2 .cte-col--sans-carte:not(.cte-col--repliee) { min-width: 132px; }
+  .chantiers-v2 .cte-corps:has(> .cte-vide--aucun) .cte-board { display: none; }
   .chantiers-v2 .cte-saut {
     display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
     margin: 0 4px; font-size: 13px; color: var(--ch-texte-2);

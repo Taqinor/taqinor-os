@@ -163,3 +163,98 @@ Contrôles : `npx vitest run src/features/installations/reception` → 39 tests 
 Limite de preuve : aucun rendu réel à 390 px (ni navigateur ni pile dans cette session ; jsdom ne mesure pas). Les tests lisent les règles de la feuille ; la largeur du texte et la place des boutons sont à rejouer à 390 px.
 
 Contrôles : `npx vitest run src/features/installations/reception` → 40 tests passés ; `npx eslint src/features/installations/reception` → code 0 ; garde des jetons → 0 échec.
+
+## Tour 4 : reprises, et table des 25 points du tour 2
+
+**Le fichier `lot3/verdicts-4/Reception.md` n'est pas encore sur `origin/dev-l5-chantiers-lot3`** (vérifié après `git fetch`) : ce tour suit le message reçu et `verdicts-3/Reception.md`, lu en entier. RC4-7 (« liste coupée ») n'est donc traité que par ce que j'en devine (voir E11). Le commit de ce tour est celui qui porte ce paragraphe, noté « T4 » ci-dessous.
+
+Aucun sous-agent : tout tient dans les trois mêmes fichiers (écran, feuille, test).
+
+### Points du tour 4
+
+| point | sort | détail |
+|---|---|---|
+| RC4-3 réserve sans délai ni responsable | PARTIEL, T4 | À l'ajout : dès qu'une réserve est tapée, deux champs « Responsable » et « À lever avant le » partent au serveur (`date_echeance`, `responsable`, acceptés par `POST chantiers/<id>/reserves/`). À l'édition : NON, aucune route ne modifie une réserve de chantier (`apps/installations/urls.py` n'a que `retirer/` et `photo/`) : il faut une route serveur. |
+| RC4-4 « Tout est enregistré » après un échec | FAIT, T4 | Geste sans réponse du serveur : l'en-tête dit « Le dernier geste n'est pas enregistré » avec « Réessayer » (rejoue le même geste) ; hors ligne : « Hors ligne : rien ne part pour l'instant ». Test « tour 4 RC4-4 ». |
+| RC4-6 « 0 sur 3 » pour 5 lignes | FAIT, T4 | Le compte suit les LIGNES obligatoires visibles (les garanties font trois lignes) ; facultatives et « non concerné » restent hors compte, dits à part. |
+| RC4-7 liste coupée | À REVOIR | Sans le fichier, traité par : texte « Garantie non renseignée » sur deux lignes, carte Identifiants et liens du PV hors du défilement. À rejouer. |
+| RC4-9 la fiche n'ouvre pas Jalons | OUVERT | La fiche n'a aucun paramètre d'adresse pour ouvrir un onglet (recherché de nouveau dans `pages/installations` et `features/installations`) ; fichiers du lot fiche. |
+| RC4-10 « à droite » faux à 390 | FAIT, T4 | « Passez aux documents remis. » et « la suite, ce sont les documents remis, puis la signature. » |
+| RC4-11 mots coupés | FAIT, T4 | « facultatif », « non concerné » en entier sous 480 px ; « Garantie non renseignée : … » en entier à toutes les tailles ; champ « Ajouter une réserve » (texte d'aide raccourci). |
+| RC4-12 cartes d'environ 300 px à 390 | FAIT, T4 | Vignette de 56 px à gauche, texte à côté sur le reste de la ligne, boutons côte à côte dessous. Hauteur réelle à mesurer. |
+| Bloc signature 48 px trop haut | FAIT, T4 | « Aperçu du procès-verbal » et l'envoi WhatsApp sont rangés avec les documents (sous la liste) : le bloc de signature ne porte plus que la zone, le bouton doré et la note, comme la maquette. Position à mesurer. |
+| RC4-1, RC4-2 | serveur | Frise du PV, délai de levée imprimé. |
+| RC4-5, RC4-8, RC4-13, « Dicter », « Le client est prévenu… » | laissés | Décision de Reda. |
+
+### Les 25 points du tour 2
+
+| point | sort | commit ou raison |
+|---|---|---|
+| E3 texte sous « Réserves » | LAISSÉ | Décision de Reda (« Le client est prévenu… » : aucun envoi au client à la levée). |
+| E4 « Lever / Retirer » au lieu de « Modifier » | OUVERT | « Retirer » = ACHT1528 (6578b19b77). « Modifier » demande une route serveur qui n'existe pas. |
+| E5 « Ajouter » au lieu de « Dicter » | LAISSÉ | Décision de Reda ; aucune route de dictée ici. |
+| E6 lignes de 44 px | FAIT | eb88d32550 (48 px). |
+| E7 notice, numéros de série | OUVERT | Le pack ne les sert pas (`services.assemble_handover_pieces`) : serveur. |
+| E8 statut coupé | FAIT | eb88d32550 (1180, 1440) puis T4 (390). |
+| E9 cases dessinées | LAISSÉ | Décision de Reda (RC4-5) ; aucune route ne garde une coche. |
+| E10 « Créer maintenant » | LAISSÉ | Décision de Reda (RC4-8) ; aucune route. |
+| E11 liste défilante sans indice | FAIT | eb88d32550 (ombre, bouton du pack visible), 8b0f04c5a5 (carte Identifiants hors défilement). |
+| E12 zone de signature trop haute | FAIT | T4 (liens du PV rangés avec les documents). |
+| E13 bouton doré trop haut | FAIT | T4, même cause. |
+| E14 note sous le bouton | PARTIEL | Taille 14 px : eb88d32550. Texte : laissé, décision de Reda (RC4-13). |
+| E16 « 1 onduleur », « pose le » | OUVERT | « 1 onduleur » vient du résumé du matériel servi par la fiche, repris tel quel (le couper ici serait deviner sa forme). « pose le » est gardé exprès : c'est la date de POSE, la date de réception n'est pas servie. |
+| G1 le PV n'imprime pas les réserves | serveur | Dit RÉGLÉ au tour 4 (M1). |
+| G2 montants contradictoires sur le PV | serveur | RC4-1. |
+| G3 76 et 77 à réceptionner | FAIT | eb88d32550. |
+| G4 réserve sans responsable ni date | PARTIEL | T4 à l'ajout ; édition : route serveur manquante. |
+| G5 fenêtre de signature muette | FAIT | eb88d32550. |
+| G6 « Générer le pack » caché | FAIT | eb88d32550. |
+| G7 compteur des documents | FAIT | eb88d32550 (« non concerné »), 8b0f04c5a5 (facultatifs hors compte), T4 (lignes visibles). |
+| G8 deux blocs allumés | PARTIEL | eb88d32550 (un seul bloc). L'étape 2 reste « N ouvertes » tant que des réserves sont ouvertes : c'est vrai, gardé. Barre de l'étape 3 : non reprise. |
+| G9 la fiche n'ouvre pas Jalons | OUVERT | Lot fiche (RC4-9). |
+| G10 « Fait · aucune » en vert | FAIT | eb88d32550. |
+| G11 « (Recette) » dans le fil | OUVERT | Libellé du journal, serveur. À noter : l'écran envoie `origine: 'recette'` à l'ajout ; je n'ai pas changé cette valeur sans savoir lesquelles le serveur accepte. |
+| G12 « sur la tablette » sur un ordinateur | FAIT | T4 : les mots « sur la tablette » ne s'affichent que sur un écran tactile. |
+
+Compte : 13 FAIT, 3 PARTIEL, 5 OUVERT (4 hors de mes fichiers ou sans route, 1 non repris), 4 LAISSÉ sur décision de Reda ; G1 et G2 au serveur.
+
+Aussi changé à ce tour (Y2 du tour 3) : quand la lecture de la réception est refusée au profil, l'en-tête dit « pose et équipe : non disponibles » au lieu de ne rien dire.
+
+Contrôles : `npx vitest run src/features/installations/reception` → 43 tests passés ; `npx eslint src/features/installations/reception` → code 0 ; garde des jetons → 5 passés ; `check_api_shapes.py` → OK ; `check_api_contract.py` → OK (2427 appels). Rien vu à l'écran : positions, hauteurs à 390 px et place de la liste sont à rejouer.
+
+## Tour 5 : reprises
+
+**`lot3/verdicts-5/Reception.md` n'est pas sur `origin/dev-l5-chantiers-lot3`** (vérifié après `git fetch` et fusion ; `verdicts-4/` y est, lu en entier). Ce tour suit donc le message reçu : RC5-9 à RC5-17 sont traités d'après leur résumé d'une ligne, sans leurs mesures. À relire contre le fichier quand il sera poussé.
+
+Deux commits et non un par point : RC5-1 seul (83814b2b9b), puis tout le reste ensemble (le commit qui porte ce paragraphe), parce que les points se croisent dans les mêmes lignes de la feuille et de l'écran. Aucun sous-agent, même raison (trois fichiers).
+
+| point | sort | détail |
+|---|---|---|
+| RC5-1 « Lever » et « Retirer » muets | FAIT, 83814b2b9b | La réserve change d'état AVANT la réponse du serveur, avec « Réserve levée. » ou « Réserve retirée. » ; refus : elle revient et la phrase du serveur se lit. Deux tests (serveur qui ne répond pas encore, puis qui refuse). |
+| RC5-2 champs sans cadre, sous « Ajouter » | FAIT | Cause du cadre absent : une règle plus bas dans la feuille (`.ch-reception__ajout input`, sans bordure) gagnait. Les deux champs sont maintenant AVANT les boutons : texte sur toute la ligne, précisions dessous, boutons à droite. |
+| RC5-3 pas de « Modifier » | BLOQUÉ, serveur | Aucune route ne modifie une réserve de chantier. Il faut par exemple `PATCH chantiers/<pk>/reserves/<rid>/` acceptant `description`, `date_echeance`, `responsable` (mêmes clés que l'ajout, `views/installation.py` ligne 1789), avec son contrat. Dès qu'elle existe, « Modifier » se pose en un commit. |
+| RC5-4 liste coupée en pleine ligne | FAIT, à voir à l'écran | La vue qui défile s'arrête sur un multiple de 48 px (hauteur d'une ligne) : `max-height: round(down, 100cqh, 48px)`. Sans navigateur ici, c'est la reprise la moins sûre du tour. |
+| RC5-5 la fiche s'ouvre sur « Aperçu » | BLOQUÉ, lot fiche | La fiche ne lit aucun paramètre d'adresse pour choisir son onglet (recherché dans `pages/installations` et `features/installations`). Il faut qu'elle en lise un ; le lien de cet écran le portera aussitôt. |
+| RC5-8, RC5-6 le PV affirme ce qui n'est pas enregistré | serveur, à router | Trois endroits, tous dans `backend/django_core/apps/documents/contrats/` : `textes.py` ligne 324 (« …notices et les fiches techniques sont remises au Client ce jour »), `textes.py` ligne 441 (« J'ai **reçu les notices et les fiches techniques** de mon… »), `rendu/libelles.py` ligne 164 (« Les travaux sont terminés et votre installation fonctionne. »), à côté de `rendu/libelles.py` ligne 91 (`'date_a_porter': 'Date à porter'`). |
+| Cases « Remis au client » inertes | BLOQUÉ, serveur | Aucune route ne garde une coche de remise : les pièces viennent de `services.assemble_handover_pieces` (clé `present`, calculée). Pour de vraies cases il faut une route qui enregistre « remis au client » par pièce et la serve ; je n'invente pas la clé. |
+| Étape 3 coupée, barre grise | FAIT | Libellé court de la maquette (« 0 sur 4 · 4 manquent », sans « En cours · ») ; quand le temps 3 est courant, la part non remise de la barre est bleu nuit. |
+| « Ajouter une photo » déborde à 390 | FAIT | Sous 480 px la place de la photo ne montre que son pictogramme (le nom reste lu par le lecteur d'écran). |
+| « Ajouter » seul sur sa ligne | FAIT | Sous 480 px « Photo » devient un pictogramme de 48 px : champ, photo et « Ajouter » tiennent sur une ligne. |
+| Coche au bord | FAIT | Sous 480 px l'état d'enregistrement passe sur sa ligne, aligné sous le titre. |
+| Point orphelin côté technicien | FAIT | « Version sans montant » et les liens sont séparés par un espace, plus par un point. |
+| « (Recette) » au journal | GARDÉ, raison dans le code | Le serveur accepte `origine: 'reception'`, mais `services.recette_a_reserve_ouverte` exige une réserve d'origine `recette` pour « Conforme avec réserves » : changer la valeur ici casserait cette règle. À changer côté serveur (libellé ou règle). |
+| « Signer ici » 7 à 8 px trop bas | FAIT, à mesurer | Remonté de 8 px. |
+| Rayon 11 au lieu de 12 | FAIT | Boutons de cet écran à 12 px (le jeton commun reste à 11, pas mon fichier). |
+| « M. » et amorce du champ | PARTIEL | Amorce : je remets « Ajouter une réserve : ce qui reste à faire » ? Non fait : elle était coupée à 390 (RC4-11), les deux demandes se contredisent sans le fichier. « M. » : la civilité n'est pas servie (`client_site.nom` seul) ; l'inventer serait deviner. |
+| E4, E16 | GARDÉS | Raison écrite dans le code, près de chaque choix. |
+| RC4-3 | PARTIEL | Ajout fait et encadré ; édition = RC5-3. |
+| RC4-7, RC4-11, RC4-12 | FAIT, à voir | RC5-4 ; photo et bouton en pictogramme à 390. |
+| RC5-7, 18, 19, 20, 21 | non touchés | Attendent Reda. |
+
+Des 10 non faits du tour 2 : E12, E13, G12 étaient déjà repris au tour 4 (commit f94535cbff, dans la tête jugée : si le relecteur les voit encore non faits, dites-moi la mesure) ; E4, E16 gardés ; E3, E5, E10 attendent Reda ; E7 (notice, numéros de série), E9 (cases), G2, G9, G11 demandent le serveur ou la fiche, détail ci-dessus.
+
+Contrôles : vitest → 46 passés ; eslint → 0 ; jetons → 5 passés ; `check_api_shapes.py`, `check_frontend_errors.py`, `check_garde_contact.py`, `check_liste_page1.py`, `check_api_contract.py` → OK. **`check_tests_source_regex.py` → ROUGE, pas de mon fait** : il rougit aussi sans mes changements, sur `apps/documents/tests/test_contrats_rendu.py::ReservesDuPvDeReceptionHtmlTests.test_avertissement_et_encadre_disent_la_meme_somme_avec_un_avoir` (arrivé par la fusion de `dev-l5-chantiers-lot3`).
+
+### Garde PACT159 (après le tour 5)
+
+`scripts.tests.test_check_choices_declares` rougissait sur mon commentaire en prose. Tranché par la source déclarée : l'origine envoyée à l'ajout d'une réserve vient d'une liste marquée `// source-choix: installations.Reserve.origine`, vérifiée par la garde ; le commentaire ne promet plus rien. Pas de test « Conforme avec réserves » : c'est une règle du serveur, que je ne peux pas exécuter d'ici. Contrôles après fusion de `origin/dev-l5-chantiers-lot3` : cette garde → OK (35 tests) ; vitest → 46 passés ; eslint → 0 ; `check_api_shapes`, `check_frontend_errors`, `check_garde_contact`, `check_liste_page1`, `check_tests_source_regex` → tous à 0. `verdicts-5/Reception.md` est arrivé avec cette fusion : pas encore relu contre mes reprises du tour 5.

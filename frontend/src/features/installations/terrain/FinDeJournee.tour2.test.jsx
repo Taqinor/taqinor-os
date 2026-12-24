@@ -5,21 +5,24 @@ import { render, screen, within, waitFor, fireEvent, act } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import FinDeJournee from './FinDeJournee'
 import { journeeTermineeIci } from './etatJournee'
+import { readCache } from '../../offlinesync/readCache'
 import { ConfirmContext } from '../../../providers/confirm-context'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
 const h = vi.hoisted(() => ({
   ops: [], photos: [], abonnes: new Set(), envois: {},
   api: {
-    noter: vi.fn(), retourDepot: vi.fn(), getPhotosClient: vi.fn(), choisirPhotosClient: vi.fn(),
-    getHistorique: vi.fn(), getPhotos: vi.fn(),
+    noterMuet: vi.fn(), retourDepotMuet: vi.fn(), getPhotosClient: vi.fn(), choisirPhotosClient: vi.fn(),
+    getHistoriqueMuet: vi.fn(), getPhotos: vi.fn(),
   },
   horsFile: vi.fn(),
 }))
 
 vi.mock('../../../api/installationsApi', () => ({ default: h.api }))
 vi.mock('../offline/fieldOutbox', () => ({
-  FIELD_OPS: { RETOUR: 'intervention.retour' }, BINARY_OPS: { PHOTO_INTERVENTION: 'photo' },
+  FIELD_OPS: { RETOUR: 'intervention.retour' }, BINARY_OPS: { PHOTO_INTERVENTION: 'photo', MOT_POUR_DEMAIN: 'mot' },
+  laisserMot: ({ chantier, corps, cle }) => h.api.noterMuet(chantier, corps, cle), filerMot: async () => {},
+  filerChoixPhotos: async () => {}, oublierChoixPhotos: async () => {},
   fieldOutbox: { pending: async () => h.ops }, binaryOutbox: { pending: async () => h.photos },
   withOfflineFallback: (appel) => h.horsFile(appel),
 }))
@@ -29,7 +32,7 @@ vi.mock('../../../lib/offlineOutbox', async (original) => ({
 }))
 vi.mock('../offline/useFieldOutbox', () => ({ useFieldOutbox: () => ({ failed: [], pending: 0, pendingPhotos: 0, online: false, ...h.envois }) }))
 vi.mock('../InterventionFieldExecution', () => ({
-  envoyerPhoto: async () => true, PreparationPanel: () => null, ImageChantier: () => null,
+  envoyerPhoto: async (id, f, s, { apresEnvoi }) => { apresEnvoi(); return true }, PreparationPanel: () => null, ImageChantier: () => null,
 }))
 
 const MAINTENANT = new Date('2026-03-10T14:00:00Z')
@@ -49,13 +52,13 @@ const ouvrir = (stop, props = {}) => render(
 const champ = () => screen.queryByLabelText("Note pour l'équipe de demain")
 const terminer = () => userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
 const vider = () => act(async () => { h.ops = []; h.photos = []; h.abonnes.forEach((f) => f()) })
-const sansReseau = () => Promise.reject(Object.assign(new Error('Network Error'), { response: undefined }))
 const enFile = (stop) => async () => {
   h.ops = [{ op_type: 'intervention.retour', payload: { intervention: stop.id } }]
   return { queued: true }
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await readCache.vider()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(MAINTENANT)
   vi.clearAllMocks()
@@ -63,10 +66,10 @@ beforeEach(() => {
   Object.assign(h, { ops: [], photos: [], envois: {} })
   confirmer.mockResolvedValue(true)
   h.horsFile.mockImplementation((appel) => appel().then((data) => ({ queued: false, data })))
-  h.api.noter.mockResolvedValue({ data: {} })
-  h.api.retourDepot.mockResolvedValue({ data: {} })
+  h.api.noterMuet.mockResolvedValue({ data: {} })
+  h.api.retourDepotMuet.mockResolvedValue({ data: {} })
   for (const nom of ['getPhotosClient', 'getPhotos']) h.api[nom].mockRejectedValue(new Error('non servi'))
-  h.api.getHistorique.mockResolvedValue({ data: [] })
+  h.api.getHistoriqueMuet.mockResolvedValue({ data: [] })
 })
 afterEach(() => { vi.useRealTimers() })
 
@@ -94,9 +97,9 @@ describe('FinDeJournee — tour 2', () => {
     await userEvent.type(champ(), 'Reste la toiture.')
     await terminer()
     const { description } = confirmer.mock.calls[0][0]
-    expect(description).toMatch(/retour au dépôt est noté.*position n’est plus relevée.*mot pour demain est envoyé/)
-    expect(h.api.noter).not.toHaveBeenCalled()
-    expect(h.api.retourDepot).not.toHaveBeenCalled()
+    expect(description).toMatch(/retour au dépôt est noté.*position n’est plus relevée.*mot pour demain part avec/)
+    expect(h.api.noterMuet).not.toHaveBeenCalled()
+    expect(h.api.retourDepotMuet).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: /Terminer la journée/ })).toBeEnabled()
   })
 
@@ -106,12 +109,12 @@ describe('FinDeJournee — tour 2', () => {
     const premier = ouvrir(stop)
     await userEvent.type(champ(), 'Voir le coffret.')
     await terminer()
-    await screen.findByText(/en attente d’envoi/)
+    await screen.findByText(/Journée terminée.*Gardé sur le téléphone/)
     premier.unmount()
 
     ouvrir(stop)
     expect(screen.getByRole('button', { name: /Journée terminée/ })).toBeDisabled()
-    expect(await screen.findByText(/Journée terminée, en attente d’envoi/)).toBeInTheDocument()
+    expect(await screen.findByText(/Journée terminée à \d\d:\d\d\. Gardé sur le téléphone/)).toBeInTheDocument()
     expect(screen.getByText(/Mot laissé pour demain/)).toHaveTextContent('Voir le coffret.')
     await vider()
     expect(await screen.findByText(/Journée terminée, envoyée/)).toBeInTheDocument()
@@ -130,22 +133,24 @@ describe('FinDeJournee — tour 2', () => {
     expect(champ()).toHaveValue('')
   })
 
-  it('mot sans réseau : le brouillon reste, l’écran le dit, le geste l’envoie même journée finie', async () => {
+  it('mot refusé par le serveur : le brouillon reste, l’écran le dit, le geste l’envoie même journée finie', async () => {
     const stop = arret()
-    h.api.noter.mockImplementation(sansReseau)
+    h.api.noterMuet.mockRejectedValue({ response: { status: 503, data: {} } })
     h.horsFile.mockImplementation(enFile(stop))
     const premier = ouvrir(stop)
     await userEvent.type(champ(), 'Manque un connecteur.')
     await terminer()
-    await screen.findByText(/pas encore envoyé/)
+    await screen.findByText(/Mot gardé sur ce téléphone, pas encore envoyé/)
     premier.unmount()
 
     ouvrir(stop)
     expect(champ()).toHaveValue('Manque un connecteur.')
-    h.api.noter.mockResolvedValue({ data: {} })
+    h.api.noterMuet.mockResolvedValue({ data: {} })
     await userEvent.click(screen.getByRole('button', { name: 'Envoyer le mot' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Envoyer le mot' })).not.toBeInTheDocument())
-    expect(h.api.noter).toHaveBeenLastCalledWith(12, 'Un mot pour demain : Manque un connecteur.')
+    expect(h.api.noterMuet).toHaveBeenLastCalledWith(12, 'Un mot pour demain : Manque un connecteur.', expect.any(String))
+    // Le même texte réessayé garde sa clé : un premier essai déjà écrit n'est pas doublé.
+    expect(new Set(h.api.noterMuet.mock.calls.map((c) => c[2])).size).toBe(1)
     expect(localStorage.getItem(`taqinor.fin-mot.${stop.id}`)).toBeNull()
     expect(journeeTermineeIci(stop)).toMatchObject({ mot: 'Manque un connecteur.' })
   })

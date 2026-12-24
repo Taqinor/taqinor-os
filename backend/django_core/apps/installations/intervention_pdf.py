@@ -209,15 +209,16 @@ def _consommation_payload(intervention):
 
 
 def _reserves_payload(intervention, prenoms=False):
+    from .texte_libre import sans_montant  # P45-01 : selon qui demande le PDF
     return [
         {
-            'description': r.description,
+            'description': sans_montant(r.description),
             'statut': r.get_statut_display(),
             # APDF41 — jamais l'identifiant de connexion sur un document
             # client (nom complet, sinon raison sociale).
             'assignee': (_nom_servi(r.assignee, intervention.company, prenoms)
                          or None) if r.assignee_id else None,
-            'resolution': r.resolution,
+            'resolution': sans_montant(r.resolution),
         }
         for r in intervention.reserves.all() if r.retiree_le is None  # ACHT1528
     ]
@@ -243,6 +244,15 @@ def _signature_payload(intervention):
     }
 
 
+def _telephone_imprime(inst, numero=None):
+    """ACHT1516 — un document imprimé circule : numéro d'un client opposé
+    absent. ``numero`` : celui du client ; sans lui, le contact sur site."""
+    from .journee_terrain import telephone_servi_au_terrain
+    if numero is None:
+        numero = getattr(inst, 'contact_site_telephone', '')
+    return telephone_servi_au_terrain(inst, None, numero or '') or ''
+
+
 def compte_rendu_pdf(intervention, prenoms=False):
     """Génère le compte-rendu d'intervention (PDF, octets). Client-facing.
     ``prenoms`` : porte publique du client — intervenants par leur prénom."""
@@ -255,6 +265,7 @@ def compte_rendu_pdf(intervention, prenoms=False):
         'statut': intervention.get_statut_display(),
         'chantier_reference': inst.reference if inst else '',
         'client': client,
+        'client_telephone': _telephone_imprime(inst, getattr(client, 'telephone', '')),
         'client_nom': (nom_affiche_client(client.prenom, client.nom)
                        if client else ''),
         'site_ville': getattr(inst, 'site_ville', '') or '',
@@ -262,7 +273,7 @@ def compte_rendu_pdf(intervention, prenoms=False):
         # XFSM8 — notes d'accès du chantier, reprises telles quelles (jamais
         # ressaisies) sur le compte-rendu.
         'contact_site_nom': getattr(inst, 'contact_site_nom', '') or '',
-        'contact_site_telephone': getattr(inst, 'contact_site_telephone', '') or '',
+        'contact_site_telephone': _telephone_imprime(inst),
         'acces_instructions': getattr(inst, 'acces_instructions', '') or '',
         'horaires_acces': getattr(inst, 'horaires_acces', '') or '',
         'date_prevue': intervention.date_prevue,

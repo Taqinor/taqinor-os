@@ -36,6 +36,43 @@ def refus_de_role(message):
     return {'detail': message, 'code': CODE_DROIT_MANQUANT}
 
 
+MESSAGE_PLANIFIER_AU_BUREAU = (
+    "Créer ou planifier une intervention est réservé au bureau : demandez à "
+    "votre responsable ou au Directeur.")
+
+
+class PlanifierAuBureau:
+    """Permission DRF — refuse au rôle Technicien un geste qui CRÉE des
+    interventions (récurrence, chaîne standard) ; sans effet pour tout autre
+    compte. Même règle que la fiche (``peut_modifier_la_fiche``)."""
+
+    message = {'detail': MESSAGE_PLANIFIER_AU_BUREAU, 'code': 'droit_manquant'}
+
+    def has_permission(self, request, view):
+        return peut_modifier_la_fiche(getattr(request, 'user', None))
+
+    def has_object_permission(self, request, view, obj):
+        return True
+
+
+class EquipesAuBureau(PlanifierAuBureau):
+    """Critique tour 4 (ACHT1529) — créer, modifier ou supprimer une ÉQUIPE de
+    pose est un geste du bureau (se nommer chef ouvrirait les chantiers des
+    membres)."""
+
+    message = {'detail': "Seul le bureau crée, modifie ou supprime une équipe "
+                         "de pose.", 'code': 'droit_manquant'}
+
+
+def refuser_pose_au_technicien(user, type_intervention):
+    """Critique tour 3 — une POSE née d'un ticket SAV : jamais par le rôle
+    Technicien (403 ``droit_manquant``). Un dépannage reste son geste."""
+    if (type_intervention == 'pose' and user is not None
+            and not peut_modifier_la_fiche(user)):
+        from rest_framework.exceptions import PermissionDenied
+        raise PermissionDenied(refus_de_role(MESSAGE_PLANIFIER_AU_BUREAU))
+
+
 MESSAGE_AGENDA_RESERVE_AU_BUREAU = (
     "Changer la date d'une pose, d'une mise en service ou d'une intervention "
     "depuis l'agenda est réservé au bureau : demandez à votre responsable ou "

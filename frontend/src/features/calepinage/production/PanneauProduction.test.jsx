@@ -1243,7 +1243,7 @@ describe('PanneauProduction — valeurs publiées (ACAL698)', () => {
     const texte = await screen.findByTestId('acal698-texte')
     expect(texte).toHaveTextContent('3 réglages utilisent des valeurs publiées, non mesurées sur ce chantier')
     // Item 15 — registre absent : le nom du profil de départ, jamais la clé brute.
-    expect(texte).toHaveTextContent('Poussière sur les panneaux, Perte des premières heures de soleil, Écarts entre panneaux')
+    expect(texte).toHaveTextContent('Poussière sur les panneaux, Vieillissement de la première année, Écarts entre panneaux')
     expect(texte).not.toHaveTextContent('salissure_mensuelle_pct')
     expect(screen.getByTestId('acal52-reglages-utilises')).not.toHaveAttribute('open')
     fireEvent.click(screen.getByTestId('acal698-voir-sources'))
@@ -1656,7 +1656,7 @@ describe('PanneauProduction — tuile couverture (ACAL709)', () => {
     cleanup()
     servirAutoconso((d) => { d.autoconsommation = null })
     rendre()
-    expect(await screen.findByTestId('acal709-couverture')).toHaveTextContent('Aucune consommation connue.')
+    expect(await screen.findByTestId('acal709-couverture')).toHaveTextContent('non servis par cette simulation') // la phrase de la tuile Guidé
   })
 })
 

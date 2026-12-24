@@ -4,7 +4,8 @@ de ``GET interventions/{id}/lien-rapport/`` (module ``whatsapp_client.py``).
 
 Client opposé (``ne_plus_contacter``) ⇒ 409 et aucun lien ; chantier d'une
 autre société ⇒ 404 ; technicien sans droit de gestion ⇒ 403 ; message vide ⇒
-lien sans texte ; numéro exploitable ⇒ ``wa.me/<e164>``.
+lien sans texte ; numéro exploitable ⇒ ``wa.me/<e164>`` ; aucun numéro ⇒ aucun
+lien, motif en clair (409).
 
 Nouveau fichier car : module neuf ``whatsapp_client.py`` sans test serveur.
 
@@ -26,7 +27,7 @@ from apps.crm.models import Client, Lead
 from apps.crm.selectors import MOTIF_CONTACT_REFUSE
 from apps.installations.models import Installation, Intervention
 from apps.installations.services import create_installation_from_devis
-from apps.installations.whatsapp_client import LONGUEUR_MAX_MESSAGE
+from apps.installations.whatsapp_client import LONGUEUR_MAX_MESSAGE, MOTIF_SANS_NUMERO
 from apps.roles.models import Role
 from apps.ventes.models import Devis
 
@@ -87,17 +88,50 @@ class LienWhatsappTests(TestCase):
         Lead.objects.filter(pk=self.lead.pk).update(ne_plus_contacter=True)
 
     # ── chantiers/{id}/lien-whatsapp/ ───────────────────────────────────────
-    def test_sans_numero_lien_sans_destinataire_avec_le_message(self):
-        r = self._lien(self.directeur, self.inst, 'Bonjour, la pose est lundi')
+    def _telephone_de_la_fiche(self, inst):
+        """Le numéro que la fiche du chantier affiche au bureau."""
+        r = _auth(self.directeur).get(f'{BASE}{inst.pk}/')
         self.assertEqual(r.status_code, 200, r.content)
-        self.assertEqual(r.json(), {
-            'wa_url': f"https://wa.me/?text={quote('Bonjour, la pose est lundi')}"})
+        return (r.json()['client_site'] or {}).get('telephone')
+
+    def test_numero_du_client_le_meme_que_la_fiche(self):
+        """« Demander l'acompte » (Omar Tazi) ouvrait WhatsApp sans
+        destinataire alors que la fiche affichait le numéro du client. Échoue
+        sans la correction : seul ``contact_site_telephone`` était lu, le lien
+        servi était ``https://wa.me/?text=…``."""
+        Client.objects.filter(pk=self.inst.client_id).update(telephone='0661234567')
+        r = self._lien(self.directeur, self.inst, 'Bonjour')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json(), {'wa_url': 'https://wa.me/212661234567?text=Bonjour'})
+        self.assertEqual(self._telephone_de_la_fiche(self.inst), '0661234567')
+
+    def test_numero_sur_le_lead_seulement_whatsapp_puis_telephone(self):
+        """Ni contact de site ni téléphone du client : le numéro du lead sert,
+        au lien comme à la fiche. Échoue sans la correction : lien sans
+        destinataire, fiche sans numéro."""
+        for attendu, champs in (('0662000001', {}), ('0663000002', {'whatsapp': '0663000002'})):
+            Lead.objects.filter(pk=self.lead.pk).update(telephone='0662000001', **champs)
+            r = self._lien(self.directeur, self.inst, 'Bonjour')
+            self.assertEqual(r.status_code, 200, r.content)
+            self.assertEqual(r.json()['wa_url'],
+                             f'https://wa.me/212{attendu[1:]}?text=Bonjour')
+            self.assertEqual(self._telephone_de_la_fiche(self.inst), attendu)
+
+    def test_aucun_numero_aucun_lien_et_le_motif(self):
+        """Échoue sans la correction : 200 avec ``https://wa.me/?text=…``."""
+        r = self._lien(self.directeur, self.inst, 'Bonjour, la pose est lundi')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertNotIn('wa_url', r.json())
+        self.assertNotIn('wa.me', r.content.decode())
+        self.assertIn(MOTIF_SANS_NUMERO, str(r.json()))
+        self.assertIsNone(self._telephone_de_la_fiche(self.inst))
 
     def test_message_vide_ou_absent_rend_un_lien_sans_texte(self):
+        inst, _ = self._chantier(self.company, self.directeur, telephone='0612345678')
         for message in ('', None):
-            r = self._lien(self.directeur, self.inst, message)
+            r = self._lien(self.directeur, inst, message)
             self.assertEqual(r.status_code, 200, (message, r.content))
-            self.assertEqual(r.json(), {'wa_url': 'https://wa.me/?text='}, message)
+            self.assertEqual(r.json(), {'wa_url': 'https://wa.me/212612345678?text='}, message)
 
     def test_numero_du_contact_site_mene_au_destinataire_e164(self):
         inst, _ = self._chantier(self.company, self.directeur, telephone='0612345678')
@@ -106,12 +140,15 @@ class LienWhatsappTests(TestCase):
         self.assertEqual(r.json(), {'wa_url': 'https://wa.me/212612345678?text=Salut'})
 
     def test_message_trop_long_tronque(self):
-        r = self._lien(self.directeur, self.inst, 'a' * (LONGUEUR_MAX_MESSAGE + 50))
+        inst, _ = self._chantier(self.company, self.directeur, telephone='0612345678')
+        r = self._lien(self.directeur, inst, 'a' * (LONGUEUR_MAX_MESSAGE + 50))
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(r.json()['wa_url'],
-                         'https://wa.me/?text=' + 'a' * LONGUEUR_MAX_MESSAGE)
+                         'https://wa.me/212612345678?text=' + 'a' * LONGUEUR_MAX_MESSAGE)
 
     def test_client_oppose_409_et_aucun_lien(self):
+        """Même avec un numéro sur la fiche : le motif du refus, aucun lien."""
+        Client.objects.filter(pk=self.inst.client_id).update(telephone='0661234567')
         self._opposer()
         r = self._lien(self.directeur, self.inst, 'Bonjour')
         self.assertEqual(r.status_code, 409, r.content)
@@ -153,6 +190,17 @@ class LienWhatsappTests(TestCase):
         self.assertTrue(corps['url'].endswith(corps['path']), corps)
         attendu = 'Bonjour, voici le compte rendu de notre intervention : ' + corps['url']
         self.assertEqual(corps['wa_url'], f'https://wa.me/212612345678?text={quote(attendu)}')
+
+    def test_lien_rapport_sans_numero_garde_la_page_sans_lien_whatsapp(self):
+        """Sans numéro, l'adresse du compte rendu reste à copier : ``wa_url``
+        nul et motif. Échoue sans la correction : lien sans destinataire."""
+        iv = self._intervention()
+        r = _auth(self.directeur).get(f'{INTERVENTIONS}{iv.pk}/lien-rapport/')
+        self.assertEqual(r.status_code, 200, r.content)
+        corps = r.json()
+        self.assertTrue(corps['url'].endswith(corps['path']), corps)
+        self.assertIsNone(corps['wa_url'])
+        self.assertEqual(corps['motif'], MOTIF_SANS_NUMERO)
 
     # ── ACHT1906 / D-CHL5-15 — le technicien note, le lien reste au bureau ──
     def test_technicien_de_l_intervention_ecrit_une_note(self):

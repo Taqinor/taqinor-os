@@ -250,3 +250,7 @@ Détail et options : `docs/audits/decisions.yml`. Ce sont des réponses du fonda
 - Publics des documents du calepinage (D-ACAL-372) : distributeur = schéma unifilaire, note de calcul, plan de masse ; client = rapport d'étude, manuel, pertes par poste ; interne = plan de recollement, DXF, tableurs, rapport d'ombrage. Chaque document porte son public à l'écran.
 - Notes internes (D-ACAL-373) : elles ne sortent que sur les documents internes.
 - Les décisions D-ACAL-348 à 355 et 357 restent « prises par l'orchestrateur, à confirmer ».
+
+## 24/12/2026 : prise par l'orchestrateur, à confirmer
+
+- CO₂ évité sur le rapport d'étude (D-ACAL-374) : sans date ou sans source du facteur d'émission, la ligne n'est pas imprimée et l'écran Documents nomme le réglage à renseigner. Facteur daté et sourcé : imprimé avec sa source.

@@ -33,6 +33,7 @@ from apps.ventes.models import Devis
 
 from apps.roles.models import Role
 
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from .test_acal_generer_devis_portes import TOIT
 from .test_api_liste import BaseApiCalepinage, User, url_detail
 

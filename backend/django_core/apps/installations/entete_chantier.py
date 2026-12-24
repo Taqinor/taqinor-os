@@ -18,8 +18,9 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
   = champ jalon du modèle (``date_signature``, ``date_materiel_commande``,
   ``date_pose_reelle``, ``date_reception``, ``date_cloture``), à défaut pour
   « Signé » l'acceptation du devis lié, à défaut la date du changement de
-  statut au journal (``InstallationActivity``), à défaut pour « Signé » la date
-  de création du chantier (ACHT1510 : un chantier naît à cette étape) ; date
+  statut au journal (``InstallationActivity``) ; « En cours » : le premier jour
+  de pose (M3), à défaut le journal ; sans source, ``None`` (ACHT1520 : la
+  création du chantier ne date jamais « Signé ») ; date
   PRÉVUE des étapes à venir = la date de pose du chantier (``date_de_pose``,
   règle unique) / ``date_pose_fin_prevue``.
 - ``equipe_pose`` : la date de ``date_de_pose`` (pose commencée : son premier
@@ -242,15 +243,19 @@ _MENTION_A_VENIR = {
 
 
 def _date_atteinte(inst, statut, journal):
+    """La date ENREGISTRÉE du passage, ``None`` sans source. ACHT1520 : la
+    création du chantier n'est pas une date de signature, jamais un repli."""
     champ = _DATE_PASSAGE.get(statut)
     date = getattr(inst, champ) if champ else None
     if date is None and statut == Installation.Statut.SIGNE:
         # Chantier créé avant ou sans la date : l'acceptation du devis signé.
         date = getattr(inst.devis, 'date_acceptation', None)
-    date = date or journal.get(statut)
-    if date is None and statut == Installation.Statut.SIGNE and inst.date_creation:
-        return timezone.localtime(inst.date_creation).date()
-    return date
+    if statut == Installation.Statut.EN_COURS:
+        # M3 — le premier jour de pose connu, comme ``equipe_pose`` et la page
+        # du client ; le clic noté au journal seulement à défaut.
+        from .carte_chantier import premier_jour_de_pose
+        date = premier_jour_de_pose(inst)
+    return date or journal.get(statut)
 
 
 def _date_prevue(inst, statut, pose):
@@ -343,9 +348,9 @@ def equipe_pose(inst):
     commencée (« En cours ») : ``date_debut`` = son premier jour, jamais la
     prochaine journée ; ``jour`` = ``{n, total}`` de la carte, ``None`` sans
     pose aujourd'hui."""
-    from .carte_chantier import pose_commencee
+    from .carte_chantier import date_de_pose_dite, pose_commencee
     en_cours = pose_commencee(inst)
-    debut = en_cours.get('debut_pose') or date_de_pose(inst)
+    debut = date_de_pose_dite({**en_cours, 'date': date_de_pose(inst)})
     nom = equipe_du_chantier(inst)
     if debut is None and nom is None:
         return None
@@ -366,7 +371,9 @@ def client_site(inst, user):
     acces = ' · '.join(filter(None, [_texte(inst.acces_instructions),
                                      _texte(inst.horaires_acces)])) or None
     pii = bool(user is not None and getattr(user, 'can_view_client_pii', False))
-    tel = _texte(inst.contact_site_telephone) or _texte(getattr(inst.client, 'telephone', None))
+    from .journee_terrain import telephone_servi_au_terrain  # ACHT1516
+    from .whatsapp_client import numero_du_chantier
+    tel = telephone_servi_au_terrain(inst, user, numero_du_chantier(inst))
     suivi = _suivi(inst)
     civilite = suivi['civilite']
     conseiller = _conseiller(suivi['commercial'])

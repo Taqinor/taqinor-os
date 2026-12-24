@@ -12,9 +12,13 @@
 import { useParams } from 'react-router-dom'
 import installationsApi from '../../api/installationsApi'
 // VX75 — toute date passe par lib/format.js (jamais un toLocaleDateString nu).
-import { formatDate } from '../../lib/format'
+import { formatDate, normalizePhoneE164 } from '../../lib/format'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
+import PiedContact from '../../features/installations/client/PiedContact'
 import { usePagePublique } from './usePagePublique'
+import { avecHorsLigne, estHorsLigne, PHRASE_HORS_LIGNE, TITRE_HORS_LIGNE } from '../../features/installations/client/horsLigne'
+
+const lireRapport = avecHorsLigne((token) => installationsApi.getInterventionRapportPublic(token))
 
 const fmtDate = (iso) => {
   if (!iso) return null
@@ -31,14 +35,16 @@ const PHASES = [
 /* Relecture 3, PC3-04 — la page s'affichait nue (classes `ui-root page`, sans style
    hors de la coque) : elle prend la mise en forme de la page de suivi du client
    (`70-suivi-client.css`, chargée par toute l'application). */
-function Coquille({ children }) {
+function Coquille({ societe = null, children }) {
+  // PC3-04 — marque et contact : `societe` { nom, telephone } du compte rendu, si elle est servie.
   return (
     <div className="chantiers-v2 ch-suivi">
       <header className="ch-suivi__entete">
-        <span />
+        {societe?.nom ? <span className="ch-suivi__marque">{societe.nom}</span> : <span />}
         <span className="ch-suivi__lead">Compte rendu d’intervention</span>
       </header>
       {children}
+      <PiedContact nom={societe?.nom || null} e164={normalizePhoneE164(societe?.telephone)} />
     </div>
   )
 }
@@ -54,12 +60,16 @@ function Bloc({ titre, testid, children }) {
 
 export default function InterventionRapportPublicPage() {
   const { token } = useParams()
-  const { etat, data, panne } = usePagePublique(installationsApi.getInterventionRapportPublic, token)
+  const { etat, data, panne, erreur } = usePagePublique(lireRapport, token)
   // D-CHL5-16 — onglet neutre, sans marque ni « ERP ».
   useDocumentTitle('Compte rendu d’intervention')
 
   if (etat === 'loading') {
     return <Coquille><section className="ch-suivi__carte" aria-label="Chargement"><p role="status">Chargement…</p></section></Coquille>
+  }
+
+  if (etat === 'invalide' && estHorsLigne(erreur)) {
+    return <Coquille><Bloc titre={TITRE_HORS_LIGNE}><p role="alert">{PHRASE_HORS_LIGNE}</p></Bloc></Coquille>
   }
 
   if (etat === 'invalide') {
@@ -86,7 +96,7 @@ export default function InterventionRapportPublicPage() {
   const lieu = [data?.chantier_reference, data?.site_ville].filter(Boolean).join(' · ')
 
   return (
-    <Coquille>
+    <Coquille societe={data?.societe}>
       <section className="ch-suivi__une" aria-label="Votre intervention">
         <div className="ch-suivi__une-corps">
           {lieu && <span className="ch-suivi__bonjour">{lieu}</span>}
@@ -97,7 +107,7 @@ export default function InterventionRapportPublicPage() {
           {data?.pdf_url && (
             <div className="ch-suivi__reponse">
               <a className="ch-suivi__confirmer" href={data.pdf_url} target="_blank" rel="noreferrer">
-                Télécharger le compte-rendu (PDF)
+                Télécharger le compte rendu (PDF)
               </a>
             </div>
           )}
