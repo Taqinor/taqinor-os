@@ -920,14 +920,31 @@ def _origine_de_l_onduleur(calepinage, resolu, provenance):
     return 'devis' if fine == 'devis' else 'moteur'
 
 
+def _panneaux_raccordes(resultat, hors_chaine, poses):
+    """P05-1 — des panneaux posés dans aucune chaîne BLOQUENT ; sans aucune chaîne par nature (micro-onduleurs,
+    conception non calculée) : information seulement."""
+    from .agregation_electrique import phrase_aucune_chaine
+
+    cible = {'etape': 'electrique', 'onglet': 'affectation', 'champ': ''}
+    libelle = 'Panneaux raccordés'
+    if hors_chaine:
+        return _elec('panneaux_raccordes', libelle, 'bloquant', phrase_aucune_chaine(hors_chaine, poses),
+                     geste='Raccorder les panneaux', cible=cible)
+    table = (resultat.get('electrique') or {}).get('affectation') or ()
+    if any(ligne.get('chaine') is not None for ligne in table):
+        return _elec('panneaux_raccordes', libelle, 'ok', 'Tous les panneaux sont dans une chaîne', cible=cible)
+    return _elec('panneaux_raccordes', libelle, 'info', 'Aucune chaîne à raccorder', cible=cible)
+
+
 def controles_electriques(calepinage):
-    """ACAL858 — les neuf contrôles électriques (T4-U4-012 : la chaleur), LUS. Ne lève pas.
+    """ACAL858 — les dix contrôles électriques (T4-U4-012 : la chaleur), LUS. Ne lève pas.
 
     Le verdict est celui de ``verdict_publiable`` (``_rapport_publication``
     en est le seul calcul : son matériel est gardé pour ACAL906)."""
     if _pompage(calepinage):
         return []  # lot 11 — ni onduleur, ni chaînes MPPT : le variateur n'est pas un onduleur
     from .electrique import CODE_FICHE_INCOMPLETE, CODE_POLYSTRING, entree_stockee
+    from .agregation_electrique import panneaux_non_raccordes
     from .devis_retenu import conception_du_devis_lie  # ACAL1954
     from .equipements import conception_en_recalcul  # lot 69 : la seule source
     from .onduleurs_minimum import nombre_saisi
@@ -989,6 +1006,9 @@ def controles_electriques(calepinage):
         CODE_POLYSTRING, 'CH_PANS_PARTAGENT_UNE_ENTREE')]
     terre = [m for m in motifs if str(m['code']).startswith('TERRE_')]
     pourquoi = pourquoi_sans_chaine_du_calepinage(calepinage)  # ACAL2013 ; lot 73 (E) : celle de la carte DXF
+    # P05-1 — des panneaux hors chaîne : le point bloque, et LE rapport de puissance devient celui de
+    # l'évaluation servie (panneaux raccordés), celui de l'étape Électrique.
+    hors_chaine, poses = panneaux_non_raccordes(resultat)
     detail = [
         materiel,
         _tension_froid(verdicts, pourquoi), _tension_chaud(verdicts, pourquoi),
@@ -998,7 +1018,7 @@ def controles_electriques(calepinage):
         _ratio_hors_usage(
             _ratio_dc_ac(resultat.get('ratio_dc_ac'), pourquoi=pourquoi_ratio, devis_recu=devis_recu,
                          verdict=next((v for v in verdicts if v.get('code') == 'ratio_dc_ac'), None))
-            if getattr(calepinage, 'appel_offre_id', None) else
+            if hors_chaine or getattr(calepinage, 'appel_offre_id', None) else
             _ratio_de_la_conception(_verdicts_de_la_conception(calepinage), devis_recu=devis_recu),
             resultat.get('ratio_dc_ac'), devis_recu=devis_recu),
         _chutes(troncons_du_calepinage(calepinage, longueurs_saisies=True), conception, resolu),
@@ -1006,7 +1026,8 @@ def controles_electriques(calepinage):
                        geste='Compléter la check-list de terre'),
     ]
     # N4 — la synthèse du dossier vient en tête mais se calcule APRÈS ses lignes de détail (elle ne les double pas).
-    return [_verdict_electrique(publication, detail), *detail]
+    raccordes = _panneaux_raccordes(resultat, hors_chaine, poses)
+    return [_verdict_electrique(publication, detail), raccordes, *detail]
 
 
 # ── ACAL859 — RÉSULTAT et DOSSIER : écart PVGIS, ombrage, pièces, hypothèses.

@@ -573,7 +573,7 @@ describe('PretAEnvoyer — lent n’est pas échoué (H3)', () => {
     kwc_coherent: 'panneaux', taille_sans_facture: 'toit', ombrage_chiffre: 'resultats', un_seul_chiffre: 'resultats',
     kwh_declare: 'resultats', hypotheses_conso: 'resultats',
     verdict_electrique: 'electrique', materiel_designe: 'electrique', tension_froid: 'electrique', tension_chaud: 'electrique',
-    courant_entree: 'electrique', orientation_mppt: 'electrique', ratio_dc_ac: 'electrique', chutes_tension: 'electrique',
+    courant_entree: 'electrique', panneaux_raccordes: 'electrique', orientation_mppt: 'electrique', ratio_dc_ac: 'electrique', chutes_tension: 'electrique',
     terre_protections: 'electrique', compatibilite_equipements: 'electrique',
     ecart_pvgis: 'resultats', simulation_fraiche: 'resultats', dossier_pieces: 'documents',
   }

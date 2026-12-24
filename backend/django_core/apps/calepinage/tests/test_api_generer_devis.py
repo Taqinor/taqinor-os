@@ -88,6 +88,19 @@ class GenererDevisTest(BaseApiCalepinage):
         self.assertEqual(self.calepinage.devis_id, devis.pk)
         self.assertFalse(reponse.data['deduplique'])
 
+    def test_panneaux_non_raccordes_refusent_la_generation(self):
+        """P05-1 — un devis ne se chiffre pas sur 15 panneaux quand 8 produisent : refus nommé, rien écrit."""
+        lignes = [{'chaine': 1}] * 8 + [{'chaine': None}] * 7
+        with mock.patch('apps.calepinage.selectors.resultat_servi',
+                        return_value={'electrique': {'affectation': lignes}}), \
+                mock.patch('apps.ventes.services.build_devis_from_layout') as construire:
+            reponse = self.api.post(url_generer(self.calepinage.pk), {}, format='json')
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertIn('7 panneaux sur 15 ne sont raccordés à aucune chaîne', str(reponse.data.get('affectation')))
+        self.assertFalse(construire.called)
+        self.calepinage.refresh_from_db()
+        self.assertIsNone(self.calepinage.devis_id)
+
     def test_second_appel_rend_le_meme_devis(self):
         devis = self._devis_neuf()
         devis.layout_hash = self.calepinage.layout_hash

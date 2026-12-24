@@ -58,6 +58,7 @@ __all__ = [
     'ETAPE_MISMATCH', 'ETAPE_ECRETAGE', 'affectation_du_calepinage',
     'simulation_partielle', 'motif_absents',
     'agregation_production', 'phrase_non_raccordes', 'plans_raccordes',
+    'panneaux_non_raccordes', 'phrase_aucune_chaine',
 ]
 
 #: L'étape de la chaîne de pertes qui porte la dispersion PAR CHAÎNE
@@ -148,6 +149,28 @@ def phrase_non_raccordes(nombre):
     return ("%d panneaux ne sont raccordés à aucun onduleur : ils ne sont pas "
             "comptés dans la production (leur énergie possible est donnée à "
             "part, « hors chaîne »)." % nombre)
+
+
+def panneaux_non_raccordes(resultat):
+    """P05-1 — ``(hors_chaine, poses)`` lus sur la table d'affectation SERVIE (``resultat.electrique``).
+
+    ``(0, poses)`` quand aucune chaîne n'existe par nature (micro-onduleurs, conception non calculée) : seul un
+    câblage manuel qui ne raccorde RIEN (le verdict du ratio le dit) compte alors tous les panneaux."""
+    from .chaines import MOTIF_RATIO_SANS_RACCORDEMENT
+
+    electrique = (resultat or {}).get('electrique') or {}
+    table = electrique.get('affectation') or ()
+    nombre = sum(1 for ligne in table if ligne.get('chaine') is None)
+    if nombre == len(table) and not any(v.get('detail') == MOTIF_RATIO_SANS_RACCORDEMENT
+                                        for v in electrique.get('verdicts') or ()):
+        return 0, len(table)
+    return nombre, len(table)
+
+
+def phrase_aucune_chaine(nombre, total):
+    """P05-1 — LA phrase du point bloquant et du refus du devis."""
+    accord = 'panneau sur %d n’est raccordé' if nombre == 1 else 'panneaux sur %d ne sont raccordés'
+    return '%d %s à aucune chaîne' % (nombre, accord % total)
 
 
 def non_raccordes_servis(production):

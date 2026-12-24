@@ -585,6 +585,7 @@ def generer_devis(calepinage, *, user=None, taux_tva=None,
     # (tension, courant des chaînes) : c'est le même fait ; tout autre bloquant reste refusé et nommé.
     garde = _garde_electrique(calepinage, derogation_electrique, user,
                               geste='généré', couple_passe_outre=couple)
+    _refuser_panneaux_non_raccordes(calepinage)  # P05-1
     choix = _choix_de_generation(confirmer_taille, rattacher_devis,
                                  creer_autre_devis)
     _attendre_la_pose_simulee(calepinage, user)  # ACAL1239
@@ -1497,6 +1498,18 @@ def _garde_electrique(calepinage, derogation, user, *, geste, couple_passe_outre
             refus.champ or CHAMP_DEROGATION_PUBLICATION)) from None
 
 
+def _refuser_panneaux_non_raccordes(calepinage):
+    """P05-1 — un devis ne se chiffre pas sur des panneaux posés que rien ne raccorde : refus nommé, rien d'écrit.
+    Aucune dérogation électrique ne le lève (la production ne les compte pas)."""
+    from .. import selectors
+    from .agregation_electrique import panneaux_non_raccordes, phrase_aucune_chaine
+
+    nombre, poses = panneaux_non_raccordes(selectors.resultat_servi(calepinage))
+    if nombre:
+        raise DevisRefuse('%s : étape Électrique, Raccorder les panneaux.' % phrase_aucune_chaine(nombre, poses),
+                          champ='affectation', statut=422)
+
+
 def _consigner_et_servir(calepinage, garde, *, user=None):
     """ACAL170 — consigne la dérogation (fil + chatter) et rend la clé
     ``electrique`` de la réponse ``{verdict, manquantes, derogation}``."""
@@ -1803,6 +1816,7 @@ def resynchroniser_devis(calepinage, *, user=None,
     # écriture (un devis ENVOYÉ suit le même refus).
     garde = _garde_electrique(calepinage, derogation_electrique, user,
                               geste='resynchronisé')
+    _refuser_panneaux_non_raccordes(calepinage)  # P05-1
     devis, layout = _devis_a_resynchroniser(calepinage, variante, layout, surfaces_chiffrees)
     if version_si_envoye:  # critique lot 69, point 6 : la route Ventes garde son comportement d'avant le lot
         _refuser_envoye_signe(devis)

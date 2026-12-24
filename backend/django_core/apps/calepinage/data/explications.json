@@ -450,6 +450,15 @@
       "ecrans": []
     },
     {
+      "cle": "controle.panneaux_raccordes",
+      "famille": "controle",
+      "phrase": "Vérifie que chaque panneau posé est dans une chaîne reliée à un onduleur : un panneau hors chaîne ne produit rien.",
+      "valeurs": {},
+      "geste": "Si ce n'est pas bon : à l'étape Électrique, raccordez les panneaux.",
+      "lexique": null,
+      "ecrans": []
+    },
+    {
       "cle": "controle.pans_superposes",
       "famille": "controle",
       "phrase": "Vérifie que deux pans, ou un pan et un champ au sol, ne sont pas dessinés au même endroit : leurs panneaux seraient comptés deux fois.",
