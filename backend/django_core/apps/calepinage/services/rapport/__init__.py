@@ -658,6 +658,8 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
         motif_schema: ACAL227 — pourquoi le schéma unifilaire n'est pas joint
             (dit dans la section « électrique ») ; ``''`` quand il l'est.
     """
+    from apps.parametres.selectors import facteur_co2_reseau
+
     from ... import selectors
     from ..documents.gabarit_document import (
         etat_de_conception, identite_du_calepinage, styles_de_societe,
@@ -748,6 +750,8 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
         'photos': list(photos or ()),
         'company_id': getattr(calepinage, 'company_id', None),
         'pompage': pompage,
+        # ACAL765 — le facteur CO₂ réglé par la société, ou ``None``.
+        'facteur_co2': facteur_co2_reseau(getattr(calepinage, 'company', None)),
         'sans_simulation': bool(pompage and sans_sim),
         'controles_bloquants': list(controles_bloquants or ()),
     }
@@ -771,6 +775,7 @@ def contexte_de_section(rapport, section):
         'photos': rapport.get('photos') or [],
         'company_id': rapport.get('company_id'),
         'pompage': bool(rapport.get('pompage')),
+        'facteur_co2': rapport.get('facteur_co2'),
         'sans_simulation': bool(rapport.get('sans_simulation')),
         'controles_bloquants': rapport.get('controles_bloquants') or [],
         'libelle': functools.partial(libelle, langue=rapport['langue']),

@@ -26,6 +26,7 @@ from apps.crm.models import Lead
 from core.calepinage.geo import aire_contour_m2, projeteur_local
 
 from .test_api_liste import BaseApiCalepinage, url_detail
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 SCHEMA = json.loads(
     (pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'

@@ -1964,7 +1964,7 @@ describe('ACAL1328 — calque rp9-cotes', () => {
     expect(t.visibilite.get(CALQUE_COTES)).toBe('none');
     t.pencher(0);
     expect(t.visibilite.get(CALQUE_COTES)).toBe('visible');
-    expect(CALQUES_EDITION).toContain(CALQUE_COTES);
+    expect(CALQUES_EDITION).toContain(CALQUE_COTES); expect(CALQUES_EDITION).toContain('rp9-obs-degagement'); // OBS-DEGAGEMENT
     poserPresentation(t.carte, true);
     expect(t.visibilite.get(CALQUE_COTES)).toBe('none');
     poserPresentation(t.carte, false);

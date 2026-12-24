@@ -23,6 +23,7 @@ from apps.calepinage.services.electrique import (
 )
 from apps.calepinage.services.simulation import simuler_calepinage
 
+from ._m0_en_attente import pvgis_injoignable, sans_pvgis  # noqa: F401 — réexportés aux essais
 from .test_cal171_planche import LAYOUT as _LAYOUT_PLANCHE
 from .test_calx5_simulation import (
     LAYOUT as LAYOUT_SIMULABLE, MATERIEL, REGLAGES, _ClientRejoue,
@@ -148,7 +149,7 @@ def calepinage_simule_reel(layout=None):
     # le catalogue de la société est simulé (les ids 1 et 2 y existent).
     catalogue = mock.patch('apps.stock.selectors.get_produit_scoped',
                            side_effect=lambda company, pk: object())
-    with patch_materiel(), catalogue:
+    with patch_materiel(), catalogue, pvgis_injoignable():
         enregistrer_entree(pivot, {'module_produit': 1, 'onduleur_produit': 2})
         # ACAL48 — les réglages sont ceux que la LECTURE verra
         # (``patch_materiel`` : réels + section simulation du cas).

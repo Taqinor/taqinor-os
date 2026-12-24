@@ -41,6 +41,7 @@ from .test_acal_layout_section import HORIZON
 from .test_acal_verrou_couverture import MOTIF, PNG, _poste
 from .test_api_liste import BaseApiCalepinage, url_detail
 from .test_releve_terrain import CHAINE_FRDISI, HIER
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 ECRITURES = ('post', 'put', 'patch', 'delete')
 VARIANTE = r'variantes/(?P<variante_id>[^/.]+)'
@@ -74,6 +75,8 @@ ROUTES_SOUS_VERROU = {
     ('PATCH', VARIANTE): '_sonde_modifier_variante',
     ('DELETE', VARIANTE): '_sonde_supprimer_variante',
     ('POST', VARIANTE + '/retenir'): '_sonde_retenir',
+    # R104-10 — l'inverse de « Retenir », même verrou.
+    ('POST', VARIANTE + '/ne-plus-retenir'): '_sonde_ne_plus_retenir',
     ('POST', 'enregistrer-pertes'): '_sonde_pertes',
     ('POST', 'entree-electrique'): '_sonde_entree_electrique',
     ('POST', 'arbitrer-devis'): '_sonde_arbitrer_devis',  # ACAL2178
@@ -296,6 +299,9 @@ class GardeRoutesVerrouTest(BaseApiCalepinage):
 
     def _sonde_retenir(self):
         return self._post(f'variantes/{self.b.pk}/retenir/', {})
+
+    def _sonde_ne_plus_retenir(self):
+        return self._post(f'variantes/{self.b.pk}/ne-plus-retenir/', {})
 
     def _sonde_pertes(self):
         return self._post('enregistrer-pertes/',

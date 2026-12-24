@@ -21,6 +21,7 @@ from apps.calepinage.models import Calepinage, CalepinageVersion
 from core.calepinage.geo import deprojeteur_local, projeteur_local
 
 from .test_api_liste import BaseApiCalepinage, url_detail
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 PIN = {'lat': 33.5731, 'lng': -7.5898}
 ORIGINE = (PIN['lng'], PIN['lat'])

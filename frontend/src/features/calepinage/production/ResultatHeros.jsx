@@ -13,7 +13,7 @@ import {
    celle de `production.total` servie ; `null` s'écrit « non calculée », jamais 0.
    Sans simulation (jamais lancée ou périmée), AUCUNE tuile : un seul état. */
 
-export default function ResultatHeros({ total, simule, motif, avertissements, plages = null, autoconsommation = null, perime = false }) {
+export default function ResultatHeros({ total, simule, motif, avertissements, plages = null, autoconsommation = null, perime = false, resultat = null }) {
   const [expert] = useModeExpert()
   // Lot 50 (rejeu 17) — un calcul EXISTE mais il est périmé : la bannière « simulation périmée » (PanneauProduction) le dit seule ;
   // « Production non calculée » serait faux et redirait la phrase.
@@ -66,7 +66,7 @@ export default function ResultatHeros({ total, simule, motif, avertissements, pl
           </>
         ) : undefined} />
       </div>
-      {expert && <TuileCouverture autoconsommation={autoconsommation} />}
+      {expert && <TuileCouverture autoconsommation={autoconsommation} resultat={resultat} />}
       <details data-testid="acal443-details">
         <summary className="cursor-pointer text-sm text-muted-foreground">
           Détails statistiques

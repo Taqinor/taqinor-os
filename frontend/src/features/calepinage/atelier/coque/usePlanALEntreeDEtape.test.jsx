@@ -1,7 +1,7 @@
 /* ACAL1422 — le cadrage à l'entrée d'étape se rejoue quand le tiroir (tablette, téléphone) se déplie ou se replie :
    la zone libre change (hauteurCouverteParTiroir lit le haut du tiroir), et la bulle de cause du glisse (ACAL551)
    lit les marges du DERNIER cadrage. Sans cela, l'une et l'autre gardaient l'ancienne zone. */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { act, renderHook, render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
@@ -261,6 +261,9 @@ describe('CoqueAtelier — la poignée du bord gauche replie le panneau flottant
    (300 à 448 px, cartes qui défilent seules) ; le détail des pertes, monté après elle, est replié. */
 describe('ACAL2077 — Guidé, étape Résultats : graphique et axe des mois dans la colonne bornée, détail replié', () => {
   const styles = []
+  // Amorçage du gros chunk paresseux de l'écran d'étape (même motif que ToitureDesign.cibleServie.test.jsx) : sa première
+  // transformation ne compte plus dans l'attente de `cal-resultats-tuiles` ni dans le délai du test.
+  beforeAll(() => import('../panneauxAtelier'), 240_000)
   beforeEach(() => {
     vi.useRealTimers()
     calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
