@@ -2459,7 +2459,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
     @action(detail=False, methods=['get'], url_path='ma-tournee',
             permission_classes=[IsAnyRole])
     def ma_tournee(self, request):
-        """FG73 — interventions de la journée du technicien authentifié,
+        """FG73 — interventions de la journée du technicien authentifié (les
+        siennes et celles de son équipe : ``interventions_de_la_personne``),
         ordonnées géographiquement (plus proche voisin depuis le dépôt /
         position actuelle). Chaque arrêt inclut un lien « Itinéraire » Google Maps.
         Param optionnel : date (YYYY-MM-DD, défaut=aujourd'hui)."""
@@ -2467,8 +2468,10 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         company = request.user.company
         jour = str(date_ou_400(request.query_params.get('date'), 'date')
                    or localdate())
-        qs = (Intervention.objects.actives()  # ACHT51 — hors annulées
-              .filter(company=company, technicien=request.user, date_prevue=jour)
+        from ..selectors_portee import interventions_de_la_personne
+        qs = (interventions_de_la_personne(  # ACHT51 — hors annulées
+            Intervention.objects.actives().filter(company=company, date_prevue=jour),
+            request.user)
               .select_related('installation', 'installation__client', 'installation__lead',
                               'technicien', 'camionnette')
               # AUD324 — mêmes préchargements que le kanban/le calendrier.

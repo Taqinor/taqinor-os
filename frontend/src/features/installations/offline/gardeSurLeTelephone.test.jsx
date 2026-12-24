@@ -1,13 +1,14 @@
-// Nouveau fichier car : le socle du tour 3 (envoi en cours, choix gardé, vignettes) sert plusieurs écrans.
+// Ce que le téléphone garde et renvoie (file, photos, vignettes, copies de lecture), pour tous les écrans de chantier.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 
-const api = vi.hoisted(() => ({ choisirPhotosClient: vi.fn(), ajouterPhoto: vi.fn(), noterMuet: vi.fn() }))
+const api = vi.hoisted(() => ({ choisirPhotosClient: vi.fn(), ajouterPhoto: vi.fn(), noterMuet: vi.fn(), ajouterPhotoMuet: vi.fn(), getSerials: vi.fn(), getSerialsAttendus: vi.fn() }))
 vi.mock('../../../api/installationsApi', () => ({ default: api }))
 
 import { ATTENTES_REESSAI, planifierReessai, binaryOutbox, choixPhotosEnFile, FIELD_OPS, fieldOutbox, filerChoixPhotos, filerMot, laisserMot, oublierChoixPhotos, queuePhoto, remettreRefus, withOfflineFallback } from './fieldOutbox'
 import { useFieldOutbox } from './useFieldOutbox'
 import { garderVignette, lireVignette, VIGNETTES_MAX } from '../terrain/vignettes'
+import { lireAvecCopie, lireSeries, lireSeriesAttendues } from '../terrain/copieTerrain'
 import { readCache } from '../../offlinesync/readCache'
 
 function Temoin() {
@@ -19,7 +20,7 @@ const reseau = vi.spyOn(window.navigator, 'onLine', 'get')
 beforeEach(() => { reseau.mockReturnValue(false); vi.clearAllMocks() })
 afterEach(() => Promise.all([binaryOutbox.clear(), fieldOutbox.clear(), readCache.vider()]))
 
-describe('socle du tour 3', () => {
+describe('file du téléphone — envois en cours, choix gardés, renvois', () => {
   it('un envoi en ligne sans réponse est compté, puis ne l’est plus', async () => {
     reseau.mockReturnValue(true) // hors ligne, l'appel n'est même pas tenté
     render(<Temoin />)
@@ -152,5 +153,62 @@ describe('socle du tour 3', () => {
     for (let i = 0; i <= VIGNETTES_MAX; i += 1) await garderVignette(`/photos/${i}/?v=1`, `data:${i}`)
     expect(await lireVignette('/photos/3/?v=2')).toBe('data:3')
     expect(await lireVignette('/photos/0/')).toBeNull()
+  })
+})
+
+const espions = []
+const espionner = (objet, nom) => { const e = vi.spyOn(objet, nom); espions.push(e); return e }
+afterEach(() => { espions.splice(0).forEach((e) => e.mockRestore()) })
+
+describe('photo prise sans réseau', () => {
+  it('la position de la prise est mise en file avec la photo', async () => {
+    const enqueue = espionner(binaryOutbox, 'enqueue').mockResolvedValue('op')
+    const geo = { lat: 33.68, lng: -7.38 }
+    await queuePhoto(new File(['x'], 'p.jpg'), { intervention: '4', slot: 'toiture_avant', geo })
+    expect(enqueue.mock.calls[0][1]).toEqual({ intervention: '4', slot: 'toiture_avant', geo })
+  })
+  it('au retour du réseau, la photo part avec cette position', async () => {
+    const envoi = api.ajouterPhotoMuet.mockResolvedValue({ data: {} })
+    const geo = { lat: 33.68, lng: -7.38 }
+    await queuePhoto(new File(['x'], 'p.jpg'), { intervention: '4', slot: 'toiture_avant', geo })
+    await binaryOutbox.flush()
+    expect(envoi).toHaveBeenCalledWith('4', expect.any(File), 'toiture_avant', undefined, geo)
+  })
+})
+
+const copie = (valeur) => {
+  espionner(readCache, 'get').mockResolvedValue(valeur)
+  return espionner(readCache, 'put').mockResolvedValue(undefined)
+}
+describe('copieTerrain — la dernière copie gardée, jamais un écran vidé', () => {
+  it('avec réseau : rend la réponse et la garde', async () => {
+    const put = copie(null)
+    expect(await lireAvecCopie('photos', '4', async () => ({ data: { a: 1 } }))).toEqual({ data: { a: 1 }, copieDu: null })
+    expect(put).toHaveBeenCalledWith('photos', '4', { a: 1 })
+  })
+  it('sans réseau : rend la copie et son heure', async () => {
+    copie({ data: { a: 1 }, cachedAt: 99 })
+    expect(await lireAvecCopie('photos', '4', () => Promise.reject(new Error('Network Error')))).toEqual({ data: { a: 1 }, copieDu: 99 })
+  })
+  it('sans réseau ni copie : rejette (l’écran le dit)', async () => {
+    copie(null)
+    await expect(lireAvecCopie('photos', '4', () => Promise.reject(new Error('Network Error')))).rejects.toThrow('Network Error')
+  })
+  it.each([401, 403, 404])('refus %i du serveur : jamais couvert par une copie', async (status) => {
+    copie({ data: { a: 1 }, cachedAt: 99 })
+    const refus = Object.assign(new Error('refus'), { response: { status } })
+    await expect(lireAvecCopie('photos', '4', () => Promise.reject(refus))).rejects.toBe(refus)
+  })
+  it('numéros relevés et attendus : une seule fiche gardée, aucune partie n’efface l’autre', async () => {
+    let fiche = null
+    espionner(readCache, 'get').mockImplementation(async () => (fiche ? { data: fiche, cachedAt: 99 } : null))
+    espionner(readCache, 'put').mockImplementation(async (_type, _id, data) => { fiche = data })
+    const lignes = api.getSerials.mockResolvedValue({ data: [{ id: 1 }] })
+    const attendus = api.getSerialsAttendus.mockResolvedValue({ data: { produits: [] } })
+    await Promise.all([lireSeries('4'), lireSeriesAttendues('4')])
+    await vi.waitFor(() => expect(fiche).toEqual({ lignes: [{ id: 1 }], attendus: { produits: [] } }))
+    lignes.mockRejectedValue(new Error('Network Error')); attendus.mockRejectedValue(new Error('Network Error'))
+    expect(await lireSeries('4')).toEqual({ data: [{ id: 1 }], copieDu: 99 })
+    expect(await lireSeriesAttendues('4')).toEqual({ data: { produits: [] }, copieDu: 99 })
   })
 })

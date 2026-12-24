@@ -52,7 +52,8 @@ describe('PlanificationPage — Planning de la semaine : droits', () => {
   const ECRITURES = /^(Équipe indisponible|Indisponibilité|Changer la date|Planifier|Replanifier|Régler le conflit|Valider|Retirer|Générer)/
 
   it('tour 7 (P45-02) · Admin Ventes : les interventions, que le serveur lui refuse, ne sont pas demandées', async () => {
-    const temoin = renderPage('technicien', ['installation_voir'])
+    // Témoin : un compte qui planifie, lui, les demande.
+    const temoin = renderPage('responsable', droits)
     await waitFor(() => expect(api.getInterventions).toHaveBeenCalled())
     temoin.unmount()
     api.getInterventions.mockClear()
@@ -60,6 +61,7 @@ describe('PlanificationPage — Planning de la semaine : droits', () => {
     await screen.findByText('Semaine du 21 décembre')
     expect(await screen.findByText(/^Lecture seule avec votre compte : un responsable des chantiers règle/)).toBeInTheDocument()
     expect(api.getInterventions).not.toHaveBeenCalled()
+    expect(document.body).not.toHaveTextContent('Accès réservé')
   })
 
   it('P43-03 · Admin Ventes : la semaine se lit, aucun geste d’écriture n’est offert', async () => {
