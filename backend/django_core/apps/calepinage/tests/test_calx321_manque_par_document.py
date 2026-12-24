@@ -43,6 +43,7 @@ import unittest
 from unittest import mock
 
 from apps.calepinage.services.documents import inventaire_des_documents
+from apps.calepinage.services.publics_pieces import publics_servis
 from apps.calepinage.views.sorties import inventaire_des_sorties
 
 from .acal_livrables_helpers import LAYOUT_SIMULABLE, patch_materiel
@@ -416,6 +417,10 @@ class SortiesInchangeTest(unittest.TestCase):
              'plan_toiture_pdf', 'plan_masse_pdf', 'note_calcul_pdf', 'dxf',
              'tableur_xlsx', 'tableur_csv', 'image_3d', 'pack_technique',
              'plan_lestage_pdf'])
+        # Lot 69 — une sortie neuve doit dire à qui elle est destinée.
+        classes = {c for p in publics_servis() for c in p['codes']}
+        self.assertEqual([s['code'] for s in servi['sorties']
+                          if s['code'] not in classes], [])
 
 
 if __name__ == '__main__':  # pragma: no cover
