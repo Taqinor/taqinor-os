@@ -61,7 +61,7 @@ test('ArrayBuffer, jamais Blob (IndexedDB Safari instable)', () => {
 test('la photo est COMPRESSÉE avant d’entrer en file (VX77)', () => {
   // `filerPhoto` ne reçoit que `toSend`, le blob déjà compressé.
   assert.match(PANEL, /const toSend = await compressPhotoForUpload\(/)
-  assert.match(PANEL, /filerPhoto\(toSend, \{ intervention: id, slot \}\)/)
+  assert.match(PANEL, /filerPhoto\(toSend, \{ intervention: id, slot, geo \}\)/)
   assert.equal(/filerPhoto\(file[,)]/.test(PANEL), false,
     'la photo brute (4-8 Mo) ne doit jamais être filée')
 })

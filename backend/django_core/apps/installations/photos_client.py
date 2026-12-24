@@ -174,10 +174,26 @@ def photo_de_l_intervention(intervention, attachment_id):
 
 def photo_publique(token):
     """La pièce jointe d'une photo ACCEPTÉE servie au client par ``token``, ou
-    ``None`` (jeton inconnu, photo non relue ou retirée, chantier annulé)."""
-    photo = (PhotoClient.objects.select_related('attachment', 'installation')
+    ``None`` (jeton inconnu, photo non relue ou retirée, chantier annulé).
+    Critique M2 — même garde que la liste de la page : intervention de la
+    photo non annulée et datée, ET le chantier a encore un lien du client
+    servi (ni coupé, ni expiré) ; sinon ``None`` (404 neutre)."""
+    photo = (PhotoClient.objects
+             .select_related('attachment', 'installation', 'intervention')
              .filter(token=token, etat=PhotoClient.Etat.ACCEPTEE).first())
     if (photo is None or photo.installation.annule
-            or not (photo.attachment.mime or '').startswith('image/')):
+            or photo.intervention.annulee or photo.intervention.date_prevue is None
+            or not (photo.attachment.mime or '').startswith('image/')
+            or not _lien_du_client_servi(photo.installation)):
         return None
     return photo.attachment
+
+
+def _lien_du_client_servi(installation):
+    """Vrai si une intervention non annulée du chantier porte un lien du
+    client encore servi (jeton présent, non expiré) : la page qui montre la
+    photo existe toujours."""
+    from .models import Intervention
+    return any(not i.lien_client_expire for i in Intervention.objects.filter(
+        installation=installation, company_id=installation.company_id,
+        annulee=False, lien_client_token__isnull=False))
