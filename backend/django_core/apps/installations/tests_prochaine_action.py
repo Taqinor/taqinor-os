@@ -1165,7 +1165,7 @@ class ComplementsDetailTests(TestCase):
         aujourd'hui. Échoue sans la correction : la frise de la fiche datait
         l'étape du clic noté au journal, l'en-tête et la page du client du
         premier jour de pose. Installé ensuite, la date reste ; sans aucune
-        pose datée, le clic est la seule source."""
+        pose datée, le clic n'est jamais une source."""
         from apps.installations.models import InstallationActivity, Intervention
         from apps.installations.suivi_client import suivi_client
         jour = timezone.localdate()
@@ -1199,7 +1199,7 @@ class ComplementsDetailTests(TestCase):
                          [premier.isoformat()] * 2)
         Intervention.objects.filter(installation=self.inst).delete()
         poser(statut=Installation.Statut.EN_COURS, date_pose_prevue=None)
-        self.assertEqual(en_cours(self._detail()['frise']), jour.isoformat())
+        self.assertIsNone(en_cours(self._detail()['frise']))
 
     def test_signe_lit_l_acceptation_du_devis_sans_date_de_signature(self):
         Installation.objects.filter(pk=self.inst.pk).update(date_signature=None)

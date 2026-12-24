@@ -327,3 +327,15 @@ bandeau orange y restent : c'est l'écran Interventions lui-même, pas le mien.
 En contrepartie, les lignes entières et « Manquant » allongent la carte : son bas demande encore de défiler dans ce cas.
 
 Fichier hors de mon brief : `router/prefetchMap.js` (une ligne, `/interventions`), déjà ouvert au T4-J1.
+
+## Tour 8
+
+**T8-3 — corrigé.** « 20 câbles solaire 6 mm² (au mètre) » se lit « 20 m de câble solaire 6 mm² ». Quantité + unité + « de » +
+désignation, sans pluriel, pour « À charger » comme pour « Manquant ». L'unité est lue dans
+`GET /installations/chantiers/materiel/` (`a_charger.equipes[].lignes[].unite`), déjà servie ; « (au mètre) » dans la
+désignation vaut « m ». À la pièce : inchangé (« 12 panneaux »). L'écran Matériel et l'imprimé ont leur propre fonction
+(`MaterielChantiers.jsx`), avec les mêmes règles : ils ne passent pas par la mienne.
+
+**Clé absente, côté serveur (dite, pas corrigée).** `GET …/interventions/ma-tournee/` sert `demain.a_charger[]` avec
+`designation` et `quantite` seulement (`journee_terrain.py`) : ni `unite`, ni `etat`. Je les prends dans la liste Matériel du
+même chantier. Si celle-ci ne se lit pas, un article au mètre dont le nom ne dit pas « (au mètre) » reste sans unité.
