@@ -1422,3 +1422,34 @@ La correction du banc ne suffit pas. Elle protège le rafraîchissement des étu
 **Avis du banc** : ne pas empiler d'autres rustines sur une règle que le fondateur n'a pas décidée. La voie sûre reste de **réassembler sans `preuves-04-defauts`** ; les commits (b) `e96dfa5d3f` et (c) `b88f83a7cc` sont bons à reprendre le jour où la règle est décidée.
 
 **À trancher par le fondateur** : (i) « Recalculer » sur un devis envoyé applique-t-il la règle du matériel DC ? ; (ii) le dessin d'un devis envoyé suit-il le calepinage vivant ? ; (iii) hérité de `preuves-04` : fenêtre MPPT étroite, 20 panneaux → 1 × 19, **un panneau non raccordé, devis créé sans bloquant** (83 : 1 × 20).
+
+## `restes-86`, `restes-87`, `schema-ci-chaines`, `coches-85` — juge Opus ; base `integration-84` `1d4f4cfc11`
+
+(Les quatre têtes ont bougé depuis : `restes-86` `ee3bd1ad73`, `restes-87` `0ae0b56b30`, `schema-ci-chaines` `bf98a2a1c4` — à rejuger sur le delta. Un assemblage `integration-85` `be970933dd` est apparu : 84 + `coches-85` + `cloud6b-suite` jusqu'à `4077069055`, tête REFUSÉE ici pour le fichier interdit `composition.py` ; toujours sans `cloud-banc84`. Jugement lancé.)
+
+### `lot69/restes-86` @ `f322e54702` — **PEUT ENTRER**
+
+- Les GET de l'API publique passent par `lecture_sans_relance()` et ne lancent plus de recalcul ; `58-telephone.css` corrige le curseur sous 360 px. 8 fichiers (+138 −8), aucun conflit.
+- `test_acal_entree_electrique_validation` 40 tests OK, et le test neuf échoue sur les 3 routes avec le `public_views.py` de 84 (vrai rouge → vert) ; `publicapi` 7 modules 92 tests ; `VueClient.test.jsx` 83 verts (1 rouge avec le CSS de 84).
+- Optionnel : un dossier périmé lu uniquement par l'API publique ne déclenche plus son recalcul.
+
+### `lot69/coches-85` @ `d33b43d183` — **PEUT ENTRER** (déjà dans 86, 87 et `integration-85`)
+
+- 2 coches, VRAIES : ADEV125 (`ventes/domain/suppositions_ci.py::CONTRAT_BT_SUPPOSE` l. 104 ; test `test_ciq120…:297` vert) et ADEV126 (`PHASE_SUPPOSEE` l. 108, `etude_ci.py:1748` ; tests verts). Code dans `main` ; aucune coche ne dépend d'une branche refusée.
+- Registre : verdict A (« la preuve stricte reste à faire ») ; la preuve en direct renvoie à `resultats-08/verdicts.md`, **absent du dépôt**.
+
+### `lot69/restes-87` @ `7da4b2304e` — **NE PEUT PAS ENTRER en l'état : garde de forme**
+
+- `check_forme_code --base origin/main` : `coque/etapes/EtapeResultats.test.jsx` 2 520 → 2 540 lignes (vert sur 84). **Sortie** : déplacer le test neuf dans un module voisin (précédent : `EtapeSchema.test.jsx`).
+- Le comportement est bon : « Le devis annonce » nomme le devis envoyé et dit le brouillon plus récent à part (D-ACAL-275) ; 297 tests verts, vrai rouge → vert.
+- Optionnel : `DevisAnnonce` dit « Devis non envoyé DEV-… » pour un devis lié REFUSÉ alors qu'un autre est envoyé — faux s'il avait été envoyé (écran interne).
+
+### `lot69/schema-ci-chaines` @ `a718e88aff` — **NE PEUT PAS ENTRER**
+
+- **C1 — étude perdue sur 84** : fusionnée à 84, les devis C&I de 60, 220 et 500 kWc n'ont plus ni étude, ni schéma, ni annexe (84 : 21 632 / 66 704 / 123 679 caractères) — « 1 032,0 V à −5 °C, au-dessus des 1 000 V DC ». Cause : elle pose les chaînes vendues, coupées par `chaines_ci.py::_fenetre`, que 84 ne borne pas (défaut de `preuves-04`). 2 de ses propres tests en erreur (`ChainesDuDevisCITest.test_60_kwc`, `test_500_kwc`). Avec la borne du jumeau (`e96dfa5d3f`), les 5 tailles repassent.
+- **C2 — décision du fondateur renversée** : `electrical_service.py::_chaines_du_calepinage` sort tôt pour un devis C&I ; calepinage lié à conception égale → 84 donne la source `calepinage` et ses 5 chaînes, la branche `conception_devis`. **D-ACAL-131 est confirmée par le fondateur le 26/11/2026** ; la branche s'appuie sur D-CMP-1, « prise pour le fondateur (à revoir) », qui ne parle pas de cette priorité.
+- **C3 — nombre d'entrées faux au schéma** : `onduleurs[].nb_entrees` devient un total de parc (« 4 × 50 kW … 8 entrées », « 8 × 50 kW … 16 entrées ») alors que `contract_samples/schema_electrique.json:11` le définit comme les entrées MPPT de la fiche (84 : « 4 entrées »).
+- **C4 — montant du bordereau sans décision** : sur un brouillon, 84 baisse le total (100 kWc : 381 833,33 → 372 750 HT), la branche le garde avec 2 avertissements — mieux, mais à trancher ; deux prix de l'ancien test pv47 ont été relevés pour garder son attendu.
+- **Devis C&I ENVOYÉ** : simple lecture — inchangé. **Après un PATCH du seul libellé d'une ligne : étude et annexe réécrites** (100 kWc : 7 → 8 chaînes ; 200 kWc : 47 → 16), montants inchangés ; sur 84 rien ne bouge. D-ACAL-194 admet le rendu du jour pour un envoyé non signé : signalé, pas retenu comme motif.
+- Prix et composition à la création : identiques (60 kWc 274 333,33 ; 100 : 381 833,33 ; 200 : 753 166,67 ; 220 : 805 166,67 ; 500 : 1 812 416,67 HT). Conflits : `electrical_service.py`, `core/electrique/types.py` (ajouts des deux côtés).
+- Hérité de 84, à corriger à part : « 4 × 50 kW » pour 2 onduleurs vendus — `_quantites_de_l_option` compte la ligne « Disjoncteur AC … sortie Onduleur » comme un onduleur.
