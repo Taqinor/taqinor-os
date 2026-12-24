@@ -12,22 +12,27 @@ import { useState } from 'react'
 import { CloudOff, RefreshCw, AlertTriangle } from 'lucide-react'
 import { Button, Badge } from '../../../ui'
 import { useFieldOutbox } from './useFieldOutbox'
-import { BINARY_OPS, fieldOutbox } from './fieldOutbox'
+import { BINARY_OPS, FIELD_OPS, fieldOutbox, remettreRefus } from './fieldOutbox'
 import { estConflit } from './outbox'
 
 // Ce qu'un technicien lit d'un envoi refusé, plutôt que son code.
 const NOMS = {
   [BINARY_OPS.PHOTO_INTERVENTION]: 'Photo', [BINARY_OPS.CHOIX_PHOTOS_CLIENT]: 'Photos pour le client',
   [BINARY_OPS.MOT_POUR_DEMAIN]: 'Mot pour demain',
+  [FIELD_OPS.DEPART_DEPOT]: 'Départ du dépôt', [FIELD_OPS.CHECKIN]: 'Arrivée sur site', [FIELD_OPS.RETOUR]: 'Retour au dépôt',
+  [FIELD_OPS.SERIAL]: 'Numéro de série', [FIELD_OPS.CONSOMMATION_LIGNE]: 'Matériel utilisé', [FIELD_OPS.RESERVE]: 'Réserve',
+  [FIELD_OPS.COCHER_SAFETY]: 'Consigne de sécurité', [FIELD_OPS.COCHER_CHECKLIST]: 'Case de la check-list',
+  [FIELD_OPS.SIGNER_CLIENT]: 'Signature du client', [FIELD_OPS.COCHER_MATERIEL]: 'Matériel à charger', [FIELD_OPS.COCHER_OUTIL]: 'Outil à charger',
 }
 const accord = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
-export default function OfflineSyncIndicator() {
+/** `detailOuvert` : les motifs de refus se lisent sans appui de plus. */
+export default function OfflineSyncIndicator({ detailOuvert = false } = {}) {
   const {
     online, pending, pendingPhotos, failed, flushing, flush, discard,
     persistentPhotos,
   } = useFieldOutbox()
-  const [showFailed, setShowFailed] = useState(false)
+  const [showFailed, setShowFailed] = useState(detailOuvert)
   const hasFailed = failed.length > 0
   // EZ8 — le badge reste visible TANT QU'une photo attend : une photo en file
   // est un travail non remis, jamais un état silencieux.
@@ -68,7 +73,8 @@ export default function OfflineSyncIndicator() {
         {hasFailed && <Badge tone="danger">{failed.length}</Badge>}
         {enAttente > 0 && !hasFailed && <Badge tone="warning">{enAttente}</Badge>}
         {(enAttente > 0 || hasFailed) && online && (
-          <Button size="sm" variant="outline" onClick={flush} disabled={flushing}>
+          <Button size="sm" variant="outline" disabled={flushing}
+            onClick={async () => { if (hasFailed) await remettreRefus(); await flush() }}>
             <RefreshCw className={`size-4${flushing ? ' animate-spin' : ''}`} aria-hidden="true" />
             Synchroniser
           </Button>
@@ -90,7 +96,7 @@ export default function OfflineSyncIndicator() {
           {failed.map((op) => (
             <li key={op.client_op_id} className="flex items-center justify-between gap-2">
               <span className="flex-1 text-destructive">
-                {NOMS[op.op_type] ?? op.op_type} — {op.serverError}
+                {op.libelle ?? NOMS[op.op_type] ?? op.op_type} — {op.serverError}
                 {op.attempts > 1 ? ` (${op.attempts} tentatives)` : ''}
               </span>
               {/* ACHT33 — une op en conflit se REJOUE (le terminal écrase la

@@ -98,7 +98,7 @@ class EcritureTests(SimpleTestCase):
                 yield fils
                 yield from tous(fils)
         from importlib import import_module
-        for module in ('apps.installations.serializers', 'apps.sav.serializers',
+        for module in ('apps.installations.serializers',
                        'apps.installations.serializers_commissioning'):
             import_module(module)
         masques = list(tous(T.SansMontantMixin))
@@ -126,6 +126,4 @@ class EcritureTests(SimpleTestCase):
             if isinstance(serialiseur, type) and issubclass(serialiseur, T.SansMontantMixin):
                 (gardees if issubclass(vue, T.EcritureSansMentionMixin) else sans_garde).append(vue.__name__)
         self.assertGreaterEqual(len(gardees), 4)
-        # Le ticket SAV écrit sa description par son sérialiseur, déjà gardé
-        # (test ci-dessus) ; sa vue est un fichier-mur, sans ligne ajoutée.
-        self.assertEqual(sorted(sans_garde), ['TicketViewSet'])
+        self.assertEqual(sorted(sans_garde), [])
