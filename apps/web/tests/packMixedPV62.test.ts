@@ -377,7 +377,7 @@ describe('pose par ailes d’un L ou d’un T', () => {
         family: w.family, tiltDeg: w.tiltDeg, azimuthDeg: w.azimuthDeg, setbackM: w.margin === 'keep' ? PERIMETER_SETBACK_M : 0,
         setbacksM: w.margin === 'keep' ? undefined : { lateralM: 0, extremityM: 0, parapetM: 0 },
       });
-      const grille = pack.mixed;
+      const grille = (w.parAiles && pack.ailes) || pack.mixed!; // la règle de `paveDuGagnant`
       const pas = { portrait: pack.portrait.rowPitchM, landscape: pack.landscape.rowPitchM };
       // le repère du pavage suit l'azimut : on juge les rangées dans ce repère
       const az = (pack.azimuthDeg * Math.PI) / 180, s = [Math.sin(az), Math.cos(az)], u = [-s[1], s[0]];
@@ -436,7 +436,7 @@ describe('pose par ailes d’un L ou d’un T', () => {
         const pack = mode === 'pente'
           ? packFlushPlane({ ring, pitchDeg: 15, facingAzimuthDeg: 180, obstructions: obs })
           : packConfig(ring, LAT, { family: 'south', tiltDeg: 13, azimuthDeg: 180, obstructions: obs });
-        const pose = (mode === 'pente' ? pack.mixed : (pack.mixed as { parAiles?: true }).parAiles ? pack.mixed : undefined) ?? pack.best;
+        const pose = ((pack as { ailes?: typeof pack.best }).ailes ?? (mode === 'pente' ? pack.mixed : undefined)) ?? pack.best;
         const actuel = Math.max(pack.portrait.count, pack.landscape.count);
         expect(pose.count, `${mode} ${f.nom}`).toBeGreaterThanOrEqual(actuel);
         expect(pose.count).toBe(pose.panels.length);
@@ -455,7 +455,7 @@ describe('pose par ailes d’un L ou d’un T', () => {
     }
   });
 
-  it('lot 69 (O1) — les ailes sont essayées à chaque inclinaison : le T2 en pose 37, aucune des 60 formes ne pose moins', () => {
+  it('lot 69 (O1) — les ailes sont essayées à chaque inclinaison : le T2 en pose 38, aucune des 60 formes ne pose moins', () => {
     // relevé à la main sur la version précédente (ailes essayées à la seule inclinaison gagnante sans ailes), facture 100 000
     const avant = [
       33, 35, 24, 41, 51, 44, 30, 36, 35, 46, 34, 52, 49, 72, 32,
@@ -464,9 +464,92 @@ describe('pose par ailes d’un L ou d’un T', () => {
       32, 45, 51, 41, 18, 25, 25, 59, 52, 60, 42, 26, 53, 35, 45,
     ];
     const poses = formes().map((f) => solveLive(geo(f.pts), LAT, 100000, [], {}).winner.placedCount);
-    expect(poses[32], 'T2 : verrouiller 0° en posait déjà 37').toBe(37);
+    expect(poses[32], 'T2 : verrouiller 0° en posait déjà 37, la coupe en deux grilles en loge un de plus').toBe(38);
     expect(poses.flatMap((n, i) => (n < avant[i] ? [`${formes()[i].nom} : ${n} < ${avant[i]}`] : []))).toEqual([]);
   }, 240000);
+
+  // Un L de 14 × 11 m, encoche `w` × `d` au nord-est (0), nord-ouest (1, le miroir), sud-ouest (2) ou sud-est (3).
+  const MARGES = [1.5, 1.2, 1, 0.5];
+  const L14 = (w: number, d: number, coin: number): Pt[] => {
+    const l: Pt[] = [[0, 0], [14, 0], [14, 11 - d], [14 - w, 11 - d], [14 - w, 11], [0, 11]];
+    const m = l.map(([x, y]): Pt => [coin === 1 || coin === 2 ? 14 - x : x, coin >= 2 ? 11 - y : y]);
+    return coin % 2 ? m.reverse() : m;
+  };
+  type Grille = { count: number; panels: PackedPanel[]; slopeLenM?: number; rowWidthM?: number; orientation?: 'portrait' | 'landscape' };
+  /** Distance du panneau le plus proche à chaque bord EXTÉRIEUR : [latérale, extrémité]. */
+  const auxBords = (anneau: Pt[], g: Grille, tiltDeg: number): [number, number] => {
+    const [xs, ys] = [anneau.map((p) => p[0]), anneau.map((p) => p[1])];
+    let [lat, ext] = [Infinity, Infinity];
+    for (const p of g.panels) {
+      const { widthM, depthM } = dimsOf(p.orient ?? g.orientation ?? (g.slopeLenM! > g.rowWidthM! ? 'portrait' : 'landscape'), tiltDeg);
+      lat = Math.min(lat, p.cx - widthM / 2 - Math.min(...xs), Math.max(...xs) - p.cx - widthM / 2);
+      ext = Math.min(ext, p.cy - depthM / 2 - Math.min(...ys), Math.max(...ys) - p.cy - depthM / 2);
+    }
+    return [lat, ext];
+  };
+  const retraits = (sens: 'lat' | 'ext', m: number) => ({ lateralM: sens === 'lat' ? m : 0.5, extremityM: sens === 'ext' ? m : 0.5, parapetM: 0.5 });
+  const L24 = [5, 6, 7].flatMap((w) => [4, 5].flatMap((d) => [0, 1, 2, 3].map((coin) => ({ nom: `encoche ${w}×${d} coin ${coin}`, pts: L14(w, d, coin) }))));
+
+  it('balayage — 24 L × 4 marges, plat et pente, simple et mixte : marges tenues, jamais moins que sans ailes, jamais moins en réduisant une marge', () => {
+    // La pose « Mixte » à plat (13°) SANS les ailes, relevée avant leur arrivée : une ligne par sens, une colonne par L et marge.
+    const sansAiles = {
+      lat: [
+        21, 22, 25, 25, 21, 22, 25, 25, 21, 22, 24, 25, 21, 22, 24, 25, 19, 21, 23, 23, 19, 21, 23, 23, 19, 20, 23, 24, 19, 20, 23, 24,
+        20, 20, 23, 24, 20, 20, 23, 24, 20, 20, 23, 24, 20, 20, 23, 24, 18, 18, 20, 21, 18, 18, 20, 21, 18, 18, 21, 22, 18, 18, 21, 22,
+        20, 20, 23, 23, 20, 20, 23, 23, 20, 20, 23, 23, 20, 20, 23, 23, 18, 18, 20, 20, 18, 18, 20, 20, 17, 18, 21, 21, 17, 18, 21, 21,
+      ],
+      ext: [
+        20, 21, 21, 25, 20, 21, 21, 25, 21, 21, 21, 25, 21, 21, 21, 25, 18, 20, 21, 23, 18, 20, 21, 23, 19, 20, 21, 24, 19, 20, 21, 24,
+        19, 20, 20, 24, 19, 20, 20, 24, 20, 20, 20, 24, 20, 20, 20, 24, 16, 19, 19, 21, 16, 19, 19, 21, 17, 19, 19, 22, 17, 19, 19, 22,
+        18, 19, 19, 23, 18, 19, 19, 23, 19, 19, 19, 23, 19, 19, 19, 23, 15, 18, 18, 20, 15, 18, 18, 20, 16, 18, 18, 21, 16, 18, 18, 21,
+      ],
+    };
+    const ecarts: string[] = [];
+    let ailesVues = 0;
+    for (const sens of ['lat', 'ext'] as const) L24.forEach((f, i) => {
+      const avant: Record<string, number> = {};
+      MARGES.forEach((m, j) => {
+        const setbacksM = retraits(sens, m);
+        const plat = packConfig(geo(f.pts), LAT, { family: 'south', tiltDeg: 13, setbacksM });
+        const pente = packFlushPlane({ ring: geo(f.pts), pitchDeg: 15, facingAzimuthDeg: 180, setbacksM });
+        ailesVues += (plat.mixed!.parAiles ? 1 : 0) + (pente.mixed ? 1 : 0);
+        const cas: [string, Grille, Pt[], number, number][] = [
+          ['plat simple', plat.best, plat.ringENU, 13, 0], ['plat mixte', plat.mixed!, plat.ringENU, 13, Math.max(plat.best.count, sansAiles[sens][i * 4 + j])],
+          ['pente simple', pente.best, pente.ringENU, 15, 0], ['pente mixte', pente.mixed ?? pente.best, pente.ringENU, 15, pente.best.count],
+        ];
+        for (const [pose, g, anneau, tilt, plancher] of cas) {
+          const nom = `${pose}, ${f.nom}, ${sens} ${m} m`;
+          const [lat, ext] = auxBords(anneau, g, tilt);
+          // 1 mm : la tolérance du moteur (le micron couvre l'arrondi)
+          if (lat < setbacksM.lateralM - 1.001e-3 || ext < setbacksM.extremityM - 1.001e-3) ecarts.push(`${nom} : bords à ${lat.toFixed(3)} / ${ext.toFixed(3)} m`);
+          if (g.count < plancher) ecarts.push(`${nom} : ${g.count} panneaux, ${plancher} sans les ailes`);
+          if (g.count < (avant[pose] ?? 0)) ecarts.push(`${nom} : ${g.count} panneaux, ${avant[pose]} avec une marge plus grande`);
+          avant[pose] = g.count;
+        }
+      });
+    });
+    expect(ecarts).toEqual([]);
+    expect(ailesVues, 'les ailes doivent jouer').toBeGreaterThan(100);
+  }, 120000);
+
+  it('remplissage automatique — le L de 14 × 11 m et son miroir tiennent le retrait latéral demandé et rendent le même nombre', () => {
+    const lire = (coin: number) => MARGES.map((m) => {
+      const setbacksM = retraits('lat', m);
+      const ring = geo(L14(6, 5, coin));
+      const w = solveLive(ring, LAT, 100000, [], { margin: 'keep' }, { setbacksM }).winner;
+      const pack = packConfig(ring, LAT, { family: w.family, tiltDeg: w.tiltDeg, azimuthDeg: w.azimuthDeg, setbacksM });
+      const g = w.layout === 'mixed' ? (w.parAiles && pack.ailes) || pack.mixed! : pack[w.layout];
+      expect(g.count, `coin ${coin}, ${m} m : la pose dessinée est la pose annoncée`).toBe(w.fitCount);
+      expect(auxBords(pack.ringENU, g, w.tiltDeg)[0], `coin ${coin}, ${m} m`).toBeGreaterThan(m - 1.001e-3);
+      const p = solveLivePitched(ring, LAT, 100000, 15, 180, [], { margin: 'keep' }, { setbacksM }).winner;
+      expect(auxBords(p.pack.ringENU, p.grid, 15)[0], `pente, coin ${coin}, ${m} m`).toBeGreaterThan(m - 1.001e-3);
+      return [w.fitCount, p.fitCount];
+    });
+    const nombres = lire(0);
+    expect(nombres[0], '1,50 m : 24 panneaux, 17,28 kWc').toEqual([24, 24]);
+    nombres.slice(1).forEach((n, i) => n.forEach((c, k) => expect(c).toBeGreaterThanOrEqual(nombres[i][k])));
+    expect(lire(1)).toEqual(nombres);
+  }, 120000);
 
   it('un rectangle reste exactement comme avant : ni candidat de plus, ni panneau déplacé', () => {
     const rect = geo([[0, 0], [14, 0], [14, 12], [0, 12]]);
