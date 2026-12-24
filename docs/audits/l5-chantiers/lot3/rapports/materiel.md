@@ -116,3 +116,22 @@ Essayée ici puis retirée : 363 tests passés, 2 rouges parce qu'ils figent l'a
 - « Installation × 1 » dans la liste d'un chantier : `approvisionnement/` sert la prestation sans dire que c'en est une ; l'écran ne la devine pas.
 
 Preuves : `vitest run src/features/installations/ecrans` 122 passés ; `coque` + `ChantierApprovisionnement` 68 passés ; `materiel.test.mjs` 7 passés ; eslint 0 ; `check_tests_source_regex.py`, `check_ownership.py`, `check_api_shapes.py` OK. Sur l'écran jugé, 11 des tests neufs ou mis à jour sont rouges. Rien n'a été rejoué sur la pile : tuile, icônes, carte « À charger » et ouverture de la demande sont à juger à l'écran.
+
+## Quatre tests rouges après le pli du lot 3 (exemple de contrat changé, `11e7da6852`)
+
+Cause commune : les crochets demandés par le terrain ont quitté `a_commander[]` pour la nouvelle clé `demandes_terrain[]`. Le compteur « 2 articles » est JUSTE : `commander-besoin` ne sait pas commander une demande du terrain.
+
+| Test | Verdict |
+|---|---|
+| « un seul bouton or » | l'attente : le nombre était écrit en dur, il est maintenant tiré de l'exemple |
+| « commander-besoin, un appel par chantier » | l'attente : l'exemple n'a plus qu'un chantier avec des manques ; le test en ajoute un second pour prouver « un appel par chantier » |
+| « après une recherche » | ni l'un ni l'autre : la réponse simulée non consommée du test précédent y débordait ; ses nombres sont maintenant tirés de l'exemple |
+| « une icône par famille d'article » | l'ÉCRAN : les crochets avaient disparu de « À commander maintenant », car il ne lisait pas `demandes_terrain[]` |
+
+Écran corrigé : chaque article demandé du terrain est listé sous les manques, avec sa quantité, « demande à décider » et un lien vers sa demande ; il n'est ni compté ni commandé par le bouton or. Test neuf dédié.
+
+Servi maintenant, pas encore lu par l'écran (hors de cette demande, à confier si voulu) : `designations` (la recherche « onduleur », n° 14), `source: 'deja_sorti'` (l'écran dit « aucun article listé » au lieu de « déjà sorti du dépôt ») et `demande.designation / quantite` (l'écran les lit encore sur la demande d'achat).
+
+Rouge hors de mon lot, dans la branche d'intégration : `check_tests_source_regex.py` refuse `frontend/src/styles/chantiers/fiche.test.mjs` (lot fiche). `jetons-v2.test.mjs` est redevenu vert.
+
+Preuves : `vitest run src/features/installations/ecrans` 132 passés ; `coque` + `ChantierApprovisionnement` 69 passés ; `node --test src/styles/chantiers/*.test.mjs` 16 passés ; eslint 0 ; `check_ownership.py` et `check_api_shapes.py` OK.

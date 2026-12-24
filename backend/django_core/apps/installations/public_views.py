@@ -265,10 +265,13 @@ class PhotoClientPubliqueView(_EntetesPublicsMixin, APIView):
 def _rapport_publiable(interv):
     """ACHT36 — le compte-rendu public n'est servi qu'en terminée/validée ;
     APUB7 — et au plus 90 jours après la clôture (``cloturee_notifiee_le``,
-    repli ``date_realisee`` puis ``date_creation``), relu à chaque GET."""
+    repli ``date_realisee`` puis ``date_creation``), relu à chaque GET ;
+    jamais pour une intervention ou un chantier ANNULÉ."""
     if interv.statut not in (
             Intervention.Statut.TERMINEE, Intervention.Statut.VALIDEE):
         return False
+    if interv.annulee or getattr(interv.installation, 'annule', False):
+        return False  # critique tour 3 (M1) — coupé dès l'annulation
     ref = interv.cloturee_notifiee_le or interv.date_realisee or interv.date_creation
     if isinstance(ref, datetime.datetime):
         ref = timezone.localdate(ref)

@@ -52,8 +52,8 @@ const EMPTY_PERMISSIONS = []
 // WIR171 — la règle vit dans `router/moduleGating.js` (source UNIQUE, partagée
 // avec `roleLoader`) : une entrée déclarant `permRepliPalier` suit la
 // sémantique serveur `HasPermissionOrLegacy`.
-function isItemVisible(item, role, permissions) {
-  return estAutoriseEntree(item, role, permissions)
+function isItemVisible(item, role, permissions, roleNom) {
+  return estAutoriseEntree(item, role, permissions, roleNom)
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -123,7 +123,7 @@ export function allowedAppKeys(permissions) {
    visibles : `{key, label, icon, accent, to, description}`. */
 export function buildInstalledApps(
   configs,
-  { disabledModules = [], role, permissions = EMPTY_PERMISSIONS } = {},
+  { disabledModules = [], role, permissions = EMPTY_PERMISSIONS, roleNom = null } = {},
 ) {
   // ODY26 — liste blanche d'apps portée par le rôle (`null` = pas de
   // restriction, comportement historique). Calculée UNE fois, hors de la
@@ -147,7 +147,7 @@ export function buildInstalledApps(
     // NI en grille, NI en nav, NI au lanceur (toutes consomment ce hook).
     .filter((c) => !autorisees || autorisees.has(c.key))
     .map((c) => {
-      const firstVisible = c.nav.items.find((it) => isItemVisible(it, role, permissions))
+      const firstVisible = c.nav.items.find((it) => isItemVisible(it, role, permissions, roleNom))
       if (!firstVisible) return null // rôle/permissions insuffisants pour TOUS les écrans de l'app
       return {
         key: c.key,
@@ -198,10 +198,11 @@ export function useInstalledApps() {
   // chargé) — jamais une app affichée à un utilisateur sans rôle résolu.
   const role = useSelector((s) => s.auth.role) || 'normal'
   const permissions = useSelector((s) => s.auth.permissions) || EMPTY_PERMISSIONS
+  const roleNom = useSelector((s) => s.auth.role_nom)
 
   return useMemo(
-    () => buildInstalledApps(moduleConfigs, { disabledModules, role, permissions }),
-    [disabledModules, role, permissions],
+    () => buildInstalledApps(moduleConfigs, { disabledModules, role, permissions, roleNom }),
+    [disabledModules, role, permissions, roleNom],
   )
 }
 

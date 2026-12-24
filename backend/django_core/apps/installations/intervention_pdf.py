@@ -243,6 +243,13 @@ def _signature_payload(intervention):
     }
 
 
+def _telephone_imprime(inst):
+    """ACHT1516 — un document imprimé circule : numéro d'un client opposé absent."""
+    from .journee_terrain import telephone_servi_au_terrain
+    return telephone_servi_au_terrain(
+        inst, None, getattr(inst, 'contact_site_telephone', '') or '') or ''
+
+
 def compte_rendu_pdf(intervention, prenoms=False):
     """Génère le compte-rendu d'intervention (PDF, octets). Client-facing.
     ``prenoms`` : porte publique du client — intervenants par leur prénom."""
@@ -262,7 +269,7 @@ def compte_rendu_pdf(intervention, prenoms=False):
         # XFSM8 — notes d'accès du chantier, reprises telles quelles (jamais
         # ressaisies) sur le compte-rendu.
         'contact_site_nom': getattr(inst, 'contact_site_nom', '') or '',
-        'contact_site_telephone': getattr(inst, 'contact_site_telephone', '') or '',
+        'contact_site_telephone': _telephone_imprime(inst),
         'acces_instructions': getattr(inst, 'acces_instructions', '') or '',
         'horaires_acces': getattr(inst, 'horaires_acces', '') or '',
         'date_prevue': intervention.date_prevue,

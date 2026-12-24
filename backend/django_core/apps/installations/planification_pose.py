@@ -24,6 +24,7 @@ import datetime
 from django.db import transaction
 
 from . import activity, intervention_activity
+from .date_de_pose import date_fixee
 
 MOTIF_ASSISTANT = "Planifiée par l'assistant"
 
@@ -124,7 +125,8 @@ def _ecrire_chantier(inst, user, date_pose, date_fin, tech):
     inst.date_pose_prevue = date_pose
     if date_fin is not None or (inst.date_pose_fin_prevue or date_pose) < date_pose:
         inst.date_pose_fin_prevue = date_fin
-    champs = ['date_pose_prevue', 'date_pose_fin_prevue']
+    inst.custom_data = date_fixee(inst.custom_data)
+    champs = ['date_pose_prevue', 'date_pose_fin_prevue', 'custom_data']
     nouveau = tech is not None and tech.pk != inst.technicien_responsable_id
     if nouveau:
         inst.technicien_responsable = tech
@@ -141,20 +143,34 @@ def _ecrire_pose(inst, user, pose, date_pose, tech):
     reports, confirmation du rendez-vous remise à zéro, trace) ou crée la pose
     (même effets que la création à l'écran). Le technicien affecté est
     notifié."""
+    from . import garde_absence
     from .models import Intervention
     from .services import _notifier_intervention_assignee, replanifier
+    # Tour 3 du Planning (G3) — la pose confiée à quelqu'un va sur SON équipe
+    # (quand il n'en a qu'une), plus sur une ligne personnelle ; la garde
+    # d'absence juge cette cible (G1), jamais l'équipe quittée (G2).
+    equipe = garde_absence.equipe_du_technicien(inst.company, tech)
     if pose is not None:
-        ancien = pose.technicien_id
+        ancien, ancienne_equipe = pose.technicien_id, pose.equipe_ref_id
+        if tech is not None and tech.pk != ancien:
+            pose.equipe_ref = equipe
         replanifier(pose, date_pose, MOTIF_ASSISTANT, user,
                     technicien_id=tech.pk if tech is not None else None,
                     trace_chantier=False)  # ``_ecrire_chantier`` vient de le dire
+        if pose.equipe_ref_id != ancienne_equipe:
+            pose.save(update_fields=['equipe_ref'])
         if tech is not None and tech.pk != ancien:
             _notifier_intervention_assignee(pose, user)
         return pose
+    installateur = None if tech is not None else inst.technicien_responsable
+    franchi = garde_absence.garder_pose(
+        inst.company, Intervention.Type.POSE, equipe, date_pose,
+        personnes=[p for p in (tech, installateur) if p is not None])
     pose = Intervention.objects.create(
         company_id=inst.company_id, installation=inst,
         type_intervention=Intervention.Type.POSE, date_prevue=date_pose,
-        technicien=tech, created_by=user)
+        technicien=tech, equipe_ref=equipe, created_by=user)
+    garde_absence.tracer(pose, franchi)
     if tech is not None:
         _notifier_intervention_assignee(pose, user)
     elif inst.technicien_responsable_id:

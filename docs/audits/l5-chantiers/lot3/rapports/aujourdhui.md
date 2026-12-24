@@ -153,3 +153,9 @@ Fusion de `origin/dev-l5-chantiers-lot3` (92d11988ca), sans rebase. Tout le code
 **Contrôles.** `features/installations`, `pages/installations` et `providers` : 1274 tests passés ; eslint 0 ; gardes de dates, propriété, API, doublons, routes, page 1 : OK.
 
 **À juger à l'écran** : tout, car seule une page STATIQUE a été mesurée (exemple du contrat, coque réelle, 1440 × 900 : page de 900 px, listes qui défilent). En particulier le titre des dialogues, la recherche ERP et le bouton de l'acompte facturé, jamais vus sur la pile réelle.
+
+### Après le pli avec srv-syntheses (24/12) : un test rouge, pas une répétition
+
+- **Cause** : le serveur ne redit plus le conflit dans la ligne du matériel (« 2 articles manquent. »). La 6e ligne vue par le test était la seule à dire le conflit ; la retirer l'aurait caché. Le code de l'écran n'a pas changé.
+- **Test** : attente inchangée, l'ancien texte est posé dans le test. Nouveau test : le conflit a exactement une ligne, qu'il vienne du planning seul ou aussi de la journée.
+- **Non traité, nouveaux genres servis** (`pose_a_deplacer`, `pose_a_confirmer`) : ils s'affichent dans l'ordre servi, mais « Rien d'autre » reste tu même quand ils ont leur ligne, leur point est jaune, et « Confirmer la pose avec … » ouvre la fiche au lieu du message WhatsApp.
