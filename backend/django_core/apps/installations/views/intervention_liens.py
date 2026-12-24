@@ -65,6 +65,24 @@ class InterventionReserveeAuBureauMixin:
         super().check_permissions(request)
 
 
+MESSAGE_NOTE_HORS_EQUIPE = (
+    "Vous n'êtes pas affecté à cette intervention : seule son équipe y écrit une note.")
+
+
+class NoteDeSonInterventionMixin:
+    """Critique du lot 3 (ACHT1906) — le rôle Technicien n'écrit une note que
+    sur une intervention dont il est le technicien ou un membre de l'équipe
+    (un technicien d'un autre chantier, même sous le même superviseur, est
+    refusé). Le bureau n'est pas visé."""
+
+    def check_object_permissions(self, request, obj):
+        super().check_object_permissions(request, obj)
+        if getattr(self, 'action', None) == 'noter' and not peut_modifier_la_fiche(request.user):
+            from ..gps_tracking_service import membre_de_l_intervention
+            if not membre_de_l_intervention(obj, request.user):
+                self.permission_denied(request, message=MESSAGE_NOTE_HORS_EQUIPE)
+
+
 class JourChantierMixin:
     """ACHT1518 — ``GET interventions/<id>/`` sert ``jour_chantier`` : la même
     valeur que « Ma journée » et le planning (``selectors_lot.jour_sur_total``,
@@ -81,7 +99,7 @@ class JourChantierMixin:
 
 
 class CouperLienRapportMixin(LienRapportAuBureauMixin, InterventionReserveeAuBureauMixin,
-                             JourChantierMixin):
+                             NoteDeSonInterventionMixin, JourChantierMixin):
     @oa.extend_schema(request=None, responses=oa.OBJ)
     @action(detail=True, methods=['post'], url_path='couper-lien-rapport',
             permission_classes=[IsResponsableOrAdmin, DroitDeLaGrille('intervention_gerer')])  # ADRG79

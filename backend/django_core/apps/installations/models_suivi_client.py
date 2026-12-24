@@ -48,6 +48,9 @@ class ReponseDatePose(TenantModel):
     tache = models.ForeignKey(
         'records.Activity', on_delete=models.SET_NULL,
         null=True, blank=True, related_name='+')
+    # Critique du lot 3 — toute modification de la date de pose invalide la
+    # réponse, même un retour à l'ancienne date (``confirmation_pose.perimer``).
+    perimee_le = models.DateTimeField(null=True, blank=True)
     repondu_le = models.DateTimeField()
 
     class Meta:
