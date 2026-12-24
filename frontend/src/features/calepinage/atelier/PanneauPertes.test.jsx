@@ -380,3 +380,32 @@ describe('ACAL979 — la valeur héritée du réglage société', () => {
     expect(screen.queryByTestId('acal979-societe-iam')).toBeNull()
   })
 })
+
+describe('PanneauPertes — écriture restée sans réponse', () => {
+  const EXPIRE = { code: 'ECONNABORTED' }
+  const saisir = async () => {
+    rendre()
+    await screen.findByTestId('cal-pertes-poste-iam')
+    fireEvent.change(champPct('iam'), { target: { value: '3.5' } })
+    fireEvent.change(champSource('iam'), { target: { value: 'pvgis' } })
+    fireEvent.click(screen.getByTestId('cal-pertes-enregistrer'))
+  }
+
+  it('la relecture porte les postes envoyés : dit enregistré', async () => {
+    let ecrits = null
+    pertes.mockImplementation(async () => ({ data: ecrits ? { ...REPONSE_VIDE, postes: ecrits } : REPONSE_VIDE }))
+    enregistrerPertes.mockImplementation(async (id, corps) => { ecrits = corps.postes; throw EXPIRE })
+    await saisir()
+    expect(await screen.findByText('Postes de pertes enregistrés.')).toBeInTheDocument()
+    expect(screen.queryByText(/Enregistrement refusé/)).toBeNull()
+  })
+
+  it('la relecture montre l’ancien état : l’échec est dit en clair, jamais un refus', async () => {
+    pertes.mockResolvedValue({ data: REPONSE_VIDE })
+    enregistrerPertes.mockRejectedValue(EXPIRE)
+    await saisir()
+    expect(await screen.findByText(/n’est pas confirmé/, {}, { timeout: 4500 })).toBeInTheDocument()
+    expect(screen.queryByText(/Enregistrement refusé/)).toBeNull()
+    expect(screen.queryByText('Postes de pertes enregistrés.')).toBeNull()
+  })
+})
