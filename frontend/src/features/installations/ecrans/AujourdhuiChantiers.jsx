@@ -861,10 +861,12 @@ function phraseEquipes(eq, terrain) {
   if (eq.total === 0) return 'Aucune équipe active'
   const libres = detail.filter((e) => e.equipe_id && e.statut === 'dispo')
   if (!libres.length) return eq.total > 0 && eq.sorties >= eq.total ? 'Toutes les équipes sont sorties' : null
-  const attendues = new Set(terrain.map((t) => t.equipe))
-  const dire = (es, suite) => (es.length ? `${enMots(es.map((e) => e.nom))} : ${suite}` : null)
-  return [dire(libres.filter((e) => !attendues.has(e.nom)), 'pas de chantier aujourd\'hui'),
-    dire(libres.filter((e) => attendues.has(e.nom)), 'pas encore en route')].filter(Boolean).join(' · ')
+  const de = (garde) => new Set(terrain.filter(garde).map((t) => t.equipe))
+  const [attendues, rentrees] = [de(() => true), de((t) => t.statut === 'rentre')]
+  const dire = (es, suite) => (es.length ? `${enMots(es.map((e) => e.nom))} ${suite(es.length > 1 ? 's' : '')}` : null)
+  return [dire(libres.filter((e) => !attendues.has(e.nom)), () => 'sans chantier'),
+    dire(libres.filter((e) => rentrees.has(e.nom)), (s) => `rentrée${s} au dépôt`),
+    dire(libres.filter((e) => attendues.has(e.nom) && !rentrees.has(e.nom)), (s) => `pas encore partie${s}`)].filter(Boolean).join(' · ')
 }
 
 function phrasePrets(s) {

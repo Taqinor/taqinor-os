@@ -1131,7 +1131,9 @@ describe('ACHT1402 verdict 2 — semaine, cartes et recherche', () => {
     const d = exemple()
     d.equipes_sorties = { sorties: 1, total: 3, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }, { equipe_id: 2, nom: 'Équipe Youssef', statut: 'dispo' }, { equipe_id: 3, nom: 'Équipe Karim', statut: 'dispo' }] }
     d.sur_le_terrain[1].statut = 'pas_parti'
-    expect(pied('Équipes sorties', d)).toBe('Équipe Karim : pas de chantier aujourd\'hui · Équipe Youssef : pas encore en route')
+    expect(pied('Équipes sorties', d)).toBe('Équipe Karim sans chantier · Équipe Youssef pas encore partie')
+    d.sur_le_terrain[1].statut = 'rentre'
+    expect(pied('Équipes sorties', d)).toBe('Équipe Karim sans chantier · Équipe Youssef rentrée au dépôt')
     d.equipes_sorties = { sorties: 1, total: 1, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }] }
     expect(pied('Équipes sorties', d)).toBe('Toutes les équipes sont sorties')
     d.synthese.prets_a_poser = { nombre: 0, chantiers: [] }
