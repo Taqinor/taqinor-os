@@ -337,7 +337,7 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
 
     it('clé non servie (réponse réduite) ou lecture refusée : aucun badge, jamais un chiffre inventé', async () => {
       mockMatchMedia(false)
-      installationsApi.getChantiersMateriel.mockResolvedValue({ data: { date: '2026-12-24', a_charger: [] } })
+      servirMateriel('exemple_technicien')
       const un = rendreCoque('/chantiers')
       await waitFor(() => expect(installationsApi.getChantiersMateriel).toHaveBeenCalledTimes(1))
       expect(badgeDe(un.container)).toBeNull()

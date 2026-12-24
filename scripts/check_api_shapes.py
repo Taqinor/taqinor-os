@@ -96,10 +96,11 @@ from __future__ import annotations
 import argparse
 import ast
 import re
-from collections import deque
 from pathlib import Path
 
 import check_api_contract as contract
+from api_shapes_lecture import (  # ACHT1993 — lecture AST d'UNE vue
+    FormeDeVue, _est_un_refus, _fonction_locale, _local_assignments, _parcours_propre)
 import check_choices_declares as declares
 from check_api_contract import (HOLE, ROOT, FRONT_SRC, RouteTrie, scan_js,
                                 resolve_template, normalise_call)
@@ -145,37 +146,6 @@ def _sans_response(expression):
             and expression.args:
         return expression.args[0]
     return expression
-
-
-class FormeDeVue(dict):
-    """Forme d'une vue, plus les cles servies SEULEMENT par un refus.
-
-    ACHT1993 — `return Response({'detail': "Reserve au responsable."},
-    status=403)` entre dans l'union des `return` (le sens sur pour un mock :
-    une cle en trop ne rougit jamais). Mais l'echantillon de contrat decrit la
-    reponse de SUCCES : exiger qu'il porte `detail` serait un faux rouge.
-    `cles_de_refus` nomme ces cles ; seul le controle « l'exemple l'OMET » les
-    lit. Un exemple qui les porte quand meme reste accepte.
-    """
-
-    cles_de_refus: frozenset = frozenset()
-
-
-def _est_un_refus(expression) -> bool:
-    """`Response(x, status=403)` / `status=status.HTTP_4xx_…` / `HTTP_5xx_…`."""
-    if not (isinstance(expression, ast.Call)
-            and contract._call_name(expression) == "Response"):
-        return False
-    for mot in expression.keywords:
-        if mot.arg != "status":
-            continue
-        valeur = mot.value
-        if isinstance(valeur, ast.Constant) and isinstance(valeur.value, int):
-            return valeur.value >= 400
-        nom = valeur.attr if isinstance(valeur, ast.Attribute) else (
-            valeur.id if isinstance(valeur, ast.Name) else "")
-        return bool(re.match(r"HTTP_[45]\d\d_", nom))
-    return False
 
 
 class ShapeReader:
@@ -505,56 +475,6 @@ class ShapeReader:
                     and statement.func.attr in MUTATIONS_OPAQUES:
                 return None
         return enrichie
-
-
-_PORTEES_IMBRIQUEES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda,
-                       ast.ClassDef)
-
-
-def _parcours_propre(node):
-    """`ast.walk` qui ne DESCEND PAS dans les fonctions ou classes imbriquees.
-
-    ACHT1993 — `ast.walk` sur la vue lisait aussi les `return` d'une fonction
-    locale (`def carte(iv): return {...}`) et les unissait a ceux de la vue :
-    la forme lue etait fausse. La definition imbriquee est rendue (son nom
-    reste resoluble), son corps n'est pas parcouru.
-    """
-    file = deque(ast.iter_child_nodes(node))
-    while file:
-        courant = file.popleft()
-        yield courant
-        if not isinstance(courant, _PORTEES_IMBRIQUEES):
-            file.extend(ast.iter_child_nodes(courant))
-
-
-def _fonction_locale(fonction, appel: ast.Call):
-    """La `def` imbriquee dans `fonction` appelee nue par `appel`, ou None."""
-    if fonction is None or not isinstance(appel.func, ast.Name):
-        return None
-    for noeud in _parcours_propre(fonction):
-        if isinstance(noeud, (ast.FunctionDef, ast.AsyncFunctionDef)) \
-                and noeud.name == appel.func.id:
-            return noeud
-    return None
-
-
-def _local_assignments(node):
-    """nom -> expression affectee UNE SEULE fois (`resultat = {...}`, `d = f()`).
-
-    PACT175 (b) — la version d'origine ne retenait que les Dict litteraux et
-    BANNISSAIT tout le reste : `data = selectors.stats(…)` puis
-    `return Response(data)` — la convention de TOUT le depot — etait illisible.
-    Un nom reaffecte reste banni : sa forme finale n'est pas certaine.
-    """
-    out, banned = {}, set()
-    for statement in _parcours_propre(node):
-        if isinstance(statement, ast.Assign) and len(statement.targets) == 1 \
-                and isinstance(statement.targets[0], ast.Name):
-            name = statement.targets[0].id
-            if name in out:
-                banned.add(name)               # reaffecte : trop incertain
-            out[name] = statement.value
-    return {k: v for k, v in out.items() if k not in banned}
 
 
 # ===========================================================================
@@ -1155,7 +1075,8 @@ _ENDPOINT = re.compile(r"^(?P<verbe>[A-Z]+)\s+(?P<chemin>/\S*)$")
 FORME_SERVEUR = "forme_serveur"
 FORME_COMPLETE = "complete"
 FORME_PARTIELLE = "partielle"
-FORMES_DECLARABLES = (FORME_COMPLETE, FORME_PARTIELLE)
+FORME_ELEMENT = "element"
+FORMES_DECLARABLES = (FORME_COMPLETE, FORME_PARTIELLE, FORME_ELEMENT)
 
 #: `<str:token>`, `<int:pk>`, `{id}` : les parametres de chemin cote SERVEUR.
 #: `normalise_call` ne connait que le trou du frontend (`${...}`), il refusait
@@ -1245,13 +1166,11 @@ def echantillons_de_contrat(shapes, racine: Path = None, lecteur_serveur=None):
                 f"`{FORME_SERVEUR}` vaut {declaration!r} : les seules valeurs "
                 f"declarables sont {' et '.join(repr(v) for v in FORMES_DECLARABLES)}"))
             continue
-        if declaration == FORME_PARTIELLE:
-            # ACHT1993 — l'echantillon ECRIT qu'il ne porte qu'un morceau de la
-            # reponse (une cle additive, ou UN element d'un tableau comme
-            # `visites/calendrier_visite.json`) : le confronter a la carte
-            # complete de sa route est un faux rouge par construction. Tant que
-            # la route n'etait pas lisible le silence le protegeait ; des
-            # qu'elle le devient, la declaration doit tenir.
+        if declaration == FORME_ELEMENT:
+            # ACHT1993 — l'exemple decrit UN element d'un tableau de la reponse
+            # (`visites/calendrier_visite.json` : une ligne de `events`) : ses
+            # cles ne sont pas a la racine. Un exemple `partielle`, lui, reste
+            # compare des que sa route est lisible, comme avant.
             continue
         forme = par_route.get(chemin)
         if forme is None and declaration == FORME_COMPLETE \
@@ -1490,9 +1409,8 @@ def _routes_sous_exemple(racine: Path = None) -> dict:
         entete = _ENDPOINT.match(str((document or {}).get("endpoint", "")).strip())
         if not entete:
             continue
-        if (document or {}).get(FORME_SERVEUR) == FORME_PARTIELLE:
-            # ACHT1993 — un morceau de reponse ne peut pas etre importe a la
-            # place de la reponse : il n'oblige aucun test a le faire.
+        if (document or {}).get(FORME_SERVEUR) == FORME_ELEMENT:
+            # ACHT1993 — un element ne s'importe pas a la place de la reponse.
             continue
         route = normalise_call(entete.group("chemin"), "api/django")
         if route:

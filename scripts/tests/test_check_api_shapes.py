@@ -490,17 +490,19 @@ class EchantillonDeContratTests(unittest.TestCase):
             ' "exemple": {"en_cours": {}}}')
         self.assertEqual([c[4] for c in constats], ["echeances_dues"])
 
-    def test_un_exemple_declare_partiel_n_est_pas_confronte_a_la_carte(self):
+    def test_un_exemple_d_element_n_est_pas_confronte_a_la_carte(self):
         # ACHT1993 — `visites/calendrier_visite.json` decrit UN element du
         # tableau `events` : aucune de ses cles n'est a la racine de la reponse.
-        # Declare `forme_serveur: partielle`, il n'est plus compare ; sans la
-        # declaration, il rougit toujours.
+        # Declare `forme_serveur: element`, il n'est plus compare ; sans la
+        # declaration, ou `partielle`, il rougit toujours.
         partiel = ('"endpoint": "GET /api/django/ao/tableau-marches/",'
                    ' "exemple": {"type": "visite", "id": 7}}')
         self.assertEqual(
-            self._constats('{"forme_serveur": "partielle", ' + partiel), [])
-        self.assertEqual(sorted(c[4] for c in self._constats('{' + partiel)),
-                         ["echeances_dues", "en_cours", "id", "type"])
+            self._constats('{"forme_serveur": "element", ' + partiel), [])
+        for tete in ('{', '{"forme_serveur": "partielle", '):
+            self.assertEqual(
+                sorted(c[4] for c in self._constats(tete + partiel)),
+                ["echeances_dues", "en_cours", "id", "type"])
 
     def test_une_nature_incompatible_rougit(self):
         # LE plantage du 03/08 : `echeances_dues` est un NOMBRE cote serveur,
@@ -830,11 +832,11 @@ tableauMarches.mockResolvedValue({ data: PAYLOAD })
             + self.TEST_LITTERAL)
         self.assertEqual(self._constats(source), [])
 
-    def test_un_exemple_PARTIEL_n_oblige_aucun_test_a_l_importer(self):
+    def test_un_exemple_d_ELEMENT_n_oblige_aucun_test_a_l_importer(self):
         # ACHT1993 — un morceau de reponse ne remplace pas la reponse.
         write(self.apps / "ao" / "contract_samples" / "tableau_marches.json",
               '{"endpoint": "GET /api/django/ao/tableau-marches/",'
-              ' "forme_serveur": "partielle", "exemple": {"echeances_dues": 2}}')
+              ' "forme_serveur": "element", "exemple": {"echeances_dues": 2}}')
         self.assertEqual(self._constats(self.TEST_LITTERAL), [])
 
     def test_un_test_qui_importe_le_JSON_de_l_exemple_passe(self):
