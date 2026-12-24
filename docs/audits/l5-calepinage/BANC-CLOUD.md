@@ -498,3 +498,24 @@ Sur le banc le proxy les refuse toutes ; **en CI le réseau est ouvert : ces tes
 | vitest `apps/web` | 366 fichiers, 11 470 / 11 470 |
 
 Les 2 rouges Django sont propres au banc : `test_cal224_perf…test_composition_a_2000_modules_reste_sous_la_borne` (50,3 ms pour 30 ms, sous charge ; vert au repos au passage précédent, non rejoué au repos sur cette tête) et `test_split_devis_solar…test_empreintes_html_identiques` (identique sur `origin/main`). **Rouges propres au lot sur `ba88449308` : 0.** Cette tête est antérieure à l'entrée de l'assemblage dans la base : la CI complète sur l'assemblage est en cours (vérificateur Opus).
+
+## `lot69/cloud-banc76` @ `0bdf5d025e` — corrections du banc sur la base `0867dc1ea4` (contre-vérification Opus en cours)
+
+**En tête : un texte vu par l'équipe change** (il décide de ce qui est remis au client) — étiquettes de public alignées sur D-ACAL-372 (« Distributeur : schéma unifilaire, note de calcul, plan de masse ; client : rapport d'étude, manuel, pertes par poste ; interne : plan de recollement, DXF, tableurs, rapport d'ombrage ; chaque document porte son public à l'écran ») :
+
+| Pièce | Avant | Après |
+|---|---|---|
+| `rapport_ombrage` | Pour : le client | Usage interne |
+| `document_asbuilt` (pris pour le « plan de recollement ») | Pour : le client | Usage interne |
+| `schema_unifilaire` | Pour : le poseur et le distributeur | Pour : le distributeur |
+
+Déjà conformes, inchangés : `note_calcul_pdf`, `plan_masse_pdf`, `rapport_etude`, `manuel_proprietaire`, `pertes_en_postes`, `dxf`, `tableur_xlsx`, `tableur_csv`. **Non nommés par la décision, laissés tels quels (à trancher)** : `dossier_fin_chantier` (client — il contient `document_asbuilt`, désormais interne), `image_3d` (client), `presentation_compacte`, `export_projet_json`, `diagramme_pertes`, `kml` (internes), `plan_cablage`, `planche_*`, `plan_pose_pdf`, `plan_toiture_pdf`, `plan_lestage_pdf`, `pack_technique` (poseur). `publics_pieces.py` (table serveur de `docs-107b`) n'est pas dans l'arbre : valeurs alignées seulement.
+
+**Commits sur la base** :
+
+- `3873f53cb8` — `check_frontend_query_params` : marqueur `parametres-requete` dans `PanneauDocuments.jsx`.
+- `f63d2af441` — fusion de la base ; conflit sur `jeuReglages.test.ts` / `zones.test.ts` (la base a entre-temps factorisé le même bloc dans `boiteReport.testutil.ts`) : version de la base gardée, celle du banc (`0a1e3e8c7e`) retirée ; vitest des 2 fichiers 189 verts.
+- `33dc945c9d` — **rouge venu de la base** : `36373e0267` ajoute 2 appels CO₂ à `calepinageApi` sans régénérer le golden (3 échecs `node --test`, 153 → 155) ; golden régénéré, diff = ces 2 entrées.
+- `0bdf5d025e` — D-ACAL-372 : `publics.js` ; assertion de `PanneauDocuments.test.jsx` resserrée (1 999 lignes, inchangé) ; `exportProjet.test.mjs` vérifie les 11 pièces nommées.
+
+**Sur `0bdf5d025e`** : `check_frontend_query_params`, `check_duplicats_litteraux`, `check_api_shapes`, `check_forme_code`, `check_test_placement` rc 0 ; `node --test` 4 749 tests, 0 échec ; vitest `PanneauDocuments.test.jsx` 112 verts ; eslint rc 0. **Non vérifié** : Django, `lint-imports`, suites vitest complètes.
