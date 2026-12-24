@@ -186,7 +186,7 @@ def reviser_devis_apres_visite(devis, *, user=None):
             {'produit': ligne['produit_id'], 'designation': ligne['designation'],
              'quantite': str(ligne['quantite']), 'prix_unitaire': str(ligne['prix_unitaire']),
              'ordre': ordre,
-             **({'variante': ligne['variante']} if ligne.get('variante') else {})}
+             **{c: ligne[c] for c in ('variante', 'role_devis') if ligne.get(c)}}
             for ordre, ligne in enumerate(lignes)]
         entrees = entrees_pour_etude_params(etude.get('entrees_resolues'))
         if scenario:

@@ -73,8 +73,9 @@ def specs_des_lignes_moteur(lignes):
          'quantite': str(ligne['quantite']),
          'prix_unitaire': str(ligne['prix_unitaire']),
          'ordre': ordre,
-         # Fondateur 26/10/2026 — C&I à deux options : la ligne dit son option.
-         **({'variante': ligne['variante']} if ligne.get('variante') else {})}
+         # Fondateur 26/10/2026 — C&I à deux options : la ligne dit son option
+         # (et le rôle que le moteur lui donne, quand il le dit).
+         **{c: ligne[c] for c in ('variante', 'role_devis') if ligne.get(c)}}
         for ordre, ligne in enumerate(lignes)]
 
 

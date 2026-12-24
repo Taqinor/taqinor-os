@@ -134,7 +134,7 @@ def _ecrire(devis, avec, nombre, maxi, lignes, user):
     composition = [
         {'produit': ligne['produit_id'], 'designation': ligne['designation'],
          'quantite': str(ligne['quantite']), 'prix_unitaire': str(ligne['prix_unitaire']),
-         'ordre': ordre, **({'variante': ligne['variante']} if ligne.get('variante') else {})}
+         'ordre': ordre, **{c: ligne[c] for c in ('variante', 'role_devis') if ligne.get(c)}}
         for ordre, ligne in enumerate(lignes)]
     options = dict((devis.etude_params or {}).get('options') or {}, nb_batteries=nombre)
     banque = {'produit': avec['batterie'].get('produit'),
