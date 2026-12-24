@@ -244,7 +244,7 @@ describe('Sur le toit — tour 4', () => {
     await waitFor(() => expect(dore()).toHaveAccessibleDescription('Photo possible une fois les consignes lues.'))
     expect(dore()).toBeDisabled()
     api.getSafety.mockResolvedValue({ data: { signe: true, items: [] } })
-    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
     await waitFor(() => expect(dore()).toBeEnabled())
   })
   it('T4-TOIT-6 et G8 — chevron dans « Check-list » ; « Arrivée » s’ouvre sur place et mène au détail', async () => {
