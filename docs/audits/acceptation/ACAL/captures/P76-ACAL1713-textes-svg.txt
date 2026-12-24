@@ -1,0 +1,64 @@
+Schéma unifilaire — installation photovoltaïque
+Schéma de principe
+Panneau Canadian
+Solar 710W
+16 modules · 710 Wc
+2 × 8 modules
+Coffret DC
+2 chaîne(s) raccordée(s)
+Onduleur hybride
+Deye 10kW Triphasé
+10,0 kW · triphasé
+2 entrée(s) MPPT · η 97,0 %
+Chaîne 1
+Chaîne 2
+MPPT · 1/1 chaîne(s)
+Barrette de terre unique — liaison équipotentielle des masses (T1 / T2)
+Nomenclature des équipements
+Repère
+Désignation
+Qté
+Panneau Canadian Solar 710W
+16 u
+Onduleur hybride Deye 10kW Triphasé
+1 u
+QDC1
+Interrupteur-sectionneur DC en amont de l'onduleur
+1 u
+QAC1
+Disjoncteur AC tétrapolaire courbe C
+1 u
+PAC1
+Parafoudre AC Type 2 triphasé
+1 u
+ARM1
+Coffret de protection AC/DC (tableau)
+1 u
+T2
+Liaison équipotentielle des masses (structure, cadres
+modules, coffrets)
+1 u
+Barrette de terre
+1 u
+Calibres et sections à calculer : aucune norme électrique choisie.
+Schéma de principe
+Client
+cloud8-J original my1cxcxe1
+Référence
+cloud8-J original my1cxdvb2 — Provisoire — conception
+en recalcul
+Puissance crête
+11,36 kWc
+Modules
+Panneau Canadian Solar 710W
+Onduleur
+Onduleur hybride Deye 10kW Triphasé
+Régime / phases
+Régime non précisé · triphasé
+Date
+24/12/2026
+Indice
+A
+Calibres et sections non calculés : aucune norme électrique n'est choisie — choisissez-la dans « Norme électrique » des
+réglages. Cette planche ne montre que les appareils, leur nombre et leurs repères. Côté alternatif non dessiné
+(disjoncteur AC, compteur de production, TGBT, compteur du réseau) : il dépend de la norme.

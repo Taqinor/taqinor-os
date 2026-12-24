@@ -1,6 +1,6 @@
 ===== resultats
 Calepinages
-cloud8-E 2152 MY0XNRJS327 — Casablanca
+cloud8-E 2152 MY1BQLOP711 — Casablanca
 16 panneaux · 11,52 kWc · 1 onduleur 10 kW — enregistré : 8 panneaux · 5,68 kWc
 Montrer au client
 
@@ -12,14 +12,13 @@ Guidé
 Expert
 Resynchroniser le devis
 
-Calepinage cloud8-E 2152 MY0XNRJS327 chargé. Ajustez la conception, puis « Enregistrer le calepinage ».
+Calepinage cloud8-E 2152 MY1BQLOP711 chargé. Ajustez la conception, puis « Enregistrer le calepinage ».
 
 À régler
 
 Zone 1 : le module de ce pan ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste.
 
 Choisir un module
-En savoir plus
 Toit
 en cours
 1 à régler
@@ -51,7 +50,7 @@ kWh
 De la consommation
 46
 %
-Consommation comptée par an : 4 392 kWh au calepinage, d'après « saisie du calepinage » ; 18 930 kWh au devis DEV-202612-0002, d'après « fiche du lead : facture d'hiver et facture d'été ». La part de la consommation couverte n'est pas calculée sur la même base.
+Consommation comptée par an : 4 392 kWh au calepinage, d'après « saisie du calepinage » ; 18 930 kWh au devis DEV-202612-0003, d'après « fiche du lead : facture d'hiver et facture d'été ». La part de la consommation couverte n'est pas calculée sur la même base.
 Pourquoi ce chiffre ?
 Pertes au total
 26,5
@@ -61,7 +60,7 @@ Pertes au total
 %
 Même site, mêmes panneaux, sans la perte par faible éclairement, que PVGIS compte
 
-Le devis lié DEV-202612-0002 : L'économie annuelle n'est pas la même : 15 121 MAD par an au devis, 14 197 pour la conception du calepinage. « Resynchroniser le devis » (étape Documents) montre ce qui changerait.
+Le devis lié DEV-202612-0003 : L'économie annuelle n'est pas la même : 15 121 MAD par an au devis, 14 197 pour la conception du calepinage. « Resynchroniser le devis » (étape Documents) montre ce qui changerait.
 
 4 points électriques restent à régler : le résultat peut changer. Aller à l’étape Électrique
 
@@ -205,7 +204,7 @@ Aucune fourchette habituelle n'est affichée : la page publiée relue ne donne a
 2,0 %
 Énergie livrée
 9 169 kWh · 73,5 %
-13 réglages utilisent des valeurs publiées, non mesurées sur ce chantier (reflets du verre, façon de calculer les reflets, réflexion du sol, perte des premières heures de soleil, pas de temps du calcul, échauffement selon la pose, qualité des panneaux à la sortie d’usine, écarts entre panneaux, poussière sur les panneaux, câble entre l’onduleur et le tableau, câbles entre les panneaux et l’onduleur, arrêts de l’installation, panneaux double face : écart de la face arrière). Voir les sources
+13 réglages utilisent des valeurs publiées, non mesurées sur ce chantier (reflets du verre, façon de calculer les reflets, réflexion du sol, vieillissement de la première année, pas de temps du calcul, échauffement selon la pose, qualité des panneaux à la sortie d’usine, écarts entre panneaux, poussière sur les panneaux, câble entre l’onduleur et le tableau, pertes dans les câbles côté panneaux, arrêts de l’installation, panneaux double face : écart de la face arrière). Voir les sources
 Ce que ce résultat suppose
 Poussière et salissure : 3,0 %
 Vieillissement initial : 1,0 %
@@ -217,6 +216,7 @@ Allée technique
 allée technique de 0,60 m (valeur du moteur : rien n'est réglé)
 À vérifier : panneau Allées de l'atelier (largeur de l'allée technique)
 Détail des pertes et réglages
+Versions de la pose
 Pertes supposées
 3 pertes appliquées au calcul
 Poussière
@@ -227,7 +227,7 @@ Production sur la durée : la fiche du module ne porte pas sa dégradation. Non 
 Préparer les documents
 ===== electrique
 Calepinages
-cloud8-E 2152 MY0XNRJS327 — Casablanca
+cloud8-E 2152 MY1BQLOP711 — Casablanca
 16 panneaux · 11,52 kWc · 1 onduleur 10 kW — enregistré : 8 panneaux · 5,68 kWc
 Montrer au client
 
@@ -239,14 +239,13 @@ Guidé
 Expert
 Resynchroniser le devis
 
-Calepinage cloud8-E 2152 MY0XNRJS327 chargé. Ajustez la conception, puis « Enregistrer le calepinage ».
+Calepinage cloud8-E 2152 MY1BQLOP711 chargé. Ajustez la conception, puis « Enregistrer le calepinage ».
 
 À régler
 
 Zone 1 : le module de ce pan ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste.
 
 Choisir un module
-En savoir plus
 Toit
 en cours
 à relire
@@ -295,8 +294,10 @@ Onduleur réseau Huawei 20kW Triphasé (Huawei) · En stock
 Onduleur réseau Huawei 25kW Triphasé (Huawei) · En stock
 Onduleur réseau Huawei 50kW Triphasé (Huawei) · En stock
 Onduleur réseau Huawei 5kW Monophasé (Huawei) · En stock
+Nombre d’onduleurs de ce modèle
+Enregistrer
 
-Repris du devis DEV-202612-0002 (option avec batterie) : Onduleur hybride Deye 10kW Triphasé · 1 onduleur · chaînes de 8 modules.
+Repris du devis DEV-202612-0003 (option avec batterie) : Onduleur hybride Deye 10kW Triphasé · 1 onduleur · chaînes de 8 modules.
 
 Schéma électrique
 Dessiné tout seul à partir du raccordement
@@ -308,14 +309,14 @@ Batterie Deye BOS-B Pro haute tension — 16 kWh (Deye) · En stock
 Batterie Dyness 10 kWh (Dyness) · En stock
 Batterie Dyness 5 kWh (Dyness) · En stock
 Batterie Dyness PowerBrick SC 16 kWh (Dyness) · En stock
-cloud8-E Batterie A MY0XNTJQ252 · En stock
-cloud8-E Batterie B MY0XNTJQ252 · En stock
+cloud8-E Batterie A MY1BQLP7312 · En stock
+cloud8-E Batterie B MY1BQLP7312 · En stock
 
-Aucune batterie désignée ici : le schéma montre la batterie du devis (« 1 × cloud8-E Batterie A MY0XNTJQ252 + 1 × cloud8-E Batterie B MY0XNTJQ252 », 2 unités).
+Aucune batterie désignée ici : le schéma montre la batterie du devis (« 1 × cloud8-E Batterie A MY1BQLP7312 + 1 × cloud8-E Batterie B MY1BQLP7312 », 2 unités).
 
 Réglages avancés
 Voir les résultats
 ===== batterie
 Capacité utile déduite de la capacité nominale et de la profondeur de décharge (fiche).
 Capacité utile déduite de la capacité nominale et de la profondeur de décharge (fiche).
-Plusieurs groupes de batteries sont déclarés : ils sont dispatchés comme UNE banque (c’est le même point de livraison). L’énergie restituée et le nombre de cycles ne sont donc PAS publiés groupe par groupe — les répartir au prorata serait un chiffre inventé.
+Plusieurs groupes de batteries sont déclarés : ils sont dispatchés comme une seule banque (c’est le même point de livraison). L’énergie restituée et le nombre de cycles ne sont donc pas publiés groupe par groupe — les répartir au prorata serait un chiffre inventé.
