@@ -109,6 +109,13 @@ describe('ComparaisonProjets (CALX342)', () => {
       .not.toBe('—')
   })
 
+  it('UN-CHIFFRE-FORMAT — le taux d’autoconsommation s’écrit en entier, comme dans l’atelier', async () => {
+    rendre()
+    const grille = await screen.findByRole('grid')
+    const cellule = within(grille).getByTestId(`cal-comparaison-self_consumption_rate-${SIMULE.id}`)
+    expect(cellule.textContent.replace(/\s/g, ' ')).toBe(`${Math.round(SIMULE.self_consumption_rate * 100)} %`)
+  })
+
   it('liste les identifiants ignorés avec le motif du serveur', async () => {
     rendre()
     const bloc = await screen.findByTestId('cal-comparaison-refus')
