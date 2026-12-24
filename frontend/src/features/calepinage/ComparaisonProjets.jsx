@@ -117,7 +117,7 @@ export default function ComparaisonProjets() {
   const [motifClasseur, setMotifClasseur] = useState(null)
   const [classeurEnCours, setClasseurEnCours] = useState(false)
 
-  const { data, loading, error } = useResource(
+  const { data, loading, error, refetch } = useResource(
     (p) => calepinageApi.calepinages.comparerProjets(p.ids),
     { ids },
     {
@@ -185,7 +185,7 @@ export default function ComparaisonProjets() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-semibold">Comparer des calepinages</h1>
         <Button size="sm" variant="outline" onClick={telechargerClasseur}
-          disabled={!lignes.length || classeurEnCours} data-testid="cal-comparaison-classeur">
+          disabled={!lignes.length || classeurEnCours || Boolean(error)} data-testid="cal-comparaison-classeur">
           <Download size={16} aria-hidden="true" />
           {classeurEnCours ? 'Préparation…' : 'Télécharger le classeur'}
         </Button>
@@ -195,7 +195,9 @@ export default function ComparaisonProjets() {
         <Card className="border-destructive/50 bg-destructive/5 p-3" role="alert">
           <div className="flex items-start gap-2 text-sm text-destructive">
             <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-            <span>{error}</span>
+            {/* Lot 69 — la comparaison déjà lue reste dessous, dite « pas à jour ». */}
+            <span className="flex-1">{data ? `La comparaison affichée n’est pas à jour. ${error}` : error}</span>
+            <Button type="button" size="sm" variant="outline" onClick={refetch}>Réessayer</Button>
           </div>
         </Card>
       ) : null}
@@ -214,7 +216,7 @@ export default function ComparaisonProjets() {
         </Card>
       ) : null}
 
-      {!error && lignes.length > 0 ? (
+      {lignes.length > 0 ? (
         <Card className="overflow-x-auto p-0">
           <table role="grid" aria-label="Comparaison des calepinages" className="w-full text-sm">
             <thead>
