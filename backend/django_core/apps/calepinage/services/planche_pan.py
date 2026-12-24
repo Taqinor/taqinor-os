@@ -287,11 +287,10 @@ def _portee_jusqu_au_contour(point, sens, contour):
     """La distance de ``point`` au contour, mesurée PARALLÈLEMENT à ``sens``
     (le premier croisement), ou ``None`` : rien n'est supposé.
 
-    ACAL1712 — un sommet posé SUR une rive (à ``_CONTACT_M`` près) : si
-    ``sens`` sort du pan par cette rive (normale extérieure dans le sens de la
-    mesure), la cote vaut 0 (le champ touche CETTE rive) ; s'il y entre, la rive
-    de départ n'est pas la rive en face et ne compte pas (elle faisait lire
-    E = 0 à un champ collé à l'ouest)."""
+    ACAL1712 — un sommet posé SUR une rive (à ``_CONTACT_M`` près) qui regarde ``sens`` (normale extérieure à
+    45° au plus) donne 0 : le champ touche CETTE rive. G1 — une rive touchée qui ne la regarde pas (la rive de
+    départ, ou celle que la mesure LONGE, droite à l'arrondi près) ne dit rien : elle faisait lire « Sud : 0,00 m »
+    à un champ collé à l'ouest qui gardait 0,95 m au sud."""
     contour = list(contour)
     # Orientation du contour : la normale extérieure d'une arête (ex, ey) est
     # (ey, −ex) pour un contour direct, (−ey, ex) sinon.
@@ -304,16 +303,20 @@ def _portee_jusqu_au_contour(point, sens, contour):
         denominateur = sens[0] * ey - sens[1] * ex
         if abs(denominateur) < _TOLERANCE:
             continue
+        longueur = math.hypot(ex, ey)
+        regarde = signe * (ey * sens[0] - ex * sens[1]) >= longueur * math.cos(math.radians(45.0))
+        if not regarde and _distance_point_segment(point, a, b) <= _CONTACT_M:
+            continue
         dx, dy = a[0] - point[0], a[1] - point[1]
         t = (dx * ey - dy * ex) / denominateur
         u = (dx * sens[1] - dy * sens[0]) / denominateur
-        if t >= -_CONTACT_M and -_TOLERANCE <= u <= 1.0 + _TOLERANCE:
-            sortie = signe * (ey * sens[0] - ex * sens[1]) > 0
-            croisements.append((t, sortie))
-    if any(t <= _CONTACT_M and sortie for t, sortie in croisements):
-        return 0.0  # un zéro POSITIF : jamais « −0,00 »
-    loin = [t for t, _sortie in croisements if t > _CONTACT_M]
-    return min(loin) if loin else None
+        marge = _CONTACT_M / longueur  # un coin posé à l'arrondi près reste sur sa rive
+        if t >= -_CONTACT_M and -marge <= u <= 1.0 + marge:
+            croisements.append(t)
+    if not croisements:
+        return None
+    proche = min(croisements)
+    return 0.0 if proche <= _CONTACT_M else proche  # un zéro POSITIF : jamais « −0,00 »
 
 
 def _distances_aux_rives(pan, modules_du_pan):

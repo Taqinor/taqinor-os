@@ -790,6 +790,20 @@ class DistancesAuxRivesTest(SimpleTestCase):
             # Jamais « −0,00 » : une distance nulle est un zéro positif.
             self.assertEqual(math.copysign(1.0, distances[cote]['distance']), 1.0)
 
+    def test_g1_en_pleine_rive_le_reliquat_de_la_trame_est_mesure(self):
+        """G1 — 5 × 6 modules paysage (2,384 × 1,303) collés au nord et à l'ouest d'un pan de 12,003 × 9,018 dont
+        les rives sont droites à 1e-8 m près : le sud garde 0,95 m, il se lit 0,95 (jamais 0,00 par la rive ouest,
+        quasi parallèle à la mesure), y compris quand cette rive est biaisée d'un degré."""
+        centres = [(-4.809640645 + 2.404 * i, 3.857504611 - 1.353 * j) for i in range(5) for j in range(6)]
+        for biais in (0.0, 0.16):
+            pan = dict(pan_de_10_sur_6('landscape'), module_m=(2.384, 1.303), points=[
+                (-6.001640645, 4.509004611), (6.001640617, 4.509004580), (6.001640617, -4.509004596),
+                (-6.001640590 - biais, -4.509004596)])
+            distances, _ = self.mesures(pan, modules_aux_marges(pan, centres))
+            for cote, attendu in (('N', 0.0), ('S', 0.950009), ('E', 0.003281)):
+                self.assertAlmostEqual(distances[cote]['distance'], attendu, places=4, msg=(cote, biais))
+            self.assertAlmostEqual(distances['O']['distance'], 0.0, places=4, msg=biais)
+
     def test_orientation_non_enregistree_aucune_distance_et_motif_nomme(self):
         pan = pan_de_10_sur_6('portrait')
         modules = modules_aux_marges(pan, CENTRES_AUX_MARGES)
