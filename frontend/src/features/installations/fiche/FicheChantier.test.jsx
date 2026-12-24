@@ -759,4 +759,34 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       expect(api.getLienWhatsappChantier).not.toHaveBeenCalled()
     })
   })
+
+  describe('T6-2 — « Renseigner le dossier réseau » mène au champ', () => {
+    const DOSSIER = { cle: 'dossier_82_21', libelle: 'Renseigner le dossier réseau', detail: null, geste: null }
+    const CODES = ['installation_voir', 'installation_gerer', 'intervention_gerer']
+
+    it('Responsable : le bouton ouvre l’Aperçu, le statut du dossier défile à l’écran et reçoit le focus', async () => {
+      const avant = Element.prototype.scrollIntoView
+      const vers = vi.fn()
+      Element.prototype.scrollIntoView = function defiler() { vers(this.id) }
+      try {
+        ouvrir({ servi: { ...detail, prochaine_action: DOSSIER }, auth: { role: 'responsable', permissions: CODES } })
+        await userEvent.click(await screen.findByRole('button', { name: 'Ouvrir le dossier réseau' }))
+        await vi.waitFor(() => expect(document.activeElement?.id).toBe('ch-dstatut'))
+        expect(document.activeElement).toBeEnabled()
+        expect(vers).toHaveBeenLastCalledWith('ch-dstatut')
+      } finally { Element.prototype.scrollIntoView = avant }
+    })
+
+    it('Technicien : la phrase et qui agit, sans bouton vers un champ fermé', async () => {
+      ouvrir({ servi: { ...detail, prochaine_action: DOSSIER, peut_modifier: false }, auth: { role: 'normal', role_nom: 'Technicien', permissions: CODES } })
+      expect(await screen.findByText('Renseigner le dossier réseau')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Ouvrir le dossier réseau' })).toBeNull()
+      expect(screen.getByText('À faire par le responsable du chantier.')).toBeInTheDocument()
+    })
+  })
+
+  it('T6-3 — « sans nouvelle » : la phrase de la carte dans l’en-tête dès que le détail sert le nombre de jours', async () => {
+    ouvrir({ servi: { ...detail, etat_fiche: { niveau: 'a_surveiller', libelle: 'Acompte reçu' }, sans_nouvelle_jours: 9 } })
+    await vi.waitFor(() => expect(document.querySelector('.ch-bandeau__etat')).toHaveTextContent(/Client sans nouvelle depuis 9\sjours/))
+  })
 })

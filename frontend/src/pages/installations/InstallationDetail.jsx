@@ -14,6 +14,7 @@ import useReservesOuvertes, { questionReception } from '../../features/installat
 import { SERIE_NON_ENREGISTREE, retourDeLaFiche, serieTapee } from '../../features/installations/fiche/sortieFiche'
 import MiseEnService from '../../features/installations/fiche/MiseEnService'
 import GestesIntervention from '../../features/installations/fiche/GestesIntervention'
+import { ANCRES_APERCU } from '../../features/installations/fiche/ancresApercu'
 import { etatIntervention, nomDuCollegue, pourAnnulation } from '../../features/installations/fiche/interventions'
 import useContactClient from '../../features/installations/fiche/useContactClient'
 import usePeutOuvrirPlanning from '../../features/installations/fiche/usePeutOuvrirPlanning'
@@ -264,7 +265,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   useEffect(() => {
     if (!demandeDetail || demandeDetail.n === demandeTraitee.current || !detailOuvert) return
     const { cible } = demandeDetail
-    if (cible && tab !== (cible === 'plan' ? 'apercu' : cible)) return
+    const ancre = ANCRES_APERCU[cible]
+    if (cible && tab !== (ancre ? 'apercu' : cible)) return
     const corps = document.getElementById('ch-tout-le-detail-corps')
     if (!corps || corps.hidden) return
     // Le panneau d'un onglet qu'on vient d'activer peut n'être monté qu'à
@@ -272,15 +274,15 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     let essais = 0
     let image = null
     const agir = () => {
-      const plan = cible === 'plan' ? document.getElementById('ch-detail-plan-pose') : null
-      if (cible === 'plan' && !plan && essais < 10) {
+      const plan = ancre ? document.querySelector(ancre) : null
+      if (ancre && !plan && essais < 10) {
         essais += 1
         image = requestAnimationFrame(agir)
         return
       }
       demandeTraitee.current = demandeDetail.n
       const titre = document.getElementById('ch-tout-le-detail')
-      ;(plan || titre)?.scrollIntoView?.({ block: 'start' })
+      ;(plan || titre)?.scrollIntoView?.({ block: cible === 'dossier' ? 'center' : 'start' })
       const focus = plan || (cible ? corps.querySelector('[role="tab"][aria-selected="true"]') : titre)
       focus?.focus?.({ preventScroll: true })
     }
@@ -1114,7 +1116,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   }
   // « plan » : l'encart du plan de pose (CalepinageRetenuCard) vit dans l'Aperçu.
   const ouvrirOnglet = (cle) => {
-    const onglet = cle === 'plan' ? 'apercu' : cle
+    const onglet = ANCRES_APERCU[cle] ? 'apercu' : cle
     if (!cle || onglet === tab) { allerAuDetail(cle); return }
     confirmLeaveIfDirty(serieTapee(), SERIE_NON_ENREGISTREE)
       .then((ok) => { if (ok) { setTab(onglet); allerAuDetail(cle) } })
@@ -1489,7 +1491,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                     </div>
                   ))}
                   <Button size="sm" variant="outline" className="self-start"
-                          onClick={() => navigate('/ventes/dossiers-reglementaires')}>
+                          id="ch-dossier-ouvrir" onClick={() => navigate('/ventes/dossiers-reglementaires')}>
                     Ouvrir le dossier réglementaire
                   </Button>
                 </div>

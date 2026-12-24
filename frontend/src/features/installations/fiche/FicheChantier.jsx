@@ -62,6 +62,7 @@ function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peu
     confirmer_pose: rappel,
     envoyer_rappel_whatsapp: rappel,
     donner_nouvelles: whatsapp,
+    renseigner_dossier: { libelle: 'Ouvrir le dossier réseau', onClick: () => ouvrirOnglet?.('dossier') },
     demander_acompte: vente,
     facturer_etape: vente,
   }).filter(([, g]) => g))
@@ -155,6 +156,10 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
   // compte « N sur M » pour tous ; la coche reste au bureau (`peut_confirmer` servi).
   // La relecture des photos reste un geste du bureau.
   const bureau = !chargement && installation.peut_modifier !== false
+  // T6-2 — le serveur nomme le manque sans geste : pour qui peut l'écrire, un bouton mène au champ.
+  const servie = installation.prochaine_action ?? null
+  const actionServie = servie?.cle === 'dossier_82_21' && !servie.geste && bureau && gerer
+    ? { ...servie, geste: 'renseigner_dossier' } : servie
   const rappel = useRappelPose({ installation, date: pose?.date_debut || installation.date_pose_prevue })
   const confirmationPose = useConfirmationPose({ id, jourPose, actif: !chargement, onFait: () => { chargerFil(); rafraichir?.() } })
   // Pose commencée (servi) : son premier jour et « jour 2 sur 4 », jamais la prochaine journée comme date de pose.
@@ -214,7 +219,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
           <div className="ch-fiche__haut">
             <FriseEtapes statut={installation.statut} frise={installation.frise ?? []}
               annule={Boolean(installation.annule)} complement={complement} />
-            <ProchaineAction action={installation.prochaine_action ?? null}
+            <ProchaineAction action={actionServie}
               gestes={tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peutPlanning, rappeler: rappel.rappeler, contact })}
               occupe={rappel.occupe} refus={rappel.refus || (GESTES_CONTACT.includes(installation.prochaine_action?.geste) ? contact?.refus : null)} />
             {rappel.dialogue}
