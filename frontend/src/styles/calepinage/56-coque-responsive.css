@@ -1891,6 +1891,8 @@
    outils et pastille en bas, « Soleil » sur une ligne (absent tant qu'il n'y a pas de toit), consigne que le doigt traverse. */
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 1023px) {
   .rp9-host.cal-coque.cal-coque[data-avance='0'] .cal-coque-scene #rp9-search { top: 4px; }
+  /* Sans toit, le champ reste à gauche du centre de la carte : au zoom d'ouverture, les coins hauts tombaient dessous. */
+  .rp9-host.cal-coque.cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search:not(:focus-within) { right: auto; width: 256px; }
   .rp9-host.cal-coque.cal-coque[data-avance='0'] #rp9-etat-vide { top: calc(var(--cal-libre-haut) + 56px) !important; pointer-events: none; padding: 4px 10px !important; font-size: 0.75rem !important; line-height: 16px !important; }
   .cal-coque .cal-coque-sur-carte .cal-barre-outils-carte { bottom: 8px; }
   /* « Terminer le tracé » / « Annuler le dernier point » prennent la rangée des outils, au bord droit (les outils défilent). */

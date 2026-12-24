@@ -1680,6 +1680,13 @@ const BLOC_COUCHE = (repere) => {
   return bloc
 }
 
+describe('M2 — téléphone couché : le champ Adresse reste à gauche des coins du toit', () => {
+  it('au zoom d’ouverture, le champ ne dépasse pas 256 px et s’élargit quand on y saisit', () => {
+    const bloc = BLOC_COUCHE('L2 — CARTE-COUVERTE')
+    expect(bloc).toContain('#rp9-search:not(:focus-within) { right: auto; width: 256px; }')
+  })
+})
+
 describe('TEL-COUCHE L1 — « Les panneaux » : le toit garde sa hauteur et rien ne sort de l’écran', () => {
   it('chiffres serrés, pièces du bas au ras du bord, panneau replié et calque calés sur les marges de 8 px', () => {
     const bloc = BLOC_COUCHE('L1 — TOIT-INVISIBLE')
