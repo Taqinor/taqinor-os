@@ -38,6 +38,35 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+
+## EN TÊTE — Conflit de fusion résolu (`faits_chantier.py`) : la source unique de la détection des montants
+
+Fusion de `origin/dev-l5-chantiers-lot3` (tête cfa850ec65), sans rebase ni force. Les deux intentions sont gardées.
+
+- **SOURCE UNIQUE** : `apps/documents/contrats/faits_chantier.py` — le motif `MONTANT_ECRIT`, `porte_un_montant(texte)` (la détection, booléen) et `texte_sans_montant(texte, langue='fr', mention=None)` (chaque LIGNE qui porte un montant est remplacée EN ENTIER par la mention ; jamais le seul mot « DH »). `mention` (apport du « serveur règles ») : la phrase d'un autre lecteur que l'acte, même détection.
+- **QUI L'APPELLE** :
+  - les actes : `contenu.sans_montant` → `faits_chantier.champs_libres_sans_montant` (réserves, conditions particulières, suite de la livraison, constats, délai de levée) et `contenu.py` (paragraphes d'articles : `porte_un_montant`) ;
+  - le chantier (« serveur règles ») : `installations/texte_libre.py` → `documents/contrats/services.texte_sans_montant` (un passe-plat de trois lignes vers la fonction ci-dessus, avec sa propre mention) pour le fil et le texte des réserves des profils sans le droit.
+- Vérifié : aucun autre motif de devise dans `apps/installations` (recherche du motif) ; une seule règle.
+- Rejoué après fusion : 108 tests sans base OK ; flake8 ; `lint-imports` 22 kept, 0 broken ; `check_tests_source_regex`, `check_api_shapes`, `check_openapi_shapes`, `check_frontend_errors`, `check_ownership`, `check_forme_code` OK. La liste des classes sans base rejouées est celle d'avant la fusion (27 classes) : une classe sans base AJOUTÉE par une autre session n'y est pas.
+- **GARDE ROUGE, HORS DE MON LOT, toujours là après fusion** : `check_garde_contact` échoue sur `apps/installations/whatsapp_client.py:50` (`_lien_ou_motif()`, lien wa.me sans garde de contact). Rouge aussi sur la branche du lot SEULE (vérifié à a8c21ecf6b, commit « un seul numéro contactable par chantier » d'une autre session). Non touché.
+
+## EN TÊTE — Rejeu des droits du tour 5 : P45-04 (phrases de l'acte contre l'état du chantier) et règle unique des montants
+
+Un seul commit pour les deux points (ils touchent les mêmes fichiers). Tests en base NON lancés ici.
+
+- **P45-04 — « Pose commencée le 23 décembre 2026 » puis « La pose est programmée dès l'encaissement ».** L'article « Paiement de cette étape » de l'acte de livraison ne porte plus la phrase « La pose est programmée dès l'encaissement de cette somme. » (ni sa version arabe) quand la pose est commencée ou faite. Le reste de l'article (la somme due) ne change pas.
+  - État lu : `selectors_recette.pose_lancee_pour_acte` (ajout dans un fichier de srv-fiche, comme les deux précédents) = un premier jour de pose réel, OU un chantier « en cours », installé, réceptionné, clôturé. Lu par `Lecture.pose_lancee()` (et son double pur), posé dans `contenu.options.pose_lancee` de l'acte de LIVRAISON seulement.
+  - CONTRAT : `options.pose_lancee` (booléen, NEUF) dans les deux exemples de PV de livraison de `acte_contractuel.json`. L'écran n'a rien à en faire ; un acte déjà émis (contenu figé) garde son texte.
+  - Deuxième phrase relue, même défaut : sans date de pose connue, l'acte disait « Date de pose à convenir » même sur un chantier en cours ou installé. Il dit maintenant « Pose commencée » (arabe « بدأ التركيب ») ; phrase reconnue comme phrase du système (`POSE_DATEE`), donc relue à chaque construction.
+  - Phrases conditionnelles relues sans changement : PV de réception (case « avec réserves », délai de levée : suivent les réserves ouvertes, tour 4/5) ; contrat (ne dépend pas de l'état de la pose).
+  - RESTE, non changé : variante « tranche réglée » de l'acte de livraison, « Le reste du prix sera exigible à la réception des travaux » — fausse seulement si l'acte de livraison est émis APRÈS la réception (cas anormal) ; « Pose commencée » est aussi la phrase d'un chantier installé sans date de pose (pas de « Pose faite »). À trancher si l'écran le montre.
+  - Test sans base : `test_acte_de_livraison_aucune_phrase_ne_contredit_l_etat_du_chantier` — huit cas (signé, matériel commandé, planifié, planifié avec premier jour réel, en cours, installé, réceptionné, clôturé), avec et sans date, français et arabe, sur l'acte RENDU.
+- **Règle unique de détection d'un montant écrit (coordination « serveur règles »).** `apps.documents.contrats.faits_chantier.porte_un_montant(texte)` (booléen) et `texte_sans_montant(texte, langue='fr')` (la ligne entière remplacée par la mention neutre). Module PUR (aucun modèle, aucune base) : `apps.installations` peut l'importer, de préférence dans la fonction. La version sans montant des actes n'appelle plus le motif directement. À NE PAS recopier : le motif `MONTANT_ECRIT`.
+  - Sur « S3 » : depuis le tour 5, la version sans montant remplace la LIGNE ENTIÈRE (le chiffre ne reste pas). Limite inchangée et connue : un chiffre SANS devise (« geste de 500 ») n'est pas reconnu.
+  - Test sans base : `test_une_seule_regle_de_detection_d_un_montant_ecrit`.
+
 ## EN TÊTE — Tour 5 vu à l'écran : PC5-01, PC5-02, PC5-03 (page publique du client)
 
 Un commit par point. Tests en base : écrits ou mis à jour, NON lancés ici. Tests sans base rejoués : voir la fin.
