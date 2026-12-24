@@ -896,13 +896,15 @@ function pretsAPoser(s) {
 
 function phrasePrets(s, prets) {
   const premier = prets?.[0]
+  // Le dossier réseau n'empêche pas « prêt » : il se dit à la place du résumé, pour tenir en deux lignes.
+  if (premier?.avertissement_dossier) return `${premier.client || premier.reference} : prêt, ${minuscule(premier.avertissement_dossier)}`
   if (premier) return `${premier.client || premier.reference} : ${premier.resume ? minuscule(premier.resume) : A_RENSEIGNER}`
   if (!prets) return null
   const avantPose = (s.par_etape ?? []).filter((e) => ['signe', 'materiel_commande', 'planifie'].includes(e.cle)).reduce((n, e) => n + e.nombre, 0)
   if (!avantPose) return 'Aucun chantier à poser'
   // AU6-4 — combien de points manquent à chacun n'est pas servi : la phrase ne compte pas, et nomme
   // les points de « Prêt à poser ? », en deux lignes.
-  return `${avantPose} à compléter : acompte, matériel, dossier réseau ou accord du client`
+  return `${avantPose} à compléter : acompte, matériel, équipe ou accord du client`
 }
 
 export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = null }) {

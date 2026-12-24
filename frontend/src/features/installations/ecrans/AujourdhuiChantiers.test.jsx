@@ -868,7 +868,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     rendre(d)
     const tuile = screen.getByRole('region', { name: 'Prêts à poser' })
     expect(tuile.querySelector('.ch-auj__valeur').textContent).toBe('1 chantier')
-    expect(tuile.querySelector('.ch-auj__pied').textContent).toBe('Villa Idrissi : matériel complet, acompte reçu, date de pose à fixer')
+    expect(tuile.querySelector('.ch-auj__pied').textContent).toBe('Villa Idrissi : prêt, dossier réseau non approuvé')
   })
 
   it('AU7-3 — heure prévue dépassée : « attendue depuis », ou « pas encore partie » ; jamais « arrivée vers »', () => {
@@ -1186,7 +1186,7 @@ describe('ACHT1402 verdict 2 — semaine, cartes et recherche', () => {
     expect(pied('Équipes sorties', d)).toBe('Toutes les équipes sont sorties')
     d.synthese.prets_a_poser = { nombre: 0, chantiers: [] }
     d.synthese.prets_a_dater = { nombre: 0, chantiers: [] }
-    expect(pied('Prêts à poser', d)).toBe('6 à compléter : acompte, matériel, dossier réseau ou accord du client')
+    expect(pied('Prêts à poser', d)).toBe('6 à compléter : acompte, matériel, équipe ou accord du client')
     d.synthese.par_etape = []
     expect(pied('Prêts à poser', d)).toBe('Aucun chantier à poser')
   })
