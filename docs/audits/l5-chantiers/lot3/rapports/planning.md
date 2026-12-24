@@ -233,3 +233,22 @@ Les vues de la semaine sont sorties dans `PlanningSemaine.vues.jsx` et la recher
 - Redater avec un technicien remplace le responsable du chantier (`_ecrire_chantier`), et aucun geste du Planning ne le rend (chantier 70 : Nadia Berrada remplacée par Hamza Chef). À décider : une nouvelle date doit-elle changer le responsable ?
 - F2 et F3 : la fenêtre « Passer outre » (marge du titre, `frontend/src/lib/passeOutre.js`) et ses phrases qui se répètent (`garde_absence.py`) sont communes.
 - Légende servie : « prise deux fois le même jour » ne parle pas encore d'une pose sur une absence.
+
+## Rejeu des droits, P43-03 (24/12/2026)
+
+Le détail `rejeu-p4-3/RAPPORT.md` n'était pas encore sur la branche d'intégration : corrigé d'après l'énoncé reçu et les gardes du serveur lues dans le code. **Rien n'a été vu dans un navigateur.**
+
+| Constat | Correction |
+|---|---|
+| « Indisponibilité » offerte à l'Admin Ventes, puis 403 | Déclarer et retirer une absence demandent le drapeau servi ET un droit d'écriture des chantiers (`installation_gerer`, `intervention_gerer`, `technicien_assign` ou `installation_export`, ou le palier admin) : la règle de la route (`SaisieIndisponibilite` / `IsResponsableOrAdmin`) |
+| Glisser une pose, « Changer la date », « Régler le conflit », « Valider », « Planifier » | Déjà gardés par `installation_gerer` et `intervention_gerer`, les droits de `planifier-pose`. Un test le fige pour l'Admin Ventes |
+| « Générer les interventions standard » (Outils chantier) offert à l'Admin Ventes, au Commercial et au Technicien | N'est plus offert à ces trois rôles, que la route refuse |
+| Choix du technicien offert sans `technicien_assign` | La fenêtre change la date seule |
+| « error : [object Object] » | La fenêtre lisait la première clé de la réponse, l'enveloppe `error`. Toutes les écritures de la page passent maintenant par `refusServeur`, bâti sur l'aide commune `getApiError` : `detail`, puis le champ refusé, puis `error.message`. Ni objet ni code machine à l'écran |
+
+Cinq tests nouveaux, rouges sur l'écran précédent (dont « error : [object Object] » reproduit) et verts ici.
+
+À régler ailleurs :
+
+- **Serveur** : `peut_saisir_indisponibilite` (`planning_semaine.py`) dit encore vrai à l'Admin Ventes, car il ne regarde que `is_responsable`, vrai dès qu'un rôle porte un droit d'écriture de n'importe quel module. L'écran compense ; le drapeau devrait suivre la garde de la route.
+- **Calendrier techniciens** : le glisser y demande `technicien_assign`, la route demande aussi `intervention_gerer`. Sans effet pour l'Admin Ventes (vue non proposée) ; un rôle sur mesure portant l'un sans l'autre verrait un refus, dit en clair.
