@@ -444,7 +444,7 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     expect(api.getConfirmationDatePose).not.toHaveBeenCalled()
     cleanup()
     ouvrir({ servi: { ...detail, peut_lire_confirmation: true } })
-    await vi.waitFor(() => expect(api.getConfirmationDatePose).toHaveBeenCalledWith(detail.id))
+    await vi.waitFor(() => expect(api.getConfirmationDatePose).toHaveBeenCalledWith(101))
   })
 
   it('« Terminer la pose » : l’écran dit qui agit, jamais un bouton WhatsApp', async () => {
