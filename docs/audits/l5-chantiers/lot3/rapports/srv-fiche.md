@@ -26,3 +26,25 @@
 - **À router, écrans** : `ChantierGateTimeline.jsx` (l. 218, 328-341) et `InterventionCapturePanels.jsx` (l. 682-686) ne lisent que `statut` : une réserve retirée y paraît encore « Ouverte », avec un bouton que le serveur refuse désormais. Ils doivent lire `retrait`.
 - **À router, serveur** : le coût réel et la marge de `GET chantiers/{id}/cout/` comptent toujours 0 pour un article sans prix d'achat ou hors catalogue (`services.compute_chantier_cout`).
 - **CI (24/12, garde `check_tests_source_regex`)** : les deux tests `test_acht1503_*` de `tests_fil_chantier.py` exécutent désormais les quinze champs et treize lecteurs au lieu de lire le code source ; un troisième test du même genre, retiré de `tests_reserve_retiree.py` (la règle y est déjà vérifiée lecteur par lecteur). Non lancés (Django absent).
+
+## Verdict du tour 2 sur la Fiche (24/12/2026)
+
+**Tests écrits, non lancés** (Django absent). Contrôles sur la branche entière : flake8 et py_compile des fichiers touchés sans erreur ; `lint-imports` « Contracts: 22 kept, 0 broken » ; `check_api_shapes` « OK : 395 endpoint(s) » ; `check_forme_code --base origin/main`, `check_tests_source_regex`, `check_api_contract`, `check_action_permission_override`, `check_platform`, `check_except_larges`, `check_ownership`, `check_tenant_isolation` OK.
+
+- **F1, corrigé** `1755338e1a`. Aucun commit n'a retiré le geste : « Confirmer la pose » est né avec `geste: null` (`54de3e0023`, ACHT1902). Au tour 1, l'action servie était « Poser le 28 déc. », geste « Ouvrir le planning » (`verdicts-1/Fiche.md`, écart 1). Servi maintenant : `envoyer_rappel_whatsapp` au bureau, `null` au Technicien. Si le client a proposé une autre date, le geste est `replanifier_prevenir` : on ne lui rappelle pas la date qu'il refuse.
+- **`lien-whatsapp`, 403 au Responsable, corrigé** (même commit). L'action n'était pas listée dans `get_permissions` et tombait sur le repli « administrateur seulement ». Fichier : `views/installation.py`, du lot `srv-regles`, comme `prochaine_action.py` et `tests_prochaine_action.py` ; une ligne modifiée. Bouton et route suivent les mêmes conditions (`permissions.peut_ecrire_au_client`) : palier Responsable, `installation_gerer`, pas le Technicien. « Technicien responsable » les remplit, il a donc le geste et la route : à trancher si le bureau doit l'exclure.
+- **T1, corrigé** `ad0f1d1d85`. La cinquième condition n'était pas retirée exprès et n'est pas un montant : le serveur en servait quatre à tous, l'écran ajoutait « Le client a confirmé » pour le bureau seulement. Le serveur la sert à tous, mêmes mots, comptée (« 4 sur 5 ») ; non masquée, puisqu'elle ne porte ni montant ni coordonnée. Elle reste hors de `ok`, que lisent la synthèse, le planning et le matériel. Contrat : `exemple_client_a_confirmer` ajouté, exemples existants inchangés.
+- **G3, corrigé** `a6a6c2b26c`. Une lecture, `entete_chantier.equipes_des_chantiers`, pour l'en-tête, le bloc, la carte et la Réception. Effet voulu : avant la pose, l'équipe d'une simple visite n'est plus annoncée comme équipe de pose. `carte_chantier.py` est du lot `srv-syntheses`.
+- **Reste pour `srv-syntheses`** : `materiel_chantiers.py` (l. 325) lit encore `equipe_de_pose`. Un chantier à venir dont la pose a une équipe mais pas de date y dirait « équipe à choisir » quand la fiche nomme l'équipe. Remplacer par `equipes_des_chantiers(a_venir + en_pose, retenues)`. Fichier non touché.
+- **G4, corrigé** `c4b6858569`. « Terminer la pose » : `geste: null`, l'écran dit « À faire par le responsable du chantier. ». Aucun geste de la liste fermée ne termine une pose ; un vrai bouton demanderait une clé neuve et l'écran.
+
+**Clés nulles sur 69.** La base de la pile n'est pas lisible d'ici : ce qui suit vient du code, du semis du dépôt et des relevés d'écran. Les quatre clés sont servies dès que leur source existe ; aucun code à changer.
+
+| Clé | Source lue | Donnée en base pour 69 |
+|---|---|---|
+| puissance onduleur | `ond_ac_kw` de la fiche technique du produit | `seed_demo` crée « Onduleur hybride 5kW » sans fiche technique : absente si la pile vient de ce semis, **non vérifié**. Le nom du produit n'est pas lu comme une puissance. |
+| civilité | `Lead.civilite` du lead du chantier | **non vérifié** |
+| suivi par, téléphone | `Lead.owner` et son `phone_number` | **non vérifié** ; `null` si le chantier n'a pas de lead ou le lead pas de commercial |
+| accès | `acces_instructions`, `horaires_acces` du chantier | vide : champ « Consignes d'accès » vu vide au tour 1. « Portail : sonner deux fois » était une note libre du fil, pas ce champ. |
+
+Pour juger le rendu rempli, semer sur 69 : un lead avec civilité et commercial (avec téléphone), une consigne d'accès, et la fiche technique de l'onduleur.
