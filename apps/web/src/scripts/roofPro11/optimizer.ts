@@ -107,7 +107,7 @@ import {
   type FiltrageAccesSolaire,
 } from './shadingUi'; // CALX115 — le seuil d'accès solaire lu par le posable
 import { $, celluleEconomies, fmt, fmtKwc, fmtKwcCourt, fmtMad, renommerDt } from './dom';
-import { chiffrageDeLaPose, signatureDePose, peindreTotalProduction, kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, valeursGardees, compteDevis, couvertureServie, consommationServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent, texteProductionServie } from './affichageErp'; import { cePanEstLeSite, peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
+import { chiffrageDeLaPose, signatureDePose, peindreTotalProduction, kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, valeursGardees, compteDevis, couvertureServie, consommationServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent, texteProductionServie, celluleProduction, peindreProductionsComparatif } from './affichageErp'; import { cePanEstLeSite, peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
 import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type RenderSceneFn } from './types'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
 import { type Ctx } from './context';
 import { besoinAutoRelu } from './cible'; // ACAL367
@@ -1172,7 +1172,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     set('rp9-reco-cover', modeErp() ? (cServie != null ? `${Math.round(cServie)} %` : '—') : d.pct > 0 ? `${Math.round(d.pct)} %` : '—');
     // R2-08 — l'ERP donne UNE estimation (la borne prudente) : la fourchette 75-100 % n'encadrait rien du calcul du serveur.
     set('rp9-reco-savings', economieAffichee(ctx, 'carte', factureInconnue ? '— facture inconnue' : modeErp() ? `≈ ${fmtMad(d.savingsLow)}/an` : `${fmtMad(d.savingsLow)} – ${fmtMad(d.savingsHigh)}/an`, kwc)); if (modeErp()) peindrePhraseTailles($('rp9-reco-savings')?.closest('dl'), 'rp9-reco-tailles', phraseTaillesDuChiffrage(etatEco(ctx).chiffrage, cePanEstLeSite(ctx.areas?.length ?? 0, ctx.surfacesPose) ? kwc : null)); // T4-X9-007 — la phrase UNE fois, sous les cartes ; R26-5 — un pan ne se compare jamais à la conception du site
-    etiquetteEconomie(); if (ctx.matrixResult) renderVariantCards(); // T4-V2-021 — la variante posée suit la carte ; V1 : en pente elle les vide (cartes du toit plat seul)
+    etiquetteEconomie(); if (ctx.matrixResult) renderVariantCards(); peindreProductionsComparatif(ctx); // T4-V2-021 — la variante posée suit la carte ; V1 : en pente elle les vide (cartes du toit plat seul)
     // ACAL778 — la note « chiffre du devis » seulement si un devis est lié (option `devisLie`, jamais `cibleVendue`).
     const noteEco = $('rp9-reco-savings-note');
     if (noteEco) noteEco.hidden = !ctx.opts?.devisLie;
@@ -1568,7 +1568,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
         `<td>${r.label}${badge}</td>` +
         `<td class="num">${fmt(r.placedCount)}</td>` +
         `<td class="num">${fmtKwcCourt(r.kwc)}</td>` +
-        `<td class="num">${fmt(Math.round(r.annualKwh))}</td>` +
+        celluleProduction(r.annualKwh, { orient: r.layout, n: r.placedCount }) +
         `<td class="num">${r.pctOfTarget > 0 ? `${Math.round(r.pctOfTarget)} %` : '—'}</td>` + // R3 — sans besoin connu, aucun pourcentage
         celluleEconomies(wrap, r.savingsLow, r.savingsHigh);
       tr.addEventListener('click', () => {
@@ -1579,7 +1579,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       tbody.appendChild(tr);
     }
     if (wrap) wrap.hidden = false;
-    highlightRow(wk);
+    highlightRow(wk); peindreProductionsComparatif(ctx); // UN-CHIFFRE-CONSTRUCTEUR
   }
 
   /** « Réinitialiser » (toit en pente) : relâche les verrous pose/marge → optimum global. */

@@ -625,3 +625,39 @@ describe('Lot 65 — le pré-test par boîte englobante ne change aucun chiffre 
     expect(avec.r).toStrictEqual(sans.r);
   });
 });
+
+describe('UN-CHIFFRE-CONSTRUCTEUR — le comparatif ne contredit pas la carte de la pose posée', () => {
+  const production = (tr: Element) => (tr.querySelectorAll('td')[3].textContent ?? '').replace(/\s+/g, ' ').trim();
+  const poser = (ctx: Ctx, carteProd: string) => {
+    const w = ctx.matrixResult!.winner;
+    Object.assign(ctx, {
+      opts: { chiffrage: {} },
+      configAffichee: { family: w.family, tiltDeg: w.tiltDeg, azimuthDeg: w.azimuthDeg, grid: { panelOrientation: w.orientation } },
+      carteAffichee: { count: w.placedCount },
+    });
+    document.body.insertAdjacentHTML('beforeend', `<dd id="rp9-reco-prod">${carteProd}</dd>`);
+  };
+
+  it('ERP : la ligne posée reprend le chiffre et le mot de la carte, les autres se disent « estimation »', () => {
+    const ctx = makeCtx();
+    poser(ctx, '20 781 kWh/an<span> · simulation</span>');
+    matrice(ctx).paintComparison();
+    const [posee, ...autres] = Array.from(document.querySelectorAll('#rp9-compare tr'));
+    expect(production(posee)).toBe('20 781 simulation');
+    expect(autres.length).toBeGreaterThan(0);
+    for (const tr of autres) expect(production(tr)).toMatch(/^[\d\s]+ estimation$/);
+  });
+
+  it('ERP : la carte sans chiffre ⇒ aucun chiffre sur la ligne posée', () => {
+    const ctx = makeCtx();
+    poser(ctx, '<span>—</span><span>production au prochain enregistrement</span>');
+    matrice(ctx).paintComparison();
+    expect(production(document.querySelector('#rp9-compare tr')!)).toBe('—');
+  });
+
+  it('page publique : la cellule reste le nombre seul', () => {
+    const ctx = makeCtx();
+    matrice(ctx).paintComparison();
+    for (const tr of Array.from(document.querySelectorAll('#rp9-compare tr'))) expect(production(tr)).toMatch(/^[\d\s]+$/);
+  });
+});

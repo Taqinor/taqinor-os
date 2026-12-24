@@ -1,6 +1,6 @@
 // R2-16/17 — textes de l'atelier ERP qui lisent le bloc `chiffrage` SERVI. Fonctions pures (aucun DOM, aucun calcul d'argent :
 // on affiche ce que le serveur a servi, ou l'estimation prudente déjà calculée par l'appelant). Site public : jamais appelées.
-import { fmt, fmtKwc, fmtKwcCourt, fmtMad } from './dom';
+import { esc, fmt, fmtKwc, fmtKwcCourt, fmtMad } from './dom';
 import { annualSavingsMad, degradationFactor, ANNUAL_DEGRADATION, LIFETIME_YEARS } from '../../lib/estimatorBrainV2';
 import { type CardData, type ChiffrageAtelier } from './types';
 import { memeTaille, phraseTailles, tailleDifferente } from './tailleConception'; // T4-X9 — LE prédicat de taille
@@ -423,3 +423,42 @@ export function phraseBesoinRefuse(saisi: number, retenu: number): string | null
     ? `Ce champ attend un nombre de panneaux entre 1 et 400 : « ${saisi} » n’est pas retenu, ${reste}.`
     : `Ce champ attend un nombre de panneaux entre 1 et 400 : « ${saisi} » dépasse le maximum, ${retenu > 0 ? `le besoin est ramené à ${retenu}` : reste}.`;
 }
+
+// ═══════════ UN-CHIFFRE-CONSTRUCTEUR — « COMPARER LES POSES » NE CONTREDIT PAS LA CARTE ═══════════
+
+/** La pose à l'écran, telle que le comparatif la retrouve dans ses lignes. */
+type PoseAffichee = {
+  opts?: { chiffrage?: ChiffrageAtelier | null } | null;
+  configAffichee?: { family: string; tiltDeg: number; azimuthDeg: number; grid: { panelOrientation?: string } } | null;
+  carteAffichee?: { count: number } | null;
+};
+
+/** ERP : la ligne de la pose POSÉE reprend le chiffre et le mot de la carte « Production estimée » (servie ou P50 de la
+ *  simulation à jour ; carte sans chiffre ⇒ « — ») ; les autres lignes, jamais simulées, disent « estimation ». Lit les
+ *  `data-estime` / `data-pose` des cellules (toit plat et pente). Site public (`chiffrage` absent) : rien n'est touché. */
+export function peindreProductionsComparatif(ctx: PoseAffichee): void {
+  const chiffrage = ctx.opts?.chiffrage;
+  if (chiffrage === undefined) return;
+  const carte = /^([^a-z—]*?) kWh\/an(?: · (\S+))?/.exec(document.getElementById('rp9-reco-prod')?.textContent ?? '');
+  const o = ctx.configAffichee;
+  const vue: Record<string, string | undefined> = o
+    ? { fam: o.family, incl: String(Math.round(o.tiltDeg)), az: String(Math.round(o.azimuthDeg)), orient: o.grid.panelOrientation, n: String(ctx.carteAffichee?.count) }
+    : {};
+  for (const td of Array.from(document.querySelectorAll<HTMLElement>('#rp9-compare td[data-estime]'))) {
+    const pose = JSON.parse(td.dataset.pose ?? '{}') as Record<string, string>;
+    const posee = !!o && Object.entries(pose).every(([cle, v]) => vue[cle] === v);
+    const [nombre, mot] = estPompage(chiffrage) ? ['—', ''] : posee ? [carte?.[1] ?? '—', carte?.[2] ?? ''] : [td.dataset.estime ?? '—', 'estimation'];
+    td.textContent = nombre;
+    if (!mot) continue;
+    const petit = document.createElement('small');
+    petit.style.display = 'block';
+    petit.textContent = ` ${mot}`;
+    td.appendChild(petit);
+  }
+}
+
+/** La cellule « kWh/an » d'une ligne du comparatif : le nombre, et de quoi reconnaître la pose de la ligne. */
+export const celluleProduction = (kwh: number, pose: Record<string, string | number>): string => {
+  const cle = JSON.stringify(Object.fromEntries(Object.entries(pose).map(([k, v]) => [k, String(v)])));
+  return `<td class="num" data-estime="${fmt(Math.round(kwh))}" data-pose="${esc(cle)}">${fmt(Math.round(kwh))}</td>`;
+};
