@@ -436,7 +436,7 @@
   .cal-coque .cal-tiroir-a-regler { font-size: 0.75rem; line-height: 16px; font-weight: 600; color: var(--cal-or-texte); white-space: nowrap; }
   /* ACAL2138 — les trois valeurs de la carte résumé (repliée ici) sur la poignée, avant le « N à régler » : une ligne, 20 px de haut
      gardés ; la poignée prend la largeur du tiroir (+ 12 px de chaque côté) et son trait cède la place. */
-  .cal-coque .cal-tiroir-poignee:has(.cal-tiroir-resume) { margin-inline: -12px; max-width: calc(100% + 24px); }
+  .cal-coque .cal-tiroir-poignee:has(.cal-tiroir-resume) { width: auto; flex-wrap: wrap; margin-inline: -12px; max-width: calc(100% + 24px); }
   .cal-coque .cal-tiroir-poignee:has(.cal-tiroir-resume) > span:first-child { display: none; }
   .cal-coque .cal-tiroir-resume { font-size: 0.6875rem; line-height: 16px; font-weight: 600; color: var(--foreground); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .cal-coque .cal-tiroir-poignee > span:not(.cal-tiroir-a-regler, .cal-tiroir-resume) {

@@ -1027,3 +1027,16 @@ describe('Simulation à jour : la date dès que le calcul n’est pas du jour (P
     expect(formaterMomentCalcul('', maintenant)).toBe('')
   })
 })
+
+/* TEL-390 (rejeu 3, point 8) — au téléphone, la poignée qui porte les valeurs prend la largeur de son texte (96 px sinon :
+   le résumé débordait à droite, 413 px pour 390) ; « N à régler » passe sous lui s'il manque de place. */
+describe('TEL-390 — le résumé de la poignée tient dans l’écran', () => {
+  let css = ''
+  const regles = (selecteur) => css.split('\n').filter((l) => l.trim().startsWith(`${selecteur} {`)).join(' ')
+  it('la poignée suit la largeur du texte et passe à la ligne au besoin', async () => {
+    const { readFileSync } = await import('node:fs')
+    css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    expect(regles('.cal-coque .cal-tiroir-poignee:has(.cal-tiroir-resume)')).toMatch(/[{;] width: auto;/)
+    expect(regles('.cal-coque .cal-tiroir-poignee:has(.cal-tiroir-resume)')).toContain('flex-wrap: wrap')
+  })
+})
