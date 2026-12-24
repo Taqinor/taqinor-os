@@ -1564,6 +1564,92 @@ class SansNoteInterneTest(unittest.TestCase):
         self.assertIn('plafond à 5 000 modules ; plancher</p>', html)
 
 
+class PublicsDesPiecesTest(unittest.TestCase):
+    """D107-9 — une seule table des publics, et aucune note interne dehors."""
+
+    NOTE = 'Essai (D-ACAL-82) (décision fondateur 21/09/2026), mesuré par CALX389'
+
+    def test_la_table_servie_suit_la_liste_confirmee(self):
+        from apps.calepinage.services.publics_pieces import publics_servis
+
+        table = {p['cle']: set(p['codes']) for p in publics_servis()}
+        self.assertEqual(list(table), ['client', 'distributeur', 'pose',
+                                       'interne'])
+        self.assertEqual(table, {
+            'client': {'rapport_etude', 'manuel_proprietaire',
+                       'dossier_fin_chantier', 'pertes_en_postes', 'image_3d'},
+            'distributeur': {'plan_masse_pdf', 'note_calcul_pdf',
+                             'schema_unifilaire'},
+            'pose': {'plan_cablage', 'planche_pdf', 'plan_pose_pdf',
+                     'plan_toiture_pdf', 'pack_technique',
+                     'plan_lestage_pdf'},
+            'interne': {'rapport_ombrage', 'export_projet_json',
+                        'document_asbuilt', 'diagramme_pertes',
+                        'presentation_compacte', 'planche_svg', 'planche_png',
+                        'dxf', 'tableur_xlsx', 'tableur_csv', 'kml'},
+        })
+        codes = [c for codes in table.values() for c in codes]
+        self.assertEqual(len(codes), len(set(codes)))
+        servis = json.loads(
+            (RACINE_APP / 'contract_samples' / 'calepinage_documents.json')
+            .read_text(encoding='utf-8'))
+        for cle in ('exemple', 'exemple_vide', 'exemple_sans_calcul'):
+            self.assertEqual(servis[cle]['publics'], publics_servis())
+            self.assertLessEqual(
+                {d['code'] for d in servis[cle]['documents']}, set(codes))
+
+    def test_aucune_piece_client_ou_distributeur_ne_sort_une_note(self):
+        from apps.calepinage.services import planche, sld_export
+        from apps.calepinage.services.documents.manuel_proprietaire import (
+            _html_de_manuel,
+        )
+        from apps.calepinage.services.documents.pertes_en_postes import (
+            html_de_pertes_en_postes,
+        )
+        from apps.calepinage.services.note_calcul import (
+            _construire_note_calcul, _html_de_note_calcul,
+        )
+        from apps.calepinage.services.publics_pieces import publics_servis
+        from .test_calx316_manuel_proprietaire import manuel
+
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+               '<text>%s</text></svg>' % self.NOTE)
+
+        def le_manuel():
+            donnees = manuel()
+            donnees['sections'][0]['texte'] = self.NOTE
+            return _html_de_manuel(donnees)
+
+        def le_schema():
+            with mock.patch('core.electrique.schema_electrique.'
+                            'rendre_schema_electrique_svg', return_value=svg):
+                return sld_export._html_du_schema_pdf({}, {'client': self.NOTE})
+
+        pieces = {
+            'rapport_etude': lambda: html_de_rapport(rapport(
+                site=dict(SITE, ville=self.NOTE))),
+            'manuel_proprietaire': le_manuel,
+            'pertes_en_postes': lambda: html_de_pertes_en_postes(
+                NU, resultat=None, styles={}, provenance={}, etat={
+                    'libelle': self.NOTE}),
+            'schema_unifilaire': le_schema,
+            'note_calcul_pdf': lambda: _html_de_note_calcul(
+                _construire_note_calcul(resultat(), site=dict(
+                    SITE, ville=self.NOTE))),
+            'plan_masse_pdf': lambda: planche.html_de_planche(svg),
+        }
+        # Le dossier de fin de chantier fusionne des pièces rendues par ces
+        # mêmes portes ; l'image 3D est un PNG du navigateur, sans texte.
+        attendues = {c for p in publics_servis()
+                     if p['cle'] in ('client', 'distributeur')
+                     for c in p['codes']}
+        self.assertEqual(set(pieces) | {'dossier_fin_chantier', 'image_3d'},
+                         attendues)
+        for code, rendre in pieces.items():
+            with self.subTest(code):
+                self.assertNotRegex(rendre(), r'D-ACAL|fondateur|CALX\d')
+
+
 class MiseEnPageTest(unittest.TestCase):
     def setUp(self):
         self.html = html_de_rapport(rapport())

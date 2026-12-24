@@ -1619,7 +1619,11 @@ def html_de_planche(svg, style_en_plus='', pages_en_plus=''):
         style = ('.feuille{page-break-after:always;}'
                  '.feuille:last-child{page-break-after:auto;}')
     svg, pages_en_plus = _paginer(svg, pages_en_plus)
-    return (
+    # D107-9 — schéma et plans vont au distributeur et à la pose : aucune
+    # note interne n’y sort, la même porte que les documents au gabarit.
+    from .rapport.champs_lisibles import sans_jargon_interne
+
+    html = (
         '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
         '<title>Planche de calepinage</title><style>'
         '@page{size:A3 landscape;margin:0;}'
@@ -1628,6 +1632,7 @@ def html_de_planche(svg, style_en_plus='', pages_en_plus=''):
         + style + style_en_plus + '</style></head><body>' + svg
         + pages_en_plus + '</body></html>'
     )
+    return sans_jargon_interne(html)
 
 
 def _assainir(texte):

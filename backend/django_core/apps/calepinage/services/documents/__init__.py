@@ -476,6 +476,7 @@ def inventaire_des_documents(calepinage):
     Une pièce indisponible reste LISTÉE (jamais masquée) et porte AU MOINS
     une entrée ``manque`` qui NOMME le champ — jamais une phrase générique.
     """
+    from ..publics_pieces import publics_servis
     from .libelles_document import resolution_langue
 
     base = _base_documents(calepinage)
@@ -549,6 +550,8 @@ def inventaire_des_documents(calepinage):
         'langue': langue,
         'documents': documents,
         'schema_unifilaire': schema,
+        # D107-9 — à qui s'adresse chaque pièce (écran groupé par public).
+        'publics': publics_servis(),
         # CALX302 : la porte est posée (``POST image-document/``,
         # ``services/images_document.py``) — les images RÉELLEMENT déposées,
         # la plus récente d'abord.

@@ -8,6 +8,7 @@ import ApercuDocument from './ApercuDocument'
 import Vignette from './Vignettes'
 import { CARTE_PAR_DEFAUT } from './cartesGuide'
 import { publicDeLaPiece } from './publicDesPieces'
+import { useModeExpert } from '../atelier/modeExpert'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
 import { lienEtape } from '../production/lienManque'
@@ -87,7 +88,7 @@ export function AvisDeCarte({ carte }) {
   )
 }
 
-function Carte({ calepinageId, carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
+function Carte({ calepinageId, carte, publics, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
   const { disponible } = carte
   // Lot 69 — une préparation qui dure : au-delà du délai, la carte le dit et propose de relancer (pièces `documents/` seulement).
   const [longue, setLongue] = useState(false)
@@ -98,7 +99,7 @@ function Carte({ calepinageId, carte, choisie, enCours, erreurs, onChoisir, onTe
     return () => { clearTimeout(minuterie); setLongue(false) }
   }, [preparation])
   const etat = etatDeLaCarte(carte)
-  const destinataire = publicDeLaPiece(carte.livre || carte.code) // D107-9 — le public de ce que la carte LIVRE
+  const destinataire = publicDeLaPiece(carte.livre || carte.code, publics) // D107-9 — le public de ce que la carte LIVRE
   return (
     <article data-testid="cal-docs-carte" data-document={carte.cle} data-disponible={disponible ? 'oui' : 'non'}
       data-choisie={choisie ? 'oui' : 'non'} className="cdoc-carte">
@@ -155,8 +156,9 @@ function Carte({ calepinageId, carte, choisie, enCours, erreurs, onChoisir, onTe
 }
 
 export default function ColonneDocuments({
-  calepinageId = null, cartes, enregistreLe = null, enCoursDe, apercuEnVolDe = () => false, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null,
+  calepinageId = null, cartes, enregistreLe = null, enCoursDe, apercuEnVolDe = () => false, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null, publics,
 }) {
+  const [expert, basculerExpert] = useModeExpert()
   const heure = enregistreLe ? formaterHeureBrouillon(enregistreLe) : ''
   const peutDevis = usePeutGenererDevis() // D-ACAL-106 — le Technicien n'a ni devis ni prix : la note ne les promet pas
   // La pièce choisie, tant que l'on n'en a pas choisi une autre : celle de la maquette v2 (le Plan de pose) dès que le serveur
@@ -191,9 +193,16 @@ export default function ColonneDocuments({
             onTelecharger={onTelecharger} chargerHtml={chargerHtml} chargerPdf={chargerPdf} note={note} />
           <div className="cdoc-cartes">
             {cartes.map((carte) => (
-              <Carte key={carte.cle} calepinageId={calepinageId} carte={carte} choisie={carte.cle === choisie.cle} enCours={enCoursDe(carte)}
+              <Carte key={carte.cle} calepinageId={calepinageId} carte={carte} publics={publics} choisie={carte.cle === choisie.cle} enCours={enCoursDe(carte)}
                 erreurs={erreursDe(carte)} onChoisir={setCleChoisie} onTelecharger={onTelecharger} />
             ))}
+            {/* D107-9 — le Guidé ne montre que cinq pièces : il dit où sont les autres et y mène. */}
+            {!expert && (
+              <button type="button" data-testid="cal-docs-vers-expert" onClick={() => basculerExpert(true)}
+                className="min-h-11 text-left text-sm font-medium text-primary hover:underline focus-ring">
+                Voir les autres documents, classés par destinataire (mode Expert)
+              </button>
+            )}
           </div>
         </div>
       )}

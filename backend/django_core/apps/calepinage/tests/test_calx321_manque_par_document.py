@@ -154,7 +154,11 @@ class InventaireVideTest(SansBaseMixin, unittest.TestCase):
     def test_le_vide_ne_presume_pas_d_un_toit(self):
         """Sans conception, la surface (toit, sol, ombrière) est inconnue : aucune carte ne dit « toit »."""
         inventaire = inventaire_des_documents(FauxVide())
-        textes = json.dumps([inventaire, CONTRAT['exemple_vide']], ensure_ascii=False)
+        # D107-9 — les publics servent des CODES de pièces (``plan_toiture_pdf``),
+        # pas un texte d'écran : seuls leurs libellés sont lus.
+        textes = json.dumps([
+            {**i, 'publics': [p['libelle'] for p in i['publics']]}
+            for i in (inventaire, CONTRAT['exemple_vide'])], ensure_ascii=False)
         self.assertNotIn('toit', textes.lower())
 
     def test_correspond_mot_pour_mot_a_l_exemple_vide_committe(self):

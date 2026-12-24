@@ -778,6 +778,8 @@ retiré plus un hook ajouté.
 | `cal-doc-sorties` | document section Plans et exports (ACAL228). |
 | `cal-doc-sorties-carte` | document carte de sortie technique (ACAL228). |
 | `cal-doc-sorties-motif` | document motif d'indisponibilité d'une sortie (ACAL228). |
+| `cal-doc-groupe` | documents Expert — groupe d’un public (préfixe, suffixé de la clé servie) (D107-9). |
+| `cal-doc-public` | documents Expert — destinataire d’une pièce (préfixe, suffixé du code) (D107-9). |
 
 ## FichesIncompletes (`equipements/FichesIncompletes.jsx`)
 
@@ -1166,6 +1168,8 @@ retiré plus un hook ajouté.
 | `cal-docs-attente-relancer` | étape Documents : « Relancer » de la carte dont la préparation dure plus d’une minute et demie (« La préparation dure plus longtemps que prévu »). |
 | `cal-docs-relancer` | étape Documents : lien « Relancer dans Résultats » d’une carte dont la simulation est à relancer (suffixe = clé). |
 | `cal-docs-vide` | étape Documents : aucun document servi. |
+| `cal-docs-vers-expert` | étape Documents guidée : lien vers les autres documents, en mode Expert (D107-9). |
+| `cal-docs-public` | étape Documents guidée — destinataire d’une carte (préfixe, suffixé de la clé) (D107-9). |
 | `cal-docs-info-devis` | étape Documents : bandeau d’information sur le devis. |
 | `cal-docs-avis` | étape Documents : l’avis servi sur une carte (suffixe = clé du document). |
 | `cal-docs-affecter` | étape Documents : bouton « Affecter les chaînes » de la carte DXF sans chaîne affectée : ouvre `?onglet=affectation`. |
