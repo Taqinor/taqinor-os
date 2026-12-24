@@ -97,7 +97,8 @@ class JourneeTerrainTests(TestCase):
         self._iv()
         data = self._lire()
         exemple = CONTRAT['exemple']
-        self.assertEqual(set(data), {'date', 'stops', 'demain', 'fuseau'})
+        self.assertEqual(set(data), {'date', 'stops', 'demain', 'fuseau', 'journee_terminee_le'})
+        self.assertIsNone(data['journee_terminee_le'])
         self.assertEqual(data['fuseau'], 'Africa/Casablanca')
         stop = data['stops'][0]
         for cle in exemple['stops'][0]:  # clés du contrat, dont les 4 neuves
@@ -131,6 +132,53 @@ class JourneeTerrainTests(TestCase):
         self.assertIsNone(stop['contact_site_telephone'])
         self.assertIsNone(stop['contact_site_nom'])
         self.assertNotIn('0612345678', json.dumps(stop, default=str))
+
+    def test_contact_refuse_aucun_numero_sur_la_liste_ni_la_fiche_d_intervention(self):
+        """ACHT1516 — UNE règle (``telephone_servi_au_terrain``) pour tout
+        lecteur hors Ma journée : ``GET interventions/``, ``GET
+        interventions/<id>/``, l'en-tête de la fiche et le compte rendu
+        imprimé. Client opposé : rien au Technicien ; le bureau garde le
+        numéro ; client joignable : le numéro sort."""
+        from django.core.management import call_command
+
+        from apps.installations.entete_chantier import client_site
+        from apps.installations.intervention_pdf import _telephone_imprime
+        from apps.installations.journee_terrain import telephone_servi_au_terrain
+        from apps.roles.models import Role
+        call_command('init_roles', verbosity=0)
+        self.user.role = Role.objects.get(company=self.company, nom='Technicien')
+        self.user.save(update_fields=['role'])
+        bureau = User.objects.create_user(
+            username=f'jt-bureau-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom='Directeur'))
+        base = URL.replace('ma-tournee/', '')
+        stop = self._avec_contact()
+        for url in (base, f"{base}{stop['id']}/"):
+            r = self.api.get(url)
+            self.assertEqual(r.status_code, 200, url)
+            self.assertIn('0612345678', json.dumps(r.data, default=str), url)
+        inst = Installation.objects.select_related('lead', 'client').get(pk=self.inst.pk)
+        type(inst.lead).objects.filter(pk=inst.lead_id).update(ne_plus_contacter=True)
+        for url in (base, f"{base}{stop['id']}/"):
+            r = self.api.get(url)
+            self.assertEqual(r.status_code, 200, url)
+            self.assertNotIn('0612345678', json.dumps(r.data, default=str), url)
+        inst = Installation.objects.select_related('lead', 'client').get(pk=self.inst.pk)
+        self.assertIsNone(telephone_servi_au_terrain(inst, self.user, '0612345678'))
+        self.assertEqual(telephone_servi_au_terrain(inst, bureau, '0612345678'), '0612345678')
+        self.assertIsNone(client_site(inst, self.user)['telephone'])
+        self.assertEqual(_telephone_imprime(inst), '')
+        # Critique tour 4 — la fiche du chantier (détail et liste) ne sert pas
+        # non plus ce numéro au terrain ; le bureau, lui, le garde.
+        fiche = f'/api/django/installations/chantiers/{inst.pk}/'
+        from types import SimpleNamespace
+
+        from .serializers import InstallationSerializer
+        servi = InstallationSerializer(
+            inst, context={'request': SimpleNamespace(user=self.user)}).to_representation(inst)
+        self.assertIsNone(servi['contact_site_telephone'])
+        self.api.force_authenticate(bureau)
+        self.assertEqual(self.api.get(fiche).data['contact_site_telephone'], '0612345678')
 
     def test_sans_contact_null_et_nom_seul_sans_appel(self):
         self._iv()

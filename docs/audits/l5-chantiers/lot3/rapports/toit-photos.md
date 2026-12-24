@@ -110,3 +110,87 @@ Dix-sept commits, un par défaut ; les tests sont tous dans le dernier, donc les
 **Contrôles** : 1 303 tests verts (`features/installations`, `pages/installations`, `pages/interventions`, `styles`), 60 tests `node --test`, eslint propre, `check_forme_code.py`, `check_ownership.py`, `check_api_contract.py` et `check_duplicats_litteraux.py` OK (le bloc `596f86d570b4` est dans l'utilitaire de test commun, liste d'exceptions inchangée). Sans les correctifs, 9 des 11 nouveaux tests échouent sur « Sur le toit », 9 sur 11 sur les panneaux, 11 sur 17 sur Fin de journée. Rendu local 390 × 844 à données fictives : 844 px dans les douze états, bandeau d'envoi entier avec onze photos. Ce rendu utilise une police de repli plus large que la vraie. **Rien n'a été rejoué sur la pile réelle.** Position (latitude, longitude) d'une prise en rafale : câblée, sans test propre.
 
 **Commits** : regroupés par écran plutôt qu'un par défaut, les corrections hors réseau partageant les mêmes lignes. `verdicts-2/TelIntervention.md` et `TelPhotos.md` n'étaient pas sur la branche du lot : travail fait d'après le message reçu.
+
+## Suite : trois restes du second rejeu de P4 (tête `efd8759f37`)
+
+- **P42-09, « Sécurité, En cours » au chargement : corrigé.** Tant que la sécurité n'est pas lue, « Sur le toit » montre une forme d'attente, sans étape ni compte, et « Prendre la photo suivante » attend aussi. Si la lecture échoue sans copie, l'étape s'ouvre sans la pastille « En cours ».
+- **P42-10, une prestation dans « Il me manque » : à renvoyer au serveur, rien changé à l'écran.** La liste vient de `preparation/` ; ses lignes (`PreparationMaterielLigneSerializer`) portent `produit`, `designation`, `quantite_requise`, `charge`, `manquant`, `quantite_manquante`, `ordre` : aucun type. Filtrer sur le nom serait une devinette. Le serveur retire déjà les prestations (`field_services.py::_sync_materiel`), mais seulement si la nomenclature gelée ou la catégorie du produit dit `service`. L'article montré n'est donc sans doute classé `service` ni dans l'une ni dans l'autre (non vérifié sur la pile). À faire : classer sa catégorie, ou servir une nature par ligne ; la préparation profite du même correctif.
+- **« Sur site depuis 08:12 » après la fin de journée : corrigé sur le téléphone, reste un cas au bureau.**
+  - « Ma journée » dit l'heure de fin dans tous les cas où la journée est terminée, y compris le dernier jour et sans réseau (heure notée sur le téléphone). « Sur le toit » dit la même heure.
+  - Au bureau, « Aujourd'hui » écrit « Sur site depuis … » quand le serveur sert `sur_site`. `synthese_chantiers.py::_statut_terrain` ne reconnaît la fin que si le retour est POSTÉRIEUR à l'arrivée. Cause probable du constat : l'arrivée d'essai est à 08:12, or la tête rejouée date de 04:32 (heure universelle) ; un retour noté avant 08:12 y est ignoré. Avec de vraies heures, le cas ne se produit pas. À confirmer en rejouant avec une arrivée passée.
+
+**Fusion** de `origin/dev-l5-chantiers-lot3` (`--no-ff`) : aucun conflit.
+
+**Contrôles** : `features/installations`, `pages/installations`, `pages/interventions`, `styles` : 1 383 tests verts, **1 rouge qui n'est pas de cette lane** : `PlanificationPage.test.jsx`, « ACHT1527 · charge lue sur `premier_jour` / `dernier_jour`, conflit nommé par une personne ». Il échoue aussi sur la fusion seule, sans ces changements ; il est à la lane Planning, non touché. eslint propre. Rendu local 390 × 844 : 844 px, état de chargement compris. Rien rejoué sur la pile réelle.
+
+## Suite : verdict du tour 3 (`verdicts-3/TelToit.md`, `TelFin.md`, tête `efd8759f37`)
+
+**À faire côté serveur, sans quoi TelFin M3 reste ouvert**
+- **« Terminée » au jour 2 sur 4.** L'écran met en file le même geste que l'appel en ligne : `intervention.retour`, corps `{intervention}`. C'est `field_sync.py::_h_retour` qui passe toujours l'intervention à « Terminée » (`_deriver_statut`). En ligne, le statut est un second appel, que l'écran ne fait pas un jour intermédiaire. Correctif proposé : dans `_h_retour`, ne pas dériver quand `selectors_lot.jour_sur_total` donne n < total. Les demandes déjà en file sur les téléphones sont alors couvertes. Aucune clé n'est ajoutée au corps.
+- **Heure du geste.** Elle part déjà (`client_ts`, prise avant l'appel). `_instant_saisie` la remplace par l'heure de synchro si elle précède le départ ou l'arrivée. Cause probable du constat : l'arrivée semée à 08:12 était encore à venir au moment du rejeu. À vérifier dans l'historique de l'intervention (mention de l'heure ramenée), puis en rejouant avec une arrivée passée.
+- **Relevés de position après la fin** : refus toujours à écrire (`views/gps_tracking.py`, `_intervention_du_ping`).
+
+**Écarts majeurs**
+| Point | Sort | Ce qui change |
+|---|---|---|
+| TelToit M1 | corrigé | Tout envoi en ligne est compté jusqu'à la réponse (`offline/envoisEnCours.js`) : photo dès la prise, rafale, note vocale, mot, choix des photos, et tout geste qui a une file. « Tout est envoyé » ne se dit que si rien n'attend, rien ne part, rien n'a échoué, et qu'aucun mot n'est resté sur le téléphone |
+| TelToit M2 | corrigé | Une vignette est gardée dès qu'une photo s'est affichée une fois (`terrain/vignettes.js`, 60 au plus) et sert sans réseau. L'originale est redemandée au retour du réseau. Sans vignette : une icône dans le coin, jamais sur le nom |
+| TelFin M1 | corrigé | Le choix attend dans la file existante et part seul ; seul le dernier choix est gardé. « 3 photos partiront dès qu'il y a du réseau. » Un refus du serveur reste dit |
+| TelFin M2 | corrigé | La carte vient de la copie du téléphone ; sans copie, elle reste et le dit ; elle se relit au retour du réseau |
+| TelFin M3 | **ouvert, serveur** | voir ci-dessus. Le pied dit l'heure du geste tant que le retour attend |
+| TelFin M4 | corrigé à l'écran, sous réserve | L'autre téléphone lit déjà `retour_depot_le`. Il croyait à une reprise, sans doute parce que le départ semé était postérieur au retour. Un départ encore à venir ne rouvre plus la journée. Une fois l'heure semée passée, il la rouvrirait : avec de vraies heures, le cas n'existe pas |
+
+**Écarts moyens et forme, « Sur le toit »** : pied sur une ligne hors ligne (104 px) ; pastille neutre à coche verte quand tout est parti ; noms courts, deux lignes au plus, « (avant) » et « (après) » entiers ; la feuille des séries compte ce qui attend ; messages passagers posés au-dessus du pied (règle de feuille de style, **non vue à l'écran**) ; « N prises » retiré ; long libellé à côté de sa case. Gardés : le « › » de la check-list (il ouvre la liste) et « appareils » (le total comprend les onduleurs).
+
+**Écarts moyens et forme, « Fin de journée »** : « Au total : 98 sur 222 appareils relevés » sur une ligne, donc le bas remonte ; le relevé du jour n'y est plus dit. « Appareils » explique l'écart avec les panneaux posés. Noms de photo d'un ou deux mots (« Chantier nettoyé » se lit « Chantier », nom entier pour lecteur d'écran). « Arrêter » et un carré pendant la dictée. Phrase du pied centrée. « sur site » à la hauteur des autres chiffres. Page ouverte par son adresse : terminer sans réseau ne la vide plus. Retour déjà noté : la fenêtre de confirmation dit qu'il sera remplacé, avec son heure ; **limite** : un écran ouvert avant que l'autre téléphone ne termine ne le sait pas. Gardés : « N sur 11 · cochés aujourd'hui », la case « Voir les N autres », la phrase du pied (D-CHL5-4).
+
+**Sort des points du tour 2 encore ouverts**
+| Point | Réponse |
+|---|---|
+| Toit E2, deux comptes côte à côte | fait |
+| Toit E3, tuile à quatre lignes | fait : trois lignes au plus, « suivante » comprise |
+| Toit G4, « 1 à envoyer » avec « Tout est envoyé » | fait par M1 ; jamais reproduit |
+| Toit G6, « Utilisé » à 216 | inchangé : valeur proposée par le serveur, l'écran l'explique et offre « Reprendre N » |
+| Toit G7, photo avant la signature des consignes | fait : bouton fermé, la raison se lit dans le pied ; une sécurité non lue ne bloque pas |
+| Toit G8, « Arrivée » ouvre le détail | gardé : c'est la seule entrée vers les douze parties ; les gestes faits disent « déjà noté » |
+| Toit G9, signature offerte tous les jours | fait : « Le client signe le dernier jour. », avec « Faire signer aujourd'hui quand même » pour une pose finie en avance |
+| Fin E1, « sur site » avant la fin | calculé depuis l'arrivée ; absent sur la pile sans doute parce que l'arrivée semée était à venir |
+| Fin E2, E4, E7 : bas décalé, ligne du total, alignements | fait |
+| Fin E3, noms coupés | fait |
+| Fin E5, E6, accords et accents | faits au tour 2 |
+| Fin G1, position après la fin | voir M4 et le refus côté serveur |
+| Fin G2, G3, G5 à G7 | faits au tour 2, non rejugés dans le fichier reçu |
+| Fin G8, message général de coupure | hors de mes fichiers (`api/axios.js`) |
+
+**Ajouts de la version complète de `TelFin.md`, reçue après la correction**
+- **M3, heure** : geste à 05:34:12, heure retenue 05:34:31, arrivée semée à 08:12. C'est bien le cas où `_instant_saisie` prend l'heure de synchro (heure du geste antérieure au plancher). L'historique le confirmerait ; avec une arrivée passée, l'heure du geste doit rester.
+- **Moyen 6**, page vide ouverte par son adresse : corrigé. **Moyen 7**, autre téléphone : corrigé par la même règle que M4, avec la même réserve ; le mot envoyé est alors relu.
+- **G8**, « Connexion perdue » à côté de « Rien n'est perdu » : **non fait**. Le message vient d'`api/axios.js`. `retourDepot` et `noter` d'`installationsApi.js` ne demandent pas son silence, et ce fichier m'est ouvert en ajout seul. Correctif : passer `{ suppressErrorToast: true }` à ces deux appels ; l'écran dit déjà lui-même la panne.
+- **Boutons de la fenêtre de confirmation à 40 px** : composant commun, non touché.
+- **À trancher** : « Terminer la journée » est offert sur un chantier où l'arrivée n'est pas notée. Laissé tel quel.
+
+**Touché hors de mes fichiers** : `MaJourneePage.jsx` (`FinDeJourneePage` seulement), `offline/fieldOutbox.js`, `offline/useFieldOutbox.js`. Pour la lane Ma journée : `useFieldOutbox` rend maintenant `enCours` ; la puce « Tout est envoyé » de Ma journée ne le lit pas encore et garde donc le défaut M1.
+
+**Contrôles** : `features/installations`, `pages/installations`, `pages/interventions`, `styles`, `components/layout`, `components/offline` : 1 622 tests ; un passage complet, un rouge (attente d'un nom de tuile que je venais de raccourcir), corrigé ; un second test, instable sous charge (copie écrite en différé), stabilisé ; puis `features/installations` rejoué deux fois, vert. eslint propre, `node --test` de la file 41 sur 41, `check_forme_code.py`, `check_ownership.py`, `check_api_contract.py`, `check_duplicats_litteraux.py` OK. Sans les correctifs : 13 des 13 tests du tour 3 échouent sur « Sur le toit », 15 sur 18 sur « Fin de journée ». Rendu local 390 × 844, données fictives, police de repli : 844 px dans les treize états, carte « Aujourd'hui » de 197 px (maquette 196). États hors ligne, dictée en cours, messages passagers et vignettes : testés sans navigateur, **pas vus à l'écran**. **Rien n'a été rejoué sur la pile réelle.**
+
+**Test retiré** : « C5, choix sans réseau : il est perdu » disait l'inverse du comportement demandé ; remplacé par les tests de la file.
+
+## Suite : garde `check_api_shapes.py` et fichiers de test neufs
+
+`FinDeJourneePage.tour3.test.jsx` part maintenant de l'exemple de contrat `ma_tournee_journee` ; la garde est verte. `origin/dev-l5-chantiers-lot3` fusionnée ; un conflit, dans la fin de l'envoi d'une rafale (`InterventionFieldExecution.jsx`) : les deux côtés sont gardés, le compte des envois en cours et la rafale non envoyée qui rejoint la file. Après fusion : 1 442 tests verts (`features/installations`, `pages/interventions`, `pages/installations`, `styles`), eslint propre.
+
+Aucun de ces fichiers n'est encore cité dans `PLAN_AUDIT_CHANTIERS.md`, que cette lane ne modifie pas. À poser sur la ligne de la tâche :
+
+- **ACHT1407** (Sur le toit)
+  - Nouveau fichier car : `frontend/src/features/installations/InterventionFieldExecution.tour2.test.jsx`
+  - Nouveau fichier car : `frontend/src/features/installations/InterventionFieldExecution.tour3.test.jsx`
+  - Nouveau fichier car : `frontend/src/features/installations/InterventionCapturePanels.tour2.test.jsx`
+  - Nouveau fichier car : `frontend/src/features/installations/InterventionCapturePanels.verdict1.test.jsx`
+  - Nouveau fichier car : `frontend/src/features/installations/terrain/copieTerrain.test.js`
+  - Nouveau fichier car : `frontend/src/features/installations/offline/photoPosition.test.js`
+  - Nouveau fichier car : `frontend/src/features/installations/offline/tour3.socle.test.jsx` (sert aussi ACHT1408)
+- **ACHT1408** (Fin de journée)
+  - Nouveau fichier car : `frontend/src/features/installations/terrain/FinDeJournee.tour2.test.jsx`
+  - Nouveau fichier car : `frontend/src/features/installations/terrain/FinDeJournee.tour3.test.jsx`
+  - Nouveau fichier car : `frontend/src/features/installations/terrain/etatJournee.test.js`
+  - Nouveau fichier car : `frontend/src/pages/interventions/FinDeJourneePage.tour3.test.jsx`

@@ -39,7 +39,9 @@ from .carte_chantier import (
     _deja_sorties_en_lot, _statuts_avant_installe, compte_des_lignes,
     comptes_materiel, etat_de_ligne, initiale_equipe,
 )
-from .date_de_pose import dans_les_7_jours, date_retenue, equipe_de_pose, poses_par_chantier, poses_retenues
+from .date_de_pose import dans_les_7_jours, date_retenue, poses_par_chantier, poses_retenues
+from .entete_chantier import equipes_des_chantiers
+from .nom_client import nom_personne
 from .selectors import (
     approvisionnement_chantier, scoper_chantiers, scoper_chantiers_etat,
     serials_attendus_intervention,
@@ -339,7 +341,6 @@ def _a_charger(company, user, jour, base):
     chantiers de la portée de l'appelant, élargis pour ce seul bloc par
     ``_portee_a_charger``."""
     from collections import defaultdict
-    from .date_de_pose import equipe_de_pose
     from .planning_semaine import sorties_du_jour
     chantiers, ajoutes, miennes = _portee_a_charger(company, user, jour, base)
     # Sur un chantier ajouté, seules MES sorties : ni celle d'un autre
@@ -371,8 +372,9 @@ def _a_charger(company, user, jour, base):
     for s, preparee in zip(sorties, preparees):
         inst, eq = s['installation'], s['equipe']
         premiere = s['interventions'][0] if s['interventions'] else None
-        # L'équipe de la sortie, à défaut son technicien (règle ``equipe_de_pose``).
-        nom = eq.nom if eq else equipe_de_pose(premiere)
+        # L'équipe de la sortie, à défaut son technicien : ce que le Planning
+        # range sur sa ligne (``sorties_du_jour``).
+        nom = eq.nom if eq else (nom_personne(s['technicien']) if s['technicien'] else None)
         if preparee:
             # Lot 2, cohérence 8 : une prestation ne se charge pas dans un camion.
             a_charger = [
@@ -459,22 +461,18 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
         tronque = {'a_venir_servis': len(a_venir), 'a_venir_total': total_a_venir,
                    'en_pose_servis': len(en_pose), 'en_pose_total': total_en_pose}
     ids = [i.pk for i in a_venir + en_pose]
-    equipes, interventions, poses_du_jour = {}, {}, {}
+    interventions, poses_du_jour = {}, {}
     for it in (Intervention.objects.filter(company=company, installation_id__in=ids)
-               .select_related('equipe_ref').order_by('date_prevue', 'pk')):
+               .order_by('date_prevue', 'pk')):
         interventions.setdefault(it.installation_id, it)
         if (it.type_intervention == Intervention.Type.POSE and it.date_prevue == today
                 and not it.annulee):
             poses_du_jour.setdefault(it.installation_id, it)
-        # Une intervention annulée n'est jamais l'équipe du chantier.
-        if not it.annulee and it.equipe_ref_id and it.installation_id not in equipes:
-            equipes[it.installation_id] = it.equipe_ref.nom
-    # Rejeu R2/R5 — l'équipe d'un chantier est CELLE DE SA POSE retenue
-    # (``equipe_de_pose``, la règle de « Date et équipe ») ; en pose, à défaut,
-    # la première équipe nommée d'une intervention non annulée.
     # NEUF-5 — les poses des chantiers à venir ET en pose, en une requête.
     retenues = poses_retenues(a_venir + en_pose, today, poses_par_chantier(a_venir + en_pose))
-    equipes_pose = {pk: equipe_de_pose(p) for pk, p in retenues.items()}
+    # S4 / M1 — « qui pose » se lit à UNE source, celle de la carte et de la
+    # fiche ; jamais l'équipe d'une intervention d'un autre type prise au hasard.
+    equipes_pose = equipes_des_chantiers(a_venir + en_pose, retenues)
     unite = _unites()
     dates = {i.pk: date_retenue(i, retenues[i.pk]) for i in a_venir + en_pose}
 
@@ -541,7 +539,7 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
                                 'chantiers': len(manques_par), 'par_chantier': manques_par},
         'chantiers': lignes_ch,
         'deja_sur_chantier': [_en_pose(i, interventions.get(i.pk),
-                                       equipes_pose.get(i.pk) or equipes.get(i.pk),
+                                       equipes_pose.get(i.pk),
                                        poses_du_jour.get(i.pk), jours_pose, dates[i.pk],
                                        _demande_servie(demandes.get(i.pk)))
                               for i in en_pose],

@@ -309,9 +309,18 @@ describe('GpsTrackingToggle — puce compacte (téléphone, 390 px)', () => {
       'Suivi interrompu — géolocalisation indisponible sur cet appareil')
   })
 
-  it('journée finie : « Suivi arrêté », libellé entier conservé', () => {
+  it('tour 3 — journée finie : plus de suivi, plus de puce', () => {
     render(<GpsTrackingToggle intervention={interv()} journeeFinie compact />)
-    puceCompacte('Suivi arrêté', 'Suivi arrêté · journée terminée')
+    expect(screen.queryByTestId('gps-suivi-puce')).not.toBeInTheDocument()
+    expect(watchPosition).not.toHaveBeenCalled()
+  })
+
+  it('tour 3 (J4) — toute la puce est le bouton « Pourquoi ? », 44 px de large au moins', () => {
+    watchPosition.mockReturnValue(1)
+    render(<GpsTrackingToggle intervention={interv()} compact />)
+    const bouton = within(screen.getByTestId('gps-suivi-puce')).getByRole('button', { name: /Suivi actif.*Pourquoi/ })
+    expect(bouton).toHaveClass('min-w-11')
+    expect(bouton).toHaveTextContent('Suivi actif')
   })
 
   it('erreur serveur : aucune ligne sous la puce, message dans le title et le dialogue', async () => {

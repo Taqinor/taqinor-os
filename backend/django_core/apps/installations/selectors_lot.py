@@ -144,20 +144,22 @@ def jours_de_pose_par_chantier(company, installation_ids):
     « jour 1 sur 2 » sans jour 2 nulle part. ``duree`` = ``duree_pose_jours``
     (``None`` si non renseignée). Seuls les chantiers qui ont une pose datée
     y figurent ; aucune requête sans id."""
+    from .date_de_pose import saisie_ou_rien
     from .models import Intervention
     ids = list(installation_ids)
     if not ids:
         return {}
     lus = {}
-    for inst_id, jour, debut, duree in (
+    for inst_id, jour, debut, duree, custom in (
             Intervention.objects.actives()
             .filter(company=company, installation_id__in=ids,
                     type_intervention=Intervention.Type.POSE,
                     date_prevue__isnull=False)
             .values_list('installation_id', 'date_prevue',
                          'installation__date_pose_prevue',
-                         'installation__duree_pose_jours')):
-        lus.setdefault(inst_id, (set(), duree, debut))[0].add(jour)
+                         'installation__duree_pose_jours',
+                         'installation__custom_data')):
+        lus.setdefault(inst_id, (set(), duree, saisie_ou_rien(debut, custom)))[0].add(jour)
     return {i: (sorted(jours | ({debut} if debut and debut <= min(jours) else set())), duree)
             for i, (jours, duree, debut) in lus.items()}
 
