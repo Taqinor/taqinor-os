@@ -1,5 +1,6 @@
 import Carte from '../coque/Carte'
 import { formatNumber, toNumber } from '../../../lib/format'
+import { dateCourte } from './dates'
 
 /* ACHT1202 — carte « Prêt à poser ? N sur M » (maquette Fiche). Composant de
    présentation pur : rend les points SERVIS par `pret_a_poser` (contrat
@@ -9,6 +10,9 @@ import { formatNumber, toNumber } from '../../../lib/format'
    coche ou rond (forme différente, nommés « fait » / « à faire ») et, pour un
    point à faire sans valeur, le mot « en attente ». `valeur` nulle sur un point
    fait (acompte masqué au technicien) : rien n'est affiché, aucun chiffre inventé.
+   ACHT1902 — « Le client a confirmé » : cinquième ligne de la maquette, lue sur
+   `confirmation` (contrat chantier_confirmation_date_pose.json) tant que
+   `pret_a_poser` ne la sert pas lui-même ; elle compte alors dans « N sur M ».
    Pas des lignes : 27 px (maquette) = interligne explicite de 18 px + écart de 9 px. */
 
 const MONTANT = /^-?\d+(\.\d+)?$/
@@ -34,10 +38,29 @@ const rond = (
     borderRadius: 7, border: '2px solid var(--ch-or)' }} />
 )
 
-export default function PretAPoser({ pretAPoser = null }) {
-  const points = Array.isArray(pretAPoser?.points) ? pretAPoser.points : []
-  const fait = Number.isInteger(pretAPoser?.nombre_ok) ? pretAPoser.nombre_ok : points.filter((p) => p?.ok === true).length
-  const total = Number.isInteger(pretAPoser?.total) ? pretAPoser.total : points.length
+const LE_CLIENT_A_CONFIRME = 'Le client a confirmé'
+
+// Rien à confirmer (`sans_objet` : pas de date, pose commencée, annulé) : aucune ligne.
+function pointDuClient(c) {
+  if (!['a_confirmer', 'confirmee', 'autre_date_proposee'].includes(c?.etat)) return null
+  const ok = c.etat === 'confirmee'
+  const le = ok ? dateCourte(c.confirmee_le) : dateCourte(c.date_proposee)
+  const canal = c.canal === 'telephone' ? 'au téléphone' : 'par son lien'
+  let valeur = null
+  if (ok) valeur = [canal, le].filter(Boolean).join(' · ')
+  else if (c.etat === 'autre_date_proposee') valeur = le ? `propose le ${le}` : 'propose une autre date'
+  return { cle: 'confirmation_client', ok, libelle: LE_CLIENT_A_CONFIRME, valeur }
+}
+
+export default function PretAPoser({ pretAPoser = null, confirmation = null, onConfirmer, occupe = false, refus = null }) {
+  const servis = Array.isArray(pretAPoser?.points) ? pretAPoser.points : []
+  const dejaServi = servis.some((p) => p?.libelle === LE_CLIENT_A_CONFIRME)
+  const client = pretAPoser && !dejaServi ? pointDuClient(confirmation) : null
+  const points = client ? [...servis, client] : servis
+  const fait = Number.isInteger(pretAPoser?.nombre_ok) ? pretAPoser.nombre_ok + (client?.ok ? 1 : 0)
+    : points.filter((p) => p?.ok === true).length
+  const total = Number.isInteger(pretAPoser?.total) ? pretAPoser.total + (client ? 1 : 0) : points.length
+  const peutCocher = Boolean(onConfirmer) && confirmation?.peut_confirmer === true && confirmation.etat !== 'confirmee'
   return (
     <Carte titre="Prêt à poser ?" compteur={pretAPoser ? { fait, total } : null} className="ch-pret">
       {points.length === 0 ? (
@@ -55,11 +78,16 @@ export default function PretAPoser({ pretAPoser = null }) {
                   <span style={ok ? { color: 'var(--ch-texte-3)', fontSize: 13 }
                     : { color: 'var(--ch-or-texte)', fontSize: 13, fontWeight: 600 }}>{valeur}</span>
                 ) : null}
+                {peutCocher && point?.libelle === LE_CLIENT_A_CONFIRME ? (
+                  <button type="button" className="ch-pret__noter" onClick={onConfirmer} disabled={occupe}
+                    aria-label="Noter que le client a confirmé au téléphone">Noter l’appel</button>
+                ) : null}
               </li>
             )
           })}
         </ul>
       )}
+      {refus ? <p role="alert" className="ch-fiche__refus">{refus}</p> : null}
     </Carte>
   )
 }

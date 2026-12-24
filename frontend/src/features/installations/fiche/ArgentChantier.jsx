@@ -44,6 +44,15 @@ function AFacturer({ facturer }) {
   return <a className="ch-argent__facturer" href={facturer.href} onClick={clic}>à facturer</a>
 }
 
+// ACHT1510 — le pourcentage est servi à part ; il n'est pas redit quand le
+// libellé le porte déjà (« 40 % à la livraison du matériel »).
+function texteEcheance(echeance) {
+  const libelle = echeance?.libelle || null
+  const part = Number.isInteger(echeance?.pourcentage) ? `${echeance.pourcentage}\u00a0%` : null
+  if (!libelle) return part || A_RENSEIGNER
+  return part && !/\d\s*%/.test(libelle) ? `${part} · ${libelle}` : libelle
+}
+
 export default function ArgentChantier({ argent = null, facturer = null }) {
   if (!argent || typeof argent !== 'object' || !('vendu_ttc' in argent)) return null
   const vendu = toNumber(argent.vendu_ttc)
@@ -66,7 +75,7 @@ export default function ArgentChantier({ argent = null, facturer = null }) {
       ) : null}
       <p style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--ch-texte-2)' }}>
         {'Prochaine échéance : '}
-        {echeance?.libelle || A_RENSEIGNER}
+        {texteEcheance(echeance)}
         {echeance?.a_facturer === true ? <>, <AFacturer facturer={facturer} /></> : null}.
       </p>
       {cout && typeof cout === 'object' ? (

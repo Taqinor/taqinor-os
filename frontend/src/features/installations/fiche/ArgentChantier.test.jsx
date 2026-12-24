@@ -83,4 +83,14 @@ describe('ACHT1203 — ArgentChantier', () => {
     const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/62-fiche.css`, 'utf8')
     expect(css).toMatch(/\.chantiers-v2 \.ch-fiche__colonne,\s*\.chantiers-v2 \.ch-fiche__haut > \.ch-frise \{ line-height: 1\.3; \}/)
   })
+
+  it('ACHT1510 — pourcentage servi à part : dit devant le libellé, jamais deux fois, absent s’il est nul', () => {
+    const avec = (e) => ({ ...directeur, prochaine_echeance: { ...directeur.prochaine_echeance, ...e } })
+    const { container, rerender } = render(<ArgentChantier argent={avec({ libelle: 'À la livraison', pourcentage: 40 })} />)
+    expect(container.textContent).toContain('Prochaine échéance : 40\u00a0% · À la livraison')
+    rerender(<ArgentChantier argent={avec({ libelle: '40 % à la livraison du matériel', pourcentage: 40 })} />)
+    expect(container.textContent).toContain('Prochaine échéance : 40 % à la livraison du matériel,')
+    rerender(<ArgentChantier argent={avec({ libelle: 'À la livraison', pourcentage: null })} />)
+    expect(container.textContent).toContain('Prochaine échéance : À la livraison,')
+  })
 })
