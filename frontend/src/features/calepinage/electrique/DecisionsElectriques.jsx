@@ -8,6 +8,7 @@ import { AvisConflit } from './AvisSaisies'
 import { refusParChamp } from './entreeElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
 import { TERRE_CHAMPS, corpsDeDecisions, depuisEntree } from './DecisionsElectriques.helpers'
+import { motifFermeture } from '../conflitEcriture'
 
 /* ============================================================================
    ACAL154 — L'ONGLET « DÉCISIONS ÉLECTRIQUES » DE L'ATELIER.
@@ -50,7 +51,7 @@ function Ligne({ children, onRetirer, testid, erreurs }) {
   )
 }
 
-export default function DecisionsElectriques({ calepinageId, lectureSeule = false, surEnregistre = null } = {}) {
+export default function DecisionsElectriques({ calepinageId, lectureSeule = false, fermeture = null, surEnregistre = null } = {}) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
@@ -313,7 +314,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
 
           <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enregistrement} />
           <div>
-            <Button type="submit" disabled={enregistrement || lectureSeule} data-testid="acal154-enregistrer">
+            <Button type="submit" disabled={enregistrement || lectureSeule} title={lectureSeule ? motifFermeture(fermeture) : undefined} className={lectureSeule ? 'disabled:pointer-events-auto' : undefined} data-testid="acal154-enregistrer">
               {enregistrement ? 'Enregistrement…' : 'Enregistrer les décisions'}
             </Button>
           </div>

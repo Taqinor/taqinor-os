@@ -9,6 +9,7 @@ import {
   CHAMPS, EXIGENCE, GRANDEURS, nombreFr, propositionTemperatures,
 } from './SaisiesElectriques.helpers'
 import { useSaisiesElectriques } from './useSaisiesElectriques'
+import { motifFermeture } from '../conflitEcriture'
 
 /* ============================================================================
    ACAL153 — L'ONGLET « SAISIES ÉLECTRIQUES » DE L'ATELIER.
@@ -61,13 +62,13 @@ function Champ({ cle, libelle, unite, genre, valeur, erreur, onChange, id = idCh
 }
 
 /** Un calepinage, un formulaire : changer de calepinage repart d'un état neuf (la saisie de l'un ne passe pas à l'autre). */
-export default function SaisiesElectriques({ calepinageId, lectureSeule = false } = {}) {
+export default function SaisiesElectriques({ calepinageId, lectureSeule = false, fermeture = null } = {}) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
-  return <FormulaireSaisies key={id} id={id} lectureSeule={lectureSeule} />
+  return <FormulaireSaisies key={id} id={id} lectureSeule={lectureSeule} fermeture={fermeture} />
 }
 
-function FormulaireSaisies({ id, lectureSeule }) {
+function FormulaireSaisies({ id, lectureSeule, fermeture }) {
   const {
     entree, saisie, erreurs, erreurLecture, enregistrement, message, conflits, retrouvees, changer, enregistrer, quitterChamp,
     garder, recharger, abandonner, horsLigne,
@@ -267,7 +268,7 @@ function FormulaireSaisies({ id, lectureSeule }) {
           </fieldset>
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={enregistrement || lectureSeule || Boolean(conflits)} data-testid="acal153-enregistrer">
+            <Button type="submit" disabled={enregistrement || lectureSeule || Boolean(conflits)} title={lectureSeule ? motifFermeture(fermeture) : undefined} className={lectureSeule ? 'disabled:pointer-events-auto' : undefined} data-testid="acal153-enregistrer">
               {enregistrement ? 'Enregistrement…' : 'Enregistrer les saisies'}
             </Button>
             <p role="status" className="text-sm text-muted-foreground" data-testid="acal153-etat">{message}</p>
