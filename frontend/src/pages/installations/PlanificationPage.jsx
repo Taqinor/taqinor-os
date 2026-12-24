@@ -1047,7 +1047,12 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
   }, [cible.installation_id])
   const poses = (suite?.lignes ?? []).filter((x) => x.type_intervention === 'pose' && x.date_prevue)
   // Les jours qui bougent : pas commencés, dans l'ordre où `planifier-pose` les prend.
-  const ouvertes = poses.filter((x) => ['a_preparer', 'prete'].includes(x.statut)).sort((a, b) => (a.date_prevue === b.date_prevue ? a.id - b.id : a.date_prevue < b.date_prevue ? -1 : 1))
+  const rangees = poses.filter((x) => ['a_preparer', 'prete'].includes(x.statut)).sort((a, b) => (a.date_prevue === b.date_prevue ? a.id - b.id : a.date_prevue < b.date_prevue ? -1 : 1))
+  // « Remettre » : chaque journée retrouve SA date d'avant, retenue par intervention ; triées par
+  // leur date du moment, deux journées déplacées pouvaient échanger leur place.
+  const avantDe = new Map((cible.jours_avant ?? []).map((x) => [x.id, x.date]))
+  const origine = rangees.length > 0 && rangees.every((x) => avantDe.has(x.id))
+  const ouvertes = origine ? [...rangees].sort((a, b) => (avantDe.get(a.id) < avantDe.get(b.id) ? -1 : 1)) : rangees
   const plusieurs = ouvertes.length > 1
   // PLA5-J1 — UNE source pour les jours d'une pose : ses interventions, lues ici. `jour_total` servi
   // est la durée PRÉVUE (« jour 3 sur 4 »), pas un compte de jours posés : il ne bloque plus rien.
@@ -1057,7 +1062,7 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
   const passes = plusieurs ? ouvertes.map((x) => x.date_prevue).filter((d) => d < todayISO()) : []
   // Ouverte par « Changer la date » sur le 3e jour : le champ montre le PREMIER jour qui bouge.
   const date = saisie ?? (ouvertes.length > 0 && poses.length > 1 && cible.date === cible.ancienne_date ? ouvertes[0].date_prevue : cible.date || '')
-  const jours = !date ? [] : plusieurs ? joursDeplaces(ouvertes.map((x) => x.date_prevue), date) : [date]
+  const jours = !date ? [] : plusieurs ? joursDeplaces(ouvertes.map((x) => (origine ? avantDe.get(x.id) : x.date_prevue)), date) : [date]
   const [semaines, setSemaines] = useState([])
   const lundis = [...new Set(jours.map(lundiDe))].join(',')
   useEffect(() => {
@@ -1120,7 +1125,15 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
     const lue = plusieurs || (ouvertes.length > 0 && poses.length > 1) ? ouvertes[0] : cible.intervention_id == null ? null
       : await installationsApi.getIntervention(cible.intervention_id).then((r) => r?.data ?? null).catch(() => null)
     const avant = cible.ancienne_date ? { date: lue?.date_prevue ?? cible.ancienne_date, technicien_id: lue?.technicien ?? null, nom_personne: lue?.technicien_nom ?? null, equipe_id: lue ? lue.equipe_ref ?? null : undefined } : null
-    const fait = aMoitie ? { ...aMoitie, date } : { installation_id: cible.installation_id, reference: cible.reference, client: cible.client, intervention_id: cible.intervention_id, date, avant }
+    // Même jour, même personne, même équipe : rien ne change, donc rien n'est écrit ni annoncé.
+    // Un chantier en retard fait exception : confirmer sa date efface la fin dépassée.
+    const memesJours = ouvertes.length > 0 ? jours.every((d, i) => d === ouvertes[i].date_prevue) : cible.ancienne_date === date
+    if (!aMoitie && cible.replanifier && !(cible.retard_jours > 0) && memesJours && (!Number(tech) || Number(tech) === (lue?.technicien ?? null)) && (equipeVisee === undefined || equipeVisee === (lue?.equipe_ref ?? null))) {
+      setEnvoi(false)
+      setRefus({ champ: 'Date de pose', texte: `cette pose est déjà ${duAu(jours)}, rien n’a été changé. Choisissez un autre jour ou une autre personne.` })
+      return
+    }
+    const fait = aMoitie ? { ...aMoitie, date } : { jours_avant: ouvertes.map((x) => ({ id: x.id, date: x.date_prevue })), installation_id: cible.installation_id, reference: cible.reference, client: cible.client, intervention_id: cible.intervention_id, date, avant }
     let datee = false
     let enCours = null
     try {
@@ -1478,7 +1491,7 @@ export function PlanningSemaine() {
   const viser = (p, date) => setCible({ installation_id: p.installation_id, reference: p.reference, client: p.client, ...(date ? { date } : {}) })
   // G6 — une pose déjà datée se glisse aussi. Déposée sur une AUTRE ligne, elle annonce son équipe
   // (ou sa personne) ; sur la sienne, seul le jour change.
-  const redater = (c, date, eq, nouvelle) => setCible({ installation_id: c.installation_id, reference: c.reference, client: c.client, intervention_id: c.intervention_id, jour_total: c.jour_total,
+  const redater = (c, date, eq, nouvelle) => setCible({ installation_id: c.installation_id, reference: c.reference, client: c.client, intervention_id: c.intervention_id, jour_total: c.jour_total, retard_jours: c.retard_jours,
     ligne: { equipe_id: eq.equipe_id, technicien_id: eq.technicien_id }, replanifier: true, ancienne_date: date, date: nouvelle?.date ?? date, ...(nouvelle && cleLigne(nouvelle.eq) !== cleLigne(eq) ? ligneVisee(nouvelle.eq) : {}) })
   const glisser = (texte) => ({
     draggable: true,
@@ -1528,10 +1541,10 @@ export function PlanningSemaine() {
         </div>
         {placee && (
           <div className="pl-placee" role="status">
-            <span>{`${placee.client} : pose ${placee.avant ? `déplacée du ${abrege(placee.avant.date)} ${quantieme(placee.avant.date)} au` : 'placée le'} ${abrege(placee.date)} ${quantieme(placee.date)} ${moisFr(placee.date)}.`}{placee.avant && placee.avant.date < todayISO() ? ' L’ancien jour est passé.' : ''}</span>
+            <span>{`${placee.client} : pose ${placee.avant && placee.avant.date === placee.date ? 'gardée le' : placee.avant ? `déplacée du ${abrege(placee.avant.date)} ${quantieme(placee.avant.date)} au` : 'placée le'} ${abrege(placee.date)} ${quantieme(placee.date)} ${moisFr(placee.date)}.`}{placee.avant && placee.avant.date !== placee.date && placee.avant.date < todayISO() ? ' L’ancien jour est passé.' : ''}</span>
             {placee.avant && placee.avant.date >= todayISO()
-              ? <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setCible({ ...placee, replanifier: true, date: placee.avant.date, technicien_id: placee.avant.technicien_id, nom_personne: placee.avant.nom_personne, equipe_id: placee.avant.equipe_id, ancienne_date: placee.date })}>{`Remettre au ${abrege(placee.avant.date)} ${quantieme(placee.avant.date)}`}</button>
-              : <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setCible({ ...placee, replanifier: true, ancienne_date: placee.date })}>Changer la date</button>}
+              ? <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setCible({ ...placee, replanifier: true, date: placee.avant.date, technicien_id: placee.avant.technicien_id, nom_personne: placee.avant.nom_personne, equipe_id: placee.avant.equipe_id, ancienne_date: placee.date })}>{placee.avant.date === placee.date ? 'Remettre comme avant' : `Remettre au ${abrege(placee.avant.date)} ${quantieme(placee.avant.date)}`}</button>
+              : <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setCible({ ...placee, jours_avant: undefined, replanifier: true, ancienne_date: placee.date })}>Changer la date</button>}
             <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setPlacee(null)}>Masquer</button>
           </div>
         )}

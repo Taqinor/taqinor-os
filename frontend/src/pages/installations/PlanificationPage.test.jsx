@@ -1625,6 +1625,39 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(document.body.textContent).not.toMatch(/\[object|droit_manquant|permission_denied/)
   })
 
+  it('tour 5 · « Remettre » rend à chaque journée sa date d’avant, même si elles se sont croisées', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T10:00:00') })
+    try {
+      crm.getAssignableUsers.mockResolvedValue({ data: [{ id: 41, username: 'y', first_name: 'Youssef' }] })
+      deuxJours()
+      renderPage('responsable', droits)
+      await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Villa Bennani' }))
+      fireEvent.change(await screen.findByLabelText('Premier jour de la pose'), { target: { value: '2026-12-28' } })
+      await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+      const remettre = await screen.findByRole('button', { name: 'Remettre au mer. 23' })
+      // La base les rend croisées : la journée 304 est passée devant la 303.
+      const pose = { type_intervention: 'pose', statut: 'a_preparer', technicien: 41, equipe_ref: 7 }
+      api.getInterventions.mockResolvedValue({ data: [{ ...pose, id: 303, date_prevue: '2026-12-29' }, { ...pose, id: 304, date_prevue: '2026-12-28' }] })
+      api.planifierPose.mockResolvedValue({ data: { planning: { intervention_pose: { id: 304 } } } })
+      api.updateIntervention.mockClear()
+      await userEvent.click(remettre)
+      expect(await screen.findByText('Pose de 2 jours, déplacée en entier : mercredi 23 décembre, jeudi 24 décembre.')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+      await waitFor(() => expect(api.updateIntervention.mock.calls.map(([id, x]) => [id, x.date_prevue])).toEqual([[303, '2026-12-23'], [304, '2026-12-24']]))
+    } finally { vi.useRealTimers() }
+  })
+
+  it('tour 5 (F3) · redéposer une pose au même jour n’écrit rien et ne s’annonce pas', async () => {
+    deuxJours()
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Villa Bennani' }))
+    await screen.findByLabelText('Premier jour de la pose')
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Date de pose : cette pose est déjà du mercredi 23 décembre au jeudi 24 décembre, rien n’a été changé.')
+    expect(api.planifierPose).not.toHaveBeenCalled()
+    expect(document.querySelector('.pl-placee')).toBeNull()
+  })
+
   // Hôtel Al Kasbah : durée prévue 4 jours, TROIS journées de pose, fin prévue dépassée de 2 jours.
   const kasbah = (statuts) => {
     const d = sansConflit()
