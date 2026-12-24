@@ -77,6 +77,23 @@ class LectureEtDocumentTests(SimpleTestCase):
         self.assertFalse(T.masque(SimpleNamespace(is_authenticated=False)))
 
 
+class PointDePassageTests(SimpleTestCase):
+    def test_toute_chaine_imbriquee_est_servie_sans_montant(self):
+        """Le détail du chantier fuyait par un champ imbriqué : plus de liste
+        de champs, toute chaîne de la réponse passe par la règle."""
+        donnees = {'id': 90, 'reference': 'CH-2026-0042', 'date': '2027-01-15',
+                   'telephone': '0661234567', 'montant_ttc': '81000.00',
+                   'champ_de_demain': 'Retenue de 900 DH',
+                   'interventions': [{'resume': {'texte': 'reste 4 500 à encaisser'}}],
+                   'n': 3, 'vide': None}
+        import copy
+        lu = T._lecture(copy.deepcopy(donnees), TECH)
+        self.assertEqual(lu['champ_de_demain'], f'Retenue de {T.MENTION}')
+        self.assertEqual(lu['interventions'][0]['resume']['texte'], f'reste {T.MENTION} à encaisser')
+        for cle in ('id', 'reference', 'date', 'telephone', 'montant_ttc', 'n', 'vide'):
+            self.assertEqual(lu[cle], donnees[cle], cle)
+
+
 class EcritureTests(SimpleTestCase):
     def test_synchro_hors_ligne_le_champ_masque_est_ignore(self):
         """N° 11 — pas de refus qui bloquerait la file : le champ part, le

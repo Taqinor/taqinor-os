@@ -12,15 +12,6 @@ AUCUN chemin — sérialiseur masqué, vue, synchro hors ligne.
 La DÉTECTION n'est pas ici : ``core.montants_ecrits`` (module unique)."""
 MENTION = '[montant réservé au bureau]'
 
-#: Les clés de texte LIBRE masquées dans une réponse sérialisée (réserve,
-#: trace, chantier, intervention, note dictée, consommation, photo, retour
-#: d'outil, re-vérification, ticket SAV né d'une réserve).
-CLES = ('description', 'resolution', 'body', 'old_value', 'new_value',
-        'notes', 'mes_pv_notes', 'acces_instructions', 'motif_annulation',
-        'compte_rendu', 'transcript', 'transcription', 'justification',
-        'caption', 'note', 'observations', 'commentaire', 'commentaire_ecart',
-        'resume_resolution', 'instructions')
-
 REFUS_REECRITURE = ("Ce texte contient un montant réservé au bureau : "
                     "demandez au bureau de le modifier.")
 
@@ -81,9 +72,29 @@ def pour_document(texte, user=None, langue='fr'):
     return M.sans_montant(texte, M.MENTION_ACTE.get(langue) or M.MENTION_ACTE['fr'])
 
 
+def _lecture(valeur, user, profondeur=0):
+    """``valeur`` (réponse sérialisée) telle que ``user`` la lit : TOUTE chaîne,
+    à toute profondeur (listes et objets imbriqués), passe par
+    ``sans_montant``. Pas de liste de champs à tenir : un texte libre ajouté
+    demain, ou servi sous un autre nom, est couvert d'office. Une chaîne sans
+    montant écrit (référence, date, libellé, adresse) ressort identique."""
+    if isinstance(valeur, str):
+        return sans_montant(valeur, user)
+    if profondeur > 8:
+        return valeur
+    if isinstance(valeur, dict):
+        for cle in valeur:
+            valeur[cle] = _lecture(valeur[cle], user, profondeur + 1)
+    elif isinstance(valeur, list):
+        valeur[:] = [_lecture(v, user, profondeur + 1) for v in valeur]
+    return valeur
+
+
 class SansMontantMixin:
-    """Sérialiseur DRF — masque ``CLES`` (et le motif du ``retrait``) pour le
-    lecteur de la requête (celle du contexte, à défaut la requête en cours)."""
+    """Sérialiseur DRF — LE point de passage : en lecture, toute chaîne de la
+    réponse (imbriquée comprise) est servie sans montant écrit au lecteur de
+    la requête (celle du contexte, à défaut la requête en cours) ; en
+    écriture, un corps qui porte la mention est refusé."""
 
     def to_internal_value(self, data):
         # Propriété du point de passage : qui masque en lecture refuse en
@@ -95,16 +106,7 @@ class SansMontantMixin:
     def to_representation(self, instance):
         donnees = super().to_representation(instance)
         user = getattr(self.context.get('request'), 'user', None)
-        if not masque(user):
-            return donnees
-        for cle in CLES:
-            if donnees.get(cle):
-                donnees[cle] = sans_montant(donnees[cle], user)
-        retrait = donnees.get('retrait')
-        if isinstance(retrait, dict) and retrait.get('motif'):
-            donnees['retrait'] = dict(
-                retrait, motif=sans_montant(retrait['motif'], user))
-        return donnees
+        return _lecture(donnees, user) if masque(user) else donnees
 
 
 def _porte_la_mention(valeur, profondeur=0):

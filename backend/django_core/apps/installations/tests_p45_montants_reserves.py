@@ -252,7 +252,10 @@ class GelMenaceTests(_Socle, TestCase):
         origine = f'Câble abîmé, refacturé {CHIFFRE} DH'
         ligne = ConsommationLigne.objects.create(
             company=self.company, consommation=cons, designation='Câble 6 mm²',
-            quantite_prevue=10, quantite_utilisee=10, justification=origine)
+            quantite_prevue=10, quantite_utilisee=10, justification=origine,
+            # hors nomenclature : ``ensure_consommation`` (rappelé par la synchro)
+            # retire toute ligne de nomenclature absente du devis du chantier.
+            hors_nomenclature=True)
         op = {'client_op_id': 'p45-n11', 'op_type': 'intervention.consommation_ligne',
               'payload': {'intervention': self.iv.id, 'ligne': ligne.id,
                           'quantite_utilisee': '12',

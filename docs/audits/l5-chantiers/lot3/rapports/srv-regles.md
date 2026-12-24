@@ -350,3 +350,23 @@ Clés masquées en lecture (`texte_libre.CLES`) : `description`, `resolution`, `
 Sans pouvoir lancer le fuzz, je ne peux pas prouver B ; et B ne serait jugé par la CI que si le SAV revient dans le diff. **Ordre proposé** : B dans un lot du SAV (harnais + 409), puis les trois lignes du masque sur `TicketSerializer` et `TicketActivitySerializer` (`from core.texte_libre import SansMontantMixin`), avec les deux tests de route que j'ai retirés (`test_ticket_sav_ne_d_une_reserve`, `test_g4_instructions_et_historique_du_ticket_sav`, lisibles dans l'historique de `tests_p45_montants_reserves.py`).
 
 Lancé ici, vert : `core.tests.test_texte_libre` (10) et `RegleSansBaseTests` (6). Gardes vertes : flake8, `lint-imports`, `check_api_shapes.py`, `check_ownership.py`, `check_forme_code.py`.
+
+## CI rouge (tête ff56ad77f1, `backend-tests-shard (7)`) — les deux tests, par le code
+
+Ni base ni Docker : **aucun des deux tests n'a été relancé ici**. Lancés ici, verts : `core.tests.test_texte_libre` (11) et `RegleSansBaseTests` (6). Gardes : flake8, `lint-imports`, `check_api_shapes.py`, `check_ownership.py` verts ; `check_forme_code.py` rouge sur le seul `frontend/src/pages/installations/PlanificationPage.test.jsx` (lane Planning, déjà rouge sur la branche d'intégration seule).
+
+### 1. `test_n11_synchro_hors_ligne_n_ecrase_pas_la_justification` — `'error' != 'applied'`
+
+**Cause lue dans le code : c'est mon test, pas la synchro.** `field_sync._h_consommation_ligne` rappelle `field_capture.ensure_consommation(iv)` à chaque opération ; cette fonction SUPPRIME toute ligne de nomenclature (`hors_nomenclature=False`) absente du devis du chantier (`field_capture.py`, « Retire les lignes nomenclature disparues »). Ma ligne d'essai était de ce type, sur un chantier sans devis : elle était supprimée juste avant d'être cherchée → `FieldOpError('Ligne de consommation inconnue.')` → `status: 'error'`. Ce refus ne vient pas de la garde du texte masqué, qui ne lève jamais (`texte_libre.sans_reecriture` rend le corps sans le champ et la liste des champs ignorés).
+**Changé** : la ligne du test est créée `hors_nomenclature=True` (jamais retirée). Le produit n'est pas modifié. **Non prouvé ici** : que le test passe ; la trace ci-dessus est une lecture.
+**Trace attendue** : `_apply_one` → droit `intervention_gerer` (le Technicien l'a) → `sans_reecriture(payload, user)` retire `justification` (elle porte la mention) → le gestionnaire pose la quantité, `'justification' in payload` est faux donc elle reste → `FieldOp.result` porte `champs_ignores: ['justification']` → `status: 'applied'`.
+
+### 2. `test_champs_libres_du_chantier` — `98765` dans le détail du chantier servi au Technicien
+
+**Je n'ai pas pu imprimer la clé fautive** (pas de base pour servir la route). Par le code : le mixin masquait une LISTE de clés au premier niveau seulement ; le détail du chantier imbrique des objets (interventions, réserves, résumés) et sert du texte sous d'autres noms.
+**Changé, au point de passage** (`core/texte_libre.py`) : plus de liste de champs. `SansMontantMixin.to_representation` passe TOUTE chaîne de la réponse, à toute profondeur (objets et listes imbriqués), par la règle de lecture. Une chaîne sans montant écrit (référence, date, téléphone, libellé, nombre servi en texte comme « 81000.00 ») ressort identique — testé sans base (`PointDePassageTests`). `texte_libre.CLES` n'existe plus.
+**Conséquences à connaître** : sur les réponses des sérialiseurs masqués (chantier, intervention, réserve, historiques, mémo, consommation, photo, retour d'outil, re-vérification, recettes), un Technicien ne lit plus aucun montant écrit avec devise ou mot d'argent, quel que soit le champ, y compris un libellé fabriqué par le serveur. La garde d'écriture, elle, regardait déjà tout le corps reçu. **Risque dit** : un test existant qui attendrait, pour un Technicien, une chaîne exacte portant un montant écrit passerait au rouge ; je n'en ai pas cherché la liste.
+
+### Rappel `api-fuzz-pr (3)`
+
+Traité au tour précédent par la voie A (plus aucun fichier d'`apps/sav` dans le diff ; section ci-dessus). Le ticket SAV reste en clair pour le Technicien tant que le lot du SAV n'a pas pris la voie B.
