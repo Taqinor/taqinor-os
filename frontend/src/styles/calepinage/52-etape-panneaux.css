@@ -280,4 +280,6 @@
 }
 .cal-coque .cal-panneau-etape .cal-pan-puce > p { grid-column: 1 / -1; }
 .cal-coque .cal-panneau-etape .cal-pan-puce .cal-indicateur:nth-child(odd)::before { display: none; }
-.cal-coque .cal-panneau-etape .cal-pan-puce .cal-indicateur-libelle { display: flex; align-items: center; white-space: nowrap; }
+/* Le libellé revient à la ligne DANS sa colonne (sur une ligne, il couvrait le « ? » voisin) ; le « ? » passe au-dessus. */
+.cal-coque .cal-panneau-etape .cal-pan-puce .cal-indicateur-libelle { display: flex; align-items: center; min-width: 0; white-space: normal; }
+.cal-coque .cal-panneau-etape .cal-pan-puce .cal-indicateur-libelle > button { position: relative; z-index: 1; }

@@ -20,6 +20,7 @@ import calepinageApi from '../../../../api/calepinageApi'
 import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
 import { partSelonLaSimulation } from './etapes/panneaux/sources'
+import { Indicateur } from './primitives'
 
 const relances = []
 const MOTIF = 'Zone 1 : le module « Module 715 W » ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste.'
@@ -143,6 +144,33 @@ describe('ACAL2076 — Expert, étape Résultats : les onglets de résultat para
     const { visibles } = monterCoque('?mode=expert&onglet=pente')
     expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'toit')
     expect(visibles).toEqual(['toit', 'pose', 'onglets'])
+  })
+})
+
+/* ACAL1807 (reprise de la vérification) — puce en tête du tiroir, au téléphone : un libellé en une seule ligne débordait de
+   sa colonne et couvrait le « ? » voisin (390 px : toucher sans effet). jsdom ne met rien en page : on juge les règles des
+   vraies feuilles ; le toucher se mesure à l'écran. */
+describe('ACAL1807 — puce du tiroir : aucun libellé ne sort de sa colonne, le « ? » reste au-dessus', () => {
+  const styles = []
+  afterEach(() => { styles.splice(0).forEach((s) => s.remove()) })
+
+  it('le libellé revient à la ligne dans sa colonne ; le bouton « ? » passe au-dessus de ce qui le suit', () => {
+    for (const nom of ['50-coque-atelier.css', '52-etape-panneaux.css']) {
+      const style = document.createElement('style')
+      style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${nom}`, 'utf8')
+      document.head.appendChild(style)
+      styles.push(style)
+    }
+    const { container } = render(
+      <div className="cal-coque"><div className="cal-panneau-etape"><div className="cal-pan-puce">
+        <Indicateur libelle={<>De la consommation<button type="button">?</button></>} valeur="53 %" />
+      </div></div></div>)
+    const libelle = getComputedStyle(container.querySelector('.cal-indicateur-libelle'))
+    expect(libelle.whiteSpace).toBe('normal')
+    expect(libelle.minWidth).toBe('0px')
+    const bouton = getComputedStyle(container.querySelector('.cal-indicateur-libelle > button'))
+    expect(bouton.position).toBe('relative')
+    expect(bouton.zIndex).toBe('1')
   })
 })
 
