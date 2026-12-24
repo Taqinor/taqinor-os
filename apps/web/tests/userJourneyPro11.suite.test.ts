@@ -876,6 +876,27 @@ describe('suite pro-11 — ACAL1902 : les retraits saisis survivent à la réouv
   /** Le pan relu est repavé (re-clic sur la marge gardée, comme un réglage changé) : ce sont les retraits relus qui comptent. */
   const repaver = () => document.querySelector<HTMLButtonElement>('[data-margin="keep"]')!.click();
 
+  it('W3d — un clic d’orientation garde la marge montrée ; un retrait saisi la remet à « Garder »', async () => {
+    await bootSuite();
+    setBill('6000');
+    const marge = () => document.querySelector('[data-margin][aria-pressed="true"]')?.getAttribute('data-margin');
+    const clic = async (s: string) => { document.querySelector<HTMLButtonElement>(s)!.click(); await flush(); };
+    const cotes = document.getElementById('rp9-toit-cotes')!;
+    const champs = Array.from(cotes.querySelectorAll<HTMLInputElement>('input'));
+    for (const [i, v] of ['12', '9', '0'].entries()) { champs[i].value = v; champs[i].dispatchEvent(new Event('input', { bubbles: true })); }
+    await clic('[data-rooftype="flat"]');
+    Array.from(cotes.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Créer le toit')!.click();
+    await flush();
+    expect(marge(), 'le toit neuf est posé en pleine rive').toBe('remove');
+    for (const s of ['[data-family="eastwest"]', '[data-family="south"]', '[data-azimuth="aligned"]']) {
+      await clic(s);
+      expect(marge(), s).toBe('remove');
+    }
+    saisirRetraits('1');
+    await flush();
+    expect(marge(), 'en saisir un la choisit').toBe('keep');
+  }, 300000);
+
   it('ACAL1902 — plat 10 × 7 m, retraits saisis à 2 m : moins de panneaux, document à 2 m, rouvert ⇒ mêmes comptes pose et balayage', async () => {
     const api = await bootSuite();
     setBill('3000');

@@ -3232,7 +3232,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
 
   document.querySelectorAll<HTMLButtonElement>('[data-family]').forEach((b) => {
     b.addEventListener('click', () => {
-      if (!axisChangeAllowed()) return; // PV28
+      if (!axisChangeAllowed()) return; if (closed) pinned.add('margin'); // PV28 ; W3d — un clic d'orientation garde la marge montrée
       const fam = b.dataset.family as ConfigFamily;
       // re-clic sur l'orientation déjà verrouillée (sans sous-verrou azimut) → AUTO
       if (pinned.has('family') && !pinned.has('azimuth') && sel.family === fam) {
@@ -3545,7 +3545,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     el?.addEventListener('change', () => {
       const { valueM, warning } = readSetbackInput(el.value, setbacks[f.key]);
       const changed = valueM !== setbacks[f.key];
-      setbacks[f.key] = valueM;
+      setbacks[f.key] = valueM; if (changed && sel.margin === 'remove') pinned.delete('margin'); // W3d — « en saisir un la choisit »
       const note = setbackNoteEl();
       if (note) {
         // CAL76 — les DEUX totaux (rive+acrotère, rive+joint) affichés à côté des quatre
@@ -3570,7 +3570,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // W34 — Groupe AZIMUT (plein sud / aligné toit) = sous-axe de l'orientation.
   document.querySelectorAll<HTMLButtonElement>('[data-azimuth]').forEach((b) => {
     b.addEventListener('click', () => {
-      if (!axisChangeAllowed()) return; // PV28
+      if (!axisChangeAllowed()) return; if (closed) pinned.add('margin'); // PV28 ; W3d
       const az = b.dataset.azimuth as AzimuthMode;
       if (pinned.has('azimuth') && sel.azimuth === az) {
         pinned.delete('azimuth'); // re-clic → AUTO
