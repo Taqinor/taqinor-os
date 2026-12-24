@@ -78,5 +78,22 @@
       "passe_outre_effet": "Le chantier traversera dans l'ordre : Matériel commandé, Planifié, En cours, Installé. Chaque étape produira ses effets (dates, jalons, stock sorti à « Installé », parc et garantie à « Réceptionné ») et le saut sera inscrit à l'historique du chantier.",
       "motif_requis": "motif_passe_outre"
     }
+  },
+  "recul_de_plusieurs_etapes": {
+    "regle": "Rejeu des droits (P42-04) : le RECUL de plus d'une étape suit la règle du saut en avant, par le PATCH comme par `avancer-etape`. L'équipe garde le 409 « un pas à la fois » d'aujourd'hui, sans marque. Le Directeur le reçoit marqué passable outre ; rejoué avec l'en-tête commun ET `motif_passe_outre`, le chantier recule étape par étape (effets de chaque recul, une seule transaction) et UNE ligne du journal dit « Recul du chantier … de « A » à « B » (étapes reculées dans l'ordre : …) — motif : … ». En-tête sans motif : le 409 de `saut_motive`. Restent fermés ici : un chantier annulé (aucun changement de statut), et un Clôturé, qui se rouvre par son propre verrou (`motif_reouverture`, Directeur).",
+    "exemple_409_directeur": {
+      "detail": "Passage de Installé à Planifié refusé : un pas à la fois.",
+      "statut": [
+        "Passage de Installé à Planifié refusé : un pas à la fois."
+      ],
+      "passe_outre": "directeur",
+      "passe_outre_effet": "Le chantier reculera dans l'ordre : En cours, Planifié. Chaque recul produira les mêmes effets qu'un recul pas à pas et sera inscrit à l'historique du chantier."
+    },
+    "exemple_409_equipe": {
+      "detail": "Passage de Installé à Planifié refusé : un pas à la fois.",
+      "statut": [
+        "Passage de Installé à Planifié refusé : un pas à la fois."
+      ]
+    }
   }
 }

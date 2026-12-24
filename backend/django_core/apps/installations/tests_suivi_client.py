@@ -146,7 +146,13 @@ class SuiviClientTests(TestCase):
         self.assertEqual(corps['pose']['confirmation_client']['etat'], 'a_confirmer')  # ACHT1902
         self.assertEqual(corps['documents'], [])
         self.assertEqual(corps['equipe'], {'chef_prenom': 'Hamza', 'effectif': 1})
-        self.assertEqual(corps['conseiller'], {'prenom': 'Salma', 'telephone': None})
+        # ACHT1502 — lead sans commercial : aucun conseiller (l'auteur du
+        # devis, « Salma », n'en est pas un) ; la page garde le contact de la
+        # société. ACHT1508 — jamais d'image de signature par la porte publique.
+        self.assertIsNone(corps['conseiller'])
+        self.assertEqual(set(corps['societe']), {'nom', 'telephone'})
+        self.assertNotIn('Salma', self._public().content.decode())
+        self.assertNotIn('data:image', self._public().content.decode())
         self.assertEqual(corps['client_nom'], 'Bennani')
 
     # ── ACHT1520 — garanties et « Dernières nouvelles » ─────────────────────
@@ -195,9 +201,9 @@ class SuiviClientTests(TestCase):
             self.assertEqual(self._personnel().json()['conseiller'],
                              {'prenom': 'Nadia', 'telephone': None})
         with mock.patch.object(entete_chantier, 'conseiller_du_chantier', create=True,
-                               return_value=None):  # pas de commercial : créateur du devis
-            self.assertEqual(self._personnel().json()['conseiller'],
-                             {'prenom': 'Salma', 'telephone': None})
+                               return_value=None):  # pas de commercial : personne
+            self.assertIsNone(self._personnel().json()['conseiller'])
+            self.assertIsNone(self._public().json()['suivi_client']['conseiller'])
 
     def test_jeton_inconnu_revoque_expire_ou_chantier_annule_meme_reponse_neutre(self):
         self.assertEqual(self._public('inconnu-xyz').json(), NEUTRE)
@@ -234,6 +240,28 @@ class SuiviClientTests(TestCase):
         self.assertEqual(pose['date_debut'], (date.today() + timedelta(days=3)).isoformat())
         self.assertEqual(pose['date_fin'], dernier.isoformat())
         self.assertIs(pose['a_venir'], True)
+
+    def test_pose_commencee_une_seule_date_de_pose_sur_la_page(self):
+        """PC3-02 — pose commencée hier, encore un jour demain : le bloc
+        « pose » ET l'étape « Pose » disent le PREMIER jour réel (comme la
+        fiche), jamais la prochaine journée ni l'estampille du chantier.
+        PC3-03 — le compte rendu est servi en chemin relatif."""
+        hier, demain = date.today() - timedelta(days=1), date.today() + timedelta(days=1)
+        Intervention.objects.filter(pk=self.interv.pk).update(
+            date_prevue=hier)
+        Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE, technicien=self.chef, date_prevue=demain)
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.EN_COURS, date_pose_prevue=demain)
+        corps = self._personnel().json()
+        self.assertEqual(corps['pose']['date_debut'], hier.isoformat())
+        self.assertIs(corps['pose']['commencee'], True)
+        self.assertIs(corps['pose']['a_venir'], False)
+        pose = next(e for e in corps['etapes'] if e['cle'] == 'en_cours')
+        self.assertEqual(pose['date'], hier.isoformat())
+        from apps.installations.suivi_client import _chemin_compte_rendu
+        self.assertEqual(_chemin_compte_rendu('abc'), '/intervention-rapport/abc')
 
     def test_jamais_une_arrivee_prevue_dans_le_passe(self):
         """Pose datée d'hier (lien encore servi) : ``a_venir`` faux, aucune
@@ -398,7 +426,11 @@ class SuiviClientTests(TestCase):
                        {'first_name': 'hamza@example.invalid', 'last_name': ''},
                        {'first_name': 'hamza', 'last_name': '', 'email': 'hamza@example.invalid'}):
             User.objects.filter(pk=self.chef.pk).update(**champs)
-            self.assertIsNone(self._public().json()['technicien_nom'], champs)
+            corps = self._public().json()
+            self.assertIsNone(corps['technicien_nom'], champs)
+            # ACHT1519 — « L'équipe de … » ne porte jamais un identifiant.
+            self.assertIsNone(corps['suivi_client']['equipe']['chef_prenom'], champs)
+            self.assertNotIn('hamza', self._public().content.decode().lower(), champs)
         User.objects.filter(pk=self.chef.pk).update(
             first_name='Hamza', last_name='Alami', email='h.alami@example.invalid')
         # Rejeu C1 — jamais le nom de famille au public, nulle part.

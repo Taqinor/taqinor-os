@@ -234,3 +234,24 @@ describe('Photos — rafale et état du réseau (tour 3)', () => {
     expect(await screen.findByTestId('offline-photos-pending')).toHaveTextContent(/^1 photo en attente/)
   })
 })
+
+describe('Sur le toit — au chargement (rejeu P4 n° 2, P42-09)', () => {
+  it('aucun temps « En cours » avant la réponse sur la sécurité, puis le bon', async () => {
+    let repondre
+    api.getSafety.mockReturnValue(new Promise((ok) => { repondre = ok }))
+    const { container } = toit(ARRET)
+    expect(await screen.findByText('Chargement de la journée…')).toBeInTheDocument()
+    expect(screen.queryByText('En cours')).not.toBeInTheDocument()
+    expect(screen.queryByText('Sécurité')).not.toBeInTheDocument()
+    await act(async () => { repondre({ data: { signe: true, items: [] } }) })
+    expect(await screen.findByText('En cours')).toBeInTheDocument()
+    expect(container.querySelector('.ch-toit__courante')).toHaveAttribute('data-etape', 'Pose et photos')
+    expect(screen.queryByText('Chargement de la journée…')).not.toBeInTheDocument()
+  })
+  it('lecture en échec sans copie : l’écran s’ouvre, sans dire la sécurité « En cours »', async () => {
+    api.getSafety.mockImplementation(panne)
+    const { container } = toit(ARRET)
+    await waitFor(() => expect(container.querySelector('.ch-toit__courante')).toHaveAttribute('data-etape', 'Sécurité'))
+    expect(screen.queryByText('En cours')).not.toBeInTheDocument()
+  })
+})

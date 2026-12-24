@@ -40,8 +40,9 @@ export default function InterventionSuiviPublicPage() {
 
   if (etat === 'loading') {
     return (
-      <div className="ui-root page" style={{ maxWidth: 480, margin: '40px auto' }}>
-        <p>Chargement…</p>
+      <div className="chantiers-v2 ch-suivi">
+        <EnteteRefus marque={null} />
+        <section className="ch-suivi__carte" aria-label="Chargement"><p role="status">Chargement…</p></section>
       </div>
     )
   }
@@ -107,9 +108,12 @@ export default function InterventionSuiviPublicPage() {
   }
 
   return (
-    <div className="ui-root page" style={{ maxWidth: 480, margin: '40px auto' }}>
-      <h2>Suivi de votre intervention</h2>
-      <InfosIntervention data={data} />
+    <div className="chantiers-v2 ch-suivi">
+      <EnteteRefus marque={null} />
+      <section className="ch-suivi__carte" aria-label="Votre intervention">
+        <h2 className="ch-suivi__h2">Votre intervention</h2>
+        <InfosIntervention data={data} />
+      </section>
     </div>
   )
 }

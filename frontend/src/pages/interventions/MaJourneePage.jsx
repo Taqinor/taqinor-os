@@ -68,7 +68,7 @@ import TourneeStops from '../../features/installations/TourneeStops'
 import AFaireAujourdhui from '../../features/offlinesync/mobile/AFaireAujourdhui'
 import MeteoTerrainCard from '../../features/installations/MeteoTerrainCard'
 import { readCache } from '../../features/offlinesync/readCache'
-import { etatJournee } from '../../features/installations/terrain/etatJournee'
+import { etatJournee, finDeJourneeLe } from '../../features/installations/terrain/etatJournee'
 import DonneesHorsLigneBanner from '../../features/offlinesync/DonneesHorsLigneBanner'
 import OnboardingTerrain from '../../features/offlinesync/OnboardingTerrain'
 import {
@@ -356,7 +356,7 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
   // Heure du Maroc (celle des documents), jamais celle du téléphone.
   const heure = (instant) => (instant ? heureMaroc(instant) : null)
   const depuis = heure(surSite ? stop.arrivee_site_le : stop.depart_depot_le)
-  const retour = etat ? heure(stop.retour_depot_le) : null
+  const retour = heure(finDeJourneeLe(stop))
   const { checklist: ck, series, bilan_du_jour: bilan } = stop
   const restants = ck ? ck.total - ck.faits : null
   // NEUF-B (rejeu 4) — un seul compte fait foi : celui du chantier (`checklist`),
@@ -381,8 +381,8 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
           {pastille === 'Maintenant' && depuis && (
             <span className="ch-journee__depuis"><PictoEpingle />
               {surSite ? 'Sur site' : 'En route'} depuis {depuis}</span>)}
-          {etat === 'finie' && retour && (
-            <span className="ch-journee__depuis">Retour au dépôt à {retour}</span>)}
+          {retour && (
+            <span className="ch-journee__depuis">{etat === 'finie' ? 'Retour au dépôt à' : 'à'} {retour}</span>)}
           {PRIORITE_BADGE[stop.priorite] && (
             <Badge tone={PRIORITE_BADGE[stop.priorite].tone}>{PRIORITE_BADGE[stop.priorite].label}</Badge>)}
         </div>

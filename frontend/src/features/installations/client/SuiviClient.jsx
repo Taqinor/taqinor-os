@@ -54,9 +54,17 @@ const estPrenom = (p) => typeof p === 'string' && p.trim() !== '' && !ROLES.has(
 // (entete_chantier.salutation_client) : « M. Bennani », à défaut le prénom. Rejeu C12
 // tient : un nom de famille seul (ni civilité ni prénom) → « Bonjour » seul, et
 // `client_nom` n'est jamais lu pour saluer.
+// Relecture 3, PC3-07 — le « prénom » d'une société est le début de sa raison sociale
+// (« Hôtel », « Ferme »…) et le contrat ne sert pas le type du client : ces mots ne
+// sont jamais salués, la page dit « Bonjour, » seul.
+const SOCIETES = new Set(['hotel', 'usine', 'ferme', 'cooperative', 'societe', 'ste', 'sarl', 'sa', 'entreprise', 'ets',
+  'etablissement', 'etablissements', 'groupe', 'domaine', 'ecole', 'clinique', 'pharmacie', 'boulangerie', 'restaurant',
+  'cafe', 'riad', 'villa', 'residence', 'syndic', 'association', 'atelier', 'station', 'garage', 'centre', 'complexe'])
+const estSociete = (p) => SOCIETES.has(p.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[\s.'’-]/)[0])
 function appelClient(salutation) {
   const texte = (v) => (typeof v === 'string' ? v.trim() : '')
   if (!texte(salutation?.civilite) && !texte(salutation?.prenom)) return null
+  if (!texte(salutation.civilite) && estSociete(texte(salutation.prenom))) return null
   return texte(salutation.appel) || null
 }
 
@@ -70,12 +78,25 @@ function isoLocal(decalageJours = 0) {
   return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`
 }
 const aujourdhuiIso = () => isoLocal(0)
+// Relecture 3, PC3-09 — ce qui est déjà arrivé ne porte jamais un jour futur : date tue.
+const datePassee = (iso) => (lireDate(iso) && iso.slice(0, 10) <= aujourdhuiIso() ? iso : null)
+// PC3-10 — le jour même, une fois l'heure de fin du créneau passée, le créneau n'est
+// plus annoncé : « ce matin », « cet après-midi », sinon « aujourd'hui ». `null` avant.
+function momentAttendu(jourIso, debut, fin) {
+  const n = new Date()
+  const hhmm = `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`
+  if (!heure(fin) || (jourIso || '').slice(0, 10) !== aujourdhuiIso() || hhmm < fin.slice(0, 5)) return null
+  if (n.getHours() < 12) return 'ce matin'
+  return (debut || fin) >= '12' && n.getHours() < 18 ? 'cet après-midi' : "aujourd'hui"
+}
 function ligneFenetre(intervention) {
   const debut = heure(intervention?.fenetre_debut)
   if (!debut) return null
   const prevue = /^\d{4}-\d{2}-\d{2}/.exec(intervention?.date_prevue || '')
   if (prevue && prevue[0] < aujourdhuiIso()) return null
   const fin = heure(intervention?.fenetre_fin)
+  const moment = momentAttendu(intervention?.date_prevue, intervention.fenetre_debut, intervention.fenetre_fin)
+  if (moment) return `L'équipe est attendue ${moment}.`
   const jour = dateLongue(intervention?.date_prevue)
   const quand = jour ? ` ${jour},` : ''
   return fin ? `Arrivée prévue${quand} ${plage(debut, fin)}.` : `Arrivée prévue${quand} à partir de ${debut}.`
@@ -112,13 +133,15 @@ function lignesEquipe(pose, equipe) {
   const debut = heure(pose?.fenetre_debut)
   const fin = heure(pose?.fenetre_fin)
   const qui = chef ? `L'équipe de ${chef}` : 'Notre équipe'
+  const moment = momentAttendu(pose?.date_debut, pose?.fenetre_debut, pose?.fenetre_fin)
   let arrivee = null
-  if (debut && fin) arrivee = `${qui} arrive ${plage(debut, fin)}.`
+  if (moment) arrivee = `${qui} est attendue ${moment}.`
+  else if (debut && fin) arrivee = `${qui} arrive ${plage(debut, fin)}.`
   else if (debut) arrivee = `${qui} arrive à partir de ${debut}.`
   else if (equipe) arrivee = `${qui} s'occupe de votre pose.`
   const n = equipe?.effectif
   const personnes = entierPositif(n) ? (n === 1 ? 'Une personne' : `${majuscule(enLettres(n))} personnes`) : null
-  const d = dureeDePose(pose)
+  const d = lireDate(pose?.date_debut) ? dureeDePose(pose) : null // sans date, « pendant deux jours » ne dit rien
   const duree = entierPositif(d) ? (d === 1 ? 'une journée' : `${enLettres(d)} jours`) : null
   let combien = null
   if (personnes && duree) combien = `${personnes}, pendant ${duree}.`
@@ -162,8 +185,9 @@ function lignesNouvelles(nouvelles) {
     if (n?.type === 'photo' && !photo) continue
     if (!texte && !photo) continue
     const avant = lignes[lignes.length - 1]
-    if (photo && avant?.photos.length > 0 && avant.date === n.date) { avant.photos.push(photo); continue }
-    lignes.push({ date: n.date || null, texte, photos: photo ? [photo] : [] })
+    const date = datePassee(n.date)
+    if (photo && avant?.photos.length > 0 && avant.date === date) { avant.photos.push(photo); continue }
+    lignes.push({ date, texte, photos: photo ? [photo] : [] })
   }
   return lignes.map((l) => (l.photos.length > 1 && l.texte === 'Photo de votre chantier'
     ? { ...l, texte: 'Photos de votre chantier' } : l))
@@ -285,6 +309,36 @@ function ConfirmationDate({ confirmation, onRepondre }) {
   )
 }
 
+/* Relecture 3, PC3-05 — le titre dit la MÊME étape que « Vous êtes ici » (même clé) :
+   avant l'étape « Pose planifiée », la date de pose est une ligne, plus le titre. */
+const Fort = ({ children }) => <span className="ch-suivi__date">{children}</span>
+function titreDeLEtape(etape, datePose, passee) {
+  switch (etape?.cle) {
+    case 'signe': return <>Votre devis est <Fort>signé</Fort></>
+    case 'materiel_commande':
+      return <>Votre matériel est <Fort>{etape.libelle === 'Matériel reçu' ? 'reçu' : 'commandé'}</Fort></>
+    case 'planifie':
+      return datePose
+        ? <>Votre pose {passee ? 'était' : 'est'} prévue <Fort>{datePose}</Fort></>
+        : <>Votre pose est <Fort>planifiée</Fort></>
+    case 'en_cours': return 'Votre pose est en cours'
+    default: return etape?.libelle ? <>Votre installation : <Fort>{etape.libelle}</Fort></> : 'Votre installation solaire'
+  }
+}
+/* PC3-06 — hors pose, la carte dit la date de l'étape si elle est servie, et l'étape suivante. */
+function lignesDeLEtape(etapes, rang, datePose) {
+  const etape = etapes[rang - 1]
+  if (!etape) return []
+  const suivante = etapes[rang]
+  const date = rang > 4 ? dateLongue(etape.date) : null
+  return [
+    date ? `${etape.libelle}${NB}: ${date}.` : null,
+    rang > 4 && !suivante ? 'Toutes les étapes sont faites.' : null,
+    suivante && (rang > 4 || (rang < 3 && !datePose)) ? `Étape suivante${NB}: ${suivante.libelle}.` : null,
+    rang < 4 && !datePose ? `Date de votre pose${NB}: à fixer avec vous.` : null,
+  ].filter(Boolean)
+}
+
 /* fin-ecrans T2-5 — `arrivee` (facultatif) : { en_route, eta_minutes, distance_km }
    de l'intervention du jour. En route (défaut quand `en_route` n'est pas dit), la
    carte du haut le dit d'abord ; minutes et distance ne viennent que du serveur,
@@ -300,8 +354,9 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const nouvelles = lignesNouvelles(s.nouvelles)
   const garanties = ligneGaranties(s.garanties)
   const idx = etapes.findIndex((e) => e.etat === 'en_cours')
-  const rang = Number.isInteger(s.etape_courante) ? s.etape_courante : idx >= 0 ? idx + 1 : null
-  const courante = idx >= 0 ? etapes[idx] : rang ? etapes[rang - 1] : null
+  // PC3-05 — une seule clé : l'étape marquée « Vous êtes ici », à défaut le rang servi.
+  const rang = idx >= 0 ? idx + 1 : Number.isInteger(s.etape_courante) ? s.etape_courante : null
+  const courante = rang ? etapes[rang - 1] : null
   const datePose = dateLongue(s.pose?.date_debut)
   const avantPose = rang != null && rang <= 4
   const appel = appelClient(s.salutation_client)
@@ -326,16 +381,14 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
     titre = arrivee.eta_minutes != null
       ? `Votre équipe arrive, dans environ ${arrivee.eta_minutes} minutes`
       : 'Votre équipe est en route'
-  } else if (rang === 4) titre = 'Votre pose est en cours'
-  else if (avantPose && datePose) titre = <>Votre pose {passee ? 'était' : 'est'} prévue <span className="ch-suivi__date">{datePose}</span></>
-  else if (avantPose) titre = <>Date de votre pose : <span className="ch-suivi__date">à fixer</span></>
-  else if (courante?.libelle) titre = <>Votre installation : <span className="ch-suivi__date">{courante.libelle}</span></>
-  else titre = 'Votre installation solaire'
+  } else titre = titreDeLEtape(courante, datePose, passee)
   // Rejeu N3 — l'étape est celle du statut ; une arrivée du jour ajoute seulement
   // cette ligne, et la date de pose reste dite jusqu'à la fin de la pose.
   const lignes = [
     ...lignesArrivee(arrivee, enRoute),
     surPlace ? "Votre équipe est sur place aujourd'hui." : null,
+    rang < 3 && datePose ? `Votre pose ${passee ? 'était' : 'est'} prévue ${datePose}.` : null,
+    ...(enRoute || surPlace ? [] : lignesDeLEtape(etapes, rang, datePose)),
     rang === 4 && datePose ? `Date de votre pose : ${datePose}.` : null,
     passee && !enRoute && !surPlace && finPassee ? 'La nouvelle date est à fixer avec vous.' : null,
     ...(avantPose && !passee ? lignesEquipe(s.pose, s.equipe) : []),
@@ -369,7 +422,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
           <circle cx="172" cy="24" r="86" fill="none" stroke="currentColor" strokeOpacity="0.08" />
         </svg>
         <div className="ch-suivi__une-corps">
-          <span className="ch-suivi__bonjour">{appel ? `Bonjour ${appel}` : 'Bonjour'}</span>
+          <span className="ch-suivi__bonjour">{appel ? `Bonjour ${appel}` : 'Bonjour,'}</span>
           <Titre className="ch-suivi__titre">{titre}</Titre>
           {lignes.length > 0 && (
             <p className="ch-suivi__detail">{lignes.map((l) => <span key={l}>{l}</span>)}</p>
@@ -389,7 +442,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
         </div>
         <ol className="ch-suivi__etapes">
           {etapes.map((e) => {
-            const date = e.etat === 'fait' ? dateCourte(e.date) : null
+            const date = e.etat === 'fait' ? dateCourte(datePassee(e.date)) : null
             return (
               <li key={e.cle} className="ch-suivi__etape" data-etat={e.etat}
                 aria-current={e.etat === 'en_cours' ? 'step' : undefined}>

@@ -130,3 +130,26 @@ Tests à base toujours **non lancés ici**. Gardes vertes : flake8, `lint-import
 - **Gel : aucune attente cassée à la lecture.** `test_gel_l5_chantiers.py` ne fait aucun saut en avant avec l'en-tête ; son seul test de saut (`test_saut_en_avant_409_texte_exact`) est sans en-tête, donc inchangé.
 
 **POUR LA SESSION D'ÉCRAN — bloquant à l'écran tant que ce n'est pas fait.** Le dialogue commun « Passer outre » n'a AUCUN champ de motif : `frontend/src/providers/ConfirmProvider.jsx:56` ouvre une simple confirmation (`texteDuDialogue(message, effet)`, `frontend/src/lib/passeOutre.js:54`), et `frontend/src/api/axios.js:179-180` rejoue la MÊME requête avec l'en-tête seul (`avecPasseOutre`, `passeOutre.js:98`), une fois. Aujourd'hui donc, à l'écran, le Directeur qui confirme un saut reçoit le second 409 (motif demandé) sans moyen de l'écrire. À faire côté écran : quand le refus porte `motif_requis`, demander le motif et rejouer avec ce champ dans le corps.
+
+## Rejeu des droits (tête efd8759f37) — P42-04, le Directeur dans une impasse au recul
+
+Tests à base **non lancés ici** (dont les deux tests par route ci-dessous). Gardes vertes : flake8, `lint-imports`, `check_api_shapes.py`, `check_forme_code.py`. Tests sans base lancés, verts. **Gel non touché, aucune attente cassée à la lecture** : `test_recul_de_deux_rangs_409` du gel est joué par un Responsable, qui garde son 409 mot pour mot.
+
+**Corrigé (`regles_etape.py`).** Le recul de plus d'une étape suit maintenant la règle du saut en avant, par le PATCH **et** par `avancer-etape` (qui ne connaissait ni l'un ni l'autre : un changement de plusieurs rangs y sortait en « Étape bloquée par un gate », sans marque) :
+- équipe : le 409 « un pas à la fois » d'aujourd'hui, sans marque, même avec l'en-tête et un motif ;
+- Directeur sans en-tête : le même 409, marqué passable outre, avec l'effet annoncé (« Le chantier reculera dans l'ordre : En cours, Planifié… ») ;
+- Directeur avec l'en-tête sans motif : le 409 qui demande le motif (`motif_requis`) ;
+- Directeur avec l'en-tête et `motif_passe_outre` : le chantier recule étape par étape par le service d'écriture unique, dans une transaction, et UNE ligne du journal dit « Recul du chantier … de « Installé » à « Planifié » (étapes reculées dans l'ordre : En cours, Planifié) — motif : … », avec l'auteur.
+- Contrat : `chantier_changer_statut.json`, bloc `recul_de_plusieurs_etapes`.
+- Tests : sans base, lancés — `SautDEtapesReglesTests.test_recul_de_plusieurs_rangs_marque_puis_passe_motive` (remplace mon ancien `test_recul_de_deux_rangs_jamais_marque`, qui figeait l'impasse) et `test_avancer_par_etape_plusieurs_rangs_meme_regle`. Par route, non lancés — `MachineEtatsChantierTests.test_recul_de_deux_etapes_par_le_patch` et `test_recul_de_deux_etapes_par_avancer_etape` (Responsable 409 sans marque, Directeur 409 marqué, puis 200 avec passe-outre motivé). Incertitude dite : le « 200 » par `avancer-etape` suppose qu'aucun effet d'un recul intermédiaire ne refuse sur ce jeu d'essai.
+
+**Restent fermés pour tous, je n'en ai ouvert aucun :**
+- ceux que `core/passe_outre.py` nomme : cloisonnement par société, droits de lecture, vérité d'un document (montants d'un acte, paiement supposé), unicité d'un numéro légal ;
+- **un chantier annulé** : tout changement de statut y reste refusé, sans marque, Directeur compris (`raison_machine_etats`). Ce n'est pas dans la liste de `core/passe_outre.py` : c'est un refus de statut que je n'ai PAS ouvert, parce que le rouvrir revient à désannuler un chantier, un autre geste. **À trancher par l'orchestrateur.**
+- un Clôturé ne passe pas par ce chemin : il se rouvre par son verrou propre (`motif_reouverture`, Directeur), inchangé.
+
+**Les deux points « à vérifier », LUS dans le code, non joués :**
+- *Verrou de recette / étapes bloquantes* (`services.py::verifier_transition_statut` et `verifier_avancement_etape`) : quand la société a configuré ses étapes, une étape bloquante non satisfaite (checklist, photos, séries, essais, matériel, dossier 82-21, fiche de recette) refuse l'AVANCE à tout le monde, Directeur compris, sans marque passable. Le recul n'est jamais bloqué par ces verrous. Ce sont des conditions de travail, pas un gel par statut ; je ne les ai pas ouvertes. **À trancher** : le Directeur doit-il pouvoir les passer outre ?
+- *Saut arrêté en chemin* : oui, un saut du Directeur peut s'arrêter sur une de ces conditions (ou sur l'acompte, ou la convention 82-21) ; le 409 nomme l'étape et la raison, n'est pas marqué, rien n'est écrit. L'acompte et la convention 82-21 ont déjà leur propre motif de dérogation dans le corps (`motif_override_acompte`, `motif_derogation_8221`), transmis à chaque étape du saut ; les étapes bloquantes configurées n'en ont pas.
+
+**Rappel pour l'écran** : le recul du Directeur a besoin, comme le saut, du champ de motif que le dialogue « Passer outre » n'a pas encore.
