@@ -284,6 +284,14 @@ describe('FERMETURE — Directeur, gel franchissable (atelier ouvert) : ce que d
   const contexte = { modifiable: true, revision_possible: true, permissions: { peut_modifier: true },
     raison_lecture_seule: 'Devis accepté : révisez-le', calepinage: { devis_lie: { id: 7, reference: 'DEV-1', statut: 'accepte', conception_franchissable: true } } }
 
+  it('« Réviser » et « Passer outre » : deux boutons à l’aspect de bouton, espacés, en tête comme la fermeture', () => {
+    render(<BandeauDevisLie contexte={contexte} onReviser={vi.fn()} onPasserOutre={vi.fn()} />)
+    const reviser = screen.getByTestId('acal-reviser-lecture-seule')
+    for (const b of [reviser, screen.getByTestId('cal-passer-outre-bandeau')]) expect(b).toHaveClass('border', 'rounded-md', 'px-4')
+    expect(reviser.parentElement).toHaveClass('flex', 'flex-wrap', 'gap-3')
+    expect(screen.getByTestId('cal-devis-fige-directeur')).toHaveClass('cal-bandeau-fermeture')
+  })
+
   it('BandeauDevisLie et projet.js', () => {
     render(<BandeauDevisLie contexte={contexte} />)
     expect(screen.getByTestId('cal-devis-fige-directeur').textContent)

@@ -2072,3 +2072,4 @@
 .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 6px; padding-block: 6px; }
 .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > p:first-child { flex: none; }
 .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > :is(button, a) { margin: 0; }
+.cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > div { flex-wrap: wrap; }
