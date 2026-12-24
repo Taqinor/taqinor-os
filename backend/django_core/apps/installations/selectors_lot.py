@@ -107,8 +107,8 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
     (« Nomenclature vide » reste dite). ``preparation`` : déjà lue en lot.
 
     Critique C1 — un seul verdict, cohérent avec ses raisons : toute raison
-    bloque, sauf deux mentions : « Nomenclature vide » (la fiche tient un
-    chantier sans matériel pour complet, ACHT1425) et « Loi 82-21 : … » (le
+    bloque, sauf deux mentions : « Nomenclature vide » (la fiche la dit « à
+    renseigner », sans bloquer, T7-5) et « Loi 82-21 : … » (le
     dossier réseau avertit, il n'empêche pas « prêt »). Un manque compté ici
     (chantier « Installé » compris, que la fiche dit « posé ») n'est donc
     jamais « prêt »."""
@@ -116,7 +116,9 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
         from .prochaine_action import preparation_chantier
         preparation = preparation_chantier(installation, None)
     pret = preparation['pret_a_poser']
-    manquants = {p['cle']: p for p in pret['points'] if not p['ok']}
+    from .prochaine_action import liste_a_renseigner
+    manquants = {p['cle']: p for p in pret['points']
+                 if not p['ok'] and not liste_a_renseigner(p['cle'], p['valeur'])}
     raisons = ['Acompte non reçu'] if 'acompte' in manquants else []
     if not lignes:
         raisons.append('Nomenclature vide')
@@ -160,8 +162,11 @@ def manques_avant_pose(preparation):
     ``POINTS_AVANT_DATE``, lues dans la préparation de la fiche
     (``prochaine_action.preparations_chantiers``, LA définition). Une seule
     lecture pour « À placer » du planning (« Attend l'acompte ») et la ligne
-    d'état du Matériel : liste vide = prêt dès qu'une date est fixée."""
-    points = {p['cle']: p['ok'] for p in preparation['pret_a_poser']['points']}
+    d'état du Matériel : liste vide = prêt dès qu'une date est fixée. T7-5 —
+    une liste de matériel à renseigner n'est pas un article manquant."""
+    from .prochaine_action import liste_a_renseigner
+    points = {p['cle']: p['ok'] or liste_a_renseigner(p['cle'], p.get('valeur'))
+              for p in preparation['pret_a_poser']['points']}
     return [c for c in POINTS_AVANT_DATE if not points.get(c)]
 
 
@@ -245,14 +250,20 @@ def references_chantiers_par_devis(devis_ids, company):
 
 
 def debuts_reels_de_pose(company, installation_ids):
-    """``{installation_id: date}`` — LA règle du début RÉEL d'une pose (carte,
-    fiche, Matériel, actes et page du client). Le premier jour où la pose a
+    """``{installation_id: premier jour réel}`` de ``jours_reels_de_pose``."""
+    return {pk: jours[0] for pk, jours in jours_reels_de_pose(company, installation_ids).items()}
+
+
+def jours_reels_de_pose(company, installation_ids):
+    """``{installation_id: (premier, dernier)}`` — LA règle des jours RÉELS
+    d'une pose (carte, fiche, Matériel, actes et page du client). Le premier jour où la pose a
     réellement commencé : parmi les interventions de pose non annulées, datées
     ou non, l'arrivée sur site (jour local) ou la date réalisée, à défaut la
     date prévue d'une journée Sur site, Terminée ou Validée ; à défaut de toute
     journée faite, le DERNIER passage du chantier à « En cours » noté au
     journal. Une date seulement prévue, même passée, n'est pas un début ;
-    jamais un jour futur. Un chantier sans fait réel est absent du résultat.
+    jamais un jour futur. ``dernier`` = le dernier de ces jours faits, ``None``
+    quand seul le journal date le début. Un chantier sans fait réel est absent.
 
     Requêtes : deux au plus pour tout le lot (poses, puis journal des seuls
     chantiers sans journée faite) ; aucune sans id."""
@@ -280,7 +291,8 @@ def debuts_reels_de_pose(company, installation_ids):
             connus = [prevue]
         for d in connus:
             if d <= jour:
-                debuts[inst_id] = min(d, debuts.get(inst_id, d))
+                premier, dernier = debuts.get(inst_id, (d, d))
+                debuts[inst_id] = (min(d, premier), max(d, dernier))
     sans_fait = [i for i in ids if i not in debuts]
     if not sans_fait:
         return debuts
@@ -293,5 +305,5 @@ def debuts_reels_de_pose(company, installation_ids):
             .values_list('installation_id', 'new_value', 'created_at')):
         code = par_libelle.get(valeur)
         if code and quand and Installation.canonical_statut(code) == Installation.Statut.EN_COURS:
-            debuts[inst_id] = timezone.localtime(quand).date()
+            debuts[inst_id] = (timezone.localtime(quand).date(), None)
     return debuts

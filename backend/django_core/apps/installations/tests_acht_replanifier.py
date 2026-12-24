@@ -154,13 +154,13 @@ class ReplanifierTests(TestCase):
         return inst
 
     def _dit(self, inst):
-        """(date dite par la fiche, notes « Planifié », lignes de date)."""
+        """(date dite par la fiche, lignes « Planifié » du journal, lignes de date)."""
         r = self.api.get(f'/api/django/installations/chantiers/{inst.pk}/')
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(r.data['date_pose'], (r.data['equipe_pose'] or {}).get('date_debut'))
         return (r.data['date_pose'], r.data['date_pose_prevue'],
-                list(inst.activites.filter(body__startswith='Chantier passé à Planifié')
-                     .values_list('body', flat=True)),
+                [a.body for a in inst.activites.all()
+                 if 'Planifié' in f'{a.new_value or ""}{a.body or ""}'],
                 inst.activites.filter(field='date_pose_prevue').count())
 
     def test_l_estampille_de_planifie_n_est_jamais_dite_comme_date_de_pose(self):
@@ -173,14 +173,14 @@ class ReplanifierTests(TestCase):
         clic = timezone.localdate()
         nu = self._planifie('CH-ACHT38-A')
         self.assertEqual(nu.date_pose_prevue, clic)  # gelé
-        a_fixer = ['Chantier passé à Planifié, date de pose à fixer']
+        a_fixer = ['Date de pose à fixer']
         self.assertEqual(self._dit(nu), (None, None, a_fixer, 0))
         pose = datetime.date(2030, 11, 28)
         self.assertEqual(self._dit(self._planifie('CH-ACHT38-B', pose=pose)), (
             '2030-11-28', None,
-            ['Chantier passé à Planifié, pose prévue le 28 nov.'], 0))
+            ['Pose prévue le 28 nov.'], 0))
         self.assertEqual(self._dit(self._planifie('CH-ACHT38-C', saisie=pose)), (
-            '2030-11-28', '2030-11-28', [], 0))
+            '2030-11-28', '2030-11-28', [None], 0))
         # Un formulaire renvoie la date vide qu'il a reçue : l'estampille reste.
         url = f'/api/django/installations/chantiers/{nu.pk}/'
         r = self.api.patch(url, {'date_pose_prevue': None}, format='json')

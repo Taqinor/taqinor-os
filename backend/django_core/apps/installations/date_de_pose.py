@@ -80,8 +80,9 @@ def regler_patch(champs, ancien):
     internes de ``custom_data`` viennent de la base ; une date envoyée devient
     une saisie ; une date vide renvoyée par un formulaire qui n'a jamais reçu
     l'estampille (servie vide) ne l'efface pas."""
+    from .dossier_reseau import CLE_NON_CONCERNE
     from .jalon_reception import CLE_RECEPTION_DEFAITE
-    internes = (CLE_RECEPTION_DEFAITE, CLE_ESTAMPILLE)
+    internes = (CLE_RECEPTION_DEFAITE, CLE_ESTAMPILLE, CLE_NON_CONCERNE)
     garde = ancien.custom_data or {}
     if 'custom_data' in champs:
         envoye = champs['custom_data'] or {}
