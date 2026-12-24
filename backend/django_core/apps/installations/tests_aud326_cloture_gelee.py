@@ -299,6 +299,79 @@ class ChampsGelesPasseOutreTests(TestCase):
         self.assertEqual(self.inst.puissance_installee_kwc, Decimal('6.50'))
         self.assertFalse(self._lignes().exists())
 
+    def _deposer(self, nom, source_type, source_id, partage=True):
+        """Un document du chantier déposé en GED (pointeur vide : aucun
+        stockage), partagé ou non au portail du client A."""
+        from apps.ged import services as ged_services
+        document, _cree = ged_services.deposit_document(
+            company=self.company, nom=nom, source_type=source_type,
+            source_id=source_id, cabinet_nom='Chantiers',
+            folder_nom=self.inst.reference)
+        if partage:
+            ged_services.partager_document_avec_client_portail(
+                document, self.client_a.pk)
+        return document
+
+    def test_client_change_l_effet_nomme_les_documents_remis(self):
+        """APOD14 — avant « Passer outre », l'effet nomme chaque document du
+        chantier déjà au portail de l'ancien client (PV, BL, acte signé) ; un
+        document non partagé n'y est pas ; rien n'est écrit."""
+        from apps.documents import builders
+        from apps.documents.contrats import services as contrats
+        from apps.documents.models import ActeContractuel
+        ref = self.inst.reference
+        self._deposer(f'PV de réception {ref}', builders.SOURCE_PV_RECEPTION,
+                      self.inst.pk)
+        self._deposer(f'Bon de livraison {ref}',
+                      builders.SOURCE_BON_LIVRAISON, self.inst.pk)
+        self._deposer(f'PV de réception définitive {ref}',
+                      builders.SOURCE_PV_RECEPTION_DEFINITIVE, self.inst.pk,
+                      partage=False)
+        acte, _cree = ActeContractuel.objects.get_or_create(
+            company=self.company, chantier=self.inst,
+            type=ActeContractuel.Type.CONTRAT_INSTALLATION,
+            defaults={'reference': f'CTR-{ref}',
+                      'statut': ActeContractuel.Statut.SIGNE})
+        self._deposer(f"Contrat d'installation {acte.reference}",
+                      contrats.source_ged(acte), acte.pk)
+
+        r = self._patch(self.directeur, {'client': self.client_b.pk})
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        effet = r.data['passe_outre_effet']
+        self.assertIn(f'client : {self.client_a} → {self.client_b}', effet)
+        debut, _sep, remis = effet.partition(
+            f'Déjà remis à {self.client_a} sur son portail : ')
+        self.assertTrue(_sep, effet)
+        self.assertIn('client :', debut)
+        self.assertIn(f'PV de réception {ref}', remis)
+        self.assertIn(f'Bon de livraison {ref}', remis)
+        self.assertIn(f"Contrat d'installation {acte.reference}", remis)
+        self.assertNotIn('définitive', remis)  # déposé, jamais partagé
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.client_id, self.client_a.pk)
+        self.assertFalse(self._lignes().exists())
+        # L'équipe garde son 400, sans effet ni marque.
+        r = self._patch(self.responsable, {'client': self.client_b.pk})
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertNotIn('passe_outre_effet', r.data)
+
+    def test_client_change_sans_document_partage_phrase_absente(self):
+        """APOD14 — aucun document au portail de l'ancien client : l'effet dit
+        le changement de client, sans la phrase « Déjà remis »."""
+        from apps.documents import builders
+        self._deposer(f'PV de réception {self.inst.reference}',
+                      builders.SOURCE_PV_RECEPTION, self.inst.pk,
+                      partage=False)
+        r = self._patch(self.directeur, {'client': self.client_b.pk})
+        self.assertEqual(r.status_code, 409, r.data)
+        effet = r.data['passe_outre_effet']
+        self.assertIn(f'client : {self.client_a} → {self.client_b}', effet)
+        self.assertNotIn('Déjà remis', effet)
+        # Un autre champ gelé seul ne lit aucun document.
+        r = self._patch(self.directeur, {'puissance_installee_kwc': '7'})
+        self.assertNotIn('Déjà remis', r.data['passe_outre_effet'])
+
     def test_directeur_avec_entete_modifie_et_journalise(self):
         from decimal import Decimal
         r = self._patch(self.directeur,

@@ -12,7 +12,8 @@ Ce gel est une règle de l'équipe :
 * équipe : le 400 historique, inchangé (par champ) ;
 * Directeur sans passe-outre : 409 marqué ``passe_outre`` (le dialogue commun
   lui propose de passer outre), avec en ``passe_outre_effet`` les valeurs
-  avant → après ;
+  avant → après et, quand le client change, les documents du chantier déjà
+  remis à l'ancien client sur son portail (APOD14) ;
 * Directeur avec passe-outre : la modification passe ; l'ancien → nouveau est
   gardé sur le sérialiseur (``passe_outre_gel_cloture``) et inscrit au journal
   par la vue APRÈS l'écriture, dans la même transaction (rien au journal si
@@ -43,6 +44,32 @@ def _valeur_lisible(valeur):
     return 'vide' if valeur in (None, '') else str(valeur)
 
 
+def documents_remis_au_client(instance, client):
+    """APOD14 — noms des documents du chantier déjà au portail de ``client`` :
+    PV de réception, bon de livraison, PV définitif et actes du dossier
+    contractuel déposés en GED ET partagés avec lui. Lecture seule ; liste
+    vide sans client ou sans document partagé."""
+    if client is None:
+        return []
+    from apps.documents import builders
+    from apps.documents.contrats import services as contrats
+    from apps.ged import selectors as ged_selectors
+    from apps.ged import services as ged_services
+    candidats = [
+        ged_services.find_document_by_source(
+            instance.company, source_type=source, source_id=instance.pk)
+        for source in (builders.SOURCE_PV_RECEPTION,
+                       builders.SOURCE_BON_LIVRAISON,
+                       builders.SOURCE_PV_RECEPTION_DEFINITIVE)]
+    for acte in instance.actes_contractuels.all():
+        candidats += [contrats.document_ged(acte, langue)
+                      for langue in ('fr', 'ar')]
+    partages = set(ged_selectors.documents_partages_client_portail(
+        instance.company, client.pk).values_list('pk', flat=True))
+    return [doc.nom for doc in candidats
+            if doc is not None and doc.pk in partages]
+
+
 def verifier_gel_cloture(serializer, attrs):
     """Appelée par ``InstallationSerializer.validate``. Ne dit rien hors
     clôture verrouillée, ni quand aucun champ gelé ne CHANGE (ACHT58 : un
@@ -69,8 +96,12 @@ def verifier_gel_cloture(serializer, attrs):
             f"{_valeur_lisible(getattr(instance, champ))} → "
             f"{_valeur_lisible(attrs[champ])}"
             for champ in errors)
-        raise passe_outre.refus(
-            errors, request,
-            effet=(f"Le chantier clôturé {instance.reference} sera modifié — "
-                   f"{changements}."))
+        effet = (f"Le chantier clôturé {instance.reference} sera modifié — "
+                 f"{changements}.")
+        remis = (documents_remis_au_client(instance, instance.client)
+                 if 'client' in errors else [])
+        if remis:  # APOD14 — ce que l'ancien client a déjà reçu est nommé
+            effet += (f" Déjà remis à {instance.client} sur son portail : "
+                      f"{', '.join(remis)}.")
+        raise passe_outre.refus(errors, request, effet=effet)
     raise serializers.ValidationError(errors)
