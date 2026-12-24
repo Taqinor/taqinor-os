@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -46,6 +48,16 @@ describe('CoqueChantiers — barre du bas au téléphone', () => {
     expect(within(barre()).getByRole('button', { name: 'Plus' })).toHaveClass('is-actif')
   })
 
+  it('T5-J4 — chaque écran du module dans la coque la porte, « Plus » allumé hors de « Mes chantiers »', async () => {
+    const chemins = config.routes.filter((r) => r.plein === 'bureau' && r.path !== '/ma-journee').map((r) => r.path)
+    expect(chemins).toEqual(expect.arrayContaining(['/interventions', '/planification', '/parc']))
+    for (const chemin of chemins) {
+      monter(chemin)
+      expect(document.querySelector('body > .ch-barre-ecran .ch-barre'), chemin).not.toBeNull()
+      cleanup()
+    }
+  })
+
   it('« Ma journée » (elle porte la sienne) et le bureau : rien de plus', async () => {
     monter('/ma-journee')
     expect(barre()).not.toBeInTheDocument()
@@ -53,5 +65,11 @@ describe('CoqueChantiers — barre du bas au téléphone', () => {
     useEstTelephone.mockReturnValue(false)
     monter('/chantiers')
     expect(barre()).not.toBeInTheDocument()
+  })
+
+  it('T6-J6 — le titre a la place : seuls le menu, l’emblème et le fil, offerts par la barre, se taisent', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/chantiers/61-coque.css'), 'utf8')
+    expect(css).toContain('body:has(> .ch-barre-ecran) :is(.header-menu-btn, .header-brand, .breadcrumbs) { display: none; }')
+    expect(css).toMatch(/body:has\(> \.ch-barre-ecran\) \.header-title \{[^}]*line-clamp: 2; white-space: normal;/)
   })
 })

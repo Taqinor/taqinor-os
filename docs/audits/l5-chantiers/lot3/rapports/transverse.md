@@ -217,3 +217,18 @@ La promesse en prose de `moduleGating.js` est retirée. `gardesLecture.js` décl
 
 **Vérifications.** Vitest entier 15 599 verts (1 171 fichiers), 4 757 tests node verts ; après la dernière fusion (`9c951d1bb4`), module, routeur, dialogue : 2 029 verts. `check_choices_declares` et ses 35 tests, `check_stages`, `check_ownership`, `check_api_shapes`, `check_forme_code` verts.
 **Encore rouge dans la tête intégrée, hors de ce lot :** `check_liste_page1`, `pages/installations/PlanningRecherche.jsx:20` (commit `c81706f21a`, Planning) : la recherche hors semaine lit la page 1 de la liste. À la lane du Planning.
+
+## Tour 6 — cadre du téléphone (T5-J4, T6-J6) et suivi GPS
+
+| Écart | Fait | Où |
+|---|---|---|
+| T5-J4, deux barres du bas | **fermé dans le code.** Au téléphone, pour qui a « Ma journée », tous les écrans du module servis dans la coque portent la barre « Ma journée / Mes chantiers / Plus » (Interventions, Planification, Parc, Demandes d'achat, Production…). Une seule règle, lue sur les routes du module, pour la barre montée et pour celle de l'ERP qui s'efface. | `coque/barreTelephone.js` (neuf), `CoqueChantiers.jsx`, `layout/BottomTabBar.jsx` |
+| T6-J6, « ERP Agentique » | **fermé.** `/planification` n'avait aucun titre déclaré : le nom de repli s'affichait avec ou sans réseau. Titres ajoutés aussi pour Atelier, Paramétrage des kits, Outillage, Demandes d'achat, Import & douane. Nom de repli : TAQINOR, dans les trois langues. | `module.config.jsx`, `layout/routes.meta.js`, `i18n/catalogs/*.json` |
+| T6-J6, « Interv… » | **fermé, mesuré sur l'en-tête rendu avec la feuille de style construite, hors pile.** À 360 px, « Interventions » demande 107 px : 12 disponibles avant, 124 après, avec et sans réseau. Le menu, l'emblème et le fil d'Ariane s'effacent, « Plus » et « Mes chantiers » y mènent déjà ; un titre long passe à deux lignes. | `styles/chantiers/61-coque.css` |
+| ACHT1503, suivi GPS | **fermé.** Les deux listes montrent le nom servi (`nom`), plus l'identifiant. | `SuiviGpsPage.jsx` |
+
+Hors du brief d'origine, touchés parce que ce tour les nomme : `BottomTabBar.jsx`, `routes.meta.js`, les trois catalogues, `SuiviGpsPage.jsx`.
+
+Non touché, à router au lot `fiche` : `InstallationDetail.jsx:1862` et `:1920` écrivent `u.username ?? u.nom`, donc l'identifiant d'abord.
+
+Reste possible : si une cloche temporaire (export en cours, tâches liées) s'ajoute à l'en-tête à 360 px, « Interventions » peut encore se couper. À rejouer sur la pile par un relecteur : rien n'a été vu dans l'application en marche.
