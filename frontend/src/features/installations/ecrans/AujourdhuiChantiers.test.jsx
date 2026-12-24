@@ -500,4 +500,13 @@ describe('ACHT1402 verdict 1 — gestes et rechargement', () => {
     rendre(exemple())
     expect(screen.getByRole('link', { name: 'Fixer la réception' })).toHaveAttribute('href', '/chantiers/reception?id=106')
   })
+
+  it('AUJ-4 — un manque servi sans bouton mène à la liste des manques, sans promettre de commander', () => {
+    const d = exemple()
+    d.a_regler = [{ ...d.a_regler.find((l) => l.genre === 'manque'), bouton: null, geste: null }]
+    rendre(d, { role: 'responsable', permissions: ['installation_voir', 'installation_gerer'] })
+    const regler = screen.getByRole('region', { name: 'À régler maintenant' })
+    expect(within(regler).getByRole('link', { name: 'Voir les manques' })).toHaveAttribute('href', '/chantiers/materiel')
+    expect(within(regler).queryByText('Commander les manques')).toBeNull()
+  })
 })

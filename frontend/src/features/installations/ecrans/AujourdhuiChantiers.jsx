@@ -38,6 +38,7 @@ import { toast } from '../../../ui'
 const A_RENSEIGNER = 'à renseigner'
 const PLANNING = '/planification'
 const fiche = (id) => `/chantiers?id=${id}`
+const MATERIEL = '/chantiers/materiel'
 // Écran « Réception avec le client » : sa route est dans le routeur, pas dans module.config,
 // et n'a pas d'autre garde que l'accès au module (la même que la fiche).
 const RECEPTION = '/chantiers/reception'
@@ -46,7 +47,8 @@ const GESTES = {
   replanifier_prevenir: () => PLANNING,
   fixer_date_pose: () => PLANNING,
   ouvrir_planning: () => PLANNING,
-  commander_manques: () => '/chantiers/materiel',
+  commander_manques: () => MATERIEL,
+  voir_manques: () => MATERIEL,
   voir_demande: () => '/chantiers/demandes-achat',
   preparer_commande: fiche,
   imprimer_chargement: fiche,
@@ -156,7 +158,12 @@ function BoutonRegler({ l, vers, or, onFait }) {
   return <Link to={vers} className={classe}>{l.bouton}</Link>
 }
 
-function ARegler({ lignes, cible, onFait }) {
+/* AUJ-4 — un manque servi SANS bouton (lecteur sans `achats_commander`) : la ligne la plus
+   urgente ne reste pas une impasse, elle mène à la liste des manques. Commander reste au droit. */
+const sansImpasse = (l) => (l.genre === 'manque' && !l.bouton ? { ...l, bouton: 'Voir les manques', geste: 'voir_manques' } : l)
+
+function ARegler({ lignes: servies, cible, onFait }) {
+  const lignes = servies.map(sansImpasse)
   const avecBouton = lignes.map((l) => (l.bouton ? cible(l.geste, l.installation_id) : null))
   const premier = avecBouton.findIndex(Boolean)
   const n = lignes.length
