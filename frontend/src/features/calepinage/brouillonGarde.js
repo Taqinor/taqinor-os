@@ -48,7 +48,7 @@ export const champRemplace = (remplace) => (Array.isArray(remplace) && remplace.
 export const datesDeLignee = (brouillon) => [brouillon?.horodatage, ...(Array.isArray(brouillon?.remplace) ? brouillon.remplace : [])].filter(Boolean)
 
 /** Range `brouillon` à part (`base` : l'empreinte sur laquelle il a été écrit). `false` si le stockage refuse. */
-function mettreDeCote(storage, ids, { layout, horodatage, etape, base, remplace }) {
+export function mettreDeCote(storage, ids, { layout, horodatage, etape, base, remplace }) {
   if (!storage) return false
   try {
     storage.setItem(`${prefixeGarde(ids)}${horodatage}`, JSON.stringify({ layout, horodatage, base: base ?? null, ...(etape ? { etape } : {}), ...champRemplace(remplace) }))
@@ -63,6 +63,9 @@ export function lireGardes(storage, ids) {
 
 /* Toutes les clés de ce navigateur qui portent un brouillon de ce calepinage : rangés à part, et sous une clé de brouillon. */
 const clesDesCopies = (storage, ids) => [prefixeGarde(ids), `${PREFIXE_BROUILLON}:${suffixe(ids)}:`].flatMap((p) => clesCommencantPar(storage, p))
+
+/** Tous les brouillons de ce calepinage et de ce compte dans ce navigateur, où qu'ils soient rangés. */
+export const lireCopies = (storage, ids) => clesDesCopies(storage, ids).map((cle) => lire(storage, cle)).filter(Boolean)
 
 /**
  * Retire du stockage LOCAL toutes les copies des brouillons datés de `horodatages` : rangées à part, et sous les clés de
@@ -101,8 +104,8 @@ export const horodatagesSuivis = (ids) => [...ouverture(ids).suivis]
 export function suivreLignees(storage, ids) {
   const { suivis } = ouverture(ids)
   if (!storage || suivis.size === 0) return
-  for (const copie of clesDesCopies(storage, ids).map((cle) => lire(storage, cle))) {
-    if (suivis.has(copie?.horodatage)) datesDeLignee(copie).forEach((date) => suivre(ids, date))
+  for (const copie of lireCopies(storage, ids)) {
+    if (suivis.has(copie.horodatage)) datesDeLignee(copie).forEach((date) => suivre(ids, date))
   }
 }
 

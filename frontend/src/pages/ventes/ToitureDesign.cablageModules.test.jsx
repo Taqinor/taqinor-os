@@ -500,6 +500,13 @@ describe('ACAL311 — consommation proposée par le serveur', () => {
       await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
       expect(JSON.stringify(initRoofToolPro8.mock.calls[0][0].hydrate)).not.toContain('ancien-dessin')
       expect(window.sessionStorage.getItem(cle)).toBeNull()
+      // … et c'est DIT : le travail écarté est gardé, le bandeau le propose.
+      const bandeau = await screen.findByTestId('cal-brouillon-bandeau')
+      expect(within(bandeau).getByTestId('cal-brouillon-reprise-ecartee')).toHaveTextContent(
+        'Ce brouillon n’a pas été repris : la conception a été enregistrée entre-temps. Votre travail est gardé')
+      expect(within(bandeau).getByTestId('cal-brouillon-reprendre')).toBeEnabled()
+      expect(Object.values({ ...window.localStorage }).join()).toContain('ancien-dessin')
+      cleanup(); window.localStorage.clear()
     })
   })
 })

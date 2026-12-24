@@ -433,21 +433,31 @@ function cleReprise({ calepinageId, utilisateurId }) {
 
 /** ACAL84 — mémorise le document à reprendre au PROCHAIN boot. `false` sur échec. Constat 2 — avec l'empreinte du document
     servi (`base`) et la date du brouillon : une reprise restée en attente se reconnaît quand le document a changé. */
-export function memoriserReprise(storage, { calepinageId, utilisateurId }, layout, { base, horodatage } = {}) {
+export function memoriserReprise(storage, { calepinageId, utilisateurId }, layout, { base, horodatage, remplace } = {}) {
   const s = stockageUtilisable(storage)
   if (!s || layout == null) return false
   try {
-    s.setItem(cleReprise({ calepinageId, utilisateurId }), JSON.stringify({ layout, base, horodatage }))
+    s.setItem(cleReprise({ calepinageId, utilisateurId }), JSON.stringify({ layout, base, horodatage, ...champRemplace(remplace) }))
     return true
   } catch {
     return false
   }
 }
 
+/* Le jeton VIVANT du document ouvert : une section écrite (horizon, terrain, pente…) l'avance alors que la clé du brouillon
+   (`hashBase`) reste celle de l'ouverture quand la scène est modifiée. Une reprise doit porter ce jeton-là : c'est lui que le
+   document servira au rechargement. Un seul atelier est ouvert à la fois. */
+let jeton = { cle: null, vivant: null }
+/** La clé du brouillon vient d'être posée (ouverture, enregistrement) : le jeton repart d'elle. */
+export const poserJeton = (hashBase) => { jeton = { cle: hashBase, vivant: hashBase } }
+/** Une section vient d'être ÉCRITE depuis cet atelier : `empreinte` est celle rendue par le serveur. */
+export const avancerJeton = (empreinte) => { if (empreinte) jeton = { ...jeton, vivant: empreinte } }
+export const jetonVivant = (hashBase) => (jeton.cle === hashBase ? jeton.vivant : hashBase)
+
 /** ACAL84 — lit ET retire la reprise mémorisée : `{layout, base, horodatage}` ou `null`. Constat 2 — `base` : l'empreinte
     du document servi MAINTENANT. Une reprise prise sur un autre document (enregistré depuis) est écartée, sinon elle
-    chargerait l'ancien dessin ; le brouillon lui-même reste rangé, le bandeau le propose. */
-export function consommerReprise(storage, { calepinageId, utilisateurId }, { base } = {}) {
+    chargerait l'ancien dessin ; `siEcartee(reprise)` la remet alors à l'appelant, qui la garde et le dit. */
+export function consommerReprise(storage, { calepinageId, utilisateurId }, { base, siEcartee = null } = {}) {
   const s = stockageUtilisable(storage)
   if (!s) return null
   const cle = cleReprise({ calepinageId, utilisateurId })
@@ -456,7 +466,10 @@ export function consommerReprise(storage, { calepinageId, utilisateurId }, { bas
     s.removeItem(cle)
     if (!brut) return null
     const valeur = JSON.parse(brut)
-    return valeur && typeof valeur === 'object' && valeur.layout != null && valeur.base === base ? valeur : null
+    if (!valeur || typeof valeur !== 'object' || valeur.layout == null) return null
+    if (valeur.base === base) return valeur
+    siEcartee?.(valeur)
+    return null
   } catch {
     return null
   }

@@ -24,6 +24,12 @@ export default function BandeauBrouillon({ brouillon, nom = '', onReprendre, onE
         {perime && <span className="cal-brouillon-perime" data-testid="cal-brouillon-perime">{' — le dossier a été modifié depuis'}</span>}
         {resume && <span className="cal-brouillon-resume" data-testid="cal-brouillon-resume">{resume}</span>}
       </p>
+      {brouillon.repriseEcartee && (
+        <p className="mt-1 text-sm font-semibold text-foreground" role="status" data-testid="cal-brouillon-reprise-ecartee">
+          Ce brouillon n’a pas été repris : la conception a été enregistrée entre-temps. Votre travail est gardé, vous pouvez
+          encore le reprendre.
+        </p>
+      )}
       <p className={`mt-1 text-sm text-foreground ${detailOuvert ? '' : 'hidden'} sm:block`} role="status"
         data-testid="cal-brouillon-detail">
         {perime ? (
