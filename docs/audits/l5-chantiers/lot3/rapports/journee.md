@@ -89,3 +89,39 @@ Le cas « manque envoyé, désignation courte » a été mesuré avant la derni�
 4. `features/offlinesync/mobile/` n'est pas à mon lot : ouvert par l'orchestrateur pour ce seul lien.
 
 **Contrôles** : `npx vitest run` (interventions, terrain, puce GPS, `TourneeStops*`, offlinesync, `MapView`) → 202 verts ; `node --test` (offlinesync/mobile, dateLocale) → 24 verts ; eslint 0 ; `check_ownership.py` OK. Non lancés : e2e, tests serveur.
+
+## Verdict du tour 1 (`verdicts-1/TelJournee.md`) — réponses
+Trois commits, pas un par défaut : la page, sa feuille et ses tests portent plusieurs défauts à la fois. Travail fait sans sous-agent : les défauts se croisent dans `MaJourneePage.jsx`.
+
+| Point | Sort | Commit |
+|---|---|---|
+| Forme 1, hors réseau | fermé : le bandeau général est masqué sur cet écran au téléphone, l'en-tête dit « Hors ligne · jeudi 24 décembre », la puce reste « 3 à envoyer ». Un prénom de plus de 10 lettres passe à 18 px. | 2cac8402f4 |
+| Forme 2, suivi GPS | contraste fermé (lien bleu, 6,02 calculé). **Place à juger** : la maquette n'a pas cette puce, le figé 14 l'exige visible. Elle passe dans le rang « À faire sur ce chantier », sans hauteur ; « Pourquoi ? » devient une icône, toute la puce est touchable. | 2cac8402f4 |
+| Forme 3, « Demain » | fermé : « Demain ven. 25 · Usine Atlas Plast, jour 3 » sur une ligne, nom entier. Un nom plus long passe sur une 2e ligne. | 2cac8402f4 |
+| Formes 4 à 6 | fermées : « Check-list du jour » (le compte du jour reste dans l'info-bulle et pour les lecteurs d'écran), pied à 712, bouton doré à 716, barre 780 à 844, pastille 44 px (48 au doigt), dessins de la maquette | 2cac8402f4 |
+| G2, check-list hors réseau | fermé : la check-list de chaque chantier du jour est gardée dès que l'écran s'ouvre avec du réseau, même jamais ouverte ; la copie dit son heure. Un refus du serveur (403) reste un refus. | a050de1c73, 2cac8402f4 |
+| G3, compteurs | fermé : check-list, photos et séries comptent les saisies en attente (pas celles refusées) ; la tournée est relue après l'envoi | 2cac8402f4 |
+| G4, photos | fermé : groupe « Sans emplacement » dans `PhotosPanel`, donc aussi partout où ce panneau est monté | fb6946c49a |
+| G5, puce d'envoi | fermé : une feuille dit ce qui attend, et propose d'envoyer s'il y a du réseau | 2cac8402f4 |
+| G1, second arrêt du jour | rien changé, comme demandé. À trancher avec Reda. | aucun |
+
+**Défaut trouvé en chemin** : deux écritures simultanées de la copie locale (`readCache.js`) s'effaçaient l'une l'autre ; elles se suivent désormais.
+
+**Mesures**, Chromium à 390×844, API simulée : 844 pour 844 dans les neuf états, dont trois hors réseau ; « Il me manque » finit à 698 au plus, le pied commence à 712. Joué aussi : réseau coupé, check-list ouverte, trois points cochés (9 / 11, 2 restants), réseau rendu : les trois points partent en un envoi, puis « Tout est envoyé » et 9 / 11.
+
+**Preuve par les tests** : sur l'ancien code, 10 tests d'écran et 1 test de la copie locale échouent (dont 2 tests existants mis au nouveau libellé). Après fusion de l'intégration : vitest 2 038 verts, `node --test` 113 verts, eslint 0, `check_ownership.py` et `check_duplicats_litteraux.py` OK.
+
+**Fichiers hors de mon brief**, ouverts par ce verdict : `ChantierChecklist.jsx`, `InterventionFieldExecution.jsx` (groupe « Sans emplacement » seul), `installationsApi.js` (option de `getChecklist`), `readCache.js`, `useFieldOutbox.js` (prévient les autres compteurs après un envoi). Nouveau : `terrain/saisiesEnAttente.js`.
+
+**Lecteurs**
+- `ChantierChecklist` : Ma journée et la fiche chantier du bureau, qui gagne la même lecture sans réseau.
+- `readCache` : tournée, plan de pose, check-list, préchargement du matin.
+- `useFieldOutbox` : puce d'envoi, `OfflineSyncIndicator`, badge d'en-tête, « Sur le toit ».
+
+**Reste, hors de ce lot**
+1. Serveur : `demain.heure_depart_depot` et `demain.a_charger` sont nulles, donc pas de « Départ du dépôt à » et « à renseigner ».
+2. « Sur le toit » lit sa check-list sans copie : hors réseau elle dit « non chargée ». `readCache.get('checklist', id)` et `saisiesEnAttente.js` sont prêts à y servir.
+3. Hors réseau après une relecture, « Demain » devient « à renseigner » : la copie locale ne garde que les arrêts.
+4. `DonneesHorsLigneBanner.jsx` donne son heure dans le fuseau du téléphone.
+
+**Non vérifié** : pile réelle, vrai téléphone, e2e, tests serveur.

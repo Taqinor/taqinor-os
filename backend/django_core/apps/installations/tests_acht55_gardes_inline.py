@@ -115,8 +115,9 @@ class GardesInlineTests(TestCase):
     def test_ecritures_intervention_exigent_intervention_gerer(self):
         """ASEC72 (C-ASEC-VER4-040, D-ASEC-4) — un rôle = Technicien du
         registre SANS ``intervention_gerer`` : 403 ``droit_manquant`` à la
-        création et au PATCH, rien d'écrit ; le Technicien du registre : 201 /
-        200. Mutant : retirer la garde ⇒ échec."""
+        création et au PATCH, rien d'écrit ; le Technicien du registre : 201 à
+        la création, et au PATCH le seul statut de terrain (ACHT1529 : tout
+        autre champ, 403 « réservé au bureau »). Mutant : retirer la garde ⇒ échec."""
         from apps.installations.models import Intervention
         prive = self._sans('Technicien sans intervention', 'intervention_gerer')
         tech = User.objects.create_user(
@@ -144,9 +145,18 @@ class GardesInlineTests(TestCase):
         r = api.post(f'{BASE}/interventions/', corps, format='json')
         self.assertEqual(r.status_code, 201, r.data)
         Intervention.objects.filter(pk=iv.pk).update(technicien=tech)
+        # ACHT1529 (D-CHL5-19, décision du 24/12) — avec le droit, le rôle
+        # Technicien ne modifie par cette route que le statut de terrain ;
+        # tout autre champ est réservé au bureau (403 en clair). Aucun écran
+        # du technicien n'écrit ``compte_rendu`` par cette route.
         r = api.patch(f'{BASE}/interventions/{iv.id}/',
                       {'compte_rendu': 'Revue'}, format='json')
-        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.status_code, 403, r.data)
+        self.assertIn('réservé au bureau', str(r.data))
+        iv.refresh_from_db()
+        self.assertEqual(iv.compte_rendu, 'Origine')
+        r = api.patch(f'{BASE}/interventions/{iv.id}/', {'statut': 'prete'}, format='json')
+        self.assertNotEqual(r.status_code, 403, r.data)
 
     def test_ecritures_chantier_exigent_installation_gerer(self):
         """ASEC75 (C-ASEC-VER4-040) — un rôle = Technicien du registre SANS

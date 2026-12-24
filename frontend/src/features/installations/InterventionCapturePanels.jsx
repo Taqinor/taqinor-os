@@ -21,17 +21,29 @@ import installationsApi from '../../api/installationsApi'
 import {
   Button, Badge, Spinner, Checkbox, Input, Textarea, toast, ErrorBoundary,
 } from '../../ui'
-import { dateHeureMaroc } from '../../lib/format'
+import { dateHeureMaroc, formatNumber, toNumber } from '../../lib/format'
 import { libelleRetrait } from './statuses'
 import { withOfflineFallback, FIELD_OPS, queuePhoto } from './offline/fieldOutbox'
 import { compressPhotoForUpload } from '../../pages/preferences/prefs'
 import { renderTrustedSvg } from '../../lib/trustedSvg'
-import { apiErrorMessage } from '../../lib/apiError'
+import { apiErrorMessage, estEcritureExpiree } from '../../lib/apiError'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import { useConfirm } from '../../providers/confirm-context'
+import { raisonEchec } from './terrain/raisonEchec'
 
 // N91/F21 — message commun quand une action a été MISE EN FILE (hors-ligne).
 const QUEUED_MSG = 'Hors ligne — enregistré, synchro au retour du réseau.'
+
+// Geste SANS file hors ligne : ne jamais promettre que la saisie repartira. Une écriture expirée a peut-être
+// abouti : on n'affirme pas l'échec. Un refus serveur est déjà dit par le toast global.
+const sansReponse = (err) => !err?.response && !estEcritureExpiree(err)
+function toastEchecSansFile(err, echec, repli) {
+  if (sansReponse(err)) toast.error(`${echec} : ${raisonEchec(err)}.`)
+  else toastErreurNonAffichee(err, repli)
+}
+
+// Cible tactile d'une corbeille (44 px), icône inchangée.
+const CORBEILLE = 'inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center text-destructive disabled:opacity-50'
 
 // VX205 — chaque panneau (monté comme un `TabsContent` indépendant du volet
 // détail intervention) enveloppe SA PROPRE `ErrorBoundary` (déjà construite,
@@ -92,7 +104,7 @@ export function useSuppressionAvecMotif(supprimer, apres) {
       const message = apiErrorMessage(err, 'Suppression impossible.')
       if (!texte && err?.response?.status === 409 && /motif/i.test(message)) {
         setAttente({ cible, message })
-      } else { toast.error(message) }
+      } else { toastEchecSansFile(err, 'Suppression non effectuée', 'Suppression impossible.') }
     } finally { setBusy(false) }
   }
   const champ = attente && (
@@ -267,7 +279,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
     (sid, motif) => installationsApi.supprimerSerial(id, sid, motif), load)
   const remove = suppression.remove
 
-  if (loading) return <PanelLoading label="numéros de série" />
+  if (loading) return <PanelLoading label="des numéros de série" />
   if (echec) return <PanelUnavailable label="Numéros de série non chargés." onRetry={load} />
   return (
     <ErrorBoundary>
@@ -375,19 +387,22 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
         ? <span className="text-[12px] text-muted-foreground">Aucun relevé.</span>
         : rows.map((s) => (
           <div key={s.id} className="flex items-center justify-between gap-2 rounded border border-border p-2">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="truncate font-medium">{s.designation || s.produit_nom || '—'}</div>
-              <div className="text-[12px] text-muted-foreground">
+              <div className="break-all text-[13px] text-muted-foreground">
                 {s.numero_serie || <em>Sans numéro</em>}
                 {s.serie_ocr && <Badge tone="info" className="ml-1">OCR</Badge>}
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               {s.plaque_url && (
                 <a href={s.plaque_url} target="_blank" rel="noreferrer"
-                   className="text-[11px] underline">plaque</a>)}
+                   className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[13px] underline">plaque</a>)}
               <button type="button" disabled={busy || suppression.busy} onClick={() => remove(s.id)}
-                title="Supprimer" className="text-destructive disabled:opacity-50">
+                title="Supprimer" className={CORBEILLE}
+                aria-label={s.numero_serie
+                  ? `Supprimer le numéro ${s.numero_serie}`
+                  : `Supprimer le relevé ${s.designation || s.produit_nom || ''}`.trim()}>
                 <Trash2 className="size-4" aria-hidden="true" />
               </button>
             </div>
@@ -408,6 +423,8 @@ export function ConsommationPanel({ intervention, onChanged }) {
   // VX94 — refocus sur le premier champ « hors devis » après un ajout réussi.
   const extraFirstRef = useRef(null)
   const confirm = useConfirm()
+  // Dernière quantité envoyée et pas encore relue (file hors ligne) : la ligne affiche encore l'ancienne.
+  const envoyees = useRef({})
 
   const load = useCallback(() => installationsApi.getConsommation(id)
     .then((r) => setData(r.data))
@@ -428,7 +445,17 @@ export function ConsommationPanel({ intervention, onChanged }) {
         { baseUpdatedAt: li.date_modification })
       if (r.queued) toast.success(QUEUED_MSG)
       else await load()
-    } catch (err) { toastErreurNonAffichee(err, 'Mise à jour impossible.') } finally { setBusy(false) }
+      return r
+    } catch (err) { toastErreurNonAffichee(err, 'Mise à jour impossible.'); return null } finally { setBusy(false) }
+  }
+  // Quitter le champ sans changer la valeur n'envoie rien (« 216 » = « 216.00 »).
+  const saisirUtilisee = async (li, valeur) => {
+    const avant = li.id in envoyees.current ? envoyees.current[li.id] : li.quantite_utilisee
+    if (toNumber(valeur) === toNumber(avant)) return
+    envoyees.current[li.id] = valeur
+    const r = await patchLigne(li, { ligne: li.id, quantite_utilisee: valeur })
+    if (!r) envoyees.current[li.id] = avant
+    else if (!r.queued) delete envoyees.current[li.id]
   }
   const addExtra = async () => {
     if (!extra.designation.trim()) return
@@ -443,7 +470,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
   const valider = async () => {
     // AERR77 — sortie de stock définitive (aucune dé-validation) : boîte nommée.
     const nom = intervention.reference ?? intervention.installation_reference ?? `#${id}`
-    const articles = (data?.lignes || []).map((li) => `${li.quantite_utilisee ?? 0} × ${li.designation}`).join(', ')
+    const articles = (data?.lignes || []).map((li) => `${formatNumber(li.quantite_utilisee ?? 0)} × ${li.designation}`).join(', ')
     if (!(await confirm({
       title: `Valider la consommation de ${nom} ?`,
       description: `Sortiront du stock : ${articles || 'aucun article'}. Validation définitive : la consommation ne sera plus modifiable.`,
@@ -459,7 +486,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
     } finally { setBusy(false) }
   }
 
-  if (loading) return <PanelLoading label="matériel consommé" />
+  if (loading) return <PanelLoading label="du matériel consommé" />
   if (!data) return <PanelUnavailable label="Réconciliation indisponible." />
 
   return (
@@ -471,13 +498,13 @@ export function ConsommationPanel({ intervention, onChanged }) {
           <div className="flex items-center justify-between gap-2">
             <span className="truncate font-medium">{li.designation}
               {li.hors_nomenclature && <Badge className="ml-1">hors devis</Badge>}</span>
-            <span className="text-[12px] text-muted-foreground">Prévu : {li.quantite_prevue}</span>
+            <span className="text-[12px] text-muted-foreground">Prévu : {toNumber(li.quantite_prevue) === null ? 'à renseigner' : formatNumber(li.quantite_prevue)}</span>
           </div>
           <div className="mt-1 flex items-center gap-2">
             <label className="text-[12px] text-muted-foreground">Utilisé</label>
-            <Input className="w-24" type="number" step="any" defaultValue={li.quantite_utilisee}
+            <Input className="w-24" type="number" step="any" defaultValue={toNumber(li.quantite_utilisee) ?? ''}
               disabled={data.valide || busy}
-              onBlur={(e) => patchLigne(li, { ligne: li.id, quantite_utilisee: e.target.value })} />
+              onBlur={(e) => saisirUtilisee(li, e.target.value)} />
             {li.justification_requise && (
               <Badge tone="danger" className="flex items-center gap-1">
                 <AlertTriangle className="size-3" aria-hidden="true" /> Justifier l'écart
@@ -505,10 +532,14 @@ export function ConsommationPanel({ intervention, onChanged }) {
         </div>
       )}
 
-      {!data.valide && (
-        <Button size="sm" disabled={busy} onClick={valider}>
-          <ListChecks className="size-4" aria-hidden="true" /> Valider la consommation
-        </Button>
+      {/* ACHT1529 — sans le droit servi, le geste est retiré ; clé absente : comme avant. */}
+      {!data.valide && (intervention.peut_valider === false
+        ? <p className="text-[13px] text-muted-foreground">
+            La validation, qui sort le matériel du stock, se fait au bureau.
+          </p>
+        : <Button size="sm" disabled={busy} onClick={valider}>
+            <ListChecks className="size-4" aria-hidden="true" /> Valider la consommation
+          </Button>
       )}
     </div>
     </ErrorBoundary>
@@ -583,7 +614,7 @@ export function MemosPanel({ intervention, onChanged }) {
     catch (err) { toastErreurNonAffichee(err, 'Édition impossible.') }
   }
 
-  if (loading) return <PanelLoading label="mémos vocaux" />
+  if (loading) return <PanelLoading label="des mémos vocaux" />
   if (echec) return <PanelUnavailable label="Mémos non chargés." onRetry={load} />
   return (
     <ErrorBoundary>
@@ -598,12 +629,12 @@ export function MemosPanel({ intervention, onChanged }) {
       {suppression.champ}
       {rows.length === 0
         ? <span className="text-[12px] text-muted-foreground">Aucun mémo.</span>
-        : rows.map((m) => (
+        : rows.map((m, rang) => (
           <div key={m.id} className="rounded border border-border p-2">
             <div className="flex items-center justify-between gap-2">
-              {m.audio_url && <audio src={m.audio_url} controls className="h-8 w-full max-w-[220px]" />}
+              {m.audio_url && <audio src={m.audio_url} controls className="h-8 w-full min-w-0 max-w-[220px]" />}
               <button type="button" disabled={busy || suppression.busy} onClick={() => remove(m.id)}
-                title="Supprimer" className="text-destructive disabled:opacity-50">
+                title="Supprimer" className={CORBEILLE} aria-label={`Supprimer le mémo ${rang + 1}`}>
                 <Trash2 className="size-4" aria-hidden="true" />
               </button>
             </div>
@@ -657,7 +688,7 @@ export function ReservesPanel({ intervention, onChanged }) {
 
   // ACHT1528 — une réserve retirée ne compte plus ; elle reste lisible, sans geste.
   const enVigueur = rows.filter((r) => !r.retrait)
-  if (loading) return <PanelLoading label="réserves" />
+  if (loading) return <PanelLoading label="des réserves" />
   if (echec) return <PanelUnavailable label="Réserves non chargées." onRetry={load} />
   return (
     <ErrorBoundary>
@@ -725,7 +756,7 @@ export function ToolReturnPanel({ intervention, onChanged }) {
     } catch (err) { toastErreurNonAffichee(err, 'Confirmation impossible.') } finally { setBusy(false) }
   }
 
-  if (loading) return <PanelLoading label="retour d'outillage" />
+  if (loading) return <PanelLoading label="du retour d'outillage" />
   if (echec) return <PanelUnavailable label="Retours d'outils non chargés." onRetry={load} />
   if (rows.length === 0) return <PanelUnavailable label="Aucun outil dans le kit de préparation." />
   return (
@@ -772,10 +803,10 @@ export function SafetyPanel({ intervention, onChanged }) {
   const sign = async () => {
     setBusy(true)
     try { await installationsApi.signerSafety(id); toast.success('Consignes signées.'); await load(); onChanged?.() }
-    catch (err) { toast.error(apiErrorMessage(err, 'Signature impossible.')) } finally { setBusy(false) }
+    catch (err) { toastEchecSansFile(err, 'Consignes non signées', 'Signature impossible.') } finally { setBusy(false) }
   }
 
-  if (loading) return <PanelLoading label="consignes de sécurité" />
+  if (loading) return <PanelLoading label="des consignes de sécurité" />
   if (!data) return <PanelUnavailable label="Consignes indisponibles." />
   return (
     <ErrorBoundary>
@@ -818,10 +849,15 @@ export function FichePanel({ intervention, onChanged }) {
       await load()
       setBrouillons((b) => { const { [v.id]: _, ...reste } = b; return reste })
       onChanged?.()
-    } catch (err) { setErreurs((e) => ({ ...e, [v.id]: apiErrorMessage(err, 'Enregistrement impossible.') })) }
+    } catch (err) {
+      const message = sansReponse(err)
+        ? `Valeur non enregistrée : ${raisonEchec(err)}.`
+        : apiErrorMessage(err, 'Enregistrement impossible.')
+      setErreurs((e) => ({ ...e, [v.id]: message }))
+    }
   }
 
-  if (loading) return <PanelLoading label="la fiche" />
+  if (loading) return <PanelLoading label="de la fiche" />
   if (!releve) return null
   return (
     <ErrorBoundary>
