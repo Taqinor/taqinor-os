@@ -127,14 +127,17 @@ class ListeAssistantTests(TestCase):
                          [li['id'] for li in self._liste(self.t1)['lignes']])
 
     def test_bloques_cles_du_contrat_sans_materiel(self):
+        # La date vient des poses de setUp : seul le responsable manque.
+        Installation.objects.filter(pk=self.chantier.pk).update(
+            technicien_responsable=None)
         echantillon = json.loads(CONTRAT_LISTE.read_text(encoding='utf-8'))
         data = self._liste(self.admin, vue='bloques')
         self.assertEqual(set(data), set(echantillon['exemple']))
         self.assertEqual((data['vue'], data['total'], data['limite']), ('bloques', 1, 10))
         ligne = data['lignes'][0]
         self.assertEqual(set(ligne), set(echantillon['exemple']['lignes'][0]))
-        self.assertEqual(ligne['blocages'], ['sans_date'])
-        self.assertEqual(ligne['a_faire'], 'planifier_pose')
+        self.assertEqual(ligne['blocages'], ['sans_technicien'])
+        self.assertEqual(ligne['a_faire'], 'assigner_technicien')
         self.assertEqual(ligne['pose_intervention']['id'], self.i1.id)
         self.assertEqual(ligne['lien'], f'/chantiers?id={self.chantier.id}')
         self.assertEqual(data['note'], echantillon['exemple']['note'])
@@ -163,6 +166,25 @@ class ListeAssistantTests(TestCase):
             f'{BASE}/chantiers/{self.chantier.id}/etat-assistant/')
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(r.json()['planning']['date_pose_prevue'], iso)
+
+    def test_blocages_suivent_la_date_de_pose_pas_la_colonne(self):
+        """Colonne restée au passé mais pose planifiée à venir : sans la
+        correction, « pose_depassee » ; aucune pose ni date : « sans_date » ;
+        date seulement estampillée : « sans_date » aussi (sans la correction,
+        « pose_sans_intervention »)."""
+        passe = datetime.date.today() - datetime.timedelta(days=9)
+        Installation.objects.filter(pk=self.chantier.pk).update(
+            date_pose_prevue=passe)
+        self.assertEqual(self._liste(self.admin, vue='bloques')['total'], 0)
+        estampille = Installation.objects.create(
+            company=self.company, reference='CH-ACHT50-ESTAMPILLE',
+            technicien_responsable=self.admin, created_by=self.admin,
+            date_pose_prevue=passe,
+            custom_data={'date_pose_estampillee': str(passe)})
+        lignes = self._liste(self.admin, vue='bloques')['lignes']
+        self.assertEqual(
+            [(li['id'], li['date_pose_prevue'], li['blocages']) for li in lignes],
+            [(estampille.id, None, ['sans_date'])])
 
     def test_annule_exclu_q_et_lead(self):
         Installation.objects.create(company=self.company, reference='CH-ACHT50-ANNULE',
@@ -214,12 +236,14 @@ class BriefChantiersTests(TestCase):
         attendu = digest['vague2']['exemple_copilote']['chantiers']
         ligne_liste = json.loads(CONTRAT_LISTE.read_text(encoding='utf-8'))['exemple']['lignes'][0]
         jour = self.i1.date_prevue
+        Installation.objects.filter(pk=self.chantier.pk).update(
+            technicien_responsable=None)
         bloc = brief_chantiers(self.admin, jour)
         self.assertEqual(set(bloc), set(attendu))
         self.assertEqual(set(bloc['bloques']), set(attendu['bloques']))
         self.assertEqual(bloc['bloques']['total'], 1)
         self.assertEqual(set(bloc['bloques']['lignes'][0]), set(ligne_liste))
-        self.assertEqual(bloc['bloques']['lignes'][0]['blocages'], ['sans_date'])
+        self.assertEqual(bloc['bloques']['lignes'][0]['blocages'], ['sans_technicien'])
         self.assertEqual(bloc['poses_semaine']['total'], 1)
         self.assertEqual(bloc['lien'], '/chantiers')
         self.assertEqual(brief_chantiers(self.t1, jour)['bloques']['total'], 0)
@@ -238,5 +262,6 @@ class BriefChantiersTests(TestCase):
             Installation.objects.create(company=self.company, reference=f'CH-BRIEF-{n}',
                                         created_by=self.admin)
         bloc = brief_chantiers(self.admin, datetime.date.today())
-        self.assertEqual(bloc['bloques']['total'], LIGNES_BRIEF + 3)
+        # CH-ACHT50 a une pose à venir et un responsable : pas bloqué.
+        self.assertEqual(bloc['bloques']['total'], LIGNES_BRIEF + 2)
         self.assertEqual(len(bloc['bloques']['lignes']), LIGNES_BRIEF)

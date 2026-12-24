@@ -402,9 +402,10 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     render(<MemoryRouter><SurLeToit intervention={{ ...STOP, arrivee_site_le: instant }} /></MemoryRouter>)
     await screen.findByText('3 sur 3')
     expect(screen.getByRole('button', { name: `Arrivée, faite : ${attendu}. Rouvrir` })).toBeInTheDocument()
-    // « Tout le détail », onglet Trajet : la date et l'heure par le même formateur.
+    // La feuille « Arrivée », ouverte sur place : l'heure par le même formateur.
     await userEvent.click(screen.getByRole('button', { name: /^Arrivée, faite/ }))
-    expect(await screen.findByText(new RegExp(`${attendu}$`))).toBeInTheDocument()
+    const feuille = await screen.findByRole('dialog', { name: 'Arrivée' })
+    expect(within(feuille).getByText(new RegExp(`${attendu}$`))).toBeInTheDocument()
   })
 
   it('verdict tour 1 — une étape cochée par erreur se décoche dans la liste entière, ouverte ici', async () => {

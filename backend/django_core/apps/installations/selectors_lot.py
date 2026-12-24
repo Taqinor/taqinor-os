@@ -50,6 +50,33 @@ def dates_de_pose_chantiers(installations, jour=None):
     return dates_de_pose(installations, jour)
 
 
+def chantiers_poses_entre(chantiers, debut=None, fin=None, jour=None):
+    """``[(installation, date de pose qui fait foi)]`` pour les chantiers de
+    ``chantiers`` (queryset DÉJÀ borné à la société et à la portée de
+    l'appelant) dont cette date (``dates_de_pose_chantiers``) tombe entre
+    ``debut`` et ``fin``, bornes comprises (``None`` : pas de borne ; sans
+    date : jamais retenu). La requête présélectionne (une pose dans la plage,
+    ou la date saisie, jamais l'estampille), la règle tranche ensuite : une
+    pose ou une colonne restée hors de la date retenue ne compte pas. Deux
+    requêtes, dans l'ordre du queryset."""
+    from datetime import date
+    from django.db.models import Exists, OuterRef, Q
+    from .date_de_pose import date_saisie_sql
+    from .models import Intervention
+    debut, fin = debut or date.min, fin or date.max
+    pose_dans_la_plage = Intervention.objects.filter(
+        installation=OuterRef('pk'), company_id=OuterRef('company_id'),
+        type_intervention=Intervention.Type.POSE, annulee=False,
+        date_prevue__range=(debut, fin))
+    candidats = list(
+        chantiers.annotate(date_saisie_lot=date_saisie_sql())
+        .filter(Q(Exists(pose_dans_la_plage))
+                | Q(date_saisie_lot__range=(debut, fin))))
+    dates = dates_de_pose_chantiers(candidats, jour)
+    return [(i, dates[i.pk]) for i in candidats
+            if dates[i.pk] is not None and debut <= dates[i.pk] <= fin]
+
+
 def chantiers_en_retard_qs(company, aujourd_hui):
     """ACHT1992 — chantiers EN RETARD de ``company`` au jour ``aujourd_hui``,
     selon la règle unique ``retard_chantier.retard_du_chantier`` traduite en

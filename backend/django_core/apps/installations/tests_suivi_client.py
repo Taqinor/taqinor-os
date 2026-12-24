@@ -26,6 +26,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.crm.models import Client, Lead
 from apps.installations import confirmation_pose
 from apps.installations.models import Installation, Intervention, ReponseDatePose
+from apps.installations.models_equipe import Equipe
 from apps.installations.services import create_installation_from_devis
 from apps.records.models import Activity
 from apps.roles.models import Role
@@ -107,6 +108,21 @@ class SuiviClientTests(TestCase):
 
     def _personnel(self, user=None, inst=None):
         return _auth(user or self.directeur).get(f'{BASE}{(inst or self.inst).id}/suivi-client/')
+
+    def test_equipe_heritee_comme_au_planning_pose_sans_personne_et_date_seule(self):
+        """Pose sans équipe ni technicien, puis date saisie sans pose datée :
+        la page dit l'équipe que disent le planning et la fiche. Sans la
+        correction : ``{None, 0}`` puis ``None``."""
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Nord', chef=self.chef)
+        equipe.membres.add(self.chef, self.commercial)
+        Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE, equipe_ref=equipe)
+        attendu = {'chef_prenom': 'Hamza', 'effectif': 2}
+        Intervention.objects.filter(pk=self.interv.pk).update(technicien=None)
+        self.assertEqual(self._personnel().json()['equipe'], attendu)
+        Intervention.objects.filter(pk=self.interv.pk).update(annulee=True)
+        self.assertEqual(self._personnel().json()['equipe'], attendu)
 
     def _public(self, token=None):
         return APIClient().get(f'{PUBLIC}{token or self.token}/')
@@ -930,8 +946,19 @@ class PhotosClientTests(TestCase):
         self.assertEqual((r.json()['etat'], r.json()['relue_par']), ('acceptee', 'Salma Idrissi'))
         self.assertEqual(self._relire(pb.pk, 'retirer').json()['etat'], 'retiree')
         nouvelles = self._nouvelles_photo()
+        # PC3-09 — une NOUVELLE ne se date jamais du futur : la pose de ce jeu
+        # est dans trois jours, la photo acceptée aujourd'hui se date
+        # d'aujourd'hui. La date de POSE dite au client, elle, ne bouge pas
+        # (PC4-01) : la même page distingue les deux.
+        from django.utils import timezone
+        aujourd_hui = timezone.localdate()
+        page = APIClient().get(f'{PUBLIC}{self.token}/').json()['suivi_client']
+        self.assertEqual(page['pose']['date_debut'], self.jour_pose.isoformat())
+        self.assertGreater(self.jour_pose, aujourd_hui)
+        self.assertEqual([n['date'] for n in page['nouvelles'] if n['type'] == 'photo'],
+                         [aujourd_hui.isoformat()])
         self.assertEqual(nouvelles, [{
-            'type': 'photo', 'date': self.jour_pose.isoformat(),
+            'type': 'photo', 'date': aujourd_hui.isoformat(),
             'texte': 'Photo de votre chantier',
             'photo_url': f'{self.PHOTO_PUBLIQUE}{pa.token}/'}])
         texte = json.dumps(nouvelles)
@@ -1075,6 +1102,51 @@ class ContratLot3FormeTests(SimpleTestCase):
     CLES_BUREAU = CLES_CONFIRMATION_CLIENT | {
         'installation', 'par', 'proposee_le', 'tache', 'peut_confirmer'}
 
+    def test_jetons_des_liens_publics_masques_dans_les_journaux(self):
+        """Critique tour 5 (S1) — page du client, compte rendu, photo, acte à
+        signer : le jeton de l'adresse est masqué (API, écran, Referer) ;
+        un identifiant de l'ERP ne l'est pas."""
+        from core.chemins_sensibles import masquer
+        jeton = 'Zk3vQ9x_8Lm2-PqR7sT0uVwXyZaBcDeFgHiJkLmNoPq'
+        for adresse in (
+                f'/api/django/public/installations/intervention/{jeton}/',
+                f'/api/django/public/installations/intervention/{jeton}/date-de-pose/',
+                f'/api/django/public/installations/intervention-rapport/{jeton}/pdf/',
+                f'/api/django/public/installations/photo-client/{jeton}/',
+                f'/api/django/public/documents/acte/eyJhIjoxfQ.1tXyZ9.{jeton}/signer/',
+                f'Referer: https://erp.example.invalid/intervention/{jeton}',
+                f'GET /acte/eyJhIjoxfQ:1tXyZ9:{jeton} HTTP/1.1'):
+            masque = masquer(adresse)
+            self.assertNotIn(jeton, masque, adresse)
+            self.assertNotIn('eyJhIjoxfQ', masque, adresse)
+            self.assertIn('<masqué>', masque, adresse)
+        self.assertTrue(masquer(f'/x/intervention-rapport/{jeton}/pdf/').endswith('<masqué>/pdf/'))
+        for intact in ('/api/django/installations/interventions/1234/',
+                       '/api/django/documents/actes/88/pdf/', '/acte/12/'):
+            self.assertEqual(masquer(intact), intact)
+
+    def test_compte_rendu_imprime_sans_le_numero_d_un_client_oppose(self):
+        """Critique tour 5 (S2) — le PDF du compte rendu n'imprime le numéro
+        du client que passé par la garde de contact (opposé : rien)."""
+        from pathlib import Path
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from django.conf import settings
+
+        from . import intervention_pdf, journee_terrain
+        gabarit = Path(settings.BASE_DIR, 'templates/pdf/compte_rendu_intervention.html').read_text(
+            encoding='utf-8')
+        self.assertNotIn('client.telephone', gabarit)
+        self.assertIn('{{ client_telephone }}', gabarit)
+        inst = SimpleNamespace(contact_site_telephone='0611')
+        with mock.patch.object(journee_terrain, 'telephone_servi_au_terrain',
+                               return_value=None) as garde:
+            self.assertEqual(intervention_pdf._telephone_imprime(inst, '0661000000'), '')
+        self.assertEqual(garde.call_args[0], (inst, None, '0661000000'))
+        source = Path(intervention_pdf.__file__).read_text(encoding='utf-8')
+        self.assertIn("'client_telephone': _telephone_imprime(inst, ", source)
+
     def test_fiche_du_chantier_passe_le_telephone_par_la_regle_du_terrain(self):
         """Critique tour 4 — ``contact_site_telephone`` de la fiche du chantier
         sort de ``telephone_servi_au_terrain`` (client opposé : ``None``)."""
@@ -1113,6 +1185,19 @@ class ContratLot3FormeTests(SimpleTestCase):
             with mock.patch.object(entete_chantier, 'conseiller_du_chantier', create=True,
                                    return_value={'prenom': saisi, 'telephone': '0600'}):
                 self.assertIsNone(suivi_client._conseiller(None), saisi)
+        # Critique tour 5 (M3) — « Hkarim », l'identifiant recopié en prénom
+        # sur un compte sans nom de famille : aucun prénom ; « Karim Benali »
+        # (identifiant karim.benali) garde le sien.
+        from apps.crm import selectors as crm
+        for prenom, nom, identifiant, attendu in (
+                ('Hkarim', '', 'hkarim', None), ('Hkarim', '', 'hkarim.benali', None),
+                ('Karim', 'Benali', 'karim.benali', 'Karim'), ('Salma', '', 'sidrissi', 'Salma')):
+            compte = SimpleNamespace(first_name=prenom, last_name=nom, username=identifiant, email='')
+            with mock.patch.object(entete_chantier, 'conseiller_du_chantier', create=True,
+                                   return_value={'prenom': prenom, 'telephone': None}), \
+                    mock.patch.object(crm, 'suivi_du_lead', return_value={'commercial': compte}):
+                lu = suivi_client._conseiller(SimpleNamespace(company=1, lead_id=2))
+            self.assertEqual(lu and lu['prenom'], attendu, identifiant)
         compte = SimpleNamespace(first_name='hkarim', username='hkarim.benali', email='')
         self.assertIsNone(suivi_client.nom_public(compte))
         compte.first_name = 'Karim'

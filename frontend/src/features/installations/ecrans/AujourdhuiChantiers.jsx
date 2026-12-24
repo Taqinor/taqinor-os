@@ -8,7 +8,7 @@ import { useCadrePlein } from '../coque/contexteCoque'
 import { AJourModule, ChampRechercheModule, DansEnteteModule } from '../coque/EnteteModule'
 import { todayLocalIso } from '../../../lib/dateLocale'
 import { formatNumber, toNumber } from '../../../lib/format'
-import { waHref } from '../../../lib/contactLinks'
+import { frenchError } from '../../../lib/frenchError'
 import { normalise } from '../../../lib/apps/appSearch'
 import { useAppVisibility } from '../../../lib/apps/ActiveAppContext'
 import { ROUTE, useEntitySearch } from '../../../lib/search/entityRoutes'
@@ -145,23 +145,9 @@ function GesteNouvelles({ l, vers, className, onFait }) {
   )
 }
 
-/* Verdict 4 (AU4-2) — le lien du serveur ne vise que le « contact de site ». Sans lui, le numéro
-   est celui que montre la fiche (`client_site.telephone`, servi selon les mêmes droits). Le serveur
-   a répondu AVANT : un client opposé a déjà été refusé (409), aucun lien n'est fabriqué pour lui. */
-async function lienVersLeClient(id, message) {
-  const { data } = await installationsApi.getLienWhatsappChantier(id, message)
-  const servi = data?.wa_url ?? ''
-  if (servi && !servi.includes('wa.me/?')) return { wa_url: servi, tel: true }
-  try {
-    const { data: c } = await installationsApi.getInstallation(id)
-    const direct = waHref(c?.client_site?.telephone || c?.contact_site_telephone, message)
-    if (direct) return { wa_url: direct, tel: true }
-  } catch { /* fiche illisible : WhatsApp s'ouvre sans destinataire, et l'aperçu le dit */ }
-  return { wa_url: servi, tel: false }
-}
-
 /* Un message prêt pour le client : lien du serveur, aperçu, puis WhatsApp ; `noter`
-   enregistre le geste quand le serveur sait le faire. */
+   enregistre le geste quand le serveur sait le faire. Le lien ne se fabrique JAMAIS ici : la
+   garde de contact (client opposé, 409) est au serveur, et son motif est affiché tel quel. */
 function GesteMessage({ id, reference, vers, className, libelle, repli, titre, message, conseil, noteAuJournal = '', noter = null }) {
   const responsable = useIsAdminOrResponsable()
   const gerer = useDroitMetier('installation_gerer')
@@ -171,10 +157,11 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
   const ouvrir = async () => {
     setOccupe(true)
     try {
-      setApercu({ reference, message, url: null, ...await lienVersLeClient(id, message) })
+      const { data } = await installationsApi.getLienWhatsappChantier(id, message)
+      const lien = data?.wa_url ?? ''
+      setApercu({ reference, message, url: null, wa_url: lien, tel: Boolean(lien) && !lien.includes('wa.me/?') })
     } catch (err) {
-      const d = err?.response?.data?.detail
-      toast.error(typeof d === 'string' ? d : 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.')
+      toast.error(frenchError(err, 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.'))
     } finally { setOccupe(false) }
   }
   const ecrire = async () => {
@@ -190,7 +177,7 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
     } finally { setOccupe(false) }
   }
   const adresse = apercu?.tel === false
-    ? 'Aucun numéro trouvé sur la fiche, ni pour le site ni pour le client : WhatsApp s’ouvre sans destinataire, choisissez le client.' : conseil
+    ? 'Ce chantier n’a pas de numéro de contact de site : WhatsApp s’ouvre sans destinataire, choisissez le client.' : conseil
   return (<>
     <button type="button" className={className} disabled={occupe} onClick={ouvrir}>{libelle}</button>
     <ApercuWhatsAppDialog apercu={apercu} titre={titre}
