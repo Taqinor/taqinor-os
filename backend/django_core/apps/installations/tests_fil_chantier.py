@@ -157,6 +157,49 @@ class FilChantierTests(TestCase):
         self.technicien.first_name, self.technicien.last_name = 'Hamza', 'Chef'
         self.assertEqual(champ.to_representation(self.technicien), 'Hamza Chef')
 
+    def test_acht1503_aucun_champ_nom_ne_sert_l_identifiant(self):
+        """ACHT1503 (D-CHL5-25) — les quinze champs ``*_nom`` d'une personne
+        qui servaient encore l'identifiant de connexion servent
+        ``nom_personne`` ; plus aucun champ du sérialiseur ne lit ``username``."""
+        import inspect
+
+        from rest_framework import serializers as drf
+
+        from apps.installations import serializers as module
+        from apps.installations.nom_client import NomPersonneLu
+        personnes = set()
+        for nom, classe in inspect.getmembers(module, inspect.isclass):
+            if not issubclass(classe, drf.Serializer):
+                continue
+            for cle, champ in getattr(classe, '_declared_fields', {}).items():
+                self.assertNotIn('username', str(getattr(champ, 'source', None) or ''), (nom, cle))
+                if isinstance(champ, NomPersonneLu):
+                    personnes.add((nom, cle))
+        attendus = {
+            ('InterventionPreparationSerializer', 'confirme_par_nom'),
+            ('MaterielConsommationSerializer', 'valide_par_nom'),
+            ('VoiceMemoSerializer', 'created_by_nom'),
+            ('ReserveSerializer', 'assignee_nom'),
+            ('SafetyCheckItemSerializer', 'coche_par_nom'),
+            ('SafetySignoffSerializer', 'signe_par_nom'),
+            ('ProjetSerializer', 'responsable_nom'),
+            ('ProjetTacheSerializer', 'assigne_nom'),
+            ('EtapeApprobationAchatSerializer', 'approbateur_nom'),
+            ('OrdreAssemblageSerializer', 'responsable_nom'),
+            ('EtapeOrdreSerializer', 'fait_par_nom'),
+            ('LotPrelevementSerializer', 'operateur_nom'),
+            ('GpsConsentRecordSerializer', 'technicien_nom'),
+            ('PositionTechnicienSerializer', 'technicien_nom'),
+            ('GeofenceAlertSerializer', 'technicien_nom'),
+        }
+        self.assertLessEqual(attendus, personnes)
+        self.assertNotIn("'username'", inspect.getsource(module))
+        # Le champ sert le nom, à défaut le courriel : jamais l'identifiant.
+        champ = module.ReserveSerializer().fields['assignee_nom']
+        self.technicien.first_name, self.technicien.last_name = 'Hamza', 'Chef'
+        self.assertEqual(champ.to_representation(self.technicien), 'Hamza Chef')
+        self.assertNotEqual(champ.to_representation(self.commercial), self.commercial.username)
+
     def test_entree_photo_sert_quatre_vignettes_et_le_compte_entier(self):
         """ACHT1413 — 9 photos du jour : le titre dit 9, quatre vignettes."""
         from django.contrib.contenttypes.models import ContentType
