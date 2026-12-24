@@ -227,11 +227,13 @@ def _rouvrir_reservation_on_facture_annulee(sender, instance, company,
 def _lever_reserves_on_ticket_resolu(sender, ticket, company, user=None,
                                      **kwargs):
     """ACSV66 — le ticket SAV né d'une réserve est résolu : la réserve est
-    levée (boucle évitée : une réserve déjà levée n'est pas retouchée)."""
+    levée (boucle évitée : une réserve déjà levée n'est pas retouchée ; une
+    réserve retirée ne l'est jamais — ACHT1528)."""
     from .models import Reserve
+    from .selectors_recette import filtre_reserves_ouvertes
     from .services import lever_reserve_chantier
-    for reserve in Reserve.objects.filter(ticket=ticket, company=company).exclude(
-            statut=Reserve.Statut.RESOLUE):
+    for reserve in Reserve.objects.filter(
+            filtre_reserves_ouvertes(), ticket=ticket, company=company):
         lever_reserve_chantier(
             reserve, user, resolution=f'Résolue par le ticket {ticket.reference}')
 

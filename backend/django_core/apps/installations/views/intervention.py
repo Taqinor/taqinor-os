@@ -42,7 +42,7 @@ from ..serializers import (
 from ..services import enregistrer_reverification, lever_reserve_chantier
 from .. import field_services, journee_terrain
 from .. import field_capture
-from .. import field_sync, nom_client
+from .. import field_sync, nom_client, selectors_recette
 from . import _openapi as oa, intervention_liens, livraison  # APUB6 : mixin hors fichier-mur (C20)
 from ..serializers import PhotoAnnotationSerializer
 
@@ -76,7 +76,7 @@ def dispatch_prefetches(prefixe=''):
         f'{prefixe}preparation__outils',
         Prefetch(
             f'{prefixe}reserves',
-            queryset=Reserve.objects.filter(statut=Reserve.Statut.OUVERTE),
+            queryset=Reserve.objects.filter(selectors_recette.filtre_reserves_ouvertes()),
             to_attr=RESERVES_OUVERTES_ATTR),
     )
 
@@ -1742,7 +1742,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         """F16 — réserves (punch-list) de l'intervention."""
         interv = self.get_object()
         return Response(ReserveSerializer(
-            interv.reserves.all(), many=True,
+            interv.reserves.select_related('retiree_par'), many=True,
             context={'request': request}).data)
 
     @oa.extend_schema(
