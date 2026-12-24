@@ -31,6 +31,7 @@ from apps.roles.permissions import DroitDeLaGrille
 from core.openapi_operations import mots_operation
 from core.parametres_requete import choix_ou_400
 from core.parseurs import PARSEURS_JSON
+from core.texte_libre import EcritureSansMentionMixin
 from core.viewsets import CompanyScopedModelViewSet
 from apps.ventes.utils.references import create_with_reference
 from .models import ContratMaintenance, Ticket
@@ -269,7 +270,7 @@ class PlanifierTourneeRequete(drf_serializers.Serializer):
             description="Identifiant du client : seulement ses contrats."),
     ]),
 )
-class ContratMaintenanceViewSet(CompanyScopedModelViewSet):
+class ContratMaintenanceViewSet(EcritureSansMentionMixin, CompanyScopedModelViewSet):
     """Contrats de maintenance (T16). Lecture tout rôle, écriture responsable/
     admin. ?due=1 → seulement les contrats dont la visite est due."""
     queryset = ContratMaintenance.objects.select_related(
