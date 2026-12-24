@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
-import KanbanView, { StatusMover, VueParEtape } from './KanbanView'
+import KanbanView, { StatusMover, VueParEtape, refusDuDepot } from './KanbanView'
+import { ListeChantiers } from './ListView'
 import { refusDuGlisser } from '../../../features/installations/statuses'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import {
@@ -286,5 +287,121 @@ describe('Vue par étape · rejeu 3 F : la colonne refusée ne s’allume pas', 
     render(<VueParEtape items={[signe]} synthese={synthese} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
     expect(colonne('materiel_commande')).toHaveClass('cte-col--survol')
     expect(colonne('materiel_commande')).not.toHaveAttribute('data-depot')
+  })
+})
+
+describe('Vue par étape · ACHT1400 écart 3 : la puissance ne se coupe pas', () => {
+  it('« 37 kWc » est un seul segment à espace insécable', () => {
+    const { container } = render(<VueParEtape items={[{ ...inst, type_libelle: 'Commerce', puissance_kwc: 37 }]}
+      synthese={null} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(container.querySelector('.cte-puissance').textContent).toBe('37\u00a0kWc')
+    expect(container.querySelector('.cte-type').textContent).toBe('Commerce · 37\u00a0kWc')
+  })
+})
+
+describe('Vue par étape · ACHT1400 écart 5 : chaque colonne a son sous-titre', () => {
+  const ligne = (cle, ttc = null) => ({ cle, nombre: 1, a_encaisser_ttc: ttc })
+  const tete = (cle) => document.querySelector(`#cte-col-${cle} .cte-col-tete`)
+
+  it.each([
+    ['en_cours', 'Sur le toit cette semaine'],
+    ['planifie', 'Pose à venir'],
+    ['installe', 'Réception à faire'],
+    ['receptionne', 'Solde, puis clôture'],
+  ])('%s sans montant servi : « %s »', (cle, sousTitre) => {
+    render(<VueParEtape items={[]} synthese={{ par_etape: [ligne(cle)] }} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(within(tete(cle)).getByText(sousTitre)).toBeInTheDocument()
+  })
+
+  it.each(['planifie', 'installe', 'receptionne'])('%s : le montant servi garde la priorité', (cle) => {
+    render(<VueParEtape items={[]} synthese={{ par_etape: [ligne(cle, '1500')] }} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(tete(cle)).toHaveTextContent('DH à encaisser')
+    expect(tete(cle)).not.toHaveTextContent(/Pose à venir|Réception à faire|puis clôture/)
+  })
+})
+
+describe('Vue par étape · ACHT1500 : aucune colonne refusée pour le Directeur', () => {
+  it('Signé glissée sur Installé avec `sautDirecteur` : cible acceptée', () => {
+    glisse.inst = { ...inst, id: 80, statut: 'signe' }
+    glisse.sur = 'installe'
+    render(<VueParEtape items={[glisse.inst]} synthese={null} sautDirecteur onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    const colonne = document.getElementById('cte-col-installe')
+    expect(colonne).toHaveClass('cte-col--survol')
+    expect(colonne).not.toHaveAttribute('data-depot')
+  })
+
+  it('recul de deux rangs avec `sautDirecteur` : colonne refusée comme pour les autres', () => {
+    glisse.inst = { ...inst, id: 81, statut: 'en_cours' }
+    glisse.sur = 'materiel_commande'
+    render(<VueParEtape items={[glisse.inst]} synthese={null} sautDirecteur onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    const colonne = document.getElementById('cte-col-materiel_commande')
+    expect(colonne).not.toHaveClass('cte-col--survol')
+    expect(colonne).toHaveAttribute('data-depot', 'refuse')
+  })
+
+  // Contrat `chantier_changer_statut` : seul un saut EN AVANT d'un chantier
+  // non annulé est « passable outre ».
+  it.each([
+    ['saut en avant, Directeur', { statut: 'signe' }, 'installe', true, false],
+    ['saut en avant, autre profil', { statut: 'signe' }, 'installe', false, true],
+    ['recul de deux rangs, Directeur', { statut: 'en_cours' }, 'materiel_commande', true, true],
+    ['chantier annulé, Directeur', { statut: 'signe', annule: true }, 'installe', true, true],
+    ['statut hérité, saut en avant', { statut: 'pose_en_cours' }, 'receptionne', true, false],
+    ['un seul pas, autre profil', { statut: 'signe' }, 'materiel_commande', false, false],
+  ])('%s', (_, chantier, vers, directeur, refuse) => {
+    expect(Boolean(refusDuDepot({ id: 82, ...chantier }, vers, directeur))).toBe(refuse)
+  })
+})
+
+describe('Vue par étape · ACHT1400 : pictogramme « Liste » de la maquette', () => {
+  it('trois traits, sans les puces', () => {
+    render(<VueParEtape items={[]} synthese={null} onVue={vi.fn()} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    const chemins = screen.getByRole('button', { name: 'Liste' }).querySelectorAll('svg path')
+    expect(Array.from(chemins, (p) => p.getAttribute('d'))).toEqual(['M4 6h16M4 12h16M4 18h16'])
+  })
+})
+
+// ACHT1904 (D-CHL5-5) — `synthese.clients_sans_nouvelle` servi ; l'écran ne
+// calcule aucun nombre de jours.
+describe('Carte et ligne · ACHT1904 : client sans nouvelle', () => {
+  const chantier = { id: 107, statut: 'materiel_commande', client_nom: 'Ferme Aït Lahcen', reference: 'CHT-107' }
+  const liste = (jours) => ({ clients_sans_nouvelle: { seuil_jours: 7, chantiers: [{ installation_id: 107, jours, derniere_nouvelle: '2026-12-09' }] } })
+  const rendus = [
+    ['carte', (inst, synthese) => <VueParEtape items={[inst]} synthese={synthese} onOpen={vi.fn()} onChangeStatus={vi.fn()} />],
+    ['ligne', (inst, synthese) => <ListeChantiers items={[inst]} synthese={synthese} onOpen={vi.fn()} />],
+  ]
+  const phrase = /Client sans nouvelle depuis/
+
+  describe.each(rendus)('%s', (_, rendu) => {
+    it.each([[9, 'Client sans nouvelle depuis 9 jours'], [1, 'Client sans nouvelle depuis 1 jour']])('%i : la phrase, au niveau « à surveiller »', (jours, texte) => {
+      render(rendu(chantier, liste(jours)))
+      const etat = screen.getByText(texte, { exact: false, selector: '.cte-etat' })
+      expect(etat).toHaveClass('cte-etat--a_surveiller')
+      expect(etat.textContent).toBe(`à surveiller : ${texte}`)
+    })
+
+    it.each([
+      ['retard servi', { retard: { en_retard: true, jours: 2 } }],
+      ['état « à régler »', { etat_carte: { niveau: 'a_regler', libelle: 'Manque un onduleur' } }],
+    ])('%s : la ligne à régler reste seule', (__, extra) => {
+      const { container } = render(rendu({ ...chantier, ...extra }, liste(9)))
+      expect(container.querySelectorAll('.cte-etat--a_regler')).toHaveLength(1)
+      expect(screen.queryByText(phrase)).toBeNull()
+    })
+
+    it('la phrase servie dit déjà « sans nouvelle » : pas de doublon', () => {
+      render(rendu({ ...chantier, etat_carte: { niveau: 'a_surveiller', libelle: 'Client sans nouvelle depuis 9 jours' } }, liste(9)))
+      expect(screen.getAllByText(phrase)).toHaveLength(1)
+    })
+
+    it.each([
+      ['synthèse sans la clé', {}],
+      ['liste vide', { clients_sans_nouvelle: { seuil_jours: 7, chantiers: [] } }],
+      ['jours non entier', liste(null)],
+    ])('%s : rien d\'ajouté', (__, synthese) => {
+      const { container } = render(rendu({ ...chantier, etat_carte: { niveau: 'tout_va_bien', libelle: 'Matériel complet' } }, synthese))
+      expect(screen.queryByText(phrase)).toBeNull()
+      expect(container.querySelectorAll('.cte-etat')).toHaveLength(1)
+    })
   })
 })

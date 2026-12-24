@@ -5,7 +5,7 @@
 // J43 — cartes portées sur le système de design (StatusPill, Progress, Select)
 // SANS toucher au câblage du drag (dnd-kit) : la structure kb-* est conservée.
 import { useMemo, useState } from 'react'
-import { MapPin, Zap, CalendarDays, ChevronRight, ChevronLeft, List } from 'lucide-react'
+import { MapPin, Zap, CalendarDays, ChevronRight, ChevronLeft } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import {
   INSTALLATION_STATUSES,
@@ -13,9 +13,10 @@ import {
   statusLabel,
   STATUS_COLORS,
   canonicalStatus,
-  canMoveStatus,
   adjacentStatuses,
   refusDuGlisser,
+  canonicalRank,
+  datePoseDe,
 } from '../../../features/installations/statuses'
 import {
   buildKanbanAnnouncements,
@@ -100,9 +101,9 @@ const libelleRetard = (retard) => {
 }
 
 function ChantierCard({ inst, isNew }) {
-  // rejeu C1 — la date de pose servie par la liste (date_de_pose.py) ; repli
-  // sur la date saisie pour un appelant qui ne la sert pas.
-  const datePose = inst.date_pose !== undefined ? inst.date_pose : inst.date_pose_prevue
+  // rejeu C1 — la date de pose servie par la liste (date_de_pose.py), lue par
+  // la même fonction que la liste, la fiche et le calendrier (ACHT1522).
+  const datePose = datePoseDe(inst)
   return (
     <div className="kb-card kc-card" style={{ '--kb-accent': STATUS_COLORS[canonicalStatus(inst.statut)] }}>
       <div className="kc-card-top">
@@ -173,7 +174,21 @@ function DraggableCard({ inst, users, onReassign, isNew, onOpen, onChangeStatus 
 
 // ACHT1301 — câblage du glisser partagé par le kanban et la vue par étape :
 // capteurs, annonces FR, refus « un pas à la fois » dit en clair.
-function useGlisser(items, onChangeStatus) {
+// ACHT1500 (contrat `chantier_changer_statut`) — la phrase du refus local d'un
+// dépôt, ou null s'il part au serveur. Le Directeur (`sautDirecteur`) n'est pas
+// retenu pour un saut EN AVANT d'un chantier non annulé : le serveur décide
+// (dialogue commun « Passer outre »). Recul de plus d'un pas : refusé à tous.
+// eslint-disable-next-line react-refresh/only-export-components -- règle pure testée, lue par les seules vues de ce fichier
+export function refusDuDepot(inst, versStatut, sautDirecteur = false) {
+  const refus = refusDuGlisser(inst, versStatut)
+  if (!refus) return null
+  const rang = canonicalRank(inst.statut)
+  const passeOutre = sautDirecteur && !inst.annule && rang >= 0
+    && INSTALLATION_STATUSES.indexOf(versStatut) > rang + 1
+  return passeOutre ? null : refus
+}
+
+function useGlisser(items, onChangeStatus, sautDirecteur = false) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
@@ -195,9 +210,9 @@ function useGlisser(items, onChangeStatus) {
       return it?.reference ?? String(id)
     }
     return buildKanbanAnnouncements(labelFor, {
-      refus: (a, over) => refusDuGlisser(a.data?.current?.inst, over.id),
+      refus: (a, over) => refusDuDepot(a.data?.current?.inst, over.id, sautDirecteur),
     })
-  }, [items])
+  }, [items, sautDirecteur])
 
   const handleDragEnd = ({ active: a, over }) => {
     setActive(null)
@@ -205,7 +220,7 @@ function useGlisser(items, onChangeStatus) {
     if (!inst || inst.peut_modifier === false || !over || over.id === canonicalStatus(inst.statut)) return
     // N2 — n'accepte qu'un mouvement d'un seul pas sur l'entonnoir : un dépôt
     // à plus d'un pas « snap back » (aucune mutation) avec un message FR.
-    if (!canMoveStatus(inst.statut, over.id)) {
+    if (refusDuDepot(inst, over.id, sautDirecteur)) {
       setRefusMsg(
         'Mouvement impossible : un chantier ne peut avancer ou reculer que '
         + "d'une étape à la fois dans l'entonnoir.")
@@ -242,12 +257,12 @@ function BandeauRefus({ msg }) {
   )
 }
 
-export default function KanbanView({ items, onOpen, onChangeStatus, users, onReassign, nouveauxIds }) {
+export default function KanbanView({ items, onOpen, onChangeStatus, users, onReassign, nouveauxIds, sautDirecteur = false }) {
   // VX135 — préférence reduced-motion lue en JS : tilt + dropAnimation
   // échappent tous deux au garde global CSS (transforms/animations posés
   // impérativement par dnd-kit).
   const prefersReducedMotion = usePrefersReducedMotion()
-  const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus)
+  const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus, sautDirecteur)
 
   const columns = useMemo(() => {
     const byCol = Object.fromEntries(INSTALLATION_STATUSES.map((s) => [s, []]))
@@ -292,7 +307,11 @@ export default function KanbanView({ items, onOpen, onChangeStatus, users, onRea
 // calculée par le serveur sur TOUS les chantiers : rien n'est recompté ici.
 // Cartes = clés servies de `GET chantiers/` ; absente ⇒ « à renseigner » ou omise.
 const NIVEAUX = { a_regler: 'à régler', a_surveiller: 'à surveiller', tout_va_bien: 'tout va bien' }
-const SOUS_TITRES = { signe: 'Acompte, puis commande', materiel_commande: 'En attente de livraison', en_cours: 'Sur le toit' }
+// Repli quand aucun montant « à encaisser » n'est servi (le montant garde la priorité).
+const SOUS_TITRES = {
+  signe: 'Acompte, puis commande', materiel_commande: 'En attente de livraison', planifie: 'Pose à venir',
+  en_cours: 'Sur le toit cette semaine', installe: 'Réception à faire', receptionne: 'Solde, puis clôture',
+}
 const FILTRES = [
   { cle: 'tous', libelle: 'Tous', garde: () => true },
   { cle: 'en_retard', libelle: 'En retard', forme: 'a_regler', garde: (it) => it.retard?.en_retard === true },
@@ -305,10 +324,17 @@ const IconeEtape = (props) => (
     <rect x="3.5" y="4.5" width="5" height="15" rx="1.5" /><rect x="10" y="4.5" width="5" height="10" rx="1.5" /><rect x="16.5" y="4.5" width="4" height="7" rx="1.5" />
   </svg>
 )
+// ACHT1400 — pictogramme « Liste » de la maquette : trois traits (sans puces).
+const IconeListe = (props) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" {...props}>
+    <path d="M4 6h16M4 12h16M4 18h16" />
+  </svg>
+)
 // ACHT1400 — la maquette propose « Par étape / Liste / Carte ». « Carte » n'est pas
-// construite : aucune coordonnée servie par chantier (contrat chantiers_liste_carte).
-// Kanban et Calendrier restent servis depuis la Liste (son sélecteur), rien n'est retiré.
-const VUES = [{ value: 'etape', label: 'Par étape', Icone: IconeEtape }, { value: 'liste', label: 'Liste', Icone: List }]
+// construite : aucune position servie par chantier (contrat chantiers_liste_carte).
+// L'ancien écran (tableau, export, actions groupées, Kanban, Calendrier) reste entier
+// sous la vue « Tableau », ouverte par le lien du pied des deux vues de la maquette.
+const VUES = [{ value: 'etape', label: 'Par étape', Icone: IconeEtape }, { value: 'liste', label: 'Liste', Icone: IconeListe }]
 const nombreFr = (n) => formatNumber(n, { maxDecimals: 2 })
 const jourCourt = (iso) => {
   const [y, m, d] = String(iso).split('-').map(Number)
@@ -324,7 +350,7 @@ function Forme({ niveau, taille = 12 }) {
   )
 }
 
-function MaterielCarte({ inst }) {
+export function MaterielCarte({ inst }) {
   const m = inst.materiel_resume
   const livraison = inst.livraison_prevue ? jourCourt(inst.livraison_prevue) : null
   if (m?.manques > 0) return <span>Manque <strong className="cte-refus">{m.manques}</strong></span>
@@ -333,25 +359,53 @@ function MaterielCarte({ inst }) {
   return <span>Matériel <strong className={['complet', 'pose'].includes(m.etat) ? 'cte-ok' : undefined}>{m.libelle}</strong></span>
 }
 
-function CarteEtape({ inst }) {
+// Phrase d'état SERVIE (`etat_carte`), préfixée du retard servi — carte et ligne.
+// ACHT1904 — `sansNouvelle` = jours servis par la synthèse : une ligne « à
+// surveiller » de plus, sauf si l'état est déjà « à régler » ou le dit déjà.
+export function EtatCarte({ inst, sansNouvelle }) {
   const etat = inst.etat_carte
   const retard = libelleRetard(inst.retard)
   const niveau = retard ? 'a_regler' : etat?.niveau
   const phrase = retard && !etat?.libelle?.includes(retard) ? [retard, etat?.libelle].filter(Boolean).join(' · ') : etat?.libelle
+  const relance = Number.isInteger(sansNouvelle) && niveau !== 'a_regler' && !/sans nouvelle/i.test(etat?.libelle ?? '')
+    ? `Client sans nouvelle depuis ${sansNouvelle} jour${sansNouvelle > 1 ? 's' : ''}` : null
+  return (<>
+    {phrase && <LigneEtat niveau={niveau} phrase={phrase} />}
+    {relance && <LigneEtat niveau="a_surveiller" phrase={relance} />}
+  </>)
+}
+
+function LigneEtat({ niveau, phrase }) {
+  return (
+    <span className={`cte-etat cte-etat--${niveau || 'neutre'}`}>
+      <Forme niveau={niveau} />
+      {NIVEAUX[niveau] && <span className="sr-only">{NIVEAUX[niveau]} : </span>}{phrase}
+    </span>
+  )
+}
+
+// « type · puissance » servis ; rien de servi ⇒ omis.
+export function TypePuissance({ inst }) {
   const kwc = inst.puissance_kwc ?? inst.puissance_installee_kwc
-  const type = [inst.type_libelle ?? inst.type_installation_display, kwc != null && kwc !== '' && `${nombreFr(kwc)} kWc`].filter(Boolean).join(' · ')
+  const type = inst.type_libelle ?? inst.type_installation_display
+  // ACHT1400 écart 3 — le nombre et « kWc » ne se séparent jamais à la coupure de ligne.
+  const puissance = kwc != null && kwc !== '' ? `${nombreFr(kwc)}\u00a0kWc` : null
+  if (!type && !puissance) return null
+  return (
+    <span className="cte-type">
+      {type}{type && puissance ? ' · ' : null}{puissance && <span className="cte-puissance">{puissance}</span>}
+    </span>
+  )
+}
+
+function CarteEtape({ inst, sansNouvelle }) {
   return (
     <span className="cte-carte">
       <span className="cte-nom">{inst.client_nom || 'Client à renseigner'}</span>
       <span className="cte-ville">{inst.ville || inst.site_ville || 'Ville à renseigner'}</span>
-      {type && <span className="cte-type">{type}</span>}
+      <TypePuissance inst={inst} />
       <span className="sr-only">{inst.reference}</span>
-      {phrase && (
-        <span className={`cte-etat cte-etat--${niveau || 'neutre'}`}>
-          <Forme niveau={niveau} />
-          {NIVEAUX[niveau] && <span className="sr-only">{NIVEAUX[niveau]} : </span>}{phrase}
-        </span>
-      )}
+      <EtatCarte inst={inst} sansNouvelle={sansNouvelle} />
       <span className="cte-pied">
         <MaterielCarte inst={inst} />
         {inst.equipe_initiale
@@ -362,23 +416,23 @@ function CarteEtape({ inst }) {
   )
 }
 
-function CarteGlissable({ inst, onOpen }) {
+function CarteGlissable({ inst, onOpen, sansNouvelle }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: inst.id, data: { inst }, disabled: inst.peut_modifier === false, // ACHT1426
   })
   return (
     <button ref={setNodeRef} type="button" className={isDragging ? 'cte-ouvrir cte-ouvrir--source' : 'cte-ouvrir'}
       onClick={() => onOpen?.(inst)} {...listeners} {...attributes}>
-      <CarteEtape inst={inst} />
+      <CarteEtape inst={inst} sansNouvelle={sansNouvelle} />
     </button>
   )
 }
 
-function ColonneEtape({ cle, ligne, replie, onBasculer, vide, sansCarte, children }) {
+function ColonneEtape({ cle, ligne, replie, onBasculer, vide, sansCarte, sautDirecteur, children }) {
   const { setNodeRef, isOver, active } = useDroppable({ id: cle })
-  // Rejeu 3 F — même règle que le dépôt (refusDuGlisser) : une colonne à plus
+  // Rejeu 3 F — même règle que le dépôt (refusDuDepot) : une colonne à plus
   // d'un pas de la carte saisie ne prend jamais l'allure d'une cible acceptée.
-  const refusee = !!active && refusDuGlisser(active.data?.current?.inst, cle) != null
+  const refusee = !!active && refusDuDepot(active.data?.current?.inst, cle, sautDirecteur) != null
   const libelle = statusLabel(cle)
   const n = Number.isInteger(ligne?.nombre) ? ligne.nombre : null
   const ttc = ligne?.a_encaisser_ttc
@@ -416,11 +470,10 @@ const pluriel = (n) => `${n} chantier${n > 1 ? 's' : ''}`
 // n'est masqué : les colonnes vides restent, plus étroites (63-tous-les-chantiers.css).
 const allerA = (cle) => document.getElementById(`cte-col-${cle}`)?.scrollIntoView?.({ inline: 'start', block: 'nearest' })
 
-export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false }) {
-  const prefersReducedMotion = usePrefersReducedMotion()
-  const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus)
+// ACHT1400 — cadre commun à « Par étape » et « Liste » : titre, filtres à pastilles,
+// sélecteur de vue, message « rien à montrer » et pied (légende, lien « Tableau »).
+export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTous, onVue, restreint = false, bandeau, aide, children }) {
   const [filtre, setFiltre] = useState('tous')
-  const [clotureOuverte, setClotureOuverte] = useState(false)
   const colonnes = useMemo(() => {
     const prets = new Set((synthese?.prets_a_poser?.chantiers ?? []).map((c) => c.installation_id))
     const garde = FILTRES.find((f) => f.cle === filtre)?.garde ?? (() => true)
@@ -430,13 +483,15 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
     }
     return par
   }, [items, synthese, filtre])
+  // ACHT1904 — id → jours sans nouvelle, tels que servis (lus par carte et ligne).
+  const sansNouvelle = useMemo(() => new Map(
+    (synthese?.clients_sans_nouvelle?.chantiers ?? []).map((c) => [c.installation_id, c.jours]),
+  ), [synthese])
   const enCours = synthese?.en_cours
   const actif = filtre !== 'tous' || restreint
-  const comptes = actif ? comptesAffiches(colonnes) : null
   const affiches = INSTALLATION_STATUSES.filter((s) => s !== 'cloture').reduce((n, s) => n + colonnes[s].length, 0)
   let titre = 'Tous les chantiers'
   if (Number.isInteger(enCours)) titre = actif ? `${pluriel(affiches)} affiché${affiches > 1 ? 's' : ''} sur ${enCours} en cours` : `${pluriel(enCours)} en cours`
-  const remplies = INSTALLATION_STATUSES.filter((s) => colonnes[s].length > 0)
   // lot 2 (G1) — « Tous » retire TOUT : le filtre de la vue et, via la page,
   // « Mes chantiers » et la recherche. Il n'est pressé que si rien ne restreint.
   const choisir = (cle) => { setFiltre(cle); if (cle === 'tous') onTous?.() }
@@ -458,10 +513,10 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
         </div>
         {onVue && (
           <div role="group" aria-label="Choisir la vue" className="cte-vues">
-            {VUES.map((vue) => {
-              const { value, label, Icone } = vue
+            {VUES.map((choix) => {
+              const { value, label, Icone } = choix
               return (
-                <button key={value} type="button" aria-pressed={value === 'etape'} onClick={() => onVue(value)}>
+                <button key={value} type="button" aria-pressed={value === vue} onClick={() => onVue(value)}>
                   <Icone aria-hidden="true" />{label}
                 </button>
               )
@@ -469,55 +524,79 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
           </div>
         )}
       </div>
-      <BandeauRefus msg={refusMsg} />
+      {bandeau}
       {actif && affiches === 0 && (
         <p className="cte-vide cte-vide--filtre" role="status">
           Aucun chantier en cours ne correspond à ces filtres ou à cette recherche.{onTous ? ' « Tous » les retire.' : ''}
         </p>
       )}
-      {remplies.length > 0 && remplies.length < INSTALLATION_STATUSES.length && (
-        <nav className="cte-saut" aria-label="Aller à une étape">
-          <span>Chantiers dans :</span>
-          {remplies.map((cle) => (
-            <button key={cle} type="button" className="cte-lien" onClick={() => allerA(cle)}>
-              {`${statusLabel(cle)} · ${colonnes[cle].length}`}
-            </button>
-          ))}
-        </nav>
-      )}
-      <DndContext {...dndProps}>
-        <div className="cte-board">
-          {INSTALLATION_STATUSES.map((cle) => (
-            <ColonneEtape key={cle} cle={cle} ligne={comptes ? comptes[cle] : synthese?.par_etape?.find((l) => l.cle === cle)}
-              replie={cle === 'cloture' && !clotureOuverte} sansCarte={colonnes[cle].length === 0}
-              onBasculer={cle === 'cloture' ? () => setClotureOuverte((o) => !o) : undefined}
-              vide={cle === 'cloture' && colonnes[cle].length === 0 ? (
-                // Fin de lot L5 — Clôturé déplié sans carte chargée : jamais muet.
-                <p className="cte-vide">
-                  Aucun chantier clôturé chargé dans ce tableau.
-                  {onListeStatut && (
-                    <button type="button" className="cte-lien" onClick={() => onListeStatut('cloture')}>
-                      Ouvrir la liste des chantiers clôturés
-                    </button>
-                  )}
-                </p>
-              ) : null}>
-              {colonnes[cle].map((inst) => <CarteGlissable key={inst.id} inst={inst} onOpen={onOpen} />)}
-            </ColonneEtape>
-          ))}
-        </div>
-        <DragOverlay dropAnimation={prefersReducedMotion ? DROP_ANIMATION_REDUCED : DROP_ANIMATION}>
-          {active ? <div className="cte-ouvrir cte-ouvrir--glisse"><CarteEtape inst={active} /></div> : null}
-        </DragOverlay>
-      </DndContext>
+      {children({ colonnes, actif, sansNouvelle })}
       <div className="cte-legende">
-        {(items ?? []).some((it) => it.peut_modifier !== false) && ( // ACHT1441 — même lecture que DraggableCard (ACHT1426)
-          <span className="cte-legende-texte">
-            Glisser une carte d&apos;une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l&apos;écran dit quoi.
-          </span>
-        )}
+        {aide}
         {Object.entries(NIVEAUX).map(([niveau, mot]) => <span key={niveau}><Forme niveau={niveau} taille={11} />{mot}</span>)}
+        {onVue && (
+          <button type="button" className="cte-lien cte-tableau" onClick={() => onVue('tableau')}>
+            Tableau complet : export Excel, actions groupées, calendrier
+          </button>
+        )}
       </div>
     </div>
+  )
+}
+
+export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false, sautDirecteur = false }) {
+  const prefersReducedMotion = usePrefersReducedMotion()
+  const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus, sautDirecteur)
+  const [clotureOuverte, setClotureOuverte] = useState(false)
+  const aide = (items ?? []).some((it) => it.peut_modifier !== false) && ( // ACHT1441 — même lecture que DraggableCard (ACHT1426)
+    <span className="cte-legende-texte">
+      Glisser une carte d&apos;une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l&apos;écran dit quoi.
+    </span>
+  )
+  return (
+    <CadreTousLesChantiers vue="etape" items={items} synthese={synthese} mine={mine} onMine={onMine}
+      onTous={onTous} onVue={onVue} restreint={restreint} bandeau={<BandeauRefus msg={refusMsg} />} aide={aide}>
+      {({ colonnes, actif, sansNouvelle }) => {
+        const comptes = actif ? comptesAffiches(colonnes) : null
+        const remplies = INSTALLATION_STATUSES.filter((s) => colonnes[s].length > 0)
+        return (<>
+          {remplies.length > 0 && remplies.length < INSTALLATION_STATUSES.length && (
+            <nav className="cte-saut" aria-label="Aller à une étape">
+              <span>Chantiers dans :</span>
+              {remplies.map((cle) => (
+                <button key={cle} type="button" className="cte-lien" onClick={() => allerA(cle)}>
+                  {`${statusLabel(cle)} · ${colonnes[cle].length}`}
+                </button>
+              ))}
+            </nav>
+          )}
+          <DndContext {...dndProps}>
+            <div className="cte-board">
+              {INSTALLATION_STATUSES.map((cle) => (
+                <ColonneEtape key={cle} cle={cle} sautDirecteur={sautDirecteur} ligne={comptes ? comptes[cle] : synthese?.par_etape?.find((l) => l.cle === cle)}
+                  replie={cle === 'cloture' && !clotureOuverte} sansCarte={colonnes[cle].length === 0}
+                  onBasculer={cle === 'cloture' ? () => setClotureOuverte((o) => !o) : undefined}
+                  vide={cle === 'cloture' && colonnes[cle].length === 0 ? (
+                    // Fin de lot L5 — Clôturé déplié sans carte chargée : jamais muet.
+                    <p className="cte-vide">
+                      Aucun chantier clôturé chargé dans ce tableau.
+                      {onListeStatut && (
+                        <button type="button" className="cte-lien" onClick={() => onListeStatut('cloture')}>
+                          Ouvrir la liste des chantiers clôturés
+                        </button>
+                      )}
+                    </p>
+                  ) : null}>
+                  {colonnes[cle].map((inst) => <CarteGlissable key={inst.id} inst={inst} onOpen={onOpen} sansNouvelle={sansNouvelle.get(inst.id)} />)}
+                </ColonneEtape>
+              ))}
+            </div>
+            <DragOverlay dropAnimation={prefersReducedMotion ? DROP_ANIMATION_REDUCED : DROP_ANIMATION}>
+              {active ? <div className="cte-ouvrir cte-ouvrir--glisse"><CarteEtape inst={active} sansNouvelle={sansNouvelle.get(active.id)} /></div> : null}
+            </DragOverlay>
+          </DndContext>
+        </>)
+      }}
+    </CadreTousLesChantiers>
   )
 }
