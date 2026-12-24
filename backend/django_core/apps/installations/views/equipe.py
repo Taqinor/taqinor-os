@@ -36,6 +36,7 @@ from core.viewsets import CompanyScopedModelViewSet
 from apps.core.destroy_mixins import UsageGuardedDestroyMixin
 
 from .. import garde_absence
+from ..droits_intervention import EquipesAuBureau
 from ..models import Equipe, IndisponibiliteRessource
 from ..permissions import FicheReserveeAuBureau
 from ..planning_semaine import lire_indisponibilites
@@ -114,7 +115,7 @@ class EquipeViewSet(oa.JsonOnlyMixin, UsageGuardedDestroyMixin, CompanyScopedMod
             return declared          # la garde de l'@action prime (AUD421)
         if self.action in READ_ACTIONS:
             return [LectureDuModule()]
-        return [IsResponsableOrAdmin()]
+        return [IsResponsableOrAdmin(), EquipesAuBureau()]  # jamais le Technicien
 
     def get_queryset(self):
         qs = super().get_queryset()

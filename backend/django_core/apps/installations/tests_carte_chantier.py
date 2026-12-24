@@ -26,7 +26,8 @@ User = get_user_model()
 _seq = itertools.count(1)
 BASE = '/api/django/installations/chantiers/'
 CLES = ('equipe_nom', 'equipe_initiale', 'materiel_resume', 'livraison_prevue',
-        'etat_carte', 'action')
+        'etat_carte', 'action', 'materiel_manquant', 'reserves_ouvertes',
+        'series_onduleur', 'sans_nouvelle_jours')
 #: Clés du contrat déjà servies sous un AUTRE nom (jamais dupliquées).
 ALIAS = {'ville': 'site_ville', 'type_libelle': 'type_installation_display',
          'puissance_kwc': 'puissance_installee_kwc'}
@@ -99,6 +100,51 @@ class CarteChantierTests(TestCase):
         resume = self._liste()[inst.pk]['materiel_resume']
         self.assertEqual((resume['etat'], resume['libelle'], resume['manques']),
                          ('en_route', '0 / 1', 0))
+
+    def test_prestation_hors_du_compte_carte_et_materiel(self):
+        """Parité — la seule ligne « sans stock » est une prestation. ROUGE
+        sans la correction : la carte et l'écran Matériel disaient « à
+        commander », 1 sur 2, pour une ligne « Installation » qui ne se
+        commande pas. Trois façons de la reconnaître : rôle déclaré, catégorie
+        de type service, nature gelée dans la nomenclature. Un chantier qui
+        n'a que des prestations n'attend rien : complet, aucun article."""
+        from apps.stock.models import Categorie
+        cat = Categorie.objects.create(
+            company=self.company, nom='Main-d’œuvre', type_equipement='service')
+        par_role, par_categorie, par_nature = (Produit.objects.create(
+            company=self.company, nom=nom, sku=f'SRV-{next(_seq)}', prix_vente=3000,
+            quantite_stock=0, **champs) for nom, champs in (
+                ('Forfait A', {'role_devis': 'installation'}),
+                ('Forfait B', {'categorie': cat}), ('Forfait C', {})))
+        chantiers = []
+        for produit, nature in ((par_role, None), (par_categorie, None),
+                                (par_nature, 'service')):
+            inst = self._chantier(requis=1)
+            inst.bom = inst.bom + [{'produit_id': produit.id, 'designation': produit.nom,
+                                    'quantite': 1, 'nature': nature}]
+            inst.save(update_fields=['bom'])
+            chantiers.append(inst)
+        seule = self._chantier(bom=False)
+        seule.bom = [{'produit_id': par_role.id, 'designation': 'Forfait A', 'quantite': 1}]
+        seule.save(update_fields=['bom'])
+        cartes = self._liste()
+        r = self.api.get(f'{BASE}materiel/')
+        self.assertEqual(r.status_code, 200, r.data)
+        ecran = {c['installation_id']: c for c in r.data['chantiers']}
+        for inst in chantiers:
+            with self.subTest(prestation=inst.bom[1]['designation']):
+                resume = cartes[inst.pk]['materiel_resume']
+                self.assertEqual((resume['etat'], resume['libelle'], resume['manques']),
+                                 ('complet', '1 / 1', 0))
+                self.assertIs(cartes[inst.pk]['materiel_manquant'], False)
+                ligne = ecran[inst.pk]
+                self.assertEqual((ligne['etat'], ligne['articles_ok'], ligne['articles_total']),
+                                 ('complet', 1, 1))
+        resume, ligne = cartes[seule.pk]['materiel_resume'], ecran[seule.pk]
+        self.assertEqual((resume['etat'], resume['libelle'], resume['manques']),
+                         ('complet', 'aucun article', 0))
+        self.assertEqual((ligne['etat'], ligne['articles_total'], ligne['manque']),
+                         ('complet', 0, []))
 
     def test_nomenclature_vide_est_null_et_installe_est_pose(self):
         vide = self._chantier(bom=False)
@@ -508,12 +554,12 @@ class PhraseDEtatUtileTests(TestCase):
         self.assertEqual(ligne['detail'], phrase)
 
     def test_s1_mise_en_service_datee_meme_phrase_et_meme_geste_partout(self):
-        """S1 — installé, mise en service datée. Échoue sans la correction : la
-        carte et la fiche disaient « Mise en service prévue le X », la ligne
-        d'Aujourd'hui « Installé, réception pas encore faite », bouton « Fixer
-        la réception ». Les mêmes faits, trois lecteurs, une phrase, un geste ;
-        sans mise en service, la réception est dite partout."""
-        from apps.installations.carte_chantier import phrase_finie
+        """S1, N9 — installé, mise en service datée : la carte et la fiche la
+        disent, geste « ouvrir le planning », et rien n'est « à régler ».
+        Échoue sans la correction : Aujourd'hui gardait une ligne « Fixer la
+        réception » quand la carte disait « tout va bien ». Sans mise en
+        service, la réception est dite partout, même phrase, même geste."""
+        from apps.installations.carte_chantier import etat_de_la_fiche, phrase_finie
         from apps.installations.prochaine_action import preparation_chantier
         aujourd_hui = timezone.localdate()
         inst = self._chantier(statut=Installation.Statut.INSTALLE)
@@ -522,19 +568,29 @@ class PhraseDEtatUtileTests(TestCase):
         mes = Intervention.objects.create(
             company=self.company, installation=inst, date_prevue=aujourd_hui,
             type_intervention='mise_en_service')
-        for date, annulee, geste in (
-                (aujourd_hui, False, 'ouvrir_planning'),
-                (aujourd_hui + datetime.timedelta(days=3), False, 'ouvrir_planning'),
-                (aujourd_hui, True, 'fixer_reception')):
-            with self.subTest(date=date, annulee=annulee):
-                Intervention.objects.filter(pk=mes.pk).update(date_prevue=date, annulee=annulee)
-                carte, fiche, ligne = self._trois_lectures(inst.pk, 'reception')
-                self.assertEqual(fiche, carte)
-                self.assertEqual(ligne['detail'], phrase_finie(carte['libelle']))
-                self.assertEqual(carte['libelle'].startswith('Mise en service'), not annulee)
-                action = preparation_chantier(
-                    Installation.objects.get(pk=inst.pk), self.user)['prochaine_action']
-                self.assertEqual((action['geste'], ligne['geste']), (geste, geste))
+
+        def geste_de_la_fiche():
+            return preparation_chantier(
+                Installation.objects.get(pk=inst.pk), self.user)['prochaine_action']['geste']
+        for date in (aujourd_hui, aujourd_hui + datetime.timedelta(days=3)):
+            with self.subTest(date=date):
+                Intervention.objects.filter(pk=mes.pk).update(date_prevue=date)
+                carte = self._liste()[inst.pk]['etat_carte']
+                self.assertEqual(carte, etat_de_la_fiche(
+                    Installation.objects.get(pk=inst.pk), self.user))
+                self.assertEqual(carte['niveau'], 'tout_va_bien')
+                self.assertTrue(carte['libelle'].startswith('Mise en service'), carte)
+                self.assertEqual(geste_de_la_fiche(), 'ouvrir_planning')
+                self.assertNotIn(('reception', inst.pk), [
+                    (a['genre'], a['installation_id'])
+                    for a in self.api.get(f'{BASE}aujourdhui/').data['a_regler']])
+        Intervention.objects.filter(pk=mes.pk).update(annulee=True)
+        carte, fiche, ligne = self._trois_lectures(inst.pk, 'reception')
+        self.assertEqual(fiche, carte)
+        self.assertEqual(carte['niveau'], 'a_surveiller')
+        self.assertEqual(ligne['detail'], phrase_finie(carte['libelle']))
+        self.assertEqual((geste_de_la_fiche(), ligne['geste']),
+                         ('fixer_reception', 'fixer_reception'))
 
     def test_s3_date_de_pose_de_la_carte_est_celle_de_la_fiche(self):
         """S3 — pose de trois jours commencée avant-hier. Échoue sans la
@@ -727,8 +783,35 @@ class PhraseDEtatUtileTests(TestCase):
         self.assertEqual(cartes[inst.pk]['series_onduleur'], ['SN-OND-1'])
         self.assertEqual(cartes[vide.pk]['reserves_ouvertes'], 0)
         self.assertEqual(cartes[vide.pk]['series_onduleur'], [])
-        contrat = CONTRAT['cles_calculees_a_exposer']['cles']
-        self.assertEqual(set(contrat) - set(cartes[inst.pk]), set())
+
+    def test_s5_la_liste_sert_chaque_cle_calculee_par_la_carte(self):
+        """S5 — ``cartes_de_la_page`` calculait ``materiel_manquant``,
+        ``reserves_ouvertes``, ``series_onduleur`` et ``sans_nouvelle_jours``
+        sans que la route les serve : l'écran gardait son ancienne règle
+        (pastille 1, filtre 2). Échoue sans la correction : les quatre clés
+        étaient absentes de la ligne. Même chantier, deux lecteurs, mêmes
+        valeurs, clé par clé."""
+        from apps.installations.carte_chantier import cartes_de_la_page
+        from apps.installations.models import Reserve
+        manque, complet = self._chantier(requis=8), self._chantier()
+        Reserve.objects.create(
+            company=self.company, installation=complet, origine='reception',
+            description='Goulotte à reprendre')
+        self._equipement(complet, 'Onduleur réseau 6 kW', 'SN-OND-1')
+        Installation.objects.filter(pk=complet.pk).update(
+            date_creation=timezone.now() - datetime.timedelta(days=40))
+        lignes = self._liste()
+        cartes = cartes_de_la_page(
+            list(Installation.objects.filter(pk__in=[manque.pk, complet.pk])), self.user)
+        for pk, carte in cartes.items():
+            for cle, valeur in carte.items():
+                with self.subTest(pk=pk, cle=cle):
+                    self.assertIn(cle, lignes[pk])
+                    self.assertEqual(lignes[pk][cle], valeur)
+        self.assertIs(lignes[manque.pk]['materiel_manquant'], True)
+        self.assertIs(lignes[complet.pk]['materiel_manquant'], False)
+        self.assertEqual(lignes[complet.pk]['reserves_ouvertes'], 1)
+        self.assertEqual(lignes[complet.pk]['series_onduleur'], ['SN-OND-1'])
 
     def test_retard_et_client_sans_nouvelle_dits_ensemble(self):
         """ACHT1904 — un chantier en retard de trois jours dont le client est

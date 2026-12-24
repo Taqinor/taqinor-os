@@ -86,6 +86,38 @@ class CreationAtomiqueMixin:
             return super().create(request, *args, **kwargs)
 
 
+EFFET_SUPPRESSION = ("L'intervention et son compte-rendu seront supprimés "
+                     "définitivement ; ce passe-outre sera inscrit au journal.")
+RAISON_MOTIF_SUPPRESSION = (
+    "Suppression refusée : écrivez le motif de ce passe-outre. Il sera "
+    "inscrit à l'historique du chantier avec votre nom.")
+
+
+def garder_suppression(interv, message, request):
+    """Critique tour 4 — une intervention signée ou validée ne se supprime
+    pas (409, phrase de l'équipe inchangée) ; le Directeur passe outre avec
+    l'en-tête ET un motif (``motif_passe_outre``, corps), inscrits au journal
+    du chantier. Sans ``message`` : rien."""
+    from core import passe_outre
+    from core.conflit_etat import ConflitEtat
+
+    from ..regles_etape import CHAMP_MOTIF_SAUT, CLE_MOTIF_REQUIS, motif_du_saut
+    if not message:
+        return
+    if not passe_outre.accorde(request):
+        raise passe_outre.refus({'detail': message}, request, effet=EFFET_SUPPRESSION)
+    motif = motif_du_saut(request)
+    if not motif:
+        raise ConflitEtat(dict(passe_outre.marquer(
+            {'detail': RAISON_MOTIF_SUPPRESSION}, request, effet=EFFET_SUPPRESSION),
+            **{CLE_MOTIF_REQUIS: CHAMP_MOTIF_SAUT}))
+    passe_outre.tracer(
+        interv.installation or interv,
+        f"Suppression d'une intervention signée ou validée "
+        f"({interv.get_type_intervention_display()} n° {interv.pk})",
+        request=request, motif=motif)
+
+
 def installateur_par_defaut(intervention, installateur, request):
     """Critique tour 3 — affecte l'installateur du chantier puis le juge
     (``garde_absence.affecter_installateur``)."""
@@ -118,7 +150,7 @@ class NoteDeSonInterventionMixin:
         if getattr(self, 'action', None) == 'noter' and not peut_modifier_la_fiche(request.user):
             from ..gps_tracking_service import membre_de_l_intervention
             if not membre_de_l_intervention(obj, request.user):
-                self.permission_denied(request, message=MESSAGE_NOTE_HORS_EQUIPE)
+                self.permission_denied(request, message=refus_de_role(MESSAGE_NOTE_HORS_EQUIPE))
 
 
 class JourChantierMixin:

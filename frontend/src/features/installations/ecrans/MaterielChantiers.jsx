@@ -10,6 +10,7 @@ import { usePermissionAchats } from '../../stock/useVoitPrixAchat'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, toast } from '../../../ui'
 import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../sav/useDroitMetier'
+import useLitChantiers from '../useLitChantiers'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 import toutesLesPages from '../../../pages/parametres/toutesLesPages'
@@ -552,7 +553,7 @@ const sortie = (e) => [e.type_libelle, Number.isInteger(e.jour_rang) && Number.i
 function SectionCharger({ a_charger, clients, a_commander = [] }) {
   const [impression, setImpression] = useState(false)
   const [liste, setListe] = useState(null)
-  const litChantiers = useDroitMetier('installation_voir')
+  const litChantiers = useLitChantiers()
   // La feuille existe le temps de l'impression seulement : Ctrl+P sur l'écran reste l'écran.
   const imprimer = () => {
     flushSync(() => setImpression(true))
@@ -644,6 +645,9 @@ function Defile({ children, repere, libelle }) {
   )
 }
 
+// Tour 4 (T4-J1) — sans réponse du serveur : dit en clair, relu au retour du réseau.
+const HORS_LIGNE = 'Hors ligne : le matériel se charge avec le réseau. Il s’affichera dès qu’il revient.'
+
 export default function MaterielChantiers(props) {
   const Coque = props.Coque ?? Passe
   useDocumentTitle('Chantiers — Matériel')
@@ -653,8 +657,12 @@ export default function MaterielChantiers(props) {
   const [commande, setCommande] = useState(null)
   const charger = useCallback(() => installationsApi.getChantiersMateriel()
     .then((r) => setEtat({ data: r.data, erreur: null, a: new Date() }))
-    .catch((e) => setEtat((s) => ({ ...s, erreur: e?.response?.data?.detail || 'Le matériel des chantiers n’a pas pu être chargé.' }))), [])
+    .catch((e) => setEtat((s) => ({ ...s, erreur: e?.response?.data?.detail || (e?.response ? 'Le matériel des chantiers n’a pas pu être chargé.' : HORS_LIGNE) }))), [])
   useEffect(() => { charger() }, [charger])
+  useEffect(() => {
+    window.addEventListener('online', charger)
+    return () => window.removeEventListener('online', charger)
+  }, [charger])
 
   const d = etat.data
   // Les demandes d'achat à décider, lues seulement quand un chantier en porte une :

@@ -77,7 +77,7 @@ test('roleLoader délègue à estAutoriseEntree et reçoit permRepliPalier', () 
   assert.match(routerSrc, /const roleLoader = \(roles, perm, permRepliPalier, permModule\)/)
   assert.match(
     routerSrc,
-    /estAutoriseEntree\(\{ roles, perm, permRepliPalier, permModule \}, tier, permissions\)/,
+    /estAutoriseEntree\(\{ roles, perm, permRepliPalier, permModule \}, tier, permissions, roleNom\)/,
   )
   // Plus aucune copie locale de la règle dans le routeur.
   assert.doesNotMatch(routerSrc, /roles\.includes\(tier\) && \(!perm/)

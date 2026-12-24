@@ -142,19 +142,19 @@ export const ORPHAN_NAV_ITEMS = {
 // WIR171 — la règle elle-même vit désormais dans `router/moduleGating.js`
 // (source UNIQUE, partagée avec `roleLoader`) : une entrée déclarant
 // `permRepliPalier` suit la sémantique serveur `HasPermissionOrLegacy`.
-function isItemVisible(item, role, permissions) {
-  return estAutoriseEntree(item, role, permissions)
+function isItemVisible(item, role, permissions, roleNom) {
+  return estAutoriseEntree(item, role, permissions, roleNom)
 }
 
 /**
  * appNavItems — items de menu d'une app, dans l'ordre de son `module.config`,
  * filtrés par rôle/permission. PURE (testable sans React).
  */
-export function appNavItems(config, role, permissions = EMPTY_PERMISSIONS) {
+export function appNavItems(config, role, permissions = EMPTY_PERMISSIONS, roleNom = null) {
   if (!config) return []
   const declared = config.nav?.items ?? []
   const orphans = ORPHAN_NAV_ITEMS[config.key] ?? []
-  return [...declared, ...orphans].filter((it) => isItemVisible(it, role, permissions))
+  return [...declared, ...orphans].filter((it) => isItemVisible(it, role, permissions, roleNom))
 }
 
 /* ODY29 — `useActiveApp` a plusieurs consommateurs montés en même temps
@@ -230,6 +230,7 @@ export function useActiveApp() {
   const apps = useInstalledApps()
   const role = useSelector((s) => s.auth.role) || 'normal'
   const permissions = useSelector((s) => s.auth.permissions) || EMPTY_PERMISSIONS
+  const roleNom = useSelector((s) => s.auth.role_nom)
   // ODY29 — la mémoire de reprise est propre à l'utilisateur : deux comptes qui
   // se succèdent sur le même poste ne reprennent jamais la session de l'autre.
   const userId = useSelector((s) => s.auth.user?.id)
@@ -243,8 +244,8 @@ export function useActiveApp() {
     // serait la 2e source d'apps interdite) — coquille neutre.
     if (!trouvee) return null
     const config = moduleConfigs.find((c) => c.key === key)
-    return { ...trouvee, items: appNavItems(config, role, permissions) }
-  }, [pathname, apps, role, permissions])
+    return { ...trouvee, items: appNavItems(config, role, permissions, roleNom) }
+  }, [pathname, apps, role, permissions, roleNom])
 
   const appKey = app?.key
   const appLabel = app?.label

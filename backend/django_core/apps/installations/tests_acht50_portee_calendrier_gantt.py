@@ -89,6 +89,18 @@ class PorteeCalendrierGanttTests(TestCase):
         r = self._api(self.admin).get(f'{BASE}/chantiers/gantt/')
         self.assertIn(self.chantier.id, [row['id'] for row in r.data])
 
+    def test_gantt_dit_la_date_de_pose_de_l_intervention(self):
+        """S8 — les barres de pose suivent la règle commune : sans la
+        correction le Gantt servait les colonnes restées dans le passé."""
+        passe = datetime.date.today() - datetime.timedelta(days=6)
+        Installation.objects.filter(pk=self.chantier.pk).update(
+            date_pose_prevue=passe,
+            date_pose_fin_prevue=passe + datetime.timedelta(days=1))
+        r = self._api(self.admin).get(f'{BASE}/chantiers/gantt/')
+        jalons = next(row for row in r.data if row['id'] == self.chantier.id)['jalons']
+        iso = self.i1.date_prevue.isoformat()
+        self.assertEqual((jalons['pose_prevue'], jalons['pose_fin_prevue']), (iso, iso))
+
 
 CONTRAT_LISTE = (Path(__file__).resolve().parent / 'contract_samples'
                  / 'assistant_chantiers.json')
@@ -140,6 +152,18 @@ class ListeAssistantTests(TestCase):
         self.assertEqual(self._liste(self.admin, vue='poses_semaine',
                                      debut=autre_semaine.isoformat())['total'], 0)
 
+    def test_liste_et_fiche_disent_la_date_de_pose_de_l_intervention(self):
+        """S8 — ligne de liste et fiche servent la date de la règle commune :
+        sans la correction elles servaient la colonne ``date_pose_prevue``."""
+        Installation.objects.filter(pk=self.chantier.pk).update(
+            date_pose_prevue=self.i1.date_prevue + datetime.timedelta(days=8))
+        iso = self.i1.date_prevue.isoformat()
+        self.assertEqual(self._liste(self.admin)['lignes'][0]['date_pose_prevue'], iso)
+        r = self._api(self.admin).get(
+            f'{BASE}/chantiers/{self.chantier.id}/etat-assistant/')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['planning']['date_pose_prevue'], iso)
+
     def test_annule_exclu_q_et_lead(self):
         Installation.objects.create(company=self.company, reference='CH-ACHT50-ANNULE',
                                     annule=True, created_by=self.admin)
@@ -155,6 +179,24 @@ class ListeAssistantTests(TestCase):
         r = self._api(self.admin).get(f'{BASE}/chantiers/assistant/', {'limite': '26'})
         self.assertEqual(r.status_code, 400, r.content)
         self.assertEqual(r.data['field'], 'limite')
+
+
+class LecteursDateDePoseTests(TestCase):
+    """S8 — « Ma file » et le blocage d'une annulation d'acceptation lisent LA
+    date de pose (``date_de_pose.py``), pas la colonne brute. Même jeu de
+    données que :class:`PorteeCalendrierGanttTests`."""
+
+    setUp = PorteeCalendrierGanttTests.setUp
+
+    def test_ma_file_dit_l_echeance_de_l_intervention_de_pose(self):
+        """Sans la correction : échéance au passé, « en retard »."""
+        from apps.installations.selectors import affectations_pour
+        Installation.objects.filter(pk=self.chantier.pk).update(
+            date_pose_prevue=datetime.date.today() - datetime.timedelta(days=30))
+        item = next(i for i in affectations_pour(self.admin)
+                    if i['kind'] == 'chantier_assigne')
+        self.assertEqual((item['due'], item['urgency']),
+                         (self.i1.date_prevue, 'upcoming'))
 
 
 class BriefChantiersTests(TestCase):

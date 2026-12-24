@@ -2812,10 +2812,12 @@ def affectations_pour(user):
     """
     if user is None or not getattr(user, 'company_id', None):
         return []
+    from django.utils import timezone
+    from .date_de_pose import dates_de_pose
     from .models import DemandeAchat, Installation, Intervention
 
     company = user.company
-    today = None
+    today = timezone.localdate()
     items = []
 
     actifs = [
@@ -2827,11 +2829,9 @@ def affectations_pour(user):
                          statut__in=actifs)
                  .select_related('client')
                  .order_by('date_pose_prevue'))
+    dues = dates_de_pose(chantiers, today)  # la règle commune, une requête
     for inst in chantiers:
-        if today is None:
-            from django.utils import timezone
-            today = timezone.localdate()
-        due = inst.date_pose_prevue
+        due = dues[inst.pk]
         if due is None:
             urgency = 'today'
         elif due < today:
@@ -2860,9 +2860,6 @@ def affectations_pour(user):
                      .select_related('installation', 'installation__client')
                      .order_by('date_prevue'))
     for interv in interventions:
-        if today is None:
-            from django.utils import timezone
-            today = timezone.localdate()
         due = interv.date_prevue
         if due is None:
             urgency = 'today'
