@@ -242,12 +242,15 @@ def _detail(acte, langue='fr', avertissements=None, request=None):
         acte, langue,
         droits=(_droits(request, acte.chantier) if request is not None
                 else None))
-    # D-ACAL-165 : les avertissements du dépôt citent des montants.
+    # ACTR71 : ce que CE geste a raté, à part du résumé permanent — servi à
+    # QUICONQUE fait le geste, technicien sans le droit des prix compris
+    # (D-CHL5-18) : ces phrases (PDF non produit, non rangé, non partagé —
+    # ``services.deposer_pdfs``) ne portent aucun montant.
+    donnees['avertissements_geste'] = list(avertissements or [])
+    # D-ACAL-165 : rien n'est ajouté au résumé de qui ne voit pas les prix.
     if avertissements and (request is None or voit_montants(request.user)):
         donnees['avertissements'] = list(donnees['avertissements']) + list(
             avertissements)
-        # ACTR71 : ce que CE geste a raté, à part du résumé permanent.
-        donnees['avertissements_geste'] = list(avertissements)
     return Response(donnees)
 
 

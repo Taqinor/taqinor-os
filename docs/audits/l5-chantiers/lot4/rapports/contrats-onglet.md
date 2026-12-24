@@ -60,3 +60,15 @@ sans lire `avertissements_geste` ni filtrer le refus franchissable.
 ## Fichiers partagés touchés
 `SignatureActe.test.jsx` (ajout seul), `InstallationDetail.jsx` et `InstallationDetail.cht22.test.jsx` (APOD12),
 `docs/api-contracts.md` (régénéré). `ApercuWhatsAppDialog.jsx` : non modifié.
+
+## Correction après la critique du serveur (24/12/2026)
+Défaut relevé par le vérificateur, ACTR71 : `views_contrats.py::_detail` ne servait `avertissements_geste` qu'à qui
+voit les prix de vente — un technicien qui émet ou signe la livraison ou la réception (D-CHL5-18) recevait `[]` et un
+toast vert alors que le PDF n'était pas rangé. Vérifié avant de corriger : les seules phrases du geste viennent de
+`services.deposer_pdfs` / `_deposer_langue` (PDF non produit, non rangé, non partagé), aucune ne porte de montant.
+Corrigé : la clé est servie à tous ; l'ajout au RÉSUMÉ (`avertissements`) reste réservé à qui voit les prix
+(D-ACAL-165, inchangé). Test ajouté : `test_contrats_signature.py::AvertissementsDuGesteTests::
+test_technicien_sans_les_prix_recoit_le_rate_du_geste` (technicien responsable, réception émise, dépôt raté ⇒
+l'avertissement est servi, aucun montant dans la réponse). **NON LANCÉ** ici, comme les six autres tests serveur.
+Contrôles lancés : `flake8 --select=E9,F,W6 apps/documents` sans message, `lint-imports` « 22 kept, 0 broken »,
+`check_api_shapes.py` OK. Aucun changement d'écran : `annoncerGeste` lit déjà cette clé.
