@@ -28,6 +28,7 @@ import { memeTaille, phraseTailles, tailleDifferente } from '@roofpro/tailleConc
 import { messageResultatIndisponible } from '../../../delaiReseau'
 import { estAtelierPompage } from '../../contexteAtelier'
 import EtatEcranAtelier from '../../EtatEcranAtelier'
+import { StateBlock } from '../../../../../components/StateBlock'
 import OutilPosePompage from '../../../commun/OutilPosePompage'
 import { useModeExpert } from '../../modeExpert'
 import { PARAM_ONGLET } from '../../onglets'
@@ -333,6 +334,14 @@ function blocDuDevis(data) {
   const ecart = data?.ecart_devis
   if (!ecart || ecart.devis == null) return null
   return { devis: ecart.devis, reference: ecart.reference, statut: null, production_annuelle_kwh: ecart.production_devis_kwh }
+}
+
+/** Lot 69 — la relecture a échoué : le résultat lu reste, dit « pas à jour », avec « Réessayer ». */
+function ResultatPasAJour({ erreur, onReessayer }) {
+  return (
+    <StateBlock error={erreur ? 'Résultats pas à jour : la relecture a échoué.' : null}
+      onRetry={onReessayer} className="py-2" />
+  )
 }
 
 /** CYC-VERSIONS — en Guidé aucun onglet ne mène à l'historique : l'entrée le nomme et ouvre le panneau des versions, avec
@@ -689,14 +698,14 @@ export default function EtapeResultats({
   const [avanceOuvert, setAvanceOuvert] = useState(null) // null = suit le mode ; sinon le choix de l'utilisateur
   const [sourcesOuvertes, setSourcesOuvertes] = useState(false)
   const { data: lu, loading, error, refetch } = useResource(
-    () => relireResultatPartage(id), id, // lecture partagée : une requête pour tous les écrans, publiée seulement si elle vaut pour la pose courante
-    { select: (r) => r.data, errorMessage: messageResultatIndisponible },
+    (pour) => relireResultatPartage(pour).then((r) => ({ pour, data: r.data })), id, // lecture partagée : une requête pour tous les écrans, publiée seulement si elle vaut pour la pose courante
+    { errorMessage: messageResultatIndisponible },
   )
   // N12 — la dernière lecture PUBLIÉE prime (relecture de l'enregistrement, fin de la simulation relancée, lue par la coque ou un
   // autre écran) : « Simulation à jour » (en-tête) et le chiffre viennent de la MÊME lecture ; « en cours » publié se suit ici.
   const [publie, setPublie] = useState(null)
   useEffect(() => ecouterResultat(id, (d) => setPublie({ id, data: d })), [id])
-  const data = publie?.id === id ? publie.data : lu
+  const data = publie?.id === id ? publie.data : lu?.pour === id ? lu.data : null
   // T4-X8-013 — le résultat lu ici est celui que reprennent le résumé de la feuille « Avancé » et le Total du constructeur :
   // `relireResultatPartage` le publie, et jamais une lecture partie avant un enregistrement (critique K, A2).
   // ACAL1650 — en guidé le blocage vient de `simulation_automatique.manquants` (pas du bouton de calcul) : publié, le
@@ -713,7 +722,8 @@ export default function EtapeResultats({
   // R104-9 — la scène diffère du document enregistré (signal de la coque) : la pose à l'écran est suivie elle aussi.
   const sceneModifiee = usePoseModifiee(id)
   const poseEcran = usePoseVivante(data?.pose?.total_modules === 0 || sansKwcServi(data?.pose) || sceneModifiee, builderApi)
-  if (loading || error) {
+  // Lot 69 — un résultat DÉJÀ lu reste affiché pendant sa relecture et si elle échoue (marqué « pas à jour »).
+  if ((loading || error) && !data) {
     return (
       <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal236-erreur" forme="resultats"
         onRetry={refetch} />
@@ -727,6 +737,7 @@ export default function EtapeResultats({
       ? ` Pose : ${formatNumber(pose.total_modules, { decimals: 0 })} panneaux${typeof pose.kwc === 'number' ? ` · ${formatNumber(pose.kwc, { decimals: 2 })} kWc` : ''}.` : ''
     return (
       <div className="cal-res" data-zone="etape-resultats">
+        <ResultatPasAJour erreur={error} onReessayer={refetch} />
         <OutilPosePompage contexte={contexteAtelier}
           phrase={`Lead de pompage : l’atelier pose les panneaux, sans économies ni énergie du réseau.${taille}`} />
         {!expert && <EntreeVersions calepinageId={id} />}
@@ -812,6 +823,7 @@ export default function EtapeResultats({
 
   return (
     <div className="cal-res" data-zone="etape-resultats">
+      <ResultatPasAJour erreur={error} onReessayer={refetch} />
       {/* N23 — pendant l'enregistrement, ou la simulation déjà repartie, le geste n'est plus demandé. */}
       {autrePose && <PoseEcranDifferente enregistres={data.pose.total_modules} ecran={poseEcran?.panneaux ?? null} sansGeste={enregistrementEnCours || auto?.en_cours === true} />}
       {!complet && paves}
