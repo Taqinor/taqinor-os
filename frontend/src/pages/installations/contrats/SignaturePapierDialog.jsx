@@ -10,9 +10,10 @@ import documentsApi from '../../../api/documentsApi'
 import useActeContenu from './useActeContenu'
 import PiedDialogue from './PiedDialogue'
 import { useSoumission } from './useSoumission'
+import { dateLisible } from './outils'
 
-function aujourdhui() {
-  const d = new Date()
+// Jour LOCAL (celui que l'agent lit sur son calendrier), « AAAA-MM-JJ ».
+function jourLocal(d = new Date()) {
   const deux = (n) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`
 }
@@ -20,8 +21,15 @@ function aujourdhui() {
 export default function SignaturePapierDialog({ open, onOpenChange, acte, onDone }) {
   const { acte: detail } = useActeContenu(acte?.id, open)
   const [nomSaisi, setNomSaisi] = useState(null)
-  const [date, setDate] = useState(aujourdhui)
+  const [date, setDate] = useState(() => jourLocal())
   const { occupe, erreur, soumettre } = useSoumission()
+
+  // ACTR45 — la date vit entre le jour d'émission de l'acte et aujourd'hui :
+  // une faute d'année avancerait le départ des garanties imprimé.
+  const min = acte?.emis_le ? jourLocal(new Date(acte.emis_le)) : undefined
+  const max = jourLocal()
+  const avantEmission = !!min && !!date && date < min
+  const horsBornes = avantEmission || (!!date && date > max)
 
   const nom = nomSaisi ?? detail?.contenu?.client?.nom_complet ?? ''
 
@@ -53,13 +61,18 @@ export default function SignaturePapierDialog({ open, onOpenChange, acte, onDone
         </div>
         <div className="contrats-champ">
           <Label htmlFor="contrats-pap-date">Date de signature</Label>
-          <Input id="contrats-pap-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <Input id="contrats-pap-date" type="date" min={min} max={max} value={date} onChange={(e) => setDate(e.target.value)} />
+          {avantEmission && (
+            <p className="contrats-acte__erreur" role="alert">
+              La date ne peut pas précéder l’émission ({dateLisible(min)}).
+            </p>
+          )}
         </div>
 
         <PiedDialogue erreur={erreur} annuler={() => onOpenChange(false)}>
           <Button
             className="contrats-acte__bouton"
-            disabled={occupe || !nom.trim() || !date}
+            disabled={occupe || !nom.trim() || !date || horsBornes}
             onClick={enregistrer}
           >
             Marquer signé

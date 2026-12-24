@@ -98,6 +98,47 @@ describe('Signature d’un acte', () => {
     )
     expect(corps.signe_le).toBe('2026-11-24')
   })
+
+  // ACTR45 — la date de « Signé sur papier » vit entre l'émission et aujourd'hui.
+  describe('sur papier : date bornée par l’émission', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it('min = jour d’émission, max = aujourd’hui ; hors bornes, « Marquer signé » reste désactivé', async () => {
+      documentsApiMock.marquerActeSigne.mockResolvedValue({ data: {} })
+      const emis = { ...ACTE, emis_le: '2026-12-05T09:00:00Z' }
+      render(<SignaturePapierDialog open acte={emis} onOpenChange={vi.fn()} onDone={vi.fn()} />)
+      await waitFor(() => expect(screen.getByLabelText('Nom du signataire')).toHaveValue('M. Youssef EL EXEMPLE'))
+      const date = screen.getByLabelText('Date de signature')
+      const bouton = screen.getByRole('button', { name: 'Marquer signé' })
+      expect(date).toHaveAttribute('min', '2026-12-05')
+      expect(date).toHaveAttribute('max', '2026-12-20')
+      expect(date).toHaveValue('2026-12-20')
+      expect(bouton).toBeEnabled()
+      // Faute d'année : un an avant l'émission.
+      fireEvent.change(date, { target: { value: '2025-12-05' } })
+      expect(bouton).toBeDisabled()
+      expect(screen.getByRole('alert')).toHaveTextContent('La date ne peut pas précéder l’émission (5 décembre 2026).')
+      // Demain : refusé aussi, sans la phrase de l'émission.
+      fireEvent.change(date, { target: { value: '2026-12-21' } })
+      expect(bouton).toBeDisabled()
+      expect(screen.queryByRole('alert')).toBeNull()
+      // Le jour même de l'émission : permis.
+      fireEvent.change(date, { target: { value: '2026-12-05' } })
+      expect(bouton).toBeEnabled()
+      expect(documentsApiMock.marquerActeSigne).not.toHaveBeenCalled()
+    })
+
+    it('acte sans date d’émission servie : aucun min, le max reste aujourd’hui', async () => {
+      render(<SignaturePapierDialog open acte={ACTE} onOpenChange={vi.fn()} onDone={vi.fn()} />)
+      const date = await screen.findByLabelText('Date de signature')
+      expect(date).not.toHaveAttribute('min')
+      expect(date).toHaveAttribute('max', '2026-12-20')
+    })
+  })
 })
 
 const JETON = 'eyJhIjozMSwibCI6ImZyIn0.1tExEm.pLe-JeTon_dExemple'
