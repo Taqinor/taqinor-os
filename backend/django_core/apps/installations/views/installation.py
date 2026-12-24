@@ -507,8 +507,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         PATCH écrits en base — le comportement d'avant, où les gates
         tournaient avant la sauvegarde."""
         from django.db import transaction
-        from rest_framework.exceptions import PermissionDenied
-        from ..services import est_directeur, verifier_reouverture_cloture
+        from ..serializers_gel_cloture import garder_reouverture
 
         old = Installation.objects.get(pk=serializer.instance.pk)
         # Le statut ne passe PAS par le serializer : il est retiré du payload
@@ -568,11 +567,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             # AUD326 — la distinction 403 (autorité) / 400 (motif manquant)
             # est une décision HTTP : elle reste dans l'adaptateur, la RÈGLE
             # elle-même vit dans le service.
-            raison_reouverture = verifier_reouverture_cloture(
-                old, nouveau_statut, self.request.user, motif_reouverture)
-            if (raison_reouverture and motif_reouverture
-                    and not est_directeur(self.request.user)):
-                raise PermissionDenied(raison_reouverture)
+            # APOD16 — le Directeur passe par le passe-outre commun.
+            garder_reouverture(
+                old, nouveau_statut, self.request, motif_reouverture)
             # ACHT1500 — un pas par le service, ou le saut du Directeur ;
             # tout refus d'ÉTAT sort en 409 rangé sous `statut` (CI #997).
             # `etat_avant` : instantané d'AVANT la sauvegarde des autres
@@ -761,8 +758,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             permission_classes=[IsResponsableOrAdmin])
     def annuler(self, request, pk=None):
         """Annule le chantier (DRAPEAU avec motif — pas une étape)."""
-        from rest_framework.exceptions import PermissionDenied, ValidationError
-        from ..services import est_directeur, verifier_annulation_cloture
+        from ..serializers_gel_cloture import garder_annulation
 
         inst = self.get_object()
         motif = oa.corps_valide(
@@ -773,11 +769,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # sans motif ni autorité. La RÈGLE vit dans le service ; seule la
         # répartition HTTP 403 (autorité) / 400 (motif manquant) est décidée
         # ici — même adaptateur que la réouverture dans `perform_update`.
-        raison_cloture = verifier_annulation_cloture(inst, request.user, motif)
-        if raison_cloture:
-            if motif and not est_directeur(request.user):
-                raise PermissionDenied(raison_cloture)
-            raise ValidationError({'motif': [raison_cloture]})
+        # APOD16 — le Directeur passe par le passe-outre commun.
+        garder_annulation(inst, request, motif)
         if not inst.annule:
             inst.annule = True
             inst.motif_annulation = motif or None

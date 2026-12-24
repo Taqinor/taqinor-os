@@ -23,8 +23,6 @@ from datetime import date, timedelta
 from django.db.models import F, Q
 from django.utils import timezone
 
-from core.scoping import visible_user_ids
-
 from .models import (
     DemandeAchat, Installation, Intervention, Livraison, PreparationMaterielLigne,
 )
@@ -36,7 +34,7 @@ from .carte_chantier import (
 from .date_de_pose import dans_les_7_jours, date_retenue, equipe_de_pose, poses_par_chantier, poses_retenues
 from .selectors import (
     approvisionnement_chantier, scoper_chantiers, scoper_chantiers_etat,
-    scoper_interventions, serials_attendus_intervention,
+    serials_attendus_intervention,
 )
 from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose
 
@@ -177,29 +175,30 @@ def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None, compte=Non
 
 def _portee_a_charger(company, user, jour, base):
     """ACHT1513 — la portée de « À charger » est celle des INTERVENTIONS du
-    compte (``scoper_interventions``), pas seulement celle des chantiers dont il
-    est responsable : ``(chantiers, ajoutes, miennes)``. ``ajoutes`` = les
-    chantiers hors ``base`` qui entrent parce qu'ils portent ce jour-là une
-    intervention visible (``miennes``, ses clés). Ils sont lus depuis la table :
+    compte, pas seulement celle des chantiers dont il est responsable :
+    ``(chantiers, ajoutes, miennes)``. « Ses » interventions = la règle du
+    Planning (``planning_semaine._miennes`` : les siennes, celles de son équipe,
+    membre ou chef, et de l'équipe ponctuelle). ``ajoutes`` = les chantiers hors
+    ``base`` qui entrent parce qu'ils portent ce jour-là une de ces
+    interventions (``miennes``, leurs clés). Ils sont lus depuis la table :
     ``base`` vient du ``get_queryset``, déjà borné aux chantiers du compte.
     Nombre de requêtes constant."""
-    # Portée « tout » : rien à ajouter. MAT-6 — le commercial lit SES ventes
-    # (``scoper_chantiers_etat``), jamais élargies par une intervention.
-    if visible_user_ids(user) is None or lit_seulement_l_etat(user):
+    from .planning_semaine import _miennes
+    # ``None`` = portée « tout » : rien à ajouter. MAT-6 — le commercial lit SES
+    # ventes (``scoper_chantiers_etat``) : ``_miennes`` ne l'élargit jamais.
+    portee = _miennes(company, user, jour, jour)
+    miennes = portee[0] if portee else set()
+    if not miennes:
         return base, set(), set()
-    visibles = dict(scoper_interventions(
-        Intervention.objects.filter(
-            company=company, annulee=False, date_prevue=jour,
-            installation__company=company, installation__annule=False),
-        user).values_list('pk', 'installation_id'))
-    ids = set(visibles.values())
-    ajoutes = ids - set(base.filter(pk__in=ids).values_list('pk', flat=True)) if ids else set()
+    ids = set(Intervention.objects.filter(company=company, pk__in=miennes)
+              .values_list('installation_id', flat=True))
+    ajoutes = ids - set(base.filter(pk__in=ids).values_list('pk', flat=True))
     if not ajoutes:
         return base, set(), set()
     chantiers = (Installation.objects.filter(company=company, annule=False)
                  .filter(Q(pk__in=base.values('pk')) | Q(pk__in=ajoutes))
                  .select_related('client', 'company', 'devis', 'technicien_responsable'))
-    return chantiers, ajoutes, set(visibles)
+    return chantiers, ajoutes, miennes
 
 
 def _a_charger(company, user, jour, base):

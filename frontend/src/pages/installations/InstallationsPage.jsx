@@ -34,7 +34,7 @@ import FicheChantier from '../../features/installations/fiche/FicheChantier'
 import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import { SelecteurVue } from '../../ui/SelecteurVue'
 import CelluleCalendrier from '../../ui/CelluleCalendrier'
-import { DansEnteteModule, ChampRechercheModule } from '../../features/installations/coque/EnteteModule'
+import { AJourModule, DansEnteteModule, ChampRechercheModule } from '../../features/installations/coque/EnteteModule'
 import { useCadrePlein, useCoqueChantiers } from '../../features/installations/coque/contexteCoque'
 import VueEtatChantiers from './views/VueEtatChantiers'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
@@ -672,9 +672,7 @@ export default function InstallationsPage() {
               `q` ne lit pas le numéro de série, la phrase ne le promet donc pas. */}
           <ChampRechercheModule libelle="Rechercher un chantier" placeholder="Client, ville ou référence"
             valeur={filters.q} onChange={(q) => setFilters((f) => ({ ...f, q }))} />
-          {chargeA && <span className="cte-ajour">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg>
-            Tout est à jour · {heureFr(chargeA)}</span>}
+          <AJourModule heure={chargeA && heureFr(chargeA)} />
         </DansEnteteModule>
       )}
 

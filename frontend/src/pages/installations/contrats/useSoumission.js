@@ -2,8 +2,10 @@
 // le refus du serveur (son `detail`, affiché en place).
 import { useState } from 'react'
 import { detailErreur } from './outils'
+import { estRefusFranchissable } from '../../../lib/passeOutre'
 
-/** `soumettre(appel)` : lance l'appel, rend true si réussi, sinon pose le detail du serveur. */
+/** `soumettre(appel)` : lance l'appel ; réussi, rend sa donnée (`res.data`, ou true
+ *  s'il n'en rend pas) — toujours vraie ; refusé, pose le detail du serveur et rend false. */
 export function useSoumission() {
   const [occupe, setOccupe] = useState(false)
   const [erreur, setErreur] = useState('')
@@ -11,9 +13,11 @@ export function useSoumission() {
     setOccupe(true)
     setErreur('')
     try {
-      await appel()
-      return true
+      const res = await appel()
+      return res?.data || true
     } catch (err) {
+      // APOD12 — « Annuler » au dialogue du passe-outre : un choix, pas un refus à afficher.
+      if (estRefusFranchissable(err)) return false
       setErreur(await detailErreur(err))
       return false
     } finally {

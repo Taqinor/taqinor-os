@@ -58,7 +58,9 @@
     "phone": "+212600000001",
     "message": "Bonjour M. Youssef EL EXEMPLE,\n\nVoici votre document « Contrat d'installation » (réf. CTR-2026-11-0007), à lire et à signer en ligne :\nhttps://erp.exemple.ma/acte/eyJhIjozMSwibCI6ImZyIn0.1tExEm.pLe-JeTon_dExemple\n\nCe lien reste valable 30 jours.\n\nTAQINOR",
     "url": "https://erp.exemple.ma/acte/eyJhIjozMSwibCI6ImZyIn0.1tExEm.pLe-JeTon_dExemple",
-    "signable": true
+    "signable": true,
+    "duree_jours": 30,
+    "client_oppose": false
   },
   "exemple": {
     "id": 31,
@@ -76,6 +78,7 @@
     "signataire_nom": "",
     "mode_signature": "",
     "avertissements": [],
+    "avertissements_geste": [],
     "peut_modifier": true,
     "peut_emettre": true,
     "peut_signer": false,
@@ -455,6 +458,7 @@
     "avertissements": [
       "La tranche « Livraison du matériel » n'est pas encore réglée : 59 100,00 DH restent à encaisser."
     ],
+    "avertissements_geste": [],
     "peut_modifier": true,
     "peut_emettre": true,
     "peut_signer": false,
@@ -706,6 +710,7 @@
     "avertissements": [
       "L'ERP n'a enregistré que 29 550,00 DH de paiements : cette version suppose 88 650,00 DH réglés."
     ],
+    "avertissements_geste": [],
     "peut_modifier": true,
     "peut_emettre": true,
     "peut_signer": false,
@@ -955,6 +960,7 @@
     "signataire_nom": "",
     "mode_signature": "",
     "avertissements": [],
+    "avertissements_geste": [],
     "peut_modifier": true,
     "peut_emettre": true,
     "peut_signer": false,
@@ -1209,6 +1215,7 @@
     "avertissements": [
       "Le prix n'est pas réglé en totalité : 68 950,00 DH restent dus. Le quitus ne peut pas être émis."
     ],
+    "avertissements_geste": [],
     "peut_modifier": true,
     "peut_emettre": false,
     "peut_signer": false,
@@ -1616,6 +1623,9 @@
     "avertissements signale une section de texte personnalisée en français dont la traduction arabe est restée au texte par défaut.",
     "À l'émission, l'acte français ET sa traduction arabe sont figés et déposés ; la signature est portée sur les deux PDF.",
     "peut_envoyer (résumé et détail) = l'acte est émis ou signé, son chantier n'est pas annulé, et l'utilisateur a les droits d'écriture des actes. whatsapp/ n'envoie rien : l'écran montre exemple_whatsapp.message, puis ouvre wa_url. Le lien (url) ouvre la page publique /acte/<jeton> : elle montre la version en vigueur de l'acte tant qu'il reste émis ou signé ; rouvert, elle ne montre plus rien. Une ligne est écrite à l'historique du chantier.",
-    "exemple_whatsapp.signable = le client peut signer depuis ce lien : l'acte est émis et son type est contrat_installation, pv_livraison ou pv_reception (jamais le quitus). Le message le dit alors (« à lire et à signer en ligne ») ; sinon il remet le document (« pensez à enregistrer le document »). Signé à distance, l'acte porte mode_signature = distance, signe_le et signataire_nom (le nom tapé par le client) : l'écran affiche « Signé à distance le … par … ». mode_signature ∈ \"\" | sur_place | papier | distance."
+    "exemple_whatsapp.signable = le client peut signer depuis ce lien : l'acte est émis et son type est contrat_installation, pv_livraison ou pv_reception (jamais le quitus). Le message le dit alors (« à lire et à signer en ligne ») ; sinon il remet le document (« pensez à enregistrer le document »). Signé à distance, l'acte porte mode_signature = distance, signe_le et signataire_nom (le nom tapé par le client) : l'écran affiche « Signé à distance le … par … ». mode_signature ∈ \"\" | sur_place | papier | distance.",
+    "exemple_whatsapp.duree_jours = la durée de vie du lien public, en jours (liens.DUREE_JOURS) : l'écran la dit avant « Ouvrir WhatsApp », jamais un nombre écrit en dur.",
+    "exemple_whatsapp.client_oppose = le client du chantier a demandé à ne plus être contacté (drapeau du lead, ou opposition sur son e-mail, son téléphone ou le numéro retenu). Le serveur ne refuse rien (D-ACTR-12) : l'écran avertit l'agent avant « Ouvrir WhatsApp ».",
+    "avertissements_geste (détail) = les SEULS avertissements du geste qui vient d'être fait (émettre, régénérer, rouvrir, signer, marquer signé, enregistrer) : par exemple un PDF qui n'a pas pu être rangé. [] à la lecture (GET) et quand le geste n'a rien raté. avertissements garde le résumé permanent de l'acte, suivi de ceux du geste."
   ]
 }

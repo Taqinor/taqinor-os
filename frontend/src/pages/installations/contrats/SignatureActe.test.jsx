@@ -7,6 +7,7 @@ import { render, screen, cleanup, waitFor, fireEvent, act } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { exempleContrat, documentContrat } from '../../../test/fixtures/contractSamples'
+import { toast } from '../../../ui'
 
 const { documentsApiMock, apiMock, telechargement } = vi.hoisted(() => ({
   documentsApiMock: { acte: vi.fn(), signerActe: vi.fn(), marquerActeSigne: vi.fn() },
@@ -97,6 +98,156 @@ describe('Signature d’un acte', () => {
       Object.keys(documentContrat('documents', 'acte_contractuel').corps_marquer_signe).sort(),
     )
     expect(corps.signe_le).toBe('2026-11-24')
+  })
+
+  // ACTR70 — client société : la personne qui signe pour elle, jamais la raison sociale.
+  const acteSociete = (representant) => {
+    const detail = structuredClone(exempleContrat('documents', 'acte_contractuel'))
+    detail.contenu.client = {
+      ...detail.contenu.client, type: 'entreprise', nom_complet: 'SARL SOLEIL DU SUD', representant,
+    }
+    return { data: detail }
+  }
+
+  it('sur place : un client société pré-remplit son représentant, jamais la raison sociale', async () => {
+    documentsApiMock.acte.mockResolvedValue(acteSociete('Karim Alaoui, Gérant'))
+    documentsApiMock.signerActe.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    render(<SignatureActeDialog open acte={ACTE} onOpenChange={vi.fn()} onSigned={vi.fn()} />)
+    const nom = await screen.findByLabelText('Nom du signataire')
+    await waitFor(() => expect(nom).toHaveValue('Karim Alaoui, Gérant'))
+    await user.click(screen.getByRole('button', { name: 'Simuler un tracé' }))
+    await user.click(screen.getByRole('button', { name: /Enregistrer la signature/ }))
+    expect(documentsApiMock.signerActe.mock.calls[0][1].signataire_nom).toBe('Karim Alaoui, Gérant')
+  })
+
+  it('sur place : société sans représentant connu — champ vide, bouton désactivé jusqu’à la frappe', async () => {
+    documentsApiMock.acte.mockResolvedValue(acteSociete(''))
+    const user = userEvent.setup()
+    render(<SignatureActeDialog open acte={ACTE} onOpenChange={vi.fn()} onSigned={vi.fn()} />)
+    const nom = await screen.findByLabelText('Nom du signataire')
+    await waitFor(() => expect(screen.getByLabelText('Lieu de signature')).toHaveValue('Bouskoura'))
+    expect(nom).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'Simuler un tracé' }))
+    const bouton = screen.getByRole('button', { name: /Enregistrer la signature/ })
+    expect(bouton).toBeDisabled()
+    await user.type(nom, 'Karim Alaoui')
+    expect(bouton).toBeEnabled()
+  })
+
+  it('sur papier : un client société pré-remplit son représentant ; vide s’il manque', async () => {
+    documentsApiMock.acte.mockResolvedValue(acteSociete('Karim Alaoui, Gérant'))
+    documentsApiMock.marquerActeSigne.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    const { unmount } = render(<SignaturePapierDialog open acte={ACTE} onOpenChange={vi.fn()} onDone={vi.fn()} />)
+    await waitFor(() => expect(screen.getByLabelText('Nom du signataire')).toHaveValue('Karim Alaoui, Gérant'))
+    await user.click(screen.getByRole('button', { name: 'Marquer signé' }))
+    expect(documentsApiMock.marquerActeSigne.mock.calls[0][1].signataire_nom).toBe('Karim Alaoui, Gérant')
+    unmount()
+    documentsApiMock.acte.mockResolvedValue(acteSociete(''))
+    render(<SignaturePapierDialog open acte={{ ...ACTE, id: 32 }} onOpenChange={vi.fn()} onDone={vi.fn()} />)
+    await waitFor(() => expect(documentsApiMock.acte).toHaveBeenCalledWith(32))
+    await act(async () => {})
+    expect(screen.getByLabelText('Nom du signataire')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Marquer signé' })).toBeDisabled()
+  })
+
+  // ACTR75 — le Directeur rouvre un acte signé (règle du 03/12/2026) : les dialogues le disent.
+  it('les dialogues disent que le Directeur peut rouvrir', async () => {
+    const { unmount } = render(<SignatureActeDialog open acte={ACTE} onOpenChange={vi.fn()} onSigned={vi.fn()} />)
+    expect(await screen.findByText(/ne se rouvre plus,\s+sauf par le Directeur/)).toBeInTheDocument()
+    unmount()
+    render(<SignaturePapierDialog open acte={ACTE} onOpenChange={vi.fn()} onDone={vi.fn()} />)
+    expect(await screen.findByText(/ne se rouvre plus,\s+sauf par le Directeur/)).toBeInTheDocument()
+  })
+
+  // ACTR71 — signer, marquer signé : ce que le geste a raté reste affiché, sans toast de succès.
+  describe('avertissements du geste de signature', () => {
+    const RATE = 'Le PDF n’a pas pu être rangé dans les documents du chantier : l’acte reste signé.'
+    const signe = (rates) => ({
+      data: { ...structuredClone(exempleContrat('documents', 'acte_contractuel')), avertissements_geste: rates },
+    })
+    let succes
+    let avertir
+    beforeEach(() => {
+      succes = vi.spyOn(toast, 'success').mockImplementation(() => {})
+      avertir = vi.spyOn(toast, 'warning').mockImplementation(() => {})
+    })
+    afterEach(() => { succes.mockRestore(); avertir.mockRestore() })
+
+    it('sur place : le raté du geste remplace « Signature enregistrée »', async () => {
+      documentsApiMock.signerActe.mockResolvedValue(signe([RATE]))
+      const onSigned = vi.fn()
+      const user = userEvent.setup()
+      render(<SignatureActeDialog open acte={ACTE} onOpenChange={vi.fn()} onSigned={onSigned} />)
+      await waitFor(() => expect(screen.getByLabelText('Nom du signataire')).toHaveValue('M. Youssef EL EXEMPLE'))
+      await user.click(screen.getByRole('button', { name: 'Simuler un tracé' }))
+      await user.click(screen.getByRole('button', { name: /Enregistrer la signature/ }))
+      await waitFor(() => expect(onSigned).toHaveBeenCalled())
+      expect(avertir).toHaveBeenCalledWith(RATE, expect.objectContaining({ duration: Infinity }))
+      expect(succes).not.toHaveBeenCalled()
+    })
+
+    it('sur papier : raté ⇒ avertissement durable ; rien de raté ⇒ « Acte marqué signé sur papier. »', async () => {
+      documentsApiMock.marquerActeSigne.mockResolvedValueOnce(signe([RATE])).mockResolvedValueOnce(signe([]))
+      const user = userEvent.setup()
+      for (const attendu of ['avertissement', 'succes']) {
+        const onDone = vi.fn()
+        const { unmount } = render(<SignaturePapierDialog open acte={ACTE} onOpenChange={vi.fn()} onDone={onDone} />)
+        await waitFor(() => expect(screen.getByLabelText('Nom du signataire')).toHaveValue('M. Youssef EL EXEMPLE'))
+        await user.click(screen.getByRole('button', { name: 'Marquer signé' }))
+        await waitFor(() => expect(onDone).toHaveBeenCalled())
+        if (attendu === 'avertissement') {
+          expect(avertir).toHaveBeenCalledWith(RATE, expect.objectContaining({ duration: Infinity }))
+          expect(succes).not.toHaveBeenCalled()
+        } else {
+          expect(succes).toHaveBeenCalledWith('Acte marqué signé sur papier.', undefined)
+          expect(avertir).toHaveBeenCalledTimes(1)
+        }
+        unmount()
+      }
+    })
+  })
+
+  // ACTR45 — la date de « Signé sur papier » vit entre l'émission et aujourd'hui.
+  describe('sur papier : date bornée par l’émission', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it('min = jour d’émission, max = aujourd’hui ; hors bornes, « Marquer signé » reste désactivé', async () => {
+      documentsApiMock.marquerActeSigne.mockResolvedValue({ data: {} })
+      const emis = { ...ACTE, emis_le: '2026-12-05T09:00:00Z' }
+      render(<SignaturePapierDialog open acte={emis} onOpenChange={vi.fn()} onDone={vi.fn()} />)
+      await waitFor(() => expect(screen.getByLabelText('Nom du signataire')).toHaveValue('M. Youssef EL EXEMPLE'))
+      const date = screen.getByLabelText('Date de signature')
+      const bouton = screen.getByRole('button', { name: 'Marquer signé' })
+      expect(date).toHaveAttribute('min', '2026-12-05')
+      expect(date).toHaveAttribute('max', '2026-12-20')
+      expect(date).toHaveValue('2026-12-20')
+      expect(bouton).toBeEnabled()
+      // Faute d'année : un an avant l'émission.
+      fireEvent.change(date, { target: { value: '2025-12-05' } })
+      expect(bouton).toBeDisabled()
+      expect(screen.getByRole('alert')).toHaveTextContent('La date ne peut pas précéder l’émission (5 décembre 2026).')
+      // Demain : refusé aussi, sans la phrase de l'émission.
+      fireEvent.change(date, { target: { value: '2026-12-21' } })
+      expect(bouton).toBeDisabled()
+      expect(screen.queryByRole('alert')).toBeNull()
+      // Le jour même de l'émission : permis.
+      fireEvent.change(date, { target: { value: '2026-12-05' } })
+      expect(bouton).toBeEnabled()
+      expect(documentsApiMock.marquerActeSigne).not.toHaveBeenCalled()
+    })
+
+    it('acte sans date d’émission servie : aucun min, le max reste aujourd’hui', async () => {
+      render(<SignaturePapierDialog open acte={ACTE} onOpenChange={vi.fn()} onDone={vi.fn()} />)
+      const date = await screen.findByLabelText('Date de signature')
+      expect(date).not.toHaveAttribute('min')
+      expect(date).toHaveAttribute('max', '2026-12-20')
+    })
   })
 })
 
@@ -231,6 +382,45 @@ describe('Signature à distance : la page publique d’un acte', () => {
     expect(apiMock.etatActePublic).toHaveBeenCalledTimes(2)
   })
 
+  it('429 au chargement : trop de tentatives dans les deux langues', async () => {
+    apiMock.etatActePublic.mockRejectedValueOnce({ response: { status: 429, data: {} } })
+    const user = userEvent.setup()
+    monter()
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent(TEXTES.fr.tropDeTentatives)
+    expect(alerte).toHaveTextContent(TEXTES.ar.tropDeTentatives)
+    expect(screen.getByText(TEXTES.ar.tropDeTentatives)).toHaveAttribute('lang', 'ar')
+    expect(screen.getByText(TEXTES.ar.tropDeTentatives)).toHaveAttribute('dir', 'rtl')
+    // Ce n'est pas une panne de réseau : la page ne le dit pas.
+    expect(alerte).not.toHaveTextContent(TEXTES.fr.panne)
+    expect(alerte).not.toHaveTextContent(TEXTES.ar.panne)
+    expect(apiMock.pdfActePublic).not.toHaveBeenCalled()
+    // « Recharger » se lit aussi en arabe, et relit le lien.
+    await user.click(screen.getByRole('button', { name: TEXTES.ar.recharger }))
+    expect(await screen.findByRole('heading', { level: 1, name: etat().titre })).toBeInTheDocument()
+    expect(apiMock.etatActePublic).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['500', { response: { status: 500, data: {} } }],
+    ['503', { response: { status: 503, data: {} } }],
+    ['réseau coupé', new Error('Network Error')],
+  ])('panne au chargement (%s) : le message de panne en français et en arabe', async (_cas, refus) => {
+    apiMock.etatActePublic.mockRejectedValue(refus)
+    monter()
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent(TEXTES.fr.panne)
+    expect(alerte).toHaveTextContent(TEXTES.ar.panne)
+    expect(screen.getByText(TEXTES.ar.panne)).toHaveAttribute('lang', 'ar')
+    expect(alerte).not.toHaveTextContent(TEXTES.fr.tropDeTentatives)
+    expect(alerte).not.toHaveTextContent(LIEN_MORT.fr)
+    expect(screen.getByRole('button', { name: TEXTES.fr.recharger })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: TEXTES.ar.recharger })).toBeInTheDocument()
+    // Rien de l'acte n'est à l'écran : ni titre, ni document, ni formulaire.
+    expect(screen.queryByRole('heading')).toBeNull()
+    expect(apiMock.pdfActePublic).not.toHaveBeenCalled()
+  })
+
   it('PDF non chargé : pas de formulaire — on ne signe que ce qu’on a pu lire', async () => {
     apiMock.pdfActePublic.mockRejectedValue(new Error('Network Error'))
     monter()
@@ -240,12 +430,49 @@ describe('Signature à distance : la page publique d’un acte', () => {
     expect(screen.queryByRole('button', { name: /Télécharger le PDF/ })).toBeNull()
   })
 
-  it('aperçu impossible sur l’appareil : le téléchargement et la signature restent', async () => {
+  it('aperçu impossible sur l’appareil : le téléchargement reste, la signature attend la lecture', async () => {
     const user = userEvent.setup()
     monter()
     await user.click(await screen.findByRole('button', { name: 'Document affiché' }))
     expect(screen.getByRole('alert')).toHaveTextContent(TEXTES.fr.apercuIndisponible)
     expect(screen.getByRole('button', { name: /Télécharger le PDF/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Signer le document/ })).toBeNull()
+  })
+
+  it('aperçu en échec : la signature vient après le téléchargement', async () => {
+    const user = userEvent.setup()
+    monter()
+    // Aperçu réussi : le formulaire est là d'emblée.
+    expect(await screen.findByRole('heading', { level: 2, name: TEXTES.fr.titreSigner })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Document affiché' }))
+    // L'aperçu échoue : rien à signer tant que le document n'a pas pu être lu.
+    expect(screen.getByRole('alert')).toHaveTextContent(TEXTES.fr.apercuIndisponible)
+    expect(screen.queryByRole('heading', { level: 2, name: TEXTES.fr.titreSigner })).toBeNull()
+    expect(screen.queryByLabelText(TEXTES.fr.nom)).toBeNull()
+    expect(telechargement).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: /Télécharger le PDF/ }))
+    expect(telechargement).toHaveBeenCalledWith(PDF, 'CTR-2026-11-0007.pdf')
+    expect(screen.getByRole('heading', { level: 2, name: TEXTES.fr.titreSigner })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Signer le document/ })).toBeInTheDocument()
+    // Le message reste : le document se lit toujours par le téléchargement.
+    expect(screen.getByText(TEXTES.fr.apercuIndisponible)).toBeInTheDocument()
+  })
+
+  it('aperçu en échec puis document refait : le clic se redemande sur le nouveau document', async () => {
+    apiMock.signerActePublic.mockRejectedValue(refusPublic('exemple_409_document_modifie', 409))
+    const user = userEvent.setup()
+    monter()
+    await user.click(await screen.findByRole('button', { name: 'Document affiché' }))
+    await user.click(screen.getByRole('button', { name: /Télécharger le PDF/ }))
+    await remplir(user)
+    apiMock.etatActePublic.mockResolvedValue({ data: { ...etat(), version: 2, empreinte: 'b'.repeat(64) } })
+    await user.click(screen.getByRole('button', { name: /Signer le document/ }))
+    // Le document relu s'affiche de nouveau, puis son aperçu échoue aussi : le
+    // téléchargement de l'ANCIEN document ne vaut pas lecture du nouveau.
+    await waitFor(() => expect(apiMock.pdfActePublic).toHaveBeenCalledTimes(2))
+    await user.click(await screen.findByRole('button', { name: 'Document affiché' }))
+    expect(screen.queryByRole('button', { name: /Signer le document/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: /Télécharger le PDF/ }))
     expect(screen.getByRole('button', { name: /Signer le document/ })).toBeInTheDocument()
   })
 

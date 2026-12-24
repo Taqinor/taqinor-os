@@ -55,20 +55,12 @@ CODE_ECRITURE = 'installation_gerer'
 
 
 class EstDirecteur(BasePermission):
-    """Réservé au Directeur (même règle que la configuration des étapes de
-    chantier) : superuser ; rôle fin portant ``journal_activite_voir`` ;
-    compte hérité sans rôle fin au palier administrateur."""
+    """Réservé au Directeur : la règle est celle, unique, de
+    ``core.passe_outre.est_directeur`` (jamais recopiée ici)."""
     message = 'Réservé au Directeur.'
 
     def has_permission(self, request, view):
-        user = request.user
-        if not (user and user.is_authenticated):
-            return False
-        if user.is_superuser:
-            return True
-        if getattr(user, 'role_id', None):
-            return 'journal_activite_voir' in (user.role.permissions or [])
-        return bool(getattr(user, 'is_admin_role', False))
+        return passe_outre.est_directeur(request.user)
 
 
 def _refus(code, detail, statut_http=status.HTTP_400_BAD_REQUEST):
@@ -250,7 +242,12 @@ def _detail(acte, langue='fr', avertissements=None, request=None):
         acte, langue,
         droits=(_droits(request, acte.chantier) if request is not None
                 else None))
-    # D-ACAL-165 : les avertissements du dépôt citent des montants.
+    # ACTR71 : ce que CE geste a raté, à part du résumé permanent — servi à
+    # QUICONQUE fait le geste, technicien sans le droit des prix compris
+    # (D-CHL5-18) : ces phrases (PDF non produit, non rangé, non partagé —
+    # ``services.deposer_pdfs``) ne portent aucun montant.
+    donnees['avertissements_geste'] = list(avertissements or [])
+    # D-ACAL-165 : rien n'est ajouté au résumé de qui ne voit pas les prix.
     if avertissements and (request is None or voit_montants(request.user)):
         donnees['avertissements'] = list(donnees['avertissements']) + list(
             avertissements)
@@ -535,4 +532,8 @@ class ActeWhatsappView(_ActeVue):
             f' ({T.TITRES[acte.type]}, version {acte.version}).')
         return Response({'wa_url': build_wa_url(telephone, message),
                          'phone': telephone, 'message': message, 'url': url,
-                         'signable': liens.signable_a_distance(acte)})
+                         'signable': liens.signable_a_distance(acte),
+                         'duree_jours': liens.DUREE_JOURS,
+                         # D-ACTR-12 : rien n'est refusé, l'écran avertit.
+                         'client_oppose': liens.client_oppose(
+                             acte.chantier, telephone)})

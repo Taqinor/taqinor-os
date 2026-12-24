@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
-import { screen, cleanup, waitFor } from '@testing-library/react'
+import { screen, cleanup, waitFor, within } from '@testing-library/react'
 import { renderInstallationDetail } from '../../test/installationDetailHarness'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 import userEvent from '@testing-library/user-event'
@@ -111,6 +111,55 @@ describe('InstallationDetail — ACHT1500 saut d’étapes', () => {
     await user.click(await screen.findByRole('button', { name: 'Marquer réceptionné' }))
     expect(await screen.findByText(RAISON)).toBeInTheDocument()
     expect(screen.queryByText(/Passage à « Réceptionné » impossible/)).toBeNull()
+  })
+})
+
+/* APOD12 — le Directeur répond « Annuler » au dialogue commun du passe-outre : le 409 marqué
+   revient tel quel à l'écran, qui ne dit RIEN (ni bandeau ni toast) ; la saisie est gardée. */
+describe('InstallationDetail — APOD12 Annuler du passe-outre', () => {
+  const directeur = { role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] }
+  const MARQUE = { detail: 'Ce chantier est clôturé.', code: 'chantier_cloture', passe_outre: 'directeur' }
+  const refus = (data) => ({ config: {}, response: { status: 409, data } })
+
+  it('« Mettre à jour », 409 marqué, Annuler : aucun message, saisie gardée ; non marqué : message comme avant', async () => {
+    const user = userEvent.setup()
+    installationsApi.updateInstallation.mockRejectedValueOnce(refus(MARQUE))
+    renderInstallationDetail({ id: 821, reference: 'CH-821', statut: 'signe', annule: false }, directeur)
+    const statut = await screen.findByLabelText('Statut')
+    await user.selectOptions(statut, 'installe')
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    await waitFor(() => expect(installationsApi.updateInstallation).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Mettre à jour' })).toBeEnabled())
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(MARQUE.detail)).toBeNull()
+    expect(screen.getByLabelText('Statut')).toHaveValue('installe')
+    const { passe_outre: _marque, ...sansMarque } = MARQUE
+    installationsApi.updateInstallation.mockRejectedValueOnce(refus(sansMarque))
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(MARQUE.detail)
+  })
+
+  it('« Annuler le chantier », 409 marqué, Annuler : aucun toast ; non marqué : toast comme avant', async () => {
+    const { toast } = await import('../../ui/confirm')
+    const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    installationsApi.annuler = vi.fn()
+      .mockRejectedValueOnce(refus(MARQUE))
+      .mockRejectedValueOnce(refus({ detail: 'Annulation refusée.', code: 'interdit' }))
+    const user = userEvent.setup()
+    renderInstallationDetail({ id: 822, reference: 'CH-822', statut: 'cloture', annule: false }, directeur)
+    const annulerLeChantier = async () => {
+      await user.click((await screen.findAllByRole('button', { name: /Annuler (le|ce) chantier/ }))[0])
+      const boite = await screen.findByRole('alertdialog')
+      await user.click(within(boite).getByRole('button', { name: 'Annuler le chantier' }))
+    }
+    await annulerLeChantier()
+    await waitFor(() => expect(installationsApi.annuler).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(erreur).not.toHaveBeenCalled()
+    await annulerLeChantier()
+    await waitFor(() => expect(erreur).toHaveBeenCalledWith('Annulation refusée.'))
+    erreur.mockRestore()
+    delete installationsApi.annuler
   })
 })
 
