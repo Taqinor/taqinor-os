@@ -805,6 +805,13 @@ function AtelierToiture({
     }
   }
 
+  // ACAL945 — aucune réponse : le brouillon est écrit, jamais « erreur 0 », l'envoi repart au retour du réseau.
+  const attendreLeReseau = (ecriture) => {
+    gestionnaireBrouillonRef.current?.enregistrerMaintenant()
+    setRenvoiReseau(ecriture)
+    setGenStatus(`Pas de réseau — enregistré sur ${nomDeCetAppareil()}, envoi automatique au retour du réseau.`) // R105-9
+  }
+
   // ACAL1275 — `{ silencieux: true }` (« Générer / Resynchroniser » : enregistrement préalable) : un document inchangé
   // ne montre pas « Aucun changement » avant la réponse du devis ; le bouton « Enregistrer » (événement) le garde.
   // ACAL1320 (D-ACAL-73) — `{ sansDevis: true }` (« Resynchroniser le devis ») : la conception est rangée, le devis lié
@@ -881,13 +888,7 @@ function AtelierToiture({
         const data = err?.response?.data
         setGenStatus(null)
         setSending(false)
-        if (estPanneReseau(err)) {
-          // ACAL945 — aucune réponse : le brouillon est écrit, jamais « erreur 0 », l'envoi repart au retour du réseau.
-          gestionnaireBrouillonRef.current?.enregistrerMaintenant()
-          setRenvoiReseau(ecriture)
-          setGenStatus(`Pas de réseau — enregistré sur ${nomDeCetAppareil()}, envoi automatique au retour du réseau.`) // R105-9
-          return false
-        }
+        if (estPanneReseau(err)) { attendreLeReseau(ecriture); return false }
         if (code === 409 && data?.code === 'document_modifie') {
           // ACAL23 — la conception a changé AILLEURS : rien n'est écrasé, et ce
           // n'est PAS le verrou (bannière distincte, seule sortie : Recharger).
@@ -1059,14 +1060,15 @@ function AtelierToiture({
     } catch (err) {
       const data = err?.response?.data
       setGenStatus(null)
-      if (err?.response?.status === 409 && data?.code === 'document_modifie') setDocumentModifie({ detail: data.detail || MESSAGE_DOCUMENT_MODIFIE })
+      if (estPanneReseau(err)) attendreLeReseau(ecriture) // lot 69 — encore coupé : il attend le prochain retour
+      else if (err?.response?.status === 409 && data?.code === 'document_modifie') setDocumentModifie({ detail: data.detail || MESSAGE_DOCUMENT_MODIFIE })
       else setGenError(httpMessage(err?.response?.status ?? 0, data))
       return false
     }
   }
-  useRenvoiAuRetourDuReseau(renvoiReseau, (ecriture) => { // un enregistrement en vol décide : réussi, il annule ce renvoi
-    if (!fileEnregistrementRef.current.enVol) lancerEnregistrement(ecriture, renvoyerApresPanne)
-  })
+  // Un enregistrement en vol décide : réussi, il annule ce renvoi ; en échec, le renvoi part à sa suite.
+  useRenvoiAuRetourDuReseau(renvoiReseau, enregistrementEnChaine, (ecriture) => !fileEnregistrementRef.current.enVol
+    && lancerEnregistrement(ecriture, renvoyerApresPanne))
 
   // PV21 / ACAL93 — « Réviser (v2) » : le devis est figé (accepté, refusé ou expiré ; un
   // envoyé : la mise à jour crée aussi une version 2), on en crée une NOUVELLE version (brouillon) et on rouvre la conception dessus.

@@ -631,6 +631,53 @@ describe('Lot 69 — le renvoi au retour du réseau', () => {
     expect(screen.queryByTestId('cal-document-modifie')).toBeNull()
   }, 30_000)
 
+  // Un envoi dont le test décide la fin ; `echouer` = coupure du réseau.
+  const envoiEnVol = (ecrire) => {
+    const vol = {}
+    ecrire.mockImplementationOnce(() => new Promise((_, ko) => { vol.echouer = () => act(async () => { ko(PANNE_RESEAU) }) }))
+    return vol
+  }
+
+  it('« online » pendant un second envoi, qui échoue : le renvoi promis part dès que la file se libère, une fois', async () => {
+    const { ecrire, serveur } = await ouvrirPuisPanne()
+    const vol = envoiEnVol(ecrire)
+    modifierLaPose(12)
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(2))
+    await revenirEnLigne()
+    expect(ecrire).toHaveBeenCalledTimes(2)
+    await vol.echouer()
+    await screen.findAllByText(/enregistrée au retour du réseau/)
+    expect(ecrire).toHaveBeenCalledTimes(3)
+    expect(serveur.document).toEqual(poseDe(12))
+  }, 30_000)
+
+  it('« online » pendant le PREMIER envoi, qui échoue : le renvoi part aussi', async () => {
+    const { ecrire, serveur } = serveurDuDocument()
+    const vol = envoiEnVol(ecrire)
+    rendreCalepinage(CTX_CAL.calepinage.id)
+    await boutonEnregistrer()
+    modifierLaPose(9)
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(vol.echouer).toBeTruthy())
+    await revenirEnLigne()
+    await vol.echouer()
+    await waitFor(() => expect(serveur.document).toEqual(poseDe(9)))
+    expect(ecrire).toHaveBeenCalledTimes(2)
+  }, 30_000)
+
+  it('le renvoi échoue lui aussi : il attend le prochain retour du réseau, sans repartir seul', async () => {
+    const { ecrire, serveur } = await ouvrirPuisPanne()
+    ecrire.mockRejectedValueOnce(PANNE_RESEAU)
+    await revenirEnLigne()
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)) })
+    expect(ecrire).toHaveBeenCalledTimes(2)
+    expect(screen.getByText(/envoi automatique au retour du réseau/)).toBeInTheDocument()
+    await revenirEnLigne()
+    await waitFor(() => expect(serveur.document).toEqual(poseDe(9)))
+    expect(ecrire).toHaveBeenCalledTimes(3)
+  }, 30_000)
+
   // Relecture 3 — le serveur ÉCRIT, puis la réponse se perd ; `illisible` : la relecture immédiate échoue aussi (réseau coupé).
   const ouvrirPuisReponsePerdue = async ({ illisible = true } = {}) => {
     const { ecrire, serveur } = serveurDuDocument()

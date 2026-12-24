@@ -1,5 +1,5 @@
 // Lot 69 — l'écriture de la conception par l'atelier (sorti de pages/ventes/ToitureDesign.jsx).
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { estPanneReseau } from '../brouillon'
 import { empreinteSansVue } from '../brouillonServeur'
@@ -93,13 +93,26 @@ export async function ecrireSansPerdreLaReponse(ecriture, sansReponse) {
   }
 }
 
-/** ACAL945 — tant qu'une `ecriture` attend le réseau, l'événement `online` la confie à `renvoyer(ecriture)` ; `null` = aucune. */
-export function useRenvoiAuRetourDuReseau(ecriture, renvoyer) {
-  const surRetour = useEffectEvent(() => renvoyer(ecriture))
+/**
+ * ACAL945 — tant qu'une `ecriture` attend le réseau, l'événement `online` la confie à `renvoyer(ecriture)` ; `null` = aucune.
+ * Lot 69 — `enVol` : la file d'enregistrement travaille. Un `online` reçu à ce moment est RETENU : quand la file se libère, une
+ * écriture qui attend encore part une fois (l'envoi en vol a échoué) ; sinon (il a réussi) le signal est oublié.
+ */
+export function useRenvoiAuRetourDuReseau(ecriture, enVol, renvoyer) {
+  const retenuRef = useRef(false)
+  const surRetour = useEffectEvent(() => {
+    if (enVol) retenuRef.current = true
+    else if (ecriture) renvoyer(ecriture)
+  })
   useEffect(() => {
-    if (!ecriture) return undefined
     const ecouter = () => { surRetour() }
     window.addEventListener('online', ecouter)
     return () => window.removeEventListener('online', ecouter)
-  }, [ecriture])
+  }, [])
+  const surFileLibre = useEffectEvent(() => {
+    const retenu = retenuRef.current
+    retenuRef.current = false
+    if (retenu && ecriture) renvoyer(ecriture)
+  })
+  useEffect(() => { if (!enVol) surFileLibre() }, [enVol])
 }
