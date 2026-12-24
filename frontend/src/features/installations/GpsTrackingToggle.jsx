@@ -3,6 +3,7 @@ import { LocateFixed, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { Button } from '../../ui'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import installationsApi from '../../api/installationsApi'
+import { heureMaroc } from '../../lib/dateLocale'
 
 /* ============================================================================
    REVUE CHANTIER 26/10/2026 — le suivi devient AUTOMATIQUE (fondateur : « sans
@@ -441,7 +442,7 @@ export function MesPositionsDuJour() {
           <ul className="flex flex-col gap-0.5">
             {positions.map((p) => (
               <li key={p.id}>
-                {new Date(p.captured_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                {heureMaroc(p.captured_at)}
                 {' — '}
                 {p.distance_site_km != null
                   ? `${p.distance_site_km} km du chantier${p.hors_perimetre ? ' (hors périmètre)' : ''}`
