@@ -56,7 +56,8 @@ from .feuille_surface_terrain import (
 from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
 from .planche_mentions import (
-    _contour_d_obstacle, _date_du_pied, _dessin_d_obstacle, _modules_sur_la_feuille, _noms_des_obstacles,
+    _contour_d_obstacle, _date_du_pied, _dessin_d_obstacle, _emprise_du_pan, _modules_sur_la_feuille,
+    _noms_des_obstacles,
     annoter_degagements, legende_au_centre, place_de_la_fleche, puissance_du_pan,
     _noms_des_pans, _pages_de_feuilles, _paginer, _par_chaine, _texte_d_orientation, _versants_est_ouest)
 from .repere_tables import (
@@ -889,39 +890,6 @@ def coins_du_module(pan, centre):
     sin az) (le long de la rangée). Sans cotes de module, azimut, pente ou
     pose lisible (``mixed`` lit la pose du module), rien n'est rendu."""
     return _emprise_du_pan(pan)(centre)
-
-
-def _emprise_du_pan(pan):
-    """``centre -> coins_du_module(pan, centre)`` : azimut, pente et cotes ne
-    sont lus qu'une fois par pan (et par pose), le temps d'un appel."""
-    cotes = pan.get('module_m')
-    azimut, pente = pan.get('azimut_deg'), pan.get('pente_deg')
-    if cotes is None or azimut is None or pente is None:
-        return lambda centre: None
-    pose_du_pan = pan.get('orientation_modules')
-    par_module = pan.get('orientations_par_module') or {}
-    ecarts = {}
-
-    def coins(centre):
-        pose = par_module.get(centre) if pose_du_pan == 'mixed' else pose_du_pan
-        if pose not in ORIENTATIONS:
-            return None
-        lu = ecarts.get(pose)
-        if lu is None:
-            grand, petit = max(cotes), min(cotes)
-            rangee, autre = (petit, grand) if pose == 'portrait' else (grand, petit)
-            demi_r = rangee / 2.0
-            demi_p = autre * math.cos(math.radians(pente)) / 2.0
-            angle = math.radians(azimut)
-            u = (-math.cos(angle), math.sin(angle))
-            f = (math.sin(angle), math.cos(angle))
-            lu = ecarts[pose] = tuple(
-                (sr * demi_r * u[0], sp * demi_p * f[0], sr * demi_r * u[1], sp * demi_p * f[1])
-                for sr, sp in ((-1, -1), (1, -1), (1, 1), (-1, 1)))
-        x, y = centre
-        return tuple([(x + a + b, y + c + d) for a, b, c, d in lu])
-
-    return coins
 
 
 def _dessin_des_modules(pan, sur_la_feuille):

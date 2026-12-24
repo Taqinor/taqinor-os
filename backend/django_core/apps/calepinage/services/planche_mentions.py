@@ -215,6 +215,41 @@ def _dessin_d_obstacle(obstacle, vers_feuille, **style):
         _n(x), _n(y), _n(r), trace[trace.index(' fill='):])
 
 
+def _emprise_du_pan(pan):
+    """``centre -> coins_du_module(pan, centre)`` : azimut, pente et cotes ne
+    sont lus qu'une fois par pan (et par pose), le temps d'un appel."""
+    from .planche import ORIENTATIONS
+
+    cotes = pan.get('module_m')
+    azimut, pente = pan.get('azimut_deg'), pan.get('pente_deg')
+    if cotes is None or azimut is None or pente is None:
+        return lambda centre: None
+    pose_du_pan = pan.get('orientation_modules')
+    par_module = pan.get('orientations_par_module') or {}
+    ecarts = {}
+
+    def coins(centre):
+        pose = par_module.get(centre) if pose_du_pan == 'mixed' else pose_du_pan
+        if pose not in ORIENTATIONS:
+            return None
+        lu = ecarts.get(pose)
+        if lu is None:
+            grand, petit = max(cotes), min(cotes)
+            rangee, autre = (petit, grand) if pose == 'portrait' else (grand, petit)
+            demi_r = rangee / 2.0
+            demi_p = autre * math.cos(math.radians(pente)) / 2.0
+            angle = math.radians(azimut)
+            u = (-math.cos(angle), math.sin(angle))
+            f = (math.sin(angle), math.cos(angle))
+            lu = ecarts[pose] = tuple(
+                (sr * demi_r * u[0], sp * demi_p * f[0], sr * demi_r * u[1], sp * demi_p * f[1])
+                for sr, sp in ((-1, -1), (1, -1), (1, 1), (-1, 1)))
+        x, y = centre
+        return tuple([(x + a + b, y + c + d) for a, b, c, d in lu])
+
+    return coins
+
+
 def _modules_sur_la_feuille(geometrie, vers_feuille, emprise_du_pan):
     """Pan par pan, le pourtour de chaque module sur la feuille (son seul centre quand l'emprise n'est pas connue)."""
     par_pan = []
