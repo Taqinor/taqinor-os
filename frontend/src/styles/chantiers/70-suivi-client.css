@@ -7,6 +7,10 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  /* Relecture 2, T2-1 (GRAVE) — `#root` est une rangée flex bloquée à la hauteur de
+     l'écran : étirée par elle, la page écrasait la carte du haut au lieu de défiler.
+     Elle prend la hauteur de son contenu, et le document défile. */
+  align-self: flex-start;
   /* toute la largeur du téléphone même quand le contenu est court (page de panne) */
   width: 100%;
   max-width: 430px;
@@ -22,11 +26,14 @@
 /* ACHT1406 écart 1 — dans l'aperçu « Ce que voit le client » (dialogue de la
    fiche), la page prend la hauteur de son contenu : pas de vide sous le pied. */
 .chantiers-v2.ch-apercu .chantiers-v2.ch-suivi { min-height: 0; }
+/* … et aucun bloc ne rétrécit pour tenir dans l'écran */
+.chantiers-v2.ch-suivi > * { flex-shrink: 0; }
 .chantiers-v2 .ch-suivi__entete {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 44px;
+  gap: 8px;
+  min-height: 44px;
   margin-bottom: -10px;
   padding: 0 4px;
 }
@@ -95,6 +102,7 @@
   color: var(--ch-action-texte);
   font: 700 16px 'Hanken Grotesk', system-ui, sans-serif;
   box-shadow: var(--ch-action-ombre);
+  white-space: nowrap;
   cursor: pointer;
 }
 .chantiers-v2 .ch-suivi__autre {
@@ -329,4 +337,20 @@
   .chantiers-v2 .ch-suivi__reessayer:hover { background: color-mix(in srgb, var(--ch-navy) 88%, var(--ch-surface)); }
   .chantiers-v2 .ch-suivi__document:hover .ch-suivi__ouvrir { text-decoration: underline; text-underline-offset: 3px; }
   .chantiers-v2 .ch-suivi__appel:hover { background: var(--ch-surface-2); }
+}
+/* Relecture 2, T2-5 — téléphones étroits : le bouton et le pied restent sur leurs lignes */
+@media (max-width: 379px) {
+  .chantiers-v2 .ch-suivi__confirmer { gap: 6px; padding: 0 6px; }
+  .chantiers-v2 .ch-suivi__appel { gap: 5px; padding: 0 9px; }
+}
+@media (max-width: 349px) {
+  .chantiers-v2 .ch-suivi__entete { align-items: baseline; padding-top: 12px; }
+  .chantiers-v2 .ch-suivi__marque { font-size: 14px; letter-spacing: 0.06em; }
+  .chantiers-v2 .ch-suivi__titre { font-size: 24px; }
+  /* le bouton prend la ligne, « Proposer une autre date » passe dessous */
+  .chantiers-v2 .ch-suivi__gestes { flex-direction: column; align-items: stretch; gap: 4px; }
+  .chantiers-v2 .ch-suivi__confirmer { flex: none; }
+  .chantiers-v2 .ch-suivi__autre { width: auto; min-height: 44px; text-align: center; }
+  /* pictogramme au-dessus du mot : la place revient au nom */
+  .chantiers-v2 .ch-suivi__appel { flex-direction: column; justify-content: center; gap: 1px; font-size: 13px; line-height: 16px; }
 }

@@ -15,8 +15,14 @@ et J+7 compris, rejeu C9), la même fenêtre que « Aujourd'hui ».
 Le technicien et le commercial (ni ``stock_modifier`` ni ``achats_commander``)
 ne lisent que ``{date, a_charger}`` (ACHT1320, D-CHL5-10), chacun dans SA portée.
 
+« Chantier en manque » (badge « Matériel » du menu, écran Matériel) = UNE
+décision, ``chantiers_en_manque``.
+
 MAT-1 — le compte d'un chantier (prêts, en route, manques) vient de
-``carte_chantier.comptes_materiel``, la même source que la carte et la fiche."""
+``carte_chantier.comptes_materiel``, la même source que la carte et la fiche.
+
+« À charger » d'une sortie SANS liste préparée = ce qui reste à sortir de la
+nomenclature du chantier (``source`` = ``nomenclature``)."""
 from collections import OrderedDict
 from datetime import date, timedelta
 
@@ -29,7 +35,8 @@ from .models import (
 from .permissions import lit_seulement_l_etat
 from .prochaine_action import EQUIPE_A_CHOISIR, _jour, preparations_chantiers
 from .carte_chantier import (
-    compte_des_lignes, comptes_materiel, etat_de_ligne, initiale_equipe,
+    _deja_sorties_en_lot, _statuts_avant_installe, compte_des_lignes,
+    comptes_materiel, etat_de_ligne, initiale_equipe,
 )
 from .date_de_pose import dans_les_7_jours, date_retenue, equipe_de_pose, poses_par_chantier, poses_retenues
 from .selectors import (
@@ -44,13 +51,25 @@ S = Installation.Statut
 STATUTS_A_VENIR = (S.SIGNE, S.MATERIEL_COMMANDE, S.PLANIFIE, S.A_PLANIFIER)
 STATUTS_EN_POSE = (S.EN_COURS, S.POSE_EN_COURS)
 BCF_ENVOYE = 'envoye'
-TYPE_SERVICE = 'service'  # stock.Categorie.TypeEquipement.SERVICE
 #: Point avant date manquant → fin de la ligne d'état d'un chantier complet.
 _ATTENTES = {'acompte': "attend l'acompte",
              'dossier_82_21': 'attend le dossier réseau (loi 82-21)'}
 #: Qui agit sur l'approvisionnement lit la vue entière ; les autres lecteurs du
 #: module (technicien, commercial) ne lisent que ``{date, a_charger}``.
 CODES_VUE_APPRO = ('stock_modifier', 'achats_commander')
+
+
+def chantiers_en_manque(chantiers, materiel):
+    """LA source du badge « Matériel » et de ``manques_a_commander`` : la liste
+    des chantiers de ``chantiers``, non annulés, dont le statut canonique est
+    « à venir » (``STATUTS_A_VENIR``) ET dont ``materiel[pk]['etat']`` vaut
+    ``a_commander``. ``materiel`` = forme de ``carte_chantier.resumes_materiel``
+    (``{pk: {..., 'etat': ...}}``, ``comptes_materiel`` porte le même ``etat``).
+    Fonction pure : aucune requête."""
+    return [c for c in chantiers
+            if not c.annule
+            and Installation.canonical_statut(c.statut) in STATUTS_A_VENIR
+            and (materiel.get(c.pk) or {}).get('etat') == 'a_commander']
 
 
 def voit_l_approvisionnement(user):
@@ -201,16 +220,68 @@ def _portee_a_charger(company, user, jour, base):
     return chantiers, ajoutes, miennes
 
 
+def _lignes_nomenclature(company, chantiers):
+    """``{pk: [(designation, reste, unite)]}`` — ce qui reste à sortir de la
+    nomenclature de chaque chantier (requis, au plafond, moins le déjà sorti) :
+    la liste à charger d'une pose sans préparation. Lecture EN LOT (produits en
+    une requête, sorties par ``carte_chantier._deja_sorties_en_lot``) ; seule
+    exception, le repli sur le gel du devis d'une nomenclature vide
+    (``quantites_nomenclature_chantier``). Chantier déjà installé : rien.
+    Prestation exclue (nature gelée OU catégorie actuelle, la règle de
+    ``field_services._sync_materiel``) ; une ligne libre reste servie."""
+    from apps.stock.selectors import produits_qs
+
+    from .field_services import _bom_lines
+    from .services import _freeze_bom, _nature_ligne_bom
+    avant = _statuts_avant_installe()
+    boms = {}
+    for c in chantiers:
+        if Installation.canonical_statut(c.statut) not in avant:
+            continue
+        if not c.bom and c.devis_id:
+            c.bom = _freeze_bom(c.devis)  # en mémoire seulement, jamais écrit
+        boms[c.pk] = _bom_lines(c)
+    ids = {li['produit_id'] for lignes in boms.values() for li in lignes
+           if li['produit_id']}
+    if not boms:
+        return {}
+    produits = {}
+    if ids:
+        produits = {p.pk: p for p in produits_qs(company)
+                    .filter(pk__in=ids).select_related('categorie')}
+    requis = {pk: {li['produit_id']: 1 for li in lignes if li['produit_id']}
+              for pk, lignes in boms.items()}
+    sorties = _deja_sorties_en_lot(
+        [c for c in chantiers if c.pk in boms], requis)
+    out = {}
+    for pk, lignes in boms.items():
+        deja = dict(sorties.get(pk, {}))  # consommé ligne après ligne
+        for li in lignes:
+            pid, quantite = li['produit_id'], li['quantite']
+            if pid:
+                pris = min(quantite, max(deja.get(pid, 0), 0))
+                deja[pid] = deja.get(pid, 0) - pris
+                quantite -= pris
+            produit = produits.get(pid)
+            if quantite <= 0 or 'service' in (li['nature'], _nature_ligne_bom(produit)):
+                continue
+            unite = getattr(produit, 'unite_stock', None) or 'u'
+            out.setdefault(pk, []).append((li['designation'], quantite, unite))
+    return out
+
+
 def _a_charger(company, user, jour, base):
     """ACHT1513 — « À charger demain matin » : UNE lecture de « qui sort »
     avec le Planning (``planning_semaine.sorties_du_jour``). Chaque sortie du
-    jour est servie, même sans liste de chargement préparée (``lignes`` vide :
-    l'écran dit « liste à préparer », jamais « Aucun chargement prévu » quand
-    une équipe sort). ``base`` = chantiers de la portée de l'appelant, élargis
-    pour ce seul bloc par ``_portee_a_charger``."""
+    jour est servie, même sans liste de chargement préparée : une pose sans
+    préparation est chargée d'après la nomenclature du chantier (``source``),
+    jamais « Aucun chargement prévu » quand une équipe sort. ``base`` =
+    chantiers de la portée de l'appelant, élargis pour ce seul bloc par
+    ``_portee_a_charger``."""
     from collections import defaultdict
     from .date_de_pose import equipe_de_pose
     from .planning_semaine import sorties_du_jour
+    from .services import _nature_ligne_bom
     chantiers, ajoutes, miennes = _portee_a_charger(company, user, jour, base)
     # Sur un chantier ajouté, seules MES sorties : ni celle d'un autre
     # technicien ou d'une autre équipe, ni une pose datée sans intervention.
@@ -223,26 +294,42 @@ def _a_charger(company, user, jour, base):
         for lp in (PreparationMaterielLigne.objects
                    .filter(preparation__intervention__company=company,
                            preparation__intervention_id__in=ids)
-                   # Lot 2, cohérence 8 : une prestation (« installation et mise en
-                   # service ») ne se charge pas dans un camion ; même règle de nature
-                   # que ``services._nature_ligne_bom`` (type de catégorie « service »).
-                   # Une ligne libre (sans produit) reste servie.
-                   .exclude(produit__categorie__type_equipement=TYPE_SERVICE)
-                   .select_related('preparation', 'produit')
+                   .select_related('preparation', 'produit', 'produit__categorie')
                    .order_by('preparation__intervention_id', 'ordre', 'id')):
             par_intervention[lp.preparation.intervention_id].append(lp)
+    preparees = [any(iv.pk in par_intervention for iv in s['interventions'])
+                 for s in sorties]
+    # Sans préparation, seule une POSE charge la nomenclature : un contrôle ou
+    # un dépannage n'emporte pas tout le matériel du chantier.
+    a_lire = {}
+    for s, preparee in zip(sorties, preparees):
+        if not preparee and (not s['interventions'] or any(
+                iv.type_intervention == Intervention.Type.POSE
+                for iv in s['interventions'])):
+            a_lire[s['installation'].pk] = s['installation']
+    nomenclature = _lignes_nomenclature(company, list(a_lire.values()))
     equipes = []
-    for s in sorties:
+    for s, preparee in zip(sorties, preparees):
         inst, eq = s['installation'], s['equipe']
         premiere = s['interventions'][0] if s['interventions'] else None
         # L'équipe de la sortie, à défaut son technicien (règle ``equipe_de_pose``).
         nom = eq.nom if eq else equipe_de_pose(premiere)
+        if preparee:
+            # Lot 2, cohérence 8 : une prestation ne se charge pas dans un camion.
+            a_charger = [
+                (lp.designation, lp.quantite_requise,
+                 lp.produit.unite_stock if lp.produit_id and lp.produit.unite_stock else 'u')
+                for iv in s['interventions'] for lp in par_intervention.get(iv.pk, ())
+                if _nature_ligne_bom(lp.produit) != 'service']
+        elif inst.pk in a_lire:
+            a_charger = nomenclature.get(inst.pk, [])
+        else:
+            a_charger = []
         lignes = OrderedDict()
-        for iv in s['interventions']:
-            for lp in par_intervention.get(iv.pk, ()):
-                agg = lignes.setdefault(lp.designation, [0, 'u'])
-                agg[0] += lp.quantite_requise
-                agg[1] = (lp.produit.unite_stock if lp.produit_id and lp.produit.unite_stock else 'u')
+        for designation, quantite, unite in a_charger:
+            agg = lignes.setdefault(designation, [0, unite])
+            agg[0] += quantite
+            agg[1] = unite
         equipes.append({
             'equipe_id': eq.pk if eq else None, 'equipe': nom,
             'initiale': initiale_equipe(nom),
@@ -251,6 +338,7 @@ def _a_charger(company, user, jour, base):
             'intervention_id': premiere.pk if premiere else None,
             'type_libelle': s['type_libelle'],
             'jour_rang': s['jour_rang'], 'jour_total': s['jour_total'],
+            'source': 'preparation' if preparee else 'nomenclature',
             'lignes': [{'designation': d, 'quantite': q, 'unite': u}
                        for d, (q, u) in lignes.items()]})
     return {'jour': jour.isoformat(), 'equipes': equipes}
@@ -315,11 +403,12 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
         if (it.type_intervention == Intervention.Type.POSE and it.date_prevue == today
                 and not it.annulee):
             poses_du_jour.setdefault(it.installation_id, it)
-        if it.equipe_ref_id and it.installation_id not in equipes:
+        # Une intervention annulée n'est jamais l'équipe du chantier.
+        if not it.annulee and it.equipe_ref_id and it.installation_id not in equipes:
             equipes[it.installation_id] = it.equipe_ref.nom
-    # Rejeu R2/R5 — l'équipe d'un chantier à venir est CELLE DE SA POSE
-    # (``equipe_de_pose``, la règle de « Date et équipe ») ; en pose, repli
-    # sur la première équipe nommée.
+    # Rejeu R2/R5 — l'équipe d'un chantier est CELLE DE SA POSE retenue
+    # (``equipe_de_pose``, la règle de « Date et équipe ») ; en pose, à défaut,
+    # la première équipe nommée d'une intervention non annulée.
     # NEUF-5 — les poses des chantiers à venir ET en pose, en une requête.
     retenues = poses_retenues(a_venir + en_pose, today, poses_par_chantier(a_venir + en_pose))
     equipes_pose = {pk: equipe_de_pose(p) for pk, p in retenues.items()}
@@ -332,6 +421,7 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     par_jour = OrderedDict()
     preparations = preparations_chantiers(a_venir, user)  # LA définition, en lot
     comptes = comptes_materiel(a_venir)  # MAT-1 : LE compte, en lot
+    en_manque = {c.pk for c in chantiers_en_manque(a_venir, comptes)}
     notes = _notes_de_livraison(company, [i.pk for i in a_venir])
     demandes = _demandes_en_attente(company, [i.pk for i in en_pose])
     for inst in a_venir:
@@ -339,6 +429,8 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
         ligne, manques = _evaluer(inst, appro, equipes_pose.get(inst.pk), unite, dates[inst.pk],
                                   preparations[inst.pk], comptes[inst.pk], notes.get(inst.pk))
         lignes_ch.append(ligne)
+        if inst.pk not in en_manque:  # UNE décision, celle du badge
+            manques = []
         if manques:
             manques_par.append({'installation_id': inst.pk, 'client': ligne['client'],
                                 'articles': len(manques)})
@@ -372,7 +464,8 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
         'manques_a_commander': {'articles': sum(m['articles'] for m in manques_par),
                                 'chantiers': len(manques_par), 'par_chantier': manques_par},
         'chantiers': lignes_ch,
-        'deja_sur_chantier': [_en_pose(i, interventions.get(i.pk), equipes.get(i.pk),
+        'deja_sur_chantier': [_en_pose(i, interventions.get(i.pk),
+                                       equipes_pose.get(i.pk) or equipes.get(i.pk),
                                        poses_du_jour.get(i.pk), jours_pose, dates[i.pk],
                                        demandes.get(i.pk))
                               for i in en_pose],

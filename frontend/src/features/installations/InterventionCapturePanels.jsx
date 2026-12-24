@@ -21,17 +21,38 @@ import installationsApi from '../../api/installationsApi'
 import {
   Button, Badge, Spinner, Checkbox, Input, Textarea, toast, ErrorBoundary,
 } from '../../ui'
-import { dateHeureMaroc } from '../../lib/format'
+import { dateHeureMaroc, formatNumber, toNumber } from '../../lib/format'
 import { libelleRetrait } from './statuses'
 import { withOfflineFallback, FIELD_OPS, queuePhoto } from './offline/fieldOutbox'
 import { compressPhotoForUpload } from '../../pages/preferences/prefs'
 import { renderTrustedSvg } from '../../lib/trustedSvg'
-import { apiErrorMessage } from '../../lib/apiError'
+import { apiErrorMessage, estEcritureExpiree } from '../../lib/apiError'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import { useConfirm } from '../../providers/confirm-context'
+import { raisonEchec } from './terrain/raisonEchec'
+import { lireSecurite, lireSeries, lireSeriesAttendues } from './terrain/copieTerrain'
+import { useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 
 // N91/F21 — message commun quand une action a été MISE EN FILE (hors-ligne).
 const QUEUED_MSG = 'Hors ligne — enregistré, synchro au retour du réseau.'
+
+// Geste SANS file hors ligne : ne jamais promettre que la saisie repartira. Une écriture expirée a peut-être
+// abouti : on n'affirme pas l'échec. Un refus serveur est déjà dit par le toast global.
+const sansReponse = (err) => !err?.response && !estEcritureExpiree(err)
+// Un refus du serveur n'est jamais remplacé par une copie ni par une saisie à l'aveugle.
+const estRefus = (err) => [401, 403, 404].includes(err?.response?.status)
+const numeroNormalise = (v) => String(v ?? '').trim().toUpperCase()
+
+/** Saisies d'un type, gardées sur le téléphone pour cette intervention (un envoi refusé n'en est plus une). */
+const enFile = (ops, type, id) => ops.filter((o) => o.op_type === type && !o.serverError
+  && String(o.payload?.intervention) === String(id)).map((o) => o.payload)
+function toastEchecSansFile(err, echec, repli) {
+  if (sansReponse(err)) toast.error(`${echec} : ${raisonEchec(err)}.`)
+  else toastErreurNonAffichee(err, repli)
+}
+
+// Cible tactile d'une corbeille (44 px), icône inchangée.
+const CORBEILLE = 'inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center text-destructive disabled:opacity-50'
 
 // VX205 — chaque panneau (monté comme un `TabsContent` indépendant du volet
 // détail intervention) enveloppe SA PROPRE `ErrorBoundary` (déjà construite,
@@ -92,7 +113,7 @@ export function useSuppressionAvecMotif(supprimer, apres) {
       const message = apiErrorMessage(err, 'Suppression impossible.')
       if (!texte && err?.response?.status === 409 && /motif/i.test(message)) {
         setAttente({ cible, message })
-      } else { toast.error(message) }
+      } else { toastEchecSansFile(err, 'Suppression non effectuée', 'Suppression impossible.') }
     } finally { setBusy(false) }
   }
   const champ = attente && (
@@ -127,7 +148,8 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
   const [scanAbsent, setScanAbsent] = useState(false)
   const [erreurNumero, setErreurNumero] = useState('')
   const [erreurComposant, setErreurComposant] = useState('')
-  const [echec, setEchec] = useState(false) // AERR78 — illisible ≠ aucun
+  const [echec, setEchec] = useState(null) // AERR78 — illisible ≠ aucun
+  const [copieDu, setCopieDu] = useState(null)
   const fileRef = useRef(null)
   // lot 2 (fid-tel) — nom de la photo de plaque choisie, dit en français.
   const [plaqueNom, setPlaqueNom] = useState('')
@@ -137,15 +159,20 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
   const firstFieldRef = useRef(null)
 
   const load = useCallback(() => Promise.all([
-    installationsApi.getSerials(id)
-      .then((r) => { setRows(r.data || []); setEchec(false) })
-      .catch(() => setEchec(true)),
-    Promise.resolve()
-      .then(() => installationsApi.getSerialsAttendus(id))
-      .then((r) => setAttendus(r?.data || null))
+    lireSeries(id)
+      .then((r) => { setRows(r.data || []); setCopieDu(r.copieDu); setEchec(null) })
+      .catch((err) => setEchec(err)),
+    lireSeriesAttendues(id)
+      .then((r) => setAttendus(r.data || null))
       .catch(() => setAttendus(null)),
   ]).finally(() => setLoading(false)), [id])
   useEffect(() => { load() }, [load])
+  // La file qui se vide relit la liste : « à envoyer » devient un relevé normal sans quitter l'écran.
+  const { ops } = useSaisiesEnAttente(load)
+  const lus = echec ? [] : rows
+  const dejaLus = new Set(lus.map((r) => numeroNormalise(r.numero_serie)).filter(Boolean))
+  const aEnvoyer = enFile(ops, FIELD_OPS.SERIAL, id)
+    .filter((p) => !dejaLus.has(numeroNormalise(p.numero_serie)))
 
   const produits = attendus?.produits || []
   const avecListe = produits.length > 0
@@ -180,7 +207,8 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
   // Union des séries connues : relevés F9 déjà enregistrés + séries du chantier
   // (parc/checklist). La comparaison est insensible à la casse et aux espaces.
   const knownSerieSet = new Set([
-    ...rows.map((s) => s.numero_serie),
+    ...lus.map((s) => s.numero_serie),
+    ...aEnvoyer.map((p) => p.numero_serie),
     ...knownSeries,
   ].map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
   const isDoublon = (v) => {
@@ -267,11 +295,28 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
     (sid, motif) => installationsApi.supprimerSerial(id, sid, motif), load)
   const remove = suppression.remove
 
-  if (loading) return <PanelLoading label="numéros de série" />
-  if (echec) return <PanelUnavailable label="Numéros de série non chargés." onRetry={load} />
+  if (loading) return <PanelLoading label="des numéros de série" />
+  if (estRefus(echec)) return <PanelUnavailable label="Numéros de série non chargés." onRetry={load} />
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-3 py-2 text-sm">
+      {echec && (
+        <div role="status" className="flex flex-col gap-1 rounded border border-border p-2 text-[13px]">
+          <span className="font-medium">Numéros de série non chargés.</span>
+          <span className="text-muted-foreground">
+            {`Les relevés déjà enregistrés ne sont pas affichés (${raisonEchec(echec, 'erreur du serveur')}). `}
+            Vous pouvez saisir : sans réseau, le numéro est gardé sur le téléphone et part au retour du réseau.
+          </span>
+          <Button type="button" variant="outline" className="min-h-[44px] self-start" onClick={() => load()}>
+            Réessayer
+          </Button>
+        </div>
+      )}
+      {!echec && copieDu && (
+        <p role="status" className="text-[13px] text-muted-foreground">
+          Sans réponse du serveur : liste gardée sur le téléphone le {dateHeureMaroc(copieDu)}.
+        </p>
+      )}
       {attendus && attendus.nb_attendus > 0 && (
         <div data-testid="serials-progression"
           className="flex flex-col gap-1 rounded border border-border p-2">
@@ -371,23 +416,38 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
         </Button>
       </div>
       {suppression.champ}
-      {rows.length === 0
+      {aEnvoyer.map((p, rang) => (
+        <div key={`file-${rang}`} data-testid="serie-a-envoyer"
+          className="flex items-center justify-between gap-2 rounded border border-dashed border-border p-2">
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-medium">{p.designation || '—'}</div>
+            <div className="break-all text-[13px] text-muted-foreground">
+              {p.numero_serie || <em>Sans numéro</em>}
+            </div>
+          </div>
+          <Badge tone="warning">à envoyer</Badge>
+        </div>
+      ))}
+      {!echec && lus.length === 0 && aEnvoyer.length === 0
         ? <span className="text-[12px] text-muted-foreground">Aucun relevé.</span>
-        : rows.map((s) => (
+        : lus.map((s) => (
           <div key={s.id} className="flex items-center justify-between gap-2 rounded border border-border p-2">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="truncate font-medium">{s.designation || s.produit_nom || '—'}</div>
-              <div className="text-[12px] text-muted-foreground">
+              <div className="break-all text-[13px] text-muted-foreground">
                 {s.numero_serie || <em>Sans numéro</em>}
                 {s.serie_ocr && <Badge tone="info" className="ml-1">OCR</Badge>}
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               {s.plaque_url && (
                 <a href={s.plaque_url} target="_blank" rel="noreferrer"
-                   className="text-[11px] underline">plaque</a>)}
+                   className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[13px] underline">plaque</a>)}
               <button type="button" disabled={busy || suppression.busy} onClick={() => remove(s.id)}
-                title="Supprimer" className="text-destructive disabled:opacity-50">
+                title="Supprimer" className={CORBEILLE}
+                aria-label={s.numero_serie
+                  ? `Supprimer le numéro ${s.numero_serie}`
+                  : `Supprimer le relevé ${s.designation || s.produit_nom || ''}`.trim()}>
                 <Trash2 className="size-4" aria-hidden="true" />
               </button>
             </div>
@@ -408,6 +468,15 @@ export function ConsommationPanel({ intervention, onChanged }) {
   // VX94 — refocus sur le premier champ « hors devis » après un ajout réussi.
   const extraFirstRef = useRef(null)
   const confirm = useConfirm()
+  // Dernière quantité envoyée et pas encore relue (file hors ligne) : la ligne affiche encore l'ancienne.
+  const envoyees = useRef({})
+  const [attendus, setAttendus] = useState(null)
+  const [affichees, setAffichees] = useState({}) // quantité « Utilisé » telle qu'à l'écran
+  const [reprises, setReprises] = useState({}) // quantité reprise des numéros relevés
+  const { ops } = useSaisiesEnAttente()
+  useEffect(() => {
+    lireSeriesAttendues(id).then((r) => setAttendus(r.data || null)).catch(() => setAttendus(null))
+  }, [id])
 
   const load = useCallback(() => installationsApi.getConsommation(id)
     .then((r) => setData(r.data))
@@ -428,7 +497,18 @@ export function ConsommationPanel({ intervention, onChanged }) {
         { baseUpdatedAt: li.date_modification })
       if (r.queued) toast.success(QUEUED_MSG)
       else await load()
-    } catch (err) { toastErreurNonAffichee(err, 'Mise à jour impossible.') } finally { setBusy(false) }
+      return r
+    } catch (err) { toastErreurNonAffichee(err, 'Mise à jour impossible.'); return null } finally { setBusy(false) }
+  }
+  // Quitter le champ sans changer la valeur n'envoie rien (« 216 » = « 216.00 »).
+  const saisirUtilisee = async (li, valeur) => {
+    const avant = li.id in envoyees.current ? envoyees.current[li.id] : li.quantite_utilisee
+    setAffichees((a) => ({ ...a, [li.id]: valeur }))
+    if (toNumber(valeur) === toNumber(avant)) return
+    envoyees.current[li.id] = valeur
+    const r = await patchLigne(li, { ligne: li.id, quantite_utilisee: valeur })
+    if (!r) envoyees.current[li.id] = avant
+    else if (!r.queued) delete envoyees.current[li.id]
   }
   const addExtra = async () => {
     if (!extra.designation.trim()) return
@@ -443,7 +523,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
   const valider = async () => {
     // AERR77 — sortie de stock définitive (aucune dé-validation) : boîte nommée.
     const nom = intervention.reference ?? intervention.installation_reference ?? `#${id}`
-    const articles = (data?.lignes || []).map((li) => `${li.quantite_utilisee ?? 0} × ${li.designation}`).join(', ')
+    const articles = (data?.lignes || []).map((li) => `${formatNumber(li.quantite_utilisee ?? 0)} × ${li.designation}`).join(', ')
     if (!(await confirm({
       title: `Valider la consommation de ${nom} ?`,
       description: `Sortiront du stock : ${articles || 'aucun article'}. Validation définitive : la consommation ne sera plus modifiable.`,
@@ -459,30 +539,66 @@ export function ConsommationPanel({ intervention, onChanged }) {
     } finally { setBusy(false) }
   }
 
-  if (loading) return <PanelLoading label="matériel consommé" />
+  // Numéros relevés sur CETTE intervention (le « releve » servi couvre tout le chantier), file comprise.
+  // Ligne hors devis, ou produit porté par deux lignes : aucun rapprochement.
+  const releves = (li) => {
+    if (li.hors_nomenclature || !li.produit) return 0
+    if ((data?.lignes || []).filter((l) => l.produit === li.produit && !l.hors_nomenclature).length > 1) return 0
+    const produit = attendus?.produits?.find((p) => p.produit_id === li.produit)
+    if (!produit) return 0
+    return new Set([
+      ...(produit.series || []).filter((s) => s.intervention === id),
+      ...enFile(ops, FIELD_OPS.SERIAL, id).filter((p) => p.produit === li.produit),
+    ].map((s) => numeroNormalise(s.numero_serie)).filter(Boolean)).size
+  }
+  const reprendre = (li, n) => {
+    setReprises((r) => ({ ...r, [li.id]: n }))
+    saisirUtilisee(li, String(n))
+  }
+
+  if (loading) return <PanelLoading label="du matériel consommé" />
   if (!data) return <PanelUnavailable label="Réconciliation indisponible." />
 
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-3 py-2 text-sm">
       {data.valide && <Badge tone="success">Validée — stock mis à jour</Badge>}
+      {!data.valide && (data.lignes || []).some((li) => !li.hors_nomenclature) && (
+        <p role="note" className="rounded border border-border p-2 text-[13px]">
+          Les quantités « Utilisé » sont pré-remplies avec le prévu : corrigez-les avec ce qui a
+          réellement été posé avant de valider.
+        </p>
+      )}
       {(data.lignes || []).map((li) => (
         <div key={li.id} className="rounded border border-border p-2">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate font-medium">{li.designation}
               {li.hors_nomenclature && <Badge className="ml-1">hors devis</Badge>}</span>
-            <span className="text-[12px] text-muted-foreground">Prévu : {li.quantite_prevue}</span>
+            <span className="text-[12px] text-muted-foreground">Prévu : {toNumber(li.quantite_prevue) === null ? 'à renseigner' : formatNumber(li.quantite_prevue)}</span>
           </div>
           <div className="mt-1 flex items-center gap-2">
             <label className="text-[12px] text-muted-foreground">Utilisé</label>
-            <Input className="w-24" type="number" step="any" defaultValue={li.quantite_utilisee}
+            <Input key={reprises[li.id] ?? 'servie'} className="w-24" type="number" step="any"
+              aria-label={`Utilisé : ${li.designation}`}
+              defaultValue={reprises[li.id] ?? toNumber(li.quantite_utilisee) ?? ''}
               disabled={data.valide || busy}
-              onBlur={(e) => patchLigne(li, { ligne: li.id, quantite_utilisee: e.target.value })} />
+              onBlur={(e) => saisirUtilisee(li, e.target.value)} />
             {li.justification_requise && (
               <Badge tone="danger" className="flex items-center gap-1">
                 <AlertTriangle className="size-3" aria-hidden="true" /> Justifier l'écart
               </Badge>)}
           </div>
+          {!data.valide && releves(li) > 0
+            && releves(li) < toNumber(affichees[li.id] ?? li.quantite_utilisee) && (
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px]">
+              <span>{formatNumber(releves(li))} {releves(li) > 1 ? 'numéros relevés' : 'numéro relevé'}</span>
+              <Button type="button" variant="outline" className="min-h-[44px]" disabled={busy}
+                aria-label={`Reprendre ${releves(li)} pour ${li.designation}`}
+                onClick={() => reprendre(li, releves(li))}>
+                Reprendre {formatNumber(releves(li))}
+              </Button>
+            </div>
+          )}
           {li.variance !== 0 && (
             <Textarea className="mt-1.5" rows={2} placeholder="Justification de l'écart"
               defaultValue={li.justification} disabled={data.valide || busy}
@@ -505,10 +621,14 @@ export function ConsommationPanel({ intervention, onChanged }) {
         </div>
       )}
 
-      {!data.valide && (
-        <Button size="sm" disabled={busy} onClick={valider}>
-          <ListChecks className="size-4" aria-hidden="true" /> Valider la consommation
-        </Button>
+      {/* ACHT1529 — sans le droit servi, le geste est retiré ; clé absente : comme avant. */}
+      {!data.valide && (intervention.peut_valider === false
+        ? <p className="text-[13px] text-muted-foreground">
+            La validation, qui sort le matériel du stock, se fait au bureau.
+          </p>
+        : <Button size="sm" disabled={busy} onClick={valider}>
+            <ListChecks className="size-4" aria-hidden="true" /> Valider la consommation
+          </Button>
       )}
     </div>
     </ErrorBoundary>
@@ -583,7 +703,7 @@ export function MemosPanel({ intervention, onChanged }) {
     catch (err) { toastErreurNonAffichee(err, 'Édition impossible.') }
   }
 
-  if (loading) return <PanelLoading label="mémos vocaux" />
+  if (loading) return <PanelLoading label="des mémos vocaux" />
   if (echec) return <PanelUnavailable label="Mémos non chargés." onRetry={load} />
   return (
     <ErrorBoundary>
@@ -598,12 +718,12 @@ export function MemosPanel({ intervention, onChanged }) {
       {suppression.champ}
       {rows.length === 0
         ? <span className="text-[12px] text-muted-foreground">Aucun mémo.</span>
-        : rows.map((m) => (
+        : rows.map((m, rang) => (
           <div key={m.id} className="rounded border border-border p-2">
             <div className="flex items-center justify-between gap-2">
-              {m.audio_url && <audio src={m.audio_url} controls className="h-8 w-full max-w-[220px]" />}
+              {m.audio_url && <audio src={m.audio_url} controls className="h-8 w-full min-w-0 max-w-[220px]" />}
               <button type="button" disabled={busy || suppression.busy} onClick={() => remove(m.id)}
-                title="Supprimer" className="text-destructive disabled:opacity-50">
+                title="Supprimer" className={CORBEILLE} aria-label={`Supprimer le mémo ${rang + 1}`}>
                 <Trash2 className="size-4" aria-hidden="true" />
               </button>
             </div>
@@ -657,7 +777,7 @@ export function ReservesPanel({ intervention, onChanged }) {
 
   // ACHT1528 — une réserve retirée ne compte plus ; elle reste lisible, sans geste.
   const enVigueur = rows.filter((r) => !r.retrait)
-  if (loading) return <PanelLoading label="réserves" />
+  if (loading) return <PanelLoading label="des réserves" />
   if (echec) return <PanelUnavailable label="Réserves non chargées." onRetry={load} />
   return (
     <ErrorBoundary>
@@ -725,7 +845,7 @@ export function ToolReturnPanel({ intervention, onChanged }) {
     } catch (err) { toastErreurNonAffichee(err, 'Confirmation impossible.') } finally { setBusy(false) }
   }
 
-  if (loading) return <PanelLoading label="retour d'outillage" />
+  if (loading) return <PanelLoading label="du retour d'outillage" />
   if (echec) return <PanelUnavailable label="Retours d'outils non chargés." onRetry={load} />
   if (rows.length === 0) return <PanelUnavailable label="Aucun outil dans le kit de préparation." />
   return (
@@ -750,14 +870,20 @@ export function ToolReturnPanel({ intervention, onChanged }) {
 export function SafetyPanel({ intervention, onChanged }) {
   const id = intervention.id
   const [data, setData] = useState(null)
+  const [copieDu, setCopieDu] = useState(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
 
-  const load = useCallback(() => installationsApi.getSafety(id)
-    .then((r) => setData(r.data))
-    .catch(() => setData(null))
+  const load = useCallback(() => lireSecurite(id)
+    .then((r) => { setData(r.data); setCopieDu(r.copieDu) })
+    // Lecture ratée sans copie : on garde ce qui est à l'écran ; un refus, lui, le retire.
+    .catch((err) => { if (estRefus(err)) setData(null) })
     .finally(() => setLoading(false)), [id])
   useEffect(() => { load() }, [load])
+  const { ops } = useSaisiesEnAttente(load)
+  const coches = new Map(enFile(ops, FIELD_OPS.COCHER_SAFETY, id).map((p) => [p.cle, !!p.coche]))
+  const items = (data?.items || []).map((it) => (
+    !data.signe && coches.has(it.cle) ? { ...it, coche: coches.get(it.cle) } : it))
 
   const toggle = async (cle, coche) => {
     setBusy(true)
@@ -772,15 +898,21 @@ export function SafetyPanel({ intervention, onChanged }) {
   const sign = async () => {
     setBusy(true)
     try { await installationsApi.signerSafety(id); toast.success('Consignes signées.'); await load(); onChanged?.() }
-    catch (err) { toast.error(apiErrorMessage(err, 'Signature impossible.')) } finally { setBusy(false) }
+    catch (err) { toastEchecSansFile(err, 'Consignes non signées', 'Signature impossible.') } finally { setBusy(false) }
   }
 
-  if (loading) return <PanelLoading label="consignes de sécurité" />
-  if (!data) return <PanelUnavailable label="Consignes indisponibles." />
+  if (loading) return <PanelLoading label="des consignes de sécurité" />
+  if (!data) return <PanelUnavailable label="Consignes indisponibles." onRetry={load} />
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-2 py-2 text-sm">
-      {(data.items || []).map((it) => (
+      {!data.signe && (copieDu || coches.size > 0) && (
+        <p role="status" className="rounded border border-border p-2 text-[13px]">
+          Sans réseau, les cases cochées sont gardées sur le téléphone et partent au retour du réseau.
+          La signature, elle, n'est pas gardée : signez quand le réseau est revenu.
+        </p>
+      )}
+      {items.map((it) => (
         <label key={it.cle} className="flex items-center gap-2 rounded border border-border p-2">
           <Checkbox checked={it.coche} disabled={busy || data.signe}
             onCheckedChange={(v) => toggle(it.cle, !!v)} />
@@ -791,7 +923,7 @@ export function SafetyPanel({ intervention, onChanged }) {
       ))}
       {data.signe
         ? <Badge tone="success">Signé par {data.signe_par_nom} le {dateHeureMaroc(data.signe_le)}</Badge>
-        : <Button size="sm" disabled={busy || (data.items || []).some((it) => !it.coche)} onClick={sign}>Signer les consignes</Button>}
+        : <Button size="sm" disabled={busy || coches.size > 0 || items.some((it) => !it.coche)} onClick={sign}>Signer les consignes</Button>}
     </div>
     </ErrorBoundary>
   )
@@ -801,13 +933,14 @@ export function SafetyPanel({ intervention, onChanged }) {
 export function FichePanel({ intervention, onChanged }) {
   const id = intervention.id
   const [releve, setReleve] = useState(null)
+  const [echec, setEchec] = useState(false)
   const [loading, setLoading] = useState(true)
   const [erreurs, setErreurs] = useState({})
   const [brouillons, setBrouillons] = useState({})
 
   const load = useCallback(() => installationsApi.getFiche(id)
-    .then((r) => { setReleve(r.data) })
-    .catch(() => setReleve(null))
+    .then((r) => { setReleve(r.data); setEchec(false) })
+    .catch(() => setEchec(true)) // illisible ≠ aucune fiche
     .finally(() => setLoading(false)), [id])
   useEffect(() => { load() }, [load])
 
@@ -818,15 +951,23 @@ export function FichePanel({ intervention, onChanged }) {
       await load()
       setBrouillons((b) => { const { [v.id]: _, ...reste } = b; return reste })
       onChanged?.()
-    } catch (err) { setErreurs((e) => ({ ...e, [v.id]: apiErrorMessage(err, 'Enregistrement impossible.') })) }
+    } catch (err) {
+      const message = sansReponse(err)
+        ? `Valeur non enregistrée : ${raisonEchec(err)}.`
+        : apiErrorMessage(err, 'Enregistrement impossible.')
+      setErreurs((e) => ({ ...e, [v.id]: message }))
+    }
   }
 
-  if (loading) return <PanelLoading label="la fiche" />
-  if (!releve) return null
+  if (loading) return <PanelLoading label="de la fiche" />
+  if (!releve && echec) return <PanelUnavailable label="Fiche non chargée." onRetry={load} />
+  if (!releve?.valeurs?.length) {
+    return <PanelUnavailable label="Aucune fiche à remplir pour ce type d'intervention." />
+  }
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-2 py-2 text-sm">
-      {(releve.valeurs || []).map((v) => (
+      {releve.valeurs.map((v) => (
         <div key={v.id} className="flex flex-col gap-1 rounded border border-border p-2">
           {v.champ_type === 'case' ? (
             <label className="flex items-center gap-2">

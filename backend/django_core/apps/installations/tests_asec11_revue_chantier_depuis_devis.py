@@ -79,14 +79,37 @@ class ChantierDepuisDevisRolesVentesTests(TestCase):
                                  getattr(resp, 'data', None))
 
     def test_les_autres_routes_restent_fermees_au_commercial(self):
-        # ACHT1427 — seule « à facturer » est rouverte ; le reste du module → 403
+        # ACHT1427 — « à facturer » est rouverte (et « materiel », D-CHL5-10,
+        # test suivant) ; le reste du module → 403
         # pour le lecteur de l'état (Admin Ventes garde tous ses accès).
         base = '/api/django/installations/chantiers/'
         for nom_role in ('Commercial', 'Commercial responsable'):
             api = self._api(nom_role)
-            for suffixe in ('synthese/', 'gantt/', 'materiel/', 'aujourdhui/'):
+            for suffixe in ('synthese/', 'gantt/', 'aujourdhui/'):
                 with self.subTest(role=nom_role, route=suffixe):
                     self.assertEqual(api.get(base + suffixe).status_code, 403)
+
+    def test_le_commercial_lit_materiel_a_charger_seulement(self):
+        # D-CHL5-10 (Reda, 23/12/2026 — docs/audits/l5-chantiers/lot3/
+        # DECISIONS-2312.md) : « Technicien et commercial sans droit d'achat :
+        # "à charger" seulement ». ``materiel`` est donc une lecture ouverte
+        # au commercial (``permissions.LECTURES_VENTES_CONSERVEES``), réduite
+        # au seul bloc « à charger » : ni approvisionnement, ni manque à
+        # commander, ni aucun prix ou montant.
+        import json
+        url = '/api/django/installations/chantiers/materiel/'
+        for nom_role in ('Commercial', 'Commercial responsable'):
+            with self.subTest(role=nom_role):
+                resp = self._api(nom_role).get(url)
+                self.assertEqual(resp.status_code, 200,
+                                 getattr(resp, 'data', None))
+                self.assertEqual(set(resp.data), {'date', 'a_charger'})
+                self.assertEqual(set(resp.data['a_charger']),
+                                 {'jour', 'equipes'})
+                brut = json.dumps(resp.data, default=str).lower()
+                for interdit in ('prix', 'montant', 'cout', 'coût', 'achat',
+                                 'marge', 'total_ht', 'total_ttc'):
+                    self.assertNotIn(interdit, brut)
 
     def test_roles_sans_ventes_toujours_refuses(self):
         # Commercial terrain / Viewer : ni code installations d'écriture ni

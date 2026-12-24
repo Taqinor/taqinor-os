@@ -68,7 +68,7 @@ async function binaryUploader(entry) {
     { type: entry.type || 'image/jpeg' })
   if (entry.op_type === BINARY_OPS.PHOTO_INTERVENTION) {
     return installationsApi.ajouterPhoto(
-      entry.meta.intervention, file, entry.meta.slot)
+      entry.meta.intervention, file, entry.meta.slot, undefined, entry.meta.geo)
   }
   if (entry.op_type === BINARY_OPS.PHOTO_VISITE) {
     // Import DYNAMIQUE : la file peut être vidée sans que l'app Visites ait
@@ -100,11 +100,12 @@ export const binaryOutbox = new BinaryOutbox({
  * échec RÉSEAU : une erreur applicative doit rester visible, pas être filée.
  * Relaie `OutboxQuotaError` (message français prêt à afficher).
  */
-export async function queuePhoto(blob, { intervention, slot }) {
+export async function queuePhoto(blob, { intervention, slot, geo }) {
   const bytes = await blob.arrayBuffer()
   const id = await binaryOutbox.enqueue(
     BINARY_OPS.PHOTO_INTERVENTION,
-    { intervention, slot },
+    // La position et l'heure de la PRISE voyagent avec la photo, pas celles du renvoi.
+    { intervention, slot, ...(geo && { geo }) },
     { bytes, name: blob.name || 'photo.jpg', type: blob.type || 'image/jpeg' },
   )
   notifyOfflineOutboxChange()

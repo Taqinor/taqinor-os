@@ -14,11 +14,13 @@
   min-width: 0;
 }
 .ch-coque .ch-coque__ecran { flex: 1 1 auto; min-width: 0; }
-/* Un seul fond, celui de la maquette, sous TOUT le module : la page derrière la coque
-   (contenu plus haut que la fenêtre, téléphone, rebond de défilement) et la zone des vues,
-   qui gardait le gris-bleu des écrans de leads (.lp-view-area). */
-body:has(.chantiers-v2.ch-coque),
-.layout-content:has(.chantiers-v2.ch-coque) { background: var(--ch-fond); }
+/* Un seul fond, celui de la maquette, sous TOUT le module. Plein cadre, la coque couvre déjà
+   la fenêtre et suit la hauteur de son contenu ; DANS le cadre de l'ERP (téléphone), son ombre
+   remplit les marges du cadre, qui la coupe à ses bords. Les jetons --ch-* n'existent que sous
+   .chantiers-v2 : le fond part donc de la coque, jamais de la page. La zone des vues perd le
+   gris-bleu des écrans de leads (.lp-view-area). */
+.chantiers-v2.ch-coque { background: var(--ch-fond); }
+.chantiers-v2.ch-coque:not([data-cadre='plein']) { box-shadow: 0 0 0 100vmax var(--ch-fond); }
 .chantiers-v2.ch-coque .lp-view-area { background: transparent; }
 
 .ch-coque .ch-rail {
