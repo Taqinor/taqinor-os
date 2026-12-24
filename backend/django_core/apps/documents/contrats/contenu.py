@@ -1493,9 +1493,6 @@ def ecart_regle(prix, paye, avoirs, langue, reste=None):
             f'retenue à la source ou abandon de créance.')
 
 
-#: Une ligne recopiée d'une réserve du chantier, même corrigée ou traduite :
-#: elle finit par la date de signalement entre parenthèses.
-_LIGNE_DU_CHANTIER = re.compile(r'\([^()]*\d{2}/\d{2}/\d{4}[^()]*\)\s*$')
 _POSE_DATEE = ('Pose le ', 'Pose commencée le ', 'Date de pose à convenir',
                'التركيب يوم ', 'بدأ التركيب يوم ', 'تاريخ التركيب يُحدَّد')
 
@@ -1510,24 +1507,35 @@ def _date_de_pose_relue(contenu, chantier, langue):
         bloc['suite'] = _livraison_defaut(chantier, langue)['suite']
 
 
+def _lignes_ecrites(lignes, du_chantier):
+    """Les lignes ÉCRITES À LA MAIN d'une liste de réserves : la liste moins,
+    pour CHAQUE réserve ouverte du chantier, AU PLUS UNE ligne strictement
+    égale à la sienne (elle s'imprime de toute façon, relue). Aucune règle de
+    forme ni de ressemblance : une ligne qui n'est pas, mot pour mot, celle
+    d'une réserve ouverte reste — rien n'est jamais retiré d'un PV."""
+    reste = list(du_chantier)
+    ecrites = []
+    for ligne in lignes or []:
+        if ligne in reste:
+            reste.remove(ligne)
+        else:
+            ecrites.append(ligne)
+    return ecrites
+
+
 def _reserves_du_chantier(contenu, chantier):
-    """Procès-verbal de RÉCEPTION, contenu VIVANT (un acte émis ou signé
-    garde son contenu figé) : les réserves OUVERTES du chantier sont RELUES à
-    chaque construction (``reserves_chantier``, lecture seule pour l'éditeur)
-    et toujours imprimées ; le texte écrit à la main sur l'acte
-    (``reserves_ecrites``) s'y AJOUTE et ne les remplace jamais. Une ligne
-    recopiée d'une réserve du chantier (levée ou retirée depuis) n'est pas un
-    texte écrit : elle disparaît avec la réserve. ``reserves`` = ce qui
-    s'imprime ; ``reception.avec_reserves`` coche la case d'office."""
+    """PV de RÉCEPTION, contenu vivant : les réserves OUVERTES du chantier
+    (celles de l'écran Réception) sont imprimées par l'acte, relues à chaque
+    construction (``reserves_chantier``, lecture seule pour l'éditeur) ; ce
+    que quelqu'un a écrit à la main (``reserves_ecrites``) s'y AJOUTE, tel
+    quel. L'enregistrement (``personnaliser``) ne garde que l'écrit : une
+    réserve corrigée ou levée ensuite ne laisse pas d'ancienne ligne. Un acte
+    émis garde son contenu figé (``contenu_de``)."""
     if contenu.get('type') != T.RECEPTION:
         return
     from apps.installations.selectors_recette import reserves_pour_acte
     ouvertes, datees = reserves_pour_acte(chantier)
-    # Une ligne recopiée du chantier se reconnaît à sa FORME (la date de
-    # signalement en fin de ligne), pas à son texte : corrigée, traduite ou
-    # levée depuis, elle ne s'imprime ni en double ni après sa levée.
-    ecrites = [r for r in contenu.get('reserves') or []
-               if not (isinstance(r, str) and _LIGNE_DU_CHANTIER.search(r))]
+    ecrites = _lignes_ecrites(contenu.get('reserves'), ouvertes)
     contenu['reserves_chantier'] = ouvertes
     contenu['reserves_ecrites'] = ecrites
     contenu['reserves'] = ouvertes + ecrites
@@ -1654,6 +1662,12 @@ def personnaliser(acte, propre, langue='fr', lecture=None):
             textes[section] = valeur
         else:
             cible[section] = valeur
+    if acte.type == T.RECEPTION and isinstance(cible.get('reserves'), list):
+        # Seul l'ÉCRIT est gardé : les lignes des réserves ouvertes du
+        # chantier, servies à l'écran, sont relues à chaque construction.
+        from apps.installations.selectors_recette import reserves_pour_acte
+        cible['reserves'] = _lignes_ecrites(
+            cible['reserves'], reserves_pour_acte(acte.chantier)[0])
     if not textes:
         return cible
     avant = _construire(acte, langue, lecture, interne=True)[2]

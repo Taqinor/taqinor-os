@@ -462,26 +462,56 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
         self.assertEqual(frise.count('· reste'), 1)
         self.assertIn('16', frise.split('· reste')[1][:12])
 
-    def test_ligne_recopiee_du_chantier_reconnue_a_sa_forme_et_date_de_pose_relue(self):
-        """Critique tour 4 — une ligne recopiée d'une réserve du chantier
-        (corrigée, traduite, levée depuis) n'est pas un texte écrit ; l'acte
-        de livraison relit une phrase de pose datée, pas une phrase libre."""
+    def test_reserve_ecrite_a_la_main_jamais_retiree_du_pv(self):
+        """Critique tour 5 (B1) — une réserve écrite à la main n'est JAMAIS
+        retirée par une relecture de son texte : date entre parenthèses, date
+        seule, parenthèses ; deux réserves distinctes au même texte s'impriment
+        toutes les deux ; seule la ligne mot pour mot d'une réserve ouverte
+        n'est pas répétée. L'enregistrement ne garde que l'écrit."""
+        from types import SimpleNamespace
         from unittest import mock
 
         from apps.documents.contrats import contenu as K
         from apps.documents.contrats import types as T
         from apps.installations import selectors_recette as SR
-        ouvertes = ['Goulotte à refixer au nord (signalée le 23/12/2026 ; à lever avant le 05/01/2027)']
-        acte = {'type': T.RECEPTION, 'reception': {}, 'reserves': [
-            'Goulotte à refixer (signalée le 23/12/2026)',      # texte corrigé depuis
-            'ملاحظة مترجمة (سُجّلت في 23/12/2026)',               # traduite
-            'Tuile remplacée (signalée le 20/12/2026)',          # levée depuis
-            'Nettoyage du local à finir']}
-        with mock.patch.object(SR, 'reserves_pour_acte', return_value=(ouvertes, True)):
+        ligne = 'Goulotte à refixer (signalée le 23/12/2026)'
+        ecrites = ['Tableau AC à étiqueter (à faire avant le 15/01/2027)',
+                   '15/01/2027', 'Coffret (côté nord)',
+                   'Ancienne réserve levée (signalée le 20/12/2026)']
+        acte = {'type': T.RECEPTION, 'reception': {}, 'reserves': [ligne] + ecrites}
+        with mock.patch.object(SR, 'reserves_pour_acte', return_value=([ligne], False)):
             K._reserves_du_chantier(acte, object())
-        self.assertEqual(acte['reserves_ecrites'], ['Nettoyage du local à finir'])
-        self.assertEqual(acte['reserves'], ouvertes + ['Nettoyage du local à finir'])
-        self.assertIs(acte['reception']['reserves_datees'], True)
+        self.assertEqual(acte['reserves_ecrites'], ecrites)
+        self.assertEqual(acte['reserves'], [ligne] + ecrites)
+        html = html_de({**exemple('pv_reception'), **acte})
+        for texte in ecrites:
+            self.assertIn(texte, html)
+        # Deux réserves distinctes, même texte : deux lignes ; l'écrit au même
+        # texte reste en plus (une ligne retirée au plus par réserve ouverte).
+        acte = {'type': T.RECEPTION, 'reception': {}, 'reserves': [ligne, ligne, ligne]}
+        with mock.patch.object(SR, 'reserves_pour_acte', return_value=([ligne, ligne], False)):
+            K._reserves_du_chantier(acte, object())
+        self.assertEqual(acte['reserves_chantier'], [ligne, ligne])
+        self.assertEqual(acte['reserves'], [ligne, ligne, ligne])
+        # Sans réserve ouverte, tout l'écrit s'imprime et la case suit.
+        acte = {'type': T.RECEPTION, 'reception': {}, 'reserves': ecrites[:1]}
+        with mock.patch.object(SR, 'reserves_pour_acte', return_value=([], False)):
+            K._reserves_du_chantier(acte, object())
+        self.assertEqual(acte['reserves'], ecrites[:1])
+        self.assertIn(ecrites[0], html_de({**exemple('pv_reception'), **acte}))
+        # Enregistrement : la ligne servie d'une réserve ouverte n'est pas stockée.
+        stocke = SimpleNamespace(type=T.RECEPTION, chantier=object(), surcharges={}, surcharges_ar={})
+        with mock.patch.object(SR, 'reserves_pour_acte', return_value=([ligne], False)):
+            garde = K.personnaliser(stocke, {'reserves': [ligne] + ecrites}, lecture=object())
+        self.assertEqual(garde['reserves'], ecrites)
+
+    def test_date_de_pose_relue_sur_la_seule_phrase_du_systeme(self):
+        """Critique tour 4 — l'acte de livraison relit une phrase de pose
+        datée, pas une phrase libre."""
+        from unittest import mock
+
+        from apps.documents.contrats import contenu as K
+        from apps.documents.contrats import types as T
         neuve = {'suite': 'Pose le 30 décembre 2026', 'suite_detail': ''}
         with mock.patch.object(K, '_livraison_defaut', return_value=neuve):
             for avant, apres in (('Pose le 24 décembre 2026', neuve['suite']),
@@ -528,7 +558,6 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
 
         from django.utils import timezone
 
-        from apps.documents.contrats import contenu as K
         from apps.installations import selectors_recette as SR, services
         quand = timezone.make_aware(datetime.datetime(2026, 12, 23, 10, 0))
 
@@ -544,7 +573,6 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
             'responsable : Karim équipe 2)',
             'Étiquette manquante (signalée le 23/12/2026)'])
         self.assertIs(datees, False)
-        self.assertTrue(all(K._LIGNE_DU_CHANTIER.search(ligne) for ligne in lignes))
 
     def test_frise_du_chantier_75_aux_montants_du_semis(self):
         """Verdict Réception RC4-1 — prix 81 000, encaissé 56 700, reste
@@ -1107,8 +1135,11 @@ class MontantsDesActesParRoleTests(TestCase):
         # texte manuel, plus une ligne écrite à la main ; la goulotte est
         # levée ensuite : elle sort du PV, la ligne écrite reste, à part.
         from apps.documents.models import ActeContractuel
-        ActeContractuel.objects.filter(pk=acte.pk).update(surcharges={
-            'reserves': [*contenu['reserves'], 'Nettoyage du local à finir']})
+        from apps.documents.contrats.contenu import personnaliser
+        garde = personnaliser(acte, {'reserves': [
+            *contenu['reserves'], 'Nettoyage du local à finir']})
+        self.assertEqual(garde['reserves'], ['Nettoyage du local à finir'])
+        ActeContractuel.objects.filter(pk=acte.pk).update(surcharges=garde)
         Reserve.objects.filter(pk=goulotte.pk).update(statut=Reserve.Statut.RESOLUE)
         acte.refresh_from_db()
         relu = construire_contenu(acte)
