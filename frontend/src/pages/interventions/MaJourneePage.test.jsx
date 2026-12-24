@@ -49,6 +49,7 @@ vi.mock('../../api/installationsApi', async () => ({
     // Fondateur 27/10/2026 — accord géolocalisation (undefined par défaut :
     // rien ne bloque dans les autres tests).
     getMonConsentementGps: vi.fn(),
+    getChantiersMateriel: vi.fn(),
     accepterConsentementGps: vi.fn(),
     getPlanPose: vi.fn(),
     getInstallation: vi.fn(() => Promise.reject(new Error('non mocké'))),
@@ -547,7 +548,7 @@ describe('MaJourneePage (ACHT1341)', () => {
     // ACHT1342 — « 60 panneaux 550 Wc, 4 rails de fixation » (pluriel français).
     const [a, b] = data.demain.a_charger
     expect([a.designation, b.designation]).toEqual(['Panneau 550 Wc', 'Rail de fixation'])
-    expect(within(ensuite).getByText(
+    expect(await within(ensuite).findByText(
       `${a.quantite} panneaux 550 Wc, ${b.quantite} rails de fixation`)).toBeInTheDocument()
 
     const or = container.querySelectorAll('.ch-journee__or')
@@ -1085,7 +1086,7 @@ describe('MaJourneePage (ACHT1341)', () => {
     installationsApi.getMaTournee.mockResolvedValue({ data: { ...arret(data), demain: { ...data.demain, a_charger: charge } } })
     render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
     const ensuite = await screen.findByRole('region', { name: 'Ensuite' })
-    expect(within(ensuite).getByText(
+    expect(await within(ensuite).findByText(
       `${a.quantite} panneaux 550 Wc, ${b.quantite} rails de fixation et 2 autres`)).toBeInTheDocument()
     expect(ensuite).not.toHaveTextContent('Onduleur')
     expect(within(ensuite).getByRole('link', { name: 'Voir la liste' })).toHaveAttribute('href', '/chantiers/materiel')
@@ -1170,9 +1171,11 @@ describe('MaJourneePage (ACHT1341)', () => {
     const { data } = reponseContrat('installations', 'ma_tournee_journee')
     installationsApi.getMaTournee.mockResolvedValue({
       data: { ...arret(data), demain: { ...data.demain, a_charger: null, heure_depart_depot: null } } })
+    // Tour 5 — l'écran Matériel, lu, ne dit rien non plus pour demain : là, la donnée est absente.
+    installationsApi.getChantiersMateriel.mockResolvedValue({ data: exempleContrat('installations', 'chantiers_materiel', 'exemple_vide') })
     render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
     const ensuite = await screen.findByRole('region', { name: 'Ensuite' })
-    expect(within(ensuite).getByText('à renseigner')).toBeInTheDocument()
+    expect(await within(ensuite).findByText('à renseigner')).toBeInTheDocument()
     expect(within(ensuite).getByRole('link', { name: 'Voir la liste' })).toHaveAttribute('href', '/chantiers/materiel')
     // ACHT1515 — le serveur ne porte aucune heure de départ prévue : la ligne est omise.
     expect(ensuite).not.toHaveTextContent('Départ du dépôt')
