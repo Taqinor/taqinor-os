@@ -361,6 +361,12 @@ export default function CoqueAtelier({
   useFermetureFeuille(feuille, () => setAvanceOuvert(false), `${lieu.pathname}${lieu.search}`)
   const carteVisible = cadre === CADRES.CARTE
 
+  // N7 — « Versions de la pose » est rangé sous Documents sans en être l'étape : en guidé, la barre garde allumée celle
+  // d'où l'on vient (aucune à l'arrivée par le lien). Ajustement au rendu, comme `ongletVu` plus bas.
+  const surLesVersions = !expert && cleActive === 'versions'
+  const [etapeDOrigine, setEtapeDOrigine] = useState(null)
+  if (!surLesVersions && etapeDOrigine !== cleEtape) setEtapeDOrigine(cleEtape)
+
   // T4-X3-007 — un lien SUIVI dans l'atelier (clic sur un lien qui change `?onglet=`) vers un panneau que l'écran de l'étape
   // ne monte pas ouvre la feuille « Avancé » sur lui. Le clic sur une étape change aussi `?onglet=` (vers son premier
   // panneau) : ce changement-là, posé par `choisirEtape`, porte `state.etapeChoisie` et n'ouvre jamais la feuille.
@@ -623,7 +629,7 @@ export default function CoqueAtelier({
           {alertes}
         </BandeauAlertes>
         <div id="rp9-studio" className="cal-coque-corps">
-          <RailEtapes calepinageId={calepinageId} cache={!!presentation} etapeActive={cleEtape} parcours={parcours} onChoisir={allerA}
+          <RailEtapes calepinageId={calepinageId} cache={!!presentation} etapeActive={surLesVersions ? etapeDOrigine : cleEtape} parcours={parcours} onChoisir={allerA}
             avance={feuille || (expert && !tiroir)} onAvance={setAvanceOuvert} />
           <main className="cal-coque-centre">
             <div id="rp9-studio-scene" className="cal-coque-scene" hidden={!carteVisible}>
