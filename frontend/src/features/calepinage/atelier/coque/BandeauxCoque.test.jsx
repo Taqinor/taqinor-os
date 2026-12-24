@@ -1624,3 +1624,16 @@ describe('TEL-FACTURE — poignée du tiroir : une raison passe à la ligne sous
     expect(FEUILLE_COQUE()).toContain('.cal-coque .cal-tiroir-phrase { display: block; white-space: normal; }')
   })
 })
+
+describe('TEL-44 — au doigt, les liens et le « ? » de l’atelier font 44 px', () => {
+  it('la feuille donne aux liens des listes leur ligne de 44 px et ôte au « ? » sa marge qui le faisait recouvrir', () => {
+    const css = FEUILLE_COQUE()
+    const debut = css.indexOf('TEL-44')
+    expect(debut).toBeGreaterThan(-1)
+    const bloc = css.slice(debut, css.indexOf('\n}', debut))
+    expect(bloc).toContain('@media (pointer: coarse)')
+    expect(bloc).toContain('.cal-coque li a.underline,')
+    expect(bloc).toContain('min-height: 44px')
+    expect(bloc).toContain(".cal-coque li button.size-11[aria-label^='Pourquoi'] { margin-block: 0; }")
+  })
+})

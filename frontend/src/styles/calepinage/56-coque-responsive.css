@@ -220,6 +220,13 @@
 @media (pointer: coarse) {
   .cal-coque .cal-coque-avance a { display: inline-flex; align-items: center; min-height: 44px; }
 }
+/* TEL-44 — au doigt : les liens d'une liste prennent leur ligne de 44 px (la liste s'allonge, rien ne se chevauche) et le « ? »
+   d'un chiffre ne mord plus sur la ligne suivante, qui le recouvrait. */
+@media (pointer: coarse) {
+  .cal-coque li a.underline,
+  .cal-coque a[href='/calepinage/reglages#site'] { display: inline-flex; align-items: center; min-height: 44px; }
+  .cal-coque li button.size-11[aria-label^='Pourquoi'] { margin-block: 0; }
+}
 
 /* ── ACAL1801 — BUREAU (≥ 1 280 px, maquettes v2 Main et Resultats) : LA CARTE EST LE DÉCOR. ────────────────
    Bandeau (16,16 · 56 de haut · rayon 16), rail (76 de large · rayon 20) et panneau d'étape (384 · rayon 20) flottent à

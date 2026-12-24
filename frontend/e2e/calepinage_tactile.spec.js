@@ -1111,3 +1111,17 @@ for (const [largeur, hauteur] of [[390, 844], [844, 390]]) {
     })
   })
 }
+
+test.describe('TEL-44 — au téléphone, les liens et le « ? » des résultats font 44 px', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  test('chaque lien de liste, chaque « ? » et le lien de la fiche du lead ont une cible de 44 px', async ({ page }) => {
+    test.setTimeout(600_000)
+    await ouvrirAuTelephone(page)
+    await page.getByTestId('cal-etape-resultats').click()
+    const cibles = page.locator('.cal-coque li a.underline, .cal-coque li button[aria-label^="Pourquoi"]').filter({ visible: true })
+    for (const cible of await cibles.all()) {
+      await cible.scrollIntoViewIfNeeded()
+      expect((await cible.boundingBox()).height, await cible.textContent()).toBeGreaterThanOrEqual(43.5)
+    }
+  })
+})
