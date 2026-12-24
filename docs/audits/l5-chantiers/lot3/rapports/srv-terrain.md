@@ -32,6 +32,17 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+## EN TÊTE — critique adverse du tour 4 (tout dans le commit 69b1b80266)
+
+- **(1) Numéro d'un client opposé dans la fiche du chantier — fermé.** `InstallationSerializer.to_representation` (un seul endroit : la ligne 576 est la classe, la 777 sa méthode) passe `contact_site_telephone` par `telephone_servi_au_terrain`. `serializers.py` est d'un autre lot : je n'y ai ajouté que cet appel. Rejoué sans base : la règle rend `None`, la fiche rend `None`. Le bureau garde le numéro.
+- **(2) Avoir : frise et encadré — fermé, UNE source.** L'acte ne calcule pas de reste : il lit `solde_devis['restant']`, la même formule que le « reste à payer » de la fiche et de la page du client (`etat_vente` : dû des factures émises + reste à facturer). **Ce que cette source fait d'un avoir : il réduit le reste.** Exemple demandé (prix 81 000, payé 24 300, avoir 8 100) : reste = **48 600**. Acte de livraison : tranche matériel « à régler · reste 40 500 », solde 8 100 à venir, encadré 40 500. PV de réception : 40 500 + 8 100 à régler, encadré 48 600. Règle posée : l'encadré = la somme des tranches « à régler » de la frise (plusieurs tranches peuvent l'être). Test sans base → OK.
+- **Réserve corrigée ou traduite** : une ligne recopiée du chantier se reconnaît à sa FORME (date de signalement entre parenthèses en fin de ligne), plus à son texte ; corrigée, traduite ou levée, elle ne s'imprime ni en double ni après sa levée. Limite dite : pas de rattachement par identifiant (le contenu d'un acte ne garde que du texte) ; une réserve écrite à la main qui finirait par « (… JJ/MM/AAAA) » serait prise pour une ligne du chantier.
+- **Délai de levée** : `Reserve.date_echeance` est lue et imprimée sur la ligne de la réserve (« à lever avant le … ») ; délai saisi sur l'acte = imprimé au titre ; ni l'un ni l'autre = une seule formule, « délai de levée à convenir ». Mot arabe doublé retiré. NON changé : la phrase « s'engage à lever dans le délai indiqué » (texte d'engagement, à faire relire avec les autres).
+- **Date de pose figée par une personnalisation** : tant que l'acte est vivant, une phrase de pose datée (« Pose le X », « Date de pose à convenir », et l'arabe) est relue à chaque construction ; une phrase écrite autrement à la main n'est pas touchée.
+- **`hkarim`** : un prénom tout en minuscules n'est plus servi (« votre conseiller ») ; pour les équipes, seulement s'il est aussi le début de l'identifiant.
+- Sorties : flake8 OK, `lint-imports` 22 gardés 0 cassé, `check_forme_code` OK, `check_api_shapes` OK, `check_openapi_shapes` OK, `check_ownership` OK ; 51 tests sans base → OK. Tests en base non lancés (dont l'ajout à `tests_journee_terrain`).
+
 ## EN TÊTE — contre-vérification à l'écran (pile 5f8ff3793f, avant mes derniers commits)
 
 | Point | État | Commit |
