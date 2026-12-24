@@ -8,6 +8,7 @@ import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import crmApi from '../../api/crmApi'
 import installationsReducer from '../../features/installations/store/installationsSlice'
+import { STATUS_COLORS } from '../../features/installations/statuses'
 import { ContexteCoque } from '../../features/installations/coque/contexteCoque'
 import VUE_ETAT from '../../../../backend/django_core/apps/installations/contract_samples/chantier_vue_etat.json'
 
@@ -36,6 +37,7 @@ const mocks = vi.hoisted(() => ({
   getChantiersSynthese: vi.fn(),
   getInstallation: vi.fn(),
   dnd: null,
+  plan: null,
 }))
 
 // Fin de lot L5 — le glisser n'est pas jouable sous jsdom (aucune géométrie) :
@@ -69,6 +71,18 @@ vi.mock('../../api/crmApi', async () => (await import('../../test/selectNatif'))
 vi.mock('../../api/savApi', async () => (await import('../../test/selectNatif')).savApiMock)
 
 vi.mock('../../api/ventesApi', async () => (await import('../../test/selectNatif')).ventesApiMock)
+
+// ACHT1400 — Leaflet n'est pas jouable sous jsdom : un faux `MapView` expose ses
+// marqueurs (l'échappement `escapeHtml` reste le vrai).
+vi.mock('../../components/MapView', async (importOriginal) => {
+  const { createElement: h } = await import('react')
+  return {
+    ...(await importOriginal()),
+    default: ({ markers, onMarkerClick, fitToMarkers }) => (mocks.plan = { markers, onMarkerClick }, h('ul', { 'data-testid': 'faux-plan', 'data-cadre': String(!!fitToMarkers) },
+      markers.map((m) => h('li', { key: m.id, 'data-position': `${m.lat},${m.lng}`, 'data-couleur': m.color, 'data-popup': m.popupHtml },
+        h('button', { type: 'button', onClick: () => onMarkerClick(m) }, m.label))))),
+  }
+})
 
 import InstallationsPage from './InstallationsPage'
 
@@ -589,5 +603,74 @@ describe('InstallationsPage (CHT28)', () => {
     await act(async () => { mocks.dnd.onDragEnd(glisser) })
     expect(screen.getByText(/d'une étape à la fois dans l'entonnoir/, { selector: '.kb-recul-msg' })).toBeInTheDocument()
     expect(mocks.updateInstallation).not.toHaveBeenCalled()
+  })
+})
+
+// ACHT1400 écart 2 — vue « Carte » : seulement quand des positions sont servies.
+describe('InstallationsPage · ACHT1400 : vue « Carte »', () => {
+  const chantiers = [
+    { id: 103, reference: 'CHT-103', client_nom: 'Riad Fassi', statut: 'planifie', retard: { en_retard: true, jours: 2 } },
+    { id: 108, reference: 'CHT-108', client_nom: 'Villa Idrissi', statut: 'signe' },
+  ]
+  const position = (installation_id, client, latitude, longitude, extra) => (
+    { installation_id, client, ville: 'Fès', statut: 'planifie', latitude, longitude, ...extra })
+  const positions = [
+    position(103, 'Riad Fassi', 34.0331, -5.0003, { ville: 'Fès <b>' }),
+    position(108, 'Villa Idrissi', 33.6, -7.6, { statut: 'signe' }),
+    position(999, 'Hors page', 33.1, -7.1),
+    position(107, 'Ferme Aït Lahcen', null, null),
+  ]
+  const ouvrir = async (servies) => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 2, results: chantiers } })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: { positions: servies } })
+    renderPage('/chantiers', undefined, { plein: true })
+    await screen.findByText('Riad Fassi')
+    await act(async () => {})
+  }
+  const boutonCarte = () => screen.queryByRole('button', { name: 'Carte' })
+  const marqueurs = (plan) => within(plan).getAllByRole('button').map((b) => b.textContent)
+
+  it.each([['clé absente', undefined], ['liste vide', []], ['aucune position renseignée', [position(107, 'X', null, null)]]])(
+    '%s : pas de bouton « Carte », vue mémorisée repliée sur « Par étape » sans la réécrire', async (_, servies) => {
+      localStorage.setItem('taqinor.chantiers.view', 'carte')
+      await ouvrir(servies)
+      expect(boutonCarte()).toBeNull()
+      expect(screen.getByRole('button', { name: 'Par étape' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByTestId('faux-plan')).toBeNull()
+      expect(localStorage.getItem('taqinor.chantiers.view')).toBe('carte')
+    })
+
+  it('positions servies : un marqueur par position non nulle, la phrase des absents, clic = fiche', async () => {
+    await ouvrir(positions)
+    fireEvent.click(boutonCarte())
+    const plan = await screen.findByTestId('faux-plan')
+    expect(boutonCarte()).toHaveAttribute('aria-pressed', 'true')
+    expect(localStorage.getItem('taqinor.chantiers.view')).toBe('carte')
+    expect(plan).toHaveAttribute('data-cadre', 'true')
+    expect(marqueurs(plan)).toEqual(['Riad Fassi', 'Villa Idrissi', 'Hors page'])
+    const riad = within(plan).getByText('Riad Fassi').closest('li')
+    expect(riad).toHaveAttribute('data-position', '34.0331,-5.0003')
+    expect(riad.getAttribute('data-popup')).toContain('Fès &lt;b&gt;')
+    expect(riad.getAttribute('data-popup')).toContain('Planifié')
+    expect(riad.getAttribute('data-couleur')).toBe(STATUS_COLORS.planifie)
+    expect(screen.getByText('1 chantier sans position : renseignez la position du site dans la fiche.')).toBeInTheDocument()
+
+    fireEvent.click(within(plan).getByRole('button', { name: 'Hors page' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const avant = mocks.plan
+    fireEvent.click(within(plan).getByRole('button', { name: 'Riad Fassi' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    // Ouvrir la fiche ne redessine pas la carte (MapView recadre sur toute prop neuve).
+    expect(mocks.plan.markers).toBe(avant.markers)
+    expect(mocks.plan.onMarkerClick).toBe(avant.onMarkerClick)
+  })
+
+  it('un filtre actif restreint les marqueurs aux chantiers affichés ; rien à nommer quand tout est situé', async () => {
+    await ouvrir(positions)
+    fireEvent.click(boutonCarte())
+    await screen.findByTestId('faux-plan')
+    fireEvent.click(screen.getByRole('button', { name: 'En retard' }))
+    expect(marqueurs(screen.getByTestId('faux-plan'))).toEqual(['Riad Fassi'])
+    expect(screen.queryByText(/sans position/)).toBeNull()
   })
 })

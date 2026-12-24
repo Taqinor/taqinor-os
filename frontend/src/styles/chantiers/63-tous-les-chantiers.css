@@ -285,6 +285,8 @@
 }
 
 /* ---- ACHT1400 — vue « Liste » : une ligne par chantier ---- */
+/* Vue « Carte » : les calques Leaflet restent dans leur plan. */
+.chantiers-v2 .cte-plan { flex: 1; min-height: 0; overflow: auto; isolation: isolate; }
 .chantiers-v2 .cte-liste { display: flex; flex: 1; flex-direction: column; gap: 6px; }
 .chantiers-v2 .cte-ligne {
   display: grid;

@@ -24,8 +24,8 @@ import PageErreurChargement from '../../components/PageErreurChargement'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import useStatutConfig from '../../features/parametres/useStatutConfig'
 import FilterBar from './FilterBar'
-import ListView, { ListeChantiers } from './views/ListView'
-import KanbanView, { VueParEtape } from './views/KanbanView'
+import ListView, { CarteChantiers, ListeChantiers } from './views/ListView'
+import KanbanView, { VueParEtape, estSituee } from './views/KanbanView'
 import InstallationsSkeleton from './views/InstallationsSkeleton'
 import { useConfirmDialog } from '../../ui/confirm'
 import { toastWithUndo } from '../../lib/toast'
@@ -45,7 +45,7 @@ import useEstTelephone from '../../hooks/useEstTelephone'
 const heureFr = (d) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
 const VIEW_KEY = 'taqinor.chantiers.view'
-const VALID_VIEWS = ['etape', 'liste', 'tableau', 'kanban', 'calendrier']
+const VALID_VIEWS = ['etape', 'liste', 'carte', 'tableau', 'kanban', 'calendrier']
 
 // VX218 — horodatage de la dernière visite de l'écran (localStorage), pour
 // distinguer un chantier NOUVELLEMENT confié d'un ancien (badge « Nouveau »).
@@ -300,12 +300,16 @@ export default function InstallationsPage() {
   // lot 2 — sur téléphone aussi, « Par étape » d'abord : la Liste (ancien écran)
   // y montrait les filtres avant le chantier du technicien.
   const telephone = useEstTelephone()
-  const view = vueChoisie ?? (plein || telephone ? 'etape' : 'tableau')
+  const vueVoulue = vueChoisie ?? (plein || telephone ? 'etape' : 'tableau')
+  // Synthèse SERVIE (lue plus bas) : « Carte » n'existe qu'avec une position ; sans
+  // elle, « Par étape » s'affiche sans réécrire la préférence.
+  const [syntheseServeur, setSyntheseServeur] = useState(null)
+  const view = vueVoulue === 'carte' && !syntheseServeur?.positions?.some(estSituee) ? 'etape' : vueVoulue
 
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const enEtape = view === 'etape'
-  // ACHT1400 — les deux vues de la maquette partagent le cadre (sans l'ancien en-tête).
-  const enCadre = enEtape || view === 'liste'
+  // ACHT1400 — les vues de la maquette partagent le cadre (sans l'ancien en-tête).
+  const enCadre = enEtape || view === 'liste' || view === 'carte'
 
   // VX218 — badge « Nouveau » : chantiers assignés à moi depuis ma dernière
   // visite (lue UNE fois au montage — figée pour la session, sinon le badge
@@ -353,7 +357,7 @@ export default function InstallationsPage() {
     setVueChoisie(v)
     // Les vues de la maquette n'ont pas de filtre de statut visible : un statut
     // choisi en « Tableau » n'y cache jamais des chantiers en silence.
-    if (v === 'etape' || v === 'liste') setFilters((f) => (f.statut ? { ...f, statut: EMPTY_FILTERS.statut } : f))
+    if (v === 'etape' || v === 'liste' || v === 'carte') setFilters((f) => (f.statut ? { ...f, statut: EMPTY_FILTERS.statut } : f))
     try { localStorage.setItem(VIEW_KEY, v) } catch { console.warn('InstallationsPage (InstallationsPage) : stockage indisponible') }
   }
 
@@ -451,7 +455,6 @@ export default function InstallationsPage() {
   // L5 coque-cadre — lus par TOUTES les vues : la Liste et « Par étape » montrent
   // le même chiffre par étape (avant : Liste « Clôturé 0 » recompté sur la page
   // chargée, Par étape « Clôturé 23 » servi).
-  const [syntheseServeur, setSyntheseServeur] = useState(null)
   useEffect(() => {
     // ACHT1427 — la synthèse n'est pas servie à la vue « etat » (403) : on attend la vue.
     if (!vueComplete) return undefined
@@ -699,6 +702,12 @@ export default function InstallationsPage() {
         )}
         {!showSkeleton && view === 'liste' && (
           <ListeChantiers items={filtered} synthese={syntheseServeur} onOpen={onOpen}
+            mine={filters.mine === 'only'} onVue={setView} onTous={() => setFilters(EMPTY_FILTERS)}
+            restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
+            onMine={() => setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))} />
+        )}
+        {!showSkeleton && view === 'carte' && (
+          <CarteChantiers items={filtered} synthese={syntheseServeur} onOpen={onOpen}
             mine={filters.mine === 'only'} onVue={setView} onTous={() => setFilters(EMPTY_FILTERS)}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
             onMine={() => setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))} />
