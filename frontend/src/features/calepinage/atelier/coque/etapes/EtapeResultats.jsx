@@ -816,6 +816,8 @@ export default function EtapeResultats({
       {autrePose && <PoseEcranDifferente enregistres={data.pose.total_modules} ecran={poseEcran?.panneaux ?? null} sansGeste={enregistrementEnCours || auto?.en_cours === true} />}
       {!complet && paves}
       {simule && <PanneauxNonRaccordes data={data} />}
+      {/* P05-1 / D-ACAL-316 — la note de l'équipe (`note_interne`), à part et jamais chez le client. */}
+      {simule && data?.note_interne && <p role="note" className="cal-res-alerte-texte" data-testid="cal-note-interne">{data.note_interne}</p>}
       {/* Lot 41 — la simulation a réussi, la conception est refusée : dit près du résultat (avant simulation, c'est la
           carte du bouton de calcul qui le dit). */}
       {simule && <AlerteConceptionRefusee calepinageId={id} donnees={data} />}
