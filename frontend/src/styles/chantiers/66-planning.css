@@ -144,12 +144,14 @@
   font-size: 12px; font-weight: 600; color: var(--ch-texte-3); line-height: 44px;
 }
 .chantiers-v2 .pl-grille__jour strong { font: 600 18px var(--ch-police-titre); color: var(--ch-texte-1); }
-/* ACHT1901 — bande météo de la maquette (36 px sous la tête des jours) : seul un jour
-   à risque porte une pastille ; la carte concernée le redit. */
-.chantiers-v2 .pl-grille[data-meteo='oui'] { grid-template-rows: 44px 36px; }
+/* ACHT1901 — bande météo de la maquette (36 px sous la tête des jours) : chaque jour dit son
+   état ; seul un jour à risque porte une pastille, que la carte concernée redit. */
+.chantiers-v2 .pl-grille[data-meteo='oui'] { grid-template-rows: 44px minmax(36px, auto); }
 .chantiers-v2 .pl-meteo__titre { display: flex; align-items: center; white-space: nowrap; font-size: 12px; color: var(--ch-texte-3); border-bottom: 1px solid var(--ch-filet); }
 .chantiers-v2 .pl-meteo__jour { display: flex; align-items: center; min-width: 0; padding: 0 6px; border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet); font-size: 12px; }
-.chantiers-v2 .pl-meteo__dit { grid-column: 2 / -1; min-width: 0; padding-left: 10px; line-height: 35px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--ch-texte-2); border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet); }
+.chantiers-v2 .pl-meteo__dit { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; line-height: 1.2; color: var(--ch-texte-2); }
+/* Le lien garde 44 px au doigt sans agrandir la bande. */
+.chantiers-v2 .pl-meteo__lien { display: inline-flex; align-items: center; min-height: var(--ch-cible); margin: -8px 0; font-weight: 600; color: var(--ch-lien); text-decoration: underline; }
 .chantiers-v2 .pl-meteo__risque {
   flex: 1 1 auto; min-width: 0; height: 26px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 0 8px;
   border-radius: 8px; border: 1px solid color-mix(in srgb, var(--ch-or) 45%, var(--ch-surface)); background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface));

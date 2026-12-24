@@ -46,10 +46,10 @@ import { toastWithUndo } from '../../lib/toast'
 import { formatDate } from '../../lib/format'
 import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import {
-  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonRemede, phraseConflit, causesDe,
+  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonRemede, phraseConflit, bandeMeteo,
   refusServeur,
 } from './PlanningSemaine.helpers'
-import { Alerte, BandeEquipe, Coche, Nuage, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
+import { Alerte, BandeEquipe, BandeMeteo, Coche, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
 import RechercheAilleurs from './PlanningRecherche'
 import { todayLocalIso } from '../../lib/dateLocale'
 import { TableauLignes } from '../../ui/TableauDefilant'
@@ -1392,6 +1392,7 @@ export function PlanningSemaine() {
   const isMobile = useIsMobile()
   const peutPlanifier = usePeutPlanifier()
   const ecrit = useEcritChantiers()
+  const technicien = useEstTechnicien()
   useEffect(() => {
     let vivant = true
     installationsApi.getPlanningSemaine(debut)
@@ -1478,12 +1479,8 @@ export function PlanningSemaine() {
     ...(chargeDe(eq)?.raisons_indisponibles ?? []).map((x) => jusquAu(x.libelle, x.jusquau)),
     ...(eq.technicien_id == null ? [] : absencesDe(eq).map((x) => jusquAu(x.libelle, x.au))),
   ])]
-  // Une prévision demande une position : l'écran ne dit rien des chantiers qui n'en ont pas.
-  const chantiersVus = [...new Map(cartesServies.map((c) => [c.installation_id, c])).values()]
-  const situes = chantiersVus.filter((c) => c.latitude != null && c.longitude != null).length
-  const meteoDite = situes < chantiersVus.length
-    ? `Prévision possible pour ${situes} ${pluriel(situes, 'chantier')} sur ${chantiersVus.length} (les autres n’ont pas de position) : aucun risque annoncé là où elle est connue`
-    : 'Aucun risque annoncé là où la prévision est connue'
+  // Bureau seulement : le Technicien reçoit `meteo` nul par règle, pas faute de prévision.
+  const meteo = data.meteo !== undefined && !technicien ? bandeMeteo(data, todayISO()) : null
   const retirer = () => {
     const x = retrait
     setRetrait(null)
@@ -1564,26 +1561,12 @@ export function PlanningSemaine() {
         {!mois && <RechercheAilleurs saisie={recherche} trouve={trouve} periode="cette semaine" annee={Number(data.debut.slice(0, 4))} dansLaPeriode={(d) => lundiDe(d) === data.debut} onAller={(d) => aller(lundiDe(d))} />}
         {mois && <PlanningMois key={mois} mois={mois} q={q} saisie={recherche} onMois={setMois} onSemaine={(lundi) => { aller(lundi); setMois(null) }} />}
         {enCarte && <PlanningCarte equipes={equipes} q={q} />}
-        {!mois && !enCarte && <div className="pl-grille" role="region" aria-label="Grille de la semaine" tabIndex={0} data-meteo={data.meteo ? 'oui' : undefined} data-glisse={glisse ? 'oui' : undefined} style={{ '--pl-jours': jours.length }}>
+        {!mois && !enCarte && <div className="pl-grille" role="region" aria-label="Grille de la semaine" tabIndex={0} data-meteo={meteo ? 'oui' : undefined} data-glisse={glisse ? 'oui' : undefined} style={{ '--pl-jours': jours.length }}>
           <span className="pl-grille__coin">Équipes</span>
           {jours.map((j) => (
             <span key={j.date} className="pl-grille__jour"><span>{majuscule(abrege(j.date))}</span><strong>{quantieme(j.date)}</strong></span>
           ))}
-          {data.meteo && <span className="pl-meteo__titre">Météo sur les sites</span>}
-          {data.meteo && risques.length === 0 && <span className="pl-meteo__dit" title={meteoDite}>{meteoDite}</span>}
-          {data.meteo && risques.length > 0 && jours.map((j) => {
-            const duJour = risques.filter((r) => r.date === j.date)
-            const villes = [...new Set(duJour.map((r) => r.ville).filter(Boolean))]
-            return (
-              <span key={`m${j.date}`} className="pl-meteo__jour">
-                {duJour.length > 0 && (
-                  <span className="pl-meteo__risque" title={duJour.map((r) => r.texte).filter(Boolean).join(' ')}>
-                    <Nuage />{[causesDe(duJour).join(' et '), villes.length === 1 ? villes[0] : `${duJour.length} ${pluriel(duJour.length, 'site')}`].filter(Boolean).join(' · ')}
-                  </span>
-                )}
-              </span>
-            )
-          })}
+          {meteo && <BandeMeteo bande={meteo} jours={jours} />}
           {[...equipes, ...ajoutees].map((eq) => (
             <BandeEquipe key={`e${eq.equipe_id}t${eq.technicien_id ?? ''}`} eq={eq} jours={jours} absences={absencesDe(eq)}
               conflits={conflits} proposes={remedes.filter((x) => vise(x, eq))} raisons={raisonsDe(eq)} cartesServies={cartesServies} risques={risques} q={q}

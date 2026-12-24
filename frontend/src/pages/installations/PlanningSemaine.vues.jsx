@@ -32,6 +32,36 @@ export const Nuage = () => (
   </svg>
 )
 
+// Bande météo (voir `bandeMeteo`) : une case par jour, ou par suite de jours de même état.
+export function BandeMeteo({ bande, jours }) {
+  const dire = (g) => {
+    if (g.etat === 'risque') {
+      const villes = [...new Set(g.risques.map((r) => r.ville).filter(Boolean))]
+      return (
+        <span className="pl-meteo__risque" title={g.risques.map((r) => r.texte).filter(Boolean).join(' ')}>
+          <Nuage />{[causesDe(g.risques).join(' et '), villes.length === 1 ? villes[0] : `${g.risques.length} ${pluriel(g.risques.length, 'site')}`].filter(Boolean).join(' · ')}
+        </span>
+      )
+    }
+    if (g.etat === 'attente') return 'Prévision pas encore disponible'
+    if (g.etat === 'calme') return 'Aucun risque annoncé'
+    if (g.etat === 'vide') return bande.length === 1 ? 'Aucune pose à venir ces jours-là : pas de prévision à lire' : null
+    // Position absente : le nom du chantier mène à sa fiche. Sur un seul jour, la case est étroite.
+    const noms = g.sans.map((c) => c.client).join(', ')
+    if (g.fin === g.debut) return <Link to={`/chantiers?id=${g.sans[0].installation_id}`} className="pl-meteo__lien" title={noms} aria-label={`Position du chantier à renseigner : ${noms}`}>Position à renseigner</Link>
+    return <>Position du chantier à renseigner :{g.sans.map((c) => <Link key={c.installation_id} to={`/chantiers?id=${c.installation_id}`} className="pl-meteo__lien">{c.client}</Link>)}</>
+  }
+  return (<>
+    <span className="pl-meteo__titre">Météo sur les sites</span>
+    {bande.map((g) => (
+      <span key={g.debut} className="pl-meteo__jour" data-etat={g.etat} data-du={jours[g.debut].date} data-au={jours[g.fin].date} style={{ gridColumn: `${g.debut + 2} / ${g.fin + 3}` }}
+        title={g.etat !== 'sans' && g.etat !== 'vide' && g.sans.length ? `Sans position : ${g.sans.map((c) => c.client).join(', ')}` : undefined}>
+        <span className="pl-meteo__dit">{dire(g)}</span>
+      </span>
+    ))}
+  </>)
+}
+
 // Vue « Mois » : les semaines qui couvrent le mois, lues par la MÊME route que la semaine
 // (six jours, sept quand on pose un dimanche). Un jour dit ses chantiers, toutes équipes
 // confondues, en pointillé tant que le client n'a pas confirmé ; son numéro ouvre la semaine.

@@ -231,3 +231,27 @@ export const alerteConflit = (k, cartes, ligne) => (k.genre === 'absence' ? (k.p
 // sert `meteo` nul sans prévision ; ni ciel ni température ne sont servis, donc pas écrits.
 export const CAUSES_METEO = { pluie: 'Pluie', vent: 'Vent fort' }
 export const causesDe = (risques) => [...new Set(risques.flatMap((r) => r.causes ?? []))].map((k) => CAUSES_METEO[k]).filter(Boolean)
+
+// Décision du 24/12 — la bande météo ne disparaît jamais sans le dire, jour par jour : risque
+// annoncé, position à renseigner (jamais la météo d'une autre ville), prévision pas encore lue
+// (le serveur en lit huit jours, aujourd'hui compris), ou aucun risque annoncé. Les jours voisins
+// de même état se rejoignent. Ni ciel ni température : le serveur ne les sert pas.
+export const JOURS_DE_PREVISION = 7
+const EXPOSES = ['pose', 'raccordement', 'mise_en_service', 'reverification_62446']
+export function bandeMeteo(data, aujourdhui) {
+  const horizon = decaler(aujourdhui, JOURS_DE_PREVISION)
+  const cartes = (data.equipes ?? []).flatMap((eq) => (eq.jours ?? []).flatMap((j) => (j.cartes ?? []).filter((c) => c.type == null || EXPOSES.includes(c.type)).map((c) => ({ ...c, date: j.date }))))
+  return (data.jours ?? []).reduce((l, { date }, i) => {
+    const risques = (data.meteo?.risques ?? []).filter((r) => r.date === date)
+    const chantiers = [...new Map(cartes.filter((c) => c.date === date).map((c) => [c.installation_id, c])).values()]
+    const sans = chantiers.filter((c) => c.latitude === null || c.longitude === null)
+    const etat = risques.length ? 'risque' : !chantiers.length || date < aujourdhui ? 'vide' : date > horizon ? 'attente'
+      : sans.length === chantiers.length ? 'sans' : data.meteo ? 'calme' : 'attente'
+    const avant = l[l.length - 1]
+    if (avant?.etat === etat && etat !== 'risque') {
+      avant.fin = i
+      avant.sans.push(...sans.filter((c) => !avant.sans.some((x) => x.installation_id === c.installation_id)))
+    } else l.push({ etat, debut: i, fin: i, risques, sans: [...sans] })
+    return l
+  }, [])
+}

@@ -359,17 +359,16 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     renderPage('responsable', droits)
     await screen.findByText('Semaine du 21 décembre')
     expect(screen.getByText('Météo sur les sites')).toBeInTheDocument()
-    const jours = [...document.querySelectorAll('.pl-meteo__jour')]
+    const caseDu = (x) => [...document.querySelectorAll('.pl-meteo__jour')].find((m) => m.dataset.du <= x && x <= m.dataset.au)
     const d = lot3()
-    expect(jours).toHaveLength(d.jours.length)
     // Une pastille les jours à risque, et eux seuls ; sa bulle dit les textes servis.
-    d.jours.forEach((j, i) => {
+    d.jours.forEach((j) => {
       const textes = d.meteo.risques.filter((r) => r.date === j.date).map((r) => r.texte)
-      const pastille = jours[i].querySelector('.pl-meteo__risque')
+      const pastille = caseDu(j.date).querySelector('.pl-meteo__risque')
       if (textes.length) expect(pastille).toHaveAttribute('title', textes.join(' '))
       else expect(pastille).toBeNull()
     })
-    expect(jours[0]).toHaveTextContent('Pluie · Fès')
+    expect(caseDu(d.jours[0].date)).toHaveTextContent('Pluie · Fès')
     expect(screen.getByText('Riad Fassi').closest('.pl-carte')).toHaveTextContent('Pluie annoncée')
     expect(screen.getByText('Usine Atlas Plast').closest('.pl-carte')).not.toHaveTextContent(/annoncé/)
     // Ni ciel ni température ne sont servis : jamais « Soleil · 19° ».
@@ -383,19 +382,6 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     await screen.findByText('Semaine du 21 décembre')
     expect(document.querySelector('.pl-meteo__jour')).toHaveTextContent('Pluie et Vent fort · 2 sites')
     expect(screen.getByText('Usine Atlas Plast').closest('.pl-carte')).toHaveTextContent('Vent fort annoncé')
-    cleanup()
-    const calme = lot3()
-    calme.meteo.risques = []
-    api.getPlanningSemaine.mockResolvedValue({ data: calme })
-    renderPage('responsable', droits)
-    expect(await screen.findByText(/aucun risque annoncé là où elle est connue$|^Aucun risque annoncé là où la prévision est connue$/)).toBeInTheDocument()
-    cleanup()
-    // `meteo: null` (aucune prévision lue, ou profil hors bureau) : aucune bande.
-    api.getPlanningSemaine.mockResolvedValue({ data: avantLot3() })
-    renderPage('responsable', droits)
-    await screen.findByText('Semaine du 21 décembre')
-    expect(document.querySelector('.pl-meteo__titre')).toBeNull()
-    expect(document.querySelector('.pl-grille')).not.toHaveAttribute('data-meteo')
   })
 
   // La réponse du client est SERVIE sur la carte (`confirmation_client`) : on la change là.
@@ -1775,17 +1761,37 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(screen.getByText(/^16/, { selector: '.pl-placer__detail' })).not.toHaveTextContent('panneau')
   })
 
-  it('tour 2 (9) · sans risque annoncé, la météo dit sur combien de chantiers elle peut porter', async () => {
-    const d = lot3()
-    d.meteo.risques = []
-    const cartes = d.equipes.flatMap((e) => e.jours.flatMap((j) => j.cartes))
-    for (const c of cartes) { c.latitude = null; c.longitude = null }
-    for (const c of cartes.filter((k) => k.installation_id === 103)) { c.latitude = 34; c.longitude = -5 }
-    const nb = new Set(cartes.map((c) => c.installation_id)).size
-    servir(d)
-    renderPage('responsable', droits)
-    expect(await screen.findByText(new RegExp(`^Prévision possible pour 1 chantier sur ${nb} \\(les autres n’ont pas de position\\)`))).toBeInTheDocument()
-    expect(screen.queryByText('Météo : aucun risque annoncé')).toBeNull()
+  it('tour 5 (M3) · météo par jour : risque, position à renseigner, pas encore disponible ; la bande ne disparaît jamais', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-21T10:00:00') })
+    try {
+      const d = lot3()
+      const bennani = d.equipes[0].jours[2].cartes[0]
+      const situee = { ...bennani, installation_id: 900, intervention_id: 900, client: 'Riad Situé', latitude: '34.0', longitude: '-5.0' }
+      d.equipes[1].jours[4].cartes = [situee]
+      servir(d)
+      const { unmount } = renderPage('responsable', droits)
+      await screen.findByText('Semaine du 21 décembre')
+      const etats = () => [...document.querySelectorAll('.pl-meteo__jour')].map((x) => [x.dataset.du.slice(8), x.dataset.au.slice(8), x.dataset.etat])
+      expect(etats()).toEqual([['21', '21', 'risque'], ['22', '22', 'vide'], ['23', '23', 'sans'], ['24', '24', 'vide'], ['25', '25', 'calme'], ['26', '26', 'vide']])
+      // Sans position : jamais la météo d'une autre ville, et le geste mène à la fiche.
+      const lien = screen.getByRole('link', { name: `Position du chantier à renseigner : ${bennani.client}` })
+      expect(lien).toHaveAttribute('href', `/chantiers?id=${bennani.installation_id}`)
+      expect(screen.getByText('Aucun risque annoncé')).toBeInTheDocument()
+      unmount()
+      // Aucune prévision lue, puis au-delà des huit jours lus : la bande reste et le dit.
+      d.meteo = null
+      d.equipes[1].jours[5].cartes = [{ ...situee, intervention_id: 901 }]
+      servir(d)
+      const deux = renderPage('responsable', droits)
+      await screen.findByText('Semaine du 21 décembre')
+      expect(etats().slice(-1)).toEqual([['25', '26', 'attente']])
+      expect(screen.getAllByText('Prévision pas encore disponible')).toHaveLength(2)
+      deux.unmount()
+      vi.setSystemTime(new Date('2026-12-10T10:00:00'))
+      renderPage('responsable', droits)
+      await screen.findByText('Semaine du 21 décembre')
+      expect(etats().map((x) => x[2])).toEqual(['attente', 'vide', 'attente', 'vide', 'attente'])
+    } finally { vi.useRealTimers() }
   })
 
   it('ACHT1404 · une carte non prête dit quand elle se place, depuis `manques`', async () => {
