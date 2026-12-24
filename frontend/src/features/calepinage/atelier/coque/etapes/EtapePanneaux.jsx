@@ -953,7 +953,9 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   const indicateurs = publiee
     ? [
       ['Panneaux', publiee.panneaux != null ? String(publiee.panneaux) : null, <Pourquoi key="?" cle="toit.pose_panneaux" />],
-      ['Puissance', publiee.kwc, <Pourquoi key="?" cle="production.kwc" valeurs={resultat} />],
+      // La puissance POSÉE (`pose.kwc`, celle du chiffre) : le registre lit `production.total.kwc`, les seuls panneaux raccordés.
+      ['Puissance', publiee.kwc, <Pourquoi key="?" cle="production.kwc"
+        valeurs={{ production: { total: { kwc: resultat?.pose?.kwc ?? resultat?.production?.total?.kwc } } }} />],
       [publiee.libelle, kwh(publiee.p50), <Pourquoi key="?" cle="production.p50_kwh" valeurs={resultat} />],
       // Rejeu 24 (ACAL2028) — la part de la pose simulée : celle des Résultats, ou un tiret et sa raison courte.
       ...(partPubliee ? [['De la consommation', partPubliee.valeur, <Pourquoi key="?" cle="toit.reco_couverture" />]] : []),

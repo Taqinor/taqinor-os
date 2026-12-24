@@ -947,4 +947,24 @@ describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
     expect(document.body.textContent).not.toMatch(/estimation|non enregistré/)
     expect(carte.textContent + screen.getByTestId('cal-panneaux-option-max').textContent).not.toContain('8,61')
   })
+
+  it('bande publiée : le « ? » de la puissance dit le kWc posé, jamais celui des seuls panneaux raccordés', async () => {
+    const { default: registre } = await import('../../../../../backend/django_core/apps/calepinage/data/explications.json')
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: registre })
+    vi.resetModules() // le registre est lu une fois par page : page neuve
+    const Etape = (await import('../atelier/coque/etapes/EtapePanneaux')).default
+    const Coque = (await import('../atelier/coque/contexteCoque')).ContexteCoque
+    const resultat = enregistre()
+    resultat.production.total.kwc = 5.76
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: resultat })
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: { calepinage: {} } })
+    calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: {} })
+    const carte = noeud()
+    render(<MemoryRouter><Coque.Provider value={{ noeuds: { surCarte: carte }, prendrePied: () => () => {} }}><Etape calepinageId={7} /></Coque.Provider></MemoryRouter>)
+    const aide = () => carte.querySelector('[data-grandeur="production.kwc"]')
+    await waitFor(() => expect(aide()).not.toBeNull())
+    fireEvent.click(aide())
+    expect(await screen.findByText(/puissance installée de 8,64 kWc/)).toBeInTheDocument()
+  })
 })
