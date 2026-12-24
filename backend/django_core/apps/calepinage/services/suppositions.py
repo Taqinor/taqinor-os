@@ -13,7 +13,7 @@ champ de la fiche d'où elle vient (:func:`supposition_conso_du_lead`). Décisio
 du 15/12/2026 : l'onduleur CHOISI dans l'atelier, avec lequel la production est
 calculée, y est nommé quand une option du devis en porte un autre
 (:func:`_supposition_onduleur_de_l_atelier`). Ce que ce module rend à ``resultat_calepinage`` est HACHÉ par
-l'empreinte des documents remis : une phrase corrigée se pose à la LECTURE, par la vue
+l'empreinte des documents remis : une phrase ou un lien corrigé se pose à la LECTURE, par la vue
 (:func:`avec_phrases_justes`). Lot 69 : l'onduleur seulement PROPOSÉ par le calcul
 (rien n'est désigné à l'étape Électrique) y est nommé avec l'étape où le fixer
 (:func:`_supposition_onduleur_propose`).
@@ -147,7 +147,7 @@ def supposition_conso_du_lead(consommation, calepinage):
                     "affinez-la dans « Affiner ma consommation »)"),
         'valeur': consommation.get('total_base_kwh'),
         'champ': champ,
-        'cible': _cible_fiche_du_lead(lead_id, *(['conso_mensuelle_kwh'] if champ == CHAMP_KWH_DECLARE else []))}]
+        'cible': _cible_fiche_du_lead(lead_id)}]
 
 
 #: R104-4 / R104-6 — pourquoi la part de la consommation manque (contrat ``consommation_a_renseigner``).
@@ -253,11 +253,24 @@ def _onduleur_dit_juste(entree, calepinage):
     return dict(entree, libelle=libelle)
 
 
+def _cible_dite_juste(entree, calepinage):
+    """kWh déclarés nommés : le lien ouvre ce champ de la fiche du lead, pas la facture."""
+    from .consommation import CHAMP_KWH_DECLARE
+
+    if entree.get('champ') != CHAMP_KWH_DECLARE or not entree.get('cible'):
+        return entree
+    return dict(entree, cible=_cible_fiche_du_lead(calepinage.lead_id, 'conso_mensuelle_kwh'))
+
+
+#: Ce qui se corrige à la lecture, par code d'entrée de ``suppose[]``.
+_DITES_JUSTES = {'onduleur_de_l_atelier': _onduleur_dit_juste, 'consommation_facture_lead': _cible_dite_juste}
+
+
 def avec_phrases_justes(servi, calepinage):
     """``servi`` avec ``suppose[]`` tel qu'il se LIT. Posé par la vue seule, sur sa réponse : ni résultat
     rangé, ni empreinte changée (``empreinte_livrable`` hache ``suppose`` en entier)."""
     suppose = servi.get('suppose') or []
-    justes = [_onduleur_dit_juste(entree, calepinage) if entree.get('code') == 'onduleur_de_l_atelier' else entree
+    justes = [_DITES_JUSTES[entree['code']](entree, calepinage) if entree.get('code') in _DITES_JUSTES else entree
               for entree in suppose]
     return servi if justes == suppose else dict(servi, suppose=justes)
 
