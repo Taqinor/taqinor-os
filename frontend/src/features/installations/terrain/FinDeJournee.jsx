@@ -8,8 +8,9 @@ import { waHref } from '../../../lib/contactLinks'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { withOfflineFallback, FIELD_OPS } from '../offline/fieldOutbox'
 import { useFieldOutbox } from '../offline/useFieldOutbox'
-import { PreparationPanel, envoyerPhoto } from '../InterventionFieldExecution'
-import { interventionStatusLabel, interventionStatusRank } from '../statuses'
+import { ImageChantier, PreparationPanel, envoyerPhoto } from '../InterventionFieldExecution'
+import { interventionStatusLabel } from '../statuses'
+import { etatJournee } from './etatJournee'
 
 /* ACHT1361 — téléphone « Fin de journée » (maquette TelPhotos.dc.html, 390 × 844),
    ouverte depuis « Ma journée ». Le compte rendu se remplit seul depuis
@@ -37,11 +38,11 @@ function Chiffre({ valeur, libelle }) {
 /* lot 3 (ACHT1408 écart 5) — les lignes sont des CONSTATS, pas des tâches : une
    coche quand il y a quelque chose à constater, sinon un tiret neutre. Jamais un
    rond vide, qui se lisait comme une case à cocher. */
-function Ligne({ fait, children }) {
+function Ligne({ fait, vide = 'rien aujourd’hui', children }) {
   const Icone = fait ? Check : Minus
   return (
     <li className="ch-fin__ligne" data-fait={fait || undefined}>
-      <Icone className="size-[18px] shrink-0" role="img" aria-label={fait ? 'fait' : 'rien aujourd’hui'} />
+      <Icone className="size-[18px] shrink-0" role="img" aria-label={fait ? 'fait' : vide} />
       <span>{children}</span>
     </li>
   )
@@ -146,7 +147,7 @@ function PourLeClient({ interventionId }) {
                 aria-label={`Photo${nom ? ` ${nom}` : ''}, ${dit}`}
                 disabled={busy || !peutChoisir || etat === 'relue' || etat === 'retiree'}
                 onClick={() => basculer(p)}>
-                <img src={p.url} alt="" loading="lazy" />
+                <ImageChantier src={p.url} loading="lazy" classeRepli="ch-fin__illisible" />
                 <span className="ch-fin__photo-rond" aria-hidden="true">
                   {etat === 'choisie' ? rang + 1 : etat === 'relue' ? <Check /> : null}
                 </span>
@@ -163,6 +164,33 @@ function PourLeClient({ interventionId }) {
       {refus && <p role="alert" className="ch-fin__refus">{refus}</p>}
     </section>
   )
+}
+
+/* Rejeu P4-1 (défaut 2) — le mot du soir n'a pas de clé à lui dans la tournée :
+   il vit dans l'historique du chantier (geste `noter`), préfixé par PREFIXE_MOT.
+   On relit donc cet historique : le dernier mot écrit le jour affiché ou le
+   jour du retour. `undefined` = pas encore relu, `null` = relu, aucun mot,
+   `false` = relecture impossible (on ne dit alors JAMAIS « aucun mot »). */
+const PREFIXE_MOT = 'Un mot pour demain : '
+const jourLocal = (d) => (d ? new Date(d).toLocaleDateString('fr-CA') : null)
+function useMotLaisse(stop, date, actif) {
+  const [mot, setMot] = useState(undefined)
+  const { id, installation, retour_depot_le: retour } = stop
+  useEffect(() => {
+    if (!actif) return undefined
+    let vivant = true
+    const lire = installation ? installationsApi.getHistorique(installation) : installationsApi.getInterventionHistorique(id)
+    Promise.resolve(lire).then((r) => {
+      if (!vivant) return
+      if (!Array.isArray(r?.data)) { setMot(false); return }
+      const jours = [date, jourLocal(retour)]
+      const mots = r.data.filter((a) => a.body?.startsWith(PREFIXE_MOT) && jours.includes(jourLocal(a.created_at)))
+        .sort((x, y) => new Date(y.created_at) - new Date(x.created_at))
+      setMot(mots[0]?.body.slice(PREFIXE_MOT.length) ?? null)
+    }).catch(() => { if (vivant) setMot(false) })
+    return () => { vivant = false }
+  }, [id, installation, retour, date, actif])
+  return mot
 }
 
 function EtatEnvoi() {
@@ -231,10 +259,11 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   // un arrêt d'un seul jour) garde l'essai et son refus dit.
   const jc = stop.jour_chantier
   const jourIntermediaire = jc?.n > 0 && jc.n < jc.total
-  const nonTermineServeur = !jourIntermediaire && !!retourLe && !termine
-    && interventionStatusRank(stop.statut) < interventionStatusRank('terminee')
+  const etat = etatJournee(stop)
+  const nonTermineServeur = etat === 'retour' && !termine
   const enSuspens = statutRefuse != null || nonTermineServeur
-  const fini = !enSuspens && (termine || !!retourLe)
+  const fini = !enSuspens && (termine || (etat === 'finie' && !!retourLe))
+  const motLaisse = useMotLaisse(stop, date, fini && !motGarde)
   // La dérivation du statut compare AVANT/APRÈS : l'essai repart d'un arrêt sans retour.
   const avantRetour = { ...stop, retour_depot_le: null }
   const lireIssue = (issue) => {
@@ -253,7 +282,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
     try {
       const texte = note.trim()
       if (texte) {
-        const corps = `Un mot pour demain : ${texte}`
+        const corps = `${PREFIXE_MOT}${texte}`
         try {
           await (stop.installation ? installationsApi.noter(stop.installation, corps) : installationsApi.noterIntervention(stop.id, corps))
           setMotGarde(texte)
@@ -345,7 +374,9 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
                 la maquette omis : aucun compte de panneaux posés n'est servi.
                 lot 3 (écart 5) — le relevé du jour se dit sur la MÊME ligne (la
                 maquette n'a pas de ligne « relevés aujourd'hui » à part). */}
-            <Ligne fait={b.series_total != null && stop.series?.total != null}>
+            {/* Rejeu P4-1 (défaut 12) — « 0 sur 17 » n'est pas un relevé fait : tiret, pas de coche. */}
+            <Ligne fait={b.series_total > 0 && stop.series?.total != null}
+              vide={b.series_total > 0 ? 'total à renseigner' : 'aucun numéro relevé'}>
               {stop.series?.total != null
                 ? <>Au total : <strong>{b.series_total ?? A_RENSEIGNER}</strong> sur <strong>{stop.series.total}</strong> numéros relevés</>
                 : <><strong>{b.series_total ?? A_RENSEIGNER}</strong> numéros relevés · total <strong>{A_RENSEIGNER}</strong></>}
@@ -375,8 +406,13 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           {motGarde ? (
             <p className="ch-fin__echo">Votre mot pour demain&nbsp;: «&nbsp;{motGarde}&nbsp;»</p>
           ) : fini && !refus ? (
-            /* Rejeu 5 — journée terminée sans mot : plus de champ qui n'envoie rien. */
-            <p className="ch-fin__echo">Aucun mot laissé pour demain.</p>
+            /* Rejeu 5 — journée terminée : plus de champ qui n'envoie rien ; le mot relu, ou son absence PROUVÉE. */
+            <p className="ch-fin__echo">
+              {motLaisse ? <>Mot laissé pour demain&nbsp;: «&nbsp;{motLaisse}&nbsp;»</>
+                : motLaisse === null ? 'Aucun mot laissé pour demain.'
+                  : motLaisse === false ? 'Le mot pour demain n’a pas pu être relu. Il reste dans l’historique du chantier.'
+                    : 'Lecture du mot…'}
+            </p>
           ) : (
             <div className="ch-fin__saisie">
               <textarea aria-label="Note pour l'équipe de demain" rows={2} value={note}

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Routes, Route, useParams } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation, useParams } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import MaJourneePage, { contactSite, etatJournee } from './MaJourneePage'
@@ -18,7 +18,7 @@ vi.mock('../../hooks/useEstTelephone', () => ({ default: vi.fn(() => false) }))
 // ACHT1342 — l'arrêt du contrat se place sur la carte (site_lat) : la carte
 // Leaflet (thème, tuiles) est remplacée par un témoin qui compte ses repères.
 vi.mock('../../components/MapView', () => ({
-  default: ({ markers }) => <div data-testid="carte-tournee">{markers.length} repère(s)</div>,
+  default: ({ markers }) => <div data-testid="carte-tournee" data-numeros={markers.map((m) => m.badge).join()}>{markers.length} repère(s)</div>,
 }))
 
 // jsdom n'implémente pas ResizeObserver (mesuré par certains primitifs UI) —
@@ -75,6 +75,7 @@ vi.mock('../../api/crmApi', () => ({
 
 import installationsApi from '../../api/installationsApi'
 import crmApi from '../../api/crmApi'
+import reportingApi from '../../api/reportingApi'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 import { reponseContrat, exempleContrat } from '../../test/fixtures/contractSamples'
 import { ouvrirFiche } from './ouvrirFiche.aide'
@@ -599,6 +600,221 @@ describe('MaJourneePage (ACHT1341)', () => {
       const carte = await screen.findByRole('region', { name: 'Prochaine intervention' })
       expect(carte).toHaveTextContent('Villa Bennani')
       expect(container.querySelectorAll('.ch-journee__or')).toHaveLength(1)
+    })
+  })
+
+  // Rejeu P4 n°1 (6) — l'écran tient en 844 px dans les trois états qui le
+  // faisaient déborder. Les pixels se jugent à l'écran ; ici : la structure
+  // (aucun bloc ajouté dans le flux) et la règle de la feuille.
+  describe('rejeu P4 n°1 (6) — rien ne s’ajoute en hauteur', () => {
+    const regle = (sel) => css.slice(css.indexOf(`${sel} {`)).split('}')[0]
+    const ecran = async (champs = {}) => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      const base = arret(data)
+      installationsApi.getMaTournee.mockResolvedValue({
+        data: { ...base, stops: base.stops.map((s) => ({ ...s, gps_consentement: 'actif', ...champs })) } })
+      const vue = render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+      await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+      return vue
+    }
+    const refuserGps = () => Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { watchPosition: vi.fn((_ok, refus) => { refus({ code: 1 }); return 1 }), clearWatch: vi.fn() } })
+    afterEach(() => { cleanup(); delete navigator.geolocation })
+
+    it('GPS refusé : la puce reste dans le rang du titre, sur une seule ligne', async () => {
+      refuserGps()
+      await ecran()
+      const puce = await screen.findByTestId('gps-suivi-puce')
+      await waitFor(() => expect(puce).toHaveTextContent('GPS refusé'))
+      expect(puce.closest('.ch-journee__h2-rang')).not.toBeNull()
+      expect(puce).toHaveClass('whitespace-nowrap')
+      expect(puce).not.toHaveClass('flex-wrap')
+      expect(puce.getAttribute('title')).toContain('autorisez la géolocalisation')
+      expect(regle('.chantiers-v2 .ch-journee__h2-rang')).toMatch(/flex-wrap: nowrap/)
+    })
+
+    it('manque envoyé : la réponse remplace le bouton, à la même hauteur ; « Autre demande » rouvre la feuille', async () => {
+      installationsApi.createDemandeAchat.mockResolvedValue({ data: { id: 41 } })
+      installationsApi.createDemandeAchatLigne.mockResolvedValue({ data: { id: 1 } })
+      installationsApi.soumettreDemandeAchat.mockResolvedValue({ data: {} })
+      const { container } = await ecran()
+      const enfants = () => container.querySelector('.ch-journee').children.length
+      const avant = enfants()
+      await userEvent.click(screen.getByRole('button', { name: /Il me manque du matériel/ }))
+      const feuille = await screen.findByRole('dialog', { name: 'Il me manque du matériel' })
+      await userEvent.type(within(feuille).getByRole('textbox', { name: 'Désignation' }), 'Connecteur MC4')
+      await userEvent.click(within(feuille).getByRole('button', { name: /Envoyer la demande/ }))
+      const reponse = await screen.findByText('Demande de matériel envoyée : 1 × Connecteur MC4')
+      expect(enfants()).toBe(avant)
+      const rang = reponse.closest('.ch-journee__manque-rang')
+      expect(regle('.chantiers-v2 .ch-journee__manque-rang')).toMatch(/height: 48px/)
+      await userEvent.click(within(rang).getByRole('button', { name: /autre demande/ }))
+      expect(await screen.findByRole('dialog', { name: 'Il me manque du matériel' })).toBeInTheDocument()
+    })
+
+    it('journée finie, GPS refusé : la puce tient sur une ligne et n’accuse plus le GPS', async () => {
+      refuserGps()
+      await ecran({ retour_depot_le: '2026-12-22T17:42:00Z' })
+      const puce = await screen.findByTestId('gps-suivi-puce')
+      expect(puce).toHaveTextContent('Suivi arrêté')
+      expect(puce).not.toHaveTextContent('GPS refusé')
+      expect(puce).toHaveClass('whitespace-nowrap')
+    })
+  })
+
+  // Rejeu P4 n°1 (3) — le widget « À faire aujourd'hui » du pli : la demande de
+  // matériel mène un technicien à son SUIVI, jamais à l'écran qui approuve.
+  describe('rejeu P4 n°1 (3) — réquisition du technicien', () => {
+    const Ici = () => { const l = useLocation(); return <p data-testid="ici">{l.pathname + l.search}</p> }
+    const ouvrirRequisition = async (auth) => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+      const lire = vi.spyOn(reportingApi, 'approbationsEnAttente').mockResolvedValue({
+        data: { items: [{ id: 30, source: 'installations', libelle: 'Réquisition DA-202612-0001' }] } })
+      const alertes = vi.spyOn(reportingApi, 'getNotifications').mockResolvedValue({ data: {} })
+      try {
+        render(
+          <Provider store={configureStore({ reducer: { auth: (e = auth) => e } })}>
+            <MemoryRouter initialEntries={['/ma-journee']}>
+              <Routes>
+                <Route path="/ma-journee" element={<MaJourneePage />} />
+                <Route path="*" element={<Ici />} />
+              </Routes>
+            </MemoryRouter>
+          </Provider>)
+        await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+        await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
+        await userEvent.click(await screen.findByRole('button', { name: /Réquisition DA-202612-0001/ }))
+        return (await screen.findByTestId('ici')).textContent
+      } finally { lire.mockRestore(); alertes.mockRestore() }
+    }
+
+    it('technicien : le suivi de sa demande', async () => {
+      expect(await ouvrirRequisition({ role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'] }))
+        .toBe('/chantiers/demandes-achat?da=30')
+    })
+
+    it('responsable qui approuve : l’écran des approbations, comme avant', async () => {
+      expect(await ouvrirRequisition({ role: 'responsable', role_nom: 'Responsable',
+        permissions: ['installation_voir', 'approuver_demande_achat'] })).toBe('/approbations')
+    })
+  })
+
+  // Rejeu P4 n°1 (9, 10, 11) — la journée du rejeu : Omar Tazi (sans GPS, jamais
+  // commencé) servi en premier, puis Atlas, dont la journée est finie.
+  const RETOUR_ATLAS = '2026-12-24T17:28:00Z'
+  const journeeRejeu = (atlas = { retour_depot_le: RETOUR_ATLAS }) => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    const base = arret(data).stops[0]
+    const omar = { ...base, id: base.id + 1, client_nom: 'Omar Tazi', site_ville: 'Casablanca', statut: 'a_preparer',
+      jour_chantier: { n: 1, total: 1 }, depart_depot_le: null, arrivee_site_le: null, retour_depot_le: null,
+      gps_lat: null, gps_lng: null, site_lat: null, site_lng: null }
+    return { ...arret(data), stops: [omar, { ...base, ...atlas }] }
+  }
+  const monterTelephone = (data) => {
+    installationsApi.getMaTournee.mockResolvedValue({ data })
+    const auth = { role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'] }
+    return render(
+      <Provider store={configureStore({ reducer: { auth: (e = auth) => e } })}>
+        <MemoryRouter initialEntries={['/ma-journee']}><MaJourneePage /></MemoryRouter>
+      </Provider>)
+  }
+
+  describe('rejeu P4 n°1 (9) — après la fin de journée d’Atlas', () => {
+    beforeEach(() => useEstTelephone.mockReturnValue(true))
+    afterEach(() => { cleanup(); useEstTelephone.mockReturnValue(false) })
+
+    it('arrêt suivant jamais commencé : « Commencer le chantier », et la journée d’Atlas reste dite', async () => {
+      const data = journeeRejeu()
+      const { container } = monterTelephone(data)
+      expect(await screen.findByRole('region', { name: 'Prochaine intervention' })).toHaveTextContent('Omar Tazi')
+      expect(container.querySelector('.ch-journee__or')).toHaveAccessibleName('Commencer le chantier')
+      expect(screen.queryByText(/Continuer le chantier/)).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /Usine Atlas Plast : journée terminée/ }))
+        .toHaveAttribute('href', `/ma-journee/fin-de-journee/${data.stops[1].id}`)
+    })
+
+    it('« Plus → Fin de journée » ouvre celle d’Atlas, jamais celle du chantier non commencé', async () => {
+      const data = journeeRejeu()
+      monterTelephone(data)
+      await screen.findByRole('region', { name: 'Prochaine intervention' })
+      await userEvent.click(screen.getByRole('button', { name: 'Plus' }))
+      expect(await screen.findByRole('link', { name: /Fin de journée/ }))
+        .toHaveAttribute('href', `/ma-journee/fin-de-journee/${data.stops[1].id}`)
+    })
+
+    it('rien de commencé ni de fini : aucune « Fin de journée » proposée', async () => {
+      const data = journeeRejeu()
+      monterTelephone({ ...data, stops: data.stops.slice(0, 1) })
+      await screen.findByRole('region', { name: 'Prochaine intervention' })
+      await userEvent.click(screen.getByRole('button', { name: 'Plus' }))
+      await screen.findByRole('button', { name: 'Carte et liste du jour' })
+      expect(screen.queryByRole('link', { name: /Fin de journée/ })).not.toBeInTheDocument()
+    })
+
+    it('pose de plusieurs jours reprise (jour 2, pas encore parti) : « Continuer le chantier »', async () => {
+      const data = journeeRejeu()
+      const { container } = monterTelephone({ ...data,
+        stops: [{ ...data.stops[0], jour_chantier: { n: 2, total: 4 } }] })
+      await screen.findByRole('region', { name: 'Prochaine intervention' })
+      expect(container.querySelector('.ch-journee__or')).toHaveAccessibleName('Continuer le chantier')
+    })
+  })
+
+  it('rejeu P4 n°1 (10) — la liste du jour : TOUS les arrêts, au numéro du repère, l’arrêt fini dit fini', async () => {
+    const { container } = (installationsApi.getMaTournee.mockResolvedValue({ data: journeeRejeu() }),
+    render(<MemoryRouter><MaJourneePage /></MemoryRouter>))
+    await screen.findByRole('region', { name: 'Prochaine intervention' })
+    await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
+    const lignes = [...container.querySelectorAll('.ch-journee__jour-contenu ol > li')].map((li) => li.textContent)
+    expect(lignes).toHaveLength(2)
+    expect(lignes[0]).toMatch(/^1Omar Tazi/)
+    expect(lignes[1]).toMatch(/^2Usine Atlas PlastJournée terminée/)
+    expect(lignes[1]).not.toMatch(/Sur site/)
+    // Seul Atlas est géolocalisé : son repère porte le même « 2 ».
+    expect(await screen.findByTestId('carte-tournee')).toHaveAttribute('data-numeros', '2')
+    // Le repli clavier de la carte ne montre pas son titre interne, sauf au focus.
+    expect(css).toMatch(/\.ch-journee__carte \.mapview-keyboard-list:not\(:focus-within\) \{[^}]*clip-path: inset\(50%\)/)
+  })
+
+  describe('rejeu P4 n°1 (11) — la fiche ne se rouvre pas toute seule', () => {
+    beforeEach(() => sessionStorage.clear())
+    afterEach(() => { cleanup(); sessionStorage.clear() })
+    const fiche = () => screen.queryByRole('dialog')
+    const monter = (data) => {
+      installationsApi.getMaTournee.mockResolvedValue({ data })
+      return render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+    }
+
+    it('fiche d’un arrêt dont la journée est finie : pas rouverte au chargement, et oubliée', async () => {
+      const data = journeeRejeu()
+      sessionStorage.setItem('mj.activeId', String(data.stops[1].id))
+      monter(data)
+      await screen.findByRole('region', { name: 'Prochaine intervention' })
+      expect(fiche()).not.toBeInTheDocument()
+      expect(sessionStorage.getItem('mj.activeId')).toBeNull()
+    })
+
+    it('quitter l’écran fiche ouverte : rien ne se rouvre au retour', async () => {
+      const data = journeeRejeu({ retour_depot_le: null })
+      const vue = monter(data)
+      await screen.findByRole('region', { name: 'Maintenant' })
+      await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Photo rapide' }))
+      expect(await screen.findByRole('dialog')).toBeInTheDocument()
+      expect(sessionStorage.getItem('mj.activeId')).toBe(String(data.stops[1].id))
+      vue.unmount()
+      monter(data)
+      await screen.findByRole('region', { name: 'Maintenant' })
+      expect(fiche()).not.toBeInTheDocument()
+    })
+
+    it('VX105 gardé — rechargement subi pendant la saisie : la fiche en cours revient', async () => {
+      const data = journeeRejeu({ retour_depot_le: null })
+      sessionStorage.setItem('mj.activeId', String(data.stops[1].id))
+      monter(data)
+      expect(await screen.findByRole('dialog')).toHaveTextContent('Usine Atlas Plast')
     })
   })
 

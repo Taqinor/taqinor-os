@@ -1,7 +1,7 @@
 {
   "endpoint": "GET /api/django/installations/interventions/<int:pk>/photos-client/",
   "forme_serveur": "partielle",
-  "pourquoi": "ACHT1903 (D-CHL5-4, décision de Reda du 23/12/2026) — trois photos pour le client : le technicien choisit, le bureau relit, puis elles paraissent sur la page de suivi. AUCUN envoi automatique vers l'extérieur (le bureau prévient lui-même par WhatsApp). Contrat écrit AVANT le code ; valeurs fictives. Source : `apps/installations/photos_client.py`. ÉTATS d'une photo proposée : choisie (par le technicien, en attente) → acceptee ou retiree (par le bureau) ; seule une photo acceptee paraît sur la page publique (`nouvelles` de `chantier_suivi_client.json`). (1) `GET interventions/<id>/photos-client/` (TelPhotos « Pour le client · 3 sur 3 choisies ») : {intervention, max, peut_choisir, photos} ; `max` = 3 ; `photos` = TOUTES les photos (images) de l'intervention, de la plus récente à la plus ancienne : {id (pièce jointe), url (téléchargement authentifié existant), creneau (clé du créneau de la photo, chaîne vide hors créneau), etat (`null` si non proposée, sinon choisie / acceptee / retiree)} ; `peut_choisir` = le compte est le technicien ou un membre de l'équipe de l'intervention, ou un compte du bureau qui écrit le chantier ; société + portée de l'intervention, sinon 404. (2) `POST interventions/<id>/photos-client/` corps {photos: [id, …]} (0 à 3 identifiants de photos de CETTE intervention, sans doublon) : REMPLACE le choix en attente ; une photo déjà relue (acceptee / retiree) garde son état et n'est ni redemandée ni retirée par le technicien ; choisies + acceptees ≤ 3 par intervention, sinon 409 « Au plus 3 photos pour le client. » ; identifiant étranger à l'intervention ou qui n'est pas une image ⇒ 409 en clair ; plus de 3 identifiants ou forme invalide ⇒ 400 avec le champ ; qui ne peut pas choisir ⇒ 403 en clair ; intervention annulée ⇒ 409 ; idempotent ; 200 = la forme de (1). (3) `GET chantiers/<id>/photos-client/` (bureau, fiche) : {installation, peut_relire, photos} ; `photos` = toutes les photos proposées du chantier : {id (proposition), intervention, jour (date prévue de l'intervention, AAAA-MM-JJ), etat, url, choisie_par (nom d'une personne, D-CHL5-25), choisie_le, relue_par, relue_le} ; lecture du module, société + portée, sinon 404 ; lecteur « état seulement » ⇒ 403 ; `peut_relire` = le compte écrit la fiche du chantier au bureau (jamais le Technicien). (4) `POST chantiers/<id>/photos-client/<photo_id>/relire/` corps {decision} ∈ accepter / retirer : 200 = la ligne de (3) ; idempotent ; revenir sur une décision est permis (accepter une photo retirée, retirer une photo acceptée : elle quitte aussitôt la page publique) ; proposition d'un autre chantier ⇒ 404 ; sans le droit ⇒ 403 en clair. (5) PUBLIQUE, sans compte : `GET /api/django/public/installations/photo-client/<token>/` sert l'image d'une photo ACCEPTÉE par un jeton propre à la photo (jamais l'identifiant de la pièce jointe) ; jeton inconnu, photo non relue ou retirée, chantier annulé, fichier absent ⇒ le même 404 neutre {detail: « Lien invalide ou expiré. »} ; limite de débit des photos publiques (300/min par IP et jeton) ; `noindex`, `no-store`, `nosniff`. Aucun prix, aucune position GPS, aucun nom de fichier n'est servi au client.",
+  "pourquoi": "ACHT1903 (D-CHL5-4, décision de Reda du 23/12/2026) — trois photos pour le client : le technicien choisit, le bureau relit, puis elles paraissent sur la page de suivi. AUCUN envoi automatique vers l'extérieur (le bureau prévient lui-même par WhatsApp). Contrat écrit AVANT le code ; valeurs fictives. Source : `apps/installations/photos_client.py`. ÉTATS d'une photo proposée : choisie (par le technicien, en attente) → acceptee ou retiree (par le bureau) ; seule une photo acceptee paraît sur la page publique (`nouvelles` de `chantier_suivi_client.json`). (1) `GET interventions/<id>/photos-client/` (TelPhotos « Pour le client · 3 sur 3 choisies ») : {intervention, max, peut_choisir, photos} ; `max` = 3 ; `photos` = TOUTES les photos (images) de l'intervention, de la plus récente à la plus ancienne : {id (pièce jointe), url (téléchargement authentifié existant), creneau (clé du créneau de la photo, chaîne vide hors créneau), etat (`null` si non proposée, sinon choisie / acceptee / retiree)} ; `peut_choisir` = le compte est le technicien ou un membre de l'équipe de l'intervention, ou un compte du bureau qui écrit le chantier ; société + portée de l'intervention, sinon 404. (2) `POST interventions/<id>/photos-client/` corps {photos: [id, …]} (0 à 3 identifiants de photos de CETTE intervention, sans doublon) : REMPLACE le choix en attente ; une photo déjà relue (acceptee / retiree) garde son état et n'est ni redemandée ni retirée par le technicien ; choisies + acceptees ≤ 3 par intervention, sinon 409 « Au plus 3 photos pour le client. » ; identifiant étranger à l'intervention ou qui n'est pas une image ⇒ 409 en clair ; plus de 3 identifiants ou forme invalide ⇒ 400 avec le champ ; qui ne peut pas choisir ⇒ 403 en clair ; intervention annulée ⇒ 409 ; idempotent ; 200 = la forme de (1). (3) `GET chantiers/<id>/photos-client/` (bureau, fiche) : {installation, peut_relire, photos} ; `photos` = toutes les photos proposées du chantier : {id (proposition), intervention, jour (date prévue de l'intervention, AAAA-MM-JJ), etat, url, choisie_par (nom d'une personne, D-CHL5-25), choisie_le, relue_par, relue_le} ; lecture du module, société + portée, sinon 404 ; lecteur « état seulement » ⇒ 403 ; `peut_relire` = le compte écrit la fiche du chantier au bureau (jamais le Technicien). (4) `POST chantiers/<id>/photos-client/<photo_id>/relire/` corps {decision} ∈ accepter / retirer : 200 = la ligne de (3) ; idempotent ; revenir sur une décision est permis (accepter une photo retirée, retirer une photo acceptée : elle quitte aussitôt la page publique) ; proposition d'un autre chantier ⇒ 404 ; sans le droit ⇒ 403 en clair. (5) PUBLIQUE, sans compte : `GET /api/django/public/installations/photo-client/<token>/` sert l'image d'une photo ACCEPTÉE par un jeton propre à la photo (jamais l'identifiant de la pièce jointe) ; jeton inconnu, photo non relue ou retirée, chantier annulé, fichier absent ⇒ le même 404 neutre {detail: « Lien invalide ou expiré. »} ; limite de débit des photos publiques (300/min par IP et jeton) ; `noindex`, `no-store`, `nosniff`. Aucun prix, aucune position GPS, aucun nom de fichier n'est servi au client. REJEU P4 n° 1 (défaut 1) — `url` = `GET interventions/<id>/photos/<pièce>/fichier/`, servie par le module dans la portée de l'intervention (un Technicien : seulement s'il est le technicien ou un membre de l'équipe ; sinon 404). L'adresse générique `records/attachments/<id>/download/` rendait 404 à tout compte non administrateur.",
   "exemple": {
     "intervention": 31,
     "max": 3,
@@ -9,19 +9,19 @@
     "photos": [
       {
         "id": 9104,
-        "url": "/api/django/records/attachments/9104/download/",
+        "url": "/api/django/installations/interventions/31/photos/9104/fichier/",
         "creneau": "panneaux_en_pose",
         "etat": "choisie"
       },
       {
         "id": 9103,
-        "url": "/api/django/records/attachments/9103/download/",
+        "url": "/api/django/installations/interventions/31/photos/9103/fichier/",
         "creneau": "cablage",
         "etat": "acceptee"
       },
       {
         "id": 9102,
-        "url": "/api/django/records/attachments/9102/download/",
+        "url": "/api/django/installations/interventions/31/photos/9102/fichier/",
         "creneau": "",
         "etat": null
       }
@@ -43,7 +43,7 @@
         "intervention": 31,
         "jour": "2026-12-18",
         "etat": "choisie",
-        "url": "/api/django/records/attachments/9104/download/",
+        "url": "/api/django/installations/interventions/31/photos/9104/fichier/",
         "choisie_par": "Hamza Alami",
         "choisie_le": "2026-12-18T17:05:00+00:00",
         "relue_par": null,

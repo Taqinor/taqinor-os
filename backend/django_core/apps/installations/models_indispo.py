@@ -73,6 +73,13 @@ class IndisponibiliteRessource(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='installations_indispos_crees')
+    # Critique du lot 3 — retrait MARQUÉ (« rien n'est supprimé ») : qui et
+    # quand. Une indisponibilité retirée reste en base ; chaque lecteur écarte
+    # ``retiree_le`` non nul. Même forme que le retrait d'une réserve.
+    retiree_le = models.DateTimeField(null=True, blank=True)
+    retiree_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='+')
     date_creation = models.DateTimeField(auto_now_add=True)
     date_modification = models.DateTimeField(auto_now=True)
 
