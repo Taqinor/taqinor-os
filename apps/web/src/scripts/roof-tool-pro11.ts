@@ -121,6 +121,7 @@ import {
   anneauxObstruction, // CALX103/104 câblage — la FORME réelle d'un obstacle fait foi
 } from './roofPro11/types';
 import {
+  DOUBLE_TAP_PX,
   GOLD,
   MOROCCO_CENTER,
   PITCH_VIEW,
@@ -2918,7 +2919,6 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // Deux taps proches dans le temps ET l'espace = « terminer » ; deux taps éloignés = deux
   // coins distincts (tracé rapide) → on les pose tous les deux, jamais d'oubli.
   const TAP_FINISH_MS = 300;
-  const DOUBLE_TAP_PX = 24;
 
   /** Pose IMMÉDIATEMENT le sommet en attente (annule le délai anti-dblclick). Sert quand un
    *  second tap distinct arrive vite : le coin déjà capté ne doit pas être jeté (W77). */

@@ -15,14 +15,15 @@
  */
 import * as maplibregl from 'maplibre-gl';
 import maplibreCssUrl from 'maplibre-gl/dist/maplibre-gl.css?url';
-import type { LngLat } from '../../lib/roof';
+import { FIT_ZOOM_MIN, type LngLat } from '../../lib/roof';
 import { buildSatelliteStyle } from '../../lib/roofConfig';
 import type { RoofLayoutPublic } from '../../lib/roofLayoutPublic';
 import { GOLD, MOROCCO_CENTER } from './constants';
 import { $ } from './dom';
 import { type Ctx } from './context';
 import { createMapDraw, type CaptureStrings, CAPTURE_STRINGS_FR } from './mapDraw';
-import { contourFermable } from './traceValide';
+import { metresParPixel } from './snap';
+import { contourFermable, memeEndroit, sansCoinRepete } from './traceValide';
 import { type InitOptions } from './types';
 
 // WJ41 — réexportés pour que les pages mon-toit.astro puissent importer le
@@ -170,6 +171,9 @@ export function bootCaptureOnly(opts: CaptureOptions): void {
   let pin: LngLat | null = null;
   let vertices: LngLat[] = [];
   let closed = false;
+  let coinsAvantClic = 0; // coins posés avant le dernier `click` : le 2ᵉ d'un double-clic en a-t-il posé un ?
+  // Plus loin que le zoom d'un grand site, un toit entier tient dans 24 px : le pixel n'y départage plus deux coins.
+  const mParPx = () => metresParPixel(vertices[0]?.[1] ?? Number.NaN, Math.max(FIT_ZOOM_MIN, map.getZoom?.() ?? Number.NaN));
   // ACAL304 — pans déjà FERMÉS avant le pan courant (`vertices`/`closed`). Le pan courant
   // reste celui que le géocodeur partagé et le tracé existants manipulent.
   let pans: LngLat[][] = [];
@@ -430,6 +434,7 @@ export function bootCaptureOnly(opts: CaptureOptions): void {
   // webhook (jamais d'écrasement d'une donnée déjà captée par du vide).
   map.on('click', (e) => {
     const lngLat: LngLat = [e.lngLat.lng, e.lngLat.lat];
+    coinsAvantClic = vertices.length;
     if (closed) {
       setStatus(t.outlineTraced);
       return;
@@ -490,6 +495,7 @@ export function bootCaptureOnly(opts: CaptureOptions): void {
     const inputMode = opts.roofInputMode?.();
     if (inputMode && inputMode !== 'draw' && pans.length === 0) return;
     if (closed) return;
+    vertices = sansCoinRepete(vertices, mParPx(), vertices.length > coinsAvantClic);
     if (contourFermable(vertices)) {
       closed = true;
       redrawTrace();
@@ -509,7 +515,8 @@ export function bootCaptureOnly(opts: CaptureOptions): void {
       pin = null;
       redrawPin();
     }
-    addVertex(start);
+    if (memeEndroit(vertices[vertices.length - 1], start, mParPx())) redrawTrace(); // les `click` du geste l'ont déjà posé
+    else addVertex(start);
     setStatus(t.traceOutline);
     notify();
     refreshAddressFromPin();
@@ -517,6 +524,7 @@ export function bootCaptureOnly(opts: CaptureOptions): void {
 
   finishBtn?.addEventListener('click', () => {
     if (closed || vertices.length < 3) return;
+    vertices = sansCoinRepete(vertices, mParPx(), false); // dernier coin recliqué (double-clic trop lent, doigt)
     if (!contourFermable(vertices)) {
       setStatus(t.outlineCrosses);
       return;
