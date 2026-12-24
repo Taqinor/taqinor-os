@@ -113,3 +113,39 @@ class AvertissementsDuGesteTests(TestCase):
         self.assertEqual(r.status_code, 200, r.data)
         self.assertTrue(r.data['avertissements'])
         self.assertEqual(r.data['avertissements_geste'], [])
+
+    def test_technicien_sans_les_prix_recoit_le_rate_du_geste(self):
+        """D-CHL5-18 — le technicien responsable émet la réception (version
+        sans montant) sans voir les prix de vente : si le PDF n'est pas
+        rangé, il le lit comme tout le monde (jamais un succès muet), et la
+        réponse ne porte aucun montant. Le résumé, lui, ne reçoit rien de
+        plus pour ce profil (D-ACAL-165)."""
+        import json
+
+        from django.contrib.auth import get_user_model
+
+        from apps.documents.contrats import services as S
+        from apps.documents.tests.test_contrats_rendu import montants_lus
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
+        role = Role.objects.create(
+            company=self.v.company, nom='Technicien',
+            permissions=list(TECHNICIEN_PERMISSIONS))
+        technicien = get_user_model().objects.create_user(
+            username=f'ctr-geste-tech-{self.v.company.pk}', password='x',
+            company=self.v.company, role=role)
+        type(self.v.chantier).objects.filter(pk=self.v.chantier.pk).update(
+            technicien_responsable=technicien, statut='installe')
+        reception = self.v.acte(T.RECEPTION)
+        with mock.patch.object(S, '_deposer_langue',
+                               return_value=[DEPOT_RATE]):
+            r = api(technicien).post(ACTE.format(reception.pk) + 'emettre/')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['statut'], T.EMIS)
+        self.assertTrue(r.data['sans_montant'])
+        self.assertTrue(r.data['avertissements_geste'])
+        self.assertEqual(set(r.data['avertissements_geste']), {DEPOT_RATE})
+        self.assertNotIn(DEPOT_RATE, r.data['avertissements'])
+        self.assertEqual(montants_lus(
+            json.dumps(r.data, ensure_ascii=False), 'fr',
+            r.data['contenu']), [])
