@@ -175,10 +175,22 @@ def _pan_de_toit(index, zone, watt_annonce, catalogue, toit_plat_corrige):
     # par le pan et prononcé par la composition.
     module_id = geo.get('moduleId')
     modele = catalogue.get(module_id) if module_id is not None else None
-    watt_pan = (nombre_fini(modele.get('pmaxWc')) if modele else None)
-    kwc = nombre_fini(geo.get('kwc')) or nombre_fini(res.get('kwc'))
-    if kwc is None and modules and (watt_pan or watt_annonce):
-        kwc = modules * (watt_pan or watt_annonce) / 1000.0
+    # Un pan sans ``moduleId`` d'un document qui ne déclare qu'UN module prend
+    # sa fiche (jamais une installation existante).
+    fiche = modele
+    if (module_id is None and len(catalogue) == 1
+            and zone.get('existant') is not True):
+        seul = next(iter(catalogue.values()))
+        fiche = seul if nombre_fini(seul.get('pmaxWc')) else None
+    watt_pan = (nombre_fini(fiche.get('pmaxWc')) if fiche else None)
+    # La puissance d'un pan = nombre × fiche du module posé, jamais le
+    # ``geometry.kwc`` écrit par l'atelier ; lui seul à défaut de fiche.
+    if modules and watt_pan:
+        kwc = modules * watt_pan / 1000.0
+    else:
+        kwc = nombre_fini(geo.get('kwc')) or nombre_fini(res.get('kwc'))
+    if kwc is None and modules and watt_annonce:
+        kwc = modules * watt_annonce / 1000.0
     orientation = orientation_du_pan(zone, toit_plat_corrige=toit_plat_corrige)
     pan = {
         'cle': str(zone.get('id') or 'zone-%d' % (index + 1)),
@@ -190,7 +202,7 @@ def _pan_de_toit(index, zone, watt_annonce, catalogue, toit_plat_corrige):
         'azimut_deg': orientation['azimut_deg'],
         'source': source,
         'module_id': module_id,
-        'produit_id': (modele or {}).get('produitId'),
+        'produit_id': (fiche or {}).get('produitId'),
         'module_wc': watt_pan,
         # ACAL1029 (D-ACAL-39) — posé à plat sur la couverture (même sens
         # que ``calepinage/services/etapes/thermique.py::_pose_du_plan``).

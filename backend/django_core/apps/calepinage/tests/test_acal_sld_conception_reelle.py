@@ -341,6 +341,67 @@ class ConceptionReelle(BaseConceptionReelle):
                                   cartouche=cartouche))
 
 
+class PanSansModuleDunDossierAUnModuleTest(BaseConceptionReelle):
+    """Un pan sans ``moduleId``, dans un dossier qui ne déclare qu'UN module, prend sa fiche : 853 dit
+    7 × 715 + 5 × 715 = 8,58 kWc à la lecture du devis, dans les documents et dans la conception."""
+
+    def test_853_dit_8_58_partout(self):
+        from apps.calepinage.services.electrique import (
+            enregistrer_entree, resultat_calepinage)
+        from apps.calepinage.services.mesures import mesures_du_document
+        from apps.ventes.domain.geometrie import lire_layout
+        from apps.ventes.selectors_calepinage import kwc_lu_du_layout
+
+        produit = self._produit(
+            nom='Module 715', type_fiche='module', vmp_v=41.6, voc_v=49.5,
+            isc_a=18.6, imp_a=17.6, pmax_wc=715.0)
+        module_id = 'produit-%d' % produit.pk
+
+        def pan(cle, nombre, watt, avec_module):
+            geo = {'count': nombre, 'kwc': nombre * watt / 1000,
+                   'azimuthDeg': 180, 'tiltDeg': 15,
+                   'panels': [{'cx': k, 'cy': 0} for k in range(nombre)]}
+            if avec_module:
+                geo['moduleId'] = module_id
+            return {'id': cle, 'label': cle, 'neededPanels': nombre,
+                    'facingAzimuthDeg': 180.0, 'pitchDeg': 15.0,
+                    'geometry': geo}
+
+        document = {
+            'version': 2, 'pin': {'lat': 33.57, 'lng': -7.58},
+            'zones': [pan('a', 7, 715, True), pan('b', 5, 720, False)],
+            'modules': [{
+                'id': module_id, 'produitId': produit.pk,
+                'libelle': 'Module 715', 'longueurMm': 2384,
+                'largeurMm': 1303, 'pmaxWc': 715, 'source': 'fiche'}],
+            'panelWatt': 715, 'result': {'panels': 12, 'kwc': 8.605}}
+
+        self.assertEqual(kwc_lu_du_layout(document), 8.58)
+        self.assertEqual(lire_layout(document).modeles, [
+            {'produit_id': produit.pk, 'watt': 715, 'count': 12}])
+        self.assertEqual(mesures_du_document(document)['kwc'], 8.58)
+        # Sans entrée électrique au module 715 (celle d'un autre module,
+        # ou aucune), les documents ne disent pas 8,555 non plus.
+        self.calepinage.roof_layout = document
+        self.calepinage.save()
+        autre = self._produit(
+            nom='Module 710 bis', type_fiche='module', vmp_v=41.0, voc_v=49.0,
+            isc_a=18.4, imp_a=17.4, pmax_wc=710.0)
+        for module_de_l_entree in (autre, produit):
+            enregistrer_entree(self.calepinage, {
+                'module_produit': module_de_l_entree.pk,
+                'onduleur_produit': self.onduleur.pk,
+                'temperature_min_c': -5.0, 'temperature_max_c': 70.0,
+                'phases': 3})
+            self.calepinage.refresh_from_db()
+            resultat = resultat_calepinage(self.calepinage)
+            self.assertEqual(resultat['pose']['kwc'], 8.58)
+            self.assertEqual(
+                [p['kwc'] for p in resultat['pose']['pans']], [5.005, 3.575])
+            self.assertEqual(
+                mesures_du_document(document, resultat)['kwc'], 8.58)
+
+
 class CoupureUrgenceDcDessineeTest(SimpleTestCase):
     """ACAL1551 — « arrêt rapide exigé : oui » ajoute SOC1 « Coupure
     d'urgence DC (arrêt rapide) » : il est DESSINÉ côté continu (bloc
