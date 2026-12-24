@@ -538,9 +538,11 @@ export default function InstallationsPage() {
     } catch { toast.error('Replanification impossible.'); refetch() }
   }
   useEffect(() => {
+    let perime = false // un filtre changé entre-temps : cette réponse ne lève plus l'attente
     Promise.resolve(dispatch(fetchInstallations(serverParams(filters))))
-      .then((a) => { if (a && !a.error) setChargeA(new Date()) })
-      .finally(() => setAttenteMine(false))
+      .then((a) => { if (!perime && a && !a.error) setChargeA(new Date()) })
+      .finally(() => { if (!perime) setAttenteMine(false) })
+    return () => { perime = true }
     // intentionally narrow: only `annule`/`mine` are server-side dimensions
     // (see comment above); the other filter fields are applied client-side
     // and must NOT retrigger a server refetch.

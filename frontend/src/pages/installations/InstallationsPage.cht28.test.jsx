@@ -636,6 +636,28 @@ describe('InstallationsPage (CHT28)', () => {
     expect(localStorage.getItem('taqinor.chantiers.view')).toBe('liste')
   })
 
+  it.each([['d’abord', [0, 1]], ['en dernier', [1, 0]]])('« Mes chantiers » puis « Tous », vite, réponse périmée arrivée %s : elle ne vide pas l’écran (tour 5, C5-6)', async (_, ordre) => {
+    const inst = { id: 90, reference: 'CH-90', client_nom: 'Villa Course', statut: 'signe' }
+    const page = (results) => ({ data: { count: results.length, results } })
+    mocks.getInstallations.mockResolvedValue(page([inst]))
+    renderPage('/chantiers', undefined, { plein: true })
+    await screen.findByText('Villa Course')
+    const reponses = []
+    mocks.getInstallations.mockImplementation((p) => new Promise((ok) => { reponses.push([p, ok]) }))
+    const mes = screen.getByRole('button', { name: 'Mes chantiers' })
+    fireEvent.click(mes)
+    await waitFor(() => expect(reponses).toHaveLength(1))
+    fireEvent.click(mes)
+    await waitFor(() => expect(reponses).toHaveLength(2))
+    for (const i of ordre) {
+      await act(async () => { reponses[i][1](page(i ? [inst] : [])) })
+      expect(screen.queryByText(/Aucun chantier/)).toBeNull()
+      expect(mes.hasAttribute('aria-busy')).toBe(ordre[0] === 0 && i === 0)
+    }
+    expect(await screen.findByText('Villa Course')).toBeInTheDocument()
+    expect(mes).not.toHaveAttribute('aria-busy')
+  })
+
   it('« Mes chantiers » : l’attente se dit jusqu’à la réponse, jamais « aucun chantier » entre-temps (verdict 1, G4)', async () => {
     const inst = { id: 64, reference: 'CH-L-064', client_nom: 'Villa Attente', statut: 'signe' }
     mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
