@@ -36,7 +36,7 @@
 .cal-res-tuile { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 20px 22px;
   background: var(--cal-surface); border: 0; border-radius: var(--cal-rayon-carte); box-shadow: var(--cal-ombre-posee); }
 .cal-res-tuile-label { font-size: 13px; font-weight: 500; color: var(--cal-texte-2); }
-.cal-res-tuile-valeur { font-family: var(--cal-police-chiffres); font-weight: 700; font-size: 28px; line-height: 1;
+.cal-res-tuile-valeur { font-family: var(--cal-police-chiffres); font-weight: 700; font-size: 38px; line-height: 1;
   letter-spacing: -0.02em; }
 .cal-res-tuile-note { font-size: 13px; color: var(--cal-texte-2); }
 .cal-res-tuile-note[data-ton='ok'] { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--cal-ok); }
@@ -256,7 +256,7 @@
 .cal-resinc-tuile { display: flex; flex-direction: column; justify-content: center; gap: 14px; min-width: 0;
   padding: 19px 18px; border-radius: var(--cal-rayon-piece); background: var(--cal-papier); }
 .cal-resinc-tuile-label { font-size: 13px; font-weight: 500; color: var(--cal-texte-2); }
-.cal-resinc-tuile-valeur { font-family: var(--cal-police-chiffres); font-weight: 700; font-size: 38px; line-height: 1;
+.cal-resinc-tuile-valeur { font-family: var(--cal-police-chiffres); font-weight: 700; font-size: 28px; line-height: 1;
   letter-spacing: -0.02em; }
 .cal-resinc-tuile[data-ton='ok'] .cal-resinc-tuile-valeur { color: var(--cal-ok); }
 .cal-resinc-conforme { display: inline-flex; align-items: center; gap: 10px; font-size: 28px; }
