@@ -31,6 +31,7 @@ import {
   type BatimentOsmServeur,
 } from './batiment';
 import { createShadingUi } from './shadingUi';
+import { createZones } from './zones';
 import { montrerSelonToit } from './alignementRangees';
 import { photoAtelierDepuisCtx } from './layoutHistory';
 import { serializeLayout } from './prefill';
@@ -669,6 +670,20 @@ describe('E110-9 — le relevé d’acrotère tient après un geste voisin', () 
     saisir('rp11-bat-etages', '2');
     expect(releve(ctx, 'annexe')).toBe(0.4);
     expect(champ('rp11-bat-acrotere').value).toBe('0,4');
+  });
+
+  it('BATIMENT-AFFICHE — pan rattaché à un autre bâtiment : le panneau montre aussitôt les valeurs de CE bâtiment', () => {
+    const { ctx, ui } = monter('0,5');
+    ctx.batiments = [...ctx.batiments, { id: 'annexe', hauteurAcrotereM: 0.4 }];
+    const rien = () => {};
+    Object.assign(ctx, { dom: {} }); // la liste des pans n'est pas montée ici
+    const zones = createZones(ctx, { redrawTrace: rien, redrawObstacles: rien, recalc: rien, setStatus: rien, relireBatiment: () => ui.syncHeightUi() });
+    zones.setAreaBuilding('z1', 'annexe');
+    expect(champ('rp11-bat-acrotere').value).toBe('0,4');
+    zones.setAreaBuilding('z1', '');
+    expect(champ('rp11-bat-acrotere').value).toBe('0,5');
+    const entree = readFileSync(join(racineDepot(), 'apps/web/src/scripts/roof-tool-pro11.ts'), 'utf8');
+    expect(entree).toContain('relireBatiment: () => shadingUi.syncHeightUi()');
   });
 
   it('hauteur refusée faute de provenance : une saisie voisine ne la vide pas', () => {

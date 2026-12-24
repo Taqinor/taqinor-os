@@ -1172,7 +1172,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     redrawObstacles: () => redrawObstacles(), redrawEnvironment: () => obstaclesUi.redrawEnvironment(), // CALX97 câblage · ACAL515
     recalc: () => recalc(), // CALX97 câblage
     setStatus: (msg: string) => setStatus(msg), // CALX97 câblage
-    apresRendu: () => { formesToit.rafraichir(); toitParCotes.rafraichir(); }, // ACAL410 · ACAL422
+    apresRendu: () => { formesToit.rafraichir(); toitParCotes.rafraichir(); }, relireBatiment: () => shadingUi.syncHeightUi(), // ACAL410 · ACAL422 · BATIMENT-AFFICHE
     selectArea: (id: string) => selectArea(id), // ACAL554
     accesVivant: () => shadingUi.solarAccess()?.average ?? null, // ACAL728
     etatCarte: () => optimizer.etatCarte(), actifSeulementVu: () => panActifSeulementVu(ctx, () => geometrieZoneActive(ctx)), // ACAL853, ACAL2167
