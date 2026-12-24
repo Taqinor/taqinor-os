@@ -83,6 +83,28 @@ class RejeuDroitsTour7Tests(TestCase):
                              (False, MOTIF_CONTACT_REFUSE), nom)
         self.assertIsNone(self._fiche('Technicien')['client_site']['telephone'])
 
+    # ── « Planifié » dit une seule fois au fil ────────────────────────────
+    def test_passage_a_planifie_une_seule_ligne_au_fil(self):
+        """Le vrai geste (``changer-statut``) écrit deux lignes au journal, le
+        fil en sert une. Mutant : ne plus fondre la note ⇒ échec."""
+        from apps.installations.activity import PASSAGE_A_PLANIFIE, log_note
+        from apps.installations.services import changer_statut_chantier
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.MATERIEL_COMMANDE)
+        self.inst.refresh_from_db()
+        changer_statut_chantier(
+            self.inst, Installation.Statut.PLANIFIE, self.comptes['Directeur'],
+            verifier_gates=False)
+        lignes = [e for e in self._fiche('Directeur', 'fil/')['entrees']
+                  if 'Planifié' in e['titre']]
+        self.assertEqual([(e['genre'], e['detail']) for e in lignes],
+                         [('statut', 'Date de pose à fixer')])
+        # Une note seule, sans changement de statut du même geste, reste.
+        self.inst.activites.filter(field='statut').delete()
+        log_note(self.inst, self.comptes['Directeur'], f'{PASSAGE_A_PLANIFIE}seule')
+        self.assertIn(f'{PASSAGE_A_PLANIFIE}seule', [
+            e['titre'] for e in self._fiche('Directeur', 'fil/')['entrees']])
+
     def test_sans_numero_pas_d_appel_et_pas_de_motif(self):
         Client.objects.filter(pk=self.client_fiche.pk).update(telephone=None)
         site = self._fiche('Directeur')['client_site']
