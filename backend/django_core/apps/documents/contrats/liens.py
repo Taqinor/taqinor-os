@@ -133,8 +133,9 @@ def client_oppose(chantier, numero=''):
     """Le client du chantier a-t-il demandé à ne plus être contacté ?
     D-ACTR-12 : la remise d'un acte reste permise, l'écran AVERTIT l'agent.
     Vrai quand le lead du chantier, celui de la vente ou la fiche client
-    est marqué « ne plus contacter », ou qu'une opposition de la société porte sur l'e-mail du
-    client, son téléphone ou le numéro retenu pour l'envoi. Lu par les
+    est marqué « ne plus contacter », ou qu'une opposition de la société
+    porte sur l'e-mail du client, son téléphone ou le numéro retenu pour
+    l'envoi. Lu par les
     sélecteurs du CRM (même règle que le SAV). Lecture pure."""
     from apps.crm.selectors import peut_contacter, porte_une_opposition
     client = getattr(chantier, 'client', None)
