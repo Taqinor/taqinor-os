@@ -39,7 +39,11 @@ def _appareils_vendus(devis, variante):
         if quantite <= 0:
             continue
         specs = specs_for_produit(produit) if produit is not None else {}
-        spec = specs_onduleur(specs, getattr(produit, "nom", "") or "")[0] if specs else None
+        # Le nom du moteur (modèle confirmé, sinon marque + kW, sinon la ligne), un par modèle.
+        nom = service._designation_materiel(
+            produit, ligne.designation or getattr(produit, "nom", ""),
+            service._texte_grandeur(specs.get("ac_kw"), "kW", 1))
+        spec = specs_onduleur(specs, nom)[0] if specs else None
         if spec is None or not specs.get("ac_kw"):
             return []
         cle = getattr(produit, "pk", None) or 0

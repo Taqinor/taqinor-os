@@ -1023,7 +1023,8 @@ def projeter_contrat(entree, resultat, source_entree=None):
         "vmp_froid_v": _arrondi(chaine.vmp_froid_v),
         "voc_froid_v": _arrondi(chaine.voc_froid_v),
         "vmp_chaud_v": _arrondi(chaine.vmp_chaud_v),
-        "conforme": _chaine_conforme(chaine, entree.onduleur),
+        "conforme": _chaine_conforme(
+            chaine, onduleurs_du_schema.onduleur_de_la_chaine(entree, chaine)),
     } for chaine in resultat.chaines]
 
     return {
@@ -1084,6 +1085,7 @@ def projeter_contrat(entree, resultat, source_entree=None):
                 if entree.onduleur.rendement_euro_pct else None,
             },
             "batterie": bloc_batterie_du_contrat(entree),
+            **onduleurs_du_schema.modeles_du_contrat(entree),
         },
         "version_moteur": resultat.version_moteur or "",
         "schema_version": int(resultat.schema_version or 0),
@@ -1444,6 +1446,7 @@ def rendre_schema_du_devis(devis, *, standard=False):
     if objets is None:
         return None
     entree, resultat = objets
+    entree = onduleurs_du_schema.entree_de_la_planche(entree, design)
 
     date_creation = getattr(devis, "date_creation", None)
     cartouche = {
@@ -1756,11 +1759,11 @@ def _document_de_l_option(devis, variante, imposee, standard):
             return (_document_des_lignes(devis, cle, unites, nombre, standard,
                                          _motif_sans_etude(devis, calculee)), _ORIGINE_LIGNES)
     entree, resultat = objets
-    return document_schema_electrique(
+    return onduleurs_du_schema.dessiner_les_departs(document_schema_electrique(
         entree, resultat, option=cle, source=SOURCE_CONCEPTION_DEVIS,
         chaines=chaines_schema_ci.chaines_par_onduleur(entree, resultat),
         standard=standard, unites_batterie=unites, nombre_onduleurs=nombre,
-        **_options_de_dessin(devis)), origine
+        **_options_de_dessin(devis)), design, standard), origine
 
 
 #: Fondateur 02/12/2026 — le titre du bloc réseau du schéma électrique d'un

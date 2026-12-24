@@ -312,6 +312,21 @@ def _chaines_paralleles_max(resultat_chaines):
     return max(compte.values())
 
 
+def _departs_ac(entree, puissance_ac_kw):
+    """Les départs AC ``[(kW, Ib, calibre, nombre)]``, le plus puissant d'abord : un par onduleur
+    imposé, regroupés par calibre ; sans onduleurs imposés, UN départ de ``puissance_ac_kw``."""
+    puissances = [float(i.onduleur.ac_kw or 0.0) for i in entree.onduleurs_imposes]
+    if len(puissances) < 2:
+        puissances = [puissance_ac_kw]
+    lots = {}
+    for kw in sorted(puissances, reverse=True):
+        ib = courant_emploi_ac(kw, entree.phases)
+        calibre = calibre_disjoncteur(ib) if ib > 0 else None
+        premier = lots.setdefault(calibre, [kw, ib, calibre, 0])
+        premier[3] += 1
+    return [tuple(lot) for lot in lots.values()]
+
+
 def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
     """PV35 — la liste des organes de protection exigés par l'installation.
 
@@ -331,10 +346,11 @@ def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
         1 if nb_chaines else 0)
     puissance_ac_kw = (evaluation.puissance_ac_kw if evaluation is not None
                        else float(entree.onduleur.ac_kw or 0.0))
-    # Onduleurs imposés : chacun a SON départ AC (disjoncteur, différentiel, câble), au plus puissant.
-    departs = len(entree.onduleurs_imposes) or 1
-    if departs > 1:
-        puissance_ac_kw = max(float(i.onduleur.ac_kw or 0.0) for i in entree.onduleurs_imposes)
+    # Onduleurs imposés : chacun a SON départ AC (disjoncteur, différentiel) ; le câble est
+    # calculé sur le plus puissant, le premier de la liste.
+    lots_ac = _departs_ac(entree, puissance_ac_kw)
+    departs = sum(nombre for _kw, _ib, _calibre, nombre in lots_ac)
+    puissance_ac_kw = lots_ac[0][0]
 
     # ── 1. Fusibles de chaîne — seulement à partir de 3 chaînes en parallèle ──
     calibre_fusible = None
@@ -426,20 +442,20 @@ def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
     if ib_ac > 0:
         calibre_ac = calibre_disjoncteur(ib_ac)
         triphase = int(entree.phases or 1) == 3
-        protections.append(Protection(
-            repere="QAC1",
+        protections.extend(Protection(
+            repere="QAC%d" % rang,
             cote=COTE_AC,
             designation="Disjoncteur AC %s courbe C"
                         % ("tétrapolaire" if triphase else "bipolaire"),
-            calibre="%s A / %s V" % (fr(calibre_ac, 0),
+            calibre="%s A / %s V" % (fr(calibre, 0),
                                      fr(entree.tension_reseau_v, 0)),
-            quantite=departs,
+            quantite=nombre,
             regle_source=("NF C 15-100 §433.1 — Ib ≤ In : Ib = %s pour %s kW "
                           "en %s, calibre normalisé immédiatement supérieur"
-                          % (fr_a(ib_ac), fr(puissance_ac_kw, 1),
+                          % (fr_a(ib), fr(kw, 1),
                              "triphasé 400 V" if triphase
                              else "monophasé 230 V")),
-        ))
+        ) for rang, (kw, ib, calibre, nombre) in enumerate(lots_ac, start=1))
         if departs > 1:
             alertes.append(
                 "%d onduleurs : le disjoncteur et le câble AC sont ceux du départ de chaque "
@@ -475,20 +491,20 @@ def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
         if not regime:
             alertes.append(MOTIF_REGIME_NON_PRECISE)
         elif regime == REGIME_TT:
-            protections.append(Protection(
-                repere="DDR1",
+            protections.extend(Protection(
+                repere="DDR%d" % rang,
                 cote=COTE_AC,
                 designation="Interrupteur différentiel type A",
                 calibre="%d mA, %s A"
                         % (SENSIBILITE_DDR_MA,
-                           fr(calibre_ac or 0.0, 0)),
-                quantite=departs,
+                           fr(calibre or 0.0, 0)),
+                quantite=nombre,
                 regle_source=("NF C 15-100 §411.5 / §531.2 — en régime TT la "
                               "protection contre les contacts indirects repose "
                               "sur un différentiel ; type A car un onduleur PV "
                               "peut injecter une composante continue "
                               "(IEC 62109)"),
-            ))
+            ) for rang, (_kw, _ib, calibre, nombre) in enumerate(lots_ac, start=1))
         else:
             alertes.append(
                 "régime de neutre %s : la protection contre les contacts "
@@ -505,8 +521,9 @@ def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
     if nb_chaines or ib_ac > 0:
         organes_dc = sum(1 for p in protections
                          if p.repere.startswith(("F", "PDC", "QDC")))
-        organes_ac = sum(1 for p in protections
-                         if p.repere.startswith(("QAC", "PAC", "DDR")))
+        # Un coffret par onduleur : il loge UN organe de chaque sorte, quel que soit son calibre.
+        organes_ac = len({p.repere.rstrip("0123456789") for p in protections
+                          if p.repere.startswith(("QAC", "PAC", "DDR"))})
         protections.append(Protection(
             # « ARM » (armoire), jamais « CF » : un repère qui CONTIENDRAIT
             # « F1 » comme sous-chaîne se ferait confondre avec le fusible de
