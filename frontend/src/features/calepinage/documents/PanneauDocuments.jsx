@@ -16,9 +16,9 @@ import {
 import Pourquoi from '../commun/Pourquoi'
 import { estDelaiDepasse } from '../commun/PretAEnvoyer.helpers'
 import { deposerCarteDeChaleur, svgTexteEnPng } from './deposerImage'
-import { attendLeCalcul, cartesGuide, chainesDansLeDxf } from './cartesGuide'
+import { attendLeCalcul, cartesGuide, chainesDansLeDxf, LIEN_REGLAGE_CO2 } from './cartesGuide'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
-import ColonneDocuments, { AvisDeCarte } from './ColonneDocuments'
+import ColonneDocuments, { AvisDeCarte, LienDAvis } from './ColonneDocuments'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 
 /* ============================================================================
@@ -1130,7 +1130,9 @@ function PanneauDocumentsDuCalepinage({
         </p>
       )}
       {data?.co2_omis?.motif && (
-        <p className="text-xs text-muted-foreground" data-testid="cal-doc-co2-omis">{data.co2_omis.motif}</p>
+        <p className="text-xs text-muted-foreground" data-testid="cal-doc-co2-omis">
+          {data.co2_omis.motif} <LienDAvis lien={LIEN_REGLAGE_CO2} testId="cal-doc-co2-lien" />
+        </p>
       )}
       {documents.map((entree) => (
         <CarteDocument

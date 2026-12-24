@@ -72,11 +72,20 @@ function AffecterSiRoutee({ carte }) {
     ? <GesteAffecter onglet={reglage.onglet} testId="cal-docs-regler-chaines">{reglage.geste}</GesteAffecter> : null
 }
 
+/** Le lien qui accompagne un avis (rien hors d'un routeur). */
+export function LienDAvis({ lien, testId }) {
+  const routee = useInRouterContext()
+  if (!routee || !lien) return null
+  return <Link to={lien.vers} className="underline" data-testid={testId}>{lien.texte}</Link>
+}
+
 export function AvisDeCarte({ carte }) {
   return (
     <>
       {carte?.avis ? (
-        <p className="cdoc-carte-motif cdoc-carte-avis" data-testid={`cal-docs-avis-${carte.cle}`}>{carte.avis}</p>
+        <p className="cdoc-carte-motif cdoc-carte-avis" data-testid={`cal-docs-avis-${carte.cle}`}>
+          {carte.avis} <LienDAvis lien={carte.avisLien} testId={`cal-docs-avis-lien-${carte.cle}`} />
+        </p>
       ) : null}
       <AffecterSiRoutee carte={carte} />
       {carte?.mention ? (

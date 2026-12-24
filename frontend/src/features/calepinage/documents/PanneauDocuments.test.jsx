@@ -1874,10 +1874,13 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
   // D-ACAL-374 — facteur d'émission sans source ou sans date : la carte du rapport dit quel réglage renseigner.
   it('CO₂ omis : la carte du rapport d’étude dit quel réglage renseigner', async () => {
     const { motif } = documentContrat(APP, NOM).co2_omis.facteur_incomplet
+    servirPieceCablagePrete()
     const inventaire = (await calepinageApi.calepinages.documents()).data
     calepinageApi.calepinages.documents.mockResolvedValue({ data: { ...inventaire, co2_omis: { motif } } })
     monter()
     expect(await screen.findByTestId('cal-docs-avis-rapport_etude')).toHaveTextContent(motif)
+    // … et mène au réglage qui lève l’omission.
+    expect(screen.getByTestId('cal-docs-avis-lien-rapport_etude')).toHaveAttribute('href', '/calepinage/reglages#facteur-co2')
   })
 
   it('un lien « Plan de câblage » reste à côté de la carte du schéma et télécharge la pièce `plan_cablage`, comme en Expert', async () => {
