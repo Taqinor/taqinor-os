@@ -486,7 +486,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         from ..services import verifier_gate_acompte_planification
         raison = verifier_gate_acompte_planification(installation)
         if raison:
-            motif_override = (self.request.data.get('motif_override_acompte') or '').strip()
+            motif_override = intervention_liens.motif_override_acompte(self.request)
             if not motif_override:
                 raise ConflitEtat({'date_prevue': [raison]})
             activity.log_note(installation, self.request.user,
