@@ -128,10 +128,13 @@
 /* Sur la carte : la puce (haut gauche, 62 px, comme Panneaux.dc.html — ACAL1515), la légende (bas gauche, 268 × 56), le
    lecteur du soleil (à sa droite, 56 de haut). */
 .cal-coque .cal-pan-puce {
-  position: absolute; top: 16px; left: 16px; display: flex; align-items: center; height: 62px; box-sizing: border-box;
-  gap: 0; padding: 0 6px; max-width: calc(100% - 140px); white-space: nowrap;
+  position: absolute; top: 16px; left: 16px; display: flex; flex-wrap: wrap; align-items: center; min-height: 62px;
+  box-sizing: border-box; gap: 4px 0; padding: 4px 6px; max-width: calc(100% - 140px); white-space: nowrap;
 }
-.cal-coque .cal-pan-puce .cal-indicateur { position: relative; padding: 0 16px; }
+/* P100-01 — grande toiture (6 à 7 chiffres) : les chiffres passent à la rangée suivante, et une valeur plus large que la
+   puce revient à la ligne DANS sa case ; jamais de débordement ni de coupe. */
+.cal-coque .cal-pan-puce .cal-indicateur { position: relative; padding: 0 16px; min-width: 0; max-width: 100%; }
+.cal-coque .cal-pan-puce .cal-indicateur-valeur { white-space: normal; overflow-wrap: break-word; }
 /* T4-X9-006 — avec la phrase des deux tailles : la bande grandit et la phrase revient à la ligne DANS la bande (aucune
    largeur fixe : la bande garde sa borne relative à la carte, à 1 440, 820 ou 390 px de large). */
 .cal-coque .cal-pan-puce:has(.cal-pan-puce-phrase) { flex-wrap: wrap; height: auto; min-height: 62px; padding: 8px 6px; white-space: normal; }
