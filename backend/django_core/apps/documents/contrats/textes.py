@@ -316,16 +316,22 @@ def _pv_reception(ctx, options):
             "En signant, le Client reconnaît que {societe} a achevé les "
             "travaux prévus au contrat {contrat_reference}{contrat_du} et au "
             "devis {devis_reference}, que l'installation est conforme à ces "
-            "documents et fonctionne, et qu'il n'a constaté aucun défaut "
+            # RC6-1 — « fonctionne » seulement si la mise en service est datée.
+            + ("documents et fonctionne, " if options.get('mise_en_service_datee', True)
+               else "documents, ")
+            + "et qu'il n'a constaté aucun défaut "
             "apparent en dehors des réserves écrites ci-dessus.",
             _GARDE_RECEPTION + _GARDE_TRANSFERT + " "
             "{societe} lève les réserves éventuelles dans le délai "
             "indiqué ; leur levée est constatée par écrit et signée du "
             "Client.",
-            "Les garanties prévues au contrat **commencent ce jour**. Les "
-            "notices et les fiches techniques sont remises au Client ce "
-            "jour ; le certificat de garantie récapitulatif lui est remis "
-            "avec l'acte de clôture.",
+            # RC6-1 — « notices remises ce jour » seulement si la case est cochée.
+            "Les garanties prévues au contrat **commencent ce jour**. "
+            + ("Les notices et les fiches techniques sont remises au Client ce "
+               "jour ; le certificat de garantie récapitulatif lui est remis "
+               "avec l'acte de clôture." if options.get('notices_remises', True)
+               else "Le certificat de garantie récapitulatif est remis au "
+                    "Client avec l'acte de clôture."),
         ]),
         ('solde', 'Solde du prix', [
             "Le Client reconnaît devoir à {societe} la somme de "

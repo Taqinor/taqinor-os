@@ -1098,7 +1098,9 @@
         "consommateur": true,
         "reserve_propriete": true,
         "penalite_retard_pct": null,
-        "delai_execution_jours": 30
+        "delai_execution_jours": 30,
+        "mise_en_service_datee": true,
+        "notices_remises": true
       },
       "type": "pv_reception",
       "variante": "",
