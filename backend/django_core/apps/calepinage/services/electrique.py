@@ -1832,7 +1832,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
                                               taux_de_la_conception)
 
         relire_les_taux_a_la_conception(blocs.get('autoconsommation'), taux_de_la_conception(calepinage),
-                                        kwc_des_pans_poses(pose.get('pans')))
+                                        kwc_des_pans_poses(pose.get('pans')), not blocs.get('consommation'))
     # Lot 22 (reprise R62) — un fichier météo de moins de douze mois : LA
     # phrase des écrans (mois manquants, geste), clé servie SEULEMENT alors.
     from .periode_meteo import periode_servie
