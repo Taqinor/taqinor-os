@@ -636,3 +636,50 @@ describe('Part non servie : la raison dit la vraie cause (relecture R104-6)', ()
     expect(raisonPartAbsente({ simule: true })).toBe('Part couverte, autoconsommation et surplus non servis par cette simulation.')
   })
 })
+
+/* N12-EXPERT — onglet Production et diagramme de pertes (Expert) : une lecture publiée par un autre écran (enregistrement,
+   fin de simulation) remplace la leur, sans nouvelle requête ; jamais l'ancien chiffre dit « à jour ». */
+describe('Expert — Production et diagramme de pertes suivent la lecture publiée (N12)', () => {
+  const lecture = (data) => ({ data })
+  const servi = (kwh, plus = {}) => {
+    const d = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    Object.assign(d, { simule: true, simulation_perimee: false, production_nature: 'simulation_a_jour' }, plus)
+    d.production.total = { ...d.production.total, p50_kwh: kwh, complete: true }
+    Object.assign(d.cascade.etapes[0], { kwh_avant: kwh, kwh_apres: kwh })
+    return d
+  }
+  const perime = () => servi(16163, { simule: false, simulation_perimee: true, production_nature: 'simulation_perimee',
+    motif: 'le plan de pose a changé' })
+  const monter = async (ecran, repere) => {
+    declarerSource(1, `n12x-${Math.random()}`)
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture(servi(16163)))
+    render(<MemoryRouter>{ecran}</MemoryRouter>)
+    const panneau = await screen.findByTestId(repere)
+    expect(panneau).toHaveTextContent(/16\s163/)
+    return panneau
+  }
+
+  it.each([
+    ['onglet Production', <PanneauProduction key="p" calepinageId={1} />, 'cal236-panneau'],
+    ['diagramme de pertes', <DiagrammePertes key="d" calepinageId={1} />, 'cal143-panneau'],
+  ])('%s : la lecture publiée remplace l’ancienne, sans requête de plus', async (_nom, ecran, repere) => {
+    const panneau = await monter(ecran, repere)
+    const lues = calepinageApi.calepinages.resultat.mock.calls.length
+    act(() => publierResultat(1, perime()))
+    expect(screen.getByTestId('calx48-perime')).toHaveTextContent('le plan de pose a changé')
+    act(() => publierResultat(1, servi(17318)))
+    expect(screen.queryByTestId('calx48-perime')).toBeNull()
+    expect(panneau).toHaveTextContent(/17\s318/)
+    expect(panneau).not.toHaveTextContent(/16\s163/)
+    expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(lues)
+  })
+
+  it('« Simulation déjà à jour » s’efface quand la lecture publiée dit la simulation périmée', async () => {
+    calepinageApi.calepinages.simuler.mockResolvedValue({ data: { deja_calcule: true } })
+    await monter(<PanneauProduction calepinageId={1} />, 'cal236-panneau')
+    fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+    await screen.findByTestId('r27-deja-a-jour')
+    act(() => publierResultat(1, perime()))
+    expect(screen.queryByTestId('r27-deja-a-jour')).toBeNull()
+  })
+})
