@@ -9,7 +9,7 @@ import { makeCellTests } from '../src/lib/estimatorBrainGeom';
 import { solveLivePitched } from '../src/lib/estimatorBrainV8';
 import { auMieuxDesAiles, contourRentrant, remplirParAiles, type PoseAile } from '../src/lib/remplissageAiles';
 import { PANEL2_LONG_M, PANEL2_SHORT_M, PERIMETER_SETBACK_M } from '../src/lib/roofPro2';
-import { solveLive } from '../src/lib/estimatorBrainV7';
+import { betterLive, solveLive } from '../src/lib/estimatorBrainV7';
 import { obstacleRing, type Obstacle } from '../src/lib/obstacles';
 import { type LngLat } from '../src/lib/roof';
 
@@ -346,6 +346,26 @@ describe('pose par ailes d’un L ou d’un T', () => {
     verifier('L 12×10', [[12, 10], [0, 10], [0, 4], [5, 4], [5, 0], [12, 0]], 2500);
     verifier('L 16×14', [[16, 14], [0, 14], [0, 6], [7, 6], [7, 0], [16, 0]], 5000);
     formes().slice(0, 12).forEach((f) => verifier(f.nom, f.pts, 100000));
+  }, 240000);
+
+  it('D6 — jamais moins AU RÉSULTAT : ni un panneau ni un kWh de moins que la meilleure pose unique', () => {
+    const tourne = (pts: Pt[], deg: number) => pts.map(([x, y]): Pt => {
+      const c = Math.cos(deg * DEG2RAD), s = Math.sin(deg * DEG2RAD);
+      return [x * c - y * s, x * s + y * c];
+    });
+    const l12: Pt[] = [[12, 10], [0, 10], [0, 4], [5, 4], [5, 0], [12, 0]];
+    const l16: Pt[] = [[16, 14], [0, 14], [0, 6], [7, 6], [7, 0], [16, 0]];
+    const l20: Pt[] = [[20, 15], [0, 15], [0, 7.05], [8, 7.05], [8, 0], [20, 0]];
+    const cas: [string, Pt[], number][] = [['L 12×10', l12, 100000], ['L 20×15 tourné 23°', tourne(l20, 23), 5000], ['L 16×14 tourné 270°', tourne(l16, 270), 100000],
+      ['L 16×14 tourné 270°', tourne(l16, 270), 5000], ...formes().slice(0, 8).map((f): [string, Pt[], number] => [f.nom, f.pts, 100000])];
+    for (const [nom, pts, facture] of cas) {
+      const auto = solveLive(geo(pts), LAT, facture, [], {}).winner;
+      // la référence : le gagnant des deux seules poses uniques, comme avant la pose par ailes
+      const [p, q] = (['portrait', 'landscape'] as const).map((layout) => solveLive(geo(pts), LAT, facture, [], { layout }).winner);
+      const avant = betterLive(p, q) ? p : q;
+      expect(auto.placedCount, `${nom} ${facture} : panneaux`).toBeGreaterThanOrEqual(avant.placedCount);
+      expect(auto.annualKwh, `${nom} ${facture} : kWh`).toBeGreaterThanOrEqual(avant.annualKwh - 1e-6);
+    }
   }, 240000);
 
   /** Obstacle plus grand qu'un module (il ne peut pas se cacher entre les points sondés). */

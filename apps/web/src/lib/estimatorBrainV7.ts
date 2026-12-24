@@ -378,7 +378,8 @@ function avecAiles(ctx: SolveCtx, base: LiveConfigEval): LiveConfigEval {
   let mieux = base;
   for (const { family, azimuthDeg } of familyAzes(base.orientation, ctx.roofAz)) {
     const e = evalOne(ctx, base.orientation, family, azimuthDeg, base.tiltDeg, 'mixed', base.margin);
-    if (e.parAiles && betterLive(e, mieux)) mieux = e;
+    // jamais moins AU RÉSULTAT que sans les ailes : ni un panneau ni un kWh de moins.
+    if (e.parAiles && e.placedCount >= base.placedCount && e.annualKwh >= base.annualKwh && betterLive(e, mieux)) mieux = e;
   }
   return mieux;
 }
@@ -400,7 +401,13 @@ function solveConstrained(ctx: SolveCtx, locks: AxisLocks, turned: boolean): Liv
       }
     }
   }
-  return locks.layout ? winner! : avecAiles(ctx, winner!);
+  return winner!;
+}
+
+/** `solveConstrained`, puis la pose par ailes quand la pose est libre. */
+function resoudre(ctx: SolveCtx, locks: AxisLocks, turned: boolean): LiveConfigEval {
+  const base = solveConstrained(ctx, locks, turned);
+  return locks.layout ? base : avecAiles(ctx, base);
 }
 
 export interface LiveSolveOptions {
@@ -539,18 +546,18 @@ export function solveLive(
 
   const ctx: SolveCtx = { ...baseCtx, effectiveNeed, cache };
 
-  const winner = solveConstrained(ctx, geomLocks, hasAlignedChoice);
+  const winner = resoudre(ctx, geomLocks, hasAlignedChoice);
 
   // Optimum GLOBAL = tous axes libres, besoin dérivé de la facture (recalé W72).
   let globalWinner = winner;
   if (Object.values(geomLocks).some((v) => v != null) || effectiveNeed !== neededPanels) {
     const globalCtx: SolveCtx = { ...ctx, effectiveNeed: neededPanels };
-    globalWinner = solveConstrained(globalCtx, {}, hasAlignedChoice);
+    globalWinner = resoudre(globalCtx, {}, hasAlignedChoice);
   }
 
   // « Recommandé » par axe : libère CET axe en tenant les AUTRES verrous courants.
   const freed = (drop: keyof AxisLocks): LiveConfigEval =>
-    solveConstrained(ctx, { ...geomLocks, [drop]: undefined }, hasAlignedChoice);
+    resoudre(ctx, { ...geomLocks, [drop]: undefined }, hasAlignedChoice);
 
   const recommended = {
     orientation: freed('orientation').orientation,
