@@ -87,3 +87,33 @@ déploiement, aucune case cochée. Contrôles lancés dans `frontend/` après `n
 - Les phrases des deux refus du test sont fictives (aucun exemple de contrat pour le PATCH `client` d'un chantier clôturé).
 - NON VÉRIFIÉ : le toast de l'intercepteur s'ajoute peut-être à la phrase sous le champ (double message) — à juger à
   l'écran ; pile réelle non vue.
+
+## Critique adverse « le motif du passe-outre n'est pas rejoué » — PROUVÉ pour mes gestes, ARRÊT sur le reste (c68aca9adf)
+- Constat vérifié dans le code de la tête du lot 4 : le motif saisi n'entre dans la requête rejouée QUE si le serveur
+  répond `motif_requis` (`frontend/src/lib/passeOutre.js::rejeuAvecMotif`, `frontend/src/api/axios.js`). La clé lue par
+  le serveur est dans le CORPS : `motif_passe_outre` (`apps/installations/regles_etape.py::CHAMP_MOTIF_SAUT`) ;
+  `core/passe_outre.py` ne lit aucun motif (son `tracer` en reçoit un de l'appelant).
+- FAIT, dans mon lot : nouveau test `InstallationDetail.passeOutreMotif.test.jsx` (c68aca9adf), CHAÎNE RÉELLE (fiche rendue,
+  vrai `installationsApi`, vrai intercepteur, vrai dialogue commun ; seul le transport est simulé, sur le protocole du
+  contrat `chantier_changer_statut.json::saut_motive`). Pour chaque geste — client, puissance, suppression, réouverture,
+  annulation — l'assertion porte sur la requête reçue : la dernière contient `motif_passe_outre` = le motif saisi, avec
+  l'en-tête, après UNE seule question ; le second 409 (`motif_requis`) ne le perd pas. 5 passed. Mutant
+  (`rejeuAvecMotif` qui ne rejoue rien, non commité) → 5 failed. Aucun fichier produit modifié : dès que le serveur
+  répond `motif_requis` sur ces gardes, mes trois écrans n'ont rien à changer, la fonction commune suffit.
+- ARRÊT, pas fait : « le motif part TOUJOURS, sans attendre `motif_requis` ». Raisons : (1) le changement est dans
+  `lib/passeOutre.js` et `api/axios.js`, communs à tout l'ERP, hors des fichiers de mon lot ; (2) le code dit pourquoi
+  il ne le fait pas : « Plusieurs routes refusent une clé inconnue (calepinage) : l'envoyer partout fermerait leur
+  passe-outre » — c'est une décision de protocole (corps partout, ou en-tête lu par le serveur), pas une retouche d'écran.
+- ARRÊT, pas fait : M3 (deux gardes franchies par un seul enregistrement, les DEUX effets annoncés). L'écran n'affiche
+  que le `passe_outre_effet` du premier 409 ; avec l'en-tête, la seconde garde passe sans rien dire. Annoncer les deux
+  demande que le serveur les réunisse dans son premier refus (ou une liste d'effets) : sans cela l'écran inventerait.
+- Point vu dans MON fichier, non corrigé faute de pouvoir le distinguer : `handleSave` et `ChampClientChantier`
+  taisent tout 409 marqué ; si un 409 marqué revenait APRÈS « Passer outre » (rejeu refusé), rien ne serait dit. Le
+  serveur ne le fait pas aujourd'hui (l'en-tête franchit toutes les gardes).
+- Contrôles : `npx eslint` du test : rien. `node --test "src/**/*.test.mjs"` → tests 4762, pass 4759, fail 0,
+  skipped 3. `python scripts/check_frontend_errors.py` → « [check_frontend_errors] OK - 1514 fichiers, aucun JSON brut
+  ni toast d'erreur nu. » `python scripts/check_ownership.py` → OK.
+- ROUGE SUR LA TÊTE DU LOT 4, hors de mes fichiers : `npx vitest run src/pages/installations` → 755 passed, 1 failed :
+  `PlanificationPage.droits.test.jsx`, « tour 7 (P45-02) · Admin Ventes : les interventions… ne sont pas demandées »
+  (`expected "vi.fn()" to be called at least once`). Même échec seul et sans mon nouveau fichier.
+- Les refus 409 du test (hors `saut_motive`) sont écrits à la main : aucun exemple de contrat pour ces gardes.
