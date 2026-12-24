@@ -212,11 +212,22 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
   </>)
 }
 
-function BoutonRegler({ l, vers, or, jour, onFait }) {
+/* « Replanifier » s'ouvre sur la journée de pose encore à venir, celle que la semaine affiche (à
+   déplacer d'abord), avec sa date d'avant : le dialogue sait alors qu'une pose de plusieurs jours part
+   de son premier jour. Aucune journée à venir (retard) : le champ reste vide, la date est à choisir. */
+function poseAVenir(donnees, l) {
+  const jours = (donnees.jours ?? []).flatMap((j) => j.lignes.map((x) => ({ ...x, date: j.date })))
+    .filter((x) => x.installation_id === l.installation_id && (x.a_deplacer || /, (pose|jour \d+)$/i.test(x.libelle)))
+  const date = (jours.find((x) => x.a_deplacer) ?? jours[0])?.date
+  const retard = donnees.synthese?.retards?.find((r) => r.installation_id === l.installation_id)?.jours_retard
+  return { ...(date ? { date, ancienne_date: date } : {}), ...(retard ? { retard_jours: retard } : {}) }
+}
+
+function BoutonRegler({ l, vers, or, donnees, onFait }) {
   const classe = or ? 'ch-auj__bouton ch-auj__bouton--or' : 'ch-auj__bouton'
   if (PLANIFIER.has(l.geste)) {
     return <GestePlanifier cible={{ installation_id: l.installation_id, reference: l.reference, client: clientDe(l), replanifier: l.geste === 'replanifier_prevenir',
-      ...(l.genre === 'pose_sans_equipe' ? { date: jour } : {}) }} libelle={libelleDe(l)} className={classe} onFait={onFait} />
+      ...(l.genre === 'pose_sans_equipe' ? { date: donnees.date } : l.geste === 'replanifier_prevenir' ? poseAVenir(donnees, l) : {}) }} libelle={libelleDe(l)} className={classe} onFait={onFait} />
   }
   if (l.genre === 'acompte') return <GesteAcompte t={l.tranche} vers={vers} className={classe} />
   if (l.geste === 'commander_manques') return <GesteCommander installationId={l.installation_id} client={clientDe(l)} libelle={l.bouton} className={classe} onFait={onFait} />
@@ -490,7 +501,7 @@ function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
                 <Link to={l.installation_id ? fiche(l.installation_id) : PLANNING} state={DEPUIS_ICI} className="ch-auj__lien">{l.titre || l.reference}</Link>
                 {l.detail ? <span className="ch-auj__detail">{l.detail}</span> : null}
               </div>
-              <Gestes l={l} vers={avecBouton[i]} or={i === premier} jour={donnees.date} onFait={onFait} cible={cible} />
+              <Gestes l={l} vers={avecBouton[i]} or={i === premier} donnees={donnees} onFait={onFait} cible={cible} />
             </li>
           )))}
         </ul>
