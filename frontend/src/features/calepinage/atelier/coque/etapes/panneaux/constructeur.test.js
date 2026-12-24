@@ -1,14 +1,21 @@
 /* ACAL2051 — la lecture de l'avis d'ombrage du constructeur : la perte DU RETRAIT, sa saison et son heure sont publiées par le
    script (`data-ombre-retrait`, `-saison`, `-heure`), lues telles quelles ; absentes, aucune clé (l'alerte garde son texte actuel). */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
-import { renderHook, act, fireEvent, cleanup, waitFor } from '@testing-library/react'
+import { render, renderHook, act, fireEvent, cleanup, waitFor, screen, within } from '@testing-library/react'
+import { createElement } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp'
 import { DELAI_ATTENTE_CHIFFRE_MS, accorderNote, chiffreMaxEnAttente, contextePan, garderOmbre, gestes, lireConstructeur, ombreGardee, oublierOmbresGardees, phraseTaillesDeLaBande, signatureOmbre, useAttenteBornee, usePoseVivante } from './constructeur'
 import { oublierLecturesServies, useCibleFactures } from './lectures'
 import calepinageApi from '../../../../../../api/calepinageApi'
 import { reponseContrat } from '../../../../../../test/fixtures/contractSamples'
+import EtapeResultats from '../EtapeResultats'
 
-vi.mock('../../../../../../api/calepinageApi', () => ({ default: { calepinages: { cibleFactures: vi.fn() } } }))
+vi.mock('../../../../../../api/calepinageApi', () => ({ default: {
+  calepinages: { cibleFactures: vi.fn(), resultat: vi.fn(), explications: vi.fn(), designContext: vi.fn(), pertes: vi.fn(), get: vi.fn() },
+  parametres: { get: vi.fn() },
+} }))
+vi.mock('../../../../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
 
 function poserAvis({ bouton = true, data = {} } = {}) {
   document.body.innerHTML = `<div id="rp9-solar-access">${bouton ? 'Proposition : retirer les 2 modules sous le seuil de votre société <button id="rp9-solar-access-apply">Retirer</button>' : ''}</div>`
@@ -398,5 +405,35 @@ describe('ANNULER-RETRAIT — un retrait par le champ du besoin est un geste clo
     expect(gestes.retirerUnPanneau(23)).toBe(true)
     expect(gestes.retirerUnPanneau(22)).toBe(true)
     expect(dits).toEqual(['input:22', 'change:22', 'input:21', 'change:21'])
+  })
+})
+
+/* GUIDE-PUISSANCE — sans modèle choisi le serveur ne sert aucun kWc alors que la bande Panneaux en affiche un : Résultats dit
+   le MÊME (la pose lue sur le constructeur, au même compte de panneaux), jamais « à renseigner ». */
+describe('GUIDE-PUISSANCE — Résultats, « Ce qui est déjà sûr »', () => {
+  afterEach(() => { cleanup() })
+
+  const rendre = (panneauxEcran) => {
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: {
+      simule: false, pose: { total_modules: 26, kwc: null, pans: [] }, production: { total: { kwc: null } }, pertes: [],
+    } })
+    for (const nom of ['explications', 'designContext', 'pertes', 'get']) calepinageApi.calepinages[nom].mockResolvedValue({ data: {} })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    const zone = { geometry: { panels: Array.from({ length: panneauxEcran }, () => ({})), count: panneauxEcran, kwc: panneauxEcran * 0.72 } }
+    const builderApi = { serializeLayout: () => ({ zones: [zone] }) }
+    render(createElement(MemoryRouter, null, createElement(EtapeResultats, { calepinageId: 40, builderApi })))
+  }
+  const tuile = async () => within(await screen.findByTestId('acal700-sur')).getByText('Puissance').parentElement
+
+  it('même compte à l’écran : la puissance de la bande Panneaux', async () => {
+    rendre(26)
+    const puissance = await tuile()
+    await waitFor(() => expect(puissance).toHaveTextContent('18,72'))
+    expect(puissance).not.toHaveTextContent('à renseigner')
+  })
+
+  it('autre compte à l’écran : aucun kWc emprunté à une autre pose', async () => {
+    rendre(20)
+    expect(await tuile()).toHaveTextContent('à renseigner')
   })
 })

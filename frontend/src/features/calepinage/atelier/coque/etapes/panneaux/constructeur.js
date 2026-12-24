@@ -74,6 +74,19 @@ const kwcDuTexte = (texte) => {
   return /\d/.test(texte ?? '') && Number.isFinite(n) ? n : null
 }
 
+/** GUIDE-PUISSANCE — des panneaux enregistrés sans aucun kWc servi (modèle pas encore choisi). */
+export const sansKwcServi = (pose) => pose?.total_modules > 0 && pose.kwc == null
+
+/** La pose DITE par Résultats avant le calcul : la servie, sauf quand l'écran seul la connaît (rien d'enregistré, ou aucun kWc
+    servi au MÊME compte) — alors ses chiffres sont ceux de `usePoseVivante`, la source de la bande Panneaux. */
+export function donneesALEcran(data, poseEcran) {
+  const panneaux = poseEcran?.panneaux
+  const nonEnregistree = data?.pose?.total_modules === 0 && panneaux > 0
+  if (!nonEnregistree && !(sansKwcServi(data?.pose) && panneaux === data.pose.total_modules)) return data
+  const kwc = kwcDuTexte(poseEcran.kwc)
+  return { ...data, pose: { ...data.pose, total_modules: panneaux, kwc: kwc > 0 ? kwc : null } }
+}
+
 /** R26-5 — la phrase des deux tailles de la bande Panneaux. La carte du constructeur ne compte que le pan actif : sa phrase
     opposait CE pan à la conception du site (« votre pose en compte 4,97 kWc » pour un site de 17,75 kWc), un faux écart.
     Le site compte plus que ce pan (`site`, lu sur le document) : la comparaison se fait TOTAL contre TOTAL, par le prédicat
