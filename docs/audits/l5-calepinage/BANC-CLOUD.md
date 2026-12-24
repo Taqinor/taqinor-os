@@ -1595,3 +1595,12 @@ L'original fautif (`pose-en-l` `60ec43799c`) est déjà dans `integration-83`, `
 **Avant de reprendre** : `main` a avancé à `83ada5a65f` (PR #1732) ; `git merge-tree` annonce **un conflit dans `docs/CODEMAP.md`** (empreinte de structure à régénérer). Rien n'a été joué sur cette nouvelle base.
 
 **Non couvert** : bandit, semgrep, api-fuzz, e2e Playwright, tests `pdf` et `slow` (exclus comme en CI), FastAPI, images Docker.
+
+## Correction du banc : `lot69/cloud-picker-course` @ `0e74829e69` (base `main` `83ada5a65f`) — test instable hérité de `main` (pas encore contre-vérifiée)
+
+- Un fichier, `frontend/src/components/ProduitPicker.test.jsx` (+6 −2) : le test « payload AVEC catégorie choisie » et son jumeau « ambigu » attendent l'option (`findByRole('option', …)`) avant de la choisir. Assertions inchangées, aucun délai relevé.
+- Reproduit avec les catégories livrées 150 ms plus tard : `expected undefined to be 8`, 1 échec / 25 ; après : 26/26 cinq fois sur cinq avec le retard, 26/26 sans. Le jumeau « ambigu » passait À VIDE avant (prouvé par mutation du produit) ; il échoue maintenant sur le produit muté.
+- C'est une course du TEST : l'option n'existe pas avant l'arrivée des catégories (`ProduitQuickCreateModal.jsx:150-155`), un choix fait est conservé et envoyé (`:53-54`, `:100`).
+- Limite du produit, lue, non corrigée : valider avant l'arrivée des catégories envoie le produit sans la catégorie pré-sélectionnée (l'écran affiche alors « Aucune ») ; `ProduitPicker.jsx:99-106` et la modale chargent les catégories deux fois, et un échec du premier appel écrase la liste du second par `[]`.
+- Fusion : propre contre `main` ; contre `integration-85`, conflit dans `docs/CODEMAP.md` seul — **ce conflit existe déjà entre `main` et `integration-85` sans ce commit**.
+- Non vérifié : vrai Radix Select, suite complète sous charge.
