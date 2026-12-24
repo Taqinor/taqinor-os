@@ -42,6 +42,48 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+
+## EN TÊTE — Tour 6, écran Réception : RC6-1 (le PV n'affirme que ce qui est daté ou coché) et RC6-4 (mode lecture)
+
+### RC6-1 — fait. Chaque affirmation suit SA donnée (français et arabe)
+
+Donnée posée par `faits_chantier.faits_de_reception` dans `contenu.options` du PV de réception (deux clés NEUVES au contrat `acte_contractuel.json`, exemple du PV) : `mise_en_service_datee`, `notices_remises`.
+
+| Document | Phrase affirmative | Donnée qui la prouve | Sans la donnée |
+|---|---|---|---|
+| PV réception, chapeau | « Les travaux sont terminés et votre installation fonctionne. » | date de mise en service du PV portée | chapeau sans cette phrase (« En signant, vous constatez… que le travail prévu au contrat a été réalisé ») — **corrigé** |
+| PV réception, article « Ce que vaut la réception » | « …conforme à ces documents **et fonctionne** » | date de mise en service portée | « …conforme à ces documents, et qu'il n'a constaté… » — **corrigé** |
+| PV réception, même article | « Les notices et les fiches techniques sont remises au Client ce jour » | case « J'ai reçu les notices… » COCHÉE | phrase non imprimée ; reste « Le certificat de garantie récapitulatif est remis… avec l'acte de clôture » — **corrigé** |
+| PV réception, carte « Mise en service » | la date | date portée | « Date à porter » (déjà ainsi) |
+| PV réception, cases « Ce que nous avons vérifié ensemble » | cinq constats | chaque case, cochée ou non, s'imprime dans son état (déjà ainsi) | case vide |
+| PV réception, « avec / sans réserves », délai de levée | état des réserves | réserves ouvertes du chantier + lignes écrites (tours 4-5) | « sans réserve » seulement sans aucune réserve |
+| PV réception, article « Solde » | « reconnaît devoir {somme} » | reste à payer de la vente (source unique) | somme à zéro : dit zéro |
+| PV réception, « Les garanties commencent ce jour » | la signature du PV elle-même | — (effet de l'acte, pas un fait du chantier) | inchangé |
+| PV réception, « a achevé les travaux… conforme » | ce que le client RECONNAÎT en signant (objet de l'acte) | — | inchangé |
+| Acte de livraison, « La pose est programmée dès l'encaissement » | pose NON commencée | — | non imprimée dès que la pose est commencée ou faite (P45-04) |
+| Acte de livraison, « Pose le X » / « Pose commencée le X » / « Date de pose à convenir » | date de pose réelle, premier jour réel, état du chantier | — | « Pose commencée » sans date si pose lancée (P45-04) |
+| Acte de livraison, cases de constat (conforme, colis fermés, entreposé) | chaque case | — | case vide (déjà ainsi) |
+| Acte de livraison, « Rien n'est à payer à la livraison » / « sommes dues… » | paiements encaissés de la vente (variante de l'acte) | — | la variante suit les encaissements (refus d'émission sinon, code `tranche_reglee`) |
+| Acte de livraison, « Le Client reconnaît avoir reçu le matériel listé ci-dessus » | objet de l'acte, la liste imprimée | — | inchangé |
+
+- Test sans base : `test_pv_de_reception_n_affirme_que_ce_qui_est_date_ou_coche` — les quatre combinaisons (date portée ou non × case notices cochée ou non), une AUTRE case cochée ne prouvant rien, en français et en arabe, sur le PV RENDU.
+- LIMITES : un article « Ce que vaut la réception » PERSONNALISÉ (modèle de la société ou acte) garde le texte tapé, la condition ne s'y applique pas ; un acte déjà émis garde son texte figé ; la case « notices » se reconnaît au mot « notices » de son texte (un constat réécrit sans ce mot ne prouve plus la remise : la phrase n'est alors pas imprimée, jamais l'inverse).
+
+### RC6-4 — le mode LECTURE est poussé depuis le tour précédent ; il n'est PAS branché, et ce n'est pas dans mes fichiers
+
+- `documents/contrats/services.texte_sans_montant(texte, langue='fr', mention=None, expression=False)` : `expression=True` ne remplace que l'expression du montant (« Onduleur à refixer, retenue de [montant réservé au bureau] »). Test sans base vert.
+- Le lecteur du technicien, `installations/texte_libre.py:58` (session « serveur règles »), appelle encore `texte_sans_montant(texte, mention=MENTION)` : ligne entière. Il faut y ajouter `expression=True`.
+- Je ne l'ai PAS fait à sa place, pour une raison précise : son test `tests_p45_montants_reserves.py:39-41` attend la ligne entière remplacée, et sa garde `refuser_reecriture` (refus d'enregistrer un texte qui contient la mention) est écrite pour ce mode ; changer l'appel sans revoir les deux casserait sa CI et peut-être sa garde. À faire par elle : l'argument, l'attente du test, et relire `refuser_reecriture` avec une mention au milieu d'une phrase.
+
+## EN TÊTE — CI rouge (tête 3d3e6c5a89) : trois tests sur `equipe` de la page du client — trace et correction
+
+- **Trace, lue ligne à ligne.** `test_technicien_nomme_au_client_jamais_un_compte` : `public_views` → `nom_public(interv.technicien)` ; `suivi_client._equipe_montree` → `_prenom(chef)` → `nom_public`. Depuis MON commit PC5-03 (« une seule règle du prénom affichable »), `nom_public` appelle `tire_de_l_identifiant` : compte SANS nom de famille dont le prénom est le début de l'identifiant → aucun nom. Le chef du jeu de données de la classe était exactement ce cas : prénom « Hamza », identifiant `hamza.connexion`, PAS de nom de famille. D'où `None` aux trois endroits (l.451, l.164, l.123). Ce n'est ni la fenêtre du lien, ni le masque de texte libre (il ne passe sur aucun prénom), ni le pli de la fiche.
+- **Le code n'est PAS faux : c'est la règle demandée.** Le cas vu à l'écran (verdict `verdicts-5/PageClient.md`, PC5-03) est le compte `rev_solo`, prénom « Rev », sans nom : même forme que « Hamza » / `hamza.connexion`. Aucune règle ne peut refuser l'un et servir l'autre. Critique M3 du tour 5 (« Hkarim » / `hkarim.benali`) : même forme encore.
+- **Ce qui est recalé, et la décision qui le porte : PC5-03 (décision de l'orchestrateur, tour 5 : « sans prénom réellement saisi, aucun nom ; votre équipe »).** Je n'ai changé AUCUNE attente : le JEU DE DONNÉES de `SuiviClientTests` donne maintenant un nom de famille au chef (« Hamza Alami », identifiant `hamza.connexion` gardé pour prouver qu'il ne sort jamais). Les trois tests attendent toujours « Hamza » et l'effectif. Ajouts : le nom de famille n'est jamais sur la page publique ; le cas « Hamza » sans nom de famille est épinglé → aucun nom.
+- **À TRANCHER si la règle paraît trop dure** : tout technicien dont le compte n'a pas de nom de famille et dont l'identifiant commence par son prénom devient « votre équipe » pour le client. Remède côté bureau : saisir le nom de famille sur le compte. Autre règle possible (à décider, pas faite) : ne refuser que le prénom ÉGAL à l'identifiant entier — mais « Rev » / `rev_solo` repasserait.
+- Tests en base : NON lancés ici.
+
 ## EN TÊTE — Cochage à l'aveugle (tour 5) : deux preuves refaites, comportement inchangé
 
 Deux tests EN BASE ajoutés, NON lancés ici (ni Docker ni base de test) : la prochaine CI dit s'ils passent. Aucun code de production changé.
