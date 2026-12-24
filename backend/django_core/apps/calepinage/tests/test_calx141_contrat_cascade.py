@@ -1005,6 +1005,8 @@ class TextesServisDesEtapesSansMajusculeTest(unittest.TestCase):
 
     SIGLES = frozenset(('PVGIS', 'PVSYST', 'MPPT', 'HTTP', 'HTML', 'NASA', 'STC', 'NOCT', 'TSRF', 'IEC', 'NREL',
                         'ASHRAE', 'IANA', 'NOAA', 'ACAL', 'CALX', 'TGBT', 'DISC', 'ERBS', 'PERC'))
+    # Liste fermée : un seuil plus bas que quatre lettres prendrait les sigles (PV, MPP, DC, AC…).
+    MOTS_COURTS = ('UNE', 'UN', 'PAS', 'NON', 'NE', 'NI', 'OU', 'ET', 'OR')
 
     def test_aucune_reference_ni_motif_d_etape_n_est_en_capitales(self):
         import importlib
@@ -1013,7 +1015,8 @@ class TextesServisDesEtapesSansMajusculeTest(unittest.TestCase):
 
         from apps.calepinage.services import etapes
 
-        mot = re.compile(r'(?<![\w/_.-])[A-ZÉÈÀÙÂÊÎÔÛÇ]{4,}(?![\w/_.-])')
+        courts = '|'.join(self.MOTS_COURTS)
+        mot = re.compile(rf'(?<![\w/_.-])(?:[A-ZÉÈÀÙÂÊÎÔÛÇ]{{4,}}|{courts})(?![\w/_.-])')
         trouves = []
         for info in pkgutil.iter_modules(etapes.__path__):
             module = importlib.import_module(f'{etapes.__name__}.{info.name}')
@@ -1022,6 +1025,35 @@ class TextesServisDesEtapesSansMajusculeTest(unittest.TestCase):
                     sans_adresse = re.sub(r'https?://\S+', '', valeur)
                     trouves += [f'{info.name}.{nom} : {m}' for m in mot.findall(sans_adresse)
                                 if m not in self.SIGLES]
+        self.assertEqual(trouves, [])
+
+    #: ACAL2153 — (module, constante) : titre de la source et adresse qui restent tels quels.
+    REFERENCES_TRADUITES = {
+        ('neige', 'REFERENCE'): ('System Losses', '220450107-System-Losses'),
+        ('salissure', 'REFERENCE'): ('Soiling loss', 'soiling-loss.html'),
+        ('mismatch_fabricant', 'REFERENCE_AURORA'): ('System Losses', '220450107-System-Losses'),
+        ('thermique', 'REFERENCE'): ('Array thermal losses', 'array-thermal-losses/index.html'),
+        ('iam', 'REFERENCE'): ('Array incidence loss (IAM)', 'array-incidence-loss-iam.html'),
+    }
+    #: Titres propres des sources, en anglais chez leur auteur.
+    TITRES = ('System Losses', 'Soiling loss', 'Array thermal losses', 'Module temperature',
+              'Array incidence loss (IAM)', 'Solar Engineering of Thermal Processes', 'Solar Energy')
+
+    def test_aucune_reference_des_pertes_ne_cite_une_phrase_anglaise(self):
+        import importlib
+        import re
+
+        anglais = re.compile(r'\b(the|and|of|to|is|are|does|not|can|be|or|in|laws|annual|fitted)\b', re.IGNORECASE)
+        trouves = []
+        for (nom_module, nom), (titre, adresse) in self.REFERENCES_TRADUITES.items():
+            texte = getattr(importlib.import_module(f'apps.calepinage.services.etapes.{nom_module}'), nom)
+            with self.subTest(reference=f'{nom_module}.{nom}'):
+                self.assertIn(titre, texte)
+                self.assertIn(adresse, texte)
+            prose = re.sub(r'https?://\S+', '', texte)
+            for propre in self.TITRES:
+                prose = prose.replace(propre, '')
+            trouves += [f'{nom_module}.{nom} : {m}' for m in anglais.findall(prose)]
         self.assertEqual(trouves, [])
 
 

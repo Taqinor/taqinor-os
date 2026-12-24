@@ -103,6 +103,10 @@ function lirePieces(coque, cache) {
     // ils restent présents (la puce les rend).
     const replieeParNous = (nom === 'soleil' || nom === 'lecteur') && ['puce', 'masquee'].includes(coque.getAttribute(`data-pl-${nom}`))
     if (vue || replieeParNous) pieces[nom] = { present: true, hauteur: cache[nom] ?? HAUTEURS_PAR_DEFAUT[nom] }
+    // ACAL1807 — la puce de Panneaux sans phrase ne redit que les valeurs portées par la poignée du tiroir (ACAL2138).
+    if (nom === 'resume' && pieces.resume && el.matches('.cal-pan-puce') && !el.querySelector('.cal-pan-puce-phrase')) {
+      pieces.resume.doublon = Boolean(coque.querySelector('[data-tiroir="1"] .cal-tiroir-resume'))
+    }
     else if (nom === 'trace') avantPremierCoin = true
   }
   // ACAL1272 — la barre du tracé n'apparaît qu'au PREMIER coin ; elle s'insère alors AU-DESSUS de la consigne et la fait descendre

@@ -41,6 +41,7 @@ réunit TOUT ce qu'un livrable lit —
 * l'identité imprimée (titre, client et adresses LUS par ``crm.selectors``) et
   la marque de la société (``styles_de_societe``) ;
 * la langue et la sélection de sections demandées ;
+* le facteur CO₂ du réseau réglé par la société (ACAL765), quand il l'est ;
 * ACON45 — les lignes matériel du devis lié, l'état d'approbation et de
   verrou (``etat_de_conception``) et :data:`VERSION_RENDU`.
 
@@ -91,7 +92,7 @@ VERSION_RENDU = 5
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
-    5: '21cff4ebba215ec7f9d96cb48a6e6ad478f8c24da3f6f66e914f92204fb44d66',
+    5: 'a25be1462881686394b3d1faaa7a53c07dd5b766d1d5639a22df9fe9c3e9e650',
     4: '4765d4c7207c5cf3cedfb31d0123120774d9d7777fad84d99b2cdb0905d38335',
     3: '78fb1bb80754aa9c0311f14596ac58a1663457d27b88da3a1e3dedfc9a3f91b5',
 }
@@ -331,9 +332,11 @@ def _entrees_du_livrable(calepinage, langue='fr', sections=None,
     from .equipements import conception_en_recalcul, reference_du_devis_lie
     from .layout import empreinte_document
 
+    from apps.parametres.selectors import facteur_co2_reseau
+
     servi = _resultat_servi(calepinage)
     company = getattr(calepinage, 'company', None)
-    return {
+    entrees = {
         'document': empreinte_document(getattr(calepinage, 'roof_layout', None)),
         'simulation': _simulation_servie(calepinage, servi),
         'resultat': _resultat_imprime(servi, calepinage),
@@ -357,6 +360,12 @@ def _entrees_du_livrable(calepinage, langue='fr', sections=None,
         'etat': etat_de_conception(calepinage),
         'rendu': VERSION_RENDU,
     }
+    # ACAL765 — la clé n'existe qu'avec un facteur réglé et sourcé : sans
+    # lui, les empreintes déjà remises ne bougent pas.
+    co2 = facteur_co2_reseau(company)
+    if co2:
+        entrees['co2'] = co2
+    return entrees
 
 
 def empreinte_des_entrees(calepinage, langue='fr', sections=None,

@@ -389,8 +389,8 @@ MENTIONS = {
 
 #: Les textes du marché, CITÉS et jamais recopiés en constantes.
 REFERENCE = (
-    'PVsyst — Array thermal losses : les valeurs U sont « fitted to '
-    "measurements » et l'effet typique va de −0,2 à −0,4 %/°C "
+    'PVsyst — Array thermal losses : les valeurs U sont ajustées sur '
+    "des mesures et l'effet typique va de −0,2 à −0,4 %/°C "
     '(https://www.pvsyst.com/help/project-design/array-and-system-losses/'
     'array-thermal-losses/index.html) ; PV*SOL — Module temperature : ΔT de '
     '20 K en photovoltaïque flottant à 43 K en toiture intégrée non ventilée '

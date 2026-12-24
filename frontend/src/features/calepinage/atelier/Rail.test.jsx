@@ -139,6 +139,23 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
     }
   })
 
+  it('ACAL437 — Production et Pertes : le repli réserve la hauteur du contenu ; les autres onglets non', async () => {
+    for (const [cle, attendu] of [['production', '720px'], ['pertes', '720px'], ['pente', '']]) {
+      const entree = ONGLETS.find((o) => o.cle === cle)
+      const original = entree.composant
+      entree.composant = lazy(() => new Promise(() => {}))
+      try {
+        rendreRail(`?onglet=${cle}&mode=expert`)
+        const panneau = await screen.findByTestId('cal-onglet-panneau')
+        const etat = within(panneau).getByRole('status', { name: 'Chargement…' })
+        expect(etat.style.minHeight, cle).toBe(attendu)
+      } finally {
+        entree.composant = original
+        cleanup()
+      }
+    }
+  })
+
   it('ACAL437 — le contenu réel remplace le squelette sans changer l’URL ni l’onglet', async () => {
     const entree = ONGLETS.find((o) => o.cle === 'production')
     const original = entree.composant

@@ -296,6 +296,20 @@ it('lot 65 — une ligne par geste : « désigner le module », « désigner l�
   expect(screen.getByText('× 2')).toBeInTheDocument()
 })
 
+/* ACAL700 — après simulation aussi : le Dossier électrique et la Terre disent chacun « aucune norme » avec sa phrase, le
+   serveur sert DEUX lignes `norme_absente` (il ne fond que les phrases identiques). Un geste : une ligne, deux phrases. */
+it('ACAL700 — « Ce qui manque encore » : deux « norme_absente » vers le même champ font UNE ligne qui garde chaque phrase', () => {
+  const norme = { code: 'norme_absente', etape: 'electrique', gravite: 'a_regler', nombre: 1, cible: { onglet: 'reglages', champ: 'norme' } }
+  const cables = 'Aucune norme électrique n’est choisie : les câbles et les protections ne sont pas calculés.'
+  const schema = 'Calibres et sections non calculés : aucune norme électrique n’est choisie.'
+  render(<MemoryRouter><ListeManques calepinageId={1} manque={[{ ...norme, message: cables }, { ...norme, message: schema }]} /></MemoryRouter>)
+  expect(screen.getAllByTestId('calx48-manque-ligne')).toHaveLength(1)
+  const liste = within(screen.getByTestId('calx48-manques-liste'))
+  expect(liste.getAllByRole('listitem')).toHaveLength(1)
+  expect(liste.getByRole('listitem')).toHaveTextContent(cables)
+  expect(liste.getByRole('listitem')).toHaveTextContent(schema)
+})
+
 /* Lot 66 / relance (calepinage 2366) — la relance finit en échec : le matériel du moteur n'est pas celui que lit le
    calepinage (champ `simulation.materiel`, `tasks.py::CHAMP_POSE_NON_SIMULEE`). Un geste EXPLICITE reprend le matériel
    que sert l'étape Électrique (celui du devis), le désigne, PUIS relance — jamais une écriture sans clic. */

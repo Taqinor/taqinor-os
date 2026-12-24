@@ -655,6 +655,24 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     expect(t.coque.hasAttribute('data-pl-trop-petit')).toBe(false) // Lot 52 : jamais à 390 × 664
   })
 
+  // ACAL1807 — fenêtre courte : la puce de Panneaux qui ne fait que redire la poignée du tiroir quitte la carte.
+  it('fenêtre courte : la puce de Panneaux sans phrase, redite par la poignée, se replie ; une phrase ou une poignée vide la gardent', () => {
+    telephone(true)
+    const t = monterCoque()
+    const puce = t.coque.querySelector('.cal-sur-carte-resume')
+    const tiroir = t.coque.querySelector('.cal-panneau-etape')
+    const remesurer = () => act(() => { window.dispatchEvent(new Event('resize')) })
+    puce.classList.add('cal-pan-puce')
+    remesurer()
+    expect(t.coque.getAttribute('data-pl-resume')).toBe('posee') // poignée sans les valeurs : la puce reste
+    tiroir.insertAdjacentHTML('beforeend', '<span class="cal-tiroir-resume">2 panneaux</span>')
+    remesurer()
+    expect(t.coque.getAttribute('data-pl-resume')).toBe('masquee')
+    puce.insertAdjacentHTML('beforeend', '<p class="cal-pan-puce-phrase">Simulation à refaire.</p>')
+    remesurer()
+    expect(t.coque.getAttribute('data-pl-resume')).toBe('posee') // un avertissement ne se tait jamais
+  })
+
   it('390 × 664 avec brouillon (128 px) : la pastille cède sa bande (0 px), les chiffres sont masqués, la barre reste', () => {
     telephone(true)
     const t = monterCoque({ brouillon: true })
@@ -1575,7 +1593,8 @@ describe('P90-8 — bandeau du brouillon hors téléphone : les deux actions res
 /* Lot 69, P90-12 — à 1024 × 768, le lecteur du soleil partait à droite de la légende avec un curseur à largeur fixe : « Été »
    passait sous le volet de l'étape. jsdom n'évalue pas `@media` : on lit la requête dans le CSSOM, puis on pose ses règles
    sur les VRAIES feuilles ; la largeur se revoit à l'écran. */
-describe('P90-12 — lecteur du soleil entre 1024 et 1279 px : toute la largeur, curseur rétrécissable', () => {
+// ACAL1835 (5) : le repli s'arrête à 1 179 px ; dès 1 180 px (maquette Tablette) le lecteur tient à droite de la légende.
+describe('P90-12 — lecteur du soleil entre 1024 et 1179 px : toute la largeur, curseur rétrécissable', () => {
   afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
   it('le lecteur est borné à droite, son curseur rétrécit, la légende se pose au-dessus', () => {
     const poser = (texte) => {
@@ -1585,10 +1604,11 @@ describe('P90-12 — lecteur du soleil entre 1024 et 1279 px : toute la largeur,
       return s
     }
     const lire = (f) => readFileSync(`${globalThis.process.cwd()}/src/${f}`, 'utf8')
-    const feuille = poser(lire('features/calepinage/atelier/coque/tablette.css'))
-    const tablette = [...feuille.sheet.cssRules].find((r) => r.media?.mediaText.includes('1279px'))
-    expect(tablette?.media.mediaText).toContain('1024px')
-    const regles = [...tablette.cssRules].map((r) => r.cssText).join('\n')
+    const feuille = poser(lire('styles/calepinage/56-coque-responsive.css'))
+    const tablette = [...feuille.sheet.cssRules].filter((r) => r.media?.mediaText === '(min-width: 1024px) and (max-width: 1179px)')
+    const regles = tablette.flatMap((r) => [...r.cssRules]).map((r) => r.cssText).join('\n')
+    expect(regles).toContain('.cal-pan-curseur')
+    feuille.remove()
     poser(lire('styles/calepinage/52-etape-panneaux.css'))
     poser(lire('styles/calepinage/56-coque-responsive.css'))
     poser(regles)
@@ -1608,7 +1628,7 @@ describe('P101-09 — au doigt, les petites commandes relevées font 44 px', () 
   afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()) })
   it('les règles existent sous `pointer: coarse`, et la zone de 44 px vaut aussi au téléphone', () => {
     const s = document.createElement('style')
-    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/features/calepinage/atelier/coque/tablette.css`, 'utf8')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
     document.head.appendChild(s)
     const dans = (requete) => [...s.sheet.cssRules].filter((r) => r.media?.mediaText === requete)
       .flatMap((r) => [...r.cssRules]).map((r) => r.cssText).join('\n')
@@ -1804,6 +1824,25 @@ describe('TEL-44 — au doigt, les liens et le « ? » de l’atelier font 44 px
     expect(bloc).toContain('.cal-coque li a.underline,')
     expect(bloc).toContain('min-height: 44px')
     expect(bloc).toContain(".cal-coque li button.size-11[aria-label^='Pourquoi'] { margin-block: 0; }")
+  })
+})
+
+/* ACAL2164 — la bande « Terminer le tracé » (BuilderCarte, centrée en bas de la carte) laisse 74 px de chaque côté à la
+   pile de zoom (46 px à 16 px du bord droit, plus 12 px d'écart). Au repos (bouton inerte), rien n'est borné. */
+describe('ACAL2164 — « Terminer le tracé » ne recouvre pas la pile de zoom', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+
+  it.each([
+    ['tracé en cours : bande bornée hors de la pile', '', 'calc(100% - 148px)'],
+    ['bouton inerte : aucune borne', 'disabled', 'none'],
+  ])('%s', (_cas, inerte, attendu) => {
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    document.head.appendChild(style)
+    document.body.innerHTML = `<div class="cal-coque"><div class="rp9-map-wrap"><div data-testid="bande">
+      <button id="rp9-finish" ${inerte}>Terminer le tracé</button><button id="rp9-undo-point" hidden>Annuler le dernier point</button>
+    </div></div></div>`
+    expect(getComputedStyle(document.querySelector('[data-testid="bande"]')).maxWidth).toBe(attendu)
   })
 })
 

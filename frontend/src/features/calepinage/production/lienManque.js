@@ -51,6 +51,29 @@ export function destinationManque(calepinageId, m) {
     : { to: lienManque(calepinageId, m?.cible), state: undefined }
 }
 
+/* Les codes dont chaque phrase est une valeur distincte : « Pour un résultat complet » les réunit à part (lot 41). */
+const VALEURS_DISTINCTES = new Set(['divers', 'fiche_panneau', 'fiche_onduleur'])
+
+/* ACAL700 — deux lignes au même titre, à la même phrase claire et à la même destination disent UN geste (le serveur ne fond
+   que les phrases servies identiques : « aucune norme » a la sienne par source) : UNE ligne, qui garde chaque phrase.
+   `entrees` = `[{ m, … }]` ; la ligne gardée porte les autres dans `doublons`. Partagé par les deux listes de manques. */
+export function sansDoublon(entrees, destinationDe) {
+  const vues = new Map()
+  return entrees.flatMap((e) => {
+    if (e.membres || VALEURS_DISTINCTES.has(e.m?.code)) return [e]
+    const { titre, ligne } = manqueClair(e.m)
+    const cle = JSON.stringify([titre, ligne, destinationDe(e.m)])
+    const deja = vues.get(cle)
+    if (deja) {
+      deja.doublons.push(e.m)
+      return []
+    }
+    const gardee = { ...e, doublons: [] }
+    vues.set(cle, gardee)
+    return [gardee]
+  })
+}
+
 /** ACAL1940 — la ligne de `parcours.manque` qui dit, par la phrase servie, qu'AUCUN onduleur n'est désigné. */
 export const estOnduleurNonDesigne = (m) => m?.code === 'materiel_designe' && /onduleur non désigné/i.test(m?.message || '')
 

@@ -7,12 +7,14 @@ import { nomDePerte } from './nomsPertes'
 import { kwh } from './ResultatHeros.helpers'
 import { GrosChiffre } from './TuilesResultat'
 import { champsDuResultat, compteDuResultat, socleServi } from './ResultatIncomplet.helpers'
+import { libelleChamp } from '../equipements/FichesIncompletes.helpers'
 
 /* ACAL700 / ACAL1833 — L'ÉTAT « RÉSULTAT INCOMPLET » (maquette v2 ResultatsIncomplet.dc.html) :
    un plafond, pas un résultat. Tout est SERVI (`production.total`, `cascade.a_renseigner`,
    `cascade.postes_lisibles`, `pose`, parcours) — aucune valeur chiffrée n'est écrite ici. Résultat
    complet : rien. Sans lignes `a_renseigner` servies, repli sur l'ancien bandeau « borne haute ».
-   Niveau essentiel. « Renseigner » ouvre le champ par le mécanisme d'ACAL397.
+   Niveau essentiel. « Renseigner » ouvre le champ par le mécanisme d'ACAL397
+   (une valeur de la fiche du panneau : la fiche produit au catalogue, ACAL2144).
    Mise en page de la maquette v2 : deux colonnes — à gauche la carte bleu nuit « au plus » (pilule
    « Plafond », étapes du calcul en N segments, pertes qui manquent), « Ce qui est déjà sûr » en 2 × 2
    tuiles et l'indice de performance ABSENT ; à droite « Pour un résultat complet » et les « Années
@@ -33,6 +35,17 @@ const nomsDesEtapes = (etapes) => {
   return noms.length < 2 ? (noms[0] ?? '') : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`
 }
 const sansOnduleurDesigne = (parcours) => (parcours?.manque || []).some(estOnduleurNonDesigne)
+
+/* ACAL2144 — une valeur de la fiche du panneau se saisit sur la fiche produit du catalogue : le produit est celui que
+   sert la ligne, sinon celui que le parcours nomme (`fiche_panneau`), sinon le catalogue. Aucun onglet de l'atelier ne
+   porte ce champ. */
+function ficheDuPanneau(ligne, parcours) {
+  const produit = ligne.cible?.produit_id
+    ?? (parcours?.manque || []).find((m) => m.code === 'fiche_panneau')?.cible?.produit_id
+  return produit != null ? `/stock?produit=${produit}` : '/stock'
+}
+const raisonDe = (ligne) => (ligne.motif || (ligne.nature === 'fiche_panneau' && ligne.cle
+  ? `${RAISON.fiche_panneau} : ${libelleChamp(ligne.cle, 'panneau')}` : RAISON[ligne.nature]))
 
 /** « Remplir les 3 réglages vides » quand « Remplir » les remplit tous ; sinon « Remplir 1 des 3 réglages vides ». */
 function libelleRemplir(compte) {
@@ -300,10 +313,11 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
             {nomsDesEtapes(ligne.etapes)}
           </span>
           {RAISON[ligne.nature] && (
-            <span className="cal-resinc-raison">{designer ? 'Aucun onduleur désigné' : (ligne.motif || RAISON[ligne.nature])}</span>
+            <span className="cal-resinc-raison">{designer ? 'Aucun onduleur désigné' : raisonDe(ligne)}</span>
           )}
         </span>
-        <Link to={designer ? lienEtape(calepinageId, 'electrique') : lienManque(calepinageId, ligne.cible)}
+        <Link to={designer ? lienEtape(calepinageId, 'electrique')
+          : ligne.nature === 'fiche_panneau' ? ficheDuPanneau(ligne, parcours) : lienManque(calepinageId, ligne.cible)}
           className="cal-resinc-bouton" data-testid="acal700-renseigner">
           {designer ? 'Désigner' : 'Renseigner'}
         </Link>
