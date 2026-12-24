@@ -41,6 +41,8 @@ function heure(hhmm) {
   if (!m) return null
   return `${Number(m[1])}${NB}h${m[2] === '00' ? '' : `${NB}${m[2]}`}`
 }
+// Relecture 2, T2-4 — « entre 9 h et 10 h » ne se coupe jamais en fin de ligne.
+const plage = (debut, fin) => `entre${NB}${debut}${NB}et${NB}${fin}`
 // fid-tel-2 — un « prénom » qui est un rôle (« Responsable », « Admin »…) n'est
 // pas une personne : le pied retombe sur le nom de l'installateur.
 const ROLES = new Set(['responsable', 'admin', 'administrateur', 'administratrice', 'commercial', 'commerciale',
@@ -76,7 +78,7 @@ function ligneFenetre(intervention) {
   const fin = heure(intervention?.fenetre_fin)
   const jour = dateLongue(intervention?.date_prevue)
   const quand = jour ? ` ${jour},` : ''
-  return fin ? `Arrivée prévue${quand} entre ${debut} et ${fin}.` : `Arrivée prévue${quand} à partir de ${debut}.`
+  return fin ? `Arrivée prévue${quand} ${plage(debut, fin)}.` : `Arrivée prévue${quand} à partir de ${debut}.`
 }
 // Distance à la française (« 4,2 km ») ; rien sans valeur servie.
 function lignesArrivee(arrivee, enRoute) {
@@ -105,14 +107,15 @@ function dureeDePose(pose) {
 }
 
 function lignesEquipe(pose, equipe) {
-  const chef = equipe?.chef_prenom
+  // prénom absent, vide ou qui n'est pas une personne (un rôle) → « Notre équipe »
+  const chef = estPrenom(equipe?.chef_prenom) ? equipe.chef_prenom.trim() : null
   const debut = heure(pose?.fenetre_debut)
   const fin = heure(pose?.fenetre_fin)
-  const qui = chef ? `L'équipe de ${chef}` : "L'équipe"
+  const qui = chef ? `L'équipe de ${chef}` : 'Notre équipe'
   let arrivee = null
-  if (debut && fin) arrivee = `${qui} arrive entre ${debut} et ${fin}.`
+  if (debut && fin) arrivee = `${qui} arrive ${plage(debut, fin)}.`
   else if (debut) arrivee = `${qui} arrive à partir de ${debut}.`
-  else if (chef) arrivee = `${qui} s'occupe de votre pose.`
+  else if (equipe) arrivee = `${qui} s'occupe de votre pose.`
   const n = equipe?.effectif
   const personnes = entierPositif(n) ? (n === 1 ? 'Une personne' : `${majuscule(enLettres(n))} personnes`) : null
   const d = dureeDePose(pose)
@@ -312,30 +315,36 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
     ? `Suivi de votre installation${s.societe?.nom ? ` · ${s.societe.nom}` : ''}` : null)
 
   const enRoute = !!arrivee && arrivee.en_route !== false
+  const surPlace = !enRoute && s.pose?.equipe_sur_place === true
+  // ACHT1519 — `pose.a_venir` faux : le premier jour prévu est passé et le chantier n'en est
+  // pas à la pose. Jamais « est prévue » ni une heure. « À fixer » n'est dit que si le DERNIER
+  // jour prévu est passé aussi (une pose de deux jours peut être en cours).
+  const passee = rang != null && rang < 4 && !!datePose && s.pose?.a_venir === false
+  const finPassee = !(lireDate(s.pose?.date_fin) && s.pose.date_fin.slice(0, 10) >= aujourdhuiIso())
   let titre
   if (enRoute) {
     titre = arrivee.eta_minutes != null
       ? `Votre équipe arrive, dans environ ${arrivee.eta_minutes} minutes`
       : 'Votre équipe est en route'
   } else if (rang === 4) titre = 'Votre pose est en cours'
-  else if (avantPose && datePose) titre = <>Votre pose est prévue <span className="ch-suivi__date">{datePose}</span></>
+  else if (avantPose && datePose) titre = <>Votre pose {passee ? 'était' : 'est'} prévue <span className="ch-suivi__date">{datePose}</span></>
   else if (avantPose) titre = <>Date de votre pose : <span className="ch-suivi__date">à fixer</span></>
   else if (courante?.libelle) titre = <>Votre installation : <span className="ch-suivi__date">{courante.libelle}</span></>
   else titre = 'Votre installation solaire'
   // Rejeu N3 — l'étape est celle du statut ; une arrivée du jour ajoute seulement
   // cette ligne, et la date de pose reste dite jusqu'à la fin de la pose.
-  const surPlace = !enRoute && s.pose?.equipe_sur_place === true
   const lignes = [
     ...lignesArrivee(arrivee, enRoute),
     surPlace ? "Votre équipe est sur place aujourd'hui." : null,
     rang === 4 && datePose ? `Date de votre pose : ${datePose}.` : null,
-    ...(avantPose ? lignesEquipe(s.pose, s.equipe) : []),
-    !surPlace && !(avantPose && heure(s.pose?.fenetre_debut)) ? ligneFenetre(intervention) : null,
+    passee && !enRoute && !surPlace && finPassee ? 'La nouvelle date est à fixer avec vous.' : null,
+    ...(avantPose && !passee ? lignesEquipe(s.pose, s.equipe) : []),
+    !surPlace && !passee && !(avantPose && heure(s.pose?.fenetre_debut)) ? ligneFenetre(intervention) : null,
   ].filter(Boolean)
 
   // ACHT1902 — la question n'est posée que si le serveur la sert, avant la pose,
   // et jamais par-dessus « votre équipe arrive » ou « est sur place ».
-  const confirmation = rang != null && rang < 4 && !enRoute && !surPlace
+  const confirmation = rang != null && rang < 4 && !enRoute && !surPlace && !passee
     && ETATS_CONFIRMATION.has(s.pose?.confirmation_client?.etat)
     ? s.pose.confirmation_client : null
 

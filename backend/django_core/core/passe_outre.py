@@ -120,7 +120,7 @@ def refus(corps, request=None, user=None, code=None, effet=None):
 
 
 def tracer(objet, geste, *, request=None, user=None,
-           action='update', changes=None):
+           action='update', changes=None, motif=None):
     """Une ligne au journal d'activité : qui a passé outre quoi, sur quel
     objet. ``changes`` : ``[{"field", "old", "new"}]`` quand le geste modifie
     des valeurs. Jamais bloquant (le journal est écrit au mieux)."""
@@ -129,7 +129,8 @@ def tracer(objet, geste, *, request=None, user=None,
     qui = {} if acteur is None else {'user': acteur}
     audit_registry.record(
         action, instance=objet,
-        detail=f'{PREFIXE_JOURNAL} : {geste}'.strip(),
+        detail=(f'{PREFIXE_JOURNAL} : {geste}'.strip()
+                + (f' — motif : {motif}' if motif else '')),
         changes=changes, **qui)
 
 

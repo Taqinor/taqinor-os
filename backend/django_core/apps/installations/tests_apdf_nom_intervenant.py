@@ -61,4 +61,19 @@ class NomIntervenantCompteRenduTests(TestCase):
         r = self.client.get(f'{PUBLIC}/{token}/')
         self.assertEqual(r.status_code, 200)
         self.assertNotIn(EMAIL, str(r.data))
-        self.assertIn('Karim ProbeTech', r.data['equipe'])
+        # Critique M1 (lot 3 des chantiers, 24/12) — par le lien public, le
+        # prénom seul : équipe, réserves et PDF public ; le compte rendu du
+        # bureau garde le nom complet (``test_cr_sans_username``, APDF41).
+        self.assertEqual(r.data['equipe'], ['Karim'])
+        self.assertNotIn('ProbeTech', str(r.data))
+        Reserve.objects.filter(intervention=self.iv).update(assignee=self.nomme)
+        r = self.client.get(f'{PUBLIC}/{token}/')
+        self.assertEqual(r.data['reserves'][0]['assignee'], 'Karim')
+        self.assertEqual(
+            intervention_pdf._reserves_payload(self.iv)[0]['assignee'], 'Karim ProbeTech')
+        import fitz
+        pdf = self.client.get(f'{PUBLIC}/{token}/pdf/')
+        self.assertEqual(pdf.status_code, 200)
+        texte = ''.join(p.get_text() for p in fitz.open(stream=pdf.content, filetype='pdf'))
+        self.assertIn('Karim', texte)
+        self.assertNotIn('ProbeTech', texte)

@@ -460,7 +460,7 @@ describe('Tous les chantiers · verdict 1', () => {
   it.each([
     ['signe', { etat: 'complet', manques: 0, libelle: '5 / 5' }, 'Matériel en stock'],
     ['signe', { etat: 'a_commander', manques: 2, libelle: '3 / 5' }, 'Matériel à commander'],
-    ['planifie', { etat: 'complet', manques: 0, libelle: '6 / 6' }, 'Matériel 6 / 6'],
+    ['planifie', { etat: 'complet', manques: 0, libelle: '6 / 6' }, 'Matériel complet'],
     ['planifie', { etat: 'a_commander', manques: 2, libelle: '4 / 6' }, 'Manque 2'],
   ])('E7 — matériel d’un chantier %s (%o) : « %s »', (statut, materiel_resume, attendu) => {
     const { container } = etape([c(1, statut, { materiel_resume })])
@@ -475,8 +475,8 @@ describe('Tous les chantiers · verdict 1', () => {
 
   it('E11 — « Équipe à choisir » avant la pose, « Équipe non renseignée » après', () => {
     etape([c(1, 'planifie'), c(2, 'receptionne')])
-    expect(screen.getAllByRole('img').map((i) => i.getAttribute('aria-label'))).toEqual(['Équipe à choisir'])
-    expect(screen.getByText('Équipe non renseignée')).toHaveClass('sr-only')
+    expect(screen.getAllByRole('img').map((i) => i.getAttribute('aria-label'))).toEqual(['Équipe à choisir', 'Équipe non renseignée'])
+    expect(screen.getByLabelText('Équipe non renseignée')).toHaveClass('cte-equipe--vide') // verdict 3 (A6)
   })
 
   it('E12 — la Liste a ses en-têtes et ne dit la date de pose qu’une fois', () => {
@@ -509,6 +509,12 @@ describe('Tous les chantiers · verdict 2', () => {
     ['Matériel en route, livraison 27 déc.', { livraison_prevue: '2026-12-27' }, 'Matériel en route, livraison dim. 27 déc.'],
     ['Pose en cours, prochaine journée le 27 déc.', { date_pose: '2026-12-24' }, 'Pose en cours, suite le 27 déc.'],
     ['Installé depuis 8 jours, réception pas encore faite', {}, 'Réception à faire, posé il y a 8 jours'],
+    ['Pose prévue le 26 déc., acompte non reçu, 2 articles manquent', { date_pose: '2026-12-26' }, '2 articles manquent, acompte non reçu, pose sam. 26 déc.'],
+    ['Pose prévue le 26 déc., acompte non reçu, 1 article manque', {}, '1 article manque, acompte non reçu, pose le 26 déc.'],
+    ['Pose en cours, prochaine journée le 27 déc., 2 articles manquent', { date_pose: '2026-12-27' }, '2 articles manquent pour dim. 27 déc.'],
+    ['Pose jour 2 sur 4, matériel en route, livraison 27 déc.', {}, 'Pose jour 2 sur 4, matériel en route'],
+    ['Acompte reçu, matériel en route, livraison 27 déc. : date de pose à fixer', {}, 'Matériel en route, date de pose à fixer'],
+    ['Pose prévue le 24 déc., le client propose plutôt le 28 déc.', { date_pose: '2026-12-24' }, 'Le client propose plutôt le 28 déc.'],
     ['Une phrase que l’écran ne connaît pas', {}, 'Une phrase que l’écran ne connaît pas'],
   ])('carte : « %s » tient en deux lignes, entière au survol', (servie, dates, montree) => {
     const { container } = etape([c(1, 'planifie', { ...etat(servie), ...dates })])
@@ -556,14 +562,14 @@ describe('Tous les chantiers · verdict 2', () => {
   }
   it.each([
     ['refusé par le serveur', 'Client 1 reste à l’étape « Signé » : acompte non reçu', /reste à l’étape « Signé »/],
-    ['annulé à la confirmation', undefined, /^CH-1 reste à « Signé »\.$/],
-    ['enregistré', null, /^CH-1 est passé à « Matériel commandé »\.$/],
+    ['annulé à la confirmation', undefined, /^Client 1 reste à « Signé »\.$/],
+    ['enregistré', null, /^Client 1 est passé à « Matériel commandé »\.$/],
   ])('D2 — dépôt %s : aucun déplacement annoncé avant la réponse', async (_, reponse, issue) => {
     const chantier = c(1, 'signe')
     etape([chantier], { onChangeStatus: vi.fn(() => Promise.resolve(reponse)) })
     const dit = deposer(chantier, 'materiel_commande')
-    expect(dit).toEqual(['Carte CH-1 au-dessus de la colonne Matériel commandé.',
-      'Carte CH-1 : passage à « Matériel commandé » en cours d\'enregistrement.'])
+    expect(dit).toEqual(['Carte Client 1 au-dessus de la colonne Matériel commandé.',
+      'Carte Client 1 : passage à « Matériel commandé » en cours d\'enregistrement.'])
     await vi.waitFor(() => expect(screen.getAllByRole('status').some((s) => issue.test(s.textContent))).toBe(true))
   })
 
@@ -572,8 +578,13 @@ describe('Tous les chantiers · verdict 2', () => {
     const onChangeStatus = vi.fn()
     etape([chantier], { onChangeStatus })
     const dit = deposer(chantier, 'installe')
-    expect(dit[0]).toBe('Carte CH-1 au-dessus de la colonne Installé, dépôt impossible.')
-    expect(dit[1]).toBe(refusDuGlisser(chantier, 'installe'))
+    expect(dit[0]).toBe('Carte Client 1 au-dessus de la colonne Installé, dépôt impossible.')
+    expect(dit[1]).toBe("Client 1 reste à « Signé » : un chantier ne peut avancer ou reculer que d'une étape à la fois.")
     expect(onChangeStatus).not.toHaveBeenCalled()
+  })
+
+  it('A9 — la carte s’annonce en français, jamais « draggable »', () => {
+    const { container } = etape([c(1, 'signe')])
+    expect(container.querySelector('.cte-ouvrir')).toHaveAttribute('aria-roledescription', 'carte à déplacer')
   })
 })

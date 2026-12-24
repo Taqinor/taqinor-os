@@ -62,5 +62,21 @@
       "passe_outre": "directeur",
       "passe_outre_effet": "Le PV de réception sera émis alors que le chantier n'est pas encore à l'étape « Installé »."
     }
+  },
+  "saut_motive": {
+    "regle": "Décision de l'orchestrateur (24/12/2026), clause « passe-outre motivé » d'ACHT1500 : le saut d'étapes du Directeur exige un motif non vide dans le corps (`motif_passe_outre`). Rejeu avec l'en-tête commun mais sans motif : 409 ci-dessous (toujours marqué passable outre, plus `motif_requis` = le nom du champ à remplir) et rien n'est écrit. Avec l'en-tête ET un motif : le saut passe et UNE ligne du journal du chantier dit l'étape quittée, l'étape atteinte, les étapes traversées, l'auteur et « — motif : … ». Le premier 409 (sans en-tête) est inchangé. Un seul pas en avant, lui, ne demande pas de motif.",
+    "corps": {
+      "statut": "installe",
+      "motif_passe_outre": "Chantier posé en avance"
+    },
+    "exemple_409_sans_motif": {
+      "detail": "Saut d'étapes refusé : écrivez le motif de ce passe-outre. Il sera inscrit à l'historique du chantier avec votre nom.",
+      "statut": [
+        "Saut d'étapes refusé : écrivez le motif de ce passe-outre. Il sera inscrit à l'historique du chantier avec votre nom."
+      ],
+      "passe_outre": "directeur",
+      "passe_outre_effet": "Le chantier traversera dans l'ordre : Matériel commandé, Planifié, En cours, Installé. Chaque étape produira ses effets (dates, jalons, stock sorti à « Installé », parc et garantie à « Réceptionné ») et le saut sera inscrit à l'historique du chantier.",
+      "motif_requis": "motif_passe_outre"
+    }
   }
 }

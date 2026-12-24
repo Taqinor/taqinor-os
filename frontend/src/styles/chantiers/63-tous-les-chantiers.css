@@ -287,11 +287,11 @@
 }
 .chantiers-v2 .cte-etat .cte-forme { flex: 0 0 auto; margin-top: 3px; }
 .chantiers-v2 .cte-etat-texte { min-width: 0; }
-/* Verdict 2 — deux lignes au plus par phrase de carte ; le texte entier au survol. */
+/* Verdict 2 — deux lignes par phrase de carte ; verdict 3 (A1) — une troisième quand trois faits se cumulent. Entier au survol. */
 .chantiers-v2 .cte-carte .cte-etat-texte {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   overflow: hidden;
 }
 .chantiers-v2 .cte-etat--a_regler { color: var(--ch-refus); }
@@ -392,8 +392,9 @@
 .chantiers-v2 .cte-ligne strong { font-weight: 600; color: var(--ch-texte-1); }
 .chantiers-v2 .cte-ligne strong.cte-refus { color: var(--ch-refus); }
 .chantiers-v2 .cte-ligne strong.cte-ok { color: var(--ch-ok); }
-/* Lien du pied vers l'ancien écran : cible tactile sans grandir la légende, discret (absent de la maquette). */
-.chantiers-v2 .cte-legende .cte-tableau { min-height: var(--ch-cible); margin-block: -14px; color: var(--ch-texte-3); font-weight: 400; }
+/* Verdict 3 (A2) — la cible déborde vers le HAUT seulement : vers le bas, elle faisait défiler tout l'écran de 12 px.
+   Lien du pied vers l'ancien écran : cible tactile sans grandir la légende, discret (absent de la maquette). */
+.chantiers-v2 .cte-legende .cte-tableau { display: inline-flex; align-items: flex-end; min-height: var(--ch-cible); margin-block: -24px 0; color: var(--ch-texte-3); font-weight: 400; }
 
 /* ---- Légende ---- */
 .chantiers-v2 .cte-legende {
