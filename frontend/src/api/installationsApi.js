@@ -890,6 +890,10 @@ const installationsApi = {
     api.get(`/installations/chantiers/${id}/photos-client/`, { suppressErrorToast: true }),
   relirePhotoClient: (id, photoId, decision) =>
     api.post(`/installations/chantiers/${id}/photos-client/${photoId}/relire/`, { decision }, { suppressErrorToast: true }),
+  // ACHT1904 (S7) — « Donner des nouvelles » : note le geste au journal du chantier ;
+  // la ligne « client sans nouvelle » d'« Aujourd'hui » disparaît à la relecture.
+  noterNouvelleDonnee: (id) =>
+    api.post(`/installations/chantiers/${id}/nouvelle-donnee/`, null, { suppressErrorToast: true }),
 }
 
 export default installationsApi
