@@ -598,25 +598,28 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
 
     def test_avertissement_et_encadre_disent_la_meme_somme_avec_un_avoir(self):
         """Critique tour 5 (M1) — prix 81 000, payé 24 300, avoir 8 100 :
-        l'avertissement, l'encadré et la frise disent la même somme (48 600 :
-        l'avoir efface le solde, dernière tranche)."""
-        import inspect
-        from decimal import Decimal as D
-
+        l'avertissement de l'éditeur, l'encadré de l'acte et sa frise,
+        EXÉCUTÉS sur la même vente, disent la même somme."""
         from apps.documents.contrats import contenu as K
-        vente = {'prix_ttc': D('81000'), 'paye': D('24300'), 'reste': D('48600')}
-        self.assertEqual(K.du_a_l_etape(vente, D('72900')), D('48600'))
-        etats, paiement = K.situation('pv_livraison', 'reste_a_regler', {
-            **vente, 'paiements': [], 'tranches': [
-                {'key': k, 'montant': D(m), 'cible': D(c)} for k, m, c in (
-                    ('acompte', '24300', '24300'), ('materiel', '48600', '72900'),
-                    ('solde', '8100', '81000'))]})
-        self.assertEqual(paiement['exigible_maintenant'], '48600.00')
-        self.assertEqual(sum(e['reste'] for e in etats if e['statut'] == 'exigible'), D('48600'))
-        self.assertEqual(K.du_a_l_etape(vente, D('81000')), D('48600'))
-        self.assertEqual(K.du_a_l_etape({**vente, 'reste': D('0')}, D('72900')), D('0'))
-        source = inspect.getsource(K.avertissements)
-        self.assertIn('du_a_l_etape(vente, cible)', source)
+        from apps.documents.contrats import types as T
+        from apps.documents.contrats.rendu import composants as C
+        from apps.documents.tests.test_contrats_dossier import LecturePure, acte_pur, vente_pure
+        vente = vente_pure(prix='81000', paiements=[('2026-12-02', '24300')], avoirs='8100')
+        acte = acte_pur(T.LIVRAISON, T.RESTE_A_REGLER)
+        lecture = LecturePure(acte.chantier, vente)
+        contenu = K.construire_contenu(acte, 'fr', lecture)
+        encadre = contenu['paiement']['exigible_maintenant']
+        frise = sum(float(t['reste_ttc']) for t in contenu['echeancier'] if t['statut'] == 'exigible')
+        self.assertEqual(float(encadre), frise)
+        self.assertEqual(float(contenu['paiement']['reste_a_regler']),
+                         sum(float(t['reste_ttc']) for t in contenu['echeancier']))
+        annonces = [a for a in K.avertissements(acte, contenu, lecture) if 'restent à encaisser' in a]
+        self.assertEqual(len(annonces), 1, annonces)
+        self.assertIn(C.montant(encadre), annonces[0])
+
+        def simple(texte):
+            return ' '.join(texte.replace('\u202f', ' ').replace('\xa0', ' ').split())
+        self.assertIn(simple(C.montant(encadre)), simple(texte_html(html_de(contenu))))
 
     def test_frise_du_chantier_75_aux_montants_du_semis(self):
         """Verdict Réception RC4-1 — prix 81 000, encaissé 56 700, reste
