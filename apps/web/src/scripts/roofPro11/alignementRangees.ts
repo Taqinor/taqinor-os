@@ -439,6 +439,10 @@ export interface DepsAlignement {
   ancre: () => HTMLElement | null;
 }
 
+/** Lot 69 — pose par ailes : l'alignement ne connaît qu'UNE cote de module ; sur deux sens il ferait se chevaucher. */
+export const MOTIF_DEUX_SENS = 'Ce pan mêle des modules portrait et paysage : l’alignement des rangées n’y est pas proposé. Rien n’a bougé.';
+const deuxSens = (ctx: Ctx): boolean => new Set(ctx.layoutPlan?.grid.panels.map((p) => p.orient)).size > 1;
+
 /** Monte le sélecteur « Alignement des rangées » (niveau expert) sous la priorité de pose. */
 export function monterAlignementRangees(d: DepsAlignement): void {
   const ancre = d.ancre();
@@ -510,6 +514,11 @@ export function monterAlignementRangees(d: DepsAlignement): void {
     const poses = d.pose();
     if (!g || !poses.length) {
       note.textContent = 'Aucun module posé : rien à aligner.';
+      return;
+    }
+    if (deuxSens(d.ctx)) {
+      note.textContent = MOTIF_DEUX_SENS;
+      select.value = etat.courant = 'gauche';
       return;
     }
     if (mode !== 'gauche' && avant === 'gauche') etat.origine = poses.map((p) => ({ ...p }));

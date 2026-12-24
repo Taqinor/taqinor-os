@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeMaps, loadTool, setupDom } from '../../../tests/estimatorRuntimePro11.harnais';
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
 import { alignerRangees, monterAlignementRangees, EVT_POSE_RELUE, pavagePoseDe, retraitAlignementM, peindreMargeAppliquee, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
+import { packConfig } from '../../lib/estimatorBrainV2';
+import { PANEL2_LONG_M, PANEL2_SHORT_M } from '../../lib/roofPro2';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type FreeGeom, panelCornersFor, type Vec2 } from '../../lib/freeLayout';
@@ -382,6 +384,8 @@ describe('R93 — alignement en « Pleine rive » : la note dit la vérité', ()
   // ACAL2072 — deux rangées décalées, marge retirée, de la place libre : chaque mode les bouge et la note ne dit jamais « déjà alignées ».
   it('ACAL2072 — Pleine rive, deux rangées décalées avec de la place libre : Centre, Droite et Justifié les alignent', () => {
     const decalees = [...Array.from({ length: 7 }, (_, k) => ({ cx: -9 + 2 * k, cy: -1.2 })), ...Array.from({ length: 6 }, (_, k) => ({ cx: -8 + 1.4 + 2 * k, cy: 1.2 }))];
+    const fautes: { mode: string; chevauchements: number }[] = [];
+    const notes: [string, string][] = [];
     for (const mode of ['centre', 'droite', 'justifie']) {
       const { editor, choisir, note } = montePleineRive(() => retraitAlignementM('remove', 1.2), decalees.map((p) => ({ ...p })));
       const avant = gauchesM(editor);
@@ -741,4 +745,45 @@ describe('Lot 69 — alignerRangees rapide rend la même pose que l’ancien, au
     expect(bougees).toBeGreaterThan(300); // le tirage exerce bien les glissements…
     expect(restees).toBeGreaterThan(15); // … et les refus
   }, 120_000);
+});
+
+describe('lot 69 — un pan qui mêle portrait et paysage (pose par ailes)', () => {
+  afterEach(() => { document.body.innerHTML = ''; });
+  it('« Aligner les rangées » refuse en clair et ne pose jamais de modules qui se chevauchent', () => {
+    // L 16 × 14 m, encoche 7 × 6, tourné de 180°, toit plat, rangées à 30° plein sud
+    const deg = 6378137 * Math.PI / 180;
+    const ring = ([[-16, -14], [0, -14], [0, -6], [-7, -6], [-7, 0], [-16, 0]] as const)
+      .map(([x, y]) => [-7.62 + x / (deg * Math.cos((33.59 * Math.PI) / 180)), 33.59 + y / deg] as [number, number]);
+    const pack = packConfig(ring, 33.59, { family: 'south', tiltDeg: 30, azimuthDeg: 180 });
+    const grid = pack.mixed;
+    expect(new Set(grid.panels.map((p) => p.orient)).size).toBe(2);
+    const cos = Math.cos((30 * Math.PI) / 180);
+    const cotes = (o?: string) => (o === 'landscape' ? [PANEL2_LONG_M, PANEL2_SHORT_M * cos] : [PANEL2_SHORT_M, PANEL2_LONG_M * cos]);
+    const ancre = document.body.appendChild(document.createElement('div'));
+    const fautes: { mode: string; chevauchements: number }[] = [];
+    const notes: [string, string][] = [];
+    for (const mode of ['centre', 'droite', 'justifie']) {
+      document.body.querySelector('#rp9-alignement-rangees')?.remove();
+      let posees = grid.panels.map((p) => ({ cx: p.cx, cy: p.cy }));
+      monterAlignementRangees({
+        ctx: { layoutPlan: { grid, pack, tiltDeg: 30 }, activeAreaId: 'a', areas: [], obstacles: [] } as unknown as Ctx,
+        pose: () => posees, poser: (n) => { posees = n.map((p) => ({ ...p })); return true; },
+        retraitM: () => 0, photo: () => {}, ancre: () => ancre,
+      });
+      const select = document.querySelector<HTMLSelectElement>('#rp9-alignement-select')!;
+      select.value = mode;
+      select.dispatchEvent(new Event('change'));
+      const chevauches = posees.flatMap((a, i) => posees.slice(i + 1).filter((b, k) => {
+        const [wa, da] = cotes(grid.panels[i].orient), [wb, db] = cotes(grid.panels[i + 1 + k].orient);
+        return Math.abs(a.cx - b.cx) < (wa + wb) / 2 - 1e-3 && Math.abs(a.cy - b.cy) < (da + db) / 2 - 1e-3;
+      }));
+      fautes.push({ mode, chevauchements: chevauches.length });
+      notes.push([select.value, document.querySelector('#rp9-alignement-note')!.textContent ?? '']);
+    }
+    expect(fautes).toEqual(['centre', 'droite', 'justifie'].map((mode) => ({ mode, chevauchements: 0 })));
+    for (const [valeur, note] of notes) {
+      expect(note).toContain('portrait et paysage');
+      expect(valeur).toBe('gauche');
+    }
+  });
 });
