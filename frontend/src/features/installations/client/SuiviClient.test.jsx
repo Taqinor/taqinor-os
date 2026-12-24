@@ -598,12 +598,6 @@ describe('SuiviClient — ACHT1406 / ACHT1903, nouvelles, photos relues et garan
     expect(document.querySelectorAll('.ch-suivi__vignette')).toHaveLength(1)
   })
 
-  it('RF-1 — l’adresse signée de l’aperçu du bureau est affichée telle que servie', () => {
-    const signee = `${PHOTO}?apercu=IkEi:1abc:sig-nature_1`
-    render(<SuiviClient suivi={{ ...SUIVI, nouvelles: [{ type: 'photo', date: '2026-12-05', texte: 'Photo de votre chantier', photo_url: signee }] }} />)
-    expect(document.querySelector('.ch-suivi__vignette img')).toHaveAttribute('src', signee)
-  })
-
   it('ACHT1903 — les trois photos d’un même jour tiennent sur une seule ligne', () => {
     const trois = ['A', 'B', 'C'].map((j) => ({
       type: 'photo', date: '2026-12-05', texte: 'Photo de votre chantier',

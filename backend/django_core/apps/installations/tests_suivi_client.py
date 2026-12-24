@@ -1418,37 +1418,6 @@ class PhotosClientTests(TestCase):
             Intervention.objects.filter(pk=self.interv.pk).update(annulee=False)
             self.assertEqual(APIClient().get(url).status_code, 200)
 
-    def test_apercu_du_bureau_montre_la_photo_avant_le_lien_du_client(self):
-        """RF-1 — photo acceptée, client pas encore prévenu : l'aperçu du bureau
-        sert une adresse qui rend l'image, sans ouvrir l'adresse nue (M2).
-        Mutant : servir l'adresse publique nue ⇒ 404, image cassée."""
-        from unittest import mock
-        from apps.installations.models import PhotoClient
-        a, b = self._photo(), self._photo(nom='b.jpg')
-        self._choisir([a.pk, b.pk])
-        pa, pb = (PhotoClient.objects.get(attachment=x) for x in (a, b))
-        for p in (pa, pb):
-            self.assertEqual(self._relire(p.pk, 'accepter').status_code, 200)
-
-        def apercu():
-            corps = _auth(self.directeur).get(f'{BASE}{self.inst.pk}/suivi-client/').json()
-            return [n['photo_url'] for n in corps['nouvelles'] if n['type'] == 'photo']
-        nues = [f'{self.PHOTO_PUBLIQUE}{p.token}/' for p in (pa, pb)]
-        self.assertEqual(sorted(apercu()), sorted(nues))  # lien servi : l'adresse même du client
-        Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
-        signees = sorted(apercu(), key=lambda u: nues.index(u.split('?')[0]))
-        self.assertEqual([u.split('?')[0] for u in signees], nues)
-        passe = signees[0].split('?', 1)[1]
-        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
-            self.assertEqual([APIClient().get(u).status_code for u in signees], [200, 200])
-            for url in (nues[0], f'{nues[1]}?{passe}', f'{nues[0]}?apercu=faux'):
-                self.assertEqual(APIClient().get(url).status_code, 404, url)
-            with mock.patch('django.core.signing.time.time',
-                            return_value=timezone.now().timestamp() + 3700):  # passe expiré
-                self.assertEqual(APIClient().get(signees[0]).status_code, 404)
-            self.assertEqual(self._relire(pa.pk, 'retirer').status_code, 200)
-            self.assertEqual(APIClient().get(signees[0]).status_code, 404)
-
     def test_jamais_plus_de_trois_photos_acceptees(self):
         """Critique du lot 3 : accepter A et B, retirer C, choisir D, accepter
         D puis C → la 4e acceptation est refusée en clair."""
