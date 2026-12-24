@@ -1637,3 +1637,26 @@ describe('TEL-44 — au doigt, les liens et le « ? » de l’atelier font 44 px
     expect(bloc).toContain(".cal-coque li button.size-11[aria-label^='Pourquoi'] { margin-block: 0; }")
   })
 })
+
+/* P100-01 — grande toiture : la puce des chiffres (`cal-pan-puce`, structure de `primitives.jsx::Indicateur`) sous les vraies
+   feuilles ; la largeur peinte se mesure à l'écran, jsdom ne met rien en page. */
+describe('P100-01 — des nombres à 6 chiffres passent à la ligne dans la puce, rien n’est tronqué', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  it('la puce grandit avec ses rangées et chaque valeur se replie', () => {
+    for (const f of ['49-jetons-v2.css', '50-coque-atelier.css', '52-etape-panneaux.css']) {
+      const s = document.createElement('style')
+      s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')
+      document.head.appendChild(s)
+    }
+    document.body.innerHTML = `<div class="cal-coque"><div class="cal-coque-sur-carte"><div class="cal-pan-puce">
+      <div class="cal-indicateur"><span class="cal-indicateur-libelle">Production</span>
+      <span class="cal-indicateur-valeur">180 000 <span class="cal-unite">kWh / an</span></span></div></div></div></div>`
+    const vu = (s) => getComputedStyle(document.querySelector(s))
+    expect(vu('.cal-pan-puce').flexWrap).toBe('wrap')
+    expect(vu('.cal-pan-puce').height).not.toBe('62px')
+    expect(vu('.cal-indicateur').minWidth).toBe('0px')
+    expect(vu('.cal-indicateur').maxWidth).toBe('100%')
+    expect(vu('.cal-indicateur-valeur').whiteSpace).toBe('normal')
+    expect(vu('.cal-indicateur-valeur').textOverflow).not.toBe('ellipsis')
+  })
+})

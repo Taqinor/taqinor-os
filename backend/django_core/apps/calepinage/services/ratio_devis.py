@@ -96,6 +96,16 @@ def bornes_du_verdict(bornes, evaluation, conception):
             'fiche constructeur : %s kWc au plus' % fr(capacite, 0))
 
 
+def seuil_hors_usage(borne, alerte=None):
+    """P100-06 / P100-07 — le ratio DC/AC à partir duquel le champ est « bien au-delà de l'usage » :
+    le seuil d'ALERTE réglé (société, marché), sinon celui du noyau (``SEUIL_ALERTE_DC_AC``,
+    « surdimensionnement DC important », convention d'atelier) ; jamais sous la ``borne`` qui juge.
+    Entre la borne et ce seuil, le point reste « à régler ». Fonction PURE."""
+    from core.electrique.onduleurs import SEUIL_ALERTE_DC_AC
+
+    return max(_nombre(borne) or 0.0, _nombre(alerte) or SEUIL_ALERTE_DC_AC)
+
+
 def motif_capacite_non_publiee(conception, source=None):
     """D-HYB-1 — :data:`MOTIF_HYBRIDE_SANS_CAPACITE` quand l'onduleur de la
     ``conception`` est un hybride dont la fiche ne publie pas ``dc_max_kwc`` (la

@@ -3,7 +3,7 @@
    par option, le module et l'onduleur du devis, puis une phrase par produit désigné à l'étape Électrique que le
    devis ne portera pas, avec sa raison — phrases servies, jamais réécrites ici. Rien n'est affirmé tant que la
    lecture n'a pas répondu ; un échec se tait (le bouton reste le geste, son refus éventuel parlera).
-   Forme lue : contrat `calepinage_apercu_devis.json` (`options[{libelle, module, onduleur, onduleur_note, onduleur_refuse, onduleur_raison}]`, `ecarts[{message}]`, `refus`). */
+   Forme lue : contrat `calepinage_apercu_devis.json` (`options[{libelle, module, onduleur, onduleur_nombre, onduleur_note, onduleur_refuse, onduleur_raison}]`, `ecarts[{message}]`, `refus`). */
 import { useCallback, useContext, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import calepinageApi from '../../../api/calepinageApi'
@@ -15,6 +15,9 @@ const avecRole = (role, nom) => {
   if (!nom) return null
   return String(nom).toLowerCase().startsWith(`${role} `) ? nom : `${role} ${nom}`
 }
+
+/* Lot 74 — la quantité servie se dit dès qu'il y a plusieurs onduleurs (« 3 × Onduleur réseau 6 kW »). */
+const avecNombre = (nombre, nom) => (nom && nombre > 1 ? `${nombre} × ${nom}` : nom)
 
 /* Lane E9b — `surfaces` : les clés cochées que « Générer » enverra (`surfaces_chiffrees`), `null` quand tout part ;
    le serveur suit alors la MÊME sélection, et dit s'il ouvrirait un brouillon existant (`source`, `reference`). */
@@ -57,7 +60,7 @@ export default function ApercuMaterielDevis({ calepinageId, signature = '', surf
           <li key={o.option ?? 'unique'}>
             <span>
               {(options.length > 1 ? `${o.libelle} : ` : '')
-                + [avecRole('module', o.module), avecRole('onduleur', o.onduleur)].filter(Boolean).join(' · ')}
+                + [avecRole('module', o.module), avecNombre(o.onduleur_nombre, avecRole('onduleur', o.onduleur))].filter(Boolean).join(' · ')}
             </span>
             {/* ACAL2052 — à côté de l'onduleur annoncé : pourquoi celui de l'original n'est pas repris, et l'onduleur
                 que prend le devis refusé à son tour (D-ACAL-228) dit en alerte, jamais annoncé comme bon. Phrase servie. */}
