@@ -182,3 +182,41 @@ describe('ACAL1816 — appliquerSectionEcrite (document vivant de l’atelier)',
     expect(sansJeton.scene.courant).not.toBe(sansJeton.scene.reference)
   })
 })
+
+describe('Lot 69 — une relecture en échec garde le document déjà lu', () => {
+  it('garde le document, le dit « pas à jour », sans jeton d’écriture ; la relecture réussie efface le drapeau', async () => {
+    layout.mockResolvedValue({ data: { roof_layout: { a: 1 }, empreinte_document: 'E0' } })
+    const { result } = renderHook(() => useDocumentCalepinage(7))
+    await waitFor(() => expect(result.current.etat).toBe('ok'))
+    expect(result.current.perime).toBe(false)
+
+    layout.mockRejectedValue(new Error('500'))
+    act(() => result.current.recharger())
+    await waitFor(() => expect(result.current.etat).toBe('erreur'))
+    expect(result.current.document).toEqual({ a: 1 })
+    expect(result.current.perime).toBe(true)
+    expect(result.current.empreinte).toBeNull() // jamais d'écriture sur une lecture périmée
+
+    act(() => result.current.recharger()) // un second échec ne vide pas davantage
+    await waitFor(() => expect(layout).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(result.current.etat).toBe('erreur'))
+    expect(result.current.document).toEqual({ a: 1 })
+
+    layout.mockResolvedValue({ data: { roof_layout: { a: 2 }, empreinte_document: 'E2' } })
+    act(() => result.current.recharger())
+    await waitFor(() => expect(result.current.etat).toBe('ok'))
+    expect(result.current.document).toEqual({ a: 2 })
+    expect(result.current.perime).toBe(false)
+  })
+
+  it('le document d’un AUTRE calepinage n’est jamais gardé', async () => {
+    layout.mockResolvedValue({ data: { roof_layout: { a: 1 }, empreinte_document: 'E0' } })
+    const { result, rerender } = renderHook(({ id }) => useDocumentCalepinage(id), { initialProps: { id: 7 } })
+    await waitFor(() => expect(result.current.etat).toBe('ok'))
+    layout.mockRejectedValue(new Error('500'))
+    rerender({ id: 8 })
+    await waitFor(() => expect(result.current.etat).toBe('erreur'))
+    expect(result.current.document).toBeNull()
+    expect(result.current.perime).toBe(false)
+  })
+})

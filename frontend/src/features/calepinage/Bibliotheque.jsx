@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import AvisLectureEnEchec from './commun/AvisLectureEnEchec'
 import calepinageApi from '../../api/calepinageApi'
 import { cleDuCorps, oublierCle } from './cleIdempotence'
 import { unwrapList } from '../../api/resource'
@@ -364,6 +365,8 @@ export default function Bibliotheque() {
   // ACAL960 — le catalogue du matériel (lu à part : un échec ne bloque pas la page).
   const [catalogue, setCatalogue] = useState(null)
   const [catalogueIndisponible, setCatalogueIndisponible] = useState(false)
+  const [essaiCatalogue, setEssaiCatalogue] = useState(0) // Lot 69 — « Réessayer » le catalogue
+  const [modelesPerimes, setModelesPerimes] = useState(false) // Lot 69 — marqué, mais la relecture a échoué
   const [refusFavoris, setRefusFavoris] = useState(null)
   const [ecritureFavoris, setEcritureFavoris] = useState(false)
   // CALX42 — « Partir de ce modèle » : le modèle ouvert, la saisie du NOUVEAU
@@ -434,10 +437,10 @@ export default function Bibliotheque() {
     let annule = false
     Promise.resolve()
       .then(() => calepinageApi.parametres.catalogueMateriel())
-      .then((res) => { if (!annule) setCatalogue(res?.data ?? null) })
+      .then((res) => { if (!annule) { setCatalogue(res?.data ?? null); setCatalogueIndisponible(false) } })
       .catch(() => { if (!annule) setCatalogueIndisponible(true) })
     return () => { annule = true }
-  }, [])
+  }, [essaiCatalogue])
 
   if (chargement) {
     return <div className="page" data-testid="cal-bibliotheque"><Spinner /></div>
@@ -613,6 +616,18 @@ export default function Bibliotheque() {
     }
   }
 
+  // Lot 69 — la relecture des modèles est à part du marquage : son échec n'est pas un refus.
+  const relireModeles = async () => {
+    try {
+      const res = await calepinageApi.calepinages.modeles()
+      const liste = res?.data
+      setModeles(Array.isArray(liste) ? liste : (liste?.results ?? []))
+      setModelesPerimes(false)
+    } catch {
+      setModelesPerimes(true)
+    }
+  }
+
   // ── CALX352 — marquer un calepinage comme modèle ─────────────────────────
   const marquerCommeModele = async () => {
     const id = String(marquageId || '').trim()
@@ -628,9 +643,7 @@ export default function Bibliotheque() {
       await calepinageApi.calepinages.marquerModele(id)
       // La liste RELUE du serveur, jamais complétée à la main : c'est lui
       // qui dit ce qui est modèle (drapeau `records.Tag`, CAL199).
-      const res = await calepinageApi.calepinages.modeles()
-      const liste = res?.data
-      setModeles(Array.isArray(liste) ? liste : (liste?.results ?? []))
+      await relireModeles()
       setMarquageId('')
       setMarquageLibelle('')
     } catch (e) {
@@ -857,6 +870,11 @@ export default function Bibliotheque() {
 
         <Section titre="Modèles"
           sousTitre="Calepinages marqués réutilisables">
+          {modelesPerimes && (
+            <AvisLectureEnEchec testId="cal-biblio-modeles-perimes" perimee
+              message="Le calepinage est marqué, mais la liste des modèles n’a pas pu être relue."
+              onReessayer={relireModeles} />
+          )}
           {(modeles ?? []).length === 0
             ? <ListeVide enfant="Aucun calepinage n’est marqué modèle." />
             : (
@@ -1022,10 +1040,9 @@ export default function Bibliotheque() {
           {peutReglerSociete ? (
             <div className="mt-3 space-y-3" data-testid="cal-biblio-favoris-edition">
               {catalogueIndisponible && (
-                <p className="text-xs text-destructive" role="alert"
-                  data-testid="acal960-catalogue-erreur">
-                  Le catalogue du matériel n’a pas pu être chargé : les cases ne sont pas proposées.
-                </p>
+                <AvisLectureEnEchec testId="acal960-catalogue-erreur"
+                  message="Le catalogue du matériel n’a pas pu être chargé : les cases ne sont pas proposées."
+                  onReessayer={() => { setCatalogueIndisponible(false); setEssaiCatalogue((n) => n + 1) }} />
               )}
               {catalogue && CATEGORIES_FAVORIS.map(({ cle, titre, cochable }) => {
                 const lignes = Array.isArray(catalogue[cle]) ? catalogue[cle] : []

@@ -1031,3 +1031,25 @@ describe('FicheCalepinage — C108-4 « Versions N » ouvre l’historique', () 
     expect(screen.getByTestId('adresse').textContent).toBe(attendu)
   })
 })
+
+describe('Lot 69 — lectures annexes de la fiche en échec', () => {
+  it('drapeau « modèle » non lu : l’échec est dit, « Réessayer » rend la bascule', async () => {
+    calepinageApi.calepinages.modeles.mockRejectedValueOnce(new Error('réseau'))
+    rendre(DETAIL)
+    const avis = await screen.findByTestId('cal-fiche-modele-lecture')
+    await userEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('cal-fiche-modele')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-fiche-modele-lecture')).toBeNull()
+  })
+
+  it('responsables illisibles : l’échec est dit, « Réessayer » les relit', async () => {
+    crmApi.getAssignableUsers.mockReset()
+    crmApi.getAssignableUsers.mockRejectedValueOnce(new Error('réseau'))
+    crmApi.getAssignableUsers.mockResolvedValue({ data: [{ id: 7, username: 'sami' }] })
+    rendre(DETAIL)
+    const avis = await screen.findByTestId('cal-fiche-responsables-lecture')
+    await userEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('cal-fiche-responsables-lecture')).toBeNull())
+    expect(crmApi.getAssignableUsers).toHaveBeenCalledTimes(2)
+  })
+})

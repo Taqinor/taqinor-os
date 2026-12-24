@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import calepinageApi from '../../api/calepinageApi'
 import { usePeutReglerSociete } from './commun/useReglagesSociete'
 import { ecrireSection } from './useDocumentCalepinage'
+import AvisLectureEnEchec from './commun/AvisLectureEnEchec'
 import { PRESET_FM_DS_1_15, suggestionAlleeGratuite } from './PanneauAllees.helpers'
 // Lot 22 (reprise 74ec38028) — un champ `type="number"` laisse le NAVIGATEUR lire la frappe : un Chrome en anglais
 // avale la virgule (« 0,9 » perdu, sans un mot). Texte à clavier décimal : virgule ET point décimaux (`lireSaisieDecimale`).
@@ -279,6 +280,8 @@ export default function PanneauAllees({
   const peutReglerSociete = usePeutReglerSociete()
   const [parametres, setParametres] = useState(null)
   const [chargement, setChargement] = useState(true)
+  const [echecLecture, setEchecLecture] = useState(false) // Lot 69 : réglages illisibles ≠ non réglés
+  const [essai, setEssai] = useState(0)
   const [enregistrement, setEnregistrement] = useState(false)
 
   const [recherche, setRecherche] = useState(null) // {enCours, resultat, refus}
@@ -294,11 +297,12 @@ export default function PanneauAllees({
         if (annule) return
         const reglages = res?.data ?? null
         setParametres(reglages)
+        setEchecLecture(false)
       })
-      .catch(() => { if (!annule) setParametres(null) })
+      .catch(() => { if (!annule) setEchecLecture(true) })
       .finally(() => { if (!annule) setChargement(false) })
     return () => { annule = true }
-  }, [])
+  }, [essai])
 
   const alleeActuelle = parametres?.degagements?.allee_technique_m
   const alleeConnue = Number.isFinite(alleeActuelle)
@@ -380,7 +384,12 @@ export default function PanneauAllees({
           </dt>
         </div>
       </dl>
-      {!alleeConnue && !chargement && (
+      {echecLecture && (
+        <AvisLectureEnEchec testId="cal-allees-lecture-echec"
+          message="Le réglage d’allée de votre société n’a pas pu être lu."
+          onReessayer={() => { setEchecLecture(false); setChargement(true); setEssai((n) => n + 1) }} />
+      )}
+      {!alleeConnue && !chargement && !echecLecture && (
         <p className="mt-2 text-xs text-muted-foreground" data-testid="cal-allees-non-reglee">
           Aucune allée technique n’est réglée pour votre société : le moteur
           applique son allée par défaut — comportement d’aujourd’hui, inchangé.

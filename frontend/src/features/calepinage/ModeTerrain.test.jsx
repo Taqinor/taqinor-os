@@ -742,3 +742,27 @@ describe('ModeTerrain — P99-04 : le module vient du panneau retenu', () => {
     expect(screen.getByTestId('cal-terrain-moduleCourtM').value).toMatch(/^1[.,]303$/)
   })
 })
+
+describe('Lot 69 — relecture du relief en échec', () => {
+  it('la lecture précédente reste, dite « pas à jour », avec « Réessayer »', async () => {
+    const lecture = exempleContrat('calepinage', 'calepinage_pente_terrain')
+    penteTerrain.mockResolvedValueOnce({ data: lecture })
+    penteTerrain.mockRejectedValueOnce(new Error('500'))
+    penteTerrain.mockResolvedValue({ data: lecture })
+    espions.layout.mockResolvedValue({ data: {
+      roof_layout: { zones: [{ id: 'PAN-A' }], poseSurfaces: [{ id: 'TERRAIN', kind: 'sol', vertices: [[-7.59, 33.57], [-7.58, 33.57], [-7.58, 33.56]] }] },
+      empreinte_document: 'E0',
+    } })
+    monter()
+    await waitFor(() => expect(screen.getByTestId('cal-terrain-relief-lire')).not.toBeDisabled())
+    fireEvent.click(screen.getByTestId('cal-terrain-relief-lire'))
+    await screen.findByTestId('cal-terrain-relief-pente')
+    fireEvent.click(screen.getByTestId('cal-terrain-relief-lire'))
+    const avis = await screen.findByTestId('cal-terrain-relief-refus')
+    expect(avis).toHaveTextContent('pas à jour')
+    expect(screen.getByTestId('cal-terrain-relief-pente')).toHaveTextContent(`${lecture.pente_deg} °`)
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('cal-terrain-relief-refus')).toBeNull())
+    expect(penteTerrain).toHaveBeenCalledTimes(3)
+  })
+})

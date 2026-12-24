@@ -411,3 +411,16 @@ describe('étape Panneaux — maquette v2 (lot 64)', () => {
     expect(alerte.compareDocumentPosition(screen.getByText('Personnaliser la disposition')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
+
+describe('Lot 69 — premier chargement en échec', () => {
+  it('le bloc ne disparaît pas : l’échec est dit, avec « Réessayer »', async () => {
+    cleanup()
+    mocks.modulesDisponibles.mockReset()
+    mocks.modulesDisponibles.mockRejectedValueOnce({ response: { status: 500 } })
+    mocks.modulesDisponibles.mockResolvedValue({ data: TROIS })
+    render(<MemoryRouter><ComparerModules calepinageId={7} /></MemoryRouter>)
+    expect(await screen.findByTestId('cal-comparer-modules-echec')).toHaveTextContent('n’a pas pu être lue')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('cal-comparer-modules')).toBeInTheDocument()
+  })
+})

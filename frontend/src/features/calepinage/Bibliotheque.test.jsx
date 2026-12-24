@@ -867,3 +867,45 @@ describe('CAL201 — l’écran est ATTEIGNABLE', () => {
     expect(item, 'entrée de nav de la bibliothèque absente').toBeTruthy()
   })
 })
+
+describe('Lot 69 — lectures en échec de la bibliothèque', () => {
+  const preparer = () => {
+    mocks.hasPermission.mockReturnValue(true)
+    mocks.getParametres.mockResolvedValue({ data: REGLAGES })
+    mocks.getModeles.mockResolvedValue({ data: MODELES })
+  }
+
+  it('catalogue en échec : « Réessayer » le relit', async () => {
+    preparer()
+    mocks.getCatalogue.mockReset()
+    mocks.getCatalogue.mockRejectedValueOnce(new Error('500'))
+    mocks.getCatalogue.mockResolvedValue({ data: CATALOGUE })
+    render(<Bibliotheque />)
+    const avis = await screen.findByTestId('acal960-catalogue-erreur')
+    await userEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('acal960-catalogue-erreur')).toBeNull())
+    expect(mocks.getCatalogue).toHaveBeenCalledTimes(2)
+  })
+
+  it('marquage réussi puis relecture en échec : liste « pas à jour », jamais un refus', async () => {
+    preparer()
+    mocks.listeCalepinages.mockResolvedValue({ data: LISTE })
+    mocks.marquerModele.mockResolvedValue({ data: { calepinage: LIGNE.id, modele: true } })
+    render(<Bibliotheque />)
+    await screen.findByTestId('cal-biblio-modele-5')
+    mocks.getModeles.mockRejectedValueOnce(new Error('500'))
+    await userEvent.click(within(screen.getByTestId('cal-biblio-marquer-choix')).getByRole('combobox'))
+    await userEvent.click(await screen.findByText(LIGNE.titre))
+    await userEvent.click(screen.getByTestId('cal-biblio-marquer-bouton'))
+
+    const avis = await screen.findByTestId('cal-biblio-modeles-perimes')
+    expect(avis).toHaveTextContent('pas à jour')
+    expect(screen.queryByTestId('cal-biblio-marquer-erreur')).toBeNull()
+    expect(screen.getByTestId('cal-biblio-modele-5')).toBeInTheDocument()
+    mocks.getModeles.mockResolvedValue({ data: [...MODELES, { id: LIGNE.id, titre: LIGNE.titre }] })
+    await userEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId(`cal-biblio-modele-${LIGNE.id}`)).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-biblio-modeles-perimes')).toBeNull()
+    expect(mocks.marquerModele).toHaveBeenCalledTimes(1)
+  })
+})
