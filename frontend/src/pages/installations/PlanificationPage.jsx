@@ -1238,7 +1238,18 @@ function PlanningMois({ mois, q, onSemaine }) {
   )
 }
 
-function CartePlanning({ c, onPlanifier, estompe = false }) {
+// ACHT1901 (décision de Reda du 23/12) — météo à risque : pluie annoncée ou vent au-dessus
+// du seuil servi, un jour de pose ou de travail électrique. Bureau seulement : le serveur
+// sert `meteo` nul sans prévision ; ni ciel ni température ne sont servis, donc pas écrits.
+const CAUSES_METEO = { pluie: 'Pluie', vent: 'Vent fort' }
+const causesDe = (risques) => [...new Set(risques.flatMap((r) => r.causes ?? []))].map((k) => CAUSES_METEO[k]).filter(Boolean)
+const Nuage = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M7 16a4 4 0 0 1 .6-7.95A5.5 5.5 0 0 1 18 9.5a3.25 3.25 0 0 1-.5 6.5z" /><path d="M9 19.5v1M13 19.5v1M17 19.5v1" />
+  </svg>
+)
+
+function CartePlanning({ c, onPlanifier, estompe = false, risque = null, attente = null }) {
   const morceaux = [c.ville, c.type_libelle, kwc(c.puissance_kwc)].filter(Boolean)
   const detail = morceaux.join(' · ')
   // ACHT1404 écart 2 — UNE phrase qui passe à la ligne comme un texte : l'espace
@@ -1249,11 +1260,13 @@ function CartePlanning({ c, onPlanifier, estompe = false }) {
   // réaffectation, ni « jour N sur M » ; son seul geste est « Planifier ».
   const sansIntervention = c.intervention_id == null
   const lien = (
-    <Link to={`/chantiers?id=${c.installation_id}`} className="pl-carte" data-conflit={c.conflit ? 'oui' : undefined} data-hors-recherche={estompe ? 'oui' : undefined}
+    <Link to={`/chantiers?id=${c.installation_id}`} className="pl-carte" data-conflit={c.conflit ? 'oui' : undefined} data-attente={attente ? 'oui' : undefined} data-hors-recherche={estompe ? 'oui' : undefined}
       title={[c.client, detail].filter(Boolean).join(' — ')}>
       <span className="pl-carte__client">{c.client}</span>
       {detailLie && <span className="pl-carte__detail">{detailLie}</span>}
       {!sansIntervention && c.jour_total > 1 && <span className="pl-carte__detail">{`Jour ${c.jour_rang} sur ${c.jour_total}`}</span>}
+      {risque && <span className="pl-carte__alerte" title={risque.texte}>{`${causesDe([risque]).join(' et ') || 'Météo à risque'} ${(risque.causes ?? []).length > 1 ? 'annoncés' : (risque.causes ?? [])[0] === 'vent' ? 'annoncé' : 'annoncée'}`}</span>}
+      {attente && <span className="pl-carte__alerte"><span className="pl-carte__rond" aria-hidden="true" />{attente}</span>}
     </Link>
   )
   if (!sansIntervention) return lien
@@ -1327,6 +1340,8 @@ export function PlanningSemaine() {
   const indispos = data.indisponibilites ?? []
   const peutSaisir = data.peut_saisir_indisponibilite === true && !isMobile
   const equipesNommees = equipes.filter((e) => e.equipe_id != null)
+  const risques = data.meteo?.risques ?? []
+  const risqueDe = (c) => (c.intervention_id == null ? null : risques.find((r) => r.intervention_id === c.intervention_id) ?? null)
   const absencesDe = (eq, date) => (eq.equipe_id == null ? [] : indispos.filter((x) => x.equipe_id === eq.equipe_id && (x.jours ?? []).includes(date)))
   const retirer = () => {
     const x = retrait
@@ -1377,11 +1392,25 @@ export function PlanningSemaine() {
           <SelecteurAffichage affichage={mois ? 'mois' : 'semaine'} choisir={choisirAffichage} />
         </div>
         {mois && <PlanningMois key={mois} mois={mois} q={q} onSemaine={(lundi) => { setDebut(lundi); setMois(null) }} />}
-        {!mois && <div className="pl-grille" style={{ '--pl-jours': jours.length }}>
+        {!mois && <div className="pl-grille" data-meteo={data.meteo ? 'oui' : undefined} style={{ '--pl-jours': jours.length }}>
           <span className="pl-grille__coin">Équipes</span>
           {jours.map((j) => (
             <span key={j.date} className="pl-grille__jour"><span>{majuscule(abrege(j.date))}</span><strong>{quantieme(j.date)}</strong></span>
           ))}
+          {data.meteo && <span className="pl-meteo__titre">{risques.length ? 'Météo sur les sites' : 'Météo : aucun risque annoncé'}</span>}
+          {data.meteo && jours.map((j) => {
+            const duJour = risques.filter((r) => r.date === j.date)
+            const villes = [...new Set(duJour.map((r) => r.ville).filter(Boolean))]
+            return (
+              <span key={`m${j.date}`} className="pl-meteo__jour">
+                {duJour.length > 0 && (
+                  <span className="pl-meteo__risque" title={duJour.map((r) => r.texte).filter(Boolean).join(' ')}>
+                    <Nuage />{[causesDe(duJour).join(' et '), villes.length === 1 ? villes[0] : `${duJour.length} ${pluriel(duJour.length, 'site')}`].filter(Boolean).join(' · ')}
+                  </span>
+                )}
+              </span>
+            )
+          })}
           {equipes.map((eq) => [
             <div key={`e${eq.equipe_id}t${eq.technicien_id ?? ''}`} className="pl-equipe">
               <span className="pl-equipe__initiale" aria-hidden="true">{eq.initiale}</span>
@@ -1402,7 +1431,7 @@ export function PlanningSemaine() {
                       )}
                     </div>
                   ))}
-                  {j.cartes.map((c) => <CartePlanning key={c.intervention_id ?? `inst-${c.installation_id}`} c={c} estompe={!correspond(q, c.client, c.ville, c.reference, eq.nom)} onPlanifier={peutPlanifier && c.peut_modifier !== false ? (carte) => viser(carte, j.date) : null} />)}
+                  {j.cartes.map((c) => <CartePlanning key={c.intervention_id ?? `inst-${c.installation_id}`} c={c} risque={risqueDe(c)} estompe={!correspond(q, c.client, c.ville, c.reference, eq.nom)} onPlanifier={peutPlanifier && c.peut_modifier !== false ? (carte) => viser(carte, j.date) : null} />)}
                   {double && <span className="pl-case__alerte"><Alerte />Deux chantiers le même jour</span>}
                   {j.cartes.length === 0 && absencesDe(eq, j.date).length === 0 && <span className="pl-case__vide">Libre</span>}
                 </div>

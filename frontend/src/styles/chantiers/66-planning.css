@@ -91,6 +91,18 @@
   font-size: 12px; font-weight: 600; color: var(--ch-texte-3); line-height: 44px;
 }
 .chantiers-v2 .pl-grille__jour strong { font: 600 18px var(--ch-police-titre); color: var(--ch-texte-1); }
+/* ACHT1901 — bande météo de la maquette (36 px sous la tête des jours) : seul un jour
+   à risque porte une pastille ; la carte concernée le redit. */
+.chantiers-v2 .pl-grille[data-meteo='oui'] { grid-template-rows: 44px 36px; }
+.chantiers-v2 .pl-meteo__titre { display: flex; align-items: center; font-size: 12px; color: var(--ch-texte-3); border-bottom: 1px solid var(--ch-filet); }
+.chantiers-v2 .pl-meteo__jour { display: flex; align-items: center; min-width: 0; padding: 0 6px; border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet); font-size: 12px; }
+.chantiers-v2 .pl-meteo__risque {
+  flex: 1 1 auto; min-width: 0; height: 26px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 0 8px;
+  border-radius: 8px; border: 1px solid color-mix(in srgb, var(--ch-or) 45%, var(--ch-surface)); background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface));
+  color: var(--ch-or-texte); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.chantiers-v2 .pl-meteo__risque svg { flex: 0 0 auto; }
+.chantiers-v2 .pl-carte__alerte { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--ch-or-texte); }
 .chantiers-v2 .pl-equipe { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px 8px 0 0; border-bottom: 1px solid var(--ch-filet); min-height: 112px; }
 .chantiers-v2 .pl-equipe__initiale {
   margin-bottom: 8px; flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;

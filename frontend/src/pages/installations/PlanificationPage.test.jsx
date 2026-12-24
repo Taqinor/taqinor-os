@@ -304,6 +304,43 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(screen.queryByRole('button', { name: 'Équipe indisponible' })).toBeNull()
   })
 
+  it('ACHT1901 · ligne météo : seul le jour à risque porte une pastille, la carte le redit ; rien sans prévision', async () => {
+    api.getPlanningSemaine.mockResolvedValue({ data: lot3() })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(screen.getByText('Météo sur les sites')).toBeInTheDocument()
+    const jours = [...document.querySelectorAll('.pl-meteo__jour')]
+    expect(jours).toHaveLength(6)
+    expect(jours.map((j) => j.textContent)).toEqual(['Pluie · Fès', '', '', '', '', ''])
+    expect(jours[0].querySelector('.pl-meteo__risque')).toHaveAttribute('title', 'Pluie annoncée lundi 21 à Fès : la pose du Riad Fassi est à revoir.')
+    expect(screen.getByText('Riad Fassi').closest('.pl-carte')).toHaveTextContent('Pluie annoncée')
+    expect(screen.getByText('Usine Atlas Plast').closest('.pl-carte')).not.toHaveTextContent(/annoncé/)
+    // Ni ciel ni température ne sont servis : jamais « Soleil · 19° ».
+    expect(document.querySelector('.pl-grille')).not.toHaveTextContent(/Soleil|°/)
+    cleanup()
+    const vent = lot3()
+    vent.meteo.risques[0].causes = ['pluie', 'vent']
+    vent.meteo.risques.push({ ...vent.meteo.risques[0], installation_id: 105, intervention_id: 301, ville: 'Mohammedia', causes: ['vent'] })
+    api.getPlanningSemaine.mockResolvedValue({ data: vent })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(document.querySelector('.pl-meteo__jour')).toHaveTextContent('Pluie et Vent fort · 2 sites')
+    expect(screen.getByText('Usine Atlas Plast').closest('.pl-carte')).toHaveTextContent('Vent fort annoncé')
+    cleanup()
+    const calme = lot3()
+    calme.meteo.risques = []
+    api.getPlanningSemaine.mockResolvedValue({ data: calme })
+    renderPage('responsable', droits)
+    expect(await screen.findByText('Météo : aucun risque annoncé')).toBeInTheDocument()
+    cleanup()
+    // `meteo: null` (aucune prévision lue, ou profil hors bureau) : aucune bande.
+    api.getPlanningSemaine.mockResolvedValue(reponseContrat('installations', 'chantiers_planning_semaine'))
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(document.querySelector('.pl-meteo__titre')).toBeNull()
+    expect(document.querySelector('.pl-grille')).not.toHaveAttribute('data-meteo')
+  })
+
   // Lot 2 cohérence 3 : chantier daté SANS intervention (intervention_id / jour_* à null).
   const avecCartesSansIntervention = (n) => {
     const fige = JSON.parse(JSON.stringify(reponseContrat('installations', 'chantiers_planning_semaine').data))
