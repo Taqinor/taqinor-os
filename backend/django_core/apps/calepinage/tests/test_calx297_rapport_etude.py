@@ -1040,12 +1040,17 @@ class AutoconsommationTest(unittest.TestCase):
         for cle in ('production_brute_kwh', 'export_reseau_kwh'):
             self.assertIn('>%s<' % energie_kwh_fr(energie[cle]), page)
         from html import escape
-        # Le code interne de la règle ne s'imprime jamais.
+        # Le code interne de la règle ne s'imprime jamais. N18 : le contrat
+        # SERVI ne le porte plus, la valeur RANGÉE (lue ici) le porte encore.
+        from apps.calepinage.services.etapes.autoconsommation import DEFINITION_TAUX
         definition = res['autoconsommation']['definition']
-        self.assertIn('(règle COUV-AUTO)', definition)
-        self.assertIn(escape(definition.replace(' (règle COUV-AUTO)', '')),
-                      page)
-        self.assertNotIn('COUV-AUTO', page)
+        self.assertEqual(definition, DEFINITION_TAUX.replace(' (règle COUV-AUTO)', ''))
+        self.assertIn('(règle COUV-AUTO)', DEFINITION_TAUX)
+        self.assertIn(escape(definition), page)
+        res['autoconsommation']['definition'] = DEFINITION_TAUX
+        rangee = self.section(res)
+        self.assertIn(escape(definition), rangee)
+        self.assertNotIn('COUV-AUTO', rangee)
         self.assertIn('96', page)  # heures écrêtées du plafond
         total = res['batterie']['total']
         self.assertIn('>%s<' % energie_kwh_fr(total['energie_stockee_kwh']),
