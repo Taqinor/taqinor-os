@@ -89,7 +89,7 @@ function Puce({ code, libelle, nombre, couleur, filtre, onFiltre, onPastille }) 
   )
 }
 
-export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, onFiltre, onPastille, onVoirPlus, materielPret = null, enTete = null, onSaisie }) {
+export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, onFiltre, onPastille, onVoirPlus, materielPret = null, enTete = null, onSaisie, etat = 'pret', onReessayer }) {
   const [texte, setTexte] = useState('')
   const [envoi, setEnvoi] = useState(false)
   const [erreurNote, setErreurNote] = useState(null)
@@ -125,6 +125,9 @@ export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, on
   const [erreurSuite, setErreurSuite] = useState(null)
   const compteurs = fil?.compteurs || {}
   const mat = compteurs.materiel
+  const materiel = compteurMateriel(mat, materielPret)
+  // Vert seulement quand tout y est : « 3 / 5 » n'est pas du matériel prêt.
+  const [recu, attendu] = (materiel ?? '').split(' / ')
   const genres = onPastille ? undefined : GENRES_DU_FILTRE[filtre]
   const entrees = [...(fil?.entrees || [])]
     .filter((e) => !genres || genres.includes(e.genre))
@@ -168,8 +171,8 @@ export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, on
       <div style={styles.tete}>
         <h2 style={styles.titre}>Le fil du chantier</h2>
         <Puces style={styles.puces} aria-label={onPastille ? 'Aller au détail du chantier' : undefined}>
-          <Puce code="materiel" libelle="Matériel" couleur="var(--ch-ok)" {...puce}
-                nombre={compteurMateriel(mat, materielPret)} />
+          <Puce code="materiel" libelle="Matériel" couleur={recu === attendu ? 'var(--ch-ok)' : 'var(--ch-or-texte)'} {...puce}
+                nombre={materiel} />
           <Puce code="photos" libelle="Photos" couleur="var(--ch-texte-3)" nombre={Number.isInteger(compteurs.photos) ? compteurs.photos : null} {...puce} />
           <Puce code="documents" libelle="Documents" couleur="var(--ch-texte-3)" nombre={Number.isInteger(compteurs.documents) ? compteurs.documents : null} {...puce} />
           <Puce code="plan" libelle="Plan de pose" {...puce} />
@@ -191,7 +194,15 @@ export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, on
       {erreurNote ? <p role="alert" style={{ ...styles.erreur, margin: '6px 0 0' }}>{erreurNote}</p> : null}
       {depot ? <p role="status" style={styles.depot}>{depot}</p> : null}
       {enTete}
-      {entrees.length === 0 ? (
+      {/* Trois états distincts : un fil pas encore lu, ou illisible, n'est jamais dit vide. */}
+      {etat === 'erreur' ? (
+        <div role="alert" className="ch-fil__erreur">
+          <p style={{ ...styles.erreur, margin: 0 }}>{fil ? 'Le fil n’a pas pu être relu : il n’est peut-être pas à jour.' : 'Le fil n’a pas pu être chargé.'}</p>
+          <button type="button" className="ch-fil__suite" style={{ ...styles.suite, margin: 0 }} onClick={onReessayer}>Réessayer</button>
+        </div>
+      ) : null}
+      {etat === 'chargement' && !fil ? <p role="status" style={styles.vide}>Chargement du fil…</p> : null}
+      {!fil && etat !== 'pret' ? null : entrees.length === 0 ? (
         <p style={styles.vide}>{filtre && genres ? 'Rien de ce genre dans le fil pour l’instant.' : 'Rien dans le fil pour l’instant : les notes, le matériel, les paiements et les visites s’y inscriront.'}</p>
       ) : (
         <ol style={styles.liste}>
