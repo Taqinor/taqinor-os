@@ -169,12 +169,15 @@ class ExempleEtudeHoraireEcretage(SimpleTestCase):
 
 class TextesConsommationDuReleveTests(SimpleTestCase):
     """TEXTES — aucune « étape Consommation » n'existe au calepinage : le relevé CSV s'importe et se
-    remplace dans « Affiner ma consommation », à l'étape Panneaux."""
+    remplace dans « Affiner ma consommation », à l'étape Panneaux, visible en mode Expert seulement."""
 
     def test_le_message_du_releve_nomme_le_vrai_endroit(self):
         from apps.ventes.conception.consommation_imposee import MESSAGE_RELEVE
         self.assertIn('« Reprendre du lead »', MESSAGE_RELEVE)
-        self.assertIn('« Affiner ma consommation » à l\'étape Panneaux', MESSAGE_RELEVE)
+        self.assertIn('« Affiner ma consommation » à l\'étape Panneaux du calepinage, en mode Expert.',
+                      MESSAGE_RELEVE)
+        self.assertIn('(« Affiner ma consommation », étape Panneaux, en mode Expert)',
+                      (SAMPLES / 'conception_lead.json').read_text(encoding='utf-8'))
 
     def test_aucun_texte_servi_ne_cite_une_etape_consommation(self):
         apps_dir = SAMPLES.parents[1]
