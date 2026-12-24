@@ -18,12 +18,15 @@ import pathlib
 import re
 from decimal import Decimal
 
+from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase
 
 from apps.calepinage.models import Calepinage, ParametresCalepinage
+from apps.calepinage.permissions import CAL_VOIR
 from apps.calepinage.services.electrique import (
     CLE_ENTREE, EntreeInvalide, enregistrer_entree,
 )
+from apps.roles.models import Role
 from apps.stock.models import FicheTechnique, Produit
 
 from .test_api_liste import BaseApiCalepinage, url_detail
@@ -592,3 +595,17 @@ class Lecture(BaseValidation):
         textes = ' '.join(reponse.data['avertissements'])
         self.assertIn('décision illisible', textes)
         self.assertIn('terre', textes)
+
+
+class EcritureSansDroit(BaseValidation):
+    """Lot 69 — l'écran ferme ses champs en lecture seule ; le serveur refuse de toute façon."""
+
+    def test_un_lecteur_lit_l_entree_mais_ne_l_ecrit_pas(self):
+        role = Role.objects.create(company=self.company, nom='Lecteur lot 69', permissions=[CAL_VOIR])
+        api = self._client(get_user_model().objects.create_user(
+            username='lot69_lecteur', password='x', company=self.company, role=role))
+        self.assertEqual(api.get(url_entree(self.calepinage.pk)).status_code, 200)
+        reponse = api.post(url_entree(self.calepinage.pk), {'dc_m': 33}, format='json')
+        self.assertEqual(reponse.status_code, 403, reponse.data)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.resultat[CLE_ENTREE], self.entree_initiale)

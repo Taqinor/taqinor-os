@@ -1350,10 +1350,16 @@ describe('ACAL891 — Remplir et la limite de modules', () => {
   };
   it('limite 2 < 3 modules visés ⇒ message et zéro pose', () => {
     const r = remplir(2);
-    expect(r.note).toBe('Au-delà de 2 modules, l’atelier n’est plus fluide : réduisez le toit ou posez par parties.');
+    expect(r.note).toBe('« Remplir automatiquement » est limité à 2 panneaux par zone et ce toit en recevrait 3 : réduisez le contour, ou tracez le toit en plusieurs zones.');
     expect(r.posés).toBe(1);
     expect(r.horsVolet).toBe(true); // visible volet replié, près du bouton
     expect(r.annonce).toBe('status'); // annoncé aux lecteurs d’écran
+  });
+  it('la limite du produit est le plafond dur de la maison (2 000), pas la taille du garde de performance', async () => {
+    const reel = await vi.importActual<typeof import('./limiteModules')>('./limiteModules');
+    expect(reel.limiteModules()).toBe(2000);
+    expect(reel.refusLimiteModules(2000, reel.limiteModules())).toBeNull();
+    expect(reel.refusLimiteModules(2001, reel.limiteModules())).not.toBeNull();
   });
   it('sous la limite, ou limite absente ⇒ inchangé (rempli)', () => {
     expect(remplir(5).posés).toBe(3);
@@ -1754,5 +1760,53 @@ describe('P102-01 — la pose à la main laisse vide la partie commune à deux p
     dossier([0, 2], [{ cx: -30, cy: 0 }]);
     expect(document.getElementById('rp9-superposition')).not.toBeNull();
     expect(document.getElementById('rp9-doublons')).toBeNull();
+  });
+});
+
+// P100-02 — après un retrait, le panneau latéral (compte, kWc, plan) et la barre de sélection suivent le dessin.
+describe('P100-02 — « Retirer la sélection » met à jour les comptes affichés', () => {
+  function monter(mode: 'lattice' | 'free') {
+    document.body.innerHTML = '';
+    const { map } = makeMap();
+    const six = [0, -3, -6, -9, -12, -15].map((cx) => ({ cx, cy: 0 }));
+    const plan = makePlan(40);
+    (plan.grid as unknown as { panels: unknown[] }).panels = six.map((p) => ({ ...p }));
+    const ctx = makeFreeCtx(plan, []);
+    Object.assign(ctx, { freeMode: false, freeState: null, layoutOptimalCount: 6 });
+    let barre: { rafraichir: () => void } | undefined;
+    const editor = createLayoutEditor(ctx, { ...makeDeps(map), onSelectionChange: () => barre?.rafraichir() });
+    const hote = document.createElement('div');
+    document.body.appendChild(hote);
+    barre = creerBarreSelection({ hote: () => hote, editeur: editor, setStatus: () => {}, photographier: () => ctx.pushWorkshopHistory?.() });
+    expect(editor.hydrateLayout(six, [-7.6, 33.5], mode)).toBe(true);
+    const lu = (id: string) => document.getElementById(`rp9-layout-${id}`)?.textContent ?? '';
+    const barreVisible = () => (hote.querySelector('#rp9-barre-selection') as HTMLElement).style.display;
+    const clic = (txt: string) => [...hote.querySelectorAll('button')].find((b) => b.textContent === txt)!.click();
+    return { editor, lu, barreVisible, clic };
+  }
+
+  it.each(['lattice', 'free'] as const)('%s : bouton de la barre, puis Annuler et Rétablir', (mode) => {
+    const { editor, lu, barreVisible, clic } = monter(mode);
+    const kwcDeSix = lu('kwc');
+    expect(lu('count')).toBe('6');
+    editor.setSelection([4, 5]);
+    clic('Retirer la sélection');
+    expect(lu('count')).toBe('4');
+    expect(lu('kwc')).not.toBe(kwcDeSix);
+    expect(editor.selection()).toEqual([]);
+    expect(barreVisible()).toBe('none');
+    expect(editor.undo()).toBe(true);
+    expect(lu('count')).toBe('6');
+    expect(lu('kwc')).toBe(kwcDeSix);
+    expect(editor.redo()).toBe(true);
+    expect(lu('count')).toBe('4');
+  });
+
+  it('retrait direct (proposition d’ombrage, un seul panneau) : le compte et le plan suivent', () => {
+    const { editor, lu } = monter('lattice');
+    const libres = Number(lu('free'));
+    expect(editor.removeCells([0])).toBe(1);
+    expect(lu('count')).toBe('5');
+    expect(Number(lu('free'))).toBe(libres + 1);
   });
 });

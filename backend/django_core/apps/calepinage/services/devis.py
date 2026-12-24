@@ -353,27 +353,24 @@ def _onduleur_designe(calepinage):
     (``electrique.entree_stockee``), ``None`` sans désignation. Lu par la génération ET l'aperçu :
     ``ventes`` décide seul s'il est chiffré (catalogue, prix, forme du devis)."""
     from .electrique import entree_stockee
+    from .onduleurs_minimum import nombre_saisi, onduleur_calcule_au_nombre_saisi
     from .variantes import onduleur_designe_a_la_main
 
     entree = entree_stockee(calepinage)
-    if entree.get('onduleur_produit') in (None, ''):
-        return None
+    if entree.get('onduleur_produit') in (None, ''):  # lot 74 : un nombre saisi seul va au devis
+        return onduleur_calcule_au_nombre_saisi(calepinage, entree)
     # D-ACAL-205 (fondateur, 05/12/2026, « Celui de la copie s'il convient ») — un onduleur « repris de
     # l'original » (copie, ACAL1253) est proposé COMME une désignation quand il convient à la pose de la
     # copie ; sinon la composition choisit le sien (l'aperçu dit pourquoi : ``devis_apercu._ecarts_repris``).
     repris = not onduleur_designe_a_la_main(calepinage)
     if repris and raison_onduleur_repris_inadapte(calepinage) is not None:
-        return None
+        return None  # le nombre venait avec l'onduleur écarté
     # Critique lot 21-e (C3) — ``repris`` : les phrases de ``ventes`` le disent « repris de l'original ».
     marque = {'repris': True} if repris else {}
-    brut = entree.get('nombre_onduleurs')
-    if brut in (None, ''):  # aucun nombre accepté : celui que le SCHÉMA dessine
-        return {'produit_id': entree['onduleur_produit'], 'nombre': _nombre_du_schema(calepinage),
-                'nombre_illisible': False, **marque}
-    entier = (int(brut) if isinstance(brut, (int, float)) and not isinstance(brut, bool)
-              and float(brut).is_integer() and brut >= 1 else None)
-    return {'produit_id': entree['onduleur_produit'], 'nombre': entier, 'nombre_illisible': entier is None,
-            **marque}
+    entier, illisible = nombre_saisi(entree)
+    if entier is None and not illisible:  # aucun nombre accepté : celui que le SCHÉMA dessine
+        entier = _nombre_du_schema(calepinage)
+    return {'produit_id': entree['onduleur_produit'], 'nombre': entier, 'nombre_illisible': illisible, **marque}
 
 
 #: D-ACAL-205 — les raisons pour lesquelles l'onduleur repris de l'original ne convient pas à la pose de
@@ -1395,7 +1392,7 @@ def _couple_incompatible(calepinage):
     from .pose_pour_moteur import cablage_de_la_pose, refus_du_couple_sur_la_pose
 
     designe = _onduleur_designe(calepinage)
-    if not designe:
+    if not designe or designe.get('calcule'):  # lot 74 : proposé par le calcul, jamais refusé comme un choix
         return None
     company = calepinage.company
     try:

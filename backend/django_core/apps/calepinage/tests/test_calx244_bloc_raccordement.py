@@ -35,6 +35,7 @@ from django.urls import reverse
 from apps.calepinage.services.raccordement import (
     CHAMPS_SAISIE, RaccordementInvalide, _nom, _reglage_nom, bloc_raccordement,
 )
+from apps.calepinage.services.resultat import empreinte_entree
 
 ECHANTILLONS = (pathlib.Path(__file__).resolve().parents[1]
                 / 'contract_samples')
@@ -198,8 +199,9 @@ class EtatVideTest(SimpleTestCase):
         return bloc_raccordement(None, {}, [], {})
 
     def test_le_document_vide_est_celui_du_contrat(self):
+        # Lot 69 — la vue ajoute au bloc le jeton de la saisie stockée (ici aucune).
         self.assertEqual(
-            self._vide(), RACCORDEMENT['exemple_vide'],
+            dict(self._vide(), empreinte=empreinte_entree(None)), RACCORDEMENT['exemple_vide'],
             "L'état vide servi diverge de l'échantillon committé : c'est "
             "exactement ce que le contrat CALX205 existe pour empêcher.")
 

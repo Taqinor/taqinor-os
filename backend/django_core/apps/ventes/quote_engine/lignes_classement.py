@@ -15,6 +15,7 @@ leurs imports LOCAUX.
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from decimal import Decimal
 
 # QJR78 — LA table de classification produit du backend (une seule).
@@ -290,6 +291,148 @@ def garantie_concordante(texte, garantie_mois, garantie_production_mois) -> str:
     return aligne(garantie_production_mois, _GARANTIE_PERFORMANCE_RE, texte)
 
 
+#: D-ACAL-356 — un nombre suivi d'une grandeur qui n'est pas une durée (« 6 000
+#: cycles », « 87,4 % », « 25 °C ») ne contredit pas la garantie.
+_MESURE_RE = re.compile(
+    r"(?<![\d.,])\d{1,3}(?:[\s.,]?\d{3})*(?:[.,]\d+)?\s*"
+    r"(?:cycles\b|%(?:\s*(?:/|par)\s*an\b)?|°?\s*C\b|[km]?W[hc]?\b|Ah\b|V\b)", re.IGNORECASE)
+#: Ce qui peut dire une AUTRE durée que le champ : un nombre, un mot de temps, un
+#: texte en arabe. Lu pour ÉCARTER le texte, jamais pour en tirer une durée.
+_AUTRE_DUREE_RE = re.compile(
+    r"\d|\b(?:ans?|ann[ée]es?|mois|jours?|years?|yrs?|months?|days?|d[ée]cennale?|trentenaire|lifetime)\b"
+    r"|\bà\s+vie\b|[\u0600-\u08FF]", re.IGNORECASE)
+_PERFORMANCE_DITE_RE = re.compile(r"\b(?:perform\w*|production|rendement|lin[ée]aire|linear)\b", re.IGNORECASE)
+#: Les cycles garantis d'une batterie, avec leur réserve (« jusqu'à », « ≥ »), leur
+#: fourchette et leurs conditions d'essai : pas une durée, recopiés tels quels.
+_CYCLES_RE = re.compile(
+    r"(?:(?:jusqu['’]à|environ|[≥>≤<~≈])\s*)?(?<![\d.,])(?:\d[\d\s.,]*(?:-|–|à)\s*)?"
+    r"\d{1,3}(?:[\s.,]?\d{3})*\s*cycles\b(?:\s*\((?![^)]*\b(?:ans?|ann[ée]es?|mois|years?)\b)[^)]*\))?",
+    re.IGNORECASE)
+_PRODUIT_DIT_RE = re.compile(r"\b(?:produit|product|mat[ée]riel)\b", re.IGNORECASE)
+
+
+def _duree_garantie(mois) -> str:
+    """« 25 ans », « 1 an », ou « 18 mois » quand l'année n'est pas pleine."""
+    mois = int(mois)
+    if mois % 12:
+        return f"{mois} mois"
+    return f"{mois // 12} an" + ("s" if mois > 12 else "")
+
+
+def _duree_citee_re(mois):
+    """Le motif de la durée d'un champ dans un texte : « 10 ans » ou « 120 mois »."""
+    annees = "" if int(mois) % 12 else rf"(?<![\d.,]){int(mois) // 12}\s*(?:ans?|ann[ée]es?)\b|"
+    return re.compile(annees + rf"(?<![\d.,]){int(mois)}\s*mois\b", re.IGNORECASE)
+
+
+def _avec_cycles(garantie, texte) -> str:
+    """``garantie`` réécrite depuis les champs, suivie des cycles que disait ``texte``."""
+    cycles = _CYCLES_RE.search(texte)
+    return f"{garantie} · {cycles.group(0)}" if cycles else garantie
+
+
+#: Ce qui sépare deux garanties dans un texte de fiche, hors parenthèses et hors
+#: décimale (« 87,4 % ») ni taux annuel (« %/an »).
+_SEPARATEUR_GARANTIES_RE = re.compile(
+    r"([·;\n]|,(?!\d)|(?<!\d),|\.(?=\s)|/(?!\s*an\b)|\s(?:et|and|[-–—+|])(?=\s))(?![^()]*\))", re.IGNORECASE)
+_DUREE_DITE = r"\d+\s*(?:ans?|ann[ée]es?|mois|years?|yrs?|months?)\b"
+#: Une garantie dont l'objet n'est pas nommé (« Garantie constructeur 15 ans ») : à
+#: côté d'une garantie de performance, c'est celle du produit.
+_GARANTIE_NUE_RE = re.compile(
+    rf"(?:{_DUREE_DITE}|garantie|warranty|constructeur|fabricant|manufacturer|d[eu]\b|[\s:])+", re.IGNORECASE)
+
+
+def _morceaux_garantie(texte) -> list:
+    """Le texte découpé en ``[séparateur, morceau]``. Un morceau qui parle du produit
+    ET de la performance (« 15 ans produit 30 ans performance ») est coupé là où
+    commence la seconde garantie."""
+    brut = ["", *_SEPARATEUR_GARANTIES_RE.split(texte)]
+    morceaux = []
+    for separateur, morceau in zip(brut[::2], brut[1::2]):
+        coupe = None
+        if _PRODUIT_DIT_RE.search(morceau) and _PERFORMANCE_DITE_RE.search(morceau):
+            reperes = sorted(
+                (m.start(), nature) for nature, motif in (
+                    ("duree", re.compile(_DUREE_DITE, re.IGNORECASE)), ("produit", _PRODUIT_DIT_RE),
+                    ("performance", _PERFORMANCE_DITE_RE))
+                for m in motif.finditer(morceau))
+            suite = [r for i, r in enumerate(reperes) if not i or r[1] != reperes[i - 1][1]]
+            if len(suite) == 4 and (suite[0][1] == "duree") == (suite[2][1] == "duree"):
+                coupe = suite[2][0]
+        morceaux += [[separateur, morceau]] if coupe is None else [
+            [separateur, morceau[:coupe]], ["", morceau[coupe:]]]
+    return morceaux
+
+
+def _garantie_a_champ_vide(texte, garantie_mois, garantie_production_mois) -> str:
+    """D-ACAL-356 — fiche dont un champ attendu est vide : règle d'avant
+    (:func:`garantie_concordante`), sauf si le texte parle de la garantie du
+    champ REMPLI sans en dire la durée. Le champ remplace alors le morceau du
+    texte qui parle de lui ; ce que le texte dit de l'autre garantie reste. Sans
+    autre garantie dite, le champ s'imprime seul."""
+    texte = garantie_concordante(texte, garantie_mois, garantie_production_mois)
+    mois = garantie_mois or garantie_production_mois
+    if not texte or not mois:
+        return texte
+    citee = _duree_citee_re(mois)
+    champ = f"{_duree_garantie(mois)} {'produit' if garantie_mois else 'performance'}"
+    morceaux = _morceaux_garantie(texte)
+
+    def parle_de(morceau):
+        if _PRODUIT_DIT_RE.search(morceau):
+            return "produit"
+        return "performance" if "%" in morceau or _PERFORMANCE_DITE_RE.search(morceau) else None
+    natures = [parle_de(morceau) for _, morceau in morceaux]
+    du_champ = [i for i, nature in enumerate(natures) if nature == champ.rsplit(" ", 1)[1]]
+    # Champ de performance : une durée sans objet, à côté d'une performance datée,
+    # est l'autre garantie (« Garantie constructeur 15 ans, performance 30 ans »).
+    datees = {nature for nature, (_, m) in zip(natures, morceaux) if re.search(_DUREE_DITE, m, re.IGNORECASE)}
+    if {"produit", "performance"} <= set(natures) or (garantie_mois and "performance" in natures) or (
+            {None, "performance"} <= datees and not citee.search(texte)):
+        if not du_champ:
+            du_champ = [i for i, (_, morceau) in enumerate(morceaux) if _GARANTIE_NUE_RE.fullmatch(morceau)][:1]
+        if not du_champ or any(citee.search(morceaux[i][1]) for i in du_champ):
+            return texte
+        premier = morceaux[du_champ[0]][1]
+        blancs = premier[:len(premier) - len(premier.lstrip())], premier[len(premier.rstrip()):]
+        morceaux[du_champ[0]][1] = _avec_cycles(champ, premier).join(blancs)
+        return "".join(s + m for i, (s, m) in enumerate(morceaux) if i not in du_champ[1:])
+    if citee.search(texte) or not (garantie_mois or natures.count("performance")):
+        return texte
+    return _avec_cycles(champ, texte)
+
+
+def garantie_imprimee(texte, produit_nom, garantie_mois, garantie_production_mois) -> str:
+    """R104-8, D-ACAL-356 — la garantie imprimée d'une ligne : ses durées sont
+    celles des champs STRUCTURÉS de la fiche (les mêmes que les badges), jamais
+    une durée tirée du texte libre. Le texte reste, avec ce qu'il dit d'autre
+    (taux, cycles), seulement s'il dit exactement les durées des champs et aucune
+    autre ; sinon les champs s'impriment : « 12 ans produit · 25 ans performance »,
+    suivis des cycles que disait le texte.
+
+    Texte vide : il le reste (le gabarit lit déjà le champ). Champ attendu vide
+    (la performance n'est attendue que d'un panneau) :
+    :func:`_garantie_a_champ_vide`."""
+    texte = texte or ""
+    if not garantie_mois or (not garantie_production_mois and _is_panel(produit_nom)):
+        return _garantie_a_champ_vide(texte, garantie_mois, garantie_production_mois)
+    if not texte.strip():
+        return texte
+    produit = _duree_garantie(garantie_mois)
+    if not garantie_production_mois:
+        reste, citations = _duree_citee_re(garantie_mois).subn(" ", texte)
+        d_accord = citations == 1 and not _AUTRE_DUREE_RE.search(_MESURE_RE.sub(" ", reste))
+        return texte if d_accord else _avec_cycles(produit, texte)
+    # Deux durées : laquelle est laquelle ne se devine pas, le texte doit être
+    # la phrase attendue (« linéaire » et le taux entre parenthèses admis).
+    performance = _duree_garantie(garantie_production_mois)
+    attendue = (rf"{produit}\s+produit\s*[·,;/+-]\s*{performance}\s+(performance|production)"
+                r"(\s+linéaire)?(\s*\(\s*\d+([.,]\d+)?\s*%\s*\))?")
+    if re.fullmatch(attendue, _CYCLES_RE.sub("", texte, count=1).strip(" ·"), re.IGNORECASE):
+        return texte
+    return _avec_cycles(f"{produit} produit · {performance} performance", texte)
+
+
 #: ADVS7 — les champs de fiche produit figés à l'envoi (ADVS2).
 _CHAMPS_FICHE_FIGEE = ("marque", "description", "garantie", "garantie_mois",
                        "garantie_production_mois")
@@ -463,21 +606,47 @@ def _line_to_item(ligne, taux_tva: Decimal, fiches=None, *,
     return item
 
 
+def _garde_sa_garantie(devis) -> bool:
+    """D-ACAL-356 — le texte de garantie de ce devis reste-t-il celui de son
+    rendu ? Oui s'il a été ACCEPTÉ ou SIGNÉ avant la mise en service de la règle
+    (D-ACAL-194, ``selectors_deploiement.instant_garantie_imprimee``), et pour un
+    devis AGRICOLE sorti du brouillon. Tout autre devis prend la règle
+    d'aujourd'hui (D-ACAL-181) et la garde une fois signé : le client reçoit le
+    texte qu'il a lu.
+
+    Un devis accepté sans signature (un jour, sans heure) le jour MÊME de la mise
+    en service compte comme « avant », comme pour ``schema_textes_entiers_ouvert``."""
+    if getattr(devis, "statut", "brouillon") == "brouillon":
+        return False
+    if getattr(devis, "mode_installation", None) == "agricole":
+        return True
+    from apps.ventes.domain.regles_calcul import FUSEAU_SIGNATURE, accepte_ou_signe_avant_retrait
+    from apps.ventes.selectors_deploiement import instant_garantie_imprimee
+    if accepte_ou_signe_avant_retrait(devis, instant_garantie_imprimee):
+        return True
+    if devis.statut != "accepte" or getattr(devis, "signature", None) is not None:
+        return False
+    # Ni date ni instant absents ici : la fonction partagée les compte comme « avant ».
+    accepte_le = devis.date_acceptation
+    if isinstance(accepte_le, datetime):
+        accepte_le = accepte_le.date()
+    return accepte_le <= instant_garantie_imprimee().astimezone(FUSEAU_SIGNATURE).date()
+
+
 def _item_du_devis(ligne, taux_tva: Decimal, devis) -> dict:
     """L'item de rendu d'une ligne de ``devis`` : fiches figées de l'envoi
     (ADVS7) et, pour les nouveaux rendus, description prouvée par la fiche
     (T4-V2-010, ``regles_calcul.protection_fiche_ouverte``).
 
-    P94-03 — sur un BROUILLON, le texte de garantie suit les durées
-    structurées de la fiche (:func:`garantie_concordante`) ; un devis sorti du
-    brouillon garde le texte que son client a reçu (l'envoi fige désormais le
-    texte concordant, ``envoi.figer_reglages_rendu``)."""
+    P94-03, R104-8, D-ACAL-356 — la garantie imprimée porte les durées
+    structurées de la fiche (:func:`garantie_imprimee`), celles figées à l'envoi
+    pour un devis envoyé, sauf si :func:`_garde_sa_garantie`."""
     from apps.ventes.domain.regles_calcul import protection_fiche_ouverte
     item = _line_to_item(ligne, taux_tva, fiches_figees(devis),
                          protection_fiche=protection_fiche_ouverte(devis))
-    if getattr(devis, "statut", "brouillon") == "brouillon":
-        item["garantie"] = garantie_concordante(
-            item["garantie"], item["garantie_mois"],
+    if not _garde_sa_garantie(devis):
+        item["garantie"] = garantie_imprimee(
+            item["garantie"], item["_produit_nom"], item["garantie_mois"],
             item["garantie_production_mois"])
     return item
 
