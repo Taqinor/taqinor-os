@@ -131,6 +131,9 @@ export default function ContratsChantier({
       return true
     } catch (err) {
       noterErreur(acte.id, await detailErreur(err))
+      // ACTR73 — un refus d'ÉTAT (409 : acte rouvert ou émis ailleurs) : les
+      // gestes affichés sont périmés. Le dossier est relu, le refus reste.
+      if (err?.response?.status === 409) recharger()
       return false
     } finally {
       setOccupe(null)
