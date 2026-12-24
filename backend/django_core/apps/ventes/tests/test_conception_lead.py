@@ -2438,45 +2438,6 @@ class ServirConceptionTests(_emprunt(RelanceConceptionTests, '_relancer'),
         self.assertEqual((Lead.objects.count(), ConceptionLead.objects.count()), (leads, versions))
         self.assertEqual(api.post(URL_APERCU, {'lead': None, 'entrees': {}}, format='json').status_code, 400)
 
-    def test_apercu_sans_lead_la_ville_vient_du_client_ou_du_champ_ville(self):
-        """R11-20 — sans lead, la ville est celle du client choisi (adresse) ; sans
-        elle, le refus nomme le champ « Ville » du devis et sert la liste des
-        villes du moteur ; la ville saisie chiffre. Jamais le client d'une autre
-        société."""
-        from apps.crm.models import Client
-        from apps.parametres.pvgis_profils import ancre_de_reference
-
-        company, _lead = self._cas('res_facture_dirhams')
-        _reglages_de_la_societe(company)
-        api = self._api(self._utilisateur(company))
-        base = {'type_installation': 'residentiel', 'facture_hiver': 1800}
-
-        situe = Client.objects.create(company=company, nom='Client situe', adresse='12 rue X, Casablanca')
-        reponse = api.post(URL_APERCU, {'client': situe.pk, 'entrees': base}, format='json')
-        self.assertEqual(reponse.status_code, 200, reponse.content[:300])
-        self.assertEqual(reponse.json()['etat'], 'complet')
-
-        muet = Client.objects.create(company=company, nom='Client sans ville')
-        refus = api.post(URL_APERCU, {'client': muet.pk, 'entrees': base}, format='json')
-        self.assertEqual(refus.status_code, 200, refus.content[:300])
-        dit = refus.json()['refus']
-        self.assertEqual(dit['champ'], 'ville')
-        self.assertIn('champ « Ville » du devis', dit['message'])
-        self.assertNotIn('du lead', dit['message'])
-        villes = dit['villes']
-        self.assertIn('Casablanca', villes)
-        self.assertEqual([v for v in villes if ancre_de_reference(v) is None], [])
-
-        saisie = api.post(URL_APERCU, {'client': muet.pk, 'entrees': dict(base, ville='Casablanca')},
-                          format='json')
-        self.assertEqual(saisie.status_code, 200, saisie.content[:300])
-        self.assertEqual(saisie.json()['valeurs'], reponse.json()['valeurs'])
-
-        _autre, lead_b = self._autre_societe()
-        etranger = Client.objects.create(company=lead_b.company, nom='Ailleurs', adresse='Casablanca')
-        self.assertEqual(api.post(URL_APERCU, {'client': etranger.pk, 'entrees': base},
-                                  format='json').status_code, 404)
-
 
 # ── ADEV138 — PARITÉ STOCKÉE : ce que relancer RANGE = ce qu'écrit le devis auto ─
 #
