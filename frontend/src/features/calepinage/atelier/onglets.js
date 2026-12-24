@@ -54,8 +54,8 @@ export const ONGLETS = [
   { cle: 'affectation', libelle: 'Affectation des chaînes', groupe: 'Système', ordre: 80, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_AffectationChaines }))) }, // CALX1
   { cle: 'schema', libelle: 'Schéma unifilaire', groupe: 'Système', ordre: 90, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_SchemaUnifilairePanel }))) }, // CALX1
   { cle: 'pompage', libelle: 'Pompage', groupe: 'Système', ordre: 100, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PompagePanel }))) }, // CALX1
-  { cle: 'production', libelle: 'Production', groupe: 'Résultats', ordre: 110, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauProduction }))) }, // CALX1
-  { cle: 'pertes', libelle: 'Pertes', groupe: 'Résultats', ordre: 120, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_DiagrammePertes }))) }, // CALX1
+  { cle: 'production', libelle: 'Production', groupe: 'Résultats', ordre: 110, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauProduction }))), hauteurMin: '720px' }, // CALX1
+  { cle: 'pertes', libelle: 'Pertes', groupe: 'Résultats', ordre: 120, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_DiagrammePertes }))), hauteurMin: '720px' }, // CALX1
   { cle: 'dossiers', libelle: 'Dossiers réglementaires', groupe: 'Dossiers', ordre: 130, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_DossiersReglementaires }))) }, // CALX1
   { cle: 'documents', libelle: 'Documents', groupe: 'Dossiers', ordre: 140, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauDocuments }))) }, // CALX19
 

@@ -167,3 +167,49 @@ Aussi : `source: 'deja_sorti'` est lu (« déjà sorti du dépôt »).
 - **S4 (f4)** `chantiers[].note` nul pour Riad Fassi : lu sur `Livraison.note`, sans livraison annotée sur la pile.
 
 Preuves : `vitest run src/features/installations/ecrans` 143 passés ; `coque` + `ChantierApprovisionnement` 72 passés ; `node --test src/styles/chantiers/*.test.mjs` 12 passés ; eslint 0 ; `check_tests_source_regex.py`, `check_ownership.py`, `check_api_shapes.py` OK. 12 tests rouges sur l'écran jugé. Mesures sur un rendu statique avec la vraie feuille compilée (Chromium), pas sur la pile : le papier et la recherche sur les vraies désignations restent à rejouer.
+
+## Critique du tour 5 : l'écran lit l'état servi — 24/12/2026
+
+Constat exact : l'écran recalculait. `separer` et la déduction par `manque` / `a_commander` / `stock_total` sont supprimés ; le contrat dit `a_charger.equipes[].lignes[].etat`, l'écran le lit et rien d'autre. Une seule lecture tient la carte, la feuille imprimée et la vue réduite (Technicien, Commercial). Les compteurs de l'en-tête étaient déjà ceux du serveur ; un test le tient.
+
+Même famille, corrigée au passage :
+- le dialogue recalculait aussi « manquant » et « tout est déjà sorti ». « Tout est sorti » vient de `source: 'deja_sorti'` ; par ligne, il dit seulement ce qui est servi (« déjà sorti », « manque », « commandé »). « Liste de chargement » ne s'ouvre que sur un chantier que le serveur dit complet ; sinon le dialogue s'appelle « Matériel du chantier » ;
+- « déjà sorti du dépôt » devient « déjà sorti du stock », les mots de `ligne_etat`.
+
+### Points du tour 4, relus après fusion
+
+| Point | État |
+|---|---|
+| M1 | fermé par `transverse` (`LECTURE_MATERIEL`, lignes 130 et 162) ; ses tests passent |
+| m1 | fermé, voir ci-dessus |
+| m2 | compteur et « à charger » fermés au serveur ; **reste** `GET chantiers/<id>/approvisionnement/` `lignes[]`, qui sert encore les prestations sans les distinguer : elles restent dans le dialogue et sur sa feuille |
+| m5 | fermé : `ligne_etat` = « Complet, déjà sorti du stock » |
+| m3, m4, m6, f1, f2, f3 | fermés au commit précédent, conservés |
+| f4 | **reste au serveur** : `chantiers[].note` ne lit que `Livraison.note` ; le relecteur attend le raccordement du 27, qui est au Planning |
+
+### À passer au serveur
+
+- `approvisionnement/` `lignes[]` : ajouter `etat` par ligne et retirer les prestations.
+- `a_charger…lignes[].etat` porte sur la ligne entière : 50 m de câble demandés et 30 en stock donnent « Manquant : 50 m ». Pour dire 30 à charger et 20 manquants, il faut une quantité `manquant` servie.
+- `ma-journee` : `demain.a_charger` (`journee_terrain.py`, lignes 288 et suivantes) ne sert ni `etat` ni unité.
+
+### `MaJourneePage.jsx` : la clé y est ignorée aussi (fichier non touché)
+
+`chargeDuMateriel` (vers la ligne 505) réunit toutes les `lignes` sans lire `etat`, puis `resumeCharge` les affiche sous « À charger demain matin » : un article `manquant` y est donc annoncé à charger. Avec une préparation, c'est `demain.a_charger` qui est lu, où l'état n'est même pas servi.
+
+Preuves : vitest `src/features/installations` + `ChantierApprovisionnement` 787 passés (45 fichiers) ; styles 12 passés ; eslint 0 ; `check_api_shapes.py`, `check_frontend_errors.py`, `check_liste_page1.py`, `check_tests_source_regex.py`, `check_ownership.py` OK. 7 tests rouges sur l'écran d'avant. Rien rejoué sur la pile.
+
+## Verdict 5 : PROCHE, plus aucun majeur — 24/12/2026
+
+`verdicts-5/Materiel.md` n'est sur aucune branche lue (intégration refusionnée deux fois) : travaillé d'après le message. **r1 à r6 ne sont traités que pour les deux points que le message nomme ; les autres restent inconnus d'ici.**
+
+| Constat | Sort |
+|---|---|
+| E2, m4 | fermé : ce qui dépasse est compté dans le titre du bloc (« 1 de plus », un clic y mène, puis « Revenir au début ») et le bord se fond. Même indice pour « À commander ». À 1366×768 avec deux chargements : deux articles entiers, un chargement entier, « 1 de plus » ; la page ne défile pas (768). À 1440×900 : deux chargements entiers, page à 900 |
+| E3 | fermé : au-delà de cinq jours, « Ven 18 » sur une ligne et pastille resserrée. Sept jours : 48 px de texte pour 53 utiles à 1440 et 1366 ; 43 pour 45 à 1024, 1200 et 1280, où le signe s'efface et le mot reste |
+| Commercial, « Aucune équipe ne sort demain » faux | fermé : le serveur borne la liste à ses chantiers et ne sert aucun indice sur les autres. Vide, l'écran dit « Rien à charger demain sur les chantiers ouverts à votre profil. Les sorties des autres équipes ne sont pas montrées ici. » Même phrase pour le Technicien |
+| Admin Ventes, 403 | fermé : son droit `stock_modifier` lui sert la vue entière, et l'écran lisait alors `demandes-achat/`, qui exige un code du module. Sans `installation_voir`, ni lecture ni lien vers cet écran ; l'article demandé reste affiché |
+| f4 | **au serveur** : `chantiers[].note` ne lit que `Livraison.note` et reste nul. Il faut y servir le raccordement prévu (« électricité dim. 27 ») ; l'écran affiche `note` dès qu'elle est servie |
+| E1 | rien filtré à l'écran. Clés lues telles quelles : `articles_ok`, `articles_total`, `a_charger.equipes[].lignes[]` et leur `etat` |
+
+Preuves : vitest `src/features/installations` + `ChantierApprovisionnement` 804 passés (45 fichiers) ; styles 14 passés ; eslint 0 ; `check_api_shapes.py`, `check_frontend_errors.py`, `check_liste_page1.py`, `check_tests_source_regex.py`, `check_ownership.py` OK. 6 tests rouges sur l'écran jugé. Mesures en Chromium sur un rendu statique avec la feuille compilée (l'indice y est posé à la main, son calcul est tenu par les tests) ; rien rejoué sur la pile.

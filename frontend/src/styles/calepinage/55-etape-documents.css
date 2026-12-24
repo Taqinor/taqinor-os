@@ -273,3 +273,7 @@
   background: var(--cal-surface); border-radius: var(--cal-rayon-piece); box-shadow: var(--cal-ombre-posee);
 }
 
+
+/* DOC-PUBLIC — à qui s'adresse la pièce, à côté de sa pastille (carte guidée). */
+.cdoc-carte-etat { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.cdoc-carte-public { font-size: 12px; line-height: 1.4; color: var(--cal-texte-3); }

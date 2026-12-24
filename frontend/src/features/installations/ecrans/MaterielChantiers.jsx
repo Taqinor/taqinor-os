@@ -1,7 +1,7 @@
 import { createElement, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { ArrowDown, Check, FileText, Package, Printer, Search, ShoppingCart, SolarPanel, Truck, Zap } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, FileText, Package, Printer, Search, ShoppingCart, SolarPanel, Truck, Zap } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import { useCadrePlein } from '../coque/contexteCoque'
@@ -55,17 +55,13 @@ const accord = (l) => {
   return nom.replace(ACCORD, (_, n, adj) => `${n}${/eau$/i.test(n) ? 'x' : 's'}${adj.replace(/(\S)(?= |$)/g, '$1s')}`)
 }
 const deLigne = (l) => `${l.quantite}${unite(l)} ${de(l)}${accord(l)}`
-/* Un article sans stock n'est pas « à charger », il est MANQUANT : `manqueDe` dit
-   combien il en manque ; le reste seul se charge. */
-function separer(lignes, manqueDe) {
-  const aCharger = []; const manquants = []
-  lignes.forEach((l) => {
-    const n = Math.min(Math.max(manqueDe(l) || 0, 0), l.quantite)
-    if (l.quantite > n) aCharger.push({ ...l, quantite: l.quantite - n })
-    if (n > 0) manquants.push({ ...l, quantite: n })
-  })
-  return { aCharger, manquants }
-}
+/* Un article sans stock n'est pas « à charger », il est MANQUANT, même commandé et
+   en route : l'état de chaque ligne est SERVI (`a_charger.equipes[].lignes[].etat`),
+   jamais recalculé ici ; la même lecture tient la carte, le papier et la vue réduite. */
+const separer = (lignes) => ({
+  aCharger: lignes.filter((l) => l.etat !== 'manquant'),
+  manquants: lignes.filter((l) => l.etat === 'manquant'),
+})
 const plur = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`
 const fiche = (id) => `/chantiers?id=${id}`
 // Recherche sans accent ni casse, dans les DEUX sens (« cablerie » trouve « Câblerie »).
@@ -269,6 +265,7 @@ function GesteChargement({ c, libelle }) {
     {ouvert && <DialogueChargement c={c} onFermer={() => setOuvert(false)} />}
   </>)
 }
+const precisions = (l) => [['déjà sorti', l.deja_sorti], ['manque', l.manque], ['commandé', l.en_commande_envoye]].filter(([, n]) => n > 0).map(([mot, n]) => `${mot} : ${n}`)
 /* La feuille de papier : seule imprimée quand elle est là (65-materiel.css,
    `@media print` masque tout le reste de la page), invisible à l'écran. Posée
    sur `body`, hors du dialogue et de son voile. Aucun prix. */
@@ -283,7 +280,7 @@ function Feuille({ titre = 'Liste de chargement', sousTitre, blocs }) {
           <p>{b.detail}</p>
           <table>
             <thead><tr><th>Article</th><th>Quantité</th></tr></thead>
-            <tbody>{b.lignes.map((l) => <tr key={l.cle}><td>{mesure(l).designation}{l.deja_sorti > 0 && ` (déjà sorti : ${l.deja_sorti})`}</td><td>{l.quantite}{unite(l)}</td></tr>)}</tbody>
+            {b.lignes.length > 0 && <tbody>{b.lignes.map((l) => <tr key={l.cle}><td>{mesure(l).designation}{precisions(l).map((t) => ` (${t})`)}</td><td>{l.quantite}{unite(l)}</td></tr>)}</tbody>}
             {b.manquants?.length > 0 && <tbody><tr><th colSpan={2} scope="rowgroup">Manquant, pas en stock</th></tr>{b.manquants.map((l) => <tr key={l.cle}><td>{mesure(l).designation}</td><td>{l.quantite}{unite(l)}</td></tr>)}</tbody>}
           </table>
         </section>
@@ -293,8 +290,10 @@ function Feuille({ titre = 'Liste de chargement', sousTitre, blocs }) {
 
 /* `chargement` (ISO) : ouvert depuis « À charger demain matin » pour une sortie
    sans article servi. C'est alors le matériel de TOUT le chantier, et le
-   dialogue le dit : jamais présenté comme le chargement de ce jour-là. */
-function DialogueChargement({ c, chargement, onFermer }) {
+   dialogue le dit : jamais présenté comme le chargement de ce jour-là. Sinon, ouvert
+   depuis un chantier que le serveur dit complet. Les lignes ne portent pas d'état :
+   ce qui y est servi (sorti, manque, commandé) est dit sur la ligne, rien n'en est déduit. */
+function DialogueChargement({ c, chargement, toutSorti, onFermer }) {
   const [lignes, setLignes] = useState(null)
   const [erreur, setErreur] = useState(null)
   useEffect(() => {
@@ -307,11 +306,7 @@ function DialogueChargement({ c, chargement, onFermer }) {
   const quand = c.date_pose ? `pose ${jour(c.date_pose, { weekday: 'long', day: 'numeric', month: 'long' })}` : 'date à fixer'
   const detail = [c.reference, !chargement && quand, c.equipe || 'équipe à choisir'].filter(Boolean).join(' · ')
   const titre = chargement ? 'Matériel du chantier' : 'Liste de chargement'
-  // Ni sorti ni disponible au dépôt pour ce chantier : manquant, même s'il est commandé.
-  const { aCharger, manquants } = separer((lignes ?? []).map((l) => ({ cle: l.produit_id ?? l.designation, designation: l.designation, quantite: l.requis, deja_sorti: l.deja_sorti, disponible: l.disponible })),
-    (l) => (l.disponible == null ? 0 : l.quantite - (l.deja_sorti ?? 0) - l.disponible))
-  const toutSorti = lignes?.length > 0 && lignes.every((l) => l.deja_sorti >= l.requis)
-  const portee = chargement ? `Tout le matériel du chantier, pas seulement le chargement du ${jour(chargement, { weekday: 'long', day: 'numeric', month: 'long' })}.${toutSorti ? ' Tout est déjà sorti du dépôt.' : ''}` : null
+  const portee = chargement ? `Tout le matériel du chantier, pas seulement le chargement du ${jour(chargement, { weekday: 'long', day: 'numeric', month: 'long' })}.${toutSorti ? ' Tout est déjà sorti du stock.' : ''}` : null
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onFermer() }}>
       <DialogContent className="chantiers-v2 mat-dialogue mat-dialogue--chargement">
@@ -323,18 +318,14 @@ function DialogueChargement({ c, chargement, onFermer }) {
         {!erreur && !lignes && <p role="status">Lecture de la liste…</p>}
         {portee && lignes?.length > 0 && <p role="note">{portee}</p>}
         {lignes?.length === 0 && <p>Nomenclature vide : à renseigner.</p>}
-        {aCharger.length > 0 && <ul className="mat-articles">{aCharger.map((l) => (
-          <li key={l.cle}><strong>{mesure(l).designation}{l.deja_sorti > 0 && <small> déjà sorti : {l.deja_sorti}</small>}</strong><span className="mat-fois">× {l.quantite}{unite(l)}</span></li>
+        {lignes?.length > 0 && <ul className="mat-articles">{lignes.map((l) => (
+          <li key={l.produit_id ?? l.designation}><strong>{mesure(l).designation}{precisions(l).map((t) => <small key={t}> {t}</small>)}</strong><span className="mat-fois">× {l.requis}{unite(l)}</span></li>
         ))}</ul>}
-        {manquants.length > 0 && <section aria-label="Manquant, pas en stock">
-          <h3 className="mat-manque">Manquant, pas en stock</h3>
-          <ul className="mat-articles">{manquants.map((l) => <li key={l.cle}><strong>{mesure(l).designation}</strong><span className="mat-fois">× {l.quantite}{unite(l)}</span></li>)}</ul>
-        </section>}
         <div className="mat-dialogue__pied">
           <button type="button" className="mat-dialogue__bouton mat-dialogue__bouton--doux" onClick={onFermer}>Fermer</button>
           {lignes?.length > 0 && <button type="button" className="mat-dialogue__bouton" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Imprimer</button>}
         </div>
-        {lignes?.length > 0 && <Feuille titre={titre} sousTitre={portee} blocs={[{ cle: c.installation_id, titre: c.client, detail, lignes: aCharger, manquants }]} />}
+        {lignes?.length > 0 && <Feuille titre={titre} sousTitre={portee} blocs={[{ cle: c.installation_id, titre: c.client, detail, lignes: lignes.map((l) => ({ ...l, cle: l.produit_id ?? l.designation, quantite: l.requis })) }]} />}
       </DialogContent>
     </Dialog>
   )
@@ -405,7 +396,7 @@ function texteDemande(demande, da, aujourdhui) {
   return `${articles}, demande ${/Ma journée/.test(da.note ?? '') ? 'de l’équipe' : 'du chantier'}${quandDemandee(da.date_creation, aujourdhui)}`
 }
 
-function LigneEnPose({ p, da, demandeId, aujourdhui }) {
+function LigneEnPose({ p, da, demandeId, litDemandes, aujourdhui }) {
   const s = p.series
   // La tuile dit le jour seul (56 px) ; la date entière est dans le détail.
   const pose = !Number.isInteger(p.jour) && p.date_pose ? `pose ${jour(p.date_pose, { weekday: 'short', day: 'numeric', month: 'short' })}` : null
@@ -420,7 +411,7 @@ function LigneEnPose({ p, da, demandeId, aujourdhui }) {
       </div>
       <Jauge fait={s?.releves} total={s?.attendues} etat="pose" suffixe={`posés${Number.isInteger(p.pourcentage) ? ` · ${p.pourcentage} %` : ''}`} libelle={`${s?.releves} panneaux posés sur ${s?.attendues}`} />
       {p.demande ? <Pastille etat="demande" libelle="Demande" /> : <span className="mat-pastille mat-pastille--vide" />}
-      {p.demande ? <Link className="mat-geste" to={`/chantiers/demandes-achat${demandeId ? `?da=${demandeId}` : ''}`}>Voir la demande</Link> : <span className="mat-geste mat-geste--vide" />}
+      {p.demande && litDemandes ? <Link className="mat-geste" to={`/chantiers/demandes-achat${demandeId ? `?da=${demandeId}` : ''}`}>Voir la demande</Link> : <span className="mat-geste mat-geste--vide" />}
     </li>
   )
 }
@@ -550,10 +541,52 @@ function EnteteMateriel({ date, q, setQ, a, sansRecherche = false }) {
    Pose datée sans équipe (`equipe` nul) : « équipe à choisir », comme dans la
    liste. `equipes` vide = personne ne sort demain. */
 const sortie = (e) => [e.type_libelle, Number.isInteger(e.jour_rang) && Number.isInteger(e.jour_total) ? `jour ${e.jour_rang} sur ${e.jour_total}` : null].filter(Boolean).join(', ')
-function SectionCharger({ a_charger, clients, a_commander = [] }) {
+/* Colonne de droite : ce qui dépasse de la zone est COMPTÉ dans le titre (« 1 de plus »)
+   et le bord se fond ; jamais une coupe muette, et aucune hauteur prise à la liste. */
+function useReste() {
+  const zone = useRef(null)
+  const [reste, setReste] = useState({ dessous: 0, haut: false })
+  const mesurer = useCallback(() => {
+    const el = zone.current
+    if (!el) return
+    const bas = el.getBoundingClientRect().bottom
+    const deborde = el.scrollHeight - el.clientHeight - el.scrollTop > 4
+    const dessous = deborde ? Math.max([...el.children].filter((x) => x.getBoundingClientRect().bottom > bas + 4).length, 1) : 0
+    const haut = el.scrollTop > 4
+    setReste((v) => (v.dessous === dessous && v.haut === haut ? v : { dessous, haut }))
+  }, [])
+  useEffect(() => { mesurer() })
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined' || !zone.current) return undefined
+    const vue = new ResizeObserver(mesurer)
+    vue.observe(zone.current)
+    return () => vue.disconnect()
+  }, [mesurer])
+  const aller = () => {
+    const el = zone.current
+    if (reste.dessous === 0) el.scrollTop = 0
+    else {
+      const { top, bottom } = el.getBoundingClientRect()
+      const suivant = [...el.children].find((x) => x.getBoundingClientRect().bottom > bottom + 4)
+      // L'élément suivant vient en tête ; plus haut que la zone, on avance d'une hauteur.
+      el.scrollTop += Math.max((suivant?.getBoundingClientRect().top ?? top) - top, 0) || el.clientHeight
+    }
+    mesurer()
+  }
+  return { zone: { ref: zone, onScroll: mesurer, 'data-dessous': reste.dessous > 0 || undefined, 'data-dessus': reste.haut || undefined }, ...reste, aller }
+}
+function Reste({ dessous, haut, aller }) {
+  if (dessous === 0 && !haut) return null
+  return <button type="button" className="mat-reste" onClick={aller}>{dessous > 0 ? <>{dessous} de plus<ArrowDown size={14} aria-hidden="true" /></> : <>Revenir au début<ArrowUp size={14} aria-hidden="true" /></>}</button>
+}
+
+/* `reduite` (Technicien, Commercial) : le serveur borne la liste aux chantiers de la
+   personne ; vide, elle ne dit rien des autres équipes, et l'écran le dit. */
+function SectionCharger({ a_charger, clients, reduite }) {
   const [impression, setImpression] = useState(false)
   const [liste, setListe] = useState(null)
   const litChantiers = useLitChantiers()
+  const { zone, ...reste } = useReste()
   // La feuille existe le temps de l'impression seulement : Ctrl+P sur l'écran reste l'écran.
   const imprimer = () => {
     flushSync(() => setImpression(true))
@@ -562,22 +595,12 @@ function SectionCharger({ a_charger, clients, a_commander = [] }) {
   }
   if (!a_charger) return null
   const equipes = a_charger.equipes ?? []
-  /* Ce que le même écran dit manquant pour CE chantier (« Manque : … », « en stock : 0 »).
-     Un manque réuni sur plusieurs chantiers est jugé sur le stock du dépôt. En lecture
-     réduite rien de cela n'est servi : la liste est dite telle quelle. */
-  const manqueDe = (e) => (l) => {
-    const nomme = clients?.get(e.installation_id)?.manque?.find((m) => m.designation === l.designation)
-    if (nomme) return nomme.quantite
-    const a = a_commander.find((x) => x.designation === l.designation && x.chantiers?.some((c) => c.installation_id === e.installation_id))
-    if (!a) return 0
-    return a.chantiers.length === 1 ? a.quantite : l.quantite - (a.stock_total ?? l.quantite)
-  }
-  const listes = new Map(equipes.map((e) => [e, separer(e.lignes ?? [], manqueDe(e))]))
+  const listes = new Map(equipes.map((e) => [e, separer(e.lignes ?? [])]))
   const aImprimer = equipes.some((e) => e.lignes?.length > 0)
   return (
     <section className="mat-carte mat-charger" aria-label="À charger demain matin">
-      <div className="mat-titre"><h2>À charger demain matin</h2><span>{jour(a_charger.jour, { weekday: 'short', day: 'numeric' })}</span></div>
-      <div className="mat-charger__equipes">{equipes.length === 0 ? <p className="mat-vide">Aucune équipe ne sort demain.</p> : equipes.map((e) => (
+      <div className="mat-titre"><h2>À charger demain matin</h2><span>{jour(a_charger.jour, { weekday: 'short', day: 'numeric' })}</span><Reste {...reste} /></div>
+      <div className="mat-charger__equipes" {...zone}>{equipes.length === 0 ? <p className="mat-vide">{reduite ? 'Rien à charger demain sur les chantiers ouverts à votre profil. Les sorties des autres équipes ne sont pas montrées ici.' : 'Aucune équipe ne sort demain.'}</p> : equipes.map((e) => (
         <div key={`${e.equipe_id}-${e.installation_id ?? e.chantier}-${e.intervention_id}`} className="mat-equipe"><span className="mat-initiale" aria-hidden="true">{e.initiale || '?'}</span>
           <div><strong title={`${e.equipe || 'équipe à choisir'} — ${e.chantier}`}>{e.equipe || 'équipe à choisir'} — {clients?.get(e.installation_id)?.client ?? e.chantier}</strong>
             {e.lignes?.length > 0
@@ -586,12 +609,12 @@ function SectionCharger({ a_charger, clients, a_commander = [] }) {
                 {listes.get(e).manquants.length > 0 && <span><span className="mat-manque">Manquant :</span> {listes.get(e).manquants.map(deLigne).join(', ')}</span>}
               </>
               : <>
-                <span>{[sortie(e), e.source === 'deja_sorti' ? 'déjà sorti du dépôt' : 'aucun article listé'].filter(Boolean).join(' · ')}</span>
-                {litChantiers && e.installation_id && <button type="button" className="mat-equipe__ouvrir" onClick={() => setListe({ ...clients?.get(e.installation_id), installation_id: e.installation_id, client: clients?.get(e.installation_id)?.client ?? e.chantier, equipe: e.equipe })}>Voir le matériel du chantier</button>}
+                <span>{[sortie(e), e.source === 'deja_sorti' ? 'déjà sorti du stock' : 'aucun article listé'].filter(Boolean).join(' · ')}</span>
+                {litChantiers && e.installation_id && <button type="button" className="mat-equipe__ouvrir" onClick={() => setListe({ ...clients?.get(e.installation_id), installation_id: e.installation_id, client: clients?.get(e.installation_id)?.client ?? e.chantier, equipe: e.equipe, toutSorti: e.source === 'deja_sorti' })}>Voir le matériel du chantier</button>}
               </>}</div></div>
       ))}</div>
       {aImprimer && <button type="button" className="mat-geste mat-geste--large" onClick={imprimer}><Printer size={17} aria-hidden="true" />Imprimer la liste de chargement</button>}
-      {liste && <DialogueChargement c={liste} chargement={a_charger.jour} onFermer={() => setListe(null)} />}
+      {liste && <DialogueChargement c={liste} chargement={a_charger.jour} toutSorti={liste.toutSorti} onFermer={() => setListe(null)} />}
       {impression && <Feuille sousTitre={`À charger pour le ${jour(a_charger.jour, { weekday: 'long', day: 'numeric', month: 'long' })}`}
         blocs={equipes.filter((e) => e.lignes?.length > 0).map((e, i) => ({ cle: i, titre: e.chantier, detail: [e.equipe || 'équipe à choisir', sortie(e)].filter(Boolean).join(' · '), lignes: listes.get(e).aCharger.map((l) => ({ ...l, cle: l.designation })), manquants: listes.get(e).manquants.map((l) => ({ ...l, cle: l.designation })) }))} />}
     </section>
@@ -652,6 +675,7 @@ export default function MaterielChantiers(props) {
   const Coque = props.Coque ?? Passe
   useDocumentTitle('Chantiers — Matériel')
   const peutAcheter = usePermissionAchats('achats_commander')
+  const { zone: zoneCommande, ...resteCommande } = useReste()
   const [etat, setEtat] = useState({ data: null, erreur: null, a: null })
   const [q, setQ] = useState('')
   const [commande, setCommande] = useState(null)
@@ -668,7 +692,9 @@ export default function MaterielChantiers(props) {
   // Les demandes d'achat à décider, lues seulement quand un chantier en porte une :
   // leurs articles et leur lien. Illisibles, la ligne garde son texte et mène à la liste.
   const [demandes, setDemandes] = useState([])
-  const avecDemande = Boolean(d?.deja_sur_chantier?.some((p) => p.demande))
+  // Leur route demande un code du module : l'Admin Ventes lit cet écran sans y avoir droit (403).
+  const litDemandes = useDroitMetier('installation_voir')
+  const avecDemande = litDemandes && Boolean(d?.deja_sur_chantier?.some((p) => p.demande))
   useEffect(() => {
     if (!avecDemande) return undefined
     let vivant = true
@@ -701,7 +727,7 @@ export default function MaterielChantiers(props) {
         {!d && !etat.erreur && <p role="status" className="mat-carte">Chargement du matériel des chantiers…</p>}
         {d && !d.poses_7_jours && (<>
           <p role="note" className="mat-note">Vous voyez le chargement du lendemain ; le reste du matériel est réservé aux personnes qui gèrent l’approvisionnement.</p>
-          <SectionCharger a_charger={d.a_charger} />
+          <SectionCharger a_charger={d.a_charger} reduite />
         </>)}
         {d && d.poses_7_jours && (<>
           <div className="mat-rangee">
@@ -713,8 +739,9 @@ export default function MaterielChantiers(props) {
               {p7.jours > 0 ? (
                 <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{p7.jours > 1 ? 'jours' : 'jour'} de pose, <b>{plur(p7.prets, 'prêt', 'prêts')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
               ) : <p className="mat-sept__total">Aucune pose prévue dans les 7 prochains jours.</p>}
-              <ul>{p7.par_jour.map((j) => (
-                <li key={j.date} className={`mat-sept__jour mat-sept__jour--${j.etat}`}><strong>{maj(jour(j.date, { weekday: 'short' }))} {jour(j.date, { day: 'numeric' })}</strong><span>{j.etat === 'pret' ? <Check size={12} aria-hidden="true" /> : <b aria-hidden="true">!</b>}{j.etat === 'pret' ? 'prêt' : 'manque'}</span></li>
+              {/* Au-delà de cinq jours, la date perd son point et la pastille se resserre : une ligne chacune. */}
+              <ul className={p7.par_jour.length > 5 ? 'mat-sept__serre' : undefined}>{p7.par_jour.map((j) => (
+                <li key={j.date} className={`mat-sept__jour mat-sept__jour--${j.etat}`}><strong>{maj(jour(j.date, { weekday: 'short' })).replace(p7.par_jour.length > 5 ? '.' : '', '')} {jour(j.date, { day: 'numeric' })}</strong><span>{j.etat === 'pret' ? <Check size={12} aria-hidden="true" /> : <b aria-hidden="true">!</b>}{j.etat === 'pret' ? 'prêt' : 'manque'}</span></li>
               ))}</ul>
             </section>
             <Compte titre="Complets" nombre={d.complets.nombre} un="chantier" plusieurs="chantiers" pied={d.complets.chantiers.length > 0 && <><Check size={14} aria-hidden="true" className="mat-ok" />{d.complets.chantiers.map((c) => c.client).join(', ')}</>} />
@@ -731,23 +758,23 @@ export default function MaterielChantiers(props) {
                 {chantiers.map((c) => <LigneChantier key={c.installation_id} c={c} onFait={charger} />)}
                 {chantiers.length === 0 && (!t || enPose.length === 0) && <li className="mat-vide">{t ? 'Aucun chantier ne correspond à la recherche.' : 'Aucune pose à venir.'}</li>}
                 {enPose.length > 0 && <li className="mat-intertitre">Déjà sur le chantier</li>}
-                {enPose.map((p) => <LigneEnPose key={p.installation_id} p={p} da={demandeDe(p)} demandeId={demandeDe(p)?.id ?? d.demandes_terrain?.find((a) => a.chantiers?.some((c) => c.installation_id === p.installation_id))?.demande_id} aujourdhui={d.date} />)}
+                {enPose.map((p) => <LigneEnPose key={p.installation_id} p={p} litDemandes={litDemandes} da={demandeDe(p)} demandeId={demandeDe(p)?.id ?? d.demandes_terrain?.find((a) => a.chantiers?.some((c) => c.installation_id === p.installation_id))?.demande_id} aujourdhui={d.date} />)}
               </Defile>
               <p className="mat-pied"><FileText size={16} aria-hidden="true" />La liste de chaque chantier vient du devis signé. Rien n&apos;est à ressaisir.</p>
             </section>
             <div className="mat-colonne">
               <section className="mat-carte mat-commande" aria-label="À commander maintenant">
-                <h2>À commander maintenant</h2>
+                <div className="mat-titre"><h2>À commander maintenant</h2><Reste {...resteCommande} /></div>
                 <span className="mat-sous">Tous les manques réunis, tous chantiers confondus</span>
-                <Defile>{aCommander.map((a) => (
+                <ul className="mat-commande__liste" {...zoneCommande}>{aCommander.map((a) => (
                   <li key={a.produit_id}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
                     <div><strong>{mesure(a).designation} <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner'].join(' · ')}</span></div>
                     <span className="mat-stock">en stock : {a.stock_total ?? 'à renseigner'}</span></li>
                 ))}{duTerrain.map((a, i) => (
                   <li key={`terrain-${a.demande_id}-${i}`}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
-                    <div><strong><Link to={`/chantiers/demandes-achat?da=${a.demande_id}`}>{mesure(a).designation}</Link> <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), 'demande à décider'].join(' · ')}</span></div>
+                    <div><strong>{litDemandes ? <Link to={`/chantiers/demandes-achat?da=${a.demande_id}`}>{mesure(a).designation}</Link> : mesure(a).designation} <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), 'demande à décider'].join(' · ')}</span></div>
                     {a.stock_total != null && <span className="mat-stock">en stock : {a.stock_total}</span>}</li>
-                ))}{aCommander.length + duTerrain.length === 0 && <li className="mat-vide">{t ? 'Aucun article ne correspond à la recherche.' : 'Aucun manque : rien à commander.'}</li>}</Defile>
+                ))}{aCommander.length + duTerrain.length === 0 && <li className="mat-vide">{t ? 'Aucun article ne correspond à la recherche.' : 'Aucun manque : rien à commander.'}</li>}</ul>
                 {nbArticles > 0 && (peutAcheter ? (<>
                   <button type="button" className="mat-bouton-or" onClick={ouvrir}><ShoppingCart size={18} aria-hidden="true" />Préparer la commande ({plur(nbArticles, 'article', 'articles')})</button>
                   <span className="mat-note">Vous relisez la commande avant tout envoi au fournisseur.</span>
@@ -755,7 +782,7 @@ export default function MaterielChantiers(props) {
               </section>
               {/* Une ligne (maquette « Équipe Hamza — Usine Atlas Plast ») : le client
                   seul, lu sur le même chantier ; sans correspondance, le texte servi. */}
-              <SectionCharger a_charger={d.a_charger} a_commander={d.a_commander} clients={new Map([...d.chantiers, ...d.deja_sur_chantier].filter((c) => c.client).map((c) => [c.installation_id, c]))} />
+              <SectionCharger a_charger={d.a_charger} clients={new Map([...d.chantiers, ...d.deja_sur_chantier].filter((c) => c.client).map((c) => [c.installation_id, c]))} />
             </div>
           </div>
         </>)}

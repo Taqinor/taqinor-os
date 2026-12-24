@@ -4,6 +4,7 @@ import { Card } from '../../../ui'
 import { refusServeur } from '../commun/refusServeur'
 import LectureSeuleSociete from '../commun/LectureSeuleSociete'
 import { usePeutReglerSociete } from '../commun/useReglagesSociete'
+import PiedReglage from './PiedReglage'
 
 /* ============================================================================
    ACAL130 — « SITE & IMAGERIE » : LES RÉGLAGES DU SITE, SAISISSABLES.
@@ -191,27 +192,11 @@ export default function ReglagesSite({ imagerie = null }) {
         ))}
       </div>
 
-      {peutGerer && (
-        <button
-          type="button"
-          disabled={enCours}
-          data-testid="acal130-enregistrer"
-          className="mt-4 text-sm font-semibold underline"
-          onClick={enregistrer}
-        >
-          {enCours ? 'Enregistrement…' : 'Enregistrer le site'}
-        </button>
-      )}
-      {erreurs._general && (
-        <p role="alert" className="mt-2 text-xs text-destructive" data-testid="acal130-erreur-generale">
-          {erreurs._general}
-        </p>
-      )}
-      {message && (
-        <p role="status" className="mt-3 text-sm text-muted-foreground" data-testid="acal130-message">
-          {message}
-        </p>
-      )}
+      <PiedReglage
+        prefixe="acal130" libelle="Enregistrer le site"
+        peutGerer={peutGerer} enCours={enCours} onEnregistrer={enregistrer}
+        erreur={erreurs._general} message={message}
+      />
     </Card>
   )
 }

@@ -154,7 +154,7 @@ MOTIF_TARIF_PAS_NON_HORAIRE = (
 
 MENTION_PLAFOND_AU_COMPTEUR = (
     'Stratégie « plafond d’injection » : la batterie ne stocke que le surplus '
-    'AU-DESSUS du plafond saisi au raccordement ; ce qui reste au-dessus est '
+    'au-dessus du plafond saisi au raccordement ; ce qui reste au-dessus est '
     'écrêté et publié par le bloc « autoconsommation » (CALX190), sur la '
     'série après batterie — une seule fonction d’écrêtage, un seul endroit.')
 
@@ -179,8 +179,8 @@ MOTIF_VIEILLISSEMENT_PLUSIEURS = (
 
 MENTION_PLUSIEURS_GROUPES = (
     'Plusieurs groupes de batteries sont déclarés : ils sont dispatchés comme '
-    'UNE banque (c’est le même point de livraison). L’énergie restituée et le '
-    'nombre de cycles ne sont donc PAS publiés groupe par groupe — les '
+    'une seule banque (c’est le même point de livraison). L’énergie restituée et le '
+    'nombre de cycles ne sont donc pas publiés groupe par groupe — les '
     'répartir au prorata serait un chiffre inventé.')
 
 MOTIF_RESERVE_EN_DOUBLE = (

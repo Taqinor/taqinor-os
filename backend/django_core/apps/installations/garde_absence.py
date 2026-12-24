@@ -103,8 +103,39 @@ def garder_pose(company, type_intervention, equipe, jour, request=None,
         return None
     if not passe_outre.accorde(request):
         raise passe_outre.refus({'date_prevue': [raison]}, request, effet=EFFET)
+    return _geste(raison, jour)
+
+
+def _geste(raison, jour):
     cause = raison.split(' : ', 1)[1].split('. Choisissez', 1)[0]
     return f"Pose placée le {jour:%d/%m/%Y} malgré une absence déclarée ({cause})"
+
+
+def garder_acompte_et_absence(installation, company, type_intervention, equipe,
+                              jour, request=None, personnes=(), user=None,
+                              acompte=True):
+    """Critique tour 5 — les voies SANS motif du bureau (report, agenda,
+    ticket SAV) : les deux gardes sont jugées ENSEMBLE. Le refus les dit
+    toutes les deux (et leurs deux effets au Directeur) ; un passe-outre les
+    lève toutes les deux et chacune est nommée au journal. Rend le geste
+    d'absence à inscrire sur l'intervention, ou None."""
+    from core import passe_outre
+
+    from . import garde_acompte
+    phrase = garde_acompte.raison(
+        installation, type_intervention, jour) if acompte else None
+    absence = raison_pose_equipe_absente(
+        company, type_intervention, equipe, jour, personnes)
+    if not (phrase or absence):
+        return None
+    if not passe_outre.accorde(request, user):
+        raise garde_acompte.refus(
+            [r for r in (phrase, absence) if r], request, user,
+            sortie=bool(phrase), effet=' '.join(
+                e for e, r in ((garde_acompte.EFFET, phrase), (EFFET, absence)) if r))
+    if phrase:
+        garde_acompte.tracer(installation, request, user)
+    return _geste(absence, jour) if absence else None
 
 
 def personnes_de(intervention, technicien=None):
@@ -135,12 +166,12 @@ def garder_report(intervention, jour, request=None):
     """La garde pour une intervention existante déplacée ou réaffectée : son
     état d'ARRIVÉE (équipe et personnes telles qu'elles vont être écrites).
     Une pose qui reçoit là sa PREMIÈRE date passe aussi la garde d'acompte."""
-    from . import garde_acompte
-    garde_acompte.garder_premiere_date(intervention, jour, request)
-    return garder_pose(
+    return garder_acompte_et_absence(
+        getattr(intervention, 'installation', None),
         getattr(intervention, 'company', None), intervention.type_intervention,
         getattr(intervention, 'equipe_ref', None), jour, request,
-        personnes_de(intervention))
+        personnes_de(intervention),
+        acompte=getattr(intervention, 'date_prevue', None) is None)
 
 
 def poses_touchees(company, equipe, du, au):
@@ -198,17 +229,14 @@ def creer_depuis_ticket(user, **champs):
     de la création à l'écran : une POSE n'est pas créée par le rôle Technicien
     (403), ni sur une personne absente, ni datée avant l'acompte quand la
     société l'exige (409 l'un et l'autre, passables outre par le Directeur)."""
-    from . import garde_acompte
     from .droits_intervention import refuser_pose_au_technicien
     from .models import Intervention
     genre, jour = champs.get('type_intervention'), champs.get('date_prevue')
     refuser_pose_au_technicien(user, genre)
-    franchi = garder_pose(champs.get('company'), genre, None, jour,
-                          personnes=[champs.get('technicien')])
-    if genre == Intervention.Type.POSE and jour:
-        garde_acompte.garder(
-            Intervention(installation_id=champs['installation_id']).installation,
-            genre, jour, user=user)
+    franchi = garder_acompte_et_absence(
+        Intervention(installation_id=champs['installation_id']).installation,
+        champs.get('company'), genre, None, jour,
+        personnes=[champs.get('technicien')], user=user)
     intervention = Intervention.objects.create(created_by=user, **champs)
     tracer(intervention, franchi)
     return intervention
@@ -249,8 +277,9 @@ def tracer(intervention, geste, request=None):
         return
     from core import passe_outre
 
-    from . import intervention_activity
-    passe_outre.tracer(intervention, geste, request=request)
+    from . import garde_acompte, intervention_activity
+    passe_outre.tracer(intervention, geste, request=request,
+                       motif=garde_acompte.motif_passe_outre(request) or None)
     acteur = getattr(request, 'user', None) or passe_outre._utilisateur(request)
     intervention_activity.log_note(
         intervention, acteur, f'{passe_outre.PREFIXE_JOURNAL} : {geste}.')

@@ -839,10 +839,9 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
             dict(fiche.get('specs') or {}) for fiche in (
                 materiel_resolu.get('fiches_modules') or {}).values()],
         'designations': dict(materiel_resolu.get('designations') or {}),
-        'materiel': {
-            'optimiseur': materiel_resolu.get('optimiseur'),
-            'designations': dict(materiel_resolu.get('designations') or {}),
-        },
+        'materiel': {'optimiseur': materiel_resolu.get('optimiseur'), 'produits': materiel_resolu.get('produits'),
+                     'fiches_modules': materiel_resolu.get('fiches_modules'),
+                     'designations': dict(materiel_resolu.get('designations') or {})},
         # ── le site et le document ──────────────────────────────────────
         'site': _site_du_calepinage(calepinage, document, imagerie), 'sans_lead': not getattr(calepinage, 'lead_id', 1),
         'plans': plans,
@@ -1474,7 +1473,7 @@ def _annoter_cascade(blocs, cascade, contexte):
     completude = completude_de_la_chaine(cascade, contexte)
     # ACAL699 — chaque perte non renseignée : le champ et où LIRE sa valeur.
     cascade['a_renseigner'] = construire_a_renseigner(
-        cascade, completude['non_renseignees'])
+        cascade, completude['non_renseignees'], contexte)
     return completude['avertissement']
 
 

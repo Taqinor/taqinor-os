@@ -47,6 +47,25 @@ class TestCalendar(TestCase):
         self.assertEqual(poses[0]['link_id'], self._only_pk('CH-POSE'))
         self.assertTrue(poses[0]['editable'])
 
+    def test_pose_a_la_date_de_pose_pas_a_la_colonne(self):
+        """L'agenda suit la règle commune (intervention de pose, sinon date
+        saisie, jamais l'estampille). Échouerait sans la correction : la pose
+        serait à la date de la colonne et l'estampillé apparaîtrait."""
+        from apps.installations.models import Intervention
+        colonne = date.today() + timedelta(days=20)
+        pose = date.today() + timedelta(days=9)
+        inst = self._chantier(reference='CH-IV', date_pose_prevue=colonne)
+        Intervention.objects.create(
+            company=self.company, installation=inst,
+            type_intervention='pose', date_prevue=pose)
+        self._chantier(reference='CH-EST', date_pose_prevue=colonne,
+                       custom_data={'date_pose_estampillee': str(colonne)})
+        resp = self.api.get('/api/django/reporting/calendar/?types=pose')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            [(e['link_id'], e['date']) for e in resp.data['events']],
+            [(inst.pk, pose.isoformat())])
+
     def _only_pk(self, ref):
         return Installation.objects.get(company=self.company,
                                         reference=ref).pk

@@ -273,7 +273,7 @@ def _preuve_checklist_retiree(sender, instance, **kwargs):
 
 
 # ── Critique du lot 3 (ACHT1902) — réponses à la date de pose ─────────────
-from django.db.models.signals import post_save  # noqa: E402
+from django.db.models.signals import post_save, pre_save  # noqa: E402
 
 
 def _perimer_les_reponses(sender, instance, **kwargs):
@@ -289,3 +289,24 @@ for _modele in ('installations.Installation', 'installations.Intervention'):
                       dispatch_uid=f'acht1902-perimer-save-{_modele}')
 post_delete.connect(_perimer_les_reponses, sender='installations.Intervention',
                     dispatch_uid='acht1902-perimer-delete-intervention')
+
+
+# ── D-CHL5-6 — une pose déplacée au-delà de la fin saisie efface cette fin ──
+# Seul point commun à tous les reports (fiche, rendez-vous, masse, agenda,
+# « Replanifier ») : l'enregistrement de l'intervention.
+
+@receiver(pre_save, sender='installations.Intervention',
+          dispatch_uid='dchl56-pose-deplacee-avant')
+def _pose_deplacee_avant(sender, instance, raw=False, update_fields=None, **kwargs):
+    """L'ancienne date n'est lisible en base qu'AVANT l'écriture."""
+    from .planification_pose import deplacement_a_suivre
+    instance._pose_deplacee_au = None if raw else deplacement_a_suivre(instance, update_fields)
+
+
+@receiver(post_save, sender='installations.Intervention',
+          dispatch_uid='dchl56-pose-deplacee-apres')
+def _pose_deplacee_apres(sender, instance, **kwargs):
+    nouvelle = instance.__dict__.pop('_pose_deplacee_au', None)
+    if nouvelle is not None:
+        from .planification_pose import suivre_deplacement
+        suivre_deplacement(instance, nouvelle)

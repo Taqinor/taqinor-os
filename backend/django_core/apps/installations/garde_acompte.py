@@ -24,6 +24,44 @@ def raison(installation, type_intervention, jour):
     return verifier_gate_acompte_planification(installation)
 
 
+SORTIE = " Encaissez l'acompte, ou demandez au Directeur de passer outre."
+
+
+def memoriser_requete(request):
+    """Rend le corps de la requête lisible par une garde appelée depuis un
+    service (qui ne reçoit pas la requête de la vue)."""
+    brut = getattr(request, '_request', None)
+    if brut is not None:
+        brut.requete_drf = request
+
+
+def motif_passe_outre(request=None):
+    """Le motif écrit dans le dialogue de passe-outre (``motif_passe_outre``,
+    corps) ; vide quand la voie ne l'a pas rendu lisible."""
+    from core import audit_registry
+
+    from .regles_etape import motif_du_saut
+    requete = request if request is not None else audit_registry.current_request()
+    return motif_du_saut(getattr(requete, 'requete_drf', requete))
+
+
+def refus(raisons, request=None, user=None, sortie=False, effet=EFFET):
+    """Le 409 ``date_prevue``. ``sortie`` (voie sans motif du bureau) : à qui
+    n'est pas Directeur, la phrase DIT quoi faire, avec ``droit_manquant``."""
+    corps = {'date_prevue': list(raisons)}
+    if sortie and not passe_outre.est_directeur(
+            passe_outre._utilisateur(request, user)):
+        corps = {'date_prevue': [raisons[0] + SORTIE, *raisons[1:]],
+                 'code': 'droit_manquant'}
+    return passe_outre.refus(corps, request, user, effet=effet)
+
+
+def tracer(installation, request=None, user=None):
+    """Le passe-outre du Directeur au journal, AVEC le motif qu'il a écrit."""
+    passe_outre.tracer(installation, GESTE, request=request, user=user,
+                       motif=motif_passe_outre(request) or None)
+
+
 def garder(installation, type_intervention, jour, request=None, motif='',
            user=None):
     """Refuse (409 ``date_prevue``) une pose datée avant l'acompte ; le
@@ -37,15 +75,6 @@ def garder(installation, type_intervention, jour, request=None, motif='',
             installation, user or getattr(request, 'user', None),
             f'Intervention de pose planifiée sans acompte — motif : {motif}')
         return
-    passe_outre.franchir(
-        {'date_prevue': [phrase]}, request=request, user=user,
-        objet=installation, geste=GESTE, effet=EFFET)
-
-
-def garder_premiere_date(intervention, jour, request=None):
-    """Une pose SANS date qui en reçoit une par un report (``confirmer-rdv``,
-    agenda, replanification de masse) : même règle que le PATCH de la fiche
-    (ACSV12 — déplacer une pose déjà datée n'est pas rejugé)."""
-    if getattr(intervention, 'date_prevue', None) is None:
-        garder(getattr(intervention, 'installation', None),
-               intervention.type_intervention, jour, request)
+    if not passe_outre.accorde(request, user):
+        raise refus([phrase], request, user)
+    tracer(installation, request, user)
