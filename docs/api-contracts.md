@@ -328,6 +328,8 @@
     depart:texte, jour:texte, sans_gps:inconnu, total:inconnu, tournee:inconnu
 - frontend/src/api/installationsApi.js :: leverReserveChantier -> /api/django/installations/chantiers/<>/reserves/<>/lever
     bloquante:inconnu, date_echeance:inconnu, description:texte, detail:texte, id:inconnu, levee_le:inconnu, origine:inconnu, resolution:texte, responsable:texte, statut:inconnu
+- frontend/src/api/installationsApi.js :: noterNouvelleDonnee -> /api/django/installations/chantiers/<>/nouvelle-donnee
+    derniere_nouvelle:texte, installation_id:inconnu
 - frontend/src/api/installationsApi.js :: ouvrirRecettePompage -> /api/django/installations/chantiers/<>/recette-pompage
     detail:texte, installation:inconnu, record:inconnu
 - frontend/src/api/installationsApi.js :: overageReview -> /api/django/installations/interventions/overage-review

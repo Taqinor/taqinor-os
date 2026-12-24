@@ -54,3 +54,25 @@ Branche fusionnée avec `origin/dev-l5-chantiers-lot3` (`ac8247a0`, sans conflit
 - **M2** : `dernieres_nouvelles` lit le CRM et les visites par `apps.get_model`, et `carte_chantier.dossiers_en_lot` lit `ventes.RegulatoryDossier` de même : une lecture par `selectors.py` de ces apps serait la forme voulue (fichiers d'autres lots).
 - L'absence d'une équipe archivée (`actif=False`) bloque encore ses membres : non tranché.
 - `docs/openapi-schema.yml` à régénérer (routes d'indisponibilité, `nouvelle-donnee`).
+
+## ACHT1530 (décision de Reda du 24/12) — « À encaisser » : toute tranche exigible et non payée
+
+**Fait** (`synthese_chantiers.py`, tests écrits dans `tests_synthese_chantiers.py`, **non exécutés**) :
+- `_tranches_dues(company, user, chantiers)` est LA lecture : toute tranche exigible (jalon atteint qui la porte) et non payée, FACTURÉE OU NON, attribuée une seule fois par vente (deux jalons ou deux chantiers du même devis ne la comptent pas deux fois ; une tranche payée garde sa place pour qu'un jalon n'en prenne pas une autre).
+- Synthèse : `a_encaisser.tranches` = `[{installation_id, cle, libelle, montant_ttc}]` (ajout seul ; libellé de l'échéancier ; montant gardé par le droit de voir les montants de vente, comme avant). Totaux et `a_encaisser_ttc` par étape : mêmes clés, comptent maintenant toutes ces tranches ; `nb_etapes` compte des tranches.
+- « À régler » d'Aujourd'hui n'avait AUCUNE ligne d'argent : nouveau genre `a_encaisser`, une ligne par chantier qui nomme ses tranches (geste `demander_acompte` si l'acompte est seul, sinon `facturer_etape`).
+- `tranches_a_encaisser(company, user, chantiers)` → `{installation_id: [{cle, libelle, montant_ttc|None}]}` : la fonction publique pour la carte et la fiche.
+- Constat : l'ancien code ne comptait jamais la tranche matériel (clé `intermediaire` cherchée comme `materiel`).
+
+**Choix faits, à confirmer par Reda**
+- L'acompte, qu'aucun jalon ne porte seul, est exigible dès qu'un chantier non clôturé a un devis accepté, y compris après la pose : le total et « À régler » vont grossir.
+- Un brouillon de facture compte comme non payé.
+
+**Pas fait, dit en clair**
+- **Carte et fiche non branchées sur `tranches_a_encaisser`** : elles lisent le reste à payer de la vente (`etat_vente_map`, correction S4), qui couvre aussi le « facturé impayé » ; les brancher change le nombre de requêtes de la page des cartes, mesuré par des tests que je ne peux pas lancer ici. À faire avec la CI sous les yeux.
+- **Mise en service** : comptée seulement si son jalon est posé à la main ; aucun passage d'étape ne le marque atteint aujourd'hui (règle du lot `srv-regles`, ACHT1533).
+- **Lecture hors `ventes.selectors`** : le reste dû d'une tranche facturée est lu sur `devis.factures` (relation, sans import) parce que `etat_vente_map` ne sert ni la clé de tranche ni le reste dû d'une facture. Correctif propre, dans `apps/ventes` (pas mon lot) : servir `cle_tranche`, `libelle`, `montant_du_ttc` dans `_facture_etat`.
+- Non comptées (rien d'inventé) : une facture impayée émise sur une version antérieure du devis ; les factures complètes, de bon de commande ou consolidées.
+- **Écran** (`AujourdhuiChantiers.jsx`) : « N étapes atteintes, pas encore facturées » devient faux, dire « N tranches à encaisser » ; style du genre `a_encaisser` à poser.
+
+**Contrôles relancés sur le tout (24/12, après fusion de `origin/dev-l5-chantiers-lot3`)** — `check_forme_code.py --base origin/main` : « OK — forme du code conforme (C20) » ; `lint-imports` : « Contracts: 22 kept, 0 broken. » ; `check_ownership.py` : OK ; `check_action_permission_override.py` : OK ; `check_api_contract.py` : OK (2426 appels) ; `check_api_shapes.py` : OK après `--write` (`docs/api-contracts.md`, 2 lignes) ; flake8 et `py_compile` sans message sur chaque fichier. Gel : `test_gel_l5_chantiers.py` et `test_regime.py` non touchés. **Aucun test Django lancé.**
