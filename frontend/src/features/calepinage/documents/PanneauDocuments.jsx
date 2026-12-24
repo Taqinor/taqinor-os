@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import { LECTURE_LENTE } from '../../../api/calepinage/simulation'
 import useResource from '../../../hooks/useResource'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 import { downloadBlob, filenameFromResponse } from '../../../utils/downloadBlob'
 import { dateHeureMaroc } from '../../../lib/format'
 import { Button, Card, Spinner } from '../../../ui'
@@ -1179,9 +1180,15 @@ function PanneauDocumentsDuCalepinage({
     })
   const carteDxf = chainesServies === null ? null : (cartes.find((c) => c.cle === 'dxf') ?? null)
 
+  // Lot 69 — relecture ratée : le dernier inventaire lu reste à l'écran, dit « pas à jour ».
+  const avisLecture = error ? (
+    <AvisLectureEnEchec perimee message={error} onReessayer={refetch} testId="cal-doc-perime" />
+  ) : null
+
   const vueExpert = (
     <Card className="flex flex-col gap-3 p-4" data-testid="cal-doc-panneau">
       <h2 className="text-base font-semibold">Documents</h2>
+      {guide ? null : avisLecture}
       {guide ? null : <DevisEnvoye resultat={resultatServi} className="text-sm text-foreground" />}
       {data?.layout_hash && (
         <p className="text-xs text-muted-foreground" data-testid="cal-doc-empreinte">
@@ -1263,6 +1270,7 @@ function PanneauDocumentsDuCalepinage({
   const estDocument = (carte) => carte.source === 'document'
   return (
     <>
+      {avisLecture}
       <ColonneDocuments
         calepinageId={id}
         cartes={cartes}
