@@ -246,3 +246,17 @@ Aussi : la photo « Chantier nettoyé » refusée par le serveur ne coche plus l
 **Reste** : l'envoi d'une « Rafale » (détail, Photos) bloque encore son panneau ; « Connexion perdue » peut encore sortir sur « Sur le toit » pour une coche, une consigne ou un numéro ; quantité de consommation pré-remplie au prévu (serveur) ; un mot envoyé un autre jour porte la date de l'envoi.
 
 **Vérification** : 1 774 tests verts (`features/installations`, `pages/interventions`, `pages/installations`, `styles`, `api`), 41 tests de file, eslint propre. Rendu local 390 × 844 regardé : les deux écrans tiennent en 844 px avant la fin de journée. Rien rejoué sur la pile réelle ni sur un téléphone.
+
+## Suite : mot pour demain écrit deux fois quand le serveur masque un montant
+
+`offline/fieldOutbox.js` est dans ce lot. La comparaison du mot relu au mot saisi est supprimée, et la relecture du journal avant renvoi avec elle. Le téléphone génère une clé au premier essai ; la file, « Envoyer le mot » et l'écran rouvert renvoient la même clé pour le même texte.
+
+**Il manque le côté serveur, à livrer AVANT la fusion vers `main`.** Aujourd'hui `NoterRequete` ne lit que `body` : la clé est envoyée mais ignorée. Tant que c'est le cas, une réponse perdue peut écrire **n'importe quel** mot deux fois, pas seulement ceux qui portent un montant. À demander à la session du serveur :
+
+1. `POST /installations/chantiers/<id>/noter/` et `POST /installations/interventions/<id>/noter/` lisent `client_op_id` (texte facultatif, 64 caractères au plus, le même nom que pour les réserves et les numéros de série).
+2. Une clé déjà appliquée rend la note existante (200) sans en écrire une seconde. `field_sync.rejeu_op_en_ligne` et `memoriser_op_en_ligne` font déjà ce travail pour `ajouter_serial` ; `memoriser_op_en_ligne` écrit `target_type='intervention'` en dur, à adapter pour le chantier.
+3. Aucun champ à ajouter à l'historique : le téléphone ne relit plus rien pour décider.
+
+**Autre effet du masquage, vu dans le code, non corrigé ici** : la ligne masquée perd aussi son début « Un mot pour demain : ». Relu par un technicien sur un autre téléphone, un mot qui porte un montant n'est donc plus reconnu, et l'écran dit « Aucun mot laissé pour demain. », ce qui est faux. Il faut que le serveur garde ce début de ligne et ne masque que la suite.
+
+Test : un mot portant « 900 DH », première réponse perdue, est renvoyé avec la même clé et n'existe qu'une fois au journal (serveur simulé). Le test « déjà au journal » par comparaison de textes est retiré. 1 790 tests verts, 41 tests de file, eslint propre ; pas rejoué sur la pile réelle.
