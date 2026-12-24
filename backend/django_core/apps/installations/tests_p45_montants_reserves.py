@@ -228,8 +228,10 @@ class GelMenaceTests(_Socle, TestCase):
         for texte, ligne in zip(textes, lignes):
             self.assertTrue(ligne.startswith(texte), ligne)
             self.assertNotIn(texte_libre.MENTION, ligne)
-        sans = [faits_chantier.texte_sans_montant(ligne) for ligne in lignes]
-        self.assertEqual(sans[0], faits_chantier.MENTION_SANS_MONTANT['fr'])
+        sans = [faits_chantier.reserve_sans_montant(ligne, n) for n, ligne in enumerate(lignes, 1)]
+        # Le défaut, la date restent ; seule la proposition du montant part.
+        self.assertTrue(sans[0].startswith('Carrelage fendu (signalée le '), sans[0])
+        self.assertNotIn(CHIFFRE, sans[0])
         self.assertEqual(sans[1:], lignes[1:])
 
     def test_n40_compte_rendu_pdf_sans_mention_interne(self):
@@ -252,7 +254,10 @@ class GelMenaceTests(_Socle, TestCase):
         origine = f'Câble abîmé, refacturé {CHIFFRE} DH'
         ligne = ConsommationLigne.objects.create(
             company=self.company, consommation=cons, designation='Câble 6 mm²',
-            quantite_prevue=10, quantite_utilisee=10, justification=origine)
+            quantite_prevue=10, quantite_utilisee=10, justification=origine,
+            # hors nomenclature : ``ensure_consommation`` (rappelé par la synchro)
+            # retire toute ligne de nomenclature absente du devis du chantier.
+            hors_nomenclature=True)
         op = {'client_op_id': 'p45-n11', 'op_type': 'intervention.consommation_ligne',
               'payload': {'intervention': self.iv.id, 'ligne': ligne.id,
                           'quantite_utilisee': '12',

@@ -14,6 +14,12 @@ Branche `lane/l5ch3-fiche`. TEMPS B FAIT côté écran (fusion de `dev-l5-chanti
 
 ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantier.jsx` (hors de mes fichiers) ; lu dans le code, le premier rend `detail` et le dialogue vient de l'intercepteur. Pas de test ajouté.
 
+## Tour 7 : client opposé, Admin Ventes (24/12)
+**Cause, dans mon code** (pas le 403) : je lisais `peut_modifier: false` comme « numéro déjà filtré par le serveur ». Or le serveur ne filtre que pour le rôle Technicien (`telephone_servi_au_terrain`) ; l'Admin Ventes, le Commercial et tout profil sans écriture reçoivent aussi `peut_modifier: false`, avec le numéro. Mes phrases « FERMÉ » du tour 6 (T6-1, P46-01) étaient donc fausses pour eux.
+**Corrigé** : seul le Technicien garde ce raccourci, à son nom de rôle, comme le serveur. Garde inconnue ou illisible : boutons fermés, « Vérification du contact impossible… ».
+**Preuve** : chaque rôle du registre avec ses codes réels, aux trois paliers, client opposé : aucun lien `tel:` ni `wa.me`. Le même test sur l'ancien code donne 30 échecs.
+**Clés manquantes au détail (serveur fiche)** : `client_site.peut_appeler` (booléen) et `client_site.motif` (texte ou null), servies à TOUS les profils, même forme que `journee_terrain.contact_site`. Avec elles, le second appel disparaît et un profil sans `lien-whatsapp` pourra joindre un client qui l'accepte ; aujourd'hui ses boutons sont fermés pour tous les clients.
+
 ## Rejeu des droits du tour 6 : ce qui est fait (24/12)
 | Point | État | Détail |
 |---|---|---|

@@ -1112,7 +1112,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
   const [suite, setSuite] = useState(null)
   useEffect(() => {
     let vivant = true
-    const lire = async () => toutesLesPages((params) => installationsApi.getInterventions(params), { installation: cible.installation_id })
+    const lire = async () => toutesLesPages((params) => installationsApi.getInterventions(params, { suppressErrorToast: true }), { installation: cible.installation_id })
     lire().then((l) => (Array.isArray(l) ? l : null)).catch(() => null).then((lignes) => { if (vivant) setSuite({ lignes }) })
     return () => { vivant = false }
   }, [cible.installation_id])
@@ -1539,12 +1539,13 @@ export function PlanningSemaine() {
     lire().catch(() => {})
     return () => { vivant = false }
   }, [sansPanneaux])
-  const aJuger = [...new Set([...quittees, data].flatMap((s) => (s?.conflits ?? []).map((k) => k.remede?.installation_id)).filter((x) => x != null))].sort().join(',')
+  // AU5-1 — ces lectures ne servent qu'à proposer un remède : sans le droit de planifier, aucune.
+  const aJuger = !peutPlanifier ? '' : [...new Set([...quittees, data].flatMap((s) => (s?.conflits ?? []).map((k) => k.remede?.installation_id)).filter((x) => x != null))].sort().join(',')
   useEffect(() => {
     if (!litInterventions) return undefined
     let vivant = true
     Promise.all(aJuger.split(',').filter(Boolean).map(async (id) => {
-      try { const l = await toutesLesPages((params) => installationsApi.getInterventions(params), { installation: Number(id) }); return [id, Array.isArray(l) ? l : null] } catch { return [id, null] }
+      try { const l = await toutesLesPages((params) => installationsApi.getInterventions(params, { suppressErrorToast: true }), { installation: Number(id) }); return [id, Array.isArray(l) ? l : null] } catch { return [id, null] }
     })).then((l) => { if (vivant) setSuites(Object.fromEntries(l)) })
     return () => { vivant = false }
   }, [aJuger, data, litInterventions])

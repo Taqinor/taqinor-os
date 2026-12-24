@@ -187,7 +187,7 @@ const installationsApi = {
       { params: tarifJour ? { tarif_jour: tarifJour } : undefined }),
 
   // Interventions (sorties chantier) — F3/F4
-  getInterventions: (params) => api.get('/installations/interventions/', { params }),
+  getInterventions: (params, config) => api.get('/installations/interventions/', { params, ...config }),
   getIntervention: (id) => api.get(`/installations/interventions/${id}/`),
   createIntervention: (data) => api.post('/installations/interventions/', data),
   updateIntervention: (id, data, config) => api.patch(`/installations/interventions/${id}/`, data, config),
