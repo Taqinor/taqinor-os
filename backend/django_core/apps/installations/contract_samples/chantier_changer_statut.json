@@ -62,5 +62,38 @@
       "passe_outre": "directeur",
       "passe_outre_effet": "Le PV de réception sera émis alors que le chantier n'est pas encore à l'étape « Installé »."
     }
+  },
+  "saut_motive": {
+    "regle": "Décision de l'orchestrateur (24/12/2026), clause « passe-outre motivé » d'ACHT1500 : le saut d'étapes du Directeur exige un motif non vide dans le corps (`motif_passe_outre`). Rejeu avec l'en-tête commun mais sans motif : 409 ci-dessous (toujours marqué passable outre, plus `motif_requis` = le nom du champ à remplir) et rien n'est écrit. Avec l'en-tête ET un motif : le saut passe et UNE ligne du journal du chantier dit l'étape quittée, l'étape atteinte, les étapes traversées, l'auteur et « — motif : … ». Le premier 409 (sans en-tête) est inchangé. Un seul pas en avant, lui, ne demande pas de motif.",
+    "corps": {
+      "statut": "installe",
+      "motif_passe_outre": "Chantier posé en avance"
+    },
+    "exemple_409_sans_motif": {
+      "detail": "Saut d'étapes refusé : écrivez le motif de ce passe-outre. Il sera inscrit à l'historique du chantier avec votre nom.",
+      "statut": [
+        "Saut d'étapes refusé : écrivez le motif de ce passe-outre. Il sera inscrit à l'historique du chantier avec votre nom."
+      ],
+      "passe_outre": "directeur",
+      "passe_outre_effet": "Le chantier traversera dans l'ordre : Matériel commandé, Planifié, En cours, Installé. Chaque étape produira ses effets (dates, jalons, stock sorti à « Installé », parc et garantie à « Réceptionné ») et le saut sera inscrit à l'historique du chantier.",
+      "motif_requis": "motif_passe_outre"
+    }
+  },
+  "recul_de_plusieurs_etapes": {
+    "regle": "Rejeu des droits (P42-04) : le RECUL de plus d'une étape suit la règle du saut en avant, par le PATCH comme par `avancer-etape`. L'équipe garde le 409 « un pas à la fois » d'aujourd'hui, sans marque. Le Directeur le reçoit marqué passable outre ; rejoué avec l'en-tête commun ET `motif_passe_outre`, le chantier recule étape par étape (effets de chaque recul, une seule transaction) et UNE ligne du journal dit « Recul du chantier … de « A » à « B » (étapes reculées dans l'ordre : …) — motif : … ». En-tête sans motif : le 409 de `saut_motive`. Restent fermés ici : un chantier annulé (aucun changement de statut), et un Clôturé, qui se rouvre par son propre verrou (`motif_reouverture`, Directeur).",
+    "exemple_409_directeur": {
+      "detail": "Passage de Installé à Planifié refusé : un pas à la fois.",
+      "statut": [
+        "Passage de Installé à Planifié refusé : un pas à la fois."
+      ],
+      "passe_outre": "directeur",
+      "passe_outre_effet": "Le chantier reculera dans l'ordre : En cours, Planifié. Chaque recul produira les mêmes effets qu'un recul pas à pas et sera inscrit à l'historique du chantier."
+    },
+    "exemple_409_equipe": {
+      "detail": "Passage de Installé à Planifié refusé : un pas à la fois.",
+      "statut": [
+        "Passage de Installé à Planifié refusé : un pas à la fois."
+      ]
+    }
   }
 }

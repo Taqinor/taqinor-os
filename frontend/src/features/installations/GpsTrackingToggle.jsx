@@ -395,15 +395,16 @@ export default function GpsTrackingToggle({ intervention, journeeFinie = false, 
       {pourquoi && (
         <ResponsiveDialog open onOpenChange={(o) => { if (!o) setPourquoi(false) }}
           title={notice?.titre || 'Information sur la géolocalisation pendant vos interventions'}
-          className="sm:max-w-lg">
+          className="ch-notice-gps sm:max-w-lg">
           <div className="max-h-[70vh] overflow-y-auto px-1 pb-2">
             {compact && geoRefusee && !journeeFinie && (
-              <p className="pb-2 text-[13px] font-medium text-warning">
+              <p className="flex gap-2 pb-2 text-[14px] font-semibold text-foreground">
+                <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
                 Autorisez la géolocalisation pour ce site dans les réglages de votre navigateur.
               </p>
             )}
             {compact && panne && (
-              <p className="pb-2 text-[13px] text-warning" role="status">{panne}</p>
+              <p className="pb-2 text-[14px] font-semibold text-foreground" role="status">{panne}</p>
             )}
             <NoticeGeoloc notice={notice} />
           </div>

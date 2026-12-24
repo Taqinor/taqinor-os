@@ -1385,6 +1385,7 @@ def _construire(acte, langue='fr', lecture=None, *, avec_modele=True,
     if langue == 'ar' and avec_acte_textes:
         _faits_du_francais(contenu, acte.surcharges or {},
                            acte.surcharges_ar or {})
+    _reserves_du_chantier(contenu, chantier)
     # Le contexte APRÈS les personnalisations de l'acte : {modalites_paiement}
     # et {garantie_installation} disent ce que disent l'encadré et le
     # tableau du même document (M4).
@@ -1472,6 +1473,23 @@ def ecart_regle(prix, paye, avoirs, langue, reste=None):
             if par_avoir else
             f' Le reste du prix, soit {montant}, a été soldé par avoir, '
             f'retenue à la source ou abandon de créance.')
+
+
+def _reserves_du_chantier(contenu, chantier):
+    """Procès-verbal de RÉCEPTION : les réserves OUVERTES du chantier y sont
+    TOUJOURS imprimées (lues à ``installations``), avant celles écrites à la
+    main sur l'acte ; ``reception.avec_reserves`` le dit au rendu (case
+    « avec réserves »). Sans réserve ouverte, rien ne change. Contenu VIVANT
+    seulement : un acte émis ou signé garde son contenu figé."""
+    if contenu.get('type') != T.RECEPTION:
+        return
+    from apps.installations.selectors_recette import reserves_ouvertes_pour_acte
+    ouvertes = reserves_ouvertes_pour_acte(chantier)
+    if not ouvertes:
+        return
+    ecrites = [r for r in contenu.get('reserves') or [] if r not in ouvertes]
+    contenu['reserves'] = ouvertes + ecrites
+    contenu['reception']['avec_reserves'] = True
 
 
 def _textes_par_defaut(contenu, textes, vente, langue):

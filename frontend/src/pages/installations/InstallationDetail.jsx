@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Link2, FileText, Package, Hammer, ClipboardList, Camera, Wrench, Zap,
   History, Send, ScrollText, Download, ExternalLink, WifiOff, TriangleAlert,
@@ -9,6 +9,8 @@ import {
 import { updateInstallation } from '../../features/installations/store/installationsSlice'
 import ChampStatut from '../../features/installations/fiche/ChampStatut'
 import ChampsDeLaFiche from '../../features/installations/fiche/ChampsDeLaFiche'
+import PastilleReserves from '../../features/installations/fiche/PastilleReserves'
+import { SERIE_NON_ENREGISTREE, retourDeLaFiche, serieTapee } from '../../features/installations/fiche/sortieFiche'
 import MiseEnService from '../../features/installations/fiche/MiseEnService'
 import HistoriqueChantier from '../../features/installations/fiche/HistoriqueChantier'
 import { fetchProduits } from '../../features/stock/store/stockSlice'
@@ -229,6 +231,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   useStatutConfig('chantier')
   const dispatch = useDispatch()
   const navigate = useNavigate()
+  const lieu = useLocation()
   const id = installation.id
 
   // État local éditable + version courante (rafraîchie après interventions).
@@ -1091,7 +1094,13 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       body: actionSuivante,
     },
   ].filter(Boolean)
-  const fermer = () => confirmLeaveIfDirty(saisieEnCours).then((ok) => ok && onClose?.())
+  // Fiche ouverte depuis « Aujourd'hui » : Échap, le retour et « Fermer » y ramènent.
+  const retourVers = retourDeLaFiche(lieu, id)
+  const fermer = () => confirmLeaveIfDirty(saisieEnCours || serieTapee(), saisieEnCours ? undefined : SERIE_NON_ENREGISTREE)
+    .then((ok) => ok && (retourVers ? navigate(retourVers, { replace: true }) : onClose?.()))
+  // Changer d'onglet démonte la checklist : même avertissement qu'à la fermeture.
+  const changerOnglet = (v) => confirmLeaveIfDirty(serieTapee(), SERIE_NON_ENREGISTREE)
+    .then((ok) => ok && setTab(v))
   // N1 — le défilement attend que le détail soit RENDU déplié (effet plus haut) :
   // appelé tout de suite, il butait sur un corps encore masqué (60 px).
   const allerAuDetail = (cible = null) => {
@@ -1100,8 +1109,10 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   }
   // « plan » : l'encart du plan de pose (CalepinageRetenuCard) vit dans l'Aperçu.
   const ouvrirOnglet = (cle) => {
-    if (cle) setTab(cle === 'plan' ? 'apercu' : cle)
-    allerAuDetail(cle)
+    const onglet = cle === 'plan' ? 'apercu' : cle
+    if (!cle || onglet === tab) { allerAuDetail(cle); return }
+    confirmLeaveIfDirty(serieTapee(), SERIE_NON_ENREGISTREE)
+      .then((ok) => { if (ok) { setTab(onglet); allerAuDetail(cle) } })
   }
   const ouvrirAnnulation = () => { setAnnulerMotif(''); setAnnulerParcConfirm(false); setAnnulerOpen(true) }
   // Fiche v2 : gestes rares du « … » du bandeau. « Annuler ce chantier… » ouvre
@@ -1176,13 +1187,13 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               autres se comptent dans « +N alertes » (popover). Les 5 messages
               d'origine (annulation, action impossible, devis modifié,
               nomenclature absente, prochaine action N1) sont tous conservés. */}
-          {fiche ? fiche({ installation: current, chargement: !detailCharge, alertes: bannieres((a) => a.key !== 'next-action'), fermer, onglet: tab, ouvrirOnglet, rafraichir: refreshInstallation, gestesRares, onSaisie: setNoteDuFil })
+          {fiche ? fiche({ installation: current, chargement: !detailCharge, alertes: bannieres((a) => a.key !== 'next-action'), fermer, retourVers, onglet: tab, ouvrirOnglet, rafraichir: refreshInstallation, gestesRares, onSaisie: setNoteDuFil })
             : bannieres(Boolean)}
           {/* ACHT1200 — sous la fiche v2 : « Tout le détail ». L'action N1
               calculée ici n'y est rendue que si le serveur ne sert PAS de
               prochaine action (sinon deux réponses à la même question). */}
           <ZoneDetail actif={Boolean(fiche)} ouvert={detailOuvert} pied={actions}
-            onBasculer={() => setDetailOuvert((o) => !o)}>
+            onBasculer={() => (detailOuvert ? setDetailOuvert(false) : allerAuDetail())}>
           {fiche && !current.prochaine_action && bannieres((a) => a.key === 'next-action')}
 
 
@@ -1197,7 +1208,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 contrats —             Dossier contractuel (4 actes : contrat, livraison, réception, clôture)
               Radix démonte le panneau inactif : le scroll d'un onglet vaut ~1/3
               du mur précédent, et chaque sous-écran ne charge que ses données. */}
-          <Tabs value={tab} onValueChange={setTab} className="flex flex-col gap-2">
+          <Tabs value={tab} onValueChange={changerOnglet} className="flex flex-col gap-2">
             <TabsList className="flex w-full max-w-full justify-start overflow-x-auto">
               <TabsTrigger value="apercu" className="min-h-11 shrink-0">
                 <Hammer className="size-4" aria-hidden="true" />
@@ -1206,6 +1217,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               <TabsTrigger value="jalons" className="min-h-11 shrink-0">
                 <Milestone className="size-4" aria-hidden="true" />
                 Jalons
+                <PastilleReserves id={id} actif={detailOuvert || !fiche} version={current} />
               </TabsTrigger>
               <TabsTrigger value="materiel" className="min-h-11 shrink-0">
                 <Package className="size-4" aria-hidden="true" />
@@ -1573,9 +1585,12 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               {/* FG386/N91/F21 — état de la synchro terrain hors-ligne (silencieux
                   si en ligne et file vide). */}
               <OfflineSyncIndicator />
+              <Hint>Un numéro de série s’enregistre quand vous cochez son étape.</Hint>
+              <div id="ch-checklist">
               <ChantierChecklist installationId={id} produits={produits}
                                  series={equipements.map((eq) => eq.numero_serie).filter(Boolean)}
                                  onChanged={() => { refreshInstallation(); loadEquipements() }} />
+              </div>
             </Section>
             {/* ── Mise en service ── (ACHT3 : masquée sur un chantier annulé) */}
             {!current.annule && (

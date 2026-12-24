@@ -14,6 +14,47 @@ Branche `lane/l5ch3-fiche`. TEMPS B FAIT côté écran (fusion de `dev-l5-chanti
 
 ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantier.jsx` (hors de mes fichiers) ; lu dans le code, le premier rend `detail` et le dialogue vient de l'intercepteur. Pas de test ajouté.
 
+## Garde ATST53 : `styles/chantiers/fiche.test.mjs` supprimé (24/12)
+Ce fichier lisait le texte de la feuille de style. Il est supprimé, sans exception ajoutée. Ses points passent dans un test de rendu EXISTANT, `features/installations/fiche/FicheChantier.test.jsx` (« avec la feuille de la fiche ») : la vraie feuille est posée dans la page, le style CALCULÉ des éléments est lu.
+
+- **Couvert** : T3-F1 (adresse longue, les deux boutons), T3-F4 (rang de la fiche sous le voile), T3-F9 (case non étirée). Deux tests, rouges quand les règles sont retirées.
+- **Plus couvert par un test** : ombres de la colonne (T3-F3, sous `@media`) et cible de 44 px (`::before`). jsdom n'applique ni l'un ni l'autre ; mesurés dans Chromium au tour 3, à rejuger à l'écran.
+- **« Nouveau fichier car »** : rien à citer, la branche n'ajoute plus aucun fichier de test.
+
+## ACHT1512 : la fiche dit la phrase de la carte (24/12)
+Part de la fiche FAITE. L'en-tête affiche la ligne d'état de la carte elle-même (`EtatCarte`, `views/KanbanView.jsx`) à partir de `etat_fiche` : même phrase, même couleur, même forme. Avant, seul « à régler » était lu. « À l'heure » ne reste que si le serveur ne sert pas `etat_fiche`.
+
+- **Test** : les quatre exemples de `chantiers_liste_carte.json` sont rendus par la carte, puis servis à la fiche ; phrase et niveau comparés.
+- **Écart voulu avec la maquette** : pour Bennani, la maquette dit « À l'heure » ; la fiche dit maintenant la phrase de sa carte. Ceci remplace la note « à trancher » du tour 3.
+- **Limites** : l'égalité tient si le serveur sert la même valeur dans `etat_carte` et `etat_fiche`. Le titre de la prochaine action (« Commander le matériel manquant ») reste une consigne servie à part. La relance « Client sans nouvelle depuis N jours » de la carte vient de la synthèse, la fiche ne la reçoit pas.
+- **Contrôles** : eslint sans erreur ; vitest 1 219 verts, 1 rouge ; règles CSS 16 verts. En-tête seul rendu dans Chromium à 1440 et 390 px, pas de vrai serveur.
+- **Rouge hérité, pas à cette lane** : `ecrans/AujourdhuiChantiers.test.jsx`, « conflit déjà dit par la ligne du matériel ». Même échec sans mes changements, après fusion de `origin/dev-l5-chantiers-lot3`.
+
+## Verdict du tour 3 (Fiche = PROCHE) : ce qui est fait (24/12)
+`verdicts-3/Fiche.md` et ses captures n'étaient pas encore poussés : travail fait d'après le message de l'orchestratrice. Branche du lot fusionnée d'abord (`--no-ff`).
+
+| Écart | État | Ce qui change |
+|---|---|---|
+| T3-F1 fenêtre du rappel | FERMÉ | L'adresse se coupe, un message long défile dans son cadre. Mesuré avec une adresse d'environ 200 caractères : fenêtre de 512 px à 1440, de 358 px à 390, sans débordement, bouton vert entier. Corrigé pour les fenêtres ouvertes DEPUIS LA FICHE (`62-fiche.css`) ; la source commune `components/ApercuWhatsAppDialog.jsx` (Réception, Aujourd'hui, Matériel, factures…) a le même défaut et n'est pas à moi. |
+| T3-F2 « Replanifier la pose » | FERMÉ | Dans la rangée d'actions de l'en-tête : le fil remonte à y = 292, comme sur un chantier planifié. Au téléphone, la règle du Planning ne propose pas ce geste (inchangé). |
+| T3-F8 n° de série | FERMÉ AUTREMENT, À RELIRE | Le serveur ACCEPTE cette écriture du technicien affecté : le numéro part avec la coche de son étape (`cocher-checklist`). Ni lecture seule, ni second bouton : l'écran dit « Un numéro de série s'enregistre quand vous cochez son étape. » et avertit à la fermeture ET au changement d'onglet, pour tous les rôles. |
+| T3-F6 pose commencée | ÉCRAN PRÊT, VIENT AVEC srv-fiche | Lit `equipe_pose.commencee` et `jour` (`19336ac037`) : « pose depuis le 23 déc. · jour 2 sur 4 ». Sans pose aujourd'hui, le début seul. « Replanifier » s'ouvre alors sans date : le premier jour est passé. |
+| F3 ombres | FERMÉ | La colonne de droite garde 16 px pour les ombres ; les cartes ne bougent pas (x = 994, 430 px). |
+| F4 fond non assombri | FERMÉ | Le voile passait derrière la fiche. |
+| F5 détail hors de l'écran à 390 px | FERMÉ | « Ouvrir tout le détail » amène son titre en haut de l'écran. |
+| F7 « Signé » sans date | FERMÉ | Sans date saisie, celle que la frise sert. |
+| F9 cases 24 × 44 | FERMÉ | Case de 24 × 24, cible de 44 × 44. |
+| Réserves sur l'onglet Jalons | FERMÉ | « 2 réserves ouvertes » ; retirées et levées non comptées ; rien si la lecture échoue. |
+| Retour vers « Aujourd'hui » | FERMÉ | Échap, flèche et « Fermer » lisent `state.retour`, pour cette fiche sur `/chantiers` et un chemin interne seulement. |
+| Phrases de la prochaine action et du fil | AU SERVEUR | L'écran affiche ce qui est servi. |
+| Bouton « Émettre » du Technicien | RIEN CHANGÉ : DÉCISION DE REDA | D-CHL5-22 (23/12) : le Technicien émet la livraison et la réception, sans montant. L'onglet Contrats n'est pas à moi (`lane/l5ch4-contrats-onglet`). |
+
+**En plus, demandé par le contrat** : l'en-tête lit `etat_fiche`. Un chantier « à régler » (carte rouge) ne dit plus « À l'heure » mais sa raison. « À surveiller » garde « À l'heure », comme la maquette pour Bennani ; le contrat demande l'état dans tous les cas : à trancher.
+**Débordement de 4 px à droite** du détail à 1440 (barre des boutons) : corrigé.
+
+**Contrôles** : vitest 79 fichiers, 1 202 verts ; règles CSS 4 verts (fichier supprimé depuis, voir « Garde ATST53 ») ; eslint sans erreur ; `check_ownership.py` OK ; `InstallationDetail.jsx` à 2 220 lignes. Rendu dans Chromium à 1440 et 390 px avec les données des contrats, sans le rail, pas contre un vrai serveur.
+**Sous-agents** : aucun, presque toutes les corrections touchent les trois mêmes fichiers.
+
 ## Verdict du tour 2 (Fiche = PROCHE) : ce qui est fait (24/12)
 `verdicts-2/Fiche.md` et `preuve-2/` n'étaient pas encore poussés : travail fait d'après le message de l'orchestratrice. Branche du lot fusionnée d'abord (`--no-ff`).
 

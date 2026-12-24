@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
 import { Download, ChevronLeft, ChevronRight, Link2 } from 'lucide-react'
-import { fetchInstallations, updateInstallation } from '../../features/installations/store/installationsSlice'
+import { fetchInstallations, updateInstallation, upsertInstallation } from '../../features/installations/store/installationsSlice'
 import {
   EMPTY_FILTERS,
   filterInstallations,
@@ -29,6 +29,8 @@ import KanbanView, { VueParEtape, estSituee } from './views/KanbanView'
 import InstallationsSkeleton from './views/InstallationsSkeleton'
 import { useConfirmDialog } from '../../ui/confirm'
 import { toastWithUndo } from '../../lib/toast'
+import { MESSAGE_ECRITURE_EXPIREE, estEcritureExpiree } from '../../lib/apiError'
+import { estRefusFranchissable } from '../../lib/passeOutre'
 import InstallationDetail from './InstallationDetail'
 import FicheChantier from '../../features/installations/fiche/FicheChantier'
 import { useDeepLinkId } from '../../hooks/useDeepLinkId'
@@ -76,6 +78,10 @@ function writeLastSeen(iso) {
     safeStorage()?.setItem(LAST_SEEN_KEY, iso)
   } catch { console.warn('InstallationsPage (writeLastSeen) : stockage indisponible') }
 }
+
+const sansAccents = (texte) => texte.normalize('NFD').replace(/\p{M}/gu, '')
+const sansAccentsDe = (inst) => Object.fromEntries(
+  Object.entries(inst).map(([cle, v]) => [cle, typeof v === 'string' ? sansAccents(v) : v]))
 
 // Fin de lot L5 — refus SERVEUR d'un glisser, dit en clair : la raison servie
 // (`statut`, `transition_block_reason`, `detail`) ou une phrase de repli, jamais
@@ -338,7 +344,12 @@ export default function InstallationsPage() {
   const nouveauxIds = useMemo(() => new Set(nouveaux.map((it) => it.id)), [nouveaux])
 
   const filtered = useMemo(() => {
-    const base = filterInstallations(items, filters)
+    // Verdict 3 (A5) — « kenitra » trouve « Kénitra » : la recherche lit les mêmes champs, sans accents des deux côtés.
+    let base = filterInstallations(items, { ...filters, q: '' })
+    if (filters.q?.trim()) {
+      const trouves = new Set(filterInstallations(base.map(sansAccentsDe), { q: sansAccents(filters.q) }).map((it) => it.id))
+      base = base.filter((it) => trouves.has(it.id))
+    }
     return filters.nouveaux ? base.filter((it) => nouveauxIds.has(it.id)) : base
   }, [items, filters, nouveauxIds])
 
@@ -428,9 +439,15 @@ export default function InstallationsPage() {
     // Fin de lot L5 — glisser refusé par le serveur : la phrase revient à la vue
     // (bandeau au-dessus du tableau), la carte reste dans sa colonne, on relit.
     if (auGlisser) {
-      return dispatch(updateInstallation({ id: inst.id, data: { statut } })).unwrap()
-        .then(reussi)
-        .catch((err) => { refetch(); return refusEnClair(inst, err) })
+      // Verdict 3 (A3) — le bandeau est le SEUL message : la bulle d'erreur commune est tue pour cette requête.
+      return installationsApi.deplacerChantier(inst.id, statut)
+        .then((res) => { dispatch(upsertInstallation(res.data)); return reussi() })
+        .catch((err) => {
+          // « Annuler » du dialogue « Passer outre » : rien n'a échoué, aucun refus à redire (comme la fiche).
+          if (estRefusFranchissable(err)) return undefined
+          refetch()
+          return estEcritureExpiree(err) ? MESSAGE_ECRITURE_EXPIREE : refusEnClair(inst, err?.response?.data)
+        })
     }
     return changeStatusStrict(inst, statut).then(reussi)
       .catch((e) => { toast.error(e?.message || 'Changement de statut impossible.'); refetch() })

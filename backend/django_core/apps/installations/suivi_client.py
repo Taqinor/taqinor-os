@@ -37,6 +37,8 @@ MOTS_DU_CLIENT = {
     'cloture': ('Dossier complet et garanties', 'date_cloture'),
 }
 
+LIBELLE_MATERIEL_RECU = 'Matériel reçu'
+
 CLES = ('societe', 'client_nom', 'salutation_client', 'etape_courante', 'etapes',
         'pose', 'equipe', 'nouvelles', 'garanties', 'documents', 'conseiller')
 
@@ -63,9 +65,9 @@ def _iso(valeur):
 
 
 def _prenom(user):
-    """Prénom seul ; jamais l'identifiant de connexion ni un e-mail."""
-    prenom = (getattr(user, 'first_name', '') or '').strip() if user else ''
-    return prenom if prenom and '@' not in prenom else None
+    """Prénom seul, par la règle unique ``nom_public`` : jamais l'identifiant
+    de connexion ni un courriel, même saisis dans le champ prénom."""
+    return nom_public(user)
 
 
 def nom_public(user):
@@ -109,7 +111,7 @@ def _equipe_sur_place(installation):
     return False
 
 
-def _etapes(installation):
+def _etapes(installation, debut_reel=None):
     # Rejeu C1 — même date d'étape que la frise de la fiche (jalon saisi,
     # sinon passage noté au journal, sinon création pour « signé ») : la
     # fiche ne dit plus « Signé 24 déc. » quand la page du client ne dit rien.
@@ -124,6 +126,15 @@ def _etapes(installation):
         libelle, champ_date = MOTS_DU_CLIENT[cle]
         etat = 'fait' if i < rang or tout_fait else ('en_cours' if i == rang else 'a_venir')
         date = _date_atteinte(installation, cle, journal) if champ_date else None
+        if cle == 'en_cours' and debut_reel is not None and etat != 'a_venir':
+            date = debut_reel  # PC3-02 — même premier jour que le bloc « pose »
+        if cle == 'materiel_commande' and etat != 'a_venir':
+            # Rejeu tour 2 — matériel entièrement reçu : la page le dit, avec
+            # la date de réception (« reçu le 15 déc. »), plus la commande.
+            from apps.achats.selectors import date_materiel_recu_du_chantier
+            recu = date_materiel_recu_du_chantier(installation)
+            if recu is not None:
+                libelle, date = LIBELLE_MATERIEL_RECU, recu
         # ACHT1519 — chronologie croissante dans l'ordre des étapes : une date
         # antérieure à une étape précédente, ou portée par une étape pas
         # encore atteinte, est OMISE (jamais corrigée).
@@ -171,7 +182,9 @@ def nouvelles(etapes, photos=()):
     DATÉS (dates déjà filtrées par ``_etapes``), plus les ``photos`` relues
     (lignes prêtes, ACHT1903) ; de la plus récente à la plus ancienne, au plus
     ``MAX_NOUVELLES``. Une étape sans date ne produit aucune ligne."""
-    lignes = [{'type': 'etape', 'date': e['date'], 'texte': NOUVELLE_D_ETAPE[e['cle']],
+    lignes = [{'type': 'etape', 'date': e['date'],
+               'texte': ('Votre matériel est reçu.' if e['libelle'] == LIBELLE_MATERIEL_RECU
+                         else NOUVELLE_D_ETAPE[e['cle']]),
                'photo_url': None}
               for e in etapes
               if e['date'] and e['etat'] != 'a_venir' and e['cle'] in NOUVELLE_D_ETAPE]
@@ -191,25 +204,37 @@ def _de_l_entete(nom, installation):
     return selecteur(installation) if selecteur is not None else None
 
 
+def _salutation(installation):
+    """Salutation de l'en-tête (ACHT1501), rendue NEUTRE quand ni civilité ni
+    prénom ne sont connus : ``appel`` ``None`` (« Bonjour, »), jamais
+    « Bonjour Coopérative » ni un nom de famille seul."""
+    lue = _de_l_entete('salutation_client', installation)
+    if lue and not (lue.get('civilite') or lue.get('prenom')):
+        lue = {**lue, 'appel': None}
+    return lue
+
+
 def _conseiller(installation):
     """ACHT1502 — ``{prenom, telephone}`` du conseiller : le commercial du lead
-    (sélecteur de l'en-tête), à défaut le créateur du devis (prénom seul).
-    ``telephone`` ``None`` sans numéro saisi : l'écran garde celui de la
-    société. Jamais un identifiant ni un courriel ; ``None`` sans prénom."""
+    et lui seul (sélecteur de l'en-tête, la MÊME règle que la fiche). L'auteur
+    du devis n'est PAS un conseiller : sans commercial sur le lead, ``None``,
+    et la page dit le contact de la société (clé ``societe``), jamais un nom
+    de personne. ``telephone`` ``None`` sans numéro saisi. Jamais un
+    identifiant ni un courriel."""
     lu = _de_l_entete('conseiller_du_chantier', installation) or {}
     prenom = (lu.get('prenom') or '').strip()
     if prenom and '@' not in prenom:
         return {'prenom': prenom, 'telephone': (lu.get('telephone') or '').strip() or None}
-    devis = installation.devis if installation.devis_id else None
-    prenom = _prenom(getattr(devis, 'created_by', None))
-    return {'prenom': prenom, 'telephone': None} if prenom else None
+    return None
+
+
+def _chemin_compte_rendu(jeton):
+    return '/intervention-rapport/' + jeton
 
 
 def _documents(installation, request):
     """Seulement les comptes rendus dont le lien public EXISTE déjà et est
     servi aujourd'hui (même règle que la page publique du compte rendu)."""
-    from apps.ventes.services import public_url
-
     from .public_views import _rapport_publiable
     docs = []
     interventions = (Intervention.objects
@@ -221,7 +246,9 @@ def _documents(installation, request):
             docs.append({
                 'libelle': "Compte rendu d'intervention",
                 'date': _iso(interv.date_realisee),
-                'url': public_url(f'/intervention-rapport/{interv.lien_rapport_token}', request),
+                # PC3-03 — chemin RELATIF : la page du client l'ouvre sur sa
+                # propre origine (l'écran), jamais sur l'hôte du serveur.
+                'url': _chemin_compte_rendu(interv.lien_rapport_token),
             })
     return docs
 
@@ -239,11 +266,16 @@ def suivi_client(installation, request=None):
     from .photos_client import nouvelles_du_chantier
     from .selectors import membres_intervention
 
-    etape_courante, etapes = _etapes(installation)
+    # PC3-02 — UNE date de pose pour toute la page, celle de la fiche
+    # (``entete_chantier.equipe_pose``) : pose commencée = son premier jour
+    # réel, sinon la date de pose du chantier (règle du module).
+    from .carte_chantier import pose_commencee
+    en_cours = pose_commencee(installation)
+    etape_courante, etapes = _etapes(installation, en_cours.get('debut_pose'))
     pose_interv = intervention_de_pose(installation)
     # ACHT1519 — la fin suit la règle unique (``fin_de_pose``), plus la fin
     # prévue brute ; ``a_venir`` et les fenêtres : jamais dans le passé.
-    debut = date_de_pose(installation)
+    debut = en_cours.get('debut_pose') or date_de_pose(installation)
     fin = fin_de_pose(installation, debut) if debut is not None else None
     a_venir = None if debut is None else debut >= aujourd_hui_local()
     fenetre = pose_interv if (a_venir and arrivee_a_venir(pose_interv)) else None
@@ -251,7 +283,7 @@ def suivi_client(installation, request=None):
     data = {
         'societe': _societe(installation.company),
         'client_nom': (getattr(client, 'nom', '') or '').strip() or None,
-        'salutation_client': _de_l_entete('salutation_client', installation),
+        'salutation_client': _salutation(installation),
         'etape_courante': etape_courante,
         'etapes': etapes,
         'pose': {
@@ -261,6 +293,8 @@ def suivi_client(installation, request=None):
             'fenetre_debut': _iso(getattr(fenetre, 'fenetre_debut', None)),
             'fenetre_fin': _iso(getattr(fenetre, 'fenetre_fin', None)),
             'a_venir': a_venir,
+            'commencee': bool(en_cours.get('debut_pose')),
+            'jour': en_cours.get('pose_du_jour'),  # {n, total} ou None
             # ACHT1902 — source unique ``confirmation_pose`` (forme réduite).
             'confirmation_client': confirmation_client(installation),
             'equipe_sur_place': _equipe_sur_place(installation),

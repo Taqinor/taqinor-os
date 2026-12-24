@@ -521,11 +521,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # CIQ621 — dérogation Directeur (motif) aux travaux sans convention.
         motif_derogation_8221 = (
             self.request.data.get('motif_derogation_8221') or '').strip()
-        if 'custom_data' in serializer.validated_data:  # ACSV113
-            from ..jalon_reception import CLE_RECEPTION_DEFAITE as cle
-            cd = {k: v for k, v in (serializer.validated_data['custom_data'] or {}).items() if k != cle}
-            cd.update({k: v for k, v in (old.custom_data or {}).items() if k == cle})
-            serializer.validated_data['custom_data'] = cd
+        from ..date_de_pose import regler_patch
+        regler_patch(serializer.validated_data, old)  # ACSV113 + estampille
         with transaction.atomic():
             # ACNC31 — état « avant » relu SOUS VERROU (deux PATCH croisés : le
             # second voit la transition du premier) ; l'instance du sérialiseur
@@ -1953,7 +1950,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # `chantier_receptionne` (YSERV4 → NPS compta, contrat d'entretien sav,
         # baseline monitoring), ni `notifier_reception_solde_a_facturer`
         # (YSERV7), ni la note « Chantier réceptionné… ». Il délègue désormais.
-        from ..services import TransitionRefusee, changer_statut_chantier
+        from ..regles_etape import avancer_par_etape
+        from ..services import TransitionRefusee
         canon_old = Installation.canonical_statut(inst.statut)
         statut_cible = inst.statut
         if (cible.statut_legacy
@@ -1963,8 +1961,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         motif_override = (request.data.get('motif_override_acompte')
                           or '').strip()
         try:
-            changer_statut_chantier(
-                inst, statut_cible, request.user, etape=cible,
+            avancer_par_etape(  # ACHT1531 : même garde que le PATCH
+                inst, statut_cible, request, etape=cible,
                 motif_override_acompte=motif_override,
                 motif_derogation_8221=(
                     request.data.get('motif_derogation_8221') or '').strip())

@@ -97,7 +97,8 @@ class JourneeTerrainTests(TestCase):
         self._iv()
         data = self._lire()
         exemple = CONTRAT['exemple']
-        self.assertEqual(set(data), {'date', 'stops', 'demain'})
+        self.assertEqual(set(data), {'date', 'stops', 'demain', 'fuseau'})
+        self.assertEqual(data['fuseau'], 'Africa/Casablanca')
         stop = data['stops'][0]
         for cle in exemple['stops'][0]:  # clés du contrat, dont les 4 neuves
             self.assertIn(cle, stop)
@@ -130,6 +131,24 @@ class JourneeTerrainTests(TestCase):
         self.assertIsNone(stop['contact_site_telephone'])
         self.assertIsNone(stop['contact_site_nom'])
         self.assertNotIn('0612345678', json.dumps(stop, default=str))
+
+    def test_contact_refuse_aucun_numero_sur_la_liste_ni_la_fiche_d_intervention(self):
+        """ACHT1516 — même règle sur ``GET interventions/`` et
+        ``GET interventions/<id>/`` (ouvertes au technicien) : le numéro d'un
+        client opposé ne sort pas ; celui d'un client joignable sort."""
+        base = URL.replace('ma-tournee/', '')
+        stop = self._avec_contact()
+        for url in (base, f"{base}{stop['id']}/"):
+            r = self.api.get(url)
+            self.assertEqual(r.status_code, 200, url)
+            self.assertIn('0612345678', json.dumps(r.data, default=str), url)
+        Lead = type(Installation.objects.get(pk=self.inst.pk).lead)
+        Lead.objects.filter(pk=Installation.objects.get(pk=self.inst.pk).lead_id).update(
+            ne_plus_contacter=True)
+        for url in (base, f"{base}{stop['id']}/"):
+            r = self.api.get(url)
+            self.assertEqual(r.status_code, 200, url)
+            self.assertNotIn('0612345678', json.dumps(r.data, default=str), url)
 
     def test_sans_contact_null_et_nom_seul_sans_appel(self):
         self._iv()
@@ -363,6 +382,19 @@ class JourneeTerrainTests(TestCase):
                 hours=8, minutes=10))
         stop = self._lire()['stops'][0]
         self.assertEqual(stop['bilan_du_jour']['duree_sur_site_min'], 490)
+
+    def test_duree_sur_site_des_l_arrivee_sans_retour_declare(self):
+        """Tour 2 — arrivée d'aujourd'hui, retour pas encore déclaré : la durée
+        court depuis l'arrivée (calculée par ``_duree_sur_site``)."""
+        from apps.installations.journee_terrain import _duree_sur_site
+        iv = self._iv()
+        maintenant = timezone.now()
+        iv.arrivee_site_le, iv.retour_depot_le = maintenant - timedelta(minutes=45), None
+        self.assertEqual(_duree_sur_site(iv, maintenant), 45)
+        iv.arrivee_site_le = maintenant - timedelta(days=2)  # arrivée d'un autre jour
+        self.assertIsNone(_duree_sur_site(iv, maintenant))
+        iv.arrivee_site_le = None
+        self.assertIsNone(_duree_sur_site(iv, maintenant))
 
     def test_demain_chantier_et_a_charger(self):
         self.assertIsNone(self._lire()['demain'])  # rien demain
