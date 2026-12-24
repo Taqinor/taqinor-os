@@ -17,6 +17,7 @@ import { libelleSource } from './DiagrammePertes.helpers'
 import { MOTIF_PRODUCTION_NULLE, productionNulleAvecPanneaux } from './chiffresServis'
 import Pourquoi from '../commun/Pourquoi'
 import { lienManque } from './lienManque'
+import MentionPoseEnregistree from './MentionPoseEnregistree'
 
 /* ============================================================================
    CALX65 — DIRE, DANS L'ATELIER, LAQUELLE DES DEUX PRODUCTIONS PARLE.
@@ -371,6 +372,7 @@ export function EcartPvgis({ validation }) {
     <p className="text-sm text-muted-foreground" data-testid="acal854-ecart-pvgis">
       {`Comparé à PVGIS au même endroit${validation.pertes_totales?.egales === true ? ', à pertes système égales' : ''}${sans} : `}{formatEcartPct(pct)}
       <Pourquoi cle="production.ecart_pvgis" valeurs={{ validation }} />{/* ACAL873 */}
+      <MentionPoseEnregistree />
       {sansVerdict && (
         <span className="block text-xs" data-testid="acal854-sans-verdict">
           {'écart publié sans verdict — la tolérance n\'est pas réglée ('}

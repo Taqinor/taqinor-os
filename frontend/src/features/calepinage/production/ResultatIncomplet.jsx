@@ -8,6 +8,7 @@ import { kwh } from './ResultatHeros.helpers'
 import { GrosChiffre } from './TuilesResultat'
 import { champsDuResultat, compteDuResultat, socleServi } from './ResultatIncomplet.helpers'
 import { libelleChamp } from '../equipements/FichesIncompletes.helpers'
+import MentionPoseEnregistree from './MentionPoseEnregistree'
 
 /* ACAL700 / ACAL1833 — L'ÉTAT « RÉSULTAT INCOMPLET » (maquette v2 ResultatsIncomplet.dc.html) :
    un plafond, pas un résultat. Tout est SERVI (`production.total`, `cascade.a_renseigner`,
@@ -326,6 +327,7 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
   }
   return (
     <div className="cal-resinc" data-testid="acal700-incomplet">
+      <MentionPoseEnregistree />
       <div className="cal-resinc-haut">
         <div className="cal-resinc-colonne">
           <section className="cal-res-tuile cal-resinc-plafond" aria-label={`${nom}, au plus`}>

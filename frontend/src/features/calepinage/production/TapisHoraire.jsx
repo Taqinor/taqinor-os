@@ -15,6 +15,7 @@ import { ChartEmpty, ChartFrame, ChartTooltip } from '../../../ui/charts'
 import {
   CHART_GRID_STYLE, CHART_TOKENS, animationDuration,
 } from '../../../ui/charts/chart-theme.js'
+import MentionPoseEnregistree from './MentionPoseEnregistree'
 
 /* ============================================================================
    CALX64 — LE TAPIS DE CHALEUR JOUR × HEURE, ET LA JOURNÉE TYPE PAR MOIS.
@@ -276,6 +277,7 @@ export default function TapisHoraire({
 
   return (
     <Card className="flex flex-col gap-3 p-4" data-testid="cal-tapis">
+      <MentionPoseEnregistree />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-semibold">
           {serie?.tronquee ? 'Série journalière (météo pluriannuelle)' : 'Série horaire'}

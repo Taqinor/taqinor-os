@@ -7,6 +7,7 @@ import Pourquoi from '../commun/Pourquoi'
 import {
   kwh, motifsDesQuantilesAbsents, nonCalculee, nonPublie, pourcentagePerf,
 } from './ResultatHeros.helpers'
+import MentionPoseEnregistree from './MentionPoseEnregistree'
 
 /* ACAL443 — LA HIÉRARCHIE DU RÉSULTAT : un chiffre héros (P50 annuel), trois
    secondaires, le détail statistique replié. Aucun calcul : chaque valeur est
@@ -41,6 +42,7 @@ export default function ResultatHeros({ total, simule, motif, avertissements, pl
   const kwcPose = resultat?.pose?.kwc
   return (
     <div className="flex flex-col gap-3" data-testid="cal236-total">
+      <MentionPoseEnregistree />
       <Stat
         tone="impact"
         label={<>Production annuelle (P50)<Pourquoi cle="production.p50_kwh" valeurs={{ ...servi, pose: resultat?.pose }} /></>}

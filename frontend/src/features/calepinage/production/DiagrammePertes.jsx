@@ -18,6 +18,7 @@ import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
 import useExpertParUrl from './useExpertParUrl'
 import LimitesConnues from './LimitesConnues'
 import Pourquoi from '../commun/Pourquoi'
+import MentionPoseEnregistree, { PoseEnregistree } from './MentionPoseEnregistree'
 
 /* ============================================================================
    CAL143 — LE DIAGRAMME DE PERTES (Sankey/cascade) DU MODULE.
@@ -104,10 +105,11 @@ export default function DiagrammePertes({ calepinageId, sourcesOuvertes, onSourc
   const perime = data?.simulation_perimee === true
 
   return (
-    <>
+    <PoseEnregistree calepinageId={id} total={data?.pose?.total_modules}>
       <RetourAtelier calepinageId={id} />
       <Card className="flex flex-col gap-3 p-4" data-testid="cal143-panneau">
       <h2 className="text-base font-semibold">Diagramme de pertes</h2>
+      <MentionPoseEnregistree />
       {perime && <BandeauPerime motif={data?.motif} calepinageId={id} />}
       <BandeauBorneHaute total={data?.production?.total} />
       {/* CALX48 — les manques restent affichés par le panneau Production
@@ -140,7 +142,7 @@ export default function DiagrammePertes({ calepinageId, sourcesOuvertes, onSourc
       )}
       {expert && <LimitesConnues cascade={data?.cascade} />}
     </Card>
-    </>
+    </PoseEnregistree>
   )
 }
 

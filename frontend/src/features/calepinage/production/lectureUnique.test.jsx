@@ -1121,3 +1121,31 @@ describe('UN-CHIFFRE-PANNEAUX — le « ? » du P50 dit les raccordés SUR les p
     expect(await screen.findByText(attendu)).toBeInTheDocument()
   })
 })
+
+/* UN-CHIFFRE-RESULTATS (rejeu 5, R5-3) — la pose à l’écran n’est pas l’enregistrée (le signal de l’en-tête) : chaque bloc
+   de nombres servis du dossier `production/` le dit, une fois ; la pose à jour : rien. */
+describe('UN-CHIFFRE-RESULTATS — les blocs de l’Expert disent « pose enregistrée » quand la pose à l’écran diffère', () => {
+  const MENTION = '[data-zone="pose-enregistree"]'
+  afterEach(() => { localStorage.removeItem('calepinage.mode_expert.anonyme') })
+
+  it('tuiles, sur la durée, graphique, tableaux, postes, diagramme de pertes', async () => {
+    localStorage.setItem('calepinage.mode_expert.anonyme', '1')
+    const { publierPoseModifiee } = await import('../atelier/simulationFraiche')
+    oublierLecturesServies()
+    const servi = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    Object.assign(servi, { simule: true, simulation_perimee: false, production_nature: 'simulation_a_jour' })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi })
+    render(<MemoryRouter><PanneauProduction calepinageId={61} /><DiagrammePertes calepinageId={61} /></MemoryRouter>)
+    await screen.findByTestId('cal236-total')
+    await screen.findByTestId('cal143-panneau')
+    expect(document.querySelectorAll(MENTION)).toHaveLength(0)
+    act(() => publierPoseModifiee(61, true))
+    for (const bloc of ['cal236-total', 'acal710-ligne', 'acal453-graphique', 'acal1617-grille-production', 'acal696-carte', 'cal143-panneau']) {
+      const mentions = screen.getByTestId(bloc).querySelectorAll(MENTION)
+      expect(mentions, bloc).toHaveLength(1)
+      expect(mentions[0].textContent, bloc).toMatch(/pose enregistrée/)
+    }
+    act(() => publierPoseModifiee(61, false))
+    expect(document.querySelectorAll(MENTION)).toHaveLength(0)
+  })
+})

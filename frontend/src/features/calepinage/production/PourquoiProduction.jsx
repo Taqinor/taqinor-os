@@ -3,6 +3,7 @@ import { formatNumber } from '../../../lib/format'
 import { useModeExpert } from '../atelier/modeExpert'
 import { libelleSource } from './DiagrammePertes.helpers'
 import useExplications from '../commun/useExplications'
+import MentionPoseEnregistree from './MentionPoseEnregistree'
 
 /* ============================================================================
    ACAL880 — « POURQUOI CE CHIFFRE ? » SOUS LA PRODUCTION (niveau expert).
@@ -47,6 +48,7 @@ export default function PourquoiProduction({ cascade }) {
       </button>
       {ouvert && (
         <ol className="flex flex-col gap-2 text-sm" data-testid="acal880-postes">
+          <li><MentionPoseEnregistree /></li>
           {postes.map((p) => (
             <li key={p.etape} className="rounded-md border border-border p-3" data-testid={`acal880-poste-${p.etape}`}>
               <p className="font-medium">

@@ -1,6 +1,7 @@
 import { formatNumber } from '../../../lib/format'
 import { useModeExpert } from '../atelier/modeExpert'
 import { kwh, nonCalculee } from './ResultatHeros.helpers'
+import MentionPoseEnregistree from './MentionPoseEnregistree'
 
 /* ACAL848 — « Existant / Ajouté / Total » (niveau expert). Rendu seulement quand le serveur publie
    `production.parties` (ACAL843 : un pan du document est `existant`) ; sans lui, le panneau est
@@ -18,6 +19,7 @@ export default function PartiesProduction({ parties }) {
   return (
     <details data-testid="acal848-parties" className="text-sm">
       <summary className="min-h-11 cursor-pointer text-muted-foreground">Existant et ajouté</summary>
+      <MentionPoseEnregistree />
       <table className="mt-2 w-full text-left">
         <thead>
           <tr className="text-xs text-muted-foreground">

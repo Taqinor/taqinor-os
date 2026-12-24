@@ -46,6 +46,7 @@ import PrixARenseigner from '../commun/PrixARenseigner'
 import CorrectionFiche from '../commun/CorrectionFiche'
 import { phrasePrixARenseigner, postesDuMotif } from '../commun/prixARenseigner.helpers'
 import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
+import MentionPoseEnregistree, { PoseEnregistree } from './MentionPoseEnregistree'
 
 /* ============================================================================
    CAL236 — LE PANNEAU « PRODUCTION » DU MODULE.
@@ -718,7 +719,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   const geometriePresente = (data?.pose?.total_modules ?? 0) > 0 && data?.simule === true
 
   return (
-    <>
+    <PoseEnregistree calepinageId={id} total={data?.pose?.total_modules}>
       <RetourAtelier calepinageId={id} />
       <Card className="flex flex-col gap-4 p-4" data-testid="cal236-panneau">
       {/* ACAL872 — le « ? » de la production annuelle, phrase du registre. */}
@@ -760,6 +761,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
       {data?.simule && <SourceMeteo meteo={data?.meteo} />}
       {data?.simule && <IncertitudeSigma incertitude={data?.incertitude} />}
       {!perime && <div className="grid gap-4 grid-cols-1" data-testid="acal1617-grille-production">
+        <MentionPoseEnregistree />
         <div className="min-w-0">
           <p className="mb-1 text-xs font-medium text-muted-foreground">Production mensuelle</p>
           <TableauMensuel mensuel={production?.mensuel} production={production} />
@@ -791,6 +793,6 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
       motifConsommation={raisonPartAbsente(data)} />}
     {/* ACAL781 — « Charges ajoutées » est placée SOUS la journée type (ACAL446) : après le tapis, jamais au-dessus. */}
     <ChargesAjoutees consommation={data?.consommation} />
-    </>
+    </PoseEnregistree>
   )
 }
