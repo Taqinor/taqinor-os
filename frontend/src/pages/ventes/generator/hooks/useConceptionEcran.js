@@ -139,6 +139,7 @@ export function reunirOptions(sans, avec) {
   return {
     ...sans,
     option_retenue: avec.option_retenue === 'avec' ? 'avec' : sans.option_retenue,
+    livrabilite: avec.livrabilite ?? null, // MAJEUR1 — le verdict de l'option avec, celui de SON aperçu
     valeurs: { sans: sans.valeurs?.sans || premiere(sans), avec: avec.valeurs?.avec || premiere(avec) },
     blocs: { ...(sans.blocs || {}), etude_horaire_sans: sans.blocs?.etude_horaire,
       etude_horaire: avec.blocs?.etude_horaire,

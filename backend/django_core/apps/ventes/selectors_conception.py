@@ -151,6 +151,7 @@ def _production_nulle(lu):
 
 
 def _forme(version, suivi_des_devis=True, peremption=True, payback=True):
+    from .conception.livrabilite import livrabilite
     from .conception.moteur import CLES_SORTIE
     forme = {cle: getattr(version, cle) for cle in CLES_SORTIE}
     suivi = suivi_des_devis and version.lead_id
@@ -166,6 +167,7 @@ def _forme(version, suivi_des_devis=True, peremption=True, payback=True):
         calcule_le=version.calcule_le.isoformat(), perimee=_perimee(version, lu) if peremption else False,
         production_comptee=_phrase_production_comptee(lu) if pose else None,
         production_nulle=_production_nulle(lu),
+        livrabilite=livrabilite(version.etat, version.marche, version.option_retenue, version.valeurs, version.blocs),
         brouillons_a_mettre_a_jour=_brouillons_a_mettre_a_jour(version) if suivi else [],
         ecart_devis=ecart_devis(_devis_envoye_du_lead(version)) if suivi else [])
     forme['valeurs'], forme['payback_devis'] = (_payback_servi(version, forme['valeurs']) if payback

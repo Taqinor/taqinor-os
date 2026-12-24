@@ -33,7 +33,7 @@ CONTRAT = DOSSIER / 'conception_lead.json'
 CLES_RESULTAT = {
     'etat', 'refus', 'marche', 'option_retenue', 'valeurs', 'blocs',
     'suppositions', 'entrees_utilisees', 'empreinte', 'niveau_regles',
-    'version_moteur',
+    'version_moteur', 'livrabilite',
 }
 #: Ce que la version RANGÉE ajoute (§4, §5) ; ``lead`` / ``calepinage`` /
 #: ``empreinte_pose`` : le porteur et la pose utilisée (ADEV131).
@@ -1256,7 +1256,7 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
 
     def _forme_du_contrat(self, resultat):
         sortie = resultat.sortie()
-        self.assertEqual(set(sortie), CLES_RESULTAT)
+        self.assertEqual(set(sortie), CLES_RESULTAT - {'livrabilite'})  # servie, pas du moteur
         self.assertEqual(_cles_interdites(_json(sortie)) + _cles_interdites(_json(resultat.etude_params))
                          + _cles_interdites(_json(resultat.conception_electrique))
                          + _cles_interdites(_json(resultat.journal)), [])

@@ -14,7 +14,7 @@ import {
 } from '../../../../features/ventes/solar'
 import { consoAnnuelleDepuisFactures } from '../../../../features/ventes/calc/tarifs.js'
 import {
-  lignesAffichables, verdictBatteriePourTaille, falaiseAffichable, glitchAnnuel,
+  lignesAffichables, verdictOptionAvec, falaiseAffichable, glitchAnnuel,
   donneesHorairesDeConception, serieEconomiesMensuelles,
 } from '../../../../features/ventes/etudeHorairePreviewPur'
 import { toucheNbPanneauxPourComposition } from '../../../../features/ventes/quote/sizingReducer'
@@ -258,13 +258,10 @@ export function useApercuEtude(ctx) {
   const apercuProductionKwhAvec = (chiffres && valeursServies.sans && valeursServies.avec
     && chiffres.productionAvec !== chiffres.productionSans) ? chiffres.productionAvec : null
   const apercuEcoSans = chiffres?.ecoSans ?? null
-  // CJ2b — le moteur dit, POUR LA TAILLE CHIFFRÉE (le kWc de l'option avec de la
-  // MÊME conception), si l'option batterie est électriquement livrable ; sinon
-  // les cartes « Avec batterie » affichent la raison, aucun montant.
-  const kwcAvecServi = (valeursServies.avec || valeursServies.sans)?.puissance_kwc?.valeur ?? null
-  const verdictBatterieServeur = etudeHoraireAnnuelAvec
-    ? verdictBatteriePourTaille(lignesAffichables(etudeHoraireDonneesPourAvec?.dimensionnement), kwcAvecServi)
-    : null
+  // CJ2b / MAJEUR1 — le moteur dit si l'option batterie est livrable à SA taille
+  // (`livrabilite`, le verdict que lit aussi la fiche du lead) ; sinon les cartes
+  // « Avec batterie » affichent la raison, aucun montant.
+  const verdictBatterieServeur = verdictOptionAvec(conceptionEcran.conception)
   const batterieInvendableServeur = verdictBatterieServeur
     ? !verdictBatterieServeur.vendable : false
   // E7d (CI e2e figures-parite) — les deux options montrées, la conception n'en sert

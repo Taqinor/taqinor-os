@@ -16,7 +16,7 @@ import { formatNumber, formatMAD } from '../../../lib/format'
 import {
   balayageStockageAffichable, LIBELLES_MOIS,
 } from '../../../features/ventes/etudeHorairePreview'
-import { facturesRecaleesAffichables, motivationAffichable } from '../../../features/ventes/etudeHorairePreviewPur'
+import { facturesRecaleesAffichables, motivationAffichable, phraseNonLivrable } from '../../../features/ventes/etudeHorairePreviewPur'
 import { moteur } from '../../../features/ventes/quote/valeur'
 import { SAISON_LABELS, fmtNum } from '../../../features/ventes/quote/ecranDefauts.js'
 import CarteMetrique, { GenCardHeader } from './CarteMetrique'
@@ -534,8 +534,7 @@ export default function ApercuSimulation({
                   {batterieInvendableServeur ? (
                     <p className="text-xs text-muted-foreground"
                        data-testid="etude-horaire-batterie-invendable">
-                      Option batterie non livrable pour cette taille :{' '}
-                      {verdictBatterieServeur.raison}
+                      {phraseNonLivrable(verdictBatterieServeur)}
                     </p>
                   ) : (
                     <>

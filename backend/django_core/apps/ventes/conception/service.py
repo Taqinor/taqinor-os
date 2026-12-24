@@ -336,6 +336,7 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
 
     from apps.ventes.conception.champs import CHAMPS_ENTREES
     from apps.ventes.conception.entrees import marche_du_lead
+    from apps.ventes.conception.livrabilite import livrabilite
     from apps.ventes.conception.moteur import calculer_conception, reglages_lus_sans_creer, sans_cles_interdites
     from apps.ventes.domain.composition_imposee import imposition_du_corps
 
@@ -371,7 +372,10 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
         _tailles_des_options(resultat)
     for champ in saisies:
         resultat.entrees_utilisees[champ] = {'valeur': _en_json(getattr(copie, champ)), 'source': 'saisie'}
-    return sans_cles_interdites(_en_json(resultat.sortie())), None
+    sortie = sans_cles_interdites(_en_json(resultat.sortie()))
+    # MAJEUR1 — le même verdict que la fiche du lead (``selectors_conception._forme``), de la même fonction.
+    return dict(sortie, livrabilite=livrabilite(*(
+        sortie[cle] for cle in ('etat', 'marche', 'option_retenue', 'valeurs', 'blocs')))), None
 
 
 def _tailles_des_options(resultat):

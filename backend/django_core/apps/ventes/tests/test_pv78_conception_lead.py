@@ -1181,3 +1181,71 @@ class PoseAuSolDonneLeCompteTests(*_fabriques_de_la_pose(), TestCase):
         self.assertEqual(set(_comptes(Devis.objects.get(pk=intact.pk)).values()), {408})
         for pk, photo in figes.items():
             self.assertEqual(_photo_devis(pk), photo)
+
+
+def _fabriques_de_la_livrabilite():
+    from apps.ventes.tests import test_conception_lead as c
+    return (*_fabriques_de_la_pose(), c._emprunt(c.ServirConceptionTests, '_api'))
+
+
+class FicheEtDevisMemeVerdictTests(*_fabriques_de_la_livrabilite(), TestCase):
+    """MAJEUR1 — la fiche du lead (``GET conception/<lead>/``) et l'écran de devis (``POST conception/apercu/``)
+    disent la même option livrable et les mêmes économies."""
+
+    @staticmethod
+    def _retenue(corps):
+        """L'option que l'écran dit « retenue » (``CarteConception.jsx``)."""
+        return (corps['livrabilite'] or {}).get('option', corps['option_retenue'])
+
+    @staticmethod
+    def _ligne_du_devis(corps):
+        """La ligne du tableau des tailles à la taille de l'option avec batterie du devis."""
+        return next(li for li in corps['blocs']['dimensionnement']['tableau']
+                    if 'avec' in (li.get('taille_du_devis') or []))
+
+    def test_cinquante_leads_option_retenue_livrable_au_devis_memes_economies(self):
+        """50 leads tirés (graine fixe), deux sur trois avec une pose. Mutant « la fiche lit ``option_retenue`` » :
+        rouge sur chaque pose trop petite pour remplir la batterie."""
+        import random
+
+        from apps.calepinage.models import Calepinage
+        from apps.crm.models import Lead
+        from apps.ventes.conception import porte_calepinage as P
+        from apps.ventes.domain import regles_calcul as RC
+        from apps.ventes.tests import test_conception_lead as c
+
+        company, modele = self._cas('res_facture_dirhams')
+        c._reglages_de_la_societe(company)
+        api, tirage, pose = self._api(self._utilisateur(company)), random.Random(20261224), {}
+        for patch in (mock.patch.object(RC, 'REGLES_COURANTES', RC.REGLES_POSE_REELLE_2111),
+                      mock.patch.object(P, 'pose_du_calepinage', side_effect=lambda *a, **k: pose['du_lead']),
+                      mock.patch.object(P, 'productible_de_la_pose', return_value=self._servi())):
+            patch.start()
+            self.addCleanup(patch.stop)
+        verdicts = []
+        for rang in range(50):
+            facture, panneaux = tirage.randrange(400, 3001, 50), tirage.randint(2, 16)
+            lead = Lead.objects.create(company=company, nom=f'Lead {rang}', ville=modele.ville,
+                                       facture_hiver=facture)
+            calepinage = (Calepinage.objects.create(company=company, lead_id=lead.pk, titre='Toit')
+                          if rang % 3 else None)
+            pose['du_lead'] = self._pose(panneaux) if calepinage else None
+            self._relancer(lead, company, c._declencheur('pose_enregistree' if calepinage else 'remplissage'),
+                           **({'calepinage_id': calepinage.pk} if calepinage else {}))
+            fiche = api.get(c.URL_CONCEPTION % lead.pk).json()
+            devis = api.post(c.URL_APERCU, {'lead': lead.pk, 'calepinage': calepinage.pk if calepinage else None,
+                                            'entrees': {'facture_hiver': str(facture)}}, format='json').json()
+            with self.subTest(rang=rang, facture=facture, pose=panneaux if calepinage else None):
+                self.assertEqual((fiche['etat'], devis['etat']), ('complet', 'complet'), fiche['refus'])
+                livrable = self._ligne_du_devis(devis)['batterie_disponible']
+                verdicts.append(livrable)
+                self.assertEqual(self._retenue(fiche), 'avec' if livrable else 'sans')
+                self.assertEqual(self._retenue(devis), self._retenue(fiche))
+                if not livrable:  # la même raison, des mêmes valeurs
+                    self.assertFalse(fiche['livrabilite']['avec']['livrable'])
+                    self.assertEqual(fiche['livrabilite'], devis['livrabilite'])
+                for option in ('sans', 'avec'):
+                    self.assertEqual(*(round(corps['valeurs'][option]['economies_annuelles']['valeur'])
+                                       for corps in (fiche, devis)))
+        self.assertGreater(verdicts.count(False), 5)  # le tirage couvre les deux verdicts
+        self.assertGreater(verdicts.count(True), 5)

@@ -13,7 +13,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '../../../ui'
 import useConceptionLead, { relireConceptionLead } from './useConceptionLead'
 import { formatKwc, formatMAD, formatNumber } from '../../../lib/format'
-import { facturesRecaleesAffichables } from '../../ventes/etudeHorairePreviewPur'
+import { facturesRecaleesAffichables, phraseNonLivrable, verdictOptionAvec } from '../../ventes/etudeHorairePreviewPur'
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle } from '../../calepinage/production/productionNulle'
 
 const OPTIONS = [['sans', 'Sans batterie'], ['avec', 'Avec batterie']]
@@ -32,7 +32,9 @@ function Ligne({ libelle, children, testId }) {
   )
 }
 
-function Colonne({ option, titre, table, payback, retenue = false }) {
+// `nonLivrable` (MAJEUR1) : la phrase de l'écran de devis quand cette option n'est pas livrable à sa taille ; ni
+// économies ni retour alors.
+function Colonne({ option, titre, table, payback, retenue = false, nonLivrable = null }) {
   const panneaux = lire(table, 'nb_panneaux')
   const kwc = lire(table, 'puissance_kwc')
   const production = lire(table, 'production_annuelle')
@@ -73,14 +75,14 @@ function Colonne({ option, titre, table, payback, retenue = false }) {
         {m3 != null && <Ligne libelle="Eau pompée">{formatNumber(m3, { maxDecimals: 1 })} m³/jour</Ligne>}
         {/* R5F-N1 — en C&I, le retour lit l'économie du DEVIS (ses kWh, sa base) : quand elle diffère de
             celle de la conception, chacune est nommée pour ce qu'elle est (aucun chiffre changé). */}
-        {economies != null && (
+        {economies != null && !nonLivrable && (
           <Ligne libelle={payback?.devis_ref && table?.payback?.economie_annuelle != null
             && Math.round(table.payback.economie_annuelle) !== Math.round(economies)
             ? 'Économies (conception du lead)' : 'Économies'}>
             {formatMAD(economies, { decimals: 0 })}/an
           </Ligne>
         )}
-        {table?.payback !== undefined && !motifSeul && (
+        {table?.payback !== undefined && !motifSeul && !nonLivrable && (
           <Ligne libelle="Retour">
             {retour != null
               ? <>
@@ -111,7 +113,10 @@ function Colonne({ option, titre, table, payback, retenue = false }) {
           </Ligne>
         )}
       </dl>
-      {motifSeul && (
+      {nonLivrable && (
+        <p className="m-0 mt-1 text-xs text-warning" data-testid={`carte-conception-non-livrable-${option}`}>{nonLivrable}</p>
+      )}
+      {motifSeul && !nonLivrable && (
         <p className="m-0 mt-1 text-xs text-muted-foreground first-letter:uppercase"
           data-testid={`carte-conception-retour-motif-${option}`}>{motif}</p>
       )}
@@ -243,6 +248,9 @@ export default function CarteConception({ leadId, creeLe = null, calepinage = nu
   const valeurs = conception.valeurs || {}
   const colonnes = OPTIONS.filter(([cle]) => valeurs[cle])
   const deux = colonnes.length > 1
+  // MAJEUR1 — l'option retenue et la livrabilité sont celles que lit l'écran de devis (`livrabilite` servi).
+  const retenue = conception.livrabilite?.option ?? conception.option_retenue
+  const nonLivrable = phraseNonLivrable(verdictOptionAvec(conception))
   const nonCalcules = phrasesNonCalcule(valeurs)
   const raison = conception.declencheur?.raison
   // Décision du fondateur du 18/12/2026 (un seul chiffre partout) — la provenance SERVIE de la taille :
@@ -269,7 +277,8 @@ export default function CarteConception({ leadId, creeLe = null, calepinage = nu
       <div className="flex flex-wrap gap-3">
         {colonnes.map(([cle, libelle]) => (
           <Colonne key={cle} option={cle} titre={deux ? libelle : ''} table={valeurs[cle]}
-            payback={conception.payback_devis} retenue={deux && conception.option_retenue === cle} />
+            payback={conception.payback_devis} retenue={deux && retenue === cle}
+            nonLivrable={cle === 'avec' ? nonLivrable : null} />
         ))}
       </div>
       {panneauxPose != null && (
