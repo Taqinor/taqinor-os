@@ -22,6 +22,7 @@ vi.mock('./documents/premierePagePdf', () => ({ default: vi.fn(() => Promise.res
 // (création de l'élément `<a>` + clic) : le mocker prouve QUOI est
 // téléchargé (blob + nom), sans dépendre du DOM réel du téléchargement.
 const telechargerBlob = vi.fn()
+import { SANS_REPONSE } from './electrique/ecritureElectrique'
 vi.mock('./exportImage', () => ({
   telechargerBlob: (...args) => telechargerBlob(...args),
 }))
@@ -522,6 +523,32 @@ describe('SchemaUnifilairePanel — édition des libellés et repères (ACAL161)
 
     expect(await screen.findByText('Comptage renommé', { selector: 'text' })).toBeInTheDocument()
     expect(screen.queryByTestId('acal161-bandeau')).toBeNull()
+  })
+
+  const delaiPuisRelu = async (titre) => {
+    servir(AVANT)
+    calepinageApi.calepinages.enregistrerEditionSld.mockRejectedValue({ code: 'ECONNABORTED' })
+    rendre()
+    await screen.findByTestId('acal161-edition')
+    calepinageApi.calepinages.schemaUnifilaire.mockResolvedValue({
+      data: { ...AVANT, svg: '<svg><text>Relu</text></svg>', blocs: AVANT.blocs.map((b) => (b.clef === 'compteur_production' ? { ...b, titre } : b)) },
+    })
+  }
+
+  it('délai dépassé, libellé tapé avec des espaces en trop : le serveur les réduit, c’est enregistré', async () => {
+    await delaiPuisRelu('Comptage renommé')
+    await userEvent.clear(champ('libelles', 'compteur_production'))
+    await userEvent.type(champ('libelles', 'compteur_production'), 'Comptage  renommé ')
+    await userEvent.click(screen.getByTestId('acal161-enregistrer'))
+    expect(await screen.findByText('Relu', { selector: 'text' })).toBeInTheDocument()
+    expect(screen.queryByTestId('acal161-bandeau')).toBeNull()
+  })
+
+  it('délai dépassé, libellé vidé : « pas confirmé », jamais « n’apparaît pas enregistrée »', async () => {
+    await delaiPuisRelu('Comptage de production')
+    await userEvent.clear(champ('libelles', 'compteur_production'))
+    await userEvent.click(screen.getByTestId('acal161-enregistrer'))
+    expect((await screen.findByTestId('acal161-bandeau')).textContent).toBe(SANS_REPONSE)
   })
 
   it('un repère modifié part, un champ vidé envoie null, sans toucher = aucun envoi', async () => {

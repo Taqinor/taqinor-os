@@ -530,12 +530,14 @@ export function SchemaEnBlocs({ plan, onOuvrir = null, coteReseau = null, echell
   )
 }
 
-/** La planche relue porte-t-elle chaque libellé et repère envoyés ? Un champ remis à vide (`null`) reprend le défaut du
-    serveur, inconnu ici : il ne se confirme pas. */
+/** La planche relue porte-t-elle chaque libellé et repère envoyés ? `true`, `false`, ou `null` quand rien ne permet de le
+    dire : un champ remis à vide reprend le défaut du serveur, inconnu ici. Le serveur réduit les espaces d'un texte. */
 function editionEnregistree(corps, blocs) {
-  return [['libelles', 'titre'], ['reperes', 'repere']].every(([rubrique, cle]) => (
-    Object.entries(corps[rubrique] ?? {}).every(([clef, v]) => (
-      v !== null && (blocs ?? []).find((b) => b.clef === clef)?.[cle] === v))))
+  const range = (t) => String(t ?? '').trim().replace(/\s+/g, ' ')
+  const envois = [['libelles', 'titre'], ['reperes', 'repere']].flatMap(([rubrique, cle]) => (
+    Object.entries(corps[rubrique] ?? {}).map(([clef, v]) => [v, (blocs ?? []).find((b) => b.clef === clef)?.[cle]])))
+  if (envois.some(([v, lu]) => v !== null && range(lu) !== range(v))) return false
+  return envois.some(([v]) => v === null) ? null : true
 }
 
 function EditionSchema({ id, donnees, onPoste, lectureSeule = false }) {
@@ -563,11 +565,12 @@ function EditionSchema({ id, donnees, onPoste, lectureSeule = false }) {
         // Un délai dépassé ou une 5xx n'est pas un refus : la planche est relue avant de dire quoi que ce soit.
         if (sansRefus(err)) {
           const relu = await Promise.resolve(calepinageApi.calepinages.schemaUnifilaire(id)).catch(() => null)
-          if (relu?.data && editionEnregistree(corps, relu.data.blocs)) {
+          const verdict = relu?.data ? editionEnregistree(corps, relu.data.blocs) : null
+          if (verdict) {
             accueillir(relu.data)
             toastSuccess(RETROUVE)
           } else {
-            setErreurs({ edition: relu?.data && !estPanneReseau(err) ? PAS_RETROUVE : phraseSansReponse(err) })
+            setErreurs({ edition: verdict === false && !estPanneReseau(err) ? PAS_RETROUVE : phraseSansReponse(err) })
           }
           return
         }

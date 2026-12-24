@@ -853,6 +853,19 @@ describe('Raccordement — deux onglets (lot 69)', () => {
     expect(bandeau.textContent).toBe(phrase)
     expect(screen.getAllByRole('alert')).toEqual([bandeau])
   })
+
+  it('délai dépassé, texte tapé avec une espace finale : le serveur l’a rangé sans elle, c’est enregistré', async () => {
+    const { etat, ecrireAilleurs } = await ouvrir()
+    calepinageApi.calepinages.enregistrerRaccordement.mockImplementation(async (_id, corps) => {
+      ecrireAilleurs({ source_limite: corps.source_limite.trim() })
+      throw Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' })
+    })
+    fireEvent.change(champ('source_limite'), { target: { value: 'Contrat du distributeur ' } })
+    fireEvent.click(screen.getByTestId('calx244-enregistrer'))
+    await waitFor(() => expect(champ('source_limite')).toHaveValue('Contrat du distributeur'))
+    expect(etat.entree.source_limite).toBe('Contrat du distributeur')
+    expect(screen.queryByTestId('calx244-bandeau')).toBeNull()
+  })
 })
 
 it('lecture seule (lot 69) : aucun champ du raccordement ne se modifie, limites du distributeur comprises', async () => {
