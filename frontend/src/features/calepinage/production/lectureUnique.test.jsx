@@ -1199,4 +1199,12 @@ describe('UN-CHIFFRE-RESULTATS — les liens de la durée omise visent le calepi
     expect(screen.getByTestId('cal-resultats-pied-motif')).toBeInTheDocument()
     expect(cibles(sans.container)).toEqual([])
   })
+
+  it('UN-CHIFFRE-RESULTATS — ouvert depuis un devis, le lien du pied vise le calepinage reçu, jamais le numéro du devis', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')), production: omise() } })
+    surLeDevis(<EtapeResultats calepinageId={19} />)
+    const liens = cibles(await screen.findByTestId('cal-resultats-pied'))
+    expect(liens.length).toBeGreaterThan(0)
+    liens.forEach((c) => expect(c).toMatch(/19/))
+  })
 })
