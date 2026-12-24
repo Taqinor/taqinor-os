@@ -76,14 +76,18 @@ export function planDessus(document, moteur = null) {
   return { pans, modules, motifs, sansModules: !moteur, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
 }
 
-/** Le nombre de panneaux POSÉS dans le document enregistré, ou `null` : les pans du toit (centres des modules) ET les surfaces de
-    pose (champ au sol, ombrière, façade : `engine.modules`), comme le serveur (`geometrie.pans_du_document`). P94-01 : 5 panneaux
-    montrés au client pour 33 posés, et la production tue (le compte de la simulation n'était jamais celui-là). */
+/** Un compte posé lisible du document (entier ≥ 0), ou `null` s'il est absent (`core/calepinage/pans_poses.py::_entier_pose`). */
+const compteLu = (v) => (v != null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.round(Number(v)) : null)
+
+/** Les panneaux DESSINÉS par le document enregistré, ou `null` — JAMAIS un nombre montré (c'est `pose.total_modules` servi) :
+    il ne sert qu'à savoir si le toit à l'écran est celui de la pose servie. Compté comme le serveur (`lire_pans`) : pan de
+    toit `geometry.panels`, sinon `geometry.count`, sinon `result.count` ; surfaces de pose `engine.modules` (P94-01). */
 export function panneauxDuDocument(document) {
-  const zones = Array.isArray(document?.zones) ? document.zones : []
+  const zones = [document?.zones, document?.areas, document?.pans].find((l) => Array.isArray(l) && l.length) ?? []
   const surfaces = Array.isArray(document?.poseSurfaces) ? document.poseSurfaces : []
-  const n = zones.reduce((t, z) => t + (Array.isArray(z?.geometry?.panels) ? z.geometry.panels.length : 0), 0)
-    + surfaces.reduce((t, s) => t + (Number(s?.engine?.modules) > 0 ? Math.trunc(Number(s.engine.modules)) : 0), 0)
+  const duPan = (z) => (Array.isArray(z?.geometry?.panels) ? z.geometry.panels.length
+    : compteLu(z?.geometry?.count) ?? compteLu(z?.result?.count) ?? 0)
+  const n = zones.reduce((t, z) => t + duPan(z), 0) + surfaces.reduce((t, s) => t + (compteLu(s?.engine?.modules) ?? 0), 0)
   return n > 0 ? n : null
 }
 
@@ -209,8 +213,9 @@ export function nombreGrand(n) {
 }
 export function tuilesClient(document, resultat, chiffrage = null, moteur = null) {
   const tuiles = []
-  const panneaux = panneauxDuDocument(document)
-  if (panneaux !== null) tuiles.push({ cle: 'panneaux', valeur: formatNumber(panneaux, { locale: 'fr' }), libelle: 'panneaux' })
+  const panneaux = panneauxDuDocument(document) // le toit DESSINÉ : gardes seulement, jamais montré
+  const poses = Number(resultat?.pose?.total_modules) // UN SEUL chiffre : la pose servie (l'en-tête de l'atelier lit la même)
+  if (panneaux !== null && poses > 0) tuiles.push({ cle: 'panneaux', valeur: formatNumber(poses, { locale: 'fr' }), libelle: 'panneaux' })
   // ACAL1268 (D-ACAL-66) — un lead de POMPAGE : ni kWh de réseau ni « production estimée » devant le client ; la pose reste (panneaux, kWc).
   const pompage = chiffrage?.marche === 'agricole'
   // B1 — même garde que l'atelier (`affichageErp.ts::productionServie`) : la production et la part servies sont celles de la

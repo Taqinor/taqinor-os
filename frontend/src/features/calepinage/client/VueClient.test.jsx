@@ -564,7 +564,8 @@ describe('J1 — tuiles tenues hors de l’atelier, orientation certaine', () =>
     api.resultat.mockRejectedValueOnce(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' }))
     api.resultat.mockResolvedValue({ data: { ...RESULTAT, production: { total: { p50_kwh: 1, complete: false } } } })
     rendre()
-    await waitFor(() => expect(chiffres()).toHaveLength(1))
+    await screen.findByTestId('client-plan')
+    expect(chiffres()).toHaveLength(0) // résultat non lu : aucun nombre de panneaux recompté sur le document
     await waitFor(() => expect(chiffres()).toHaveLength(2), { timeout: 9000 })
     expect(api.resultat).toHaveBeenCalledTimes(2)
     expect(api.layout).toHaveBeenCalledTimes(1) // la lecture réussie n'est pas refaite
@@ -977,6 +978,48 @@ describe('Lot 23 — la vue client montre les chiffres de l’atelier', () => {
         `Le devis envoyé annonce ${fr(devis)} kWh/an ; la pose actuelle en donne ${fr(p50)} : 8 panneaux sur 12 sont raccordés.`)
       expect(phrase.textContent).not.toMatch(/_|ecart|production_devis/)
     }
+  })
+})
+
+describe('UN-CHIFFRE-CLIENT — le nombre de panneaux montré est la pose SERVIE', () => {
+  const SIMULE = exempleContrat('calepinage', 'calepinage_resultat')
+  const CONCEPTION = { ...CHIFFRAGE, kwc: { ...CHIFFRAGE.kwc, valeur: SIMULE.pose.kwc } }
+  // Le dossier 8 + 4 du contrat : un pan en `panels` (ou en `count`), l'autre en `count` seul (le serveur le compte).
+  const enCount = (id, n) => ({ ...ZONE, id, geometry: { ...ZONE.geometry, panels: undefined, count: n } })
+  const enPanels = (id, n) => ({ ...ZONE, id, geometry: { ...ZONE.geometry, panels: Array.from({ length: n }, (_, i) => ({ cx: i, cy: 0 })) } })
+  const [A, B] = SIMULE.pose.pans.map((p) => p.modules)
+
+  it.each([
+    ['8 en panels + 4 en count', () => [enPanels('z1', A), enCount('z2', B)]],
+    ['tout en count', () => [enCount('z1', A), enCount('z2', B)]],
+  ])('%s : 12 panneaux, les kWc et la production servis, formatés comme l’en-tête de l’atelier', async (_nom, zones) => {
+    const { sousTitrePose } = await import('../atelier/coque/projet')
+    api.layout.mockResolvedValue({ data: { roof_layout: { zones: zones() }, empreinte_document: 'e' } })
+    api.designContext.mockResolvedValue(contexteAvec(CONCEPTION))
+    api.resultat.mockResolvedValue({ data: SIMULE })
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('client-tuile-kwh')).toBeInTheDocument())
+    const enTete = sousTitrePose(SIMULE).split(' · ')
+    const panneaux = screen.getByTestId('client-tuile-panneaux').querySelector('.cal-client-marine-valeur').textContent
+    expect(`${panneaux} panneaux`).toBe(enTete[0])
+    expect(panneaux).toBe('12')
+    expect(Number(screen.getByTestId('client-tuile-kwh').querySelector('.cal-client-marine-gros').textContent.replace(/\D/g, '')))
+      .toBe(Math.round(SIMULE.production.total.p50_kwh))
+    // Sans production, la tuile de puissance prend la place de la part : le même kWc que l'en-tête.
+    const { tuilesClient } = await tuilesAvecMoteur()
+    const kwc = tuilesClient({ zones: zones() }, { ...SIMULE, simulation_perimee: true }, null).find((t) => t.cle === 'kwc')
+    expect(`${kwc.valeur} kWc`).toBe(enTete[1])
+  })
+
+  it('le document dessiné ne compte pas comme la pose servie : le nombre SERVI reste, puissance et production se taisent', async () => {
+    const { tuilesClient } = await tuilesAvecMoteur()
+    const tuiles = tuilesClient({ zones: [enPanels('z1', A)] }, SIMULE, null)
+    expect(tuiles.map((t) => [t.cle, t.valeur])).toEqual([['panneaux', '12']])
+  })
+
+  it('pose non servie (résultat absent) : aucun nombre de panneaux recompté sur le document', async () => {
+    const { tuilesClient } = await tuilesAvecMoteur()
+    expect(tuilesClient({ zones: [enPanels('z1', A)] }, null, null)).toEqual([])
   })
 })
 
