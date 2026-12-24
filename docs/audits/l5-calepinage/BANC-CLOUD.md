@@ -1792,3 +1792,20 @@ Aucune n'entre en l'état. **À savoir pour l'assemblage** : `main` (`235d6c3b2a
 - **Trois de ces correctifs sont à relire de près avant toute reprise** (demandé au vérificateur) : l'écrivain neuf verdit-il le garde en respectant son intention ou en le contournant ? l'annotation de `calepinageApi.js` déclare-t-elle un paramètre que le serveur lit vraiment ? l'empreinte 8 « recalculée » réécrit-elle une valeur déjà figée dans 85 ?
 - Tests de la lane : `node --test` 4 754 (0 échec) ; vitest goldens + `Rail.usage` + `lectureUnique` + `BoutonDevis` 291/291 ; Django 8 modules de `plan_taille` / offres 421 verts ; lint, imports, migrations verts.
 - **NON corrigé, à l'orchestrateur** : `composition.py` (Transport au barème de la ville, devis envoyé compris) ; `preuves-04` (étude d'un devis envoyé réécrite, `_fenetre`, 1 000 V sans source) ; `56-coque-responsive.css` 2 193 lignes (`main` : 2 096) — déplacer le bloc changerait l'ordre de la cascade, il faut réécrire les règles ou accepter la taille ; le placement libre (`fcf16610c8`) n'y est pas encore.
+
+## CONTRE-VÉRIFIÉE : `lot69/cloud-onduleurs-annexe` @ `ec6e8e67cf` — **NE PAS REPRENDRE : la correction du banc change le total de devis SIGNÉS** (Opus, 34 devis sondes)
+
+Le défaut de `main` est réel (« 4 × 50 kW » pour 2 onduleurs vendus) et le compte C&I est bien corrigé — mais la lane a changé la règle de classification PARTAGÉE, et cela déborde :
+
+1. **Total TTC d'un devis résidentiel à deux options qui change, envoyé, accepté et SIGNÉ compris** : `solar_classification.py:182` (`_ORGANE_RE`) alimente aussi `utils/options.py::blob_va_dans_sans/avec`. Une ligne sans variante « Coffret de protection AC onduleur réseau / hybride » passe d'un panier aux deux : « avec » 91 200 → 93 000 (acompte 27 360 → 27 900), « sans » 45 600 → 47 700. Sur un devis de niveau ≤ 9 à rôle rangé, la page garde 91 200 mais `devis.total_ttc` vaut 93 000 : la page se contredit. Contredit `regles_calcul.py:83` (« il garde ses deux répartitions d'hier »). Aucun produit SEMÉ n'est concerné (il faut une ligne libre ou un produit maison) ; nombre de devis en production inconnu.
+2. **Un devis C&I accepté ou signé voit son schéma changer** (« 4 × » → « 2 × », une puce disparaît, une ligne « Onduleur : 10 ans » apparaît) : `_est_onduleur` (l. 1635) n'a aucune garde de signature, alors que le schéma d'un devis signé est gardé à l'octet (`regles_calcul.py:507`, D-ACAL-194).
+3. La règle « la fiche l'emporte » est incomplète (`classe_ligne.py:97` garde le rôle périmé si `produit` n'est pas chargé) et dangereuse à l'envers (un vrai onduleur dont la fiche porte à tort `protection_ac` sort du compte).
+4. Un vrai onduleur nommé « Coffret onduleur hybride Deye 8kW » est déclassé : PDF refusé, page en 404.
+
+Mesuré sans changement : HT / TTC des devis C&I (377 833,33 / 745 166,67 ; 453 400 / 894 200), étude rangée, retour 1,7 an, TRI. Catalogue semé : 189 produits, 0 changement de classe. Suites de la branche toutes vertes (424 + 551 + 340 Django, node 1 010, vitest 217) — **les tests ne voyaient rien ; c'est la sonde sur des devis fabriqués par `main` qui l'a montré.**
+
+Jumeaux qui comptent encore le disjoncteur après cette branche : `arbitrage_devis._element_du_role` et `onduleurs_minimum.py` ~l. 62 (internes, anciens devis) ; **`dossier_8221.py:136` `_est_declare` déclare le disjoncteur comme équipement, devis neufs compris — liste figée au dépôt du dossier 82-21**.
+
+**Suite** : lane du banc relancée sur une branche neuve `lot69/cloud-onduleurs-annexe-2`, correction ÉTROITE — rôle juste posé à la source (`moteur_ci/composition.py`) pour les devis neufs, filtre au seul compte des onduleurs pour les anciens non acceptés, aucune règle par le nom, aucun panier ni total touché. `schema-ci-chaines` porte un correctif concurrent (`88b977a75d`) : comparaison demandée.
+
+**À trancher par le fondateur** : (a) un devis C&I accepté ou signé garde-t-il « 4 × 50 kW » (faux mais signé) ou prend-il « 2 × 50 kW » ? (b) le dossier 82-21 déclare-t-il un disjoncteur comme équipement ?
