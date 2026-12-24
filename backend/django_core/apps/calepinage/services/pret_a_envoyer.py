@@ -1105,11 +1105,13 @@ def _dossier_pieces(calepinage):
                      cause=', '.join(pieces), geste='Joindre les pièces')
 
 
-def _hypotheses_conso(consommation):
+def _hypotheses_conso(suppose):
+    # DOC-HYPOTHESES — la source est ``resultat.suppose[]``, celle que l'étape Résultats liste
+    # (``suppositions.supposition_conso_du_lead``) : le bloc ``consommation`` ne sert aucune hypothèse.
     libelle = 'Hypothèses de consommation'
-    hypotheses = (consommation or {}).get('hypotheses') \
-        if isinstance(consommation, dict) else None
-    if not isinstance(hypotheses, list) or not hypotheses:
+    hypotheses = [entree['libelle'] for entree in suppose or ()
+                  if entree.get('code') == 'consommation_facture_lead']
+    if not hypotheses:
         return _controle('hypotheses_conso', libelle, 'info',
                          'Aucune hypothèse servie', cible=CIBLE_KWH)
     return _controle('hypotheses_conso', libelle, 'a_regler',
@@ -1128,7 +1130,7 @@ def controles_du_resultat(calepinage):
             _ombrage_chiffre(resultat.get('cascade'),
                              getattr(calepinage, 'roof_layout', None)),
             _dossier_pieces(calepinage),
-            _hypotheses_conso(resultat.get('consommation'))]
+            _hypotheses_conso(resultat.get('suppose'))]
 
 
 # ── ACAL863 — un obstacle qui dépasse de son pan (dedans ou dehors, aucune
