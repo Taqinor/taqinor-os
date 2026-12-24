@@ -99,7 +99,7 @@ const pctAuMax = (r: MatrixEvalV6): number => (r.pctOfTarget * Math.max(r.fitCou
 export function phraseCouvertureMax(result: MatrixV6Result | null | undefined, pctTuile?: number,
   servie?: { pct: number | null; panneaux?: number | null }, cible?: CibleServie | null): string | null {
   // R2-16 — sans cible positive (facture inconnue) `pctOfTarget` vaut 0 : aucune phrase (« au plus 0 % » ne dit rien de vrai).
-  const rows = (result?.rows ?? []).filter((r) => Number.isFinite(r.pctOfTarget) && r.pctOfTarget > 0 && r.placedCount > 0);
+  const rows = (result?.maxInconnu ? [] : result?.rows ?? []).filter((r) => Number.isFinite(r.pctOfTarget) && r.pctOfTarget > 0 && r.placedCount > 0);
   // R3-04 — jamais « aucune pose ne couvre » à côté d'une tuile qui couvre (`pctTuile` ≥ 100) ; lot 17 — ni quand le toit PLEIN couvre.
   if (!rows.length || rows.some((r) => panneauxDeCouverture(r, cible) != null) || Math.max(pctTuile ?? 0, servie?.pct ?? 0) >= 100) return null;
   if (cible) {

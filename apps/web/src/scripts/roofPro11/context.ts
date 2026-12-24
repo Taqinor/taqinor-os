@@ -239,6 +239,8 @@ export interface Ctx {
 
   // — V6 MATRICE (toit plat) : balayage complet + tri/filtre (mutable) —
   matrixResult: MatrixV6Result | null;
+  /** Lot 69 (D4) — panneaux que le remplissage AUTOMATIQUE pose sur ce toit ; `undefined` = pas encore résolu. */
+  poseAuto?: number;
   matrixSort: { key: MatrixSortKey; dir: 'asc' | 'desc' };
   matrixFilter: string;
 

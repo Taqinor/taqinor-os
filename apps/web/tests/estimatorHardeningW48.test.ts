@@ -322,10 +322,12 @@ describe('W48 (V8) — PROPERTY/FUZZ pente : invariants (pas d\'axe tilt/orienta
       expect(res.facingAzimuthDeg).toBe(facing);
       expect(w.pack.pitchDeg).toBe(pitch);
       expect(w.pack.facingAzimuthDeg).toBe(facing);
-      // les seules valeurs d'axe sont pose × marge (≤ 4 lignes), orientation jamais variable
-      expect(res.rows.length).toBeLessThanOrEqual(4);
+      // les seules valeurs d'axe sont pose × marge (≤ 4 lignes, 6 quand les ailes d'un L / T
+      // gagnent — lot 69), orientation jamais variable
+      expect(res.rows.length).toBeLessThanOrEqual(res.rows.some((r) => r.layout === 'mixed') ? 6 : 4);
       for (const row of res.rows) {
-        expect(['portrait', 'landscape']).toContain(row.layout);
+        expect(['portrait', 'landscape', 'mixed']).toContain(row.layout);
+        if (row.layout === 'mixed') expect(row.pack.mixed, 'mixte seulement quand les ailes gagnent').toBeDefined(); // lot 69
         expect(['keep', 'remove']).toContain(row.margin);
       }
       // un verrou posé est tenu
