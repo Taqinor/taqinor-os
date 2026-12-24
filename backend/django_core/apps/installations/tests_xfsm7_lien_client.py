@@ -95,6 +95,29 @@ class TestLienClientToken(TestCase):
         resp2 = self.api.get(f'{BASE}/interventions/{self.interv.id}/lien-client/')
         self.assertEqual(resp1.data['token'], resp2.data['token'])
 
+    def test_lien_client_refuse_a_un_client_oppose(self):
+        """Client opposé au contact : 409, aucun lien fabriqué, une ligne au
+        fil ; opposition levée : le lien est rendu, et la page qu'il ouvre
+        lui-même reste lisible s'il s'oppose ensuite."""
+        url = f'{BASE}/interventions/{self.interv.id}/lien-client/'
+        lead = Lead.objects.filter(pk=self.inst.lead_id)
+        lead.update(ne_plus_contacter=True)
+        resp = self.api.get(url)
+        self.assertEqual(resp.status_code, 409, resp.content)
+        self.assertEqual(dict(resp.data), {
+            'detail': 'Ce client a demandé à ne plus être contacté.',
+            'code': 'client_oppose'})
+        self.interv.refresh_from_db()
+        self.assertFalse(self.interv.lien_client_token)
+        self.assertEqual(self.inst.activites.filter(
+            body__contains='non envoyé : client opposé au contact').count(), 1)
+        lead.update(ne_plus_contacter=False)
+        resp = self.api.get(url)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        lead.update(ne_plus_contacter=True)
+        pub = APIClient().get(f"{PUBLIC_BASE}/intervention/{resp.data['token']}/")
+        self.assertEqual(pub.status_code, 200, pub.content)
+
     def test_public_page_no_login(self):
         token = self.interv.ensure_lien_client_token()
         pub = APIClient()

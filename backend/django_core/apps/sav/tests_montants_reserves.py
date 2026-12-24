@@ -1,0 +1,283 @@
+"""Montants réservés au bureau — le SAV, par la route et par profil.
+
+Règle de ``core.texte_libre`` : un compte interne sans les montants de vente
+(le Technicien) lit TOUS les textes, seule l'expression d'un montant est
+remplacée par la mention ; un champ dont la valeur en base porte un montant,
+écrit par un autre, est ignoré à l'écriture (200 + ``champs_ignores``).
+"""
+import inspect
+from types import SimpleNamespace
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.test import SimpleTestCase, TestCase
+from rest_framework import serializers as drf
+
+from authentication.models import Company
+from apps.roles.models import Role
+from core import texte_libre
+
+from . import (
+    activity, selectors_assistant, serializers, serializers_maintenance,
+    textes_reserves, views,
+)
+from .models import (
+    CategorieEquipement, KbArticle, SavSlaSettings, Ticket,
+    TicketChecklistItem, TicketWorksheet, WorksheetMaintenanceModele,
+)
+from .tests import auth, make_installation
+
+User = get_user_model()
+
+MENTION = texte_libre.MENTION
+MOTIF = texte_libre.MOTIF_RESERVE
+TEXTE = 'Onduleur à refixer, retenue de 900 DH'
+MASQUE = f'Onduleur à refixer, retenue de {MENTION}'
+CONSIGNE = 'Code portail 4582, sonner à 9 h'
+
+#: Sérialiseurs sans aucun texte libre (ou champ / liste, pas une réponse).
+SANS_TEXTE_LIBRE = {
+    'SavSlaSettingsSerializer', 'ReleveCompteurEquipementSerializer',
+    'TicketListSerializer',
+}
+
+
+class GardeSerialiseursTests(SimpleTestCase):
+
+    def test_chaque_serialiseur_passe_par_la_regle(self):
+        oublis = [
+            nom
+            for module in (serializers, serializers_maintenance)
+            for nom, cls in inspect.getmembers(module, inspect.isclass)
+            if issubclass(cls, drf.BaseSerializer)
+            and cls.__module__ == module.__name__
+            and nom not in SANS_TEXTE_LIBRE
+            and not issubclass(cls, texte_libre.SansMontantMixin)
+        ]
+        self.assertEqual(oublis, [])
+
+    def test_vues_aux_reponses_baties_a_la_main(self):
+        for vue in (views.TicketViewSet, views.EquipementViewSet,
+                    views.ProblemeViewSet):
+            self.assertTrue(
+                issubclass(vue, texte_libre.EcritureSansMentionMixin), vue)
+
+    def test_chatter_assistant_ne_masque_que_le_montant(self):
+        note = SimpleNamespace(kind='note', body=TEXTE)
+        with mock.patch.object(texte_libre, 'masque', return_value=True):
+            texte = selectors_assistant._texte_activite(note)
+        self.assertEqual(texte, MASQUE)
+
+    def test_historique_cout_retire_montant_masque_reste_servi(self):
+        with mock.patch.object(texte_libre, 'masque', return_value=True), \
+                mock.patch.object(textes_reserves, 'masque',
+                                  return_value=True):
+            for field, valeur, lu in (
+                    ('cout', '4321', ''),
+                    ('priorite', 'Haute', 'Haute'),
+                    ('description', CONSIGNE, CONSIGNE),
+                    ('checklist:a', TEXTE, MASQUE)):
+                ligne = SimpleNamespace(field=field, new_value=valeur)
+                self.assertEqual(textes_reserves.valeur_historique(
+                    ligne, 'new_value'), lu, field)
+
+    def test_feuille_seule_la_valeur_a_montant_est_gardee(self):
+        feuille = SimpleNamespace(
+            valeurs={'constat': TEXTE, 'remarque': CONSIGNE},
+            modele=SimpleNamespace(champs=[]), ticket=None, save=mock.Mock())
+        requete = SimpleNamespace(user=None)
+        with mock.patch.object(textes_reserves, 'masque', return_value=True), \
+                mock.patch.object(textes_reserves, '_tracer'):
+            textes_reserves.ecrire_valeurs(
+                feuille, {'constat': MASQUE, 'remarque': 'Câble refait'},
+                requete)
+        self.assertEqual(
+            feuille.valeurs, {'constat': TEXTE, 'remarque': 'Câble refait'})
+        self.assertEqual(
+            requete.champs_ignores,
+            [{'champ': 'valeurs.constat', 'motif': MOTIF}])
+
+
+class SavMontantsReservesRouteTest(TestCase):
+
+    def setUp(self):
+        self.company = Company.objects.create(
+            nom='SAV Montants', slug='sav-montants')
+        self.inst, self.client_obj = make_installation(
+            self.company, ref='CHT-MNT')
+        self.resp = User.objects.create_user(
+            username='mnt_resp', password='x', company=self.company,
+            role_legacy='responsable')
+        self.tech = User.objects.create_user(
+            username='mnt_tech', password='x', company=self.company,
+            role=Role.objects.create(
+                company=self.company, nom='Technicien',
+                permissions=['sav_voir', 'sav_gerer']))
+        self.ticket = self._ticket('SAV-MNT-1', instructions=CONSIGNE)
+
+    def _ticket(self, reference, **champs):
+        champs.setdefault('description', TEXTE)
+        return Ticket.objects.create(
+            company=self.company, reference=reference, client=self.client_obj,
+            installation=self.inst, created_by=self.resp,
+            technicien_responsable=self.tech, **champs)
+
+    def _url(self, suite='', pk=None):
+        return f'/api/django/sav/tickets/{pk or self.ticket.pk}/{suite}'
+
+    def _get(self, user, url):
+        reponse = auth(user).get(url)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data
+
+    def _patch(self, user, url, corps):
+        reponse = auth(user).patch(url, corps, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data
+
+    def _ignores(self, data):
+        return [(c['champ'], c['motif']) for c in data['champs_ignores']]
+
+    def test_technicien_lit_le_texte_sans_le_montant(self):
+        data = self._get(self.tech, self._url())
+        self.assertEqual(data['description'], MASQUE)
+        self.assertEqual(data['instructions'], CONSIGNE)
+
+    def test_responsable_lit_tout(self):
+        data = self._get(self.resp, self._url())
+        self.assertEqual(data['description'], TEXTE)
+        self.assertEqual(data['instructions'], CONSIGNE)
+
+    def test_auteur_relit_son_montant_et_le_corrige(self):
+        Ticket.objects.filter(pk=self.ticket.pk).update(instructions='')
+        for saisi in ('Pièce payée 300 DH', 'Pièce payée 350 DH'):
+            data = self._patch(
+                self.tech, self._url(), {'instructions': saisi})
+            self.assertNotIn('champs_ignores', data)
+            lu = self._get(self.tech, self._url())
+            self.assertEqual(lu['instructions'], saisi)
+
+    def test_champ_a_montant_d_un_autre_est_ignore(self):
+        for envoye in (MASQUE, 'Nouveau texte', ''):
+            data = self._patch(self.tech, self._url(), {
+                'description': envoye, 'priorite': 'haute'})
+            self.ticket.refresh_from_db()
+            self.assertEqual(self.ticket.priorite, 'haute')
+            self.assertEqual(self.ticket.description, TEXTE)
+            self.assertIn(('description', MOTIF), self._ignores(data))
+
+    def test_champ_sans_montant_s_ecrit(self):
+        data = self._patch(self.tech, self._url(), {
+            'instructions': 'Sonner deux fois'})
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.instructions, 'Sonner deux fois')
+        self.assertNotIn('champs_ignores', data)
+
+    def test_ecran_qui_renvoie_le_texte_masque(self):
+        data = self._patch(self.tech, self._url(), {
+            'description': MASQUE, 'instructions': 'Passer à 10 h'})
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.description, TEXTE)
+        self.assertEqual(self.ticket.instructions, 'Passer à 10 h')
+        self.assertEqual(self._ignores(data), [('description', MOTIF)])
+
+    def test_la_recherche_trouve_le_texte(self):
+        data = self._get(
+            self.tech, '/api/django/sav/tickets/?search=refixer')
+        self.assertIn('SAV-MNT-1', str(data))
+        self.assertNotIn('900 DH', str(data))
+
+    def test_historique_masque_les_montants_et_retire_le_cout(self):
+        activity.log_note(self.ticket, self.resp, TEXTE)
+        activity.log_note(self.ticket, self.tech, 'Payé 120 DH sur place')
+        activity.log_changes(
+            Ticket(pk=self.ticket.pk, company=self.company, cout=0),
+            Ticket(pk=self.ticket.pk, company=self.company, cout=4321),
+            self.tech)
+        lignes = self._get(self.tech, self._url('historique/'))
+        corps = [ligne['body'] for ligne in lignes]
+        self.assertIn('Payé 120 DH sur place', corps)
+        self.assertIn(MASQUE, corps)
+        couts = [ligne for ligne in lignes if ligne['field'] == 'cout']
+        self.assertTrue(couts)
+        self.assertIsNone(couts[0]['old_value'])
+        self.assertIsNone(couts[0]['new_value'])
+        self.assertNotIn('4321', str(lignes))
+
+    def test_resume_de_resolution_des_tickets_similaires(self):
+        self._ticket('SAV-MNT-2', statut=Ticket.Statut.RESOLU)
+        url = self._url('similaires/')
+        self.assertEqual(
+            self._get(self.tech, url)['results'][0]['resume_resolution'],
+            MASQUE)
+        self.assertEqual(
+            self._get(self.resp, url)['results'][0]['resume_resolution'],
+            TEXTE)
+
+    def test_note_de_checklist(self):
+        item = TicketChecklistItem.objects.create(
+            company=self.company, ticket=self.ticket, cle='onduleur',
+            libelle='Onduleur')
+        url = self._url('checklist/')
+        self._patch(self.resp, url, {'cle': 'onduleur', 'note': TEXTE})
+        self.assertEqual(self._get(self.tech, url)[0]['note'], MASQUE)
+        data = self._patch(self.tech, url, {
+            'cle': 'onduleur', 'note': MASQUE, 'coche': True})
+        item.refresh_from_db()
+        self.assertEqual((item.note, item.coche), (TEXTE, True))
+        self.assertIn(('note', MOTIF), self._ignores(data))
+
+        self._patch(self.resp, url, {'cle': 'onduleur', 'note': CONSIGNE})
+        self._patch(self.tech, url, {'cle': 'onduleur', 'note': 'Vu sur site'})
+        self.assertEqual(self._get(self.tech, url)[0]['note'], 'Vu sur site')
+
+    def test_feuille_de_maintenance(self):
+        reglage = SavSlaSettings.get(self.company)
+        reglage.worksheets_maintenance_actifs = True
+        reglage.save()
+        modele = WorksheetMaintenanceModele.objects.create(
+            company=self.company, nom='Visite', champs=[
+                {'cle': 'constat', 'libelle': 'Constat', 'type': 'texte'},
+                {'cle': 'remarque', 'libelle': 'Remarque', 'type': 'texte'},
+                {'cle': 'pression', 'libelle': 'Pression', 'type': 'nombre'}])
+        feuille = TicketWorksheet.objects.create(
+            company=self.company, ticket=self.ticket, modele=modele,
+            valeurs={'constat': TEXTE, 'remarque': CONSIGNE,
+                     'pression': '2.5'})
+        url = self._url('worksheet/')
+        lu = self._get(self.tech, url)['valeurs']
+        self.assertEqual(
+            (lu['constat'], lu['remarque'], lu['pression']),
+            (MASQUE, CONSIGNE, '2.5'))
+
+        data = self._patch(self.tech, url, {'valeurs': {
+            'constat': MASQUE, 'remarque': 'Câble refait', 'pression': '3'}})
+        feuille.refresh_from_db()
+        self.assertEqual(feuille.valeurs, {
+            'constat': TEXTE, 'remarque': 'Câble refait', 'pression': '3'})
+        self.assertEqual(data['valeurs']['remarque'], 'Câble refait')
+        self.assertEqual(self._ignores(data), [('valeurs.constat', MOTIF)])
+
+    def test_fiche_de_l_assistant(self):
+        activity.log_note(self.ticket, self.resp, TEXTE)
+        url = (f'/api/django/sav/assistant/tickets/{self.ticket.pk}/fiche/')
+        data = self._get(self.tech, url)
+        self.assertEqual(data['description'], MASQUE)
+        self.assertIn(MASQUE, str(data['activites']))
+        self.assertNotIn('900 DH', str(data))
+        self.assertEqual(self._get(self.resp, url)['description'], TEXTE)
+
+    def test_article_et_categorie(self):
+        article = KbArticle.objects.create(
+            company=self.company, titre='F13', corps=TEXTE,
+            created_by=self.resp)
+        categorie = CategorieEquipement.objects.create(
+            company=self.company, nom='Onduleurs',
+            commentaire='Parc résidentiel')
+        data = self._get(
+            self.tech, f'/api/django/sav/kb-articles/{article.pk}/')
+        self.assertEqual(data['corps'], MASQUE)
+        data = self._get(
+            self.tech,
+            f'/api/django/sav/categories-equipement/{categorie.pk}/')
+        self.assertEqual(data['commentaire'], 'Parc résidentiel')

@@ -57,6 +57,7 @@ from .selectors import (
     serials_attendus_intervention,
 )
 from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose
+from .whatsapp_client import refus_de_contact
 
 PLAFOND_A_VENIR = 60
 PLAFOND_EN_POSE = 20
@@ -297,7 +298,9 @@ def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None, compte=Non
         noms = ' et '.join(li['designation'] for li in attente[:2]) or 'Articles'
         quand = (f"attendus le {_jour(date.fromisoformat(livraison))}"
                  if livraison else 'attendus, date de livraison non communiquée')
-        etat, ligne, geste = 'en_route', f'{noms} {quand}', 'donner_nouvelles'
+        etat, ligne = 'en_route', f'{noms} {quand}'
+        # Client opposé au contact : l'attente est dite, pas le geste de lui écrire.
+        geste = None if refus_de_contact(inst) else 'donner_nouvelles'
     else:
         etat, livraison = 'complet', None
         attend = [c for c in manques_avant_pose(preparation) if c in _ATTENTES] if preparation else []
@@ -348,7 +351,7 @@ def _portee_a_charger(company, user, jour, base):
         return base, set(), set()
     chantiers = (Installation.objects.filter(company=company, annule=False)
                  .filter(Q(pk__in=base.values('pk')) | Q(pk__in=ajoutes))
-                 .select_related('client', 'company', 'devis', 'technicien_responsable'))
+                 .select_related('client', 'company', 'devis', 'lead', 'technicien_responsable'))
     return chantiers, ajoutes, miennes
 
 
@@ -583,7 +586,7 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     # portée même de sa liste ; il n'est responsable technique d'aucun.
     scoper = scoper_chantiers_etat if lit_seulement_l_etat(user) else scoper_chantiers
     base = (scoper(chantiers_qs.filter(company=company, annule=False), user)
-            .select_related('client', 'company', 'devis', 'technicien_responsable'))
+            .select_related('client', 'company', 'devis', 'lead', 'technicien_responsable'))
     demain = today + timedelta(days=1)
     # D-CHL5-10 — le lecteur de l'état (commercial) : « à charger » SEULEMENT,
     # quel que soit un droit d'achat porté par ailleurs.

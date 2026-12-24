@@ -209,6 +209,22 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     expect(screen.getByLabelText('Date de pose')).toHaveValue('2026-12-29')
   })
 
+  it('tour 8 · « Valider » : tant que la liste se charge, la personne proposée est nommée et rien ne s’envoie ; ensuite elle est présélectionnée', async () => {
+    let servirComptes
+    crm.getAssignableUsers.mockReturnValue(new Promise((ok) => { servirComptes = ok }))
+    const { remede } = lot3().conflits[0]
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: /^Régler le conflit de/ }))
+    const choix = await screen.findByLabelText('Technicien')
+    expect(choix).toBeDisabled()
+    expect(choix.selectedOptions[0]).toHaveTextContent('la liste se charge…')
+    expect(screen.getByRole('button', { name: 'Replanifier la pose' })).toBeDisabled()
+    servirComptes({ data: [{ id: remede.technicien_id, username: 'karim.b', first_name: 'Karim' }] })
+    await waitFor(() => expect(choix).toHaveValue(String(remede.technicien_id)))
+    expect(choix).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Replanifier la pose' })).toBeEnabled()
+  })
+
   it('tour 3 (G4) · deux conflits, un même créneau : une seule proposition, le second attend', async () => {
     const d = lot3()
     const c = d.equipes[0].jours[2].cartes[0]

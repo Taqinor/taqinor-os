@@ -101,11 +101,8 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
       expect(etats()).toEqual([['21', '21', 'risque'], ['22', '22', 'vide'], ['23', '23', 'sans'], ['24', '24', 'vide'], ['25', '25', 'calme'], ['26', '26', 'vide']])
       // Sans position : jamais la météo d'une autre ville.
       const jour = (n) => document.querySelector(`.pl-meteo__jour[data-du="2026-12-${n}"]`)
-      // PLA6-M1b — aucun écran ne saisit cette position : elle n'est pas réclamée.
-      expect(document.querySelector('.pl-grille')).not.toHaveTextContent(/à renseigner/)
-      expect(jour(23)).toHaveTextContent(`Météo inconnue pour 1 chantier : position du site inconnue (${bennani.client})`)
-      // Aucun écran ne saisit la position : aucun lien vers une fiche sans ce champ (PLA6-M1).
-      expect(jour(23).querySelector('a')).toBeNull()
+      // PLA6-M1b — elle se renseigne d'un geste, depuis la case.
+      expect(within(jour(23)).getByRole('button', { name: `Météo inconnue pour 1 chantier. Renseigner la position : ${bennani.client}` })).toHaveTextContent('Position à renseigner')
       expect(screen.getByText('Aucun risque annoncé')).toBeInTheDocument()
       unmount()
       // Aucune prévision lue, puis au-delà des huit jours lus : la bande reste et le dit.
@@ -135,7 +132,81 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
       renderPage('responsable', droits)
       await screen.findByText('Semaine du 21 décembre')
       expect(screen.queryByText('Aucun risque annoncé')).toBeNull()
-      expect(document.querySelector('.pl-meteo__jour[data-du="2026-12-25"]')).toHaveTextContent('Météo inconnue pour 1 chantier : position du site inconnue (Villa Sans Point)')
+      expect(document.querySelector('.pl-meteo__jour[data-du="2026-12-25"]')).toHaveTextContent('Position à renseigner')
+    } finally { vi.useRealTimers() }
+  })
+
+  // ── PLA6-M1b (tour 8) : la position d'un chantier se saisit au Planning ──
+  const sansPoint = () => {
+    const d = lot3()
+    const c = d.equipes[0].jours[2].cartes[0]
+    d.equipes[1].jours[4].cartes = [{ ...c, installation_id: 901, intervention_id: 901, client: 'Villa Sans Point', ville: 'Témara', latitude: null, longitude: null, peut_modifier: true }]
+    servir(d)
+  }
+  const ouvrir = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: /Renseigner la position : Villa Sans Point$/ }))
+    return screen.findByLabelText('Villa Sans Point — Témara')
+  }
+  const jeudi = () => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-21T10:00:00') })
+
+  it('PLA6-M1b · des coordonnées collées s’enregistrent sur le chantier et la semaine est relue', async () => {
+    jeudi()
+    try {
+      sansPoint()
+      api.enregistrerPosition.mockResolvedValue({ data: {} })
+      renderPage('responsable', droits)
+      const champ = await ouvrir()
+      const lues = api.getPlanningSemaine.mock.calls.length
+      // Inversées : dit, rien d'écrit.
+      await userEvent.type(champ, '-6.9063, 33.9287')
+      await userEvent.click(screen.getByRole('button', { name: 'Enregistrer la position' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('inversées')
+      expect(api.enregistrerPosition).not.toHaveBeenCalled()
+      await userEvent.clear(champ)
+      await userEvent.type(champ, '33.9287, -6.9063')
+      await userEvent.click(screen.getByRole('button', { name: 'Enregistrer la position' }))
+      expect(await screen.findByText('Position enregistrée : Villa Sans Point.')).toBeInTheDocument()
+      expect(api.enregistrerPosition.mock.calls).toEqual([[901, { gps_lat: '33.928700', gps_lng: '-6.906300' }]])
+      expect(api.lirePositionSansAvis).not.toHaveBeenCalled()
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(api.getPlanningSemaine.mock.calls.length).toBeGreaterThan(lues)
+    } finally { vi.useRealTimers() }
+  })
+
+  it('PLA6-M1b · un lien Google Maps est lu par le serveur ; une simple ville ou un refus se dit, sans rien écrire', async () => {
+    jeudi()
+    try {
+      sansPoint()
+      api.enregistrerPosition.mockResolvedValue({ data: {} })
+      renderPage('responsable', droits)
+      const champ = await ouvrir()
+      const envoyer = () => userEvent.click(screen.getByRole('button', { name: 'Enregistrer la position' }))
+      await envoyer()
+      expect(await screen.findByRole('alert')).toHaveTextContent('Collez un lien Google Maps ou des coordonnées.')
+      await userEvent.type(champ, 'https://maps.app.goo.gl/x')
+      api.lirePositionSansAvis.mockResolvedValueOnce({ data: { gps_lat: '33.9', gps_lng: '-6.9', precision: 'ville' } })
+      await envoyer()
+      expect(await screen.findByText(/^Ce texte ne donne que la ville/)).toBeInTheDocument()
+      api.lirePositionSansAvis.mockRejectedValueOnce({ response: { status: 404, data: { detail: 'Aucune position trouvée dans ce texte.' } } })
+      await envoyer()
+      expect(await screen.findByText('Aucune position trouvée dans ce texte.')).toBeInTheDocument()
+      expect(api.enregistrerPosition).not.toHaveBeenCalled()
+      api.lirePositionSansAvis.mockResolvedValueOnce({ data: { gps_lat: '33.9287001', gps_lng: '-6.9063', precision: 'lien' } })
+      await envoyer()
+      expect(await screen.findByText('Position enregistrée : Villa Sans Point.')).toBeInTheDocument()
+      expect(api.enregistrerPosition.mock.calls).toEqual([[901, { gps_lat: '33.928700', gps_lng: '-6.906300' }]])
+    } finally { vi.useRealTimers() }
+  })
+
+  it('PLA6-M1b · sans le droit de planifier, la position manquante est dite sans être réclamée', async () => {
+    jeudi()
+    try {
+      sansPoint()
+      renderPage('commercial', ['installation_voir'])
+      await screen.findByText('Semaine du 21 décembre')
+      const jour = document.querySelector('.pl-meteo__jour[data-du="2026-12-25"]')
+      expect(jour).toHaveTextContent('Météo inconnue pour 1 chantier : position du site inconnue (Villa Sans Point)')
+      expect(within(jour).queryByRole('button')).toBeNull()
     } finally { vi.useRealTimers() }
   })
 })

@@ -30,6 +30,7 @@ import ManqueMateriel from '../../features/installations/terrain/ManqueMateriel'
 import { readCache } from '../../features/offlinesync/readCache'
 import { emitAuthLogout } from '../../providers/session-bridge'
 import { publierEtatReseau } from '../../lib/sondeReseau'
+import { deLigne } from '../../features/installations/libelleArticle'
 import { finDeCoupure, premiereErreurDeLaCoupure } from '../../lib/apiError'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
@@ -495,6 +496,63 @@ describe('Ma journée — tour 4', () => {
       await waitFor(() => expect(within(zone).getAllByRole('link', { name: 'Voir la liste' })).toHaveLength(1))
       expect(within(zone).getByRole('heading', { name: 'Ensuite' }).parentElement)
         .toContainElement(within(zone).getByRole('link', { name: 'Voir la liste' }))
+    })
+  })
+
+  it('T8-J2 — demain illisible, sans copie : « indisponible pour l’instant » ; servi sans donnée : « à renseigner »', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    const zone = () => screen.findByRole('region', { name: 'Ensuite' })
+    // Arrêts du jour gardés, demain jamais lu ; puis aucune copie du tout.
+    installationsApi.getMaTournee.mockRejectedValue(new Error('coupé'))
+    await readCache.put('tournee', todayLocalIso(), data.stops)
+    rendre()
+    expect(await zone()).toHaveTextContent('Demain : indisponible pour l’instant')
+    expect(await zone()).not.toHaveTextContent('à renseigner')
+    cleanup(); await readCache.vider()
+    installationsApi.getMaTournee.mockRejectedValue({ response: { status: 502 } })
+    rendre()
+    expect(await zone()).toHaveTextContent('Demain : indisponible pour l’instant')
+    cleanup()
+    installationsApi.getMaTournee.mockResolvedValue({ data: { date: data.date, stops: data.stops } })
+    rendre()
+    expect(await zone()).toHaveTextContent('Demain : à renseigner')
+    cleanup()
+    installationsApi.getMaTournee.mockResolvedValue({ data: { ...data, demain: null } })
+    rendre()
+    expect(await zone()).toHaveTextContent('Aucune intervention prévue demain')
+  })
+
+  describe('T8-3 — ce qui se mesure se dit avec son unité, sans pluriel fabriqué', () => {
+    const lignes = (...l) => l.map(([quantite, designation, unite, etat = 'a_charger']) => ({ quantite, designation, unite, etat }))
+    it.each([
+      [[20, 'Câble solaire 6 mm² (au mètre)', 'm'], '20 m de câble solaire 6 mm²'],
+      [[20, 'Câble solaire 6 mm² (au mètre)', 'u'], '20 m de câble solaire 6 mm²'],
+      [[2.5, 'Enduit de façade', 'kg'], '2.5 kg d’enduit de façade'],
+      [[12, 'Membrane EPDM', 'm²'], '12 m² de membrane EPDM'],
+      [[3, 'Résine', 'l'], '3 l de résine'],
+      [[12, 'Panneau 550 Wc', 'u'], '12 panneaux 550 Wc'],
+      [[4, 'Rail de pose', 'unité'], '4 rails de pose'],
+    ])('%j → %s', async (ligne, attendu) => {
+      if (ligne[2] === 'm') expect(deLigne({ quantite: ligne[0], designation: ligne[1], unite: 'm' })).toBe(attendu)
+      const d = preparer()
+      materiel(d.date, { source: 'nomenclature', lignes: lignes(ligne) })
+      rendre()
+      await waitFor(async () => expect(await charge()).toHaveTextContent(new RegExp(`^${attendu}$`)))
+    })
+
+    it('même règle pour « Manquant », et pour une préparation : l’unité vient de la liste du même chantier', async () => {
+      const d = preparer({}, { a_charger: [{ designation: 'Câble terre 16 mm²', quantite: 30 }, { designation: 'Câble AC', quantite: 15 }] })
+      materiel(d.date, { source: 'preparation', lignes: lignes([30, 'Câble terre 16 mm²', 'm'], [15, 'Câble AC', 'm', 'manquant']) })
+      rendre()
+      await waitFor(async () => expect(await charge()).toHaveTextContent(/^30 m de câble terre 16 mm²$/))
+      expect(screen.getByText(/15 m de câble AC — prévenez le bureau/)).toBeInTheDocument()
+    })
+
+    it('Matériel non lu : « (au mètre) » suffit à dire des mètres', async () => {
+      preparer({}, { a_charger: [{ designation: 'Câble solaire 6 mm² (au mètre)', quantite: 20 }] })
+      installationsApi.getChantiersMateriel.mockRejectedValue(new Error('coupé'))
+      rendre()
+      expect(await screen.findByText(/20 m de câble solaire 6 mm² : disponibilité à renseigner/)).toBeInTheDocument()
     })
   })
 
