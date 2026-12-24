@@ -234,3 +234,14 @@ Non touché, à router au lot `fiche` : `InstallationDetail.jsx:1862` et `:1920`
 Reste possible : si une cloche temporaire (export en cours, tâches liées) s'ajoute à l'en-tête à 360 px, « Interventions » peut encore se couper. À rejouer sur la pile par un relecteur : rien n'a été vu dans l'application en marche.
 
 Contrôles du tour 6 : `npm run test:unit` 15 788 verts (1 173 fichiers) ; eslint propre. Tests node : 4 759 verts, **1 rouge venu de l'intégration**, lot `journee` : `TourneeStopsDedup.test.mjs:38` cherche `getMaTournee(today)` alors que `MaJourneePage.jsx` appelle depuis le tour 5 `getMaTournee(today, { suppressErrorToast: true })` ; non touché, et corrigé depuis par l'intégration : ce test est vert après le dernier merge. Gardes choix, étapes, propriété, formes d'API, forme du code et listes page 1 vertes ; `check_test_placement` rouge sur les fichiers de test neufs du lot 3, dont un des miens (`CoqueChantiers.telephone.test.jsx`, tour 3).
+
+## CI `stage-names` rouge sur ff56ad77f1 — liste complète des gardes
+
+Liste jouée en entier sur la branche, intégration fusionnée (`scripts/ci_guards.py`, jobs `stage-names` et `backend-lint-fast`). Réglé : `check_platform` (repli de titre vide, l'appelant met le nom de la société) et `assistant_carte_erp --check` (carte régénérée). Restent rouges, hors placement des tests (31 fichiers) :
+
+| Rouge | Cause | Propriétaire |
+|---|---|---|
+| `check_forme_code` | `PlanificationPage.test.jsx`, 2 089 lignes : fichier-mur, à découper | lot `planning` |
+| test node `LeadCardDensity.apx2.test.mjs` (job frontend, hors `stage-names`) | `63-tous-les-chantiers.css:266`, `var(--ch-surface, #fff)` : retirer le repli `#fff` | lot `chantiers` |
+
+Non jugés comme défauts : `test_nightly_qa_scripts` échoue ici faute de `pwsh` ; `lint-imports` n'est pas sur le PATH ici, lancé à part : 22 contrats tenus, 0 rompu.
