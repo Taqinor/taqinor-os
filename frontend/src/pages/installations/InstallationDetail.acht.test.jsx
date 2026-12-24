@@ -5,6 +5,7 @@ import { renderInstallationDetail as rendre } from '../../test/installationDetai
 import crmApi from '../../api/crmApi'
 import installationsApi from '../../api/installationsApi'
 import savApi from '../../api/savApi'
+import { exempleContrat } from '../../test/fixtures/contractSamples'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 
 /* ACHT3 — l'écran du chantier masque les gestes que le serveur refuse :
@@ -347,5 +348,22 @@ describe('InstallationDetail — ACHT3 gestes refusés masqués', () => {
       delete installationsApi.getInstallation
       await waitFor(() => expect(screen.queryByText('Terminée')).toBeNull())
     })
+  })
+
+  // ACHT1503 — les deux listes de techniciens : le nom servi, jamais l'identifiant de connexion.
+  it.each([['ajouter', 0], ['éditer', 1]])('liste des techniciens (%s) : noms servis, aucun identifiant', async (_liste, rang) => {
+    const user = userEvent.setup()
+    const collegues = exempleContrat('crm', 'assignable_users', 'exemple_homonymes')
+    const appel = vi.spyOn(crmApi, 'getAssignableUsers').mockResolvedValue({ data: collegues })
+    rendre({ id: 80, reference: 'CH-80', statut: 'planifie', annule: false, peut_modifier: true,
+      interventions: [{ id: 81, type_intervention: 'pose', type_intervention_display: 'Pose', date_prevue: '2026-12-24' }] },
+    { role: 'admin', role_nom: 'Directeur', permissions: ['installation_voir', 'installation_gerer', 'intervention_gerer', 'crm_voir', 'crm_assigner'] })
+    await user.click(await screen.findByRole('tab', { name: /Interventions/ }))
+    if (rang) await user.click(await screen.findByRole('button', { name: 'Éditer' }))
+    const options = await screen.findAllByRole('option', { name: collegues[0].nom })
+    expect(options).toHaveLength(rang + 1)
+    options.forEach((o) => expect([...o.closest('select').options].map((x) => x.textContent).filter(Boolean)).toEqual(['—', ...collegues.map((c) => c.nom)]))
+    collegues.forEach((c) => expect(document.body.textContent).not.toContain(c.username))
+    appel.mockRestore()
   })
 })

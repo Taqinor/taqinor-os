@@ -27,6 +27,7 @@ import datetime
 
 from .. import argent_chantier, fil_chantier, materiel_chantiers, planning_semaine
 from ..prochaine_action import voit_montants_vente
+from ..texte_libre import EcritureSansMentionMixin
 from . import _openapi as oa
 
 #: Lectures de la fiche : l'octroi de lecture du module, rien de plus. LUES
@@ -39,7 +40,7 @@ ACTIONS_FICHE = ('argent', 'fil', 'materiel', 'planning_semaine', 'reception',
                  'suivi_client')
 
 
-class ChantierFicheMixin:
+class ChantierFicheMixin(EcritureSansMentionMixin):
     @oa.extend_schema(responses=oa.OBJ)
     @action(detail=True, methods=['get'], url_path='argent',
             permission_classes=[LectureDuModule])

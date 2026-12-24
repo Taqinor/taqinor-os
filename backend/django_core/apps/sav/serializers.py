@@ -15,6 +15,7 @@ from core.mixins import SameCompanyFKSerializerMixin
 from core.champs_stricts import TypageStrictMixin
 from core.serializers import CompanyScopedRelationsMixin
 
+from apps.installations.texte_libre import SansMontantMixin  # P45-01 : LA règle du chantier, jamais recopiée
 from apps.stock.permissions import MasqueMontantsAchatMixin
 from .champs_corps import TexteSansSubstitut, sans_substituts
 from .models import (
@@ -491,7 +492,7 @@ class DescriptionTicket(ChaineStricte):
         return '' if valeur is None else valeur
 
 
-class TicketSerializer(MasqueMontantsAchatMixin, IdInconnu404Mixin,
+class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin, IdInconnu404Mixin,
                        SameCompanyFKSerializerMixin, serializers.ModelSerializer):
     champs_montants_achat = ('cout',)  # ALEC17 — coût interne : ``prix_achat_voir``
     description = DescriptionTicket()
