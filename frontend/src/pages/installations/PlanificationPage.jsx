@@ -1134,11 +1134,14 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
       return
     }
     const fait = aMoitie ? { ...aMoitie, date } : { jours_avant: ouvertes.map((x) => ({ id: x.id, date: x.date_prevue })), installation_id: cible.installation_id, reference: cible.reference, client: cible.client, intervention_id: cible.intervention_id, date, avant }
+    // Redonner sa pose à la même personne ne s'écrit pas : le serveur en ferait aussi le
+    // responsable du chantier, à la place de celui qui l'est (relecture du tour 5).
+    const aNommer = (x) => Number(tech) > 0 && Number(tech) !== (x?.technicien ?? null)
     let datee = false
     let enCours = null
     try {
       const { data } = await installationsApi.planifierPose(cible.installation_id,
-        { date_pose_prevue: date, ...(plusieurs ? { date_pose_fin_prevue: jours[jours.length - 1] } : {}), ...(Number(tech) ? { technicien: Number(tech) } : {}) }) ?? {}
+        { date_pose_prevue: date, ...(plusieurs ? { date_pose_fin_prevue: jours[jours.length - 1] } : {}), ...(aNommer(lue) ? { technicien: Number(tech) } : {}) }) ?? {}
       datee = true
       const pose = data?.planning?.intervention_pose?.id ?? (plusieurs ? ouvertes[0].id : cible.intervention_id)
       if (pose != null && equipeVisee !== undefined && equipeVisee !== (lue?.equipe_ref ?? null)) {
@@ -1149,7 +1152,7 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
         if (x.id === pose && jours[i] === date) continue
         enCours = jours[i]
         const equipe = equipeVisee !== undefined ? { equipe_ref: equipeVisee } : Number(tech) && Number(tech) !== x.technicien ? { equipe_ref: null } : {}
-        await installationsApi.updateIntervention(x.id, { date_prevue: jours[i], ...(Number(tech) ? { technicien: Number(tech) } : {}), ...equipe }, { suppressErrorToast: true })
+        await installationsApi.updateIntervention(x.id, { date_prevue: jours[i], ...(aNommer(x) ? { technicien: Number(tech) } : {}), ...equipe }, { suppressErrorToast: true })
       }
       toast.success(`Pose planifiée ${duAu(jours)}.`)
       // ACRM50 : le lien WhatsApp est bâti par le serveur, qui refuse un client opposé (409).
@@ -1201,6 +1204,7 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
           {masques.length > 0 && <button type="button" className="pl-lien" onClick={() => setTous(true)}>{`Voir aussi ${masques.length} ${pluriel(masques.length, 'compte')} du bureau`}</button>}
           {toutCommence && <p role="alert" className="pl-refus">{`Tous les jours de cette pose sont déjà commencés ou faits (${commences.map(dateLongue).join(', ')}) : il ne reste aucun jour à déplacer. S’il reste du travail, ajoutez un jour de pose sur la fiche du chantier.`}</p>}
           {date && ouvertes.length > 0 && commences.length > 0 && <p className="pl-dialogue__note">{`Déjà commencé, ne bouge pas : ${commences.map(dateLongue).join(', ')}. ${plusieurs ? `Les ${ouvertes.length} jours restants se déplacent` : 'Le jour restant se déplace'} : ${jours.map(dateLongue).join(', ')}.`}</p>}
+          {date && date < todayISO() && !toutCommence && <p role="status" className="pl-avis">{`Le ${dateLongue(date)} est passé : choisissez aujourd’hui ou un jour à venir.`}</p>}
           {plusieurs && date && commences.length === 0 && <p className="pl-dialogue__note">{`Pose de ${ouvertes.length} jours, déplacée en entier : ${jours.map(dateLongue).join(', ')}.`}</p>}
           {passes.length > 0 && <p className="pl-dialogue__note">{`${majuscule(passes.map(dateLongue).join(', '))} : ${passes.length > 1 ? 'jours passés, jamais marqués commencés, donc déplacés' : 'jour passé, jamais marqué commencé, donc déplacé'} aussi. Si le travail a été fait, marquez-le d’abord sur l’intervention.`}</p>}
           {nomEquipe && <p className="pl-dialogue__note">{`Équipe : ${nomEquipe}. La pose s’affichera sur sa ligne.`}</p>}
@@ -1217,7 +1221,7 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
           <p className="pl-dialogue__note">Le client n’est pas prévenu automatiquement : après l’enregistrement, un message WhatsApp prêt vous est proposé.</p>
           {refus && (
             <p role="alert" className="pl-refus">
-              {refus.champ ? `${refus.champ} : ` : ''}{refus.texte}{' '}
+              {refus.champ ? `${refus.champ} : ${refus.texte}` : majuscule(refus.texte)}{' '}
               <Link to={`/chantiers?id=${cible.installation_id}`}>Ouvrir la fiche du chantier</Link>
             </p>
           )}

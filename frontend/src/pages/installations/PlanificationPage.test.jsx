@@ -219,7 +219,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect([...document.querySelectorAll('.pl-carte__detail')].map((e) => e.textContent)).toContain('Casablanca\u00a0· Pose')
     // Carte d'un jour : la puissance se lit dans l'infobulle (la maquette écrit « Fès · pose »).
     expect(carteDe('Villa Bennani').title).toContain('6,96 kWc')
-    expect(screen.getByText('Deux chantiers le même jour')).toBeInTheDocument()
+    expect(screen.getByTitle('Deux chantiers le même jour')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /^Régler le conflit/ })).toHaveLength(1)
     expect(document.querySelectorAll('.pl-conflit__action')).toHaveLength(1)
     expect(screen.getByText(/Décaler .* au jeudi 24 décembre avec Karim/)).toBeInTheDocument()
@@ -1067,6 +1067,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(screen.getByLabelText('Date de pose')).toHaveValue('2099-01-05')
     // Rien n'est écrit avant la confirmation.
     expect(api.planifierPose).toHaveBeenCalledTimes(1)
+    api.getIntervention.mockResolvedValue({ data: { ...avant, technicien: PROPOSE } })
     await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
     await waitFor(() => expect(api.planifierPose).toHaveBeenLastCalledWith(103, { date_pose_prevue: '2099-01-05', technicien: 41 }))
   })
@@ -1692,6 +1693,30 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(carte).toHaveAttribute('title', expect.stringContaining('en retard de 2 jours'))
   })
 
+  it('tour 5 · la même personne n’est pas renvoyée : le responsable du chantier ne change pas', async () => {
+    api.getEquipesTerrain.mockResolvedValue({ data: [{ id: 7, nom: 'Équipe Hamza', chef: 41, membres: [41] }] })
+    crm.getAssignableUsers.mockResolvedValue({ data: [{ id: 41, username: 'y', first_name: 'Youssef' }] })
+    deuxJours()
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Villa Bennani' }))
+    await waitFor(() => expect(screen.getByLabelText('Technicien').querySelector('option[value="41"]')).not.toBeNull())
+    await userEvent.selectOptions(screen.getByLabelText('Technicien'), '41')
+    fireEvent.change(await screen.findByLabelText('Premier jour de la pose'), { target: { value: '2026-12-29' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    await waitFor(() => expect(api.updateIntervention).toHaveBeenCalled())
+    expect(api.planifierPose.mock.calls[0][1]).not.toHaveProperty('technicien')
+    expect(api.updateIntervention.mock.calls[0][1]).not.toHaveProperty('technicien')
+  })
+
+  it('tour 5 (F1, mois) · une semaine du mois est haute comme son jour le plus chargé : aucun texte coupé', async () => {
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Mois' }))
+    const mois = await screen.findByTestId('planning-mois')
+    appliquerFeuille()
+    expect(style(mois).gridAutoRows).toBe('auto')
+    expect(style(mois.querySelector('.pl-mois__jour')).minHeight).toBe('88px')
+  })
+
   // Hôtel Al Kasbah : durée prévue 4 jours, TROIS journées de pose, fin prévue dépassée de 2 jours.
   const kasbah = (statuts) => {
     const d = sansConflit()
@@ -1746,6 +1771,9 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
       renderPage('responsable', droits)
       await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Hôtel Al Kasbah' }))
       fireEvent.change(await screen.findByLabelText('Premier jour de la pose'), { target: { value: '2026-12-28' } })
+      fireEvent.change(screen.getByLabelText('Premier jour de la pose'), { target: { value: '2026-12-21' } })
+      expect(screen.getByText('Le lundi 21 décembre est passé : choisissez aujourd’hui ou un jour à venir.')).toBeInTheDocument()
+      fireEvent.change(screen.getByLabelText('Premier jour de la pose'), { target: { value: '2026-12-28' } })
       expect(screen.getByText(/^Dimanche 20 décembre, lundi 21 décembre : jours passés, jamais marqués commencés, donc déplacés aussi\./)).toBeInTheDocument()
       await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
       await waitFor(() => expect(api.updateIntervention).toHaveBeenCalled())

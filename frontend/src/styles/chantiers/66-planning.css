@@ -59,9 +59,10 @@
 .chantiers-v2 .pl-carte-vue .mapview-keyboard-list { flex: 0 0 auto; }
 .chantiers-v2 .pl-carte-vue__note { flex: 0 0 auto; margin: 0; font-size: 12px; color: var(--ch-texte-2); }
 /* Vue « Mois » : une colonne par jour servi (lun. au sam.), une ligne par semaine. */
-.chantiers-v2 .pl-mois { flex: 1 1 auto; display: grid; margin-top: 16px; grid-template-columns: repeat(var(--pl-jours), minmax(0, 1fr)); grid-template-rows: 32px; grid-auto-rows: minmax(88px, auto); align-content: start; }
+.chantiers-v2 .pl-mois { flex: 1 1 auto; display: grid; margin-top: 16px; grid-template-columns: repeat(var(--pl-jours), minmax(0, 1fr)); grid-template-rows: 32px; grid-auto-rows: auto; align-content: start; }
+/* Une semaine est haute comme son jour le plus chargé (`minmax(88px, auto)` la bornait à la fenêtre et coupait les textes). */
 .chantiers-v2 .pl-mois__tete { padding-left: 10px; font-size: 12px; font-weight: 600; color: var(--ch-texte-3); border-bottom: 1px solid var(--ch-filet); line-height: 32px; }
-.chantiers-v2 .pl-mois__jour { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 2px 5px 6px; border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet); }
+.chantiers-v2 .pl-mois__jour { box-sizing: border-box; min-height: 88px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 2px 5px 6px; border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet); }
 .chantiers-v2 .pl-mois__jour[data-hors-mois='oui'] { background: var(--ch-fond); }
 .chantiers-v2 .pl-mois__jour[data-conflit='oui'] { outline: 2px solid var(--ch-refus); outline-offset: -3px; border-radius: var(--ch-rayon-tuile); }
 .chantiers-v2 .pl-mois__numero { min-width: var(--ch-cible); min-height: var(--ch-cible); margin: -4px 0 -10px; padding: 0 8px; border: 0; border-radius: var(--ch-rayon-bouton); background: transparent; cursor: pointer; text-align: left; font: 600 16px var(--ch-police-titre); color: var(--ch-texte-1); }
@@ -147,8 +148,8 @@
 .chantiers-v2 .pl-grille__jour strong { font: 600 18px var(--ch-police-titre); color: var(--ch-texte-1); }
 /* ACHT1901 — bande météo de la maquette (36 px sous la tête des jours) : chaque jour dit son
    état ; seul un jour à risque porte une pastille, que la carte concernée redit. */
-.chantiers-v2 .pl-grille[data-meteo='oui'] { grid-template-rows: 44px minmax(36px, auto); }
-.chantiers-v2 .pl-meteo__titre { display: flex; align-items: center; white-space: nowrap; font-size: 12px; color: var(--ch-texte-3); border-bottom: 1px solid var(--ch-filet); }
+.chantiers-v2 .pl-grille[data-meteo='oui'] { grid-template-rows: 44px min-content; }
+.chantiers-v2 .pl-meteo__titre { box-sizing: border-box; min-height: 36px; display: flex; align-items: center; white-space: nowrap; font-size: 12px; color: var(--ch-texte-3); border-bottom: 1px solid var(--ch-filet); }
 .chantiers-v2 .pl-meteo__jour { display: flex; align-items: center; min-width: 0; padding: 0 6px; border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet); font-size: 12px; }
 .chantiers-v2 .pl-meteo__dit { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; line-height: 1.2; color: var(--ch-texte-2); }
 /* Le lien garde 44 px au doigt sans agrandir la bande. */
@@ -370,7 +371,7 @@
   /* Des bandes plus serrées : toutes les lignes de la semaine à l'écran. */
   .ch-coque[data-cadre='plein'] .pl-semaine { padding-top: 14px; }
   .ch-coque[data-cadre='plein'] .pl-grille { margin-top: 8px; grid-template-rows: 36px; }
-  .ch-coque[data-cadre='plein'] .pl-grille[data-meteo='oui'] { grid-template-rows: 36px minmax(32px, auto); }
+  .ch-coque[data-cadre='plein'] .pl-grille[data-meteo='oui'] { grid-template-rows: 36px min-content; }
   .ch-coque[data-cadre='plein'] .pl-grille__jour { line-height: 36px; }
   .ch-coque[data-cadre='plein'] .pl-equipe { gap: 4px; padding: 8px 8px 6px 0; }
   .ch-coque[data-cadre='plein'] .pl-equipe__qui { gap: 2px; }
@@ -382,6 +383,10 @@
   .ch-coque[data-cadre='plein'] .pl-cadre-haut { margin-top: 4px; }
   .ch-coque[data-cadre='plein'] .pl-rang > .pl-lien { margin: -12px 0 -14px; }
   .ch-coque[data-cadre='plein'] .pl-case { padding-top: 10px; }
+  .ch-coque[data-cadre='plein'] .pl-carte { padding-top: 4px; padding-bottom: 5px; gap: 1px; }
+  .ch-coque[data-cadre='plein'] .pl-carte__detail,
+  .ch-coque[data-cadre='plein'] .pl-carte__alerte,
+  .ch-coque[data-cadre='plein'] .pl-grille .pl-case__alerte { margin-top: 0; line-height: 1.25; }
   .ch-coque[data-cadre='plein'] .pl-legende { min-height: 40px; }
   .ch-coque[data-cadre='plein'] .pl-grille__coin,
   .ch-coque[data-cadre='plein'] .pl-grille__jour { position: sticky; top: 0; z-index: var(--z-dropdown); background: var(--ch-surface); }

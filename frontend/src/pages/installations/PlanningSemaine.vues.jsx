@@ -289,7 +289,8 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
           {p.segments.map(segment)}
           {alertes[i].length > 0 && (
             <div className="pl-rang pl-rang--alerte" data-du={jours[i].date} data-au={jours[i].date}>
-              {alertes[i].map((t) => <span key={t} className="pl-case__alerte"><Alerte />{t}</span>)}
+              {/* Une case fait 93 px : « le même jour » se lit déjà à la colonne, il reste pour les lecteurs d'écran. */}
+              {alertes[i].map((t) => <span key={t} className="pl-case__alerte" title={t}><Alerte /><span>{t.replace(/ le même jour$/, '')}{t.endsWith(' le même jour') && <span className="sr-only"> le même jour</span>}</span></span>)}
             </div>
           )}
         </div>
