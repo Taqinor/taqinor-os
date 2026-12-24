@@ -181,6 +181,14 @@ describe('rejeu C1 — jalon Pose prévue', () => {
     expect(jalons).toHaveTextContent('19/12/2026')
     expect(jalons).not.toHaveTextContent('26/12/2026')
   })
+
+  it('« Signé » : sans date saisie, celle que la frise sert ; la date saisie prime', async () => {
+    const frise = [{ cle: 'signe', etat: 'fait', date: '2026-12-01', mention: null }]
+    const { rerender } = render(<ChantierGateTimeline installationId={1} installation={{ id: 1, date_signature: null, frise }} />)
+    expect(await screen.findByTestId('ch6-jalons')).toHaveTextContent('01/12/2026')
+    rerender(<ChantierGateTimeline installationId={1} installation={{ id: 1, date_signature: '2026-11-30', frise }} />)
+    expect(screen.getByTestId('ch6-jalons')).toHaveTextContent('30/11/2026')
+  })
 })
 
 describe('ChantierGateTimeline — mots de l’écran', () => {
