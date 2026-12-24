@@ -638,19 +638,23 @@ export function buildZone(
       ? qz.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axisX, -tiltRad))
       : qUp;
     const scl = new THREE.Vector3(1, 1, 1);
+    // Pose MIXTE : un module dont `orient` contredit la pose du pan échange ses deux côtés (même règle que
+    // scene3d.ts). La boîte est partagée par l'InstancedMesh : l'échange passe par l'échelle de l'instance.
+    const sclEchange = new THREE.Vector3(slopeLenM / zone.panelAlongM, zone.panelAlongM / slopeLenM, 1);
     // Montée du panneau incliné : identique dans les deux sens (|sin|), donc les
     // deux versants d'un chevron sont posés à la même altitude — comme le builder.
-    const rise = slopeLenM * Math.abs(Math.sin(tiltRad));
     const m = new THREE.Matrix4();
     const pos = new THREE.Vector3();
     const poses: THREE.Matrix4[] = [];
     for (let i = 0; i < zone.panels.length; i++) {
       const p = zone.panels[i];
+      const echange = !!p.orient && (p.orient === 'portrait') !== (slopeLenM >= zone.panelAlongM);
+      const rise = (echange ? zone.panelAlongM : slopeLenM) * Math.abs(Math.sin(tiltRad));
       const zBase = pitched
         ? baseM + 0.02 + pitchedRiseAt(p.x, p.y, f, dEave, tiltRad) + 0.06
         : baseM + FLAT_STAND_M + rise / 2 + 0.07 + (p.z ?? 0);
       pos.set(p.x, p.y, zBase);
-      m.compose(pos, p.face === 'E' ? qDown : qUp, scl);
+      m.compose(pos, p.face === 'E' ? qDown : qUp, echange ? sclEchange : scl);
       im.setMatrixAt(i, m);
       poses.push(m.clone());
     }

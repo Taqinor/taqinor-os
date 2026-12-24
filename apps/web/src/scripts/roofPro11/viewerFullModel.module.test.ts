@@ -1,10 +1,12 @@
 // ACAL262 — la 3D publique dessine chaque pan avec SON module (cotes) et les
 // tables des surfaces de pose publiées (ACAL261). Fonctions pures, sans WebGL.
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { PANEL2_LONG_M, PANEL2_SHORT_M } from '../../lib/roofPro2';
-import { parseRoofLayout, type RoofLayoutZoneGeometry } from '../../lib/proposition';
+import { buildViewerModel, parseRoofLayout, type RoofLayoutZoneGeometry } from '../../lib/proposition';
 import { buildViewerFullPlan, gridFromGeometry } from './viewerFullModel';
 import { PLAN_DEG2M, panelQuadsLngLat } from './modulesGeo';
+import { buildZone } from './viewerOnly';
 
 const M550 = { id: 'm550', longueurMm: 2279, largeurMm: 1134, pmaxWc: 550 };
 
@@ -193,5 +195,28 @@ describe('pose mixte - les rectangles du plan 2D (panelQuadsLngLat) suivent le s
       expect(rects[i][k][0]).toBeCloseTo(coin[0], 3);
       expect(rects[i][k][1]).toBeCloseTo(coin[1], 3);
     }));
+  });
+});
+
+describe('pose mixte - la visionneuse simplifiée (repli de la proposition) suit le sens de chaque module', () => {
+  it.each(L_MIXTES)('$nom : zéro chevauchement, chaque module à ses cotes', (cas) => {
+    const g = docMixte(cas);
+    const zone = buildViewerModel(parseRoofLayout(layoutBrut({ ...g })))!.zones[0];
+    const racine = new THREE.Group();
+    buildZone(racine, zone, [], null, false);
+    const im = racine.children.find((o) => (o as THREE.InstancedMesh).isInstancedMesh) as THREE.InstancedMesh;
+    expect(im.count).toBe(g.panels.length);
+    const boite = (im.geometry as THREE.BoxGeometry).parameters;
+    const m = new THREE.Matrix4();
+    const rects: Rect[] = g.panels.map((p, i) => {
+      im.getMatrixAt(i, m);
+      const coins = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([x, y]) =>
+        new THREE.Vector3((x * boite.width) / 2, (y * boite.height) / 2, 0).applyMatrix4(m));
+      const petit = Math.min(zone.panelAlongM, zone.panelSlopeM);
+      const grand = Math.max(zone.panelAlongM, zone.panelSlopeM);
+      expect(coins[0].distanceTo(coins[1])).toBeCloseTo(p.orient === 'portrait' ? petit : grand, 3);
+      return coins.map((c) => [c.x, c.y] as Pt);
+    });
+    expect(pairesEnChevauchement(rects)).toBe(0);
   });
 });

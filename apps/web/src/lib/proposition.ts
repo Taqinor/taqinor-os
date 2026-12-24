@@ -3241,7 +3241,7 @@ export interface ViewerPanel {
    * dans le sens OPPOSÉ pour la face 'E' (roofPro11/scene3d.ts : `signedTilt =
    * face === 'E' ? -tilt : tilt`). Absente en famille sud (tilt simple).
    */
-  face?: RoofLayoutPanelFace; /** P97-01 — montée (m) d'un module au-dessus du bas de sa table au sol. */ z?: number;
+  face?: RoofLayoutPanelFace; orient?: ViewerPanelPose; /** Pose mixte : le sens de CE module. P97-01 — montée (m) d'un module au-dessus du bas de sa table au sol. */ z?: number;
 }
 
 /** Pose d'un panneau dans le calepinage : grand côté dans la pente (portrait)
@@ -3480,7 +3480,7 @@ export function realZonePanels(
     // WJ130 — la FACE du chevron Est-Ouest suit le panneau jusqu'au rendu :
     // c'est elle qui donne le SENS d'inclinaison (dos à dos), exactement comme
     // dans roofPro11/scene3d.ts. Jamais inventée : seulement recopiée.
-    panels.push(p.face ? { x, y, face: p.face } : { x, y });
+    panels.push({ x, y, ...(p.face && { face: p.face }), ...(p.orient && { orient: p.orient }) }); // pose mixte
     if (panels.length >= VIEWER_MAX_PANELS) break;
   }
   if (panels.length === 0) return null;
