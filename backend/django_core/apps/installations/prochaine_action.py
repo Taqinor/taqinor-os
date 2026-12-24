@@ -77,7 +77,9 @@ def _assembler(installation, resume, etat, faits, montants):
     points = [
         ('acompte', acompte, 'Acompte reçu',
          etat['paye_ttc'] if acompte and montants and etat else None),
-        ('materiel', faits['manques'] == 0, 'Matériel complet',
+        # MAT-1 — « complet » = ni manque ni article encore en route (la même
+        # règle que l'écran Matériel : ``carte_chantier.comptes_materiel``).
+        ('materiel', faits['etat_materiel'] not in ('a_commander', 'en_route'), 'Matériel complet',
          f"{resume['lignes_ok']} / {resume['lignes_total']}" if resume else None),
         ('dossier_82_21', faits['dossier_ok'], 'Dossier réseau (loi 82-21)',
          faits['dossier_detail']),
