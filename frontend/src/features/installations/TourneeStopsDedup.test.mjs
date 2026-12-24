@@ -35,8 +35,7 @@ test('la liste numérotée de la planification n’est plus dupliquée', () => {
 
 test('zéro endpoint nouveau : la tournée vient de getMaTournee, déjà appelé', () => {
   assert.match(PLANIF, /installationsApi\.getMaTournee\(date\)/)
-  // L’option muette ne change pas l’endpoint (la page dit elle-même la panne).
-  assert.match(JOURNEE, /getMaTournee\(today(?:, \{ suppressErrorToast: true \})?\)/)
+  assert.match(JOURNEE, /getMaTournee\(today\)/)
   // `config` optionnel (cache de lecture NTMOB27) : toujours le MEME
   // endpoint, ce que ce test verifie reellement.
   assert.match(API, /getMaTournee: \(date(?:, config)?\) =>/)
