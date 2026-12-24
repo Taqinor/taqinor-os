@@ -78,6 +78,8 @@
 .chantiers-v2 .ch-photos-client__liste > li { display: flex; flex-direction: column; gap: 6px; }
 .chantiers-v2 .ch-photos-client__liste img { display: block; width: 168px; height: 112px; object-fit: cover; border-radius: 8px; background: var(--ch-surface-2); }
 .chantiers-v2 .ch-photos-client__liste > li[data-etat='retiree'] img { opacity: 0.45; }
+.chantiers-v2 .ch-client__bouton:disabled { border: 0; font-family: inherit; opacity: 0.55; cursor: not-allowed; }
+.chantiers-v2 .ch-client__motif { margin: 8px 0 0; font-size: 13px; line-height: 1.4; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-photo-refusee { max-width: 92px; font-size: 12px; line-height: 1.3; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-photos-client__etat { font-size: 12px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-photos-client__gestes { display: flex; gap: 6px; }
@@ -150,6 +152,15 @@
   .chantiers-v2 .ch-fiche .ch-bandeau__retour::after,
   .chantiers-v2 .ch-fiche .ch-bandeau__bouton::after { content: ''; position: absolute; inset: -2px; }
 }
+/* T6-5 — au téléphone le « … » peut tomber à gauche de la rangée : le menu, calé sur
+   son bord droit, sortait de l'écran. Il prend la largeur de l'en-tête. */
+@media (max-width: 767px) {
+  .chantiers-v2 .ch-fiche .ch-bandeau { position: relative; z-index: 1; }
+  .chantiers-v2 .ch-fiche .ch-bandeau__autres { position: static; }
+  .chantiers-v2 .ch-fiche .ch-bandeau__menu { left: 8px; right: 8px; min-width: 0; }
+}
+.chantiers-v2 .ch-fil__vignette { display: block; border-radius: 8px; }
+.chantiers-v2 .ch-fil__vignette:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
 .chantiers-v2 .ch-fiche .ch-prochaine__surtitre { font-family: inherit; }
 /* ACHT1512 — ligne d'état de la carte dans l'en-tête. L'ambre de la carte n'est
    posé que sur `.cte-ecran` (63-tous-les-chantiers.css) : mêmes valeurs ici. */

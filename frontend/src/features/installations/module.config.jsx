@@ -130,6 +130,16 @@ const config = {
       { to: '/chantiers/materiel',   label: 'Matériel',         icon: navIcon(Boxes), ...LECTURE_MATERIEL },
     ],
   },
+  // T6-J6 — titres de l'en-tête absents de `routes.meta.js` : sans eux, l'écran affichait le nom de
+  // repli de l'application (« Planification ») ou le titre de sa rubrique (« Demandes d'achat »).
+  titles: [
+    ['/chantiers/demandes-achat', "Demandes d'achat"],
+    ['/chantiers/import', 'Import & douane'],
+    ['/planification', 'Planification'],
+    ['/atelier/kits', 'Paramétrage des kits'],
+    ['/atelier', 'Atelier'],
+    ['/outillage', 'Outillage'],
+  ],
   // L5 coque-cadre — `plein: 'bureau'` : l'écran remplit la fenêtre sur bureau (rail +
   // en-tête du module, sans le cadre de l'ERP) ; téléphone inchangé. ACHT1523 (Reda, 23/12) :
   // les cinq vues du rail ET toutes les pages de « Plus » (sous-écrans de Production compris) :

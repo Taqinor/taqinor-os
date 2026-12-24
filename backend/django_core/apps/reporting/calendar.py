@@ -23,6 +23,7 @@ from rest_framework.throttling import SimpleRateThrottle
 
 from apps.installations.selectors_lot import chantiers_poses_entre
 from authentication.permissions import IsAnyRole, IsResponsableOrAdmin
+from core.conflit_etat import ConflitEtat
 from core.throttling import IdentIpPartageeMixin
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
@@ -348,6 +349,22 @@ _CALENDAR_CALENDAR_RESCHEDULE_REPONSE = inline_serializer('CalendarCalendarResch
 })
 
 
+def _deplacer_pose(request, inst, new_date):
+    """Le service de planification de la pose ; son refus sort avec le même
+    corps et le même statut que ``chantiers/{id}/planifier-pose/``."""
+    from apps.installations.garde_acompte import memoriser_requete
+    from apps.installations.planification_pose import (
+        PoseRefusee, deplacer_pose_par_l_agenda,
+    )
+    memoriser_requete(request)  # motif du passe-outre lisible par la garde
+    try:
+        deplacer_pose_par_l_agenda(inst, request.user, new_date)
+    except PoseRefusee as refus:
+        motif = {'detail': refus.detail, 'field': refus.champ, 'code': refus.code}
+        raise (ConflitEtat(motif) if refus.statut_http == 409
+               else serializers.ValidationError(motif)) from refus
+
+
 @extend_schema(
     request=CalendarRescheduleSerializer,
     responses={200: _CALENDAR_CALENDAR_RESCHEDULE_REPONSE})
@@ -392,10 +409,13 @@ def calendar_reschedule(request):
         if type_key in ('pose', 'mise_en_service'):
             inst = scoper_chantiers(
                 Installation.objects.filter(**co), request.user).get(pk=obj_id)
-            field = ('date_pose_prevue' if type_key == 'pose'
-                     else 'date_mise_en_service')
-            setattr(inst, field, new_date)
-            inst.save(update_fields=[field])
+            if type_key == 'pose':
+                # L'agenda affiche la date de l'intervention de pose : le
+                # glisser la déplace par le service du module Chantiers.
+                _deplacer_pose(request, inst, new_date)
+            else:
+                inst.date_mise_en_service = new_date
+                inst.save(update_fields=['date_mise_en_service'])
         elif type_key == 'intervention':
             # ACHT135 — un report d'agenda est un report (déconfirmé, compté,
             # tracé), par le service unique comme le PATCH de la fiche.

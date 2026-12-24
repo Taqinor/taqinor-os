@@ -291,3 +291,40 @@ Onze tests nouveaux, rouges sur l'écran jugé et verts ici ; trois tests d'avan
 - « Remettre » rend les dates, pas la fin de pose dépassée qu'un report efface au serveur : après « Remettre », Al Kasbah n'est plus dit en retard.
 - F1 : avec cinq lignes et sept jours, la grille peut encore défiler dans son cadre. Le relevé à 1440×900 dira combien de lignes restent cachées.
 - `check_garde_contact` est rouge sur la tête d'intégration à cause de `backend/django_core/apps/installations/whatsapp_client.py:50` (lien WhatsApp sans garde de contact), hors de ce lot.
+
+## Tour 6 (24/12/2026)
+
+Le détail `verdicts-6/Planning.md` n'était pas sur la branche d'intégration : corrigé d'après l'énoncé reçu. **L'écran réel n'a pas été rejoué.** La mise en page a été mesurée dans Chromium à 1440×900 sur une page STATIQUE (le rendu du composant avec un jeu proche de la pile, les feuilles du dépôt, sans serveur ni coque du module).
+
+| Point | Cause | Correction |
+|---|---|---|
+| PLA6-M2, cartes bloquées par le dossier 82-21 | **Règle servie** : `carte_chantier.verdict_du_dossier` (commit `bd2b5e7fde`, tour 5) tient « Non concerné », valeur par défaut du champ, pour « à renseigner ». `selectors_lot.POINTS_AVANT_DATE` contient `dossier_82_21`, donc `a_placer[].prete` passe à faux | Écran : le dossier n'empêche plus de placer (`planifier-pose` ne le refuse pas, seul l'acompte bloque). « Non concerné » ne dit rien ; un dossier à renseigner ou à déposer est un avertissement sur la carte, avec le lien vers la fiche. Les cartes qui se placent viennent en premier |
+| PLA6-M1, météo | Écran | « Aucun risque annoncé » seulement si tous les chantiers du jour ont une position ; sinon « Météo inconnue pour N chantiers : position à renseigner » (« Inconnue pour N chantiers » dans la case d'un seul jour). Plus de lien : **aucun écran ne saisit cette position** |
+| PLA6-M3, proposition contredite | **Serveur** : `planning_semaine._remede` ne regarde pas les interventions qui suivent la pose | Écran : la proposition lit les mêmes interventions et la même règle que la fenêtre. Elle dit « déplace aussi son raccordement du … », et la validation le déplace (case cochée, à décocher au besoin), au même écart après la pose. Un créneau où l'équipe est déjà prise n'est plus proposé, et le panneau dit pourquoi. « Remettre » rend aussi sa date au raccordement |
+| F2, « Passer outre » collé au bord | Écran : la marge se règle dans la feuille de chaque écran, elle manquait dans celle du Planning. Mes rapports des tours 4 et 5 la donnaient à tort pour hors de ce lot | Marge de 20 px, mesurée |
+| F1, une carte « À placer » visible sur cinq | Écran | Trois entières et le haut d'une quatrième dans le jeu mesuré ; la page tient en 900 px et toute la charge est visible |
+| P45-07 | Écran | Un compte en lecture seule lit qui fixe les dates et qui règle le conflit |
+| PLA6-F1, grille périmée | Écran : fermée pendant l'écriture ou avant le message au client, la fenêtre ne relisait rien | La grille est relue dès que la pose est écrite ; la fenêtre ne se ferme pas pendant l'écriture |
+| PLA6-F2, enregistrement muet | Écran | « Enregistrement en cours… » aussitôt, puis « Pose enregistrée. Le message au client se prépare… » ; de même pour une absence saisie ou retirée |
+| PLA6-F3, 18 « Non visible » | Écran | Un compte sans équipe lit une phrase ; une ligne qu'un compte ne voit pas le dit une fois |
+| PLA6-F4, météo collée | Écran | Marge de 7 px en haut et en bas |
+
+**Correction de mon rapport du tour 5** : la vue Mois n'était pas réparée. La mesure montre qu'avec `grid-auto-rows: auto` les textes débordaient encore. La règle est maintenant `minmax(max-content, 1fr)` ; mesurée, plus aucun texte coupé dans le jeu d'essai.
+
+Onze cas de test nouveaux, rouges sur la tête jugée (`3d3e6c5a89`) et verts ici ; sept tests d'avant suivent les nouvelles phrases et la nouvelle hauteur des semaines du mois.
+
+### À envoyer au serveur
+
+- `selectors_lot.POINTS_AVANT_DATE` : retirer `dossier_82_21` si la décision est confirmée ; `a_placer[].prete`, `manques` et le compteur « prêts à dater » de la synthèse suivront. Tant que ce n'est pas fait, Aujourd'hui et Matériel peuvent compter autrement que le Planning.
+- `planning_semaine._remede` : écarter une date qui tombe après un raccordement ou une mise en service déjà datés, ou servir `remede.deplace_aussi`.
+- F3, texte de « Passer outre » : la phrase « Choisissez une autre date ou une autre équipe. » (`garde_absence.raison_pose_equipe_absente`, servie en `date_prevue` et reprise par la fenêtre) contredit l'effet annoncé juste après (`EFFET`, clé `passe_outre_effet`). Pour un Directeur, la servir sans ce conseil.
+
+### À envoyer à la session de la fiche
+
+- Un champ pour la position du chantier (`gps_lat`, `gps_lng`) : il n'existe sur aucun écran, la valeur n'est que copiée du prospect à la création.
+- Une adresse qui ouvre la fiche directement sur « Dossier réglementaire » : le champ existe, dans « Tout le détail », mais aucun lien ne peut y mener. L'avertissement mène à la fiche et son infobulle dit où chercher.
+
+### Reste
+
+- Semaine du 21 avec cinq lignes : la grille défile encore dans son cadre (764 px de contenu pour 690 visibles dans le jeu mesuré) ; la cinquième ligne n'est vue qu'en partie.
+- Les corrections touchent les mêmes fichiers et se croisent : un seul commit de code, pas un par point.
