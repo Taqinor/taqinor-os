@@ -105,12 +105,14 @@ def _memo(memo):
     """La note dictée d'une réserve ; ``transcription`` ``None`` tant qu'il
     n'y a aucun texte (le libellé « Non transcrit… » n'en est pas un)."""
     from .swappable import TRANSCRIPTION_NON_CONFIGUREE
+    from .texte_libre import sans_montant
     if memo is None:
         return None
     texte = (memo.transcript or '').strip()
     audio = _piece(memo.audio)
     return {'id': memo.pk, 'url': audio['url'] if audio else None,
-            'transcription': texte if texte != TRANSCRIPTION_NON_CONFIGUREE and texte else None}
+            'transcription': (sans_montant(texte)
+                              if texte != TRANSCRIPTION_NON_CONFIGUREE and texte else None)}
 
 
 def filtre_reserves_ouvertes():

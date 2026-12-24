@@ -47,6 +47,25 @@ class RegleSansBaseTests(SimpleTestCase):
                                      role_id=None)):
             self.assertEqual(texte_libre.sans_montant(TEXTE, user), TEXTE)
 
+    def test_le_client_du_portail_lit_sa_reserve_en_entiere(self):
+        client = SimpleNamespace(is_authenticated=True, is_superuser=False,
+                                 portee='client', role_id=1,
+                                 role=SimpleNamespace(permissions=[]))
+        self.assertFalse(texte_libre.masque(client))
+        self.assertEqual(texte_libre.sans_montant(TEXTE, client), TEXTE)
+
+    def test_reecriture_d_un_texte_masque_refusee_sans_base(self):
+        from core.conflit_etat import ConflitEtat
+        tech = _compte(TECHNICIEN_PERMISSIONS)
+        corps = {'reserve': 3, 'description': f'Fendu. {texte_libre.MENTION}'}
+        with self.assertRaises(ConflitEtat) as ctx:
+            texte_libre.refuser_reecriture(corps, tech)
+        self.assertEqual(ctx.exception.detail['detail'],
+                         texte_libre.REFUS_REECRITURE)
+        texte_libre.refuser_reecriture({'description': 'Fendu.'}, tech)
+        texte_libre.refuser_reecriture(
+            corps, _compte(['ventes_voir', 'prix_vente_voir']))
+
     def test_hors_requete_et_sans_compte_rien_n_est_touche(self):
         self.assertEqual(texte_libre.sans_montant(TEXTE), TEXTE)
         anonyme = SimpleNamespace(is_authenticated=False)
@@ -64,7 +83,7 @@ def _api(user):
     return api
 
 
-class LecteursDesReservesTests(TestCase):
+class _Socle:
     def setUp(self):
         self.company = Company.objects.create(nom='P45', slug='co-p45')
         self.resp = User.objects.create_user(
@@ -112,6 +131,8 @@ class LecteursDesReservesTests(TestCase):
         for user in (self.resp, self.directeur):
             self.assertIn(f'{CHIFFRE} DH', self._lu(user, url), url)
 
+
+class LecteursDesReservesTests(_Socle, TestCase):
     def test_reserves_du_chantier(self):
         self._un_lecteur(f'{BASE}/chantiers/{self.inst.id}/reserves/')
 
@@ -137,6 +158,56 @@ class LecteursDesReservesTests(TestCase):
         self.assertEqual(
             set(Reserve.objects.filter(statut='ouverte', retiree_le__isnull=True)
                 .values_list('description', flat=True)), {TEXTE})
+
+
+class AutresLecteursTests(_Socle, TestCase):
+    """Vérificateur adverse : les textes libres hors réserve."""
+
+    def test_note_dictee(self):
+        from apps.installations.models import VoiceMemo
+        memo = VoiceMemo.objects.create(
+            company=self.company, intervention=self.iv, transcript=TEXTE,
+            created_by=self.resp)
+        Reserve.objects.filter(installation=self.inst, retiree_le__isnull=True
+                               ).update(memo=memo)
+        self._un_lecteur(f'{BASE}/interventions/{self.iv.id}/memos/')
+        lu = self._lu(self.tech, f'{BASE}/chantiers/{self.inst.id}/reserves/')
+        self.assertNotIn(CHIFFRE, lu)
+
+    def test_champs_libres_du_chantier(self):
+        Installation.objects.filter(pk=self.inst.pk).update(
+            notes=TEXTE, acces_instructions=TEXTE)
+        self._un_lecteur(f'{BASE}/chantiers/{self.inst.id}/')
+
+    def test_champs_libres_de_l_intervention(self):
+        Intervention.objects.filter(pk=self.iv.pk).update(compte_rendu=TEXTE)
+        self._un_lecteur(f'{BASE}/interventions/{self.iv.id}/')
+
+    def test_ticket_sav_ne_d_une_reserve(self):
+        from django.apps import apps as django_apps
+        client = django_apps.get_model('crm', 'Client').objects.create(
+            company=self.company, nom='Tazi')
+        ticket = django_apps.get_model('sav', 'Ticket').objects.create(
+            company=self.company, reference='SAV-P45', client=client,
+            installation=self.inst, technicien_responsable=self.tech,
+            description=TEXTE)
+        self._un_lecteur(f'/api/django/sav/tickets/{ticket.id}/')
+
+    def test_un_texte_masque_ne_se_reecrit_pas(self):
+        reserve = Reserve.objects.get(intervention=self.iv)
+        url = f'{BASE}/interventions/{self.iv.id}/modifier-reserve/'
+        corps = {'reserve': reserve.id,
+                 'description': f"Carrelage fendu.\n{texte_libre.MENTION}"}
+        r = _api(self.tech).post(url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(str(r.data['detail']), texte_libre.REFUS_REECRITURE)
+        reserve.refresh_from_db()
+        self.assertEqual(reserve.description, TEXTE)
+        # Sans la mention, le technicien modifie toujours sa réserve.
+        r = _api(self.tech).post(
+            url, {'reserve': reserve.id, 'description': 'Joint à refaire'},
+            format='json')
+        self.assertNotEqual(r.status_code, 409, r.data)
 
 
 class ListeDesEquipesTests(TestCase):
