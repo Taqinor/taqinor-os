@@ -1864,3 +1864,24 @@ Jumeaux qui comptent encore le disjoncteur après cette branche : `arbitrage_dev
 - Les 4 commits font ce qu'ils disent (5 tests rouges sur le produit de 85, verts à la tête ; vitest 450, `node --test` 42) : étape Électrique, une lecture hors délai garde la liste, la dit « pas à jour » avec l'heure de la dernière lecture réussie et propose « Réessayer » — **pas le même piège** : synchroniser ou créer le devis reste gardé par le serveur (409 tant que la simulation est à refaire) ; « Régler » mène au champ de l'onduleur ; « et N autres » amène la liste à l'écran.
 - **`6ffb9d7dfd` échappe à un garde** : `check_tests_source_regex.py` échouait sur `Rail.test.jsx` ; remplacer `readFileSync` par `readFile` le rend vert sans changer ce que fait le test. Assertions identiques, mais c'est un contournement — préférer l'inscription datée et motivée à la liste d'exceptions.
 - Optionnel : pendant « Réessayer » de la carte onduleur (jusqu'à 60 s), l'avis « Pas à jour » disparaît alors que l'ancienne liste reste affichée (`EtapeElectrique.jsx:215`).
+
+## CONTRE-VÉRIFIÉE : `lot69/cloud-pose-en-l-corrige` @ `fcf16610c8` — le commit « placement libre » est BON ; **mais la BRANCHE ne doit pas être livrée avant une correction de plus : la page 3D de la proposition client dessine des panneaux qui se chevauchent** (rectifie le « peut être reprise, et vite » écrit plus haut)
+
+**Le commit `fcf16610c8` tient** (sonde indépendante, 38 toits, 266 cas par version) :
+
+| Pente | Avant, pose auto (toits touchés / paires / panneaux hors toit) | Après |
+|---|---|---|
+| Plat | 24 sur 28 / 314 / 98 | 0 / 0 / 0 |
+| 15° | 19 sur 27 / 287 / 100 | 0 / 0 / 0 |
+| 30° | 19 sur 26 / 367 / 99 | 0 / 0 / 0 |
+
+Gestes en mode libre (glisser, dupliquer, copier/coller, symétrie, tourner, supprimer, ajouter, aligner, sortir/revenir) : 0 chevauchement créé (sortir/revenir en créait 104 + 116 avant). Collision portrait/paysage à la bonne distance, 48/48. **Serveur réel : 266 documents libres (192 mixtes) — schéma 0 erreur, planche 0 chevauchement, compte et kWc égaux au document.** 520 documents anciens relus : ce commit n'en change aucun. Aucun fichier ≥ 2 000 lignes ne grossit. 111 fichiers, 4 371 verts sur 4 373 (2 délais de 30 s sous charge, verts seuls) ; contrat 75/75.
+
+**Trois défauts qui existaient avant ce commit, mais que la branche met devant le client :**
+1. **Page 3D de la proposition client** — `viewerFullModel.ts::gridFromGeometry` (l. 184-201) ignore `orient` et `'mixed'` : tous les panneaux dans un seul sens, **2 à 31 paires en chevauchement sur 15 cas sur 21**. Or la pose automatique devient mixte sur 26 documents sur 39 avec cette branche, contre 0 sur 39 sur `main`. **À corriger avant de livrer la branche — lane du banc lancée.**
+2. Sélecteur portrait/paysage en mode libre (`roof-tool-pro11.ts` l. 3564-3568) : l'écran montre 45 panneaux / 32,40 kWc, le document garde 51 / 36,72 kWc, et la planche serveur dessine 38 paires en chevauchement. Pas pire que 81 (40 à 58 paires). Même lane.
+3. « Aimantation » éteinte puis rallumée (`basculerAimantation`, l. 4196-4210) : aimante sans contrôle de collision — 316 paires sur 21 cas (415 avant). Préexistant, décrit seulement.
+
+À vérifier pour la branche : parmi les poses « auto » de `main`, 26 documents sur 39 changent à la relecture par la branche (puis 0 chevauchement au repavage) — un document de `main` rouvert n'est donc pas toujours rendu tel quel. Plan 2D (`modulesGeo.ts::panelQuadsLngLat`) non mesuré.
+
+**Conséquence pour `lot69/cloud-banc85`** : elle contient `cloud-pose-en-l-corrige` à `fa8b908389` — donc les défauts 1 et 2, ET le chevauchement du placement libre.
