@@ -1712,7 +1712,7 @@ export function PlanningSemaine() {
         )}
         {!mois && <RechercheAilleurs saisie={recherche} trouve={trouve} periode="cette semaine" annee={Number(data.debut.slice(0, 4))} dansLaPeriode={(d) => lundiDe(d) === data.debut} onAller={(d) => aller(lundiDe(d))} />}
         {mois && <PlanningMois key={mois} juger={juger} mois={mois} q={q} saisie={recherche} onMois={setMois} onSemaine={(lundi) => { aller(lundi); setMois(null) }} />}
-        {enCarte && <PlanningCarte equipes={equipes} q={q} />}
+        {enCarte && <PlanningCarte equipes={equipes} q={q} onPosition={peutPlanifier ? setSansPosition : null} />}
         {!mois && !enCarte && <div className="pl-grille" role="region" aria-label="Grille de la semaine" tabIndex={0} data-meteo={meteo ? 'oui' : undefined} data-glisse={glisse ? 'oui' : undefined} style={{ '--pl-jours': jours.length }}>
           <span className="pl-grille__coin">Équipes</span>
           {jours.map((j) => (

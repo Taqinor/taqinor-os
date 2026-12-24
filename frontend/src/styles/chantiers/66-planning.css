@@ -60,6 +60,7 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
 .chantiers-v2 .pl-carte-vue .mapview-container { flex: 1 1 auto; min-height: 320px; }
 .chantiers-v2 .pl-carte-vue .mapview-keyboard-list { flex: 0 0 auto; }
 .chantiers-v2 .pl-carte-vue__note { flex: 0 0 auto; margin: 0; font-size: 12px; color: var(--ch-texte-2); }
+.chantiers-v2 .pl-carte-vue > .pl-bouton { flex: 0 0 auto; align-self: flex-start; }
 /* Vue « Mois » : une colonne par jour servi (lun. au sam.), une ligne par semaine. */
 .chantiers-v2 .pl-mois { flex: 1 1 auto; display: grid; margin-top: 16px; grid-template-columns: repeat(var(--pl-jours), minmax(0, 1fr)); grid-template-rows: 32px; grid-auto-rows: minmax(max-content, 1fr); }
 /* Une semaine est haute comme son jour le plus chargé (`auto` la bornait à la hauteur du cadre et coupait les textes). */

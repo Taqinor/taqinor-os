@@ -1,3 +1,5 @@
+**PLA6-M1b, position d'un chantier (24/12/2026) : avant ce lot, AUCUN écran ne permettait de la saisir. Champs exacts : `Installation.gps_lat` et `Installation.gps_lng` (`models_installation.py`). Elle se saisit maintenant au Planning ; le champ manque toujours sur la fiche du chantier.**
+
 # Lot `planning` — rapport de la session de construction (24/12/2026)
 
 Branche `lane/l5ch3-planning`, partie de `origin/dev-l5-chantiers-lot3` (3449a0eb). Onze commits poussés, un par écart ou par tâche. Rien n'a été vu sur la pile : tout ce qui suit est prouvé par jsdom et par la feuille de style, le verdict à l'écran reste à rendre.
@@ -404,3 +406,15 @@ Test P45-02 : son témoin est désormais un compte qui planifie, il tient donc q
 La saisie de la position passe par deux routes existantes : `POST /crm/leads/resoudre-gps/` (lit un lien, n'écrit rien, exige `crm_modifier`) et le PATCH du chantier (`gps_lat`, `gps_lng`). Des coordonnées collées se lisent sans la première. Un texte qui ne donne que la ville est refusé. **À vérifier sur la pile** : un PATCH réel, puis la météo du jour après relecture.
 
 Reste hors de ce lot : texte contradictoire de « Passer outre » (F3 ; `garde_absence.raison_pose_equipe_absente` et `EFFET`, serveur) ; champ « Régime : Non concerné » (PLA6-M2, `InstallationDetail.jsx`) ; ciel et température (attend Reda).
+
+## Tour 9 (24/12/2026)
+
+Verdict rendu sur `a564847dcd`, avant ma poussée du tour 8 : F1 (partiel), PLA7-F2 « non concerné », PLA8-F1, F2, F3 et la saisie depuis la météo y étaient déjà corrigés.
+
+**D'où vient la position** : `carte_chantier.position_du_site` lit `Installation.gps_lat` / `gps_lng`, pour la météo comme pour la carte. Le GPS de la fiche du lead y est copié UNE fois, à la création du chantier (`services.py`, `_create`) : le corriger ensuite sur le lead ne change rien au chantier. Un lien vers le lead aurait donc trompé, et aucun n'est posé.
+
+- **Vue Carte vide** : « Renseigner la position de ces N chantiers » ouvre la même saisie que la case météo. Sans le droit de planifier : « Position à renseigner par le bureau. », ici et dans la bande météo.
+- **PLA9-F1, « Calendrier »** : `frontend/src/pages/CalendarPage.jsx` a été repris par la session transverse (99e7e9a1c4) ; non touché. Cause lue : le `catch` de `onDrop` jette l'erreur et écrit « Replanification impossible. » sans la raison du serveur.
+- **PLA9-F2, titre de « Passer outre »** : ouverte depuis le Planning, la fenêtre a sa marge (20 px, `66-planning.css`, tenue par un test). Le défaut reste sur les pages sans règle propre, dont « Calendrier » : `.safe-top` de `deploy/02-coquille.css` remet la marge haute à 0. Une correction dans `ui/AlertDialog.jsx` ou cette feuille commune vaudrait pour tous.
+- **PLA6-M2, ligne du dossier non cliquable** : au Planning, l'avertissement est un lien vers la fiche. Si la ligne visée est celle de la fiche, elle est à sa session.
+- **F3** : textes du serveur (`garde_absence`), inchangé.

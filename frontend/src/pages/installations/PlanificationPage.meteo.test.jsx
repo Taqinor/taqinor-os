@@ -52,7 +52,7 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
     expect(liste.children).toHaveLength(places.size)
     const fassi = within(liste).getByText('Riad Fassi — Fès · lun. 21 · Équipe Hamza · Client à confirmer')
     expect(fassi).toHaveAttribute('data-lat', String(cartes.find((c) => c.client === 'Riad Fassi').latitude))
-    expect(screen.getByText('1 chantier sans position : il n’est pas sur la carte.')).toBeInTheDocument()
+    expect(screen.getByText('1 chantier sans position : il n’est pas sur la carte.', { exact: false })).toBeInTheDocument()
     expect(document.querySelector('.pl-grille')).toBeNull()
     await userEvent.click(within(screen.getByRole('group', { name: 'Affichage' })).getByRole('button', { name: 'Semaine' }))
     expect(document.querySelector('.pl-grille')).not.toBeNull()
@@ -198,14 +198,30 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
     } finally { vi.useRealTimers() }
   })
 
-  it('PLA6-M1b · sans le droit de planifier, la position manquante est dite sans être réclamée', async () => {
+  it('PLA6-M1b · vue Carte vide : un bouton mène à la saisie ; sans le droit, elle dit qui s’en charge', async () => {
+    const d = lot3()
+    for (const c of d.equipes.flatMap((e) => e.jours.flatMap((j) => j.cartes))) Object.assign(c, { latitude: null, longitude: null, peut_modifier: true })
+    servir(d)
+    const { unmount } = renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Carte' }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Renseigner la position/ }))
+    const fenetre = await screen.findByRole('dialog', { name: /^Position d/ })
+    expect(within(fenetre).getAllByRole('textbox').length).toBeGreaterThan(0)
+    unmount()
+    renderPage('commercial', ['installation_voir'])
+    await userEvent.click(await screen.findByRole('button', { name: 'Carte' }))
+    expect(await screen.findByText(/pas sur la carte\. Position à renseigner par le bureau\.$/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Renseigner la position/ })).toBeNull()
+  })
+
+  it('PLA6-M1b · sans le droit de planifier, la position manquante est dite, avec qui la renseigne', async () => {
     jeudi()
     try {
       sansPoint()
       renderPage('commercial', ['installation_voir'])
       await screen.findByText('Semaine du 21 décembre')
       const jour = document.querySelector('.pl-meteo__jour[data-du="2026-12-25"]')
-      expect(jour).toHaveTextContent('Météo inconnue pour 1 chantier : position du site inconnue (Villa Sans Point)')
+      expect(jour).toHaveTextContent('Météo inconnue pour 1 chantier : position à renseigner par le bureau (Villa Sans Point)')
       expect(within(jour).queryByRole('button')).toBeNull()
     } finally { vi.useRealTimers() }
   })
