@@ -1470,7 +1470,7 @@ describe('ACAL1931 — « version enregistrée à … » suit l’enregistrement
 describe('N22 — l’enregistrement périme la lecture tenue par la coque', () => {
   it('N22 — « enregistré le » change, relecture encore en vol : plus de « Simulation à jour » du calcul d’avant', async () => {
     mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
-    const lu = { ...exempleContrat('calepinage', 'calepinage_resultat', 'exemple'), simulation_perimee: false }
+    const lu = exempleContrat('calepinage', 'calepinage_resultat', 'exemple') // simulation_perimee : false au contrat
     mocks.resultat.mockResolvedValue({ data: lu })
     const arbre = (enregistreLe) => (
       <MemoryRouter initialEntries={['/calepinage/1?onglet=production']}>
