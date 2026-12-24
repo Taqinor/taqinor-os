@@ -391,7 +391,11 @@ etape('L73.2162', ['ACAL2162'], async ({ page }) => {
     // Sortie du cadre : la valeur est à gauche du pan (bord ouest à 74,7 mm sur la feuille).
     expect(cote.x, 'valeur hors du contour du pan (à gauche de son bord ouest)').toBeLessThan(74.7)
     expect(p.pointilles.filter(estRappel).length, 'un trait de rappel pointillé est tracé').toBeGreaterThanOrEqual(1)
-    expect(texte.split(valeur).length - 1, 'valeur : une fois au dessin, une fois en légende').toBe(2)
+    // « Aucune cote dans la légende » (ACAL2162) est lu comme son test serveur le dit : aucune cote DESSINÉE (valeur
+    // tournée, lettre seule ; le « N » de la flèche du nord n'en est pas une) dans la colonne de la légende. La ligne de texte « Sud : 0,04 m » de la
+    // légende, elle, est la liste en toutes lettres qu'exige ACAL2172 : les deux specs affirment la même feuille.
+    expect(p.textes.filter((i) => i.x >= 214 && (i.tourne || /^[SEO]$/.test(i.t))), 'aucune cote dessinée ni lettre seule dans la colonne de la légende').toEqual([])
+    expect(texte.split(valeur).length - 1, 'la valeur : une fois sur le dessin (cote), une fois dans la liste en toutes lettres (ACAL2172)').toBe(2)
   } finally {
     await nettoyer(page, cal)
   }

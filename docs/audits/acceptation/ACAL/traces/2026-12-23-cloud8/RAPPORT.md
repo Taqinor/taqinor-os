@@ -1,0 +1,79 @@
+# Preuves en direct du calepinage — session cloud8 (23-24/12/2026)
+
+Branche `lot69/cloud8-preuves`. Aucune tâche n'est cochée par cette session. PVGIS est bouchonné (réponse figée,
+`pile/bouchon_pvgis.py`) : aucun chiffre de production n'est prouvé, seulement des écrans, phrases, états et égalités.
+
+## Où lire quoi
+- Enregistrements (tâches PROUVÉES seulement dans `couvre:`) : `../../2026-12-24-a7553a71e.md` (tête de `main`, lot 74
+  fusionné, base propre) et `../../2026-12-24-d6783e354.md` (premier rejeu, `main` avant le lot 74).
+- Toutes les étapes jouées, y compris celles des tâches NON couvertes : `etapes-a7553a71e.json`, `etapes-d6783e354.json`.
+- Sorties brutes de Playwright du rejeu sur a7553a71e : `sorties-a7553a71e/*.txt` (`--trace off`, règle de l'environnement).
+- Specs : `frontend/e2e/acceptation/acal11.spec.js` à `acal15.spec.js`, `acal17.spec.js`. Captures : `../../captures/`.
+- Pile : `pile/` (Postgres 16 local, Redis, moto à la place de MinIO, gunicorn, Celery, `vite preview`, données `seed_demo`).
+
+## Verdict par tâche (rejeu sur a7553a71e, pile isolée, base propre)
+| Tâche | Verdict | Étapes | Remarque |
+|---|---|---|---|
+| ACAL2153 | PROUVÉE | L73.2153 | 158 textes lus, aucune phrase anglaise hors titres de pages publiées |
+| ACAL2154 | PROUVÉE | L73.2154-SANS, -AVEC | carte, avis, geste, DXF sans puis avec chaînes |
+| ACAL2161 | PROUVÉE | L73.2161 | une seule échelle ; pièce ancienne : carte non imprimée, motif daté |
+| ACAL2167 | PROUVÉE | L73.2167-AUTO, -NEUF, -MAIN | « Voir » un pan ne change pas le mode du besoin |
+| ACAL2171 | PROUVÉE | L73.2171-BUREAU, -TEL, -ZERO | phrase sous le chiffre, bouton vers Électrique |
+| ACAL2172 | PROUVÉE | L73.2172-BUREAU, -TEL | « Nord : … m » en légende, lettres seules sur le dessin |
+| ACAL2174 | PROUVÉE | L73.2174-BUREAU, -TEL | « Relancer » sur échec seulement |
+| ACAL2175 | PROUVÉE | L73.2175-BUREAU, -TEL | même ligne « N panneaux · kWc » aux deux tailles |
+| ACAL2176 | PROUVÉE | L73.2176-TEL, -BUREAU | « Montrer au client » d'un toucher (44 × 44 px) |
+| ACAL2177 | PROUVÉE | L73.2177-BUREAU, -TEL | « Onduleur enregistré », heure de la barre changée |
+| ACAL2163 | PROUVÉE | C7.2163 | mêmes cartes à l'ouverture et au rechargement |
+| ACAL2052 | PROUVÉE | C7.2052 | reprise d'un onduleur désigné sur l'original, phrase du refus lue |
+| ACAL2162 | À TRANCHER | L73.2162 (verte) | sortie du cadre, trait de rappel et valeur prouvés ; « aucune cote dans la légende » lu comme « aucune cote DESSINÉE dans la colonne de la légende » (la ligne « Sud : 0,04 m » est celle qu'exige ACAL2172) |
+| ACAL2165 | À TRANCHER | C7.2165-OBSTACLES, -ESTOUEST, -MONTRER vertes | son point « info-bulle » partage l'étape C7.1641-passage1, rouge pour ACAL1641 ; vert dans passage2 |
+| ACAL2170 | PARTIEL | L73.2170 (verte) | mesure à l'écran verte ; la preuve nommée par la tâche (cas CI « Lot 69 (a) ») reste en `test.fixme` |
+| ACAL2173 | PARTIEL | L73.2173-BUREAU verte, -TEL rouge au rejeu | moins de 5 s et aucune mise en file prouvés au bureau ; clause du repli des anciennes simulations sans rien à observer |
+| ACAL2178 | PARTIEL | L73.2178-* vertes | seul l'onduleur est joué ; la pompe (D-ACAL-322) n'est pas comparée (`arbitrage_devis.py::LIBELLES`) |
+| ACAL2150 | PARTIEL | C7.2150 (verte) | écran bon ; le rapport PDF imprime encore « Écart simulation / devis 0,0 % » (voir défauts) |
+| ACAL1917 | PARTIEL | C7.1917 (verte) | valeurs stables bonnes ; la part « ≈ 50 % » disparaît quelques secondes après rechargement |
+| ACAL2158 | DÉFAUT | L73.2158 | voir 1 |
+| ACAL2159 | DÉFAUT | L73.2159-CHAMP-AU-SOL | voir 2 |
+| ACAL2160 | DÉFAUT (Expert) | L73.2160-OPTIMISER-EXPERT | voir 3 |
+| ACAL2166 | DÉFAUT (1 point sur 5) | L73.2166-TRACE | voir 4 |
+| ACAL2146 | DÉFAUT | C7.2146, -assistant, -V3 | voir 5 |
+| ACAL2152 | DÉFAUT | C7.2152 | voir 6 |
+| ACAL2164 | DÉFAUT (1 point) | C7.2164-ACCORDS | voir 7 |
+| ACAL1641 | DÉFAUT | C7.1641-passage1 | voir 8 |
+| ACAL2035 | À TRANCHER | C7.2035 (rouge) | voir 9 |
+
+## Défauts trouvés (promis / vu / où)
+1. **ACAL2158** — virgule décimale partout / l'écran du pompage écrit « POMPE RETENUE · 1.1 KW » / `frontend/src/features/calepinage/pompage/PompagePanel.jsx:776` (`pompe.pompe_kw` sans mise en forme). Le PDF écrit bien « 1,1 kW ».
+2. **ACAL2159** — le champ au sol saisi à 25° doit servir l'étude du devis / l'étude enregistre `inclinaison_deg: 20`, `inclinaison_source: 'supposee_pose_reelle'`, sans rien dire à l'écran ni au PDF / lu, non vérifié par test : `backend/django_core/apps/ventes/domain/inclinaison_residentielle.py::plan_du_devis` rend la main avant `plan_des_surfaces_de_pose`.
+3. **ACAL2160** — le refus nomme étape, onglet ET mode / en Expert, « …ouvrez l'étape Toit, onglet « Terrain ». » sans le mode / `frontend/src/features/calepinage/atelier/PanneauOptimiser.jsx::poserSurLeChamp` (tenu par `PanneauOptimiser.test.jsx:180` : voulu par le code, à trancher).
+4. **ACAL2166** — la consigne du tracé ne bouge pas / à 390 × 844 en Expert, au premier coin, elle descend de 40,4 px (attendu ≤ 1) : l'en-tête passe à trois rangées avec « Modifications non enregistrées » / `atelier/BarreEnregistrement.jsx:49`, `56-coque-responsive.css:458` et `:465`. Les quatre autres points de la tâche sont verts.
+5. **ACAL2146** — (a) l'aperçu annonce « Câble solaire 60 → 120 » et 83 800 MAD, la version 2 créée garde 60 et vaut 82 900 ; le toast répète 83 800 ; (b) `agent_actions.py::PUBLIER_DEVIS.confirm_summary` dit « un devis envoyé est corrigé en place » alors que la route crée une version 2 ; (c) sur un devis déjà en version 2, l'écran annonce encore « version 2 » (`BoutonDevis.jsx::MESSAGE_ENVOYE_VERSION_2`).
+6. **ACAL2152** — aucun mot d'insistance en majuscules / écran batterie : « dispatchés comme UNE banque », « ne sont donc PAS publiés » / `services/etapes/batterie.py::MENTION_PLUSIEURS_GROUPES`.
+7. **ACAL2164** — accords au singulier / « 1 posés / 8 à poser » (`affichageErp.ts::texteSurDevis`), « re-résolu : 1 panneaux » (`optimizer.ts`), « 1 panneaux · 0,71 kWc » (`chiffresVariante.ts` ou `zones.ts`, attribution à la lecture). Les six autres points sont verts.
+8. **ACAL1641** — la bulle d'un module nomme sa chaîne / « Accès solaire … » seul quand l'atelier s'ouvre pendant un recalcul de la conception, même après sa fin / `useAtelierBoot.js::pousserAffectationAtelier` pousse `null` à l'hydratation et rien ne repousse.
+9. **ACAL2035** — la proposition et le rapport nomment chacun l'autre chiffre / la proposition n'affiche que 12 453 kWh/an ; mais la même tâche met le PDF `/proposal` hors périmètre et D-ACAL-86 répond « un seul chiffre » : à trancher.
+10. **ACAL2150** — aucune mention d'écart à 0,0 % / le rapport d'étude PDF imprime « Écart simulation / devis 0,0 % » / `apps/calepinage/services/rapport/production.py::_bloc_ecart_devis` (vu dans `captures/ACAL2150-rapport.txt` ; la spec ne l'asserte pas encore).
+
+Hors tâches, vus en jouant : la matrice 12 × 24 du rapport d'ombrage déborde de la page A4 (colonnes après 19 h coupées,
+`captures/ACAL2161-rapport-recent-page-2.png`) ; en Expert à 390 px, `#rp9-studio-scene` grandit sans fin (26 233 →
+101 181 px, boucle entre `BandeauxCoque.jsx:214` et `56-coque-responsive.css:1359`/`:660`) ; bandeau « Calcul de la
+conception du lead en cours » qui reste après la fin du calcul ; « Devis à jour » affiché juste après avoir désigné un
+autre onduleur ; le produit appelle `power.larc.nasa.gov` (refusé par le réseau de la session, rien n'est sorti).
+
+## Non joué
+- ACAL2144, ACAL2155 : attendent PVGIS (fermé jusqu'au 4 janvier).
+- WebKit, vrai téléphone (390 × 844 émulé seulement), fond satellite (403 déclaré), rechargement entièrement hors ligne.
+- Les tâches « acceptation » de groupe (ACAL351, 490, 1031, 1254, 1327, 1449, 1554, 1673, 1757, 1841, 1975, 2028, 2029),
+  ACAL1828/1831 (fidélité à la maquette, jugée à l'œil), ACAL1286/1346/1347 (corrections de specs), ACAL2147/2149/2156.
+
+## Pour la session qui cochera
+- `check_test_placement.py --base origin/main` REFUSE les specs `acal11` à `acal17` : fichiers de test neufs sans
+  « Nouveau fichier car : ». La garde n'admet un fichier neuf que si une ligne de tâche COCHÉE porte cette phrase (ou
+  « Nouveau dossier car : ») et cite le chemin entre backticks ; cette session ne coche rien, donc ne peut pas la
+  rendre verte. À la coche, ajouter sur une ligne cochée : « Nouveau dossier car : une spec d'acceptation par lot de
+  preuves, `frontend/e2e/acceptation/acal11.spec.js` ».
+- Piège du harnais corrigé dans les specs : `expect.soft` dans le corps d'une étape faisait écrire PASS à
+  `_oracles.js` sur un test rouge (vu sur ACAL2166). Les specs lèvent maintenant ; le harnais lui-même n'est pas modifié.
+- Écart de méthode : une tentative d'appel réel à PVGIS a eu lieu pendant la mise au point du bouchon ; le réseau de
+  la session l'a refusée (403), rien n'est parti.

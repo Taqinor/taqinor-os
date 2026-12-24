@@ -307,9 +307,13 @@ async function jouer2171(page, suivi, context, variante) {
     // propres requêtes tombent en 404 sur un calepinage que la spec vient d'effacer (faux incident d'oracle).
     await page.waitForLoadState('networkidle', T).catch(() => undefined)
   } finally {
-    await nettoyer(cal)
+    // Nettoyage DIFFÉRÉ après la lecture des oracles : la page vivante relit son dossier (aperçu du devis, entrée
+    // électrique) et un dossier effacé sous elle donnait de faux 404.
+    aNettoyer2171.push(cal)
   }
 }
+const aNettoyer2171 = []
+test.afterAll(async () => { for (const c of aNettoyer2171) await nettoyer(c).catch(() => undefined) })
 
 etape('L73.2171-BUREAU', ['ACAL2171'], async ({ page, context, suivi }) => {
   await page.setViewportSize({ width: 1440, height: 900 })

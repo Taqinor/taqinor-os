@@ -138,8 +138,8 @@
 [réglages · aide] Réglage société — durée saisie avec sa source ; aucune durée supposée
 [réglages · aide] Réglage société — seuil saisi avec sa source ; vide : contrôle omis et dit
 [réglages · aide] Réglage société — seuil saisi avec sa source (0 à 1) ; vide : aucune proposition
-[réglages · référence] cloud8-B
-[réglages · référence] cloud8-B
+[réglages · référence] cloud8-E
+[réglages · référence] cloud8-E
 [réglages · référence] Profil de départ — PVsyst, Array incidence loss (IAM) : modèle de Fresnel, recommandé avec ses coefficients par défaut — https://www.pvsyst.com/help/project-design/array-and-system-losses/array-incidence-loss-iam.html — lu le 2026-11-20 — valeur publiée, non mesurée
 [réglages · référence] Profil de départ — PVsyst, Array incidence loss (IAM) : des mesures sur des modules cristallins réels indiquent un coefficient bo de 0,05 — https://www.pvsyst.com/help/project-design/array-and-system-losses/array-incidence-loss-iam.html — lu le 2026-11-20 — valeur publiée, non mesurée
 [réglages · référence] Profil de départ — PVGIS, service d'interrogation non interactif (API), outil seriescalc (section « Hourly radiation », rayonnement horaire) : première année de la sortie en moyennes horaires — pas horaire = 60 minutes — https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en — lu le 2026-11-20 — valeur publiée, non mesurée
