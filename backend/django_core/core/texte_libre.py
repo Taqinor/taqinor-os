@@ -130,24 +130,27 @@ def sans_montant(texte, user=None, objet=None, champ=None):
 
 
 def pour_document(texte, user=None, langue='fr'):
-    """``texte`` tel qu'il s'imprime sur un DOCUMENT DU CLIENT demandé par
-    ``user`` : jamais la phrase interne. Un profil sans le droit obtient la
-    version sans montant du document (mode ACTE : la ligne qui porte un vrai
-    montant est remplacée par la mention des actes) ; les autres, le texte
-    entier. Un mot d'argent sans nombre ne retire rien."""
-    if not texte or not isinstance(texte, str) or not masque(user):
+    """``texte`` libre tel qu'il s'imprime sur un DOCUMENT REMIS AU CLIENT
+    (PDF, page publique, portail) — QUEL QUE SOIT le profil qui l'imprime
+    (``user`` n'y change rien) : jamais la mention interne, jamais un montant
+    écrit par le bureau ; le défaut reste. Seul le groupe du montant part
+    (``montants_ecrits.sans_proposition``). Un mot d'argent sans nombre ne
+    retire rien."""
+    if not texte or not isinstance(texte, str):
         return texte
     from . import montants_ecrits as M
-    return M.sans_montant(texte, M.MENTION_ACTE.get(langue) or M.MENTION_ACTE['fr'])
+    # Une mention déjà posée (texte relu d'un écran) part comme un montant.
+    texte = texte.replace(MENTION, '1 DH')
+    return M.sans_proposition(texte) if M.portees(texte) else texte
 
 
 def reserve_pour_document(texte, numero, user=None, langue='fr'):
-    """PUBLIC — une RÉSERVE imprimée sur un document du client (PDF du compte
-    rendu, PV) demandé par ``user`` : pour un profil sans le droit, elle
-    reste imprimée — défaut, date, responsable — sans le seul groupe du
-    montant (``montants_ecrits.reserve_sans_montant``, la règle des actes) ;
-    ``numero`` est son rang, dit quand aucun mot du défaut ne reste."""
-    if not texte or not isinstance(texte, str) or not masque(user):
+    """PUBLIC — une RÉSERVE imprimée sur un document remis au client (PDF du
+    compte rendu, PV, page publique), quel que soit le profil qui l'imprime :
+    elle reste imprimée — défaut, date, responsable — sans le seul groupe du
+    montant (``montants_ecrits.reserve_sans_montant``) ; ``numero`` est son
+    rang, dit quand aucun mot du défaut ne reste."""
+    if not texte or not isinstance(texte, str):
         return texte
     from . import montants_ecrits as M
     return M.reserve_sans_montant(texte, numero, langue)

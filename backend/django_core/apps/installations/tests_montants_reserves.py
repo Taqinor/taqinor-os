@@ -190,7 +190,7 @@ class AutresLecteursTests(_Socle, TestCase):
     def test_p47_01_compte_rendu_pdf_de_l_intervention_lu_par_le_technicien(self):
         """P47-01 — le PDF « Compte-rendu » téléchargé par le technicien : la
         section « Accès au site » passe par le même point de masque que l'écran
-        (l'expression part, la phrase reste) ; le Directeur lit tout."""
+        (ni montant ni mention interne), pour tout profil — document du client."""
         from unittest import mock
 
         from apps.installations import intervention_pdf
@@ -209,9 +209,11 @@ class AutresLecteursTests(_Socle, TestCase):
         self.assertNotIn('900 DH', technicien)
         self.assertNotIn('4 500', technicien)
         self.assertNotIn(CHIFFRE, technicien)
-        self.assertIn('portail vert', technicien)
-        self.assertIn('900 DH', directeur)
-        self.assertIn('4 500', directeur)
+        self.assertIn('Gardien', technicien)
+        self.assertNotIn(texte_libre.MENTION, technicien)
+        # CHOIX (24/12) : document remis au client — aucun montant écrit,
+        # quel que soit le profil qui l'imprime (Directeur compris).
+        self.assertEqual(directeur.count('900 DH') + directeur.count('4 500'), 0)
 
     def test_champs_libres_de_l_intervention(self):
         Intervention.objects.filter(pk=self.iv.pk).update(compte_rendu=TEXTE)

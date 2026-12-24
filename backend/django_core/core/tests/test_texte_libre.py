@@ -119,13 +119,20 @@ class LectureEtDocumentTests(SimpleTestCase):
         self.assertFalse(T.reserve(_objet(description='Goulotte à refixer'), 'description', TECH))
 
     def test_document_du_client_jamais_la_mention_interne(self):
-        """N° 40 — trois réserves, document demandé par un Technicien."""
-        imprime = [T.pour_document(r, TECH) for r in self.RESERVES]
-        self.assertNotIn(T.MENTION, ' '.join(imprime))
-        self.assertEqual(imprime[0], M.MENTION_ACTE['fr'])
-        self.assertEqual(imprime[1:], list(self.RESERVES[1:]))
-        self.assertEqual([T.pour_document(r, BUREAU) for r in self.RESERVES],
-                         list(self.RESERVES))
+        """N° 40 — un document remis au client ne porte ni la mention interne
+        ni un montant écrit, QUEL QUE SOIT le profil qui l'imprime (Directeur
+        compris, page publique comprise) ; le défaut reste.
+        CHOIX : ce test affirmait l'inverse pour le bureau (texte entier)."""
+        for qui in (TECH, BUREAU, None):
+            imprime = [T.pour_document(r, qui) for r in self.RESERVES]
+            self.assertNotIn(T.MENTION, ' '.join(imprime))
+            self.assertEqual(M.portees(' '.join(imprime)), [])
+            self.assertEqual(imprime[1:], list(self.RESERVES[1:]))
+        acces = T.pour_document('Accès par le portail, 200 DH au gardien', BUREAU)
+        self.assertIn('Accès par le portail', acces)
+        self.assertNotIn('200', acces)
+        self.assertEqual(T.pour_document(f'Onduleur à refixer, retenue de {T.MENTION}', TECH), 'Onduleur à refixer')
+        self.assertEqual(T.pour_document('Code portail 4582, sonner à 9 h', TECH), 'Code portail 4582, sonner à 9 h')
 
     def test_client_du_portail_et_lecture_publique_lisent_tout(self):
         self.assertFalse(T.masque(_compte(portee='client')))
@@ -434,7 +441,8 @@ class ReserveSurDocumentTests(SimpleTestCase):
         for rang, (texte, attendu) in enumerate(cas, start=1):
             with self.subTest(texte=texte):
                 self.assertEqual(T.reserve_pour_document(texte, 2 if rang == 2 else rang, TECH), attendu)
-                self.assertEqual(T.reserve_pour_document(texte, rang, BUREAU), texte)
+                # CHOIX : le bureau imprime la même version que tout le monde.
+                self.assertEqual(T.reserve_pour_document(texte, 2 if rang == 2 else rang, BUREAU), attendu)
                 self.assertNotIn(T.MENTION, T.reserve_pour_document(texte, rang, TECH))
         self.assertEqual(T.reserve_pour_document('', 1, TECH), '')
 

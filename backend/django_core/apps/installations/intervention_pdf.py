@@ -267,9 +267,8 @@ def _acces_au_site(inst, public):
     if public:
         return {'contact_site_nom': '', 'contact_site_telephone': '',
                 'acces_instructions': '', 'horaires_acces': ''}
-    # P47-01 — un profil sans le droit des montants lit ces textes comme à
-    # l'écran : même point de masque, seule l'expression est remplacée.
-    from core.texte_libre import sans_montant
+    # Document remis au client : ni montant écrit, ni mention interne.
+    from core.texte_libre import pour_document as sans_montant
     return {
         'contact_site_nom': sans_montant(getattr(inst, 'contact_site_nom', '') or ''),
         'contact_site_telephone': _telephone_imprime(
