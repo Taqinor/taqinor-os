@@ -214,3 +214,6 @@ La promesse en prose de `moduleGating.js` est retirée. `gardesLecture.js` décl
 - Le rôle ouvert par son nom (Admin Ventes) est comparé à `SYSTEM_ROLE_PERIMETRES` du registre (`moduleGating.test.js`).
 - **Limite.** La réduction du Commercial à `materiel` (`LectureDeLEtatSeulement`, `apps/installations/permissions.py`) reste écrite à la main dans la table des tests d'écran : elle n'est pas comparée automatiquement au serveur.
 - Des trois lignes en suspens, une seule était de ce lot. Les deux autres étaient de simples phrases de test (« la copie de… ») prises pour des promesses : `InterventionFieldExecution.tour3.test.jsx` et `FinDeJournee.test.jsx`, commentaires reformulés, rien d'autre.
+
+**Vérifications.** Vitest entier 15 599 verts (1 171 fichiers), 4 757 tests node verts ; après la dernière fusion (`9c951d1bb4`), module, routeur, dialogue : 2 029 verts. `check_choices_declares` et ses 35 tests, `check_stages`, `check_ownership`, `check_api_shapes`, `check_forme_code` verts.
+**Encore rouge dans la tête intégrée, hors de ce lot :** `check_liste_page1`, `pages/installations/PlanningRecherche.jsx:20` (commit `c81706f21a`, Planning) : la recherche hors semaine lit la page 1 de la liste. À la lane du Planning.
