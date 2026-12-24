@@ -1463,7 +1463,7 @@ def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
                 morceaux.extend(_motif_de_pan_vide(pan, vers_feuille))
         noms, _boites = _noms_des_obstacles(
             geometrie['obstacles'], vers_feuille, _modules_sur_la_feuille(geometrie, vers_feuille, coins_du_module)
-            if contenu in CONTENUS_AVEC_MODULES else ())
+            if contenu in CONTENUS_AVEC_MODULES and geometrie['obstacles'] else ())  # rien à nommer : rien à lire
         for obstacle, nom in zip(geometrie['obstacles'], noms):
             # Un obstacle dont la provenance N'EST PAS un relevé est tireté :
             # il ne se présente pas avec l'aplomb d'un obstacle mesuré.

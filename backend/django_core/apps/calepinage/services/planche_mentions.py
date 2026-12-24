@@ -221,7 +221,8 @@ def _modules_sur_la_feuille(geometrie, vers_feuille, coins_du_module):
         pan = pan if 'module_m' in pan else dict(pan, module_m=geometrie.get('module_m'))
         for centre in pan['modules']:
             coins = coins_du_module(pan, centre)
-            modules.append([vers_feuille(c) for c in (coins or (centre,) * 4)])
+            # Sans emprise, le centre n'est projeté qu'une fois : ses 4 « coins » sont le même point.
+            modules.append([vers_feuille(c) for c in coins] if coins else [vers_feuille(centre)] * 4)
     return modules
 
 
@@ -286,21 +287,24 @@ def _cases(cadre, pas=10.0):
 def _noms_des_pans(geometrie, vers_feuille, coins_du_module):
     """P102-17 — sur un toit à plusieurs pans, le nom de chaque pan, écrit dans son contour là où il ne recouvre aucun
     module (à défaut juste au-dessus ou au-dessous). Un seul pan : ``''``."""
-    from .planche_pan import _libre
+    from .planche_pan import _boites_se_recoupent, _libre
 
     pans = geometrie.get('pans') or []
     if len(pans) < 2:
         return ''
     modules = _modules_sur_la_feuille(geometrie, vers_feuille, coins_du_module)
     # Une grille de 10 mm range les modules : un essai ne relit que ceux de ses cases, jamais les 2 000.
-    grille = {}
+    grille, emprises = {}, []
     for rang, coins in enumerate(modules):
-        for case in _cases((min(c[0] for c in coins), min(c[1] for c in coins),
-                            max(c[0] for c in coins), max(c[1] for c in coins))):
+        xs, ys = zip(*coins)
+        emprises.append((min(xs), min(ys), max(xs), max(ys)))
+        for case in _cases(emprises[rang]):
             grille.setdefault(case, []).append(rang)
 
     def voisins(cadre):
-        return [modules[rang] for rang in sorted({r for case in _cases(cadre) for r in grille.get(case, ())})]
+        # Un par un, et seulement ceux qui le recoupent : l'essai s'arrête au premier module rencontré.
+        return (modules[r] for case in _cases(cadre) for r in grille.get(case, ())
+                if _boites_se_recoupent(cadre, emprises[r]))
 
     textes, poses = [], []
     for pan in pans:
