@@ -1306,13 +1306,11 @@ test('ACAL2038: un second « Enregistrer » pendant l’enregistrement en vol es
   }
   const retirer = () => page.getByRole('button', { name: 'Retirer un panneau' }).click()
 
-  // 1) La pose rendue par l'atelier est enregistrée une première fois (elle sert de référence N).
+  // 1) Une pose est enregistrée une première fois (elle sert de référence N). Un seul geste, un panneau de moins : la
+  //    pose enregistrée se rouvre telle quelle, donc retirer PUIS rajouter rend la pose enregistrée, et le bouton s'efface.
   await ouvrirAtelier()
   await outilDeplacer()
-  if (!(await enregistrer.isVisible())) {
-    await retirer()
-    await page.getByRole('button', { name: 'Ajouter un panneau' }).click()
-  }
+  if (!(await enregistrer.isVisible())) await retirer()
   await enregistrer.click()
   await expect(enregistre).toBeVisible({ timeout: 120_000 })
   const n = await posesServies()
