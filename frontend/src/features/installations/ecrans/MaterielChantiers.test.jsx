@@ -3,10 +3,6 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import postcss from 'postcss'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { dirname, join } from 'node:path'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), appro: vi.fn(), lien: vi.fn(), erreur: vi.fn(), noter: vi.fn(), equipes: vi.fn(), planifier: vi.fn(), intervention: vi.fn(), mobile: false, peutAcheter: true, peutEcrire: true }))
@@ -260,40 +256,9 @@ describe('MaterielChantiers — réponse réduite et plafond (variantes du contr
   })
 })
 
-/* Géométrie : jsdom ne calcule aucune position. Ces tests lisent les RÈGLES de
-   la feuille (postcss) et la structure rendue ; les pixels restent « à juger à
-   l'écran ». */
-const FEUILLE = postcss.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../styles/chantiers/65-materiel.css'), 'utf8'))
-/* Déclarations d'un sélecteur exact ; `dans` = paramètres de la règle @ qui l'enveloppe (null : aucune). */
-const regle = (selecteur, dans = null) => {
-  const decls = {}
-  FEUILLE.walkRules((r) => {
-    const env = r.parent.type === 'atrule' ? r.parent.params : null
-    if (env !== dans || !r.selectors.includes(selecteur)) return
-    r.walkDecls((d) => { decls[d.prop] = d.value })
-  })
-  return decls
-}
-const PLEIN = '(min-width: 1366px) and (min-height: 760px)'
-const plein = (classe) => regle(`.ch-coque[data-cadre='plein'] ${classe}`, PLEIN)
-
+/* Géométrie, couleurs et impression : règles vérifiées par
+   `styles/chantiers/materiel.test.mjs` (node --test) ; ici, l'écran rendu seulement. */
 describe('MaterielChantiers — ACHT1403 lot 3, écart 1 : l’action principale sans défiler', () => {
-  it('la colonne de droite ne s’étire plus à la hauteur de la liste ; le bouton or suit les articles', () => {
-    expect(regle('.chantiers-v2 .mat-colonne')['align-self']).toBe('flex-start')
-    expect(regle('.chantiers-v2 .mat-commande').flex).toBe('none')
-    expect(regle('.chantiers-v2 .mat-bouton-or')['margin-top']).toBe('16px')
-  })
-
-  it('en plein cadre au bureau, l’écran tient dans la fenêtre : chaque liste défile dans sa carte', () => {
-    expect(plein('.mat')).toMatchObject({ height: 'calc(100vh - 104px)', 'min-height': '0' })
-    expect(plein('.mat-rangee--bas')).toMatchObject({ flex: '1 1 0', 'min-height': '0' })
-    expect(plein('.mat-defile > ul')).toMatchObject({ 'min-height': '0', 'overflow-y': 'auto' })
-    expect(plein('.mat-defile')['min-height']).toBe('0')
-    // Le bouton or et « À charger demain matin » ne défilent pas avec les articles.
-    expect(plein('.mat-bouton-or')['margin-top']).toBe('auto')
-    expect(plein('.mat-charger')['overflow-y']).toBe('auto')
-  })
-
   it('le bouton or et « À charger demain matin » sont HORS des deux listes qui défilent', async () => {
     const { container } = await rendre()
     const colonne = container.querySelector('.mat-colonne')
@@ -311,11 +276,6 @@ describe('MaterielChantiers — ACHT1403 lot 3, écart 3 : le bandeau des 7 jour
     expect(phrase).toMatch(/, 1 prêt et 2 avec un manque$/)
     expect(phrase).not.toMatch(/au matériel|complet/)
   })
-
-  it('une pastille de jour garde un cinquième de la rangée (plus « flex: 1 » qui l’étirait à deux jours)', () => {
-    expect(regle('.chantiers-v2 .mat-sept__jour').flex).toBe('0 1 calc((100% - 32px) / 5)')
-    expect(regle('.chantiers-v2 .mat-sept__total')['align-items']).toBe('last baseline')
-  })
 })
 
 describe('MaterielChantiers — ACHT1403 lot 3 : écarts de forme relevés face à la maquette', () => {
@@ -324,15 +284,6 @@ describe('MaterielChantiers — ACHT1403 lot 3 : écarts de forme relevés face 
     const fois = [...container.querySelectorAll('.mat-commande li strong .mat-fois')]
     expect(fois.length).toBe(reponse().data.a_commander.length)
     fois.forEach((f) => expect(f.textContent).toMatch(/^× \d/))
-    expect(regle('.chantiers-v2 .mat-commande li strong .mat-fois')).toMatchObject({ display: 'inline', 'font-family': 'var(--ch-police-titre)' })
-  })
-
-  it('écran resserré : « Imprimer la liste de chargement » garde la largeur de sa carte', () => {
-    expect(regle('.chantiers-v2 .mat-geste--large', 'mat (max-width: 1239px)').width).toBe('100%')
-  })
-
-  it('tuile « liv. » : le jour a la teinte de la pastille « En route »', () => {
-    expect(regle('.chantiers-v2 .mat-tuile--liv strong').color).toBe(regle('.chantiers-v2 .mat-pastille--en_route').color)
   })
 })
 
@@ -393,7 +344,7 @@ describe('MaterielChantiers — ACHT1403 lot 3, écart 2 : « À charger demain 
 describe('MaterielChantiers — ACHT1403, verdict 1 du lot 3', () => {
   const ligneDe = (nom) => screen.getByRole('link', { name: nom }).closest('li')
 
-  it('forme 1 : en plein cadre, le champ du module (« Ctrl K » y pose le curseur), 40 px', async () => {
+  it('forme 1 : en plein cadre, le champ du module (« Ctrl K » y pose le curseur), dans l’en-tête', async () => {
     mocks.get.mockResolvedValue(reponse())
     const emplacement = document.body.appendChild(document.createElement('div'))
     render(<ContexteCoque.Provider value={{ plein: true, emplacementRecherche: emplacement }}><MemoryRouter><MaterielChantiers /></MemoryRouter></ContexteCoque.Provider>)
@@ -406,13 +357,7 @@ describe('MaterielChantiers — ACHT1403, verdict 1 du lot 3', () => {
     expect(document.activeElement).toBe(champ)
     await u.type(champ, 'Riad')
     expect(screen.queryByRole('link', { name: /Villa Bennani/ })).toBeNull()
-    expect(regle('.ch-coque .ch-entete__outils .mat-champ .ch-entete__champ').height).toBe('40px')
     emplacement.remove()
-  })
-
-  it('forme 2 : « ! manque » a l’or du bandeau (la règle grise ne l’emporte plus), le signe a sa largeur', () => {
-    expect(regle('.chantiers-v2 .mat-sept__jour.mat-sept__jour--manque span').color).toMatch(/--ch-or\)/)
-    expect(regle('.chantiers-v2 .mat-sept__jour span > b').width).toBe('12px')
   })
 
   it('forme 3 : une liste qui dépasse sa carte annonce « Déjà sur le chantier : 1 » et y mène ; au bout, plus rien', async () => {
@@ -448,14 +393,6 @@ describe('MaterielChantiers — ACHT1403, verdict 1 du lot 3', () => {
     const ferme = ligneDe(/Ferme Aït Lahcen/)
     expect(ferme.querySelector('.mat-tuile--liv').textContent).toBe('liv.22')
     expect(within(ferme).getByText(/pose ven\. 25/)).toBeTruthy()
-  })
-
-  it('interligne de la maquette, pas celui hérité de l’ERP', () => {
-    expect(regle('.chantiers-v2 .mat')['line-height']).toBe('normal')
-  })
-
-  it('forme 4 : au téléphone, le fond du module remplit le cadre de l’ERP', () => {
-    expect(regle('.chantiers-v2.ch-coque:has(.mat)', '(max-width: 767px)')['box-shadow']).toBe('0 0 0 100vmax var(--ch-fond)')
   })
 
   it('« Liste de chargement » : la nomenclature du chantier, quantités requises, aucun prix', async () => {
@@ -504,7 +441,6 @@ describe('MaterielChantiers — ACHT1403, verdict 1 du lot 3', () => {
     expect(within(dialogue).getByRole('button', { name: 'Créer les bons en brouillon' }).className).toMatch(/--or/)
     expect(within(dialogue).getByRole('button', { name: 'Annuler' }).className).toMatch(/--doux/)
     expect(dialogue.className).toMatch(/mat-dialogue/)
-    expect(regle('.chantiers-v2.mat-dialogue')['padding-top']).toMatch(/^max\(20px/)
   })
 
   it('MAT-5 : « Donner des nouvelles » prépare le message WhatsApp ; un refus du serveur est dit tel quel', async () => {
@@ -546,8 +482,6 @@ describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
     expect(lignes.some((l) => /^Panneau Canadian Solar 710W.*10$/.test(l))).toBe(true)
     expect(lignes.some((l) => /^Câble solaire 6 mm².*60 m$/.test(l))).toBe(true)
     expect(feuille.textContent).not.toMatch(/DH|MAD|prix/i)
-    expect(regle('body:has(> .mat-feuille) > :not(.mat-feuille)', 'print').display).toMatch(/^none/)
-    expect(regle('.mat-feuille').display).toBe('none')
     await u.click(screen.getAllByRole('button', { name: 'Fermer' })[0])
     expect(document.querySelector('.mat-feuille')).toBeNull()
     imprime.mockRestore()
@@ -578,7 +512,6 @@ describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
     await u.click(screen.getByRole('button', { name: 'Donner des nouvelles' }))
     // Marge haute du titre : le pied marqué est l'enfant direct du dialogue commun.
     expect((await screen.findByRole('dialog')).querySelector(':scope > .mat-apercu__pied')).toBeTruthy()
-    expect(regle("[role='dialog']:has(> .mat-apercu__pied)")['padding-top']).toMatch(/^max\(20px/)
     await u.click(await screen.findByRole('button', { name: /Ouvrir WhatsApp/ }))
     expect(ouvre).toHaveBeenCalledWith('https://wa.me/212600000000?text=x', '_blank', 'noopener')
     await vi.waitFor(() => expect(mocks.get.mock.calls.length).toBe(lectures + 1))
@@ -630,7 +563,7 @@ describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
     await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe('La date est enregistrée, mais pas l’équipe : Équipe inconnue.'))
   })
 
-  it('petits écarts : « équipe à choisir » une seule fois, « pour l’Équipe », articles en graisse 600, or soutenu', async () => {
+  it('petits écarts : « équipe à choisir » une seule fois, « pour l’Équipe »', async () => {
     const r = datee()
     r.data.chantiers.find((c) => c.installation_id === 101).ligne_etat = 'Complet, rangé pour Équipe Hamza'
     const { container } = await rendre(r)
@@ -638,8 +571,6 @@ describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
     expect(within(ligneDe(/Villa Bennani/)).getByText("Complet, rangé pour l'Équipe Hamza")).toBeTruthy()
     expect(within(ligneDe(/Ferme Aït Lahcen/)).getByText('équipe à choisir')).toBeTruthy()
     expect(container.querySelector('.mat-sept__total').textContent).toBe('5jours de pose, 3 prêts et 2 avec un manque')
-    expect(regle('.chantiers-v2 .mat-commande li strong')['font-weight']).toBe('600')
-    expect(regle('.chantiers-v2 .mat-jauge__plein--en_route').background).toMatch(/^rgb\(from var\(--ch-or\)/)
   })
 
   it('« liste à préparer » ouvre la liste de chargement du chantier ; en lecture réduite, texte seul', async () => {
@@ -656,12 +587,6 @@ describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
     render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
     await screen.findByText(/liste à préparer/)
     expect(screen.queryByRole('button', { name: /liste à préparer/ })).toBeNull()
-  })
-
-  it('écran de 1024 px : le nom a sa ligne, jauge et gestes passent dessous', () => {
-    const etroit = '((min-width: 900px) and (max-width: 1099px)) or (max-width: 719px)'
-    expect(regle('.chantiers-v2 .mat-ligne', `mat ${etroit}`)['flex-wrap']).toBe('wrap')
-    expect(regle('.chantiers-v2 .mat-ligne__texte', `mat ${etroit}`)['flex-basis']).toBe('calc(100% - 68px)')
   })
 })
 
