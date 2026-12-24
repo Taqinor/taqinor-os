@@ -26,7 +26,7 @@ import LigneValeursPubliees from './LigneValeursPubliees'
 import ResultatIncomplet from './ResultatIncomplet'
 import { raisonPartAbsente } from './chiffresServis'
 import {
-  kwh, kwhParKwc, nonPublie, pourcentagePerf,
+  kwh, nonPublie, pourcentagePerf,
 } from './ResultatHeros.helpers'
 import useSuiviJob from './useSuiviJob'
 import {
@@ -659,7 +659,10 @@ function TableauParPan({ parPan, total = null }) {
               <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
                 {incomplet ? nonPublie(total?.performance_ratio_motif) : tiret(pan.performance_ratio, pourcentagePerf)}
               </td>
-              <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">{tiret(pan.specific_yield_kwh_kwc, kwhParKwc)}</td>
+              <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
+                {/* UN-CHIFFRE-EXPERT — sans décimale, comme Résultats et la tuile « Productible ». */}
+                {tiret(pan.specific_yield_kwh_kwc, (x) => `${formatNumber(x, { decimals: 0 })} kWh/kWc`)}
+              </td>
             </tr>
           ))}
         </tbody>

@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { useEffect } from 'react'
 import { useModeExpert } from '../atelier/modeExpert'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
-import { formatDate, dateHeureMaroc } from '../../../lib/format'
+import { formatDate, formatNumber, dateHeureMaroc } from '../../../lib/format'
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
@@ -854,6 +854,19 @@ describe('UN-CHIFFRE-EXPERT — parité : en-tête, Résultats et Expert, mêmes
     expect(pertes(expert, 'Pertes totales')).toBe(pertes(tuiles, 'Pertes au total'))
     // Le productible : mêmes décimales (aucune, comme Résultats et la maquette v2).
     expect(expert.match(/([\d\s]+(?:,\d+)?) kWh\/kWc/)?.[1].trim()).toBe(tuiles.match(/([\d\s]+(?:,\d+)?) kWh par kWc/)?.[1].trim())
+  })
+})
+
+describe('UN-CHIFFRE-EXPERT — le tableau par pan : productible sans décimale', () => {
+  it('chaque pan dit son productible comme Résultats et l’Expert, sans décimale', async () => {
+    const reponse = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    calepinageApi.calepinages.resultat.mockResolvedValue(reponse)
+    render(<MemoryRouter><PanneauProduction calepinageId={7} /></MemoryRouter>)
+    const tableau = await screen.findByTestId('cal236-par-pan')
+    const pans = reponse.data.production.par_pan
+    expect(pans.some((p) => !Number.isInteger(p.specific_yield_kwh_kwc))).toBe(true)
+    const dits = within(tableau).getAllByRole('row').slice(1).map((r) => r.lastElementChild.textContent.replace(/\s/g, ' '))
+    expect(dits).toEqual(pans.map((p) => `${formatNumber(p.specific_yield_kwh_kwc, { decimals: 0 })} kWh/kWc`.replace(/\s/g, ' ')))
   })
 })
 
