@@ -251,9 +251,11 @@ class AjouterBoqEndpointTest(TestCase):
         bom = [BOM[0], {'designation': 'ARM1 — Coffret de protection AC/DC (tableau)',
                         'quantite': 1, 'spec': 'IP65'}]
         devis = self._make_devis(statut=statut, bom=bom)
+        # Équivalents CHIFFRÉS : une ligne ne se remplace que par un prix au moins égal.
+        Produit.objects.filter(pk=self.cable6.pk).update(prix_vente=Decimal('13'))
         Produit.objects.create(company=self.company, categorie=self.cat_prot,
                                nom='Coffret de protection AC/DC', sku='ARM1-COF',
-                               prix_vente=Decimal('2000'), prix_achat=Decimal('1'))
+                               prix_vente=Decimal('2500'), prix_achat=Decimal('1'))
         cable = LigneDevis.objects.create(
             devis=devis, designation='Câble solaire Nexans 6mm² (au mètre)', quantite=60,
             prix_unitaire=Decimal('13'), role_devis='cable_dc', ligne_composee=True)
@@ -289,6 +291,55 @@ class AjouterBoqEndpointTest(TestCase):
         self.assertEqual(LigneDevis.objects.filter(pk__in=[cable.pk, tableau.pk]).count(), 2)
         self.assertEqual(resp.data['remplacees'], [])
         self.assertEqual(len(resp.data['avertissements']), 2)
+
+    def _devis_ci_cable(self):
+        """Les deux câbles d'un devis C&I de 200 kWc, au mètre et chiffrés ; le bordereau
+        porte les deux siens (``BOM[:2]``)."""
+        devis = self._make_devis(bom=BOM[:2])
+        return devis, *(LigneDevis.objects.create(
+            devis=devis, designation=nom, quantite=metres, prix_unitaire=Decimal(prix),
+            ligne_composee=True) for nom, metres, prix in (
+                ('Câble solaire 6 mm² (au mètre)', 960, '11'),
+                ('Câble AC cuivre 5×16 mm² (au mètre)', 40, '180')))
+
+    def _total(self, devis):
+        return Devis.objects.get(pk=devis.pk).total_ht
+
+    def test_cable_chiffre_jamais_remplace_par_une_ligne_sans_prix(self):
+        """200 kWc : le bordereau retirait les deux câbles chiffrés contre une seule ligne
+        « à chiffrer » (761 166,67 → 743 000 MAD). Ils restent, et c'est dit."""
+        devis, dc, ac = self._devis_ci_cable()
+        avant = self._total(devis)
+        for clic in (1, 2):
+            resp = self.api.post(self._url(devis), {}, format="json")
+            self.assertEqual(resp.status_code, 200, clic)
+            self.assertEqual(self._total(devis), avant)
+            self.assertEqual(LigneDevis.objects.filter(pk__in=[dc.pk, ac.pk]).count(), 2)
+            self.assertEqual(resp.data['remplacees'], [])
+            self.assertFalse(devis.lignes.filter(designation__contains='à chiffrer').exists())
+            dit_dc, dit_ac = resp.data['avertissements']
+            self.assertIn('« Câble solaire 6 mm² (au mètre) » reste au devis', dit_dc)
+            self.assertIn('« Câble AC cuivre 5×16 mm² (au mètre) » reste au devis', dit_ac)
+            self.assertIn('n’a pas de prix au catalogue', dit_dc)
+        # Le câble AC sans produit au catalogue reste dans la liste à référencer.
+        self.assertTrue(any('Câble AC' in m['designation'] for m in resp.data['manques']))
+
+    def test_cable_dc_chiffre_ne_retire_que_le_cable_dc_et_jamais_pour_moins_cher(self):
+        for prix, remplace in (('200', True), ('13', False)):   # 80 m au bordereau, 10 560 en place
+            with self.subTest(prix=prix):
+                Produit.objects.filter(pk=self.cable6.pk).update(prix_vente=Decimal(prix))
+                Devis.objects.filter(company=self.company).delete()
+                Produit.objects.filter(sku__startswith='PV47-PAN-').delete()
+                devis, dc, ac = self._devis_ci_cable()
+                avant = self._total(devis)
+                resp = self.api.post(self._url(devis), {}, format="json")
+                self.assertGreaterEqual(self._total(devis), avant)
+                self.assertTrue(LigneDevis.objects.filter(pk=ac.pk).exists())
+                self.assertEqual(LigneDevis.objects.filter(pk=dc.pk).exists(), not remplace)
+                self.assertEqual(devis.lignes.filter(produit=self.cable6).exists(), remplace)
+                self.assertEqual(len(resp.data['remplacees']), int(remplace))
+                if not remplace:
+                    self.assertIn('moins chère', resp.data['avertissements'][0])
 
     def test_quantite_nulle_ou_inconnue_ligne_omise_et_champ_nomme(self):
         """Ni ligne à 0 m, ni « 1 » fabriqué : la ligne est omise, le champ à remplir est nommé,
