@@ -92,6 +92,25 @@ class SuppressionChantierGardeeTests(TestCase):
         self.assertEqual(r.status_code, 409, r.data)
         self.assertTrue(Installation.objects.filter(pk=inst.pk).exists())
 
+    def test_liste_serveur_des_etapes_sans_gel_egale_le_contrat(self):
+        """APOD13 — la liste des étapes où la suppression est permise sans
+        passe-outre est la MÊME des deux côtés : celle du serveur est comparée
+        au contrat que l'écran compare à la sienne. Une étape ajoutée ou
+        retirée d'un seul côté rougit."""
+        import json
+        from pathlib import Path
+
+        from apps.installations.views import installation as vue
+        contrat = json.loads(
+            (Path(vue.__file__).resolve().parent.parent / 'contract_samples'
+             / 'chantier_suppression_etapes.json').read_text(encoding='utf-8'))
+        self.assertEqual(
+            sorted(contrat['etapes_sans_gel']),
+            sorted(str(statut) for statut in vue._STATUTS_SUPPRESSION_AUTORISEE))
+        # Chaque étape du contrat est une étape CANONIQUE de l'entonnoir.
+        for etape in contrat['etapes_sans_gel']:
+            self.assertEqual(Installation.canonical_statut(etape), etape)
+
     def test_delete_autorise_en_deca_du_seuil(self):
         for statut in (Installation.Statut.SIGNE,
                        Installation.Statut.MATERIEL_COMMANDE,
