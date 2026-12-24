@@ -257,6 +257,11 @@ Commits : 8410847bed et 480b4a3ead (« Ensuite », « À charger » : à prendre
 
 **Preuve** : 9 essais échouent sur l'ancien code et passent sur le nouveau. Chromium 390×844, API simulée, un arrêt : carte 72-285, « Ensuite » 516-643, « Il me manque » 653-701, or 716-772, barre 780-844, comme avant.
 
-**Suite entière, trois passages** : en cours au moment de ce commit, résultats au commit suivant.
+**Suite entière, trois passages** (avant la fusion suivante de l'intégration) : 15 635 verts sur 15 635 à chaque passage, 1 171 fichiers ; `node:test` 4 741 verts, 0 échec ; eslint, propriété, doublons, étapes : verts.
 
 **Non vérifié** : pile réelle, vrai téléphone, e2e, tests serveur.
+
+### Après le tour 5
+- **ACHT1515** (343da4f37b) : la maquette montre bien cette ligne (« Départ du dépôt à 07:30 »). Elle dit maintenant « Départ du dépôt : à renseigner » quand la clé est `null`, et l'heure quand elle existe ; sans intervention demain, pas de ligne. L'essai du cas `null` échoue sans le correctif ; celui de l'heure passait déjà. Mesuré à 390 px : rien ne bouge (« Ensuite » 516-643, page 844). La seconde ligne étant prise, le jour s'abrège (« Demain ven. 25 »), le nom reste entier. Reste vrai : personne ne peut encore saisir cette heure. Le texte de la tâche dans le plan (« l'écran omet la ligne ») contredit cette règle : plan non touché.
+- **CI rouge, `TourneeStopsDedup.test.mjs`** (0734a26e77) : l'essai lisait le texte du fichier et trouvait `getMaTournee(today)` dans `FinDeJourneePage`, pas dans « Ma journée ». Le commit 733c176e37 (« Fin de journée ») y a ajouté un argument, d'où le rouge. Remplacé par trois essais qui exécutent « Ma journée » et Planification avec le vrai client d'API : un seul appel de la tournée, l'arrêt affiché en vient, aucune autre adresse. Vérifié : ajouter un second appel le fait échouer.
+- **Second rouge signalé** (`InterventionFieldExecution.tour2.test.jsx`, T3-J3, J7) : pas mon fichier ; vert ici après fusion, seul et avec les dossiers voisins. Pas reproduit.
