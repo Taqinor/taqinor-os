@@ -107,7 +107,7 @@ import {
   type FiltrageAccesSolaire,
 } from './shadingUi'; // CALX115 — le seuil d'accès solaire lu par le posable
 import { $, celluleEconomies, fmt, fmtKwc, fmtKwcCourt, fmtMad, renommerDt } from './dom';
-import { chiffrageDeLaPose, signatureDePose, peindreTotalProduction, kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, valeursGardees, compteDevis, couvertureServie, consommationServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent, texteProductionServie, celluleProduction, peindreProductionsComparatif } from './affichageErp'; import { cePanEstLeSite, peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
+import { chiffrageDeLaPose, signatureDePose, peindreTotalProduction, kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, valeursGardees, compteDevis, couvertureServie, consommationServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent, texteProductionServie, celluleProduction, peindreProductionsComparatif, estLaPoseAffichee } from './affichageErp'; import { cePanEstLeSite, peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
 import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type RenderSceneFn } from './types'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
 import { type Ctx } from './context';
 import { besoinAutoRelu } from './cible'; // ACAL367
@@ -1234,17 +1234,8 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   }
 
   /** La carte `c` correspond-elle à la configuration actuellement affichée ? */
-  function variantIsCurrent(c: VariantCard): boolean {
-    const w = ctx.liveResult?.winner;
-    if (!w) return false;
-    const azAxis = w.orientation === 'aligned' ? 'aligned' : 'south';
-    return (
-      w.family === c.row.family &&
-      Math.round(w.tiltDeg) === Math.round(c.row.tiltDeg) &&
-      w.layout === c.row.orientation &&
-      w.margin === c.row.margin &&
-      azAxis === (c.row.azimuthAxis === 'aligned' ? 'aligned' : 'south')
-    );
+  function variantIsCurrent(c: VariantCard): boolean { // la MÊME reconnaissance que la ligne du comparatif ; l'ERP y compare aussi le nombre posé
+    return estLaPoseAffichee(ctx, { fam: c.row.family, incl: Math.round(c.row.tiltDeg), az: Math.round(c.row.azimuthDeg), axe: c.row.azimuthAxis === 'aligned' ? 'aligned' : 'south', orient: c.row.orientation, margin: c.row.margin, n: c.count });
   }
 
   /**
@@ -1568,7 +1559,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
         `<td>${r.label}${badge}</td>` +
         `<td class="num">${fmt(r.placedCount)}</td>` +
         `<td class="num">${fmtKwcCourt(r.kwc)}</td>` +
-        celluleProduction(r.annualKwh, { orient: r.layout, n: r.placedCount }) +
+        celluleProduction(r.annualKwh, { orient: r.layout, margin: r.margin, n: r.placedCount }) +
         `<td class="num">${r.pctOfTarget > 0 ? `${Math.round(r.pctOfTarget)} %` : '—'}</td>` + // R3 — sans besoin connu, aucun pourcentage
         celluleEconomies(wrap, r.savingsLow, r.savingsHigh);
       tr.addEventListener('click', () => {

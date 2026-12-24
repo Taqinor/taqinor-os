@@ -240,7 +240,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
         `<td>${r.label}${badge}</td>` +
         `<td class="num">${fmt(r.placedCount)}</td>` +
         `<td class="num">${fmtKwcCourt(r.kwc)}</td>` +
-        celluleProduction(r.annualKwh, { fam: r.family, incl: Math.round(r.tiltDeg), az: Math.round(r.azimuthDeg), orient: r.orientation, n: r.placedCount }) +
+        celluleProduction(r.annualKwh, { fam: r.family, incl: Math.round(r.tiltDeg), az: Math.round(r.azimuthDeg), axe: r.azimuthAxis, orient: r.orientation, margin: r.margin, n: r.placedCount }) +
         `<td class="num">${cover}</td>` +
         celluleEconomies(wrap, r.savingsLow, r.savingsHigh);
       tr.addEventListener('click', () => renderMatrixRow(r));

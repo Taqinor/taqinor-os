@@ -426,38 +426,74 @@ export function phraseBesoinRefuse(saisi: number, retenu: number): string | null
 
 // ═══════════ UN-CHIFFRE-CONSTRUCTEUR — « COMPARER LES POSES » NE CONTREDIT PAS LA CARTE ═══════════
 
-/** La pose à l'écran, telle que le comparatif la retrouve dans ses lignes. */
 type PoseAffichee = {
   opts?: { chiffrage?: ChiffrageAtelier | null } | null;
-  configAffichee?: { family: string; tiltDeg: number; azimuthDeg: number; grid: { panelOrientation?: string } } | null;
+  roofType?: string;
+  configAffichee?: { family: string; tiltDeg: number; azimuthDeg: number; setbackM?: number; grid: { panelOrientation?: string } } | null;
+  liveResult?: { winner?: { family: string; tiltDeg: number; orientation: string; layout: string; margin: string } | null } | null;
+  pitchedLiveResult?: { winner?: { layout: string; margin: string } | null } | null;
   carteAffichee?: { count: number } | null;
 };
+type Pose = Record<string, string | number>;
 
-/** ERP : la ligne de la pose POSÉE reprend le chiffre et le mot de la carte « Production estimée » (servie ou P50 de la
- *  simulation à jour ; carte sans chiffre ⇒ « — ») ; les autres lignes, jamais simulées, disent « estimation ». Lit les
- *  `data-estime` / `data-pose` des cellules (toit plat et pente). Site public (`chiffrage` absent) : rien n'est touché. */
+/** La pose que la carte affiche, lue du dernier rendu : la ligne explorée (`configAffichee`), sinon le gagnant du solveur
+ *  vivant (qui remet `configAffichee` à `null`), en pente le gagnant du pan. L'ERP y ajoute le nombre POSÉ de la carte. */
+function poseDeLaCarte(ctx: PoseAffichee): Pose | null {
+  const erp = ctx.opts?.chiffrage !== undefined;
+  const o = erp ? ctx.configAffichee : null; // page publique : le gagnant du solveur seul, comme avant
+  const w = ctx.liveResult?.winner;
+  const pan = ctx.pitchedLiveResult?.winner;
+  const pose: Pose | null = ctx.roofType === 'pitched'
+    ? pan ? { orient: pan.layout, margin: pan.margin } : null
+    : o
+      ? { fam: o.family, incl: Math.round(o.tiltDeg), az: Math.round(o.azimuthDeg), orient: o.grid.panelOrientation ?? '', ...(o.setbackM === undefined ? {} : { margin: o.setbackM > 0 ? 'keep' : 'remove' }) }
+      : w ? { fam: w.family, incl: Math.round(w.tiltDeg), axe: w.orientation === 'aligned' ? 'aligned' : 'south', orient: w.layout, margin: w.margin } : null;
+  return pose && erp && ctx.carteAffichee ? { ...pose, n: ctx.carteAffichee.count } : pose;
+}
+
+const memePose = (pose: Pose, autre: Pose, ignorer?: string): boolean => Object.entries(pose).every(([cle, v]) => cle === ignorer || String(autre[cle]) === String(v));
+
+/** UNE reconnaissance de la pose affichée, pour la carte de variante et la ligne du comparatif. */
+export function estLaPoseAffichee(ctx: PoseAffichee, autre: Pose): boolean {
+  const pose = poseDeLaCarte(ctx);
+  return !!pose && memePose(pose, autre);
+}
+
 export function peindreProductionsComparatif(ctx: PoseAffichee): void {
   const chiffrage = ctx.opts?.chiffrage;
   if (chiffrage === undefined) return;
+  const tbody = document.getElementById('rp9-compare');
+  if (!tbody) return;
+  tbody.querySelector('tr[data-pose-actuelle]')?.remove();
   const carte = /^([^a-z—]*?) kWh\/an(?: · (\S+))?/.exec(document.getElementById('rp9-reco-prod')?.textContent ?? '');
-  const o = ctx.configAffichee;
-  const vue: Record<string, string | undefined> = o
-    ? { fam: o.family, incl: String(Math.round(o.tiltDeg)), az: String(Math.round(o.azimuthDeg)), orient: o.grid.panelOrientation, n: String(ctx.carteAffichee?.count) }
-    : {};
-  for (const td of Array.from(document.querySelectorAll<HTMLElement>('#rp9-compare td[data-estime]'))) {
-    const pose = JSON.parse(td.dataset.pose ?? '{}') as Record<string, string>;
-    const posee = !!o && Object.entries(pose).every(([cle, v]) => vue[cle] === v);
-    const [nombre, mot] = estPompage(chiffrage) ? ['—', ''] : posee ? [carte?.[1] ?? '—', carte?.[2] ?? ''] : [td.dataset.estime ?? '—', 'estimation'];
+  const [nombrePose, motPose] = estPompage(chiffrage) ? ['—', ''] : [carte?.[1] ?? '—', carte?.[2] ?? ''];
+  const pose = poseDeLaCarte(ctx);
+  const cellules = Array.from(tbody.querySelectorAll<HTMLElement>('td[data-estime]'));
+  const lues = cellules.map((td) => JSON.parse(td.dataset.pose ?? '{}') as Pose);
+  // Deux lignes affichées à l'identique n'en font qu'une (ACAL1918) : à défaut de la marge exacte, celle qui reste.
+  let posee = pose ? lues.findIndex((l) => memePose(pose, l)) : -1;
+  if (pose && posee < 0) posee = lues.findIndex((l) => memePose(pose, l, 'margin'));
+  const ecrire = (td: Element, nombre: string, mot: string) => {
     td.textContent = nombre;
-    if (!mot) continue;
-    const petit = document.createElement('small');
-    petit.style.display = 'block';
-    petit.textContent = ` ${mot}`;
-    td.appendChild(petit);
+    if (!mot) return;
+    const petit = document.createElement('small'); petit.style.display = 'block'; petit.textContent = ` ${mot}`; td.appendChild(petit);
+  };
+  cellules.forEach((td, i) => ecrire(td, ...(estPompage(chiffrage) || i === posee ? [nombrePose, motPose] : [td.dataset.estime ?? '—', 'estimation']) as [string, string]));
+  if (posee >= 0 || !pose || !ctx.carteAffichee?.count || !cellules.length) return;
+  // La pose posée n'est parmi aucune ligne (retouchée à la main, besoin changé) : elle est montrée, avec les chiffres de la carte.
+  const ligne = document.createElement('tr');
+  ligne.dataset.poseActuelle = 'true';
+  const kwc = (document.getElementById('rp9-reco-kwc')?.textContent ?? '—').replace(' kWc', '');
+  const colonnes = cellules[0].parentElement?.children.length ?? 0;
+  for (let i = 0; i < colonnes; i++) {
+    const td = document.createElement('td');
+    if (i) td.className = 'num';
+    ecrire(td, ['Pose actuelle', fmt(ctx.carteAffichee.count), kwc, nombrePose][i] ?? '—', i === 3 ? motPose : '');
+    ligne.appendChild(td);
   }
+  tbody.prepend(ligne);
 }
 
-/** La cellule « kWh/an » d'une ligne du comparatif : le nombre, et de quoi reconnaître la pose de la ligne. */
 export const celluleProduction = (kwh: number, pose: Record<string, string | number>): string => {
   const cle = JSON.stringify(Object.fromEntries(Object.entries(pose).map(([k, v]) => [k, String(v)])));
   return `<td class="num" data-estime="${fmt(Math.round(kwh))}" data-pose="${esc(cle)}">${fmt(Math.round(kwh))}</td>`;
