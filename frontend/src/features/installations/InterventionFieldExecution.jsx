@@ -9,7 +9,7 @@
 //     checklist des photos obligatoires manquantes (garde « Terminée »).
 // Tout le texte est en français ; les identifiants techniques restent en anglais.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   CheckCircle2, MapPin, Navigation, Truck, Camera, Trash2, AlertTriangle,
   PackageCheck, ShoppingCart, Images, RotateCw, Upload, X, Phone, UserPlus,
@@ -910,8 +910,9 @@ const PANNEAUX_DETAIL = [
   ['plan', 'Plan'], ['photos', 'Photos'], ['serials', 'N° de série'], ['conso', 'Consommation'],
   ['memos', 'Notes vocales'], ['reserves', 'Réserves'], ['signature', 'Signature'], ['outils', 'Outils'],
 ]
-function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitial = 'prep' }) {
-  const [onglet, setOnglet] = useState(ongletInitial)
+function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitial }) {
+  // Une adresse à l'onglet inconnu ouvre la première partie, jamais un écran vide.
+  const [onglet, setOnglet] = useState(PANNEAUX_DETAIL.some(([cle]) => cle === ongletInitial) ? ongletInitial : 'prep')
   const p = { intervention: stop, onChanged }
   return (
     <div className="chantiers-v2 ch-toit ch-toit-detail">
@@ -969,8 +970,15 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const [volet, setVolet] = useState(null)
   // fin-tel — visionneuse d'une photo prise, et « Tout le détail » plein écran.
   const [vue, setVue] = useState(null)
-  // lot 3 (ACHT1407 écart 3) — `detail` = l'onglet ouvert (null = fermé).
-  const [detail, setDetail] = useState(null)
+  // lot 3 (ACHT1407 écart 3) — `detail` = l'onglet ouvert (null = fermé). Il vit
+  // dans l'adresse (`?detail=`) : le Retour du téléphone referme le détail au
+  // lieu de quitter « Sur le toit ».
+  const [recherche, setRecherche] = useSearchParams()
+  const { state: origine } = useLocation()
+  const naviguer = useNavigate()
+  const detail = recherche.get('detail')
+  const setDetail = (onglet) => setRecherche({ detail: onglet }, { state: { depuisLeToit: true } })
+  const fermerDetail = () => (origine?.depuisLeToit ? naviguer(-1) : setRecherche({}, { replace: true }))
   const { online, pending, pendingPhotos, failed, flushing, flush, persistentPhotos } = useFieldOutbox()
 
   const load = useCallback(() => Promise.all([
@@ -1146,7 +1154,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   )
 
   if (detail) {
-    return <DetailSurLeToit intervention={stop} onChanged={recharger} ongletInitial={detail} onRetour={() => setDetail(null)} />
+    return <DetailSurLeToit intervention={stop} onChanged={recharger} ongletInitial={detail} onRetour={fermerDetail} />
   }
   return (
     <div className="chantiers-v2 ch-toit">
