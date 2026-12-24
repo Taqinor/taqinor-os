@@ -1075,6 +1075,29 @@ class ContratLot3FormeTests(SimpleTestCase):
     CLES_BUREAU = CLES_CONFIRMATION_CLIENT | {
         'installation', 'par', 'proposee_le', 'tache', 'peut_confirmer'}
 
+    def test_jetons_des_liens_publics_masques_dans_les_journaux(self):
+        """Critique tour 5 (S1) — page du client, compte rendu, photo, acte à
+        signer : le jeton de l'adresse est masqué (API, écran, Referer) ;
+        un identifiant de l'ERP ne l'est pas."""
+        from core.chemins_sensibles import masquer
+        jeton = 'Zk3vQ9x_8Lm2-PqR7sT0uVwXyZaBcDeFgHiJkLmNoPq'
+        for adresse in (
+                f'/api/django/public/installations/intervention/{jeton}/',
+                f'/api/django/public/installations/intervention/{jeton}/date-de-pose/',
+                f'/api/django/public/installations/intervention-rapport/{jeton}/pdf/',
+                f'/api/django/public/installations/photo-client/{jeton}/',
+                f'/api/django/public/documents/acte/eyJhIjoxfQ.1tXyZ9.{jeton}/signer/',
+                f'Referer: https://erp.example.invalid/intervention/{jeton}',
+                f'GET /acte/eyJhIjoxfQ:1tXyZ9:{jeton} HTTP/1.1'):
+            masque = masquer(adresse)
+            self.assertNotIn(jeton, masque, adresse)
+            self.assertNotIn('eyJhIjoxfQ', masque, adresse)
+            self.assertIn('<masqué>', masque, adresse)
+        self.assertTrue(masquer(f'/x/intervention-rapport/{jeton}/pdf/').endswith('<masqué>/pdf/'))
+        for intact in ('/api/django/installations/interventions/1234/',
+                       '/api/django/documents/actes/88/pdf/', '/acte/12/'):
+            self.assertEqual(masquer(intact), intact)
+
     def test_compte_rendu_imprime_sans_le_numero_d_un_client_oppose(self):
         """Critique tour 5 (S2) — le PDF du compte rendu n'imprime le numéro
         du client que passé par la garde de contact (opposé : rien)."""
