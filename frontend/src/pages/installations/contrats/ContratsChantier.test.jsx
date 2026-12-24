@@ -575,6 +575,35 @@ describe('Onglet Contrats', () => {
       expect(texte).toHaveTextContent('Le lien ouvre l’acte sans compte :')
     })
 
+    // ACTR47 (D-ACTR-12) — un client « ne plus contacter » : l'agent le lit, l'envoi reste possible.
+    it('client opposé : avertissement, envoi possible', async () => {
+      expect(envoi().client_oppose).toBe(false)
+      documentsApiMock.whatsappActe.mockResolvedValue({ data: { ...envoi(), client_oppose: true } })
+      const user = userEvent.setup()
+      monter()
+      await screen.findByText("Contrat d'installation")
+      await user.click(within(carte("Contrat d'installation")).getByRole('button', { name: 'Envoyer par WhatsApp' }))
+      const boite = await screen.findByRole('dialog')
+      expect(within(boite).getByRole('alert')).toHaveTextContent(
+        'Ce client a demandé à ne plus être contacté : n’envoyez que ce document contractuel.',
+      )
+      const bouton = within(boite).getByRole('button', { name: 'Ouvrir WhatsApp' })
+      expect(bouton).toBeEnabled()
+      expect(ouvrir).not.toHaveBeenCalled()
+      await user.click(bouton)
+      expect(ouvrir).toHaveBeenCalledWith(envoi().wa_url, '_blank', 'noopener')
+    })
+
+    it('client non opposé : aucun avertissement dans le dialogue', async () => {
+      const user = userEvent.setup()
+      monter()
+      await screen.findByText("Contrat d'installation")
+      await user.click(within(carte("Contrat d'installation")).getByRole('button', { name: 'Envoyer par WhatsApp' }))
+      const boite = await screen.findByRole('dialog')
+      expect(within(boite).queryByRole('alert')).toBeNull()
+      expect(within(boite).queryByText(/ne plus être contacté/)).toBeNull()
+    })
+
     it('acte non signable depuis le lien (signé, quitus) : le dialogue remet le document', async () => {
       documentsApiMock.whatsappActe.mockResolvedValue({ data: { ...envoi(), signable: false } })
       const user = userEvent.setup()

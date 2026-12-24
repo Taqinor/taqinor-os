@@ -190,6 +190,7 @@ function OngletContrats({
         url: data?.url ?? '', wa_url: data?.wa_url ?? '',
         signable: !!data?.signable,
         phone: data?.phone ?? '', duree_jours: data?.duree_jours,
+        client_oppose: data?.client_oppose === true,
       })
     } catch (err) {
       noterErreur(acte.id, await detailErreur(err))
@@ -445,7 +446,17 @@ function OngletContrats({
       <ApercuWhatsAppDialog
         apercu={waApercu}
         titre={<>{waApercu?.signable ? 'Faire signer' : 'Envoyer'} par WhatsApp — {waApercu?.reference}</>}
-        description={waApercu && descriptionWhatsApp(waApercu)}
+        description={waApercu && (
+          <>
+            {descriptionWhatsApp(waApercu)}
+            {/* ACTR47 (D-ACTR-12) — l'envoi reste permis : l'agent est averti. */}
+            {waApercu.client_oppose && (
+              <span role="alert" className="contrats-acte__erreur mt-2 block">
+                Ce client a demandé à ne plus être contacté : n’envoyez que ce document contractuel.
+              </span>
+            )}
+          </>
+        )}
         onFermer={() => setWaApercu(null)}
         onOuvrir={ouvrirWhatsApp}
       />
