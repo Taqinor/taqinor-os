@@ -274,6 +274,45 @@ def phrase_reception(chantier, jour):
     return f'Installé{depuis}, réception pas encore faite'
 
 
+def _pose_en_cours(faits):
+    from .entete_chantier import _jour
+    rang, prochaine = faits.get('pose_du_jour'), faits.get('prochaine_pose')
+    if rang:
+        return f"Pose jour {rang['n']} sur {rang['total']}"
+    if prochaine:
+        return f'Pose en cours, prochaine journée le {_jour(prochaine)}'
+    return 'Pose en cours'
+
+
+def phrase_du_fait(fait, chantier, faits):
+    """ACHT1512 — ``(niveau, libelle)`` d'UN fait du chantier : les mots de la
+    carte et de la fiche (``etape_utile``) ET des lignes « À régler »
+    d'Aujourd'hui (``synthese_chantiers._a_regler``, ``_ligne_argent``), écrits
+    ici seulement. ``etape_utile`` choisit le fait le plus urgent ; une ligne
+    d'Aujourd'hui dit le sien. ``fait`` : ``manque`` (matériel), ``acompte``
+    (pas reçu, avant la pose) ou ``argent`` (tranche due ; « Solde » quand
+    ``tranche_due`` n'est pas nommée). Aucun montant."""
+    from .entete_chantier import _jour
+    date, manques = faits.get('date'), faits.get('manques') or 0
+    if fait == 'argent':
+        return 'a_surveiller', f"{faits.get('tranche_due') or 'Solde'} à encaisser"
+    if fait == 'acompte':
+        # L'acompte passe d'abord ; le manque de matériel reste dit.
+        reste = f', {_articles_manquants(manques)}' if manques else ''
+        return ('a_regler' if date or manques else 'a_surveiller',
+                (f'Pose prévue le {_jour(date)}, acompte non reçu' if date
+                 else 'Acompte attendu') + reste)
+    if fait != 'manque':
+        raise ValueError(f'Fait inconnu : {fait}')
+    if Installation.canonical_statut(chantier.statut) == Installation.Statut.EN_COURS:
+        return 'a_regler', f'{_pose_en_cours(faits)}, {_articles_manquants(manques)}'
+    if date:
+        return 'a_regler', f'{_articles_manquants(manques)} pour la pose du {_jour(date)}'
+    if faits.get('acompte'):
+        return 'a_regler', 'Acompte reçu, matériel à commander'
+    return 'a_regler', _articles_manquants(manques)
+
+
 def etape_utile(chantier, faits):
     """ACHT1512 — ``(cle, niveau, libelle)`` : LA seule décision de l'étape
     utile d'un chantier, appelée par la carte (``etat_et_action``) ET par la
@@ -287,17 +326,11 @@ def etape_utile(chantier, faits):
     S = Installation.Statut
     statut = Installation.canonical_statut(chantier.statut)
     if statut in (S.SIGNE, S.MATERIEL_COMMANDE, S.PLANIFIE):
-        return _etape_avant_pose(faits)
+        return _etape_avant_pose(chantier, faits)
     if statut == S.EN_COURS:
-        rang, prochaine = faits.get('pose_du_jour'), faits.get('prochaine_pose')
-        if rang:
-            libelle = f"Pose jour {rang['n']} sur {rang['total']}"
-        elif prochaine:
-            libelle = f'Pose en cours, prochaine journée le {_jour(prochaine)}'
-        else:
-            libelle = 'Pose en cours'
         if faits['manques']:
-            return 'terminer_pose', 'a_regler', f"{libelle}, {_articles_manquants(faits['manques'])}"
+            return ('terminer_pose', *phrase_du_fait('manque', chantier, faits))
+        libelle = _pose_en_cours(faits)
         if faits['etat_materiel'] == 'en_route':
             return 'terminer_pose', 'a_surveiller', f'{libelle}, {_materiel_en_route(faits)}'
         return 'terminer_pose', 'tout_va_bien', libelle
@@ -318,8 +351,7 @@ def etape_utile(chantier, faits):
         # tranche vraiment due (lecture de « À encaisser ») pour qui voit les
         # ventes ; sinon le mot général. Le montant pour personne ici.
         if faits.get('reste_a_payer'):
-            return ('facturer_etape', 'a_surveiller',
-                    f"{faits.get('tranche_due') or 'Solde'} à encaisser")
+            return ('facturer_etape', *phrase_du_fait('argent', chantier, faits))
         reserves = faits.get('reserves_ouvertes') or 0
         if reserves:
             return ('cloturer', 'a_surveiller',
@@ -348,23 +380,18 @@ def cle_de_pose(confirmation):
     return 'confirmer_pose' if etat in (A_CONFIRMER, AUTRE_DATE_PROPOSEE) else 'poser'
 
 
-def _etape_avant_pose(faits):
+def _etape_avant_pose(chantier, faits):
     """Avant la pose : le premier point manquant de « Prêt à poser ? », dans
     l'ordre de la fiche, puis la confirmation de la date par le client. Une
     pose déjà datée à qui il manque l'acompte, le matériel ou le dossier est
     « à régler » ; non confirmée, elle est « à surveiller »."""
     from .entete_chantier import _jour
-    date, manques = faits['date'], faits['manques']
+    date = faits['date']
     pose = f'Pose prévue le {_jour(date)}' if date else ''
     if not faits['acompte']:
-        # L'acompte passe d'abord ; le manque de matériel reste dit.
-        reste = f', {_articles_manquants(manques)}' if manques else ''
-        return ('demander_acompte', 'a_regler' if date or manques else 'a_surveiller',
-                (f'{pose}, acompte non reçu' if date else 'Acompte attendu') + reste)
-    if manques:
-        return ('commander_manques', 'a_regler',
-                f'{_articles_manquants(manques)} pour la pose du {_jour(date)}' if date
-                else 'Acompte reçu, matériel à commander')
+        return ('demander_acompte', *phrase_du_fait('acompte', chantier, faits))
+    if faits['manques']:
+        return ('commander_manques', *phrase_du_fait('manque', chantier, faits))
     if not faits['dossier_ok']:
         return ('dossier_82_21', 'a_regler' if date else 'a_surveiller',
                 f'{pose}, dossier réseau non approuvé' if date
@@ -654,12 +681,14 @@ def _faits_et_etats(chantiers, jour, materiel, par, livraisons=None, user=None, 
 
 
 def niveaux_des_chantiers(chantiers, jour, materiel, par):
-    """``{pk: niveau}`` de la carte (``a_regler``, ``a_surveiller``,
-    ``tout_va_bien``) pour un lot, sans carte à construire : requêtes en nombre
-    constant. ``materiel`` : ``resumes_materiel`` ; ``par`` :
-    ``poses_par_chantier``. Un chantier annulé n'a pas de clé."""
-    _faits, etats = _faits_et_etats(chantiers, jour, materiel, par)
-    return {pk: etat['niveau'] for pk, (etat, _action) in etats.items() if etat}
+    """``(faits, {pk: niveau})`` : le niveau de la carte (``a_regler``,
+    ``a_surveiller``, ``tout_va_bien``) pour un lot, sans carte à construire,
+    et les faits lus pour lui, que les lignes d'Aujourd'hui redisent
+    (``phrase_du_fait``) sans rien relire : requêtes en nombre constant.
+    ``materiel`` : ``resumes_materiel`` ; ``par`` :
+    ``poses_par_chantier``. Un chantier annulé n'a pas de niveau."""
+    faits, etats = _faits_et_etats(chantiers, jour, materiel, par)
+    return faits, {pk: etat['niveau'] for pk, (etat, _action) in etats.items() if etat}
 
 
 def _jours_sans_nouvelle(chantiers, jour):
