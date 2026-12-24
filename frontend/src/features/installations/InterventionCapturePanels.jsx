@@ -21,7 +21,7 @@ import installationsApi from '../../api/installationsApi'
 import {
   Button, Badge, Spinner, Checkbox, Input, Textarea, toast, ErrorBoundary,
 } from '../../ui'
-import { dateHeureMaroc } from '../../lib/format'
+import { dateHeureMaroc, formatNumber, toNumber } from '../../lib/format'
 import { withOfflineFallback, FIELD_OPS, queuePhoto } from './offline/fieldOutbox'
 import { compressPhotoForUpload } from '../../pages/preferences/prefs'
 import { renderTrustedSvg } from '../../lib/trustedSvg'
@@ -419,6 +419,8 @@ export function ConsommationPanel({ intervention, onChanged }) {
   // VX94 — refocus sur le premier champ « hors devis » après un ajout réussi.
   const extraFirstRef = useRef(null)
   const confirm = useConfirm()
+  // Dernière quantité envoyée et pas encore relue (file hors ligne) : la ligne affiche encore l'ancienne.
+  const envoyees = useRef({})
 
   const load = useCallback(() => installationsApi.getConsommation(id)
     .then((r) => setData(r.data))
@@ -439,7 +441,17 @@ export function ConsommationPanel({ intervention, onChanged }) {
         { baseUpdatedAt: li.date_modification })
       if (r.queued) toast.success(QUEUED_MSG)
       else await load()
-    } catch (err) { toastErreurNonAffichee(err, 'Mise à jour impossible.') } finally { setBusy(false) }
+      return r
+    } catch (err) { toastErreurNonAffichee(err, 'Mise à jour impossible.'); return null } finally { setBusy(false) }
+  }
+  // Quitter le champ sans changer la valeur n'envoie rien (« 216 » = « 216.00 »).
+  const saisirUtilisee = async (li, valeur) => {
+    const avant = li.id in envoyees.current ? envoyees.current[li.id] : li.quantite_utilisee
+    if (toNumber(valeur) === toNumber(avant)) return
+    envoyees.current[li.id] = valeur
+    const r = await patchLigne(li, { ligne: li.id, quantite_utilisee: valeur })
+    if (!r) envoyees.current[li.id] = avant
+    else if (!r.queued) delete envoyees.current[li.id]
   }
   const addExtra = async () => {
     if (!extra.designation.trim()) return
@@ -454,7 +466,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
   const valider = async () => {
     // AERR77 — sortie de stock définitive (aucune dé-validation) : boîte nommée.
     const nom = intervention.reference ?? intervention.installation_reference ?? `#${id}`
-    const articles = (data?.lignes || []).map((li) => `${li.quantite_utilisee ?? 0} × ${li.designation}`).join(', ')
+    const articles = (data?.lignes || []).map((li) => `${formatNumber(li.quantite_utilisee ?? 0)} × ${li.designation}`).join(', ')
     if (!(await confirm({
       title: `Valider la consommation de ${nom} ?`,
       description: `Sortiront du stock : ${articles || 'aucun article'}. Validation définitive : la consommation ne sera plus modifiable.`,
@@ -482,13 +494,13 @@ export function ConsommationPanel({ intervention, onChanged }) {
           <div className="flex items-center justify-between gap-2">
             <span className="truncate font-medium">{li.designation}
               {li.hors_nomenclature && <Badge className="ml-1">hors devis</Badge>}</span>
-            <span className="text-[12px] text-muted-foreground">Prévu : {li.quantite_prevue}</span>
+            <span className="text-[12px] text-muted-foreground">Prévu : {toNumber(li.quantite_prevue) === null ? 'à renseigner' : formatNumber(li.quantite_prevue)}</span>
           </div>
           <div className="mt-1 flex items-center gap-2">
             <label className="text-[12px] text-muted-foreground">Utilisé</label>
-            <Input className="w-24" type="number" step="any" defaultValue={li.quantite_utilisee}
+            <Input className="w-24" type="number" step="any" defaultValue={toNumber(li.quantite_utilisee) ?? ''}
               disabled={data.valide || busy}
-              onBlur={(e) => patchLigne(li, { ligne: li.id, quantite_utilisee: e.target.value })} />
+              onBlur={(e) => saisirUtilisee(li, e.target.value)} />
             {li.justification_requise && (
               <Badge tone="danger" className="flex items-center gap-1">
                 <AlertTriangle className="size-3" aria-hidden="true" /> Justifier l'écart

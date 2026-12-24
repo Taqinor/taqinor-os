@@ -13,7 +13,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   CheckCircle2, MapPin, Navigation, Truck, Camera, Trash2, AlertTriangle,
   PackageCheck, ShoppingCart, Images, RotateCw, Upload, X, Phone, UserPlus,
-  ShieldCheck, Wrench, Clock, ChevronLeft, Mic, ScanLine, Check, CloudUpload, Smartphone,
+  ShieldCheck, Wrench, Clock, ChevronLeft, ChevronRight, Mic, ScanBarcode, Check, CloudUpload, Smartphone,
 } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 import savApi from '../../api/savApi'
@@ -22,7 +22,7 @@ import {
   Button, Badge, Spinner, Checkbox, Progress, toast,
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from '../../ui'
-import { dateHeureMaroc, formatDate } from '../../lib/format'
+import { dateHeureMaroc, formatDate, formatNumber } from '../../lib/format'
 import { telHref } from '../../lib/contactLinks'
 import { downloadVCard } from '../../lib/vcard'
 import {
@@ -253,9 +253,9 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
               <Checkbox checked={m.charge} disabled={busy}
                 onCheckedChange={(v) => toggleMateriel(m, !!v)} />
               <span className="flex-1">{m.designation}</span>
-              <Badge tone="neutral">× {m.quantite_requise}</Badge>
+              <Badge tone="neutral">× {formatNumber(m.quantite_requise, { maxDecimals: 2 })}</Badge>
               {m.manquant && (
-                <Badge tone="danger" title={`Manque ${m.quantite_manquante}`}>
+                <Badge tone="danger" title={`Manque ${formatNumber(m.quantite_manquante, { maxDecimals: 2 })}`}>
                   <AlertTriangle className="size-3" aria-hidden="true" /> Manquant
                 </Badge>
               )}
@@ -1130,11 +1130,11 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       ))}
       <div className="ch-toit__series" data-compteur="series">
         {/* lot 3 (ACHT1407) — deux lignes comme la maquette : le libellé, puis
-            « 96 / 216 ». Le compte du jour se lit en Fin de journée. « panneaux »
-            de la maquette omis : le total compte TOUS les produits à numéro. */}
+            « 96 / 216 ». Le compte du jour se lit en Fin de journée. « appareils »,
+            pas « panneaux » : le total compte aussi les onduleurs. */}
         <span><small>Numéros de série</small>
-          <span><b>{se?.faits ?? 0}</b> / {se?.total ?? 'à renseigner'}</span></span>
-        <button type="button" onClick={() => setVolet('serials')}><ScanLine aria-hidden="true" /> Scanner</button>
+          <span><b>{se?.faits ?? 0}</b> / {se?.total != null ? `${se.total} appareils` : 'à renseigner'}</span></span>
+        <button type="button" onClick={() => setVolet('serials')}><ScanBarcode aria-hidden="true" /> Scanner</button>
       </div>
     </>
   )
