@@ -134,6 +134,19 @@ def date_de_pose_pour_acte(installation):
     return (debut, True) if debut else (date_de_pose(installation), False)
 
 
+def pose_lancee_pour_acte(installation):
+    """P45-04 — la pose du chantier est-elle commencée OU faite ? Vrai dès un
+    premier jour de pose réel (``carte_chantier.pose_commencee``) ou dès que
+    le chantier est « en cours » ou au-delà (installé, réceptionné, clôturé).
+    Un acte ne dit alors plus qu'elle « sera programmée » ni « à convenir »."""
+    from .carte_chantier import pose_commencee
+    from .models import Installation
+    ordre = Installation.STATUT_ORDER
+    statut = Installation.canonical_statut(installation.statut)
+    return bool(pose_commencee(installation).get('debut_pose')) or (
+        statut in ordre and ordre.index(statut) >= ordre.index(Installation.Statut.EN_COURS))
+
+
 def reserves_pour_acte(installation):
     """``(lignes, datees)`` — les réserves OUVERTES du chantier telles qu'un
     acte les imprime (procès-verbal de réception), de la plus ancienne à la
