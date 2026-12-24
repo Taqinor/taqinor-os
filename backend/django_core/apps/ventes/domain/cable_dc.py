@@ -91,7 +91,8 @@ def longueur_vendue(devis):
     départ, et les garde ; seul un devis parti sans aucun gel d'envoi la relit sur sa ligne de câble."""
     from .reglages_figes_lecture import TYPE_REGLAGES_FIGES
 
-    entrees = {c.get('type'): c for c in (devis.clauses_appliquees or []) if isinstance(c, dict)}
+    entrees = {c.get('type'): c for c in (getattr(devis, 'clauses_appliquees', None) or [])
+               if isinstance(c, dict)}
     if TYPE_LONGUEUR_CABLE_VENDUE in entrees:
         return entrees[TYPE_LONGUEUR_CABLE_VENDUE].get('dc_m')
     return None if TYPE_REGLAGES_FIGES in entrees else _longueur_de_la_ligne(devis)
@@ -117,10 +118,11 @@ def _ecarts_de_la_ligne(devis, longueur):
     from .resynchronisation import _kwc_des_panneaux
     from .variantes_taille import _watt_du_panneau
 
+    if not regles_au_moins(devis, REGLES_CORRIGEES_2710) or longueurs_de_cable_du_devis(devis) is None:
+        return []
     lignes = _lignes_produit(devis)
     panneaux = [li for li in lignes if _classe_ligne(li, _is_panel)]
-    if (not panneaux or not regles_au_moins(devis, REGLES_CORRIGEES_2710)
-            or longueurs_de_cable_du_devis(devis) is None):
+    if not panneaux:
         return []
     nb, nb_avec = _comptes_par_option(lignes)
     return ecarts_du_cable(devis, lignes, {'dc_m': longueur}, nb=nb, nb_avec=nb_avec,
@@ -141,7 +143,7 @@ def _longueur_de_la_ligne(devis):
 def ranger_longueur_vendue(devis, longueur):
     """Range sur un devis qui PART (``domain.envoi.geler_document_engage``), ou dont le câble vient d'être corrigé
     sur place, la longueur de liaison DC qui le chiffre. ``None`` : la règle de départ, aucune entrée."""
-    base = list(devis.clauses_appliquees or [])
+    base = list(getattr(devis, 'clauses_appliquees', None) or [])
     cible = [c for c in base if not (isinstance(c, dict) and c.get('type') == TYPE_LONGUEUR_CABLE_VENDUE)]
     if longueur is not None:
         cible.append({'type': TYPE_LONGUEUR_CABLE_VENDUE, 'dc_m': longueur})
