@@ -2,7 +2,6 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AlertTriangle } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
-import useResource from '../../../hooks/useResource'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import { dateHeureMaroc, formatDate, formatNumber, formatPercent } from '../../../lib/format'
 import { Button, Card } from '../../../ui'
@@ -34,7 +33,8 @@ import {
   useConceptionRefusee,
 } from './refusPublie'
 import { reprendreSimulationAuto } from './simulationAuto'
-import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, ecouterResultat, p50Frais, relireResultatPartage, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
+import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, p50Frais, relireResultatPartage, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
+import useResultatDeLaPose from './resultatDeLaPose'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
 import { messageLectureSimulation } from '../delaiReseau'
 import { useModeExpert } from '../atelier/modeExpert'
@@ -676,29 +676,25 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   const id = calepinageId ?? idRoute
   const expert = useExpertParUrl()
 
-  const { data: donneesEcran, loading, error, refetch } = useResource(
-    () => relireResultatPartage(id), id, // ACAL2075 — la lecture partagée : une requête pour tout l'Expert
+  // ACAL2075 — la lecture partagée ; UN-CHIFFRE-PROD — jamais la réponse d'avant l'enregistrement (`depasse`).
+  const { data: lu, loading, error, refetch, depasse } = useResultatDeLaPose(
     // ACAL1905 — un délai dépassé se dit « Calcul en cours… » (avec « Réessayer ») ; ACAL2075 — sinon la phrase partagée
     // qui nomme la simulation et le geste (`messageLectureSimulation`).
-    { select: (r) => r.data, errorMessage: messageLectureSimulation },
+    id, { errorMessage: messageLectureSimulation },
   )
   // ACAL698 — « Voir les sources » ouvre le <details> « Réglages utilisés ».
   const [sourcesOuvertes, setSourcesOuvertes] = useState(false)
   // Lot 24 / O-7 — le serveur dit la simulation partie seule en file ou en cours (sans `job_id` sur le chemin du moteur) :
   // l'onglet le dit, ne propose aucun relancement et relit `resultat/` JUSQU'À LA FIN, en silence (jamais l'état de
   // chargement de l'écran, qui le démonterait), par le même mécanisme que l'étape Panneaux (`useRelectureTantQueSimulation`).
-  // N12 — la dernière lecture PUBLIÉE prime (enregistrement, fin de simulation, relecture silencieuse ou autre écran) :
-  // l'onglet ne garde jamais l'ancien chiffre jusqu'au remontage.
-  const [publie, setPublie] = useState(null)
-  useEffect(() => ecouterResultat(id, (d) => setPublie({ id, data: d })), [id])
-  const lu = publie?.id === id ? publie.data : donneesEcran
+  // N12 — la dernière lecture PUBLIÉE prime (`useResultatDeLaPose`) : l'onglet ne garde jamais l'ancien chiffre.
   const serveurEnCours = lu?.simulation_automatique?.en_cours === true && !(lu?.simule === true && lu?.simulation_perimee !== true)
   // La relecture partagée PUBLIE ce qu'elle lit (jamais une réponse d'une pose dépassée) ; un échec : le tour suivant réessaie.
   const relireEnSilence = useCallback(() => relireResultatPartage(id), [id])
   const relectureArretee = useRelectureTantQueSimulation(serveurEnCours, relireEnSilence, String(id ?? ''))
 
-  if (loading || error) {
-    return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal236-erreur" onRetry={refetch} hauteurMin="720px" />
+  if (loading || error || depasse) {
+    return <EtatEcranAtelier id={id} loading={loading || !error} error={error} testIdErreur="cal236-erreur" onRetry={refetch} hauteurMin="720px" />
   }
 
   // Les valeurs lues : celles de la dernière lecture publiée (`lu`), sinon celles de l'écran.

@@ -71,6 +71,7 @@ describe('Lecture unique de resultat/ à l’entrée en Expert (ACAL2075)', () =
 describe('UN-CHIFFRE-PROD — après l’enregistrement, le résultat d’avant n’est plus lu', () => {
   const ECRANS = [
     ['bandeau de provenance', (n) => <BandeauProvenanceProduction calepinageId={n} />],
+    ['onglet Production', (n) => <PanneauProduction calepinageId={n} />],
   ]
   let id = 900
   it.each(ECRANS.flatMap(([nom, ecran]) => [[nom, 'vol', ecran], [nom, 'échec', ecran]]))('%s, relecture en %s', async (_nom, mode, ecran) => {
@@ -78,7 +79,8 @@ describe('UN-CHIFFRE-PROD — après l’enregistrement, le résultat d’avant 
     const { publierPoseModifiee } = await import('../atelier/simulationFraiche')
     const servi = (p50) => {
       const d = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
-      return { ...d, production: { ...d.production, total: { ...d.production.total, p50_kwh: p50 } } }
+      const vu = JSON.parse(JSON.stringify(d).replaceAll('16800', String(p50))) // l’énergie que le diagramme dit
+      return { ...vu, production: { ...vu.production, total: { ...vu.production.total, p50_kwh: p50 } } }
     }
     const dit = (p50) => new RegExp(formatNumber(p50, { decimals: 0 }).replace(/\s/g, '\\s'))
     declarerSource(id, `${id}|t1`)
