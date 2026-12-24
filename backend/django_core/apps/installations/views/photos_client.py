@@ -36,9 +36,9 @@ class ChoixPhotosRequete(serializers.Serializer):
         allow_empty=True, max_length=photos_client.MAX)
 
     def validate_photos(self, valeur):
-        if len(set(valeur)) != len(valeur):
-            raise serializers.ValidationError('La même photo est citée deux fois.')
-        return valeur
+        # Une photo citée deux fois compte une fois (aucun refus : un corps
+        # conforme au schéma ne reçoit jamais 400).
+        return list(dict.fromkeys(valeur))
 
 
 class RelirePhotoRequete(serializers.Serializer):
@@ -123,12 +123,12 @@ class PhotoInterventionView(APIView):
 
 class _ChantierMixin:
     def _chantier(self, request, pk):
-        from ..selectors import chantiers_visibles
+        from ..confirmation_pose import chantiers_lisibles
         if lit_seulement_l_etat(request.user):
             raise PermissionDenied(PHRASE_VUE_ETAT)
         if not 1 <= int(pk) <= oa.ID_MAX:
             raise NotFound('Chantier introuvable.')
-        installation = chantiers_visibles(request.user).filter(pk=pk).first()
+        installation = chantiers_lisibles(request).filter(pk=pk).first()
         if installation is None:
             raise NotFound('Chantier introuvable.')
         return installation

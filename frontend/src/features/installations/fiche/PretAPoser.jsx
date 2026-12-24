@@ -16,6 +16,8 @@ import { dateCourte } from './dates'
    Pas des lignes : 27 px (maquette) = interligne explicite de 18 px + écart de 9 px. */
 
 const MONTANT = /^-?\d+(\.\d+)?$/
+// Le point d'une abréviation de mois (« 23 déc. ») n'est pas un point de phrase.
+const MOIS_ABREGE = /(?<!\p{L})(janv|févr|avr|juil|sept|oct|nov|déc)\.$/iu
 
 function texteValeur(valeur) {
   if (valeur === null || valeur === undefined || valeur === '') return null
@@ -24,7 +26,8 @@ function texteValeur(valeur) {
     // Espace insécable pleine chasse (l'espace fine d'Intl colle les milliers).
     return `${formatNumber(valeur, { decimals: entier ? 0 : 2 }).replace(/\u202f/g, '\u00a0')} DH`
   }
-  return String(valeur)
+  const texte = String(valeur)
+  return MOIS_ABREGE.test(texte) ? texte : texte.replace(/\.$/, '')
 }
 
 const coche = (

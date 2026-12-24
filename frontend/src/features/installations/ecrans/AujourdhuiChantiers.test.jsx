@@ -5,10 +5,11 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import config from '../module.config.jsx'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import installationsApi from '../../../api/installationsApi'
+import savApi from '../../../api/savApi'
 import { toast } from '../../../ui'
 import AujourdhuiChantiers, { VueAujourdhui } from './AujourdhuiChantiers'
 
@@ -16,17 +17,23 @@ import AujourdhuiChantiers, { VueAujourdhui } from './AujourdhuiChantiers'
    chantiers_aujourdhui tel quel : « À encaisser » absent quand non servi (jamais
    « 0 DH »), un seul bouton or, chaque bouton vers un écran routé existant. */
 
-vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersAujourdhui: vi.fn(), getChantiersMateriel: vi.fn(), commanderBesoin: vi.fn(), getLienWhatsappChantier: vi.fn() } }))
+vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersAujourdhui: vi.fn(), getChantiersMateriel: vi.fn(), commanderBesoin: vi.fn(), getLienWhatsappChantier: vi.fn(), getInstallations: vi.fn() } }))
+vi.mock('../../../api/savApi', () => ({ default: { getEquipements: vi.fn() } }))
 
 const exemple = () => reponseContrat('installations', 'chantiers_aujourdhui').data
-const routesExistantes = new Set(config.routes.map((r) => r.path))
+// AUJ-3 — `/chantiers/reception` est déclarée dans le routeur, hors module.config.
+const ROUTEUR = readFileSync(`${globalThis.process.cwd()}/src/router/index.jsx`, 'utf8')
+const routesExistantes = new Set([...config.routes.map((r) => r.path), ...[...ROUTEUR.matchAll(/path: '(\/chantiers\/reception)'/g)].map((m) => m[1])])
 
-function rendre(donnees, { role = 'admin', permissions = [] } = {}) {
+function Ou() { const l = useLocation(); return <output data-testid="ou">{l.pathname}{l.search}</output> }
+
+function rendre(donnees, { role = 'admin', permissions = [], chargeA = null } = {}) {
   const store = configureStore({ reducer: { auth: (s = { role, permissions }) => s } })
   return render(
     <Provider store={store}>
       <MemoryRouter initialEntries={['/chantiers/aujourdhui']}>
-        <VueAujourdhui donnees={donnees} routes={config.routes} />
+        <VueAujourdhui donnees={donnees} routes={config.routes} chargeA={chargeA} />
+        <Ou />
       </MemoryRouter>
     </Provider>,
   )
@@ -193,20 +200,8 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
 
 // fin-ecrans (Main-N1) — bandeau de la maquette : recherche Ctrl K et « Tout est à jour » à l'heure réelle.
 describe('fin-ecrans — bandeau d\'Aujourd\'hui', () => {
-  it('la recherche ouvre la recherche transverse (Ctrl K) ; « Tout est à jour » porte l\'heure du chargement', async () => {
-    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s } })
-    render(
-      <Provider store={store}>
-        <MemoryRouter initialEntries={['/chantiers/aujourdhui']}>
-          <VueAujourdhui donnees={exemple()} routes={config.routes} chargeA={new Date(2026, 11, 19, 8, 41)} />
-        </MemoryRouter>
-      </Provider>,
-    )
-    const ecoute = vi.fn()
-    window.addEventListener('taqinor:command-palette', ecoute)
-    await userEvent.click(screen.getByRole('button', { name: /Rechercher un chantier.*Ctrl K/ }))
-    window.removeEventListener('taqinor:command-palette', ecoute)
-    expect(ecoute).toHaveBeenCalledTimes(1)
+  it('« Tout est à jour » porte l\'heure du chargement ; aucun « Nouveau chantier »', () => {
+    rendre(exemple(), { chargeA: new Date(2026, 11, 19, 8, 41) })
     expect(screen.getByText('Tout est à jour · 08:41')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Nouveau chantier/ })).toBeNull()
   })
@@ -381,6 +376,162 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
       await donnerDesNouvelles()
       await waitFor(() => expect(dire).toHaveBeenCalledWith(motif))
       expect(screen.queryByRole('dialog')).toBeNull()
+    } finally { dire.mockRestore() }
+  })
+})
+
+/* ACHT1402 — verdict 1 du relecteur neuf (24/12/2026). */
+describe('ACHT1402 verdict 1 — forme', () => {
+  it('forme 1 — barres d\'étape, corail et ambre : les teintes exactes de la maquette ; « 0 en retard » reste neutre', () => {
+    const racine = regle('.chantiers-v2 .ch-auj')
+    const teintes = { signe: '122 134 192', planifie: '169 177 214', installe: '143 211 180', receptionne: '61 190 139', cloture: '74 86 148', retard: '242 107 91', ambre: '201 154 43' }
+    for (const [nom, rgb] of Object.entries(teintes)) expect(racine).toContain(`--auj-${nom}: rgb(${rgb})`)
+    for (const e of ['planifie', 'installe', 'receptionne', 'cloture']) expect(regle(`.chantiers-v2 .ch-auj__etape[data-etape='${e}'] .ch-auj__barre`)).toContain(`background: var(--auj-${e})`)
+    expect(regle('.chantiers-v2 .ch-auj__barre')).toContain('background: var(--auj-signe)')
+    expect(regle('.chantiers-v2 .ch-auj__point')).toContain('background: var(--auj-ambre)')
+    expect(regle('.chantiers-v2 .ch-auj__encours-total .ch-auj__retard')).toContain('color: var(--auj-retard)')
+    expect(rendre(exemple()).container.querySelector('.ch-auj__retard').textContent).toBe('1 en retard')
+    const d = exemple()
+    d.synthese.en_retard = 0
+    const { container } = rendre(d)
+    expect(container.querySelector('.ch-auj__encours').textContent).toContain('0 en retard')
+    expect(container.querySelector('.ch-auj__retard')).toBeNull()
+  })
+
+  it('forme 2 — interligne de la maquette (13 px → 17 px), pas celui hérité de l\'ERP', () => {
+    expect(regle('.chantiers-v2 .ch-auj')).toMatch(/line-height:\s*1\.3;/)
+  })
+
+  it('forme 3 — champ de 40 px, place de 168 px pour « Nouveau chantier », texte de la maquette', () => {
+    expect(regle('.ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__reserve')).toMatch(/min-width:\s*168px/)
+    expect(regle('.chantiers-v2 .ch-auj__cherche .ch-entete__champ')).toMatch(/height:\s*40px/)
+    rendre(exemple())
+    expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Client, ville, référence ou numéro de série')
+  })
+
+  it('forme 4 — un contenu plus long que la fenêtre agrandit la coque (fond et marge du bas) au lieu d\'en sortir', () => {
+    expect(regle(".chantiers-v2.ch-coque[data-cadre='plein']:has(.ch-auj)")).toMatch(/align-self:\s*flex-start/)
+  })
+})
+
+describe('ACHT1402 verdict 1 — AUJ-1, la recherche tient ce qu\'elle promet', () => {
+  const CLOTURE = { id: 90, reference: 'CHT-202610-0090', client_nom: 'Café Médina', site_ville: 'Salé', statut: 'cloture' }
+  beforeEach(() => {
+    installationsApi.getInstallations.mockReset().mockResolvedValue({ data: { count: 1, results: [CLOTURE] } })
+    savApi.getEquipements.mockReset().mockResolvedValue({ data: { count: 0, results: [] } })
+  })
+  const chercher = async (texte, options) => {
+    const utilisateur = userEvent.setup()
+    rendre(exemple(), options)
+    await utilisateur.type(screen.getByRole('searchbox'), texte)
+    const zone = await screen.findByRole('region', { name: 'Résultats de la recherche' })
+    await waitFor(() => expect(within(zone).queryByText(/Recherche en cours/)).toBeNull())
+    return { zone, utilisateur, liens: () => within(zone).queryAllByRole('link').map((a) => a.getAttribute('href')) }
+  }
+
+  it.each([
+    ['la référence, sans casse', 'cht-202612-0103', ['/chantiers?id=103']],
+    ['la ville sans accent', 'fes', ['/chantiers?id=103']],
+    ['le client sans accent ni casse', 'AIT LAHCEN', ['/chantiers?id=107']],
+    ['un chantier clôturé, absent de la journée', 'cafe sale', ['/chantiers?id=90']],
+    ['la ville d\'un chantier du jour', 'Mohammedia', ['/chantiers?id=105']],
+  ])('trouve par %s', async (_nom, texte, attendus) => {
+    const { liens } = await chercher(texte)
+    expect(liens()).toEqual(attendus)
+  })
+
+  it('une équipe rend ses chantiers ; une équipe sans chantier est dite, avec le planning', async () => {
+    const { liens } = await chercher('equipe hamza')
+    expect(liens().sort()).toEqual(['/chantiers?id=101', '/chantiers?id=103', '/chantiers?id=105'])
+  })
+
+  it('équipe sans aucun chantier prévu : elle est trouvée quand même', async () => {
+    const d = exemple()
+    d.jours = []
+    const utilisateur = userEvent.setup()
+    rendre(d)
+    await utilisateur.type(screen.getByRole('searchbox'), 'karim')
+    const lien = await screen.findByRole('link', { name: /Équipe Karim.*Aucun chantier/ })
+    expect(lien).toHaveAttribute('href', '/planification')
+  })
+
+  it('un numéro de série du parc mène à son chantier ; une ligne qui n\'a que le nom du produit est écartée', async () => {
+    savApi.getEquipements.mockResolvedValue({ data: { results: [
+      { id: 1, numero_serie: 'HW-7788A', installation: 90, installation_reference: 'CHT-202610-0090', client_nom: 'Café Médina' },
+      { id: 2, numero_serie: 'ZZ-1', installation: 103, installation_reference: 'CHT-202612-0103', client_nom: 'Riad Fassi' },
+    ] } })
+    const { zone, liens } = await chercher('hw-7788')
+    expect(liens()).toEqual(['/chantiers?id=90'])
+    expect(zone.textContent).toContain('n° de série HW-7788A')
+  })
+
+  it('sans le droit de lire le parc : le champ ne promet pas le numéro de série et rien n\'est demandé', async () => {
+    const { zone } = await chercher('hw-7788', { role: 'normal', permissions: ['installation_voir'] })
+    expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Client, ville, référence ou équipe')
+    expect(savApi.getEquipements).not.toHaveBeenCalled()
+    expect(zone.textContent).toContain('Rien ne correspond à « hw-7788 »')
+    expect(zone.textContent).not.toContain('numéro de série')
+  })
+
+  it('liste complète illisible : les chantiers servis répondent et la recherche se dit incomplète', async () => {
+    installationsApi.getInstallations.mockRejectedValue(new Error('réseau'))
+    const { zone, liens } = await chercher('riad')
+    expect(liens()).toEqual(['/chantiers?id=103'])
+    expect(zone.textContent).toContain('La recherche est incomplète')
+  })
+
+  it('Entrée ouvre le premier résultat ; Échap ferme ; la recherche de tout l\'ERP reste à un clic', async () => {
+    const { utilisateur, zone } = await chercher('riad')
+    const ecoute = vi.fn()
+    window.addEventListener('taqinor:command-palette', ecoute)
+    await utilisateur.click(within(zone).getByRole('button', { name: 'Chercher dans tout l\'ERP' }))
+    window.removeEventListener('taqinor:command-palette', ecoute)
+    expect(ecoute).toHaveBeenCalledTimes(1)
+    const champ = screen.getByRole('searchbox')
+    await utilisateur.type(champ, 'riad{Escape}')
+    expect(screen.queryByRole('region', { name: 'Résultats de la recherche' })).toBeNull()
+    await utilisateur.type(champ, 'riad{Enter}')
+    expect(screen.getByTestId('ou').textContent).toBe('/chantiers?id=103')
+  })
+})
+
+describe('ACHT1402 verdict 1 — gestes et rechargement', () => {
+  it('AUJ-3 — « Fixer la réception » ouvre directement l\'écran de réception du chantier', () => {
+    rendre(exemple())
+    expect(screen.getByRole('link', { name: 'Fixer la réception' })).toHaveAttribute('href', '/chantiers/reception?id=106')
+  })
+
+  it('AUJ-4 — un manque servi sans bouton mène à la liste des manques, sans promettre de commander', () => {
+    const d = exemple()
+    d.a_regler = [{ ...d.a_regler.find((l) => l.genre === 'manque'), bouton: null, geste: null }]
+    rendre(d, { role: 'responsable', permissions: ['installation_voir', 'installation_gerer'] })
+    const regler = screen.getByRole('region', { name: 'À régler maintenant' })
+    expect(within(regler).getByRole('link', { name: 'Voir les manques' })).toHaveAttribute('href', '/chantiers/materiel')
+    expect(within(regler).queryByText('Commander les manques')).toBeNull()
+  })
+
+  it('une actualisation en cours ou ratée garde la journée affichée ; l\'échec est dit', async () => {
+    const dire = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    try {
+      let refuser
+      installationsApi.getChantiersAujourdhui.mockReset()
+        .mockResolvedValueOnce(reponseContrat('installations', 'chantiers_aujourdhui'))
+        .mockImplementationOnce(() => new Promise((_, non) => { refuser = non }))
+      installationsApi.getChantiersMateriel.mockResolvedValue(reponseContrat('installations', 'chantiers_materiel'))
+      installationsApi.commanderBesoin.mockReset().mockResolvedValue({ data: {} })
+      const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s } })
+      render(<Provider store={store}><MemoryRouter initialEntries={['/chantiers/aujourdhui']}><AujourdhuiChantiers config={config} /></MemoryRouter></Provider>)
+      const utilisateur = userEvent.setup()
+      await utilisateur.click(await screen.findByRole('button', { name: 'Commander les manques' }))
+      const dialogue = await screen.findByRole('dialog')
+      await utilisateur.click(within(dialogue).getByRole('button', { name: /^(Créer|Commander|Préparer)/ }))
+      await waitFor(() => expect(installationsApi.getChantiersAujourdhui).toHaveBeenCalledTimes(2))
+      expect(screen.queryByText('Chargement de la journée…')).toBeNull()
+      expect(screen.getByText('À régler maintenant')).toBeInTheDocument()
+      refuser(new Error('réseau'))
+      await waitFor(() => expect(dire).toHaveBeenCalledWith(expect.stringContaining('n’a pas pu être actualisée')))
+      expect(screen.getByText('À régler maintenant')).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).toBeNull()
     } finally { dire.mockRestore() }
   })
 })

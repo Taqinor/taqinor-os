@@ -43,10 +43,20 @@ Règle serveur lue sur `lane/l5ch3-srv-terrain` (db47de9993, `droits_interventio
 - `InterventionsPage.jsx` : « Validée » n'est proposée (carte et fiche) que si `peut_valider` est vrai. Déposer une carte sur cette colonne sans le droit : « Seul le bureau valide une intervention. », aucune requête. Une intervention déjà validée se lit, sans sélecteur ni glisser. Le technicien garde ses statuts jusqu'à « Terminée ».
 - Refus du serveur affiché tel quel, une seule fois : statut (fiche et carte) et réaffectation du technicien (qui affichait une phrase vague).
 - Cet écran n'a ni « Annuler l'intervention », ni changement de date, ni « Émettre » : `peut_annuler` et `peut_redater` n'y ont rien à fermer.
-- Contrôles : `npx vitest run src/pages/interventions src/features/installations src/pages/installations` : 1011 verts ; nouveau fichier `InterventionsPage.acht1529.test.jsx` : 10 tests (Technicien, bureau, clé absente), 5 rouges sans le changement ; eslint 0 ; tests node 26 verts. Deux tests existants adaptés : `cht8` (l'exemple porte `peut_valider`), `VX43` (lit la liste filtrée).
+- Contrôles : `npx vitest run src/pages/interventions src/features/installations src/pages/installations` : 1011 verts ; 10 tests dans `InterventionsPage.cht8.test.jsx` (module existant, règle de placement) (Technicien, bureau, clé absente), 5 rouges sans le changement ; eslint 0 ; tests node 26 verts. Deux tests existants adaptés : `cht8` (l'exemple porte `peut_valider`), `VX43` (lit la liste filtrée).
 
 **Reste, pour le lot `fiche`** (`InstallationDetail.jsx`, interdit ici), onglet Interventions de la fiche chantier :
 - « Annuler l'intervention » et « Éditer » (dates, technicien, compte rendu) ne dépendent que du droit `intervention_gerer`, que le Technicien porte. À conditionner à `peut_annuler` et `peut_redater` de chaque intervention. Il manque un morceau au serveur (`srv-terrain`) : les interventions imbriquées dans la fiche du chantier (`serializers.py`, `InterventionSerializer(many=True)`) ne portent pas ces clés, ajoutées seulement par `GET interventions/` et `interventions/<id>/`.
 - « Émettre » n'est pas une intervention : c'est le geste des actes (`peut_emettre`), que D-CHL5-22 laisse au Technicien.
 
 À trancher : la réaffectation du technicien reste offerte à tous sur Interventions alors que le serveur la refuse au Technicien ; aucune clé ne la porte. Planning : les cartes de la nouvelle vue lisent déjà `peut_modifier` ; l'ancien glisser qui change la date (vers la ligne 425) n'a pas été vérifié par profil.
+
+## CI rouge de l'intégration, 24/12 (d759962d4a)
+- `SeedDemoNomsDesComptesTest` : `@override_settings(DEBUG=True)` posé, comme les autres classes. Test non lancé ici (pas de base) : la CI tranche.
+- `check_test_placement` reste ROUGE, sur 3 fichiers. La garde ne lit pas la mention dans le fichier (`PhotosDuClient.test.jsx` la porte déjà) : elle la cherche sur une tâche COCHÉE d'un plan, que je ne peux pas cocher. Aucune modification de ces fichiers de test n'y change rien. À ajouter par l'orchestrateur en fin de ligne quand il coche, essayé sur une copie jetable (garde verte) :
+  - ACHT1903 : « Nouveau fichier car : composant neuf (`frontend/src/features/installations/fiche/PhotosDuClient.test.jsx`). »
+  - ACHT1407 : « Nouveau fichier car : règle partagée neuve, lue par deux écrans (`frontend/src/features/installations/terrain/etatJournee.test.js`). »
+  - ACHT1528 : « Nouveau fichier car : règle neuve (`backend/django_core/apps/installations/tests_reserve_retiree.py`). »
+- Mon fichier `InterventionsPage.acht1529.test.jsx` était refusé aussi (id de tâche dans le nom) : ses dix tests sont dans `InterventionsPage.cht8.test.jsx`, 108 tests verts sur le dossier.
+- `check_forme_code` est ROUGE aussi, deux constats. (a) `srv-terrain`, `views/intervention_liens.py`, `MESSAGE_INTERVENTION_AU_BUREAU = MESSAGE_RESERVE_AU_BUREAU` est une façade. Supprimer l'alias et employer `MESSAGE_RESERVE_AU_BUREAU` partout, tests compris.
+  (b) `backend/django_core/apps/installations/selectors.py` (3 760 lignes) grossit de 3 lignes logiques, budget 0 : en extraire autant vers un module voisin.

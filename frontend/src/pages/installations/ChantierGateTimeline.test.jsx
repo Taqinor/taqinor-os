@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 
 // CH6 — timeline de cycle de vie du chantier (remplace le simple statut) :
 // (1) rend chaque étape avec son état de gate + raisons de blocage en
@@ -150,7 +151,7 @@ describe('ChantierGateTimeline — AGR604 hors réseau (contrat parcours_etapes_
       .find((el) => el.dataset.cle === 'inspection_raccordement')
     expect(pto.dataset.sansObjet).toBe('true')
     expect(pto).toHaveTextContent('Sans objet (hors réseau)')
-    expect(pto).not.toHaveTextContent('Gate bloquant')
+    expect(pto).not.toHaveTextContent('Étape bloquante')
   })
 
   it('étape ordinaire : aucune mention sans objet', async () => {
@@ -179,5 +180,16 @@ describe('rejeu C1 — jalon Pose prévue', () => {
     const jalons = await screen.findByTestId('ch6-jalons')
     expect(jalons).toHaveTextContent('19/12/2026')
     expect(jalons).not.toHaveTextContent('26/12/2026')
+  })
+})
+
+describe('ChantierGateTimeline — mots de l’écran', () => {
+  it('parle d’étapes, jamais de « gate »', async () => {
+    render(<MemoryRouter><ChantierGateTimeline installationId={1} /></MemoryRouter>)
+    expect(await screen.findByText('Étapes à valider')).toBeInTheDocument()
+    expect(screen.getAllByText('Étape bloquante')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Aide — étapes à valider' }))
+    expect((await screen.findAllByText('étape indicative')).length).toBeGreaterThan(0)
+    expect(document.body.textContent).not.toMatch(/\bgates?\b/i)
   })
 })
