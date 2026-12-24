@@ -209,3 +209,42 @@ class CritiqueTour3Tests(TestCase):
             f'{BASE}/chantiers/{self.inst.id}/commander-besoin/', {},
             format='json'))
         self.assertTrue(Installation.objects.filter(pk=self.inst.pk).exists())
+
+    # ── Contre-vérification à l'écran (verdicts-4) ──────────────────────────
+
+    def test_cv_recurrence_ni_modifiee_ni_supprimee_par_cette_route(self):
+        """La route n'a ni PATCH ni PUT ni DELETE, pour personne (405)."""
+        rec = RecurrenceIntervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention='controle', regle='mensuelle', intervalle=1,
+            prochaine_echeance=self.LIBRE)
+        url = f'{BASE}/recurrences-intervention/{rec.id}/'
+        for client in (_api(self.tech), _api(self.resp)):
+            for methode in ('patch', 'put', 'delete'):
+                with self.subTest(methode=methode):
+                    r = getattr(client, methode)(url, {'intervalle': 2},
+                                                 format='json')
+                    self.assertEqual(r.status_code, 405, r.data)
+        self._refus_de_role(_api(self.tech).post(url + 'desactiver/'))
+        rec.refresh_from_db()
+        self.assertEqual((rec.intervalle, rec.actif), (1, True))
+
+    def test_cv_le_technicien_commence_et_termine_son_intervention(self):
+        """C4-3 — le serveur ne sert AUCUNE liste de transitions (l'écran la
+        construit seul) et accepte du Technicien, sur son intervention, chaque
+        statut du terrain ; seule « Validée » lui est refusée."""
+        iv = Intervention.objects.create(
+            company=self.company, installation=self.inst, technicien=self.tech,
+            type_intervention='controle', created_by=self.resp,
+            date_prevue=datetime.date.today())
+        api, url = _api(self.tech), f'{BASE}/interventions/{iv.id}/'
+        self.assertNotIn('transitions', api.get(url).data)
+        for statut in ('prete', 'en_route', 'sur_site', 'terminee'):
+            with self.subTest(statut=statut):
+                r = api.patch(url, {'statut': statut}, format='json')
+                # Jamais un refus de rôle ; une condition de travail (409) peut
+                # encore arrêter « Terminée ».
+                self.assertNotEqual(r.status_code, 403, r.data)
+        r = api.patch(url, {'statut': 'sur_site'}, format='json')
+        self.assertIn(r.status_code, (200, 409), r.data)
+        self._refus_de_role(api.patch(url, {'statut': 'validee'}, format='json'))
