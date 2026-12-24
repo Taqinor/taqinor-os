@@ -509,4 +509,29 @@ describe('ACHT1402 verdict 1 — gestes et rechargement', () => {
     expect(within(regler).getByRole('link', { name: 'Voir les manques' })).toHaveAttribute('href', '/chantiers/materiel')
     expect(within(regler).queryByText('Commander les manques')).toBeNull()
   })
+
+  it('une actualisation en cours ou ratée garde la journée affichée ; l\'échec est dit', async () => {
+    const dire = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    try {
+      let refuser
+      installationsApi.getChantiersAujourdhui.mockReset()
+        .mockResolvedValueOnce(reponseContrat('installations', 'chantiers_aujourdhui'))
+        .mockImplementationOnce(() => new Promise((_, non) => { refuser = non }))
+      installationsApi.getChantiersMateriel.mockResolvedValue(reponseContrat('installations', 'chantiers_materiel'))
+      installationsApi.commanderBesoin.mockReset().mockResolvedValue({ data: {} })
+      const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s } })
+      render(<Provider store={store}><MemoryRouter initialEntries={['/chantiers/aujourdhui']}><AujourdhuiChantiers config={config} /></MemoryRouter></Provider>)
+      const utilisateur = userEvent.setup()
+      await utilisateur.click(await screen.findByRole('button', { name: 'Commander les manques' }))
+      const dialogue = await screen.findByRole('dialog')
+      await utilisateur.click(within(dialogue).getByRole('button', { name: /^(Créer|Commander|Préparer)/ }))
+      await waitFor(() => expect(installationsApi.getChantiersAujourdhui).toHaveBeenCalledTimes(2))
+      expect(screen.queryByText('Chargement de la journée…')).toBeNull()
+      expect(screen.getByText('À régler maintenant')).toBeInTheDocument()
+      refuser(new Error('réseau'))
+      await waitFor(() => expect(dire).toHaveBeenCalledWith(expect.stringContaining('n’a pas pu être actualisée')))
+      expect(screen.getByText('À régler maintenant')).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).toBeNull()
+    } finally { dire.mockRestore() }
+  })
 })

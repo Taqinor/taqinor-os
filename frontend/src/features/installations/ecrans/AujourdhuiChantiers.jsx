@@ -516,10 +516,15 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
 export default function AujourdhuiChantiers({ config = null }) {
   useDocumentTitle('Chantiers — Aujourd\'hui') // ACHT1402 (T1-8) — titre d'onglet de la maquette
   const [etat, setEtat] = useState({ etape: 'chargement', donnees: null, a: null })
+  const affiche = useRef(false)
   const charger = useCallback(() => Promise.resolve()
     .then(() => installationsApi.getChantiersAujourdhui())
-    .then((r) => setEtat({ etape: 'pret', donnees: r?.data ?? null, a: new Date() }))
-    .catch(() => setEtat({ etape: 'erreur', donnees: null })), [])
+    .then((r) => { affiche.current = Boolean(r?.data); setEtat({ etape: 'pret', donnees: r?.data ?? null, a: new Date() }) })
+    .catch(() => {
+      // Une actualisation ratée ne vide jamais l'écran : la journée affichée et son heure restent.
+      if (affiche.current) toast.error('La journée n’a pas pu être actualisée : ce qui est affiché date du dernier chargement.')
+      else setEtat({ etape: 'erreur', donnees: null })
+    }), [])
   useEffect(() => { charger() }, [charger])
   const badge = etat.donnees?.synthese?.badge_materiel
 
