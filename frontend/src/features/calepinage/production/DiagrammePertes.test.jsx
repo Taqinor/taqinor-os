@@ -1215,3 +1215,29 @@ describe('Ce qui manque — une longueur saisie, pas encore comptée', () => {
     expect(manqueClair({ code: 'chutes_tension', message: "aucun cheminement n'est tracé sur ce plan" }).titre).toBe('À compléter : le tracé des câbles')
   })
 })
+
+// ACAL700 — sans simulation, l'avertissement du calcul et le contrôle électrique disent chacun « aucune norme » avec sa
+// phrase : le serveur en sert DEUX lignes `norme_absente` (il ne fond que les phrases identiques). Un geste : une ligne.
+describe('ResultatAvantSimulation — un même geste ne se liste qu’une fois (ACAL700)', () => {
+  const calcul = 'aucune norme électrique sélectionnée : les calculs qui en dépendent sont OMIS'
+  const controle = 'Aucune norme électrique n’est choisie : les câbles et les protections ne sont pas calculés.'
+
+  it('deux « norme_absente » vers le même champ : UNE ligne, les deux phrases servies restent lisibles', () => {
+    rendreAvant41([
+      ligne41('norme_absente', 'a_regler', calcul, 'reglages', 'norme'),
+      ligne41('norme_absente', 'a_regler', controle, 'reglages', 'norme'),
+    ])
+    const bloc = screen.getByTestId('cal-avant-liste')
+    expect(within(bloc).getAllByTestId('cal-avant-ligne')).toHaveLength(1)
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Voir les valeurs' }))
+    expect(within(bloc).getAllByTestId('cal-avant-servi').map((n) => n.textContent)).toEqual([calcul, controle])
+  })
+
+  it('même titre, destinations différentes : les deux gestes restent', () => {
+    rendreAvant41([
+      ligne41('norme_absente', 'a_regler', calcul, 'reglages', 'norme'),
+      ligne41('terre_protections', 'a_regler', 'aucune norme pour la terre', 'decisions-electriques'),
+    ])
+    expect(within(screen.getByTestId('cal-avant-liste')).getAllByTestId('cal-avant-ligne')).toHaveLength(2)
+  })
+})

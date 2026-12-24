@@ -53,6 +53,25 @@ function regrouper(manque, code, minimum = 2) {
   })
 }
 
+/* ACAL700 — deux lignes au même titre, à la même phrase claire et à la même destination disent UN geste (le serveur ne fond
+   que les phrases servies identiques : « aucune norme » a la sienne par source) : UNE ligne, qui garde chaque phrase. */
+function sansDoublon(manque, calepinageId) {
+  const vues = new Map()
+  return manque.flatMap((e) => {
+    if (e.membres) return [e]
+    const { titre, ligne } = manqueClair(e.m)
+    const cle = JSON.stringify([titre, ligne, destination(calepinageId, e.m).to])
+    const deja = vues.get(cle)
+    if (deja) {
+      deja.doublons.push(e.m)
+      return []
+    }
+    const gardee = { ...e, doublons: [] }
+    vues.set(cle, gardee)
+    return [gardee]
+  })
+}
+
 /* R41-24 (rejeu 4) — les valeurs absentes d'une fiche se corrigent sur la fiche du produit, au catalogue : `/stock`
    (stock/module.config.jsx, seule route du catalogue — aucune `/stock/produits/:id`, cf. FichesIncompletes.jsx), où
    ProduitForm porte chaque valeur. UN lien par fiche, qui dit où il mène ; jamais « Paramètres > Données ».
@@ -161,10 +180,11 @@ function LigneFiche({ rang, m, membres, deplie }) {
   )
 }
 
-function Ligne({ rang, m, membres = null, calepinageId, deplie }) {
+function Ligne({ rang, m, membres = null, doublons = [], calepinageId, deplie }) {
   if (membres && FICHES[m.code]) return <LigneFiche rang={rang} m={m} membres={membres} deplie={deplie} />
   const { titre, ligne, technique } = manqueClair(membres
     ? { code: m.code, nombre: membres.reduce((s, x) => s + nombreDe(x), 0) } : m)
+  const dites = [...new Set([technique, ...doublons.map((x) => manqueClair(x).technique)].filter(Boolean))]
   const vers = destination(calepinageId, m)
   const nom = nommer(vers, m, titre, deplie)
   const ecrans = membres ? rangerParEcran(calepinageId, membres) : []
@@ -172,9 +192,9 @@ function Ligne({ rang, m, membres = null, calepinageId, deplie }) {
     <li className="cal-resinc-ligne" data-testid="cal-avant-ligne" data-code={m.code}>
       <span className="cal-resinc-rang" aria-hidden="true">{rang}</span>
       <span className="cal-resinc-texte">
-        <span className="cal-resinc-nom" title={technique || undefined}>{titre}</span>
+        <span className="cal-resinc-nom" title={dites.join(' ; ') || undefined}>{titre}</span>
         {ligne && <span className="cal-resinc-raison">{ligne}</span>}
-        {technique && deplie && <span className="cal-resinc-raison" data-testid="cal-avant-servi">{technique}</span>}
+        {deplie && dites.map((t) => <span key={t} className="cal-resinc-raison" data-testid="cal-avant-servi">{t}</span>)}
         {membres && deplie && ecrans.map((e) => (
           // Les phrases d'un même écran (« × n » quand le serveur en envoie plusieurs identiques), puis SON lien.
           <span key={e.to ?? 'sans-ecran'} className="flex items-center gap-3">
@@ -210,7 +230,7 @@ export default function ResultatAvantSimulation({
     .filter((m) => !DOUBLON_DU_BOUTON.includes(m?.code))
     .map((m, i) => ({ m, i }))
     .sort((a, b) => (RANG[a.m.gravite] ?? 2) - (RANG[b.m.gravite] ?? 2) || a.i - b.i)
-  const manque = Object.keys(FICHES).reduce((liste, code) => regrouper(liste, code, 1), regrouper(trie, 'divers'))
+  const manque = sansDoublon(Object.keys(FICHES).reduce((liste, code) => regrouper(liste, code, 1), regrouper(trie, 'divers')), calepinageId)
   const vues = deplie ? manque : manque.slice(0, VISIBLES)
   const autres = manque.length - VISIBLES
   // « Voir les valeurs » n'existe que s'il cache quelque chose : des lignes, un groupe, ou la phrase servie d'une ligne.
@@ -242,8 +262,9 @@ export default function ResultatAvantSimulation({
             ? <p className="cal-res-sourdine m-0">Rien d’autre à renseigner : vous pouvez lancer la simulation.</p>
             : (
               <ol className="cal-resinc-liste">
-                {vues.map(({ m, i, membres }, k) => (
+                {vues.map(({ m, i, membres, doublons }, k) => (
                   <Ligne key={`${m.code}-${m.cible?.onglet}-${m.cible?.champ}-${i}`} rang={k + 1} m={m} membres={membres}
+                    doublons={doublons}
                     calepinageId={calepinageId} deplie={deplie} />
                 ))}
                 {aDeplier && (
