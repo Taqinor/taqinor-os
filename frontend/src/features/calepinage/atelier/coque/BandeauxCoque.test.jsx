@@ -1185,6 +1185,15 @@ describe('BandeauAlertes — « En savoir plus » quand la phrase est coupée en
     await act(async () => {})
     expect(screen.queryByRole('button', { name: 'En savoir plus' })).toBeNull()
   })
+
+  it('N4 — le statut lu aux seuls lecteurs d’écran (1 px de large, toujours « coupé ») ne propose rien à déplier', async () => {
+    const lu = function () { return this.classList.contains('sr-only') }
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function () { return lu.call(this) ? 300 : 0 })
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function () { return lu.call(this) ? 1 : 0 })
+    render(<BandeauAlertes><p className="sr-only" aria-live="polite">Statut long</p><p>Phrase courte.</p></BandeauAlertes>)
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: 'En savoir plus' })).toBeNull()
+  })
 })
 
 /* Lot 69 (toit-vide) — un calepinage RÉELLEMENT neuf (rien à poser ni dans le document servi, ni dans l'outil) n'ouvre pas les

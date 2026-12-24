@@ -264,7 +264,9 @@ function useADeplier(ref) {
     if (!contenu) return undefined
     const mesurer = () => setADeplier(
       [...contenu.children].filter((e) => !e.classList.contains('sr-only')).length > 1
-      || [...contenu.querySelectorAll('p')].some((p) => p.scrollWidth > p.clientWidth + 1 || p.scrollHeight > p.clientHeight + 1))
+      // N4 — un paragraphe `sr-only` mesure 1 px : toujours « coupé », il ne cache pourtant rien à l'écran.
+      || [...contenu.querySelectorAll('p')].some((p) => !p.closest('.sr-only')
+        && (p.scrollWidth > p.clientWidth + 1 || p.scrollHeight > p.clientHeight + 1)))
     mesure.current = mesurer
     // UN seul observateur par montage (jamais un nouveau à chaque rendu) ; la mutation voit une alerte ajoutée ou retirée.
     const obs = typeof ResizeObserver === 'function' ? new ResizeObserver(mesurer) : null
