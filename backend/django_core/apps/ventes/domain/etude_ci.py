@@ -801,9 +801,8 @@ def lire_catalogue_ci(company, panneau_defaut=None, alertes=None):
         if produit is not None:
             try:
                 specs = specs_for_produit(produit) or {}
-            except Exception:  # fiche illisible : candidat sans spécifs
+            except Exception:  # fiche illisible : candidat sans spécifs (``specs`` reste vide)
                 logger.warning("etude_ci.lire_catalogue_ci : erreur ignorée (mode dégradé)", exc_info=True)
-                specs = {}
         onduleurs.append({
             'produit': element['id'], 'nom': element.get('nom'),
             'kw_ac': (element.get('fiche') or {}).get('ond_ac_kw') or specs.get('ac_kw'),
