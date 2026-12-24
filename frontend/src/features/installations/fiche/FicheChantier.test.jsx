@@ -47,8 +47,8 @@ const LIGNE = { id: 101, reference: 'CHT-202612-0101', statut: 'planifie', annul
 
 const Ou = () => { const l = useLocation(); return <output data-testid="ou">{l.pathname}{l.search}</output> }
 
-function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chantier_argent')), servi = detail, auth = { role: 'admin', permissions: ['installation_gerer'] }, entree = '/' } = {}) {
-  api.getInstallation = vi.fn(() => Promise.resolve({ data: { ...LIGNE, ...servi } }))
+function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chantier_argent')), ligne = LIGNE, servi = detail, auth = { role: 'admin', permissions: ['installation_gerer'] }, entree = '/', lireDetail } = {}) {
+  api.getInstallation = vi.fn(lireDetail ?? (() => Promise.resolve({ data: { ...LIGNE, ...servi } })))
   api.getChantierArgent = vi.fn(() => argent)
   api.getChantierFil = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_fil')))
   const onClose = vi.fn()
@@ -58,7 +58,7 @@ function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chan
   } })
   render(
     <Provider store={store}><MemoryRouter initialEntries={[entree]}><ConfirmProvider><Ou />
-      <InstallationDetail installation={LIGNE} onClose={onClose} onSaved={() => {}}
+      <InstallationDetail installation={ligne} onClose={onClose} onSaved={() => {}}
         fiche={(contexte) => <FicheChantier {...contexte} />} />
     </ConfirmProvider></MemoryRouter></Provider>,
   )
@@ -573,6 +573,82 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       expect(lu.className).toBe(classe)
       expect(screen.queryByText("À l'heure")).toBeNull()
     })
+
+  it('pendant le chargement : « Chargement… », aucun verdict ; détail illisible : l’état de la ligne de liste', async () => {
+    let refuser
+    ouvrir({ lireDetail: () => new Promise((_ok, ko) => { refuser = ko }), ligne: { ...LIGNE, retard: { en_retard: false, jours: null }, etat_carte: { niveau: 'a_regler', libelle: 'Acompte attendu' } } })
+    const entete = await vi.waitFor(() => { const e = document.querySelector('.ch-bandeau'); expect(e).not.toBeNull(); return e })
+    expect(within(entete).getByText('Chargement…')).toHaveAttribute('data-ton', 'neutre')
+    expect(within(entete).queryByText("À l'heure")).toBeNull()
+    await act(async () => { refuser(new Error('panne')) })
+    expect(await within(entete).findByText('Acompte attendu')).toBeInTheDocument()
+    expect(within(entete).queryByText("À l'heure")).toBeNull()
+  })
+
+  it('F-6 — les réserves ouvertes sont nommées dans Jalons', async () => {
+    api.getReservesChantier = vi.fn(() => Promise.resolve({ data: [
+      { id: 1, description: 'Goulotte à refixer', statut: 'ouverte', retrait: null, bloquante: true, date_echeance: '2026-12-28' },
+      { id: 2, description: 'Doublon', statut: 'ouverte', retrait: { motif: 'x' } }] }))
+    for (const lecture of ['getEtapesChantier', 'getRecette', 'getPackRemise']) api[lecture] = vi.fn(() => Promise.resolve({ data: null }))
+    ouvrir()
+    await screen.findByTestId('bloc-fil')
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+    await userEvent.click(await screen.findByRole('tab', { name: 'Jalons 1 réserve ouverte' }))
+    const liste = screen.getByRole('region', { name: 'Réserves ouvertes' })
+    expect(liste).toHaveTextContent('Goulotte à refixer')
+    expect(liste).toHaveTextContent('bloquante · à lever pour le 28 déc.')
+    expect(liste).not.toHaveTextContent('Doublon')
+  })
+
+  describe('au téléphone', () => {
+    const mm = window.matchMedia
+    beforeEach(() => { window.matchMedia = (q) => ({ matches: /max-width/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }) })
+    afterEach(() => { window.matchMedia = mm })
+    const EN_POSE = { ...detail, statut: 'en_cours', equipe_pose: { ...detail.equipe_pose, commencee: true, jour: null },
+      interventions: [{ ...POSE, id: 7, date_prevue: '2099-01-05', statut: 'a_preparer' }, { ...POSE, id: 6, statut: 'terminee' }] }
+
+    it('F-3 — « … » garde « Replanifier la pose » : la journée à faire, même route que le bureau, refus dit', async () => {
+      api.planifierPose = vi.fn().mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Équipe Hamza est prise ce jour-là.' } } }).mockResolvedValueOnce({ data: {} })
+      ouvrir({ servi: EN_POSE, auth: { role: 'responsable', permissions: ['installation_gerer', 'intervention_gerer'] } })
+      await screen.findByTestId('bloc-fil')
+      await userEvent.click(screen.getByRole('button', { name: /^Autres actions/ }))
+      await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+      const champ = await screen.findByLabelText('Nouvelle date')
+      expect(champ).toHaveValue('2099-01-05')
+      await userEvent.clear(champ)
+      await userEvent.type(champ, '2099-01-08')
+      const lectures = api.getInstallation.mock.calls.length
+      await userEvent.click(screen.getByRole('button', { name: 'Enregistrer la date' }))
+      expect(await screen.findByText('Équipe Hamza est prise ce jour-là.')).toBeInTheDocument()
+      expect(api.planifierPose).toHaveBeenCalledWith(101, { date_pose_prevue: '2099-01-08' })
+      await userEvent.click(screen.getByRole('button', { name: 'Enregistrer la date' }))
+      await vi.waitFor(() => expect(screen.queryByLabelText('Nouvelle date')).toBeNull())
+      expect(api.getInstallation.mock.calls.length).toBeGreaterThan(lectures)
+    })
+
+    it('F-3 — chantier que la fiche ne laisse pas modifier : pas de « Replanifier »', async () => {
+      ouvrir({ servi: { ...EN_POSE, peut_modifier: false }, auth: { role: 'responsable', permissions: ['installation_gerer', 'intervention_gerer'] } })
+      await screen.findByTestId('bloc-fil')
+      await userEvent.click(screen.getByRole('button', { name: /^Autres actions/ }))
+      expect(screen.queryByRole('button', { name: 'Replanifier la pose' })).toBeNull()
+    })
+
+    it('F-7 — le pied collé ne porte que « Fermer » et « Mettre à jour » ; les autres gestes restent au-dessus', async () => {
+      ouvrir()
+      await screen.findByTestId('bloc-fil')
+      await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+      const pied = document.querySelector('.ch-fiche__actions')
+      expect([...pied.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Fermer', 'Mettre à jour'])
+      expect(within(document.querySelector('.ch-fiche__gestes')).getByRole('button', { name: 'Annuler le chantier' })).toBeInTheDocument()
+    })
+  })
+
+  it('F-10 — Replanifier une pose commencée part de la journée encore à faire', async () => {
+    ouvrir({ servi: { ...detail, statut: 'en_cours', equipe_pose: { ...detail.equipe_pose, commencee: true, jour: null },
+      interventions: [{ ...POSE, id: 7, date_prevue: '2099-01-05', statut: 'a_preparer' }] }, auth: { role: 'responsable', permissions: [] } })
+    await userEvent.click(await screen.findByRole('button', { name: 'Replanifier la pose' }))
+    expect(await screen.findByLabelText('Date de pose')).toHaveValue('2099-01-05')
+  })
 
   // La vraie feuille est posée dans la page : on lit le style CALCULÉ des éléments rendus.
   // jsdom n'applique ni `@media` ni `::before` : ombres de la colonne et cible de 44 px se jugent à l'écran.
