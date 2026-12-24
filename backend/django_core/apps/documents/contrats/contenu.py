@@ -1414,17 +1414,21 @@ def _completer_cles_garanties(garanties):
 
 
 def _livraison_defaut(chantier, langue):
-    pose = chantier.date_pose_prevue
+    # La date de pose de la fiche et de la page du client (intervention de
+    # pose datée, date fixée par quelqu'un) : jamais l'estampille du clic
+    # « Planifié ». Sans pose fixée : « Date de pose à convenir ».
+    from apps.installations.selectors_recette import date_de_pose_pour_acte
+    pose = date_de_pose_pour_acte(chantier)
     jours = chantier.duree_pose_jours
     if langue == 'ar':
         suite = (f'التركيب يوم {C.date_longue(pose, langue="ar")}'
-                 if pose else 'التركيب')
+                 if pose else 'تاريخ التركيب يُحدَّد باتفاق لاحق')
         # Accord du nom compté (1, 2, 3 à 10, 11 et plus).
         detail = ('المدة المتوقعة: ' + C._compte_ar(
             int(jours), 'يوم عمل واحد', 'يوما عمل', 'أيام عمل', 'يوم عمل')
             + '.') if jours else ''
     else:
-        suite = f'Pose le {C.date_longue(pose)}' if pose else 'La pose'
+        suite = f'Pose le {C.date_longue(pose)}' if pose else 'Date de pose à convenir'
         detail = (f'Durée prévue : {jours} jour{"s" if jours > 1 else ""} '
                   f'ouvré{"s" if jours > 1 else ""}.' if jours else '')
     return {'date': None, 'suite': suite, 'suite_detail': detail,
@@ -1476,20 +1480,24 @@ def ecart_regle(prix, paye, avoirs, langue, reste=None):
 
 
 def _reserves_du_chantier(contenu, chantier):
-    """Procès-verbal de RÉCEPTION : les réserves OUVERTES du chantier y sont
-    TOUJOURS imprimées (lues à ``installations``), avant celles écrites à la
-    main sur l'acte ; ``reception.avec_reserves`` le dit au rendu (case
-    « avec réserves »). Sans réserve ouverte, rien ne change. Contenu VIVANT
-    seulement : un acte émis ou signé garde son contenu figé."""
+    """Procès-verbal de RÉCEPTION, contenu VIVANT (un acte émis ou signé
+    garde son contenu figé) : les réserves OUVERTES du chantier sont RELUES à
+    chaque construction (``reserves_chantier``, lecture seule pour l'éditeur)
+    et toujours imprimées ; le texte écrit à la main sur l'acte
+    (``reserves_ecrites``) s'y AJOUTE et ne les remplace jamais. Une ligne
+    recopiée d'une réserve du chantier (levée ou retirée depuis) n'est pas un
+    texte écrit : elle disparaît avec la réserve. ``reserves`` = ce qui
+    s'imprime ; ``reception.avec_reserves`` coche la case d'office."""
     if contenu.get('type') != T.RECEPTION:
         return
-    from apps.installations.selectors_recette import reserves_ouvertes_pour_acte
-    ouvertes = reserves_ouvertes_pour_acte(chantier)
-    if not ouvertes:
-        return
-    ecrites = [r for r in contenu.get('reserves') or [] if r not in ouvertes]
+    from apps.installations.selectors_recette import reserves_pour_acte
+    ouvertes, connues = reserves_pour_acte(chantier)
+    ecrites = [r for r in contenu.get('reserves') or [] if r not in connues]
+    contenu['reserves_chantier'] = ouvertes
+    contenu['reserves_ecrites'] = ecrites
     contenu['reserves'] = ouvertes + ecrites
-    contenu['reception']['avec_reserves'] = True
+    if ouvertes:
+        contenu['reception']['avec_reserves'] = True
 
 
 def _textes_par_defaut(contenu, textes, vente, langue):
@@ -1572,12 +1580,12 @@ def sans_montant(contenu):
         if article['paragraphes']:
             articles.append(article)
     sortie['articles'] = articles
-    if sortie.get('reserves'):
+    for cle in ('reserves', 'reserves_chantier', 'reserves_ecrites'):
         # Une réserve reste une réserve (la case « avec réserves » en
         # dépend) : seul le montant qu'elle citerait en est ôté.
-        sortie['reserves'] = [
-            _MONTANT_ECRIT.sub('', r) if isinstance(r, str) else r
-            for r in sortie['reserves']]
+        if sortie.get(cle):
+            sortie[cle] = [_MONTANT_ECRIT.sub('', r) if isinstance(r, str) else r
+                           for r in sortie[cle]]
     if _MONTANT_ECRIT.search(sortie.get('conditions_particulieres') or ''):
         sortie['conditions_particulieres'] = ''
     sortie['sans_montant'] = True
@@ -1821,7 +1829,8 @@ def _avertissements_arabe(acte, lecture):
         if s not in T.SECTIONS_TEXTE or s in ar:
             continue
         if s in _IMPRIMES_EN_FRANCAIS:
-            if _texte_libre_francais(acte, s, fr.get(s)):
+            if _texte_libre_francais(acte, s, fr.get(s)) or (
+                    s == 'reserves' and _reserves_du_chantier_a_imprimer(acte)):
                 en_francais.append(_IMPRIMES_EN_FRANCAIS[s])
         elif _texte_a_traduire(acte, s, lecture):
             par_defaut.append(T.LIBELLES_SECTIONS[s])
@@ -1834,6 +1843,15 @@ def _avertissements_arabe(acte, lecture):
         sortie.append('La traduction arabe ne reprend pas vos modifications '
                       'de : ' + ', '.join(par_defaut) + '.')
     return sortie
+
+
+def _reserves_du_chantier_a_imprimer(acte):
+    """Les réserves ouvertes du chantier s'impriment telles que saisies (en
+    français) dans le PV de réception arabe : l'avertissement le dit."""
+    if acte.type != T.RECEPTION:
+        return False
+    from apps.installations.selectors_recette import reserves_pour_acte
+    return bool(reserves_pour_acte(acte.chantier)[0])
 
 
 def _texte_libre_francais(acte, section, valeur):

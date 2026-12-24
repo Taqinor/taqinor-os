@@ -89,4 +89,10 @@ En-tête
   corps `{detail, field: 'motif_override_acompte', code: 'champ_refuse', error}` ; la clé n'est pas à la racine.
 - 19/12/2026 — écart connu, NON corrigé au lot 1 : « Matériel commandé sans bon de commande fournisseur envoyé ».
   `_avancer_materiel_commande` (imbriquée dans `views/installation.py`) appelle avec `exiger_couverture=False` et
-  avance dès que le bon est un brouillon. Mis en GATED : ACHT1908 / D-CHL5-17 (question ouverte au fondateur).
+  avance dès que le bon est un brouillon. Mis en GATED le 19/12 : ACHT1908 / D-CHL5-17 ; RÉPONDU par Reda le 24/12/2026 (ACHT1531, `lot3/DECISIONS-2312.md`) : le passage à « Matériel commandé » exige un bon ENVOYÉ, sauf pour le Directeur.
+- 24/12/2026 (lot 3) — quatre attentes du gel recalées par l'ORCHESTRATEUR seul, pour la décision ACHT1531 / D-CHL5-17 ci-dessus (commit c0b22e877c) :
+  `RefusHttpTests.test_un_pas_en_avant_puis_recul_permis`, et par `EffetsDesPasTests.setUp` :
+  `test_dates_estampillees_au_fil_des_pas`, `test_installe_rejoue_ne_ressort_rien`, `test_reservation_a_la_creation_sortie_a_installe`.
+  Le recalage pose seulement l'aide `_bon_envoye()` (le bon envoyé que la règle exige désormais) ; AUCUNE valeur attendue n'est changée
+  (`git diff origin/main --stat` : 14 insertions, 1 suppression ; vérifié par deux vérificateurs neufs, tours 2 et 3). `test_regime.py` : aucun changement.
+  Les 48 comportements gelés tiennent ; une session avait retiré l'estampille `date_pose_prevue` de « Planifié » (commit e53247c8b5) : remise à l'identique (d9a29567d8).
