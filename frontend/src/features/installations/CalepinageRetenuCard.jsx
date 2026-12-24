@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { Card, CardHeader, CardTitle, CardContent, Button } from '../../ui'
 import calepinageApi from '../../api/calepinageApi'
 import { downloadBlob, filenameFromResponse } from '../../utils/downloadBlob'
+import { formatNumber } from '../../lib/format'
 
 /* ============================================================================
    CAL213 — encart « Calepinage retenu » de la fiche chantier (lecture seule).
@@ -21,6 +22,9 @@ import { downloadBlob, filenameFromResponse } from '../../utils/downloadBlob'
    ce composant est purement un AFFICHAGE de la donnée servie ; il n'existe
    aucun état local, aucune écriture, aucune dépendance à `apps.calepinage`.
    ========================================================================== */
+// Le kWc s'écrit comme dans l'atelier du calepinage : deux décimales, virgule.
+const kwcDit = (v) => formatNumber(v, { decimals: 2 })
+
 export default function CalepinageRetenuCard({ calepinage }) {
   const navigate = useNavigate()
   // ACAL903 — état du téléchargement du PDF « Plan de pose » (blob par le client API).
@@ -64,7 +68,7 @@ export default function CalepinageRetenuCard({ calepinage }) {
       <CardContent className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-4 text-sm">
           <span>
-            <strong>{kwc != null ? `${kwc} kWc` : '—'}</strong>
+            <strong>{kwc != null ? `${kwcDit(kwc)} kWc` : '—'}</strong>
             {vendu && kwc != null ? ' vendus' : ''}
           </span>
           <span>
@@ -74,8 +78,8 @@ export default function CalepinageRetenuCard({ calepinage }) {
           </span>
           {vendu && dessinKwc != null && (
             <span className="text-muted-foreground">
-              {`dessin : ${dessinKwc} kWc`}
-              {ecartKwc ? ` (écart ${ecartKwc > 0 ? '+' : ''}${ecartKwc} kWc)` : ''}
+              {`dessin : ${kwcDit(dessinKwc)} kWc`}
+              {ecartKwc ? ` (écart ${ecartKwc > 0 ? '+' : ''}${kwcDit(ecartKwc)} kWc)` : ''}
             </span>
           )}
         </div>
