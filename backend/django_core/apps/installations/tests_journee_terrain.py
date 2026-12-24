@@ -249,6 +249,41 @@ class JourneeTerrainTests(TestCase):
         self.assertIsNone(stops[sans.pk]['series']['total'])
         self.assertIsNone(stops[sans.pk]['bilan_du_jour']['panneaux_poses'])
 
+    # ── ACHT1517 — bilan du soir : panneaux posés, chantier nettoyé ───────
+    def test_panneaux_poses_series_de_panneaux_de_cet_arret_seulement(self):
+        from apps.stock.models import Produit
+        iv = self._iv()
+        hier = self._iv(jour=localdate() - timedelta(days=1))
+        self._nomenclature(self.inst, [('Panneau 585', 'panneau', 4),
+                                       ('Onduleur 5k', 'onduleur', 1)])
+        panneau = Produit.objects.get(company=self.company, nom='Panneau 585')
+        onduleur = Produit.objects.get(company=self.company, nom='Onduleur 5k')
+        for n in ('P1', 'p1', 'P2'):  # 'p1' = doublon de 'P1'
+            ComponentSerial.objects.create(
+                company=self.company, intervention=iv, produit=panneau,
+                numero_serie=n)
+        ComponentSerial.objects.create(  # un onduleur n'est pas un panneau
+            company=self.company, intervention=iv, produit=onduleur,
+            numero_serie='OND1')
+        ComponentSerial.objects.create(  # série sans produit : type inconnu
+            company=self.company, intervention=iv, numero_serie='X1')
+        ComponentSerial.objects.create(  # posé la veille : pas ce soir
+            company=self.company, intervention=hier, produit=panneau,
+            numero_serie='P9')
+        stop = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
+        self.assertEqual(stop['bilan_du_jour']['panneaux_poses'], 2)
+
+    def test_chantier_nettoye_seulement_par_la_photo_de_ce_creneau(self):
+        iv = self._iv()
+        autre = self._iv(inst=self._chantier('JT-N'))
+        self._photo(iv, 'slot:toiture_apres|a.jpg')
+        self._photo(autre, 'slot:chantier_nettoye|ailleurs.jpg')
+        stop = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
+        self.assertIs(stop['bilan_du_jour']['chantier_nettoye'], False)
+        self._photo(iv, 'slot:chantier_nettoye|propre.jpg')
+        stop = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
+        self.assertIs(stop['bilan_du_jour']['chantier_nettoye'], True)
+
     def test_cable_archive_hors_parc_jamais_compte(self):
         """Critique C3 — un câble ARCHIVÉ (type hors parc) ne porte pas de
         série : 12 panneaux seulement, le chiffre de ``serials-attendus``."""

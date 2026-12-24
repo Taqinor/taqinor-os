@@ -16,7 +16,12 @@ from datetime import date, timedelta
 from django.db.models import Count, Q
 
 from .nom_client import nom_affiche_client
+from .field_services import CRENEAU_CHANTIER_NETTOYE
 from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier
+
+# Type d'équipement « panneau » d'une catégorie du catalogue (valeur stockée ;
+# lue par jointure, sans importer le modèle du stock).
+TYPE_PANNEAU = 'panneau'
 
 
 def _paire(faits, total):
@@ -63,25 +68,29 @@ def _photos(company, interventions):
 
 
 def _series(company, interventions):
-    """``({iv: séries du jour}, {installation: séries distinctes})`` — une
-    requête. Numéros vides ignorés ; doublons (casse ignorée) comptés une fois."""
+    """``({iv: séries du jour}, {installation: séries distinctes},
+    {iv: panneaux distincts})`` — une requête. Numéros vides ignorés ;
+    doublons (casse ignorée) comptés une fois. Un panneau = une série dont le
+    produit est rangé dans une catégorie de type « panneau » (ACHT1517)."""
     from .models import ComponentSerial
-    jour, distincts = defaultdict(int), defaultdict(set)
+    jour, distincts, panneaux = defaultdict(int), defaultdict(set), defaultdict(set)
     ids = {i.pk for i in interventions}
     chantiers = {i.installation_id for i in interventions}
-    for iv_id, inst_id, numero in (
+    for iv_id, inst_id, numero, type_equipement in (
             ComponentSerial.objects
             .filter(company=company, intervention__installation_id__in=chantiers)
             .exclude(numero_serie='')
             .values_list('intervention_id', 'intervention__installation_id',
-                         'numero_serie')):
+                         'numero_serie', 'produit__categorie__type_equipement')):
         numero = (numero or '').strip().upper()
         if not numero:
             continue
         distincts[inst_id].add(numero)
         if iv_id in ids:
             jour[iv_id] += 1
-    return jour, distincts
+            if type_equipement == TYPE_PANNEAU:
+                panneaux[iv_id].add(numero)
+    return jour, distincts, panneaux
 
 
 def _attendus(company, interventions):
@@ -133,7 +142,7 @@ def calculer_arrets(company, interventions, user=None):
     checklists, faits_du_jour = _checklists(
         company, {i.installation_id for i in interventions})
     nb_photos, creneaux = _photos(company, interventions)
-    series_jour, series_cumul = _series(company, interventions)
+    series_jour, series_cumul, panneaux = _series(company, interventions)
     attendus = _attendus(company, interventions)
     # ACHT1342 / critique C4 : « jour N sur M », la règle unique.
     jours_pose = jours_de_pose_par_chantier(
@@ -159,7 +168,10 @@ def calculer_arrets(company, interventions, user=None):
             'series': {'jour': series_jour[iv.pk], 'faits': cumul,
                        'total': attendus.get(iv.installation_id)},
             'bilan_du_jour': {
-                'panneaux_poses': None,
+                # ACHT1517 : panneaux dont le numéro a été saisi sur CET arrêt ;
+                # ``None`` (jamais 0) quand aucun n'est saisi : rien n'est déduit.
+                'panneaux_poses': len(panneaux[iv.pk]) or None,
+                'chantier_nettoye': CRENEAU_CHANTIER_NETTOYE in creneaux[iv.pk],
                 'photos': nb_photos[iv.pk],
                 'checklist': checklist,
                 'checklist_jour': du_jour,
