@@ -35,6 +35,7 @@ from core.permissions import declared_action_permissions
 from core.viewsets import CompanyScopedModelViewSet
 from apps.core.destroy_mixins import UsageGuardedDestroyMixin
 
+from .. import garde_absence
 from ..models import Equipe, IndisponibiliteRessource
 from ..permissions import FicheReserveeAuBureau
 from ..planning_semaine import lire_indisponibilites
@@ -225,6 +226,12 @@ class EquipeViewSet(oa.JsonOnlyMixin, UsageGuardedDestroyMixin, CompanyScopedMod
         lignes, _pleins = lire_indisponibilites(company, [equipe], du, au)
         ligne = next(x for x in lignes if (x['du'], x['au'], x['type'], x['motif'] or '') == (
             du.isoformat(), au.isoformat(), type_indispo, motif))
+        # Tour 3 du Planning (G5) — l'absence tombe sur des poses déjà
+        # placées : on AVERTIT avec leur liste (clés servies seulement alors).
+        touchees = garde_absence.poses_touchees(company, equipe, du, au)
+        if touchees:
+            ligne = dict(ligne, poses_touchees=touchees,
+                         avertissement=garde_absence.avertissement_poses_touchees(touchees))
         return Response(ligne, status=status.HTTP_201_CREATED)
 
     @oa.extend_schema(request={'application/json': CORPS_RETRAIT_INDISPONIBILITE},

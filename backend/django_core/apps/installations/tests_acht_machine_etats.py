@@ -116,10 +116,44 @@ class SautDEtapesReglesTests(SimpleTestCase):
         return SimpleNamespace(statut=statut, annule=annule, company=None,
                                reference='CH-1', pk=1)
 
-    def _requete(self, entete=True):
+    def _requete(self, entete=True, motif='Rattrapage de saisie'):
         return SimpleNamespace(
             user=SimpleNamespace(is_authenticated=True, is_superuser=True),
+            data={regles_etape.CHAMP_MOTIF_SAUT: motif} if motif else {},
             headers=({passe_outre.ENTETE: passe_outre.VALEUR} if entete else {}))
+
+    def test_saut_sans_motif_409_qui_le_demande_puis_motif_au_journal(self):
+        """Passe-outre MOTIVÉ : en-tête sans motif → 409 du contrat, marqué,
+        le service d'écriture n'est pas appelé ; avec un motif le saut passe
+        et le motif est transmis au journal."""
+        cible = self.S.INSTALLE
+        with mock.patch('apps.installations.services.changer_statut_chantier',
+                        return_value={'nouveau': cible}) as ecrit:
+            for motif in ('', '   '):
+                with self.assertRaises(ConflitEtat) as ctx:
+                    regles_etape.changer_ou_sauter(
+                        self._chantier(), cible, self._requete(motif=motif),
+                        etat_avant=self._chantier())
+                self.assertEqual(
+                    json.loads(json.dumps(ctx.exception.detail)),
+                    _contrat()['saut_motive']['exemple_409_sans_motif'])
+            ecrit.assert_not_called()
+            with mock.patch('core.passe_outre.tracer') as trace, \
+                    mock.patch('apps.installations.activity.log_note') as note, \
+                    mock.patch('django.db.transaction.atomic'):
+                regles_etape.changer_ou_sauter(
+                    self._chantier(), cible,
+                    self._requete(motif='  Chantier posé en avance  '),
+                    etat_avant=self._chantier())
+        self.assertEqual(ecrit.call_count, 4)  # chaque étape traversée
+        self.assertEqual(trace.call_args.kwargs['motif'],
+                         'Chantier posé en avance')
+        geste = trace.call_args.args[1]
+        for attendu in ('de « Signé » à « Installé »',
+                        'Matériel commandé, Planifié, En cours, Installé'):
+            self.assertIn(attendu, geste)
+        self.assertTrue(note.call_args.args[2].endswith(
+            ' — motif : Chantier posé en avance.'))
 
     def test_etapes_du_saut(self):
         S = self.S
@@ -619,11 +653,39 @@ class MachineEtatsChantierTests(TestCase):
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(directeur)}')
         return api
 
-    def _saut(self, api, entete=True):
+    def _saut(self, api, entete=True, motif='Rattrapage de saisie'):
         extra = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'} if entete else {}
-        return api.patch(f'{BASE}{self.inst.id}/',
-                         {'statut': Installation.Statut.INSTALLE},
+        corps = {'statut': Installation.Statut.INSTALLE}
+        if motif:
+            corps['motif_passe_outre'] = motif
+        return api.patch(f'{BASE}{self.inst.id}/', corps,
                          format='json', **extra)
+
+    def test_acht1500_saut_sans_motif_refuse_puis_motif_au_journal(self):
+        """ROUGE AVANT : le saut passait sans motif. Par la route : en-tête
+        sans motif → 409 qui le demande, rien d'écrit ; avec motif → 200 et
+        UNE ligne (étape quittée, atteinte, traversées, auteur, motif)."""
+        api, resas = self._directeur(), self._resas()
+        r = self._saut(api, motif='')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('écrivez le motif', str(r.data['statut'][0]))
+        self.assertEqual(r.data['motif_requis'], 'motif_passe_outre')
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self._assert_rien_ecrit(Installation.Statut.SIGNE, resas)
+        self.assertFalse(self._journal_saut().exists())
+        # Un responsable avec l'en-tête et un motif garde le 409 d'aujourd'hui.
+        r = self._saut(self.api, motif='Je veux sauter')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.assertNotIn('motif_requis', r.data)
+        r = self._saut(api, motif='Chantier posé en avance')
+        self.assertEqual(r.status_code, 200, r.data)
+        ligne = self._journal_saut().get()
+        for attendu in ('de « Signé » à « Installé »',
+                        'Matériel commandé, Planifié, En cours, Installé',
+                        '— motif : Chantier posé en avance'):
+            self.assertIn(attendu, ligne.detail)
+        self.assertEqual(ligne.user.username, 'dir-acht1500')
 
     def _journal_saut(self):
         from django.apps import apps as django_apps
