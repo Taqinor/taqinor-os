@@ -48,6 +48,8 @@ import { hydrateFromDevis, type SerializedLayout } from './prefill'; // ACAL26
 import { uniformSetbacks } from '../../lib/roofPro2'; // ACAL26
 import { type Ctx } from './context'; // ACAL26
 import { racineDepot } from './harnaisAtelier';
+import { buildAffectationColoring, lireCouleurServie } from './scene3d'; // lot 69
+import { registreAtelier } from './numerotation'; // lot 69
 
 // ───────────────────────────────────────────── l'échantillon de contrat committé
 
@@ -1235,7 +1237,7 @@ describe('ACAL1984 — « chaque panneau » : la carte d’accès teinte aussi l
     const verre = () => (groupe.parent!.children
       .find((m) => (m as THREE.InstancedMesh).isInstancedMesh === true && !!(m as THREE.InstancedMesh).instanceColor) as THREE.InstancedMesh)
       .material as THREE.MeshStandardMaterial[];
-    return { scene, teintes, o, verre: () => verre()[4].color.getHex() };
+    return { scene, ctx, groupe, teintes, o, verre: () => verre()[4].color.getHex() };
   }
   const gris = { r: 0.5, g: 0.5, b: 0.5 };
   const carte = Object.assign(() => ({ r: 1, g: 0, b: 0 }), { pan: (id: string) => (id === 'B' ? () => gris : null) });
@@ -1267,5 +1269,36 @@ describe('ACAL1984 — « chaque panneau » : la carte d’accès teinte aussi l
     scene.appendOtherZones(o);
     scene.setSolarAccessHeatmap(carte);
     teintes().forEach((v) => expect(v).toBe(1));
+  });
+
+  // Lot 69 (ACAL1516) — toit à 2 pans (l'exemple du contrat) : les modules du 2e pan restaient noirs et sans étiquette alors
+  // que la légende disait leur chaîne bleue.
+  it('toit à 2 pans : les modules du pan voisin portent la couleur et l’étiquette de leur chaîne', () => {
+    const { exemple } = JSON.parse(readFileSync(join(racineDepot(), 'backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json'), 'utf8'));
+    registreAtelier.absorberDocument(exemple);
+    const [bleu, orange] = ['rgb(30, 144, 255)', 'rgb(255, 127, 14)'];
+    const { scene, ctx, groupe, teintes, o } = monter();
+    const [z1, z2] = exemple.zones;
+    const plan = ctx.areas[1].renderPlan!;
+    const grille = { ...plan.grid, panels: z2.geometry.panels };
+    Object.assign(ctx, {
+      activeAreaId: z1.id, activePanelCellIndex: [0, 1],
+      activePanelMesh: new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 2),
+      areas: [{ ...z1 }, { ...z2, renderPlan: { ...plan, grid: grille, pack: { ...plan.pack, best: grille } } }],
+      affectationColoration: buildAffectationColoring([
+        { module: 'z1#1', chaine: 1, mppt: 1, couleur_chaine: bleu }, { module: 'z1#2', chaine: 1, mppt: 1, couleur_chaine: bleu },
+        { module: 'z2#1', chaine: 1, mppt: 1, couleur_chaine: bleu }, { module: 'z2#2', chaine: 2, mppt: 2, couleur_chaine: orange },
+      ], 'chaine'),
+    });
+    const servies = [bleu, orange].flatMap((c) => { const { r, g, b } = lireCouleurServie(c)!; return [r, g, b].map((v) => srgbVersLineaire(v) * GAIN_TEINTE_PANNEAU); });
+    const etiquettes = () => groupe.parent!.children.flatMap((g) => g.children).map((e) => e.userData.texte).filter((t) => String(t).startsWith('Chaîne')).sort();
+    scene.appendOtherZones(o);
+    scene.rafraichirAffectation();
+    expect(teintes()).toHaveLength(6);
+    teintes().forEach((v, i) => expect(v).toBeCloseTo(servies[i], 5));
+    expect(etiquettes()).toEqual(['Chaîne 1', 'Chaîne 2']);
+    scene.setSolarAccessHeatmap(carte); // la carte d'accès allumée passe avant, éteinte les chaînes reviennent
+    scene.setSolarAccessHeatmap(null);
+    teintes().forEach((v, i) => expect(v).toBeCloseTo(servies[i], 5));
   });
 });

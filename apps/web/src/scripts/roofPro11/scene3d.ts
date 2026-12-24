@@ -1323,9 +1323,10 @@ export function couleurParAffectation(
   coloring: AffectationColoring | null | undefined,
   cellules: readonly number[],
   libelle: string,
+  rendus?: readonly { cx: number; cy: number }[], // lot 69 — les modules d'un pan NON actif (par défaut : ceux du pan demandé en dernier)
 ): ((cellIndex: number) => Rgb01) | null {
   if (!coloring) return null;
-  return affectationColorFn(coloring, identifiantsModulesParCellule(cellules, libelle));
+  return affectationColorFn(coloring, identifiantsModulesParCellule(cellules, libelle, rendus));
 }
 
 /** ACAL1516 — la clé de pan des modules servis (`'<zone.id>#<n>'`, `production.py::cle_de_pan`, ACAL265) : l'ID du
@@ -1459,6 +1460,9 @@ export function projectPlanView(
   };
 }
 
+
+/** Lot 69 — la pose rendue d'un pan : son maillage, la cellule de chaque instance et le centre de chaque module. */
+interface PosePan { mesh: THREE.InstancedMesh | null; cellules: readonly number[]; modules: readonly { cx: number; cy: number }[] }
 
 export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   const { map, lowEnd, shadowSize } = deps;
@@ -1959,7 +1963,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // (ils ne doivent ni voler la référence de pick des panneaux à la zone active,
     // ni perdre leurs propres obstacles).
     isOtherZone: boolean = dim,
-  ): { deck: THREE.Mesh; deckMat: THREE.MeshStandardMaterial; ring: [number, number][]; dessusDalle?: (x: number, y: number) => number; teindre?: (fn: CouleurDe) => void } {
+  ): { deck: THREE.Mesh; deckMat: THREE.MeshStandardMaterial; ring: [number, number][]; dessusDalle?: (x: number, y: number) => number; teindre?: (fn: CouleurDe) => void; pose?: PosePan } {
     const { pack, grid, tiltDeg, family, flush } = plan;
     const wallH = hauteurExtrusion(plan.batiment).hauteurM; // CALX100 — saisie, sinon dessin
     const ring: [number, number][] = pack.ringENU.map(([x, y]) => [x + offX, y + offY]);
@@ -2363,7 +2367,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       }
     }
 
-    return { deck, deckMat, ring, dessusDalle, teindre: (fn) => { if (panelIM?.instanceColor) { panelIM.material = fn ? panelMatSet(false, alongRow / slope, jeu).panelMats : panelMats; ecrireTeintesPanneaux(panelIM.instanceColor, panelCellIndices, fn, !readOnly); } } }; // carte allumée : même verre que le pan actif, à valeur égale couleur égale
+    return { deck, deckMat, ring, dessusDalle, pose: { mesh: panelIM, cellules: panelCellIndices, modules: panels }, teindre: (fn) => { if (panelIM?.instanceColor) { panelIM.material = fn ? panelMatSet(false, alongRow / slope, jeu).panelMats : panelMats; ecrireTeintesPanneaux(panelIM.instanceColor, panelCellIndices, fn, !readOnly); } } }; // carte allumée : même verre que le pan actif, à valeur égale couleur égale
   }
 
   /** W78 — bâtiment SUBDUÉ « nu » (sans panneaux) d'une zone qui n'a pas encore de
@@ -2497,7 +2501,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
         // le pan actif (verre, cadres, rails, châssis) ; `isOtherZone` reste true →
         // il ne touche pas la référence de pick et garde ses propres obstacles.
         const built = buildZoneMeshes(liftedPlan, offX, offY, !readOnly && jeuScene() === 'atelier', undefined, true); // ACAL1839 — client : tous les pans au même rendu
-        rings.push(built.ring); if (!readOnly && built.teindre) canal.autrePan(a.id, built.teindre); // ACAL1984 — client : pan principal seul (D-ACAL-136)
+        rings.push(built.ring); if (!readOnly && built.teindre) { canal.autrePan(a.id, built.teindre); if (built.pose) autresPoses.set(a.id, built.pose); } // ACAL1984 — client : pan principal seul (D-ACAL-136)
       } else {
         // W78 — pas de plan de rendu (zone finie à 0 panneau) : on dessine son volume nu.
         // CALX100 — à la hauteur SAISIE de son bâtiment, sinon la hauteur de dessin.
@@ -2596,7 +2600,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // W88 — l'ancien InstancedMesh des panneaux va être libéré (disposeScene) : on oublie sa
     // référence + son mapping avant le re-rendu (buildZoneMeshes les ré-attribue pour la zone
     // active). Évite de garder un pick/highlight sur un mesh disposé.
-    ctx.activePanelMesh = null; canal.oublierAutres(); // ACAL1984
+    ctx.activePanelMesh = null; canal.oublierAutres(); autresPoses.clear(); // ACAL1984, lot 69
     ctx.activePanelCellIndex = [];
     disposeScene();
 
@@ -2727,6 +2731,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // (appelée plus bas) ajoute les anneaux translatés des autres zones à cette liste.
     const shadowRings: [number, number][][] = [built.ring];
     const otherRings = appendOtherZones(pack.origin);
+    if (autresPoses.size && ctx.affectationColoration) rafraichirAffectation(); // lot 69 — les pans voisins viennent d'être bâtis
     for (const r of otherRings) shadowRings.push(r);
     const { minX, minY, maxX, maxY } = ringsBBox(shadowRings);
     const cxm = (minX + maxX) / 2;
@@ -2851,18 +2856,22 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     map3dRepaint();
   });
   let derniereChaines: CouleurDe = null; // ACAL1944
+  /** Lot 69 — les modules rendus de chaque pan NON actif (atelier) : la chaîne les teinte et les nomme comme ceux du pan actif. */
+  const autresPoses = new Map<string, PosePan>();
   let groupeChaines: THREE.Group | null = null;
-  /** ACAL1944 — « Chaîne n » au-dessus de chaque chaîne SERVIE du pan actif, tant que sa teinte est montrée (atelier). */
+  /** ACAL1944 — « Chaîne n » au-dessus de chaque chaîne SERVIE (tous pans, lot 69), tant que sa teinte est montrée (atelier). */
   function poserEtiquettesChaines(montrer: boolean) {
     if (groupeChaines) { groupeChaines.removeFromParent(); groupeChaines.traverse(disposeObject); groupeChaines = null; }
     const col = ctx.affectationColoration;
-    const mesh = ctx.activePanelMesh;
-    if (!montrer || !col || !mesh || !sceneRoot || jeuScene() !== 'atelier' || !montreALEtape(map, 'electrique') || !calqueElectriqueVisible(groupeElectrique)) return; // T4-X7-015 — case Électrique décochée : pas d'étiquette // suites v2 — maquette Électrique
-    const ids = identifiantsModulesParCellule(ctx.activePanelCellIndex, clePanAffectation(ctx.areas.find((a) => a.id === ctx.activeAreaId), ctx.activeAreaId));
+    if (!montrer || !col || !sceneRoot || jeuScene() !== 'atelier' || !montreALEtape(map, 'electrique') || !calqueElectriqueVisible(groupeElectrique)) return; // T4-X7-015 — case Électrique décochée : pas d'étiquette // suites v2 — maquette Électrique
+    const poses = [
+      { mesh: ctx.activePanelMesh, cellules: ctx.activePanelCellIndex, ids: identifiantsModulesParCellule(ctx.activePanelCellIndex, clePanAffectation(ctx.areas.find((a) => a.id === ctx.activeAreaId), ctx.activeAreaId)) },
+      ...[...autresPoses].map(([id, p]) => ({ ...p, ids: identifiantsModulesParCellule(p.cellules, clePanAffectation({ id }), p.modules) })),
+    ];
     const parChaine = new Map<string, ChaineAPoser & { points: [number, number, number][] }>();
     const m = new THREE.Matrix4();
     const v = new THREE.Vector3();
-    ctx.activePanelCellIndex.forEach((cellule, i) => {
+    for (const { mesh, cellules, ids } of poses) if (mesh) cellules.forEach((cellule, i) => {
       const id = ids[cellule];
       const libelle = id ? col.labelByModule.get(id) : null;
       const couleur = id ? col.colorByModule.get(id) : null;
@@ -2876,7 +2885,12 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     groupeChaines = etiquettesChaines([...parChaine.values()]);
     sceneRoot.add(groupeChaines);
   }
-  const couleurAffectation = () => (derniereChaines = jeuScene() === 'presentation' || !calqueElectriqueVisible(groupeElectrique) ? null : couleurParAffectation(ctx.affectationColoration, ctx.activePanelCellIndex, clePanAffectation(ctx.areas.find((a) => a.id === ctx.activeAreaId), ctx.activeAreaId))); // ACAL1516
+  const couleurAffectation = () => {
+    const col = ctx.affectationColoration;
+    const actif = jeuScene() === 'presentation' || !calqueElectriqueVisible(groupeElectrique) ? null : couleurParAffectation(col, ctx.activePanelCellIndex, clePanAffectation(ctx.areas.find((a) => a.id === ctx.activeAreaId), ctx.activeAreaId)); // ACAL1516
+    const pan = (id: string): CouleurDe => { const p = autresPoses.get(id); return p ? couleurParAffectation(col, p.cellules, clePanAffectation({ id }), p.modules) : null; };
+    return (derniereChaines = actif && Object.assign(actif, { pan })); // lot 69 — chaque pan par SES modules
+  };
   /** WJ21 — teinte les instances de panneaux de la zone active par leur accès solaire ; `null` l'éteint (la teinte par
    *  chaîne revient, sinon la teinte d'origine). Réutilise le buffer instanceColor. */
   function setSolarAccessHeatmap(colorFor: CouleurDe) { canal.acces(colorFor, couleurAffectation); }
