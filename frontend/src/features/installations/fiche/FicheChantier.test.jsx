@@ -762,7 +762,8 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       const vers = vi.fn()
       Element.prototype.scrollIntoView = function defiler() { vers(this.id) }
       try {
-        ouvrir({ servi: { ...detail, prochaine_action: DOSSIER }, auth: { role: 'responsable', permissions: CODES } })
+        const points = detail.pret_a_poser.points.map((p) => (p.cle === 'dossier_82_21' ? { ...p, ok: false, valeur: 'à renseigner' } : p))
+        ouvrir({ servi: { ...detail, dossier_statut: 'non_concerne', pret_a_poser: { ...detail.pret_a_poser, points }, prochaine_action: DOSSIER }, auth: { role: 'responsable', permissions: CODES } })
         await userEvent.click(await screen.findByRole('button', { name: 'Ouvrir le dossier réseau' }))
         await vi.waitFor(() => expect(document.activeElement?.id).toBe('ch-dstatut'))
         expect(document.activeElement).toBeEnabled()
@@ -777,6 +778,39 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       expect(await screen.findByText('Renseigner le dossier réseau')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Ouvrir le dossier réseau' })).toBeNull()
       expect(screen.getByText('À faire par le responsable du chantier.')).toBeInTheDocument()
+    })
+  })
+
+  describe('T10-1 — régime et statut du dossier : la réponse servie, jamais la valeur de départ', () => {
+    const avec = (point, champs) => ({ ...detail, regime_8221: 'non_concerne', dossier_statut: 'non_concerne', ...champs,
+      pret_a_poser: { ...detail.pret_a_poser, points: detail.pret_a_poser.points.map((p) => (p.cle === 'dossier_82_21' ? { ...p, ...point } : p)) } })
+    const DIT = { ok: true, valeur: 'Non concerné' }
+    const PAR_DEFAUT = { ok: false, valeur: 'à renseigner' }
+    const lus = () => ['ch-regime', 'ch-dstatut'].map((id) => document.getElementById(id)?.textContent)
+    const auth = { role: 'responsable', permissions: ['installation_voir', 'installation_gerer', 'intervention_gerer'] }
+
+    it.each([
+      ['dit', DIT, {}, ['Non concerné', 'Non concerné']],
+      ['par défaut', PAR_DEFAUT, {}, ['À renseigner', 'À renseigner']],
+      ['déclaration sans état', PAR_DEFAUT, { regime_8221: 'declaration_bt' }, ['Déclaration', 'À renseigner']],
+    ])('%s', async (_cas, point, champs, attendu) => {
+      ouvrir({ servi: avec(point, champs), auth })
+      await vi.waitFor(() => expect(lus()).toEqual(attendu))
+    })
+
+    it('« Non concerné » choisi sur un dossier non renseigné est une vraie modification', async () => {
+      ouvrir({ servi: avec(PAR_DEFAUT), auth })
+      await vi.waitFor(() => expect(lus()).toEqual(['À renseigner', 'À renseigner']))
+      await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+      document.getElementById('ch-dstatut').focus()
+      await userEvent.keyboard('{Enter}')
+      await userEvent.click(await screen.findByRole('option', { name: 'Non concerné' }))
+      expect(lus()).toEqual(['À renseigner', 'Non concerné'])
+      expect(screen.getByRole('button', { name: 'Mettre à jour' })).toHaveAttribute('data-modifie', 'oui')
+      api.updateInstallation = vi.fn(() => Promise.resolve({ data: avec(DIT) }))
+      await userEvent.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+      await vi.waitFor(() => expect(api.updateInstallation).toHaveBeenCalled())
+      expect(api.updateInstallation.mock.calls[0][1]).toEqual({ dossier_statut: 'non_concerne' })
     })
   })
 
