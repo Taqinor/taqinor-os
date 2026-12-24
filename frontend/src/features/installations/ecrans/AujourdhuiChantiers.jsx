@@ -547,12 +547,17 @@ function heurePassee(t, lueA) {
 // Heure passée, retour, fin : le dernier fait réel, dans les mots du serveur (`etat_libelle`).
 const faitReel = (x) => (x.etat_libelle ? x.etat_libelle[0].toUpperCase() + x.etat_libelle.slice(1) : null)
 
+// `nb_poseurs` nul : une personne seule, pas une équipe. Son genre n'est pas servi : mots neutres.
 function etatEquipe(t, lueA) {
+  const seul = t.nb_poseurs === null
   if (t.statut === 'sur_site') return `Sur site${t.depuis ? ` depuis ${t.depuis}` : ''}`
   const passee = heurePassee(t, lueA)
   if (!t.arrivee_prevue && faitReel(t)) return faitReel(t)
-  if (t.statut === 'pas_parti') return passee ? `Prévue à ${t.arrivee_prevue}, pas encore partie` : 'Pas encore partie'
-  if (t.statut === 'rentre') return 'Rentrée au dépôt'
+  if (t.statut === 'pas_parti') {
+    if (seul) return passee ? `Arrivée prévue à ${t.arrivee_prevue}, pas encore en route` : 'Pas encore en route'
+    return passee ? `Prévue à ${t.arrivee_prevue}, pas encore partie` : 'Pas encore partie'
+  }
+  if (t.statut === 'rentre') return seul ? 'De retour au dépôt' : 'Rentrée au dépôt'
   if (!t.arrivee_prevue) return 'En route'
   return passee ? `En route · attendue depuis ${t.arrivee_prevue}` : `En route · arrivée vers ${t.arrivee_prevue}`
 }

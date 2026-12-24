@@ -884,6 +884,14 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(regle('.chantiers-v2 .ch-auj__refus')).toContain('height: var(--ch-cible)')
   })
 
+  it('tour 9 (3) — une personne seule : des mots neutres ; une équipe garde son accord', () => {
+    const dit = (statut, nb, chargeA) => { const d = exemple(); d.sur_le_terrain = [{ ...d.sur_le_terrain[1], statut, nb_poseurs: nb, etat_libelle: null, ...(chargeA ? {} : { arrivee_prevue: null }) }]; const v = rendre(d, { chargeA }); const e = v.container.querySelector('.ch-auj__etat').textContent; v.unmount(); return e }
+    expect(dit('pas_parti', null)).toBe('Pas encore en route')
+    expect(dit('pas_parti', null, new Date(2026, 11, 18, 12, 48))).toBe('Arrivée prévue à 09:20, pas encore en route')
+    expect(dit('rentre', null)).toBe('De retour au dépôt')
+    expect(dit('pas_parti', 2)).toBe('Pas encore partie')
+  })
+
   it('AU7-3 — heure prévue dépassée : « attendue depuis », ou « pas encore partie » ; jamais « arrivée vers »', () => {
     const etat = (chargeA, statut = 'en_route') => { const d = exemple(); d.sur_le_terrain[1].statut = statut; const v = rendre(d, { chargeA }); const e = v.container.querySelector(`.ch-auj__etat[data-statut="${statut}"]`).textContent; v.unmount(); return e }
     expect(etat(new Date(2026, 11, 18, 8, 50))).toBe('En route · arrivée vers 09:20')
