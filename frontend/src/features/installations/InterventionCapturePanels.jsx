@@ -25,12 +25,24 @@ import { dateHeureMaroc } from '../../lib/format'
 import { withOfflineFallback, FIELD_OPS, queuePhoto } from './offline/fieldOutbox'
 import { compressPhotoForUpload } from '../../pages/preferences/prefs'
 import { renderTrustedSvg } from '../../lib/trustedSvg'
-import { apiErrorMessage } from '../../lib/apiError'
+import { apiErrorMessage, estEcritureExpiree } from '../../lib/apiError'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import { useConfirm } from '../../providers/confirm-context'
+import { raisonEchec } from './terrain/raisonEchec'
 
 // N91/F21 — message commun quand une action a été MISE EN FILE (hors-ligne).
 const QUEUED_MSG = 'Hors ligne — enregistré, synchro au retour du réseau.'
+
+// Geste SANS file hors ligne : ne jamais promettre que la saisie repartira. Une écriture expirée a peut-être
+// abouti : on n'affirme pas l'échec. Un refus serveur est déjà dit par le toast global.
+const sansReponse = (err) => !err?.response && !estEcritureExpiree(err)
+function toastEchecSansFile(err, echec, repli) {
+  if (sansReponse(err)) toast.error(`${echec} : ${raisonEchec(err)}.`)
+  else toastErreurNonAffichee(err, repli)
+}
+
+// Cible tactile d'une corbeille (44 px), icône inchangée.
+const CORBEILLE = 'inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center text-destructive disabled:opacity-50'
 
 // VX205 — chaque panneau (monté comme un `TabsContent` indépendant du volet
 // détail intervention) enveloppe SA PROPRE `ErrorBoundary` (déjà construite,
@@ -91,7 +103,7 @@ export function useSuppressionAvecMotif(supprimer, apres) {
       const message = apiErrorMessage(err, 'Suppression impossible.')
       if (!texte && err?.response?.status === 409 && /motif/i.test(message)) {
         setAttente({ cible, message })
-      } else { toast.error(message) }
+      } else { toastEchecSansFile(err, 'Suppression non effectuée', 'Suppression impossible.') }
     } finally { setBusy(false) }
   }
   const champ = attente && (
@@ -776,7 +788,7 @@ export function SafetyPanel({ intervention, onChanged }) {
     catch (err) { toast.error(apiErrorMessage(err, 'Signature impossible.')) } finally { setBusy(false) }
   }
 
-  if (loading) return <PanelLoading label="consignes de sécurité" />
+  if (loading) return <PanelLoading label="des consignes de sécurité" />
   if (!data) return <PanelUnavailable label="Consignes indisponibles." />
   return (
     <ErrorBoundary>
@@ -819,7 +831,12 @@ export function FichePanel({ intervention, onChanged }) {
       await load()
       setBrouillons((b) => { const { [v.id]: _, ...reste } = b; return reste })
       onChanged?.()
-    } catch (err) { setErreurs((e) => ({ ...e, [v.id]: apiErrorMessage(err, 'Enregistrement impossible.') })) }
+    } catch (err) {
+      const message = sansReponse(err)
+        ? `Valeur non enregistrée : ${raisonEchec(err)}.`
+        : apiErrorMessage(err, 'Enregistrement impossible.')
+      setErreurs((e) => ({ ...e, [v.id]: message }))
+    }
   }
 
   if (loading) return <PanelLoading label="la fiche" />

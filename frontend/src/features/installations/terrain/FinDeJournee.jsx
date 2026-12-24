@@ -12,6 +12,7 @@ import { useFieldOutbox } from '../offline/useFieldOutbox'
 import { ImageChantier, PreparationPanel, envoyerPhoto } from '../InterventionFieldExecution'
 import { interventionStatusLabel } from '../statuses'
 import { etatJournee } from './etatJournee'
+import { raisonEchec } from './raisonEchec'
 
 /* ACHT1361 — téléphone « Fin de journée » (maquette TelPhotos.dc.html, 390 × 844),
    ouverte depuis « Ma journée ». Le compte rendu se remplit seul depuis
@@ -111,7 +112,8 @@ function PourLeClient({ interventionId }) {
       if (r?.data?.photos) setDonnees(r.data)
     } catch (err) {
       setChoix(avant)
-      setRefus(`Choix non enregistré : ${apiErrorMessage(err, 'réseau indisponible, réessayez avec du réseau')}`)
+      // Aucune file pour ce geste : le choix est perdu, il est à refaire.
+      setRefus(`Choix non enregistré : ${raisonEchec(err, 'réessayez')}${err?.response ? '' : '. Refaites-le avec du réseau.'}`)
     } finally { setBusy(false) }
   }
 
@@ -290,7 +292,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           setMotGarde(texte)
           setNote('')
         } catch (err) {
-          setRefus(`Un mot pour demain : note non enregistrée (${apiErrorMessage(err, 'réseau indisponible')}). Le texte reste ici.`)
+          setRefus(`Un mot pour demain : note non enregistrée (${raisonEchec(err, 'réessayez')}). Le texte reste ici.`)
         }
       }
       const r = await withOfflineFallback(() => installationsApi.retourDepot(stop.id), FIELD_OPS.RETOUR, { intervention: stop.id })
@@ -326,7 +328,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
         ? apiErrorMessage(err, 'Ce client a demandé à ne plus être contacté.')
         : err?.response?.status === 403
         ? 'Vous n’avez pas le droit d’envoyer ce compte rendu au client : demandez à votre responsable.'
-        : `Compte rendu : lien non disponible (${apiErrorMessage(err, 'réseau indisponible')}).`)
+        : `Compte rendu : lien non disponible (${raisonEchec(err, 'réessayez')}).`)
     }
   }
 
