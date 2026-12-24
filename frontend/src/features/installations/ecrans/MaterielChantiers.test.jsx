@@ -1,6 +1,6 @@
 // Nouveau fichier car : vue neuve (ACHT1321, vue « Matériel » de tous les chantiers).
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -799,5 +799,45 @@ describe('MaterielChantiers — ACHT1403, verdict 4 du lot 3', () => {
     await rendre(reponse((d) => { d.deja_sur_chantier[0].demande.libelle = 'Complément chantier' }))
     expect(screen.getByText('3 crochets de toit, demande du chantier')).toBeTruthy()
     expect(screen.queryByText('Complément chantier')).toBeNull()
+  })
+})
+
+describe('MaterielChantiers — ACHT1403, verdict 5 du lot 3', () => {
+  const zoneCharger = () => document.querySelector('.mat-charger__equipes')
+  // jsdom ne met rien en page : trois équipes de 80 px dans une zone de 100 px.
+  const poserPlace = (zone, hauteur) => {
+    const rect = (top, h) => ({ top, bottom: top + h })
+    zone.getBoundingClientRect = () => rect(0, hauteur)
+    ;[...zone.children].forEach((x, i) => { x.getBoundingClientRect = () => rect(i * 80 - zone.scrollTop, 80) })
+    Object.defineProperties(zone, { scrollHeight: { value: zone.children.length * 80 }, clientHeight: { value: hauteur } })
+    fireEvent.scroll(zone)
+  }
+  const deuxDePlus = (d) => {
+    const [e] = d.a_charger.equipes
+    d.a_charger.equipes = [1, 2, 3].map((n) => ({ ...e, equipe_id: n, equipe: `Équipe ${n}`, intervention_id: n }))
+  }
+
+  it('E2 : les chargements hors de la zone sont comptés dans le titre ; on y va, puis on revient', async () => {
+    await rendre(reponse(deuxDePlus))
+    const carte = screen.getByRole('region', { name: 'À charger demain matin' })
+    expect(within(carte).queryByRole('button', { name: /de plus/ })).toBeNull()
+    poserPlace(zoneCharger(), 100)
+    const plus = within(carte).getByRole('button', { name: '2 de plus' })
+    expect(zoneCharger().dataset.dessous).toBe('true')
+    const u = userEvent.setup()
+    await u.click(plus)
+    expect(zoneCharger().scrollTop).toBe(80)
+    await u.click(within(carte).getByRole('button', { name: '1 de plus' }))
+    await u.click(within(carte).getByRole('button', { name: 'Revenir au début' }))
+    expect(zoneCharger().scrollTop).toBe(0)
+  })
+
+  it('E2 : même indice pour les articles à commander, sans bouton posé sur la liste', async () => {
+    const { container } = await rendre()
+    const liste = container.querySelector('.mat-commande__liste')
+    poserPlace(liste, 100)
+    const carte = screen.getByRole('region', { name: 'À commander maintenant' })
+    expect(within(carte).getByRole('button', { name: `${liste.children.length - 1} de plus` })).toBeTruthy()
+    expect(carte.querySelector('.mat-defile__suite')).toBeNull()
   })
 })

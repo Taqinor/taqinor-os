@@ -39,10 +39,19 @@ test('Matériel — en plein cadre au bureau, chaque liste défile dans sa carte
   plein('.mat-defile', { 'min-height': '0' })
   plein('.mat-defile > ul', { 'min-height': '0', 'overflow-y': 'auto' })
   plein('.mat-bouton-or', { 'margin-top': 'auto' })
-  // Les équipes défilent, jamais le bouton d'impression.
-  plein('.mat-commande', { 'min-height': '260px' })
+  // Les articles et les équipes défilent, jamais les boutons.
+  plein('.mat-commande', { 'min-height': '296px' })
+  plein('.mat-commande__liste', { 'min-height': '0', 'overflow-y': 'auto' })
+  plein('.mat-commande > :not(.mat-commande__liste)', { flex: 'none' })
   plein('.mat-charger__equipes', { 'min-height': '0', 'overflow-y': 'auto' })
   plein('.mat-charger > .mat-geste', { flex: 'none' })
+})
+
+test('Matériel — ce qui dépasse à droite se voit : bord fondu, et une fenêtre basse se resserre', () => {
+  verifier('.chantiers-v2 [data-dessous]', { 'mask-image': 'linear-gradient(to top, transparent, var(--ch-texte-1) 28px)' })
+  const basse = '(min-width: 1366px) and (min-height: 760px) and (max-height: 859px)'
+  verifier(".ch-coque[data-cadre='plein'] .mat-commande", { 'min-height': '268px' }, basse)
+  verifier(".ch-coque[data-cadre='plein'] .mat-commande .mat-sous", { display: 'none' }, basse)
 })
 
 test('Matériel — bandeau des 7 jours : pastille d\'un cinquième, « ! manque » en or, signe sur 12 px', () => {

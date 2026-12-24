@@ -1,7 +1,7 @@
 import { createElement, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { ArrowDown, Check, FileText, Package, Printer, Search, ShoppingCart, SolarPanel, Truck, Zap } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, FileText, Package, Printer, Search, ShoppingCart, SolarPanel, Truck, Zap } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import { useCadrePlein } from '../coque/contexteCoque'
@@ -541,10 +541,50 @@ function EnteteMateriel({ date, q, setQ, a, sansRecherche = false }) {
    Pose datée sans équipe (`equipe` nul) : « équipe à choisir », comme dans la
    liste. `equipes` vide = personne ne sort demain. */
 const sortie = (e) => [e.type_libelle, Number.isInteger(e.jour_rang) && Number.isInteger(e.jour_total) ? `jour ${e.jour_rang} sur ${e.jour_total}` : null].filter(Boolean).join(', ')
+/* Colonne de droite : ce qui dépasse de la zone est COMPTÉ dans le titre (« 1 de plus »)
+   et le bord se fond ; jamais une coupe muette, et aucune hauteur prise à la liste. */
+function useReste() {
+  const zone = useRef(null)
+  const [reste, setReste] = useState({ dessous: 0, haut: false })
+  const mesurer = useCallback(() => {
+    const el = zone.current
+    if (!el) return
+    const bas = el.getBoundingClientRect().bottom
+    const deborde = el.scrollHeight - el.clientHeight - el.scrollTop > 4
+    const dessous = deborde ? Math.max([...el.children].filter((x) => x.getBoundingClientRect().bottom > bas + 4).length, 1) : 0
+    const haut = el.scrollTop > 4
+    setReste((v) => (v.dessous === dessous && v.haut === haut ? v : { dessous, haut }))
+  }, [])
+  useEffect(() => { mesurer() })
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined' || !zone.current) return undefined
+    const vue = new ResizeObserver(mesurer)
+    vue.observe(zone.current)
+    return () => vue.disconnect()
+  }, [mesurer])
+  const aller = () => {
+    const el = zone.current
+    if (reste.dessous === 0) el.scrollTop = 0
+    else {
+      const { top, bottom } = el.getBoundingClientRect()
+      const suivant = [...el.children].find((x) => x.getBoundingClientRect().bottom > bottom + 4)
+      // L'élément suivant vient en tête ; plus haut que la zone, on avance d'une hauteur.
+      el.scrollTop += Math.max((suivant?.getBoundingClientRect().top ?? top) - top, 0) || el.clientHeight
+    }
+    mesurer()
+  }
+  return { zone: { ref: zone, onScroll: mesurer, 'data-dessous': reste.dessous > 0 || undefined, 'data-dessus': reste.haut || undefined }, ...reste, aller }
+}
+function Reste({ dessous, haut, aller }) {
+  if (dessous === 0 && !haut) return null
+  return <button type="button" className="mat-reste" onClick={aller}>{dessous > 0 ? <>{dessous} de plus<ArrowDown size={14} aria-hidden="true" /></> : <>Revenir au début<ArrowUp size={14} aria-hidden="true" /></>}</button>
+}
+
 function SectionCharger({ a_charger, clients }) {
   const [impression, setImpression] = useState(false)
   const [liste, setListe] = useState(null)
   const litChantiers = useLitChantiers()
+  const { zone, ...reste } = useReste()
   // La feuille existe le temps de l'impression seulement : Ctrl+P sur l'écran reste l'écran.
   const imprimer = () => {
     flushSync(() => setImpression(true))
@@ -557,8 +597,8 @@ function SectionCharger({ a_charger, clients }) {
   const aImprimer = equipes.some((e) => e.lignes?.length > 0)
   return (
     <section className="mat-carte mat-charger" aria-label="À charger demain matin">
-      <div className="mat-titre"><h2>À charger demain matin</h2><span>{jour(a_charger.jour, { weekday: 'short', day: 'numeric' })}</span></div>
-      <div className="mat-charger__equipes">{equipes.length === 0 ? <p className="mat-vide">Aucune équipe ne sort demain.</p> : equipes.map((e) => (
+      <div className="mat-titre"><h2>À charger demain matin</h2><span>{jour(a_charger.jour, { weekday: 'short', day: 'numeric' })}</span><Reste {...reste} /></div>
+      <div className="mat-charger__equipes" {...zone}>{equipes.length === 0 ? <p className="mat-vide">Aucune équipe ne sort demain.</p> : equipes.map((e) => (
         <div key={`${e.equipe_id}-${e.installation_id ?? e.chantier}-${e.intervention_id}`} className="mat-equipe"><span className="mat-initiale" aria-hidden="true">{e.initiale || '?'}</span>
           <div><strong title={`${e.equipe || 'équipe à choisir'} — ${e.chantier}`}>{e.equipe || 'équipe à choisir'} — {clients?.get(e.installation_id)?.client ?? e.chantier}</strong>
             {e.lignes?.length > 0
@@ -633,6 +673,7 @@ export default function MaterielChantiers(props) {
   const Coque = props.Coque ?? Passe
   useDocumentTitle('Chantiers — Matériel')
   const peutAcheter = usePermissionAchats('achats_commander')
+  const { zone: zoneCommande, ...resteCommande } = useReste()
   const [etat, setEtat] = useState({ data: null, erreur: null, a: null })
   const [q, setQ] = useState('')
   const [commande, setCommande] = useState(null)
@@ -718,9 +759,9 @@ export default function MaterielChantiers(props) {
             </section>
             <div className="mat-colonne">
               <section className="mat-carte mat-commande" aria-label="À commander maintenant">
-                <h2>À commander maintenant</h2>
+                <div className="mat-titre"><h2>À commander maintenant</h2><Reste {...resteCommande} /></div>
                 <span className="mat-sous">Tous les manques réunis, tous chantiers confondus</span>
-                <Defile>{aCommander.map((a) => (
+                <ul className="mat-commande__liste" {...zoneCommande}>{aCommander.map((a) => (
                   <li key={a.produit_id}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
                     <div><strong>{mesure(a).designation} <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner'].join(' · ')}</span></div>
                     <span className="mat-stock">en stock : {a.stock_total ?? 'à renseigner'}</span></li>
@@ -728,7 +769,7 @@ export default function MaterielChantiers(props) {
                   <li key={`terrain-${a.demande_id}-${i}`}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
                     <div><strong><Link to={`/chantiers/demandes-achat?da=${a.demande_id}`}>{mesure(a).designation}</Link> <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), 'demande à décider'].join(' · ')}</span></div>
                     {a.stock_total != null && <span className="mat-stock">en stock : {a.stock_total}</span>}</li>
-                ))}{aCommander.length + duTerrain.length === 0 && <li className="mat-vide">{t ? 'Aucun article ne correspond à la recherche.' : 'Aucun manque : rien à commander.'}</li>}</Defile>
+                ))}{aCommander.length + duTerrain.length === 0 && <li className="mat-vide">{t ? 'Aucun article ne correspond à la recherche.' : 'Aucun manque : rien à commander.'}</li>}</ul>
                 {nbArticles > 0 && (peutAcheter ? (<>
                   <button type="button" className="mat-bouton-or" onClick={ouvrir}><ShoppingCart size={18} aria-hidden="true" />Préparer la commande ({plur(nbArticles, 'article', 'articles')})</button>
                   <span className="mat-note">Vous relisez la commande avant tout envoi au fournisseur.</span>
