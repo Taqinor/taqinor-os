@@ -242,6 +242,8 @@
     bon_commande_id:inconnu, detail:texte, lignes:inconnu, lignes_maj:inconnu
 - frontend/src/api/installationsApi.js :: besoinMateriel -> /api/django/installations/chantiers/<>/besoin-materiel
     installation:inconnu, items:inconnu, nb_manques:nombre, reference:inconnu
+- frontend/src/api/installationsApi.js :: choisirPhotosClient -> /api/django/installations/interventions/<>/photos-client
+    intervention:inconnu, max:inconnu, peut_choisir:booleen, photos:liste
 - frontend/src/api/installationsApi.js :: cocherChecklist -> /api/django/installations/chantiers/<>/cocher-checklist
     cle:inconnu, completion:inconnu, detail:inconnu, equipements_crees:inconnu, items:inconnu, resultats_series:inconnu
 - frontend/src/api/installationsApi.js :: commanderBesoin -> /api/django/installations/chantiers/<>/commander-besoin
@@ -300,6 +302,10 @@
     actif:inconnu, signalements:inconnu
 - frontend/src/api/installationsApi.js :: getPhotos -> /api/django/installations/interventions/<>/photos
     autres:inconnu, groupes:inconnu, intervention:inconnu, obligatoires_manquants:liste, sans_creneau:inconnu
+- frontend/src/api/installationsApi.js :: getPhotosClient -> /api/django/installations/interventions/<>/photos-client
+    intervention:inconnu, max:inconnu, peut_choisir:booleen, photos:liste
+- frontend/src/api/installationsApi.js :: getPhotosClientChantier -> /api/django/installations/chantiers/<>/photos-client
+    installation:inconnu, peut_relire:booleen, photos:liste
 - frontend/src/api/installationsApi.js :: getPlanDeCharge -> /api/django/installations/interventions/plan-de-charge
     capacite_heures:nombre, debut:inconnu, fin:inconnu, heures_par_jour:nombre, jours_ouvres:inconnu, non_assigne_count:nombre, techniciens:inconnu, totaux:objet
 - frontend/src/api/installationsApi.js :: getPlanPose -> /api/django/installations/chantiers/<>/plan-pose

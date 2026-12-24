@@ -14,6 +14,8 @@ vi.mock('../../../api/installationsApi', () => ({
     // ACHT1903 — sans réponse du serveur, « Pour le client » n'est pas rendu.
     getPhotosClient: vi.fn(() => Promise.reject(new Error('non servi'))),
     choisirPhotosClient: vi.fn(),
+    getHistorique: vi.fn(() => Promise.resolve({ data: [] })),
+    getInterventionHistorique: vi.fn(() => Promise.resolve({ data: [] })),
     getPhotos: vi.fn(() => Promise.reject(new Error('non servi'))),
   },
 }))
@@ -24,6 +26,7 @@ vi.mock('../offline/fieldOutbox', () => ({
 // C8 — la liste de préparation existante s'ouvre sur place (ses appels sont testés chez elle).
 vi.mock('../InterventionFieldExecution', () => ({
   envoyerPhoto: vi.fn(() => Promise.resolve()),
+  ImageChantier: ({ src }) => <img src={src} alt="" />,
   PreparationPanel: ({ intervention }) => <section aria-label="Liste de préparation">préparation {intervention.id}</section>,
 }))
 const fileHorsLigne = { online: false, pending: 2, pendingPhotos: 1, failed: [], flushing: false }
@@ -258,6 +261,16 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(within(ligne).getByRole('img', { name: 'fait' })).toBeInTheDocument()
   })
 
+  it('rejeu P4-1 (défaut 12) — « 0 sur 17 numéros relevés » : un tiret, jamais une coche verte', () => {
+    const base = arret('exemple')
+    const stop = { ...base, series: { jour: 0, faits: 0, total: 17 }, bilan_du_jour: { ...base.bilan_du_jour, series_jour: 0, series_total: 0 } }
+    render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
+    const ligne = within(screen.getByRole('region', { name: "Aujourd'hui" })).getByText(/numéros relevés/).closest('li')
+    expect(ligne).toHaveTextContent('Au total : 0 sur 17 numéros relevés')
+    expect(ligne).not.toHaveAttribute('data-fait')
+    expect(within(ligne).getByRole('img', { name: 'aucun numéro relevé' })).toHaveClass('lucide-minus')
+  })
+
   it('lot 3 (ACHT1408 écart 5) — aucun rond vide : 0 relevé aujourd’hui se dit sur la ligne du total, sans ligne à part', () => {
     const base = arret('exemple')
     const stop = { ...base, bilan_du_jour: { ...base.bilan_du_jour, panneaux_poses: null, series_jour: 0, checklist_jour: { faits: 0, total: 11 }, chantier_nettoye: undefined } }
@@ -437,6 +450,31 @@ describe('FinDeJournee (ACHT1361)', () => {
     await userEvent.click(bouton)
     expect(installationsApi.retourDepot).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: /Terminer la journée/ })).not.toBeInTheDocument()
+  })
+
+  describe('rejeu P4-1 (défaut 2) — rouverte après « Terminer » : le mot enregistré est relu dans l’historique du chantier', () => {
+    const rouverte = () => ({ ...arret('exemple'), installation: 12, retour_depot_le: '2026-12-18T17:30:00' })
+    const mot = (id, created_at, body) => ({ id, kind: 'note', body, user_nom: 'Hamza Alami', created_at })
+    it('le dernier mot du jour s’affiche ; ni celui de la veille, ni une note ordinaire', async () => {
+      installationsApi.getHistorique.mockResolvedValueOnce({ data: [
+        mot(4, '2026-12-18T17:40:00', 'Clés rendues au gardien.'),
+        mot(2, '2026-12-18T17:10:00', 'Un mot pour demain : Brouillon.'),
+        mot(3, '2026-12-18T17:29:00', 'Un mot pour demain : Reste la rangée nord.'),
+        mot(1, '2026-12-17T17:29:00', 'Un mot pour demain : La veille.')] })
+      render(<FinDeJournee stop={rouverte()} date={DATE} onRetour={() => {}} />)
+      expect(await screen.findByText('Mot laissé pour demain : « Reste la rangée nord. »')).toBeInTheDocument()
+      expect(installationsApi.getHistorique).toHaveBeenCalledWith(12)
+      expect(screen.queryByText(/Aucun mot laissé/)).not.toBeInTheDocument()
+    })
+    it('historique relu sans mot : « Aucun mot laissé » ; relecture impossible : on ne l’affirme pas', async () => {
+      const vide = render(<FinDeJournee stop={rouverte()} date={DATE} onRetour={() => {}} />)
+      expect(await screen.findByText('Aucun mot laissé pour demain.')).toBeInTheDocument()
+      vide.unmount()
+      installationsApi.getHistorique.mockRejectedValueOnce(new Error('réseau'))
+      render(<FinDeJournee stop={rouverte()} date={DATE} onRetour={() => {}} />)
+      expect(await screen.findByText(/n’a pas pu être relu/)).toBeInTheDocument()
+      expect(screen.queryByText(/Aucun mot laissé/)).not.toBeInTheDocument()
+    })
   })
 
   it('fix-tel S2 — « 148 numéros relevés · total à renseigner » (total null)', () => {

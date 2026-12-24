@@ -7,7 +7,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { polyfillResizeObserver } from '../../../test/selectNatif'
-import { reponseContrat } from '../../../test/fixtures/contractSamples'
+import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
 /* ACHT1200 — la fiche v2 se rend DANS le dialogue gardé, au-dessus de « Tout le
    détail » : les 7 onglets restent rendus (mutant « fiche à la place des
@@ -352,10 +352,9 @@ describe('Fiche plein écran — rail de la coque', () => {
 })
 
 describe('ACHT1902 — coche du responsable « le client a confirmé »', () => {
-  // Recopie de `exemple_a_confirmer` / `exemple` / `exemple_erreur_409` (chantier_confirmation_date_pose.json, lot srv-terrain).
-  const A_CONFIRMER = { installation: 101, etat: 'a_confirmer', date: '2026-12-23', confirmee_le: null, canal: null, par: null,
-    date_proposee: null, proposee_le: null, tache: null, peut_confirmer: true }
-  const CONFIRMEE = { ...A_CONFIRMER, etat: 'confirmee', confirmee_le: '2026-12-19T10:42:00+00:00', canal: 'telephone', par: 'Salma Idrissi' }
+  const contratPose = (nom) => exempleContrat('installations', 'chantier_confirmation_date_pose', nom)
+  const A_CONFIRMER = { ...contratPose('exemple_a_confirmer'), installation: 101 }
+  const CONFIRMEE = { ...contratPose('exemple'), installation: 101 }
 
   it('relit la question, envoie la date de pose servie, puis relit la fiche et le fil', async () => {
     api.getConfirmationDatePose = vi.fn(() => Promise.resolve({ data: A_CONFIRMER }))
