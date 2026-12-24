@@ -456,6 +456,14 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(regle('.chantiers-v2 .ch-journee__h2-rang')).toMatch(/justify-content: space-between/)
   })
 
+  it('lot 3 — feuille : filet des listes après la tuile (64 px), lien « Voir la liste » en couleur de lien', () => {
+    const regle = (sel) => css.slice(css.indexOf(`${sel} {`)).split('}')[0]
+    expect(regle('.chantiers-v2 .ch-journee__ligne + .ch-journee__ligne::before')).toMatch(/left: 64px/)
+    expect(css).not.toMatch(/\.ch-journee__ligne \+ \.ch-journee__ligne \{ border-top/)
+    expect(regle('.chantiers-v2 .ch-journee__voir')).toMatch(/color: var\(--ch-lien\)/)
+    expect(regle('.chantiers-v2 .ch-journee__ligne--charge')).toMatch(/padding: 0 4px 0 12px/)
+  })
+
   const arret = (exemple) => ({
     ...exemple,
     stops: exemple.stops.map((s) => ({

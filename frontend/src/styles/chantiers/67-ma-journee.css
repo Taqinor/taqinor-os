@@ -127,9 +127,15 @@
 .chantiers-v2 .ch-journee__demain-nom {
   flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
 }
-.chantiers-v2 .ch-journee__ligne--charge { min-height: 48px; gap: 12px; padding: 0 12px; }
-.chantiers-v2 .ch-journee__ligne + .ch-journee__ligne { border-top: 1px solid var(--ch-filet); }
-.chantiers-v2 .ch-journee__ligne > svg { color: var(--ch-texte-2); }
+.chantiers-v2 .ch-journee__ligne--charge { min-height: 48px; gap: 12px; padding: 0 4px 0 12px; }
+/* Lot 3 (comparaison à la maquette) — le filet entre deux lignes part APRÈS la
+   tuile (64 px), il ne traverse pas la carte ; chevron en texte-3. */
+.chantiers-v2 .ch-journee__ligne { position: relative; }
+.chantiers-v2 .ch-journee__ligne + .ch-journee__ligne { margin-top: 1px; }
+.chantiers-v2 .ch-journee__ligne + .ch-journee__ligne::before {
+  content: ""; position: absolute; left: 64px; right: 0; top: -1px; height: 1px; background: var(--ch-filet);
+}
+.chantiers-v2 .ch-journee__ligne > svg { color: var(--ch-texte-3); }
 .chantiers-v2 .ch-journee__tuile {
   display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
   width: 40px; height: 40px; border-radius: 12px; background: var(--ch-fond); color: var(--ch-texte-1);
@@ -157,7 +163,7 @@
 .chantiers-v2 .ch-journee__ligne--demain .ch-journee__petit strong { font-weight: 600; color: var(--ch-texte-1); }
 .chantiers-v2 .ch-journee__voir {
   flex: none; min-height: 44px; display: flex; align-items: center; padding: 0 10px; border-radius: 10px;
-  font-size: 14px; font-weight: 600; color: var(--ch-or-texte); text-decoration: none;
+  font-size: 14px; font-weight: 600; color: var(--ch-lien); text-decoration: none;
 }
 /* fid-tel-2 — le résumé tient sur UNE ligne (maquette « 60 panneaux, 4 rails »). */
 .chantiers-v2 .ch-journee__charge {
