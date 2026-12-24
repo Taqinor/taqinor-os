@@ -1375,6 +1375,46 @@ describe('Lot 64 — « Guidé » fonctionne quand l’adresse porte ?mode=exper
   }, 60_000)
 })
 
+/* ACAL1253 — la duplication se confirme depuis « Avancé » : la liste « Lead de la copie » est un popover Radix (rôle
+   `dialog`, posé hors de la feuille). L'ouvrir ne referme pas la feuille ; un vrai dialogue ouvert depuis elle, si. */
+describe('ACAL1253 — « Avancé » reste ouvert quand une liste s’ouvre depuis lui', () => {
+  const rendre = async (popover) => {
+    mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+            renderAtelierPanneaux={() => (
+              <button type="button" onClick={() => {
+                const hote = document.createElement('div')
+                if (popover) hote.setAttribute('data-radix-popper-content-wrapper', '')
+                hote.setAttribute('data-testid', 'temoin-ouvert')
+                hote.innerHTML = '<div role="dialog"></div>'
+                document.body.appendChild(hote)
+              }}>Lead de la copie</button>
+            )} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByTestId('cal-rail-avance', {}, { timeout: DELAI_PANNEAU }))
+    const feuille = screen.getByRole('dialog', { name: 'Avancé' })
+    fireEvent.click(within(feuille).getByRole('button', { name: 'Lead de la copie' }))
+    // La feuille relit les dialogues 50, 400 puis 1 500 ms après le clic.
+    await act(() => new Promise((suite) => setTimeout(suite, 600)))
+  }
+  afterEach(() => { document.querySelectorAll('[data-testid="temoin-ouvert"]').forEach((n) => n.remove()) })
+
+  it('ACAL1253 — la liste déroulante (popover) laisse la feuille ouverte', async () => {
+    await rendre(true)
+    expect(screen.getByRole('dialog', { name: 'Avancé' })).toBeVisible()
+  }, 60_000)
+
+  it('ACAL1253 — un vrai dialogue ouvert depuis la feuille la referme toujours', async () => {
+    await rendre(false)
+    expect(screen.queryByRole('dialog', { name: 'Avancé' })).toBeNull()
+  }, 60_000)
+})
+
 /* ACAL1801 — Documents (comme Résultats) est un cadre PLEIN : la coque ne porte pas `data-cadre='carte'`, donc le bandeau et
    le rail restent opaques sur le papier (la règle de feuille est gardée par themeAtelier.test.mjs). Par la VRAIE coque. */
 describe('ACAL1801 — Résultats et Documents sont en cadre plein (papier, pièces opaques)', () => {
