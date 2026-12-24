@@ -356,6 +356,20 @@ _AUTRE_OBJET_RE = re.compile(
     re.IGNORECASE)
 
 
+def _parenthese_detachee(morceau) -> list:
+    """« 15 ans produit (30 ans à 87,4 %) » : la parenthèse dit une AUTRE garantie,
+    datée, que celle qui la précède ; elle devient un morceau à elle. Sinon ``[]``."""
+    coupe = re.fullmatch(r"([^()]*)\(([^()]*)\)([^()]*)", morceau)
+    if not coupe:
+        return []
+    avant, dedans, apres = coupe.groups()
+    durees, autres = ({d.casefold() for d in _DUREE_DITE_RE.findall(partie)} for partie in (avant, dedans))
+    if (durees and autres - durees and _nature_garantie(dedans) == "performance"
+            and _nature_garantie(avant) in ("produit", "constructeur", "nue")):
+        return [avant, dedans, apres]
+    return []
+
+
 def _morceaux_garantie(texte) -> list:
     """Le texte découpé en ``[séparateur, morceau]``. Un morceau qui parle du produit
     ET de la performance (« 15 ans produit 30 ans performance ») est coupé là où
@@ -363,6 +377,10 @@ def _morceaux_garantie(texte) -> list:
     brut = ["", *_SEPARATEUR_GARANTIES_RE.split(texte)]
     morceaux = []
     for separateur, morceau in zip(brut[::2], brut[1::2]):
+        detaches = _parenthese_detachee(morceau)
+        if detaches:
+            morceaux += [[separateur, detaches[0]], ["(", detaches[1]], [")", detaches[2]]]
+            continue
         coupe = None
         if _PRODUIT_DIT_RE.search(morceau) and _PERFORMANCE_DITE_RE.search(morceau):
             reperes = sorted(
@@ -403,7 +421,10 @@ def _morceaux_du_champ(morceaux, nature):
     """Les rangs des morceaux qui parlent de la garantie ``nature`` et d'elle seule ;
     liste vide quand rien ne les isole sans doute : le texte ne sera pas réécrit."""
     natures = [_nature_garantie(morceau) for _, morceau in morceaux]
-    durees = [len(_DUREE_DITE_RE.findall(_TAUX_ENTRE_PARENTHESES_RE.sub("", morceau))) for _, morceau in morceaux]
+    # « 30 ans performance (87,4 % à 30 ans) » : la parenthèse date le taux du champ
+    # performance. Pour le champ produit, c'est une autre garantie : elle compte.
+    durees = [len(_DUREE_DITE_RE.findall(
+        morceau if nature == "produit" else _TAUX_ENTRE_PARENTHESES_RE.sub("", morceau))) for _, morceau in morceaux]
 
     def rangs(*voulues, datees=False):
         return [i for i, n in enumerate(natures) if n in voulues and (durees[i] or not datees)]

@@ -405,6 +405,16 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
         ('15 ans produit, 30 ans performance, puissance onduleur 10 ans',
          '12 ans produit, 30 ans performance, puissance onduleur 10 ans',
          '15 ans produit, 25 ans performance, puissance onduleur 10 ans'),
+        # La garantie de performance écrite entre parenthèses reste.
+        ('15 ans produit (30 ans à 87,4 %)',
+         '12 ans produit (30 ans à 87,4 %)', '15 ans produit (25 ans performance)'),
+        ('15 ans produit (87,4 % à 30 ans)',
+         '12 ans produit (87,4 % à 30 ans)', '15 ans produit (25 ans performance)'),
+        ('Garantie constructeur 15 ans (87,4 % à 30 ans)',
+         '12 ans produit (87,4 % à 30 ans)', 'Garantie constructeur 15 ans (25 ans performance)'),
+        ('Garantie produit 15 ans (puissance 87,4 % après 30 ans), connecteurs 10 ans',
+         '12 ans produit (puissance 87,4 % après 30 ans), connecteurs 10 ans',
+         'Garantie produit 15 ans (25 ans performance), connecteurs 10 ans'),
         # Morceau impossible à isoler sans doute : rien n'est réécrit.
         ('Garantie 15 ans performance 30 ans', None, None), ('15/30 ans', None, None),
         ('15 / 30 ans produit / performance', None, None),
