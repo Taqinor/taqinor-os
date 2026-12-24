@@ -185,7 +185,7 @@
         "installation_id": 107,
         "reference": "CHT-202612-0107",
         "titre": "Ferme Aït Lahcen — Berrechid",
-        "detail": "Client sans nouvelle depuis 9 jours (attente de livraison).",
+        "detail": "Client sans nouvelle depuis 9 jours.",
         "bouton": "Donner des nouvelles",
         "geste": "donner_nouvelles"
       }

@@ -19,6 +19,8 @@ aujourd'hui est servie ``indisponible`` avec son motif et son « jusqu'au »,
 une ligne la dit dans les 7 jours, et le retard d'un chantier dont l'équipe de
 pose était absente à la date de fin prévue porte ce motif en ``cause``.
 ACHT1901 — ``meteo_a_risque`` : prévisions lues dans le seul cache.
+ACHT1904 — « client sans nouvelle » : ``dernieres_nouvelles`` (en lot), seuil
+``SEUIL_SANS_NOUVELLE_JOURS``.
 
 Rejeu C9 — « Aujourd'hui » : la fenêtre est ``date_de_pose.dans_les_7_jours``
 (aujourd'hui et J+7 compris, la même que le bandeau du Matériel) ; une
@@ -31,6 +33,8 @@ qui ne change pas le statut) vaut « sur site ».
 from datetime import timedelta
 from decimal import Decimal
 
+from django.apps import apps as django_apps
+from django.db.models import Max
 from django.utils import timezone
 
 from core.dates import aujourd_hui_local
@@ -41,6 +45,11 @@ from .models import Equipe, Installation, Intervention
 from .prochaine_action import voit_montants_vente
 from .retard_chantier import retard_du_chantier
 from .selectors_lot import statuts_avant_pose
+
+#: ACHT1904 (D-CHL5-5) — un client est « sans nouvelle » après N jours.
+SEUIL_SANS_NOUVELLE_JOURS = 7
+#: Prises de contact du CRM qui valent une nouvelle donnée au client.
+_CONTACTS_CRM = ('appel', 'whatsapp', 'email')
 
 _JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
 _MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
@@ -160,6 +169,12 @@ def synthese(queryset, user, company, aujourd_hui=None):
         par_etape_montant, total, nb_etapes = _a_encaisser(
             company, user, qs_ids, statut_de, devis_par_chantier.get)
     libelles = dict(Installation.Statut.choices)
+    nouvelles = dernieres_nouvelles(company, actifs)
+    sans_nouvelle = sorted(
+        ({'installation_id': c.pk, 'jours': (jour - nouvelles[c.pk]).days,
+          'derniere_nouvelle': nouvelles[c.pk].isoformat()}
+         for c in actifs if (jour - nouvelles[c.pk]).days >= SEUIL_SANS_NOUVELLE_JOURS),
+        key=lambda x: (-x['jours'], x['installation_id']))
     out = {
         'date': jour.isoformat(),
         'en_cours': en_cours,
@@ -176,6 +191,8 @@ def synthese(queryset, user, company, aujourd_hui=None):
         'retards': retards,
         'prets_a_poser': {'nombre': len(prets), 'chantiers': prets},
         'positions': [_position(c) for c in actifs],
+        'clients_sans_nouvelle': {'seuil_jours': SEUIL_SANS_NOUVELLE_JOURS,
+                                  'chantiers': sans_nouvelle},
     }
     if droit_ventes:
         out['a_encaisser'] = {
@@ -185,6 +202,78 @@ def synthese(queryset, user, company, aujourd_hui=None):
     out['_actifs'] = actifs
     out['_materiel'] = materiel
     return out
+
+
+def _jour_local(instant):
+    return timezone.localtime(instant).date() if instant is not None else None
+
+
+def dernieres_nouvelles(company, chantiers):
+    """ACHT1904 — ``{pk: date}`` de la dernière nouvelle donnée au client de
+    chaque chantier, EN LOT (cinq requêtes quel que soit le nombre de
+    chantiers). Comptent (D-CHL5-5) : un message au client (WhatsApp ou
+    courriel notés au CRM, avis de livraison en route), un appel noté où le
+    client a été joint (un appel « non joint » n'est pas une nouvelle), une
+    visite (visite technique réalisée, arrivée de l'équipe sur le site) et un
+    passage d'étape du chantier. Plancher : la création du chantier (un
+    chantier neuf n'est pas « sans nouvelle »).
+
+    CRM et visites sont lus par leur nom de modèle (``apps.get_model``, comme
+    ``carte_chantier`` pour le stock) : aucun import de leurs modèles."""
+    chantiers = list(chantiers)
+    dernier = {c.pk: _jour_local(c.date_creation) for c in chantiers}
+    if not chantiers:
+        return dernier
+    ids = list(dernier)
+
+    def retenir(pk, instant):
+        d = _jour_local(instant)
+        if d is not None and pk in dernier and (dernier[pk] is None or d > dernier[pk]):
+            dernier[pk] = d
+
+    from .models import InstallationActivity
+    livraison = django_apps.get_model('installations', 'Livraison')
+    for pk, instant in (InstallationActivity.objects
+                        .filter(company=company, installation_id__in=ids, field='statut')
+                        .values('installation_id').annotate(d=Max('created_at'))
+                        .values_list('installation_id', 'd')):
+        retenir(pk, instant)
+    for pk, instant in (Intervention.objects
+                        .filter(company=company, installation_id__in=ids, annulee=False,
+                                arrivee_site_le__isnull=False)
+                        .values('installation_id').annotate(d=Max('arrivee_site_le'))
+                        .values_list('installation_id', 'd')):
+        retenir(pk, instant)
+    for pk, instant in (livraison.objects
+                        .filter(company=company, installation_id__in=ids,
+                                notifie_transit_le__isnull=False)
+                        .values('installation_id').annotate(d=Max('notifie_transit_le'))
+                        .values_list('installation_id', 'd')):
+        retenir(pk, instant)
+    par_lead = {}
+    for c in chantiers:
+        lead_id = c.lead_id or (c.devis.lead_id if c.devis_id else None)
+        if lead_id:
+            par_lead.setdefault(lead_id, []).append(c.pk)
+    if par_lead:
+        activite = django_apps.get_model('crm', 'LeadActivity')
+        visite = django_apps.get_model('visites', 'VisiteTerrain')
+        for lead_id, instant in (activite.objects
+                                 .filter(company=company, lead_id__in=list(par_lead),
+                                         kind__in=_CONTACTS_CRM)
+                                 .exclude(kind='appel', outcome='non_joint')
+                                 .values('lead_id').annotate(d=Max('created_at'))
+                                 .values_list('lead_id', 'd')):
+            for pk in par_lead[lead_id]:
+                retenir(pk, instant)
+        for lead_id, instant in (visite.objects
+                                 .filter(company=company, lead_id__in=list(par_lead),
+                                         date_realisee__isnull=False)
+                                 .values('lead_id').annotate(d=Max('date_realisee'))
+                                 .values_list('lead_id', 'd')):
+            for pk in par_lead[lead_id]:
+                retenir(pk, instant)
+    return {pk: d or aujourd_hui_local() for pk, d in dernier.items()}
 
 
 def _causes_des_retards(company, retards, par, jour):
@@ -402,6 +491,17 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour, interventions=())
                 # ACHT1512 — la phrase de la carte de « Par étape », une source.
                 'titre': _titre(c), 'detail': f'{phrase_reception(c, jour)}.',
                 'bouton': 'Fixer la réception', 'geste': 'fixer_reception'})
+    # ACHT1904 — client sans nouvelle : après les réceptions, jamais en
+    # double d'un retard (sa ligne dit déjà « Replanifier et prévenir »).
+    en_retard = {r['installation_id'] for r in donnees['retards']}
+    for s in donnees.get('clients_sans_nouvelle', {}).get('chantiers', ()):
+        c = par_pk.get(s['installation_id'])
+        if c is None or c.pk in en_retard:
+            continue
+        a_regler.append({
+            'genre': 'client_sans_nouvelle', 'installation_id': c.pk, 'reference': c.reference,
+            'titre': _titre(c), 'detail': f"Client sans nouvelle depuis {s['jours']} jours.",
+            'bouton': 'Donner des nouvelles', 'geste': 'donner_nouvelles'})
     return a_regler
 
 

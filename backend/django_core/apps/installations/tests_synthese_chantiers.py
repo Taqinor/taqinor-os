@@ -602,3 +602,95 @@ class ContratLot3SyntheseTests(TestCase):
              risques[0]['nature'], risques[0]['causes']),
             (demain.isoformat(), 'Fès', inst.pk, 'electricite', ['vent']))
         self.assertTrue(risques[0]['texte'].startswith('Vent fort annoncé '))
+
+    def _vieux_chantier(self, jours, **kw):
+        """Chantier créé il y a ``jours`` jours (``date_creation`` est posée
+        à l'enregistrement : on la recule en base)."""
+        from django.utils import timezone
+        c = self._chantier(**kw)
+        Installation.objects.filter(pk=c.pk).update(
+            date_creation=timezone.now() - timedelta(days=jours))
+        return c
+
+    def _sans_nouvelle(self):
+        return {x['installation_id']: x
+                for x in self._get('synthese')['clients_sans_nouvelle']['chantiers']}
+
+    def test_acht1904_client_sans_nouvelle_depuis_7_jours_dit_dans_a_regler(self):
+        """ACHT1904 — un chantier sans aucune nouvelle depuis 9 jours est servi
+        dans la synthèse et dans « À régler » (forme du contrat) ; un chantier
+        de 6 jours ou d'aujourd'hui n'y est pas ; un chantier en retard garde
+        sa seule ligne de retard."""
+        muet = self._vieux_chantier(9, site_ville='Berrechid',
+                                    date_pose_prevue=self.jour + timedelta(days=20))
+        recent = self._vieux_chantier(6)
+        neuf = self._chantier()
+        retard = self._vieux_chantier(30, date_pose_prevue=self.jour - timedelta(days=4))
+        sans = self._sans_nouvelle()
+        self.assertEqual(sans[muet.pk], {
+            'installation_id': muet.pk, 'jours': 9,
+            'derniere_nouvelle': (self.jour - timedelta(days=9)).isoformat()})
+        self.assertNotIn(recent.pk, sans)
+        self.assertNotIn(neuf.pk, sans)
+        self.assertIn(retard.pk, sans)   # le drapeau reste servi à la carte
+        lignes = self._get('aujourdhui')['a_regler']
+        les_miennes = [x for x in lignes if x['genre'] == 'client_sans_nouvelle']
+        self.assertEqual([x['installation_id'] for x in les_miennes], [muet.pk])
+        attendu = next(x for x in AUJOURDHUI['exemple']['a_regler']
+                       if x['genre'] == 'client_sans_nouvelle')
+        self.assertEqual(set(les_miennes[0]), set(attendu))
+        self.assertEqual(
+            (les_miennes[0]['detail'], les_miennes[0]['bouton'], les_miennes[0]['geste']),
+            ('Client sans nouvelle depuis 9 jours.', 'Donner des nouvelles', 'donner_nouvelles'))
+        self.assertEqual([x['genre'] for x in lignes if x['installation_id'] == retard.pk],
+                         ['retard'])
+
+    def test_acht1904_message_appel_joint_et_passage_d_etape_valent_nouvelle(self):
+        """ACHT1904 — un WhatsApp noté au CRM, un appel où le client a été
+        joint et un passage d'étape remettent le compteur à zéro ; un appel
+        « non joint » non ; le CRM d'une autre société n'est jamais lu."""
+        from django.utils import timezone
+        from apps.crm.models import Lead, LeadActivity
+        from apps.installations.models import InstallationActivity
+
+        def chantier_avec_lead():
+            lead = Lead.objects.create(company=self.company, nom=f'Lead {next(_seq)}')
+            return self._vieux_chantier(12, lead=lead), lead
+
+        def noter(lead, jours, company=None, **kw):
+            a = LeadActivity.objects.create(company=company or self.company, lead=lead, **kw)
+            LeadActivity.objects.filter(pk=a.pk).update(
+                created_at=timezone.now() - timedelta(days=jours))
+
+        whatsapp, lead = chantier_avec_lead()
+        noter(lead, 2, kind='whatsapp')
+        joint, lead = chantier_avec_lead()
+        noter(lead, 3, kind='appel', outcome='joint')
+        non_joint, lead = chantier_avec_lead()
+        noter(lead, 1, kind='appel', outcome='non_joint')
+        ailleurs, lead = chantier_avec_lead()
+        noter(lead, 1, company=_societe('acht1904-autre'), kind='email')
+        etape = self._vieux_chantier(12)
+        InstallationActivity.objects.create(
+            company=self.company, installation=etape, kind='modification', field='statut')
+        sans = self._sans_nouvelle()
+        self.assertEqual(set(sans) & {whatsapp.pk, joint.pk, etape.pk}, set())
+        self.assertEqual((sans[non_joint.pk]['jours'], sans[ailleurs.pk]['jours']), (12, 12))
+
+    def test_acht1904_nombre_de_requetes_constant(self):
+        """ACHT1904 — la dernière nouvelle se lit EN LOT : autant de requêtes
+        pour treize chantiers que pour un."""
+        from apps.installations import synthese_chantiers as sc
+        self._vieux_chantier(9)
+
+        def mesure():
+            chantiers = list(Installation.objects.filter(company=self.company)
+                             .select_related('devis'))
+            with CaptureQueriesContext(connection) as ctx:
+                sc.dernieres_nouvelles(self.company, chantiers)
+            return len(ctx)
+        un = mesure()
+        for _ in range(12):
+            self._vieux_chantier(9)
+        self.assertEqual(mesure(), un)
+        self.assertEqual(sc.SEUIL_SANS_NOUVELLE_JOURS, 7)
