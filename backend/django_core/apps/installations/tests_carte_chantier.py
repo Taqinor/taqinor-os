@@ -394,6 +394,75 @@ class PhraseDEtatUtileTests(TestCase):
         fiche = self.api.get(f'{BASE}{inst.pk}/').data['prochaine_action']
         self.assertEqual(fiche['cle'], 'fixer_reception')
 
+    def _trois_lectures(self, pk, genre):
+        """``(carte de la liste, fiche, ligne d'Aujourd'hui)``. La fiche lit le
+        chantier RELU en base, jamais l'objet gardé en mémoire par le test."""
+        from apps.installations.carte_chantier import etat_de_la_fiche
+        carte = self._liste()[pk]['etat_carte']
+        fiche = etat_de_la_fiche(Installation.objects.get(pk=pk), self.user)
+        lignes = [a for a in self.api.get(f'{BASE}aujourdhui/').data['a_regler']
+                  if a['genre'] == genre and a['installation_id'] == pk]
+        self.assertEqual(len(lignes), 1)
+        return carte, fiche, lignes[0]
+
+    def test_manque_meme_phrase_carte_fiche_et_aujourdhui(self):
+        """ACHT1512 — un manque de matériel : mêmes mots sur la carte, la fiche
+        et la ligne d'Aujourd'hui. Échoue sans la correction : la ligne avait
+        son propre texte, « 1 article manque. », quand la carte disait « 1
+        article manque pour la pose du X », « Acompte reçu, matériel à
+        commander » ou « Pose en cours, 1 article manque »."""
+        from apps.installations.entete_chantier import _jour
+        from apps.installations.tests_prochaine_action import _acompte_paye, _chantier
+        inst, devis, client = _chantier(self.company, self.user)
+        _acompte_paye(self.company, devis, client)
+        jour = timezone.localdate() + datetime.timedelta(days=20)
+        S = Installation.Statut
+        for statut, date, phrase in (
+                (S.PLANIFIE, jour, f'1 article manque pour la pose du {_jour(jour)}'),
+                (S.PLANIFIE, None, 'Acompte reçu, matériel à commander'),
+                (S.EN_COURS, None, 'Pose en cours, 1 article manque')):
+            with self.subTest(phrase=phrase):
+                Installation.objects.filter(pk=inst.pk).update(
+                    statut=statut, date_pose_prevue=date,
+                    bom=[{'produit_id': self.produit.id, 'quantite': 8}])
+                carte, fiche, ligne = self._trois_lectures(inst.pk, 'manque')
+                self.assertEqual(carte, {'niveau': 'a_regler', 'libelle': phrase})
+                self.assertEqual(fiche, carte)
+                self.assertEqual(ligne['detail'], f"{carte['libelle']}.")
+
+    def test_manque_garde_son_fait_quand_la_carte_dit_un_retard(self):
+        """ACHT1512 — la carte dit le plus urgent (le retard) ; la ligne du
+        manque garde son fait, avec les mots de la carte. Échoue sans la
+        correction : elle disait « 1 article manque. », sans la pose."""
+        from apps.installations.entete_chantier import _jour
+        from apps.installations.tests_prochaine_action import _acompte_paye, _chantier
+        inst, devis, client = _chantier(self.company, self.user)
+        _acompte_paye(self.company, devis, client)
+        jour = timezone.localdate() - datetime.timedelta(days=4)
+        Installation.objects.filter(pk=inst.pk).update(
+            date_pose_prevue=jour, bom=[{'produit_id': self.produit.id, 'quantite': 8}])
+        carte, fiche, ligne = self._trois_lectures(inst.pk, 'manque')
+        self.assertEqual(carte, {'niveau': 'a_regler', 'libelle': 'En retard de 4 jours'})
+        self.assertEqual(fiche, carte)
+        self.assertEqual(ligne['detail'], f'1 article manque pour la pose du {_jour(jour)}.')
+
+    def test_tranche_due_meme_phrase_carte_fiche_et_aujourdhui(self):
+        """ACHT1512 — une tranche due : ``etat`` de la ligne d'Aujourd'hui =
+        l'état de la carte et de la fiche, sans montant. Échoue sans la
+        correction : la ligne n'avait pas d'``etat``, seulement son propre
+        texte (« À encaisser : Acompte (…). »)."""
+        inst, _devis, _client = self._receptionne()
+        S = Installation.Statut
+        for statut, phrase in ((S.RECEPTIONNE, 'Acompte à encaisser'),
+                               (S.PLANIFIE, 'Acompte attendu')):
+            with self.subTest(phrase=phrase):
+                Installation.objects.filter(pk=inst.pk).update(
+                    statut=statut, date_pose_prevue=None)
+                carte, fiche, ligne = self._trois_lectures(inst.pk, 'a_encaisser')
+                self.assertEqual(carte, {'niveau': 'a_surveiller', 'libelle': phrase})
+                self.assertEqual(fiche, carte)
+                self.assertEqual(ligne['etat'], carte)
+
     def test_signe_sans_date_dit_l_acompte_pas_la_colonne(self):
         inst = self._chantier(requis=3, statut=Installation.Statut.SIGNE)
         etat = self._liste()[inst.pk]['etat_carte']

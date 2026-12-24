@@ -59,7 +59,8 @@ from django.utils import timezone
 from core.dates import aujourd_hui_local
 
 from .carte_chantier import (
-    initiale_equipe, niveaux_des_chantiers, phrase_reception, position_du_site, resumes_materiel)
+    initiale_equipe, niveaux_des_chantiers, phrase_du_fait, phrase_reception, position_du_site,
+    resumes_materiel)
 from .date_de_pose import FENETRE_JOURS, equipe_de_pose, poses_par_chantier
 from .jalon_reception import _STATUT_JALON_SUIVI, CLES_TRANCHE_PAR_PHASE, TRANCHE_INTERMEDIAIRE
 from .models import Equipe, Installation, Intervention, JalonProjet
@@ -370,7 +371,7 @@ def synthese(queryset, user, company, aujourd_hui=None):
     # manque sur une pose en cours reste dit dans « À régler » (``manquants``).
     en_manque = chantiers_en_manque(avant, materiel)
     # Même niveau que la carte et la fiche ; un retard y est « à régler ».
-    niveaux = niveaux_des_chantiers(actifs, jour, materiel, par)
+    faits, niveaux = niveaux_des_chantiers(actifs, jour, materiel, par)
     en_retard = {r['installation_id'] for r in retards}
     nb_a_regler = sum(1 for pk, niveau in niveaux.items()
                       if niveau == 'a_regler' and pk not in en_retard)
@@ -428,6 +429,7 @@ def synthese(queryset, user, company, aujourd_hui=None):
     out['_actifs'] = actifs
     out['_materiel'] = materiel
     out['_argent'] = argent
+    out['_faits'] = faits   # ceux de la carte, déjà lus : pour ses mots
     out['_a_confirmer'] = a_confirmer
     return out
 
@@ -915,9 +917,24 @@ def _ligne_conflit(conflit, ivs, jour):
         'installation_ids': list(dict.fromkeys(i.installation_id for i in ivs))}
 
 
-def _ligne_argent(chantier, tranches):
+def _etat_argent(chantier, tranches, faits):
+    """ACHT1512 — ``{niveau, libelle}`` de l'argent dû, dans les mots de la
+    carte (``phrase_du_fait``) : l'acompte pas reçu avant la pose, sinon la
+    première tranche due, celle que la carte nomme."""
+    fait = 'argent'
+    if (tranches[0]['cle'].split('#')[0] == 'acompte' and not faits.get('acompte')
+            and Installation.canonical_statut(chantier.statut) in statuts_avant_pose()):
+        fait = 'acompte'
+    niveau, libelle = phrase_du_fait(
+        fait, chantier, {**faits, 'tranche_due': tranches[0]['libelle']})
+    return {'niveau': niveau, 'libelle': libelle}
+
+
+def _ligne_argent(chantier, tranches, faits=None):
     """ACHT1530 — UNE ligne par chantier, qui nomme chaque tranche due (jamais
-    deux lignes du même chantier) ; montant dit seulement s'il est servi."""
+    deux lignes du même chantier) ; montant dit seulement s'il est servi.
+    ACHT1512 — ``etat`` redit l'argent dû avec les mots de la carte, sans
+    montant ; ``faits`` : ceux de la carte (aucun pour un chantier clôturé)."""
     from .fil_chantier import _en_dh
     detail = ', '.join(
         t['libelle'] + (f" ({_en_dh(t['montant_ttc'])})" if t['montant_ttc'] is not None else '')
@@ -926,6 +943,7 @@ def _ligne_argent(chantier, tranches):
     return {
         'genre': 'a_encaisser', 'installation_id': chantier.pk, 'reference': chantier.reference,
         'titre': _titre(chantier), 'detail': f'À encaisser : {detail}.',
+        'etat': _etat_argent(chantier, tranches, faits or {}),
         'bouton': "Demander l'acompte" if acompte_seul else "Voir l'argent",
         'geste': 'demander_acompte' if acompte_seul else 'facturer_etape',
         'nb_tranches': len(tranches), 'total_ttc': _total_servi(tranches)}
@@ -941,8 +959,12 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
     a SA ligne (``_conflits_a_venir``) : il n'est plus redit ici.
 
     ACHT1904 — une ligne par FAIT : un chantier en retard dont le client est
-    aussi sans nouvelle a ses deux lignes, le retard d'abord."""
+    aussi sans nouvelle a ses deux lignes, le retard d'abord.
+
+    ACHT1512 — le manque et l'argent dû se disent avec les mots de la carte
+    (``carte_chantier.phrase_du_fait``), depuis les faits déjà lus."""
     a_regler = []
+    faits = donnees.get('_faits', {})
     par_pk = {c.pk: c for c in actifs}
     for r in donnees['retards']:
         n = r['jours_retard']
@@ -952,11 +974,12 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
             'detail': f"En retard de {n} jour{'s' if n > 1 else ''}.",
             'bouton': 'Replanifier et prévenir', 'geste': 'replanifier_prevenir'})
     for c in donnees['_manquants']:
-        n = materiel[c.pk]['manques']
+        _niveau, phrase = phrase_du_fait(
+            'manque', c, {**faits.get(c.pk, {}), 'manques': materiel[c.pk]['manques']})
         a_regler.append({
             'genre': 'manque', 'installation_id': c.pk, 'reference': c.reference,
             'titre': _titre(c),
-            'detail': f"{n} article{'s' if n > 1 else ''} manque{'nt' if n > 1 else ''}.",
+            'detail': f'{phrase}.',
             'bouton': 'Commander les manques' if peut_commander else None,
             'geste': 'commander_manques' if peut_commander else None})
     for c in actifs:
@@ -967,7 +990,7 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
                 'titre': _titre(c), 'detail': f'{phrase_reception(c, jour)}.',
                 'bouton': 'Fixer la réception', 'geste': 'fixer_reception'})
     for c, tranches in donnees.get('_argent', ()):
-        a_regler.append(_ligne_argent(c, tranches))
+        a_regler.append(_ligne_argent(c, tranches, faits.get(c.pk)))
     # ACHT1904 — client sans nouvelle : en dernier, donc après le retard du
     # même chantier s'il en a un (deux faits, deux gestes).
     for s in donnees.get('clients_sans_nouvelle', {}).get('chantiers', ()):
