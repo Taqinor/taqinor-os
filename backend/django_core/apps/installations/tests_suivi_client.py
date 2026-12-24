@@ -72,7 +72,12 @@ class SuiviClientTests(TestCase):
         call_command('init_roles', verbosity=0)
         self.directeur = self._user('Directeur')
         self.commercial = self._user('Commercial', first_name='Salma')
-        self.chef = self._user('Technicien', first_name='Hamza', username='hamza.connexion')
+        # PC5-03 (décision de l'orchestrateur, tour 5) et critique M3 : un
+        # prénom qui n'est que le début de l'identifiant d'un compte SANS nom
+        # de famille n'est pas servi au client. Le chef de ce jeu a donc son
+        # nom de famille (jamais montré), comme un vrai compte renseigné.
+        self.chef = self._user('Technicien', first_name='Hamza', last_name='Alami',
+                               username='hamza.connexion')
         n = next(_seq)
         client = Client.objects.create(
             company=self.company, nom='Bennani', prenom='Youssef',
@@ -101,10 +106,11 @@ class SuiviClientTests(TestCase):
             fenetre_debut=time(8, 0), fenetre_fin=time(9, 0))
         self.token = self.interv.ensure_lien_client_token()
 
-    def _user(self, nom, first_name='', username=None):
+    def _user(self, nom, first_name='', username=None, last_name=''):
         return User.objects.create_user(
             username=username or f'acht1370-{next(_seq)}', password='x', company=self.company,
-            first_name=first_name, role=Role.objects.get(company=self.company, nom=nom))
+            first_name=first_name, last_name=last_name,
+            role=Role.objects.get(company=self.company, nom=nom))
 
     def _personnel(self, user=None, inst=None):
         return _auth(user or self.directeur).get(f'{BASE}{(inst or self.inst).id}/suivi-client/')
@@ -478,7 +484,9 @@ class SuiviClientTests(TestCase):
         """Racine publique ``technicien_nom`` : le prénom SEUL, sinon ``null`` ;
         jamais l'identifiant, un courriel ni la raison sociale."""
         self.assertEqual(self._public().json()['technicien_nom'], 'Hamza')
+        self.assertNotIn('Alami', self._public().content.decode())
         for champs in ({'first_name': '', 'last_name': ''},
+                       {'first_name': 'Hamza', 'last_name': ''},  # PC5-03 : début de l'identifiant
                        {'first_name': 'hamza.connexion', 'last_name': ''},
                        {'first_name': 'hamza@example.invalid', 'last_name': ''},
                        {'first_name': 'hamza', 'last_name': '', 'email': 'hamza@example.invalid'}):
