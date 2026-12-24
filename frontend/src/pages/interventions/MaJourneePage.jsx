@@ -485,16 +485,42 @@ function LigneDemain({ demain }) {
   const j = demain.jour_chantier
   const rang = libelleJour(j)
   const entier = `${quand} · ${[nom, rang].filter(Boolean).join(', ')}`
-  // Une seule ligne libre (l'heure de départ prend la seconde) et texte trop long pour
+  // Une seule ligne libre (l'heure prend la seconde) et texte trop long pour
   // 280 px : le jour s'abrège (« ven. 25 »), jamais le nom. Sinon la date reste entière.
-  const dit = demain.heure_depart_depot && `${quand} · ${nom}, jour ${j?.n}`.length > 40
-    ? `Demain ${fr(`${demain.date}T12:00:00`, { weekday: 'short', day: 'numeric' })}` : quand
+  const dit = heure && `${quand} · ${nom}, jour ${j?.n}`.length > 40 ? court : quand
   return (
-    <span className="ch-journee__demain" title={entier} data-deux-lignes={!demain.heure_depart_depot || undefined}>
+    <span className="ch-journee__demain" title={entier} data-deux-lignes={!heure || undefined}>
       <span className="ch-journee__demain-fixe">{dit}{nom || rang ? ' ·\u00a0' : ''}</span>
       {nom && <span className="ch-journee__demain-nom">{nom}</span>}
       {rang && <span className="ch-journee__demain-fixe">{nom ? ', ' : ''}{`jour\u00a0${j.n}`}</span>}
     </span>
+const LigneDemain = ({ demain }) => (
+  <LigneArret arret={demain} heure={!!demain.heure_depart_depot}
+    quand={`Demain ${jourLong(demain.date).replace(/ \S+$/, '')}`}
+    court={`Demain ${fr(`${demain.date}T12:00:00`, { weekday: 'short', day: 'numeric' })}`} />)
+
+// Tour 5 (T3-J1) — un arrêt d'AUJOURD'HUI n'est jamais caché : ceux qui restent après la carte
+// passent avant demain, dans l'ordre de l'heure promise au client ; sans heure, à la suite,
+// dans l'ordre de la tournée.
+function arretsSuivants(rows, courant) {
+  return rows.filter((r) => r !== courant && !r.annulee && !etatJournee(r))
+    .sort((a, b) => String(a.fenetre_debut ?? '99').localeCompare(String(b.fenetre_debut ?? '99')))
+}
+const heureCourte = (h) => String(h).slice(0, 5)
+function LigneSuivante({ arret }) {
+  const { fenetre_debut: debut, fenetre_fin: fin } = arret
+  return (
+    <div className="ch-journee__ligne ch-journee__ligne--demain">
+      <span className="ch-journee__tuile"><PictoCalendrier className="size-5.5" /></span>
+      <span className="ch-journee__libelle">
+        <LigneArret arret={arret} quand="Aujourd’hui" heure={!!debut} />
+        {debut && (
+          <span className="ch-journee__petit">{fin ? 'Attendu entre ' : 'Attendu à '}
+            <strong>{heureCourte(debut)}</strong>{fin && <> et <strong>{heureCourte(fin)}</strong></>}</span>)}
+      </span>
+    </div>
+  )
+}
   )
 }
 
