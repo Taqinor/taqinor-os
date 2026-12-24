@@ -710,13 +710,20 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
       plan_conception: { inclinaison_deg: 20, azimut_deg: 180 } }
     const pose = (azimut, inclinaison) => ({ ...INCOMPLET, pose: { ...INCOMPLET.pose,
       pans: [{ ...INCOMPLET.pose?.pans?.[0], azimut_deg: azimut, inclinaison_deg: inclinaison }] } })
-    for (const [azimut, inclinaison, nom] of [[90, 10, 'Est-Ouest 10°|orientée est 10°'], [180, 10, 'plein sud 10°']]) {
+    for (const [azimut, inclinaison] of [[90, 10], [180, 10]]) {
       const tuiles = tuilesClient({ zones: [ZONE] }, pose(azimut, inclinaison), ville)
       expect(tuiles.map((t) => t.cle)).toEqual(['panneaux', 'miseajour', 'kwc'])
       expect(tuiles[1].valeur).toBe('')
-      expect(tuiles[1].libelle).toMatch(new RegExp(`votre pose (${nom}) n’est pas encore simulée`))
+      expect(tuiles[1].libelle).toBe('Production en cours de calcul pour votre toiture')
+      expect(JSON.stringify(tuiles)).not.toMatch(/simulation|étape/i) // jamais une consigne d'atelier au client
     }
     expect(tuilesClient({ zones: [ZONE] }, pose(180, 20), ville).map((t) => t.cle)).toEqual(['panneaux', 'kwh', 'couverture'])
+    // L'écran entier, pas seulement les tuiles.
+    api.designContext.mockResolvedValue(contexteAvec(ville))
+    api.resultat.mockResolvedValue({ data: pose(90, 10) })
+    rendre()
+    expect(await screen.findByText('Production en cours de calcul pour votre toiture')).toBeInTheDocument()
+    expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/simulation|étape|kWh|MAD/i)
   })
 
   it('3D : la production est celle de la conception, jamais l’estimation du constructeur ; les pertes par défaut sont dites', async () => {
