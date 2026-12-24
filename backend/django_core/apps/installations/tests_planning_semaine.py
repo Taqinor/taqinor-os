@@ -730,16 +730,21 @@ class RelectureProduitPlanningTests(TestCase):
         """Les clés ajoutées sont lues EN LOT : 2 ou 6 chantiers, même nombre de
         requêtes (échouerait avec une lecture par carte)."""
         from django.db import connection
+        from unittest import mock
         from django.test.utils import CaptureQueriesContext
         from apps.installations import planning_semaine as module
         qs = Installation.objects.filter(company=self.company)
         mesures = []
-        for jours in (range(2), range(2, 6)):
-            for n in jours:
-                self._interv(self._chantier(f'C{n}', statut='planifie', bom=self._bom()),
-                             LUNDI + datetime.timedelta(days=n))
-            with CaptureQueriesContext(connection) as q:
-                data = module.planning_semaine(self.company, qs, self.user, LUNDI)
-            mesures.append((sum(c['nb_cartes'] for c in data['charge']), len(q)))
+        # Horloge gelée AVANT la semaine lue : les deux mesures portent des
+        # poses à venir, quel que soit le jour où la suite tourne.
+        with mock.patch('core.dates.aujourd_hui_local',
+                        return_value=LUNDI - datetime.timedelta(days=3)):
+            for jours in (range(2), range(2, 6)):
+                for n in jours:
+                    self._interv(self._chantier(f'C{n}', statut='planifie', bom=self._bom()),
+                                 LUNDI + datetime.timedelta(days=n))
+                with CaptureQueriesContext(connection) as q:
+                    data = module.planning_semaine(self.company, qs, self.user, LUNDI)
+                mesures.append((sum(c['nb_cartes'] for c in data['charge']), len(q)))
         self.assertEqual([m[0] for m in mesures], [2, 6])
         self.assertEqual(mesures[0][1], mesures[1][1])
