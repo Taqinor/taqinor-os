@@ -59,3 +59,32 @@ alignements. Vert : 0 échec sur 516.
 Aucun contre-exemple de chevauchement ni de panneau dans un obstacle ; le compte ne change à aucun alignement.
 Exécuté à la tête assemblée : `alignementRangees.test.ts` + parcours 146 verts, `npm run check` sans dépassement,
 forme et placement OK ; par la lane : `roofPro11` + parcours 2 736 verts. Non joué à l'écran.
+
+## 1. Numérotation des panneaux sans trou — construit, affichage seul
+
+Le numéro AFFICHÉ = « premier numéro » du pan + rang parmi les panneaux réellement posés ; l'identifiant stocké
+(`zones[].geometry.panels[].n`, clé `<pan>#<n>`) ne change pas.
+- `8c9d82eee7` serveur : une seule fonction, `services/numeros_panneaux.py`, lue par le plan de pose, le plan de
+  câblage, le DXF, le tableur, les chaînes et les messages. Rouge vu (tableur [2, 3, 5, …, 24]), puis vert.
+- `e75fb72abb` atelier : `roofPro11/numerotation.ts::modulesAffiches` ; parité atelier / serveur sur le fichier de
+  cas partagé `tests/fixtures/numeros_affiches.json` ; retrait, Annuler, Rétablir rendent les mêmes numéros.
+- `dcca42de72` grille des chaînes de l'ERP ; `2555d297da` compense le budget de lignes de `chaines.py`.
+
+**LE RENDU IMPRIMÉ CHANGE** (plan de pose, câblage) : empreinte refigée (`f3ccaa1974…`), `VERSION_RENDU` laissée à 5 —
+à monter par l'orchestrateur du lot. Attentes existantes changées exprès : un pan 13-24 devient 1-12 (ACAL269),
+DXF 7, 9 devient 1, 2 (ACAL1721), messages « un panneau retiré… ».
+
+Chantiers : aucune référence figée à un numéro de panneau trouvée (installations, SAV : `PoseReelle` porte des
+comptes). Seuls les documents déjà imprimés gardent les anciens numéros.
+
+Exécuté à la tête assemblée : 860 tests serveur ciblés (planche, plan de pose, câblage, chaînes, exports,
+production, empreinte) verts sur la vraie base ; outil de toit + parcours 2 738 verts ; `npm run check` sans
+dépassement ; grille des chaînes 108 verts, eslint propre ; `e2eHooks` 3/3 ; garde de rendu, forme, placement OK.
+Par la lane : frontend calepinage 4 258 verts ; suite `apps.calepinage` complète : 73 échecs identiques sur la base
+seule (MinIO absent surtout, goldens non diagnostiqués). Seulement raisonné : un panneau ajouté à un emplacement
+neuf s'affiche en dernier. Aucun rendu regardé à l'œil (navigateur, PDF).
+
+Restes : D-ACAL-315 écrite porte sur les numéros de CHAÎNES ; pour les panneaux la source est la consigne de la
+campagne (« la décision du fondateur est sans trou ») — à inscrire, et D-ACAL-341 (« repères stables », orchestrateur)
+à remplacer dans `decisions.yml` (hors de cette lane). L'export CSV de l'ombrage par module écrit encore les
+identifiants.
