@@ -389,11 +389,20 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
   // rive, obstacles, seuil solaire, module trop grand, pan au nord : `causeDuToitVide`) ; sinon elle ne l'invente pas —
   // jamais « vérifiez ce contour » sur un contour juste (toit de 3 × 1,5 m vidé par un retrait de 0,80 m).
   const cause = tient === 0 ? causeDuToitVide(besoin?.note) : null
+  // UN-CHIFFRE-PANNEAUX — ce qui tient : le kWc de la pose enregistrée à ce compte et ce module, sinon il se dit.
+  const r = servi.resultat
+  const kwcTient = () => {
+    if (cible.kwc == null) return null
+    const memeModule = !(Math.abs(r?.pose?.puissance_module_wc - (cible.watt ?? cible.moduleWc)) >= 0.5)
+    if (!poseModifiee && r?.pose?.total_modules === tient && r.pose.kwc > 0 && memeModule) return fmtKwc(r.pose.kwc)
+    const mention = poseModifiee && figures.panneaux === tient ? 'non enregistré' : 'estimation'
+    return `${fmtKwc((cible.kwc * tient) / cible.panneaux)} (${mention})`
+  }
   const ligneTaille = tient == null ? null : tient === 0 ? [
     cause ? `${rienNeTient(etat.pan)} : ${cause}` : `${rienNeTient(etat.pan)} avec les réglages actuels (retraits, obstacles, taille du module)`,
     `${cible.panneaux} cible (${sourceCible})`, etat.pan?.ailleurs || null,
   ].filter(Boolean).join(' · ') : [
-    compte(tient), cible.kwc != null ? fmtKwc((cible.kwc * tient) / cible.panneaux) : null,
+    compte(tient), kwcTient(),
     `${cible.panneaux} cible (${sourceCible})`, `${cible.panneaux - tient} de moins que la cible`,
   ].filter(Boolean).join(' · ')
   // ACAL1917 / ACAL1514 — LA part de la consommation de chaque carte, SERVIE à SA taille par une seule fonction serveur (part
@@ -482,7 +491,6 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
   } : null
   // Lot 59 — la carte EST la pose et sa simulation est à jour : ses chiffres et sa part sont ceux de la pose SIMULÉE (la taille de
   // Résultats, `resultat.pose`) ; le DOM compte le pan actif au watt du document, le serveur tous les pans à la fiche du stock.
-  const r = servi.resultat
   const poseServie = max && !poseModifiee && r?.simule === true && r.simulation_perimee === false
     && r.pose?.total_modules > 0 && r.pose.kwc > 0 ? r.pose : null
   const figuresMax = poseServie ? { panneaux: poseServie.total_modules, kwc: fmtKwc(poseServie.kwc) }

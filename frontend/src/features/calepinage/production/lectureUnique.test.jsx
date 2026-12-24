@@ -922,4 +922,17 @@ describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
     expect(max().textContent).not.toMatch(/8,61|estimation|non enregistré/)
     await waitFor(() => demandee(8.58))
   })
+
+  it('« Couvrir la facture », moins de panneaux tiennent : le kWc est dit « estimation », puis « non enregistré »', async () => {
+    monter({ panneaux: '8 × 580 W', kwc: '4,64 kWc', tiennent: 8 })
+    await waitFor(() => expect(facture()).toHaveTextContent('8 panneaux · 4,64 kWc (estimation) · 12 cible'))
+    const { publierPoseModifiee } = await import('../atelier/simulationFraiche')
+    act(() => publierPoseModifiee(7, true))
+    await waitFor(() => expect(facture()).toHaveTextContent('8 panneaux · 4,64 kWc (non enregistré)'))
+  })
+
+  it('« Couvrir la facture », la pose enregistrée compte ce qui tient : son kWc servi', async () => {
+    monter({ resultat: enregistre({ total_modules: 8, kwc: 4.58, puissance_module_wc: 580 }, 'exemple_perime'), panneaux: '8 × 580 W', kwc: '4,64 kWc', tiennent: 8 })
+    await waitFor(() => expect(facture()).toHaveTextContent('8 panneaux · 4,58 kWc · 12 cible'))
+  })
 })

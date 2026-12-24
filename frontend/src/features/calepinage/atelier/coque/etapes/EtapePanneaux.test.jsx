@@ -584,7 +584,7 @@ describe('étape Panneaux — panneau de droite', () => {
     const surInput = espion('#rp9-need-input', 'input')
     rendre()
     const facture = screen.getByTestId('cal-panneaux-option-facture')
-    await waitFor(() => expect(facture).toHaveTextContent('Couvrir la factureRecommandé1 panneau · 0,71 kWc · 6 cible (Factures du lead) · 5 de moins que la cible'))
+    await waitFor(() => expect(facture).toHaveTextContent('Couvrir la factureRecommandé1 panneau · 0,71 kWc (estimation) · 6 cible (Factures du lead) · 5 de moins que la cible'))
     expect(facture).not.toHaveTextContent('4,26')
     expect(facture).not.toHaveTextContent('6 panneaux')
     fireEvent.click(facture)
