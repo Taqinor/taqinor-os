@@ -1,7 +1,7 @@
 // Nouveau fichier car : vue neuve
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -417,20 +417,19 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
       expect(installationsApi.getChantiersAujourdhui).toHaveBeenCalledTimes(1)
     })
   })
-  it('ACHT1904 — sans numéro au contact du chantier, le dialogue le dit', async () => {
+  it('ACHT1904, verdict 5 — sans numéro au contact du chantier : le motif prend la place du bouton, aucun dialogue', async () => {
     installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/?text=x' } })
     await donnerDesNouvelles()
-    expect(within(await screen.findByRole('dialog')).getByText(/n’a pas de numéro de contact de site/)).toBeInTheDocument()
+    expect(await screen.findByText(/pas de contact de site sur ce chantier/)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Donner des nouvelles' })).toBeNull()
   })
   it('ACHT1904 — client opposé (409) : le motif du serveur est dit, aucun lien WhatsApp proposé', async () => {
     const motif = 'Contact refusé : la personne a demandé à ne plus être contactée'
-    const dire = vi.spyOn(toast, 'error').mockImplementation(() => {})
-    try {
-      installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue({ response: { status: 409, data: { detail: motif } } })
-      await donnerDesNouvelles()
-      await waitFor(() => expect(dire).toHaveBeenCalledWith(motif))
-      expect(screen.queryByRole('dialog')).toBeNull()
-    } finally { dire.mockRestore() }
+    installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue({ response: { status: 409, data: { detail: motif } } })
+    await donnerDesNouvelles()
+    expect(await screen.findByText(motif)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
 
@@ -722,30 +721,36 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     return utilisateur
   }
 
-  it('sans contact de site, l\'aperçu le dit et WhatsApp ouvre le lien servi, tel quel : aucun numéro n\'est ajouté à l\'écran', async () => {
-    installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/?text=x' } })
-    installationsApi.getInstallation.mockReset()
+  it('lien sans destinataire, ou lien nul avec son motif : rien ne s\'ouvre, le motif remplace le bouton', async () => {
     const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
+    installationsApi.getInstallation.mockReset()
     try {
-      const utilisateur = await demander()
-      const dialogue = await screen.findByRole('dialog')
-      expect(dialogue.textContent).toContain('n’a pas de numéro de contact de site')
-      await utilisateur.click(within(dialogue).getByRole('button', { name: /Ouvrir WhatsApp/ }))
-      expect(ouvrir.mock.calls[0][0]).toBe('https://wa.me/?text=x')
+      for (const [data, texte] of [[{ wa_url: 'https://wa.me/?text=x' }, 'WhatsApp indisponible : pas de contact de site sur ce chantier.'], [{ wa_url: null, motif: 'Aucun téléphone au dossier.' }, 'Aucun téléphone au dossier.']]) {
+        installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data })
+        await demander()
+        expect(await screen.findByText(texte)).toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).toBeNull()
+        expect(screen.queryByRole('button', { name: 'Demander l’acompte' })).toBeNull()
+        cleanup()
+      }
+      expect(ouvrir).not.toHaveBeenCalled()
       expect(installationsApi.getInstallation).not.toHaveBeenCalled()
     } finally { ouvrir.mockRestore() }
   })
 
-  it('client opposé : le refus du serveur est dit, aucun numéro n\'est cherché ailleurs, aucun aperçu', async () => {
+  it('client opposé : le motif du serveur remplace le bouton ; une panne, elle, laisse le bouton', async () => {
     const motif = 'Ce client a demandé à ne plus être contacté.'
     installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue({ response: { status: 409, data: { detail: motif } } })
-    installationsApi.getInstallation.mockReset()
     const erreur = vi.spyOn(toast, 'error').mockReturnValue(undefined)
     try {
       await demander()
-      await waitFor(() => expect(erreur).toHaveBeenCalledWith(motif))
-      expect(installationsApi.getInstallation).not.toHaveBeenCalled()
-      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(await screen.findByText(motif)).toBeInTheDocument()
+      expect(erreur).not.toHaveBeenCalled()
+      cleanup()
+      installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue(new Error('réseau'))
+      await demander()
+      await waitFor(() => expect(erreur).toHaveBeenCalledTimes(1))
+      expect(screen.getByRole('button', { name: 'Demander l’acompte' })).toBeEnabled()
     } finally { erreur.mockRestore() }
   })
 
@@ -783,6 +788,47 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     await Promise.resolve()
     expect(within(regler()).getByRole('button', { name: 'Demander l’acompte' })).toBeInTheDocument()
     expect(regler().textContent).not.toMatch(/\d\s*DH/)
+  })
+
+  it('AU5-3 — acompte et matériel d\'un même chantier : une ligne, deux gestes, « 2 articles manquent » une fois', () => {
+    argentServi(null)
+    const d = exemple()
+    d.a_regler.push(sansAcompte(103, 'Riad Fassi — Fès', 'Pose prévue le 21 déc., acompte non reçu, 2 articles manquent'))
+    rendre(d)
+    expect(titres().filter((x) => x === 'Riad Fassi — Fès')).toHaveLength(1)
+    const ligne = within(regler()).getByText('Riad Fassi — Fès').closest('li')
+    expect(ligne.textContent.match(/articles manquent/g)).toHaveLength(1)
+    expect(within(ligne).getAllByRole('button')).toHaveLength(2)
+    expect(within(ligne).getByRole('button', { name: 'Commander les manques' })).toBeInTheDocument()
+  })
+
+  it('AU5-2 — lignes servies sans bouton : le planning ou la fiche, jamais une impasse', () => {
+    const d = exemple()
+    const muette = (cle) => ({ ...LIGNE(cle), bouton: null, geste: null })
+    d.a_regler = [muette('pose_sans_equipe'), muette('pose_a_deplacer'), muette('pose_a_confirmer')]
+    rendre(d)
+    const liens = [...regler().querySelectorAll('a.ch-auj__bouton')].map((a) => [a.textContent, a.getAttribute('href')])
+    expect(liens).toEqual([['Ouvrir le planning', '/planification'], ['Ouvrir le planning', '/planification'], ['Ouvrir la fiche', '/chantiers?id=108']])
+  })
+
+  it('AU4-8 — le compte dit ses trois parts servies ; aucune part vide', () => {
+    const d = exemple()
+    Object.assign(d.synthese, { en_cours: 13, a_l_heure: 9, nb_a_regler: 3, en_retard: 1 })
+    const vue = rendre(d)
+    const texte = () => screen.getByRole('region', { name: 'Chantiers en cours' }).querySelector('.ch-auj__encours-total').textContent.replace(/\s+/g, ' ')
+    expect(texte()).toBe('13dont 9 à l\'heure, 3 à régler et 1 en retard')
+    vue.unmount()
+    rendre(exemple())
+    expect(texte()).toBe('12dont 11 à l\'heure et 1 en retard')
+  })
+
+  it('AU5-4 — au-delà de trois cartes, « Sur le terrain » se resserre', () => {
+    const d = exemple()
+    const { container, unmount } = rendre(d)
+    expect(container.querySelector('.ch-auj__cartes').dataset.serre).toBeUndefined()
+    unmount()
+    d.sur_le_terrain.push({ ...d.sur_le_terrain[1], equipe: 'Équipe Omar', installation_id: 109 })
+    expect(rendre(d).container.querySelector('.ch-auj__cartes').dataset.serre).toBe('oui')
   })
 
   it('rouge avant ambre : le client à confirmer passe après le manque de matériel ; chaque genre rouge l\'est aussi dans la feuille', () => {

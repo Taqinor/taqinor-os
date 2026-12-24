@@ -698,6 +698,17 @@ describe('GesteCommander — « Commander les manques » hors de la vue Matérie
     expect(within(dialogue).queryByText(/Usine Atlas Plast/)).toBeNull()
   })
 
+  it('AU4-16 : pendant la lecture, le bouton est inactif et dit « Préparation… »', async () => {
+    let repondre
+    mocks.get.mockReturnValue(new Promise((ok) => { repondre = ok }))
+    render(<MemoryRouter><GesteCommander installationId={103} client="Riad Fassi" className="x" /></MemoryRouter>)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Commander les manques' }))
+    expect(screen.getByRole('button', { name: 'Préparation…' })).toBeDisabled()
+    repondre(reponse())
+    await screen.findByRole('dialog')
+    expect(screen.queryByText('Préparation…')).toBeNull()
+  })
+
   it('sans le droit d’acheter : mène aux manques, sans faux bouton de commande', () => {
     mocks.peutAcheter = false
     render(<MemoryRouter><GesteCommander installationId={103} client="Riad Fassi" /></MemoryRouter>)
