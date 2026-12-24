@@ -84,6 +84,11 @@ import { polyfillResizeObserver } from '../../test/selectNatif'
 import { reponseContrat, exempleContrat } from '../../test/fixtures/contractSamples'
 import { ouvrirFiche } from './ouvrirFiche.aide'
 
+// La disponibilité de chaque article vient de l'écran Matériel (`lignes[].etat`) : tout en stock ici.
+const toutEnStock = (demain, lignes = demain.a_charger) => installationsApi.getChantiersMateriel.mockResolvedValue({
+  data: { a_charger: { jour: demain.date, equipes: [{ installation_id: demain.installation, source: 'preparation',
+    lignes: lignes.map((l) => ({ ...l, etat: 'a_charger' })) }] } } })
+
 // getMaTournee est désormais partagé par les deux blocs (VX42 + VX226) : sans
 // reset, ses compteurs d'appels s'accumulent d'un test à l'autre et cassent les
 // assertions toHaveBeenCalledTimes. clearAllMocks vide l'historique d'appels
@@ -501,6 +506,7 @@ describe('MaJourneePage (ACHT1341)', () => {
   it('compteurs du contrat rendus ; un seul bouton or', async () => {
     const { data } = reponseContrat('installations', 'ma_tournee_journee')
     installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    toutEnStock(data.demain)
     const { container } = render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
     const stop = data.stops[0]
 
@@ -1084,6 +1090,7 @@ describe('MaJourneePage (ACHT1341)', () => {
     const [a, b] = data.demain.a_charger
     const charge = [a, b, { designation: 'Onduleur 50 kW', quantite: 1 }, { designation: 'Câble 6 mm²', quantite: 200 }]
     installationsApi.getMaTournee.mockResolvedValue({ data: { ...arret(data), demain: { ...data.demain, a_charger: charge } } })
+    toutEnStock(data.demain, charge)
     render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
     const ensuite = await screen.findByRole('region', { name: 'Ensuite' })
     expect(await within(ensuite).findByText(
@@ -1368,6 +1375,7 @@ describe('MaJourneePage — verdict P4 n°1', () => {
     const demain = { ...data.demain, client_nom: 'Usine Atlas Plast', heure_depart_depot: '07:30',
       a_charger: [{ quantite: 60, designation: 'panneau 550 Wc' }] }
     installationsApi.getMaTournee.mockResolvedValue({ data: { ...data, demain } })
+    toutEnStock(demain)
     const garde = await cache()
     const { unmount } = rendre()
     await waitFor(async () => expect(await garde.get('demain', todayLocalIso())).not.toBeNull())
