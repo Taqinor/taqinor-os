@@ -204,3 +204,7 @@ Tests à base **non lancés ici** (CI) : les tests `test_t5_…` de `apps/instal
 6. **Agenda testé par sa route** (`POST reporting/calendar/reschedule/`) : refus du Responsable, passage du Directeur, motif au journal.
 
 Facultatifs : **non faits** (seconde copie de la garde dans `planification_pose.py`, dont le corps est figé par le gel ; journal écrit avant l'action).
+
+## CI rouge (tête 9ba07c267d) — `test_cv_recurrence_ni_modifiee_ni_supprimee_par_cette_route`
+
+Cause : `PlanifierAuBureau` jugeait aussi les verbes que la route ne sert à personne (PATCH, PUT, DELETE), et DRF juge les permissions (`initial()` → `check_permissions`) AVANT de choisir `http_method_not_allowed` (`rest_framework/views.py`, `dispatch`) ; le Technicien lisait donc 403 au lieu de 405. Correctif dans la vue, test inchangé : sur un verbe non servi, `self.action` est vide (`ViewSetMixin.initialize_request` : `action_map.get(method)`), et la permission du bureau n'est alors pas posée. Restent les deux gardes d'avant le tour 3, que le Technicien passait déjà (il créait des récurrences par elles) : il lit 405 comme tout le monde. Sur les verbes servis (`create`, `desactiver`), son 403 `droit_manquant` est inchangé. **Non lancé ici** (base) : relu sur le code de DRF installé, la CI confirmera.
