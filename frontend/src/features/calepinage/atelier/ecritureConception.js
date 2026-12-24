@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { estPanneReseau } from '../brouillon'
 import { empreinteSansVue } from '../brouillonServeur'
-import { ECRITURE_LENTE, ecrireOuRelire, estDelaiDepasse } from '../delaiReseau'
+import { ecrireOuRelire, estDelaiDepasse } from '../delaiReseau'
 
 /**
  * ACAL23 — le JETON d'écriture : l'empreinte « document » (contrat `calepinage_layout_section.json`, jamais `layout_hash`)
@@ -21,17 +21,6 @@ export function useJetonEcriture(contexte) {
   const lu = contexte ? (contexte.geometrie?.empreinte_document ?? null) : undefined
   if (jeton === undefined && lu !== undefined) poser(lu)
   return [(jeton === undefined ? lu : jeton) ?? null, poser]
-}
-
-/**
- * L'écriture de la conception, décrite par UNE valeur : `{ calepinageId, varianteId, layout, empreinte }`. Le premier envoi et
- * le renvoi au retour du réseau passent tous deux ici : le renvoi rejoue la même écriture, à la même adresse (une variante ne
- * part jamais sur le calepinage principal). Une variante n'a pas de jeton d'écriture.
- */
-export function ecrireConception({ calepinageId, varianteId, layout, empreinte }) {
-  return varianteId
-    ? calepinageApi.calepinages.modifierVariante(calepinageId, varianteId, { roof_layout: layout })
-    : calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel(calepinageId, layout, empreinte, ECRITURE_LENTE)
 }
 
 const RELECTURE_MAX_MS = 5000
@@ -53,7 +42,8 @@ async function lireDocumentServi(calepinageId) {
 }
 
 /**
- * Lot 69 — `ecrireConception`, quand la réponse peut se PERDRE après que le serveur a écrit. `sansReponse` (un `Set` tenu par
+ * Lot 69 — l'écriture de la conception, quand la réponse peut se PERDRE après que le serveur a écrit. `ecrireConception`
+ * est fournie par l'atelier : ACAL317, lui seul écrit le document entier. `sansReponse` (un `Set` tenu par
  * l'écran) retient le contenu des écritures parties d'ici dont la réponse n'est pas revenue.
  *  - Sans réponse : le document servi est relu ; s'il est celui qu'on vient d'envoyer, l'écriture est faite (sa réponse est
  *    refaite avec l'empreinte servie) ; sinon l'erreur d'origine remonte.
@@ -61,7 +51,7 @@ async function lireDocumentServi(calepinageId) {
  *    écriture précédente de CET écran ⇒ celle-ci repart une fois sur son empreinte ; celui d'un autre ⇒ le refus reste.
  * L'empreinte d'un document que cet écran n'a pas envoyé n'est jamais adoptée. Une variante n'a pas de jeton : rien à relire.
  */
-export async function ecrireSansPerdreLaReponse(ecriture, sansReponse) {
+export async function ecrireSansPerdreLaReponse(ecriture, sansReponse, ecrireConception) {
   if (ecriture.varianteId) return ecrireConception(ecriture)
   const { calepinageId, layout, empreinte } = ecriture
   const envoye = empreinteSansVue(layout)
