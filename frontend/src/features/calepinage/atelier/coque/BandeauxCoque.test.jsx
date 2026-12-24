@@ -766,6 +766,16 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     expect(passes).toEqual(['96px', '96px', '96px', '96px'])
   })
 
+  it('Expert : le formulaire d’adresse, posé dans le flux, n’est jamais masqué par le placement (pas de vide au-dessus de la carte)', () => {
+    telephone(true)
+    const t = monterCoque()
+    const form = t.scene.appendChild(document.createElement('form'))
+    form.id = 'rp9-search'
+    boite(form, [0, 100, 390, 100 + 600]) // plus haut que la zone libre : sans place
+    act(() => { t.coque.setAttribute('data-expert', '1'); window.dispatchEvent(new Event('resize')) })
+    expect(t.coque.getAttribute('data-pl-adresse')).toBeNull()
+  })
+
   // Rejeu 16 (2030, 1980) — simulation PÉRIMÉE : le résumé gagne la ligne « Simulation à refaire… » et grandit ; le placement
   // prend sa hauteur MESURÉE et republie la zone libre dès que la pièce change de taille (pas seulement au changement d'étape).
   it('le résumé grandit (simulation périmée) : sa hauteur réelle est relue à son redimensionnement, la zone libre recule', async () => {

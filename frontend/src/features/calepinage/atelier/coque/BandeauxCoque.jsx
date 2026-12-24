@@ -84,6 +84,8 @@ function lirePieces(coque, cache) {
   let avantPremierCoin = false
   for (const [nom, sel] of Object.entries(SELECTEURS_PIECES)) {
     if (nom === 'trace' && coque.getAttribute('data-expert') !== '1') continue
+    // En Expert le formulaire d'adresse est dans le flux, pas flottant : le masquer laissait un vide à sa place au-dessus de la carte.
+    if (nom === 'adresse' && coque.getAttribute('data-expert') === '1') continue
     const el = [...coque.querySelectorAll(sel)].find((e) => !e.closest('[hidden]'))
     if (!el) continue
     if (nom === 'statut') {
