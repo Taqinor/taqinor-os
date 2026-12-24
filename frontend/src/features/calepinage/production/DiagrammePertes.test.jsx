@@ -7,7 +7,7 @@
    « — », et l'absence de pertes (non simulé) dit pourquoi plutôt que
    d'afficher un graphe vide silencieux. */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -477,7 +477,8 @@ describe('DiagrammePertes — cascade séquentielle (CALX48)', () => {
       )
       expect(screen.getByTestId('cal143-panneau')).not.toHaveTextContent(/non calculées|pas encore/)
       // Lot 52 (point 6) — l'onglet Pertes fait taire, lui aussi, la ligne non datée du bandeau de provenance.
-      expect(peremptionDateeMontee(1)).toBe(true)
+      // L'inscription vit dans un effet passif de `BandeauPerime` : la phrase est au DOM avant lui (course vue en CI).
+      await waitFor(() => expect(peremptionDateeMontee(1)).toBe(true))
     })
 
   it('ACAL873 — chaque étape de la cascade (hors Total) porte son « ? » qui dit la phrase du registre', async () => {
