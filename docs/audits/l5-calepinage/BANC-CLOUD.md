@@ -145,3 +145,26 @@ Une section par branche, ajoutée à chaque verdict.
 - **Conflits** : aucun. **Migrations** : aucune.
 - **Tests rejoués** : vitest `apps/web/src/scripts/roofPro11` 61 fichiers, 2 525 / 2 525 ; `npm run check` rc 0 ; `node --test` 4 737, 0 échec ; gardes verts. Aucune borne de TEST relevée, aucun test retiré ; `layoutEditor.test.ts` fige la nouvelle phrase et 2 000.
 - **Non vérifié** : les chiffres « moteur seul, 137 ms / 152 ms à 2 158 modules » du commit ; la spec e2e de performance ; le refus à l'écran.
+
+## Rejeu sur la vraie pile des modules non jouables en local — tête `7dc3fb03e5` (24/12, nuit)
+
+Postgres réel, WeasyPrint réel, MinIO 200, **sans** `--exclude-tag`, `--parallel 1`. `origin/main` (`a7553a71e7`) est un ancêtre de cette tête (20 commits d'avance, aucune migration différente).
+
+| Groupe | Contenu | Résultat |
+|---|---|---|
+| 1 | 57 modules : `test_quote_engine*`, `test_moteur_golden_legacy`, `test_pdf_apdf_*`, `test_regles_calcul_*`, `test_pv81_proposition_sld`, `test_calx390_budgets_requetes`, `test_split_devis_solar` | 953 tests, 3 échecs, 0 erreur, aucun saut |
+| 2 | 27 modules à deux fils réels (ventes 6, calepinage 9, crm 2, stock 3, facturation 1, installations 6) | 517 tests, 0 rouge |
+
+**Aucun rouge apporté par le lot dans ce périmètre.** Les 3 échecs du groupe 1 sont rejoués sur `origin/main` avec des blocs d'assertion identiques caractère pour caractère :
+
+1. `test_quote_engine_snapshot…test_full_format_three_pages` — `residentiel_full_p3.png : diff visuel de 18.40% (> seuil 2%)`
+2. `test_moteur_golden_legacy…test_render_html_for_identique_au_golden` — `{'etude_production_unique': {'segments_differents': [3]}} != {}`
+3. `test_split_devis_solar…test_empreintes_html_identiques` — empreintes HTML différentes
+
+Hérités de `main` sur ce banc ; « propres au banc » (polices, matplotlib) reste une présomption tant que le vert de la CI sur `main` n'est pas relu. Le n° 1 était aussi rouge au nocturne du 22/12 (image de référence de la page 3 à régénérer dans l'image CI).
+
+**`test_calx390_budgets_requetes`, dépendance à l'ordre : NON reproduite.** Seul : 38 tests OK ; après les trois modules batterie : 150 OK ; après tous les `test_*batt*` + `calx39_import_plan` + `calx389` : 322 OK, y compris en forçant l'ordre de la ligne de commande et avec `--reverse`. Les quatre rouges vus au lot 73 par deux lanes ne se retrouvent pas sur cette tête.
+
+Modules à deux fils joués : ventes `acompte_annulation`, `aud101_emission_unique`, `aud118_annuler_bc_facture`, `premium_security`, `qjr223_overrides_concurrence`, `avoirs` ; calepinage `acal_remise_document`, `acal_layout_section`, `acal_resultat_ecrivain_unique`, `api_generer_devis`, `acal_generer_devis_portes`, `acal_creation_porte_unique`, `moteur_async`, `variantes`, `acal_empreinte_simulation` ; crm `tests_webhook`, `tests_acrm_cadence_verrou` ; stock `astk_suppression_facture_fournisseur`, `zacc9_paiement_fournisseur_ecriture`, `reception_ap` ; facturation `afac_retour_client_avoir` ; installations `acht_reouverture_intervention`, `yserv4_event`, `xfsm18_reserve_devis`, `acht_livraison_transitions`, `ystck5_livraison_stock`, `ystck2_transfert_executer`.
+
+**À signaler** : des tests du dépôt tentent de joindre `re.jrc.ec.europa.eu` (PVGIS) et `graph.facebook.com` pendant les suites (33 tentatives refusées par le proxy sur ces deux groupes). En CI le réseau est ouvert : ces tests appellent donc un service réel. Recherche des fautifs en cours sur le banc.
