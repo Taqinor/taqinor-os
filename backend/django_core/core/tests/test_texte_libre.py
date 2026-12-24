@@ -275,3 +275,73 @@ class ReserveSurDocumentTests(SimpleTestCase):
                 self.assertEqual(T.reserve_pour_document(texte, rang, BUREAU), texte)
                 self.assertNotIn(T.MENTION, T.reserve_pour_document(texte, rang, TECH))
         self.assertEqual(T.reserve_pour_document('', 1, TECH), '')
+
+
+class LecteursOubliesTests(SimpleTestCase):
+    """Critique tour 7 — la garde GÉNÉRIQUE étendue aux PDF, au SAV et aux
+    commentaires : un nouveau lecteur qui oublierait la règle rougit ici."""
+
+    #: Modules qui fabriquent un PDF SANS appeler la règle, et pourquoi.
+    PDF_SANS_TEXTE_LIBRE = {
+        'apps/installations/livraison_pdf.py': 'bon de livraison : désignations et quantités, aucun texte saisi',
+        'apps/installations/energy_report.py': "rapport d'énergie : mesures et chiffres calculés, aucun texte saisi",
+    }
+
+    def test_tout_module_qui_fabrique_un_pdf_appelle_la_regle(self):
+        import pathlib
+        import re
+        racine = pathlib.Path(__file__).resolve().parents[2]
+        fabrique = re.compile(r'weasyprint|render_pdf|html_to_pdf|write_pdf')
+        oublies, vus = [], 0
+        for app in ('installations', 'sav'):
+            for fichier in sorted((racine / 'apps' / app).rglob('*.py')):
+                relatif = fichier.relative_to(racine).as_posix()
+                if 'tests' in relatif or '/migrations/' in relatif:
+                    continue
+                source = fichier.read_text(encoding='utf-8')
+                if not fabrique.search(source):
+                    continue
+                vus += 1
+                if 'texte_libre' not in source and relatif not in self.PDF_SANS_TEXTE_LIBRE:
+                    oublies.append(relatif)
+        self.assertEqual(oublies, [])
+        self.assertGreaterEqual(vus, 5)
+
+    def test_sav_et_commentaires_servent_par_le_point_de_passage(self):
+        """Chaque sérialiseur du SAV et des commentaires qui sert un texte
+        libre saisi (un ``TextField`` du modèle) porte ``SansMontantMixin``."""
+        import importlib
+        import pkgutil
+        from django.db import models
+        from rest_framework import serializers
+
+        def modules(app):
+            paquet = importlib.import_module(f'apps.{app}')
+            for info in pkgutil.iter_modules(paquet.__path__):
+                if info.name.startswith('serializers'):
+                    yield importlib.import_module(f'apps.{app}.{info.name}')
+
+        oublies, masques = [], 0
+        for app in ('sav', 'records'):
+            for module in modules(app):
+                for nom, cls in vars(module).items():
+                    if not (isinstance(cls, type) and issubclass(cls, serializers.ModelSerializer)
+                            and cls.__module__ == module.__name__ and getattr(cls, 'Meta', None)):
+                        continue
+                    modele = getattr(cls.Meta, 'model', None)
+                    servis = getattr(cls.Meta, 'fields', ()) or ()
+                    textes = [f.name for f in (modele._meta.get_fields() if modele else ())
+                              if isinstance(f, models.TextField)
+                              and (servis == '__all__' or f.name in servis)]
+                    if not textes:
+                        continue
+                    if issubclass(cls, T.SansMontantMixin):
+                        masques += 1
+                    elif f'{app}.{nom}' not in self.SANS_TEXTE_SAISI:
+                        oublies.append(f'{app}.{nom} ({", ".join(textes)})')
+        self.assertEqual(sorted(oublies), [])
+        self.assertGreaterEqual(masques, 4)
+
+    #: Sérialiseurs à ``TextField`` qui ne servent AUCUN texte saisi par une
+    #: personne (texte de système), et pourquoi.
+    SANS_TEXTE_SAISI = {}
