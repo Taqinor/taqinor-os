@@ -388,3 +388,21 @@ Vu sur la pile ff56ad77f1, donc AVANT mon commit « toute chaîne de la réponse
 - un montant écrit sans devise ni mot d'argent (« 900 » seul) n'est pas reconnu, où qu'il soit ;
 - les vues d'achats et de stock de l'app reçoivent le même masque : un profil sans `prix_vente_voir` n'y lit plus de montant ÉCRIT en toutes lettres dans un texte ; les montants servis en nombres ne sont pas concernés (ils ont leurs propres droits) ;
 - **risque de tests existants** : un test qui attend, pour un Technicien, une chaîne exacte portant un montant écrit passera au rouge ; non recensé.
+
+## Gelé n° 40, règle précisée — une réserve reste imprimée dans la version sans montant
+
+**Changé** :
+- `core/montants_ecrits.py::sans_proposition(texte)` : retire la seule PROPOSITION qui porte le montant — du séparateur qui la précède (virgule, point-virgule, tiret, « avec », « et ») jusqu'à sa fin (ponctuation, tiret, parenthèse, fin de ligne) — sans mention de remplacement.
+- `documents/contrats/faits_chantier.py::reserve_sans_montant(ligne, numero, langue)` : appliquée aux trois listes de réserves d'un acte (`reserves`, `reserves_chantier`, `reserves_ecrites`). S'il ne reste aucun mot du défaut : « Réserve n° N — détail au dossier du chantier », suivie de sa date et de son responsable (texte arabe prévu). Les AUTRES champs libres d'un acte (conditions, constats, suite de livraison, délai) gardent la règle de la ligne entière remplacée par la mention : la précision ne visait que les réserves.
+
+**Exécuté ici, vert** (62 tests sans base : rendu HTML et PDF des actes, version sans montant, règle partagée) :
+- « Onduleur à refixer, retenue de 900 DH jusqu'à la reprise (avant le 15/01) » → « Onduleur à refixer (avant le 15/01) » ;
+- « Retenue de 900 DH (signalée le 01/12/2026 ; à lever avant le 15/01/2027 ; responsable : Karim) » → « Réserve n° 2 — détail au dossier du chantier (signalée le … ; responsable : Karim) » ;
+- « Prix du câble à revoir, rangée 3 panneau 12 » et « Goulotte à refixer » : inchangées ;
+- le compte : autant de lignes imprimées que de réserves ; ni mention de remplacement ni « 900 » dans les réserves.
+
+**Tests de la session terrain modifiés, à connaître** (`apps/documents/tests/test_contrats_rendu.py`) : deux attentes fixaient l'ancienne règle pour les réserves (`[mention]`) ; elles attendent maintenant « Réserve n° 1 — détail au dossier du chantier » et « Onduleur rayé. ». Un test ajouté : `test_reserve_sans_montant_reste_imprimee`.
+
+**Limites dites** : « N » est le rang de la réserve dans l'acte, pas un numéro enregistré (l'acte ne reçoit pas d'identifiant) ; une proposition sans séparateur (« Carrelage fendu retenue 900 DH ») part en entier, la ligne dit alors son numéro ; non vérifié à l'écran ni par la route d'émission.
+
+**Rappel de l'écran des droits (fiche 73, consignes et horaires)** : vu sur une pile antérieure à mes deux derniers commits ; la couverture par le point de passage de la vue est celle de la section précédente. Non rejoué par moi.

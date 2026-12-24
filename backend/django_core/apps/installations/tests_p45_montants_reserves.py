@@ -228,8 +228,10 @@ class GelMenaceTests(_Socle, TestCase):
         for texte, ligne in zip(textes, lignes):
             self.assertTrue(ligne.startswith(texte), ligne)
             self.assertNotIn(texte_libre.MENTION, ligne)
-        sans = [faits_chantier.texte_sans_montant(ligne) for ligne in lignes]
-        self.assertEqual(sans[0], faits_chantier.MENTION_SANS_MONTANT['fr'])
+        sans = [faits_chantier.reserve_sans_montant(ligne, n) for n, ligne in enumerate(lignes, 1)]
+        # Le défaut, la date restent ; seule la proposition du montant part.
+        self.assertTrue(sans[0].startswith('Carrelage fendu (signalée le '), sans[0])
+        self.assertNotIn(CHIFFRE, sans[0])
         self.assertEqual(sans[1:], lignes[1:])
 
     def test_n40_compte_rendu_pdf_sans_mention_interne(self):

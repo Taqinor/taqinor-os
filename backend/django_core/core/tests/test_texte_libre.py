@@ -47,6 +47,21 @@ class DetecteurTests(SimpleTestCase):
         self.assertEqual([int(m) for m in M.montants_en_dirhams('12 mille DH, 5 KDH, 900 DH')],
                          [12000, 5000, 900])
 
+    def test_proposition_du_montant_retiree_le_reste_demeure(self):
+        for texte, attendu in (
+                ("Onduleur à refixer, retenue de 900 DH jusqu'à la reprise (avant le 15/01)",
+                 'Onduleur à refixer (avant le 15/01)'),
+                ('Retenue de 900 DH, goulotte à refixer', 'Goulotte à refixer'),
+                ('Goulotte à refixer. Geste de 500 DH promis. Joint à refaire',
+                 'Goulotte à refixer. Joint à refaire'),
+                ('Câble abîmé - facturé 300 DH - à remplacer', 'Câble abîmé - à remplacer'),
+                ('Tuile cassée ; reste 4 500 à encaisser ; photo à refaire',
+                 'Tuile cassée ; photo à refaire'),
+                ('Retenue de 500 dirhams', ''),
+                ('Prix du câble à revoir, rangée 3 panneau 12',
+                 'Prix du câble à revoir, rangée 3 panneau 12')):
+            self.assertEqual(M.sans_proposition(texte), attendu, texte)
+
     def test_deux_modes_une_detection(self):
         texte = 'Goulotte à refixer, retenue de 900 DH\nJoint à refaire'
         self.assertEqual(M.sans_montant(texte, '[x]', expression=True),
