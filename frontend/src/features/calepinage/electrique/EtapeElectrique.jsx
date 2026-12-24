@@ -228,15 +228,15 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
     setRefus(null)
     ecrire({
       corps: { ...designations, onduleur_produit: produit }, depart: designations, lecture: entree,
-      apres: () => apresChoix(produit), refus: surRefus,
+      apres: (res, retrouve) => apresChoix(produit, retrouve), refus: surRefus,
     })
   }
   // Un seul chemin pour le sélecteur et pour « Appliquer » de la comparaison : l'enregistrement est ANNONCÉ (toast unique de
   // l'application) et le modèle choisi reste affiché ; un refus est dit sous le sélecteur, le choix affiché reste l'enregistré.
-  const apresChoix = (produit) => {
+  const apresChoix = (produit, retrouve = false) => {
     const c = candidats.find((x) => String(x.id) === String(produit))
     if (c) setPose({ entree, onduleur: { produit_id: c.id, designation: c.libelle, provenance: 'explicite' } })
-    toastSuccess('Onduleur enregistré')
+    if (!retrouve) toastSuccess('Onduleur enregistré') // retrouvé : le geste l'a déjà annoncé
     return onApplique()
   }
   const surRefus = (err, phrase) => {

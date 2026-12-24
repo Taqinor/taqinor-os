@@ -340,14 +340,15 @@ class SyntheseChantiersTests(TestCase):
         self.assertEqual(data['equipes_sorties']['sorties'], 0)
         # ACHT1444 : arrivée puis retour = ligne « rentre », pas « rien ».
         self.assertEqual([t['statut'] for t in data['sur_le_terrain']], ['rentre'])
-        self.assertEqual(data['equipes_sorties']['detail'][0]['statut'], 'dispo')
+        self.assertEqual(data['equipes_sorties']['detail'][0]['statut'], 'rentre')
         self.assertEqual(data['jours'][0]['date'], self.jour.isoformat())
         ligne = data['jours'][0]['lignes'][0]
         self.assertEqual((ligne['installation_id'], ligne['equipe']), (inst.pk, 'Hamza Alaoui'))
 
     def test_intervention_arrivee_puis_rentree_est_rentre(self):
         """ACHT1444 — arrivée puis retour au dépôt sans changement de statut :
-        ligne « rentre », pas comptée dans les sorties, équipe « dispo »."""
+        ligne « rentre », pas comptée dans les sorties, équipe « rentre » avec
+        l'heure réelle du retour, jamais « dispo »."""
         from datetime import timedelta
 
         from django.utils import timezone
@@ -363,9 +364,12 @@ class SyntheseChantiersTests(TestCase):
         data = self._get('aujourdhui')
         self.assertEqual([(t['installation_id'], t['statut']) for t in data['sur_le_terrain']],
                          [(inst.pk, 'rentre')])
-        self.assertIsNone(data['sur_le_terrain'][0]['depuis'])
+        retour = timezone.localtime(arrivee + timedelta(minutes=5)).strftime('%H:%M')
+        self.assertEqual(data['sur_le_terrain'][0]['depuis'], retour)
         self.assertEqual(data['equipes_sorties']['sorties'], 0)
-        self.assertEqual(data['equipes_sorties']['detail'][0]['statut'], 'dispo')
+        detail = data['equipes_sorties']['detail'][0]
+        self.assertEqual((detail['statut'], detail['depuis'], detail['etat_libelle']),
+                         ('rentre', retour, f'rentrée à {retour}'))
 
     def test_intervention_du_jour_pas_encore_partie_montree_avec_son_chantier(self):
         """Rejeu direct 4 F1 — un technicien avec une pose du jour à préparer
@@ -1032,6 +1036,55 @@ class ToutesTranchesExigiblesTests(TestCase):
         type(devis).objects.filter(pk=devis.pk).update(statut='envoye')
         self.assertEqual(self._tranches(), [])
 
+    def test_chaque_chantier_compte_a_regler_a_sa_ligne_avec_les_mots_de_la_carte(self):
+        """« 5 chantiers à régler », trois dans la liste. Échoue sans la
+        correction : le compte lisait l'état de la carte, la liste les seuls
+        manques et tranches dues ; une pose datée sans acompte ni tranche due
+        (Bennani, Idrissi) n'avait aucune ligne. Mêmes chantiers, une ligne
+        chacun, la phrase de la fiche ; un retard compte à part."""
+        S = Installation.Statut
+        bom = [{'produit_id': self.produit.id, 'designation': 'P', 'quantite': 500}]
+        bientot, loin = (self.jour + timedelta(days=n) for n in (6, 69))
+        vendu, _devis = self._vente(statut=S.PLANIFIE)
+        Installation.objects.filter(pk=vendu.pk).update(date_pose_prevue=bientot)
+        sans_ligne = [self._chantier(date_pose_prevue=bientot),
+                      self._chantier(date_pose_prevue=loin)]
+        manques = [self._chantier(date_pose_prevue=loin, bom=bom),
+                   self._chantier(S.SIGNE, bom=bom), self._chantier(S.EN_COURS, bom=bom)]
+        vendu_en_manque, _devis = self._vente(statut=S.PLANIFIE)
+        Installation.objects.filter(pk=vendu_en_manque.pk).update(date_pose_prevue=loin, bom=bom)
+        self._chantier()  # à surveiller
+        self._chantier(date_pose_prevue=self.jour - timedelta(days=3), bom=bom)  # en retard
+        comptes = {c.pk for c in (vendu, vendu_en_manque, *sans_ligne, *manques)}
+
+        def lire(api=None):
+            data = self._get('aujourdhui', api)
+            retards = {r['installation_id'] for r in data['synthese']['retards']}
+            lignes = [x for x in data['a_regler']
+                      if (x.get('etat') or {}).get('niveau') == 'a_regler'
+                      and x['installation_id'] not in retards]
+            ids = [x['installation_id'] for x in lignes]
+            self.assertEqual(len(ids), len(set(ids)))
+            self.assertEqual(len(ids), data['synthese']['nb_a_regler'])
+            return {x['installation_id']: x for x in lignes}
+        lignes = lire()
+        self.assertEqual(set(lignes), comptes)
+        self.assertEqual(self._get('synthese')['nb_a_regler'], len(comptes))
+        for pk, ligne in lignes.items():
+            fiche = self.api.get(f'{BASE}{pk}/').data['etat_fiche']
+            self.assertEqual(ligne['etat'], fiche)
+            if ligne['genre'] != 'a_encaisser':  # elle détaille ses tranches
+                self.assertIn(ligne['detail'], (fiche['libelle'], f"{fiche['libelle']}."))
+        for inst in sans_ligne:
+            self.assertEqual(set(lignes[inst.pk]), set(AUJOURDHUI['exemple_ligne_acompte_attendu']))
+            self.assertEqual((lignes[inst.pk]['genre'], lignes[inst.pk]['geste']),
+                             ('acompte_attendu', 'demander_acompte'))
+        for inst in manques:
+            self.assertEqual(set(lignes[inst.pk]), set(AUJOURDHUI['exemple_ligne_manque_a_regler']))
+        # Sans droit aux ventes : le même compte, la même liste, aucun geste d'argent.
+        for ligne in lire(_api(self._compte('installation_voir'))).values():
+            self.assertNotIn(ligne['geste'], ('demander_acompte', 'facturer_etape'))
+
     def test_a_regler_une_ligne_par_chantier_meme_source(self):
         """Échoue sans ACHT1530 : « À régler » n'avait aucune ligne d'argent."""
         self._jalon('intermediaire', 'appro')
@@ -1537,6 +1590,100 @@ class ContratLot3SyntheseTests(TestCase):
             {types[x['installation_id']]: x['a_deplacer'] for x in jour['lignes']},
             {'pose': True, 'raccordement': True, 'controle': False})
 
+    def _a_l_heure(self, heure, minute):
+        """Fige l'heure lue par Aujourd'hui (le jour reste celui du test)."""
+        from datetime import datetime, time
+        from unittest import mock
+        return mock.patch('apps.installations.synthese_chantiers._maintenant',
+                          return_value=datetime.combine(self.jour, time(heure, minute)))
+
+    def _instant(self, heure, minute):
+        from datetime import datetime, time
+
+        from django.utils import timezone
+        return timezone.make_aware(datetime.combine(self.jour, time(heure, minute)))
+
+    def _equipe_du_jour(self, nom, *interventions):
+        """Une équipe et ses interventions du jour, une par jeu de champs."""
+        from apps.installations.models import Equipe, Intervention
+        equipe = Equipe.objects.create(company=self.company, nom=nom)
+        for champs in interventions:
+            Intervention.objects.create(
+                company=self.company, installation=self._chantier(), type_intervention='pose',
+                date_prevue=self.jour, equipe_ref=equipe, **champs)
+        return equipe
+
+    def test_equipes_sorties_disent_le_dernier_fait_reel(self):
+        """À 12:48, chaque équipe dit son DERNIER fait réel, avec son heure.
+        Échoue sans la correction : une équipe rentrée ou qui a terminé était
+        « dispo » (l'écran disait « pas encore en route ») et ni ``depuis`` ni
+        ``etat_libelle`` n'existaient. Un départ, une arrivée ou une fin sans
+        heure notée : ``depuis`` ``null``, jamais une heure prévue."""
+        from datetime import time
+        h = self._instant
+        cas = {
+            'Équipe A': ([{'statut': 'prete', 'depart_depot_le': h(8, 40)}],
+                         ('en_route', '08:40', 'en route depuis 08:40')),
+            'Équipe B': ([{'statut': 'sur_site', 'depart_depot_le': h(7, 30),
+                           'arrivee_site_le': h(8, 12), 'fenetre_debut': time(9, 0)}],
+                         ('sur_site', '08:12', 'sur site depuis 08:12')),
+            'Équipe C': ([{'statut': 'sur_site', 'depart_depot_le': h(7, 30),
+                           'arrivee_site_le': h(8, 0), 'retour_depot_le': h(12, 10)}],
+                         ('rentre', '12:10', 'rentrée à 12:10')),
+            'Équipe D': ([{'statut': 'terminee', 'arrivee_site_le': h(8, 0),
+                           'retour_depot_le': h(11, 45), 'fenetre_debut': time(9, 0)}],
+                         ('rentre', '11:45', 'rentrée à 11:45')),
+            'Équipe E': ([{'statut': 'terminee', 'arrivee_site_le': h(8, 0)}],
+                         ('terminee', None, 'travail terminé')),
+            'Équipe F': ([{'statut': 'en_route'}], ('en_route', None, 'en route')),
+            'Équipe G': ([{'statut': 'terminee', 'arrivee_site_le': h(8, 0),
+                           'retour_depot_le': h(10, 5)},
+                          {'statut': 'prete', 'fenetre_debut': time(14, 0)}],
+                         ('dispo', None, 'rentrée à 10:05, attendue à 14:00')),
+            'Équipe H': ([{'statut': 'terminee', 'arrivee_site_le': h(8, 0),
+                           'retour_depot_le': h(10, 5)},
+                          {'statut': 'prete', 'depart_depot_le': h(11, 0)}],
+                         ('en_route', '11:00', 'en route depuis 11:00')),
+            'Équipe I': ([], ('dispo', None, None)),
+        }
+        for nom, (interventions, _attendu) in cas.items():
+            self._equipe_du_jour(nom, *interventions)
+        with self._a_l_heure(12, 48):
+            data = self._get('aujourdhui')
+        bloc = data['equipes_sorties']
+        servi = {d['nom']: (d['statut'], d['depuis'], d['etat_libelle']) for d in bloc['detail']}
+        self.assertEqual(servi, {nom: attendu for nom, (_i, attendu) in cas.items()})
+        self.assertEqual((bloc['sorties'], bloc['total']), (4, len(cas)))
+        for d in bloc['detail']:
+            self.assertEqual(set(d), set(AUJOURDHUI['exemple']['equipes_sorties']['detail'][0]))
+
+    def test_heure_prevue_passee_n_est_plus_servie_comme_a_venir(self):
+        """« Arrivée prévue à 09:00 » servie à 12:48 sans arrivée notée. Échoue
+        sans la correction : ``arrivee_prevue`` rendait toujours le début de
+        fenêtre. À venir, elle est servie ; passée, ``etat_libelle`` le dit."""
+        from datetime import time
+        self._equipe_du_jour('Équipe Omar', {'statut': 'prete', 'fenetre_debut': time(9, 0)})
+        self._equipe_du_jour('Équipe Rachid', {
+            'statut': 'en_route', 'depart_depot_le': self._instant(8, 30),
+            'fenetre_debut': time(9, 0)})
+
+        def lire(heure, minute):
+            with self._a_l_heure(heure, minute):
+                data = self._get('aujourdhui')
+            terrain = {t['equipe']: (t['arrivee_prevue'], t['etat_libelle'])
+                       for t in data['sur_le_terrain']}
+            # La même phrase dans « Équipes sorties » et « Sur le terrain ».
+            self.assertEqual({d['nom']: d['etat_libelle'] for d in data['equipes_sorties']['detail']},
+                             {nom: phrase for nom, (_heure, phrase) in terrain.items()})
+            return terrain
+        self.assertEqual(lire(8, 45), {
+            'Équipe Omar': ('09:00', 'attendue à 09:00'),
+            'Équipe Rachid': ('09:00', 'en route depuis 08:30, attendue à 09:00')})
+        self.assertEqual(lire(12, 48), {
+            'Équipe Omar': (None, "attendue à 09:00, pas d'arrivée notée"),
+            'Équipe Rachid': (
+                None, "en route depuis 08:30, attendue à 09:00, pas d'arrivée notée")})
+
     def test_terrain_arrivee_prevue_et_reste_a_faire_servis(self):
         """Les clés étaient ``null`` en dur : ``arrivee_prevue`` vient de la
         fenêtre promise (``fenetre_debut``), ``a_faire`` des points restants de
@@ -1555,8 +1702,10 @@ class ContratLot3SyntheseTests(TestCase):
             Intervention.objects.create(
                 company=self.company, installation=inst, type_intervention='pose',
                 date_prevue=self.jour, statut='en_route', fenetre_debut=debut)
+        with self._a_l_heure(9, 0):
+            terrain = self._get('aujourdhui')['sur_le_terrain']
         par = {t['installation_id']: (t['arrivee_prevue'], t['a_faire'], t['client_prevenu_a'])
-               for t in self._get('aujourdhui')['sur_le_terrain']}
+               for t in terrain}
         self.assertEqual(par, {avec.pk: ('09:20', '2 points à faire', None),
                                sans.pk: (None, None, None), fini.pk: (None, None, None)})
 

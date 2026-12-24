@@ -32,6 +32,10 @@ export function estRefusFranchissable(error) {
 /** La phrase du serveur, telle quelle : c'est elle que le Directeur relit
  *  avant de dire oui. */
 export function messageDuRefus(error) {
+  // Tour 6 (C5-2) — geste qui le demande (`passeOutreCourt`) : une conséquence servie en UNE phrase
+  // nomme déjà ce qui manque, l'effet et la trace ; plusieurs phrases ⇒ le refus reste dit.
+  const effet = effetDuPasseOutre(error)
+  if (error?.config?.passeOutreCourt && effet && !/[.!?…]\s/.test(effet)) return ''
   const detail = error?.response?.data?.detail
   return typeof detail === 'string' && detail.trim()
     ? detail.trim()
@@ -55,7 +59,7 @@ const enPhrase = (texte) => (/[.!?…]$/.test(texte) ? texte : `${texte}.`)
 export function texteDuDialogue(message, effet = '') {
   return {
     title: 'Passer outre en tant que directeur ?',
-    description: [enPhrase(message), effet && enPhrase(effet),
+    description: [message && enPhrase(message), effet && enPhrase(effet),
       !/\binscrite?s?\b/i.test(effet) && "Le geste sera inscrit au journal d'activité."].filter(Boolean).join(' '),
     // P42-05 — un passe-outre se motive : « Passer outre » reste inactif tant que le motif est vide.
     motif: true,

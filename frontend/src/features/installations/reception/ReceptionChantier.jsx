@@ -94,7 +94,9 @@ function rangerPieces(pieces, inst) {
 }
 const lignePiece = (l) => (
   <li key={l.cle} className="ch-reception__piece" data-present={l.sans ? 'sans' : l.coche ? 'oui' : 'non'}>
-    <span className="ch-reception__puce ch-reception__case" aria-hidden="true">{l.coche ? '✓' : ''}</span>
+    {/* RC6-5 — un ÉTAT lu, pas une case : aucune route ne garde une coche de remise, donc rien ici ne ressemble
+        à une case à cocher (pastille ronde si la pièce est au dossier, tiret sinon ; jamais de curseur de main). */}
+    <span className="ch-reception__puce ch-reception__case" aria-hidden="true">{l.coche ? '✓' : '—'}</span>
     <span><strong>{l.libelle}</strong>{l.sous ? <small>{l.sous}</small> : null}</span>
     {l.droite ? <span className="ch-reception__droit">{l.droite}</span> : null}
   </li>
@@ -154,14 +156,30 @@ export default function ReceptionChantier() {
   const [avertis, setAvertis] = useState([])
   const [avantSigner, setAvantSigner] = useState(false)
   const [echec, setEchec] = useState(null)
+  // RC6-8, RC6-10 — l'amorce de la maquette en entier, sauf au téléphone où elle serait coupée.
+  const [etroit] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 480px)')?.matches)
   // RC5-1 — « Lever » et « Retirer » répondent tout de suite : l'état voulu s'affiche avant la
   // réponse du serveur, avec sa phrase ; s'il refuse, la réserve revient et son refus se lit.
   const [optimiste, setOptimiste] = useState({})
   const [faite, setFaite] = useState(null)
+  // RC7-5 — au téléphone, ouvrir puis fermer la confirmation remontait la page : on retient où l'on était
+  // (fenêtre et conteneurs qui défilent) et on y revient ; l'annonce du geste est amenée à la vue.
+  const positions = useRef([])
+  const annonce = useRef(null)
+  const retenirPosition = (depuis) => {
+    const liste = [[null, window.scrollX, window.scrollY]]
+    for (let el = depuis?.parentElement; el; el = el.parentElement) if (el.scrollTop || el.scrollLeft) liste.push([el, el.scrollLeft, el.scrollTop])
+    positions.current = liste
+  }
+  const revenirPosition = () => requestAnimationFrame(() => {
+    positions.current.forEach(([el, x, y]) => (el ? el.scrollTo?.(x, y) : window.scrollTo?.(x, y)))
+    annonce.current?.scrollIntoView?.({ block: 'nearest' })
+  })
   const gesteReserve = async (r, etat, phrase, appel) => {
     const oublier = () => setOptimiste((o) => Object.fromEntries(Object.entries(o).filter(([cle]) => cle !== String(r.id))))
     setOptimiste((o) => ({ ...o, [r.id]: etat }))
     setFaite(phrase)
+    revenirPosition()
     await geste('reserves', appel, () => { oublier(); setFaite(null) })
     oublier()
   }
@@ -303,6 +321,7 @@ export default function ReceptionChantier() {
   const facultatives = pieces.filter((p) => !horsCompte(p) && p.obligatoire === false)
   const facultativesRemises = facultatives.filter((p) => p.present).length
   const acte = dossier?.actes?.find((a) => a.type === 'pv_reception' && !a.ecarte) ?? null
+  const sansMontant = !!acte?.sans_montant // profil terrain : le serveur lui sert l'acte sans montant
   const action = acte && !annule ? actionPrincipale(acte) : null
   const reste = toNumber(argent?.reste_ttc)
   // UN geste : « Faire signer » ouvre la signature si l'acte est émis ; sinon il
@@ -369,7 +388,7 @@ export default function ReceptionChantier() {
   const signeeLe = signee && acte.signe_le ? formatDate(acte.signe_le, { long: true }) : null
   const explication = tropTot && !estDirecteur ? null : action === 'emettre'
     ? 'Deux temps : le procès-verbal de réception est préparé, puis le client le signe ici.'
-    : action === 'signer' ? "Après la signature : le procès-verbal est figé et rangé dans l'onglet Contrats du chantier." : null
+    : action === 'signer' ? 'Après la signature : le procès-verbal signé est conservé dans le dossier du chantier.' : null
   const entete = inst.entete ?? { client: inst.client_nom || null, ville: inst.site_ville || null }
   // ACHT1405 écart 7 — chaque temps tient sur UNE ligne (maquette : « Fait · 6 sur 6 »,
   // « En cours · 1 notée », « 6 sur 7 · 1 manque », « À faire avec le client ») : mots courts.
@@ -405,7 +424,8 @@ export default function ReceptionChantier() {
             <div className="ch-reception__identifiants">
               <div><span className="ch-reception__rond" role="img" aria-label="manque" /><strong>Identifiants de l'application</strong></div>
               {/* « Créer maintenant » (maquette) : omis, aucune route ne crée l'accès depuis cet écran. */}
-              <p>à créer avec le client</p>
+              {/* RC7-6 — la phrase dépend du profil : on n'envoie pas le bureau « demander au bureau ». */}
+              <p>{sansMontant ? 'pas encore créés. La création ne se fait pas depuis cet écran : demandez-la au bureau.' : 'pas encore créés. La création ne se fait pas depuis cet écran.'}</p>
             </div>
           ) : null
 
@@ -491,7 +511,7 @@ export default function ReceptionChantier() {
               <p className="ch-reception__note">{fiche
                 ? "La fiche de recette est ouverte, mais aucun résultat d'essai n'y est encore saisi. Les essais se saisissent dans la fiche du chantier, onglet Jalons."
                 : "Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons."}</p>
-              <a className="ch-reception__bouton ch-reception__bouton--lien" href={`/chantiers?id=${id}`}>Ouvrir la fiche du chantier</a>
+              <a className="ch-reception__bouton ch-reception__bouton--lien" href={`/chantiers?id=${id}&onglet=jalons`}>Ouvrir la fiche du chantier</a>
             </div>
           )}
         </section>
@@ -553,18 +573,18 @@ export default function ReceptionChantier() {
                       aucune route ne modifie une réserve de chantier. */}
                 {!r.retrait && r.statut === 'ouverte' && (
                   <button type="button" className="ch-reception__bouton" disabled={occupe}
-                    onClick={() => setALever(r)}>Lever</button>
+                    onClick={(e) => { retenirPosition(e.currentTarget); setALever(r) }}>Lever</button>
                 )}
                 {/* ACHT1528 — offert seulement si le serveur l'acceptera de ce compte. */}
                 {!r.retrait && peutRetirer && (
                   <button type="button" className="ch-reception__bouton ch-reception__bouton--discret" disabled={occupe}
                     aria-label={`Retirer la réserve : ${r.description}`}
-                    onClick={() => { setMotif(''); setMotifRefuse(false); setARetirer(r) }}>Retirer</button>
+                    onClick={(e) => { retenirPosition(e.currentTarget); setMotif(''); setMotifRefuse(false); setARetirer(r) }}>Retirer</button>
                 )}
               </li>
             ))}
           </ul>
-          {faite ? <p className="ch-reception__note ch-reception__notee" role="status" data-geste-fait="">{faite}</p> : null}
+          {faite ? <p ref={annonce} className="ch-reception__note ch-reception__notee ch-reception__annonce" role="status" data-geste-fait="">{faite}</p> : null}
           {notee ? <p className="ch-reception__note ch-reception__notee" role="status">{`Réserve notée : « ${notee} ». Elle s'affiche dans la liste ci-dessus.`}</p> : null}
           {/* « Photo » (maquette) : la photo choisie part avec la réserve qu'on ajoute (envoi
               de la pièce, puis rattachement, ACHT1509). « Dicter » reste omis : le contrat
@@ -588,7 +608,7 @@ export default function ReceptionChantier() {
           }}>
             <label className="ch-reception__champ">
               <Svg taille={18} trait={2.2}><path d="M12 5v14M5 12h14" /></Svg>
-              <input id="reception-reserve" aria-label="Ajouter une réserve" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Ajouter une réserve" />
+              <input id="reception-reserve" aria-label="Ajouter une réserve" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder={etroit ? 'Ajouter une réserve' : 'Ajouter une réserve : ce qui reste à faire'} />
             </label>
             {/* RC4-3 — dès qu'une réserve est tapée : qui la lève et avant quand (facultatifs, acceptés par le serveur à l'ajout). */}
             {texte.trim() ? (
@@ -632,9 +652,9 @@ export default function ReceptionChantier() {
                   atteignable au clavier) ; « Générer le pack de remise » reste dessous, toujours visible. */}
               <div className="ch-reception__defile"><div className="ch-reception__vue" role="group" aria-label="Pièces remises" tabIndex={0}>
                 <ul className="ch-reception__pieces">{lignes.map(lignePiece)}</ul>
-                {remis.detail ? <p className="ch-reception__detail" title={remis.detail}>{remis.detail}</p> : null}
-                {facultatives.length ? <p className="ch-reception__note ch-reception__facultatives">{`En plus, hors compte : ${facultativesRemises} pièce${facultativesRemises > 1 ? 's' : ''} facultative${facultativesRemises > 1 ? 's' : ''} remise${facultativesRemises > 1 ? 's' : ''} sur ${facultatives.length}.`}</p> : null}
               </div></div>
+              {remis.detail ? <p className="ch-reception__detail" title={remis.detail}>{remis.detail}</p> : null}
+              {facultatives.length ? <p className="ch-reception__note ch-reception__facultatives">{`En plus, hors compte : ${facultativesRemises} pièce${facultativesRemises > 1 ? 's' : ''} facultative${facultativesRemises > 1 ? 's' : ''} remise${facultativesRemises > 1 ? 's' : ''} sur ${facultatives.length}.`}</p> : null}
               {/* Tour 3 (Y5) — la carte des identifiants sort du défilement : toujours visible. */}
               {identifiantsManquants}
             </>
@@ -687,7 +707,7 @@ export default function ReceptionChantier() {
                 {signeeLe || acte.signataire_nom
                   ? <span className="ch-reception__signee-qui">{['Signée', signeeLe ? `le ${signeeLe}` : null, acte.signataire_nom ? `par ${acte.signataire_nom}` : null].filter(Boolean).join(' ')}</span>
                   : null}
-                <small>Le procès-verbal signé est rangé dans l'onglet Contrats du chantier.</small></span>
+                <small>Le procès-verbal signé est conservé dans le dossier du chantier.</small></span>
             </div>
           ) : (
             <>
@@ -731,7 +751,7 @@ export default function ReceptionChantier() {
           message d'ajout ne reste pas sous une réserve levée. */}
       <Confirmation open={!!aLever} titre="Lever cette réserve ?"
         description={aLever ? `« ${aLever.description} » passera à « Levée » : faites-le une fois le point réglé avec le client.` : ''}
-        libelleConfirmer="Lever la réserve" destructif={false} onRester={() => setALever(null)}
+        libelleConfirmer="Lever la réserve" destructif={false} onRester={() => { setALever(null); revenirPosition() }}
         onConfirmer={() => {
           const r = aLever
           setALever(null)
@@ -749,7 +769,7 @@ export default function ReceptionChantier() {
             {motifRefuse ? <span role="alert">Écrivez un motif court dans ce champ avant de retirer la réserve.</span> : null}
           </label>
         )}
-        libelleConfirmer="Retirer la réserve" onRester={() => setARetirer(null)}
+        libelleConfirmer="Retirer la réserve" onRester={() => { setARetirer(null); revenirPosition() }}
         onConfirmer={(e) => {
           const r = aRetirer
           const raison = motif.trim()

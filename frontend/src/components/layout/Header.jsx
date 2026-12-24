@@ -104,7 +104,7 @@ export default function Header({ onMenu }) {
 
   // N93 — titre de page traduit via t() ; FR reste le repli (titleFor accepte
   // le traducteur et retombe sur le libellé FR pour tout titre non couvert).
-  const title = titleFor(location.pathname, t)
+  const title = titleFor(location.pathname, t) || brandName
   const username = user?.username ?? 'Utilisateur'
   // ODY4/ODY5 — app active : identité affichée à gauche (pastille) et 1er
   // segment du fil d'Ariane. `null` hors immersion ⇒ en-tête neutre inchangé.

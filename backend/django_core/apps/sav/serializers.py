@@ -14,8 +14,8 @@ from core.parseurs import sans_nul
 from core.mixins import SameCompanyFKSerializerMixin
 from core.champs_stricts import TypageStrictMixin
 from core.serializers import CompanyScopedRelationsMixin
+from core.texte_libre import SansMontantMixin
 
-from apps.installations.texte_libre import SansMontantMixin  # P45-01 : LA règle du chantier, jamais recopiée
 from apps.stock.permissions import MasqueMontantsAchatMixin
 from .champs_corps import TexteSansSubstitut, sans_substituts
 from .models import (
@@ -34,7 +34,8 @@ from .models import (
 EXPIRING_SOON_DAYS = 90
 
 
-class EquipementSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
+class EquipementSerializer(SansMontantMixin, IdInconnu404Mixin,
+                           SameCompanyFKSerializerMixin,
                            serializers.ModelSerializer):
     # api-fuzz-full 27/10 (ENF11) — textes de modèle STRICTS (comme le ticket) :
     # leur motif publié exclut le caractère nul que DRF refuse — un
@@ -205,7 +206,7 @@ class EquipementSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
         return 'sous_garantie'
 
 
-class TicketActivitySerializer(serializers.ModelSerializer):
+class TicketActivitySerializer(SansMontantMixin, serializers.ModelSerializer):
     user_nom = serializers.SerializerMethodField()
     # NTSRV5 — libellé FR de l'issue d'appel ('' pour toute autre entrée).
     outcome_label = serializers.SerializerMethodField()
@@ -235,7 +236,8 @@ class TicketActivitySerializer(serializers.ModelSerializer):
 
 # ── ZSAV3 — Activités planifiées à échéance sur le ticket ────────────────────
 
-class TicketActiviteAFaireSerializer(SameCompanyFKSerializerMixin,
+class TicketActiviteAFaireSerializer(SansMontantMixin,
+                                     SameCompanyFKSerializerMixin,
                                      serializers.ModelSerializer):
     # ENF17 — FK inscriptible bornée à la société.
     same_company_fields = ('assigne',)
@@ -262,7 +264,7 @@ class TicketActiviteAFaireSerializer(SameCompanyFKSerializerMixin,
         ]
 
 
-class PieceRetireeSerializer(SameCompanyFKSerializerMixin,
+class PieceRetireeSerializer(SansMontantMixin, SameCompanyFKSerializerMixin,
                              serializers.ModelSerializer):
     """XMFG10 — pièce retirée (lecture). Aucun prix d'achat exposé côté client."""
     # ENF17 — FK inscriptible bornée à la société.
@@ -294,7 +296,7 @@ class PieceRetireeSerializer(SameCompanyFKSerializerMixin,
         ]
 
 
-class PretEquipementSerializer(SameCompanyFKSerializerMixin,
+class PretEquipementSerializer(SansMontantMixin, SameCompanyFKSerializerMixin,
                                serializers.ModelSerializer):
     """XSAV27 — prêt d'équipement (loaner). Statut/mouvements posés par les
     actions dédiées du service (jamais en écriture directe du corps)."""
@@ -322,7 +324,7 @@ class PretEquipementSerializer(SameCompanyFKSerializerMixin,
         ]
 
 
-class PieceConsommeeSerializer(SameCompanyFKSerializerMixin,
+class PieceConsommeeSerializer(SansMontantMixin, SameCompanyFKSerializerMixin,
                                serializers.ModelSerializer):
     """N46 — pièce consommée (lecture). Aucun prix d'achat exposé côté client."""
     # ENF17 — FK inscriptible bornée à la société.
@@ -343,7 +345,7 @@ class PieceConsommeeSerializer(SameCompanyFKSerializerMixin,
         read_only_fields = ['stock_decremente', 'date_creation']
 
 
-class TicketInterventionSerializer(serializers.Serializer):
+class TicketInterventionSerializer(SansMontantMixin, serializers.Serializer):
     """Vue légère des interventions liées à un ticket (lecture seule)."""
     id = serializers.IntegerField()
     type_intervention = serializers.CharField()
@@ -362,7 +364,7 @@ class TicketInterventionSerializer(serializers.Serializer):
         return getattr(obj.technicien, 'username', None)
 
 
-class TicketChecklistItemSerializer(serializers.ModelSerializer):
+class TicketChecklistItemSerializer(SansMontantMixin, serializers.ModelSerializer):
     """FG82 — Item de checklist sur un ticket (coché/non coché)."""
     coche_par_nom = serializers.CharField(
         source='coche_par.username', read_only=True, allow_null=True)
@@ -492,8 +494,9 @@ class DescriptionTicket(ChaineStricte):
         return '' if valeur is None else valeur
 
 
-class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin, IdInconnu404Mixin,
-                       SameCompanyFKSerializerMixin, serializers.ModelSerializer):
+class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
+                       IdInconnu404Mixin, SameCompanyFKSerializerMixin,
+                       serializers.ModelSerializer):
     champs_montants_achat = ('cout',)  # ALEC17 — coût interne : ``prix_achat_voir``
     description = DescriptionTicket()
     # api-fuzz-full 24/10 — textes de modèle STRICTS (chaîne JSON seulement) :
@@ -850,14 +853,15 @@ class SavSlaSettingsSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
 
 # ── FG82 — Checklist templates ────────────────────────────────────────────────
 
-class MaintenanceChecklistItemSerializer(serializers.ModelSerializer):
+class MaintenanceChecklistItemSerializer(SansMontantMixin, serializers.ModelSerializer):
     class Meta:
         model = MaintenanceChecklistItem
         fields = ['id', 'cle', 'libelle', 'ordre', 'actif']
         read_only_fields = ['id']
 
 
-class MaintenanceChecklistTemplateSerializer(ChampsStrictsMixin,
+class MaintenanceChecklistTemplateSerializer(SansMontantMixin,
+                                             ChampsStrictsMixin,
                                              serializers.ModelSerializer):
     # ENF11 (api-fuzz) — ``nom``/``actif``/``protege`` stricts : un ``0`` pour un
     # booléen (ou un nombre pour le nom) → 400, comme le schéma le déclare.
@@ -871,7 +875,8 @@ class MaintenanceChecklistTemplateSerializer(ChampsStrictsMixin,
 
 # ── FG83 — Réclamation garantie fournisseur ───────────────────────────────────
 
-class WarrantyClaimSerializer(ChampsStrictsEntiersMixin, SameCompanyFKSerializerMixin,
+class WarrantyClaimSerializer(SansMontantMixin, ChampsStrictsEntiersMixin,
+                              SameCompanyFKSerializerMixin,
                               serializers.ModelSerializer):
     # CI #997 api-fuzz (2e passe) : ``cout_recupere`` (chaîne décimale ou vide),
     # ``fournisseur_id_ext`` (entier) et les textes sont STRICTS ; l'écran
@@ -958,7 +963,8 @@ class WarrantyClaimSerializer(ChampsStrictsEntiersMixin, SameCompanyFKSerializer
 
 # ── FG87 — Base de connaissances ──────────────────────────────────────────────
 
-class KbArticleSerializer(ChampsStrictsMixin, SameCompanyFKSerializerMixin,
+class KbArticleSerializer(SansMontantMixin, ChampsStrictsMixin,
+                          SameCompanyFKSerializerMixin,
                           serializers.ModelSerializer):
     # ENF17 — FK inscriptible bornée à la société.
     same_company_fields = ('produit',)
@@ -981,7 +987,7 @@ class KbArticleSerializer(ChampsStrictsMixin, SameCompanyFKSerializerMixin,
 
 # ── XSAV10 — Satisfaction (CSAT) ──────────────────────────────────────────────
 
-class TicketSatisfactionSerializer(serializers.ModelSerializer):
+class TicketSatisfactionSerializer(SansMontantMixin, serializers.ModelSerializer):
     class Meta:
         model = TicketSatisfaction
         # NTSRV23 — `sous_notes` est LECTURE SEULE ici : la saisie se fait sur
@@ -993,7 +999,8 @@ class TicketSatisfactionSerializer(serializers.ModelSerializer):
 
 # ── FG280 — Alarmes / défauts onduleur ────────────────────────────────────────
 
-class AlarmeOnduleurSerializer(ChampsStrictsSansDecimalMixin, SameCompanyFKSerializerMixin,
+class AlarmeOnduleurSerializer(SansMontantMixin, ChampsStrictsSansDecimalMixin,
+                               SameCompanyFKSerializerMixin,
                                serializers.ModelSerializer):
     # ENF17 — FK inscriptible bornée à la société.
     same_company_fields = ('equipement',)
@@ -1030,21 +1037,21 @@ class AlarmeOnduleurSerializer(ChampsStrictsSansDecimalMixin, SameCompanyFKSeria
 
 # ── XSAV14 — Taxonomie panne / cause / remède ─────────────────────────────────
 
-class CauseDefaillanceSerializer(TypageStrictMixin, serializers.ModelSerializer):
+class CauseDefaillanceSerializer(SansMontantMixin, TypageStrictMixin, serializers.ModelSerializer):
     class Meta:
         model = CauseDefaillance
         fields = ['id', 'nom', 'ordre', 'archived']
         read_only_fields = ['id']
 
 
-class RemedeDefaillanceSerializer(TypageStrictMixin, serializers.ModelSerializer):
+class RemedeDefaillanceSerializer(SansMontantMixin, TypageStrictMixin, serializers.ModelSerializer):
     class Meta:
         model = RemedeDefaillance
         fields = ['id', 'nom', 'ordre', 'archived']
         read_only_fields = ['id']
 
 
-class CategorieTicketSerializer(TypageStrictMixin, serializers.ModelSerializer):
+class CategorieTicketSerializer(SansMontantMixin, TypageStrictMixin, serializers.ModelSerializer):
     class Meta:
         model = CategorieTicket
         fields = ['id', 'libelle', 'ordre', 'actif']
@@ -1053,7 +1060,9 @@ class CategorieTicketSerializer(TypageStrictMixin, serializers.ModelSerializer):
 
 # ── ZMFG1 — Équipes de maintenance ────────────────────────────────────────────
 
-class EquipeMaintenanceSerializer(IdInconnu404Mixin, CompanyScopedRelationsMixin, ListesStrictesMixin,
+class EquipeMaintenanceSerializer(SansMontantMixin, IdInconnu404Mixin,
+                                  CompanyScopedRelationsMixin,
+                                  ListesStrictesMixin,
                                   ChampsStrictsSansDecimalMixin,
                                   serializers.ModelSerializer):
     responsable_nom = serializers.CharField(
@@ -1087,7 +1096,9 @@ class EquipeMaintenanceSerializer(IdInconnu404Mixin, CompanyScopedRelationsMixin
 
 # ── ZMFG2 — Catégories d'équipement ───────────────────────────────────────────
 
-class CategorieEquipementSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin, SameCompanyFKSerializerMixin,
+class CategorieEquipementSerializer(SansMontantMixin, IdInconnu404Mixin,
+                                    ChampsStrictsSansDecimalMixin,
+                                    SameCompanyFKSerializerMixin,
                                     serializers.ModelSerializer):
     # ENF17 / APFS62 — équipe et utilisateur responsables bornés à la société
     # (id voisin = id absent).
@@ -1120,7 +1131,8 @@ class CategorieEquipementSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalM
 
 # ── XSAV16 — Journal d'immobilisation (downtime) ──────────────────────────────
 
-class EquipementDowntimeSerializer(SameCompanyFKSerializerMixin,
+class EquipementDowntimeSerializer(SansMontantMixin,
+                                   SameCompanyFKSerializerMixin,
                                    serializers.ModelSerializer):
     # ENF17 — FK inscriptibles bornées à la société.
     same_company_fields = ('equipement', 'ticket')
@@ -1167,7 +1179,7 @@ class ReleveCompteurEquipementSerializer(SameCompanyFKSerializerMixin,
 
 # ── XSAV23 — Réponses types (macros) SAV ──────────────────────────────────────
 
-class ReponseTypeSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
+class ReponseTypeSerializer(SansMontantMixin, ChampsStrictsMixin, serializers.ModelSerializer):
     # CI #997 api-fuzz : JSONField publié « n'importe quoi » alors que seule
     # une liste de canaux connus (ou null) est acceptée → schéma exact.
     canaux_autorises = serializers.ListField(
@@ -1210,7 +1222,9 @@ class ReponseTypeSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
 
 # ── XSAV25 — Compatibilité pièces ─────────────────────────────────────────────
 
-class CompatibilitePieceSerializer(ChampsStrictsSansDecimalMixin, SameCompanyFKSerializerMixin,
+class CompatibilitePieceSerializer(SansMontantMixin,
+                                   ChampsStrictsSansDecimalMixin,
+                                   SameCompanyFKSerializerMixin,
                                    serializers.ModelSerializer):
     # ENF17 — FK inscriptibles bornées à la société.
     same_company_fields = ('piece', 'produit_equipement', 'remplace_par')
@@ -1233,12 +1247,9 @@ class CompatibilitePieceSerializer(ChampsStrictsSansDecimalMixin, SameCompanyFKS
 
 # ── ZMFG6 — Feuilles de maintenance (worksheets) ─────────────────────────────
 
-class WorksheetMaintenanceModeleSerializer(ChampsStrictsMixin,
-                                           serializers.ModelSerializer):
-    # CI #997 api-fuzz : JSONField non nul publié « n'importe quoi » (null
-    # compris, refusé en 400) → liste de définitions de champs.
-    champs = serializers.ListField(
-        child=serializers.DictField(), required=False)
+class _ChampsSansNul:
+    """Corps d'une feuille type nettoyé avant validation. Placé APRÈS
+    ``SansMontantMixin``, dont le refus d'écriture reste le premier passage."""
 
     def to_internal_value(self, data):
         # ENF11 (api-fuzz-full) : le caractère nul et les substituts isolés,
@@ -1249,6 +1260,15 @@ class WorksheetMaintenanceModeleSerializer(ChampsStrictsMixin,
                 data = {**data, 'champs': sans_nul(data['champs'])}
         return super().to_internal_value(data)
 
+
+class WorksheetMaintenanceModeleSerializer(SansMontantMixin, _ChampsSansNul,
+                                           ChampsStrictsMixin,
+                                           serializers.ModelSerializer):
+    # CI #997 api-fuzz : JSONField non nul publié « n'importe quoi » (null
+    # compris, refusé en 400) → liste de définitions de champs.
+    champs = serializers.ListField(
+        child=serializers.DictField(), required=False)
+
     class Meta:
         model = WorksheetMaintenanceModele
         fields = [
@@ -1258,7 +1278,7 @@ class WorksheetMaintenanceModeleSerializer(ChampsStrictsMixin,
         read_only_fields = ['id', 'company', 'date_creation']
 
 
-class TicketWorksheetSerializer(SameCompanyFKSerializerMixin,
+class TicketWorksheetSerializer(SansMontantMixin, SameCompanyFKSerializerMixin,
                                 serializers.ModelSerializer):
     # ENF17 — FK inscriptibles bornées à la société.
     same_company_fields = ('modele', 'ticket')
@@ -1285,7 +1305,7 @@ class TicketWorksheetSerializer(SameCompanyFKSerializerMixin,
 
 # ── NTSRV16 — Gestion Problème (Problem Management) ─────────────────────────
 
-class ProblemeSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
+class ProblemeSerializer(SansMontantMixin, ChampsStrictsMixin, serializers.ModelSerializer):
     """NTSRV16 — un problème + le NOMBRE de tickets rattachés.
 
     ``reference`` et ``company`` sont posés côté serveur (numérotation
@@ -1341,7 +1361,7 @@ class ProblemeSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
         return value
 
 
-class DowntimeEntreeSerializer(serializers.Serializer):
+class DowntimeEntreeSerializer(SansMontantMixin, serializers.Serializer):
     """ENF11 — corps de ``POST equipements/{id}/downtime/`` : validé AVANT
     toute lecture (date ISO8601 mal formée ou id non entier => 400, jamais
     500). Société et auteur restent posés côté serveur."""

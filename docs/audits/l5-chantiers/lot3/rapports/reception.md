@@ -258,3 +258,59 @@ Contrôles : vitest → 46 passés ; eslint → 0 ; jetons → 5 passés ; `chec
 ### Garde PACT159 (après le tour 5)
 
 `scripts.tests.test_check_choices_declares` rougissait sur mon commentaire en prose. Tranché par la source déclarée : l'origine envoyée à l'ajout d'une réserve vient d'une liste marquée `// source-choix: installations.Reserve.origine`, vérifiée par la garde ; le commentaire ne promet plus rien. Pas de test « Conforme avec réserves » : c'est une règle du serveur, que je ne peux pas exécuter d'ici. Contrôles après fusion de `origin/dev-l5-chantiers-lot3` : cette garde → OK (35 tests) ; vitest → 46 passés ; eslint → 0 ; `check_api_shapes`, `check_frontend_errors`, `check_garde_contact`, `check_liste_page1`, `check_tests_source_regex` → tous à 0. `verdicts-5/Reception.md` est arrivé avec cette fusion : pas encore relu contre mes reprises du tour 5.
+
+## Tour 6 : une ligne par point
+
+`lot3/verdicts-6/Reception.md` n'est pas encore sur `origin/dev-l5-chantiers-lot3` (vérifié après fusion) : ce tour suit le message reçu. Un seul commit pour le tour (« T6 », celui qui porte ce paragraphe) : les points touchent les mêmes lignes des trois mêmes fichiers. Aucun sous-agent, même raison.
+
+| point | sort | preuve ou raison |
+|---|---|---|
+| RC6-2 « Modifier » une réserve | PAS FAIT | La route `modifier-reserve` existe mais ne sert pas ce cas. Elle est sur une INTERVENTION (`views/intervention.py` ligne 1863) et cherche la réserve dans `interv.reserves` (`views/intervention_liens.py` ligne 215) : une réserve ajoutée depuis la Réception est rattachée au CHANTIER, sans intervention, donc elle répondrait « Réserve inconnue ». Elle n'accepte que `description` et `assignee` : ni `date_echeance` ni `responsable`, qui sont justement ce qu'on veut corriger. Il faut une route de chantier (`chantiers/<pk>/reserves/<rid>/`, clés de l'ajout). Je n'ai pas posé un « Modifier » qui ne marcherait que sur certaines réserves et ne corrigerait pas la date. |
+| RC6-3 fiche ouverte sur « Aperçu » | PARTIEL, T6 | Mon lien porte maintenant `?id=…&onglet=jalons` (test « sans essai saisi »). `InstallationDetail` accepte déjà une propriété `onglet` (ligne 228), mais `pages/installations/InstallationsPage.jsx` ne lit pas ce paramètre et ne la passe pas : une ligne à poser dans ce fichier, qui est au lot « chantiers ». |
+| RC6-5 cases inertes | FAIT, T6 | Rendues comme un ÉTAT lu : pastille ronde verte avec coche si la pièce est au dossier, tiret sinon ; ni case, ni bouton, ni curseur de main. Test « ACHT1405 écart 6 » (pastille ronde, curseur par défaut, aucun champ ni bouton dans la liste). Pas de vraie écriture : aucune route ne garde une coche de remise. |
+| RC6-7 une seule pièce visible à 1180 | FAIT, T6, à voir à l'écran | La carte des documents garde 300 px au moins ; si un bandeau la serre, c'est le volet de droite qui défile. Tests « rejeu (1) et G1 », « écart 2 ». |
+| RC6-8 amorce coupée à 390 | FAIT, T6, à voir à l'écran | Sous 480 px : amorce courte, « + » effacé, texte à 14 px. |
+| RC6-9 « (Recette) » dans le fil | PAS FAIT | Libellé écrit par le serveur (`services.py` ligne 2847, `get_origine_display()`). Envoyer `reception` à la place casserait la règle « Conforme avec réserves » (`services.recette_a_reserve_ouverte` exige l'origine `recette`). |
+| RC6-10 « M. » | PAS FAIT | La civilité n'est pas servie (seul `client_site.nom`). |
+| RC6-10 amorce courte | FAIT, T6 | Au-dessus de 480 px l'amorce est celle de la maquette : « Ajouter une réserve : ce qui reste à faire ». |
+| RC6-6 « Créer maintenant » | rendu INDISPONIBLE en clair | La carte reste (la pièce manque vraiment) et dit : « pas encore créés. La création ne se fait pas depuis cet écran : demandez-la au bureau. » |
+| RC6-11 « Dicter » | RETIRÉ | Absent de l'écran depuis le lot 2 ; rien ne le promet. |
+| RC6-12 « Le client est prévenu… » | RETIRÉ | Absent de l'écran. |
+| RC6-13 promesse après signature | RETIRÉ | La note sous le bouton doré décrit les deux temps réels, sans promesse d'envoi. |
+| RC6-14 notice, numéros de série | RETIRÉ | Aucune ligne de ce nom : la liste ne montre que les pièces servies. |
+| RC6-1, RC6-4 | serveur | Pas à moi. |
+
+Restes du tour 5 : RC5-3 = RC6-2 ; RC5-5 = RC6-3 ; RC5-6 = RC6-5 (fait) ; RC5-7 = RC6-6 ; RC5-8 serveur ; RC5-14 = RC6-9 ; RC5-17 = RC6-10 ; RC5-18 à 21 = RC6-11 à 14.
+
+Contrôles du tour 6 (après fusion de `origin/dev-l5-chantiers-lot3`) : `npm run test:unit` → 1173 fichiers, 15 780 tests passés ; écran Réception → 47 passés ; eslint → 0 ; jetons → 5 passés ; `test_check_choices_declares`, `check_api_shapes`, `check_frontend_errors`, `check_garde_contact`, `check_liste_page1`, `check_tests_source_regex`, `check_api_contract` → tous OK. Rien vu à l'écran.
+
+## Tour 7 : une ligne par point
+
+`lot3/verdicts-7/Reception.md` n'est pas encore sur `origin/dev-l5-chantiers-lot3` (vérifié après fusion) ; `verdicts-6/` y est. Un commit de code pour le tour (039a8fa649) : les points touchent les mêmes lignes. Aucun sous-agent, même raison. Je n'ai pas fait tourner chaque test « avant » la correction : les tests de feuille ci-dessous lisent des règles qui n'existaient pas, ils auraient échoué ; je ne l'ai pas exécuté pour le prouver.
+
+| point | sort | preuve ou raison |
+|---|---|---|
+| RC7-2 liste VIDE à 1180 (régression de RC6-7) | FAIT, 039a8fa649, à voir à l'écran | Cause : au tour 6 la carte des documents prenait la hauteur de son contenu, où la liste comptait pour 0. Elle reprend la place libre, ne descend plus sous son contenu, et la liste y compte pour 144 px (trois lignes) au moins ; si un bandeau serre, le volet défile. Test « rejeu (1) et G1 » (règles `min-height: 144px`, `min-height: auto; overflow: visible`). C'est ma faute du tour 6, faite sans navigateur ; celle-ci non plus n'est pas vue à l'écran. |
+| RC7-3 « Modifier » une réserve | PAS FAIT | Vérifié de nouveau après fusion : `apps/installations/urls.py` n'a toujours que `reserves/<rid>/retirer/` et `reserves/<rid>/photo/` pour une réserve de chantier. La route `modifier-reserve` est celle d'une intervention, ne trouve pas une réserve posée sur le chantier, et n'accepte ni date ni responsable (détail au tour 6). Ce qu'il faut au serveur : une route de chantier qui modifie texte, `date_echeance`, `responsable`, écrit au fil, refuse si l'acte est signé, et un droit servi (comme `peut_retirer_reserve`) pour que l'écran sache à qui l'offrir. Le bouton se pose dès qu'elle existe. |
+| RC7-4 la fiche s'ouvre sur l'aperçu | PAS FAIT (hors de mes fichiers) | Mon lien porte `onglet=jalons` depuis le tour 6. `pages/installations/InstallationsPage.jsx` (lot « chantiers ») ne lit toujours pas ce paramètre (recherché après fusion : aucune occurrence) ; `InstallationDetail` accepte déjà la propriété `onglet`. |
+| RC7-5 la page remonte, annonce hors de vue | FAIT, 039a8fa649, à voir au téléphone | À l'ouverture de la confirmation l'écran retient la position (fenêtre et conteneurs défilés) et la rend à la fermeture, annulation comprise ; l'annonce « Réserve levée. » est amenée à la vue et reste collée en bas de la carte. Test « tour 7 RC7-5 ». Je n'ai pas établi ce qui remontait la page (sans doute la fenêtre de confirmation, composant commun) : je corrige l'effet, pas la cause. |
+| RC7-6 le bureau invité à « demander au bureau » | FAIT, 039a8fa649 | La phrase ne le dit plus qu'au profil terrain (acte servi sans montant). Tests « tour 7 RC7-6 » et « écart 6 ». |
+| RC7-7 une ligne coupée sur 74 | FAIT, 039a8fa649, à voir à l'écran | Sur tablette chaque ligne fait 48 px exactement (détail long abrégé) et la vue ne contient plus que les lignes : elle tombe toujours entre deux lignes. |
+| RC7-8 « (Recette) » | PAS FAIT | Libellé du serveur (`services.py`, `get_origine_display()`) ; changer l'origine envoyée casserait « Conforme avec réserves ». |
+| RC7-9 « M. » | PAS FAIT | Civilité non servie. |
+| 8 points du tour 2 | inchangés | E3, E5, E10, E14 (texte) : chez Reda. E7, E9 (vraie écriture), G2, G9, G11 : serveur ou fiche, raisons aux tours 5 et 6. G4 : ajout fait, édition = RC7-3. |
+
+Contrôles : écran Réception → 49 tests passés ; eslint → 0 ; `test_check_choices_declares` et les six gardes → OK. `node --test "src/**/*.test.mjs"` → 4 758 passés, **1 rouge qui n'est pas de mon fait** : `LeadCardDensity.apx2.test.mjs` (« tons de signaux »), sur `--auj-receptionne` dans `styles/chantiers/64-aujourdhui.css` (commit 6c77f92a7f, lot « Aujourd'hui », déjà sur `dev-l5-chantiers-lot3`). La suite vitest complète n'a pas été rejouée à ce tour (seulement l'écran).
+
+## Contre-jugement à l'aveugle de ACHT1405 (après le tour 7)
+
+Texte de la tâche relu dans `docs/plans/PLAN_AUDIT_CHANTIERS.md` (ligne 703). Un commit pour les deux clauses (elles partagent le fichier de test).
+
+| clause | sort | détail |
+|---|---|---|
+| « vocabulaire de technicien » | FAIT | `pointsRecette.js` : chaque titre en mots de tous les jours, la valeur et son unité à côté. « Mise à la terre vérifiée » (… Ω), « Isolation des câbles vérifiée » (… MΩ), « Câbles branchés dans le bon sens », « Contrôle visuel de l'installation », « Coupure d'urgence et étiquettes de sécurité », « Mise à la terre de l'installation », « Ensoleillement au moment de l'essai » (… W/m², l'unité reste), « Panneaux contrôlés à la caméra thermique », « Limite de l'électricité envoyée au réseau », « Arrêt automatique si le réseau est coupé », « Production de chaque rangée de panneaux contrôlée », « Mesure relevée » ; pompage : « Isolation du moteur vérifiée », « Moteur qui tourne dans le bon sens ». Les deux assertions du test sont corrigées et une troisième refuse les anciens mots. Ces libellés sont de moi, au-delà des cinq que le message donnait : à relire. |
+| « promesse après signature » | FAIT pour les mots internes | « Après la signature : le procès-verbal signé est conservé dans le dossier du chantier. » (plus de « figé » ni d'« onglet Contrats »), avec son test. Même retrait sur la ligne affichée une fois signé. Rien de neuf n'est promis ; le fond attend Reda. Deux phrases de consigne gardent « onglet Contrats » (acte pas encore préparé, acte émis mais pas ouvert à la signature) : elles s'adressent à l'équipe, je ne les ai pas touchées. |
+
+`verdicts-7/Reception.md` est arrivé avec la fusion et a été lu : il confirme RC7-3 « route serveur à créer » et RC7-9 « civilité à servir ». Précision ajoutée pour RC7-7 d'après lui : l'état (« manque ») ne se coupe plus, c'est le nom de la pièce qui s'abrège.
+
+Contrôles après fusion : écran → 50 tests passés ; eslint → 0 ; jetons → 5 passés ; `test_check_choices_declares`, `check_api_shapes`, `check_frontend_errors`, `check_garde_contact`, `check_tests_source_regex`, `check_api_contract` → OK. **`check_liste_page1.py` → ROUGE, pas de mon fait** : `features/installations/fiche/ApercuClient.jsx` ligne 21 (lot fiche), arrivé par cette fusion.

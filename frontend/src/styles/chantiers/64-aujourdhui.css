@@ -167,6 +167,7 @@
 .chantiers-v2 .ch-auj__point[data-genre='retard'],
 .chantiers-v2 .ch-auj__point[data-genre='conflit'],
 .chantiers-v2 .ch-auj__point[data-genre='manque'] { background: var(--ch-refus); }
+.chantiers-v2 .ch-auj__point[data-niveau='a_regler'] { background: var(--ch-refus); }
 .chantiers-v2 .ch-auj__ligne-texte { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .chantiers-v2 .ch-auj__lien { font-weight: 600; color: var(--ch-texte-1); text-decoration: none; }
 .chantiers-v2 .ch-auj__detail { margin-top: 2px; font-size: 13px; color: var(--ch-texte-2); text-decoration: none; }
@@ -197,9 +198,12 @@
 }
 /* Deux gestes pour un même chantier (acompte et matériel) : l'un sous l'autre. */
 .chantiers-v2 .ch-auj__gestes { flex: none; display: flex; flex-direction: column; gap: 8px; }
-.chantiers-v2 .ch-auj__gestes > .ch-auj__motif { flex: none; max-width: 193px; }
-/* Le motif qui remplace un bouton (client opposé, pas de contact de site). */
-.chantiers-v2 .ch-auj__motif { flex: 0 1 180px; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-auj__gestes > .ch-auj__refus { flex: none; max-width: 193px; }
+/* AU6-3 — bouton inactif et son motif dessous (client opposé, pas de numéro). */
+.chantiers-v2 .ch-auj__refus { flex: 0 0 193px; display: flex; flex-direction: column; gap: 4px; }
+.chantiers-v2 .ch-auj__bouton--attente,
+.chantiers-v2 .ch-auj__refus > .ch-auj__bouton:disabled { opacity: .55; cursor: not-allowed; }
+.chantiers-v2 .ch-auj__motif { font-size: 13px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__bouton--or {
   min-height: 52px;
   padding: 0 18px;
@@ -210,6 +214,7 @@
   box-shadow: var(--ch-action-ombre);
 }
 .chantiers-v2 .ch-auj__bouton--plein { margin-top: auto; width: 100%; }
+.chantiers-v2 .ch-auj__autres { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; border-top: 1px solid var(--ch-filet); font-weight: 600; color: var(--ch-refus); }
 .chantiers-v2 .ch-auj__note { margin: auto 0 0; padding-top: 12px; border-top: 1px solid var(--ch-filet); font-size: 13px; color: var(--ch-texte-3); }
 
 /* Sur le terrain. */
@@ -235,6 +240,7 @@
 .chantiers-v2 .ch-auj__etat[data-statut='pas_parti'] { color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__progression { margin-top: 10px; height: 6px; border-radius: 3px; background: var(--ch-a-venir); overflow: hidden; }
 .chantiers-v2 .ch-auj__progression > span { display: block; height: 100%; border-radius: 3px; background: var(--ch-navy); }
+.chantiers-v2 .ch-auj__etat[data-statut='pas_parti'] { flex: 0 1 auto; max-width: 120px; white-space: normal; text-align: right; }
 .chantiers-v2 .ch-auj__faits { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__cartes[data-serre='oui'] { gap: 6px; }
 .chantiers-v2 .ch-auj__cartes[data-serre='oui'] .ch-auj__equipe { padding: 6px 16px; }
@@ -311,7 +317,8 @@ body:has(.ch-auj) [role='dialog'].safe-top { padding-top: max(20px, env(safe-are
   .chantiers-v2 .ch-auj__sous,
   .chantiers-v2 .ch-auj__date { font-size: 13px; }
   .chantiers-v2 .ch-auj__ligne { flex-wrap: wrap; }
-  .chantiers-v2 .ch-auj__gestes { flex: 1 1 100%; }
+  .chantiers-v2 .ch-auj__gestes,
+  .chantiers-v2 .ch-auj__refus { flex: 1 1 100%; max-width: none; }
   .chantiers-v2 .ch-auj__bouton,
   .chantiers-v2 .ch-auj__lien-action { min-height: 48px; width: 100%; }
   .chantiers-v2 .ch-auj__bouton--or { min-height: 56px; }

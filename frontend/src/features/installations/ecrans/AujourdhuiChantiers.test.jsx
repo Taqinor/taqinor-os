@@ -29,8 +29,8 @@ const routesExistantes = new Set([...config.routes.map((r) => r.path), ...[...RO
 
 function Ou() { const l = useLocation(); return <output data-testid="ou" data-retour={l.state?.retour}>{l.pathname}{l.search}</output> }
 
-function rendre(donnees, { role = 'admin', permissions = [], chargeA = null } = {}) {
-  const store = configureStore({ reducer: { auth: (s = { role, permissions }) => s } })
+function rendre(donnees, { role = 'admin', roleNom = undefined, permissions = [], chargeA = null } = {}) {
+  const store = configureStore({ reducer: { auth: (s = { role, role_nom: roleNom, permissions }) => s } })
   return render(
     <Provider store={store}>
       <MemoryRouter initialEntries={['/chantiers/aujourdhui']}>
@@ -114,16 +114,16 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     d.sur_le_terrain = [{ ...d.sur_le_terrain[0], statut: 'pas_parti', depuis: null, arrivee_prevue: null }]
     const { container } = rendre(d)
     const etat = container.querySelector('.ch-auj__etat[data-statut="pas_parti"]')
-    expect(etat.textContent).toBe('Pas encore parti')
+    expect(etat.textContent).toBe('Pas encore partie')
     expect(etat.closest('.ch-auj__equipe').textContent).not.toContain('En route')
   })
 
-  it('ACHT1444 — arrivée puis retour au dépôt : « Rentré au dépôt », jamais « Pas de chantier aujourd\'hui »', () => {
+  it('ACHT1444 — arrivée puis retour au dépôt : « Rentrée au dépôt », jamais « Pas de chantier aujourd\'hui »', () => {
     const d = exemple()
     d.sur_le_terrain = [{ ...d.sur_le_terrain[0], statut: 'rentre', depuis: null, arrivee_prevue: null }]
     const { container } = rendre(d)
     const etat = container.querySelector('.ch-auj__etat[data-statut="rentre"]')
-    expect(etat.textContent).toBe('Rentré au dépôt')
+    expect(etat.textContent).toBe('Rentrée au dépôt')
     expect(etat.closest('.ch-auj__equipe').textContent).not.toContain('Pas de chantier')
   })
 
@@ -346,7 +346,7 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
     rendre(exemple())
     const regler = screen.getByRole('region', { name: 'À régler maintenant' })
     const utilisateur = userEvent.setup()
-    await utilisateur.click(within(regler).getByRole('button', { name: 'Donner des nouvelles' }))
+    await utilisateur.click(await within(regler).findByRole('button', { name: 'Donner des nouvelles' }))
     return utilisateur
   }
   it('ACHT1904 — « Donner des nouvelles » propose le message WhatsApp bâti par le serveur ; rien ne s\'ouvre avant le geste', async () => {
@@ -356,7 +356,7 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
       const utilisateur = await donnerDesNouvelles()
       const dialogue = await screen.findByRole('dialog')
       expect(within(dialogue).getByText('Donner des nouvelles à Ferme Aït Lahcen')).toBeInTheDocument()
-      const [id, message] = installationsApi.getLienWhatsappChantier.mock.calls[0]
+      const [id, message] = installationsApi.getLienWhatsappChantier.mock.calls.at(-1)
       expect(id).toBe(107)
       expect(within(dialogue).getByText(message)).toBeInTheDocument()
       expect(message).not.toMatch(/\d/) // ni date ni chiffre : l'écran n'affirme rien
@@ -417,12 +417,12 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
       expect(installationsApi.getChantiersAujourdhui).toHaveBeenCalledTimes(1)
     })
   })
-  it('ACHT1904, verdict 5 — sans numéro au contact du chantier : le motif prend la place du bouton, aucun dialogue', async () => {
+  it('ACHT1904, verdict 5 — sans numéro au contact du chantier : le bouton est inactif, le motif dessous, aucun dialogue', async () => {
     installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/?text=x' } })
     await donnerDesNouvelles()
     expect(await screen.findByText(/pas de contact de site sur ce chantier/)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Donner des nouvelles' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Donner des nouvelles' })).toBeDisabled()
   })
   it('ACHT1904 — client opposé (409) : le motif du serveur est dit, aucun lien WhatsApp proposé', async () => {
     const motif = 'Contact refusé : la personne a demandé à ne plus être contactée'
@@ -683,7 +683,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
       await utilisateur.click(within(lignes[0]).getByRole('button', { name: 'Demander l’acompte' }))
       const dialogue = await screen.findByRole('dialog')
       expect(within(dialogue).getByText('Demander l’acompte : Riad Fassi')).toBeInTheDocument()
-      const [id, message] = installationsApi.getLienWhatsappChantier.mock.calls[0]
+      const [id, message] = installationsApi.getLienWhatsappChantier.mock.calls.findLast(([n]) => n === 103)
       expect(id).toBe(103)
       expect(message.replace(/\s/g, ' ')).toContain('(24 800 DH TTC)')
       expect(message).not.toContain('reste à régler')
@@ -699,11 +699,27 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(await within(lignes[0]).findByRole('button', { name: 'Relancer l’acompte' })).toBeInTheDocument()
   })
 
+  it('AU6-3, AU7-2 — contact ou facturation pas encore connus : « Vérification… » inactif, puis le bon libellé d\'emblée', async () => {
+    let dire, facturer
+    installationsApi.getLienWhatsappChantier.mockReset().mockImplementation(() => new Promise((ok) => { dire = ok }))
+    installationsApi.getChantierArgent.mockReset().mockImplementation((id) => new Promise((ok) => { if (id === 103) facturer = ok }))
+    const { lignes } = await deplier()
+    const acompte = within(lignes[0])
+    expect(acompte.getByRole('button', { name: 'Vérification…' })).toBeDisabled()
+    expect(within(lignes[1]).getByRole('button', { name: 'Vérification…' })).toBeDisabled()
+    await waitFor(() => expect(installationsApi.getLienWhatsappChantier).toHaveBeenCalledWith(103, ''))
+    dire({ data: { wa_url: 'https://wa.me/212600000000' } })
+    await Promise.resolve()
+    expect(acompte.queryByText(/l’acompte/)).toBeNull() // facturation encore inconnue
+    facturer({ data: { prochaine_echeance: { libelle: 'Solde', montant_ttc: '1.00', a_facturer: true } } })
+    expect(await acompte.findByRole('button', { name: 'Relancer l’acompte' })).toBeEnabled()
+  })
+
   it('état de facturation illisible : « Demander », le mot du serveur, jamais « Relancer »', async () => {
+    installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/212600000000' } })
     installationsApi.getChantierArgent.mockReset().mockRejectedValue(new Error('403'))
     const { lignes } = await deplier()
-    await waitFor(() => expect(installationsApi.getChantierArgent).toHaveBeenCalled())
-    expect(within(lignes[0]).getByRole('button', { name: 'Demander l’acompte' })).toBeInTheDocument()
+    expect(await within(lignes[0]).findByRole('button', { name: 'Demander l’acompte' })).toBeInTheDocument()
   })
 
   it('AU4 (tour 3, n° 8) — la tranche qui reste à facturer nomme le geste ; les autres ouvrent la fiche', async () => {
@@ -721,16 +737,18 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     return utilisateur
   }
 
-  it('lien sans destinataire, ou lien nul avec son motif : rien ne s\'ouvre, le motif remplace le bouton', async () => {
+  it('lien sans destinataire, ou lien nul avec son motif : rien ne s\'ouvre, bouton inactif et motif', async () => {
     const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
     installationsApi.getInstallation.mockReset()
     try {
       for (const [data, texte] of [[{ wa_url: 'https://wa.me/?text=x' }, 'WhatsApp indisponible : pas de contact de site sur ce chantier.'], [{ wa_url: null, motif: 'Aucun téléphone au dossier.' }, 'Aucun téléphone au dossier.']]) {
         installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data })
-        await demander()
-        expect(await screen.findByText(texte)).toBeInTheDocument()
+        argentServi(NON_FACTURE)
+        const { lignes } = await deplier()
+        const acompte = within(lignes[0])
+        expect(await acompte.findByText(texte)).toBeInTheDocument()
         expect(screen.queryByRole('dialog')).toBeNull()
-        expect(screen.queryByRole('button', { name: 'Demander l’acompte' })).toBeNull()
+        expect(acompte.getByRole('button', { name: 'Demander l’acompte' })).toBeDisabled()
         cleanup()
       }
       expect(ouvrir).not.toHaveBeenCalled()
@@ -738,13 +756,16 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     } finally { ouvrir.mockRestore() }
   })
 
-  it('client opposé : le motif du serveur remplace le bouton ; une panne, elle, laisse le bouton', async () => {
+  it('AU6-3 — client opposé : bouton inactif et motif du serveur sans aucun appui ; une panne, elle, laisse le bouton', async () => {
     const motif = 'Ce client a demandé à ne plus être contacté.'
     installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue({ response: { status: 409, data: { detail: motif } } })
     const erreur = vi.spyOn(toast, 'error').mockReturnValue(undefined)
     try {
-      await demander()
-      expect(await screen.findByText(motif)).toBeInTheDocument()
+      argentServi(NON_FACTURE)
+      const { lignes } = await deplier() // aucun appui sur « Demander l'acompte »
+      expect(await within(lignes[0]).findByText(motif)).toBeInTheDocument()
+      expect(within(lignes[0]).getByRole('button', { name: 'Demander l’acompte' })).toBeDisabled()
+      expect(within(lignes[0]).getByRole('button')).toHaveAccessibleDescription(motif)
       expect(erreur).not.toHaveBeenCalled()
       cleanup()
       installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue(new Error('réseau'))
@@ -800,6 +821,85 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(ligne.textContent.split('articles manquent')).toHaveLength(2) // dit une seule fois
     expect(within(ligne).getAllByRole('button')).toHaveLength(2)
     expect(within(ligne).getByRole('button', { name: 'Commander les manques' })).toBeInTheDocument()
+  })
+
+  it('AU6-1 — dossier réseau à renseigner, « à régler » sur la carte : une ligne rouge, avant les ambre, qui mène à la fiche', () => {
+    const d = exemple()
+    d.a_regler.push({ genre: 'dossier', installation_id: 101, reference: 'CHT-202612-0101', titre: 'Villa Bennani — Casablanca',
+      detail: 'Dossier réseau à renseigner.', etat: { niveau: 'a_regler', libelle: 'Dossier réseau à renseigner' }, bouton: null, geste: null })
+    rendre(d)
+    const ligne = within(regler()).getByText('Villa Bennani — Casablanca').closest('li')
+    expect(ligne.querySelector('.ch-auj__point').dataset.niveau).toBe('a_regler')
+    expect(within(ligne).getByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', '/chantiers?id=101')
+    expect(genres().indexOf('dossier')).toBeLessThan(genres().indexOf('reception'))
+  })
+
+  it('AU6-2 — le technicien ne lit aucune consigne de re-datation ; le bureau, si', () => {
+    const d = exemple()
+    d.a_regler = [{ ...LIGNE('pose_a_deplacer'), bouton: null, geste: null }, LIGNE('conflit')]
+    d.jours = [{ date: '2026-12-21', lignes: [{ libelle: 'Usine Atlas Plast, Pose', installation_id: 105, equipe: 'Équipe Hamza', a_deplacer: true, jour_rang: null, jour_total: null }] }]
+    const bureau = rendre(d, { roleNom: 'Directeur' })
+    expect(bureau.container.textContent).toMatch(/à déplacer/)
+    bureau.unmount()
+    const { container } = rendre(d, { role: 'normal', roleNom: 'Technicien' })
+    expect(container.textContent).not.toMatch(/à déplacer/)
+    expect(container.querySelector('.ch-auj__semaine').textContent).toContain('Usine Atlas Plast, pose')
+    expect(genres()).toContain('conflit')
+  })
+
+  it('AU4-10 — chantier complet sans date : prêt à poser, compté et nommé comme au Planning', () => {
+    const d = exemple()
+    const aDater = d.synthese.prets_a_dater
+    d.synthese.prets_a_poser = { nombre: 0, chantiers: [] } // servi à part
+    rendre(d).unmount()
+    d.synthese.prets_a_poser = aDater // ou déjà réuni : compté une seule fois
+    rendre(d)
+    const tuile = screen.getByRole('region', { name: 'Prêts à poser' })
+    expect(tuile.querySelector('.ch-auj__valeur').textContent).toBe('1 chantier')
+    expect(tuile.querySelector('.ch-auj__pied').textContent).toBe('Villa Idrissi : matériel complet, acompte reçu, date de pose à fixer')
+  })
+
+  it('AU7-3 — heure prévue dépassée : « attendue depuis », ou « pas encore partie » ; jamais « arrivée vers »', () => {
+    const etat = (chargeA, statut = 'en_route') => { const d = exemple(); d.sur_le_terrain[1].statut = statut; const v = rendre(d, { chargeA }); const e = v.container.querySelector(`.ch-auj__etat[data-statut="${statut}"]`).textContent; v.unmount(); return e }
+    expect(etat(new Date(2026, 11, 18, 8, 50))).toBe('En route · arrivée vers 09:20')
+    expect(etat(new Date(2026, 11, 18, 11, 5))).toBe('En route · attendue depuis 09:20')
+    expect(etat(new Date(2026, 11, 18, 12, 48), 'pas_parti')).toBe('Prévue à 09:20, pas encore partie')
+    expect(etat(new Date(2026, 11, 18, 8, 50), 'pas_parti')).toBe('Pas encore partie')
+  })
+
+  it('« Replanifier » s\'ouvre sur la journée à déplacer que la semaine affiche ; sans journée à venir, la date reste à choisir', async () => {
+    const d = exemple()
+    const ouvrir = async () => {
+      const v = rendre(d)
+      await userEvent.setup().click(within(regler()).getByRole('button', { name: 'Replanifier et prévenir' }))
+      const date = within(await screen.findByRole('dialog')).getByLabelText('Date de pose').value
+      v.unmount()
+      return date
+    }
+    d.jours = [{ date: '2026-12-21', lignes: [{ libelle: 'Hôtel Al Kasbah, Visite', installation_id: 104, a_deplacer: false }] },
+      { date: '2026-12-22', lignes: [{ libelle: 'Hôtel Al Kasbah, Pose', installation_id: 104, a_deplacer: true }] }]
+    expect(await ouvrir()).toBe('2026-12-22')
+    d.jours = []
+    expect(await ouvrir()).toBe('')
+  })
+
+  it('AU6-1 — chantiers comptés « à régler » sans ligne servie : « + 2 autres » et leur accès ; compte couvert : rien', () => {
+    const d = exemple()
+    d.synthese.nb_a_regler = 3 // le manque de Riad Fassi (103) a sa ligne, deux chantiers n'en ont pas
+    const autres = () => regler().querySelector('.ch-auj__autres')
+    const v = rendre(d)
+    expect(autres().firstChild.textContent).toBe('+ 2 autres chantiers à régler')
+    expect(within(autres()).getByRole('link', { name: 'Voir les chantiers' })).toHaveAttribute('href', '/chantiers')
+    v.unmount()
+    d.a_regler = []
+    d.synthese.a_encaisser = null
+    const vide = rendre(d)
+    expect(regler().textContent).not.toContain('Rien à régler')
+    vide.unmount()
+    const complet = exemple()
+    complet.synthese.nb_a_regler = 1
+    rendre(complet)
+    expect(autres()).toBeNull()
   })
 
   it('AU5-2 — lignes servies sans bouton : le planning ou la fiche, jamais une impasse', () => {
@@ -1052,11 +1152,14 @@ describe('ACHT1402 verdict 2 — semaine, cartes et recherche', () => {
     const d = exemple()
     d.equipes_sorties = { sorties: 1, total: 3, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }, { equipe_id: 2, nom: 'Équipe Youssef', statut: 'dispo' }, { equipe_id: 3, nom: 'Équipe Karim', statut: 'dispo' }] }
     d.sur_le_terrain[1].statut = 'pas_parti'
-    expect(pied('Équipes sorties', d)).toBe('Équipe Karim : pas de chantier aujourd\'hui · Équipe Youssef : pas encore en route')
+    expect(pied('Équipes sorties', d)).toBe('Karim : sans chantier · Youssef : pas encore partie')
+    d.sur_le_terrain[1].statut = 'rentre'
+    expect(pied('Équipes sorties', d)).toBe('Karim : sans chantier · Youssef : rentrée')
     d.equipes_sorties = { sorties: 1, total: 1, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }] }
     expect(pied('Équipes sorties', d)).toBe('Toutes les équipes sont sorties')
     d.synthese.prets_a_poser = { nombre: 0, chantiers: [] }
-    expect(pied('Prêts à poser', d)).toBe('6 à poser, un point manque à chacun : acompte, matériel, date, client…')
+    d.synthese.prets_a_dater = { nombre: 0, chantiers: [] }
+    expect(pied('Prêts à poser', d)).toBe('6 à compléter : acompte, matériel, dossier réseau ou accord du client')
     d.synthese.par_etape = []
     expect(pied('Prêts à poser', d)).toBe('Aucun chantier à poser')
   })

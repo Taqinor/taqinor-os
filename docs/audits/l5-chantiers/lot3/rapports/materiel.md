@@ -213,3 +213,58 @@ Preuves : vitest `src/features/installations` + `ChantierApprovisionnement` 787 
 | E1 | rien filtré à l'écran. Clés lues telles quelles : `articles_ok`, `articles_total`, `a_charger.equipes[].lignes[]` et leur `etat` |
 
 Preuves : vitest `src/features/installations` + `ChantierApprovisionnement` 804 passés (45 fichiers) ; styles 14 passés ; eslint 0 ; `check_api_shapes.py`, `check_frontend_errors.py`, `check_liste_page1.py`, `check_tests_source_regex.py`, `check_ownership.py` OK. 6 tests rouges sur l'écran jugé. Mesures en Chromium sur un rendu statique avec la feuille compilée (l'indice y est posé à la main, son calcul est tenu par les tests) ; rien rejoué sur la pile.
+
+## Verdict 6 : PROCHE, deux moyens — 24/12/2026
+
+`verdicts-6/Materiel.md` n'est pas encore dans l'intégration : travaillé d'après le message. `verdicts-5/Materiel.md`, lu cette fois, donne r1 à r6. **Les deux moyens sont hors de ce lot** : l'un au serveur, l'autre dans « Ma journée ». L'écran affiche la clé servie sans la corriger.
+
+| Constat | Sort |
+|---|---|
+| T6-1 jour « prêt » à tort | **serveur** : `materiel_chantiers.py`, `materiel_tous_chantiers`, boucle « N8 » (lignes 584-589) |
+| T6-2 article à stock 0 « à charger » | **« Ma journée »** : `MaJourneePage.jsx::chargeDuMateriel` (ligne 531) |
+| T6-3 « installation » rend 11 chantiers | **serveur** : `materiel_chantiers.py::_designations` (ligne 181) |
+| T6-4 titre « Manquant » de l'imprimé | fermé : aligné à gauche, seules les quantités restent à droite |
+| T6-5 Riad Fassi absent de « Demain » | **« Ma journée » et serveur** : `LigneDemain` (ligne 497) et `journee_terrain.py::demain` (ligne 257) |
+| r3 « · électricité … » | **serveur** : `materiel_chantiers.py::_notes_de_livraison` (ligne 121) |
+| r4 livraison dans le message | fermé : « La livraison du matériel attendu est prévue le … », date servie du chantier, tue si elle est passée |
+| r5 blanc à 1024 px | fermé : jauge, état et geste dépassaient la ligne de 2 px, le geste (même vide) partait seul dessous. Ligne : 164 → 126 px, 112 sans bouton ; page d'essai : 1251 → 1047 px |
+| r1, r2 | r1 fermé au tour 5. r2 : le message du tour 6 dit 0 erreur à l'ouverture pour les 7 profils |
+| r6 titre collé, « Voir la demande » | écran Demandes d'achat, hors de ce lot |
+
+### Pour les sessions concernées
+
+- **T6-1** : `poses_7_jours.par_jour` ne parcourt que `jours_pose` (`jours_de_pose_par_chantier`, type POSE seulement). Le raccordement de Riad Fassi le 27 n'y entre pas ; seule une autre pose, complète, décide du jour. Il faut y ajouter chaque intervention active du jour (la lecture du Planning) avec le matériel de son chantier. Le Planning dit « N manquent » par `materiel_manques` = `resumes_materiel[pk].manques`, déjà calculé ici par `comptes_materiel`. **À trancher par cette session** : le chiffre `jours` et la phrase « jours de pose » compteraient alors aussi des jours sans pose.
+- **T6-2** : la clé existe dans la réponse que l'écran lit déjà, `chantiers/materiel/` → `a_charger.equipes[].lignes[].etat`, `a_charger` ou `manquant`. `chargeDuMateriel` regroupe par désignation et ne garde que `designation` et `quantite` : l'état y est perdu. Il faut regrouper par désignation ET état, et dire les manquants à part. Avec une préparation, `demain.a_charger` (`journee_terrain.py` ligne 293) prend la main sans servir d'état : l'y ajouter.
+- **T6-3** : `_designations` prend toutes les lignes de la nomenclature, prestations comprises. Les écarter par `est_prestation`, la définition commune. Non filtré à l'écran : ce serait une seconde définition.
+- **T6-5** : `demain` sert le nom du premier chantier seulement ; `installations` ne porte que des identifiants. Servir le nom de chaque chantier, puis les citer dans `LigneDemain`.
+- **r3** : `note` doit porter le raccordement prévu ; l'écran l'affiche dès qu'elle est servie.
+
+Preuves : `npm run test:unit` 15 783 passés (1 173 fichiers) ; styles 14 passés ; eslint 0 sur l'écran et sa feuille ; `check_api_shapes.py`, `check_frontend_errors.py`, `check_liste_page1.py`, `check_tests_source_regex.py`, `check_ownership.py` OK. Mesures en Chromium sur un rendu statique avec la feuille compilée ; l'imprimé est tenu par la règle CSS, sans PDF rejoué ; rien rejoué sur la pile.
+
+## Verdict 7 : PROCHE — 24/12/2026
+
+`verdicts-7/Materiel.md` n'est pas encore dans l'intégration : travaillé d'après le message ; `verdicts-6/Materiel.md` lu. Aucun fichier Python touché.
+
+| Constat | Sort à l'écran | Reste au serveur |
+|---|---|---|
+| T6-1 jour « prêt » à tort | fermé : l'écran lit la semaine du Planning (deux au plus) ; une carte du jour avec `materiel_manques` > 0, raccordement compris, rend le jour « manque », et les comptes suivent | `GET installations/chantiers/materiel/`, `poses_7_jours.par_jour[].etat`, `jours`, `prets`, `avec_manque` (`materiel_chantiers.py::materiel_tous_chantiers`, boucle « N8 ») ne parcourent que `jours_de_pose_par_chantier`. **Un jour de raccordement seul, sans pose, reste absent de la bande** |
+| T7-2 Villa Idrissi sans « Fixer la date » | fermé : `a_placer[].manques` du Planning et sa règle `posable`. La ligne dit « Date à fixer · dossier réseau à renseigner », ou rien du dossier quand il est « Non concerné » | `materiel_chantiers.py::_evaluer` met `geste` à `null` dès que `manques_avant_pose` cite `dossier_82_21` (`selectors_lot.POINTS_AVANT_DATE`). Un chantier déjà daté garde « attend le dossier réseau » |
+| r3 jour d'électricité | fermé : raccordement à venir du Planning quand `note` est vide, dans les semaines lues seulement | servir le raccordement dans `chantiers[].note` |
+| T7-1 serveur lent | fermé : délai dépassé ou erreur 5xx en ligne, message « Le serveur met du temps à répondre », l'affiché reste, nouvel essai seul après 15 s avec 60 s d'attente | |
+| T6-3 recherche « installation » | **ouvert** : rien ne distingue une prestation dans `chantiers[].designations` ; une liste de mots à l'écran serait une seconde définition | `materiel_chantiers.py::_designations` : écarter les lignes que reconnaît `est_prestation`, nature `service` comprise (idem `deja_sur_chantier[].designations`) |
+
+À l'ouverture : une ou deux lectures du Planning en plus, et la fiche de chaque chantier qui n'attend que son dossier ; aucune sans le droit `installation_voir`. Pendant cette lecture, ou si elle échoue, l'écran montre la réponse du Matériel telle quelle.
+
+Preuves : les 6 essais qui portent ces points échouent sur l'écran d'avant. vitest `installations` (écrans et pages) et `interventions` : 1 701 passés ; eslint 0 ; cinq gardes OK. `node --test "src/**/*.test.mjs"` : 4 758 passés, **1 rouge hors de ce lot** : `pages/crm/leads/views/LeadCardDensity.apx2.test.mjs` (cause : couleur en dur `#fff` dans `styles/chantiers/63-tous-les-chantiers.css` ligne 266, repli de `var(--ch-surface, #fff)` ; ce test lit toute la feuille après le bloc du CRM). Rien rejoué sur la pile.
+
+### Contre-jugement d'ACHT1403 : « chaque ligne mène à `/chantiers?id=` »
+
+Test écrit : il lit toutes les lignes rendues, à poser et déjà sur le chantier (deux de chaque sorte au moins), et exige sur le nom du client le lien `/chantiers?id=<chantier de la ligne>`. Preuve par quatre sabotages de l'écran, remis ensuite : lien retiré puis lien détourné, pour chacune des deux sortes ; le test échoue les quatre fois, et il est le seul à voir les liens détournés. L'essai facultatif « textes entiers » n'est pas écrit.
+
+### Après le pli : deux essais T7-2 rouges, cause et correction
+
+L'écran affiche les mots du Planning (`direDossier`). Le tour 7 du Planning (cb7e6e29b2, PLA7-F2) les a changés : « Renseigner le dossier réseau », et « Non concerné » sans état ne fait plus taire l'avertissement. Mes essais recopiaient l'ancienne phrase. Ils la lisent maintenant à la source, sur quatre cas : à renseigner, à déposer, « Non concerné » sans état, en règle. Dans les quatre, « Fixer la date » reste offert et la ligne ne dit jamais « attend le dossier ». Seul un commentaire change dans l'écran.
+
+**À trancher** : la consigne du tour 7 dit « Non concerné n'est jamais un manque » ; le Planning (PLA7-F2) et le serveur (`carte_chantier.verdict_du_dossier`, où « Non concerné » est aussi la valeur par défaut) disent « à renseigner ». Matériel suit le Planning, source commune : un avertissement, jamais un blocage.
+
+Rejoué après la fusion : vitest `src/features/installations` 935 passés, `node --test "src/**/*.test.mjs"` 4 759 passés, eslint 0, cinq gardes OK.

@@ -878,7 +878,7 @@ def _dater_garanties(garanties, depart):
 def montants_du_texte(texte):
     """Les montants en dirhams écrits dans un texte (Decimal au centime) —
     par LA détection des montants écrits (``montants_ecrits``)."""
-    from .montants_ecrits import montants_en_dirhams
+    from core.montants_ecrits import montants_en_dirhams
     return [_q(m) for m in montants_en_dirhams(texte)]
 
 
@@ -1420,6 +1420,7 @@ def _construire(acte, langue='fr', lecture=None, *, avec_modele=True,
                            acte.surcharges_ar or {})
     F.reserves_du_chantier(contenu, lecture)
     F.date_de_pose_relue(contenu, lecture, langue)
+    F.faits_de_reception(contenu)
     # Le contexte APRÈS les personnalisations de l'acte : {modalites_paiement}
     # et {garantie_installation} disent ce que disent l'encadré et le
     # tableau du même document (M4).

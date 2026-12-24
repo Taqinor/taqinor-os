@@ -4,6 +4,7 @@ de la même vue posés hors du fichier-mur : la garde « le lien du rapport rest
 au bureau » (ACHT1906) et le « jour N sur M » de la fiche d'une intervention
 (ACHT1518)."""
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from apps.roles.permissions import DroitDeLaGrille
@@ -13,7 +14,7 @@ from ..droits_intervention import (
     MESSAGE_RESERVE_AU_BUREAU, droits_intervention, refus_de_role,
 )
 from ..permissions import peut_modifier_la_fiche
-from ..texte_libre import EcritureSansMentionMixin
+from core.texte_libre import EcritureSansMentionMixin
 from . import _openapi as oa
 
 # ACHT1906 / D-CHL5-15 — le technicien écrit ses notes (``noter``) ; envoyer ou
@@ -104,6 +105,11 @@ RAISON_MOTIF_SUPPRESSION = (
     "inscrit à l'historique du chantier avec votre nom.")
 
 
+MESSAGE_SUPPRESSION_AU_DIRECTEUR = (
+    "Supprimer une intervention est réservé au Directeur : demandez au "
+    "Directeur. Pour l'écarter sans la supprimer, annulez-la.")
+
+
 def garder_suppression(interv, message, request):
     """Critique tour 4 — une intervention signée ou validée ne se supprime
     pas (409, phrase de l'équipe inchangée) ; le Directeur passe outre avec
@@ -113,6 +119,10 @@ def garder_suppression(interv, message, request):
     from core.conflit_etat import ConflitEtat
 
     from ..regles_etape import CHAMP_MOTIF_SAUT, CLE_MOTIF_REQUIS, motif_du_saut
+    # Règle du 03/12, au SERVEUR (l'écran seul la tenait) : supprimer une
+    # intervention est le geste du Directeur ; tout autre profil lit 403.
+    if not passe_outre.est_directeur(request.user):
+        raise PermissionDenied(refus_de_role(MESSAGE_SUPPRESSION_AU_DIRECTEUR))
     if not message:
         return
     if not passe_outre.accorde(request):
@@ -205,6 +215,15 @@ class CouperLienRapportMixin(LienRapportAuBureauMixin, InterventionReserveeAuBur
         interv = self.get_object()
         interv.couper_lien_rapport()
         return Response({'coupe': True})
+
+
+def description_ecrite(reserve, request):
+    """La description d'une réserve telle que le corps la demande — refusée
+    (409) quand ce profil a lu l'originale masquée : rien n'est écrasé."""
+    from core import texte_libre
+    nouvelle = (request.data.get('description') or '').strip()
+    texte_libre.refuser_ecriture(reserve.description, nouvelle, request.user)
+    return nouvelle
 
 
 def reserve_en_vigueur(interv, pk, geste):

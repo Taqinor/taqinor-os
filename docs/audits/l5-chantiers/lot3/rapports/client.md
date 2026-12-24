@@ -160,3 +160,44 @@ Essai du bloc complété, hors du dépôt (nginx local, application construite, 
 
 ### Preuve
 `src/features/installations`, `src/pages/installations`, `src/styles` : 1412 tests verts ; spec des tailles 21 verts sur l'application construite ; eslint code 0 ; `check_ownership`, `check_test_determinism`, `check_frontend_errors`, `check_api_shapes` et PACT159 verts (les deux rouges du tour 4 ont disparu avec la fusion). Pile réelle : non rejouée ici.
+
+## Relecture 6 (tête 3d3e6c5a89, verdict PROCHE, aucun majeur) — suites du 24/12
+`verdicts-6/PageClient.md` lu à la dernière fusion et confronté : aucun point fermable à l'écran ne manque ci-dessous. Pile réelle non rejouée ici.
+
+| Point | Sort |
+|---|---|
+| PC5-02 | FAIT, 96dcd4eeb5. L'écran lit `pose.prochain_jour`, la clé servie ; `prochain_passage` (nom que j'avais proposé au tour 5) n'est plus lue. Test : trois liens de Kasbah et l'aperçu donnent la même carte, « Votre équipe revient dimanche 27 décembre. » ; Atlas dit « jour 2 sur 4 » ET « revient vendredi 25 décembre ». Un lien daté dans la pose n'annonce plus de « passage » en plus |
+| Garde des clés | FAITE, 96dcd4eeb5, dans `SuiviClient.test.jsx` : toute clé lue par la page doit exister dans l'exemple du contrat `chantier_suivi_client.json`. Essai : remettre `prochain_passage` la fait rougir en nommant la clé. `scripts/check_api_shapes.py` n'est pas à moi et reste inchangé |
+| PC5-04 | PARTIEL, 96dcd4eeb5. Le retour de l'équipe est dans l'aperçu (72). La visite HORS pose (75, 77 : contrôle) n'y est toujours pas : elle n'est servie qu'à la racine du lien public, pas dans `suivi_client`. Il manque au serveur, dans `suivi_client`, la date de la prochaine intervention hors pose |
+| PC6-01 | FAIT à l'écran, 7f995966d7. Date `null` ou absente : « Votre devis est signé » sans date, dans le titre, l'étape et les nouvelles. Aucune nouvelle datée : pas de bloc « Dernières nouvelles » ; une photo sans date le garde. Test avec `null`, clé absente et liste vide |
+| PC6-02 | FAIT à l'écran par une liste de mots, 7f995966d7 : « Maison », « Immeuble », « Dar »… donnent « Bonjour, ». La règle est au SERVEUR : `entete_chantier.salutation_client` rend le prénom de la fiche client tel quel. Un mot hors liste passe encore. `Client.type_client` (particulier / entreprise) existe et peut écarter les entreprises, mais pas un lieu saisi comme prénom d'un particulier |
+| PC3-04 | PAS FAIT côté serveur : `intervention_rapport_public_payload` (`selectors.py`) ne sert toujours pas `societe` `{nom, telephone}`. L'écran l'affiche dès qu'elle arrive (2bf78cb4e1, tour 5, avec test) |
+| PC5-05 | PAS FAIT : le titre d'avant chargement est écrit dans `frontend/index.html` / `frontend/nginx.conf` (propriétaire deploy, hors de mon brief). Question posée à Reda deux fois, sans réponse. Bloc prêt et essayé plus haut. Le titre demandé, « … — TAQINOR », serait aussi celui d'un lien expiré, que D-CHL5-16 veut sans marque : le bloc prêt dit « Votre installation solaire » |
+| PC4-05, PC4-08 | non touchés (attendent Reda) |
+
+### Preuve
+`npm run test:unit` complet : 1173 fichiers, 15782 tests verts, sur 7f995966d7 (avant la dernière fusion du lot) ; spec des tailles 21 verts sur l'application construite ; bas atteint et aucun débordement à 360 × 640 ; eslint code 0 ; `check_ownership`, `check_test_determinism`, `check_frontend_errors`, `check_api_shapes`, PACT159 verts. Tests neufs rouges sur l'ancien code (PC6-01, PC6-02) ou sous la mutation de clé (PC5-02).
+
+## Relecture 7 (pile sur ff56ad77f1, verdict PROCHE, aucun majeur) — suites du 24/12
+`verdicts-7/PageClient.md` n'est pas encore sur `origin/dev-l5-chantiers-lot3` : traité d'après le message de l'orchestrateur. Pile réelle non rejouée ici.
+
+| Point | Sort |
+|---|---|
+| PC7-02 | FAIT, 7794613f96. Ma règle du tour 5 taisait la fin dès qu'un retour était dit. Kasbah : « Pose commencée… », « Votre équipe revient dimanche 27 décembre. », « Fin de la pose prévue lundi 28 décembre. » Retour le jour même de la fin : « …, dernier jour prévu de la pose. », la date n'est pas dite deux fois. Test rouge avant |
+| PC5-04 | FAIT, cc47773239. Ce qui distingue 75 et 77 de 72 et 73 : leur visite est HORS pose (contrôle), elle n'est servie qu'à la racine du lien public, pas dans `suivi_client`. L'aperçu lit donc la liste des interventions du chantier (`GET installations/interventions/?installation=&date_from=`, route existante) et passe la prochaine, ni faite ni annulée ni commencée, au même composant que la page. Liste illisible : l'aperçu reste entier, sans la ligne. Test rouge avant : même texte que la page du lien. Limites : un compte à portée réduite ne voit que les visites que le serveur lui sert ; « en route » est dit sans les minutes ni la distance |
+| PC7-01 | SERVEUR, rien à l'écran : la page dit `suivi_client.pose.date_debut`. Voir ci-dessous |
+| PC3-04 | SERVEUR : `societe` manque toujours sur la route du compte rendu. L'écran l'affiche dès qu'elle arrive (2bf78cb4e1, avec test) |
+| PC5-05 | PAS FAIT : `frontend/index.html` et `frontend/nginx.conf` sont au propriétaire deploy et hors de mon brief. Question posée à Reda, sans réponse. Bloc prêt et essayé (section « Titre du HTML brut ») |
+| PC4-05, PC4-08 | non touchés (attendent Reda) |
+
+### À router à « serveur terrain et client »
+1. **PC7-01** — routes `GET public/installations/intervention/<jeton>/` et `GET installations/chantiers/<id>/suivi-client/`, clé `suivi_client.pose.date_debut` (et la date de l'étape « Pose »). Cause lue dans le code : `carte_chantier._premier_jour_de_pose` prend le premier jour de `selectors_lot.jours_de_pose_par_chantier`, qui rend des dates PRÉVUES (poses datées, plus `date_pose_prevue` du chantier). Une date prévue passée devient donc « commencée », même sans visite faite. Attendu : la première pose réellement commencée (`arrivee_site_le`, `date_realisee`, ou statut sur site / terminée / validée). La fiche et la carte lisent la même règle : elles changeront aussi. Ne pas modifier `jours_de_pose_par_chantier` elle-même, qui sert à « jour N sur M ». À décider avec : `pose.commencee` (vrai dès que `debut_pose` existe) quand aucune visite n'a commencé.
+2. **PC3-04** — route `GET public/installations/intervention-rapport/<jeton>/`, clé `societe` `{nom, telephone}`, déjà construite par `suivi_client._societe`. Aucun logo n'est servi au client aujourd'hui, ni ici ni sur la page de suivi : pour l'image, il faudrait une clé de plus.
+
+### Preuve
+1539 tests verts (`src/features/installations`, `src/pages/installations`, `src/styles`) ; spec des tailles 21 verts sur l'application construite ; Kasbah avec les deux dates : carte 181 px à 360, bas atteint, aucun débordement ; eslint code 0 ; quatre gardes et PACT159 verts.
+`node --test "src/**/*.test.mjs"` : 4758 verts, **1 ROUGE, hors de ce lot** : « APX2 : les tons de signaux réutilisent les tokens sémantiques » (`src/pages/crm/leads/views/LeadCardDensity.apx2.test.mjs:152`). Ce test lit toutes les feuilles chargées après celle de la carte lead ; la seule couleur en dur trouvée est dans `src/styles/chantiers/63-tous-les-chantiers.css`, ligne 266 (`.cte-squelette`), feuille de la vue « Tous les chantiers ». À remplacer par un jeton par la session de cette vue. `70-suivi-client.css` n'en a aucune. Non corrigé ici.
+
+### Suite du pli (tête 16e4d4cd9a) : garde `check_liste_page1` rouge
+FAIT. Née de PC5-04 : l'aperçu ne lisait que la première page des interventions. Il les lit toutes (`utils/fetchAllPages`) ; test : visite la plus proche placée en deuxième page. `pose.prochain_jour` ne suffit pas : cette clé ne porte que les jours de POSE, or 75 et 77 attendent un contrôle. Pour que l'aperçu et la page aient une seule source, il faudrait que le serveur ajoute à `suivi_client` la prochaine visite hors pose. Ce n'était pas la cause de l'oubli sur 75 et 77 : avant cc47773239, l'aperçu ne lisait aucune intervention.
+`ApercuClient.jsx` est bien à ce lot. Cette garde manquait à ma liste de contrôles. Verts : la garde, 1613 tests vitest, `node --test` 4759 sans aucun rouge (le rouge APX2 a disparu avec la fusion).

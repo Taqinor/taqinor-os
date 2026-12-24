@@ -18,6 +18,7 @@ vi.mock('../../features/installations/offline/fieldOutbox', () => (
 vi.mock('../../features/pwa/CameraCapture', () => ({ default: () => null }))
 
 import ChantierChecklist from './ChantierChecklist'
+import { readCache } from '../../features/offlinesync/readCache'
 
 const item = (fait) => ({
   id: 1, cle: 'pose', libelle: 'Pose des panneaux', ordre: 1,
@@ -25,8 +26,9 @@ const item = (fait) => ({
   fait_par_nom: null, fait_le: null, photos_count: 0,
 })
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks()
+  await readCache.vider()
   installationsApiMock.getChecklist.mockResolvedValue({
     data: { items: [item(false)], completion: 0 },
   })
@@ -46,5 +48,19 @@ describe('ChantierChecklist — ERR117', () => {
     expect(await screen.findByText('Pose des panneaux')).toBeInTheDocument()
     expect(screen.queryByText(/Aucune étape/)).not.toBeInTheDocument()
     expect(await screen.findByText(/100/)).toBeInTheDocument()
+  })
+  it('tour 6 — hors ligne : aucune lecture au réseau, donc pas de « Connexion perdue »', async () => {
+    const reseau = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+    render(<ChantierChecklist installationId={42} produits={[]} />)
+    expect(await screen.findByRole('button', { name: /réessayer/ })).toBeInTheDocument()
+    expect(installationsApiMock.getChecklist).not.toHaveBeenCalled()
+    reseau.mockRestore()
+  })
+  it('tour 6 — coche refusée par le serveur : la case reste vide et le motif se lit', async () => {
+    installationsApiMock.cocherChecklist.mockRejectedValue({ response: { status: 500, data: { detail: 'Le serveur a refusé.' } } })
+    render(<ChantierChecklist installationId={42} produits={[]} />)
+    await userEvent.click(await screen.findByRole('checkbox'))
+    expect((await screen.findAllByText(/Le serveur a refusé/)).length).toBeGreaterThan(0)
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
   })
 })

@@ -47,7 +47,7 @@ const LIGNE = { id: 101, reference: 'CHT-202612-0101', statut: 'planifie', annul
 
 const Ou = () => { const l = useLocation(); return <output data-testid="ou">{l.pathname}{l.search}</output> }
 
-function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chantier_argent')), ligne = LIGNE, servi = detail, auth = { role: 'admin', permissions: ['installation_voir', 'installation_gerer'] }, entree = '/', lireDetail } = {}) {
+function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chantier_argent')), ligne = LIGNE, servi = detail, auth = { role: 'admin', permissions: ['installation_voir', 'installation_gerer', 'intervention_gerer'] }, entree = '/', lireDetail } = {}) {
   api.getInstallation = vi.fn(lireDetail ?? (() => Promise.resolve({ data: { ...LIGNE, ...servi } })))
   api.getChantierArgent = vi.fn(() => argent)
   api.getChantierFil = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_fil')))
@@ -142,7 +142,10 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
     )
     const dialogue = screen.getByRole('dialog')
     expect(within(dialogue).getByText('Chargement de la fiche…')).toBeInTheDocument()
-    expect(dialogue.textContent).not.toMatch(/samedi 26 décembre|À renseigner|Rien dans le fil/)
+    // La fiche seule : « Tout le détail », replié dessous, a ses propres champs « À renseigner ».
+    const fiche = dialogue.querySelector('.ch-fiche')
+    expect(fiche).toHaveTextContent('Chargement de la fiche…')
+    expect(fiche.textContent).not.toMatch(/samedi 26 décembre|À renseigner|Rien dans le fil/)
     await vi.waitFor(() => expect(rendre).toBeTypeOf('function'))
     rendre({ data: { ...LIGNE, ...detail } })
     await vi.waitFor(() => expect(within(dialogue).queryByText('Chargement de la fiche…')).toBeNull())
@@ -410,8 +413,9 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     ouvrirWa.mockRestore()
   })
 
-  it('client opposé aux messages (409) : la phrase du serveur est dite, aucun aperçu', async () => {
+  it('client opposé APRÈS l’ouverture de la fiche (409 au clic) : la phrase du serveur est dite, aucun aperçu', async () => {
     api.getLienWhatsappChantier = vi.fn(() => Promise.reject({ response: { status: 409, data: { detail: 'Ce client ne veut plus être contacté.' } } }))
+      .mockResolvedValueOnce({ data: { wa_url: 'https://wa.me/212600000000?text=' } })
     ouvrir({ servi: { ...detail, prochaine_action: ACTION, interventions: [] } })
     await userEvent.click(await screen.findByRole('button', { name: 'Envoyer le rappel par WhatsApp' }))
     expect(await screen.findByText('Ce client ne veut plus être contacté.')).toBeInTheDocument()
@@ -439,6 +443,7 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
   })
 
   it('un geste SERVI a toujours son bouton, même quand la fiche ne se modifie pas', async () => {
+    api.getLienWhatsappChantier = vi.fn(() => Promise.resolve({ data: { wa_url: 'https://wa.me/212600000000?text=' } }))
     ouvrir({ servi: { ...detail, peut_modifier: false, prochaine_action: { ...ACTION, geste: 'envoyer_rappel_whatsapp' } } })
     expect(await screen.findByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toBeInTheDocument()
     expect(screen.queryByText(/À faire par le bureau/)).toBeNull()
@@ -695,5 +700,130 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     await screen.findByTestId('bloc-fil')
     expect(screen.getByRole('dialog')).toHaveTextContent('Poser le 23 déc.')
     expect(screen.queryAllByRole('button', { name: 'Ouvrir le planning' })).toHaveLength(n)
+  })
+
+  describe('tour 6 — contact du client : la réponse gardée du serveur, jamais le numéro seul', () => {
+    const MOTIF = 'Contact refusé : la personne a demandé à ne plus être contactée'
+    const CODES = ['installation_voir', 'installation_gerer', 'intervention_gerer']
+    const telephone = detail.client_site.telephone
+    const servi = { ...detail, contact_site_telephone: telephone,
+      prochaine_action: { cle: 'donner_nouvelles', libelle: 'Donner des nouvelles', detail: null, geste: 'donner_nouvelles' } }
+    const refuser = (status, corps) => { api.getLienWhatsappChantier = vi.fn(() => Promise.reject({ response: { status, data: { detail: corps } } })) }
+    const contact = () => vus.client.contact
+    const liensDeContact = () => document.querySelectorAll('a[href^="tel:"], a[href*="wa.me"]')
+
+    it.each([['Directeur', 'admin'], ['Technicien responsable', 'responsable']])('client opposé, %s : tout est fermé avec le motif, sans passe-outre', async (role_nom, role) => {
+      refuser(409, MOTIF)
+      ouvrir({ servi, auth: { role, role_nom, permissions: CODES } })
+      await vi.waitFor(() => expect(contact()?.motif).toBe(MOTIF))
+      expect(contact()).toMatchObject({ present: true, appeler: null, whatsapp: null, refus: MOTIF })
+      expect(vus.fil.enTete.props.refusContact).toBe(MOTIF)
+      expect(screen.queryByRole('button', { name: 'Écrire sur WhatsApp' })).toBeNull()
+      // Prochaine action et champ « Téléphone du contact » de l'Aperçu disent le même motif.
+      expect(screen.getAllByText(MOTIF)).toHaveLength(2)
+      expect(liensDeContact()).toHaveLength(0)
+    })
+
+    it('client joignable : « WhatsApp » est le lien servi ; rien n’est offert avant la réponse', async () => {
+      let repondre
+      api.getLienWhatsappChantier = vi.fn(() => new Promise((r) => { repondre = r }))
+      ouvrir({ servi, auth: { role: 'admin', role_nom: 'Directeur', permissions: CODES } })
+      await vi.waitFor(() => expect(repondre).toBeTypeOf('function'))
+      expect(contact()).toMatchObject({ present: true, appeler: null, whatsapp: null, motif: null })
+      expect(liensDeContact()).toHaveLength(0)
+      act(() => repondre({ data: { wa_url: 'https://wa.me/212600000000?text=' } }))
+      await vi.waitFor(() => expect(contact()).toMatchObject({ appeler: `tel:${telephone}`, whatsapp: 'https://wa.me/212600000000?text=', motif: null }))
+      expect(screen.getByRole('button', { name: 'Écrire sur WhatsApp' })).toBeInTheDocument()
+      expect(api.getLienWhatsappChantier).toHaveBeenCalledTimes(1)
+    })
+
+    // Chaque rôle du registre, avec ses codes réels, sur un client opposé. Le serveur garde le
+    // numéro à tous sauf au Technicien ; `lien-whatsapp` répond 409 à qui y a droit, 403 aux autres.
+    const ROLES = JSON.parse(readFileSync('../backend/django_core/apps/roles/golden/registre_permissions.json', 'utf8'))
+      .registres_roles.CANONICAL_SYSTEM_ROLES
+    it('le registre porte bien les rôles attendus', () => {
+      expect(ROLES.map(([nom]) => nom)).toEqual(expect.arrayContaining(['Directeur', 'Admin Ventes', 'Commercial', 'Technicien responsable', 'Technicien']))
+    })
+    it.each(ROLES.flatMap(([nom, codes]) => ['admin', 'responsable', 'normal'].map((palier) => [nom, palier, codes])))('client opposé, rôle %s (palier %s) : aucun lien tel: ni wa.me', async (nom, palier, codes) => {
+      const ecrit = codes.includes('installation_gerer')
+      refuser(ecrit ? 409 : 403, ecrit ? MOTIF : 'x')
+      const tel = nom === 'Technicien' ? null : telephone
+      ouvrir({ servi: { ...servi, contact_site_telephone: tel, client_site: { ...detail.client_site, telephone: tel }, peut_modifier: ecrit && nom !== 'Technicien' },
+        auth: { role: palier, role_nom: nom, permissions: codes } })
+      await screen.findByTestId('bloc-client')
+      if (tel) await vi.waitFor(() => expect(contact().motif).toBeTruthy())
+      expect(contact()).toMatchObject({ appeler: null, whatsapp: null })
+      expect(screen.queryByRole('button', { name: 'Écrire sur WhatsApp' })).toBeNull()
+      expect(liensDeContact()).toHaveLength(0)
+    })
+
+    it('numéro fixe : l’appel reste, WhatsApp est fermé avec son motif', async () => {
+      refuser(409, "Le numéro de contact de la fiche n'est pas un numéro WhatsApp valide")
+      ouvrir({ servi, auth: { role: 'admin', role_nom: 'Directeur', permissions: CODES } })
+      await vi.waitFor(() => expect(contact()?.appeler).toBe(`tel:${telephone}`))
+      expect(contact()).toMatchObject({ whatsapp: null, refus: null, motif: expect.stringContaining('WhatsApp') })
+    })
+
+    it('panne de lecture : gestes fermés, et c’est dit', async () => {
+      refuser(500, 'x')
+      ouvrir({ servi, auth: { role: 'admin', role_nom: 'Directeur', permissions: CODES } })
+      await vi.waitFor(() => expect(contact()?.motif).toMatch(/^Vérification du contact impossible/))
+      expect(contact()).toMatchObject({ appeler: null, whatsapp: null, refus: null })
+    })
+
+    it('profil que la route refuse : aucun appel, renvoi vers la fiche commerciale ; Technicien : le numéro déjà filtré', async () => {
+      api.getLienWhatsappChantier = vi.fn()
+      ouvrir({ servi, auth: { role: 'normal', role_nom: 'Commercial', permissions: ['ventes_voir'] } })
+      await vi.waitFor(() => expect(contact()?.motif).toMatch(/fiche commerciale/))
+      expect(contact()).toMatchObject({ appeler: null, whatsapp: null })
+      cleanup()
+      ouvrir({ servi: { ...servi, peut_modifier: false }, auth: { role: 'normal', role_nom: 'Technicien', permissions: CODES } })
+      await vi.waitFor(() => expect(contact()?.appeler).toBe(`tel:${telephone}`))
+      expect(contact().motif).toBeNull()
+      expect(api.getLienWhatsappChantier).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('T6-2 — « Renseigner le dossier réseau » mène au champ', () => {
+    const DOSSIER = { cle: 'dossier_82_21', libelle: 'Renseigner le dossier réseau', detail: null, geste: null }
+    const CODES = ['installation_voir', 'installation_gerer', 'intervention_gerer']
+
+    it('Responsable : le bouton ouvre l’Aperçu, le statut du dossier défile à l’écran et reçoit le focus', async () => {
+      const avant = Element.prototype.scrollIntoView
+      const vers = vi.fn()
+      Element.prototype.scrollIntoView = function defiler() { vers(this.id) }
+      try {
+        ouvrir({ servi: { ...detail, prochaine_action: DOSSIER }, auth: { role: 'responsable', permissions: CODES } })
+        await userEvent.click(await screen.findByRole('button', { name: 'Ouvrir le dossier réseau' }))
+        await vi.waitFor(() => expect(document.activeElement?.id).toBe('ch-dstatut'))
+        expect(document.activeElement).toBeEnabled()
+        // T7-4 — la valeur de départ se lit comme « Prêt à poser », jamais « Non concerné ».
+        expect(document.activeElement).toHaveTextContent('À renseigner')
+        expect(vers).toHaveBeenLastCalledWith('ch-dstatut')
+      } finally { Element.prototype.scrollIntoView = avant }
+    })
+
+    it('Technicien : la phrase et qui agit, sans bouton vers un champ fermé', async () => {
+      ouvrir({ servi: { ...detail, prochaine_action: DOSSIER, peut_modifier: false }, auth: { role: 'normal', role_nom: 'Technicien', permissions: CODES } })
+      expect(await screen.findByText('Renseigner le dossier réseau')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Ouvrir le dossier réseau' })).toBeNull()
+      expect(screen.getByText('À faire par le responsable du chantier.')).toBeInTheDocument()
+    })
+  })
+
+  it('T6-3 — « sans nouvelle » : la phrase de la carte dans l’en-tête dès que le détail sert le nombre de jours', async () => {
+    ouvrir({ servi: { ...detail, etat_fiche: { niveau: 'a_surveiller', libelle: 'Acompte reçu' }, sans_nouvelle_jours: 9 } })
+    await vi.waitFor(() => expect(document.querySelector('.ch-bandeau__etat')).toHaveTextContent(/Client sans nouvelle depuis 9\sjours/))
+  })
+
+  it('Admin Ventes (P46-05, P45-07) : aucun lien vers un planning où il ne place rien ; l’onglet Photos dit à qui les demander', async () => {
+    ouvrir({ servi: { ...detail, prochaine_action: { cle: 'fixer_date_pose', libelle: 'Fixer la date de pose', detail: null, geste: 'fixer_date_pose' } },
+      auth: { user: { portee: 'interne' }, role: 'responsable', role_nom: 'Admin Ventes', permissions: ['ventes_voir', 'ventes_creer'] } })
+    expect(await screen.findByText('Fixer la date de pose')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ouvrir le planning' })).toBeNull()
+    expect(screen.getByText('À faire par le responsable du chantier.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+    await userEvent.click(screen.getByRole('tab', { name: 'Photos' }))
+    expect(await screen.findByText(/réservées à l’équipe du chantier et au Directeur : demandez-les au responsable/)).toBeInTheDocument()
   })
 })

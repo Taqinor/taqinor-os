@@ -53,8 +53,8 @@ export async function lireCoches(chantier) {
 }
 
 const RIEN = { ops: [], photos: [] }
-/** Les saisies gardées, relues à chaque changement de file ; `onEnvoye` est appelé
-    quand la file a diminué (le serveur a de nouveaux comptes). */
+/** Les saisies gardées, relues à chaque changement de file ; `onEnvoye` est appelé quand il en attend moins : une
+    saisie partie, ou refusée (ce qui la montrait faite doit alors revenir à l'état du serveur). */
 export function useSaisiesEnAttente(onEnvoye) {
   const [saisies, setSaisies] = useState(RIEN)
   const lire = useCallback(async () => {
@@ -65,12 +65,13 @@ export function useSaisiesEnAttente(onEnvoye) {
   }, [])
   useEffect(() => {
     let vivant = true
-    let avant = 0
+    let avant = [0, 0]
     const relire = () => lire().then((s) => {
       if (!vivant) return
-      const n = s.ops.length + s.photos.length
+      const tout = [...s.ops, ...s.photos]
+      const n = [tout.length, tout.filter((o) => !o.serverError).length]
       setSaisies(s)
-      if (n < avant) onEnvoye?.()
+      if (n.some((x, i) => x < avant[i])) onEnvoye?.()
       avant = n
     })
     relire()

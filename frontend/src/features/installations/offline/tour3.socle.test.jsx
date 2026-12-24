@@ -1,11 +1,11 @@
 // Nouveau fichier car : le socle du tour 3 (envoi en cours, choix gardé, vignettes) sert plusieurs écrans.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({ choisirPhotosClient: vi.fn(), ajouterPhoto: vi.fn(), noterMuet: vi.fn() }))
 vi.mock('../../../api/installationsApi', () => ({ default: api }))
 
-import { binaryOutbox, choixPhotosEnFile, FIELD_OPS, fieldOutbox, filerChoixPhotos, filerMot, laisserMot, oublierChoixPhotos, withOfflineFallback } from './fieldOutbox'
+import { binaryOutbox, choixPhotosEnFile, FIELD_OPS, fieldOutbox, filerChoixPhotos, filerMot, laisserMot, oublierChoixPhotos, queuePhoto, remettreRefus, withOfflineFallback } from './fieldOutbox'
 import { useFieldOutbox } from './useFieldOutbox'
 import { garderVignette, lireVignette, VIGNETTES_MAX } from '../terrain/vignettes'
 import { readCache } from '../../offlinesync/readCache'
@@ -21,6 +21,7 @@ afterEach(() => Promise.all([binaryOutbox.clear(), fieldOutbox.clear(), readCach
 
 describe('socle du tour 3', () => {
   it('un envoi en ligne sans réponse est compté, puis ne l’est plus', async () => {
+    reseau.mockReturnValue(true) // hors ligne, l'appel n'est même pas tenté
     render(<Temoin />)
     let repondre
     let envoi
@@ -28,6 +29,30 @@ describe('socle du tour 3', () => {
     expect(await screen.findByText('1 en cours, 0 saisies, 0 photos')).toBeTruthy()
     await act(async () => { repondre({ data: {} }); await envoi })
     expect(screen.getByText('0 en cours, 0 saisies, 0 photos')).toBeTruthy()
+  })
+
+  it('tour 6 — une écriture refusée reste en échec avec sa version lue ; un nouvel essai sur la même cible la remplace', async () => {
+    reseau.mockReturnValue(true)
+    const refus = { cible: 'conso:4:5', libelle: 'Câble' }
+    const refuser = () => Promise.reject({ response: { status: 500, data: { detail: 'Refusé.' } } })
+    const tenter = (appel) => withOfflineFallback(appel, FIELD_OPS.CONSOMMATION_LIGNE, { ligne: 5 }, { refus, baseUpdatedAt: '2026-12-01T08:00:00Z' })
+    await expect(tenter(refuser)).rejects.toBeTruthy()
+    await expect(tenter(refuser)).rejects.toBeTruthy()
+    expect(await fieldOutbox.pending()).toEqual([expect.objectContaining({
+      libelle: 'Câble', serverError: 'Refusé.', base_updated_at: '2026-12-01T08:00:00Z' })])
+    await remettreRefus()
+    expect((await fieldOutbox.pending())[0].serverError).toBeFalsy()
+    await fieldOutbox.clear()
+    await expect(tenter(refuser)).rejects.toBeTruthy()
+    await tenter(() => Promise.resolve({ data: {} }))
+    expect(await fieldOutbox.pending()).toEqual([])
+  })
+
+  it('tour 6 — hors ligne, l’appel n’est pas tenté : la saisie va droit dans la file', async () => {
+    const appel = vi.fn()
+    expect(await withOfflineFallback(appel, FIELD_OPS.RETOUR, { intervention: 4 })).toMatchObject({ queued: true })
+    expect(appel).not.toHaveBeenCalled()
+    expect(await fieldOutbox.count()).toBe(1)
   })
 
   it('le choix des photos attend en file : seul le dernier, compté comme une saisie, rejoué par l’endpoint existant', async () => {
@@ -39,6 +64,18 @@ describe('socle du tour 3', () => {
     await act(() => binaryOutbox.flush())
     expect(api.choisirPhotosClient.mock.calls).toEqual([[4, [2, 3, 1]], [5, [9]]])
     expect(await choixPhotosEnFile(4)).toBeNull()
+  })
+
+  it('une lecture lente de la file n’efface pas un compte plus récent', async () => {
+    let lente
+    const lire = vi.spyOn(binaryOutbox, 'pending').mockImplementationOnce(() => new Promise((ok) => { lente = ok }))
+    render(<Temoin />)
+    await waitFor(() => expect(lente).toBeTypeOf('function'))
+    await act(() => queuePhoto(new Blob(['jpg']), { intervention: 4, slot: 'rails' }))
+    expect(await screen.findByText('0 en cours, 0 saisies, 1 photos')).toBeTruthy()
+    await act(async () => { lente([]) })
+    expect(screen.getByText('0 en cours, 0 saisies, 1 photos')).toBeTruthy()
+    lire.mockRestore()
   })
 
   it('un choix reçu en ligne efface celui qui attendait', async () => {
