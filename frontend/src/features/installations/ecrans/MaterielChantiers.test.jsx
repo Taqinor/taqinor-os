@@ -9,10 +9,11 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), appro: vi.fn(), lien: vi.fn(), erreur: vi.fn(), peutAcheter: true, peutEcrire: true }))
+const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), appro: vi.fn(), lien: vi.fn(), erreur: vi.fn(), noter: vi.fn(), equipes: vi.fn(), planifier: vi.fn(), intervention: vi.fn(), mobile: false, peutAcheter: true, peutEcrire: true }))
 
 vi.mock('../../stock/useVoitPrixAchat', () => ({ usePermissionAchats: () => mocks.peutAcheter }))
 vi.mock('../../../hooks/useHasPermission', async (importer) => ({ ...(await importer()), useIsAdminOrResponsable: () => mocks.peutEcrire }))
+vi.mock('../../../ui/ResponsiveDialog', async (importer) => ({ ...(await importer()), useIsMobile: () => mocks.mobile }))
 vi.mock('../../sav/useDroitMetier', () => ({ default: () => mocks.peutEcrire }))
 vi.mock('../../../ui', async (importer) => {
   const ui = await importer()
@@ -24,6 +25,10 @@ vi.mock('../../../api/installationsApi', () => ({
     commanderBesoin: (...a) => mocks.commanderBesoin(...a),
     getApprovisionnement: (...a) => mocks.appro(...a),
     getLienWhatsappChantier: (...a) => mocks.lien(...a),
+    noterNouvelleDonnee: (...a) => mocks.noter(...a),
+    getEquipesTerrain: (...a) => mocks.equipes(...a),
+    planifierPose: (...a) => mocks.planifier(...a),
+    updateIntervention: (...a) => mocks.intervention(...a),
   },
 }))
 
@@ -48,7 +53,7 @@ const rendre = async (r = reponse()) => {
   return vue
 }
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.peutAcheter = true; mocks.peutEcrire = true })
+afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.peutAcheter = true; mocks.peutEcrire = true; mocks.mobile = false })
 
 describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
   it('aucun prix rendu, même si la réponse en portait un', async () => {
@@ -474,7 +479,8 @@ describe('MaterielChantiers — ACHT1403, verdict 1 du lot 3', () => {
     expect(screen.queryByRole('button', { name: 'Imprimer' })).toBeNull()
   })
 
-  it('MAT-2 : datée sans équipe → « Choisir l’équipe », dialogue ouvert sur la date servie', async () => {
+  it('MAT-2 : datée sans équipe → « Choisir l’équipe » ; au téléphone, le geste du planning sur la date servie', async () => {
+    mocks.mobile = true
     await rendre(reponse((d) => { Object.assign(d.chantiers.find((c) => c.installation_id === 102), { date_pose: '2026-12-21', equipe: null, geste: 'fixer_date_pose' }) }))
     const bouton = within(ligneDe(/Villa Idrissi/)).getByRole('button', { name: 'Choisir l’équipe' })
     expect(bouton.dataset.date).toBe('2026-12-21')
@@ -557,6 +563,68 @@ describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
     window.dispatchEvent(new Event('afterprint'))
     await vi.waitFor(() => expect(document.querySelector('.mat-feuille')).toBeNull())
     imprime.mockRestore()
+  })
+
+  it('G2 : « Ouvrir WhatsApp » note la nouvelle au journal puis relit l’écran ; « Annuler » ne note rien', async () => {
+    const ouvre = vi.spyOn(window, 'open').mockImplementation(() => null)
+    mocks.lien.mockResolvedValue({ data: { wa_url: 'https://wa.me/212600000000?text=x' } })
+    mocks.noter.mockResolvedValue({ data: {} })
+    await rendre()
+    const u = userEvent.setup()
+    await u.click(screen.getByRole('button', { name: 'Donner des nouvelles' }))
+    await u.click(await screen.findByRole('button', { name: 'Annuler' }))
+    expect(mocks.noter).not.toHaveBeenCalled()
+    const lectures = mocks.get.mock.calls.length
+    await u.click(screen.getByRole('button', { name: 'Donner des nouvelles' }))
+    await u.click(await screen.findByRole('button', { name: /Ouvrir WhatsApp/ }))
+    expect(ouvre).toHaveBeenCalledWith('https://wa.me/212600000000?text=x', '_blank', 'noopener')
+    await vi.waitFor(() => expect(mocks.get.mock.calls.length).toBe(lectures + 1))
+    expect(mocks.noter).toHaveBeenCalledExactlyOnceWith(107)
+    mocks.noter.mockRejectedValueOnce({ response: { data: { detail: 'Chantier clôturé.' } } })
+    await u.click(screen.getByRole('button', { name: 'Donner des nouvelles' }))
+    await u.click(await screen.findByRole('button', { name: /Ouvrir WhatsApp/ }))
+    await vi.waitFor(() => expect(mocks.erreur).toHaveBeenCalledWith(expect.stringMatching(/pas été noté au journal\. Chantier clôturé\./)))
+    ouvre.mockRestore()
+  })
+
+  const datee = () => reponse((d) => { Object.assign(d.chantiers.find((c) => c.installation_id === 102), { date_pose: '2026-12-21', equipe: null, geste: 'fixer_date_pose', ligne_etat: 'Complet, équipe à choisir' }) })
+
+  it('G3 : « Choisir l’équipe » propose les équipes actives et enregistre celle choisie sur la pose', async () => {
+    mocks.equipes.mockResolvedValue({ data: [{ id: 4, nom: 'Équipe Hamza', membres_noms: ['Hamza', 'Karim'] }, { id: 5, nom: 'Équipe Youssef', membres_noms: [] }] })
+    mocks.planifier.mockResolvedValue(reponseContrat('installations', 'chantier_planifier_pose'))
+    mocks.intervention.mockResolvedValue({ data: {} })
+    await rendre(datee())
+    const lectures = mocks.get.mock.calls.length
+    const u = userEvent.setup()
+    await u.click(within(ligneDe(/Villa Idrissi/)).getByRole('button', { name: 'Choisir l’équipe' }))
+    const dialogue = await screen.findByRole('dialog', { name: /Choisir l’équipe · Villa Idrissi/ })
+    expect(await within(dialogue).findAllByRole('radio')).toHaveLength(2)
+    expect(mocks.equipes).toHaveBeenCalledWith(expect.objectContaining({ actif: true }))
+    expect(within(dialogue).getByLabelText('Date de pose').value).toBe('2026-12-21')
+    await u.click(within(dialogue).getByRole('button', { name: 'Enregistrer l’équipe' }))
+    expect(within(dialogue).getByRole('alert').textContent).toMatch(/choisissez l’équipe/)
+    expect(mocks.planifier).not.toHaveBeenCalled()
+    await u.click(within(dialogue).getByRole('radio', { name: /Équipe Youssef/ }))
+    await u.click(within(dialogue).getByRole('button', { name: 'Enregistrer l’équipe' }))
+    await vi.waitFor(() => expect(mocks.get.mock.calls.length).toBe(lectures + 1))
+    expect(mocks.planifier).toHaveBeenCalledWith(102, { date_pose_prevue: '2026-12-21' })
+    expect(mocks.intervention).toHaveBeenCalledWith(57, { equipe_ref: 5 }, { suppressErrorToast: true })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('G3 : refus du serveur dit tel quel ; date passée mais équipe refusée : les deux sont dits', async () => {
+    mocks.equipes.mockResolvedValue({ data: [{ id: 4, nom: 'Équipe Hamza', membres_noms: [] }] })
+    mocks.planifier.mockRejectedValueOnce({ response: { data: { detail: 'Acompte non encaissé.' } } })
+    await rendre(datee())
+    const u = userEvent.setup()
+    await u.click(screen.getByRole('button', { name: 'Choisir l’équipe' }))
+    await u.click(await screen.findByRole('radio', { name: /Équipe Hamza/ }))
+    await u.click(screen.getByRole('button', { name: 'Enregistrer l’équipe' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('L’équipe n’a pas été enregistrée : Acompte non encaissé.')
+    mocks.planifier.mockResolvedValueOnce(reponseContrat('installations', 'chantier_planifier_pose'))
+    mocks.intervention.mockRejectedValueOnce({ response: { data: { equipe_ref: ['Équipe inconnue.'] } } })
+    await u.click(screen.getByRole('button', { name: 'Enregistrer l’équipe' }))
+    await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe('La date est enregistrée, mais pas l’équipe : Équipe inconnue.'))
   })
 })
 

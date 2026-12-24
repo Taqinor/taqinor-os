@@ -307,6 +307,22 @@
 .chantiers-v2 .mat-dialogue__bouton--doux { background: var(--ch-fond); color: var(--ch-texte-1); }
 .chantiers-v2 .mat-dialogue__bouton:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
 .chantiers-v2 .mat-dialogue__bouton:disabled { opacity: 0.6; cursor: default; }
+/* L'aperçu WhatsApp est un dialogue commun à l'ERP : seule SA marge haute, ouverte d'ici, est rendue. */
+[role='dialog']:has(> .mat-apercu__pied) { padding-top: max(20px, env(safe-area-inset-top)); }
+/* « Choisir l'équipe » */
+.chantiers-v2 .mat-dialogue__form { display: flex; flex-direction: column; gap: 14px; }
+.chantiers-v2 .mat-choix { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow-y: auto; }
+.chantiers-v2 .mat-choix legend,
+.chantiers-v2 .mat-dialogue__champ { font-size: 13px; font-weight: 600; }
+.chantiers-v2 .mat-choix legend { padding: 0 0 6px; }
+.chantiers-v2 .mat-choix label { min-height: var(--ch-cible); box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 12px; background: var(--ch-fond); cursor: pointer; }
+.chantiers-v2 .mat-choix label:has(:checked) { box-shadow: inset 0 0 0 2px var(--ch-navy); }
+.chantiers-v2 .mat-choix label:focus-within { outline: 2px solid var(--ch-texte-1); outline-offset: -2px; }
+.chantiers-v2 .mat-choix input { flex: none; width: 18px; height: 18px; accent-color: var(--ch-navy); }
+.chantiers-v2 .mat-choix strong { display: block; font-weight: 600; }
+.chantiers-v2 .mat-choix small { font-size: 12px; color: var(--ch-texte-2); }
+.chantiers-v2 .mat-dialogue__champ { display: flex; flex-direction: column; gap: 6px; }
+.chantiers-v2 .mat-dialogue__champ input { min-height: var(--ch-cible); padding: 0 12px; border: 1px solid var(--ch-filet-fort); border-radius: var(--ch-rayon-bouton); background: var(--ch-surface); color: var(--ch-texte-1); font-family: inherit; font-size: 14px; font-weight: 400; }
 /* La liste de chargement sur papier : quand la feuille est là, elle SEULE
    s'imprime (ni l'écran, ni le dialogue, ni son voile), noir sur blanc même en
    thème sombre (`color-scheme` clair + couleurs système). */

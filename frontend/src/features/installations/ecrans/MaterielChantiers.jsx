@@ -12,6 +12,8 @@ import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../sav/useDroitMetier'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
+import toutesLesPages from '../../../pages/parametres/toutesLesPages'
+import { useIsMobile } from '../../../ui/ResponsiveDialog'
 
 /* ACHT1321 — vue « Matériel » de tous les chantiers (maquette Materiel.dc.html,
    contrat contract_samples/chantiers_materiel.json). AUCUN prix : seules des
@@ -59,8 +61,8 @@ const PASTILLE = {
    bouton sur la ligne (maquette : la pastille seule) : le bouton or de « À
    commander maintenant » ouvre « Préparer la commande ». « Liste de chargement »
    ouvre la liste du chantier (sa nomenclature servie), « Donner des nouvelles »
-   prépare le message WhatsApp, « Fixer la date » / « Choisir l'équipe » /
-   « Replanifier » ouvrent le dialogue « Planifier la pose » (GestePlanifier). */
+   prépare le message WhatsApp, « Fixer la date » / « Replanifier » ouvrent
+   le dialogue « Planifier la pose » (GestePlanifier), « Choisir l'équipe » le sien. */
 const GESTES = {
   commander_manques: { aucun: true },
   imprimer_chargement: { libelle: 'Liste de chargement', rendu: GesteChargement },
@@ -102,9 +104,11 @@ function Tuile({ c }) {
 
 /* MAT-5 — même geste et mêmes droits que sur « Aujourd'hui » (ACHT1904) : le lien
    est bâti par le serveur (ACRM50), qui refuse un client opposé ; son motif est
-   dit tel quel, aucun lien de repli. Sans le droit, la fiche du chantier. */
+   dit tel quel, aucun lien de repli. Ouvrir WhatsApp note le geste au journal du
+   chantier (`nouvelle-donnee`), puis relit l'écran ; fermer l'aperçu ne note rien.
+   Sans le droit, la fiche du chantier. */
 const MESSAGE_NOUVELLES = 'Bonjour, nous revenons vers vous au sujet de votre installation solaire. N’hésitez pas à nous répondre ici pour toute question.'
-function GesteNouvelles({ c, libelle }) {
+function GesteNouvelles({ c, libelle, onFait }) {
   const responsable = useIsAdminOrResponsable()
   const gerer = useDroitMetier('installation_gerer')
   const [apercu, setApercu] = useState(null)
@@ -121,15 +125,107 @@ function GesteNouvelles({ c, libelle }) {
       toast.error(typeof motif === 'string' ? motif : 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.')
     } finally { setOccupe(false) }
   }
+  const ecrire = async () => {
+    window.open(apercu.wa_url, '_blank', 'noopener')
+    setApercu(null)
+    setOccupe(true)
+    try {
+      await installationsApi.noterNouvelleDonnee(c.installation_id)
+      await onFait?.()
+    } catch (e) {
+      const motif = e?.response?.data?.detail
+      toast.error(`WhatsApp s’est ouvert, mais le geste n’a pas été noté au journal.${typeof motif === 'string' ? ` ${motif}` : ''}`)
+    } finally { setOccupe(false) }
+  }
   return (<>
     <button type="button" className="mat-geste" disabled={occupe} onClick={ouvrir}>{libelle}</button>
     <ApercuWhatsAppDialog apercu={apercu} titre={`Donner des nouvelles à ${c.client || 'ce client'}`}
       description={apercu?.tel === false
-        ? 'Aucun numéro de contact sur la fiche du chantier : WhatsApp s’ouvre sans destinataire, choisissez le client. Rien ne part sans vous.'
-        : 'Complétez le message dans WhatsApp avec l’avancement du chantier. Rien ne part sans vous.'}
+        ? 'Aucun numéro de contact sur la fiche du chantier : WhatsApp s’ouvre sans destinataire, choisissez le client. Rien ne part sans vous. Ouvrir WhatsApp note au journal que vous avez donné des nouvelles.'
+        : 'Complétez le message dans WhatsApp avec l’avancement du chantier. Rien ne part sans vous. Ouvrir WhatsApp note au journal que vous avez donné des nouvelles.'}
+      piedProps={{ className: 'mat-apercu__pied' }}
       onFermer={() => setApercu(null)}
-      onOuvrir={() => { window.open(apercu.wa_url, '_blank', 'noopener'); setApercu(null) }} />
+      onOuvrir={ecrire} />
   </>)
+}
+
+/* G3 — pose déjà datée, il manque l'équipe : le dialogue propose les ÉQUIPES
+   terrain actives (Paramètres), pas des personnes. Mêmes droits que « Planifier
+   la pose » ; sans eux, GestePlanifier mène au planning. */
+function GesteEquipe({ c, libelle, cible, onFait }) {
+  const mobile = useIsMobile()
+  const responsable = useIsAdminOrResponsable()
+  const gerer = useDroitMetier('installation_gerer')
+  const intervenir = useDroitMetier('intervention_gerer')
+  const [ouvert, setOuvert] = useState(false)
+  if (mobile || !responsable || !gerer || !intervenir) return <GestePlanifier cible={cible} libelle={libelle} className="mat-geste" onFait={onFait} />
+  return (<>
+    <button type="button" className="mat-geste" onClick={() => setOuvert(true)}>{libelle}</button>
+    {ouvert && <DialogueEquipe c={c} onFermer={() => setOuvert(false)} onFait={onFait} />}
+  </>)
+}
+/* Deux écritures existantes : `planifier-pose` rend l'intervention de pose (créée
+   si besoin ; à la même date, ce n'est PAS un report), puis son `equipe_ref`. */
+function DialogueEquipe({ c, onFermer, onFait }) {
+  const [equipes, setEquipes] = useState(null)
+  const [equipe, setEquipe] = useState('')
+  const [date, setDate] = useState(c.date_pose)
+  const [refus, setRefus] = useState(null)
+  const [envoi, setEnvoi] = useState(false)
+  useEffect(() => {
+    let vivant = true
+    toutesLesPages((params) => installationsApi.getEquipesTerrain(params), { actif: true })
+      .then((l) => { if (vivant) setEquipes(l) })
+      .catch(() => { if (vivant) setRefus('Les équipes n’ont pas pu être lues. Fermez puis réessayez.') })
+    return () => { vivant = false }
+  }, [])
+  const envoyer = async (e) => {
+    e.preventDefault()
+    if (!equipe) { setRefus('Équipe : choisissez l’équipe qui pose.'); return }
+    if (!date) { setRefus('Date de pose : choisissez le jour de la pose.'); return }
+    setEnvoi(true); setRefus(null)
+    let datee = false
+    try {
+      const { data } = await installationsApi.planifierPose(c.installation_id, { date_pose_prevue: date })
+      datee = true
+      await installationsApi.updateIntervention(data.planning.intervention_pose.id, { equipe_ref: Number(equipe) }, { suppressErrorToast: true })
+      toast.success(`${equipes.find((x) => String(x.id) === equipe)?.nom} pose chez ${c.client || c.reference}.`)
+      onFermer(); onFait?.()
+    } catch (err) {
+      const motif = err?.response?.data?.detail ?? err?.response?.data?.equipe_ref?.[0]
+      const texte = typeof motif === 'string' ? motif : 'réessayez.'
+      setRefus(datee ? `La date est enregistrée, mais pas l’équipe : ${texte}` : `L’équipe n’a pas été enregistrée : ${texte}`)
+      setEnvoi(false)
+    }
+  }
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onFermer() }}>
+      <DialogContent className="chantiers-v2 mat-dialogue">
+        <DialogHeader>
+          <DialogTitle>Choisir l’équipe · {c.client}</DialogTitle>
+          <DialogDescription>{c.reference} · le client n’est pas prévenu automatiquement.</DialogDescription>
+        </DialogHeader>
+        <form noValidate onSubmit={envoyer} className="mat-dialogue__form">
+          {!equipes && !refus && <p role="status">Lecture des équipes…</p>}
+          {equipes?.length === 0 && <p>Aucune équipe active : créez-la dans <Link to="/parametres">Paramètres</Link>.</p>}
+          {equipes?.length > 0 && (
+            <fieldset className="mat-choix"><legend>Équipe</legend>
+              {equipes.map((x) => (
+                <label key={x.id}><input type="radio" name="equipe" value={x.id} checked={equipe === String(x.id)} onChange={(e) => setEquipe(e.target.value)} />
+                  <span><strong>{x.nom}</strong><small>{x.membres_noms?.length > 0 ? x.membres_noms.join(', ') : 'aucun membre renseigné'}</small></span></label>
+              ))}
+            </fieldset>
+          )}
+          <label className="mat-dialogue__champ">Date de pose<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+          {refus && <p role="alert" className="mat-erreur">{refus}</p>}
+          <div className="mat-dialogue__pied">
+            <button type="button" className="mat-dialogue__bouton mat-dialogue__bouton--doux" onClick={onFermer}>Annuler</button>
+            <button type="submit" className="mat-dialogue__bouton mat-dialogue__bouton--or" disabled={envoi || !equipes?.length}>Enregistrer l’équipe</button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
 }
 
 /* « Liste de chargement » d'un chantier : les articles et quantités de SA
@@ -202,11 +298,13 @@ function DialogueChargement({ c, onFermer }) {
 function Geste({ c, onFait }) {
   const g = GESTES[c.geste]
   if (!g || g.aucun) return <span className="mat-geste mat-geste--vide" />
-  if (g.rendu) return <g.rendu c={c} libelle={g.libelle} />
+  if (g.rendu) return <g.rendu c={c} libelle={g.libelle} onFait={onFait} />
   if (g.planifier) {
-    // MAT-2 : déjà datée, il ne manque que l'équipe ; le dialogue s'ouvre sur la date servie.
+    // MAT-2 : déjà datée, il ne manque que l'équipe ; le dialogue garde la date servie.
     const sansEquipe = c.geste === 'fixer_date_pose' && c.date_pose && !c.equipe
-    return <GestePlanifier cible={{ installation_id: c.installation_id, reference: c.reference, client: c.client, date: c.date_pose ?? '', replanifier: Boolean(g.replanifier) }} libelle={sansEquipe ? 'Choisir l’équipe' : g.libelle} className="mat-geste" onFait={onFait} />
+    const cible = { installation_id: c.installation_id, reference: c.reference, client: c.client, date: c.date_pose ?? '', replanifier: Boolean(g.replanifier) }
+    if (sansEquipe) return <GesteEquipe c={c} libelle="Choisir l’équipe" cible={cible} onFait={onFait} />
+    return <GestePlanifier cible={cible} libelle={g.libelle} className="mat-geste" onFait={onFait} />
   }
   return <Link className="mat-geste" to={g.fiche ? fiche(c.installation_id) : g.to}>{g.libelle}</Link>
 }
