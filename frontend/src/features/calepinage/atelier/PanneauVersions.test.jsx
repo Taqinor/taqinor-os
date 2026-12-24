@@ -300,3 +300,29 @@ describe('CYC-VERSIONS — après une restauration, l’écran dit où l’on es
     expect(zone()).toBeNull()
   })
 })
+
+describe('lot 69 — l’historique non relu garde sa liste et se relit', () => {
+  it('première lecture en échec : message et « Réessayer », pas de chargement sans fin', async () => {
+    versionsMock.mockRejectedValueOnce(new Error('boom')).mockResolvedValue({ data: [V_COURANTE] })
+    rendre()
+    expect(await screen.findByRole('alert')).toHaveTextContent('n’a pas pu être chargé')
+    expect(screen.queryByText('Chargement des versions…')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('cal-versions-ligne-3')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('relecture en échec après restauration : la liste reste, « pas à jour » et « Réessayer »', async () => {
+    versionsMock.mockResolvedValueOnce({ data: [V_COURANTE, V_ANCIENNE] })
+      .mockRejectedValueOnce(new Error('boom')).mockResolvedValue({ data: [V_COURANTE, V_ANCIENNE] })
+    restaurerVersion.mockResolvedValue({ data: {} })
+    rendre()
+    fireEvent.click(await screen.findByTestId('cal-versions-restaurer-2'))
+    fireEvent.click(screen.getByTestId('cal-versions-confirmer-2'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('pas à jour')
+    expect(screen.getByTestId('cal-versions-ligne-2')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(versionsMock).toHaveBeenCalledTimes(3)
+  })
+})

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
+import { StateBlock } from '../../../components/StateBlock'
 
 /* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
 const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
@@ -445,6 +446,8 @@ export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = 
   // l'écran d'attente (l'état initial le dit, jamais une mise à jour
   // synchrone dans l'effet — voir `react-hooks/set-state-in-effect`).
   const [chargement, setChargement] = useState(() => Boolean(calepinageId))
+  const [echecLecture, setEchecLecture] = useState(false)
+  const [essai, setEssai] = useState(0)
   const [erreurs, setErreurs] = useState({})
   const [message, setMessage] = useState(null)
   const [refus, setRefus] = useState([]) // Lot 62 (point 2) — les phrases du refus qui ne nomment aucun poste
@@ -468,10 +471,12 @@ export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = 
         if (annule) return
         charger(res?.data ?? {})
       })
-      .catch(() => { if (!annule) setLignes([]) })
+      .catch(() => { if (!annule) setEchecLecture(true) })
       .finally(() => { if (!annule) setChargement(false) })
     return () => { annule = true }
-  }, [calepinageId])
+  }, [calepinageId, essai])
+
+  const relire = () => { setEchecLecture(false); setChargement(true); setEssai((n) => n + 1) }
 
   const changerChamp = (poste, champ, valeur) => setSaisie((s) => (
     { ...s, [poste]: { ...(s[poste] || {}), [champ]: valeur } }
@@ -527,6 +532,10 @@ export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = 
         Chargement des postes de pertes…
       </p>
     )
+  }
+
+  if (echecLecture) {
+    return <StateBlock error="Les postes de pertes n’ont pas pu être lus." onRetry={relire} className="mt-3" />
   }
 
   return (

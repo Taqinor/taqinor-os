@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { messageRefus, refusServeur } from '../commun/refusServeur'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
+import { StateBlock } from '../../../components/StateBlock'
 import { cleDuCorps, oublierCle } from '../cleIdempotence'
 import { useConfirmDialog } from '../../../ui/confirm'
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
@@ -578,6 +579,8 @@ export default function PanneauReleve({
   const cleReleve = useRef(null) // { cle, empreinte } : la clé d'idempotence du relevé à créer, voir `enregistrer`
   const [historique, setHistorique] = useState([])
   const [photosSite, setPhotosSite] = useState([])
+  const [echecLecture, setEchecLecture] = useState(false)
+  const [essai, setEssai] = useState(0)
   const [photoIds, setPhotoIds] = useState([])
   const [obstacles, setObstacles] = useState([]) // lot 69 — ceux du relevé affiché, tels que servis (lecture seule ici)
 
@@ -605,12 +608,14 @@ export default function PanneauReleve({
           setResultat({ releve: courant })
         }
       })
-      .catch(() => {})
+      .catch(() => { if (vivant) setEchecLecture(true) })
     Promise.resolve(calepinageApi.calepinages.photos?.(calepinageId))
       .then((res) => { if (vivant) setPhotosSite(res?.data?.photos ?? []) })
       .catch(() => {})
     return () => { vivant = false }
-  }, [calepinageId])
+  }, [calepinageId, essai])
+
+  const relire = () => { setEchecLecture(false); setEssai((n) => n + 1) }
 
   const basculerPhoto = (photoId) => setPhotoIds((ids) => (
     ids.includes(photoId) ? ids.filter((i) => i !== photoId) : [...ids, photoId]
@@ -689,6 +694,11 @@ export default function PanneauReleve({
 
   const champsFautifs = Object.keys(erreurs).filter((cle) => cle !== 'detail')
   const geometrieChaines = resultat?.releve?.geometrie?.chaines ?? null
+
+  // Lot 69 — relevé non lu : jamais une saisie vierge qui ferait croire qu'aucun relevé n'existe.
+  if (echecLecture) {
+    return <StateBlock error="Le relevé enregistré n’a pas pu être lu." onRetry={relire} className="mt-6" />
+  }
 
   return (
     <div className="rounded-xl border border-border bg-card mt-6 p-6" data-testid="cal-releve-panel">

@@ -960,6 +960,22 @@ describe('Étape Résultats — la simulation part seule (ACAL1987)', () => {
   const INCOMPLETE = () => exempleContrat('calepinage', 'calepinage_resultat', 'acal1987_simulation_automatique')
   const avecAuto = (auto) => ({ ...JAMAIS(), simulation_automatique: { ...JAMAIS().simulation_automatique, ...auto } })
 
+  it('lot 69 — une RELECTURE en échec garde le résultat lu, le dit « pas à jour » et propose « Réessayer »', async () => {
+    const refus = Object.assign(new Error('introuvable'), { response: { status: 404 } })
+    calepinageApi.calepinages.resultat
+      .mockResolvedValueOnce({ data: avecAuto({ en_cours: true, job_id: 7 }) })
+      .mockRejectedValue(refus)
+    rendre({ intervalleMs: 5 })
+    expect(await screen.findByText('Simulation en cours…')).toBeInTheDocument()
+    expect(await screen.findByText(/pas à jour/)).toBeInTheDocument()
+    expect(document.querySelector('[data-zone="etape-resultats"]')).not.toBeNull()
+    expect(screen.queryByTestId('cal236-erreur')).toBeNull()
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: COMPLET() })
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('cal-resultats-tuiles')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText(/pas à jour/)).toBeNull())
+  })
+
   it('en file : « Simulation en cours… » sans bouton de calcul, puis le résultat sans clic', async () => {
     const enCours = avecAuto({ en_cours: true, job_id: 7 })
     calepinageApi.calepinages.resultat

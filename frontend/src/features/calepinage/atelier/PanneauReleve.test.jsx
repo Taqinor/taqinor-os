@@ -627,3 +627,15 @@ describe('Lot 69 — les obstacles relevés, listés avec leurs cotes', () => {
     expect(enregistrerReleve.mock.calls[0][1].obstacles).toEqual(courant.obstacles)
   })
 })
+
+describe('lot 69 — un relevé non lu n’est jamais présenté comme absent', () => {
+  it('lecture en échec : message et « Réessayer », aucune saisie vierge ; la relecture affiche le formulaire', async () => {
+    releve.mockRejectedValueOnce(new Error('boom')).mockResolvedValue({ data: { releves: [] } })
+    rendre()
+    expect(await screen.findByRole('alert')).toHaveTextContent('pas pu être lu')
+    expect(screen.queryByTestId('cal-releve-champ-releve_le')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('cal-releve-champ-releve_le')).toBeInTheDocument()
+    expect(releve).toHaveBeenCalledTimes(2)
+  })
+})
