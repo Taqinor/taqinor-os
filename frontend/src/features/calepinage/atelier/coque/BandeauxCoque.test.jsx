@@ -23,6 +23,7 @@ import BandeauArchive from './BandeauArchive'
 import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
 import BandeauBrouillon from '../BandeauBrouillon'
+import AlertesEnregistrement from '../AlertesEnregistrement'
 import BandeauxAtelier from '../BandeauxAtelier'
 import { partSelonLaSimulation } from './etapes/panneaux/sources'
 import { Indicateur } from './primitives'
@@ -1605,6 +1606,24 @@ describe('ACAL1807 — au téléphone, le brouillon reste entier, les AUTRES ale
     const r = await monter([<BandeauArchive key="a" contexte={{ archive: true }} calepinageId={1} />, AVERT])
     expect(repliees(r.container)).toEqual(['avert'])
     expect(screen.getByTestId('cal-dossier-restaurer').closest('[data-repliee]')).toBeNull()
+  })
+
+  // UN CAS PAR BANDEAU QUI FERME L'ATELIER (un nouveau bandeau de fermeture s'ajoute ici). Posé APRÈS une autre alerte,
+  // il doit survivre au repli du téléphone ET à la bande repliée de 50-coque-atelier.css (`role=alert` ou `.cal-alerte-entiere`).
+  const directeur = { raison_lecture_seule: 'Devis accepté.', calepinage: { devis_lie: { id: 7, statut: 'accepte', conception_franchissable: true } } }
+  it.each([
+    ['lecture seule de l’écran', 'pv20-lecture-seule', <BandeauxAtelier key="f" estCalepinage status="" contexte={{ raison_lecture_seule: 'Devis accepté.' }} siteLocalise lectureSeule />],
+    ['devis figé, directeur', 'cal-devis-fige-directeur', <BandeauDevisLie key="f" contexte={directeur} onPasserOutre={() => {}} />],
+    ['dossier archivé', 'cal-dossier-archive', <BandeauArchive key="f" contexte={{ archive: true }} calepinageId={1} />],
+    ['refus 409 à l’enregistrement', 'cal-conflit-lecture-seule', <AlertesEnregistrement key="f" conflit={{ detail: 'Devis figé.' }} />],
+  ])('fermeture « %s » : le bandeau reste affiché et n’est pas compté', async (_nom, id, bandeau) => {
+    simuler(true)
+    const r = await monter(<MemoryRouter><p data-testid="avant" data-alerte-nom="avant">Avant.</p>{bandeau}</MemoryRouter>)
+    const ferme = screen.getByTestId(id)
+    expect(ferme.closest('[data-repliee]')).toBeNull()
+    expect(ferme.matches('[role="alert"], .cal-alerte-entiere') || ferme.querySelector('[role="alert"]') !== null).toBe(true)
+    expect(repliees(r.container).filter((e) => e !== 'avant')).toEqual([])
+    expect(screen.queryByRole('button', { name: /2 alertes/ })).toBeNull()
   })
 
   it('feuille : repli, brouillon sur deux rangées courtes et ligne de 44 px ne valent que sous 600 px', () => {
