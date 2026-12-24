@@ -430,6 +430,8 @@ class CarteEtFicheMemeEtapeTests(TestCase):
                 carte, fiche = self._carte_et_fiche(inst)
                 self.assertEqual(carte, {'niveau': niveau, 'libelle': phrase})
                 self.assertEqual(fiche['cle'], cle)
+                if cle == 'terminer_pose':  # jamais « Écrire sur WhatsApp » pour finir une pose
+                    self.assertIsNone(fiche['geste'])
                 self.assertEqual(fiche['libelle'], titre)
 
     def _etat_et_action(self, inst, user):
@@ -626,6 +628,89 @@ class CarteEtFicheMemeEtapeTests(TestCase):
             inst, demain, canal=ReponseDatePose.Canal.LIEN_CLIENT,
             date_proposee=demain + datetime.timedelta(days=5))
         verifier('replanifier_prevenir')
+
+    def test_la_reponse_du_client_est_la_cinquieme_condition_pour_tous_les_roles(self):
+        """« 4 sur 5 » au bureau ET au Technicien (qui lisait « 4 sur 4 »),
+        avec les mêmes mots ; ``ok`` (prêt de notre côté) n'en dépend pas. La
+        synthèse, elle, ne compte « prêt à poser » que les cinq conditions."""
+        from apps.installations import confirmation_pose
+        from apps.installations.entete_chantier import _jour
+        from apps.installations.models import ReponseDatePose
+        call_command('init_roles', verbosity=0)
+        jour = timezone.localdate()
+        demain, autre = (jour + datetime.timedelta(days=n) for n in (1, 6))
+        inst = self._avant_pose(
+            True, statut=Installation.Statut.PLANIFIE, date_pose_prevue=demain)
+        _pose_avec_technicien(self.company, inst, demain)
+        tech = self._membre('Technicien')
+        Installation.objects.filter(pk=inst.pk).update(technicien_responsable=tech)
+
+        def verifier(nombre_ok, ok, valeur):
+            for api in (self.api, _auth(tech)):
+                pret = api.get(f'{BASE}{inst.pk}/').data['pret_a_poser']
+                self.assertEqual((pret['ok'], pret['nombre_ok'], pret['total']),
+                                 (True, nombre_ok, 5))
+                self.assertEqual(pret['points'][-1], {
+                    'cle': 'confirmation_client', 'ok': ok,
+                    'libelle': 'Le client a confirmé', 'valeur': valeur})
+        verifier(4, False, None)
+        contrat = _contrat('chantier_pret_a_poser')['exemple_client_a_confirmer']
+        fiche = self.api.get(f'{BASE}{inst.pk}/').data
+        self.assertEqual([p['cle'] for p in fiche['pret_a_poser']['points']],
+                         [p['cle'] for p in contrat['pret_a_poser']['points']])
+        for cle in ('cle', 'geste'):
+            self.assertEqual(fiche['prochaine_action'][cle], contrat['prochaine_action'][cle])
+
+        def dans_la_synthese():
+            data = self.api.get(f'{BASE}synthese/').data['prets_a_poser']
+            return inst.pk in {c['installation_id'] for c in data['chantiers']}
+        self.assertFalse(dans_la_synthese())
+        Canal = ReponseDatePose.Canal
+        confirmation_pose.enregistrer_reponse(
+            inst, demain, canal=Canal.LIEN_CLIENT, date_proposee=autre)
+        verifier(4, False, f'propose le {_jour(autre)}')
+        confirmation_pose.enregistrer_reponse(
+            inst, demain, canal=Canal.TELEPHONE, par=self.user)
+        verifier(5, True, f'au téléphone · {_jour(jour)}')
+        self.assertTrue(dans_la_synthese())
+
+    def test_une_seule_equipe_en_tete_dans_le_bloc_sur_la_carte_et_a_la_reception(self):
+        """Chantier posé dont la pose n'a personne : l'en-tête disait « Équipe
+        Youssef » et le bloc « équipe à choisir ». Avant la pose, l'équipe d'un
+        simple contrôle n'est choisie nulle part."""
+        from apps.installations.models import Equipe, Intervention
+        S = Installation.Statut
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Youssef')
+        jour = datetime.date(2026, 12, 10)
+
+        def lire(inst):
+            fiche = self.api.get(f'{BASE}{inst.pk}/').data
+            r = self.api.get(BASE)
+            rows = r.data['results'] if isinstance(r.data, dict) else r.data
+            reception = self.api.get(f'{BASE}{inst.pk}/reception/').data
+            point = _point(fiche['pret_a_poser'], 'date_equipe')
+            return ((fiche['equipe_pose'] or {}).get('equipe_nom'), point['valeur'], point['ok'],
+                    next(x for x in rows if x['id'] == inst.pk)['equipe_nom'],
+                    reception['equipe_nom'])
+        nom = equipe.nom
+        for libelle, statut, nature, attendu in (
+                ('posé, équipe du contrôle', S.INSTALLE, 'controle',
+                 (nom, f'10 déc. · {nom}', True, nom, nom)),
+                ('à poser, contrôle seul', S.PLANIFIE, 'controle',
+                 (None, '10 déc. · équipe à choisir', False, None, None)),
+                ('à poser, pose sans date avec équipe', S.PLANIFIE, 'pose',
+                 (nom, f'10 déc. · {nom}', True, nom, nom))):
+            inst = self._avant_pose(True, statut=statut, date_pose_prevue=jour)
+            Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention=nature,
+                equipe_ref=equipe)
+            with self.subTest(libelle):
+                self.assertEqual(lire(inst), attendu)
+        # Un technicien seul est nommé aussi en tête, pas seulement dans le bloc.
+        inst = self._avant_pose(True, statut=S.PLANIFIE, date_pose_prevue=jour)
+        _pose_avec_technicien(self.company, inst, jour)
+        self.assertEqual(lire(inst), ('Karim Poseur', '10 déc. · Karim Poseur', True,
+                                      'Karim Poseur', 'Karim Poseur'))
 
     def test_facture_impaye_le_mot_pour_tous_le_geste_pour_la_vente(self):
         """Un technicien sans ``ventes_voir`` lit « Solde à encaisser », sans
