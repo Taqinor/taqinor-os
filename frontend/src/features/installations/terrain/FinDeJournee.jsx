@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { ReactReduxContext } from 'react-redux'
-import { Camera, Check, ChevronLeft, CloudUpload, FileText, Minus } from 'lucide-react'
+import { Camera, Check, ChevronLeft, CloudUpload, FileText, Minus, TriangleAlert } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import MicDicteeButton from '../../../components/MicDicteeButton'
@@ -12,6 +12,7 @@ import { useFieldOutbox } from '../offline/useFieldOutbox'
 import { ImageChantier, PreparationPanel, envoyerPhoto } from '../InterventionFieldExecution'
 import { interventionStatusLabel } from '../statuses'
 import { etatJournee } from './etatJournee'
+import { raisonEchec } from './raisonEchec'
 
 /* ACHT1361 — téléphone « Fin de journée » (maquette TelPhotos.dc.html, 390 × 844),
    ouverte depuis « Ma journée ». Le compte rendu se remplit seul depuis
@@ -64,7 +65,13 @@ const nomCreneau = (cle) => {
   return mots ? mots[0].toUpperCase() + mots.slice(1) : ''
 }
 
-function PourLeClient({ interventionId }) {
+// « Tableau électrique (avant) » et « (après) » : la fin qui les distingue garde sa ligne, jamais coupée.
+function NomPhoto({ nom }) {
+  const [, debut, fin] = /^(.+) (\([^)]+\))$/.exec(nom) ?? []
+  return fin ? <><span>{debut}</span> <span>{fin}</span></> : nom
+}
+
+function PourLeClient({ interventionId, onRetenues }) {
   const [donnees, setDonnees] = useState(null)
   const [choix, setChoix] = useState([])
   const [busy, setBusy] = useState(false)
@@ -90,6 +97,9 @@ function PourLeClient({ interventionId }) {
       .catch(() => {})
     return () => { vivant = false }
   }, [interventionId, lire])
+  // Le pied ne parle du client que sur un choix que le serveur connaît.
+  const retenu = !!donnees?.photos.some((p) => p.etat === 'choisie' || p.etat === 'acceptee')
+  useEffect(() => { onRetenues(retenu) }, [retenu, onRetenues])
   if (!donnees) return null
   const { photos, peut_choisir: peutChoisir } = donnees
   const max = donnees.max ?? 3
@@ -105,13 +115,15 @@ function PourLeClient({ interventionId }) {
     }
     const avant = choix
     const apres = dedans ? choix.filter((i) => i !== photo.id) : [...choix, photo.id]
-    setChoix(apres); setRefus(null); setBusy(true)
+    setChoix(apres); setBusy(true)
     try {
       const r = await installationsApi.choisirPhotosClient(interventionId, apres)
       if (r?.data?.photos) setDonnees(r.data)
+      setRefus(null)
     } catch (err) {
       setChoix(avant)
-      setRefus(`Choix non enregistré : ${apiErrorMessage(err, 'réseau indisponible, réessayez avec du réseau')}`)
+      // Aucune file pour ce geste : le choix est perdu, il est à refaire.
+      setRefus(`Choix non enregistré : ${raisonEchec(err, 'réessayez')}${err?.response ? '' : '. Refaites-le avec du réseau.'}`)
     } finally { setBusy(false) }
   }
 
@@ -129,11 +141,18 @@ function PourLeClient({ interventionId }) {
           {`${retenues} sur ${max} choisies`}
         </span>
       </div>
-      <p className="ch-fin__consigne">
-        {photos.length === 0 ? 'Aucune photo prise aujourd’hui : rien à choisir pour le client.'
-          : peutChoisir ? `Choisissez ${max} photos. Le bureau les relit avant de les montrer au client.`
-            : 'Photos proposées pour le client. Le bureau les relit avant de les montrer.'}
-      </p>
+      {/* Le refus prend la place de la consigne : la page tient dans l'écran. */}
+      {refus ? (
+        <p key="refus" role="alert" className="ch-fin__consigne" data-refus>
+          <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
+          <span>{refus}</span>
+        </p>
+      ) : (
+        <p className="ch-fin__consigne">
+          {photos.length === 0 ? 'Aucune photo prise aujourd’hui : rien à choisir pour le client.'
+            : peutChoisir ? `Choisissez ${max} photos. Le bureau les relit avant de les montrer au client.`
+              : 'Photos proposées pour le client. Le bureau les relit avant de les montrer.'}
+        </p>)}
       {montrees.length > 0 && (
         <div className="ch-fin__photos">
           {montrees.map((p) => {
@@ -154,16 +173,15 @@ function PourLeClient({ interventionId }) {
                   {etat === 'choisie' ? rang + 1 : etat === 'relue' ? <Check /> : null}
                 </span>
                 {(nom || etat === 'retiree') && (
-                  <span className="ch-fin__photo-nom">{etat === 'retiree' ? 'Retirée par le bureau' : nom}</span>)}
+                  <span className="ch-fin__photo-nom" data-long={nom.length > 12 || undefined}>{etat === 'retiree' ? 'Retirée par le bureau' : <NomPhoto nom={nom} />}</span>)}
               </button>
             )
           })}
         </div>)}
       {!tout && photos.length > montrees.length && (
         <button type="button" className="ch-fin__secondaire" onClick={() => setTout(true)}>
-          {`Voir les ${photos.length - montrees.length} autres photos`}
+          {photos.length - montrees.length === 1 ? 'Voir l’autre photo' : `Voir les ${photos.length - montrees.length} autres photos`}
         </button>)}
-      {refus && <p role="alert" className="ch-fin__refus">{refus}</p>}
     </section>
   )
 }
@@ -221,6 +239,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const [refus, setRefus] = useState(null)
   const [enFile, setEnFile] = useState(false)
   const [apercu, setApercu] = useState(null)
+  const [photosRetenues, setPhotosRetenues] = useState(false)
   // fix-tel S2 — la journée est terminée (ici ou déjà côté serveur) ; le
   // verrou empêche un second « retour » sur un double appui.
   const [termine, setTermine] = useState(false)
@@ -240,7 +259,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
     e.target.value = ''
     if (!fichier) return
     setBusy(true); setRefus(null)
-    try { await envoyerPhoto(stop.id, fichier, 'chantier_nettoye'); setNettoyeIci(true) }
+    try { if (await envoyerPhoto(stop.id, fichier, 'chantier_nettoye')) setNettoyeIci(true) }
     catch (err) { setRefus(`Photo du chantier nettoyé non enregistrée : ${apiErrorMessage(err, 'réessayez')}.`) }
     finally { setBusy(false) }
   }
@@ -290,7 +309,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           setMotGarde(texte)
           setNote('')
         } catch (err) {
-          setRefus(`Un mot pour demain : note non enregistrée (${apiErrorMessage(err, 'réseau indisponible')}). Le texte reste ici.`)
+          setRefus(`Un mot pour demain : note non enregistrée (${raisonEchec(err, 'réessayez')}). Le texte reste ici.`)
         }
       }
       const r = await withOfflineFallback(() => installationsApi.retourDepot(stop.id), FIELD_OPS.RETOUR, { intervention: stop.id })
@@ -326,7 +345,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
         ? apiErrorMessage(err, 'Ce client a demandé à ne plus être contacté.')
         : err?.response?.status === 403
         ? 'Vous n’avez pas le droit d’envoyer ce compte rendu au client : demandez à votre responsable.'
-        : `Compte rendu : lien non disponible (${apiErrorMessage(err, 'réseau indisponible')}).`)
+        : `Compte rendu : lien non disponible (${raisonEchec(err, 'réessayez')}).`)
     }
   }
 
@@ -389,10 +408,10 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
               <Ligne fait={nettoye}>
                 {nettoye ? 'Chantier nettoyé, photo prise' : (
                   <span className="ch-fin__nettoye">
-                    Chantier nettoyé : photo à prendre
+                    Chantier nettoyé :{' '}
                     <button type="button" className="ch-fin__photo-nettoye" disabled={busy}
                       onClick={() => photoNettoye.current?.click()}>
-                      <Camera className="size-5" aria-hidden="true" /> Prendre la photo
+                      <Camera className="size-4" aria-hidden="true" /> prendre la photo
                     </button>
                     <input ref={photoNettoye} type="file" accept="image/*" capture="environment" hidden
                       aria-label="Photo du chantier nettoyé" onChange={prendreNettoye} />
@@ -401,7 +420,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           </ul>
         </section>
 
-        <PourLeClient interventionId={stop.id} />
+        <PourLeClient interventionId={stop.id} onRetenues={setPhotosRetenues} />
 
         <section aria-label="Un mot pour demain" className="ch-fin__carte ch-fin__mot">
           <h2 className="ch-fin__h2">Un mot pour demain</h2>
@@ -472,18 +491,16 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
             {/* fin-tel — un constat, pas un bouton : icône + texte, sans cadre. */}
             {enFile ? <CloudUpload className="size-5 shrink-0" aria-hidden="true" />
               : <Check className="size-5 shrink-0" aria-hidden="true" />}
-            {enFile ? 'Journée terminée, en attente d’envoi : elle part dès qu’il y a du réseau.'
-              : 'Journée terminée, envoyée.'}
+            {(enFile ? 'Journée terminée, en attente d’envoi : elle part dès qu’il y a du réseau.'
+              : 'Journée terminée, envoyée.') + (jourIntermediaire ? ' L’intervention reste ouverte.' : '')}
           </p>
-        ) : (retourLe || !jourIntermediaire) && (
-          /* lot 3 (ACHT1408) — une seule phrase sous le bouton or (maquette) : un
-             jour intermédiaire dit seulement que l'intervention reste ouverte. */
+        ) : (
+          /* Une seule phrase sous le bouton or. Rien ne part seul au client. */
           <p className="ch-fin__aide">
             {retourLe ? `Retour au dépôt enregistré à ${retourLe}.`
-              : 'Enregistre votre retour au dépôt et le mot pour demain.'}
+              : photosRetenues ? 'Le client verra les photos relues par le bureau.'
+                : 'Enregistre votre retour au dépôt et le mot pour demain.'}
           </p>)}
-        {jourIntermediaire && (
-          <p className="ch-fin__aide">{`Jour ${jc.n} sur ${jc.total} : l’intervention reste ouverte ; elle passe à « Terminée » le dernier jour de pose.`}</p>)}
         {/* Action SECONDAIRE, une fois la journée terminée (2 gestes : lien + WhatsApp). */}
         {(fini || enSuspens) && !technicien && (
           <button type="button" className="ch-fin__secondaire" onClick={envoyerCompteRendu}>

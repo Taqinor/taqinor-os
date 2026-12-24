@@ -253,7 +253,7 @@ export default function ChantierChecklist({
                     cette étape précise (indépendant du cochage). */}
                 <Button
                   type="button" size="sm" variant="ghost"
-                  className="shrink-0 gap-1"
+                  className="min-w-12 shrink-0 gap-1"
                   aria-label={`Photos — ${item.libelle}`}
                   onClick={() => setPhotoCle((prev) => prev === item.cle ? null : item.cle)}
                 >
