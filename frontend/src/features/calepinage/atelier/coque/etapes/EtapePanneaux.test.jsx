@@ -436,7 +436,7 @@ describe('étape Panneaux — panneau de droite', () => {
     // la pose actuelle = tout ce qui tient (55) : « Le plus de panneaux », sa part SERVIE à son kWc (ACAL1917), jamais lue sur la pose
     const max = screen.getByTestId('cal-panneaux-option-max')
     expect(max).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 68 % de la consommation55 panneaux · 39,60 kWc$/))
+    await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 68 % de la consommation55 panneaux · 39,60 kWc \(estimation\)$/))
     expect(max).not.toHaveTextContent('809')
     expect(document.body).not.toHaveTextContent('de la facture')
     fireEvent.click(facture)
@@ -625,7 +625,7 @@ describe('étape Panneaux — panneau de droite', () => {
       const [facture, max] = monter()
       await waitFor(() => expect(facture).toHaveTextContent('27 panneaux · 15,66 kWc'))
       await waitFor(() => expect(facture).toHaveTextContent('≈ 63 % de la consommation'))
-      await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 80 % de la consommation40 panneaux · 23,20 kWc$/))
+      await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 80 % de la consommation40 panneaux · 23,20 kWc \(estimation\)$/))
     }
   })
 
@@ -639,7 +639,7 @@ describe('étape Panneaux — panneau de droite', () => {
     rendre()
     const [facture, max] = ['facture', 'max'].map((o) => screen.getByTestId(`cal-panneaux-option-${o}`))
     await waitFor(() => expect(facture).toHaveTextContent('≈ 63 % de la consommation'))
-    await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 68 % de la consommation20 panneaux · 14,20 kWc$/)) // ACAL1917 : les trois chiffres dès l'ouverture, carte non choisie
+    await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 68 % de la consommation20 panneaux · 14,20 kWc \(estimation\)$/)) // ACAL1917 : les trois chiffres dès l'ouverture, carte non choisie
     fireEvent.click(max)
     expect(document.getElementById('rp9-need-input').value).toBe('400')
     document.getElementById('rp9-reco-panels').textContent = '20 × 710 W'

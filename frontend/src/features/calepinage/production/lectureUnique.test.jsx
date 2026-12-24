@@ -863,7 +863,7 @@ describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
     cleanup()
     noeuds.splice(0).forEach((n) => n.remove())
   })
-  const sansPose = () => exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide')
+  const sansPose = () => enregistre({ total_modules: 0, kwc: null, pans: [] }, 'exemple_vide') // rien d’enregistré
   const enregistre = (plus = {}, exemple = 'exemple') => {
     const d = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', exemple))
     d.pose = { ...d.pose, ...plus }
@@ -897,5 +897,29 @@ describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
       catalogue: { modules: [{ module, selectionnable: true, motif: null }], panneaux_selon_watt: { 710: 10 }, kwc_selon_watt: { 710: 7.1 } } })
     await waitFor(() => expect(facture()).toHaveTextContent('10 panneaux de 710 W · 7,10 kWc'))
     expect(facture()).toHaveTextContent('12 panneaux de 580 W, 6,90 kWc.')
+  })
+
+  const demandee = (kwc) => expect(calepinageApi.calepinages.couverture).toHaveBeenCalledWith(7, kwc)
+
+  it('« Le plus de panneaux » sans valeur servie : le kWc est dit « estimation »', async () => {
+    monter({ panneaux: '12 × 615 W' })
+    await waitFor(() => expect(max()).toHaveTextContent('14 panneaux · 8,61 kWc (estimation)'))
+    await waitFor(() => demandee(8.61))
+  })
+
+  it('« Le plus de panneaux » posé : la part est demandée au kWc affiché, et le chiffre se dit', async () => {
+    monter({ kwc: '8,58 kWc', lePlus: true, tiennent: 12 })
+    await waitFor(() => expect(max()).toHaveTextContent('12 panneaux · 8,58 kWc (estimation)'))
+    await waitFor(() => demandee(8.58))
+    const { publierPoseModifiee } = await import('../atelier/simulationFraiche')
+    act(() => publierPoseModifiee(7, true))
+    await waitFor(() => expect(max()).toHaveTextContent('12 panneaux · 8,58 kWc (non enregistré)'))
+  })
+
+  it('« Le plus de panneaux » à la taille de la pose enregistrée : le kWc servi, sans mention', async () => {
+    monter({ resultat: enregistre({ total_modules: 12, kwc: 8.58 }, 'exemple_perime'), lePlus: true, tiennent: 12 })
+    await waitFor(() => expect(max()).toHaveTextContent('12 panneaux · 8,58 kWc'))
+    expect(max().textContent).not.toMatch(/8,61|estimation|non enregistré/)
+    await waitFor(() => demandee(8.58))
   })
 })

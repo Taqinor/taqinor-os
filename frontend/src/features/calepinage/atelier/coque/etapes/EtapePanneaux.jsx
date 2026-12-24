@@ -13,7 +13,7 @@ import { SurCarte } from '../emplacements'
 import { ContexteCoque } from '../contexteCoque'
 import { BoutonMarine, CarteFlottante, Icone, Indicateur, Segmente } from '../primitives'
 import useTablette from '../useTablette'
-import { BESOIN_MAX, chiffreMaxEnAttente, contextePan, garderOmbre, gestes, ombreGardee, phraseTaillesDeLaBande, useAttenteBornee, useConstructeur, usePoseVivante } from './panneaux/constructeur'
+import { BESOIN_MAX, kwcDuTexte, chiffreMaxEnAttente, contextePan, garderOmbre, gestes, ombreGardee, phraseTaillesDeLaBande, useAttenteBornee, useConstructeur, usePoseVivante } from './panneaux/constructeur'
 import ToitTerrasse from './panneaux/ToitTerrasse'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
@@ -487,16 +487,23 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
     && r.pose?.total_modules > 0 && r.pose.kwc > 0 ? r.pose : null
   const figuresMax = poseServie ? { panneaux: poseServie.total_modules, kwc: fmtKwc(poseServie.kwc) }
     : max ? figures : (memoire.max ?? parTenue)
-  // ACAL1917 — sa part : `couverture/?kwc=` à SON kWc, posée ou non.
+  // UN-CHIFFRE-PANNEAUX — à la taille de la pose ENREGISTRÉE (scène inchangée), son kWc servi ; sinon le chiffre n'est connu
+  // que de l'écran : il se dit, avec les mots de l'en-tête.
+  const kwcPose = !poseModifiee && figuresMax?.panneaux > 0 && r?.pose?.total_modules === figuresMax.panneaux && r.pose.kwc > 0
+    ? fmtKwc(r.pose.kwc) : null
+  const kwcMaxDit = poseServie ? figuresMax.kwc : kwcPose ?? figuresMax?.kwc
+  const mentionMax = poseServie || kwcPose || !KWC_CHIFFRE.test(kwcMaxDit ?? '') ? ''
+    : max && poseModifiee ? ' (non enregistré)' : ' (estimation)'
+  // ACAL1917 — sa part : `couverture/?kwc=` à SON kWc AFFICHÉ, posée ou non.
   // En attendant `resultat/`, la carte posée ne demande rien (jamais une part du DOM dite puis remplacée).
   const kwcMax = poseServie ? poseServie.kwc : max && !poseModifiee && servi.resultatEnAttente ? null
-    : figuresMax?.panneaux && figures.watt ? (figuresMax.panneaux * figures.watt) / 1000 : null
+    : figuresMax?.panneaux ? kwcDuTexte(kwcMaxDit) : null
   const simuleeMax = simuleeA(kwcMax, { panneaux: kwcMax == null ? null : figuresMax?.panneaux })
   const lueMax = useCouvertureALaTaille(calepinageId, simuleeMax ? null : kwcMax)
   const partMax = partSelonLaSimulation(simuleeMax ?? partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif)
     ?? partNonLue(lueMax, kwcMax), servi.resultat)
   // ACAL1298 — maquette v2 : la mention de la consommation se lit à droite du titre de la carte, les chiffres seuls dessous.
-  const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc].filter(Boolean).join(' · ') : ''
+  const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), kwcMaxDit && kwcMaxDit + mentionMax].filter(Boolean).join(' · ') : ''
   // R82 O7 — jamais une carte vide : sans chiffre connu, elle dit POURQUOI (le chiffre n'est pas inventé).
   // Tant qu'une source peut encore répondre (`resultat/`, ou le calcul de l'outil de pose), la carte dit « calcul en cours » :
   // la phrase de repli ne s'affiche que lorsque toutes ont répondu sans chiffre.
