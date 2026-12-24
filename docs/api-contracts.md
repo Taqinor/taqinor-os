@@ -345,7 +345,7 @@
 - frontend/src/api/installationsApi.js :: planifierPose -> /api/django/installations/chantiers/<>/planifier-pose
     a_faire:inconnu, acompte:inconnu, annule:booleen, client_nom:inconnu, etape_courante:inconnu, id:inconnu, lien:inconnu, liens:objet, materiel:inconnu, planning:objet, pret_a_poser:booleen, prochaine_etape:inconnu, raisons:liste, reference:inconnu, statut:inconnu, statut_libelle:inconnu
 - frontend/src/api/installationsApi.js :: prononcerReceptionDefinitive -> /api/django/installations/chantiers/<>/reception-definitive
-    date_definitive_prevue:inconnu, date_reception_definitive:inconnu, date_reception_provisoire:inconnu, definitive_possible:booleen, detail:texte
+    code:texte, date_definitive_prevue:inconnu, date_reception_definitive:inconnu, date_reception_provisoire:inconnu, definitive_possible:booleen, detail:texte
 - frontend/src/api/installationsApi.js :: syncField -> /api/django/installations/sync
     applied:inconnu, detail:texte, errors:inconnu, replayed:inconnu, results:inconnu
 - frontend/src/api/monitoringApi.js :: emailOmReport -> /api/django/monitoring/configs/<>/email-om-report

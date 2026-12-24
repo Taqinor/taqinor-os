@@ -1850,7 +1850,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         inst = self.get_object()
         motif = oa.texte_corps(request, 'motif_derogation')  # ACSV35 (D-ACSV-1)
         if motif and not est_directeur(request.user):
-            return Response({'detail': 'Seul un Directeur peut déroger à la date prévue.'},
+            return Response({'detail': 'Seul un Directeur peut déroger à la date prévue.', 'code': 'droit_manquant'},
                             status=status.HTTP_403_FORBIDDEN)
         try:
             prononcer_reception_definitive(inst, request.user, motif_derogation=motif)

@@ -132,7 +132,8 @@ def garder_reouverture(avant, nouveau_statut, request, motif):
         avant, nouveau_statut, request.user, motif)
     if raison:
         if motif and not passe_outre.est_directeur(request.user):
-            raise PermissionDenied(raison)
+            raise PermissionDenied(
+                {'detail': raison, 'code': 'droit_manquant'})
         return
     clos = Installation.Statut.CLOTURE
     if (Installation.canonical_statut(avant.statut) != clos
@@ -162,7 +163,8 @@ def garder_annulation(chantier, request, motif):
     raison = verifier_annulation_cloture(chantier, request.user, motif)
     if raison:
         if motif and not passe_outre.est_directeur(request.user):
-            raise PermissionDenied(raison)
+            raise PermissionDenied(
+                {'detail': raison, 'code': 'droit_manquant'})
         raise serializers.ValidationError({'motif': [raison]})
     clos = (Installation.canonical_statut(chantier.statut)
             == Installation.Statut.CLOTURE or chantier.cloture_verrouillee)
