@@ -118,12 +118,12 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     expect(etat.closest('.ch-auj__equipe').textContent).not.toContain('En route')
   })
 
-  it('ACHT1444 — arrivée puis retour au dépôt : « Rentré au dépôt », jamais « Pas de chantier aujourd\'hui »', () => {
+  it('ACHT1444 — arrivée puis retour au dépôt : « Rentrée au dépôt », jamais « Pas de chantier aujourd\'hui »', () => {
     const d = exemple()
     d.sur_le_terrain = [{ ...d.sur_le_terrain[0], statut: 'rentre', depuis: null, arrivee_prevue: null }]
     const { container } = rendre(d)
     const etat = container.querySelector('.ch-auj__etat[data-statut="rentre"]')
-    expect(etat.textContent).toBe('Rentré au dépôt')
+    expect(etat.textContent).toBe('Rentrée au dépôt')
     expect(etat.closest('.ch-auj__equipe').textContent).not.toContain('Pas de chantier')
   })
 
@@ -346,7 +346,7 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
     rendre(exemple())
     const regler = screen.getByRole('region', { name: 'À régler maintenant' })
     const utilisateur = userEvent.setup()
-    await utilisateur.click(within(regler).getByRole('button', { name: 'Donner des nouvelles' }))
+    await utilisateur.click(await within(regler).findByRole('button', { name: 'Donner des nouvelles' }))
     return utilisateur
   }
   it('ACHT1904 — « Donner des nouvelles » propose le message WhatsApp bâti par le serveur ; rien ne s\'ouvre avant le geste', async () => {
@@ -356,7 +356,7 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
       const utilisateur = await donnerDesNouvelles()
       const dialogue = await screen.findByRole('dialog')
       expect(within(dialogue).getByText('Donner des nouvelles à Ferme Aït Lahcen')).toBeInTheDocument()
-      const [id, message] = installationsApi.getLienWhatsappChantier.mock.calls[0]
+      const [id, message] = installationsApi.getLienWhatsappChantier.mock.calls.at(-1)
       expect(id).toBe(107)
       expect(within(dialogue).getByText(message)).toBeInTheDocument()
       expect(message).not.toMatch(/\d/) // ni date ni chiffre : l'écran n'affirme rien
@@ -699,11 +699,27 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(await within(lignes[0]).findByRole('button', { name: 'Relancer l’acompte' })).toBeInTheDocument()
   })
 
+  it('AU6-3, AU7-2 — contact ou facturation pas encore connus : « Vérification… » inactif, puis le bon libellé d\'emblée', async () => {
+    let dire, facturer
+    installationsApi.getLienWhatsappChantier.mockReset().mockImplementation(() => new Promise((ok) => { dire = ok }))
+    installationsApi.getChantierArgent.mockReset().mockImplementation((id) => new Promise((ok) => { if (id === 103) facturer = ok }))
+    const { lignes } = await deplier()
+    const acompte = within(lignes[0])
+    expect(acompte.getByRole('button', { name: 'Vérification…' })).toBeDisabled()
+    expect(within(lignes[1]).getByRole('button', { name: 'Vérification…' })).toBeDisabled()
+    await waitFor(() => expect(installationsApi.getLienWhatsappChantier).toHaveBeenCalledWith(103, ''))
+    dire({ data: { wa_url: 'https://wa.me/212600000000' } })
+    await Promise.resolve()
+    expect(acompte.queryByText(/l’acompte/)).toBeNull() // facturation encore inconnue
+    facturer({ data: { prochaine_echeance: { libelle: 'Solde', montant_ttc: '1.00', a_facturer: true } } })
+    expect(await acompte.findByRole('button', { name: 'Relancer l’acompte' })).toBeEnabled()
+  })
+
   it('état de facturation illisible : « Demander », le mot du serveur, jamais « Relancer »', async () => {
+    installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/212600000000' } })
     installationsApi.getChantierArgent.mockReset().mockRejectedValue(new Error('403'))
     const { lignes } = await deplier()
-    await waitFor(() => expect(installationsApi.getChantierArgent).toHaveBeenCalled())
-    expect(within(lignes[0]).getByRole('button', { name: 'Demander l’acompte' })).toBeInTheDocument()
+    expect(await within(lignes[0]).findByRole('button', { name: 'Demander l’acompte' })).toBeInTheDocument()
   })
 
   it('AU4 (tour 3, n° 8) — la tranche qui reste à facturer nomme le geste ; les autres ouvrent la fiche', async () => {
@@ -1136,9 +1152,9 @@ describe('ACHT1402 verdict 2 — semaine, cartes et recherche', () => {
     const d = exemple()
     d.equipes_sorties = { sorties: 1, total: 3, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }, { equipe_id: 2, nom: 'Équipe Youssef', statut: 'dispo' }, { equipe_id: 3, nom: 'Équipe Karim', statut: 'dispo' }] }
     d.sur_le_terrain[1].statut = 'pas_parti'
-    expect(pied('Équipes sorties', d)).toBe('Équipe Karim sans chantier · Équipe Youssef pas encore partie')
+    expect(pied('Équipes sorties', d)).toBe('Karim : sans chantier · Youssef : pas encore partie')
     d.sur_le_terrain[1].statut = 'rentre'
-    expect(pied('Équipes sorties', d)).toBe('Équipe Karim sans chantier · Équipe Youssef rentrée au dépôt')
+    expect(pied('Équipes sorties', d)).toBe('Karim : sans chantier · Youssef : rentrée')
     d.equipes_sorties = { sorties: 1, total: 1, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }] }
     expect(pied('Équipes sorties', d)).toBe('Toutes les équipes sont sorties')
     d.synthese.prets_a_poser = { nombre: 0, chantiers: [] }

@@ -198,6 +198,9 @@ describe('PlanificationPage — droit de lecture du module (ADRG151)', () => {
     expect(screen.queryByText('Ma tournée')).toBeNull()
     expect(screen.getByText('Outils chantier')).toBeInTheDocument()
     expect(api.getMaTournee).not.toHaveBeenCalled()
+    // AU5-1 — la semaine porte un conflit et son remède : ses interventions (403) ne sont pas demandées.
+    await screen.findAllByText(/Équipe Hamza/)
+    expect(api.getInterventions).not.toHaveBeenCalled()
   })
 
   it('Technicien responsable : le calendrier est chargé', async () => {

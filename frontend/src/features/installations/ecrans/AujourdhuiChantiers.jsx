@@ -544,7 +544,7 @@ function etatEquipe(t, lueA) {
   if (t.statut === 'sur_site') return `Sur site${t.depuis ? ` depuis ${t.depuis}` : ''}`
   const passee = heurePassee(t, lueA)
   if (t.statut === 'pas_parti') return passee ? `Prévue à ${t.arrivee_prevue}, pas encore partie` : 'Pas encore partie'
-  if (t.statut === 'rentre') return 'Rentré au dépôt'
+  if (t.statut === 'rentre') return 'Rentrée au dépôt'
   if (!t.arrivee_prevue) return 'En route'
   return passee ? `En route · attendue depuis ${t.arrivee_prevue}` : `En route · arrivée vers ${t.arrivee_prevue}`
 }
@@ -871,10 +871,11 @@ function phraseEquipes(eq, terrain) {
   const libres = detail.filter((e) => e.equipe_id && e.statut === 'dispo')
   if (!libres.length) return eq.total > 0 && eq.sorties >= eq.total ? 'Toutes les équipes sont sorties' : null
   const de = (garde) => new Set(terrain.filter(garde).map((t) => t.equipe))
+  // La tuile s'appelle « Équipes sorties » : les noms seuls, pour tenir en deux lignes.
   const [attendues, rentrees] = [de(() => true), de((t) => t.statut === 'rentre')]
-  const dire = (es, suite) => (es.length ? `${enMots(es.map((e) => e.nom))} ${suite(es.length > 1 ? 's' : '')}` : null)
+  const dire = (es, suite) => (es.length ? `${enMots(es.map((e) => e.nom.replace(/^Équipe /, '')))} : ${suite(es.length > 1 ? 's' : '')}` : null)
   return [dire(libres.filter((e) => !attendues.has(e.nom)), () => 'sans chantier'),
-    dire(libres.filter((e) => rentrees.has(e.nom)), (s) => `rentrée${s} au dépôt`),
+    dire(libres.filter((e) => rentrees.has(e.nom)), (s) => `rentrée${s}`),
     dire(libres.filter((e) => attendues.has(e.nom) && !rentrees.has(e.nom)), (s) => `pas encore partie${s}`)].filter(Boolean).join(' · ')
 }
 
