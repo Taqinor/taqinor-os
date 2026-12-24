@@ -1028,6 +1028,44 @@ class PhotosClientTests(TestCase):
         corps = APIClient().get(f'{PUBLIC}{self.token}/').json()['suivi_client']
         return [n for n in corps['nouvelles'] if n['type'] == 'photo']
 
+    def test_acht1520_garanties_deux_etapes_et_photo_relue_sinon_deux_blocs_vides(self):
+        """ACHT1520, le Given entier, par la page publique. Deux étapes passées
+        (signé, planifié au journal), une photo relue, une garantie saisie ;
+        puis rien : les deux blocs sont vides. Mutant : taire le passage à
+        « Planifié », ou dater l'étape elle-même ⇒ échec."""
+        from apps.installations.models import PhotoClient
+        jour = timezone.localdate()
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.PLANIFIE, date_materiel_commande=None,
+            date_signature=jour - timedelta(days=9), garantie_installation_mois=24)
+        passage = InstallationActivity.objects.create(
+            company=self.company, installation=self.inst, field='statut',
+            kind=InstallationActivity.Kind.MODIFICATION,
+            new_value=str(Installation.Statut.PLANIFIE.label))
+        photo = self._photo()
+        self._choisir([photo.pk])
+        self.assertEqual(self._relire(
+            PhotoClient.objects.get(attachment=photo).pk, 'accepter').status_code, 200)
+
+        def page():
+            return APIClient().get(f'{PUBLIC}{self.token}/').json()['suivi_client']
+        corps = page()
+        self.assertEqual({(n['type'], n['date']) for n in corps['nouvelles']}, {
+            ('photo', jour.isoformat()), ('etape', jour.isoformat()),
+            ('etape', (jour - timedelta(days=9)).isoformat())})
+        self.assertLessEqual({'Votre pose est planifiée.', 'Votre devis est signé.'},
+                             {n['texte'] for n in corps['nouvelles']})
+        self.assertIsNone(next(e['date'] for e in corps['etapes'] if e['cle'] == 'planifie'))
+        self.assertEqual([g['cle'] for g in corps['garanties']], ['installation'])
+        PhotoClient.objects.all().delete()
+        passage.delete()
+        Installation.objects.filter(pk=self.inst.pk).update(
+            date_signature=None, garantie_installation_mois=None)
+        if self.inst.devis_id:
+            Devis.objects.filter(pk=self.inst.devis_id).update(date_acceptation=None)
+        corps = page()
+        self.assertEqual((corps['nouvelles'], corps['garanties']), ([], []))
+
     def test_le_technicien_choisit_et_remplace_son_choix_en_attente(self):
         from apps.installations.models import PhotoClient
         contrat = _contrat('intervention_photos_client.json')
@@ -1126,7 +1164,10 @@ class PhotosClientTests(TestCase):
             'texte': 'Photo de votre chantier',
             'photo_url': f'{self.PHOTO_PUBLIQUE}{pa.token}/'}])
         texte = json.dumps(nouvelles)
-        self.assertNotIn(str(a.pk), texte.replace(pa.token, ''))  # jamais l'id de la pièce
+        # Jamais l'adresse interne de la pièce : l'URL servie est EXACTEMENT
+        # celle du jeton (égalité ci-dessus), pas un chemin par identifiant.
+        self.assertNotIn(f'/{a.pk}/', texte)
+        self.assertNotIn('attachments', texte)
         self.assertNotIn('a.jpg', texte)
         with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
             ok = APIClient().get(f'{self.PHOTO_PUBLIQUE}{pa.token}/')

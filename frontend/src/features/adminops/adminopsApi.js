@@ -9,7 +9,7 @@ const adminopsApi = {
   healthScore: () => api.get('/adminops/health-score/'),
   adoption: (periode = 30) => api.get('/adminops/adoption/', { params: { periode } }),
   trackerUsage: (module, ecran) =>
-    api.post('/adminops/tracker-usage/', { module, ecran }),
+    api.post('/adminops/tracker-usage/', { module, ecran }, { suppressErrorToast: true }), // appel de fond : jamais un message
   // WIR69 — export PDF du journal d'administration (IsAdministrateur).
   journalAdminPdf: () =>
     api.get('/adminops/rapports/journal-admin/', { responseType: 'blob' }),

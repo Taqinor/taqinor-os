@@ -314,3 +314,15 @@ Texte de la tâche relu dans `docs/plans/PLAN_AUDIT_CHANTIERS.md` (ligne 703). U
 `verdicts-7/Reception.md` est arrivé avec la fusion et a été lu : il confirme RC7-3 « route serveur à créer » et RC7-9 « civilité à servir ». Précision ajoutée pour RC7-7 d'après lui : l'état (« manque ») ne se coupe plus, c'est le nom de la pièce qui s'abrège.
 
 Contrôles après fusion : écran → 50 tests passés ; eslint → 0 ; jetons → 5 passés ; `test_check_choices_declares`, `check_api_shapes`, `check_frontend_errors`, `check_garde_contact`, `check_tests_source_regex`, `check_api_contract` → OK. **`check_liste_page1.py` → ROUGE, pas de mon fait** : `features/installations/fiche/ApercuClient.jsx` ligne 21 (lot fiche), arrivé par cette fusion.
+
+## Réponse au rappel du tour 7 : tout est déjà poussé
+
+Rien n'attend en local ; `8d13788106` est dans `origin/dev-l5-chantiers-lot3`. SHA par point :
+
+- RC7-2 (liste vide à 1180), RC7-5 (page qui remonte, annonce hors de vue), RC7-6 (« demander au bureau »), RC7-7 (ligne coupée) : `039a8fa649` ; RC7-7 complété (l'état ne se coupe plus) dans `8d13788106`.
+- Vocabulaire de technicien dans `pointsRecette.js` et test de la promesse après signature : `8d13788106`.
+- RC7-3 (« Modifier ») : pas de commit, la route serveur de chantier n'existe pas (le verdict 7 le dit lui-même : « route serveur à créer »).
+- RC7-4 (onglet Jalons) : mon lien porte `onglet=jalons` depuis `a6b7f928fc` ; il reste à `pages/installations/InstallationsPage.jsx` (lot « chantiers ») de le lire.
+- RC7-8 (« (Recette) ») : pas de commit, libellé du serveur. RC7-9 (« M. ») : pas de commit, civilité à servir (dit par le verdict 7).
+
+Aucune de ces reprises n'a été vue à l'écran : RC7-2 en particulier est à rejouer à 1180×820 sur 73, 81 et 82.

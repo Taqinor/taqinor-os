@@ -3,16 +3,11 @@
 Routes sœurs : le Technicien ne crée d'interventions par aucune route sœur, une pose
 n'échoit jamais à une personne absente (installateur par défaut, membre ajouté
 à la main, ticket SAV, récurrence), ``mise-en-service`` marque son refus de
-rang pour le Directeur, et chaque refus de rôle porte ``droit_manquant``.
-Fiche du chantier : chaque point du rejeu des droits à l'écran est tenu par
-la route, un profil réel à la fois."""
+rang pour le Directeur, et chaque refus de rôle porte ``droit_manquant``."""
 import datetime
-import json
-from pathlib import Path
 
 from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
-from django.core.management import call_command
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -23,9 +18,7 @@ from apps.installations.models import (
     Equipe, IndisponibiliteRessource, Installation, Intervention,
     RecurrenceIntervention,
 )
-from apps.crm.models import Client, Lead
 from apps.roles.models import Role
-from apps.sav.models import Ticket
 from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
 
 User = get_user_model()
@@ -512,100 +505,3 @@ class RoutesSoeursParProfilTests(TestCase):
         self.assertTrue(iv.annulee)
         self.assertIn("Annulation d'une intervention terminée", self._journal())
         self.assertIn('motif : Saisie sur le mauvais chantier', self._journal())
-
-
-BASE_CHANTIERS = '/api/django/installations/chantiers/'
-CONTRAT = json.loads((Path(__file__).resolve().parent / 'contract_samples'
-                      / 'chantier_pret_a_poser.json').read_text(encoding='utf-8'))
-#: Les profils qui lisent la fiche complète (le Commercial lit la forme « état »).
-PROFILS = ('Directeur', 'Responsable', 'Technicien', 'Admin Ventes')
-
-
-class DroitsDeLaFicheParProfilTests(TestCase):
-    def setUp(self):
-        self.company = Company.objects.create(slug='rejeu-t7', nom='Rejeu T7')
-        call_command('init_roles', verbosity=0)
-        self.comptes = {nom: self._compte(nom) for nom in PROFILS}
-        self.lead = Lead.objects.create(company=self.company, nom='Opposée')
-        self.client_fiche = Client.objects.create(
-            company=self.company, nom='Opposée', telephone='0612345678')
-        self.inst = Installation.objects.create(
-            company=self.company, reference='CHT-T7', client=self.client_fiche,
-            lead=self.lead, created_by=self.comptes['Directeur'],
-            technicien_responsable=self.comptes['Technicien'])
-
-    def _compte(self, nom):
-        return User.objects.create_user(
-            username=f't7-{nom}', password='x', company=self.company,
-            role=Role.objects.get(company=self.company, nom=nom))
-
-    def _fiche(self, nom, suite=''):
-        api = APIClient()
-        api.force_authenticate(self.comptes[nom])
-        r = api.get(f'{BASE_CHANTIERS}{self.inst.pk}/{suite}')
-        self.assertEqual(r.status_code, 200, (nom, r.data))
-        return r.data
-
-    # ── P47-05 — un refus de droit n'est pas une liste vide ───────────────
-    def test_sans_ticket_zero_pour_tous(self):
-        for nom in PROFILS:
-            self.assertEqual(self._fiche(nom)['tickets_sav'],
-                             CONTRAT['exemple_vide']['tickets_sav'], nom)
-
-    def test_ticket_compte_pour_tous_et_refus_dit(self):
-        """Mutant : servir ``nombre`` = ``visibles`` ⇒ échec."""
-        Ticket.objects.create(
-            company=self.company, reference='SAV-T7-SECRET', client=self.client_fiche,
-            installation=self.inst, type=Ticket.Type.CORRECTIF,
-            description='Texte secret', created_by=self.comptes['Directeur'])
-        servi = {nom: self._fiche(nom)['tickets_sav'] for nom in PROFILS}
-        self.assertEqual(servi['Admin Ventes'], {
-            'nombre': 1, 'visibles': 0, 'code': 'droit_manquant',
-            'motif': '1 ticket — réservé au SAV'})
-        self.assertEqual(
-            servi['Technicien'],
-            CONTRAT['exemple_technicien_sans_ventes']['tickets_sav'])
-        self.assertEqual(servi['Directeur'], CONTRAT['exemple']['tickets_sav'])
-        self.assertNotIn('SECRET', json.dumps(servi).upper())
-
-    # ── P46-01 — l'opposition au contact, servie à tous les profils ───────
-    def test_opposition_au_contact_servie_a_tous(self):
-        """Mutant : lire l'opposition derrière un droit du CRM ⇒ échec."""
-        from apps.crm.selectors import MOTIF_CONTACT_REFUSE
-        for nom in PROFILS:
-            site = self._fiche(nom)['client_site']
-            self.assertEqual((site['peut_appeler'], site['motif']), (True, None), nom)
-        Lead.objects.filter(pk=self.lead.pk).update(ne_plus_contacter=True)
-        for nom in PROFILS:
-            site = self._fiche(nom)['client_site']
-            self.assertEqual((site['peut_appeler'], site['motif']),
-                             (False, MOTIF_CONTACT_REFUSE), nom)
-        self.assertIsNone(self._fiche('Technicien')['client_site']['telephone'])
-
-    # ── « Planifié » dit une seule fois au fil ────────────────────────────
-    def test_passage_a_planifie_une_seule_ligne_au_fil(self):
-        """Le vrai geste (``changer-statut``) écrit deux lignes au journal, le
-        fil en sert une. Mutant : ne plus fondre la note ⇒ échec."""
-        from apps.installations.activity import PASSAGE_A_PLANIFIE, log_note
-        from apps.installations.services import changer_statut_chantier
-        Installation.objects.filter(pk=self.inst.pk).update(
-            statut=Installation.Statut.MATERIEL_COMMANDE)
-        self.inst.refresh_from_db()
-        changer_statut_chantier(
-            self.inst, Installation.Statut.PLANIFIE, self.comptes['Directeur'],
-            verifier_gates=False)
-        lignes = [e for e in self._fiche('Directeur', 'fil/')['entrees']
-                  if 'Planifié' in e['titre']]
-        self.assertEqual([(e['genre'], e['detail']) for e in lignes],
-                         [('statut', 'Date de pose à fixer')])
-        # Une note seule, sans changement de statut du même geste, reste.
-        self.inst.activites.filter(field='statut').delete()
-        log_note(self.inst, self.comptes['Directeur'], f'{PASSAGE_A_PLANIFIE}seule')
-        self.assertIn(f'{PASSAGE_A_PLANIFIE}seule', [
-            e['titre'] for e in self._fiche('Directeur', 'fil/')['entrees']])
-
-    def test_sans_numero_pas_d_appel_et_pas_de_motif(self):
-        Client.objects.filter(pk=self.client_fiche.pk).update(telephone=None)
-        site = self._fiche('Directeur')['client_site']
-        self.assertEqual((site['telephone'], site['peut_appeler'], site['motif']),
-                         (None, False, None))

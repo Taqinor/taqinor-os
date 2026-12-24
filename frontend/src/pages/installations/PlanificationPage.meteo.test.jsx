@@ -101,7 +101,9 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
       expect(etats()).toEqual([['21', '21', 'risque'], ['22', '22', 'vide'], ['23', '23', 'sans'], ['24', '24', 'vide'], ['25', '25', 'calme'], ['26', '26', 'vide']])
       // Sans position : jamais la météo d'une autre ville.
       const jour = (n) => document.querySelector(`.pl-meteo__jour[data-du="2026-12-${n}"]`)
-      expect(jour(23)).toHaveTextContent(`Météo inconnue pour 1 chantier : position à renseigner (${bennani.client})`)
+      // PLA6-M1b — aucun écran ne saisit cette position : elle n'est pas réclamée.
+      expect(document.querySelector('.pl-grille')).not.toHaveTextContent(/à renseigner/)
+      expect(jour(23)).toHaveTextContent(`Météo inconnue pour 1 chantier : position du site inconnue (${bennani.client})`)
       // Aucun écran ne saisit la position : aucun lien vers une fiche sans ce champ (PLA6-M1).
       expect(jour(23).querySelector('a')).toBeNull()
       expect(screen.getByText('Aucun risque annoncé')).toBeInTheDocument()
@@ -133,7 +135,7 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
       renderPage('responsable', droits)
       await screen.findByText('Semaine du 21 décembre')
       expect(screen.queryByText('Aucun risque annoncé')).toBeNull()
-      expect(document.querySelector('.pl-meteo__jour[data-du="2026-12-25"]')).toHaveTextContent('Météo inconnue pour 1 chantier : position à renseigner (Villa Sans Point)')
+      expect(document.querySelector('.pl-meteo__jour[data-du="2026-12-25"]')).toHaveTextContent('Météo inconnue pour 1 chantier : position du site inconnue (Villa Sans Point)')
     } finally { vi.useRealTimers() }
   })
 })

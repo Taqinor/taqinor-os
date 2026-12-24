@@ -249,12 +249,12 @@ def _signature_payload(intervention):
     }
 
 
-def _telephone_imprime(inst, numero=None):
+def _telephone_imprime(inst, numero):
     """ACHT1516 — un document imprimé circule : numéro d'un client opposé
-    absent. ``numero`` : celui du client ; sans lui, le contact sur site."""
+    absent. ``numero`` est TOUJOURS donné par l'appelant : aucun repli d'un
+    champ sur un autre (un client sans téléphone n'imprime rien, jamais le
+    numéro du contact sur site — P47-02)."""
     from .journee_terrain import telephone_servi_au_terrain
-    if numero is None:
-        numero = getattr(inst, 'contact_site_telephone', '')
     return telephone_servi_au_terrain(inst, None, numero or '') or ''
 
 
@@ -272,7 +272,8 @@ def _acces_au_site(inst, public):
     from core.texte_libre import sans_montant
     return {
         'contact_site_nom': sans_montant(getattr(inst, 'contact_site_nom', '') or ''),
-        'contact_site_telephone': _telephone_imprime(inst),
+        'contact_site_telephone': _telephone_imprime(
+            inst, getattr(inst, 'contact_site_telephone', '')),
         'acces_instructions': sans_montant(getattr(inst, 'acces_instructions', '') or ''),
         'horaires_acces': sans_montant(getattr(inst, 'horaires_acces', '') or ''),
     }
