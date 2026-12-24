@@ -1,9 +1,12 @@
-import { lazy, useEffect, useRef, useState } from 'react'
+import { lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { ecouterResultat } from './resultatPartage' // ACAL1353 — sans le moteur du toit
 import {
-  attendreRelecture, perimerLecturePret, rangDeLecture, useRelanceRelecture,
+  attendreRelecture, perimerLecturePret, rangDeLecture, useAReglerPret, useEtatLecturePret, useLecturePretInitiale,
+  useRelanceRelecture,
 } from '../commun/lecturePretAEnvoyer'
+import { libelleEtat } from '../electrique/etatVerdict'
+import { useRefusPublie } from '../production/refusPublie'
 
 /* ============================================================================
    ACAL393 — LA TABLE DU PARCOURS GUIDÉ : étape → panneaux de l'atelier.
@@ -261,6 +264,40 @@ export function totalARegler({ pret, refus = [], manque, chargement = false }) {
   return ETAPES.reduce((n, e) => n + aReglerDuRail({ cle: e.cle, pret, refus, manque, chargement }).aRegler, 0)
 }
 
+/* ACAL935 — le `manque` servi par le parcours, gardé pour le compte ci-dessous : le résumé de l'affectation ne reçoit pas
+   le parcours en prop et doit compter avec les mêmes entrées que le rail et la carte du devis. */
+const manquesServis = new Map()
+const abonnesManque = new Set()
+function publierManque(calepinageId, manque) {
+  manquesServis.set(String(calepinageId), manque)
+  abonnesManque.forEach((prevenir) => prevenir())
+}
+function abonnerManque(prevenir) {
+  abonnesManque.add(prevenir)
+  return () => abonnesManque.delete(prevenir)
+}
+
+/** ACAL935 — LE compte « À compléter » du cadre du devis ET du résumé de l'affectation : `{etape, total}` (étape Électrique,
+    toutes les étapes), par le calcul du rail. `null` tant qu'aucune lecture à jour n'est publiée. */
+export function useCompteACompleter(calepinageId, manqueRecu) {
+  const pret = useAReglerPret(calepinageId)
+  const perimee = useEtatLecturePret(calepinageId)
+  const refus = useRefusPublie(calepinageId)
+  const chargement = useLecturePretInitiale(calepinageId)
+  const manqueServi = useSyncExternalStore(abonnerManque, () => manquesServis.get(String(calepinageId)), () => undefined)
+  if (!(pret || refus.length > 0) || perimee) return null
+  const entrees = { pret, refus, manque: manqueRecu ?? manqueServi, chargement }
+  return { etape: aReglerDuRail({ cle: 'electrique', ...entrees }).aRegler, total: totalARegler(entrees) }
+}
+
+/** ACAL935 — la phrase commune de ce compte : les deux nombres quand ils diffèrent, chacun sous son nom ; `null` à 0. */
+export function phraseACompleter({ etape, total }) {
+  if (!(total > 0)) return null
+  const phrase = libelleEtat('a_completer', total).libelle
+  if (etape === total) return phrase
+  return etape > 0 ? `${phrase} au total · ${etape} à l’étape Électrique` : `${phrase} (toutes les étapes)`
+}
+
 /** Les états par étape et « ce qui manque » ; vides tant que le serveur n'a pas répondu.
     T4-U1-023 (rejeu R5B, 26/11) — `relecture` (l'heure du dernier enregistrement) : le parcours est RELU après chaque
     enregistrement. Lu une seule fois à l'ouverture, il gardait « aucune ombre signalée » après qu'une cheminée et un
@@ -306,6 +343,7 @@ export function useParcours(calepinageId, relecture = null) {
         const liste = Array.isArray(rep?.data?.etapes) ? rep.data.etapes : []
         const manque = Array.isArray(rep?.data?.manque)
           ? rep.data.manque.filter((m) => m && typeof m === 'object') : []
+        publierManque(calepinageId, manque)
         const etats = Object.fromEntries(
           liste.filter((e) => ETATS.includes(e?.etat)).map((e) => [e.cle, e.etat]),
         )

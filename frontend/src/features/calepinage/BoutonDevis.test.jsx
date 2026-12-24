@@ -1468,7 +1468,7 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
     await userEvent.click(await screen.findByTestId('cal-generer-devis'))
     const carte = await screen.findByTestId('cal-devis-cree')
-    expect(within(carte).getByTestId('cal-devis-etat')).toHaveTextContent('À compléter : 6 points (toutes les étapes)')
+    expect(within(carte).getByTestId('cal-devis-etat')).toHaveTextContent('À compléter : 6 points au total · 3 à l’étape Électrique')
     perimerLecturePret(DETAIL_VIDE.id, Number.MAX_SAFE_INTEGER)
   })
 

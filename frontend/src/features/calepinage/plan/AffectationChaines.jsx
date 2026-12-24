@@ -4,6 +4,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { Button, Card, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
+import { phraseACompleter, useCompteACompleter } from '../atelier/parcoursGuide'
 import {
   affectationComplete, couleurParModule, drapeauOptimiseur, libelleGroupe, marquerModules, onduleursInexistants,
   identifiantDeNumero, numerosAffiches, renumeroter, grilleDesModules, positionsDesModules,
@@ -476,6 +477,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
   const lecturePublication = lueAJour?.etat ?? 'en_cours'
   // Lot 22 (compte-pose-vivante) — le compte du rail périmé (« à relire » / « lecture en cours… ») vaut ici aussi.
   const compteDuRail = useEtatLecturePret(id)
+  const compteACompleter = useCompteACompleter(id)
 
   // P100-04 — le document dessiné, lu par la porte existante `layout/` : il porte le centre de chaque panneau.
   const [dessin, setDessin] = useState({ lu: false, positions: new Map() })
@@ -635,6 +637,9 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
     : libelleEtat(
       { bloquant: 'bloquant', indetermine: 'a_completer' }[verdict.verdict] || 'pret',
       verdict.verdict === 'bloquant' ? bloquants.length : (verdict.manquantes || []).length))
+  // ACAL935 — dossier « à compléter » : la phrase du cadre du devis, mot pour mot (mêmes nombres, même source).
+  const phraseDossier = ['pret', 'a_completer'].includes(verdict?.etat) && publication?.etat === 'a_completer'
+    && compteACompleter ? phraseACompleter(compteACompleter) : null
   const alertes = verdict?.alertes || []
   const aProposition = editions.size > 0 || retirees.size > 0
   // Lot 51 (point 4) — l'évaluation à chaud ne borne pas les numéros quand le dossier a des manquantes (réponse
@@ -957,7 +962,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
             <p className="text-sm" data-testid="cal234-verdict-etat">
               Verdict du serveur :
               {' '}
-              {etatLu?.libelle}
+              {phraseDossier ?? etatLu?.libelle}
               {etatLu?.lecture === 'echec'
                 ? (
                   <>

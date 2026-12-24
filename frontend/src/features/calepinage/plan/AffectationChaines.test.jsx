@@ -31,6 +31,7 @@ vi.mock('../../../api/calepinageApi', () => ({
       importerAffectation: vi.fn(),
       entreeElectrique: vi.fn(),
       layout: vi.fn(),
+      genererDevis: vi.fn(),
     },
   },
 }))
@@ -42,6 +43,9 @@ import {
 } from './AffectationChaines.helpers'
 import { PROVENANCE_TRACE_PROPOSE, provenanceCable, useOnduleurSurCarte } from '../electrique/onduleurSurCarte'
 import { creerCoucheElectrique } from '@roofpro/electrique3d'
+import BoutonDevis from '../BoutonDevis'
+import { publierLecturePret, perimerLecturePret } from '../commun/lecturePretAEnvoyer'
+import { oublierIssuesDevis } from '../atelier/contexteAtelier'
 
 const contratResultat = () => reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
 
@@ -544,6 +548,42 @@ describe('AffectationChaines (CAL234) — le verdict SERVEUR', () => {
     const etat = await screen.findByTestId('cal234-verdict-etat')
     await waitFor(() => expect(etat).toHaveTextContent('À compléter : 10 points'))
     expect(etat).not.toHaveTextContent(/Prêt/)
+  })
+
+  it.each([
+    [2, 'À compléter : 5 points au total · 3 à l’étape Électrique'],
+    [0, 'À compléter : 3 points'],
+  ])('ACAL935 — 3 points Électrique et %i ailleurs : le cadre du devis et le résumé disent la MÊME phrase', async (ailleurs, phrase) => {
+    oublierIssuesDevis()
+    const points = (n, etape) => Array.from({ length: n }, (_, i) => ({
+      code: `${etape}${i}`, etat: 'a_regler', cible: { etape },
+    }))
+    publierLecturePret(1, null, [...points(3, 'electrique'), ...points(ailleurs, 'resultats')])
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({
+      data: { ...VERDICT_CONFORME, etat: 'a_completer', points: 3, publication: { etat: 'a_completer', points: 3 } },
+    })
+    calepinageApi.calepinages.genererDevis.mockResolvedValue({
+      data: { devis: 935, reference: 'DEV-TEST-935', electrique: { etat: 'a_completer', points: 3, manquantes: [] } },
+    })
+    render(
+      <MemoryRouter>
+        <BoutonDevis calepinageId={1} detail={exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')} />
+        <AffectationChaines calepinageId={1} />
+      </MemoryRouter>,
+    )
+    await screen.findByTestId('cal234-ecran')
+    glisserSur([B1, B2])
+    saisir('chaine', '2')
+    saisir('mppt', '2')
+    saisir('onduleur', '1')
+    fireEvent.click(screen.getByTestId('cal234-affecter'))
+    fireEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const cadre = await screen.findByTestId('cal-devis-etat')
+    const resume = await screen.findByTestId('cal234-verdict-etat')
+    await waitFor(() => expect(resume.textContent).toContain('À compléter'))
+    expect(cadre.textContent).toBe(phrase)
+    expect(resume.textContent.replace(/^Verdict du serveur :\s*/, '')).toBe(phrase)
+    perimerLecturePret(1, Number.MAX_SAFE_INTEGER)
   })
 
   it('un numéro invalide est refusé SOUS le champ fautif, sans appel serveur', async () => {
