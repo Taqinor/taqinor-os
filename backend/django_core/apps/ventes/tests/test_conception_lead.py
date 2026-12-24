@@ -152,7 +152,7 @@ class ContratConceptionLeadTests(SimpleTestCase):
                 for modif in dec['champs']:
                     self.assertEqual(set(modif), CLES_CHAMP_MODIFIE)
                 for ecart in ex['ecart_devis']:
-                    self.assertEqual(set(ecart), CLES_ECART)
+                    self.assertEqual(set(ecart), CLES_ECART | {'option'})
                     self.assertIn(ecart['valeur'], VALEURS_SOLAIRES | VALEURS_POMPAGE)
                 for brouillon in ex['brouillons_a_mettre_a_jour']:
                     self.assertEqual(set(brouillon), {'devis', 'reference', 'motif'})
@@ -2388,7 +2388,9 @@ class ServirConceptionTests(_emprunt(RelanceConceptionTests, '_relancer'),
             self.assertNotEqual(ecart['devis'], ecart['conception'])
             self.assertEqual((ecart['devis_ref'], ecart['reviser_possible'], ecart['mise_a_jour_proposee'],
                               ecart['courante_refusee']), (devis.reference, True, False, False))
-        self.assertEqual(self._api(user).get(URL_CONCEPTION % lead.pk).json()['ecart_devis'], ecarts)
+        servis = self._api(user).get(URL_CONCEPTION % lead.pk).json()['ecart_devis']
+        self.assertEqual({e.pop('option') for e in servis}, {'avec'})
+        self.assertEqual(servis, ecarts)
         Devis.objects.filter(pk=devis.pk).update(statut='accepte')
         photo_acceptee = _photo_devis(devis.pk)
         devis.refresh_from_db()
@@ -4303,6 +4305,38 @@ class BrouillonsSuiventLaConceptionTests(_emprunt(RelanceConceptionTests, '_rela
                                                                      photo['lignes']].index(True)]['quantite']))
         self.assertEqual(api.post(URL_MISE_A_JOUR % retouche.pk).json()['appliquees'], [])  # rien de plus
         self.assertEqual(conception_courante(company, lead.pk)['brouillons_a_mettre_a_jour'], [])
+
+    def test_lot69_brouillon_du_generateur_son_ecart_est_liste_et_mis_a_jour_propose(self):
+        """AGEN12 (lot 69) — un brouillon né du générateur (aucune conception ne l'a fait naître), porté à la
+        main à une autre taille : ``ecart_devis`` liste chaque option qui diffère, avec les nombres que cite
+        la phrase du retour sur investissement ; « Mettre à jour » est proposé, puis ne l'est plus. Intact :
+        l'écart est listé, sans bandeau."""
+        from apps.ventes.models import Devis
+        from apps.ventes.selectors import conception_courante
+
+        company, lead, user, intact, retouche, envoye = self._trois_devis()
+        Devis.objects.filter(pk=envoye.pk).delete()
+        Devis.objects.filter(pk__in=(intact.pk, retouche.pk)).update(conception_source=None)
+        for devis in (intact, retouche):  # une ligne de panneaux par option
+            devis.lignes.filter(designation__icontains='panneau').update(quantite=12)
+        self._nouvelle_version(company, lead)
+        lue = self._api(user).get(URL_CONCEPTION % lead.pk).json()
+        cibles = {option: valeurs['nb_panneaux']['valeur'] for option, valeurs in lue['valeurs'].items()}
+        self.assertNotIn(12, cibles.values())
+        self.assertEqual(
+            {(e['devis_ref'], e['option'], e['devis'], e['conception'], e['mise_a_jour_proposee'])
+             for e in lue['ecart_devis'] if e['valeur'] == 'nb_panneaux'},
+            {(d.reference, option, 12, cible, d.pk == retouche.pk)
+             for d in (intact, retouche) for option, cible in cibles.items()})
+        self.assertEqual([b['devis'] for b in lue['brouillons_a_mettre_a_jour']], [retouche.pk])
+        texte = json.dumps(lue, ensure_ascii=False)
+        for cible in cibles.values():
+            self.assertIn('porte 12 panneaux, la conception %d' % cible, texte)
+
+        self.assertEqual(self._api(user).post(URL_MISE_A_JOUR % retouche.pk).status_code, 200)
+        apres = conception_courante(company, lead.pk)
+        self.assertEqual(apres['brouillons_a_mettre_a_jour'], [])
+        self.assertFalse(any(e['mise_a_jour_proposee'] for e in apres['ecart_devis']))
 
     def test_agen12_raisons_disent_la_conception_du_lead(self):
         """AGEN12 (constat en direct) — « Mettre à jour » réutilise le chemin

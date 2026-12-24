@@ -53,6 +53,19 @@ describe('AGEN12 — bandeau « La conception a changé »', () => {
       .toContain(MISE_A_JOUR.non_appliquees[0].raison)
   })
 
+  it('Lot 69 — brouillon du générateur porté à 12, conception à 15 / 17 : bandeau et « Mettre à jour »', async () => {
+    const [option, autre] = Object.keys(CONCEPTION.valeurs)
+    const servi = CONCEPTION.ecart_devis.find((e) => e.devis_ref === LISTE.reference)
+    const ecarts = [{ ...servi, devis: 12, conception: 15, option }, { ...servi, devis: 12, conception: 17, option: autre }]
+    ventesApi.getConceptionLead.mockResolvedValue({ data: { ...CONCEPTION, ecart_devis: [ECART, ...ecarts] } })
+    rendre({ id: LISTE.devis, reference: LISTE.reference, statut: 'brouillon', lead: CONCEPTION.lead,
+      lignes: panneaux(12) })
+    const bandeau = await screen.findByTestId('bandeau-conception')
+    expect(bandeau.textContent).toContain(
+      'La conception de ce lead a changé : panneaux 12 → 15 sans batterie, 12 → 17 avec batterie.')
+    expect(screen.getByTestId('bandeau-conception-mettre-a-jour').textContent).toBe('Mettre à jour')
+  })
+
   it('brouillon intact (non listé) : aucun bandeau', async () => {
     const { container } = rendre({ id: 999, reference: 'DEV-X', statut: 'brouillon', lead: CONCEPTION.lead,
       lignes: panneaux(8) })
