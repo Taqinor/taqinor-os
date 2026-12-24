@@ -1415,7 +1415,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       usePvgis ? '(production PVGIS · pose affleurante « building »)' : '(production estimée · table committée — PVGIS indisponible)',
     );
     const motifPan = noterMotifPanVide(ctx.activeAreaId, motifPenteNord(plane.northFacing, plane.placedCount, ctx.neededPanels, ctx.facingAzimuthDeg, fp.pitchDeg)); // ACAL1970
-    syncNeedControl(tiennentSurPan(plane.fitCount, plane.northFacing), 'pente', motifPan); // R58 — le même compte que la note du pan, ci-dessous
+    syncNeedControl(tiennentSurPan(plane.fitCount, plane.northFacing), 'pente', motifPan ?? motifPenteNord(plane.northFacing, plane.placedCount, 1, ctx.facingAzimuthDeg, fp.pitchDeg)); // R58 ; R1 — la cause dite même sans besoin
     if (pitchedNoteEl) pitchedNoteEl.textContent = pitchedNote(motifPan);
     if (pitchValueEl) pitchValueEl.textContent = `${Math.round(fp.pitchDeg)}°`;
     highlightRow(null);
@@ -1515,7 +1515,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       w.yieldSource === 'pvgis' ? '(production PVGIS · pose affleurante « building »)' : '(production estimée · table committée — PVGIS indisponible)',
     );
     const motifPan = noterMotifPanVide(ctx.activeAreaId, motifPenteNord(res.northFacing, w.placedCount, ctx.neededPanels, ctx.facingAzimuthDeg, ctx.pitchDeg)); // ACAL1970
-    const tient = tiennentSurPan(plusEnPente(), res.northFacing); syncNeedControl(tient, 'pente', motifPan); // R58, rejeu 25 — UN compte : note du besoin, note du pan, carte « Le plus »
+    const tient = tiennentSurPan(plusEnPente(), res.northFacing); syncNeedControl(tient, 'pente', motifPan ?? motifPenteNord(res.northFacing, w.placedCount, 1, ctx.facingAzimuthDeg, ctx.pitchDeg)); // R1, R58, rejeu 25 — UN compte : note du besoin, note du pan, carte « Le plus »
     if (pitchValueEl) pitchValueEl.textContent = tiltTxt;
     if (pitchedNoteEl) {
       pitchedNoteEl.textContent = `Inclinaison ${tiltTxt} = pente · azimut ${Math.round(ctx.facingAzimuthDeg)}° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. ${phrasePanneauxTiennent(tient, res.northFacing, motifPan)}`;

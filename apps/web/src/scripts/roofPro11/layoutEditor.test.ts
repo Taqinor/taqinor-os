@@ -36,6 +36,7 @@ import { serializeLayout } from './prefill'; // ACAL1528 — le document relu ap
 import { packFlushPlane } from '../../lib/estimatorBrainV3'; // Lot 69 (R1)
 import { PANEL2_LONG_M, PANEL2_SHORT_M } from '../../lib/roofPro2'; // Lot 69 (R1)
 import { empreintePlan, ramenerAuxCentres, ramenerSiValide, resnapEnMasse } from './layoutResnap'; // Lot 69 (R1)
+import { celluleDessinee, poseMasqueeSurCoque } from './poseMasquee';
 
 /** Un contour CARRÉ centré sur l'origine ENU, de demi-côté `halfWidthM`. */
 function squareRingENU(halfWidthM: number): [number, number][] {
@@ -1502,11 +1503,12 @@ describe('ACAL1945 — à l’étape Toit en Guidé, la carte ne montre aucun pa
     };
     return { editor, ctx, coque, dernierRendu };
   };
-  it('drapeau posé par l’étape Toit (Guidé) : la scène est rendue SANS panneau, la pose n’est pas modifiée', () => {
+  it('drapeau posé par l’étape Toit (Guidé) : aucune cellule dessinée, la pose passée à la scène reste entière', () => {
     const { editor, ctx, coque, dernierRendu } = monter();
     coque.dataset.poseMasquee = '1';
     editor.renderCustomLayout();
-    expect(dernierRendu()).toEqual({ maxCount: 0, occupes: 0 });
+    expect(dernierRendu()).toEqual({ maxCount: 5, occupes: 5 }); // le plan de rendu du pan garde son compte
+    expect(celluleDessinee(0, new Set([0]), 1, poseMasqueeSurCoque())).toBe(false);
     expect((ctx.freeState as { panels: unknown[] }).panels).toHaveLength(5);
   });
   it('drapeau retiré (étape Panneaux) puis signal d’étape : les 5 panneaux reviennent sans geste de l’utilisateur', () => {

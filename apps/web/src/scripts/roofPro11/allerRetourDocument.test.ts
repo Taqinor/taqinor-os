@@ -422,6 +422,59 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
     expect(resultat(api)).toEqual(attendu);
   });
 
+  /* R1 — le toit à deux pans (12 × 9 m, pan sud posé, pan nord vide par nature), sans facture : avant comme après
+     réouverture, mêmes cotes et mêmes comptes, la cause du pan vide dite, et les panneaux du pan sud toujours dessinés
+     quand on regarde le pan nord, même après être passé par l'étape Toit (pose masquée). */
+  it('R1 — deux pans rouverts : cotes, comptes, cause du pan vide et panneaux dessinés tiennent', async () => {
+    let dessinees = 0;
+    vi.doMock('./poseMasquee', async (orig) => {
+      const m = await orig<typeof import('./poseMasquee')>();
+      return { ...m, celluleDessinee: (...a: Parameters<typeof m.celluleDessinee>) => {
+        const k = m.celluleDessinee(...a); if (k) dessinees++; return k;
+      } };
+    });
+    const { decouperContour } = await import('./formesToit');
+    const decoupe = decouperContour(rectangle(12, 9) as never, 'gable', 22, []);
+    if (!decoupe.ok) throw new Error(decoupe.motif);
+    const zones = decoupe.pans.map((a) => ({ ...copie(a), neededAuto: true })) as unknown as Zone[];
+    const champ = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
+    const pause = () => new Promise((r) => setTimeout(r, 450));
+    const [sud, nord] = [...zones].sort((a, b) => Math.abs(Number(a.facingAzimuthDeg) - 180) - Math.abs(Number(b.facingAzimuthDeg) - 180)).map((z) => z.id);
+    const releve = async (api: Api) => {
+      const vu: Record<string, unknown> = {};
+      for (const id of [sud, nord]) {
+        document.querySelector<HTMLElement>(`[data-area-select="${id}"]`)?.click();
+        await pause();
+        vu[id] = { longueur: champ('rp9-pan-longueur'), largeur: champ('rp9-pan-largeur'), note: document.getElementById('rp9-need-note')!.textContent };
+      }
+      // L'étape Toit du Guidé masque la pose pendant qu'on est sur le pan sud, puis on touche le pan nord.
+      voir(sud); await pause();
+      const coque = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'cal-coque' }));
+      coque.setAttribute('data-pose-masquee', '1');
+      dessinees = 0;
+      document.dispatchEvent(new CustomEvent('cal:pose-etape'));
+      expect(dessinees).toBe(0); // masquée : aucun panneau sur la carte
+      coque.remove();
+      dessinees = 0;
+      voir(nord); await pause();
+      expect(dessinees).toBe(15); // les panneaux du pan sud, vus depuis le pan nord
+      const doc = enregistrer(api);
+      return { vu, poses: [sud, nord].map((id) => doc.zones.find((z) => z.id === id)!.geometry?.panels?.length ?? 0), doc };
+    };
+    const neuf = await releve(await ouvrir(documentDe(zones), ''));
+    const relu = await releve(await ouvrir(neuf.doc, ''));
+    vi.doUnmock('./poseMasquee');
+    expect(neuf.poses).toEqual([15, 0]);
+    expect(relu.poses).toEqual(neuf.poses);
+    for (const { vu } of [neuf, relu]) {
+      expect((vu[nord] as { note: string }).note).toBe('Aucun module : pan en pente (22°) orienté au nord (azimut 0°).');
+    }
+    for (const id of [sud, nord]) {
+      const cotes = (v: unknown) => { const { longueur, largeur } = v as Record<string, string>; return [longueur, largeur]; };
+      expect(cotes(relu.vu[id])).toEqual(cotes(neuf.vu[id]));
+    }
+  });
+
   it('un geste de marge après réouverture re-pave toujours', async () => {
     const enregistre = enregistrer(await ouvrir(documentDe([pan('z1', 'pitched', rectangle(10, 7))]), '2500'));
     const api = await ouvrir(enregistre, '2500');
