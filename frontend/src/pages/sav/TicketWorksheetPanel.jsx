@@ -4,6 +4,7 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import savApi from '../../api/savApi'
+import { champsMontantReserve, TEXTE_MONTANT_RESERVE } from '../../lib/champsIgnores'
 import fetchAllPages from '../../utils/fetchAllPages'
 
 /* ============================================================================
@@ -22,7 +23,7 @@ import fetchAllPages from '../../utils/fetchAllPages'
 // ticket, feuille de route) utilisent `Label`/`Input`/`Checkbox`. Résultat :
 // des hauteurs, des focus et des cases différents sur le MÊME écran. Il rejoint
 // le kit — même comportement, même apparence que le reste du ticket.
-function ChampInput({ champ, value, onChange, disabled }) {
+function ChampInput({ champ, value, onChange, disabled, reserve }) {
   const id = `ws-${champ.cle}`
   const texteLabel = `${champ.libelle || champ.cle}${champ.requis ? ' *' : ''}`
     + (champ.type === 'mesure' && champ.unite ? ` (${champ.unite})` : '')
@@ -51,6 +52,7 @@ function ChampInput({ champ, value, onChange, disabled }) {
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}
       />
+      {reserve && <p className="form-error" role="status">{TEXTE_MONTANT_RESERVE}</p>}
     </div>
   )
 }
@@ -63,6 +65,7 @@ export default function TicketWorksheetPanel({ ticketId }) {
   const [error, setError] = useState(null)
   const [modeleId, setModeleId] = useState('')
   const [valeurs, setValeurs] = useState({})
+  const [reserves, setReserves] = useState([]) // champs laissés intacts (montant réservé au bureau)
   const [busy, setBusy] = useState(false)
 
   const loadModeles = useCallback(() => {
@@ -149,23 +152,31 @@ export default function TicketWorksheetPanel({ ticketId }) {
     } finally { setBusy(false) }
   }
 
+  // Seules les valeurs changées partent (le serveur les fusionne à la feuille) : un
+  // texte du bureau servi masqué et renvoyé tel quel faisait refuser toute la feuille.
+  const envoyer = async (complement = {}) => {
+    const servies = worksheet.valeurs ?? {}
+    const changees = Object.fromEntries(Object.entries(valeurs).filter(([k, v]) => v !== servies[k]))
+    const r = await savApi.updateTicketWorksheet(ticketId, { valeurs: changees, ...complement })
+    setWorksheet(r.data)
+    setValeurs(r.data?.valeurs ?? valeurs)
+    setReserves(champsMontantReserve(r.data).map((champ) => champ.replace(/^valeurs\./, '')))
+  }
+
   const enregistrer = async () => {
-    setBusy(true); setError(null)
+    setBusy(true); setError(null); setReserves([])
     try {
-      const r = await savApi.updateTicketWorksheet(ticketId, { valeurs })
-      setWorksheet(r.data)
-      setValeurs(r.data?.valeurs ?? valeurs)
+      await envoyer()
     } catch (err) {
       setError(err?.response?.data?.detail || 'Enregistrement impossible.')
     } finally { setBusy(false) }
   }
 
   const marquerComplete = async () => {
-    setBusy(true); setError(null)
+    setBusy(true); setError(null); setReserves([])
     try {
       // Enregistre d'abord les valeurs saisies, puis marque complétée.
-      const r = await savApi.updateTicketWorksheet(ticketId, { valeurs, complete: true })
-      setWorksheet(r.data)
+      await envoyer({ complete: true })
     } catch (err) {
       setError(err?.response?.data?.detail || 'Complétion impossible.')
     } finally { setBusy(false) }
@@ -234,6 +245,7 @@ export default function TicketWorksheetPanel({ ticketId }) {
           <ChampInput key={champ.cle} champ={champ}
             value={valeurs[champ.cle]}
             disabled={busy || worksheet.complete}
+            reserve={reserves.includes(champ.cle)}
             onChange={(v) => setValeurs((prev) => ({ ...prev, [champ.cle]: v }))} />
         ))}
         {champs.length === 0 && (
@@ -246,6 +258,7 @@ export default function TicketWorksheetPanel({ ticketId }) {
           Champs requis restants : {manquants.join(', ')}
         </p>
       )}
+      {reserves.includes('valeurs') && <p className="form-error" role="status">{TEXTE_MONTANT_RESERVE}</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
 
       {!worksheet.complete && (
