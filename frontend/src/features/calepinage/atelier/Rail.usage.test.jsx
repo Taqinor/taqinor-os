@@ -46,7 +46,10 @@ vi.mock('../../../api/calepinageApi', async (importActual) => {
 vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } }))
 
 import Rail from './Rail'
+import { Suspense } from 'react'
+import { raisonLectureSeule } from '../conflitEcriture'
 import { ONGLETS, PARAM_ONGLET, ongletParCle } from './onglets'
+import { ECRANS_ETAPE } from './parcoursGuide'
 import { documentContrat } from '../../../test/fixtures/contractSamples'
 
 const URL_VUES = '/uxviews/saved-views/'
@@ -240,4 +243,76 @@ describe('Rail — dossier archivé : aucun bouton d’écriture actif dans « A
     expect(screen.queryByText(RAISON)).toBeNull()
     await waitFor(() => expect(boutonsActifs(panneau).map(nom)).toContain('+ Ajouter une chaîne'))
   }, 60000)
+})
+
+/* Lot 69 — le MÊME balayage sur les écrans du mode GUIDÉ, pour les trois causes de lecture seule. */
+const RAISON_FIGE = 'Devis DEV-2026-0001 accepté : la conception est figée.'
+const CAUSES = [
+  ['archivé', ARCHIVE],
+  ['figé par un devis accepté', { ...CTX, archive: false, modifiable: false, raison_lecture_seule: RAISON_FIGE }],
+  ['sans droit de modifier', { ...CTX, archive: false, modifiable: true, raison_lecture_seule: '',
+    permissions: { ...CTX.permissions, peut_modifier: false } }],
+]
+
+// Les gestes de lecture propres aux écrans guidés : vues du schéma, mois, replis, ouverture d'une pièce.
+const LECTURES_GUIDE = /^(Schéma détaillé|Raccordement|Zoomer|Dézoomer|Ajuster|DXF|Réglages avancés|Janvier|Février|Mars|Avril|Mai|Juin|Juillet|Août|Septembre|Octobre|Novembre|Décembre|Préparer les documents|Plan de pose pour l’équipe|Schéma électrique|Note de calcul|Rapport d’étude|Plan au format DXF)/
+const CHAMPS = 'button, input, select, textarea, [role="switch"], [role="checkbox"]'
+const ferme = (c) => c.matches(':disabled') || c.getAttribute('aria-disabled') === 'true' || Boolean(c.readOnly)
+
+async function monterEtape(cle, contexte, lectureSeule = true) {
+  const { composant: Ecran, ouverture } = ECRANS_ETAPE[cle]
+  const vue = render(
+    <MemoryRouter initialEntries={['/calepinage/7']}>
+      <Suspense fallback={<p>Chargement…</p>}>
+        <Ecran calepinageId={7} contexte={contexte} lectureSeule={lectureSeule} outilsFermes={lectureSeule}
+          builderApi={null} documentVivant={null} onRecharger={() => {}}
+          parcours={lireContrat('calepinage_parcours_guide')} ouvert={ouverture} />
+      </Suspense>
+    </MemoryRouter>,
+  )
+  const attendre = async () => {
+    await waitFor(() => expect(vue.container.textContent).not.toMatch(/Chargement/), { timeout: 30000 })
+    for (let tour = 0; tour < 8; tour += 1) await act(async () => {})
+  }
+  await attendre()
+  // Chaque repli est ouvert (« Réglages avancés » puis ses sections) : ses gestes sont balayés aussi.
+  const ouverts = new Set()
+  for (;;) {
+    const repli = [...vue.container.querySelectorAll('[aria-expanded="false"]:not([role="combobox"])')]
+      .find((b) => !ouverts.has(nom(b)) && nom(b) !== '?')
+    if (!repli) break
+    ouverts.add(nom(repli))
+    await userEvent.click(repli)
+    await attendre()
+  }
+  return vue.container
+}
+
+describe('Écrans guidés en lecture seule : aucun geste d’écriture actif, et la raison dite', () => {
+  beforeEach(() => {
+    mocks.reel = true
+    mocks.get.mockImplementation(async (url) => ({ data: lire(String(url)), headers: {} }))
+  })
+  afterEach(() => { mocks.reel = false })
+  beforeAll(async () => { await import('./panneauxAtelier') }, 600000)
+
+  describe.each(CAUSES)('%s', (_cause, contexte) => {
+    it.each(Object.keys(ECRANS_ETAPE))('étape %s', async (cle) => {
+      // Ce qui est déjà fermé dossier OUVERT (donnée manquante, rien de saisi) n'a pas à dire la lecture seule.
+      const ouvert = await monterEtape(cle, { ...CTX, archive: false }, false)
+      const deja = new Set([...ouvert.querySelectorAll(CHAMPS)].filter(ferme).map(nom))
+      cleanup()
+      const racine = await monterEtape(cle, contexte)
+      const champs = [...racine.querySelectorAll(CHAMPS)].filter((c) => c.getAttribute('role') !== 'tab')
+      expect(champs.length).toBeGreaterThan(0)
+      // « Contrôle rapide d’une chaîne » est une calculette : rien n’est dessiné ni enregistré.
+      expect(champs.filter((c) => !ferme(c) && !c.closest('[data-testid="acal628-panneau"]') && !(c.hasAttribute('aria-expanded') && c.getAttribute('role') !== 'combobox')).map(nom)
+        .filter((n) => !LECTURES.test(n) && !LECTURES_GUIDE.test(n))).toEqual([])
+      const raison = raisonLectureSeule(contexte)
+      if (!racine.textContent.includes(raison)) {
+        expect(champs.filter((c) => ferme(c) && !deja.has(nom(c)) && !c.closest(`[title="${raison}"]`)).map(nom))
+          .toEqual([])
+      }
+    }, 90000)
+  })
 })
