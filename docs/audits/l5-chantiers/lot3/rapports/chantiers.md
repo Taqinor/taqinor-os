@@ -99,3 +99,9 @@ Le test du menu « Plus » lisait la feuille de style. Il est remplacé par `Vue
 le rail et l'écran avec les vraies feuilles, ouvre le menu et compare son rang de peinture à celui de tout l'écran ; ses 11
 liens prennent le focus. Rouge si on retire la correction, vert avec. Le menu n'est pas passé dans un portail : `RailChantiers.jsx`
 n'est pas à ce lot, et le rang suffit (11 entrées sur 11 vues au premier plan au navigateur).
+
+## CI, garde des couches (`mobile-foundation.test.mjs`)
+
+Le rang du rail était écrit en dur (`2`). Il est ancré au barème : `calc(var(--z-base) + 2)`, même valeur, donc même
+empilement. `--z-dropdown` (1000) a été écarté : une carte qu'on glisse (999) serait passée sous le rail. Le test du menu
+« Plus » lit maintenant les jetons ; il est toujours rouge sans la règle.
