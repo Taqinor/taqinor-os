@@ -6,7 +6,12 @@ import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
 import { alignerRangees, monterAlignementRangees, EVT_POSE_RELUE, pavagePoseDe, retraitAlignementM, peindreMargeAppliquee, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { type FreeGeom } from '../../lib/freeLayout';
+import {
+  type FreeGeom, FREE_EDGE_EPS_M, hardViolationsFor, panelOutsideOutline, panelCornersFor, panelCornersUV, toENU, toUV,
+  type FreeViolation, type Vec2,
+} from '../../lib/freeLayout';
+import { rangeesDeModules } from './numerotation';
+import { type ModeAlignement, MODES_ALIGNEMENT } from './alignementRangees';
 import { createLayoutEditor } from './layoutEditor';
 import { carteEditeurFactice, depsEditeur } from './harnaisAtelier';
 import { type Ctx } from './context';
@@ -673,4 +678,240 @@ describe('Toit terrasse (Guidé) — les reculs appliqués sont publiés sur le 
     expect([d().reculLateralM, d().reculExtremiteM, d().reculAcrotereM]).toEqual(['0', '0', '0']);
     document.body.innerHTML = '';
   });
+});
+
+// Lot 69 — ORACLE : l'alignement d'avant le lot 69, recopié tel quel (chaque tronçon comparé à tous les modules de sa bande,
+// chaque pas de 5 cm essayé). L'index et les pas sautés ne doivent RIEN changer au résultat.
+interface Pose { cx: number; cy: number; angleDeg?: number; rangee?: string }
+const MOTIF: Record<FreeViolation, string> = {
+  outline: 'contour', overlap: 'autre panneau', obstacle: 'obstacle', pan: 'autre pan', setback: 'retrait', gap: 'écart',
+};
+const PAS_M = 0.05;
+
+/** Nom court d'un mode pour une phrase (« Justifié », pas « Justifié (jeux égaux) » : pas de parenthèse dans la parenthèse). */
+const nomCourt = (mode: ModeAlignement): string =>
+  (MODES_ALIGNEMENT.find((m) => m.id === mode)?.label ?? mode).replace(/\s*\(.*\)\s*$/, '');
+const mm = (m: number): string => `${(Math.round(m * 100) / 100).toFixed(2).replace('.', ',')} m`;
+
+/** R93 — les contraintes DURES, avec la tolérance « pile sur la rive » (1 mm, `FREE_EDGE_EPS_M`) que le pavage et la pose libre
+ *  accordent déjà : une rangée plaquée au bord (pleine rive) a un coin EXACTEMENT sur l'arête, que `panelOutsideOutline` (strict)
+ *  tranche au hasard de l'arrondi — d'où le faux « ne peut pas bouger — contour » sur une rangée qui ne dépasse pas. */
+function violationsDures(
+  g: FreeGeom, ringUV: readonly Vec2[], c: readonly Vec2[], autres: readonly (readonly Vec2[])[], extra: readonly (readonly Vec2[])[],
+  tolerant: boolean | 'v',
+): FreeViolation[] {
+  const v = hardViolationsFor(g, ringUV, c, autres, extra);
+  if (!tolerant || !v.includes('outline')) return v;
+  const gx = c.reduce((a, p) => a + p[0], 0) / c.length;
+  const gy = c.reduce((a, p) => a + p[1], 0) / c.length;
+  // 'v' : la rangée qu'on DÉPLACE le long de u garde sa tolérance de 1 mm sur l'axe v seulement (arête haute/basse du pan,
+  // qu'elle longe sans la quitter) ; en u, la course reste stricte : jamais un module au-delà du bout du tronçon.
+  const serre = tolerant === 'v'
+    ? c.map(([x, y]): Vec2 => [x, y + Math.sign(gy - y) * FREE_EDGE_EPS_M])
+    : c.map(([x, y]): Vec2 => {
+      const d = Math.hypot(x - gx, y - gy) || 1;
+      return [x + ((gx - x) / d) * FREE_EDGE_EPS_M, y + ((gy - y) / d) * FREE_EDGE_EPS_M];
+    });
+  return panelOutsideOutline(serre, ringUV) ? v : v.filter((x) => x !== 'outline');
+}
+
+/** Rangées (v voisins à une demi-profondeur près), coupées en tronçons au premier vide d'un module. */
+function troncons(g: FreeGeom, uv: readonly Vec2[]): { rangee: number; idx: number[] }[] {
+  const ordre = uv.map((_, i) => i).sort((a, b) => uv[a][1] - uv[b][1] || uv[a][0] - uv[b][0]);
+  const rangees: number[][] = [];
+  for (const i of ordre) {
+    const cur = rangees[rangees.length - 1];
+    if (cur && uv[i][1] - uv[cur[0]][1] <= g.depthM / 2) cur.push(i);
+    else rangees.push([i]);
+  }
+  const out: { rangee: number; idx: number[] }[] = [];
+  rangees.forEach((r, k) => {
+    const tri = [...r].sort((a, b) => uv[a][0] - uv[b][0]);
+    let cur: number[] = [];
+    for (const i of tri) {
+      if (cur.length && uv[i][0] - uv[cur[cur.length - 1]][0] > 2 * g.widthM) {
+        out.push({ rangee: k + 1, idx: cur });
+        cur = [];
+      }
+      cur.push(i);
+    }
+    out.push({ rangee: k + 1, idx: cur });
+  });
+  return out;
+}
+
+/** Aligne les rangées de `panels` ; rend les nouvelles poses (même ordre, même compte) et
+ *  les rangées restées en place avec leur motif. `retraitM` = retrait latéral gardé aux deux bouts.
+ *  `azimutDeg` (azimut du pan) : un module sans étiquette prend la lettre que la numérotation du document lui donne. */
+function ancienAligner<T extends Pose>(
+  g: FreeGeom,
+  panels: readonly T[],
+  mode: ModeAlignement,
+  retraitM = 0,
+  azimutDeg?: number,
+): { panels: T[]; immobiles: { rangee: number; motif: string }[] } {
+  const sortie = panels.map((p) => ({ ...p }));
+  const immobiles: { rangee: number; motif: string }[] = [];
+  if (mode === 'gauche' || !panels.length) return { panels: sortie, immobiles };
+  const ringUV = g.ringENU.map(([x, y]) => toUV(g, x, y));
+  const portee = Math.max(...ringUV.map(([u]) => u)) - Math.min(...ringUV.map(([u]) => u));
+  const uv = panels.map((p) => toUV(g, p.cx, p.cy));
+  // ACAL890 — un tronçon ne glisse qu'en u : seuls les modules dont la bande v croise la sienne peuvent le gêner (deux
+  // emprises disjointes en v sont séparées par l'axe v, test exact). Sans ce tri, 2 000 modules gelaient l'atelier (n² × pas).
+  const bandeV = (c: readonly Vec2[]) => [Math.min(...c.map((q) => q[1])), Math.max(...c.map((q) => q[1]))];
+  const bandes = panels.map((p) => bandeV(panelCornersFor(g, p)));
+  // La lettre de rangée ÉCRITE au document (`rangeesDeModules`, celle de la numérotation), pour une pose sans étiquette.
+  const lettres = new Map<T, string>();
+  if (typeof azimutDeg === 'number') for (const r of rangeesDeModules(panels, azimutDeg)) for (const m of r.modules) lettres.set(m, r.nom);
+  for (const { rangee, idx } of troncons(g, uv)) {
+    const dans = new Set(idx);
+    // Le document nomme les rangées par leur étiquette : la note fait de même, le numéro d'ordre seulement à défaut.
+    const nom = idx.map((i) => panels[i].rangee || lettres.get(panels[i])).find((e): e is string => typeof e === 'string' && e !== '') ?? String(rangee);
+    const bas = Math.min(...idx.map((i) => bandes[i][0])) - 1e-3, haut = Math.max(...idx.map((i) => bandes[i][1])) + 1e-3;
+    const autres = sortie.map((p, i) => (dans.has(i) || bandes[i][1] < bas || bandes[i][0] > haut ? null : panelCornersFor(g, p))).filter((c): c is Vec2[] => !!c);
+    const pose = (du: number, sous: readonly number[] = idx): FreeViolation[] => {
+      for (const i of sous) {
+        const c = panelCornersUV(g, uv[i][0] + du, uv[i][1], panels[i].angleDeg ?? 0);
+        const v = violationsDures(g, ringUV, c, autres, [], du === 0 ? true : 'v'); // la pose ACTUELLE est tolérée à 1 mm ; un déplacement aussi, sur l'axe v seulement (arête haute/basse) — jamais hors du contour en u
+        if (v.length) return v;
+      }
+      return [];
+    };
+    const refus = pose(0);
+    if (refus.length) {
+      immobiles.push({ rangee, motif: `rangée ${nom} : ne peut pas bouger — ${MOTIF[refus[0]]}` });
+      continue;
+    }
+    // Course maximale d'un bloc dans un sens : pas grossier jusqu'au premier refus, puis dichotomie.
+    const course = (sens: 1 | -1, sous: readonly number[] = idx): number => {
+      let ok = 0;
+      while (ok + PAS_M <= portee && !pose(sens * (ok + PAS_M), sous).length) ok += PAS_M;
+      let ko = ok + PAS_M;
+      for (let k = 0; k < 10; k++) {
+        const m = (ok + ko) / 2;
+        if (pose(sens * m, sous).length) ko = m;
+        else ok = m;
+      }
+      return ok;
+    };
+    const gauche = Math.min(...idx.map((i) => uv[i][0])) - g.widthM / 2;
+    const droite = Math.max(...idx.map((i) => uv[i][0])) + g.widthM / 2;
+    const tri = [...idx].sort((a, b) => uv[a][0] - uv[b][0]);
+    const coursePleine = { [-1]: course(-1), [1]: course(1) } as Record<1 | -1, number>;
+    const L = gauche - coursePleine[-1] + retraitM;
+    const R = droite + coursePleine[1] - retraitM;
+    const n = idx.length;
+    let cible: number[] | null = null; // centres u visés, dans l'ordre croissant de u
+    // ACAL2072 — la place libre AU-DELÀ du module de bout, lui seul : quand le tronçon entier va moins loin, c'est un
+    // obstacle (ou le contour) ENTRE ses modules qui le retient ; la cible d'alignement se lit sur cette place-là.
+    const retenue = ([-1, 1] as const).map((sens) => {
+      const libre = course(sens, [tri[sens > 0 ? tri.length - 1 : 0]]);
+      return libre - coursePleine[sens] > 0.005 ? { sens, libre, v: pose(sens * (coursePleine[sens] + 0.001))[0] } : null;
+    });
+    if (R - L < n * g.widthM) {
+      // Rangée qui remplit déjà tout le tronçon (à 5 mm près) : elle est alignée, rien à dire.
+      if (n * g.widthM - (R - L) <= 0.005) continue;
+      // Jamais muet : sans motif la note disait « déjà alignées » alors que rien ne pouvait bouger.
+      immobiles.push({
+        rangee,
+        motif: `rangée ${nom} : ne peut pas bouger — ${n} module${n > 1 ? 's' : ''} (${mm(n * g.widthM)}) ne tiennent pas dans la place libre de ${mm(Math.max(0, R - L))}, retrait latéral de ${mm(retraitM)} de chaque côté compris`,
+      });
+      continue;
+    }
+    const cibleEntre = (l: number, r: number): number[] | null => {
+      if (mode === 'centre') return tri.map((i) => uv[i][0] + (l + (r - l - (droite - gauche)) / 2 - gauche));
+      if (mode === 'droite') return tri.map((i) => uv[i][0] + (r - droite));
+      if (n < 2) return null;
+      const jeu = (r - l - n * g.widthM) / (n - 1);
+      return tri.map((_, k) => l + g.widthM / 2 + k * (g.widthM + jeu));
+    };
+    cible = cibleEntre(L, R);
+    if (!cible) {
+      immobiles.push({ rangee, motif: `rangée ${nom} : un seul module, rien à justifier` });
+      continue;
+    }
+    const poses = tri.map((i, k) => ({ i, u: cible![k] }));
+    const ctrl: Vec2[][] = [];
+    let motif: FreeViolation | null = null;
+    for (const { i, u } of poses) {
+      const c = panelCornersUV(g, u, uv[i][1], panels[i].angleDeg ?? 0);
+      const v = violationsDures(g, ringUV, c, autres, ctrl, true);
+      if (v.length) {
+        motif = v[0];
+        break;
+      }
+      ctrl.push(c);
+    }
+    if (motif) {
+      immobiles.push({ rangee, motif: `rangée ${nom} : ne peut pas bouger — ${MOTIF[motif]}` });
+      continue;
+    }
+    // ACAL2072 — la cible atteignable n'est pas la cible d'alignement (à 5 mm près) : la rangée est retenue, et le dit,
+    // même si elle a bougé de quelques millimètres ; sinon la note concluait « déjà alignées ».
+    const [rg, rd] = retenue;
+    const ideale = rg || rd ? cibleEntre(rg ? gauche - rg.libre + retraitM : L, rd ? droite + rd.libre - retraitM : R) : null;
+    if (ideale && ideale.some((u, k) => Math.abs(u - cible![k]) >= 0.005)) {
+      const raisons = [...new Set((mode === 'droite' ? [rd] : retenue).filter((r) => !!r).map((r) => (r!.v ? MOTIF[r!.v] : 'contrainte de pose')))];
+      immobiles.push({ rangee, motif: `rangée ${nom} : ne peut pas atteindre sa place — ${raisons.join(', ')} entre ses modules` });
+    }
+    for (const { i, u } of poses) {
+      const [cx, cy] = toENU(g, u, uv[i][1]);
+      sortie[i].cx = cx;
+      sortie[i].cy = cy;
+    }
+  }
+  return { panels: sortie, immobiles };
+}
+
+describe('Lot 69 — alignerRangees rapide rend la même pose que l’ancien, au millimètre', () => {
+  /** Hasard à graine fixe (mulberry32). */
+  const hasard = (graine: number) => () => {
+    graine = (graine + 0x6d2b79f5) | 0;
+    let t = Math.imul(graine ^ (graine >>> 15), 1 | graine);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  /** Toit tiré au sort : repère tourné, contour parfois en biais, obstacles, rangées jointives ou décalées, trous. */
+  function toit(graine: number) {
+    const r = hasard(graine);
+    const a = r() < 0.5 ? 0 : r() * Math.PI;
+    const u: Vec2 = [Math.cos(a), Math.sin(a)], sAxe: Vec2 = [-Math.sin(a), Math.cos(a)];
+    const enu = (x: number, y: number): Vec2 => [x * u[0] + y * sAxe[0], x * u[1] + y * sAxe[1]];
+    const L = 8 + 14 * r(), H = 5 + 9 * r(), biais = r() < 0.4 ? 3 * r() : 0;
+    const obstacles = Array.from({ length: Math.floor(4 * r()) }, () => {
+      const x = r() * L, y = r() * H, w = 0.2 + r(), h = 0.2 + r();
+      return { ring: [enu(x, y), enu(x + w, y), enu(x + w, y + h), enu(x, y + h)], clearanceM: r() < 0.5 ? 0 : 0.3 * r() };
+    });
+    const g: FreeGeom = { u, s: sAxe, widthM: W, depthM: 1.7, ringENU: [enu(0, 0), enu(L, 0), enu(L - biais, H), enu(0, H)], obstacles };
+    const panels: Pose[] = [];
+    const jointives = r() < 0.5;
+    for (let y = 0.85 + (r() < 0.5 ? 0 : r()); y + 0.85 <= H + 1e-9; y += jointives ? 1.7 : 1.7 + r()) {
+      let x = W / 2 + (r() < 0.5 ? 0 : 2 * r());
+      while (x + W / 2 <= L - biais) {
+        const [cx, cy] = enu(x, y + (r() < 0.1 ? 0.3 * r() : 0));
+        if (r() > 0.12) panels.push(r() < 0.05 ? { cx, cy, angleDeg: 10 * r() } : { cx, cy });
+        x += W + (r() < 0.7 ? 0 : 3 * r());
+      }
+    }
+    return { g, panels, retrait: r() < 0.6 ? 0 : 0.6 * r() };
+  }
+
+  it('60 toits tirés au hasard, trois modes : mêmes places (1 mm) et mêmes motifs', () => {
+    let bougees = 0, restees = 0;
+    for (let graine = 1; graine <= 60; graine++) {
+      const { g, panels, retrait } = toit(graine);
+      for (const mode of ['centre', 'droite', 'justifie'] as const) {
+        const avant = ancienAligner(g, panels, mode, retrait), apres = alignerRangees(g, panels, mode, retrait);
+        expect(apres.immobiles, `graine ${graine} ${mode}`).toEqual(avant.immobiles);
+        apres.panels.forEach((p, i) => {
+          expect(Math.hypot(p.cx - avant.panels[i].cx, p.cy - avant.panels[i].cy), `graine ${graine} ${mode} module ${i}`).toBeLessThan(0.001);
+          if (Math.hypot(p.cx - panels[i].cx, p.cy - panels[i].cy) >= 0.005) bougees++;
+        });
+        restees += avant.immobiles.length;
+      }
+    }
+    comparaisons.autres.length = 0;
+    expect(bougees).toBeGreaterThan(300); // le tirage exerce bien les glissements…
+    expect(restees).toBeGreaterThan(15); // … et les refus
+  }, 120_000);
 });
