@@ -24,6 +24,7 @@ from apps.ventes.models import Devis
 
 from .test_api_liste import URL, BaseApiCalepinage, url_detail
 from .test_calx351_depuis_modele import DOCUMENT
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 URL_DEPUIS_MODELE = f'{URL}depuis-modele/'
 

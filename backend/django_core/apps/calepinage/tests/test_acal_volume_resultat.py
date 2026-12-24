@@ -24,6 +24,7 @@ from apps.calepinage.views.calepinages import CalepinageViewSet
 
 from .acal_livrables_helpers import calepinage_simule_reel
 from .test_api_liste import URL, BaseApiCalepinage
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 #: Borne de la tâche : la somme des ``resultat`` des versions reste < 10 Ko.
 BORNE_OCTETS = 10 * 1024

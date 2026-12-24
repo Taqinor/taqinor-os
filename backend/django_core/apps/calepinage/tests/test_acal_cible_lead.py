@@ -23,6 +23,7 @@ from apps.crm.models import Client, Lead
 from apps.stock.models import Produit
 from apps.ventes.models import Devis, LigneDevis
 
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from .test_api_liste import BaseApiCalepinage, url_detail
 
 
@@ -546,6 +547,8 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
             cible, factures = self._cibles(calepinage)
         self.assertIsNone(cible['panneaux'])
         self.assertIn('Conception du lead pas encore calculée', cible['refus'])
+        self.assertIn('à partir de sa fiche', cible['refus'])
+        self.assertNotIn('moteur', cible['refus'])
         self.assertFalse(cible['calcul_en_cours'])
         self.assertIsNone(factures['cible_factures'])
 

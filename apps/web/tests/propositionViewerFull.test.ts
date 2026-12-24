@@ -678,6 +678,37 @@ describe('attacherSoleil — la barre pilote la poignée (jsdom)', () => {
     expect(jourDuMois(40)).toBe(jourDuMois(11));
   });
 
+  it('ACAL487 — chiffres inchangés : mois, heure, saisons et lecture ne touchent que la barre ; aucun chiffre de production n’y paraît, aucune requête', () => {
+    vi.useFakeTimers();
+    const requete = vi.fn();
+    vi.stubGlobal('fetch', requete);
+    const payload = payloadSoleil();
+    const layoutAvant = JSON.stringify(LAYOUT_SOLEIL);
+    const { barre, q, poignee } = monter({}, payload);
+    // Les chiffres que la page reçoit du devis, rendus par le serveur autour de la barre.
+    const chiffres = document.createElement('section');
+    chiffres.innerHTML = '<strong>9 870 kWh/an</strong> <span>Économies : 11 400 DH</span>';
+    document.body.prepend(chiffres);
+    const horsBarre = () => [...document.body.children].filter((e) => e !== barre).map((e) => e.outerHTML).join('');
+    const avant = horsBarre();
+    for (const m of ['5', '2', '11']) {
+      q<HTMLSelectElement>('[data-soleil-mois]').value = m;
+      q<HTMLSelectElement>('[data-soleil-mois]').dispatchEvent(new Event('change'));
+    }
+    q<HTMLInputElement>('[data-soleil-heure]').value = '10';
+    q<HTMLInputElement>('[data-soleil-heure]').dispatchEvent(new Event('input'));
+    q<HTMLButtonElement>('[data-soleil-saison="ete"]').click();
+    q<HTMLButtonElement>('[data-soleil-lecture]').click();
+    vi.advanceTimersByTime(3000);
+    expect(poignee.poserInstant.mock.calls.length).toBeGreaterThan(5); // les réglages ont bien joué
+    expect(horsBarre()).toBe(avant);
+    expect(barre.textContent).not.toMatch(/kWh|kWc|\bDH\b|MAD|%|€/);
+    expect(JSON.stringify(LAYOUT_SOLEIL)).toBe(layoutAvant);
+    expect(payload).toEqual(payloadSoleil());
+    expect(requete).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
   it('la langue de la page change : le libellé suit ; débranchée : contrôles inertes', async () => {
     const { q, debrancher, poignee } = monter();
     document.documentElement.lang = 'ar';

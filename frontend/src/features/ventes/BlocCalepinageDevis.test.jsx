@@ -31,7 +31,7 @@ vi.mock('../../api/calepinageApi', () => ({
 
 import ventesApi from '../../api/ventesApi'
 import {
-  DELAI_CREATION_VERSION_MS, DUREE_RELECTURE_VERSION_MS, INTERVALLE_RELECTURE_VERSION_MS,
+  DELAI_CREATION_VERSION_MS, DUREE_RELECTURE_VERSION_MS, INTERVALLE_RELECTURE_VERSION_MS, libelleCreationVersion,
 } from '../calepinage/useVersion2AConfirmer'
 import calepinageApi from '../../api/calepinageApi'
 import BlocCalepinageDevis from './BlocCalepinageDevis'
@@ -321,6 +321,26 @@ describe('BlocCalepinageDevis (CAL40 / CALX46)', () => {
       expect(screen.queryByTestId('cal-devis-version-creee')).toBeNull()
     })
 
+    it('ACAL2146 — deuxième envoi : la carte et le bouton nomment la version SERVIE (3), jamais 2', async () => {
+      calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(A_CONFIRMER)
+      preparer()
+      calepinageApi.calepinages.apercuResync.mockResolvedValue({
+        data: { ...APERCU, version_creee: { ...APERCU.version_creee, version: 3 } } })
+      await resynchroniser()
+      expect(screen.getByTestId('cal-devis-resync-statut')).toHaveTextContent('la mise à jour crée une version 3,')
+      expect(screen.getByTestId('cal-devis-resync-confirmer')).toHaveTextContent('Créer la version 3')
+    })
+
+    it('ACAL2146 — sans numéro servi : « une nouvelle version », aucun 2 supposé', async () => {
+      calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(A_CONFIRMER)
+      preparer()
+      const { version: _sans, ...annonce } = APERCU.version_creee
+      calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: { ...APERCU, version_creee: annonce } })
+      await resynchroniser()
+      expect(screen.getByTestId('cal-devis-resync-statut')).toHaveTextContent('la mise à jour crée une nouvelle version,')
+      expect(screen.getByTestId('cal-devis-resync-confirmer')).toHaveTextContent('Créer une nouvelle version')
+    })
+
     it('« Annuler » : l\u2019annonce se ferme, aucune confirmation n\u2019est envoyée', async () => {
       calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(A_CONFIRMER)
       preparer()
@@ -384,6 +404,23 @@ describe('useVersion2AConfirmer — délai dépassé à la création de la versi
       1 + 1 + DUREE_RELECTURE_VERSION_MS / INTERVALLE_RELECTURE_VERSION_MS)
     expect(result.current.etat.creee).toBeUndefined()
     expect(result.current.etat.refus).toBe(MESSAGE_VERSION_NON_CONFIRMEE)
+  })
+
+  it('ACAL2146 — version 3 restée sans réponse : le message et l’attente nomment la version 3', async () => {
+    const apercu = contratResync('exemple')
+    apercu.version_creee.version = 3
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: apercu })
+    const vue = renderHook(() => useVersion2AConfirmer({ calepinageId: 7 }))
+    await act(async () => { await vue.result.current.annoncer(annonce409(), {}) })
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(delaiDepasse())
+    await act(async () => {
+      const envoi = vue.result.current.confirmer()
+      await vi.runAllTimersAsync()
+      await envoi
+    })
+    expect(vue.result.current.etat.refus).toContain('« Créer la version 3 »')
+    expect(libelleCreationVersion(3)).toBe('Création de la version 3…')
+    expect(libelleCreationVersion(undefined)).toBe('Création d’une nouvelle version…')
   })
 
   it('version2-fin — calepinage occupé : la phrase du serveur, l’aperçu gardé, « Créer la version 2 » réessaie', async () => {

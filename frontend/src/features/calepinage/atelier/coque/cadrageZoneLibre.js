@@ -184,6 +184,7 @@ export const ZONE_TOIT_MIN_PX = Math.ceil(TOIT_MIN_PX / PART_CADRAGE_TELEPHONE)
 export const ECART_PX = 8
 export const HAUTEUR_PUCE_PX = 44
 export const HAUTEUR_STATUT_PX = 44
+export const HAUTEUR_STATUT_DOUBLE_PX = 112 // TEL-ENTETE : statut + avertissement de superposition, empilés
 export const HAUTEUR_STATUT_COMPACTE_PX = 28
 // `consigne` : la consigne du tracé du constructeur (#rp9-etat-vide, « 1 · Localisez le toit… ») — ACAL1824, CI 50498196658 :
 // hors du placement, elle passait sous la barre d'outils.
@@ -245,6 +246,8 @@ function placer(H, pieces, toit, verrousDonnes, replieSoleil = false) {
     for (const nom of ['soleil', 'lecteur']) {
       if (etats[nom] === 'posee' && !verrousDonnes.has(nom)) { etats[nom] = 'puce'; replis.push(`${nom}:puce`) }
     }
+    // Les chiffres déjà dits par la poignée (`doublon`) quittent la carte : ≥ 45 % de la fenêtre reste sans pièce.
+    if (etats.resume === 'posee' && pieces.resume.doublon) { etats.resume = 'masquee'; replis.push('resume:masquee') }
   }
   majPuce()
   const besoin = toit ? ZONE_TOIT_MIN_PX : 0
@@ -276,7 +279,7 @@ function placer(H, pieces, toit, verrousDonnes, replieSoleil = false) {
 }
 
 /** Lot 49 — le placement des pièces au téléphone (voir l'en-tête). `hauteur` : boîte utile (px) ; `pieces` :
-    `{ nom: { present, hauteur } }` ; `toit` : un toit est à cadrer ; `soleilOuvert` : la puce du soleil a été touchée (la
+    `{ nom: { present, hauteur, doublon? } }` ; `toit` : un toit est à cadrer ; `soleilOuvert` : la puce du soleil a été touchée (la
     carte et le lecteur reviennent, la puce reste pour refermer, d'autres pièces cèdent la place ; sans bande pour elle, elle
     se pose par-dessus le toit : `soleilDessus`). Rend `{ pieces: { nom: { etat, bande, rang, haut | bas, hauteur } },
     libre: { haut, bas, hauteur }, replis, toitMinimal, deborde, tropPetit, soleilDessus? }`,
