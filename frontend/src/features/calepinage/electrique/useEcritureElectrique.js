@@ -23,7 +23,11 @@ export function useEcritureElectrique(id, { relire = null, porte = PORTE_ENTREE,
         }
         derniere.current = { lecture: demande.lecture, corps: { ...propre, ...issue.corps } }
         return Promise.resolve(issue.res).then(demande.apres).catch((err) => demande.refus?.(err, PAS_RELU))
-      }, (err) => demande.refus?.(err, phraseSansReponse(err)))
+      }, (err) => {
+        // Écrit, mais pas relu : c'est tout de même la dernière écriture de cette carte.
+        if (err?.ecrit) derniere.current = { lecture: demande.lecture, corps: { ...propre, ...err.ecrit } }
+        return demande.refus?.(err, phraseSansReponse(err))
+      })
       .finally(() => setEnCours(false))
   }, [id, porte])
 

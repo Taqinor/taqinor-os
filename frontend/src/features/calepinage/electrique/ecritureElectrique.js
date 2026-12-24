@@ -186,7 +186,7 @@ async function retrouverEcriture(id, porte, envoi) {
   try {
     return await porte.relu(id)
   } catch {
-    throw Object.assign(new Error(PAS_RELU), { phrase: PAS_RELU })
+    throw Object.assign(new Error(PAS_RELU), { phrase: PAS_RELU, ecrit: envoi }) // `ecrit` : ce que le serveur porte
   }
 }
 

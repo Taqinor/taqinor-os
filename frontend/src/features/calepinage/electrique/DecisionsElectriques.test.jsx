@@ -3,7 +3,7 @@
    Les réponses viennent de l'exemple COMMITTÉ `calepinage_entree_electrique.json` ; seule la
    façade `calepinageApi` est mockée, le composant ne l'est pas. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { act, render, renderHook, screen, cleanup, waitFor } from '@testing-library/react'
 import { champsOuverts } from '../../../test/fixtures/lectureSeule'
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
@@ -20,7 +20,8 @@ vi.mock('../../../api/calepinageApi', () => {
 
 import calepinageApi from '../../../api/calepinageApi'
 import DecisionsElectriques from './DecisionsElectriques'
-import { ecrireAvecJeton, PORTE_ENTREE } from './ecritureElectrique'
+import { ecrireAvecJeton, PAS_RELU, PORTE_ENTREE } from './ecritureElectrique'
+import { useEcritureElectrique } from './useEcritureElectrique'
 import { refusParChamp } from './entreeElectrique'
 import { corpsDeDecisions, depuisEntree } from './DecisionsElectriques.helpers'
 
@@ -393,6 +394,34 @@ describe('Décisions électriques : écriture restée sans réponse', () => {
     }).then(() => 'retrouvée', (err) => err)
     expect(issue).toBe(retrouvee ? 'retrouvée' : delai)
   }, 15000)
+
+  it('écriture retrouvée mais écran non relu : le geste suivant n’est pas en conflit avec cette saisie', async () => {
+    let entree = { batterie: { produit: 7, packs: 1 } }
+    let empreinte = 'A0'
+    const lecture = { entree, empreinte }
+    calepinageApi.calepinages.entreeElectrique.mockImplementation(async () => ({ data: { entree, empreinte } }))
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockImplementation(async (id, corps, options) => {
+      if (options.headers['If-Match'] !== `"${empreinte}"`) {
+        throw { response: { status: 409, data: { code: 'document_modifie', detail: 'modifié', empreinte } } }
+      }
+      entree = { ...entree, ...corps }
+      const premiere = empreinte === 'A0'
+      empreinte = premiere ? 'A1' : 'A2'
+      if (premiere) throw delai
+      return { data: {} }
+    })
+    calepinageApi.calepinages.resultat.mockRejectedValue(delai)
+    const { result } = renderHook(() => useEcritureElectrique(5))
+    const refus = vi.fn()
+    const apres = vi.fn()
+    const geste = (packs) => act(() => result.current.ecrire({ corps: { batterie: { produit: 7, packs } }, lecture, apres, refus }))
+    await geste(2)
+    expect(refus).toHaveBeenCalledWith(expect.anything(), PAS_RELU)
+    await geste(3)
+    expect(result.current.conflits).toBeNull()
+    expect(entree.batterie.packs).toBe(3)
+    expect(apres).toHaveBeenCalledTimes(1)
+  })
 
   it('la relecture porte l’ancien état : l’échec est dit en clair', async () => {
     servir(VIDE.entree)
