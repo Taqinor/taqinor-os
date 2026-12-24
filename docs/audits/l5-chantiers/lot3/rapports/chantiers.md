@@ -401,7 +401,7 @@ nombre quand la liste est servie.
 
 | Point | État | Preuve |
 |---|---|---|
-| C5-1 | L'écran ne promet plus « numéro de série » (`3f61c470a0`). La recherche elle-même attend le paramètre du serveur ; le remplacement est préparé hors de cette branche | tests vus rouges avant |
+| C5-1 | Fait à l'écran : la recherche appelle `chantiers/?serie=` (relevés de la pose et parc), « Chargement… » pendant la recherche, « 0 chantier pour ce numéro de série » si rien, panne dite à part ; le champ ne promet le numéro de série qu'avec un droit du module et tant que le serveur ne répond pas `serie_ignoree`. Marche en réel une fois `lane/l5ch3-srv-syntheses` repliée | tests vus rouges avant ; pas essayé sur la vraie pile |
 | C7-1 | L'écran n'ajoute aucun filtre par technicien : quatre chantiers servis à un Technicien, dont trois d'un autre responsable, s'affichent tous sous « Tous » et sous « Mes chantiers » (`ef5f6e30b1`). Le reste est la portée du serveur | test |
 | C8-1 | Poussé avant ce verdict (`65a1f3245e`) : pastille et filtre lisent les deux listes servies, comme l'accueil | test vu rouge avant |
 | C7-2 | « Industriel / Commercial » entier, sur une ligne ; sa puissance suit alors la ville (« Mohammedia · 120 kWc ») (`31ec00cb3f`) | capture, 1440 et 1280 px |
