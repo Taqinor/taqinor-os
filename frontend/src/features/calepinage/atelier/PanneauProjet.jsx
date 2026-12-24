@@ -7,6 +7,7 @@ import { downloadBlob } from '../../../utils/downloadBlob'
 import EntreeFichierJson from '../commun/EntreeFichierJson'
 import { OPTIONS_TELECHARGEMENT, erreurDeTelechargement } from '../documents/telechargement'
 import ZoneEcriture from '../commun/ZoneEcriture'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 
 /* ============================================================================
    CALX371 — MONTER L'EXPORT ET L'IMPORT DE PROJET EN ONGLET DE L'ATELIER.
@@ -115,19 +116,23 @@ export default function Projet({ calepinageId: idPropose } = {}) {
      `null` tant qu'il n'est pas connu (le bouton « choisir » reste
      désactivé, jamais un envoi sans rattachement deviné). */
   const [rattachement, setRattachement] = useState(null)
+  const [erreurRattachement, setErreurRattachement] = useState(false)
+  const [essai, setEssai] = useState(0)
   useEffect(() => {
     // Aucun setState SYNCHRONE dans l'effet (react-hooks v7) : le cas « pas
     // d'identifiant » se règle dans la même microtâche que la lecture.
     Promise.resolve(calepinageId ? calepinageApi.calepinages.get(calepinageId) : null)
       .then((res) => {
+        setErreurRattachement(false)
         if (!res) { setRattachement({}); return }
         const detail = res?.data || {}
         if (detail.lead?.id) setRattachement({ lead: detail.lead.id })
         else if (detail.client?.id) setRattachement({ client: detail.client.id })
         else setRattachement({})
       })
-      .catch(() => setRattachement({}))
-  }, [calepinageId])
+      // Un échec ne vaut jamais « aucun rattachement » : l'import attend la relecture.
+      .catch(() => { setRattachement(null); setErreurRattachement(true) })
+  }, [calepinageId, essai])
 
   const corpsRattachement = () => (rattachement?.lead
     ? { lead: rattachement.lead }
@@ -228,11 +233,17 @@ export default function Projet({ calepinageId: idPropose } = {}) {
       <ZoneEcriture>
       <Card className="mt-3 p-3" data-testid="cal-projet-import">
         <p className="text-sm text-foreground">Importer un projet (JSON)</p>
-        <p className="mt-1 text-xs text-muted-foreground" data-testid="cal-projet-import-rattachement">
-          {rattachement === null
-            ? 'Rattachement en cours de lecture…'
-            : `Rattaché au même ${rattachement.lead ? 'lead' : rattachement.client ? 'client' : '—'} que ce calepinage — les identifiants du fichier ne sont jamais repris.`}
-        </p>
+        {erreurRattachement ? (
+          <AvisLectureEnEchec testId="cal-projet-rattachement-erreur"
+            message="Le rattachement de ce calepinage n’a pas pu être lu."
+            onReessayer={() => setEssai((n) => n + 1)} />
+        ) : (
+          <p className="mt-1 text-xs text-muted-foreground" data-testid="cal-projet-import-rattachement">
+            {rattachement === null
+              ? 'Rattachement en cours de lecture…'
+              : `Rattaché au même ${rattachement.lead ? 'lead' : rattachement.client ? 'client' : '—'} que ce calepinage — les identifiants du fichier ne sont jamais repris.`}
+          </p>
+        )}
 
         <div className="mt-2">
           <Button

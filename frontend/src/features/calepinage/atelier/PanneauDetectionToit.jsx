@@ -3,6 +3,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import { Button, Card, Input, Label, Spinner } from '../../../ui'
 import { OBSTACLE_TYPES } from '@roofpro/types'
+import StateBlock from '../../../components/StateBlock'
 
 /* ============================================================================
    ACAL488 — L'ONGLET « DÉTECTION DU TOIT » : le serveur PROPOSE un contour,
@@ -29,6 +30,8 @@ const MSG_CAPTURE = 'La capture de la carte n’est pas possible ici'
 export default function PanneauDetectionToit({ calepinageId, builderApi = null, lectureSeule = false }) {
   const peutGerer = useHasPermission('calepinage_gerer')
   const [dispo, setDispo] = useState(null)
+  const [erreurDispo, setErreurDispo] = useState(false)
+  const [essai, setEssai] = useState(0)
   const [emprise, setEmprise] = useState({ ouest: '', sud: '', est: '', nord: '' })
   const [attente, setAttente] = useState(false)
   const [proposition, setProposition] = useState(null)
@@ -41,10 +44,10 @@ export default function PanneauDetectionToit({ calepinageId, builderApi = null, 
   useEffect(() => {
     let vivant = true
     Promise.resolve(calepinageApi.calepinages.detectionToitDisponible(calepinageId))
-      .then((res) => { if (vivant) setDispo(res?.data ?? { disponible: false }) })
-      .catch(() => { if (vivant) setDispo({ disponible: false }) })
+      .then((res) => { if (vivant) { setErreurDispo(false); setDispo(res?.data ?? { disponible: false }) } })
+      .catch(() => { if (vivant) setErreurDispo(true) })
     return () => { vivant = false; controle.current?.abort() }
-  }, [calepinageId])
+  }, [calepinageId, essai])
 
   const envoyer = (image, origine, corpsEmprise) => {
     const corps = new FormData()
@@ -113,6 +116,12 @@ export default function PanneauDetectionToit({ calepinageId, builderApi = null, 
     setMessage(poses ? `${poses} obstacle(s) posé(s) : à vérifier sur le toit, puis enregistrez le calepinage.` : null)
   }
 
+  if (erreurDispo) {
+    return (
+      <StateBlock error="La disponibilité de la détection automatique n’a pas pu être vérifiée."
+        onRetry={() => { setErreurDispo(false); setDispo(null); setEssai((n) => n + 1) }} />
+    )
+  }
   if (!dispo) return <Spinner />
   if (!dispo.disponible) {
     return <p className="text-sm" data-testid="cal-detection-indisponible">{dispo.motif ? `${dispo.motif} ` : ''}{MSG_INDISPO}.</p>

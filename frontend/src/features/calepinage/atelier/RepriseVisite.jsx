@@ -6,6 +6,7 @@ import RetourAtelier from './RetourAtelier'
 import { RAISON_LECTURE_SEULE } from '../conflitEcriture'
 import { LIBELLE_SOURCE } from '../SaisiePente.helpers'
 import { refusServeur } from '../commun/refusServeur'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 
 /* ============================================================================
    CALX365 — LA REPRISE DE LA VISITE TECHNIQUE, EN ONGLET DE L'ATELIER.
@@ -193,7 +194,10 @@ export default function RepriseVisite({ calepinageId: idPropose, lectureSeule = 
   const charger = useCallback(() => {
     if (!calepinageId) return Promise.resolve()
     return Promise.resolve(calepinageApi.calepinages.releveVisite(calepinageId))
-      .then((res) => setEtat(res?.data && typeof res.data === 'object' ? res.data : {}))
+      .then((res) => {
+        setErreurLecture(null)
+        setEtat(res?.data && typeof res.data === 'object' ? res.data : {})
+      })
       .catch(() => setErreurLecture('La visite technique de ce calepinage n’a pas pu être lue.'))
   }, [calepinageId])
 
@@ -238,9 +242,10 @@ export default function RepriseVisite({ calepinageId: idPropose, lectureSeule = 
       )}
 
       {erreurLecture && (
-        <p role="alert" data-testid="cal-reprise-erreur-lecture" className="mt-3 text-sm text-[color:var(--cal-refus)]">
-          {erreurLecture}
-        </p>
+        <div className="mt-3">
+          <AvisLectureEnEchec testId="cal-reprise-erreur-lecture" message={erreurLecture}
+            perimee={etat !== null} onReessayer={charger} />
+        </div>
       )}
 
       {etat === null && !erreurLecture && (

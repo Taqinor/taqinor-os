@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 
 /* ACAL1007 — un calepinage `rapide` (ouvert depuis un devis automatique, jamais dessiné : ACAL1006)
    le DIT au-dessus du plan, avec le motif SERVI par le détail (contrat calepinage_detail.json).
@@ -9,23 +10,33 @@ import calepinageApi from '../../../api/calepinageApi'
 export default function BandeauConceptionRapide({ calepinageId, onVerifier, rechargerLe, pret = true }) {
   const [motif, setMotif] = useState(undefined) // undefined = rien à dire
   const [enCours, setEnCours] = useState(false)
+  const [erreur, setErreur] = useState(false)
+  const [essai, setEssai] = useState(0)
 
   useEffect(() => {
     if (!calepinageId) return undefined
     let annule = false
     Promise.resolve().then(() => calepinageApi.calepinages.get(calepinageId)).then((rep) => {
       const d = rep?.data
-      if (!annule) setMotif(d?.etat_conception === 'rapide' ? (d.etat_conception_motif || null) : undefined)
-    }).catch(() => { if (!annule) setMotif(undefined) })
+      if (annule) return
+      setErreur(false)
+      setMotif(d?.etat_conception === 'rapide' ? (d.etat_conception_motif || null) : undefined)
+    }).catch(() => { if (!annule) setErreur(true) })
     return () => { annule = true }
-  }, [calepinageId, rechargerLe])
+  }, [calepinageId, rechargerLe, essai])
 
-  if (motif === undefined) return null
+  const avis = erreur && (
+    <AvisLectureEnEchec testId="cal-conception-rapide-erreur" message="L’état de la conception n’a pas pu être lu."
+      perimee={motif !== undefined} onReessayer={() => setEssai((n) => n + 1)} />
+  )
+  if (motif === undefined) return avis || null
   const verifier = async () => {
     setEnCours(true)
     try { await onVerifier?.() } finally { setEnCours(false) }
   }
   return (
+    <>
+    {avis}
     <div className="cal-alerte-entiere mt-6 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted p-4"
       role="status" data-testid="cal-conception-rapide">
       <p className="text-sm text-foreground">
@@ -41,5 +52,6 @@ export default function BandeauConceptionRapide({ calepinageId, onVerifier, rech
         </button>
       )}
     </div>
+    </>
   )
 }
