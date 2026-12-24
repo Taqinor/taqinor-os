@@ -6,6 +6,7 @@ l'orientation d'un pan, et la date d'émission du pied de planche (R92-10).
 from __future__ import annotations
 
 import math
+from itertools import chain
 from xml.sax.saxutils import escape
 
 from core.calepinage.geometrie import point_dans_polygone
@@ -214,16 +215,19 @@ def _dessin_d_obstacle(obstacle, vers_feuille, **style):
         _n(x), _n(y), _n(r), trace[trace.index(' fill='):])
 
 
-def _modules_sur_la_feuille(geometrie, vers_feuille, coins_du_module):
-    """Le pourtour de chaque module sur la feuille (son seul centre quand l'emprise n'est pas connue)."""
-    modules = []
+def _modules_sur_la_feuille(geometrie, vers_feuille, emprise_du_pan):
+    """Pan par pan, le pourtour de chaque module sur la feuille (son seul centre quand l'emprise n'est pas connue)."""
+    par_pan = []
     for pan in geometrie['pans']:
         pan = pan if 'module_m' in pan else dict(pan, module_m=geometrie.get('module_m'))
+        coins_de = emprise_du_pan(pan)
+        ligne = []
         for centre in pan['modules']:
-            coins = coins_du_module(pan, centre)
+            coins = coins_de(centre)
             # Sans emprise, le centre n'est projeté qu'une fois : ses 4 « coins » sont le même point.
-            modules.append([vers_feuille(c) for c in coins] if coins else [vers_feuille(centre)] * 4)
-    return modules
+            ligne.append([vers_feuille(c) for c in coins] if coins else [vers_feuille(centre)] * 4)
+        par_pan.append(ligne)
+    return par_pan
 
 
 def place_de_la_fleche(cadre, modules):
@@ -284,7 +288,7 @@ def _cases(cadre, pas=10.0):
             for ligne in range(int(cadre[1] // pas), int(cadre[3] // pas) + 1)]
 
 
-def _noms_des_pans(geometrie, vers_feuille, coins_du_module):
+def _noms_des_pans(geometrie, vers_feuille, modules):
     """P102-17 — sur un toit à plusieurs pans, le nom de chaque pan, écrit dans son contour là où il ne recouvre aucun
     module (à défaut juste au-dessus ou au-dessous). Un seul pan : ``''``."""
     from .planche_pan import _boites_se_recoupent, _libre
@@ -292,13 +296,12 @@ def _noms_des_pans(geometrie, vers_feuille, coins_du_module):
     pans = geometrie.get('pans') or []
     if len(pans) < 2:
         return ''
-    modules = _modules_sur_la_feuille(geometrie, vers_feuille, coins_du_module)
     # Une grille de 10 mm range les modules : un essai ne relit que ceux de ses cases, jamais les 2 000.
     grille, emprises = {}, []
-    for rang, coins in enumerate(modules):
-        xs, ys = zip(*coins)
-        emprises.append((min(xs), min(ys), max(xs), max(ys)))
-        for case in _cases(emprises[rang]):
+    for rang, ((ax, ay), (bx, by), (cx, cy), (dx, dy)) in enumerate(modules):
+        emprise = (min(ax, bx, cx, dx), min(ay, by, cy, dy), max(ax, bx, cx, dx), max(ay, by, cy, dy))
+        emprises.append(emprise)
+        for case in _cases(emprise):
             grille.setdefault(case, []).append(rang)
 
     def voisins(cadre):
@@ -319,11 +322,13 @@ def _noms_des_pans(geometrie, vers_feuille, coins_du_module):
         def boite(centre):
             return (centre[0] - demi, centre[1] - 2.8, centre[0] + demi, centre[1] + 0.8)
 
-        dedans = [(x, y) for x in (min(xs) + i * (max(xs) - min(xs)) / 12.0 for i in range(1, 12))
-                  for y in (min(ys) + j * (max(ys) - min(ys)) / 12.0 for j in range(1, 12))
-                  if point_dans_polygone((x, y), points)]
-        essais = sorted(dedans + [(cx, cy)], key=lambda p: (p[0] - cx) ** 2 + (p[1] - cy) ** 2)
-        essais += [(cx, min(ys) - 1.5), (cx, max(ys) + 4.0)]
+        centre = (cx, cy)
+        grille_du_pan = [(x, y) for x in (min(xs) + i * (max(xs) - min(xs)) / 12.0 for i in range(1, 12))
+                         for y in (min(ys) + j * (max(ys) - min(ys)) / 12.0 for j in range(1, 12))]
+        proches = sorted(grille_du_pan + [centre], key=lambda p: (p[0] - cx) ** 2 + (p[1] - cy) ** 2)
+        # L'appartenance au pan n'est demandée qu'aux points essayés (le centre en est dispensé).
+        essais = chain((e for e in proches if e is centre or point_dans_polygone(e, points)),
+                       ((cx, min(ys) - 1.5), (cx, max(ys) + 4.0)))
         x, y = next((e for e in essais if _libre(boite(e), poses, (), voisins(boite(e)))), (cx, min(ys) - 1.5))
         poses.append(boite((x, y)))
         textes.append('<text class="nom-de-pan" x="%.2f" y="%.2f" font-size="3.5" font-weight="bold" '
@@ -445,7 +450,9 @@ def puissance_du_pan(zone):
 def legende_au_centre(pans, coins_du_module):
     """``(au_centre, libelle)`` : un module au moins est figuré par son centre,
     et ce qui lui manque (ses dimensions, sinon sa pose, son azimut ou sa pente)."""
+    # Hors pose ``mixed``, l'emprise manque à tous les modules du pan ou à aucun : un seul suffit à le dire.
     au_centre = [pan for pan in pans
-                 if any(coins_du_module(pan, centre) is None for centre in pan['modules'])]
+                 if any(coins_du_module(pan, centre) is None for centre in (
+                     pan['modules'] if pan.get('orientation_modules') == 'mixed' else pan['modules'][:1]))]
     sans_cotes = any(pan.get('module_m') is None for pan in au_centre)
     return bool(au_centre), LIBELLE_MODULE_SANS_DIMENSIONS if sans_cotes else LIBELLE_MODULE_SANS_POSE
