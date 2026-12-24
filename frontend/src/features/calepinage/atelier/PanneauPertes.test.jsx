@@ -167,13 +167,40 @@ describe('CALX18 — le total est celui des postes SAISIS, avec sa mention', () 
     // « salissure » reste vide : le total ne le compte pas.
 
     await waitFor(() => {
-      expect(screen.getByTestId('cal-pertes-total')).toHaveTextContent('4.50 %')
+      expect(screen.getByTestId('cal-pertes-total')).toHaveTextContent('4,5 %')
     })
     expect(screen.getByTestId('cal-pertes-mention')).toHaveTextContent(
       'ces postes ne sont plus transmis à PVGIS : la chaîne de pertes les '
       + 'applique un à un ; un poste devenu calculable par la chaîne '
       + 'y sera écarté et le dira',
     )
+  })
+})
+
+describe('UN-CHIFFRE-EXPERT — un total servi prime sur la somme des postes saisis', () => {
+  const postes = () => ({ data: { ...CONTRAT, catalogue: CATALOGUE_TEST } })
+  const somme = String(CONTRAT.postes.reduce((a, p) => a + (p.mensuel ? p.mensuel[0] : p.pct), 0).toFixed(1)).replace('.', ',')
+
+  it('« Pertes au total » dit la valeur servie ; la somme saisie est nommée pour ce qu’elle est, à la virgule', async () => {
+    pertes.mockResolvedValue(postes())
+    resultat.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_resultat', 'exemple') })
+    rendre()
+
+    const bloc = await screen.findByTestId('cal-pertes-total')
+    await waitFor(() => expect(bloc).toHaveTextContent('Pertes au total20,1 %'))
+    expect(bloc).toHaveTextContent(`Somme simple des postes saisis, avant calcul : ${somme} %`)
+    expect(bloc).not.toHaveTextContent(/\d\.\d+ %|Total des postes saisis/)
+  })
+
+  it('simulation périmée : aucun total servi, seule la somme nommée', async () => {
+    pertes.mockResolvedValue(postes())
+    resultat.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_resultat', 'exemple_perime') })
+    rendre()
+
+    const bloc = await screen.findByTestId('cal-pertes-total')
+    await waitFor(() => expect(resultat).toHaveBeenCalled())
+    expect(bloc).toHaveTextContent(`Somme simple des postes saisis, avant calcul${somme} %`)
+    expect(bloc).not.toHaveTextContent('Pertes au total')
   })
 })
 
