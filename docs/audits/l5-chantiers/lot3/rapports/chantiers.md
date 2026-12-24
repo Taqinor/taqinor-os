@@ -191,3 +191,32 @@ Fichier partagé, en ajout seul : `src/api/installationsApi.js::deplacerChantier
 
 Contrôles : `src/pages/installations` + `src/features/installations` 1 206 verts, 0 échec ; `mobile-foundation` 15/15 ; eslint 0 ;
 `check_tests_source_regex` et `check_ownership` OK. A1, A3, A5, A6, A8 et A9 ont un test ; A2 n'est vu qu'au navigateur.
+
+## Tour 4 (PROCHE sur 5f8ff3793f)
+
+Travail fait d'après la liste reçue par message : `verdicts-4/` n'était sur aucune branche poussée à mon fetch. Intégration
+fusionnée (b94870ccb4). Mesures au navigateur (Chromium), **réponses serveur simulées** ; pas rejoué sur la pile réelle.
+Captures : `lot3/preuves/chantiers-tour4/`.
+
+| Point | Ce qui a changé | Mesure |
+|---|---|---|
+| C4-2 second refus muet | **non reproduit au glisser** : le second 409 (motif demandé) affiche déjà la raison dans le bandeau, qui reste. Un test sur l'exemple du contrat le tient désormais | encore affiché 5 s après, deux fois sur deux |
+| Contre-4 recul | le recul de plusieurs étapes du Directeur part au serveur ; dialogue commun. Restent bloqués sur place les deux cas que le serveur refuse à tous : chantier annulé, et Clôturé (se rouvre par sa fiche, avec un motif) | En cours vers Matériel commandé : 1 requête, 1 dialogue |
+| Contre C4-2 chevauchement | les cartes rétrécissaient dans une colonne pleine (hauteur minimale fixée) ; elles gardent leur taille et la colonne défile | avant : jusqu'à 38 px à 650 de haut, 71 px à 560 ; après : aucun de 900 à 560 |
+| C4-10 après un glisser | la carte dit « Mise à jour… » jusqu'à la relecture, ses autres données restent ; « État à relire » si la relecture échoue. Les totaux prennent la première synthèse reçue au lieu d'attendre la seconde | test |
+| C4-7 numéro de série | la recherche interroge le parc posé (même règle qu'Aujourd'hui : 4 signes, dont un chiffre). L'invite de la maquette n'est écrite qu'à qui a le droit de lire le parc | « 2304-1182 » : 1 sur 13 |
+
+**Chemin muet trouvé, lot fiche.** `InstallationDetail.jsx`, enregistrement de la fiche : `if (err?.passe_outre === 'directeur') return`
+prend tout refus marqué pour un « Annuler ». Le second refus (motif demandé) est marqué aussi : la fiche se tait. À y distinguer par
+`err.motif_requis`, comme le contrat le sert. C'est la seule voie muette que j'ai trouvée ; lue dans le code, non rejouée.
+
+**C4-3, rien changé ici.** La branche `lane/l5ch3-transverse` (78c9edfa0d) garde déjà l'en-tête et le rail au Commercial, avec la
+sortie dans « Plus ». En ajouter un ici aurait fait deux en-têtes une fois les branches réunies.
+
+**C4-4, lot fiche.** `coque/BandeauChantier.jsx::etatDelai` écrit « À l'heure » dès que `retard.en_retard` est faux, sans savoir que
+la fiche charge encore ; `fiche/FicheChantier.jsx` doit lui passer un état neutre jusqu'au détail servi.
+
+**C4-5, lots transverse et serveur.** Le motif est dans la branche transverse, mais son dialogue garde « Ce blocage est la règle de
+l'équipe : vous pouvez le passer outre. Le geste sera inscrit au journal d'activité. » Textes proposés : section « Verdict 3 », A4.
+
+**Laissés tels quels, décision de Reda** : C4-6 réserve ouverte, C4-8 « Tableau complet », C4-9 « Professionnel » et kWc.

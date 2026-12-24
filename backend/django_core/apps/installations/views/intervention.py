@@ -477,16 +477,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         """YSERV1 / ACSV12 — une POSE DATÉE (création, ou PATCH qui la date ou
         en fait une pose) sur un chantier sans acompte encaissé : 409
         `date_prevue`, levable par `motif_override_acompte` (noté au chatter)."""
-        if installation is None or type_intervention != Intervention.Type.POSE or not date_prevue:
-            return
-        from ..services import verifier_gate_acompte_planification
-        raison = verifier_gate_acompte_planification(installation)
-        if raison:
-            motif_override = intervention_liens.motif_override_acompte(self.request)
-            if not motif_override:
-                raise ConflitEtat({'date_prevue': [raison]})
-            activity.log_note(installation, self.request.user,
-                              f'Intervention de pose planifiée sans acompte — motif : {motif_override}')
+        from .. import garde_acompte  # LA garde, commune à toutes les voies
+        garde_acompte.garder(installation, type_intervention, date_prevue, self.request,
+                             intervention_liens.motif_override_acompte(self.request))
 
     def perform_update(self, serializer):
         """ADAPTATEUR (AUD317) — le statut passe par le service unique.
@@ -606,10 +599,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         ``CommissioningRecord`` et ``PreuveLivraison``) — le signal générique
         `post_delete` journalise donc déjà toute suppression autorisée. Seule
         la garde manquait."""
-        message = self.destroy_guard_message(self.get_object())
-        if message:
-            return Response({'detail': message},
-                            status=status.HTTP_409_CONFLICT)
+        interv = self.get_object()  # refus marqué passable outre pour le Directeur
+        intervention_liens.garder_suppression(
+            interv, self.destroy_guard_message(interv), request)
         return super().destroy(request, *args, **kwargs)
 
     def perform_destroy(self, instance):
