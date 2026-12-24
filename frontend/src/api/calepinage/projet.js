@@ -133,7 +133,7 @@ export const projet = {
 
     // ACAL400 — le BROUILLON d'atelier de l'appelant, côté serveur (contrat
     // `contract_samples/calepinage_brouillon.json`, porte `views/brouillon.py`) :
-    // GET `{layout, horodatage, base_empreinte}` ou `null` (absent ou périmé) ;
+    // GET `{layout, horodatage, base_empreinte}` ou `null` (absent ; R105-2 : rendu même si le document a changé depuis) ;
     // PUT range ; DELETE efface. Privé à l'auteur, aucune version créée.
     brouillon: (id) => api.get(`${pivot(id)}brouillon/`),
     envoyerBrouillon: (id, corps) => api.put(`${pivot(id)}brouillon/`, corps),

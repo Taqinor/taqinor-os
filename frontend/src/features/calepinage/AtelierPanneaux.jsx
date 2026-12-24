@@ -140,6 +140,7 @@ function BandeauVerrou({ raison, sansDroit = false }) {
 export default function AtelierPanneaux({
   calepinageId, contexte, builderApi, lectureSeule = false,
   onRecharger, documentVivant = null, enregistrerAvant = null, aDesRetouches = null, atelierPret = true,
+  onRafraichir = null, // lot 69 — relire le dossier de l'atelier sans recharger la page
   onEtape = null, // ACAL868 — relayé au rail
   // Coque (22/11) — monté dans le volet « Avancé » de la coque : le niveau expert et le parcours
   // sont TENUS par la coque (un seul état), et à l'étape Documents guidée le bouton de devis part
@@ -207,6 +208,7 @@ export default function AtelierPanneaux({
       lectureSeule={enLectureSeule}
       onRecharger={onRecharger}
       onRelire={relire}
+      onRafraichir={onRafraichir}
       enregistrerAvant={enregistrerAvant}
       aDesRetouches={aDesRetouches}
       atelierPret={atelierPret}

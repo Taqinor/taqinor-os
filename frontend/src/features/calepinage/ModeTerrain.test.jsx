@@ -362,6 +362,26 @@ describe('ModeTerrain — champ enregistré depuis un contour tracé (ACAL1425)'
     }
   })
 
+  it('champ tracé en partie sur un pan : « Calculer » interdit la partie commune au moteur et le dit (P102-01)', async () => {
+    const verdict = creerChampSol({ id: 'TERRAIN', vertices: [[-7.59, 33.57], [-7.5895, 33.57], [-7.5895, 33.5697], [-7.59, 33.5697]] })
+    const { data } = documentAvec(emettreSurfacesPose([verdict.surface]).poseSurfaces)
+    data.roof_layout.zones = [{ id: 'PAN-A', vertices: [[-7.58975, 33.5701], [-7.589, 33.5701], [-7.589, 33.5696], [-7.58975, 33.5696]] }]
+    espions.layout.mockResolvedValue({ data })
+    monter()
+    await screen.findByTestId('cal-terrain-contour-trace')
+    saisirSol()
+    expect(screen.queryByText(/reste vide/)).toBeNull()
+    fireEvent.click(screen.getByTestId('cal-terrain-calculer'))
+    await waitFor(() => expect(espions.pose).toHaveBeenCalledTimes(1))
+    const { zones, contour } = espions.pose.mock.calls[0][0].demande
+    const points = zones.flatMap((z) => z.sommets)
+    expect(zones.every((z) => z.nature === 'INTERDITE' && z.retrait_m === 0)).toBe(true)
+    // le pan couvre la moitié est du champ : du milieu (0) à son bord est
+    expect(Math.min(...points.map((p) => p[0]))).toBeCloseTo(0, 2)
+    expect(Math.max(...points.map((p) => p[0]))).toBeCloseTo(Math.max(...contour.map((p) => p[0])), 2)
+    expect(await screen.findByText('La partie commune avec le pan « Zone 1 » reste vide : un même endroit ne porte qu’un panneau.')).toBeInTheDocument()
+  })
+
   // J1 (critique lot 25) — un contour tracé est en repère est/nord, et le moteur pose ses rangées le long de x
   // (`SurfacePolygone`). Le contour part donc TOURNÉ selon l'azimut saisi (`versRepereRangees`, la rotation du
   // constructeur) ; plein sud = l'identité, au bit près. Le contour ENREGISTRÉ reste l'original, au bit près.

@@ -228,6 +228,10 @@ def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_
             from apps.ventes.conception.porte_calepinage import cablage_de_la_pose
             calcul = partial(calcul, pose_cablee=cablage_de_la_pose(company, calepinage_id),
                              nb_de_la_pose=pose['nb_panneaux'])
+        elif pose is not None and entrees.marche == 'residentiel' and (
+                imposes or {}).get('nb_panneaux') == pose['nb_panneaux']:
+            # P100-03 — l'aperçu du devis renvoie le compte de SA pose, même incomplète : pas une saisie.
+            calcul = partial(calcul, nb_de_la_pose=pose['nb_panneaux'])
         refus = _calcul_et_repli(resultat, calcul, (lead, company, entrees), toit, imposes, designes)
     if refus is not None:
         resultat.etat, resultat.refus = 'refus', refus
@@ -237,10 +241,11 @@ def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_
     from apps.ventes.compatibilites import froid_du_lead
     froid = None if entrees.marche == 'agricole' else froid_du_lead(lead)
     resultat.blocs = blocs_du_moteur(resultat.etude_params)
-    from apps.ventes.conception.suppositions import suppositions_de
+    from apps.ventes.conception.suppositions import signaler_la_grande_taille, suppositions_de
     from apps.ventes.horaire.bilan_sans_batterie import supposition_journee_moyenne
     resultat.suppositions = (suppositions_de(resultat, froid=froid) + resultat.designations_ecartees
-                             + resultat.suppositions_plan + supposition_journee_moyenne(resultat))
+                             + resultat.suppositions_plan + supposition_journee_moyenne(resultat)
+                             + signaler_la_grande_taille(resultat))
     resultat.option_retenue, options = V.options(resultat)
     resultat.valeurs = {option: V.valeurs(resultat, option, investissement, froid=froid, company=company)
                         for option in options}
@@ -621,8 +626,9 @@ def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=F
     (D-ACAL-278, pose complète sans module au catalogue) : un compte imposé sans panneau
     reçoit le module que le moteur choisirait (:func:`_compte_designe`), le compte reste.
     ``pose_cablee`` (ACAL2095, D-ACAL-278) : le couple est jugé sur le compte et les chaînes de la pose.
-    ``nb_de_la_pose`` (ACAL2175) : le compte réellement posé, que la borne de SAISIE ne juge pas, et dont le
-    panneau non choisi est résolu par :func:`_panneau_de_la_pose`."""
+    ``nb_de_la_pose`` (ACAL2175) : le compte réellement posé, que la borne de SAISIE ne juge pas (P100-03 : ni
+    celui que le moteur calcule pour un matériel désigné), et dont le panneau non choisi est résolu par
+    :func:`_panneau_de_la_pose`."""
     demande_option = scenario
     from apps.ventes.conception.decisions import decider_taille_residentielle, verifier_composition_residentielle
     from apps.ventes.domain import creation_auto_residentiel as R
@@ -639,11 +645,12 @@ def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=F
         return resultat.taille_moteur
     if imposes:
         from apps.ventes.domain.composition_imposee import _alerter, preparer_imposition
-        demande = None
+        demande, compte_non_tape = None, nb_de_la_pose
         if completer and not imposes.get('nb_panneaux'):
             imposes, demande = _compte_designe(lead, company, toit, imposes, dimensionner, scenario=demande_option,
                                                arrondis=resultat.arrondis)
             resultat.option_designee = demande
+            compte_non_tape = imposes['nb_panneaux']  # P100-03 : CALCULÉ (la facture), jamais une saisie
         elif completer and imposes.get('onduleur_produit_id'):
             # ACAL2095 — la pose complète donne déjà le compte : l'onduleur désigné garde SON option
             # (hybride ⇒ avec batterie, réseau ⇒ sans — règle de ``_compte_designe``, D-ACAL-109).
@@ -660,7 +667,7 @@ def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=F
         option = option_de_la_pose(lead, demande or demande_option)  # D-ACAL-109 : la pose garde les options
         imposition, alertes, _phase, _isole = preparer_imposition(
             company=company, lead=lead, imposes=imposes, scenario=None if option == 'les_deux' else option,
-            pose_cablee=pose_cablee, nb_de_la_pose=nb_de_la_pose)
+            pose_cablee=pose_cablee, nb_de_la_pose=compte_non_tape)
         scenario = 'les_deux' if option == 'les_deux' and imposition.scenario == 'sans' else imposition.scenario
         for alerte in alertes:
             _alerter(journal.setdefault('alertes', []), alerte['code'], alerte['message'], alerte.get('champ'))

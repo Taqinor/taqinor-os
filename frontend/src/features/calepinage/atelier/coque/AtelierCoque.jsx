@@ -16,6 +16,8 @@ import { devisAJourDuContexte, phraseDevisFige, sousTitreProjet, titreProjet } f
    textes du bandeau à partir de ce que le serveur a servi (design-context).
    ========================================================================== */
 
+const retourNomme = (retour, onFermer) => ({ ...retour, onClick: onFermer ? () => onFermer(retour.to) : null })
+
 export default function AtelierCoque({
   calepinageId, contexte, devisId, devisReference, devisLabel, calepinageTitre, lectureSeule,
   enregistrement, proprietesBuilder, enregistreLe, onEtape, ecranProps, alertes, avance, atelierPanneaux,
@@ -27,9 +29,8 @@ export default function AtelierCoque({
   return (
     <CoqueAtelier
       calepinageId={calepinageId}
-      retour={devisId
-        ? { to: `/ventes/devis/${devisId}`, libelle: 'Devis', onClick: onFermer }
-        : { to: '/calepinage', libelle: 'Calepinages', onClick: onFermer }}
+      // R105-3 — le retour mène où il le DIT : `onFermer(to)` confirme une conception non enregistrée, puis va à `to`.
+      retour={retourNomme(devisId ? { to: `/ventes/devis/${devisId}`, libelle: 'Devis' } : { to: '/calepinage', libelle: 'Calepinages' }, onFermer)}
       titre={titreProjet({ devisId, devisReference, calepinageTitre, calepinageId, contexte })}
       sousTitre={sousTitreProjet({ devisId, devisLabel, contexte })}
       enregistrement={enregistrement}

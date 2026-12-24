@@ -52,6 +52,13 @@ export function emitSessionExpired() {
   window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT))
 }
 
+// La reconnexion SUR PLACE a réussi (SessionProvider) : les écrans restés ouverts retirent leur phrase
+// « session expirée » sans attendre le geste suivant (atelier de calepinage).
+export const SESSION_RESTORED_EVENT = 'taqinor:session-restored'
+export function emitSessionRestored() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(SESSION_RESTORED_EVENT))
+}
+
 // AERR51 — une ÉCRITURE refusée par l'expiration n'est pas partie : posé par
 // l'intercepteur juste avant `emitSessionExpired()`, lu (et remis à faux) par
 // le SessionProvider après la reconnexion. Jamais de rejeu automatique.

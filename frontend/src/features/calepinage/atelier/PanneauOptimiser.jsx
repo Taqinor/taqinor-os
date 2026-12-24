@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
+import { partageDuChamp } from '@roofpro/recouvrementPans'
 import calepinageApi from '../../../api/calepinageApi'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import useResource from '../../../hooks/useResource'
@@ -298,7 +299,11 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
     if (point.inclinaison_deg !== undefined) saisie.tiltDeg = String(point.inclinaison_deg)
     if (point.azimut_deg !== undefined) saisie.rowAzimuthDeg = String(point.azimut_deg)
     const contourM = contourTraceM(surface)
-    const demande = demandeMoteur(saisie, { contourM })
+    const site = builderApi.serializeLayout()
+    // P102-01 — ce qu'un pan ou un autre champ occupe déjà reste vide.
+    const partage = partageDuChamp({ areas: site?.zones, surfacesPose: site?.poseSurfaces }, surface)
+    const suitePartage = partage ? ` ${partage.phrase}` : ''
+    const demande = demandeMoteur(saisie, { contourM, partiesCommunesM: partage?.morceauxM ?? [] })
     if (!demande) {
       // Lot 67 (e2-F1) — dire en clair CE qui manque et OÙ le saisir.
       const manque = ceQuiManque(saisie, contourM)
@@ -307,17 +312,17 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
         : `L’optimum n’est pas appliqué : les valeurs saisies pour ${nom} (« Largeur du terrain (m) », « Profondeur du terrain (m) », « Module — grand côté (m) », « Module — petit côté (m) », « Module — puissance (Wc) ») ne sont pas lisibles. Corrigez-les : ${ouvrirTerrain}.`)
       return
     }
-    const lat = latitudeLisible(builderApi.serializeLayout()?.pin?.lat, detail?.contexte_geographique?.pin?.lat)
+    const lat = latitudeLisible(site?.pin?.lat, detail?.contexte_geographique?.pin?.lat)
     setMessage(`Pose de ${nom} en cours…`)
     Promise.resolve(calepinageApi.moteur.pose({ demande, ...(lat === null ? {} : { sol: { latitude_deg: lat } }) }))
       .then((res) => {
         const data = res?.data ?? null
         const vide = motifChampVide(data, KIND_SOL)
-        if (!data || vide) { setMessage(`L’optimum n’est pas appliqué à ${nom}. ${vide || 'Le moteur n’a rendu aucun plan.'}`); return }
+        if (!data || vide) { setMessage(`L’optimum n’est pas appliqué à ${nom}. ${vide || 'Le moteur n’a rendu aucun plan.'}${suitePartage}`); return }
         const repere = repereDeLaDemande(saisie, contourM)
         const nouvelle = documentSurfacePose(saisie, repere ? { ...data, _repereTables: repere } : data, KIND_SOL, surface)
         builderApi.appliquerSection('poseSurfaces', remplacerSurface(builderApi.serializeLayout()?.poseSurfaces, nouvelle))
-        setMessage(`Inclinaison ${degres(nouvelle.tiltDeg)} et azimut ${degres(nouvelle.rowAzimuthDeg)} posés sur ${nom} : enregistrez le calepinage pour les conserver.`)
+        setMessage(`Inclinaison ${degres(nouvelle.tiltDeg)} et azimut ${degres(nouvelle.rowAzimuthDeg)} posés sur ${nom} : enregistrez le calepinage pour les conserver.${suitePartage}`)
       })
       .catch((e) => setMessage(`L’optimum n’est pas appliqué à ${nom} : ${motifRefus(e?.response?.data) || 'le moteur de pose n’a pas répondu, réessayez.'}`))
   }

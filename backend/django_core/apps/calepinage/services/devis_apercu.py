@@ -96,7 +96,7 @@ MESSAGE_DEVIS_PREND_REFUSE = 'Le devis prend « %s », mais il ne se raccorde pa
 
 
 def _materiel_par_option(specs):
-    """``[{option, libelle, module, onduleur, module_produit, onduleur_produit}]`` lus sur
+    """``[{option, libelle, module, onduleur, onduleur_nombre, module_produit, onduleur_produit}]`` lus sur
     les lignes composées : une ligne sans variante vaut pour chaque option."""
     variantes = sorted({s.get('variante') or '' for s in specs} - {''}) or ['']
     options = []
@@ -106,6 +106,7 @@ def _materiel_par_option(specs):
         onduleur = next((s for s in lignes if str(s.get('role_devis') or '').startswith('onduleur_')), {})
         options.append({'option': variante or None, 'libelle': LIBELLE_OPTION.get(variante, variante),
                         'module': module.get('designation') or None, 'onduleur': onduleur.get('designation') or None,
+                        'onduleur_nombre': int(float(onduleur.get('quantite') or 0)) or None,
                         'module_produit': module.get('produit'), 'onduleur_produit': onduleur.get('produit')})
     return options
 
@@ -130,6 +131,9 @@ def _ecarts(calepinage, options, decision_onduleur=None, *, brouillon=False, sou
     from .variantes import onduleur_designe_a_la_main
 
     entree = entree_stockee(calepinage)
+    # Lot 74 — l'onduleur proposé par le calcul, au nombre saisi : rien n'est désigné, seul son repli se dit.
+    calcule = decision_onduleur if (decision_onduleur or {}).get('calcule') else None
+    decision_onduleur = None if calcule else decision_onduleur
     repris = None
     if not onduleur_designe_a_la_main(calepinage):  # « repris de l'original » : jugé à part, jamais tu
         repris = entree.pop('onduleur_produit', None)  # D-ACAL-205 : par :func:`_ecarts_repris`
@@ -166,10 +170,36 @@ def _ecarts(calepinage, options, decision_onduleur=None, *, brouillon=False, sou
     if repris not in (None, ''):
         phrases.extend(_ecarts_repris(calepinage, options, repris, get_produit_scoped, decision_onduleur,
                                       brouillon=brouillon, sous_la_regle=sous_la_regle))
-    if entree.get('onduleur_produit') in (None, '') and repris in (None, ''):  # rejeu 29 (f) : brouillon compris
+    if brouillon:
+        phrases.extend(_ecart_du_nombre(entree, options, sous_la_regle=sous_la_regle))
+    if calcule and calcule.get('message'):
+        phrases.append({'champ': 'nombre_onduleurs', 'message': calcule['message']})
+    elif entree.get('onduleur_produit') in (None, '') and repris in (None, ''):  # rejeu 29 (f) : brouillon compris
         phrases.extend(_ecart_onduleur_de_la_conception(calepinage, options, layout, get_produit_scoped,
                                                         brouillon=brouillon, sous_la_regle=sous_la_regle))
     return phrases
+
+
+#: Lot 74 — le nombre saisi à l'étape Électrique et celui que porte le brouillon existant.
+MESSAGE_ECART_NOMBRE = ('Le nombre d’onduleurs saisi à l’étape Électrique (%d) n’est pas celui de ce devis (%s) : %s.')
+GESTE_NOMBRE_SOUS_LA_REGLE = ('« Resynchroniser le devis » le lui appliquera, sauf si la quantité y a été saisie à '
+                              'la main')
+GESTE_NOMBRE_AVANT_LA_REGLE = ('ce brouillon, créé avant que le devis suive l’étape Électrique, garde le sien ; un '
+                               'nouveau devis généré depuis le calepinage le prendra')
+
+
+def _ecart_du_nombre(entree, options, *, sous_la_regle):
+    """Lot 74 — le brouillon existant porte-t-il le nombre d'onduleurs saisi ? Rien sans nombre saisi lisible, ni
+    quand une option le porte (« les deux » : une seule option suit l'étape Électrique), ni sans onduleur."""
+    from .onduleurs_minimum import nombre_saisi
+
+    saisi = nombre_saisi(entree)[0]
+    portes = {o['onduleur_nombre'] for o in options if o.get('onduleur_nombre')}
+    if saisi is None or not portes or saisi in portes:
+        return []
+    return [{'champ': 'nombre_onduleurs', 'message': MESSAGE_ECART_NOMBRE % (
+        saisi, ' / '.join(str(n) for n in sorted(portes)),
+        GESTE_NOMBRE_SOUS_LA_REGLE if sous_la_regle else GESTE_NOMBRE_AVANT_LA_REGLE)}]
 
 
 def _ecart_onduleur_de_la_conception(calepinage, options, layout, get_produit_scoped, *, brouillon=False,
@@ -278,6 +308,8 @@ def _noter_onduleurs(calepinage, options, decision=None, *, brouillon=False, sou
     from .equipements import compatibilite_du_materiel
     from .variantes import onduleur_designe_a_la_main, onduleur_non_repris_valide
 
+    if (decision or {}).get('calcule'):  # lot 74 : une décision sur l'onduleur proposé, jamais sur le repris
+        decision = None
     repris = None if onduleur_designe_a_la_main(calepinage) else entree_stockee(calepinage).get('onduleur_produit')
     # ACAL2052 (rejeu 26) — écarté dès la copie (``variantes._ecarter_l_onduleur_inadapte``) : sa raison, gardée.
     ecarte = None if repris not in (None, '') else onduleur_non_repris_valide(getattr(calepinage, 'resultat', None))
@@ -334,6 +366,28 @@ def sans_onduleur_du_devis():
         _ONDULEUR_EN_DECISION.reset(jeton)
 
 
+#: Lot 74 — posé pendant la recherche de l'onduleur « proposé par le calcul » : la composition le choisit alors
+#: sans le nombre saisi, qui ne vaut que POUR lui (``onduleurs_minimum.onduleur_calcule_au_nombre_saisi``).
+_PROPOSE_EN_LECTURE = ContextVar('propose_en_lecture', default=False)
+
+
+def propose_en_lecture():
+    """Cherche-t-on en ce moment l'onduleur que le calcul propose (:func:`lecture_du_propose`) ?"""
+    return _PROPOSE_EN_LECTURE.get()
+
+
+@contextmanager
+def lecture_du_propose():
+    """Lot 74 — le matériel lu comme la carte Électrique le sert (:func:`onduleur_du_devis` y répond, même
+    pendant la génération), et composé sans le nombre saisi."""
+    jetons = _ONDULEUR_EN_DECISION.set(False), _PROPOSE_EN_LECTURE.set(True)
+    try:
+        yield
+    finally:
+        _ONDULEUR_EN_DECISION.reset(jetons[0])
+        _PROPOSE_EN_LECTURE.reset(jetons[1])
+
+
 def onduleur_du_devis(calepinage):
     """Rejeu 33 (fondateur : UN onduleur par calepinage, celui que le devis prendra, PARTOUT) — l'identifiant
     de l'onduleur que « Générer le devis » prendrait, lu sur la composition à blanc de l'aperçu
@@ -352,7 +406,8 @@ def onduleur_du_devis(calepinage):
     garde = calepinage.__dict__.get('_onduleur_du_devis')
     if garde is not None and garde[0] == cle:
         return garde[1]
-    reponse, _issue = _apercu_complet(calepinage, None, ids=True)
+    with lecture_du_propose():
+        reponse, _issue = _apercu_complet(calepinage, None, ids=True)
     pris = ({o.get('onduleur_produit') for o in reponse['options']}
             if reponse.get('source') == 'composition' else set())
     pris = pris.pop() if len(pris) == 1 and None not in pris else None
@@ -554,7 +609,7 @@ def _specs_du_brouillon(devis):
     composition que lit :func:`_materiel_par_option` (rôle, variante, désignation, produit) : on lit
     ce que le devis porte, rien n'est recomposé. Lot 8 (B2) — rôle résolu par :func:`_role_de_ligne`."""
     return [{'role_devis': _role_de_ligne(ligne), 'variante': ligne.variante or '',
-             'designation': ligne.designation, 'produit': ligne.produit_id}
+             'designation': ligne.designation, 'produit': ligne.produit_id, 'quantite': ligne.quantite}
             for ligne in devis.lignes.select_related('produit').order_by('ordre', 'pk')]
 
 
