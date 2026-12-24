@@ -340,7 +340,8 @@ async function deuxCartes(page, moment, ecarts = null) {
   for (const [nom, c] of [['facture', carteFacture(page)], ['max', carteMax(page)]]) {
     try {
       await expect(c, `${moment} : carte ${nom}, panneaux, kWc et % de la consommation`)
-        .toContainText(/panneaux[\s\S]*kWc[\s\S]*≈\s*\d+\s*%\s*de la consommation/, { timeout: 240_000 })
+        // Les trois valeurs sont exigées ; leur ordre dans la carte n'est pas une promesse de la tâche (la base du lot 75 écrit le % d'abord).
+        .toContainText(/^(?=[\s\S]*\d+ panneaux)(?=[\s\S]*\d+,\d+ kWc)(?=[\s\S]*≈\s*\d+\s*%\s*de la consommation)/, { timeout: 240_000 })
     } catch (e) {
       if (!ecarts) throw e
       const bandeau = aplat(await page.locator('body').innerText()).match(/calcul en cours|aucune simulation à jour|non calculée[^.]*/i)?.[0] ?? null
