@@ -8773,6 +8773,17 @@ decisions:
     date: "2026-12-24"
     source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; option recommandée par le vérificateur du 24/12 : le repli est voulu et testé, aucun code changé ; D-ACAL-235 ne vise que les lectures de la conception retenue du devis"
     taches: [ACAL2025]
+  - id: D-ACAL-363
+    question: "« Prêt à envoyer ? » : quand le calcul propose un onduleur que personne n'a désigné, la ligne est-elle « à régler » (texte d'ACAL858) ou une information ?"
+    options:
+      - cle: information_proposee
+        texte: "Une information « Proposé par le calcul » (état du code, commit 43e164e231, test `test_acal858_onduleur_du_calcul_est_propose_pas_designe`) ; sans aucun onduleur la ligne reste « à régler » ; le verdict global reste « À compléter », jamais « Publiable » ; le texte d'ACAL858 est à préciser, pas le code"
+      - cle: a_regler
+        texte: "« À régler : matériel non désigné », comme l'écrit ACAL858, même quand le calcul en propose un"
+    reponse: information_proposee
+    date: "2026-12-24"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; l'écart a été relevé par la vérification du 24/12 ; aucun code changé"
+    taches: [ACAL858]
   - id: D-ACAL-370
     question: "Onduleurs Deye : la fiche dit 5 ans dans son champ et « 10 ans » dans son texte, quelle est la garantie ?"
     options:
