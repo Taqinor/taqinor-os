@@ -492,9 +492,10 @@ def _refus_de_publication(calepinage, version, precedente):
 
     from .feu_vert import GESTE_RETENUE, verifier_avant_publication
     from .layout import avec_plafonds_gardes
+    from .resultat import appliquer_en_memoire
 
     remis = copy.copy(calepinage)
-    remis.resultat = _resultat_remis(calepinage.resultat, version)
+    appliquer_en_memoire(remis, _remise(version))
     remis.roof_layout = avec_plafonds_gardes(calepinage.roof_layout, version.roof_layout)
     precedente.calepinage = remis
     try:
@@ -602,15 +603,19 @@ def _resultat_remis(actuel, version):
     return remis
 
 
-def _remettre_le_resultat(calepinage, version):
-    from .resultat import modifier_resultat
-
+def _remise(version):
+    """Le ``modifier`` qui remet ``version`` dans un ``resultat``, pour les écrivains de ``services/resultat.py``."""
     def _remettre(resultat):
         remis = _resultat_remis(resultat, version)
         resultat.clear()
         resultat.update(remis)
+    return _remettre
 
-    modifier_resultat(calepinage, _remettre)
+
+def _remettre_le_resultat(calepinage, version):
+    from .resultat import modifier_resultat
+
+    modifier_resultat(calepinage, _remise(version))
 
 
 def ne_plus_retenir(variante, *, user=None):

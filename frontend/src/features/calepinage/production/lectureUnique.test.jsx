@@ -519,6 +519,18 @@ describe('Étape Résultats — pose à l’écran différente de la pose simul�
     expect(document.body).not.toHaveTextContent('votre pose en compte 10')
   })
 
+  it.each([
+    ['enregistrement en cours', { enregistrementEnCours: true }, {}],
+    ['simulation repartie d’elle-même', {}, { simulation_automatique: { en_cours: true, job_id: 9, manquants: [] } }],
+  ])('N23 — %s : le bandeau reste, sans « Enregistrez la pose, puis relancez la simulation »', async (_cas, props, plus) => {
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...servi(10), ...plus } })
+    publierPoseModifiee(1, true)
+    render(<MemoryRouter><EtapeResultats calepinageId={1} builderApi={poseDessinee(24, 13.2)} {...props} /></MemoryRouter>)
+    await waitFor(() => expect(bandeau()).not.toBeNull())
+    expect(bandeau()).toHaveTextContent('10 panneaux')
+    expect(bandeau()).not.toHaveTextContent(/relancez la simulation/i)
+  })
+
   it('même nombre de panneaux mais scène modifiée : le bandeau dit que les chiffres sont ceux de la pose enregistrée', async () => {
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi(10) })
     publierPoseModifiee(1, true)

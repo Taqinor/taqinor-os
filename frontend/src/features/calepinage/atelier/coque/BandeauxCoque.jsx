@@ -91,7 +91,7 @@ function lirePieces(coque, cache) {
     if (!el) continue
     if (nom === 'statut') {
       const texte = el.querySelector('#rp9-status')
-      const present = el.getAttribute('data-masque') === '0' && Boolean(texte?.textContent?.trim()) && texte.getAttribute('data-contredit') !== '1'
+      const present = el.getAttribute('data-masque') === '0' && Boolean(texte?.textContent?.trim()) && texte.getAttribute('data-contredit') !== '1' && el.getAttribute('data-repete') !== '1'
       // TEL-ENTETE — avec l'avertissement de pans superposés, la pastille porte deux textes empilés : bande haute (CSS 56).
       const deux = el.querySelector('#rp9-superposition:not([hidden]):not(:empty)')
       if (present) pieces.statut = { present, hauteur: deux ? HAUTEUR_STATUT_DOUBLE_PX : HAUTEUR_STATUT_PX }
@@ -104,10 +104,6 @@ function lirePieces(coque, cache) {
     // ils restent présents (la puce les rend).
     const replieeParNous = (nom === 'soleil' || nom === 'lecteur') && ['puce', 'masquee'].includes(coque.getAttribute(`data-pl-${nom}`))
     if (vue || replieeParNous) pieces[nom] = { present: true, hauteur: cache[nom] ?? HAUTEURS_PAR_DEFAUT[nom] }
-    // ACAL1807 — la puce de Panneaux sans phrase ne redit que les valeurs portées par la poignée du tiroir (ACAL2138).
-    if (nom === 'resume' && pieces.resume && el.matches('.cal-pan-puce') && !el.querySelector('.cal-pan-puce-phrase')) {
-      pieces.resume.doublon = Boolean(coque.querySelector('[data-tiroir="1"] .cal-tiroir-resume'))
-    }
     else if (nom === 'trace') avantPremierCoin = true
   }
   // ACAL1272 — la barre du tracé n'apparaît qu'au PREMIER coin ; elle s'insère alors AU-DESSUS de la consigne et la fait descendre
@@ -337,7 +333,8 @@ function LigneModule({ motif, bande }) {
   const allerAuxPanneaux = () => bande.current?.closest?.('.cal-coque')?.querySelector?.('[data-testid="cal-etape-panneaux"]')?.click()
   return (
     <div className="cal-alerte-entiere" data-testid="cal-a-regler-module" data-ton="a-regler" role="alert">
-      <p><strong>À régler</strong></p>
+      {/* ACAL1807 — au téléphone, bande repliée : la version courte ; « En savoir plus » rend le motif entier (56-coque-responsive.css). */}
+      <p><strong>À régler</strong><span className="cal-alerte-courte" aria-hidden="true"> : module hors catalogue</span></p>
       <p>{motif.texte}</p>
       <div>
         <button type="button" onClick={allerAuxPanneaux}>Choisir un module</button>
@@ -374,18 +371,23 @@ export function BandeauAlertes({ children, cache = false }) {
 export function StatutCarte() {
   const hote = useRef(null)
   const [masque, setMasque] = useState(false)
+  const [texte, setTexte] = useState('')
+  // ACAL1807 — le motif « module hors catalogue » est déjà dans la bande d'alertes, juste au-dessus : au téléphone la note ne le
+  // redit pas (44 px rendus à la carte, 56-coque-responsive.css).
+  const motif = useMotifARegler(hote)
+  const repete = Boolean(texte) && texte === motif?.texte
   useEffect(() => {
     const statut = hote.current?.querySelector('#rp9-status')
     if (!statut || typeof MutationObserver === 'undefined') return undefined
     // ACAL1982 — sur téléphone court la note tient sur une ligne tronquée : le texte entier reste lisible en infobulle.
-    const dire = () => { hote.current.title = [...hote.current.querySelectorAll('p')].map((p) => (p.textContent ?? '').trim()).filter(Boolean).join(' — ') }
+    const dire = () => { setTexte((statut.textContent ?? '').trim()); hote.current.title = [...hote.current.querySelectorAll('p')].map((p) => (p.textContent ?? '').trim()).filter(Boolean).join(' — ') }
     dire()
     const obs = new MutationObserver(() => { setMasque(false); dire() })
     obs.observe(statut, { childList: true, characterData: true, subtree: true })
     return () => obs.disconnect()
   }, [])
   return (
-    <div ref={hote} className="cal-coque-statut" data-masque={masque ? '1' : '0'}>
+    <div ref={hote} className="cal-coque-statut" data-masque={masque ? '1' : '0'} data-repete={repete ? '1' : '0'}>
       <BuilderStatut />
       <button type="button" className="cal-coque-statut-fermer" aria-label="Masquer ce message"
         onClick={() => setMasque(true)}>

@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5397, operations: 8267, components: 4161}
+counts: {paths: 5399, operations: 8271, components: 4162}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -712,6 +712,8 @@ operations:
 - get /api/django/calepinage/moteur/resultat/{job_id}/ -> django_calepinage_moteur_resultat_retrieve
 - get /api/django/calepinage/parametres/ -> django_calepinage_parametres_retrieve
 - put /api/django/calepinage/parametres/ -> django_calepinage_parametres_update
+- get /api/django/calepinage/parametres/facteur-co2/ -> django_calepinage_parametres_facteur_co2_retrieve
+- put /api/django/calepinage/parametres/facteur-co2/ -> django_calepinage_parametres_facteur_co2_update
 - get /api/django/calepinage/parametres/profils-types/ -> django_calepinage_parametres_profils_types_retrieve
 - put /api/django/calepinage/parametres/profils-types/ -> django_calepinage_parametres_profils_types_update
 - post /api/django/calepinage/parametres/recalculer-simulations/ -> django_calepinage_parametres_recalculer_simulations_create
@@ -4890,6 +4892,8 @@ operations:
 - get /api/v1/calepinage/moteur/resultat/{job_id}/ -> v1_calepinage_moteur_resultat_retrieve
 - get /api/v1/calepinage/parametres/ -> v1_calepinage_parametres_retrieve
 - put /api/v1/calepinage/parametres/ -> v1_calepinage_parametres_update
+- get /api/v1/calepinage/parametres/facteur-co2/ -> v1_calepinage_parametres_facteur_co2_retrieve
+- put /api/v1/calepinage/parametres/facteur-co2/ -> v1_calepinage_parametres_facteur_co2_update
 - get /api/v1/calepinage/parametres/profils-types/ -> v1_calepinage_parametres_profils_types_retrieve
 - put /api/v1/calepinage/parametres/profils-types/ -> v1_calepinage_parametres_profils_types_update
 - post /api/v1/calepinage/parametres/recalculer-simulations/ -> v1_calepinage_parametres_recalculer_simulations_create
@@ -10495,6 +10499,7 @@ components:
 - CalepinageExplications
 - CalepinageExportLayout
 - CalepinageExportProjet
+- CalepinageFacteurCo2
 - CalepinageFixationBom
 - CalepinageFixationChoix
 - CalepinageFixationRequeteRequest

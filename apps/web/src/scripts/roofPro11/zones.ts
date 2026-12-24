@@ -38,7 +38,7 @@ import {
 import { memoriserSensDuPan } from './orientationDocument'; // lot 21
 import { mentionDoublons, signalerPansSuperposes } from './panneauxEnDouble'; // P102-01
 import { panDejaRange } from './epingleSite'; // lot 69 — un pan démesuré déjà rangé est gardé
-import { celluleSurfaceDuPan, computePanStats, computeSiteStats, etiquettePanExistant,hasMultipleBuildings, htmlTableSite, libelleBatiment, type PanStat } from './panStats'; // CALX126, ACAL1431
+import { celluleSurfaceDuPan, computePanStats, computeSiteStats, etiquettePanExistant,hasMultipleBuildings, htmlTableSite, libelleBatiment, panTourneAuNord, type PanStat } from './panStats'; // CALX126, ACAL1431
 // CALX109/CALX110 câblage — le catalogue de modules de la société et le module posé sur
 // CHAQUE pan. `moduleSelect.ts` est PUR (aucun DOM) : c'est ici, dans le panneau du pan, que
 // le choix devient visible, et c'est de là qu'il repart vers le pavage et le document.
@@ -498,6 +498,8 @@ export interface ZonesDeps {
   setStatus?: (msg: string) => void;
   /** ACAL410 — appelé à chaque rendu de la liste des pans (les puces « Forme du toit » s'y recalent). */
   apresRendu?: () => void;
+  /** BATIMENT-AFFICHE — relire le panneau Bâtiment après un rattachement du pan. */
+  relireBatiment?: () => void;
   /** ACAL554 — active un pan (« Voir » : charge et re-pave) ; absent, le report de réglages est indisponible. */
   selectArea?: (id: string) => void;
   /** ACAL728 — accès solaire moyen (0..1) du calcul VIVANT du pan actif ; absent, l'enregistré sert. */
@@ -681,7 +683,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
         const active = a.id === activeAreaId;
         const panels = r ? fmt(r.panels) : '—';
         const kwcPan = r ? kwcDeLaPose(a, r).kwc : null; // Lot 22 — même calcul que le total du site, au module du pan
-        const kwc = r ? (kwcPan == null ? '—' : `${kwcPan.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc`) : a.vertices.length >= 3 ? 'non calculé' : 'à tracer';
+        const kwc = r ? (kwcPan == null ? '—' : `${kwcPan.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc`) : a.vertices.length >= 3 ? (panTourneAuNord(pansVivants.find((p) => p.id === a.id) ?? a) ? 'aucune pose (face au nord)' : 'non calculé') : 'à tracer';
         const rowClass = active
           ? 'border-brass-400 bg-brass-400/10'
           : 'border-white/10 bg-nuit-900/40';
@@ -1375,6 +1377,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const trimmed = buildingId.trim();
     a.buildingId = trimmed ? trimmed : undefined;
     renderAreasPanel();
+    deps.relireBatiment?.(); // BATIMENT-AFFICHE — sinon le panneau garde l'ancien bâtiment
   }
 
   return {

@@ -22,6 +22,7 @@ from apps.parametres.services import enregistrer_facteur_co2
 from apps.parametres.validateurs_co2 import (
     DATE_FUTURE, MAXI_G, MINI_G, SOURCE_MANQUANTE, refus_facteur_co2,
 )
+from core.champs_stricts import ChaineStricte
 from core.parseurs import PARSEURS_JSON
 from core.permissions import ScopedPermission
 
@@ -51,10 +52,46 @@ _CHAMP = {
 }
 
 
+#: Les chaînes décimales acceptées (0,01 à 2, au plus 5 décimales), telles
+#: que le schéma les publie : un « minimum » OpenAPI ne borne pas une chaîne.
+_MOTIF_KG = (r'^(0\.([1-9][0-9]{0,4}|0[1-9][0-9]{0,3})'
+             r'|1(\.[0-9]{1,5})?|2(\.0{1,5})?)$')
+_SOURCE = {'type': 'string', 'maxLength': 200}
+_VIDE = {'type': 'string', 'nullable': True, 'enum': [None]}
+
+
+def _trois(valeur, date, source):
+    return {'type': 'object',
+            'required': ['valeur_kg_kwh', 'date', 'source'],
+            'properties': {'valeur_kg_kwh': valeur, 'date': date,
+                           'source': source}}
+
+
+#: Le corps du ``PUT`` tel que la validation l'exige : les trois renseignés, ou
+#: les trois vides. La date future reste refusée par le serveur seul (OpenAPI
+#: ne sait pas dire « pas après aujourd'hui »).
+_CORPS = {'oneOf': [
+    _trois({'type': 'string', 'pattern': _MOTIF_KG},
+           {'type': 'string', 'format': 'date'},
+           dict(_SOURCE, pattern=r'^[^\u0000]*[^\s\u0000][^\u0000]*$')),
+    _trois(_VIDE, _VIDE, dict(_SOURCE, pattern=r'^\s*$')),
+]}
+
+
+class _KgEnChaine(serializers.DecimalField):
+    """La valeur voyage en CHAÎNE décimale (contrat) : un nombre JSON est
+    refusé, comme le schéma le dit."""
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str):
+            self.fail('invalid')
+        return super().to_internal_value(data)
+
+
 class FacteurCo2Serializer(serializers.Serializer):
     """Les trois vont ensemble : tous renseignés, ou tous vides (retrait)."""
 
-    valeur_kg_kwh = serializers.DecimalField(
+    valeur_kg_kwh = _KgEnChaine(
         max_digits=8, decimal_places=5, allow_null=True,
         min_value=MINI_KG, max_value=MAXI_KG,
         error_messages={
@@ -65,9 +102,11 @@ class FacteurCo2Serializer(serializers.Serializer):
     date = serializers.DateField(
         allow_null=True,
         error_messages={'invalid': 'Saisissez une date (jour, mois, année).'})
-    source = serializers.CharField(
+    source = ChaineStricte(
         max_length=200, allow_blank=True,
-        error_messages={'max_length': 'La source tient en 200 caractères.'})
+        error_messages={
+            'invalid': 'Saisissez la source en texte.',
+            'max_length': 'La source tient en 200 caractères.'})
 
     def validate(self, donnees):
         kg = donnees.get('valeur_kg_kwh')
@@ -119,7 +158,8 @@ class FacteurCo2View(APIView):
     def get(self, request, *args, **kwargs):
         return Response(_reponse(getattr(request.user, 'company', None)))
 
-    @extend_schema(request=FacteurCo2Serializer, responses={200: _FORME})
+    @extend_schema(request={'application/json': _CORPS},
+                   responses={200: _FORME})
     def put(self, request, *args, **kwargs):
         exiger_droit_reglages_societe(request.user)  # D-ACAL-104
         company = getattr(request.user, 'company', None)

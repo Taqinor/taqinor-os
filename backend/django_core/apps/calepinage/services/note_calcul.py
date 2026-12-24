@@ -619,11 +619,14 @@ def _instant_du_maroc(texte):
     return local.strftime('%d/%m/%Y à %H h %M')
 
 
-def _pied_de_page(provenance):
-    """La date du calcul, seule mention de provenance imprimée (R92-10)."""
+def _pied_de_page(provenance, *, version=''):
+    """La date du calcul, seule mention de provenance imprimée (R92-10), et
+    l'instant où la pose a été enregistrée (D107-14)."""
     termes = []
     if provenance.get('calcule_le'):
         termes.append('calculé le %s' % _instant_du_maroc(provenance['calcule_le']))
+    if version:
+        termes.append(version)
     return ' · '.join(termes)
 
 
@@ -801,7 +804,7 @@ def _html_de_note_calcul(note, *, garde=True):
         'mentions_etat': ''.join(
             '<p class="note">%s</p>' % escape(mention)
             for mention in note.get('mentions_etat') or ()),
-        'pied': escape(_pied_de_page(provenance),
+        'pied': escape(_pied_de_page(provenance, version=note.get('version') or ''),
                        quote=True).replace('"', ''),
         'mention_simulee': escape(
             'Grandeurs issues du calcul — aucune n\'est saisie à la main dans '
@@ -877,9 +880,11 @@ def rendre_note_calcul(calepinage, *, company=None, site=None, identite=None,
     if styles is None:
         styles = styles_de_societe(company)
     from .documents.gabarit_document import etat_de_conception
+    from .versions import mention_de_version
 
     servi, stocke = _resultat_servi_et_stocke(calepinage)
     note = _construire_note_calcul(servi, site=site, identite=identite,
                                    styles=styles, stocke=stocke,
                                    etat=etat_de_conception(calepinage))
+    note['version'] = mention_de_version(calepinage)
     return render_pdf(html=_html_de_note_calcul(note), company=company)

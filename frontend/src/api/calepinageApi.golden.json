@@ -183,7 +183,10 @@
   ],
   "calepinages.comparer": [
     {
-      "config": null,
+      "config": {
+        "silencieuxExpiration": true,
+        "timeout": 60000
+      },
       "data": null,
       "url": "/calepinage/calepinages/7/comparer/",
       "verbe": "get"
@@ -500,7 +503,9 @@
   ],
   "calepinages.enregistrerEditionSld": [
     {
-      "config": null,
+      "config": {
+        "k": 1
+      },
       "data": 3,
       "url": "/calepinage/calepinages/7/schema-unifilaire/",
       "verbe": "post"
@@ -1442,6 +1447,14 @@
       "verbe": "get"
     }
   ],
+  "parametres.enregistrerFacteurCo2": [
+    {
+      "config": 3,
+      "data": 7,
+      "url": "/calepinage/parametres/facteur-co2/",
+      "verbe": "put"
+    }
+  ],
   "parametres.enregistrerProfilsTypes": [
     {
       "config": null,
@@ -1450,6 +1463,14 @@
       },
       "url": "/calepinage/parametres/profils-types/",
       "verbe": "put"
+    }
+  ],
+  "parametres.facteurCo2": [
+    {
+      "config": null,
+      "data": null,
+      "url": "/calepinage/parametres/facteur-co2/",
+      "verbe": "get"
     }
   ],
   "parametres.get": [
