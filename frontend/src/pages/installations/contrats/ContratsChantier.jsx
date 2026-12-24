@@ -18,12 +18,20 @@ import {
   actionPrincipale, codeErreur, detailErreur, formaterDh, grouperParRang, idTitreActe,
 } from './outils'
 
-// Ce que le lien WhatsApp permet au client, dit AVANT d'ouvrir WhatsApp.
-const DESCRIPTION_WA_A_SIGNER = 'Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp. '
-  + 'Le lien ouvre l’acte sans compte, pendant 30 jours : le client le lit, puis le signe sur son '
-  + 'téléphone (son nom, sa signature au doigt). Il ne montre plus rien si l’acte est rouvert.'
-const DESCRIPTION_WA_REMIS = 'Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp. '
-  + 'Le lien ouvre l’acte sans compte, pendant 30 jours ; il ne montre plus rien si l’acte est rouvert.'
+// Ce que le lien WhatsApp permet au client, dit AVANT d'ouvrir WhatsApp. ACTR46 :
+// le numéro destinataire et la durée du lien sont ceux que le SERVEUR sert —
+// une clé absente est tue, jamais remplacée par un nombre écrit ici.
+function descriptionWhatsApp(wa) {
+  const destinataire = wa.phone ? ` À : ${wa.phone}.` : ''
+  const jours = Number.isFinite(wa.duree_jours)
+    ? `, pendant ${wa.duree_jours} jour${wa.duree_jours > 1 ? 's' : ''}` : ''
+  const suite = wa.signable
+    ? ' : le client le lit, puis le signe sur son téléphone (son nom, sa signature au doigt). '
+      + 'Il ne montre plus rien si l’acte est rouvert.'
+    : ' ; il ne montre plus rien si l’acte est rouvert.'
+  return `Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp.${destinataire} `
+    + `Le lien ouvre l’acte sans compte${jours}${suite}`
+}
 
 // Dit par le dossier servi (`chantier.annule`) comme par son refus 409 `chantier_annule`.
 const BANDEAU_ANNULE = 'Ce chantier est annulé : les actes non signés sont annulés, aucun geste '
@@ -181,6 +189,7 @@ function OngletContrats({
         reference: acte.reference, message: data?.message ?? '',
         url: data?.url ?? '', wa_url: data?.wa_url ?? '',
         signable: !!data?.signable,
+        phone: data?.phone ?? '', duree_jours: data?.duree_jours,
       })
     } catch (err) {
       noterErreur(acte.id, await detailErreur(err))
@@ -436,7 +445,7 @@ function OngletContrats({
       <ApercuWhatsAppDialog
         apercu={waApercu}
         titre={<>{waApercu?.signable ? 'Faire signer' : 'Envoyer'} par WhatsApp — {waApercu?.reference}</>}
-        description={waApercu?.signable ? DESCRIPTION_WA_A_SIGNER : DESCRIPTION_WA_REMIS}
+        description={waApercu && descriptionWhatsApp(waApercu)}
         onFermer={() => setWaApercu(null)}
         onOuvrir={ouvrirWhatsApp}
       />

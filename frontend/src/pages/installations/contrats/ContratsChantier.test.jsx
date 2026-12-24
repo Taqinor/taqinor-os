@@ -543,6 +543,38 @@ describe('Onglet Contrats', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     })
 
+    // ACTR46 — numéro et durée lus AVANT d'ouvrir WhatsApp, tels que le serveur les sert.
+    it.each([[30, 'pendant 30 jours'], [7, 'pendant 7 jours'], [1, 'pendant 1 jour :']])(
+      'le dialogue dit le numéro et la durée servis (%s)', async (duree, attendu) => {
+        expect(envoi().duree_jours).toBe(30)
+        documentsApiMock.whatsappActe.mockResolvedValue({ data: { ...envoi(), duree_jours: duree } })
+        const user = userEvent.setup()
+        monter()
+        await screen.findByText("Contrat d'installation")
+        await user.click(within(carte("Contrat d'installation")).getByRole('button', { name: 'Envoyer par WhatsApp' }))
+        const boite = await screen.findByRole('dialog')
+        const texte = within(boite).getByText(/Rien n’est encore envoyé/)
+        expect(texte).toHaveTextContent(`À : ${envoi().phone}.`)
+        expect(texte).toHaveTextContent(attendu)
+        if (duree !== 30) expect(texte).not.toHaveTextContent('30 jours')
+        expect(within(boite).getByRole('button', { name: 'Ouvrir WhatsApp' })).toBeEnabled()
+        expect(ouvrir).not.toHaveBeenCalled()
+      },
+    )
+
+    it('durée ou numéro non servis : le dialogue les tait, sans rien inventer', async () => {
+      const { duree_jours: _d, phone: _p, ...sans } = envoi()
+      documentsApiMock.whatsappActe.mockResolvedValue({ data: sans })
+      const user = userEvent.setup()
+      monter()
+      await screen.findByText("Contrat d'installation")
+      await user.click(within(carte("Contrat d'installation")).getByRole('button', { name: 'Envoyer par WhatsApp' }))
+      const texte = within(await screen.findByRole('dialog')).getByText(/Rien n’est encore envoyé/)
+      expect(texte).not.toHaveTextContent(/jours?\b/)
+      expect(texte).not.toHaveTextContent('À :')
+      expect(texte).toHaveTextContent('Le lien ouvre l’acte sans compte :')
+    })
+
     it('acte non signable depuis le lien (signé, quitus) : le dialogue remet le document', async () => {
       documentsApiMock.whatsappActe.mockResolvedValue({ data: { ...envoi(), signable: false } })
       const user = userEvent.setup()
