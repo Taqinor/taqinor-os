@@ -1023,6 +1023,36 @@ describe('UN-CHIFFRE-CLIENT — le nombre de panneaux montré est la pose SERVIE
   })
 })
 
+describe('UN-CHIFFRE-CLIENT — `resultat/` sans réponse : l’écran client le dit, sans chiffre recompté', () => {
+  const ILLISIBLE = 'Les chiffres de cette installation n’ont pas pu être lus.'
+  const ATTENTE = 'Lecture des chiffres de votre installation…'
+  const ecran = () => screen.getByTestId('cal-vue-client').textContent
+  for (const [cas, chiffrage] of [['conception servie', CHIFFRAGE], ['sans conception', null]]) {
+    it(`lecture en échec, ${cas} : la phrase et « Réessayer », qui relit ; jamais « à la mise à jour de la conception »`, async () => {
+      api.designContext.mockResolvedValue(contexteAvec(chiffrage))
+      api.resultat.mockRejectedValue(Object.assign(new Error('500'), { response: { status: 500 } }))
+      rendre()
+      await screen.findByTestId('client-plan')
+      await waitFor(() => expect(ecran()).toContain(ILLISIBLE))
+      expect(chiffres()).toHaveLength(0)
+      expect(ecran()).not.toMatch(/mise à jour de la conception|500|panneaux|kWc|kWh/)
+      api.resultat.mockResolvedValue({ data: RESULTAT })
+      fireEvent.click(within(screen.getByTestId('cal-vue-client')).getByRole('button', { name: 'Réessayer' }))
+      await waitFor(() => expect(chiffres()).toHaveLength(3))
+      expect(ecran()).not.toContain(ILLISIBLE)
+    })
+    it(`lecture en cours, ${cas} : l’attente est dite, aucune phrase de mise à jour`, async () => {
+      api.designContext.mockResolvedValue(contexteAvec(chiffrage))
+      api.resultat.mockImplementation(() => new Promise(() => {}))
+      rendre()
+      await screen.findByTestId('client-plan')
+      expect(ecran()).toContain(ATTENTE)
+      expect(chiffres()).toHaveLength(0)
+      expect(ecran()).not.toMatch(/mise à jour de la conception|pas pu être lus/)
+    })
+  }
+})
+
 /* ACAL1837 — « Montrer au client » au téléphone sur sa maquette v2 : l'attente présentable, la carte bleu nuit,
    le pied (chevron, partage). Aucun chiffre ni prix de plus : seules les données servies. */
 describe('ACAL1837 — le téléphone sur sa maquette v2', () => {

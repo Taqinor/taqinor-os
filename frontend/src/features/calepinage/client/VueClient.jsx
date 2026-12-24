@@ -50,7 +50,7 @@ function VueClient2D({ id, donnees: d, etat, onReessayer = null }) {
         {d.moteurEchec && <AvisMoteurEchec />}
       </div>
       <div className="cal-client-corps">
-        <TuilesClient tuiles={d.tuiles} ville={d.ville} bureau={bureau} />
+        <TuilesClient tuiles={d.tuiles} ville={d.ville} bureau={bureau} lecture={d.lecture} onReessayer={d.reessayer} />
       </div>
       <PiedClient id={id} contexte={d.contexte} />
     </div>

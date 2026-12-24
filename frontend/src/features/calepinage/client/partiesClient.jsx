@@ -170,7 +170,19 @@ function Chiffre({ tuile }) {
  * bureau) avec sa pilule (lot 23 : le mot de l'atelier, `tuile.etiquette` — « Simulation à jour » ou « Conception »), puis les autres chiffres SERVIS (panneaux, couverture ou puissance) ; une
  * donnée non servie est omise, jamais fabriquée. Au bureau, le sur-titre et les mentions entrent dans la carte.
  */
-export function TuilesClient({ tuiles, ville, bureau = false }) {
+export function TuilesClient({ tuiles, ville, bureau = false, lecture = 'ok', onReessayer = null }) {
+  // UN-CHIFFRE-CLIENT — sans réponse de `resultat/`, l'écran dit l'attente ou l'échec de la LECTURE, jamais un silence.
+  if (lecture === 'chargement') {
+    return <p className="cal-client-mention" role="status" data-zone="client-lecture">Lecture des chiffres de votre installation…</p>
+  }
+  if (lecture === 'echec') {
+    return (
+      <p className="cal-client-mention" role="status" data-zone="client-lecture">
+        {'Les chiffres de cette installation n’ont pas pu être lus. '}
+        <button type="button" className="cal-client-repli-reessayer" onClick={onReessayer}>Réessayer</button>
+      </p>
+    )
+  }
   const kwh = tuiles.find((t) => t.cle === 'kwh') ?? null
   const autres = tuiles.filter((t) => t.cle !== 'kwh' && t.cle !== 'miseajour')
   return (

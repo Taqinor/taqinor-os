@@ -320,8 +320,11 @@ export function useDonneesClient(id, { contexte: contexteServi = null, lireConte
     contexte, // D-ACAL-191 — le pied y lit le devis lié et le lead (« Envoyer le lien »)
     plan: ok ? planDessus(document, moteur) : null,
     moteurEchec, // ACAL1353 — le moteur n'a pas pu se charger : plan 2D des pans seul ; l'écran le dit (`AvisMoteurEchec`)
+    // UN-CHIFFRE-CLIENT — `resultat/` en cours ou en échec : aucune tuile (ni « à la mise à jour de la conception », qui
+    // accuserait la conception) ; la carte dit l'attente ou l'échec (`TuilesClient`).
+    lecture: lectureResultat.etat,
     // ACAL2023 — la conception courante servie (bloc `chiffrage` du design-context) : la vue ne calcule rien.
-    tuiles: ok ? tuilesClient(document, resultat, contexte?.chiffrage ?? null, moteur) : [],
+    tuiles: ok && lectureResultat.etat === 'ok' ? tuilesClient(document, resultat, contexte?.chiffrage ?? null, moteur) : [],
     // Le nom servi du projet ; sinon le client du devis lié (servi) ; sinon le nom que l'atelier donne lui-même
     // au calepinage (« Calepinage N », coque/projet.js).
     titre: (contexte?.calepinage?.titre ?? '').trim() || (contexte?.calepinage?.devis_lie?.client_nom ?? '').trim()
