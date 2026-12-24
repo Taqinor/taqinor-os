@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // ACAL584 — alignement des rangées par post-traitement du pavage (fonction pure, sans DOM).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeMaps, loadTool, setupDom } from '../../../tests/estimatorRuntimePro11.harnais';
+import { fakeMaps, loadTool, setBill, setupDom, traceRoof, txt } from '../../../tests/estimatorRuntimePro11.harnais';
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
 import { alignerRangees, montrerSelonToit, monterAlignementRangees, EVT_POSE_RELUE, pavagePoseDe, retraitAlignementM, peindreMargeAppliquee, MOTIF_ORIGINE_INCONNUE, avecRive } from './alignementRangees';
 import { readFileSync } from 'node:fs';
@@ -21,10 +21,20 @@ import { type LayoutPlan } from './types';
 import { deserializeLayout, serializeLayout } from './prefill'; // ACAL2072 — persistance
 
 // ACAL2072 — le contexte du VRAI outil : la scène WebGL est absente en jsdom, on relève le `ctx` que l'outil lui passe.
-const pris: { ctx: Ctx | null } = { ctx: null };
+const pris: { ctx: Ctx | null; pave?: boolean } = { ctx: null };
 vi.mock('./scene3d', async (orig) => {
   const reel = await orig<typeof import('./scene3d')>();
-  return { ...reel, createScene3d: (ctx: Ctx, ...r: unknown[]) => { pris.ctx = ctx; return (reel.createScene3d as (...a: unknown[]) => unknown)(ctx, ...r); } };
+  return { ...reel, createScene3d: (ctx: Ctx, ...r: unknown[]) => {
+    pris.ctx = ctx;
+    const api = (reel.createScene3d as (...a: unknown[]) => { renderScene: (...a: unknown[]) => void })(ctx, ...r);
+    const rendre = api.renderScene;
+    // `pave` : sans WebGL le rendu s'arrête avant de publier le plan ; on publie celui du VRAI solveur, comme lui.
+    api.renderScene = (...a: unknown[]) => {
+      if (pris.pave && !a[6]) Object.assign(ctx, { layoutPlan: { pack: a[0], grid: a[1], tiltDeg: a[2], family: a[3], flush: a[5] ?? false }, layoutOptimalCount: Math.round(a[4] as number), layoutState: null });
+      rendre(...a);
+    };
+    return api;
+  } };
 });
 
 // ACAL890 — compteur des comparaisons de chevauchement (le contrôle réel est appelé tel quel).
@@ -939,4 +949,71 @@ describe('Aligner les rangées — 200 toits pavés tirés au hasard (graine fix
     expect(bouges).toBeGreaterThan(150);
     expect(echecs).toEqual([]);
   }, 120_000);
+});
+
+// FAIT A — « Retirer un panneau » s'annule : l'outil réel, le vrai solveur, les boutons de l'écran.
+describe('FAIT A — outil monté : Annuler rend le panneau retiré, Rétablir le retire de nouveau', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0; pris.ctx = null; pris.pave = true;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    vi.stubGlobal('confirm', () => true); // changer la marge d'une pose retouchée demande confirmation
+  });
+  afterEach(() => { pris.pave = false; vi.unstubAllGlobals(); vi.resetModules(); });
+
+  const attendre = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const cliquer = (sel: string) => (document.querySelector(sel) as HTMLButtonElement).click();
+  async function poser() {
+    const init = await loadTool();
+    init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document) });
+    setBill('2000');
+    traceRoof(fakeMaps[0], 16);
+    await attendre(50);
+    cliquer('#rp9-layout-toggle');
+    return pris.ctx!;
+  }
+  /** Ce que l'écran annonce (compte, puissance) et les places réellement occupées. */
+  const pose = (ctx: Ctx) => ({
+    compte: txt('rp9-layout-count'),
+    puissance: txt('rp9-layout-kwc'),
+    positions: [...ctx.layoutState!.occupied].sort((a, b) => a - b).map((i) => { const c = ctx.layoutState!.cells[i]; return `${c.cx.toFixed(3)};${c.cy.toFixed(3)}`; }),
+  });
+
+  it('un retrait, puis plusieurs : chaque Annuler rend compte, puissance et positions ; Rétablir retire de nouveau', async () => {
+    const ctx = await poser();
+    const depart = pose(ctx);
+    const n = depart.positions.length;
+    expect(n).toBeGreaterThan(3);
+    cliquer('#rp9-layout-minus');
+    const moinsUn = pose(ctx);
+    expect(moinsUn.positions).toHaveLength(n - 1);
+    expect(moinsUn.puissance).not.toBe(depart.puissance);
+    ctx.annulerGeste!.annuler();
+    expect(pose(ctx)).toEqual(depart);
+    ctx.annulerGeste!.retablir();
+    expect(pose(ctx)).toEqual(moinsUn);
+    ctx.annulerGeste!.annuler();
+    // Plusieurs d'un coup (le geste « retirer la sélection ») : un seul Annuler rend tout.
+    expect(ctx.poseALaMain!.retirer([...ctx.layoutState!.occupied].slice(0, 3))).toBe(3);
+    const moinsTrois = pose(ctx);
+    expect(moinsTrois.positions).toHaveLength(n - 3);
+    ctx.annulerGeste!.annuler();
+    expect(pose(ctx)).toEqual(depart);
+    ctx.annulerGeste!.retablir();
+    expect(pose(ctx)).toEqual(moinsTrois);
+  });
+
+  it('retrait puis changement de marge : deux Annuler ramènent la pose retouchée puis la pose d’origine', async () => {
+    const ctx = await poser();
+    const depart = pose(ctx);
+    cliquer('#rp9-layout-minus');
+    const moinsUn = pose(ctx);
+    cliquer('[data-margin="remove"]');
+    await attendre(300);
+    expect(pose(ctx), 'le changement de marge repave').not.toEqual(moinsUn);
+    ctx.annulerGeste!.annuler();
+    expect(pose(ctx)).toEqual(moinsUn);
+    ctx.annulerGeste!.annuler();
+    expect(pose(ctx)).toEqual(depart);
+  });
 });
