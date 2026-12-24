@@ -1006,6 +1006,9 @@
       "valeurs": {
         "pertes": "production.total.total_loss_pct"
       },
+      "decimales": {
+        "pertes": 1
+      },
       "geste": "L'onglet Pertes détaille chaque étape et sa source.",
       "lexique": null,
       "ecrans": [

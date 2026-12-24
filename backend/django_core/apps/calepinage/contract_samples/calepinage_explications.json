@@ -1,6 +1,6 @@
 {
   "endpoint": "GET /api/django/calepinage/calepinages/explications/",
-  "pourquoi": "ACAL870 (M0, PACT10) — le registre des EXPLICATIONS : une entrée par grandeur ou verdict affiché à l'écran (aujourd'hui 195 grandeurs lues, 96 sans aucune explication). Action de LISTE sans `pk` (comme `calepinage_profil_depart.json`) : le registre est le même pour tous les calepinages, les valeurs viennent du résultat SERVI du calepinage ouvert. Posé SEUL avant son service et sa route (ACAL871) et son composant (ACAL872, lu par `reponseContrat('calepinage', 'calepinage_explications')`) ; les phrases par famille viennent d'ACAL873-878. Chaque entrée : `cle` (la grandeur affichée), `famille`, `phrase` à trous `{nom}`, `valeurs` {nom: chemin dans le résultat servi, ex. `electrique.verdicts[voc_cold_under_vmax].temperature_c` = le verdict de ce code}, `geste` (quoi faire), `lexique` (terme du lexique, ou null) et `ecrans` (onglets où la grandeur s'affiche). RÈGLES : une phrase dit la CAUSE et le GESTE ; elle n'insère QUE des valeurs servies, par leurs trous — aucun chiffre écrit dans la phrase ; elle ne cite ni clé interne, ni chemin de code, ni `::`, `[]`, `.py`. Une valeur absente du résultat servi n'est jamais devinée : la phrase n'est alors pas affichée. Le registre CITE les sources déjà servies (ex. `motif_omission` et `source` par étape de `calepinage_pertes_cascade.json`), il ne les recopie pas.",
+  "pourquoi": "ACAL870 (M0, PACT10) — le registre des EXPLICATIONS : une entrée par grandeur ou verdict affiché à l'écran (aujourd'hui 195 grandeurs lues, 96 sans aucune explication). Action de LISTE sans `pk` (comme `calepinage_profil_depart.json`) : le registre est le même pour tous les calepinages, les valeurs viennent du résultat SERVI du calepinage ouvert. Posé SEUL avant son service et sa route (ACAL871) et son composant (ACAL872, lu par `reponseContrat('calepinage', 'calepinage_explications')`) ; les phrases par famille viennent d'ACAL873-878. Chaque entrée : `cle` (la grandeur affichée), `famille`, `phrase` à trous `{nom}`, `valeurs` {nom: chemin dans le résultat servi, ex. `electrique.verdicts[voc_cold_under_vmax].temperature_c` = le verdict de ce code}, `geste` (quoi faire), `lexique` (terme du lexique, ou null) et `ecrans` (onglets où la grandeur s'affiche). RÈGLES : une phrase dit la CAUSE et le GESTE ; elle n'insère QUE des valeurs servies, par leurs trous — aucun chiffre écrit dans la phrase ; elle ne cite ni clé interne, ni chemin de code, ni `::`, `[]`, `.py`. Une valeur absente du résultat servi n'est jamais devinée : la phrase n'est alors pas affichée. Le registre CITE les sources déjà servies (ex. `motif_omission` et `source` par étape de `calepinage_pertes_cascade.json`), il ne les recopie pas. `decimales` (facultatif) {nom: nombre de décimales} : un nombre qu'une tuile écrit avec des décimales fixes s'écrit pareil dans la phrase.",
   "exemple": {
     "entrees": [
       {
@@ -14,6 +14,20 @@
         },
         "geste": "Pour une valeur prudente, regardez la production atteinte 9 années sur 10.",
         "lexique": "production annuelle",
+        "ecrans": ["production"]
+      },
+      {
+        "cle": "production.pertes_totales",
+        "famille": "production",
+        "phrase": "Au total, {pertes} % de l'énergie reçue par les panneaux est perdue avant le compteur : chaleur, poussière, câbles, onduleur et ombre.",
+        "valeurs": {
+          "pertes": "production.total.total_loss_pct"
+        },
+        "decimales": {
+          "pertes": 1
+        },
+        "geste": "L'onglet Pertes détaille chaque étape et sa source.",
+        "lexique": null,
         "ecrans": ["production"]
       },
       {
