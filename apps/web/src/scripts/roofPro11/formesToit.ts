@@ -14,6 +14,7 @@ import type { LngLat } from '../../lib/roof';
 import { areaLabel, type AreaRecord } from '../../lib/roofAreas';
 import { pointeurTactile } from './etatVide';
 import { generateRoofShapePans, type RoofShapePreset } from './scene3d';
+import { CHAMPS_AILES, estFormeAiles } from './toitParCotes';
 import { buildAreasFromShape, prochainId } from './zones';
 
 export const FORMES_TOIT: ReadonlyArray<{ forme: RoofShapePreset; libelle: string }> = [
@@ -180,6 +181,8 @@ export interface FormesToitDeps {
   /** R45-6 / ACAL2126 — « 1 pan » sur un toit d'UN pan : le geste « type de toit » en pente (`setRoofType('pitched')`), `false` s'il est refusé. */
   remettreEnPente?: () => boolean;
   setStatus: (msg: string) => void;
+  /** E110-1 — la forme retenue avant tout contour a changé : les champs de cotes suivent. */
+  surChoix?: () => void;
 }
 
 /** Monte la rangée de puces ; `rafraichir` la montre seulement contour fermé. Dans l'atelier plein écran
@@ -189,6 +192,7 @@ export interface FormesToitDeps {
 export function monterFormesToit(deps: FormesToitDeps): {
   rafraichir: () => void;
   cliquer: (f: RoofShapePreset) => VerdictForme;
+  formeEnAttente: () => RoofShapePreset | null;
 } {
   let choisie: RoofShapePreset | 'libre' | null = null;
   let deduite: RoofShapePreset | null = null; // la forme que portent les pans rouverts (`formeDuToit`)
@@ -202,8 +206,10 @@ export function monterFormesToit(deps: FormesToitDeps): {
       enAttente = forme;
       choisie = forme;
       marquer();
+      deps.surChoix?.();
       const libelle = FORMES_TOIT.find((f) => f.forme === forme)?.libelle ?? forme;
-      const motif = `Forme « ${libelle} » choisie : saisissez la longueur et la largeur puis « Créer le toit » — il sera découpé dans cette forme.`;
+      const ailes = estFormeAiles(forme) ? `, puis « ${CHAMPS_AILES[forme][0]} » et « ${CHAMPS_AILES[forme][1]} »,` : '';
+      const motif = `Forme « ${libelle} » choisie : saisissez la longueur et la largeur${ailes} puis « Créer le toit » — il sera découpé dans cette forme.`;
       deps.setStatus(motif);
       return { ok: false, motif };
     }
@@ -243,7 +249,8 @@ export function monterFormesToit(deps: FormesToitDeps): {
     cliquer(forme);
   };
   const ancre = deps.ancre;
-  if (!ancre || typeof document === 'undefined' || !ancre.parentElement) return { rafraichir: appliquerEnAttente, cliquer };
+  const formeEnAttente = () => enAttente;
+  if (!ancre || typeof document === 'undefined' || !ancre.parentElement) return { rafraichir: appliquerEnAttente, cliquer, formeEnAttente };
   const enCoque = typeof ancre.closest === 'function' && ancre.closest('.cal-coque') !== null;
   const rangee = document.createElement('div');
   rangee.id = 'rp9-formes-toit';
@@ -269,6 +276,7 @@ export function monterFormesToit(deps: FormesToitDeps): {
     poser('libre', 'Tracé libre', () => {
       choisie = 'libre';
       enAttente = null; // ACAL1706 — « Tracé libre » choisi après une forme : le contour tracé ne sera pas découpé
+      deps.surChoix?.();
       marquer();
       const tactile = pointeurTactile(typeof window === 'undefined' ? undefined : window);
       deps.setStatus(deps.contour().length >= 3 ? MOTIF_TRACE_LIBRE.ferme : tactile ? MOTIF_TRACE_LIBRE.ouvertTactile : MOTIF_TRACE_LIBRE.ouvert);
@@ -297,5 +305,6 @@ export function monterFormesToit(deps: FormesToitDeps): {
       appliquerEnAttente();
     },
     cliquer,
+    formeEnAttente,
   };
 }

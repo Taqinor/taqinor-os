@@ -29,6 +29,8 @@ import {
 } from './snap';
 import { DEG2M, DEG2RAD, MOROCCO_CENTER, WGS84_RADIUS } from './constants';
 import { lireCotes, monterToitParCotes, rectangleDepuisCotes } from './toitParCotes';
+import { monterFormesToit } from './formesToit';
+import { type AreaRecord } from '../../lib/roofAreas';
 import { geodesicAreaM2 } from '../../lib/roof';
 import { type LngLat } from '../../lib/roof';
 
@@ -946,5 +948,59 @@ describe('P93-01 — « Créer le toit » ne fige jamais le centre par défaut a
     expect(t.bouton().disabled).toBe(false);
     expect(t.toit.creerDepuisSaisie('30', '20', '')).toBe(true);
     expect(t.crees).toHaveLength(1);
+  });
+});
+
+describe('E110-1 — « En L » / « En T » puis « Créer le toit » : le contour choisi, aux cotes saisies', () => {
+  const C: LngLat = [-7.6, 33.5];
+  function monter(forme: 'l_gable' | 't_gable') {
+    document.body.innerHTML = '<div class="cal-coque"><button id="ancre"></button></div>';
+    let contour: LngLat[] = [];
+    const appliques: AreaRecord[][] = [];
+    const dites: string[] = [];
+    let toit: ReturnType<typeof monterToitParCotes> | null = null;
+    const formes = monterFormesToit({
+      ancre: document.getElementById('ancre'), contour: () => contour, pente: () => 22, existants: () => [], obstacles: () => 0,
+      appliquer: (pans) => void appliques.push(pans), setStatus: (m) => void dites.push(m), surChoix: () => toit?.rafraichir(),
+    });
+    toit = monterToitParCotes({
+      ancre: document.getElementById('ancre'), centre: () => C, vide: () => contour.length === 0, setStatus: (m) => void dites.push(m),
+      creer: (anneau) => { contour = anneau; formes.rafraichir(); toit?.rafraichir(); }, forme: () => formes.formeEnAttente(), // comme `apresRendu`
+    });
+    const champ = (nom: string) => document.querySelector(`#rp9-toit-cotes input[name="${nom}"]`) as HTMLInputElement;
+    const creer = (valeurs: Record<string, string>) => {
+      for (const [nom, v] of Object.entries(valeurs)) champ(nom).value = v;
+      (document.getElementById('rp9-toit-cotes') as HTMLFormElement).dispatchEvent(new Event('submit', { cancelable: true }));
+    };
+    (document.querySelector(`[data-forme="${forme}"]`) as HTMLButtonElement).click();
+    return { champ, creer, contour: () => contour, appliques, dites };
+  }
+  const cotes = (r: LngLat[]) => r.map((p, i) => Math.round(distanceEntreM(p, r[(i + 1) % r.length]) * 100) / 100);
+
+  it('« En L » 14 × 12, décroché 6,37 × 5 : six côtés au centimètre, découpé en pans ; sans décroché rien n’est créé', () => {
+    const m = monter('l_gable');
+    expect(m.champ('aile1').hidden).toBe(false);
+    m.creer({ longueur: '14', largeur: '12' });
+    expect(m.contour()).toHaveLength(0); // jamais un rectangle à la place du L
+    expect(m.dites.at(-1)).toContain('Décroché longueur');
+    m.creer({ aile1: '6,37', aile2: '5' });
+    expect(cotes(m.contour())).toEqual([7.63, 5, 6.37, 7, 14, 12]);
+    expect(m.appliques).toHaveLength(1);
+    expect(m.appliques[0].length).toBeGreaterThanOrEqual(4); // deux ailes, deux pans chacune
+    const aire = m.appliques[0].reduce((s, p) => s + geodesicAreaM2(p.vertices), 0);
+    expect(aire).toBeCloseTo(geodesicAreaM2(m.contour()), 1);
+    expect(m.champ('aile1').hidden).toBe(true);
+  });
+
+  it('« En T » 14 × 9, pied 4 × 3 : huit côtés au centimètre, découpé ; un pied plus large que le toit est refusé', () => {
+    const m = monter('t_gable');
+    m.creer({ longueur: '14', largeur: '9', aile1: '14', aile2: '3' });
+    expect(m.contour()).toHaveLength(0);
+    expect(m.dites.at(-1)).toContain('Pied largeur');
+    m.creer({ aile1: '4' });
+    expect(cotes(m.contour())).toEqual([14, 6, 5, 3, 4, 3, 5, 6]);
+    expect(m.appliques).toHaveLength(1);
+    const aire = m.appliques[0].reduce((s, p) => s + geodesicAreaM2(p.vertices), 0);
+    expect(aire).toBeCloseTo(geodesicAreaM2(m.contour()), 1);
   });
 });
