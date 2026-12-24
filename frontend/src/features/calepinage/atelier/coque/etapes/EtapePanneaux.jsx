@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { couleurAccesActive } from '@rooflib/shadingEngine'
+import { plageDesAcces } from '@roofpro/legendeAcces'
 import { MODULE_PAR_DEFAUT_ATELIER } from '@roofpro/moduleSelect'
 import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp' // R26-5 — LE prédicat des deux tailles
 import calepinageApi from '../../../../../api/calepinageApi'
@@ -1048,15 +1049,28 @@ const rgbAcces = (a) => { const c = couleurAccesActive(a); return `rgb(${[c.r, c
     arrêts de la rampe de la maquette, rampe entière (les bornes chiffrées disent ce que ses deux bouts représentent). */
 const degrade = () => `linear-gradient(90deg, ${[0, 0.3, 0.5, 0.72, 1].map((a) => `${rgbAcces(a)} ${Math.round(a * 100)}%`).join(', ')})`
 
+/** ACAL1829 — la plage servie par la pose enregistrée (`zones[].geometry.solarAccess.values`, 0–1, alignée sur
+    `geometry.panels`, sur l'année) ; une liste non alignée sur la pose est ignorée. */
+function plageServie(builderApi) {
+  let layout = null
+  try { layout = builderApi?.serializeLayout?.() ?? null } catch { layout = null }
+  return plageDesAcces((Array.isArray(layout?.zones) ? layout.zones : []).flatMap(({ geometry } = {}) => {
+    const acces = geometry?.solarAccess?.values
+    return Array.isArray(geometry?.panels) && Array.isArray(acces) && acces.length === geometry.panels.length
+      ? acces.filter((v) => v >= 0 && v <= 1) : []
+  }))
+}
+
 /** La borne chiffrée : l'accès solaire (0,6 = 60 % du soleil reçu), le mot de la carte d'accès solaire. */
 const borneAcces = (a) => <>{Math.round(a * 100) >= 100 ? 'plein soleil ' : 'accès solaire '}<b>{`${Math.min(100, Math.round(a * 100))} %`}</b></>
 
 /** La légende de la maquette ; son titre est LE bouton de la carte d'accès solaire. Éteinte, le bouton reste là (sans
     dégradé ni bornes : ils ne décrivent que des panneaux teintés), pour la rallumer sans connaître « Avancé ». */
-function LegendeSoleil({ carte, g }) {
+function LegendeSoleil({ carte, g, builderApi = null }) {
   const active = !!carte?.active
-  // ACAL2088 — `carte.plage` : le min et le max que le script a teintés ; sans elle, les mots seuls.
-  const plage = active ? carte.plage ?? null : null
+  // ACAL2088 — `carte.plage` : le min et le max que le script a teintés ; sinon (ACAL1829) ceux que la pose enregistrée
+  // sert ; sans l'un ni l'autre, les mots seuls.
+  const plage = active ? carte.plage ?? plageServie(builderApi) : null
   const egaux = plage != null && Math.round(plage.min * 100) >= Math.round(plage.max * 100)
   return (
     <CarteFlottante className="cal-pan-legende" data-active={active ? 'oui' : 'non'}>
@@ -1214,7 +1228,7 @@ export default function EtapePanneaux({
         <HistoriqueCarte lectureSeule={lectureSeule} rafraichir={rafraichir} />
         {/* ACAL2138 — la carte résumé vient APRÈS la carte d'ensoleillement : à même empilement, le dernier posé est au-dessus, ses trois valeurs ne passent plus dessous. */}
         <CarteSoleil>
-          {etat.soleil.carte && <LegendeSoleil carte={etat.soleil.carte} g={g} />}
+          {etat.soleil.carte && <LegendeSoleil carte={etat.soleil.carte} g={g} builderApi={builderApi} />}
           <LecteurSoleil soleil={etat.soleil} g={g} />
         </CarteSoleil>
         {!dansTiroir && puce}

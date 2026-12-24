@@ -1375,7 +1375,8 @@ describe('étape Panneaux — sur la carte', () => {
     choisirPaletteAcces('atelier')
     monterConstructeur({ carte: true })
     Object.assign(document.getElementById('rp9-heatmap-toggle').dataset, { accesMin, accesMax })
-    rendre()
+    // La pose enregistrée sert d'autres valeurs : la plage publiée (celle qui teinte) l'emporte.
+    rendre({ builderApi: { serializeLayout: () => ({ zones: [{ geometry: { panels: [{}, {}], solarAccess: { values: [0.2, 0.4] } } }] }) } })
     const bloc = within(noeudCarte).getByTestId('cal-carte-soleil')
     expect(bloc).toHaveTextContent(texte)
     expect(bloc.querySelector('.cal-pan-degrade').style.background.includes('rgb(31, 59, 115) 0%')).toBe(rampeEntiere)

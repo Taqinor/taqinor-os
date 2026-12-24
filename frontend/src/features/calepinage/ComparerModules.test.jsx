@@ -323,9 +323,11 @@ describe('X1 — production de la bande quand la simulation attend', () => {
 
 /* ACAL1829 — les bornes de la légende d'ensoleillement : l'accès solaire par module DÉJÀ calculé et enregistré
    (`zones[].geometry.solarAccess.values`, 0–1, aligné sur `geometry.panels`), lu sur le document du constructeur.
-   Reprise B1 : la borne dit l'ACCÈS SOLAIRE (0,6 = 60 % de soleil, pas « 60 % ombragé ») et le dégradé va de l'accès
-   le plus faible servi au plus fort, chaque bout peint de la couleur que porte ce panneau sur la carte
-   (`couleurAccesActive`, une seule source). Sans valeurs (ou non alignées sur la pose) : les mots seuls. */
+   Reprise B1 : la borne dit l'ACCÈS SOLAIRE (0,6 = 60 % de soleil, pas « 60 % ombragé »).
+   ACAL2088 (rejeux d'ACAL1408 / ACAL1515 : « la teinte d'un panneau n'était pas celle de la légende », « selon la rampe
+   de la légende ») : la carte étale la teinte du moins au plus ensoleillé, donc le panneau le plus bas porte la couleur
+   de 0 et le plus haut celle de 1 ; le dégradé est la rampe entière, ses bouts chiffrés (`couleurAccesActive`, une seule
+   source). Sans valeurs (ou non alignées sur la pose) : les mots seuls. */
 describe('ACAL1829 — bornes chiffrées de la légende d’ensoleillement', () => {
   afterEach(nettoyerPose)
   const document_ = (zones) => ({ serializeLayout: () => ({ zones }) })
@@ -335,7 +337,7 @@ describe('ACAL1829 — bornes chiffrées de la légende d’ensoleillement', () 
     return `rgb(${Math.round(c.r * 255)}, ${Math.round(c.g * 255)}, ${Math.round(c.b * 255)})`
   }
 
-  it('ACAL1829 — accès par module servi : « accès solaire 60 % » / « plein soleil 100 % », dégradé de 0,6 à 1', async () => {
+  it('ACAL1829 — accès par module servi : « accès solaire 60 % » / « plein soleil 100 % », rampe entière sous ses bornes', async () => {
     monterPoseEnregistree({ carte: true, builderApi: document_([
       { geometry: { panels: [{}, {}, {}], solarAccess: { values: [0.85, 0.6, 1] } } },
       { geometry: { panels: [{}], solarAccess: { values: [0.2, 0.3] } } }, // non alignée sur la pose : ignorée
@@ -345,17 +347,16 @@ describe('ACAL1829 — bornes chiffrées de la légende d’ensoleillement', () 
     expect(bornes()).not.toHaveTextContent('ombragé')
     expect(bornes()).not.toHaveTextContent('20 %')
     const fond = document.querySelector('.cal-pan-degrade').style.background
-    expect(fond).toMatch(new RegExp(`^linear-gradient\\(90deg, ${rgb(0.6).replace(/[()]/g, '\\$&')} 0%`))
+    expect(fond).toMatch(new RegExp(`^linear-gradient\\(90deg, ${rgb(0).replace(/[()]/g, '\\$&')} 0%`))
     expect(fond).toMatch(new RegExp(`${rgb(1).replace(/[()]/g, '\\$&')} 100%\\)$`))
-    expect(rgb(0.6)).not.toBe(rgb(0)) // la borne de 60 % n'est plus posée sur la couleur de l'accès 0
   })
 
-  it('ACAL1829 — accès le plus fort servi sous 100 % : la borne droite le dit, sous sa couleur', async () => {
+  it('ACAL1829 — accès le plus fort servi sous 100 % : la borne droite le dit, sous la couleur du plus ensoleillé', async () => {
     monterPoseEnregistree({ carte: true, builderApi: document_([
       { geometry: { panels: [{}, {}], solarAccess: { values: [0.4, 0.9] } } },
     ]) })
     await waitFor(() => expect(bornes()).toHaveTextContent('accès solaire 40 %accès solaire 90 %'))
-    expect(document.querySelector('.cal-pan-degrade').style.background).toMatch(new RegExp(`${rgb(0.9).replace(/[()]/g, '\\$&')} 100%\\)$`))
+    expect(document.querySelector('.cal-pan-degrade').style.background).toMatch(new RegExp(`${rgb(1).replace(/[()]/g, '\\$&')} 100%\\)$`))
   })
 
   it('ACAL1829 — sans accès par module : les mots seuls, aucun chiffre', async () => {
