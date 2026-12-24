@@ -494,6 +494,8 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
    par « … ») : d'où `:not(…)` répétés, pour la spécificité. Son titre « Lecture seule » ne prend que sa largeur. */
 .cal-coque .cal-coque-alertes[data-deplie] .cal-coque-alertes-contenu > .cal-alerte-entiere[data-testid='pv20-lecture-seule']:not(.sr-only):not([role='alert']) > p { white-space: normal; max-width: none; overflow: visible; }
 .cal-coque .cal-coque-alertes[data-deplie] .cal-coque-alertes-contenu > .cal-alerte-entiere[data-testid='pv20-lecture-seule']:not(.sr-only):not([role='alert']) > p:first-child { flex: none; max-width: none; }
+/* Variante : le lien (44 px) fait la hauteur du bandeau ; le retrait de 6 px des bandeaux de fermeture (56) le portait à 56 px. */
+.cal-coque [data-testid='cal-bandeau-lecture-seule']:has(> a) { --cal-fermeture-retrait: 0px; }
 .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > div { flex: none; margin: 0 0 0 auto; flex-wrap: nowrap; }
 .cal-coque .cal-alerte-courte { display: none; } /* ACAL1807 : au téléphone seulement (56) */
 .cal-coque .cal-coque-alertes-contenu button { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
