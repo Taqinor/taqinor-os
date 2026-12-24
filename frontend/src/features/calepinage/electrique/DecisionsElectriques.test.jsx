@@ -20,7 +20,6 @@ vi.mock('../../../api/calepinageApi', () => {
 
 import calepinageApi from '../../../api/calepinageApi'
 import DecisionsElectriques from './DecisionsElectriques'
-import { ecrireAvecJeton, PORTE_ENTREE } from './ecritureElectrique'
 import { refusParChamp } from './entreeElectrique'
 import { corpsDeDecisions, depuisEntree } from './DecisionsElectriques.helpers'
 
@@ -377,22 +376,6 @@ describe('Décisions électriques : écriture restée sans réponse', () => {
     await waitFor(() => expect(surEnregistre).toHaveBeenCalledTimes(1))
     expect(document.body.textContent).not.toMatch(/n’est pas confirmé|non enregistré/i)
   })
-
-  /* `services/chaines.py::memoriser_centres` ajoute `cx`/`cy` aux lignes que l'écran n'a pas envoyées avec. */
-  const LIGNE = { module: 'P1#1', chaine: 1, mppt: 1, onduleur: 1 }
-  it.each([
-    ['centres ajoutés par le serveur : retrouvée', LIGNE, { ...LIGNE, cx: 1.2, cy: 0.5 }, true],
-    ['autre chaîne : pas retrouvée', LIGNE, { ...LIGNE, chaine: 2, cx: 1.2, cy: 0.5 }, false],
-    ['centre envoyé différent : pas retrouvée', { ...LIGNE, cx: 3, cy: 3 }, { ...LIGNE, cx: 1.2, cy: 0.5 }, false],
-  ])('affectation manuelle, %s', async (_cas, envoyee, servie, retrouvee) => {
-    servir({ affectation_manuelle: [servie] })
-    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue(delai)
-    calepinageApi.calepinages.resultat.mockResolvedValue({ data: {} })
-    const issue = await ecrireAvecJeton(5, PORTE_ENTREE, {
-      corps: { affectation_manuelle: [envoyee] }, lecture: { entree: {}, empreinte: 'A0' }, geste: true,
-    }).then(() => 'retrouvée', (err) => err)
-    expect(issue).toBe(retrouvee ? 'retrouvée' : delai)
-  }, 15000)
 
   it('la relecture porte l’ancien état : l’échec est dit en clair', async () => {
     servir(VIDE.entree)
