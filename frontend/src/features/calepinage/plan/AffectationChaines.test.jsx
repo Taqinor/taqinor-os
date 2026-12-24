@@ -20,6 +20,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { reponseContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
+import { serveurEntree } from '../../../test/fixtures/serveurEntreeElectrique'
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
@@ -1532,4 +1533,30 @@ describe('P100-04 — la grille suit le toit dessiné', () => {
     expect((await screen.findAllByText(/repérez-les sur le plan du toit/)).length).toBe(2)
     expect(place(B1)).toEqual(['', ''])
   })
+})
+
+describe('BarreRaccordement — deux onglets (lot 69)', () => {
+  it('chaînes affectées à la main dans un autre onglet : « Raccorder automatiquement » ne les efface pas en silence', async () => {
+    const exemple = exempleContrat('calepinage', 'calepinage_entree_electrique')
+    const { etat, ecrireAilleurs, document: servi } = serveurEntree(
+      calepinageApi.calepinages, exemple, { ...exemple.entree, affectation_manuelle: [] })
+    render(<BarreRaccordement calepinageId={1} lecture={servi()} onRaccorde={() => {}} onModifier={() => {}} />)
+    const ailleurs = [{ module: A1, chaine: 1, mppt: 1, onduleur: 1 }]
+    ecrireAilleurs({ affectation_manuelle: ailleurs })
+    fireEvent.click(screen.getByRole('button', { name: 'Raccorder automatiquement' }))
+    expect(await screen.findByTestId('acal153-conflit')).toHaveTextContent('Affectation des chaînes')
+    expect(etat.entree.affectation_manuelle).toEqual(ailleurs)
+  })
+})
+
+it('lecture seule (lot 69) : les modules se lisent, aucun ne se sélectionne et aucun champ ne se remplit', async () => {
+  render(<MemoryRouter><AffectationChaines calepinageId={1} lectureSeule /></MemoryRouter>)
+  await screen.findByTestId('cal234-champ-chaine')
+  const [module] = document.querySelectorAll('[data-testid^="cal234-module-"]')
+  expect(module).toBeDisabled()
+  fireEvent.pointerDown(module)
+  expect(screen.getByTestId('cal234-selection')).toHaveTextContent('Aucun module sélectionné.')
+  for (const code of ['chaine', 'mppt', 'onduleur', 'optimiseur']) expect(screen.getByTestId(`cal234-champ-${code}`)).toBeDisabled()
+  expect(screen.getByTestId('cal234-affecter')).toBeDisabled()
+  expect(document.getElementById('acal631-fichier')).toBeDisabled()
 })

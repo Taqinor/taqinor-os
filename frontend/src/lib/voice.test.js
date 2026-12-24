@@ -19,4 +19,12 @@ describe('VX156 — voix Taqinor', () => {
       }
     }
   })
+
+  /* Lot 69 — cette phrase sert à TOUTES les requêtes de l'ERP, dont presque aucune n'est rejouée. Les files
+     hors ligne qui renvoient vraiment (tâches, visites, chantiers, photos) ont leur propre message. */
+  it('l’erreur réseau générale dit quoi faire et ne promet aucun renvoi automatique', () => {
+    expect(voice.networkError).toContain('Connexion perdue')
+    expect(voice.networkError).toContain('réessayez')
+    expect(voice.networkError).not.toMatch(/repartir|conservée|retour du réseau/)
+  })
 })

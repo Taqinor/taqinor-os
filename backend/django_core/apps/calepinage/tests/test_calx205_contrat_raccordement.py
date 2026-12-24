@@ -125,8 +125,9 @@ class TroisBlocsTest(SimpleTestCase):
         for etat in ETATS:
             # ACAL157 — + ``proposition_lead`` (null sans proposition).
             # ACAL782/783 — + ``regime``, ``injection``, ``injection_motif``.
+            # Lot 69 — + ``empreinte`` (jeton de version de la saisie).
             self.assertEqual(sorted(RACCORDEMENT[etat]),
-                             ['avertissements', 'calcul', 'injection', 'injection_motif',
+                             ['avertissements', 'calcul', 'empreinte', 'injection', 'injection_motif',
                               'proposition_lead', 'regime', 'saisie',
                               'verdicts'],
                              f'{etat} : les blocs de réponse ont bougé.')
