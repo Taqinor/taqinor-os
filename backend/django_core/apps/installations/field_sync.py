@@ -36,6 +36,7 @@ from django.utils import timezone
 from .models import (
     ComponentSerial, FieldOp, Installation, Intervention,
 )
+from core import texte_libre
 from . import field_capture, field_services, intervention_activity
 
 
@@ -319,7 +320,7 @@ def _h_consommation_ligne(company, user, payload):
         raise FieldOpConflit(conflicts.MESSAGE, {
             'ligne': ligne.id,
             'quantite_utilisee': str(ligne.quantite_utilisee),
-            'justification': ligne.justification,
+            'justification': texte_libre.sans_montant(ligne.justification, user),
             'date_modification': ligne.date_modification.isoformat(),
         })
     from decimal import Decimal, InvalidOperation
@@ -575,9 +576,16 @@ def _apply_one(company, user, op):
             payload['_client_ts'] = saisie
         if op.get('base_updated_at') and not payload.get('base_updated_at'):
             payload['base_updated_at'] = op.get('base_updated_at')
+    # N° 11 — un texte masqué n'est jamais réécrit sur l'original, hors ligne
+    # non plus : l'élément est accepté, le champ qui porte la mention garde
+    # sa valeur d'origine, et le journal de l'opération le dit.
+    payload, ignores = texte_libre.sans_reecriture(payload, user)
     try:
         with transaction.atomic():
             result = handler(company, user, payload)
+            if ignores and isinstance(result, dict):
+                result = dict(result, champs_ignores=ignores,
+                              motif_champs_ignores=texte_libre.REFUS_REECRITURE)
             FieldOp.objects.create(
                 company=company, client_op_id=op_id, op_type=op_type,
                 target_type=target_type,

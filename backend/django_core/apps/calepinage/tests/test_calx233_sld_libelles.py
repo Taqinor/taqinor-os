@@ -371,6 +371,25 @@ class CartoucheClientDuLeadTest(SimpleTestCase):
         self.assertEqual(cartouche['reference'],
                          'Villa — Provisoire — conception en recalcul')
 
+    def test_reference_du_devis_lie_et_date_de_l_edition(self):
+        """D107-10 — le cartouche porte la référence du devis lié (celle du
+        pied des autres pièces) et la date d'édition, pas celle de création."""
+        from datetime import datetime, timezone as fuseau
+        from unittest import mock
+
+        from apps.calepinage.services.sld import cartouche_du_calepinage
+
+        calepinage = self._calepinage(
+            created_at=datetime(2026, 12, 15, 9, 0, tzinfo=fuseau.utc))
+        edition = datetime(2026, 12, 23, 9, 0, tzinfo=fuseau.utc)
+        with mock.patch('django.utils.timezone.now', return_value=edition), \
+                mock.patch('apps.calepinage.services.equipements.'
+                           'reference_du_devis_lie',
+                           return_value='DEV-202612-0007'):
+            cartouche = cartouche_du_calepinage(calepinage)
+        self.assertEqual(cartouche['reference'], 'DEV-202612-0007')
+        self.assertEqual(cartouche['date'], '23/12/2026')
+
     def test_ni_client_ni_lead_laisse_le_champ_vide(self):
         from apps.calepinage.services.sld import cartouche_du_calepinage
 

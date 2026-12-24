@@ -258,3 +258,26 @@ Contrôles : vitest → 46 passés ; eslint → 0 ; jetons → 5 passés ; `chec
 ### Garde PACT159 (après le tour 5)
 
 `scripts.tests.test_check_choices_declares` rougissait sur mon commentaire en prose. Tranché par la source déclarée : l'origine envoyée à l'ajout d'une réserve vient d'une liste marquée `// source-choix: installations.Reserve.origine`, vérifiée par la garde ; le commentaire ne promet plus rien. Pas de test « Conforme avec réserves » : c'est une règle du serveur, que je ne peux pas exécuter d'ici. Contrôles après fusion de `origin/dev-l5-chantiers-lot3` : cette garde → OK (35 tests) ; vitest → 46 passés ; eslint → 0 ; `check_api_shapes`, `check_frontend_errors`, `check_garde_contact`, `check_liste_page1`, `check_tests_source_regex` → tous à 0. `verdicts-5/Reception.md` est arrivé avec cette fusion : pas encore relu contre mes reprises du tour 5.
+
+## Tour 6 : une ligne par point
+
+`lot3/verdicts-6/Reception.md` n'est pas encore sur `origin/dev-l5-chantiers-lot3` (vérifié après fusion) : ce tour suit le message reçu. Un seul commit pour le tour (« T6 », celui qui porte ce paragraphe) : les points touchent les mêmes lignes des trois mêmes fichiers. Aucun sous-agent, même raison.
+
+| point | sort | preuve ou raison |
+|---|---|---|
+| RC6-2 « Modifier » une réserve | PAS FAIT | La route `modifier-reserve` existe mais ne sert pas ce cas. Elle est sur une INTERVENTION (`views/intervention.py` ligne 1863) et cherche la réserve dans `interv.reserves` (`views/intervention_liens.py` ligne 215) : une réserve ajoutée depuis la Réception est rattachée au CHANTIER, sans intervention, donc elle répondrait « Réserve inconnue ». Elle n'accepte que `description` et `assignee` : ni `date_echeance` ni `responsable`, qui sont justement ce qu'on veut corriger. Il faut une route de chantier (`chantiers/<pk>/reserves/<rid>/`, clés de l'ajout). Je n'ai pas posé un « Modifier » qui ne marcherait que sur certaines réserves et ne corrigerait pas la date. |
+| RC6-3 fiche ouverte sur « Aperçu » | PARTIEL, T6 | Mon lien porte maintenant `?id=…&onglet=jalons` (test « sans essai saisi »). `InstallationDetail` accepte déjà une propriété `onglet` (ligne 228), mais `pages/installations/InstallationsPage.jsx` ne lit pas ce paramètre et ne la passe pas : une ligne à poser dans ce fichier, qui est au lot « chantiers ». |
+| RC6-5 cases inertes | FAIT, T6 | Rendues comme un ÉTAT lu : pastille ronde verte avec coche si la pièce est au dossier, tiret sinon ; ni case, ni bouton, ni curseur de main. Test « ACHT1405 écart 6 » (pastille ronde, curseur par défaut, aucun champ ni bouton dans la liste). Pas de vraie écriture : aucune route ne garde une coche de remise. |
+| RC6-7 une seule pièce visible à 1180 | FAIT, T6, à voir à l'écran | La carte des documents garde 300 px au moins ; si un bandeau la serre, c'est le volet de droite qui défile. Tests « rejeu (1) et G1 », « écart 2 ». |
+| RC6-8 amorce coupée à 390 | FAIT, T6, à voir à l'écran | Sous 480 px : amorce courte, « + » effacé, texte à 14 px. |
+| RC6-9 « (Recette) » dans le fil | PAS FAIT | Libellé écrit par le serveur (`services.py` ligne 2847, `get_origine_display()`). Envoyer `reception` à la place casserait la règle « Conforme avec réserves » (`services.recette_a_reserve_ouverte` exige l'origine `recette`). |
+| RC6-10 « M. » | PAS FAIT | La civilité n'est pas servie (seul `client_site.nom`). |
+| RC6-10 amorce courte | FAIT, T6 | Au-dessus de 480 px l'amorce est celle de la maquette : « Ajouter une réserve : ce qui reste à faire ». |
+| RC6-6 « Créer maintenant » | rendu INDISPONIBLE en clair | La carte reste (la pièce manque vraiment) et dit : « pas encore créés. La création ne se fait pas depuis cet écran : demandez-la au bureau. » |
+| RC6-11 « Dicter » | RETIRÉ | Absent de l'écran depuis le lot 2 ; rien ne le promet. |
+| RC6-12 « Le client est prévenu… » | RETIRÉ | Absent de l'écran. |
+| RC6-13 promesse après signature | RETIRÉ | La note sous le bouton doré décrit les deux temps réels, sans promesse d'envoi. |
+| RC6-14 notice, numéros de série | RETIRÉ | Aucune ligne de ce nom : la liste ne montre que les pièces servies. |
+| RC6-1, RC6-4 | serveur | Pas à moi. |
+
+Restes du tour 5 : RC5-3 = RC6-2 ; RC5-5 = RC6-3 ; RC5-6 = RC6-5 (fait) ; RC5-7 = RC6-6 ; RC5-8 serveur ; RC5-14 = RC6-9 ; RC5-17 = RC6-10 ; RC5-18 à 21 = RC6-11 à 14.

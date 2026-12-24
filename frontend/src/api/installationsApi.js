@@ -25,7 +25,7 @@ const installationsApi = {
   createInstallation: (data) => api.post('/installations/chantiers/', data),
   updateInstallation: (id, data) => api.patch(`/installations/chantiers/${id}/`, data),
   // Glisser du tableau « Tous les chantiers » : l'écran dit lui-même le refus, dans son bandeau (pas de seconde bulle).
-  deplacerChantier: (id, statut) => api.patch(`/installations/chantiers/${id}/`, { statut }, { suppressErrorToast: true }),
+  deplacerChantier: (id, statut) => api.patch(`/installations/chantiers/${id}/`, { statut }, { suppressErrorToast: true, passeOutreCourt: true }),
   deleteInstallation: (id, config) => api.delete(`/installations/chantiers/${id}/`, config),
   createFromDevis: (devisId) =>
     api.post('/installations/chantiers/creer-depuis-devis/', { devis: devisId }),

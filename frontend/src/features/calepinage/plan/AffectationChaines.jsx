@@ -16,6 +16,7 @@ import { useEcritureElectrique } from '../electrique/useEcritureElectrique'
 import ImportAffectation from './ImportAffectation'
 import OutilsOnduleur from '../electrique/OutilsOnduleur'
 import { toucheAnnulation } from '../electrique/onduleurSurCarte'
+import ZoneEcriture from '../commun/ZoneEcriture'
 
 /* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
 const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
@@ -146,6 +147,7 @@ export function BarreRaccordement({
     await ecrire({
       ...DEMANDE_AUTO,
       lecture,
+      sansRelecture: true,
       apres: (r) => {
         onRaccorde?.(r.data)
         // ACAL1536 — 200 sans chaîne : la CAUSE est dite (matériel absent servi par `entree-electrique`).
@@ -569,6 +571,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
       corps: { affectation_manuelle: lignesPosees },
       lecture,
       geste: true,
+      sansRelecture: true,
       apres: (r) => {
         appliquerResultat(r.data)
         setEnregistre(annonce)
@@ -929,6 +932,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         : null}
 
       {/* ACAL631 — un CSV valide REMPLIT la proposition (rien n'est enregistré avant « Enregistrer »). */}
+      <ZoneEcriture>
       <ImportAffectation
         calepinageId={id}
         lectureSeule={lectureSeule}
@@ -937,6 +941,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
           setEnregistre(null)
         }}
       />
+      </ZoneEcriture>
 
       {/* LE VERDICT — RECOPIÉ du serveur, jamais reformulé. */}
       <section className="flex flex-col gap-1" data-testid="cal234-verdict">

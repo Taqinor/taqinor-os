@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
@@ -150,24 +150,38 @@ function GesteNouvelles({ l, vers, className, onFait }) {
 /* Un message prêt pour le client : lien du serveur, aperçu, puis WhatsApp ; `noter`
    enregistre le geste quand le serveur sait le faire. Le lien ne se fabrique JAMAIS ici : la
    garde de contact (client opposé, 409) est au serveur, et son motif est affiché tel quel.
-   Verdict 5 (AU4-2) — jamais de lien sans destinataire : refus ou lien sans numéro, le motif
-   prend la place du bouton. */
+   Verdict 5 (AU4-2) — jamais de lien sans destinataire : refus ou lien sans numéro, le bouton
+   est inactif et le motif servi se lit dessous. */
 const SANS_CONTACT = 'WhatsApp indisponible : pas de contact de site sur ce chantier.'
+const lienVersQuelquun = (data) => /wa\.me\/\d/.test(data?.wa_url ?? '')
+const motifDuRefus = (err) => frenchError(err, 'Ce client ne peut pas être contacté.')
 function GesteMessage({ id, reference, vers, className, libelle, repli, titre, message, conseil, noteAuJournal = '', noter = null }) {
   const responsable = useIsAdminOrResponsable()
   const gerer = useDroitMetier('installation_gerer')
   const [apercu, setApercu] = useState(null)
   const [occupe, setOccupe] = useState(false)
   const [motif, setMotif] = useState(null)
-  if (!responsable || !gerer) return <Link to={vers} state={DEPUIS_ICI} className={className}>{repli}</Link>
+  const idMotif = useId()
+  const permis = responsable && gerer
+  // AU6-3 — le refus se sait AVANT l'appui : la même lecture, gardée par le serveur, à l'affichage.
+  // En échec elle ne dit rien : l'appui la refait, et dit alors son erreur.
+  useEffect(() => {
+    if (!permis) return undefined
+    let vivant = true
+    Promise.resolve().then(() => installationsApi.getLienWhatsappChantier(id, message))
+      .then((r) => { if (vivant && r?.data && !lienVersQuelquun(r.data)) setMotif(r.data.motif || SANS_CONTACT) })
+      .catch((err) => { if (vivant && err?.response?.status === 409) setMotif(motifDuRefus(err)) })
+    return () => { vivant = false }
+  }, [permis, id, message])
+  if (!permis) return <Link to={vers} state={DEPUIS_ICI} className={className}>{repli}</Link>
   const ouvrir = async () => {
     setOccupe(true)
     try {
       const { data } = await installationsApi.getLienWhatsappChantier(id, message)
-      if (/wa\.me\/\d/.test(data?.wa_url ?? '')) setApercu({ reference, message, url: null, wa_url: data.wa_url })
+      if (lienVersQuelquun(data)) setApercu({ reference, message, url: null, wa_url: data.wa_url })
       else setMotif(data?.motif || SANS_CONTACT)
     } catch (err) {
-      if (err?.response?.status === 409) setMotif(frenchError(err, 'Ce client ne peut pas être contacté.'))
+      if (err?.response?.status === 409) setMotif(motifDuRefus(err))
       else toast.error(frenchError(err, 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.'))
     } finally { setOccupe(false) }
   }
@@ -183,7 +197,12 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
       toast.error(`WhatsApp s’est ouvert, mais le geste n’a pas été noté au journal : la ligne reste affichée.${typeof d === 'string' ? ` ${d}` : ''}`)
     } finally { setOccupe(false) }
   }
-  if (motif) return <span className="ch-auj__motif" role="status">{motif}</span>
+  if (motif) return (
+    <div className="ch-auj__refus">
+      <button type="button" className={className.replace(' ch-auj__bouton--or', '')} disabled aria-describedby={`${idMotif}-motif`}>{libelle}</button>
+      <span id={`${idMotif}-motif`} className="ch-auj__motif" role="status">{motif}</span>
+    </div>
+  )
   return (<>
     <button type="button" className={className} disabled={occupe} onClick={ouvrir}>{libelle}</button>
     <ApercuWhatsAppDialog apercu={apercu} titre={titre}
@@ -193,11 +212,22 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
   </>)
 }
 
-function BoutonRegler({ l, vers, or, jour, onFait }) {
+/* « Replanifier » s'ouvre sur la journée de pose encore à venir, celle que la semaine affiche (à
+   déplacer d'abord), avec sa date d'avant : le dialogue sait alors qu'une pose de plusieurs jours part
+   de son premier jour. Aucune journée à venir (retard) : le champ reste vide, la date est à choisir. */
+function poseAVenir(donnees, l) {
+  const jours = (donnees.jours ?? []).flatMap((j) => j.lignes.map((x) => ({ ...x, date: j.date })))
+    .filter((x) => x.installation_id === l.installation_id && (x.a_deplacer || /, (pose|jour \d+)$/i.test(x.libelle)))
+  const date = (jours.find((x) => x.a_deplacer) ?? jours[0])?.date
+  const retard = donnees.synthese?.retards?.find((r) => r.installation_id === l.installation_id)?.jours_retard
+  return { ...(date ? { date, ancienne_date: date } : {}), ...(retard ? { retard_jours: retard } : {}) }
+}
+
+function BoutonRegler({ l, vers, or, donnees, onFait }) {
   const classe = or ? 'ch-auj__bouton ch-auj__bouton--or' : 'ch-auj__bouton'
   if (PLANIFIER.has(l.geste)) {
     return <GestePlanifier cible={{ installation_id: l.installation_id, reference: l.reference, client: clientDe(l), replanifier: l.geste === 'replanifier_prevenir',
-      ...(l.genre === 'pose_sans_equipe' ? { date: jour } : {}) }} libelle={libelleDe(l)} className={classe} onFait={onFait} />
+      ...(l.genre === 'pose_sans_equipe' ? { date: donnees.date } : l.geste === 'replanifier_prevenir' ? poseAVenir(donnees, l) : {}) }} libelle={libelleDe(l)} className={classe} onFait={onFait} />
   }
   if (l.genre === 'acompte') return <GesteAcompte t={l.tranche} vers={vers} className={classe} />
   if (l.geste === 'commander_manques') return <GesteCommander installationId={l.installation_id} client={clientDe(l)} libelle={l.bouton} className={classe} onFait={onFait} />
@@ -212,6 +242,7 @@ const SANS_DROIT = {
   pose_sans_equipe: { bouton: 'Ouvrir le planning', geste: 'ouvrir_planning' },
   pose_a_deplacer: { bouton: 'Ouvrir le planning', geste: 'ouvrir_planning' },
   pose_a_confirmer: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
+  dossier: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
 }
 const sansImpasse = (l) => (!l.bouton && SANS_DROIT[l.genre] ? { ...l, ...SANS_DROIT[l.genre], lecture: true } : l)
 
@@ -367,6 +398,9 @@ function usePlanning(donnees, lisible) {
    S'ajoutent les conflits que seul le Planning donne. Un conflit = une ligne : même identité, ou déjà
    dit par la ligne de manque de l'un de ses chantiers. */
 const ROUGES = new Set(['pose_sans_equipe', 'conflit', 'pose_a_deplacer', 'acompte', 'retard', 'manque'])
+// AU6-1 — le niveau servi (celui de la carte et de la fiche) vaut le genre : un fait que cette liste
+// ne connaît pas encore est rouge dès que la carte le dit « à régler ».
+const estRouge = (l) => ROUGES.has(l.genre) || l.etat?.niveau === 'a_regler'
 const URGENTS = ['pose_sans_equipe', 'conflit', 'retard']
 const finie = (t) => (t.endsWith('.') ? t : `${t}.`)
 
@@ -402,7 +436,7 @@ function lignesARegler(donnees, conflits, argent) {
   const rang = (l) => {
     if (l.genre === 'pose_sans_equipe' || l.conflit) return 0
     if (l.genre === 'acompte' && duJour.has(l.installation_id)) return 1
-    return ROUGES.has(l.genre) ? 2 : 3
+    return estRouge(l) ? 2 : 3
   }
   return regrouper(lignes.sort((a, b) => rang(a) - rang(b))) // tri stable : l'ordre servi reste à rang égal
 }
@@ -425,13 +459,14 @@ function regrouper(lignes) {
 function toutEstDit(donnees, planning, argent, lignes) {
   if (!planning) return false
   if (!argent && (donnees.a_regler ?? []).some((l) => l.genre === 'a_encaisser')) return false
-  const de = (genres) => new Set(lignes.filter((l) => !genres || genres.includes(l.genre))
+  const aRegler = (l) => ['manque', 'acompte', 'pose_sans_equipe'].includes(l.genre) || l.etat?.niveau === 'a_regler'
+  const de = (genres, garde = (l) => !genres || genres.includes(l.genre)) => new Set(lignes.filter(garde)
     .flatMap((l) => [l.installation_id, ...(l.installation_ids ?? l.installations ?? [])]).filter(Boolean))
   const dits = de(null)
   const deplaces = de(['conflit', 'pose_a_deplacer', 'retard'])
   return planning.clientAttendu.every((id) => dits.has(id))
     && (donnees.jours ?? []).every((j) => j.lignes.every((l) => !l.a_deplacer || deplaces.has(l.installation_id)))
-    && de(['manque', 'acompte', 'pose_sans_equipe']).size >= (donnees.synthese?.nb_a_regler ?? 0)
+    && de(null, aRegler).size >= (donnees.synthese?.nb_a_regler ?? 0)
 }
 
 function Gestes({ l, vers, cible, ...reste }) {
@@ -441,10 +476,12 @@ function Gestes({ l, vers, cible, ...reste }) {
   return <div className="ch-auj__gestes">{bouton}<BoutonRegler l={l.aussi} vers={versAussi} {...reste} or={false} /></div>
 }
 
-function ARegler({ donnees, cible, voirPlanning, onFait }) {
+// AU6-2 — le technicien ne redate rien : ni ligne « à déplacer », ni « (à déplacer) » dans sa semaine.
+// L'absence de son équipe et ses conflits, des faits, restent dits.
+function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
   const planning = usePlanning(donnees, voirPlanning)
   const argent = useMemo(() => argentDu(donnees), [donnees])
-  const lignes = lignesARegler(donnees, planning?.conflits ?? [], argent)
+  const lignes = lignesARegler(donnees, planning?.conflits ?? [], argent).filter((l) => !(technicien && l.genre === 'pose_a_deplacer'))
   const avecBouton = lignes.map((l) => (l.genre === 'conflit' && !l.geste ? PLANNING : l.bouton ? cible(l.geste, l.installation_id) : null))
   const premier = avecBouton.findIndex(Boolean)
   const n = lignes.length
@@ -459,12 +496,12 @@ function ARegler({ donnees, cible, voirPlanning, onFait }) {
         <ul className="ch-auj__liste">
           {lignes.map((l, i) => (l.argent ? <LigneArgent key="argent" argent={l.argent} cible={cible} /> : (
             <li key={`${l.genre}-${l.cle ?? l.installation_id}`} className="ch-auj__ligne">
-              <span className="ch-auj__point" data-genre={l.genre} aria-hidden="true" />
+              <span className="ch-auj__point" data-genre={l.genre} data-niveau={l.etat?.niveau} aria-hidden="true" />
               <div className="ch-auj__ligne-texte">
                 <Link to={l.installation_id ? fiche(l.installation_id) : PLANNING} state={DEPUIS_ICI} className="ch-auj__lien">{l.titre || l.reference}</Link>
                 {l.detail ? <span className="ch-auj__detail">{l.detail}</span> : null}
               </div>
-              <Gestes l={l} vers={avecBouton[i]} or={i === premier} jour={donnees.date} onFait={onFait} cible={cible} />
+              <Gestes l={l} vers={avecBouton[i]} or={i === premier} donnees={donnees} onFait={onFait} cible={cible} />
             </li>
           )))}
         </ul>
@@ -474,18 +511,26 @@ function ARegler({ donnees, cible, voirPlanning, onFait }) {
   )
 }
 
-function etatEquipe(t) {
+// L'heure d'arrivée servie est celle promise au client, pas une estimation : passée au moment de la
+// lecture, elle se dit « prévue à », jamais « arrivée vers ».
+function arrivee(t, lueA) {
+  if (!t.arrivee_prevue) return ''
+  const passee = lueA && t.arrivee_prevue < `${String(lueA.getHours()).padStart(2, '0')}:${String(lueA.getMinutes()).padStart(2, '0')}`
+  return passee ? ` · arrivée prévue à ${t.arrivee_prevue}` : ` · arrivée vers ${t.arrivee_prevue}`
+}
+
+function etatEquipe(t, lueA) {
   if (t.statut === 'sur_site') return `Sur site${t.depuis ? ` depuis ${t.depuis}` : ''}`
   if (t.statut === 'pas_parti') return 'Pas encore parti'
   if (t.statut === 'rentre') return 'Rentré au dépôt'
-  return `En route${t.arrivee_prevue ? ` · arrivée vers ${t.arrivee_prevue}` : ''}`
+  return `En route${arrivee(t, lueA)}`
 }
 
-function Equipe({ t }) {
+function Equipe({ t, lueA }) {
   const sousTitre = [t.chantier || A_RENSEIGNER,
     [minuscule(t.libelle), entier(t.jour) && entier(t.jours_total) ? `jour ${t.jour} sur ${t.jours_total}` : null].filter(Boolean).join(', ')]
     .filter(Boolean).join(' · ')
-  const etat = etatEquipe(t)
+  const etat = etatEquipe(t, lueA)
   const ck = t.checklist && entier(t.checklist.faits) && entier(t.checklist.total) && t.checklist.total > 0 ? t.checklist : null
   const series = t.series && entier(t.series.releves) && entier(t.series.attendues) ? t.series : null
   // Équipe arrivée (sur site, rentrée) : la barre et la ligne check-list / photos / séries
@@ -528,7 +573,7 @@ function Equipe({ t }) {
    `causes` absent (ancien contrat) = le pictogramme de la maquette. */
 const ventSeul = (m) => Array.isArray(m.causes) && m.causes.includes('vent') && !m.causes.includes('pluie')
 
-function Terrain({ terrain, equipes, meteo, voirPlanning }) {
+function Terrain({ terrain, equipes, meteo, voirPlanning, lueA }) {
   const dehors = new Set(terrain.map((t) => t.equipe))
   const restees = equipes.filter((e) => !dehors.has(e.nom) && (e.statut === 'indisponible' || e.statut === 'dispo'))
   return (
@@ -537,7 +582,7 @@ function Terrain({ terrain, equipes, meteo, voirPlanning }) {
       {terrain.length === 0 && restees.length === 0 ? <p className="ch-auj__rien">Aucune équipe sur le terrain aujourd&apos;hui.</p> : null}
       {/* AU5-4 — à partir de quatre cartes, elles se resserrent pour tenir dans le panneau. */}
       <div className="ch-auj__cartes" data-serre={terrain.length + restees.length > 3 ? 'oui' : undefined}>
-      {terrain.map((t) => <Equipe key={`${t.equipe}-${t.installation_id}`} t={t} />)}
+      {terrain.map((t) => <Equipe key={`${t.equipe}-${t.installation_id}`} t={t} lueA={lueA} />)}
       {restees.map((e) => (
         <article key={e.equipe_id} className="ch-auj__equipe ch-auj__equipe--libre">
           <div className="ch-auj__equipe-tete">
@@ -609,7 +654,7 @@ const commence = (l) => entier(l.jour_rang) && l.jour_rang > 1
 const aDeplacer = (l, lignes) => l.a_deplacer
   && !(commence(l) && lignes.some((o) => o.a_deplacer && o.equipe === l.equipe && !commence(o)))
 
-function Semaine({ jours: servis, aujourdhui, equipes, voirPlanning }) {
+function Semaine({ jours: servis, aujourdhui, equipes, voirPlanning, technicien }) {
   const jours = semaineDe(servis, aujourdhui, equipes)
   return (
     <section className="ch-auj__panneau ch-auj__semaine" aria-label="Les 7 prochains jours">
@@ -623,7 +668,7 @@ function Semaine({ jours: servis, aujourdhui, equipes, voirPlanning }) {
                 {j.lignes.map((l, i) => (
                   <span key={`${l.libelle}-${l.equipe}-${i}`} data-chantier={l.installation_id ? 'oui' : undefined}>
                     {i > 0 ? ' · ' : ''}{l.texte}
-                    {aDeplacer(l, j.lignes) ? <> <strong className="ch-auj__deplacer">(à déplacer)</strong></> : null}
+                    {!technicien && aDeplacer(l, j.lignes) ? <> <strong className="ch-auj__deplacer">(à déplacer)</strong></> : null}
                   </span>
                 ))}
               </span>
@@ -814,13 +859,16 @@ function phrasePrets(s) {
   if (s.prets_a_poser?.nombre !== 0) return null
   const avantPose = (s.par_etape ?? []).filter((e) => ['signe', 'materiel_commande', 'planifie'].includes(e.cle)).reduce((n, e) => n + e.nombre, 0)
   if (!avantPose) return 'Aucun chantier à poser'
-  return `${avantPose} à poser, un point manque à chacun : acompte, matériel, date, client…`
+  // AU6-4 — combien de points manquent à chacun n'est pas servi : la phrase ne compte pas, et nomme
+  // tous les points de « Prêt à poser ? » sur la fiche.
+  return `${avantPose} à poser, aucun n’a tout : acompte, matériel, dossier réseau, date et équipe, accord du client`
 }
 
 export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = null }) {
   const role = useSelector((st) => st.auth?.role) || 'normal'
   const permissions = useSelector((st) => st.auth?.permissions)
   const roleNom = useSelector((st) => st.auth?.role_nom)
+  const technicien = roleNom === 'Technicien'
   const permis = (chemin) => {
     const nu = chemin.split('?')[0]
     const route = routes.find((r) => r.path === (nu === RECEPTION ? '/chantiers' : nu))
@@ -868,10 +916,10 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
         ) : null}
       </div>
       <div className="ch-auj__rangee ch-auj__rangee--bas">
-        <ARegler donnees={donnees} cible={cible} voirPlanning={voirPlanning} onFait={onRecharger} />
+        <ARegler donnees={donnees} cible={cible} voirPlanning={voirPlanning} onFait={onRecharger} technicien={technicien} />
         <Terrain terrain={donnees.sur_le_terrain || []} equipes={eq.detail || []} meteo={donnees.meteo_a_risque || []}
-          voirPlanning={voirPlanning} />
-        <Semaine jours={donnees.jours || []} aujourdhui={donnees.date} equipes={eq.detail || []} voirPlanning={voirPlanning} />
+          voirPlanning={voirPlanning} lueA={chargeA} />
+        <Semaine jours={donnees.jours || []} aujourdhui={donnees.date} equipes={eq.detail || []} voirPlanning={voirPlanning} technicien={technicien} />
       </div>
     </div>
   )

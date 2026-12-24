@@ -15,7 +15,7 @@ from core.mixins import SameCompanyFKSerializerMixin
 from core.champs_stricts import TypageStrictMixin
 from core.serializers import CompanyScopedRelationsMixin
 
-from apps.installations.texte_libre import SansMontantMixin  # P45-01 : LA règle du chantier, jamais recopiée
+from core.texte_libre import SansMontantMixin  # LA règle partagée, jamais recopiée
 from apps.stock.permissions import MasqueMontantsAchatMixin
 from .champs_corps import TexteSansSubstitut, sans_substituts
 from .models import (
@@ -205,7 +205,7 @@ class EquipementSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
         return 'sous_garantie'
 
 
-class TicketActivitySerializer(serializers.ModelSerializer):
+class TicketActivitySerializer(SansMontantMixin, serializers.ModelSerializer):
     user_nom = serializers.SerializerMethodField()
     # NTSRV5 — libellé FR de l'issue d'appel ('' pour toute autre entrée).
     outcome_label = serializers.SerializerMethodField()

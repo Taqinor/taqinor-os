@@ -233,4 +233,12 @@ describe('ACHT1201 — FilChantier', () => {
     within(li).getAllByRole('img').forEach((i) => fireEvent.error(i))
     expect(within(li).getByText(`${avant} photos non accessibles`)).toBeInTheDocument()
   })
+
+  it('T6-6 — une vignette du fil s’ouvre en grand', () => {
+    render(<FilChantier fil={fil} />)
+    const photo = fil.entrees.find((e) => e.genre === 'photo')
+    const liens = within(screen.getByText(photo.titre).closest('li')).getAllByRole('link', { name: /^Voir en grand/ })
+    expect(liens.map((a) => a.getAttribute('href'))).toEqual(photo.vignettes.slice(0, 4).map((v) => v.url))
+    expect(liens[0]).toHaveAttribute('target', '_blank')
+  })
 })

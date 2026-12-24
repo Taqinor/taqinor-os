@@ -84,7 +84,11 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: manque, et un métré partiel dit les tronçons à mesurer.
 #: 5 (24/12/2026) : le plan de pose n'imprime plus de cote fausse pour un
 #: obstacle au bord du pan (``planche_pan._cotes_des_obstacles``).
-VERSION_RENDU = 5
+#: 6 (24/12/2026) : les notes internes ne sortent que des pièces internes ; les
+#: documents et leurs noms disent l'heure d'enregistrement de la pose dessinée.
+#: 6 aussi : le schéma porte la référence du devis lié et la date d'édition ;
+#: le « Document as-built » s'appelle « Plan de recollement (as-built) ».
+VERSION_RENDU = 6
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
@@ -92,6 +96,7 @@ VERSION_RENDU = 5
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
+    6: '9a67901a48ef58ac68b288fc37206df71adcbfa72cf6a5834196e116afdf5ad7',
     5: 'f0271ed683853628ee679dc7cf169137ae8ca15e30538069128e8350e40ccb40',
     4: '4765d4c7207c5cf3cedfb31d0123120774d9d7777fad84d99b2cdb0905d38335',
     3: '78fb1bb80754aa9c0311f14596ac58a1663457d27b88da3a1e3dedfc9a3f91b5',
@@ -331,6 +336,7 @@ def _entrees_du_livrable(calepinage, langue='fr', sections=None,
     from ..selectors import contexte_geographique
     from .equipements import conception_en_recalcul, reference_du_devis_lie
     from .layout import empreinte_document
+    from .versions import instant_de_la_pose
 
     from apps.parametres.selectors import facteur_co2_reseau
 
@@ -351,6 +357,9 @@ def _entrees_du_livrable(calepinage, langue='fr', sections=None,
         'gabarits': _gabarits(company),
         'identite': _identite(calepinage),
         'devis': reference_du_devis_lie(calepinage),
+        # D107-14 — l'heure imprimée : revenir à une pose d'avant la change,
+        # la version rangée n'est alors plus à jour.
+        'pose_enregistree': instant_de_la_pose(calepinage),
         'marque': _marque(company),
         'langue': str(langue or '').strip().lower(),
         'sections': None if sections is None else [str(s) for s in sections],

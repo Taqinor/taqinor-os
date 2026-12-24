@@ -164,6 +164,9 @@ LIBELLES = {
             'Les travaux sont terminés et votre installation fonctionne. En '
             'signant, vous constatez avec {nom} que le travail prévu au '
             "contrat a été réalisé ; vos garanties commencent aujourd'hui."),
+        'chapeau_reception_sans_service': (
+            'En signant, vous constatez avec {nom} que le travail prévu au '
+            "contrat a été réalisé ; vos garanties commencent aujourd'hui."),
         'mise_en_service': 'Mise en service',
         'verifie_ensemble': 'Ce que nous avons vérifié ensemble',
         'la_reception': 'La réception',
@@ -362,6 +365,9 @@ LIBELLES = {
         'chapeau_reception': (
             'انتهت الأشغال ومنظومتكم تشتغل. بتوقيعكم، تعاينون مع {nom} أن '
             'العمل المنصوص عليه في العقد قد أُنجز؛ وتبدأ ضماناتكم اليوم.'),
+        'chapeau_reception_sans_service': (
+            'بتوقيعكم، تعاينون مع {nom} أن العمل المنصوص عليه في العقد قد '
+            'أُنجز؛ وتبدأ ضماناتكم اليوم.'),
         'mise_en_service': 'التشغيل',
         'verifie_ensemble': 'ما تحققنا منه معًا',
         'la_reception': 'التسلُّم',
