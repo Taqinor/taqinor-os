@@ -1303,6 +1303,16 @@ export function PlanningSemaine() {
   // ACHT1900 — saisie (`indispo` = date de départ ou vrai) et retrait confirmé d'une indisponibilité.
   const [indispo, setIndispo] = useState(null)
   const [retrait, setRetrait] = useState(null)
+  // ACHT1902 — confirmations de la date de pose (lot srv-terrain), lues à part : si la
+  // lecture échoue, aucune carte n'est dessinée « à confirmer » (jamais deviné).
+  const [confirmations, setConfirmations] = useState([])
+  useEffect(() => {
+    let vivant = true
+    Promise.resolve(installationsApi.getConfirmationsDatePose?.())
+      .then((r) => { if (vivant) setConfirmations(Array.isArray(r?.data?.confirmations) ? r.data.confirmations : []) })
+      .catch(() => { if (vivant) setConfirmations([]) })
+    return () => { vivant = false }
+  }, [tour])
   const plein = useCadrePlein()
   const isMobile = useIsMobile()
   const peutPlanifier = usePeutPlanifier()
@@ -1342,6 +1352,14 @@ export function PlanningSemaine() {
   const equipesNommees = equipes.filter((e) => e.equipe_id != null)
   const risques = data.meteo?.risques ?? []
   const risqueDe = (c) => (c.intervention_id == null ? null : risques.find((r) => r.intervention_id === c.intervention_id) ?? null)
+  // Une réponse vaut pour UNE date de pose : seule la carte de pose de CE jour attend le client.
+  const attenteDe = (c, date) => {
+    if (c.type !== 'pose') return null
+    const k = confirmations.find((x) => x.installation === c.installation_id && x.date === date)
+    if (k?.etat === 'a_confirmer') return 'Client à confirmer'
+    if (k?.etat === 'autre_date_proposee') return k.date_proposee ? `Le client propose le ${abrege(k.date_proposee)} ${quantieme(k.date_proposee)} ${moisFr(k.date_proposee)}` : 'Le client propose une autre date'
+    return null
+  }
   const absencesDe = (eq, date) => (eq.equipe_id == null ? [] : indispos.filter((x) => x.equipe_id === eq.equipe_id && (x.jours ?? []).includes(date)))
   const retirer = () => {
     const x = retrait
@@ -1431,7 +1449,7 @@ export function PlanningSemaine() {
                       )}
                     </div>
                   ))}
-                  {j.cartes.map((c) => <CartePlanning key={c.intervention_id ?? `inst-${c.installation_id}`} c={c} risque={risqueDe(c)} estompe={!correspond(q, c.client, c.ville, c.reference, eq.nom)} onPlanifier={peutPlanifier && c.peut_modifier !== false ? (carte) => viser(carte, j.date) : null} />)}
+                  {j.cartes.map((c) => <CartePlanning key={c.intervention_id ?? `inst-${c.installation_id}`} c={c} risque={risqueDe(c)} attente={attenteDe(c, j.date)} estompe={!correspond(q, c.client, c.ville, c.reference, eq.nom)} onPlanifier={peutPlanifier && c.peut_modifier !== false ? (carte) => viser(carte, j.date) : null} />)}
                   {double && <span className="pl-case__alerte"><Alerte />Deux chantiers le même jour</span>}
                   {j.cartes.length === 0 && absencesDe(eq, j.date).length === 0 && <span className="pl-case__vide">Libre</span>}
                 </div>

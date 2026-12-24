@@ -860,6 +860,10 @@ const installationsApi = {
     api.post(`/installations/equipes/${equipeId}/indisponibilites/`, corps, { suppressErrorToast: true }),
   retirerIndisponibilitesEquipe: (equipeId, ids) =>
     api.post(`/installations/equipes/${equipeId}/indisponibilites/retirer/`, { ids }, { suppressErrorToast: true }),
+  // ACHT1902 — confirmations de la date de pose, en lot pour le planning (contrat
+  // chantier_confirmation_date_pose.json, `exemple_lot`) ; lecture seule.
+  getConfirmationsDatePose: () =>
+    api.get('/installations/chantiers/confirmations-date-pose/', { suppressErrorToast: true }),
 }
 
 export default installationsApi

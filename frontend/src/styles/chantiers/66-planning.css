@@ -142,6 +142,10 @@
   background: color-mix(in srgb, var(--ch-navy) 9%, var(--ch-surface)); color: var(--ch-texte-1); text-decoration: none;
 }
 .chantiers-v2 .pl-carte[data-conflit='oui'] { border-left-color: var(--ch-refus); }
+/* ACHT1902 — carte « à confirmer par le client » de la maquette : fond blanc, contour
+   pointillé, petit rond or devant « Client à confirmer ». */
+.chantiers-v2 .pl-carte[data-attente='oui'] { background: var(--ch-surface); border: 2px dashed var(--ch-texte-3); padding: 5px 7px 6px 9px; }
+.chantiers-v2 .pl-carte__rond { flex: 0 0 auto; box-sizing: border-box; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ch-or); }
 /* Chantier daté sans intervention (rejeu lot 2 V1) : la carte et son bouton
    « Planifier » forment une seule tuile de la case, qui grandit avec elle ;
    le bouton garde ses 44 px au doigt et ne déborde jamais de la case. */
@@ -262,7 +266,8 @@
   .chantiers-v2 .pl-autres__bouton:hover,
   .chantiers-v2 .pl-autres__choix:hover,
   .chantiers-v2 .pl-placer__poignee:hover { background: var(--ch-surface-2); }
-  .chantiers-v2 .pl-carte:hover { border-left-width: 6px; }
+  .chantiers-v2 .pl-carte:not([data-attente]):hover { border-left-width: 6px; }
+  .chantiers-v2 .pl-carte[data-attente='oui']:hover { border-style: solid; }
   .chantiers-v2 .pl-placer__titre:hover { text-decoration: underline; }
 }
 /* ACHT1404 écart 3 — en plein cadre au bureau, RIEN ne défile à l'intérieur de la

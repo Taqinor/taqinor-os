@@ -13,7 +13,7 @@ import process from 'node:process'
    data-testid) ; (2) la synthèse coût/marge (admin-only) n'apparaît PAS pour
    un rôle non-admin. Toute la logique réseau est mockée. */
 
-const api = await vi.hoisted(async () => (await import('../../test/planificationApi')).apiPlanification(['getRegimeSuggestion', 'creerInterventionsStandard', 'getChantierCout', 'getPlanningSemaine', 'planifierPose', 'getInstallation', 'getLienWhatsappChantier', 'saisirIndisponibiliteEquipe', 'retirerIndisponibilitesEquipe']))
+const api = await vi.hoisted(async () => (await import('../../test/planificationApi')).apiPlanification(['getRegimeSuggestion', 'creerInterventionsStandard', 'getChantierCout', 'getPlanningSemaine', 'planifierPose', 'getInstallation', 'getLienWhatsappChantier', 'saisirIndisponibiliteEquipe', 'retirerIndisponibilitesEquipe', 'getConfirmationsDatePose']))
 const crm = vi.hoisted(() => ({ getAssignableUsers: vi.fn() }))
 
 vi.mock('../../api/installationsApi', () => ({ default: api }))
@@ -42,6 +42,7 @@ beforeEach(() => {
   api.getPlanningCamionnettes.mockResolvedValue({ data: { camionnettes: [] } })
   api.getInstallations.mockResolvedValue({ data: [] })
   api.getPlanningSemaine.mockResolvedValue(reponseContrat('installations', 'chantiers_planning_semaine'))
+  api.getConfirmationsDatePose.mockResolvedValue({ data: { confirmations: [] } })
   crm.getAssignableUsers.mockResolvedValue({ data: [{ id: 5, username: 'karim.b', first_name: 'Karim' }] })
 })
 
@@ -339,6 +340,38 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     await screen.findByText('Semaine du 21 décembre')
     expect(document.querySelector('.pl-meteo__titre')).toBeNull()
     expect(document.querySelector('.pl-grille')).not.toHaveAttribute('data-meteo')
+  })
+
+  it('ACHT1902 · la carte de pose dont le client n’a pas confirmé la date est en pointillé « Client à confirmer »', async () => {
+    // Forme du contrat chantier_confirmation_date_pose.json (`exemple_lot`, lane/l5ch3-srv-terrain 99f54bc4).
+    const forme = (installation, etat, plus = {}) => ({ installation, etat, date: '2026-12-23', confirmee_le: null, canal: null, par: null, date_proposee: null, proposee_le: null, tache: null, peut_confirmer: true, ...plus })
+    api.getConfirmationsDatePose.mockResolvedValue({ data: { confirmations: [forme(101, 'a_confirmer'), forme(103, 'a_confirmer')] } })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    const bennani = await waitFor(() => { const c = screen.getByText('Villa Bennani').closest('.pl-carte'); expect(c).toHaveAttribute('data-attente', 'oui'); return c })
+    expect(bennani).toHaveTextContent('Client à confirmer')
+    // Riad Fassi est posé lundi 21 : une réponse attendue pour le 23 ne le concerne pas.
+    expect(screen.getByText('Riad Fassi').closest('.pl-carte')).not.toHaveAttribute('data-attente')
+    cleanup()
+    api.getConfirmationsDatePose.mockResolvedValue({ data: { confirmations: [forme(101, 'autre_date_proposee', { date_proposee: '2026-12-28', tache: 481 })] } })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    await waitFor(() => expect(screen.getByText('Villa Bennani').closest('.pl-carte')).toHaveTextContent('Le client propose le lun. 28 décembre'))
+    cleanup()
+    api.getConfirmationsDatePose.mockResolvedValue({ data: { confirmations: [forme(101, 'confirmee', { canal: 'telephone', par: 'Salma Idrissi' })] } })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    await waitFor(() => expect(api.getConfirmationsDatePose).toHaveBeenCalled())
+    expect(screen.getByText('Villa Bennani').closest('.pl-carte')).not.toHaveAttribute('data-attente')
+  })
+
+  it('ACHT1902 · lecture des confirmations en échec : aucune carte « à confirmer », le planning reste lisible', async () => {
+    api.getConfirmationsDatePose.mockRejectedValue({ response: { status: 404 } })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    await waitFor(() => expect(api.getConfirmationsDatePose).toHaveBeenCalled())
+    expect(document.querySelector('.pl-carte[data-attente]')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   // Lot 2 cohérence 3 : chantier daté SANS intervention (intervention_id / jour_* à null).
