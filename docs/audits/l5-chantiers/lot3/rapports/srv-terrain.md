@@ -48,6 +48,12 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+## EN TÊTE — CI rouge (tête 9b4d877c92) : deux de mes tests du tour 7
+
+1. **`test_p47_02_pdf_public…` : « 0611223344 » trouvé — VRAI défaut du produit, corrigé.** Le numéro est celui du CONTACT SUR SITE (champ interne), imprimé dans le bloc « Client & site » à la place du téléphone du client. Cause EXÉCUTÉE ici : `_telephone_imprime(inst, numero)` retombe sur le contact sur site quand `numero` vaut `None`, et un client sans téléphone donne justement `None` (avant : `'0611223344'` ; après : `''`). Correction : `compte_rendu_pdf` passe `telephone du client or ''` — un client sans numéro n'emprunte plus jamais celui du contact sur site, par aucune des deux portes. Le test est inchangé : il avait raison. Relu contre le gabarit entier : après ce correctif, les seuls champs du chantier imprimés par la porte publique sont la référence, l'adresse et la ville du site, et le téléphone du CLIENT.
+2. **`test_p47_01_pdf_du_ticket…` : `TypeError` — faute de mon test.** La classe porte `@patch('apps.ventes.utils.pdf._download')` : chaque test reçoit le mock ; signature corrigée (`self, _dl`). Le test n'avait donc jamais tourné. Relu ligne à ligne contre la classe (`setUp`, jeton, rôle `sav_voir`, ticket confié au technicien) ; le masque lui-même est EXÉCUTÉ sans base sur le texte exact (section du tour 7). Il reste à voir tourner en CI.
+
 ## EN TÊTE — Tour 7 : P47-01 (PDF lus par le technicien) et inventaire des documents du client
 
 - **CHOIX 1** : je n'ai écrit AUCUN détecteur ; les trois PDF appellent le point de masque de l'écran, `core.texte_libre.sans_montant` (lecteur = le compte de la requête), tenu par la session « serveur règles ».
