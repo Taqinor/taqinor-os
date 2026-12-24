@@ -591,7 +591,9 @@ describe('MaJourneePage (ACHT1341)', () => {
       const { data } = reponseContrat('installations', 'ma_tournee_journee')
       const { container } = monter(avec(data, {
         retour_depot_le: '2026-12-22T17:42:00Z', jour_chantier: { n: 4, total: 4 } }))
-      await screen.findByRole('region', { name: 'Retour au dépôt noté' })
+      const carte = await screen.findByRole('region', { name: 'Retour au dépôt noté' })
+      expect(carte).toHaveTextContent(/Retour au dépôt noté\s*à 17:42/)
+      expect(carte).not.toHaveTextContent(/depuis/)
       expect(screen.queryByText('Journée terminée')).not.toBeInTheDocument()
       expect(container.querySelector('.ch-journee__or')).toBeNull()
     })
