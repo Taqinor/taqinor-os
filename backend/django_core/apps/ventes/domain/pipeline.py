@@ -920,8 +920,8 @@ def reappliquer_lead(devis, *, user=None, company=None, total_confirme=None, tot
        correction est tracée en un point (« valeurs du lead reprises »).
 
     La garde de statut est celle de l'appelant (``exiger_modifiable``) ; le
-    statut est LU, jamais écrit (règle #4). Un devis parti chez le client et lié
-    à un calepinage lève ``DevisNonModifiable`` (``cable_dc.refus_sur_place``) ; un nouveau total où entre
+    statut est LU, jamais écrit (règle #4). Un devis parti chez le client et chiffré sur une longueur
+    de câble tracée lève ``DevisNonModifiable`` (``cable_dc.refus_sur_place``) ; un nouveau total où entre
     une longueur de câble inhabituelle attend sa confirmation
     (``cable_dc.exiger_total_confirme``). Rend ``{champs_repris,
     corrige_apres_envoi, avertissements}``.

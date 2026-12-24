@@ -152,13 +152,18 @@ def ranger_longueur_vendue(devis, longueur):
 
 def refus_sur_place(devis):
     """Pourquoi un geste de Ventes (appliquer une taille, reprendre les valeurs du lead, assistant) ne recompose pas
-    ce devis sur place, sinon ``None`` : il est parti chez le client et il est lié à un calepinage. La nouvelle
-    version, elle, garde le calepinage et sa longueur de câble. Le statut est lu, jamais écrit."""
+    ce devis sur place, sinon ``None`` : il est parti chez le client, et une longueur de câble (celle de son
+    calepinage, ou celle à laquelle il a été vendu) donne un autre métré que la règle de départ. Sans longueur
+    tracée, ou au câble tapé à la main, la correction sur place reste permise. La nouvelle version, elle, garde le
+    calepinage et sa longueur. Le statut est lu, jamais écrit."""
     if devis.statut == 'brouillon':
         return None
-    from apps.ventes.conception.porte_calepinage import longueurs_de_cable_du_devis
+    from .lignes import _lignes_produit
 
-    if longueurs_de_cable_du_devis(devis) is None:
+    depart = metre_cable_dc_par_paires(1)
+    longueurs = ((liaison_a_porter(devis) or {}).get('dc_m'), longueur_vendue(devis))
+    if all(metre_cable_dc_par_paires(1, longueur) == depart for longueur in longueurs) \
+            or not _cables_suivis(_lignes_produit(devis)):
         return None
     return ('Le devis %s est déjà parti chez le client : ses panneaux et son câble ne changent plus sur place. '
             'Créez une nouvelle version : elle garde la longueur de câble du calepinage, et vous relisez son total '

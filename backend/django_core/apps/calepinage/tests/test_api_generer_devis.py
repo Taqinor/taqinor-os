@@ -1502,12 +1502,14 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
             facture_hiver=Decimal('1900'), facture_ete=Decimal('2100'), ete_differente=True)
         return self.api.post(f'/api/django/ventes/devis/{devis.pk}/reappliquer-lead/', corps, format='json')
 
-    def test_devis_envoye_aucun_geste_ne_le_recompose_sur_place(self):
+    def test_devis_envoye_chiffre_sur_une_longueur_tracee_aucun_geste_ne_le_recompose_sur_place(self):
         from apps.ventes.domain.taille_assistant import TailleRefusee, mesurer
 
-        for longueur in (600, 12, None):
+        # (longueur vendue, longueur du calepinage au moment du geste)
+        for longueur, apres in ((600, 600), (12, 12), (None, 600), (600, None)):
             devis = self._chiffrer(longueur)
             Devis.objects.filter(pk=devis.pk).update(statut='envoye')
+            self._saisir(**({'dc_m': apres} if apres else {}))
             recu = self._ecrit(devis)
             with self.subTest(geste='taille', longueur=longueur):
                 reponse = self._appliquer_la_taille(devis, 16)
@@ -1525,6 +1527,31 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
                     mesurer(Devis.objects.get(pk=devis.pk), 16, utilisateur=self.user)
                 self.assertEqual(refus.exception.corps['code'], 'revision_possible')
                 self.assertEqual(self._ecrit(devis), recu)
+
+    def test_devis_envoye_sans_longueur_tracee_se_corrige_sur_place(self):
+        """D-QJR5-5 : même lié à un calepinage, tant qu'aucune longueur ne changerait son métré de câble."""
+        for geste, longueur, tape in (('taille', None, False), ('taille', 30, False), ('taille', 600, True),
+                                      ('lead', None, False), ('assistant', None, False)):
+            with self.subTest(geste=geste, longueur=longueur, tape=tape):
+                Lead.objects.filter(pk=self.lead.pk).update(facture_ete=None, ete_differente=False)
+                devis = self._chiffrer(longueur)
+                if tape:
+                    devis.lignes.filter(designation__startswith='Câble solaire').update(
+                        quantite=75, quantite_manuelle=True)
+                Devis.objects.filter(pk=devis.pk).update(statut='envoye')
+                avant = self._ecrit(devis)
+                if geste == 'assistant':
+                    from apps.ventes.domain.taille_assistant import mesurer
+                    mesurer(Devis.objects.get(pk=devis.pk), 16, utilisateur=self.user)
+                    continue
+                reponse = (self._appliquer_la_taille(devis, 16) if geste == 'taille'
+                           else self._reprendre_le_lead(devis))
+                self.assertEqual(reponse.status_code, 200, reponse.data)
+                apres = self._ecrit(devis)
+                self.assertNotEqual(apres[2], avant[2])
+                self.assertEqual(Devis.objects.get(pk=devis.pk).statut, 'envoye')
+                metres = self._metres()
+                self.assertTrue(metres == 75 if tape else metres % 60 == 0, metres)
 
     def test_devis_envoye_corrige_par_la_route_ventes_garde_la_longueur_tracee(self):
         from apps.calepinage.services.devis import resynchroniser_devis
