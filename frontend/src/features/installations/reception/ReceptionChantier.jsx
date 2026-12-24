@@ -10,6 +10,7 @@ import SignatureActeDialog from '../../../pages/installations/contrats/Signature
 import { estRefusFranchissable } from '../../../lib/passeOutre'
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
 import { actionPrincipale, detailErreur, libelleAction, libelleStatut } from '../../../pages/installations/contrats/outils'
+import ModifierReserve from './ModifierReserve'
 import pointsRecette from './pointsRecette'
 import { STATUS_LABELS, canonicalRank, canonicalStatus } from '../statuses'
 import usePeutLireVentes from '../usePeutLireVentes'
@@ -162,7 +163,7 @@ export default function ReceptionChantier() {
   const [echec, setEchec] = useState(null)
   // RC6-8, RC6-10 — l'amorce de la maquette en entier, sauf au téléphone où elle serait coupée.
   const [etroit] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 480px)')?.matches)
-  // RC5-1 — « Lever » et « Retirer » répondent tout de suite : l'état voulu s'affiche avant la
+  // RC5-1 — « Lever », « Retirer » et « Modifier » répondent tout de suite : l'état voulu s'affiche avant la
   // réponse du serveur, avec sa phrase ; s'il refuse, la réserve revient et son refus se lit.
   const [optimiste, setOptimiste] = useState({})
   const [faite, setFaite] = useState(null)
@@ -182,6 +183,7 @@ export default function ReceptionChantier() {
   const [voirLevees, setVoirLevees] = useState(false)
   // ACHT1528 — retrait d'une réserve saisie par erreur : la réserve visée, son motif, le refus du motif vide.
   const [aRetirer, setARetirer] = useState(null)
+  const [aModifier, setAModifier] = useState(null) // RC7-3
   const [motif, setMotif] = useState('')
   const [motifRefuse, setMotifRefuse] = useState(false)
   // ACHT1509 — photo d'une réserve : la réserve visée par le sélecteur de fichier
@@ -262,7 +264,7 @@ export default function ReceptionChantier() {
      du chantier acceptent les deux. */
   const servies = Array.isArray(reception.reserves) ? reception.reserves : d.reserves
   const toutes = servies.map((r) => (optimiste[r.id] === 'levee' ? { ...r, statut: 'resolue' }
-    : optimiste[r.id] === 'retiree' ? { ...r, retrait: r.retrait ?? {} } : r))
+    : optimiste[r.id] === 'retiree' ? { ...r, retrait: r.retrait ?? {} } : { ...r, ...optimiste[r.id] }))
   // ACHT1528 — une réserve RETIRÉE (saisie par erreur) est rangée à part : elle ne compte plus.
   const retirees = toutes.filter((r) => r.retrait)
   const reserves = toutes.filter((r) => !r.retrait)
@@ -555,8 +557,7 @@ export default function ReceptionChantier() {
                         ? <><Svg><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></Svg>{`Ouverte${r.bloquante ? ' · bloquante' : ''}${r.date_echeance ? ` · à lever avant le ${dateFr(r.date_echeance)}` : ''}`}</>
                         : <><Coche />Levée</>}
                   </small></span>
-                {/* Gardé (E4) : « Lever » et « Retirer » au lieu du « Modifier » de la maquette. Le retrait est demandé (ACHT1528) ;
-                      aucune route ne modifie une réserve de chantier. */}
+                {/* Gardé (E4) : « Lever » et « Retirer » (ACHT1528) avant le « Modifier » de la maquette, à droite de la carte (RC7-3). */}
                 {!r.retrait && r.statut === 'ouverte' && (
                   <button type="button" className="ch-reception__bouton" disabled={occupe}
                     onClick={() => setALever(r)}>Lever</button>
@@ -566,6 +567,11 @@ export default function ReceptionChantier() {
                   <button type="button" className="ch-reception__bouton ch-reception__bouton--discret" disabled={occupe}
                     aria-label={`Retirer la réserve : ${r.description}`}
                     onClick={() => { setMotif(''); setMotifRefuse(false); setARetirer(r) }}>Retirer</button>
+                )}
+                {/* RC7-3 — mêmes droits que la création (`peut_remplir` servi). */}
+                {!r.retrait && r.statut === 'ouverte' && inst.peut_remplir === true && (
+                  <button type="button" className="ch-reception__bouton" disabled={occupe}
+                    aria-label={`Modifier la réserve : ${r.description}`} onClick={() => setAModifier(r)}>Modifier</button>
                 )}
               </li>
             ))}
@@ -764,6 +770,13 @@ export default function ReceptionChantier() {
           setNotee(null)
           if (r) gesteReserve(r, 'retiree', 'Réserve retirée.', () => installationsApi.retirerReserveChantier(id, r.id, raison))
         }} />
+      {aModifier ? (
+        <ModifierReserve key={aModifier.id} reserve={aModifier} onFermer={() => setAModifier(null)}
+          onEnregistrer={(corps) => {
+            setNotee(null)
+            gesteReserve(aModifier, corps, 'Réserve modifiée.', () => installationsApi.modifierReserveChantier(id, aModifier.id, corps))
+          }} />
+      ) : null}
       <ApercuWhatsAppDialog apercu={wa} titre={<>{wa?.signable ? 'Faire signer' : 'Envoyer'} par WhatsApp — {wa?.reference}</>}
         description="Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp. Le lien ouvre le procès-verbal sans compte, pendant 30 jours."
         onFermer={() => setWa(null)}
