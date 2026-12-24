@@ -163,8 +163,18 @@ export const conflitsEnMots = (conflits, candidats, { libelles = {}, mots = {} }
   saisi: enMots(chemin, saisi, candidats, { ...MOTS, ...mots }),
 }))
 
+/** L'affectation servie, sans les centres `cx`/`cy` que le serveur ajoute aux lignes envoyées sans (`memoriser_centres`). */
+const sansCentresAjoutes = (servies, envoyees) => (!Array.isArray(servies) ? servies : servies.map((ligne, rang) => {
+  const envoyee = envoyees?.[rang]
+  if (!estObjet(ligne) || !estObjet(envoyee) || !rien(envoyee.cx) || !rien(envoyee.cy)) return ligne
+  const { cx: _cx, cy: _cy, ...reste } = ligne
+  return reste
+}))
+
 /** Vrai quand le serveur porte chaque réglage envoyé. */
-const porteLEnvoi = (entree, envoi) => Object.keys(envoi).every((cle) => memeReglage(entree?.[cle], envoi[cle]))
+const porteLEnvoi = (entree, envoi) => Object.keys(envoi).every((cle) => memeReglage(
+  cle === 'affectation_manuelle' ? sansCentresAjoutes(entree?.[cle], envoi[cle]) : entree?.[cle], envoi[cle],
+))
 
 /** Délai dépassé : le serveur a pu écrire. Relit l'état ; s'il porte l'envoi, rend la réponse relue, sinon `null`. */
 async function retrouverEcriture(id, porte, envoi) {
