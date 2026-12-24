@@ -924,6 +924,9 @@ const installationsApi = {
   // PLA7-F1 — « Retirer du planning » : le chantier perd sa date de pose (tracé au fil), il revient dans « À placer ».
   retirerDatePose: (id) =>
     api.patch(`/installations/chantiers/${id}/`, { date_pose_prevue: null, date_pose_fin_prevue: null }, { suppressErrorToast: true }),
+  // Tour 8 — l'écran dit lui-même le refus d'une coche, et retire son message quand le renvoi réussit.
+  cocherChecklistMuet: (id, payload) =>
+    api.post(`/installations/chantiers/${id}/cocher-checklist/`, payload, { suppressErrorToast: true }),
 }
 
 export default installationsApi
