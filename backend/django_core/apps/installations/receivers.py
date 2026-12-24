@@ -270,3 +270,22 @@ def _preuve_checklist_retiree(sender, instance, **kwargs):
     if instance.checklist_item_id:
         from .field_capture import preuve_checklist_retiree
         preuve_checklist_retiree(instance)
+
+
+# ── Critique du lot 3 (ACHT1902) — réponses à la date de pose ─────────────
+from django.db.models.signals import post_save  # noqa: E402
+
+
+def _perimer_les_reponses(sender, instance, **kwargs):
+    """Critique du lot 3 (ACHT1902) — après chaque enregistrement d'un chantier
+    ou d'une intervention : une réponse dont la date n'est plus la date de
+    pose est marquée périmée (``confirmation_pose.perimer``)."""
+    from .confirmation_pose import perimer_apres_ecriture
+    perimer_apres_ecriture(instance)
+
+
+for _modele in ('installations.Installation', 'installations.Intervention'):
+    post_save.connect(_perimer_les_reponses, sender=_modele,
+                      dispatch_uid=f'acht1902-perimer-save-{_modele}')
+post_delete.connect(_perimer_les_reponses, sender='installations.Intervention',
+                    dispatch_uid='acht1902-perimer-delete-intervention')

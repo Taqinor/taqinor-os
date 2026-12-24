@@ -21,6 +21,9 @@ from .nom_client import nom_personne
 
 MAX = PhotoClient.MAX_PAR_INTERVENTION
 MESSAGE_MAX = f'Au plus {MAX} photos pour le client.'
+MESSAGE_MAX_ACCEPTEES = (
+    f'Déjà {MAX} photos acceptées pour cette intervention : retirez-en une avant '
+    "d'en accepter une autre.")
 MESSAGE_PHOTO_ETRANGERE = "Cette photo n'est pas une photo de cette intervention."
 MESSAGE_ANNULEE = 'Intervention annulée : aucune photo à choisir.'
 TEXTE_NOUVELLE = 'Photo de votre chantier'
@@ -31,8 +34,7 @@ class ChoixRefuse(Exception):
     """Choix du technicien refusé (409) : ``str()`` = le message à afficher."""
 
 
-def _url(attachment_id):
-    return f'/api/django/records/attachments/{attachment_id}/download/'
+_url = field_services.url_photo
 
 
 def _images(intervention):
@@ -47,7 +49,7 @@ def photos_de_l_intervention(intervention, peut_choisir=False):
                  .values_list('attachment_id', 'etat'))
     return {
         'intervention': intervention.pk, 'max': MAX, 'peut_choisir': bool(peut_choisir),
-        'photos': [{'id': att.pk, 'url': _url(att.pk),
+        'photos': [{'id': att.pk, 'url': _url(intervention.pk, att.pk),
                     'creneau': field_services._slot_of_attachment(att),
                     'etat': etats.get(att.pk)}
                    for att in _images(intervention)],
@@ -88,7 +90,7 @@ def _ligne_bureau(photo):
         'id': photo.pk, 'intervention': photo.intervention_id,
         'jour': (photo.intervention.date_prevue.isoformat()
                  if photo.intervention.date_prevue else None),
-        'etat': photo.etat, 'url': _url(photo.attachment_id),
+        'etat': photo.etat, 'url': _url(photo.intervention_id, photo.attachment_id),
         'choisie_par': nom_personne(photo.choisie_par),
         'choisie_le': photo.created_at.isoformat(),
         'relue_par': nom_personne(photo.relue_par),
@@ -115,6 +117,19 @@ def relire(installation, photo_id, accepter, user):
     if photo is None:
         return None
     etat = PhotoClient.Etat.ACCEPTEE if accepter else PhotoClient.Etat.RETIREE
+    with transaction.atomic():
+        return _ecrire_relecture(photo, etat, user)
+
+
+def _ecrire_relecture(photo, etat, user):
+    """Écrit la décision sous le verrou de l'intervention : jamais plus de
+    ``MAX`` photos acceptées (une photo retirée puis ré-acceptée compte)."""
+    Intervention.objects.select_for_update().get(pk=photo.intervention_id)
+    photo.refresh_from_db(fields=['etat'])
+    if etat == PhotoClient.Etat.ACCEPTEE and photo.etat != etat and (
+            PhotoClient.objects.filter(intervention_id=photo.intervention_id,
+                                       etat=PhotoClient.Etat.ACCEPTEE).count() >= MAX):
+        raise ChoixRefuse(MESSAGE_MAX_ACCEPTEES)
     if photo.etat != etat:
         photo.etat, photo.relue_par, photo.relue_le = etat, user, timezone.now()
         photo.save(update_fields=['etat', 'relue_par', 'relue_le', 'updated_at'])
@@ -149,6 +164,12 @@ def nouvelles_du_chantier(installation):
         lignes.append({'type': 'photo', 'date': jour.isoformat(), 'texte': TEXTE_NOUVELLE,
                        'photo_url': URL_PUBLIQUE.format(token=token)})
     return lignes
+
+
+def photo_de_l_intervention(intervention, attachment_id):
+    """La pièce jointe ``attachment_id`` si elle est bien une pièce de CETTE
+    intervention (même société), sinon ``None``."""
+    return field_services.intervention_photos(intervention).filter(pk=attachment_id).first()
 
 
 def photo_publique(token):

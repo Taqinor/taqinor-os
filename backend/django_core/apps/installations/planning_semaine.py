@@ -64,23 +64,16 @@ def _ligne_indisponibilite(equipe, membres, du, au, type_indispo, motif, paires,
                       for n in range((dernier - premier).days + 1)]}
 
 
-def cible_equipe():
-    """ACHT1900 — ``True`` quand le modèle porte la cible ÉQUIPE (champ
-    ``equipe`` d'``IndisponibiliteRessource``, migration du lot ``srv-terrain``).
-    Tant qu'il manque, une indisponibilité d'équipe est l'absence de chacun de
-    ses membres (FG302, par personne) ; dès qu'il existe, la saisie écrit UNE
-    ligne par équipe et la lecture lit les deux formes."""
-    return any(f.name == 'equipe' for f in IndisponibiliteRessource._meta.get_fields())
-
-
 def lire_indisponibilites(company, equipes, debut, fin):
     """ACHT1900 — LA lecture des indisponibilités d'équipe sur ``[debut, fin]``
     (bornes comprises), pour le Planning et « Aujourd'hui » : ``(lignes,
     pleins)``.
 
-    Deux formes lues (``cible_equipe``) : la ligne qui vise l'ÉQUIPE (elle vaut
-    pour tous ses membres) et, modèle FG302 par personne, les absences des
-    membres posées par un même geste (mêmes dates, même type, même motif) que
+    Seules les indisponibilités ACTIVES sont lues (``selectors
+    .indisponibilites_actives`` : une ligne retirée n'existe plus pour aucun
+    écran). Deux formes : la ligne qui vise l'ÉQUIPE (elle vaut pour tous ses
+    membres ; c'est celle que la saisie écrit) et les absences par personne
+    (FG302) des membres posées par un même geste (mêmes dates, même type, même motif) que
     ``lignes`` regroupe (forme du contrat). ``pleins`` = ``{equipe_id: {jour: {...}}}`` des jours où TOUS
     les membres sont absents (quelle que soit la saisie) : c'est lui qui hachure
     une case et rend l'équipe « indisponible ». ``jusquau`` = dernier jour
@@ -89,14 +82,11 @@ def lire_indisponibilites(company, equipes, debut, fin):
     equipes = sorted(equipes, key=lambda e: (e.nom, e.id))
     membres = {e.id: sorted(e.membres.all(), key=lambda m: m.id) for e in equipes}
     ids = {m.id for ms in membres.values() for m in ms}
-    par_equipe = cible_equipe()
-    if not equipes or not (ids or par_equipe):
+    if not equipes:
         return [], {}
-    cibles = Q(technicien_id__in=ids)
-    if par_equipe:
-        cibles |= Q(equipe_id__in=[e.id for e in equipes])
+    cibles = Q(technicien_id__in=ids) | Q(equipe_id__in=[e.id for e in equipes])
     par_personne, de_l_equipe = defaultdict(list), defaultdict(list)
-    for r in (IndisponibiliteRessource.objects
+    for r in (selectors.indisponibilites_actives()
               .filter(cibles, company=company, date_debut__lte=fin, date_fin__gte=debut)
               .order_by('date_debut', 'id')):
         if r.technicien_id:
@@ -155,24 +145,35 @@ def peut_saisir_indisponibilite(user):
     return bool(peut_modifier_la_fiche(user) and getattr(user, 'is_responsable', False))
 
 
-def meteo_des_travaux(interventions, datees=None):
+_TRAVAIL_FINI = ('terminee', 'validee')
+
+
+def meteo_des_travaux(interventions, datees=None, jour=None):
     """ACHT1901 — risques météo des travaux datés (poses, électricité), lus
     par le Planning et « Aujourd'hui » : ``(risques, connues)`` de
     ``weather.risques_meteo`` (cache seul, aucun appel réseau). ``datees`` =
     ``{jour: [chantier]}`` des poses datées sans intervention. Un site sans
-    position n'a pas de prévision : aucune entrée."""
+    position n'a pas de prévision : aucune entrée. Un travail déjà passé
+    (avant ``jour``, le jour métier par défaut) ou terminé n'est plus « à
+    revoir » : il n'est pas lu."""
+    from core.dates import aujourd_hui_local
+    jour = jour or aujourd_hui_local()
     travaux = []
     for iv in interventions:
+        if iv.date_prevue < jour or iv.statut in _TRAVAIL_FINI:
+            continue
         inst = iv.installation
         latitude, longitude = position_du_site(inst)
         travaux.append({'jour': iv.date_prevue, 'type': iv.type_intervention,
                         'lat': latitude, 'lng': longitude, 'installation_id': inst.id,
                         'intervention_id': iv.id, 'client': _client(inst),
                         'ville': inst.site_ville or None})
-    for jour, chantiers in (datees or {}).items():
+    for jour_pose, chantiers in (datees or {}).items():
+        if jour_pose < jour:
+            continue
         for inst in chantiers:
             latitude, longitude = position_du_site(inst)
-            travaux.append({'jour': jour, 'type': Intervention.Type.POSE.value,
+            travaux.append({'jour': jour_pose, 'type': Intervention.Type.POSE.value,
                             'lat': latitude, 'lng': longitude, 'installation_id': inst.id,
                             'intervention_id': None, 'client': _client(inst),
                             'ville': inst.site_ville or None})
@@ -181,9 +182,19 @@ def meteo_des_travaux(interventions, datees=None):
     return risques, connues
 
 
-def _meteo(interventions, datees):
+def voit_la_meteo_a_risque(user):
+    """ACHT1901 (D-CHL5-2) — « bureau seulement » : le risque météo n'est
+    servi ni au rôle Technicien ni, a fortiori, au client. Même règle que la
+    fiche réservée au bureau (``permissions.peut_modifier_la_fiche``)."""
+    return peut_modifier_la_fiche(user)
+
+
+def _meteo(interventions, datees, user):
     """Clé ``meteo`` du planning : ``null`` tant qu'aucune prévision n'est
-    connue pour la semaine (jamais « pas de risque » par défaut)."""
+    connue pour la semaine (jamais « pas de risque » par défaut), et ``null``
+    pour qui n'est pas du bureau."""
+    if not voit_la_meteo_a_risque(user):
+        return None
     risques, connues = meteo_des_travaux(interventions, datees)
     if not connues:
         return None
@@ -456,5 +467,5 @@ def planning_semaine(company, installations, user, debut):
             'a_placer': _a_placer(installations, user, peut), 'charge': charge,
             'indisponibilites': indisponibilites,
             'peut_saisir_indisponibilite': peut_saisir_indisponibilite(user),
-            'meteo': _meteo(ivs, sans_iv), 'a_confirmer_par_client': None,
+            'meteo': _meteo(ivs, sans_iv, user), 'a_confirmer_par_client': None,
             'legende': [{'cle': cle, 'libelle': libelle} for cle, libelle in LEGENDE]}

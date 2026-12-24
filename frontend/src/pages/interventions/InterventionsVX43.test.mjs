@@ -57,7 +57,8 @@ test('InterventionsPage : InterventionCard reçoit onChangeStatus et rend un <se
 })
 
 test('InterventionsPage : le repli statut liste les VRAIS statuts (INTERVENTION_STATUSES/LABELS, jamais en dur)', () => {
-  assert.match(IP, /\{INTERVENTION_STATUSES\.map\(\(s\) => \(\r?\n\s*<option key=\{s\} value=\{s\}>\{INTERVENTION_STATUS_LABELS\[s\]\}<\/option>/)
+  assert.match(IP, /const statutsOfferts = \(it\) => INTERVENTION_STATUSES\.filter\(/) // ACHT1529
+  assert.match(IP, /\{statutsOfferts\(it\)\.map\(\(s\) => \(\r?\n\s*<option key=\{s\} value=\{s\}>\{INTERVENTION_STATUS_LABELS\[s\]\}<\/option>/)
 })
 
 test('InterventionsPage : le repli statut ne vole pas le drag (stopPropagation pointer/touch/click)', () => {

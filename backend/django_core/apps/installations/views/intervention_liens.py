@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin
 
+from ..droits_intervention import MESSAGE_RESERVE_AU_BUREAU, droits_intervention
 from ..permissions import peut_modifier_la_fiche
 from . import _openapi as oa
 
@@ -34,6 +35,56 @@ class LienRapportAuBureauMixin:
         super().check_permissions(request)
 
 
+# Rejeu P4 n° 1 (D-CHL5-19 : le technicien coche et relève, il ne modifie,
+# n'annule ni ne valide). Sur une intervention, le rôle Technicien ne change
+# que le statut, et jamais vers « Validée ».
+STATUTS_DU_TERRAIN = frozenset({'a_preparer', 'prete', 'en_route', 'sur_site', 'terminee'})
+MESSAGE_INTERVENTION_AU_BUREAU = MESSAGE_RESERVE_AU_BUREAU
+
+
+class InterventionReserveeAuBureauMixin:
+    """Refuse au rôle Technicien (``peut_modifier_la_fiche``, la règle de la
+    fiche du chantier) : annuler, supprimer, et toute modification autre que
+    le seul ``statut`` vers un statut du terrain. Garde posée dans
+    ``check_permissions`` : les permissions déclarées restent lisibles."""
+
+    def _geste_du_bureau(self, request):
+        action = getattr(self, 'action', None)
+        if action in ('annuler', 'destroy', 'replanifier_en_masse'):
+            return True
+        if action == 'confirmer_rdv':  # ACHT1529 — une date dans le corps = redater
+            corps = request.data if hasattr(request.data, 'get') else {}
+            return corps.get('date_prevue') is not None
+        if action not in ('update', 'partial_update'):
+            return False
+        corps = request.data if hasattr(request.data, 'keys') else {}
+        return (set(corps.keys()) != {'statut'}
+                or corps.get('statut') not in STATUTS_DU_TERRAIN)
+
+    def check_permissions(self, request):
+        if not peut_modifier_la_fiche(request.user) and self._geste_du_bureau(request):
+            self.permission_denied(request, message=MESSAGE_INTERVENTION_AU_BUREAU)
+        super().check_permissions(request)
+
+
+MESSAGE_NOTE_HORS_EQUIPE = (
+    "Vous n'êtes pas affecté à cette intervention : seule son équipe y écrit une note.")
+
+
+class NoteDeSonInterventionMixin:
+    """Critique du lot 3 (ACHT1906) — le rôle Technicien n'écrit une note que
+    sur une intervention dont il est le technicien ou un membre de l'équipe
+    (un technicien d'un autre chantier, même sous le même superviseur, est
+    refusé). Le bureau n'est pas visé."""
+
+    def check_object_permissions(self, request, obj):
+        super().check_object_permissions(request, obj)
+        if getattr(self, 'action', None) == 'noter' and not peut_modifier_la_fiche(request.user):
+            from ..gps_tracking_service import membre_de_l_intervention
+            if not membre_de_l_intervention(obj, request.user):
+                self.permission_denied(request, message=MESSAGE_NOTE_HORS_EQUIPE)
+
+
 class JourChantierMixin:
     """ACHT1518 — ``GET interventions/<id>/`` sert ``jour_chantier`` : la même
     valeur que « Ma journée » et le planning (``selectors_lot.jour_sur_total``,
@@ -46,10 +97,26 @@ class JourChantierMixin:
         data = dict(self.get_serializer(interv).data)
         data['jour_chantier'] = jour_sur_total(interv, jours_de_pose_par_chantier(
             interv.company, {interv.installation_id}))
+        data.update(droits_intervention(request.user))  # ACHT1529
         return Response(data)
 
+    def list(self, request, *args, **kwargs):
+        """ACHT1529 — chaque ligne de la liste porte ``peut_valider``,
+        ``peut_annuler``, ``peut_redater`` (une valeur par compte, aucune
+        requête) : l'écran retire les boutons sans deviner."""
+        reponse = super().list(request, *args, **kwargs)
+        corps = getattr(reponse, 'data', None)
+        lignes = corps.get('results') if isinstance(corps, dict) else corps
+        if isinstance(lignes, list):
+            droits = droits_intervention(request.user)
+            for ligne in lignes:
+                if isinstance(ligne, dict):
+                    ligne.update(droits)
+        return reponse
 
-class CouperLienRapportMixin(LienRapportAuBureauMixin, JourChantierMixin):
+
+class CouperLienRapportMixin(LienRapportAuBureauMixin, InterventionReserveeAuBureauMixin,
+                             NoteDeSonInterventionMixin, JourChantierMixin):
     @oa.extend_schema(request=None, responses=oa.OBJ)
     @action(detail=True, methods=['post'], url_path='couper-lien-rapport',
             permission_classes=[IsResponsableOrAdmin, DroitDeLaGrille('intervention_gerer')])  # ADRG79

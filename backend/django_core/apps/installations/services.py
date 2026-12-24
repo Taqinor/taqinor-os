@@ -14,7 +14,10 @@ from decimal import Decimal
 from apps.ventes.utils.references import create_with_reference
 from core.verrous import sous_verrou
 from .listes_prechargees import relation
-from .jalon_reception import CLE_RECEPTION_DEFAITE, publier_jalon_statut
+from .jalon_reception import (
+    CLE_RECEPTION_DEFAITE, cle_du_jalon, jalons_non_factures,
+    publier_jalon_statut,
+)
 from .models import (
     Installation, ChecklistTemplate, ChecklistEtapeModele,
     ChantierChecklistItem, StageModele, StockReservation,
@@ -6163,11 +6166,11 @@ def avancer_materiel_commande_si_couvert(installation, user=None, *,
                                          exiger_couverture=True, note=None):
     """Revue chantier (F2) — chantier « Signé » → « Matériel commandé » par
     ``changer_statut_chantier`` (gardes + cascade), UNE implémentation pour
-    `commander-besoin` (tentative au brouillon, ``exiger_couverture=False`` :
-    passe pour une société sans étapes) et l'ENVOI d'un BCF du chantier
-    (``stock`` : « Matériel commandé » est atteint quand les commandes sont
-    ENVOYÉES — avec l'étape bloquante `approvisionnement`, un brouillon ne
-    sécurise rien). Avec ``exiger_couverture``, rien n'est tenté tant que
+    `commander-besoin` (``regles_etape.avancer_apres_commande``) et l'ENVOI
+    d'un BCF du chantier (``stock``). ACHT1908 (D-CHL5-17) : les deux passent
+    ``exiger_couverture=False`` — UN bon envoyé suffit ; l'étape bloquante
+    `approvisionnement` d'une société à étapes garde sa propre garde (tout
+    le manque couvert). Avec ``exiger_couverture``, rien n'est tenté tant que
     ``compute_besoin_materiel`` montre un manque. Ne lève jamais : renvoie
     ``(avancé, raison)`` — raison None quand rien n'est à dire."""
     from apps.stock.services import compute_besoin_materiel
@@ -6191,7 +6194,10 @@ def avancer_materiel_commande_si_couvert(installation, user=None, *,
     activity.log_note(
         installation, user,
         note or ("Chantier passé à « Matériel commandé » (bons de commande "
-                 "fournisseur envoyés : le besoin matériel est couvert)."))
+                 "fournisseur envoyés : le besoin matériel est couvert)."
+                 if exiger_couverture else
+                 "Chantier passé à « Matériel commandé » (un bon de commande "
+                 "fournisseur de ce chantier est envoyé)."))
     return True, None
 
 
@@ -6520,7 +6526,7 @@ def notifier_jalon_a_facturer(jalon, user=None):
     if devis is None:
         return False
     from apps.ventes.selectors import tranche_facturee
-    if tranche_facturee(devis, jalon.tranche_echeancier):
+    if tranche_facturee(devis, jalon.tranche_echeancier, cle_du_jalon(jalon)):
         return False
     try:
         from apps.notifications.services import notify_many, resolve_recipients
@@ -6665,7 +6671,6 @@ def chantiers_a_facturer(company, user=None):
     tranches sont dues). Lecture seule ; import ventes via selectors seulement.
     ``user`` (optionnel) borne aux chantiers de SA portée, comme la liste des
     chantiers (``selectors.scoper_chantiers``)."""
-    from apps.ventes.selectors import tranches_facturees
     from .models import Installation, JalonProjet
     out = []
     jalons = (
@@ -6681,15 +6686,11 @@ def chantiers_a_facturer(company, user=None):
         visibles = scoper_chantiers(
             Installation.objects.filter(company=company), user)
         jalons = jalons.filter(installation__in=visibles)
-    # APRF24 — factures de TOUS les devis des jalons lues en lot (une
-    # résolution pour N jalons ; le queryset évalué ici est réutilisé par la
-    # boucle), même verdict que ``tranche_facturee`` unitaire.
-    facturees = tranches_facturees([getattr(j.installation, 'devis', None) for j in jalons])
-    for jalon in jalons:
+    # APRF24 — factures de TOUS les devis des jalons lues en lot, même
+    # verdict que ``tranche_facturee`` unitaire ; ACHT1533 — par CLÉ
+    # d'échéance quand le jalon la porte (``jalons_non_factures``).
+    for jalon in jalons_non_factures(jalons, user):
         installation = jalon.installation
-        devis = getattr(installation, 'devis', None)
-        if devis is None or jalon.tranche_echeancier in facturees.get(devis.pk, ()):
-            continue
         out.append({
             'installation_id': installation.id,
             'reference': installation.reference,
