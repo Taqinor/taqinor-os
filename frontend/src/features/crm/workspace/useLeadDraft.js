@@ -6,6 +6,7 @@ import { useDirtyGuard, confirmLeaveIfDirty } from '../../../ui/useDirtyGuard'
 import {
   reducer, initState, getField, isDirty, dirtyKeys, isSuggested, signatureCharge,
   toPayload, currentFields,
+  CLES_DETAIL_CALCULEES,
 } from './draftCore'
 import { refusEtape } from '../raisonsFroid'
 import { STAGE_LABELS, CONVERSION_STAGE } from '../stages'
@@ -142,6 +143,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // R43-7 — champs du dernier refus (400/409) : le succès SUIVANT efface aussi leur alerte, même si le champ n'est plus
   // envoyé (valeur remise à celle du serveur) — sinon « … plage de 0 h » survivait à l'enregistrement réussi.
   const refusesRef = useRef([])
+  const envoiRef = useRef(0)   // MAJEUR2 — seule la relecture du DERNIER envoi est posée
   const flush = useCallback(async ({ force = false, checkStale = false } = {}) => {
     let st = stateRef.current
     if (st.mode !== 'edit') return true          // création = pas d'autosave
@@ -186,6 +188,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     dispatch({ type: 'FLUSH_START', keys })
     const flight = crmApi.updateLead(st.leadId, toPayload(subset)).then((r) => r.data)
     flightRef.current = flight
+    const envoi = ++envoiRef.current
     try {
       const res = await flight
       dispatch({ type: 'FLUSH_SUCCESS', res })
@@ -199,6 +202,12 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
         setOpenedAt(st.leadId, res.date_modification)
         clearMirror(st.leadId)
         relireConceptionLead(st.leadId)  // R5A-N6 — une fiche enregistrée peut créer/périmer la conception : relue une fois
+        // MAJEUR2 — le PATCH n'embarque pas les blocs calculés (gardés à l'écran) : relus sans bloquer ni toaster.
+        if (CLES_DETAIL_CALCULEES.some((c) => st.server && c in st.server && !(c in res))) {
+          crmApi.getLead(st.leadId, { suppressErrorToast: true })
+            .then((r) => { if (envoiRef.current === envoi) dispatch({ type: 'SET_SERVER', res: r.data }) })
+            .catch(() => console.warn('useLeadDraft (flush) : relecture du détail impossible — valeurs gardées'))
+        }
         onSavedRef.current?.(res)
       }
       return true

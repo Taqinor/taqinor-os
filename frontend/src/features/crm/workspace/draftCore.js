@@ -532,7 +532,13 @@ export function initState({
 // panneau « Historique » (« Aucune activité pour le moment. ») jusqu'au
 // rechargement. Une clé ABSENTE de la réponse est conservée ; une clé
 // PRÉSENTE (même vide) fait foi — le serveur reste la seule vérité.
-export const CLES_EMBARQUEES_RETRIEVE = ['chatter_recent', 'devis']
+// MAJEUR2 — les blocs CALCULÉS du détail (conception/calepinage, bandeaux, entrées) sont gardés de même, puis
+// relus au serveur après l'enregistrement (useLeadDraft.flush). Miroir de `LeadSerializer.get_fields`.
+export const CLES_DETAIL_CALCULEES = [
+  'conception', 'provenance_site', 'reponses_meta', 'entrees_pompage', 'identite_entreprise', 'entrees_ci',
+  'indicateurs_internes', 'incoherence_segment', 'segment_suggere',
+]
+export const CLES_EMBARQUEES_RETRIEVE = ['chatter_recent', 'devis', ...CLES_DETAIL_CALCULEES]
 
 export function fusionnerServeur(server, res) {
   if (!res) return server
