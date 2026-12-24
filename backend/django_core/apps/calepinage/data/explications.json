@@ -934,9 +934,10 @@
     {
       "cle": "production.p50_kwh",
       "famille": "production",
-      "phrase": "Votre installation de {kwc} kWc produirait environ {p50} kWh par an une année moyenne : une année sur deux fait mieux, une sur deux fait moins bien.",
+      "phrase": "Vos panneaux raccordés ({kwc_raccorde} kWc sur {kwc_pose} kWc posés) produiraient environ {p50} kWh par an une année moyenne : une année sur deux fait mieux, une sur deux fait moins bien.",
       "valeurs": {
-        "kwc": "production.total.kwc",
+        "kwc_raccorde": "production.total.kwc",
+        "kwc_pose": "pose.kwc",
         "p50": "production.total.p50_kwh"
       },
       "geste": "Pour une valeur prudente, regardez la production atteinte 9 années sur 10.",

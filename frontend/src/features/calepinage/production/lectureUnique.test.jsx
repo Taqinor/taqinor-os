@@ -1055,3 +1055,19 @@ describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
     expect(await screen.findByText(/puissance installée de 8,64 kWc/)).toBeInTheDocument()
   })
 })
+
+describe('UN-CHIFFRE-PANNEAUX — le « ? » du P50 dit les raccordés SUR les posés', () => {
+  it('pose 8,64 kWc, raccordés 5,76 : les deux puissances, nommées (Expert et résultat servi entier)', async () => {
+    const { default: registre } = await import('../../../../../backend/django_core/apps/calepinage/data/explications.json')
+    const attendu = /panneaux raccordés \(5,76 kWc sur 8,64 kWc posés\)/
+    expect(remplirPhrase(registre.entrees.find((e) => e.cle === 'production.p50_kwh'), avecNonRaccordes())).toMatch(attendu)
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: registre })
+    vi.resetModules() // le registre est lu une fois par page : page neuve
+    const Heros = (await import('./ResultatHeros')).default
+    const d = avecNonRaccordes()
+    const { container } = render(<MemoryRouter><Heros total={d.production.total} simule resultat={d} /></MemoryRouter>)
+    await waitFor(() => expect(container.querySelector('[data-grandeur="production.p50_kwh"]')).not.toBeNull())
+    fireEvent.click(container.querySelector('[data-grandeur="production.p50_kwh"]'))
+    expect(await screen.findByText(attendu)).toBeInTheDocument()
+  })
+})

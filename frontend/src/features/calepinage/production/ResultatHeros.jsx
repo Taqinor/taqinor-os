@@ -43,7 +43,7 @@ export default function ResultatHeros({ total, simule, motif, avertissements, pl
     <div className="flex flex-col gap-3" data-testid="cal236-total">
       <Stat
         tone="impact"
-        label={<>Production annuelle (P50)<Pourquoi cle="production.p50_kwh" valeurs={servi} /></>}
+        label={<>Production annuelle (P50)<Pourquoi cle="production.p50_kwh" valeurs={{ ...servi, pose: resultat?.pose }} /></>}
         value={kwh(total?.p50_kwh)}
         hint={incomplet && total?.mention ? total.mention : undefined}
         data-testid="acal443-heros"
