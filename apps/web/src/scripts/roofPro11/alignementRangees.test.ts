@@ -6,7 +6,13 @@ import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
 import { alignerRangees, montrerSelonToit, monterAlignementRangees, EVT_POSE_RELUE, pavagePoseDe, retraitAlignementM, peindreMargeAppliquee, MOTIF_ORIGINE_INCONNUE, avecRive } from './alignementRangees';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { type FreeGeom, panelCornersFor, type Vec2 } from '../../lib/freeLayout';
+import { type FreeGeom, panelCornersFor, polyOverlap, polySeparation, type Vec2 } from '../../lib/freeLayout';
+import { packConfig } from '../../lib/estimatorBrainV2';
+import { packFlushPlane } from '../../lib/estimatorBrainV3';
+import { PANEL2_LONG_M, PANEL2_SHORT_M } from '../../lib/roofPro2';
+import { type LngLat } from '../../lib/roof';
+import { freeGeomFrom } from './freeMode';
+import { anneauObstacle, degagementObstacle } from './types';
 import { type Boite, type VoisinageDe } from './alignementRangees';
 import { createLayoutEditor } from './layoutEditor';
 import { carteEditeurFactice, depsEditeur } from './harnaisAtelier';
@@ -736,14 +742,15 @@ const sansIndex: VoisinageDe = (g, panels) => {
 };
 type Pose = Parameters<VoisinageDe>[1][number];
 
+/** Hasard à graine fixe (mulberry32). */
+const hasard = (graine: number) => () => {
+  graine = (graine + 0x6d2b79f5) | 0;
+  let t = Math.imul(graine ^ (graine >>> 15), 1 | graine);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
 describe('Lot 69 — alignerRangees rapide rend la même pose que l’ancien, au millimètre', () => {
-  /** Hasard à graine fixe (mulberry32). */
-  const hasard = (graine: number) => () => {
-    graine = (graine + 0x6d2b79f5) | 0;
-    let t = Math.imul(graine ^ (graine >>> 15), 1 | graine);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
   /** Toit tiré au sort : repère tourné, contour parfois en biais, obstacles, rangées jointives ou décalées, trous. */
   function toit(graine: number) {
     const r = hasard(graine);
@@ -829,4 +836,107 @@ describe('Contre-exemple (graine 35) — une rangée à trous plus large que la 
     expect(p[0].cx - W / 2).toBeGreaterThanOrEqual(0.999);
     expect(p[4].cx + W / 2).toBeLessThanOrEqual(8.001);
   });
+});
+
+const ORIGINE: LngLat = [-7.6, 33.5];
+const M_PAR_DEG = 111_320;
+const enDeg = ([x, y]: Vec2): LngLat => [ORIGINE[0] + x / (M_PAR_DEG * Math.cos((ORIGINE[1] * Math.PI) / 180)), ORIGINE[1] + y / M_PAR_DEG];
+const dedans = ([px, py]: Vec2, anneau: readonly Vec2[]): boolean => anneau.reduce((dans, [ax, ay], i) => {
+  const [bx, by] = anneau[(i + 1) % anneau.length];
+  return (ay > py) !== (by > py) && px < ax + ((py - ay) / (by - ay)) * (bx - ax) ? !dans : dans;
+}, false);
+
+/** Un toit tiré au sort et pavé par le VRAI paveur (plat : `packConfig`, en pente : `packFlushPlane`). */
+function toitPave(graine: number) {
+  const r = hasard(graine * 7919);
+  const pente = r() < 0.5;
+  const tourne = r() < 0.4 ? 0 : r() * Math.PI;
+  const tourner = ([x, y]: Vec2): Vec2 => [x * Math.cos(tourne) - y * Math.sin(tourne), x * Math.sin(tourne) + y * Math.cos(tourne)];
+  const a = 3 + 9 * r(), b = 2.5 + 7 * r();
+  const convexe = r() < 0.55;
+  const angles = convexe ? Array.from({ length: 3 + Math.floor(6 * r()) }, () => 2 * Math.PI * r()).sort((p, q) => p - q) : [];
+  const contour: Vec2[] = convexe && angles.length
+    ? angles.map((t): Vec2 => [a * 1.2 * Math.cos(t), b * 1.2 * Math.sin(t)])
+    : [[-a, -b], [a, -b], [a, b], [-a, b]];
+  const ring = contour.map(tourner).map(enDeg);
+  const obstacles = r() < 0.5 ? [] : Array.from({ length: 1 + Math.floor(3 * r()) }, (_, i) => {
+    const [lng, lat] = enDeg(tourner([(r() - 0.5) * a * 1.6, (r() - 0.5) * b * 1.6]));
+    return { id: `o${i}`, centerLng: lng, centerLat: lat, lengthM: 0.4 + 1.6 * r(), widthM: 0.4 + 1.6 * r(), degagementM: r() < 0.4 ? 0 : 0.5 * r() };
+  });
+  const retrait = () => (r() < 0.25 ? 0 : 0.1 + 0.7 * r());
+  const uni = r() < 0.4 ? retrait() : null;
+  const retraits = { lateralM: uni ?? retrait(), extremityM: uni ?? retrait(), parapetM: uni ?? retrait(), jointM: 0 };
+  const obstructions = obstacles.map((o) => anneauObstacle(o));
+  const obstructionClearancesM = obstacles.map((o) => degagementObstacle(o));
+  const azimut = r() < 0.5 ? 180 : 360 * r();
+  const paysage = r() < 0.5;
+  let plan: LayoutPlan;
+  if (pente) {
+    const pitchDeg = 8 + 30 * r();
+    const pack = packFlushPlane({ ring, pitchDeg, facingAzimuthDeg: azimut, obstructions, setbacksM: retraits }, { obstructionClearancesM });
+    const grid = paysage ? pack.landscape : pack.portrait;
+    plan = { pack: { origin: pack.origin, ringENU: pack.ringENU, azimuthDeg: azimut }, grid: { ...grid, rowWidthM: paysage ? PANEL2_LONG_M : PANEL2_SHORT_M }, tiltDeg: pitchDeg } as unknown as LayoutPlan;
+  } else {
+    const family = r() < 0.6 ? 'south' : 'eastwest';
+    const pack = packConfig(ring, ORIGINE[1], { family, tiltDeg: 10 + 15 * r(), azimuthDeg: family === 'south' ? azimut : undefined, setbacksM: retraits, obstructions, obstructionClearancesM });
+    const grid = paysage ? pack.landscape : pack.portrait;
+    plan = { pack, grid, tiltDeg: pack.tiltDeg } as unknown as LayoutPlan;
+  }
+  const g = freeGeomFrom(plan, obstacles)!;
+  // Des trous, comme après des retraits de modules (le compte du pavage reste le plus grand possible).
+  const trous = r() < 0.4 ? 0.3 : 0;
+  const poses = plan.grid.panels.filter(() => r() >= trous).map((p) => ({ cx: p.cx, cy: p.cy }));
+  return { g, poses, retraits, azimut: plan.pack.azimuthDeg, contour: plan.pack.ringENU as Vec2[] };
+}
+
+/** Ce qui cloche dans une pose, mesuré sans les fonctions de l'alignement (tolérance 1,5 mm). */
+function defauts(t: ReturnType<typeof toitPave>, poses: readonly { cx: number; cy: number }[]): string[] {
+  const { g, contour, retraits } = t;
+  const TOL = 0.0015;
+  const enU = ([x, y]: Vec2) => x * g.u[0] + y * g.u[1];
+  const enV = ([x, y]: Vec2) => x * g.s[0] + y * g.s[1];
+  const [uMin, uMax, vMin, vMax] = [Math.min(...contour.map(enU)), Math.max(...contour.map(enU)), Math.min(...contour.map(enV)), Math.max(...contour.map(enV))];
+  const coins = poses.map((p) => panelCornersFor(g, p).map(([u, v]): Vec2 => [u * g.u[0] + v * g.s[0], u * g.u[1] + v * g.s[1]]));
+  const rentres = poses.map((p) => panelCornersFor({ ...g, widthM: g.widthM - TOL, depthM: g.depthM - TOL }, p));
+  const out: string[] = [];
+  coins.forEach((c, i) => {
+    for (const p of c) {
+      const rive = Math.min(...contour.map((q, k) => auSegment(p, q, contour[(k + 1) % contour.length])));
+      if (!dedans(p, contour) && rive > TOL) out.push(`module ${i} hors du toit de ${rive.toFixed(3)} m`);
+      else if (rive < retraits.parapetM - TOL) out.push(`module ${i} à ${rive.toFixed(3)} m de la rive (acrotère ${retraits.parapetM.toFixed(3)})`);
+      if (enU(p) < uMin + retraits.lateralM - TOL || enU(p) > uMax - retraits.lateralM + TOL) out.push(`module ${i} dans le retrait latéral`);
+      if (enV(p) < vMin + retraits.extremityM - TOL || enV(p) > vMax - retraits.extremityM + TOL) out.push(`module ${i} dans le retrait d'extrémité`);
+    }
+    for (let j = i + 1; j < coins.length; j++) if (polyOverlap(rentres[i], rentres[j])) out.push(`modules ${i} et ${j} se chevauchent`);
+    for (const o of g.obstacles) {
+      const ringO = o.ring.map(([x, y]): Vec2 => [x * g.u[0] + y * g.u[1], x * g.s[0] + y * g.s[1]]);
+      if (polyOverlap(rentres[i], ringO) || (o.clearanceM > TOL && polySeparation(rentres[i], ringO) < o.clearanceM - TOL)) out.push(`module ${i} dans un obstacle ou son dégagement`);
+    }
+  });
+  return [...new Set(out)];
+}
+
+describe('Aligner les rangées — 200 toits pavés tirés au hasard (graine fixe)', () => {
+  it('aucun chevauchement, hors marge ou obstacle que la pose de départ n’avait pas ; même compte', () => {
+    const echecs: string[] = [];
+    let toitsPoses = 0, bouges = 0, departFautifs = 0;
+    for (let graine = 1; graine <= 200; graine++) {
+      const t = toitPave(graine);
+      if (!t.poses.length) continue;
+      toitsPoses++;
+      const avant = defauts(t, t.poses);
+      if (avant.length) departFautifs++;
+      for (const mode of ['gauche', 'centre', 'droite', 'justifie'] as const) {
+        const res = alignerRangees(avecRive(t.g, { sel: { margin: 'keep' }, setbacks: t.retraits })!, t.poses, mode, t.retraits.lateralM, t.azimut);
+        expect(res.panels, `graine ${graine} ${mode} : compte`).toHaveLength(t.poses.length);
+        if (res.panels.some((p, i) => Math.hypot(p.cx - t.poses[i].cx, p.cy - t.poses[i].cy) >= 0.005)) bouges++;
+        const nouveaux = defauts(t, res.panels).filter((d) => !avant.includes(d));
+        if (nouveaux.length) echecs.push(`graine ${graine} ${mode} : ${nouveaux.slice(0, 3).join(' | ')}`);
+      }
+    }
+    process.stdout.write(`PROPRIETE toits=${toitsPoses} alignements bougés=${bouges} départ fautif=${departFautifs} échecs=${echecs.length}\n`);
+    expect(toitsPoses).toBeGreaterThan(150);
+    expect(bouges).toBeGreaterThan(150);
+    expect(echecs).toEqual([]);
+  }, 120_000);
 });
