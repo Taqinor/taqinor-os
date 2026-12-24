@@ -28,16 +28,22 @@ def _entier(valeur):
 
 def ecart_article(element, ligne, produit, nombre):
     """Les deux articles côte à côte : celui de la ``ligne`` du devis, celui que le calepinage désigne.
-    ``puissance_kw`` est lue au nom de l'onduleur, ``None`` quand il ne la dit pas. Aucun prix."""
+    Marque, puissance et capacité nominale viennent de la fiche du produit ; la puissance d'un onduleur sans
+    fiche est lue à son nom. ``None`` quand rien ne la dit. Aucun prix."""
+    from apps.stock.selectors import caracteristiques_materiel
+
     from .catalogue import _parse_kw
 
-    def cote(pk, designation, quantite):
-        return {'produit': pk, 'designation': designation, 'quantite': _entier(quantite),
-                'puissance_kw': (_parse_kw(designation) or None) if element == 'onduleur' else None}
+    def cote(fiche, designation, quantite):
+        lues = caracteristiques_materiel(fiche)
+        if element == 'onduleur' and lues['puissance_kw'] is None:
+            lues['puissance_kw'] = _parse_kw(designation) or None
+        return {'produit': getattr(fiche, 'pk', None), 'designation': designation, 'quantite': _entier(quantite),
+                **lues}
 
     return {'element': element, 'libelle': LIBELLES[element],
-            'devis': cote(ligne.produit_id, ligne.designation or '', ligne.quantite),
-            'calepinage': cote(produit.pk, produit.nom, nombre)}
+            'devis': cote(ligne.produit, ligne.designation or '', ligne.quantite),
+            'calepinage': cote(produit, produit.nom, nombre)}
 
 
 def phrase_des_articles(articles):
@@ -54,6 +60,36 @@ def _se_demande(devis, calepinage):
             and getattr(calepinage, 'devis_id', None) == devis.pk)
 
 
+def ligne_comparee(lignes, produit_id, famille=None, *, les_deux=False):
+    """LA ligne du devis que l'article désigné concerne : une seule règle pour la mise à jour (la ligne qu'elle
+    pose) et pour l'écart montré. ``lignes`` : celles de l'article (onduleurs, ou batteries). Un « les deux »
+    ne regarde que la ``famille`` désignée. Puis : une ligne comptée, de quantité non nulle ; celle qui porte déjà
+    le produit, sinon la première de sa famille, sinon la première. Fonction PURE."""
+    from .creation_calepinage import _famille_de_ligne
+
+    de_la_famille = [li for li in lignes if famille and _famille_de_ligne(li) == famille]
+    retenues = de_la_famille if les_deux and famille else list(lignes)
+    retenues = [li for li in retenues if getattr(li, 'compte_dans_totaux', True)] or retenues
+    retenues = [li for li in retenues if getattr(li, 'quantite', 1)] or retenues
+    return (next((li for li in retenues if li.produit_id == produit_id), None)
+            or next((li for li in retenues if li in de_la_famille), None) or next(iter(retenues), None))
+
+
+def ligne_de_l_article(devis, element, produit_id, nom):
+    """:func:`ligne_comparee` parmi les lignes d'``element`` du ``devis`` ; ``None`` quand il n'en porte pas."""
+    from .catalogue import _is_battery
+    from .creation_calepinage import _est_onduleur, famille_lue_au_nom, forme_du_devis
+    from .lignes import _classe_ligne, _lignes_produit
+
+    onduleur = element == 'onduleur'
+    portees = [li for li in _lignes_produit(devis) if (_est_onduleur(li) if onduleur
+                                                       else _classe_ligne(li, _is_battery))]
+    if not portees:
+        return None
+    return ligne_comparee(portees, produit_id, famille_lue_au_nom(nom) if onduleur else None,
+                          les_deux=onduleur and forme_du_devis(devis)[2])
+
+
 def articles_en_ecart(devis, calepinage):
     """Les articles désignés à l'étape Électrique que le brouillon ne porte pas, alors qu'il en porte un autre du
     catalogue. Vide quand rien n'est désigné, que le produit désigné n'est pas chiffrable, ou que la question ne
@@ -65,23 +101,59 @@ def articles_en_ecart(devis, calepinage):
     designes = {element: lu for element, lu in articles_designes(calepinage).items() if lu}
     if not designes:
         return []
-    from .catalogue import _is_battery
-    from .creation_calepinage import _est_onduleur, _famille_de_ligne, famille_lue_au_nom
     from .etape_composer import _fiche_tarifee
-    from .lignes import _classe_ligne, _lignes_produit
 
-    lignes = [li for li in _lignes_produit(devis) if li.quantite]
     ecarts = []
     for element, lu in designes.items():
-        portees = [li for li in lignes if (_est_onduleur(li) if element == 'onduleur'
-                                           else _classe_ligne(li, _is_battery))]
-        produit = _fiche_tarifee(devis.company, lu['produit_id']) if portees else None
-        if produit is None or any(li.produit_id in (None, produit.pk) for li in portees):
-            continue
-        famille = famille_lue_au_nom(produit.nom) if element == 'onduleur' else None
-        ligne = next((li for li in portees if famille and _famille_de_ligne(li) == famille), portees[0])
-        ecarts.append(ecart_article(element, ligne, produit, lu['nombre']))
+        produit = _fiche_tarifee(devis.company, lu['produit_id'])
+        ligne = ligne_de_l_article(devis, element, produit.pk, produit.nom) if produit is not None else None
+        if ligne is not None and ligne.produit_id not in (None, produit.pk):
+            ecarts.append(ecart_article(element, ligne, produit, lu['nombre']))
     return ecarts
+
+
+#: Lot 69 (décision d'orchestration, à confirmer par le fondateur) — l'onduleur du devis trop petit pour la pose.
+ONDULEUR_ECRETE = ("L'onduleur du devis (« %s ») écrête %s %% de la production de cette pose. Choisissez un modèle "
+                   "plus puissant à l'étape Électrique, puis dites quel matériel garder.")
+ONDULEUR_NON_REJUGE = ("La pose a changé et l'onduleur du devis n'a pas été rejugé : relancez la simulation du "
+                       "calepinage.")
+
+
+def _onduleur_juge(devis, calepinage, pose):
+    """La phrase sur l'onduleur VENDU d'un brouillon : jugé par l'écrêtage de la simulation (``ecretage_onduleur``,
+    gardé jusqu'à ``SEUIL_PALIER_PCT``), jamais par un rapport de puissances. ``None`` : il tient la pose, ou rien
+    ne dit qu'elle a changé depuis qu'il a été jugé."""
+    from . import ecretage_onduleur as ecretage
+    from .concordance_calepinage import ecart_de_selection
+
+    range_ = (devis.etude_params or {}).get(ecretage.CLE)
+    options = (range_ if isinstance(range_, dict) else {}).get('options')
+    options = {cle: bloc for cle, bloc in (options if isinstance(options, dict) else {}).items()
+               if isinstance(bloc, dict)}
+    champ = 'kwc_option' if ecart_de_selection(devis, calepinage) else 'kwc_calepinage'
+    pertes = [(lu['pct'], (bloc.get('onduleur') or {}).get('designation') or '') for bloc in options.values()
+              if (lu := ecretage.ecretage_au_champ(bloc, bloc.get(champ))) and lu.get('pct') is not None]
+    pct, designation = max(pertes, default=(None, ''))
+    pose_changee = pose is False or any(bloc.get('panneaux') not in (None, ecretage._champ_de_l_option(devis, cle)[0])
+                                        for cle, bloc in options.items())
+    if not pose_changee and (pct is None or pct <= ecretage.SEUIL_PALIER_PCT):
+        return None
+    if pct is not None and ecretage.bloc_frais(devis) is not None:
+        if pct <= ecretage.SEUIL_PALIER_PCT:
+            return None
+        return ONDULEUR_ECRETE % (designation, ('%.1f' % pct).replace('.', ','))
+    vendu = any(ecretage.onduleur_de_l_option(devis, option) for option in ecretage._options_du_devis(devis))
+    return ONDULEUR_NON_REJUGE if pose_changee and vendu else None
+
+
+def ecart_avec_onduleur(devis, calepinage, pose, a_jour, dit):
+    """Ce que l'écart ``dit`` déjà, suivi du jugement de l'onduleur du devis (:func:`_onduleur_juge`), même quand
+    l'étape Électrique désigne toujours le même. BROUILLON seulement ; ``a_jour`` ne change pas : mettre le devis à
+    jour ne changerait pas son onduleur, le choix reste à l'utilisateur. Lecture seule."""
+    if (getattr(devis, 'statut', None) != 'brouillon' or a_jour is None
+            or getattr(devis, 'mode_installation', None) == 'agricole'):
+        return dit
+    return ' '.join(phrase for phrase in (dit, _onduleur_juge(devis, calepinage, pose)) if phrase) or None
 
 
 def articles_a_trancher(devis, resultat):
@@ -112,16 +184,18 @@ def exiger_le_choix(devis, resultat, *, libre=False):
 
 def suivre_le_calepinage(devis, elements):
     """L'utilisateur garde le CALEPINAGE pour ces ``elements`` (``onduleur``, ``batterie``) : la prochaine mise à
-    jour posera l'article désigné, même sur une ligne changée à la main. Les lignes ne bougent pas ici : l'aperçu
-    puis la mise à jour restent le seul chemin d'écriture. Rend vrai quand le brouillon a été marqué."""
+    jour posera l'article désigné, même sur une ligne changée à la main ou à prix négocié (``<article>_choisi`` du
+    marqueur, que cette mise à jour consomme). Les lignes ne bougent pas ici : l'aperçu puis la mise à jour restent
+    le seul chemin d'écriture. Rend vrai quand le brouillon a été marqué."""
     from django.db import transaction
 
     from apps.ventes.models import Devis
 
     from .creation_calepinage import CLE_DESIGNATIONS
 
-    retirees = {cle for element in elements if element in LIBELLES for cle in (element, f'{element}_main')}
-    if not retirees:
+    choisis = [element for element in elements if element in LIBELLES]
+    retirees = {cle for element in choisis for cle in (element, f'{element}_main')}
+    if not choisis:
         return False
     with transaction.atomic():
         verrou = (Devis.objects.select_for_update()
@@ -130,6 +204,7 @@ def suivre_le_calepinage(devis, elements):
             return False
         ancien = verrou.roof_layout.get(CLE_DESIGNATIONS)
         marqueur = {cle: valeur for cle, valeur in (ancien or {}).items() if cle not in retirees}
+        marqueur.update({f'{element}_choisi': True for element in choisis})
         if marqueur == ancien:
             return False
         verrou.roof_layout = dict(verrou.roof_layout, **{CLE_DESIGNATIONS: marqueur})

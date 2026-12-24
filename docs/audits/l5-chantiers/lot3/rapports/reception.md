@@ -76,3 +76,90 @@ Côté serveur, dit sans corriger : durées de garantie panneaux et onduleur («
 Sous-agents : aucun lancé, tout ce tour tient dans les trois mêmes fichiers (écran, feuille, test), que deux agents ne peuvent pas se partager.
 
 Contrôles de ce tour : `npx vitest run src/features/installations/reception` → 32 tests passés ; `npx eslint src/features/installations/reception` → code 0 ; `node --test src/styles/chantiers/jetons-v2.test.mjs` → 5 passés, 0 échec. Aucun navigateur : hauteur, défilement et place du refus sont à rejouer à l'écran.
+
+## Quatre jumeaux de l'onglet Contrats (vérificateur)
+
+Corrigés dans `ReceptionChantier.jsx` et son test seulement (plus une ligne de mise en forme dans `71-reception.css` pour la liste d'avertissements), un commit par point :
+
+1. **Client opposé (D-ACTR-12, jumeau d'ACTR47)**, commit 91928ff182 : le dialogue WhatsApp du PV affiche « Ce client a demandé à ne plus être contacté : n'envoyez que ce document contractuel. » quand le serveur sert `client_oppose`. L'envoi reste possible, jamais automatique. Test « D-ACTR-12 — envoi WhatsApp du PV… ».
+2. **Numéro et durée servis (jumeau d'ACTR46)**, commit ffc085049b : plus de « 30 jours » écrit dans l'écran. Le numéro (`phone`) et la durée (`duree_jours`) viennent de la réponse ; une clé absente est tue. Test « ACTR46 — dialogue WhatsApp du PV… ».
+3. **`avertissements_geste` à l'émission**, commit d6a0aa8721 : les phrases du serveur s'affichent dans la zone de signature et y restent. Test « émission du PV avec `avertissements_geste`… ». (L'écran n'avait pas de toast vert : il jetait simplement la réponse.)
+4. **« Annuler » du passe-outre** : un refus encore marqué franchissable n'est plus affiché (règle commune `estRefusFranchissable`, comme l'onglet Contrats), sur l'émission et sur tous les gestes de l'écran ; un refus non marqué reste affiché. Test « ACHT1428 — Directeur qui annule le passe-outre… ».
+
+**À savoir, côté serveur** : sur `dev-l5-chantiers-lot3` (cherché dans `apps/documents/views_contrats.py` et `services*.py`), la route WhatsApp de l'acte ne sert NI `client_oppose`, NI `phone`, NI `duree_jours`, et l'émission ne sert pas `avertissements_geste` ; ces clés n'existent que sur `origin/dev-l5-chantiers-lot4`. Tant que le lot 4 n'est pas plié : aucun avertissement d'opposition, aucun numéro et AUCUNE durée ne s'affichent (rien d'inventé). Les points 1 à 3 ne prennent effet qu'avec ce serveur.
+
+**Garde rouge qui n'est pas de ce lot** : `node --test src/styles/chantiers/jetons-v2.test.mjs` → 4 passés, 1 échec (« tout jeton --ch-* est déclaré sous .chantiers-v2 ») : `60-jetons-v2.css` pose `--ch-fond` sous `body:has(.chantiers-v2.ch-coque)` (commit caca9d1019, arrivé par la fusion de la branche d'intégration). Fichier hors de mon lot : non touché.
+
+Contrôles : `npx vitest run src/features/installations/reception` → 36 tests passés ; `npx eslint src/features/installations/reception` → code 0. Rien vu à l'écran.
+
+## Correction : les points WhatsApp (1) et (2) passent au lot 4
+
+La garde `python scripts/check_api_shapes.py` était rouge sur le pli du lot 3 : la route WhatsApp de l'acte n'y sert ni `client_oppose` ni `duree_jours`. Deux branches, sans rebase ni push forcé :
+
+- **`lane/l5ch3-reception`, tête 73a326fb80** : les commits des points (1) client opposé (91928ff182) et (2) numéro et durée servis (ffc085049b) sont annulés par `git revert`. Les points (3) avertissement d'émission affiché et (4) « Annuler » du passe-outre sont gardés. Conséquence : sur le lot 3, le dialogue WhatsApp du PV redit « pendant 30 jours » en dur et n'avertit pas pour un client opposé, comme avant ce tour. Contrôles : `check_api_shapes.py` → OK, aucun mock ne contredit le serveur ; vitest réception → 34 passés ; eslint → code 0.
+- **`lane/l5ch4-reception-whatsapp`, tête e20f7c6c80** : créée depuis `origin/dev-l5-chantiers-lot4`, fusion (`--no-ff`, sans conflit) de `lane/l5ch3-reception` d'avant le revert (69381cf0c9), donc avec les quatre points. Les deux tests WhatsApp lisent l'exemple du contrat (`acte_contractuel.json`, `exemple_whatsapp`) au lieu d'une réponse écrite à la main. Contrôles sur cette branche : `check_api_shapes.py` → OK ; vitest réception → 36 passés ; eslint → code 0.
+
+À savoir : la fusion apporte au lot 4 tout le travail du lot 3 présent sur ma branche, pas seulement les deux commits (les rejouer seuls aurait buté sur un écran Réception différent). Le point (3) lit `avertissements_geste`, servi seulement au lot 4 : sur le lot 3 il ne montre rien, sans rien inventer.
+
+## Verdict 2 du relecteur neuf (Réception = PROCHE) : ce qui a été repris
+
+Lu en entier : `lot3/verdicts-2/Reception.md`. Tout tient dans les trois mêmes fichiers (écran, feuille, test) : aucun sous-agent lancé, deux agents ne peuvent pas se les partager.
+
+Fait, avec un test qui rend l'écran :
+
+- **G3 (majeur)** : chantier à « Réceptionné » ou au-delà sans PV signé → mention « Chantier marqué réceptionné sans procès-verbal signé (étape « … »). » suivie de ce que fera le bouton (préparer le PV puis le faire signer, ou ouvrir la signature du PV déjà préparé) ; le temps 4 dit « Réceptionné sans PV ». Test « tour 2 G3 ».
+- **G5** : le dialogue « Faire signer la réception · 1 sur 2 » annonce, avant « Continuer », l'absence d'essai saisi, les réserves ouvertes et les pièces manquantes. Quand le PV est déjà émis, un dialogue « Avant de faire signer » dit la même chose avant d'ouvrir la signature ; sans rien à rappeler, la signature s'ouvre directement. Test « tour 2 G5 ».
+- **G7** : UNE lecture, celle des pièces servies par le pack (les garanties sont une pièce, lue en trois lignes), comme l'onglet Jalons. En plus, une pièce que le serveur dit « Non concerné » n'est plus comptée comme remise : elle se lit sans coche (« non concerné ») et sort du compte. Test « tour 2 G7 ». **L'autre lecture** est celle de l'onglet Jalons de la fiche (`pages/installations/ChantierGateTimeline.jsx:1031`, lot fiche) : elle compte encore « Non concerné » comme remis (sur le 75 : 1/6 là-bas, 0 sur 5 ici). À aligner là-bas, ou mieux côté serveur (`services.assemble_handover_pieces` sert `present: true` pour un dossier 82-21 non concerné).
+- **E11, G6** : seule la zone des lignes défile, avec une ombre en bas tant qu'il reste des lignes, et elle est atteignable au clavier ; « Générer le pack de remise » est sorti du défilement et reste visible sous la liste. Test « rejeu (1) et G1 » mis à jour.
+- **E6** : lignes de 48 px. **E8** : « manque · facultatif » devient « facultatif » (plus de texte coupé). **E14 (taille)** : note sous le bouton en 14 px.
+- **G8, G10** : sans réserve notée, le temps 2 dit « aucune notée » et n'est plus « Fait » d'office ; « Aucune autre réserve » le passe à « Fait · aucune » et le temps en cours devient la suite (documents ou signature), plus le temps 1. Test « tour 2 G10/G8 ».
+- **G6 du tour 1** : pour le Directeur, la phrase d'avant « Installé » n'est plus un pavé rouge (c'est une note, le bouton est actif).
+- **G7 du tour 1** : « Brouillon — le PDF porte la mention PROJET » devient « Le procès-verbal n'est pas encore prêt à signer : le bureau le prépare. »
+
+Dit sans corriger (pas à ce lot, ou pas de route) :
+
+- **G1 et G2 (majeurs)** : l'aperçu du PV est le PDF rendu par le SERVEUR (`documentsApi.pdfActe`), l'écran ne fait que le télécharger. L'encadré RÉSERVES vide, la phrase « signature sans case cochée = réception sans réserve » et l'échéancier contradictoire sont donc à corriger dans le moteur des actes (`apps/documents`).
+- **G4, E4, E5** : pas de « Modifier » ni de « Dicter » : aucune route ne modifie une réserve de chantier (seules `retirer/` et `photo/` existent dans `apps/installations/urls.py`) ni n'enregistre une note dictée ici. « Lever » et « Retirer » gardés.
+- **E10** : pas de « Créer maintenant », aucune route ne crée l'accès à l'application. **E9** : cases non cliquables, aucune route ne garde une coche « remis ». **E7** : notice et numéros de série non servis par le pack.
+- **G9** : arriver sur l'onglet Jalons demande un paramètre d'adresse dans la fiche (lot fiche).
+- **E16** : « 1 onduleur » vient du résumé du matériel servi par la fiche, repris tel quel ; la date de réception prévue n'est pas servie.
+- **G11** : le journal range la réserve ajoutée sous « (Recette) » : libellé du serveur.
+- **E3, E14 (texte)** : gardés, la maquette y affirme un envoi au client et un démarrage des garanties non vérifiés ; à trancher par Reda.
+- **G12** (« sur la tablette » affiché aussi sur ordinateur), **E12, E13** (positions) : non traités ; les positions bougent avec les lignes de 48 px, à remesurer.
+
+Contrôles : `npx vitest run src/features/installations/reception` → 38 tests passés ; `npx eslint src/features/installations/reception` → code 0 ; `node --test src/styles/chantiers/jetons-v2.test.mjs` → 5 passés, 0 échec ; `python scripts/check_api_shapes.py` → OK. Rien vu à l'écran : ombre de défilement, hauteurs et place du bouton du pack sont à rejouer.
+
+## Branche du lot 4 repliable : les deux têtes
+
+- **`lane/l5ch4-reception-whatsapp`, tête 18bb5ffc9d** : fusion (`--no-ff`, sans rebase ni push forcé) de `origin/dev-l5-chantiers-lot4`. Le conflit de `ReceptionChantier.test.jsx` est résolu en gardant les deux séries de tests. Piège rencontré : la fusion rejouait dans l'écran les annulations faites au lot 3, donc l'avertissement « client opposé » et le numéro et la durée servis avaient disparu du code sans conflit ; ils sont reposés à la main dans ce commit de fusion. Contrôles sur cette branche : vitest réception → 36 passés ; eslint → code 0 ; `check_api_shapes.py` → OK. Les reprises du verdict 2 (eb88d32550) n'y sont pas encore : elles n'étaient pas dans `dev-l5-chantiers-lot4` au moment de la fusion.
+- **`lane/l5ch3-reception`** : code à eb88d32550 (reprises du verdict 2, 38 tests passés) ; la tête de la branche est le commit de ce paragraphe de rapport.
+
+À surveiller au prochain pli du lot 3 dans le lot 4 : si la fusion repasse par les annulations, revérifier que `client_oppose` et `duree_jours` sont toujours lus dans `ReceptionChantier.jsx` (les deux tests WhatsApp le disent : ils échouent sinon).
+
+## Jugement à l'aveugle : ACHT1507 et ACHT1509 complétées
+
+Texte des deux tâches relu dans `docs/plans/PLAN_AUDIT_CHANTIERS.md` (lignes 737 et 739), clause par clause.
+
+- **ACHT1507, clause « absentes, à renseigner »** : quand la route de la réception répond sans date de pose ou sans équipe, l'en-tête dit « pose : à renseigner » et « équipe : à renseigner » au lieu de les retirer en silence. Le test qui figeait l'omission est changé (« pose le mercredi 23 déc. · équipe : à renseigner »), un cas sans date ni équipe est ajouté. Seule exception, dite par un test à part : quand la route est REFUSÉE (profil qui ne la lit pas), l'en-tête n'affirme rien, ni valeur ni « à renseigner », puisque l'écran ne sait pas.
+- **ACHT1509, le mémo se consulte** : une réserve qui a une note dictée montre sa transcription quand elle existe ET un lecteur audio sur `memo.url` (écoute possible même sans texte). Une réserve sans photo ni mémo n'affiche aucun emplacement vide. Le bouton d'ajout dit « Ajouter une photo » (il n'apparaît que pour qui peut remplir).
+- Non vérifié ici : la lecture réelle du son (jsdom ne joue pas l'audio ; l'adresse servie doit accepter la session du navigateur) et la tenue du lecteur dans la carte de 108 px : à rejouer à l'écran.
+
+Contrôles : `npx vitest run src/features/installations/reception` → 39 tests passés ; `npx eslint src/features/installations/reception` → code 0 ; garde des jetons → 5 passés ; `check_api_shapes.py` → OK.
+
+## Verdict 3 du relecteur neuf (Réception = PROCHE) : ce qui a été repris
+
+**Le fichier `lot3/verdicts-3/Reception.md` n'est pas encore sur `origin/dev-l5-chantiers-lot3`** (vérifié après deux `git fetch`). La reprise UN PAR UN des 25 points du tour 2 (5 réglés, 4 partiels, 16 non faits) n'est donc PAS faite dans ce tour : elle attend ce fichier. Ce tour traite les points nommés dans le message.
+
+À noter pour lire ce verdict : la tête jugée (efd8759f37) contient les reprises du verdict 2 (eb88d32550), mais pas le commit 77d4fcb17b (« à renseigner », note dictée écoutable), poussé après.
+
+- **M2 (majeur), fait** : sous 480 px, la carte de réserve passe en colonne : photo, texte sur toute la largeur, boutons « Lever » et « Retirer » dessous. Test « tour 3 M2/Y4 » (lit la règle).
+- **Y2, fait au commit 77d4fcb17b** (après la tête jugée) : date ou équipe absente → « pose : à renseigner », « équipe : à renseigner ».
+- **Y3, fait** : seules les pièces OBLIGATOIRES comptent (en-tête de la liste, temps 3, rappel du dialogue de signature : « N pièce(s) obligatoire(s) du dossier manque(nt) encore »). Les facultatives sont dites à part, sous la liste : « En plus, hors compte : X pièce(s) facultative(s) remise(s) sur Y. » Conséquence assumée : l'onglet Jalons de la fiche (lot fiche) compte encore toutes les pièces ; les deux chiffres diffèrent tant qu'il n'est pas aligné.
+- **Y4, fait** : sous 767 px l'en-tête se replie au lieu de couper la date et l'équipe.
+- **Y5, fait** : la carte « Identifiants de l'application » est sortie de la zone qui défile, elle reste visible sous la liste (comme « Générer le pack de remise »).
+- **Forme, signature et bouton doré 48 px trop haut : non fait.** La colonne de droite porte plus de lignes que la maquette sous la signature (aperçu du PV, envoi WhatsApp, reste à régler servi) : les retirer casserait des gestes jugés bons. À trancher : garder ces liens ou suivre la position de la maquette.
+- **M1 et frise des paiements** : au serveur (moteur des actes), rien à faire dans l'écran.
+
+Limite de preuve : aucun rendu réel à 390 px (ni navigateur ni pile dans cette session ; jsdom ne mesure pas). Les tests lisent les règles de la feuille ; la largeur du texte et la place des boutons sont à rejouer à 390 px.
+
+Contrôles : `npx vitest run src/features/installations/reception` → 40 tests passés ; `npx eslint src/features/installations/reception` → code 0 ; garde des jetons → 0 échec.

@@ -20,8 +20,6 @@ Run :
 """
 import datetime
 import itertools
-from unittest import skipUnless
-
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.test import TestCase
@@ -68,13 +66,8 @@ MERCREDI = datetime.date(2026, 6, 3)
 VENDREDI = datetime.date(2026, 6, 5)
 SEMAINE_FIN = datetime.date(2026, 6, 7)
 
-#: Retrait marqué (migration 0146) : ces tests sont sautés tant qu'il manque.
-RETRAIT_MARQUE = any(
-    f.name == 'retiree_le' for f in IndisponibiliteRessource._meta.get_fields())
-SANS_RETRAIT_MARQUE = "champ `retiree_le` absent du modèle (migration 0146)"
-
-
 # ── Gardes de validation MODÈLE ───────────────────────────────────────────────
+
 
 class TestIndispoGuards(TestCase):
     def setUp(self):
@@ -248,7 +241,6 @@ class TestAbsenceDEquipeLueParPersonne(TestCase):
         self.assertEqual(absences_des_personnes(self.company, tous, VENDREDI, LUNDI), {})
         self.assertEqual(absences_des_personnes(self.company, [], LUNDI, VENDREDI), {})
 
-    @skipUnless(RETRAIT_MARQUE, SANS_RETRAIT_MARQUE)
     def test_une_ligne_retiree_n_est_plus_lue(self):
         """Échoue sans ``indisponibilites_actives`` : la ligne retirée reste en
         base et serait encore lue."""
@@ -403,7 +395,6 @@ class TestIndisponibiliteEquipeRoutes(TestCase):
         hors = self.api.get(self.url, {'debut': MERCREDI.isoformat(), 'fin': VENDREDI.isoformat()})
         self.assertEqual(hors.data, [])
 
-    @skipUnless(RETRAIT_MARQUE, SANS_RETRAIT_MARQUE)
     def test_un_retrait_marque_la_ligne_sans_rien_supprimer(self):
         """Échoue si le retrait supprime la ligne : qui l'a retirée, et quand,
         serait perdu."""

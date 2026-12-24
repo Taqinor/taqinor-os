@@ -106,15 +106,54 @@ class SautDEtapesReglesTests(SimpleTestCase):
             return_value=list(Installation.STATUT_ORDER))
         ordre.start()
         self.addCleanup(ordre.stop)
+        # Par défaut un bon de commande du chantier est envoyé (aucune base).
+        bon = mock.patch.object(regles_etape, 'bon_envoye_existe',
+                                return_value=True)
+        bon.start()
+        self.addCleanup(bon.stop)
 
     def _chantier(self, statut='signe', annule=False):
         return SimpleNamespace(statut=statut, annule=annule, company=None,
                                reference='CH-1', pk=1)
 
-    def _requete(self, entete=True):
+    def _requete(self, entete=True, motif='Rattrapage de saisie'):
         return SimpleNamespace(
             user=SimpleNamespace(is_authenticated=True, is_superuser=True),
+            data={regles_etape.CHAMP_MOTIF_SAUT: motif} if motif else {},
             headers=({passe_outre.ENTETE: passe_outre.VALEUR} if entete else {}))
+
+    def test_saut_sans_motif_409_qui_le_demande_puis_motif_au_journal(self):
+        """Passe-outre MOTIVÉ : en-tête sans motif → 409 du contrat, marqué,
+        le service d'écriture n'est pas appelé ; avec un motif le saut passe
+        et le motif est transmis au journal."""
+        cible = self.S.INSTALLE
+        with mock.patch('apps.installations.services.changer_statut_chantier',
+                        return_value={'nouveau': cible}) as ecrit:
+            for motif in ('', '   '):
+                with self.assertRaises(ConflitEtat) as ctx:
+                    regles_etape.changer_ou_sauter(
+                        self._chantier(), cible, self._requete(motif=motif),
+                        etat_avant=self._chantier())
+                self.assertEqual(
+                    json.loads(json.dumps(ctx.exception.detail)),
+                    _contrat()['saut_motive']['exemple_409_sans_motif'])
+            ecrit.assert_not_called()
+            with mock.patch('core.passe_outre.tracer') as trace, \
+                    mock.patch('apps.installations.activity.log_note') as note, \
+                    mock.patch('django.db.transaction.atomic'):
+                regles_etape.changer_ou_sauter(
+                    self._chantier(), cible,
+                    self._requete(motif='  Chantier posé en avance  '),
+                    etat_avant=self._chantier())
+        self.assertEqual(ecrit.call_count, 4)  # chaque étape traversée
+        self.assertEqual(trace.call_args.kwargs['motif'],
+                         'Chantier posé en avance')
+        geste = trace.call_args.args[1]
+        for attendu in ('de « Signé » à « Installé »',
+                        'Matériel commandé, Planifié, En cours, Installé'):
+            self.assertIn(attendu, geste)
+        self.assertTrue(note.call_args.args[2].endswith(
+            ' — motif : Chantier posé en avance.'))
 
     def test_etapes_du_saut(self):
         S = self.S
@@ -128,6 +167,37 @@ class SautDEtapesReglesTests(SimpleTestCase):
             self._chantier('receptionne'), S.SIGNE), [])
         self.assertEqual(regles_etape.etapes_du_saut(
             self._chantier(annule=True), S.INSTALLE), [])
+
+    def test_saut_sans_bon_annonce_dans_l_effet_et_le_geste(self):
+        """Critique du serveur (tour 2) : le saut par-dessus « Matériel
+        commandé » sans bon envoyé le dit au Directeur et l'inscrit."""
+        S = self.S
+        cible = S.INSTALLE
+        with mock.patch.object(regles_etape, 'bon_envoye_existe',
+                               return_value=False):
+            with mock.patch(
+                    'apps.installations.services.changer_statut_chantier',
+                    side_effect=TransitionRefusee(['Un pas à la fois.'])):
+                with self.assertRaises(ConflitEtat) as ctx:
+                    regles_etape.changer_ou_sauter(
+                        self._chantier(), cible, self._requete(entete=False),
+                        etat_avant=self._chantier())
+            self.assertTrue(ctx.exception.detail[passe_outre.CLE_EFFET].endswith(
+                regles_etape.EFFET_SAUT_SANS_BON))
+            with mock.patch(
+                    'apps.installations.services.changer_statut_chantier',
+                    return_value={'nouveau': cible}), \
+                    mock.patch('core.passe_outre.tracer') as trace, \
+                    mock.patch('apps.installations.activity.log_note'), \
+                    mock.patch('django.db.transaction.atomic'):
+                regles_etape.changer_ou_sauter(
+                    self._chantier(), cible, self._requete(),
+                    etat_avant=self._chantier())
+            self.assertTrue(trace.call_args.args[1].endswith(
+                regles_etape.GESTE_SAUT_SANS_BON))
+        # Un saut qui ne part pas de « Signé » n'annonce rien de plus.
+        self.assertFalse(regles_etape.saut_sans_bon(
+            self._chantier('planifie'), [S.EN_COURS, S.INSTALLE]))
 
     def test_effet_annonce_est_celui_du_contrat(self):
         etapes = regles_etape.etapes_du_saut(self._chantier(), self.S.INSTALLE)
@@ -167,16 +237,87 @@ class SautDEtapesReglesTests(SimpleTestCase):
             json.loads(json.dumps(ctx.exception.detail)),
             _contrat()['exemple_409_saut_equipe'])
 
-    def test_recul_de_deux_rangs_jamais_marque(self):
-        refus = TransitionRefusee(
-            ['Passage de Réceptionné à Signé refusé : un pas à la fois.'])
+    def test_recul_de_plusieurs_rangs_marque_puis_passe_motive(self):
+        """Rejeu des droits (P42-04) — ROUGE AVANT : le recul de plus d'une
+        étape n'était jamais marqué, le Directeur était dans une impasse."""
+        S = self.S
+        self.assertEqual(
+            regles_etape.etapes_du_recul(self._chantier('installe'), S.PLANIFIE),
+            [S.EN_COURS, S.PLANIFIE])
+        # Un pas, un saut en avant, un chantier annulé, un Clôturé : pas ici.
+        for chantier, cible in ((self._chantier('installe'), S.EN_COURS),
+                                (self._chantier(), S.INSTALLE),
+                                (self._chantier('installe', annule=True), S.SIGNE),
+                                (self._chantier('cloture'), S.SIGNE)):
+            self.assertEqual(regles_etape.etapes_du_recul(chantier, cible), [])
+        texte = 'Passage de Installé à Planifié refusé : un pas à la fois.'
+        equipe = self._requete()
+        equipe.user = SimpleNamespace(
+            is_authenticated=True, is_superuser=False, role_id=None,
+            is_admin_role=False)
         with mock.patch('apps.installations.services.changer_statut_chantier',
-                        side_effect=refus):
-            with self.assertRaises(ConflitEtat) as ctx:
+                        side_effect=TransitionRefusee([texte])):
+            for requete, marque in ((equipe, False),
+                                    (self._requete(entete=False), True)):
+                with self.assertRaises(ConflitEtat) as ctx:
+                    regles_etape.changer_ou_sauter(
+                        self._chantier('installe'), S.PLANIFIE, requete,
+                        etat_avant=self._chantier('installe'))
+                self.assertEqual(ctx.exception.detail['statut'], [texte])
+                self.assertEqual(passe_outre.CLE in ctx.exception.detail, marque)
+        self.assertIn('En cours, Planifié',
+                      ctx.exception.detail[passe_outre.CLE_EFFET])
+        with mock.patch('apps.installations.services.changer_statut_chantier',
+                        return_value={'nouveau': S.PLANIFIE}) as ecrit, \
+                mock.patch('core.passe_outre.tracer') as trace, \
+                mock.patch('apps.installations.activity.log_note'), \
+                mock.patch('django.db.transaction.atomic'):
+            with self.assertRaises(ConflitEtat) as ctx:  # en-tête sans motif
                 regles_etape.changer_ou_sauter(
-                    self._chantier('receptionne'), self.S.SIGNE,
-                    self._requete(), etat_avant=self._chantier('receptionne'))
-        self.assertNotIn(passe_outre.CLE, ctx.exception.detail)
+                    self._chantier('installe'), S.PLANIFIE,
+                    self._requete(motif=''),
+                    etat_avant=self._chantier('installe'))
+            self.assertEqual(ctx.exception.detail[regles_etape.CLE_MOTIF_REQUIS],
+                             regles_etape.CHAMP_MOTIF_SAUT)
+            ecrit.assert_not_called()
+            regles_etape.changer_ou_sauter(
+                self._chantier('installe'), S.PLANIFIE,
+                self._requete(motif='Pose à refaire'),
+                etat_avant=self._chantier('installe'))
+        self.assertEqual([c.args[1] for c in ecrit.call_args_list],
+                         [S.EN_COURS, S.PLANIFIE])
+        geste = trace.call_args.args[1]
+        self.assertTrue(geste.startswith('Recul du chantier CH-1 de « Installé » '
+                                         'à « Planifié » (étapes reculées'))
+        self.assertEqual(trace.call_args.kwargs['motif'], 'Pose à refaire')
+
+    def test_avancer_par_etape_plusieurs_rangs_meme_regle(self):
+        """``avancer-etape`` : même refus marqué, même passe-outre motivé ;
+        l'étape configurée n'est écrite qu'à l'arrivée."""
+        S = self.S
+        chantier = self._chantier('installe')
+        texte = 'Passage de Installé à Planifié refusé : un pas à la fois.'
+        with mock.patch('apps.installations.services.raison_machine_etats',
+                        return_value=texte), \
+                mock.patch('apps.installations.services.changer_statut_chantier',
+                           return_value={}) as ecrit, \
+                mock.patch('core.passe_outre.tracer'), \
+                mock.patch('apps.installations.activity.log_note'), \
+                mock.patch('django.db.transaction.atomic'):
+            with self.assertRaises(ConflitEtat) as ctx:
+                regles_etape.avancer_par_etape(
+                    chantier, S.PLANIFIE, self._requete(entete=False),
+                    etape='E')
+            self.assertEqual(ctx.exception.detail['statut'], [texte])
+            self.assertEqual(ctx.exception.detail[passe_outre.CLE],
+                             passe_outre.VALEUR)
+            ecrit.assert_not_called()
+            regles_etape.avancer_par_etape(
+                chantier, S.PLANIFIE, self._requete(motif='Pose à refaire'),
+                etape='E')
+        self.assertEqual(
+            [(c.args[1], c.kwargs.get('etape')) for c in ecrit.call_args_list],
+            [(S.EN_COURS, None), (S.PLANIFIE, 'E')])
 
     def test_acht1531_pas_manuel_sans_bon_envoye(self):
         """« Signé » → « Matériel commandé » à la main, aucun bon envoyé :
@@ -583,11 +724,39 @@ class MachineEtatsChantierTests(TestCase):
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(directeur)}')
         return api
 
-    def _saut(self, api, entete=True):
+    def _saut(self, api, entete=True, motif='Rattrapage de saisie'):
         extra = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'} if entete else {}
-        return api.patch(f'{BASE}{self.inst.id}/',
-                         {'statut': Installation.Statut.INSTALLE},
+        corps = {'statut': Installation.Statut.INSTALLE}
+        if motif:
+            corps['motif_passe_outre'] = motif
+        return api.patch(f'{BASE}{self.inst.id}/', corps,
                          format='json', **extra)
+
+    def test_acht1500_saut_sans_motif_refuse_puis_motif_au_journal(self):
+        """ROUGE AVANT : le saut passait sans motif. Par la route : en-tête
+        sans motif → 409 qui le demande, rien d'écrit ; avec motif → 200 et
+        UNE ligne (étape quittée, atteinte, traversées, auteur, motif)."""
+        api, resas = self._directeur(), self._resas()
+        r = self._saut(api, motif='')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('écrivez le motif', str(r.data['statut'][0]))
+        self.assertEqual(r.data['motif_requis'], 'motif_passe_outre')
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self._assert_rien_ecrit(Installation.Statut.SIGNE, resas)
+        self.assertFalse(self._journal_saut().exists())
+        # Un responsable avec l'en-tête et un motif garde le 409 d'aujourd'hui.
+        r = self._saut(self.api, motif='Je veux sauter')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.assertNotIn('motif_requis', r.data)
+        r = self._saut(api, motif='Chantier posé en avance')
+        self.assertEqual(r.status_code, 200, r.data)
+        ligne = self._journal_saut().get()
+        for attendu in ('de « Signé » à « Installé »',
+                        'Matériel commandé, Planifié, En cours, Installé',
+                        '— motif : Chantier posé en avance'):
+            self.assertIn(attendu, ligne.detail)
+        self.assertEqual(ligne.user.username, 'dir-acht1500')
 
     def _journal_saut(self):
         from django.apps import apps as django_apps
@@ -609,6 +778,65 @@ class MachineEtatsChantierTests(TestCase):
                       r.data['passe_outre_effet'])
         self._assert_rien_ecrit(Installation.Statut.SIGNE, resas)
         self.assertFalse(self._journal_saut().exists())
+
+    def test_recul_de_deux_etapes_par_le_patch(self):
+        """Rejeu des droits (P42-04), par la route : Installé → Planifié.
+        Responsable : 409 sans marque (même avec en-tête et motif) ;
+        Directeur : 409 marqué, puis 200 avec passe-outre motivé, une ligne."""
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.INSTALLE)
+        url = f'{BASE}{self.inst.id}/'
+        corps = {'statut': Installation.Statut.PLANIFIE,
+                 'motif_passe_outre': 'Pose à refaire'}
+        entete = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+        texte = 'Passage de Installé à Planifié refusé : un pas à la fois.'
+        r = self.api.patch(url, corps, format='json', **entete)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual([str(x) for x in r.data['statut']], [texte])
+        self.assertNotIn('passe_outre', r.data)
+        api = self._directeur()
+        r = api.patch(url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual([str(x) for x in r.data['statut']], [texte])
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn('En cours, Planifié', r.data['passe_outre_effet'])
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.statut, Installation.Statut.INSTALLE)
+        self.assertFalse(self._journal_saut().exists())
+        r = api.patch(url, corps, format='json', **entete)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.statut, Installation.Statut.PLANIFIE)
+        ligne = self._journal_saut().get()
+        for attendu in ('Recul du chantier', 'de « Installé » à « Planifié »',
+                        'En cours, Planifié', '— motif : Pose à refaire'):
+            self.assertIn(attendu, ligne.detail)
+        self.assertEqual(ligne.user.username, 'dir-acht1500')
+
+    def test_recul_de_deux_etapes_par_avancer_etape(self):
+        from apps.installations.services import seed_stages
+        seed_stages(self.company)
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.INSTALLE)
+        url = f'{BASE}{self.inst.id}/avancer-etape/'
+        corps = {'etape': 'approvisionnement',
+                 'motif_passe_outre': 'Commande à refaire'}
+        entete = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+        r = self.api.post(url, corps, format='json', **entete)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        api = self._directeur()
+        r = api.post(url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.statut, Installation.Statut.INSTALLE)
+        r = api.post(url, corps, format='json', **entete)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.statut,
+                         Installation.Statut.MATERIEL_COMMANDE)
+        self.assertIn('Recul du chantier', self._journal_saut().get().detail)
 
     def test_acht1500_equipe_avec_entete_refus_non_marque(self):
         resas = self._resas()
@@ -703,4 +931,52 @@ class MachineEtatsChantierTests(TestCase):
                          Installation.Statut.MATERIEL_COMMANDE)
         self.assertEqual(self._journal_saut().count(), 1)
         self.assertIn('sans bon de commande fournisseur envoyé',
+                      self._journal_saut().get().detail)
+
+    # ── Critique du serveur (tour 2) ──────────────────────────────────────────
+
+    def test_avancer_etape_exige_le_meme_bon_envoye(self):
+        """ROUGE AVANT : 200. Société à étapes, chantier « Signé », aucun bon
+        envoyé : ``avancer-etape`` rend le même 409 que le PATCH (marqué pour
+        le Directeur, qui passe outre) ; avec un bon envoyé, 200."""
+        from apps.installations.services import seed_stages
+        seed_stages(self.company)
+        url = f'{BASE}{self.inst.id}/avancer-etape/'
+        corps = {'etape': 'approvisionnement'}
+        resas = self._resas()
+        r = self.api.post(url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn("aucun bon de commande fournisseur de ce chantier "
+                      "n'est envoyé", str(r.data['statut'][0]))
+        self.assertNotIn('passe_outre', r.data)
+        self._assert_rien_ecrit(Installation.Statut.SIGNE, resas)
+        api = self._directeur()
+        r = api.post(url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        r = api.post(url, corps, format='json',
+                     HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.statut,
+                         Installation.Statut.MATERIEL_COMMANDE)
+        self.assertEqual(self._journal_saut().count(), 1)
+
+    def test_avancer_etape_passe_avec_un_bon_envoye(self):
+        from apps.installations.services import seed_stages
+        seed_stages(self.company)
+        self._bon_envoye()
+        r = self.api.post(f'{BASE}{self.inst.id}/avancer-etape/',
+                          {'etape': 'approvisionnement'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+
+    def test_saut_du_directeur_sans_bon_annonce_et_inscrit(self):
+        api = self._directeur()
+        r = self._saut(api, entete=False)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn("Aucun bon de commande fournisseur de ce chantier "
+                      "n'est envoyé", r.data['passe_outre_effet'])
+        r = self._saut(api)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertIn('aucun bon de commande fournisseur envoyé',
                       self._journal_saut().get().detail)

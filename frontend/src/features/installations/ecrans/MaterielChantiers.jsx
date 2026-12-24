@@ -1,6 +1,7 @@
 import { createElement, useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal, flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { Anchor, ArrowDown, Cable, Check, FileText, Package, Printer, Search, Server, ShoppingCart, SolarPanel, Truck, Zap } from 'lucide-react'
+import { ArrowDown, Check, FileText, Package, Printer, Search, ShoppingCart, SolarPanel, Truck, Zap } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import { useCadrePlein } from '../coque/contexteCoque'
@@ -11,6 +12,8 @@ import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../sav/useDroitMetier'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
+import toutesLesPages from '../../../pages/parametres/toutesLesPages'
+import { useIsMobile } from '../../../ui/ResponsiveDialog'
 
 /* ACHT1321 — vue « Matériel » de tous les chantiers (maquette Materiel.dc.html,
    contrat contract_samples/chantiers_materiel.json). AUCUN prix : seules des
@@ -58,20 +61,25 @@ const PASTILLE = {
    bouton sur la ligne (maquette : la pastille seule) : le bouton or de « À
    commander maintenant » ouvre « Préparer la commande ». « Liste de chargement »
    ouvre la liste du chantier (sa nomenclature servie), « Donner des nouvelles »
-   prépare le message WhatsApp, « Fixer la date » / « Choisir l'équipe » /
-   « Replanifier » ouvrent le dialogue « Planifier la pose » (GestePlanifier). */
+   prépare le message WhatsApp, « Fixer la date » / « Replanifier » ouvrent
+   le dialogue « Planifier la pose » (GestePlanifier), « Choisir l'équipe » le sien. */
 const GESTES = {
   commander_manques: { aucun: true },
   imprimer_chargement: { libelle: 'Liste de chargement', rendu: GesteChargement },
   donner_nouvelles: { libelle: 'Donner des nouvelles', rendu: GesteNouvelles },
-  voir_demande: { libelle: 'Voir la demande', fiche: true },
+  voir_demande: { libelle: 'Voir la demande', to: '/chantiers/demandes-achat' },
   fixer_reception: { libelle: 'Fixer la réception', fiche: true },
   fixer_date_pose: { libelle: 'Fixer la date', planifier: true },
   replanifier_prevenir: { libelle: 'Replanifier', planifier: true, replanifier: true },
   ouvrir_planning: { libelle: 'Ouvrir le planning', to: '/planification' },
 }
-/* Icône par famille d'article, d'après sa désignation ; à défaut, la boîte. */
-const ICONES = [[/c[âa]ble|fil\b/i, Cable], [/coffret|tableau|armoire/i, Server], [/crochet|rail|fixation|support/i, Anchor], [/panneau|module/i, SolarPanel], [/onduleur|micro.?ond|batterie/i, Zap]]
+/* Icône par famille d'article, d'après sa désignation ; à défaut, la boîte.
+   Coffret, bobine de câble et crochet : les tracés mêmes de la maquette. */
+const Trace = ({ size, children }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{children}</svg>
+const Coffret = ({ size }) => <Trace size={size}><rect x="5" y="3.5" width="14" height="17" rx="2" /><path d="M9 8h6M9 12h6M12 16v1" /></Trace>
+const Bobine = ({ size }) => <Trace size={size}><circle cx="12" cy="12" r="7.5" /><circle cx="12" cy="12" r="2.5" /></Trace>
+const Crochet = ({ size }) => <Trace size={size}><path d="M7 4v9a5 5 0 0010 0v-2" /><path d="M14 11h6" /></Trace>
+const ICONES = [[/c[âa]ble|fil\b/i, Bobine], [/coffret|tableau|armoire/i, Coffret], [/crochet|rail|fixation|support/i, Crochet], [/panneau|module/i, SolarPanel], [/onduleur|micro.?ond|batterie/i, Zap]]
 const iconeArticle = (designation) => (ICONES.find(([re]) => re.test(designation ?? ''))?.[1] ?? Package)
 
 function Pastille({ etat, libelle }) {
@@ -101,9 +109,11 @@ function Tuile({ c }) {
 
 /* MAT-5 — même geste et mêmes droits que sur « Aujourd'hui » (ACHT1904) : le lien
    est bâti par le serveur (ACRM50), qui refuse un client opposé ; son motif est
-   dit tel quel, aucun lien de repli. Sans le droit, la fiche du chantier. */
+   dit tel quel, aucun lien de repli. Ouvrir WhatsApp note le geste au journal du
+   chantier (`nouvelle-donnee`), puis relit l'écran ; fermer l'aperçu ne note rien.
+   Sans le droit, la fiche du chantier. */
 const MESSAGE_NOUVELLES = 'Bonjour, nous revenons vers vous au sujet de votre installation solaire. N’hésitez pas à nous répondre ici pour toute question.'
-function GesteNouvelles({ c, libelle }) {
+function GesteNouvelles({ c, libelle, onFait }) {
   const responsable = useIsAdminOrResponsable()
   const gerer = useDroitMetier('installation_gerer')
   const [apercu, setApercu] = useState(null)
@@ -120,15 +130,107 @@ function GesteNouvelles({ c, libelle }) {
       toast.error(typeof motif === 'string' ? motif : 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.')
     } finally { setOccupe(false) }
   }
+  const ecrire = async () => {
+    window.open(apercu.wa_url, '_blank', 'noopener')
+    setApercu(null)
+    setOccupe(true)
+    try {
+      await installationsApi.noterNouvelleDonnee(c.installation_id)
+      await onFait?.()
+    } catch (e) {
+      const motif = e?.response?.data?.detail
+      toast.error(`WhatsApp s’est ouvert, mais le geste n’a pas été noté au journal.${typeof motif === 'string' ? ` ${motif}` : ''}`)
+    } finally { setOccupe(false) }
+  }
   return (<>
     <button type="button" className="mat-geste" disabled={occupe} onClick={ouvrir}>{libelle}</button>
     <ApercuWhatsAppDialog apercu={apercu} titre={`Donner des nouvelles à ${c.client || 'ce client'}`}
       description={apercu?.tel === false
-        ? 'Aucun numéro de contact sur la fiche du chantier : WhatsApp s’ouvre sans destinataire, choisissez le client. Rien ne part sans vous.'
-        : 'Complétez le message dans WhatsApp avec l’avancement du chantier. Rien ne part sans vous.'}
+        ? 'Aucun numéro de contact sur la fiche du chantier : WhatsApp s’ouvre sans destinataire, choisissez le client. Rien ne part sans vous. Ouvrir WhatsApp note au journal que vous avez donné des nouvelles.'
+        : 'Complétez le message dans WhatsApp avec l’avancement du chantier. Rien ne part sans vous. Ouvrir WhatsApp note au journal que vous avez donné des nouvelles.'}
+      piedProps={{ className: 'mat-apercu__pied' }}
       onFermer={() => setApercu(null)}
-      onOuvrir={() => { window.open(apercu.wa_url, '_blank', 'noopener'); setApercu(null) }} />
+      onOuvrir={ecrire} />
   </>)
+}
+
+/* G3 — pose déjà datée, il manque l'équipe : le dialogue propose les ÉQUIPES
+   terrain actives (Paramètres), pas des personnes. Mêmes droits que « Planifier
+   la pose » ; sans eux, GestePlanifier mène au planning. */
+function GesteEquipe({ c, libelle, cible, onFait }) {
+  const mobile = useIsMobile()
+  const responsable = useIsAdminOrResponsable()
+  const gerer = useDroitMetier('installation_gerer')
+  const intervenir = useDroitMetier('intervention_gerer')
+  const [ouvert, setOuvert] = useState(false)
+  if (mobile || !responsable || !gerer || !intervenir) return <GestePlanifier cible={cible} libelle={libelle} className="mat-geste" onFait={onFait} />
+  return (<>
+    <button type="button" className="mat-geste" onClick={() => setOuvert(true)}>{libelle}</button>
+    {ouvert && <DialogueEquipe c={c} onFermer={() => setOuvert(false)} onFait={onFait} />}
+  </>)
+}
+/* Deux écritures existantes : `planifier-pose` rend l'intervention de pose (créée
+   si besoin ; à la même date, ce n'est PAS un report), puis son `equipe_ref`. */
+function DialogueEquipe({ c, onFermer, onFait }) {
+  const [equipes, setEquipes] = useState(null)
+  const [equipe, setEquipe] = useState('')
+  const [date, setDate] = useState(c.date_pose)
+  const [refus, setRefus] = useState(null)
+  const [envoi, setEnvoi] = useState(false)
+  useEffect(() => {
+    let vivant = true
+    toutesLesPages((params) => installationsApi.getEquipesTerrain(params), { actif: true })
+      .then((l) => { if (vivant) setEquipes(l) })
+      .catch(() => { if (vivant) setRefus('Les équipes n’ont pas pu être lues. Fermez puis réessayez.') })
+    return () => { vivant = false }
+  }, [])
+  const envoyer = async (e) => {
+    e.preventDefault()
+    if (!equipe) { setRefus('Équipe : choisissez l’équipe qui pose.'); return }
+    if (!date) { setRefus('Date de pose : choisissez le jour de la pose.'); return }
+    setEnvoi(true); setRefus(null)
+    let datee = false
+    try {
+      const { data } = await installationsApi.planifierPose(c.installation_id, { date_pose_prevue: date })
+      datee = true
+      await installationsApi.updateIntervention(data.planning.intervention_pose.id, { equipe_ref: Number(equipe) }, { suppressErrorToast: true })
+      toast.success(`${equipes.find((x) => String(x.id) === equipe)?.nom} pose chez ${c.client || c.reference}.`)
+      onFermer(); onFait?.()
+    } catch (err) {
+      const motif = err?.response?.data?.detail ?? err?.response?.data?.equipe_ref?.[0]
+      const texte = typeof motif === 'string' ? motif : 'réessayez.'
+      setRefus(datee ? `La date est enregistrée, mais pas l’équipe : ${texte}` : `L’équipe n’a pas été enregistrée : ${texte}`)
+      setEnvoi(false)
+    }
+  }
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onFermer() }}>
+      <DialogContent className="chantiers-v2 mat-dialogue">
+        <DialogHeader>
+          <DialogTitle>Choisir l’équipe · {c.client}</DialogTitle>
+          <DialogDescription>{c.reference} · le client n’est pas prévenu automatiquement.</DialogDescription>
+        </DialogHeader>
+        <form noValidate onSubmit={envoyer} className="mat-dialogue__form">
+          {!equipes && !refus && <p role="status">Lecture des équipes…</p>}
+          {equipes?.length === 0 && <p>Aucune équipe active : créez-la dans <Link to="/parametres">Paramètres</Link>.</p>}
+          {equipes?.length > 0 && (
+            <fieldset className="mat-choix"><legend>Équipe</legend>
+              {equipes.map((x) => (
+                <label key={x.id}><input type="radio" name="equipe" value={x.id} checked={equipe === String(x.id)} onChange={(e) => setEquipe(e.target.value)} />
+                  <span><strong>{x.nom}</strong><small>{x.membres_noms?.length > 0 ? x.membres_noms.join(', ') : 'aucun membre renseigné'}</small></span></label>
+              ))}
+            </fieldset>
+          )}
+          <label className="mat-dialogue__champ">Date de pose<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+          {refus && <p role="alert" className="mat-erreur">{refus}</p>}
+          <div className="mat-dialogue__pied">
+            <button type="button" className="mat-dialogue__bouton mat-dialogue__bouton--doux" onClick={onFermer}>Annuler</button>
+            <button type="submit" className="mat-dialogue__bouton mat-dialogue__bouton--or" disabled={envoi || !equipes?.length}>Enregistrer l’équipe</button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
 }
 
 /* « Liste de chargement » d'un chantier : les articles et quantités de SA
@@ -141,7 +243,31 @@ function GesteChargement({ c, libelle }) {
     {ouvert && <DialogueChargement c={c} onFermer={() => setOuvert(false)} />}
   </>)
 }
-function DialogueChargement({ c, onFermer }) {
+/* La feuille de papier : seule imprimée quand elle est là (65-materiel.css,
+   `@media print` masque tout le reste de la page), invisible à l'écran. Posée
+   sur `body`, hors du dialogue et de son voile. Aucun prix. */
+function Feuille({ titre = 'Liste de chargement', sousTitre, blocs }) {
+  return createPortal(
+    <div className="chantiers-v2 mat-feuille" aria-hidden="true">
+      <h1>{titre}</h1>
+      {sousTitre && <p>{sousTitre}</p>}
+      {blocs.map((b) => (
+        <section key={b.cle}>
+          <h2>{b.titre}</h2>
+          <p>{b.detail}</p>
+          <table>
+            <thead><tr><th>Article</th><th>Quantité</th></tr></thead>
+            <tbody>{b.lignes.map((l) => <tr key={l.cle}><td>{mesure(l).designation}{l.deja_sorti > 0 && ` (déjà sorti : ${l.deja_sorti})`}</td><td>{l.quantite}{unite(l)}</td></tr>)}</tbody>
+          </table>
+        </section>
+      ))}
+    </div>, document.body)
+}
+
+/* `chargement` (ISO) : ouvert depuis « À charger demain matin » pour une sortie
+   sans article servi. C'est alors le matériel de TOUT le chantier, et le
+   dialogue le dit : jamais présenté comme le chargement de ce jour-là. */
+function DialogueChargement({ c, chargement, onFermer }) {
   const [lignes, setLignes] = useState(null)
   const [erreur, setErreur] = useState(null)
   useEffect(() => {
@@ -152,15 +278,20 @@ function DialogueChargement({ c, onFermer }) {
     return () => { vivant = false }
   }, [c.installation_id])
   const quand = c.date_pose ? `pose ${jour(c.date_pose, { weekday: 'long', day: 'numeric', month: 'long' })}` : 'date à fixer'
+  const detail = [c.reference, !chargement && quand, c.equipe || 'équipe à choisir'].filter(Boolean).join(' · ')
+  const titre = chargement ? 'Matériel du chantier' : 'Liste de chargement'
+  const toutSorti = lignes?.length > 0 && lignes.every((l) => l.deja_sorti >= l.requis)
+  const portee = chargement ? `Tout le matériel du chantier, pas seulement le chargement du ${jour(chargement, { weekday: 'long', day: 'numeric', month: 'long' })}.${toutSorti ? ' Tout est déjà sorti du dépôt.' : ''}` : null
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onFermer() }}>
       <DialogContent className="chantiers-v2 mat-dialogue mat-dialogue--chargement">
         <DialogHeader>
-          <DialogTitle>Liste de chargement · {c.client}</DialogTitle>
-          <DialogDescription>{[c.reference, quand, c.equipe || 'équipe à choisir'].join(' · ')}</DialogDescription>
+          <DialogTitle>{titre} · {c.client}</DialogTitle>
+          <DialogDescription>{detail}</DialogDescription>
         </DialogHeader>
         {erreur && <p role="alert">{erreur}</p>}
         {!erreur && !lignes && <p role="status">Lecture de la liste…</p>}
+        {portee && lignes?.length > 0 && <p role="note">{portee}</p>}
         {lignes?.length === 0 && <p>Nomenclature vide : à renseigner.</p>}
         {lignes?.length > 0 && <ul className="mat-articles">{lignes.map((l) => {
           const a = { designation: l.designation, quantite: l.requis }
@@ -170,6 +301,7 @@ function DialogueChargement({ c, onFermer }) {
           <button type="button" className="mat-dialogue__bouton mat-dialogue__bouton--doux" onClick={onFermer}>Fermer</button>
           {lignes?.length > 0 && <button type="button" className="mat-dialogue__bouton" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Imprimer</button>}
         </div>
+        {lignes?.length > 0 && <Feuille titre={titre} sousTitre={portee} blocs={[{ cle: c.installation_id, titre: c.client, detail, lignes: lignes.map((l) => ({ cle: l.produit_id ?? l.designation, designation: l.designation, quantite: l.requis, deja_sorti: l.deja_sorti })) }]} />}
       </DialogContent>
     </Dialog>
   )
@@ -178,11 +310,13 @@ function DialogueChargement({ c, onFermer }) {
 function Geste({ c, onFait }) {
   const g = GESTES[c.geste]
   if (!g || g.aucun) return <span className="mat-geste mat-geste--vide" />
-  if (g.rendu) return <g.rendu c={c} libelle={g.libelle} />
+  if (g.rendu) return <g.rendu c={c} libelle={g.libelle} onFait={onFait} />
   if (g.planifier) {
-    // MAT-2 : déjà datée, il ne manque que l'équipe ; le dialogue s'ouvre sur la date servie.
+    // MAT-2 : déjà datée, il ne manque que l'équipe ; le dialogue garde la date servie.
     const sansEquipe = c.geste === 'fixer_date_pose' && c.date_pose && !c.equipe
-    return <GestePlanifier cible={{ installation_id: c.installation_id, reference: c.reference, client: c.client, date: c.date_pose ?? '', replanifier: Boolean(g.replanifier) }} libelle={sansEquipe ? 'Choisir l’équipe' : g.libelle} className="mat-geste" onFait={onFait} />
+    const cible = { installation_id: c.installation_id, reference: c.reference, client: c.client, date: c.date_pose ?? '', replanifier: Boolean(g.replanifier) }
+    if (sansEquipe) return <GesteEquipe c={c} libelle="Choisir l’équipe" cible={cible} onFait={onFait} />
+    return <GestePlanifier cible={cible} libelle={g.libelle} className="mat-geste" onFait={onFait} />
   }
   return <Link className="mat-geste" to={g.fiche ? fiche(c.installation_id) : g.to}>{g.libelle}</Link>
 }
@@ -190,15 +324,17 @@ function Geste({ c, onFait }) {
 function LigneChantier({ c, onFait }) {
   const sansListe = c.etat === 'sans_nomenclature'
   const pose = livraisonEnTuile(c) && c.date_pose ? `pose ${jour(c.date_pose, { weekday: 'short', day: 'numeric' })}` : null
-  const detail = [c.equipe || 'équipe à choisir', pose, c.note].filter(Boolean).join(' · ')
+  // L'état servi dit déjà « équipe à choisir » ? On ne le répète pas au-dessus.
+  const sansEquipe = /équipe à choisir/i.test(c.ligne_etat ?? '') && !sansListe ? null : 'équipe à choisir'
+  const detail = [c.equipe || sansEquipe, pose, c.note].filter(Boolean).join(' · ')
   return (
     <li className="mat-ligne">
       <Tuile c={c} />
       <div className="mat-ligne__texte">
-        <div><Link to={fiche(c.installation_id)}>{c.client}{c.ville ? ` — ${c.ville}` : ''}</Link><span title={detail}>{detail}</span></div>
+        <div><Link to={fiche(c.installation_id)}>{c.client}{c.ville ? ` — ${c.ville}` : ''}</Link>{detail && <span title={detail}>{detail}</span>}</div>
         {c.manque?.length > 0 && !sansListe
           ? <p title={`Manque : ${c.manque.map(deLigne).join(', ')}`}><strong className="mat-manque">Manque :</strong> {c.manque.map(deLigne).join(', ')}</p>
-          : <p>{sansListe ? 'Nomenclature vide : à renseigner' : c.ligne_etat}</p>}
+          : <p>{sansListe ? 'Nomenclature vide : à renseigner' : (c.ligne_etat ?? '').replace(/pour (?=Équipe )/, "pour l'")}</p>}
       </div>
       {sansListe ? <div className="mat-jauge mat-jauge--vide">à renseigner</div> : (
         <Jauge fait={c.articles_ok} total={c.articles_total} suffixe="articles" etat={c.etat} libelle={`${c.articles_ok} articles sur ${c.articles_total} prêts`} />
@@ -214,21 +350,44 @@ function LigneChantier({ c, onFait }) {
 function TuileEnPose({ p }) {
   if (Number.isInteger(p.jour) && Number.isInteger(p.jours_total)) return <><span>jour</span><strong>{p.jour}<small> / {p.jours_total}</small></strong></>
   if (!p.date_pose) return <><span>jour</span><b>à dater</b></>
-  return <><span>pose</span><strong>{jour(p.date_pose, { day: 'numeric' })}<small> {jour(p.date_pose, { month: 'short' })}</small></strong></>
+  return <><span>pose</span><strong>{jour(p.date_pose, { day: 'numeric' })}</strong></>
 }
 
-function LigneEnPose({ p }) {
+/* La demande de l'équipe : la chose et sa quantité. Une demande envoyée du terrain
+   porte pour objet « Besoin non prévu — intervention #4 » ; ses articles sont lus
+   sur la demande d'achat elle-même (`da`). Tout autre objet, tapé par quelqu'un,
+   est dit tel quel. Aucun prix lu. */
+const OBJET_TERRAIN = /^Besoin non prévu — intervention #\d+$/
+function quandDemandee(iso, aujourdhui) {
+  const t = new Date(iso ?? NaN)
+  if (Number.isNaN(t.getTime())) return ''
+  if (t.toLocaleDateString('en-CA') !== aujourdhui) return ` le ${t.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}`
+  if (t.getHours() < 12) return ' ce matin'
+  return t.getHours() < 18 ? ' cet après-midi' : ' ce soir'
+}
+function texteDemande(libelle, da, aujourdhui) {
+  if (!OBJET_TERRAIN.test(libelle)) return libelle
+  const articles = (da?.lignes ?? []).map((l) => deLigne({ ...l, quantite: Number(l.quantite) })).join(', ')
+  if (!articles) return 'Demande de matériel du chantier'
+  return `${articles}, demande ${/Ma journée/.test(da.note ?? '') ? 'de l’équipe' : 'du chantier'}${quandDemandee(da.date_creation, aujourdhui)}`
+}
+
+function LigneEnPose({ p, da, aujourdhui }) {
   const s = p.series
+  // La tuile dit le jour seul (56 px) ; la date entière est dans le détail.
+  const pose = !Number.isInteger(p.jour) && p.date_pose ? `pose ${jour(p.date_pose, { weekday: 'short', day: 'numeric', month: 'short' })}` : null
+  const detail = [p.equipe || 'équipe à choisir', pose].filter(Boolean).join(' · ')
+  const demande = p.demande?.libelle ? texteDemande(p.demande.libelle, da, aujourdhui) : null
   return (
     <li className="mat-ligne">
       <div className="mat-tuile mat-tuile--pose"><TuileEnPose p={p} /></div>
       <div className="mat-ligne__texte">
-        <div><Link to={fiche(p.installation_id)}>{p.client}{p.ville ? ` — ${p.ville}` : ''}</Link><span>{p.equipe || 'équipe à choisir'}</span></div>
-        {p.demande?.libelle && <p>{p.demande.libelle}</p>}
+        <div><Link to={fiche(p.installation_id)}>{p.client}{p.ville ? ` — ${p.ville}` : ''}</Link><span title={detail}>{detail}</span></div>
+        {demande && <p title={demande}>{demande}</p>}
       </div>
       <Jauge fait={s?.releves} total={s?.attendues} etat="pose" suffixe={`posés${Number.isInteger(p.pourcentage) ? ` · ${p.pourcentage} %` : ''}`} libelle={`${s?.releves} panneaux posés sur ${s?.attendues}`} />
       {p.demande ? <Pastille etat="demande" libelle="Demande" /> : <span className="mat-pastille mat-pastille--vide" />}
-      {p.demande ? <Link className="mat-geste" to={fiche(p.installation_id)}>Voir la demande</Link> : <span className="mat-geste mat-geste--vide" />}
+      {p.demande ? <Link className="mat-geste" to={`/chantiers/demandes-achat${da ? `?da=${da.id}` : ''}`}>Voir la demande</Link> : <span className="mat-geste mat-geste--vide" />}
     </li>
   )
 }
@@ -351,13 +510,23 @@ function EnteteMateriel({ date, q, setQ, a, sansRecherche = false }) {
 /* « À charger demain matin » : seule partie servie à un lecteur sans droit
    d'approvisionnement (technicien, commercial : `{date, a_charger}`).
    ACHT1403 écart 2 (lot 3, contrat ACHT1513) : une entrée par équipe et par
-   chantier qui SORT demain, la même lecture que le Planning. Une sortie sans
-   liste préparée (`lignes` vide) est dite « liste à préparer »,
-   avec ce que le serveur sert de la journée (« Pose, jour 4 sur 4 ») ; rien
-   n'est déduit ici. Pose datée sans équipe (`equipe` nul) : « équipe à
-   choisir », comme dans la liste. `equipes` vide = personne ne sort demain. */
+   chantier qui SORT demain, la même lecture que le Planning. `lignes` vide ne dit
+   pas pourquoi (déjà tout sorti, nomenclature vide, sortie sans pose) : l'écran
+   dit « aucun article listé », jamais « liste à préparer », et ouvre à qui lit les
+   chantiers (technicien compris) le matériel du chantier entier, nommé comme tel.
+   Pose datée sans équipe (`equipe` nul) : « équipe à choisir », comme dans la
+   liste. `equipes` vide = personne ne sort demain. */
 const sortie = (e) => [e.type_libelle, Number.isInteger(e.jour_rang) && Number.isInteger(e.jour_total) ? `jour ${e.jour_rang} sur ${e.jour_total}` : null].filter(Boolean).join(', ')
 function SectionCharger({ a_charger, clients }) {
+  const [impression, setImpression] = useState(false)
+  const [liste, setListe] = useState(null)
+  const litChantiers = useDroitMetier('installation_voir')
+  // La feuille existe le temps de l'impression seulement : Ctrl+P sur l'écran reste l'écran.
+  const imprimer = () => {
+    flushSync(() => setImpression(true))
+    window.addEventListener('afterprint', () => setImpression(false), { once: true })
+    window.print()
+  }
   if (!a_charger) return null
   const equipes = a_charger.equipes ?? []
   const aImprimer = equipes.some((e) => e.lignes?.length > 0)
@@ -366,12 +535,18 @@ function SectionCharger({ a_charger, clients }) {
       <div className="mat-titre"><h2>À charger demain matin</h2><span>{jour(a_charger.jour, { weekday: 'short', day: 'numeric' })}</span></div>
       {equipes.length === 0 ? <p className="mat-vide">Aucune équipe ne sort demain.</p> : equipes.map((e) => (
         <div key={`${e.equipe_id}-${e.installation_id ?? e.chantier}-${e.intervention_id}`} className="mat-equipe"><span className="mat-initiale" aria-hidden="true">{e.initiale || '?'}</span>
-          <div><strong title={`${e.equipe || 'équipe à choisir'} — ${e.chantier}`}>{e.equipe || 'équipe à choisir'} — {clients?.get(e.installation_id) ?? e.chantier}</strong>
+          <div><strong title={`${e.equipe || 'équipe à choisir'} — ${e.chantier}`}>{e.equipe || 'équipe à choisir'} — {clients?.get(e.installation_id)?.client ?? e.chantier}</strong>
             {e.lignes?.length > 0
               ? <span>{e.lignes.map((l, i) => <span key={l.designation}>{i > 0 && ' · '}<b>{l.quantite}</b>{unite(l)} {de(l)}{minus(mesure(l).designation)}</span>)}</span>
-              : <span className="mat-equipe__a-preparer">{[sortie(e), 'liste à préparer'].filter(Boolean).join(' · ')}</span>}</div></div>
+              : <>
+                <span>{[sortie(e), 'aucun article listé'].filter(Boolean).join(' · ')}</span>
+                {litChantiers && e.installation_id && <button type="button" className="mat-equipe__ouvrir" onClick={() => setListe({ ...clients?.get(e.installation_id), installation_id: e.installation_id, client: clients?.get(e.installation_id)?.client ?? e.chantier, equipe: e.equipe })}>Voir le matériel du chantier</button>}
+              </>}</div></div>
       ))}
-      {aImprimer && <button type="button" className="mat-geste mat-geste--large" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Imprimer la liste de chargement</button>}
+      {aImprimer && <button type="button" className="mat-geste mat-geste--large" onClick={imprimer}><Printer size={17} aria-hidden="true" />Imprimer la liste de chargement</button>}
+      {liste && <DialogueChargement c={liste} chargement={a_charger.jour} onFermer={() => setListe(null)} />}
+      {impression && <Feuille sousTitre={`À charger pour le ${jour(a_charger.jour, { weekday: 'long', day: 'numeric', month: 'long' })}`}
+        blocs={equipes.filter((e) => e.lignes?.length > 0).map((e, i) => ({ cle: i, titre: e.chantier, detail: [e.equipe || 'équipe à choisir', sortie(e)].filter(Boolean).join(' · '), lignes: e.lignes.map((l) => ({ ...l, cle: l.designation })) }))} />}
     </section>
   )
 }
@@ -436,12 +611,28 @@ export default function MaterielChantiers(props) {
   useEffect(() => { charger() }, [charger])
 
   const d = etat.data
+  // Les demandes d'achat à décider, lues seulement quand un chantier en porte une :
+  // leurs articles et leur lien. Illisibles, la ligne garde son texte et mène à la liste.
+  const [demandes, setDemandes] = useState([])
+  const avecDemande = Boolean(d?.deja_sur_chantier?.some((p) => p.demande))
+  useEffect(() => {
+    if (!avecDemande) return undefined
+    let vivant = true
+    toutesLesPages((params) => installationsApi.getDemandesAchat(params), { statut: 'soumise' })
+      .then((l) => { if (vivant) setDemandes(l) }).catch(() => {})
+    return () => { vivant = false }
+  }, [avecDemande, d])
+  // Le serveur dit l'objet de la plus récente ; la liste est servie dans cet ordre.
+  const demandeDe = (p) => p.demande && demandes.find((x) => x.chantier === p.installation_id && (x.objet ?? '').trim() === p.demande.libelle)
   const t = norme(q)
   // MAT-3 : un article trouvé (nom ou fournisseur) amène aussi les chantiers qui le demandent.
-  const parArticle = new Set(!t ? [] : (d?.a_commander ?? []).filter((a) => filtre(t, a.designation, a.fournisseur_nom)).flatMap((a) => (a.chantiers ?? []).map((c) => c.installation_id)))
+  const parArticle = new Set(!t ? [] : [...(d?.a_commander ?? []), ...(d?.demandes_terrain ?? [])].filter((a) => filtre(t, a.designation, a.fournisseur_nom)).flatMap((a) => (a.chantiers ?? []).map((c) => c.installation_id)))
   const chantiers = (d?.chantiers ?? []).filter((c) => parArticle.has(c.installation_id) || filtre(t, c.client, c.ville, c.reference, ...(c.manque ?? []).map((l) => l.designation)))
   const enPose = (d?.deja_sur_chantier ?? []).filter((p) => parArticle.has(p.installation_id) || filtre(t, p.client, p.ville, p.reference))
   const aCommander = (d?.a_commander ?? []).filter((a) => filtre(t, a.designation, a.fournisseur_nom, ...(a.chantiers ?? []).map((c) => c.client)))
+  /* Articles demandés du terrain : listés, mais ni comptés ni commandés par le bouton
+     or (`commander-besoin` ne connaît que la nomenclature) ; leur demande se décide. */
+  const duTerrain = (d?.demandes_terrain ?? []).filter((a) => filtre(t, a.designation, a.fournisseur_nom, ...(a.chantiers ?? []).map((c) => c.client)))
   const p7 = d?.poses_7_jours
   /* Le compteur du bouton or compte ce qui est listé (après recherche), et le
      dialogue reprend exactement ces articles. */
@@ -466,7 +657,7 @@ export default function MaterielChantiers(props) {
             <section className="mat-sept" aria-label="Poses des 7 prochains jours">
               <span>Poses des 7 prochains jours</span>
               {p7.jours > 0 ? (
-                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{p7.jours > 1 ? 'jours' : 'jour'} où une pose commence : <b>{plur(p7.prets, 'prêt', 'prêts')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
+                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{p7.jours > 1 ? 'jours' : 'jour'} de pose, <b>{plur(p7.prets, 'prêt', 'prêts')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
               ) : <p className="mat-sept__total">Aucune pose prévue dans les 7 prochains jours.</p>}
               <ul>{p7.par_jour.map((j) => (
                 <li key={j.date} className={`mat-sept__jour mat-sept__jour--${j.etat}`}><strong>{maj(jour(j.date, { weekday: 'short' }))} {jour(j.date, { day: 'numeric' })}</strong><span>{j.etat === 'pret' ? <Check size={12} aria-hidden="true" /> : <b aria-hidden="true">!</b>}{j.etat === 'pret' ? 'prêt' : 'manque'}</span></li>
@@ -486,7 +677,7 @@ export default function MaterielChantiers(props) {
                 {chantiers.map((c) => <LigneChantier key={c.installation_id} c={c} onFait={charger} />)}
                 {chantiers.length === 0 && <li className="mat-vide">{t ? 'Aucun chantier ne correspond à la recherche.' : 'Aucune pose à venir.'}</li>}
                 {enPose.length > 0 && <li className="mat-intertitre">Déjà sur le chantier</li>}
-                {enPose.map((p) => <LigneEnPose key={p.installation_id} p={p} />)}
+                {enPose.map((p) => <LigneEnPose key={p.installation_id} p={p} da={demandeDe(p)} aujourdhui={d.date} />)}
               </Defile>
               <p className="mat-pied"><FileText size={16} aria-hidden="true" />La liste de chaque chantier vient du devis signé. Rien n&apos;est à ressaisir.</p>
             </section>
@@ -498,7 +689,11 @@ export default function MaterielChantiers(props) {
                   <li key={a.produit_id}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
                     <div><strong>{mesure(a).designation} <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner'].join(' · ')}</span></div>
                     <span className="mat-stock">en stock : {a.stock_total ?? 'à renseigner'}</span></li>
-                ))}{aCommander.length === 0 && <li className="mat-vide">{t ? 'Aucun article ne correspond à la recherche.' : 'Aucun manque : rien à commander.'}</li>}</Defile>
+                ))}{duTerrain.map((a, i) => (
+                  <li key={`terrain-${a.demande_id}-${i}`}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
+                    <div><strong><Link to={`/chantiers/demandes-achat?da=${a.demande_id}`}>{mesure(a).designation}</Link> <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), 'demande à décider'].join(' · ')}</span></div>
+                    {a.stock_total != null && <span className="mat-stock">en stock : {a.stock_total}</span>}</li>
+                ))}{aCommander.length + duTerrain.length === 0 && <li className="mat-vide">{t ? 'Aucun article ne correspond à la recherche.' : 'Aucun manque : rien à commander.'}</li>}</Defile>
                 {nbArticles > 0 && (peutAcheter ? (<>
                   <button type="button" className="mat-bouton-or" onClick={ouvrir}><ShoppingCart size={18} aria-hidden="true" />Préparer la commande ({plur(nbArticles, 'article', 'articles')})</button>
                   <span className="mat-note">Vous relisez la commande avant tout envoi au fournisseur.</span>
@@ -506,7 +701,7 @@ export default function MaterielChantiers(props) {
               </section>
               {/* Une ligne (maquette « Équipe Hamza — Usine Atlas Plast ») : le client
                   seul, lu sur le même chantier ; sans correspondance, le texte servi. */}
-              <SectionCharger a_charger={d.a_charger} clients={new Map([...d.chantiers, ...d.deja_sur_chantier].filter((c) => c.client).map((c) => [c.installation_id, c.client]))} />
+              <SectionCharger a_charger={d.a_charger} clients={new Map([...d.chantiers, ...d.deja_sur_chantier].filter((c) => c.client).map((c) => [c.installation_id, c]))} />
             </div>
           </div>
         </>)}

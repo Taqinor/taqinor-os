@@ -28,6 +28,23 @@ Vérifié pour de vrai (Django installé hors Docker, sans base) : `manage.py ma
 
 Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées avant le routeur), `models.py` (2 ré-exports). Gel et `test_regime.py` : non modifiés. Message direct à la session d'orchestration : refusé depuis cette session cloud, ce rapport le remplace.
 
+
+## EN TÊTE — tour 3 (24/12) : procès-verbal de réception et page du client
+
+**PV de réception sans réserve imprimée (majeur) — corrigé.** Fichiers HORS de mon lot, modifiés à la demande de l'orchestrateur : `apps/documents/contrats/contenu.py` (`_reserves_du_chantier`), `apps/documents/contrats/rendu/documents.py` (case), `apps/installations/selectors_recette.py` (`reserves_ouvertes_pour_acte`, fichier du lot srv-fiche, ajout seul), `apps/documents/tests/test_contrats_rendu.py`.
+- Le contenu VIVANT d'un PV de réception porte les réserves OUVERTES du chantier (jamais levées ni retirées) : libellé + « (signalée le JJ/MM/AAAA) ». Pas d'emplacement : la réserve n'a pas ce champ. Ni photo, ni nom de personne. Elles passent AVANT celles écrites à la main et ne peuvent pas être effacées par une liste vide enregistrée sur l'acte.
+- Case « avec réserves » cochée d'office dès qu'elles existent (`reception.avec_reserves`), même si la réception n'est pas encore marquée prononcée. Sans réserve : encadré vide, aucune case tant que non prononcée, puis « sans réserve ».
+- Un acte émis ou signé garde son contenu figé (`contenu_de` sert le figé ; la marque `avec_reserves` n'existe que dans les contenus neufs).
+- Preuve : 17 tests de rendu SANS base lancés → OK (dont les 2 neufs sur les cases). Test de contenu en base (2 ouvertes + 1 levée + 1 retirée → 2 lignes ; figé inchangé) écrit, NON lancé.
+
+**Y1, frise des paiements du PV (48 600 + 8 100 à côté d'un solde de 24 300) — NON corrigé, cause lue, non rejouée.** Ce n'est pas `_lignes_paiements` (quitus de clôture seulement). Sur le PV, la frise vient de `contenu.py::situation` : elle marque les tranches « réglées » en comparant le CUMUL payé aux cibles cumulées, dans l'ordre ; le solde vient de `solde_devis['restant']`. Hypothèse (non établie, pas de base ici) : acompte et dernière tranche payés, tranche du milieu impayée — la frise et l'écran ne rangent pas les mêmes tranches comme réglées. Je n'ai pas changé ce calcul : il sert les quatre actes signés (contrat, livraison, réception, clôture) et je ne peux lancer aucun de leurs tests en base. À rejouer sur la pile avec le chantier en cause avant de toucher.
+
+**Page du client (PC3-02, PC3-03, PC3-09) — corrigé.**
+- PC3-02 : une seule date de pose pour toute la page, le calcul de la fiche (pose commencée = son premier jour réel, sinon la date de pose du chantier) ; l'étape « Pose » porte ce même jour ; `pose.commencee` et `pose.jour` (`{n, total}`) servis.
+- PC3-03 : cause = le lien du compte rendu était bâti sur l'hôte de la requête d'API quand ni `PUBLIC_BASE_URL` ni en-tête `Origin` n'étaient là. `documents[].url` est maintenant un chemin RELATIF (`/intervention-rapport/<jeton>`) que l'écran ouvre sur sa propre origine. En production, l'écran et l'API partagent le même hôte : le lien y marchait déjà.
+- PC3-09 : la date d'une photo venait du CODE, pas du semis : jour PRÉVU de son intervention. Une intervention datée plus tard sert maintenant le jour où la photo a été acceptée, jamais un jour à venir.
+- Tests en base écrits, non lancés.
+
 ## Suite du rejeu P4 n° 1 (24/12/2026)
 
 Parti de `git merge --no-ff origin/dev-l5-chantiers-lot3` (pas de rebase). Aucun test en base lancé ; ce qui a tourné est dit.
@@ -93,3 +110,53 @@ Parti de `git merge --no-ff origin/dev-l5-chantiers-lot3`. Aucun test en base la
 - **Documents** : le devis signé n'est PAS servi sur la page publique (il porte des prix). `documents` ne contient que les comptes rendus d'intervention publiés ; vide sinon. Dit au contrat.
 
 Contrôles après ces commits : `flake8`, `lint-imports` (22 tenus), `check_api_shapes`, `check_openapi_shapes`, `check_forme_code --base origin/main`, `check_ownership`, `check_platform` → OK.
+
+## Deux tests périmés de la suite Django (suite)
+
+Parti de `git merge --no-ff origin/dev-l5-chantiers-lot3`. Aucun des deux tests n'a été lancé ici (pas de base) ; relus ligne à ligne jusqu'à la dernière assertion.
+
+- **(B) `tests_acht55_gardes_inline.py`, ASEC72** : la garde ACHT1529 est VOULUE, pas trop large ; test mis à jour. Preuve, appels d'écran lus : `MaJourneePage.jsx:515` et `:1166`, `InterventionsPage.jsx:299` et `:621` n'envoient que `{statut}` ; `InterventionsPage.jsx:321` et `:638`, `PlanificationPage.jsx:361`, `:427`, `:452` envoient technicien ou dates (écrans du bureau) ; le seul PATCH portant `compte_rendu`, `InstallationDetail.jsx:387`, envoie aussi `date_prevue` (ancienne fiche, bureau). Le test prouve : 403 « réservé au bureau » sur `compte_rendu`, texte inchangé, et `{statut: 'prete'}` non refusé par la garde.
+- **À décider, hors de mon lot** : `features/offlinesync/mobile/EquipeTerrainHome.jsx:77` réaffecte une intervention (`{technicien}`) depuis un écran de terrain ; un compte au rôle Technicien y reçoit maintenant 403. Non vérifié : quel rôle ouvre cet écran.
+- **(G) `tests_suivi_client.py`, « autre date »** : attente mise à jour — une seule tâche, la même, portant la dernière date proposée et plus l'ancienne ; planning vérifié intact après la seconde réponse aussi.
+
+## Verdicts du tour 2 : page du client, lien public, PV de réception (suite)
+
+Parti de `git merge --no-ff origin/dev-l5-chantiers-lot3`. Aucun test en base lancé ; tests ajoutés dans `tests_suivi_client.py`.
+
+**Page du client (mon lot)**
+- **(1) Matériel** : l'étape dit « Matériel reçu » à la date de la dernière réception confirmée quand TOUTE la commande du chantier est reçue ; sinon « Matériel commandé » et la date de commande. La ligne de nouvelles suit (« Votre matériel est reçu. »). Sélecteur ajouté HORS de mon lot : `apps/achats/selectors.py::date_materiel_recu_du_chantier` (aucun prix, aucun fournisseur). Deux requêtes de plus par page. Non vérifié sur la pile : que le chantier vu a bien une réception confirmée complète.
+- **(2) Salutation** : sans civilité ni prénom, `appel` = `null` (« Bonjour, »). La civilité est servie quand elle est saisie sur le lead (« Mme Coopérative Atlas » dans le test). Correction faite dans `suivi_client.py` ; la règle de l'en-tête (`entete_chantier.salutation_client`, lot srv-fiche) n'est pas touchée : la FICHE peut encore dire le nom seul.
+- **(3) Conseillère** : la règle sert le commercial du lead (prénom, téléphone de son compte), à défaut le prénom de l'auteur du devis sans téléphone, à défaut rien. Je ne peux PAS dire si la donnée existe sur la pile (aucun accès à sa base) : à lire sur le chantier vu — lead lié ? responsable du lead ? numéro sur son compte ?
+- **(4) Garanties et notices** : `garanties` sert libellé + durée en mois (pose, étanchéité) quand elles sont saisies sur le chantier, sans prix ; vide sinon. « Notices » : aucune donnée de notice n'est attachée à un chantier dans ce module, rien n'est servi et rien n'est inventé.
+- **(5) Lien public** : `field_services.url_page_client` — `PUBLIC_BASE_URL` d'abord (le seul réglage qui porte l'adresse publique de l'ERP ; il n'existe pas de réglage séparé « URL du front ») ; sans lui, l'origine de l'écran appelant si le serveur la connaît (`CORS_ALLOWED_ORIGINS` / `CSRF_TRUSTED_ORIGINS`) ; à défaut l'hôte de la requête, comme avant. Joué hors base, les trois cas : `https://erp.example.invalid/intervention/abc`, `http://ecran.example.invalid:5173/intervention/abc`, `http://testserver/intervention/abc`. Sur la pile de revue : poser `PUBLIC_BASE_URL` sur l'adresse de l'écran reste le réglage propre. Les liens des comptes rendus servis au client passent par le même constructeur.
+
+**PV de réception : PAS dans mon lot, rien corrigé**
+- Fichier : `backend/django_core/apps/documents/contrats/contenu.py` (module « documents » de `docs/ownership.yml`, plan `docs/plans/PLAN_AUDIT_DOCUMENTS.md`). Aucun brief du lot 3 ne cite `apps/documents` : aucune session du lot n'en est propriétaire.
+- **G1** : `contenu.py::_textes_par_defaut` pose `contenu['reserves'] = []` pour la livraison et la réception ; l'encadré n'est rempli que par un texte saisi à la main (`gabarits.py`, clé `reserves`). Les réserves du chantier (`installations.Reserve`, ouvertes, non retirées) n'y sont jamais lues. Lu dans le code, non rejoué.
+- **G2** : les montants du PV viennent de `contenu.py::_etat_paiement` (`exigible_maintenant`, `restera_ensuite`, `reste_a_regler`, calculés sur les tranches du contrat) et non de la source de « À encaisser » (`installations/synthese_chantiers.py::tranches_a_encaisser`, ACHT1530). Ce qui vient du semis : non établi, je n'ai pas la base de la pile.
+
+## Tour 2 sur le téléphone et critique adverse du serveur (suite)
+
+Aucun test en base lancé ; tests écrits dans les modules existants (`tests_revue_chantier_gps.py`, `tests_suivi_client.py`, `tests_apdf_nom_intervenant.py`, `tests_acht42_intervenants_compte_rendu.py`, `tests_journee_terrain.py`).
+
+- **(1) GPS après « Terminer la journée »** : refus **409 en clair** (« Votre journée est terminée : votre position n'est plus relevée… »), sur `ping` et `ping-lot`, rien n'est écrit. Pourquoi 409 et pas 204 : un 204 muet laisserait le téléphone continuer d'envoyer sans le savoir ; le 409 est le refus de règle de la maison et dit à l'écran d'arrêter. « Journée terminée » = dernier retour au dépôt du jour sur les interventions du technicien, sans nouveau départ du dépôt après. Un tampon relevé AVANT la fin reste accepté ; un nouveau départ rouvre le suivi. Choix de l'orchestrateur, à confirmer par Reda (DECISIONS-2312).
+- **Durée sur site** : arrivée d'aujourd'hui sans retour déclaré = minutes écoulées depuis l'arrivée ; arrivée → retour sinon ; `null` sans heure d'arrivée (jamais déduite du GPS). Joué hors base : 45.
+- **Heures et fuseau** : les heures sont servies comme des instants avec leur décalage ; nouvelle clé `fuseau` (« Africa/Casablanca ») au niveau de la réponse de « Ma journée » pour que l'écran les affiche à l'heure de la société. L'écran doit s'en servir (lot d'écran). `docs/api-contracts.md` régénéré : une ligne (`fuseau`), fichier partagé.
+- **(2) M2** : `photos_client.photo_publique` refuse (404 neutre) si l'intervention de la photo est annulée ou non datée, ou si le chantier n'a plus de lien du client servi (coupé ou expiré).
+- **(3) M1** — choix de l'orchestrateur du 24/12, le plus protecteur : par le lien public, la page du compte rendu ET son PDF public nomment l'équipe et l'affecté d'une réserve par le PRÉNOM seul ; le compte rendu du bureau garde le nom complet (APDF41). Conséquence dite : sur le PDF public, la ligne de signature de l'installateur porte aussi le prénom seul ; un intervenant sans prénom saisi n'est plus nommé par le lien public.
+- **« Utilisé » à 216 pour 96 panneaux posés** : `field_capture.py::ensure_consommation` (ligne 326) pré-remplit « Utilisé » avec la quantité PRÉVUE du chantier entier (la nomenclature : 216) moins ce que des réconciliations déjà APPLIQUÉES au stock ont posé (`_deja_pose_f11`). Les numéros de série saisis le jour (96) n'y entrent pas. Rien changé : règle AAPV31, à décider (pré-remplir par les séries du jour, ou laisser vide).
+
+Contrôles après ces commits : `flake8`, `lint-imports` (22 tenus), `check_api_shapes`, `check_openapi_shapes`, `check_openapi_schema`, `check_forme_code --base origin/main`, `check_ownership` → OK.
+
+## Jugement à l'aveugle : ACHT1502, ACHT1519, ACHT1516 (suite)
+
+Aucun test en base lancé ; tests dans `tests_suivi_client.py` et `tests_journee_terrain.py`.
+
+- **ACHT1502** : `suivi_client._conseiller` ne retombe plus sur l'auteur du devis. Une seule règle, celle de la fiche (`entete_chantier.conseiller_du_chantier`, le commercial du lead) ; sans commercial, `conseiller` = `null` et la page a le contact de la société (`societe.nom`, `societe.telephone`). Les deux tests (ex-lignes 149 et 197-200) affirment maintenant la règle. À voir par la session de la page du client : l'écran doit écrire le contact de la société quand `conseiller` est nul.
+- **ACHT1508 (facultatif)** : la page publique du suivi affirme l'absence de toute image de signature (`data:image`). Je n'ai PAS écrit de test sur `documents/contrats/selectors.py::etat_public` : module Documents, hors de mon lot.
+- **ACHT1519** : `_prenom` passe par `nom_public` (règle unique) : un identifiant ou un courriel saisi comme prénom, ou un prénom vide, rend `null`. Joué hors base : `hamza.connexion` → `None`. Lecteurs de `_prenom` : `equipe.chef_prenom` seul. Lecteurs de `nom_public` : `technicien_nom` (page publique), et le compte rendu public (équipe, affecté d'une réserve, PDF public). Le test joue les quatre comptes et affirme `chef_prenom`. `pose.a_venir` reste servi (non lu par l'écran, dit par l'orchestrateur).
+- **ACHT1516** : `serializers.py:343` appartient au lot **srv-fiche** ; je ne l'ai pas modifié. La règle est appliquée à la SORTIE des deux routes que je porte (`GET interventions/` et `GET interventions/<id>/`, `views/intervention_liens.py`) par `journee_terrain.masquer_telephone_refuse`. Reste pour srv-fiche, non traité : tout AUTRE lecteur de ce sérialiseur (interventions imbriquées dans la fiche d'un chantier, par exemple) sert encore le numéro brut. Autres lecteurs du téléphone du contact lus : `entete_chantier.py:369` (fiche, srv-fiche), `whatsapp_client.py:23`, `intervention_pdf.py:265` — non vérifiés contre la règle de contact.
+
+## Conflit de pli sur `views/intervention_liens.py` (24/12)
+
+Cause : mon import de la règle du téléphone (ACHT1516) et l'import `refus_de_role` du lot srv-regles touchaient la même ligne d'en-tête. Mon import est devenu local aux deux fonctions qui s'en servent ; comportement inchangé, les deux comportements sont gardés (refus de création par le Technicien et code `droit_manquant` côté srv-regles, numéro masqué côté terrain). Preuve : pli d'essai de `origin/lane/l5ch3-srv-regles` (2a2737897a) sur ma branche → « Automatic merge went well », puis annulé. À ce moment la tête du lot 3 (28abd38237) ne portait pas encore ce changement : pli « Already up to date ». `flake8`, `lint-imports` (22 tenus), `check_forme_code` → OK.

@@ -20,6 +20,7 @@ from core.conflit_etat import ConflitEtat
 from core.mixins import SameCompanyFKSerializerMixin, VerrouOptimisteSerializerMixin
 from core.unicite import UniciteEn409Mixin
 
+from .garde_absence import PoseEquipePresenteMixin
 from .listes_prechargees import totaux_temps_memo
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
 from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve
@@ -296,7 +297,8 @@ class InstallationActivitySerializer(serializers.ModelSerializer):
         return nom_personne(obj.user)  # ACHT1430
 
 
-class InterventionSerializer(ClientNomInterventionMixin, SansJetonsPublicsMixin,  # ALEC37
+class InterventionSerializer(PoseEquipePresenteMixin,  # Planning tour 2 (G1) : équipe absente
+                             ClientNomInterventionMixin, SansJetonsPublicsMixin,  # ALEC37
                              InterventionGpsChampsMixin, IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                              ChampsTexteStrictsMixin,  # api-fuzz-full 26/10 : NUL
                              VerrouOptimisteSerializerMixin,  # NTPLT17 — opt-in
@@ -568,7 +570,7 @@ _CLES_LISTE_SEULEMENT = ('equipe_nom', 'equipe_initiale', 'materiel_resume',
                          'livraison_prevue', 'etat_carte', 'action', 'date_pose')
 #: Clés du DÉTAIL seulement — ``get_fields`` les retire de la liste.
 _CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action',
-                          'peut_remplir', *_CLES_COMPLEMENTS_DETAIL)
+                          'peut_remplir', 'etat_fiche', *_CLES_COMPLEMENTS_DETAIL)
 
 
 class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin,  # id inconnu → 404 (ENF11)
@@ -632,6 +634,8 @@ class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin,  # id in
     # ``chantier_pret_a_poser.json``) : DÉTAIL seulement, calculés au serveur.
     pret_a_poser = serializers.SerializerMethodField()
     prochaine_action = serializers.SerializerMethodField()
+    # L'état de la CARTE, servi à la fiche (même fonction, même phrase).
+    etat_fiche = serializers.SerializerMethodField()
     # Rejeu N2 — CE compte peut-il écrire CE chantier ? Règle même du PATCH
     # (``InstallationViewSet.peut_modifier_le_chantier``) ; DÉTAIL seulement.
     peut_modifier = serializers.SerializerMethodField()
@@ -770,6 +774,15 @@ class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin,  # id in
     def get_livraison_prevue(self, obj):
         return self._carte(obj).get('livraison_prevue')
 
+    def to_representation(self, instance):
+        """L'estampille de « Planifié » (jour du clic) n'est jamais servie comme
+        une date de pose : ``date_de_pose.date_saisie``."""
+        from .date_de_pose import date_saisie
+        data = super().to_representation(instance)
+        if data.get('date_pose_prevue') and date_saisie(instance) is None:
+            data['date_pose_prevue'] = None
+        return data
+
     @extend_schema_field(serializers.DateField(allow_null=True))
     def get_date_pose(self, obj):
         # Rejeu C1 — LA date de pose servie (``date_de_pose``), lue par la carte.
@@ -835,6 +848,11 @@ class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin,  # id in
     @extend_schema_field(serializers.DictField(allow_null=True))  # {cle, libelle, detail, geste}
     def get_prochaine_action(self, obj):
         return self._preparation(obj)['prochaine_action']
+
+    @extend_schema_field(serializers.DictField(allow_null=True))  # {niveau, libelle}
+    def get_etat_fiche(self, obj):
+        from .carte_chantier import etat_de_la_fiche
+        return etat_de_la_fiche(obj, getattr(self.context.get('request'), 'user', None))
 
     @extend_schema_field(serializers.BooleanField())
     def get_peut_modifier(self, obj):

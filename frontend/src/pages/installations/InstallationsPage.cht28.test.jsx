@@ -60,6 +60,7 @@ vi.mock('../../api/installationsApi', async () => ({
     ...(await import('../../test/selectNatif')).installationsLecturesVides,
     getInstallations: (...args) => mocks.getInstallations(...args),
     updateInstallation: (...args) => mocks.updateInstallation(...args),
+    deplacerChantier: (id, statut) => mocks.updateInstallation(id, { statut }),
     getChantiersSynthese: (...args) => mocks.getChantiersSynthese(...args),
     getInstallation: (...args) => mocks.getInstallation(...args),
     // Appelés au montage de InstallationDetail (deep-link) — voir
@@ -455,6 +456,46 @@ describe('InstallationsPage (CHT28)', () => {
     await waitFor(() => expect(mocks.getInstallations.mock.calls.length).toBeGreaterThan(appels))
   })
 
+  // Verdict 3 — A3 : ce que le bandeau dit selon l'issue du dépôt.
+  it.each([
+    ['« Passer outre » annulé par le Directeur', { response: { status: 409, data: { detail: 'Refusé.', passe_outre: 'directeur' } } }, null],
+    ['réponse jamais arrivée', { code: 'ECONNABORTED', config: { method: 'patch' } }, /a peut-être abouti\. Vérifiez avant de recommencer/],
+    ['panne du serveur', { response: { status: 500, data: '<html>500</html>' } }, /reste à l’étape « Signé » : le changement n’a pas été accepté/],
+  ])('Par étape, dépôt : %s', async (_, erreur, attendu) => {
+    const inst = { id: 74, reference: 'CH-74', client_nom: 'Villa Issue', statut: 'signe' }
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: null })
+    mocks.updateInstallation.mockRejectedValue(erreur)
+    const { container } = renderPage('/chantiers', undefined, { plein: true })
+    await screen.findByText('Villa Issue')
+    await act(async () => {
+      mocks.dnd.onDragEnd({ active: { data: { current: { inst } } }, over: { id: 'materiel_commande' } })
+    })
+    if (attendu) expect(await screen.findByText(attendu)).toBeInTheDocument()
+    else {
+      expect(await screen.findByText('Villa Issue reste à « Signé ».')).toHaveClass('sr-only')
+      expect(container.querySelector('.kb-recul-msg')).toBeNull()
+    }
+    expect(within(screen.getByRole('region', { name: /^Signé/ })).getByText('Villa Issue')).toBeInTheDocument()
+  })
+
+  it.each(['kenitra', 'KÉNITRA', 'ecole al', 'CH-75'])('A5 — la recherche « %s » trouve École Al Manar à Kénitra, et elle seule', async (q) => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 2, results: [
+      { id: 75, reference: 'CH-75', client_nom: 'École Al Manar', site_ville: 'Kénitra', statut: 'signe' },
+      { id: 76, reference: 'CH-76', client_nom: 'Villa Tazi', site_ville: 'Rabat', statut: 'signe' },
+    ] } })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: null })
+    const emplacement = document.createElement('div')
+    document.body.append(emplacement)
+    try {
+      renderPage('/chantiers', undefined, { plein: true, emplacementRecherche: emplacement })
+      expect(await screen.findByText('Villa Tazi')).toBeInTheDocument()
+      fireEvent.change(within(emplacement).getByRole('searchbox', { name: 'Rechercher un chantier' }), { target: { value: q } })
+      await waitFor(() => expect(screen.queryByText('Villa Tazi')).toBeNull())
+      expect(screen.getByText('École Al Manar')).toBeInTheDocument()
+    } finally { emplacement.remove() }
+  })
+
   // ACHT1427 — Décision fondateur 19/12/2026 : lecture ouverte au commercial,
   // restreinte à l'état. L'écran lit la `vue` SERVIE (contrat chantier_vue_etat).
   it('vue servie « etat » : cartes sans action, aucune route 403 appelée, rail retiré', async () => {
@@ -643,15 +684,15 @@ describe('InstallationsPage (CHT28)', () => {
 
     renderPage('/chantiers', { user: { id: 3 }, role: 'admin', role_nom: 'Commercial', permissions: [] }, coque)
     await screen.findByText('Villa Saut')
-    expect(annonce()).toMatch(/non déplacée/)
+    expect(annonce()).toMatch(/reste à «/)
     await act(async () => { mocks.dnd.onDragEnd(glisser) })
-    expect(screen.getByText(/d'une étape à la fois dans l'entonnoir/, { selector: '.kb-recul-msg [role="status"]' })).toBeInTheDocument()
+    expect(screen.getByText(/d'une étape à la fois\.$/, { selector: '.kb-recul-msg [role="status"]' })).toBeInTheDocument()
     expect(mocks.updateInstallation).not.toHaveBeenCalled()
     cleanup()
 
     renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir'] }, coque)
     await screen.findByText('Villa Saut')
-    expect(annonce()).not.toMatch(/non déplacée/)
+    expect(annonce()).not.toMatch(/reste à «/)
     await act(async () => { mocks.dnd.onDragEnd(glisser) })
     await waitFor(() => expect(mocks.updateInstallation).toHaveBeenCalledWith(73, { statut: 'planifie' }))
     expect(screen.queryByText(/Mouvement impossible/)).toBeNull()
@@ -668,9 +709,9 @@ describe('InstallationsPage (CHT28)', () => {
 
     renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir'] }, coque)
     await screen.findByText('Villa Recul')
-    expect(mocks.dnd.accessibility.announcements.onDragEnd(glisser)).toMatch(/non déplacée/)
+    expect(mocks.dnd.accessibility.announcements.onDragEnd(glisser)).toMatch(/reste à «/)
     await act(async () => { mocks.dnd.onDragEnd(glisser) })
-    expect(screen.getByText(/d'une étape à la fois dans l'entonnoir/, { selector: '.kb-recul-msg [role="status"]' })).toBeInTheDocument()
+    expect(screen.getByText(/d'une étape à la fois\.$/, { selector: '.kb-recul-msg [role="status"]' })).toBeInTheDocument()
     expect(mocks.updateInstallation).not.toHaveBeenCalled()
   })
 })

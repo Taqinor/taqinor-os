@@ -188,7 +188,11 @@
 .chantiers-v2 .mat-jauge__plein { height: 100%; border-radius: 3px; background: var(--ch-navy); }
 .chantiers-v2 .mat-jauge__plein--complet { background: var(--ch-ok); }
 .chantiers-v2 .mat-jauge__plein--a_commander { background: var(--ch-refus); }
-.chantiers-v2 .mat-jauge__plein--en_route { background: var(--ch-or); }
+.chantiers-v2 .mat-jauge__plein--en_route {
+  /* Or soutenu de la maquette, rgb(201,154,43), tiré du jeton ; repli pour un navigateur ancien. */
+  background: var(--ch-or);
+  background: rgb(from var(--ch-or) calc(r - 25) calc(g - 27) calc(b - 31));
+}
 .chantiers-v2 .mat-pastille {
   flex: none;
   width: 112px;
@@ -250,6 +254,7 @@
 .chantiers-v2 .mat-commande li > div { flex: 1; min-width: 0; }
 .chantiers-v2 .mat-commande li strong,
 .chantiers-v2 .mat-commande li > div span { display: block; }
+.chantiers-v2 .mat-commande li strong { font-weight: 600; }
 .chantiers-v2 .mat-commande li > div > span { margin-top: 2px; font-size: 13px; color: var(--ch-texte-2); }
 /* ACHT1403 (lot 3) : « × 20 m » dans la police des chiffres, sur la ligne du nom (maquette). */
 .chantiers-v2 .mat-commande li strong .mat-fois { display: inline; font-family: var(--ch-police-titre); }
@@ -280,8 +285,10 @@
 .chantiers-v2 .mat-equipe > div { flex: 1; min-width: 0; }
 .chantiers-v2 .mat-equipe strong { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chantiers-v2 .mat-equipe > div > span { display: block; margin-top: 2px; font-size: 13px; color: var(--ch-texte-2); }
-/* ACHT1403 écart 2 (lot 3) : une sortie sans liste préparée se lit comme un reste à faire. */
-.chantiers-v2 .mat-equipe > div > .mat-equipe__a-preparer { color: var(--ch-or-texte); font-weight: 600; }
+/* Cliquable : toute la carte de l'équipe est la cible (44 px et plus). */
+.chantiers-v2 .mat-equipe { position: relative; }
+.chantiers-v2 .mat-equipe button.mat-equipe__ouvrir { display: block; margin: 2px 0 0; padding: 0; min-height: 0; border: 0; background: none; font-family: inherit; font-size: 13px; line-height: inherit; text-align: left; color: var(--ch-or-texte); font-weight: 600; cursor: pointer; }
+.chantiers-v2 .mat-equipe button.mat-equipe__ouvrir::after { content: ''; position: absolute; inset: 0; border-radius: var(--ch-rayon-tuile); }
 .chantiers-v2 .mat-equipe b { color: var(--ch-texte-1); font-family: var(--ch-police-titre); }
 .chantiers-v2 .mat-initiale { flex: none; width: 34px; height: 34px; border-radius: 17px; background: var(--ch-navy); color: var(--ch-or); display: flex; align-items: center; justify-content: center; font: 700 13px var(--ch-police-titre); }
 /* Champ de recherche du module à la hauteur de la maquette (40 px, bureau). */
@@ -307,15 +314,46 @@
 .chantiers-v2 .mat-dialogue__bouton--doux { background: var(--ch-fond); color: var(--ch-texte-1); }
 .chantiers-v2 .mat-dialogue__bouton:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
 .chantiers-v2 .mat-dialogue__bouton:disabled { opacity: 0.6; cursor: default; }
-/* « Imprimer » depuis la liste d'un chantier : la liste seule, pas l'écran derrière. */
+/* L'aperçu WhatsApp est un dialogue commun à l'ERP : seule SA marge haute, ouverte d'ici, est rendue. */
+[role='dialog']:has(> .mat-apercu__pied) { padding-top: max(20px, env(safe-area-inset-top)); }
+/* « Choisir l'équipe » */
+.chantiers-v2 .mat-dialogue__form { display: flex; flex-direction: column; gap: 14px; }
+.chantiers-v2 .mat-choix { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow-y: auto; }
+.chantiers-v2 .mat-choix legend,
+.chantiers-v2 .mat-dialogue__champ { font-size: 13px; font-weight: 600; }
+.chantiers-v2 .mat-choix legend { padding: 0 0 6px; }
+.chantiers-v2 .mat-choix label { min-height: var(--ch-cible); box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 12px; background: var(--ch-fond); cursor: pointer; }
+.chantiers-v2 .mat-choix label:has(:checked) { box-shadow: inset 0 0 0 2px var(--ch-navy); }
+.chantiers-v2 .mat-choix label:focus-within { outline: 2px solid var(--ch-texte-1); outline-offset: -2px; }
+.chantiers-v2 .mat-choix input { flex: none; width: 18px; height: 18px; accent-color: var(--ch-navy); }
+.chantiers-v2 .mat-choix strong { display: block; font-weight: 600; }
+.chantiers-v2 .mat-choix small { font-size: 12px; color: var(--ch-texte-2); }
+.chantiers-v2 .mat-dialogue__champ { display: flex; flex-direction: column; gap: 6px; }
+.chantiers-v2 .mat-dialogue__champ input { min-height: var(--ch-cible); padding: 0 12px; border: 1px solid var(--ch-filet-fort); border-radius: var(--ch-rayon-bouton); background: var(--ch-surface); color: var(--ch-texte-1); font-family: inherit; font-size: 14px; font-weight: 400; }
+/* La liste de chargement sur papier : quand la feuille est là, elle SEULE
+   s'imprime (ni l'écran, ni le dialogue, ni son voile), noir sur blanc même en
+   thème sombre (`color-scheme` clair + couleurs système). */
+.mat-feuille { display: none; }
 @media print {
-  body:has(.mat-dialogue--chargement) #root { display: none; }
+  html:has(.mat-feuille),
+  body:has(> .mat-feuille) { height: auto !important; overflow: visible !important; position: static !important; }
+  body:has(> .mat-feuille) > :not(.mat-feuille) { display: none !important; }
+  .chantiers-v2.mat-feuille { display: block; color-scheme: light; background: Canvas; color: CanvasText; font-size: 12pt; line-height: 1.4; }
+  .chantiers-v2.mat-feuille :is(h1, h2) { margin: 0; color: inherit; font-family: var(--ch-police-titre); font-weight: 700; }
+  .chantiers-v2.mat-feuille h1 { font-size: 20pt; }
+  .chantiers-v2.mat-feuille h2 { font-size: 15pt; break-after: avoid; }
+  .chantiers-v2.mat-feuille section { margin-top: 14pt; }
+  .chantiers-v2.mat-feuille p { margin: 2pt 0 0; color: inherit; break-after: avoid; }
+  .chantiers-v2.mat-feuille table { width: 100% !important; margin-top: 8pt; }
+  .chantiers-v2.mat-feuille :is(th, td) { padding: 5pt 4pt; border-bottom: 1px solid CanvasText; background: transparent; color: inherit; text-align: left; font-size: 12pt; }
+  .chantiers-v2.mat-feuille :is(th, td):last-child { width: 90pt; text-align: right; font-weight: 700; }
 }
 .mat-bilan { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 
 @media (hover: hover) {
   .chantiers-v2 .mat-geste:not(.mat-geste--vide):hover { background: var(--ch-surface-2); }
   .chantiers-v2 .mat-ligne__texte a:hover { text-decoration: underline; }
+  .chantiers-v2 .mat-equipe button.mat-equipe__ouvrir:hover { text-decoration: underline; }
   .chantiers-v2 .mat-bouton-or:hover { filter: brightness(1.04); }
 }
 
@@ -364,6 +402,13 @@
   .chantiers-v2 .mat-rangee { flex-wrap: wrap; }
   .chantiers-v2 .mat-sept,
   .chantiers-v2 .mat-colonne { flex-basis: 100%; }
+}
+/* Liste trop étroite pour une ligne (1024 px avec la colonne de droite, ou petite
+   tablette) : le nom prend toute la largeur ; jauge, état et geste passent dessous. */
+@container mat ((min-width: 900px) and (max-width: 1099px)) or (max-width: 719px) {
+  .chantiers-v2 .mat-ligne { flex-wrap: wrap; row-gap: 8px; }
+  .chantiers-v2 .mat-ligne__texte { flex-basis: calc(100% - 68px); }
+  .chantiers-v2 .mat-ligne > .mat-jauge { margin-left: 68px; }
 }
 @media (max-width: 767px) {
   /* Le beige du module jusqu'aux bords : au téléphone la coque est DANS le cadre

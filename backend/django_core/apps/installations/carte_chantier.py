@@ -54,17 +54,6 @@ def position_du_site(chantier):
     return float(lat), float(lng)
 
 
-def _equipe_du_chantier(chantier):
-    """``(nom, initiale)`` de l'équipe de pose du chantier : ACHT1423, la même
-    règle que l'entête de la fiche (``entete_chantier.equipe_du_chantier``) ;
-    ``(None, None)`` sans équipe affectée (le front écrit « équipe à
-    choisir »)."""
-    from .entete_chantier import equipe_du_chantier
-    equipe = equipe_du_chantier(chantier)
-    nom = (equipe.nom or '').strip() if equipe is not None else ''
-    return (nom or None), initiale_equipe(nom)
-
-
 def _quantites(chantier):
     """Critique C1 — LA source de ``besoin_materiel`` (et des raisons de
     l'écran Matériel) : ``quantites_nomenclature_chantier``, nomenclature
@@ -79,8 +68,8 @@ def _lectures_groupees(chantiers, produit_ids):
     """Stock, réservations, assemblage et commandes envoyées : 4 requêtes."""
     societes = {c.company_id for c in chantiers}
     ids_chantiers = [c.pk for c in chantiers]
-    produit = django_apps.get_model('stock', 'Produit')
-    stock = dict(produit.objects.filter(
+    from apps.stock.selectors import produits_qs
+    stock = dict(produits_qs().filter(
         company_id__in=societes, id__in=produit_ids,
     ).values_list('id', 'quantite_stock'))
     reservations = list(StockReservation.objects.filter(
@@ -285,6 +274,45 @@ def phrase_reception(chantier, jour):
     return f'Installé{depuis}, réception pas encore faite'
 
 
+def _pose_en_cours(faits):
+    from .entete_chantier import _jour
+    rang, prochaine = faits.get('pose_du_jour'), faits.get('prochaine_pose')
+    if rang:
+        return f"Pose jour {rang['n']} sur {rang['total']}"
+    if prochaine:
+        return f'Pose en cours, prochaine journée le {_jour(prochaine)}'
+    return 'Pose en cours'
+
+
+def phrase_du_fait(fait, chantier, faits):
+    """ACHT1512 — ``(niveau, libelle)`` d'UN fait du chantier : les mots de la
+    carte et de la fiche (``etape_utile``) ET des lignes « À régler »
+    d'Aujourd'hui (``synthese_chantiers._a_regler``, ``_ligne_argent``), écrits
+    ici seulement. ``etape_utile`` choisit le fait le plus urgent ; une ligne
+    d'Aujourd'hui dit le sien. ``fait`` : ``manque`` (matériel), ``acompte``
+    (pas reçu, avant la pose) ou ``argent`` (tranche due ; « Solde » quand
+    ``tranche_due`` n'est pas nommée). Aucun montant."""
+    from .entete_chantier import _jour
+    date, manques = faits.get('date'), faits.get('manques') or 0
+    if fait == 'argent':
+        return 'a_surveiller', f"{faits.get('tranche_due') or 'Solde'} à encaisser"
+    if fait == 'acompte':
+        # L'acompte passe d'abord ; le manque de matériel reste dit.
+        reste = f', {_articles_manquants(manques)}' if manques else ''
+        return ('a_regler' if date or manques else 'a_surveiller',
+                (f'Pose prévue le {_jour(date)}, acompte non reçu' if date
+                 else 'Acompte attendu') + reste)
+    if fait != 'manque':
+        raise ValueError(f'Fait inconnu : {fait}')
+    if Installation.canonical_statut(chantier.statut) == Installation.Statut.EN_COURS:
+        return 'a_regler', f'{_pose_en_cours(faits)}, {_articles_manquants(manques)}'
+    if date:
+        return 'a_regler', f'{_articles_manquants(manques)} pour la pose du {_jour(date)}'
+    if faits.get('acompte'):
+        return 'a_regler', 'Acompte reçu, matériel à commander'
+    return 'a_regler', _articles_manquants(manques)
+
+
 def etape_utile(chantier, faits):
     """ACHT1512 — ``(cle, niveau, libelle)`` : LA seule décision de l'étape
     utile d'un chantier, appelée par la carte (``etat_et_action``) ET par la
@@ -298,30 +326,32 @@ def etape_utile(chantier, faits):
     S = Installation.Statut
     statut = Installation.canonical_statut(chantier.statut)
     if statut in (S.SIGNE, S.MATERIEL_COMMANDE, S.PLANIFIE):
-        return _etape_avant_pose(faits)
+        return _etape_avant_pose(chantier, faits)
     if statut == S.EN_COURS:
-        rang, prochaine = faits.get('pose_du_jour'), faits.get('prochaine_pose')
-        if rang:
-            libelle = f"Pose jour {rang['n']} sur {rang['total']}"
-        elif prochaine:
-            libelle = f'Pose en cours, prochaine journée le {_jour(prochaine)}'
-        else:
-            libelle = 'Pose en cours'
         if faits['manques']:
-            return 'terminer_pose', 'a_regler', f"{libelle}, {_articles_manquants(faits['manques'])}"
+            return ('terminer_pose', *phrase_du_fait('manque', chantier, faits))
+        libelle = _pose_en_cours(faits)
         if faits['etat_materiel'] == 'en_route':
             return 'terminer_pose', 'a_surveiller', f'{libelle}, {_materiel_en_route(faits)}'
         return 'terminer_pose', 'tout_va_bien', libelle
     if statut == S.INSTALLE:
+        # Une mise en service datée (aujourd'hui ou plus tard) passe avant la
+        # réception : c'est ce qui se fait d'abord sur le chantier.
+        mise_en_service = faits.get('mise_en_service')
+        if mise_en_service:
+            return ('mettre_en_service', 'tout_va_bien',
+                    "Mise en service aujourd'hui" if mise_en_service == faits['jour']
+                    else f'Mise en service prévue le {_jour(mise_en_service)}')
         if not chantier.date_reception:
             return 'fixer_reception', 'a_surveiller', phrase_reception(chantier, faits['jour'])
         return ('fixer_reception', 'tout_va_bien',
                 f'Installé, réception notée le {_jour(chantier.date_reception)}')
     if statut == S.RECEPTIONNE:
-        # Un reste à payer, facturé ou non : jamais « tout va bien ». Le mot
-        # pour tous, le montant pour personne ici.
+        # Un reste à payer, facturé ou non : jamais « tout va bien ». La
+        # tranche vraiment due (lecture de « À encaisser ») pour qui voit les
+        # ventes ; sinon le mot général. Le montant pour personne ici.
         if faits.get('reste_a_payer'):
-            return 'facturer_etape', 'a_surveiller', 'Solde à encaisser'
+            return ('facturer_etape', *phrase_du_fait('argent', chantier, faits))
         reserves = faits.get('reserves_ouvertes') or 0
         if reserves:
             return ('cloturer', 'a_surveiller',
@@ -350,23 +380,18 @@ def cle_de_pose(confirmation):
     return 'confirmer_pose' if etat in (A_CONFIRMER, AUTRE_DATE_PROPOSEE) else 'poser'
 
 
-def _etape_avant_pose(faits):
+def _etape_avant_pose(chantier, faits):
     """Avant la pose : le premier point manquant de « Prêt à poser ? », dans
     l'ordre de la fiche, puis la confirmation de la date par le client. Une
     pose déjà datée à qui il manque l'acompte, le matériel ou le dossier est
     « à régler » ; non confirmée, elle est « à surveiller »."""
     from .entete_chantier import _jour
-    date, manques = faits['date'], faits['manques']
+    date = faits['date']
     pose = f'Pose prévue le {_jour(date)}' if date else ''
     if not faits['acompte']:
-        # L'acompte passe d'abord ; le manque de matériel reste dit.
-        reste = f', {_articles_manquants(manques)}' if manques else ''
-        return ('demander_acompte', 'a_regler' if date or manques else 'a_surveiller',
-                (f'{pose}, acompte non reçu' if date else 'Acompte attendu') + reste)
-    if manques:
-        return ('commander_manques', 'a_regler',
-                f'{_articles_manquants(manques)} pour la pose du {_jour(date)}' if date
-                else 'Acompte reçu, matériel à commander')
+        return ('demander_acompte', *phrase_du_fait('acompte', chantier, faits))
+    if faits['manques']:
+        return ('commander_manques', *phrase_du_fait('manque', chantier, faits))
     if not faits['dossier_ok']:
         return ('dossier_82_21', 'a_regler' if date else 'a_surveiller',
                 f'{pose}, dossier réseau non approuvé' if date
@@ -451,26 +476,101 @@ def _reserves_ouvertes(chantiers):
     return ouvertes
 
 
+def _series_onduleur(chantiers):
+    """``{pk: [n° de série]}`` des onduleurs du PARC (``sav.Equipement``) posés
+    sur ces chantiers, une requête. Mêmes exclusions que
+    ``sav.selectors.equipements_series_du_chantier`` (remplacé, sans série),
+    plus le matériel mis au rebut ; « onduleur » = le rôle du produit, la règle
+    de l'entête de la fiche (``entete_chantier._genre``)."""
+    from .entete_chantier import _genre
+    societe = {c.pk: c.company_id for c in chantiers}
+    if not societe:
+        return {}
+    Equipement = django_apps.get_model('sav', 'Equipement')
+    series = {}
+    for e in (Equipement.objects
+              .filter(installation_id__in=societe, company_id__in=set(societe.values()),
+                      produit__isnull=False, mis_au_rebut=False)
+              .exclude(statut=Equipement.Statut.REMPLACE)
+              .exclude(numero_serie__isnull=True).exclude(numero_serie='')
+              .select_related('produit__categorie', 'produit__fiche_technique')
+              .order_by('id')):
+        if e.company_id == societe[e.installation_id] and _genre(e.produit) == 'onduleur':
+            series.setdefault(e.installation_id, []).append(e.numero_serie)
+    return series
+
+
+def _mises_en_service_prevues(chantiers, jour):
+    """``{pk: (date, équipe)}`` de la prochaine mise en service PRÉVUE (aujourd'hui ou
+    plus tard) des chantiers installés : l'intervention « Mise en service » non
+    annulée et pas encore terminée. Une requête, aucune sans chantier installé.
+    ``date_mise_en_service`` du chantier est la date RÉELLE : renseignée, il
+    n'y a plus rien de prévu. ``équipe`` : ``date_de_pose.equipe_de_pose`` de
+    cette intervention (équipe, à défaut technicien), ``None`` sans personne."""
+    from .date_de_pose import equipe_de_pose
+    from .models import Intervention
+    societe = {c.pk: c.company_id for c in chantiers
+               if not c.annule and not c.date_mise_en_service
+               and Installation.canonical_statut(c.statut) == Installation.Statut.INSTALLE}
+    if not societe:
+        return {}
+    prevues = {}
+    for i in (
+            Intervention.objects
+            .filter(installation_id__in=societe, company_id__in=set(societe.values()),
+                    type_intervention=Intervention.Type.MISE_EN_SERVICE,
+                    annulee=False, date_prevue__gte=jour)
+            .exclude(statut__in=(Intervention.Statut.TERMINEE, Intervention.Statut.VALIDEE))
+            .select_related('equipe_ref', 'technicien')
+            .order_by('date_prevue', 'id')):
+        if i.company_id == societe[i.installation_id]:
+            prevues.setdefault(i.installation_id, (i.date_prevue, equipe_de_pose(i)))
+    return prevues
+
+
+def _tranches_dues_en_lot(chantiers, user):
+    """``{pk: {cle, libelle, …}}`` de la PREMIÈRE tranche exigible et non payée : la
+    lecture de « À encaisser » (``synthese_chantiers.tranches_a_encaisser``,
+    ACHT1530), une fois par société. Vide sans ``ventes_voir``."""
+    # Import local : ``synthese_chantiers`` importe ce module.
+    from .synthese_chantiers import tranches_a_encaisser
+    if user is None or not chantiers:
+        return {}
+    par_societe = {}
+    for c in chantiers:
+        par_societe.setdefault(c.company_id, []).append(c)
+    return {pk: tranches[0]
+            for lot in par_societe.values()
+            for pk, tranches in tranches_a_encaisser(lot[0].company, user, lot).items()
+            if tranches}
+
+
 def _devis_de_la_societe(chantiers):
     """Les devis liés, sans jamais celui d'une autre société."""
     return [c.devis for c in chantiers
             if c.devis_id and c.devis.company_id == c.company_id]
 
 
-def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None):
+def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
+                        reserves=None):
     """ACHT1512 — ``{pk: faits}`` : LE jeu de faits d'``etape_utile``, lu EN LOT
     pour la page de cartes comme pour la fiche. ``materiel`` :
     ``resumes_materiel`` ; ``poses`` : ``poses_retenues`` ; ``etats`` :
     ``etat_vente_map`` déjà lu par l'appelant, sinon lu ici en un appel pour
     les seuls chantiers réceptionnés. Le reste à payer n'est gardé qu'en oui /
     non : aucun montant ne sort d'ici. ``confirmation`` : la réponse du client
-    à la date de pose (ACHT1902), ``None`` quand rien n'est à confirmer."""
+    à la date de pose (ACHT1902), ``None`` quand rien n'est à confirmer.
+    ``user`` : qui regarde, pour nommer la tranche due (``tranche_due``) à qui
+    voit les ventes, et sa clé d'échéancier (``tranche_due_cle``), comparée
+    aux clés d'``echeances`` ; ``reserves`` : ``_reserves_ouvertes`` déjà lu."""
     from decimal import Decimal
 
-    from apps.ventes.selectors import acomptes_payes_par_devis, etat_vente_map
+    from apps.ventes.selectors import acomptes_payes_par_devis
 
     from .confirmation_pose import confirmations_date_pose
-    from .date_de_pose import date_retenue, equipe_de_pose
+    from .date_de_pose import date_retenue
+    from .entete_chantier import equipes_des_chantiers
+    from .synthese_chantiers import _etats_des_ventes
     chantiers = list(chantiers)
     devis = _devis_de_la_societe(chantiers)
     acomptes = acomptes_payes_par_devis(devis) if devis else {}
@@ -479,34 +579,46 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None):
              and Installation.canonical_statut(c.statut) == Installation.Statut.RECEPTIONNE]
     if etats is None:
         dus = _devis_de_la_societe(recus)
-        etats = etat_vente_map(dus) if dus else {}
-    reserves = _reserves_ouvertes(recus) if recus else {}
+        etats = _etats_des_ventes(dus, None) if dus else {}
+    if reserves is None:
+        reserves = _reserves_ouvertes(recus) if recus else {}
+    mises_en_service = _mises_en_service_prevues(chantiers, jour)
     # Deux requêtes pour toute la page (poses, réponses), jamais par carte.
     confirmations = {f['installation']: f
                      for f in confirmations_date_pose(chantiers, jour=jour)}
+    equipes = equipes_des_chantiers(chantiers, poses)  # au plus une requête
     faits = {}
     for c in chantiers:
         resume, pose = materiel.get(c.pk) or {}, poses.get(c.pk)
         dossier_ok, dossier_detail = dossiers[c.pk]
+        # Installé, mise en service datée : personne n'est « à choisir » quand
+        # elle a son technicien ; l'équipe de la pose, si connue, reste dite.
+        date_mes, equipe_mes = mises_en_service.get(c.pk) or (None, None)
         faits[c.pk] = {
             'jour': jour, 'acompte': bool(acomptes.get(c.devis_id, False)),
             'manques': resume.get('manques') or 0, 'etat_materiel': resume.get('etat'),
             'dossier_ok': dossier_ok, 'dossier_detail': dossier_detail,
-            'date': date_retenue(c, pose), 'equipe': equipe_de_pose(pose),
-            'confirmation': confirmations.get(c.pk)}
+            'date': date_retenue(c, pose), 'equipe': equipes[c.pk] or equipe_mes,
+            'confirmation': confirmations.get(c.pk),
+            'mise_en_service': date_mes}
     for c in recus:
         etat = etats.get(c.devis_id) or {}
         faits[c.pk]['reste_a_payer'] = Decimal(etat.get('reste_a_payer_ttc') or 0) > 0
         faits[c.pk]['echeances'] = [
-            e['libelle'] for e in etat.get('prochaines_echeances') or ()]
+            {'cle': e.get('cle'), 'libelle': e['libelle']}
+            for e in etat.get('prochaines_echeances') or ()]
         faits[c.pk]['reserves_ouvertes'] = reserves.get(c.pk, 0)
+    tranches = _tranches_dues_en_lot(
+        [c for c in recus if faits[c.pk]['reste_a_payer']], user)
+    for pk, tranche in tranches.items():
+        faits[pk].update(tranche_due=tranche['libelle'], tranche_due_cle=tranche['cle'])
     return faits
 
 
 def _ajouter_jours_de_pose(faits, chantiers, par, jour):
     """Complète ``faits`` pour la carte d'un chantier en cours : « jour N sur
-    M » de la pose du jour et prochaine journée (une requête par société ;
-    aucune sans chantier en cours)."""
+    M » de la pose du jour, prochaine journée et premier jour de la pose (une
+    requête par société ; aucune sans chantier en cours)."""
     from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier
     en_cours = [c for c in chantiers if not c.annule
                 and Installation.canonical_statut(c.statut) == Installation.Statut.EN_COURS]
@@ -520,6 +632,19 @@ def _ajouter_jours_de_pose(faits, chantiers, par, jour):
                                            if du_jour is not None else None)
             faits[c.pk]['prochaine_pose'] = next(
                 (p.date_prevue for p in poses if p.date_prevue > jour), None)
+            debut = next(iter(jours_pose.get(c.pk, ([], None))[0]), None)
+            faits[c.pk]['debut_pose'] = debut if debut and debut <= jour else None
+
+
+def pose_commencee(chantier):
+    """T3-F6 — la pose d'UN chantier en cours, par le calcul même de la carte
+    (``_ajouter_jours_de_pose``) : ``{pose_du_jour, prochaine_pose,
+    debut_pose}`` ; ``{}`` hors « En cours » ou annulé."""
+    from core.dates import aujourd_hui_local
+    from .date_de_pose import poses_par_chantier
+    faits = {chantier.pk: {}}
+    _ajouter_jours_de_pose(faits, [chantier], poses_par_chantier([chantier]), aujourd_hui_local())
+    return faits[chantier.pk]
 
 
 def etat_et_action(chantier, retard, faits):
@@ -539,37 +664,94 @@ def etat_et_action(chantier, retard, faits):
     return {'niveau': niveau, 'libelle': libelle}, action
 
 
-def cartes_de_la_page(chantiers):
-    """``{pk: {equipe_nom, equipe_initiale, materiel_resume}}`` pour une page
-    de chantiers (instances), en nombre constant de requêtes."""
-    from core.dates import aujourd_hui_local
-    from .date_de_pose import poses_par_chantier, poses_retenues
+def _faits_et_etats(chantiers, jour, materiel, par, livraisons=None, user=None, reserves=None):
+    """``(faits, {pk: (etat_carte, action)})`` : LE calcul de l'état d'un lot de
+    chantiers. La carte, la fiche (``etat_de_la_fiche``) et « à l'heure »
+    d'Aujourd'hui (``niveaux_des_chantiers``) en partent toutes les trois."""
+    from .date_de_pose import poses_retenues
     from .retard_chantier import retard_du_chantier
+    faits = faits_des_chantiers(chantiers, materiel, poses_retenues(chantiers, jour, par), jour,
+                                user=user, reserves=reserves)
+    _ajouter_jours_de_pose(faits, chantiers, par, jour)
+    etats = {}
+    for c in chantiers:
+        faits[c.pk]['livraison'] = (livraisons or {}).get(c.pk)
+        etats[c.pk] = etat_et_action(c, retard_du_chantier(c, jour, par[c.pk]), faits[c.pk])
+    return faits, etats
+
+
+def niveaux_des_chantiers(chantiers, jour, materiel, par):
+    """``(faits, {pk: niveau})`` : le niveau de la carte (``a_regler``,
+    ``a_surveiller``, ``tout_va_bien``) pour un lot, sans carte à construire,
+    et les faits lus pour lui, que les lignes d'Aujourd'hui redisent
+    (``phrase_du_fait``) sans rien relire : requêtes en nombre constant.
+    ``materiel`` : ``resumes_materiel`` ; ``par`` :
+    ``poses_par_chantier``. Un chantier annulé n'a pas de niveau."""
+    faits, etats = _faits_et_etats(chantiers, jour, materiel, par)
+    return faits, {pk: etat['niveau'] for pk, (etat, _action) in etats.items() if etat}
+
+
+def _jours_sans_nouvelle(chantiers, jour):
+    """ACHT1904 — ``{pk: jours}`` des clients sans nouvelle de la page, par LA
+    règle d'Aujourd'hui (``synthese_chantiers.jours_sans_nouvelle``), en lot
+    par société."""
+    from .synthese_chantiers import jours_sans_nouvelle
+    par_societe = {}
+    for c in chantiers:
+        par_societe.setdefault(c.company_id, []).append(c)
+    muets = {}
+    for company_id, lot in par_societe.items():
+        muets.update(jours_sans_nouvelle(company_id, lot, jour))
+    return muets
+
+
+def cartes_de_la_page(chantiers, user=None):
+    """``{pk: {equipe_nom, equipe_initiale, materiel_resume, …}}`` pour une page
+    de chantiers (instances), en nombre constant de requêtes. ``user`` : qui
+    regarde ; sans lui, la tranche due n'est pas nommée (« Solde à
+    encaisser »)."""
+    from core.dates import aujourd_hui_local
+    from .date_de_pose import poses_par_chantier
     chantiers = list(chantiers)
     materiel = resumes_materiel(chantiers)
     aujourd_hui = aujourd_hui_local()
     # Rejeu R2/R5 — la pose retenue (une requête) donne la date ET l'équipe,
     # comme « Date et équipe » de la fiche ; l'acompte est lu en lot.
     par = poses_par_chantier(chantiers)  # N3 : le retard lit les mêmes poses
-    poses = poses_retenues(chantiers, aujourd_hui, par)
     livraisons = _livraisons_prevues(chantiers)  # une requête groupée
-    faits = faits_des_chantiers(chantiers, materiel, poses, aujourd_hui)
-    _ajouter_jours_de_pose(faits, chantiers, par, aujourd_hui)
+    actifs = [c for c in chantiers if not c.annule]
+    reserves = _reserves_ouvertes(actifs) if actifs else {}
+    series = _series_onduleur(chantiers)
+    muets = _jours_sans_nouvelle(actifs, aujourd_hui)
+    faits, etats = _faits_et_etats(
+        chantiers, aujourd_hui, materiel, par, livraisons, user, reserves)
     cartes = {}
     for chantier in chantiers:
         fait = faits[chantier.pk]
         equipe, pose, livraison = fait['equipe'], fait['date'], livraisons.get(chantier.pk)
-        fait['livraison'] = livraison
-        nom, initiale = ((equipe, initiale_equipe(equipe)) if equipe
-                         else _equipe_du_chantier(chantier))
-        etat, action = etat_et_action(
-            chantier, retard_du_chantier(chantier, aujourd_hui, par[chantier.pk]), fait)
+        etat, action = etats[chantier.pk]
         cartes[chantier.pk] = {
-            'equipe_nom': nom, 'equipe_initiale': initiale,
+            'equipe_nom': equipe, 'equipe_initiale': initiale_equipe(equipe),
             'materiel_resume': materiel[chantier.pk],
             # srv-complements — livraison, état et petit bouton de la carte.
             'livraison_prevue': livraison.isoformat() if livraison else None,
             # Rejeu C1 — LA date de pose (règle unique ``date_de_pose``).
             'date_pose': pose.isoformat() if pose else None,
-            'etat_carte': etat, 'action': action}
+            'etat_carte': etat, 'action': action,
+            # ACHT1904 — second fait, à côté de l'état (qui dit le plus urgent)
+            # et quel que soit son niveau ; ``None`` = rien à signaler.
+            'sans_nouvelle_jours': muets.get(chantier.pk),
+            # À tout statut (réserve retirée jamais comptée) ; 0 = aucune.
+            'reserves_ouvertes': reserves.get(chantier.pk, 0),
+            # N° de série des onduleurs au parc ; liste vide = aucun saisi.
+            'series_onduleur': series.get(chantier.pk, [])}
     return cartes
+
+
+def etat_de_la_fiche(chantier, user=None):
+    """L'état de la CARTE (``{'niveau', 'libelle'}``, ``None`` si annulé) pour
+    l'entête de la fiche : même calcul, donc même couleur des deux côtés. Le
+    bandeau de la fiche ne lisait que ``retard`` et disait « À l'heure » en
+    vert quand la carte était rouge (pose datée sans acompte, sans matériel ou
+    sans dossier). Un chantier « à régler » n'est jamais « à l'heure »."""
+    return cartes_de_la_page([chantier], user)[chantier.pk]['etat_carte']

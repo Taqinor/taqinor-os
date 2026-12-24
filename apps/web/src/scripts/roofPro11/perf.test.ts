@@ -1,3 +1,4 @@
+// @vitest-environment jsdom — Annuler / Rétablir (dernier bloc) a besoin d'un écran ; le reste est du calcul pur.
 /* ════════════════════════════════════════════════════════════════════════════
    CAL106 — UN CHAMP DE 2 000 MODULES RESTE MANIPULABLE.
    ----------------------------------------------------------------------------
@@ -44,11 +45,15 @@ import {
 } from './scene3d';
 import { resnapEnMasse, resnapNaif } from './layoutEditor';
 import { serializeLayout } from './prefill';
+import { superpositions } from './recouvrementPans'; // P102-01
 import { heatmapAccessValues } from './shadingUi';
 import { solarAccessColorRGB, type ShadeObstructionENU } from '../../lib/shadingEngine';
 import { fallbackPerKwc } from '../../lib/productionEngine';
 import { type Ctx } from './context';
-import { type AreaRecord } from './types';
+import { type AreaRecord, type LayoutPlan } from './types';
+import { createLayoutEditor } from './layoutEditor';
+import { monterAlignementRangees, pavagePoseDe } from './alignementRangees';
+import { carteEditeurFactice, depsEditeur } from './harnaisAtelier';
 
 /** ~2 000 modules : 100 rangées × 10 tables, 2 modules par table. */
 const RANGEES = 100;
@@ -424,4 +429,65 @@ describe('CALX388 — les chemins PAR MODULE sans budget jusqu’ici, à 10 000 
     expect(layout?.zones?.[0]?.geometry?.count).toBe(10000);
     expect(ms).toBeLessThan(300);
   });
+
+  // P102-01 — la recherche des pans superposés est relue par chaque pavage, chaque liste et chaque redessin : elle ne se refait
+  // que si un contour a bougé. Elle n'est pas sur le chemin de `serializeLayout`.
+  it('les pans superposés ne sont recherchés qu’une fois par tracé : relire 200 fois rend le même résultat', () => {
+    const cercle = (k: number): [number, number][] => Array.from({ length: 40 }, (_, i) => {
+      const t = (i / 40) * 2 * Math.PI;
+      return [-7.6 + k * 5e-5 + 1e-4 * Math.cos(t), 33.59 + 1e-4 * Math.sin(t)];
+    });
+    const ctx = { areas: Array.from({ length: 12 }, (_, k) => ({ id: `z${k}`, vertices: cercle(k) })), activeAreaId: 'z0', vertices: cercle(0) };
+    const premiere = superpositions(ctx);
+    expect(premiere.length).toBeGreaterThan(20);
+    for (let i = 0; i < 200; i += 1) expect(superpositions(ctx)).toBe(premiere); // le même résultat, pas un résultat égal
+    // un sommet déplacé SUR PLACE (le glisser d'un coin) relance la recherche
+    ctx.vertices[0] = [ctx.vertices[0][0] + 1e-5, ctx.vertices[0][1]];
+    expect(superpositions(ctx)).not.toBe(premiere);
+  });
+});
+
+/** Lot 69 — un grand toit REMPLI (rangées jointives, 0,6 m libres en bout de rangée), l'éditeur et le sélecteur
+ *  « Alignement des rangées » montés comme l'outil : c'est lui qui relit la pose à chaque Annuler / Rétablir. */
+function atelierRempli(n: number) {
+  document.body.innerHTML = '<div class="rp9-priorite"></div>';
+  const conteneur = document.createElement('div');
+  document.body.appendChild(conteneur);
+  const colonnes = Math.round(Math.sqrt(n * 2)), rangees = Math.ceil(n / colonnes);
+  const L = 1.13, P = 1.7, x = (colonnes * L + 0.6) / 2, y = (rangees * P) / 2;
+  const panels = Array.from({ length: n }, (_, i) => ({ cx: -x + L / 2 + (i % colonnes) * L, cy: -y + P / 2 + Math.floor(i / colonnes) * P }));
+  const plan = {
+    pack: { origin: [-7.6, 33.5], ringENU: [[-x, -y], [x, -y], [x, y], [-x, y]], azimuthDeg: 180 },
+    grid: { rowWidthM: L, footprintPerPanelM2: L * P, slopeLenM: P, panels },
+    tiltDeg: 0, family: 'S', flush: true,
+  } as unknown as LayoutPlan;
+  const ctx = {
+    layoutMode: true, closed: true, vertices: [], obstacles: [], areas: [], roofType: 'flat', pitchDeg: 0,
+    facingAzimuthDeg: 180, facingManual: false, neededPanels: n, layoutPlan: plan, layoutState: null, layoutSel: null,
+    layoutOptimalCount: n, freeMode: false, freeState: null,
+  } as unknown as Ctx;
+  const editeur = createLayoutEditor(ctx, depsEditeur(carteEditeurFactice(conteneur)));
+  monterAlignementRangees({
+    ctx, pose: () => pavagePoseDe(ctx, editeur), retraitM: () => 0,
+    ancre: () => document.querySelector<HTMLElement>('.rp9-priorite'),
+    poser: (p) => editeur.hydrateLayout(p, undefined, 'free'), photo: () => ctx.pushWorkshopHistory?.(),
+  });
+  return { ctx, editeur, pose: () => pavagePoseDe(ctx, editeur).length };
+}
+
+// Borne 500 ms : mesuré après correctif, poste chargé, 64-600 ms (le plus souvent 70-350 ms) ; avant, 16 à 66 s dès 500 modules.
+describe('Lot 69 — Annuler / Rétablir ne gèle pas un grand toit rempli', () => {
+  for (const n of [500, 1000, 2000]) {
+    it(`${n} modules : retirer un panneau, Annuler, Rétablir — moins de 500 ms chacun`, () => {
+      const a = atelierRempli(n);
+      expect(a.ctx.poseALaMain!.retirer([Math.floor(n / 2)])).toBe(1);
+      let ok = false;
+      const annuler = chrono(() => { ok = a.editeur.undo(); });
+      expect([ok, a.pose()]).toEqual([true, n]);
+      const retablir = chrono(() => { ok = a.editeur.redo(); });
+      expect([ok, a.pose()]).toEqual([true, n - 1]);
+      console.log(`[perf] ${n} modules : annuler ${annuler.toFixed(0)} ms, rétablir ${retablir.toFixed(0)} ms`);
+      expect(Math.max(annuler, retablir)).toBeLessThan(500);
+    }, 600_000);
+  }
 });

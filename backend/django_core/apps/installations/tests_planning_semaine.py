@@ -330,7 +330,20 @@ class ContratLot3PlanningTests(TestCase):
         self.assertEqual((libre['jours_occupes'], libre['premier_jour'], libre['dernier_jour']),
                          (0, None, None))
         self.assertEqual([x['cle'] for x in r.data['legende']],
-                         ['confirmee', 'a_confirmer', 'propose', 'indisponible'])
+                         ['confirmee', 'a_confirmer', 'propose', 'indisponible', 'conflit'])
+
+    def test_chaque_etat_que_la_grille_sert_a_son_entree_de_legende(self):
+        """ACHT1527 — « la légende couvre chaque état affiché ». Les états d'une
+        carte : son ``statut`` (littéraux du module), la réponse du client
+        (``a_confirmer``), le conflit et la cellule indisponible. ROUGE sans
+        l'entrée ``conflit`` ; le redevient si un état neuf est servi sans elle."""
+        import re
+        from apps.installations import planning_semaine
+        source = Path(planning_semaine.__file__).read_text(encoding='utf-8')
+        etats = set(re.findall(r"'statut': '([a-z_]+)'", source))
+        self.assertIn('confirmee', etats)
+        etats |= {'a_confirmer', 'conflit', 'indisponible'}
+        self.assertLessEqual(etats, {cle for cle, _libelle in planning_semaine.LEGENDE})
 
     def _membres(self, *noms):
         membres = []
@@ -436,7 +449,7 @@ class ContratLot3PlanningTests(TestCase):
              risque['nature'], risque['causes']),
             (lundi.isoformat(), a.pk, iv.pk, 'pose', ['pluie']))
         self.assertEqual(risque['texte'],
-                         'Pluie annoncée lundi 21 à Fès : pose à revoir (Riad Fassi).')
+                         f'Pluie annoncée lundi {lundi.day} à Fès : pose à revoir (Riad Fassi).')
 
     def test_acht1901_meteo_bureau_seulement_et_jamais_sur_un_travail_passe(self):
         """ACHT1901 (D-CHL5-2, critique S1 et M1) — le rôle Technicien reçoit
@@ -465,9 +478,11 @@ class ContratLot3PlanningTests(TestCase):
         self.assertIsNone(self._get(api, debut=lundi).data['meteo'])
         # Semaine passée : prévision en cache, mais plus rien « à revoir ».
         self.assertEqual(self._get(debut=passe.date_prevue).data['meteo'], None)
-        # Pose terminée : plus de risque.
+        # Pose terminée : plus aucun travail exposé dans la semaine, donc
+        # ``meteo`` ``null`` (règle de ``_meteo`` : jamais « pas de risque »
+        # sans prévision lue pour un travail à venir).
         Intervention.objects.filter(pk=iv.pk).update(statut='terminee')
-        self.assertEqual(self._get(debut=lundi).data['meteo']['risques'], [])
+        self.assertIsNone(self._get(debut=lundi).data['meteo'])
 
 
 class RelectureProduitPlanningTests(TestCase):
@@ -730,16 +745,21 @@ class RelectureProduitPlanningTests(TestCase):
         """Les clés ajoutées sont lues EN LOT : 2 ou 6 chantiers, même nombre de
         requêtes (échouerait avec une lecture par carte)."""
         from django.db import connection
+        from unittest import mock
         from django.test.utils import CaptureQueriesContext
         from apps.installations import planning_semaine as module
         qs = Installation.objects.filter(company=self.company)
         mesures = []
-        for jours in (range(2), range(2, 6)):
-            for n in jours:
-                self._interv(self._chantier(f'C{n}', statut='planifie', bom=self._bom()),
-                             LUNDI + datetime.timedelta(days=n))
-            with CaptureQueriesContext(connection) as q:
-                data = module.planning_semaine(self.company, qs, self.user, LUNDI)
-            mesures.append((sum(c['nb_cartes'] for c in data['charge']), len(q)))
+        # Horloge gelée AVANT la semaine lue : les deux mesures portent des
+        # poses à venir, quel que soit le jour où la suite tourne.
+        with mock.patch('core.dates.aujourd_hui_local',
+                        return_value=LUNDI - datetime.timedelta(days=3)):
+            for jours in (range(2), range(2, 6)):
+                for n in jours:
+                    self._interv(self._chantier(f'C{n}', statut='planifie', bom=self._bom()),
+                                 LUNDI + datetime.timedelta(days=n))
+                with CaptureQueriesContext(connection) as q:
+                    data = module.planning_semaine(self.company, qs, self.user, LUNDI)
+                mesures.append((sum(c['nb_cartes'] for c in data['charge']), len(q)))
         self.assertEqual([m[0] for m in mesures], [2, 6])
         self.assertEqual(mesures[0][1], mesures[1][1])

@@ -49,3 +49,26 @@ déploiement, aucune case cochée. Contrôles lancés dans `frontend/` après `n
   l'orchestrateur.
 - Sous-agents : aucun. Les trois tâches écrivent le même fichier de test (`InstallationDetail.acht57.test.jsx`) ; elles
   ont été faites en série par la session.
+
+## Correction après la critique des écrans (D1, APOD12 PARTIEL) — FAIT (commit « APOD12 (correction D1) » de la branche)
+- Défaut confirmé : dans `InstallationDetail.jsx::handleSave`, la branche `Array.isArray(err?.statut)` passait avant le
+  filtre `passe_outre` ; tout 409 marqué d'un changement de statut laissait « Étape bloquée par un gate » après « Annuler ».
+- Correction : un 409 marqué `passe_outre` sort de `handleSave` avant toute lecture de `statut` (aucun refus à l'écran).
+  Le champ « Motif de réouverture (Directeur) » déjà rempli reste en vue sans le bandeau de refus (il n'était rendu que
+  dans le bandeau). Fiche : 2 189 → 2 194 lignes (2 272 sur `origin/main`).
+- Test réécrit (`InstallationDetail.cht22.test.jsx`, bloc APOD12) : le faux d'API rejoue l'intercepteur avec les vraies
+  fonctions de `lib/passeOutre.js`, et le test clique le VRAI dialogue commun. Cas saut d'étapes : corps = `exemple` du
+  contrat `chantier_changer_statut.json`, importé ; « Annuler » → aucun refus, saisie gardée ; « Passer outre » →
+  enregistré. Cas réouverture : « Annuler » → aucun refus, motif gardé en vue ; « Passer outre » → PATCH avec
+  `motif_reouverture`. Le cas « 409 marqué sans clé `statut` » (champ gelé) est gardé.
+- Preuves : ancien ordre remis → `2 failed | 10 passed` (les deux cas nouveaux) ; mutant « motif caché » → 1 failed ;
+  corrigé → 12 passed. `npx vitest run src/pages/installations src/features/installations` → 73 fichiers, 1 087 passed.
+  `npx eslint` des deux fichiers : rien.
+- ÉCART À LA DEMANDE : le corps de la réouverture est ÉCRIT À LA MAIN (copie de
+  `serializers_gel_cloture.py::garder_reouverture`) : aucun exemple de contrat n'existe pour ce refus, et le contrat est
+  un fichier du lot serveur. À ajouter par `srv-directeur` (clé d'exemple dans `chantier_changer_statut.json`), puis
+  l'importer ici.
+- Non traité, hors demande : `marquerReceptionne` (« Marquer réceptionné ») affiche tout refus, marqué ou non ; le
+  défaut D2 (écran Réception) n'est pas dans mes fichiers.
+- NON VÉRIFIÉ : la chaîne avec le vrai intercepteur `api/axios.js` et la pile réelle ; `check_forme_code.py` toujours
+  inopérant dans ce clone.

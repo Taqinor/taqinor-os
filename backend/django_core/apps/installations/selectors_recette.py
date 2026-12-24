@@ -54,15 +54,10 @@ def valeurs_attendues_du_chantier(installation, *, temperature_c=None,
 
 
 def equipe_nom_du_chantier(installation):
-    """ACHT1507 — le nom à écrire après la date de pose : l'équipe du chantier
-    (``entete_chantier.equipe_du_chantier``, la même que l'en-tête de la
-    fiche), à défaut le technicien de la pose par son nom ; ``None`` sinon."""
-    from .date_de_pose import equipe_de_pose, intervention_de_pose
+    """ACHT1507 — le nom à écrire après la date de pose : la lecture unique de
+    la fiche (``entete_chantier.equipe_du_chantier``) ; ``None`` sinon."""
     from .entete_chantier import equipe_du_chantier
-    equipe = equipe_du_chantier(installation)
-    if equipe is not None and (equipe.nom or '').strip():
-        return equipe.nom.strip()
-    return equipe_de_pose(intervention_de_pose(installation))
+    return equipe_du_chantier(installation)
 
 
 def acte_de_reception_signe(installation):
@@ -125,6 +120,23 @@ def filtre_reserves_ouvertes():
     from django.db.models import Q
     from .models import Reserve
     return Q(statut=Reserve.Statut.OUVERTE, retiree_le__isnull=True)
+
+
+def reserves_ouvertes_pour_acte(installation):
+    """Les réserves OUVERTES du chantier telles qu'un acte les imprime (procès-
+    verbal de réception) : une ligne de texte par réserve — son libellé, puis
+    le jour où elle a été signalée. Jamais une réserve levée ou retirée
+    (``filtre_reserves_ouvertes``) ; ni photo, ni nom de personne, ni montant.
+    De la plus ancienne à la plus récente."""
+    from django.utils import timezone
+
+    from .services import reserves_ouvertes
+    lignes = []
+    for reserve in sorted(reserves_ouvertes(installation), key=lambda r: (r.date_creation, r.pk)):
+        libelle = ' '.join((reserve.description or '').split()) or 'Réserve'
+        jour = timezone.localtime(reserve.date_creation).strftime('%d/%m/%Y')
+        lignes.append(f'{libelle} (signalée le {jour})')
+    return lignes
 
 
 def refuser_reserve_retiree(reserve, geste):
@@ -190,9 +202,11 @@ def reception_du_chantier(installation):
     ``contract_samples/chantier_reception.json``). Lecture seule, aucun prix.
 
     ACHT1507 : ``date_pose`` et ``date_pose_fin`` = la règle unique de
-    ``date_de_pose.py`` ; ``None`` sans source, jamais une date supposée."""
+    ``date_de_pose.py`` (pose en cours : son premier jour, comme la fiche) ;
+    ``None`` sans source, jamais une date supposée."""
+    from .carte_chantier import pose_commencee
     from .date_de_pose import date_de_pose, fin_de_pose
-    debut = date_de_pose(installation)
+    debut = pose_commencee(installation).get('debut_pose') or date_de_pose(installation)
     fin = fin_de_pose(installation, debut)
     return {
         'installation': installation.pk,

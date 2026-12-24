@@ -284,7 +284,10 @@ def pv_reception(contenu):
         {'texte': libelle('avec_reserves', langue,
                           nom=(societe.get('nom_court')
                                or societe.get('nom') or '')),
-         'cochee': bool(reception.get('prononcee')) and not sans},
+         # Réserves ouvertes du chantier portées à l'acte : la case est
+         # cochée d'office (sans case cochée, signer vaudrait « sans réserve »).
+         'cochee': not sans and bool(reception.get('prononcee')
+                                     or reception.get('avec_reserves'))},
     ])
     delai = reception.get('delai_levee_reserves')
     if contenu.get('sans_montant'):

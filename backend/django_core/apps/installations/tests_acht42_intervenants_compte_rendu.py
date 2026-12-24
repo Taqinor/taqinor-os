@@ -59,7 +59,8 @@ class IntervenantsCompteRenduTests(TestCase):
         texte, public = self._rendu(self._iv(technicien=self.karim))
         self.assertIn('Karim ProbeTech', texte)
         self.assertNotIn('Non renseignée', texte)
-        self.assertEqual(public, ['Karim ProbeTech'])
+        # Critique M1 (lot 3 des chantiers, 24/12) — porte publique : prénoms.
+        self.assertEqual(public, ['Karim'])
 
     def test_equipe_canonique(self):
         equipe = Equipe.objects.create(company=self.company, nom='E1')
@@ -68,11 +69,11 @@ class IntervenantsCompteRenduTests(TestCase):
         texte, public = self._rendu(iv)
         self.assertIn('Nadia Alami', texte)
         self.assertIn('Omar Benani', texte)
-        self.assertEqual(sorted(public), ['Nadia Alami', 'Omar Benani'])
+        self.assertEqual(sorted(public), ['Nadia', 'Omar'])
 
     def test_m2m_historique(self):
         iv = self._iv(technicien=self.karim)
         iv.equipe.add(self.m3)
         texte, public = self._rendu(iv)
-        self.assertEqual(public, ['Karim ProbeTech', 'Salma Chraibi'])
+        self.assertEqual(public, ['Karim', 'Salma'])
         self.assertIn('Salma Chraibi', texte)

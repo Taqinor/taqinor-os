@@ -14,6 +14,7 @@ from django.utils import timezone
 from apps.achats.selectors import bcf_du_chantier
 from apps.ventes.selectors import factures_de_la_vente, paiements_des_factures
 
+from .carte_chantier import comptes_materiel
 from .nom_client import nom_personne as _nom_personne
 from .prochaine_action import voit_montants_vente
 from .selectors import chantier_photos
@@ -148,12 +149,13 @@ def _paiements(installation):
                       ' · '.join(x for x in (p['mode_libelle'], ref) if x), lien=ref)
 
 
-def _compteur_materiel(bons):
-    lignes = [ligne for b in bons for ligne in b['lignes']]
-    if not lignes:
+def _compteur_materiel(installation):
+    """La pastille « matériel » = LA source de l'écran Matériel et de la carte
+    (``carte_chantier.comptes_materiel``), jamais les lignes de bon."""
+    compte = comptes_materiel([installation])[installation.pk]
+    if not compte:
         return None
-    recu = sum(1 for ligne in lignes if ligne['quantite_recue'] >= ligne['quantite'])
-    return {'recu': recu, 'total': len(lignes)}
+    return {'recu': compte['prets'], 'total': compte['total']}
 
 
 def _nombre_documents(installation):
@@ -182,7 +184,7 @@ def fil_du_chantier(installation, user, page=1, taille=TAILLE_PAGE):
         e['date_heure'] = timezone.localtime(e['date_heure']).isoformat(timespec='seconds')
     return {
         'installation': installation.id,
-        'compteurs': {'materiel': _compteur_materiel(bons), 'photos': len(photos),
+        'compteurs': {'materiel': _compteur_materiel(installation), 'photos': len(photos),
                       'documents': _nombre_documents(installation)},
         'entrees': servies,
         'suite': max(0, len(entrees) - debut - len(servies)),

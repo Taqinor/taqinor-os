@@ -146,7 +146,13 @@ class SuiviClientTests(TestCase):
         self.assertEqual(corps['pose']['confirmation_client']['etat'], 'a_confirmer')  # ACHT1902
         self.assertEqual(corps['documents'], [])
         self.assertEqual(corps['equipe'], {'chef_prenom': 'Hamza', 'effectif': 1})
-        self.assertEqual(corps['conseiller'], {'prenom': 'Salma', 'telephone': None})
+        # ACHT1502 — lead sans commercial : aucun conseiller (l'auteur du
+        # devis, « Salma », n'en est pas un) ; la page garde le contact de la
+        # société. ACHT1508 — jamais d'image de signature par la porte publique.
+        self.assertIsNone(corps['conseiller'])
+        self.assertEqual(set(corps['societe']), {'nom', 'telephone'})
+        self.assertNotIn('Salma', self._public().content.decode())
+        self.assertNotIn('data:image', self._public().content.decode())
         self.assertEqual(corps['client_nom'], 'Bennani')
 
     # ── ACHT1520 — garanties et « Dernières nouvelles » ─────────────────────
@@ -195,9 +201,9 @@ class SuiviClientTests(TestCase):
             self.assertEqual(self._personnel().json()['conseiller'],
                              {'prenom': 'Nadia', 'telephone': None})
         with mock.patch.object(entete_chantier, 'conseiller_du_chantier', create=True,
-                               return_value=None):  # pas de commercial : créateur du devis
-            self.assertEqual(self._personnel().json()['conseiller'],
-                             {'prenom': 'Salma', 'telephone': None})
+                               return_value=None):  # pas de commercial : personne
+            self.assertIsNone(self._personnel().json()['conseiller'])
+            self.assertIsNone(self._public().json()['suivi_client']['conseiller'])
 
     def test_jeton_inconnu_revoque_expire_ou_chantier_annule_meme_reponse_neutre(self):
         self.assertEqual(self._public('inconnu-xyz').json(), NEUTRE)
@@ -234,6 +240,28 @@ class SuiviClientTests(TestCase):
         self.assertEqual(pose['date_debut'], (date.today() + timedelta(days=3)).isoformat())
         self.assertEqual(pose['date_fin'], dernier.isoformat())
         self.assertIs(pose['a_venir'], True)
+
+    def test_pose_commencee_une_seule_date_de_pose_sur_la_page(self):
+        """PC3-02 — pose commencée hier, encore un jour demain : le bloc
+        « pose » ET l'étape « Pose » disent le PREMIER jour réel (comme la
+        fiche), jamais la prochaine journée ni l'estampille du chantier.
+        PC3-03 — le compte rendu est servi en chemin relatif."""
+        hier, demain = date.today() - timedelta(days=1), date.today() + timedelta(days=1)
+        Intervention.objects.filter(pk=self.interv.pk).update(
+            date_prevue=hier)
+        Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE, technicien=self.chef, date_prevue=demain)
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.EN_COURS, date_pose_prevue=demain)
+        corps = self._personnel().json()
+        self.assertEqual(corps['pose']['date_debut'], hier.isoformat())
+        self.assertIs(corps['pose']['commencee'], True)
+        self.assertIs(corps['pose']['a_venir'], False)
+        pose = next(e for e in corps['etapes'] if e['cle'] == 'en_cours')
+        self.assertEqual(pose['date'], hier.isoformat())
+        from apps.installations.suivi_client import _chemin_compte_rendu
+        self.assertEqual(_chemin_compte_rendu('abc'), '/intervention-rapport/abc')
 
     def test_jamais_une_arrivee_prevue_dans_le_passe(self):
         """Pose datée d'hier (lien encore servi) : ``a_venir`` faux, aucune
@@ -275,6 +303,69 @@ class SuiviClientTests(TestCase):
         self.assertIsNone(etapes['receptionne']['date'])
         servies = [e['date'] for e in etapes.values() if e['date']]
         self.assertEqual(servies, sorted(servies))
+
+    # ── rejeu tour 2 de la page publique ─────────────────────────────────
+    def _etape_materiel(self):
+        return next(e for e in self._public().json()['suivi_client']['etapes']
+                    if e['cle'] == 'materiel_commande')
+
+    def test_materiel_recu_dit_avec_sa_date_de_reception(self):
+        """Commande reçue EN TOTALITÉ : « Matériel reçu » à la date de la
+        réception ; partielle ou sans réception : la commande, comme avant."""
+        from apps.stock.models import (
+            BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur,
+            ReceptionFournisseur)
+        self.assertEqual(self._etape_materiel()['libelle'], 'Matériel commandé')
+        bon = BonCommandeFournisseur.objects.create(
+            company=self.company, reference=f'BCF-T2-{self.inst.pk}',
+            fournisseur=Fournisseur.objects.create(company=self.company, nom='Fournisseur T2'),
+            chantier_origine=self.inst)
+        ligne = LigneBonCommandeFournisseur.objects.create(
+            bon_commande=bon, produit=self.produit, quantite=4,
+            prix_achat_unitaire=Decimal('100'), quantite_recue=2)
+        ReceptionFournisseur.objects.create(
+            company=self.company, reference=f'REC-T2-{self.inst.pk}', bon_commande=bon,
+            statut=ReceptionFournisseur.Statut.CONFIRME, date_reception=date(2026, 12, 15))
+        etape = self._etape_materiel()  # partielle : rien ne change
+        self.assertEqual((etape['libelle'], etape['date']), ('Matériel commandé', '2026-12-04'))
+        LigneBonCommandeFournisseur.objects.filter(pk=ligne.pk).update(quantite_recue=4)
+        corps = self._public()
+        etape = next(e for e in corps.json()['suivi_client']['etapes']
+                     if e['cle'] == 'materiel_commande')
+        self.assertEqual((etape['libelle'], etape['date']), ('Matériel reçu', '2026-12-15'))
+        self.assertIn('Votre matériel est reçu.',
+                      [n['texte'] for n in corps.json()['suivi_client']['nouvelles']])
+        for interdit in ('Fournisseur T2', 'BCF-T2', '100.00'):
+            self.assertNotIn(interdit, corps.content.decode())
+
+    def test_salutation_neutre_sans_civilite_ni_prenom(self):
+        """Société (ou personne) sans prénom ni civilité : ``appel`` nul, la
+        page écrit « Bonjour, » ; jamais « Bonjour Coopérative »."""
+        Client.objects.filter(pk=self.inst.client_id).update(prenom='', nom='Coopérative Atlas')
+        salut = self._public().json()['suivi_client']['salutation_client']
+        self.assertIsNone(salut['appel'])
+        Lead.objects.filter(pk=self.inst.lead_id).update(civilite='Mme')
+        salut = self._public().json()['suivi_client']['salutation_client']
+        self.assertEqual((salut['civilite'], salut['appel']), ('Mme', 'Mme Coopérative Atlas'))
+
+    def test_lien_du_client_construit_sur_l_adresse_de_l_ecran(self):
+        """Le lien donné au client pointe vers l'ÉCRAN : ``PUBLIC_BASE_URL``
+        d'abord ; sans lui, l'origine connue de l'écran qui appelle ; jamais
+        une origine inconnue."""
+        from django.test import RequestFactory, override_settings
+        from apps.installations.field_services import url_page_client
+        chemin = '/intervention/abc'
+        ecran = RequestFactory().get('/x/', HTTP_ORIGIN='http://ecran.example.invalid:5173')
+        with override_settings(PUBLIC_BASE_URL='https://erp.example.invalid/'):
+            self.assertEqual(url_page_client(chemin, ecran),
+                             'https://erp.example.invalid/intervention/abc')
+        with override_settings(PUBLIC_BASE_URL='',
+                               CORS_ALLOWED_ORIGINS=['http://ecran.example.invalid:5173']):
+            self.assertEqual(url_page_client(chemin, ecran),
+                             'http://ecran.example.invalid:5173/intervention/abc')
+        with override_settings(PUBLIC_BASE_URL='', CORS_ALLOWED_ORIGINS=[],
+                               CSRF_TRUSTED_ORIGINS=[]):
+            self.assertEqual(url_page_client(chemin, ecran), 'http://testserver/intervention/abc')
 
     # ── rejeu de la page publique (C1, clés non servies) ─────────────────
     def test_duree_comptee_du_debut_a_la_fin_quand_elle_n_est_pas_saisie(self):
@@ -335,7 +426,11 @@ class SuiviClientTests(TestCase):
                        {'first_name': 'hamza@example.invalid', 'last_name': ''},
                        {'first_name': 'hamza', 'last_name': '', 'email': 'hamza@example.invalid'}):
             User.objects.filter(pk=self.chef.pk).update(**champs)
-            self.assertIsNone(self._public().json()['technicien_nom'], champs)
+            corps = self._public().json()
+            self.assertIsNone(corps['technicien_nom'], champs)
+            # ACHT1519 — « L'équipe de … » ne porte jamais un identifiant.
+            self.assertIsNone(corps['suivi_client']['equipe']['chef_prenom'], champs)
+            self.assertNotIn('hamza', self._public().content.decode().lower(), champs)
         User.objects.filter(pk=self.chef.pk).update(
             first_name='Hamza', last_name='Alami', email='h.alami@example.invalid')
         # Rejeu C1 — jamais le nom de famille au public, nulle part.
@@ -586,11 +681,21 @@ class ConfirmationDatePoseTests(TestCase):
         self.assertEqual((bureau['etat'], bureau['date_proposee'], bureau['tache']),
                          ('autre_date_proposee', proposee.isoformat(), tache.pk))
         self.assertIsNone(bureau['par'])
-        # Une AUTRE date proposée : la réponse suit, une tâche de plus (une par date).
-        corps['date_proposee'] = (proposee + timedelta(days=1)).isoformat()
+        # Une AUTRE date proposée : la réponse suit et la MÊME tâche vivante
+        # porte la dernière date proposée (critique du lot 3 : une seule tâche).
+        autre = proposee + timedelta(days=1)
+        corps['date_proposee'] = autre.isoformat()
         self.assertEqual(self._repondre(corps).status_code, 200)
-        self.assertEqual(self._taches().count(), 2)
+        self.assertEqual(self._taches().count(), 1)
+        suivie = self._taches().get()
+        self.assertEqual(suivie.pk, tache.pk)
+        self.assertIn(autre.strftime('%d/%m/%Y'), suivie.note)
+        self.assertNotIn(proposee.strftime('%d/%m/%Y'), suivie.note)
         self.assertEqual(ReponseDatePose.objects.filter(installation=self.inst).count(), 1)
+        # Le planning n'est toujours pas touché.
+        self.interv.refresh_from_db()
+        self.assertEqual(self.interv.date_prevue, self.jour_pose)
+        self.assertEqual(Intervention.objects.filter(installation=self.inst).count(), 1)
 
     def test_corps_public_borne_aucun_champ_libre(self):
         j = self.jour_pose.isoformat()
@@ -846,6 +951,34 @@ class PhotosClientTests(TestCase):
         # Une photo relue garde son état : le technicien ne la redemande pas.
         self._choisir([a.pk, b.pk])
         self.assertEqual(set(PhotoClient.objects.values_list('etat', flat=True)), {'retiree'})
+
+    def test_photo_publique_meme_garde_que_la_page(self):
+        """Critique M2 — intervention annulée, lien du client coupé ou expiré :
+        la photo acceptée n'est plus servie (404 neutre), comme la page."""
+        from unittest import mock
+        from apps.installations.models import PhotoClient
+        a = self._photo()
+        self._choisir([a.pk])
+        pa = PhotoClient.objects.get(attachment=a)
+        self.assertEqual(self._relire(pa.pk, 'accepter').status_code, 200)
+        url = f'{self.PHOTO_PUBLIQUE}{pa.token}/'
+        neutre = {'detail': 'Lien invalide ou expiré.'}
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
+            self.assertEqual(APIClient().get(url).status_code, 200)
+            jeton = Intervention.objects.get(pk=self.interv.pk).lien_client_token
+            Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
+            r = APIClient().get(url)  # lien coupé
+            self.assertEqual((r.status_code, r.json()), (404, neutre))
+            Intervention.objects.filter(pk=self.interv.pk).update(
+                lien_client_token=jeton, date_prevue=date.today() - timedelta(days=3))
+            r = APIClient().get(url)  # lien expiré
+            self.assertEqual((r.status_code, r.json()), (404, neutre))
+            Intervention.objects.filter(pk=self.interv.pk).update(
+                date_prevue=self.jour_pose, annulee=True)
+            r = APIClient().get(url)  # intervention annulée
+            self.assertEqual((r.status_code, r.json()), (404, neutre))
+            Intervention.objects.filter(pk=self.interv.pk).update(annulee=False)
+            self.assertEqual(APIClient().get(url).status_code, 200)
 
     def test_jamais_plus_de_trois_photos_acceptees(self):
         """Critique du lot 3 : accepter A et B, retirer C, choisir D, accepter

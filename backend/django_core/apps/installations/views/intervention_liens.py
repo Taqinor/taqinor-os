@@ -9,7 +9,9 @@ from rest_framework.response import Response
 from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin
 
-from ..droits_intervention import MESSAGE_RESERVE_AU_BUREAU, droits_intervention
+from ..droits_intervention import (
+    MESSAGE_RESERVE_AU_BUREAU, droits_intervention, refus_de_role,
+)
 from ..permissions import peut_modifier_la_fiche
 from . import _openapi as oa
 
@@ -49,7 +51,8 @@ class InterventionReserveeAuBureauMixin:
 
     def _geste_du_bureau(self, request):
         action = getattr(self, 'action', None)
-        if action in ('annuler', 'destroy', 'replanifier_en_masse'):
+        # Critique du serveur (tour 2) : créer une intervention, c'est planifier.
+        if action in ('annuler', 'destroy', 'replanifier_en_masse', 'create'):
             return True
         if action == 'confirmer_rdv':  # ACHT1529 — une date dans le corps = redater
             corps = request.data if hasattr(request.data, 'get') else {}
@@ -61,9 +64,36 @@ class InterventionReserveeAuBureauMixin:
                 or corps.get('statut') not in STATUTS_DU_TERRAIN)
 
     def check_permissions(self, request):
-        if not peut_modifier_la_fiche(request.user) and self._geste_du_bureau(request):
-            self.permission_denied(request, message=MESSAGE_RESERVE_AU_BUREAU)
+        refuse = (not peut_modifier_la_fiche(request.user)
+                  and self._geste_du_bureau(request))
+        # À la création, la grille des rôles parle d'abord : son refus nomme
+        # le droit manquant (``technicien_assign``, ASEC50).
+        if refuse and getattr(self, 'action', None) != 'create':
+            self.permission_denied(request, message=refus_de_role(MESSAGE_RESERVE_AU_BUREAU))
         super().check_permissions(request)
+        if refuse:
+            self.permission_denied(request, message=refus_de_role(MESSAGE_RESERVE_AU_BUREAU))
+
+
+class CreationAtomiqueMixin:
+    """Critique du serveur (tour 2) — ``POST interventions/`` dans UNE
+    transaction : un statut refusé après l'enregistrement (409) ne laisse plus
+    la ligne créée."""
+
+    def create(self, request, *args, **kwargs):
+        from django.db import transaction
+        with transaction.atomic():
+            return super().create(request, *args, **kwargs)
+
+
+def motif_override_acompte(request):
+    """Le motif qui lève la garde d'acompte d'une pose n'est lu que d'un
+    compte qui fait les gestes du bureau sur une intervention
+    (``gere_les_interventions``) ; de tout autre, il est ignoré."""
+    from ..droits_intervention import gere_les_interventions
+    if not gere_les_interventions(request.user):
+        return ''
+    return (request.data.get('motif_override_acompte') or '').strip()
 
 
 MESSAGE_NOTE_HORS_EQUIPE = (
@@ -91,12 +121,14 @@ class JourChantierMixin:
     seulement (jamais sur la liste)."""
 
     def retrieve(self, request, *args, **kwargs):
+        from ..journee_terrain import masquer_telephone_refuse
         from ..selectors_lot import jour_sur_total, jours_de_pose_par_chantier
         interv = self.get_object()
         data = dict(self.get_serializer(interv).data)
         data['jour_chantier'] = jour_sur_total(interv, jours_de_pose_par_chantier(
             interv.company, {interv.installation_id}))
         data.update(droits_intervention(request.user))  # ACHT1529
+        masquer_telephone_refuse([data], request.user)  # ACHT1516
         return Response(data)
 
     def list(self, request, *args, **kwargs):
@@ -111,11 +143,13 @@ class JourChantierMixin:
             for ligne in lignes:
                 if isinstance(ligne, dict):
                     ligne.update(droits)
+            from ..journee_terrain import masquer_telephone_refuse
+            masquer_telephone_refuse(lignes, request.user)  # ACHT1516
         return reponse
 
 
 class CouperLienRapportMixin(LienRapportAuBureauMixin, InterventionReserveeAuBureauMixin,
-                             NoteDeSonInterventionMixin, JourChantierMixin):
+                             CreationAtomiqueMixin, NoteDeSonInterventionMixin, JourChantierMixin):
     @oa.extend_schema(request=None, responses=oa.OBJ)
     @action(detail=True, methods=['post'], url_path='couper-lien-rapport',
             permission_classes=[IsResponsableOrAdmin, DroitDeLaGrille('intervention_gerer')])  # ADRG79

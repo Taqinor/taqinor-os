@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5395, operations: 8265, components: 4160}
+counts: {paths: 5421, operations: 8297, components: 4172}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1760,6 +1760,7 @@ operations:
 - get /api/django/installations/chantiers/a-facturer/ -> django_installations_chantiers_a_facturer_list
 - get /api/django/installations/chantiers/assistant/ -> django_installations_chantiers_assistant_retrieve
 - get /api/django/installations/chantiers/aujourdhui/ -> django_installations_chantiers_aujourdhui_retrieve
+- get /api/django/installations/chantiers/confirmations-date-pose/ -> django_installations_chantiers_confirmations_date_pose_retrieve
 - post /api/django/installations/chantiers/creer-depuis-devis/ -> django_installations_chantiers_creer_depuis_devis_create
 - get /api/django/installations/chantiers/gantt/ -> django_installations_chantiers_gantt_list
 - get /api/django/installations/chantiers/materiel/ -> django_installations_chantiers_materiel_retrieve
@@ -1780,6 +1781,8 @@ operations:
 - get /api/django/installations/chantiers/{id}/checklist/ -> django_installations_chantiers_checklist_retrieve
 - post /api/django/installations/chantiers/{id}/cocher-checklist/ -> django_installations_chantiers_cocher_checklist_create
 - post /api/django/installations/chantiers/{id}/commander-besoin/ -> django_installations_chantiers_commander_besoin_create
+- get /api/django/installations/chantiers/{id}/confirmation-date-pose/ -> django_installations_chantiers_confirmation_date_pose_retrieve
+- post /api/django/installations/chantiers/{id}/confirmation-date-pose/ -> django_installations_chantiers_confirmation_date_pose_create
 - get /api/django/installations/chantiers/{id}/cout/ -> django_installations_chantiers_cout_retrieve
 - post /api/django/installations/chantiers/{id}/creer-interventions-standard/ -> django_installations_chantiers_creer_interventions_standard_create
 - get /api/django/installations/chantiers/{id}/etapes/ -> django_installations_chantiers_etapes_retrieve
@@ -1789,14 +1792,18 @@ operations:
 - get /api/django/installations/chantiers/{id}/lien-whatsapp/ -> django_installations_chantiers_lien_whatsapp_retrieve
 - post /api/django/installations/chantiers/{id}/mise-en-service/ -> django_installations_chantiers_mise_en_service_create
 - post /api/django/installations/chantiers/{id}/noter/ -> django_installations_chantiers_noter_create
+- post /api/django/installations/chantiers/{id}/nouvelle-donnee/ -> django_installations_chantiers_nouvelle_donnee_create
 - get /api/django/installations/chantiers/{id}/pack-remise/ -> django_installations_chantiers_pack_remise_retrieve
 - post /api/django/installations/chantiers/{id}/pack-remise/ -> django_installations_chantiers_pack_remise_create
+- get /api/django/installations/chantiers/{id}/photos-client/ -> django_installations_chantiers_photos_client_retrieve
+- post /api/django/installations/chantiers/{id}/photos-client/{photo_id}/relire/ -> django_installations_chantiers_photos_client_relire_create
 - get /api/django/installations/chantiers/{id}/plan-pose/ -> django_installations_chantiers_plan_pose_retrieve
 - post /api/django/installations/chantiers/{id}/planifier-pose/ -> django_installations_chantiers_planifier_pose_create
 - get /api/django/installations/chantiers/{id}/rapport-energie/ -> django_installations_chantiers_rapport_energie_retrieve
 - post /api/django/installations/chantiers/{id}/reactiver/ -> django_installations_chantiers_reactiver_create
 - get /api/django/installations/chantiers/{id}/readiness/ -> django_installations_chantiers_readiness_retrieve
 - post /api/django/installations/chantiers/{id}/reception-definitive/ -> django_installations_chantiers_reception_definitive_create
+- get /api/django/installations/chantiers/{id}/reception/ -> django_installations_chantiers_reception_retrieve
 - get /api/django/installations/chantiers/{id}/recette-pompage/ -> django_installations_chantiers_recette_pompage_retrieve
 - post /api/django/installations/chantiers/{id}/recette-pompage/ -> django_installations_chantiers_recette_pompage_create
 - get /api/django/installations/chantiers/{id}/recette/ -> django_installations_chantiers_recette_retrieve
@@ -1807,6 +1814,8 @@ operations:
 - get /api/django/installations/chantiers/{id}/reserves/ -> django_installations_chantiers_reserves_list
 - post /api/django/installations/chantiers/{id}/reserves/ -> django_installations_chantiers_reserves_create
 - post /api/django/installations/chantiers/{id}/reserves/{rid}/lever/ -> django_installations_chantiers_reserves_lever_create
+- post /api/django/installations/chantiers/{id}/reserves/{rid}/photo/ -> django_installations_chantiers_reserves_photo_create
+- post /api/django/installations/chantiers/{id}/reserves/{rid}/retirer/ -> django_installations_chantiers_reserves_retirer_create
 - post /api/django/installations/chantiers/{id}/series-lot/ -> django_installations_chantiers_series_lot_create
 - post /api/django/installations/chantiers/{id}/signer-client/ -> django_installations_chantiers_signer_client_create
 - get /api/django/installations/chantiers/{id}/suivi-client/ -> django_installations_chantiers_suivi_client_retrieve
@@ -1933,6 +1942,9 @@ operations:
 - get /api/django/installations/equipes/{id}/ -> django_installations_equipes_retrieve
 - patch /api/django/installations/equipes/{id}/ -> django_installations_equipes_partial_update
 - put /api/django/installations/equipes/{id}/ -> django_installations_equipes_update
+- get /api/django/installations/equipes/{id}/indisponibilites/ -> django_installations_equipes_indisponibilites_list
+- post /api/django/installations/equipes/{id}/indisponibilites/ -> django_installations_equipes_indisponibilites_create
+- post /api/django/installations/equipes/{id}/indisponibilites/retirer/ -> django_installations_equipes_indisponibilites_retirer_create
 - get /api/django/installations/etapes-assemblage/ -> django_installations_etapes_assemblage_list
 - post /api/django/installations/etapes-assemblage/ -> django_installations_etapes_assemblage_create
 - delete /api/django/installations/etapes-assemblage/{id}/ -> django_installations_etapes_assemblage_destroy
@@ -2030,7 +2042,10 @@ operations:
 - post /api/django/installations/interventions/{id}/modifier-serial/ -> django_installations_interventions_modifier_serial_create
 - post /api/django/installations/interventions/{id}/noter/ -> django_installations_interventions_noter_create
 - get /api/django/installations/interventions/{id}/photo-qa/ -> django_installations_interventions_photo_qa_retrieve
+- get /api/django/installations/interventions/{id}/photos-client/ -> django_installations_interventions_photos_client_retrieve
+- post /api/django/installations/interventions/{id}/photos-client/ -> django_installations_interventions_photos_client_create
 - get /api/django/installations/interventions/{id}/photos/ -> django_installations_interventions_photos_retrieve
+- get /api/django/installations/interventions/{id}/photos/{photo_id}/fichier/ -> django_installations_interventions_photos_fichier_retrieve
 - get /api/django/installations/interventions/{id}/preparation/ -> django_installations_interventions_preparation_retrieve
 - get /api/django/installations/interventions/{id}/presence/ -> django_installations_interventions_presence_retrieve
 - post /api/django/installations/interventions/{id}/renseigner-fiche/ -> django_installations_interventions_renseigner_fiche_create
@@ -2675,6 +2690,8 @@ operations:
 - get /api/django/public/installations/intervention-rapport/{token}/photo/{att_id}/ -> django_public_installations_intervention_rapport_photo_retrieve
 - get /api/django/public/installations/intervention-rapport/{token}/photos/{att_id}/ -> django_public_installations_intervention_rapport_photos_retrieve
 - get /api/django/public/installations/intervention/{token}/ -> django_public_installations_intervention_retrieve
+- post /api/django/public/installations/intervention/{token}/date-de-pose/ -> django_public_installations_intervention_date_de_pose_create
+- get /api/django/public/installations/photo-client/{token}/ -> django_public_installations_photo_client_retrieve
 - get /api/django/public/pay/{token}/ -> django_public_pay_retrieve
 - post /api/django/public/pay/{token}/webhook/ -> django_public_pay_webhook_create
 - post /api/django/public/portail/invitations/accepter/ -> django_public_portail_invitations_accepter_create
@@ -5937,6 +5954,7 @@ operations:
 - get /api/v1/installations/chantiers/a-facturer/ -> v1_installations_chantiers_a_facturer_list
 - get /api/v1/installations/chantiers/assistant/ -> v1_installations_chantiers_assistant_retrieve
 - get /api/v1/installations/chantiers/aujourdhui/ -> v1_installations_chantiers_aujourdhui_retrieve
+- get /api/v1/installations/chantiers/confirmations-date-pose/ -> v1_installations_chantiers_confirmations_date_pose_retrieve
 - post /api/v1/installations/chantiers/creer-depuis-devis/ -> v1_installations_chantiers_creer_depuis_devis_create
 - get /api/v1/installations/chantiers/gantt/ -> v1_installations_chantiers_gantt_list
 - get /api/v1/installations/chantiers/materiel/ -> v1_installations_chantiers_materiel_retrieve
@@ -5957,6 +5975,8 @@ operations:
 - get /api/v1/installations/chantiers/{id}/checklist/ -> v1_installations_chantiers_checklist_retrieve
 - post /api/v1/installations/chantiers/{id}/cocher-checklist/ -> v1_installations_chantiers_cocher_checklist_create
 - post /api/v1/installations/chantiers/{id}/commander-besoin/ -> v1_installations_chantiers_commander_besoin_create
+- get /api/v1/installations/chantiers/{id}/confirmation-date-pose/ -> v1_installations_chantiers_confirmation_date_pose_retrieve
+- post /api/v1/installations/chantiers/{id}/confirmation-date-pose/ -> v1_installations_chantiers_confirmation_date_pose_create
 - get /api/v1/installations/chantiers/{id}/cout/ -> v1_installations_chantiers_cout_retrieve
 - post /api/v1/installations/chantiers/{id}/creer-interventions-standard/ -> v1_installations_chantiers_creer_interventions_standard_create
 - get /api/v1/installations/chantiers/{id}/etapes/ -> v1_installations_chantiers_etapes_retrieve
@@ -5966,14 +5986,18 @@ operations:
 - get /api/v1/installations/chantiers/{id}/lien-whatsapp/ -> v1_installations_chantiers_lien_whatsapp_retrieve
 - post /api/v1/installations/chantiers/{id}/mise-en-service/ -> v1_installations_chantiers_mise_en_service_create
 - post /api/v1/installations/chantiers/{id}/noter/ -> v1_installations_chantiers_noter_create
+- post /api/v1/installations/chantiers/{id}/nouvelle-donnee/ -> v1_installations_chantiers_nouvelle_donnee_create
 - get /api/v1/installations/chantiers/{id}/pack-remise/ -> v1_installations_chantiers_pack_remise_retrieve
 - post /api/v1/installations/chantiers/{id}/pack-remise/ -> v1_installations_chantiers_pack_remise_create
+- get /api/v1/installations/chantiers/{id}/photos-client/ -> v1_installations_chantiers_photos_client_retrieve
+- post /api/v1/installations/chantiers/{id}/photos-client/{photo_id}/relire/ -> v1_installations_chantiers_photos_client_relire_create
 - get /api/v1/installations/chantiers/{id}/plan-pose/ -> v1_installations_chantiers_plan_pose_retrieve
 - post /api/v1/installations/chantiers/{id}/planifier-pose/ -> v1_installations_chantiers_planifier_pose_create
 - get /api/v1/installations/chantiers/{id}/rapport-energie/ -> v1_installations_chantiers_rapport_energie_retrieve
 - post /api/v1/installations/chantiers/{id}/reactiver/ -> v1_installations_chantiers_reactiver_create
 - get /api/v1/installations/chantiers/{id}/readiness/ -> v1_installations_chantiers_readiness_retrieve
 - post /api/v1/installations/chantiers/{id}/reception-definitive/ -> v1_installations_chantiers_reception_definitive_create
+- get /api/v1/installations/chantiers/{id}/reception/ -> v1_installations_chantiers_reception_retrieve
 - get /api/v1/installations/chantiers/{id}/recette-pompage/ -> v1_installations_chantiers_recette_pompage_retrieve
 - post /api/v1/installations/chantiers/{id}/recette-pompage/ -> v1_installations_chantiers_recette_pompage_create
 - get /api/v1/installations/chantiers/{id}/recette/ -> v1_installations_chantiers_recette_retrieve
@@ -5984,6 +6008,8 @@ operations:
 - get /api/v1/installations/chantiers/{id}/reserves/ -> v1_installations_chantiers_reserves_list
 - post /api/v1/installations/chantiers/{id}/reserves/ -> v1_installations_chantiers_reserves_create
 - post /api/v1/installations/chantiers/{id}/reserves/{rid}/lever/ -> v1_installations_chantiers_reserves_lever_create
+- post /api/v1/installations/chantiers/{id}/reserves/{rid}/photo/ -> v1_installations_chantiers_reserves_photo_create
+- post /api/v1/installations/chantiers/{id}/reserves/{rid}/retirer/ -> v1_installations_chantiers_reserves_retirer_create
 - post /api/v1/installations/chantiers/{id}/series-lot/ -> v1_installations_chantiers_series_lot_create
 - post /api/v1/installations/chantiers/{id}/signer-client/ -> v1_installations_chantiers_signer_client_create
 - get /api/v1/installations/chantiers/{id}/suivi-client/ -> v1_installations_chantiers_suivi_client_retrieve
@@ -6110,6 +6136,9 @@ operations:
 - get /api/v1/installations/equipes/{id}/ -> v1_installations_equipes_retrieve
 - patch /api/v1/installations/equipes/{id}/ -> v1_installations_equipes_partial_update
 - put /api/v1/installations/equipes/{id}/ -> v1_installations_equipes_update
+- get /api/v1/installations/equipes/{id}/indisponibilites/ -> v1_installations_equipes_indisponibilites_list
+- post /api/v1/installations/equipes/{id}/indisponibilites/ -> v1_installations_equipes_indisponibilites_create
+- post /api/v1/installations/equipes/{id}/indisponibilites/retirer/ -> v1_installations_equipes_indisponibilites_retirer_create
 - get /api/v1/installations/etapes-assemblage/ -> v1_installations_etapes_assemblage_list
 - post /api/v1/installations/etapes-assemblage/ -> v1_installations_etapes_assemblage_create
 - delete /api/v1/installations/etapes-assemblage/{id}/ -> v1_installations_etapes_assemblage_destroy
@@ -6207,7 +6236,10 @@ operations:
 - post /api/v1/installations/interventions/{id}/modifier-serial/ -> v1_installations_interventions_modifier_serial_create
 - post /api/v1/installations/interventions/{id}/noter/ -> v1_installations_interventions_noter_create
 - get /api/v1/installations/interventions/{id}/photo-qa/ -> v1_installations_interventions_photo_qa_retrieve
+- get /api/v1/installations/interventions/{id}/photos-client/ -> v1_installations_interventions_photos_client_retrieve
+- post /api/v1/installations/interventions/{id}/photos-client/ -> v1_installations_interventions_photos_client_create
 - get /api/v1/installations/interventions/{id}/photos/ -> v1_installations_interventions_photos_retrieve
+- get /api/v1/installations/interventions/{id}/photos/{photo_id}/fichier/ -> v1_installations_interventions_photos_fichier_retrieve
 - get /api/v1/installations/interventions/{id}/preparation/ -> v1_installations_interventions_preparation_retrieve
 - get /api/v1/installations/interventions/{id}/presence/ -> v1_installations_interventions_presence_retrieve
 - post /api/v1/installations/interventions/{id}/renseigner-fiche/ -> v1_installations_interventions_renseigner_fiche_create
@@ -8664,12 +8696,13 @@ query_params:
   get /api/django/installations/controle-budgetaire/: categorie montant projet
   get /api/django/installations/controle-qualite-modeles/: kit ordering page page_size search
   get /api/django/installations/demandes-achat-lignes/: demande ordering page page_size search
-  get /api/django/installations/demandes-achat/: ordering page page_size search
+  get /api/django/installations/demandes-achat/: archivees chantier ordering page page_size programme search statut
   get /api/django/installations/demandes-achat/{id}/chatter/historique/: ordering search
   get /api/django/installations/demandes-achat/{id}/etapes-approbation/: ordering search
   get /api/django/installations/demandes-transfert/: ordering page page_size search
   get /api/django/installations/dossiers-import/: fournisseur ordering page page_size search statut_douane
   get /api/django/installations/equipes/: actif ordering page page_size search
+  get /api/django/installations/equipes/{id}/indisponibilites/: debut fin ordering page page_size search
   get /api/django/installations/etapes-assemblage/: kit ordering page page_size search
   get /api/django/installations/etapes-chantier/: ordering page page_size search
   get /api/django/installations/fiche-intervention-champs/: ordering page page_size search template
@@ -9526,12 +9559,13 @@ query_params:
   get /api/v1/installations/controle-budgetaire/: categorie montant projet
   get /api/v1/installations/controle-qualite-modeles/: kit ordering page page_size search
   get /api/v1/installations/demandes-achat-lignes/: demande ordering page page_size search
-  get /api/v1/installations/demandes-achat/: ordering page page_size search
+  get /api/v1/installations/demandes-achat/: archivees chantier ordering page page_size programme search statut
   get /api/v1/installations/demandes-achat/{id}/chatter/historique/: ordering search
   get /api/v1/installations/demandes-achat/{id}/etapes-approbation/: ordering search
   get /api/v1/installations/demandes-transfert/: ordering page page_size search
   get /api/v1/installations/dossiers-import/: fournisseur ordering page page_size search statut_douane
   get /api/v1/installations/equipes/: actif ordering page page_size search
+  get /api/v1/installations/equipes/{id}/indisponibilites/: debut fin ordering page page_size search
   get /api/v1/installations/etapes-assemblage/: kit ordering page page_size search
   get /api/v1/installations/etapes-chantier/: ordering page page_size search
   get /api/v1/installations/fiche-intervention-champs/: ordering page page_size search template
@@ -10428,6 +10462,7 @@ components:
 - CalepinageApprobationRequeteRequest
 - CalepinageArbitrerDevisCorpsRequest
 - CalepinageArchivage
+- CalepinageAsBuiltEnCours
 - CalepinageAssistantATraiter
 - CalepinageAssistantContenance
 - CalepinageAssistantDuLead
@@ -10677,6 +10712,7 @@ components:
 - ChecklistTemplateRequest
 - ChoisirKitRequeteRequest
 - ChoixEnum
+- ChoixPhotosRequeteRequest
 - CibleTypeEnum
 - CiviliteEnum
 - ClasseAbcEnum
@@ -10770,6 +10806,8 @@ components:
 - ConfigPackage
 - ConfirmationActionOrigineEnum
 - ConfirmationActionRequest
+- ConfirmationClientPublique
+- ConfirmerDatePoseRequeteRequest
 - ConfirmerRdvRequeteRequest
 - ConsentRecord
 - ConsentRecordCanalEnum
@@ -11259,6 +11297,7 @@ components:
 - ErreurCalendrierIcs
 - ErreurLignesAssistant
 - ErreurRelanceWhatsappAssistant
+- ErreurReponseDatePose
 - ErreurTailleAssistant
 - EtapeApprobationAchat
 - EtapeAssemblage
@@ -11269,6 +11308,7 @@ components:
 - EtapePlanActiviteRequest
 - EtatActePublic
 - EtatConstateEnum
+- EtatEnum
 - EtatEssaiRecetteEnum
 - EtatSysteme
 - EtudeCiPreviewResponse
@@ -11455,7 +11495,6 @@ components:
 - GabaritDocumentCustom
 - GabaritDocumentCustomCibleEnum
 - GammeEnvoiEnum
-- GardeEnum
 - GedAnalytiqueGed
 - GedArchivageLegalCorpsRequest
 - GedArchiverLegalementCorpsRequest
@@ -12758,6 +12797,7 @@ components:
 - PhasesEnum
 - PhotoAnnotation
 - PhotoChecklistMeta
+- PhotoReserveRequeteRequest
 - PhotoSiteCorpsRequest
 - PhotoVisiteRequest
 - PickList
@@ -13171,6 +13211,8 @@ components:
 - ReleveImportDryRunRequestRequest
 - ReleveImportDryRunResponse
 - ReliabilitySettings
+- RelirePhotoRequeteDecisionEnum
+- RelirePhotoRequeteRequest
 - RemedeDefaillance
 - RemedeDefaillanceRequest
 - RemiseEncaissement
@@ -13184,6 +13226,9 @@ components:
 - RentabiliteContratsReponse
 - ReordonnerDefinitionsRequest
 - ReplanifierEnMasseRequeteRequest
+- ReponseDatePoseEnregistree
+- ReponseDatePosePubliqueRequest
+- ReponseEnum
 - ReponseType
 - ReponseTypeRequest
 - ReportingKpiP2p
@@ -13213,6 +13258,7 @@ components:
 - ResumeProblemesRefus
 - ResumeProblemesService
 - RetenueSubie
+- RetirerReserveRequeteRequest
 - RetourClient
 - RetourClientCreerCorpsRequest
 - RetourClientInspecterCorpsRequest

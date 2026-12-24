@@ -569,7 +569,7 @@ describe('PretAEnvoyer — lent n’est pas échoué (H3)', () => {
   // du rail, donc rangé par la table).
   const ETAPE_SERVIE = {
     visite_validee: 'documents', approbation_a_jour: 'documents', conception_perimee: 'documents',
-    pentes_confirmees: 'toit', obstacle_hors_pan: 'toit', pans_vides: 'panneaux',
+    pentes_confirmees: 'toit', obstacle_hors_pan: 'toit', pans_superposes: 'toit', pans_vides: 'panneaux',
     kwc_coherent: 'panneaux', taille_sans_facture: 'toit', ombrage_chiffre: 'resultats', un_seul_chiffre: 'resultats',
     kwh_declare: 'resultats', hypotheses_conso: 'resultats',
     verdict_electrique: 'electrique', materiel_designe: 'electrique', tension_froid: 'electrique', tension_chaud: 'electrique',
@@ -1240,6 +1240,15 @@ describe('Rejeu 31 (2) — « Le devis portera » ne double pas le mot du rôle'
     expect(screen.getByText('Avec batterie : module Jinko 710 Wc · onduleur Huawei SUN2000-10KTL')).toBeTruthy()
     expect(screen.queryByText(/onduleur onduleur|module module/i)).toBeNull()
   })
+
+  it('lot 74 — le nombre d’onduleurs saisi à l’étape Électrique est dit à côté de l’onduleur', async () => {
+    const apercu = exempleContrat('calepinage', 'calepinage_apercu_devis')
+    const options = apercu.options.map((o, i) => (i === 0 ? { ...o, onduleur_nombre: 3 } : o))
+    calepinageApi.calepinages.apercuDevis.mockResolvedValue({ data: { ...apercu, options } })
+    render(<ApercuMaterielDevis calepinageId={7} />)
+    expect(await screen.findByText('Sans batterie : Module 710 Wc · 3 × Onduleur réseau 6 kW')).toBeTruthy()
+    expect(screen.getByText('Avec batterie : Module 710 Wc · Onduleur hybride 6 kW')).toBeTruthy()
+  })
 })
 
 /* Rejeu 31 (4) — « Le devis portera » n'est plus serré dans la colonne droite du pied (à côté de la légende) : il prend
@@ -1291,5 +1300,17 @@ describe('Prêt à envoyer ? sur un devis signé (P95-03)', () => {
     const carte = screen.getByTestId('cal-pret-a-envoyer')
     expect(carte).not.toHaveTextContent(/à régler|bloque/i)
     expect(within(carte).queryByRole('button', { name: /Régler/ })).toBeNull()
+  })
+})
+
+describe('M3 (lot 69) — « Terre et protections » : le motif à côté de « Régler »', () => {
+  it('la ligne dit ce qui manque et qui le fait ; « Régler » vise la case', async () => {
+    const terre = { ...ligne(modeleBloquant, 'terre_protections'),
+      cible: { etape: 'electrique', onglet: 'decisions-electriques', champ: 'acal154-champ-justification_continuite' } }
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([terre]))
+    monter({ calepinageId: 101, filtre: 'electrique', court: true, unSeulPoint: true })
+    const li = await screen.findByTestId('cal-pret-ligne-terre_protections')
+    expect(li).toHaveTextContent('Aucune prise de terre n’est au devis')
+    expect(li).toHaveTextContent('Un approbateur peut déroger.')
   })
 })

@@ -99,3 +99,95 @@ Le test du menu « Plus » lisait la feuille de style. Il est remplacé par `Vue
 le rail et l'écran avec les vraies feuilles, ouvre le menu et compare son rang de peinture à celui de tout l'écran ; ses 11
 liens prennent le focus. Rouge si on retire la correction, vert avec. Le menu n'est pas passé dans un portail : `RailChantiers.jsx`
 n'est pas à ce lot, et le rang suffit (11 entrées sur 11 vues au premier plan au navigateur).
+
+## CI, garde des couches (`mobile-foundation.test.mjs`)
+
+Le rang du rail était écrit en dur (`2`). Il est ancré au barème : `calc(var(--z-base) + 2)`, même valeur, donc même
+empilement. `--z-dropdown` (1000) a été écarté : une carte qu'on glisse (999) serait passée sous le rail. Le test du menu
+« Plus » lit maintenant les jetons ; il est toujours rouge sans la règle.
+
+## Verdict 2 (relecteur neuf, pile réelle, tête f731ea1dc)
+
+Travail fait d'après la liste reçue par message : `verdicts-2/Chantiers.md` et `preuve-2/` n'étaient pas poussés à mon dernier
+fetch. Mesures au navigateur, réponses serveur simulées, 1440×900, à côté de `Chantiers.dc.html` ouvert dans le même navigateur.
+Captures : `lot3/preuves/chantiers-verdict2/`. Pas rejoué sur la pile réelle ; mode sombre non regardé.
+
+| Point | Ce qui a changé | Mesure (écran / maquette) |
+|---|---|---|
+| 1. Têtes et hauteur | interligne du compteur, pied de page à 20 px, marge basse du tableau retirée | titre y163 / 163 ; sous-titre et montant y183,8 / 183,8 ; colonnes 704 / 704 |
+| 2. Ombres | pastilles et bouton Clôturé à l'ombre fine de la maquette ; pastille active sans ombre ; vue active avec la sienne | valeurs de la maquette |
+| 3. Milliers | l'espace fine ne mesure que 1,2 px en Archivo 12 px, d'où « 82320 ». Espace insécable ordinaire, sur cet écran seulement (`lib/format.js` est commun, non touché) | 2,4 px |
+| 4. Type | « Professionnel » au lieu de « Ind. / Commerce », entier au survol. « Commerce » ou « Industrie » : le serveur ne sert qu'un type pour les deux | une ligne partout |
+| 4. Phrases | deux lignes au plus. Les tournures longues prennent les mots de la maquette (« Réception à faire, posé il y a 8 jours », « client à confirmer ») ; le texte servi reste entier au survol ; une phrase inconnue passe telle quelle, coupée à deux lignes | 13 cartes sur 13 sans coupure |
+| 4. Dates | jamais coupées ; jour de semaine quand `date_pose` ou `livraison_prevue` confirme la date (« Pose jeu. 24 déc. »), sinon la date seule | |
+| 4. Équipe | « Pose jour 2 sur 4 · Équipe Hamza » ; plus de rond vide une fois la pose faite, l'absence d'équipe reste dite au lecteur d'écran | |
+| 4. « Tableau complet » | GARDÉ, plus discret. Brief du lot, « Ta mission » : « l'ancien écran et ses gestes (Exporter Excel, Calendrier, Entonnoir) restent joignables (rien n'est supprimé) ». C'est leur seul accès | |
+| D2 | survol : « au-dessus de la colonne … » (et « dépôt impossible ») ; dépôt : « en cours d'enregistrement » ; puis l'issue réelle : passé, refusé ou annulé | |
+| D3 | une carte non modifiable est un bouton simple, sans `aria-disabled` | |
+| D4 | le montant reste sous un filtre ou une recherche. Il porte sur toute l'étape, donc il le dit : « 82 320 DH dus sur l'étape » | hauteur inchangée |
+| G6 (tour 1) | le mot « entonnoir » retiré du bandeau de refus | |
+
+**D1, non corrigé : hors de ce lot.** Le dialogue « Passer outre » est celui de tout l'ERP (`src/lib/passeOutre.js`). Il colle
+`detail` et `passe_outre_effet`, servis par `regles_etape.py`, puis sa règle fixe. La trace est dite deux fois : « le saut sera
+inscrit à l'historique du chantier » (serveur) et « Le geste sera inscrit au journal d'activité » (dialogue).
+Proposition : côté serveur, « Le chantier passera par : Matériel commandé, Planifié, En cours, Installé, avec les effets de chaque
+étape. » ; côté dialogue, ne garder que « Ce blocage est la règle de l'équipe. Votre passage outre sera inscrit au journal. »
+
+**Côté serveur, dit sans corriger** : « Mise en service aujourd'hui » (Agdal) ; réserve ouverte, numéro de série et CV non servis ;
+Omar Tazi rouge sur la carte et « À l'heure » sur sa fiche ; École Al Manar « Solde à encaisser » alors que l'échéance due est celle
+de la livraison ; un type distinct pour commerce et industrie.
+
+Contrôles : `src/pages/installations` + `src/features/installations` + `useStatutConfig` 1 062 verts, 0 échec ; après la dernière
+retouche (mot « entonnoir »), `src/pages/installations` rejoué seul, 0 échec ; `mobile-foundation` 15/15 ; eslint 0 ;
+`check_tests_source_regex` et `check_ownership` OK. Gestes rejoués au navigateur : menu « Plus » 11/11, pastilles immobiles, clavier, refus.
+
+## Verdict 3 (relecteur neuf, tête 9b79a5152)
+
+Mesures au navigateur (Chromium, 1440 de large), **réponses serveur simulées**. Pas rejoué sur la pile réelle ; mode sombre non
+regardé. Captures : `lot3/preuves/chantiers-verdict3/`.
+
+| Point | Ce qui a changé | Mesure |
+|---|---|---|
+| A1 phrase coupée | « 2 articles manquent, acompte non reçu, pose sam. 26 déc. » : le chiffre d'abord, rien de coupé. Une troisième ligne est permise quand trois faits se cumulent | 0 carte coupée sur 13 ; carte de Riad Fassi 179 px au lieu de 162. Les autres cumuls connus du serveur sont raccourcis de même |
+| A2 défilement | la cible tactile de « Tableau complet » dépassait de 12 px sous le pied ; elle déborde vers le haut seulement | aucune zone défilante à 900, 800 et 768 px ; molette : le titre ne bouge pas |
+| A3 refus en double | la requête du glisser ne déclenche plus la bulle commune : le bandeau est le seul message | 1 bandeau, 0 bulle |
+| A3, suites | « Annuler » dans « Passer outre » ne laisse aucun refus à l'écran ; le lecteur d'écran entend « Boulangerie Nour reste à « Signé » ». Réponse jamais arrivée : « l'action a peut-être abouti, vérifiez » | rejoué |
+| A5 accents | la recherche ignore accents et casse, dans les trois vues | « kenitra » : 1 sur 13 |
+| A6 équipe absente | cercle pointillé remis après la pose, dit « Équipe non renseignée » | 2 cartes |
+| A8 libellés | « Pompage agricole », « Matériel complet » (le compte 6 / 6 reste au survol) | |
+| A9 lecteur d'écran | « carte à déplacer » au lieu de « draggable » ; le client est nommé, plus la référence | |
+
+**A7, « Tableau complet » : gardé.** Décision : brief du lot, « Ta mission » : « l'ancien écran et ses gestes (Exporter Excel,
+Calendrier, Entonnoir) restent joignables (rien n'est supprimé) ». C'est leur seul accès. Le verdict demande que Reda le nomme :
+à lui poser. S'il dit non, le lien s'enlève en une ligne, mais ces trois gestes n'ont alors plus d'entrée.
+
+**A8, « Commerce » ou « Industrie » : pas fait.** Le serveur ne sert qu'un type pour les deux, d'où « Professionnel ».
+
+**A4, « Passer outre » : NON CORRIGÉ, aucun des fichiers n'est à ce lot.** Textes proposés, une phrase par idée :
+
+| Idée | Fichier (propriétaire) | Texte |
+|---|---|---|
+| refus et raison | `installations/regles_etape.py::RAISON_PASSAGE_SANS_BON` (chantiers, lot serveur) | « Passage à « Matériel commandé » refusé : aucun bon de commande fournisseur n'est envoyé pour ce chantier. » |
+| effet | `EFFET_PASSAGE_SANS_BON` (même fichier) | « Si vous passez outre, le chantier avancera sans ce bon. » |
+| effet d'un saut | `EFFET_SAUT` (même fichier) | « Le chantier traversera : {etapes}, avec les effets de chaque étape. » |
+| trace | `src/lib/passeOutre.js::texteDuDialogue` (deploy, tout l'ERP) | « Le geste sera inscrit au journal d'activité. » Retirer « Ce blocage est la règle de l'équipe : vous pouvez le passer outre. » |
+
+Le conseil à l'équipe (« Créez le bon de commande… ») est lu aussi par ceux qui ne peuvent pas passer outre : à servir dans une clé à
+part plutôt qu'à supprimer. Mise en page (un paragraphe par phrase) : `src/providers/ConfirmProvider.jsx` ; titre collé en haut :
+`src/ui/AlertDialog.jsx`. Les deux sont à deploy et servent tout l'ERP.
+
+**H1, Commercial sans rail ni en-tête : lot transverse** (`coque/CoqueChantiers.jsx`). Le retrait du rail est voulu (ACHT1427,
+décision du 19/12/2026 : lecture restreinte à l'état), mais la route est en plein cadre, donc sans le menu de l'ERP non plus :
+aucune sortie. Il faut y garder un en-tête avec un lien de retour. « Aucun chantier » vient de la liste servie, vide pour ce
+compte ; cause non cherchée.
+
+**H2** (École Al Manar, « Prêt à poser ? 3 sur 4 ») : lot fiche.
+**Serveur, non corrigé** : C1 numéro de série dans la recherche ; C2 puissance de pompe en CV ; C3 « Crochets 3 demandés » ;
+C4 « 1 réserve ouverte » (École Al Manar).
+**À trancher par Reda** : D2, la fiche reprend-elle l'alerte rouge de la carte au lieu de « À l'heure » ? D3, Villa Idrissi, pose
+aujourd'hui sans équipe : ambre ou rouge ?
+
+Fichier partagé, en ajout seul : `src/api/installationsApi.js::deplacerChantier`.
+
+Contrôles : `src/pages/installations` + `src/features/installations` 1 206 verts, 0 échec ; `mobile-foundation` 15/15 ; eslint 0 ;
+`check_tests_source_regex` et `check_ownership` OK. A1, A3, A5, A6, A8 et A9 ont un test ; A2 n'est vu qu'au navigateur.

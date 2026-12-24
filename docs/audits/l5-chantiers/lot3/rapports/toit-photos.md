@@ -44,3 +44,81 @@ Contrôle commun, dernier état : `npx vitest run src/features/installations src
 - **Corrigé dans mes fichiers** : heures par `heureMaroc`, dates avec heure par `dateHeureMaroc` (Sur le toit, Trajet, photos, signature des consignes, Fin de journée), jour du mot par `fuseauMaroc`. Plus aucun formatage d'heure maison.
 - **Tests** : hiver 2026 (08:12), été 2026 encore à UTC+1 (09:12), été 2027 (08:12), sur les deux écrans. 74 verts sous UTC, Casablanca et Tokyo ; 6 échecs sur 6 sans le correctif (poste à l'heure de Paris). Ensemble : 500 tests verts, eslint, `check_forme_code.py` et `check_ownership.py` OK.
 - **Même défaut hors de mes fichiers, non touché** : `MaJourneePage.jsx` (`fr`, ligne 224 : « Sur site depuis », « Retour au dépôt à »). Même formatage au fuseau de l'appareil : `SignatureClientPanel.jsx:62`, `GpsTrackingToggle.jsx:414`, `SuiviGpsPage.jsx:49` et `:480`, `InterventionsPage.jsx:489`, `InterventionSuiviPublicPage.jsx:22` (page du client). À relire : `ecrans/AujourdhuiChantiers.jsx:319`, `ecrans/MaterielChantiers.jsx:233`, `InstallationsPage.jsx:45`, et `contrats/outils.js:30` (fuseau Casablanca demandé en dur, faux sur un navigateur à base ancienne).
+
+## Suite : défauts du jugement sur la pile réelle (tour 1)
+
+Dix-sept commits, un par défaut ; les tests sont tous dans le dernier, donc les étapes intermédiaires n'ont pas leurs tests. `verdicts-1/TelIntervention.md` et `TelPhotos.md` n'étaient pas sur la branche de campagne : travail fait d'après le message reçu.
+
+**À décider ou à fermer ailleurs, d'abord**
+- **Trou côté serveur, « Valider la consommation ».** L'écran ne l'offre plus si `peut_valider` vaut `false`. Mais, à la lecture du code (non rejoué), le serveur accepterait encore le Technicien : `valider-consommation` exige `IsResponsableOrAdmin` + `intervention_gerer`, que son rôle passe, et `_geste_du_bureau` ne couvre pas cette action. À fermer dans le lot serveur.
+- **`peut_valider` est la clé de « valider l'intervention »**, reprise ici faute d'une clé propre à la consommation.
+- **`MaJourneePage.jsx`** (autre lane) : « 6 prises » y compte toutes les photos. « Sur le toit » dit maintenant les deux faits, « 6 prises » et « 0 sur 6 » demandées.
+
+**Sur le toit**
+- Libellés : deux ou trois lignes, « (avant) » et « (après) » toujours lisibles. Même défaut corrigé sur les vignettes de Fin de journée.
+- « 96 / 222 appareils », pas « panneaux » : le total compte aussi les onduleurs. Quantités sans « .00 ». Le serveur ne sert pas d'unité pour les lignes de consommation : aucune inventée.
+- Étape cochée par erreur : la ligne « Check-list 6 / 11 » ouvre la liste entière, où elle se décoche.
+- Retour du téléphone : le détail est dans l'adresse (`?detail=`), le Retour revient à « Sur le toit ». Les volets du bas (Scanner, micro, check-list) ne sont pas dans l'adresse : le Retour y quitte encore l'écran.
+- Corbeilles 44 px (48 sur les photos), cases 48 px dans le détail, « Check-in » neutre après l'arrivée, sept phrases « Chargement… » corrigées, Scanner avec code-barres, tons de « suivante » et des étapes 4 et 5.
+- Trouvé en route : les photos sans créneau (`sans_creneau`) n'étaient affichées nulle part dans le détail ; elles le sont sous « Hors créneau ». La barre d'onglets du détail s'écrasait sur une longue page.
+
+**Fin de journée**
+- 844 px dans les deux états mesurés : tout fait, et chantier à nettoyer avec refus de la 4e photo. Mot, « Dicter », ligne du nettoyage et refus aux cotes de la maquette.
+- Pied : « Le client verra les photos relues par le bureau. » et non « Le client reçoit… » : rien ne part tout seul (D-CHL5-4). « L'intervention reste ouverte » est dit après « Terminer ».
+- G1 : le choix de photos n'a pas de file hors ligne ; il n'est pas mis en attente, l'écran le dit et demande de le refaire. Même vérité pour le mot, le lien du compte rendu, la signature des consignes, la fiche et les suppressions.
+- Trouvé en route : une photo ni envoyée ni mise en file était comptée « prise » ; elle ne l'est plus.
+
+**Reste faux, hors de mes fichiers** : le message général d'`api/axios.js` (« Connexion perdue. Vos saisies sont conservées… ») s'affiche encore une fois par coupure, en plus de la phrase vraie, pour les gestes sans file. Le choix des photos, lui, est déjà exclu.
+
+**Contrôles** : 1 164 tests verts (`features/installations`, `pages/installations`, `pages/interventions`, `styles`), eslint propre à chaque commit, `check_forme_code.py`, `check_ownership.py`, `check_api_contract.py` OK. Sans les correctifs : 7 tests rouges sur « Sur le toit », 19 sur les panneaux, 14 sur Fin de journée. Hauteurs mesurées sur un rendu local 390 × 844 à données fictives. **Rien n'a été rejoué sur la pile réelle.**
+
+## Suite : verdict du tour 2
+
+**Qui a pris quoi, avec la session « écran Ma journée »** (écrit avant la suite du travail, pour éviter le double travail)
+- **Pris ici** : la page « Sur le toit » sans réseau (donc « Continuer le chantier » vu depuis Ma journée), les onglets Photos et Numéros de série sans réseau, les photos montrées deux fois (G1 à G4 de `verdicts-2/TelJournee.md`), et l'arrêt du relevé de position après « Terminer la journée ».
+- **Touché dans `MaJourneePage.jsx`** (fichier de l'autre lane) : la règle « journée finie » vient maintenant de `terrain/etatJournee.js` (même nom, toujours exporté), et le suivi s'arrête aussi quand le retour est noté sans « Terminée ».
+- **Laissé à l'autre lane** : G5 à G10, les écarts E1 à E9, et tout le reste de `MaJourneePage.jsx`, `GpsTrackingToggle.jsx`, `readCache.js`, `saisiesEnAttente.js`.
+
+**Fusion avec `lane/l5ch3-journee`** (conflit sur `MaJourneePage.jsx`)
+- **Gardé de l'autre lane** : sa garde d'avance des feuilles du jour (une fois par arrêt, sans message, reprise après un échec), la copie de « Demain », la fiche `series` = `{ lignes, attendus }`, le retrait de son groupe « Sans emplacement », la mise en forme.
+- **Gardé d'ici** : la règle commune de fin de journée et l'arrêt du suivi.
+- **Fondu en un** : ma propre garde d'avance est retirée. `terrain/copieTerrain.js` lit et met à jour ses fiches. Seul ajout : les consignes de sécurité (`securite`), donc cinq fiches par arrêt. La copie locale en garde 30 : au-delà de six arrêts par jour environ, les plus anciennes sortent.
+
+**À fermer ailleurs ou à décider**
+- **Positions après la fin de journée, côté serveur.** D'après le code (`views/gps_tracking.py`, `_intervention_du_ping`), le serveur accepte une position tant que l'intervention est « en route » ou « sur site », sans regarder `retour_depot_le`. Le téléphone n'en envoie plus ; le refus reste à écrire dans le lot serveur.
+- **Heures : la demande n'est pas suivie, elle est fausse.** Le Maroc est à l'heure universelle depuis le 20/09/2026 (`zdump -v Africa/Casablanca`, base 2026e : UTC+0 à partir du 20/09/2026 01:00 UTC). Le 24/12/2026, 08:12 universel = 08:12 à Casablanca. Un navigateur qui lit 09:12 a probablement une base de fuseaux plus ancienne. Rien changé.
+- **« Installation et mise en service » dans le matériel.** La réponse servie n'a aucun champ qui distingue une prestation ; l'écran ne filtre pas sur le nom. `field_services.py` écarte déjà les articles de nature « service » : l'article de la pile n'est sans doute pas classé ainsi (à vérifier au catalogue).
+- **« Utilisé » à 216.** Le serveur propose le prévu moins le déjà posé (`field_capture.py`). L'écran le dit et offre « Reprendre N » d'après les numéros relevés sur cette intervention ; rien n'est repris tout seul.
+- **Ordre des 3 photos.** Le serveur ne le garde pas : il est gardé sur ce téléphone seulement.
+
+**Sur le toit**
+- **Photo sans réseau (grave).** Cause : toute lecture ratée de la journée était prise pour « pas dans votre journée ». L'écran était démonté, donc plus rien n'écoutait le retour du réseau. Maintenant l'arrêt reste, ou vient de la copie ; la photo attend sur sa tuile puis passe à « prise » sans quitter l'écran.
+- Photos et Numéros de série s'utilisent sans réseau, saisies « à envoyer » visibles et comptées. La signature de sécurité n'a pas de file : l'écran le dit.
+- Position et heure de la prise partent avec la photo, même rejouée plus tard.
+- Onglet Fiche : il dit qu'il n'y a pas de fiche à remplir, ou que la lecture a échoué.
+- Pastille d'envoi et compte des photos lisent la même file.
+- Forme : noms courts en Sécurité (« … et 4 autres »), « suivante » en 12 px sous le libellé, pastilles brunes, « En cours » dans la police du texte, chevron sorti de l'alignement, libellés à x 84, heure entière sous les vignettes. Libellé long : l'icône rejoint « suivante » sur la dernière ligne, pour que « (avant) » reste lisible.
+- Trajet (aucun détail reçu, lu sur la capture) : heure seule pour un fait du jour, gestes déjà faits marqués « déjà noté ».
+
+**Fin de journée**
+- **Position après « Terminer » (grave).** La fin de journée est notée aussi sur le téléphone ; Ma journée, Sur le toit et Fin de journée la lisent. Un nouveau départ du dépôt la rouvre. Cause probable du constat, non rejouée : un départ horodaté après le retour, lu comme une reprise.
+- Mot pour demain : brouillon gardé (Retour, rechargement). La note n'a pas de file : sans réseau, elle reste dans le champ avec « Envoyer le mot ».
+- Rouvert, l'écran dit la journée terminée, envoyée ou en attente, et montre le mot. Exception : le dernier jour, si l'intervention n'est pas passée à « Terminée », il dit pourquoi.
+- Confirmation avant de terminer ; compteur de photos à jour ; durée sur site calculée depuis l'arrivée tant que le retour n'est pas noté.
+- « Voir les N autres » devient la sixième case ; étiquettes de 22 px sur une ligne ; « 1 envoi partira », « Chantier nettoyé ».
+
+**Contrôles** : 1 303 tests verts (`features/installations`, `pages/installations`, `pages/interventions`, `styles`), 60 tests `node --test`, eslint propre, `check_forme_code.py`, `check_ownership.py`, `check_api_contract.py` et `check_duplicats_litteraux.py` OK (le bloc `596f86d570b4` est dans l'utilitaire de test commun, liste d'exceptions inchangée). Sans les correctifs, 9 des 11 nouveaux tests échouent sur « Sur le toit », 9 sur 11 sur les panneaux, 11 sur 17 sur Fin de journée. Rendu local 390 × 844 à données fictives : 844 px dans les douze états, bandeau d'envoi entier avec onze photos. Ce rendu utilise une police de repli plus large que la vraie. **Rien n'a été rejoué sur la pile réelle.** Position (latitude, longitude) d'une prise en rafale : câblée, sans test propre.
+
+**Commits** : regroupés par écran plutôt qu'un par défaut, les corrections hors réseau partageant les mêmes lignes. `verdicts-2/TelIntervention.md` et `TelPhotos.md` n'étaient pas sur la branche du lot : travail fait d'après le message reçu.
+
+## Suite : trois restes du second rejeu de P4 (tête `efd8759f37`)
+
+- **P42-09, « Sécurité, En cours » au chargement : corrigé.** Tant que la sécurité n'est pas lue, « Sur le toit » montre une forme d'attente, sans étape ni compte, et « Prendre la photo suivante » attend aussi. Si la lecture échoue sans copie, l'étape s'ouvre sans la pastille « En cours ».
+- **P42-10, une prestation dans « Il me manque » : à renvoyer au serveur, rien changé à l'écran.** La liste vient de `preparation/` ; ses lignes (`PreparationMaterielLigneSerializer`) portent `produit`, `designation`, `quantite_requise`, `charge`, `manquant`, `quantite_manquante`, `ordre` : aucun type. Filtrer sur le nom serait une devinette. Le serveur retire déjà les prestations (`field_services.py::_sync_materiel`), mais seulement si la nomenclature gelée ou la catégorie du produit dit `service`. L'article montré n'est donc sans doute classé `service` ni dans l'une ni dans l'autre (non vérifié sur la pile). À faire : classer sa catégorie, ou servir une nature par ligne ; la préparation profite du même correctif.
+- **« Sur site depuis 08:12 » après la fin de journée : corrigé sur le téléphone, reste un cas au bureau.**
+  - « Ma journée » dit l'heure de fin dans tous les cas où la journée est terminée, y compris le dernier jour et sans réseau (heure notée sur le téléphone). « Sur le toit » dit la même heure.
+  - Au bureau, « Aujourd'hui » écrit « Sur site depuis … » quand le serveur sert `sur_site`. `synthese_chantiers.py::_statut_terrain` ne reconnaît la fin que si le retour est POSTÉRIEUR à l'arrivée. Cause probable du constat : l'arrivée d'essai est à 08:12, or la tête rejouée date de 04:32 (heure universelle) ; un retour noté avant 08:12 y est ignoré. Avec de vraies heures, le cas ne se produit pas. À confirmer en rejouant avec une arrivée passée.
+
+**Fusion** de `origin/dev-l5-chantiers-lot3` (`--no-ff`) : aucun conflit.
+
+**Contrôles** : `features/installations`, `pages/installations`, `pages/interventions`, `styles` : 1 383 tests verts, **1 rouge qui n'est pas de cette lane** : `PlanificationPage.test.jsx`, « ACHT1527 · charge lue sur `premier_jour` / `dernier_jour`, conflit nommé par une personne ». Il échoue aussi sur la fusion seule, sans ces changements ; il est à la lane Planning, non touché. eslint propre. Rendu local 390 × 844 : 844 px, état de chargement compris. Rien rejoué sur la pile réelle.
