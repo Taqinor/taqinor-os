@@ -7,7 +7,7 @@ import { cleDuCorps, oublierCle } from './cleIdempotence'
 import useResource from '../../hooks/useResource'
 import useSuiviJob from './production/useSuiviJob'
 import Pourquoi from './commun/Pourquoi'
-import { formatNumber } from '../../lib/format'
+import { formatNumber, formatPercent } from '../../lib/format'
 import { texteBloquant } from './refusDevis' // T4-X9-010 — LE nettoyage de T4-X5-007 (aucune clé interne à l'écran)
 import { PARAM_ONGLET } from './atelier/onglets'
 import { ecouterResultat } from './atelier/resultatPartage'
@@ -114,7 +114,7 @@ const ecart = (v, decimales = 0) => ou(v, (x) => {
   return `${n > 0 ? '+' : '−'}${texte}`
 })
 
-const pourcentage = (v) => ou(v, (x) => `${(Number(x) * 100).toFixed(1).replace('.', ',')} %`)
+const pourcentage = (v) => ou(v, (x) => formatPercent(Number(x) * 100, { decimals: 1 })) // le PR, comme au héros de Résultats
 
 function orientationTexte(o) {
   if (!o) return null

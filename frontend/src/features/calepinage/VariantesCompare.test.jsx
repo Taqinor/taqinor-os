@@ -913,3 +913,14 @@ describe('VariantesCompare — N25, N26 (rejeu navigateur)', () => {
       .toHaveTextContent('Lecture seule : la conception ne peut pas être modifiée.')
   })
 })
+
+describe('VariantesCompare — format du PR', () => {
+  it('UN-CHIFFRE-FORMAT — le PR est écrit comme au héros de Résultats (formatPercent, une décimale)', async () => {
+    mocks.comparer.mockResolvedValue({ data: { ...CONTRAT, lignes: CONTRAT.lignes.map(
+      (l) => (l.production ? { ...l, production: { ...l.production, performance_ratio: 0.8005 } } : l)) } })
+    rendre()
+    const tableau = await screen.findByTestId('cal-tableau-variantes')
+    expect(tableau).toHaveTextContent('80,1 %')
+    expect(tableau).not.toHaveTextContent('80,0 %')
+  })
+})
