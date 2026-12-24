@@ -46,6 +46,8 @@ autres.
 """
 from __future__ import annotations
 
+from django.db.models import prefetch_related_objects
+
 from apps.stock.selectors import specs_for_produit, type_fiche_produit
 from apps.ventes.selectors import get_devis_by_pk, lignes_produits_calepinage
 
@@ -263,9 +265,13 @@ def _produit_actif(company, identifiant, type_fiche):
     famille), sinon ``None``."""
     from apps.stock.selectors import produits_par_type_fiche_qs
 
+    from ..selectors import _lu_pour_le_detail
+
     if company is None or not isinstance(identifiant, int) or isinstance(identifiant, bool):
         return None
-    return identifiant if produits_par_type_fiche_qs(company, type_fiche).filter(pk=identifiant).exists() else None
+    actif = _lu_pour_le_detail(('produit_actif', company.pk, identifiant, type_fiche), lambda: (
+        produits_par_type_fiche_qs(company, type_fiche).filter(pk=identifiant).exists()))
+    return identifiant if actif else None
 
 
 #: Critique lot 24 (constat 3) — le libellé dit du type de fiche attendu (choix de ``FicheTechnique.TypeFiche``).
@@ -680,7 +686,10 @@ def equipements_du_calepinage(calepinage):
     if devis is None:
         return {'calepinage': calepinage.pk, 'devis': None, **resultat}
 
-    for ligne in lignes_produits_calepinage(devis):
+    lignes = lignes_produits_calepinage(devis)
+    # Les fiches de toutes les lignes en UNE requête, pas une par ligne.
+    prefetch_related_objects([ligne['produit'] for ligne in lignes], 'fiche_technique')
+    for ligne in lignes:
         famille = BUCKET_PAR_TYPE_FICHE.get(type_fiche_produit(ligne['produit']))
         if famille in (None, 'batterie') or resultat[famille] is not None:
             # famille inconnue, batterie (ci-dessous), ou déjà servie par une ligne antérieure — la
