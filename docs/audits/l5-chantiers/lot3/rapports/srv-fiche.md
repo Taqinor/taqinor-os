@@ -1,5 +1,16 @@
 # Rapport du lot `srv-fiche` (24/12/2026, branche `lane/l5ch3-srv-fiche`)
 
+> **En tête, 24/12/2026 : date fausse du début de pose sur la page du client (régression du tour 8), corrigée, tests NON LANCÉS.** La fonction `debuts_reels_de_pose` venait du commit `fbe24b2dbb` (« Début réel de pose : la carte, la fiche et la page du client lisent la même fonction en lot ») ; corrigée ici à la demande de l'orchestrateur, règle dans `installations/jours_reels.py`.
+> - Cause, lue dans le code : sans journée faite, le début se repliait sur le jour du passage à « En cours » noté au journal. Repli supprimé de `selectors_lot` et de `entete_chantier._date_atteinte` ; le test qui le figeait est retiré.
+> - Ordre, durci après la contre-vérification : (a) arrivée POINTÉE d'une intervention de pose, (b) date de pose réelle saisie, (c) date prévue, dite prévue. `date_realisee` et le statut d'une intervention ne sont plus jamais des sources.
+> - Pose finie sans (a) ni (b) : `pose.periode` = « pose prévue le 10 déc. — terminée », étape « Pose » sans date, pas de « La pose a commencé. ». Sans aucune date : tout à `null` côté client, « à renseigner » sur la frise du bureau.
+> - Précision ajoutée : le système remplit seul `date_pose_reelle` au clic « Installé ». Une valeur égale au jour de ce clic au journal n'est pas retenue. Limite : une vraie saisie datée de ce même jour est écartée aussi.
+> - Effet à connaître : une équipe qui ne pointe pas son arrivée laisse la pose « prévue », même « En cours », jusqu'à la saisie de la date réelle.
+> - Tests par la route de la page du client (`tests_suivi_client.py`) : `test_pose_pointee_il_y_a_huit_jours_statuts_cliques_aujourd_hui`, `test_trou_1_pose_sans_date_prevue_terminee_en_retard_aucune_date`, `test_trou_2_faite_et_cliquee_le_lendemain_du_jour_prevu`. Les tests carte, matériel et prochaine action qui dataient une pose par son statut pointent maintenant l'arrivée.
+> - Les chantiers 74, 75 et 77 n'ont pas été relus : leurs données ne sont pas accessibles d'ici. À rejouer sur la pile.
+> - Écran à faire : `SuiviClient.jsx::avecLeJourDeLaPose` date l'étape « Pose » avec `pose.date_debut` même quand le serveur sert `date` à `null` ; il doit alors écrire « prévue ». Aucun écran ne lit encore `pose.periode` : la phrase est servie, pas affichée.
+> - Reste, non touché : pour le client, « mise en service », « réception » et « matériel commandé » sans date saisie prennent encore le jour du clic ; « Votre pose est planifiée. » est datée du passage au journal.
+
 **Aucun test Django n'a été lancé** (ni Django ni base dans cette session) : chaque test est écrit, « non lancé ». Contrôles relancés sur la branche entière, sorties : flake8 (120) et py_compile sans erreur ; `lint-imports` « Contracts: 22 kept, 0 broken » ; `check_forme_code --base origin/main` « OK — forme du code conforme (C20) » ; `check_ownership` « OK — 20595 fichiers » ; `check_api_shapes` « OK : 369 endpoint(s) » ; `check_tenant_isolation`, `check_fk_scoping`, `check_api_contract`, `check_action_permission_override` OK. `check_openapi_schema` : non exécutable ici (« No module named 'django' »).
 
 - **Contrats** : `6026f672` (premier commit), puis `093523d6` (retrait) et l'ajout photo / origine d'une réserve.
@@ -195,3 +206,37 @@ Aucun test Django lancé ici (ni Docker ni base) : ceux qui suivent sont écrits
 - Masque du ticket SAV : la liste et la fiche SAV elles-mêmes ne masquent pas les montants (retiré par `7b63ed519b`). Le Technicien lit donc encore le montant sur SON ticket ouvert dans le SAV, plus dans la recherche.
 - Un profil sans le droit des montants peut encore trouver SON ticket en tapant le chiffre exact ; le chiffre ne lui est pas montré.
 - `docs/openapi-schema.yml` à régénérer : `tickets_sav` s'ajoute au détail du chantier.
+
+## Tour 8 (24/12/2026)
+
+**Aucun test Django lancé ici** (Django absent) : les tests ci-dessous sont écrits, « non lancés ». La CI ou la pile doit les confirmer.
+
+| Point | État | Commit |
+|---|---|---|
+| (1) P47-03 recherche globale | DÉJÀ FAIT au tour 7 | `7f4fe1fb96` |
+| (2) P47-05 refus SAV servi en liste vide | DÉJÀ FAIT au serveur au tour 7 ; l'écran doit lire `tickets_sav.motif` | `76d84171d2` |
+| (3) « Planifié » écrit deux fois | CORRIGÉ à la source, non lancé | `8cbee6f1ff` |
+| (4) T7-4 et (a) dossier réseau | CORRIGÉ, non lancé | `4984836129` |
+| (5) T7-5 matériel sans liste | CORRIGÉ, non lancé | `c4dd3823b9` |
+| (b) période de pose | CORRIGÉ AU SERVEUR, non lancé | `dc9499a968` |
+| (6) ACHT1520 | clause fermée d'après le texte de la tâche, non lancé | `7bab3f70ee` |
+
+**(3)** Les deux émetteurs étaient dans `services.changer_statut_chantier` : `log_changes` (le changement), puis `log_passage_a_planifie` (une note). Le second complète maintenant la ligne du premier. Le journal, `historique/` et le fil en servent une. Les anciens couples de lignes restent fondus au fil ; `historique/` les montre encore pour ces chantiers.
+
+**(4) et (a)** `non_concerne` est aussi la valeur de départ : la donnée ne distinguait pas une réponse d'un vide. Un PATCH qui ENVOIE `dossier_statut` ou `regime_8221` à `non_concerne` retient la réponse (`custom_data`, clé interne non écrivable, sans migration) ; une autre valeur la retire. `carte_chantier.verdict_du_dossier` dit alors « Non concerné », acquis ; sinon « à renseigner ». Fiche, carte, Matériel, Planning, synthèse et pièce de la Réception lisent ce verdict ; docstring corrigée. Conséquence : tous les chantiers existants restés à « non concerné » passent à « à renseigner » jusqu'à ce que quelqu'un réponde, même si la valeur avait été choisie exprès. Les verrous d'étape ne changent pas. Une création de chantier par POST ne vaut pas réponse.
+
+**(5)** Sans article compté : `ok` faux, « Liste du matériel », « à renseigner » ; « Aucun matériel à livrer » coché si toute la liste est au catalogue (prestations). Ce manque avertit et baisse `nombre_ok`, sans rendre `pret_a_poser.ok` faux : la règle « Nomenclature vide ne bloque pas » est gardée. Aujourd'hui dit « Liste du matériel à renseigner, acompte reçu, … ».
+
+**(b)** `periode_pose.periode_de_pose` : pose finie = premier et dernier jour réellement faits. Nouvelle clé `periode` (« pose du 10 au 12 déc. », `null` avant la fin) dans `equipe_pose` et dans `suivi_client.pose`. Même source pour l'en-tête, la frise (mention « jusqu'au 12 déc. »), la carte, la Réception, l'aperçu et la page publique. Sans aucun fait enregistré, un chantier installé garde sa date prévue. Non touché : le Gantt (dates prévues) et les actes, qui impriment encore la dernière date prévue pour un chantier installé (`date_de_pose_pour_acte`).
+
+**(6)** Le texte du contre-jugement G n'est dans aucune branche lue (seuls les jugements A à E y sont, et B dit ACHT1520 TENUE). La clause fermée est donc déduite du texte de la tâche : l'étape passée « Pose planifiée » ne donnait aucune nouvelle. Elle donne « Votre pose est planifiée. », au jour noté au journal, si une date de pose existe. Le cas entier de la tâche (garantie, deux étapes, photo relue, puis rien) a son test par la page publique. À confronter au texte de G.
+
+### À faire par l'écran
+- `FicheChantier.jsx` (en-tête) : écrire `equipe_pose.periode` quand elle est remplie ; sinon il dira « pose le 10 ».
+- `SuiviClient.jsx` / `ApercuClient.jsx` : même lecture de `pose.periode`.
+- `PretAPoser.jsx::aTrancher` : à retirer. Il remet « à renseigner » un « Non concerné » que le serveur dit acquis, dès que `regime_suggere` diffère.
+- `InstallationDetail.jsx` (vers 1537) : offrir « Non concerné » comme choix explicite, distinct de « À renseigner ». Sans lui, on ne peut répondre qu'après être passé par une autre valeur.
+- `chantier_pret_a_poser.json`, `exemple_vide` : garde l'ancienne ligne « Matériel complet » sans valeur, car `PretAPoser.test.jsx` compte dessus ; à changer avec ce test.
+
+### Contrôles
+flake8 et compilation sans erreur ; `lint-imports` « 22 kept, 0 broken » ; `check_api_shapes`, `check_api_contract`, `check_ownership`, `check_tenant_isolation`, `check_stages`, `check_tests_source_regex`, `check_forme_code` (bases `main` et lot 3) OK. `docs/openapi-schema.yml` à régénérer par l'orchestrateur.

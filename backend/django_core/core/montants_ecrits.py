@@ -26,7 +26,8 @@ Ce qui n'en est pas un : un mot d'argent SANS nombre introduit (« Prix du
 câble à revoir, rangée 3 panneau 12 ») ; « remise en état » (pas une remise
 d'argent) ; un nombre suivi d'un nom d'objet ou d'un mois (« avoir 3 câbles »,
 « doit poser 4 chevrons », « le 15 janvier ») ; « doit revenir le 15 » ; un
-téléphone, même après « prix convenu » ; un rang ou une référence (« Tranche 2
+téléphone, même après « prix convenu » ; « montant » pièce de structure
+(« Montant 45 tordu ») ; un rang ou une référence (« Tranche 2
 du chantier », « semaine 12 », « Facture ONEE 45872 ») ; un nombre nu ailleurs
 (« 96 panneaux », « 3 jours », « 10 mm² », une date, « 15 % du solde ») ; un
 mot qui commence comme une devise (« européenne », « Eurotherm »)."""
@@ -43,21 +44,26 @@ _FIN = r"(?![^\W\d_])"          # la devise finit le mot (pas « Eurotherm »)
 _DEBUT = r"(?<![^\W_])"         # la devise commence le mot
 _LETTRES = (r"z[ée]ro|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize"
             r"|quatorze|quinze|seize|vingts?|trente|quarante|cinquante|soixante|cents?|mille"
-            r"|millions?|milliards?|et|demi")
+            r"|millions?|milliards?|et|demie?|briques?")
+
+#: Le début d'une FOURCHETTE : « entre 900 et », « de 900 à », « 900 - ».
+_FOURCHETTE = (rf"(?:(?:\bentre\s+{_NOMBRE}\s+et\s+|\bde\s+{_NOMBRE}\s+[àa]\s+|(?<![\w/.,-])\d+[-–](?=\d))\s*)?")
 
 #: Nombre puis devise, devise puis nombre, somme en lettres, devise seule.
 AVEC_DEVISE = re.compile(
-    rf"(?P<n>{_NOMBRE})[\s{_ESP}]*-?[\s{_ESP}]*(?:(?P<k>mille|k)[\s{_ESP}]+)?(?P<d>{_DEVISE}){_TAXE}{_FIN}"
+    rf"{_FOURCHETTE}(?P<n>{_NOMBRE})[\s{_ESP}]*-?[\s{_ESP}]*(?:(?P<k>mille|k)[\s{_ESP}]+)?(?P<d>{_DEVISE}){_TAXE}{_FIN}"
     rf"|{_DEBUT}(?P<d2>{_DEVISE}){_TAXE}{_FIN}[\s{_ESP}]*[:.=]?[\s{_ESP}]*(?P<n2>{_NOMBRE})"
     rf"|(?:\b(?:{_LETTRES})\b[\s-]+)*(?:de\s+|d['’])?\b(?:dirhams?|euros?)\b"
     rf"|(?:\b(?:{_LETTRES})\b[\s-]+)+(?:dhs?|mad)\b"
+    rf"|(?<![\w/.,-])\d{{3,}}(?:[{_ESP}]\d{{3}})*\s+balles\b"      # argot : « 900 balles »
     rf"|درهم|دراهم",
     re.IGNORECASE)
 
 #: Les NOMS d'argent : un nombre NU qu'ils introduisent est un montant.
 _MOT_D_ARGENT = re.compile(
-    r"\b(?:retenues?|factures?|prix|montants?|acomptes?|soldes?|avoirs?\s+d[e'’]|totaux|total"
-    r"|p[ée]nalit[ée]s?|marges?|tarifs?|cautions?|primes?"
+    r"\b(?:retenues?|factures?|prix|acomptes?|soldes?|avoirs?\s+d[e'’]|totaux|total"
+    r"|montants?(?=\s*(?:[:=]|d[eu]\b|d['’]|des\b|total|ttc|ht|convenu|restant|pay|vers))"
+    r"|p[ée]nalit[ée]s?|marges?|tarifs?|cautions?|primes?|avances?|suppl[ée]ments?|gestes?\s+commercia\w+"
     r"|remises?(?!\s+en\s+(?:[ée]tat|place|service|conformit[ée]|route|main|peinture))"
     r"|co[uû]ts?|tranches?|devis\s+(?:de\b|d['’]|[àa]\b)|ch[èe]ques?|virements?|esp[èe]ces"
     r"|r[èe]glements?|encaissements?|paiements?|reste\s+[àa]\s+(?:payer|r[ée]gler|verser|encaisser))",
@@ -67,18 +73,35 @@ _MOT_D_ARGENT = re.compile(
 #: encore 3 200 ») — jamais « doit revenir le 15 ».
 _VERBE_D_ARGENT = re.compile(
     r"\b(?:pa(?:ie(?:nt|ra|s)?|y(?:e|é|ée|és|ées|er|ez|ons|ait|aient|ant|era|eront))|r[ée]cup[éè]r\w+"
-    r"|doi(?:t|s|vent)|d(?:oi)?ve\w*|devoir|devait|d[uû]e?s?|encaiss\w+|vers(?:e|é|er)\w*"
+    r"|doi(?:t|s|vent)|d(?:oi)?ve\w*|devoir|devait|d[uû]e?s|dûe?|due|encaiss\w+|vers(?:e|é|er)\w*"
+    r"|ret(?:ien(?:t|s|nent|dra)|en(?:u|ue|us|ir|ait|ons|ez))|co[uû]t(?:e|ent|ait|era|[ée]|er)|r[ée]clam\w+"
     r"|r[èeé]gl(?:e|é|er)\w*|rembours\w*|factur(?:e|é|er)\w*)(?![^\W\d_])", re.IGNORECASE)
 #: Un nombre nu SUIVI d'un verbe d'argent (« reste 4 500 à encaisser »).
 _A_PAYER = re.compile(
     r"[\s\u00a0\u202f]+(?:[àa]\s+(?:encaisser|payer|r[ée]gler|verser|facturer|rembourser)"
-    r"|cash|comptant|en\s+(?:esp[èe]ces|liquide)|ttc|ht)\b", re.IGNORECASE)
+    r"|cash|comptant|(?:en\s+)?(?:esp[èe]ces|liquide)|en\s+ch[èe]que|par\s+(?:ch[èe]que|virement)|ttc|ht"
+    r"|(?:de\s+|d['’])(?:retenue|solde|acompte|remise|p[ée]nalit[ée]|caution|avoir|frais)s?)\b", re.IGNORECASE)
+#: « Reste 7 500 à la livraison » : trois chiffres au moins, jamais « reste 2 à poser ».
+_RESTE = re.compile(rf"\breste(?:nt)?\s+(?:encore\s+)?(?=\d{{3}}|\d{{1,3}}[{_ESP}]\d{{3}})", re.IGNORECASE)
+#: « Payé 40 000 sur 81 000 » : le second nombre est une somme aussi.
+_SUR_TOTAL = re.compile(r"\s+sur\s+")
+#: « Payé 1200/2400 » : deux sommes, pas une date (trois chiffres au moins).
+_SUR = re.compile(r"\s*:?\s*(\d{3,}\s*/\s*\d{3,})(?!\d)")
+#: Un mot de MESURE dans la proposition : le nombre nu est un relevé
+#: (« Compteur total : 45872 », « Pression réglée : 3 »), jamais une somme.
+_MESURE = re.compile(
+    r"\b(?:compteurs?|pression|tension|index|relev[ée]s?|production|puissance|temp[ée]rature|intensit[ée]"
+    r"|courant|couple|serrage|r[ée]sistance|isolement|d[ée]bit|niveau|longueur|hauteur|largeur|distance"
+    r"|nombre|quantit[ée]|modules?|panneaux?|onduleurs?|batteries|coffrets?|crochets?|rails?|pi[èe]ces?"
+    r"|strings?|cha[îi]nes?|fr[ée]quence|inclinaison|azimut"
+    r"|irradiance|rendement|capacit[ée]|section|calibre)\b", re.IGNORECASE)
+_DEBUT_DE_PROPOSITION = re.compile(r"[,;!?\n]|\.(?:\s|$)")
 #: Avant le nombre, ce qui en fait un RANG ou une RÉFÉRENCE (« semaine 12 »,
 #: « Pays 212 », « Facture ONEE 45872 » : un sigle, pas une devise).
 _RANG = re.compile(
     r"(?:\b(?:semaine|rang[ée]e|panneau|[ée]tage|lot|phase|ligne|string|page|zone|num[ée]ro|pan|poste|pays|code"
     r"|r[ée]f[ée]rence|r[ée]f|bon|dossier)|n[°o]\.?)\s*$", re.IGNORECASE)
-_SIGLE = re.compile(r"\b(?!(?:DHS?|MAD|TTC|HT|EUR|USD|TVA)\b)[A-Z]{2,}\s$")
+_SIGLE = re.compile(r"\b(?!(?:DHS?|MAD|TTC|HT|EUR|USD|TVA|DE|DU|DES|LE|LA|UN)\b)([A-ZÀ-Ý]{2,})\s$")
 #: Un petit nombre suivi de « du / de la / des » est un rang (« Tranche 2 du
 #: chantier », « Montant 3 du portique »).
 _RANG_DU = re.compile(r"\s+(?:du|des|de\s+la|de\s+l['’])\b", re.IGNORECASE)
@@ -100,7 +123,7 @@ _QUANTITE = re.compile(
     r"[\s\u00a0\u202f]+(?!(?:sans|dans|mais|puis|vers|sous|plus|moins|alors|apr[èe]s|hors|toujours|jamais|nous|vous"
     r"|tous|toutes|depuis|pr[èe]s|tr[èe]s|parfois|vers[ée]s|pay[ée]e?s|remis|re[çc]ue?s|dus|dues|encaiss[ée]e?s"
     r"|r[ée]gl[ée]e?s|restante?s|nets|bruts|dirhams|euros|factur[ée]e?s|rembours[ée]e?s|convenue?s|pr[ée]vue?s"
-    r"|promise?s|comptants?|des|les|ces|ses|mes|tes|nos|vos|d[èe]s|pas|ils|cas|bas|ttc)\b)"
+    r"|promise?s|comptants?|esp[èe]ces|des|les|ces|ses|mes|tes|nos|vos|d[èe]s|pas|ils|cas|bas|ttc)\b)"
     r"(?:[^\W\d_]{2,}[sx]\b|janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre"
     r"|novembre|d[ée]cembre|c[âa]ble|chevron|tuile|rail|crochet|panneau|module|onduleur|batterie|coffret"
     r"|disjoncteur|rang[ée]e|[ée]tage)\b",
@@ -123,9 +146,14 @@ _NU = re.compile(
 def _est_une_somme(texte, nombre):
     """Le nombre nu n'est ni un téléphone ni une quantité d'objets."""
     avant = texte[:nombre.start()]
+    sigle = _SIGLE.search(avant)
+    if sigle and (_MOT_D_ARGENT.fullmatch(sigle.group(1)) or _VERBE_D_ARGENT.fullmatch(sigle.group(1))):
+        sigle = None                     # « SOLDE 4 500 » : un mot d'argent crié, pas un sigle
+    depart = max((m.end() for m in _DEBUT_DE_PROPOSITION.finditer(avant)), default=0)
     return not (_TELEPHONE.match(texte, nombre.start())
                 or _QUANTITE.match(texte, nombre.end())
-                or _RANG.search(avant) or _SIGLE.search(avant)
+                or _MESURE.search(avant, depart)
+                or _RANG.search(avant) or sigle
                 or (len(nombre.group()) <= 2 and _RANG_DU.match(texte, nombre.end())))
 
 
@@ -139,11 +167,23 @@ def portees(texte):
         for mot in mots.finditer(texte):
             fin = _FIN_DE_PROPOSITION.search(texte, mot.end())
             borne = fin.start() if fin else len(texte)
+            sur = _SUR.match(texte, mot.end())
+            if sur:
+                trouvees.append(sur.span(1))
             for m in _NU.finditer(texte, mot.end(), borne):
                 if lien.fullmatch(texte, mot.end(), m.start()) and _est_une_somme(texte, m):
                     trouvees.append(m.span())
     trouvees += [m.span() for m in _NU.finditer(texte)
                  if _A_PAYER.match(texte, m.end()) and _est_une_somme(texte, m)]
+    for reste in _RESTE.finditer(texte):
+        m = _NU.match(texte, reste.end())
+        if m and _est_une_somme(texte, m):
+            trouvees.append(m.span())
+    for _debut, fin in list(trouvees):
+        sur = _SUR_TOTAL.match(texte, fin)
+        m = sur and _NU.match(texte, sur.end())
+        if m and _est_une_somme(texte, m):
+            trouvees.append(m.span())
     sortie = []
     for debut, fin in sorted(set(trouvees)):
         if sortie and debut < sortie[-1][1]:
@@ -206,41 +246,125 @@ def sans_montant(texte, mention, expression=False):
     return '\n'.join(sortie)
 
 
-#: Ce qui ouvre la PROPOSITION qui porte un montant (retiré avec elle) …
-_OUVRE = re.compile(r"\s*[,;]\s*|\s+[-–—]\s+|\s+(?:avec|et)\s+", re.IGNORECASE)
-#: … et ce qui la borne sans partir avec elle (phrase, ligne, parenthèse).
-_BORNE = re.compile(r"[.!?](?:\s+|$)|\n|[()]")
-_FERME = re.compile(r"[,;()\n]|[.!?](?=\s|$)|\s[-–—]\s")
+#: Les BORNES d'une proposition dans un document du client : virgule, point,
+#: point-virgule, saut de ligne, parenthèse, « et », « mais », « puis ».
+_BORNE = re.compile(r"\s*[,;\n()]\s*|\s*[.!?](?:\s+|$)|\s+(?:et|mais|puis)\s+", re.IGNORECASE)
+#: Un mot de DÉFAUT : la proposition qui en porte un n'est jamais coupée.
+_DEFAUT = re.compile(
+    r"\b[àa]\s+(?!(?:payer|encaisser|r[ée]gler|verser|facturer|rembourser)\b)[^\W\d_]+(?:er|ir|re)\b"
+    r"|\b(?:manqu|ab[îi]m|tordu|cass|fendu|ray[ée]|fissur|fuit|d[ée]fectu|desserr|d[ée]coll|rouill|absent|perc"
+    r"|tach|d[ée]chir|[ée]caill|mal\s+(?:pos|fix|serr))",
+    re.IGNORECASE)
+_ARTICLE = re.compile(r"(?:\b(?:une?|la|le|les|des|du|de|avec|soit|dont)\s+|\bd['’]\s*)$", re.IGNORECASE)
+_PENDANT = re.compile(r"\s+(?:avec|et|mais|puis|de|pour|soit|sans|dont|ou)(?=\s*(?:[,;.!?()\n]|$))", re.IGNORECASE)
+
+
+def _groupe(texte, debut, fin):
+    """La portée du GROUPE du montant : le mot ou le verbe d'argent qui
+    l'introduit, son article, le montant, et « à encaisser » / « cash »."""
+    depart = max((m.end() for m in _BORNE.finditer(texte, 0, debut)), default=0)
+    for mots, lien in ((_MOT_D_ARGENT, _INTRODUIT), (_VERBE_D_ARGENT, _GOUVERNE)):
+        for mot in mots.finditer(texte, depart, debut):
+            if lien.fullmatch(texte, mot.end(), debut):
+                debut = min(debut, mot.start())
+    while True:
+        article = _ARTICLE.search(texte, depart, debut)
+        if not article:
+            break
+        debut = article.start()
+    suite = _A_PAYER.match(texte, fin)
+    return debut, (suite.end() if suite else fin)
+
+
+def _propre(texte):
+    """Ponctuation et espaces remis d'aplomb après un retrait."""
+    for _ in range(4):
+        texte = _PENDANT.sub('', texte)
+        texte = re.sub(r"[ \t]{2,}", ' ', texte)
+        texte = re.sub(r"[ \t]+([,.)])", r"\1", texte)
+        texte = re.sub(r"\n\s*\n", '\n', texte)
+        texte = re.sub(r"\(\s+", '(', texte)
+        texte = re.sub(r"([,;])(?:\s*[,;])+", r"\1", texte)
+        texte = re.sub(r"[,;]\s*([.!?])", r"\1", texte)
+        texte = re.sub(r"([.!?])(?:\s*[.!?,;])+", r"\1", texte)
+        texte = re.sub(r"(\s[-–—])(?:\s+[-–—])+(?=\s|$)", r"\1", texte)
+        texte = re.sub(r"\s+(?:et|mais|puis)\s+(?=(?:et|mais|puis)\s)", ' ', texte, flags=re.IGNORECASE)
+        texte = re.sub(r"\(\s*\)", '', texte)
+        texte = re.sub(r"[ \t]+\n|\n[ \t]+", '\n', texte)
+    texte = re.sub(r"^(?:[\s,;.!?–—-]|(?:et|mais|puis)\s)+", '', texte, flags=re.IGNORECASE)
+    texte = re.sub(r"[\s,;–—-]+$", '', texte)
+    texte = re.sub(r"[\s,;–—-]+(?=\s\()", '', texte)
+    return texte[:1].upper() + texte[1:]
+
+
+#: Les mots qui PORTENT une retenue : ils partent avec le montant qu'ils
+#: introduisent ou qualifient, jamais sans lui.
+_RETENUE = re.compile(
+    r"\b(?:(?:on|nous)\s+)?(?:(?:[àa]|de|en)\s+)?(?:reten\w+|retien\w+|d[ée]dui\w+|d[ée]duction|retranch\w+)\b",
+    re.IGNORECASE)
+#: Ce qui explique la retenue (« car le coffret est bruyant ») dit le défaut.
+_RAISON = re.compile(r"\b(?:car|parce\s+qu(?:e\s+|['’]\s*)|puisqu(?:e\s+|['’]\s*))\s*", re.IGNORECASE)
+_VIDE = re.compile(
+    r"\b(?:on|nous|sur|pour|le|la|les|du|de|des|au|aux|solde|facture|prix|total|[àa]|est|sera|seront|a|[ée]t[ée]"
+    r"|et|mais|puis|car)\b", re.IGNORECASE)
+_TROU = '\x00'
+
+
+def _sans_mots(texte):
+    return not any(c.isalpha() for c in _VIDE.sub('', texte))
+
+
+def _sans_orphelins(texte):
+    """Après le retrait d'un groupe de montant (marqué ``_TROU``) : dans SA
+    proposition, le mot de retenue qui le portait part aussi, avec son
+    connecteur ; la raison donnée (« car … ») reste, elle dit le défaut ; ce
+    qui ne dit plus rien (« On », « sur le solde ») part. Jamais un fragment."""
+    while _TROU in texte:
+        ici = texte.index(_TROU)
+        debut = max((m.end() for m in _BORNE.finditer(texte, 0, ici)), default=0)
+        borne = _BORNE.search(texte, ici)
+        fin = borne.start() if borne else len(texte)
+        raison = _RAISON.search(texte, ici, fin)
+        coupe = raison.start() if raison else fin
+        en_tete = not texte[debut:ici].strip()
+        partie = _RETENUE.sub(' ', texte[debut:coupe].replace(_TROU, ' '))
+        if en_tete:
+            # Le montant ouvrait la proposition : son complément (« sur le
+            # coffret ») ne garde que l'objet nommé.
+            partie = re.sub(r"^\s*(?:(?:sur|pour)\s+)+", ' ', partie, flags=re.IGNORECASE)
+        if not _DEFAUT.search(partie) and _sans_mots(partie):
+            partie = ''
+        suite = texte[raison.end():fin] if raison else ''
+        if raison and partie.strip():
+            suite = f' {raison.group()}{suite}'
+        texte = texte[:debut] + partie + suite + texte[fin:]
+    return texte
 
 
 def sans_proposition(texte):
-    """Mode ACTE d'une RÉSERVE (gelé n° 40, règle précisée) — ``texte`` sans
-    la seule PROPOSITION qui porte un montant : du séparateur qui la précède
-    (virgule, point-virgule, tiret, « avec », « et ») jusqu'à sa fin, sans
-    mention de remplacement. Le défaut, la date et le responsable restent :
-    « Onduleur à refixer, retenue de 900 DH jusqu'à la reprise (avant le
-    15/01) » → « Onduleur à refixer (avant le 15/01) ». Peut rendre un texte
-    sans aucun mot du défaut : l'appelant le dit alors (jamais une ligne qui
-    disparaît)."""
+    """Mode DOCUMENT DU CLIENT d'une RÉSERVE (gelé n° 40) — ``texte`` sans la
+    SEULE proposition qui porte un montant, bornée DES DEUX CÔTÉS (virgule,
+    point, point-virgule, saut de ligne, parenthèse, « et », « mais »,
+    « puis ») ; tout le reste demeure, dans l'ordre, sans mention de
+    remplacement. Dans le doute — une borne manque d'un côté, ou la
+    proposition porte un mot de défaut (« à refixer », « abîmé », « manque »…)
+    — le défaut n'est JAMAIS coupé : seul le groupe du montant part
+    (« retenue de 900 DH »). Un second défaut ne disparaît donc jamais.
+    Peut rendre un texte sans aucun mot : l'appelant le dit alors."""
     for _ in range(20):
         trouvees = portees(texte)
         if not trouvees:
             break
-        debut_montant, fin_montant = trouvees[0]
-        avant = texte[:debut_montant]
-        borne = max((m.end() for m in _BORNE.finditer(avant)), default=0)
-        ouvre = [m for m in _OUVRE.finditer(avant) if m.start() >= borne]
-        debut = ouvre[-1].start() if ouvre else borne
-        ferme = _FERME.search(texte, fin_montant)
-        fin = ferme.start() if ferme else len(texte)
-        if not ouvre and ferme and ferme.group() in tuple(',;.!?'):
-            fin = ferme.end()        # proposition en tête : sa ponctuation part avec elle
-        gauche, droite = texte[:debut].rstrip(), texte[fin:].lstrip(' \t')
-        if not gauche or gauche.endswith(('\n', '(')) or gauche[-1] in '.!?':
-            droite = droite[:1].upper() + droite[1:]
-        colle = not gauche or not droite or droite[0] in ',.!?)\n' or gauche.endswith(('\n', '('))
-        texte = gauche + ('' if colle else ' ') + droite
-    return texte
+        debut, fin = _groupe(texte, *trouvees[0])
+        gauche = [m for m in _BORNE.finditer(texte, 0, debut)]
+        droite = _BORNE.search(texte, fin)
+        if gauche and droite and not _DEFAUT.search(texte, gauche[-1].end(), droite.start()):
+            # Proposition bornée, sans défaut : elle part avec la borne de gauche.
+            debut, fin = gauche[-1].start(), droite.start()
+            if gauche[-1].group().strip() in ('(', '.', '!', '?', ''):
+                debut, fin = gauche[-1].end(), droite.end() if droite.group().strip() in tuple(',;.!?') else fin
+        texte = texte[:debut] + f' {_TROU} ' + texte[fin:]
+    return _propre(_sans_orphelins(texte))
 
 
 #: Une réserve dont il ne reste aucun mot du défaut une fois le montant
@@ -259,7 +383,7 @@ def reserve_sans_montant(ligne, numero, langue='fr'):
         return ligne
     reste = sans_proposition(ligne).strip()
     defaut, parenthese, suite = reste.partition('(')
-    if any(c.isalpha() for c in defaut):
+    if not _sans_mots(defaut):
         return reste
     libelle = (RESERVE_SANS_DETAIL.get(langue) or RESERVE_SANS_DETAIL['fr']).format(n=numero)
     return f'{libelle} {parenthese}{suite}'.strip() if parenthese else libelle

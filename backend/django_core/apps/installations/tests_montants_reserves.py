@@ -1,5 +1,9 @@
-"""P45-01 / P45-02 (rejeu des droits du tour 5, lot 3 des chantiers).
+"""Montants réservés au bureau, côté chantiers (né du rejeu des droits du lot 3).
 
+Règle définitive (fondateur, 24/12/2026) : seuls les PRIX sont masqués — le
+Technicien lit tous les textes, seule l'expression du montant devient la
+mention ; un champ qui porte un montant est ignoré à l'écriture (200,
+``champs_ignores``), route directe et synchro hors ligne, jamais refusé.
 P45-01 — « aucun montant visible sans le droit » : le texte libre d'une
 réserve et sa trace (fil, historiques) ne montrent aucun montant écrit à qui
 ne voit pas les montants de vente (Technicien) ; le Responsable et le
@@ -7,6 +11,7 @@ Directeur lisent le texte entier. Un test par lecteur.
 P45-02 — la liste des équipes se lit par qui ouvre le Planning."""
 import json
 from types import SimpleNamespace
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
@@ -56,17 +61,18 @@ class RegleSansBaseTests(SimpleTestCase):
         self.assertFalse(texte_libre.masque(client))
         self.assertEqual(texte_libre.sans_montant(TEXTE, client), TEXTE)
 
-    def test_reecriture_d_un_texte_masque_refusee_sans_base(self):
-        from core.conflit_etat import ConflitEtat
+    def test_un_champ_reserve_est_ignore_jamais_refuse_sans_base(self):
         tech = _compte(TECHNICIEN_PERMISSIONS)
-        corps = {'reserve': 3, 'description': f'Fendu. {texte_libre.MENTION}'}
-        with self.assertRaises(ConflitEtat) as ctx:
-            texte_libre.refuser_reecriture(corps, tech)
-        self.assertEqual(ctx.exception.detail['detail'],
-                         texte_libre.REFUS_REECRITURE)
-        texte_libre.refuser_reecriture({'description': 'Fendu.'}, tech)
-        texte_libre.refuser_reecriture(
-            corps, _compte(['ventes_voir', 'prix_vente_voir']))
+        reserve = SimpleNamespace(description=TEXTE, _meta=SimpleNamespace(label_lower='essai.reserve'))
+        requete = SimpleNamespace()
+        with mock.patch('core.audit_registry.record'):
+            self.assertFalse(texte_libre.ecrire(reserve, 'description', 'Fendu.', tech, requete))
+        self.assertEqual(texte_libre.ignores(requete),
+                         [{'champ': 'description', 'motif': 'montant_reserve_au_bureau'}])
+        self.assertTrue(texte_libre.ecrire(
+            reserve, 'description', 'Fendu.', _compte(['ventes_voir', 'prix_vente_voir'])))
+        # Les anciens refus (409) n'existent plus.
+        self.assertIsNone(texte_libre.refuser_reecriture({'description': texte_libre.MENTION}, tech))
 
     def test_hors_requete_et_sans_compte_rien_n_est_touche(self):
         self.assertEqual(texte_libre.sans_montant(TEXTE), TEXTE)
@@ -211,21 +217,67 @@ class AutresLecteursTests(_Socle, TestCase):
         Intervention.objects.filter(pk=self.iv.pk).update(compte_rendu=TEXTE)
         self._un_lecteur(f'{BASE}/interventions/{self.iv.id}/')
 
-    def test_un_texte_masque_ne_se_reecrit_pas(self):
+    def test_consignes_et_horaires_lus_mot_pour_mot(self):
+        """Règle définitive : seuls les prix sont masqués. Un code, une heure,
+        un téléphone, une mesure restent lus tels quels par le Technicien."""
+        consigne = 'Code portail 4582, sonner à 9 h, gardien au 06 12 34 56 78'
+        horaires = 'Ouvert de 8 h 30 à 12 h, fermé le vendredi'
+        Installation.objects.filter(pk=self.inst.pk).update(
+            acces_instructions=consigne, horaires_acces=horaires,
+            notes='Compteur total : 45872')
+        for user in (self.tech, self.resp):
+            lu = self._lu(user, f'{BASE}/chantiers/{self.inst.id}/')
+            for texte in (consigne, horaires, 'Compteur total : 45872'):
+                self.assertIn(texte, lu, user.username)
+
+    def test_l_auteur_lit_et_ecrit_son_texte(self):
+        """Dernier auteur connu par le journal du champ : il lit le montant
+        qu'il a écrit lui-même et peut le corriger."""
+        Installation.objects.filter(pk=self.inst.pk).update(notes=TEXTE)
+        from apps.installations.models import InstallationActivity
+        InstallationActivity.objects.create(
+            company=self.company, installation=self.inst, user=self.tech,
+            kind='modification', field='notes', field_label='Notes')
+        r = _api(self.tech).get(f'{BASE}/chantiers/{self.inst.id}/')
+        self.assertEqual(r.data['notes'], TEXTE)
+        self.assertTrue(texte_libre.ecrire(self.inst, 'notes', 'Corrigé', self.tech))
+        # Un autre technicien, non auteur : le montant seul est masqué.
+        autre = User.objects.create_user(
+            username='tech2-p45', password='x', company=self.company, role=self.tech.role)
+        self.assertFalse(texte_libre.est_auteur(self.inst, 'notes', autre))
+        self.assertTrue(texte_libre.reserve(self.inst, 'notes', autre))
+
+    def test_un_champ_reserve_est_ignore_le_reste_est_enregistre(self):
         reserve = Reserve.objects.get(intervention=self.iv)
         url = f'{BASE}/interventions/{self.iv.id}/modifier-reserve/'
-        corps = {'reserve': reserve.id,
-                 'description': f"Carrelage fendu.\n{texte_libre.MENTION}"}
-        r = _api(self.tech).post(url, corps, format='json')
-        self.assertEqual(r.status_code, 409, r.data)
-        self.assertEqual(str(r.data['detail']), texte_libre.REFUS_REECRITURE)
-        reserve.refresh_from_db()
-        self.assertEqual(reserve.description, TEXTE)
-        # Sans la mention, le technicien modifie toujours sa réserve.
+        # Texte masqué renvoyé tel quel, mention effacée, tout autre texte,
+        # vide : jamais un refus, l'original reste, la réponse le dit.
+        envois = (f"Carrelage fendu à l'entrée.\nRetenue de {texte_libre.MENTION} sur le solde.",
+                  'Carrelage fendu.', 'Joint à refaire', '')
+        for envoi in envois:
+            r = _api(self.tech).post(
+                url, {'reserve': reserve.id, 'description': envoi, 'assignee': self.tech.id},
+                format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+            self.assertEqual(r.data['champs_ignores'],
+                             [{'champ': 'description', 'motif': 'montant_reserve_au_bureau'}])
+            reserve.refresh_from_db()
+            self.assertEqual(reserve.description, TEXTE)
+            self.assertEqual(reserve.assignee_id, self.tech.id)   # le reste est écrit
+        # Le Responsable écrit le même champ.
+        r = _api(self.resp).post(
+            url, {'reserve': reserve.id, 'description': TEXTE + ' Vu.'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertNotIn('champs_ignores', r.data)
+        # Une réserve SANS montant reste modifiable par le Technicien.
+        Reserve.objects.filter(pk=reserve.pk).update(description='Compteur total : 45872')
         r = _api(self.tech).post(
             url, {'reserve': reserve.id, 'description': 'Joint à refaire'},
             format='json')
-        self.assertNotEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertNotIn('champs_ignores', r.data)
+        reserve.refresh_from_db()
+        self.assertEqual(reserve.description, 'Joint à refaire')
 
 
 class GelMenaceTests(_Socle, TestCase):
@@ -294,9 +346,24 @@ class GelMenaceTests(_Socle, TestCase):
         self.assertEqual(ligne.justification, origine)   # jamais écrasée
         self.assertEqual(ligne.quantite_utilisee, 12)     # le reste est accepté
         trace = FieldOp.objects.get(client_op_id='p45-n11').result
-        self.assertEqual(trace['champs_ignores'], ['justification'])
-        # Sans la mention, la justification s'écrit comme avant.
+        self.assertEqual(trace['champs_ignores'],
+                         [{'champ': 'justification', 'motif': 'montant_reserve_au_bureau'}])
+        # Mention effacée : l'élément est ACCEPTÉ, le seul champ réservé
+        # est ignoré avec trace, l'original intact, le reste écrit.
         op = {'client_op_id': 'p45-n11b', 'op_type': 'intervention.consommation_ligne',
+              'payload': {'intervention': self.iv.id, 'ligne': ligne.id,
+                          'quantite_utilisee': '11', 'justification': 'Chute de 2 m'}}
+        retour = field_sync._apply_one(self.company, self.tech, op)
+        self.assertEqual(retour['status'], 'applied', retour)
+        ligne.refresh_from_db()
+        self.assertEqual(ligne.justification, origine)
+        self.assertEqual(ligne.quantite_utilisee, 11)
+        trace = FieldOp.objects.get(client_op_id='p45-n11b').result
+        self.assertEqual(trace['champs_ignores'],
+                         [{'champ': 'justification', 'motif': 'montant_reserve_au_bureau'}])
+        # Une justification SANS montant s'écrit comme avant.
+        ConsommationLigne.objects.filter(pk=ligne.pk).update(justification='Câble court')
+        op = {'client_op_id': 'p45-n11c', 'op_type': 'intervention.consommation_ligne',
               'payload': {'intervention': self.iv.id, 'ligne': ligne.id,
                           'justification': 'Chute de 2 m'}}
         self.assertEqual(field_sync._apply_one(self.company, self.tech, op)['status'], 'applied')

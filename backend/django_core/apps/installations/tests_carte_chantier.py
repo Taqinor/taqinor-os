@@ -707,6 +707,7 @@ class PhraseDEtatUtileTests(TestCase):
             Intervention.objects.create(
                 company=self.company, installation=commencee, type_intervention='pose',
                 date_prevue=debut + datetime.timedelta(days=n),
+                arrivee_site_le=timezone.now() - datetime.timedelta(days=2 - n) if n < 2 else None,
                 statut='terminee' if n < 2 else 'a_preparer')
         Installation.objects.filter(pk=a_venir.pk).update(
             date_pose_prevue=aujourd_hui + datetime.timedelta(days=5))
@@ -732,7 +733,8 @@ class PhraseDEtatUtileTests(TestCase):
             faite = d == prevus[1]
             Intervention.objects.create(
                 company=self.company, installation=inst, type_intervention='pose',
-                date_prevue=d, date_realisee=d if faite else None,
+                date_prevue=d,
+                arrivee_site_le=timezone.now() - datetime.timedelta(days=4) if faite else None,
                 statut='terminee' if faite else 'a_preparer')
         debut = prevus[1].isoformat()
         self.assertEqual(self._liste()[inst.pk]['date_pose'], debut)
@@ -743,7 +745,7 @@ class PhraseDEtatUtileTests(TestCase):
             next(e['date'] for e in fiche['frise'] if e['cle'] == 'en_cours'), debut)
 
     def test_debuts_reels_de_pose_en_deux_requetes(self):
-        """Lecture en lot : poses puis journal, quel que soit le nombre de
+        """Lecture en lot : poses puis dates saisies, quel que soit le nombre de
         chantiers. Mutant : une lecture par chantier ⇒ plus de deux."""
         from apps.installations.selectors_lot import debuts_reels_de_pose
         hier = timezone.localdate() - datetime.timedelta(days=1)
@@ -751,7 +753,8 @@ class PhraseDEtatUtileTests(TestCase):
                for _ in range(4)]
         Intervention.objects.create(
             company=self.company, installation_id=pks[0], type_intervention='pose',
-            date_prevue=hier, statut='sur_site')
+            date_prevue=hier, statut='sur_site',
+            arrivee_site_le=timezone.now() - datetime.timedelta(days=1))
         with self.assertNumQueries(2):
             self.assertEqual(debuts_reels_de_pose(self.company.pk, pks), {pks[0]: hier})
 
@@ -824,6 +827,11 @@ class PhraseDEtatUtileTests(TestCase):
             Installation.objects.filter(pk=inst.pk).update(
                 regime_8221=autre, dossier_statut=saisie)
             pks.append(inst.pk)
+        dit = _chantier(self.company, self.user)[0]  # T7-4 : dit « non concerné »
+        Installation.objects.filter(pk=dit.pk).update(
+            regime_8221='non_concerne', dossier_statut='non_concerne',
+            custom_data={'dossier_non_concerne': True})
+        pks.append(dit.pk)
         for statut in Dossier.Statut:
             inst, devis, _client = _chantier(self.company, self.user)
             Dossier.objects.create(company=self.company, devis=devis, statut=statut)
@@ -836,6 +844,7 @@ class PhraseDEtatUtileTests(TestCase):
             check = next(k for k in compute_chantier_readiness(c)['checks']
                          if k['cle'] == 'dossier')
             self.assertEqual(lot[c.pk], (check['statut'] == 'ok', check['detail']), c.pk)
+        self.assertEqual(lot[dit.pk], (True, 'Non concerné'))
 
     def test_argent_reserves_et_dossiers_lus_en_lot(self):
         """ACHT1512 — mutant : une facture, une réserve ou un dossier lu par
@@ -1070,3 +1079,155 @@ class PhraseDEtatUtileTests(TestCase):
             date_prevue=aujourd_hui)
         self.assertEqual(self._liste()[inst.pk]['etat_carte'],
                          {'niveau': 'tout_va_bien', 'libelle': 'Pose jour 1 sur 2'})
+
+
+class RechercheParSerieTests(TestCase):
+    """« Tous les chantiers » : ``SN-ATLAS-0001``, relevé sur l'intervention de
+    pose, ne ramenait aucun chantier (la recherche ne lisait que le parc du
+    SAV). Tout passe par la route ``?serie=``."""
+    setUp = CarteChantierTests.setUp
+    _chantier = CarteChantierTests._chantier
+    _equipement = PhraseDEtatUtileTests._equipement
+
+    def _releve(self, inst, serie, nom='Onduleur réseau 6 kW', annulee=False, **champs):
+        from apps.installations.models import ComponentSerial
+        produit = Produit.objects.create(
+            company=inst.company, nom=nom, sku=f'R-1300-{next(_seq)}', prix_vente=100)
+        interv = Intervention.objects.create(
+            company=inst.company, installation=inst, type_intervention='pose',
+            annulee=annulee, **champs)
+        ComponentSerial.objects.create(
+            company=inst.company, intervention=interv, produit=produit, numero_serie=serie)
+        return interv
+
+    def _chercher(self, api=None, **params):
+        r = (api or self.api).get(BASE, params)
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.data
+
+    def _ids(self, serie, api=None):
+        return sorted(ligne['id'] for ligne in self._chercher(api, serie=serie)['results'])
+
+    def _compte(self, permissions, **champs):
+        from apps.roles.models import Role
+        n = next(_seq)
+        role = Role.objects.create(
+            company=self.company, nom=f'serie-{n}', permissions=permissions, **champs)
+        user = User.objects.create_user(
+            username=f'serie-{n}', password='x', company=self.company,
+            role_legacy='normal', role=role)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return user, api
+
+    def test_numero_releve_ou_au_parc_ramene_son_chantier_seul(self):
+        """Échoue sans la correction : ``serie`` était inconnu de la route, la
+        liste entière revenait quel que soit le numéro."""
+        releve, parc, autre = (self._chantier() for _ in range(3))
+        self._releve(releve, 'SN-ATLAS-0001')
+        self._releve(releve, 'SN-ATLAS-0002')  # deux numéros : une seule ligne
+        self._equipement(parc, 'Onduleur réseau 5 kW', 'SN-PARC-77')
+        self._releve(autre, 'SN-RIF-0001')
+        ailleurs = self._chantier(company=_societe('serie-ailleurs'))
+        self._releve(ailleurs, 'SN-ATLAS-0009')
+        for serie, attendu in (('SN-ATLAS-0001', [releve.pk]), ('atlas-00', [releve.pk]),
+                               (' parc-7 ', [parc.pk]), ('sn-zzz', [])):
+            with self.subTest(serie=serie):
+                self.assertEqual(self._ids(serie), attendu)
+        corps = self._chercher(serie='atlas-00')
+        self.assertEqual(corps['count'], 1)
+        self.assertIs(corps['serie_ignoree'], False)
+        self.assertEqual(set(corps), set(CONTRAT['exemple_recherche_serie']))
+
+    def test_serie_vide_ne_filtre_pas_et_ne_dit_rien(self):
+        """Mutant : filtrer sur un fragment vide ⇒ le chantier sans série sort
+        de la liste ⇒ échec."""
+        pks = sorted(self._chantier().pk for _ in range(2))
+        for params in ({}, {'serie': ''}, {'serie': '   '}):
+            with self.subTest(params=params):
+                corps = self._chercher(**params)
+                self.assertEqual(sorted(li['id'] for li in corps['results']), pks)
+                self.assertNotIn('serie_ignoree', corps)
+
+    def test_intervention_annulee_et_materiel_sorti_du_parc_ne_comptent_pas(self):
+        """Mutant : lire les relevés d'une intervention annulée, ou un
+        équipement remplacé ou au rebut ⇒ échec."""
+        inst = self._chantier()
+        self._releve(inst, 'SN-ANNULEE-1', annulee=True)
+        self._equipement(inst, 'Onduleur réseau 5 kW', 'SN-REMPLACE-1', statut='remplace')
+        self._equipement(inst, 'Onduleur réseau 5 kW', 'SN-REBUT-1', mis_au_rebut=True)
+        for serie in ('SN-ANNULEE-1', 'SN-REMPLACE-1', 'SN-REBUT-1'):
+            with self.subTest(serie=serie):
+                self.assertEqual(self._ids(serie), [])
+
+    def test_technicien_hors_du_chantier_ne_le_recoit_pas(self):
+        """Mutant : filtrer la société au lieu de la portée du compte ⇒ le
+        technicien non affecté reçoit le chantier ⇒ échec."""
+        from apps.roles.permissions import SCOPE_TEAM
+        droits = ['installation_voir', 'intervention_gerer', SCOPE_TEAM]
+        affecte, api_affecte = self._compte(droits)
+        _, api_dehors = self._compte(droits)
+        inst = self._chantier()
+        self._releve(inst, 'SN-ATLAS-0001', technicien=affecte)
+        self.assertEqual(self._ids('SN-ATLAS-0001', api_affecte), [inst.pk])
+        corps = self._chercher(api_dehors, serie='SN-ATLAS-0001')
+        self.assertEqual((corps['count'], corps['serie_ignoree']), (0, False))
+
+    def test_sans_le_droit_liste_entiere_et_aucun_oracle(self):
+        """Mutant : filtrer pour un compte sans code ``installations`` ⇒ la
+        liste dépend du numéro essayé ⇒ échec. Admin Ventes voit tous les
+        chantiers mais pas les séries relevées, ni en filtre ni sur la carte."""
+        from apps.roles.permissions_registre import PERIMETRE_VENTES
+        _, admin_ventes = self._compte(['ventes_voir'], perimetre=PERIMETRE_VENTES)
+        _, commercial = self._compte(['ventes_voir'])
+        inst, autre = self._chantier(), self._chantier()
+        self._releve(inst, 'SN-ATLAS-0001')
+        for nom, api, pks in (('admin_ventes', admin_ventes, sorted([inst.pk, autre.pk])),
+                              ('commercial', commercial, None)):
+            with self.subTest(nom):
+                sans = dict(self._chercher(api))
+                trouve = dict(self._chercher(api, serie='SN-ATLAS-0001'))
+                rate = dict(self._chercher(api, serie='SN-INCONNU'))
+                self.assertIs(trouve.pop('serie_ignoree'), True)
+                self.assertIs(rate.pop('serie_ignoree'), True)
+                self.assertEqual(trouve, rate)
+                self.assertEqual(trouve, sans)
+                self.assertNotIn('ATLAS', json.dumps(trouve, default=str))
+                if pks is not None:
+                    self.assertEqual(sorted(li['id'] for li in sans['results']), pks)
+
+    def test_la_carte_dit_l_onduleur_que_le_filtre_trouve(self):
+        """Échoue sans la correction : ``series_onduleur`` ne lisait que le
+        parc. Un numéro déjà au parc n'est dit qu'une fois ; un onduleur
+        remplacé ne revient pas par son ancien relevé ; un panneau n'est pas un
+        onduleur."""
+        inst = self._chantier()
+        self._equipement(inst, 'Onduleur réseau 5 kW', 'SN-PARC-1')
+        self._equipement(inst, 'Onduleur réseau 5 kW', 'SN-VIEUX-1', statut='remplace')
+        for serie in ('sn-parc-1', 'SN-VIEUX-1', 'SN-ATLAS-0001'):
+            self._releve(inst, serie)
+        self._releve(inst, 'SN-ANNULEE-1', annulee=True)
+        self._releve(inst, 'SN-PAN-1', nom='Panneau 580 W')
+        ligne, = self._chercher(serie='SN-ATLAS-0001')['results']
+        self.assertEqual(ligne['series_onduleur'], ['SN-PARC-1', 'SN-ATLAS-0001'])
+
+    def test_requetes_constantes_quelle_que_soit_la_liste(self):
+        """Mutant : une lecture des séries par chantier (filtre ou carte) ⇒ le
+        nombre de requêtes sur les deux tables de séries grandit ⇒ échec."""
+        def ajouter():
+            inst = self._chantier()
+            self._releve(inst, f'SN-ATLAS-{next(_seq)}')
+            self._equipement(inst, 'Onduleur réseau 5 kW', f'SN-PARC-{next(_seq)}')
+
+        def compter(attendu):
+            with CaptureQueriesContext(connection) as ctx:
+                self.assertEqual(len(self._ids('atlas')), attendu)
+            return [sum(1 for q in ctx.captured_queries if table in q['sql'])
+                    for table in ('"installations_componentserial"', '"sav_equipement"')]
+        ajouter()
+        ajouter()
+        avec_2 = compter(2)
+        self.assertTrue(all(avec_2), avec_2)
+        for _ in range(4):
+            ajouter()
+        self.assertEqual(avec_2, compter(6))

@@ -31,6 +31,7 @@ from .chantier_fiche import ACTIONS_FICHE, ChantierFicheMixin  # ACHT1002 — le
 from .chantier_synthese import ACTIONS_SYNTHESE, ChantierSyntheseMixin  # ACHT1310 — synthèse + « Aujourd'hui »
 from .intervention import dispatch_prefetches
 from ..nom_client import nom_personne
+from ..recherche_serie import dire_serie_ignoree, filtrer_par_serie
 from apps.records.serializers import AttachmentSerializer
 from ..serializers_commissioning import (
     CommissioningRecordSerializer, HandoverPackSerializer,
@@ -94,15 +95,15 @@ def raison_blocage_suppression_chantier(inst):
         "plutôt que de le supprimer.")
 
 
-#: CRITIQUE I3 — lectures d'UNE fiche ouvertes au technicien d'une intervention.
+#: LECTURES de ``chantiers_du_compte`` : liste, accueil, une fiche (CRITIQUE I3).
 #: Rejeu C7 — + les onglets que lit l'écran du technicien et qui ne portent ni
 #: prix ni donnée d'achat : check-list, historique (même journal que ``fil``),
 #: étapes (gates), recette, pack de remise (GET seul ; leurs POST restent
 #: bornés). ``approvisionnement`` reste FERMÉ : fournisseurs, bons de commande
 #: et demandes d'achat sont des données d'achat.
-_LECTURES_D_UNE_FICHE = ('retrieve', 'fil', 'suivi_client', 'argent',
-                         'checklist', 'historique', 'etapes', 'recette',
-                         'pack_remise')
+_LECTURES_DU_COMPTE = ('list', 'synthese', 'aujourdhui',
+                       'retrieve', 'fil', 'suivi_client', 'argent', 'checklist',
+                       'historique', 'etapes', 'recette', 'pack_remise')
 #: Rejeu C7 — seul geste ouvert au technicien affecté (intervention non
 #: annulée) : cocher la check-list de SON chantier, comme la synchro terrain.
 _GESTES_DU_TECHNICIEN_AFFECTE = ('cocher_checklist',)
@@ -152,6 +153,7 @@ def seed_types_intervention(company):
     p6=oa.qs('statut'),
     p7=oa.qs('type_installation'),
     p8=oa.qi('technicien'),
+    p9=oa.qs('serie'),
 )
 class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAssistantMixin, oa.JsonOnlyMixin,
                           CompanyScopedModelViewSet):
@@ -233,6 +235,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             # même quand la liste est vide (jamais le rôle côté écran).
             from ..serializers_etat import VUE_ETAT
             reponse.data['vue'] = VUE_ETAT
+        dire_serie_ignoree(reponse.data, self.request)
         return reponse
 
     def get_serializer_context(self):
@@ -247,10 +250,10 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # chantiers qu'il a créés ou dont il est le technicien responsable /
         # ceux de son équipe. 'all' → inchangé.
         # ACHT27 — même sélecteur que la synchro terrain (`field_sync`).
-        # ERR-CHT-TECH-CHANTIER-404 — en LECTURE d'UNE fiche (retrieve), le
-        # technicien d'une intervention voit aussi son chantier ; listes,
-        # calendrier et Gantt et l'écriture restent bornés (ACHT50/ACHT79).
-        # Société bornée (Intervention de SA société), Exists sans doublon.
+        # ERR-CHT-TECH-CHANTIER-404 — en LECTURE (liste, accueil, fiche), le
+        # technicien d'une intervention et les membres de son équipe voient
+        # aussi son chantier ; Gantt, assistant et toute l'écriture restent
+        # bornés (ACHT50/ACHT79). Société bornée, Exists sans doublon.
         # CRITIQUE I3 — les lectures d'UNE fiche greffées (fil, suivi client,
         # argent) suivent la même portée que la fiche : 200 sur la fiche, pas
         # 404 sur son fil ; ``argent`` garde son 403 en clair (droit vente).
@@ -266,9 +269,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             from ..selectors import scoper_chantiers_etat
             portee = scoper_chantiers_etat(qs.prefetch_related(None), user)
         elif (self.request.method in SAFE_METHODS
-                and getattr(self, 'action', None) in _LECTURES_D_UNE_FICHE):
-            from ..selectors_portee import scoper_chantiers_lus
-            portee = scoper_chantiers_lus(qs, user)
+                and getattr(self, 'action', None) in _LECTURES_DU_COMPTE):
+            from ..selectors_portee import chantiers_du_compte
+            portee = chantiers_du_compte(qs, user)
         elif getattr(self, 'action', None) in _GESTES_DU_TECHNICIEN_AFFECTE:
             from ..selectors import scoper_chantiers_du_technicien
             portee = scoper_chantiers_du_technicien(qs, user)
@@ -289,12 +292,10 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             qs = qs.filter(technicien_responsable=self.request.user)
         # Annulé = drapeau, pas une étape (comme « Perdu »). Par défaut on
         # montre tout ; ?annule=only / ?annule=sans pour filtrer côté UI.
-        annule = params.get('annule')
         if self.action == 'list':
-            if annule == 'only':
-                qs = qs.filter(annule=True)
-            elif annule == 'sans':
-                qs = qs.filter(annule=False)
+            if params.get('annule') in ('only', 'sans'):
+                qs = qs.filter(annule=params.get('annule') == 'only')
+            qs = filtrer_par_serie(qs, self.request)  # après la portée du compte
         # N41/N42 — filtres dossier réglementaire loi 82-21 / Article 33.
         if params.get('regime'):
             qs = qs.filter(regime_8221=params.get('regime'))
@@ -305,12 +306,11 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # N8 — parc installé : systèmes réceptionnés/clôturés, actifs, non
         # annulés (statuts hérités « mise_en_service » inclus via la map).
         if params.get('parc') in ('1', 'true', 'only'):
-            parc_statuts = [
+            qs = qs.filter(parc_actif=True, annule=False, statut__in=[
                 Installation.Statut.RECEPTIONNE,
                 Installation.Statut.CLOTURE,
                 Installation.Statut.MISE_EN_SERVICE,
-            ]
-            qs = qs.filter(statut__in=parc_statuts, parc_actif=True, annule=False)
+            ])
         return qs
 
     def check_permissions(self, request):
@@ -517,7 +517,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         motif_derogation_8221 = (
             self.request.data.get('motif_derogation_8221') or '').strip()
         from ..date_de_pose import regler_patch
+        from ..dossier_reseau import regler_patch_dossier
         regler_patch(serializer.validated_data, old)  # ACSV113 + estampille
+        regler_patch_dossier(serializer.validated_data, old)  # T7-4
         with transaction.atomic():
             # ACNC31 — état « avant » relu SOUS VERROU (deux PATCH croisés : le
             # second voit la transition du premier) ; l'instance du sérialiseur

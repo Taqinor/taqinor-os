@@ -228,10 +228,11 @@ def _hors_stock(chantiers, restes):
     return hors
 
 
-def _avertissement_dossier(inst, preparation):
+def _avertissement_dossier(preparation):
     """La phrase d'avertissement du dossier réseau 82-21, ou ``None``. Lue
-    dans le point ``dossier_82_21`` de la préparation de la fiche. « Non
-    concerné » (régime ET statut) n'est jamais un manque : rien à dire."""
+    dans le point ``dossier_82_21`` de la préparation de la fiche
+    (``carte_chantier.verdict_du_dossier``) : « Non concerné » dit par
+    quelqu'un est acquis, donc sans avertissement."""
     if not preparation:
         return None
     point = next((p for p in preparation['pret_a_poser']['points']
@@ -240,8 +241,6 @@ def _avertissement_dossier(inst, preparation):
         return None
     detail = point.get('valeur') or ''
     if detail == DOSSIER_A_RENSEIGNER:
-        if inst.regime_8221 == Installation.Regime8221.NON_CONCERNE:
-            return None
         return f'Dossier réseau (loi 82-21) {detail}'
     return f'Loi 82-21 : {detail}' if detail else 'Dossier réseau (loi 82-21) non approuvé'
 
@@ -281,7 +280,7 @@ def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None, compte=Non
         'date_pose': date_pose.isoformat() if date_pose else None,
         'equipe': equipe, 'note': note, 'livraison_prevue': None,
         'designations': _designations(inst, lignes),
-        'avertissement': _avertissement_dossier(inst, preparation),
+        'avertissement': _avertissement_dossier(preparation),
     }
     if not compte:
         return dict(base, articles_ok=None, articles_total=None, manque=[],
@@ -550,9 +549,11 @@ def _sorties_des_7_jours(company, user, today, base):
         (jour, inst, True) for jour, chantiers in datees.items() for inst in chantiers]
 
 
-def _bandeau(jours, comptes):
+def _bandeau(jours, comptes, sorties):
     """``poses_7_jours.par_jour`` ; ``jours`` = ``{jour: {pk: porte une pose}}``,
-    ``comptes`` = ``comptes_materiel``. Un jour est « manque » dès qu'un de ses
+    ``comptes`` = ``comptes_materiel``, ``sorties`` = ``_sorties_des_7_jours``.
+    ``nb_interventions`` = tout ce qui sort ce jour-là (chaque intervention, et
+    chaque pose datée qui n'en a pas), dont ``nb_poses``. Un jour est « manque » dès qu'un de ses
     chantiers a un article en manque ou en route, ou pose sans nomenclature ;
     ``manques`` = articles en manque du jour (le « N manquent » du Planning).
     Sans aucun compte à lire ni pose, le jour n'est pas servi : jamais « prêt »
@@ -563,8 +564,14 @@ def _bandeau(jours, comptes):
         manque = (any(c['etat'] in ('a_commander', 'en_route') for c in connus)
                   or any(pose and not comptes.get(pk) for pk, pose in chantiers.items()))
         if manque or connus:
+            du_jour = [(c.pk, pose) for d, c, pose in sorties if d == jour]
+            avec_pose = {pk for pk, pose in du_jour if pose}
+            # Un jour de pose que la lecture des sorties ne porte pas compte un.
+            a_part = sum(1 for pk, pose in chantiers.items() if pose and pk not in avec_pose)
             servis.append({'date': jour.isoformat(), 'etat': 'manque' if manque else 'pret',
-                           'manques': sum(c['manques'] for c in connus)})
+                           'manques': sum(c['manques'] for c in connus),
+                           'nb_poses': sum(1 for _pk, pose in du_jour if pose) + a_part,
+                           'nb_interventions': len(du_jour) + a_part})
     return servis
 
 
@@ -666,12 +673,15 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     attente = [{'installation_id': c['installation_id'], 'client': c['client'],
                 'livraison_prevue': c['livraison_prevue']}
                for c in lignes_ch if c['etat'] == 'en_route']
-    jours = _bandeau(par_jour, comptes)
+    jours = _bandeau(par_jour, comptes, sorties)
     complets = [{'installation_id': c['installation_id'], 'client': c['client']}
                 for c in lignes_ch if c['etat'] == 'complet']
     return {
         'date': today.isoformat(),
+        # La clé garde son nom (l'écran la lit) ; son libellé dit ce qu'elle
+        # compte : TOUTE intervention qui sort, pas les seules poses.
         'poses_7_jours': {'jours': len(jours),
+                          'libelle': f"{len(jours)} jour{'s' if len(jours) > 1 else ''} d'intervention",
                           'prets': sum(1 for j in jours if j['etat'] == 'pret'),
                           'avec_manque': sum(1 for j in jours if j['etat'] == 'manque'),
                           'par_jour': jours},

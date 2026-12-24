@@ -93,19 +93,18 @@ export function jalonDeplace(date, ancienneFin, fin) {
   return vers > fin ? vers : decaler(fin, utc(fin).getUTCDay() === 6 ? 2 : 1)
 }
 
-// Décision du 24/12 (à confirmer par Reda) — le dossier réseau n'empêche pas de fixer une date : une
-// carte « À placer » n'attend que le reste. Le serveur ne le refuse pas (`planifier-pose`).
+// Pour l'écran Matériel SEUL : ancienne forme (`dossier_82_21` dans `manques`), que le serveur n'émet
+// plus. Le Planning lit `prete` et `avertissement_dossier`, servis. À retirer avec son dernier lecteur.
 const DOSSIER = 'dossier_82_21'
-export const attendAvantDate = (p) => (p.manques ?? []).filter((m) => m !== DOSSIER)
+const attendAvantDate = (p) => (p.manques ?? []).filter((m) => m !== DOSSIER)
 export const posable = (p) => Boolean(p.prete) || ((p.manques ?? []).includes(DOSSIER) && attendAvantDate(p).length === 0)
-// Ce que la carte dit du dossier, lu sur le chantier : rien s'il est en règle, sinon la phrase de sa
-// fiche (`prochaine_action.py`). PLA7-F2 — « Non concerné » sans état n'est pas une réponse : la fiche
-// réclame le dossier, la carte aussi. `null` = lecture en échec, à vérifier.
+// Ce que Matériel dit du dossier, lu sur le point « Prêt à poser » du chantier : rien s'il est en
+// règle ; « Non concerné » sans état n'est pas une réponse. `null` = lecture en échec, à vérifier.
 export function direDossier(chantier) {
   if (!chantier) return 'Dossier réseau à vérifier'
   const point = (chantier.pret_a_poser?.points ?? []).find((x) => x.cle === DOSSIER)
-  const etat = /\(([^)]+)\)/.exec(point?.valeur ?? '')?.[1]
   if (point?.ok) return null
+  const etat = /\(([^)]+)\)/.exec(point?.valeur ?? '')?.[1]
   return etat ? `Faire avancer le dossier réseau : ${minuscule(etat)}` : 'Renseigner le dossier réseau'
 }
 

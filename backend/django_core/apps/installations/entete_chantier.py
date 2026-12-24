@@ -19,14 +19,15 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
   ``date_pose_reelle``, ``date_reception``, ``date_cloture``), à défaut pour
   « Signé » l'acceptation du devis lié, à défaut la date du changement de
   statut au journal (``InstallationActivity``) ; « En cours » : le début RÉEL
-  de la pose (``selectors_lot.debuts_reels_de_pose``) ; sans source, ``None`` (ACHT1520 : la
+  de la pose (``jours_reels``, jamais le journal) ; sans source, ``None`` (ACHT1520 : la
   création du chantier ne date jamais « Signé ») ; date
   PRÉVUE des étapes à venir = la date de pose du chantier (``date_de_pose``,
   règle unique) / ``date_pose_fin_prevue``.
 - ``equipe_pose`` : la date PRÉVUE de ``date_de_pose`` (pose commencée : son
   début réel et le jour courant, ``carte_chantier.pose_commencee`` ;
   ``commencee`` faux sans fait réel) et l'équipe de
-  ``equipes_des_chantiers`` (la même que « Date et équipe »).
+  ``equipes_des_chantiers`` (la même que « Date et équipe ») ; pose finie :
+  premier et dernier jour réels, ``periode`` (``periode_pose``).
 - ``client_site`` : client, adresse et accès du site ; ``telephone`` seulement
   avec ``client_pii_voir`` ; ``civilite`` (ACHT1501) = celle du lead lié,
   portée aussi devant ``nom`` ; ``suivi_par`` = le commercial du lead lié
@@ -45,6 +46,7 @@ from django.utils import timezone
 from django.apps import apps as django_apps
 
 from .date_de_pose import date_de_pose, equipe_de_pose, fin_de_pose, intervention_de_pose
+from .periode_pose import periode_de_pose
 from .models import Installation
 from .nom_client import nom_personne
 
@@ -257,9 +259,9 @@ def _date_atteinte(inst, statut, journal):
         date = getattr(inst.devis, 'date_acceptation', None)
     if statut == Installation.Statut.EN_COURS:
         # M3 — le début RÉEL de la pose, comme ``equipe_pose`` et la page du
-        # client (le passage noté au journal en fait partie, à défaut).
+        # client ; jamais le jour du passage noté au journal.
         from .carte_chantier import premier_jour_de_pose
-        date = premier_jour_de_pose(inst)
+        return premier_jour_de_pose(inst)
     return date or journal.get(statut)
 
 
@@ -271,9 +273,11 @@ def _date_prevue(inst, statut, pose):
     return None
 
 
-def frise(inst):
+def frise(inst, periode=None):
     """``(frise, rang)`` : sept étapes ``{cle, libelle, etat, date, mention}``,
-    exactement une ``ici`` ; ``rang`` 1-indexé de l'étape ``ici``."""
+    exactement une ``ici`` ; ``rang`` 1-indexé de l'étape ``ici``. Pose finie
+    sur plusieurs jours : l'étape porte le premier et dit « jusqu'au 12 déc. »."""
+    periode = periode or periode_de_pose(inst)
     ordre = list(Installation.STATUT_ORDER)
     courant = Installation.canonical_statut(inst.statut)
     ici = ordre.index(courant) if courant in ordre else 0
@@ -285,6 +289,12 @@ def frise(inst):
             date = _date_atteinte(inst, statut, journal)
             etat = 'ici' if i == ici else 'fait'
             mention = 'Vous êtes ici' if i == ici else None
+            if (statut == Installation.Statut.EN_COURS and periode['faite']
+                    and periode['fin'] not in (None, periode['debut'])):
+                mention = f"jusqu'au {_jour(periode['fin'])}"
+            elif (statut == Installation.Statut.EN_COURS and etat == 'fait'
+                    and date is None):  # aucun fait réel : prévu, ou à renseigner
+                mention = f'prévu {_jour(pose)}' if pose else 'à renseigner'
         else:
             date = _date_prevue(inst, statut, pose)
             etat = 'a_venir'
@@ -347,22 +357,22 @@ def equipe_du_chantier(inst):
     return equipes_des_chantiers([inst], {inst.pk: intervention_de_pose(inst)})[inst.pk]
 
 
-def equipe_pose(inst):
-    """``{equipe_nom, date_debut, date_fin, commencee, jour}`` de la pose,
+def equipe_pose(inst, periode=None):
+    """``{equipe_nom, date_debut, date_fin, commencee, jour, periode}`` de la pose,
     ``None`` tant que ni intervention de pose ni date de pose n'existe. Pose
     commencée (« En cours » avec un fait réel) : ``date_debut`` = son début
     réel, jamais la prochaine journée ; sans fait réel, ``date_debut`` reste la
     date prévue et ``commencee`` est faux. ``jour`` = ``{n, total}`` de la
-    carte (jours prévus), ``None`` sans pose aujourd'hui."""
-    from .carte_chantier import date_de_pose_dite, pose_commencee
-    en_cours = pose_commencee(inst)
-    debut = date_de_pose_dite({**en_cours, 'date': date_de_pose(inst)})
+    carte (jours prévus), ``None`` sans pose aujourd'hui. Pose finie : premier
+    et dernier jour réels, dits par ``periode`` (``periode_pose``)."""
+    lue = periode or periode_de_pose(inst)
+    en_cours, debut = lue['en_cours'], lue['debut']
     nom = equipe_du_chantier(inst)
     if debut is None and nom is None:
         return None
     return {'equipe_nom': nom, 'date_debut': _iso(debut),
-            'date_fin': _iso(fin_de_pose(inst, debut)),
-            'commencee': bool(en_cours.get('debut_pose')), 'jour': en_cours.get('pose_du_jour')}
+            'date_fin': _iso(lue['fin']), 'commencee': bool(en_cours.get('debut_pose')),
+            'jour': en_cours.get('pose_du_jour'), 'periode': lue['periode']}
 
 
 def _adresse(inst):
@@ -402,8 +412,9 @@ def client_site(inst, user):
 
 def complements_detail(inst, user):
     from apps.sav.selectors_chantier import tickets_du_chantier  # P47-05
-    etapes, rang = frise(inst)
+    periode = periode_de_pose(inst)
+    etapes, rang = frise(inst, periode)
     return {'entete': entete(inst), 'frise': etapes, 'etape_rang': rang,
-            'etape_total': len(etapes), 'equipe_pose': equipe_pose(inst),
+            'etape_total': len(etapes), 'equipe_pose': equipe_pose(inst, periode),
             'client_site': client_site(inst, user),
             'tickets_sav': tickets_du_chantier(inst, user)}

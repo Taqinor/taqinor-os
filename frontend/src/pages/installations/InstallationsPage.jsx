@@ -18,7 +18,6 @@ import importApi from '../../api/importApi'
 import installationsApi from '../../api/installationsApi'
 import { downloadBlobInGesture } from '../../utils/downloadBlob'
 import crmApi from '../../api/crmApi'
-import savApi from '../../api/savApi'
 import useDroitMetier from '../../features/sav/useDroitMetier'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import { useCanListAssignableUsers, useEstDirecteur, useHasPermission } from '../../hooks/useHasPermission'
@@ -86,29 +85,36 @@ const sansAccents = (texte) => texte.normalize('NFD').replace(/\p{M}/gu, '')
 const sansAccentsDe = (inst) => Object.fromEntries(
   Object.entries(inst).map(([cle, v]) => [cle, typeof v === 'string' ? sansAccents(v) : v]))
 
-// Tour 4 (C4-7) — recherche par numéro de série : les chantiers dont un appareil du parc posé porte
-// ce numéro. Même règle qu'« Aujourd'hui » : quatre signes au moins, dont un chiffre.
+// Tour 8 (C5-1) — recherche par numéro de série, faite par le SERVEUR sur les deux sources (relevés de la
+// pose et parc posé). Le nom du paramètre et la clé de refus de droit ne vivent qu'ici.
+const PARAM_SERIE = 'serie'
+const CLE_SERIE_IGNOREE = 'serie_ignoree'
 const AUCUN_ID = []
+async function chercherParSerie(serie) {
+  let ignoree = false
+  const lignes = await lireToutesLesPages((p) => installationsApi.getInstallations({ [PARAM_SERIE]: serie, ...p })
+    .then((r) => { if (r.data?.[CLE_SERIE_IGNOREE] === true) ignoree = true; return r }))
+  // Paramètre ignoré (droit absent) : la liste rendue n'est pas une réponse à ce numéro.
+  return { ids: ignoree ? AUCUN_ID : lignes.map((c) => c.id), ignoree }
+}
+
+// Même règle qu'« Aujourd'hui » : quatre signes au moins, dont un chiffre.
 function useChantiersParSerie(texte) {
-  const [lu, setLu] = useState({ texte: '', ids: AUCUN_ID })
-  const serie = texte.length >= 4 && /\d/.test(texte) ? texte : ''
+  const [lu, setLu] = useState({ texte: '', ids: AUCUN_ID, echec: false })
+  const [ignoree, setIgnoree] = useState(false)
+  const serie = !ignoree && texte.length >= 4 && /\d/.test(texte) ? texte : ''
   useEffect(() => {
     if (!serie) return undefined
     let perime = false
     const minuteur = setTimeout(() => {
-      // Tour 5 (C5-1) — le parc posé, et la recherche des chantiers elle-même : les numéros relevés sur
-      // le toit n'entrent au parc que plus tard. Une lecture en panne n'efface pas l'autre.
-      const parc = lireToutesLesPages((p) => savApi.getEquipements({ search: serie, ...p }))
-        .then((lignes) => lignes.filter((e) => e.installation && (e.numero_serie ?? '').toLowerCase().includes(serie.toLowerCase())).map((e) => e.installation))
-      const releves = lireToutesLesPages((p) => installationsApi.getInstallations({ search: serie, ...p }))
-        .then((lignes) => lignes.map((c) => c.id))
-      Promise.all([parc, releves].map((lecture) => lecture.catch(() => AUCUN_ID)))
-        .then((ids) => { if (!perime) setLu({ texte: serie, ids: ids.flat() }) })
+      chercherParSerie(serie).then(
+        (r) => { if (!perime) { setLu({ texte: serie, ids: r.ids, echec: false }); setIgnoree(r.ignoree) } },
+        () => { if (!perime) setLu({ texte: serie, ids: AUCUN_ID, echec: true }) })
     }, 250)
     return () => { perime = true; clearTimeout(minuteur) }
   }, [serie])
   const aJour = !serie || lu.texte === serie
-  return { ids: serie && aJour ? lu.ids : AUCUN_ID, enCours: !aJour }
+  return { ids: serie && aJour ? lu.ids : AUCUN_ID, enCours: !aJour, cherchee: Boolean(serie) && aJour, echec: aJour && lu.echec, ignoree }
 }
 
 // Fin de lot L5 — refus SERVEUR d'un glisser, dit en clair : la raison servie
@@ -375,11 +381,11 @@ export default function InstallationsPage() {
   const nouveauxIds = useMemo(() => new Set(nouveaux.map((it) => it.id)), [nouveaux])
 
   const texteCherche = filters.q?.trim() ?? ''
-  const voitParc = useDroitMetier('equipement_voir')
+  const litLesSeries = useDroitMetier('installation_voir')
   // Le droit du PATCH d'un chantier (`installation_gerer`) ; la liste ne sert `peut_modifier` faux
   // qu'au Technicien, pas à un rôle sans ce code (Admin Ventes).
   const peutGerer = useDroitMetier('installation_gerer')
-  const parSerie = useChantiersParSerie(voitParc && !vueEtat ? texteCherche : '')
+  const parSerie = useChantiersParSerie(vueEtat ? '' : texteCherche)
   const filtered = useMemo(() => {
     // Verdict 3 (A5) — « kenitra » trouve « Kénitra » : la recherche lit les mêmes champs, sans accents des deux côtés.
     let base = filterInstallations(items, { ...filters, q: '' })
@@ -652,6 +658,13 @@ export default function InstallationsPage() {
     else aucun = role === 'normal' ? 'Aucun chantier ne vous est confié pour le moment.' : 'Aucun chantier pour le moment.'
   }
 
+  // Tour 8 (C5-1) — le serveur a cherché ce numéro : le dire, ou dire que la recherche n'a pas répondu.
+  if (!aucun && parSerie.cherchee && filtered.length === 0) {
+    aucun = parSerie.echec
+      ? 'La recherche par numéro de série n’a pas répondu. Réessayez dans un instant.'
+      : `0 chantier pour ce numéro de série : « ${texteCherche} ». Aucun client, ville ou référence ne correspond non plus.`
+  }
+
   // L'erreur ne couvre tout l'écran QUE si rien n'est chargé (échec initial).
   // Avec des chantiers déjà à l'écran, une erreur de fond (ex. écriture refusée)
   // s'affiche en bandeau au-dessus du tableau sans démonter le board, les
@@ -759,8 +772,8 @@ export default function InstallationsPage() {
           (même filtre `q`, celui de FilterBar, masquée ici) passe dans l'en-tête du module. */}
       {enCadre && (
         <DansEnteteModule>
-          {/* Phrase de la maquette ; le numéro de série n'est promis qu'à qui peut lire le parc. */}
-          <ChampRechercheModule libelle="Rechercher un chantier" placeholder={voitParc ? 'Client, ville, référence ou numéro de série' : 'Client, ville ou référence'}
+          {/* Le numéro de série n'est promis que si le compte lit les chantiers (droit du module) et que le serveur ne l'a pas ignoré. */}
+          <ChampRechercheModule libelle="Rechercher un chantier" placeholder={litLesSeries && !parSerie.ignoree ? 'Client, ville, référence ou numéro de série' : 'Client, ville ou référence'}
             valeur={filters.q} onChange={(q) => setFilters((f) => ({ ...f, q }))} />
           <AJourModule heure={chargeA && heureFr(chargeA)} />
         </DansEnteteModule>
@@ -836,13 +849,13 @@ export default function InstallationsPage() {
           <ListeChantiers items={filtered} filtre={pastille} onFiltre={setPastille} nouveauxIds={nouveauxIds} synthese={syntheseServeur} onOpen={onOpen}
             mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
-            onMine={basculerMine} attente={attenteMine || serieEnCours || relecture} />
+            onMine={basculerMine} attente={attenteMine || serieEnCours || relecture} aucun={aucun} />
         )}
         {!showSkeleton && view === 'carte' && (
           <CarteChantiers items={filtered} filtre={pastille} onFiltre={setPastille} synthese={syntheseServeur} onOpen={onOpen}
             mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
-            onMine={basculerMine} attente={attenteMine || serieEnCours || relecture} />
+            onMine={basculerMine} attente={attenteMine || serieEnCours || relecture} aucun={aucun} />
         )}
         {!showSkeleton && view === 'tableau' && (
           <ListView items={filtered} onOpen={onOpen} users={users}

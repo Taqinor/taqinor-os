@@ -1,5 +1,17 @@
 # Rapport — lane `toit-photos` (« Sur le toit » et « Fin de journée », 390 × 844)
 
+## À écrire au plan : fichiers de test neufs (24/12)
+
+Trois fichiers neufs restent, contre quatorze. **Ces lignes remplacent toutes les lignes « Nouveau fichier car » écrites plus bas pour des tests** (tours 2 à 6) : ces anciens fichiers n'existent plus.
+
+- **ACHT1407** — Nouveau fichier car : ces tests jouent la vraie file d'envoi du téléphone, que `InterventionFieldExecution.materiel.test.jsx` remplace par une doublure pour tout le fichier — `frontend/src/features/installations/InterventionFieldExecution.horsLigne.test.jsx`
+- **ACHT1407** — Nouveau fichier car : les tests existants de ce dossier tournent sous `node --test`, qui ne peut pas monter un composant React — `frontend/src/features/installations/offline/gardeSurLeTelephone.test.jsx`
+- **ACHT1408** — Nouveau fichier car : la page est jouée avec le vrai client HTTP et son message commun, que les tests de « Ma journée » remplacent par une doublure — `frontend/src/pages/interventions/FinDeJourneePage.test.jsx`
+
+Le reste est rangé dans des fichiers déjà sur `main` : `InterventionCapturePanels.wir210.test.jsx` (trois fichiers) et `terrain/FinDeJournee.test.jsx` (trois fichiers, dont `etatJournee.test.js`, absent de la liste reçue mais refusé aussi par la garde).
+
+**Aucun test perdu** : 273 tests avant, 273 après, tous verts, mêmes titres (un seul raccourci de « tour 8 »). `check_test_placement.py` ne cite plus, pour cette lane, que les trois fichiers ci-dessus ; `check_forme_code.py` vert. `node --test` : 4 759 verts, 0 rouge. Périmètre chantiers, `src/api` et `src/lib` après fusion de la branche commune : 2 156 verts, 1 rouge hors lane (`MaterielChantiers.test.jsx`, T7-2 « Non concerné » sans état). La suite vitest entière n'a pas été rejouée après ce rangement.
+
 Contrôle commun, dernier état : `npx vitest run src/features/installations src/pages/interventions/MaJourneePage.test.jsx` → 30 fichiers, 344 tests verts ; `npx eslint src/features/installations src/api/installationsApi.js` → 0 erreur ; `check_forme_code.py --base origin/main` et `check_ownership.py` → OK. Tests des deux écrans : `InterventionFieldExecution.materiel.test.jsx` et `terrain/FinDeJournee.test.jsx`.
 
 **Fermés, « Sur le toit » (ACHT1407)**
@@ -319,3 +331,29 @@ La pile jugée ne contenait pas les correctifs du tour 6 ; ils ne sont pas refai
 Rouges aussi hors lane : `LeadCardDensity.apx2.test.mjs` (une couleur en dur dans la feuille de style du calepinage) et `check_test_placement.py`, qui attend au pli les tâches cochées citant les fichiers de test neufs. `check_openapi_schema.py` ne se joue pas ici (Django absent).
 
 **Vérification** : 1 903 tests vitest verts (périmètre chantiers), les quatre tests neufs du tour 7 rouges sans le correctif ; `node --test` : tout vert sauf le test de la carte de lead ci-dessus. Vu à 390 × 844 sur un serveur simulé ; pile réelle, version installée et téléphone non rejoués.
+
+## Suite : verdict du tour 8
+
+**Touché hors de mes fichiers**, à relire d'abord :
+- `frontend/src/api/axios.js`, une ligne : quand le téléphone se sait hors ligne, une LECTURE sans réponse ne lève plus « Connexion perdue ». Une écriture perdue se dit toujours. **Cela vaut pour tout l'ERP.**
+- `features/adminops/adminopsApi.js` (`trackerUsage`) et `api/crmApi.js` (`enregistrerNavigateurEquipe`) : ces deux envois de fond du cadre sont muets.
+- `terrain/saisiesEnAttente.js` et `offline/useFieldOutbox.js` : voir T8-TOIT-1 et T8-TOIT-2.
+
+La pile jugée (`6fbe5d202a`) ne contenait pas `723e357eb9`, le correctif du tour 7 pour T4-FIN-2.
+
+| Point | État | Constat |
+|---|---|---|
+| T4-FIN-2 | corrigé | Émetteur : `api/axios.js`, texte dans `lib/voice.js:37`, levé par les lectures du cadre de l'ERP et non par « Ma journée ». Le tour 7 couvrait l'écran ouvert après un geste gardé ; la ligne ci-dessus couvre aussi l'ouverture sans aucun geste |
+| T5-TOIT-3 | corrigé | Une photo prise compte tout de suite : « 1 à envoyer · 1 sur 4 », puis « 1 sur 4 » une fois partie |
+| T8-TOIT-1 | corrigé | Le message de refus d'une coche se retire quand le renvoi réussit, sur le toit comme dans la check-list (message et texte sous l'étape) |
+| T8-TOIT-2 | corrigé | Ce qui a été refusé repart seul après 15 s, 30 s, 1 min, 2 min puis 5 min, écran resté ouvert. Après cinq essais, « N en échec » attend un appui. Un conflit ne repart jamais seul ; une photo ou un mot ne repart seul que si la panne vient du serveur (5xx) |
+| Garde « MUET » | fermée | `9ba09259d3` ; garde verte |
+| `tour2.test.jsx:230` | corrigé à la cause probable | Le test attendait déjà avec `findBy…`. Si le réseau tombait entre le premier rendu et la pose de l'écouteur, l'événement était perdu : `useFieldOutbox` relit maintenant l'état du réseau en posant l'écouteur. Rouge de CI non reproduit ici ; six passages verts pendant que la suite entière tournait |
+
+**Limite de T8-TOIT-2** : la file des gestes ne garde pas le code du refus. Une coche refusée pour un vrai motif est donc aussi retentée, cinq fois au plus.
+
+**Tests changés de sens** : les tests de la check-list doublent maintenant `cocherChecklistMuet` ; l'un attend le message avec son identifiant.
+
+**Rouge venu de la branche commune, non touché** : `PlanificationPage.droits.test.jsx` (P45-02), rouge aussi sans mes changements.
+
+**Vérification**, après fusion de `dev-l5-chantiers-lot3` : vitest entier, 16 041 verts et 3 rouges, tous sur des fichiers d'autres lanes ; après une seconde fusion de la branche commune, périmètre chantiers, `src/api` et `src/lib` : 2 143 verts, 1 rouge (ci-dessus) ; `node --test`, 4 759 verts, 0 rouge ; eslint propre sur les chantiers, les interventions et `src/api` ; gardes vertes : paramètres de requête, contrat d'API, erreurs, propriété, étapes, plateforme, forme du code, doublons. `docs/api-contracts.md` régénéré (une entrée). Vu à 390 × 844 dans l'application bâtie, serveur simulé : photo prise, coche hors ligne, coche refusée puis renvoyée, renvoi seul après 15 s, fin de journée hors ligne puis « Ma journée ». Pile réelle et téléphone non rejoués.
