@@ -109,3 +109,7 @@ Enregistrement : `../../2026-12-24-9c4be7175.md`. Sorties : `sorties-9c4be7175/`
 | ACAL1312 | DÉFAUT | P75.panneaux-tablette | règles `@media` de la coque dans plusieurs feuilles (`coque/tablette.css`, `styles/roofbuilder.css:663`), constat par lecture |
 | ACAL1835 | DÉFAUT | P75.panneaux-tablette | 29 contrôles visibles pour 22 au plus ; légende et lecteur du soleil empilés au lieu de côte à côte |
 | ACAL2088 | DÉFAUT + clauses non prouvées | P75.rejeu-cadrage rouge ; retraits, report, soleil, toit-sombre vertes | « Créer le toit » 12,4 × 8,6 en Expert : toit à 29 % de la largeur (attendu 40 %) ; 1408 et 1515 partiels ; couleurs de la page publique non jouables (apps/web non servi) |
+
+## Contrôles en fin de session
+- `eslint` sur `acal11` à `acal18` : propre. `check_acceptation.py` : OK. `check_test_placement.py --base origin/main` : ÉCHEC attendu, 8 fichiers (voir « Pour la session qui cochera »).
+- Une trace manque : `ACCEPTATION-ACAL-C7.2052.jpg` (le harnais n'a pas pu la prendre, page fermée en fin d'étape) ; la preuve visuelle d'ACAL2052 est dans `../../captures/ACAL2052-*.png`.
