@@ -871,7 +871,7 @@ function AtelierToiture({
           return false
         }
       }
-      const ecriture = { calepinageId, varianteId, layout, empreinte: empreinteDocument }
+      const ecriture = { calepinageId, varianteId, layout, empreinte: empreinteDocument, ecrivain: calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel }
       let resultat
       let heureReponse = null
       let passeOutre = false // vague 2 — l'écriture a été rejouée après « Passer outre »
