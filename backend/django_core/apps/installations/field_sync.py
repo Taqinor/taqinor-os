@@ -38,6 +38,7 @@ from .models import (
 )
 from core import texte_libre
 from . import field_capture, field_services, intervention_activity
+from .selectors_portee import interventions_de_terrain
 
 
 # Plafond de lot : borne défensive contre un terminal qui aurait accumulé des
@@ -111,14 +112,19 @@ def _suffixe(payload):
 # ── Résolution scopée société des cibles ─────────────────────────────────────
 #
 # ACHT27 (C-ACHT-025) — la cible est résolue par le MÊME sélecteur que le
-# viewset (`selectors.scoper_interventions` / `scoper_chantiers`, portée
-# Feature F) : une op sur une intervention ou un chantier invisible pour
-# l'utilisateur revient « inconnu » sans rien écrire.
-def _intervention(company, payload, user=None):
+# viewset (`selectors_portee.interventions_de_terrain`, équipe comprise ;
+# `scoper_chantiers`, portée Feature F) : une op sur une intervention ou un
+# chantier invisible pour l'utilisateur revient « inconnu » sans rien écrire.
+# Consommation et réserve gardent, comme en ligne, la portée du bureau.
+def _portee_du_bureau(qs, user):
+    """``selectors.scoper_interventions``, importé à l'appel (pas de cycle)."""
     from .selectors import scoper_interventions
+    return scoper_interventions(qs, user)
+
+
+def _intervention(company, payload, user=None, portee=interventions_de_terrain):
     iv_id = payload.get('intervention')
-    qs = scoper_interventions(
-        Intervention.objects.filter(company=company), user)
+    qs = portee(Intervention.objects.filter(company=company), user)
     iv = qs.filter(id=iv_id).select_related('installation').first()
     if iv is None:
         raise FieldOpError('Intervention inconnue.')
@@ -306,7 +312,7 @@ def _h_consommation_ligne(company, user, payload):
     """F11 — pose la quantité réellement utilisée d'une ligne de consommation
     (last-write-wins : on remplace, jamais d'incrément). Ne valide PAS la
     réconciliation (la validation reste une action en ligne explicite)."""
-    iv = _intervention(company, payload, user)
+    iv = _intervention(company, payload, user, _portee_du_bureau)
     cons = field_capture.ensure_consommation(iv)
     if not field_capture.consommation_modifiable(cons):  # ACHT30
         raise FieldOpError(field_capture.MESSAGE_CONSOMMATION_VALIDEE)
@@ -350,7 +356,7 @@ def _h_consommation_ligne(company, user, payload):
 
 def _h_reserve(company, user, payload):
     """F16 — crée une réserve (punch-list). Idempotente par sa clé d'op."""
-    iv = _intervention(company, payload, user)
+    iv = _intervention(company, payload, user, _portee_du_bureau)
     if not field_capture.intervention_modifiable(iv):  # ACHT30
         raise FieldOpError(field_capture.MESSAGE_INTERVENTION_VALIDEE)
     from .models import Reserve
@@ -422,7 +428,9 @@ def _h_terminer(company, user, payload):
     le terminal peut la rejouer après avoir téléversé la photo manquante."""
     from .services import TransitionRefusee, changer_statut_intervention
 
-    iv = _intervention(company, payload, user)
+    # Valider est une écriture du bureau : l'équipe n'y ouvre rien de plus.
+    iv = _intervention(company, payload, user, *(
+        [_portee_du_bureau] if payload.get('statut') == Intervention.Statut.VALIDEE else []))
     statut = (payload.get('statut') or Intervention.Statut.TERMINEE)
     if statut not in Intervention.Statut.values:
         raise FieldOpError('Statut inconnu.')
