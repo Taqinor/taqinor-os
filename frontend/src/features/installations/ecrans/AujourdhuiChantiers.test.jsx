@@ -833,7 +833,10 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
 
   it('AU4-10 — chantier complet sans date : prêt à poser, compté et nommé comme au Planning', () => {
     const d = exemple()
-    d.synthese.prets_a_poser = { nombre: 1, chantiers: d.synthese.prets_a_dater.chantiers }
+    const aDater = d.synthese.prets_a_dater
+    d.synthese.prets_a_poser = { nombre: 0, chantiers: [] } // servi à part
+    rendre(d).unmount()
+    d.synthese.prets_a_poser = aDater // ou déjà réuni : compté une seule fois
     rendre(d)
     const tuile = screen.getByRole('region', { name: 'Prêts à poser' })
     expect(tuile.querySelector('.ch-auj__valeur').textContent).toBe('1 chantier')
@@ -1139,7 +1142,8 @@ describe('ACHT1402 verdict 2 — semaine, cartes et recherche', () => {
     d.equipes_sorties = { sorties: 1, total: 1, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }] }
     expect(pied('Équipes sorties', d)).toBe('Toutes les équipes sont sorties')
     d.synthese.prets_a_poser = { nombre: 0, chantiers: [] }
-    expect(pied('Prêts à poser', d)).toBe('6 à poser, aucun n’a tout : acompte, matériel, dossier réseau, date et équipe, accord du client')
+    d.synthese.prets_a_dater = { nombre: 0, chantiers: [] }
+    expect(pied('Prêts à poser', d)).toBe('6 à compléter : acompte, matériel, dossier réseau ou accord du client')
     d.synthese.par_etape = []
     expect(pied('Prêts à poser', d)).toBe('Aucun chantier à poser')
   })

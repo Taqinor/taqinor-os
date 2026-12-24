@@ -869,15 +869,23 @@ function phraseEquipes(eq, terrain) {
     dire(libres.filter((e) => attendues.has(e.nom) && !rentrees.has(e.nom)), (s) => `pas encore partie${s}`)].filter(Boolean).join(' · ')
 }
 
-function phrasePrets(s) {
-  const premier = s.prets_a_poser?.chantiers?.[0]
+/* AU4-10 — prêt à poser = rien ne manque, daté ou non : les deux listes servies par le même verdict
+   que « Prête » au Planning (`prets_a_poser`, `prets_a_dater`), chaque chantier compté une fois, que
+   le serveur les serve à part ou déjà réunies. `null` : compte non servi. */
+function pretsAPoser(s) {
+  if (!entier(s.prets_a_poser?.nombre)) return null
+  return [...new Map([...(s.prets_a_poser.chantiers ?? []), ...(s.prets_a_dater?.chantiers ?? [])].map((c) => [c.installation_id, c])).values()]
+}
+
+function phrasePrets(s, prets) {
+  const premier = prets?.[0]
   if (premier) return `${premier.client || premier.reference} : ${premier.resume ? minuscule(premier.resume) : A_RENSEIGNER}`
-  if (s.prets_a_poser?.nombre !== 0) return null
+  if (!prets) return null
   const avantPose = (s.par_etape ?? []).filter((e) => ['signe', 'materiel_commande', 'planifie'].includes(e.cle)).reduce((n, e) => n + e.nombre, 0)
   if (!avantPose) return 'Aucun chantier à poser'
   // AU6-4 — combien de points manquent à chacun n'est pas servi : la phrase ne compte pas, et nomme
-  // tous les points de « Prêt à poser ? » sur la fiche.
-  return `${avantPose} à poser, aucun n’a tout : acompte, matériel, dossier réseau, date et équipe, accord du client`
+  // les points de « Prêt à poser ? », en deux lignes.
+  return `${avantPose} à compléter : acompte, matériel, dossier réseau ou accord du client`
 }
 
 export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = null }) {
@@ -900,7 +908,7 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
   }
   const s = donnees.synthese || {}
   const eq = donnees.equipes_sorties || {}
-  const prets = s.prets_a_poser
+  const prets = pretsAPoser(s)
   const encaisser = Object.prototype.hasOwnProperty.call(s, 'a_encaisser') ? s.a_encaisser : undefined
   const voirPlanning = permis(PLANNING)
   const plein = useCadrePlein()
@@ -920,9 +928,9 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
         <EnCours s={s} />
         <Chiffre titre="Équipes sorties" valeur={entier(eq.sorties) ? eq.sorties : null}
           unite={entier(eq.total) ? `${pluriel(eq.sorties, 'équipe')} sur ${eq.total}` : ''} pied={phraseEquipes(eq, donnees.sur_le_terrain ?? [])} />
-        <Chiffre titre="Prêts à poser" valeur={entier(prets?.nombre) ? prets.nombre : null}
-          unite={pluriel(prets?.nombre, 'chantier')}
-          pied={phrasePrets(s)} />
+        <Chiffre titre="Prêts à poser" valeur={prets ? prets.length : null}
+          unite={pluriel(prets?.length, 'chantier')}
+          pied={phrasePrets(s, prets)} />
         {/* AU4-3 — le serveur compte les étapes dues et non PAYÉES, facturées ou non : le mot est « payées ». */}
         {encaisser !== undefined ? (
           <Chiffre titre="À encaisser" valeur={montant(encaisser?.montant_ttc)} unite="DH"
