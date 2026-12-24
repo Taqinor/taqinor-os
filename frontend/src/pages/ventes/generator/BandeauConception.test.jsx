@@ -53,6 +53,25 @@ describe('AGEN12 — bandeau « La conception a changé »', () => {
       .toContain(MISE_A_JOUR.non_appliquees[0].raison)
   })
 
+  it('longueur de câble inhabituelle : le nouveau total se confirme avant la mise à jour', async () => {
+    const refus = exempleContrat('ventes', 'devis_reappliquer_lead', 'exemple_409_total')
+    const dialogue = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
+    ventesApi.mettreAJourConception.mockImplementation((id, corps) => (corps
+      ? Promise.resolve({ data: MISE_A_JOUR }) : Promise.reject({ response: { status: 409, data: refus } })))
+    const { onMisAJour } = rendre({ id: LISTE.devis, reference: LISTE.reference, statut: 'brouillon',
+      lead: CONCEPTION.lead, lignes: panneaux(8) })
+    const cliquer = () => act(async () => {
+      fireEvent.click(screen.getByTestId('bandeau-conception-mettre-a-jour')) })
+    await screen.findByTestId('bandeau-conception')
+    await cliquer()
+    expect(String(dialogue.mock.calls[0][0])).toContain('Nouveau total')
+    expect(onMisAJour).not.toHaveBeenCalled()
+    await cliquer()
+    expect(ventesApi.mettreAJourConception)
+      .toHaveBeenLastCalledWith(LISTE.devis, { total_confirme: refus.nouveau_total_ttc })
+    expect(onMisAJour).toHaveBeenCalled()
+  })
+
   it('brouillon intact (non listé) : aucun bandeau', async () => {
     const { container } = rendre({ id: 999, reference: 'DEV-X', statut: 'brouillon', lead: CONCEPTION.lead,
       lignes: panneaux(8) })

@@ -10,6 +10,8 @@
 import { useState } from 'react'
 import ventesApi from '../../../api/ventesApi'
 import { Button } from '../../../ui'
+import { useConfirmDialog } from '../../../ui/confirm'
+import { avecTotalConfirme } from '../totalAConfirmer'
 import fieldLabels from '../../crm/workspace/fieldLabels'
 
 // DC11 / QJR106 / QJR587 / QJR656 — les champs du lead surveillés par
@@ -30,6 +32,7 @@ export default function BandeauDeriveLead({ devisId, statut, champs, onResolu, o
   const [enCours, setEnCours] = useState(null)
   const [resolu, setResolu] = useState(false)
   const [erreur, setErreur] = useState(null)
+  const { confirm } = useConfirmDialog()
 
   const liste = (Array.isArray(champs) ? champs : [])
     .filter(c => typeof c === 'string' && c)
@@ -43,9 +46,12 @@ export default function BandeauDeriveLead({ devisId, statut, champs, onResolu, o
     try {
       const appel = geste === 'reprendre'
         ? ventesApi.reappliquerLeadDevis : ventesApi.acquitterDeriveDevis
-      const { data } = await appel(devisId)
+      // `null` : le vendeur n'a pas confirmé le nouveau total, le devis n'a pas changé.
+      const reponse = await avecTotalConfirme(
+        (corps) => (corps ? appel(devisId, corps) : appel(devisId)), confirm)
+      if (!reponse) return
       setResolu(true)
-      onResolu?.(data)
+      onResolu?.(reponse.data)
     } catch (err) {
       const detail = err?.response?.data?.detail
       setErreur(typeof detail === 'string' ? detail : 'L’opération a échoué — réessayez.')
