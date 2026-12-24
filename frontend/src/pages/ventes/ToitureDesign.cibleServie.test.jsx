@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
-import { screen, cleanup, waitFor, within, act, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
 /* ============================================================================
@@ -8,6 +9,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
    `ToitureDesign.calepinage.test.jsx` (fichier gelé, C20), même harnais :
    1. ACAL1331 — la pose suit la cible servie et son origine (mots compris) ;
    2. Revue ACAL1738 — « renseignez la facture » n'est dit qu'UNE fois.
+   3. Lots 56 et 69 — le chemin d'enregistrement de l'atelier (file, jeton, renvoi réseau, sortie).
    PACT13 — les charges utiles viennent des exemples COMMITTÉS du contrat.
    ========================================================================== */
 
@@ -16,8 +18,12 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useIsAdmin: () => false, useCanListAssignableUsers: () => true }))
 
 import '../../test/toitureDesignHarnessCalepinage'
-import { installerHooksCalepinage, initRoofToolPro8, rendreCalepinage, reinitialiserBoot, brancherBoot, serializeLayout, LAYOUT } from '../../test/toitureDesignHarness'
+import { navigateMock, confirmMock } from '../../test/toitureDesignHarnessNavigation'
+import { installerHooksCalepinage, initRoofToolPro8, rendreCalepinage, rendreDevis, reinitialiserBoot, brancherBoot, serializeLayout, LAYOUT } from '../../test/toitureDesignHarness'
 import calepinageApi from '../../api/calepinageApi'
+import { toastInfo } from '../../lib/toast'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
+import ToitureDesign from './ToitureDesign'
 import { ECRANS_ETAPE, ETAPES } from '../../features/calepinage/atelier/parcoursGuide'
 
 installerHooksCalepinage()
@@ -394,5 +400,268 @@ describe('Lot 56 — un « Enregistrer » cliqué pendant un enregistrement en v
     expect(await screen.findByTestId('cal-erreur-enregistrement')).toHaveTextContent('Le toit tracé est invalide.')
     await waitFor(() => expect(enTete()).toHaveTextContent('Modifications non enregistrées'), { timeout: 6000 })
     expect(ecrire).toHaveBeenCalledTimes(1)
+  }, 30_000)
+})
+
+/* Lot 69 (cloud 5) — le chemin d'enregistrement de l'atelier. Le serveur simulé applique LA règle du vrai : une écriture
+   complète dont le jeton n'est plus celui du document rangé est refusée (409 `document_modifie`), rien n'est écrit. */
+const CTX_CAL = exempleContrat('calepinage', 'calepinage_design_context')
+const CTX_RO = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_accepte')
+const DETAIL_MODIFIE = 'La conception a été modifiée ailleurs : rechargez avant d’enregistrer.'
+const OUVERTURE = CTX_CAL.geometrie.empreinte_document
+const DU_COLLEGUE = 'b'.repeat(64)
+const poseDe = (n) => ({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: n }] })
+const contexteServi = (empreinte) => ({ data: { ...CTX_CAL, geometrie: { ...CTX_CAL.geometrie, empreinte_document: empreinte } } })
+function serveurDuDocument() {
+  const ecrire = calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel
+  const serveur = { jeton: OUVERTURE, document: null, ecritures: 0 }
+  calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+  calepinageApi.calepinages.designContext.mockImplementation(async () => contexteServi(serveur.jeton))
+  ecrire.mockReset()
+  ecrire.mockImplementation(async (_id, layout, jeton) => {
+    if (jeton !== serveur.jeton) {
+      throw { response: { status: 409, data: { code: 'document_modifie', detail: DETAIL_MODIFIE } } }
+    }
+    serveur.ecritures += 1
+    serveur.jeton = String(serveur.ecritures).repeat(64)
+    serveur.document = layout
+    return { data: { inchange: false, version: serveur.ecritures, empreinte_document: serveur.jeton } }
+  })
+  return { ecrire, serveur }
+}
+const modifierLaPose = (n) => {
+  fireEvent.pointerDown(document.body)
+  serializeLayout.mockReturnValue(poseDe(n))
+}
+const boutonEnregistrer = () => screen.findByRole('button', { name: /Enregistrer le calepinage/ }, { timeout: 8000 })
+const revenirEnLigne = () => act(async () => { window.dispatchEvent(new Event('online')) })
+
+describe('Lot 69 — le jeton d’écriture est celui du document à l’écran, jamais celui d’une relecture', () => {
+  it('un collègue enregistre, le réseau revient (contexte relu), A enregistre : refus « modifiée ailleurs », le travail du collègue reste', async () => {
+    const { ecrire, serveur } = serveurDuDocument()
+    rendreCalepinage(CTX_CAL.calepinage.id)
+    await boutonEnregistrer()
+    modifierLaPose(9)
+    Object.assign(serveur, { jeton: DU_COLLEGUE, document: 'travail du collègue' })
+    const lectures = calepinageApi.calepinages.designContext.mock.calls.length
+    await revenirEnLigne()
+    await waitFor(() => expect(calepinageApi.calepinages.designContext.mock.calls.length).toBeGreaterThan(lectures))
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+    expect(ecrire.mock.calls[0][2]).toBe(OUVERTURE)
+    expect(await screen.findByTestId('cal-document-modifie')).toHaveTextContent(DETAIL_MODIFIE)
+    expect(serveur.document).toBe('travail du collègue')
+  }, 30_000)
+
+  it('un collègue enregistre entre l’écriture de A et sa relecture : l’écriture suivante de A porte le jeton rendu à A, refusée', async () => {
+    const { ecrire, serveur } = serveurDuDocument()
+    rendreCalepinage(CTX_CAL.calepinage.id)
+    await boutonEnregistrer()
+    modifierLaPose(9)
+    calepinageApi.calepinages.designContext.mockImplementation(async () => {
+      if (serveur.ecritures === 1) Object.assign(serveur, { jeton: DU_COLLEGUE, document: 'travail du collègue' })
+      return contexteServi(serveur.jeton)
+    })
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(serveur.document).toBe('travail du collègue'))
+    await screen.findAllByText(/Conception enregistrée/)
+    modifierLaPose(12)
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(2))
+    expect(ecrire.mock.calls[1][2]).toBe('1'.repeat(64)) // l'empreinte RENDUE par la première écriture
+    expect(await screen.findByTestId('cal-document-modifie')).toBeInTheDocument()
+    expect(serveur.document).toBe('travail du collègue')
+  }, 30_000)
+})
+
+describe('Lot 69 — un enregistrement « inchangé » ne touche pas au brouillon proposé', () => {
+  it('brouillon proposé, rien de modifié, « Enregistrer » : bandeau, copie locale et copie serveur restent', async () => {
+    const id = CTX_CAL.calepinage.id
+    const cle = `calepinage_brouillon:${id}:anonyme:${OUVERTURE}`
+    const brouillon = JSON.stringify({ layout: { version: 2, zones: [{ id: 'mon-travail' }] }, horodatage: '2026-10-05T09:00:00.000Z' })
+    window.localStorage.setItem(cle, brouillon)
+    try {
+      const { ecrire } = serveurDuDocument()
+      ecrire.mockResolvedValue({ data: { inchange: true, version: null, empreinte_document: OUVERTURE } })
+      rendreCalepinage(id)
+      expect(await screen.findByTestId('cal-brouillon-bandeau', {}, { timeout: 8000 })).toBeTruthy()
+      await userEvent.click(await boutonEnregistrer())
+      await waitFor(() => expect(toastInfo).toHaveBeenCalledWith('Aucun changement'))
+      expect(window.localStorage.getItem(cle)).toBe(brouillon)
+      expect(calepinageApi.calepinages.effacerBrouillon).not.toHaveBeenCalled()
+      expect(screen.getByTestId('cal-brouillon-bandeau')).toBeTruthy()
+    } finally {
+      window.localStorage.removeItem(cle)
+    }
+  }, 30_000)
+})
+
+const PANNE_RESEAU = { code: 'ERR_NETWORK', message: 'Network Error' }
+describe('Lot 69 — le renvoi au retour du réseau', () => {
+  it('atelier d’une VARIANTE : la même écriture est rejouée sur la variante, jamais sur le calepinage principal', async () => {
+    const ctxVariante = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_variante')
+    const id = ctxVariante.calepinage.id
+    const { ecrire } = serveurDuDocument()
+    const { depuisModele, designContext, modifierVariante, syncDevis } = calepinageApi.calepinages
+    depuisModele.mockResolvedValue({ data: { id, devis: { id: CTX_CAL.calepinage.devis, reference: 'DEV-A' } } })
+    designContext.mockImplementation(async () => ({ data: ctxVariante }))
+    syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [] } })
+    modifierVariante.mockReset()
+    modifierVariante.mockRejectedValueOnce(PANNE_RESEAU).mockResolvedValue({ data: { id: ctxVariante.variante.id } })
+
+    rendreDevis(ctxVariante.variante.devis)
+    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer la conception/ }, { timeout: 8000 }))
+    expect(await screen.findByText(/envoi automatique au retour du réseau/)).toBeInTheDocument()
+    await revenirEnLigne()
+    await screen.findAllByText(/enregistrée au retour du réseau/)
+    expect(ecrire).not.toHaveBeenCalled()
+    expect(modifierVariante).toHaveBeenCalledTimes(2)
+    expect(modifierVariante.mock.calls[1]).toEqual(modifierVariante.mock.calls[0])
+  }, 30_000)
+
+  // Une panne au premier envoi ; la suite répond selon la règle du serveur.
+  const ouvrirPuisPanne = async () => {
+    const { ecrire, serveur } = serveurDuDocument()
+    ecrire.mockRejectedValueOnce(PANNE_RESEAU)
+    rendreCalepinage(CTX_CAL.calepinage.id)
+    await boutonEnregistrer()
+    modifierLaPose(9)
+    await userEvent.click(await boutonEnregistrer())
+    expect(await screen.findByText(/envoi automatique au retour du réseau/)).toBeInTheDocument()
+    return { ecrire, serveur }
+  }
+
+  it('panne, enregistrement réussi à la main, puis « online » : aucun 3e envoi, aucun « modifiée ailleurs »', async () => {
+    const { ecrire, serveur } = await ouvrirPuisPanne()
+    modifierLaPose(12)
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(serveur.ecritures).toBe(1))
+    await screen.findAllByText(/Conception enregistrée/)
+    await revenirEnLigne()
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)) })
+    expect(ecrire).toHaveBeenCalledTimes(2)
+    expect(screen.queryByTestId('cal-document-modifie')).toBeNull()
+    expect(serveur.document).toEqual(poseDe(12))
+  }, 30_000)
+
+  it('« online » pendant l’enregistrement fait à la main : le renvoi périmé ne part pas à côté de lui', async () => {
+    const { ecrire, serveur } = await ouvrirPuisPanne()
+    const repondre = ecrire.getMockImplementation()
+    let liberer
+    ecrire.mockImplementationOnce(async (...a) => { await new Promise((ok) => { liberer = ok }); return repondre(...a) })
+    modifierLaPose(12)
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(2))
+    await revenirEnLigne()
+    await act(async () => { liberer() })
+    await screen.findAllByText(/Conception enregistrée/)
+    await revenirEnLigne()
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)) })
+    expect(ecrire).toHaveBeenCalledTimes(2)
+    expect(serveur.document).toEqual(poseDe(12))
+    expect(screen.queryByTestId('cal-document-modifie')).toBeNull()
+  }, 30_000)
+
+  it('« Enregistrer » cliqué pendant le renvoi : retenu, puis envoyé avec le jeton rendu au renvoi', async () => {
+    const { ecrire, serveur } = await ouvrirPuisPanne()
+    const repondre = ecrire.getMockImplementation()
+    let liberer
+    ecrire.mockImplementationOnce(async (...a) => { await new Promise((ok) => { liberer = ok }); return repondre(...a) })
+    await revenirEnLigne()
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(2))
+    modifierLaPose(12)
+    await userEvent.click(within(screen.getByTestId('cal-enregistrer-calepinage')).getByRole('button'))
+    await act(async () => { liberer() })
+    await waitFor(() => expect(serveur.ecritures).toBe(2), { timeout: 5000 })
+    expect(ecrire.mock.calls.map((c) => c[2])).toEqual([OUVERTURE, OUVERTURE, '1'.repeat(64)])
+    expect(serveur.document).toEqual(poseDe(12))
+    expect(screen.queryByTestId('cal-document-modifie')).toBeNull()
+  }, 30_000)
+})
+
+/* Lot 69 — la sortie INTERNE (Retour du navigateur, barre latérale, palette) : montée sur un routeur « data » comme
+   l'application (`createBrowserRouter`), le seul que `useBlocker` sait retenir. */
+describe('Lot 69 — quitter l’atelier avec un travail non enregistré', () => {
+  const ATELIER = `/calepinage/${CTX_CAL.calepinage.id}`
+  const AutreGarde = () => { useNavigationGuard(false); return null }
+  const monter = async () => {
+    const routeur = createMemoryRouter([
+      { path: '/liste', element: <p>la liste</p> },
+      { path: '/calepinage', element: <p>les calepinages</p> },
+      { path: '/calepinage/:id', element: <><ToitureDesign mode="calepinage" /><AutreGarde /></> },
+    ], { initialEntries: ['/liste', ATELIER], initialIndex: 1 })
+    navigateMock.mockImplementation((...a) => routeur.navigate(...a))
+    render(<RouterProvider router={routeur} />)
+    await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled(), { timeout: 8000 })
+    await screen.findByTestId('cal-retour-liste', {}, { timeout: 8000 })
+    return routeur
+  }
+  const aller = (routeur, ou) => act(async () => { await routeur.navigate(ou); await new Promise((r) => setTimeout(r, 50)) })
+  afterEach(() => { navigateMock.mockReset(); confirmMock.mockReset(); confirmMock.mockImplementation(() => Promise.resolve(true)) })
+
+  it('Retour du navigateur : UNE question ; « Rester » garde l’atelier, « Quitter » sort', async () => {
+    serveurDuDocument()
+    const routeur = await monter()
+    await boutonEnregistrer()
+    modifierLaPose(9)
+    confirmMock.mockResolvedValue(false)
+    await aller(routeur, -1)
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(confirmMock).toHaveBeenCalledWith(expect.objectContaining({ title: 'Modifications non enregistrées' }))
+    expect(routeur.state.location.pathname).toBe(ATELIER)
+    confirmMock.mockResolvedValue(true)
+    await aller(routeur, -1)
+    expect(confirmMock).toHaveBeenCalledTimes(2)
+    expect(await screen.findByText('la liste')).toBeInTheDocument()
+  }, 30_000)
+
+  it('entre étapes (adresse, Retour, Avance) : aucune question ; un lien interne, si', async () => {
+    serveurDuDocument()
+    const routeur = await monter()
+    await boutonEnregistrer()
+    modifierLaPose(9)
+    await aller(routeur, `${ATELIER}?onglet=documents`)
+    await aller(routeur, -1)
+    await aller(routeur, 1)
+    expect(routeur.state.location.search).toBe('?onglet=documents')
+    expect(confirmMock).not.toHaveBeenCalled()
+    confirmMock.mockResolvedValue(false)
+    await aller(routeur, '/liste')
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(routeur.state.location.pathname).toBe(ATELIER)
+  }, 30_000)
+
+  it('« ‹ Calepinages » : la question du bouton, et elle seule', async () => {
+    serveurDuDocument()
+    const routeur = await monter()
+    await boutonEnregistrer()
+    modifierLaPose(9)
+    await userEvent.click(screen.getByTestId('cal-retour-liste'))
+    await waitFor(() => expect(routeur.state.location.pathname).not.toBe(ATELIER))
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(confirmMock).toHaveBeenCalledWith(expect.objectContaining({ title: 'Quitter sans enregistrer ?' }))
+  }, 30_000)
+
+  it('après un enregistrement réussi : sortie libre', async () => {
+    const { serveur } = serveurDuDocument()
+    const routeur = await monter()
+    await boutonEnregistrer()
+    modifierLaPose(9)
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(serveur.ecritures).toBe(1))
+    await screen.findAllByText(/Conception enregistrée/)
+    await aller(routeur, -1)
+    expect(confirmMock).not.toHaveBeenCalled()
+    expect(await screen.findByText('la liste')).toBeInTheDocument()
+  }, 30_000)
+
+  it('en lecture seule : sortie libre', async () => {
+    serveurDuDocument()
+    calepinageApi.calepinages.designContext.mockImplementation(async () => ({ data: CTX_RO }))
+    const routeur = await monter()
+    modifierLaPose(9)
+    await aller(routeur, -1)
+    expect(confirmMock).not.toHaveBeenCalled()
+    expect(await screen.findByText('la liste')).toBeInTheDocument()
   }, 30_000)
 })
