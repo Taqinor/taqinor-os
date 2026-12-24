@@ -484,6 +484,34 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
     }
   });
 
+  // M2 — la phrase « Retraits appliqués… » revient à la réouverture, comme avant l'enregistrement, et jamais en pleine rive.
+  for (const toit of ['pitched', 'flat']) {
+    it(`M2 — ${toit === 'flat' ? 'toit plat' : 'toit en pente'} : rouverte, la pose dit ses retraits appliqués`, async () => {
+      const dits = () => {
+        const n = document.getElementById('rp9-setback-note')!;
+        return n.hidden ? '' : n.textContent ?? '';
+      };
+      let api = await ouvrir(documentDe([pan('z1', toit, rectangle(10, 7))]), '2500');
+      for (const [champ, v] of [['lateral', '0,6'], ['extremity', '0,5'], ['parapet', '1'], ['joint', '0']]) {
+        const el = document.getElementById(`rp9-setback-${champ}`) as HTMLInputElement;
+        el.value = v;
+        el.dispatchEvent(new Event('change'));
+      }
+      const avant = dits();
+      expect(avant).toMatch(/^Retraits appliqués : latéral 0,6 m/);
+      const enregistre = enregistrer(api);
+      api = await ouvrir(enregistre, '900');
+      expect(marge()).toBe('keep');
+      expect(dits()).toBe(avant);
+      choisir('remove');
+      expect(dits()).toBe('');
+      const pleineRive = enregistrer(api);
+      api = await ouvrir(pleineRive, '900');
+      expect(marge()).toBe('remove');
+      expect(dits()).toBe('');
+    });
+  }
+
   it('un geste de marge après réouverture re-pave toujours', async () => {
     const enregistre = enregistrer(await ouvrir(documentDe([pan('z1', 'pitched', rectangle(10, 7))]), '2500'));
     const api = await ouvrir(enregistre, '2500');

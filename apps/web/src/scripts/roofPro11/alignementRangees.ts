@@ -113,6 +113,13 @@ export function garderMargeSaisie(ctx: Pick<Ctx, 'roofType' | 'sel' | 'pinned' |
   return change;
 }
 
+/** M2 — à la réouverture, la note des retraits (vide au démarrage) redit les retraits SAISIS du document, comme à la saisie.
+ *  Au défaut, rien : une pose sans retrait saisi n'en disait pas non plus. `peindreMargeAppliquee` la tait en pleine rive. */
+export function redireRetraits(s: PerimeterSetbacks, toit: 'flat' | 'pitched'): void {
+  const note = document.getElementById('rp9-setback-note');
+  if (note && (retraitsSaisis(s) || s.jointM > 0)) note.textContent = motsDuToit(phraseRetraits(s), toit);
+}
+
 /** OBS-ACROTERE — un acrotère n'existe que sur un toit plat. En pente, le 3ᵉ retrait RESTE appliqué (tout le pourtour) : il
  *  est nommé « au pourtour », jamais masqué (un retrait invisible mais appliqué serait pire). */
 export const motsDuToit = (texte: string, toit: 'flat' | 'pitched'): string =>

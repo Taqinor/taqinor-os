@@ -23,6 +23,7 @@ import { fallbackPerKwc } from '../../lib/productionEngine';
 import { type PerimeterSetbacks } from '../../lib/roofPro2';
 import { type Ctx } from './context';
 import { $ } from './dom';
+import { redireRetraits } from './alignementRangees';
 import { lireAlleeTechnique } from './alleeTechnique'; // ACAL258 (sorti de prefill.ts)
 import {
   deserializeExclusionZonesFromLayout,
@@ -175,6 +176,7 @@ export function appliquerHydratationAuCtx(ctx: Ctx, h: HydratationAtelier): void
             const valeur = (ctx.setbacks as unknown as Record<string, unknown>)[cle];
             if (champ && typeof valeur === 'number') champ.value = String(valeur).replace('.', ',');
           }
+          redireRetraits(ctx.setbacks as PerimeterSetbacks, ctx.roofType); // M2
         }
       }
       ctx.horizonProfile = deserializeHorizonProfileFromLayout(doc) as unknown as Ctx['horizonProfile'];
