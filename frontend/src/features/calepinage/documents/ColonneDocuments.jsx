@@ -12,7 +12,9 @@ import { useModeExpert } from '../atelier/modeExpert'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
 import { lienEtape, lienManque } from '../production/lienManque'
-import { LIBELLE_LECTURE_PRET, useEtatLecturePret, usePointsBloquants } from '../commun/lecturePretAEnvoyer'
+import {
+  LIBELLE_LECTURE_PRET, useEtatLecturePret, useLectureDeLaColonne, usePointsBloquants,
+} from '../commun/lecturePretAEnvoyer'
 import { ContexteDevisSigne } from '../commun/devisSigne'
 import { cibleDuReglage } from '../commun/PretAEnvoyer.helpers'
 
@@ -105,11 +107,14 @@ function BoutonLever({ calepinageId, point }) {
   )
 }
 
-/** Lot 69 — « Prêt » n'est dit que si « Prêt à envoyer ? » le permet, aux trois mêmes valeurs : un contrôle bloque,
-    la lecture est à refaire, ou rien ne bloque. */
-function etatSelonLesControles(etat, lecture, point, signe) {
-  // P95-03 — devis signé : les points sont relevés pour information, rien ne bloque (ce que dit la colonne).
-  if (etat.ton !== 'pret' || signe) return etat
+/** Lot 69 — « Prêt » n'est dit que si « Prêt à envoyer ? » le permet, sur le MÊME calcul que la colonne : contrôle pas
+    encore lu ou en échec, devis signé (P95-03 : les points sont relevés pour information, rien ne bloque), lecture à
+    refaire, ou un contrôle bloque. */
+function etatSelonLesControles(etat, { colonne, signe, lecture, point }) {
+  if (etat.ton !== 'pret') return etat
+  if (colonne?.etat === 'echec') return { ton: 'manque', texte: 'Contrôle non lu', echec: colonne }
+  if (colonne?.etat === 'attente') return { ton: 'manque', texte: `Contrôles : ${LIBELLE_LECTURE_PRET.en_cours}` }
+  if (signe) return etat
   if (lecture) return { ton: 'manque', texte: `Contrôles : ${LIBELLE_LECTURE_PRET[lecture]}` }
   if (point) return { ton: 'manque', texte: `Bloqué : ${point.libelle}`, point }
   return etat
@@ -129,7 +134,7 @@ export function AvisDeCarte({ carte }) {
   )
 }
 
-function Carte({ calepinageId, carte, publics, lecture, bloquant, signe, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
+function Carte({ calepinageId, carte, publics, controles, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
   const { disponible } = carte
   // Lot 69 — une préparation qui dure : au-delà du délai, la carte le dit et propose de relancer (pièces `documents/` seulement).
   const [longue, setLongue] = useState(false)
@@ -139,7 +144,7 @@ function Carte({ calepinageId, carte, publics, lecture, bloquant, signe, choisie
     const minuterie = setTimeout(() => setLongue(true), DELAI_PREPARATION_LONGUE_MS)
     return () => { clearTimeout(minuterie); setLongue(false) }
   }, [preparation])
-  const etat = etatSelonLesControles(etatDeLaCarte(carte), lecture, bloquant, signe)
+  const etat = etatSelonLesControles(etatDeLaCarte(carte), controles)
   const destinataire = publicDeLaPiece(carte.livre || carte.code, publics) // D107-9 — le public de ce que la carte LIVRE
   return (
     <article data-testid="cal-docs-carte" data-document={carte.cle} data-disponible={disponible ? 'oui' : 'non'}
@@ -158,6 +163,12 @@ function Carte({ calepinageId, carte, publics, lecture, bloquant, signe, choisie
         </div>
         <AvisDeCarte carte={carte} />
         {etat.point ? <GesteLever calepinageId={calepinageId} point={etat.point} /> : null}
+        {etat.echec ? (
+          <>
+            <p className="cdoc-carte-motif" role="alert">{etat.echec.message}</p>
+            <button type="button" className="cdoc-carte-lien" onClick={() => etat.echec.relire()}>Réessayer</button>
+          </>
+        ) : null}
         {carte.simulation === 'a_relancer' && calepinageId ? (
           <Link className="cdoc-carte-lien" to={lienEtape(calepinageId, 'resultats')} data-testid={`cal-docs-relancer-${carte.cle}`}>
             Relancer dans Résultats
@@ -202,8 +213,11 @@ export default function ColonneDocuments({
 }) {
   const [expert, basculerExpert] = useModeExpert()
   const lecture = useEtatLecturePret(calepinageId)
-  const bloquant = usePointsBloquants(calepinageId)?.[0]
-  const signe = useContext(ContexteDevisSigne)
+  const colonne = useLectureDeLaColonne(calepinageId)
+  const lus = usePointsBloquants(calepinageId)
+  const controles = {
+    colonne, lecture, signe: useContext(ContexteDevisSigne), point: (colonne ? colonne.bloquants : lus)?.[0],
+  }
   const heure = enregistreLe ? formaterHeureBrouillon(enregistreLe) : ''
   const peutDevis = usePeutGenererDevis() // D-ACAL-106 — le Technicien n'a ni devis ni prix : la note ne les promet pas
   // La pièce choisie, tant que l'on n'en a pas choisi une autre : celle de la maquette v2 (le Plan de pose) dès que le serveur
@@ -238,7 +252,7 @@ export default function ColonneDocuments({
             onTelecharger={onTelecharger} chargerHtml={chargerHtml} chargerPdf={chargerPdf} note={note} />
           <div className="cdoc-cartes">
             {cartes.map((carte) => (
-              <Carte key={carte.cle} calepinageId={calepinageId} carte={carte} publics={publics} lecture={lecture} bloquant={bloquant} signe={signe} choisie={carte.cle === choisie.cle} enCours={enCoursDe(carte)}
+              <Carte key={carte.cle} calepinageId={calepinageId} carte={carte} publics={publics} controles={controles} choisie={carte.cle === choisie.cle} enCours={enCoursDe(carte)}
                 erreurs={erreursDe(carte)} onChoisir={setCleChoisie} onTelecharger={onTelecharger} />
             ))}
             {/* D107-9 — le Guidé ne montre que cinq pièces : il dit où sont les autres et y mène. */}

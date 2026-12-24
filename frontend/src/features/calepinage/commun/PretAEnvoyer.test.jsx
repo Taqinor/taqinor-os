@@ -1378,4 +1378,22 @@ describe('Lot 69 — une carte de document ne dit pas « Prêt » quand un contr
     expect(pastille().textContent).toBe('Prêt · PDF')
     expect(screen.queryByTestId('cal-docs-lever')).toBeNull()
   })
+
+  it('lecture pas encore arrivée : la carte le dit, ni « Prêt » ni « Bloqué »', () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockReturnValue(new Promise(() => {}))
+    monterEcran(9105)
+    expect(pastille().textContent).toBe(`Contrôles : ${LIBELLE_LECTURE_PRET.en_cours}`)
+    expect(screen.queryByTestId('cal-docs-lever')).toBeNull()
+  })
+
+  it('lecture en échec : la carte le dit et « Réessayer » relit le contrôle', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockRejectedValueOnce(Object.assign(new Error('500'), { response: { status: 500 } }))
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([BLOQUE]))
+    monterEcran(9106)
+    const carte = screen.getByTestId('cal-docs-carte')
+    expect(await within(carte).findByText(MESSAGE_ECHEC)).toBeTruthy()
+    expect(pastille().textContent).toBe('Contrôle non lu')
+    await userEvent.click(within(carte).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(pastille().textContent).toBe('Bloqué : Terre et protections'))
+  })
 })

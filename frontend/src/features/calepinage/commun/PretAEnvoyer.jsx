@@ -1,7 +1,7 @@
 import { useContext, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  LIBELLE_LECTURE_PRET, inscrireRelecteur, publierLecturePret, useEtatLecturePret,
+  LIBELLE_LECTURE_PRET, inscrireRelecteur, publierLecturePret, signalerColonne, useEtatLecturePret,
 } from './lecturePretAEnvoyer'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
@@ -158,6 +158,15 @@ export default function PretAEnvoyer({
   const data = typeof lue?.pret === 'boolean' && !loading ? lue : ((loading || lent) ? precedente?.data : lue)
   const lu = typeof data?.pret === 'boolean'
   const avis = lent ? <AvisLent lueA={lu ? precedente?.lueA : null} onReessayer={() => { refetch() }} /> : null
+  // Lot 69 — les cartes de documents voisines disent ce que CETTE colonne affiche : attente, échec ou contrôles lus.
+  const etatColonne = !loading && error && !(lent && lu) ? 'echec' : (lu ? 'lu' : 'attente')
+  useEffect(() => {
+    if (filtre) return undefined
+    return signalerColonne(calepinageId, {
+      etat: etatColonne, message: error, relire: refetch,
+      bloquants: (data?.controles ?? []).filter((c) => c.etat === 'bloquant'),
+    })
+  }, [calepinageId, filtre, etatColonne, data, error, refetch])
   if ((loading || lent) && !lu && (court || groupes)) {
     // Le titre est posé tout de suite ; seules les lignes encore en lecture sont grisées (ou l'avis
     // « plus de temps que prévu »). Le `pied` reste à l'écran.
