@@ -142,3 +142,26 @@ describe('D-A : au doigt, la fiche d’obstacle et le bloc Bâtiment font 44 px'
     expect(css).toContain('min-height: 44px');
   });
 });
+
+describe('D-C : toucher un obstacle amène sa fiche à la vue', () => {
+  const REF: [number, number] = [-7.6, 33.5];
+  it('toucher sans glisser : la zone qui défile remonte jusqu’à la fiche, et elle seule', () => {
+    const { ctx, ui } = atelierObstacles('<div id="hors"><div id="zone" style="overflow-y: auto"><div id="rp9-obs-edit" hidden></div></div></div>', 'a');
+    ctx.obstacles.push({ id: 'a', centerLng: REF[0], centerLat: REF[1], lengthM: 1, widthM: 1 } as never);
+    const [hors, zone, fiche] = ['hors', 'zone', 'rp9-obs-edit'].map((id) => document.getElementById(id) as HTMLElement);
+    Object.defineProperties(zone, { scrollHeight: { value: 900 }, clientHeight: { value: 200 } });
+    zone.getBoundingClientRect = () => ({ top: 100, bottom: 300 }) as DOMRect;
+    fiche.getBoundingClientRect = () => ({ top: 640, bottom: 940 }) as DOMRect;
+    expect(ui.tryBeginMove(REF, { x: 10, y: 10 } as never)).toBe(true);
+    ui.endMove();
+    expect(zone.scrollTop).toBe(540);
+    expect(hors.scrollTop).toBe(0);
+  });
+  it('la phrase de pose ne promet plus qu’un toucher suffit : elle nomme la fiche', () => {
+    const { ui, dits } = atelierObstacles('<div id="rp9-obs-edit" hidden></div>');
+    ui.setObstacleMode(true);
+    ui.beginDraw(REF, { x: 10, y: 10 } as never);
+    ui.endDraw(REF, { x: 10, y: 10 } as never);
+    expect(dits.at(-1)).toBe('Obstacle ajouté, le calepinage l’évite. Ajustez-le dans sa fiche « Obstacle sélectionné », ou ajoutez-en un autre.');
+  });
+});

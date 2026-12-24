@@ -94,7 +94,7 @@ import { motifPanVerrouille } from './panVerrouille'; // ACAL520
 import { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, positionDeCopie, obstacleDansLePan, obstaclesSurLeToit, pansDuToit, panQuiContient, rangerDansLeurPan, panDuClic, obstaclesDuPan, motifApresGeste, panQuiRecoit } from './obstacleHorsToit'; // ACAL2143, lot 65, Rejeu 32, D-ACAL-317
 import { brancherCotes, direAideBiais, direSousChamp, peindreAvis, purgerRefus, refusDeRayon } from './obstacleSaisie'; // OBS-VAL
 import { brancherDegagement, monterChampDegagement, peindreChampDegagement, peindreDegagements, phraseDegagement } from './obstacleDegagement'; // OBS-DEGAGEMENT
-import { poserZonesTactiles } from './ficheObstacle'; // D-A
+import { montrerFiche, poserZonesTactiles } from './ficheObstacle'; // D-A, D-C
 
 /** CAL72 — provenances proposées (vocabulaire `core.calepinage.types.Provenance`), avec
  *  libellé FR + note « bloque le compte » pour PLAN/DEVINE. */
@@ -1615,6 +1615,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
       if (hit) {
         setObstacleMode(false);
         selectObstacle(hit);
+        montrerFiche(obsEditPanel); // D-C
         setStatus('Obstacle sélectionné — ajustez sa taille au doigt ou au clavier.');
         return;
       }
@@ -1623,10 +1624,11 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
       addObstacle(obstacleFromDrag(id, start.lngLat, end));
     }
     setObstacleMode(false);
+    montrerFiche(obsEditPanel); // D-C
     const pose = ctx.obstacles.find((x) => x.id === id);
     setStatus((pose && motifApresGeste(pose, ctx)) // T4-U1-024, D-ACAL-317
       ||
-      'Obstacle ajouté — le calepinage l’évite. Touchez-le pour l’ajuster, ou ajoutez-en un autre.');
+      'Obstacle ajouté, le calepinage l’évite. Ajustez-le dans sa fiche « Obstacle sélectionné », ou ajoutez-en un autre.');
   }
   /** T4-U1-024 — les pans tracés (fiches + contour fermé en cours). */
   function pansTraces(): Array<{ vertices?: LngLat[] | null }> {
@@ -1683,6 +1685,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     ctx.moveObs = null;
     map.dragPan.enable();
     ctx.suppressClick = true; // évite la désélection au click de synthèse
+    if (!moved) montrerFiche(obsEditPanel); // D-C : un simple toucher
     // Re-pavage + recalcul seulement si l'obstacle a réellement bougé.
     const deplace = moved ? ctx.obstacles.find((x) => x.id === moveObs.id) : null;
     if (deplace && panQuiRecoit(deplace, ctx) !== ctx.activeAreaId) ranger([deplace], deplace.id); else if (moved) recalc(); // lot 65, D-ACAL-317
