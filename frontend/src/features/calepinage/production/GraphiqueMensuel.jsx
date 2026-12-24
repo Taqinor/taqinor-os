@@ -12,6 +12,7 @@ import {
 import { echelle, lectureMensuelle } from './GraphiqueMensuel.helpers'
 import { natureSimulation, raisonPartAbsente } from './chiffresServis'
 import { journeesTypes, lireCsvHoraire, texteDuFichier } from './serieHoraire'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 
 /* ACAL453 — GRAPHIQUE MENSUEL Production / Consommation / Autoconsommée.
    Données SERVIES : `autoconsommation.par_mois` (ACAL445), sinon `production.mensuel` (R3-08). Aucun
@@ -130,14 +131,16 @@ export function MoisParMois({ data, nomProduction = null, calepinageId = null })
   const [touche, setTouche] = useState(null)
   const [periode, setPeriode] = useState('annee')
   const [serie, setSerie] = useState(null)
+  const [echec, setEchec] = useState(false) // lot 69 — panne (réseau, 5xx) ; un 4xx reste « pas de bascule »
+  const [essai, setEssai] = useState(0)
   useEffect(() => {
     if (!id || perime || typeof calepinageApi?.calepinages?.exportCsv !== 'function') return undefined
     let actif = true
     Promise.resolve(calepinageApi.calepinages.exportCsv(id, 'horaire', COLONNES_JOURNEE, { suppressErrorToast: true }))
-      .then(async (res) => { if (actif) setSerie(lireCsvHoraire(await texteDuFichier(res?.data))) })
-      .catch(() => {})
+      .then(async (res) => { if (actif) { setEchec(false); setSerie(lireCsvHoraire(await texteDuFichier(res?.data))) } })
+      .catch((e) => { if (actif) setEchec(!(e?.response?.status >= 400 && e.response.status < 500)) })
     return () => { actif = false }
-  }, [id, perime])
+  }, [id, perime, essai])
   const journees = useMemo(
     () => (perime || !Array.isArray(serie?.points) ? [] : journeesTypes(serie.points, 'p_ac_kw')), [serie, perime])
   const avecProd = prod.some((v) => v !== null)
@@ -174,6 +177,10 @@ export function MoisParMois({ data, nomProduction = null, calepinageId = null })
           </div>
         )}
       </div>
+      {echec && !perime && (
+        <AvisLectureEnEchec perimee={journees.length > 0} message="La journée type n’a pas pu être lue."
+          onReessayer={() => { setEchec(false); setEssai((n) => n + 1) }} testId="cal-res-mois-echec" />
+      )}
       {/* ACAL1631 — la consommation n'est pas servie : une ligne le dit (la raison de la tuile, `raisonPartAbsente`), jamais un graphe muet. */}
       {avecProd && !avecConso && (
         <p className="cal-res-sourdine" data-testid="cal-res-mois-sans-conso">
