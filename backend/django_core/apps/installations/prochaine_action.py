@@ -6,7 +6,7 @@ Lecture seule. Les faits et l'étape viennent de ``carte_chantier``
 fiche, ACHT1512) ; ce module n'y ajoute que les titres et les gestes de la
 fiche. La vente se lit par la façade ``apps.ventes.selectors``. Une valeur
 sans source est ``None`` ; aucun montant sans ``ventes_voir``."""
-from core.texte_libre import voit_montants_vente
+from core.texte_libre import TexteLu, voit_montants_vente
 
 _MOIS = ('janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août',
          'sept.', 'oct.', 'nov.', 'déc.')
@@ -157,7 +157,8 @@ def _action_de_pose(installation, date, confirmation, montants, cle=None, ecrire
     replanifier, pas de lui rappeler la date qu'il refuse."""
     from .carte_chantier import cle_de_pose
     if (cle or cle_de_pose(confirmation)) == 'poser':
-        return _action('poser', f'Poser le {_jour(date)}', None, 'ouvrir_planning', montants)
+        # Phrases FABRIQUÉES par le serveur : pas un texte libre, jamais jugées.
+        return _action('poser', TexteLu(f'Poser le {_jour(date)}'), None, 'ouvrir_planning', montants)
     detail = f"Pose du {_jour(date)} : le client n'a pas encore confirmé."
     geste = 'envoyer_rappel_whatsapp'
     proposee = (confirmation or {}).get('date_proposee')
@@ -166,7 +167,7 @@ def _action_de_pose(installation, date, confirmation, montants, cle=None, ecrire
         from datetime import date as _date
         detail = (f'Pose du {_jour(date)} : le client propose plutôt le '
                   f'{_jour(_date.fromisoformat(proposee))}, à confirmer avec lui.')
-    return _action('confirmer_pose', _confirmer_avec(installation), detail,
+    return _action('confirmer_pose', _confirmer_avec(installation), TexteLu(detail),
                    geste if ecrire else None, montants)
 
 
