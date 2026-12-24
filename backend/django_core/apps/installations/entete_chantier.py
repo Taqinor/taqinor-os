@@ -31,7 +31,11 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
   portée aussi devant ``nom`` ; ``suivi_par`` = le commercial du lead lié
   (``crm.selectors.suivi_du_lead``, ``Lead.owner``), ``None`` sans lead ou
   sans commercial, et ``suivi_par_telephone`` (ACHT1502) le numéro de son
-  compte. Aucun montant, aucun GPS.
+  compte ; ``peut_appeler`` et ``motif`` (P46-01), même sens que
+  ``journee_terrain.contact_site``. Aucun montant, aucun GPS.
+- ``tickets_sav`` (P47-05) : ``sav.selectors_chantier.tickets_du_chantier``,
+  le nombre des tickets du chantier pour tous les profils ; un refus de droit
+  est dit (``code``, ``motif``), jamais servi comme une liste vide.
 - Page publique : ``salutation_client`` (ACHT1501) et
   ``conseiller_du_chantier`` (ACHT1502) sont appelées par ``suivi_client.py``
   (lot srv-terrain), qui ne lit pas le CRM lui-même.
@@ -367,6 +371,7 @@ def _adresse(inst):
 
 
 def client_site(inst, user):
+    from apps.crm.selectors import MOTIF_CONTACT_REFUSE, peut_contacter
     adresse = _adresse(inst)
     acces = ' · '.join(filter(None, [_texte(inst.acces_instructions),
                                      _texte(inst.horaires_acces)])) or None
@@ -377,17 +382,26 @@ def client_site(inst, user):
     suivi = _suivi(inst)
     civilite = suivi['civilite']
     conseiller = _conseiller(suivi['commercial'])
+    # P46-01 — l'opposition au contact, lue par le selector du CRM et servie
+    # à TOUS les profils : elle ne dépend d'aucun droit. Le numéro peut rester
+    # affiché au bureau ; ``peut_appeler`` seul autorise le geste.
+    joignable = peut_contacter(inst)
+    tel = tel if pii else None
     return {'civilite': civilite, 'nom': _avec_civilite(inst, civilite),
             'suivi_par': conseiller and conseiller['nom'],
             'suivi_par_telephone': conseiller and conseiller['telephone'],
             'adresse': adresse,
-            'acces': acces, 'telephone': tel if pii else None,
+            'acces': acces, 'telephone': tel,
+            'peut_appeler': joignable and tel is not None,
+            'motif': None if joignable else MOTIF_CONTACT_REFUSE,
             'itineraire_possible': bool(adresse or (
                 inst.gps_lat is not None and inst.gps_lng is not None))}
 
 
 def complements_detail(inst, user):
+    from apps.sav.selectors_chantier import tickets_du_chantier  # P47-05
     etapes, rang = frise(inst)
     return {'entete': entete(inst), 'frise': etapes, 'etape_rang': rang,
             'etape_total': len(etapes), 'equipe_pose': equipe_pose(inst),
-            'client_site': client_site(inst, user)}
+            'client_site': client_site(inst, user),
+            'tickets_sav': tickets_du_chantier(inst, user)}

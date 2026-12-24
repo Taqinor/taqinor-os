@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 
@@ -25,11 +25,12 @@ vi.mock('../../api/crmApi', () => ({ default: { getRelances: vi.fn(() => Promise
 
 import installationsApi from '../../api/installationsApi'
 import useEstTelephone from '../../hooks/useEstTelephone'
-import MaJourneePage from './MaJourneePage'
+import MaJourneePage, { FinDeJourneePage } from './MaJourneePage'
 import ManqueMateriel from '../../features/installations/terrain/ManqueMateriel'
 import { readCache } from '../../features/offlinesync/readCache'
 import { emitAuthLogout } from '../../providers/session-bridge'
 import { publierEtatReseau } from '../../lib/sondeReseau'
+import { finDeCoupure, premiereErreurDeLaCoupure } from '../../lib/apiError'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 import { todayLocalIso } from '../../lib/dateLocale'
@@ -61,7 +62,7 @@ describe('Ma journée — tour 4', () => {
   it('T4-J1 — en ligne, « Mes chantiers » et « Matériel » sont chargés d’avance ; hors ligne, rien n’est tenté', async () => {
     preparer()
     rendre()
-    await waitFor(() => expect(precharger.mock.calls.map(([c]) => c)).toEqual(['/chantiers', '/chantiers/materiel']))
+    await waitFor(() => expect(precharger.mock.calls.map(([c]) => c)).toEqual(['/chantiers', '/chantiers/materiel', '/interventions']))
     cleanup(); precharger.mockClear()
     publierEtatReseau(false)
     rendre()
@@ -409,6 +410,91 @@ describe('Ma journée — tour 4', () => {
       ouvrir(2)
       await screen.findByTestId(statut === 'absent' ? 'gps-non-active' : 'gps-consentement-retire')
       expect(watchPosition).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Tour 7 — hors ligne, un seul état', () => {
+    // `premiereErreurDeLaCoupure()` : vrai = la prochaine requête du cadre lèverait « Connexion perdue ».
+    beforeEach(finDeCoupure)
+    afterEach(() => { finDeCoupure(); vi.restoreAllMocks(); vi.useRealTimers() })
+    const muet = Object.assign(new Error('Network Error'), { config: {} })
+
+    it('T4-FIN-2 — le téléphone sans réseau : la coupure est dite par l’écran dès son ouverture', async () => {
+      preparer()
+      vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+      rendre()
+      expect(premiereErreurDeLaCoupure()).toBe(false)
+      await screen.findByRole('region', { name: 'Ensuite' })
+    })
+
+    it('T4-FIN-2 — réseau perdu sans que le téléphone le sache : la tournée sans réponse suffit, sur les deux écrans', async () => {
+      preparer()
+      installationsApi.getMaTournee.mockRejectedValue(muet)
+      rendre()
+      await screen.findByText('Tournée indisponible — vérifiez la connexion')
+      expect(premiereErreurDeLaCoupure()).toBe(false)
+      cleanup(); finDeCoupure()
+      render(<MemoryRouter initialEntries={['/ma-journee/fin-de-journee/3']}><Routes>
+        <Route path="/ma-journee/fin-de-journee/:id" element={<FinDeJourneePage />} /></Routes></MemoryRouter>)
+      await screen.findByText(/Journée non chargée/)
+      expect(premiereErreurDeLaCoupure()).toBe(false)
+    })
+
+    it('en ligne, ou refus du serveur : l’écran ne fait taire aucun message', async () => {
+      preparer()
+      rendre()
+      await screen.findByRole('region', { name: 'Ensuite' })
+      expect(premiereErreurDeLaCoupure()).toBe(true)
+      cleanup(); finDeCoupure(); await readCache.vider()
+      installationsApi.getMaTournee.mockRejectedValue({ response: { status: 403 } })
+      rendre()
+      await screen.findByText('Tournée indisponible — vérifiez la connexion')
+      expect(premiereErreurDeLaCoupure()).toBe(true)
+    })
+
+    it('« Tournée indisponible » avec du réseau : relue seule toutes les 10 s, puis plus rien ; un refus ne se relit pas', async () => {
+      preparer()
+      const bonne = await installationsApi.getMaTournee()
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+      installationsApi.getMaTournee.mockReset()
+      installationsApi.getMaTournee.mockRejectedValueOnce({ response: { status: 502 } }).mockRejectedValueOnce(muet).mockResolvedValue(bonne)
+      rendre()
+      await screen.findByText('Tournée indisponible — vérifiez la connexion')
+      await act(async () => { vi.advanceTimersByTime(10_000) })
+      await act(async () => { vi.advanceTimersByTime(10_000) })
+      await screen.findByRole('region', { name: 'Ensuite' })
+      expect(installationsApi.getMaTournee).toHaveBeenCalledTimes(3)
+      await act(async () => { vi.advanceTimersByTime(60_000) })
+      expect(installationsApi.getMaTournee).toHaveBeenCalledTimes(3)
+      cleanup(); await readCache.vider()
+      installationsApi.getMaTournee.mockReset()
+      installationsApi.getMaTournee.mockRejectedValue({ response: { status: 403 } })
+      rendre()
+      await screen.findByText('Tournée indisponible — vérifiez la connexion')
+      await act(async () => { vi.advanceTimersByTime(60_000) })
+      expect(installationsApi.getMaTournee).toHaveBeenCalledTimes(1)
+    })
+
+    it('le retour du réseau relit la tournée aussitôt', async () => {
+      preparer()
+      const bonne = await installationsApi.getMaTournee()
+      installationsApi.getMaTournee.mockRejectedValue(muet)
+      publierEtatReseau(false)
+      rendre()
+      await screen.findByText('Tournée indisponible — vérifiez la connexion')
+      installationsApi.getMaTournee.mockResolvedValue(bonne)
+      act(() => publierEtatReseau(true))
+      await screen.findByRole('region', { name: 'Ensuite' })
+    })
+
+    it('deux chantiers demain : « Voir la liste » dans l’en-tête d’« Ensuite », une seule fois', async () => {
+      const d = preparer({}, { installations: [105, 106] })
+      materiel(d.date, {})
+      rendre()
+      const zone = await screen.findByRole('region', { name: 'Ensuite' })
+      await waitFor(() => expect(within(zone).getAllByRole('link', { name: 'Voir la liste' })).toHaveLength(1))
+      expect(within(zone).getByRole('heading', { name: 'Ensuite' }).parentElement)
+        .toContainElement(within(zone).getByRole('link', { name: 'Voir la liste' }))
     })
   })
 

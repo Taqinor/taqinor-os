@@ -1196,6 +1196,29 @@ class ContratLot3FormeTests(SimpleTestCase):
             self.assertIs(expire(lien), True)
         self.assertEqual(lien_suivi.GRACE_LIEN_CLIENT, timedelta(days=1))
 
+    def test_p47_02_compte_rendu_public_sans_section_acces_au_site(self):
+        """P47-02 — par la porte publique, AUCUN champ interne d'accès n'est
+        remis au gabarit du compte rendu ; par la porte du bureau, ils y sont."""
+        from types import SimpleNamespace
+
+        from . import intervention_pdf
+        chantier = SimpleNamespace(
+            contact_site_nom='Gardien Ahmed', contact_site_telephone='',
+            horaires_acces='8h-17h', acces_instructions='gardien 900 DH, reste 4 500 à encaisser')
+        public = intervention_pdf._acces_au_site(chantier, public=True)
+        self.assertEqual(set(public.values()), {''})
+        self.assertEqual(set(public), {'contact_site_nom', 'contact_site_telephone',
+                                       'acces_instructions', 'horaires_acces'})
+        base = {'couleur_principale': '#000', 'entreprise_nom': 'Solaire Exemple', 'photos': {},
+                'serials': [], 'consommation': [], 'reserves': [], 'signature': None,
+                'equipe': '', 'photos_non_reproduites': 0, 'client_nom': 'M. Bennani'}
+        rendu_public = intervention_pdf._render_html('compte_rendu_intervention.html', {**base, **public})
+        rendu_bureau = intervention_pdf._render_html('compte_rendu_intervention.html', {
+            **base, **intervention_pdf._acces_au_site(chantier, public=False)})
+        for interdit in ('Accès au site', 'Gardien Ahmed', '900 DH', '4 500', '8h-17h'):
+            self.assertNotIn(interdit, rendu_public, interdit)
+            self.assertIn(interdit, rendu_bureau, interdit)
+
     def test_jetons_des_liens_publics_masques_dans_les_journaux(self):
         """Critique tour 5 (S1) — page du client, compte rendu, photo, acte à
         signer : le jeton de l'adresse est masqué (API, écran, Referer) ;

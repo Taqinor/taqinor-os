@@ -13,9 +13,9 @@ import PastilleReserves, { ListeReserves } from '../../features/installations/fi
 import useReservesOuvertes, { questionReception } from '../../features/installations/fiche/useReservesOuvertes'
 import { SERIE_NON_ENREGISTREE, retourDeLaFiche, serieTapee } from '../../features/installations/fiche/sortieFiche'
 import MiseEnService from '../../features/installations/fiche/MiseEnService'
-import GestesIntervention from '../../features/installations/fiche/GestesIntervention'
+import TableInterventions from '../../features/installations/fiche/TableInterventions'
 import { ANCRES_APERCU } from '../../features/installations/fiche/ancresApercu'
-import { etatIntervention, nomDuCollegue, pourAnnulation } from '../../features/installations/fiche/interventions'
+import { nomDuCollegue, pourAnnulation } from '../../features/installations/fiche/interventions'
 import PhotosReservees from '../../features/installations/fiche/PhotosReservees'
 import useContactClient from '../../features/installations/fiche/useContactClient'
 import usePeutOuvrirPlanning from '../../features/installations/fiche/usePeutOuvrirPlanning'
@@ -1536,7 +1536,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   <Select value={fields.dossier_statut ?? 'non_concerne'} onValueChange={(v) => set('dossier_statut', v)}>
                     <SelectTrigger id="ch-dstatut"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="non_concerne">Non concerné</SelectItem>
+                      <SelectItem value="non_concerne">À renseigner</SelectItem>
                       <SelectItem value="a_deposer">À déposer</SelectItem>
                       <SelectItem value="depose">Déposé</SelectItem>
                       <SelectItem value="approuve">Approuvé</SelectItem>
@@ -1837,66 +1837,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               {interventions.length === 0 ? (
                 <Hint>Aucune intervention.</Hint>
               ) : (
-                <MiniTable head={['Type', 'État', 'Prévue', 'Réalisée', 'Technicien', 'Compte rendu', '']}>
-                  {interventions.map((iv) => {
-                    const editing = editInterv?.id === iv.id
-                    return (
-                      <tr key={iv.id} className="border-t border-border">
-                        <td className="px-3 py-2">{iv.type_intervention_display ?? iv.type_intervention}</td>
-                        <td className="px-3 py-2 whitespace-nowrap">{etatIntervention(iv)}</td>
-                        <td className="px-3 py-2">
-                          {editing ? (
-                            <Input type="date" aria-label="Prévue" value={editInterv.date_prevue}
-                                   onChange={(e) => setEditInterv(s => ({ ...s, date_prevue: e.target.value }))} />
-                          ) : formatDate(iv.date_prevue)}
-                        </td>
-                        <td className="px-3 py-2">
-                          {editing ? (
-                            <Input type="date" value={editInterv.date_realisee}
-                                   onChange={(e) => setEditInterv(s => ({ ...s, date_realisee: e.target.value }))} />
-                          ) : formatDate(iv.date_realisee)}
-                        </td>
-                        <td className="px-3 py-2">
-                          {editing ? (
-                            <Select value={editInterv.technicien || ALL_NONE}
-                                    onValueChange={(v) => setEditInterv(s => ({ ...s, technicien: v === ALL_NONE ? '' : v }))}>
-                              <SelectTrigger><SelectValue placeholder="—" /></SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value={ALL_NONE}>—</SelectItem>
-                                {users.map((u) => (
-                                  <SelectItem key={u.id} value={String(u.id)}>
-                                    {nomDuCollegue(u)}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          ) : (iv.technicien_nom ?? '—')}
-                        </td>
-                        <td className="px-3 py-2">
-                          {editing ? (
-                            <Input value={editInterv.compte_rendu}
-                                   onChange={(e) => setEditInterv(s => ({ ...s, compte_rendu: e.target.value }))} />
-                          ) : (iv.compte_rendu ?? '—')}
-                        </td>
-                        <td className="px-3 py-2 whitespace-nowrap">
-                          {!peutInterv ? null : editing ? (
-                            <span className="flex gap-1">
-                              <Button size="sm" loading={editIntervBusy} onClick={saveEditInterv}>
-                                Enregistrer
-                              </Button>
-                              <Button size="sm" variant="ghost" onClick={() => setEditInterv(null)}>
-                                Annuler
-                              </Button>
-                            </span>
-                          ) : (
-                            <GestesIntervention iv={iv} peutRedater={droitInterv(iv, 'peut_redater')} peutAnnuler={droitInterv(iv, 'peut_annuler')}
-                              onEditer={() => startEditInterv(iv)} onAnnuler={() => setAnnulerInterv(iv)} onSupprimee={apresGesteInterv} />
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </MiniTable>
+                <TableInterventions interventions={interventions} edition={editInterv} setEdition={setEditInterv} users={users}
+                  peutAgir={peutInterv} droit={droitInterv} occupe={editIntervBusy} onEnregistrer={saveEditInterv}
+                  onEditer={startEditInterv} onAnnuler={setAnnulerInterv} onSupprimee={apresGesteInterv} />
               )}
               {peutPlanifier && <div className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_1fr_2fr_auto]">
                 <FormField label="Type" htmlFor="iv-type">

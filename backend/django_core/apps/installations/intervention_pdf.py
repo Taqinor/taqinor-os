@@ -192,6 +192,7 @@ def _serials_payload(intervention):
 def _consommation_payload(intervention):
     """Matériel réellement consommé — désignation + quantités + justification.
     JAMAIS de prix d'achat ni de marge."""
+    from core.texte_libre import pour_document
     cons = getattr(intervention, 'consommation', None)
     if cons is None:
         return []
@@ -201,7 +202,7 @@ def _consommation_payload(intervention):
             'quantite_prevue': li.quantite_prevue,
             'quantite_utilisee': li.quantite_utilisee,
             'variance': li.variance,
-            'justification': li.justification,
+            'justification': pour_document(li.justification),
             'hors_nomenclature': li.hors_nomenclature,
         }
         for li in cons.lignes.all()
@@ -255,6 +256,26 @@ def _telephone_imprime(inst, numero=None):
     return telephone_servi_au_terrain(inst, None, numero or '') or ''
 
 
+def _acces_au_site(inst, public):
+    """La section « Accès au site » du compte rendu : contact sur site,
+    horaires et consignes d'accès du chantier — des champs INTERNES (qui a
+    les clés, comment on entre, parfois un montant). P47-02 : par la porte
+    publique du client, la section n'existe pas (rien n'est servi, pas un
+    masque)."""
+    if public:
+        return {'contact_site_nom': '', 'contact_site_telephone': '',
+                'acces_instructions': '', 'horaires_acces': ''}
+    # P47-01 — un profil sans le droit des montants lit ces textes comme à
+    # l'écran : même point de masque, seule l'expression est remplacée.
+    from core.texte_libre import sans_montant
+    return {
+        'contact_site_nom': sans_montant(getattr(inst, 'contact_site_nom', '') or ''),
+        'contact_site_telephone': _telephone_imprime(inst),
+        'acces_instructions': sans_montant(getattr(inst, 'acces_instructions', '') or ''),
+        'horaires_acces': sans_montant(getattr(inst, 'horaires_acces', '') or ''),
+    }
+
+
 def compte_rendu_pdf(intervention, prenoms=False):
     """Génère le compte-rendu d'intervention (PDF, octets). Client-facing.
     ``prenoms`` : porte publique du client — intervenants par leur prénom."""
@@ -273,11 +294,9 @@ def compte_rendu_pdf(intervention, prenoms=False):
         'site_ville': getattr(inst, 'site_ville', '') or '',
         'site_adresse': getattr(inst, 'site_adresse', '') or '',
         # XFSM8 — notes d'accès du chantier, reprises telles quelles (jamais
-        # ressaisies) sur le compte-rendu.
-        'contact_site_nom': getattr(inst, 'contact_site_nom', '') or '',
-        'contact_site_telephone': _telephone_imprime(inst),
-        'acces_instructions': getattr(inst, 'acces_instructions', '') or '',
-        'horaires_acces': getattr(inst, 'horaires_acces', '') or '',
+        # ressaisies) sur le compte-rendu du BUREAU ; jamais par la porte
+        # publique du client (``prenoms`` : P47-02).
+        **_acces_au_site(inst, public=prenoms),
         'date_prevue': intervention.date_prevue,
         'date_realisee': intervention.date_realisee,
         'arrivee_site_le': intervention.arrivee_site_le,
