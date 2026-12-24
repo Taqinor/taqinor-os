@@ -29,6 +29,13 @@ def droits_intervention(user):
     return dict.fromkeys(CLES, gere_les_interventions(user))
 
 
+def refus_de_role(message):
+    """Le corps d'un 403 de rôle : la phrase, et le code machine que la grille
+    des rôles attend de TOUT refus de droit (``droit_manquant``)."""
+    from apps.roles.permissions import CODE_DROIT_MANQUANT
+    return {'detail': message, 'code': CODE_DROIT_MANQUANT}
+
+
 MESSAGE_AGENDA_RESERVE_AU_BUREAU = (
     "Changer la date d'une pose, d'une mise en service ou d'une intervention "
     "depuis l'agenda est réservé au bureau : demandez à votre responsable ou "

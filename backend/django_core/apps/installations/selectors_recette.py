@@ -122,6 +122,23 @@ def filtre_reserves_ouvertes():
     return Q(statut=Reserve.Statut.OUVERTE, retiree_le__isnull=True)
 
 
+def reserves_ouvertes_pour_acte(installation):
+    """Les réserves OUVERTES du chantier telles qu'un acte les imprime (procès-
+    verbal de réception) : une ligne de texte par réserve — son libellé, puis
+    le jour où elle a été signalée. Jamais une réserve levée ou retirée
+    (``filtre_reserves_ouvertes``) ; ni photo, ni nom de personne, ni montant.
+    De la plus ancienne à la plus récente."""
+    from django.utils import timezone
+
+    from .services import reserves_ouvertes
+    lignes = []
+    for reserve in sorted(reserves_ouvertes(installation), key=lambda r: (r.date_creation, r.pk)):
+        libelle = ' '.join((reserve.description or '').split()) or 'Réserve'
+        jour = timezone.localtime(reserve.date_creation).strftime('%d/%m/%Y')
+        lignes.append(f'{libelle} (signalée le {jour})')
+    return lignes
+
+
 def refuser_reserve_retiree(reserve, geste):
     """ACHT1528 — une réserve RETIRÉE n'est plus un travail en cours : 409 en
     clair sur tout geste. Rend la réserve sinon."""

@@ -19,6 +19,7 @@ from django.db.models import Exists, OuterRef, Q
 from core.scoping import visible_user_ids
 
 from . import selectors, weather
+from .date_de_pose import est_estampillee
 from .indisponibilites import indisponibilites_actives
 from .models import Equipe, IndisponibiliteRessource, Intervention
 from .prochaine_action import preparations_chantiers
@@ -242,7 +243,7 @@ def _dates_sans_intervention(installations, debut, fin):
     for inst in (installations.prefetch_related(None)
                  .filter(annule=False, statut__in=statuts_avant_pose(),
                          date_pose_prevue__range=(debut, fin))
-                 .exclude(Exists(_pose_datee()))
+                 .exclude(est_estampillee()).exclude(Exists(_pose_datee()))
                  .select_related('client', 'devis').order_by('date_pose_prevue', 'pk')):
         par_jour[inst.date_pose_prevue].append(inst)
     return par_jour
@@ -406,8 +407,8 @@ def _a_placer(installations, user, peut=True):
     CRITIQUE I5 — filtre du statut EN BASE, préchargements du viewset
     retirés, tranche à ``MAX_A_PLACER`` AVANT le calcul par ligne."""
     lignes = (installations.prefetch_related(None)
-              .filter(annule=False, date_pose_prevue__isnull=True,
-                      statut__in=statuts_avant_pose())
+              .filter(Q(date_pose_prevue__isnull=True) | est_estampillee(),
+                      annule=False, statut__in=statuts_avant_pose())
               .exclude(Exists(_pose_datee()))
               .select_related('client', 'devis', 'technicien_responsable')
               .order_by('date_creation', 'pk')[:MAX_A_PLACER])
@@ -423,8 +424,13 @@ def _a_placer(installations, user, peut=True):
     return res
 
 
-def _remede(company, conflit_ivs, jour):
-    """Première proposition pour la dernière intervention non commencée."""
+def _remede(company, conflit_ivs, jour, pris=None):
+    """Première proposition pour la dernière intervention non commencée.
+
+    Tour 3 du Planning (G4) — ``pris`` : les créneaux ``(technicien, date)``
+    déjà proposés à un autre conflit de la semaine ; deux remèdes ne visent
+    jamais le même créneau (la proposition suivante est prise, sinon aucune)."""
+    pris = set() if pris is None else pris
     non_commencees = [iv for iv in conflit_ivs if iv.statut in (
         Intervention.Statut.A_PREPARER, Intervention.Statut.PRETE)]
     if not non_commencees:
@@ -432,15 +438,18 @@ def _remede(company, conflit_ivs, jour):
     iv = max(non_commencees, key=lambda x: x.id)
     props = selectors.suggerer_creneau(
         company, chantier_id=iv.installation_id, type_intervention=iv.type_intervention,
-        date_cible=jour + datetime.timedelta(days=1), n=1)['propositions']
-    if not props:
+        date_cible=jour + datetime.timedelta(days=1), n=len(pris) + 1)['propositions']
+    libre = next((p for p in props
+                  if (p['technicien_id'], str(p['date'])) not in pris), None)
+    if libre is None:
         return None
+    pris.add((libre['technicien_id'], str(libre['date'])))
     return {'installation_id': iv.installation_id, 'reference': iv.installation.reference,
-            'technicien_nom': props[0]['nom'], 'date': props[0]['date'],
+            'technicien_nom': libre['nom'], 'date': libre['date'],
             # ACHT1527 — complétés en lot par ``_nommer_les_remedes``.
             'nom_personne': None, 'equipe_nom': None,
             # « Proposé ici » : la ligne visée (l'équipe, à défaut la personne).
-            'technicien_id': props[0]['technicien_id'], 'equipe_id': None}
+            'technicien_id': libre['technicien_id'], 'equipe_id': None}
 
 
 def _nommer_les_remedes(company, conflits):
@@ -547,7 +556,7 @@ def planning_semaine(company, installations, user, debut):
     par_equipe = defaultdict(lambda: defaultdict(list))
     for iv in ivs:
         par_equipe[_cle_ligne(iv)][iv.date_prevue].append(iv)
-    conflits, en_conflit, deja = [], set(), defaultdict(list)
+    conflits, en_conflit, deja, pris = [], set(), defaultdict(list), set()
     equipes = list(Equipe.objects.filter(company=company).filter(
         Q(actif=True) | Q(id__in=[k for k in par_equipe if isinstance(k, int)])).prefetch_related('membres'))
     noms = {e.id: e.nom for e in equipes}
@@ -563,7 +572,7 @@ def planning_semaine(company, installations, user, debut):
                     'equipe_nom': noms.get(eid, 'Sans équipe'),
                     'genre': 'equipe', 'personnes': [],
                     'cartes': [iv.id for iv in cartes],
-                    'remede': _remede(company, cartes, jour)})
+                    'remede': _remede(company, cartes, jour, pris)})
     for jour, qui, cartes in _conflits_de_personnes(ivs, deja):
         en_conflit.update(iv.id for iv in cartes)
         conflits.append({
@@ -571,7 +580,7 @@ def planning_semaine(company, installations, user, debut):
             'date': jour.isoformat(), 'equipe_id': None, 'equipe_nom': ', '.join(qui),
             'genre': 'personne', 'personnes': qui,
             'cartes': [iv.id for iv in cartes],
-            'remede': _remede(company, cartes, jour)})
+            'remede': _remede(company, cartes, jour, pris)})
     conflits.sort(key=lambda c: c['date'])   # tri stable : l'équipe avant la personne
 
     _nommer_les_remedes(company, conflits)

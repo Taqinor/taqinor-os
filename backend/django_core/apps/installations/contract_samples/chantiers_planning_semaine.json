@@ -399,6 +399,19 @@
           "Une indisponibilité dure 366 jours au plus."
         ]
       }
+    },
+    "avertissement_poses_touchees": {
+      "regle": "Tour 3 du Planning (G5) : quand l'absence saisie tombe sur des poses déjà placées (de l'équipe, ou confiées à un de ses membres ; non terminées, non annulées), le 201 porte EN PLUS `poses_touchees` et `avertissement`. C'est un avertissement, jamais un refus : l'absence est enregistrée. Sans pose touchée, ces deux clés sont ABSENTES.",
+      "poses_touchees": [
+        {
+          "intervention_id": 512,
+          "installation_id": 88,
+          "reference": "CH-2026-0088",
+          "client": "Omar Tazi",
+          "date": "2026-12-29"
+        }
+      ],
+      "avertissement": "1 pose tombe sur cette absence : replanifiez ou changez d'équipe pour chacune. L'absence est enregistrée."
     }
   }
 }

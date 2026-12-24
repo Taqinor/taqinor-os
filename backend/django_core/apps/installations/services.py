@@ -4832,7 +4832,7 @@ def replanifier(intervention, date, motif, user, *, confirme=None,
         champs.append('technicien')
     report = nouvelle != ancienne
     # Planning tour 2 (G1) — jamais sur une équipe absente ce jour-là.
-    franchi = garde_absence.garder_report(intervention, nouvelle) if report else None
+    franchi = garde_absence.garder_report(intervention, nouvelle) if report or champs else None
     if report:
         intervention.date_prevue = nouvelle
         champs.append('date_prevue')
@@ -5703,7 +5703,7 @@ class TransitionRefusee(Exception):
 _STATUT_DATE_FIELD = {
     Installation.Statut.SIGNE: 'date_signature',
     Installation.Statut.MATERIEL_COMMANDE: 'date_materiel_commande',
-    # « Planifié » : aucune. Le jour du clic n'est pas une date de pose prévue.
+    Installation.Statut.PLANIFIE: 'date_pose_prevue',
     Installation.Statut.INSTALLE: 'date_pose_reelle',
     Installation.Statut.RECEPTIONNE: 'date_reception',
     Installation.Statut.CLOTURE: 'date_cloture',
@@ -5725,7 +5725,12 @@ def _stamp_statut_dates(inst, old_statut, date_saisie=None):
         # ACSV21 — réception prononcée par la mise en service : sa date saisie.
         saisie = parse_date(str(date_saisie)) if date_saisie and field == 'date_reception' else None
         setattr(inst, field, saisie or timezone.localdate())
-        inst.save(update_fields=[field])
+        champs = [field]
+        if field == 'date_pose_prevue':  # le jour du clic, pas une pose fixée
+            from .date_de_pose import marquer_estampille
+            marquer_estampille(inst)
+            champs.append('custom_data')
+        inst.save(update_fields=champs)
         return field
     return None
 
@@ -6108,6 +6113,8 @@ def changer_statut_chantier(installation, nouveau_statut, user, *, etape=None,
     effets['jalon_suivi'] = publier_jalon_statut(
         installation, canon_old, canon_new, user)
     activity.log_changes(old, installation, user)
+    if effets['date_jalon'] == 'date_pose_prevue':
+        activity.log_passage_a_planifie(installation, user)
     if (canon_new == Installation.Statut.RECEPTIONNE
             and canon_old != Installation.Statut.RECEPTIONNE):
         activity.log_note(
