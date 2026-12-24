@@ -45,6 +45,10 @@ const reponse = (modif) => {
 }
 const page = (results) => ({ data: { count: results.length, next: null, previous: null, results } })
 beforeEach(() => { mocks.demandes.mockResolvedValue(page([])) })
+/* Attentes DÉRIVÉES de l'exemple de contrat : il change avec le serveur. */
+const manquesDe = (clients = () => true) => reponse().data.a_commander.filter((a) => a.chantiers.some((c) => clients(c.client)))
+const parChantierDe = (articles) => articles.reduce((m, a) => { a.chantiers.forEach((c) => m.set(c.installation_id, [...(m.get(c.installation_id) ?? []), a.produit_id])); return m }, new Map())
+const libelleOr = (n) => `Préparer la commande (${n} article${n > 1 ? 's' : ''})`
 const rendre = async (r = reponse()) => {
   mocks.get.mockResolvedValue(r)
   const vue = render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
@@ -77,11 +81,11 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
     expect(texte).not.toMatch(/au mètre|unité/)
   })
 
-  it('un seul bouton or : « Préparer la commande (3 articles) »', async () => {
+  it('un seul bouton or : « Préparer la commande », qui compte les manques commandables servis', async () => {
     const { container } = await rendre()
     const ors = container.querySelectorAll('.mat-bouton-or')
     expect(ors).toHaveLength(1)
-    expect(ors[0].textContent).toBe('Préparer la commande (3 articles)')
+    expect(ors[0].textContent).toBe(libelleOr(manquesDe().length))
   })
 
   it('un chantier sans nomenclature dit « à renseigner », jamais « complet »', async () => {
@@ -91,6 +95,22 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
     }))
     const ligne = screen.getByText('Nomenclature vide : à renseigner').closest('li')
     expect(within(ligne).queryByText(/complet/i)).toBeNull()
+  })
+
+  it('un article demandé du terrain est listé et mène à sa demande, sans être compté ni commandé', async () => {
+    const [crochets] = reponse().data.demandes_terrain
+    const { container } = await rendre()
+    const ligne = screen.getByRole('link', { name: crochets.designation }).closest('li')
+    expect(ligne.closest('.mat-commande')).toBeTruthy()
+    expect(ligne.textContent).toContain(`× ${crochets.quantite}`)
+    expect(within(ligne).getByText(`${crochets.chantiers[0].client} · demande à décider`)).toBeTruthy()
+    expect(within(ligne).getByRole('link').getAttribute('href')).toBe(`/chantiers/demandes-achat?da=${crochets.demande_id}`)
+    await userEvent.setup().click(container.querySelector('.mat-bouton-or'))
+    expect(within(screen.getByRole('dialog')).queryByText(new RegExp(crochets.designation))).toBeNull()
+    cleanup()
+    await rendre(reponse((d) => { d.a_commander = []; d.demandes_terrain = [{ ...crochets, produit_id: null, fournisseur_nom: null, stock_total: null }] }))
+    expect(screen.queryByText(/Aucun manque/)).toBeNull()
+    expect(screen.queryByText(/en stock/)).toBeNull()
   })
 
   it('sans le droit d’acheter : aucun geste de commande, la raison est dite', async () => {
@@ -105,7 +125,10 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
     mocks.commanderBesoin
       .mockResolvedValueOnce({ data: { bons_commande: [{ id: 9, reference: 'BCF-2026-0009', fournisseur_nom: 'Fournisseur A' }] } })
       .mockResolvedValueOnce({ data: { bons_commande: [{ id: 10, reference: 'BCF-2026-0010', fournisseur_nom: null }] } })
-    const { container } = await rendre()
+    // Un manque sur un SECOND chantier : un appel, donc un bon, par chantier.
+    const { container } = await rendre(reponse((d) => {
+      d.a_commander.push({ ...d.a_commander[0], produit_id: 90, designation: 'Rails', chantiers: [{ installation_id: 102, client: 'Villa Idrissi' }] })
+    }))
     const u = userEvent.setup()
     await u.click(container.querySelector('.mat-bouton-or'))
     expect(within(screen.getByRole('dialog')).getByText(/Vous relisez la commande avant tout envoi/)).toBeTruthy()
@@ -113,8 +136,9 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
     await u.click(screen.getByRole('button', { name: 'Créer les bons en brouillon' }))
     await screen.findByText('2 bons de commande créés en brouillon')
     expect(screen.getByRole('link', { name: 'BCF-2026-0009' })).toBeTruthy()
-    expect(mocks.commanderBesoin).toHaveBeenCalledWith(103, { produits: [81, 12] })
-    expect(mocks.commanderBesoin).toHaveBeenCalledWith(105, { produits: [82] })
+    expect(mocks.commanderBesoin).toHaveBeenCalledTimes(2)
+    parChantierDe(manquesDe()).forEach((produits, id) => expect(mocks.commanderBesoin).toHaveBeenCalledWith(id, { produits }))
+    expect(mocks.commanderBesoin).toHaveBeenCalledWith(102, { produits: [90] })
   })
 
   it('lot 2 · un chantier complet qui « attend l’acompte » dit le texte servi, sans « Fixer la date »', async () => {
@@ -141,15 +165,16 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
     const { container } = await rendre()
     const u = userEvent.setup()
     await u.type(screen.getByRole('searchbox', { name: /Rechercher/ }), 'Riad')
-    expect(container.querySelector('.mat-bouton-or').textContent).toBe('Préparer la commande (2 articles)')
+    const riad = manquesDe((c) => c.includes('Riad'))
+    expect(container.querySelector('.mat-bouton-or').textContent).toBe(libelleOr(riad.length))
     await u.click(container.querySelector('.mat-bouton-or'))
     const dialogue = screen.getByRole('dialog')
-    expect(within(dialogue).getAllByText(/Riad Fassi/)).toHaveLength(2)
+    expect(within(dialogue).getAllByText(/Riad Fassi/)).toHaveLength(riad.length)
     expect(within(dialogue).queryByText(/Usine Atlas Plast/)).toBeNull()
     await u.click(within(dialogue).getByRole('button', { name: 'Créer les bons en brouillon' }))
     await screen.findByText('0 bon de commande créé en brouillon')
     expect(mocks.commanderBesoin).toHaveBeenCalledTimes(1)
-    expect(mocks.commanderBesoin).toHaveBeenCalledWith(103, { produits: [81, 12] })
+    parChantierDe(riad).forEach((produits, id) => expect(mocks.commanderBesoin).toHaveBeenCalledWith(id, { produits }))
   })
 
   it('chaque bouton de ligne dit ce qu’il fait : liste de chargement, date fixée pour CE chantier', async () => {
@@ -288,7 +313,7 @@ describe('MaterielChantiers — ACHT1403 lot 3 : écarts de forme relevés face 
   it('« À commander maintenant » : la quantité « × N » est un morceau à part, sur la ligne du nom', async () => {
     const { container } = await rendre()
     const fois = [...container.querySelectorAll('.mat-commande li strong .mat-fois')]
-    expect(fois.length).toBe(reponse().data.a_commander.length)
+    expect(fois.length).toBe(reponse().data.a_commander.length + reponse().data.demandes_terrain.length)
     fois.forEach((f) => expect(f.textContent).toMatch(/^× \d/))
   })
 })
