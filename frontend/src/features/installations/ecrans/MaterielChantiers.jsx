@@ -725,8 +725,8 @@ function selonLePlanning(p7, cartes) {
   if (!p7) return p7
   const manque = new Set(cartes.filter((c) => c.materiel_manques > 0).map((c) => c.date))
   const par_jour = p7.par_jour.map((j) => (manque.has(j.date) ? { ...j, etat: 'manque' } : j))
-  const avec_manque = par_jour.filter((j) => j.etat === 'manque').length
-  return { ...p7, par_jour, avec_manque, prets: par_jour.length - avec_manque }
+  const changes = p7.par_jour.filter((j, i) => j.etat !== par_jour[i].etat).length
+  return { ...p7, par_jour, avec_manque: p7.avec_manque + changes, prets: p7.prets - changes }
 }
 
 /* Le dossier réseau n'empêche pas de fixer une date (règle du Planning, `posable`) : la ligne
