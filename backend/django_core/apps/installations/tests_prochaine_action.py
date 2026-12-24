@@ -516,7 +516,7 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         confondait les deux tranches."""
         from apps.installations.prochaine_action import _prochaine
         inst = Installation(statut=Installation.Statut.RECEPTIONNE)
-        faits = {'reste_a_payer': True, 'tranche_due': 'Livraison', 'tranche_due_cle': 'materiel',
+        faits = {'date': None, 'reste_a_payer': True, 'tranche_due': 'Livraison', 'tranche_due_cle': 'materiel',
                  'echeances': [{'cle': 'materiel#2', 'libelle': 'Livraison'}]}
         self.assertEqual(_prochaine(inst, faits, True)['libelle'], 'Livraison à encaisser')
         faits['tranche_due_cle'] = 'materiel#2'
