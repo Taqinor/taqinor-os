@@ -356,7 +356,16 @@ class ComplementsDetailTests(TestCase):
         self.assertEqual(frise['en_cours']['date'], '2026-12-23')
         self.assertEqual(frise['en_cours']['mention'], 'prévu 23 déc.')
         self.assertIsNone(frise['receptionne']['date'])
-        self.assertIsNone(frise['cloture']['mention'])
+        # ACHT1510 — la condition des deux dernières étapes, sans date.
+        self.assertEqual(frise['receptionne']['mention'], 'avec le client')
+        self.assertEqual(frise['cloture']['mention'], 'tout est payé')
+
+    def test_acht1510_signe_sans_date_lit_la_creation_du_chantier(self):
+        Installation.objects.filter(pk=self.inst.pk).update(
+            date_signature=None, date_creation=datetime.datetime(
+                2026, 11, 30, 10, 0, tzinfo=datetime.timezone.utc))
+        signe = self._detail()['frise'][0]
+        self.assertEqual((signe['cle'], signe['date']), ('signe', '2026-11-30'))
 
     def test_frise_installe_jamais_avant_la_date_de_pose(self):
         """Rejeu R6 (fiche Kasbah) — une fin de pose antérieure à la date de
@@ -408,6 +417,29 @@ class ComplementsDetailTests(TestCase):
         self.assertEqual(entete['resume_materiel'], '12 panneaux · 6,96 kWc · 1 onduleur')
         self.assertEqual((entete['ville'], entete['type_libelle']), ('Casablanca', 'Résidentiel'))
         self.assertEqual(entete['client'], 'Youssef Bennani')
+
+    def test_acht1510_puissance_de_l_onduleur_lue_sur_sa_fiche(self):
+        from apps.stock.models import Categorie, FicheTechnique, Produit
+        cat = Categorie.objects.create(company=self.company, nom='Ond', type_equipement='onduleur')
+
+        def onduleur(nom, kw=None):
+            p = Produit.objects.create(company=self.company, nom=nom, categorie=cat,
+                                       sku=f'KW-{next(_seq)}', prix_vente=Decimal('9000'))
+            if kw is not None:
+                FicheTechnique.objects.create(company=self.company, produit=p,
+                                              type_fiche='onduleur', ond_ac_kw=Decimal(kw))
+            return p
+
+        def entete(*lignes):
+            Installation.objects.filter(pk=self.inst.pk).update(
+                puissance_installee_kwc=None,
+                bom=[{'produit_id': p.id, 'quantite': q} for p, q in lignes])
+            e = self._detail()['entete']
+            return e['resume_materiel'], e['onduleur_kw']
+        six, inconnu = onduleur('Onduleur A', '6'), onduleur('Onduleur B')
+        self.assertEqual(entete((six, 1)), ('1 onduleur 6 kW', 6))
+        self.assertEqual(entete((six, 2)), ('2 onduleurs 12 kW au total', 12))
+        self.assertEqual(entete((six, 1), (inconnu, 1)), ('2 onduleurs', None))
 
     def test_entete_une_batterie_rangee_dans_onduleurs_n_est_pas_un_onduleur(self):
         """Rejeu C5 — le catalogue démo range « Batterie 5 kWh » dans la

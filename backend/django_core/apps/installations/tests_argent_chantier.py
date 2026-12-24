@@ -83,7 +83,8 @@ class ArgentChantierTests(TestCase):
         self.assertEqual(set(r.data), set(CONTRAT['exemple']))
         self.assertEqual(set(r.data['cout']), set(CONTRAT['exemple']['cout']))
         self.assertEqual(r.data['cout']['prevu'], '3000.00')
-        self.assertIsNone(r.data['cout']['depense'])  # aucune consommation validée
+        self.assertIsNone(r.data['cout']['depense'])  # rien consommé, rien sorti
+        self.assertIsNone(r.data['cout']['source'])
         self.assertIsInstance(r.data['vendu_ttc'], str)
 
     def test_lot3_forme_prochaine_echeance_et_cout(self):
@@ -103,6 +104,19 @@ class ArgentChantierTests(TestCase):
         self.assertEqual(set(r.data['prochaine_echeance']), set(attendu['prochaine_echeance']))
         self.assertEqual(r.data['prochaine_echeance']['pourcentage'], 40)
         self.assertEqual(set(r.data['cout']), set(attendu['cout']))
+
+    def test_acht1510_depense_lue_sur_le_materiel_sorti_du_stock(self):
+        """Sans consommation validée : 2 panneaux sortis à 1 000 = 2 000 ; un
+        article sorti sans prix d'achat ⇒ ``null``, jamais un total partiel."""
+        from unittest import mock
+        pid = self.inst.bom[0]['produit_id']
+        with mock.patch('apps.installations.selectors.quantites_deja_sorties_chantier',
+                        return_value={pid: 2}):
+            cout = self._argent(self.directeur).data['cout']
+            self.assertEqual((cout['depense'], cout['source']), ('2000.00', 'materiel_sorti'))
+            Produit.objects.filter(pk=pid).update(prix_achat=0)
+            cout = self._argent(self.directeur).data['cout']
+            self.assertEqual((cout['depense'], cout['source']), (None, None))
 
     def test_directeur_sans_prix_achat_voir_sans_cout(self):
         role = self.directeur.role

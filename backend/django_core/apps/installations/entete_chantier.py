@@ -12,12 +12,14 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
   de catégorie, puis mots-clés — ``core.product_roles.role_effectif``, la
   règle du devis ; rôle muet ⇒ ``stock.selectors.est_onduleur``), jamais par
   la seule catégorie (rejeu C5 : « Batterie 5 kWh » rangée dans « Onduleurs »).
-  La puissance d'un onduleur n'est stockée nulle part : elle n'est jamais
-  écrite.
+  ``onduleur_kw`` (ACHT1510) = puissance AC totale des onduleurs, lue sur leur
+  fiche technique (``ac_kw``) ; ``None`` dès qu'un onduleur n'en a pas.
 - ``frise`` : les sept statuts de ``STATUT_ORDER`` ; date réelle d'un passage
   = champ jalon du modèle (``date_signature``, ``date_materiel_commande``,
   ``date_pose_reelle``, ``date_reception``, ``date_cloture``), à défaut la date
-  du changement de statut au journal (``InstallationActivity``) ; date PRÉVUE
+  du changement de statut au journal (``InstallationActivity``), à défaut
+  pour « Signé » la date de création du chantier (ACHT1510 : un chantier naît
+  à cette étape) ; date PRÉVUE
   des étapes à venir = la date de pose du chantier (``date_de_pose``, règle
   unique) / ``date_pose_fin_prevue``.
 - ``equipe_pose`` : l'intervention de pose retenue par ``date_de_pose``
@@ -145,41 +147,74 @@ def _genre(produit):
     return None
 
 
-def resume_materiel(inst):
-    """« 12 panneaux · 6,96 kWc · 1 onduleur » ou ``None`` si la nomenclature
-    est vide (jamais « 0 panneau ») ; chaque morceau sans source est omis."""
+def _kw_ac(produit):
+    """Puissance AC (kW) de la fiche technique, ``None`` si elle manque."""
+    from apps.stock.selectors_fiche_technique import specs_for_produit
+    try:
+        kw = float((specs_for_produit(produit) or {}).get('ac_kw') or 0)
+    except (TypeError, ValueError):
+        return None
+    return kw if kw > 0 else None
+
+
+def _materiel(inst):
+    """``({'panneau': n, 'onduleur': n}, puissance AC totale | None)`` de la
+    nomenclature gelée, en une lecture du catalogue ; ``None`` si elle est vide."""
     bom = [ligne for ligne in (inst.bom or []) if isinstance(ligne, dict)]
     if not bom:
         return None
     ids = {ligne.get('produit_id') for ligne in bom if ligne.get('produit_id')}
-    types = {}
+    produits = {}
     if ids:
-        produit = django_apps.get_model('stock', 'Produit')
-        types = {p.pk: _genre(p) for p in produit.objects.filter(
+        modele = django_apps.get_model('stock', 'Produit')
+        produits = {p.pk: (_genre(p), p) for p in modele.objects.filter(
             company_id=inst.company_id, id__in=ids,
         ).select_related('categorie', 'fiche_technique')}
-    totaux = {'panneau': 0, 'onduleur': 0}
+    totaux, puissances = {'panneau': 0, 'onduleur': 0}, []
     for ligne in bom:
-        genre = types.get(ligne.get('produit_id'))
-        if genre in totaux:
-            try:
-                totaux[genre] += float(ligne.get('quantite') or 0)
-            except (TypeError, ValueError):
-                continue
+        genre, produit = produits.get(ligne.get('produit_id'), (None, None))
+        if genre not in totaux:
+            continue
+        try:
+            quantite = float(ligne.get('quantite') or 0)
+        except (TypeError, ValueError):
+            continue
+        totaux[genre] += quantite
+        if genre == 'onduleur' and quantite > 0:
+            kw = _kw_ac(produit)
+            puissances.append(None if kw is None else kw * quantite)
+    # Un seul onduleur sans puissance connue : aucun total (jamais partiel).
+    connue = bool(puissances) and None not in puissances
+    return totaux, (round(sum(puissances), 2) if connue else None)
+
+
+def resume_materiel(inst, materiel=None):
+    """« 12 panneaux · 6,96 kWc · 1 onduleur 6 kW » ou ``None`` si la
+    nomenclature est vide (jamais « 0 panneau ») ; chaque morceau sans source
+    est omis. ``materiel`` : ``_materiel(inst)`` déjà lu."""
+    materiel = materiel or _materiel(inst)
+    if materiel is None:
+        return None
+    totaux, kw = materiel
     morceaux = []
     if totaux['panneau'] > 0:
         morceaux.append(_pluriel(totaux['panneau'], 'panneau', 'panneaux'))
     if inst.puissance_installee_kwc:
         morceaux.append(f'{_nombre_fr(inst.puissance_installee_kwc)} kWc')
     if totaux['onduleur'] > 0:
-        morceaux.append(_pluriel(totaux['onduleur'], 'onduleur', 'onduleurs'))
+        onduleurs = _pluriel(totaux['onduleur'], 'onduleur', 'onduleurs')
+        if kw is not None:
+            onduleurs += f' {_nombre_fr(kw)} kW' + (' au total' if totaux['onduleur'] > 1 else '')
+        morceaux.append(onduleurs)
     return ' · '.join(morceaux) or None
 
 
 def entete(inst):
+    materiel = _materiel(inst)
     return {'client': _nom_client(inst), 'ville': _texte(inst.site_ville),
             'type_libelle': inst.get_type_installation_display() or None,
-            'resume_materiel': resume_materiel(inst)}
+            'resume_materiel': resume_materiel(inst, materiel) if materiel else None,
+            'onduleur_kw': materiel[1] if materiel else None}
 
 
 def _passages_au_journal(inst):
@@ -195,6 +230,22 @@ def _passages_au_journal(inst):
         if code and quand:
             passages[Installation.canonical_statut(code)] = timezone.localtime(quand).date()
     return passages
+
+
+#: ACHT1510 — ce qui fera franchir les deux dernières étapes : elles n'ont pas
+#: de date prévue, la maquette dit la condition.
+_MENTION_A_VENIR = {
+    Installation.Statut.RECEPTIONNE: 'avec le client',
+    Installation.Statut.CLOTURE: 'tout est payé',
+}
+
+
+def _date_atteinte(inst, statut, journal):
+    champ = _DATE_PASSAGE.get(statut)
+    date = (getattr(inst, champ) if champ else None) or journal.get(statut)
+    if date is None and statut == Installation.Statut.SIGNE and inst.date_creation:
+        return timezone.localtime(inst.date_creation).date()
+    return date
 
 
 def _date_prevue(inst, statut, pose):
@@ -216,14 +267,13 @@ def frise(inst):
     etapes = []
     for i, statut in enumerate(ordre):
         if i <= ici:
-            champ = _DATE_PASSAGE.get(statut)
-            date = (getattr(inst, champ) if champ else None) or journal.get(statut)
+            date = _date_atteinte(inst, statut, journal)
             etat = 'ici' if i == ici else 'fait'
             mention = 'Vous êtes ici' if i == ici else None
         else:
             date = _date_prevue(inst, statut, pose)
             etat = 'a_venir'
-            mention = f'prévu {_jour(date)}' if date else None
+            mention = f'prévu {_jour(date)}' if date else _MENTION_A_VENIR.get(statut)
         etapes.append({'cle': str(statut), 'libelle': str(statut.label),
                        'etat': etat, 'date': _iso(date), 'mention': mention})
     return etapes, ici + 1
