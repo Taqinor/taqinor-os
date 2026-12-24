@@ -237,9 +237,19 @@ function texteBandeCarte(d: CardData, cible: number, erp: boolean, chiffrage: Ch
   });
 }
 
+let blocLu: ChiffrageAtelier | null | undefined = null;
+/** Le bloc de la dernière `productionServie`, rendu UNE fois (`null` ensuite) : la pose n'en reçoit qu'un lecteur `(kwc) =>
+ *  nombre` (`optimizer.ts`), et doit lire le P50 (`p50ADate`) du MÊME bloc quand la conception n'est pas servie. */
+export function blocDeLaDerniereLecture(): ChiffrageAtelier | null | undefined {
+  const bloc = blocLu;
+  blocLu = null;
+  return bloc;
+}
+
 /** R2-17 — la production de la CONCEPTION servie (calculée au kWc de tous les posés), seulement à kWc égal : sinon `null`.
  *  Jamais le P50 du rapport : le serveur l'a déjà calculé sur les seuls raccordés, il se lit tel quel (`p50ADate`, sans part). */
 export function productionServie(chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null): number | null {
+  blocLu = chiffrage; // relu aussitôt par `chiffresDeLaPose` (`blocDeLaDerniereLecture`)
   const prod = serviNb(chiffrage?.production_annuelle_kwh);
   return prod != null && !productionDeLaSimulation(chiffrage) && memeTaille(serviNb(chiffrage?.kwc), kwc) ? prod : null;
 }

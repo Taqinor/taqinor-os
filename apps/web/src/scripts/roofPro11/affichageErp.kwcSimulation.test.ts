@@ -7,6 +7,8 @@ import { fmtMad } from './dom';
 import { rectRing } from './harnaisAtelier';
 import { montagePlat } from './montageOptimiseur.testutil';
 import { createOptimizer } from './optimizer';
+import { createZones } from './zones';
+import { type Ctx } from './context';
 import { phraseVerdictOmbrage } from './verdictOmbrage';
 import { cePanEstLeSite, kwcDuSite } from './tailleConception';
 import { noteTailleAuto } from './tailleAuto';
@@ -328,5 +330,48 @@ describe('TOIT-PLAT — la carte du constructeur sur un toit plat', () => {
   it('Total à calcul d’écran nul (0) avec P50 à jour servi : le P50, comme la carte', () => {
     const chiffrage = { production_annuelle_kwh: { valeur: null, etat: 'non_servi' }, simulation: { p50_kwh: 17971, a_jour: true, kwc: 11.36 } } as never;
     expect(texteTotalProduction(0, 11.36, true, chiffrage)).toBe(productionSansServie(chiffrage, 11.36));
+  });
+});
+
+// UN-CHIFFRE-CONSTRUCTEUR — les fonctions de COMPOSITION réelles (`renderConfig`, `renderAreasPanel`) : la carte, la bande, le
+// Total et la carte de la variante posée disent UN chiffre de production.
+const MODULE_710 = { id: 'produit-7', produitId: 7, libelle: 'Module 710 W', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 33, poidsKg: 38, pmaxWc: 710, source: 'fiche' };
+const SIMULEE = (p50: number) => ({ kwc: { valeur: 15.62, etat: 'servi' }, production_annuelle_kwh: { valeur: p50, etat: 'servi', source: SOURCE_SIMULATION },
+  economie_annee1_mad: { valeur: null, etat: ETAT_DEVIS_A_METTRE_A_JOUR }, simulation: { p50_kwh: p50, a_jour: true, kwc: 15.62 } });
+/** Rend la toiture de 22 panneaux de 710 W, dont `raccordes` sur une chaîne. `annualKwh` : le calcul d'écran du gagnant. */
+const composer = (chiffrage: object | null, raccordes: number, annualKwh = 26000) => {
+  const g = globalThis as unknown as { document?: Document };
+  const avant = g.document;
+  const doc = (g.document = new JSDOM('<!doctype html><body><div id="rp9-results"></div><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dl><dd id="rp9-reco-savings"></dd></dl>'
+    + '<p id="rp9-reco-band"></p><p id="rp9-reco-why"></p><p id="rp9-need-note"></p><div id="rp9-variants"></div><div id="rp9-areas"></div><dd id="tot-prod"></dd><dd id="tot-kwc"></dd></body>').window.document);
+  try {
+    const modules = new Map(Array.from({ length: 22 }, (_, i) => [`area-1#${i + 1}`, [0, 0, 0]] as const));
+    const chaines = new Map(Array.from({ length: raccordes }, (_, i) => [`area-1#${i + 1}`, 'chaîne 1'] as const));
+    const GRILLE = { count: 22, kwc: 12.1, panels: [], rowWidthM: 2, footprintPerPanelM2: 2, slopeLenM: 1 };
+    const gagnant = { family: 'south', tiltDeg: 20, layout: 'portrait', margin: 'keep', orientation: 'south', placedCount: 22, kwc: 12.1, annualKwh, savingsLow: 1, savingsHigh: 2 };
+    const ligne = { family: 'south', tiltDeg: 20, orientation: 'portrait', layoutLabel: 'portrait', margin: 'keep', azimuthAxis: 'south', azimuthDeg: 180, placedCount: 22, fitCount: 22, kwc: 15.62, annualKwh, pctOfTarget: 90, label: 'x' };
+    const pan = { id: 'area-1', label: '', vertices: rectRing(20, 14), obstacles: [], roofType: 'flat', pitchDeg: 22, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, result: null, renderPlan: null, moduleId: 'produit-7' };
+    const ctx = { opts: { ...(chiffrage ? { chiffrage } : {}), modulesDisponibles: { calepinage: 1, modules: [{ module: MODULE_710, selectionnable: true, champs_manquants: [], motif: null }], champs_requis: [], motif_liste_vide: null } },
+      centroidLat: 33.5, rec: { targetAnnualKwh: 30000 }, prodTarget: 30000, neededPanels: 22, batiments: [], centroid: [-7, 33], environment: [], shadeObstructions: [], obstacles: [], areas: [pan], activeAreaId: 'area-1', activeArea: () => pan,
+      vertices: pan.vertices, roofType: 'flat', closed: true, pinned: new Set(), v4YieldCache: new Map(), affectationColoration: { colorByModule: modules, labelByModule: chaines, legend: [] },
+      liveResult: { winner: gagnant, target: 30000 }, matrixResult: { rows: [ligne] }, shadeAnnualFactor: 1, horizonAnnualFactor: 1,
+      dom: { areasWindowEl: doc.getElementById('rp9-areas'), areasTotalProdEl: doc.getElementById('tot-prod'), areasTotalKwcEl: doc.getElementById('tot-kwc') } } as unknown as Ctx;
+    const deps = { renderScene: vi.fn(), paintComparison: vi.fn(), highlightRow: vi.fn(), syncProductionWindow: vi.fn(), prefillLead: vi.fn(), syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 800, obstructionRings: vi.fn(() => []), setStatus: vi.fn() };
+    createOptimizer(ctx, deps as never).renderConfig({ pack: { origin: [-7, 33], ringENU: [], azimuthDeg: 0, portrait: GRILLE, landscape: GRILLE } as never, grid: GRILLE as never, family: 'south', tiltDeg: 20, azimuthDeg: 0, isReco: true, title: 't', why: 'w', rowId: null });
+    createZones(ctx, { setStatus: vi.fn() }).renderAreasPanel();
+    const t = (id: string) => (doc.getElementById(id)?.textContent ?? '').replace(/[\u202f\u00a0]/g, ' ');
+    return { carte: t('rp9-reco-prod'), bande: t('rp9-reco-band'), total: t('tot-prod'), variante: t('rp9-variants'), kwc: t('rp9-reco-kwc'), totalKwc: t('tot-kwc') };
+  } finally { g.document = avant; }
+};
+const kwhAn = (n: number) => `${fr(n)} kWh/an`.replace(/[\u202f\u00a0]/g, ' ');
+
+describe('UN-CHIFFRE-CONSTRUCTEUR — la carte de la variante posée dit le P50 de la carte et du Total', () => {
+  it.each([22, 18])('%i panneaux raccordés sur 22, simulation à jour : le même nombre partout, dit « simulation »', (raccordes) => {
+    const r = composer(SIMULEE(20781), raccordes);
+    const dit = `${kwhAn(20781)} · simulation`;
+    expect(r.carte).toBe(dit);
+    expect(r.total).toBe(dit);
+    expect(r.variante).toContain(`22 panneaux · 15,62 kWc · ${dit}`);
+    expect(r.variante).not.toContain('voir le Total');
   });
 });
