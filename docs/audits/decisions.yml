@@ -8762,6 +8762,17 @@ decisions:
     date: "2026-12-23"
     source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; recommandation de la note du 21/12 dans la tâche ; S'ÉCARTE du « choix tranché » du texte d'origine d'ACAL1720 : un plan de pose câblé peut donc encore commencer après 1 ; aucun code changé"
     taches: [ACAL1720]
+  - id: D-ACAL-362
+    question: "ACAL2025 et ACAL2013 disent que le devis n'est « jamais une source » : le devis lié peut-il encore donner l'onduleur quand la conception n'en désigne aucun ?"
+    options:
+      - cle: exception_onduleur_inscrite
+        texte: "Oui, seule exception : quand la conception ne désigne aucun onduleur, `devis_apercu.onduleur_du_calepinage_lie` lit celui du devis lié, par le lecteur commun (état du code, R92-12, tests existants) ; le texte d'ACAL2025 est à préciser, pas le code"
+      - cle: jamais_source
+        texte: "Non : sans onduleur désigné dans la conception, l'étude reste sans onduleur et le dit ; le repli R92-12 est retiré"
+    reponse: exception_onduleur_inscrite
+    date: "2026-12-24"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; option recommandée par le vérificateur du 24/12 : le repli est voulu et testé, aucun code changé ; D-ACAL-235 ne vise que les lectures de la conception retenue du devis"
+    taches: [ACAL2025]
   - id: D-ACAL-370
     question: "Onduleurs Deye : la fiche dit 5 ans dans son champ et « 10 ans » dans son texte, quelle est la garantie ?"
     options:
