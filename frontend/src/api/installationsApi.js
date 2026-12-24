@@ -872,6 +872,12 @@ const installationsApi = {
   // ACHT1405 — Réception (contrat chantier_reception.json, lecture seule) : date de pose, équipe,
   // signature, photo et mémo des réserves. L'écran dit lui-même une lecture refusée (aucun toast).
   getChantierReception: (id) => api.get(`/installations/chantiers/${id}/reception/`, { suppressErrorToast: true }),
+  // ACHT1903 (technicien) — trois photos pour le client, relues par le bureau
+  // (contrat intervention_photos_client.json) ; l'écran dit lui-même le refus.
+  getPhotosClient: (id) =>
+    api.get(`/installations/interventions/${id}/photos-client/`, { suppressErrorToast: true }),
+  choisirPhotosClient: (id, photos) =>
+    api.post(`/installations/interventions/${id}/photos-client/`, { photos }, { suppressErrorToast: true }),
 }
 
 export default installationsApi
