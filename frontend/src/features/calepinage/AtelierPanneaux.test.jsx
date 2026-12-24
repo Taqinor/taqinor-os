@@ -287,6 +287,26 @@ describe('ACAL42 — bandeau de lecture seule', () => {
     expect(bandeau).not.toHaveTextContent(absente)
   })
 
+  it('B2 — dossier archivé : « Restaurer le dossier », jamais « Réviser », puis le contexte est relu', async () => {
+    mocks.hasPermission.mockReturnValue(true)
+    calepinageApi.calepinages.restaurerCorbeille = vi.fn(() => Promise.resolve({ data: { archive: false } }))
+    const onRafraichir = vi.fn()
+    const onRecharger = vi.fn()
+    const contexte = {
+      ...CTX, archive: true, modifiable: false, revision_possible: false,
+      raison_lecture_seule: 'Calepinage archivé : restaurez-le avant toute modification.',
+    }
+    rendre({ contexte, lectureSeule: true, onRafraichir, onRecharger })
+
+    const bandeau = screen.getByTestId('cal-bandeau-lecture-seule')
+    expect(bandeau).toHaveTextContent('Dossier archivé')
+    expect(bandeau).not.toHaveTextContent(/Réviser|figée/)
+    await userEvent.click(within(bandeau).getByRole('button', { name: 'Restaurer le dossier' }))
+    await waitFor(() => expect(onRafraichir).toHaveBeenCalledTimes(1))
+    expect(calepinageApi.calepinages.restaurerCorbeille).toHaveBeenCalledWith(CTX.calepinage.id)
+    expect(onRecharger).not.toHaveBeenCalled()
+  })
+
   it('conception ouverte : aucun bandeau', async () => {
     rendre()
     await waitFor(() => expect(screen.getByTestId('cal-atelier-panneaux')).toBeTruthy())
@@ -315,6 +335,28 @@ describe('FERMETURE — l’onglet des variantes sous le bandeau', () => {
     expect(screen.getByRole('link', { name: 'Ouvrir le calepinage principal' }))
       .toHaveAttribute('href', `/calepinage/${CTX.calepinage.id}?onglet=variantes`)
   }, 20_000)
+})
+
+describe('B3 — la fiche de l’atelier suit contexte.archive', () => {
+  const archivable = { ...DETAIL, permissions: { ...DETAIL.permissions, peut_modifier: true, peut_supprimer: true } }
+
+  it('contexte archivé : la fiche dit l’archivage', async () => {
+    calepinageApi.calepinages.get.mockResolvedValue({ data: archivable })
+    rendre({ contexte: { ...CTX, archive: true, modifiable: false }, lectureSeule: true })
+    expect(await screen.findByTestId('cal-fiche-bandeau-archive')).toBeTruthy()
+  })
+
+  it('archiver depuis la fiche relit le contexte, sans recharger la page', async () => {
+    calepinageApi.calepinages.get.mockResolvedValue({ data: archivable })
+    calepinageApi.calepinages.archiver.mockResolvedValue({ data: { archive: true } })
+    const onRafraichir = vi.fn()
+    const onRecharger = vi.fn()
+    rendre({ onRafraichir, onRecharger })
+    await userEvent.click(await screen.findByTestId('cal-fiche-archiver'))
+    await userEvent.click(screen.getByTestId('cal-fiche-archiver'))
+    await waitFor(() => expect(onRafraichir).toHaveBeenCalledTimes(1))
+    expect(onRecharger).not.toHaveBeenCalled()
+  })
 })
 
 describe('ACAL415 — commandes ⌘K de l’atelier', () => {
@@ -1421,4 +1463,39 @@ describe('FERMETURE — dans la coque, la raison une seule fois (variante, Guid�
       expect(screen.queryByTestId('cal-bandeau-lecture-seule')).toBeNull()
       expect(document.body.textContent).not.toContain(PHRASE)
     }, 20_000)
+})
+
+describe('FERMETURE — dossier fermé : constructeur désactivé, aucune consigne de tracé (R5-4)', () => {
+  const RAISON = 'Devis « Accepté » : utilisez « Réviser » pour en créer une nouvelle version.'
+  const FERME = { modifiable: false, permissions: { peut_modifier: true }, raison_lecture_seule: RAISON,
+    geometrie: { source: 'calepinage', roof_layout: null } }
+  const monter = (recherche = '') => render(
+    <MemoryRouter initialEntries={[`/calepinage/1${recherche}`]}>
+      <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+        enregistrement={{ libelle: 'Enregistrer la conception', onEnregistrer: () => {}, hydratee: false }}
+        ecranProps={{ contexte: FERME, lectureSeule: true, outilsFermes: true }} />
+    </MemoryRouter>)
+
+  it('un contrôle du constructeur inséré APRÈS le montage est désactivé, avec la raison en infobulle', async () => {
+    const { container } = monter()
+    const groupe = container.querySelector('[data-groupe="toit"]')
+    groupe.insertAdjacentHTML('beforeend', '<div id="rp9-formes-toit"><button type="button">Plat</button></div>'
+      + '<form id="rp9-toit-cotes"><input aria-label="Longueur (m)"><button type="submit">Créer le toit</button></form>')
+    const controles = () => [...groupe.querySelectorAll('#rp9-formes-toit button, #rp9-toit-cotes input, #rp9-toit-cotes button')]
+    await waitFor(() => expect(controles().map((c) => c.disabled)).toEqual([true, true, true]))
+    for (const c of controles()) expect(c.title).toContain('Réviser')
+    controles()[2].disabled = false // le script réactive son bouton (`montrerAttente`) : la fermeture reprend la main
+    await waitFor(() => expect(controles()[2].disabled).toBe(true))
+  })
+
+  it('la phrase « À régler — Tracez d’abord le toit » ne se dit pas sur un dossier fermé', async () => {
+    monter('?onglet=fiches')
+    await act(async () => { await Promise.resolve() })
+    expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull()
+  })
+
+  it('la carte d’aide « Localisez le toit » (#rp9-etat-vide) est masquée en lecture seule', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
+    expect(css).toMatch(/\.cal-coque\[data-lecture-seule\] #rp9-etat-vide \{ display: none; \}/)
+  })
 })

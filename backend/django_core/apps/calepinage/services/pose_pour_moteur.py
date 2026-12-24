@@ -104,14 +104,16 @@ def _pose_hors_toit_seule(mesures):
     return bool(kinds) and 'toit' not in kinds
 
 
-def _manquants(calepinage, materiel=None):
-    """``(contexte, meta, manquants)`` — manques de la simulation de cette pose."""
+def _manquants(calepinage, materiel=None, variante=None):
+    """``(contexte, meta, manquants)`` — manques de la simulation de cette pose (ou de la
+    conception de ``variante``)."""
     from .manquants_simulation import manquants_de_simulation
     from .simulation import SimulationRefusee, construire_contexte, fichier_meteo_depose
     from .simulation_auto import _manquants_du_materiel
 
     try:
-        contexte, meta = construire_contexte(calepinage, materiel=materiel)
+        contexte, meta = construire_contexte(calepinage, materiel=materiel,
+                                             layout=None if variante is None else variante.roof_layout)
     except SimulationRefusee as refus:
         return None, None, list(refus.manquants or [{'champ': refus.champ or 'simulation',
                                                      'motif': refus.motif, 'cible': None}])
@@ -148,11 +150,14 @@ def pose_servie(company, calepinage_id):
             'module_produit': module_produit}
 
 
-def simuler_pose(calepinage, *, materiel=None, client=None, forcer=False):
+def simuler_pose(calepinage, *, materiel=None, client=None, forcer=False, variante=None,
+                 progression=None):
     """La production de la simulation de la pose, pour ``materiel`` (``{module,
     onduleur}`` : identifiants produit du moteur ; un rôle absent, ou désigné à
     l'étape Électrique, garde la résolution du calepinage). ``forcer`` : recalcule même sur une
     empreinte inchangée (Lot 69 : la consommation de la conception n'y compte pas).
+    ``variante`` (ACAL2019) : SA conception est simulée et SON résultat écrit, jamais celui du
+    calepinage ; la reprise PVGIS, propre à la pose principale, n'est ni programmée ni oubliée.
     Rend ``{complete: False, manquants}`` sans
     simuler quand la pose est incomplète, sinon ``{complete: True,
     production_annuelle, production_mensuelle, hash_entree}``."""
@@ -184,20 +189,25 @@ def simuler_pose(calepinage, *, materiel=None, client=None, forcer=False):
         resolu = (resoudre_materiel(calepinage.company, {**entree, **imposes}, calepinage=calepinage)
                   if imposes else None)
         _noter_materiel_simule(resolu)
-        _contexte, _meta, manquants = _manquants(calepinage, materiel=resolu)
+        de_variante = {} if variante is None else {'variante': variante}
+        _contexte, _meta, manquants = _manquants(calepinage, materiel=resolu, **de_variante)
         if manquants:
             return {'complete': False, 'manquants': manquants}
         try:
-            rendu = simuler_calepinage(calepinage, materiel=resolu, client=client, forcer=forcer)
+            suite = {} if variante is None else {'variante': variante, 'progression': progression}
+            rendu = simuler_calepinage(calepinage, materiel=resolu, client=client, forcer=forcer, **suite)
         except SimulationRefusee as refus:
-            if coupure_pvgis(refus):  # R27-1 — PVGIS muet : la simulation est reprise seule, plus tard
+            # R27-1 — PVGIS muet : la simulation est reprise seule, plus tard
+            if variante is None and coupure_pvgis(refus):
                 programmer_reprise_pvgis(calepinage, (_meta or {}).get('hash_entree'))
             raise
-    oublier_reprise_pvgis(calepinage.company_id, calepinage.pk)
-    calepinage.refresh_from_db(fields=['resultat'])
-    production = (calepinage.resultat or {}).get('production') or {}
+    porteur = calepinage if variante is None else variante
+    if variante is None:
+        oublier_reprise_pvgis(calepinage.company_id, calepinage.pk)
+    porteur.refresh_from_db(fields=['resultat'])
+    production = (porteur.resultat or {}).get('production') or {}
     return {'complete': True, 'hash_entree': rendu.get('hash_entree')
-            or ((calepinage.resultat or {}).get(CLE_SIMULATION) or {}).get('hash_entree'),
+            or ((porteur.resultat or {}).get(CLE_SIMULATION) or {}).get('hash_entree'),
             'production_annuelle': (production.get('total') or {}).get('p50_kwh'),
             'production_mensuelle': [m.get('p50_kwh') for m in production.get('mensuel') or []] or None}
 
@@ -213,6 +223,23 @@ def _chaines_de_la_pose(electrique):
     return len(chaines), (longueurs.pop() if len(longueurs) == 1 else None), sum(chaines.values())
 
 
+@sans_onduleur_du_devis()  # la même lecture à la génération et une fois le devis lié
+def micro_onduleurs_seuls(calepinage):
+    """Vrai quand le matériel retenu n'a que des micro-onduleurs (règle de ``chaines`` : aucun onduleur de chaîne,
+    une fiche de micro-onduleur) : sans chaîne, aucune liaison DC à chiffrer au devis. Lu sur le matériel et non
+    sur le résultat servi, qui lit lui-même l'écart du devis. Lecture pure."""
+    from .devis_retenu import lecture_de_liste
+    from .electrique import entree_stockee, resoudre_materiel
+    from .micro_onduleurs import est_micro_onduleur
+
+    entree = entree_stockee(calepinage) or {}
+    if entree.get('optimiseur_produit') in (None, ''):  # seule source d'un micro-onduleur
+        return False
+    with lecture_de_liste():
+        materiel = resoudre_materiel(calepinage.company, entree, calepinage=calepinage)
+    return not materiel.get('onduleur') and est_micro_onduleur(materiel.get('optimiseur'))
+
+
 @sans_onduleur_du_devis()  # rejeu 33 : la composition lit la pose pour DÉCIDER son onduleur
 def cablage_de_la_pose(company, calepinage_id, layout=None):
     """R47-3 / R48-1 (D-ACAL-278) — LA lecture de la pose pour qui juge un couple panneau / onduleur :
@@ -222,8 +249,10 @@ def cablage_de_la_pose(company, calepinage_id, layout=None):
     refus, reserves}`` : ``nb_chaines`` 0 = chaînes non conçues ; ``jugee`` = ces chaînes jugent le couple
     ``module`` / ``onduleur`` (faux sans verdict ou sous micro-onduleurs), ``refus`` ses phrases
     bloquantes et ``reserves`` les autres. ``layout`` : le document réellement chiffré ; s'il ne porte
-    qu'une partie des panneaux (surfaces choisies), son compte sert et les chaînes ne le jugent pas."""
+    qu'une partie des panneaux (surfaces choisies), son compte sert et les chaînes ne le jugent pas.
+    ``longueur_dc_m`` : la liaison DC retenue (``None`` : à dire), que le devis chiffre au câble solaire."""
     from .. import selectors
+    from ..selectors_devis import longueurs_de_cable_du_calepinage
     from .chaines import MOTIF_MICRO_SEUL
     from .devis_retenu import lecture_de_liste
     from .electrique import entree_stockee, resoudre_materiel
@@ -237,7 +266,10 @@ def cablage_de_la_pose(company, calepinage_id, layout=None):
     nb = mesures_du_document(pose)['modules']
     chiffres = nb if layout is None else mesures_du_document(layout)['modules']
     lecture = {'nb_panneaux': chiffres, 'nb_chaines': 0, 'longueur_chaine': None, 'raccordes': 0,
-               'module': None, 'onduleur': None, 'jugee': False, 'refus': [], 'reserves': []}
+               'module': None, 'onduleur': None, 'jugee': False, 'refus': [], 'reserves': [],
+               'longueur_dc_m': (longueurs_de_cable_du_calepinage(calepinage, layout) or {}).get('dc_m')}
+    if micro_onduleurs_seuls(calepinage):
+        del lecture['longueur_dc_m']  # aucune liaison DC : ni longueur à chiffrer, ni longueur à réclamer
     if not chiffres or chiffres != nb:
         return lecture if chiffres else None
     with lecture_de_liste():
@@ -246,6 +278,7 @@ def cablage_de_la_pose(company, calepinage_id, layout=None):
         electrique = (selectors.resultat_servi(calepinage) or {}).get('electrique') or {}
     verdicts = [v for v in electrique.get('verdicts') or () if v.get('code') in _CHAMP_DU_VERDICT_DE_CHAINE]
     nb_chaines, longueur, raccordes = _chaines_de_la_pose(electrique)
+    micro_seul = any(v.get('detail') == MOTIF_MICRO_SEUL for v in verdicts)
 
     def phrases(bloquant):
         dites = [_phrase_du_verdict(v, v.get('detail') or '') for v in verdicts
@@ -253,7 +286,7 @@ def cablage_de_la_pose(company, calepinage_id, layout=None):
         return [phrase[:1].lower() + phrase[1:] for phrase in dites]
     return dict(lecture, nb_chaines=nb_chaines, longueur_chaine=longueur, raccordes=raccordes,
                 module=produits.get('module'), onduleur=produits.get('onduleur'),
-                jugee=bool(verdicts) and not any(v.get('detail') == MOTIF_MICRO_SEUL for v in verdicts),
+                jugee=bool(verdicts) and not micro_seul,
                 refus=phrases(True), reserves=phrases(False))
 
 

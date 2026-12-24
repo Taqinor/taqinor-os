@@ -20,6 +20,7 @@ import { ligneCalculSansModele } from './entreeElectrique'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import { serveurEntree } from '../../../test/fixtures/serveurEntreeElectrique'
 import calepinageApi from '../../../api/calepinageApi'
+import { PAS_RETROUVE, RETROUVE, SANS_REPONSE } from './ecritureElectrique'
 import { toastSuccess } from '../../../lib/toast'
 
 // Les sections sont chargées à la demande depuis UN module : sous vitest, sa première transformation se paie ici, une fois.
@@ -668,10 +669,10 @@ describe('P100-07 — le nombre d’onduleurs se saisit dans la carte de l’ond
     expect(screen.getByTestId('cal-elec-nombre-onduleurs').value).toBe('3')
     saisir('4')
     await waitFor(() => expect(apres).toHaveBeenCalled())
-    expect(poste).toHaveBeenCalledWith(1, { nombre_onduleurs: 4 })
+    expect(poste).toHaveBeenCalledWith(1, { nombre_onduleurs: 4 }, expect.anything())
     await waitFor(() => expect(screen.getByTestId('cal-elec-nombre-onduleurs').disabled).toBe(false))
     saisir('')
-    await waitFor(() => expect(poste).toHaveBeenLastCalledWith(1, { nombre_onduleurs: null }))
+    await waitFor(() => expect(poste).toHaveBeenLastCalledWith(1, { nombre_onduleurs: null }, expect.anything()))
   })
 
   it('rien n’est rejeté à l’écran : le refus du serveur est dit sous la case', async () => {
@@ -679,9 +680,38 @@ describe('P100-07 — le nombre d’onduleurs se saisit dans la carte de l’ond
     carte(0)
     saisir('2.5')
     expect((await screen.findByRole('alert')).textContent).toBe('Le nombre d’onduleurs doit être un entier.')
-    expect(poste).toHaveBeenCalledWith(1, { nombre_onduleurs: 2.5 })
+    expect(poste).toHaveBeenCalledWith(1, { nombre_onduleurs: 2.5 }, expect.anything())
     expect(screen.getByTestId('cal-elec-nombre-onduleurs').value).toBe('2.5')
     expect(apres).not.toHaveBeenCalled()
+  })
+
+  // Lot 80 — un délai dépassé n'est pas un refus : la carte relit le serveur et dit UNE fois ce qui est enregistré.
+  it.each([
+    ['le serveur a enregistré', true, false, null],
+    ['le serveur n’a pas enregistré', false, false, PAS_RETROUVE],
+    ['la relecture échoue aussi', true, true, SANS_REPONSE],
+  ])('délai dépassé, %s : un seul message, jamais « refusé »', async (_cas, enregistre, coupee, phrase) => {
+    toastSuccess.mockClear()
+    poste.mockRejectedValue(Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' }))
+    const lire = vi.fn()
+    if (coupee) lire.mockRejectedValue(new Error('coupé'))
+    else lire.mockResolvedValue({ data: entree(enregistre ? 3 : 1) })
+    calepinageApi.calepinages.entreeElectrique = lire
+    carte(1)
+    saisir('3')
+    await waitFor(() => expect(screen.getByTestId('cal-elec-nombre-onduleurs').disabled).toBe(false))
+    expect(lire).toHaveBeenCalledTimes(1)
+    expect(poste.mock.calls[0][2]).toMatchObject({ suppressErrorToast: true, silencieuxExpiration: true })
+    if (phrase) {
+      expect(screen.getAllByRole('alert').map((a) => a.textContent)).toEqual([phrase])
+      expect(toastSuccess).not.toHaveBeenCalled()
+      expect(apres).not.toHaveBeenCalled()
+    } else {
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(toastSuccess.mock.calls).toEqual([[RETROUVE]])
+      expect(apres).toHaveBeenCalledTimes(1)
+    }
+    delete calepinageApi.calepinages.entreeElectrique
   })
 })
 

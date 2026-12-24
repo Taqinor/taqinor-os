@@ -1,28 +1,12 @@
-import { useState } from 'react'
-import calepinageApi from '../../../../api/calepinageApi'
-import { messageRefus } from '../../commun/refusServeur'
+import useRestaurerDossier from '../../commun/useRestaurerDossier'
 import { fermetureAtelier, motifFermeture } from '../../conflitEcriture'
 
 /* Un dossier ARCHIVÉ s'ouvre en lecture seule (`contexte.archive`, servi par le design-context) : l'écran le dit dès
    l'ouverture et porte le geste qui le rend modifiable. L'écran est relu après la restauration (`onRecharger`). */
 export default function BandeauArchive({ contexte, calepinageId, onRecharger = null }) {
-  const [enCours, setEnCours] = useState(false)
-  const [refus, setRefus] = useState('')
+  const { restaurer, enCours, refus } = useRestaurerDossier(calepinageId, onRecharger)
   if (contexte?.archive !== true) return null
   const peutRestaurer = calepinageId != null && contexte.permissions?.peut_modifier !== false
-
-  const restaurer = async () => {
-    setEnCours(true)
-    setRefus('')
-    try {
-      await calepinageApi.calepinages.restaurerCorbeille(calepinageId)
-      await onRecharger?.()
-    } catch (erreur) {
-      setRefus(messageRefus(erreur, 'Le dossier n’a pas été restauré. Réessayez.'))
-    } finally {
-      setEnCours(false)
-    }
-  }
 
   return (
     <div className="cal-alerte-entiere" data-testid="cal-dossier-archive" data-ton="info" role="status">

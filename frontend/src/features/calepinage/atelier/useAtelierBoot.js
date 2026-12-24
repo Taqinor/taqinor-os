@@ -15,10 +15,9 @@ import { lireModulesDisponibles, moduleDeDepart } from '@roofpro/moduleSelect'
 import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422 — le plafond de la carte, source unique du cadrage
 import { cibleAuModule } from './cibleAuModule'
 import { cadrerDansZoneLibre } from './coque/cadrageZoneLibre' // ACAL1422 — LE cadrage du toit dans la zone libre (le même que la coque)
-import { brouillonPertinent, consommerReprise } from '../brouillon.js'
-import { horodatagesSuivis, mettreEnAttente, ouvrirGarde, suivre } from '../brouillonGarde.js'
-import { brouillonLocalLePlusRecent, lePlusRecent } from '../brouillonPerime.js'
-import { lireBrouillonServeur, memeDocument } from '../brouillonServeur.js'
+import { horodatagesSuivis, mettreEnAttente } from '../brouillonGarde.js'
+import { aProposerAvecServeur, ouvrirBrouillons } from '../brouillonPerime.js'
+import { lireBrouillonServeur } from '../brouillonServeur.js'
 import { lireAvecReprise } from '../delaiReseau'
 import { contourExploitable } from '../../crm/workspace/traceToit.js'
 import {
@@ -648,18 +647,13 @@ export function useAtelierBoot(ctx) {
       const idsBrouillon = { calepinageId, utilisateurId: utilisateurCourantId }
       // ACAL84 — « Reprendre » (geste explicite) a mémorisé le brouillon puis
       // rechargé : ce boot-ci part de lui, sans re-proposer le bandeau.
-      // Constat 2 — seulement si elle porte encore sur le document servi (sinon écartée) ; un boot annulé ne la consomme pas.
-      const reprise = cancelled ? null : consommerReprise(stockageSessionLocal(), idsBrouillon, { base: hashServeur })
+      // Constat 2 — seulement si elle porte encore sur le document servi (sinon écartée, gardée et DITE par le bandeau) ; un boot annulé ne la consomme pas.
       const layoutServi = ctx?.geometrie?.roof_layout ?? null
-      const courant = brouillonPertinent({ storage: stockageBrouillonLocal(), ...idsBrouillon, hashBase: hashServeur })
-      // Constats 3 et 4 — ce que cette ouverture CONTINUE (le brouillon repris ; un brouillon identique à la scène de départ)
-      // s'écrit par-dessus ; tout autre brouillon trouvé est gardé tant qu'il n'est pas choisi (`brouillonGarde.js`).
-      const sceneDeDepart = reprise?.layout ?? layoutServi
-      if (!cancelled) {
-        ouvrirGarde(idsBrouillon)
-        suivre(idsBrouillon, reprise?.horodatage)
-        if (courant && sceneDeDepart && memeDocument(courant.layout, sceneDeDepart)) suivre(idsBrouillon, courant.horodatage)
-      }
+      // T4-U1-013 — un brouillon local IDENTIQUE au document servi (dernier enregistrement) n'est pas proposé.
+      // R105-2, constats 3 et 4 — sinon le plus récent : clé courante, AUTRE empreinte (`perime`), rangé à part faute de choix.
+      const { reprise, brouillon } = cancelled ? {} : ouvrirBrouillons({
+        storage: stockageBrouillonLocal(), session: stockageSessionLocal(), ...idsBrouillon, hashBase: hashServeur, layoutServi,
+      })
       // Constat 10 — la copie SERVEUR (écrite aussi par un autre appareil) est TOUJOURS lue, sans retarder le boot ; la place
       // serveur est unique : le premier geste l'écraserait, elle est donc gardée ici d'abord si ce travail ne la continue pas.
       const lireCopieServeur = async () => {
@@ -679,16 +673,11 @@ export function useAtelierBoot(ctx) {
         await poursuivreBootCalepinage(reprise.layout)
         return
       }
-      // T4-U1-013 — un brouillon local IDENTIQUE au document servi (dernier enregistrement) n'est pas proposé.
-      // R105-2 — à défaut, le brouillon rangé sous une AUTRE empreinte (le dossier a été enregistré ailleurs depuis) :
-      // il était purgé ici sans un mot ; il est proposé, marqué `perime` (jamais réhydraté sans le geste).
-      // Constats 3 et 4 — ou celui rangé à part parce qu'il n'avait pas été choisi : le plus récent d'entre eux.
-      const brouillon = brouillonLocalLePlusRecent({ courant, storage: stockageBrouillonLocal(), ...idsBrouillon, hashBase: hashServeur, layoutServi })
       // ACAL400, constat 10 — le brouillon SERVEUR est proposé par le MÊME bandeau quand il est plus récent que le local (ou
       // sans local) ; l'autre reste rangé et sera proposé à son tour. Un bandeau déjà fermé par un choix ne se rouvre pas.
       lireCopieServeur().then((serveur) => {
         if (cancelled || !serveur) return
-        setBrouillonPropose((actuel) => (brouillon ? actuel && lePlusRecent(actuel, serveur) : serveur))
+        setBrouillonPropose((actuel) => (brouillon ? actuel && aProposerAvecServeur(actuel, serveur) : serveur))
       }).finally(() => { if (!cancelled) setBrouillonEnLecture(false) })
       // ACAL84 — le bandeau ne BLOQUE plus le chargement (ANON-08) : l'atelier
       // boote sur la conception serveur ; « rien n'est réhydraté sans le

@@ -22,6 +22,32 @@ export const STYLE_STATUT = {
   refuse: 'bg-destructive/10 text-destructive',
 }
 
+/* Lot 69 — les pastilles de la maquette « Liste » v2 : l'étape commerciale servie (`etape_commerciale`).
+   « Périmé » et « Refusé » (statut du calepinage) restent atteignables par le filtre « Statut » de « Filtres ». */
+export const ETAPES_PUCES = [
+  ['brouillon', 'Brouillon'],
+  ['pret_a_envoyer', 'Prêt à envoyer'],
+  ['devis_envoye', 'Devis envoyé'],
+  ['signe', 'Signé'],
+]
+
+export const STYLE_ETAPE = {
+  brouillon: 'bg-muted text-muted-foreground',
+  pret_a_envoyer: 'bg-success/10 text-success-text',
+  devis_envoye: 'bg-info/10 text-info',
+  signe: 'bg-foreground text-background',
+}
+
+/** ACAL1310 — la pastille d'une carte dit la MÊME étape, avec le même libellé, que les pastilles qui comptent et
+    filtrent. « Périmé » et « Refusé » (statut servi) s'ajoutent en alerte : ils ne remplacent pas l'étape. */
+export function etatCarte(ligne) {
+  const cle = ligne?.etape_commerciale
+  const libelle = ETAPES_PUCES.find(([valeur]) => valeur === cle)?.[1] || null
+  const alerte = (ligne?.statut === 'perime' || ligne?.statut === 'refuse') ? (ligne?.statut_libelle || null) : null
+  if (!libelle && !alerte) return null
+  return { cle, libelle, alerte, style: alerte ? STYLE_STATUT[ligne.statut] : STYLE_ETAPE[cle] }
+}
+
 const FR = (valeur, decimales) => formatNumber(Number(valeur), { decimals: decimales })
 
 /** « JJ/MM » à l'heure du Maroc, l'année en plus quand ce n'est pas celle du jour ; '' pour un instant illisible. */

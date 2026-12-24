@@ -9,6 +9,9 @@ import { createMapDraw } from './mapDraw'; // ACAL1808 — le geste « toucher l
 import { methodesCarteInertes, rectRing } from './harnaisAtelier';
 import { type Ctx } from './context';
 import { monterFormesToit, MOTIF_PLAT_REFUSE } from './formesToit';
+import { brancherPhotoReglages } from './gesteReglage';
+import { createLayoutEditor } from './layoutEditor';
+import { carteEditeurFactice, ctxMinimal, depsEditeur, panDeTest } from './harnaisAtelier';
 
 const MOT_SOURIS = /clic|clique/i;
 
@@ -129,6 +132,38 @@ describe('ACAL2081 — « Plat » répond sur un pan fermé', () => {
     expect(m.type()).toBe('pitched');
     expect(m.tuile('flat').getAttribute('aria-pressed')).toBe('false');
     expect(m.tuile('shed').getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+// Preuve à l'écran (lot 69) — « Plat » → « 1 pan » puis Ctrl+Z répondait « Rien à annuler. » et la pose retirée était perdue :
+// un changement de forme du toit entre dans l'historique, avec les panneaux qu'il retire.
+describe('lot 69 — une tuile « Forme du toit » est un geste annulable', () => {
+  it('« 1 pan » retire la pose : Annuler rend le type de toit, les 6 panneaux et la tuile', () => {
+    const doc = monter(false);
+    vi.stubGlobal('Element', (window as unknown as { Element: typeof Element }).Element);
+    vi.stubGlobal('Event', (window as unknown as { Event: typeof Event }).Event);
+    const pan = panDeTest('area-1', { vertices: rectRing(12, 9), roofType: 'flat' });
+    const ctx = ctxMinimal([pan]);
+    ctx.layoutState = { cells: new Array(6).fill({ cx: 0, cy: 0 }), occupied: new Set([0, 1, 2, 3, 4, 5]) } as unknown as Ctx['layoutState'];
+    const editor = createLayoutEditor(ctx, depsEditeur(carteEditeurFactice(doc.getElementById('carte') as HTMLElement)));
+    brancherPhotoReglages(ctx);
+    const f = monterFormesToit({
+      ancre: doc.getElementById('ancre'), contour: () => ctx.vertices, pente: () => 22, obstacles: () => 1,
+      existants: () => [{ id: 'area-1', vertices: ctx.vertices, roofType: ctx.roofType }],
+      appliquer: () => {}, setStatus: () => {},
+      mettreAPlat: () => true,
+      remettreEnPente: () => { ctx.roofType = 'pitched'; ctx.layoutState!.occupied.clear(); return true; }, // en pente : plus un panneau
+    });
+    f.rafraichir();
+    const tuile = (forme: string) => doc.querySelector(`[data-forme="${forme}"]`) as HTMLButtonElement;
+    tuile('shed').click();
+    expect(ctx.layoutState!.occupied.size).toBe(0);
+    expect(editor.undo(), 'le changement de forme est à annuler').toBe(true);
+    expect(ctx.roofType).toBe('flat');
+    expect(ctx.layoutState!.occupied.size).toBe(6);
+    expect(tuile('flat').getAttribute('aria-pressed')).toBe('true');
+    expect(tuile('shed').getAttribute('aria-pressed')).toBe('false');
+    expect(editor.undo(), 'un seul pas pour ce geste').toBe(false);
   });
 });
 

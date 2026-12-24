@@ -144,6 +144,16 @@ def cablage_de_la_pose_du_devis(devis, layout=None):
     return cablage_de_la_pose(company, calepinage.pk, layout or None) if calepinage is not None else None
 
 
+def longueurs_de_cable_du_devis(devis, layout=None):
+    """Les longueurs de liaison du calepinage LIÉ au devis (``selectors_devis.longueurs_de_cable_du_calepinage``) :
+    ``{'dc_m', 'ac_m'}``, ``{}`` quand il n'en porte aucune, ``None`` sans calepinage lié."""
+    from apps.calepinage.selectors_devis import longueurs_de_cable_du_calepinage
+
+    company, devis_id = getattr(devis, 'company', None), getattr(devis, 'pk', None)
+    calepinage = calepinage_lie_au_devis(devis_id, company) if devis_id and company is not None else None
+    return None if calepinage is None else longueurs_de_cable_du_calepinage(calepinage, layout) or {}
+
+
 def refus_du_couple_sur_la_pose(company, calepinage_id, panneau_id, onduleur_id):
     """ACAL2095 — les refus bloquants du couple sur les chaînes RÉELLES de la pose (façade du
     calepinage), ``None`` quand la pose ne peut pas le juger."""

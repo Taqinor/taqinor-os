@@ -21,6 +21,7 @@ import SeuilsHorsReseau from './SeuilsHorsReseau'
 import GroupeAppoint, { LectureGroupe } from './GroupeAppoint'
 import { FenetresBatterie, ReglagesPointe } from './FenetresBatterie'
 import useExpertParUrl from '../production/useExpertParUrl'
+import ZoneEcriture from '../commun/ZoneEcriture'
 
 /* ============================================================================
    CALX14 — LE PANNEAU « BATTERIE », ET CE QUE LA CHAÎNE CALCULE DEVIENT ENFIN
@@ -248,6 +249,7 @@ function DeclarationBatterie({ id, lectureSeule, onRelancer, reserve = null, sec
   )
 
   return (
+    <ZoneEcriture>
     <form
       className="flex flex-col gap-3 border-b border-border/60 pb-4"
       onSubmit={enregistrer(false)}
@@ -332,6 +334,7 @@ function DeclarationBatterie({ id, lectureSeule, onRelancer, reserve = null, sec
         </ul>
       )}
     </form>
+    </ZoneEcriture>
   )
 }
 

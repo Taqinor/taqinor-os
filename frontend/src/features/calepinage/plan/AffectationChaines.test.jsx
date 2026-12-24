@@ -633,7 +633,7 @@ describe('AffectationChaines (CAL234) — enregistrer et revenir à l’auto', (
     fireEvent.click(screen.getByTestId('cal234-relancer-auto'))
     await waitFor(() => {
       expect(calepinageApi.calepinages.enregistrerEntreeElectrique)
-        .toHaveBeenCalledWith(1, { affectation_manuelle: [] })
+        .toHaveBeenCalledWith(1, { affectation_manuelle: [] }, { silencieuxExpiration: true })
     })
     expect(await screen.findByTestId('cal234-enregistre'))
       .toHaveTextContent('Affectation automatique rétablie.')

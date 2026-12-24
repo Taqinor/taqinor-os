@@ -164,7 +164,7 @@ def _construire_document(calepinage, *, ecarts=None, photos=None,
         styles = styles_de_societe(company)
     if identite is None:
         identite = identite_du_calepinage(
-            calepinage, titre_document='Document as-built')
+            calepinage, titre_document='Plan de recollement (as-built)')
     if site is None:
         from ... import selectors
 
@@ -186,7 +186,8 @@ def _construire_document(calepinage, *, ecarts=None, photos=None,
     return {
         'code': CODE_DOCUMENT,
         'reference_pied': reference_du_dossier(
-            calepinage, produit_le=(identite or {}).get('produit_le')),
+            calepinage, produit_le=(identite or {}).get('produit_le'),
+            document=conception[0] if conception else None),
         'ecarts': ecarts,
         'photos': list(photos or ()),
         'svg_planche': svg_planche or '',
@@ -324,7 +325,7 @@ def _html_de_document(document):
                  '<h2>Photos de site</h2>%s</section>'
                  % _bloc_photos(document['photos']))
     return document_html(
-        ''.join(corps), titre='Document as-built', styles=document['styles'],
+        ''.join(corps), titre='Plan de recollement (as-built)', styles=document['styles'],
         provenance=document['provenance'], langue='fr', css=CSS_ASBUILT,
         etat=document.get('etat'), reference=document.get('reference_pied'))
 

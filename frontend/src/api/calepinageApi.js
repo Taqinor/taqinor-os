@@ -165,7 +165,7 @@ const calepinageApi = {
     // CAL21 — comparatif des variantes, conforme à
     // `contract_samples/variantes_comparer.json`. Les ÉCARTS viennent du
     // serveur : un écran ne les recalcule jamais.
-    comparer: (id) => api.get(`${pivot(id)}comparer/`),
+    comparer: (id) => api.get(`${pivot(id)}comparer/`, { silencieuxExpiration: true, timeout: 60000 }), // l'écran dit lui-même l'échec
 
     // CAL243 — les équipements RETENUS et leur complétude de fiche
     // (`contract_samples/calepinage_equipements.json`). Lecture PURE : aucune
@@ -207,7 +207,7 @@ const calepinageApi = {
     // composé PAR LE SERVEUR (même moteur que le devis, `core.electrique`) :
     // l'écran l'affiche, il ne dessine rien. `svg: null` + `bloquants` quand
     // la conception ne permet pas de dessiner — jamais un schéma approximatif.
-    schemaUnifilaire: (id) => api.get(`${pivot(id)}schema-unifilaire/`),
+    schemaUnifilaire: (id, config) => api.get(`${pivot(id)}schema-unifilaire/`, config),
 
     // CAL247 — les dossiers réglementaires
     // (`contract_samples/dossiers_reglementaires.json`).
@@ -325,7 +325,7 @@ const calepinageApi = {
     // ACAL161 — l'ÉDITION du schéma unifilaire (libellés et repères par clef de bloc ;
     // `null` efface une rubrique). Le serveur fusionne clé par clé (ACAL160) et renvoie le
     // MÊME document que le GET `schemaUnifilaire`, édition appliquée.
-    enregistrerEditionSld: (id, edition) => api.post(`${pivot(id)}schema-unifilaire/`, edition),
+    enregistrerEditionSld: (id, edition, config) => api.post(`${pivot(id)}schema-unifilaire/`, edition, config),
 
     // ACAL222 — la REMISE explicite d'un document (`{code, langue}`) : 201
     // nouvelle version, 200 `deja_remise` (même empreinte des entrées), 400

@@ -230,6 +230,99 @@ changement de zone (non profilé) ; « En savoir plus » disparu de la bande d'a
 vérifié) ; en Expert au téléphone, « Annuler la dernière action » de l'outil reste hors écran ; cas ajoutés à
 `frontend/e2e/calepinage_tactile.spec.js` jamais lancés.
 
+## Tour 5 (24/12)
+
+| Constat | Commit | Preuve exécutée |
+|---|---|---|
+| Téléphone couché, guidé : toit de 10-20 px, « Été » hors écran, carte couverte, refus rogné, bandeau de brouillon de 158 px | `17aa59f715`, `693c94dd61`, `05fbe7093c`, `2bb8c2c5e2`, `90e98e68ba`, `87ab9ca786`, `3d6e17ebe7` | mesures de la lane dans son navigateur ; au rejeu 5 le cadrage ne tient qu'en partie (voir plus bas) |
+| « Annuler » juste après « Effacer » rendait un contour ouvert | `3497cb865a`, `3139cc7595` | rouge (« le contour est fermé ») puis vert ; rejeu 5 : TIENT (22 → « — » → 22, même obstacle, pose libre identique) |
+| Le plan ne dessinait pas les mêmes panneaux que la 3D (E110-10) | `3604b8c632` | rouge au retrait du 3e panneau puis vert ; rejeu 5 : TIENT (trou au même endroit, aussi après réouverture) |
+| Panneau Bâtiment non relu après rattachement | `c72fae2fee` | rouge ('0,5' au lieu de '0,4') puis vert ; rejeu 5 : TIENT |
+| Provenance de la hauteur oubliée sans hauteur | `d8fa269564` | le contrat exige la hauteur : la phrase le dit sous le champ ; rejeu 5 : TIENT |
+| Pointillé de dégagement dessiné sur la façade en vue inclinée | `31dad0e87d` | rejeu 5 : TIENT (1440 et 390) |
+| « 6,3 » pour 6,25 ; « 0.5 » avec un point ; textes restés après « Effacer » ; « Est-Ouest » changeait la marge ; « optimisation.cible absente » | `5788536e5a`, `636670a879`, `8fd9625838`, `06f4004e58`, `e7beb9b6fd` | rouge puis vert chacun ; rejeu 5 : TIENNENT tous (« 0,3 » et « 0.3 » acceptés, aucun champ vidé) |
+| Téléphone : toit 46 × 35 px couché, coins sous Adresse, fiche d'obstacle cachée au toucher, cibles de 16 px, bulle sur le zoom | `7edce42c49`, `1920d42c22`, `69f723f110`, `9fa8ce76a7`, `1286d34bdb` | mesures de la lane ; rejeu 5 : fiche au toucher TIENT aux deux tailles, coins TIENNENT, cadrage et zoom EN PARTIE |
+
+Contrôles à la tête `1286d34bdb` : outil de toit + pavage + parcours 2 998 verts (avant les cinq derniers commits, qui ne
+touchent que `frontend`) ; `frontend` calepinage 4 204 verts, eslint propre, `e2eHooks` 3/3, budgets 136/136,
+construction dans le budget de poids ; serveur sur la vraie base : 12 modules proches des changements, 169 + 94
+verts ; flake8 propre ; `VERSION_RENDU` 4, empreinte `21cff4ebba…` inchangée ; `check_forme_code` et
+`check_test_placement` OK ; `check_duplicats_litteraux.py` toujours rouge sur le bloc venu de la base.
+
+Rejeux à l'écran 4 et 5 (Playwright, pile locale bâtie de la branche, 1440 × 900, 390 × 844, 844 × 390) — TIENNENT :
+« Annuler » après « Retirer un panneau » (22 → 21 → 22) et après « Est-Ouest » / « Paysage » / « Pleine rive » ;
+cartes sous « Garder » ; deux pans (15 au sud après rechargement, cause dite au nord) ; comparatif sans facture
+« — » ; pose libre après « Effacer », « + » ; relevés 0,25 et 6,25 ; bulle de refus lisible ; avis sous les champs ;
+phrase d'ombre accordée ; plan de pose en PDF (obstacle nommé et coté) ; page stable en Expert à 390 × 844 ; champ et
+refus lisibles ensemble ; à ne pas casser (30 → 25 panneaux et 18,00 kWc partout, ombres hiver/été, « hors du toit »,
+4 réouvertures identiques).
+
+Ne tiennent pas ou en partie, vus au rejeu 5 :
+- MARGES (lane en cours) : retaper un retrait à 0,5 après 0,6 fait repasser la marge à « Pleine rive » (30 panneaux
+  au bord) et l'écran dit à la fois « aucun retrait n'est appliqué » et « Retraits appliqués : latéral 0,5 m » ;
+  « total rive+acrotère 1,6 m » annoncé quand le plan mesure 1,00 m.
+- PLAN DE POSE (lane en cours) : en « Pleine rive », « Distances mesurées en plan » imprime Sud 0,00 m et Est 0,00 m
+  quand le dessin laisse environ 0,43 m et 0,11 m ; aucun pointillé de dégagement sur le plan ; repères empilés dans
+  les coins.
+- Téléphone couché 844 × 390 : tiroir ouvert, le toit reste à 46 × 35 px ; replié à l'étape Toit, 178 × 134 mais
+  visible à 49 % ; après un obstacle, 30 % visible sous « Surface du toit » ; la boussole et la barre d'outils couvrent
+  encore le zoom. Non repris.
+- « Vue 2D — plan » ne dessine pas l'obstacle (un trou sans explication) ; taper « Bâtiment 1 » crée un second
+  bâtiment vide ; « simulation en attente » coupé au bord du bandeau au téléphone ; la légende « Ensoleillement de
+  chaque panneau » a laissé place à un bouton « Soleil » à 390 × 844. Non repris.
+
+Hors de ce sujet (brouillon, `lot69/cloud5-brouillon`), vu deux fois : enregistrer 1 à 3 s après une saisie puis
+recharger affiche « modifié depuis une autre session » pour son propre travail et propose l'ancienne pose (30
+panneaux pour 24 enregistrés) ; un brouillon proposé est remplacé sans avertir par un plus récent. À vérifier, vu une
+fois : étages et acrotère tapés PENDANT « Enregistrement en cours… » perdus sans brouillon proposé.
+
+## Tour 6 (24/12)
+
+| Constat | Commit | Preuve exécutée |
+|---|---|---|
+| Plan de pose en « Pleine rive » : « Distances mesurées en plan » à 0,00 m alors que le dessin laisse une bande | `8422e14fe3` | cause `planche_pan.py::_portee_jusqu_au_contour` (rive presque parallèle seulement touchée, comptée comme traversée) ; rouge `0.0 != 0.950009`, puis vert |
+| Plan de pose : aucun pointillé de dégagement autour de l'obstacle | `d5f8a664fb` | contour pointillé + « dégagement 0,50 m », règle de `traduction._degagement` ; rouge obtenu après coup (annotation neutralisée) |
+| Plan de pose : flèche du nord posée sur un module | `798d80fdf0` | rouge puis vert |
+| MARGES : retaper un retrait à 0,5 relâchait la marge vers « Pleine rive » ; deux phrases contradictoires | `8e27817cb4` | cause `lib/roofPro2.ts:132` (0,5 tenu pour « non saisi ») ; rouge 'remove' au lieu de 'keep', puis vert |
+| MARGES : « total rive+acrotère 1,6 m » quand le bord est à 1,00 m | `ad2ead4c38` | le pavage de l'atelier applique le plus grand des deux (`lib/estimatorBrainV2.ts` ~1074-1105, mesuré) ; la phrase dit ce chiffre, pavage inchangé |
+| Bulle « Hauteur non enregistrée » restée ; bulle « obstacle remis » après Effacer/Annuler ; « 0.3 » resté avec un point | `f55555a055`, `65c013cb47`, `206bddd85b` | rouge puis vert chacun |
+
+Rendu : `VERSION_RENDU` 4 ; l'empreinte gelée passe de `21cff4ebba…` à `69562798d0…` (dégagement dessiné, flèche du
+nord), refigée dans chaque commit. Contrôles à la tête `206bddd85b` : outil de toit + pavage + parcours 3 002 verts,
+`npm run check` sans dépassement ; serveur sur la vraie base 296 verts (planche, plan de pose, dégagements,
+traduction), flake8 propre ; `check_forme_code` et `check_test_placement` OK. Rien de ce tour n'est rejoué à l'écran.
+
+Rejeux à l'écran 6 et 7 (Playwright, 1440 × 900, Expert). Le rejeu 6 a montré que le paquet de l'outil servi par
+l'ERP local datait d'avant les correctifs de marges (sur ce paquet : 0,5 → 24 panneaux, « total 1,6 m », « 0.3 ») ; le
+frontend a été rebâti de la tête, et le rejeu 7 a jugé le vrai paquet (`roof-tool-DTDF5Pel.js`, même empreinte que
+`frontend/dist`) — TIENNENT : retrait 0,6 puis 0,5 → « Garder », 15 panneaux (pleine rive 24), jamais les deux phrases
+ensemble, rouvert à l'identique ; retrait décroissant 1,5 → 0 : plat 8 × 6 6-8-10-10-10-10, pente 7,3 × 7 6-8-8-8-8-8 ;
+« 0.3 » → « 0,3 » ; « toit rétabli » / « toit effacé » ; plan de pose en PDF (rejeu 6, serveur à jour) : distances =
+dessin à l'échelle (bande sud 0,43 m en pleine rive ; « Garder » N 0,50, S 0,81, E 2,32, O 0,50), pointillé et
+« dégagement 0,50 m », flèche du nord hors modules ; à ne pas casser : cheminée 24 → 20 et 17,28 → 14,40 kWc partout,
+phrase d'ombre, « sortirait du toit », 0,6 / 0,8 rouvert à l'identique.
+
+Corrigé après le rejeu 6 : `3b35c60fb7` — la phrase des retraits disait « soit 0,5 m en bout » à côté de « 1 m au
+bord » ; le premier chiffre est nommé « extrémité et joint ensemble ». Rouge puis 144 verts ; rejeu 7 : TIENT.
+
+Vus aux rejeux 6 et 7, non corrigés :
+- PDF d'une pose est-ouest, page 1 : « versant Est : 10 panneaux, 7,2 kWc · versant Ouest : » coupé au bord de la
+  feuille, chiffres de l'ouest absents.
+- À la réouverture d'une pose « Garder », « Retraits appliqués » ne revient qu'après une nouvelle saisie.
+- À vérifier (mesuré sur une capture) : pente 7,3 × 7, latéral 0, alignement « Gauche » : panneaux à environ 1,3 m du
+  bord gauche pour 0,5 m annoncé.
+- PDF page 2 : « S », « 0,15 m » et « O » tassés dans le coin ; l'étiquette de la cheminée passe sur le bord d'un module.
+- Brouillon (hors sujet, `lot69/cloud5-brouillon`) : faux « modifié depuis une autre session » revu sur 3 dossiers
+  sur 5, puis une fois au rejeu 7 ; piste non prouvée : quitter la page moins de 20 s après l'enregistrement (le
+  brouillon n'est effacé que 18 à 20 s après).
+
+**À TRANCHER (marges) — l'atelier et le moteur serveur ne posent pas à la même distance quand un retrait latéral ET
+un retrait d'acrotère sont saisis.** L'atelier applique le PLUS GRAND des deux (`apps/web/src/lib/estimatorBrainV2.ts`) ;
+le moteur serveur applique la SOMME (`backend/django_core/core/calepinage/types.py:442` `laterale_totale_m`, lu par
+`surfaces/base.py:118`). L'ancienne phrase de l'écran (« total rive+acrotère ») disait la somme ; `ad2ead4c38` lui fait
+dire ce que l'atelier pose réellement. Aucune décision écrite trouvée (`decisions.yml` sans « acrot »). Changer le
+pavage de l'atelier modifierait le compte des nouvelles poses ; changer le serveur, celui du moteur serveur.
+
 ## Restes
 
 1. **Numéros de modules avec des trous (« 26-43 », « 1, 2, 5…20 » après un retrait) : ARRÊTÉ, décision du

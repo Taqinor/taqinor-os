@@ -28,8 +28,24 @@ __all__ = [
     "CATEGORIE_PAR_COTE", "REPERE_PAR_COTE", "LIBELLE_PAR_COTE",
     "ResultatNomenclature", "nomenclature", "nomenclature_dict",
     "SPEC_LONGUEUR_NON_CALCULEE", "MENTION_TRONCONS_A_MESURER",
-    "MENTION_CHUTE_NON_CALCULEE",
+    "MENTION_CHUTE_NON_CALCULEE", "A_MESURER_A_LA_VISITE", "metre_imprime",
 ]
+
+#: La quantité IMPRIMÉE d'un métré dont la longueur n'est pas connue.
+A_MESURER_A_LA_VISITE = "à mesurer à la visite"
+
+
+def metre_imprime(longueur_m, nb_conducteurs=1):
+    """D107-1 — le métré d'un câble tel que TOUT document l'imprime.
+
+    La seule décision « longueur connue ou non » du schéma, du bordereau et du
+    tableur : « 60,8 m », ou :data:`A_MESURER_A_LA_VISITE`, jamais « 0,0 m ».
+    """
+    total_m = (longueur_m or 0) * (nb_conducteurs or 1)
+    if round(total_m, 1) <= 0:
+        return A_MESURER_A_LA_VISITE
+    return "%s m" % fr(total_m, 1)
+
 
 #: Ce que dit la spécification d'un câble dont aucune longueur n'est connue.
 SPEC_LONGUEUR_NON_CALCULEE = "longueur non calculée"

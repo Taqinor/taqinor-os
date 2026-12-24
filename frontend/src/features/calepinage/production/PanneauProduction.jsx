@@ -36,6 +36,7 @@ import { reprendreSimulationAuto } from './simulationAuto'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, p50Frais, relireResultatPartage, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
 import useResultatDeLaPose from './resultatDeLaPose'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
+import { HAUTEUR_RESERVEE } from '../atelier/onglets'
 import { messageLectureSimulation } from '../delaiReseau'
 import { useModeExpert } from '../atelier/modeExpert'
 import useExpertParUrl from './useExpertParUrl'
@@ -47,6 +48,7 @@ import CorrectionFiche from '../commun/CorrectionFiche'
 import { phrasePrixARenseigner, postesDuMotif } from '../commun/prixARenseigner.helpers'
 import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
 import MentionPoseEnregistree, { PoseEnregistree } from './MentionPoseEnregistree'
+import ZoneEcriture from '../commun/ZoneEcriture'
 
 /* ============================================================================
    CAL236 — LE PANNEAU « PRODUCTION » DU MODULE.
@@ -370,6 +372,7 @@ export function BoutonCalculer({
   if (!peutGerer) return null
 
   return (
+    <ZoneEcriture>
     <div className="flex flex-col gap-2" data-testid="calx48-lancer">
       {variante === 'carte' ? (
         <button type="button" onClick={() => lancer()} disabled={enCours || rangement || !calepinageId}
@@ -496,6 +499,7 @@ export function BoutonCalculer({
         </p>
       )}
     </div>
+    </ZoneEcriture>
   )
 }
 
@@ -695,7 +699,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   const relectureArretee = useRelectureTantQueSimulation(serveurEnCours, relireEnSilence, String(id ?? ''))
 
   if (loading || error || depasse) {
-    return <EtatEcranAtelier id={id} loading={loading || !error} error={error} testIdErreur="cal236-erreur" onRetry={refetch} hauteurMin="720px" />
+    return <EtatEcranAtelier id={id} loading={loading || !error} error={error} testIdErreur="cal236-erreur" onRetry={refetch} hauteurMin={HAUTEUR_RESERVEE} />
   }
 
   // Les valeurs lues : celles de la dernière lecture publiée (`lu`), sinon celles de l'écran.
@@ -721,7 +725,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   return (
     <PoseEnregistree calepinageId={id} total={data?.pose?.total_modules}>
       <RetourAtelier calepinageId={id} />
-      <Card className="flex flex-col gap-4 p-4" data-testid="cal236-panneau">
+      <Card className="flex flex-col gap-4 p-4" data-testid="cal236-panneau" style={{ minHeight: HAUTEUR_RESERVEE }}>
       {/* ACAL872 — le « ? » de la production annuelle, phrase du registre. */}
       <h2 className="flex items-center gap-1 text-base font-semibold">
         Production

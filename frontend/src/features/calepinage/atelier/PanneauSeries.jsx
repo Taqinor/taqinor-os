@@ -9,6 +9,7 @@ import { downloadBlob, filenameFromResponse } from '../../../utils/downloadBlob'
 import { OPTIONS_TELECHARGEMENT, erreurDeTelechargement } from '../documents/telechargement'
 import { SelecteurFichier } from '../reglages/ReglagesGabarits'
 import { COLONNES_CSV, COLONNES_D_OFFICE, colonnesAEnvoyer } from './colonnesCsv'
+import ZoneEcriture from '../commun/ZoneEcriture'
 
 /* ============================================================================
    CALX6 — LE PANNEAU « SÉRIES » : les trois exports de la simulation.
@@ -322,6 +323,7 @@ function SourceMeteo({ retenu, calepinageId, onRetire }) {
       </p>
 
       {retenu && peutGerer && !confirmation && (
+        <ZoneEcriture>
         <Button
           size="sm"
           variant="outline"
@@ -331,8 +333,10 @@ function SourceMeteo({ retenu, calepinageId, onRetire }) {
         >
           Retirer le fichier météo
         </Button>
+        </ZoneEcriture>
       )}
       {retenu && confirmation && (
+        <ZoneEcriture>
         <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="acal148-confirmation">
           <span className="text-xs text-muted-foreground">
             Le fichier part à la corbeille et la simulation repart sur PVGIS.
@@ -356,6 +360,7 @@ function SourceMeteo({ retenu, calepinageId, onRetire }) {
             Annuler
           </Button>
         </div>
+        </ZoneEcriture>
       )}
       {erreur && (
         <p role="alert" className="mt-2 text-sm text-destructive" data-testid="acal148-erreur">
@@ -429,6 +434,7 @@ function DepotMeteo({ calepinageId, onDepose }) {
         </p>
       )}
 
+      <ZoneEcriture>
       <form className="mt-3 flex flex-col gap-2" onSubmit={deposer}>
         <div>
           <Label htmlFor="cal-series-depot-fichier">Fichier CSV</Label>
@@ -481,6 +487,7 @@ function DepotMeteo({ calepinageId, onDepose }) {
           </Button>
         </div>
       </form>
+      </ZoneEcriture>
 
       {depose?.remplace && (
         <p

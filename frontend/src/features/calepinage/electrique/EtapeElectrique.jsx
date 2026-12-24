@@ -153,23 +153,27 @@ function NombreOnduleurs({ id, entree, lectureSeule, motif, onApplique }) {
   const enregistre = String(entree?.entree?.nombre_onduleurs ?? '')
   // La frappe vaut pour l'entrée lue : une entrée relue reprend la parole.
   const [frappe, setFrappe] = useState(null)
-  const [enCours, setEnCours] = useState(false)
+  const { ecrire, enCours, conflits, garder, recharger } = useEcritureElectrique(id, { relire: onApplique })
   const [refus, setRefus] = useState(null)
   const texte = frappe != null && frappe.entree === entree ? frappe.texte : enregistre
   const enregistrer = (evenement) => {
     evenement.preventDefault()
     const saisi = texte.trim()
     const valeur = saisi === '' ? null : Number.isFinite(Number(saisi)) ? Number(saisi) : saisi
-    setEnCours(true)
     setRefus(null)
-    calepinageApi.calepinages.enregistrerEntreeElectrique(id, { nombre_onduleurs: valeur })
-      .then(() => { toastSuccess('Nombre d’onduleurs enregistré'); return onApplique() })
-      .catch((err) => {
+    ecrire({
+      corps: { nombre_onduleurs: valeur }, depart: { nombre_onduleurs: entree?.entree?.nombre_onduleurs ?? null },
+      lecture: entree, geste: true, config: { suppressErrorToast: true },
+      apres: (res, retrouve) => {
+        if (!retrouve) toastSuccess('Nombre d’onduleurs enregistré') // retrouvé : le geste l'a déjà annoncé
+        return onApplique()
+      },
+      refus: (err, phrase) => {
         const parChamp = refusParChamp(err?.response?.data)
-        setRefus(parChamp.nombre_onduleurs || Object.values(parChamp)[0]
+        setRefus(phrase || parChamp.nombre_onduleurs || Object.values(parChamp)[0]
           || 'Nombre d’onduleurs non enregistré : le serveur a refusé ce choix.')
-      })
-      .finally(() => setEnCours(false))
+      },
+    })
   }
   return (
     <form className="cel-nombre" noValidate onSubmit={enregistrer}>
@@ -182,6 +186,7 @@ function NombreOnduleurs({ id, entree, lectureSeule, motif, onApplique }) {
           Enregistrer
         </button>
       </div>
+      <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
       {refus && <p role="alert" className="cel-refus">{refus}</p>}
     </form>
   )
@@ -229,15 +234,15 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
     setRefus(null)
     ecrire({
       corps: { ...designations, onduleur_produit: produit }, depart: designations, lecture: entree,
-      apres: () => apresChoix(produit), refus: surRefus,
+      apres: (res, retrouve) => apresChoix(produit, retrouve), refus: surRefus,
     })
   }
   // Un seul chemin pour le sélecteur et pour « Appliquer » de la comparaison : l'enregistrement est ANNONCÉ (toast unique de
   // l'application) et le modèle choisi reste affiché ; un refus est dit sous le sélecteur, le choix affiché reste l'enregistré.
-  const apresChoix = (produit) => {
+  const apresChoix = (produit, retrouve = false) => {
     const c = candidats.find((x) => String(x.id) === String(produit))
     if (c) setPose({ entree, onduleur: { produit_id: c.id, designation: c.libelle, provenance: 'explicite' } })
-    toastSuccess('Onduleur enregistré')
+    if (!retrouve) toastSuccess('Onduleur enregistré') // retrouvé : le geste l'a déjà annoncé
     return onApplique()
   }
   const surRefus = (err, phrase) => {

@@ -144,6 +144,16 @@
 /* Téléphone et tablette (56-coque-responsive.css) : les enfants au-delà du troisième sont cachés et chaque enfant prend
    `flex: 1 1 auto` — la phrase reste visible, sur sa propre ligne. */
 .rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce > p.cal-pan-puce-phrase { display: block; flex: 1 0 100%; }
+/* T109-1 — la raison d'un chiffre absent (bande du Toit : surface refusée) : sa propre rangée sous les indicateurs, entière. La puce
+   Panneaux a la sienne par TEL-FACTURE (56-coque-responsive.css).
+   La carte grandit et passe à la ligne ; 0,5,0 au moins : au-dessus du `nowrap` et des enfants cachés de la feuille 56. */
+.rp9-host.cal-coque .cal-coque-sur-carte .cal-sur-carte-resume[data-raison] {
+  flex-wrap: wrap; height: auto; white-space: normal; row-gap: 4px;
+}
+.rp9-host.cal-coque .cal-coque-sur-carte .cal-sur-carte-resume[data-raison] > p.cal-raison-valeur {
+  display: block; flex: 1 0 100%; min-width: 0; margin: 0; padding: 4px 10px 2px; font-size: 0.8125rem; line-height: 1.35;
+  color: var(--cal-texte-2); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+}
 .cal-coque .cal-pan-puce .cal-indicateur + .cal-indicateur::before {
   content: ''; position: absolute; left: 0; top: 16px; bottom: 16px; width: 1px; background: var(--cal-filet-fort);
 }
@@ -273,3 +283,13 @@
 .cal-coque .cal-prix ul { margin: 0; padding-left: 18px; max-height: 140px; overflow: auto; list-style: disc; }
 .cal-coque .cal-prix summary { cursor: pointer; }
 .cal-coque .cal-pan-puce .cal-pan-puce-motif { display: block; max-height: 40vh; overflow: auto; max-width: 220px; font-size: 0.75rem; line-height: 1.4; color: var(--cal-texte-2); white-space: normal; }
+/* ACAL1807 — au téléphone la puce est en tête du corps du tiroir, dans le flux : deux chiffres par rangée, phrases entières. */
+.cal-coque .cal-panneau-etape .cal-pan-puce {
+  position: static; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 0; align-items: start;
+  height: auto; min-height: 0; max-width: none; margin-bottom: 12px; padding: 8px 0; white-space: normal; box-shadow: none;
+}
+.cal-coque .cal-panneau-etape .cal-pan-puce > p { grid-column: 1 / -1; }
+.cal-coque .cal-panneau-etape .cal-pan-puce .cal-indicateur:nth-child(odd)::before { display: none; }
+/* Le libellé revient à la ligne DANS sa colonne (sur une ligne, il couvrait le « ? » voisin) ; le « ? » passe au-dessus. */
+.cal-coque .cal-panneau-etape .cal-pan-puce .cal-indicateur-libelle { display: flex; align-items: center; min-width: 0; white-space: normal; }
+.cal-coque .cal-panneau-etape .cal-pan-puce .cal-indicateur-libelle > button { position: relative; z-index: 1; }

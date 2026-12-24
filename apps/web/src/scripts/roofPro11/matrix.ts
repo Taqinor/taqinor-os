@@ -25,6 +25,7 @@ import {
   choixOptimisationCourant,
   cibleOptimisationSaisie,
   poserCibleOptimisation,
+  type VariantCardId,
 } from './optimizer';
 import { catalogueAvecModulesDuDocument, estRefus, lireModulesDisponibles, resoudreModuleDuPan } from './moduleSelect'; // ACAL1514
 import { PERIMETER_SETBACK_M, type PerimeterSetbacks } from '../../lib/roofPro2';
@@ -33,6 +34,18 @@ import { celluleProduction, peindreProductionsComparatif } from './affichageErp'
 import { $, celluleEconomies, esc, fmt, fmtKwcCourt } from './dom';
 import { type Ctx } from './context';
 import { type RenderConfigOpts } from './types';
+
+export const VARIANT_TITLES: Record<VariantCardId, string> = {
+  'couvre-besoin': 'Couvre le besoin',
+  'south-max': 'Densité maximale (plein sud)',
+  eastwest: 'Est-Ouest dos à dos',
+  aligned: 'Aligné sur le toit',
+};
+
+/** Clé d'identité d'une ligne de balayage (dédoublonnage des cartes). */
+export function variantRowKey(r: MatrixEvalV6): string {
+  return `${r.family}|${r.tiltDeg}|${Math.round(r.azimuthDeg * 10)}|${r.orientation}|${r.margin}`;
+}
 
 /** Dépendances injectées (rendu de config + facture + obstacles). */
 export interface MatrixDeps {
@@ -93,6 +106,9 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
     obstructionClearancesM: deps.obstructionClearances?.(),
     setbacksM: deps.setbacksOf?.(),
   });
+
+  /** Lot 69 (D4) — le gagnant, ET seulement s'il pose ce que le remplissage automatique pose. */
+  const estRecommandee = (r: MatrixEvalV6) => isMatrixWinner(r) && estLigneRecommandee(ctx, r.placedCount);
 
   function matrixRowKey(r: MatrixEvalV6): string {
     return `${r.family}|${r.tiltDeg}|${Math.round(r.azimuthDeg)}|${r.orientation}|${r.margin}`;
@@ -164,7 +180,9 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
    *  qu'il a tourné (lui seul sait quelles mesures existent), sinon celle du choix
    *  saisi. Jamais un blanc : un classement muet est indiscernable d'un choix. */
   function motifCible(): string {
-    return ctx.matrixResult?.cible.motif ?? resoudreCibleOptimisation(choixOptimisationCourant()).motif;
+    const motif = ctx.matrixResult?.cible.motif ?? resoudreCibleOptimisation(choixOptimisationCourant()).motif;
+    // W3e — le moteur nomme la clé du document ; à l'écran, la phrase reste en clair.
+    return motif.replace(/ sur ce document \(« optimisation\.cible » absente\)/, '').replace('« optimisation.cible » : ', '');
   }
 
   /** Peint la puce : un bouton par objectif du contrat, l'objectif saisi pressé, et
@@ -193,7 +211,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
       btn.setAttribute('aria-pressed', String(saisie === c.id));
       btn.addEventListener('click', () => {
         poserCibleOptimisation(saisie === c.id ? null : c.id);
-        recomputeMatrix();
+        recomputeMatrix(ctx.poseAuto); // lot 69 — même toit, même facture : la pose automatique ne change pas
         renderCibleChips();
       });
       host.appendChild(btn);
@@ -230,14 +248,15 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
       const key = matrixRowKey(r);
       tr.dataset.id = key;
       const win = isMatrixWinner(r);
+      const cache = estLigneRecommandee(ctx, r.placedCount) ? '' : ' hidden';
       const cover = target > 0 ? `${Math.round(r.pctOfTarget)} %` : '—'; // ACAL1525 — sans cible, aucun pourcentage
       // CALX114 — la ligne « Recommandé » dit SELON QUOI elle l'est : le classement
       // n'est plus un objectif implicite qu'il fallait connaître pour lire le tableau.
       const badge = win
-        ? ` <span style="color:var(--color-brass-300)">✓ Recommandé · ${esc(libelleCible(matrixResult.cible.appliquee).toLowerCase())}</span>`
+        ? ` <span class="rp9-reco-ligne"${cache} style="color:var(--color-brass-300)">✓ Recommandé · ${esc(libelleCible(matrixResult.cible.appliquee).toLowerCase())}</span>`
         : '';
       tr.innerHTML =
-        `<td>${r.label}${badge}</td>` +
+        `<td>${r.label}${badge}${isMatrixWinner(r) ? raisonSansReco(ctx, r.placedCount) : ''}</td>` +
         `<td class="num">${fmt(r.placedCount)}</td>` +
         `<td class="num">${fmtKwcCourt(r.kwc)}</td>` +
         celluleProduction(r.annualKwh, { fam: r.family, incl: Math.round(r.tiltDeg), az: Math.round(r.azimuthDeg), axe: r.azimuthAxis, orient: r.orientation, margin: r.margin, n: r.placedCount }) +
@@ -267,11 +286,13 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
       family: r.family,
       tiltDeg: r.tiltDeg,
       azimuthDeg: pack.azimuthDeg,
-      isReco: isMatrixWinner(r),
-      title: `${r.label}${isMatrixWinner(r) ? '  ·  ✓ recommandé' : ''}`,
-      why: isMatrixWinner(r)
+      isReco: estRecommandee(r),
+      title: `${r.label}${estRecommandee(r) ? '  ·  ✓ recommandé' : ''}`,
+      why: estRecommandee(r)
         ? matrixResult?.optimumRow.reason ?? ''
-        : 'Vous explorez une configuration de la matrice. La ligne « Recommandé » reste le meilleur compromis pour votre facture.',
+        : matrixResult && estLigneRecommandee(ctx, matrixResult.winner.placedCount)
+          ? 'Vous explorez une configuration de la matrice. La ligne « Recommandé » reste le meilleur compromis pour votre facture.'
+          : 'Vous explorez une configuration de la matrice.',
       sourceLabel: matrixResult?.yieldSource === 'pvgis' ? '(production affinée via PVGIS au GPS exact)' : '(production estimée — table par latitude)',
       rowId: matrixRowKey(r),
       setbackM, // ACAL549 — le retrait uniforme réellement passé à `packConfig` ci-dessus
@@ -297,7 +318,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
 
   /** Recalcule la matrice (estimation instantanée) et la peint. Le balayage PVGIS au
    *  GPS exact suit en asynchrone (computeMatrixPvgis). */
-  function recomputeMatrix() {
+  function recomputeMatrix(poseDuMemeToit?: number) {
     if (!ctx.closed || ctx.vertices.length < 3 || ctx.roofType !== 'flat') return;
     const ring: LngLat[] = anneauPose(); // ACAL1504
     // W73 — note la matrice sur la MÊME source PVGIS que la carte « reco » : on passe le
@@ -307,6 +328,8 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
     // CALX114 — le MÊME objectif saisi que l'affinage PVGIS (`optimizer.buildMatrix`) :
     // la ligne badgée et la carte reco ne peuvent pas classer sur deux objectifs.
     // ACAL1505 — cible du balayage = facture saisie, sinon celle du lead (mode calepinage : aucun champ `rp9-bill`).
+    // un autre toit : la pose automatique n'est pas encore résolue (`typeof` : jamais un événement pris pour un nombre)
+    ctx.poseAuto = typeof poseDuMemeToit === 'number' ? poseDuMemeToit : undefined;
     ctx.matrixResult = fineGridMatrixV6(ring, ctx.centroidLat, factureCarteDe(monthlyBill(), ctx.opts?.factureMensuelleMad), obstructionRings(), {
       yieldFn: matrixYieldFn,
       ...toitDuBalayage(), // demande croisée — le même toit que buildMatrix et le solveur vivant
@@ -327,4 +350,38 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
   }
 
   return { paintComparison, renderMatrixRow, highlightRow, recomputeMatrix, setMatrixSort };
+}
+
+/** Lot 69 (D4) — un seul chiffre : « Recommandé » seulement sur un nombre égal à la pose automatique. Tant qu'elle n'est
+ *  pas résolue, un contour rentrant (`maxInconnu` : les ailes peuvent loger plus) n'a aucun badge. */
+export function estLigneRecommandee(ctx: Pick<Ctx, 'poseAuto' | 'matrixResult'>, poses: number): boolean {
+  return ctx.poseAuto != null ? poses === ctx.poseAuto : !ctx.matrixResult?.maxInconnu;
+}
+
+/** La courte ligne qui dit POURQUOI aucune ligne n'est recommandée. */
+function phraseSansReco(poseAuto: number | undefined): string {
+  return poseAuto != null
+    ? `Aucune ligne n’est recommandée : le remplissage automatique pose ${fmt(poseAuto)} panneaux, un autre nombre que cette ligne.`
+    : 'Aucune ligne n’est recommandée pour l’instant : sur un toit à plusieurs ailes, une pose aile par aile peut loger davantage.';
+}
+
+/** La ligne gagnante porte la phrase, masquée tant que son badge est affiché. */
+function raisonSansReco(ctx: Pick<Ctx, 'poseAuto' | 'matrixResult'>, poses: number): string {
+  const cache = estLigneRecommandee(ctx, poses) ? ' hidden' : '';
+  return `<small class="rp9-reco-absente"${cache}><br>${phraseSansReco(ctx.poseAuto)}</small>`;
+}
+
+/** Après la résolution vivante : retire (ou rend) le badge sans repeindre le tableau, et tait la carte « Optimum »
+ *  qui annoncerait un autre nombre. */
+export function accorderRecommandee(ctx: Pick<Ctx, 'poseAuto' | 'matrixResult'>): void {
+  const gagnant = ctx.matrixResult?.winner;
+  if (!gagnant) return;
+  const ok = estLigneRecommandee(ctx, gagnant.placedCount);
+  for (const e of Array.from(document.querySelectorAll<HTMLElement>('.rp9-reco-ligne'))) e.hidden = !ok;
+  for (const e of Array.from(document.querySelectorAll<HTMLElement>('.rp9-reco-absente'))) {
+    e.hidden = ok;
+    e.innerHTML = `<br>${phraseSansReco(ctx.poseAuto)}`;
+  }
+  const carte = document.getElementById('rp9-optimum-card');
+  if (carte && !ok) carte.hidden = true;
 }

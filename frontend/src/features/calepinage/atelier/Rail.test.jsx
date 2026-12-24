@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ColonneDocuments from '../documents/ColonneDocuments'
+import EtatEcranAtelier from './EtatEcranAtelier'
 import { MemoryRouter, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 
 /* ============================================================================
@@ -143,7 +144,7 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
   })
 
   it('ACAL437 — Production et Pertes : le repli réserve la hauteur du contenu ; les autres onglets non', async () => {
-    for (const [cle, attendu] of [['production', '720px'], ['pertes', '720px'], ['pente', '']]) {
+    for (const [cle, attendu] of [['production', '1100px'], ['pertes', '2600px'], ['pente', '']]) {
       const entree = ONGLETS.find((o) => o.cle === cle)
       const original = entree.composant
       entree.composant = lazy(() => new Promise(() => {}))
@@ -183,6 +184,46 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
       expect(within(panneau).queryByRole('status', { name: 'Chargement…' })).toBeNull()
       expect(recherche).toBe('?onglet=production')
       expect(screen.getByTestId('cal-onglet-production')).toHaveAttribute('aria-selected', 'true')
+    } finally {
+      entree.composant = original
+    }
+  })
+})
+
+/* ACAL437 — jsdom ne mesure rien : la règle testée est « la hauteur du contenu attendu est réservée PENDANT le chargement, et
+   seulement là » (une erreur ou un état vide sous 2 600 px de blanc se lit comme une page cassée). Hauteurs relevées à l'écran :
+   Production 1 103 à 2 520 px, Pertes 2 671, Schéma 1 391, Dossiers 144 (moins que le squelette de 192). */
+describe('ACAL437 — la hauteur du contenu attendu, pendant le chargement seulement', () => {
+  const reservees = (panneau) => [panneau, ...panneau.querySelectorAll('*')].map((n) => n.style.minHeight).filter(Boolean)
+
+  it.each([
+    ['production', '1100px'], ['pertes', '2600px'], ['schema', '1390px'], ['dossiers', '192px'],
+  ])('onglet %s : %s sous les deux squelettes, rien sous le contenu ni sous l’erreur', async (cle, hauteur) => {
+    const entree = ongletParCle(cle)
+    const original = entree.composant
+    let arrivee
+    entree.composant = lazy(() => new Promise((ok) => { arrivee = ok }))
+    const Contenu = () => {
+      const [lu, setLu] = useState(false)
+      return (
+        <>
+          <button type="button" onClick={() => setLu(true)}>fin de lecture</button>
+          <EtatEcranAtelier id={ID} loading={!lu} error="Indisponible." testIdErreur="acal437-erreur" />
+        </>
+      )
+    }
+    try {
+      rendreRail(`?mode=expert&onglet=${cle}`)
+      const panneau = await screen.findByTestId('cal-onglet-panneau')
+      within(panneau).getByRole('status', { name: 'Chargement…' })
+      expect(reservees(panneau)).toEqual([hauteur])
+      arrivee({ default: Contenu })
+      // Le panneau est monté, sa propre lecture court encore.
+      const fin = await within(panneau).findByRole('button', { name: 'fin de lecture' })
+      expect(reservees(panneau)).toEqual([hauteur])
+      fireEvent.click(fin)
+      within(panneau).getByTestId('acal437-erreur')
+      expect(reservees(panneau)).toEqual([])
     } finally {
       entree.composant = original
     }
@@ -1494,6 +1535,46 @@ describe('Lot 64 — « Guidé » fonctionne quand l’adresse porte ?mode=exper
     await waitFor(() => expect(screen.getByRole('button', { name: 'Guidé' })).toHaveAttribute('aria-pressed', 'true'))
     expect(screen.getByRole('button', { name: 'Expert' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByTestId('temoin-url').textContent).toBe('?onglet=verdict-electrique')
+  }, 60_000)
+})
+
+/* ACAL1253 — la duplication se confirme depuis « Avancé » : la liste « Lead de la copie » est un popover Radix (rôle
+   `dialog`, posé hors de la feuille). L'ouvrir ne referme pas la feuille ; un vrai dialogue ouvert depuis elle, si. */
+describe('ACAL1253 — « Avancé » reste ouvert quand une liste s’ouvre depuis lui', () => {
+  const rendre = async (popover) => {
+    mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+            renderAtelierPanneaux={() => (
+              <button type="button" onClick={() => {
+                const hote = document.createElement('div')
+                if (popover) hote.setAttribute('data-radix-popper-content-wrapper', '')
+                hote.setAttribute('data-testid', 'temoin-ouvert')
+                hote.innerHTML = '<div role="dialog"></div>'
+                document.body.appendChild(hote)
+              }}>Lead de la copie</button>
+            )} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByTestId('cal-rail-avance', {}, { timeout: DELAI_PANNEAU }))
+    const feuille = screen.getByRole('dialog', { name: 'Avancé' })
+    fireEvent.click(within(feuille).getByRole('button', { name: 'Lead de la copie' }))
+    // La feuille relit les dialogues 50, 400 puis 1 500 ms après le clic.
+    await act(() => new Promise((suite) => setTimeout(suite, 600)))
+  }
+  afterEach(() => { document.querySelectorAll('[data-testid="temoin-ouvert"]').forEach((n) => n.remove()) })
+
+  it('ACAL1253 — la liste déroulante (popover) laisse la feuille ouverte', async () => {
+    await rendre(true)
+    expect(screen.getByRole('dialog', { name: 'Avancé' })).toBeVisible()
+  }, 60_000)
+
+  it('ACAL1253 — un vrai dialogue ouvert depuis la feuille la referme toujours', async () => {
+    await rendre(false)
+    expect(screen.queryByRole('dialog', { name: 'Avancé' })).toBeNull()
   }, 60_000)
 })
 

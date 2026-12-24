@@ -11,6 +11,10 @@ import { ROLES } from './MaterielElectrique.helpers'
 export const RELECTURE_EN_PANNE = 'Saisies non enregistrées : ces réglages ont été modifiés ailleurs et n’ont pas pu être relus. Réessayez.'
 export const SANS_RESEAU = 'Non enregistré : pas de réseau.'
 export const SANS_REPONSE = 'Le serveur n’a pas répondu à temps : l’enregistrement n’est pas confirmé.'
+export const ERREUR_SERVEUR = 'Le serveur a rencontré une erreur : l’enregistrement n’est pas confirmé.'
+/* Un délai dépassé ou une panne n'est pas un refus : l'écran RELIT le serveur avant de dire quoi que ce soit. */
+export const RETROUVE = 'La réponse n’est pas arrivée ; relu sur le serveur : votre saisie est bien enregistrée.'
+export const PAS_RETROUVE = 'La réponse n’est pas arrivée ; relu sur le serveur : votre saisie n’apparaît pas enregistrée. Réessayez.'
 /** Relectures sans conflit tentées de suite (d'autres cartes écrivent la même entrée) avant de rendre la main. */
 export const ESSAIS = 3
 
@@ -32,16 +36,24 @@ export const PORTE_ENTREE = {
 }
 export const PORTE_RACCORDEMENT = {
   lire: async (id) => {
-    const { data } = (await calepinageApi.calepinages.raccordement(id)) ?? {}
+    const { data } = (await calepinageApi.calepinages.raccordement(id, { suppressErrorToast: true })) ?? {}
     return { entree: data?.saisie ?? {}, empreinte: data?.empreinte ?? null }
   },
   ecrire: (id, ...reste) => calepinageApi.calepinages.enregistrerRaccordement(id, ...reste),
 }
 
+/** Vrai quand le serveur n'a rien refusé : pas de réponse (délai, réseau) ou erreur 5xx. Un refus est un 4xx. */
+export const sansRefus = (err) => !err?.response || err.response.status >= 500
+
+/** Chaque clé envoyée se retrouve-t-elle telle quelle dans le document relu ? */
+export const estEnregistre = (corps, lu) => Object.entries(corps).every(([cle, v]) => (
+  memeReglage(lu?.[cle], typeof v === 'string' ? v.trim() : v))) // le serveur range un texte sans ses espaces de bord
+
 /** La phrase d'une écriture restée sans réponse (ou jamais relue) ; `null` quand le serveur a répondu un refus. */
 export function phraseSansReponse(err) {
   if (err?.phrase) return err.phrase
-  if (err?.response) return null
+  if (!sansRefus(err)) return null
+  if (err?.response) return ERREUR_SERVEUR
   return estPanneReseau(err) ? SANS_RESEAU : SANS_REPONSE
 }
 
@@ -160,18 +172,26 @@ export const conflitsEnMots = (conflits, candidats, { libelles = {}, mots = {} }
 /**
  * Écrit `corps` avec le jeton de `lecture`, et rejoue après rapprochement tant que rien ne se contredit. `propre` : ce que
  * cette carte a elle-même enregistré depuis cette lecture (on n'entre jamais en conflit avec soi-même).
- * Rend `{ res, corps }`, ou `{ conflits, corps, lue }` ; lève le refus du serveur tel quel.
+ * Rend `{ res, corps }`, ou `{ conflits, corps, lue }` ; lève le refus du serveur tel quel. Sans réponse (ou 5xx), le
+ * document est relu : la saisie y est ⇒ `{ res: null, corps, retrouve: true }` ; sinon l'erreur est levée avec sa phrase.
+ * `sansRelecture` : l'écran a besoin du CALCUL de la réponse (affectation des chaînes), une relecture ne le remplace pas.
  */
-export async function ecrireAvecJeton(id, porte, { corps, lecture, depart, geste, config }, propre = {}) {
+export async function ecrireAvecJeton(id, porte, { corps, lecture, depart, geste, config, sansRelecture = false }, propre = {}) {
   const base = { ...(lecture?.entree ?? {}), ...propre }
   let envoi = corps
   let empreinte = lecture?.empreinte ?? null
   for (let essai = 1; ; essai += 1) {
-    const options = empreinte ? { ...config, ...configEcriture(empreinte) } : config
+    // `silencieuxExpiration` : le délai dépassé est dit par l'écran seul, jamais doublé par la bulle globale.
+    const options = { silencieuxExpiration: true, ...config, ...(empreinte ? configEcriture(empreinte) : {}) }
     try {
-      const res = await (options ? porte.ecrire(id, envoi, options) : porte.ecrire(id, envoi))
+      const res = await porte.ecrire(id, envoi, options)
       return { res, corps: envoi }
     } catch (err) {
+      if (sansRefus(err) && !sansRelecture) {
+        const relu = await porte.lire(id).catch(() => null)
+        if (relu && estEnregistre(envoi, relu.entree)) return { res: null, corps: envoi, retrouve: true }
+        if (relu && !estPanneReseau(err)) throw Object.assign(err, { phrase: PAS_RETROUVE })
+      }
       if (!lireConflit(err)?.documentModifie) throw err
       const lue = essai === ESSAIS ? null : await porte.lire(id).catch(() => null)
       if (!lue) throw Object.assign(new Error(RELECTURE_EN_PANNE), { phrase: RELECTURE_EN_PANNE })

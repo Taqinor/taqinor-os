@@ -254,7 +254,7 @@ export default function AtelierPanneaux({
       {/* ACAL42 — le bandeau de lecture seule : le motif du serveur. */}
       {/* FERMETURE — dans la coque, la raison est dite une fois, par le bandeau de la coque (archive, lecture seule, variante). */}
       {enLectureSeule && !dansCoque && (
-        <BandeauVerrou contexte={contexte} calepinageId={calepinageId} />
+        <BandeauVerrou contexte={contexte} calepinageId={calepinageId} onRestaure={onRafraichir ?? onRecharger} />
       )}
 
       {/* LA CIBLE, TELLE QUE LE SERVEUR LA SERT. `source` dit d'où elle vient
@@ -291,7 +291,8 @@ export default function AtelierPanneaux({
       {/* CAL17 — TOUT ce que le serveur publie sur ce calepinage, lu et rendu.
           Silencieuse tant que l'agrégat n'est pas arrivé : jamais une fiche de
           tirets qui aurait l'air de dire « rien à afficher ». */}
-      <FicheCalepinage detail={detail} onRelire={relire} lectureSeule={enLectureSeule} />
+      <FicheCalepinage detail={detail} onRelire={relire} lectureSeule={enLectureSeule}
+        archiveServie={contexte?.archive === true} onArchivage={onRafraichir} />
 
       {!cible && (
         <p className="mt-2 text-xs text-muted-foreground" role="status">

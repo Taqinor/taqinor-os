@@ -782,6 +782,8 @@ retiré plus un hook ajouté.
 | `cal-doc-sorties` | document section Plans et exports (ACAL228). |
 | `cal-doc-sorties-carte` | document carte de sortie technique (ACAL228). |
 | `cal-doc-sorties-motif` | document motif d'indisponibilité d'une sortie (ACAL228). |
+| `cal-doc-groupe` | documents Expert — groupe d’un public (préfixe, suffixé de la clé servie) (D107-9). |
+| `cal-doc-public` | documents Expert — destinataire d’une pièce (préfixe, suffixé du code) (D107-9). |
 
 ## FichesIncompletes (`equipements/FichesIncompletes.jsx`)
 
@@ -1159,6 +1161,7 @@ retiré plus un hook ajouté.
 | `cal-docs-colonne-feuille-reelle` | étape Documents : la première page RÉELLE (aperçu HTML servi, cadre isolé) ; absente quand seul le modèle de page est montré. |
 | `cal-docs-colonne-legende` | étape Documents : la légende de la feuille d’aperçu (« Aperçu de la première page » ou « Modèle de page de ce document »). |
 | `cal-docs-colonne-motif` | étape Documents : le motif SERVI, en entier, d’un document indisponible choisi (la carte le coupe à deux lignes). |
+| `cal-docs-colonne-sans-apercu` | étape Documents : la phrase qui dit pourquoi la pièce choisie n’a pas d’aperçu et quoi ouvrir à la place (fichier DXF, ACAL1307). |
 | `cal-docs-colonne-telecharger` | étape Documents : « Télécharger » de la colonne d’aperçu (suffixe = clé du document choisi). |
 | `cal-docs-plan-cablage` | étape Documents : bouton du plan de câblage d'une carte (suffixe = clé de la carte, ACAL1723). |
 | `cal-docs-pastille` | étape Documents : pastille d’état d’une carte, « Prêt · PDF » ou « Il manque : … » (suffixe = clé). |
@@ -1170,6 +1173,9 @@ retiré plus un hook ajouté.
 | `cal-docs-attente-relancer` | étape Documents : « Relancer » de la carte dont la préparation dure plus d’une minute et demie (« La préparation dure plus longtemps que prévu »). |
 | `cal-docs-relancer` | étape Documents : lien « Relancer dans Résultats » d’une carte dont la simulation est à relancer (suffixe = clé). |
 | `cal-docs-vide` | étape Documents : aucun document servi. |
+| `cal-docs-vers-expert` | étape Documents guidée : lien vers les autres documents, en mode Expert (D107-9). |
+| `cal-docs-lever` | carte de document bloquée : le geste « Régler » du contrôle bloquant. |
+| `cal-docs-public` | étape Documents guidée — destinataire d’une carte (préfixe, suffixé de la clé) (D107-9). |
 | `cal-docs-info-devis` | étape Documents : bandeau d’information sur le devis. |
 | `cal-docs-avis` | étape Documents : l’avis servi sur une carte (suffixe = clé du document). |
 | `cal-docs-affecter` | étape Documents : bouton « Affecter les chaînes » de la carte DXF sans chaîne affectée : ouvre `?onglet=affectation`. |
@@ -1196,6 +1202,7 @@ retiré plus un hook ajouté.
 | `cal-brouillon-detail-toggle` | bandeau de brouillon : « Voir le détail » / « Masquer le détail » (téléphone). |
 | `cal-brouillon-ignorer` | bandeau de brouillon : « Effacer ce brouillon ». |
 | `cal-brouillon-perime` | bandeau de brouillon : la mention « le dossier a été modifié depuis » (brouillon d’avant un enregistrement fait ailleurs, R105-2). |
+| `cal-brouillon-reprise-ecartee` | bandeau de brouillon : la phrase qui dit qu’une reprise a été écartée parce que la conception a été enregistrée entre-temps (le travail reste proposé). |
 | `cal-brouillon-reprendre` | bandeau de brouillon : « Reprendre le brouillon » (ou « Reprendre mon brouillon sur la nouvelle version »). |
 | `cal-brouillon-resume` | bandeau de brouillon : ce qu’il contient (« 14 panneaux posés · étape Panneaux », R105-5). |
 

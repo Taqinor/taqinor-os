@@ -352,19 +352,18 @@ def simuler(self, request, pk=None):
     from ..services.simulation_auto import par_le_moteur, soumettre_relance_du_moteur
 
     try:
-        if variante is None and par_le_moteur(calepinage):
-            # ACAL2019 — niveau 15 : « Relancer le moteur » (relance forcée du moteur unique,
-            # qui simule la pose) ; le 202 garde sa forme, l'identifiant est celui de son job.
+        variante_id = variante.pk if variante is not None else None
+        if par_le_moteur(calepinage):
+            # ACAL2019 (D-ACAL-279) — niveau 15 : la pose ET les variantes passent par le moteur
+            # unique (la tâche de « Relancer le moteur ») ; le 202 garde sa forme.
             job = soumettre_relance_du_moteur(calepinage, user=request.user, hash_entree=meta['hash_entree'],
-                                              forcer=forcer)
-            return Response(accuse_de_simulation(job), status=status.HTTP_202_ACCEPTED)
-
-        job = soumettre_sur_calepinage(
-            tache_de_simulation,
-            company=calepinage.company, user=request.user,
-            calepinage_id=calepinage.pk, nature=NATURE_SIMULATION,
-            forcer=forcer,
-            variante_id=(variante.pk if variante is not None else None))
+                                              forcer=forcer, variante_id=variante_id)
+        else:
+            job = soumettre_sur_calepinage(
+                tache_de_simulation,
+                company=calepinage.company, user=request.user,
+                calepinage_id=calepinage.pk, nature=NATURE_SIMULATION,
+                forcer=forcer, variante_id=variante_id)
     except Exception:  # lot 69 — file injoignable : le job est déjà marqué en échec
         logger.exception('simuler/ : mise en file impossible (calepinage #%s)',
                          calepinage.pk)

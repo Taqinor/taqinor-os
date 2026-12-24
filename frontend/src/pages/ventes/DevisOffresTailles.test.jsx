@@ -17,6 +17,7 @@ vi.mock('../../api/ventesApi', () => ({
   },
 }))
 
+import { exempleContrat } from '../../test/fixtures/contractSamples'
 import { sansRecommande } from '../../test/fixtures/offresTailles'
 import CONTRAT from '../../../../backend/django_core/apps/ventes/contract_samples/offres_tailles.json'
 import ventesApi from '../../api/ventesApi'
@@ -459,6 +460,36 @@ describe('DevisOffresTailles — « Appliquer » dit ce qu\'il fait', () => {
 
     await waitFor(() => expect(ventesApi.patchOffreTailleConfig).toHaveBeenCalled())
     expect(ventesApi.appliquerOffreTailleAuDevis).not.toHaveBeenCalled()
+  })
+
+  it('nouveau total non confirmé : le devis reste tel quel et la carte aussi ; confirmé, il est recomposé', async () => {
+    const user = userEvent.setup()
+    const refus = exempleContrat('ventes', 'devis_reappliquer_lead', 'exemple_409_total')
+    const dialogue = vi.spyOn(window, 'confirm')
+      .mockReturnValueOnce(true).mockReturnValueOnce(false).mockReturnValue(true)
+    ventesApi.getOffresTaillesDevis.mockResolvedValue({ data: BLOC_DEUX_TAILLES })
+    ventesApi.patchOffreTailleConfig.mockResolvedValue({ data: BLOC_DEUX_TAILLES })
+    ventesApi.regenererOffreTaille.mockResolvedValue({ data: BLOC_DEUX_TAILLES })
+    ventesApi.appliquerOffreTailleAuDevis.mockImplementation((id, cle, corps) => (corps
+      ? Promise.resolve({ data: BLOC_DEUX_TAILLES })
+      : Promise.reject({ response: { status: 409, data: refus } })))
+    renderSection()
+    await waitFor(() => screen.getByTestId('offres-tailles-cartes'))
+    const appliquer = async () => {
+      const carte = screen.getByTestId('offre-taille-recommande')
+      await user.click(within(within(carte).getByTestId('offre-taille-recommande-stepper-panneaux'))
+        .getByRole('button', { name: 'Panneaux : plus' }))
+      await user.click(within(carte).getByTestId('offre-taille-recommande-appliquer'))
+    }
+    await appliquer()
+    await waitFor(() => expect(ventesApi.regenererOffreTaille).toHaveBeenCalledWith(42, 'recommande'))
+    expect(String(dialogue.mock.calls[1][0])).toContain('Nouveau total')
+    expect(ventesApi.appliquerOffreTailleAuDevis).toHaveBeenCalledTimes(1)
+    await waitFor(() => screen.getByTestId('offre-taille-recommande-stepper-panneaux'))
+    await appliquer()
+    await waitFor(() => expect(ventesApi.appliquerOffreTailleAuDevis)
+      .toHaveBeenLastCalledWith(42, 'recommande', { total_confirme: refus.nouveau_total_ttc }))
+    expect(ventesApi.regenererOffreTaille).toHaveBeenCalledTimes(1)
   })
 
   it('un refus de recomposition affiche SON motif et retire la config qui mentirait', async () => {

@@ -657,6 +657,8 @@ export const ALL_HOOKS = [
   'cal-doc-sorties',
   'cal-doc-sorties-carte',
   'cal-doc-sorties-motif',
+  'cal-doc-groupe',
+  'cal-doc-public',
   // ── equipements/FichesIncompletes.jsx ──
   'cal-fiche-manquant',
   'cal-fiche-requis',
@@ -869,6 +871,7 @@ export const ALL_HOOKS = [
   'cal-brouillon-ignorer',
   'cal-brouillon-perime',
   'cal-brouillon-reprendre',
+  'cal-brouillon-reprise-ecartee',
   'cal-brouillon-resume',
   // ── atelier/BandeauConceptionRapide.jsx (ACAL1007) ──
   'cal-conception-rapide',
@@ -1030,6 +1033,7 @@ export const ALL_HOOKS = [
   'cal-docs-colonne-feuille-reelle',
   'cal-docs-colonne-legende',
   'cal-docs-colonne-motif',
+  'cal-docs-colonne-sans-apercu',
   'cal-docs-colonne-telecharger',
   'cal-docs-plan-cablage',
   'cal-docs-pastille',
@@ -1041,6 +1045,8 @@ export const ALL_HOOKS = [
   'cal-docs-attente-relancer',
   'cal-docs-relancer',
   'cal-docs-vide',
+  'cal-docs-vers-expert', 'cal-docs-lever',
+  'cal-docs-public',
   'cal-docs-info-devis',
   'cal-docs-avis',
   'cal-docs-affecter',

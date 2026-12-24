@@ -165,7 +165,8 @@ const ventesApi = {
   // Révision : crée une nouvelle version (v2, v3…) d'un devis.
   // R5A-N1 — la révision recompose les lignes de la V2 : plus de 20 s sous charge ; avec le délai par défaut le navigateur
   // coupait la requête (« La révision a échoué ») alors que le serveur créait la version. Même borne que replace-lines.
-  reviserDevis: (id, corps) => api.post(`/ventes/devis/${id}/reviser/`, corps, { timeout: 120000 }),
+  // ACAL1439 — `suppressErrorToast` : son seul appelant (`reviserEtOuvrir`) dit chaque refus lui-même, sans second toast.
+  reviserDevis: (id, corps) => api.post(`/ventes/devis/${id}/reviser/`, corps, { timeout: 120000, suppressErrorToast: true }),
   // PV20 — TOUT ce que l'écran de conception 3D doit savoir d'un devis, en UN
   // SEUL appel : identité + statut, géométrie déjà enregistrée (roof_layout /
   // pin / contour), cible vendue (panneaux, kWc, scénario), disponibilité de la
@@ -390,10 +391,11 @@ const ventesApi = {
   // QJR553 (contrat QJR513) — historique de CONFIGURATION (instantanés) ;
   // `params` optionnel `{ a, b }` → le diff entre deux instantanés.
   // QJR589 (contrat QJR505) — résoudre la dérive lead → devis : « reprendre
-  // les valeurs du lead » ou « garder celles du devis ». Corps vide.
+  // les valeurs du lead » ou « garder celles du devis ». Corps vide, ou `{ total_confirme }` (`totalAConfirmer.js`).
   // R45-5 / ACAL1228 — la reprise recalcule le devis (lignes, totaux) : lente par nature, comme replace-lines ;
   // le timeout global de 20 s l'avortait (toast « la réponse n'est pas arrivée », bandeau maintenu).
-  reappliquerLeadDevis: (id) => api.post(`/ventes/devis/${id}/reappliquer-lead/`, {}, { timeout: 120000 }),
+  reappliquerLeadDevis: (id, corps = {}) =>
+    api.post(`/ventes/devis/${id}/reappliquer-lead/`, corps, { timeout: 120000 }),
   acquitterDeriveDevis: (id) => api.post(`/ventes/devis/${id}/acquitter-derive/`, {}),
   getHistoriqueConfigurationDevis: (id, params) =>
     api.get(`/ventes/devis/${id}/historique-configuration/`, params ? { params } : undefined),
@@ -412,8 +414,8 @@ const ventesApi = {
   // il RECOMPOSE le devis officiel (lignes, totaux, études, donc PDF et page
   // client) sur la configuration ajustée de « Recommandé ». Réservé à cette
   // taille — Éco et Max restent des explorations montrées au client.
-  appliquerOffreTailleAuDevis: (id, cle) =>
-    api.post(`/ventes/devis/${id}/offres-tailles/appliquer/`, { cle }),
+  appliquerOffreTailleAuDevis: (id, cle, corps = {}) =>
+    api.post(`/ventes/devis/${id}/offres-tailles/appliquer/`, { cle, ...corps }),
   // Export comptable : journal des ventes + résumé TVA (.xlsx) sur une période.
   journalVentes: (params) =>
     api.get('/ventes/journal-ventes/', { params, responseType: 'blob' }),
@@ -671,8 +673,9 @@ const ventesApi = {
   getConceptionLead: (leadId, config = {}) => api.get(`/ventes/conception/${leadId}/`, config),
   apercuConception: (corps, config = {}) =>
     api.post('/ventes/conception/apercu/', corps, { ...APERCU_SANS_ECRITURE, ...config }),
-  // AGEN12 — « Mettre à jour » un brouillon retouché (ADEV148) ; corps vide.
-  mettreAJourConception: (devisId) => api.post(`/ventes/devis/${devisId}/mettre-a-jour-conception/`, {}),
+  // AGEN12 — « Mettre à jour » un brouillon retouché (ADEV148) ; corps vide, ou `{ total_confirme }`.
+  mettreAJourConception: (devisId, corps = {}) =>
+    api.post(`/ventes/devis/${devisId}/mettre-a-jour-conception/`, corps),
 }
 
 // 409 « déjà accepté » sur un POST d'acceptation : le devis EST accepté (clic

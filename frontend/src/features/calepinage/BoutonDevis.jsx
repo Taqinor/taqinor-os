@@ -25,7 +25,7 @@ import { formatMAD, formatNumber } from '../../lib/format'
 import { toastSuccess, toastWarning } from '../../lib/toast'
 import { annoncerSuccesDevis, phraseSuccesDevis } from './commun/succesDevis'
 import { avecPasseOutre, estRefusFranchissable } from '../../lib/passeOutre'
-import { reviserEtOuvrir } from '../ventes/reviserDevis'
+import { reviserDepuisAtelier } from './atelier/gardeSortie'
 import {
   libelleChamp, MESSAGE_DEROGATION_RESERVEE, MESSAGE_MOTIF_OBLIGATOIRE,
   bloquageElectrique, refusServeur, texteBloquant,
@@ -1144,13 +1144,14 @@ function BoutonDevisCalepinageRendu({
     setRefusRevision(null)
     let v2 = null
     try {
-      const rendu = await reviserEtOuvrir({
+      const rendu = await reviserDepuisAtelier({
         devis: devisLie,
         onApres: (nouveau) => { v2 = nouveau },
         navigate: () => { if (v2?.id != null) navigate(`/ventes/devis/${v2.id}/design`) },
         // T4-X7-016 — un refus qui nomme un autre devis se lit sous le bouton (jamais un clic muet).
         onConflit: ({ conflit: texte, successeur }) => setRefusRevision({ texte, successeur }),
       })
+      if (rendu?.annule) setRetouches(false)
       if (rendu == null) setRefusRevision((avant) => avant ?? { texte: MESSAGE_REVISION_ECHOUEE, successeur: null })
     } catch {
       setRefusRevision({ texte: MESSAGE_REVISION_ECHOUEE, successeur: null })
