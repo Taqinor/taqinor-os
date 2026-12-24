@@ -542,3 +542,31 @@ Base `0867dc1ea4` ancêtre ; diff net : 7 fichiers, tous dans `frontend/`. Aucun
 - Cible `lot69/integration-79` : reprendre seulement `3873f53cb8` et `33dc945c9d` (ils s'y appliquent sans conflit) et laisser `0bdf5d025e`. **`integration-79` porte encore ces deux mêmes rouges** (rejoué dessus : même garde, mêmes 3 tests).
 
 **Questions au fondateur** : `dossier_fin_chantier` reste « Pour : le client » alors qu'il embarque le plan de recollement, désormais interne (même situation sur `integration-79`) ; en mode Expert, `plan_cablage` (« schéma unifilaire + cheminements ») dit « Pour : le poseur » alors que la carte « Schéma électrique » dit « le distributeur ».
+
+## `lot69/cloud-reseau-tests` @ `95d08a7643` — contre-vérifiée (Opus) : **PEUT ENTRER** (les deux commits)
+
+La réserve du constat ci-dessus est levée : **aucun rouge n'est dû au garde.**
+
+- `49c9697c4c` (doublure de `fetch` dans `captureBootW112.test.ts`) : 12/12, aucune assertion touchée.
+- `95d08a7643` (`core/test_runner.py::installer_reseau_local_seul`) :
+  - Hôtes de la CI : les workflows n'utilisent que `localhost`, `redis`, `127.0.0.1` ; un nom sans point, `.local`, `.internal`, `.localhost` ou une IP littérale passe.
+  - Workers `--parallel` : le garde agit dans les workers fork (sonde de 4 classes à `--parallel 2`) ; l'image CI est en Python 3.11, donc fork.
+  - Portée : posé seulement par `setup_test_environment` du lanceur — sans effet sur `runserver` ni la production.
+  - `lint-imports` : 22 kept, 0 broken.
+
+| Lot rejoué AVEC le garde, base neuve, sans espion | Résultat |
+|---|---|
+| adminops, publicapi, reporting, adsengine, taches, onboarding + 2 modules | 6 331 tests, OK |
+| 7 modules calepinage les plus touchés | 392, OK |
+| `test_devis_auto`, `test_err_autodevis_lent`, `test_quote_engine_formats` | 181, OK |
+| 27 autres modules relevés comme sortant sur le réseau | 791, OK |
+| 16 modules PVGIS, drapeaux de panne posés avant chaque test | 679, OK |
+| calepinage + ventes, tags `pdf` et `slow` | 347, 2 échecs — les deux rouges connus du banc, identiques SANS le garde |
+
+- Les 21 échecs + 33 erreurs vus par la lane : confirmés comme étrangers au garde — rejoués sur une base réutilisée, liste identique avec et sans garde (`adminops_planlicence` vide dans une base déjà utilisée) ; verts sur base neuve.
+- Durée : `test_acal_regle_de_copie` 34,7 s / 35,1 s avec garde, 35,0 s sans. Aucune attente de reprise (0 `time.sleep` ≥ 0,05 s sur 125 tests).
+- **Limites connues** : le garde ne couvre que `socket.getaddrinfo` (un `connect` direct sur IP publique ou un sous-processus passeraient) ; `mutation.yml` lance pytest, qui ne passe pas par ce lanceur ; en mode `spawn` il ne serait pas posé.
+- **Non vérifié** : suite complète avec le garde ; durée en CI quand PVGIS répond.
+- Fusion avec `lot69/cloud-banc74` : `git merge-tree` sans conflit.
+
+**À reprendre par l'orchestrateur** : `49c9697c4c` et `95d08a7643`. Effet attendu en CI : plus aucun appel réel à PVGIS, Meta ni MapTiler depuis les tests Django et ce test web.
