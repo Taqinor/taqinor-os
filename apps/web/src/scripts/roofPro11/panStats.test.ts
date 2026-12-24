@@ -511,3 +511,12 @@ describe('P102-07 — la cible du dossier se compare au total des pans', () => {
     } finally { g.document = avant; }
   });
 });
+
+describe('UN-CHIFFRE-CONSTRUCTEUR — le kWc du tableau Site à deux décimales, comme la carte', () => {
+  it('« 14,20 kWc » sur la ligne, le total du bâtiment et le total du site, jamais « 14,2 »', () => {
+    const stats = computeSiteStats(computePanStats([zone('a')], () => ({ panels: 20, kwc: 14.2 })), []);
+    const html = htmlTableSite(stats);
+    expect(html.match(/14,20 kWc/g)).toHaveLength(3);
+    expect(html).not.toMatch(/14,2 kWc/);
+  });
+});

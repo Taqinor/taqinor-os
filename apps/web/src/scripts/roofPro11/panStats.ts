@@ -6,7 +6,7 @@
  */
 import { CELLULE_SURFACE_REFUSEE, geodesicAreaM2, MOTIF_SURFACE_REFUSEE, motifSurfacesRefusees, PANEL_LENGTH_M, PANEL_WIDTH_M, SURFACE_TOIT_MAX_M2, surfaceToitRefusee } from '../../lib/roof';
 // CALX126 — formatage FR + échappement partagés (chaînes pures : ce module reste sans DOM).
-import { esc as escHtml, fmt } from './dom';
+import { esc as escHtml, fmt, fmtKwc } from './dom';
 import { type AreaResult } from '../../lib/roofAreas';
 import { type AreaRecord } from './types';
 // CALX110 — le kWc d'un pan vient de SON module, et la mention « plusieurs modèles »
@@ -388,12 +388,9 @@ export function celluleSurfaceDuPan(areaM2: number, garde = false): string {
   return areaM2 > 0 ? String(Math.round(areaM2)) : '—';
 }
 
-/** Une cellule : le nombre formaté, ou VIDE (jamais 0) quand la valeur manque. */
-function cellule(v: number | null, decimales = 0): string {
-  if (v === null) return '<span class="text-lune-faint" data-cellule-vide>—</span>';
-  return decimales
-    ? v.toLocaleString('fr-FR', { maximumFractionDigits: decimales })
-    : fmt(Math.round(v));
+/** Une cellule : le nombre formaté (entier par défaut), ou VIDE (jamais 0) quand la valeur manque. */
+function cellule(v: number | null, format = (n: number): string => fmt(Math.round(n))): string {
+  return v === null ? '<span class="text-lune-faint" data-cellule-vide>—</span>' : format(v);
 }
 
 /**
@@ -407,7 +404,7 @@ export function htmlTableSite(stats: SiteStats): string {
   // ACAL1513 (K-COLONNE-ETROITE) — chaque ligne est une FICHE empilée sur deux cellules (qui / chiffres), aucune largeur
   // minimale : le tableau tient dans la colonne de droite (≈ 270 px) sans défilement horizontal.
   const chiffres = (v: { areaM2: number | null; modules: number | null; kwc: number | null; motif: string }): string => `
-      <td class="px-2 py-1 text-right align-top"><span class="block">${cellule(v.modules)} modules</span><span class="block">${cellule(v.kwc, 2)} kWc</span>`
+      <td class="px-2 py-1 text-right align-top"><span class="block">${cellule(v.modules)} modules</span><span class="block">${cellule(v.kwc, fmtKwc)} kWc</span>`
     + `<span class="block text-lune-faint">${cellule(v.areaM2)} m²</span>${v.motif ? `<span class="block text-lune-faint">${escHtml(v.motif)}</span>` : ''}</td>`;
   const ligneHtml = (l: LigneSite): string => `<tr data-site-ligne="${escHtml(l.id)}" data-site-genre="${escHtml(l.genre)}" class="border-t border-white/10">
       <td class="px-2 py-1 align-top"><span class="text-white">${escHtml(l.label)}</span>${etiquettePanExistant(l)}`
@@ -426,7 +423,7 @@ export function htmlTableSite(stats: SiteStats): string {
   const s = stats.site; // ACAL1513 — le total du SITE en tête, toujours visible (le pied ne porte que les totaux de bâtiment)
   return `<table data-site-stats class="mt-3 w-full border-collapse text-xs tabular-nums text-lune-soft">
       <caption class="pb-1 text-left text-[11px] uppercase tracking-wide text-lune-faint">Site — pans de toit et surfaces de pose`
-    + `<span data-site-resume class="block text-xs font-semibold normal-case tracking-normal text-white">Total du site : ${cellule(s.modules)} modules · ${cellule(s.kwc, 2)} kWc</span></caption>
+    + `<span data-site-resume class="block text-xs font-semibold normal-case tracking-normal text-white">Total du site : ${cellule(s.modules)} modules · ${cellule(s.kwc, fmtKwc)} kWc</span></caption>
       <thead>
         <tr class="border-b border-white/15 text-left text-[11px] uppercase tracking-wide text-lune-faint">
           <th class="px-2 py-1">Surface</th>
