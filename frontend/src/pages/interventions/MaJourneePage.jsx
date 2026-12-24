@@ -1194,7 +1194,7 @@ export default function MaJourneePage() {
                         {interv.photos_obligatoires_manquantes > 0 && (
                           <span className="flex items-center gap-1 text-destructive">
                             <AlertOctagon className="size-3.5" aria-hidden="true" />
-                            {interv.photos_obligatoires_manquantes} photo(s) requise(s)
+                            {pluriel(interv.photos_obligatoires_manquantes, 'photo', 'requise')}
                           </span>)}
                         {/* XFSM21 — risque météo J+3 (pluie/vent) sur une pose planifiée. */}
                         {interv.meteo_risque && (
