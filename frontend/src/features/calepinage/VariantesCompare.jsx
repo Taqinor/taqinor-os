@@ -263,7 +263,8 @@ function RetourVariante({ offre, dernier, lignes, onRevenir, enCours, refus }) {
           )}
         </p>
       ) : null}
-      {offre ? (
+      {/* R104-10-a — un geste que le serveur refuserait n'est pas offert : sa raison, telle que servie. */}
+      {offre?.refus ? <p className="text-muted-foreground">{offre.refus}</p> : offre ? (
         <>
           <p>
             {offre.precedente

@@ -239,6 +239,19 @@ class NePlusRetenirTest(BaseVariantes):
         pivot = Calepinage.objects.get(pk=self.pivot.pk)
         return retour_possible(pivot, pivot.variantes.filter(retenue=True).first())
 
+    def test_l_offre_dit_pourquoi_le_geste_serait_refuse(self):
+        """R104-10-a — devis accepté ou dossier archivé : le geste répondrait 409, l'offre porte la raison."""
+        self._retenir(self.a)
+        self.assertIsNone(self._possible()['refus'])
+        devis = Devis.objects.create(company=self.company, client=self.client_a, reference='DEV-R104-10',
+                                     statut=Devis.Statut.ACCEPTE)
+        Calepinage.objects.filter(pk=self.pivot.pk).update(devis=devis)
+        self.assertIn('Devis accepté', self._possible()['refus'])
+        from django.utils import timezone
+
+        Calepinage.objects.filter(pk=self.pivot.pk).update(devis=None, archive_le=timezone.now())
+        self.assertIn('archivé', self._possible()['refus'])
+
     def test_a_puis_b_puis_revenir_rend_l_etat_d_avant_b(self):
         self._retenir(self.a)
         avant, versions = self._etat(), self._versions()

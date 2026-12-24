@@ -849,7 +849,7 @@ CLES_PRODUCTION = ('p50_kwh', 'p75_kwh', 'p90_kwh', 'performance_ratio',
                    'specific_yield_kwh_kwc', 'self_consumption_rate')
 
 
-def comparer_variantes(calepinage):
+def comparer_variantes(calepinage, user=None):
     """CAL21 — le comparatif des variantes, à la forme du contrat CAL3.
 
     Forme : ``{calepinage, retenue_id, reference_modules, introuvables,
@@ -896,7 +896,7 @@ def comparer_variantes(calepinage):
         'hypotheses': hypotheses_comparees({
             v.pk: v.resultat for v in lignes
             if _production_comparee(v)[0]}),
-        'retour_possible': retour_possible_servi(calepinage, retenue),  # R104-10
+        'retour_possible': retour_possible_servi(calepinage, retenue, user),  # R104-10
         'dernier_retour': dernier_retour_servi(calepinage),
     }
 

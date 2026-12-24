@@ -484,7 +484,24 @@ def _precedente_a_retenir(calepinage, version):
     return variante, None
 
 
-def retour_possible(calepinage, retenue):
+def _refus_du_geste(calepinage, user):
+    """R104-10-a — la phrase du 409 que « ne plus retenir » répondrait à ``user``, ou ``None`` (geste ouvert, ou gel
+    par statut que le Directeur franchit par le dialogue commun, comme pour « Retenir »)."""
+    from apps.ventes.selectors_calepinage import conception_franchissable
+
+    from .archivage import est_archive
+    from .verrou import VerrouilleRefuse, verifier_ecriture_autorisee
+
+    try:
+        verifier_ecriture_autorisee(calepinage, champ='variante')
+    except VerrouilleRefuse as refus:
+        if not est_archive(calepinage) and conception_franchissable(calepinage.devis, user):
+            return None
+        return str((refus.detail.get('variante') or refus.detail.get('calepinage'))[0])
+    return None
+
+
+def retour_possible(calepinage, retenue, user=None):
     """R104-10 — ce à quoi « ne plus retenir » ``retenue`` reviendrait, ou ``None``. Lu des versions : l'offre survit
     à l'onglet. Forme : ``contract_samples/variantes_comparer.json``."""
     from .resultat import CLE_SAISIE_LE
@@ -504,6 +521,7 @@ def retour_possible(calepinage, retenue):
         'empreinte_avant': _empreinte_complete(version.roof_layout, version.resultat),
         'empreinte_courante': _empreinte_complete(calepinage.roof_layout, calepinage.resultat),
         'avertissements': avertissements,
+        'refus': _refus_du_geste(calepinage, user),
     }
 
 

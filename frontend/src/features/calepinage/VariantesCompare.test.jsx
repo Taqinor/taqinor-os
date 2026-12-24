@@ -759,6 +759,16 @@ describe('VariantesCompare — revenir au choix précédent (R104-10)', () => {
     for (const phrase of OFFRE.avertissements) expect(zone()).toHaveTextContent(phrase)
   })
 
+  it('un geste que le serveur refuserait n’est pas offert : la raison est dite à la place du bouton', async () => {
+    const refus = 'Devis accepté : révisez-le'
+    serveur({ offre: { ...OFFRE, refus } })
+    rendre()
+    await screen.findByTestId('cal-tableau-variantes')
+    expect(zone()).toHaveTextContent(refus)
+    expect(screen.queryByRole('button', { name: NOM })).not.toBeInTheDocument()
+    expect(zone()).not.toHaveTextContent('Revenir')
+  })
+
   it('revenir appelle l’action du serveur, relit l’atelier et dit la pose exacte', async () => {
     serveur()
     const onRecharger = vi.fn().mockResolvedValue(undefined)

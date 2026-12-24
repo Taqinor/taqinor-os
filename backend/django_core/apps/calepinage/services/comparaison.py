@@ -407,11 +407,11 @@ def hypotheses_comparees(resultats):
             'differences': differences}
 
 
-def retour_possible_servi(calepinage, retenue):
+def retour_possible_servi(calepinage, retenue, user=None):
     """R104-10 — ``retour_possible`` du comparatif (``services.variantes.retour_possible``), lu par ``selectors``."""
     from .variantes import retour_possible
 
-    return retour_possible(calepinage, retenue)
+    return retour_possible(calepinage, retenue, user)
 
 
 def dernier_retour_servi(calepinage):

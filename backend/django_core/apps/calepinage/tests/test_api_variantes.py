@@ -294,6 +294,38 @@ class NePlusRetenirTest(BaseVariantes):
         self.assertEqual(self._post(url_ne_plus_retenir, self.b, api=self.api_sans).status_code, 403)
         self.assertEqual(self._retenues(), [self.b.pk])
 
+    def _devis_accepte(self):
+        from apps.ventes.models import Devis
+
+        devis = Devis.objects.create(company=self.company, client=self.client_a, reference='DEV-R104-10',
+                                     statut=Devis.Statut.ACCEPTE)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=devis)
+
+    def test_devis_accepte_l_offre_porte_le_refus_que_le_geste_repondrait(self):
+        """R104-10-a — jamais un bouton voué au 409 : la raison est servie avec l'offre."""
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+        from django.contrib.auth import get_user_model
+
+        self._devis_accepte()
+        role = Role.objects.create(company=self.company, nom='Responsable R104', permissions=[
+            c for c in DIRECTEUR_PERMISSIONS if c not in {'journal_activite_voir', 'passe_outre_directeur'}])
+        api = self._client(get_user_model().objects.create_user(
+            username='cal_r104_resp', password='x', company=self.company, role=role))
+        offre = api.get(url_comparer(self.calepinage.pk)).data['retour_possible']
+        reponse = self._post(url_ne_plus_retenir, self.b, api=api)
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertEqual(offre['refus'], reponse.data['variante'][0])
+
+    def test_devis_accepte_le_directeur_garde_le_geste(self):
+        """Comme « Retenir » : le Directeur franchit le gel par le dialogue commun, le bouton reste."""
+        from apps.ventes.tests.test_ydocf2_devis_freeze import ENTETE_PASSE_OUTRE
+
+        self._devis_accepte()
+        self.assertIsNone(self.api.get(url_comparer(self.calepinage.pk)).data['retour_possible']['refus'])
+        reponse = self._post(url_ne_plus_retenir, self.b, **ENTETE_PASSE_OUTRE)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+
 
 class ComparerTest(BaseVariantes):
     def test_forme_conforme_au_contrat(self):
