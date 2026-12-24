@@ -106,3 +106,32 @@ export const place = (g) => (g.fin > g.debut ? { gridColumn: `${g.debut + 2} / $
 
 export const cleLigne = (eq) => `e${eq.equipe_id ?? ''}t${eq.technicien_id ?? ''}`
 export const ligneVisee = (eq) => (eq.equipe_id != null ? { equipe_id: eq.equipe_id, equipe_nom: eq.nom } : eq.technicien_id != null ? { technicien_id: eq.technicien_id, nom_personne: eq.nom } : {})
+
+// Des jours d'absence, dits une fois par motif, du premier au dernier : « congé ven. 25 »,
+// « véhicule au garage jusqu'au mer. 30 » (depuis le premier jour affiché), « … mar. 22 au jeu. 24 ».
+export function direAbsences(jours, absents, motifDe) {
+  const court = (d) => `${abrege(d)} ${quantieme(d)}`
+  return jours.map((j) => j.date).filter((d) => absents.has(d)).reduce((l, d) => {
+    const motif = (motifDe(d) ?? 'indisponible').toLowerCase()
+    const suite = l[l.length - 1]
+    if (suite?.motif === motif && decaler(suite.au, 1) === d) suite.au = d
+    else l.push({ motif, du: d, au: d })
+    return l
+  }, []).map((x) => `${x.motif} ${x.au === x.du ? court(x.du) : x.du === jours[0].date ? `jusqu’au ${court(x.au)}` : `${court(x.du)} au ${court(x.au)}`}`)
+}
+
+// La phrase des chantiers déjà placés les jours d'une absence.
+export const direPlaces = ({ liste, jusqua }) => [
+  liste.length > 0 && `Déjà ${liste.length > 1 ? 'placés' : 'placé'} ces jours-là : ${liste.map((x) => `${x.client} (${[...new Set(x.jours)].map((d) => `${abrege(d)} ${quantieme(d)}`).join(', ')})`).join(', ')}. ${liste.length > 1 ? 'Ces chantiers ne bougent' : 'Ce chantier ne bouge'} pas tout seul : changez ${liste.length > 1 ? 'leur' : 'sa'} date.`,
+  jusqua && `Vérifié jusqu’au ${dateLongue(jusqua)}.`].filter(Boolean).join(' ')
+
+export const prenomDe = (u) => (u.first_name ?? '').trim()
+// Le compte du technicien PROPOSÉ : `technicien_id` servi ; sans lui, son nom complet
+// (« Hamza Ouazzani » parmi deux Hamza), puis le prénom. Deux comptes possibles = aucun choisi.
+export function compteDuPropose(id, noms, comptes) {
+  if (id != null) return comptes.find((u) => u.id === id) ?? null
+  const seul = (garde) => { const t = comptes.filter(garde); return t.length === 1 ? t[0] : null }
+  const cles = noms.map(norme).filter(Boolean)
+  return seul((u) => [u.nom, `${prenomDe(u)} ${u.last_name ?? ''}`].some((n) => norme(n) && cles.includes(norme(n))))
+    ?? seul((u) => cles.includes(norme(u.first_name)))
+}
