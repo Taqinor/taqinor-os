@@ -46,7 +46,7 @@ import { toastWithUndo } from '../../lib/toast'
 import { formatDate } from '../../lib/format'
 import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import {
-  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, posable, attendAvantDate, direDossier, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonRemede, phraseConflit, bandeMeteo,
+  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, posable, attendAvantDate, direDossier, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, sansMotifs, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonRemede, phraseConflit, bandeMeteo,
   refusServeur,
 } from './PlanningSemaine.helpers'
 import { Alerte, BandeEquipe, BandeMeteo, Coche, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
@@ -1439,7 +1439,7 @@ export function PlanningSemaine() {
       .then(({ data: d }) => {
         if (!vivant) return
         const h = new Date()
-        setData(d); setErreur(null); setLuA(`${deuxChiffres(h.getHours())}:${deuxChiffres(h.getMinutes())}`)
+        setData(sansMotifs(d)); setErreur(null); setLuA(`${deuxChiffres(h.getHours())}:${deuxChiffres(h.getMinutes())}`)
       })
       .catch(() => { if (vivant) setErreur('Le planning de la semaine n’a pas pu être lu.') })
     return () => { vivant = false }
@@ -1498,7 +1498,7 @@ export function PlanningSemaine() {
   const relire = () => {
     const lundis = quittees.map((s) => s.debut)
     setQuittees([]); setTour((t) => t + 1)
-    Promise.all(lundis.map(async (l) => { try { return (await installationsApi.getPlanningSemaine(l)).data } catch { return null } }))
+    Promise.all(lundis.map(async (l) => { try { return sansMotifs((await installationsApi.getPlanningSemaine(l)).data) } catch { return null } }))
       .then((lues) => setQuittees((l) => [...lues.filter((s) => s && !l.some((x) => x.debut === s.debut)), ...l]))
   }
   const fini = (fait, relu) => { setCible(null); setPlacee(fait ?? null); if (!relu) relire() }

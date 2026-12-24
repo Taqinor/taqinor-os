@@ -169,6 +169,20 @@ export const place = (g) => (g.fin > g.debut ? { gridColumn: `${g.debut + 2} / $
 
 // Les absences d'une ligne. Celle d'une personne reprend les absences servies qui la nomment (le
 // serveur ne les sert que par équipe) : UNE lecture pour l'équipe et pour chacun de ses membres.
+// PLA7-F3 — un compte borné (au moins une ligne « Non visible ») : les absences des lignes qu'il ne lit
+// pas ne s'affichent pas, et celles de son équipe disent « Absent », jamais le motif.
+export function sansMotifs(sem) {
+  const lignes = sem?.equipes ?? []
+  if (!lignes.some((eq) => eq.lecture_partielle)) return sem
+  const lues = lignes.filter((eq) => !eq.lecture_partielle)
+  const memeLigne = (a, b) => (a.equipe_id ?? null) === (b.equipe_id ?? null) && (a.technicien_id ?? null) === (b.technicien_id ?? null)
+  return { ...sem,
+    indisponibilites: sem.indisponibilites?.filter((x) => lues.some((eq) => (eq.equipe_id != null ? eq.equipe_id === x.equipe_id : (x.personnes ?? []).some((n) => norme(n) === norme(eq.nom)))))
+      .map((x) => ({ ...x, libelle: x.toute_l_equipe ? 'Équipe absente' : 'Absent', type: null, type_libelle: null, motif: null })),
+    charge: sem.charge?.map((ch) => (lues.some((eq) => memeLigne(eq, ch))
+      ? { ...ch, raisons_indisponibles: ch.raisons_indisponibles?.map((x) => ({ ...x, libelle: ch.equipe_id != null ? 'absente' : 'absent' })) }
+      : { ...ch, raisons_indisponibles: [], jours_indisponibles: [] })) }
+}
 export function absencesDeLaLigne(indispos, eq) {
   if (eq.equipe_id != null) return indispos.filter((x) => x.equipe_id === eq.equipe_id)
   if (eq.technicien_id == null) return []
