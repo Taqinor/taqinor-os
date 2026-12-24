@@ -262,7 +262,10 @@ def pv_reception(contenu):
 
     corps = c.titre(
         'pv_reception', contenu.get('titre') or libelle('h1_reception', langue),
-        libelle('chapeau_reception', langue, nom=nom),
+        # RC6-1 — « votre installation fonctionne » : mise en service datée.
+        libelle('chapeau_reception' if (contenu.get('options') or {}).get(
+            'mise_en_service_datee', True) else 'chapeau_reception_sans_service',
+            langue, nom=nom),
         contenu.get('reference'), langue)
     corps += c.cartes(
         c.carte(libelle('votre_installation', langue), valeur_sys, detail_sys),

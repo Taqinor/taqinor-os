@@ -531,6 +531,46 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
                 F.date_de_pose_relue(livraison, K.Lecture(object()), 'fr')
                 self.assertEqual(livraison['livraison']['suite'], apres)
 
+    def test_pv_de_reception_n_affirme_que_ce_qui_est_date_ou_coche(self):
+        """Réception RC6-1 — le PV affirmait « votre installation fonctionne »
+        et « notices remises ce jour » avec une mise en service « Date à
+        porter » et aucune case cochée. Chaque affirmation suit SA donnée,
+        l'une sans l'autre, en français et en arabe, sur le PV RENDU."""
+        import datetime
+
+        from apps.documents.contrats import contenu as K
+        from apps.documents.contrats import textes, types as T
+        from apps.documents.tests.test_contrats_dossier import (
+            LecturePure, acte_pur, chantier_pur, vente_pure)
+        phrases = {  # donnée → (langue → les phrases qu'elle seule autorise)
+            'service': {'fr': ('votre installation fonctionne', 'documents et fonctionne,'),
+                        'ar': ('ومنظومتكم تشتغل', 'الوثيقتين وتشتغل،')},
+            'notices': {'fr': ('sont remises au Client ce jour',),
+                        'ar': ('وتُسلَّم إلى الزبون في هذا اليوم دلائل الاستعمال',)}}
+        for service in (False, True):
+            for notices in (False, True):
+                chantier = chantier_pur(
+                    date_mise_en_service=datetime.date(2026, 12, 21) if service else None)
+                for langue in ('fr', 'ar'):
+                    constats = textes.constats_par_defaut(T.RECEPTION)
+                    constats[3]['cochee'] = notices   # « j'ai reçu les notices »
+                    constats[1]['cochee'] = True      # une AUTRE case ne prouve rien
+                    acte = acte_pur(T.RECEPTION, chantier=chantier,
+                                    surcharges={'constats': constats})
+                    lecture = LecturePure(chantier, vente_pure(prix='81000'))
+                    contenu = K.construire_contenu(acte, langue, lecture)
+                    cas = f'{langue} service={service} notices={notices}'
+                    self.assertIs(contenu['options']['mise_en_service_datee'], service, cas)
+                    self.assertIs(contenu['options']['notices_remises'], notices, cas)
+                    texte = ' '.join(texte_html(html_de(contenu)).split())
+                    for phrase in phrases['service'][langue]:
+                        self.assertEqual(phrase in texte, service, f'{cas} : {phrase}')
+                    for phrase in phrases['notices'][langue]:
+                        self.assertEqual(phrase in texte, notices, f'{cas} : {phrase}')
+                    if not service and langue == 'fr':
+                        self.assertIn('Date à porter', texte, cas)
+                        self.assertIn('le travail prévu au contrat a été réalisé', texte, cas)
+
     def test_acte_de_livraison_aucune_phrase_ne_contredit_l_etat_du_chantier(self):
         """Rejeu des droits P45-04 (chantier 73) — l'acte disait « Pose
         commencée le 23 décembre 2026 » PUIS « La pose est programmée dès
