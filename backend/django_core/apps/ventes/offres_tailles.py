@@ -966,7 +966,7 @@ def _carte_moteur(contexte, nb_panneaux, config=None, *, avec_servable=True,
         from apps.ventes.domain.dimensionnement_devis import (
             prix_client_composition)
         if plan is not None:
-            prix = _positif(plan.prix[variante])
+            prix = _positif(plan.prix.get(variante))
         elif getattr(contexte, 'corrige', True):
             prix = _positif(prix_client_composition(
                 vue.get('cout_ttc'), getattr(contexte, 'devis', None),
@@ -1044,7 +1044,7 @@ def _carte_moteur(contexte, nb_panneaux, config=None, *, avec_servable=True,
         if familles:
             carte['familles'] = familles
         _ajouter_toit(carte, contexte, nb_panneaux)
-        cartes[variante] = carte
+        cartes[variante] = avec_la_raison(carte, plan)
     return cartes
 
 
@@ -1668,7 +1668,7 @@ def offres_tailles_publique(devis, data, cles_servies=None):
                           if o.get('cle') in gardees]
     if len(bloc.get('offres') or []) < 2:
         return None
-    return bloc
+    return sans_motif_vendeur(bloc)
 
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -2033,5 +2033,5 @@ from apps.ventes.domain.application_taille import (  # noqa: E402 — fin de mod
     _layout_de_la_taille, _porter_modules_batterie, _resume_applique, _substituer_sur_le_devis,
 )
 from apps.ventes.domain.plan_taille import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
-    compositions_de_la_carte, ecrire_plan, plan_de_la_carte, plan_de_taille,
+    avec_la_raison, compositions_de_la_carte, ecrire_plan, plan_de_la_carte, plan_de_taille, sans_motif_vendeur,
 )

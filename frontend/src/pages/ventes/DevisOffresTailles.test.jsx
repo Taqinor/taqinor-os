@@ -18,6 +18,7 @@ vi.mock('../../api/ventesApi', () => ({
 }))
 
 import { sansRecommande } from '../../test/fixtures/offresTailles'
+import CONTRAT from '../../../../backend/django_core/apps/ventes/contract_samples/offres_tailles.json'
 import ventesApi from '../../api/ventesApi'
 import DevisOffresTailles from './DevisOffresTailles'
 
@@ -359,6 +360,23 @@ describe('DevisOffresTailles — mono-option (pas de batterie servable)', () => 
     // Les prix affichés sont ceux de la variante 'sans' — jamais 'avec' (absente ici).
     expect(within(screen.getByTestId('offre-taille-eco')).getByText(/52 800/)).toBeTruthy()
     expect(within(screen.getByTestId('offre-taille-recommande')).getByText(/71 400/)).toBeTruthy()
+  })
+})
+
+describe('PRIX-CARTE — une taille que le devis refuserait n\'affiche pas de prix', () => {
+  it('la carte dit pourquoi, et une carte chiffrée ne dit rien', async () => {
+    const sansPrix = CONTRAT.api_vendeur.lecture.carte_sans_prix.exemple
+    ventesApi.getOffresTaillesDevis.mockResolvedValue({ data: {
+      editable: true,
+      offres_tailles: { avec_servable: false, offres: [offre(), { ...OFFRE_RECOMMANDE, sans: sansPrix }] },
+    } })
+    renderSection()
+    await waitFor(() => screen.getByTestId('offres-tailles-cartes'))
+    const carte = screen.getByTestId('offre-taille-recommande')
+    expect(within(carte).getByTestId('offre-taille-recommande-prix-indisponible').textContent)
+      .toBe(sansPrix.prix_indisponible)
+    expect(carte.textContent).not.toMatch(/MAD/)
+    expect(screen.queryByTestId('offre-taille-eco-prix-indisponible')).toBeNull()
   })
 })
 

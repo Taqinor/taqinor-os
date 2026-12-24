@@ -289,7 +289,7 @@ class _BasePrixCarte(TestCase):
             return ot.deriver(devis, build_quote_data(devis)) or {'offres': []}
 
     def prix_des_cartes(self, devis):
-        return {offre['cle']: {v: offre[v]['prix_ttc'] for v in ('sans', 'avec') if v in offre}
+        return {offre['cle']: {v: offre[v].get('prix_ttc') for v in ('sans', 'avec') if v in offre}
                 for offre in self.bloc(devis)['offres']}
 
     def totaux(self, devis):
@@ -450,6 +450,46 @@ class CarteDesVillasTests(_BasePrixCarte):
         with self.assertRaisesMessage(ot.ApplicationImpossible, 'villa par villa'):
             self.appliquer(devis)
         self.assertEqual(self.totaux(devis), {'sans': 103200})
+
+
+class CarteSansPrixTests(_BasePrixCarte):
+    """Une taille que le devis REFUSE n'a pas de prix : le vendeur lit pourquoi, le client
+    ne lit aucun chiffre."""
+
+    def _refus(self, devis, nb, phrase, **config):
+        devis = self.regler(devis, nb, **config)
+        carte = next(o for o in self.bloc(devis)['offres'] if o['cle'] == 'recommande')
+        for option in ('sans', 'avec'):
+            for cle in ('prix_ttc', 'prix_par_kwc_ttc', 'payback_annees', 'economies_cumulees_25_ans_mad'):
+                self.assertNotIn(cle, carte.get(option, {}))
+        motif = (carte.get('sans') or carte['avec'])['prix_indisponible']
+        self.assertIn(phrase, motif)
+        with self.assertRaises(ot.ApplicationImpossible) as refus:
+            self.appliquer(devis)
+        self.assertEqual(str(refus.exception), motif)
+        with _sans_etude_horaire():
+            client = ot.offres_tailles_publique(devis, build_quote_data(devis))
+        self.assertIsNotNone(client)
+        self.assertNotIn('prix_indisponible', json.dumps(client, default=str))
+        self.assertNotIn('prix_ttc', json.dumps(
+            next(o for o in client['offres'] if o['cle'] == 'recommande'), default=str))
+
+    def test_quantite_de_panneaux_verrouillee(self):
+        for scenario in SCENARIOS:
+            with self.subTest(scenario=scenario):
+                devis = self.poser_tailles(self.dossier(12, scenario), 10, 12)
+                devis.lignes.filter(designation__startswith='Panneau').update(quantite_manuelle=True)
+                self._refus(devis, 20, 'a été saisie à la main')
+
+    def test_substitution_sur_un_onduleur_remise(self):
+        devis = self.poser_tailles(self.dossier(12), 10, 16)
+        devis.lignes.filter(designation__startswith='Onduleur').update(remise=Decimal('10'))
+        autre = Produit.objects.get(company=self.company, nom__startswith='Onduleur réseau Huawei 12kW')
+        self._refus(devis, 12, 'négociés', equipements={'onduleur_reseau': autre.pk})
+
+    def test_taille_que_les_villas_ne_portent_pas(self):
+        devis = self.poser_tailles(self.villas(self.dossier(12)), 20, 28)
+        self._refus(devis, 9, 'villa par villa')
 
 
 class CartesDesDevisEnvoyesTests(_BasePrixCarte):

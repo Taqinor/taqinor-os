@@ -231,6 +231,12 @@ function TierCard({
               {donneesVariante?.prix_ttc != null ? formatMAD(donneesVariante.prix_ttc, { decimals: 0 }) : '—'}
             </span>
           </div>
+          {/* Le devis refuserait cette taille : la phrase du serveur, à la place du prix. */}
+          {donneesVariante?.prix_indisponible && (
+            <p className="text-xs text-warning" data-testid={`offre-taille-${offre.cle}-prix-indisponible`}>
+              {donneesVariante.prix_indisponible}
+            </p>
+          )}
           <StatChamp label="Économie annuelle"
                      value={donneesVariante?.economie_annuelle_mad != null
                        ? formatMAD(donneesVariante.economie_annuelle_mad, { decimals: 0 }) : null} />

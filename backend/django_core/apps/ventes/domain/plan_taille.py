@@ -60,6 +60,7 @@ class PlanTaille:
     #: ``{'sans'|'avec': CompositionLignes}`` — ce que chaque option vend.
     compositions: dict = field(default_factory=dict)
     #: ``{'sans'|'avec': total TTC}`` — la chaîne de totaux du devis.
+    #: Vide quand ``blocage`` est posé : un prix que le devis refuserait n'est pas un prix.
     prix: dict = field(default_factory=dict)
     avertissements: list = field(default_factory=list)
     #: Phrase française quand le devis ne peut PAS recevoir la taille en l'état.
@@ -591,6 +592,8 @@ def plan_de_taille(contexte, nb_panneaux, config=None):
     atelier = (_AtelierVillas if villas else _Atelier)(contexte, nb_panneaux, config, vendues)
     if not all(atelier.avant.values()) or not atelier.etapes():
         return None
+    if atelier.plan.blocage:
+        atelier.plan.prix.clear()
     return atelier.plan
 
 
@@ -605,6 +608,21 @@ def plan_de_la_carte(contexte, nb_panneaux, config=None):
     except Exception:  # noqa: BLE001 — une carte impossible ne casse pas la page (D-ENF22-BLE001)
         logger.warning('plan de taille impossible à %s panneaux', nb_panneaux, exc_info=True)
         return None
+
+
+def avec_la_raison(carte, plan):
+    """La carte d'un plan bloqué dit au vendeur POURQUOI elle n'a pas de prix."""
+    if plan is not None and plan.blocage:
+        carte['prix_indisponible'] = plan.blocage
+    return carte
+
+
+def sans_motif_vendeur(bloc):
+    """Le bloc du client : la phrase s'adresse au vendeur, la page a déjà la sienne."""
+    for offre in bloc.get('offres') or []:
+        for option in ('sans', 'avec'):
+            (offre.get(option) or {}).pop('prix_indisponible', None)
+    return bloc
 
 
 def compositions_de_la_carte(contexte, nb_panneaux, config, plan, avec_servable):
