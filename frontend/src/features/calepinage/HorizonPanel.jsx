@@ -100,6 +100,7 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
   const [releve, setReleve] = useState(null) // ACAL517 : provenance « relevé téléphone », effacée à toute modification
   const [saisie, setSaisie] = useState({ azimut: '', hauteur: '' })
   const [message, setMessage] = useState(null)
+  const [phase, setPhase] = useState(null) // 'ecriture', puis 'relecture' quand la réponse n'est pas revenue
   // Rejeu (390 × 664) — après « Enregistrer le profil », seule la première ligne du message passait le pli.
   const messageRef = useRef(null)
   useEffect(() => { if (message) messageRef.current?.scrollIntoView?.({ block: 'nearest' }) }, [message])
@@ -215,15 +216,18 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
   }
 
   async function enregistrer() {
-    if (doc.etat !== 'ok' || tourIncomplet) return
+    if (doc.etat !== 'ok' || tourIncomplet || phase) return
     const propres = sortedHorizonPoints(points)
     // ACAL24 — UNE clé, par `layout/section/` ; `null` retire le profil.
     const valeur = propres.length >= 2
       ? { source, points: propres, hauteurMaxDeg: horizonMaxHeightDeg(propres), ...(releve ? { releve } : {}) }
       : null
+    setPhase('ecriture')
     const res = await ecrireSection({
       calepinageId, cle: 'horizonProfile', valeur, empreinte: doc.empreinte, documentVivant, documentLu: doc,
+      surRelecture: () => setPhase('relecture'),
     })
+    setPhase(null)
     if (res.ok) {
       doc.appliquerSection('horizonProfile', valeur, res.empreinte)
       const succes = propres.length >= 2
@@ -416,10 +420,10 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
         <button
           type="button"
           onClick={enregistrer}
-          disabled={doc.etat !== 'ok' || tourIncomplet}
+          disabled={doc.etat !== 'ok' || tourIncomplet || phase !== null}
           className="min-h-11 rounded border border-brass-400/60 px-4 py-2 text-sm font-semibold text-primary-text hover:bg-brass-400/10 disabled:opacity-50"
         >
-          Enregistrer le profil
+          {phase === 'relecture' ? 'Vérification…' : 'Enregistrer le profil'}
         </button>
         {tourIncomplet && !illisible && (
           <p className="text-sm text-amber-300">

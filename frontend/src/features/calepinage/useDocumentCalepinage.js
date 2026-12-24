@@ -149,11 +149,19 @@ export const MESSAGE_RECHARGER = 'La conception a pu changer ailleurs entre-temp
  * est celui que l'écran a lu (`documentLu` = `{document, empreinte}`). Sinon `{data: {empreinte_document: null},
  * aRecharger: true}` : l'appelant garde son ancien jeton, et le prochain enregistrement complet sera refusé (409) au lieu
  * d'effacer le travail d'un collègue.
+ * `surRelecture()` est appelée quand la réponse manque et que la vérification commence.
  */
-export async function enregistrerSectionOuRelire(calepinageId, corps, documentLu = null) {
+export async function enregistrerSectionOuRelire(calepinageId, corps, documentLu = null, surRelecture = null) {
   let relu = null
   const res = await ecrireOuRelire(
-    () => calepinageApi.calepinages.enregistrerSectionLayout(calepinageId, corps),
+    async () => {
+      try {
+        return await calepinageApi.calepinages.enregistrerSectionLayout(calepinageId, corps)
+      } catch (err) {
+        if (estDelaiDepasse(err)) surRelecture?.()
+        throw err
+      }
+    },
     calepinageId, corps.base_empreinte, (document) => {
       if (!sectionPortee(document, corps)) return false
       relu = document
@@ -176,7 +184,7 @@ export async function enregistrerSectionOuRelire(calepinageId, corps, documentLu
  * demande de recharger (voir `enregistrerSectionOuRelire`) : l'écran le dit.
  */
 export async function ecrireSection({
-  calepinageId, cle, valeur, empreinte, documentVivant = null, documentLu = null,
+  calepinageId, cle, valeur, empreinte, documentVivant = null, documentLu = null, surRelecture = null,
 }) {
   const base = documentVivant?.empreinte || empreinte
   // `''` = jeton d'un document encore vide (ACAL360) ; `null` = jamais lu.
@@ -184,7 +192,9 @@ export async function ecrireSection({
     return { ok: false, conflit: false, motif: MESSAGE_ILLISIBLE }
   }
   try {
-    const res = await enregistrerSectionOuRelire(calepinageId, { cle, valeur, base_empreinte: base }, documentLu)
+    const res = await enregistrerSectionOuRelire(
+      calepinageId, { cle, valeur, base_empreinte: base }, documentLu, surRelecture,
+    )
     const apres = res?.data?.empreinte_document ?? null
     if (documentVivant?.appliquerSection) {
       documentVivant.appliquerSection(cle, valeur, apres)

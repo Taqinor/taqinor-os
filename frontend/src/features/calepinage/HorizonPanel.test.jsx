@@ -252,6 +252,26 @@ describe('HorizonPanel — écriture restée sans réponse', () => {
     expect(espions.enregistrerSectionLayout.mock.calls[1][1].base_empreinte).toBe('E0')
   })
 
+  it('pendant la vérification le bouton le dit et ne réécrit pas', async () => {
+    const lu = { data: { roof_layout: { horizonProfile: { source: 'saisie', points } }, empreinte_document: 'E0' } }
+    let finir = null
+    espions.layout.mockResolvedValue(lu)
+    espions.enregistrerSectionLayout.mockImplementation((id, corps) => {
+      espions.layout.mockImplementation(() => new Promise((resolve) => {
+        finir = () => resolve({ data: { roof_layout: { horizonProfile: corps.valeur }, empreinte_document: 'E1' } })
+      }))
+      return Promise.reject(delai)
+    })
+    await enregistrer()
+    const bouton = await screen.findByRole('button', { name: 'Vérification…' })
+    expect(bouton).toBeDisabled()
+    fireEvent.click(bouton)
+    finir()
+    expect(await screen.findByText(/Profil d’horizon enregistré/)).toBeInTheDocument()
+    expect(espions.enregistrerSectionLayout).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Enregistrer le profil' })).toBeEnabled()
+  })
+
   it('la relecture porte l’ancien état : l’échec est dit', async () => {
     let lectures = 0
     espions.layout.mockImplementation(async () => {
