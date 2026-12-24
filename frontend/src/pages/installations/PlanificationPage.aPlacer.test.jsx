@@ -43,9 +43,9 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
       return document.querySelector('.pl-placer .pl-cote__titre').textContent
     }
     expect(lot3().a_placer).toHaveLength(2)
-    expect(await titre(1)).toBe('À placer 1 chantierprêt à poser, avec ou sans date')
-    expect(await titre(7)).toBe('À placer 7 chantiersprêts à poser, avec ou sans date')
-    expect(await titre(0)).toBe('À placer Aucun chantierprêt à poser, avec ou sans date')
+    expect(await titre(1)).toBe('À placer 1 prêt à poser, daté ou non')
+    expect(await titre(7)).toBe('À placer 7 prêts à poser, datés ou non')
+    expect(await titre(0)).toBe('À placer Aucun prêt à poser, daté ou non')
     // Clé absente : aucun nombre, rien n'est recompté ici.
     expect((await titre(undefined)).trim()).toBe('À placer')
   })
