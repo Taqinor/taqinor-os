@@ -23,7 +23,9 @@ test('zéro écriture serveur nouvelle : le seul PATCH est updateIntervention', 
   assert.deepEqual([...new Set(ecritures)].sort(),
     // 2026-12-19 — ACHT1331 : le dialogue « Planifier la pose » appelle
     // `planifierPose`, route serveur `planifier-pose` qui existait déjà.
-    ['creerInterventionsStandard', 'planifierPose', 'updateIntervention'],
+    // 2026-12-24 — ACHT1900 (décision de Reda du 23/12) : saisie et retrait d'une
+    // indisponibilité d'équipe, routes du contrat `saisie_indisponibilite`.
+    ['creerInterventionsStandard', 'planifierPose', 'retirerIndisponibilitesEquipe', 'saisirIndisponibiliteEquipe', 'updateIntervention'],
     'un appel d\'écriture inattendu est apparu dans la page')
   // …et cet endpoint existe déjà côté client (aucune route inventée).
   assert.match(API, /updateIntervention: \(id, data(?:, config)?\) => api\.patch\(/)

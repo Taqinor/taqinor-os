@@ -167,7 +167,7 @@ etape('PF4-ADRG149-exports-chantiers', ['ADRG149'], async ({ page, suivi, testIn
   expect(di.codes.includes('installation_export'), 'Given : Directeur avec installation_export').toBe(true)
   // Chantier « réceptionné » (dans le parc), rattaché à un devis du Commercial responsable : visible aux deux écrans.
   const o = await chantierDe(page.request, m, 'ADRG149', cr, 'receptionne')
-  const stockage = { 'taqinor.chantiers.view': 'liste' }
+  const stockage = { 'taqinor.chantiers.view': 'tableau' }
   try {
     const exporterTableau = (p) => p.getByRole('button', { name: 'Exporter', exact: true })
     const exporterExcel = (p) => p.getByRole('button', { name: /Exporter Excel/ })

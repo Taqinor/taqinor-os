@@ -25,6 +25,7 @@ vi.mock('../../api/tiersApi', () => ({
 
 import stockApi from '../../api/stockApi'
 import tiersApi from '../../api/tiersApi'
+import { exempleContrat } from '../../test/fixtures/contractSamples'
 import FournisseursStock from './FournisseursStock'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
@@ -55,7 +56,7 @@ function renderPage() {
 describe('FournisseursStock — anti-doublon exact email à la création (AUDV22)', () => {
   it('un email déjà porté par un tiers affiche un avertissement et refuse le premier submit', async () => {
     tiersApi.verifierDoublon.mockResolvedValue({
-      data: { ice_matches: [], email_matches: [{ id: 3, nom: 'Fournisseur Existant', roles: { fournisseur: true } }] },
+      data: { ...exempleContrat('tiers', 'verifier_doublon', 'exemple_vide'), email_matches: [{ id: 3, nom: 'Fournisseur Existant', roles: { fournisseur: true } }] },
     })
     renderPage()
     await screen.findByRole('grid', { name: 'Fournisseurs' })
@@ -73,7 +74,7 @@ describe('FournisseursStock — anti-doublon exact email à la création (AUDV22
 
   it('le second submit crée malgré le doublon signalé', async () => {
     tiersApi.verifierDoublon.mockResolvedValue({
-      data: { ice_matches: [], email_matches: [{ id: 3, nom: 'Fournisseur Existant', roles: { fournisseur: true } }] },
+      data: { ...exempleContrat('tiers', 'verifier_doublon', 'exemple_vide'), email_matches: [{ id: 3, nom: 'Fournisseur Existant', roles: { fournisseur: true } }] },
     })
     renderPage()
     await screen.findByRole('grid', { name: 'Fournisseurs' })
@@ -92,7 +93,7 @@ describe('FournisseursStock — anti-doublon exact email à la création (AUDV22
 
   it('sans doublon, le premier submit crée directement', async () => {
     tiersApi.verifierDoublon.mockResolvedValue({
-      data: { ice_matches: [], email_matches: [] },
+      data: exempleContrat('tiers', 'verifier_doublon', 'exemple_vide'),
     })
     renderPage()
     await screen.findByRole('grid', { name: 'Fournisseurs' })

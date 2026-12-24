@@ -293,3 +293,79 @@ class MaterielChantiersTests(TestCase):
         self.assertEqual([j['date'] for j in data['poses_7_jours']['par_jour']],
                          [jour.isoformat(), (jour + timedelta(days=7)).isoformat()])
         self.assertEqual(data['poses_7_jours']['avec_manque'], 2)
+
+
+class ContratLot3MaterielTests(TestCase):
+    """Lot 3 — ACHT1513 : forme de ``a_charger`` (une sortie de demain sans
+    liste de chargement préparée est servie, ``lignes`` vide)."""
+    setUp = MaterielChantiersTests.setUp
+    _chantier = MaterielChantiersTests._chantier
+    _bom = MaterielChantiersTests._bom
+    _get = MaterielChantiersTests._get
+
+    def test_forme_lot3_a_charger_sert_la_sortie_de_demain_sans_liste(self):
+        from apps.installations.models import Equipe, Intervention
+        demain = date.today() + timedelta(days=1)
+        inst = self._chantier('CH-M-L3', self._bom(), pose=demain,
+                              statut=Installation.Statut.EN_COURS)
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
+        interv = Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            date_prevue=demain, equipe_ref=equipe)
+        groupes = self._get()['a_charger']['equipes']
+        self.assertEqual(len(groupes), 1)
+        g = groupes[0]
+        self.assertEqual(set(g), set(CONTRAT['exemple']['a_charger']['equipes'][0]))
+        self.assertEqual((g['installation_id'], g['intervention_id'], g['equipe'], g['lignes']),
+                         (inst.pk, interv.pk, 'Équipe Hamza', []))
+        self.assertEqual((g['jour_rang'], g['jour_total']), (1, 1))
+
+    def test_acht1513_un_chantier_date_du_materiel_est_dans_la_grille_du_planning(self):
+        """ACHT1513 — Villa Idrissi : datée dans le Matériel (« équipe à
+        choisir »), elle est dans la grille du Planning à la même date ; et
+        une pose datée demain sans intervention est dite dans « à charger »."""
+        from apps.installations import planning_semaine
+        demain = date.today() + timedelta(days=1)
+        idrissi = self._chantier('CH-M-IDR', self._bom(coffret=0), pose=demain,
+                                 statut=Installation.Statut.PLANIFIE)
+        data = self._get()
+        ligne = next(c for c in data['chantiers'] if c['installation_id'] == idrissi.pk)
+        self.assertEqual((ligne['date_pose'], ligne['equipe']), (demain.isoformat(), None))
+        lundi = demain - timedelta(days=demain.weekday())
+        if demain.weekday() == 6:   # la grille va du lundi au samedi
+            lundi = demain
+        grille = planning_semaine.planning_semaine(
+            self.company, Installation.objects.filter(company=self.company), self.admin, lundi)
+        dans_la_grille = {(j['date'], c['installation_id']) for e in grille['equipes']
+                          for j in e['jours'] for c in j['cartes']}
+        self.assertIn((ligne['date_pose'], idrissi.pk), dans_la_grille)
+        sortie = next(g for g in data['a_charger']['equipes']
+                      if g['installation_id'] == idrissi.pk)
+        self.assertEqual((sortie['equipe'], sortie['intervention_id'], sortie['lignes']),
+                         (None, None, []))
+
+    def test_acht1513_technicien_lit_la_sortie_de_demain(self):
+        """D-CHL5-10 tient : sans droit d'achat, ``{date, a_charger}`` seulement,
+        et la sortie de demain y est (même lecture que le Planning)."""
+        from apps.installations.models import Equipe, Intervention
+        role = Role.objects.create(company=self.company, nom='Technicien',
+                                   permissions=['installation_voir'])
+        tech = User.objects.create_user(username='tech-1513', password='x',
+                                        company=self.company, role=role)
+        demain = date.today() + timedelta(days=1)
+        inst = self._chantier('CH-M-T', self._bom(), pose=demain,
+                              statut=Installation.Statut.EN_COURS)
+        inst.technicien_responsable = tech
+        inst.save(update_fields=['technicien_responsable'])
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
+        equipe.membres.add(tech)
+        Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            date_prevue=demain, equipe_ref=equipe, technicien=tech)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(tech)}')
+        r = api.get(URL)
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        self.assertEqual(set(r.data), {'date', 'a_charger'})
+        self.assertEqual([g['installation_id'] for g in r.data['a_charger']['equipes']],
+                         [inst.pk])
