@@ -17,17 +17,23 @@ import json
 import pathlib
 import re
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import SimpleTestCase
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from apps.calepinage.models import Calepinage, ParametresCalepinage
 from apps.calepinage.permissions import CAL_VOIR
 from apps.calepinage.services.electrique import (
     CLE_ENTREE, EntreeInvalide, enregistrer_entree,
 )
+from apps.crm.models import Client
 from apps.roles.models import Role
 from apps.stock.models import FicheTechnique, Produit
+from apps.ventes.models import Devis
 
 from .test_api_liste import BaseApiCalepinage, url_detail
 
@@ -599,3 +605,48 @@ class EcritureSansDroit(BaseValidation):
         self.assertEqual(reponse.status_code, 403, reponse.data)
         self.calepinage.refresh_from_db()
         self.assertEqual(self.calepinage.resultat[CLE_ENTREE], self.entree_initiale)
+
+
+class EvaluationEnLectureSeule(BaseValidation):
+    """Lot 69 — ``evaluer-electrique`` calcule et n'écrit RIEN : l'écran en lecture seule
+    peut l'appeler. Aucune requête d'écriture, quelle que soit la cause de la lecture seule."""
+
+    def setUp(self):
+        super().setUp()
+        self.url = f'{url_detail(self.calepinage.pk)}evaluer-electrique/'
+        # Un écart de longueur HORS TOLÉRANCE : le cas où CAL170 journalise (à
+        # l'enregistrement du plan, jamais ici).
+        ecart = mock.patch(
+            'apps.calepinage.services.electrique._longueur_chaine_retenue',
+            return_value={'hors_tolerance': True, 'longueur': 12,
+                          'longueur_dossier': 9, 'ecart': 3})
+        ecart.start()
+        self.addCleanup(ecart.stop)
+
+    def _poster(self, api):
+        with CaptureQueriesContext(connection) as requetes:
+            reponse = api.post(self.url, {}, format='json')
+        ecritures = [r['sql'] for r in requetes.captured_queries
+                     if r['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))]
+        return reponse, ecritures
+
+    def test_modifiable_puis_devis_accepte_aucune_ecriture(self):
+        reponse, ecritures = self._poster(self.api)
+        self.assertEqual((reponse.status_code, ecritures), (200, []), reponse.data)
+        client = Client.objects.create(company=self.company, nom='Client lot 69')
+        devis = Devis.objects.create(company=self.company, client=client,
+                                     reference='DEV-LOT69-1', statut='accepte')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=devis)
+        reponse, ecritures = self._poster(self.api)
+        self.assertEqual((reponse.status_code, ecritures), (200, []), reponse.data)
+
+    def test_archive_et_lecteur_refuses_sans_ecriture(self):
+        role = Role.objects.create(company=self.company, nom='Lecteur éval', permissions=[CAL_VOIR])
+        lecteur = self._client(get_user_model().objects.create_user(
+            username='lot69_evaluation', password='x', company=self.company, role=role))
+        reponse, ecritures = self._poster(lecteur)
+        self.assertEqual((reponse.status_code, ecritures), (403, []), reponse.data)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(archive_le=timezone.now())
+        reponse, ecritures = self._poster(self.api)
+        self.assertEqual((reponse.status_code, ecritures), (409, []), reponse.data)
+        self.assertIn('archivé', str(reponse.data))
