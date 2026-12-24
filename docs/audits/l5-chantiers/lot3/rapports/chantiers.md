@@ -314,3 +314,76 @@ la maquette a des cartes de 145 et 162 px : 162 (Omar Tazi, sans type), 163 (ré
 phrase « à régler » prend déjà deux lignes. À 1280 : 178 à 213. Un test jsdom ne mesure pas une hauteur : vitest tient le texte
 court et les deux lignes, la hauteur est tenue par la mesure ci-dessus.
 Captures : `lot3/preuves/chantiers-tour6/`.
+
+## Réponse au tour 6
+
+D'après le message : `verdicts-6/` n'était pas dans l'intégration à mon fetch. Mesures Chromium, **réponses serveur simulées**.
+Tests : `KanbanView.vx192.test.jsx` (K), `InstallationsPage.cht28.test.jsx` (P), `axiosRefreshRace.test.mjs` (A).
+
+| Point | État | SHA | Test / raison |
+|---|---|---|---|
+| C5-1 numéro de série | **NON FAIT, serveur** | `68d3ed31a2` (écran, tour 5) | voir « À router » ; l'écran envoie déjà la requête |
+| C5-2 « Passer outre », un pas | fait | `4f4ac000b4` | A « passe-outre court » ; une phrase, le motif, le champ. Un saut de plusieurs étapes garde le refus et ses conséquences (stock sorti, garantie) |
+| C5-3 réserves ouvertes | fait | `6d497b36dc` | K « … réserve(s) ouverte(s) » ; seconde ligne lue dans `reserves_ouvertes`, l'argent garde la première ; carte et Liste |
+| C5-4 « reprise » (Kasbah) | **NON FAIT, serveur** | — | la liste ne sert que « En retard de N jours » et aucune date de reprise ; l'écran l'affiche entière dès qu'elle est servie (K, tour 5) |
+| C5-6 cadre effacé | fait | `92ff732a32` | P « « Mes chantiers » vide puis « Tous » » ; cadre et cartes grises jusqu'à la réponse (2,5 s simulées) |
+| C5-8 mots du type | fait | `f235313d28` | K « C5-8 » ; mots servis, ceux de la fiche. Coût : « Industriel / Commercial » prend deux lignes, carte plus haute de 16 px |
+| C6-2 manques cachés | **écran prêt, serveur à faire** | `33abeb5867` | K « manques servis en plus » ; une seule phrase est servie aujourd'hui, rien ne change donc encore à l'écran |
+| C6-3 rien ne bouge | fait | `a31004162d` | K « carte lâchée » ; « Passage à « … » en cours… » dès le lâcher, carte ni ouvrable ni glissable |
+| C5-9, C5-10 | non faits | — | attendent Reda |
+
+**À router au serveur (aucun n'est dans les branches poussées à cette date).**
+- C5-1 : `GET /api/django/installations/chantiers/?search=SN-ATLAS-0001`. Ajouter à `InstallationViewSet.search_fields`
+  (`views/installation.py`) `interventions__serials__numero_serie` et `equipements__numero_serie`, chaque chantier une seule fois.
+  L'invite garde « numéro de série » : c'est vrai pour les numéros déjà au parc, faux pour ceux relevés sur le toit. Si le serveur ne
+  le fait pas dans ce lot, retirer ces mots.
+- C5-4 : `carte_chantier.py::etat_et_action`, attendu « En retard de 2 jours, reprise dim. 27 déc. ».
+- C6-2 : `carte_chantier.py::_etape_avant_pose` s'arrête au premier manque. Servir les suivants dans
+  `etat_carte.autres`, liste de phrases (`["Client à confirmer", "Date de pose à fixer"]`), vide ou absente s'il n'y en a pas. L'écran dit
+  alors « + 2 autres » et les nomme au survol et au lecteur d'écran.
+
+Hauteurs à 1440 px : 145 à 183 px avec les réserves et le type en entier (maquette : 145 et 162).
+Captures : `lot3/preuves/chantiers-verdict6/`.
+
+### P46-06 (rejeu des droits) — le compte du technicien : **serveur, rien à corriger à l'écran**
+
+Le titre « N chantiers en cours » est l'écran « Tous les chantiers » : il affiche tel quel `en_cours` servi par la synthèse, et les cartes la
+liste servie. Lu dans le code, pas rejoué sur un serveur. Trois lectures à aligner :
+
+| Route | Portée aujourd'hui |
+|---|---|
+| `GET /api/django/installations/chantiers/` | `InstallationViewSet.get_queryset` → `scoper_chantiers` : responsable ou créateur, jamais l'affecté |
+| `GET /api/django/installations/chantiers/synthese/` (`en_cours`, compteurs) | même `get_queryset` |
+| `GET /api/django/installations/chantiers/?mine=1` | en plus, `technicien_responsable = lui` seulement |
+
+La portée du Planning est `planning_semaine.py::_miennes` : interventions affectées, équipe dont il est membre ou chef, équipe ponctuelle.
+`selectors.py::scoper_chantiers_du_technicien` existe déjà mais ne lit que `Intervention.technicien`, pas les équipes : le reprendre tel
+quel laisserait un écart avec le Planning. À décider en connaissance de cause : le commentaire de `get_queryset` borne exprès les listes
+(ACHT50, ACHT79) ; ces chantiers de plus deviennent visibles au technicien, l'écriture doit rester bornée.
+
+## Réponse au tour 7
+
+`verdicts-7/` n'était pas dans l'intégration à mon fetch. Mesures Chromium, **réponses serveur simulées**. Chaque correction a un test vu rouge avant.
+
+| Point | État | SHA | Test / raison |
+|---|---|---|---|
+| C5-1 numéro de série | **NON FAIT, serveur** (déjà dit aux tours 5 et 6) | — | terme suivi jusqu'à la requête, ci-dessous |
+| C6-2 manques cachés | **moitié faite** | `adb31b98b0` | « Date de pose à fixer » (Idrissi) en seconde ligne, lue dans `date_pose` servi nul. « Client à confirmer » (Bennani) : la liste ne le sert pas, **serveur** ; « + N autres », sur sa ligne, s'affiche dès que `etat_carte.autres` est servi |
+| C7-1 un chantier au lieu de trois | **serveur** | — | aucun filtre « responsable » à l'écran : « Tous » n'envoie ni `mine` ni technicien, « Mes chantiers » envoie `?mine=only`, que le serveur traduit par `technicien_responsable=lui` |
+| C7-2 type sur deux lignes | fait | `d6be5cfac0` | une ligne ; le mot trop long se coupe (« Industriel / Com… · 16 kWc »), entier au survol et au lecteur d'écran, la puissance jamais. Les mots entiers ne tiennent pas dans 153 px |
+| Recherche « kasbah marrakech » | fait | `a6d497e5b6` | chaque mot est cherché dans tous les champs |
+| Kasbah « reprise » | **NON FAIT, serveur** | — | aucune date de reprise n'est servie (`carte_chantier.py::etat_et_action`) |
+| `#fff` en dur | poussé | `6039c228ef` | `node --test` vert |
+
+**C5-1, le terme suivi de bout en bout.**
+1. À l'écran, taper `SN-ATLAS-0001` envoie, relevé au navigateur : `GET /api/django/sav/equipements/?search=SN-ATLAS-0001&page=1&page_size=200`
+   et `GET /api/django/installations/chantiers/?search=SN-ATLAS-0001&page=1&page_size=200`. Le terme part donc au serveur.
+2. La vraie requête SQL de la seconde route, construite avec le code du dépôt sans base, ne lit que : référence, nom et prénom du client,
+   ville, référence du devis, nom de l'installateur. **Aucun numéro de série.** La première ne lit que le parc posé.
+3. Les numéros relevés pendant une intervention sont dans `installations_componentserial` (`slot_cle` = l'emplacement).
+4. Correction : ajouter `interventions__serials__numero_serie` et `equipements__numero_serie` à `InstallationViewSet.search_fields`
+   (`views/installation.py`). Vérifié de la même façon : les deux chemins existent, la requête lit alors
+   `installations_componentserial.numero_serie` et `sav_equipement.numero_serie` dans un `EXISTS`, donc sans doublon. L'écran n'a rien à changer.
+   Pour le Technicien, le chantier doit aussi être dans sa portée (C7-1).
+
+Hauteurs à 1440 px : 144 à 183 px. Capture : `lot3/preuves/chantiers-verdict7/`.

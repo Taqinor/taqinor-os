@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
@@ -150,24 +150,44 @@ function GesteNouvelles({ l, vers, className, onFait }) {
 /* Un message prêt pour le client : lien du serveur, aperçu, puis WhatsApp ; `noter`
    enregistre le geste quand le serveur sait le faire. Le lien ne se fabrique JAMAIS ici : la
    garde de contact (client opposé, 409) est au serveur, et son motif est affiché tel quel.
-   Verdict 5 (AU4-2) — jamais de lien sans destinataire : refus ou lien sans numéro, le motif
-   prend la place du bouton. */
+   Verdict 5 (AU4-2) — jamais de lien sans destinataire : refus ou lien sans numéro, le bouton
+   est inactif et le motif servi se lit dessous. */
 const SANS_CONTACT = 'WhatsApp indisponible : pas de contact de site sur ce chantier.'
-function GesteMessage({ id, reference, vers, className, libelle, repli, titre, message, conseil, noteAuJournal = '', noter = null }) {
+const lienVersQuelquun = (data) => /wa\.me\/\d/.test(data?.wa_url ?? '')
+const motifDuRefus = (err) => frenchError(err, 'Ce client ne peut pas être contacté.')
+// AU7-2 — pas de libellé provisoire : ce qui n'est pas encore su se dit, bouton inactif.
+const EnVerification = ({ className }) => <button type="button" className={`${className} ch-auj__bouton--attente`} disabled aria-busy="true">Vérification…</button>
+
+function GesteMessage({ id, reference, vers, className, libelle, repli, titre, message, conseil, noteAuJournal = '', noter = null, attente = false }) {
   const responsable = useIsAdminOrResponsable()
   const gerer = useDroitMetier('installation_gerer')
   const [apercu, setApercu] = useState(null)
   const [occupe, setOccupe] = useState(false)
   const [motif, setMotif] = useState(null)
-  if (!responsable || !gerer) return <Link to={vers} state={DEPUIS_ICI} className={className}>{repli}</Link>
+  const [garde, setGarde] = useState(false)
+  const idMotif = useId()
+  const permis = responsable && gerer
+  // AU6-3 — le refus se sait AVANT l'appui : la même lecture, gardée par le serveur, à l'affichage.
+  // Tant qu'elle n'a pas répondu, « Vérification… » : jamais actif par défaut. En échec elle ne dit
+  // rien : l'appui la refait, et dit alors son erreur.
+  useEffect(() => {
+    if (!permis) return undefined
+    let vivant = true
+    Promise.resolve().then(() => installationsApi.getLienWhatsappChantier(id, ''))
+      .then((r) => { if (vivant && r?.data && !lienVersQuelquun(r.data)) setMotif(r.data.motif || SANS_CONTACT) })
+      .catch((err) => { if (vivant && err?.response?.status === 409) setMotif(motifDuRefus(err)) })
+      .finally(() => { if (vivant) setGarde(true) })
+    return () => { vivant = false }
+  }, [permis, id])
+  if (!permis) return <Link to={vers} state={DEPUIS_ICI} className={className}>{repli}</Link>
   const ouvrir = async () => {
     setOccupe(true)
     try {
       const { data } = await installationsApi.getLienWhatsappChantier(id, message)
-      if (/wa\.me\/\d/.test(data?.wa_url ?? '')) setApercu({ reference, message, url: null, wa_url: data.wa_url })
+      if (lienVersQuelquun(data)) setApercu({ reference, message, url: null, wa_url: data.wa_url })
       else setMotif(data?.motif || SANS_CONTACT)
     } catch (err) {
-      if (err?.response?.status === 409) setMotif(frenchError(err, 'Ce client ne peut pas être contacté.'))
+      if (err?.response?.status === 409) setMotif(motifDuRefus(err))
       else toast.error(frenchError(err, 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.'))
     } finally { setOccupe(false) }
   }
@@ -183,7 +203,13 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
       toast.error(`WhatsApp s’est ouvert, mais le geste n’a pas été noté au journal : la ligne reste affichée.${typeof d === 'string' ? ` ${d}` : ''}`)
     } finally { setOccupe(false) }
   }
-  if (motif) return <span className="ch-auj__motif" role="status">{motif}</span>
+  if (attente || !garde) return <EnVerification className={className} />
+  if (motif) return (
+    <div className="ch-auj__refus">
+      <button type="button" className={className.replace(' ch-auj__bouton--or', '')} disabled aria-describedby={`${idMotif}-motif`}>{libelle}</button>
+      <span id={`${idMotif}-motif`} className="ch-auj__motif" role="status">{motif}</span>
+    </div>
+  )
   return (<>
     <button type="button" className={className} disabled={occupe} onClick={ouvrir}>{libelle}</button>
     <ApercuWhatsAppDialog apercu={apercu} titre={titre}
@@ -193,11 +219,22 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
   </>)
 }
 
-function BoutonRegler({ l, vers, or, jour, onFait }) {
+/* « Replanifier » s'ouvre sur la journée de pose encore à venir, celle que la semaine affiche (à
+   déplacer d'abord), avec sa date d'avant : le dialogue sait alors qu'une pose de plusieurs jours part
+   de son premier jour. Aucune journée à venir (retard) : le champ reste vide, la date est à choisir. */
+function poseAVenir(donnees, l) {
+  const jours = (donnees.jours ?? []).flatMap((j) => j.lignes.map((x) => ({ ...x, date: j.date })))
+    .filter((x) => x.installation_id === l.installation_id && (x.a_deplacer || /, (pose|jour \d+)$/i.test(x.libelle)))
+  const date = (jours.find((x) => x.a_deplacer) ?? jours[0])?.date
+  const retard = donnees.synthese?.retards?.find((r) => r.installation_id === l.installation_id)?.jours_retard
+  return { ...(date ? { date, ancienne_date: date } : {}), ...(retard ? { retard_jours: retard } : {}) }
+}
+
+function BoutonRegler({ l, vers, or, donnees, onFait }) {
   const classe = or ? 'ch-auj__bouton ch-auj__bouton--or' : 'ch-auj__bouton'
   if (PLANIFIER.has(l.geste)) {
     return <GestePlanifier cible={{ installation_id: l.installation_id, reference: l.reference, client: clientDe(l), replanifier: l.geste === 'replanifier_prevenir',
-      ...(l.genre === 'pose_sans_equipe' ? { date: jour } : {}) }} libelle={libelleDe(l)} className={classe} onFait={onFait} />
+      ...(l.genre === 'pose_sans_equipe' ? { date: donnees.date } : l.geste === 'replanifier_prevenir' ? poseAVenir(donnees, l) : {}) }} libelle={libelleDe(l)} className={classe} onFait={onFait} />
   }
   if (l.genre === 'acompte') return <GesteAcompte t={l.tranche} vers={vers} className={classe} />
   if (l.geste === 'commander_manques') return <GesteCommander installationId={l.installation_id} client={clientDe(l)} libelle={l.bouton} className={classe} onFait={onFait} />
@@ -212,6 +249,7 @@ const SANS_DROIT = {
   pose_sans_equipe: { bouton: 'Ouvrir le planning', geste: 'ouvrir_planning' },
   pose_a_deplacer: { bouton: 'Ouvrir le planning', geste: 'ouvrir_planning' },
   pose_a_confirmer: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
+  dossier: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
 }
 const sansImpasse = (l) => (!l.bouton && SANS_DROIT[l.genre] ? { ...l, ...SANS_DROIT[l.genre], lecture: true } : l)
 
@@ -236,7 +274,8 @@ function argentDu(donnees) {
 /* Verdict 3 (4) — le mot de la fiche : « Demander l'acompte » tant qu'il n'est pas facturé,
    « Relancer l'acompte » une fois facturé. La synthèse ne sert pas cet état : il est lu dans le
    bloc argent du chantier, dont la prochaine échéance est la première PAS ENCORE facturée.
-   `undefined` = pas lue ou illisible : « Demander », le mot du serveur. */
+   `undefined` = pas encore lue ; `ILLISIBLE` : « Demander », le mot du serveur. */
+const ILLISIBLE = {}
 const estAcompte = (t) => String(t.cle).split('#')[0] === 'acompte'
 // Montant non servi à ce lecteur : le libellé seul décide.
 const aFacturer = (e, t) => e?.a_facturer === true && e.libelle === t.libelle
@@ -247,8 +286,8 @@ function useProchaineEcheance(id) {
   useEffect(() => {
     let vivant = true
     Promise.resolve().then(() => installationsApi.getChantierArgent(id))
-      .then((r) => { if (vivant && r?.data) setEcheance(r.data.prochaine_echeance ?? null) })
-      .catch(() => {})
+      .then((r) => (r?.data ? r.data.prochaine_echeance ?? null : ILLISIBLE)).catch(() => ILLISIBLE)
+      .then((e) => { if (vivant) setEcheance(e) })
     return () => { vivant = false }
   }, [id])
   return echeance
@@ -256,12 +295,12 @@ function useProchaineEcheance(id) {
 
 function GesteAcompte({ t, vers, className = 'ch-auj__bouton' }) {
   const echeance = useProchaineEcheance(t.installation_id)
-  const facture = echeance !== undefined && !aFacturer(echeance, t)
+  const facture = echeance !== undefined && echeance !== ILLISIBLE && !aFacturer(echeance, t)
   const du = montant(t.montant_ttc)
   const verbe = facture ? 'Relancer' : 'Demander'
   const somme = du === null ? '' : ` (${du} DH TTC)`
   return (
-    <GesteMessage id={t.installation_id} reference={t.reference} vers={vers} className={className} libelle={`${verbe} l’acompte`} repli="Ouvrir la fiche"
+    <GesteMessage id={t.installation_id} reference={t.reference} vers={vers} className={className} attente={echeance === undefined} libelle={`${verbe} l’acompte`} repli="Ouvrir la fiche"
       titre={`${verbe} l’acompte : ${clientDe(t)}`} conseil="Relisez le message, puis envoyez-le dans WhatsApp."
       message={facture
         ? `Bonjour, l’acompte de votre installation solaire${somme} reste à régler. N’hésitez pas à nous répondre ici pour toute question.`
@@ -273,6 +312,7 @@ function GesteAcompte({ t, vers, className = 'ch-auj__bouton' }) {
 // cette tranche qui reste à facturer ; déjà facturée, ou état illisible, il ouvre la fiche.
 function LienTranche({ t, vers }) {
   const echeance = useProchaineEcheance(t.installation_id)
+  if (echeance === undefined) return <EnVerification className="ch-auj__bouton" />
   return <Link to={vers} state={DEPUIS_ICI} className="ch-auj__bouton">{aFacturer(echeance, t) ? 'Facturer sur la fiche' : 'Ouvrir la fiche'}</Link>
 }
 
@@ -367,6 +407,9 @@ function usePlanning(donnees, lisible) {
    S'ajoutent les conflits que seul le Planning donne. Un conflit = une ligne : même identité, ou déjà
    dit par la ligne de manque de l'un de ses chantiers. */
 const ROUGES = new Set(['pose_sans_equipe', 'conflit', 'pose_a_deplacer', 'acompte', 'retard', 'manque'])
+// AU6-1 — le niveau servi (celui de la carte et de la fiche) vaut le genre : un fait que cette liste
+// ne connaît pas encore est rouge dès que la carte le dit « à régler ».
+const estRouge = (l) => ROUGES.has(l.genre) || l.etat?.niveau === 'a_regler'
 const URGENTS = ['pose_sans_equipe', 'conflit', 'retard']
 const finie = (t) => (t.endsWith('.') ? t : `${t}.`)
 
@@ -402,7 +445,7 @@ function lignesARegler(donnees, conflits, argent) {
   const rang = (l) => {
     if (l.genre === 'pose_sans_equipe' || l.conflit) return 0
     if (l.genre === 'acompte' && duJour.has(l.installation_id)) return 1
-    return ROUGES.has(l.genre) ? 2 : 3
+    return estRouge(l) ? 2 : 3
   }
   return regrouper(lignes.sort((a, b) => rang(a) - rang(b))) // tri stable : l'ordre servi reste à rang égal
 }
@@ -422,6 +465,14 @@ function regrouper(lignes) {
 /* « Rien d'autre » seulement quand c'est su : planning lu, aucune ligne d'argent tue, et chaque point
    connu a sa ligne ici : pose « à déplacer » (conflit, équipe absente, retard), pose qui attend la
    réponse du client, chantier que sa carte montre « à régler » (`nb_a_regler`, un compte servi). */
+const aRegler = (l) => ['manque', 'acompte', 'pose_sans_equipe'].includes(l.genre) || l.etat?.niveau === 'a_regler'
+// AU6-1 — chantiers comptés « à régler » par le serveur (hors retards) dont il n'a servi aucune ligne.
+function autresARegler(donnees, lignes) {
+  const enRetard = new Set((donnees.synthese?.retards ?? []).map((r) => r.installation_id))
+  const dits = new Set(lignes.filter((l) => aRegler(l) && !enRetard.has(l.installation_id)).map((l) => l.installation_id))
+  return Math.max(0, (donnees.synthese?.nb_a_regler ?? 0) - dits.size)
+}
+
 function toutEstDit(donnees, planning, argent, lignes) {
   if (!planning) return false
   if (!argent && (donnees.a_regler ?? []).some((l) => l.genre === 'a_encaisser')) return false
@@ -431,7 +482,7 @@ function toutEstDit(donnees, planning, argent, lignes) {
   const deplaces = de(['conflit', 'pose_a_deplacer', 'retard'])
   return planning.clientAttendu.every((id) => dits.has(id))
     && (donnees.jours ?? []).every((j) => j.lignes.every((l) => !l.a_deplacer || deplaces.has(l.installation_id)))
-    && de(['manque', 'acompte', 'pose_sans_equipe']).size >= (donnees.synthese?.nb_a_regler ?? 0)
+    && autresARegler(donnees, lignes) === 0
 }
 
 function Gestes({ l, vers, cible, ...reste }) {
@@ -441,13 +492,16 @@ function Gestes({ l, vers, cible, ...reste }) {
   return <div className="ch-auj__gestes">{bouton}<BoutonRegler l={l.aussi} vers={versAussi} {...reste} or={false} /></div>
 }
 
-function ARegler({ donnees, cible, voirPlanning, onFait }) {
+// AU6-2 — le technicien ne redate rien : ni ligne « à déplacer », ni « (à déplacer) » dans sa semaine.
+// L'absence de son équipe et ses conflits, des faits, restent dits.
+function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
   const planning = usePlanning(donnees, voirPlanning)
   const argent = useMemo(() => argentDu(donnees), [donnees])
-  const lignes = lignesARegler(donnees, planning?.conflits ?? [], argent)
+  const lignes = lignesARegler(donnees, planning?.conflits ?? [], argent).filter((l) => !(technicien && l.genre === 'pose_a_deplacer'))
   const avecBouton = lignes.map((l) => (l.genre === 'conflit' && !l.geste ? PLANNING : l.bouton ? cible(l.geste, l.installation_id) : null))
   const premier = avecBouton.findIndex(Boolean)
   const n = lignes.length
+  const autres = autresARegler(donnees, lignes)
   const rienDAutre = toutEstDit(donnees, planning, argent, lignes)
   return (
     <section className="ch-auj__panneau ch-auj__regler" aria-label="À régler maintenant">
@@ -455,37 +509,51 @@ function ARegler({ donnees, cible, voirPlanning, onFait }) {
         <h2 className="ch-auj__titre">À régler maintenant</h2>
         {n > 1 ? <span className="ch-auj__sous">{n}, du plus urgent au moins urgent</span> : null}
       </div>
-      {n === 0 ? <p className="ch-auj__rien">Rien à régler pour l&apos;instant.</p> : (
+      {n === 0 ? (autres > 0 ? null : <p className="ch-auj__rien">Rien à régler pour l&apos;instant.</p>) : (
         <ul className="ch-auj__liste">
           {lignes.map((l, i) => (l.argent ? <LigneArgent key="argent" argent={l.argent} cible={cible} /> : (
             <li key={`${l.genre}-${l.cle ?? l.installation_id}`} className="ch-auj__ligne">
-              <span className="ch-auj__point" data-genre={l.genre} aria-hidden="true" />
+              <span className="ch-auj__point" data-genre={l.genre} data-niveau={l.etat?.niveau} aria-hidden="true" />
               <div className="ch-auj__ligne-texte">
                 <Link to={l.installation_id ? fiche(l.installation_id) : PLANNING} state={DEPUIS_ICI} className="ch-auj__lien">{l.titre || l.reference}</Link>
                 {l.detail ? <span className="ch-auj__detail">{l.detail}</span> : null}
               </div>
-              <Gestes l={l} vers={avecBouton[i]} or={i === premier} jour={donnees.date} onFait={onFait} cible={cible} />
+              <Gestes l={l} vers={avecBouton[i]} or={i === premier} donnees={donnees} onFait={onFait} cible={cible} />
             </li>
           )))}
         </ul>
       )}
+      {autres > 0 ? (
+        <p className="ch-auj__autres">
+          <span>+ {autres} {pluriel(autres, 'autre')} {pluriel(autres, 'chantier')} à régler</span>
+          <Link to="/chantiers" state={DEPUIS_ICI} className="ch-auj__lien-action">Voir les chantiers</Link>
+        </p>
+      ) : null}
       <p className="ch-auj__note">Une ligne disparaît dès qu&apos;elle est réglée.{rienDAutre ? ' Rien d\'autre ne demande votre attention.' : ''}</p>
     </section>
   )
 }
 
-function etatEquipe(t) {
-  if (t.statut === 'sur_site') return `Sur site${t.depuis ? ` depuis ${t.depuis}` : ''}`
-  if (t.statut === 'pas_parti') return 'Pas encore parti'
-  if (t.statut === 'rentre') return 'Rentré au dépôt'
-  return `En route${t.arrivee_prevue ? ` · arrivée vers ${t.arrivee_prevue}` : ''}`
+// L'heure d'arrivée servie est celle promise au client, pas une estimation : passée au moment de la
+// lecture, elle ne s'annonce plus : pas encore partie, ou en route et attendue depuis cette heure.
+function heurePassee(t, lueA) {
+  return Boolean(lueA && t.arrivee_prevue) && t.arrivee_prevue < `${String(lueA.getHours()).padStart(2, '0')}:${String(lueA.getMinutes()).padStart(2, '0')}`
 }
 
-function Equipe({ t }) {
+function etatEquipe(t, lueA) {
+  if (t.statut === 'sur_site') return `Sur site${t.depuis ? ` depuis ${t.depuis}` : ''}`
+  const passee = heurePassee(t, lueA)
+  if (t.statut === 'pas_parti') return passee ? `Prévue à ${t.arrivee_prevue}, pas encore partie` : 'Pas encore partie'
+  if (t.statut === 'rentre') return 'Rentrée au dépôt'
+  if (!t.arrivee_prevue) return 'En route'
+  return passee ? `En route · attendue depuis ${t.arrivee_prevue}` : `En route · arrivée vers ${t.arrivee_prevue}`
+}
+
+function Equipe({ t, lueA }) {
   const sousTitre = [t.chantier || A_RENSEIGNER,
     [minuscule(t.libelle), entier(t.jour) && entier(t.jours_total) ? `jour ${t.jour} sur ${t.jours_total}` : null].filter(Boolean).join(', ')]
     .filter(Boolean).join(' · ')
-  const etat = etatEquipe(t)
+  const etat = etatEquipe(t, lueA)
   const ck = t.checklist && entier(t.checklist.faits) && entier(t.checklist.total) && t.checklist.total > 0 ? t.checklist : null
   const series = t.series && entier(t.series.releves) && entier(t.series.attendues) ? t.series : null
   // Équipe arrivée (sur site, rentrée) : la barre et la ligne check-list / photos / séries
@@ -528,7 +596,7 @@ function Equipe({ t }) {
    `causes` absent (ancien contrat) = le pictogramme de la maquette. */
 const ventSeul = (m) => Array.isArray(m.causes) && m.causes.includes('vent') && !m.causes.includes('pluie')
 
-function Terrain({ terrain, equipes, meteo, voirPlanning }) {
+function Terrain({ terrain, equipes, meteo, voirPlanning, lueA }) {
   const dehors = new Set(terrain.map((t) => t.equipe))
   const restees = equipes.filter((e) => !dehors.has(e.nom) && (e.statut === 'indisponible' || e.statut === 'dispo'))
   return (
@@ -537,7 +605,7 @@ function Terrain({ terrain, equipes, meteo, voirPlanning }) {
       {terrain.length === 0 && restees.length === 0 ? <p className="ch-auj__rien">Aucune équipe sur le terrain aujourd&apos;hui.</p> : null}
       {/* AU5-4 — à partir de quatre cartes, elles se resserrent pour tenir dans le panneau. */}
       <div className="ch-auj__cartes" data-serre={terrain.length + restees.length > 3 ? 'oui' : undefined}>
-      {terrain.map((t) => <Equipe key={`${t.equipe}-${t.installation_id}`} t={t} />)}
+      {terrain.map((t) => <Equipe key={`${t.equipe}-${t.installation_id}`} t={t} lueA={lueA} />)}
       {restees.map((e) => (
         <article key={e.equipe_id} className="ch-auj__equipe ch-auj__equipe--libre">
           <div className="ch-auj__equipe-tete">
@@ -609,7 +677,7 @@ const commence = (l) => entier(l.jour_rang) && l.jour_rang > 1
 const aDeplacer = (l, lignes) => l.a_deplacer
   && !(commence(l) && lignes.some((o) => o.a_deplacer && o.equipe === l.equipe && !commence(o)))
 
-function Semaine({ jours: servis, aujourdhui, equipes, voirPlanning }) {
+function Semaine({ jours: servis, aujourdhui, equipes, voirPlanning, technicien }) {
   const jours = semaineDe(servis, aujourdhui, equipes)
   return (
     <section className="ch-auj__panneau ch-auj__semaine" aria-label="Les 7 prochains jours">
@@ -623,7 +691,7 @@ function Semaine({ jours: servis, aujourdhui, equipes, voirPlanning }) {
                 {j.lignes.map((l, i) => (
                   <span key={`${l.libelle}-${l.equipe}-${i}`} data-chantier={l.installation_id ? 'oui' : undefined}>
                     {i > 0 ? ' · ' : ''}{l.texte}
-                    {aDeplacer(l, j.lignes) ? <> <strong className="ch-auj__deplacer">(à déplacer)</strong></> : null}
+                    {!technicien && aDeplacer(l, j.lignes) ? <> <strong className="ch-auj__deplacer">(à déplacer)</strong></> : null}
                   </span>
                 ))}
               </span>
@@ -802,25 +870,39 @@ function phraseEquipes(eq, terrain) {
   if (eq.total === 0) return 'Aucune équipe active'
   const libres = detail.filter((e) => e.equipe_id && e.statut === 'dispo')
   if (!libres.length) return eq.total > 0 && eq.sorties >= eq.total ? 'Toutes les équipes sont sorties' : null
-  const attendues = new Set(terrain.map((t) => t.equipe))
-  const dire = (es, suite) => (es.length ? `${enMots(es.map((e) => e.nom))} : ${suite}` : null)
-  return [dire(libres.filter((e) => !attendues.has(e.nom)), 'pas de chantier aujourd\'hui'),
-    dire(libres.filter((e) => attendues.has(e.nom)), 'pas encore en route')].filter(Boolean).join(' · ')
+  const de = (garde) => new Set(terrain.filter(garde).map((t) => t.equipe))
+  // La tuile s'appelle « Équipes sorties » : les noms seuls, pour tenir en deux lignes.
+  const [attendues, rentrees] = [de(() => true), de((t) => t.statut === 'rentre')]
+  const dire = (es, suite) => (es.length ? `${enMots(es.map((e) => e.nom.replace(/^Équipe /, '')))} : ${suite(es.length > 1 ? 's' : '')}` : null)
+  return [dire(libres.filter((e) => !attendues.has(e.nom)), () => 'sans chantier'),
+    dire(libres.filter((e) => rentrees.has(e.nom)), (s) => `rentrée${s}`),
+    dire(libres.filter((e) => attendues.has(e.nom) && !rentrees.has(e.nom)), (s) => `pas encore partie${s}`)].filter(Boolean).join(' · ')
 }
 
-function phrasePrets(s) {
-  const premier = s.prets_a_poser?.chantiers?.[0]
+/* AU4-10 — prêt à poser = rien ne manque, daté ou non : les deux listes servies par le même verdict
+   que « Prête » au Planning (`prets_a_poser`, `prets_a_dater`), chaque chantier compté une fois, que
+   le serveur les serve à part ou déjà réunies. `null` : compte non servi. */
+function pretsAPoser(s) {
+  if (!entier(s.prets_a_poser?.nombre)) return null
+  return [...new Map([...(s.prets_a_poser.chantiers ?? []), ...(s.prets_a_dater?.chantiers ?? [])].map((c) => [c.installation_id, c])).values()]
+}
+
+function phrasePrets(s, prets) {
+  const premier = prets?.[0]
   if (premier) return `${premier.client || premier.reference} : ${premier.resume ? minuscule(premier.resume) : A_RENSEIGNER}`
-  if (s.prets_a_poser?.nombre !== 0) return null
+  if (!prets) return null
   const avantPose = (s.par_etape ?? []).filter((e) => ['signe', 'materiel_commande', 'planifie'].includes(e.cle)).reduce((n, e) => n + e.nombre, 0)
   if (!avantPose) return 'Aucun chantier à poser'
-  return `${avantPose} à poser, un point manque à chacun : acompte, matériel, date, client…`
+  // AU6-4 — combien de points manquent à chacun n'est pas servi : la phrase ne compte pas, et nomme
+  // les points de « Prêt à poser ? », en deux lignes.
+  return `${avantPose} à compléter : acompte, matériel, dossier réseau ou accord du client`
 }
 
 export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = null }) {
   const role = useSelector((st) => st.auth?.role) || 'normal'
   const permissions = useSelector((st) => st.auth?.permissions)
   const roleNom = useSelector((st) => st.auth?.role_nom)
+  const technicien = roleNom === 'Technicien'
   const permis = (chemin) => {
     const nu = chemin.split('?')[0]
     const route = routes.find((r) => r.path === (nu === RECEPTION ? '/chantiers' : nu))
@@ -836,7 +918,7 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
   }
   const s = donnees.synthese || {}
   const eq = donnees.equipes_sorties || {}
-  const prets = s.prets_a_poser
+  const prets = pretsAPoser(s)
   const encaisser = Object.prototype.hasOwnProperty.call(s, 'a_encaisser') ? s.a_encaisser : undefined
   const voirPlanning = permis(PLANNING)
   const plein = useCadrePlein()
@@ -856,9 +938,9 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
         <EnCours s={s} />
         <Chiffre titre="Équipes sorties" valeur={entier(eq.sorties) ? eq.sorties : null}
           unite={entier(eq.total) ? `${pluriel(eq.sorties, 'équipe')} sur ${eq.total}` : ''} pied={phraseEquipes(eq, donnees.sur_le_terrain ?? [])} />
-        <Chiffre titre="Prêts à poser" valeur={entier(prets?.nombre) ? prets.nombre : null}
-          unite={pluriel(prets?.nombre, 'chantier')}
-          pied={phrasePrets(s)} />
+        <Chiffre titre="Prêts à poser" valeur={prets ? prets.length : null}
+          unite={pluriel(prets?.length, 'chantier')}
+          pied={phrasePrets(s, prets)} />
         {/* AU4-3 — le serveur compte les étapes dues et non PAYÉES, facturées ou non : le mot est « payées ». */}
         {encaisser !== undefined ? (
           <Chiffre titre="À encaisser" valeur={montant(encaisser?.montant_ttc)} unite="DH"
@@ -868,10 +950,10 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
         ) : null}
       </div>
       <div className="ch-auj__rangee ch-auj__rangee--bas">
-        <ARegler donnees={donnees} cible={cible} voirPlanning={voirPlanning} onFait={onRecharger} />
+        <ARegler donnees={donnees} cible={cible} voirPlanning={voirPlanning} onFait={onRecharger} technicien={technicien} />
         <Terrain terrain={donnees.sur_le_terrain || []} equipes={eq.detail || []} meteo={donnees.meteo_a_risque || []}
-          voirPlanning={voirPlanning} />
-        <Semaine jours={donnees.jours || []} aujourdhui={donnees.date} equipes={eq.detail || []} voirPlanning={voirPlanning} />
+          voirPlanning={voirPlanning} lueA={chargeA} />
+        <Semaine jours={donnees.jours || []} aujourdhui={donnees.date} equipes={eq.detail || []} voirPlanning={voirPlanning} technicien={technicien} />
       </div>
     </div>
   )

@@ -7,7 +7,7 @@ import installationsApi from '../../api/installationsApi'
 import RechercheAilleurs from './PlanningRecherche'
 import { Spinner } from '../../ui'
 import {
-  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, attenteClient, remedesDe, rangerBande, place, conflitsDe, cleLigne, alerteConflit, causesDe, raisonRemede,
+  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, attenteClient, remedesDe, rangerBande, place, conflitsDe, sansMotifs, cleLigne, alerteConflit, causesDe, raisonRemede, nomJalon,
 } from './PlanningSemaine.helpers'
 
 // La carte (Leaflet) est un gros module : chargée à la demande, comme « Ma tournée ».
@@ -43,19 +43,20 @@ export function BandeMeteo({ bande, jours }) {
         </span>
       )
     }
-    if (g.etat === 'attente') return 'Prévision pas encore disponible'
+    if (g.etat === 'attente') return g.fin > g.debut ? 'Prévision pas encore disponible' : <><span aria-hidden="true">Pas encore disponible</span><span className="sr-only">Prévision pas encore disponible</span></>
     if (g.etat === 'calme') return 'Aucun risque annoncé'
     if (g.etat === 'vide') return bande.length === 1 ? 'Aucune pose à venir ces jours-là : pas de prévision à lire' : null
-    // Position absente : le nom du chantier mène à sa fiche. Sur un seul jour, la case est étroite.
-    const noms = g.sans.map((c) => c.client).join(', ')
-    if (g.fin === g.debut) return <Link to={`/chantiers?id=${g.sans[0].installation_id}`} className="pl-meteo__lien" title={noms} aria-label={`Position du chantier à renseigner : ${noms}`}>Position à renseigner</Link>
-    return <>Position du chantier à renseigner :{g.sans.map((c) => <Link key={c.installation_id} to={`/chantiers?id=${c.installation_id}`} className="pl-meteo__lien">{c.client}</Link>)}</>
+    // Aucun écran ne permet de saisir la position d'un chantier (24/12/2026) : c'est dit, sans lien
+    // vers une fiche où le champ n'existe pas. Sur un seul jour, la case est étroite.
+    const combien = `${g.sans.length} ${pluriel(g.sans.length, 'chantier')}`
+    if (g.fin > g.debut) return `Météo inconnue pour ${combien} : position à renseigner`
+    return <><span aria-hidden="true">{`Inconnue pour ${combien}`}</span><span className="sr-only">{`Météo inconnue pour ${combien} : position à renseigner (${g.sans.map((c) => c.client).join(', ')})`}</span></>
   }
   return (<>
     <span className="pl-meteo__titre">Météo sur les sites</span>
     {bande.map((g) => (
       <span key={g.debut} className="pl-meteo__jour" data-etat={g.etat} data-du={jours[g.debut].date} data-au={jours[g.fin].date} style={{ gridColumn: `${g.debut + 2} / ${g.fin + 3}` }}
-        title={g.etat !== 'sans' && g.etat !== 'vide' && g.sans.length ? `Sans position : ${g.sans.map((c) => c.client).join(', ')}` : undefined}>
+        title={g.etat !== 'vide' && g.sans.length ? `Position à renseigner : ${g.sans.map((c) => c.client).join(', ')}` : undefined}>
         <span className="pl-meteo__dit">{dire(g)}</span>
       </span>
     ))}
@@ -65,19 +66,19 @@ export function BandeMeteo({ bande, jours }) {
 // Vue « Mois » : les semaines qui couvrent le mois, lues par la MÊME route que la semaine
 // (six jours, sept quand on pose un dimanche). Un jour dit ses chantiers, toutes équipes
 // confondues, en pointillé tant que le client n'a pas confirmé ; son numéro ouvre la semaine.
-export function PlanningMois({ mois, q, saisie, onSemaine, onMois }) {
+export function PlanningMois({ mois, q, saisie, juger, onSemaine, onMois }) {
   const [semaines, setSemaines] = useState(null)
   const [erreur, setErreur] = useState(false)
   useEffect(() => {
     let vivant = true
     Promise.all(lundisDuMois(mois).map((l) => installationsApi.getPlanningSemaine(l)))
-      .then((rs) => { if (vivant) setSemaines(rs.map((r) => r.data)) })
+      .then((rs) => { if (vivant) setSemaines(rs.map((r) => sansMotifs(r.data))) })
       .catch(() => { if (vivant) setErreur(true) })
     return () => { vivant = false }
   }, [mois])
   if (erreur) return <p role="alert" className="pl-refus">Le planning du mois n’a pas pu être lu.</p>
   if (!semaines) return <Spinner />
-  const proposes = remedesDe(semaines).filter((x) => !x.pris)
+  const proposes = remedesDe(semaines).filter((x) => !x.pris).map((x) => juger(x, semaines)).filter((x) => !x.empeche)
   const trouve = semaines.some((s) => (s.equipes ?? []).some((eq) => (eq.jours ?? []).some((j) => (j.cartes ?? []).some((c) => correspond(q, c.client, c.ville, c.reference, eq.nom))))
     || (s.indisponibilites ?? []).some((x) => correspond(q, x.libelle, x.equipe_nom, ...(x.personnes ?? []))))
   const colonnes = Array.from({ length: Math.max(6, ...semaines.map((s) => (s.jours ?? []).length)) }, (_, i) => i)
@@ -103,7 +104,7 @@ export function PlanningMois({ mois, q, saisie, onSemaine, onMois }) {
                   title={[c.client, c.ville, c.type_libelle, c.equipe, c.retard_jours > 0 && `en retard de ${c.retard_jours} ${pluriel(c.retard_jours, 'jour')}`, attente].filter(Boolean).join(' · ')}>{c.client}{attente && <span className="sr-only">{` : ${attente}`}</span>}</Link>
               )
             })}
-            {proposes.filter((x) => x.date === date).map((x) => <span key={`p${x.installation_id}`} className="pl-mois__carte" data-propose="oui">{`Proposé ici : ${x.client}`}</span>)}
+            {proposes.filter((x) => x.date === date).map((x) => <span key={`p${x.installation_id}`} className="pl-mois__carte" data-propose="oui">{`Proposé ici : ${x.client}${x.jalon ? `, déplace aussi ${nomJalon(x.jalon)} du ${abrege(x.jalon.date)} ${quantieme(x.jalon.date)}` : ''}`}</span>)}
             {absences.map((x) => {
               const qui = x.toute_l_equipe ? x.equipe_nom : (x.personnes ?? []).join(', ')
               return <span key={`a${(x.ids ?? []).join('-')}`} className="pl-mois__absence" data-hors-recherche={correspond(q, x.libelle, x.equipe_nom, ...(x.personnes ?? [])) ? undefined : 'oui'}><span>{[majuscule(x.libelle ?? x.type_libelle ?? 'Indisponible'), qui].filter(Boolean).join(' · ')}</span></span>
@@ -150,7 +151,7 @@ export function PlanningCarte({ equipes, q }) {
           </Suspense>
         )}
       {sansPosition > 0 && (
-        <p className="pl-carte-vue__note">{`${sansPosition} ${pluriel(sansPosition, 'chantier')} sans position : ${sansPosition > 1 ? 'ils ne sont' : 'il n’est'} pas sur la carte. La position se renseigne sur la fiche du chantier.`}</p>
+        <p className="pl-carte-vue__note">{`${sansPosition} ${pluriel(sansPosition, 'chantier')} sans position : ${sansPosition > 1 ? 'ils ne sont' : 'il n’est'} pas sur la carte.`}</p>
       )}
     </div>
   )
@@ -193,9 +194,9 @@ export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser,
   )
   return (
     <div className={sansIntervention ? 'pl-rang pl-carte-bloc' : 'pl-rang'} data-du={jours[debut].date} data-au={jours[fin].date}
-      data-etiree={etiree && redatable ? 'oui' : undefined} data-sans-intervention={sansIntervention ? 'oui' : undefined} style={place(segment)} {...(redatable ? glisser(`pose:${c.intervention_id}`) : {})}>
+      data-etiree={etiree && redatable ? 'oui' : undefined} data-geste={!etiree && redatable ? 'oui' : undefined} data-sans-intervention={sansIntervention ? 'oui' : undefined} style={place(segment)} {...(redatable ? glisser(`pose:${c.intervention_id}`) : {})}>
       {lien}
-      {redatable && !etiree && <button type="button" className="pl-lien" aria-label={`Changer la date : ${c.client}`} onClick={() => onRedater(c, jours[debut].date)}>Changer la date</button>}
+      {redatable && !etiree && <button type="button" className="pl-lien pl-carte__geste" title="Changer la date" aria-label={`Changer la date : ${c.client}`} onClick={() => onRedater(c, jours[debut].date)}><Agenda /><span>Changer la date</span></button>}
       {/* Sur une carte étirée, le geste tient DANS la carte : la bande ne grandit pas. */}
       {redatable && etiree && <button type="button" className="pl-carte__date" title="Changer la date" aria-label={`Changer la date : ${c.client}`} onClick={() => onRedater(c, jours[debut].date)}><Agenda /></button>}
       {sansIntervention && onPlanifier && (
@@ -215,7 +216,10 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
     return conflits.filter((k) => k.date === j.date && (k.ligne ? k.ligne === cleLigne(eq) : (k.cartes ?? []).some((id) => ids.includes(id)))).map((k) => alerteConflit(k, cartesServies, eq.nom))
   })
   const rangs = Math.max(1, ...piles.map((p) => p.sous))
-  const vide = (date) => { const avec = equipeAuTravail(eq, date); return avec ? `Avec ${avec}` : eq.ajoutee ? null : eq.lecture_partielle ? 'Non visible' : 'Libre' }
+  // PLA6-F3 — une ligne dont ce compte ne voit rien le dit une fois, pas à chaque jour.
+  const muette = eq.lecture_partielle && segments.length === 0
+  const vide = (date) => { if (muette) return null
+     const avec = equipeAuTravail(eq, date); return avec ? `Avec ${avec}` : eq.ajoutee ? null : eq.lecture_partielle ? 'Non visible' : 'Libre' }
   const segment = (g) => {
     if (g.absence) {
       const x = g.absence
@@ -236,7 +240,7 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
       return (
         <div key={`p${g.propose.installation_id}`} title={raisonRemede(g.propose)} className="pl-rang pl-propose" data-du={jours[g.debut].date} data-au={jours[g.fin].date}>
           <span className="pl-propose__titre">{`Proposé ici : ${g.propose.client}`}</span>
-          {g.propose.jalon && <span className="pl-propose__qui">{`après ${g.propose.jalon.type === 'raccordement' ? 'son raccordement' : 'sa mise en service'} du ${abrege(g.propose.jalon.date)} ${quantieme(g.propose.jalon.date)}`}</span>}
+          {g.propose.jalon && <span className="pl-propose__qui">{`déplace aussi ${nomJalon(g.propose.jalon)} du ${abrege(g.propose.jalon.date)} ${quantieme(g.propose.jalon.date)}`}</span>}
           {g.propose.nom_personne && eq.technicien_id == null && <span className="pl-propose__qui">{`avec ${g.propose.nom_personne}`}</span>}
           {onValider && g.propose.modifiable && <button type="button" className="pl-lien" aria-label={`Valider la proposition : ${g.propose.client}`} onClick={() => onValider(g.propose)}>Valider</button>}
         </div>
@@ -277,6 +281,7 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
           {vide(j.date) && piles[i].sous === 0 && piles[i].segments.length === 0 && <span className="pl-case__vide">{vide(j.date)}</span>}
         </div>
       ))}
+      {muette && <span className="pl-case__vide pl-bande__muette">Non visible avec votre compte</span>}
       {/* Conflit : le cadre serre les cartes du jour. Avec une carte étirée il se dessine en deux
           morceaux qui se touchent ; celui du haut passe DERRIÈRE la carte, dont le texte reste entier. */}
       {piles.map((p, i) => p.sous > 0 && alertes[i].length > 0 && (
@@ -289,8 +294,8 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
           {p.segments.map(segment)}
           {alertes[i].length > 0 && (
             <div className="pl-rang pl-rang--alerte" data-du={jours[i].date} data-au={jours[i].date}>
-              {/* Une case fait 93 px : « le même jour » se lit déjà à la colonne, il reste pour les lecteurs d'écran. */}
-              {alertes[i].map((t) => <span key={t} className="pl-case__alerte" title={t}><Alerte /><span>{t.replace(/ le même jour$/, '')}{t.endsWith(' le même jour') && <span className="sr-only"> le même jour</span>}</span></span>)}
+              {/* Une case fait 93 px : « En double » tient sur une ligne, la phrase entière reste à l'infobulle et aux lecteurs d'écran. */}
+              {alertes[i].map((t) => <span key={t} className="pl-case__alerte" title={t}><Alerte />{t.endsWith(' le même jour') ? <><span aria-hidden="true">En double</span><span className="sr-only">{t}</span></> : <span>{t}</span>}</span>)}
             </div>
           )}
         </div>

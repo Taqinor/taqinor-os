@@ -260,3 +260,62 @@ Aussi : la photo « Chantier nettoyé » refusée par le serveur ne coche plus l
 **Autre effet du masquage, vu dans le code, non corrigé ici** : la ligne masquée perd aussi son début « Un mot pour demain : ». Relu par un technicien sur un autre téléphone, un mot qui porte un montant n'est donc plus reconnu, et l'écran dit « Aucun mot laissé pour demain. », ce qui est faux. Il faut que le serveur garde ce début de ligne et ne masque que la suite.
 
 Test : un mot portant « 900 DH », première réponse perdue, est renvoyé avec la même clé et n'existe qu'une fois au journal (serveur simulé). Le test « déjà au journal » par comparaison de textes est retiré. 1 790 tests verts, 41 tests de file, eslint propre ; pas rejoué sur la pile réelle.
+
+## Suite : deux rouges après le pli (tête `3d3e6c5a89`)
+
+- **« Hors ligne : un seul état »** (`InterventionFieldExecution.tour2.test.jsx`) : attente du test inchangée, code corrigé. Dans `useFieldOutbox.js`, deux lectures de la file pouvaient se croiser, et la plus ancienne remettait le compte à zéro alors qu'une photo attendait. Un test neuf le rejoue à coup sûr (rouge avant, vert après). L'échec du pli n'a pas pu être reproduit (26 passages verts, seul et sous charge) : ce croisement en est la cause très probable, pas prouvée.
+- **`TourneeStopsDedup.test.mjs`** : rougi par la lecture muette de la journée ajoutée au tour 5. Même adresse appelée ; l'attente accepte l'option.
+
+## Suite : verdict du tour 6 (`verdicts-6/TelToit.md`, `TelFin.md`) et textes libres
+
+| Point | État | Ce qui a changé |
+|---|---|---|
+| T5-TOIT-3 | corrigé | Cause : `source.bytes` est une méthode dans les navigateurs récents. L'image vient du fichier pris, s'ouvre en grand, reste ouverte pendant l'envoi, et sert de repli si l'image servie ne se charge pas. Le compte dit « 1 à envoyer » à côté de « X sur Y » |
+| T6-TOIT-1 | corrigé | Case refusée : elle revient à vide, « 1 en échec » se touche pour réessayer, le motif se lit dessous. L'écran renvoie d'abord seul une fois. Même règle pour les consignes, les numéros de série (panne du serveur seulement), le départ, l'arrivée, le matériel utilisé et la check-list du chantier |
+| T6-TOIT-2 | corrigé pour les gestes de cet écran | Hors ligne, un geste va droit dans la file, sans appel voué à l'échec ; la check-list lit sa copie |
+| T4-FIN-2, reste | **pas corrigé, hors de mes fichiers** | Voir « Émetteur » |
+| T6-FIN-1 | corrigé côté écran, **besoin serveur** | Le mot envoyé d'ici se reconnaît à l'identifiant de sa note. Ligne masquée en entier : « Votre mot est enregistré. Il contient un montant réservé au bureau, qui le lit en entier. » ; sur un autre téléphone, « n'a pas pu être relu ». Jamais le mot précédent |
+| T5-FIN-1, T4-FIN-3 | corrigés | Le refus du mot se lit dans sa carte ; quand un refus ou le bandeau couvrirait la carte, la page défile |
+| Textes libres | corrigés | Justification de consommation, transcription de mémo, champs de la fiche : envoyés seulement s'ils ont changé ; en lecture seule avec la phrase demandée si un montant y est masqué |
+
+**Émetteur de « Connexion perdue »** : ni `MaJourneePage.jsx`, ni la fin de journée. En arrivant sur « Ma journée », le cadre de l'ERP (`Layout`) se remonte et lance une quinzaine de lectures non muettes (notifications, paramètres, thème, fenêtres de maintenance…). Correctif proposé, dans `frontend/src/api/axios.js` : ne pas afficher ce message pour une lecture quand `navigator.onLine === false` ; l'écran dit déjà « Hors ligne ».
+
+**Besoins serveur** :
+1. `texte_libre.sans_montant` masque la ligne entière. Pour que le technicien relise son mot avec la seule expression remplacée, il faut masquer l'expression et garder le début « Un mot pour demain : ». L'écran l'affiche déjà bien dans ce cas (test).
+2. `NoterRequete` ne lit toujours que `body` : la clé `client_op_id` est envoyée mais ignorée.
+
+**Même schéma ailleurs, hors lane** : `AteliersPage.jsx` (trois champs envoyés en quittant, vers les lignes 453, 523 et 1027), non examiné en détail. Réserves et mot pour demain : envoyés par bouton, pas concernés.
+
+**Reste** : la signature des consignes ne passe pas par la file (refus dit, à refaire à la main) ; dictée sans réseau, non construite (attend Reda).
+
+**Tests changés de sens** : la mise en file porte maintenant de quoi garder un refus (`InterventionCapturePanels.wir210.test.jsx`) ; un test de la file se met en ligne, puisque l'appel n'est plus tenté hors ligne.
+
+**Touché hors de mes fichiers** : `terrain/saisiesEnAttente.js` (un envoi refusé fait aussi relire l'écran), `offline/OfflineSyncIndicator.jsx` (nom des envois refusés, « Synchroniser » réessaie les refus).
+
+- **ACHT1407** — Nouveau fichier car : `frontend/src/features/installations/InterventionCapturePanels.texteLibre.test.jsx` (vraie file et vrais panneaux, les autres tests de ces panneaux doublent la file)
+
+**Vérification** : 1 848 tests verts (`features/installations`, `pages/installations`, `pages/interventions`, `features/offlinesync`, `styles`, `api`), 4 759 tests `node --test` verts, eslint et gardes propres (`check_api_shapes.py` compris). Application bâtie et regardée à 390 × 844 dans un Chromium local, serveur simulé : photo prise, case refusée puis réessayée, mot à 900 DH, refus du retour, fin de journée hors ligne. Rien rejoué sur la pile réelle ni sur un téléphone.
+
+## Suite : verdict du tour 7 et garde des paramètres de requête
+
+La pile jugée ne contenait pas les correctifs du tour 6 ; ils ne sont pas refaits.
+
+| Point | État | Constat |
+|---|---|---|
+| T4-FIN-2 | corrigé après un geste gardé | Émetteur prouvé (vraie application, appels tracés) : `components/layout/UsageTracker.jsx:25`, premier appel non muet du cadre de l'ERP, suivi de treize autres ; message affiché par `api/axios.js`. Un geste mis en file déclare désormais la coupure déjà dite : ni ce geste ni l'écran suivant ne répètent « Connexion perdue ». La première réponse du serveur rend la parole au message commun |
+| T6-TOIT-2 | corrigé | Coche hors ligne : seulement « Hors ligne — enregistré, synchro au retour du réseau ». Vaut aussi quand le téléphone se croit en ligne sans réseau |
+| T6-TOIT-1, depuis la carte | couvert par `f5e5464456` | Vu sur la carte : la case revient à vide, « 1 en échec », puis l'appui réessaie |
+| T7-TOIT-1 | **serveur** | La ligne « Horaires » lit `horaires_acces` (`InterventionFieldExecution.jsx:604`). Cette clé manque dans `CLES` de `core/texte_libre.py`, où `acces_instructions` figure |
+| Retour sans réseau, page en anglais | **reproduit, hors lane** | `components/layout/Header.jsx:240` charge `BoutonTachesIci` à la demande, hors de toute barrière d'erreur : sans réseau, « Unexpected Application Error! » remplace l'application. Remède : une barrière au rendu vide autour de ce bouton |
+
+**Version installée** : le service worker garde les 666 fichiers de code de l'application (vérifié dans `sw.js` bâti) ; la page anglaise ne devrait donc pas y sortir. Lu, pas essayé.
+
+**Reste** : ouvrir « Ma journée » hors ligne SANS aucun geste gardé affiche encore « Connexion perdue » une fois. C'est l'affaire du cadre : rendre ses appels muets, ou ne pas afficher ce message dans `api/axios.js` quand `navigator.onLine === false`.
+
+**Garde `check_frontend_query_params.py`** : l'option muette est écrite à l'appel de la check-list ; garde verte.
+
+**Gardes rouges sur des fichiers que cette lane ne touche pas** : `check_forme_code.py` (`PlanificationPage.test.jsx`, 2 089 lignes) et `check_platform.py` (marque en dur dans `routes.meta.js`).
+
+Rouges aussi hors lane : `LeadCardDensity.apx2.test.mjs` (une couleur en dur dans la feuille de style du calepinage) et `check_test_placement.py`, qui attend au pli les tâches cochées citant les fichiers de test neufs. `check_openapi_schema.py` ne se joue pas ici (Django absent).
+
+**Vérification** : 1 903 tests vitest verts (périmètre chantiers), les quatre tests neufs du tour 7 rouges sans le correctif ; `node --test` : tout vert sauf le test de la carte de lead ci-dessus. Vu à 390 × 844 sur un serveur simulé ; pile réelle, version installée et téléphone non rejoués.

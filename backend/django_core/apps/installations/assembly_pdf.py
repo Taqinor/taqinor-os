@@ -55,11 +55,12 @@ def _etapes_payload(ordre):
     """XMFG14 — étapes de la gamme (instructions + case à cocher). Liste vide
     si le kit n'a pas de gamme définie (dégrade proprement, aucune section
     vide affichée par le template)."""
+    from core.texte_libre import pour_document
     return [
         {
             'ordre': e.ordre,
             'libelle': e.libelle,
-            'instructions': e.instructions,
+            'instructions': pour_document(e.instructions),
         }
         for e in ordre.kit.etapes_assemblage.all().order_by('ordre', 'id')
     ]

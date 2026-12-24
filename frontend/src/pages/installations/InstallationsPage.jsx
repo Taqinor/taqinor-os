@@ -343,6 +343,8 @@ export default function InstallationsPage() {
 
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const enEtape = view === 'etape'
+  // Tour 6 (C6-3) — { id: statut visé } : la carte lâchée le dit tout de suite, sans changer de colonne.
+  const [enRoute, setEnRoute] = useState({})
   // Verdict 1 (G4) — « Mes chantiers » relit le serveur : le dire jusqu'à la réponse.
   const [attenteMine, setAttenteMine] = useState(false)
   const basculerMine = () => {
@@ -382,7 +384,9 @@ export default function InstallationsPage() {
     // Verdict 3 (A5) — « kenitra » trouve « Kénitra » : la recherche lit les mêmes champs, sans accents des deux côtés.
     let base = filterInstallations(items, { ...filters, q: '' })
     if (texteCherche) {
-      const trouves = new Set(filterInstallations(base.map(sansAccentsDe), { q: sansAccents(filters.q) }).map((it) => it.id))
+      // Tour 7 — « kasbah marrakech » : chaque mot est cherché dans tous les champs (nom, ville, référence…).
+      const trouves = new Set(sansAccents(texteCherche).split(/\s+/)
+        .reduce((reste, mot) => filterInstallations(reste, { q: mot }), base.map(sansAccentsDe)).map((it) => it.id))
       base = base.filter((it) => trouves.has(it.id) || parSerie.ids.includes(it.id))
     }
     if (filters.nouveaux) base = base.filter((it) => nouveauxIds.has(it.id))
@@ -458,10 +462,13 @@ export default function InstallationsPage() {
   // clés et dit « Mise à jour… » jusqu'à la relecture, jamais une ligne vide ni l'ancien verdict.
   const poserCarte = (carte, libelle) => dispatch(upsertInstallation({ ...carte, action: null, etat_carte: { niveau: null, libelle } }))
   const derniere = useRef({})
-  const deplacer = (inst, statut) => installationsApi.deplacerChantier(inst.id, statut).then((res) => {
-    derniere.current[inst.id] = { ...inst, ...res.data }
-    poserCarte(derniere.current[inst.id], 'Mise à jour…')
-  })
+  const deplacer = (inst, statut) => {
+    setEnRoute((r) => ({ ...r, [inst.id]: statut }))
+    return installationsApi.deplacerChantier(inst.id, statut).then((res) => {
+      derniere.current[inst.id] = { ...inst, ...res.data }
+      poserCarte(derniere.current[inst.id], 'Mise à jour…')
+    }).finally(() => setEnRoute((r) => ({ ...r, [inst.id]: undefined })))
+  }
   const relire = (inst) => refetch().then((lus) => {
     if (!lus && derniere.current[inst.id]) poserCarte(derniere.current[inst.id], 'État à relire')
   })
@@ -614,7 +621,10 @@ export default function InstallationsPage() {
   // la vue active (kanban / liste / calendrier). Le squelette ne s'affiche que
   // lors d'un PREMIER chargement (aucun chantier déjà à l'écran) — un refetch en
   // arrière-plan garde le tableau en place.
-  const firstLoad = loading && items.length === 0
+  // Tour 6 (C5-6) — l'écran a déjà été servi une fois : le cadre reste, avec ses cartes en attente.
+  const cadreGarde = Boolean(chargeA) && (enEtape || view === 'liste' || view === 'carte')
+  const relecture = cadreGarde && loading && items.length === 0
+  const firstLoad = loading && items.length === 0 && !cadreGarde
   const { showSpinner, showSkeleton } = useDelayedLoading(firstLoad)
   if (firstLoad && !showSkeleton) {
     // Phase imperceptible (rien) ou spinner discret — on ne monte pas encore le
@@ -816,23 +826,23 @@ export default function InstallationsPage() {
           </>
         )}
         {!showSkeleton && enEtape && (
-          <VueParEtape items={filtered} filtre={pastille} onFiltre={setPastille} sautDirecteur={sautDirecteur} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
+          <VueParEtape items={filtered} enRoute={enRoute} filtre={pastille} onFiltre={setPastille} sautDirecteur={sautDirecteur} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
             mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
             onListeStatut={(statut) => { setFilters((f) => ({ ...f, statut })); setView('tableau') }}
-            onMine={basculerMine} attente={attenteMine || serieEnCours} aucun={aucun} />
+            onMine={basculerMine} attente={attenteMine || serieEnCours || relecture} aucun={aucun} />
         )}
         {!showSkeleton && view === 'liste' && (
           <ListeChantiers items={filtered} filtre={pastille} onFiltre={setPastille} nouveauxIds={nouveauxIds} synthese={syntheseServeur} onOpen={onOpen}
             mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
-            onMine={basculerMine} attente={attenteMine || serieEnCours} />
+            onMine={basculerMine} attente={attenteMine || serieEnCours || relecture} />
         )}
         {!showSkeleton && view === 'carte' && (
           <CarteChantiers items={filtered} filtre={pastille} onFiltre={setPastille} synthese={syntheseServeur} onOpen={onOpen}
             mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
-            onMine={basculerMine} attente={attenteMine || serieEnCours} />
+            onMine={basculerMine} attente={attenteMine || serieEnCours || relecture} />
         )}
         {!showSkeleton && view === 'tableau' && (
           <ListView items={filtered} onOpen={onOpen} users={users}

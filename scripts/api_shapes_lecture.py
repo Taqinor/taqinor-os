@@ -45,6 +45,66 @@ class FormeDeVue(dict):
     cles_de_refus: frozenset = frozenset()
 
 
+class FormeDeListe(FormeDeVue):
+    """ACHT1993 — la reponse est une LISTE NUE ; les cles sont celles d'UN element."""
+
+
+#: Methodes qui changent le contenu d'une liste apres sa construction.
+AJOUTS_A_UNE_LISTE = ("append", "extend", "insert")
+
+
+def element_de_liste(expression):
+    """(expression d'un element, noms lies par la boucle), ou None.
+
+    ACHT1993 — les trois ecritures d'une liste construite element par element :
+    `[carte(x) for x in qs]`, `list(carte(x) for x in qs)`, `list(map(carte, qs))`.
+    """
+    if isinstance(expression, ast.Call) and isinstance(expression.func, ast.Name) \
+            and expression.func.id == "list" and len(expression.args) == 1:
+        expression = expression.args[0]
+        if isinstance(expression, ast.Call) \
+                and isinstance(expression.func, ast.Name) \
+                and expression.func.id == "map" and len(expression.args) >= 2:
+            fonction = expression.args[0]
+            if isinstance(fonction, ast.Lambda):
+                return fonction.body, {a.arg for a in fonction.args.args}
+            return ast.Call(func=fonction, args=[], keywords=[]), set()
+        if not isinstance(expression, ast.GeneratorExp):
+            return None
+    elif not isinstance(expression, ast.ListComp):
+        return None
+    return expression.elt, {
+        nom.id for boucle in expression.generators
+        for nom in ast.walk(boucle.target) if isinstance(nom, ast.Name)}
+
+
+def elements_modifies(fonction, nom: str) -> bool:
+    """La liste `nom` est-elle completee, ou ses elements enrichis en boucle ?
+
+    `for ligne in lignes: ligne['rang'] = …` ajoute une cle que la construction
+    ne montre pas : la forme lue serait INCOMPLETE et accuserait un ecran juste.
+    """
+    for noeud in _parcours_propre(fonction):
+        if isinstance(noeud, ast.Call) and isinstance(noeud.func, ast.Attribute) \
+                and isinstance(noeud.func.value, ast.Name) \
+                and noeud.func.value.id == nom and noeud.func.attr in AJOUTS_A_UNE_LISTE:
+            return True
+        if not isinstance(noeud, ast.For) or not any(
+                isinstance(n, ast.Name) and n.id == nom for n in ast.walk(noeud.iter)):
+            continue
+        lies = {n.id for n in ast.walk(noeud.target) if isinstance(n, ast.Name)}
+        for interne in (n for ligne in noeud.body for n in ast.walk(ligne)):
+            touche = None
+            if isinstance(interne, ast.Subscript) and isinstance(interne.ctx, ast.Store):
+                touche = interne.value
+            elif isinstance(interne, ast.Call) and isinstance(interne.func, ast.Attribute) \
+                    and interne.func.attr in ("update", "pop", "setdefault", "clear"):
+                touche = interne.func.value
+            if isinstance(touche, ast.Name) and touche.id in lies:
+                return True
+    return False
+
+
 def _est_un_refus(expression) -> bool:
     """`Response(x, status=403)` / `status=status.HTTP_4xx_…` / `HTTP_5xx_…`."""
     if not (isinstance(expression, ast.Call)
@@ -134,3 +194,34 @@ def _nature_json(valeur) -> str:
     if isinstance(valeur, str):
         return TEXTE
     return INCONNU          # `null` : le serveur peut le rendre en toute nature
+
+
+def _object_body(code: str, brace: int):
+    """Texte entre l'accolade ouvrante et sa fermante."""
+    depth = 0
+    for index in range(brace, len(code)):
+        char = code[index]
+        if char in "{[(":
+            depth += 1
+        elif char in "}])":
+            depth -= 1
+            if depth == 0:
+                return code[brace + 1:index]
+    return None
+
+
+def _js_kind(value: str) -> str:
+    if not value:
+        return INCONNU
+    head = value[0]
+    if head == "{":
+        return OBJET
+    if head == "[":
+        return LISTE
+    if head in "'\"`":
+        return TEXTE
+    if head.isdigit() or (head == "-" and value[1:2].isdigit()):
+        return NOMBRE
+    if value.startswith(("true", "false")):
+        return BOOLEEN
+    return INCONNU

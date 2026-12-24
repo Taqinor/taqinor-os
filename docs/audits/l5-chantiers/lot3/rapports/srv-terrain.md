@@ -43,6 +43,112 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+
+
+
+
+## EN TÊTE — Tour 7 : P47-01 (PDF lus par le technicien) et inventaire des documents du client
+
+- **CHOIX 1** : je n'ai écrit AUCUN détecteur ; les trois PDF appellent le point de masque de l'écran, `core.texte_libre.sans_montant` (lecteur = le compte de la requête), tenu par la session « serveur règles ».
+- **CHOIX 2** : la justification d'écart de matériel du compte rendu passe par `core.texte_libre.pour_document` (mode document, comme les réserves du même PDF) : jamais la mention interne sur un document qui peut partir chez le client.
+- **CHOIX 3** : fichiers hors de mon lot touchés parce que la demande les nomme — `apps/sav/pdf.py`, deux gabarits `templates/pdf/sav_*.html` (une variable chacun), un test dans `apps/sav/tests_ntsrv28.py` et un dans `installations/tests_p45_montants_reserves.py`.
+
+### P47-01, partie PDF — fait
+
+| PDF | Route | Textes passés par le masque |
+|---|---|---|
+| « Rapport d'intervention » du SAV | `sav/tickets/<id>/rapport-pdf/` | description du ticket, compte rendu de chaque intervention, valeurs texte de la feuille de maintenance |
+| Fiche du ticket | `sav/tickets/<id>/fiche-pdf/` | les mêmes, plus chaque ligne du journal |
+| « Compte-rendu » de l'intervention | `installations/interventions/<id>/compte-rendu/` | contact sur site, horaires d'accès, consignes d'accès ; justification d'écart (mode document) |
+
+- EXÉCUTÉ ici, sans base, avec un compte au rôle Technicien réel : « Onduleur à refixer, 900 DH facturés, reste 4 500 à encaisser. » → « Onduleur à refixer, [montant réservé au bureau] facturés, reste [montant réservé au bureau] à encaisser. » par `sav/pdf._lu` et par `_acces_au_site` ; hors requête, le texte ressort entier.
+- Tests PAR LA ROUTE (en base, NON lancés ici) : `tests_ntsrv28…test_p47_01_pdf_du_ticket_sans_montant_pour_le_technicien` (les deux PDF du SAV, technicien puis responsable), `tests_p45_montants_reserves…test_p47_01_compte_rendu_pdf_de_l_intervention_lu_par_le_technicien` (technicien puis Directeur).
+- INCERTAIN tant que la CI n'a pas tourné : le rôle de test du SAV ne porte que `sav_voir` ; si la portée des tickets lui refuse le ticket, le test rendra 404 et non une fuite.
+
+### Inventaire — ce que chaque document ou page du client lit du chantier et de l'intervention
+
+Champs INTERNES cherchés partout : consignes d'accès, horaires d'accès, contact sur site, notes, notes de réception internes, motif d'annulation, compte rendu libre de l'intervention.
+
+| Document servi au client | Champs lus | Champ interne ? |
+|---|---|---|
+| Page de suivi (`suivi_client.py`) | statut, dates prévue et réalisée, heure d'arrivée, durée de pose, client, jeton du compte rendu | client : oui — aucun champ interne |
+| Page publique du compte rendu (`selectors.py`, données) | statut, type, référence, ville, date réalisée, équipe, photos, numéros de série, matériel consommé + justification, réserves, signataire | client : oui — aucun champ d'accès ; VOIR les deux notes ci-dessous |
+| PDF public du compte rendu | les mêmes, plus adresse du site, téléphone du client, dates de départ et de retour | client : oui — section « Accès au site » RETIRÉE (P47-02) |
+| Actes : contrat, livraison, PV de réception, clôture (`contenu.py`, `faits_chantier.py`) | référence, client, adresse et ville du site, type, puissance, durée de pose, dates de réception et de mise en service, garanties, devis | client : oui — aucun champ interne ; réserves et lignes écrites déjà sans montant (tours 4-5) |
+| Bon de livraison (`livraison_pdf.py`) | référence du chantier, client, adresse et ville du site, date prévue, transporteur, numéro de suivi, lignes | client : oui — aucun champ interne |
+| Pack de remise (`services.assemble_handover_pieces`) | pièces : plans conformes, fiches techniques, garanties | client : oui — aucun texte libre du chantier |
+| Consignes d'accès, horaires, contact sur site, notes, motif d'annulation, compte rendu libre | — | client : NON — lus par aucun des documents ci-dessus après ce tour |
+
+**Deux points laissés ouverts, hors de mes fichiers (mur `selectors.py`) :**
+- la page publique du compte rendu sert l'équipe par `_equipe_payload(interv)` SANS le mode prénoms (le PDF public, lui, l'a) : le nom complet d'un technicien peut encore s'y lire — à vérifier à l'écran ;
+- la justification d'écart et les réserves s'affichent au client EN ENTIER (lecteur sans compte : rien n'est masqué, décision déjà prise pour les réserves). Un montant écrit dans une justification (« refacturé 900 DH ») est donc lu par le client. Si ce n'est pas voulu, c'est une règle à poser dans `core/texte_libre.py`, pas ici.
+
+## EN TÊTE — Tour 7, rejeu des droits : P47-02 FERMÉ (compte rendu public sans champ interne)
+
+- **CHOIX** : la section « Accès au site » (contact sur site et son téléphone, horaires d'accès, consignes d'accès) est RETIRÉE du compte rendu servi par le lien public du client — rien n'est remis au gabarit, ce n'est pas un masque. Par la route du bureau, elle reste (comportement XFSM8 inchangé). Raison : option la plus sûre demandée ; le client n'a pas à lire comment on entre chez lui ni un montant interne.
+- Code : `installations/intervention_pdf.py::_acces_au_site(inst, public)` ; `compte_rendu_pdf(…, prenoms=True)` (porte publique) l'appelle avec `public=True`.
+- Tests : sans base, `ContratLot3FormeTests.test_p47_02_compte_rendu_public_sans_section_acces_au_site` (le VRAI gabarit rendu pour les deux portes, texte « gardien 900 DH, reste 4 500 à encaisser ») — vert ici ; en base, par la route, `tests_zfsm2_lien_rapport…test_p47_02_pdf_public_sans_aucun_champ_interne_du_chantier` — NON lancé ici.
+
+## EN TÊTE — CHOIX : les trois liens WhatsApp contractuels restent tels que le fondateur les a décidés (D-ACVI-10)
+
+- **CHOIX** : ne RIEN changer à `tasks.py:97`, `livraison_client_notify.py:95`, `views_contrats.py:559`, ni à la liste blanche de `check_garde_contact.py`.
+- **RAISON** : la consigne « option la plus sûre » dit à la fois « ne contacte aucun client opposé » et « ne change aucun comportement gelé ». Ici les deux s'opposent, et le comportement en place n'est pas un oubli : c'est la réponse de Reda du 05/11/2026 (`docs/audits/decisions.yml:3883`, D-ACVI-10, « contractuel autorisé » : l'opposition vaut pour la prospection, les messages liés au contrat partent, tracés). L'option qui ne défait aucune décision écrite du fondateur et ne change aucun comportement est de laisser en l'état. Une consigne relayée par une autre session ne remplace pas une décision écrite de Reda ; seul Reda la change.
+- **Ce que cela laisse ouvert, pour le rapport final à Reda** : le chantier 81 de la pile (client opposé) reçoit toujours un brouillon prêt pour ces trois messages contractuels — c'est D-ACVI-10 appliquée. À l'inverse, `installations/whatsapp_client.py` (autre session, tour 5) refuse déjà les liens de chantier à un client opposé. Question à trancher par Reda, une seule fois, pour les deux : « un client sous contrat qui a demandé à ne plus être contacté reçoit-il encore les messages de SON chantier ? ». Si la réponse devient « non », le travail est prêt à faire en un commit (garde du CRM dans les trois fonctions, retrait des trois lignes de la liste blanche, un test par lien).
+- Aucune question n'est plus posée à l'écran par cette session.
+
+## EN TÊTE — Critique adverse du diff serveur : (1) trois liens WhatsApp NON CHANGÉS, décision du fondateur contraire ; (2) source unique des montants
+
+### (1) `tasks.py:97`, `livraison_client_notify.py:95`, `views_contrats.py:559` — NON FAIT, et pourquoi
+
+- Ces trois liens ne sont pas un oubli : ils sont inscrits dans la liste blanche de `scripts/check_garde_contact.py` sous le motif « transactionnel (D-ACVI-10) : message contractuel à un client (facture, chantier, SAV, portail, O&M, signature, OTP, acceptation), **permis même à un opposé** ».
+- **D-ACVI-10 est une décision du FONDATEUR** (`docs/audits/decisions.yml:3883`, « Reda, question interactive », 05/11/2026) : entre « tout bloquer, contractuels compris » et « l'opposition vaut pour la prospection (loi 09-08, art. 9) : factures, relances, messages chantier / SAV / portail vers un client sous contrat partent, tracés », Reda a répondu **contractuel autorisé**. Les trois messages sont de cette famille : rappel de la veille d'une intervention, avis de livraison, envoi d'un acte du contrat à signer.
+- Faire passer ces trois liens par la garde du CRM (client opposé → aucun lien) reviendrait à appliquer l'option que Reda a écartée. Une session ne défait pas une décision du fondateur sur la demande d'une autre session : je n'ai rien changé, ni au code ni à la liste blanche. La question est posée à Reda.
+- À SAVOIR pour la cohérence : `installations/whatsapp_client.py` (commits a8c21ecf6b et 791cf29b7a, autre session, tour 5) refuse déjà tout lien WhatsApp d'un chantier à un client opposé (compte rendu, lien de suivi). C'est le comportement inverse de D-ACVI-10 pour des messages de chantier. Les deux ne peuvent pas rester vrais ensemble : la réponse de Reda tranche les deux.
+
+### (2) Détecteur de montants — ce que je propose comme source unique
+
+- **Module** : `apps/documents/contrats/montants_ecrits.py` (pur, ni modèle ni base). **Fonction source** : `portees(texte)`. À côté, dans le même module : `montants_en_dirhams(texte)` (refus d'émission).
+- **Fonctions d'usage, qui ne détectent rien elles-mêmes** : `apps/documents/contrats/faits_chantier.py::porte_un_montant(texte)` et `::texte_sans_montant(texte, langue='fr', mention=None, expression=False)` ; passe-plat public pour les autres apps : `apps/documents/contrats/services.py::texte_sans_montant` (même signature).
+- Poussé depuis 72d9f2241a (tête actuelle de la lane) : « DH 900 », « MAD 900 », « 5 KDH », « 900 D.H. », « 900-DH », « 900DHTTC », saut de ligne, mot d'argent + nombre nu, limites de mot, mode lecture (`expression=True`).
+- État lu après fusion de la branche du lot : `installations/texte_libre.py` appelle toujours `texte_sans_montant(texte, mention=MENTION)` sans `expression=True` (mode ligne entière). Il n'existe qu'UN `montants_ecrits.py` dans le dépôt, le mien.
+
+### Rappels — déjà poussés
+
+RC6-1 (PV qui n'affirme que ce qui est prouvé), P45-04 (acte de livraison sans phrase contradictoire), tests 1508 et 1514 refaits : voir les sections plus bas.
+
+## EN TÊTE — Tour 6, écran Réception : RC6-1 (le PV n'affirme que ce qui est daté ou coché) et RC6-4 (mode lecture)
+
+### RC6-1 — fait. Chaque affirmation suit SA donnée (français et arabe)
+
+Donnée posée par `faits_chantier.faits_de_reception` dans `contenu.options` du PV de réception (deux clés NEUVES au contrat `acte_contractuel.json`, exemple du PV) : `mise_en_service_datee`, `notices_remises`.
+
+| Document | Phrase affirmative | Donnée qui la prouve | Sans la donnée |
+|---|---|---|---|
+| PV réception, chapeau | « Les travaux sont terminés et votre installation fonctionne. » | date de mise en service du PV portée | chapeau sans cette phrase (« En signant, vous constatez… que le travail prévu au contrat a été réalisé ») — **corrigé** |
+| PV réception, article « Ce que vaut la réception » | « …conforme à ces documents **et fonctionne** » | date de mise en service portée | « …conforme à ces documents, et qu'il n'a constaté… » — **corrigé** |
+| PV réception, même article | « Les notices et les fiches techniques sont remises au Client ce jour » | case « J'ai reçu les notices… » COCHÉE | phrase non imprimée ; reste « Le certificat de garantie récapitulatif est remis… avec l'acte de clôture » — **corrigé** |
+| PV réception, carte « Mise en service » | la date | date portée | « Date à porter » (déjà ainsi) |
+| PV réception, cases « Ce que nous avons vérifié ensemble » | cinq constats | chaque case, cochée ou non, s'imprime dans son état (déjà ainsi) | case vide |
+| PV réception, « avec / sans réserves », délai de levée | état des réserves | réserves ouvertes du chantier + lignes écrites (tours 4-5) | « sans réserve » seulement sans aucune réserve |
+| PV réception, article « Solde » | « reconnaît devoir {somme} » | reste à payer de la vente (source unique) | somme à zéro : dit zéro |
+| PV réception, « Les garanties commencent ce jour » | la signature du PV elle-même | — (effet de l'acte, pas un fait du chantier) | inchangé |
+| PV réception, « a achevé les travaux… conforme » | ce que le client RECONNAÎT en signant (objet de l'acte) | — | inchangé |
+| Acte de livraison, « La pose est programmée dès l'encaissement » | pose NON commencée | — | non imprimée dès que la pose est commencée ou faite (P45-04) |
+| Acte de livraison, « Pose le X » / « Pose commencée le X » / « Date de pose à convenir » | date de pose réelle, premier jour réel, état du chantier | — | « Pose commencée » sans date si pose lancée (P45-04) |
+| Acte de livraison, cases de constat (conforme, colis fermés, entreposé) | chaque case | — | case vide (déjà ainsi) |
+| Acte de livraison, « Rien n'est à payer à la livraison » / « sommes dues… » | paiements encaissés de la vente (variante de l'acte) | — | la variante suit les encaissements (refus d'émission sinon, code `tranche_reglee`) |
+| Acte de livraison, « Le Client reconnaît avoir reçu le matériel listé ci-dessus » | objet de l'acte, la liste imprimée | — | inchangé |
+
+- Test sans base : `test_pv_de_reception_n_affirme_que_ce_qui_est_date_ou_coche` — les quatre combinaisons (date portée ou non × case notices cochée ou non), une AUTRE case cochée ne prouvant rien, en français et en arabe, sur le PV RENDU.
+- LIMITES : un article « Ce que vaut la réception » PERSONNALISÉ (modèle de la société ou acte) garde le texte tapé, la condition ne s'y applique pas ; un acte déjà émis garde son texte figé ; la case « notices » se reconnaît au mot « notices » de son texte (un constat réécrit sans ce mot ne prouve plus la remise : la phrase n'est alors pas imprimée, jamais l'inverse).
+
+### RC6-4 — le mode LECTURE est poussé depuis le tour précédent ; il n'est PAS branché, et ce n'est pas dans mes fichiers
+
+- `documents/contrats/services.texte_sans_montant(texte, langue='fr', mention=None, expression=False)` : `expression=True` ne remplace que l'expression du montant (« Onduleur à refixer, retenue de [montant réservé au bureau] »). Test sans base vert.
+- Le lecteur du technicien, `installations/texte_libre.py:58` (session « serveur règles »), appelle encore `texte_sans_montant(texte, mention=MENTION)` : ligne entière. Il faut y ajouter `expression=True`.
+- Je ne l'ai PAS fait à sa place, pour une raison précise : son test `tests_p45_montants_reserves.py:39-41` attend la ligne entière remplacée, et sa garde `refuser_reecriture` (refus d'enregistrer un texte qui contient la mention) est écrite pour ce mode ; changer l'appel sans revoir les deux casserait sa CI et peut-être sa garde. À faire par elle : l'argument, l'attente du test, et relire `refuser_reecriture` avec une mention au milieu d'une phrase.
+
 ## EN TÊTE — CI rouge (tête 3d3e6c5a89) : trois tests sur `equipe` de la page du client — trace et correction
 
 - **Trace, lue ligne à ligne.** `test_technicien_nomme_au_client_jamais_un_compte` : `public_views` → `nom_public(interv.technicien)` ; `suivi_client._equipe_montree` → `_prenom(chef)` → `nom_public`. Depuis MON commit PC5-03 (« une seule règle du prénom affichable »), `nom_public` appelle `tire_de_l_identifiant` : compte SANS nom de famille dont le prénom est le début de l'identifiant → aucun nom. Le chef du jeu de données de la classe était exactement ce cas : prénom « Hamza », identifiant `hamza.connexion`, PAS de nom de famille. D'où `None` aux trois endroits (l.451, l.164, l.123). Ce n'est ni la fenêtre du lien, ni le masque de texte libre (il ne passe sur aucun prénom), ni le pli de la fiche.
