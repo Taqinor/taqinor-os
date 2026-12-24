@@ -68,6 +68,7 @@ export default function ReceptionChantier() {
   const [suite, setSuite] = useState(null)
   const [notee, setNotee] = useState(null)
   const [aLever, setALever] = useState(null)
+  const [voirLevees, setVoirLevees] = useState(false)
   const [wa, setWa] = useState(null) // message WhatsApp prêt à partir
   const peutLireVentes = usePeutLireVentes()
   // Saisies de CETTE tablette encore en file (réseau absent) : compteur unique du terminal.
@@ -121,6 +122,8 @@ export default function ReceptionChantier() {
   const conformes = juges.filter((p) => p.etat === 'oui').length
   const dateEssai = dateFr(fiche?.date_essai ?? fiche?.date_recette)
   const ouvertes = reserves.filter((r) => r.statut === 'ouverte')
+  const levees = reserves.filter((r) => r.statut !== 'ouverte')
+  const bloquanteOuverte = ouvertes.some((r) => r.bloquante)
   const pieces = Array.isArray(pack?.pieces) ? pack.pieces : []
   const remises = pieces.filter((p) => p.present).length
   const acte = dossier?.actes?.find((a) => a.type === 'pv_reception' && !a.ecarte) ?? null
@@ -269,16 +272,34 @@ export default function ReceptionChantier() {
           )}
         </section>
         <section id="reception-reserves" className="ch-carte ch-reception__reserves" data-courant={marque('reserves')} aria-label="Réserves">
+          {/* ACHT1405 écart 5 — la forme de la maquette : titre, pastille « en cours »,
+              compte des réserves notées, la phrase, puis une carte par réserve. Les
+              réserves levées restent lisibles derrière « N levées » (rien n'est retiré). */}
           <div className="ch-reception__tete">
             <h2 className="ch-reception__titre">Réserves</h2>
-            <span className="ch-reception__compte-reserves">{reserves.length ? `${pluriel(ouvertes.length, 'réserve')} ouverte${ouvertes.length > 1 ? 's' : ''} sur ${reserves.length} notée${reserves.length > 1 ? 's' : ''}` : 'Aucune réserve notée'}</span>
+            {courant === 'reserves' ? <span className="ch-reception__pastille">en cours</span> : null}
+            <span className="ch-reception__espace" />
+            <span className="ch-reception__compte-reserves">{reserves.length ? `${pluriel(reserves.length, 'réserve')} notée${reserves.length > 1 ? 's' : ''}` : 'Aucune réserve notée'}</span>
+            {levees.length ? (
+              <button type="button" className="ch-reception__levees" aria-expanded={voirLevees} onClick={() => setVoirLevees((v) => !v)}>
+                {`${levees.length} levée${levees.length > 1 ? 's' : ''}`}
+              </button>
+            ) : null}
           </div>
+          {/* « Le client est prévenu quand elle est levée » (maquette) : omis, aucun
+              envoi au client n'existe à la levée. Avec une réserve bloquante ouverte,
+              la phrase n'est pas dite (elle serait fausse pour elle). */}
+          {bloquanteOuverte ? null : <p className="ch-reception__phrase">Une réserve n'empêche pas de signer.</p>}
           <ul className="ch-reception__liste">
-            {reserves.map((r) => (
+            {[...ouvertes, ...(voirLevees ? levees : [])].map((r) => (
               <li key={r.id} className="ch-reception__reserve" data-statut={r.statut}>
                 <span><strong>{r.description}</strong>
-                  {r.responsable ? <small>Responsable : {r.responsable}</small> : null}
-                  <small className="ch-reception__statut">{r.statut === 'ouverte' ? `Ouverte${r.bloquante ? ' · bloquante' : ''}${r.date_echeance ? ` · à lever avant le ${dateFr(r.date_echeance)}` : ''}` : 'Levée'}</small></span>
+                  {r.responsable ? <small>Responsable : <b>{r.responsable}</b></small> : null}
+                  <small className="ch-reception__statut">
+                    {r.statut === 'ouverte'
+                      ? <><Svg><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></Svg>{`Ouverte${r.bloquante ? ' · bloquante' : ''}${r.date_echeance ? ` · à lever avant le ${dateFr(r.date_echeance)}` : ''}`}</>
+                      : <><Coche />Levée</>}
+                  </small></span>
                 {r.statut === 'ouverte' && (
                   <button type="button" className="ch-reception__bouton" disabled={occupe}
                     onClick={() => setALever(r)}>Lever</button>
@@ -302,8 +323,10 @@ export default function ReceptionChantier() {
               })
             }
           }}>
-            <label htmlFor="reception-reserve" className="ch-reception__cache">Ajouter une réserve</label>
-            <input id="reception-reserve" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Ajouter une réserve : ce qui reste à faire" />
+            <label className="ch-reception__champ">
+              <Svg taille={18} trait={2.2}><path d="M12 5v14M5 12h14" /></Svg>
+              <input id="reception-reserve" aria-label="Ajouter une réserve" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Ajouter une réserve : ce qui reste à faire" />
+            </label>
             <button type="submit" className="ch-reception__bouton" disabled={occupe || !texte.trim()}>Ajouter</button>
           </form>
           {refusDe('reserves')}

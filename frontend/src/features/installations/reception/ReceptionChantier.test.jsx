@@ -177,6 +177,8 @@ describe('ACHT1380 — Réception avec le client', () => {
     fireEvent.click(lever())
     fireEvent.click(await screen.findByRole('button', { name: 'Lever la réserve' }))
     await vi.waitFor(() => expect(installationsApi.leverReserveChantier).toHaveBeenCalledWith(101, ajoutee.id))
+    // écart 5 — une réserve levée reste lisible derrière « N levée(s) » (rien n'est retiré).
+    fireEvent.click(await screen.findByRole('button', { name: '1 levée' }))
     expect(await screen.findByText('Levée')).toBeInTheDocument()
     expect(screen.queryByText(/Réserve notée/)).toBeNull()
   })
@@ -224,7 +226,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }))
     expect(await screen.findByText(ajoutee.description, { selector: 'strong' })).toBeInTheDocument()
     expect(screen.getByText(/Réserve notée : « Goulotte du garage à refixer »/)).toBeInTheDocument()
-    expect(document.body.textContent).toMatch(/2 réserves ouvertes sur 2 notées/)
+    expect(document.body.textContent).toMatch(/2 réserves notées/)
     expect(screen.queryByRole('button', { name: /Photo|Dicter/ })).toBeNull()
     const appels = installationsApi.ajouterReserveChantier.mock.calls.length
     fireEvent.click(screen.getByRole('button', { name: 'Aucune autre réserve' }))
@@ -379,5 +381,38 @@ describe('ACHT1380 — Réception avec le client', () => {
     monter()
     await screen.findByRole('button', { name: 'Faire signer la réception' })
     expect(document.querySelector('.ch-reception__entete').textContent).not.toMatch(/à envoyer/)
+  })
+
+  it('ACHT1405 écart 5 · réserves : pastille « en cours », la phrase, une carte par réserve ouverte, aucune suppression', async () => {
+    preparer()
+    const [existante] = reponseContrat('installations', 'recette_ci').data.reserves
+    const ouverte = { ...existante, id: 1, statut: 'ouverte', bloquante: false, description: 'Goulotte du garage à refixer', responsable: 'Équipe Karim', date_echeance: '2026-12-25' }
+    const levee = { ...existante, id: 2, statut: 'levee', description: 'Étiquette du tableau' }
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [ouverte, levee] })
+    const { unmount } = monter()
+    const carte = (await screen.findByRole('heading', { name: 'Réserves' })).closest('section')
+    expect(carte.querySelector('.ch-reception__pastille').textContent).toBe('en cours')
+    expect(carte.textContent).toMatch(/2 réserves notées/)
+    expect(screen.getByText("Une réserve n'empêche pas de signer.")).toBeInTheDocument()
+    const lignes = carte.querySelectorAll('.ch-reception__reserve')
+    expect(lignes).toHaveLength(1)
+    expect(lignes[0].textContent).toMatch(/Goulotte du garage à refixerResponsable : Équipe KarimOuverte · à lever avant le 25 déc\./)
+    expect(lignes[0].querySelector('.ch-reception__statut svg')).not.toBeNull()
+    expect(screen.queryByText('Étiquette du tableau')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '1 levée' }))
+    expect(screen.getByText('Étiquette du tableau')).toBeInTheDocument()
+    // Non tranché par Reda : aucune suppression de réserve à l'écran.
+    expect(screen.queryByRole('button', { name: /Supprimer|Retirer|Effacer/ })).toBeNull()
+    unmount()
+    // Une réserve bloquante ouverte : la phrase n'est pas dite ; réserves levées seulement : plus de pastille.
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [{ ...ouverte, bloquante: true }] })
+    const second = monter()
+    await screen.findByText('Goulotte du garage à refixer')
+    expect(screen.queryByText("Une réserve n'empêche pas de signer.")).toBeNull()
+    second.unmount()
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [levee] })
+    monter()
+    await screen.findByRole('button', { name: '1 levée' })
+    expect(document.querySelector('.ch-reception__pastille')).toBeNull()
   })
 })
