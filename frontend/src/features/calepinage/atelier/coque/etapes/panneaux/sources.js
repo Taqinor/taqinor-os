@@ -59,29 +59,49 @@ const enUnePhrase = (motifs) => [...new Set(motifs)]
   .map((m, i, tous) => (i < tous.length - 1 ? m.replace(/[.\s]+$/, '') : m)).join(' ; ')
 
 /**
+ * L'état SERVI de la simulation quand elle n'est pas à jour — LA source du motif de la bande et des cartes, les phrases de
+ * l'étape Résultats : elle tourne (`simulation_automatique.en_cours`), ou elle attend une donnée
+ * (`simulation_automatique.manquants[].motif` : mode météo, matériel…). `null` : à jour, ou rien de servi à dire.
+ */
+function etatDeLaSimulation(resultat) {
+  if (!resultat || (resultat.simule === true && resultat.simulation_perimee === false)) return null
+  const auto = resultat.simulation_automatique
+  if (auto?.en_cours === true) return { court: 'simulation en cours' }
+  const manquants = (Array.isArray(auto?.manquants) ? auto.manquants : [])
+    .map((m) => (typeof m?.motif === 'string' ? m.motif.trim() : '')).filter(Boolean)
+  if (manquants.length === 0) return null
+  return { court: 'simulation en attente', attend: `la simulation attend ceci — ${enUnePhrase(manquants)}` }
+}
+
+/**
  * ACAL1917 (rejeu) — la part d'une carte quand la simulation n'est pas à jour : le serveur ne la calcule pas et dit « aucune
- * simulation à jour : lancez la simulation ». Pendant que la simulation tourne (`simulation_automatique.en_cours`), la carte
- * dit qu'elle attend sa fin ; quand la simulation attend une donnée (`simulation_automatique.manquants[].motif`, phrases
- * servies : matériel non désigné…), elle dit laquelle. Une part dite, en lecture, ou une simulation à jour : inchangée.
+ * simulation à jour : lancez la simulation ». La carte dit à la place l'état servi (`etatDeLaSimulation`). Une part dite, en
+ * lecture, ou une simulation à jour : inchangée.
  */
 export function partSelonLaSimulation(part, resultat) {
   if (part?.pct != null || part?.nonLue || !resultat) return part ?? null
   if (resultat.simule === true && resultat.simulation_perimee === false) return part ?? null
-  const auto = resultat.simulation_automatique
-  if (auto?.en_cours === true) {
-    return { texte: null, court: 'simulation en cours',
-      motif: 'Part de la consommation en attente de la simulation en cours : elle s’affiche à sa fin.' }
-  }
-  const manquants = (Array.isArray(auto?.manquants) ? auto.manquants : [])
-    .map((m) => (typeof m?.motif === 'string' ? m.motif.trim() : '')).filter(Boolean)
-  if (manquants.length > 0) {
-    return { texte: null, court: 'simulation en attente',
-      motif: `Part de la consommation non calculée : la simulation attend ceci — ${enUnePhrase(manquants)}` }
+  const etat = etatDeLaSimulation(resultat)
+  if (etat) {
+    return { texte: null, court: etat.court,
+      motif: etat.attend ? `Part de la consommation non calculée : ${etat.attend}`
+        : 'Part de la consommation en attente de la simulation en cours : elle s’affiche à sa fin.' }
   }
   // Rechargement juste après l'enregistrement : simulation pas finie, ni « en cours » ni donnée attendue servis, aucune part
   // lue — la carte le dit (sans pourcentage inventé) au lieu de rester muette.
   return part ?? { texte: null, court: 'simulation non terminée',
     motif: 'Part de la consommation pas encore calculée : la simulation de cette pose n’est pas terminée.' }
+}
+
+/**
+ * X1 (cloud4) — l'outil de pose dit « production au prochain enregistrement » ; quand la simulation tourne ou attend une
+ * donnée, enregistrer n'y change rien : la bande dit cet état servi. `null` sinon (la phrase de l'outil reste).
+ */
+export function productionSelonLaSimulation(texte, resultat) {
+  const etat = /au prochain enregistrement$/.test(texte ?? '') ? etatDeLaSimulation(resultat) : null
+  return etat && { court: etat.court,
+    motif: etat.attend ? `Production non calculée : ${etat.attend}`
+      : 'Production en attente de la simulation en cours : elle s’affiche à sa fin.' }
 }
 
 /**

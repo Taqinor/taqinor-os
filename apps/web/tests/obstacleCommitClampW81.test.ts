@@ -69,7 +69,7 @@ describe('W81 — l\'obstacle est borné au commit, pas à chaque frappe', () =>
     expect(recalcs).toBe(0);
   });
 
-  it('le `change` (commit) borne <0,5 → 0,5 et recalcule UNE fois', () => {
+  it('OBS-VAL — au `change`, une valeur <0,5 est refusée : la valeur reste, aucun recalcul', () => {
     const ctx = makeCtx();
     let recalcs = 0;
     const ui = createObstaclesUi(ctx, { map: makeMap(), recalc: () => recalcs++, setStatus: () => {} });
@@ -79,8 +79,8 @@ describe('W81 — l\'obstacle est borné au commit, pas à chaque frappe', () =>
     lengthEl().value = '0.2'; // sous le minimum
     lengthEl().dispatchEvent(new Event('change', { bubbles: true }));
 
-    expect(ctx.obstacles[0].lengthM).toBe(0.5); // borné au commit
-    expect(recalcs).toBe(1); // un seul recalcul
+    expect(ctx.obstacles[0].lengthM).toBe(2); // plus de remplacement silencieux
+    expect(recalcs).toBe(0);
   });
 
   it('le `change` accepte une valeur valide sans la rejeter', () => {

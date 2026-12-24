@@ -48,6 +48,7 @@ from apps.calepinage.tests.test_acal_multi_pans import _resume
 from apps.calepinage.tests.test_calx5_simulation import (
     MATERIEL, REGLAGES, _Calepinage,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 RACINE = pathlib.Path(__file__).resolve().parent
 FIXTURES = RACINE / 'fixtures_pvgis'

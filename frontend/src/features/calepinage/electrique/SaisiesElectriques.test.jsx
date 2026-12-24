@@ -378,6 +378,23 @@ describe('R105-1 : un champ tapé n’est jamais perdu en silence', () => {
     expect(brouillons()).toEqual([])
   })
 
+  it('« Abandonner ma saisie » cliqué depuis un champ n’écrit pas la saisie abandonnée', async () => {
+    const { etat } = serveur(ENTREE)
+    const vue = await ouvrir()
+    await remplacer('dc_m', '33')
+    vue.unmount()
+    await ouvrir()
+    expect(champ('dc_m')).toHaveValue(33)
+    await userEvent.click(champ('dc_m')) // « Vérifiez, puis enregistrez » : le curseur est dans le champ
+    await userEvent.click(screen.getByTestId('acal153-abandonner'))
+    // Au clavier aussi : le champ quitté VERS ce bouton n'envoie rien.
+    fireEvent.blur(champ('dc_m'), { relatedTarget: screen.queryByTestId('acal153-abandonner') ?? document.body })
+    await new Promise((fini) => setTimeout(fini, 50))
+    expect(envois()).toEqual([])
+    expect(etat.entree.dc_m).toBe(ENTREE.dc_m)
+    expect(champ('dc_m')).toHaveValue(ENTREE.dc_m)
+  })
+
   it('une saisie retrouvée dont le champ a changé ailleurs demande un choix, elle ne remplace rien', async () => {
     const { etat, ecrireAilleurs } = serveur(ENTREE)
     const vue = await ouvrir()

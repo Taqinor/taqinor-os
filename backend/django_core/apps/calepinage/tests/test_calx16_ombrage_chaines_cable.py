@@ -38,6 +38,7 @@ from apps.calepinage.services.electrique import (
     CLE_CHAINE_FAIBLE, resultat_calepinage,
 )
 from apps.calepinage.services.ombrage_chaines import MOTIF_SANS_ACCES
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 CONTRAT = json.loads(
     (pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'

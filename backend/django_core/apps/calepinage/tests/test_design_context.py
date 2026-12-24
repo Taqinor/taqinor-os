@@ -27,6 +27,7 @@ from apps.calepinage.tests._m0_en_attente import affirmer_non_servies, sans
 from apps.crm.models import Client, Lead
 from apps.ventes.models import Devis
 
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from .test_api_liste import BaseApiCalepinage, url_detail
 
 CONTRAT = json.loads(

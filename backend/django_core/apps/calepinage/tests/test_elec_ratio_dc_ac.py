@@ -22,6 +22,7 @@ from apps.calepinage.services.electrique import (
     ecretage_depuis_serie, temperatures_site,
 )
 from core.electrique.onduleurs import BORNE_USUELLE_DC_AC, SEUIL_ALERTE_DC_AC
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 MODULE = {
     'vmp_v': 41.5, 'voc_v': 49.6, 'isc_a': 18.4, 'imp_a': 17.1,

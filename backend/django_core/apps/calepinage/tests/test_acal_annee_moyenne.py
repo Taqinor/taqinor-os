@@ -48,6 +48,7 @@ from .test_calx190_autoconsommation import (
     serie_de_test as serie_auto,
 )
 from . import test_calx191_hors_reseau as hr191
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 #: Trois années NON bissextiles : trois années pleines identiques.
 ANNEES = (2018, 2019, 2021)

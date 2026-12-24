@@ -3,6 +3,7 @@
 // d'ombrage (hourlyShadeFactors, etc.) est déjà testé ailleurs (shadingWJ19.test.ts) ;
 // ce fichier couvre uniquement la résolution PURE de la hauteur (le reste de
 // `createShadingUi` a besoin d'une carte MapLibre + du DOM, hors de portée d'un test pur).
+import { atelierPanneauBatiment } from './harnaisAtelier';
 import { sunDirection } from '../../lib/roofPro2'; // ACAL459
 import { afficherSensDePose, lignesSensDePose, marquerSensDePose } from './orientationOmbre'; // ACAL552, Lot 13 (seuil), lot 20
 import { annualShadeFactor, MID_MONTH_DAY_OF_YEAR, DIFFUSE_FRACTION_WHEN_SHADED } from '../../lib/shadingEngine'; // ACAL459
@@ -1117,13 +1118,7 @@ describe('ACAL1405 — bâtiment relu à la réouverture', () => {
   function monterPuisHydrater(appel: 'syncHeightUi' | 'recomputeHorizon') {
     document.body.innerHTML =
       '<div id="rp9-shade-batiment"><input id="rp9-shade-height"><p id="rp9-shade-height-note"></p></div>';
-    const zone = { id: 'z1', label: 'Pan', vertices: [], obstacles: [], buildingId: null };
-    const ctx = {
-      areas: [zone], activeAreaId: 'z1', vertices: [], closed: false, obstacles: [], batiments: [],
-      shadeObstructions: [], environment: [], activeArea: () => zone, pushWorkshopHistory: () => {},
-      centroid: [-7.6, 33.5], centroidLat: 33.5, prodPerKwc: null, shadeFactors: null,
-    } as unknown as Ctx;
-    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const { ctx, map } = atelierPanneauBatiment('Pan');
     const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
     const doc = { buildings: [{ id: 'bat-sans-id', hauteurM: 6, source: 'mesurée au télémètre' }] };
     appliquerHydratationAuCtx(ctx, { documentRelu: doc } as never);

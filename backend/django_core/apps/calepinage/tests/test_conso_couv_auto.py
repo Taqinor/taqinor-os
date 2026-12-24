@@ -20,6 +20,7 @@ import unittest
 from apps.calepinage.services.autoconsommation import (
     MOTIF_SANS_COURBE, BilanInvalide, bilan_autoconsommation,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 RACINE_MODULE = pathlib.Path(__file__).resolve().parent.parent
 
