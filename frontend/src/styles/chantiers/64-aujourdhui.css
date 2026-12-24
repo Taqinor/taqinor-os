@@ -212,6 +212,7 @@
 .chantiers-v2 .ch-auj__equipe--libre .ch-auj__initiale { background: var(--ch-surface-2); color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__etat { flex: none; font-size: 12px; font-weight: 600; color: var(--ch-ok); }
 .chantiers-v2 .ch-auj__etat[data-statut='en_route'] { color: var(--ch-or-texte); }
+.chantiers-v2 .ch-auj__etat[data-statut='pas_parti'] { color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__progression { margin-top: 12px; height: 6px; border-radius: 3px; background: var(--ch-a-venir); overflow: hidden; }
 .chantiers-v2 .ch-auj__progression > span { display: block; height: 100%; border-radius: 3px; background: var(--ch-navy); }
 .chantiers-v2 .ch-auj__faits { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 13px; color: var(--ch-texte-2); }
@@ -316,11 +317,14 @@
   font: inherit; font-size: 13px; font-weight: 600; text-align: left; color: var(--ch-lien); cursor: pointer;
 }
 .chantiers-v2 .ch-auj__resultats :is(a, button):focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: -2px; }
-/* ACHT1402 (verdict 1, forme 3) — maquette à 1440 : champ de 380 × 40 px en x = 699, puis « Tout
-   est à jour », puis « Nouveau chantier » (non affiché, D-CHL5-12) dont la place fait 168 px.
+/* ACHT1402 (verdict 1, forme 3 ; verdict 2) — maquette à 1440 : champ de 380 × 40 px en x = 699.
+   La place de « Nouveau chantier » (non affiché, D-CHL5-12) ne reste plus vide : « Tout est à
+   jour » se cale à droite. Les outils finissent à x = 1400 : 1400 − 699 = 701 px.
    Pointeur fin seulement : au doigt, le champ garde la cible de 44 px. */
 @media (min-width: 1200px) {
-  .ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__reserve { min-width: 168px; }
+  .ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__outils { width: 701px; }
+  .ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__reserve { min-width: 0; }
+  .ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__ajour { margin-left: auto; min-width: 0; }
 }
 @media (min-width: 768px) and (pointer: fine) {
   .chantiers-v2 .ch-auj__cherche .ch-entete__champ { height: 40px; }

@@ -101,8 +101,7 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     expect(barres.length).toBeGreaterThan(0)
     barres.forEach((b) => expect(b.children).toHaveLength(0))
     const ligne = container.querySelector('.ch-auj__faits')
-    expect([...ligne.children].slice(0, 3).map((s) => s.textContent))
-      .toEqual(['Check-list à renseigner', 'Photos à renseigner', 'Numéros de série à renseigner'])
+    expect(ligne.children[0].textContent).toBe('Check-list, photos et numéros de série à renseigner')
     expect(container.querySelector('.ch-auj__meteo')).toBeNull()
     expect(screen.getByRole('region', { name: 'Équipes sorties' }).textContent).toContain('motif à renseigner')
   })
@@ -282,8 +281,8 @@ describe('ACHT1402 lot 3 — forme de la vue Aujourd\'hui', () => {
     const d = exemple()
     d.sur_le_terrain[1] = { ...d.sur_le_terrain[1], photos: 2 }
     const autre = rendre(d).container.querySelectorAll('.ch-auj__terrain .ch-auj__equipe:not(.ch-auj__equipe--libre)')[1]
-    expect([...autre.querySelector('.ch-auj__faits').children].slice(0, 3).map((e) => e.textContent))
-      .toEqual(['Check-list à renseigner', 'Photos 2', 'Numéros de série à renseigner'])
+    expect([...autre.querySelector('.ch-auj__faits').children].slice(0, 2).map((e) => e.textContent))
+      .toEqual(['Photos 2', 'Check-list et numéros de série à renseigner'])
     // Équipe en route sans aucun fait servi : pas de ligne vide.
     const e = exemple()
     e.sur_le_terrain[1] = { ...e.sur_le_terrain[1], client_prevenu_a: null, a_faire: null }
@@ -454,8 +453,9 @@ describe('ACHT1402 verdict 1 — forme', () => {
     expect(regle('.chantiers-v2 .ch-auj')).toMatch(/line-height:\s*1\.3;/)
   })
 
-  it('forme 3 — champ de 40 px, place de 168 px pour « Nouveau chantier », texte de la maquette', () => {
-    expect(regle('.ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__reserve')).toMatch(/min-width:\s*168px/)
+  it('forme 3 — champ de 40 px, « Tout est à jour » calé au bord droit, texte de la maquette', () => {
+    expect(regle('.ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__outils')).toMatch(/width:\s*701px/)
+    expect(regle('.ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__ajour')).toMatch(/margin-left:\s*auto/)
     expect(regle('.chantiers-v2 .ch-auj__cherche .ch-entete__champ')).toMatch(/height:\s*40px/)
     rendre(exemple())
     expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Client, ville, référence ou numéro de série')
@@ -711,5 +711,48 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     rendre(exemple())
     await waitFor(() => expect(installationsApi.getPlanningSemaine).toHaveBeenCalledTimes(2))
     expect(regler().textContent).not.toContain('Rien d\'autre')
+  })
+})
+
+describe('ACHT1402 verdict 2 — semaine, cartes et recherche', () => {
+  const semaine = (jours, { date = '2026-12-24', detail } = {}) => {
+    const d = exemple()
+    d.date = date
+    d.jours = jours
+    if (detail) d.equipes_sorties.detail = detail
+    rendre(d)
+    return [...screen.getByRole('region', { name: 'Les 7 prochains jours' }).querySelectorAll('li')].map((l) => l.textContent.replace(/\s+/g, ' '))
+  }
+  const absence = (equipe, libelle) => ({ libelle, installation_id: null, equipe, a_deplacer: false, jour_rang: null, jour_total: null })
+  const pose = (libelle, id, plus = {}) => ({ libelle, installation_id: id, equipe: 'Équipe Hamza', a_deplacer: false, jour_rang: null, jour_total: null, ...plus })
+
+  it('une absence de cinq jours est une plage, pas cinq lignes', () => {
+    const l = absence('Équipe Youssef', 'Équipe Youssef en congé')
+    expect(semaine(['25', '26', '27', '28', '29'].map((n) => ({ date: `2026-12-${n}`, lignes: n === '27' ? [pose('Villa A, pose', 1), l] : [l] }))))
+      .toEqual(["Ven. 25Équipe Youssef en congé jusqu'à mardi 29", 'Dim. 27Villa A, pose'])
+  })
+
+  it('absence qui touche le bord de la fenêtre : « au moins », ou la vraie fin quand elle est servie', () => {
+    const jours = ['30', '31'].map((n) => ({ date: `2026-12-${n}`, lignes: [absence('Équipe Karim', 'Équipe Karim indisponible')] }))
+    expect(semaine(jours)).toEqual(["Mer. 30Équipe Karim indisponible jusqu'à jeudi 31 au moins"])
+    screen.getByRole('region', { name: 'Les 7 prochains jours' }).remove()
+    expect(semaine(jours, { detail: [{ equipe_id: 3, nom: 'Équipe Karim', initiale: 'K', statut: 'indisponible', motif: null, jusquau: '2027-01-04' }] }))
+      .toEqual(["Mer. 30Équipe Karim indisponible jusqu'à lundi 4"])
+  })
+
+  it('la semaine commence demain ; seul un chantier du jour absent du terrain garde sa ligne « Auj. »', () => {
+    expect(semaine([{ date: '2026-12-24', lignes: [absence('Équipe Karim', 'Équipe Karim indisponible')] }, { date: '2026-12-25', lignes: [pose('Villa A, pose', 1)] }]))
+      .toEqual(['Ven. 25Villa A, pose'])
+    screen.getByRole('region', { name: 'Les 7 prochains jours' }).remove()
+    expect(semaine([{ date: '2026-12-24', lignes: [pose('Villa Idrissi, Pose', 2, { equipe: null })] }])).toEqual(['Auj.Villa Idrissi, Pose'])
+  })
+
+  it('« (à déplacer) » ne vise pas la pose déjà commencée, mais l\'autre chantier du jour', () => {
+    expect(semaine([{ date: '2026-12-28', lignes: [pose('Usine Atlas Plast, jour 4', 105, { a_deplacer: true, jour_rang: 4, jour_total: 4 }), pose('Riad Fassi, Pose', 103, { a_deplacer: true })] }]))
+      .toEqual(['Lun. 28Usine Atlas Plast, jour 4 · Riad Fassi, Pose (à déplacer)'])
+  })
+
+  it('« Pas encore parti » est neutre', () => {
+    expect(regle(".chantiers-v2 .ch-auj__etat[data-statut='pas_parti']")).toMatch(/color:\s*var\(--ch-texte-2\)/)
   })
 })

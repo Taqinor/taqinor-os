@@ -345,11 +345,13 @@ function Equipe({ t }) {
   // « à renseigner », jamais un chiffre. lot 3 (écart 7) — équipe pas encore arrivée
   // et rien de mesuré : ni barre ni compteurs (maquette, carte Youssef « En route »).
   const mesures = t.statut === 'sur_site' || t.statut === 'rentre' || Boolean(ck) || entier(t.photos) || Boolean(series)
-  const vide = <strong className="ch-auj__a-renseigner">{A_RENSEIGNER}</strong>
+  // Verdict 2 (3) — les mesures non servies tiennent en UNE mention : la ligne ne passe plus à deux.
+  const manquent = mesures ? [!ck && 'check-list', !entier(t.photos) && 'photos', !series && 'numéros de série'].filter(Boolean) : []
   const faits = [
-    mesures && <span key="ck">Check-list {ck ? <strong>{ck.faits} / {ck.total}</strong> : vide}</span>,
-    mesures && <span key="ph">Photos {entier(t.photos) ? <strong>{t.photos}</strong> : vide}</span>,
-    mesures && <span key="se">Numéros de série {series ? <strong>{series.releves} / {series.attendues}</strong> : vide}</span>,
+    ck && <span key="ck">Check-list <strong>{ck.faits} / {ck.total}</strong></span>,
+    entier(t.photos) && <span key="ph">Photos <strong>{t.photos}</strong></span>,
+    series && <span key="se">Numéros de série <strong>{series.releves} / {series.attendues}</strong></span>,
+    manquent.length > 0 && <span key="ar" className="ch-auj__a-renseigner">{enMots(manquent)[0].toUpperCase() + enMots(manquent).slice(1)} {A_RENSEIGNER}</span>,
     t.client_prevenu_a && <span key="cp">Client prévenu à {t.client_prevenu_a}</span>,
     t.a_faire && <span key="af">{t.a_faire}</span>,
   ].filter(Boolean)
@@ -422,7 +424,45 @@ function Terrain({ terrain, equipes, meteo, voirPlanning }) {
   )
 }
 
-function Semaine({ jours, voirPlanning }) {
+/* Verdict 2 (3) — « prochains jours » : la semaine commence demain. Un chantier du jour que
+   « Sur le terrain » ne montre pas (posé, ou sans intervention) garde sa ligne « Auj. », sinon il
+   ne serait nulle part. Une absence qui se répète est dite une fois, avec son dernier jour ;
+   au bord de la fenêtre servie, la fin n'est pas connue : « au moins ». */
+const plusJours = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+
+function semaineDe(jours, aujourdhui, equipes) {
+  const bord = aujourdhui ? plusJours(aujourdhui, 7) : null
+  const absences = new Map()
+  const out = []
+  for (const j of jours) {
+    const lignes = []
+    for (const l of j.lignes) {
+      if (l.installation_id) { lignes.push({ ...l, texte: l.libelle }); continue }
+      if (j.date === aujourdhui) continue // déjà dite par la carte de l'équipe
+      const cle = `${l.equipe}|${l.libelle}`
+      const plage = absences.get(cle)
+      if (plage && plusJours(plage.fin, 1) === j.date) { plage.fin = j.date; continue }
+      const ligne = { ...l, plage: { fin: j.date } }
+      absences.set(cle, ligne.plage)
+      lignes.push(ligne)
+    }
+    if (lignes.length) out.push({ date: j.date, lignes })
+  }
+  for (const j of out) for (const l of j.lignes) {
+    if (!l.plage) continue
+    const connue = equipes.find((e) => e.nom === l.equipe && e.jusquau >= l.plage.fin)?.jusquau
+    const fin = connue ?? l.plage.fin
+    l.texte = fin === j.date && fin !== bord ? l.libelle : `${l.libelle} jusqu'à ${jourLong(fin)}${!connue && fin === bord ? ' au moins' : ''}`
+  }
+  return out
+}
+// Deux chantiers le même jour : c'est celui qui n'a pas commencé qu'on déplace, pas la pose en cours.
+const commence = (l) => entier(l.jour_rang) && l.jour_rang > 1
+const aDeplacer = (l, lignes) => l.a_deplacer
+  && !(commence(l) && lignes.some((o) => o.a_deplacer && o.equipe === l.equipe && !commence(o)))
+
+function Semaine({ jours: servis, aujourdhui, equipes, voirPlanning }) {
+  const jours = semaineDe(servis, aujourdhui, equipes)
   return (
     <section className="ch-auj__panneau ch-auj__semaine" aria-label="Les 7 prochains jours">
       <h2 className="ch-auj__titre">Les 7 prochains jours</h2>
@@ -430,12 +470,12 @@ function Semaine({ jours, voirPlanning }) {
         <ul className="ch-auj__jours">
           {jours.map((j) => (
             <li key={j.date}>
-              <span className="ch-auj__jour">{jourCourt(j.date)}</span>
+              <span className="ch-auj__jour">{j.date === aujourdhui ? 'Auj.' : jourCourt(j.date)}</span>
               <span className="ch-auj__jour-lignes">
                 {j.lignes.map((l, i) => (
                   <span key={`${l.libelle}-${l.equipe}-${i}`} data-chantier={l.installation_id ? 'oui' : undefined}>
-                    {i > 0 ? ' · ' : ''}{l.libelle}
-                    {l.a_deplacer ? <> <strong className="ch-auj__deplacer">(à déplacer)</strong></> : null}
+                    {i > 0 ? ' · ' : ''}{l.texte}
+                    {aDeplacer(l, j.lignes) ? <> <strong className="ch-auj__deplacer">(à déplacer)</strong></> : null}
                   </span>
                 ))}
               </span>
@@ -638,7 +678,7 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
         <ARegler donnees={donnees} cible={cible} voirPlanning={voirPlanning} onFait={onRecharger} />
         <Terrain terrain={donnees.sur_le_terrain || []} equipes={eq.detail || []} meteo={donnees.meteo_a_risque || []}
           voirPlanning={voirPlanning} />
-        <Semaine jours={donnees.jours || []} voirPlanning={voirPlanning} />
+        <Semaine jours={donnees.jours || []} aujourdhui={donnees.date} equipes={eq.detail || []} voirPlanning={voirPlanning} />
       </div>
     </div>
   )
