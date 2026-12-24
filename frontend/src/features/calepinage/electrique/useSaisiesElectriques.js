@@ -11,6 +11,8 @@ import { useNavigationGuard } from '../../../hooks/useNavigationGuard'
 import { toastError } from '../../../lib/toast'
 import { useDirtyGuard } from '../../../ui/useDirtyGuard'
 import { estPanneReseau } from '../brouillon'
+import { MESSAGE_DELAI_DEPASSE } from '../../../lib/apiError'
+import { estDelaiDepasse } from '../delaiReseau'
 import { lireConflit } from '../conflitEcriture'
 import { garderBrouillonSaisies, lireBrouillonSaisies } from './brouillonSaisies'
 import {
@@ -41,6 +43,7 @@ export function useSaisiesElectriques(id, { lectureSeule = false } = {}) {
   const enLecture = useRef(lectureSeule)
   const [enregistrement, setEnregistrement] = useState(false)
   const [erreurLecture, setErreurLecture] = useState(null)
+  const [essaiLecture, setEssaiLecture] = useState(0) // « Réessayer » relit
   const [erreurs, setErreurs] = useState({})
   const [message, setMessage] = useState('')
   const [horsLigne, setHorsLigne] = useState(null) // la phrase à montrer avec « Réessayer »
@@ -81,9 +84,11 @@ export function useSaisiesElectriques(id, { lectureSeule = false } = {}) {
         } else poser({ ...lu, saisie: depuisEntree(lu.entree), conflit: null })
         setErreurLecture(null)
       })
-      .catch(() => { if (actif) setErreurLecture('Saisies électriques indisponibles.') })
+      .catch((err) => {
+        if (actif) setErreurLecture(estDelaiDepasse(err) ? `Saisies électriques pas encore lues. ${MESSAGE_DELAI_DEPASSE}` : 'Saisies électriques indisponibles.')
+      })
     return () => { actif = false; monte.current = false }
-  }, [id, poser, accueillir])
+  }, [id, poser, accueillir, essaiLecture])
 
   /** Une écriture, rejouée sur l'état relu tant que rien n'est à trancher. Rend le message à montrer. */
   const ecrire = async (partiel) => {
@@ -216,6 +221,7 @@ export function useSaisiesElectriques(id, { lectureSeule = false } = {}) {
   return {
     entree, saisie, erreurs, erreurLecture, enregistrement, message, changer, enregistrer, quitterChamp, garder,
     recharger, abandonner, horsLigne, retrouvees: retrouvees && enAttente && !conflit,
+    relireEntree: () => { setErreurLecture(null); setEssaiLecture((n) => n + 1) },
     conflits: conflit ? rapprocher(entree, saisie, conflit.entree).conflits : null,
   }
 }
