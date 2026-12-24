@@ -7,7 +7,7 @@
 // via react-redux) pour afficher/masquer « + Nouveau ». Les rendus passent
 // donc par un Provider Redux minimal (voir renderPicker + ProduitPicker.qg6).
 
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -338,6 +338,59 @@ describe('ProduitPicker — STKCAT13 création rapide : catégorie optionnelle',
     await waitFor(() => expect(stockApi.createProduit).toHaveBeenCalled())
     const payload = stockApi.createProduit.mock.calls.at(-1)[0]
     expect(payload).not.toHaveProperty('categorie_id')
+  })
+})
+
+// D1/D2 — la liste des catégories arrive APRÈS l'ouverture de la modale : ni
+// création silencieusement non rangée, ni liste obtenue puis perdue.
+const STRUCTURE = { data: { results: [{ id: 7, nom: 'Structures & fixation', type_equipement: 'structure' }] } }
+
+function differee() {
+  let resolve
+  const promise = new Promise((r) => { resolve = r })
+  return { promise, resolve }
+}
+
+function ouvrirNouveauSurStructure() {
+  renderPicker(
+    { produits: PRODUITS, value: '', onChange: () => {}, typeFilter: 'structure' },
+    { role_nom: 'Directeur', permissions: ['stock_creer'] },
+  )
+  openPicker()
+  fireEvent.click(screen.getByTitle('Nouveau produit'))
+  fireEvent.change(screen.getByLabelText(/Nom du produit/), { target: { value: 'Rail' } })
+}
+
+describe('ProduitPicker — création rapide et chargement des catégories', () => {
+  const listeVide = () => stockApi.getCategories.mockReset()
+    .mockImplementation(() => Promise.resolve({ data: { results: [] } }))
+  beforeEach(() => { listeVide(); stockApi.createProduit.mockReset() })
+  afterEach(listeVide)
+
+  it('un échec tardif n\'efface jamais une liste déjà obtenue', async () => {
+    stockApi.getCategories
+      .mockResolvedValueOnce(STRUCTURE)
+      .mockRejectedValue(new Error('panne'))
+    ouvrirNouveauSurStructure()
+    await screen.findByRole('option', { name: 'Structures & fixation' })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(screen.getByRole('option', { name: 'Structures & fixation' })).toBeInTheDocument()
+  })
+
+  it('après un échec, la réouverture retente le chargement', async () => {
+    stockApi.getCategories.mockRejectedValue(new Error('panne'))
+    ouvrirNouveauSurStructure()
+    await waitFor(() => expect(stockApi.getCategories).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 0))
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+
+    const liste = differee()
+    stockApi.getCategories.mockReturnValue(liste.promise)
+    openPicker()
+    fireEvent.click(screen.getByTitle('Nouveau produit'))
+    liste.resolve(STRUCTURE)
+    await screen.findByRole('option', { name: 'Structures & fixation' })
+    expect(screen.getByRole('combobox', { name: 'Catégorie' })).toHaveValue('7')
   })
 })
 

@@ -94,14 +94,14 @@ export default function ProduitPicker({ produits, value, onChange, invalid, type
 
   const famille = typeFilter ? familleAttendue(typeFilter) : null
   // STKCAT13 — chargement paresseux des catégories, uniquement à l'ouverture
-  // de la création rapide (jamais côté rendu normal du picker). Échec
-  // silencieux (liste vide) : « + Nouveau » reste utilisable sans catégorie.
+  // de la création rapide (jamais côté rendu normal du picker). Un échec ne
+  // pose aucune liste : rien d'obtenu n'est effacé, la réouverture retente.
   useEffect(() => {
     if (!quickCreateOpen || categoriesForCreate !== null) return
     let cancelled = false
     stockApi.getCategories({ page_size: 200 })
       .then((r) => { if (!cancelled) setCategoriesForCreate(r.data?.results ?? r.data ?? []) })
-      .catch(() => { if (!cancelled) setCategoriesForCreate([]) })
+      .catch(() => {})
     return () => { cancelled = true }
   }, [quickCreateOpen, categoriesForCreate])
 

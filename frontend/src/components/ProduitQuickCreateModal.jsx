@@ -44,13 +44,13 @@ export default function ProduitQuickCreateModal({
   const [error, setError] = useState(null)
 
   // Chargement paresseux, UNIQUEMENT si l'appelant n'a pas déjà la liste —
-  // échec silencieux (liste vide) : jamais une création bloquée par ça.
+  // échec silencieux, qui n'efface jamais une liste déjà obtenue.
   useEffect(() => {
     if (!open || categories) return
     let cancelled = false
     stockApi.getCategories({ page_size: 200 })
       .then((r) => { if (!cancelled) setCategoriesFetched(r.data?.results ?? r.data ?? []) })
-      .catch(() => { if (!cancelled) setCategoriesFetched([]) })
+      .catch(() => {})
     return () => { cancelled = true }
   }, [open, categories])
 
