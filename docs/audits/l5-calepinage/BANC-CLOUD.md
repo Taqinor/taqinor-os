@@ -1647,3 +1647,14 @@ Vert sur 85 : forme, placement, doublons, imports, migrations, `VERSION_RENDU` 7
 - **`58e0860d35` juge la planche de 2 000 modules au MEILLEUR de 20 essais au lieu de la moyenne de 5** (borne de 30 ms inchangée), sans décision citée : c'est un critère de test assoupli. À trancher.
 
 **À trancher par le fondateur** : Transport recréé au barème de la ville sur un devis envoyé ; « Appliquer » qui réécrit onduleur et batterie, et l'écart carte / devis ; source du 1 000 V ; D-ACAL-364 ; moyenne ou meilleur temps.
+
+## Correction du banc : `lot69/cloud-4b-numeros-2d` @ `415a20444e` (= `cloud4b-suite` `64abec3435` + 1 commit ; pas encore contre-vérifiée)
+
+Lève le défaut neuf de `cloud4b-suite` (numéros du plan 2D différents de la 3D). **Change un numéro visible à l'écran** : pan câblé aux numéros 1, 2, 4, 5 — plan 2D 1, 2, 3, 4 → 1, 2, 4, 5.
+
+- `apps/web/src/scripts/roofPro11/numerotation.ts::etiquettesPlan` reçoit `garder` et le passe à `modulesAffiches` ; `frontend/src/features/calepinage/Vue2DPlan.jsx` (~l. 93) lit `numerosGardes(panId)`. Tests dans `numerotation.test.ts` et `vue2d_plan.test.jsx`, rouges avant, verts après.
+- Tous les lecteurs rendent maintenant 1, 2, 4, 5 : 3D, plan 2D, serveur (`numeros_affiches`), repère des allées, avis d'ombrage. Pan câblé complet : 1..5. **Pan NON câblé troué : 1, 2, 3, 4 des deux côtés, inchangé — la règle reste à trancher par le fondateur** (D-ACAL-341 / D-ACAL-361, de l'orchestrateur).
+- apps/web 17 fichiers 1 434 / 1 437 (3 délais de 30 s d'`allerRetourDocument` sous charge, 3/3 rejoués seuls) ; frontend 489 / 489 ; gardes de forme, placement, duplicats verts.
+- Contre `integration-85` (`f78e8e23f9`) : conflits dans `empreinte_livrable.py` et `test_acal_empreinte_livrable.py` — **ce sont ceux de `cloud4b-suite` elle-même** (`VERSION_RENDU` 9 contre celle que 85 a prise de `cloud7b`), pas de ce commit.
+- Reste de `cloud4b-suite`, non traité ici : attendus retournés (« le panneau n°10 du pan… » → « un panneau retiré du pan… ») et la décision à inscrire.
+- Non vérifié : numéros de la planche PDF, rafraîchissement du plan 2D si la table d'affectation arrive sans nouveau rendu.
