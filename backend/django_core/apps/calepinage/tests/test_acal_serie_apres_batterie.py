@@ -28,6 +28,7 @@ from apps.calepinage.services.simulation import simuler_calepinage
 from .test_acal_multi_pans import _ClientParOrientation
 from .test_calx183_par_chaine import _affectation, _production
 from .test_calx5_simulation import LAYOUT, MATERIEL, REGLAGES, _Calepinage
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 REGLAGES_FUSEAU = copy.deepcopy(REGLAGES)
 REGLAGES_FUSEAU['imagerie'] = {'fuseau': 'Africa/Casablanca'}

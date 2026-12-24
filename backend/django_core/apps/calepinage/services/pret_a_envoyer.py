@@ -1105,14 +1105,17 @@ def _dossier_pieces(calepinage):
                      cause=', '.join(pieces), geste='Joindre les pièces')
 
 
-def _hypotheses_conso(consommation):
+def _hypotheses_conso(suppose):
+    # DOC-HYPOTHESES — la source est ``resultat.suppose[]``, celle que l'étape Résultats liste
+    # (``suppositions.supposition_conso_du_lead``) : le bloc ``consommation`` ne sert aucune hypothèse.
     libelle = 'Hypothèses de consommation'
-    hypotheses = (consommation or {}).get('hypotheses') \
-        if isinstance(consommation, dict) else None
-    if not isinstance(hypotheses, list) or not hypotheses:
+    hypotheses = [entree['libelle'] for entree in suppose or ()
+                  if entree.get('code') == 'consommation_facture_lead']
+    if not hypotheses:
         return _controle('hypotheses_conso', libelle, 'info',
                          'Aucune hypothèse servie', cible=CIBLE_KWH)
-    return _controle('hypotheses_conso', libelle, 'a_regler',
+    # Pour information : la facture du lead est la source normale, elle ne retient pas le dossier (à confirmer).
+    return _controle('hypotheses_conso', libelle, 'info',
                      '%d hypothèse(s) à confirmer' % len(hypotheses),
                      cause=str(hypotheses[0]),
                      geste='Confirmer la consommation', cible=CIBLE_KWH)
@@ -1128,7 +1131,7 @@ def controles_du_resultat(calepinage):
             _ombrage_chiffre(resultat.get('cascade'),
                              getattr(calepinage, 'roof_layout', None)),
             _dossier_pieces(calepinage),
-            _hypotheses_conso(resultat.get('consommation'))]
+            _hypotheses_conso(resultat.get('suppose'))]
 
 
 # ── ACAL863 — un obstacle qui dépasse de son pan (dedans ou dehors, aucune
@@ -1467,10 +1470,17 @@ def controle_taille_sans_facture(calepinage):
                          'Puissance inconnue', cible=CIBLE_FACTURE)
     return _controle(
         'taille_sans_facture', libelle, 'a_regler',
-        'le toit est rempli : %s kWc' % fr(kwc, 2),
+        'taille non vérifiée faute de facture : %s kWc posés' % fr(kwc, 2),
         cause='aucune facture ni taille souhaitée : le système n’est pas '
               'dimensionné sur la consommation',
-        geste='Saisir la facture', cible=CIBLE_FACTURE)
+        geste='Saisir la facture', cible=_cible_facture(calepinage))
+
+
+def _cible_facture(calepinage):
+    """La facture se saisit sur la fiche du lead : la cible porte son id (``lienManque`` y mène). Sans lead,
+    aucun lien inventé."""
+    lead_id = getattr(calepinage, 'lead_id', None)
+    return dict(CIBLE_FACTURE, lead=lead_id) if lead_id else CIBLE_FACTURE
 
 
 # ── ACAL1171 — le chiffre que le PDF du devis imprimera : la pose réelle ou la

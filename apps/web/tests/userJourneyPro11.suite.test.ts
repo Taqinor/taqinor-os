@@ -1176,13 +1176,13 @@ describe('suite pro-11 — rejeu 24 : « Le plus » sur une pose ENREGISTRÉE ro
     return { annonce, pose, enregistre: posesDu(enregistre)[actif], rouvert: rouvert[actif], autres: posesDu(enregistre).filter((_, i) => i !== actif) };
   }
   it('un pan en pose libre enregistrée (5 panneaux) : le clic pose, enregistre et rouvre ce que la carte annonce', async () => {
-    const d = await docUnPan(6.6, 5, '5');
+    const d = await docUnPan(6.5, 5, '5');
     const r = await verifier({ ...d, zones: [libre(d.zones[0])] }, 0);
     expect(r.annonce).toBeGreaterThan(5);
     expect(r).toMatchObject({ pose: r.annonce, enregistre: r.annonce, rouvert: r.annonce });
   }, 120000);
   it('une pose libre figée en portrait : l’annonce (sens figé) reste ce que le clic pose et ce qui rouvre', async () => {
-    const d = await docUnPan(6.6, 5, '5');
+    const d = await docUnPan(6.5, 5, '5');
     const r = await verifier({ ...d, zones: [libre(d.zones[0], { panelOrientation: 'portrait' })] }, 0);
     expect(r).toMatchObject({ pose: r.annonce, enregistre: r.annonce, rouvert: r.annonce });
   }, 120000);
@@ -1196,7 +1196,7 @@ describe('suite pro-11 — rejeu 24 : « Le plus » sur une pose ENREGISTRÉE ro
     expect(r).toMatchObject({ pose: r.annonce, enregistre: r.annonce, rouvert: r.annonce, autres: [5] });
   }, 120000);
   it('la taille automatique de l’ERP (EtapePanneaux, sans geste) ne part jamais sur une pose libre enregistrée rouverte : elle reste entière', async () => {
-    const d = await docUnPan(6.6, 5, '5');
+    const d = await docUnPan(6.5, 5, '5');
     const api = await ouvrirErp({ ...d, zones: [libre(d.zones[0])] }, 71); await flush();
     expect(api().tailleAutoPermise?.()).toBe(false); // l'effet d'EtapePanneaux n'appelle `besoin` que si elle vaut `true`
     const relu = copie(api().serializeLayout()) as DocPans;
@@ -1227,7 +1227,7 @@ describe('suite pro-11 — rejeu 24 : « Le plus » sur une pose ENREGISTRÉE ro
   const annonceOuverte = () => Number(document.getElementById('rp9-need-note')!.dataset.tiennent);
   // (a) Mutant dit : `noteLePlus(placed, besoinFacture(), tient)` rendu à `noteLePlus(placed, besoinFacture())` ⇒ rouge (« possible : 5 posés » à côté de 7).
   it('(a) pose LIBRE de 5 rouverte au plafond quand davantage tient : la note dit le « plus possible » de la carte, pas les 5 posés', async () => {
-    const d = await docUnPan(6.6, 5, '5');
+    const d = await docUnPan(6.5, 5, '5');
     await ouvrirErp({ ...d, zones: [{ ...libre(d.zones[0]), neededPanels: 400, neededAuto: false }] }, 71); await flush();
     const annonce = annonceOuverte(), note = txt('rp9-need-note');
     expect(annonce).toBeGreaterThan(5);
@@ -1299,5 +1299,89 @@ describe('suite pro-11 — ACAL780 (lot 62) : les charges à venir relues à la 
     const lignes = Array.from(hote.querySelectorAll('li[data-cons-charge]')).map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
     expect(lignes, 'la voiture du document est listée sans ouvrir le panneau').toHaveLength(1);
     expect(lignes[0]).toContain('30 km/jour · 16 kWh/100 km');
+  }, 120000);
+});
+
+describe('suite pro-11 — V3 : un toit en pente rouvert garde le comparatif des deux sens de pose', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0; setupDom(); vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    banc.plan = true; carteAtelier = true;
+  });
+  afterEach(() => { banc.plan = false; carteAtelier = false; vi.unstubAllGlobals(); vi.resetModules(); });
+  const comparatif = () => Array.from(document.querySelectorAll('#rp9-compare tr')).map((tr) => Array.from(tr.querySelectorAll('td')).slice(0, 4).map((td) => td.textContent).join(' | '));
+
+  it('pan en pente enregistré puis rouvert : les lignes Portrait ET Paysage sont là, et la pose ne bouge pas', async () => {
+    let api = await bootSuite(undefined, { chiffrage: null });
+    setBill('3000');
+    traceRoof(fakeMaps[0], 16);
+    document.querySelector<HTMLButtonElement>('[data-rooftype="pitched"]')!.click();
+    await flush();
+    const [avant, pose] = [comparatif(), txt('rp9-reco-panels')];
+    expect(avant.some((l) => /paysage/i.test(l)), 'l’atelier neuf compare les deux sens').toBe(true);
+    const doc = copie(api().serializeLayout());
+    api = await bootSuite({ devis: { id: 90, geometrie: { roof_layout: doc }, cibleVendue: false } }, { chiffrage: null });
+    await flush();
+    expect(txt('rp9-reco-panels'), 'la pose rouverte est celle enregistrée').toBe(pose);
+    expect(comparatif()).toEqual(avant);
+  }, 120000);
+});
+
+describe('suite pro-11 — E110-11 : un toit effacé ne rend jamais son ancienne pose libre', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0; setupDom(); vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    banc.plan = true; carteAtelier = true;
+  });
+  afterEach(() => { banc.plan = false; carteAtelier = false; vi.unstubAllGlobals(); vi.resetModules(); });
+  const clic = (id: string) => document.getElementById(id)!.click();
+  const libre = () => document.getElementById('rp9-layout-mode-free')?.getAttribute('aria-pressed') === 'true';
+  const effacer = () => { clic('rp9-clear'); Array.from(document.querySelectorAll<HTMLButtonElement>('#rp9-question-effacer button')).find((b) => b.textContent === 'Effacer')!.click(); };
+  const geste = (g: string) => document.querySelector<HTMLButtonElement>(`[data-geste-atelier="${g}"]`)!.click();
+  /** Le panneau de disposition du repli (celui de l'ERP, avec le bouton « Libre »). */
+  async function atelierLibre() {
+    const api = await bootSuite(undefined, { avantBoot: () => { for (const e of Array.from(document.querySelectorAll('[id^=rp9-layout-]'))) e.remove(); } });
+    setBill('3000'); traceRoof(fakeMaps[0]); await flush();
+    clic('rp9-layout-toggle');
+    return api;
+  }
+
+  it('« Effacer » oublie la pose libre : le toit neuf est pavé comme un toit neuf, mode automatique', async () => {
+    await atelierLibre();
+    const neuf = txt('rp9-layout-count');
+    clic('rp9-layout-mode-free'); clic('rp9-layout-minus'); clic('rp9-layout-minus');
+    expect(Number(txt('rp9-layout-count'))).toBeLessThan(Number(neuf));
+    effacer();
+    traceRoof(fakeMaps[0]); await flush();
+    clic('rp9-layout-toggle'); // « Effacer » a fermé le panneau : on le rouvre sur le toit neuf
+    expect(libre()).toBe(false);
+    expect(txt('rp9-layout-count')).toBe(neuf);
+  }, 120000);
+
+  it('« Rétablir » après « Effacer » et un nouveau tracé ne ramène jamais le toit effacé', async () => {
+    const api = await atelierLibre();
+    clic('rp9-layout-mode-free'); clic('rp9-layout-minus'); clic('rp9-layout-minus'); geste('annuler'); await flush();
+    effacer(); traceRoof(fakeMaps[0], 12); await flush();
+    const zones = () => JSON.stringify((api().serializeLayout() as { zones: unknown[] }).zones);
+    const neuf = zones();
+    geste('retablir'); await flush();
+    expect(zones()).toBe(neuf);
+  }, 120000);
+
+  it('E110-12 — « + » repose un panneau dans la place que « − » vient de libérer', async () => {
+    await atelierLibre();
+    const neuf = txt('rp9-layout-count');
+    clic('rp9-layout-mode-free'); clic('rp9-layout-minus'); clic('rp9-layout-plus');
+    expect(txt('rp9-layout-note')).toContain('Panneau ajouté');
+    expect(txt('rp9-layout-count')).toBe(neuf);
+  }, 120000);
+
+  it('« Annuler » juste après « Effacer » rend toujours le toit ET sa pose libre', async () => {
+    const api = await atelierLibre();
+    const neuf = txt('rp9-layout-count');
+    clic('rp9-layout-mode-free'); clic('rp9-layout-minus'); clic('rp9-layout-minus');
+    effacer(); geste('annuler'); await flush();
+    clic('rp9-finish'); await flush();
+    const z = (api().serializeLayout() as { zones: { geometry?: { panels: unknown[]; mode?: string } }[] }).zones[0];
+    expect(z.geometry?.mode).toBe('free');
+    expect(z.geometry?.panels.length).toBe(Number(neuf) - 1); // la photo d'avant le dernier geste, comme avant
   }, 120000);
 });

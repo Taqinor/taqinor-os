@@ -24,12 +24,15 @@ Run :
         -q
 """
 import copy
+import datetime
 import json
 import pathlib
 import re
 import unittest
+from decimal import Decimal
 from html import escape
 from types import SimpleNamespace
+from unittest import mock
 
 from apps.calepinage.services.rapport import (
     construire_rapport, energie_kwh_fr, html_de_rapport, nombre_tel_que_servi, pourcentage_fr,
@@ -324,6 +327,75 @@ class TablePluriannuelleTest(unittest.TestCase):
         html, table = self._table(resultat)
         self.assertIsNone(table)
         self.assertNotIn('Production année par année', html)
+
+
+class Co2EviteTest(unittest.TestCase):
+    """ACAL765 (D-ACAL-358) — CO₂ évité la première année : P50 × facteur
+    réglé par la société ; sans facteur sourcé, aucune ligne."""
+
+    FACTEUR = {'g_kwh': Decimal('630'), 'kg_kwh': Decimal('0.63'),
+               'source': 'Essai <ONEE>', 'date': datetime.date(2026, 1, 15)}
+
+    def _resultat(self, **total):
+        resultat = resultat_de_base()
+        resultat['production']['total']['p50_kwh'] = 9609.16
+        resultat['production']['total'].update(total)
+        return resultat
+
+    def _html(self, resultat, facteur, langue='fr'):
+        return html_de_section(dict(contexte(resultat, langue),
+                                    facteur_co2=facteur))
+
+    def test_facteur_saisi_imprime_tonnes_facteur_source_et_date(self):
+        html = self._html(self._resultat(), self.FACTEUR)
+        # 9609,16 kWh × 630 g/kWh = 6,0537708 t
+        self.assertIn('<tr><th>CO₂ évité la première année</th><td>6,1 t '
+                      '(facteur 0,63 kg/kWh, source Essai &lt;ONEE&gt;, date '
+                      '15/01/2026)</td></tr>', html)
+
+    def test_en_anglais(self):
+        html = self._html(self._resultat(), self.FACTEUR, 'en')
+        self.assertIn('<tr><th>CO₂ avoided in the first year</th><td>6.1 t '
+                      '(factor 0.63 kg/kWh, source Essai &lt;ONEE&gt;, date '
+                      '15/01/2026)</td></tr>', html)
+
+    def test_sans_date_aucune_ligne(self):
+        # D-ACAL-374 — un facteur non daté n'est pas traçable : rien.
+        html = self._html(self._resultat(), dict(self.FACTEUR, date=None))
+        self.assertNotIn('CO₂', html)
+
+    def test_sans_source_aucune_ligne(self):
+        html = self._html(self._resultat(), dict(self.FACTEUR, source='  '))
+        self.assertNotIn('CO₂', html)
+
+    def test_sans_facteur_aucune_ligne_et_rendu_inchange(self):
+        resultat = self._resultat()
+        avant = html_de_section(contexte(resultat))
+        self.assertNotIn('CO₂', avant)
+        self.assertEqual(self._html(resultat, None), avant)
+
+    def test_sans_p50_aucune_ligne(self):
+        html = self._html(self._resultat(p50_kwh=None), self.FACTEUR)
+        self.assertNotIn('CO₂', html)
+
+    def test_resultat_incomplet_garde_la_borne_haute(self):
+        mention = 'borne haute — 2 pertes non renseignées'
+        html = self._html(self._resultat(complete=False, mention=mention),
+                          self.FACTEUR)
+        ligne = re.search(r'<tr><th>CO₂.*?</tr>', html).group(0)
+        self.assertIn(mention, ligne)
+
+    def test_le_rapport_assemble_lit_le_reglage_de_la_societe(self):
+        societe = SimpleNamespace(nom='Essai')
+        with mock.patch('apps.parametres.selectors.facteur_co2_reseau',
+                        return_value=self.FACTEUR) as lecture:
+            rapport = construire_rapport(
+                SimpleNamespace(company=societe, client_id=None, lead_id=None,
+                                titre='Villa', resultat=None, pk=None),
+                resultat=self._resultat(), site={}, identite={}, styles={},
+                etat={}, pompage=False, sections=['production'])
+        lecture.assert_called_once_with(societe)
+        self.assertIn('6,1 t (facteur 0,63', html_de_rapport(rapport))
 
 
 class DansLeRapportTest(unittest.TestCase):

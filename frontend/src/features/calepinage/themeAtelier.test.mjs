@@ -1040,17 +1040,17 @@ test('ACAL1801 : le fond translucide (--cal-flottante) du bandeau et du rail est
 /* ACAL1312 — toutes les règles `@media` de la coque et de ses cinq étapes (feuilles 50 à 55) vivent dans
    56-coque-responsive.css. Les deux survols qu'une règle de même poids battait dans leur feuille d'origine gardent ce
    résultat par une exclusion `:where()` (poids inchangé). Mutant : remettre un `@media` dans une feuille d'étape. */
-test('ACAL1312 : aucune règle @media dans les feuilles 50 à 55, toutes dans 56-coque-responsive.css', async () => {
+test('ACAL1312 : aucune règle @media dans les feuilles 50 à 55 ni dans la feuille de la coque, toutes dans 56-coque-responsive.css', async () => {
   const { readdirSync } = await import('node:fs')
   const dossier = new URL('../../styles/calepinage/', import.meta.url)
   const etapes = readdirSync(dossier).filter((f) => f.endsWith('.css') && f >= '50' && f < '56').sort()
   assert.equal(etapes.length, 6, etapes.join(', '))
-  assert.deepEqual(etapes.filter((f) => feuille(`calepinage/${f}`).includes('@media')), [])
+  assert.deepEqual([...etapes, '../../features/calepinage/atelier/coque/tablette.css'].filter((f) => feuille(`calepinage/${f}`).includes('@media')), [])
   const sels = regles(feuille('calepinage/56-coque-responsive.css')).map((r) => r.sel.split('{').pop().trim())
   for (const attendu of [
     ".cal-coque .cal-outil-carte:hover:where(:not([aria-pressed='true'], :disabled))",
     '.csch-element:hover:where(:not(:focus-visible)) > rect:first-child',
-    '.cdoc-groupe-replie > summary', '.cal-res-squelette', '.cal-coque .cal-pan-legende-titre',
+    '.cdoc-groupe-replie > summary', '.cal-res-squelette', '.cal-coque .cal-pan-legende-titre', '.cal-coque .cal-carte-soleil .cal-pan-curseur', '.cal-coque .cal-cible-tactile::after',
   ]) assert.ok(sels.includes(attendu), `règle déplacée absente de la feuille 56 : ${attendu}`)
 })
 

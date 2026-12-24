@@ -21,6 +21,34 @@ export function gardeRaccourcis<T extends object>(actions: T, enLecture: () => b
   ) as T;
 }
 
+/** Les ÉCRITURES de l'API que l'outil donne à l'écran hôte (« Recommencer depuis le tracé client », un pan ou un
+ *  obstacle né d'un contour, un plan, une section du document), et ce que chacune rend quand elle est refusée. */
+const REFUS_CONTOUR = { ok: false, motif: 'Calepinage en lecture seule : le dessin ne se modifie pas.' } as const;
+const REFUS_DE_L_API: Readonly<Record<string, unknown>> = {
+  ajouterPanDepuisContour: REFUS_CONTOUR,
+  ajouterObstacleDepuisContour: REFUS_CONTOUR,
+  appliquerPlan: false,
+  recommencerDepuisTraceClient: false,
+  appliquerSection: undefined,
+};
+
+/** Même garde que les commandes de l'outil, pour les gestes portés par l'écran hôte. */
+export function gardeApi<T extends object>(api: T, enLecture: () => boolean = atelierEnLectureSeule): T {
+  const gardee = { ...api } as Record<string, unknown>;
+  for (const [nom, refus] of Object.entries(REFUS_DE_L_API)) {
+    const ecrire = gardee[nom];
+    if (typeof ecrire !== 'function') continue;
+    gardee[nom] = (...args: unknown[]) => (enLecture() ? refus : (ecrire as (...a: unknown[]) => unknown)(...args));
+  }
+  return gardee as T;
+}
+
+/** Les options de l'écran hôte, dont l'API livrée (`onApiReady`) est gardée. Sans `onApiReady` : les mêmes, telles quelles. */
+export function avecApiGardee<T extends object>(options: T): T {
+  const livrer = (options as { onApiReady?: (api: object) => void }).onApiReady;
+  return livrer ? { ...options, onApiReady: (api: object) => livrer(gardeApi(api)) } : options;
+}
+
 /** Les blocs de l'outil qui ÉCRIVENT (pans, panneaux, réglages, consommation). Un bloc neuf
  *  qui écrit s'ajoute ici ; à l'intérieur, tout est fermé sauf `GESTES_DE_LECTURE`. */
 export const ZONES_D_ECRITURE: readonly string[] = [

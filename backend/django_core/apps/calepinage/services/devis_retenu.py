@@ -88,8 +88,8 @@ def lecture_de_liste():
 _MEMOIRE_CONCEPTION = '_acal2012_conception_courante'
 #: ACAL2012 — le refus NOMMÉ d'un porteur sans version rangée : jamais une taille inventée.
 CODE_CONCEPTION_ABSENTE = 'conception_absente'
-REFUS_CONCEPTION_ABSENTE = ("Conception du lead pas encore calculée par le moteur : elle se calcule dès qu'une "
-                            "entrée de la fiche (facture, ville, taille souhaitée…) est enregistrée.")
+REFUS_CONCEPTION_ABSENTE = ("Conception du lead pas encore calculée : elle se calcule à partir de sa fiche, dès "
+                            "qu'une entrée (facture, ville, taille souhaitée…) est enregistrée.")
 #: Relecture E5 B1 — aucune version rangée, son premier calcul est en file : l'atelier attend et relit.
 CODE_CONCEPTION_EN_COURS = 'conception_en_cours'
 #: Lot 22 (R51) — aucun délai chiffré : la conception peut prendre des minutes derrière la file.
