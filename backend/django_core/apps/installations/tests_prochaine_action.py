@@ -46,7 +46,7 @@ def _company():
 
 
 def _chantier(company, user):
-    """Chantier Planifié, dossier non concerné, date fixée, sans matériel."""
+    """Chantier Planifié, dossier réseau approuvé, date fixée, sans matériel."""
     n = next(_seq)
     client = Client.objects.create(
         company=company, nom='Bennani', prenom='Youssef',
@@ -60,7 +60,8 @@ def _chantier(company, user):
     Installation.objects.filter(pk=inst.pk).update(
         statut=Installation.Statut.PLANIFIE,
         date_pose_prevue=datetime.date(2026, 12, 23),
-        regime_8221=Installation.Regime8221.NON_CONCERNE)
+        regime_8221=Installation.Regime8221.DECLARATION_BT,
+        dossier_statut=Installation.DossierStatut.APPROUVE)
     inst.refresh_from_db()
     return inst, devis, client
 
@@ -284,6 +285,32 @@ class ProchaineActionTests(TestCase):
         # l'action est « confirmer la pose » ; sinon « poser ».
         self.assertIn(data['prochaine_action']['cle'], ('poser', 'confirmer_pose'))
         self.assertNotEqual(data['prochaine_action']['geste'], 'demander_acompte')
+
+    def test_n1_dossier_reseau_sans_donnee_a_renseigner_jamais_un_vert(self):
+        """Tour 5, N-1 — ROUGE sans la correction : « Non concerné » coché en
+        vert quand l'Aperçu suggérait une déclaration. Le statut saisi, lui,
+        fait foi quel que soit le régime."""
+        _acompte_paye(self.company, self.devis, self.client_)
+        Regime, Statut = Installation.Regime8221, Installation.DossierStatut
+        for regime, statut, ok, valeur in (
+                (Regime.NON_CONCERNE, Statut.NON_CONCERNE, False, 'à renseigner'),
+                (Regime.DECLARATION_BT, Statut.NON_CONCERNE, False, 'à renseigner'),
+                (Regime.DECLARATION_BT, Statut.DEPOSE, False,
+                 'Dossier requis non approuvé (Déposé).'),
+                (Regime.DECLARATION_BT, Statut.APPROUVE, True, 'Approuvé')):
+            with self.subTest(regime=regime, statut=statut):
+                Installation.objects.filter(pk=self.inst.pk).update(
+                    puissance_installee_kwc=Decimal('6.96'), bom=[],
+                    regime_8221=regime, dossier_statut=statut)
+                data = self._detail()
+                point = _point(data['pret_a_poser'], 'dossier_82_21')
+                self.assertEqual((point['ok'], point['valeur']), (ok, valeur))
+                action = data['prochaine_action']
+                if valeur == 'à renseigner':
+                    self.assertEqual(data['regime_suggere']['code'], 'declaration_bt')
+                    self.assertEqual((action['cle'], action['libelle'], action['detail']),
+                                     ('dossier_82_21', 'Renseigner le dossier réseau', None))
+                    self.assertIn('dossier réseau à renseigner', data['etat_fiche']['libelle'])
 
     def test_sans_ventes_voir_valeur_acompte_masquee_et_aucun_geste_argent(self):
         call_command('init_roles', verbosity=0)

@@ -166,7 +166,7 @@ def _confirmer_avec(installation):
 def _prochaine(installation, faits, montants, ecrire=False):
     """L'étape décidée par ``carte_chantier.etape_utile``, avec le titre, le
     détail et le geste de la fiche. ``None`` : annulé ou clôturé."""
-    from .carte_chantier import _pluriel, etape_utile, phrase_finie
+    from .carte_chantier import DOSSIER_A_RENSEIGNER, _pluriel, etape_utile, phrase_finie
     if installation.annule:
         return None
     cle, _niveau, phrase = etape_utile(installation, faits)
@@ -181,6 +181,8 @@ def _prochaine(installation, faits, montants, ecrire=False):
     elif cle == 'dossier_82_21':
         libelle, geste = 'Faire avancer le dossier réseau', None
         detail = faits['dossier_detail']
+        if detail == DOSSIER_A_RENSEIGNER:
+            libelle, detail = 'Renseigner le dossier réseau', None
     elif cle == 'fixer_date_pose':
         libelle = "Choisir l'équipe de pose" if date else 'Fixer la date de pose'
         geste = 'fixer_date_pose'

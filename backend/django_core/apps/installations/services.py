@@ -2176,39 +2176,22 @@ def compute_chantier_readiness(installation, besoins=None):
         })
 
     # ── Dossier réglementaire loi 82-21 ──────────────────────────────────────
+    # Tour 5, N-1 — une seule règle : ``carte_chantier.verdict_du_dossier``.
+    from .carte_chantier import DOSSIER_A_RENSEIGNER, verdict_du_dossier
     regime = installation.regime_8221
     # CIQ617 — état UNIQUE : le dossier réglementaire s'il existe, sinon la
     # saisie chantier ; un dossier refusé n'est jamais « en règle ».
     dossier_statut, dossier_refuse, _resume = etat_dossier_8221(installation)
-    NON_CONCERNE = Installation.Regime8221.NON_CONCERNE
-    dossier_requis = regime != NON_CONCERNE
-    # « Approuvé » ou « Compteur posé » = dossier en règle pour démarrer.
-    dossier_ok = (not dossier_requis) or (
-        not dossier_refuse and dossier_statut in _STATUTS_CHANTIER_APPROUVES)
-    statut_label = (RAISON_DOSSIER_REFUSE if dossier_refuse
-                    else Installation.DossierStatut(dossier_statut).label)
-    if not dossier_requis:
-        checks.append({
-            'cle': 'dossier',
-            'libelle': 'Dossier réglementaire (loi 82-21)',
-            'statut': 'ok',
-            'detail': 'Non concerné.',
-        })
-    elif dossier_ok:
-        checks.append({
-            'cle': 'dossier',
-            'libelle': 'Dossier réglementaire (loi 82-21)',
-            'statut': 'ok',
-            'detail': statut_label,
-        })
-    else:
-        checks.append({
-            'cle': 'dossier',
-            'libelle': 'Dossier réglementaire (loi 82-21)',
-            'statut': 'bloquant',
-            'detail': ('Dossier requis non approuvé '
-                       f'({statut_label}).'),
-        })
+    dossier_requis = regime != Installation.Regime8221.NON_CONCERNE
+    dossier_ok, dossier_detail = verdict_du_dossier(dossier_statut, dossier_refuse)
+    a_renseigner = dossier_detail == DOSSIER_A_RENSEIGNER and not dossier_requis
+    checks.append({
+        'cle': 'dossier',
+        'libelle': 'Dossier réglementaire (loi 82-21)',
+        'statut': ('ok' if dossier_ok
+                   else 'avertissement' if a_renseigner else 'bloquant'),
+        'detail': dossier_detail,
+    })
 
     # ── Planning ──────────────────────────────────────────────────────────────
     date_pose = date_de_pose(installation)  # la règle commune, pas l'estampille
