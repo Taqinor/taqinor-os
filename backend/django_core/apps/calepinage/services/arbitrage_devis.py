@@ -264,7 +264,9 @@ def _onduleur_retenu(calepinage, entree, a_chaud):
         nombre = brut if isinstance(brut, int) and not isinstance(brut, bool) and brut >= 1 else None
     else:
         designe = _onduleur_designe(calepinage) or {}
-        nombre = designe.get('nombre') if str(designe.get('produit_id')) == str(identifiant) else None
+        # Lot 74 — ``calcule`` : le nombre saisi vaut pour l'onduleur proposé, quel qu'il soit.
+        nombre = (designe.get('nombre') if designe.get('calcule')
+                  or str(designe.get('produit_id')) == str(identifiant) else None)
     return {'produit': identifiant, 'designation': resolu['designations'].get('onduleur') or '', 'quantite': nombre}
 
 
@@ -351,8 +353,9 @@ def ecarts_avec_le_devis(calepinage, user):
     """Le document servi (contrat ``calepinage_ecarts_devis.json``). Lecture PURE, sans aucun prix."""
     from .devis import lit_les_devis
     from .devis_apercu import MOTIF_LECTURE_VENTES
+    from .ecart_devis import onduleur_du_devis_sur_la_pose  # la porte de ventes (cliquet des imports croisés)
 
-    servi = {'ecarts': [], 'devis': None, 'phrase': None, 'jeton': None, 'motif': None}
+    servi = {'ecarts': [], 'devis': None, 'phrase': None, 'jeton': None, 'onduleur_du_devis': None, 'motif': None}
     devis = _brouillon_a_arbitrer(calepinage)
     if devis is None:
         return servi
@@ -362,7 +365,8 @@ def ecarts_avec_le_devis(calepinage, user):
     noms = ', '.join(ecart['libelle'].lower() for ecart in ecarts)
     return {**servi, 'ecarts': _avec_caracteristiques(calepinage.company, ecarts),
             'devis': {'id': devis.pk, 'reference': devis.reference},
-            'phrase': PHRASE % noms if ecarts else None, 'jeton': _jeton(ecarts)}
+            'phrase': PHRASE % noms if ecarts else None, 'jeton': _jeton(ecarts),
+            'onduleur_du_devis': onduleur_du_devis_sur_la_pose(devis, calepinage)}
 
 
 def _signaler_au_verdict(evaluation, ecarts):

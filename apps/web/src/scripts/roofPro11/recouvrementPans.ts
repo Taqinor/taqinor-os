@@ -128,13 +128,22 @@ function traces(ctx: Atelier): Trace[] {
   ].filter((t) => t.vertices.length >= 3 && isSimplePolygon(t.vertices));
 }
 
-/** Toutes les paires qui se recouvrent ; dans une paire du pan actif, il est toujours `a`. */
+const dernieres = new WeakMap<object, { cle: string; paires: Superposition[] }>();
+/** Toutes les paires qui se recouvrent ; dans une paire du pan actif, il est toujours `a`. Relue par chaque pavage, chaque liste
+ *  et chaque redessin : la recherche n'est refaite que si un contour, un nom ou le pan ouvert a changé (un sommet se déplace
+ *  SUR PLACE : la clé porte les coordonnées, jamais la référence). */
 export function superpositions(ctx: Atelier): Superposition[] {
+  const cle = JSON.stringify([ctx.activeAreaId, ctx.vertices, ctx.areas?.map((p) => [p.id, p.id === ctx.activeAreaId ? null : p.vertices]),
+    ctx.surfacesPose?.filter((s) => s.kind === 'sol').map((s) => [s.id, s.label, s.vertices])]);
+  const deja = dernieres.get(ctx);
+  if (deja?.cle === cle) return deja.paires;
   const t = traces(ctx);
-  return t.flatMap((x, i) => t.slice(i + 1).flatMap((y) => {
+  const paires = t.flatMap((x, i) => t.slice(i + 1).flatMap((y) => {
     const commune = partieCommune(x.vertices, y.vertices);
     return commune ? [{ ...commune, ...(y.actif ? { a: y, b: x } : { a: x, b: y }) }] : [];
   }));
+  dernieres.set(ctx, { cle, paires });
+  return paires;
 }
 
 /** La phrase dite pour une paire. */
@@ -162,6 +171,26 @@ export function avecPartiesCommunes(ctx: Atelier, anneaux: LngLat[][]): LngLat[]
 /** Les parties communes de tout le site, en zones interdites pour le moteur de calcul. */
 export function zonesCommunes(ctx: Atelier): { id: string; nature: 'INTERDITE'; vertices: LngLat[]; setbackM: number }[] {
   return superpositions(ctx).flatMap((s, i) => s.morceaux.map((vertices, k) => ({ id: `superposition-${i + 1}-${k + 1}`, nature: 'INTERDITE' as const, vertices, setbackM: 0 })));
+}
+
+/** La phrase dite quand la partie commune est laissée vide. */
+export const phrasePartieVide = (noms: readonly string[]): string => `La partie commune avec ${[...new Set(noms)].join(' et ')} reste vide : un même endroit ne porte qu’un panneau.`;
+
+/** Ce qu'un champ au sol partage avec les pans et les autres champs, et la phrase qui le dit. */
+export interface PartageDuChamp { phrase: string; morceauxM: Point[][] }
+
+/** Le moteur remplit un champ au sol sans connaître le reste du site : ce qu'un pan ou un autre champ occupe déjà lui est
+ *  donné, en mètres dans le repère de `contourM` (est/nord, centré sur la moyenne des sommets). `null` sans partie commune. */
+export function partageDuChamp(ctx: Atelier, champ: { id: string; vertices?: readonly LngLat[] | null } | null | undefined): PartageDuChamp | null {
+  const sommets = champ?.vertices ?? [];
+  const paires = superpositions(ctx).filter((s) => [s.a, s.b].some((t) => t.sol && t.id === champ?.id));
+  if (!paires.length || !sommets.length) return null;
+  const [lng0, lat0] = [0, 1].map((k) => sommets.reduce((s, v) => s + v[k], 0) / sommets.length);
+  const cosLat = Math.cos(lat0 * DEG2RAD);
+  return {
+    phrase: phrasePartieVide(paires.map((s) => (s.a.sol && s.a.id === champ?.id ? s.b.nom : s.a.nom))),
+    morceauxM: paires.flatMap((s) => s.morceaux).map((m) => m.map(([lng, lat]) => [(lng - lng0) * DEG2M * cosLat, (lat - lat0) * DEG2M] as Point)),
+  };
 }
 
 const cartes = new WeakMap<object, maplibregl.Map>();

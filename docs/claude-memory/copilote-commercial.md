@@ -175,3 +175,7 @@ dans la même session. Dossier : `docs/assistant-copilote.md`. Tâches : groupe 
 - Choix pris SEUL (pas une décision de Reda) : `DIRECTES_SENSIBLES` — accepter / convertir / refuser un devis, perdu,
   changer d'étape, réaffecter, déléguer repassent par une carte après une lecture de données dans le tour (injection
   par une note de lead). À lui soumettre s'il trouve ces cartes gênantes. Dossier §18.
+
+## Repris de l'index (23/12/2026)
+
+- 13/11/2026 : l'assistant devient le poste de travail de la commerciale : cartes typées

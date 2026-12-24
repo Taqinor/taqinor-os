@@ -29,6 +29,7 @@ vi.mock('../../../api/calepinageApi', () => ({
       enregistrerEntreeElectrique: vi.fn(),
       importerAffectation: vi.fn(),
       entreeElectrique: vi.fn(),
+      layout: vi.fn(),
     },
   },
 }))
@@ -90,6 +91,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   calepinageApi.calepinages.resultat.mockResolvedValue(contratResultat())
   calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: VERDICT_CONFORME })
+  calepinageApi.calepinages.layout.mockResolvedValue({ data: { roof_layout: null } })
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -1497,5 +1499,37 @@ describe('BarreRaccordement en lecture seule', () => {
     const bouton = screen.getByRole('button', { name: 'Modifier une chaîne' })
     expect(bouton.disabled).toBe(true)
     expect(bouton.title).toMatch(/révisez le devis/i)
+  })
+})
+
+describe('P100-04 — la grille suit le toit dessiné', () => {
+  // Plein sud : nord en haut. z2 : deux modules côte à côte sur la rangée du haut, un en bas, deux colonnes plus loin.
+  const panneau = (cx, cy) => ({ cx, cy, face: 'S' })
+  const dessin = {
+    zones: [
+      { id: 'z1', geometry: { azimuthDeg: 180, panels: [panneau(0, 0), panneau(1.2, 0)] } },
+      { id: 'z2', geometry: { azimuthDeg: 180, panels: [panneau(0, 3), panneau(1.2, 3), panneau(2.4, 1)] } },
+    ],
+  }
+  const place = (m) => {
+    const { gridRow, gridColumn } = screen.getByTestId(`cal234-module-${m}`).style
+    return [gridRow, gridColumn]
+  }
+
+  it('place chaque module à sa rangée et à sa colonne, trous compris', async () => {
+    calepinageApi.calepinages.layout.mockResolvedValue({ data: { roof_layout: {
+      zones: dessin.zones,
+    } } })
+    rendre()
+    await waitFor(() => expect(place(B1)).toEqual(['1', '1']))
+    expect(place(B2)).toEqual(['1', '2'])
+    expect(place(B3)).toEqual(['2', '3']) // les colonnes 1 et 2 de la seconde rangée restent vides
+    expect(screen.queryByText(/n’a pas pu être lue/)).toBeNull()
+  })
+
+  it('sans géométrie lue : la liste le DIT et renvoie au plan, aucune case placée', async () => {
+    rendre()
+    expect((await screen.findAllByText(/repérez-les sur le plan du toit/)).length).toBe(2)
+    expect(place(B1)).toEqual(['', ''])
   })
 })

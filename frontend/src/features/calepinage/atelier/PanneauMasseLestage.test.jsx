@@ -132,10 +132,22 @@ describe('PanneauMasseLestage (CALX17) — rien de saisi, rien d’inventé', ()
       expect(ligne.valeur).toBeNull()
       expect(screen.getByTestId(`calx17-valeur-${ligne.code}`))
         .toHaveTextContent('ligne omise')
-      // Le motif vient du SERVEUR : il nomme les paramètres à saisir.
+      // Le motif vient du SERVEUR : il nomme les paramètres à saisir — les clés y deviennent des mots (P100-14).
       expect(screen.getByTestId(`calx17-manque-${ligne.code}`))
-        .toHaveTextContent(ligne.mention)
+        .toHaveTextContent(ligne.mention
+          .replaceAll('surface_module_m2', 'Surface d’un module posé')
+          .replaceAll('masse_resistante_kg', 'Masse résistante (module + structure)'))
     })
+  })
+})
+
+describe('P100-14 — le lestage parle en mots, jamais en clés techniques', () => {
+  it.each(['exemple', 'exemple_vide'])('%s : aucun nom à soulignés à l’écran (formules mises à part)', async (variante) => {
+    servir(variante)
+    rendre()
+    const panneau = (await screen.findByTestId('calx17-panneau')).cloneNode(true)
+    panneau.querySelectorAll('[hidden], [data-testid*="formule"]').forEach((el) => el.remove())
+    expect(panneau.textContent.match(/[a-zé0-9]+(_[a-zé0-9]+)+/gi)).toBeNull()
   })
 })
 
@@ -152,7 +164,7 @@ describe('chargeParPointDeFixation (CALX17)', () => {
     expect(screen.getByTestId('calx17-fixation-valeur'))
       .toHaveTextContent('ligne omise')
     expect(screen.getByTestId('calx17-fixation-manque'))
-      .toHaveTextContent(CLE_POINTS_FIXATION)
+      .toHaveTextContent('nombre de points de fixation par module')
   })
 
   it('divise l’effort servi par le nombre de points DÈS QU’il est saisi', () => {

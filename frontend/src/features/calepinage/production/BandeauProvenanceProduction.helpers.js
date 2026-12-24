@@ -142,3 +142,11 @@ const NOMS_COMPOSANTES = {
   incertitude_fiche: 'Incertitude de la fiche du module',
 }
 export const nomDeComposante = (nom) => NOMS_COMPOSANTES[nom] || 'Autre composante'
+
+/** R104-13 — LE devis que le client a reçu, tel que `GET resultat/` le sert (`conception.devis_envoye`, à défaut
+    `production_devis` : le devis lié reçu, sinon le dernier devis envoyé ou accepté du lead). UNE lecture pour la ligne de
+    l'annonce : quand l'étape cite ce devis, la ligne ne dit jamais « aucun devis lié », elle le nomme. `null` sans devis reçu. */
+export function devisRecuServi(data, conception = data?.conception) {
+  const recu = conception?.devis_envoye ?? data?.production_devis ?? null
+  return recu && typeof recu.reference === 'string' && recu.reference ? recu : null
+}

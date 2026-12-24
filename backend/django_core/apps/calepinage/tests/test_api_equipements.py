@@ -20,6 +20,7 @@ Run :
 import json
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 from django.db import transaction
 from django.test import SimpleTestCase
@@ -327,6 +328,34 @@ class EcartsAvecLeDevisTest(BaseEquipements):
         self.assertEqual(ecart['devis']['produit'], self.vendu.pk)
         self.assertEqual(ecart['calepinage']['produit'], self.choisi.pk)
         self.assertNotIn('prix', str(reponse.data))
+
+    def _onduleur_juge(self, pct, *, statut='brouillon'):
+        """Le même onduleur des deux côtés, la même pose, et ``pct`` d'écrêtage rangé par la simulation du jour."""
+        from apps.ventes.domain import ecretage_onduleur
+
+        nom = 'Onduleur réseau 5kW Monophasé'
+        Devis.objects.filter(pk=self.lie.pk).update(statut=statut, layout_hash='ab' * 32, etude_params={
+            ecretage_onduleur.CLE: {'empreinte': 'du-jour', 'options': {'sans': {
+                'onduleur': {'designation': nom}, 'panneaux': 22, 'kwc_option': 12.1, 'kwc_calepinage': 12.1,
+                'histogramme': None, 'vendu': {'pct': pct, 'kwh_an': 9}}}}})
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(layout_hash='ab' * 32, resultat={
+            'entree_electrique': {'onduleur_produit': self.vendu.pk, 'nombre_onduleurs': 1}})
+        with mock.patch.object(ecretage_onduleur, 'empreinte', return_value='du-jour'), \
+                mock.patch.object(ecretage_onduleur, '_champ_de_l_option', return_value=(22, 550.0)):
+            reponse = self.api.get(self.url)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data
+
+    def test_r104_l_onduleur_du_devis_trop_petit_est_dit_sans_aucun_ecart(self):
+        """R104 — même onduleur au devis et au calepinage, même pose : aucun écart, mais l'onduleur vendu écrête la
+        pose ; la question « Quel matériel garder ? » le reçoit, sans choix à faire ni jeton."""
+        exemple = json.loads((Path(__file__).resolve().parents[1] / 'contract_samples' / 'calepinage_ecarts_devis.json'
+                              ).read_text(encoding='utf-8'))['exemple_onduleur_trop_petit']
+        servi = self._onduleur_juge(12.34)
+        self.assertEqual({**servi, 'devis': None}, {**exemple, 'devis': None})
+        self.assertEqual(servi['devis']['id'], self.lie.pk)
+        self.assertIsNone(self._onduleur_juge(1.5)['onduleur_du_devis'])
+        self.assertIsNone(self._onduleur_juge(12.34, statut='envoye')['onduleur_du_devis'])
 
     def test_chaque_cote_porte_la_marque_la_puissance_et_la_capacite_nominale(self):
         """Lot 69 — lues sur la fiche : la capacité est la NOMINALE (jamais l'utile) ; ``None`` sans publication."""
