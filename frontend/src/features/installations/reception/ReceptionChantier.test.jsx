@@ -391,6 +391,22 @@ describe('ACHT1380 — Réception avec le client', () => {
     ouvrir.mockRestore()
   })
 
+  // Jumeau d'ACTR46 — le numéro du destinataire et la durée du lien viennent du serveur ; une clé absente est tue (plus de « 30 jours » écrit ici).
+  it('ACTR46 — dialogue WhatsApp du PV : numéro et durée SERVIS ; sans clé servie, aucune durée affichée', async () => {
+    const reponse = { message: 'Bonjour', url: 'https://x/acte/j', wa_url: 'https://wa.me/?text=x', signable: true }
+    documentsApi.whatsappActe.mockResolvedValue({ data: { ...reponse, phone: '+212 6 61 00 00 00', duree_jours: 14 } })
+    preparer({ dos: reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien') })
+    const { unmount } = monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Faire signer par WhatsApp' }))
+    expect(await screen.findByText(/À : \+212 6 61 00 00 00\. Le lien ouvre le procès-verbal sans compte, pendant 14 jours\./)).toBeInTheDocument()
+    unmount()
+    documentsApi.whatsappActe.mockResolvedValue({ data: reponse })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Faire signer par WhatsApp' }))
+    const texte = await screen.findByText(/Le lien ouvre le procès-verbal sans compte\.$/)
+    expect(texte.textContent).not.toMatch(/jours?|À :/)
+  })
+
   it('D-CHL5-18 — acte non lisible ou sans peut_envoyer : ni aperçu ni envoi', async () => {
     const dos = reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien')
     dos.data.actes = dos.data.actes.map((a) => (a.type === 'pv_reception' ? { ...a, peut_envoyer: false } : a))
