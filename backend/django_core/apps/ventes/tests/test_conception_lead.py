@@ -2677,7 +2677,9 @@ class RelanceEnTacheTests(_emprunt(RelanceConceptionTests, '_relancer'),
         self.assertEqual(courante.entrees_utilisees['facture_hiver'], {'valeur': 2800.0, 'source': 'lead'})
         self.assertEqual(courante.declencheur['origine'], 'lead_entrees_modifiees')
         self.assertEqual(courante.declencheur['champs'],
-                         [{'champ': 'facture_hiver', 'avant': 1800.0, 'apres': 2800.0}])
+                         [{'champ': 'facture_hiver', 'avant': 1800.0, 'apres': 2800.0},
+                          {'champ': 'batterie_retenue', 'avant': '10 kWh utiles pour 15 panneaux',
+                           'apres': '5 kWh utiles pour 18 panneaux'}])
         self.assertIsNone(courante.calcule_par)
 
         # Un événement sans changement d'empreinte : une tâche, aucune version.
