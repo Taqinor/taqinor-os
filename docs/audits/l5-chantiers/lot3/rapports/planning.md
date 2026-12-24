@@ -375,6 +375,12 @@ Après fusion de l'intégration (`9b4d877c92`) : 708 tests vitest de `src/pages/
 
 Le test P45-02 rouge après le pli : le correctif AU5-1 d'une autre session avait limité la même lecture aux comptes qui planifient, et mon test vérifiait d'abord qu'un technicien la fait. Gardé : un compte qui porte un code des chantiers lit les interventions (sans quoi le technicien et le téléphone montrent des propositions que la fenêtre refuserait) ; l'Admin Ventes ne les demande pas, et l'appel reste sans bandeau.
 
-Matériel affiche encore « Dossier réseau à renseigner » et se tait sur « Non concerné » (`direDossier`, attendu par ses tests T7-2). Pour la même phrase partout : `direDossierCommeLaFiche`, dans la session de Matériel.
-
 `check_test_placement` attend toujours les lignes « Nouveau fichier car : » listées plus haut.
+
+## Après le tour 7 : « une seule source » pour le dossier réseau (24/12/2026)
+
+**Le Planning affirmait un faux.** Pour une pose servie `prete: true` avec `avertissement_dossier: "Dossier réseau non approuvé"`, la carte disait « matériel, acompte et dossier 82-21 en règle ». Aucun code de l'écran ne lisait cette clé, et les tests fabriquaient une ancienne forme (`dossier_82_21` dans `manques`) que le serveur n'émet plus. La correction PLA7-F2 du tour 7 portait sur cette ancienne forme : elle n'avait aucun effet avec le serveur actuel.
+
+Corrigé : l'avertissement s'affiche tel que servi, sur une carte prête comme sur une carte qui attend, et la carte prête dit alors « Prête : matériel et acompte en règle ». « Dossier 82-21 en règle » ne s'écrit que si le serveur sert `avertissement_dossier: null` ; clé absente, la carte n'affirme rien. « Prête » vient de `prete` seul. La lecture de la fiche pour le dossier est retirée. Tests refaits sur l'échantillon du contrat : quatre rouges sur l'ancien code, verts ici.
+
+**Reste chez Matériel** : `sansBlocageDuDossier`, la lecture des fiches de `usePlanning` et les tests T7-2 de `MaterielChantiers` portent sur la même ancienne forme, donc du code mort avec le serveur actuel (`materiel_chantiers._avertissement_dossier` sert `avertissement`). `posable` et `direDossier` ne restent dans `PlanningSemaine.helpers.js` que pour lui : à retirer ensemble.
