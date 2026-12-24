@@ -8,7 +8,7 @@ import { waHref } from '../../../lib/contactLinks'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { withOfflineFallback, FIELD_OPS } from '../offline/fieldOutbox'
 import { useFieldOutbox } from '../offline/useFieldOutbox'
-import { PreparationPanel, envoyerPhoto } from '../InterventionFieldExecution'
+import { ImageChantier, PreparationPanel, envoyerPhoto } from '../InterventionFieldExecution'
 import { interventionStatusLabel } from '../statuses'
 import { etatJournee } from './etatJournee'
 
@@ -147,7 +147,7 @@ function PourLeClient({ interventionId }) {
                 aria-label={`Photo${nom ? ` ${nom}` : ''}, ${dit}`}
                 disabled={busy || !peutChoisir || etat === 'relue' || etat === 'retiree'}
                 onClick={() => basculer(p)}>
-                <img src={p.url} alt="" loading="lazy" />
+                <ImageChantier src={p.url} loading="lazy" classeRepli="ch-fin__illisible" />
                 <span className="ch-fin__photo-rond" aria-hidden="true">
                   {etat === 'choisie' ? rang + 1 : etat === 'relue' ? <Check /> : null}
                 </span>

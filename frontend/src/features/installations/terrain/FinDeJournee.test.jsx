@@ -26,6 +26,7 @@ vi.mock('../offline/fieldOutbox', () => ({
 // C8 — la liste de préparation existante s'ouvre sur place (ses appels sont testés chez elle).
 vi.mock('../InterventionFieldExecution', () => ({
   envoyerPhoto: vi.fn(() => Promise.resolve()),
+  ImageChantier: ({ src }) => <img src={src} alt="" />,
   PreparationPanel: ({ intervention }) => <section aria-label="Liste de préparation">préparation {intervention.id}</section>,
 }))
 const fileHorsLigne = { online: false, pending: 2, pendingPhotos: 1, failed: [], flushing: false }

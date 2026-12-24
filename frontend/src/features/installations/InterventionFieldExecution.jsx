@@ -810,6 +810,14 @@ export function PhotosPanel({ intervention, onChanged }) {
   )
 }
 
+// Rejeu P4-1 (défaut 1, côté écran) — une photo enregistrée dont l'image ne se
+// charge pas (404, réseau) se DIT en clair, jamais l'icône d'image cassée.
+export function ImageChantier({ src, alt = '', repli = 'Image non affichée', classeRepli = '', ...reste }) {
+  const [echec, setEchec] = useState(null)
+  if (echec === src) return <span className={classeRepli} data-image-illisible>{repli}</span>
+  return <img {...reste} src={src} alt={alt} onError={() => setEchec(src)} />
+}
+
 function PhotoThumb({ photo, onRemove, busy }) {
   // fin-tel B — la photo s'ouvre SUR PLACE (visionneuse plein écran), jamais
   // dans un nouvel onglet du navigateur hors de l'appli.
@@ -817,8 +825,9 @@ function PhotoThumb({ photo, onRemove, busy }) {
   return (
     <div className="relative">
       <button type="button" onClick={() => setVue(true)} aria-label={`Voir la photo ${photo.filename ?? ''}`.trim()}>
-        <img src={photo.url} alt={photo.filename} loading="lazy"
-          className="size-20 rounded border border-border object-cover" />
+        <ImageChantier src={photo.url} alt={photo.filename} loading="lazy"
+          className="size-20 rounded border border-border object-cover"
+          classeRepli="flex size-20 items-center justify-center rounded border border-border bg-muted p-1 text-center text-[13px] leading-tight text-muted-foreground" />
       </button>
       <VisionneusePhoto photo={vue ? { url: photo.url, libelle: photo.filename } : null}
         onFermer={() => setVue(false)} />
@@ -880,7 +889,9 @@ export function VisionneusePhoto({ photo, onFermer }) {
           <SheetTitle>{photo?.libelle || 'Photo'}</SheetTitle>
           <SheetDescription className="sr-only">Photo du chantier, en grand.</SheetDescription>
         </SheetHeader>
-        {photo && <img className="ch-visionneuse__image" src={photo.url} alt={photo.libelle || 'Photo du chantier'} />}
+        {photo && <ImageChantier className="ch-visionneuse__image" src={photo.url} alt={photo.libelle || 'Photo du chantier'}
+          classeRepli="ch-visionneuse__image ch-visionneuse__repli"
+          repli="La photo est enregistrée, mais son image ne s’affiche pas. Réessayez plus tard ; si cela dure, prévenez le bureau." />}
         <button type="button" className="ch-visionneuse__fermer" onClick={onFermer}>
           <X aria-hidden="true" /> Fermer</button>
       </SheetContent>
@@ -1087,7 +1098,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
             onClick={() => setVue({ url: s.photos[0].url, libelle: s.libelle })}>
             {/* lot 3 (ACHT1407) — maquette : libellé sur un dégradé en bas, coche
                 blanche dans une pastille verte cerclée, en haut à droite. */}
-            <img src={s.photos[0].url} alt="" /><span>{s.libelle}</span>
+            <ImageChantier src={s.photos[0].url} classeRepli="ch-toit__illisible" /><span>{s.libelle}</span>
             <i className="ch-toit__pastille" data-role="prise"><Check aria-hidden="true" /></i>
           </button>
         ) : (

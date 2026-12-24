@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -176,6 +176,18 @@ describe('PhotosPanel — rejeu P4-1', () => {
     expect(within(gestes).getAllByRole('button').map((b) => b.textContent.trim())).toEqual(['Photo', 'Rafale', 'Caméra'])
     expect(gestes).toHaveClass('flex-wrap')
     expect(gestes.closest('[data-tete-creneau]')).toHaveClass('flex-wrap')
+  })
+  it('défaut 1 — image en 404 : dite en clair, sur la vignette et en grand, jamais une image cassée', async () => {
+    api.getPhotos.mockResolvedValue(avecPhoto)
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    const vignette = await screen.findByRole('button', { name: 'Voir la photo p.jpg' })
+    fireEvent.error(within(vignette).getByRole('img'))
+    expect(vignette).toHaveTextContent('Image non affichée')
+    expect(within(vignette).queryByRole('img')).not.toBeInTheDocument()
+    await userEvent.click(vignette)
+    const grand = await screen.findByRole('dialog')
+    fireEvent.error(within(grand).getByRole('img', { name: 'p.jpg' }))
+    expect(grand).toHaveTextContent('La photo est enregistrée, mais son image ne s’affiche pas.')
   })
 })
 
@@ -369,6 +381,15 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(container.querySelector('[data-etape="Sécurité"]')).toHaveAttribute('data-etat', 'a-venir')
     expect(container.querySelector('[data-etape="Pose et photos"]')).toHaveTextContent('5 sur 6 photos')
     expect(screen.getByRole('link', { name: 'Voir le bilan du jour' })).toHaveAttribute('href', `/ma-journee/fin-de-journee/${STOP.id}`)
+  })
+
+  it('rejeu P4-1 (défaut 1) — tuile dont l’image est en 404 : « Image non affichée », libellé et coche gardés', async () => {
+    render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    const tuile = await screen.findByRole('button', { name: 'Voir la photo Rails' })
+    fireEvent.error(tuile.querySelector('img'))
+    expect(tuile).toHaveTextContent('Image non affichéeRails')
+    expect(tuile.querySelector('img')).toBeNull()
+    expect(tuile.querySelector('.ch-toit__pastille[data-role="prise"]')).toBeInTheDocument()
   })
 
   it('rejeu P4-1 (défaut 8) — dernier jour, retour noté sans « Terminée » : les gestes restent pour compléter', async () => {
