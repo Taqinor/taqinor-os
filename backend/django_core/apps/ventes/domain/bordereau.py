@@ -88,6 +88,8 @@ _BOQ_FAMILLES = (
     ('parafoudre', (('parafoudre',),)),
     ('differentiel', (('differentiel',), ('ddr',))),
     ('disjoncteur', (('disjoncteur',),)),
+    # « Liaison équipotentielle des masses (structure, cadres, coffrets) » n'est pas un coffret.
+    ('liaison_terre', (('equipotentiel',),)),
     ('coffret', (('coffret',),)),
 )
 
@@ -327,6 +329,9 @@ def _boq_meme_role(devis, lignes_existantes, famille, intitule, montant):
                       or ligne.ligne_composee is False or (ligne.variante or ''))
             (gardees if gardee else retirables).append(ligne)
     chiffrees = [li for li in (retirables if montant else gardees + retirables) if li.total_ht > 0]
+    if montant and any(li.total_ht > 0 for li in gardees):
+        # La ligne gardée est facturée : celle du bordereau la compterait une seconde fois.
+        return [], [BOQ_AVERTISSEMENT_DOUBLON % (li.designation, intitule) for li in gardees], False
     if chiffrees and montant < sum(li.total_ht for li in chiffrees):
         raison = BOQ_RAISON_MOINS_CHERE if montant else BOQ_RAISON_SANS_PRIX
         return [], [BOQ_AVERTISSEMENT_GARDEE % (li.designation, intitule, raison)
@@ -385,7 +390,10 @@ def ajouter_lignes_boq_electrique(devis, user=None):
     * ``manques`` — les lignes de bordereau qu'AUCUN produit du catalogue ne
       couvre. C'est la liste de courses du référencement, pas une erreur ;
     * ``deja_presentes`` — lignes ignorées parce que le devis les portait déjà
-      (garde anti-double-clic : ré-appeler l'action ne duplique rien) ;
+      (garde anti-double-clic : ré-appeler l'action ne duplique rien), ou parce
+      qu'il facture déjà cet organe sous un autre intitulé (``bordereau_organes`` :
+      disjoncteur par onduleur, protections DC par chaîne, coffrets) — seule la
+      quantité qui manque est ajoutée ;
     * ``remplacees`` — T4-X6-019 : ``[{ancienne, nouvelle}]``, les lignes du devis de MÊME
       RÔLE (câble DC, câble AC, câble de terre, tableau) que la ligne du bordereau remplace —
       jamais une ligne chiffrée contre une ligne sans prix ou moins chère : le total HT du
@@ -402,6 +410,7 @@ def ajouter_lignes_boq_electrique(devis, user=None):
     """
     from django.db import transaction
     from ..models import LigneDevis
+    from .bordereau_organes import BOQ_AVERTISSEMENT_DEJA_FACTURE, couvertures
 
     design = getattr(devis, 'electrical_design', None)
     bom = (design or {}).get('bom') if isinstance(design, dict) else None
@@ -414,12 +423,14 @@ def ajouter_lignes_boq_electrique(devis, user=None):
     existantes = {(li.designation or '').strip() for li in lignes_existantes}
     ordre = max([int(li.ordre or 0) for li in lignes_existantes] or [0]) + 1
 
+    deja_factures = couvertures(bom, lignes_existantes)
+
     creees = []
     manques = []
     deja = []
     remplacees, avertissements = [], []
     with transaction.atomic():
-        for item in bom:
+        for rang, item in enumerate(bom):
             if not isinstance(item, dict):
                 continue
             designation = (item.get('designation') or '').strip()
@@ -438,6 +449,13 @@ def ajouter_lignes_boq_electrique(devis, user=None):
                                        if a_chiffrer else ''))[:255]
             if intitule in existantes:
                 deja.append(designation)
+                continue
+            facturee, factures = deja_factures.get(rang, (0, ()))
+            quantite -= facturee
+            if quantite <= 0:
+                deja.append(designation)
+                avertissements.append(BOQ_AVERTISSEMENT_DEJA_FACTURE % (
+                    designation, ' », « '.join(factures)))
                 continue
             if produit is None:
                 manques.append({'designation': designation,

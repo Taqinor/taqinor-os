@@ -21,8 +21,10 @@ from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client
-from apps.stock.models import Categorie, Produit
+from apps.stock.models import Categorie, FicheTechnique, Produit
 from apps.ventes.domain import bordereau as domaine_bordereau
+from apps.ventes.domain.bordereau import ajouter_lignes_boq_electrique
+from apps.ventes.domain.lignes import creer_ligne
 from apps.ventes.models import Devis, LigneDevis
 from authentication.models import Company
 
@@ -340,6 +342,116 @@ class AjouterBoqEndpointTest(TestCase):
                 self.assertEqual(len(resp.data['remplacees']), int(remplace))
                 if not remplace:
                     self.assertIn('moins chère', resp.data['avertissements'][0])
+
+    # ── Le bordereau ne vend jamais deux fois un organe que le devis facture déjà ────────────
+    def _organe(self, nom, prix, role_ci='', **fiche):
+        produit = Produit.objects.create(
+            company=self.company, categorie=self.cat_prot, nom=nom, prix_vente=Decimal(prix),
+            prix_achat=Decimal('1'), role_ci=role_ci)
+        if fiche:
+            FicheTechnique.objects.create(
+                company=self.company, produit=produit, type_fiche='protection', **fiche)
+        return produit
+
+    def _catalogue_ci(self):
+        self.p = {
+            'q80': self._organe('Disjoncteur AC 80 A tétrapolaire (C&I)', 678, 'protection_ac',
+                                prot_type='disjoncteur', prot_cote='ac'),
+            'q32': self._organe('Disjoncteur AC 32 A tétrapolaire (C&I)', 622, 'protection_ac',
+                                prot_type='disjoncteur', prot_cote='ac'),
+            'dc': self._organe('Protection DC C&I', 755, 'protection_dc', prot_cote='dc'),
+            'paradc': self._organe('Parafoudre DC C&I', 734, 'protection_dc',
+                                   prot_type='parafoudre', prot_cote='dc'),
+            'paraac': self._organe('Parafoudre AC C&I', 727, 'protection_ac',
+                                   prot_type='parafoudre', prot_cote='ac'),
+            'cofac': self._organe('Coffret AC C&I', 524, 'coffret_ac'),
+            'cofdc': self._organe('Coffret DC C&I', 531, 'coffret_dc'),
+            'ddr': self._organe('Interrupteur différentiel type A 300 mA 80 A', 900)}
+
+    def _bom_ci(self, n, n32=0):
+        lignes = [('PDC1 — Parafoudre DC Type 2 (coffret de chaînes)', n + n32, '1000 V DC, In 20 kA'),
+                  ("QDC1 — Interrupteur-sectionneur DC en amont de l'onduleur", n + n32, '1000 V DC, 90 A'),
+                  ('F1 — Fusible gPV de chaîne, sur les deux pôles (+ et −)', 8 * (n + n32), '20 A / 1000 V DC'),
+                  ('QAC1 — Disjoncteur AC tétrapolaire courbe C', n, '80 A / 400 V')]
+        if n32:
+            lignes.append(('QAC2 — Disjoncteur AC tétrapolaire courbe C', n32, '32 A / 400 V'))
+        lignes += [('PAC1 — Parafoudre AC Type 2 triphasé', 1, 'In 20 kA, Up ≤ 1,5 kV'),
+                   ('DDR1 — Interrupteur différentiel type A', n, '300 mA, 80 A'),
+                   ('ARM1 — Coffret de protection AC/DC (tableau)', n + n32, 'IP65, 2 organe(s) DC'),
+                   ('T2 — Liaison équipotentielle des masses (structure, cadres modules, coffrets)', 1,
+                    '6 mm² Cu minimum'),
+                   ('Coffret de protection AC', 1, 'IP65, 80 A')]
+        return [{'designation': d, 'quantite': q, 'spec': s} for d, q, s in lignes]
+
+    def _devis_ci(self, n, n32=0, sans=(), bom=None):
+        """Un devis C&I : les organes que la composition facture, ``sans`` ceux qu'on retire."""
+        devis = Devis.objects.create(
+            company=self.company, reference='DV-ORG-%d-%d-%d' % (n, n32, Devis.objects.count()),
+            client=self.crm_client, statut=Devis.Statut.BROUILLON,
+            electrical_design={'bom': self._bom_ci(n, n32) if bom is None else bom})
+        for cle, nom, quantite in (
+                ('cofdc', 'Coffret DC', n + n32),
+                ('q80', 'Disjoncteur AC 80 A 4P — sortie Onduleur réseau 50kW Triphasé', n),
+                ('q32', 'Disjoncteur AC 32 A 4P — sortie Onduleur réseau 20kW Triphasé', n32),
+                ('dc', 'Protection DC par chaîne', 4 * (n + n32)),
+                ('paradc', 'Parafoudre DC par chaîne', 4 * (n + n32)),
+                ('paraac', 'Parafoudre AC 4P', 1), ('cofac', 'Coffret AC', 1)):
+            if quantite and cle not in sans:
+                creer_ligne(devis, produit=self.p[cle], designation=nom, quantite=quantite,
+                            prix_unitaire=self.p[cle].prix_vente, type_ligne='produit',
+                            taux_tva=None, remise=Decimal('0'), ordre=0)
+        return devis
+
+    def _somme_ht(self, devis):
+        """La somme des lignes, au centime : le total du devis, lui, est arrondi à la centaine TTC."""
+        return sum((li.total_ht for li in devis.lignes.all()), Decimal('0'))
+
+    def _vendus(self, devis, *cles):
+        return sum(int(li.quantite) for li in devis.lignes.filter(
+            produit__in=[self.p[c] for c in cles], type_ligne='produit'))
+
+    def test_organe_deja_facture_jamais_ajoute_sur_trente_tailles(self):
+        """12 × 25 kW : le bordereau revendait 12 disjoncteurs AC et 12 coffrets déjà facturés."""
+        self._catalogue_ci()
+        for rang in range(30):
+            n, n32 = rang + 1, (0, 1, 2)[rang % 3]
+            with self.subTest(n=n, n32=n32):
+                devis = self._devis_ci(n, n32)
+                avant = self._somme_ht(devis)
+                for _clic in (1, 2):
+                    resultat = ajouter_lignes_boq_electrique(devis)
+                    self.assertEqual(self._vendus(devis, 'q80', 'q32'), n + n32)
+                    self.assertEqual(self._vendus(devis, 'cofac'), 1)
+                    self.assertEqual(self._vendus(devis, 'cofdc'), n + n32)
+                    self.assertEqual(self._vendus(devis, 'dc', 'paradc'), 8 * (n + n32))
+                    self.assertEqual(self._vendus(devis, 'paraac'), 1)
+                    # Seul l'organe absent du devis, le différentiel, s'ajoute.
+                    self.assertEqual(self._somme_ht(devis), avant + n * Decimal('900'))
+                    self.assertTrue(any('déjà compris dans « Disjoncteur AC 80 A 4P' in phrase
+                                        for phrase in resultat['avertissements']) or _clic == 2)
+
+    def test_seule_la_quantite_absente_est_ajoutee(self):
+        self._catalogue_ci()
+        devis = self._devis_ci(5, 1, sans=('q32', 'cofac', 'cofdc'))
+        avant = self._somme_ht(devis)
+        ajouter_lignes_boq_electrique(devis)
+        self.assertEqual(self._vendus(devis, 'q80'), 5)
+        self.assertEqual(self._vendus(devis, 'q32'), 1)
+        # Aucun coffret au devis : l'enveloppe commune du schéma, une seule fois.
+        coffrets = self._vendus(devis, 'cofac', 'cofdc')
+        self.assertEqual(coffrets, 6)
+        ajoutes = sum((li.total_ht for li in devis.lignes.filter(ordre__gt=0)), Decimal('0'))
+        self.assertEqual(self._somme_ht(devis), avant + ajoutes)
+
+    def test_etude_rangee_avec_un_seul_disjoncteur_de_tete(self):
+        """L'étude d'avant les départs par onduleur : un disjoncteur 400 A, déjà en double."""
+        self._catalogue_ci()
+        self.p['q400'] = self._organe('Disjoncteur AC 400 A tétrapolaire', 4000)
+        devis = self._devis_ci(5, bom=[{'designation': 'QAC1 — Disjoncteur AC tétrapolaire courbe C',
+                                        'quantite': 1, 'spec': '400 A / 400 V'}])
+        avant = self._somme_ht(devis)
+        ajouter_lignes_boq_electrique(devis)
+        self.assertEqual(self._somme_ht(devis), avant)
 
     def test_quantite_nulle_ou_inconnue_ligne_omise_et_champ_nomme(self):
         """Ni ligne à 0 m, ni « 1 » fabriqué : la ligne est omise, le champ à remplir est nommé,
