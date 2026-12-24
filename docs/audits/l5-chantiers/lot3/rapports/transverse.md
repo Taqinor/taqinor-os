@@ -281,3 +281,4 @@ Un mock qui déclare un objet là où le serveur rend une liste nue rougit déso
 - `InstallationDetail.jsx:409` (fiche) : l'édition d'une intervention renvoie toujours `compte_rendu`, même inchangé ; même défaut que la fiche du ticket.
 
 Contrôles après fusion : `node --test "src/**/*.test.mjs"` 4 759 verts, 3 sautés, 0 rouge. Vitest complet : 16 066 verts, 1 rouge, `MaterielChantiers.test.jsx:954` (T7-2, lot matériel, arrivé par l'intégration : la phrase du dossier est un objet et non plus un texte). Gardes forme, plateforme, duplicats, listes, formes d'API et propriété : vertes. `check_test_placement` reste rouge.
+Après une seconde fusion de l'intégration, ce rouge a disparu : 2 138 verts sur SAV, interventions, chantiers et agenda. La suite vitest complète n'a pas été rejouée à cette tête.
