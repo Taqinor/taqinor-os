@@ -290,7 +290,9 @@ def compte_rendu_pdf(intervention, prenoms=False):
         'statut': intervention.get_statut_display(),
         'chantier_reference': inst.reference if inst else '',
         'client': client,
-        'client_telephone': _telephone_imprime(inst, getattr(client, 'telephone', '')),
+        # ``or ''`` : un client SANS numéro n'emprunte jamais celui du contact
+        # sur site (``None`` ferait retomber sur lui — vu au PDF public, P47-02).
+        'client_telephone': _telephone_imprime(inst, getattr(client, 'telephone', '') or ''),
         'client_nom': (nom_affiche_client(client.prenom, client.nom)
                        if client else ''),
         'site_ville': getattr(inst, 'site_ville', '') or '',
