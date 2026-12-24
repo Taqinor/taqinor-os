@@ -5,7 +5,7 @@ import { MODULE_PAR_DEFAUT_ATELIER } from '@roofpro/moduleSelect'
 import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp' // R26-5 — LE prédicat des deux tailles
 import calepinageApi from '../../../../../api/calepinageApi'
 import useResource from '../../../../../hooks/useResource'
-import { formatKwc, formatNumber, formatPercent } from '../../../../../lib/format'
+import { formatNumber, formatPercent } from '../../../../../lib/format'
 import { cibleAuModule } from '../../cibleAuModule'
 import { estAtelierPompage, libelleApresSourceCible, libelleSourceCible } from '../../contexteAtelier' // T4-X8-012 (une cible) — UNE table de mots pour la source de la cible
 import { kwh } from '../../../production/ResultatHeros.helpers'
@@ -328,7 +328,7 @@ function cibleDuModule(cible, module, entrees, servi, wattPose) {
   // enregistrée, la conception relancée compte la pose (16) et la cible reste les factures (8). La phrase dit donc ce que
   // ce nombre EST, avec le mot de la table des sources (« d’après les factures du lead »), jamais « la conception compte ».
   return { ...cible, panneaux: auModule.panneaux, watt: auModule.watt, kwc: auModule.kwcModule,
-    conception: `${ecart} D’après ${libelleApresSourceCible('factures')} : ${auModule.conception}${cible.kwc != null ? `, ${formatKwc(cible.kwc)}` : ''}.` }
+    conception: `${ecart} D’après ${libelleApresSourceCible('factures')} : ${auModule.conception}${cible.kwc != null ? `, ${fmtKwc(cible.kwc)}` : ''}.` }
 }
 
 /** Lot 22 reprise (critique de 21c61e569) — la cause d'un toit où rien ne tient, telle que l'outil de pose l'a MESURÉE
@@ -462,7 +462,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
   // T4-X8-011 — un module d'une autre puissance : la ligne dit LE compte servi pour ce module et SON kWc servi (« 6 panneaux
   // de 710 W · 4,26 kWc »), la conception sa propre phrase complète, sous la ligne ; sans compte servi : la phrase seule.
   const ligneConversion = cible?.conception && cible.panneaux
-    ? [`${compte(cible.panneaux)} de ${formatNumber(cible.watt)} W`, cible.kwc != null ? formatKwc(cible.kwc) : null, partFacture?.texte, mentionDevis]
+    ? [`${compte(cible.panneaux)} de ${formatNumber(cible.watt)} W`, cible.kwc != null ? fmtKwc(cible.kwc) : null, partFacture?.texte, mentionDevis]
       .filter(Boolean).join(' · ')
     : null
   // ACAL1749 — jamais « 0 panneaux · 0,00 kWc » : une cible sans panneau (pose au sol / sous ombrière, le pan n'en porte aucun)

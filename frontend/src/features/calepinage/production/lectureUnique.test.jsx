@@ -846,3 +846,56 @@ describe('UN-CHIFFRE-EXPERT — parité : en-tête, Résultats et Expert, mêmes
     expect(pertes(expert, 'Pertes totales')).toBe(pertes(tuiles, 'Pertes au total'))
   })
 })
+
+/* UN-CHIFFRE-PANNEAUX — l'étape Panneaux lit la puissance SERVIE ; un chiffre que seul l'écran connaît se dit. Le script du
+   toit ne tourne pas sous vitest : ses contrôles `rp9-*` sont écrits ici. */
+describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
+  const noeuds = []
+  const noeud = (html = '') => {
+    const n = document.body.appendChild(document.createElement('div'))
+    n.innerHTML = html
+    noeuds.push(n)
+    return n
+  }
+  afterEach(async () => {
+    const { publierPoseModifiee } = await import('../atelier/simulationFraiche')
+    publierPoseModifiee(7, false)
+    cleanup()
+    noeuds.splice(0).forEach((n) => n.remove())
+  })
+  const sansPose = () => exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide')
+  const enregistre = (plus = {}, exemple = 'exemple') => {
+    const d = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', exemple))
+    d.pose = { ...d.pose, ...plus }
+    return d
+  }
+  const monter = ({ resultat = sansPose(), cible = {}, catalogue = { modules: [] }, panneaux = '12 × 717 W', kwc = '8,61 kWc', tiennent = 14, lePlus = false, besoin = '12' } = {}) => {
+    oublierLecturesServies()
+    const c = structuredClone(exempleContrat('calepinage', 'calepinage_cible_factures', 'exemple'))
+    Object.assign(c.cible_factures, cible)
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: resultat })
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: { calepinage: { lead: 42 } } })
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: c })
+    calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: catalogue })
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.couverture.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_cible_factures', 'exemple_couverture') })
+    noeud(`<input id="rp9-need-input" value="${besoin}" ${lePlus ? 'data-le-plus="1"' : ''}>
+      <p id="rp9-need-note" data-tiennent="${tiennent}"></p><p id="rp9-reco-panels">${panneaux}</p><p id="rp9-reco-kwc">${kwc}</p>
+      <select id="rp9-pan-module-select"><option value="">—</option>${catalogue.modules.map((e) => `<option value="${e.module.id}" selected>${e.module.libelle}</option>`).join('')}</select>`)
+    const carte = noeud()
+    render(
+      <MemoryRouter><ContexteCoque.Provider value={{ noeuds: { surCarte: carte }, prendrePied: () => () => {} }}>
+        <EtapePanneaux calepinageId={7} /></ContexteCoque.Provider></MemoryRouter>)
+    return carte
+  }
+  const max = () => screen.getByTestId('cal-panneaux-option-max')
+  const facture = () => screen.getByTestId('cal-panneaux-option-facture')
+
+  it('« Couvrir la facture » : deux décimales, comme partout (module converti et conception du lead)', async () => {
+    const module = { id: 'produit-1', libelle: 'Panneau 710 Wc', pmaxWc: 710, longueurMm: 2384, largeurMm: 1303 }
+    monter({ cible: { kwc: 6.9, panneaux: 12, module_wc: 580 },
+      catalogue: { modules: [{ module, selectionnable: true, motif: null }], panneaux_selon_watt: { 710: 10 }, kwc_selon_watt: { 710: 7.1 } } })
+    await waitFor(() => expect(facture()).toHaveTextContent('10 panneaux de 710 W · 7,10 kWc'))
+    expect(facture()).toHaveTextContent('12 panneaux de 580 W, 6,90 kWc.')
+  })
+})

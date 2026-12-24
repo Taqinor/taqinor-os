@@ -290,7 +290,7 @@ describe('étape Panneaux — panneau de droite', () => {
     // dite dans une seconde phrase complète — jamais « 4,40 kWc — 6 panneaux de 710 W ».
     await waitFor(() => expect(facture.querySelector('.cal-pan-option-ligne')).toHaveTextContent('6 panneaux de 710 W · 4,26 kWc'))
     expect(facture.querySelector('[data-zone="conception-du-lead"]'))
-      .toHaveTextContent('D’après les factures du lead : 8 panneaux de 550 W, 4,4 kWc.')
+      .toHaveTextContent('D’après les factures du lead : 8 panneaux de 550 W, 4,40 kWc.')
     expect(facture).not.toHaveTextContent('4,40 kWc —')
     fireEvent.click(facture)
     expect(document.getElementById('rp9-need-input').value).toBe('6')
@@ -369,7 +369,7 @@ describe('étape Panneaux — panneau de droite', () => {
     rendre()
     const facture = screen.getByTestId('cal-panneaux-option-facture')
     await waitFor(() => expect(facture.querySelector('[data-zone="conception-du-lead"]'))
-      .toHaveTextContent('D’après les factures du lead : 8 panneaux de 550 W, 4,4 kWc.'))
+      .toHaveTextContent('D’après les factures du lead : 8 panneaux de 550 W, 4,40 kWc.'))
     expect(facture.querySelector('.cal-pan-option-ligne')).toBeNull() // aucun compte servi pour 710 W : aucun compte dit
     expect(facture).toBeDisabled()
   })
