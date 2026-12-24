@@ -332,14 +332,15 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
     expect(lignes.map((l) => l.getAttribute('data-cause'))).toEqual(['pluie', 'vent', 'pluie'])
     lignes.forEach((l) => expect(l.querySelector('svg')).toHaveAttribute('aria-hidden', 'true'))
   })
-  it('ACHT1904 — « Client sans nouvelle depuis N jours » dans « À régler », avec « Donner des nouvelles » ; sans le droit d\'écrire au client, il mène à la fiche', () => {
+  it('ACHT1904 — « Client sans nouvelle depuis N jours » dans « À régler », avec « Donner des nouvelles » ; sans le droit d\'écrire au client, « Ouvrir la fiche », jamais un geste que la fiche n\'offre pas', () => {
     rendre(exemple(), { role: 'normal', permissions: ['installation_voir'] })
     const regler = screen.getByRole('region', { name: 'À régler maintenant' })
     const servie = exemple().a_regler.find((l) => l.genre === 'client_sans_nouvelle')
     expect(servie.detail).toMatch(/^Client sans nouvelle depuis \d+ jours/)
     const ligne = within(regler).getByText(servie.detail).closest('li')
     expect(ligne.querySelector('.ch-auj__point')).toHaveAttribute('data-genre', 'client_sans_nouvelle')
-    expect(within(ligne).getByRole('link', { name: 'Donner des nouvelles' })).toHaveAttribute('href', '/chantiers?id=107')
+    expect(within(ligne).getByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', '/chantiers?id=107')
+    expect(within(ligne).queryByText('Donner des nouvelles')).toBeNull()
   })
 
   const donnerDesNouvelles = async () => {
