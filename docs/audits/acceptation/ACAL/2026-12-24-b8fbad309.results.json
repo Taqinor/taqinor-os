@@ -33,7 +33,7 @@
       "verdict": "PASS",
       "base_verdict": null,
       "corps": "PASS",
-      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2154-SANS.jpg",
+      "trace": "docs/audits/acceptation/ACAL/traces/2026-12-23-cloud8/sorties-b8fbad309/acal11.txt",
       "oracles": {
         "1": "PASS",
         "2": "PASS",
@@ -56,7 +56,7 @@
       "verdict": "PASS",
       "base_verdict": null,
       "corps": "PASS",
-      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2154-AVEC.jpg",
+      "trace": "docs/audits/acceptation/ACAL/traces/2026-12-23-cloud8/sorties-b8fbad309/acal11.txt",
       "oracles": {
         "1": "PASS",
         "2": "PASS",
