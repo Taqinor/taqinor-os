@@ -156,15 +156,6 @@ export function wattDuPanActif(ctx: { opts?: { modulesDisponibles?: unknown } | 
   return estRefus(m) ? null : m.pmaxWc;
 }
 
-/** Le nombre contre lequel « Posés ÷ cible » se calcule : LA cible servie (module posé `watt`), sinon le nombre à poser comme avant. */
-export const cibleOuABesoin = (ctx: Parameters<typeof cibleDeLAtelier>[0] & { neededPanels: number }, watt: number | null | undefined): number =>
-  cibleDeLAtelier(ctx, watt)?.panneaux ?? ctx.neededPanels;
-
-/** Le mot du nombre en face des posés : « cible » seulement si une cible est servie, sinon « à poser » (même règle que `texteSurDevis`
- *  et `direEcartALaPose`). Sert au libellé « Posés ÷ … » de la fenêtre de pose. */
-export const motDeLaCible = (ctx: Parameters<typeof cibleDeLAtelier>[0], watt: number | null | undefined): 'cible' | 'à poser' =>
-  cibleDeLAtelier(ctx, watt) ? 'cible' : 'à poser';
-
 /** L'écart entre ce qui est posé et LA cible, avec les deux nombres déjà à l'écran (jamais un troisième). */
 const ecartALaCible = (placed: number, cible: number): string =>
   placed === cible ? '' : ` · ${fmt(Math.abs(placed - cible))} de ${placed > cible ? 'plus' : 'moins'} que la cible`;

@@ -1445,8 +1445,9 @@ def rendre_schema_du_devis(devis, *, standard=False):
         "reference": getattr(devis, "reference", "") or "",
         "date": date_creation.strftime("%d/%m/%Y") if date_creation else "",
     }
-    return rendre_schema(entree, resultat, cartouche=cartouche,
-                         standard=standard)
+    from apps.ventes.domain.regles_calcul import schema_textes_entiers_ouvert
+    return rendre_schema(entree, resultat, cartouche=cartouche, standard=standard,
+                         textes_entiers=schema_textes_entiers_ouvert(devis))
 
 
 def build_electrical_design(devis, *, overrides=None, persister=True):

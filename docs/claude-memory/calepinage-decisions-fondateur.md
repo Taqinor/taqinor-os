@@ -219,3 +219,35 @@ Demande du 23/12 : plus de questions pendant la campagne ; l'orchestrateur tranc
 - D-ACAL-345 (à confirmer) : C&I non arrêté à 200 panneaux ; plafond dur 2 000 ; avertissement au-delà de 200.
 - D-ACAL-346 (OUVERTE) : inclinaison 0° sous bacs lestés ; sens par rangée d'un toit Est-Ouest (à construire).
 - D-ACAL-347 (à confirmer) : devis révisé : études copiées comparées à chaque rendu et à l'envoi, recalculées ou retirées ; branche hors du lot 73.
+
+## Repris de l'index (23/12/2026)
+
+- 21/11 soir : vague 2 vérifiée contre le code (482 tâches)
+- à lire par Reda avant activation : liste d'ACAL1000 (ACAL1001) et liste d'ACAL1194 (ACAL921)
+- 22/11 : 74 tâches ACAL1204-1277 ; enregistrement docs/audits/acceptation/ACAL/2026-11-22-41cd61bd9.md ; ACAL1031 reste ouverte (preuves en direct clause par clause non faites)
+- 23/11 : campagne L5 (388 corrections rejouées, 3 vagues)
+- 26/11 : tour 5 joué (132 corrigées sur 199)
+
+## 23/12/2026 (soir) : dix décisions prises par l'orchestrateur, à confirmer
+
+D-ACAL-348 à 357 (détail et options : `docs/audits/decisions.yml`), réversibles ; seule la 356 a ensuite été confirmée par le fondateur (section suivante), les autres restent à confirmer.
+- D-ACAL-348 (à confirmer) : Sans nom de client dans le nom du fichier quand aucun titre n'a été saisi.
+- D-ACAL-349 (à confirmer) : Signalé comme un écart sur un brouillon (« l'onduleur du devis écrête N % de la production de cette pose ») au-delà de 2 % d'écrêtage simulé ; rien n'est écrit au devis ; devis envoyés et agricoles exclus.
+- D-ACAL-350 (à confirmer) : Au-delà de 100 m par sens, l'écriture au devis exige un aperçu confirmé.
+- D-ACAL-351 (à confirmer) : Un devis signé ou accepté avant la mise en service garde l'ancien dessin à l'identique ; un devis envoyé non signé reçoit le dessin du jour ; un devis accepté à la main le jour même de la mise en service garde l'ancien dessin.
+- D-ACAL-352 (à confirmer) : Lot 73 fusionné avant les quatre corrections (elles ne touchent ni prix ni devis envoyés) ; déploiement des lots 73 et 74 ensemble.
+- D-ACAL-353 (à confirmer) : Celui réellement posé dès que des panneaux sont posés ; « Module par défaut » seulement quand rien n'est posé.
+- D-ACAL-354 (à confirmer) : Pas de file de renvoi ; l'écran dit « Non enregistré : pas de réseau », garde la saisie et propose « Réessayer ».
+- D-ACAL-355 (à confirmer) : Elle ne sort plus quand elle n'a que la production et le prix par kWc ; un devis envoyé avant la mise en service garde sa page.
+- D-ACAL-356 (confirmée le 23/12/2026, règle reformulée) : le champ chiffré de la fiche fait foi (section suivante).
+- D-ACAL-357 (à confirmer) : Mise à l'échelle quand son contenu déborde, y compris pour un devis déjà envoyé (mise en page seule, aucun texte ni chiffre ne change).
+
+## 23/12/2026 (soir) : quatre réponses du fondateur
+
+Détail et options : `docs/audits/decisions.yml`. Ce sont des réponses du fondateur, ne pas les reposer.
+- Garanties imprimées sur le devis (D-ACAL-356) : quand la fiche produit a une durée dans son champ chiffré et une autre dans son texte libre, le champ chiffré fait foi. Le texte libre n'est jamais interprété pour en tirer une durée. Champ vide : comportement inchangé.
+- Onduleurs Deye (D-ACAL-370) : la garantie est de 5 ans, le champ de la fiche est juste. Le texte des fiches qui dit « 10 ans » est à corriger en production, par l'application.
+- Panneau 710 W (D-ACAL-371) : la garantie de performance est de 30 ans. Le champ de la fiche (25 ans) est à corriger à 360 mois en production, par l'application, après relecture de la liste à blanc des devis touchés. Les devis signés ne bougent pas.
+- Publics des documents du calepinage (D-ACAL-372) : distributeur = schéma unifilaire, note de calcul, plan de masse ; client = rapport d'étude, manuel, pertes par poste ; interne = plan de recollement, DXF, tableurs, rapport d'ombrage. Chaque document porte son public à l'écran.
+- Notes internes (D-ACAL-373) : elles ne sortent que sur les documents internes.
+- Les décisions D-ACAL-348 à 355 et 357 restent « prises par l'orchestrateur, à confirmer ».

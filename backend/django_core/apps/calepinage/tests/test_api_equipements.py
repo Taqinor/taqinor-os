@@ -20,12 +20,13 @@ Run :
 import json
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 from django.test import SimpleTestCase
 
 from apps.calepinage.models import Calepinage
 from apps.calepinage.services.arbitrage_devis import (
-    ArbitrageRefuse, _comparer, _reprises_du_devis, _signaler_au_verdict, choix_par_article,
+    ArbitrageRefuse, _comparer, _reprises_du_devis, _signaler_au_verdict, _choix_par_article,
 )
 from apps.crm.models import Client
 from apps.stock.models import FicheTechnique, Produit
@@ -279,13 +280,13 @@ class ComparerAuDevisTest(SimpleTestCase):
     def test_un_cote_par_article_couvre_chaque_ecart_et_rien_d_autre(self):
         ecarts = _comparer([_ligne('onduleur', 11, 'Onduleur 8 kW', 1), _ligne('panneau', 21, 'Module', 12)],
                            {'onduleur': _retenu(12, 'Onduleur 5 kW', 1), 'panneau': _retenu(21, 'Module', 10)})
-        self.assertEqual(choix_par_article(ecarts, 'devis'), {'onduleur': 'devis', 'panneau': 'devis'})
+        self.assertEqual(_choix_par_article(ecarts, 'devis'), {'onduleur': 'devis', 'panneau': 'devis'})
         mixte = {'onduleur': 'devis', 'panneau': 'calepinage'}
-        self.assertEqual(choix_par_article(ecarts, mixte), mixte)
+        self.assertEqual(_choix_par_article(ecarts, mixte), mixte)
         for garde, nomme in (({'onduleur': 'devis'}, 'Panneaux'), ({**mixte, 'panneau': 'devis'}, 'étape Panneaux'),
                              ({**mixte, 'batterie': 'devis'}, 'Batterie')):
             with self.subTest(garde=garde), self.assertRaisesRegex(ArbitrageRefuse, nomme):
-                choix_par_article(ecarts, garde)
+                _choix_par_article(ecarts, garde)
 
     def test_le_verdict_dit_l_ecart_sans_masquer_un_bloquant(self):
         ecarts = _comparer([_ligne('onduleur', 11, 'Onduleur 8 kW', 1)], {'onduleur': _retenu(12, 'Onduleur 5 kW', 1)})
@@ -325,6 +326,34 @@ class EcartsAvecLeDevisTest(BaseEquipements):
         self.assertEqual(ecart['devis']['produit'], self.vendu.pk)
         self.assertEqual(ecart['calepinage']['produit'], self.choisi.pk)
         self.assertNotIn('prix', str(reponse.data))
+
+    def _onduleur_juge(self, pct, *, statut='brouillon'):
+        """Le même onduleur des deux côtés, la même pose, et ``pct`` d'écrêtage rangé par la simulation du jour."""
+        from apps.ventes.domain import ecretage_onduleur
+
+        nom = 'Onduleur réseau 5kW Monophasé'
+        Devis.objects.filter(pk=self.lie.pk).update(statut=statut, layout_hash='ab' * 32, etude_params={
+            ecretage_onduleur.CLE: {'empreinte': 'du-jour', 'options': {'sans': {
+                'onduleur': {'designation': nom}, 'panneaux': 22, 'kwc_option': 12.1, 'kwc_calepinage': 12.1,
+                'histogramme': None, 'vendu': {'pct': pct, 'kwh_an': 9}}}}})
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(layout_hash='ab' * 32, resultat={
+            'entree_electrique': {'onduleur_produit': self.vendu.pk, 'nombre_onduleurs': 1}})
+        with mock.patch.object(ecretage_onduleur, 'empreinte', return_value='du-jour'), \
+                mock.patch.object(ecretage_onduleur, '_champ_de_l_option', return_value=(22, 550.0)):
+            reponse = self.api.get(self.url)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data
+
+    def test_r104_l_onduleur_du_devis_trop_petit_est_dit_sans_aucun_ecart(self):
+        """R104 — même onduleur au devis et au calepinage, même pose : aucun écart, mais l'onduleur vendu écrête la
+        pose ; la question « Quel matériel garder ? » le reçoit, sans choix à faire ni jeton."""
+        exemple = json.loads((Path(__file__).resolve().parents[1] / 'contract_samples' / 'calepinage_ecarts_devis.json'
+                              ).read_text(encoding='utf-8'))['exemple_onduleur_trop_petit']
+        servi = self._onduleur_juge(12.34)
+        self.assertEqual({**servi, 'devis': None}, {**exemple, 'devis': None})
+        self.assertEqual(servi['devis']['id'], self.lie.pk)
+        self.assertIsNone(self._onduleur_juge(1.5)['onduleur_du_devis'])
+        self.assertIsNone(self._onduleur_juge(12.34, statut='envoye')['onduleur_du_devis'])
 
     def test_chaque_cote_porte_la_marque_la_puissance_et_la_capacite_nominale(self):
         """Lot 69 — lues sur la fiche : la capacité est la NOMINALE (jamais l'utile) ; ``None`` sans publication."""
@@ -431,6 +460,25 @@ class EcartsAvecLeDevisTest(BaseEquipements):
             with self.subTest(garde=garde):
                 reponse = self.api.post(self.url_choix, {'garde': garde, 'jeton': 'x'}, format='json')
                 self.assertEqual((reponse.status_code, list(reponse.data)), (400, ['garde']))
+
+    def test_le_schema_declare_dit_ce_que_la_vue_valide(self):
+        """CI lot 74 (fuzz) — un corps conforme au schéma déclaré n'est jamais un 400, un corps refusé ne l'est pas."""
+        import jsonschema
+        from drf_spectacular.drainage import get_override
+
+        from apps.calepinage.services.arbitrage_devis import erreur_de_forme
+        from apps.calepinage.views.arbitrage_devis import _ChoixGardeField
+
+        schema = get_override(_ChoixGardeField, 'field')
+        for garde in ('devis', 'calepinage', {'onduleur': 'devis'}, {'panneau': 'calepinage', 'batterie': 'devis'},
+                      {'onduleur': 'devis', 'panneau': 'devis', 'batterie': 'calepinage'},
+                      'autre', '', {}, {'structure': 'devis'}, {'onduleur': 'autre'}, {'onduleur': ['devis']},
+                      {'onduleur': None}, ['devis'], None, 3, True):
+            with self.subTest(garde=garde):
+                conforme = not list(jsonschema.Draft202012Validator(schema).iter_errors(garde))
+                self.assertEqual(conforme, erreur_de_forme(garde) is None)
+                reponse = self.api.post(self.url_choix, {'garde': garde, 'jeton': 'x'}, format='json')
+                self.assertEqual(reponse.status_code == 400, not conforme, reponse.data)
 
     def test_jeton_perime_et_choix_inconnu_refuses(self):
         reponse = self.api.post(self.url_choix, {'garde': 'devis', 'jeton': 'x'}, format='json')

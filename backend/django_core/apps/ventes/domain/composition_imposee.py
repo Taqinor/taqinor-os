@@ -39,7 +39,9 @@ CHAMPS_IMPOSES = ('nb_panneaux', 'panneau_produit_id', 'onduleur_produit_id',
 
 #: Seuil « recommander ET signaler » (décision du 23/10, > 120 panneaux).
 PANNEAUX_A_SIGNALER = 120
-#: La borne publiée de ``DevisAutoRequest.nb_panneaux`` : elle juge un nombre TAPÉ, jamais une pose réelle.
+CODE_PANNEAUX_NOMBREUX = 'panneaux_nombreux'
+#: La borne publiée de ``DevisAutoRequest.nb_panneaux`` : elle juge un nombre TAPÉ, jamais une pose réelle ni
+#: une taille calculée (P100-03 : celles-là vont au plafond dur ``dimensionnement.MAX_PANNEAUX_BALAYAGE``).
 NB_PANNEAUX_MAX = 200
 RATIO_DC_AC = (0.8, 1.4)
 
@@ -297,7 +299,13 @@ def _refuser_modes(imposes, *, target_kwc, scenario, lead, nb_de_la_pose=None):
             'Composition imposée : indiquez le nombre de panneaux.',
             field='nb_panneaux')
     nb = int(imposes['nb_panneaux'])
-    if not 1 <= nb <= NB_PANNEAUX_MAX and not (nb >= 1 and nb == nb_de_la_pose):
+    if nb_de_la_pose and nb == nb_de_la_pose:
+        from apps.ventes.dimensionnement import MAX_PANNEAUX_BALAYAGE
+        if nb > MAX_PANNEAUX_BALAYAGE:
+            raise AutoDevisError(
+                'Installation de %d panneaux : le calcul automatique va jusqu\'à %d panneaux au plus. '
+                'Faites une étude sur mesure.' % (nb, MAX_PANNEAUX_BALAYAGE), field='nb_panneaux')
+    elif not 1 <= nb <= NB_PANNEAUX_MAX:
         # Borne de ``DevisAutoRequest`` ; le dry-run (``devis/composition/``)
         # publie une borne plus large et passe aussi par ici.
         raise AutoDevisError(
@@ -566,9 +574,10 @@ def preparer_imposition(*, company, lead, imposes, scenario=None,
     le même kit). Sans lead (dry-run), ``hors_reseau`` vient de l'appelant et
     aucune phase n'est déclarée.
 
-    ``nb_de_la_pose`` (ACAL2175) : le compte RÉELLEMENT posé, relu du calepinage par le moteur ou par le
-    brouillon qui suit sa version — jamais par une requête. Ce compte-là n'est pas une saisie :
-    :data:`NB_PANNEAUX_MAX` ne le refuse pas ; tout autre nombre reste borné."""
+    ``nb_de_la_pose`` (ACAL2175, P100-03) : le compte que PERSONNE n'a tapé — posé, relu du calepinage par le
+    moteur, ou calculé par le moteur pour un matériel désigné ; ou celui de la version que le brouillon suit —
+    jamais lu d'une requête. :data:`NB_PANNEAUX_MAX` ne le refuse pas : il va jusqu'au plafond dur (2 000,
+    fondateur 23/10) et l'alerte ``panneaux_nombreux`` le signale ; tout autre nombre reste borné."""
     from django.utils import timezone
 
     from apps.ventes.domain import resolution_catalogue as rc
@@ -616,9 +625,10 @@ def preparer_imposition(*, company, lead, imposes, scenario=None,
             ': choisissez un autre panneau.' % panneau.produit.nom,
             field='panneau_produit_id')
     if nb > PANNEAUX_A_SIGNALER:
-        _alerter(alertes, 'panneaux_nombreux', (
-            '%d panneaux imposés : au-delà de %d, vérifiez la surface de toit '
-            'et recommandez une visite technique.' % (nb, PANNEAUX_A_SIGNALER)))
+        _alerter(alertes, CODE_PANNEAUX_NOMBREUX, (
+            '%d panneaux%s : au-delà de %d, vérifiez la surface de toit '
+            'et recommandez une visite technique.' % (
+                nb, '' if nb == nb_de_la_pose else ' imposés', PANNEAUX_A_SIGNALER)))
 
     resume = '%d panneaux' % nb
     if onduleur is not None:
