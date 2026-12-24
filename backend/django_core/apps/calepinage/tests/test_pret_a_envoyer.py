@@ -1114,7 +1114,7 @@ class TailleSansFactureTest(SimpleTestCase):
     def test_lead_sans_facture_ni_taille_a_regler(self):
         controle = self._controle(_cible('facture_absente', 'Facture absente.'))
         self.assertEqual(controle['etat'], 'a_regler')
-        self.assertEqual(controle['valeur_texte'], 'le toit est rempli : 131,04 kWc')
+        self.assertEqual(controle['valeur_texte'], 'taille non vérifiée faute de facture : 131,04 kWc posés')
         self.assertEqual(controle['geste'], 'Saisir la facture')
         self.assertEqual(controle['cible']['champ'], 'facture')
 

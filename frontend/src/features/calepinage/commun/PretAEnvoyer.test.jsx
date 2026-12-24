@@ -832,7 +832,7 @@ describe('PretAEnvoyer — « Régler » mène à un écran qui existe (ACAL1703
 describe('PretAEnvoyer — un calepinage sans lead ne parle pas du lead (T4-U4-014)', () => {
   const taille = {
     ...ligne(modeleARegler, 'taille_sans_facture'), libelle: 'Facture ou taille souhaitée renseignée',
-    valeur_texte: 'le toit est rempli : 9 kWc', cause: 'aucune facture ni taille souhaitée : le système n’est pas dimensionné sur la consommation',
+    valeur_texte: 'taille non vérifiée faute de facture : 9 kWc posés', cause: 'aucune facture ni taille souhaitée : le système n’est pas dimensionné sur la consommation',
     geste: 'Saisir la facture', cible: { etape: 'toit', onglet: '', champ: 'facture' },
   }
   const registreTaille = { entrees: [{ cle: 'controle.taille_sans_facture', phrase: 'Vérifie la facture du lead.', geste: 'Si ce n’est pas bon : saisissez la facture du lead.', valeurs: {} }] }
