@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
+import { useSelector } from 'react-redux'
 import { useLocation } from 'react-router-dom'
 import RailChantiers from './RailChantiers'
 import EnteteModule from './EnteteModule'
-import { ContexteCoque } from './contexteCoque'
+import { ContexteCoque, peutOuvrirVue, useBadgeMateriel } from './contexteCoque'
 import useEstTelephone from '../../../hooks/useEstTelephone'
 
 /* ACHT1101 — coque du module Chantiers : pose la portée des jetons v2
@@ -12,9 +13,18 @@ import useEstTelephone from '../../../hooks/useEstTelephone'
    L5 coque-cadre — sur une route `plein: 'bureau'` (les vues du rail), hors
    téléphone, la coque remplit la fenêtre : en-tête du module en haut, rail à
    gauche, écran à droite (`plein` exposé aux écrans par le contexte). */
-export default function CoqueChantiers({ config, badgeMateriel = null, children }) {
+export default function CoqueChantiers({ config, badgeMateriel: badgeEcran = null, children }) {
   const { pathname } = useLocation()
   const telephone = useEstTelephone()
+  // ACHT1525 — le badge « Matériel » a une seule source pour tous les écrans (contexteCoque).
+  // Le chiffre passé par l'écran n'est repris que sur Matériel, qui vient de lire la même clé.
+  const role = useSelector((s) => s.auth?.role) || 'normal'
+  const permissions = useSelector((s) => s.auth?.permissions)
+  const voitMateriel = peutOuvrirVue(config, '/chantiers/materiel', role, permissions)
+  const badgeMateriel = useBadgeMateriel(
+    voitMateriel && !telephone,
+    pathname === '/chantiers/materiel' ? badgeEcran : undefined,
+  )
   const plein = !telephone && (config?.routes ?? []).some((r) => r.plein === 'bureau' && r.path === pathname)
   // Emplacement de la recherche dans l'en-tête : l'écran y rend SA recherche (portail).
   const [emplacement, setEmplacement] = useState(null)
