@@ -70,12 +70,84 @@ def liaison_a_porter(devis, layout=None):
     return None if longueurs is None else {'dc_m': longueurs.get('dc_m'), 'si_panneaux': True}
 
 
+#: L'entrée INTERNE de ``Devis.clauses_appliquees`` qui porte la longueur de liaison DC d'un devis parti
+#: (``domain.envoi.TYPES_GELS_INTERNES`` : jamais imprimée, jamais copiée sur une autre version).
+TYPE_LONGUEUR_CABLE_VENDUE = 'longueur_cable_vendue'
+
+
 def pose_du_cable(devis):
-    """Ce qu'une composition faite pour ce devis à un AUTRE compte de panneaux que sa pose garde du calepinage lié :
-    la longueur de liaison DC seule (``pose_cablee`` d'une composition : sans compte de panneaux, la pose ne juge
-    pas le couple). ``None`` sans longueur, ou pour un devis aux règles d'avant le 27/10/2026."""
-    longueur = (liaison_a_porter(devis) or {}).get('dc_m')
+    """Ce qu'une composition faite pour ce devis à un AUTRE compte de panneaux que sa pose garde de sa liaison DC :
+    la longueur seule (``pose_cablee`` d'une composition : sans compte de panneaux, la pose ne juge pas le couple).
+    Un brouillon lit son calepinage ; un devis parti garde la longueur VENDUE (:func:`longueur_vendue`), quoi que
+    devienne le calepinage. ``None`` sans longueur, ou pour un devis aux règles d'avant le 27/10/2026."""
+    longueur = ((liaison_a_porter(devis) or {}).get('dc_m') if devis.statut == 'brouillon'
+                else longueur_vendue(devis))
     return None if longueur is None else {'longueur_dc_m': longueur}
+
+
+def longueur_vendue(devis):
+    """La longueur de liaison DC à laquelle un devis PARTI a été chiffré, ``None`` pour la règle de départ : celle
+    rangée à l'envoi (:func:`ranger_longueur_vendue`). Un devis envoyé sans elle montrait ses cartes à la règle de
+    départ, et les garde ; seul un devis parti sans aucun gel d'envoi la relit sur sa ligne de câble."""
+    from .reglages_figes_lecture import TYPE_REGLAGES_FIGES
+
+    entrees = {c.get('type'): c for c in (devis.clauses_appliquees or []) if isinstance(c, dict)}
+    if TYPE_LONGUEUR_CABLE_VENDUE in entrees:
+        return entrees[TYPE_LONGUEUR_CABLE_VENDUE].get('dc_m')
+    return None if TYPE_REGLAGES_FIGES in entrees else _longueur_de_la_ligne(devis)
+
+
+def longueur_a_ranger(devis):
+    """La longueur qui chiffre le câble d'un devis au moment où il PART : celle du calepinage quand la ligne la suit
+    (ou que le vendeur en a tapé les mètres), celle de la ligne quand le brouillon n'avait pas encore suivi son
+    calepinage."""
+    longueur = (pose_du_cable(devis) or {}).get('longueur_dc_m')
+    if devis.statut != 'brouillon' or not _ecarts_de_la_ligne(devis, longueur):
+        return longueur
+    return _longueur_de_la_ligne(devis)
+
+
+def _ecarts_de_la_ligne(devis, longueur):
+    """:func:`ecarts_du_cable` des lignes de ce devis avec ``longueur`` mètres par sens (``None`` : la règle de
+    départ), à ses propres panneaux ; ``[]`` pour un devis sans calepinage ou aux règles d'avant le 27/10/2026."""
+    from apps.ventes.conception.porte_calepinage import longueurs_de_cable_du_devis
+
+    from .lignes import _classe_ligne, _lignes_produit
+    from .regles_calcul import REGLES_CORRIGEES_2710, regles_au_moins
+    from .resynchronisation import _kwc_des_panneaux
+    from .variantes_taille import _watt_du_panneau
+
+    lignes = _lignes_produit(devis)
+    panneaux = [li for li in lignes if _classe_ligne(li, _is_panel)]
+    if (not panneaux or not regles_au_moins(devis, REGLES_CORRIGEES_2710)
+            or longueurs_de_cable_du_devis(devis) is None):
+        return []
+    nb, nb_avec = _comptes_par_option(lignes)
+    return ecarts_du_cable(devis, lignes, {'dc_m': longueur}, nb=nb, nb_avec=nb_avec,
+                           kwc=_kwc_des_panneaux(nb, _watt_du_panneau(devis, panneaux)))
+
+
+def _longueur_de_la_ligne(devis):
+    """La longueur que disent les mètres de câble du devis, au mètre supérieur ; ``None`` à la règle de départ, sur
+    une quantité tapée, ou quand les mètres ne tombent pas juste."""
+    longueurs = {Decimal(30) * au_devis / Decimal(str(depart))
+                 for _variante, au_devis, depart in _ecarts_de_la_ligne(devis, None) if depart}
+    if len(longueurs) != 1:
+        return None
+    longueur = longueurs.pop()
+    return float(longueur) if longueur > 0 and longueur == int(longueur) else None
+
+
+def ranger_longueur_vendue(devis, longueur):
+    """Range sur un devis qui PART (``domain.envoi.geler_document_engage``), ou dont le câble vient d'être corrigé
+    sur place, la longueur de liaison DC qui le chiffre. ``None`` : la règle de départ, aucune entrée."""
+    base = list(devis.clauses_appliquees or [])
+    cible = [c for c in base if not (isinstance(c, dict) and c.get('type') == TYPE_LONGUEUR_CABLE_VENDUE)]
+    if longueur is not None:
+        cible.append({'type': TYPE_LONGUEUR_CABLE_VENDUE, 'dc_m': longueur})
+    if cible != base:
+        devis.clauses_appliquees = cible
+        devis.save(update_fields=['clauses_appliquees'])
 
 
 def refus_sur_place(devis):
@@ -249,6 +321,8 @@ def suivre_le_cable_dc(devis, lignes, liaison, porter, avertissements, *, kwc, n
             devis, kwc=kwc, paliers=max(1, _arrondi_js(kwc / 5)), nb=nb, nb_avec=nb_avec,
             longueur_m=(liaison or {}).get('dc_m'), par_paires=liaison is not None):
         portees += bool(porter(lambda nom: _is_cable_dc(nom) and _est_au_metre(nom), metres, variante=variante))
+    if reporte and liaison is not None and devis.statut != 'brouillon' and _cables_suivis(lignes):  # la vendue
+        ranger_longueur_vendue(devis, liaison['dc_m'])
     avertissements.extend(phrase for phrase in raisons if phrase not in avertissements)
     return portees
 

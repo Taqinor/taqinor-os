@@ -20,7 +20,9 @@ Run :
 """
 import copy
 import threading
+from contextlib import contextmanager
 from decimal import Decimal
+from functools import lru_cache
 from unittest import mock
 
 from django.db import OperationalError, connection, transaction
@@ -1446,10 +1448,11 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
                 self.assertEqual(int(devis.lignes.get(designation__startswith='Câble solaire').quantite), depart)
 
     # ── Les gestes de Ventes qui recomposent un devis lié (taille, valeurs du lead) ──
-    def _chiffrer(self, longueur, panneaux=14):
+    def _chiffrer(self, longueur, panneaux=14, scenario=None):
         """Un devis neuf généré à ``panneaux`` panneaux et ``longueur`` mètres par sens, étude horaire rangée."""
         from apps.stock.models import Produit
         from apps.ventes.domain.etudes import rafraichir_etudes_du_devis
+        from apps.ventes.serializers import _fallback_taux_tva
         from apps.ventes.tests.test_composition_source_unique import CATALOGUE
         from apps.ventes.tests.test_devis_auto import VILLE_ANCRE
 
@@ -1462,19 +1465,23 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
         Lead.objects.filter(pk=self.lead.pk).update(facture_hiver=Decimal('2500'), ville=VILLE_ANCRE)
         Devis.objects.filter(lead_id=self.lead.pk).update(is_active=False)
         Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=None)
-        self._poser_a(panneaux)
+        self._poser_a(panneaux, scenario)
         self._saisir(**({'dc_m': longueur} if longueur else {}))
         reponse = self.api.post(url_generer(self.calepinage.pk),
                                 {'creer_autre_devis': True, 'confirmer_taille': True}, format='json')
         self.assertEqual(reponse.status_code, 201, reponse.data)
         self.calepinage.refresh_from_db()
-        with mock.patch('urllib.request.urlopen', side_effect=OSError('hors réseau')):
+        # Le taux de repli est relu en base des milliers de fois par étude : le même taux, lu une fois.
+        with mock.patch('urllib.request.urlopen', side_effect=OSError('hors réseau')), \
+                mock.patch('apps.ventes.serializers._fallback_taux_tva', lru_cache(_fallback_taux_tva)):
             rafraichir_etudes_du_devis(Devis.objects.get(pk=self.calepinage.devis_id), force=True)
         return Devis.objects.get(pk=self.calepinage.devis_id)
 
-    def _poser_a(self, panneaux):
+    def _poser_a(self, panneaux, scenario=None):
         pose = copy.deepcopy(TOIT)
         pose['result'].update(panels=panneaux, kwc=round(panneaux * .55, 3))
+        if scenario:
+            pose.update(scenario=scenario, scenarioSource='choix')
         self.calepinage.refresh_from_db()
         enregistrer_layout(self.calepinage, pose, user=self.user)
 
@@ -1530,6 +1537,139 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
         resynchroniser_devis(self.calepinage, user=self.user, devis_id=devis.pk, version_si_envoye=False)
         self.assertEqual(self._metres() % 26, 0, self._metres())
         self.assertGreaterEqual(self._metres(), par_paire * 26)
+
+    # ── La page client d'un devis parti : ses cartes de taille et ses paliers de batterie ──
+    def _le(self, *jour):
+        import datetime
+
+        return mock.patch('django.utils.timezone.localdate', return_value=datetime.date(*jour))
+
+    def _cartes(self, devis):
+        """Les cartes de taille du moteur : la page client d'un brouillon n'existe pas."""
+        from apps.ventes.offres_tailles import deriver
+        from apps.ventes.quote_engine.builder import build_quote_data
+
+        return [(carte['cle'], carte['config']['nb_panneaux'], str(carte['sans']['prix_ttc']))
+                for carte in deriver(devis, build_quote_data(devis))['offres']]
+
+    def _prix_du_client(self, devis):
+        """Tous les prix des cartes de taille et des paliers de batterie que la page client montre."""
+        from django.core.cache import cache
+        from rest_framework.test import APIClient
+
+        from apps.ventes.models import ShareLink
+
+        lien, _neuf = ShareLink.objects.get_or_create(company=self.company, devis=devis)
+        cache.clear()
+        with mock.patch('urllib.request.urlopen', side_effect=OSError('hors réseau')):
+            reponse = APIClient().get(f'/api/django/ventes/proposal/{lien.token}/')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        cartes = [(carte['cle'], carte['config']['nb_panneaux'],
+                   *(str((carte.get(option) or {}).get('prix_ttc')) for option in ('sans', 'avec')))
+                  for carte in reponse.data['offres_tailles']['offres']]
+        self.assertGreater(len(cartes), 1)
+        return cartes, [{cle: str(valeur) for cle, valeur in palier.items() if 'prix' in cle or 'ttc' in cle}
+                        for palier in reponse.data.get('paliers_batterie') or []]
+
+    def _faire_partir(self, devis, comment):
+        """``comment`` : le statut seul, l'envoi réel, ou l'envoi réel puis l'acceptation."""
+        from apps.ventes.domain.cycle_vie import accept_devis
+        from apps.ventes.domain.envoi import mark_devis_sent
+
+        devis = Devis.objects.get(pk=devis.pk)
+        if comment in ('envoye', 'accepte'):
+            Devis.objects.filter(pk=devis.pk).update(statut=comment)
+        else:
+            with mock.patch('urllib.request.urlopen', side_effect=OSError('hors réseau')):
+                if comment != 'signé sans envoi':
+                    mark_devis_sent(devis=devis, user=self.user)
+                if comment != 'envoi réel':
+                    accept_devis(devis=Devis.objects.get(pk=devis.pk), user=self.user, nom='Client')
+        devis = Devis.objects.get(pk=devis.pk)
+        self.assertNotEqual(devis.statut, 'brouillon')
+        return devis
+
+    @contextmanager
+    def _puis_annuler(self):
+        """Chaque façon de partir part du même brouillon."""
+        try:
+            with transaction.atomic():
+                yield
+                transaction.set_rollback(True)
+        finally:
+            self.calepinage.refresh_from_db()
+
+    PARTIR = ('envoye', 'accepte', 'envoi réel', 'envoi réel puis signé', 'signé sans envoi')
+
+    def _prix_apres_chaque_longueur(self, devis, attendus, *, vendue):
+        for longueur in {600, 12, None} - {vendue}:
+            self._saisir(**({'dc_m': longueur} if longueur else {}))
+            self.assertEqual(self._prix_du_client(Devis.objects.get(pk=devis.pk)), attendus, longueur)
+
+    def test_devis_parti_ses_cartes_ne_suivent_jamais_la_longueur_du_calepinage(self):
+        for longueur, facons in ((600, self.PARTIR), (12, ('envoye', 'envoi réel')), (41.2, ('envoi réel',)),
+                                 (None, ('envoye', 'envoi réel'))):
+            brouillon = self._chiffrer(longueur)
+            cartes = self._cartes(brouillon)
+            for comment in facons:
+                with self.subTest(longueur=longueur, comment=comment), self._puis_annuler():
+                    devis = self._faire_partir(brouillon, comment)
+                    self.assertEqual(self._cartes(devis), cartes)
+                    self._prix_apres_chaque_longueur(devis, self._prix_du_client(devis), vendue=longueur)
+
+    def test_devis_parti_avant_la_coupure_garde_ses_cartes_apres(self):
+        for scenario, facons in (('sans', self.PARTIR), ('les_deux', ('envoye', 'envoi réel'))):
+            with self._le(2026, 12, 25):
+                brouillon = self._chiffrer(600, scenario=scenario)
+            for comment in facons:
+                with self.subTest(comment=comment, scenario=scenario), self._puis_annuler():
+                    with self._le(2026, 12, 25):
+                        devis = self._faire_partir(brouillon, comment)
+                        recus = self._prix_du_client(devis)
+                    with self._le(2026, 12, 27):
+                        self.assertEqual(self._prix_du_client(devis), recus)
+                        self._prix_apres_chaque_longueur(devis, recus, vendue=600)
+
+    def test_devis_parti_avec_batterie_ses_paliers_ne_bougent_pas(self):
+        for scenario, longueur in (('les_deux', 600), ('les_deux', 12), ('avec_batterie', 600)):
+            brouillon = self._chiffrer(longueur, scenario=scenario)
+            for comment in ('envoye', 'envoi réel'):
+                with self.subTest(scenario=scenario, longueur=longueur, comment=comment), self._puis_annuler():
+                    devis = self._faire_partir(brouillon, comment)
+                    recus = self._prix_du_client(devis)
+                    self.assertTrue(recus[1], 'aucun palier de batterie')
+                    self._prix_apres_chaque_longueur(devis, recus, vendue=longueur)
+
+    def test_devis_parti_au_cable_tape_a_la_main_ses_cartes_ne_bougent_pas(self):
+        brouillon = self._chiffrer(12)
+        brouillon.lignes.filter(designation__startswith='Câble solaire').update(quantite=75, quantite_manuelle=True)
+        for comment in self.PARTIR:
+            with self.subTest(comment=comment), self._puis_annuler():
+                devis = self._faire_partir(brouillon, comment)
+                self.assertEqual(self._metres(), 75)
+                self._prix_apres_chaque_longueur(devis, self._prix_du_client(devis), vendue=12)
+
+    def test_brouillon_en_retard_sur_son_calepinage_part_a_la_longueur_de_sa_ligne(self):
+        brouillon = self._chiffrer(12)
+        with self._puis_annuler():
+            suivi = self._prix_du_client(self._faire_partir(brouillon, 'envoi réel'))
+        self._saisir(dc_m=600)  # saisie après la génération, jamais reportée au devis
+        devis = self._faire_partir(brouillon, 'envoi réel')
+        self.assertEqual(self._prix_du_client(devis), suivi)
+        self._prix_apres_chaque_longueur(devis, suivi, vendue=600)
+
+    def test_devis_parti_corrige_sur_place_ses_cartes_prennent_la_longueur_corrigee(self):
+        from apps.calepinage.services.devis import resynchroniser_devis
+        from apps.ventes.domain.cable_dc import longueur_vendue
+
+        devis = self._faire_partir(self._chiffrer(13), 'envoi réel')
+        self.assertEqual(longueur_vendue(devis), 13)
+        self._poser_a(16)
+        self._saisir(dc_m=20)
+        self.calepinage.refresh_from_db()
+        resynchroniser_devis(self.calepinage, user=self.user, devis_id=devis.pk, version_si_envoye=False)
+        self.assertEqual(self._metres() % 40, 0, self._metres())
+        self.assertEqual(longueur_vendue(Devis.objects.get(pk=devis.pk)), 20)
 
     def _suivre_la_conception(self, devis, **corps):
         """La conception du lead passe à 16 panneaux, puis « Mettre à jour » sur le brouillon."""
