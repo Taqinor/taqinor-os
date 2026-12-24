@@ -19,6 +19,7 @@ from django.db.models import Exists, OuterRef, Q
 from core.scoping import visible_user_ids
 
 from . import selectors, weather
+from .date_de_pose import est_estampillee
 from .indisponibilites import indisponibilites_actives
 from .models import Equipe, IndisponibiliteRessource, Intervention
 from .prochaine_action import preparations_chantiers
@@ -242,7 +243,7 @@ def _dates_sans_intervention(installations, debut, fin):
     for inst in (installations.prefetch_related(None)
                  .filter(annule=False, statut__in=statuts_avant_pose(),
                          date_pose_prevue__range=(debut, fin))
-                 .exclude(Exists(_pose_datee()))
+                 .exclude(est_estampillee()).exclude(Exists(_pose_datee()))
                  .select_related('client', 'devis').order_by('date_pose_prevue', 'pk')):
         par_jour[inst.date_pose_prevue].append(inst)
     return par_jour
@@ -406,8 +407,8 @@ def _a_placer(installations, user, peut=True):
     CRITIQUE I5 — filtre du statut EN BASE, préchargements du viewset
     retirés, tranche à ``MAX_A_PLACER`` AVANT le calcul par ligne."""
     lignes = (installations.prefetch_related(None)
-              .filter(annule=False, date_pose_prevue__isnull=True,
-                      statut__in=statuts_avant_pose())
+              .filter(Q(date_pose_prevue__isnull=True) | est_estampillee(),
+                      annule=False, statut__in=statuts_avant_pose())
               .exclude(Exists(_pose_datee()))
               .select_related('client', 'devis', 'technicien_responsable')
               .order_by('date_creation', 'pk')[:MAX_A_PLACER])

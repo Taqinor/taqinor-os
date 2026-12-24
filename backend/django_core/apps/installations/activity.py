@@ -3,6 +3,8 @@ Journal d'activité (chatter) d'un chantier — strictement le même patron que
 apps/crm/activity.py. Une entrée par champ suivi modifié, libellés français,
 utilisateur et société posés côté serveur.
 """
+from operator import attrgetter
+
 from .models import Installation, InstallationActivity
 from .nom_client import nom_personne_trace
 
@@ -71,9 +73,11 @@ def log_creation(inst: Installation, user, body=None):
 
 def log_changes(old: Installation, new: Installation, user):
     """Compare les champs suivis avant/après et écrit une ligne par changement."""
+    from .date_de_pose import date_saisie
     for field, label in TRACKED_FIELDS.items():
-        old_val = getattr(old, field)
-        new_val = getattr(new, field)
+        # L'estampille de « Planifié » n'est pas une date fixée : jamais dite.
+        lire = date_saisie if field == 'date_pose_prevue' else attrgetter(field)
+        old_val, new_val = lire(old), lire(new)
         if old_val == new_val:
             continue
         InstallationActivity.objects.create(
@@ -98,6 +102,15 @@ def _jour_dit(valeur):
 
     from .entete_chantier import _jour
     return _jour(date.fromisoformat(valeur) if isinstance(valeur, str) else valeur)
+
+
+def log_passage_a_planifie(inst, user):
+    """« Planifié » sans date fixée : la date de l'intervention de pose, à
+    défaut « à fixer » ; jamais le jour du clic, estampillé sur le champ."""
+    from .date_de_pose import date_de_pose
+    pose = date_de_pose(inst)
+    suite = f'pose prévue le {_jour_dit(pose)}' if pose else 'date de pose à fixer'
+    return log_note(inst, user, f'Chantier passé à Planifié, {suite}')
 
 
 def log_intervention_ajoutee(interv, user, precision=''):
