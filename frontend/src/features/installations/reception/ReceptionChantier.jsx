@@ -12,6 +12,7 @@ import { actionPrincipale, detailErreur, libelleAction, libelleStatut } from '..
 import pointsRecette from './pointsRecette'
 import { STATUS_LABELS, canonicalRank, canonicalStatus } from '../statuses'
 import usePeutLireVentes from '../usePeutLireVentes'
+import useEstDirecteurSansStore from '../../calepinage/useEstDirecteurSansStore'
 import { useFieldOutbox } from '../offline/useFieldOutbox'
 
 /* ACHT1380 — « Réception avec le client » (tablette, maquette Reception) : les
@@ -132,6 +133,7 @@ export default function ReceptionChantier() {
   const [photoNouvelle, setPhotoNouvelle] = useState(null)
   const [wa, setWa] = useState(null) // message WhatsApp prêt à partir
   const peutLireVentes = usePeutLireVentes()
+  const estDirecteur = useEstDirecteurSansStore()
   // Saisies de CETTE tablette encore en file (réseau absent) : compteur unique du terminal.
   const file = useFieldOutbox()
   const aEnvoyer = (file?.pending ?? 0) + (file?.pendingPhotos ?? 0)
@@ -267,12 +269,15 @@ export default function ReceptionChantier() {
   const tropTot = !annule && !signee && rang !== -1 && rang < RANG_INSTALLE
   const libelleEtape = STATUS_LABELS[inst.statut] ?? STATUS_LABELS[canonicalStatus(inst.statut)] ?? inst.statut
   const gesteOuvert = (action === 'emettre' || action === 'signer') && !occupe
-  const peutSigner = gesteOuvert && !tropTot
-  // rejeu N7 — pas de « Faire signer quand même » : le serveur n'a aucune garde
-  // « pas avant Installé » sur l'acte de réception (tâche ouverte ACHT1428), donc
-  // pas de refus à « Passer outre » ; le geste aurait ouvert la signature tel quel.
+  // ACHT1428 (Reda 23/12/2026) — avant « Installé », le SERVEUR refuse d'émettre le
+  // PV de réception (`regles_etape.refus_emission_pv_reception`, contrat
+  // `chantier_changer_statut.json` § pv_reception_avant_installe). Pour l'équipe le
+  // bouton reste éteint et la phrase dit l'étape qui manque ; pour le Directeur il
+  // reste ACTIF (comportement figé n° 37) : la requête part, le refus marqué
+  // `passe_outre` ouvre le dialogue commun (`lib/passeOutre.js`), rien n'est écrit ici.
+  const peutSigner = gesteOuvert && (!tropTot || estDirecteur)
   const signeeLe = signee && acte.signe_le ? formatDate(acte.signe_le, { long: true }) : null
-  const explication = tropTot ? null : action === 'emettre'
+  const explication = tropTot && !estDirecteur ? null : action === 'emettre'
     ? 'Deux temps : le procès-verbal de réception est préparé, puis le client le signe ici.'
     : action === 'signer' ? "Après la signature : le procès-verbal est figé et rangé dans l'onglet Contrats du chantier." : null
   const entete = inst.entete ?? { client: inst.client_nom || null, ville: inst.site_ville || null }
@@ -514,8 +519,10 @@ export default function ReceptionChantier() {
           <h2 id="reception-signature-titre" className="ch-reception__cache">Signature de la réception</h2>
           {annule ? <p className="ch-reception__refus" role="status">Ce chantier est annulé : la réception ne peut plus être signée.</p> : null}
           {tropTot ? (
-            <p className="ch-reception__refus" role="status">
-              {`La réception n'est pas encore possible : le chantier est à l'étape « ${libelleEtape} ». Elle se fait avec le client une fois la pose terminée (étape « ${STATUS_LABELS.installe} »).`}
+            <p id="reception-trop-tot" className="ch-reception__refus" role="status">
+              {estDirecteur
+                ? `Le chantier est à l'étape « ${libelleEtape} » : la réception se fait normalement une fois la pose terminée (étape « ${STATUS_LABELS.installe} »). Vous pouvez la faire signer : il vous sera demandé de confirmer.`
+                : `La réception n'est pas encore possible : le chantier est à l'étape « ${libelleEtape} ». Elle se fait avec le client une fois la pose terminée (étape « ${STATUS_LABELS.installe} »).`}
             </p>
           ) : null}
           {!annule && !acte ? <p className="ch-reception__note" role="status">{d.erreurDossier ?? "L'acte de réception n'est pas encore préparé : ouvrez l'onglet Contrats du chantier."}</p> : null}
@@ -534,10 +541,10 @@ export default function ReceptionChantier() {
             </div>
           ) : (
             <>
-              <button type="button" className="ch-reception__zone" disabled={!peutSigner} onClick={faireSigner}>
+              <button type="button" className="ch-reception__zone" disabled={!peutSigner} aria-describedby={tropTot ? 'reception-trop-tot' : undefined} onClick={faireSigner}>
                 <strong>{inst.client_site?.nom || dossier?.client || 'Le client'}</strong><small>le client</small><span><Svg taille={18}><path d="M4 20c3-1 4-4 6-4s1 3 3 3 3-3 5-3M14.5 4.5l3 3L9 16H6v-3z" /></Svg>Signer ici</span>
               </button>
-              <button type="button" className="ch-reception__or" disabled={!peutSigner} onClick={faireSigner}>
+              <button type="button" className="ch-reception__or" disabled={!peutSigner} aria-describedby={tropTot ? 'reception-trop-tot' : undefined} onClick={faireSigner}>
                 <Svg taille={20} trait={2.2}><path d="M14.5 4.5l3 3L9 16H6v-3z" /><path d="M4 20h16" /></Svg>Faire signer la réception</button>
             </>
           )}
