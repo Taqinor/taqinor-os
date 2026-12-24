@@ -83,3 +83,29 @@ Un mémo vocal réel (pas de micro ici ; la feuille s'ouvre, `TelToit-32-micro.p
 ## Données changées
 
 Intervention 4 : conditions GPS acceptées, message d'accueil remis à plus tard, 12 points de sécurité cochés et signés, 7 photos ajoutées (n° 153, 154, 155, 156, 158, 160, 162), série « T3-TOIT-OND-01 » sur Onduleur réseau 10kW, point « Coffret DC » coché, relevés de position depuis Ma journée.
+
+---
+
+## Sort des points du tour 2 (lu après avoir écrit ce qui précède, puis rejoué)
+
+| Tour 2 | Sort | Constat |
+|---|---|---|
+| E1 sous-titre Sécurité, 12 libellés coupés | RÉGLÉ | « EPI portés et 11 autres », sur une ligne |
+| E2 « 12 prises » à côté de « 5 sur 6 » | NON FAIT | toujours deux comptes côte à côte |
+| E3 « suivante » 13 px au-dessus du libellé, tuile remplie | PARTIEL | 12 px et sous le libellé ; « Tableau électrique (après) » fait toujours quatre lignes |
+| E4 chevron, compteur reculé de 14 px | RÉGLÉ pour la position | compteur à x 331 comme la maquette ; le « › » reste, dans la marge |
+| E5 couleurs de la pastille | RÉGLÉ | texte brun ; mais mêmes couleurs quand tout est parti (écart moyen 2) |
+| E6 nuage ambre sur la tuile en attente | RÉGLÉ | vu, `TelToit-23` : cadre ambre, nuage, « à envoyer » |
+| D1, D2, D3 | données | inchangées, ne comptent pas |
+| **G1 photo hors connexion qui efface l'écran** | **RÉGLÉ** | rejoué sur deux parcours : l'écran reste, la photo part seule |
+| G2 onglet « Fiche » vide | RÉGLÉ | « Aucune fiche à remplir pour ce type d'intervention. » `TelToit-42` |
+| G3 photos montrées deux fois | RÉGLÉ | chaque photo sans nom une seule fois, sous « Hors créneau ». `TelToit-43` (entier) |
+| G4 « 1 à envoyer » et « Tout est envoyé » ensemble | NON REVU | pas reproduit ; le défaut voisin est M1 |
+| G5 position perdue hors connexion | RÉGLÉ | les photos de 04:56 et 04:59, prises réseau coupé, portent leur position |
+| G6 consommation pré-remplie au prévu | PARTIEL | toujours 216 pour 97 relevés, mais l'écran l'explique et propose « Reprendre 97 ». `TelToit-44` |
+| G7 « Prendre la photo suivante » avant la signature des consignes | NON FAIT | bouton doré actif à l'étape 2. `TelToit-02-ouvert.png` |
+| G8 « Arrivée » ouvre le détail, gestes déjà faits proposés | PARTIEL | ouvre toujours le détail à 12 onglets ; « Départ » et « Check-in » portent maintenant « déjà noté ». `TelToit-41` |
+| G9 signature du client offerte tous les jours | NON FAIT | jour 2 sur 4, cadre ouvert, alors que l'écran dit « Le dernier jour seulement ». `TelToit-45` (rien signé) |
+| G10 dates coupées | RÉGLÉ | date et heure entières |
+
+Aucune régression par rapport au tour 2. M1 (« Tout est envoyé » pendant l'envoi) et M2 (vignettes hors connexion) n'y étaient pas notés.
