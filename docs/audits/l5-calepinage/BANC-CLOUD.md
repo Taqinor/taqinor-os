@@ -1393,3 +1393,32 @@ Marge latérale 1,5 / 1,2 / 1 / 0,5 m, toit en L de 14 × 11 m, encoche 6 × 5 (
 - **Point 10, preuve que les deux boutons ne font que naviguer** : « Versions de la pose » — `atelier/coque/etapes/EtapeResultats.jsx`, `ouvrir` fait seulement `setParametres(?onglet=versions)`, seul appel d'API un GET au montage (`api/calepinageApi.js:133`) ; « Régler : » — `documents/ColonneDocuments.jsx`, `BoutonLever.lever` fait `navigate(...)` ou `setParams(...)`, sans appel d'API. Expression : `|Ajuster$|DXF|Versions de la pose \(\d+\)$|Régler : |` — refuse « Enregistrer », « Simuler », « Remettre », « Ajuster la pose », « Dessiner un champ au sol » (9 cas essayés). Elle refuse aussi « Versions de la pose » sans compte, libellé affiché si le nombre n'est pas lu : aucun cas actuel ne rougit pour cela.
 - **Restent rouges sur cette branche (non corrigés ici)** : `check_seuils_electriques.py` rc 1 — `core/electrique/tensions_dc.py:20` (`TENSION_ORGANE_DC_V = 1000.0`) et `:26` (`_TOLERANCE = 1e-6`) sans source (apportés par `preuves-04`) ; `apps/web/tests/setbacksPV63.test.ts` 2 rouges, 42 verts (`:241` retrait latéral, `:311` retrait d'extrémité ; apportés par `pose-en-l` ; correction : `cloud-pose-en-l-corrige`). Et les points 5 à 8 (`preuves-04` : étude d'un devis envoyé ; correction : `cloud-organes-dc-corrige`).
 - Non vérifié : suite complète, Django, builds, `lint-imports` sur cette tête.
+
+## CONTRE-VÉRIFICATION de `lot69/cloud-organes-dc-corrige` @ `f0bb1866a6` — **NE PAS REPRENDRE EN L'ÉTAT** (vérificateur Opus : 5 corrections bloquantes)
+
+La correction du banc ne suffit pas. Elle protège le rafraîchissement des études et la modification d'une ligne d'un devis envoyé, mais pas le reste. Étude rangée avec le code de 83 (2 × 20 à 1 078,8 V), relue dans les trois arbres :
+
+| Geste | Statut | 83 | `preuves-04` | branche du banc |
+|---|---|---|---|---|
+| Lectures (GET conception, devis, page client, atelier), `sync-devis` | envoyé, accepté | inchangée | inchangée | inchangée |
+| **POST conception `{}` ou `{phases:3}` (bouton « Recalculer »)** | envoyé | inchangée | réécrite | **réécrite en 4 × 10, 8 scénarios sur 8** |
+| Même POST, PATCH de ligne, `sync-layout` | accepté | 409 | 409 | 409 |
+| Rafraîchissement des études | envoyé, accepté | inchangée | réécrite | inchangée (corrigé) |
+| PATCH d'une ligne (prix, quantité) | envoyé | inchangée | réécrite | inchangée (corrigé) |
+| **Dessin** : annexe PDF, schéma ERP, schéma atelier, calepinage lié | envoyé, accepté | 2 × 20 | 4 × 10 | **4 × 10** |
+
+- **C1** `ventes/electrical_service.py::build_electrical_design` (l. 1456-1527) : la garde exige `overrides is None`, or la vue `ventes/views/devis_calepinage.py::conception_electrique` (l. 492) passe `request.data` — « Recalculer » sur un envoyé réécrit l'étude (`ec7b627a75f8` → `216931a77c77`, 539,4 V). Un test de la lane fige ce choix.
+- **C2** (introduit par la lane) : devis à 2 options envoyé, POST `{}` → l'option principale passe à 4 × 10, l'option figée reste à 2 × 20 (`conceptions_options.py::_conception_de_l_option`). `preuves-04` passait les deux à 4 × 10.
+- **C3** `electrical_service.py::_chaines_du_calepinage` (l. 1800) recalcule en direct avec la règle : **l'annexe dessine 4 chaînes de 10 à côté d'un tableau 2 × 20** ; le dessin d'un devis signé change aussi (contraire à D-ACAL-194).
+- **C4** Étude d'ancien format, envoyée ou acceptée : ouvrir la PAGE CLIENT la réécrit en 4 × 10 (`_artefact_rejouable` l. 1332, via `public_views.py::_safe_sld_svg`). 83 réécrit aussi, mais garde 2 × 20.
+- **C5** Étude stockée avec surcharge `dc_m=40`, envoyée, simple rafraîchissement : 4 × 10 (83 : 2 × 20). Envoyé sans étude : calculée en 4 × 10 (83 : 2 × 20).
+
+**Ce qui est bon** : (b) — 400 couples, `_fenetre` contre `_controler_chaine`, 0 écart (`preuves-04` : 123) ; (c) passe-outre du Directeur 409 → 201 journalisé, Commercial toujours 409 ; brouillon et « Réviser » appliquent la règle, V1 intacte ; `etude_d_avant` n'accepte pas trop ; 604 tests Django OK ; aucun conflit contre 84 ni `cloud-banc83`. **Devis C&I envoyé ou accepté : lignes, HT et TTC identiques** dans les 3 arbres.
+
+**Prix des NOUVEAUX devis C&I confirmé** (prix de fixture) : 190 et 200 kWc 123 000 → 143 000 ; 205 et 208 → 146 000 ; 213,8 → 151 000 ; 220 → 156 000. Un test (`test_froid_du_site_borne_la_chaine_et_se_dit`) a son attente par défaut INVERSÉE (20 → 18) : le comportement de `main` sans matériel 1 500 V change.
+
+**Fichier commité par erreur** (`backend/django_core/shell`, commit `e96dfa5d3f`) : relevé JSON de combinaisons d'onduleurs, noms de produits publics, prix de fixture — aucun secret, client, adresse ni donnée de production.
+
+**Avis du banc** : ne pas empiler d'autres rustines sur une règle que le fondateur n'a pas décidée. La voie sûre reste de **réassembler sans `preuves-04-defauts`** ; les commits (b) `e96dfa5d3f` et (c) `b88f83a7cc` sont bons à reprendre le jour où la règle est décidée.
+
+**À trancher par le fondateur** : (i) « Recalculer » sur un devis envoyé applique-t-il la règle du matériel DC ? ; (ii) le dessin d'un devis envoyé suit-il le calepinage vivant ? ; (iii) hérité de `preuves-04` : fenêtre MPPT étroite, 20 panneaux → 1 × 19, **un panneau non raccordé, devis créé sans bloquant** (83 : 1 × 20).
