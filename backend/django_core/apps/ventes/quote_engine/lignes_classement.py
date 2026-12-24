@@ -352,13 +352,17 @@ _GARANTIE_NUE_RE = re.compile(
 #: Un objet qui a SA garantie, ni celle du produit ni celle de la performance.
 _AUTRE_OBJET_RE = re.compile(
     r"\b(?:connecteurs?|connectors?|c[âa]bl(?:es?|age)|main[- ]d['’]?\s*(?:œ|oe)uvre|labou?r|pose|installation"
-    r"|(?:micro-?)?onduleurs?|(?:micro-?)?inverters?|optimiseurs?|batteries?|structures?|fixations?|accessoires?)\b",
+    r"|(?:micro-?)?onduleurs?|(?:micro-?)?inverters?|optimiseurs?|batteries?|structures?|fixations?|accessoires?"
+    r"|remplacement|remboursement)\b",
     re.IGNORECASE)
+
+
+_HAUTE_PUISSANCE_RE = re.compile(r"\b(?:haute|high)[ -](?:puissance|performance|power)\b", re.IGNORECASE)
 
 
 def _parenthese_detachee(morceau) -> list:
     """``[avant, dedans, après]`` quand la parenthèse parle d'une AUTRE garantie que ce
-    qui la précède : « 15 ans produit (30 ans à 87,4 %) », « Garantie 20 ans (structure) »,
+    qui la précède : « 15 ans produit (30 ans à 87,4 %) »,
     ou des deux : « Garantie (15 ans produit, 30 ans performance) ». Sinon ``[]``."""
     coupe = re.fullmatch(r"([^()]*)\(([^()]*)\)([^()]*)", morceau)
     if not coupe or _AUTRE_OBJET_RE.search(coupe[1]):
@@ -371,7 +375,7 @@ def _parenthese_detachee(morceau) -> list:
     elif not durees or nature not in ("produit", "constructeur", "nue"):
         detachee = False
     elif _AUTRE_OBJET_RE.search(dedans):
-        detachee = bool(autres) or nature == "nue"
+        detachee = bool(autres)
     else:
         detachee = nature_dedans == "performance" and bool(autres - durees)
     return list(coupe.groups()) if detachee else []
@@ -412,13 +416,14 @@ def _nature_garantie(morceau):
     un autre objet (« connecteurs 10 ans ») garde sa garantie telle quelle."""
     if _AUTRE_OBJET_RE.search(re.sub(r"\([^)]*\)", "", morceau)):
         return None
+    morceau = _HAUTE_PUISSANCE_RE.sub(" ", morceau)
     produit, performance = _PRODUIT_DIT_RE.search(morceau), _PERFORMANCE_DITE_RE.search(morceau)
     if produit:
         return "les deux" if performance else "produit"
     if performance:
         return "performance"
-    if _CONSTRUCTEUR_DIT_RE.search(morceau):
-        return "constructeur"
+    if _CONSTRUCTEUR_DIT_RE.search(morceau) and "%" not in morceau:
+        return "constructeur" if _GARANTIE_NUE_RE.fullmatch(_CONSTRUCTEUR_DIT_RE.sub(" ", morceau)) else None
     if "%" in morceau:
         return "performance"
     if re.fullmatch(r"\s*\d+\s*", morceau):
@@ -450,6 +455,10 @@ def _morceaux_du_champ(morceaux, nature):
         if sum(durees[i] for i in {*du_champ, *rangs("constructeur", "nue")}) > 1:
             return []
     if any(durees[i] > max(1, morceaux[i][1].count("%") if nature == "performance" else 1) for i in du_champ):
+        return []
+    if nature == "performance" and any(
+            durees[i] > 1 and "%" in morceaux[i][1] and _DUREE_DITE_RE.search(morceaux[i][1].split("%")[0])
+            for i in du_champ):
         return []
     if nues and du_champ and not any(durees[i] for i in du_champ):
         # « 30 ans, performance linéaire » : la virgule coupe une seule garantie.

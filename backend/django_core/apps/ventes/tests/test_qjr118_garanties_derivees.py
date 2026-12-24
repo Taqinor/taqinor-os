@@ -419,14 +419,23 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
          '12 ans produit (puissance 87,4 % après 30 ans), connecteurs 10 ans',
          'Garantie produit 15 ans (25 ans performance), connecteurs 10 ans'),
         # La page unique dit la durée du champ, comme le badge du PDF complet.
-        ('Garantie 20 ans (structure)', '12 ans produit (structure)', None),
         ('Garantie (produit 15 ans, performance 30 ans)',
          'Garantie (12 ans produit, performance 30 ans)', 'Garantie (produit 15 ans, 25 ans performance)'),
         ('Garantie (15 ans produit, 30 ans performance)',
          'Garantie (12 ans produit, 30 ans performance)', 'Garantie (15 ans produit, 25 ans performance)'),
         ('Garantie produit 15 ans (connecteurs 10 ans)', '12 ans produit (connecteurs 10 ans)', None),
         ('Onduleur (produit 10 ans, performance 98 %)', None, None),
-        # Morceau impossible à isoler sans doute : rien n'est réécrit.
+        # Dans le doute, rien n'est réécrit : objet entre parenthèses, objet inconnu, deux durées.
+        ('Garantie 20 ans (structure)', None, None),
+        ("Garantie 2 ans (main-d'œuvre), performance 30 ans",
+         None, "Garantie 2 ans (main-d'œuvre), 25 ans performance"),
+        ('Garantie fabricant boîte de jonction 10 ans, performance 30 ans',
+         None, 'Garantie fabricant boîte de jonction 10 ans, 25 ans performance'),
+        ('15 ans produit, 30 ans performance, remplacement 100 % pendant 2 ans',
+         '12 ans produit, 30 ans performance, remplacement 100 % pendant 2 ans',
+         '15 ans produit, 25 ans performance, remplacement 100 % pendant 2 ans'),
+        ('Panneau haute puissance garanti 15 ans', None, None),
+        ('Garantie 15 ans 98 % puissance 1ère année 87,4 % à 30 ans', None, None),
         ('Garantie 15 ans performance 30 ans', None, None), ('15/30 ans', None, None),
         ('15 / 30 ans produit / performance', None, None),
         ('Garantie 25 ans produit et performance', None, 'Garantie 25 ans produit et 25 ans performance'),
@@ -491,7 +500,7 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
 
     def test_la_page_unique_dit_la_duree_du_badge(self):
         """D-ACAL-356 : la page unique et le badge du PDF complet disent la même durée."""
-        for texte in ('Garantie 20 ans (structure)', 'Garantie (15 ans produit, 30 ans performance)'):
+        for texte in ('Garantie 20 ans (produit)', 'Garantie (15 ans produit, 30 ans performance)'):
             with self.subTest(texte=texte):
                 item = self._item('brouillon', 144, None, texte)
                 badges = theme.warranties_for({'deux_options': True, 'sans_items': [item], 'avec_items': [item]})
