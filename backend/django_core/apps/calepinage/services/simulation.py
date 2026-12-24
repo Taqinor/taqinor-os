@@ -1297,8 +1297,8 @@ def motif_resultat_a_relancer(resultat, document, porteur=None, *, lie=None):
     ``assistant._simulation_stockee`` et
     ``comparaison.simulation_perimee_de_la_variante`` (le comparatif des
     variantes). Causes ciblées (``VERSION_SIMULATION`` périmerait tout) : période partielle (R62), chaleur non
-    comptée (R69), panneaux absents (P95-12), raccordement (P05-1), conso de la conception (R27-5) ou batterie du devis changée.
-    ``lie`` : porte le devis."""
+    comptée (R69), panneaux absents (P95-12), raccordement (P05-1), conso de la conception (R27-5) ou batterie du devis
+    changée. ``lie`` : porte le devis."""
     from .etapes.thermique import motif_chaleur_non_comptee
 
     return (_periode.motif_range_comme_annuel(resultat) or motif_chaleur_non_comptee(resultat, document, lie or porteur)

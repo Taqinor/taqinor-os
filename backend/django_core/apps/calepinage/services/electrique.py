@@ -2062,7 +2062,8 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         'simulation_automatique': (_simulation_auto.etat_simulation_automatique(calepinage, empreinte, motif)
                                    if publication_croisee else None),
         # ACAL1623 (revue lot 6) — la phrase des panneaux non raccordés sur SA clé.
-        'panneaux_non_raccordes': _agregation_electrique.non_raccordes_du_jour(blocs['production'], electrique, messages),
+        'panneaux_non_raccordes': _agregation_electrique.non_raccordes_du_jour(
+            blocs['production'], electrique, messages),
         'avertissements': _avertissements_uniques(messages),  # ACAL1540
         # ACAL283 — les deux FILS bornés, LUS tels qu'enregistrés (jamais
         # recalculés), listes vides jamais absentes — y compris quand la
