@@ -784,7 +784,7 @@ def _pose_malgre_le_refus_du_moteur(calepinage, relance, etat, echec, materiel_m
 def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
                                nature=NATURE_SIMULATION, reprise=None, forcer=False,
                                variante_id=None):
-    """ACAL2019 (niveau de règles 15) — le bouton « Relancer le moteur » hors requête :
+    """ACAL2019 (niveau de règles 15) — le bouton « Relancer la simulation » hors requête :
     UNE relance FORCÉE du moteur unique (``services.layout.relancer_le_moteur``), qui
     exécute la simulation de la pose (ADEV149) et écrit ``Calepinage.resultat`` ; le job
     publie la même charge que ``simuler_calepinage`` (``elements[0]`` + ``resultat``).

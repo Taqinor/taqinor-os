@@ -266,7 +266,9 @@ export function suiteDeRelectures({ relire, delai, continuer, fin = () => {}, de
     `DELAIS_RELECTURE_MS` ; épuisées, le calcul est « non relu » (« Réessayer la lecture » relance la même suite). Une
     coupure ou le démontage arrête tout (minuteries nettoyées). Rend `true` tant qu'une suite de relectures est en cours.
     Lot 58 — la conception se recalcule EN FILE après une écriture : tant que `recalculServi()` (le serveur le dit), la
-    suite continue au-delà du calendrier fixe, bornée par `PLAFOND_RECALCUL_MS` ; signal jamais servi : lot 55 inchangé. */
+    suite continue au-delà du calendrier fixe, bornée par `PLAFOND_RECALCUL_MS` ; signal jamais servi : lot 55 inchangé.
+    ACAL1501 — la suite part aussi quand le serveur SE MET à dire « recalcul en cours » (relecture d'après enregistrement) :
+    sans elle, la puce restait sans chiffre jusqu'au rechargement. */
 export function useRelireAuRetour(calepinageId, relire, enAttente = () => false, recalculServi = () => false) {
   const relances = useRelanceRelecture(calepinageId)
   const vu = useRef(relances)
@@ -280,7 +282,7 @@ export function useRelireAuRetour(calepinageId, relire, enAttente = () => false,
     suite.current = null
     setEnCours(false)
   })
-  const demarrer = useEffectEvent(() => {
+  const demarrer = useEffectEvent((immediat = true) => {
     arreter()
     const id = calepinageId
     signalerCalculNonRelu(id, false)
@@ -291,12 +293,15 @@ export function useRelireAuRetour(calepinageId, relire, enAttente = () => false,
     suite.current = suiteDeRelectures({
       relire: () => relireMaintenant(),
       delai,
+      immediat,
       continuer: (k, total) => {
-        attend = attendEncore()
-        const prolonge = k + 1 > dernier && recalculEnFile() && total + delai(k + 1) <= PLAFOND_RECALCUL_MS
+        const enFile = recalculEnFile()
+        attend = attendEncore() || enFile
+        const prolonge = k + 1 > dernier && enFile && total + delai(k + 1) <= PLAFOND_RECALCUL_MS
         return attend && (k + 1 <= dernier || prolonge)
       },
       fin: () => {
+        suite.current = null
         signalerCalculNonRelu(id, attend)
         setEnCours(false)
       },
@@ -307,6 +312,11 @@ export function useRelireAuRetour(calepinageId, relire, enAttente = () => false,
     vu.current = relances
     demarrer()
   }, [relances])
+  const enFile = recalculServi()
+  useEffect(() => {
+    // La relecture qui vient de servir le signal compte pour la première : la suite commence par son attente.
+    if (calepinageId != null && enFile && !suite.current) demarrer(false)
+  }, [enFile, calepinageId])
   useEffect(() => {
     if (calepinageId == null) return undefined
     const auRetour = () => demarrer()

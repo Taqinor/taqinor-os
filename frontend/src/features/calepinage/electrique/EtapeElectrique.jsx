@@ -20,7 +20,7 @@ import {
   DELAIS_RELECTURE_MS, PLAFOND_RECALCUL_MS, signalerPoseDifferente, suiteDeRelectures, usePhraseDuRefus,
 } from '../commun/lecturePretAEnvoyer'
 import AffectationChaines, { BarreRaccordement } from '../plan/AffectationChaines'
-import { AvisConflit, AvisLectureSeule } from './AvisSaisies'
+import { AlerteEcriture, AvisConflit, AvisLectureSeule } from './AvisSaisies'
 import CarteBatterie from './CarteBatterie'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
 import DevisRetenu, { EcartOnduleurDuDevis } from './DevisRetenu'
@@ -186,7 +186,7 @@ function NombreOnduleurs({ id, entree, lectureSeule, onApplique }) {
         </button>
       </div>
       <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
-      {refus && <p role="alert" className="cel-refus">{refus}</p>}
+      {refus && <AlerteEcriture className="cel-refus">{refus}</AlerteEcriture>}
     </form>
   )
 }
@@ -284,7 +284,7 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
         </select>
       </div>
       <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
-      {refus && <p role="alert" className="cel-refus">{refus}</p>}
+      {refus && <AlerteEcriture className="cel-refus">{refus}</AlerteEcriture>}
       {entree && <NombreOnduleurs id={id} entree={entree} lectureSeule={lectureSeule} onApplique={onApplique} />}
       {proposeServi && (
         <p role="status" data-testid="cal-elec-onduleur-propose" className="cel-devis-retenu">{`proposé par le calcul : ${proposeServi}`}</p>
