@@ -27,3 +27,27 @@ def droits_intervention(user):
     """``{peut_valider, peut_annuler, peut_redater}`` du compte (ne dépend que
     du compte : aucune requête par ligne)."""
     return dict.fromkeys(CLES, gere_les_interventions(user))
+
+
+def refus_de_role(message):
+    """Le corps d'un 403 de rôle : la phrase, et le code machine que la grille
+    des rôles attend de TOUT refus de droit (``droit_manquant``)."""
+    from apps.roles.permissions import CODE_DROIT_MANQUANT
+    return {'detail': message, 'code': CODE_DROIT_MANQUANT}
+
+
+MESSAGE_AGENDA_RESERVE_AU_BUREAU = (
+    "Changer la date d'une pose, d'une mise en service ou d'une intervention "
+    "depuis l'agenda est réservé au bureau : demandez à votre responsable ou "
+    "au Directeur. Vous gardez la lecture de l'agenda.")
+#: Les types d'évènement de l'agenda qui planifient un chantier.
+TYPES_AGENDA_DU_BUREAU = frozenset({'pose', 'mise_en_service', 'intervention'})
+
+
+def peut_redater_par_l_agenda(user):
+    """ACHT1529 étendue à l'agenda (choix de l'orchestrateur, 24/12/2026 :
+    « planifier est un geste du bureau » l'emporte sur ASEC11) — le rôle
+    Technicien ne redate par glisser-déposer ni pose, ni mise en service, ni
+    intervention (``TYPES_AGENDA_DU_BUREAU``) ; il garde la lecture. Les
+    autres rôles gardent leurs droits d'avant."""
+    return peut_modifier_la_fiche(user)

@@ -59,6 +59,8 @@ ACTIONS_FICHE_DU_BUREAU = frozenset({
     'create', 'update', 'partial_update', 'creer_depuis_devis',
     'annuler', 'reactiver', 'avancer_etape', 'mise_en_service',
     'reception_definitive', 'planifier_pose',
+    # Écrire au client du chantier est un geste du bureau (``peut_ecrire_au_client``).
+    'lien_whatsapp',
 })
 
 
@@ -72,6 +74,17 @@ def peut_modifier_la_fiche(user):
     return getattr(role, 'nom', None) != ROLE_TECHNICIEN
 
 
+def peut_ecrire_au_client(user):
+    """Le compte peut-il écrire au client depuis la fiche (geste « Envoyer le
+    rappel par WhatsApp ») ? La règle de la route ``lien-whatsapp`` : palier
+    Responsable, ``installation_gerer``, et le bureau (jamais le Technicien).
+    Un bouton n'est donc servi qu'à qui la route répond. Sans compte : non."""
+    if not getattr(user, 'is_authenticated', False):
+        return False
+    return bool(getattr(user, 'is_responsable', False) and peut_modifier_la_fiche(user)
+                and _user_has_or_legacy(user, 'installation_gerer'))
+
+
 class FicheReserveeAuBureau(BasePermission):
     """Refuse au rôle Technicien les écritures de la fiche du chantier.
 
@@ -79,7 +92,9 @@ class FicheReserveeAuBureau(BasePermission):
     hérité sans rôle fin, ni superutilisateur n'est touché — le Directeur
     n'est donc jamais bloqué (``core/passe_outre.py`` inchangé)."""
 
-    message = 'Seul le bureau modifie la fiche du chantier.'
+    # Le code machine que la grille des rôles attend de tout refus de droit.
+    message = {'detail': 'Seul le bureau modifie la fiche du chantier.',
+               'code': 'droit_manquant'}
 
     def has_permission(self, request, view):
         return peut_modifier_la_fiche(getattr(request, 'user', None))

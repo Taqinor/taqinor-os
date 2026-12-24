@@ -14,12 +14,13 @@ import ArgentChantier from './ArgentChantier'
 import ClientChantier from './ClientChantier'
 import ApercuClient from './ApercuClient'
 import PhotosDuClient from './PhotosDuClient'
-import { dateLongue } from './dates'
+import { dateCourte, dateLongue } from './dates'
 import useConfirmationPose from './useConfirmationPose'
 import useRappelPose from './useRappelPose'
 import { MessageCircle } from 'lucide-react'
 import usePeutLireVentes from '../usePeutLireVentes'
 import { canonicalStatus } from '../statuses'
+import { EtatCarte } from '../../../pages/installations/views/KanbanView'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 
 /* ACHT1200 — fiche chantier v2 (maquette Fiche) rendue DANS le dialogue de
@@ -41,8 +42,8 @@ function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, rap
   const lienWa = waHref(installation.client_site?.telephone || installation.contact_site_telephone, '')
   const whatsapp = lienWa && { libelle: 'Écrire sur WhatsApp', onClick: () => window.open(lienWa, '_blank', 'noopener') }
   // Maquette : « Confirmer la pose avec M. Bennani », bouton « Envoyer le rappel par WhatsApp ».
-  // Écrire au client est un geste du bureau : `rappeler` nul pour les autres.
-  const rappel = rappeler && { libelle: 'Envoyer le rappel par WhatsApp', onClick: rappeler, icone: <MessageCircle aria-hidden="true" /> }
+  // Le serveur ne sert ce geste qu'à qui peut écrire au client : servi, il a toujours son bouton.
+  const rappel = { libelle: 'Envoyer le rappel par WhatsApp', onClick: rappeler, icone: <MessageCircle aria-hidden="true" /> }
   return Object.fromEntries(Object.entries({
     ouvrir_planning: planning,
     fixer_date_pose: planning,
@@ -65,7 +66,7 @@ const ONGLET_DE_LA_PASTILLE = {
   materiel: 'materiel', photos: 'photos', documents: 'documents', plan: 'plan', detail: 'apercu',
 }
 
-export default function FicheChantier({ installation, alertes = null, fermer, ouvrirOnglet, rafraichir, gestesRares = [], chargement = false, onSaisie }) {
+export default function FicheChantier({ installation, alertes = null, fermer, retourVers, ouvrirOnglet, rafraichir, gestesRares = [], chargement = false, onSaisie }) {
   const navigate = useNavigate()
   const peutLireVentes = usePeutLireVentes()
   const coque = useCoqueChantiers()
@@ -135,13 +136,17 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
   const jourPose = chargement ? null : (dateLongue(pose?.date_debut) || dateLongue(installation.date_pose_prevue))
   const equipe = pose?.equipe_nom || null
   // La coche change aussi la prochaine action servie : la fiche est relue avec le fil.
-  // G4 — ces deux lectures sont celles du bureau : hors de lui (`peut_modifier`
-  // servi faux) le serveur répond 404, on ne les appelle pas.
+  // T1 — la confirmation se lit comme la fiche (technicien affecté compris) : même
+  // compte « N sur M » pour tous ; la coche reste au bureau (`peut_confirmer` servi).
+  // La relecture des photos reste un geste du bureau.
   const bureau = !chargement && installation.peut_modifier !== false
   const rappel = useRappelPose({ installation, date: pose?.date_debut || installation.date_pose_prevue })
-  const confirmationPose = useConfirmationPose({ id, jourPose, actif: bureau, onFait: () => { chargerFil(); rafraichir?.() } })
+  const confirmationPose = useConfirmationPose({ id, jourPose, actif: !chargement, onFait: () => { chargerFil(); rafraichir?.() } })
+  // Pose commencée (servi) : son premier jour et « jour 2 sur 4 », jamais la prochaine journée comme date de pose.
+  const commencee = Boolean(pose?.commencee && pose.date_debut)
+  const rangDuJour = commencee && pose.jour?.n && pose.jour?.total ? ` · jour ${pose.jour.n} sur ${pose.jour.total}` : null
   const complement = jourPose || equipe ? (
-    <>{jourPose ? <>pose le <strong>{jourPose}</strong></> : null}{jourPose && equipe ? ', ' : null}{equipe}</>
+    <>{jourPose ? <>{commencee ? 'pose depuis le ' : 'pose le '}<strong>{commencee ? dateCourte(pose.date_debut) : jourPose}</strong>{rangDuJour}</> : null}{jourPose && equipe ? ', ' : null}{equipe}</>
   ) : null
 
   // Sans `entete` servi : le nom du client et la ville du site, la ville
@@ -158,7 +163,22 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
     <div className="ch-fiche" onClickCapture={retour}>
       <BandeauChantier entete={entete} reference={installation.reference ?? null}
         retard={installation.retard ?? null} annule={Boolean(installation.annule)}
-        onApercuClient={() => setApercu(true)} gestes={gestesRares} />
+        etat={installation.etat_fiche?.libelle && (
+          // ACHT1512 — la ligne d'état de la CARTE elle-même : même phrase, même niveau, même forme.
+          <span className="ch-bandeau__etat">
+            <EtatCarte carte inst={{ ...installation, etat_carte: installation.etat_fiche, equipe_nom: equipe, date_pose: pose?.date_debut }} />
+          </span>
+        )} retourVers={retourVers || undefined}
+        onApercuClient={() => setApercu(true)} gestes={gestesRares}
+        action={enPose && !chargement && (
+          // Rejeu lot 2 R6 — la pose a commencé : « Replanifier la pose », pour qui planifie, dans la
+          // rangée d'actions de l'en-tête (seul sur une rangée, il coupait la carte du client).
+          // Rejeu 2 N3 — le dialogue part de la date que l'en-tête affiche (date de pose servie).
+          <GestePlanifier sansRepli libelle="Replanifier la pose" className="ch-bandeau__bouton" onFait={chargerFil}
+            cible={{ installation_id: id, reference: installation.reference ?? null, client: entete.client || nomClient,
+              // Pose commencée : le premier jour est passé, la nouvelle date se choisit.
+              date: commencee ? '' : (pose?.date_debut || installation.date_pose_prevue || ''), replanifier: true }} />
+        )} />
       {apercu && <ApercuClient id={id} onFermer={() => setApercu(false)} />}
       {alertes}
       {/* Même rail que la coque (vues + « Plus »), lu dans son contexte. */}
@@ -173,19 +193,10 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
             <FriseEtapes statut={installation.statut} frise={installation.frise ?? []}
               annule={Boolean(installation.annule)} complement={complement} />
             <ProchaineAction action={installation.prochaine_action ?? null}
-              gestes={tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, rappeler: bureau ? rappel.rappeler : null })}
+              gestes={tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, rappeler: rappel.rappeler })}
               occupe={rappel.occupe} refus={rappel.refus} />
             {rappel.dialogue}
           </div>
-          {/* Rejeu lot 2 R6 — la pose a commencé : « Planifier la pose » n'a plus
-              cours, « Replanifier la pose » ouvre le même dialogue (titre dédié),
-              pour qui peut planifier seulement. */}
-          {/* Rejeu 2 N3 — le dialogue part de la date que l'en-tête affiche (date de pose servie), pas du champ figé. */}
-          {enPose && (
-            <GestePlanifier sansRepli libelle="Replanifier la pose" className="ch-fiche__replanifier" onFait={chargerFil}
-              cible={{ installation_id: id, reference: installation.reference ?? null, client: entete.client || nomClient,
-                date: pose?.date_debut || installation.date_pose_prevue || '', replanifier: true }} />
-          )}
           <div className="ch-fiche__bas">
             <FilChantier fil={fil} onNoter={onNoter} onDeposer={onDeposer} onVoirPlus={voirPlus} onSaisie={onSaisie}
               materielPret={(installation.pret_a_poser?.points ?? []).find((p) => p?.cle === 'materiel')?.valeur ?? null}

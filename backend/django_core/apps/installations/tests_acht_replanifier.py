@@ -113,6 +113,48 @@ class ReplanifierTests(TestCase):
         self.iv.refresh_from_db()
         self.assertEqual(self.iv.rdv_reschedule_count, 2)
 
+    def test_le_fil_du_chantier_suit_chaque_changement_de_date(self):
+        """Échoue sans la correction : une pose déplacée ne laissait au
+        chantier que « Intervention modifiée : Pose », sans aucune date ; une
+        annulation du déplacement, rien."""
+        inst = self.iv.installation
+
+        def notes():
+            return list(inst.activites.filter(body__contains='rendez-vous')
+                        .order_by('id').values_list('body', flat=True))
+        url = f'{BASE}/{self.iv.id}/'
+        gestes = (
+            (self.api.patch, url, {'date_prevue': '2026-11-09'}),
+            (self.api.patch, url, {'date_prevue': '2026-11-02', 'annulation_deplacement': True}),
+            (self.api.post, f'{url}confirmer-rdv/', {'date_prevue': '2026-11-05'}))
+        for appel, adresse, corps in gestes:
+            r = appel(adresse, corps, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(notes(), [
+            'Pose : rendez-vous déplacé du 2 nov. au 9 nov.',
+            'Pose : rendez-vous déplacé du 9 nov. au 2 nov.',
+            'Pose : rendez-vous déplacé du 2 nov. au 5 nov.'])
+        r = self.api.post(f'{BASE}/', {'installation': inst.id, 'type_intervention': 'controle',
+                                       'date_prevue': '2026-11-20'}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertTrue(inst.activites.filter(
+            body__startswith='Intervention ajoutée : ', body__endswith=', prévue le 20 nov.').exists())
+
+    def test_passer_a_planifie_n_invente_pas_de_date_de_pose(self):
+        """Fil « Pose prévue le 24 décembre » sur des chantiers posés un autre
+        jour : le passage à « Planifié » écrivait la date du clic comme date
+        de pose prévue. Échoue sans la correction ; une date saisie reste."""
+        S = Installation.Statut
+        for reference, saisie in (('CH-ACHT38-A', None),
+                                  ('CH-ACHT38-B', datetime.date(2026, 11, 28))):
+            inst = Installation.objects.create(
+                company=self.company, reference=reference, statut=S.MATERIEL_COMMANDE,
+                date_pose_prevue=saisie)
+            services.changer_statut_chantier(inst, S.PLANIFIE, self.user, verifier_gates=False)
+            inst.refresh_from_db()
+            self.assertEqual((inst.statut, inst.date_pose_prevue), (S.PLANIFIE, saisie))
+            self.assertFalse(inst.activites.filter(field='date_pose_prevue').exists())
+
     def test_patch_date_reinitialise_confirmation(self):
         r = self.api.patch(f'{BASE}/{self.iv.id}/',
                            {'date_prevue': '2026-11-09'}, format='json')

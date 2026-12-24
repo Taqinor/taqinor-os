@@ -400,3 +400,36 @@ class FilChantierTests(TestCase):
         lève : 400 en clair, jamais 500."""
         for page in ('²', '٣', '0', '-1'):
             self.assertEqual(self._fil(self.directeur, page=page).status_code, 400, page)
+
+    def test_pastille_materiel_meme_compte_que_l_ecran_materiel(self):
+        """La pastille du fil et l'écran Matériel lisent LA même source. ROUGE
+        sans la correction : la pastille comptait les lignes du bon fournisseur
+        (ici 1 / 1) quand l'écran disait 1 / 2."""
+        from apps.stock.models import (
+            BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur,
+            Produit,
+        )
+        four = Fournisseur.objects.create(company=self.company, nom='Atlas Elec')
+        coffret, cable = [Produit.objects.create(
+            company=self.company, nom=nom, sku=f'FIL-{next(_seq)}',
+            prix_vente=Decimal('10'), prix_achat=Decimal('5'), quantite_stock=stock)
+            for nom, stock in (('Coffret AC', 0), ('Câble 6', 100))]
+        self.inst.bom = [
+            {'produit_id': coffret.id, 'designation': 'Coffret', 'quantite': 1.0},
+            {'produit_id': cable.id, 'designation': 'Câble', 'quantite': 10.0}]
+        self.inst.save(update_fields=['bom'])
+        bon = BonCommandeFournisseur.objects.create(
+            company=self.company, reference=f'BCF-FIL-{next(_seq)}', fournisseur=four,
+            statut=BonCommandeFournisseur.Statut.BROUILLON,
+            chantier_origine=self.inst)
+        LigneBonCommandeFournisseur.objects.create(
+            bon_commande=bon, produit=coffret, quantite=1, quantite_recue=1,
+            prix_achat_unitaire=Decimal('5'))
+        ecran = _auth(self.directeur).get(f'{BASE}materiel/')
+        self.assertEqual(ecran.status_code, 200, ecran.data)
+        ligne = next(c for c in ecran.data['chantiers']
+                     if c['installation_id'] == self.inst.id)
+        self.assertEqual((ligne['articles_ok'], ligne['articles_total']), (1, 2))
+        fil = self._fil(self.directeur)
+        self.assertEqual(fil.data['compteurs']['materiel'],
+                         {'recu': ligne['articles_ok'], 'total': ligne['articles_total']})

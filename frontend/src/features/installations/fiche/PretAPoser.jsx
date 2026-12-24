@@ -26,7 +26,8 @@ function texteValeur(valeur) {
     // Espace insécable pleine chasse (l'espace fine d'Intl colle les milliers).
     return `${formatNumber(valeur, { decimals: entier ? 0 : 2 }).replace(/\u202f/g, '\u00a0')} DH`
   }
-  const texte = String(valeur)
+  // « 28 déc. · Équipe Hamza » → « 28 déc. · Hamza » (maquette) ; « Équipe 2 » garde son mot.
+  const texte = String(valeur).replace(/ · Équipe (?=\p{L})/u, ' · ')
   return MOIS_ABREGE.test(texte) ? texte : texte.replace(/\.$/, '')
 }
 

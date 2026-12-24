@@ -7,9 +7,10 @@ import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import config from '../module.config.jsx'
-import { reponseContrat } from '../../../test/fixtures/contractSamples'
+import { documentContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import installationsApi from '../../../api/installationsApi'
 import savApi from '../../../api/savApi'
+import reportingApi from '../../../api/reportingApi'
 import { toast } from '../../../ui'
 import AujourdhuiChantiers, { VueAujourdhui } from './AujourdhuiChantiers'
 
@@ -17,7 +18,8 @@ import AujourdhuiChantiers, { VueAujourdhui } from './AujourdhuiChantiers'
    chantiers_aujourdhui tel quel : « À encaisser » absent quand non servi (jamais
    « 0 DH »), un seul bouton or, chaque bouton vers un écran routé existant. */
 
-vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersAujourdhui: vi.fn(), getChantiersMateriel: vi.fn(), commanderBesoin: vi.fn(), getLienWhatsappChantier: vi.fn(), getInstallations: vi.fn(), noterNouvelleDonnee: vi.fn() } }))
+vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersAujourdhui: vi.fn(), getChantiersMateriel: vi.fn(), commanderBesoin: vi.fn(), getLienWhatsappChantier: vi.fn(), getInstallations: vi.fn(), noterNouvelleDonnee: vi.fn(), getChantierArgent: vi.fn(), getPlanningSemaine: vi.fn(async () => ({ data: { equipes: [], conflits: [] } })) } }))
+vi.mock('../../../api/reportingApi', () => ({ default: { search: vi.fn() } }))
 vi.mock('../../../api/savApi', () => ({ default: { getEquipements: vi.fn() } }))
 
 const exemple = () => reponseContrat('installations', 'chantiers_aujourdhui').data
@@ -25,7 +27,7 @@ const exemple = () => reponseContrat('installations', 'chantiers_aujourdhui').da
 const ROUTEUR = readFileSync(`${globalThis.process.cwd()}/src/router/index.jsx`, 'utf8')
 const routesExistantes = new Set([...config.routes.map((r) => r.path), ...[...ROUTEUR.matchAll(/path: '(\/chantiers\/reception)'/g)].map((m) => m[1])])
 
-function Ou() { const l = useLocation(); return <output data-testid="ou">{l.pathname}{l.search}</output> }
+function Ou() { const l = useLocation(); return <output data-testid="ou" data-retour={l.state?.retour}>{l.pathname}{l.search}</output> }
 
 function rendre(donnees, { role = 'admin', permissions = [], chargeA = null } = {}) {
   const store = configureStore({ reducer: { auth: (s = { role, permissions }) => s } })
@@ -85,7 +87,7 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     const d = exemple()
     d.a_regler = [{ ...d.a_regler[0], geste: 'geste_inexistant' }]
     const { container } = rendre(d)
-    expect(container.querySelectorAll('.ch-auj__regler .ch-auj__bouton')).toHaveLength(0)
+    expect([...container.querySelectorAll('.ch-auj__regler .ch-auj__bouton')].map((b) => b.textContent)).toEqual(['Voir le détail'])
   })
 
   it('valeurs non servies : zone omise ou « à renseigner », jamais inventée', () => {
@@ -101,8 +103,7 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     expect(barres.length).toBeGreaterThan(0)
     barres.forEach((b) => expect(b.children).toHaveLength(0))
     const ligne = container.querySelector('.ch-auj__faits')
-    expect([...ligne.children].slice(0, 3).map((s) => s.textContent))
-      .toEqual(['Check-list à renseigner', 'Photos à renseigner', 'Numéros de série à renseigner'])
+    expect(ligne.children[0].textContent).toBe('Check-list, photos et numéros de série à renseigner')
     expect(container.querySelector('.ch-auj__meteo')).toBeNull()
     expect(screen.getByRole('region', { name: 'Équipes sorties' }).textContent).toContain('motif à renseigner')
   })
@@ -224,8 +225,9 @@ const regle = (selecteur) => {
 
 describe('ACHT1402 lot 3 — forme de la vue Aujourd\'hui', () => {
   it('écart 1 — en plein cadre l\'écran prend la hauteur de la fenêtre : la rangée basse (flex 1) descend jusqu\'en bas', () => {
-    expect(regle(".ch-coque[data-cadre='plein'] .ch-auj")).toMatch(/min-height:\s*calc\(100vh - 104px\)/)
+    expect(regle(".ch-coque[data-cadre='plein'] .ch-auj")).toMatch(/height:\s*max\(calc\(100vh - 104px\), 512px\)/)
     expect(regle('.chantiers-v2 .ch-auj__rangee--bas')).toMatch(/flex:\s*1 1 auto/)
+    expect(regle(".ch-coque[data-cadre='plein'] .ch-auj__rangee--bas")).toMatch(/flex:\s*1 1 0; min-height:\s*0/)
     expect(regle('.chantiers-v2 .ch-auj')).toMatch(/flex-direction:\s*column/)
     const { container } = rendre(exemple())
     const bas = container.querySelector('.ch-auj > .ch-auj__rangee--bas')
@@ -245,7 +247,7 @@ describe('ACHT1402 lot 3 — forme de la vue Aujourd\'hui', () => {
 
   it('écart 5 — les boutons de « À régler » sont en 600 14 px (maquette), aucun raccourci `font` invalide', () => {
     const { container } = rendre(exemple())
-    expect(container.querySelectorAll('.ch-auj__regler .ch-auj__bouton')).toHaveLength(4)
+    expect(container.querySelectorAll('.ch-auj__regler .ch-auj__bouton')).toHaveLength(5)
     const r = regle('.chantiers-v2 .ch-auj__bouton')
     expect(r).toMatch(/font-weight:\s*600/)
     expect(r).toMatch(/font-size:\s*14px/)
@@ -277,17 +279,17 @@ describe('ACHT1402 lot 3 — forme de la vue Aujourd\'hui', () => {
     expect([...youssef.querySelector('.ch-auj__faits').children].map((e) => e.textContent))
       .toEqual(['Client prévenu à 08:30', 'Essai de débit à faire'])
     expect(youssef.textContent).not.toContain('à renseigner')
-    // Une mesure servie pour une équipe en route : la ligne revient, le reste dit « à renseigner ».
+    // Verdict 3 (12) — des mesures servies pour une équipe pas encore arrivée ne changent pas sa carte.
     const d = exemple()
-    d.sur_le_terrain[1] = { ...d.sur_le_terrain[1], photos: 2 }
+    d.sur_le_terrain[1] = { ...d.sur_le_terrain[1], photos: 2, checklist: { faits: 1, total: 3 }, client_prevenu_a: null, a_faire: '2 points à faire' }
     const autre = rendre(d).container.querySelectorAll('.ch-auj__terrain .ch-auj__equipe:not(.ch-auj__equipe--libre)')[1]
-    expect([...autre.querySelector('.ch-auj__faits').children].slice(0, 3).map((e) => e.textContent))
-      .toEqual(['Check-list à renseigner', 'Photos 2', 'Numéros de série à renseigner'])
+    expect(autre.querySelector('.ch-auj__progression')).toBeNull()
+    expect(autre.querySelector('.ch-auj__faits').textContent).toBe('2 points à faire')
     // Équipe en route sans aucun fait servi : pas de ligne vide.
     const e = exemple()
     e.sur_le_terrain[1] = { ...e.sur_le_terrain[1], client_prevenu_a: null, a_faire: null }
     expect(rendre(e).container.querySelectorAll('.ch-auj__faits')).toHaveLength(1)
-    expect(regle('.chantiers-v2 .ch-auj__progression + .ch-auj__faits')).toMatch(/margin-top:\s*8px/)
+    expect(regle('.chantiers-v2 .ch-auj__faits')).toMatch(/margin-top:\s*8px/)
   })
 })
 
@@ -453,8 +455,9 @@ describe('ACHT1402 verdict 1 — forme', () => {
     expect(regle('.chantiers-v2 .ch-auj')).toMatch(/line-height:\s*1\.3;/)
   })
 
-  it('forme 3 — champ de 40 px, place de 168 px pour « Nouveau chantier », texte de la maquette', () => {
-    expect(regle('.ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__reserve')).toMatch(/min-width:\s*168px/)
+  it('forme 3 — champ de 40 px, « Tout est à jour » calé au bord droit, texte de la maquette', () => {
+    expect(regle('.ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__outils')).toMatch(/width:\s*701px/)
+    expect(regle('.ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__ajour')).toMatch(/margin-left:\s*auto/)
     expect(regle('.chantiers-v2 .ch-auj__cherche .ch-entete__champ')).toMatch(/height:\s*40px/)
     rendre(exemple())
     expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Client, ville, référence ou numéro de série')
@@ -525,6 +528,15 @@ describe('ACHT1402 verdict 1 — AUJ-1, la recherche tient ce qu\'elle promet', 
     expect(zone.textContent).toContain('n° de série HW-7788A')
   })
 
+  it('numéro de série rangé au-delà de la première page du parc : toutes les pages sont lues', async () => {
+    const autres = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, numero_serie: `ZZ-${i}`, installation: 103, client_nom: 'Riad Fassi' }))
+    const cherche = { id: 201, numero_serie: 'HW-7788A', installation: 90, installation_reference: 'CHT-202610-0090', client_nom: 'Café Médina' }
+    savApi.getEquipements.mockImplementation(async ({ page }) => ({ data: { count: 201, results: page === 2 ? [cherche] : autres } }))
+    const { liens } = await chercher('hw-7788')
+    expect(savApi.getEquipements).toHaveBeenCalledWith(expect.objectContaining({ search: 'hw-7788', page: 2 }))
+    expect(liens()).toEqual(['/chantiers?id=90'])
+  })
+
   it('sans le droit de lire le parc : le champ ne promet pas le numéro de série et rien n\'est demandé', async () => {
     const { zone } = await chercher('hw-7788', { role: 'normal', permissions: ['installation_voir'] })
     expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Client, ville, référence ou équipe')
@@ -542,11 +554,7 @@ describe('ACHT1402 verdict 1 — AUJ-1, la recherche tient ce qu\'elle promet', 
 
   it('Entrée ouvre le premier résultat ; Échap ferme ; la recherche de tout l\'ERP reste à un clic', async () => {
     const { utilisateur, zone } = await chercher('riad')
-    const ecoute = vi.fn()
-    window.addEventListener('taqinor:command-palette', ecoute)
-    await utilisateur.click(within(zone).getByRole('button', { name: 'Chercher dans tout l\'ERP' }))
-    window.removeEventListener('taqinor:command-palette', ecoute)
-    expect(ecoute).toHaveBeenCalledTimes(1)
+    expect(within(zone).getByRole('button', { name: 'Chercher dans tout l\'ERP' })).toBeInTheDocument()
     const champ = screen.getByRole('searchbox')
     await utilisateur.type(champ, 'riad{Escape}')
     expect(screen.queryByRole('region', { name: 'Résultats de la recherche' })).toBeNull()
@@ -556,9 +564,10 @@ describe('ACHT1402 verdict 1 — AUJ-1, la recherche tient ce qu\'elle promet', 
 })
 
 describe('ACHT1402 verdict 1 — gestes et rechargement', () => {
-  it('AUJ-3 — « Fixer la réception » ouvre directement l\'écran de réception du chantier', () => {
+  it('AUJ-3, verdict 3 (7) — « Faire la réception » ouvre l\'écran de réception du chantier (il fait signer, il ne fixe pas de date)', () => {
     rendre(exemple())
-    expect(screen.getByRole('link', { name: 'Fixer la réception' })).toHaveAttribute('href', '/chantiers/reception?id=106')
+    expect(screen.getByRole('link', { name: 'Faire la réception' })).toHaveAttribute('href', '/chantiers/reception?id=106')
+    expect(screen.queryByText('Fixer la réception')).toBeNull()
   })
 
   it('AUJ-4 — un manque servi sans bouton mène à la liste des manques, sans promettre de commander', () => {
@@ -593,5 +602,298 @@ describe('ACHT1402 verdict 1 — gestes et rechargement', () => {
       expect(screen.getByText('À régler maintenant')).toBeInTheDocument()
       expect(screen.queryByRole('alert')).toBeNull()
     } finally { dire.mockRestore() }
+  })
+})
+
+/* ACHT1402 — verdict 2 du relecteur neuf (24/12/2026). */
+const SEMAINE = () => reponseContrat('installations', 'chantiers_planning_semaine').data
+const SEMAINE_CALME = { equipes: [], conflits: [] }
+describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
+  const regler = () => screen.getByRole('region', { name: 'À régler maintenant' })
+  const titres = () => [...regler().querySelectorAll('.ch-auj__liste > li')].map((l) => l.querySelector('.ch-auj__lien, .ch-auj__fort').textContent)
+  const semaines = (premiere, suivante = SEMAINE_CALME) => installationsApi.getPlanningSemaine.mockReset()
+    .mockResolvedValueOnce({ data: premiere }).mockResolvedValue({ data: suivante })
+  beforeEach(() => { semaines(SEMAINE_CALME) })
+
+  // Le cas du relecteur : 12 chantiers avec de l'argent dû.
+  const beaucoupDArgent = () => {
+    const d = exemple()
+    const ids = Array.from({ length: 12 }, (_, i) => 300 + i)
+    d.synthese.a_encaisser = { montant_ttc: '120000.00', nb_etapes: 12, tranches: ids.map((id, i) => ({ installation_id: id, cle: i ? 'solde' : 'acompte', libelle: i ? 'Solde' : 'Acompte', montant_ttc: '10000.00' })) }
+    d.a_regler.splice(3, 0, ...ids.map((id) => ({ genre: 'a_encaisser', installation_id: id, reference: `CHT-${id}`, titre: `Client ${id} — Fès`, detail: 'À encaisser : Solde (10 000 DH).', bouton: "Voir l'argent", geste: 'facturer_etape' })))
+    return d
+  }
+
+  it('12 chantiers à encaisser tiennent en UNE ligne ; ses 12 tranches sont à un clic, une par ligne', async () => {
+    rendre(beaucoupDArgent())
+    expect(titres()).toHaveLength(5)
+    expect(titres()[3].replace(/\s/g, ' ')).toBe('À encaisser : 12 tranches dues, 120 000 DH')
+    expect(within(regler()).queryByText('Client 305 — Fès')).toBeNull()
+    const utilisateur = userEvent.setup()
+    const bouton = within(regler()).getByRole('button', { name: 'Voir le détail' })
+    expect(bouton).toHaveAttribute('aria-expanded', 'false')
+    await utilisateur.click(bouton)
+    const tranches = within(screen.getByRole('list', { name: 'Tranches à encaisser' })).getAllByRole('listitem')
+    expect(tranches).toHaveLength(12)
+    expect(tranches[5].textContent.replace(/\s/g, ' ')).toContain('Client 305 — FèsSolde · 10 000 DH')
+    await utilisateur.click(within(regler()).getByRole('button', { name: 'Masquer le détail' }))
+    expect(screen.queryByRole('list', { name: 'Tranches à encaisser' })).toBeNull()
+  })
+
+  it('hauteur — la page garde celle de la fenêtre, chaque panneau défile dans son cadre, « Ouvrir le planning » reste hors du défilement', () => {
+    const { container } = rendre(beaucoupDArgent())
+    expect(regle(".ch-coque[data-cadre='plein'] .ch-auj")).toMatch(/[^-]height:\s*max\(calc\(100vh - 104px\)/)
+    const zones = regle(".ch-coque[data-cadre='plein'] :is(.ch-auj__liste, .ch-auj__cartes, .ch-auj__jours)")
+    expect(zones).toMatch(/min-height:\s*0/)
+    expect(zones).toMatch(/overflow-y:\s*auto/)
+    expect(regle('.chantiers-v2 :is(.ch-auj__ligne, .ch-auj__equipe, .ch-auj__jours > li)')).toMatch(/flex:\s*none/)
+    for (const zone of ['.ch-auj__regler > .ch-auj__liste', '.ch-auj__terrain > .ch-auj__cartes', '.ch-auj__semaine > .ch-auj__jours']) expect(container.querySelector(zone)).not.toBeNull()
+    expect(container.querySelector('.ch-auj__semaine > .ch-auj__bouton--plein').textContent).toBe('Ouvrir le planning')
+    expect(container.querySelector('.ch-auj__regler > .ch-auj__note')).not.toBeNull()
+  })
+
+  it('montants non servis : aucune ligne d\'argent, et l\'écran ne dit pas « rien d\'autre »', async () => {
+    const d = beaucoupDArgent()
+    d.synthese.a_encaisser.montant_ttc = null
+    rendre(d)
+    await waitFor(() => expect(installationsApi.getPlanningSemaine).toHaveBeenCalledTimes(2))
+    expect(titres()).toHaveLength(4)
+    expect(regler().textContent).not.toMatch(/À encaisser|Client 30\d/)
+    expect(regler().textContent).not.toContain('Rien d\'autre')
+  })
+
+  // Verdict 3 (4) — le bloc argent dit si l'acompte est encore « à facturer ».
+  const argentServi = (prochaine) => installationsApi.getChantierArgent.mockReset().mockResolvedValue({ data: { prochaine_echeance: prochaine } })
+  const NON_FACTURE = { libelle: 'Acompte', montant_ttc: '24800.00', a_facturer: true }
+  const deplier = async () => {
+    rendre(exemple())
+    const utilisateur = userEvent.setup()
+    await utilisateur.click(screen.getByRole('button', { name: 'Voir le détail' }))
+    return { utilisateur, lignes: within(screen.getByRole('list', { name: 'Tranches à encaisser' })).getAllByRole('listitem') }
+  }
+
+  it('acompte pas encore facturé : « Demander l\'acompte », comme la fiche ; le message porte son montant ; une autre tranche mène à la fiche, et le dit', async () => {
+    argentServi(NON_FACTURE)
+    installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/212600000000?text=x' } })
+    installationsApi.noterNouvelleDonnee.mockReset()
+    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
+    try {
+      const { utilisateur, lignes } = await deplier()
+      expect(installationsApi.getChantierArgent.mock.calls).toEqual([[103]]) // le seul acompte
+      expect(lignes[0].textContent).toContain('Riad Fassi — Fès')
+      expect(within(lignes[1]).getByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', '/chantiers?id=106')
+      await utilisateur.click(within(lignes[0]).getByRole('button', { name: 'Demander l’acompte' }))
+      const dialogue = await screen.findByRole('dialog')
+      expect(within(dialogue).getByText('Demander l’acompte : Riad Fassi')).toBeInTheDocument()
+      const [id, message] = installationsApi.getLienWhatsappChantier.mock.calls[0]
+      expect(id).toBe(103)
+      expect(message.replace(/\s/g, ' ')).toContain('(24 800 DH TTC)')
+      expect(message).not.toContain('reste à régler')
+      await utilisateur.click(within(dialogue).getByRole('button', { name: /Ouvrir WhatsApp/ }))
+      expect(ouvrir).toHaveBeenCalledTimes(1)
+      expect(installationsApi.noterNouvelleDonnee).not.toHaveBeenCalled()
+    } finally { ouvrir.mockRestore() }
+  })
+
+  it('acompte facturé (la prochaine échéance à facturer est une autre) : « Relancer l\'acompte »', async () => {
+    argentServi({ libelle: '40 % à la livraison du matériel', montant_ttc: '36800.00', a_facturer: true })
+    const { lignes } = await deplier()
+    expect(await within(lignes[0]).findByRole('button', { name: 'Relancer l’acompte' })).toBeInTheDocument()
+  })
+
+  it('état de facturation illisible : « Demander », le mot du serveur, jamais « Relancer »', async () => {
+    installationsApi.getChantierArgent.mockReset().mockRejectedValue(new Error('403'))
+    const { lignes } = await deplier()
+    await waitFor(() => expect(installationsApi.getChantierArgent).toHaveBeenCalled())
+    expect(within(lignes[0]).getByRole('button', { name: 'Demander l’acompte' })).toBeInTheDocument()
+  })
+
+  // Lignes additives du contrat (24/12) : pose du jour sans équipe, puis conflit.
+  const CONTRAT = () => structuredClone(documentContrat('installations', 'chantiers_aujourdhui').exemple_ligne_pose_sans_equipe)
+  const CONFLIT = () => structuredClone(documentContrat('installations', 'chantiers_aujourdhui').exemple_ligne_conflit)
+
+  it('ordre du serveur : la pose du jour sans équipe est la première ligne, point rouge, bouton doré ; il ouvre la date du jour', async () => {
+    const d = exemple()
+    d.a_regler.unshift(CONTRAT(), CONFLIT())
+    rendre(d)
+    expect([...regler().querySelectorAll('.ch-auj__point')].map((p) => p.dataset.genre))
+      .toEqual(['pose_sans_equipe', 'conflit', 'retard', 'manque', 'reception', 'a_encaisser', 'client_sans_nouvelle'])
+    expect(FEUILLE).toMatch(/\[data-genre='pose_sans_equipe'\],[^{]*\{ background: var\(--ch-refus\)/)
+    const [bouton] = boutonsOr(regler())
+    expect(bouton.textContent).toBe('Choisir le technicien')
+    await userEvent.setup().click(bouton)
+    expect(within(await screen.findByRole('dialog')).getByLabelText('Date de pose')).toHaveValue('2026-12-18')
+  })
+
+  it('un conflit servi par la journée ET par le planning ne fait qu\'une ligne ; une autre identité garde la sienne', async () => {
+    const s = SEMAINE()
+    const servi = { ...CONFLIT(), conflit: { ...s.conflits[0], cartes: [303, 301] } }
+    const d = exemple()
+    d.a_regler.unshift(servi, { ...servi })
+    semaines(SEMAINE_CALME, { ...s, conflits: [{ ...s.conflits[0], cartes: [301, 303] }, { ...s.conflits[0], equipe_nom: 'Équipe Karim', date: '2026-12-23', cartes: [303, 304] }] })
+    rendre(d)
+    await waitFor(() => expect(titres()).toContain('Équipe Karim'))
+    expect(regler().querySelectorAll("[data-genre='conflit']")).toHaveLength(2)
+    expect(titres().slice(0, 3)).toEqual(['Villa Idrissi — Fès', 'Hôtel Al Kasbah — Marrakech', 'Équipe Karim'])
+  })
+
+  const sansPoseADeplacer = () => { const d = exemple(); for (const j of d.jours) for (const l of j.lignes) l.a_deplacer = false; return d }
+  it('planning lu et tout dit : « Rien d\'autre ne demande votre attention » ; les deux semaines des 7 jours sont lues', async () => {
+    rendre(sansPoseADeplacer())
+    expect(regler().textContent).not.toContain('Rien d\'autre') // tant que ce n'est pas su
+    await waitFor(() => expect(regler().textContent).toContain('Rien d\'autre ne demande votre attention'))
+    expect(installationsApi.getPlanningSemaine.mock.calls).toEqual([['2026-12-14'], ['2026-12-21']])
+  })
+
+  it('une personne prise sur deux chantiers : le conflit est une ligne, juste après les retards, vers le planning', async () => {
+    const s = SEMAINE()
+    s.conflits = [{ ...s.conflits[0], equipe_id: null, equipe_nom: 'Hamza Chef', genre: 'personne', personnes: ['Hamza Chef'], cartes: [301, 303] }]
+    semaines(SEMAINE_CALME, s)
+    rendre(exemple())
+    await waitFor(() => expect(titres()[1]).toBe('Hamza Chef'))
+    const ligne = within(regler()).getByText('Hamza Chef').closest('li')
+    expect(ligne.textContent).toContain('En double lundi 21 : Usine Atlas Plast et Villa Bennani.')
+    expect(within(ligne).getByRole('link', { name: 'Ouvrir le planning' })).toHaveAttribute('href', '/planification')
+    expect(regler().textContent).not.toContain('Rien d\'autre')
+    expect(boutonsOr(regler())).toHaveLength(1)
+  })
+
+  it('conflit déjà dit par la ligne du matériel : pas répété, et jamais « rien d\'autre »', async () => {
+    semaines(SEMAINE_CALME, SEMAINE())
+    // L'exemple du contrat ne dit plus le conflit dans la ligne du matériel : le cas est posé ici.
+    const d = exemple()
+    d.a_regler.find((l) => l.genre === 'manque').detail = '2 articles manquent, et l\'Équipe Hamza est déjà prise lundi.'
+    rendre(d)
+    await waitFor(() => expect(installationsApi.getPlanningSemaine).toHaveBeenCalledTimes(2))
+    await Promise.resolve()
+    expect(titres()).toEqual(['Hôtel Al Kasbah — Marrakech', 'Riad Fassi — Fès', 'Villa Chraibi — Rabat', expect.stringContaining('À encaisser'), 'Ferme Aït Lahcen — Berrechid'])
+    expect(regler().textContent).not.toContain('Rien d\'autre')
+  })
+
+  it('la ligne du matériel ne dit plus le conflit (contrat du tour 3) : il a sa ligne, une seule, servi ou non par la journée', async () => {
+    const conflits = () => regler().querySelectorAll("[data-genre='conflit']")
+    semaines(SEMAINE_CALME, SEMAINE())
+    const vue = rendre(exemple())
+    await waitFor(() => expect(conflits()).toHaveLength(1))
+    expect(regler().textContent).toContain('Équipe Hamza')
+    vue.unmount()
+    installationsApi.getPlanningSemaine.mockClear()
+    const d = exemple()
+    d.a_regler.unshift({ ...CONFLIT(), conflit: SEMAINE().conflits[0] })
+    semaines(SEMAINE_CALME, SEMAINE())
+    rendre(d)
+    await waitFor(() => expect(installationsApi.getPlanningSemaine).toHaveBeenCalledTimes(2))
+    await Promise.resolve()
+    expect(conflits()).toHaveLength(1)
+  })
+
+  it('conflit affiché et rien d\'autre en attente : la phrase revient ; un client à confirmer ou une pose à déplacer sans ligne la retire', async () => {
+    const s = SEMAINE()
+    for (const e of s.equipes) for (const j of e.jours) for (const c of j.cartes) c.confirmation_client = null
+    semaines(SEMAINE_CALME, s)
+    const vue = rendre(exemple())
+    await waitFor(() => expect(regler().textContent).toContain('Rien d\'autre'))
+    vue.unmount()
+    semaines(SEMAINE_CALME, { ...s, conflits: [] }) // la pose de lundi reste « à déplacer », sans ligne ici
+    rendre(exemple())
+    await waitFor(() => expect(installationsApi.getPlanningSemaine).toHaveBeenCalledTimes(2))
+    await Promise.resolve()
+    expect(regler().textContent).not.toContain('Rien d\'autre')
+  })
+
+  it('planning illisible : l\'écran n\'affirme rien', async () => {
+    installationsApi.getPlanningSemaine.mockReset().mockRejectedValue(new Error('réseau'))
+    rendre(exemple())
+    await waitFor(() => expect(installationsApi.getPlanningSemaine).toHaveBeenCalledTimes(2))
+    expect(regler().textContent).not.toContain('Rien d\'autre')
+  })
+})
+
+describe('ACHT1402 verdict 2 — semaine, cartes et recherche', () => {
+  const semaine = (jours, { date = '2026-12-24', detail } = {}) => {
+    const d = exemple()
+    d.date = date
+    d.jours = jours
+    if (detail) d.equipes_sorties.detail = detail
+    rendre(d)
+    return [...screen.getByRole('region', { name: 'Les 7 prochains jours' }).querySelectorAll('li')].map((l) => l.textContent.replace(/\s+/g, ' '))
+  }
+  const absence = (equipe, libelle) => ({ libelle, installation_id: null, equipe, a_deplacer: false, jour_rang: null, jour_total: null })
+  const pose = (libelle, id, plus = {}) => ({ libelle, installation_id: id, equipe: 'Équipe Hamza', a_deplacer: false, jour_rang: null, jour_total: null, ...plus })
+
+  it('une absence de cinq jours est une plage, pas cinq lignes', () => {
+    const l = absence('Équipe Youssef', 'Équipe Youssef en congé')
+    expect(semaine(['25', '26', '27', '28', '29'].map((n) => ({ date: `2026-12-${n}`, lignes: n === '27' ? [pose('Villa A, pose', 1), l] : [l] }))))
+      .toEqual(["Ven. 25Équipe Youssef en congé jusqu'à mardi 29", 'Dim. 27Villa A, pose'])
+  })
+
+  it('absence qui touche le bord de la fenêtre : « au moins », ou la vraie fin quand elle est servie', () => {
+    const jours = ['30', '31'].map((n) => ({ date: `2026-12-${n}`, lignes: [absence('Équipe Karim', 'Équipe Karim indisponible')] }))
+    expect(semaine(jours)).toEqual(["Mer. 30Équipe Karim indisponible jusqu'à jeudi 31 au moins"])
+    screen.getByRole('region', { name: 'Les 7 prochains jours' }).remove()
+    expect(semaine(jours, { detail: [{ equipe_id: 3, nom: 'Équipe Karim', initiale: 'K', statut: 'indisponible', motif: null, jusquau: '2027-01-04' }] }))
+      .toEqual(["Mer. 30Équipe Karim indisponible jusqu'à lundi 4"])
+  })
+
+  it('la semaine commence demain ; aucune ligne « Auj. »', () => {
+    expect(semaine([{ date: '2026-12-24', lignes: [absence('Équipe Karim', 'Équipe Karim indisponible')] }, { date: '2026-12-25', lignes: [pose('Villa A, pose', 1)] }]))
+      .toEqual(['Ven. 25Villa A, pose'])
+    screen.getByRole('region', { name: 'Les 7 prochains jours' }).remove()
+    expect(semaine([{ date: '2026-12-24', lignes: [pose('Villa Idrissi, Pose', 2, { equipe: null })] }])).toEqual([])
+    expect(screen.getByText('Rien de prévu sur les 7 prochains jours.')).toBeInTheDocument()
+  })
+
+  it('« (à déplacer) » ne vise pas la pose déjà commencée, mais l\'autre chantier du jour', () => {
+    expect(semaine([{ date: '2026-12-28', lignes: [pose('Usine Atlas Plast, jour 4', 105, { a_deplacer: true, jour_rang: 4, jour_total: 4 }), pose('Riad Fassi, Pose', 103, { a_deplacer: true })] }]))
+      .toEqual(['Lun. 28Usine Atlas Plast, jour 4 · Riad Fassi, pose (à déplacer)'])
+  })
+
+  it('« Pas encore parti » est neutre', () => {
+    expect(regle(".chantiers-v2 .ch-auj__etat[data-statut='pas_parti']")).toMatch(/color:\s*var\(--ch-texte-2\)/)
+  })
+
+  it('la recherche de tout l\'ERP reçoit le texte tapé ; une fiche ouverte d\'ici sait où revenir', async () => {
+    installationsApi.getInstallations.mockReset().mockResolvedValue({ data: { count: 0, results: [] } })
+    rendre(exemple())
+    const utilisateur = userEvent.setup()
+    await utilisateur.type(screen.getByRole('searchbox'), 'riad')
+    reportingApi.search.mockReset().mockResolvedValue({ data: { groups: [{ type: 'devis', label: 'Devis', results: [{ id: 9, label: 'DEV-009', sublabel: 'Riad Fassi' }] }] } })
+    await utilisateur.click(await screen.findByRole('button', { name: 'Chercher dans tout l\'ERP' }))
+    const lien = await screen.findByRole('link', { name: /DEV-009/ })
+    expect(reportingApi.search).toHaveBeenCalledWith('riad')
+    expect(lien).toHaveAttribute('href', '/ventes/devis?devis=9')
+    expect(screen.getByRole('searchbox')).toHaveValue('riad')
+    await utilisateur.clear(screen.getByRole('searchbox'))
+    await utilisateur.type(screen.getByRole('searchbox'), 'riad{Enter}')
+    expect(screen.getByTestId('ou')).toHaveAttribute('data-retour', '/chantiers/aujourdhui')
+  })
+
+  it('carte sur site : « 5 points à faire » ne redit pas la check-list ; le type s\'écrit en minuscule, un sigle reste', () => {
+    const d = exemple()
+    d.sur_le_terrain[0] = { ...d.sur_le_terrain[0], libelle: 'Pose', a_faire: '5 points à faire' }
+    d.sur_le_terrain[1] = { ...d.sur_le_terrain[1], libelle: 'SAV' }
+    const { container } = rendre(d)
+    const cartes = container.querySelectorAll('.ch-auj__terrain .ch-auj__equipe')
+    expect(cartes[0].textContent).toContain('pose, jour 2 sur 4')
+    expect(cartes[0].textContent).not.toContain('points à faire')
+    expect(cartes[1].textContent).toContain('SAV')
+  })
+
+  it('le bas des tuiles dit toujours quelque chose', () => {
+    const pied = (nom, d) => { const v = rendre(d); const t = screen.getByRole('region', { name: nom }).querySelector('.ch-auj__pied')?.textContent; v.unmount(); return t }
+    const d = exemple()
+    d.equipes_sorties = { sorties: 1, total: 3, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }, { equipe_id: 2, nom: 'Équipe Youssef', statut: 'dispo' }, { equipe_id: 3, nom: 'Équipe Karim', statut: 'dispo' }] }
+    d.sur_le_terrain[1].statut = 'pas_parti'
+    expect(pied('Équipes sorties', d)).toBe('Équipe Karim : pas de chantier aujourd\'hui · Équipe Youssef : pas encore en route')
+    d.equipes_sorties = { sorties: 1, total: 1, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }] }
+    expect(pied('Équipes sorties', d)).toBe('Toutes les équipes sont sorties')
+    d.synthese.prets_a_poser = { nombre: 0, chantiers: [] }
+    expect(pied('Prêts à poser', d)).toBe('6 à poser, un point manque à chacun : acompte, matériel, date, client…')
+    d.synthese.par_etape = []
+    expect(pied('Prêts à poser', d)).toBe('Aucun chantier à poser')
+  })
+
+  it('le titre d\'un dialogue ouvert d\'ici garde sa marge haute', () => {
+    expect(regle("body:has(.ch-auj) [role='dialog'].safe-top")).toMatch(/padding-top:\s*max\(20px/)
   })
 })

@@ -394,6 +394,75 @@ class PhraseDEtatUtileTests(TestCase):
         fiche = self.api.get(f'{BASE}{inst.pk}/').data['prochaine_action']
         self.assertEqual(fiche['cle'], 'fixer_reception')
 
+    def _trois_lectures(self, pk, genre):
+        """``(carte de la liste, fiche, ligne d'Aujourd'hui)``. La fiche lit le
+        chantier RELU en base, jamais l'objet gardé en mémoire par le test."""
+        from apps.installations.carte_chantier import etat_de_la_fiche
+        carte = self._liste()[pk]['etat_carte']
+        fiche = etat_de_la_fiche(Installation.objects.get(pk=pk), self.user)
+        lignes = [a for a in self.api.get(f'{BASE}aujourdhui/').data['a_regler']
+                  if a['genre'] == genre and a['installation_id'] == pk]
+        self.assertEqual(len(lignes), 1)
+        return carte, fiche, lignes[0]
+
+    def test_manque_meme_phrase_carte_fiche_et_aujourdhui(self):
+        """ACHT1512 — un manque de matériel : mêmes mots sur la carte, la fiche
+        et la ligne d'Aujourd'hui. Échoue sans la correction : la ligne avait
+        son propre texte, « 1 article manque. », quand la carte disait « 1
+        article manque pour la pose du X », « Acompte reçu, matériel à
+        commander » ou « Pose en cours, 1 article manque »."""
+        from apps.installations.entete_chantier import _jour
+        from apps.installations.tests_prochaine_action import _acompte_paye, _chantier
+        inst, devis, client = _chantier(self.company, self.user)
+        _acompte_paye(self.company, devis, client)
+        jour = timezone.localdate() + datetime.timedelta(days=20)
+        S = Installation.Statut
+        for statut, date, phrase in (
+                (S.PLANIFIE, jour, f'1 article manque pour la pose du {_jour(jour)}'),
+                (S.PLANIFIE, None, 'Acompte reçu, matériel à commander'),
+                (S.EN_COURS, None, 'Pose en cours, 1 article manque')):
+            with self.subTest(phrase=phrase):
+                Installation.objects.filter(pk=inst.pk).update(
+                    statut=statut, date_pose_prevue=date,
+                    bom=[{'produit_id': self.produit.id, 'quantite': 8}])
+                carte, fiche, ligne = self._trois_lectures(inst.pk, 'manque')
+                self.assertEqual(carte, {'niveau': 'a_regler', 'libelle': phrase})
+                self.assertEqual(fiche, carte)
+                self.assertEqual(ligne['detail'], f"{carte['libelle']}.")
+
+    def test_manque_garde_son_fait_quand_la_carte_dit_un_retard(self):
+        """ACHT1512 — la carte dit le plus urgent (le retard) ; la ligne du
+        manque garde son fait, avec les mots de la carte. Échoue sans la
+        correction : elle disait « 1 article manque. », sans la pose."""
+        from apps.installations.entete_chantier import _jour
+        from apps.installations.tests_prochaine_action import _acompte_paye, _chantier
+        inst, devis, client = _chantier(self.company, self.user)
+        _acompte_paye(self.company, devis, client)
+        jour = timezone.localdate() - datetime.timedelta(days=4)
+        Installation.objects.filter(pk=inst.pk).update(
+            date_pose_prevue=jour, bom=[{'produit_id': self.produit.id, 'quantite': 8}])
+        carte, fiche, ligne = self._trois_lectures(inst.pk, 'manque')
+        self.assertEqual(carte, {'niveau': 'a_regler', 'libelle': 'En retard de 4 jours'})
+        self.assertEqual(fiche, carte)
+        self.assertEqual(ligne['detail'], f'1 article manque pour la pose du {_jour(jour)}.')
+
+    def test_tranche_due_meme_phrase_carte_fiche_et_aujourdhui(self):
+        """ACHT1512 — une tranche due : ``etat`` de la ligne d'Aujourd'hui =
+        l'état de la carte et de la fiche, sans montant. Échoue sans la
+        correction : la ligne n'avait pas d'``etat``, seulement son propre
+        texte (« À encaisser : Acompte (…). »)."""
+        inst, _devis, _client = self._receptionne()
+        S = Installation.Statut
+        for statut, phrase in ((S.RECEPTIONNE, 'Acompte à encaisser'),
+                               (S.PLANIFIE, 'Acompte attendu')):
+            with self.subTest(phrase=phrase):
+                Installation.objects.filter(pk=inst.pk).update(
+                    statut=statut, date_pose_prevue=None)
+                carte, fiche, ligne = self._trois_lectures(inst.pk, 'a_encaisser')
+                self.assertEqual(carte, {'niveau': 'a_surveiller', 'libelle': phrase})
+                self.assertEqual(fiche, carte)
+                self.assertEqual(ligne['etat'], carte)
+
     def test_signe_sans_date_dit_l_acompte_pas_la_colonne(self):
         inst = self._chantier(requis=3, statut=Installation.Statut.SIGNE)
         etat = self._liste()[inst.pk]['etat_carte']
@@ -430,8 +499,10 @@ class PhraseDEtatUtileTests(TestCase):
         Reserve.objects.create(company=self.company, installation=reserve,
                                origine='reception', description='Goulotte à reprendre')
         lignes = self._liste()
+        # La tranche due est nommée : l'acompte d'un devis accepté.
+        # Lue dans la liste SERVIE (chantier relu en base), comme les deux autres.
         self.assertEqual(lignes[du.pk]['etat_carte'],
-                         {'niveau': 'a_surveiller', 'libelle': 'Solde à encaisser'})
+                         {'niveau': 'a_surveiller', 'libelle': 'Acompte à encaisser'})
         self.assertEqual(lignes[reserve.pk]['etat_carte'],
                          {'niveau': 'a_surveiller', 'libelle': '1 réserve ouverte'})
         self.assertEqual(lignes[rien.pk]['etat_carte'],
@@ -531,6 +602,153 @@ class PhraseDEtatUtileTests(TestCase):
         for _ in range(4):
             ajouter()
         self.assertEqual(avec_2, compter())
+
+    def test_fiche_lit_l_etat_de_la_carte_jamais_a_l_heure_si_a_regler(self):
+        """Omar Tazi — pose datée sans acompte : pas en retard, mais « à
+        régler » sur la carte ; la fiche ne lisait que ``retard`` et disait
+        « À l'heure ». Échoue sans ``etat_de_la_fiche``, la source commune."""
+        from apps.installations.carte_chantier import etat_de_la_fiche
+        bientot = timezone.localdate() + datetime.timedelta(days=5)
+        en_retard = timezone.localdate() - datetime.timedelta(days=2)
+        a_regler, tardif = self._chantier(), self._chantier()
+        Installation.objects.filter(pk=a_regler.pk).update(date_pose_prevue=bientot)
+        Installation.objects.filter(pk=tardif.pk).update(date_pose_prevue=en_retard)
+        lignes = self._liste()
+        self.assertFalse(lignes[a_regler.pk]['retard']['en_retard'])
+        self.assertEqual(lignes[a_regler.pk]['etat_carte']['niveau'], 'a_regler')
+        self.assertTrue(lignes[tardif.pk]['etat_carte']['libelle'].startswith('En retard de '))
+        for pk in (a_regler.pk, tardif.pk):
+            self.assertEqual(etat_de_la_fiche(Installation.objects.get(pk=pk), self.user),
+                             lignes[pk]['etat_carte'])
+
+    def _equipement(self, inst, nom, serie, **champs):
+        from django.apps import apps as django_apps
+        produit = Produit.objects.create(
+            company=self.company, nom=nom, sku=f'E-1300-{next(_seq)}', prix_vente=100)
+        return django_apps.get_model('sav', 'Equipement').objects.create(
+            company=self.company, produit=produit, installation=inst,
+            numero_serie=serie, **champs)
+
+    def test_reserves_et_series_onduleur_a_tout_statut(self):
+        """Échoue sans la correction : la carte ne servait ni l'un ni l'autre
+        (les réserves n'étaient lues que pour un chantier réceptionné)."""
+        from apps.installations.carte_chantier import cartes_de_la_page
+        from apps.installations.models import Reserve
+        inst = self._chantier(statut=Installation.Statut.EN_COURS)
+        vide = self._chantier()
+        for retiree in (None, timezone.now()):
+            Reserve.objects.create(
+                company=self.company, installation=inst, origine='reception',
+                description='Goulotte à reprendre', retiree_le=retiree)
+        self._equipement(inst, 'Onduleur réseau 6 kW', 'SN-OND-1')
+        self._equipement(inst, 'Onduleur réseau 5 kW', 'SN-OND-0', statut='remplace')
+        self._equipement(inst, 'Panneau 580 W', 'SN-PAN-1')
+        cartes = cartes_de_la_page([inst, vide], self.user)
+        self.assertEqual(cartes[inst.pk]['reserves_ouvertes'], 1)
+        self.assertEqual(cartes[inst.pk]['series_onduleur'], ['SN-OND-1'])
+        self.assertEqual(cartes[vide.pk]['reserves_ouvertes'], 0)
+        self.assertEqual(cartes[vide.pk]['series_onduleur'], [])
+        contrat = CONTRAT['cles_calculees_a_exposer']['cles']
+        self.assertEqual(set(contrat) - set(cartes[inst.pk]), set())
+
+    def test_retard_et_client_sans_nouvelle_dits_ensemble(self):
+        """ACHT1904 — un chantier en retard de trois jours dont le client est
+        sans nouvelle depuis huit : ``etat_carte`` garde le retard, et
+        ``sans_nouvelle_jours`` dit le second fait. Échoue sans la correction :
+        la clé n'existait pas. Autant de requêtes pour sept cartes que pour
+        une, et l'appel noté par une autre société ne compte pas."""
+        from apps.crm.models import Lead, LeadActivity
+        from apps.installations.carte_chantier import cartes_de_la_page
+
+        def vieux(jours):
+            inst = self._chantier(bom=False)
+            lead = Lead.objects.create(company=self.company, nom=f'Lead {next(_seq)}')
+            LeadActivity.objects.create(
+                company=ailleurs, lead=lead, kind='appel', outcome='joint')
+            Installation.objects.filter(pk=inst.pk).update(
+                lead=lead,
+                date_creation=timezone.now() - datetime.timedelta(days=jours),
+                date_pose_prevue=timezone.localdate() - datetime.timedelta(days=3))
+            return inst.pk
+
+        def lire(*pks):
+            page = list(Installation.objects.filter(pk__in=pks)
+                        .select_related('devis').prefetch_related('interventions'))
+            with CaptureQueriesContext(connection) as ctx:
+                cartes = cartes_de_la_page(page, self.user)
+            return cartes, len(ctx)
+        ailleurs = _societe('acht1904-carte')
+        premier = vieux(8)
+        lire(premier)  # caches chauds
+        cartes, une = lire(premier)
+        self.assertEqual(cartes[premier]['etat_carte'],
+                         {'niveau': 'a_regler', 'libelle': 'En retard de 3 jours'})
+        self.assertEqual(cartes[premier]['sans_nouvelle_jours'], 8)
+        cartes, sept = lire(premier, *(vieux(9) for _ in range(6)))
+        self.assertEqual(sept, une)
+        self.assertEqual(sorted(c['sans_nouvelle_jours'] for c in cartes.values()),
+                         [8, 9, 9, 9, 9, 9, 9])
+
+    def test_tranches_series_et_mises_en_service_lues_en_lot(self):
+        """Mutant : une tranche due, une série ou une mise en service lue par
+        carte ⇒ le nombre de requêtes grandit avec la page ⇒ échec."""
+        from apps.installations.carte_chantier import cartes_de_la_page
+        pks = []
+
+        def ajouter():
+            du = self._receptionne()[0]
+            installe = self._chantier(statut=Installation.Statut.INSTALLE)
+            Intervention.objects.create(
+                company=self.company, installation=installe, date_prevue=timezone.localdate(),
+                type_intervention='mise_en_service')
+            self._equipement(installe, 'Onduleur réseau 6 kW', f'SN-{next(_seq)}')
+            pks.extend([du.pk, installe.pk])
+
+        def compter():
+            # Interventions préchargées, comme la page de la vue.
+            page = list(Installation.objects.filter(pk__in=pks)
+                        .select_related('devis').prefetch_related('interventions'))
+            with CaptureQueriesContext(connection) as ctx:
+                cartes = cartes_de_la_page(page, self.user)
+            dits = sorted({c['etat_carte']['libelle'] for c in cartes.values()})
+            self.assertEqual(dits, ['Acompte à encaisser', "Mise en service aujourd'hui"])
+            tables = ('"installations_intervention"', '"sav_equipement"',
+                      '"installations_jalonprojet"')
+            return [sum(1 for q in ctx.captured_queries if f'FROM {t}' in q['sql'])
+                    for t in tables]
+        ajouter()
+        ajouter()
+        avec_2 = compter()
+        self.assertTrue(all(avec_2), avec_2)
+        for _ in range(4):
+            ajouter()
+        self.assertEqual(avec_2, compter())
+
+    def test_installe_dit_qui_fait_la_mise_en_service(self):
+        """« Agdal », installé, mise en service datée avec son technicien et
+        sans équipe : la carte ne nommait personne et « Date et équipe » disait
+        « équipe à choisir ». Échoue sans la correction : ``equipe`` vaut
+        ``None``. L'équipe de la pose passée, si elle existe, reste dite."""
+        from apps.installations.carte_chantier import cartes_de_la_page
+        from apps.installations.models import Equipe
+        demain = timezone.localdate() + datetime.timedelta(days=1)
+        youssef = User.objects.create_user(
+            username=f'mes-{next(_seq)}', password='x', company=self.company,
+            first_name='Youssef', last_name='Alami')
+        karim = Equipe.objects.create(company=self.company, nom='Équipe Karim')
+        seul, avec_pose = (self._chantier(statut=Installation.Statut.INSTALLE)
+                           for _ in range(2))
+        Intervention.objects.create(
+            company=self.company, installation=avec_pose, type_intervention='pose',
+            date_prevue=demain - datetime.timedelta(days=9), equipe_ref=karim,
+            statut='terminee')
+        for inst in (seul, avec_pose):
+            Intervention.objects.create(
+                company=self.company, installation=inst, date_prevue=demain,
+                type_intervention='mise_en_service', technicien=youssef)
+        cartes = cartes_de_la_page([seul, avec_pose], self.user)
+        self.assertEqual(cartes[seul.pk]['equipe_nom'], 'Youssef Alami')
+        self.assertEqual(cartes[avec_pose.pk]['equipe_nom'], 'Équipe Karim')
 
     def test_en_cours_dit_le_jour_de_pose(self):
         inst = self._chantier(statut=Installation.Statut.EN_COURS)

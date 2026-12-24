@@ -83,3 +83,79 @@ Fusion de `origin/dev-l5-chantiers-lot3` (de917924a6), sans rebase. Cette sectio
 - **Limite** : l'ERP sait que WhatsApp a été ouvert, pas que le message est parti. Un message abandonné dans WhatsApp est quand même noté « Nouvelles données au client ».
 - **Même manque ailleurs, non touché (pas mes fichiers)** : `MaterielChantiers.jsx`, `GesteNouvelles` (l. 106-132) : le geste ouvre désormais WhatsApp, plus seulement la fiche, mais n'appelle pas `noterNouvelleDonnee` ; `FicheChantier.jsx`, `donner_nouvelles` (l. 55) : ouvre un lien fait par l'écran, sans enregistrer et sans le refus « client opposé ».
 - **AUJ-2 (403)** : `lien-whatsapp` est lu AVANT l'enregistrement ; un compte à qui il est refusé ne peut ni écrire ni noter. srv-syntheses ne reproduit pas le refus (cause probable : le rôle du compte du banc) ; à rejouer sur la pile.
+
+## Garde ADOC38 (CI, tête 40f0268c45) : numéros de série au-delà de la page 1
+
+- **Corrigé** : la recherche par numéro de série lit toutes les pages du parc (`lireToutesLesPages`) au lieu de la première (200 lignes). Aucune exception ajoutée. Test : un numéro rangé en page 2 est trouvé ; rouge sur l'ancienne lecture, vert sur la nouvelle. Dossiers `ecrans/` et `coque/` : 157 tests passés, eslint sortie 0.
+- **La garde reste ROUGE pour un autre fichier, qui n'est pas à moi** : `InstallationsPage.jsx:366` (liste des employés assignables). C'est le site déjà déclaré non paginé dans `scripts/liste_page1_non_paginees.txt` (l. 21), mais la garde l'attribue maintenant à `toutRetirer` au lieu de `InstallationsPage` : d'où un site « signalé » et une entrée « morte ». Rien n'est lu à moitié à cet endroit d'après la citation du registre (vue `@api_view` non paginée). À régler par la lane de cette page.
+
+## Verdict 2 du relecteur neuf (24/12, PROCHE)
+
+Branche à jour de `origin/dev-l5-chantiers-lot3` (40f0268c45). `verdicts-2/Aujourdhui.md` et `preuve-2/` n'y sont pas encore : travail fait sur le texte transmis.
+
+**Choix de l'orchestrateur, 24/12** : la page garde la hauteur de la fenêtre, l'argent dû se regroupe en une ligne, un panneau trop plein défile dans son cadre.
+
+| Écart | Sort | Commit | Ce que fait l'écran |
+|---|---|---|---|
+| (1) page de 1571 px | fermé | 39cad6a10c | « À encaisser : N tranches dues, TOTAL DH » ; « Voir le détail » déplie les tranches, une par ligne. Montants non servis : pas de ligne. |
+| (2) conflit de Hamza Chef, « Rien d'autre » | fermé | 39cad6a10c | La synthèse ne sert PAS les conflits : ils sont lus dans `planning-semaine` (2 lectures de plus par chargement). Chaque conflit d'aujourd'hui ou à venir a sa ligne après les retards, sauf s'il est déjà dit par la ligne du matériel. « Rien d'autre » n'apparaît que si le planning est lu et sans conflit. Sans accès au planning, la phrase est tue. |
+| (3) les 7 jours commencent aujourd'hui | fermé, une exception | 0de7ef8274 | La semaine commence demain. Un chantier du jour absent de « Sur le terrain » (Villa Idrissi) garde une ligne « Auj. », sinon il ne serait nulle part. |
+| (3) « (à déplacer) » sur l'Usine | fermé à l'écran | 0de7ef8274 | Le serveur marque les deux chantiers du conflit ; l'écran ne marque plus la pose déjà commencée (jour 2 ou plus). |
+| (3) cartes de 149 px | fermé à 2 px près | 0de7ef8274 | Cause : trois « à renseigner » passaient à deux lignes. Une seule mention maintenant : 129 et 113 px (maquette 127 et 111). |
+| (3) « Pas encore parti » en vert | fermé | 0de7ef8274 | Neutre. |
+| (3) indisponibilité répétée | fermé | 0de7ef8274 | « … jusqu'à mardi 29 ». Au bord des 7 jours, la vraie fin si elle est servie, sinon « au moins ». |
+| (3) vide à droite de l'en-tête | fermé | 0de7ef8274 | « Tout est à jour » finit à x = 1400 ; champ toujours à x = 699. |
+| (4) « Voir l'argent » pour un acompte | fermé | 39cad6a10c | « Relancer l'acompte » ouvre l'aperçu WhatsApp, montant compris. Cette relance n'est PAS notée au journal (aucune route) et la ligne reste tant que l'acompte est dû. |
+| (4) texte perdu dans « Chercher dans tout l'ERP » | **OUVERT** | 9aa033140c | Le texte part avec l'événement (`detail.q`), mais `providers/CommandPalette.jsx` ne le lit pas : `onEvent = (e) => { setQ(e.detail?.q ?? ''); setOpen(true) }`. |
+| (4) Échap et retour d'une fiche | **OUVERT** | 9aa033140c | Chaque lien porte `state.retour = '/chantiers/aujourdhui'`, mais `InstallationsPage.jsx` ne le lit pas : `onClose` doit y naviguer quand il existe. « Précédent » du navigateur n'est pas touché. |
+
+**Preuve.** Page STATIQUE dans Chromium (exemple du contrat, coque réelle), pas la pile réelle. À 1440 × 900, avec 12 tranches dépliées et 6 cartes d'équipe : page 900 px, panneaux arrêtés à 884, « Ouvrir le planning » à y = 818, listes qui défilent (1189 px dans 484 ; 802 dans 466). Sous 1100 px de large, les panneaux s'empilent et la page défile, comme avant.
+
+**Contrôles.** `AujourdhuiChantiers.test.jsx` : 64 tests passés (50 avant). `features/installations` et `pages/installations` : 1057 passés. eslint 0. `check_ownership`, `check_api_contract`, `check_api_shapes` : OK. `check_forme_code` et `check_test_placement` ne tournent pas ici (clone superficiel). `check_liste_page1` reste rouge pour `InstallationsPage.jsx:366` seul (déjà signalé).
+
+**Côté serveur, non corrigé :**
+1. Youssef Bennani est « prêt à poser » ici alors que sa fiche dit « 4 sur 5 », client à confirmer.
+2. Villa Idrissi, posée aujourd'hui sans équipe, n'a pas de ligne dans `a_regler` : l'écran ne la montre que dans « Auj. ».
+3. `lien-whatsapp` rend 403 au responsable : « Donner des nouvelles » et « Relancer l'acompte » lui afficheront ce refus.
+4. La synthèse ne sert pas les conflits ; les servir éviterait les 2 lectures du planning.
+5. `a_deplacer` marque aussi la pose déjà commencée.
+
+**À juger à l'écran** : le détail déplié, la ligne de conflit et le défilement avec les données de la pile.
+
+## Verdict 3 du relecteur neuf (24/12, PROCHE)
+
+Fusion de `origin/dev-l5-chantiers-lot3` (92d11988ca), sans rebase. Tout le code est dans le commit 2a8cb548f9. CI rouge des dates : déjà corrigée (481851f0b0), `check_date_jour_utc` OK après la fusion.
+
+| Écart | Sort | Ce que fait l'écran |
+|---|---|---|
+| (1) Échap et retour d'une fiche | **OUVERT, fichier de la lane « chantiers »** | Partie émettrice faite : chaque lien vers une fiche porte `state.retour = '/chantiers/aujourdhui'`. Personne ne le lit : voir « À faire ailleurs », 1. |
+| (2) Villa Idrissi en dernier | fermé | L'ordre est celui du serveur ; pose du jour sans équipe en tête, point rouge, bouton doré. L'argent prend la place de sa première ligne servie ; les conflits lus seulement au planning viennent après les retards. |
+| (3) un conflit, deux lignes | fermé | Une ligne par identité (jour + interventions en cause), même si la journée et le planning le donnent tous les deux. |
+| (4) « Relancer » un acompte non facturé | fermé | « Demander l'acompte » par défaut, « Relancer l'acompte » s'il est facturé. La synthèse ne sert pas cet état : il est lu dans `argent/` au dépliage (1 lecture par acompte). Lecture refusée : « Demander ». |
+| (5) recherche ERP vide | fermé sans la palette | Les résultats de tout l'ERP s'affichent sous le champ, avec le texte déjà tapé (même recherche et mêmes droits que la barre du haut). |
+| (6) « Choisir l'équipe de pose » | renommé | « Choisir le technicien » : le dialogue s'ouvre à la date du jour, mais n'offre aucun choix d'équipe. |
+| (7) « Fixer la réception » | renommé | « Faire la réception ». |
+| (8) « Voir l'argent » | renommé | « Ouvrir la fiche » : la fiche n'a pas de lien direct vers son bloc argent. |
+| (11) hauteur des cartes | fermé (page statique) | 127 et 111 px. « 5 points à faire » n'est plus répété sous la check-list. |
+| (12) carte « en route » | fermé | Ni barre ni compteurs avant l'arrivée ; seulement « Client prévenu » et ce qui reste à faire. |
+| (13) majuscule | fermé | « pose, jour 2 sur 4 » ; un sigle comme SAV reste. |
+| (14) « Auj. » | fermé | Les 7 jours commencent demain. |
+| (15) tuiles vides | fermé | Équipes : qui ne sort pas et pourquoi. Prêts : ce qui peut manquer, ou « Aucun chantier à poser ». |
+| (16) pied « Rien d'autre » | fermé | Il revient même avec un conflit listé. Il reste tu si le planning n'est pas lu, si une pose « à déplacer » n'a pas de ligne, si un client doit confirmer sa pose, ou si l'argent dû n'a pas pu être totalisé. |
+| (17) titre de dialogue | fermé en CSS | Cause : `.safe-top` ramenait la marge haute à 0. Marge de 20 px rendue. |
+
+**À faire ailleurs :**
+1. `InstallationsPage.jsx` (lane « chantiers ») : lire `useLocation().state?.retour` à l'ouverture ; `onClose` y navigue s'il existe, sinon garde `clearDeepLink()`. La flèche de la fiche passe déjà par `fermer`, donc elle suivra.
+2. Dialogue « Planifier la pose » (`PlanificationPage.jsx`) : aucun choix d'équipe, alors que le serveur et la fiche disent « Choisir l'équipe de pose ».
+3. Écarts 9 et 10 du verdict, sans ligne ici : pose « (à déplacer) » hors conflit, pose qui attend la réponse du client. Une ligne servie dans `a_regler` les réglerait.
+4. Serveur : dire si une tranche est facturée (éviterait les lectures de `argent/`) ; `client_prevenu_a` toujours vide.
+
+**Contrôles.** `features/installations`, `pages/installations` et `providers` : 1274 tests passés ; eslint 0 ; gardes de dates, propriété, API, doublons, routes, page 1 : OK.
+
+**À juger à l'écran** : tout, car seule une page STATIQUE a été mesurée (exemple du contrat, coque réelle, 1440 × 900 : page de 900 px, listes qui défilent). En particulier le titre des dialogues, la recherche ERP et le bouton de l'acompte facturé, jamais vus sur la pile réelle.
+
+### Après le pli avec srv-syntheses (24/12) : un test rouge, pas une répétition
+
+- **Cause** : le serveur ne redit plus le conflit dans la ligne du matériel (« 2 articles manquent. »). La 6e ligne vue par le test était la seule à dire le conflit ; la retirer l'aurait caché. Le code de l'écran n'a pas changé.
+- **Test** : attente inchangée, l'ancien texte est posé dans le test. Nouveau test : le conflit a exactement une ligne, qu'il vienne du planning seul ou aussi de la journée.
+- **Non traité, nouveaux genres servis** (`pose_a_deplacer`, `pose_a_confirmer`) : ils s'affichent dans l'ordre servi, mais « Rien d'autre » reste tu même quand ils ont leur ligne, leur point est jaune, et « Confirmer la pose avec … » ouvre la fiche au lieu du message WhatsApp.

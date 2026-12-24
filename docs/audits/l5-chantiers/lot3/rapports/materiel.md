@@ -58,3 +58,80 @@ Rouge hors de mon lot, déjà dans la branche d'intégration : `node --test jeto
 
 Preuves : `npx vitest run src/features/installations/ecrans src/features/installations/coque ChantierApprovisionnement.test.jsx` → 7 fichiers, 141 tests passés ; eslint code 0. 16 tests neufs : 15 rouges sur l'ancienne version, verts sur la nouvelle (le 16e vérifie qu'une liste courte n'annonce rien). Mesure indicative (rendu statique avec la vraie feuille compilée, Chromium local, pas la pile) : 1440×900, page 900 px, champ 380×40, liste 504 px visibles sur 740, bouton or y=638–690, chargement de demain y=752–884 ; 390×844, aucun débordement en largeur.
 À juger à l'écran : le bouton posé sur la liste, l'impression de la liste d'un chantier, le fond au téléphone, les dialogues.
+
+## Verdict 2 (tête f731ea1dc) : PROCHE — reprise du 24/12/2026
+
+`dev-l5-chantiers-lot3` fusionnée sans conflit. `verdicts-2/` et `preuve-2/` n'étaient pas encore poussés : travaillé d'après les constats du message. Mêmes deux fichiers pour tous les écarts : aucun sous-agent.
+
+| Constat | Sort |
+|---|---|
+| (1) phrase du bandeau | fermé : « 5 jours de pose, 3 prêts et 2 avec un manque », 270 px mesurés comme la maquette. Le serveur compte des JOURS OÙ UNE POSE COMMENCE : la phrase de la maquette le dit moins précisément, choix demandé |
+| (2) G1 impression | fermé : une feuille à part (titre, chantier, référence, date, équipe, tableau articles / quantités), seule imprimée, noir sur blanc même en thème sombre. Vaut pour « Imprimer » d'un chantier et pour « Imprimer la liste de chargement » du lendemain. Vérifié en PDF réel (Chromium, feuille de style compilée) : 40 lignes = 2 pages A4 |
+| (3) G2 nouvelles | fermé : « Ouvrir WhatsApp » appelle `noterNouvelleDonnee` puis relit l'écran ; « Annuler » ne note rien ; un échec est dit. Rien n'est ajouté à l'écran Matériel lui-même : la trace est dans le fil du chantier |
+| (4) G3 équipe | fermé : « Choisir l'équipe » liste les équipes terrain actives avec leurs membres. Deux appels existants : `planifier-pose` (rend l'intervention de pose, la crée si besoin ; même date = pas un report), puis `equipe_ref` sur cette intervention. Si le second échoue, l'écran dit que la date est enregistrée mais pas l'équipe. « Fixer la date » (chantier sans date) ouvre toujours le dialogue du Planning, qui propose des personnes : fichier du lot planning |
+| (5) petits | fermés : jauge rgb(201,154,43) mesurée ; articles en 600 ; « pour l'Équipe » (corrigé à l'affichage, le serveur sert « pour Équipe ») ; « équipe à choisir » une seule fois ; marge haute du dialogue WhatsApp ; « liste à préparer » ouvre la liste du chantier ; à 1024 px le nom a 432 px (jauge, état et bouton dessous), 1200 px : 608 |
+
+Au serveur ou à un autre lot, non corrigé :
+- « À charger demain matin » reçoit `lignes: []` : `materiel_chantiers.py::_a_charger` ne lit que les préparations de matériel saisies (`PreparationMaterielLigne`) ; sans préparation, pas de ligne, donc pas de bouton d'impression groupée (carte de 132 px contre 188). La liste du chantier s'ouvre et s'imprime en touchant « liste à préparer ».
+- Pastille « 0/2 » de la fiche contre « 3/5 » ici : l'écran lit `articles_ok` / `articles_total` de `chantiers/materiel/`, comptés par `carte_chantier.comptes_materiel`. La pastille « Matériel » de la fiche vient du fil (`compteurs.materiel` de `fil_chantier.py`), calculés par `_compteur_materiel(bons)` sur les seuls BONS DE COMMANDE du chantier, donc une autre grandeur que les articles prêts ; `FilChantier.jsx::compteurMateriel` ne prend « Prêt à poser » qu'à défaut. À unifier là-bas.
+- Même marge haute manquante pour le dialogue WhatsApp ouvert depuis « Aujourd'hui » : dialogue commun, ma correction ne vaut que d'ici.
+- Mis à jour depuis le verdict 1 : le serveur sert maintenant `note` et `demande`, et le compte unique de MAT-1 est dans la branche ; mes remarques du verdict 1 sur ces points ne valent plus.
+- `node --test jetons-v2.test.mjs` : 4 passés, 1 échec, hors de mon lot : `--ch-fond` déclaré sous `body:has(.chantiers-v2.ch-coque)` dans `60-jetons-v2.css`, refusé par la garde (l'échec `--ch-reception-part` d'hier a disparu).
+
+Preuves : `vitest run src/features/installations/ecrans` 109 passés ; `coque` + `ChantierApprovisionnement` 68 passés ; eslint 0 ; `check_ownership.py` OK. Les 8 tests neufs sont rouges sur la version jugée, verts sur la nouvelle. Mesures faites sur un rendu statique avec la vraie feuille de style compilée, pas sur la pile : impression, équipe et nouvelles restent à rejouer avec le vrai serveur.
+
+### Garde ATST53 (`check_tests_source_regex.py`)
+
+Le test de l'écran lisait `65-materiel.css` et employait un motif : garde rouge. Les 9 tests de style et les assertions de style mêlées aux autres sont dans `frontend/src/styles/chantiers/materiel.test.mjs` (`node --test`, valeurs exactes, aucune entrée d'ALLOWLIST) ; `MaterielChantiers.test.jsx` ne juge plus que le rendu. Garde verte ; vitest de l'écran 51 passés ; `materiel.test.mjs` 7 passés, 4 rouges sur la feuille d'avant le verdict 2.
+
+## Verdict 3 (tête 8a8f175c96) : PROCHE — reprise du 24/12/2026
+
+| N° | Sort |
+|---|---|
+| 2 | fermé côté écran : « liste à préparer » n'est plus écrit nulle part. Une sortie servie sans article dit « Pose, jour 3 sur 4 · aucun article listé », avec « Voir le matériel du chantier ». Le dialogue et la feuille s'appellent « Matériel du chantier », disent que c'est tout le chantier et pas seulement le chargement de tel jour, et « Tout est déjà sorti du dépôt » quand c'est le cas. Le Technicien a le même bouton (`approvisionnement/` est ouvert à tout rôle dans sa portée) ; un refus du serveur est dit. Pas de bouton pour le Commercial |
+| 3 | **à faire par `transverse`**, voir dessous. Écran prêt : test de rendu en Commercial (réponse réduite, aucun bouton, aucun montant) |
+| 4 | fermé côté écran : « 3 crochets de toit, demande de l'équipe ce matin ». Articles, quantités et heure lus sur la demande d'achat (`demandes-achat/?statut=soumise`, lue seulement si un chantier porte une demande). « demande du chantier » si elle ne vient pas de « Ma journée ». Illisible : « Demande de matériel du chantier », jamais le numéro interne |
+| 5 | fermé : « Voir la demande » ouvre cette demande (`/chantiers/demandes-achat?da=<id>`), à défaut la liste des demandes |
+| 9 | fermé : coffret, bobine et crochet dessinés avec les tracés de la maquette |
+| 10 | fermé : la tuile dit « pose / 27 », la date entière (« pose dim. 27 déc. ») passe à côté de l'équipe |
+
+### N° 3 — pour la session `transverse` (`frontend/src/features/installations/module.config.jsx`, son fichier)
+
+La garde est la route, ligne 161 (`roles: [...], perm: 'installation_voir', permRepliPalier: true`), et l'entrée de menu, ligne 129 (même `perm`). `roleLoader` renvoie à `/403` tout rôle fin sans `installation_voir`. Le serveur accepte davantage : `LectureDuModule` laisse lire `InstallationViewSet` avec `ventes_voir` (`OCTROIS_LECTURE`, `permissions_registre.py:803`), donc le Commercial et l'Administrateur des ventes.
+Correction proposée, la même déclaration que `/chantiers`, gardée par le même viewset :
+
+- ligne 129 : retirer `perm: 'installation_voir', permRepliPalier: true` ;
+- ligne 161 : retirer `roles`, `perm` et `permRepliPalier`, garder `plein: 'bureau'`.
+
+Essayée ici puis retirée : 363 tests passés, 2 rouges parce qu'ils figent l'ancienne règle, à mettre à jour avec elle : « commercial ou technicien : Chantiers reste au rail… » et « fin-ecrans — Matériel : route et entrée gardées par la lecture du module… ». Tant que ce n'est pas fait, le Commercial reste sur « Accès refusé ».
+
+### Au serveur ou à un autre lot, non corrigé
+
+- n° 1 : `a_charger.equipes[].lignes` vide. `_lignes_nomenclature` rend « requis moins déjà sorti » : sur un chantier dont tout est déjà sorti, il ne reste rien, d'où aucune ligne ni bouton d'impression.
+- n° 4, à la source : `terrain/ManqueMateriel.jsx:68` écrit l'objet « Besoin non prévu — intervention #… » ; il se lit encore sur la page des demandes et dans la fiche.
+- n° 6 : les crochets demandés (texte libre, sans produit) n'entrent pas dans « À commander » ni « Manques à commander ».
+- n° 7 : `poses_7_jours` oublie les jours de pose des chantiers en cours (25 et 27).
+- n° 8 : `note` nulle, donc pas de « · électricité mar. 22 » ; l'écran l'affiche dès qu'elle est servie.
+- n° 14 : « onduleur » ne trouve rien : l'écran ne cherche que dans ce qui est servi, et les articles déjà complets ne le sont pas.
+- « Installation × 1 » dans la liste d'un chantier : `approvisionnement/` sert la prestation sans dire que c'en est une ; l'écran ne la devine pas.
+
+Preuves : `vitest run src/features/installations/ecrans` 122 passés ; `coque` + `ChantierApprovisionnement` 68 passés ; `materiel.test.mjs` 7 passés ; eslint 0 ; `check_tests_source_regex.py`, `check_ownership.py`, `check_api_shapes.py` OK. Sur l'écran jugé, 11 des tests neufs ou mis à jour sont rouges. Rien n'a été rejoué sur la pile : tuile, icônes, carte « À charger » et ouverture de la demande sont à juger à l'écran.
+
+## Quatre tests rouges après le pli du lot 3 (exemple de contrat changé, `11e7da6852`)
+
+Cause commune : les crochets demandés par le terrain ont quitté `a_commander[]` pour la nouvelle clé `demandes_terrain[]`. Le compteur « 2 articles » est JUSTE : `commander-besoin` ne sait pas commander une demande du terrain.
+
+| Test | Verdict |
+|---|---|
+| « un seul bouton or » | l'attente : le nombre était écrit en dur, il est maintenant tiré de l'exemple |
+| « commander-besoin, un appel par chantier » | l'attente : l'exemple n'a plus qu'un chantier avec des manques ; le test en ajoute un second pour prouver « un appel par chantier » |
+| « après une recherche » | ni l'un ni l'autre : la réponse simulée non consommée du test précédent y débordait ; ses nombres sont maintenant tirés de l'exemple |
+| « une icône par famille d'article » | l'ÉCRAN : les crochets avaient disparu de « À commander maintenant », car il ne lisait pas `demandes_terrain[]` |
+
+Écran corrigé : chaque article demandé du terrain est listé sous les manques, avec sa quantité, « demande à décider » et un lien vers sa demande ; il n'est ni compté ni commandé par le bouton or. Test neuf dédié.
+
+Servi maintenant, pas encore lu par l'écran (hors de cette demande, à confier si voulu) : `designations` (la recherche « onduleur », n° 14), `source: 'deja_sorti'` (l'écran dit « aucun article listé » au lieu de « déjà sorti du dépôt ») et `demande.designation / quantite` (l'écran les lit encore sur la demande d'achat).
+
+Rouge hors de mon lot, dans la branche d'intégration : `check_tests_source_regex.py` refuse `frontend/src/styles/chantiers/fiche.test.mjs` (lot fiche). `jetons-v2.test.mjs` est redevenu vert.
+
+Preuves : `vitest run src/features/installations/ecrans` 132 passés ; `coque` + `ChantierApprovisionnement` 69 passés ; `node --test src/styles/chantiers/*.test.mjs` 16 passés ; eslint 0 ; `check_ownership.py` et `check_api_shapes.py` OK.

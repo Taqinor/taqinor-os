@@ -1,0 +1,81 @@
+// Nouveau fichier car : règle partagée par la check-list du chantier et « Ma journée »
+// (les deux doivent dire le même compte hors réseau).
+import { useCallback, useEffect, useState } from 'react'
+import { onOfflineOutboxChange } from '../../../lib/offlineOutbox'
+import { BINARY_OPS, binaryOutbox, FIELD_OPS, fieldOutbox } from '../offline/fieldOutbox'
+
+/* Verdict P4 n°1 (G2, G3) — ce qui est gardé sur le téléphone et pas encore envoyé.
+   Une saisie REFUSÉE par le serveur (`serverError`) n'est pas « en attente » : elle
+   est dite « en échec » ailleurs et n'entre dans aucun compte. */
+const meme = (a, b) => String(a) === String(b)
+
+/** Dernière coche gardée par point : `Map(cle -> { avant, fait })`. `avant` = l'état
+    d'avant la première coche gardée (une coche inverse toujours l'état affiché). */
+export function cochesEnAttente(ops, chantier) {
+  const points = new Map()
+  for (const op of ops) {
+    const p = op.payload ?? {}
+    if (op.op_type !== FIELD_OPS.COCHER_CHECKLIST || op.serverError || !meme(p.chantier, chantier)) continue
+    points.set(p.cle, { avant: points.get(p.cle)?.avant ?? !p.fait, fait: !!p.fait })
+  }
+  return points
+}
+
+/** Les points d'une check-list, coches gardées comprises. */
+export function pointsAvecCoches(items, coches) {
+  if (coches.size === 0) return items
+  return items.map((it) => (coches.has(it.cle) ? { ...it, fait: coches.get(it.cle).fait } : it))
+}
+
+/** Un arrêt de « Ma journée », saisies gardées comprises : check-list, photos, séries.
+    Un compte que le serveur ne sert pas reste absent (jamais inventé). */
+export function arretAvecSaisies(stop, { ops, photos }) {
+  let ecart = 0
+  for (const c of cochesEnAttente(ops, stop.installation).values()) ecart += Number(c.fait) - Number(c.avant)
+  const enPhotos = photos.filter((o) => o.op_type === BINARY_OPS.PHOTO_INTERVENTION
+    && !o.serverError && meme(o.meta?.intervention, stop.id)).length
+  const enSeries = new Set(ops.filter((o) => o.op_type === FIELD_OPS.SERIAL && !o.serverError
+    && meme(o.payload?.intervention, stop.id))
+    .map((o) => String(o.payload.numero_serie ?? '').trim().toUpperCase()).filter(Boolean)).size
+  if (!ecart && !enPhotos && !enSeries) return stop
+  const { checklist: ck, series, bilan_du_jour: bilan } = stop
+  return {
+    ...stop,
+    ...(ck && { checklist: { ...ck, faits: Math.min(ck.total, Math.max(0, ck.faits + ecart)) } }),
+    ...(series && { series: { ...series, faits: series.faits + enSeries } }),
+    ...(bilan?.photos != null && { bilan_du_jour: { ...bilan, photos: bilan.photos + enPhotos } }),
+  }
+}
+
+/** Les coches gardées d'un chantier, lues dans la file (file illisible = aucune). */
+export async function lireCoches(chantier) {
+  try { return cochesEnAttente(await fieldOutbox.pending(), chantier) } catch { return new Map() }
+}
+
+const RIEN = { ops: [], photos: [] }
+/** Les saisies gardées, relues à chaque changement de file ; `onEnvoye` est appelé
+    quand la file a diminué (le serveur a de nouveaux comptes). */
+export function useSaisiesEnAttente(onEnvoye) {
+  const [saisies, setSaisies] = useState(RIEN)
+  const lire = useCallback(async () => {
+    try {
+      const [ops, photos] = await Promise.all([fieldOutbox.pending(), binaryOutbox.pending()])
+      return { ops, photos }
+    } catch { return RIEN }
+  }, [])
+  useEffect(() => {
+    let vivant = true
+    let avant = 0
+    const relire = () => lire().then((s) => {
+      if (!vivant) return
+      const n = s.ops.length + s.photos.length
+      setSaisies(s)
+      if (n < avant) onEnvoye?.()
+      avant = n
+    })
+    relire()
+    const desabonner = onOfflineOutboxChange(relire)
+    return () => { vivant = false; desabonner() }
+  }, [lire, onEnvoye])
+  return saisies
+}

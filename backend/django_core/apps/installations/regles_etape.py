@@ -55,6 +55,23 @@ EFFET_SAUT = (
 SAUT_ARRETE = "Saut arrêté à l'étape « {etape} » : {raisons} Rien n'a été modifié."
 
 
+#: Décision de l'orchestrateur (24/12/2026) — le passe-outre du saut est
+#: MOTIVÉ : sans motif, le Directeur reçoit un 409 qui le demande (jamais une
+#: impasse : il passe dès qu'il l'a écrit) ; le motif va au journal.
+CHAMP_MOTIF_SAUT = 'motif_passe_outre'
+CLE_MOTIF_REQUIS = 'motif_requis'
+RAISON_MOTIF_SAUT = (
+    "Saut d'étapes refusé : écrivez le motif de ce passe-outre. Il sera "
+    "inscrit à l'historique du chantier avec votre nom.")
+
+
+def motif_du_saut(request):
+    """Le motif écrit par le Directeur (corps, ``motif_passe_outre``)."""
+    corps = getattr(request, 'data', None)
+    return str(corps.get(CHAMP_MOTIF_SAUT) or '').strip() if hasattr(
+        corps, 'get') else ''
+
+
 def _libelle(statut):
     return str(dict(Statut.choices).get(statut, statut))
 
@@ -78,12 +95,27 @@ def etapes_du_saut(etat_avant, nouveau_statut):
     return ordre[i + 1:j + 1] if j - i > 1 else []
 
 
-def effet_du_saut(etapes):
+#: Critique du serveur (tour 2) — le saut qui enjambe « Matériel commandé »
+#: sans bon envoyé l'annonce au Directeur et l'inscrit.
+EFFET_SAUT_SANS_BON = (" Aucun bon de commande fournisseur de ce chantier "
+                       "n'est envoyé : ce sera inscrit aussi.")
+GESTE_SAUT_SANS_BON = ' ; aucun bon de commande fournisseur envoyé'
+
+
+def saut_sans_bon(etat_avant, etapes):
+    """Le saut traverse-t-il « Matériel commandé » depuis « Signé » sans bon
+    de commande fournisseur envoyé ?"""
+    return bool(etapes) and passage_manuel_sans_bon(etat_avant, etapes[0])
+
+
+def effet_du_saut(etapes, sans_bon=False):
     """La conséquence annoncée au Directeur avant son oui."""
-    return EFFET_SAUT.format(etapes=', '.join(_libelle(e) for e in etapes))
+    return (EFFET_SAUT.format(etapes=', '.join(_libelle(e) for e in etapes))
+            + (EFFET_SAUT_SANS_BON if sans_bon else ''))
 
 
-def _sauter(installation, etapes, nouveau_statut, request, etat_avant, motifs):
+def _sauter(installation, etapes, nouveau_statut, request, etat_avant, motifs,
+            sans_bon=False, motif=''):
     """Traverse CHAQUE étape par ``services.changer_statut_chantier`` (gardes
     et effets de chacune, rien de levé en silence), dans une transaction : une
     étape refusée annule tout le saut. Puis une ligne au journal d'activité et
@@ -108,12 +140,15 @@ def _sauter(installation, etapes, nouveau_statut, request, etat_avant, motifs):
         geste = (f'Saut du chantier {installation.reference} de '
                  f'« {_libelle(Installation.canonical_statut(depart))} » à '
                  f'« {_libelle(etapes[-1])} » (étapes traversées dans '
-                 f"l'ordre : {trajet})")
+                 f"l'ordre : {trajet})"
+                 + (GESTE_SAUT_SANS_BON if sans_bon else ''))
         passe_outre.tracer(
             installation, geste, request=request,
-            changes=[{'field': 'statut', 'old': depart, 'new': nouveau_statut}])
+            changes=[{'field': 'statut', 'old': depart, 'new': nouveau_statut}],
+            motif=motif)
         activity.log_note(installation, request.user,
-                          f'{passe_outre.PREFIXE_JOURNAL} : {geste}.')
+                          f'{passe_outre.PREFIXE_JOURNAL} : {geste}'
+                          + (f' — motif : {motif}.' if motif else '.'))
     return recu
 
 
@@ -181,10 +216,17 @@ def changer_ou_sauter(installation, nouveau_statut, request, *, etat_avant,
     from . import services
     etapes = etapes_du_saut(etat_avant, nouveau_statut)
     saute = bool(etapes) and passe_outre.accorde(request)
+    sans_bon_saut = saut_sans_bon(etat_avant, etapes)
+    motif = motif_du_saut(request) if saute else ''
+    if saute and not motif:
+        corps = passe_outre.marquer(
+            {'statut': [RAISON_MOTIF_SAUT]}, request,
+            effet=effet_du_saut(etapes, sans_bon_saut))
+        raise ConflitEtat(dict(corps, **{CLE_MOTIF_REQUIS: CHAMP_MOTIF_SAUT}))
     try:
         if saute:
             return _sauter(installation, etapes, nouveau_statut, request,
-                           etat_avant, motifs)
+                           etat_avant, motifs, sans_bon_saut, motif)
         sans_bon = garder_passage_manuel_sans_bon(
             installation, etat_avant, nouveau_statut, request)
         recu = services.changer_statut_chantier(
@@ -196,9 +238,23 @@ def changer_ou_sauter(installation, nouveau_statut, request, *, etat_avant,
     except services.TransitionRefusee as exc:
         corps = {'statut': exc.raisons}
         if etapes and not saute:
-            corps = passe_outre.marquer(corps, request,
-                                        effet=effet_du_saut(etapes))
+            corps = passe_outre.marquer(
+                corps, request, effet=effet_du_saut(etapes, sans_bon_saut))
         raise ConflitEtat(corps)
+
+
+def avancer_par_etape(installation, statut_cible, request, **options):
+    """Critique du serveur (tour 2) — ``avancer-etape`` : le pas « Signé » →
+    « Matériel commandé » y exige le même bon envoyé que le PATCH (même 409,
+    même passe-outre du Directeur, inscrit après le passage)."""
+    from . import services
+    sans_bon = garder_passage_manuel_sans_bon(
+        installation, installation, statut_cible, request)
+    recu = services.changer_statut_chantier(
+        installation, statut_cible, request.user, **options)
+    if sans_bon:
+        _tracer_passage_sans_bon(installation, request)
+    return recu
 
 
 # ── ACHT1428 — pas de PV de réception avant l'étape « Installé » ────────────

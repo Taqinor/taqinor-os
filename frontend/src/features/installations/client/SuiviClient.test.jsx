@@ -119,6 +119,17 @@ describe('SuiviClient — ACHT1371', () => {
     expect(container.querySelector('.ch-suivi__date')).toHaveTextContent(/^mercredi 23\sdécembre$/)
   })
 
+  it('relecture 2, T2-1 — la page défile : hauteur de son contenu, aucun bloc ne rétrécit (mesuré à 9 tailles en e2e)', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(/\.chantiers-v2\.ch-suivi\s*\{([^}]*)\}/.exec(css)[1]).toMatch(/align-self:\s*flex-start/)
+    expect(css).toMatch(/\.chantiers-v2\.ch-suivi > \*\s*\{\s*flex-shrink:\s*0;\s*\}/)
+  })
+
+  it('relecture 2, T2-4 — la plage horaire est insécable', () => {
+    const { container } = render(<SuiviClient suivi={SUIVI} />)
+    expect(container.querySelector('.ch-suivi__detail').textContent).toContain('entre\u00a08\u00a0h\u00a0et\u00a09\u00a0h')
+  })
+
   it('relecture 1 — durée non servie : comptée du premier au dernier jour servis ; douteuse, elle est tue', () => {
     const detail = (pose) => {
       const { container } = render(<SuiviClient suivi={{ ...SUIVI, pose: { ...SUIVI.pose, duree_jours: null, ...pose } }} />)
@@ -151,6 +162,66 @@ describe('SuiviClient — ACHT1371', () => {
     expect(lien.querySelector('.ch-suivi__doc-picto svg')).toHaveAttribute('width', '16')
     const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8')
     expect(/\.ch-suivi__ouvrir\s*\{([^}]*)\}/.exec(css)[1]).toMatch(/color:\s*var\(--ch-lien\)/)
+  })
+})
+
+describe('SuiviClient — ACHT1519, une date passée n’est jamais annoncée au futur', () => {
+  const PASSEE = { ...EXEMPLE.pose, a_venir: false, fenetre_debut: null, fenetre_fin: null, confirmation_client: null }
+  const carte = () => screen.getByRole('region', { name: 'Votre prochaine étape' })
+  const le = (jour, suite) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try { vi.setSystemTime(new Date(2026, 11, jour, 10, 30)); suite() } finally { vi.useRealTimers() }
+  }
+
+  it('à venir : « est prévue », avec l’équipe et l’heure', () => {
+    render(<SuiviClient suivi={EXEMPLE} onRepondre={vi.fn()} />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Votre pose est prévue mercredi 23 décembre')
+    expect(carte()).toHaveTextContent("L'équipe de Hamza arrive entre 8 h et 9 h.")
+    expect(carte()).not.toHaveTextContent(/était|à fixer/)
+  })
+
+  it('passée et pas faite : « était prévue », date à fixer, ni heure, ni équipe, ni confirmation', () => le(24, () => {
+    // une confirmation servie par erreur ne ferait pas confirmer une date passée
+    const pose = { ...PASSEE, date_fin: '2026-12-23', confirmation_client: A_CONFIRMER }
+    render(<SuiviClient suivi={{ ...EXEMPLE, pose }} onRepondre={vi.fn()}
+      intervention={{ date_prevue: null, fenetre_debut: '08:00:00', fenetre_fin: '09:00:00' }} />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Votre pose était prévue mercredi 23 décembre')
+    expect(carte()).toHaveTextContent('La nouvelle date est à fixer avec vous.')
+    expect(carte()).not.toHaveTextContent(/est prévue|arrive|Arrivée|\d\s?h\b|personnes|s'occupe/)
+    expect(within(carte()).queryByRole('button')).toBeNull()
+  }))
+
+  it('pose de deux jours, deuxième jour ou équipe sur place : « était prévue », sans annoncer une nouvelle date', () => {
+    le(24, () => {
+      render(<SuiviClient suivi={{ ...EXEMPLE, pose: { ...PASSEE, date_fin: '2026-12-24' } }} />)
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Votre pose était prévue mercredi 23 décembre')
+      expect(carte()).not.toHaveTextContent('nouvelle date')
+      cleanup()
+      render(<SuiviClient suivi={{ ...EXEMPLE, pose: { ...PASSEE, date_fin: null, equipe_sur_place: true } }} />)
+      expect(carte()).toHaveTextContent("Votre équipe est sur place aujourd'hui.")
+      expect(carte()).not.toHaveTextContent('nouvelle date')
+    })
+  })
+
+  it('faite : la phrase de l’étape', () => {
+    const etapes = EXEMPLE.etapes.map((e, i) => ({ ...e, etat: i < 4 ? 'fait' : i === 4 ? 'en_cours' : 'a_venir' }))
+    render(<SuiviClient suivi={{ ...EXEMPLE, etape_courante: 5, etapes, pose: PASSEE }} />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Votre installation : Mise en service')
+    expect(carte()).not.toHaveTextContent(/prévue|à fixer/)
+  })
+
+  it('prénom du chef absent, vide ou un rôle : « Notre équipe », jamais « L’équipe de » dans le vide', () => {
+    const sansFenetre = { ...EXEMPLE.pose, fenetre_debut: null, fenetre_fin: null }
+    for (const chef of [null, undefined, '  ', 'Technicien']) {
+      const equipe = { ...EXEMPLE.equipe, chef_prenom: chef }
+      render(<SuiviClient suivi={{ ...EXEMPLE, equipe, pose: sansFenetre }} />)
+      expect(carte()).toHaveTextContent("Notre équipe s'occupe de votre pose.")
+      expect(carte()).not.toHaveTextContent("L'équipe")
+      cleanup()
+      render(<SuiviClient suivi={{ ...EXEMPLE, equipe }} />)
+      expect(carte()).toHaveTextContent('Notre équipe arrive entre 8 h et 9 h.')
+      cleanup()
+    }
   })
 })
 
