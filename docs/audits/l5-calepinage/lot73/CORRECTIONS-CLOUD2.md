@@ -547,6 +547,35 @@ quand la file est vide, je rends compte et j'attends. Lot prêt si on me le dema
 « Batterie 2 ans » pour un support placé avant la batterie (`quote_engine/residential/theme.py:552-553` et `:605`,
 `builder.py:646`, `conditions_commerciales.py:726`).
 
+## Septième vague (24/12) — base `7dc3fb03e5a2` FUSIONNÉE dans mes branches non encore prises
+
+`cloud2-grande-toiture-ecran` et `-outil` étaient déjà dans la base. Les têtes ci-dessous REMPLACENT celles des sections
+précédentes (fusions par commit de fusion, jamais de force-push).
+
+| Branche | Nouvelle tête | Conflits | Tests après fusion (dits par les lanes) |
+|---|---|---|---|
+| `lot69/cloud2-plan-grand` (remplace `-grande-toiture-serveur`) | `b3904ffe79a3` | `plan_cablage.py`, `planche.py` : deux côtés gardés ; empreinte reprise de la base puis refigée, `VERSION_RENDU` 4 | 8 modules, 619 OK |
+| `lot69/cloud2-batterie-par-role` (remplace `-choix-article-restes`) | `f13519854da4` | contrat `calepinage_ecarts_devis.json` : texte de la base + phrase de la branche ; empreinte refigée | serveur 331 + 286 OK ; écran calepinage 4 145 OK |
+| `lot69/cloud2-bandeau-position` | `91397db6cd25` | `BandeauxCoque.test.jsx` : les deux blocs de tests gardés | vitest atelier 1 476/1 476 |
+| `lot69/cloud2-perf-grand` | `9f79620141e0` | aucun | `layoutEditor.test.ts` 108/108 |
+| `lot69/cloud2-textes-serveur` | `76baf1221e61` | aucun | serveur 169 OK ; `PretAEnvoyer` 68/68 ; garde de rendu inchangée |
+| `lot69/cloud2-decisions-2312` | `8178c2b6d11` | `MEMORY.md` : texte de la base + D-AGR-16 (par moi) | `check_decisions` OK |
+
+- ⚠ DÉFAUT DE MA BRANCHE trouvé à la fusion et corrigé (`f13519854da`, sur `cloud2-batterie-par-role`) : `lignes_jumelles`
+  et `onduleurs_a_cote` lisaient la clé de la ligne désignée elle-même ; `test_acal_regle_de_copie` était ROUGE (2 échecs,
+  2 erreurs) et repasse vert, sans test modifié. Je n'ai pas établi si ce rouge existait avant la fusion (la lane d'origine
+  n'avait pas lancé ce module) : c'est le TROISIÈME module non lancé qui se révèle rouge sur cette lignée → avant de la
+  prendre, lancer la suite complète des apps `ventes` et `calepinage`, que je n'ai pas lancée.
+- `plan-grand` : pas de double correction (P100-03, 06, 07, 11 non traités autrement par la base) ; `planche.py` 1 997
+  lignes ; `test_pret_a_envoyer.py` 2 115 comme la base.
+- Gardes : forme, placement, services appelés, imports dits OK par les lanes sur toutes ; `check_forme_code` rejoué par
+  moi sur `plan-grand` et `batterie-par-role` : OK.
+- LA BASE A ENCORE AVANCÉ pendant les lanes (`855de212fb7`, lot 75) : NON fusionnée dans ces branches ; `merge-tree`
+  passe sans conflit sur `batterie-par-role`, non rejoué.
+- DÉFAUT VU, non corrigé : des tests du calepinage (serveur et écran) tentent d'appeler PVGIS et MapTiler ; le réseau
+  d'ici refuse, les tests passent quand même. Le ou les tests en cause ne sont pas identifiés.
+- Pas vérifié : suite complète, build, e2e, CI, relecture visuelle des PDF fusionnés ; eslint non lancé sur `apps/web`.
+
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
 La base de test (2 453 migrations) n'a été prête qu'après le retour des agents ; chaque branche a ensuite été rejouée par l'orchestrateur de cette session sur son clone, `python manage.py test <modules> --keepdb --parallel 2|3`.
