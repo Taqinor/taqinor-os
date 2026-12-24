@@ -293,8 +293,8 @@ def frise(inst, periode=None):
                     and periode['fin'] not in (None, periode['debut'])):
                 mention = f"jusqu'au {_jour(periode['fin'])}"
             elif (statut == Installation.Statut.EN_COURS and etat == 'fait'
-                    and date is None and pose):
-                mention = f'prévu {_jour(pose)}'  # aucun fait réel : seulement prévu
+                    and date is None):  # aucun fait réel : prévu, ou à renseigner
+                mention = f'prévu {_jour(pose)}' if pose else 'à renseigner'
         else:
             date = _date_prevue(inst, statut, pose)
             etat = 'a_venir'

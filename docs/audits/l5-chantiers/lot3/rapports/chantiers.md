@@ -396,3 +396,17 @@ donnent 2 des deux côtés (test vu rouge avant). Règle dans `features/installa
 garde encore sa copie, même calcul, et peut l'importer (session de l'accueil).
 Reste au serveur : `synthese_chantiers.py::synthese` sert toujours `filtres.prets_a_poser` sans les chantiers à dater ; l'écran ne lit plus ce
 nombre quand la liste est servie.
+
+## Réponse au tour 8
+
+| Point | État | Preuve |
+|---|---|---|
+| C5-1 | Fait à l'écran : la recherche appelle `chantiers/?serie=` (relevés de la pose et parc), « Chargement… » pendant la recherche, « 0 chantier pour ce numéro de série » si rien, panne dite à part ; le champ ne promet le numéro de série qu'avec un droit du module et tant que le serveur ne répond pas `serie_ignoree`. Marche en réel une fois `lane/l5ch3-srv-syntheses` repliée | tests vus rouges avant ; pas essayé sur la vraie pile |
+| C7-1 | L'écran n'ajoute aucun filtre par technicien : quatre chantiers servis à un Technicien, dont trois d'un autre responsable, s'affichent tous sous « Tous » et sous « Mes chantiers » (`ef5f6e30b1`). Le reste est la portée du serveur | test |
+| C8-1 | Poussé avant ce verdict (`65a1f3245e`) : pastille et filtre lisent les deux listes servies, comme l'accueil | test vu rouge avant |
+| C7-2 | « Industriel / Commercial » entier, sur une ligne ; sa puissance suit alors la ville (« Mohammedia · 120 kWc ») (`31ec00cb3f`) | capture, 1440 et 1280 px |
+| C8-2 | Le dossier réseau a sa propre ligne, passe à la ligne si besoin ; la coupure à trois lignes est retirée (`dd67212e6f`) | capture |
+| C5-4 | Reste au serveur : `carte_chantier.py::etat_et_action` ne sert pas le jour de reprise ; l'écran affiche la phrase servie | lecture du code |
+| « Aucun relevé » pendant le chargement | Non reproduit : `SerialsPanel` affiche son état de chargement tant que la liste ou les attendus n'ont pas répondu | essai jetable, deux lectures lentes |
+
+Capture (serveur simulé, pas la vraie pile) : `lot3/preuves/chantiers-verdict8/v11-cartes.png`.

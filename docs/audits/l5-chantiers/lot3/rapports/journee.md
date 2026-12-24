@@ -328,14 +328,29 @@ En contrepartie, les lignes entières et « Manquant » allongent la carte : son
 
 Fichier hors de mon brief : `router/prefetchMap.js` (une ligne, `/interventions`), déjà ouvert au T4-J1.
 
-## Tour 8
+## Tour 8 (verdict : FIDÈLE) — deux mineurs, rien d'autre
 
-**T8-3 — corrigé.** « 20 câbles solaire 6 mm² (au mètre) » se lit « 20 m de câble solaire 6 mm² ». Quantité + unité + « de » +
-désignation, sans pluriel, pour « À charger » comme pour « Manquant ». L'unité est lue dans
-`GET /installations/chantiers/materiel/` (`a_charger.equipes[].lignes[].unite`), déjà servie ; « (au mètre) » dans la
-désignation vaut « m ». À la pièce : inchangé (« 12 panneaux »). L'écran Matériel et l'imprimé ont leur propre fonction
-(`MaterielChantiers.jsx`), avec les mêmes règles : ils ne passent pas par la mienne.
+**T8-J1 (= T8-3) — corrigé.** « 20 câbles solaire 6 mm² (au mètre) » se lit « 20 m de câble solaire 6 mm² », pour « À charger »
+comme pour « Manquant ». La fonction lue est `deLigne`, celle de l'écran Matériel. Elle vivait dans `MaterielChantiers.jsx`,
+non exportée : elle et ses aides sont déplacées telles quelles dans `features/installations/libelleArticle.js`, que les deux
+écrans lisent. Un article à la pièce garde sur mon écran le texte jugé FIDÈLE (« 12 panneaux … »).
+L'unité est déjà servie : `GET /installations/chantiers/materiel/`, `a_charger.equipes[].lignes[].unite`.
 
-**Clé absente, côté serveur (dite, pas corrigée).** `GET …/interventions/ma-tournee/` sert `demain.a_charger[]` avec
-`designation` et `quantite` seulement (`journee_terrain.py`) : ni `unite`, ni `etat`. Je les prends dans la liste Matériel du
-même chantier. Si celle-ci ne se lit pas, un article au mètre dont le nom ne dit pas « (au mètre) » reste sans unité.
+**T8-J2 — corrigé.** Demain non lu et sans copie : « Demain : indisponible pour l'instant ». Le serveur répond sans dire
+demain : « Demain : à renseigner ». Il répond qu'il n'y a rien : « Aucune intervention prévue demain » (inchangé).
+
+**Clé absente, côté serveur (dite, pas corrigée).** `GET …/interventions/ma-tournee/` sert `demain.a_charger[]` sans `unite` ni
+`etat` (`journee_terrain.py`) : je les prends dans la liste Matériel du même chantier. Si elle ne se lit pas, un article au mètre
+dont le nom ne dit pas « (au mètre) » reste sans unité.
+
+**Réglages société servis au Technicien : OUI (lu dans le code, pas rejoué).** `GET /api/django/parametres/`
+(`views_profile.get_profile`) est ouvert à `IsAnyRole` et rend `CompanyProfileSerializer` en `fields = '__all__'`, sans masque
+par rôle : `prix_cible_kwc_defaut`, `remise_max_pct`, `discount_approval_threshold`, `bande_prix_kwc_ci`, `commission_mode`,
+`commission_valeur`. Même ouverture pour `GET /api/django/parametres/tarification/` (`views_tariff.get_tariff_settings`),
+qui porte les tarifs d'électricité.
+
+**Rouge trouvé, pas à moi.** `MaterielChantiers.test.jsx`, « T7-2 : dossier réseau « Non concerné » sans état » échouait sur
+l'intégration : l'essai attend une phrase, `direDossier` (`PlanningSemaine.helpers`) rend maintenant `null`.
+Réparé sur l'intégration depuis (vert après la fusion e2ade24625).
+
+Fichiers hors de mon brief : `libelleArticle.js` (neuf), `MaterielChantiers.jsx` (déplacement seul).
