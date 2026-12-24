@@ -35,6 +35,16 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+## EN TÊTE — CI rouge (39 tests des contrats) et garde ATST53 : fermés
+
+- **Cause 1 et 2 (38 tests de `test_contrats_dossier`, sans base)** : le contenu d'un acte lisait la date de pose et les réserves par un appel DIRECT au sélecteur des chantiers. Les deux lectures sont maintenant des méthodes de `Lecture` (`date_de_pose()`, `reserves_ouvertes()`), mémoïsées ; `LecturePure` les sert sans base ; plus aucun appel direct dans `contenu.py` ni `faits_chantier.py`.
+- **Cause 3 (test du PV en base)** : `acte(T.LIVRAISON)` sans variante → corrigé. Le test PROUVE maintenant dans le HTML du PV que les deux réserves ouvertes s'impriment, que la levée n'y est pas, et qu'une réserve écrite à la main finissant par « (à faire avant le 15/01/2027) » reste imprimée après enregistrement (zone du bloquant B1). NON lancé ici (base).
+- **Garde `check_tests_source_regex` (ATST53)** : le test de l'avoir ne lit plus le source. Il EXÉCUTE `construire_contenu`, `avertissements` et le rendu sur la même vente et compare les trois sommes. Rien ajouté à l'allowlist.
+- **CORRECTION de ce que j'ai écrit aux tours 4 et 5 sur l'avoir.** Un test existant (`AvoirsPursTests`, antérieur au lot) fixait déjà la règle : le dû d'une étape = cible − PAYÉ, borné au reste ; donc un avoir efface les DERNIÈRES tranches. Mon correctif du tour 4 l'avait inversée (avoir imputé aux premières tranches) et ce test était rouge. Règle d'origine rétablie, et la frise la suit. Sur l'exemple (prix 81 000, payé 24 300, avoir 8 100, reste 48 600) : **livraison = 48 600 à régler (tranche matériel), solde effacé par l'avoir ; réception = 48 600** — et non 40 500 comme annoncé. Frise, encadré et avertissement : même somme, exécutée. Chantier 75 (payé 56 700, reste 24 300) inchangé : 16 200 + 8 100. À savoir : une tranche effacée par un avoir s'affiche « Réglé » sans date.
+- **Rejoué sans base, comme demandé** : les 27 classes sans base de `apps/documents/tests/test_contrats_*.py` + `ContratLot3FormeTests` → **105 tests, OK** (dont `test_contrats_dossier` : 0 échec, 0 erreur ; `python manage.py test <classes>` avec les réglages de dev, les classes à base du même fichier exclues faute de base). Gardes : flake8, `lint-imports` 22/0, `check_tests_source_regex`, `check_api_shapes`, `check_frontend_errors`, `check_garde_contact`, `check_openapi_shapes`, `check_ownership`, `check_forme_code` → OK.
+- Forme : `test_contrats_dossier.py` est à 1 999 lignes (seuil 2 000) : le double des deux lectures tient en deux lignes dans `LecturePure.__init__`.
+
 ## EN TÊTE — critique adverse du tour 5 (un commit par point, un test sans base qui échoue sans le correctif pour chacun)
 
 | Point | Commit | Ce qui change |
@@ -43,7 +53,7 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 | **S2** numéro d'un client opposé sur le compte rendu imprimé | 7b5065cbc4 | Le gabarit lit `client_telephone`, passé par `telephone_servi_au_terrain`. `check_garde_contact` OK. |
 | **S3** version sans montant | fb99302163 | Une ligne libre qui porte un montant est remplacée EN ENTIER par « Mention portant un montant : non reproduite dans cette version. » : réserves, conditions, suite de livraison, constats, délai de levée. |
 | **S1** jetons des liens publics dans les journaux | 5458c59654 | Déclarés à `core.chemins_sensibles` par `installations` (page du client, compte rendu, photo) et `documents` (acte à signer) dans leur `ready()` ; `core` non modifié. |
-| **M1** avertissement qui ignore l'avoir | 3be7141b9f | Une formule (`du_a_l_etape`) pour l'encadré et l'avertissement : 40 500 des deux côtés sur l'exemple. |
+| **M1** avertissement qui ignore l'avoir | 3be7141b9f | Une formule (`du_a_l_etape`) pour l'encadré et l'avertissement. CHIFFRE CORRIGÉ depuis (voir la section du dessus) : 48 600 des deux côtés sur l'exemple, pas 40 500. |
 | **M2** phrase tapée « Pose le … » réécrite | e6081f93a2 | Seule la phrase du système, ENTIÈRE, est relue. |
 | **M3** « Hkarim » | f1200bc517 | Prénom égal à l'identifiant (ou à son début) sur un compte SANS nom de famille : aucun prénom servi. |
 | **M4** deux échéances sur le PV | f856934b81 | Dès qu'une réserve porte son échéance, le titre n'en dit aucune autre ; une réserve sans échéance dit « délai de levée à convenir » sur sa ligne. |
