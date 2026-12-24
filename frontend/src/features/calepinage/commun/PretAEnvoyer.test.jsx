@@ -1359,4 +1359,23 @@ describe('Lot 69 — une carte de document ne dit pas « Prêt » quand un contr
     expect(screen.queryByTestId('cal-docs-lever')).toBeNull()
     signalerPoseDifferente(9103, false)
   })
+
+  // La colonne « Prêt à envoyer ? » et les cartes montées ensemble, comme à l'écran Documents.
+  const monterEcran = (id, signe = false) => render(
+    <MemoryRouter>
+      <ContexteDevisSigne.Provider value={signe}>
+        <PretAEnvoyer calepinageId={id} testIdCompte="compte" groupes />
+        <ColonneDocuments calepinageId={id} cartes={[CARTE]} enCoursDe={() => false} erreursDe={() => []}
+          onTelecharger={() => {}} onApercu={() => {}} />
+      </ContexteDevisSigne.Provider>
+    </MemoryRouter>,
+  )
+
+  it('devis signé : la carte ne dit pas « Bloqué » quand la colonne dit « pour information »', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([BLOQUE]))
+    monterEcran(9104, true)
+    expect(await screen.findByTestId('compte')).toHaveTextContent('à la signature, pour information')
+    expect(pastille().textContent).toBe('Prêt · PDF')
+    expect(screen.queryByTestId('cal-docs-lever')).toBeNull()
+  })
 })
