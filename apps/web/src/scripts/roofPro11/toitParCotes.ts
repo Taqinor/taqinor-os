@@ -251,8 +251,7 @@ export function monterToitParCotes(deps: ToitParCotesDeps): {
     e.preventDefault();
     creerDepuisSaisie(saisies.longueur.value, saisies.largeur.value, saisies.orientation.value, saisies.aile1.value, saisies.aile2.value);
   });
-  const montrerAiles = (): void => {
-    const forme = deps.forme?.();
+  const montrerAiles = (forme: string | null | undefined): void => {
     [saisies.aile1, saisies.aile2].forEach((i, rang) => {
       const nom = estFormeAiles(forme) ? `${CHAMPS_AILES[forme][rang]} (m)` : '';
       i.hidden = !nom;
@@ -262,8 +261,8 @@ export function monterToitParCotes(deps: ToitParCotesDeps): {
         : forme === 't_gable' ? 'Le pied du T est centré au sud à l’orientation 0 : tournez avec l’orientation.' : '';
     });
   };
-  montrerAiles();
+  montrerAiles(null); // au montage `deps.forme` ne se lit pas encore : la rangée de formes n'est pas montée
   (rangee as HTMLFormElement & { toitEntier?: () => CotesToitEntier | null }).toitEntier = toitEntier;
   ancre.insertAdjacentElement('afterend', rangee);
-  return { rafraichir: () => { montrerAiles(); rangee.hidden = !deps.vide(); }, creerDepuisSaisie, toitEntier, pourDocument, siteCharge };
+  return { rafraichir: () => { montrerAiles(deps.forme?.()); rangee.hidden = !deps.vide(); }, creerDepuisSaisie, toitEntier, pourDocument, siteCharge };
 }
