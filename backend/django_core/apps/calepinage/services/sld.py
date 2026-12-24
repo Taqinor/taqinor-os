@@ -835,7 +835,8 @@ def _document_electrique(calepinage, conception, materiel, donnees, document,
     batterie, option = batterie_du_dossier(calepinage, donnees, materiel)
     hors_reseau = bool(((donnees or {}).get('hors_reseau') or {}).get('actif'))
     evaluation = evaluer_onduleurs(conception)
-    troncons = troncons_de_la_conception(conception, document, norme).get('troncons') or ()
+    # N3 — sans chemin tracé, `None` : le noyau sert les sections de SES câbles (celles de la nomenclature).
+    troncons = troncons_de_la_conception(conception, document, norme).get('troncons') or None
     return document_schema_electrique(
         conception.entree, resultat,
         chaines=_chaines_de_l_affectation(conception, donnees),

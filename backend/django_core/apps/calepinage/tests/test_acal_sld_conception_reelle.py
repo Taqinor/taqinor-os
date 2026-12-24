@@ -244,6 +244,18 @@ class ConceptionReelle(BaseConceptionReelle):
             couleurs = sld._couleurs_des_chaines(None, {})
         self.assertEqual(couleurs, (('Chaîne 1', '#1d4ed8'), ('Chaîne 2', '#c2410c')))
 
+    def test_les_sections_du_schema_sont_celles_de_la_nomenclature(self):
+        """Une seule source : la liaison du schéma (écran et PDF) porte la section du
+        câble imprimé à la nomenclature, sans cheminement tracé ; longueur non inventée."""
+        self._norme_francaise()
+        reponse = self.api.get(url_schema(self.calepinage.pk)).data
+        liaisons = reponse['schema_electrique']['liaisons']
+        for cote in ('dc', 'ac'):
+            section = liaisons[cote]['section_mm2']
+            self.assertIsNotNone(section, cote)
+            self.assertIn(('%s mm²' % ('%g' % section).replace('.', ',')), reponse['svg'])
+            self.assertIsNone(liaisons[cote]['longueur_m'], cote)
+
     def test_schema_electrique_chaines_reelles_sans_ecriture(self):
         """SCHEL-B2 — la 7e clé : les chaînes de l'affectation SERVIE, colorées
         par la palette du noyau ; la lecture n'écrit rien (empreinte rangée et
