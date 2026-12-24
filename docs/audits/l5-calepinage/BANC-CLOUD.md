@@ -1283,3 +1283,39 @@ C'est un chiffre vu par un client (pose automatique du site public et des devis)
 - **Ne lève PAS le point 4** (toit en L dans la marge, apporté par `pose-en-l`) : `setbacksPV63.test.ts` reste rouge sur cette branche — correction en cours sur `lot69/cloud-pose-en-l-corrige`.
 - Les commits de fusion et d'OpenAPI se reprennent tels quels sur `integration-84` si `cloud-banc81` y fusionne sans conflit (vérification en cours par le juge de la 84).
 - Non vérifié : suites complètes sur cette tête (le passage complet tourne sur `cloud-banc81`).
+
+## ⚠ EN TÊTE — `integration-84` contient `preuves-04-defauts`, qui RÉÉCRIT l'étude électrique d'un devis ENVOYÉ
+
+`preuves-04-defauts` @ `9a6dda9f5a` est ancêtre d'`integration-84` (`1d4f4cfc11`). Prouvé une troisième fois par exécution, sur cette tête : un devis envoyé (40 panneaux, onduleur 1 100 V) rangé en 2 × 20 à 1 078,8 V est recalculé et réenregistré en 4 × 10 à 539,4 V. Aucune décision du fondateur ne couvre ce changement de calcul. Correction lancée par le banc : `lot69/cloud-organes-dc-corrige`.
+
+## `preuves-03`, `preuves-04`, `preuves-05` (rejugées) et `preuves-06` — juge Opus ; base `integration-83` `86ead7b84b`
+
+`check_openapi_schema` rc 1 est hérité de 83 pour les quatre. Conflits entre branches : 03 × 04 sur `test_acal_sld_conception_reelle.py`, 04 × 06 sur `electrique3d.test.ts`.
+
+### `lot69/preuves-06-defauts` @ `97e8a7611b` — **PEUT ENTRER**
+
+- Vue client (2ᵉ pan posé sur son plan : hauteur 1,49 au lieu de 8,42 ; teinte des obstacles ; cotes), refus d'écriture amené dans la vue, hauteur réservée à source unique. 24 fichiers (+242 −67), aucun conflit, aucune migration.
+- `electrique3d.test.ts` 77/77 ; vitest frontend 7 fichiers 480/480 ; les tests de la branche échouent bien sur le code de 83 (3 + 7). Attendus de `Rail.test.jsx` changés avec D-ACAL-197. Gardes verts, `VERSION_RENDU` 7.
+- Non vérifié : rendu en navigateur.
+
+### `lot69/preuves-03-defauts` @ `0d79b67f29` — **NE PEUT PAS ENTRER**
+
+- Contrat non levé : `estimatorRuntimePro10Pro11.test.ts` 73/75 (83 : 75/75), boot devis ET boot lead — `moduleId` absent → « mod-1 », `annualKwh` 11 935 → 12 767,07 et 18 771 → 19 603,07. `roofPro11/moduleSelect.ts::poserModuleDeDepart` écrit encore le module sur un pan posé. Le test du contrat n'a pas été modifié.
+- ACAL1312 rouge (`atelier/coque/telephone.css:2`, `@media`).
+- **Jumeau à deux puissances** : `core/calepinage/pans_poses.py::_pan_de_toit` compte panneaux × fiche → 8,58 kWc à la création, mais `ventes/domain/resynchronisation.py::kwc_vendu_du_layout` rend 8,605 (83 : 8,605 des deux côtés).
+- Calcul changé sans décision (entrée de simulation 3,6 → 3,575 kWc) ; un commit de la branche dit lui-même « source non décidée ».
+
+### `lot69/preuves-04-defauts` @ `9a6dda9f5a` — **NE PEUT PAS ENTRER** (et elle est dans `integration-84`)
+
+- (a) NON LEVÉ : `ventes/organes_dc.py::pour_empreinte` entre toujours dans `empreinte_entree` ; sonde « devis envoyé » : 2 échecs (verte sur 83).
+- (b) NON LEVÉ : `moteur_ci/chaines_ci.py::_fenetre` rend (6, 20). (c) NON LEVÉ : `CH_VOC_FROID_AU_DESSUS_ORGANES_DC` absent de `CODES_BLOQUANTS_DU_COUPLE` (`services/devis.py:1368`) → passe-outre du Directeur 409 sur ce seul code. (e) aucune décision.
+- Commits ajoutés : seulement les pans superposés, dont une nouvelle porte 409 sans dérogation (`porte_pans_superposes.py`), sans décision trouvée.
+- Optionnel : `services/chaines.py` 2 044 → 2 047 et `electrical_service.py` 1 998 → 2 001 lignes (acceptés par le garde) ; `PretAEnvoyer.test.jsx` deux attendus 1 → 2 relectures sans décision.
+- Suites du dépôt vertes (Django 329, web 123, frontend 419) : **aucun test du dépôt ne voit le défaut**.
+
+### `lot69/preuves-05-defauts` @ `c303f39c01` — **NE PEUT PAS ENTRER**
+
+- Forme LEVÉE par un vrai déplacement vers `services/devis_gardes.py`, aucun budget relevé.
+- Jumeau NON LEVÉ : `apercu-resync` → 200 sans refus, puis `sync-devis` → 409 « 6 panneaux sur 14 ne sont raccordés à aucune chaîne » (83 : 200 puis 200).
+- **Nouveau** : `core/electrique/chaines.py::_repli_sans_partition_egale` change le calcul des chaînes sans décision (D-ACAL-139 ne couvre que des chaînes inégales sur des entrées différentes) — une entrée de 32 A, 17 panneaux : 1 × 14 → 2 × 8 ; 19 : 1 × 14 → 2 × 9. Balayage de 93 312 cas : 11 825 changés, jamais moins de panneaux raccordés, aucun bloquant de plus ; étude rangée d'un devis envoyé inchangée.
+- CSS : `.cal-res-tuile-valeur` revenue à 38 px (levé), mais `54-etape-resultats.css:259` `.cal-resinc-tuile-valeur` passe à 28 px alors que `ResultatsIncomplet.dc.html` l. 110, 114, 122 montre 38. **Rectification du banc** : le motif CSS de mon verdict précédent désignait la mauvaise classe à corriger — la maquette veut 38 px aux deux endroits.
