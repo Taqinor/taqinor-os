@@ -46,6 +46,7 @@ import PrixARenseigner from '../commun/PrixARenseigner'
 import CorrectionFiche from '../commun/CorrectionFiche'
 import { phrasePrixARenseigner, postesDuMotif } from '../commun/prixARenseigner.helpers'
 import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
+import ZoneEcriture from '../commun/ZoneEcriture'
 
 /* ============================================================================
    CAL236 — LE PANNEAU « PRODUCTION » DU MODULE.
@@ -369,6 +370,7 @@ export function BoutonCalculer({
   if (!peutGerer) return null
 
   return (
+    <ZoneEcriture>
     <div className="flex flex-col gap-2" data-testid="calx48-lancer">
       {variante === 'carte' ? (
         <button type="button" onClick={() => lancer()} disabled={enCours || rangement || !calepinageId}
@@ -495,6 +497,7 @@ export function BoutonCalculer({
         </p>
       )}
     </div>
+    </ZoneEcriture>
   )
 }
 
