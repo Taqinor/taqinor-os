@@ -131,6 +131,17 @@ export default function ReceptionChantier() {
   const [avertis, setAvertis] = useState([])
   const [avantSigner, setAvantSigner] = useState(false)
   const [echec, setEchec] = useState(null)
+  // RC5-1 — « Lever » et « Retirer » répondent tout de suite : l'état voulu s'affiche avant la
+  // réponse du serveur, avec sa phrase ; s'il refuse, la réserve revient et son refus se lit.
+  const [optimiste, setOptimiste] = useState({})
+  const [faite, setFaite] = useState(null)
+  const gesteReserve = async (r, etat, phrase, appel) => {
+    const oublier = () => setOptimiste((o) => Object.fromEntries(Object.entries(o).filter(([cle]) => cle !== String(r.id))))
+    setOptimiste((o) => ({ ...o, [r.id]: etat }))
+    setFaite(phrase)
+    await geste('reserves', appel, () => { oublier(); setFaite(null) })
+    oublier()
+  }
   const [echeance, setEcheance] = useState('')
   const [responsable, setResponsable] = useState('')
   const [aSigner, setASigner] = useState(false)
@@ -179,13 +190,14 @@ export default function ReceptionChantier() {
 
   useEffect(() => { if (id) charger() }, [id, charger])
 
-  const geste = async (zone, appel) => {
+  const geste = async (zone, appel, siEchec) => {
     setOccupe(true)
     setRefus((e) => ({ ...e, [zone]: null }))
     try { await appel(); setEchec(null); await charger() } catch (err) {
+      siEchec?.()
       noterRefus(zone, err)
       // RC4-4 — sans réponse du serveur (réseau coupé), le geste n'est PAS enregistré : l'en-tête le dit et offre « Réessayer ».
-      if (!err?.response) setEchec({ rejouer: () => geste(zone, appel) })
+      if (!err?.response) setEchec({ rejouer: () => geste(zone, appel, siEchec) })
     } finally { setOccupe(false) }
   }
   const [messages, setMessages] = useState({})
@@ -215,7 +227,9 @@ export default function ReceptionChantier() {
      de ses interventions, un seul modèle donc des identifiants uniques, avec photo, note
      dictée et retrait) ; sinon celle des réserves du chantier. « Lever » et « Retirer »
      du chantier acceptent les deux. */
-  const toutes = Array.isArray(reception.reserves) ? reception.reserves : d.reserves
+  const servies = Array.isArray(reception.reserves) ? reception.reserves : d.reserves
+  const toutes = servies.map((r) => (optimiste[r.id] === 'levee' ? { ...r, statut: 'resolue' }
+    : optimiste[r.id] === 'retiree' ? { ...r, retrait: r.retrait ?? {} } : r))
   // ACHT1528 — une réserve RETIRÉE (saisie par erreur) est rangée à part : elle ne compte plus.
   const retirees = toutes.filter((r) => r.retrait)
   const reserves = toutes.filter((r) => !r.retrait)
@@ -519,6 +533,7 @@ export default function ReceptionChantier() {
               </li>
             ))}
           </ul>
+          {faite ? <p className="ch-reception__note ch-reception__notee" role="status" data-geste-fait="">{faite}</p> : null}
           {notee ? <p className="ch-reception__note ch-reception__notee" role="status">{`Réserve notée : « ${notee} ». Elle s'affiche dans la liste ci-dessus.`}</p> : null}
           {/* « Photo » (maquette) : la photo choisie part avec la réserve qu'on ajoute (envoi
               de la pièce, puis rattachement, ACHT1509). « Dicter » reste omis : le contrat
@@ -529,7 +544,7 @@ export default function ReceptionChantier() {
             e.preventDefault()
             const description = texte.trim()
             if (description) {
-              setNotee(null)
+              setNotee(null); setFaite(null)
               geste('reserves', async () => {
                 const creee = (await installationsApi.ajouterReserveChantier(id, { description, origine: 'recette', bloquante: false, date_echeance: echeance || null, responsable: responsable.trim() }))?.data
                 setTexte(''); setEcheance(''); setResponsable('')
@@ -689,7 +704,7 @@ export default function ReceptionChantier() {
           const r = aLever
           setALever(null)
           setNotee(null)
-          if (r) geste('reserves', () => installationsApi.leverReserveChantier(id, r.id))
+          if (r) gesteReserve(r, 'levee', 'Réserve levée.', () => installationsApi.leverReserveChantier(id, r.id))
         }} />
       {/* ACHT1528 — retirer une réserve saisie par erreur : UNE confirmation, un motif court
           (obligatoire, 200 signes). L'écran n'efface rien : il appelle la route, qui marque le retrait. */}
@@ -709,7 +724,7 @@ export default function ReceptionChantier() {
           if (!raison) { e?.preventDefault?.(); setMotifRefuse(true); return }
           setARetirer(null)
           setNotee(null)
-          if (r) geste('reserves', () => installationsApi.retirerReserveChantier(id, r.id, raison))
+          if (r) gesteReserve(r, 'retiree', 'Réserve retirée.', () => installationsApi.retirerReserveChantier(id, r.id, raison))
         }} />
       <ApercuWhatsAppDialog apercu={wa} titre={<>{wa?.signable ? 'Faire signer' : 'Envoyer'} par WhatsApp — {wa?.reference}</>}
         description="Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp. Le lien ouvre le procès-verbal sans compte, pendant 30 jours."

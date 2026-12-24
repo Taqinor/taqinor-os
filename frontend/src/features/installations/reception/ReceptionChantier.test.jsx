@@ -539,6 +539,42 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(apercu.closest('.ch-reception__defile')).toBeNull()
   })
 
+  // Tour 5, RC5-1 — « Lever » répond tout de suite (avant la réponse du serveur) ; un refus remet la réserve et dit pourquoi.
+  it('tour 5 RC5-1 · « Lever » : la réserve quitte les ouvertes et « Réserve levée. » s\'affiche sans attendre ; refus : retour et phrase du serveur', async () => {
+    preparer()
+    const [existante] = reponseContrat('installations', 'recette_ci').data.reserves
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [{ ...existante, statut: 'ouverte' }] })
+    let refuser
+    installationsApi.leverReserveChantier.mockReturnValue(new Promise((_, non) => { refuser = non }))
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Lever' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Lever la réserve' }))
+    // Le serveur n'a PAS encore répondu : l'écran a déjà bougé.
+    expect(await screen.findByText('Réserve levée.')).toHaveAttribute('role', 'status')
+    expect(screen.queryByRole('button', { name: 'Lever' })).toBeNull()
+    expect(document.querySelector('[data-etape="reserves"] small').textContent).toMatch(/toutes levées/)
+    refuser({ response: { status: 409, data: { detail: 'Cette réserve ne peut pas être levée : le procès-verbal est signé.' } }, config: {} })
+    expect(await screen.findByText(/Cette réserve ne peut pas être levée : le procès-verbal est signé\./)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Lever' })).toBeInTheDocument()
+    expect(screen.queryByText('Réserve levée.')).toBeNull()
+  })
+
+  it('tour 5 RC5-1 · « Retirer » : la réserve sort de la liste et « Réserve retirée. » s\'affiche sans attendre le serveur', async () => {
+    preparer()
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const ouverte = recu.reserves.find((r) => !r.retrait && r.statut === 'ouverte') ?? { ...recu.reserves[0], retrait: null, statut: 'ouverte' }
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, peut_retirer_reserve: true, reserves: [ouverte] } })
+    installationsApi.retirerReserveChantier.mockReturnValue(new Promise(() => {}))
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: `Retirer la réserve : ${ouverte.description}` }))
+    fireEvent.change(await screen.findByLabelText('Motif du retrait'), { target: { value: 'saisie en double' } })
+    const dialogue = screen.getByRole('alertdialog')
+    fireEvent.click(within(dialogue).getAllByRole('button').at(-1))
+    expect(await screen.findByText('Réserve retirée.')).toBeInTheDocument()
+    expect(document.querySelectorAll('.ch-reception__reserve')).toHaveLength(0)
+    expect(installationsApi.retirerReserveChantier).toHaveBeenCalledWith(101, ouverte.id, 'saisie en double')
+  })
+
   // Tour 2, G3 — chantier déjà « Réceptionné » sans procès-verbal signé : dit en clair, avec ce que fera le bouton.
   it('tour 2 G3 · chantier « Réceptionné » sans PV signé : l\'écran le dit et dit ce que fait le bouton', async () => {
     preparer({ inst: chantier({ statut: 'receptionne' }) })
