@@ -146,6 +146,29 @@ def contact_site(installation, user):
     return {'nom': nom, 'telephone': tel, 'peut_appeler': tel is not None, 'motif': None}
 
 
+def masquer_telephone_refuse(lignes, user):
+    """ACHT1516 — même règle que « Ma journée » sur les lignes servies par
+    ``InterventionSerializer`` (liste et fiche d'une intervention) : le
+    téléphone et le nom du contact du site d'une personne qui a demandé à ne
+    plus être contactée ne sortent pas (``null``). Une requête pour toutes
+    les lignes qui portent un téléphone."""
+    from apps.crm.selectors import peut_contacter
+
+    from .models import Installation
+    avec = [ligne for ligne in lignes
+            if isinstance(ligne, dict) and ligne.get('contact_site_telephone')]
+    if not avec:
+        return
+    chantiers = {i.pk: i for i in Installation.objects.filter(
+        company=user.company, pk__in={ligne.get('installation') for ligne in avec},
+    ).select_related('lead', 'client')}
+    for ligne in avec:
+        chantier = chantiers.get(ligne.get('installation'))
+        if chantier is None or not peut_contacter(chantier):
+            ligne['contact_site_telephone'] = None
+            ligne['contact_site_nom'] = None
+
+
 def calculer_arrets(company, interventions, user=None):
     """``{intervention_id: {photos_demandees, checklist, series, bilan_du_jour,
     contact_site}}`` ; ``user`` : le compte qui lit (coordonnées client)."""

@@ -10,6 +10,7 @@ from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin
 
 from ..droits_intervention import MESSAGE_RESERVE_AU_BUREAU, droits_intervention
+from ..journee_terrain import masquer_telephone_refuse
 from ..permissions import peut_modifier_la_fiche
 from . import _openapi as oa
 
@@ -119,6 +120,7 @@ class JourChantierMixin:
         data['jour_chantier'] = jour_sur_total(interv, jours_de_pose_par_chantier(
             interv.company, {interv.installation_id}))
         data.update(droits_intervention(request.user))  # ACHT1529
+        masquer_telephone_refuse([data], request.user)  # ACHT1516
         return Response(data)
 
     def list(self, request, *args, **kwargs):
@@ -133,6 +135,7 @@ class JourChantierMixin:
             for ligne in lignes:
                 if isinstance(ligne, dict):
                     ligne.update(droits)
+            masquer_telephone_refuse(lignes, request.user)  # ACHT1516
         return reponse
 
 
