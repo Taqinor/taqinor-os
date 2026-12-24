@@ -1453,3 +1453,28 @@ La correction du banc ne suffit pas. Elle protège le rafraîchissement des étu
 - **Devis C&I ENVOYÉ** : simple lecture — inchangé. **Après un PATCH du seul libellé d'une ligne : étude et annexe réécrites** (100 kWc : 7 → 8 chaînes ; 200 kWc : 47 → 16), montants inchangés ; sur 84 rien ne bouge. D-ACAL-194 admet le rendu du jour pour un envoyé non signé : signalé, pas retenu comme motif.
 - Prix et composition à la création : identiques (60 kWc 274 333,33 ; 100 : 381 833,33 ; 200 : 753 166,67 ; 220 : 805 166,67 ; 500 : 1 812 416,67 HT). Conflits : `electrical_service.py`, `core/electrique/types.py` (ajouts des deux côtés).
 - Hérité de 84, à corriger à part : « 4 × 50 kW » pour 2 onduleurs vendus — `_quantites_de_l_option` compte la ligne « Disjoncteur AC … sortie Onduleur » comme un onduleur.
+
+## `preuves-08-defauts`, `cloud7b-suite`, `ci-80` (têtes neuves) — juge Opus ; base `integration-84` `1d4f4cfc11`
+
+Les trois têtes ont avancé pendant le jugement ; ce sont les dernières vues qui sont jugées.
+
+### `lot69/preuves-08-defauts` @ `b701ba36b3` — **NE PEUT PAS ENTRER en l'état : un seul motif, de forme ; le fond est bon**
+
+- Sujet : ne plus attribuer à une pose le kWh d'une conception calculée pour une autre. À une tête antérieure (`db78ea99e8`) la vue client montrait « 8 919 kWh » et « 60 % » pour une pose Est-Ouest 10° (prouvé par exécution) ; la tête dit « Production en cours de calcul pour votre toiture ».
+- vitest frontend 172 + 155, web 32, `ChiffrerConceptionTest` 13 : 0 échec ; `VueClient` avec le helper de 84 : 1 échec sur 83 (vrai rouge → vert). Gardes de forme, placement, duplicats verts ; aucun conflit.
+- **Motif** : `apps/web/src/scripts/roofPro11/optimizer.ts` 2 039 → 2 046 lignes (`rejugerChiffrage`, ~l. 1120) — le garde `check_forme_code` ne le voit pas, mais la règle de la campagne interdit de faire grossir un fichier ≥ 2 000 lignes. **Sortie** : déplacer cette fonction dans `affichageErp.ts`.
+- Non vérifié : 2 classes Django avec base (lancements coupés), `npm run lint` complet, `npm run check`.
+
+### `lot69/cloud7b-suite` @ `ce3d5a8b12` — **NE PEUT PAS ENTRER** (3 corrections)
+
+- **C1** `9b451f72a9` toujours là : `services/etapes/autoconsommation.py` (+24 −2), dossier interdit, aucune décision (D-ACAL-97 est générale, D-ACAL-324 va dans l'autre sens, `CLOUD7-TRI.md:107` classe ACAL2024 « ne pas construire »).
+- **C2 — sa propre décision non tenue** : D-ACAL-366 (24/12, « à confirmer par le fondateur ») promet le même verdict sur la fiche, l'atelier et le devis. Sonde, batterie non livrable : la fiche retient `sans`, **l'atelier sert 13 715 MAD `avec_batterie` et 60 %** (`ventes/domain/chiffrage_conception.py:81` ne lit pas `livrabilite`).
+- **C3 — garde apporté** : `check_frontend_query_params` 0 → 1 (`useLeadDraft.js:207`, `getLead(id, ...options)` non résolu).
+- Attendus retournés sans décision dans `ComparerModules.test.jsx` (~l. 345-356 : couleurs, un `not.toBe` retiré ; interne à l'atelier).
+- `VERSION_RENDU` 10 (84 : 7), empreintes ≤ 7 identiques ; clé en double désormais `10:` (`empreinte_livrable.py:106-107`) alors qu'un commit dit l'avoir retirée. Un conflit mécanique (`harnaisAtelier.ts`). vitest 692 + 101 verts ; Django 6 modules 365 tests, 3 échecs HÉRITÉS (`test_conception_lead`, golden `ci_fiches_completes`, rouges aussi sur 84 — **rouge de l'assemblage 84 non listé jusqu'ici**).
+
+### `lot69/ci-80` @ `22d59d6c53` — **NE PEUT PAS ENTRER en l'état** (verdict précédent, « peut entrer » à `c9920be311`, retiré)
+
+- Le commit ajouté `a47ef162fd` verdit bien `check_calepinage_ecrivains_layout` (1 → 0, sans toucher garde ni liste d'exceptions), mais en déplaçant `ecrireConception` dans **`frontend/src/pages/ventes/ToitureDesign.jsx`, qui passe de 1 550 à 1 562 lignes** (règle de la campagne : zéro ligne nette) ; et il entre en conflit avec `cloud-banc83` sur `ecritureConception.js`, qui corrige le même garde en laissant le fichier à 1 550 (`2a278fca4c`).
+- **Sortie** : retirer `a47ef162fd`, garder le reste (goldens, `FournisseursStock`, `DiagrammePertes.test.jsx:481` — `waitFor`, même assertion, pas affaibli), et prendre `2a278fca4c` + `a22066e6ca` du banc.
+- vitest 75 + 249 verts ; ne corrige pas l'instantané OpenAPI.
