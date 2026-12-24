@@ -114,6 +114,8 @@ function useFermetureFeuille(feuille, fermer, cleLieu) {
   useEffect(() => { if (!feuille) lieuOuvert.current = cleLieu })
   useEffect(() => {
     if (!feuille) return undefined
+    // ACAL1253 — un popover Radix (liste « Lead de la copie », bulle « ? ») porte le rôle `dialog` sans être un autre
+    // dialogue : ancré dans la feuille, la refermer le détachait de son champ et la duplication ne se confirmait plus.
     const dialoguesHors = () => [...document.querySelectorAll(AUTRE_DIALOGUE)]
       .filter((d) => !d.closest(`.cal-coque-avance, ${LISTE_FLOTTANTE}`)).length
     const minuteurs = []

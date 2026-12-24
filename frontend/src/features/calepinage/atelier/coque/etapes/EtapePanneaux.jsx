@@ -9,7 +9,7 @@ import { formatKwc, formatNumber, formatPercent } from '../../../../../lib/forma
 import { cibleAuModule } from '../../cibleAuModule'
 import { estAtelierPompage, libelleApresSourceCible, libelleSourceCible } from '../../contexteAtelier' // T4-X8-012 (une cible) — UNE table de mots pour la source de la cible
 import { kwh } from '../../../production/ResultatHeros.helpers'
-import { SurCarte } from '../emplacements'
+import { DansPanneau, SurCarte } from '../emplacements'
 import { ContexteCoque } from '../contexteCoque'
 import { BoutonMarine, CarteFlottante, Icone, Indicateur, Segmente } from '../primitives'
 import useTablette from '../useTablette'
@@ -925,7 +925,7 @@ function SourcesDesChiffres({ lus }) {
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
-function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, prixManquants = [], partPubliee = null, chiffrage = null, echecLecture = false, reessayerLecture = null }) {
+function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, prixManquants = [], partPubliee = null, chiffrage = null, echecLecture = false, reessayerLecture = null, dansTiroir = false }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
   const tablette = useTablette()
   const calculEnCours = !publiee && (enAttente || simulationEnCours)
@@ -978,7 +978,6 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   // carte et, carte repliée au téléphone, en « hors ligne » au bout des valeurs de la poignée (la phrase entière au lecteur d'écran).
   const horsLigne = publiee || lus.length === 0 ? null : figures.horsLigne
   if (horsLigne) resumeTiroir.push({ libelle: 'Calcul', valeur: horsLigne, court: horsLigne.split(', ').pop() }) // « hors ligne », « recalcul en cours »
-  usePublierResume(resumeTiroir)
   // T4-X9-006 — tailles différentes : la phrase du constructeur, UNE fois, en texte courant qui revient à la ligne dans la
   // bande (jamais dans une case de chiffre, qui débordait sous la pile de zoom).
   // R26-5 — le site compte plus que ce pan : TOTAL du site contre la conception, jamais ce pan seul (`phraseTaillesDeLaBande`).
@@ -1003,6 +1002,17 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   // Lot 59 (rejeu 25) — la pose simulée ne produit rien : LA réserve de l'étape Résultats, du même verdict servi ; les chiffres restent.
   const raisonsNulle = publiee ? null : raisonsProductionNulle(resultat)
   const nulleTexte = raisonsNulle ? [TITRE_PRODUCTION_NULLE, ...causesProductionNulle(raisonsNulle), GESTE_PRODUCTION_NULLE].join(' ') : null
+  // ACAL1807 — téléphone : les phrases sont en tête du tiroir ; réduit, la poignée en dit une en quelques mots, la plus grave d'abord.
+  if (dansTiroir) {
+    const avis = [
+      [echecLecture && !publiee ? 'La production simulée n’a pas pu être lue.' : null, 'Production simulée non lue'],
+      [nulleTexte, 'Aucune production simulée'], [aRefaireTexte, 'Simulation à refaire'], [incompleteTexte, 'Simulation incomplète'],
+      [nonRaccordesTexte, 'Panneaux non raccordés'], [phrase, 'Deux tailles différentes'],
+      [enCoursTexte, relectureArretee ? 'Simulation non suivie' : 'Simulation en cours'],
+    ]
+    for (const [valeur, court] of avis) if (valeur) resumeTiroir.push({ libelle: 'Avis', valeur, court, avis: true })
+  }
+  usePublierResume(resumeTiroir)
   if (lus.length === 0 && !phrase && !echecLecture && !aRefaireTexte && !enCoursTexte && !incompleteTexte && !nonRaccordesTexte && !nulleTexte) return null
   return (
     <CarteFlottante className="cal-pan-puce" data-testid="cal-sur-carte-resume">
@@ -1155,6 +1165,7 @@ export default function EtapePanneaux({
   // Lot 23 / O-2 — scène modifiée non enregistrée : la simulation servie est celle d'une AUTRE pose, jamais dite ici.
   const poseModifiee = usePoseModifiee(calepinageId)
   const tablette = useTablette()
+  const dansTiroir = Boolean(useContext(ContexteCoque)?.tiroir)
   useCarteSoleilALEntree(etat.soleil.carte != null, rafraichir) // ACAL1981 — partagé avec la coque en Expert (ACAL1984)
   // Un clic sur une carte de taille peut faire passer le constructeur d'un sens de pose à l'autre : l'écran le dit.
   const [avant, setAvant] = useState(null)
@@ -1172,6 +1183,15 @@ export default function EtapePanneaux({
       <Segmente libelle="Sens de pose" grand className="cal-segmente-pose" options={SENS_AVEC_PICTO}
         valeur={etat.orientation} raison={raisonLecture} onChange={(v) => { if (v !== etat.orientation) gestesEcran.orientation(v) }} />
     </div>
+  )
+  const puce = (
+    <PuceResume dansTiroir={dansTiroir} figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
+      aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} relectureArretee={servi.relectureArretee} incomplete={poseModifiee ? null : servi.incomplete}
+      partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente}
+      echecLecture={servi.resultatEchec} reessayerLecture={servi.relireResultatEchoue}
+      prixManquants={servi.prixManquants}
+      motifPart={luePart.donnees?.couverture_pct?.etat === 'omis' ? luePart.donnees?.motif : null}
+      partPubliee={servi.resultat ? partDeLaPosePubliee(servi.resultat, contexte?.chiffrage) : null} chiffrage={contexte?.chiffrage ?? null} />
   )
   return (
     <div className="cal-pan">
@@ -1213,14 +1233,10 @@ export default function EtapePanneaux({
           {etat.soleil.carte && <LegendeSoleil carte={etat.soleil.carte} g={g} builderApi={builderApi} />}
           <LecteurSoleil soleil={etat.soleil} g={g} />
         </CarteSoleil>
-        <PuceResume figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
-          aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} relectureArretee={servi.relectureArretee} incomplete={poseModifiee ? null : servi.incomplete}
-          partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente}
-          echecLecture={servi.resultatEchec} reessayerLecture={servi.relireResultatEchoue}
-          prixManquants={servi.prixManquants}
-          motifPart={luePart.donnees?.couverture_pct?.etat === 'omis' ? luePart.donnees?.motif : null}
-          partPubliee={servi.resultat ? partDeLaPosePubliee(servi.resultat, contexte?.chiffrage) : null} chiffrage={contexte?.chiffrage ?? null} />
+        {!dansTiroir && puce}
       </SurCarte>
+      {/* ACAL1807 — au téléphone la puce couvrait un tiers de la carte : elle se lit en tête du tiroir (chiffres, « ? », phrases entières). */}
+      {dansTiroir && <DansPanneau>{puce}</DansPanneau>}
     </div>
   )
 }

@@ -1309,7 +1309,7 @@
    Le bandeau d'alertes replié tient en deux lignes à toutes les étapes (R45-2 ne le faisait qu'à l'Électrique). */
 @media (max-width: 639px) {
   .cal-coque #rp9-studio-scene { --cal-statut-bande: 0px; }
-  .cal-coque #rp9-studio-scene:has(> .cal-coque-statut[data-masque='0'] #rp9-status:not(:empty):not([data-contredit='1'])) {
+  .cal-coque #rp9-studio-scene:has(> .cal-coque-statut[data-masque='0']:not([data-repete='1']) #rp9-status:not(:empty):not([data-contredit='1'])) {
     --cal-statut-bande: 44px;
   }
   .cal-coque:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut {
@@ -2061,5 +2061,19 @@
   .cal-coque .cal-cible-tactile { position: relative; }
   .cal-coque .cal-cible-tactile::after {
     content: ''; position: absolute; left: 50%; top: 50%; width: 100%; min-width: 44px; height: 44px; transform: translate(-50%, -50%);
+  }
+}
+
+/* ACAL1807 (390 × 664) — rien ne couvre la carte : l'avis de Panneaux tient en une seconde ligne de 16 px DANS la poignée de 44 px (le
+   tiroir garde ses 96 px) ; bande repliée, l'alerte « module hors catalogue » tient sur sa rangée de 44 px (197 px avant). Requête écrite « all and … » : même raison que ci-dessus. */
+@media all and (max-width: 639px) {
+  .cal-coque .cal-tiroir-poignee > .cal-tiroir-resume { min-width: 0; text-align: center; }
+  .cal-coque .cal-tiroir-avis { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--cal-or-texte); }
+  .cal-coque .cal-coque-statut[data-repete='1'] { display: none; }
+  .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > [data-testid='cal-a-regler-module'] { flex-direction: row; align-items: center; gap: 8px; padding: 0; }
+  .cal-coque .cal-coque-alertes[data-deplie='0'] [data-testid='cal-a-regler-module'] > p:first-child { flex: 1 1 0; min-width: 0; font-size: 0.75rem; line-height: 16px; }
+  .cal-coque .cal-coque-alertes[data-deplie='0'] [data-testid='cal-a-regler-module'] > p:first-child .cal-alerte-courte { display: inline; }
+  .cal-coque .cal-coque-alertes[data-deplie='0'] [data-testid='cal-a-regler-module'] > p + p {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
   }
 }

@@ -64,7 +64,7 @@ import { BoutonOr, BoutonMarine, Segmente, Tuile, Indicateur, SectionEtape } fro
 import { GLOSSAIRE_ONGLETS } from '../commun/glossaireOnglets'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { ETAPES, ESSENTIELS, ecranGuideDeOnglet, ongletDansLaFeuille, ongletsVisibles, vueParcours } from './parcoursGuide'
-import { ONGLETS, PARAM_ONGLET, ongletParCle, ongletsTries, resoudreOnglet } from './onglets'
+import { HAUTEUR_RESERVEE, ONGLETS, PARAM_ONGLET, ongletParCle, ongletsTries, resoudreOnglet } from './onglets'
 
 /* D-ACAL-177 : les panneaux de l'atelier vivent dans UN module. Sa première transformation sous vitest dure plus que le
    délai d'un test : on la paie ici, une fois, pour tout le fichier. */
@@ -142,7 +142,7 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
   })
 
   it('ACAL437 — Production et Pertes : le repli réserve la hauteur du contenu ; les autres onglets non', async () => {
-    for (const [cle, attendu] of [['production', '720px'], ['pertes', '720px'], ['pente', '']]) {
+    for (const [cle, attendu] of [['production', HAUTEUR_RESERVEE], ['pertes', HAUTEUR_RESERVEE], ['pente', '']]) {
       const entree = ONGLETS.find((o) => o.cle === cle)
       const original = entree.composant
       entree.composant = lazy(() => new Promise(() => {}))
@@ -1439,6 +1439,46 @@ describe('Lot 64 — « Guidé » fonctionne quand l’adresse porte ?mode=exper
     await waitFor(() => expect(screen.getByRole('button', { name: 'Guidé' })).toHaveAttribute('aria-pressed', 'true'))
     expect(screen.getByRole('button', { name: 'Expert' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByTestId('temoin-url').textContent).toBe('?onglet=verdict-electrique')
+  }, 60_000)
+})
+
+/* ACAL1253 — la duplication se confirme depuis « Avancé » : la liste « Lead de la copie » est un popover Radix (rôle
+   `dialog`, posé hors de la feuille). L'ouvrir ne referme pas la feuille ; un vrai dialogue ouvert depuis elle, si. */
+describe('ACAL1253 — « Avancé » reste ouvert quand une liste s’ouvre depuis lui', () => {
+  const rendre = async (popover) => {
+    mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+            renderAtelierPanneaux={() => (
+              <button type="button" onClick={() => {
+                const hote = document.createElement('div')
+                if (popover) hote.setAttribute('data-radix-popper-content-wrapper', '')
+                hote.setAttribute('data-testid', 'temoin-ouvert')
+                hote.innerHTML = '<div role="dialog"></div>'
+                document.body.appendChild(hote)
+              }}>Lead de la copie</button>
+            )} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByTestId('cal-rail-avance', {}, { timeout: DELAI_PANNEAU }))
+    const feuille = screen.getByRole('dialog', { name: 'Avancé' })
+    fireEvent.click(within(feuille).getByRole('button', { name: 'Lead de la copie' }))
+    // La feuille relit les dialogues 50, 400 puis 1 500 ms après le clic.
+    await act(() => new Promise((suite) => setTimeout(suite, 600)))
+  }
+  afterEach(() => { document.querySelectorAll('[data-testid="temoin-ouvert"]').forEach((n) => n.remove()) })
+
+  it('ACAL1253 — la liste déroulante (popover) laisse la feuille ouverte', async () => {
+    await rendre(true)
+    expect(screen.getByRole('dialog', { name: 'Avancé' })).toBeVisible()
+  }, 60_000)
+
+  it('ACAL1253 — un vrai dialogue ouvert depuis la feuille la referme toujours', async () => {
+    await rendre(false)
+    expect(screen.queryByRole('dialog', { name: 'Avancé' })).toBeNull()
   }, 60_000)
 })
 

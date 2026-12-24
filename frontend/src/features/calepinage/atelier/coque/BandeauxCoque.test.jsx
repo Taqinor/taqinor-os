@@ -3,7 +3,7 @@
    `data-ton="a-regler"` par zones.ts::direRefusModule) est posé à la main, comme il l'écrit ; la bande est jugée sur
    ce qu'elle LIT et CLIQUE. */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { render, screen, cleanup, act, fireEvent, within, waitFor } from '@testing-library/react'
 import { BandeauAlertes, StatutCarte } from './BandeauxCoque'
@@ -12,6 +12,8 @@ import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, margesCouvertes, RESERVE_PASTI
   PILE_BOUSSOLE_PX, PILE_BOUSSOLE_DECALAGE_PX, cadrerDansZoneLibre } from './cadrageZoneLibre'
 import { PART_VOLUME_ATELIER, apiCamera } from '@roofpro/cadrageToit'
 import EtapePanneaux, { CarteSoleil } from './etapes/EtapePanneaux'
+import { ContexteCoque } from './contexteCoque'
+import PanneauEtape from './PanneauEtape'
 import { publierLecturePret } from '../../commun/lecturePretAEnvoyer'
 import { readFileSync } from 'node:fs'
 import { MemoryRouter, useLocation } from 'react-router-dom'
@@ -22,6 +24,7 @@ import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
 import BandeauBrouillon from '../BandeauBrouillon'
 import { partSelonLaSimulation } from './etapes/panneaux/sources'
+import { Indicateur } from './primitives'
 
 const relances = []
 const MOTIF = 'Zone 1 : le module « Module 715 W » ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste.'
@@ -147,6 +150,33 @@ describe('ACAL2076 — Expert, étape Résultats : les onglets de résultat para
   })
 })
 
+/* ACAL1807 (reprise de la vérification) — puce en tête du tiroir, au téléphone : un libellé en une seule ligne débordait de
+   sa colonne et couvrait le « ? » voisin (390 px : toucher sans effet). jsdom ne met rien en page : on juge les règles des
+   vraies feuilles ; le toucher se mesure à l'écran. */
+describe('ACAL1807 — puce du tiroir : aucun libellé ne sort de sa colonne, le « ? » reste au-dessus', () => {
+  const styles = []
+  afterEach(() => { styles.splice(0).forEach((s) => s.remove()) })
+
+  it('le libellé revient à la ligne dans sa colonne ; le bouton « ? » passe au-dessus de ce qui le suit', () => {
+    for (const nom of ['50-coque-atelier.css', '52-etape-panneaux.css']) {
+      const style = document.createElement('style')
+      style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${nom}`, 'utf8')
+      document.head.appendChild(style)
+      styles.push(style)
+    }
+    const { container } = render(
+      <div className="cal-coque"><div className="cal-panneau-etape"><div className="cal-pan-puce">
+        <Indicateur libelle={<>De la consommation<button type="button">?</button></>} valeur="53 %" />
+      </div></div></div>)
+    const libelle = getComputedStyle(container.querySelector('.cal-indicateur-libelle'))
+    expect(libelle.whiteSpace).toBe('normal')
+    expect(libelle.minWidth).toBe('0px')
+    const bouton = getComputedStyle(container.querySelector('.cal-indicateur-libelle > button'))
+    expect(bouton.position).toBe('relative')
+    expect(bouton.zIndex).toBe('1')
+  })
+})
+
 /* ACAL2138 — la pastille d'état (`#rp9-status`, écrite par le script) : au téléphone elle peut être coupée ; son texte entier
    reste lisible en `title`. Le script ne tourne pas sous vitest : on écrit le noeud à la main, comme il l'écrit. */
 describe('ACAL2138 — StatutCarte : message long, title entier', () => {
@@ -219,6 +249,27 @@ describe('Lot 48 — la coque porte `data-scene-courte` selon la hauteur de la s
     expect(t.coque.hasAttribute('data-scene-courte')).toBe(false)
   })
 })
+
+describe('ACAL1824 — la bande d’alertes posée sur la carte compte dans la marge du haut (1180 × 820)', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+  const poser = () => {
+    document.body.innerHTML = `<div class="cal-coque"><div data-testid="cal-barre-projet"></div>
+      <div class="cal-coque-alertes"></div><div id="rp9-map"></div></div>`
+    boite(document.getElementById('rp9-map'), [0, 0, 1180, 820])
+    boite(document.querySelector('[data-testid="cal-barre-projet"]'), [16, 16, 1164, 76])
+  }
+  it('bande sous le bandeau du projet : le toit se cadre sous elle', () => {
+    poser()
+    boite(document.querySelector('.cal-coque-alertes'), [16, 92, 1164, 156])
+    expect(margesCouvertes(document).haut).toBe(156)
+  })
+  it('bande masquée (boîte vide) : la marge reste celle du bandeau du projet', () => {
+    poser()
+    boite(document.querySelector('.cal-coque-alertes'), [0, 0, 0, 0])
+    expect(margesCouvertes(document).haut).toBe(76)
+  })
+})
+
 describe('Lot 48 — zone libre de la scène courte : le toit reste cadré dans l’espace qui reste', () => {
   const DOM = (courte) => `<div class="cal-coque" data-scene-courte="${courte}"><nav data-testid="cal-rail-etapes"></nav><div id="rp9-map"></div>
     <div class="cal-coque-sur-carte"><div class="cal-pan-puce"></div><div class="cal-carte-soleil"><button class="cal-soleil-puce"></button></div></div>
@@ -454,6 +505,14 @@ describe('Lot 49 — placementTelephone : un seul placement, bandes calculées, 
     expect(placementTelephone({ hauteur: 128, pieces: PANNEAUX, toit: true }).pieces.puce.etat).toBe('posee') // seulement pour ne pas déborder
   })
 
+  // 390 × 560 avec le bandeau du brouillon : boîte de 63 px ; la puce (8 + 44) y tient, elle reste.
+  it('ACAL2121 : scène de 63 px à Panneaux, la puce du soleil tient dans la scène et reste posée', () => {
+    const pl = placementTelephone({ hauteur: 63, pieces: PANNEAUX, toit: true })
+    expect(pl.pieces.puce.etat).toBe('posee')
+    expect(pl.pieces.puce.bas + pl.pieces.puce.hauteur).toBeLessThanOrEqual(63)
+    expect(sansRecouvrement(pl, 63)).toBe('')
+  })
+
   // CI 50498196658 (ACAL1824, 390 × 664) — la consigne du tracé (#rp9-etat-vide, « 1 · Localisez le toit… ») passait sous la
   // barre d'outils : elle n'était pas dans le placement. Elle entre dans la bande du haut, sous l'adresse.
   it('consigne du tracé : pièce de la bande du haut sous l’adresse, repliée après les chiffres, avant les gestes', () => {
@@ -582,24 +641,6 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     expect(t.coque.getAttribute('data-pl-libre')).toBe('122,318')
     expect(t.coque.getAttribute('data-pl-toit-min')).toBe('1')
     expect(t.coque.hasAttribute('data-pl-trop-petit')).toBe(false) // Lot 52 : jamais à 390 × 664
-  })
-
-  // ACAL1807 — fenêtre courte : la puce de Panneaux qui ne fait que redire la poignée du tiroir quitte la carte.
-  it('fenêtre courte : la puce de Panneaux sans phrase, redite par la poignée, se replie ; une phrase ou une poignée vide la gardent', () => {
-    telephone(true)
-    const t = monterCoque()
-    const puce = t.coque.querySelector('.cal-sur-carte-resume')
-    const tiroir = t.coque.querySelector('.cal-panneau-etape')
-    const remesurer = () => act(() => { window.dispatchEvent(new Event('resize')) })
-    puce.classList.add('cal-pan-puce')
-    remesurer()
-    expect(t.coque.getAttribute('data-pl-resume')).toBe('posee') // poignée sans les valeurs : la puce reste
-    tiroir.insertAdjacentHTML('beforeend', '<span class="cal-tiroir-resume">2 panneaux</span>')
-    remesurer()
-    expect(t.coque.getAttribute('data-pl-resume')).toBe('masquee')
-    puce.insertAdjacentHTML('beforeend', '<p class="cal-pan-puce-phrase">Simulation à refaire.</p>')
-    remesurer()
-    expect(t.coque.getAttribute('data-pl-resume')).toBe('posee') // un avertissement ne se tait jamais
   })
 
   it('390 × 664 avec brouillon (128 px) : la pastille cède sa bande (0 px), les chiffres sont masqués, la barre reste', () => {
@@ -953,6 +994,12 @@ describe('BandeauAlertes — « En savoir plus » quand la phrase est coupée en
     vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function () { return lu.call(this) ? 300 : 0 })
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function () { return lu.call(this) ? 1 : 0 })
     render(<BandeauAlertes><p className="sr-only" aria-live="polite">Statut long</p><p>Phrase courte.</p></BandeauAlertes>)
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: 'En savoir plus' })).toBeNull()
+  })
+  it('ACAL2121 : l’annonce `sr-only` (1 px, toujours « coupée ») n’offre rien à déplier', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function large() { return this.classList.contains('sr-only') ? 300 : 0 })
+    render(<BandeauAlertes><p className="sr-only">Brouillon trouvé.</p><div><p>Brouillon non enregistré</p></div></BandeauAlertes>)
     await act(async () => {})
     expect(screen.queryByRole('button', { name: 'En savoir plus' })).toBeNull()
   })
@@ -1511,5 +1558,106 @@ describe('Feuille « Avancé » — une liste de choix ouverte depuis elle ne la
     await act(async () => { fireEvent.click(screen.getByText('Ouvrir un dialogue')) })
     await passer(1600)
     expect(feuille()).toBeNull()
+  })
+})
+
+/* ACAL1807 — au téléphone (tiroir du bas), la puce de Panneaux est EN TÊTE DU TIROIR, jamais sur la carte : chiffres, « Pourquoi ce
+   chiffre ? », « De la consommation » et phrases y sont ; réduit, la poignée dit l'avis en quelques mots. */
+describe('ACAL1807 — la puce de Panneaux quitte la carte du téléphone sans rien perdre', () => {
+  beforeEach(() => {
+    const sonde = document.createElement('div')
+    sonde.id = 'sonde-1807'
+    sonde.innerHTML = '<p id="rp9-reco-panels">12 × 580 W</p><p id="rp9-reco-kwc">6,96 kWc</p><p id="rp9-reco-prod">11 480 kWh/an</p><p id="rp9-reco-cover">82 %</p><input id="rp9-need-input" value="12">'
+    document.body.appendChild(sonde)
+  })
+  afterEach(() => { document.getElementById('sonde-1807')?.remove(); vi.restoreAllMocks(); document.head.querySelectorAll('style').forEach((s) => s.remove()) })
+
+  function Coque({ tiroir, deplie }) {
+    const [surCarte, setSurCarte] = useState(null)
+    const [panneau, setPanneau] = useState(null)
+    const [resume, publierResume] = useState(null)
+    const valeur = useMemo(() => ({ noeuds: { surCarte, panneau }, prendrePied: () => () => {}, publierResume, tiroir }), [surCarte, panneau, tiroir])
+    return (
+      <MemoryRouter><ContexteCoque.Provider value={valeur}><div className="cal-coque">
+        <div ref={setSurCarte} data-testid="calque" />
+        <PanneauEtape titre="Panneaux" refCorps={setPanneau} tiroir={tiroir} deplie={deplie} resume={resume}><EtapePanneaux calepinageId={1807} /></PanneauEtape>
+      </div></ContexteCoque.Provider></MemoryRouter>)
+  }
+  async function ouvrir({ resultat = { simule: false }, tiroir = true, deplie = false } = {}) {
+    for (const nom of ['designContext', 'cibleFactures', 'modulesDisponibles', 'entreeElectrique', 'explications', 'couverture']) {
+      vi.spyOn(calepinageApi.calepinages, nom).mockResolvedValue({ data: {} })
+    }
+    vi.spyOn(calepinageApi.calepinages, 'resultat').mockResolvedValue({ data: resultat })
+    const r = render(<Coque tiroir={tiroir} deplie={deplie} />)
+    const puce = await screen.findByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('12'))
+    return { ...r, puce, calque: screen.getByTestId('calque'), corps: r.container.querySelector('.cal-panneau-etape-corps') }
+  }
+  const PERIMEE = { simule: false, simulation_perimee: true, production: null, pose: null }
+
+  it('sans phrase : rien sur la carte ; les quatre chiffres et leurs « ? » en tête du tiroir', async () => {
+    const t = await ouvrir()
+    expect(t.calque.querySelector('.cal-pan-puce')).toBeNull()
+    expect(t.corps.firstElementChild.contains(t.puce)).toBe(true)
+    expect(t.puce).toHaveTextContent('De la consommation')
+    expect(within(t.puce).getAllByRole('button', { name: /Pourquoi ce chiffre/ })).toHaveLength(4)
+    expect(screen.getByTestId('cal-tiroir-resume')).toHaveTextContent('12 panneaux')
+    expect(t.container.querySelector('.cal-tiroir-avis')).toBeNull()
+  })
+
+  it('avec phrase : la carte reste libre, la phrase entière est dans le tiroir, la poignée réduite la nomme', async () => {
+    const t = await ouvrir({ resultat: PERIMEE })
+    await waitFor(() => expect(t.puce).toHaveTextContent('Simulation à refaire : le toit ou un réglage'))
+    expect(t.calque.querySelector('.cal-pan-puce')).toBeNull()
+    expect(t.container.querySelector('.cal-tiroir-avis').textContent).toBe('Simulation à refaire · toucher pour lire')
+    const poignee = screen.getByRole('button', { name: 'Agrandir ou réduire le panneau du bas' })
+    expect(document.getElementById(poignee.getAttribute('aria-describedby').split(' ')[0])).toHaveTextContent('Relancez-la à l’étape Les résultats.')
+  })
+
+  it('tiroir ouvert : la poignée ne répète pas l’avis lu juste dessous', async () => {
+    const t = await ouvrir({ resultat: PERIMEE, deplie: true })
+    await waitFor(() => expect(t.puce).toHaveTextContent('Simulation à refaire'))
+    expect(t.container.querySelector('.cal-tiroir-avis')).toBeNull()
+  })
+
+  it('bureau et tablette : la puce reste sur la carte', async () => {
+    const t = await ouvrir({ resultat: PERIMEE, tiroir: false })
+    expect(t.calque.contains(t.puce)).toBe(true)
+  })
+
+  it('feuilles : dans le tiroir la puce est dans le flux ; alerte « module hors catalogue » sur une rangée au téléphone', async () => {
+    const lire = (f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')
+    const s = document.createElement('style')
+    // jsdom n'évalue pas les largeurs : le bloc téléphone de la tâche est chargé tel quel, sans sa requête.
+    const f56 = lire('56-coque-responsive.css')
+    const bloc = f56.slice(f56.indexOf('@media', f56.indexOf('ACAL1807 (390 × 664) — rien ne couvre la carte')))
+    s.textContent = `${lire('50-coque-atelier.css')}\n${lire('52-etape-panneaux.css')}\n${bloc.slice(bloc.indexOf('{') + 1, bloc.indexOf('\n}\n'))}`
+    document.head.appendChild(s)
+    const t = await ouvrir()
+    expect(getComputedStyle(t.puce).position).toBe('static')
+    cleanup()
+    const m = monter('toit')
+    await m.ecrire(MOTIF)
+    const ligne = screen.getByTestId('cal-a-regler-module')
+    expect(getComputedStyle(ligne).flexDirection).toBe('row')
+    expect(getComputedStyle(ligne.querySelector('.cal-alerte-courte')).display).toBe('inline')
+    expect(getComputedStyle(ligne.querySelector('p + p')).height).toBe('1px') // le motif entier attend « En savoir plus »
+    m.container.querySelector('.cal-coque-alertes').setAttribute('data-deplie', '1')
+    expect(getComputedStyle(ligne.querySelector('.cal-alerte-courte')).display).toBe('none')
+    expect(getComputedStyle(ligne.querySelector('p + p')).height).not.toBe('1px')
+  })
+
+  it('étape Toit : la note sur la carte ne redit pas le motif que la bande porte déjà ; un autre message y reste', async () => {
+    const { container } = render(
+      <div className="cal-coque" data-etape="toit"><BandeauAlertes /><StatutCarte /><p id="rp9-pan-module-erreur" hidden /></div>)
+    const note = container.querySelector('.cal-coque-statut')
+    const dire = (texte) => act(async () => { container.querySelector('#rp9-status').textContent = texte; await Promise.resolve() })
+    await dire(MOTIF)
+    expect(note).toHaveAttribute('data-repete', '0') // la bande ne dit encore rien : la note est seule à le dire
+    const erreur = container.querySelector('#rp9-pan-module-erreur')
+    await act(async () => { erreur.textContent = MOTIF; erreur.dataset.code = 'module-absent'; erreur.hidden = false; await Promise.resolve() })
+    expect(note).toHaveAttribute('data-repete', '1')
+    await dire('Toit tracé.')
+    expect(note).toHaveAttribute('data-repete', '0')
   })
 })

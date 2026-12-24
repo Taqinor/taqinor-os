@@ -25,7 +25,8 @@ export function margesCouvertes(racine = typeof document !== 'undefined' ? docum
   if (place) return place
   const barreOutils = boite('[data-testid="cal-barre-outils-carte"]')
   const marges = {
-    haut: pixels(boite('[data-testid="cal-barre-projet"]')?.bottom - carte.top),
+    // ACAL1824 — la bande d'alertes est aussi posée SUR la carte, sous le bandeau du projet (« Cible estimée », 1 180 × 820).
+    haut: Math.max(pixels(boite('[data-testid="cal-barre-projet"]')?.bottom - carte.top), pixels(boite('.cal-coque-alertes')?.bottom - carte.top)),
     gauche: rail && rail.height > rail.width ? pixels(rail.right - carte.left) : 0,
     droite: pixels(carte.right - boite('#rp9-studio-inspecteur:not([data-tiroir="1"])')?.left),
     bas: Math.max(pixels(carte.bottom - barreOutils?.top), hauteurCouverteParTiroir(racine)),
@@ -246,8 +247,6 @@ function placer(H, pieces, toit, verrousDonnes, replieSoleil = false) {
     for (const nom of ['soleil', 'lecteur']) {
       if (etats[nom] === 'posee' && !verrousDonnes.has(nom)) { etats[nom] = 'puce'; replis.push(`${nom}:puce`) }
     }
-    // Les chiffres déjà dits par la poignée (`doublon`) quittent la carte : ≥ 45 % de la fenêtre reste sans pièce.
-    if (etats.resume === 'posee' && pieces.resume.doublon) { etats.resume = 'masquee'; replis.push('resume:masquee') }
   }
   majPuce()
   const besoin = toit ? ZONE_TOIT_MIN_PX : 0
@@ -267,7 +266,10 @@ function placer(H, pieces, toit, verrousDonnes, replieSoleil = false) {
     d = disposer(H, pieces, etats)
   }
   // Tout replié et la scène déborde encore (boîte de 40 px) : la puce cède en tout dernier, plutôt que de sortir de la scène.
-  if (d.libre.hauteur < 0 && etats.puce === 'posee' && !verrous.has('puce')) {
+  // ACAL2121 — sortir de la scène (ou toucher les pièces du haut), pas seulement ne laisser aucune zone libre (390 × 560 : 63 px).
+  const haut = d.libre.haut - ECART_PX
+  const occupe = haut + (H - d.libre.bas - ECART_PX) + (haut > 0 ? ECART_PX : 0)
+  if (occupe > H && etats.puce === 'posee' && !verrous.has('puce')) {
     etats.puce = 'masquee'
     replis.push('puce:masquee')
     d = disposer(H, pieces, etats)
@@ -279,7 +281,7 @@ function placer(H, pieces, toit, verrousDonnes, replieSoleil = false) {
 }
 
 /** Lot 49 — le placement des pièces au téléphone (voir l'en-tête). `hauteur` : boîte utile (px) ; `pieces` :
-    `{ nom: { present, hauteur, doublon? } }` ; `toit` : un toit est à cadrer ; `soleilOuvert` : la puce du soleil a été touchée (la
+    `{ nom: { present, hauteur } }` ; `toit` : un toit est à cadrer ; `soleilOuvert` : la puce du soleil a été touchée (la
     carte et le lecteur reviennent, la puce reste pour refermer, d'autres pièces cèdent la place ; sans bande pour elle, elle
     se pose par-dessus le toit : `soleilDessus`). Rend `{ pieces: { nom: { etat, bande, rang, haut | bas, hauteur } },
     libre: { haut, bas, hauteur }, replis, toitMinimal, deborde, tropPetit, soleilDessus? }`,
