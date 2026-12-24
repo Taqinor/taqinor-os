@@ -68,6 +68,7 @@ SEMAINE_FIN = datetime.date(2026, 6, 7)
 
 # ── Gardes de validation MODÈLE ───────────────────────────────────────────────
 
+
 class TestIndispoGuards(TestCase):
     def setUp(self):
         self.company = make_company()
