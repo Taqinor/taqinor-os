@@ -163,6 +163,18 @@ class LienWhatsappTests(TestCase):
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual(r.json()['body'], 'Tuile fêlée côté nord.')
 
+    def test_technicien_d_un_autre_chantier_ne_note_pas_cette_intervention(self):
+        """Critique du lot 3 : seul le technicien de l'intervention (ou son
+        équipe) y écrit ; un autre technicien de la société est refusé."""
+        from apps.installations.models import InterventionActivity
+        iv = self._intervention()
+        autre = self._user(self.company, 'Technicien')
+        avant = InterventionActivity.objects.filter(intervention=iv).count()
+        r = _auth(autre).post(
+            f'{INTERVENTIONS}{iv.pk}/noter/', {'body': 'Note hors équipe.'}, format='json')
+        self.assertIn(r.status_code, (403, 404), r.content)
+        self.assertEqual(InterventionActivity.objects.filter(intervention=iv).count(), avant)
+
     def test_lien_rapport_refuse_au_technicien_403_en_clair(self):
         from apps.installations.views.intervention_liens import (
             MESSAGE_LIEN_RAPPORT_AU_BUREAU)
