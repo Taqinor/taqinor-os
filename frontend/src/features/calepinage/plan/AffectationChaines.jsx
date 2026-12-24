@@ -572,12 +572,13 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
       corps: { affectation_manuelle: lignesPosees },
       lecture,
       geste: true,
-      sansRelecture: true,
-      apres: (r) => {
-        appliquerResultat(r.data)
+      sansRelecture: lignesPosees.length === 0, // une liste vide relue ne prouve pas que le raccordement est calculé
+      // Réponse perdue mais saisie retrouvée (`r` nul) : le calcul est relu sur `resultat/`.
+      apres: (r) => Promise.resolve(r ?? calepinageApi.calepinages.resultat(id)).then((res) => {
+        appliquerResultat(res.data)
         setEnregistre(annonce)
         setRelectureEntree((n) => n + 1)
-      },
+      }),
       refus: (err, phrase) => setErreursChamp(refusAffectation(err, defaut, phrase)),
     })
   }

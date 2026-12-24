@@ -45,9 +45,18 @@ export const PORTE_RACCORDEMENT = {
 /** Vrai quand le serveur n'a rien refusé : pas de réponse (délai, réseau) ou erreur 5xx. Un refus est un 4xx. */
 export const sansRefus = (err) => !err?.response || err.response.status >= 500
 
+/** L'affectation relue, sans les centres `cx`/`cy` que le serveur ajoute aux lignes envoyées sans (`memoriser_centres`). */
+const sansCentresAjoutes = (servies, envoyees) => (!Array.isArray(servies) ? servies : servies.map((ligne, rang) => {
+  const envoyee = envoyees?.[rang]
+  if (!estObjet(ligne) || !estObjet(envoyee) || !rien(envoyee.cx) || !rien(envoyee.cy)) return ligne
+  const { cx: _cx, cy: _cy, ...reste } = ligne
+  return reste
+}))
+
 /** Chaque clé envoyée se retrouve-t-elle telle quelle dans le document relu ? */
-export const estEnregistre = (corps, lu) => Object.entries(corps).every(([cle, v]) => (
-  memeReglage(lu?.[cle], typeof v === 'string' ? v.trim() : v))) // le serveur range un texte sans ses espaces de bord
+export const estEnregistre = (corps, lu) => Object.entries(corps).every(([cle, v]) => memeReglage(
+  cle === 'affectation_manuelle' ? sansCentresAjoutes(lu?.[cle], v) : lu?.[cle],
+  typeof v === 'string' ? v.trim() : v)) // le serveur range un texte sans ses espaces de bord
 
 /** La phrase d'une écriture restée sans réponse (ou jamais relue) ; `null` quand le serveur a répondu un refus. */
 export function phraseSansReponse(err) {
@@ -174,7 +183,7 @@ export const conflitsEnMots = (conflits, candidats, { libelles = {}, mots = {} }
  * cette carte a elle-même enregistré depuis cette lecture (on n'entre jamais en conflit avec soi-même).
  * Rend `{ res, corps }`, ou `{ conflits, corps, lue }` ; lève le refus du serveur tel quel. Sans réponse (ou 5xx), le
  * document est relu : la saisie y est ⇒ `{ res: null, corps, retrouve: true }` ; sinon l'erreur est levée avec sa phrase.
- * `sansRelecture` : l'écran a besoin du CALCUL de la réponse (affectation des chaînes), une relecture ne le remplace pas.
+ * `sansRelecture` : l'entrée relue ne prouve pas le CALCUL attendu (liste vidée : raccordement automatique).
  */
 export async function ecrireAvecJeton(id, porte, { corps, lecture, depart, geste, config, sansRelecture = false }, propre = {}) {
   const base = { ...(lecture?.entree ?? {}), ...propre }

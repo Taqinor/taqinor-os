@@ -16,7 +16,7 @@
 
    La charge utile du `resultat` vient du contrat COMMITTÉ
    `apps/calepinage/contract_samples/calepinage_resultat.json` (PACT10/13). */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { reponseContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
@@ -36,6 +36,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 }))
 
 import calepinageApi from '../../../api/calepinageApi'
+import { PAS_RETROUVE } from '../electrique/ecritureElectrique'
 import AffectationChaines, { BarreRaccordement } from './AffectationChaines'
 import {
   couleurParModule, identifiantDeNumero, libelleGroupe, marquerModules, renumeroter,
@@ -614,6 +615,41 @@ describe('AffectationChaines (CAL234) — enregistrer et revenir à l’auto', (
     })
     expect(screen.getByTestId(`cal234-module-${B1}`))
       .toHaveAttribute('data-source', 'affectation manuelle')
+  })
+
+  /* Sans réponse, l'affectation a pu être écrite : l'entrée est relue (le serveur ajoute `cx`/`cy` aux lignes rangées,
+     `services/chaines.py::memoriser_centres`), puis le calcul vient de `resultat/`. */
+  it.each([
+    ['rangée avec ses centres : enregistrée, le calcul relu s’affiche', 2, true],
+    ['portant une autre chaîne : pas dite enregistrée', 1, false],
+  ])('écriture sans réponse, entrée relue %s', async (_cas, chaineServie, enregistree) => {
+    const contrat = exempleContrat('calepinage', 'calepinage_entree_electrique')
+    const { entreeElectrique, enregistrerEntreeElectrique } = calepinageApi.calepinages
+    onTestFinished(() => { entreeElectrique.mockReset(); enregistrerEntreeElectrique.mockReset() })
+    let entree = { ...contrat.entree, affectation_manuelle: [] }
+    calepinageApi.calepinages.entreeElectrique.mockImplementation(async () => ({ data: { ...contrat, entree } }))
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockImplementation(async (id, corps) => {
+      entree = { ...entree, affectation_manuelle: corps.affectation_manuelle.map((l) => ({ ...l, chaine: chaineServie, cx: 1.2, cy: 0.5 })) }
+      calepinageApi.calepinages.resultat.mockResolvedValue(resultatAvecManuelle([B1], { chaine: 2, mppt: 2, onduleur: 1 }))
+      throw Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' })
+    })
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    glisserSur([B1])
+    saisir('chaine', '2')
+    saisir('mppt', '2')
+    saisir('onduleur', '1')
+    fireEvent.click(screen.getByTestId('cal234-affecter'))
+    await waitFor(() => expect(screen.getByTestId('cal234-enregistrer')).not.toBeDisabled())
+    fireEvent.click(screen.getByTestId('cal234-enregistrer'))
+    if (enregistree) {
+      expect(await screen.findByTestId('cal234-enregistre')).toHaveTextContent('Affectation manuelle enregistrée.')
+      expect(screen.getByTestId(`cal234-module-${B1}`)).toHaveAttribute('data-source', 'affectation manuelle')
+      expect(screen.queryByTestId('cal234-erreur-affectation')).toBeNull()
+    } else {
+      expect(await screen.findByTestId('cal234-erreur-affectation')).toHaveTextContent(PAS_RETROUVE)
+      expect(screen.queryByTestId('cal234-enregistre')).toBeNull()
+    }
   })
 
   it('relancer l’auto n’écrase rien sans confirmation explicite', async () => {
