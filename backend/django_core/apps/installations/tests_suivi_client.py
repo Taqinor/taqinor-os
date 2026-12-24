@@ -72,7 +72,12 @@ class SuiviClientTests(TestCase):
         call_command('init_roles', verbosity=0)
         self.directeur = self._user('Directeur')
         self.commercial = self._user('Commercial', first_name='Salma')
-        self.chef = self._user('Technicien', first_name='Hamza', username='hamza.connexion')
+        # PC5-03 (décision de l'orchestrateur, tour 5) et critique M3 : un
+        # prénom qui n'est que le début de l'identifiant d'un compte SANS nom
+        # de famille n'est pas servi au client. Le chef de ce jeu a donc son
+        # nom de famille (jamais montré), comme un vrai compte renseigné.
+        self.chef = self._user('Technicien', first_name='Hamza', last_name='Alami',
+                               username='hamza.connexion')
         n = next(_seq)
         client = Client.objects.create(
             company=self.company, nom='Bennani', prenom='Youssef',
@@ -101,10 +106,11 @@ class SuiviClientTests(TestCase):
             fenetre_debut=time(8, 0), fenetre_fin=time(9, 0))
         self.token = self.interv.ensure_lien_client_token()
 
-    def _user(self, nom, first_name='', username=None):
+    def _user(self, nom, first_name='', username=None, last_name=''):
         return User.objects.create_user(
             username=username or f'acht1370-{next(_seq)}', password='x', company=self.company,
-            first_name=first_name, role=Role.objects.get(company=self.company, nom=nom))
+            first_name=first_name, last_name=last_name,
+            role=Role.objects.get(company=self.company, nom=nom))
 
     def _personnel(self, user=None, inst=None):
         return _auth(user or self.directeur).get(f'{BASE}{(inst or self.inst).id}/suivi-client/')
@@ -170,6 +176,35 @@ class SuiviClientTests(TestCase):
         self.assertNotIn('Salma', self._public().content.decode())
         self.assertNotIn('data:image', self._public().content.decode())
         self.assertEqual(corps['client_nom'], 'Bennani')
+
+    def test_acht1508_signature_presente_au_bureau_absente_de_toute_reponse_publique(self):
+        """Cochage à l'aveugle (tour 5) — la preuve sur un chantier dont
+        l'acte de réception EST signé (et dont le chantier porte aussi un
+        tracé) : l'image est servie au bureau qui a le droit
+        (``chantiers/<id>/reception/``), et n'est dans AUCUNE réponse de la
+        page du client — ni la porte publique, ni l'aperçu « ce que voit le
+        client »."""
+        from django.apps import apps as registre
+        from django.utils import timezone
+        trace = 'data:image/png;base64,iVBORw0KGgoTRACEDUCLIENT='
+        acte = registre.get_model('documents', 'ActeContractuel')
+        pv, _ = acte.objects.get_or_create(
+            company=self.company, chantier=self.inst, type='pv_reception')
+        acte.objects.filter(pk=pv.pk).update(
+            statut='signe', signe_le=timezone.now(), signataire_nom='Omar Chraibi',
+            signature_client=trace, mode_signature='sur_place')
+        Installation.objects.filter(pk=self.inst.pk).update(
+            signature_client=trace, signe_le=timezone.now(), signataire_nom='Omar Chraibi')
+        bureau = _auth(self.directeur).get(f'{BASE}{self.inst.pk}/reception/')
+        self.assertEqual(bureau.status_code, 200, bureau.content)
+        self.assertEqual(bureau.json()['signature']['image'], trace)  # présente avec le droit
+        public, apercu = self._public(), self._personnel()
+        self.assertEqual((public.status_code, apercu.status_code), (200, 200))
+        for reponse in (public, apercu):
+            texte = reponse.content.decode()
+            self.assertNotIn('data:image', texte)
+            self.assertNotIn('TRACEDUCLIENT', texte)
+            self.assertNotIn('Omar Chraibi', texte)
 
     # ── ACHT1520 — garanties et « Dernières nouvelles » ─────────────────────
     def test_garanties_reelles_sinon_aucune_ligne(self):
@@ -403,16 +438,22 @@ class SuiviClientTests(TestCase):
         Installation.objects.filter(pk=self.inst.pk).update(duree_pose_jours=5)
         self.assertEqual(self._public().json()['suivi_client']['pose']['duree_jours'], 5)
 
-    def test_date_de_signature_celle_de_la_fiche_meme_sans_jalon_saisi(self):
-        """Sans ``date_signature``, la page du client dit la même date que la
-        frise de la fiche (création du chantier), jamais ``null``."""
-        from django.utils import timezone
+    def test_date_de_signature_enregistree_ou_absente_jamais_la_creation(self):
+        """ACHT1520 — ROUGE sans la correction : sans date de signature, la
+        page disait « Votre devis est signé. » au jour de la création du
+        chantier et le bloc « Dernières nouvelles » ne disparaissait jamais.
+        L'acceptation du devis, elle, est une vraie date."""
         Installation.objects.filter(pk=self.inst.pk).update(
             date_signature=None, date_materiel_commande=None)
-        self.inst.refresh_from_db()
-        etapes = {e['cle']: e for e in self._public().json()['suivi_client']['etapes']}
-        self.assertEqual(etapes['signe']['date'],
-                         timezone.localtime(self.inst.date_creation).date().isoformat())
+        Devis.objects.filter(pk=self.inst.devis_id).update(date_acceptation=None)
+        corps = self._public().json()['suivi_client']
+        self.assertEqual((corps['etapes'][0]['etat'], corps['etapes'][0]['date']), ('fait', None))
+        self.assertEqual(corps['nouvelles'], [])
+        Devis.objects.filter(pk=self.inst.devis_id).update(date_acceptation=date(2026, 11, 20))
+        corps = self._public().json()['suivi_client']
+        self.assertEqual(corps['etapes'][0]['date'], '2026-11-20')
+        self.assertEqual([(n['date'], n['texte']) for n in corps['nouvelles']],
+                         [('2026-11-20', 'Votre devis est signé.')])
 
     def test_visite_technique_faite_dans_les_nouvelles_sinon_omise(self):
         from django.utils import timezone
@@ -449,7 +490,9 @@ class SuiviClientTests(TestCase):
         """Racine publique ``technicien_nom`` : le prénom SEUL, sinon ``null`` ;
         jamais l'identifiant, un courriel ni la raison sociale."""
         self.assertEqual(self._public().json()['technicien_nom'], 'Hamza')
+        self.assertNotIn('Alami', self._public().content.decode())
         for champs in ({'first_name': '', 'last_name': ''},
+                       {'first_name': 'Hamza', 'last_name': ''},  # PC5-03 : début de l'identifiant
                        {'first_name': 'hamza.connexion', 'last_name': ''},
                        {'first_name': 'hamza@example.invalid', 'last_name': ''},
                        {'first_name': 'hamza', 'last_name': '', 'email': 'hamza@example.invalid'}):

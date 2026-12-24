@@ -912,12 +912,14 @@ class ComplementsDetailTests(TestCase):
         self.assertEqual(frise['receptionne']['mention'], 'avec le client')
         self.assertEqual(frise['cloture']['mention'], 'tout est payé')
 
-    def test_acht1510_signe_sans_date_lit_la_creation_du_chantier(self):
+    def test_acht1520_signe_sans_source_ne_dit_jamais_la_creation(self):
+        """ROUGE sans la correction : « Signé » portait la date de création du
+        chantier."""
         Installation.objects.filter(pk=self.inst.pk).update(
             date_signature=None, date_creation=datetime.datetime(
                 2026, 11, 30, 10, 0, tzinfo=datetime.timezone.utc))
         signe = self._detail()['frise'][0]
-        self.assertEqual((signe['cle'], signe['date']), ('signe', '2026-11-30'))
+        self.assertEqual((signe['cle'], signe['date'], signe['mention']), ('signe', None, None))
 
     def test_frise_installe_jamais_avant_la_date_de_pose(self):
         """Rejeu R6 (fiche Kasbah) — une fin de pose antérieure à la date de
@@ -1029,7 +1031,7 @@ class ComplementsDetailTests(TestCase):
         poser(statut=Installation.Statut.EN_COURS, date_pose_prevue=None)
         self.assertEqual(en_cours(self._detail()['frise']), jour.isoformat())
 
-    def test_signe_lit_l_acceptation_du_devis_avant_la_creation(self):
+    def test_signe_lit_l_acceptation_du_devis_sans_date_de_signature(self):
         Installation.objects.filter(pk=self.inst.pk).update(date_signature=None)
         Devis.objects.filter(pk=self.inst.devis_id).update(
             date_acceptation=datetime.date(2026, 11, 20))

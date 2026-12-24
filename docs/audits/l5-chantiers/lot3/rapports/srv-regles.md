@@ -239,3 +239,47 @@ Défaut du TEST, pas de la vue : son intervention n'avait ni le Technicien comme
 ### P45-02 — liste des équipes pour qui ouvre le Planning
 
 `views/equipe.py::LectureDesEquipes`, sur la seule action `list` : passe un rôle du module, ou le profil qui lit les chantiers par l'octroi de la vue chantier sans être réduit à la vue d'état (Admin Ventes). Le Commercial, qui n'ouvre pas le Planning, reste refusé. Lecture seule ; créer, modifier, supprimer et la fiche d'une équipe restent fermés. Le sérialiseur des équipes ne porte aucun coût. Tests : Admin Ventes 200 puis 403 sur les écritures, Commercial 403, Technicien 200.
+
+## P45-01, suite — lecteurs non couverts relevés par le vérificateur adverse
+
+Tests à base **non lancés ici** (CI) : `AutresLecteursTests` dans `apps/installations/tests_p45_montants_reserves.py`. Lancés ici, verts : les 6 tests sans base (`RegleSansBaseTests`). Gardes vertes : flake8, `lint-imports` (22 kept), `check_api_shapes.py`, `check_ownership.py`, `check_forme_code.py`. Gel non touché. **Détection non touchée** (elle est à la session « serveur terrain et client »).
+
+**Un point de passage en lecture** : `texte_libre.SansMontantMixin` (une liste de clés de texte libre, `texte_libre.CLES`), posé sur les sérialiseurs ; `texte_libre.sans_montant` pour les lecteurs qui ne sont pas des sérialiseurs.
+
+1. **Note dictée** : `selectors_recette._memo` (`transcription`) et `VoiceMemoSerializer` (`transcript`). Test.
+2. **Ticket SAV né d'une réserve** : `apps/sav/serializers.py::TicketSerializer` porte le mixin (`description`, `resume_resolution`) ; il importe la règle, aucun modèle. C'est la consigne de ce message ; jusqu'ici `apps/sav` m'était interdit. Test. **Non couvert, dit** : la RECHERCHE de tickets filtre encore sur la description brute (`sav/views.py`, `search_fields`) : un Technicien qui cherche « 900 » retrouve le ticket sans en lire le chiffre.
+3. **Champs libres du chantier** (`notes`, `mes_pv_notes`, `acces_instructions`, `motif_annulation`) et **de l'intervention** (`compte_rendu`, `motif_annulation`) : mixin sur `InstallationSerializer` et `InterventionSerializer`. Tests (notes, instructions d'accès, compte rendu).
+4. **Lus seulement** — mixin posé, **sans test de route propre** : justification de consommation, légende de photo (`caption`), note de retour d'outil, observations de re-vérification et de mise en service, commentaire d'écart de la recette de pompage. **Non couverts** : le PDF de consommation, les commentaires génériques de `records` et le filtre de la GED (apps de fondation, que le masque du chantier ne peut pas atteindre sans inverser les dépendances : à porter par une règle dans `core`, décision d'architecture).
+
+**Écriture** : `texte_libre.EcritureSansMentionMixin`, un seul point de passage sur les deux vues (chantier et intervention : `modifier-reserve`, note dictée, PATCH, synchro). Un corps reçu d'un profil sans le droit qui porte « [montant réservé au bureau] » : 409 « Ce texte contient un montant réservé au bureau : demandez au bureau de le modifier. », rien n'est écrit. Test par la route `modifier-reserve`.
+
+**Client** : le masque ne vise que les comptes INTERNES (`portee`) ; le client du portail lit sa réserve entière. Le « Technicien responsable » reste masqué. Test sans base.
+
+**Mode LECTURE de la détection** : pas encore sur la branche d'intégration à ma lecture. Le jour où il l'est, UN seul appel est à changer : `texte_libre.sans_montant` (qui appelle aujourd'hui `documents.contrats.services.texte_sans_montant`, ligne entière remplacée).
+
+## CI rouge (tête 3d3e6c5a89) — deux échecs, trace du chemin d'exécution
+
+Je n'ai ni base ni Docker : **aucun des deux tests n'a été lancé ici**. Ce qui suit est la lecture ligne à ligne du code installé (`/usr/local/lib/python3.13/site-packages/rest_framework/`) et du dépôt.
+
+### 1. `test_cv_recurrence_ni_modifiee_ni_supprimee_par_cette_route` — 403 au lieu de 405
+
+**Pourquoi mon correctif précédent ne tenait pas.** Il jugeait `self.action` vide. Or le routeur donne une action à PATCH / PUT / DELETE même quand la route ne les sert pas : `routers.py` (route de détail) mappe `put → update`, `patch → partial_update`, `delete → destroy` dès que la classe porte ces méthodes, et un `ModelViewSet` les porte toutes. `http_method_names` ne retire rien de cette table. `self.action` valait donc `partial_update`, et la permission du bureau restait posée.
+
+**Correctif** (`views/recurrence_intervention.py::get_permissions`) : on juge le VERBE — `request.method.lower() in self.http_method_names`.
+
+**Trace, Technicien, `PATCH recurrences-intervention/<id>/`** :
+1. `APIView.dispatch` (`views.py:514`) appelle `self.initial()` AVANT de choisir le gestionnaire.
+2. `initial()` → `check_permissions()` → `get_permissions()` : `patch` n'est pas dans `['get', 'post', 'head', 'options']` → gardes = `IsResponsableOrAdmin` + `DroitDeLaGrille('intervention_gerer')`, sans `PlanifierAuBureau`.
+3. Ces deux gardes laissent passer le Technicien : ce sont exactement celles avec lesquelles il obtenait 201 sur le POST avant le tour 3 (contre-vérification à l'écran, chantier 80), et il porte `intervention_gerer`.
+4. Retour dans `dispatch` (`views.py:517-521`) : `patch` hors de `http_method_names` → `http_method_not_allowed` → **405**.
+Même trace pour PUT et DELETE, et pour le Responsable. `POST …/desactiver/` par le Technicien : verbe servi → `PlanifierAuBureau` → 403 `droit_manquant`, inchangé.
+
+### 2. `test_t5_4_refus_de_role_avec_le_code` — refus sans `droit_manquant` sur `chantiers/<id>/photos-client/`
+
+**Pourquoi la route échappait à la fabrique.** La vue portait `permission_classes = [LectureDuModule]`. Le Commercial n'a d'octroi de lecture que pour la vue chantier (`OCTROIS_LECTURE[('installations', 'InstallationViewSet')]`) : sur `PhotosClientChantierView`, la permission COMMUNE `LectureDuModule` (`authentication`) le refusait la première, avec « Accès réservé aux rôles du module. », sans code. Mon refus codé, plus bas dans la vue, n'était jamais atteint.
+
+**Correctif** : `permission_classes = [LectureDeLEtatSeulement, LectureDuModule]` sur les trois vues de `views/photos_client.py` et les deux de `views/confirmation_pose.py`.
+
+**Trace, Commercial, `GET chantiers/<id>/photos-client/`** : `check_permissions` parcourt les permissions dans l'ordre ; `LectureDeLEtatSeulement.has_permission` : le compte lit seulement l'état → la vue n'a pas d'`action` → `None` n'est dans aucune liste d'actions ouvertes → refus ; `permission_denied(message=REFUS_VUE_ETAT)` (`views.py:180`) lève `PermissionDenied(detail={'detail': …, 'code': 'droit_manquant'})` → le corps porte `code`. Aucun profil ne gagne ni ne perd un accès : `LectureDuModule` refusait déjà ce compte, seule la phrase et le code changent.
+
+**Autres refus nus trouvés dans `apps/installations/views/`** (grep de `PermissionDenied(` et des 403), maintenant codés `droit_manquant` : approbation d'un bon de commande (2), « Argent » du chantier, choix des photos du client, deux refus « hors de l'équipe » du suivi GPS, réouverture et clôture réservées au Directeur, dérogation à la date prévue, export des interventions. **Laissés tels quels, volontairement** : les quatre refus de consentement à la géolocalisation (ce ne sont pas des refus de rôle). **Hors de mes fichiers** : `LectureDuModule` et `IsResponsableOrAdmin` (`authentication`) refusent sans code dans tout l'ERP ; un profil autre que le Commercial qui bute sur elles lit encore un refus sans code.
