@@ -617,6 +617,32 @@ class PhraseDEtatUtileTests(TestCase):
             ajouter()
         self.assertEqual(avec_2, compter())
 
+    def test_installe_dit_qui_fait_la_mise_en_service(self):
+        """« Agdal », installé, mise en service datée avec son technicien et
+        sans équipe : la carte ne nommait personne et « Date et équipe » disait
+        « équipe à choisir ». Échoue sans la correction : ``equipe`` vaut
+        ``None``. L'équipe de la pose passée, si elle existe, reste dite."""
+        from apps.installations.carte_chantier import cartes_de_la_page
+        from apps.installations.models import Equipe
+        demain = timezone.localdate() + datetime.timedelta(days=1)
+        youssef = User.objects.create_user(
+            username=f'mes-{next(_seq)}', password='x', company=self.company,
+            first_name='Youssef', last_name='Alami')
+        karim = Equipe.objects.create(company=self.company, nom='Équipe Karim')
+        seul, avec_pose = (self._chantier(statut=Installation.Statut.INSTALLE)
+                           for _ in range(2))
+        Intervention.objects.create(
+            company=self.company, installation=avec_pose, type_intervention='pose',
+            date_prevue=demain - datetime.timedelta(days=9), equipe_ref=karim,
+            statut='terminee')
+        for inst in (seul, avec_pose):
+            Intervention.objects.create(
+                company=self.company, installation=inst, date_prevue=demain,
+                type_intervention='mise_en_service', technicien=youssef)
+        cartes = cartes_de_la_page([seul, avec_pose], self.user)
+        self.assertEqual(cartes[seul.pk]['equipe_nom'], 'Youssef Alami')
+        self.assertEqual(cartes[avec_pose.pk]['equipe_nom'], 'Équipe Karim')
+
     def test_en_cours_dit_le_jour_de_pose(self):
         inst = self._chantier(statut=Installation.Statut.EN_COURS)
         aujourd_hui = datetime.date.today()

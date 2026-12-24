@@ -474,11 +474,13 @@ def _series_onduleur(chantiers):
 
 
 def _mises_en_service_prevues(chantiers, jour):
-    """``{pk: date}`` de la prochaine mise en service PRÉVUE (aujourd'hui ou
+    """``{pk: (date, équipe)}`` de la prochaine mise en service PRÉVUE (aujourd'hui ou
     plus tard) des chantiers installés : l'intervention « Mise en service » non
     annulée et pas encore terminée. Une requête, aucune sans chantier installé.
     ``date_mise_en_service`` du chantier est la date RÉELLE : renseignée, il
-    n'y a plus rien de prévu."""
+    n'y a plus rien de prévu. ``équipe`` : ``date_de_pose.equipe_de_pose`` de
+    cette intervention (équipe, à défaut technicien), ``None`` sans personne."""
+    from .date_de_pose import equipe_de_pose
     from .models import Intervention
     societe = {c.pk: c.company_id for c in chantiers
                if not c.annule and not c.date_mise_en_service
@@ -486,16 +488,16 @@ def _mises_en_service_prevues(chantiers, jour):
     if not societe:
         return {}
     prevues = {}
-    for pk, company_id, date in (
+    for i in (
             Intervention.objects
             .filter(installation_id__in=societe, company_id__in=set(societe.values()),
                     type_intervention=Intervention.Type.MISE_EN_SERVICE,
                     annulee=False, date_prevue__gte=jour)
             .exclude(statut__in=(Intervention.Statut.TERMINEE, Intervention.Statut.VALIDEE))
-            .order_by('date_prevue', 'id')
-            .values_list('installation_id', 'company_id', 'date_prevue')):
-        if company_id == societe[pk]:
-            prevues.setdefault(pk, date)
+            .select_related('equipe_ref', 'technicien')
+            .order_by('date_prevue', 'id')):
+        if i.company_id == societe[i.installation_id]:
+            prevues.setdefault(i.installation_id, (i.date_prevue, equipe_de_pose(i)))
     return prevues
 
 
@@ -562,13 +564,16 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
     for c in chantiers:
         resume, pose = materiel.get(c.pk) or {}, poses.get(c.pk)
         dossier_ok, dossier_detail = dossiers[c.pk]
+        # Installé, mise en service datée : personne n'est « à choisir » quand
+        # elle a son technicien ; l'équipe de la pose, si connue, reste dite.
+        date_mes, equipe_mes = mises_en_service.get(c.pk) or (None, None)
         faits[c.pk] = {
             'jour': jour, 'acompte': bool(acomptes.get(c.devis_id, False)),
             'manques': resume.get('manques') or 0, 'etat_materiel': resume.get('etat'),
             'dossier_ok': dossier_ok, 'dossier_detail': dossier_detail,
-            'date': date_retenue(c, pose), 'equipe': equipes[c.pk],
+            'date': date_retenue(c, pose), 'equipe': equipes[c.pk] or equipe_mes,
             'confirmation': confirmations.get(c.pk),
-            'mise_en_service': mises_en_service.get(c.pk)}
+            'mise_en_service': date_mes}
     for c in recus:
         etat = etats.get(c.devis_id) or {}
         faits[c.pk]['reste_a_payer'] = Decimal(etat.get('reste_a_payer_ttc') or 0) > 0
