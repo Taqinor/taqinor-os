@@ -83,3 +83,30 @@ Dix-sept commits, un par défaut ; les tests sont tous dans le dernier, donc les
 - **Gardé de l'autre lane** : sa garde d'avance des feuilles du jour (une fois par arrêt, sans message, reprise après un échec), la copie de « Demain », la fiche `series` = `{ lignes, attendus }`, le retrait de son groupe « Sans emplacement », la mise en forme.
 - **Gardé d'ici** : la règle commune de fin de journée et l'arrêt du suivi.
 - **Fondu en un** : ma propre garde d'avance est retirée. `terrain/copieTerrain.js` lit et met à jour ses fiches. Seul ajout : les consignes de sécurité (`securite`), donc cinq fiches par arrêt. La copie locale en garde 30 : au-delà de six arrêts par jour environ, les plus anciennes sortent.
+
+**À fermer ailleurs ou à décider**
+- **Positions après la fin de journée, côté serveur.** D'après le code (`views/gps_tracking.py`, `_intervention_du_ping`), le serveur accepte une position tant que l'intervention est « en route » ou « sur site », sans regarder `retour_depot_le`. Le téléphone n'en envoie plus ; le refus reste à écrire dans le lot serveur.
+- **Heures : la demande n'est pas suivie, elle est fausse.** Le Maroc est à l'heure universelle depuis le 20/09/2026 (`zdump -v Africa/Casablanca`, base 2026e : UTC+0 à partir du 20/09/2026 01:00 UTC). Le 24/12/2026, 08:12 universel = 08:12 à Casablanca. Un navigateur qui lit 09:12 a probablement une base de fuseaux plus ancienne. Rien changé.
+- **« Installation et mise en service » dans le matériel.** La réponse servie n'a aucun champ qui distingue une prestation ; l'écran ne filtre pas sur le nom. `field_services.py` écarte déjà les articles de nature « service » : l'article de la pile n'est sans doute pas classé ainsi (à vérifier au catalogue).
+- **« Utilisé » à 216.** Le serveur propose le prévu moins le déjà posé (`field_capture.py`). L'écran le dit et offre « Reprendre N » d'après les numéros relevés sur cette intervention ; rien n'est repris tout seul.
+- **Ordre des 3 photos.** Le serveur ne le garde pas : il est gardé sur ce téléphone seulement.
+
+**Sur le toit**
+- **Photo sans réseau (grave).** Cause : toute lecture ratée de la journée était prise pour « pas dans votre journée ». L'écran était démonté, donc plus rien n'écoutait le retour du réseau. Maintenant l'arrêt reste, ou vient de la copie ; la photo attend sur sa tuile puis passe à « prise » sans quitter l'écran.
+- Photos et Numéros de série s'utilisent sans réseau, saisies « à envoyer » visibles et comptées. La signature de sécurité n'a pas de file : l'écran le dit.
+- Position et heure de la prise partent avec la photo, même rejouée plus tard.
+- Onglet Fiche : il dit qu'il n'y a pas de fiche à remplir, ou que la lecture a échoué.
+- Pastille d'envoi et compte des photos lisent la même file.
+- Forme : noms courts en Sécurité (« … et 4 autres »), « suivante » en 12 px sous le libellé, pastilles brunes, « En cours » dans la police du texte, chevron sorti de l'alignement, libellés à x 84, heure entière sous les vignettes. Libellé long : l'icône rejoint « suivante » sur la dernière ligne, pour que « (avant) » reste lisible.
+- Trajet (aucun détail reçu, lu sur la capture) : heure seule pour un fait du jour, gestes déjà faits marqués « déjà noté ».
+
+**Fin de journée**
+- **Position après « Terminer » (grave).** La fin de journée est notée aussi sur le téléphone ; Ma journée, Sur le toit et Fin de journée la lisent. Un nouveau départ du dépôt la rouvre. Cause probable du constat, non rejouée : un départ horodaté après le retour, lu comme une reprise.
+- Mot pour demain : brouillon gardé (Retour, rechargement). La note n'a pas de file : sans réseau, elle reste dans le champ avec « Envoyer le mot ».
+- Rouvert, l'écran dit la journée terminée, envoyée ou en attente, et montre le mot. Exception : le dernier jour, si l'intervention n'est pas passée à « Terminée », il dit pourquoi.
+- Confirmation avant de terminer ; compteur de photos à jour ; durée sur site calculée depuis l'arrivée tant que le retour n'est pas noté.
+- « Voir les N autres » devient la sixième case ; étiquettes de 22 px sur une ligne ; « 1 envoi partira », « Chantier nettoyé ».
+
+**Contrôles** : 1 303 tests verts (`features/installations`, `pages/installations`, `pages/interventions`, `styles`), 60 tests `node --test`, eslint propre, `check_forme_code.py`, `check_ownership.py`, `check_api_contract.py` et `check_duplicats_litteraux.py` OK (le bloc `596f86d570b4` est dans l'utilitaire de test commun, liste d'exceptions inchangée). Sans les correctifs, 9 des 11 nouveaux tests échouent sur « Sur le toit », 9 sur 11 sur les panneaux, 11 sur 17 sur Fin de journée. Rendu local 390 × 844 à données fictives : 844 px dans les douze états, bandeau d'envoi entier avec onze photos. Ce rendu utilise une police de repli plus large que la vraie. **Rien n'a été rejoué sur la pile réelle.** Position (latitude, longitude) d'une prise en rafale : câblée, sans test propre.
+
+**Commits** : regroupés par écran plutôt qu'un par défaut, les corrections hors réseau partageant les mêmes lignes. `verdicts-2/TelIntervention.md` et `TelPhotos.md` n'étaient pas sur la branche du lot : travail fait d'après le message reçu.
