@@ -14,6 +14,7 @@ Aucune base de données : ``unittest`` pur.
 """
 
 import dataclasses
+import hashlib
 import re
 import unittest
 import xml.etree.ElementTree as ET
@@ -812,6 +813,24 @@ class LesTextesTiennentDansLeursBoites(unittest.TestCase):
                 cadres = [noeud for noeud in racine if noeud.get("fill") == "#ffffff" and noeud.get("stroke-width")]
                 (haut, h), (cartouche, _) = [(float(c.get("y")), float(c.get("height"))) for c in cadres]
                 self.assertLessEqual(haut + h, cartouche)
+
+    def test_textes_entiers_faux_rend_l_ancien_dessin_a_l_octet(self):
+        """Un document déjà signé garde le dessin d'avant P102-12 : sha256 du
+        SVG rendu par ``fad68a2562~1``, une archive qui ne se refige pas. Le
+        défaut reste la mise en page aux textes entiers."""
+        long = "Onduleur hybride triphasé de référence très longue 10 kW Monophasé, version export"
+        entree = _hybride_batterie()
+        entree = dataclasses.replace(entree, batterie_designation=long, onduleur=dataclasses.replace(
+            entree.onduleur, designation=long))
+        resultat = concevoir(entree)
+        for standard, reference in (
+                (False, "b874185a0ed8bdd2173b45e0d3af6fb43564b68a8c7e2e7b7f83ba003f4ac242"),
+                (True, "127639f4f47651b43d7fcc250bf81b16a1ae2138fa563be63d2bc714e34cfab2")):
+            rendu = {"standard": standard, "cartouche": {"client": long}}
+            ancien = rendre_schema(entree, resultat, textes_entiers=False, **rendu)
+            self.assertEqual(hashlib.sha256(ancien.encode()).hexdigest(), reference)
+            self.assertEqual(rendre_schema(entree, resultat, **rendu),
+                             rendre_schema(entree, resultat, textes_entiers=True, **rendu))
 
     def test_p102_12_un_tableau_charge_se_resserre_avant_le_cartouche(self):
         """Des dizaines de lignes repliées resserrent l'interligne, elles ne

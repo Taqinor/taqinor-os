@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { partageDuChamp } from '@roofpro/recouvrementPans'
 import { useLatitudeDuSite } from './useDocumentCalepinage'
 import calepinageApi from '../../api/calepinageApi'
 import RetourAtelier from './atelier/RetourAtelier'
@@ -224,6 +225,9 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
   const tracee = estSurfaceTracee(surfaceCourante)
   // ACAL2073 (« Garder le contour », 15/12/2026) — le contour métrique tracé : le moteur pose DANS lui.
   const contourTrace = contourTraceM(surfaceCourante)
+  // P102-01 — ce qu'un pan ou un autre champ occupe déjà dans ce contour : le moteur n'y pose rien, et l'écran le dit.
+  const partage = contourTrace
+    ? partageDuChamp({ areas: pose.doc.document?.zones, surfacesPose: pose.surfaces }, surfaceCourante) : null
   // Suite d'ACAL2073 (rejeu 2095, 2065) — sur un champ TRACÉ, largeur et profondeur sont sans objet : désactivées ET
   // ignorées ; les taper invalidait le plan relu, et le recalcul suivant était enregistré (13 ⇒ 9 modules).
   const sansObjet = (cle) => tracee && (cle === 'largeurM' || cle === 'profondeurM')
@@ -239,7 +243,7 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
       return
     }
     pose.poser(
-      demandeMoteur(s, { contourM: contourTrace }),
+      demandeMoteur(s, { contourM: contourTrace, partiesCommunesM: partage?.morceauxM ?? [] }),
       'Dimensions du terrain et du module incomplètes : rien n’est '
         + 'envoyé au moteur, et surtout aucune valeur par défaut inventée.',
       latitude === null ? undefined : { sol: { latitude_deg: latitude } },
@@ -335,6 +339,8 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
             s’appliquent pas à un contour tracé.
           </p>
         )}
+
+        {calcule && partage && <p className="mt-3 text-sm text-foreground" role="status">{partage.phrase}</p>}
 
         {aRecalculer && (
           <p className="mt-3 text-sm text-foreground" data-testid="cal-terrain-a-recalculer">{PHRASE_A_RECALCULER}</p>

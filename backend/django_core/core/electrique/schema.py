@@ -89,6 +89,9 @@ _BLOC_H = 68.0
 #: libellés saisis (``services/sld.py``).
 _CARACTERES_TITRE = 22
 _CARACTERES_SOUS_TITRE = 28
+#: Lignes de détail au plus dans la mise en page d'avant P102-12
+#: (``rendre_schema(textes_entiers=False)``).
+_LIGNES_SOUS_TITRE = 2
 _ECART = 34.0
 _PAS = _BLOC_L + _ECART
 _RANGEE_H = 116.0
@@ -814,7 +817,7 @@ def bloc_svg(x, y, bloc):
     return _bloc_svg(x, y, bloc)
 
 
-def _bloc_svg(x, y, bloc):
+def _bloc_svg(x, y, bloc, textes_entiers=True):
     """Un bloc, ENVELOPPÉ dans un ``<g>`` qui porte son identité.
 
     ``data-bloc`` = la clef stable de topologie, ``data-repere`` = le repère de
@@ -839,8 +842,11 @@ def _bloc_svg(x, y, bloc):
             'font-weight="600" fill="%s">%s</text>'
             % (_n(cx), _n(y + 22 + rang * _PAS_TITRE), _n(taille_titre),
                _TRAIT, _esc(ligne)))
-    taille, premiere, pas, lignes = _mise_en_page_sous_titre(
-        bloc.sous_titre, len(lignes_titre))
+    taille, premiere, pas, lignes = (
+        _mise_en_page_sous_titre(bloc.sous_titre, len(lignes_titre))
+        if textes_entiers else
+        (9.0, 38 + (len(lignes_titre) - 1) * _PAS_TITRE, 13,
+         _lignes_sous_titre_abregees(bloc.sous_titre)))
     for rang, ligne in enumerate(lignes):
         parties.append(
             '<text x="%s" y="%s" text-anchor="middle" font-size="%s" '
@@ -1025,6 +1031,57 @@ def _lignes_sous_titre(texte, lignes_titre=1):
     return _mise_en_page_sous_titre(texte, lignes_titre)[3]
 
 
+def _lignes_sous_titre_abregees(texte):
+    """Le détail d'AVANT P102-12, à l'octet : deux lignes au plus, coupées aux
+    séparateurs « · », puis une ellipse. Ne sert que le dessin déjà signé
+    (``rendre_schema(textes_entiers=False)``)."""
+    texte = (texte or "").strip()
+    if not texte:
+        return ()
+    if "\n" in texte:
+        segments = [seg.strip() for seg in texte.split("\n") if seg.strip()]
+        return tuple(_tronquer(seg, _CARACTERES_SOUS_TITRE)
+                     for seg in segments[:_LIGNES_SOUS_TITRE])
+    if len(texte) <= _CARACTERES_SOUS_TITRE:
+        return (texte,)
+    lignes = []
+    courante = ""
+    for morceau in texte.split(" · "):
+        candidate = ("%s · %s" % (courante, morceau)) if courante else morceau
+        if len(candidate) <= _CARACTERES_SOUS_TITRE or not courante:
+            courante = candidate
+        else:
+            lignes.append(courante)
+            courante = morceau
+        if len(lignes) == _LIGNES_SOUS_TITRE:
+            break
+    if len(lignes) < _LIGNES_SOUS_TITRE and courante:
+        lignes.append(courante)
+    return tuple(_tronquer(ligne, _CARACTERES_SOUS_TITRE) for ligne in lignes)
+
+
+def _tronquer(texte, taille):
+    return texte if len(texte) <= taille else texte[:taille - 1] + "…"
+
+
+def _abreger(texte, largeur, taille):
+    """Le texte du tableau ou du cartouche d'AVANT P102-12, à l'octet : sur une
+    ligne, entier s'il tient dans ``largeur`` px au corps ``taille``, sinon
+    coupé à la fin d'un mot et suivi de « … »."""
+    texte = str(texte)
+    if _largeur_titre(texte, taille) <= largeur:
+        return (texte,)
+    mots = texte.split(" ")
+    for nombre in range(len(mots) - 1, 0, -1):
+        debut = " ".join(mots[:nombre]).rstrip(" ,;:·—-")
+        if debut and _largeur_titre(debut + "…", taille) <= largeur:
+            return (debut + "…",)
+    for fin in range(len(texte) - 1, 0, -1):
+        if _largeur_titre(texte[:fin] + "…", taille) <= largeur:
+            return (texte[:fin] + "…",)
+    return ("…",)
+
+
 def _n(valeur):
     """Coordonnée SVG : au dixième, séparateur POINT (le SVG n'est pas français)."""
     return ("%.1f" % float(valeur)).rstrip("0").rstrip(".")
@@ -1177,7 +1234,8 @@ def _bandeau_svg(texte, hauteur, largeur=None):
 
 def rendre_schema(entree, resultat, cartouche=None, positions=None,
                   standard=False, branches_onduleur=None, blocs=None,
-                  bandeau="", couleurs_chaines=(), protections_sans_norme=()):
+                  bandeau="", couleurs_chaines=(), protections_sans_norme=(),
+                  textes_entiers=True):
     """PV39 — rend le schéma unifilaire en SVG (texte), jamais un fichier.
 
     ``cartouche`` : ``{client, reference, date, indice}`` — aucun montant n'y a
@@ -1207,6 +1265,10 @@ def rendre_schema(entree, resultat, cartouche=None, positions=None,
 
     ``protections_sans_norme`` (ACAL1713 c2) : cf. :func:`lignes_tableau` —
     la nomenclature seule les reçoit, le dessin n'en change pas.
+
+    ``textes_entiers`` (P102-12) : ``True``, un texte trop long passe à la
+    ligne. ``False`` rend, à l'octet, le dessin d'avant (textes coupés par une
+    ellipse) : l'appelant le demande pour un document déjà signé.
     """
     if blocs is None:
         blocs = blocs_du_schema(entree, resultat, standard=standard,
@@ -1232,7 +1294,8 @@ def rendre_schema(entree, resultat, cartouche=None, positions=None,
     ]
 
     for place in places:
-        svg.append(_bloc_svg(place[1], place[2], place[0]))
+        svg.append(_bloc_svg(place[1], place[2], place[0],
+                             textes_entiers))
     chaine = [place for place in places if not place[4]]
     for depart, arrivee in zip(chaine, chaine[1:]):
         svg.append(_liaison_des_chaines(depart, arrivee, couleurs_chaines)
@@ -1246,10 +1309,12 @@ def rendre_schema(entree, resultat, cartouche=None, positions=None,
     svg.append(_branches(places))
     svg.append(_amorces_mppt(entree, resultat, places))
     svg.append(_barrette_de_terre(places))
-    cadre, haut_du_cadre = _cartouche(entree, largeur, hauteur, cartouche)
+    cadre, haut_du_cadre = _cartouche(entree, largeur, hauteur, cartouche,
+                                      textes_entiers)
     svg.append(_tableau(resultat, largeur, haut_du_cadre - _GOUTTIERE_COLONNE,
                         standard=standard, entree=entree, blocs=blocs,
-                        protections_sans_norme=protections_sans_norme))
+                        protections_sans_norme=protections_sans_norme,
+                        textes_entiers=textes_entiers))
     svg.append(cadre)
     if bandeau:
         svg.append(_bandeau_svg(bandeau, hauteur, largeur))
@@ -1427,7 +1492,7 @@ def _barrette_de_terre(places):
 
 
 def _tableau(resultat, largeur, bas, standard=False, entree=None, blocs=None,
-             protections_sans_norme=()):
+             protections_sans_norme=(), textes_entiers=True):
     """Tableau d'équipements, à droite — même source que le bordereau.
 
     Chaque ligne est enveloppée dans un ``<g>`` portant ``data-repere`` (organe
@@ -1441,7 +1506,8 @@ def _tableau(resultat, largeur, bas, standard=False, entree=None, blocs=None,
     P102-12 — un texte plus large que sa colonne passe à la ligne dans son
     ``<g>``, jamais une ellipse. ``bas`` est l'ordonnée que le tableau ne
     dépasse pas (le haut du cartouche) : l'interligne se resserre, puis le
-    corps baisse.
+    corps baisse. ``textes_entiers=False`` : la mise en page d'avant, une ligne
+    par rangée à l'interligne 17, sans regarder ``bas``.
     """
     lignes = lignes_tableau(resultat, standard=standard, entree=entree,
                             blocs=blocs,
@@ -1478,6 +1544,13 @@ def _tableau(resultat, largeur, bas, standard=False, entree=None, blocs=None,
         if hauteur_ligne >= repli + 1.0:
             break
     hauteur_ligne = max(hauteur_ligne, repli)
+    if not textes_entiers:
+        taille, hauteur_ligne, replis = 8.0, 17.0, 0.0
+        cellules = [
+            ((ligne[1],),) if ligne[1] in notes else
+            tuple(_abreger(valeur, place, taille) if valeur != "" else ()
+                  for valeur, place in zip(ligne, largeurs))
+            for ligne in lignes]
     morceaux = [
         '<rect x="%s" y="%s" width="%s" height="%s" fill="#ffffff" '
         'stroke="%s" stroke-width="1.5"/>'
@@ -1550,7 +1623,7 @@ def _replier(texte, largeur, taille):
     return tuple(_empiler(mots, tient))
 
 
-def _cartouche(entree, largeur, hauteur, cartouche):
+def _cartouche(entree, largeur, hauteur, cartouche, textes_entiers=True):
     """``(svg, y du haut)`` du cartouche technique — client, référence,
     puissance, date, indice.
 
@@ -1582,10 +1655,11 @@ def _cartouche(entree, largeur, hauteur, cartouche):
         ("Indice", donnees.get("indice", "A")),
     ])
     # P102-12 — une valeur trop longue passe à la ligne : le cartouche monte.
+    couper = _replier if textes_entiers else _abreger
     lignes = [(intitule if rang == 0 else "", ligne)
               for intitule, valeur in lignes
               for rang, ligne in enumerate(
-                  _replier(valeur, _TABLEAU_L - 118 - 8, 8.0))]
+                  couper(valeur, _TABLEAU_L - 118 - 8, 8.0))]
     hauteur_cartouche = 14.0 + 13.0 * len(lignes) + 8.0
     y = hauteur - _MARGE - hauteur_cartouche
     morceaux = [

@@ -184,6 +184,11 @@ MESSAGE_ONDULEUR_REPRIS_NON_CHIFFRE = ('L’onduleur repris de l’original (« 
                                        + SUITE_REPLI_ONDULEUR + '.')
 MESSAGE_BASCULE_REPRIS_AVEC_BATTERIE = ('Le devis passe en « avec batterie » : l’onduleur repris de l’original '
                                         '« %s » est un hybride.')
+#: Lot 74 — l'onduleur « proposé par le calcul », proposé au devis pour le NOMBRE saisi à l'étape Électrique :
+#: rien n'est désigné, la phrase parle du nombre.
+MESSAGE_ONDULEUR_CALCULE_NON_CHIFFRE = ('Le nombre d’onduleurs saisi à l’étape Électrique ne va pas au devis avec '
+                                        'l’onduleur proposé par le calcul (« %s ») : %s ; le devis choisit son '
+                                        'onduleur et son nombre d’après la pose.')
 MOTIFS_REPLI_ONDULEUR = {
     'introuvable': 'il n’est pas au catalogue de vente de la société (inconnu ou archivé)',
     'sans_prix': 'il n’a pas de prix de vente au catalogue',
@@ -200,6 +205,7 @@ MOTIFS_REPLI_ONDULEUR = {
     'mono_sur_tri': ('il est monophasé et le raccordement du client est triphasé (le devis ne cote jamais '
                      'un monophasé à un client triphasé)'),
     'tri_sur_mono': 'il est triphasé et le raccordement du client est monophasé',
+    'hybride_sans_batterie': 'c’est un onduleur hybride et ce devis est « sans batterie »',
     'nombre_illisible': 'le nombre d’onduleurs saisi à l’étape Électrique n’est pas un entier d’au moins 1',
     'nombre_inconnu': ('le nombre d’onduleurs n’est ni accepté à l’étape Électrique ni établi par le schéma '
                        'du calepinage'),
@@ -260,21 +266,29 @@ def famille_lue_au_nom(nom):
     return None
 
 
-def repli_onduleur_designe(nom, motif, famille=None, *, repris=False):
+def _origine_onduleur(decision):
+    """D'où vient l'onduleur d'une désignation ou d'une décision, quand il n'est pas désigné : ``repris`` de
+    l'original (D-ACAL-205) ou ``calcule`` (lot 74, proposé par le calcul au nombre saisi). Fonction PURE."""
+    return {cle: True for cle in ('repris', 'calcule') if (decision or {}).get(cle)}
+
+
+def repli_onduleur_designe(nom, motif, famille=None, *, repris=False, calcule=False):
     """La décision de REPLI (la composition d'aujourd'hui) et sa phrase. ``repris`` (D-ACAL-205) :
-    l'onduleur est « repris de l'original », pas désigné — la phrase le dit. Fonction PURE."""
+    l'onduleur est « repris de l'original », pas désigné — la phrase le dit ; ``calcule`` (lot 74) : il est
+    proposé par le calcul. Fonction PURE."""
     texte = MOTIFS_REPLI_ONDULEUR[motif]
     if motif == 'nom_muet':
         texte = texte % LIBELLE_FAMILLE_ONDULEUR[famille]
-    gabarit = MESSAGE_ONDULEUR_REPRIS_NON_CHIFFRE if repris else MESSAGE_ONDULEUR_NON_CHIFFRE
+    gabarit = (MESSAGE_ONDULEUR_CALCULE_NON_CHIFFRE if calcule
+               else MESSAGE_ONDULEUR_REPRIS_NON_CHIFFRE if repris else MESSAGE_ONDULEUR_NON_CHIFFRE)
     return dict({'impose': None, 'option': None, 'nom': nom, 'batterie_a_verifier': False, 'raison': texte,
                  'motif': '%s ; %s' % (texte, SUITE_REPLI_ONDULEUR), 'message': gabarit % (nom, texte)},
-                **({'repris': True} if repris else {}))
+                **_origine_onduleur({'repris': repris, 'calcule': calcule}))
 
 
 def decision_onduleur_designe(*, produit_id, nom, etat, famille, famille_au_nom, scenario, hors_reseau,
                               nombre=None, nombre_illisible=False, phase_client=None, triphase=None,
-                              repris=False):
+                              repris=False, calcule=False):
     """D-ACAL-148 — que fait le devis de l'onduleur DÉSIGNÉ ? Fonction PURE.
 
     ``etat`` : ``'tarife'`` (au catalogue, avec un prix de vente) ou la clé du motif de repli
@@ -310,7 +324,9 @@ def decision_onduleur_designe(*, produit_id, nom, etat, famille, famille_au_nom,
     (``nombre_illisible``), repli annoncé — le devis et le schéma ne se contrediront pas.
 
     ``repris`` (D-ACAL-205) — l'onduleur « repris de l'original » d'une copie, proposé comme une
-    désignation : même jugement, mais ses phrases disent « repris de l'original » (clé ``repris``)."""
+    désignation : même jugement, mais ses phrases disent « repris de l'original » (clé ``repris``).
+    ``calcule`` (lot 74) — l'onduleur « proposé par le calcul », au nombre saisi : même jugement, sauf qu'un
+    hybride ne fait jamais passer un devis « sans batterie » en « avec » (personne ne l'a choisi)."""
     motif = None if etat == 'tarife' else etat
     nom_muet = famille is not None and famille_au_nom != famille
     if motif is None:
@@ -324,6 +340,8 @@ def decision_onduleur_designe(*, produit_id, nom, etat, famille, famille_au_nom,
             motif = 'autonome_raccorde'
         elif famille == 'onduleur_reseau' and scenario == COMPOSITION_AVEC:
             motif = 'reseau_avec_batterie'
+        elif calcule and famille == 'onduleur_hybride' and scenario == COMPOSITION_SANS:
+            motif = 'hybride_sans_batterie'
     if motif is None and phase_client == 'triphase' and triphase is False:
         motif = 'mono_sur_tri'
     elif motif is None and phase_client == 'monophase' and triphase:
@@ -331,7 +349,7 @@ def decision_onduleur_designe(*, produit_id, nom, etat, famille, famille_au_nom,
     if motif is None and (nombre_illisible or not _nombre_valide(nombre)):
         motif = 'nombre_illisible' if nombre_illisible else 'nombre_inconnu'
     if motif is not None:
-        return repli_onduleur_designe(nom, motif, famille, repris=repris)
+        return repli_onduleur_designe(nom, motif, famille, repris=repris, calcule=calcule)
     option = ''
     if scenario == COMPOSITION_LES_DEUX and not hors_reseau:
         option = 'sans' if famille == 'onduleur_reseau' else 'avec'
@@ -345,7 +363,7 @@ def decision_onduleur_designe(*, produit_id, nom, etat, famille, famille_au_nom,
     return dict({'impose': {'produit_id': int(produit_id), 'categorie': famille, 'nombre': int(nombre)},
                  'option': option, 'nom': nom, 'batterie_a_verifier': porte_la_batterie, 'scenario': compose,
                  'motif': None, 'message': gabarit % nom if bascule else None},
-                **({'repris': True} if repris else {}))
+                **_origine_onduleur({'repris': repris, 'calcule': calcule}))
 
 
 def _batterie_composee(intention):
@@ -367,17 +385,16 @@ def juger_la_batterie(decision, intention):
     lui. Même juge à la création et à la resynchronisation."""
     if (decision is not None and decision['impose'] and decision['batterie_a_verifier']
             and not _batterie_composee(intention)):
-        return repli_onduleur_designe(decision['nom'], 'batterie_non_composee',
-                                      repris=bool(decision.get('repris')))
+        return repli_onduleur_designe(decision['nom'], 'batterie_non_composee', **_origine_onduleur(decision))
     return decision
 
 
 def marqueur_des_designations(decision, batterie=None):
     """Le marqueur PRIVÉ de ``roof_layout`` (:data:`CLE_DESIGNATIONS`) : l'onduleur et la batterie
     désignés que le devis porte (``None`` quand aucun ne l'est), relu par la resynchronisation pour
-    savoir ce qui a changé."""
+    savoir ce qui a changé. Un onduleur ``calcule`` (lot 74) n'est pas désigné : il n'y entre pas."""
     marqueur = {cle: d['impose']['produit_id'] for cle, d in (('onduleur', decision), ('batterie', batterie))
-                if d is not None and d['impose']}
+                if d is not None and d['impose'] and not d.get('calcule')}
     return {'onduleur': marqueur.get('onduleur'), 'batterie': marqueur.get('batterie')} if marqueur else None
 
 
@@ -403,7 +420,7 @@ def onduleur_designe_pour_le_devis(company, designe, *, scenario, hors_reseau, p
         cle = int(designe.get('produit_id'))
     except (TypeError, ValueError):
         return repli_onduleur_designe('fiche produit %s' % designe.get('produit_id'), 'introuvable',
-                                      repris=bool(designe.get('repris')))
+                                      **_origine_onduleur(designe))
     produit = next((p for p in catalogue_de_la_societe(company) if getattr(p, 'pk', None) == cle), None)
     if produit is None:
         lu = get_produit_scoped(company, cle)
@@ -421,7 +438,7 @@ def onduleur_designe_pour_le_devis(company, designe, *, scenario, hors_reseau, p
         nombre_illisible=bool((designe or {}).get('nombre_illisible')),
         phase_client=normaliser_phase(phase),
         triphase=bool(est_triphase_produit(produit)) if produit is not None else None,
-        repris=bool(designe.get('repris')))
+        **_origine_onduleur(designe))
 
 
 # ── D-ACAL-164 (fondateur, 26/11/2026) — LA BATTERIE DÉSIGNÉE À L'ÉTAPE ÉLECTRIQUE ──────────
@@ -700,18 +717,28 @@ PHRASES_ONDULEUR_REPRIS = {
     MSG_RESYNC_AVANT_LA_REGLE: MSG_RESYNC_AVANT_LA_REGLE_REPRIS,
     MSG_RESYNC_ENVOYE_SANS_APERCU: MSG_RESYNC_ENVOYE_SANS_APERCU_REPRIS,
 }
+#: Lot 74 — l'onduleur proposé par le calcul, au nombre saisi : ses phrases (les autres sont celles, neutres, de
+#: « Le calepinage porte… »).
+PHRASES_ONDULEUR_CALCULE = {
+    **PHRASES_ONDULEUR_REPRIS,
+    MSG_RESYNC_SUIT: 'L’onduleur suit celui proposé par le calcul de l’étape Électrique : « %s » remplace « %s ».',
+    MSG_RESYNC_NON_APPLIQUE: ('Le nombre d’onduleurs saisi à l’étape Électrique n’est pas appliqué avec l’onduleur '
+                              'proposé par le calcul (« %s ») : %s ; le devis garde son onduleur actuel%s.'),
+}
 
 
-def _phrase_onduleur(gabarit, repris):
-    """La phrase « désigné » ``gabarit``, ou sa jumelle « repris de l'original » quand ``repris``."""
+def _phrase_onduleur(gabarit, repris=False, calcule=False):
+    """La phrase « désigné » ``gabarit``, ou sa jumelle « repris de l'original » quand ``repris``, ou celle de
+    l'onduleur proposé par le calcul au nombre saisi quand ``calcule`` (lot 74)."""
+    if calcule:
+        return PHRASES_ONDULEUR_CALCULE[gabarit]
     return PHRASES_ONDULEUR_REPRIS[gabarit] if repris else gabarit
 
 
-def _onduleur_repris(cible):
-    """L'onduleur que porte ``cible`` (``calepinage.services.devis._onduleur_designe``) est-il repris de
-    l'original (copie) plutôt que désigné ?"""
+def _origine_de_la_cible(cible):
+    """:func:`_origine_onduleur` de l'onduleur que porte ``cible`` (``calepinage.services.devis._onduleur_designe``)."""
     impose = getattr(cible, 'onduleur_impose', None)
-    return isinstance(impose, dict) and bool(impose.get('repris'))
+    return _origine_onduleur(impose) if isinstance(impose, dict) else {}
 
 
 MSG_RESYNC_BATTERIE_SUIT = 'La batterie suit la désignation de l’étape Électrique : « %s » (%d pack(s)).'
@@ -750,10 +777,17 @@ def suit_les_designations(devis):
     return marqueur_stocke(devis) is not None
 
 
+def _onduleur_repris(cible):
+    """L'onduleur que porte ``cible`` est-il repris de l'original (copie) plutôt que désigné ?"""
+    return bool(_origine_de_la_cible(cible).get('repris'))
+
+
 def _quoi_est_designe(cible):
     onduleur, batterie = bool(getattr(cible, 'onduleur_impose', None)), bool(getattr(cible, 'batterie_imposee', None))
-    if onduleur and _onduleur_repris(cible):  # lot 22 (C3) — pour MSG_RESYNC_*_REPRIS : « Le calepinage porte… »
-        return 'un onduleur repris de l’original' + (' et une batterie désignée' if batterie else '')
+    origine = _origine_de_la_cible(cible)
+    if onduleur and origine:  # lot 22 (C3) — pour MSG_RESYNC_*_REPRIS : « Le calepinage porte… »
+        return ('un nombre d’onduleurs saisi' if origine.get('calcule') else 'un onduleur repris de l’original') + (
+            ' et une batterie désignée' if batterie else '')
     return ('un onduleur et une batterie' if onduleur and batterie else 'un onduleur' if onduleur
             else 'une batterie' if batterie else None)
 
@@ -1048,16 +1082,18 @@ def appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batter
         # La phrase vraie de ce qui n'a PAS été fait (seulement quand le calepinage désigne quelque chose) :
         # devis d'avant la règle (sans marqueur) ; envoyé sans la carte d'aperçu confirmée (D-ACAL-73).
         quoi = _quoi_est_designe(cible) if getattr(cible, 'source', '') in SOURCES_DESIGNATIONS else None
-        repris = _onduleur_repris(cible)  # lot 22 (C3) — « Le calepinage porte un onduleur repris… »
+        origine = _origine_de_la_cible(cible)  # lot 22 (C3) — « Le calepinage porte un onduleur repris… »
         if quoi and stocke is None:
-            avertissements.append(_phrase_onduleur(MSG_RESYNC_AVANT_LA_REGLE, repris) % quoi)
+            avertissements.append(_phrase_onduleur(MSG_RESYNC_AVANT_LA_REGLE, **origine) % quoi)
         elif quoi and getattr(verrou, 'statut', '') == 'envoye':
-            avertissements.append(_phrase_onduleur(MSG_RESYNC_ENVOYE_SANS_APERCU, repris) % quoi)
+            avertissements.append(_phrase_onduleur(MSG_RESYNC_ENVOYE_SANS_APERCU, **origine) % quoi)
         return _resynchro_inchangee(veut_batterie, stocke)
     from apps.ventes.domain.lignes import _lignes_produit
 
     precedent = stocke.get('onduleur')
-    decision, scenario, phase, isole = _decision_de_resynchro(verrou, layout, cible.onduleur_impose)
+    # Lot 74 — une désignation vient d'être retirée et seul un nombre reste saisi : le retrait passe d'abord.
+    retire = precedent and _origine_de_la_cible(cible).get('calcule')
+    decision, scenario, phase, isole = _decision_de_resynchro(verrou, layout, None if retire else cible.onduleur_impose)
     onduleurs = [li for li in _lignes_produit(verrou) if _est_onduleur(li)]
     impose = (decision or {}).get('impose')
     modifiees, main, a_trancher = 0, {}, []
@@ -1065,8 +1101,8 @@ def appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batter
         if decision['message'] and not _a_une_batterie(verrou):  # point 6 e — la bascule a lieu MAINTENANT
             avertissements.append(decision['message'])
         poses, main['onduleur_main'] = _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke,
-                                                         avertissements, repris=bool(decision.get('repris')),
-                                                         a_trancher=a_trancher)
+                                                         avertissements, a_trancher=a_trancher,
+                                                         **_origine_onduleur(decision))
         modifiees += poses
         if decision['scenario'] == COMPOSITION_AVEC and scenario == COMPOSITION_SANS:
             veut_batterie = True  # D-ACAL-159 — le devis garde « avec batterie »
@@ -1076,7 +1112,7 @@ def appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batter
                                              repris_ecarte=_raison_du_repris_ecarte(cible, precedent))
     elif decision is not None:
         actuel = next(iter(onduleurs), None)
-        avertissements.append(_phrase_onduleur(MSG_RESYNC_NON_APPLIQUE, bool(decision.get('repris'))) % (
+        avertissements.append(_phrase_onduleur(MSG_RESYNC_NON_APPLIQUE, **_origine_onduleur(decision)) % (
             decision['nom'], decision['raison'], ' (« %s »)' % actuel.designation if actuel is not None else ''))
     decision_b, modifiees_b, main['batterie_main'] = _batterie_a_la_resynchro(
         verrou, cible.batterie_imposee, scenario, veut_batterie, stocke, avertissements, layout=layout, phase=phase,
@@ -1089,12 +1125,12 @@ def appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batter
 
 
 def _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke, avertissements, *, repris=False,
-                      a_trancher=None):
+                      calcule=False, a_trancher=None):
     """La ligne d'onduleur (``choix_article.ligne_comparee``) porte l'onduleur désigné ; la phrase
     dit ce qu'il remplace. Point 2 — la désignation n'a pas changé (``precedent`` = celui-ci) mais la
     ligne ne le porte plus : le vendeur l'a changé à la main, la ligne est gardée et la phrase dite
     UNE fois (``onduleur_main`` du marqueur). Rend ``(1 si une ligne a bougé, changé à la main)``.
-    ``repris`` (lot 22, C3) : l'onduleur est repris de l'original, les phrases le disent. ``a_trancher``
+    ``repris`` (lot 22, C3) / ``calcule`` (lot 74) : l'onduleur n'est pas désigné, les phrases le disent. ``a_trancher``
     (P98-03) : la liste qui reçoit les deux articles d'une ligne gardée. Sans ligne à poser, l'onduleur n'est
     ajouté que si l'utilisateur l'a CHOISI (``onduleur_choisi``)."""
     from apps.ventes.domain.choix_article import ligne_comparee
@@ -1117,7 +1153,7 @@ def _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke, av
         return 1, False
     if precedent == produit.pk and ligne.produit_id != produit.pk:
         if not stocke.get('onduleur_main'):
-            avertissements.append(_phrase_onduleur(MSG_RESYNC_CHANGE_A_LA_MAIN, repris) % (
+            avertissements.append(_phrase_onduleur(MSG_RESYNC_CHANGE_A_LA_MAIN, repris, calcule) % (
                 ligne.designation or '', produit.nom))
         _noter_a_trancher(a_trancher, 'onduleur', ligne, produit, impose['nombre'])
         return 0, True
@@ -1127,7 +1163,7 @@ def _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke, av
         return 0, False
     if ancien != produit.nom:
         avertissements.append(_phrase_onduleur(MSG_RESYNC_CHANGE if precedent and precedent != produit.pk
-                                               else MSG_RESYNC_SUIT, repris) % (produit.nom, ancien))
+                                               else MSG_RESYNC_SUIT, repris, calcule) % (produit.nom, ancien))
     return 1, False
 
 
