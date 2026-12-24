@@ -1907,3 +1907,33 @@ Gestes en mode libre (glisser, dupliquer, copier/coller, symétrie, tourner, sup
 - Tests : 2 rouges avant (cas variante) → 5 cas paramétrés + 1 test variante verts ; 498 verts, 6 rouges (les 6 `Rail.usage` hérités de 85) ; `ToitureDesign.calepinage` 98/98 ; gardes verts. `56-coque-responsive.css` non touché (2 226 lignes sur la fusion, contre 2 193 sur 85 — du fait de `restes-87`).
 - **À trancher, non changé** : sous 600 px restent repliables « Devis envoyé » (nom lu coupé à 40 caractères), `pv21-reviser` (refus de resynchro, bouton « Réviser ») et `cal-sync-bloquants` (« Passer outre ») — des bandeaux qui portent un bouton d'action. Qualification demandée à la contre-vérification.
 - Non vérifié par la lane : rendu au navigateur de la variante.
+
+## `schema-ci-chaines` @ `27276c2adc` et `module-ecrit` @ `9aa58e9bde` — juge Opus, base `integration-85` `f78e8e23f9` : **NE PEUVENT PAS ENTRER**
+
+(Depuis ce jugement `schema-ci-chaines` a encore avancé à `ccbdfc734b` — 2 commits dont « le calepinage lié fait foi, les chaînes du devis valent sans lui », qui vise C2 : à rejuger. Sont aussi apparues `integration-86` `091e03c848` — juge lancé —, `restes-91` `aa03664b8d`, `restes-90` `e3bc50042e`.)
+
+### `lot69/schema-ci-chaines` @ `27276c2adc` — C1, C2, C5 NON LEVÉS ; C3 levé ; C4 levé dans les faits, sans décision
+
+- **C1** : à 60 / 220 / 500 kWc l'étude passe de 5 / 31 / 47 chaînes à AUCUNE (annexe vide) une fois fusionnée à 85 (limite 1 000 V des organes DC) ; 3 tests de la branche (`ChainesDuDevisCITest`) rouges sur la fusion, verts sur la branche seule.
+- **C2** : `domain/chaines_schema_ci.py::chaines_du_devis_font_foi` court-circuite le calepinage lié → inverse D-ACAL-131 (confirmée par le fondateur) pour le C&I.
+- **C5** : devis ENVOYÉ, PATCH d'un simple libellé : 100 kWc 7 → 8 chaînes, 200 kWc 47 → 16, annexe réécrite. HT inchangé. Sur 85 rien ne bouge.
+- C3 levé : « 2 × 50 kW » à 100 kWc, « 4 × 50 kW » à 200. C4 : le HT ne baisse plus après bordereau, mais la règle « une ligne chiffrée ne cède qu'à un équivalent au moins aussi cher » n'a pas de décision et `16e7b2bae2` relève les prix d'un test existant (coffret 2 000 → 2 500).
+- Conflits : `electrical_service.py`, `core/electrique/types.py` (mécaniques). Django 321 : 4 échecs, 2 erreurs (3 apportés, 3 goldens hérités).
+
+**Nombre d'onduleurs du devis C&I (défaut de `main`) — deux correctifs concurrents, comparés par sonde (85 dit 4 et 8 ; les deux disent 2 et 4)** :
+
+| | `88b977a75d` (auteur, à la LECTURE) | `ec6e8e67cf` (banc, à la SOURCE) |
+|---|---|---|
+| Couvre | schéma, annexe, y compris anciens devis au rôle mal rangé | schéma, annexe, écrêtage et provision des devis neufs |
+| Laisse | écrêtage vide, provision de remplacement avec le disjoncteur dedans (112 159,99 au lieu de 109 999,99), mauvais rôle écrit sur les lignes neuves | 4 et 8 si la fiche n'a pas de `role_ci` |
+
+**Rappel du banc** : `ec6e8e67cf` (`cloud-onduleurs-annexe`) reste « NE PAS REPRENDRE » — elle change le total de devis résidentiels à deux options signés (verdict plus haut) ; ce juge l'a seulement comparée sur le C&I, pas jugée. La bonne cible est une correction à la source ÉTROITE (lane `cloud-onduleurs-annexe-2` en cours) + la règle par le nom de `88b977a75d` pour les anciens devis. Aucune des deux ne lève `VERSION_RENDU` alors que le nombre imprimé d'un devis envoyé change.
+
+### `lot69/module-ecrit` @ `9aa58e9bde` — quatre motifs
+
+1. **Deux kWc pour un même toit côté serveur** : `core/calepinage/pans_poses.py::_pan_de_toit` est changé, son jumeau `ventes/domain/resynchronisation.py::kwc_vendu_du_layout` (onduleur proposé, kit, câbles) non — 8,58 et 8,605 sur le même dossier ; un seul chiffre sur 85.
+2. **Devis ENVOYÉ : `sync-layout` après un simple libellé de zone modifié change le HT** (42 250 → 41 000 ; avec 12 × 720 : 44 000 → 46 333,33). Sur 85 rien ne bouge.
+3. Trois rouges apportés : contrat `estimatorRuntimePro10Pro11` 73/75 (ouvrir puis enregistrer l'exemple ajoute `moduleId` et change `annualKwh` 18 771 → 19 603), `node --test langageVisuel` 9/10 (`telephone.css:2`).
+4. Règle de puissance changée sans décision (`e820f7735e` dit lui-même « source non décidée ») ; `9aa58e9bde` retourne une attente existante de `prefill.test.ts` (2,16 → 2,145).
+
+Bon : Django 231/231, tests probants (26 rouges sur le code de 85), aucun fichier interdit, gros fichiers stables ; un devis neuf passe la garde `module_substitue` que 85 refuse. Pour entrer : aligner `kwc_vendu_du_layout`, ne pas remplacer les lignes d'un devis envoyé, verdir les 3 rouges sans toucher aux tests, faire trancher « nombre × fiche du dossier ».
