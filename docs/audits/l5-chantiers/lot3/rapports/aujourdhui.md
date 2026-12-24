@@ -88,3 +88,36 @@ Fusion de `origin/dev-l5-chantiers-lot3` (de917924a6), sans rebase. Cette sectio
 
 - **Corrigé** : la recherche par numéro de série lit toutes les pages du parc (`lireToutesLesPages`) au lieu de la première (200 lignes). Aucune exception ajoutée. Test : un numéro rangé en page 2 est trouvé ; rouge sur l'ancienne lecture, vert sur la nouvelle. Dossiers `ecrans/` et `coque/` : 157 tests passés, eslint sortie 0.
 - **La garde reste ROUGE pour un autre fichier, qui n'est pas à moi** : `InstallationsPage.jsx:366` (liste des employés assignables). C'est le site déjà déclaré non paginé dans `scripts/liste_page1_non_paginees.txt` (l. 21), mais la garde l'attribue maintenant à `toutRetirer` au lieu de `InstallationsPage` : d'où un site « signalé » et une entrée « morte ». Rien n'est lu à moitié à cet endroit d'après la citation du registre (vue `@api_view` non paginée). À régler par la lane de cette page.
+
+## Verdict 2 du relecteur neuf (24/12, PROCHE)
+
+Branche à jour de `origin/dev-l5-chantiers-lot3` (40f0268c45). `verdicts-2/Aujourdhui.md` et `preuve-2/` n'y sont pas encore : travail fait sur le texte transmis.
+
+**Choix de l'orchestrateur, 24/12** : la page garde la hauteur de la fenêtre, l'argent dû se regroupe en une ligne, un panneau trop plein défile dans son cadre.
+
+| Écart | Sort | Commit | Ce que fait l'écran |
+|---|---|---|---|
+| (1) page de 1571 px | fermé | 39cad6a10c | « À encaisser : N tranches dues, TOTAL DH » ; « Voir le détail » déplie les tranches, une par ligne. Montants non servis : pas de ligne. |
+| (2) conflit de Hamza Chef, « Rien d'autre » | fermé | 39cad6a10c | La synthèse ne sert PAS les conflits : ils sont lus dans `planning-semaine` (2 lectures de plus par chargement). Chaque conflit d'aujourd'hui ou à venir a sa ligne après les retards, sauf s'il est déjà dit par la ligne du matériel. « Rien d'autre » n'apparaît que si le planning est lu et sans conflit. Sans accès au planning, la phrase est tue. |
+| (3) les 7 jours commencent aujourd'hui | fermé, une exception | 0de7ef8274 | La semaine commence demain. Un chantier du jour absent de « Sur le terrain » (Villa Idrissi) garde une ligne « Auj. », sinon il ne serait nulle part. |
+| (3) « (à déplacer) » sur l'Usine | fermé à l'écran | 0de7ef8274 | Le serveur marque les deux chantiers du conflit ; l'écran ne marque plus la pose déjà commencée (jour 2 ou plus). |
+| (3) cartes de 149 px | fermé à 2 px près | 0de7ef8274 | Cause : trois « à renseigner » passaient à deux lignes. Une seule mention maintenant : 129 et 113 px (maquette 127 et 111). |
+| (3) « Pas encore parti » en vert | fermé | 0de7ef8274 | Neutre. |
+| (3) indisponibilité répétée | fermé | 0de7ef8274 | « … jusqu'à mardi 29 ». Au bord des 7 jours, la vraie fin si elle est servie, sinon « au moins ». |
+| (3) vide à droite de l'en-tête | fermé | 0de7ef8274 | « Tout est à jour » finit à x = 1400 ; champ toujours à x = 699. |
+| (4) « Voir l'argent » pour un acompte | fermé | 39cad6a10c | « Relancer l'acompte » ouvre l'aperçu WhatsApp, montant compris. Cette relance n'est PAS notée au journal (aucune route) et la ligne reste tant que l'acompte est dû. |
+| (4) texte perdu dans « Chercher dans tout l'ERP » | **OUVERT** | 9aa033140c | Le texte part avec l'événement (`detail.q`), mais `providers/CommandPalette.jsx` ne le lit pas : `onEvent = (e) => { setQ(e.detail?.q ?? ''); setOpen(true) }`. |
+| (4) Échap et retour d'une fiche | **OUVERT** | 9aa033140c | Chaque lien porte `state.retour = '/chantiers/aujourdhui'`, mais `InstallationsPage.jsx` ne le lit pas : `onClose` doit y naviguer quand il existe. « Précédent » du navigateur n'est pas touché. |
+
+**Preuve.** Page STATIQUE dans Chromium (exemple du contrat, coque réelle), pas la pile réelle. À 1440 × 900, avec 12 tranches dépliées et 6 cartes d'équipe : page 900 px, panneaux arrêtés à 884, « Ouvrir le planning » à y = 818, listes qui défilent (1189 px dans 484 ; 802 dans 466). Sous 1100 px de large, les panneaux s'empilent et la page défile, comme avant.
+
+**Contrôles.** `AujourdhuiChantiers.test.jsx` : 64 tests passés (50 avant). `features/installations` et `pages/installations` : 1057 passés. eslint 0. `check_ownership`, `check_api_contract`, `check_api_shapes` : OK. `check_forme_code` et `check_test_placement` ne tournent pas ici (clone superficiel). `check_liste_page1` reste rouge pour `InstallationsPage.jsx:366` seul (déjà signalé).
+
+**Côté serveur, non corrigé :**
+1. Youssef Bennani est « prêt à poser » ici alors que sa fiche dit « 4 sur 5 », client à confirmer.
+2. Villa Idrissi, posée aujourd'hui sans équipe, n'a pas de ligne dans `a_regler` : l'écran ne la montre que dans « Auj. ».
+3. `lien-whatsapp` rend 403 au responsable : « Donner des nouvelles » et « Relancer l'acompte » lui afficheront ce refus.
+4. La synthèse ne sert pas les conflits ; les servir éviterait les 2 lectures du planning.
+5. `a_deplacer` marque aussi la pose déjà commencée.
+
+**À juger à l'écran** : le détail déplié, la ligne de conflit et le défilement avec les données de la pile.
