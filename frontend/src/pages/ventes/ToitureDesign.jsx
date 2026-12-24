@@ -102,6 +102,7 @@ import {
   cibleActiveDuContexte, estAtelierPompage,
   abonnerIssuesDevis, motifDuCadreTailleAffiche, MOTIF_TAILLE_FACTURE_ABSENTE,
 } from '../../features/calepinage/atelier/contexteAtelier.js'
+import { useJetonEcriture } from '../../features/calepinage/atelier/ecritureConception.js' // lot 69
 import BuilderDom from '../../features/calepinage/atelier/BuilderDom.jsx'
 import OutilsVue from '../../features/calepinage/atelier/OutilsVue.jsx'
 import OutilPosePompage from '../../features/calepinage/commun/OutilPosePompage.jsx'
@@ -245,13 +246,9 @@ function AtelierToiture({
   // du SERVEUR ; `repereEnCours` désactive les deux boutons pendant l'appel.
   const [repereErreur, setRepereErreur] = useState(null)
   const [repereEnCours, setRepereEnCours] = useState(false)
-  // ACAL23 — le jeton d'écriture (empreinte « document », contrat
-  // `calepinage_layout_section.json`) RENDU par la dernière écriture réussie ;
-  // tant qu'aucune n'a eu lieu, c'est celui lu au boot (design-context,
-  // `geometrie.empreinte_document`). Jamais `layout_hash`.
-  const [empreinteEcrite, setEmpreinteEcrite] = useState(null)
-  const empreinteDocument = empreinteEcrite
-    ?? contexte?.geometrie?.empreinte_document ?? null
+  // ACAL23 — le jeton d'écriture : celui du document à l'écran (ouverture, puis dernière écriture réussie d'ici) ; lot 69 —
+  // une relecture du contexte ne le change JAMAIS (`useJetonEcriture`).
+  const [empreinteDocument, setEmpreinteEcrite] = useJetonEcriture(contexte)
   // PVHEAL — avertissements renvoyés par l'enregistrement (kit non complété,
   // composant absent du catalogue, deux onduleurs…). Le TEXTE est celui du
   // serveur, jamais rédigé ici : sans cet affichage, le devis repartait amputé
@@ -563,9 +560,8 @@ function AtelierToiture({
   // vérifier » et son bouton Recommencer survivaient à l'enregistrement
   // jusqu'au F5. Mode lead : aucun contexte agrégé, rien à relire. Échec =
   // best-effort, l'écran garde le contexte précédent (jamais d'état inventé).
-  // Lot 69 — `garderJeton` : le dessin à l'écran n'a pas été écrit par l'appelant, son jeton d'écriture reste le sien
-  // (un dessin changé ailleurs est toujours refusé à l'enregistrement, jamais écrasé).
-  const rafraichirContexte = async ({ garderJeton = false } = {}) => {
+  // Lot 69 — le jeton d'écriture n'est pas touché : un dessin changé ailleurs est refusé à l'enregistrement, jamais écrasé.
+  const rafraichirContexte = async () => {
     try {
       let res = null
       if (estCalepinage && calepinageId) {
@@ -575,12 +571,7 @@ function AtelierToiture({
       } else {
         return
       }
-      if (res?.data) {
-        setContexte(res.data)
-        // Le jeton relu au serveur fait foi (ACAL23) : plus besoin de celui
-        // rendu par la dernière écriture.
-        setEmpreinteEcrite((ecrite) => (garderJeton ? ecrite ?? empreinteDocument : null))
-      }
+      if (res?.data) setContexte(res.data)
     } catch (err) {
       // Best-effort : le contexte précédent reste affiché ; ACAL2029 — l'outil garde ses dernières valeurs et le DIT.
       console.warn('ToitureDesign.rafraichirContexte : contexte non relu', err); builderApi.current?.majChiffrage?.(null)
@@ -936,7 +927,7 @@ function AtelierToiture({
       }
 
       // ACAL23 — le jeton de la PROCHAINE écriture est celui que le serveur vient de rendre.
-      if (resultat?.empreinte_document) setEmpreinteEcrite(resultat.empreinte_document)
+      if (resultat?.empreinte_document !== undefined) setEmpreinteEcrite(resultat.empreinte_document)
 
       // ACAL286 — l'affectation servie a pu changer avec ce document : la teinte est relue.
       pousserAffectationAtelier(apiTool, calepinageId)
@@ -1162,7 +1153,7 @@ function AtelierToiture({
         setHashBaseBrouillon(empreinteApres)
       },
     }, cle, valeur, empreinteApres),
-  }), [empreinteDocument, sceneHydratee, sceneEstModifiee, hacherScene])
+  }), [empreinteDocument, setEmpreinteEcrite, sceneHydratee, sceneEstModifiee, hacherScene])
 
   // PVHEAL — le bandeau d'avertissements du serveur, partagé par les deux
   // modes. Il reste affiché APRÈS le passage au bloc « Prêt à envoyer » : un
@@ -1392,7 +1383,7 @@ function AtelierToiture({
           // ACON80 — en mode variante, lecture seule jusqu'à ce que la route connaisse les variantes.
           lectureSeule: lectureSeule || !!varianteId, onRecharger: rechargerAtelier, documentVivant,
           // Lot 69 — un matériel du devis gardé change le calepinage : dossier et écrans d'étape relus, jamais la page.
-          onRafraichir: async () => { setEnregistreLe(heureDistincte(new Date().toISOString())); await rafraichirContexte({ garderJeton: true }) },
+          onRafraichir: async () => { setEnregistreLe(heureDistincte(new Date().toISOString())); await rafraichirContexte() },
           // ACAL94 — Générer / Resynchroniser rangent d'abord l'écran ; Réviser sait s'il reste des retouches.
           enregistrerAvant: enregistrerCalepinage, aDesRetouches: atelierSansCarte ? null : () => sceneHydratee && sceneEstModifiee(),
           atelierPret: sceneHydratee || atelierSansCarte,

@@ -358,14 +358,14 @@ describe('Lot 56 — un « Enregistrer » cliqué pendant un enregistrement en v
     expect(screen.getByText(/vos dernières modifications seront enregistrées juste après/)).toBeTruthy()
 
     abouties = 1
-    await act(async () => { lent.finir({ data: { empreinte_document: 'd'.repeat(64) }, headers: { date } }) })
+    await act(async () => { lent.finir({ data: { empreinte_document: relue }, headers: { date } }) }) // le serveur rend l'empreinte qu'il sert ensuite
     await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(enTete()).toHaveTextContent('Enregistrement…'))
     abouties = 2
     await act(async () => { rejeu.finir({ data: { empreinte_document: 'e'.repeat(64) }, headers: { date } }) })
     expect(ecrire.mock.calls[0][1].zones[0].neededPanels).toBe(8)
     expect(ecrire.mock.calls[1][1].zones[0].neededPanels).toBe(14) // la DERNIÈRE pose, pas celle du deuxième clic
-    expect(ecrire.mock.calls[1][2]).toBe(relue) // le jeton If-Match du rejeu : l'empreinte relue après le premier
+    expect(ecrire.mock.calls[1][2]).toBe(relue) // le jeton If-Match du rejeu : l'empreinte rendue par le premier
     await waitFor(() => expect(enTete()).toHaveTextContent('Enregistré à 09:02'), { timeout: 6000 }) // relu APRÈS le rejeu
     expect(ecrire).toHaveBeenCalledTimes(2) // un seul en attente, jamais deux
     expect(screen.queryByTestId('cal-erreur-enregistrement')).toBeNull()

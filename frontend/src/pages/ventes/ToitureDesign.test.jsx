@@ -1985,3 +1985,72 @@ describe('ACAL2112 — le refus « panneaux déjà en place » est dit avant tou
     act(() => publierPoseModifiee(CTX_CAL.calepinage.id, false))
   }, 60000)
 })
+
+/* Lot 69 (cloud 5) — le chemin d'enregistrement de l'atelier. Le serveur simulé applique LA règle du vrai : une écriture
+   complète dont le jeton n'est plus celui du document rangé est refusée (409 `document_modifie`), rien n'est écrit. */
+const DETAIL_MODIFIE = 'La conception a été modifiée ailleurs : rechargez avant d’enregistrer.'
+const OUVERTURE = CTX_CAL.geometrie.empreinte_document
+const DU_COLLEGUE = 'b'.repeat(64)
+const poseDe = (n) => ({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: n }] })
+const contexteServi = (empreinte) => ({ data: { ...CTX_CAL, geometrie: { ...CTX_CAL.geometrie, empreinte_document: empreinte } } })
+function serveurDuDocument() {
+  const ecrire = calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel
+  const serveur = { jeton: OUVERTURE, document: null, ecritures: 0 }
+  calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+  calepinageApi.calepinages.designContext.mockImplementation(async () => contexteServi(serveur.jeton))
+  ecrire.mockReset()
+  ecrire.mockImplementation(async (_id, layout, jeton) => {
+    if (jeton !== serveur.jeton) {
+      throw { response: { status: 409, data: { code: 'document_modifie', detail: DETAIL_MODIFIE } } }
+    }
+    serveur.ecritures += 1
+    serveur.jeton = String(serveur.ecritures).repeat(64)
+    serveur.document = layout
+    return { data: { inchange: false, version: serveur.ecritures, empreinte_document: serveur.jeton } }
+  })
+  return { ecrire, serveur }
+}
+const modifierLaPose = (n) => {
+  fireEvent.pointerDown(document.body)
+  serializeLayout.mockReturnValue(poseDe(n))
+}
+const boutonEnregistrer = () => screen.findByRole('button', { name: /Enregistrer le calepinage/ }, { timeout: 8000 })
+const revenirEnLigne = () => act(async () => { window.dispatchEvent(new Event('online')) })
+
+describe('Lot 69 — le jeton d’écriture est celui du document à l’écran, jamais celui d’une relecture', () => {
+  it('un collègue enregistre, le réseau revient (contexte relu), A enregistre : refus « modifiée ailleurs », le travail du collègue reste', async () => {
+    const { ecrire, serveur } = serveurDuDocument()
+    rendreCalepinage(CTX_CAL.calepinage.id)
+    await boutonEnregistrer()
+    modifierLaPose(9)
+    Object.assign(serveur, { jeton: DU_COLLEGUE, document: 'travail du collègue' })
+    const lectures = calepinageApi.calepinages.designContext.mock.calls.length
+    await revenirEnLigne()
+    await waitFor(() => expect(calepinageApi.calepinages.designContext.mock.calls.length).toBeGreaterThan(lectures))
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+    expect(ecrire.mock.calls[0][2]).toBe(OUVERTURE)
+    expect(await screen.findByTestId('cal-document-modifie')).toHaveTextContent(DETAIL_MODIFIE)
+    expect(serveur.document).toBe('travail du collègue')
+  }, 30_000)
+
+  it('un collègue enregistre entre l’écriture de A et sa relecture : l’écriture suivante de A porte le jeton rendu à A, refusée', async () => {
+    const { ecrire, serveur } = serveurDuDocument()
+    rendreCalepinage(CTX_CAL.calepinage.id)
+    await boutonEnregistrer()
+    modifierLaPose(9)
+    calepinageApi.calepinages.designContext.mockImplementation(async () => {
+      if (serveur.ecritures === 1) Object.assign(serveur, { jeton: DU_COLLEGUE, document: 'travail du collègue' })
+      return contexteServi(serveur.jeton)
+    })
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(serveur.document).toBe('travail du collègue'))
+    await screen.findAllByText(/Conception enregistrée/)
+    modifierLaPose(12)
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(2))
+    expect(ecrire.mock.calls[1][2]).toBe('1'.repeat(64)) // l'empreinte RENDUE par la première écriture
+    expect(await screen.findByTestId('cal-document-modifie')).toBeInTheDocument()
+    expect(serveur.document).toBe('travail du collègue')
+  }, 30_000)
+})
