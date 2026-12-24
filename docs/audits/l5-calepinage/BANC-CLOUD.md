@@ -1604,3 +1604,46 @@ L'original fautif (`pose-en-l` `60ec43799c`) est déjà dans `integration-83`, `
 - Limite du produit, lue, non corrigée : valider avant l'arrivée des catégories envoie le produit sans la catégorie pré-sélectionnée (l'écran affiche alors « Aucune ») ; `ProduitPicker.jsx:99-106` et la modale chargent les catégories deux fois, et un échec du premier appel écrase la liste du second par `[]`.
 - Fusion : propre contre `main` ; contre `integration-85`, conflit dans `docs/CODEMAP.md` seul — **ce conflit existe déjà entre `main` et `integration-85` sans ce commit**.
 - Non vérifié : vrai Radix Select, suite complète sous charge.
+
+## ASSEMBLAGE `integration-85` @ `be970933dd` — **PAS PRÊT : 17 points bloquants** (13 après fusion de `main` et de `cloud-banc84`) ; et `ci-80c` (déjà dans `main`)
+
+**Faits nouveaux** : `main` est à `235d6c3b2a` — la PR #1731 y a fusionné `ci-80c` (`58e0860d35`) le 24/12 à 19:15 UTC. `integration-85` a encore avancé pendant ce jugement (`f78e8e23f9` : + `cloud7b-suite` jusqu'à `2a6d9f7552` avec sept reverts, + `cloud5b-suite`, + `cloud8-preuves` `2c50edeac3` que le banc avait refusée) — **jugement du delta lancé**. `main` n'est pas dans 85 ; `cloud-trace-main`, `cloud-banc84` et `cloud-pose-en-l-corrige` ne sont ni dans `main` ni dans 85.
+
+| n° | Constat | Mesure | Origine | Correctif existant |
+|---|---|---|---|---|
+| 1 | Écrivain du layout hors atelier (`ecritureConception.js:34`) | garde rc 1 | 84 | `main` ou `cloud-banc84` |
+| 2 | `ToitureDesign.golden` | 2 rouges sur 3 | 84 | `main` ou `cloud-banc84` |
+| 3 | Instantané OpenAPI, 3 composants manquants | rc 1 | 84 | `cloud-banc84` |
+| 4 | `setbacksPV63` : réduire la marge fait perdre des panneaux (L : 22 → 21 → 20) | 2 rouges sur 44 | 84 | **`cloud-pose-en-l-corrige`** (contre-vérifiée) |
+| 5 | `electrical_service.py::empreinte_entree`, `pour_empreinte` — étude d'un devis envoyé réécrite | présent | 84 | aucun (retirer `preuves-04`) |
+| 6 | `chaines_ci.py::_fenetre` sans borne | présent | 84 | aucun |
+| 7-8 | `CODES_BLOQUANTS_DU_COUPLE` sans `CH_VOC_FROID_AU_DESSUS_ORGANES_DC` ; aucune décision | présent | 84 | aucun |
+| 9 | `tensions_dc.py:20` 1 000 V et `:26` sans source | garde rc 1 | 84 | aucun |
+| 10 | `Rail.usage` | 6 rouges sur 69 | 84 | `cloud-banc84` |
+| 11 | **`composition.py` (fichier interdit, `9a7210ec07`, sans décision)** : ligne Transport supprimée directement, puis resynchronisation 8 → 10 panneaux | **devis ENVOYÉ : 47 600 → 55 000 TTC, contre 53 800 sur 84 (+1 200)** ; avec le vrai geste `supprimer_ligne`, la ligne n'est pas recréée (52 600 des deux côtés) | **85** | aucun |
+| 12 | `plan_taille.py::_au_prix_catalogue` : 2 `quantize()` sans arrondi | `check_money_rounding` rc 1 | **85** | aucun |
+| 13 | `plan_taille.py:243, 266, 360` : écritures directes de `ligne.quantite` | `check_override_registry` rc 1 | **85** | aucun |
+| 14 | Ancre ACAL921 vers un symbole déplacé | `check_ancres_taches` rc 1 | **85** | aucun |
+| 15 | `explications.json` absent du filtre `frontend` de `ci.yml` | `check_filtre_chemins_ci` rc 1 | **85** | aucun |
+| 16 | Jumeau oublié : `check_calepinage_cles_document.py:53` vise l'ancien fichier | son test rouge | **85** | aucun |
+| 17 | Fichiers ≥ 2 000 lignes qui grossissent | `56-coque-responsive.css` 2 169 → 2 193 ; `BoutonDevis.test.jsx` 2 288 → 2 289 | **85** | aucun |
+
+12 à 16 : prouvés apportés par 85 (verts sur 84). **Cinq gardes de la CI sont donc rouges du seul fait de `cloud6b-suite`.**
+
+Vert sur 85 : forme, placement, doublons, imports, migrations, `VERSION_RENDU` 7 (même empreinte que 84), lint, `node --test`, `apps/web check` ; Django 256 + 148 ; les pièges des 18 conflits n'ont laissé aucun rouge. Les devis envoyés et acceptés gardent cartes et totaux à « Appliquer » ; écart hérité de 84 : devis envoyé, taille enregistrée avant la mise en service — carte 55 600, « Appliquer » écrit 56 700.
+
+**RECETTE la plus courte** (étapes 1 et 2 rejouées)
+1. Fusionner `main` : conflit `docs/CODEMAP.md` seul. Ferme 1 et 2.
+2. Fusionner `cloud-banc84` : conflit `ecritureConception.js` — prendre la version du banc de ce fichier ET de `ToitureDesign.jsx` (sinon `ecrireConception` a deux définitions). Résultat : écrivains, OpenAPI, forme, rendu, eslint rc 0, 194 tests verts, `ToitureDesign.jsx` revient de 1 562 à 1 550 lignes. Ferme 3 et 10.
+3. Reprendre `cloud-pose-en-l-corrige` (4).
+4. Retirer `9a7210ec07` de `composition.py` ou obtenir la décision (11).
+5. Corriger 12 et 13 dans `plan_taille.py` ; viser `domain/application_taille.py` pour 14 et 16 ; ajouter `explications.json` au filtre de `ci.yml` (15) ; ramener la taille des fichiers du 17.
+6. Retirer `preuves-04` (5 à 9).
+
+### `lot69/ci-80c` @ `58e0860d35` — déjà dans `main` (PR #1731) ; **aucun rouge apporté, deux remarques**
+
+- Django 267 + 6, vitest 583, `setbacksPV63` 44/44, gardes rc 0 (sauf `stage-names`, pwsh). Ferme 1 et 2 ; planche SVG identique sur 504 rendus (`VERSION_RENDU` 7 légitime).
+- **`frontend/src/pages/ventes/ToitureDesign.jsx` grossit (1 557 → 1 562)** contre la règle « zéro ligne nette » — l'étape 2 de la recette le ramène à 1 550.
+- **`58e0860d35` juge la planche de 2 000 modules au MEILLEUR de 20 essais au lieu de la moyenne de 5** (borne de 30 ms inchangée), sans décision citée : c'est un critère de test assoupli. À trancher.
+
+**À trancher par le fondateur** : Transport recréé au barème de la ville sur un devis envoyé ; « Appliquer » qui réécrit onduleur et batterie, et l'écart carte / devis ; source du 1 000 V ; D-ACAL-364 ; moyenne ou meilleur temps.
