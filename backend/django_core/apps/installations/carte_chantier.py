@@ -192,6 +192,25 @@ def compte_des_lignes(etats):
             'etat': 'a_commander' if manques else 'en_route' if en_route else 'complet'}
 
 
+def _sans_prestations(chantiers, quantites):
+    """``quantites`` (``{pk: {produit_id: besoin}}``) sans les prestations :
+    LA règle de l'écran Matériel (``materiel_chantiers._est_prestation``),
+    nature gelée de la nomenclature du chantier comprise. Une requête par
+    société, aucune sans produit."""
+    from .field_services import _bom_lines
+    from .materiel_chantiers import _est_prestation, _produits
+    prestations = set()
+    for societe in {c.company_id for c in chantiers}:
+        ids = {pid for c in chantiers if c.company_id == societe for pid in quantites[c.pk]}
+        prestations |= {pid for pid, p in _produits(societe, ids).items() if _est_prestation(p)}
+    restantes = {}
+    for c in chantiers:
+        exclues = prestations | {li['produit_id'] for li in _bom_lines(c)
+                                 if li['nature'] == 'service'}
+        restantes[c.pk] = {pid: q for pid, q in quantites[c.pk].items() if pid not in exclues}
+    return restantes
+
+
 def comptes_materiel(chantiers):
     """MAT-1 — LA source de l'état du matériel d'un chantier, en lot :
     ``{pk: {total, prets, en_route, manques, etat} ou None}``, en nombre
@@ -199,15 +218,23 @@ def comptes_materiel(chantiers):
     et par l'écran Matériel (``materiel_chantiers``).
 
     Unité = un produit du catalogue de la nomenclature gelée ; une ligne libre
-    (sans produit) n'est pas comptée, une prestation au catalogue l'est.
+    (sans produit) n'est pas comptée, une prestation non plus : elle ne se
+    commande pas (``_sans_prestations``, la règle de l'écran Matériel).
     ``etat`` ∈ a_commander, en_route, complet, pose (chantier installé et
-    après) ; ``None`` = aucune nomenclature à compter."""
+    après) ; ``None`` = aucune nomenclature à compter. Une nomenclature faite
+    de seules prestations est renseignée et n'attend rien : ``complet`` (ou
+    ``pose``), total 0."""
     chantiers = list(chantiers)
     avant = _statuts_avant_installe()
-    quantites = {c.pk: _quantites(c) for c in chantiers}
+    brutes = {c.pk: _quantites(c) for c in chantiers}
+    quantites = _sans_prestations(chantiers, brutes)
+    rien = {'total': 0, 'prets': 0, 'en_route': 0, 'manques': 0}
+    seules = {c.pk: dict(rien, etat='complet' if Installation.canonical_statut(c.statut)
+                         in avant else 'pose')
+              for c in chantiers if brutes[c.pk] and not quantites[c.pk]}
     produit_ids = {pid for q in quantites.values() for pid in q}
     if not produit_ids:
-        return {c.pk: None for c in chantiers}
+        return {c.pk: seules.get(c.pk) for c in chantiers}
     stock, reservations, assemblage, en_commande = _lectures_groupees(
         chantiers, produit_ids)
     sorties = _deja_sorties_en_lot(
@@ -215,6 +242,9 @@ def comptes_materiel(chantiers):
          in avant], quantites)
     out = {}
     for chantier in chantiers:
+        if chantier.pk in seules:
+            out[chantier.pk] = seules[chantier.pk]
+            continue
         requis = {pid: q for pid, q in quantites[chantier.pk].items() if pid in stock}
         if Installation.canonical_statut(chantier.statut) not in avant:
             compte = compte_des_lignes(['pret'] * len(requis))
@@ -235,10 +265,13 @@ def resumes_materiel(chantiers):
     """``{pk: resume ou None}`` : la forme servie (``materiel_resume``) de
     ``comptes_materiel``. MAT-1 — ``lignes_ok`` = les lignes PRÊTES : une ligne
     en route ne compte plus comme reçue. Aucune lecture d'équipe."""
+    def libelle(c):
+        if c['etat'] == 'pose':
+            return 'posé'
+        return f"{c['prets']} / {c['total']}" if c['total'] else 'aucun article'
     return {pk: None if c is None else {
         'lignes_ok': c['prets'], 'lignes_total': c['total'],
-        'manques': c['manques'], 'etat': c['etat'],
-        'libelle': 'posé' if c['etat'] == 'pose' else f"{c['prets']} / {c['total']}"}
+        'manques': c['manques'], 'etat': c['etat'], 'libelle': libelle(c)}
         for pk, c in comptes_materiel(chantiers).items()}
 
 
@@ -629,6 +662,24 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
     return faits
 
 
+def _premier_jour_de_pose(jours_pose, pk, jour):
+    """Le premier jour de pose de ``jours_de_pose_par_chantier`` s'il est
+    atteint le ``jour`` ; ``None`` sinon ou sans pose datée."""
+    debut = next(iter(jours_pose.get(pk, ([], None))[0]), None)
+    return debut if debut and debut <= jour else None
+
+
+def premier_jour_de_pose(chantier):
+    """M3 — le premier jour de pose déjà atteint d'UN chantier, à tout statut
+    (celui de ``debut_pose``) : la date de l'étape « En cours » de la frise de
+    la fiche et de la page du client. ``None`` s'il n'est pas connu."""
+    from core.dates import aujourd_hui_local
+    from .selectors_lot import jours_de_pose_par_chantier
+    return _premier_jour_de_pose(
+        jours_de_pose_par_chantier(chantier.company_id, [chantier.pk]),
+        chantier.pk, aujourd_hui_local())
+
+
 def _ajouter_jours_de_pose(faits, chantiers, par, jour):
     """Complète ``faits`` pour la carte d'un chantier en cours : « jour N sur
     M » de la pose du jour, prochaine journée et premier jour de la pose (une
@@ -646,8 +697,7 @@ def _ajouter_jours_de_pose(faits, chantiers, par, jour):
                                            if du_jour is not None else None)
             faits[c.pk]['prochaine_pose'] = next(
                 (p.date_prevue for p in poses if p.date_prevue > jour), None)
-            debut = next(iter(jours_pose.get(c.pk, ([], None))[0]), None)
-            faits[c.pk]['debut_pose'] = debut if debut and debut <= jour else None
+            faits[c.pk]['debut_pose'] = _premier_jour_de_pose(jours_pose, c.pk, jour)
 
 
 def pose_commencee(chantier):
