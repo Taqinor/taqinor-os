@@ -1,10 +1,12 @@
-"""Le détecteur de montants écrits (``core.montants_ecrits``) — il ne sert
-plus qu'aux DOCUMENTS DU CLIENT (décision « cacher les textes », 24/12/2026).
+"""Le détecteur de montants écrits (``core.montants_ecrits``) — tout repose
+sur lui : la lecture interne (seule l'expression du montant est masquée) et
+les documents du client.
 
-Quatre tables paramétrées : ``MASQUE`` / ``LISIBLE`` (exemples des tours 5 à
+Cinq tables paramétrées : ``MASQUE`` / ``LISIBLE`` (exemples des tours 5 à
 7 du rejeu des droits), ``DEUX`` (gelé n° 40 : réserves à deux défauts),
 ``CRITIQUE`` (les 140 phrases du relecteur, recopiées telles quelles, avec
-``LIMITES_CONNUES``), ``CONTRE_VERIFICATION`` (phrases hors réglage)."""
+``LIMITES_CONNUES``), ``CONTRE_VERIFICATION`` (phrases hors réglage),
+``NEUVES_AVEC`` / ``NEUVES_SANS`` (60 phrases neuves)."""
 from django.test import SimpleTestCase
 
 from core import montants_ecrits as M
@@ -306,3 +308,90 @@ class ContreVerificationTests(SimpleTestCase):
     def test_rang_puis_montant_le_rang_reste(self):
         for phrase in ('Rangée 3 - 900 DH', 'panneau 12 à 900 DH'):
             self.assertEqual([phrase[a:b] for a, b in M.portees(phrase)], ['900 DH'])
+
+
+#: 60 phrases NEUVES (règle définitive du 24/12), écrites AVANT tout réglage
+#: et jamais utilisées pour régler le détecteur : 30 avec montant, 30 sans
+#: (consignes d'accès avec code et heure, horaires, mesures). Score au premier
+#: passage : 56/60 (28 + 28) ; les quatre ratés corrigés depuis : « Reste
+#: 7 500 à la livraison », « Payé 40 000 sur 81 000 », « le voisin du 14 »
+#: (« du » pris pour « dû »), « total onduleurs : 2 ».
+NEUVES_AVEC = [
+    ('Le voisin réclame 2 000 DH pour le passage', ['2 000 DH']),
+    ('Avance de 5 000 reçue ce matin', ['5 000']),
+    ('Reste 7 500 à la livraison', ['7 500']),
+    ('Il a réglé 3 200 par virement', ['3 200']),
+    ('Le client retient 1 500 jusqu\'à la reprise', ['1 500']),
+    ('La nacelle coûte 800 par jour', ['800']),
+    ('Acompte 30 000 encaissé, solde 51 000', ['30 000', '51 000']),
+    ('Facturer 450 DH de déplacement', ['450 DH']),
+    ('Geste commercial : 1 000 dirhams', ['1 000 dirhams']),
+    ('ENCAISSER 12 000 AVANT DE POSER', ['12 000']),
+    ('Doit 900 depuis mars', ['900']),
+    ('On lui a versé 2 500 en liquide', ['2 500']),
+    ('Supplément de 350 MAD pour le coffret', ['350 MAD']),
+    ('Le gardien demande 50 DH par passage', ['50 DH']),
+    ('Tranche pose : 24 300 DH TTC', ['24 300 DH TTC']),
+    ('Prix revu à 78 000 après remise', ['78 000']),
+    ('Remise exceptionnelle 2 000', ['2 000']),
+    ('Pénalité de retard 500 par jour', ['500']),
+    ('Chèque n° 4471 de 15 000 remis au bureau', ['15 000']),
+    ('Il manque 1 200 DH sur le règlement', ['1 200 DH']),
+    ('Coût de la grue : entre 1 500 et 2 000 DH', ['entre 1 500 et 2 000 DH']),
+    ('Solde restant dû 8 100', ['8 100']),
+    ('Payé 40 000 sur 81 000', ['40 000', '81 000']),
+    ('Avoir de 600 DH à déduire', ['600 DH']),
+    ('Le client paiera 5 000 à la mise en service', ['5 000']),
+    ('Caution 3 000 rendue', ['3 000']),
+    ('Devis complémentaire à 4 200 DH envoyé', ['4 200 DH']),
+    ('Il a encaissé le chèque de 9 000', ['9 000']),
+    ('Facture de 1 850,50 DH impayée', ['1 850,50 DH']),
+    ('3 500 DH en espèces remis à Karim', ['3 500 DH']),
+]
+NEUVES_SANS = [
+    'Code portail 4582, sonner à 9 h',
+    'Digicode 1947 puis 2e étage porte gauche',
+    'Ouvert de 8 h 30 à 12 h et de 14 h à 18 h',
+    'Appeler le gardien au 06 12 34 56 78 avant 10 h',
+    '12 rue des Orangers, villa 7',
+    'Onduleur n° de série SN2209 4471 8830',
+    'Tension string 1 : 412 V, string 2 : 409 V',
+    'Courant de court-circuit 13,8 A',
+    'Puissance installée 6,6 kWc sur 12 panneaux',
+    'Production du jour 28 kWh',
+    'Compteur relevé à 45 872',
+    'Pression du circuit 3 bar',
+    'Clé chez le voisin du 14',
+    'Passer après 17 h, le client rentre à 16 h 45',
+    'Hauteur sous faîtage 6 m, échelle de 8 m',
+    'Disjoncteur 32 A à remplacer par un 40 A',
+    'Section du câble 6 mm², longueur 35 m',
+    'Parking au sous-sol, place 23',
+    'Badge 0457 à demander à l\'accueil',
+    'Rendez-vous le 15/01/2027 à 9 h',
+    'Total modules : 18, total onduleurs : 2',
+    'Reste 4 panneaux à poser demain',
+    'Il manque 6 crochets et 2 rails',
+    'Étage 3, appartement 12, interphone 312',
+    'Résistance d\'isolement 550 MΩ',
+    'Inclinaison 20°, azimut 185',
+    'Retour prévu semaine 3',
+    'Ticket SAV-2026-0457 lié',
+    'Le client doit confirmer avant vendredi',
+    'Régler le variateur sur 50 Hz',
+]
+
+
+class PhrasesNeuvesTests(SimpleTestCase):
+    def test_trente_avec_montant(self):
+        self.assertEqual(len(NEUVES_AVEC), 30)
+        for phrase, attendu in NEUVES_AVEC:
+            with self.subTest(phrase=phrase):
+                pris = [phrase[a:b].lower() for a, b in M.portees(phrase)]
+                self.assertEqual(pris, [a.lower() for a in attendu])
+
+    def test_trente_sans_montant_lues_mot_pour_mot(self):
+        self.assertEqual(len(NEUVES_SANS), 30)
+        for phrase in NEUVES_SANS:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), phrase)

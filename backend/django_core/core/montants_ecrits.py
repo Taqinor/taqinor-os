@@ -63,7 +63,7 @@ AVEC_DEVISE = re.compile(
 _MOT_D_ARGENT = re.compile(
     r"\b(?:retenues?|factures?|prix|acomptes?|soldes?|avoirs?\s+d[e'’]|totaux|total"
     r"|montants?(?=\s*(?:[:=]|d[eu]\b|d['’]|des\b|total|ttc|ht|convenu|restant|pay|vers))"
-    r"|p[ée]nalit[ée]s?|marges?|tarifs?|cautions?|primes?"
+    r"|p[ée]nalit[ée]s?|marges?|tarifs?|cautions?|primes?|avances?|suppl[ée]ments?|gestes?\s+commercia\w+"
     r"|remises?(?!\s+en\s+(?:[ée]tat|place|service|conformit[ée]|route|main|peinture))"
     r"|co[uû]ts?|tranches?|devis\s+(?:de\b|d['’]|[àa]\b)|ch[èe]ques?|virements?|esp[èe]ces"
     r"|r[èe]glements?|encaissements?|paiements?|reste\s+[àa]\s+(?:payer|r[ée]gler|verser|encaisser))",
@@ -73,13 +73,18 @@ _MOT_D_ARGENT = re.compile(
 #: encore 3 200 ») — jamais « doit revenir le 15 ».
 _VERBE_D_ARGENT = re.compile(
     r"\b(?:pa(?:ie(?:nt|ra|s)?|y(?:e|é|ée|és|ées|er|ez|ons|ait|aient|ant|era|eront))|r[ée]cup[éè]r\w+"
-    r"|doi(?:t|s|vent)|d(?:oi)?ve\w*|devoir|devait|d[uû]e?s?|encaiss\w+|vers(?:e|é|er)\w*"
+    r"|doi(?:t|s|vent)|d(?:oi)?ve\w*|devoir|devait|d[uû]e?s|dûe?|due|encaiss\w+|vers(?:e|é|er)\w*"
+    r"|ret(?:ien(?:t|s|nent|dra)|en(?:u|ue|us|ir|ait|ons|ez))|co[uû]t(?:e|ent|ait|era|[ée]|er)|r[ée]clam\w+"
     r"|r[èeé]gl(?:e|é|er)\w*|rembours\w*|factur(?:e|é|er)\w*)(?![^\W\d_])", re.IGNORECASE)
 #: Un nombre nu SUIVI d'un verbe d'argent (« reste 4 500 à encaisser »).
 _A_PAYER = re.compile(
     r"[\s\u00a0\u202f]+(?:[àa]\s+(?:encaisser|payer|r[ée]gler|verser|facturer|rembourser)"
     r"|cash|comptant|(?:en\s+)?(?:esp[èe]ces|liquide)|en\s+ch[èe]que|par\s+(?:ch[èe]que|virement)|ttc|ht"
     r"|(?:de\s+|d['’])(?:retenue|solde|acompte|remise|p[ée]nalit[ée]|caution|avoir|frais)s?)\b", re.IGNORECASE)
+#: « Reste 7 500 à la livraison » : trois chiffres au moins, jamais « reste 2 à poser ».
+_RESTE = re.compile(rf"\breste(?:nt)?\s+(?:encore\s+)?(?=\d{{3}}|\d{{1,3}}[{_ESP}]\d{{3}})", re.IGNORECASE)
+#: « Payé 40 000 sur 81 000 » : le second nombre est une somme aussi.
+_SUR_TOTAL = re.compile(r"\s+sur\s+")
 #: « Payé 1200/2400 » : deux sommes, pas une date (trois chiffres au moins).
 _SUR = re.compile(r"\s*:?\s*(\d{3,}\s*/\s*\d{3,})(?!\d)")
 #: Un mot de MESURE dans la proposition : le nombre nu est un relevé
@@ -87,7 +92,8 @@ _SUR = re.compile(r"\s*:?\s*(\d{3,}\s*/\s*\d{3,})(?!\d)")
 _MESURE = re.compile(
     r"\b(?:compteurs?|pression|tension|index|relev[ée]s?|production|puissance|temp[ée]rature|intensit[ée]"
     r"|courant|couple|serrage|r[ée]sistance|isolement|d[ée]bit|niveau|longueur|hauteur|largeur|distance"
-    r"|nombre|quantit[ée]|modules?|panneaux?|strings?|cha[îi]nes?|fr[ée]quence|inclinaison|azimut"
+    r"|nombre|quantit[ée]|modules?|panneaux?|onduleurs?|batteries|coffrets?|crochets?|rails?|pi[èe]ces?"
+    r"|strings?|cha[îi]nes?|fr[ée]quence|inclinaison|azimut"
     r"|irradiance|rendement|capacit[ée]|section|calibre)\b", re.IGNORECASE)
 _DEBUT_DE_PROPOSITION = re.compile(r"[,;!?\n]|\.(?:\s|$)")
 #: Avant le nombre, ce qui en fait un RANG ou une RÉFÉRENCE (« semaine 12 »,
@@ -169,6 +175,15 @@ def portees(texte):
                     trouvees.append(m.span())
     trouvees += [m.span() for m in _NU.finditer(texte)
                  if _A_PAYER.match(texte, m.end()) and _est_une_somme(texte, m)]
+    for reste in _RESTE.finditer(texte):
+        m = _NU.match(texte, reste.end())
+        if m and _est_une_somme(texte, m):
+            trouvees.append(m.span())
+    for _debut, fin in list(trouvees):
+        sur = _SUR_TOTAL.match(texte, fin)
+        m = sur and _NU.match(texte, sur.end())
+        if m and _est_une_somme(texte, m):
+            trouvees.append(m.span())
     sortie = []
     for debut, fin in sorted(set(trouvees)):
         if sortie and debut < sortie[-1][1]:
