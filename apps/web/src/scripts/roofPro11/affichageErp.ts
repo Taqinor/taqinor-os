@@ -462,3 +462,18 @@ export const celluleProduction = (kwh: number, pose: Record<string, string | num
   const cle = JSON.stringify(Object.fromEntries(Object.entries(pose).map(([k, v]) => [k, String(v)])));
   return `<td class="num" data-estime="${fmt(Math.round(kwh))}" data-pose="${esc(cle)}">${fmt(Math.round(kwh))}</td>`;
 };
+
+// ═══════════ UN-CHIFFRE-CONSTRUCTEUR — UNE POSE NON ENREGISTRÉE SE DIT (les mots de l'en-tête de l'atelier) ═══════════
+
+/** ` · non enregistré` quand la page hôte signale une pose modifiée non enregistrée (ERP seulement), sinon vide. */
+export const mentionNonEnregistre = (ctx: { opts?: { chiffrage?: unknown; poseNonEnregistree?: boolean } | null }): string =>
+  (ctx.opts?.chiffrage !== undefined && ctx.opts.poseNonEnregistree === true ? ' · non enregistré' : '');
+
+/** La mention sous les cartes Puissance et Total : un élément VOISIN (le texte du chiffre, lu par le mode Guidé, ne change pas). */
+export function peindreNonEnregistre(ctx: Parameters<typeof mentionNonEnregistre>[0]): void {
+  for (const id of ['rp9-reco-kwc', 'rp9-areas-kwc']) {
+    const el = document.getElementById(id);
+    el?.parentElement?.querySelector(':scope > [data-non-enregistre]')?.remove();
+    if (el && mentionNonEnregistre(ctx)) el.insertAdjacentHTML('afterend', '<small data-non-enregistre style="display:block">non enregistré</small>');
+  }
+}

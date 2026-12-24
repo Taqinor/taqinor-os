@@ -6,6 +6,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { urlFichierCalepinage } from '../../../lib/calage/fichierCalepinage'
 import { refusServeur } from '../commun/refusServeur'
 import { formatNumber } from '../../../lib/format'
+import { usePoseModifiee } from './simulationFraiche' // UN-CHIFFRE-CONSTRUCTEUR — le signal de l'en-tête
 import { demandeMoteur, motifRefus, repereDeLaDemande } from '../ModeTerrain.helpers' // ACAL918
 import { estSurfaceTracee } from '../surfacePose'
 import { fallbackPerKwc } from '@rooflib/productionEngine'
@@ -714,6 +715,9 @@ export function useAtelierBoot(ctx) {
   // démonte, y compris à la déconnexion), changer de calepinage ou d'utilisateur l'oublie.
   useEffect(() => (calepinageId ? () => oublierIssuesDevis(calepinageId) : undefined),
     [calepinageId, utilisateurCourantId])
+  // UN-CHIFFRE-CONSTRUCTEUR — la pose modifiée non enregistrée (le signal de l'en-tête) se dit aussi sur les totaux du constructeur.
+  const poseNonEnregistree = usePoseModifiee(calepinageId)
+  useEffect(() => { builderApi?.current?.setPoseNonEnregistree?.(poseNonEnregistree) }, [builderApi, poseNonEnregistree])
   // Bandeau de position — « un toit est tracé » est lu sur la liste des zones du script ; l'état relance le rendu de la page.
   const [, setToitTrace] = useState(false)
   useEffect(() => {

@@ -398,7 +398,7 @@ function cellule(v: number | null, format = (n: number): string => fmt(Math.roun
  * touche jamais l'arbre). Une ligne par surface, un total par bâtiment, un total de
  * site ; chaque cellule vide porte son motif, visible à l'écran.
  */
-export function htmlTableSite(stats: SiteStats): string {
+export function htmlTableSite(stats: SiteStats, mention = ''): string { // UN-CHIFFRE-CONSTRUCTEUR — « · non enregistré »
   // ACAL981 — un groupe sans identifiant se nomme par son rang (« Bâtiment 1 »), jamais « sans id ».
   const rangDe = (id: string | null): number => stats.parBatiment.findIndex((b) => b.buildingId === id) + 1;
   // ACAL1513 (K-COLONNE-ETROITE) — chaque ligne est une FICHE empilée sur deux cellules (qui / chiffres), aucune largeur
@@ -411,7 +411,7 @@ export function htmlTableSite(stats: SiteStats): string {
     + `<span class="block text-lune-faint">${escHtml(LIBELLE_GENRE_LIGNE[l.genre])} · ${escHtml(libelleBatiment(l.buildingId, rangDe(l.buildingId)))}</span></td>${chiffres(l)}
     </tr>`;
   const totalHtml = (t: TotalSite): string => `<tr data-site-total="${escHtml(t.buildingId ?? '')}" class="border-t border-white/15 font-semibold">
-      <td class="px-2 py-1 align-top text-white">Total ${escHtml(t.buildingId ?? (stats.parBatiment.includes(t) ? libelleBatiment(null, rangDe(null)) : 'du site'))}</td>${chiffres(t)}
+      <td class="px-2 py-1 align-top text-white">Total ${escHtml(t.buildingId ?? (stats.parBatiment.includes(t) ? libelleBatiment(null, rangDe(null)) : 'du site'))}${escHtml(mention)}</td>${chiffres(t)}
     </tr>`;
   const corps = stats.parBatiment
     .map(
@@ -423,7 +423,7 @@ export function htmlTableSite(stats: SiteStats): string {
   const s = stats.site; // ACAL1513 — le total du SITE en tête, toujours visible (le pied ne porte que les totaux de bâtiment)
   return `<table data-site-stats class="mt-3 w-full border-collapse text-xs tabular-nums text-lune-soft">
       <caption class="pb-1 text-left text-[11px] uppercase tracking-wide text-lune-faint">Site — pans de toit et surfaces de pose`
-    + `<span data-site-resume class="block text-xs font-semibold normal-case tracking-normal text-white">Total du site : ${cellule(s.modules)} modules · ${cellule(s.kwc, fmtKwc)} kWc</span></caption>
+    + `<span data-site-resume class="block text-xs font-semibold normal-case tracking-normal text-white">Total du site : ${cellule(s.modules)} modules · ${cellule(s.kwc, fmtKwc)} kWc${escHtml(mention)}</span></caption>
       <thead>
         <tr class="border-b border-white/15 text-left text-[11px] uppercase tracking-wide text-lune-faint">
           <th class="px-2 py-1">Surface</th>

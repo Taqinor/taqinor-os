@@ -520,3 +520,41 @@ describe('UN-CHIFFRE-CONSTRUCTEUR — le kWc du tableau Site à deux décimales,
     expect(html).not.toMatch(/14,2 kWc/);
   });
 });
+
+describe('UN-CHIFFRE-CONSTRUCTEUR — une pose non enregistrée se dit sous Puissance, Total, Total du site et le bâtiment', () => {
+  const peindre = (opts: object) => {
+    const pans = [zone('a', { vertices: rectRing(9, 7), roofType: 'flat', buildingId: 'BAT-1' }), zone('b', { vertices: rectRing(9, 7), roofType: 'flat', buildingId: 'BAT-2' })];
+    const ctx = { ...ctxDeBase(pans), vertices: pans[0].vertices, closed: true, activeArea: () => pans[0], opts,
+      liveResult: { winner: { placedCount: 10, kwc: 7.2, annualKwh: 12000, savingsLow: 1, savingsHigh: 2 }, target: 12000 },
+      shadeAnnualFactor: 1, horizonAnnualFactor: 1,
+      dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('rp9-areas-list'), areasTotalKwcEl: document.getElementById('rp9-areas-kwc') } } as unknown as Ctx;
+    createZones(ctx, { setStatus: () => undefined }).renderAreasPanel();
+  };
+  const dit = (sel: string) => (document.querySelector(sel)?.textContent ?? '').includes('non enregistré');
+  const lieux = ['[data-site-resume]', '[data-site-total="BAT-1"]', '[data-building-header="BAT-1"]'];
+  const monter = () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><div><dd id="rp9-areas-kwc"></dd></div><ul id="rp9-areas-list"></ul></div><div id="carte"><dd id="rp9-reco-kwc">7,2 kWc</dd></div></body>').window.document;
+    return () => { g.document = avant; };
+  };
+
+  it('ERP non enregistré : la mention partout ; enregistré : retirée', () => {
+    const rendre = monter();
+    try {
+      peindre({ chiffrage: {}, poseNonEnregistree: true });
+      for (const sel of [...lieux, '#carte', 'div:has(> #rp9-areas-kwc)']) expect(dit(sel), sel).toBe(true);
+      expect(document.getElementById('rp9-reco-kwc')?.textContent).toBe('7,2 kWc'); // lu tel quel par le mode Guidé
+      peindre({ chiffrage: {}, poseNonEnregistree: false });
+      expect(document.body.textContent).not.toContain('non enregistré');
+    } finally { rendre(); }
+  });
+
+  it('page publique : jamais de mention', () => {
+    const rendre = monter();
+    try {
+      peindre({ poseNonEnregistree: true });
+      expect(document.body.textContent).not.toContain('non enregistré');
+    } finally { rendre(); }
+  });
+});

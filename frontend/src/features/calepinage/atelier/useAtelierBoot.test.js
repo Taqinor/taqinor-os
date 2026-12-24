@@ -1075,3 +1075,17 @@ describe('Bandeau de position — une fois le toit tracé, la phrase ne dit plus
     }
   })
 })
+
+describe('UN-CHIFFRE-CONSTRUCTEUR — le constructeur apprend qu’une pose n’est pas enregistrée', () => {
+  it('le signal de l’en-tête (publierPoseModifiee) est transmis au constructeur, dans les deux sens', async () => {
+    const { publierPoseModifiee } = await import('./simulationFraiche')
+    const setPoseNonEnregistree = vi.fn()
+    const builderApi = { current: { setPoseNonEnregistree } }
+    const { unmount } = renderHook(() => useAtelierBoot({ calepinageId: 9310, estCalepinage: true, builderApi }))
+    act(() => publierPoseModifiee(9310, true))
+    expect(setPoseNonEnregistree).toHaveBeenLastCalledWith(true)
+    act(() => publierPoseModifiee(9310, false))
+    expect(setPoseNonEnregistree).toHaveBeenLastCalledWith(false)
+    unmount()
+  })
+})
