@@ -5,7 +5,8 @@
 // `ScrollProgress`, `PageHeader` et l'ouverture du `<form noValidate>` restent
 // dans la coquille. Props nommées une par une, jamais de spread.
 import { Button, RelationCounters } from '../../../ui'
-import { formatDateTime, formatDate } from '../../../lib/format'
+import { dateHeureMaroc, dateMaroc } from '../../../lib/format'
+import { heureMaroc } from '../../../lib/dateLocale.js'
 import BandeauConception from './BandeauConception'
 
 export default function BandeauxEdition({
@@ -57,7 +58,7 @@ export default function BandeauxEdition({
           role="status"
           className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning"
         >
-          Devis envoyé{editDevis.date_envoi ? ` le ${formatDate(editDevis.date_envoi)}` : ''} :
+          Devis envoyé{editDevis.date_envoi ? ` le ${dateMaroc(editDevis.date_envoi)}` : ''} :
           vos corrections seront visibles sur le lien de la proposition ; un PDF déjà envoyé
           par email ou WhatsApp n'est pas mis à jour — renvoyez-le si besoin. Le statut reste Envoyé.
         </div>
@@ -133,7 +134,7 @@ export default function BandeauxEdition({
           <span>
             Un brouillon non enregistré du{' '}
             {(() => {
-              try { return formatDateTime(restored.savedAt) }
+              try { return dateHeureMaroc(restored.savedAt) }
               catch { return 'précédent' }
             })()}{' '}
             a été retrouvé.
@@ -160,9 +161,7 @@ export default function BandeauxEdition({
           Brouillon enregistré à{' '}
           {(() => {
             try {
-              return new Date(savedAt).toLocaleTimeString('fr-FR', {
-                hour: '2-digit', minute: '2-digit',
-              })
+              return heureMaroc(savedAt)
             } catch { return 'l’instant' }
           })()}
         </p>

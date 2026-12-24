@@ -28,7 +28,7 @@ import {
 } from '../../ui'
 import { preparerApercuWhatsApp } from './whatsappFacture'
 import { LangueWhatsApp } from './ElementsListeVentes'
-import { formatMAD, formatDateTime, toNumber, normalizePhoneE164 } from '../../lib/format'
+import { formatMAD, dateHeureMaroc, toNumber, normalizePhoneE164 } from '../../lib/format'
 // APX17 — confirmations maison (VX19/L152) : plus une seule popup du système.
 import { toast, useConfirmDialog } from '../../ui/confirm'
 // APX17 — la table de recouvrement rejoint le tableau partagé (tri + export CSV).
@@ -1103,7 +1103,7 @@ export default function RelancesPage() {
                 <li key={h.id} className="border-b pb-2 last:border-b-0">
                   <div className="flex justify-between gap-3">
                     <span className="font-medium">
-                      {h.date ? formatDateTime(h.date) : '—'}
+                      {h.date ? dateHeureMaroc(h.date) : '—'}
                       {h.niveau_nom ? ` · ${h.niveau_nom}` : ''}
                     </span>
                     <span className="text-muted-foreground">{h.created_by_nom || '—'}</span>

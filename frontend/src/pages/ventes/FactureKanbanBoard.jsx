@@ -1,4 +1,4 @@
-import { formatMAD } from '../../lib/format'
+import { formatMAD, dateMaroc } from '../../lib/format'
 import { kanbanSummary } from './factureKanban'
 
 /* ZFAC9 — Vue kanban des factures par statut (pipeline visuel). Wiring/
@@ -59,7 +59,7 @@ export default function FactureKanbanBoard({ factures, today, onOpenFacture }) {
                           info utile (échéance si due, sinon montant dû). */}
                       {f.date_echeance ? (
                         <span className="fkb-card-meta" title="Échéance">
-                          {new Date(f.date_echeance).toLocaleDateString('fr-FR')}
+                          {dateMaroc(f.date_echeance)}
                         </span>
                       ) : f.montant_du != null && Number(f.montant_du) > 0 ? (
                         <span className="fkb-card-meta" title="Montant dû">

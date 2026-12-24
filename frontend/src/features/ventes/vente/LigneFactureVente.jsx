@@ -19,7 +19,7 @@ import {
 } from '../../../ui'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { useConfirmDialog } from '../../../ui/confirm'
-import { formatMAD, formatDate } from '../../../lib/format'
+import { formatMAD, dateMaroc } from '../../../lib/format'
 import PaiementDialog from '../../../pages/ventes/PaiementDialog'
 import {
   AnnulationFactureDialog, SuppressionBrouillonDialog,
@@ -184,11 +184,11 @@ export default function LigneFactureVente({
           {recus.map((pa) => (
             <li key={pa.id} className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-muted-foreground">
-                {formatDate(pa.date_paiement)} — <span className="num">{formatMAD(pa.montant)}</span>
+                {dateMaroc(pa.date_paiement)} — <span className="num">{formatMAD(pa.montant)}</span>
               </span>
               <Button
                 type="button" size="sm" variant="ghost" className={CIBLE_TACTILE} loading={occupe('recu', pa.id)}
-                aria-label={`Reçu du paiement du ${formatDate(pa.date_paiement)}`}
+                aria-label={`Reçu du paiement du ${dateMaroc(pa.date_paiement)}`}
                 onClick={() => actions.recu(f, pa)}
               >
                 Reçu

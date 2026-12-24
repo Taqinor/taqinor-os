@@ -8,7 +8,7 @@ import {
   Skeleton,
   CarteContenu,
 } from '../../ui'
-import { formatDateTime } from '../../lib/format'
+import { dateHeureMaroc } from '../../lib/format'
 import { TableauLignes } from '../../ui/TableauDefilant'
 
 /* ============================================================================
@@ -128,7 +128,7 @@ const rendu = (v) => {
   if (v == null || v === '') return '—'
   if (typeof v === 'boolean') return v ? 'Oui' : 'Non'
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) {
-    return formatDateTime(v)
+    return dateHeureMaroc(v)
   }
   return String(v)
 }

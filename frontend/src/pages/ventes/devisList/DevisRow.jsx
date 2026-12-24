@@ -14,7 +14,7 @@ import {
   Popover, PopoverTrigger, PopoverContent, toast,
 } from '../../../ui/index.js'
 import { frenchError } from './devisListHelpers.js'
-import { formatMAD, formatDateTime } from '../../../lib/format.js'
+import { formatMAD, dateMaroc, dateHeureMaroc } from '../../../lib/format.js'
 // NTI18N12 — calendrier hégirien EN PLUS de la date grégorienne (jamais en
 // remplacement, jamais stocké), uniquement quand locale=ar ET la préférence
 // utilisateur est active.
@@ -163,7 +163,7 @@ export default function DevisRow({ d, ctx }) {
         <Check className="size-3" aria-hidden="true" />
         Proposition signée
         {d.signature_info?.signataire_nom ? ` — ${d.signature_info.signataire_nom}` : ''}
-        {d.signature_info?.signed_at ? ` le ${formatDateTime(d.signature_info.signed_at)}` : ''}
+        {d.signature_info?.signed_at ? ` le ${dateHeureMaroc(d.signature_info.signed_at)}` : ''}
       </span>
     ) : null,
     /* U8 — état du bon de commande lié (lecture seule, OneToOne existant). */
@@ -283,7 +283,7 @@ export default function DevisRow({ d, ctx }) {
               <span
                 className="inline-flex items-center gap-1 font-medium text-primary"
                 title={d.derniere_consultation
-                  ? `Dernière ouverture : ${formatDateTime(d.derniere_consultation)}`
+                  ? `Dernière ouverture : ${dateHeureMaroc(d.derniere_consultation)}`
                   : 'Document consulté'}
               >
                 <Eye className="size-3" aria-hidden="true" />
@@ -393,15 +393,15 @@ export default function DevisRow({ d, ctx }) {
           (le contraste plein est réservé au client, au total TTC et au statut). */}
       <td data-label="Créé le" className="text-muted-foreground">
         {afficherHegirien
-          ? (formatWithHijri(d.date_creation) || new Date(d.date_creation).toLocaleDateString('fr-FR'))
-          : new Date(d.date_creation).toLocaleDateString('fr-FR')}
+          ? (formatWithHijri(d.date_creation) || dateMaroc(d.date_creation))
+          : dateMaroc(d.date_creation)}
       </td>
       <td className="m-hide text-muted-foreground">
         {/* T4-X1-012 — la date que le PDF imprime : `date_expiration` est
             calculée par le serveur avec la fonction du PDF (date saisie, sinon
             création + réglage société) ; jamais recalculée ici. */}
         {d.date_expiration
-          ? new Date(d.date_expiration).toLocaleDateString('fr-FR')
+          ? dateMaroc(d.date_expiration)
           : '—'}
       </td>
       <td className="ta-right tabular-nums" data-label="Total TTC">

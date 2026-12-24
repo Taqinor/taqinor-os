@@ -6,7 +6,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '../../ui'
 import { Table } from '../reporting/Table'
-import { formatMAD, formatDate, toNumber } from '../../lib/format'
+import { formatMAD, dateMaroc, toNumber } from '../../lib/format'
 import { openPdfBlob } from '../../utils/pdfBlob'
 import { toast, useConfirmDialog } from '../../ui/confirm'
 // AFAC61 — raison serveur affichée ; liste des paiements remisables lue sur TOUTES les pages.
@@ -175,7 +175,7 @@ export default function RemisesEncaissementPage() {
     {
       key: 'date_collecte',
       header: 'Collecte',
-      cell: (r) => (r.date_collecte ? formatDate(r.date_collecte) : '—'),
+      cell: (r) => (r.date_collecte ? dateMaroc(r.date_collecte) : '—'),
     },
     {
       key: 'montant_declare',
