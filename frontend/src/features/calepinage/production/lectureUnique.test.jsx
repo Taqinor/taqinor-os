@@ -27,6 +27,7 @@ import PanneauProduction, { AlerteConceptionRefusee, BoutonCalculer } from './Pa
 import { publierConceptionRefusee } from './refusPublie'
 import { raisonPartAbsente } from './chiffresServis'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
+import ResultatHeros from './ResultatHeros'
 import DiagrammePertes from './DiagrammePertes'
 import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
 import { oublierLecturesServies } from '../atelier/coque/etapes/panneaux/lectures'
@@ -800,5 +801,24 @@ describe('Un seul chiffre de production avec des panneaux non raccordés (N21)',
     }
     outil.remove()
     carte.remove()
+  })
+})
+
+/* UN-CHIFFRE-EXPERT — des panneaux non raccordés : la puissance POSÉE (`pose.kwc`) est celle de tous les écrans ;
+   `production.total.kwc` ne compte que les raccordés et ne se dit pas « Puissance installée ». */
+const avecNonRaccordes = () => {
+  const d = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+  d.production.total.kwc = 5.76
+  d.production.hors_chaine = { modules: 4, p50_kwh: null }
+  return d
+}
+
+describe('UN-CHIFFRE-EXPERT — la « Puissance installée » est la puissance posée', () => {
+  it('pose 8,64 kWc, raccordés 5,76 : la tuile Expert dit 8,64 kWc, jamais 5,76', () => {
+    const d = avecNonRaccordes()
+    const { container } = render(
+      <MemoryRouter><ResultatHeros total={d.production.total} simule resultat={d} /></MemoryRouter>)
+    expect(container).toHaveTextContent('8,64 kWc')
+    expect(container).not.toHaveTextContent('5,76')
   })
 })

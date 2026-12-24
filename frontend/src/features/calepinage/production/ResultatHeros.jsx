@@ -10,7 +10,7 @@ import {
 
 /* ACAL443 — LA HIÉRARCHIE DU RÉSULTAT : un chiffre héros (P50 annuel), trois
    secondaires, le détail statistique replié. Aucun calcul : chaque valeur est
-   celle de `production.total` servie ; `null` s'écrit « non calculée », jamais 0.
+   celle de `production.total` servie (la puissance : `pose.kwc`) ; `null` s'écrit « non calculée », jamais 0.
    Sans simulation (jamais lancée ou périmée), AUCUNE tuile : un seul état. */
 
 export default function ResultatHeros({ total, simule, motif, avertissements, plages = null, autoconsommation = null, perime = false, resultat = null }) {
@@ -36,6 +36,10 @@ export default function ResultatHeros({ total, simule, motif, avertissements, pl
   // ACAL873 — le « ? » de chaque tuile : phrase du registre, valeurs servies.
   // Clés LITTÉRALES : la garde du registre (explications.garde.test.js) les lit.
   const servi = { production: { total } }
+  // La puissance INSTALLÉE est celle de la pose (`pose.kwc`, comme partout ailleurs) : `total.kwc` ne compte que les
+  // panneaux raccordés. Le « ? » du registre lit `production.total.kwc` : il reçoit la même valeur que la tuile.
+  const kwcPose = resultat?.pose?.kwc
+  const serviPose = { production: { total: { ...total, kwc: kwcPose } } }
   return (
     <div className="flex flex-col gap-3" data-testid="cal236-total">
       <Stat
@@ -46,8 +50,8 @@ export default function ResultatHeros({ total, simule, motif, avertissements, pl
         data-testid="acal443-heros"
       />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Stat label={<>Puissance installée<Pourquoi cle="production.kwc" valeurs={servi} /></>}
-          value={nonCalculee(total?.kwc, (x) => `${formatNumber(x, { decimals: 2 })} kWc`)} />
+        <Stat label={<>Puissance installée<Pourquoi cle="production.kwc" valeurs={serviPose} /></>}
+          value={nonCalculee(kwcPose, (x) => `${formatNumber(x, { decimals: 2 })} kWc`)} />
         <Stat label={<>Productible<Pourquoi cle="production.productible" valeurs={servi} /></>}
           value={kwhParKwc(total?.specific_yield_kwh_kwc)} />
         <Stat label={<>Pertes totales<Pourquoi cle="production.pertes_totales" valeurs={servi} /></>}
