@@ -23,7 +23,9 @@ from unittest import mock
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 
 from apps.calepinage.models import Calepinage
 from apps.calepinage.services.electrique import CLE_ENTREE
@@ -46,6 +48,23 @@ _DATE = re.compile(r'\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2})?)?')
 
 #: Base des identifiants posés à la main (hors de portée des séquences d'une base de test).
 PK = 690000
+
+
+#: Requêtes SQL admises par lecture : ``(dossier « conception », dossier « saisi »)``. Une lecture qui en demande
+#: davantage relit ce qu'elle a déjà lu (réglages de la société, produits, fiches, lead, devis lié).
+REQUETES_MAX = {
+    'resultat/': (71, 33),
+    'entree-electrique/': (77, 41),
+    'configurations-onduleur/': (74, 34),
+    'raccordement/': (69, 32),
+    'troncons/': (64, 24),
+    'equipements/': (5, 14),
+    'apercu-devis/': (57, 9),
+    'pret-a-envoyer/?etape=electrique': (71, 52),
+    'evaluer-electrique/': (71, 55),
+    'evaluer-electrique/ essai': (67, 28),
+    'conception-electrique/': (None, 40),
+}
 
 
 def _pan(identifiant, label, azimut, nombre, decalage):
@@ -179,3 +198,16 @@ class IdentiteDesLecturesTest(DossiersElectriques):
                 # L'ordre des clés compte aussi : ce sont les octets servis.
                 self.assertEqual(json.dumps(servi[cle], ensure_ascii=False, indent=1),
                                  json.dumps(attendu, ensure_ascii=False, indent=1))
+
+
+class RequetesDesLecturesTest(DossiersElectriques):
+
+    def test_chaque_lecture_tient_son_nombre_de_requetes(self):
+        """Chaque lecture part d'un cache vide : le nombre compté est celui du premier affichage."""
+        for rang, dossier in enumerate(('conception', 'saisi')):
+            for nom, appel in self.lectures(dossier).items():
+                with self.subTest('%s : %s' % (dossier, nom)):
+                    cache.clear()
+                    with CaptureQueriesContext(connection) as lues:
+                        self.assertEqual(appel().status_code, 200)
+                    self.assertLessEqual(len(lues), REQUETES_MAX[nom][rang])
