@@ -376,7 +376,7 @@
 }
 .chantiers-v2 .cte-ligne:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 2px; }
 .chantiers-v2 .cte-ligne > span { min-width: 0; overflow-wrap: anywhere; }
-.chantiers-v2 .cte-ligne-client { display: flex; flex-direction: column; }
+.chantiers-v2 .cte-ligne-client { display: flex; flex-direction: column; align-items: flex-start; }
 .chantiers-v2 .cte-ligne .cte-type,
 .chantiers-v2 .cte-ligne .cte-etat { margin-top: 0; }
 .chantiers-v2 .cte-ligne strong { font-weight: 600; color: var(--ch-texte-1); }
