@@ -40,6 +40,7 @@ from .models_gps_tracking import (
     PositionTechnicien,
 )
 from .models_intervention import Intervention
+from .nom_client import nom_personne
 
 logger = logging.getLogger(__name__)
 
@@ -223,7 +224,7 @@ def _notifier_sortie_perimetre(alert):
     interv = alert.intervention
     site = getattr(interv, 'installation', None)
     ref = getattr(site, 'reference', None) or f'intervention #{interv.id}'
-    qui = getattr(alert.technicien, 'username', '') or 'Le technicien'
+    qui = nom_personne(alert.technicien) or 'Le technicien'  # ACHT1503
     _notifier_responsables(
         alert, f"Sortie du périmètre — {ref}",
         f"{qui} est à {alert.distance_site_km} km du chantier "
@@ -653,7 +654,7 @@ def signaler_interruptions(company, seuil_min=SEUIL_INTERRUPTION_MIN, maintenant
             captured_at=info['dernier_releve'])
         site = getattr(interv, 'installation', None)
         ref = getattr(site, 'reference', None) or f'intervention #{interv.id}'
-        qui = getattr(interv.technicien, 'username', '') or 'Le technicien'
+        qui = nom_personne(interv.technicien) or 'Le technicien'  # ACHT1503
         _notifier_responsables(
             alert, f"Suivi interrompu — {ref}",
             f"Aucune position de {qui} depuis {info['depuis_min']} min alors que "

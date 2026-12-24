@@ -5,6 +5,7 @@ entrée par champ suivi modifié, libellés français, utilisateur et société 
 côté serveur.
 """
 from .models import OrdreAssemblage, OrdreAssemblageActivity
+from .nom_client import nom_personne_trace  # ACHT1503
 
 TRACKED_FIELDS = {
     'statut': 'Statut',
@@ -25,7 +26,7 @@ def _display(ordre: OrdreAssemblage, field: str, value):
         choices = dict(OrdreAssemblage._meta.get_field(field).choices or [])
         return str(choices.get(value, value))
     if field == 'responsable':
-        return getattr(value, 'username', str(value))
+        return nom_personne_trace(value) or '—'
     return str(value)
 
 
@@ -33,7 +34,7 @@ def log_creation(ordre: OrdreAssemblage, user):
     OrdreAssemblageActivity.objects.create(
         company=ordre.company, ordre=ordre, user=user,
         kind=OrdreAssemblageActivity.Kind.CREATION,
-        body=f"Ordre créé par {getattr(user, 'username', '?')}",
+        body=f"Ordre créé par {nom_personne_trace(user) or '?'}",
     )
 
 
