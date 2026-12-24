@@ -51,6 +51,22 @@ class DatePoseChangee(Exception):
     n'est à confirmer) : rien n'est écrit. ``str()`` = le message à afficher."""
 
 
+def chantiers_lisibles(request):
+    """Portée des lectures greffées à UNE fiche (confirmation, photos pour le
+    client) : celle de la fiche. En LECTURE, le technicien affecté à une
+    intervention non annulée du chantier le lit aussi (200 réduit, sans droit
+    d'écrire) au lieu d'un 404 à chaque ouverture ; l'écriture garde la portée
+    stricte (``selectors.chantiers_visibles``)."""
+    from rest_framework.permissions import SAFE_METHODS
+
+    from .selectors import chantiers_visibles, scoper_chantiers_du_technicien
+    user = request.user
+    if request.method in SAFE_METHODS:
+        return scoper_chantiers_du_technicien(
+            Installation.objects.filter(company=user.company), user)
+    return chantiers_visibles(user)
+
+
 def date_a_confirmer(installation, jour=None, poses=None):
     """La date de pose que le client peut encore confirmer, ou ``None``
     (``sans_objet``)."""

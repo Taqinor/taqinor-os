@@ -476,7 +476,7 @@ function RecetteDialog({
           <DialogDescription>
             Essais de mise en service. Le résultat est calculé par le serveur à
             partir des essais : « Conforme » ou « Conforme avec réserves »
-            débloque le gate « Mise en service ». Un essai laissé vide reste
+            débloque l'étape « Mise en service ». Un essai laissé vide reste
             « non renseigné » — il n’est jamais présumé conforme.
           </DialogDescription>
         </DialogHeader>
@@ -758,7 +758,7 @@ function StageRow({ etape, isLast }) {
           </span>
           {courante && <Badge tone="info">Étape en cours</Badge>}
           {sansObjet && <Badge tone="neutral">Sans objet (hors réseau)</Badge>}
-          {!sansObjet && bloquant && <Badge tone="outline">Gate bloquant</Badge>}
+          {!sansObjet && bloquant && <Badge tone="outline">Étape bloquante</Badge>}
           {!sansObjet && !bloquant && <Badge tone="neutral">Consultative</Badge>}
           {statutLegacy && (
             <span className="text-[11px] text-muted-foreground">({statutLegacy})</span>
@@ -800,7 +800,9 @@ function JalonsBand({ installation }) {
 // directeur (03/12/2026) — une recette au PV signé reste modifiable par lui seul.
 // `peutAvancer` (ACHT1432) : servi par la fiche depuis `peut_modifier` — faux pour
 // le Technicien (« pas avancer la fiche ») ; les cases de terrain restent.
-export default function ChantierGateTimeline({ installationId, installation, onAdvanced, estDirecteur = false, peutAvancer = true }) {
+// `demandeRecette` : compteur ; chaque hausse ouvre la fiche de recette, comme
+// son bouton (jamais si elle est verrouillée pour ce compte).
+export default function ChantierGateTimeline({ installationId, installation, onAdvanced, estDirecteur = false, peutAvancer = true, demandeRecette = 0 }) {
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState(null) // { etape_courante, etapes: [] }
   const [error, setError] = useState(null)
@@ -815,6 +817,9 @@ export default function ChantierGateTimeline({ installationId, installation, onA
   // WIR202 — le formulaire de saisie ; ouvert par le bouton, il ne crée
   // AUCUN enregistrement tant que rien n'est sauvegardé.
   const [recetteOuverte, setRecetteOuverte] = useState(false)
+  // Chantier dont la lecture de la recette est terminée ; dernière demande traitée.
+  const [recetteLuePour, setRecetteLuePour] = useState(null)
+  const [demandeTraitee, setDemandeTraitee] = useState(demandeRecette) // remonté par un changement d'onglet : ne rouvre rien
 
   // CH4 — pack de remise client.
   const [pack, setPack] = useState(null)
@@ -836,6 +841,7 @@ export default function ChantierGateTimeline({ installationId, installation, onA
       .finally(() => setLoading(false))
     ;(agricoleRef.current ? installationsApi.getRecettePompage : installationsApi.getRecette)(installationId)
       .then((r) => setRecette(r.data)).catch(() => {})
+      .finally(() => setRecetteLuePour(installationId))
     installationsApi.getPackRemise(installationId)
       .then((r) => setPack(r.data)).catch(() => {})
   }, [installationId])
@@ -888,6 +894,15 @@ export default function ChantierGateTimeline({ installationId, installation, onA
       : (recette.id ? recette : null))
     : null
 
+  /* ACSV19 — IEC verrouillée ; le Directeur passe outre */
+  const recetteVerrouillee = Boolean(recetteRecord?.verrouillee) && !agricole && !estDirecteur
+
+  // Ajustement pendant le rendu : la demande attend la fin des lectures.
+  if (demandeRecette !== demandeTraitee && !loading && recetteLuePour === installationId) {
+    setDemandeTraitee(demandeRecette)
+    if (demandeRecette > demandeTraitee && !recetteVerrouillee) setRecetteOuverte(true)
+  }
+
   const libelleRecette = agricole
     ? 'Recette de pompage (IEC 62253)'
     : 'Recette de mise en service (IEC 62446-1)'
@@ -938,7 +953,7 @@ export default function ChantierGateTimeline({ installationId, installation, onA
         {/* WIR202 — le bouton OUVRE le formulaire ; il ne crée plus une fiche
             vide que rien ne pouvait remplir. Une fiche existante se rouvre
             avec les mêmes essais pour correction. */}
-        {recetteRecord?.verrouillee && !agricole && !estDirecteur ? (  /* ACSV19 — IEC verrouillée ; le Directeur passe outre */
+        {recetteVerrouillee ? (
           <Badge tone="neutral" className="ml-auto">Recette verrouillée (PV signé)</Badge>
         ) : (<Button
           size="sm"
@@ -1050,13 +1065,13 @@ export default function ChantierGateTimeline({ installationId, installation, onA
           auto-explicatif). Une seule pose pour toute la liste, pas de
           re-layout. */}
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <span>Gates de chantier</span>
-        <HelpTip label="Aide — gates de chantier">
-          Un <strong>gate bloquant</strong> (cadenas) empêche de passer à
-          l'étape suivante tant qu'il n'est pas satisfait — les raisons du
-          blocage s'affichent en rouge sous l'étape. Un gate
-          <strong> consultatif</strong> est informatif : il n'empêche pas
-          d'avancer, il signale seulement un point à vérifier.
+        <span>Étapes à valider</span>
+        <HelpTip label="Aide — étapes à valider">
+          Une <strong>étape bloquante</strong> (cadenas) empêche de passer à
+          l'étape suivante tant qu'elle n'est pas validée — les raisons du
+          blocage s'affichent en rouge sous l'étape. Une
+          <strong> étape indicative</strong> est là pour information : elle
+          n'empêche pas d'avancer, elle signale seulement un point à vérifier.
         </HelpTip>
       </div>
       <ol className="flex flex-col" data-testid="ch6-stage-list">

@@ -11,10 +11,10 @@ Lecture seule, scopée société.
 """
 import datetime
 
+from .indisponibilites import absences_des_personnes
 from .nom_client import nom_personne
 from .selectors import (
-    _haversine_km, _techniciens_eligibles, absences_des_personnes, interventions_actives,
-    membres_intervention,
+    _haversine_km, _techniciens_eligibles, interventions_actives, membres_intervention,
 )
 
 

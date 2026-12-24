@@ -16,6 +16,8 @@ import ApercuClient from './ApercuClient'
 import PhotosDuClient from './PhotosDuClient'
 import { dateLongue } from './dates'
 import useConfirmationPose from './useConfirmationPose'
+import useRappelPose from './useRappelPose'
+import { MessageCircle } from 'lucide-react'
 import usePeutLireVentes from '../usePeutLireVentes'
 import { canonicalStatus } from '../statuses'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
@@ -29,7 +31,7 @@ import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 
 // Codes servis branchés sur une commande EXISTANTE de la fiche ; un code non
 // branché n'affiche aucun bouton (ProchaineAction).
-function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes }) {
+function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, rappeler }) {
   // C2 — acompte / étape à facturer : la vente du devis lié (même lien que
   // « Voir le devis » du détail), pour qui lit les ventes seulement.
   const vente = peutLireVentes && installation.devis
@@ -38,6 +40,9 @@ function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes }) {
   const materiel = { libelle: 'Ouvrir le matériel', onClick: () => ouvrirOnglet?.('materiel') }
   const lienWa = waHref(installation.client_site?.telephone || installation.contact_site_telephone, '')
   const whatsapp = lienWa && { libelle: 'Écrire sur WhatsApp', onClick: () => window.open(lienWa, '_blank', 'noopener') }
+  // Maquette : « Confirmer la pose avec M. Bennani », bouton « Envoyer le rappel par WhatsApp ».
+  // Écrire au client est un geste du bureau : `rappeler` nul pour les autres.
+  const rappel = rappeler && { libelle: 'Envoyer le rappel par WhatsApp', onClick: rappeler, icone: <MessageCircle aria-hidden="true" /> }
   return Object.fromEntries(Object.entries({
     ouvrir_planning: planning,
     fixer_date_pose: planning,
@@ -45,7 +50,8 @@ function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes }) {
     commander_manques: materiel,
     preparer_commande: materiel,
     fixer_reception: { libelle: 'Ouvrir les jalons', onClick: () => ouvrirOnglet?.('jalons') },
-    envoyer_rappel_whatsapp: whatsapp,
+    confirmer_pose: rappel,
+    envoyer_rappel_whatsapp: rappel,
     donner_nouvelles: whatsapp,
     demander_acompte: vente,
     facturer_etape: vente,
@@ -59,7 +65,7 @@ const ONGLET_DE_LA_PASTILLE = {
   materiel: 'materiel', photos: 'photos', documents: 'documents', plan: 'plan', detail: 'apercu',
 }
 
-export default function FicheChantier({ installation, alertes = null, fermer, ouvrirOnglet, rafraichir, gestesRares = [], chargement = false }) {
+export default function FicheChantier({ installation, alertes = null, fermer, ouvrirOnglet, rafraichir, gestesRares = [], chargement = false, onSaisie }) {
   const navigate = useNavigate()
   const peutLireVentes = usePeutLireVentes()
   const coque = useCoqueChantiers()
@@ -129,7 +135,11 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
   const jourPose = chargement ? null : (dateLongue(pose?.date_debut) || dateLongue(installation.date_pose_prevue))
   const equipe = pose?.equipe_nom || null
   // La coche change aussi la prochaine action servie : la fiche est relue avec le fil.
-  const confirmationPose = useConfirmationPose({ id, jourPose, onFait: () => { chargerFil(); rafraichir?.() } })
+  // G4 — ces deux lectures sont celles du bureau : hors de lui (`peut_modifier`
+  // servi faux) le serveur répond 404, on ne les appelle pas.
+  const bureau = !chargement && installation.peut_modifier !== false
+  const rappel = useRappelPose({ installation, date: pose?.date_debut || installation.date_pose_prevue })
+  const confirmationPose = useConfirmationPose({ id, jourPose, actif: bureau, onFait: () => { chargerFil(); rafraichir?.() } })
   const complement = jourPose || equipe ? (
     <>{jourPose ? <>pose le <strong>{jourPose}</strong></> : null}{jourPose && equipe ? ', ' : null}{equipe}</>
   ) : null
@@ -163,7 +173,9 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
             <FriseEtapes statut={installation.statut} frise={installation.frise ?? []}
               annule={Boolean(installation.annule)} complement={complement} />
             <ProchaineAction action={installation.prochaine_action ?? null}
-              gestes={tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes })} />
+              gestes={tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, rappeler: bureau ? rappel.rappeler : null })}
+              occupe={rappel.occupe} refus={rappel.refus} />
+            {rappel.dialogue}
           </div>
           {/* Rejeu lot 2 R6 — la pose a commencé : « Planifier la pose » n'a plus
               cours, « Replanifier la pose » ouvre le même dialogue (titre dédié),
@@ -175,9 +187,9 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
                 date: pose?.date_debut || installation.date_pose_prevue || '', replanifier: true }} />
           )}
           <div className="ch-fiche__bas">
-            <FilChantier fil={fil} onNoter={onNoter} onDeposer={onDeposer} onVoirPlus={voirPlus}
+            <FilChantier fil={fil} onNoter={onNoter} onDeposer={onDeposer} onVoirPlus={voirPlus} onSaisie={onSaisie}
               materielPret={(installation.pret_a_poser?.points ?? []).find((p) => p?.cle === 'materiel')?.valeur ?? null}
-              enTete={<PhotosDuClient id={id} client={installation.client_site?.nom || nomClient} />}
+              enTete={<PhotosDuClient id={id} actif={bureau} client={installation.client_site?.nom || nomClient} />}
               onPastille={(code) => ouvrirOnglet?.(ONGLET_DE_LA_PASTILLE[code])} />
             <div className="ch-fiche__colonne">
               <PretAPoser pretAPoser={installation.pret_a_poser ?? null} confirmation={confirmationPose.confirmation}

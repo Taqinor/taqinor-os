@@ -9,7 +9,8 @@ import { dateCourte } from './dates'
    chantiers/{id}/photos-client/). Seule une photo ACCEPTÉE paraît sur la page
    du client. Rien ne part tout seul : « Prévenir le client » montre le message,
    puis ouvre WhatsApp par le lien que le serveur bâtit derrière la règle de
-   contact (409 dit en clair). Aucune photo proposée, ou lecture refusée : rien. */
+   contact (409 dit en clair). Aucune photo proposée, ou lecture refusée : rien.
+   `actif` faux (compte sans ce droit de lecture) : aucune lecture, rien. */
 
 const ETATS = { choisie: 'à relire', acceptee: 'visible par le client', retiree: 'retirée' }
 const LIEN_EXPIRE = 'Le lien de suivi envoyé au client a expiré : il ne pourrait pas voir ces photos. '
@@ -21,24 +22,32 @@ const PANNE = 'Le message n’a pas pu être préparé. Vérifiez la connexion p
 const derniereIntervention = (photos) => [...photos]
   .sort((a, b) => String(b.jour || '').localeCompare(String(a.jour || '')))[0]?.intervention ?? null
 
-export default function PhotosDuClient({ id, client = null }) {
+export default function PhotosDuClient({ id, client = null, actif = true }) {
   const [donnees, setDonnees] = useState(null)
   const [occupe, setOccupe] = useState(null)
   const [refus, setRefus] = useState(null)
   const [apercu, setApercu] = useState(null)
+
+  // Désactivé : l'état affiché est effacé pendant le rendu.
+  if (!actif && (donnees !== null || refus !== null || apercu !== null)) {
+    setDonnees(null)
+    setRefus(null)
+    setApercu(null)
+  }
 
   const lire = useCallback(() => Promise.resolve()
     .then(() => installationsApi.getPhotosClientChantier(id))
     .then((r) => r?.data ?? null)
     .catch(() => null), [id])
   useEffect(() => {
+    if (!actif) return undefined
     let vivant = true
     lire().then((d) => { if (vivant) setDonnees(d) })
     return () => { vivant = false }
-  }, [lire])
+  }, [lire, actif])
 
   const photos = Array.isArray(donnees?.photos) ? donnees.photos : []
-  if (photos.length === 0) return null
+  if (!actif || photos.length === 0) return null
   const peutRelire = donnees.peut_relire === true
   const acceptees = photos.filter((p) => p.etat === 'acceptee')
   const aRelire = photos.filter((p) => p.etat === 'choisie').length
