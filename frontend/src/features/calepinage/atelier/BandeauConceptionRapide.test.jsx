@@ -16,6 +16,8 @@ import BandeauConceptionRapide from './BandeauConceptionRapide'
 import BandeauReleveToit from './BandeauReleveToit'
 import BandeauxAtelier from './BandeauxAtelier'
 import NoteCalepinageAuto from './NoteCalepinageAuto'
+import BandeauDevisLie from './coque/BandeauDevisLie'
+import { libellePasseOutreDevisFige, phraseDevisFige } from './coque/projet'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 
 const COMPLET = exempleContrat('calepinage', 'calepinage_detail')
@@ -252,5 +254,18 @@ describe('NoteCalepinageAuto — la note « calepinage automatique » sortie de 
   it('une conception avec zones, sans estampille : rien', () => {
     render(<NoteCalepinageAuto estCalepinage contexte={contexte({ zones: [{}] })} builderApi={{ current: null }} />)
     expect(screen.queryByTestId('rp9-calepinage-auto-note')).toBeNull()
+  })
+})
+
+describe('FERMETURE — Directeur, gel franchissable (atelier ouvert) : ce que disent le bandeau du devis et le projet', () => {
+  const contexte = { modifiable: true, revision_possible: true, permissions: { peut_modifier: true },
+    raison_lecture_seule: 'Devis accepté : révisez-le', calepinage: { devis_lie: { id: 7, reference: 'DEV-1', statut: 'accepte', conception_franchissable: true } } }
+
+  it('BandeauDevisLie et projet.js', () => {
+    render(<BandeauDevisLie contexte={contexte} />)
+    expect(screen.getByTestId('cal-devis-fige-directeur').textContent)
+      .toBe('Lecture seuleDevis accepté : révisez-le En tant que directeur, vous pouvez passer outre.')
+    expect(phraseDevisFige(contexte)).toBe('Devis accepté : lecture seule')
+    expect(libellePasseOutreDevisFige(contexte)).toBe('Passer outre : resynchroniser le devis accepté')
   })
 })

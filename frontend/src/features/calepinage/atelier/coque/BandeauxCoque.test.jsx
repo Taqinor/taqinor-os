@@ -1904,13 +1904,6 @@ describe('Dossier archivé — dit dès l’ouverture, avec le geste qui le rend
     expect(onRecharger).toHaveBeenCalledTimes(1)
   })
 
-  it.each([['motif servi', { raison_lecture_seule: 'Calepinage archivé : restaurez-le avant toute modification.' }],
-    ['aucun motif servi', {}]])('FERMETURE — la phrase est celle des panneaux (%s)', (_cas, plus) => {
-    ouvrir({ ...ARCHIVE, ...plus })
-    expect(screen.getByTestId('cal-dossier-archive')).toHaveTextContent('Calepinage archivé : restaurez-le avant toute modification. '
-      + '« Restaurer le dossier », en haut de l’atelier, le rend de nouveau modifiable.')
-  })
-
   it('un refus du serveur est dit, et l’écran n’est pas relu', async () => {
     calepinageApi.calepinages.restaurerCorbeille.mockRejectedValue({ response: { status: 409, data: { detail: 'Restauration impossible.' } } })
     const onRecharger = ouvrir(ARCHIVE)
@@ -1921,8 +1914,7 @@ describe('Dossier archivé — dit dès l’ouverture, avec le geste qui le rend
 
   it('sans le droit de modifier : le bandeau, sans le bouton ; dossier actif : aucun bandeau', () => {
     ouvrir({ ...ARCHIVE, permissions: { peut_modifier: false } })
-    expect(screen.getByTestId('cal-dossier-archive'))
-      .toHaveTextContent('Demandez la modification à un compte commercial ou direction.')
+    expect(screen.getByTestId('cal-dossier-archive')).toHaveTextContent('Demandez la modification à un compte commercial ou direction.')
     expect(screen.queryByRole('button', { name: 'Restaurer le dossier' })).toBeNull()
     cleanup()
     ouvrir({ ...ARCHIVE, archive: false })

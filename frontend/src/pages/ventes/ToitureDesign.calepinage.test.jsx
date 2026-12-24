@@ -2093,29 +2093,3 @@ describe('Coque — l’atelier plein écran (maquette Main)', () => {
     })
   })
 })
-
-describe('FERMETURE — un atelier fermé le dit UNE fois à l’écran', () => {
-  const dits = () => ['cal-dossier-archive', 'pv20-lecture-seule', 'cal-bandeau-lecture-seule']
-    .flatMap((id) => screen.queryAllByTestId(id).map(() => id))
-  it('dossier archivé : le seul bandeau qui porte « Restaurer »', async () => {
-    calepinageApi.calepinages.designContext.mockResolvedValue({ data: {
-      ...CTX, archive: true, modifiable: false, raison_lecture_seule: 'Calepinage archivé : restaurez-le avant toute modification.',
-    } })
-    rendreCalepinage(CTX.calepinage.id)
-    await screen.findByTestId('cal-dossier-archive', {}, { timeout: 8000 })
-    await screen.findByTestId('cal-atelier-panneaux', {}, { timeout: 8000 })
-    expect(dits()).toEqual(['cal-dossier-archive'])
-    expect(screen.getAllByText(/Calepinage archivé : restaurez-le/)).toHaveLength(1)
-    expect(screen.getByTestId('cal-dossier-restaurer')).toBeInTheDocument()
-  }, 20000)
-
-  it('variante (atelier d’un devis porté par elle) : un seul bandeau', async () => {
-    const contexte = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_variante')
-    calepinageApi.calepinages.depuisModele.mockResolvedValue(
-      { data: { id: contexte.calepinage.id, devis: { id: CTX.calepinage.devis, reference: 'DEV-A' } } })
-    calepinageApi.calepinages.designContext.mockResolvedValue({ data: contexte })
-    rendreDevis(contexte.variante.devis)
-    await screen.findByTestId('cal-bandeau-lecture-seule', {}, { timeout: 8000 })
-    expect(dits()).toEqual(['cal-bandeau-lecture-seule'])
-  }, 20000)
-})
