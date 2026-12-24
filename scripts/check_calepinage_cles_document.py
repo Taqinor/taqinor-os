@@ -50,7 +50,8 @@ SOURCES_BACK = (Path("backend") / "django_core" / "apps" / "calepinage" / "servi
 #: fonction nommée est lu : un simple lecteur du même fichier ne vaut jamais écrivain.
 #: `_layout_de_la_taille` pose `scenario` / `scenarioSource` quand une taille est appliquée au devis.
 ECRIVAINS_HORS_CALEPINAGE = (
-    (Path("backend") / "django_core" / "apps" / "ventes" / "offres_tailles.py", "_layout_de_la_taille"),
+    (Path("backend") / "django_core" / "apps" / "ventes" / "domain" / "application_taille.py",
+     "_layout_de_la_taille"),
 )
 ENTETE = (
     "# Base de reference de check_calepinage_cles_document.py (ACAL343).\n"
