@@ -542,7 +542,7 @@ class ReceptionChantierTests(TestCase):
             'url': f'/api/django/records/attachments/{photo.id}/download/'})
         self.assertEqual(ligne['memo'], {
             'id': memo.id, 'transcription': None,
-            'url': f'/api/django/records/attachments/{memo.audio_id}/download/'})
+            'url': f'/api/django/installations/interventions/{pose.id}/memos/{memo.id}/fichier/'})
         VoiceMemo.objects.filter(pk=memo.pk).update(audio=None, transcript='La goulotte se décolle.')
         ligne = self._reception()['reserves'][0]
         self.assertEqual(ligne['memo'], {

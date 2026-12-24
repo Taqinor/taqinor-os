@@ -104,13 +104,13 @@ def _piece(piece):
 def _memo(memo):
     """La note dictée d'une réserve ; ``transcription`` ``None`` tant qu'il
     n'y a aucun texte (le libellé « Non transcrit… » n'en est pas un)."""
+    from .field_services import url_son_memo
     from .swappable import TRANSCRIPTION_NON_CONFIGUREE
     from core.texte_libre import sans_montant
     if memo is None:
         return None
     texte = (memo.transcript or '').strip()
-    audio = _piece(memo.audio)
-    return {'id': memo.pk, 'url': audio['url'] if audio else None,
+    return {'id': memo.pk, 'url': url_son_memo(memo),
             'transcription': (sans_montant(texte)
                               if texte != TRANSCRIPTION_NON_CONFIGUREE and texte else None)}
 
@@ -235,7 +235,7 @@ def reserves_de_reception(installation):
     """Toutes les réserves du chantier (les siennes et celles de ses
     interventions), pièces chargées : une seule requête."""
     from .services import reserves_chantier_qs
-    pieces = ['photo', 'memo__audio'] + (['retiree_par'] if retrait_disponible() else [])
+    pieces = ['photo', 'memo'] + (['retiree_par'] if retrait_disponible() else [])
     return [ligne_reserve(r) for r in reserves_chantier_qs(installation)
             .select_related(*pieces)]
 

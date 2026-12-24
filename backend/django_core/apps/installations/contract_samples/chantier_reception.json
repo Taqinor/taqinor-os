@@ -30,7 +30,7 @@
         },
         "memo": {
           "id": 7,
-          "url": "/api/django/records/attachments/52/download/",
+          "url": "/api/django/installations/interventions/88/memos/7/fichier/",
           "transcription": "La goulotte du garage se décolle sur un mètre."
         },
         "retrait": null,

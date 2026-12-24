@@ -1101,7 +1101,8 @@ class VoiceMemoSerializer(SansMontantMixin, serializers.ModelSerializer):
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_audio_url(self, obj):
-        return f'/api/django/records/attachments/{obj.audio_id}/download/' if obj.audio_id else None
+        from .field_services import url_son_memo
+        return url_son_memo(obj)
 
 
 # ── F16 — réserve (punch-list) ────────────────────────────────────────────────

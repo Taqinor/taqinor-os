@@ -251,6 +251,34 @@ class AutresLecteursTests(_Socle, TestCase):
         self.assertIs(self._peut_supprimer(self.tech, memo), True)
         self.assertEqual(self._supprimer_memo(self.tech, memo).status_code, 204)
 
+    def test_p49_01_qui_lit_le_memo_l_entend(self):
+        from unittest import mock
+
+        from django.contrib.contenttypes.models import ContentType
+
+        from apps.records.models import Attachment
+        memo = self._memo('Goulotte à refixer.', self.resp)
+        memo.audio = Attachment.objects.create(
+            company=self.company, content_type=ContentType.objects.get_for_model(Intervention),
+            object_id=self.iv.id, file_key='test/son.webm', filename='son.webm',
+            size=3, mime='audio/webm')
+        memo.save(update_fields=['audio'])
+        etranger = User.objects.create_user(
+            username='tech2-p49', password='x', company=self.company, role=self.tech.role)
+        autre = Intervention.objects.create(
+            company=self.company, installation=self.inst, technicien=self.tech,
+            type_intervention='controle', created_by=self.resp)
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'son', None)):
+            for user in (self.tech, self.resp, self.directeur):
+                lu = _api(user).get(f'{BASE}/interventions/{self.iv.id}/memos/')
+                url = {m['id']: m['audio_url'] for m in lu.data}[memo.id]
+                r = _api(user).get(url)
+                self.assertEqual((r.status_code, r.content), (200, b'son'), user.username)
+                self.assertEqual(r['Content-Type'], 'audio/webm')
+            self.assertEqual(_api(etranger).get(url).status_code, 404)
+            self.assertEqual(_api(self.tech).get(
+                f'{BASE}/interventions/{autre.id}/memos/{memo.id}/fichier/').status_code, 404)
+
     def _ligne(self, **champs):
         from apps.installations import field_capture
         from apps.installations.models import ConsommationLigne
