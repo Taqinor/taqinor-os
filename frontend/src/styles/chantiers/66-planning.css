@@ -231,6 +231,8 @@
 .chantiers-v2 .pl-legende__forme[data-forme='indisponible'],
 .chantiers-v2 .pl-charge__barre [data-etat='indisponible'] { background: repeating-linear-gradient(135deg, var(--ch-filet-fort) 0 3px, var(--ch-fond) 3px 6px); }
 .chantiers-v2 .pl-legende__forme[data-forme='indisponible'] { border: 1px solid var(--ch-filet); }
+.chantiers-v2 .pl-legende__forme[data-forme='conflit'] { border-width: 2px; border-style: solid; border-color: var(--ch-refus); }
+.chantiers-v2 .pl-legende__alerte { display: inline-flex; color: var(--ch-refus); }
 
 .chantiers-v2 .pl-cote { flex: 0 0 340px; width: 340px; display: flex; flex-direction: column; gap: 16px; }
 .chantiers-v2 .pl-cote__titre { margin: 0 0 12px; font: 600 18px var(--ch-police-titre); }
