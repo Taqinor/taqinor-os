@@ -11,9 +11,8 @@ import process from 'node:process';
 import { describe, it, expect, vi } from 'vitest';
 import { JSDOM } from 'jsdom'; // ACAL2088
 import { createZones, panVierge } from './zones';
-import { ctxDeBase, panDeTest } from './harnaisAtelier'; // ACAL2088
+import { ouvrirBoiteReport, panDeTest } from './harnaisAtelier'; // ACAL2088
 import { motifPanExistant } from './panExistant'; // ACAL2088
-import { type Ctx } from './context';
 import {
   CLES_JEU,
   MODES_POSE_AFFLEURANTS,
@@ -247,14 +246,7 @@ describe('ACAL2088 — la boîte « Appliquer ces réglages à… » et le pan e
         panDeTest('area-2', { label: 'Zone 2', existant: true, moduleId: 'ANCIEN' }),
         panDeTest('area-3', { label: 'Zone 3' }),
       ];
-      const dom = { areasListEl: fen.document.getElementById('l'), areasWindowEl: fen.document.getElementById('w') };
-      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true, dom } as unknown as Ctx;
-      createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn(), selectArea: vi.fn() });
-      const bouton = fen.document.createElement('button');
-      bouton.dataset.areaReport = 'area-1';
-      dom.areasListEl!.appendChild(bouton);
-      bouton.dispatchEvent(new fen.MouseEvent('click', { bubbles: true }));
-      const boite = fen.document.getElementById('rp9-pan-report')!;
+      const boite = ouvrirBoiteReport(fen, areas, createZones)!;
       const cases = [...boite.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
       expect(cases.map((c) => [c.value, c.disabled])).toEqual([['area-2', true], ['area-3', false]]);
       expect(cases[0].parentElement!.textContent).toBe(motifPanExistant(areas[1], 1));

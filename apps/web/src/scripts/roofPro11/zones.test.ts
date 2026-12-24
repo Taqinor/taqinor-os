@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom'; // ACAL574
 import { buildingLabel, createZones } from './zones'; // ACAL574
 import { motifPanExistant } from './panExistant'; // ACAL574
-import { ctxDeBase, panDeTest, ptM, rectRing } from './harnaisAtelier'; // ACAL574, ACAL1328
+import { ctxDeBase, ouvrirBoiteReport, panDeTest, ptM, rectRing } from './harnaisAtelier'; // ACAL574, ACAL1328
 import { fileURLToPath } from 'node:url';
 import { CHEMINS_TOURNES, CLES_REFUSEES, pivoterSite } from './siteRotation'; // ACAL514
 import { gesteCurseurPente, gesteTypeDeToit, memoireCurseur, motifPanVerrouille, poserValeurCurseur, refuserGestePente } from './panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
@@ -1494,14 +1494,7 @@ describe("ACAL1527 — la boîte « Appliquer ces réglages à… » nomme « Zo
     g.document = fen.document;
     try {
       const areas = [panDeTest('area-1', { label: 'Zone 1' }), panDeTest('area-copie-1', { label: '' }), panDeTest('area-copie-2', { label: '' })];
-      const dom = { areasListEl: fen.document.getElementById('l'), areasWindowEl: fen.document.getElementById('w') };
-      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true, dom } as unknown as Ctx;
-      createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn(), selectArea: vi.fn() });
-      const bouton = fen.document.createElement('button');
-      bouton.dataset.areaReport = 'area-1';
-      dom.areasListEl!.appendChild(bouton);
-      bouton.dispatchEvent(new fen.MouseEvent('click', { bubbles: true }));
-      const texte = fen.document.getElementById('rp9-pan-report')?.textContent ?? '';
+      const texte = ouvrirBoiteReport(fen, areas, createZones)?.textContent ?? '';
       expect(texte).toContain('Zone 2');
       expect(texte).toContain('Zone 3');
       expect(texte).not.toContain('area-copie');
@@ -1517,14 +1510,7 @@ describe("ACAL1527 — la boîte « Appliquer ces réglages à… » nomme « Zo
     (fen.Element.prototype as unknown as { scrollIntoView: unknown }).scrollIntoView = ramenee;
     try {
       const areas = Array.from({ length: 24 }, (_, i) => panDeTest(`area-${i + 1}`, { label: '' }));
-      const dom = { areasListEl: fen.document.getElementById('l'), areasWindowEl: fen.document.getElementById('w') };
-      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true, dom } as unknown as Ctx;
-      createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn(), selectArea: vi.fn() });
-      const bouton = fen.document.createElement('button');
-      bouton.dataset.areaReport = 'area-1';
-      dom.areasListEl!.appendChild(bouton);
-      bouton.dispatchEvent(new fen.MouseEvent('click', { bubbles: true }));
-      const boite = fen.document.getElementById('rp9-pan-report')!;
+      const boite = ouvrirBoiteReport(fen, areas, createZones)!;
       const cases = boite.querySelectorAll('input[type="checkbox"]');
       expect(cases).toHaveLength(23);
       const liste = cases[0].closest<HTMLElement>('[data-report-liste]');
