@@ -735,8 +735,9 @@ export default function MaterielChantiers(props) {
               {p7.jours > 0 ? (
                 <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{p7.jours > 1 ? 'jours' : 'jour'} de pose, <b>{plur(p7.prets, 'prêt', 'prêts')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
               ) : <p className="mat-sept__total">Aucune pose prévue dans les 7 prochains jours.</p>}
-              <ul>{p7.par_jour.map((j) => (
-                <li key={j.date} className={`mat-sept__jour mat-sept__jour--${j.etat}`}><strong>{maj(jour(j.date, { weekday: 'short' }))} {jour(j.date, { day: 'numeric' })}</strong><span>{j.etat === 'pret' ? <Check size={12} aria-hidden="true" /> : <b aria-hidden="true">!</b>}{j.etat === 'pret' ? 'prêt' : 'manque'}</span></li>
+              {/* Au-delà de cinq jours, la date perd son point et la pastille se resserre : une ligne chacune. */}
+              <ul className={p7.par_jour.length > 5 ? 'mat-sept__serre' : undefined}>{p7.par_jour.map((j) => (
+                <li key={j.date} className={`mat-sept__jour mat-sept__jour--${j.etat}`}><strong>{maj(jour(j.date, { weekday: 'short' })).replace(p7.par_jour.length > 5 ? '.' : '', '')} {jour(j.date, { day: 'numeric' })}</strong><span>{j.etat === 'pret' ? <Check size={12} aria-hidden="true" /> : <b aria-hidden="true">!</b>}{j.etat === 'pret' ? 'prêt' : 'manque'}</span></li>
               ))}</ul>
             </section>
             <Compte titre="Complets" nombre={d.complets.nombre} un="chantier" plusieurs="chantiers" pied={d.complets.chantiers.length > 0 && <><Check size={14} aria-hidden="true" className="mat-ok" />{d.complets.chantiers.map((c) => c.client).join(', ')}</>} />

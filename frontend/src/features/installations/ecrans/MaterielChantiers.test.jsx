@@ -840,4 +840,13 @@ describe('MaterielChantiers — ACHT1403, verdict 5 du lot 3', () => {
     expect(within(carte).getByRole('button', { name: `${liste.children.length - 1} de plus` })).toBeTruthy()
     expect(carte.querySelector('.mat-defile__suite')).toBeNull()
   })
+
+  it.each([[5, 'Ven. 18'], [6, 'Ven 18'], [7, 'Ven 18']])('E3 : %i jours de pose → première date « %s »', async (n, date) => {
+    const { container } = await rendre(reponse((d) => {
+      d.poses_7_jours.par_jour = Array.from({ length: n }, (_, i) => ({ date: `2026-12-${18 + i}`, etat: 'manque' }))
+    }))
+    expect(container.querySelectorAll('.mat-sept__jour')).toHaveLength(n)
+    expect(container.querySelector('.mat-sept__jour strong').textContent).toBe(date)
+    expect(Boolean(container.querySelector('.mat-sept__serre'))).toBe(n > 5)
+  })
 })

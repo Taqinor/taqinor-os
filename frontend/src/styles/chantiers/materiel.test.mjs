@@ -62,6 +62,11 @@ test('Matériel — bandeau des 7 jours : pastille d\'un cinquième, « ! manque
   verifier('.chantiers-v2 .mat-sept__jour span > b', { width: '12px' })
 })
 
+test('Matériel — six ou sept jours : une ligne par texte, le signe s\'efface quand la place manque', () => {
+  verifier('.chantiers-v2 .mat-sept__serre .mat-sept__jour', { flex: '1 1 0', padding: '0 4px', 'white-space': 'nowrap' })
+  verifier('.chantiers-v2 .mat-sept__serre .mat-sept__jour span > :is(b, svg)', { display: 'none' }, 'mat (max-width: 1239px)')
+})
+
 test('Matériel — textes, tuiles et jauge de la maquette', () => {
   verifier('.chantiers-v2 .mat', { 'line-height': 'normal' })
   verifier('.chantiers-v2 .mat-commande li strong', { 'font-weight': '600' })
