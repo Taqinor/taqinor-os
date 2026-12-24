@@ -1510,7 +1510,8 @@ export function FinDeJourneePage() {
   const [rows, setRows] = useState(null)
   const [nonLue, setNonLue] = useState(false)
   const load = useCallback(() => (!peutLire ? Promise.resolve([]).then((s) => { setRows(s); return s })
-    : installationsApi.getMaTournee(today)
+    // Muet : l'écran dit lui-même la panne, et une journée gardée ne se réessaie pas.
+    : installationsApi.getMaTournee(today, { suppressErrorToast: true })
       .then((r) => {
         const stops = r.data?.stops ?? []
         // Verdict du tour 3 — ouvert par son adresse, l'écran garde aussi sa copie : sans elle, terminer sans

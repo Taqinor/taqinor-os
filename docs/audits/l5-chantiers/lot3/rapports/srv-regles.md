@@ -212,3 +212,47 @@ Cause : `PlanifierAuBureau` jugeait aussi les verbes que la route ne sert à per
 ## CI rouge (tête 5ff2fc0376) — `test_t5_4_refus_de_role_avec_le_code`, 404 au lieu de 403 sur `noter`
 
 Défaut du TEST, pas de la vue : son intervention n'avait ni le Technicien comme technicien ni un créateur dans sa portée (`selectors.CHAMPS_PORTEE_INTERVENTION` = technicien, créateur), elle lui était donc cachée (404) avant tout refus de rôle. Le test tient maintenant les deux cas : (a) intervention hors de sa portée → 404 ; (b) intervention d'un collègue qu'il encadre (visible, mais il n'en est ni technicien ni membre) → 403 `droit_manquant`, phrase « seule son équipe y écrit une note », rien d'écrit. Vue non touchée. **Non lancé ici** (base) ; le cas (b) est relu sur le code (`core/scoping.visible_user_ids` : soi et ceux qu'on encadre ; `NoteDeSonInterventionMixin`), la CI confirmera. Le rouge des trois `cv_recurrence` est corrigé dans le commit précédent de cette lane (permission du bureau posée sur les seuls verbes servis).
+
+## Rejeu des droits du tour 5 — P45-01 et P45-02 (pile sur 5ff2fc0376)
+
+`rejeu-p4-5/RAPPORT.md` n'était pas sur la branche d'intégration : travail fait depuis le message. Tests à base **non lancés ici** (CI) : `apps/installations/tests_p45_montants_reserves.py`. Lancés ici, verts : les 4 tests sans base de la règle (`RegleSansBaseTests`). Gardes vertes : flake8, `lint-imports` (22 kept), `check_api_shapes.py`, `check_ownership.py`, `check_forme_code.py`. Gel non touché.
+
+### P45-01 — aucun montant écrit sans le droit
+
+**Une fonction** : `apps/installations/texte_libre.py::sans_montant(texte, user)`. Pour un compte connecté qui ne voit pas les montants de vente (`prochaine_action.voit_montants_vente`, la règle du lot), chaque LIGNE qui porte un montant écrit est remplacée en entier par « [montant réservé au bureau] ». **Une détection** : celle des actes (`MONTANT_ECRIT`), servie par `apps/documents/contrats/services.py::texte_sans_montant` (ajoutée ; `faits_chantier.texte_sans_montant` accepte une mention). Le texte enregistré n'est jamais modifié : Responsable et Directeur lisent tout. Sans compte connecté (lien public du client) et hors requête (tâche), rien n'est touché.
+
+**Lecteurs couverts** (test par route avec le Technicien, le Responsable et le Directeur, sauf mention) :
+- réserves du chantier, `GET chantiers/<id>/reserves/` (`services.reserve_contrat`, description et motif du retrait) ;
+- réserves de l'intervention, `GET interventions/<id>/reserves/` et toutes les réponses du même sérialiseur (description, résolution, retrait) ;
+- fil du chantier, `GET chantiers/<id>/fil/` ;
+- historique du chantier et de l'intervention (corps, ancienne et nouvelle valeur), y compris la réponse de `noter` ;
+- Réception, `GET chantiers/<id>/reception/` (test : aucun chiffre pour le Technicien) ;
+- lignes de réserves servies aux actes (`selectors_recette`), bloc recette et pont vers la qualité (`selectors.py`), compte rendu d'intervention en PDF demandé par un compte connecté, phrase « Réserve(s) ouverte(s) : … » des refus — couverts par la fonction, **sans test de route propre**.
+
+**Limites dites** :
+- la détection est celle des actes : un chiffre SANS unité (« retenue de 900 ») n'est pas reconnu, pas plus ici que sur les actes ;
+- c'est la ligne entière qui part, pas la seule phrase : un texte écrit sur une ligne est remplacé en entier ;
+- le masquage du fil et des historiques vaut pour TOUTE note, pas seulement les réserves (c'est la règle « aucun montant visible sans le droit ») ;
+- **non couverts, hors de mes fichiers** : le journal d'activité (lu par le seul Directeur, qui voit les montants), le flux d'activité de `apps/reporting/insights.py`, les notifications et les exports (aucun trouvé qui serve le texte d'une réserve ; je n'ai pas lu les autres apps ligne à ligne) ;
+- **l'écran** lit des réponses déjà masquées ; je n'ai rien vérifié à l'écran.
+
+### P45-02 — liste des équipes pour qui ouvre le Planning
+
+`views/equipe.py::LectureDesEquipes`, sur la seule action `list` : passe un rôle du module, ou le profil qui lit les chantiers par l'octroi de la vue chantier sans être réduit à la vue d'état (Admin Ventes). Le Commercial, qui n'ouvre pas le Planning, reste refusé. Lecture seule ; créer, modifier, supprimer et la fiche d'une équipe restent fermés. Le sérialiseur des équipes ne porte aucun coût. Tests : Admin Ventes 200 puis 403 sur les écritures, Commercial 403, Technicien 200.
+
+## P45-01, suite — lecteurs non couverts relevés par le vérificateur adverse
+
+Tests à base **non lancés ici** (CI) : `AutresLecteursTests` dans `apps/installations/tests_p45_montants_reserves.py`. Lancés ici, verts : les 6 tests sans base (`RegleSansBaseTests`). Gardes vertes : flake8, `lint-imports` (22 kept), `check_api_shapes.py`, `check_ownership.py`, `check_forme_code.py`. Gel non touché. **Détection non touchée** (elle est à la session « serveur terrain et client »).
+
+**Un point de passage en lecture** : `texte_libre.SansMontantMixin` (une liste de clés de texte libre, `texte_libre.CLES`), posé sur les sérialiseurs ; `texte_libre.sans_montant` pour les lecteurs qui ne sont pas des sérialiseurs.
+
+1. **Note dictée** : `selectors_recette._memo` (`transcription`) et `VoiceMemoSerializer` (`transcript`). Test.
+2. **Ticket SAV né d'une réserve** : `apps/sav/serializers.py::TicketSerializer` porte le mixin (`description`, `resume_resolution`) ; il importe la règle, aucun modèle. C'est la consigne de ce message ; jusqu'ici `apps/sav` m'était interdit. Test. **Non couvert, dit** : la RECHERCHE de tickets filtre encore sur la description brute (`sav/views.py`, `search_fields`) : un Technicien qui cherche « 900 » retrouve le ticket sans en lire le chiffre.
+3. **Champs libres du chantier** (`notes`, `mes_pv_notes`, `acces_instructions`, `motif_annulation`) et **de l'intervention** (`compte_rendu`, `motif_annulation`) : mixin sur `InstallationSerializer` et `InterventionSerializer`. Tests (notes, instructions d'accès, compte rendu).
+4. **Lus seulement** — mixin posé, **sans test de route propre** : justification de consommation, légende de photo (`caption`), note de retour d'outil, observations de re-vérification et de mise en service, commentaire d'écart de la recette de pompage. **Non couverts** : le PDF de consommation, les commentaires génériques de `records` et le filtre de la GED (apps de fondation, que le masque du chantier ne peut pas atteindre sans inverser les dépendances : à porter par une règle dans `core`, décision d'architecture).
+
+**Écriture** : `texte_libre.EcritureSansMentionMixin`, un seul point de passage sur les deux vues (chantier et intervention : `modifier-reserve`, note dictée, PATCH, synchro). Un corps reçu d'un profil sans le droit qui porte « [montant réservé au bureau] » : 409 « Ce texte contient un montant réservé au bureau : demandez au bureau de le modifier. », rien n'est écrit. Test par la route `modifier-reserve`.
+
+**Client** : le masque ne vise que les comptes INTERNES (`portee`) ; le client du portail lit sa réserve entière. Le « Technicien responsable » reste masqué. Test sans base.
+
+**Mode LECTURE de la détection** : pas encore sur la branche d'intégration à ma lecture. Le jour où il l'est, UN seul appel est à changer : `texte_libre.sans_montant` (qui appelle aujourd'hui `documents.contrats.services.texte_sans_montant`, ligne entière remplacée).

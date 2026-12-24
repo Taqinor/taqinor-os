@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
 import documentsApi from '../../../api/documentsApi'
 import recordsApi from '../../../api/recordsApi'
@@ -120,9 +120,28 @@ function SansChantier({ children }) {
   )
 }
 
+/* AU4-17 — Échap et la flèche ramènent à l'écran d'où l'on vient (`state.retour`, un écran du
+   module Chantiers), à défaut à la fiche. Échap ne quitte ni un dialogue ni un champ en saisie. */
+function useRetour(id) {
+  const { state } = useLocation()
+  const navigate = useNavigate()
+  const vers = typeof state?.retour === 'string' && /^\/chantiers(\/|\?|$)/.test(state.retour) ? state.retour : `/chantiers?id=${id}`
+  useEffect(() => {
+    const touche = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]') || e.target.closest?.('input, textarea, select')) return
+      navigate(vers)
+    }
+    document.addEventListener('keydown', touche)
+    return () => document.removeEventListener('keydown', touche)
+  }, [navigate, vers])
+  return { vers, libelle: vers === '/chantiers/aujourdhui' ? 'Retour à Aujourd’hui' : vers === `/chantiers?id=${id}` ? 'Retour à la fiche du chantier' : 'Retour aux chantiers' }
+}
+
 export default function ReceptionChantier() {
   const [params] = useSearchParams()
   const id = Number(params.get('id')) || null
+  const retour = useRetour(id)
   const [d, setD] = useState(null)
   const [texte, setTexte] = useState('')
   const [occupe, setOccupe] = useState(false)
@@ -395,7 +414,7 @@ export default function ReceptionChantier() {
           des saisies en file sur cette tablette, « N à envoyer » (même compteur
           que Sur le toit). Date de pose et équipe : celles de la route de la réception. */}
       <header className="ch-bandeau ch-reception__entete">
-        <Link to={`/chantiers?id=${id}`} className="ch-bandeau__retour" aria-label="Retour à la fiche du chantier">
+        <Link to={retour.vers} className="ch-bandeau__retour" aria-label={retour.libelle}>
           <Svg taille={22}><path d="M15 18l-6-6 6-6" /></Svg>
         </Link>
         <span className="ch-bandeau__filet" aria-hidden="true" />

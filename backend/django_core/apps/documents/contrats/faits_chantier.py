@@ -6,6 +6,7 @@ Sorti de ``contenu.py`` (fichier mur) : ``contenu`` appelle ces fonctions,
 aucune n'y est redéfinie."""
 import re
 
+from . import montants_ecrits as M
 from . import types as T
 
 
@@ -13,11 +14,17 @@ from . import types as T
 #: defaut``) : rien avant, rien après. Une phrase tapée qui commence pareil
 #: et continue (« Pose le 24 décembre 2026, après accord du syndic ») n'en
 #: est pas une.
+#: Sans date de pose connue : ``[pose commencée ou faite]`` → la phrase. Une
+#: pose déjà commencée n'est jamais « à convenir » (P45-04).
+POSE_SANS_DATE = {
+    'fr': {False: 'Date de pose à convenir', True: 'Pose commencée'},
+    'ar': {False: 'تاريخ التركيب يُحدَّد باتفاق لاحق', True: 'بدأ التركيب'}}
+
 POSE_DATEE = re.compile(
     r'(?:Pose|Pose commencée) le \d{1,2}(?:er)? [^\W\d_]+ \d{4}'
-    r'|Date de pose à convenir'
+    r'|Date de pose à convenir|Pose commencée'
     r'|(?:بدأ التركيب|التركيب) يوم \d{1,2} \S+ \d{4}'
-    r'|تاريخ التركيب يُحدَّد باتفاق لاحق')
+    r'|تاريخ التركيب يُحدَّد باتفاق لاحق|بدأ التركيب')
 
 
 def date_de_pose_relue(contenu, lecture, langue):
@@ -68,14 +75,6 @@ def reserves_du_chantier(contenu, lecture):
         contenu['reception']['reserves_datees'] = datees
 
 
-#: Un montant écrit (« 12 500,00 DH », « 12 500,00 درهم », « 1 000 MAD ») ou
-#: en lettres (« … dirhams ») : le paragraphe qui en porte un est retiré de la
-#: version sans montant (texte personnalisé, conditions, réserves).
-MONTANT_ECRIT = re.compile(
-    r'\d[\d\s.,\u00a0\u202f]*(?:DH\b|MAD\b|Dhs\b|درهم|دراهم)'
-    r'|dirhams?|centimes?|euros?|€|درهم|دراهم',
-    re.IGNORECASE)
-
 #: Ce qui remplace, dans la version sans montant, une phrase LIBRE qui porte
 #: un montant : la phrase entière part (jamais le seul mot « dirhams », qui
 #: laisserait le chiffre), la ligne reste.
@@ -84,14 +83,48 @@ MENTION_SANS_MONTANT = {
     'ar': 'عبارة تتضمن مبلغاً: غير مدرجة في هذه النسخة.'}
 
 
-def texte_sans_montant(texte, langue):
-    """``texte`` libre, ligne par ligne : toute ligne qui porte un montant
-    écrit est remplacée EN ENTIER par la mention neutre."""
-    if not isinstance(texte, str) or not MONTANT_ECRIT.search(texte):
+#: Ce qui remplace la seule EXPRESSION du montant en mode lecture, sans
+#: mention fournie par le lecteur.
+MENTION_EXPRESSION = '[montant]'
+
+
+def porte_un_montant(texte):
+    """``texte`` porte-t-il un montant écrit ? LA détection est
+    ``montants_ecrits.portees`` (module pur, source unique) : la version sans
+    montant des actes, le refus d'émission et le masquage du texte libre du
+    chantier la lisent tous — jamais une copie du motif."""
+    return bool(M.portees(texte))
+
+
+def texte_sans_montant(texte, langue='fr', mention=None, expression=False):
+    """``texte`` libre sans ses montants écrits — deux modes, UNE détection.
+
+    Mode ACTE (défaut, document remis au client) : toute LIGNE qui porte un
+    montant est remplacée EN ENTIER par la mention neutre — jamais le seul
+    mot « DH », qui laisserait le chiffre.
+    Mode LECTURE (``expression=True``, profil interne sans le droit) : seule
+    l'EXPRESSION du montant est remplacée par ``mention`` ; le reste de la
+    phrase reste (le défaut à réparer, l'échéance).
+    ``mention`` : celle du lecteur (défaut : celle des actes, ou
+    ``MENTION_EXPRESSION`` en mode lecture)."""
+    portees = M.portees(texte)
+    if not portees:
         return texte
-    mention = MENTION_SANS_MONTANT.get(langue) or MENTION_SANS_MONTANT['fr']
-    return '\n'.join(mention if MONTANT_ECRIT.search(ligne) else ligne
-                     for ligne in texte.split('\n'))
+    if expression:
+        mention, sortie, curseur = mention or MENTION_EXPRESSION, [], 0
+        for debut, fin in portees:
+            sortie += [texte[curseur:debut], mention]
+            curseur = fin
+        return ''.join(sortie) + texte[curseur:]
+    mention = mention or MENTION_SANS_MONTANT.get(langue) or MENTION_SANS_MONTANT['fr']
+    sortie, debut_ligne = [], 0
+    for ligne in texte.split('\n'):
+        fin_ligne = debut_ligne + len(ligne)
+        # Une portée qui touche la ligne (même à cheval sur un saut de ligne).
+        touchee = any(d < fin_ligne and f > debut_ligne for d, f in portees)
+        sortie.append(mention if touchee else ligne)
+        debut_ligne = fin_ligne + 1
+    return '\n'.join(sortie)
 
 
 def champs_libres_sans_montant(sortie):

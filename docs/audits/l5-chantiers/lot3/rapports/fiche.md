@@ -14,6 +14,24 @@ Branche `lane/l5ch3-fiche`. TEMPS B FAIT côté écran (fusion de `dev-l5-chanti
 
 ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantier.jsx` (hors de mes fichiers) ; lu dans le code, le premier rend `detail` et le dialogue vient de l'intercepteur. Pas de test ajouté.
 
+## Réserves du cochage à l'aveugle (ACHT1503, ACHT1510) : ce qui est fait (24/12)
+| Réserve | État | Détail |
+|---|---|---|
+| ACHT1503 listes de techniciens | FERMÉ SUR LA FICHE | Les deux listes de l'onglet Interventions (ajouter, éditer) affichent le `nom` servi par `crm/assignable-users/`, jamais l'identifiant ; un cas de test par liste, sur l'exemple du contrat. **`SuiviGpsPage.jsx:162` et `:328` : pas fait**, ce fichier n'est dans aucun brief du lot (à envoyer à la session transverse ; même clé `nom`, déjà servie). |
+| ACHT1510 « Signé » sans date | ÉCRAN PRÊT, ATTEND LE SERVEUR | La frise dit « à renseigner » sous « Signé » quand la date servie est nulle (« date non notée » reste pour une autre étape, peut-être sautée). Mais la date de création vient du SERVEUR : `backend/django_core/apps/installations/entete_chantier.py`, fonction `_date_atteinte`, les deux lignes qui rendent `inst.date_creation`, et la docstring du module. Tant qu'elles restent, l'écran reçoit une date et l'affiche : il ne peut pas la reconnaître. |
+
+## Rejeu des droits du tour 5 (P45-03, 05, 06, 07) : ce qui est fait (24/12)
+| Point | État | Détail |
+|---|---|---|
+| P45-03 « Supprimer » une intervention | FERMÉ SUR LA FICHE | Onglet Interventions, une action par ligne, pour le seul Directeur (`useEstDirecteur`), à tout état. La confirmation dit type, date et état, et avertit pour une pose à venir. Signée ou validée : le dialogue commun « Passer outre » s'ouvre ensuite et demande le motif. Le serveur garde une note au fil du chantier. **Écran Interventions : pas fait**, il n'est pas dans les fichiers de cette lane. |
+| P45-05 état et confirmation d'annulation | FERMÉ | Colonne « État » sur chaque ligne (« Annulée » comprise). L'annulation nomme l'intervention : « Attention, cette pose est encore à venir : Pose du samedi 26 décembre…, état « Prête » ». |
+| P45-06 photo cassée | FERMÉ dans le fil et « Photos pour le client » | « Photo non accessible », ou « 4 photos non accessibles » en une phrase. Pas « réservée » : l'écran ne distingue pas un refus d'une panne de réseau. |
+| P45-07 « Ouvrir le planning » | FERMÉ | Offert si la garde de la route l'autorise (`LECTURE_CHANTIERS`) ET si `peut_modifier` est servi vrai. Cette garde laisse passer le Technicien (`installation_voir`) : à elle seule elle n'aurait rien retiré. Le rail lui montre toujours « Planning », en lecture. |
+
+**Au serveur, à signaler** : la note de suppression dit seulement « Intervention supprimée : Pose », sans date ni état (`views/intervention.py`, `perform_destroy`).
+**Limites** : la suite « Passer outre » puis motif est celle de l'intercepteur commun, lue dans le code et non rejouée ici contre un serveur. `rejeu-p4-5/RAPPORT.md` n'était pas encore poussé : travail fait d'après le message.
+**Contrôles** : lot fusionné, vitest 1 602 verts (chantiers, styles, api), eslint sans erreur, gardes `check_tests_source_regex`, `check_ownership`, `check_routes_appelees` et `check_api_shapes` vertes, `InstallationDetail.jsx` à 2 230 lignes, rendu Chromium à 1440 et 390 sans débordement.
+
 ## Verdict du tour 5 (Fiche = PROCHE, aucun majeur) : ce qui est fait (24/12)
 | Point | État | Détail |
 |---|---|---|

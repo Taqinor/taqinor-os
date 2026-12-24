@@ -96,10 +96,14 @@ function useChantiersParSerie(texte) {
     if (!serie) return undefined
     let perime = false
     const minuteur = setTimeout(() => {
-      lireToutesLesPages((p) => savApi.getEquipements({ search: serie, ...p }))
+      // Tour 5 (C5-1) — le parc posé, et la recherche des chantiers elle-même : les numéros relevés sur
+      // le toit n'entrent au parc que plus tard. Une lecture en panne n'efface pas l'autre.
+      const parc = lireToutesLesPages((p) => savApi.getEquipements({ search: serie, ...p }))
         .then((lignes) => lignes.filter((e) => e.installation && (e.numero_serie ?? '').toLowerCase().includes(serie.toLowerCase())).map((e) => e.installation))
-        .catch(() => AUCUN_ID)
-        .then((ids) => { if (!perime) setLu({ texte: serie, ids }) })
+      const releves = lireToutesLesPages((p) => installationsApi.getInstallations({ search: serie, ...p }))
+        .then((lignes) => lignes.map((c) => c.id))
+      Promise.all([parc, releves].map((lecture) => lecture.catch(() => AUCUN_ID)))
+        .then((ids) => { if (!perime) setLu({ texte: serie, ids: ids.flat() }) })
     }, 250)
     return () => { perime = true; clearTimeout(minuteur) }
   }, [serie])
@@ -534,9 +538,11 @@ export default function InstallationsPage() {
     } catch { toast.error('Replanification impossible.'); refetch() }
   }
   useEffect(() => {
+    let perime = false // un filtre changé entre-temps : cette réponse ne lève plus l'attente
     Promise.resolve(dispatch(fetchInstallations(serverParams(filters))))
-      .then((a) => { if (a && !a.error) setChargeA(new Date()) })
-      .finally(() => setAttenteMine(false))
+      .then((a) => { if (!perime && a && !a.error) setChargeA(new Date()) })
+      .finally(() => { if (!perime) setAttenteMine(false) })
+    return () => { perime = true }
     // intentionally narrow: only `annule`/`mine` are server-side dimensions
     // (see comment above); the other filter fields are applied client-side
     // and must NOT retrigger a server refetch.
