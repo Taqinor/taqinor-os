@@ -138,7 +138,7 @@ class SuiviClientTests(TestCase):
         self.assertEqual([e['etat'] for e in corps['etapes'][:4]], ['fait', 'fait', 'en_cours', 'a_venir'])
         self.assertEqual(corps['etapes'][0]['date'], '2026-12-01')
         self.assertEqual(corps['pose']['fenetre_debut'], '08:00:00')
-        self.assertIsNone(corps['pose']['confirmation_client'])
+        self.assertEqual(corps['pose']['confirmation_client']['etat'], 'a_confirmer')  # ACHT1902
         self.assertEqual(corps['documents'], [])
         self.assertEqual(corps['equipe'], {'chef_prenom': 'Hamza', 'effectif': 1})
         self.assertEqual(corps['conseiller'], {'prenom': 'Salma', 'telephone': None})

@@ -2,6 +2,7 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
 from .views.commissioning import RecettePompageViewSet
+from .views.confirmation_pose import ConfirmationDatePoseView, ConfirmationsDatePoseView  # ACHT1902
 from .views.gps_tracking import InterventionPresenceView
 from .views.recurrence_intervention import RecurrenceInterventionViewSet  # ACEL46
 
@@ -170,5 +171,11 @@ urlpatterns = [
     # contract_samples/intervention_presence.json). Avant le routeur.
     path('interventions/<int:pk>/presence/', InterventionPresenceView.as_view(),
          name='installations-intervention-presence'),
+    # ACHT1902 — confirmation de la date de pose par le client (contrat
+    # contract_samples/chantier_confirmation_date_pose.json). Avant le routeur.
+    path('chantiers/confirmations-date-pose/', ConfirmationsDatePoseView.as_view(),
+         name='installations-confirmations-date-pose'),
+    path('chantiers/<int:pk>/confirmation-date-pose/', ConfirmationDatePoseView.as_view(),
+         name='installations-confirmation-date-pose'),
     path('', include(router.urls)),
 ]
