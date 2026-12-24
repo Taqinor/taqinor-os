@@ -80,6 +80,22 @@ export function peindreMargeAppliquee(doc: Document, margin: 'keep' | 'remove', 
     ? 'Pleine rive : aucun retrait n’est appliqué, les panneaux vont jusqu’au bord. Les retraits ci-dessous s’appliquent avec « Garder la marge » ; en saisir un la choisit.'
     : retraitsSaisis(retraits) ? 'Retrait saisi : la marge est gardée, la pleine rive n’est plus essayée.' : '';
   note.hidden = !note.textContent;
+  const dits = doc.getElementById('rp9-setback-note'); // N1 — « Retraits appliqués » ne se dit jamais en pleine rive
+  if (dits) dits.hidden = retiree && !!dits.textContent?.startsWith('Retraits appliqués');
+}
+
+/** N1 — un retrait SAISI (lisible, même égal au défaut) choisit « Garder la marge » ; `true` si la marge change, donc à repaver.
+ *  La valeur seule ne le dit pas : 0,5 retapé vaut le défaut, et la pleine rive revenait toute seule. */
+export function garderMargeSaisie(ctx: Pick<Ctx, 'roofType' | 'sel' | 'pinned' | 'pitchedLocks'>, saisie: string): boolean {
+  const note = document.getElementById('rp9-setback-note');
+  if (note) note.hidden = false;
+  const texte = saisie.replace(/\s/g, '').replace(',', '.');
+  if (!texte || !Number.isFinite(Number(texte))) return false;
+  const change = (ctx.roofType === 'pitched' ? ctx.pitchedLocks.margin : ctx.sel.margin) !== 'keep';
+  ctx.pinned.add('margin');
+  ctx.sel = { ...ctx.sel, margin: 'keep' };
+  ctx.pitchedLocks.margin = 'keep';
+  return change;
 }
 
 /** OBS-ACROTERE — un acrotère n'existe que sur un toit plat. En pente, le 3ᵉ retrait RESTE appliqué (tout le pourtour) : il

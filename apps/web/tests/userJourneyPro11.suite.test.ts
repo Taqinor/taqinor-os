@@ -897,6 +897,41 @@ describe('suite pro-11 — ACAL1902 : les retraits saisis survivent à la réouv
     expect(marge(), 'en saisir un la choisit').toBe('keep');
   }, 300000);
 
+  it('N1 — un retrait saisi est gardé, même égal au défaut (0,5 m) : jamais « Pleine rive » toute seule', async () => {
+    await bootSuite();
+    setBill('6000');
+    const marge = () => document.querySelector('[data-margin][aria-pressed="true"]')?.getAttribute('data-margin');
+    const cotes = document.getElementById('rp9-toit-cotes')!;
+    const champs = Array.from(cotes.querySelectorAll<HTMLInputElement>('input'));
+    for (const [i, v] of ['12', '9', '0'].entries()) { champs[i].value = v; champs[i].dispatchEvent(new Event('input', { bubbles: true })); }
+    document.querySelector<HTMLButtonElement>('[data-rooftype="flat"]')!.click();
+    Array.from(cotes.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Créer le toit')!.click();
+    await flush();
+    const lateral = async (v: string) => {
+      const champ = document.getElementById('rp9-setback-lateral') as HTMLInputElement;
+      champ.value = v;
+      champ.dispatchEvent(new Event('change', { bubbles: true }));
+      await flush();
+    };
+    expect(marge()).toBe('remove');
+    await lateral('0,5');
+    expect(marge(), '0,5 tapé dès le départ').toBe('keep');
+    const garde = intOf('rp9-reco-panels');
+    await lateral('0,6');
+    await lateral('0,5');
+    expect(marge(), '0,6 puis 0,5').toBe('keep');
+    expect(intOf('rp9-reco-panels'), 'la pose de « Garder » à 0,5').toBe(garde);
+    const note = () => document.getElementById('rp9-setback-note')!;
+    expect(note().hidden).toBe(false);
+    document.querySelector<HTMLButtonElement>('[data-margin="remove"]')!.click();
+    await flush();
+    expect(document.getElementById('rp9-setback-marge')!.textContent).toContain('aucun retrait');
+    expect(note().hidden, 'jamais « Retraits appliqués » en pleine rive').toBe(true);
+    await lateral('0,5');
+    expect(marge(), 'retapé à l’identique en pleine rive').toBe('keep');
+    expect(note().hidden).toBe(false);
+  }, 300000);
+
   it('ACAL1902 — plat 10 × 7 m, retraits saisis à 2 m : moins de panneaux, document à 2 m, rouvert ⇒ mêmes comptes pose et balayage', async () => {
     const api = await bootSuite();
     setBill('3000');

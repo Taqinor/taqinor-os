@@ -141,7 +141,7 @@ import {
   poserModuleDeDepart, ajoutDePanEnCours, monterToitGriseSousTrace, // ACAL1273, ACAL1329
 } from './roofPro11/zones';
 import { avecPartiesCommunes, sansInterdire, zonesCommunes } from './roofPro11/recouvrementPans'; import { avecAutresPans, casesPermises, horsPartieCommune } from './roofPro11/poseCommune'; // P102-01
-import { montrerSelonToit, motsDuToit, monterAlignementRangees, pavageCellulesDe, pavagePoseDe, retraitAlignementM } from './roofPro11/alignementRangees'; // ACAL584
+import { garderMargeSaisie, montrerSelonToit, motsDuToit, monterAlignementRangees, pavageCellulesDe, pavagePoseDe, retraitAlignementM } from './roofPro11/alignementRangees'; // ACAL584
 import { gesteCurseurPente, gesteTypeDeToit, motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
 import { monterCotesAretes } from './roofPro11/cotesAretes'; // ACAL1328
 import { monterObjetsSite } from './roofPro11/objetsSite'; // ACAL533
@@ -3544,8 +3544,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     const el = document.getElementById(f.id) as HTMLInputElement | null;
     el?.addEventListener('change', () => {
       const { valueM, warning } = readSetbackInput(el.value, setbacks[f.key]);
-      const changed = valueM !== setbacks[f.key];
-      setbacks[f.key] = valueM; if (changed && sel.margin === 'remove') pinned.delete('margin'); // W3d — « en saisir un la choisit »
+      const changed = garderMargeSaisie(ctx, el.value) || valueM !== setbacks[f.key]; // N1 — saisir un retrait le garde
+      setbacks[f.key] = valueM;
       const note = setbackNoteEl();
       if (note) {
         // CAL76 — les DEUX totaux (rive+acrotère, rive+joint) affichés à côté des quatre
