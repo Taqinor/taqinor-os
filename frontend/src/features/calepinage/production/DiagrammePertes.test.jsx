@@ -845,6 +845,12 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
       .toHaveTextContent('Absent de la fiche du panneau : Coefficient de température de Pmax (%/°C)')
     expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=42')
     cleanup()
+    // Le produit servi sur la ligne elle-même passe avant celui du parcours.
+    aRenseigner.lignes = [{ ...ligne, cible: { ...ligne.cible, produit_id: 7 } }]
+    monter({ manque: [{ code: 'fiche_panneau', cible: { produit_id: 42 } }] })
+    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=7')
+    cleanup()
+    aRenseigner.lignes = [ligne]
     // Le parcours ne nomme aucun panneau : le catalogue, jamais un onglet sans le champ.
     monter(null)
     expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock')

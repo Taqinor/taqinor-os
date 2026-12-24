@@ -37,9 +37,11 @@ const nomsDesEtapes = (etapes) => {
 const sansOnduleurDesigne = (parcours) => (parcours?.manque || []).some(estOnduleurNonDesigne)
 
 /* ACAL2144 — une valeur de la fiche du panneau se saisit sur la fiche produit du catalogue : le produit est celui que
-   le parcours nomme (`fiche_panneau`), sinon le catalogue. Aucun onglet de l'atelier ne porte ce champ. */
-function ficheDuPanneau(parcours) {
-  const produit = (parcours?.manque || []).find((m) => m.code === 'fiche_panneau')?.cible?.produit_id
+   sert la ligne, sinon celui que le parcours nomme (`fiche_panneau`), sinon le catalogue. Aucun onglet de l'atelier ne
+   porte ce champ. */
+function ficheDuPanneau(ligne, parcours) {
+  const produit = ligne.cible?.produit_id
+    ?? (parcours?.manque || []).find((m) => m.code === 'fiche_panneau')?.cible?.produit_id
   return produit != null ? `/stock?produit=${produit}` : '/stock'
 }
 const raisonDe = (ligne) => (ligne.motif || (ligne.nature === 'fiche_panneau' && ligne.cle
@@ -315,7 +317,7 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
           )}
         </span>
         <Link to={designer ? lienEtape(calepinageId, 'electrique')
-          : ligne.nature === 'fiche_panneau' ? ficheDuPanneau(parcours) : lienManque(calepinageId, ligne.cible)}
+          : ligne.nature === 'fiche_panneau' ? ficheDuPanneau(ligne, parcours) : lienManque(calepinageId, ligne.cible)}
           className="cal-resinc-bouton" data-testid="acal700-renseigner">
           {designer ? 'Désigner' : 'Renseigner'}
         </Link>
