@@ -507,7 +507,7 @@ export const mentionNonEnregistre = (ctx: { opts?: { chiffrage?: unknown; poseNo
 
 /** La mention sous les cartes Puissance et Total : un élément VOISIN (le texte du chiffre, lu par le mode Guidé, ne change pas). */
 export function peindreNonEnregistre(ctx: Parameters<typeof mentionNonEnregistre>[0]): void {
-  for (const id of ['rp9-reco-kwc', 'rp9-areas-kwc']) {
+  for (const id of ['rp9-reco-kwc', 'rp9-areas-total-kwc']) {
     const el = document.getElementById(id);
     el?.parentElement?.querySelector(':scope > [data-non-enregistre]')?.remove();
     if (el && mentionNonEnregistre(ctx)) el.insertAdjacentHTML('afterend', '<small data-non-enregistre style="display:block">non enregistré</small>');
