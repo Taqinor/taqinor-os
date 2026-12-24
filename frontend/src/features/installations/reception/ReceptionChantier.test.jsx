@@ -487,10 +487,13 @@ describe('ACHT1380 — Réception avec le client', () => {
     // RC7-7 — lignes de 48 px exactement : la vue tombe entre deux lignes.
     expect(regle(tablette, '.chantiers-v2 .ch-reception__pieces li')).toMatch(/height: 48px; min-height: 48px/)
     expect(regle(tablette, '.chantiers-v2 .ch-reception__pieces li .ch-reception__droit')).toMatch(/flex: none/)
-    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/flex: 1 1 auto; min-height: 144px;/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/flex: 1 1 144px; min-height: 144px;/)
     // RC5-4 — la vue qui défile s'arrête sur une ligne entière (multiple de 48 px).
     expect(regle(tablette, '.chantiers-v2 .ch-reception__vue')).toMatch(/overflow-y: auto/)
-    expect(tablette).toMatch(/\.ch-reception__vue \{ max-height: round\(down, 100cqh, 48px\); \}/)
+    expect(tablette).toMatch(/\.ch-reception__vue \{ max-height: round\(down, 100%, 48px\); \}/)
+    // RC8-1 — la hauteur de la vue ne dépend PLUS d'une unité de conteneur : mesurée dans un navigateur,
+    // `100cqh` valait 0 dès que la zone était à sa hauteur minimale (liste de 0 px, carte blanche).
+    expect(feuille).not.toMatch(/cqh|container-type/)
     expect(regle(tablette, '.chantiers-v2 .ch-reception__pieces li')).toMatch(/min-height: 48px/)
     expect(tablette).toMatch(/\.ch-reception__separateur,\s*\.chantiers-v2 \.ch-reception__signature \{ flex: none; \}/)
     expect(feuille).not.toMatch(/ch-reception__autres/)
