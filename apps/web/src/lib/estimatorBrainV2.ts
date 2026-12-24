@@ -1402,8 +1402,7 @@ export function packConfig(ring: LngLat[], latitudeDeg: number, opts: PackOption
     if (eastWest) return (mixedMemo = best);
     const cP = cellFor(moduleLongM, moduleCourtM);
     const cL = cellFor(moduleCourtM, moduleLongM);
-    const pan = { anneau: ringENU, azimutDeg: azimuthDeg, obstructions: obstructionsENU, degagementsM: opts.obstructionClearancesM, degagementM: clearanceM, retraits: setbacks, debordM: overhangM, tolM: EDGE_EPS_M, jeuColonneM: colGapM };
-    const panels: PackedPanel[] = auMieuxDesAiles(packMixedCells(ringENU, obstructionsENU, azimuthDeg, setbacks, cP, cL, clearanceM, overhangM, opts.obstructionClearancesM), pan, [{ orient: 'portrait' as const, largeurM: cP.rowWidthM, profondeurM: cP.cellDepthM, pasRangeeM: cP.pitchM }, { orient: 'landscape' as const, largeurM: cL.rowWidthM, profondeurM: cL.cellDepthM, pasRangeeM: cL.pitchM }]); // lot 69 : L / T par ailes
+    const panels: PackedPanel[] = auMieuxDesAiles(packMixedCells(ringENU, obstructionsENU, azimuthDeg, setbacks, cP, cL, clearanceM, overhangM, opts.obstructionClearancesM), { anneau: ringENU, azimutDeg: azimuthDeg, obstructions: obstructionsENU, degagementsM: opts.obstructionClearancesM, degagementM: clearanceM, retraits: setbacks, debordM: overhangM, tolM: EDGE_EPS_M, jeuColonneM: colGapM }, [{ orient: 'portrait' as const, largeurM: cP.rowWidthM, profondeurM: cP.cellDepthM, pasRangeeM: cP.pitchM }, { orient: 'landscape' as const, largeurM: cL.rowWidthM, profondeurM: cL.cellDepthM, pasRangeeM: cL.pitchM }]); // lot 69 : L / T par ailes
     if (panels.length <= best.count) return (mixedMemo = best);
     // Pose DOMINANTE (la plus nombreuse) : elle porte les cotes de la grille ; chacun garde SON `orient`.
     let nPortrait = 0;
