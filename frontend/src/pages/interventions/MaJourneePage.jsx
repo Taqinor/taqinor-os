@@ -600,7 +600,10 @@ export default function MaJourneePage() {
           const savedId = sessionStorage.getItem(SS_ACTIVE)
           if (savedId) {
             const found = stops.find((s) => String(s.id) === savedId)
-            if (found) {
+            // Rejeu P4 n°1 (11) — la fiche d'un arrêt fini ne se rouvre pas :
+            // elle cacherait le prochain arrêt.
+            if (found && etatJournee(found)) sessionStorage.removeItem(SS_ACTIVE)
+            else if (found) {
               setInitialTab(sessionStorage.getItem(SS_TAB) || 'prep')
               setActive(found)
             }
@@ -631,6 +634,13 @@ export default function MaJourneePage() {
       .catch(() => { setRows([]); setErreur(true); return [] }))
     .finally(() => setLoading(false))), [today, peutLire])
   useEffect(() => { load() }, [load])
+  // Rejeu P4 n°1 (11) — quitter l'écran (navigation dans l'app) oublie la fiche ;
+  // seul un rechargement subi (VX105, aucun démontage React) la rouvre. Avant la
+  // première lecture rien n'est oublié : la restauration n'a pas encore eu lieu.
+  useEffect(() => () => {
+    if (!restoredRef.current) return
+    try { sessionStorage.removeItem(SS_ACTIVE) } catch { console.warn('MaJourneePage (démontage) : stockage indisponible') }
+  }, [])
 
   // EZ6 — les HORODATAGES font le statut (crochet partagé avec la route Fin de journée).
   const { indiceStatut, setIndiceStatut, onFieldChanged } = useStatutAuto(load)

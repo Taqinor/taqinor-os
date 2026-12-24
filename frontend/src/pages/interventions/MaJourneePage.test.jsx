@@ -778,6 +778,46 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(css).toMatch(/\.ch-journee__carte \.mapview-keyboard-list:not\(:focus-within\) \{[^}]*clip-path: inset\(50%\)/)
   })
 
+  describe('rejeu P4 n°1 (11) — la fiche ne se rouvre pas toute seule', () => {
+    beforeEach(() => sessionStorage.clear())
+    afterEach(() => { cleanup(); sessionStorage.clear() })
+    const fiche = () => screen.queryByRole('dialog')
+    const monter = (data) => {
+      installationsApi.getMaTournee.mockResolvedValue({ data })
+      return render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+    }
+
+    it('fiche d’un arrêt dont la journée est finie : pas rouverte au chargement, et oubliée', async () => {
+      const data = journeeRejeu()
+      sessionStorage.setItem('mj.activeId', String(data.stops[1].id))
+      monter(data)
+      await screen.findByRole('region', { name: 'Prochaine intervention' })
+      expect(fiche()).not.toBeInTheDocument()
+      expect(sessionStorage.getItem('mj.activeId')).toBeNull()
+    })
+
+    it('quitter l’écran fiche ouverte : rien ne se rouvre au retour', async () => {
+      const data = journeeRejeu({ retour_depot_le: null })
+      const vue = monter(data)
+      await screen.findByRole('region', { name: 'Maintenant' })
+      await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Photo rapide' }))
+      expect(await screen.findByRole('dialog')).toBeInTheDocument()
+      expect(sessionStorage.getItem('mj.activeId')).toBe(String(data.stops[1].id))
+      vue.unmount()
+      monter(data)
+      await screen.findByRole('region', { name: 'Maintenant' })
+      expect(fiche()).not.toBeInTheDocument()
+    })
+
+    it('VX105 gardé — rechargement subi pendant la saisie : la fiche en cours revient', async () => {
+      const data = journeeRejeu({ retour_depot_le: null })
+      sessionStorage.setItem('mj.activeId', String(data.stops[1].id))
+      monter(data)
+      expect(await screen.findByRole('dialog')).toHaveTextContent('Usine Atlas Plast')
+    })
+  })
+
   // ACHT1521 (lot 3) — la journée finie arrête le suivi de position ; un nouveau
   // départ le lendemain le relance ; un arrêt fini ne prive pas le suivant du sien.
   describe('ACHT1521 — suivi GPS et journée finie', () => {
