@@ -1,5 +1,6 @@
-"""Critique adverse du serveur, tour 3 (lot 3 des chantiers) — un test par
-route : le Technicien ne crée d'interventions par aucune route sœur, une pose
+"""Droits par profil sur les routes des chantiers, un test par route.
+
+Routes sœurs : le Technicien ne crée d'interventions par aucune route sœur, une pose
 n'échoit jamais à une personne absente (installateur par défaut, membre ajouté
 à la main, ticket SAV, récurrence), ``mise-en-service`` marque son refus de
 rang pour le Directeur, et chaque refus de rôle porte ``droit_manquant``."""
@@ -31,7 +32,7 @@ def _api(user):
     return api
 
 
-class CritiqueTour3Tests(TestCase):
+class RoutesSoeursParProfilTests(TestCase):
     JOUR = datetime.date.today() + datetime.timedelta(days=12)
     LIBRE = datetime.date.today() + datetime.timedelta(days=25)
 
