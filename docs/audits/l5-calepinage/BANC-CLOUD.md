@@ -1565,3 +1565,33 @@ L'original fautif (`pose-en-l` `60ec43799c`) est déjà dans `integration-83`, `
 **À trancher par le fondateur** : (a) lenteur du curseur — temporiser ou borner ? ; (b) un rectangle tourné de 20° avec un sommet en trop sur un mur est pris pour un L : 39 panneaux / 28,08 kWc contre 36 / 25,92 sans ce sommet, marges tenues ; (c) les bords de l'encoche ne reçoivent que la marge d'acrotère (hérité).
 
 **Non vérifié** : rendu 3D réel du mode libre, planche PDF serveur.
+
+## CI COMPLÈTE sur `lot69/cloud-banc81` @ `76cf28d3e2` (= `integration-81` + garde des écrivains + goldens + tracé public corrigé) — **0 rouge apporté, 1 hérité de `main` (test instable), 4 propres au banc**
+
+| Commande | rc | Comptes |
+|---|---|---|
+| Django, 8 fragments | 1 (fragment 4) | **53 054 tests, 1 échec, 0 erreur**, 13 sautés, 1 échec attendu |
+| RLS | 0 | 10 |
+| `ci_guards backend-lint-fast` | 0 | 59/59, flake8 compris |
+| `ci_guards stage-names` | 1 | 197/198 |
+| OpenAPI `--strict`, ses tests, `settings.prod` | 0 | 8 271 opérations, 0 avertissement ; 35 ; 4 |
+| `lint-imports`, `makemigrations --check` | 0 | 22 contrats ; aucun changement |
+| écrivains du layout, `garde_rendu`, forme, placement | 0 | `VERSION_RENDU` 7 |
+| eslint, hex, contexte Docker, `no-alert` | 0 | |
+| `node --test` | 0 | 4 753 (3 sautés) |
+| vitest frontend | 1 | 14 988 tests, 1 échec ; 1 150 fichiers |
+| build frontend, budgets | 0 | 4 375,7 Ko sur 6 000 |
+| web `check`, web `build` | 0 | |
+| vitest web | 1 | 11 729 tests, 4 échecs ; 366 fichiers |
+| `valider-proxy.sh` | 1 | pas de Docker ici |
+
+**Les rouges, un par un**
+1. **HÉRITÉ de `main`, test instable** : `frontend/src/components/ProduitPicker.test.jsx:279` (« payload AVEC catégorie choisie », `expected undefined to be 8`). Seul : 3/3 sur la branche et sur `main`. Cause : le test choisit la catégorie sans attendre l'arrivée des options ; avec les catégories livrées 150 ms plus tard sur `main`, même message à la même ligne. Le diff ne touche pas ce composant. **Peut rougir au hasard en CI — lane du banc lancée (`lot69/cloud-picker-course`).**
+2. Banc : `test_split_devis_solar…test_empreintes_html_identiques` (fragment 4) — rouge identique sur `main`, mêmes empreintes.
+3. Banc : `test_nightly_qa_scripts` (pwsh absent) — même échec sur `main`.
+4. Banc : `allerRetourDocument.test.ts:389`, 4 cas, délai de 30 s dépassé sous charge (30,7 à 39,3 s) ; seul : 58/58 deux fois sur la branche et deux fois sur `main`.
+5. Banc : `valider-proxy.sh` (pas de démon Docker ; `backend/caddy` et `backend/nginx` inchangés).
+
+**Avant de reprendre** : `main` a avancé à `83ada5a65f` (PR #1732) ; `git merge-tree` annonce **un conflit dans `docs/CODEMAP.md`** (empreinte de structure à régénérer). Rien n'a été joué sur cette nouvelle base.
+
+**Non couvert** : bandit, semgrep, api-fuzz, e2e Playwright, tests `pdf` et `slow` (exclus comme en CI), FastAPI, images Docker.
