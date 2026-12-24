@@ -1,6 +1,6 @@
 // Nouveau fichier car : composant neuf
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import BandeauChantier from './BandeauChantier'
@@ -29,6 +29,16 @@ describe('ACHT1102 — BandeauChantier', () => {
     rendre({ entete: contrat.entete, retard: { ...contrat.retard, en_retard: true, jours } })
     expect(screen.getByText(`En retard de ${jours} jours`)).toBeInTheDocument()
     expect(screen.queryByText("À l'heure")).toBeNull()
+  })
+
+  it('ligne d’état fournie : elle remplace le délai ; « Annulé » passe devant', () => {
+    rendre({ entete: contrat.entete, retard: contrat.retard, etat: <span>Acompte attendu</span> })
+    expect(screen.getByText('Acompte attendu')).toBeInTheDocument()
+    expect(screen.queryByText("À l'heure")).toBeNull()
+    cleanup()
+    rendre({ entete: contrat.entete, retard: contrat.retard, annule: true, etat: <span>Acompte attendu</span> })
+    expect(screen.getByText('Annulé')).toBeInTheDocument()
+    expect(screen.queryByText('Acompte attendu')).toBeNull()
   })
 
   it('sans retard servi ni en-tête : « à renseigner », jamais un état inventé', () => {
