@@ -22,6 +22,7 @@ from core.unicite import UniciteEn409Mixin
 
 from .garde_absence import PoseEquipePresenteMixin
 from .listes_prechargees import totaux_temps_memo
+from .carte_chantier import champ_de_carte
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
 from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve
 from .serializers_blocs import (
@@ -654,19 +655,19 @@ class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin,  # id in
     # ``retard_chantier.py``) ; liste et détail, aucune requête.
     retard = serializers.SerializerMethodField()
     # ACHT1300 — carte de la LISTE (``carte_chantier.py``, calcul par page).
-    equipe_nom = serializers.SerializerMethodField()
-    equipe_initiale = serializers.SerializerMethodField()
-    materiel_resume = serializers.SerializerMethodField()
+    equipe_nom = champ_de_carte(serializers.CharField(allow_null=True))
+    equipe_initiale = champ_de_carte(serializers.CharField(allow_null=True))
+    materiel_resume = champ_de_carte(serializers.DictField(allow_null=True))
     # srv-complements — clés de la carte (liste seulement), même contexte.
     livraison_prevue = serializers.SerializerMethodField()
     etat_carte = serializers.SerializerMethodField()
     date_pose = serializers.SerializerMethodField()  # rejeu C1 — liste seulement
     action = serializers.SerializerMethodField()
     # S5 — le filtre « Matériel manquant » et les faits à part de la carte.
-    materiel_manquant = serializers.SerializerMethodField()
-    reserves_ouvertes = serializers.SerializerMethodField()
-    series_onduleur = serializers.SerializerMethodField()
-    sans_nouvelle_jours = serializers.SerializerMethodField()
+    materiel_manquant = champ_de_carte(serializers.BooleanField(allow_null=True))
+    reserves_ouvertes = champ_de_carte(serializers.IntegerField(allow_null=True))
+    series_onduleur = champ_de_carte(serializers.ListField(child=serializers.CharField(), allow_null=True))
+    sans_nouvelle_jours = champ_de_carte(serializers.IntegerField(allow_null=True))
     # Compléments du DÉTAIL (``entete_chantier.py``, contrat
     # ``chantier_pret_a_poser.json``) : sources réelles, ``null`` sinon.
     entete = serializers.SerializerMethodField()
@@ -765,18 +766,6 @@ class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin,  # id in
     def _carte(self, obj):
         return (self.context.get('cartes_chantier') or {}).get(obj.pk) or {}
 
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_equipe_nom(self, obj):
-        return self._carte(obj).get('equipe_nom')
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_equipe_initiale(self, obj):
-        return self._carte(obj).get('equipe_initiale')
-
-    @extend_schema_field(serializers.DictField(allow_null=True))
-    def get_materiel_resume(self, obj):
-        return self._carte(obj).get('materiel_resume')
-
     @extend_schema_field(serializers.DateField(allow_null=True))
     def get_livraison_prevue(self, obj):
         return self._carte(obj).get('livraison_prevue')
@@ -802,23 +791,6 @@ class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin,  # id in
     @extend_schema_field(serializers.DictField(allow_null=True))  # {libelle, geste}
     def get_action(self, obj):
         return self._carte(obj).get('action')
-
-    @extend_schema_field(serializers.BooleanField(allow_null=True))
-    def get_materiel_manquant(self, obj):
-        return self._carte(obj).get('materiel_manquant')
-
-    @extend_schema_field(serializers.IntegerField(allow_null=True))
-    def get_reserves_ouvertes(self, obj):
-        return self._carte(obj).get('reserves_ouvertes')
-
-    @extend_schema_field(serializers.ListField(
-        child=serializers.CharField(), allow_null=True))
-    def get_series_onduleur(self, obj):
-        return self._carte(obj).get('series_onduleur')
-
-    @extend_schema_field(serializers.IntegerField(allow_null=True))
-    def get_sans_nouvelle_jours(self, obj):
-        return self._carte(obj).get('sans_nouvelle_jours')
 
     @extend_schema_field(serializers.DictField())
     def get_divergence_devis(self, obj):

@@ -825,3 +825,24 @@ def etat_de_la_fiche(chantier, user=None):
     vert quand la carte était rouge (pose datée sans acompte, sans matériel ou
     sans dossier). Un chantier « à régler » n'est jamais « à l'heure »."""
     return cartes_de_la_page([chantier], user)[chantier.pk]['etat_carte']
+
+
+def champ_de_carte(schema):
+    """Champ de sérialiseur en lecture seule qui sert, sous son propre nom, la
+    clé de la carte du chantier (``context['cartes_chantier']``, rempli par
+    ``cartes_de_la_page``) ; ``None`` hors liste. ``schema`` : le champ DRF qui
+    le décrit au schéma. Une clé de plus sur la carte = une ligne au
+    sérialiseur, sans méthode."""
+    from drf_spectacular.utils import extend_schema_field
+    from rest_framework import serializers
+
+    @extend_schema_field(schema)
+    class _CleDeCarte(serializers.Field):
+        def __init__(self):
+            super().__init__(source='*', read_only=True)
+
+        def to_representation(self, obj):
+            cartes = self.parent.context.get('cartes_chantier') or {}
+            return (cartes.get(obj.pk) or {}).get(self.field_name)
+
+    return _CleDeCarte()

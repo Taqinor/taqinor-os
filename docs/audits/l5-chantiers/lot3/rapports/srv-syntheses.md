@@ -289,3 +289,5 @@ Aucun test Django lancé ; tests relus contre le code (aides et attributs vérif
 - **Retiré par moi** : le sous-agent avait assoupli `selectors_annulation.py` (une date seulement estampillée ne bloquait plus l'annulation d'une acceptation) : garde de stage, non demandée → annulé avec son test.
 
 Fichiers d'autres lots touchés à la demande : `serializers.py`, `entete_chantier.py` (docstring, `_date_atteinte`, `equipe_pose`), `prochaine_action.py`, `selectors_assistant.py`, `selectors.py`, `services.py`, `views/installation.py`.
+
+**Garde de forme (`serializers.py`, fichier plafonné)** — les 4 clés ajoutaient 11 lignes nettes. Corrigé sans retirer de clé : `carte_chantier.champ_de_carte(schema)` est un champ en lecture seule qui sert, sous son nom, la clé de la carte ; les 4 clés neuves ET trois anciennes (`equipe_nom`, `equipe_initiale`, `materiel_resume`) l'utilisent à la place d'un champ calculé + une méthode chacune (`get_equipe_nom`, `get_equipe_initiale`, `get_materiel_resume` supprimées ; aucun appelant hors du fichier). Même forme de réponse, mêmes types au schéma ; NON exécuté : à confirmer en CI avec la régénération de `docs/openapi-schema.yml`.
