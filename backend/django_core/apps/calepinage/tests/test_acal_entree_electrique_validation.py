@@ -818,3 +818,31 @@ class LecturesEnLectureSeule(BaseValidation):
         _servi, _taches, ecritures = self._lire_en_espionnant(self.api, 'pret-a-envoyer/')
         self.assertEqual(len(ecritures), 1, ecritures)
         self.assertEqual(self._ligne()['dernier_verdict']['a_regler'], servi['nombre_a_regler'])
+
+    def test_voie_pvgis_du_lecteur_un_seul_appel_au_point_enregistre_rien_en_base(self):
+        """Aucune température saisie : l'année type du POINT du dossier est demandée à PVGIS (client bouchonné, aucun
+        réseau), la même pour le lecteur que pour l'éditeur ; ni écriture, ni tâche, et le second lecteur ne rappelle
+        pas PVGIS (cache partagé par point)."""
+        sans = {cle: valeur for cle, valeur in self.entree_initiale.items() if not cle.startswith('temperature_')}
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={CLE_ENTREE: sans})
+        lecteur, avant = self._compte('pvgis_lecteur', [CAL_VOIR]), self._ligne()
+        cache.clear()
+        with mock.patch('apps.calepinage.services.temperatures_tmy.ClientPvgis') as client, \
+                mock.patch('celery.app.task.Task.apply_async', autospec=True) as tache, \
+                CaptureQueriesContext(connection) as requetes:
+            client.return_value.tmy.return_value = {
+                'temperature_min_c': 2.5, 'temperature_max_c': 41.0, 'base': 'PVGIS-SARAH3',
+                'fenetre_annees': [2005, 2023]}
+            url = url_detail(self.calepinage.pk) + 'evaluer-electrique/'
+            reponse = lecteur.post(url, {}, format='json')
+            self._archiver()
+            relue = lecteur.post(url, {}, format='json')
+        self.assertEqual((reponse.status_code, relue.status_code), (200, 200), reponse.content[:300])
+        self.assertEqual([(a.kwargs['lat'], a.kwargs['lon']) for a in client.return_value.tmy.call_args_list],
+                         [(LAYOUT['pin']['lat'], LAYOUT['pin']['lng'])])
+        self.assertIn('PVGIS-SARAH3', json.dumps(reponse.data, default=str))
+        self.assertEqual(tache.call_args_list, [])
+        ecrites = [r['sql'] for r in requetes.captured_queries
+                   if r['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))]
+        self.assertEqual(len(ecrites), 1, ecrites)  # la seule est ``_archiver`` du test
+        self.assertEqual(dict(self._ligne(), archive_le=None), avant)
