@@ -612,3 +612,19 @@ Base `0867dc1ea4` et `main` `cf030ad5a9` sont ancêtres. Entrées : `docs-107b`,
 **Non vérifié / à suivre** : pas d'essai en navigateur ; le plafond serveur (3 au lieu de 16 panneaux) n'a pas été rejoué par la lane ; « Terminer » et le double-clic ne contrôlent que `isSimplePolygon`, pas un contour qui se touche ou se replie — le vérificateur Opus sonde ces cas.
 
 **Recette proposée pour `integration-79`** : `lot69/ci-78` + `3873f53cb8` (points 3 à 7) + `e79213664f` et `cc3b16a59c` (points 1 et 8) ; reste le point 2 (empreinte CODEMAP, en dernier).
+
+## `lot69/cloud-banc79` @ `cc3b16a59c` — contre-vérifiée (Opus) : **PEUT ÊTRE REPRISE** ; mais `integration-79` porte une AUTRE régression de `toits-110`
+
+- `e79213664f` **BON** : plus aucun contour ouvert croisé ou replié ne part. Plafonds serveur rejoués (panneaux 550 / 710 Wc) pour (0,0)(10,0)(10,10)(14,6) : 19 / 16 panneaux après (50 m²), contre 3 / 3 avant (10 m²). Le changement voulu par `toits-110` est préservé (U de 8 coins accepté, 5ᵉ coin qui redresse).
+- `cc3b16a59c` **BON** : `6096e9a3e5` retire bien le code du contrat-exemple ; rapport complet rendu, « COUV-AUTO » absent, définition présente ; le test n'est pas plus faible — 7 mutations sur 7 passent au rouge.
+- Tests : `captureBoot.multiPans` 10/10 ; 18 fichiers `captureBoot`/`mapDraw`/`traceValide` 901/901 ; `npm run check` rc 0 ; Django 134 OK.
+
+**C1 — RÉGRESSION de `toits-110`, présente dans `integration-79`, à corriger avant toute mise en ligne : le double-clic ne ferme plus un toit sur « mon toit »**, alors que l'écran dit « Double-cliquez (ou « Terminer ») pour fermer ». Un vrai double-clic émet click, click, dblclick ; `refusCoin` accepte désormais le coin répété, puis `isSimplePolygon` (`captureBoot.ts:493` et `:520`) juge [A,B,C,D,D] croisé. Sonde (0,0)(12,1)(11,9)(-1,8), dernier coin double-cliqué au même pixel : `main` et la base donnent 1 pan ; la tête 0 pan, puis « Terminer » répond « Votre tracé se croise » (« Annuler » puis « Terminer » débloque). 10 040 rectangles aléatoires sur 20 000 deviennent non fermables. Le contour part quand même avec la bonne aire, mais « Ajouter un pan » reste inaccessible. Aucun test existant ne l'attrape. **Lane du banc en cours sur `lot69/cloud-banc79`.**
+
+**C2 — mineur, déjà sur `main` : une aire nulle part encore** (double-clic en premier geste → [A,A,A] ; A puis double-clic B → [A,B,B] « Contour tracé » ; trois coins alignés puis « Terminer » → fermé, 0 m²). Effet : plafond `None`, devis automatique non borné.
+
+**Défaut serveur indépendant (décrit, non corrigé — fichier interdit au banc)** : `core/calepinage/geo.py:134` rend `None` pour une aire nulle, `ventes/domain/geometrie.py:1582` le propage, et `:1597` rend aussi `None` si moins d'un panneau tient (0,5 m² → `None`) ; `conception/decisions.py::_plafond_du_toit` ne borne alors plus rien — « surface trop petite » se confond avec « surface inconnue ».
+
+**Chemin fermé** : rare — sur une grille de 0,25 m, 184 tracés sur 125 655 passent `isSimplePolygon` alors que `refusContour` les refuserait ; aucune aire fausse de plus de 5 %, 56 d'aire nulle (triangles alignés) ; un contour replié serait refusé côté serveur par `est_polygone_simple`.
+
+**Optionnel** : « Annuler » retire 2 coins d'un coup (déjà sur `main`) ; rien ne dit au visiteur que seuls ses premiers coins partent.
