@@ -1,0 +1,45 @@
+# Chantiers L5, lot 4 — rapport du lot `srv-directeur` (24/12/2026)
+
+Branche `lane/l5ch4-srv-directeur`, partie de `dev-l5-chantiers-lot4` (df898270e). Aucune PR, aucune fusion, aucun
+déploiement, aucune migration, aucune case cochée. AUCUN test à base n'a été lancé (ni Docker ni base ici, Django non
+installé) : tous les tests ci-dessous sont ÉCRITS, NON LANCÉS. Contrôles lancés avant chaque poussée, tous verts :
+`flake8 --max-line-length=120` sur chaque fichier touché (aucune sortie), `python -m py_compile`, `lint-imports`
+(« Contracts: 22 kept, 0 broken »), `python scripts/check_forme_code.py --base origin/main` (« OK — forme du code
+conforme (C20) »), `python scripts/check_api_shapes.py` (« OK : 395 endpoint(s)… 0 dette(s) »), `check_ownership.py` (OK).
+
+| Tâche | État | Commit | Test écrit (non lancé) |
+|---|---|---|---|
+| APOD10 | FAIT pour la délégation ; clause « fini quand » NON prouvable avant APOD1 | 31ee9edd5 (`views_contrats.py`, poussé en premier), 829f94b46 | `tests_ch5_stage_config.py::StageConfigRoleGateTests::test_la_regle_directeur_est_celle_de_passe_outre` |
+| APOD13 (serveur) | FAIT | 3c2bcf25a | `tests_aud304_suppression_chantier.py::SuppressionChantierGardeeTests::test_liste_serveur_des_etapes_sans_gel_egale_le_contrat` |
+| APOD15 | FAIT | 6d2edd75b | `…::SuppressionChantierPasseOutreTests::test_abonnement_actif_resilie_et_annonce`, `::test_sans_abonnement_actif_effet_et_geste_inchanges`, `::test_abonnement_actif_resilie_aussi_en_deca_de_planifie` |
+| APOD14 | FAIT | ba3761e21 | `tests_aud326_cloture_gelee.py::ChampsGelesPasseOutreTests::test_client_change_l_effet_nomme_les_documents_remis`, `::test_client_change_sans_document_partage_phrase_absente` |
+| APOD16 | annulation FAITE ; réouverture en ARRÊT (gel K10) | 0b412259a | `…::AnnulationChantierClotureTests::test_annulation_directeur_sans_entete_409_marque`, `::test_annulation_equipe_refusee_meme_avec_l_entete`, `::test_annulation_directeur_motivee_passe_et_est_journalisee` (réécrit avec l'en-tête) |
+
+- **APOD10** : `services.est_directeur` est maintenant l'import de `core.passe_outre.est_directeur` (nom gardé) ;
+  `stage_config.IsDirecteur` et `views_contrats.EstDirecteur` rendent `passe_outre.est_directeur(request.user)`.
+  APOD1 (droit dédié `passe_outre_directeur`, plan sécurité, avec migration) n'est PAS sur la branche : aujourd'hui un
+  Administrateur qui porte « Voir le journal » est encore Directeur pour la règle unique. Le test écrit prouve la
+  délégation (la règle unique dit non ⇒ 403, rien écrit) et restera vert après APOD1 ; le cas « Administrateur refusé »
+  de la clause est à ajouter avec APOD1.
+- **APOD13** : contrat `contract_samples/chantier_suppression_etapes.json` (`etapes_sans_gel` : signe,
+  materiel_commande, planifie). Le lot `ecran-directeur` exporte `ETAPES_SANS_GEL` et la compare à ce contrat.
+- **APOD15** : deux fonctions ajoutées à `apps/monitoring/services.py` (`abonnements_actifs_installation`,
+  `resilier_abonnements_installation`) plutôt qu'un import du modèle monitoring dans `suppression_chantier.py`.
+  Résiliation dans la transaction de la suppression, à toute étape ; effet : « Enfin, l'abonnement de supervision
+  actif sera résilié. »
+- **APOD14** : `serializers_gel_cloture.documents_remis_au_client` (PV, BL, PV définitif, actes fr/ar déposés en GED
+  ET partagés à l'ancien client). Lecteurs de `passe_outre_effet` : le dialogue commun seulement.
+- **APOD16 — ARRÊT sur la réouverture** : `test_gel_l5_chantiers.py` (interdit de modification) fige que le Directeur
+  rouvre un chantier clôturé par le seul motif, SANS en-tête, en 200 (`test_directeur_avec_motif_200_note_et_verrou_leve`,
+  `test_reouverture_vers_n_importe_quel_rang`). La tâche demande un 409 marqué à la place : c'est une décision
+  (contrat-de-sortie §4), pas un test à recaler. Le correctif complet est prêt, non appliqué :
+  `docs/audits/l5-chantiers/lot4/rapports/srv-directeur-apod16-reouverture.patch` (`git apply` vérifié sur 0b412259a ;
+  il faudra réécrire avec l'en-tête ces deux tests du gel et
+  `tests_aud326…::test_recul_directeur_motive_passe_et_est_journalise_distinctement`). L'annulation, elle, n'est figée
+  par aucun test du gel : faite (`serializers_gel_cloture.garder_annulation`, 403/400 de l'équipe inchangés).
+  Conséquence à connaître : tant que la réouverture attend, les deux gestes n'ont pas le même chemin.
+- `views/installation.py` : 2 000 → 1 996 lignes (mur respecté). `services.py` : net négatif.
+- Non vérifié : tout test à base ; la preuve en direct sur la pile ; le dialogue à l'écran pour l'annulation
+  (l'appel `installationsApi.annuler` passe par l'intercepteur commun, non rejoué ici).
+- Sous-agents : aucun lancé. Les tâches partagent deux modules de test (aud304, aud326) et font moins de 30 lignes
+  chacune : faites en direct, un commit par tâche.
