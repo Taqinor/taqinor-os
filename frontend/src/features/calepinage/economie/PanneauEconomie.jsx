@@ -2,7 +2,7 @@ import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import ventesApi from '../../../api/ventesApi'
 import useResource from '../../../hooks/useResource'
-import { formatDate, formatEcartPct, formatMAD, formatNumber, formatPercent } from '../../../lib/format'
+import { dateMaroc, formatEcartPct, formatMAD, formatNumber, formatPercent } from '../../../lib/format'
 import { Card, Spinner, Stat } from '../../../ui'
 import GraphiqueFlux from './GraphiqueFlux'
 import { MotifAbsence } from '../MotifAbsence'
@@ -232,7 +232,7 @@ function TableauHypotheses({ hypotheses }) {
             <td className="py-1 text-right tabular-nums">{formatValeurHypothese(h.cle, h.valeur)}{' '}</td>
             <td className="py-1 pl-6 text-xs text-muted-foreground">{enClair(h.source)}{' '}</td>
             <td className="py-1 pl-4 text-xs text-muted-foreground">
-              {h.saisie_le ? formatDate(h.saisie_le) : 'issue du devis'}
+              {h.saisie_le ? dateMaroc(h.saisie_le) : 'issue du devis'}
             </td>
           </tr>
         ))}

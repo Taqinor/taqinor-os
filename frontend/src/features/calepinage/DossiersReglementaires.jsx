@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../api/calepinageApi'
 import useResource from '../../hooks/useResource'
-import { formatDate, dateHeureMaroc } from '../../lib/format'
+import { dateMaroc, dateHeureMaroc } from '../../lib/format'
 import { Button, Card } from '../../ui'
 import RetourAtelier from './atelier/RetourAtelier'
 import EtatEcranAtelier from './atelier/EtatEcranAtelier'
@@ -417,7 +417,7 @@ function Dossier({ dossier, calepinageId, onGenere, onEnregistre }) {
       {gabarit.verifie_le
         ? (
           <p className="text-xs text-muted-foreground" data-testid={`acal824-verifie-${dossier.id}`}>
-            Vérifié le {formatDate(gabarit.verifie_le)}
+            Vérifié le {dateMaroc(gabarit.verifie_le)}
           </p>
         )
         : null}

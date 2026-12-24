@@ -157,6 +157,15 @@ describe('PanneauEconomie (CALX289)', () => {
     expect(bloc).toHaveTextContent('batterie : remplacer en année 12')
   })
 
+  it('D-ACAL-120 — la date de saisie d’une hypothèse est le jour du Maroc, quel que soit le fuseau du poste', async () => {
+    calepinageApi.calepinages.get.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_detail', 'exemple') })
+    const reponse = reponseContrat('ventes', 'ventes_economie', 'exemple')
+    reponse.data.hypotheses = [{ cle: 'taux', valeur: 0.08, source: 'société', saisie_le: '2026-12-24T23:30:00Z' }]
+    ventesApi.getEconomieDevis.mockResolvedValue(reponse)
+    rendre()
+    expect(await screen.findByTestId('calx289-bloc')).toHaveTextContent('24/12/2026')
+  })
+
   it("avec devis lié mais l'exemple_vide (aucun taux/horizon saisi par la société) : chaque indicateur affiche son propre motif, jamais un zéro", async () => {
     const detail = exempleContrat('calepinage', 'calepinage_detail', 'exemple')
     calepinageApi.calepinages.get.mockResolvedValue({ data: detail })

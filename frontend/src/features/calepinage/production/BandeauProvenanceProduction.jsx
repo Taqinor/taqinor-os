@@ -4,7 +4,7 @@ import { PVGIS_LIVE_LOSS_PCT } from '@rooflib/systemLoss'
 import { tailleDifferente, texteKwc } from '@roofpro/tailleConception' // T4-X9 — LE prédicat de taille
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
-import { ecartEstNul, formatDate, formatEcartPct, formatNumber, formatPercent } from '../../../lib/format'
+import { dateMaroc, ecartEstNul, formatEcartPct, formatNumber, formatPercent } from '../../../lib/format'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import { estProfilDepart, MENTION_PUBLIEE, referenceLisible } from '../reglages/profilDepart'
@@ -134,7 +134,7 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
             : <>{' — Simulation : P50 '}{formatNumber(p50, { decimals: 0 })}{' kWh/an'}</>)}
           {borneHaute && <span data-testid="calx65-borne-haute">{` (${borneHaute})`}</span>}
           {', chaîne de pertes du '}
-          {data?.calcule_le ? formatDate(data.calcule_le) : 'date non publiée'}
+          {data?.calcule_le ? dateMaroc(data.calcule_le) : 'date non publiée'}
           {' — '}
           <Link
             to={`/calepinage/${calepinageId}?${PARAM_ONGLET}=production`}
@@ -589,7 +589,7 @@ export function SourceMeteo({ meteo }) {
     ? `${meteo.horizon.origine}${meteo.horizon.base_horizon ? ` (${meteo.horizon.base_horizon})` : ''}`
     : null
   const obtenue = meteo.obtenue_le
-    ? `${formatDate(meteo.obtenue_le)}${meteo.depuis_cache ? ' (depuis le cache)' : ''}`
+    ? `${dateMaroc(meteo.obtenue_le)}${meteo.depuis_cache ? ' (depuis le cache)' : ''}`
     : null
   const lignes = [
     ['Service PVGIS', meteo.service],

@@ -537,6 +537,16 @@ describe('DossiersReglementaires — ACAL242', () => {
     expect(screen.getByTestId(`acal824-perime-${premier.id}`)).toBeInTheDocument()
   })
 
+  it('D-ACAL-120 — « Vérifié le » est le jour du Maroc, quel que soit le fuseau du poste', async () => {
+    const reponse = copie()
+    const premier = reponse.data.dossiers[0]
+    premier.gabarit.verifie_le = '2026-12-24T23:30:00Z'
+    calepinageApi.calepinages.dossiersReglementaires.mockResolvedValue(reponse)
+    rendre()
+    await screen.findByTestId('cal196-ecran')
+    expect(screen.getByTestId(`acal824-verifie-${premier.id}`)).toHaveTextContent('Vérifié le 24/12/2026')
+  })
+
   it('ACAL1548 — sans N (verification_max_jours null) : la date se lit, aucun bandeau', async () => {
     const sansN = copie()
     const premier = sansN.data.dossiers[0]

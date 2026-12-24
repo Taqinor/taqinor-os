@@ -127,6 +127,17 @@ describe('BandeauProvenanceProduction (CALX65)', () => {
     expect(simulation).toHaveTextContent('Aucune production trouvée : le raccordement des panneaux à l’onduleur est à corriger')
   })
 
+  it('D-ACAL-120 — la « chaîne de pertes du » est le jour du Maroc, quel que soit le fuseau du poste', async () => {
+    servir('exemple_vide')
+    const { publierResultat } = await import('../atelier/simulationFraiche')
+    rendre()
+    await screen.findByTestId('calx65-bandeau')
+    const tard = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat')))
+    tard.calcule_le = '2026-12-24T23:30:00Z'
+    act(() => publierResultat(1, tard))
+    expect(await screen.findByTestId('calx65-simulation')).toHaveTextContent('chaîne de pertes du 24/12/2026')
+  })
+
   it('simulation périmée (CALX70, `production` publiée null) : une seule mention aussi', async () => {
     servir('exemple_perime')
     rendre()
@@ -237,6 +248,14 @@ describe('BandeauBorneHaute / ReglagesUtilises (ACAL52)', () => {
 /* ENF15 — les moitiés CLIENTES des contrats `calepinage_meteo.json` (CALX143)
    et `calepinage_incertitude.json` (CALX144) : chaque valeur affichée est celle
    de l'exemple committé, jamais une charge écrite à la main. */
+describe('SourceMeteo — date d’obtention (D-ACAL-120)', () => {
+  it('« obtenue_le » est le jour du Maroc, quel que soit le fuseau du poste', () => {
+    render(<SourceMeteo meteo={{ ...exempleContrat('calepinage', 'calepinage_meteo', 'exemple').meteo, obtenue_le: '2026-12-24T23:30:00Z' }} />)
+    expect(document.body).toHaveTextContent('24/12/2026')
+    expect(document.body).not.toHaveTextContent('25/12/2026')
+  })
+})
+
 describe('SourceMeteo — deuxième source météo (ACAL745)', () => {
   const meteoDe = (variante) => exempleContrat('calepinage', 'calepinage_meteo', variante).meteo
 

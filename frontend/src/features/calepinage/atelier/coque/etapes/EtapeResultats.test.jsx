@@ -1463,6 +1463,16 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     expect(document.querySelector('[data-zone="designation-conception"]')).toBeNull()
   })
 
+  it('D-ACAL-120 — « envoyé le » est le jour du Maroc, quel que soit le fuseau du poste', async () => {
+    const bloc = SERVI()
+    bloc.devis_envoye.ecart_devis = [LIGNE(), { ...LIGNE(), valeur: 'production_annuelle', devis: 6047, conception: 8198 }]
+    bloc.devis_envoye.envoye_le = '2026-12-24T23:30:00Z'
+    servir({ ...JAMAIS(), conception: bloc })
+    rendre()
+    await screen.findByRole('link', { name: bloc.devis_envoye.reference })
+    expect(zone()).toHaveTextContent('envoyé le 24/12/2026')
+  })
+
   it('brouillon lié (écart de l’atelier servi) : toujours UN seul chiffre, aucun bouton', async () => {
     const d = { ...COMPLET(), conception: sans() }
     d.ecart_devis = { devis: 412, reference: 'DEV-202610-0042', production_devis_kwh: 12600, p50_calepinage_kwh: 13000, ecart_pct: 3.2, mention: '' }

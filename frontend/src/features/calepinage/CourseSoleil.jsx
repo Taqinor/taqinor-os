@@ -7,7 +7,7 @@ import { sunDirection as sunPosition, WINTER_SOLSTICE_DAY as JOUR_SOLSTICE_HIVER
 import { HAUTEUR_TOIT_HYPOTHESE_M, centroideDuContour, obstructionsDuPan } from './obstructionMath'
 import { idBatimentDuPan } from '@roofpro/batiment'
 import RetourAtelier from './atelier/RetourAtelier'
-import { PhraseHeureIndisponible, dateDuJourDeScene, formaterHeureLegale, useAnneeSoleil, useHeureLegale } from './HeureLegale'
+import { PhraseHeureIndisponible, anneeEnCours, dateDuJourDeScene, formaterHeureLegale, useAnneeSoleil, useHeureLegale } from './HeureLegale'
 
 /* ============================================================================
    CAL96 — LA COURSE DU SOLEIL, PAR PAN.
@@ -218,7 +218,7 @@ export default function CourseSoleil({ calepinageId: idPropose } = {}) {
               document n'en porte aucun (jamais un 21 juin supposé silencieusement). */}
           <p className="mt-1 text-xs text-muted-foreground" data-testid="cal-course-soleil-scene">
             {sceneEnregistree
-              ? `Soleil affiché : jour ${sceneSunDay} de l’année (${dateScene}${anneeScene === new Date().getFullYear() ? ', année en cours' : ''}), ${sceneSunHour} h solaire — instant enregistré dans l’atelier 3D.`
+              ? `Soleil affiché : jour ${sceneSunDay} de l’année (${dateScene}${anneeScene === anneeEnCours() ? ', année en cours' : ''}), ${sceneSunHour} h solaire — instant enregistré dans l’atelier 3D.`
               : `Soleil affiché : solstice d’hiver, midi (jour ${JOUR_SOLSTICE_HIVER}, ${SCENE_SUN_HOUR_DEFAUT} h) — aucun instant enregistré, comportement d’aujourd’hui.`}
             {latitudeDeg !== null && soleilSousHorizon
               ? ' Le soleil est sous l’horizon à cet instant : aucun repère tracé.'

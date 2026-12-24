@@ -13,6 +13,7 @@
        par `fileEnvoiPhotos.deposerOuMettreEnFile` (la file hors ligne existante).
    ========================================================================== */
 import { formatNumber } from '../../../lib/format'
+import { fuseauMaroc, todayLocalIso } from '../../../lib/dateLocale'
 import { identiteCarte, villeDe } from '../CalepinageList.helpers'
 
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
@@ -64,10 +65,9 @@ export function nomDirection(azimutDeg) {
   return DIRECTIONS[Math.round((((a % 360) + 360) % 360) / 22.5) % 16]
 }
 
-/** Le jour local AAAA-MM-JJ : la date du relevé fait SUR PLACE, aujourd'hui. */
+/** Le jour du Maroc AAAA-MM-JJ (D-ACAL-120) : la date du relevé fait SUR PLACE, aujourd'hui — jamais le jour du poste. */
 export function dateDuJour(d = new Date()) {
-  const p = (n) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  return todayLocalIso(d, fuseauMaroc(d))
 }
 
 /** Téléphone posé à plat sur le pan, le haut vers le faîte (convention de `SaisiePente`). */

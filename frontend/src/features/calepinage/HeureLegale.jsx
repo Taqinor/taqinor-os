@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, useMatch } from 'react-router-dom'
 import calepinageApi from '../../api/calepinageApi'
+import { fuseauMaroc, todayLocalIso } from '../../lib/dateLocale'
 
 /* ACAL719 — l'heure LÉGALE à côté de l'heure solaire. L'atelier positionne le soleil en heure solaire vraie
    (midi = soleil au plus haut) : le serveur (`GET soleil-legal/?date=`, ACAL730) sait la convertir ; cet écran ne
@@ -43,9 +44,15 @@ export function formaterHeureLegale(heureSolaire, ecartMin) {
   return `${h} h ${String(((total % 60) + 60) % 60).padStart(2, '0')}`
 }
 
+/** D-ACAL-120 — l'année en cours au Maroc, jamais celle de l'horloge du poste. */
+// eslint-disable-next-line react-refresh/only-export-components -- helper co-localisé (D-ENF22)
+export function anneeEnCours(maintenant = new Date()) {
+  return Number(todayLocalIso(maintenant, fuseauMaroc(maintenant)).slice(0, 4))
+}
+
 /** Le jour de l'année d'une scène → une date AAAA-MM-JJ de l'année courante (déclarée dans le texte). */
 // eslint-disable-next-line react-refresh/only-export-components -- helper co-localisé, testé directement (D-ENF22)
-export function dateDuJourDeScene(jour, annee = new Date().getFullYear()) {
+export function dateDuJourDeScene(jour, annee = anneeEnCours()) {
   let d = new Date(Date.UTC(annee, 0, jour))
   if (d.getUTCFullYear() !== annee) d = new Date(Date.UTC(annee, 0, 365))
   return `${annee}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`
@@ -56,7 +63,7 @@ export function dateDuJourDeScene(jour, annee = new Date().getFullYear()) {
 // eslint-disable-next-line react-refresh/only-export-components -- helper co-localisé, testé directement (D-ENF22)
 export function anneeDuChampSoleil() {
   const m = /^(\d{4})-\d{2}-\d{2}$/.exec(document.getElementById('rp9-sun-date')?.value ?? '')
-  return m ? Number(m[1]) : new Date().getFullYear()
+  return m ? Number(m[1]) : anneeEnCours()
 }
 
 /** Abonnement partagé aux écritures du champ date / heure de la barre du soleil (saisie, saison, champ créé après le montage). */
@@ -149,7 +156,7 @@ export default function HeureLegale({ calepinageId } = {}) {
       {solaire}
       {legale ? <> ({legale})</> : null}
       {etat !== 'ok' && etat !== 'chargement' ? <> — <PhraseHeureIndisponible etat={etat} /></> : null}
-      {' '}· L’atelier compte en heure solaire vraie{jour ? ` · calculé pour le ${jour}${annee === new Date().getFullYear() ? ' (année en cours)' : ''}` : ''}.
+      {' '}· L’atelier compte en heure solaire vraie{jour ? ` · calculé pour le ${jour}${annee === anneeEnCours() ? ' (année en cours)' : ''}` : ''}.
     </p>
   )
 }

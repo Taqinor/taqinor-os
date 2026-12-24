@@ -238,6 +238,16 @@ describe('Suivi interrompu : le résultat est relu avant de dire l’interruptio
 describe('Simulation déjà à jour : la phrase immédiate, aucun suivi de file (R27-4)', () => {
   afterEach(() => { vi.useRealTimers() })
   const phrase = (date) => `Simulation déjà à jour, rien n’a changé depuis le ${formatDate(date)}.`
+  it('D-ACAL-120 — la date du calcul existant est le jour du Maroc, quel que soit le fuseau du poste', async () => {
+    const reponse = reponseContrat('calepinage', 'calepinage_simulation', 'exemple_deja_calcule')
+    reponse.data.calcule_le = '2026-12-24T23:30:00Z'
+    calepinageApi.calepinages.simuler.mockResolvedValue(reponse)
+    render(<MemoryRouter><BoutonCalculer calepinageId={627} intervalleMs={5}
+      data={exempleContrat('calepinage', 'calepinage_resultat', 'exemple')} onTermine={vi.fn()} /></MemoryRouter>)
+    fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+    expect(await screen.findByTestId('r27-deja-a-jour')).toHaveTextContent('depuis le 24/12/2026.')
+  })
+
   it.each([
     ['exemple_deja_calcule', true, 0, false],
     ['exemple_accepte', false, 1, true],

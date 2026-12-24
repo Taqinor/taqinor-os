@@ -542,6 +542,13 @@ describe('ACAL147 — la source météo retenue', () => {
     expect(meteoFichier).toHaveBeenCalledWith(5)
   })
 
+  it('D-ACAL-120 — « déposé le » est le jour du Maroc, quel que soit le fuseau du poste', async () => {
+    meteoFichier.mockResolvedValue({ data: { ...retenu, depose_le: '2026-12-24T23:30:00Z' } })
+    rendre()
+    const source = await screen.findByTestId('acal147-source-meteo')
+    await waitFor(() => expect(source).toHaveTextContent('déposé le 24/12/2026'))
+  })
+
   it('sans fichier : « Source météo : PVGIS »', async () => {
     rendre()
 
@@ -621,6 +628,17 @@ describe('ACAL148 — retirer ou remplacer le fichier météo', () => {
     await waitFor(() => expect(screen.getByTestId('acal147-source-meteo'))
       .toHaveTextContent('fichier meteo-2021-plan.csv'))
     expect(screen.queryByTestId('acal148-retirer')).toBeNull()
+  })
+
+  it('D-ACAL-120 — le fichier remplacé est daté du jour du Maroc', async () => {
+    meteoFichier.mockResolvedValue({ data: retenu })
+    const remplace = CONTRAT_METEO.exemple_remplace
+    deposerMeteoFichier.mockResolvedValue({ data: { ...remplace, remplace: { ...remplace.remplace, depose_le: '2026-12-24T23:30:00Z' } } })
+    rendre()
+    fireEvent.change(screen.getByTestId('cal-series-depot-fichier'), { target: { files: [new File(['x'], 'm.csv', { type: 'text/csv' })] } })
+    fireEvent.change(screen.getByTestId('cal-series-depot-fournisseur'), { target: { value: 'Station' } })
+    fireEvent.click(screen.getByTestId('cal-series-depot-envoyer'))
+    expect(await screen.findByTestId('acal148-remplace')).toHaveTextContent('déposé le 24/12/2026')
   })
 
   it('un dépôt sur un fichier existant annonce le remplacement', async () => {
