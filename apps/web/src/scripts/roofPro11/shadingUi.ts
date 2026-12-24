@@ -69,7 +69,7 @@ import { OBSTACLE_TYPES } from './types'; // ACAL1532 — la seule définition d
 import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317 — les obstacles rangés au pan actif par leur centre
 import { etiquette, registreAtelier, saisieCourante } from './numerotation'; // CALX111 câblage ; ACAL1296 (c)
 import { $, esc } from './dom';
-import { TEINTE_OMBRAGE_NON_CALCULE, phraseCouleursAcces, poserLegendeAcces } from './legendeAcces'; // ACAL441, ACAL1821, ACAL1984
+import { TEINTE_OMBRAGE_NON_CALCULE, creerPlageDuToit, couleurSurPlage, phraseCouleursAcces, plagePubliee, poserLegendeAcces } from './legendeAcces'; // ACAL441, ACAL1821, ACAL1984, ACAL2088
 import { signerSources, tableOmbrage, type TableOmbrage } from './tableOmbrage'; // ACAL459
 import { facteurVueCiel, vueCielDuPan, type FacteurVueCiel } from './vueCiel'; // ACAL460
 import { type Ctx } from './context';
@@ -1295,8 +1295,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   /** R26-4 — les cellules que la scène REND : en placement libre la grille synthétique de `renderFreeScene` (index = rang
    *  dans `freeState.panels`), sinon le pavage du plan COURANT. */
   const cellulesRendues = (): readonly HeatmapPoint[] => (ctx.freeMode && ctx.freeState ? ctx.freeState.panels : ctx.layoutPlan?.grid.panels ?? []);
-  /** R26-4 — `data-teinte-posee` de la bascule : `oui` dès que la teinte d'accès est ÉCRITE sur un module (la légende de
-   *  l'atelier, `constructeur.js::lireSoleil`, ne s'allume qu'alors), `non` à chaque bascule jusqu'à cette écriture. */
+  /** R26-4 — `data-teinte-posee` : `oui` dès que la teinte est ÉCRITE sur un module (la légende de l'atelier ne s'allume qu'alors). */
   const publierTeintePosee = (posee: boolean) => { if (heatmapBtn && heatmapBtn.getAttribute('data-teinte-posee') !== (posee ? 'oui' : 'non')) heatmapBtn.setAttribute('data-teinte-posee', posee ? 'oui' : 'non'); };
   function buildHeatmapColorFn(): ((cellIndex: number) => { r: number; g: number; b: number } | null) | null {
     const enu = activeShadeEntries(); // CAL66/CAL67 — toutes les sources, pas seulement les ombres tracées
@@ -1306,25 +1305,28 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     // table figée au plan de l'allumage teintait les nouveaux modules avec les valeurs d'autres cellules.
     let cle: [readonly HeatmapPoint[], number, number] | null = null;
     let access: number[] = [];
-    const couleur = (cellIndex: number) => {
+    const table = () => { // table des cellules RENDUES, rebâtie quand elles changent
       const cells = ctx.vertices.length >= 3 ? cellulesRendues() : [];
       const empreinte = cells.reduce((s, p, i) => s + p.cx * (i + 1) + p.cy * (i + 7), 0);
       if (!cle || cle[0] !== cells || cle[1] !== cells.length || cle[2] !== empreinte) { cle = [cells, cells.length, empreinte]; access = heatmapAccessValues(ctx.centroidLat, enu, prod, cells, heatmapMonth); }
-      // hors table : aucune valeur (jamais un 1 fabriqué) ; ACAL1984 — la teinte neutre « ombrage non calculé », nommée par la légende
-      if (!(cellIndex >= 0 && cellIndex < access.length)) return { ...TEINTE_OMBRAGE_NON_CALCULE };
-      if (heatmapOn) publierTeintePosee(true);
-      return couleurAccesActive(access[cellIndex]);
-    };
+      return access; };
     // ACAL1984 — « chaque panneau » : un pan NON actif, sur SA grille rendue (origine, obstacles et hauteur de son pan).
-    couleur.pan = (panId: string) => {
+    const accesDuPan = (panId: string) => {
       const pan = ctx.areas.find((a) => a.id === panId);
       const plan = pan?.renderPlan;
       if (!plan) return null;
-      const origine = plan.pack.origin;
-      const siennes = unifiedShadeEntries(ctx.shadeObstructions, obstaclesDuPan(ctx, panId), ctx.environment, origine, hauteurToitPourOmbrageM(ctx.batiments, pan!.buildingId));
-      const acces = heatmapAccessValues(origine[1], siennes, prod, plan.grid.panels, heatmapMonth);
-      return (i: number) => (i >= 0 && i < acces.length ? couleurAccesActive(acces[i]) : { ...TEINTE_OMBRAGE_NON_CALCULE });
+      const origine = plan.pack.origin, siennes = unifiedShadeEntries(ctx.shadeObstructions, obstaclesDuPan(ctx, panId), ctx.environment, origine, hauteurToitPourOmbrageM(ctx.batiments, pan!.buildingId));
+      return heatmapAccessValues(origine[1], siennes, prod, plan.grid.panels.slice(0, plan.count), heatmapMonth);
     };
+    const plage = creerPlageDuToit(ctx, heatmapBtn, accesDuPan); // ACAL2088 — min → max des panneaux du toit
+    const couleur = (cellIndex: number) => { table();
+      // hors table : aucune valeur (jamais un 1 fabriqué) ; ACAL1984 — la teinte neutre « ombrage non calculé », nommée par la légende
+      if (!(cellIndex >= 0 && cellIndex < access.length)) return { ...TEINTE_OMBRAGE_NON_CALCULE };
+      if (heatmapOn) publierTeintePosee(true);
+      return couleurSurPlage(access[cellIndex], plage(access));
+    };
+    couleur.pan = (panId: string) => { const acces = accesDuPan(panId);
+      return acces && ((i: number) => (i >= 0 && i < acces.length ? couleurSurPlage(acces[i], plage(table())) : { ...TEINTE_OMBRAGE_NON_CALCULE })); };
     return couleur;
   }
 
@@ -1665,8 +1667,8 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     heatmapOn = on;
     if (heatmapBtn) heatmapBtn.setAttribute('aria-pressed', String(on));
     publierTeintePosee(false); // R26-4 — remis à « oui » par la seule écriture réelle d'une teinte
-    syncHeatmapNote();
     applyHeatmap(on ? buildHeatmapColorFn() : null);
+    syncHeatmapNote(); // ACAL2088 — après la teinte : la légende lit la plage publiée
   }
 
   /** CAL95 — légende de la carte : la même lecture honnête qu'avant, avec la PÉRIODE
@@ -1678,7 +1680,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       poserLegendeAcces(heatmapNoteEl, null); // ACAL441
       return;
     }
-    poserLegendeAcces(heatmapNoteEl, heatmapMonth == null ? 'année entière' : HEATMAP_MONTH_LABELS[heatmapMonth], modulesNonCalcules()); // ACAL441, ACAL1984
+    poserLegendeAcces(heatmapNoteEl, heatmapMonth == null ? 'année entière' : HEATMAP_MONTH_LABELS[heatmapMonth], modulesNonCalcules(), plagePubliee(heatmapBtn)); // ACAL441, ACAL1984
     const periode = heatmapMonth == null ? 'toute l’année' : `en ${HEATMAP_MONTH_LABELS[heatmapMonth]}`;
     heatmapNoteEl.textContent =
       `Carte d’accès solaire (${heatmapMonth == null ? 'année entière' : HEATMAP_MONTH_LABELS[heatmapMonth]}) : ` +
