@@ -17,6 +17,11 @@ import PhotosDuClient from './PhotosDuClient'
 import { dateCourte, dateLongue } from './dates'
 import useConfirmationPose from './useConfirmationPose'
 import useRappelPose from './useRappelPose'
+import { journeeAFaire } from './journeeAFaire'
+import ReplanifierTelephone from './ReplanifierTelephone'
+import { useHasPermission } from '../../../hooks/useHasPermission'
+import { useIsMobile } from '../../../ui/ResponsiveDialog'
+import { todayLocalIso } from '../../../lib/dateLocale'
 import { MessageCircle } from 'lucide-react'
 import usePeutLireVentes from '../usePeutLireVentes'
 import { canonicalStatus } from '../statuses'
@@ -73,14 +78,18 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
   const id = installation.id
   const [argent, setArgent] = useState({ etat: 'chargement', data: null })
   const [fil, setFil] = useState(null)
-  const [filCharge, setFilCharge] = useState(false)
+  const [etatFil, setEtatFil] = useState('chargement')
   const [apercu, setApercu] = useState(false)
+  const [redate, setRedate] = useState(false)
+  const isMobile = useIsMobile()
+  const [gerer, intervenir] = [useHasPermission('installation_gerer'), useHasPermission('intervention_gerer')]
 
   const chargerFil = useCallback(() => Promise.resolve()
     .then(() => installationsApi.getChantierFil(id, 1))
-    .then((r) => setFil(r?.data ?? null))
-    .catch(() => setFil(null))
-    .finally(() => setFilCharge(true)), [id])
+    .then((r) => { if (!r?.data) throw new Error('fil vide'); setFil(r.data); setEtatFil('pret') })
+    // En panne : le fil déjà lu reste affiché, l'erreur est dite avec « Réessayer ».
+    .catch(() => setEtatFil('erreur')), [id])
+  const reessayerFil = () => { setEtatFil('chargement'); chargerFil() }
 
   useEffect(() => {
     let vivant = true
@@ -135,6 +144,8 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
   const pose = installation.equipe_pose
   const jourPose = chargement ? null : (dateLongue(pose?.date_debut) || dateLongue(installation.date_pose_prevue))
   const equipe = pose?.equipe_nom || null
+  // Détail illisible : l'état de la ligne de liste (`etat_carte`), jamais « À l'heure » par défaut.
+  const etatServi = installation.etat_fiche ?? installation.etat_carte
   // La coche change aussi la prochaine action servie : la fiche est relue avec le fil.
   // T1 — la confirmation se lit comme la fiche (technicien affecté compris) : même
   // compte « N sur M » pour tous ; la coche reste au bureau (`peut_confirmer` servi).
@@ -144,6 +155,8 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
   const confirmationPose = useConfirmationPose({ id, jourPose, actif: !chargement, onFait: () => { chargerFil(); rafraichir?.() } })
   // Pose commencée (servi) : son premier jour et « jour 2 sur 4 », jamais la prochaine journée comme date de pose.
   const commencee = Boolean(pose?.commencee && pose.date_debut)
+  const journee = journeeAFaire(installation.interventions)
+  const aVenir = journee?.date_prevue ?? ''
   const rangDuJour = commencee && pose.jour?.n && pose.jour?.total ? ` · jour ${pose.jour.n} sur ${pose.jour.total}` : null
   const complement = jourPose || equipe ? (
     <>{jourPose ? <>{commencee ? 'pose depuis le ' : 'pose le '}<strong>{commencee ? dateCourte(pose.date_debut) : jourPose}</strong>{rangDuJour}</> : null}{jourPose && equipe ? ', ' : null}{equipe}</>
@@ -152,6 +165,8 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
   // Sans `entete` servi : le nom du client et la ville du site, la ville
   // n'étant pas redite quand le nom la porte déjà (« Villa Bennani — Casablanca »).
   const enPose = !installation.annule && canonicalStatus(installation.statut) === 'en_cours'
+  // Au téléphone, le bouton de l'en-tête s'efface (dialogue du planning fermé) : le geste vit dans « … ».
+  const peutRedater = isMobile && enPose && bureau && gerer && intervenir && Boolean(journee) && journee.peut_redater !== false
   const nomClient = installation.client_nom || null
   const ville = installation.site_ville || null
   const entete = installation.entete ?? {
@@ -163,29 +178,32 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
     <div className="ch-fiche" onClickCapture={retour}>
       <BandeauChantier entete={entete} reference={installation.reference ?? null}
         retard={installation.retard ?? null} annule={Boolean(installation.annule)}
-        etat={installation.etat_fiche?.libelle && (
+        etat={chargement ? <span className="ch-bandeau__delai" data-ton="neutre">Chargement…</span> : etatServi?.libelle && (
+          // Pendant le chargement, aucun verdict : la ligne de liste n'a pas l'état servi du chantier.
           // ACHT1512 — la ligne d'état de la CARTE elle-même : même phrase, même niveau, même forme.
           <span className="ch-bandeau__etat">
-            <EtatCarte carte inst={{ ...installation, etat_carte: installation.etat_fiche, equipe_nom: equipe, date_pose: pose?.date_debut }} />
+            <EtatCarte carte inst={{ ...installation, etat_carte: etatServi, equipe_nom: equipe, date_pose: pose?.date_debut }} />
           </span>
         )} retourVers={retourVers || undefined}
-        onApercuClient={() => setApercu(true)} gestes={gestesRares}
+        onApercuClient={() => setApercu(true)} gestes={[...(peutRedater ? [{ cle: 'replanifier', libelle: 'Replanifier la pose', onClick: () => setRedate(true) }] : []), ...gestesRares]}
         action={enPose && !chargement && (
           // Rejeu lot 2 R6 — la pose a commencé : « Replanifier la pose », pour qui planifie, dans la
           // rangée d'actions de l'en-tête (seul sur une rangée, il coupait la carte du client).
           // Rejeu 2 N3 — le dialogue part de la date que l'en-tête affiche (date de pose servie).
           <GestePlanifier sansRepli libelle="Replanifier la pose" className="ch-bandeau__bouton" onFait={chargerFil}
             cible={{ installation_id: id, reference: installation.reference ?? null, client: entete.client || nomClient,
-              // Pose commencée : le premier jour est passé, la nouvelle date se choisit.
-              date: commencee ? '' : (pose?.date_debut || installation.date_pose_prevue || ''), replanifier: true }} />
+              // Pose commencée : le premier jour est passé, on part de la journée encore à faire.
+              date: commencee ? (aVenir >= todayLocalIso() ? aVenir : '') : (pose?.date_debut || installation.date_pose_prevue || ''), replanifier: true }} />
         )} />
+      {redate && journee && <ReplanifierTelephone id={id} journee={journee} client={entete.client || nomClient}
+        onFermer={() => setRedate(false)} onFait={() => { setRedate(false); chargerFil(); rafraichir?.() }} />}
       {apercu && <ApercuClient id={id} onFermer={() => setApercu(false)} />}
       {alertes}
       {/* Même rail que la coque (vues + « Plus »), lu dans son contexte. */}
       <div className="ch-coque ch-fiche__corps">
         {coque?.config ? <RailChantiers config={coque.config} badgeMateriel={coque.badgeMateriel} /> : null}
         <div className="ch-coque__ecran ch-fiche__principal">
-          {chargement || !filCharge ? (
+          {chargement ? (
             <div className="ch-fiche__squelette" role="status" aria-busy="true"
               style={{ padding: 16, color: 'var(--ch-texte-3)' }}>Chargement de la fiche…</div>
           ) : (<>
@@ -198,7 +216,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
             {rappel.dialogue}
           </div>
           <div className="ch-fiche__bas">
-            <FilChantier fil={fil} onNoter={onNoter} onDeposer={onDeposer} onVoirPlus={voirPlus} onSaisie={onSaisie}
+            <FilChantier fil={fil} etat={etatFil} onReessayer={reessayerFil} onNoter={onNoter} onDeposer={onDeposer} onVoirPlus={voirPlus} onSaisie={onSaisie}
               materielPret={(installation.pret_a_poser?.points ?? []).find((p) => p?.cle === 'materiel')?.valeur ?? null}
               enTete={<PhotosDuClient id={id} actif={bureau} client={installation.client_site?.nom || nomClient} />}
               onPastille={(code) => ouvrirOnglet?.(ONGLET_DE_LA_PASTILLE[code])} />
