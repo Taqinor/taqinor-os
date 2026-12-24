@@ -48,6 +48,7 @@ def _bloc(marche, regles, valeurs, *, motif=MOTIF_FACTURE, etat='omis', option=N
     economie = sortie['economie_annee1_mad']
     economie['option'] = option if economie['valeur'] is not None else None
     sortie['omissions'] = omissions
+    sortie['plan_conception'] = None  # P08-1 — posé seulement quand la production est celle de la ville
     sortie['recalcul_en_cours'] = False  # lot 58 — vrai seulement quand une file recalcule (``chiffrer_conception``)
     return sortie
 
@@ -96,7 +97,21 @@ def _depuis_conception(conception, marche_du_lead):
         # celle-ci seulement sans simulation à jour ni périmée, et pour une option sans batterie (avec batterie :
         # « — » et « simulation à lancer ») — ``vueClient.helpers.js::partDeLaConsommation``.
         valeurs['couverture_pct'] = (_pct(_valeur(table, 'couverture')), SOURCE_CONCEPTION)
-    return _bloc(marche, regles, valeurs, option='avec_batterie' if option == 'avec' else 'sans_batterie')
+    bloc = _bloc(marche, regles, valeurs, option='avec_batterie' if option == 'avec' else 'sans_batterie')
+    if marche == 'residentiel' and source == SOURCE_VILLE:
+        bloc['plan_conception'] = _plan_de_la_ville(conception)
+    return bloc
+
+
+def _plan_de_la_ville(conception):
+    """P08-1 — le plan de la production « ville » résidentielle : l'inclinaison RANGÉE dans l'étude horaire, plein sud
+    (``PVGIS_ASPECT_DEG`` = 0, soit 180° à la boussole). Lecture seule ; ``None`` sans inclinaison rangée."""
+    from apps.parametres.pvgis_profils import PVGIS_ASPECT_DEG
+    bloc = (conception.get('blocs') or {}).get('etude_horaire') or {}
+    inclinaison = bloc.get('inclinaison_deg')
+    if inclinaison is None:
+        return None
+    return {'inclinaison_deg': inclinaison, 'azimut_deg': 180 + PVGIS_ASPECT_DEG}
 
 
 def chiffrer_conception(*, calepinage, company):

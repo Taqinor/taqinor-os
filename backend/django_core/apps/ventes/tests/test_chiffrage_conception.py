@@ -91,6 +91,20 @@ class ChiffrerConceptionTest(SimpleTestCase):
         self.assertEqual(bloc['economie_annee1_mad']['option'], 'avec_batterie')
         self.assertEqual(bloc['production_annuelle_kwh']['source'], cc.SOURCE_VILLE)
 
+    def test_p08_1_le_plan_de_la_conception_ville_est_servi(self):
+        """P08-1 — une production « ville » résidentielle dit sur quel plan l'étude l'a calculée
+        (inclinaison RANGÉE, plein sud = 180° boussole) ; l'atelier la compare à la pose. Lecture seule."""
+        conception = _conception(sur_la_pose=False)
+        conception['blocs'] = {'etude_horaire': {'inclinaison_deg': 30}}
+        bloc, noyaux = self._chiffrer(conception)
+        self.assertEqual(bloc['plan_conception'], {'inclinaison_deg': 30, 'azimut_deg': 180})
+        self.assertEqual(bloc['plan_conception'].keys(), CONTRAT['exemple_ville']['plan_conception'].keys())
+        self.assertEqual([n.call_count for n in noyaux], [0, 0, 0])
+        # la pose réelle, ou une étude sans inclinaison rangée : rien n'est affirmé
+        sur_la_pose = dict(_conception(), blocs=conception['blocs'])
+        self.assertIsNone(self._chiffrer(sur_la_pose)[0]['plan_conception'])
+        self.assertIsNone(self._chiffrer(_conception(sur_la_pose=False))[0]['plan_conception'])
+
     def test_adev155_production_du_plan_par_defaut_jamais_dite_de_la_ville(self):
         """ADEV155 (niveau 15) — la conception rangée d'un lead sans toit tracé reste servie quand
         un calepinage SANS pose est ouvert (empreinte inchangée : ``calepinage_du_lead`` ne pose
