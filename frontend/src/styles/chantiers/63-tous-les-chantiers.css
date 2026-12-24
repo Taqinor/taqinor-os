@@ -4,7 +4,7 @@
 .chantiers-v2 .cte-ecran {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   min-height: calc(100vh - 140px);
   color: var(--ch-texte-1);
 }
@@ -20,17 +20,18 @@
 .chantiers-v2 .cte-titre {
   margin: 0 14px 0 4px;
   font: 600 22px/1.15 var(--ch-police-titre);
+  letter-spacing: -0.02em;
   color: var(--ch-texte-1);
 }
 .chantiers-v2 .cte-filtres {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 .chantiers-v2 .cte-pilule {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   min-height: var(--ch-cible);
   padding: 0 16px;
   border: 0;
@@ -49,7 +50,7 @@
   color: var(--ch-navy-texte);
   box-shadow: var(--ch-actif-ombre);
 }
-.chantiers-v2 .cte-pilule-n { font-weight: 700; font-size: 13px; }
+.chantiers-v2 .cte-pilule-n { font-family: var(--ch-police-titre); font-weight: 700; font-size: 13px; }
 .chantiers-v2 .cte-pilule-n--tous { color: var(--ch-texte-2); }
 .chantiers-v2 .cte-pilule-n--a_regler,
 .chantiers-v2 .cte-pilule-n--a_surveiller { color: var(--ch-refus); }
@@ -69,10 +70,10 @@
 .chantiers-v2 .cte-vues button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   min-height: 38px;
   min-width: var(--ch-cible);
-  padding: 0 12px;
+  padding: 0 14px;
   border: 0;
   border-radius: var(--ch-rayon-puce);
   background: transparent;
@@ -83,7 +84,7 @@
   line-height: 1;
   cursor: pointer;
 }
-.chantiers-v2 .cte-vues button svg { width: 15px; height: 15px; }
+.chantiers-v2 .cte-vues button svg { width: 16px; height: 16px; }
 .chantiers-v2 .cte-vues button[aria-pressed='true'] {
   background: var(--ch-navy);
   color: var(--ch-navy-texte);

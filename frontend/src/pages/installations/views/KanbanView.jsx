@@ -5,7 +5,7 @@
 // J43 — cartes portées sur le système de design (StatusPill, Progress, Select)
 // SANS toucher au câblage du drag (dnd-kit) : la structure kb-* est conservée.
 import { useMemo, useState } from 'react'
-import { MapPin, Zap, CalendarDays, ChevronRight, ChevronLeft, List } from 'lucide-react'
+import { MapPin, Zap, CalendarDays, ChevronRight, ChevronLeft } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import {
   INSTALLATION_STATUSES,
@@ -312,11 +312,17 @@ const IconeEtape = (props) => (
     <rect x="3.5" y="4.5" width="5" height="15" rx="1.5" /><rect x="10" y="4.5" width="5" height="10" rx="1.5" /><rect x="16.5" y="4.5" width="4" height="7" rx="1.5" />
   </svg>
 )
+// ACHT1400 — pictogramme « Liste » de la maquette : trois traits (sans puces).
+const IconeListe = (props) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" {...props}>
+    <path d="M4 6h16M4 12h16M4 18h16" />
+  </svg>
+)
 // ACHT1400 — la maquette propose « Par étape / Liste / Carte ». « Carte » n'est pas
 // construite : aucune position servie par chantier (contrat chantiers_liste_carte).
 // L'ancien écran (tableau, export, actions groupées, Kanban, Calendrier) reste entier
 // sous la vue « Tableau », ouverte par le lien du pied des deux vues de la maquette.
-const VUES = [{ value: 'etape', label: 'Par étape', Icone: IconeEtape }, { value: 'liste', label: 'Liste', Icone: List }]
+const VUES = [{ value: 'etape', label: 'Par étape', Icone: IconeEtape }, { value: 'liste', label: 'Liste', Icone: IconeListe }]
 const nombreFr = (n) => formatNumber(n, { maxDecimals: 2 })
 const jourCourt = (iso) => {
   const [y, m, d] = String(iso).split('-').map(Number)

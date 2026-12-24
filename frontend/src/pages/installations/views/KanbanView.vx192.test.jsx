@@ -329,3 +329,11 @@ describe('Vue par étape · ACHT1500 : aucune colonne refusée pour le Directeur
     expect(colonne).not.toHaveAttribute('data-depot')
   })
 })
+
+describe('Vue par étape · ACHT1400 : pictogramme « Liste » de la maquette', () => {
+  it('trois traits, sans les puces', () => {
+    render(<VueParEtape items={[]} synthese={null} onVue={vi.fn()} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    const chemins = screen.getByRole('button', { name: 'Liste' }).querySelectorAll('svg path')
+    expect(Array.from(chemins, (p) => p.getAttribute('d'))).toEqual(['M4 6h16M4 12h16M4 18h16'])
+  })
+})
