@@ -19,6 +19,8 @@ import logging
 
 from django.db.models.signals import post_delete, post_save
 
+from .services import comparaison as _comparaison
+
 logger = logging.getLogger(__name__)
 
 #: CAL45 — les sections de réglages, dans l'ordre du contrat publié
@@ -849,6 +851,7 @@ CLES_PRODUCTION = ('p50_kwh', 'p75_kwh', 'p90_kwh', 'performance_ratio',
                    'specific_yield_kwh_kwc', 'self_consumption_rate')
 
 
+@_comparaison.en_une_lecture
 def comparer_variantes(calepinage):
     """CAL21 — le comparatif des variantes, à la forme du contrat CAL3.
 
@@ -867,20 +870,9 @@ def comparer_variantes(calepinage):
     * aucune grandeur n'est recalculée ici : tout est LU dans le ``resultat``
       déposé par le moteur. Ce comparatif compare, il ne calcule pas.
     """
-    from .services.pret_a_envoyer import une_lecture
-
-    # Une lecture : la conception de chaque colonne, le lead et les réglages
-    # sont calculés UNE fois (le comparatif dépassait le délai de l'écran).
-    with une_lecture(), lignes_lues_une_fois():
-        return detail_lu_une_fois(_comparatif, calepinage)
-
-
-def _comparatif(calepinage):
     from .services.comparaison import hypotheses_comparees
 
-    lignes = list(variantes(calepinage))
-    for variante in lignes:  # le parent DÉJÀ lu, pas une relecture par ligne
-        variante.calepinage = calepinage
+    lignes = _comparaison.rattachees(variantes(calepinage), calepinage)
     retenue = next((v for v in lignes if v.retenue), None)
     # ACAL978 — la CONCEPTION COURANTE est comparée d'office, en tête : un
     # calepinage à une seule variante montre deux colonnes. Les écarts se
@@ -893,11 +885,7 @@ def _comparatif(calepinage):
     # lecture que les autres lignes : une retenue périmée ne sert donc pas de
     # référence, et l'écart des autres vaut ``None`` plutôt qu'un écart
     # mesuré contre un chiffre qui ne décrit plus ce toit.
-    reference_p50 = None
-    if pivot is not None:
-        simulee_ref, production_ref, _ = _production_comparee(pivot)
-        if simulee_ref:
-            reference_p50 = production_ref.get('p50_kwh')
+    reference_p50 = _comparaison.p50_de_reference(pivot, _production_comparee)
     return {
         'calepinage': getattr(calepinage, 'pk', None),
         'retenue_id': retenue.pk if retenue is not None else None,
