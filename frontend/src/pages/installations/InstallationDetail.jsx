@@ -24,6 +24,7 @@ import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import { downloadBlob } from '../../utils/downloadBlob'
 import { openPdfInGesture } from '../../utils/pdfBlob'
 import { errorMessageFrom } from '../../lib/toast'
+import { estRefusFranchissable } from '../../lib/passeOutre' // APOD12 : « Annuler » du passe-outre ne laisse aucun message
 import { toast, useConfirmDialog } from '../../ui/confirm'
 import { useCanListAssignableUsers, useCanLireVentes, useEstDirecteur, useHasPermission } from '../../hooks/useHasPermission'
 // VX156 — le moment « chantier terminé » (mise en service) porte la voix Taqinor.
@@ -649,7 +650,10 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       // `ValidationError({'statut': exc.raisons})`) : mêmes raisons FR que
       // celles listées par le stepper CH6, rendues dans le MÊME format
       // (ch6-blocked-reasons) plutôt qu'un message brut sérialisé.
+      // APOD12 — un 409 marqué `passe_outre` n'arrive ici qu'après « Annuler » du dialogue
+      // commun : aucun refus à l'écran, même quand il porte la clé `statut`.
       const raisons = Array.isArray(err?.statut) ? err.statut : null
+      if (err?.passe_outre === 'directeur') return
       if (raisons && raisons.length > 0) {
         setStatutBlockedReasons(raisons)
       } else {
@@ -774,7 +778,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     try {
       await installationsApi.annuler(id, annulerMotif)
       onSaved?.()
-    } catch (err) { toast.error(errorMessageFrom(err, 'Annulation impossible.')) }
+    } catch (err) { if (!estRefusFranchissable(err)) toast.error(errorMessageFrom(err, 'Annulation impossible.')) }
     setAnnulerOpen(false)
   }
 
@@ -1137,6 +1141,12 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       </Button>}
     </FormActions>
   )
+  const champMotifReouverture = (
+    <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-motif-reouverture">
+      Motif de réouverture (Directeur)
+      <Input id="ch-motif-reouverture" value={motifReouverture} onChange={(e) => setMotifReouverture(e.target.value)} />
+    </label>
+  )
   const bannieres = (garde) => (
     <ChantierAlerts alerts={alerts.filter(garde)} onClearError={() => setActionError(null)} />
   )
@@ -1372,6 +1382,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               {/* CHT22 — même format que le stepper CH6 (ChantierGateTimeline)
                   quand la transition de statut est bloquée par un gate : une
                   liste à puces des raisons, jamais un message brut. */}
+              {/* « Annuler » du passe-outre : le motif saisi reste en vue, sans refus. */}
+              {!statutBlockedReasons && !!motifReouverture && champMotifReouverture}
               {statutBlockedReasons ? (
                 <RaisonsBlocageGate raisons={statutBlockedReasons}>
                   {/* CIQ621/CIQ630 — un Directeur peut passer outre avec un
@@ -1389,13 +1401,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                     </label>
                   )}
                   {(canonicalStatus(current.statut) === 'cloture'
-                    || statutBlockedReasons.some((r) => /r[ée]ouverture/i.test(r))) && (
-                    <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-motif-reouverture">
-                      Motif de réouverture (Directeur)
-                      <Input id="ch-motif-reouverture" value={motifReouverture}
-                             onChange={(e) => setMotifReouverture(e.target.value)} />
-                    </label>
-                  )}
+                    || statutBlockedReasons.some((r) => /r[ée]ouverture/i.test(r))) && champMotifReouverture}
                 </RaisonsBlocageGate>
               ) : saveError && (
                 <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
