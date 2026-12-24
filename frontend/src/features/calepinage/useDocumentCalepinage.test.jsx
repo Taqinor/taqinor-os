@@ -19,7 +19,7 @@ vi.mock('../../api/calepinageApi', () => ({
   },
 }))
 
-const { default: useDocumentCalepinage, ecrireSection, appliquerSectionEcrite } = await import('./useDocumentCalepinage')
+const { default: useDocumentCalepinage, ecrireSection, appliquerSectionEcrite, enregistrerSectionOuRelire } = await import('./useDocumentCalepinage')
 
 beforeEach(() => { vi.clearAllMocks() })
 afterEach(() => { cleanup() })
@@ -180,5 +180,86 @@ describe('ACAL1816 — appliquerSectionEcrite (document vivant de l’atelier)',
     sansJeton.doc.appliquerSection('choixConception', {}, null)
     expect(sansJeton.poserEmpreinte).not.toHaveBeenCalled()
     expect(sansJeton.scene.courant).not.toBe(sansJeton.scene.reference)
+  })
+})
+
+/* Écriture restée sans réponse puis retrouvée : le jeton relu couvre le document ENTIER. Il n'est repris que si le reste
+   du document relu est celui que l'atelier connaît ; sinon l'enregistrement complet suivant effacerait le travail d'un
+   collègue. Mutant : rendre toujours l'empreinte relue ⇒ le jeton de l'atelier devient E2, rouge. */
+describe('ecrireSection — écriture retrouvée après un délai dépassé', () => {
+  const EXPIRE = Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })
+  const PROFIL = { source: 'saisie', points: [{ azimuthDeg: 0, heightDeg: 5 }] }
+  const AVANT = { zones: [{ id: 'z1', pitchDeg: 22 }], poseSurfaces: [{ id: 's1' }] }
+
+  /** Écrit l'horizon ; la réponse se perd et la relecture sert `relu` sous E2. Rend le résultat et l'atelier. */
+  async function ecrirePuisRelire({ relu, documentLu, cle = 'horizonProfile', valeur = PROFIL }) {
+    enregistrerSectionLayout.mockRejectedValue(EXPIRE)
+    layout.mockResolvedValue({ data: { roof_layout: relu, empreinte_document: 'E2' } })
+    const atelier = { empreinte: 'E0', scene: {}, rebasee: false }
+    const documentVivant = {
+      empreinte: 'E0',
+      appliquerSection: (c, v, apres) => appliquerSectionEcrite({
+        appliquerALaScene: (x, y) => { atelier.scene[x] = y },
+        poserEmpreinte: (e) => { atelier.empreinte = e },
+        sceneModifiee: () => false,
+        rebaserScene: () => { atelier.rebasee = true },
+      }, c, v, apres),
+    }
+    const res = await ecrireSection({ calepinageId: 7, cle, valeur, empreinte: 'E0', documentVivant, documentLu })
+    return { res, atelier }
+  }
+  const lu = (document = AVANT, empreinte = 'E0') => ({ document, empreinte })
+
+  it('un collègue a écrit une autre section : enregistrée, mais l’ancien jeton est gardé et le rechargement proposé', async () => {
+    const { res, atelier } = await ecrirePuisRelire({
+      documentLu: lu(), relu: { ...AVANT, horizonProfile: PROFIL, poseSurfaces: [{ id: 's1' }, { id: 'collegue' }] },
+    })
+    expect(res).toEqual({ ok: true, empreinte: null, avis: expect.stringMatching(/rechargez la page/i) })
+    expect(atelier).toEqual({ empreinte: 'E0', scene: { horizonProfile: PROFIL }, rebasee: false })
+  })
+
+  it('écriture refusée, mais la section valait déjà l’envoi : le jeton du collègue n’est pas repris', async () => {
+    const { res, atelier } = await ecrirePuisRelire({
+      documentLu: lu({ ...AVANT, horizonProfile: PROFIL }),
+      relu: { horizonProfile: PROFIL, zones: [{ id: 'z1', pitchDeg: 30 }], poseSurfaces: [{ id: 's1' }] },
+    })
+    expect(res.empreinte).toBeNull()
+    expect(atelier.empreinte).toBe('E0')
+  })
+
+  it('le reste est celui que l’atelier connaît (clés sans effet sur l’empreinte ignorées) : le jeton relu est repris', async () => {
+    const { res, atelier } = await ecrirePuisRelire({
+      documentLu: lu({ ...AVANT, activeAreaId: 'z1' }),
+      relu: { ...AVANT, horizonProfile: PROFIL, scene: { vue: 1 }, plafondsNumerotation: { z1: 12 } },
+    })
+    expect(res).toEqual({ ok: true, empreinte: 'E2' })
+    expect(atelier).toEqual({ empreinte: 'E2', scene: { horizonProfile: PROFIL }, rebasee: true })
+  })
+
+  it('le reste n’est pas connu (aucune lecture, ou lecture d’un autre jeton) : l’ancien jeton est gardé', async () => {
+    const relu = { ...AVANT, horizonProfile: PROFIL }
+    for (const documentLu of [undefined, lu(AVANT, 'E-autre')]) {
+      const { res, atelier } = await ecrirePuisRelire({ documentLu, relu })
+      expect(res.ok).toBe(true)
+      expect(res.empreinte).toBeNull()
+      expect(atelier.empreinte).toBe('E0')
+    }
+  })
+
+  it('pan : un autre champ du même pan ou un autre pan changé ailleurs ne sont jamais adoptés', async () => {
+    const PANS = [{ id: 'z1', pitchDeg: 22, label: 'A' }, { id: 'z2', pitchDeg: 10 }]
+    const corps = { cle: 'zones', zone_id: 'z1', champs: { pitchDeg: 30 }, base_empreinte: 'E0' }
+    enregistrerSectionLayout.mockRejectedValue(EXPIRE)
+    const relire = (zones) => {
+      layout.mockResolvedValue({ data: { roof_layout: { zones }, empreinte_document: 'E2' } })
+      return enregistrerSectionOuRelire(7, corps, lu({ zones: PANS }))
+    }
+    const notre = { ...PANS[0], pitchDeg: 30 }
+    expect((await relire([notre, PANS[1]])).data.empreinte_document).toBe('E2')
+    for (const zones of [[{ ...notre, label: 'B' }, PANS[1]], [notre, { ...PANS[1], pitchDeg: 5 }], [notre]]) {
+      const res = await relire(zones)
+      expect(res.aRecharger).toBe(true)
+      expect(res.data).toEqual({ empreinte_document: null })
+    }
   })
 })

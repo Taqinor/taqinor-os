@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../api/calepinageApi'
-import useDocumentCalepinage, { enregistrerSectionOuRelire } from './useDocumentCalepinage'
+import useDocumentCalepinage, { enregistrerSectionOuRelire, MESSAGE_RECHARGER } from './useDocumentCalepinage'
 import RetourAtelier from './atelier/RetourAtelier'
 import { RAISON_LECTURE_SEULE, lireConflit } from './conflitEcriture'
 import { messageRefus } from './commun/refusServeur'
@@ -348,7 +348,7 @@ export default function SaisiePente({
     try {
       const res = await enregistrerSectionOuRelire(calepinageId, {
         cle: 'zones', zone_id: zone.id, champs, base_empreinte: documentVivant?.empreinte || doc.empreinte,
-      })
+      }, doc)
       const mises = res?.data?.roof_layout?.zones
         ?? zones.map((z) => (String(z.id) === String(zone.id) ? { ...z, ...champs } : z))
       doc.appliquerSection('zones', mises, res?.data?.empreinte_document ?? null)
@@ -358,7 +358,8 @@ export default function SaisiePente({
       setMesureTel(null)
       arreterCapteurs()
       setCapteurOuvert(false)
-      setMessage(`Pente mesurée au téléphone enregistrée sur le pan « ${zone.label || zone.id} ».`)
+      setMessage(`Pente mesurée au téléphone enregistrée sur le pan « ${zone.label || zone.id} ».${
+        res?.aRecharger ? ` ${MESSAGE_RECHARGER}` : ''}`)
     } catch (e) {
       setRefusTel({ champ: 'capteur', motif: messageRefus(e, 'La mesure n’a pas pu être enregistrée.') })
     }

@@ -222,15 +222,14 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
       ? { source, points: propres, hauteurMaxDeg: horizonMaxHeightDeg(propres), ...(releve ? { releve } : {}) }
       : null
     const res = await ecrireSection({
-      calepinageId, cle: 'horizonProfile', valeur, empreinte: doc.empreinte, documentVivant,
+      calepinageId, cle: 'horizonProfile', valeur, empreinte: doc.empreinte, documentVivant, documentLu: doc,
     })
     if (res.ok) {
       doc.appliquerSection('horizonProfile', valeur, res.empreinte)
-      setMessage(
-        propres.length >= 2
-          ? 'Profil d’horizon enregistré — la simulation affichée est périmée : relancez-la (Production › Lancer) pour l’appliquer.'
-          : 'Profil retiré — aucun horizon n’est appliqué.',
-      )
+      const succes = propres.length >= 2
+        ? 'Profil d’horizon enregistré — la simulation affichée est périmée : relancez-la (Production › Lancer) pour l’appliquer.'
+        : 'Profil retiré — aucun horizon n’est appliqué.'
+      setMessage(res.avis ? `${succes} ${res.avis}` : succes)
     } else if (res.conflit) {
       setMessage('La conception a changé ailleurs : elle est relue, enregistrez de nouveau.')
       doc.recharger()

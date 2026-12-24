@@ -237,6 +237,21 @@ describe('HorizonPanel — écriture restée sans réponse', () => {
     expect(await screen.findByText(/Profil d’horizon enregistré/)).toBeInTheDocument()
   })
 
+  it('un collègue a écrit ailleurs entre-temps : profil dit enregistré, et l’écran propose de recharger', async () => {
+    espions.layout.mockResolvedValue({ data: { roof_layout: { horizonProfile: { source: 'saisie', points } }, empreinte_document: 'E0' } })
+    espions.enregistrerSectionLayout.mockImplementation((id, corps) => {
+      espions.layout.mockResolvedValue({ data: {
+        roof_layout: { horizonProfile: corps.valeur, poseSurfaces: [{ id: 'collegue' }] }, empreinte_document: 'E2' } })
+      return Promise.reject(delai)
+    })
+    await enregistrer()
+    expect(await screen.findByText(/Profil d’horizon enregistré.*rechargez la page/i)).toBeInTheDocument()
+    // Le geste suivant repart de l'ancien jeton : le serveur le refusera au lieu d'effacer l'autre travail.
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le profil' }))
+    await vi.waitFor(() => expect(espions.enregistrerSectionLayout).toHaveBeenCalledTimes(2))
+    expect(espions.enregistrerSectionLayout.mock.calls[1][1].base_empreinte).toBe('E0')
+  })
+
   it('la relecture porte l’ancien état : l’échec est dit', async () => {
     let lectures = 0
     espions.layout.mockImplementation(async () => {

@@ -326,10 +326,12 @@ export default function ReleveVisite() {
   const ecrirePan = async (cible, champs) => {
     const res = await enregistrerSectionOuRelire(id, {
       cle: 'zones', zone_id: cible.id, champs, base_empreinte: doc.empreinte,
-    })
+    }, doc)
     const mises = res?.data?.roof_layout?.zones
       ?? zonesDuDocument(doc.document).map((z) => (String(z.id) === String(cible.id) ? { ...z, ...champs } : z))
-    doc.appliquerSection('zones', mises, res?.data?.empreinte_document ?? null)
+    // Réponse perdue et document changé ailleurs : ce relevé n'a aucune scène à perdre, il relit.
+    if (res?.aRecharger) doc.recharger()
+    else doc.appliquerSection('zones', mises, res?.data?.empreinte_document ?? null)
     // La pente tapée RESTE lue (« 22° · saisie à la main ») : seule la marque « déjà écrite » évite de la réécrire.
     if (champs.pitchDeg !== undefined) setPente((p) => (p ? { ...p, enregistree: true } : p))
     if (champs.facingAzimuthDeg !== undefined) setAzimutEcrit(String(champs.facingAzimuthDeg))

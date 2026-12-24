@@ -3,7 +3,7 @@ import { messageRefus, refusServeur } from '../commun/refusServeur'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import { cleDuCorps, oublierCle } from '../cleIdempotence'
-import { enregistrerSectionOuRelire } from '../useDocumentCalepinage'
+import { enregistrerSectionOuRelire, MESSAGE_RECHARGER } from '../useDocumentCalepinage'
 import { useConfirmDialog } from '../../../ui/confirm'
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
 import { RAISON_LECTURE_SEULE, lireConflit } from '../conflitEcriture'
@@ -489,7 +489,7 @@ function AppliquerAzimutAuPan({
       // SaisiePente) : la base lue au montage, périmée dès la première
       // retouche, ferait un 409 « changé ailleurs » sur son propre document.
       base_empreinte: documentVivant?.empreinte || empreinte,
-    }))
+    }, { document: conception, empreinte }))
       .then((res) => {
         const apres = res?.data?.empreinte_document ?? null
         if (res?.data?.roof_layout) {
@@ -501,7 +501,7 @@ function AppliquerAzimutAuPan({
         }
         setEmpreinte(apres ?? empreinte)
         setRetour({ ok: true, texte: `Azimut ${azimut.deg}° (± ${precision}°) appliqué au pan « ${
-          zone.label || zone.id} ».` })
+          zone.label || zone.id} ».${res?.aRecharger ? ` ${MESSAGE_RECHARGER}` : ''}` })
       })
       .catch((err) => {
         // Lot 2 critique #32 — « changé ailleurs » SEULEMENT pour le jeton
