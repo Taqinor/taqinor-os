@@ -1,6 +1,6 @@
 import { estAtelierPompage } from './contexteAtelier'
 import { Suspense, useCallback, useEffect, useRef } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import api from '../../../api/axios'
 import {
   ErrorBoundary, SkeletonCard, SkeletonText, Tabs, TabsContent, TabsList, TabsTrigger,
@@ -15,7 +15,7 @@ import OutilPosePompage from '../commun/OutilPosePompage'
 import { useModeExpertParAdresse } from './modeExpert'
 import { PARAM_CHAMP, amenerDansLaVue, useOuvrirChamp } from './ouvrirChamp'
 import {
-  ECRANS_ETAPE, ongletsVisibles, premierOngletEtape, useParcours, vueParcours,
+  ECRANS_ETAPE, etapeDeOnglet, ongletsVisibles, premierOngletEtape, useParcours, vueParcours,
 } from './parcoursGuide'
 
 /* ============================================================================
@@ -201,10 +201,18 @@ function RailCorps({
   const panneauRef = useRef(null)
   const focusApresOuverture = useRef(false)
 
+  /* Au CHARGEMENT à l'adresse d'une étape (`?onglet=<son premier onglet>`, écrite par le clic sur l'étape puis relue —
+     même règle que la coque, ACAL1958), aucun onglet n'est demandé : amener le panneau faisait défiler l'écran tout seul,
+     jusqu'à la carte sortie de la vue (tablette). `ongletDemande` (lien `/calepinage/<id>/<clé>`) reste une demande. */
+  const demande = useLocation().state?.ongletDemande === true
+  const adresseDArrivee = useRef(!demande && cleActive && cleActive === premierOngletEtape(etapeDeOnglet(cleActive), expert)
+    ? cleActive : null)
+
   useEffect(() => {
+    if (cleActive !== adresseDArrivee.current) adresseDArrivee.current = null // parti d'elle : y revenir est un geste
     // ACAL1714 — l'onglet ouvert (par le rail OU par `?onglet=`) amène SON panneau dans la vue : en Expert il vit tout en
     // bas d'un panneau très haut, et le focus seul ne le montre pas.
-    if (cleActive) amenerDansLaVue(panneauRef.current, 'start')
+    if (cleActive && !adresseDArrivee.current) amenerDansLaVue(panneauRef.current, 'start')
     if (!focusApresOuverture.current) return
     focusApresOuverture.current = false
     panneauRef.current?.focus({ preventScroll: true })

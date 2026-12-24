@@ -1184,6 +1184,24 @@ describe('ACAL1714 — ouvrir un onglet en Expert défile jusqu’à son panneau
     const panneau = await panneauOuvert()
     await waitFor(() => expect(amenes.some((a) => a.el === panneau)).toBe(true))
   })
+
+  /* `?onglet=<premier onglet d'une étape>` est l'adresse que le clic sur l'étape écrit (ACAL1958) : la relire au
+     chargement n'est pas une demande d'onglet, rien ne doit défiler tout seul. */
+  it.each(['plan', 'fiches', 'production'])('chargement à l’adresse d’une étape (`?onglet=%s`) : la page ne défile pas seule', async (cle) => {
+    rendreRail(`?onglet=${cle}&mode=expert`)
+    const panneau = await panneauOuvert()
+    expect(amenes.filter((a) => a.el === panneau)).toEqual([])
+  })
+
+  it('à l’adresse d’une étape, l’onglet DEMANDÉ (lien `/calepinage/<id>/<clé>`) est amené dans la vue', async () => {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: `/calepinage/${ID}`, search: '?onglet=production&mode=expert', state: { ongletDemande: true } }]}>
+        <Routes><Route path="/calepinage/:id" element={<Rail />} /></Routes>
+      </MemoryRouter>,
+    )
+    const panneau = await panneauOuvert()
+    await waitFor(() => expect(amenes.some((a) => a.el === panneau)).toBe(true))
+  })
 })
 
 /* ACAL1650 — le refus 409 de la simulation (réglages météo vides) nomme LE vrai blocage : la liste « Ce qui manque
