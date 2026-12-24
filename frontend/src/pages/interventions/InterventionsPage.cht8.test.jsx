@@ -316,6 +316,19 @@ describe('InterventionsPage — ADRG134 utilisateurs assignables', () => {
     expect((await screen.findAllByText('Client Cent Un')).length).toBeGreaterThan(0)
     expect(crmApi.getAssignableUsers).not.toHaveBeenCalled()
   })
+  // Tour 4 (T4-J3) — le menu vide « — Technicien — » disait un champ à remplir ; le nom se lit.
+  it('Technicien : son nom en texte, sans menu, sur la carte et dans la fiche', async () => {
+    localStorage.setItem('taqinor.interventions.view', 'kanban')
+    installationsApi.getInterventions.mockResolvedValue({ data: [{ ...ITEMS[0], technicien: 5, technicien_nom: 'Karim Alaoui' }, ITEMS[1]] })
+    rendreAvec({ role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir', 'sav_gerer'] })
+    expect(await screen.findByText('Technicien : Karim Alaoui')).toBeInTheDocument()
+    expect(screen.getByText('Technicien : à renseigner')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Technicien')).toBeNull()
+    fireEvent.click(screen.getByText('Client Cent Un'))
+    const fiche = await screen.findByRole('dialog')
+    expect(within(fiche).getByText('Karim Alaoui')).toBeInTheDocument()
+    expect(within(fiche).queryByLabelText('Technicien')).toBeNull()
+  })
   it('Commercial responsable : une lecture', async () => {
     rendreAvec({ role: 'responsable', role_nom: 'Commercial responsable', permissions: ['crm_voir', 'crm_modifier', 'installation_voir'] })
     expect((await screen.findAllByText('Client Cent Un')).length).toBeGreaterThan(0)

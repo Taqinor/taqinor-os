@@ -28,6 +28,113 @@ Vérifié pour de vrai (Django installé hors Docker, sans base) : `manage.py ma
 
 Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées avant le routeur), `models.py` (2 ré-exports). Gel et `test_regime.py` : non modifiés. Message direct à la session d'orchestration : refusé depuis cette session cloud, ce rapport le remplace.
 
+
+
+
+
+
+
+
+## EN TÊTE — critique adverse du tour 5 (un commit par point, un test sans base qui échoue sans le correctif pour chacun)
+
+| Point | Commit | Ce qui change |
+|---|---|---|
+| **B1** réserve écrite à la main retirée du PV (régression de mon correctif du tour 4) | 424a773607 | La règle de forme est SUPPRIMÉE. Seule la ligne mot pour mot d'une réserve OUVERTE n'est pas répétée, une au plus par réserve (elle s'imprime de toute façon). À l'enregistrement, seul l'écrit est gardé. Testé : date entre parenthèses, date seule, parenthèses, deux réserves au même texte (les deux s'impriment), HTML du PV. |
+| **S2** numéro d'un client opposé sur le compte rendu imprimé | 7b5065cbc4 | Le gabarit lit `client_telephone`, passé par `telephone_servi_au_terrain`. `check_garde_contact` OK. |
+| **S3** version sans montant | fb99302163 | Une ligne libre qui porte un montant est remplacée EN ENTIER par « Mention portant un montant : non reproduite dans cette version. » : réserves, conditions, suite de livraison, constats, délai de levée. |
+| **S1** jetons des liens publics dans les journaux | 5458c59654 | Déclarés à `core.chemins_sensibles` par `installations` (page du client, compte rendu, photo) et `documents` (acte à signer) dans leur `ready()` ; `core` non modifié. |
+| **M1** avertissement qui ignore l'avoir | 3be7141b9f | Une formule (`du_a_l_etape`) pour l'encadré et l'avertissement : 40 500 des deux côtés sur l'exemple. |
+| **M2** phrase tapée « Pose le … » réécrite | e6081f93a2 | Seule la phrase du système, ENTIÈRE, est relue. |
+| **M3** « Hkarim » | f1200bc517 | Prénom égal à l'identifiant (ou à son début) sur un compte SANS nom de famille : aucun prénom servi. |
+| **M4** deux échéances sur le PV | f856934b81 | Dès qu'une réserve porte son échéance, le titre n'en dit aucune autre ; une réserve sans échéance dit « délai de levée à convenir » sur sa ligne. |
+| (forme) | f8e858167d | `contenu.py` passait les 2 000 lignes : mes ajouts sont dans `contrats/faits_chantier.py`, sans changement de comportement. |
+
+**Limites dites, à décider par l'orchestrateur :**
+- B1 : pas d'identifiant de réserve dans le contenu d'un acte (du texte seulement). Un contenu déjà enregistré AVANT ce correctif avec la ligne d'une réserve levée depuis garde cette ligne comme texte écrit : rien n'est retiré, c'est le sens voulu.
+- S3 : un montant sans monnaie (« Retenue de 500 ») n'est pas reconnaissable et reste. Et le coût de la règle : « Onduleur rayé, retenue de 900 DH. » perd AUSSI son constat dans la version sans montant (celle du technicien) ; la version complète le garde.
+- M3 : « Hkarim » sur un compte qui porte un nom de famille passe encore. M4 : un délai saisi sur l'acte n'est pas imprimé quand une réserve porte sa propre échéance (la plus précise gagne).
+
+**S1 — à router, fichiers non touchés :**
+- `core/observability.py` : RIEN à changer. Il passe déjà `request.path` et `request_id` par `chemins_sensibles.masquer` ; les nouveaux motifs s'appliquent seuls (journal JSON, journal d'accès, requêtes lentes, Sentry).
+- `backend/nginx/nginx.conf` : nginx écrit `$request` et `$http_referer` sans passer par Django. Ajouter aux deux chaînes de `map` existantes (`$requete_masquee`, `$referent_masque`) un étage pour `(/|%2F)(intervention-rapport|intervention|photo-client|acte)(/|%2F)` suivi de `[A-Za-z0-9_.:-]{16,}` → `<jeton>`, et étendre `scripts/tests/test_nginx_cache_control.py::JournalJetonMasqueTests` qui compare nginx à Django. Même limite que l'existant : une occurrence par ligne.
+- Hors de mon lot, même défaut probable : `/rdv/`, `/payer/`, `/suivi/` (ticket SAV), `/pre-visite/`, `/ged/…`, `/e/` — non traités.
+
+**Sorties rejouées avant de pousser :** flake8 OK ; `lint-imports` 22 gardés, 0 cassé ; `check_api_shapes` OK ; `check_frontend_errors` OK ; `check_garde_contact` OK ; `check_openapi_shapes` OK ; `check_ownership` OK ; `check_forme_code` OK ; garde nginx (13 tests) OK ; 59 tests sans base → OK. Tests en base non lancés (dont `test_pv_de_reception_imprime_les_reserves_ouvertes_du_chantier`, réécrit pour passer par l'enregistrement).
+
+## EN TÊTE — rejeu des droits et verdict Réception (piles antérieures à mes derniers commits)
+
+- **P43-04 (chantier 73, pose commencée le 23/12, acte « Pose le 24 décembre ») — PAS fermé avant, corrigé MAINTENANT (f3afe260ec).** L'acte lisait la date de pose fixée (le prochain jour), pas le début réel. `date_de_pose_pour_acte` rend `(date, commencee)` : le début réel de `carte_chantier.pose_commencee` (la valeur de la fiche et de la page du client) quand la pose a commencé. L'acte dit « Pose commencée le 23 décembre 2026 » (arabe : « بدأ التركيب يوم … », à faire relire). Cas ajouté au test de la date de pose de l'acte, sans base → OK.
+- **RC4-1 (frise du PV du 75 : 56 700 contre 24 300) — DÉJÀ fermé par f706329c23 (alias f706329c23 côté intégration), confirmé MAINTENANT par un test aux montants du semis (f3afe260ec).** Prix 81 000, encaissé 56 700, reste 24 300 → frise 0 + 16 200 + 8 100 = 24 300, encadré 24 300. **Cause corrigée dans ce rapport** : ce n'était pas un avoir mais une tranche payée EN PARTIE — l'ancienne frise affichait le montant ENTIER de toute tranche non soldée (48 600 + 8 100). Le test passe aussi si l'acte ne rattachait que 24 300 de payé.
+- **RC4-2 (échéance et responsable par réserve) — échéance déjà imprimée au tour 4, responsable ajouté MAINTENANT (f3afe260ec).** Ligne : « Goulotte à refixer (signalée le 23/12/2026 ; à lever avant le 05/01/2027 ; responsable : Karim) » ; rien d'ajouté quand ce n'est pas saisi. À savoir : le responsable est un texte libre saisi au bureau, il s'imprime tel quel sur un acte remis au client.
+- flake8 OK, `lint-imports` 22 gardés 0 cassé, 54 tests sans base → OK. Tests en base non lancés.
+
+## EN TÊTE — critique adverse du tour 4 (tout dans le commit 69b1b80266)
+
+- **(1) Numéro d'un client opposé dans la fiche du chantier — fermé.** `InstallationSerializer.to_representation` (un seul endroit : la ligne 576 est la classe, la 777 sa méthode) passe `contact_site_telephone` par `telephone_servi_au_terrain`. `serializers.py` est d'un autre lot : je n'y ai ajouté que cet appel. Rejoué sans base : la règle rend `None`, la fiche rend `None`. Le bureau garde le numéro.
+- **(2) Avoir : frise et encadré — fermé, UNE source.** L'acte ne calcule pas de reste : il lit `solde_devis['restant']`, la même formule que le « reste à payer » de la fiche et de la page du client (`etat_vente` : dû des factures émises + reste à facturer). **Ce que cette source fait d'un avoir : il réduit le reste.** Exemple demandé (prix 81 000, payé 24 300, avoir 8 100) : reste = **48 600**. Acte de livraison : tranche matériel « à régler · reste 40 500 », solde 8 100 à venir, encadré 40 500. PV de réception : 40 500 + 8 100 à régler, encadré 48 600. Règle posée : l'encadré = la somme des tranches « à régler » de la frise (plusieurs tranches peuvent l'être). Test sans base → OK.
+- **Réserve corrigée ou traduite** : une ligne recopiée du chantier se reconnaît à sa FORME (date de signalement entre parenthèses en fin de ligne), plus à son texte ; corrigée, traduite ou levée, elle ne s'imprime ni en double ni après sa levée. Limite dite : pas de rattachement par identifiant (le contenu d'un acte ne garde que du texte) ; une réserve écrite à la main qui finirait par « (… JJ/MM/AAAA) » serait prise pour une ligne du chantier.
+- **Délai de levée** : `Reserve.date_echeance` est lue et imprimée sur la ligne de la réserve (« à lever avant le … ») ; délai saisi sur l'acte = imprimé au titre ; ni l'un ni l'autre = une seule formule, « délai de levée à convenir ». Mot arabe doublé retiré. NON changé : la phrase « s'engage à lever dans le délai indiqué » (texte d'engagement, à faire relire avec les autres).
+- **Date de pose figée par une personnalisation** : tant que l'acte est vivant, une phrase de pose datée (« Pose le X », « Date de pose à convenir », et l'arabe) est relue à chaque construction ; une phrase écrite autrement à la main n'est pas touchée.
+- **`hkarim`** : un prénom tout en minuscules n'est plus servi (« votre conseiller ») ; pour les équipes, seulement s'il est aussi le début de l'identifiant.
+- Sorties : flake8 OK, `lint-imports` 22 gardés 0 cassé, `check_forme_code` OK, `check_api_shapes` OK, `check_openapi_shapes` OK, `check_ownership` OK ; 51 tests sans base → OK. Tests en base non lancés (dont l'ajout à `tests_journee_terrain`).
+
+## EN TÊTE — contre-vérification à l'écran (pile 5f8ff3793f, avant mes derniers commits)
+
+| Point | État | Commit |
+|---|---|---|
+| (1) frise des paiements, chantier 75 (réception et livraison) | corrigé MAINTENANT | f706329c23 |
+| (2) livraison du chantier 71 sans pose fixée : « Pose le 24 décembre » | DÉJÀ corrigé, absent de la pile relue | b44e63943a |
+| (3) chantier 80 : 28/12 à l'écran, 29/12 sur l'acte de livraison | DÉJÀ corrigé par le même commit | b44e63943a |
+| (4) délai de levée des réserves promis, pas imprimé | corrigé MAINTENANT | f706329c23 |
+| `test_formes_egales_aux_echantillons` | déjà envoyé, complété maintenant (`reste_ttc`) | b2556af489, f706329c23 |
+
+- (1) Cause établie par lecture, PAS rejouée sur le chantier 75 (pas de base ici) : `contenu.py::situation` réglait les tranches avec le seul PAYÉ, alors que l'encadré retranchait aussi ce qui est soldé SANS paiement (avoir, retenue à la source, abandon : `solde_devis['restant']`). 81 000 de prix, 24 300 payés, 24 300 restants → frise 48 600 + 8 100, encadré 24 300 : les chiffres du relecteur. Désormais ce qui est couvert (prix − reste) règle les tranches dans l'ordre, chaque tranche porte `reste_ttc`, la frise écrit « À régler · reste 16 200,00 DH » sur une tranche en partie couverte ; somme des restes = reste à régler. Sans part soldée hors paiement, rien ne change (le chantier 77 reste juste). Test sans base avec ce cas, pour la réception ET la livraison → OK. À confirmer à l'écran sur le 75 : si la cause réelle est autre, le test le dira.
+- (2)(3) L'acte de livraison lit `date_de_pose` (la fonction de la fiche et de la page du client), dans les deux langues ; ce n'était pas un décalage de fuseau (une date sans heure) mais deux sources : l'estampille du chantier d'un côté, l'intervention de pose de l'autre.
+- (4) Avec des réserves : délai saisi imprimé, sinon « à lever sous un délai à convenir » (arabe : « أجل يُتفق عليه », à faire relire). Sans réserve : rien.
+- Ce qui tenait (2 réserves et case sur 75 et 77, montants du 77) : inchangé. 45 tests des actes sans base lancés → OK. Tests en base non lancés.
+
+## EN TÊTE — CI rouge du paquet 0 causée par mon correctif du PV (corrigée)
+
+- Cause : j'ai ajouté deux clés au contenu d'un PV de réception (`reserves_chantier`, `reserves_ecrites`) sans les porter à l'échantillon `apps/documents/contract_samples/acte_contractuel.json` ; `test_formes_egales_aux_echantillons` compare les CLÉS servies à celles de l'échantillon, sans écart admis. La forme d'une réserve n'a pas changé (une chaîne).
+- Correction : les deux clés (listes vides) ajoutées à `exemple_pv_reception`. Pas de générateur dans le dépôt pour cet échantillon (`apercu_actes` le LIT) : modifié à la main, deux lignes. `reception.avec_reserves` n'y figure pas exprès : la clé n'est servie que s'il existe une réserve ouverte. L'acte de livraison ne change pas de forme (même clé `suite`, autre texte).
+- Récursion du lanceur : rien d'auto-référent dans le contenu. Preuve jouée hors base sur de fausses réserves (2 ouvertes, 1 levée, 1 retirée) : le sélecteur rend `(liste de chaînes, ensemble de chaînes)`, le contenu construit passe `json.dumps` (version sans montant comprise). La récursion vient du message d'échec du sous-test que le lanceur parallèle ne sait pas transmettre ; elle disparaît avec l'échec.
+- Non lancé ici : le test en base lui-même, et les tests d'écran qui lisent cet échantillon (`ContratsChantier.test.jsx`).
+
+## EN TÊTE — tour 3, suite (24/12) : fin de journée et critique adverse
+
+Tests en base écrits, NON lancés (ni base ni Docker). Lancés ici sans base : 4 tests de forme (`ContratLot3FormeTests`, dont prénom et coupure à l'annulation) et 17 tests de rendu des actes → OK. `flake8`, `lint-imports` (22 tenus), `check_api_shapes`, `check_openapi_shapes`, `check_openapi_schema`, `check_ownership`, `check_forme_code --base origin/main` → OK.
+
+**Fin de journée**
+- TelFin M4 — cause établie par lecture : le refus 409 existait déjà à la tête relue, mais la journée était jugée « rouverte » dès qu'une heure de départ était postérieure au retour, même sur l'intervention déjà revenue (le cas du semis : heures dans le désordre). Désormais seul un départ sur une intervention PAS ENCORE revenue rouvre le suivi. Limite dite : un second départ sur la même intervention déjà revenue ne rouvre pas le suivi. Réponse gardée : **409 en clair** (pas un 200 muet) — l'écran le lit comme tout refus de règle.
+- `journee_terminee_le` servi au niveau de la réponse de « Ma journée » (instant avec décalage, `null` sinon) : tout appareil du technicien le lit à l'ouverture. L'écran doit s'en servir (lot d'écran).
+- TelFin M3 — le geste rejoué hors connexion portait déjà l'heure de l'appareil ; elle était écartée quand elle précédait l'arrivée (semis : arrivée 08:12 après le geste réel). Borne ajoutée pour ce geste : au plus 24 h en arrière, jamais avant l'arrivée ni dans le futur, sinon heure du serveur (dite dans la note). Le geste fait EN LIGNE garde l'heure du serveur (pas de champ ajouté : le schéma d'API figé n'est pas à moi).
+- Pose qui a encore des jours (jour 2 sur 4) : le retour rejoué hors connexion ne passe plus l'intervention à « Terminée » (`field_sync._h_retour`) ; le chemin en ligne ne l'a jamais fait côté serveur.
+
+**Critique adverse tour 3**
+- S1 (ACHT1516) — UNE fonction, `journee_terrain.telephone_servi_au_terrain` : rien au Technicien pour un client opposé, le bureau garde le numéro. Appelée par : toute lecture d'une intervention (`serializers_blocs.SansJetonsPublicsMixin`, donc `serializers.py:343`, les interventions imbriquées `:612`, toutes les réponses de `views/intervention.py` et `views/installation.py:1598`), l'en-tête de la fiche (`entete_chantier.client_site`) et le compte rendu imprimé (`intervention_pdf.py`, traité comme le terrain : un PDF circule, donc le numéro d'un opposé n'y est plus, même imprimé par le bureau). Fichiers d'autres lots touchés par le seul appel : `serializers_blocs.py`, `entete_chantier.py`. Coût : une lecture par chantier pour un Technicien, aucune pour le bureau.
+- S2 — PV de réception : `reserves_chantier` (relues à CHAQUE construction du contenu vivant, lecture seule), `reserves_ecrites` (texte à la main, à part), `reserves` (ce qui s'imprime = les deux). Une ligne recopiée d'une réserve du chantier, levée ou retirée depuis, disparaît. **Pour la session Réception** : l'éditeur doit montrer `reserves_chantier` en lecture seule et n'éditer que `reserves_ecrites` ; il continue d'enregistrer dans `reserves` (le serveur retire ce qui vient du chantier). Limite dite : une ligne recopiée puis dont le libellé de la réserve a changé reste comme texte écrit.
+- S8 — acte de livraison : date de pose lue par la fonction de la fiche (`date_de_pose`, jamais l'estampille) ; sans pose fixée : « Date de pose à convenir » (arabe : « تاريخ التركيب يُحدَّد باتفاق لاحق », à faire relire). L'estampille n'est pas touchée ; un acte déjà émis garde son texte.
+- M2 — `suivi_client.est_un_prenom` (ni point, ni chiffre, ni @) pour l'équipe ET le conseiller.
+- M3 — PV arabe : les réserves du chantier restent imprimées telles que saisies (français) ; l'avertissement de l'éditeur le dit maintenant (« ces textes s'impriment en français : réserves »). Rien n'est présenté comme traduit.
+- M1 — compte rendu public coupé dès l'annulation de l'intervention ou du chantier.
+- Y1 (frise des paiements du PV) : la critique du tour 3 juge frise et solde « sur la même source : conformes ». Je n'ai rien changé ; mon hypothèse d'hier n'est pas confirmée.
+
+## EN TÊTE — tour 3 (24/12) : procès-verbal de réception et page du client
+
+**PV de réception sans réserve imprimée (majeur) — corrigé.** Fichiers HORS de mon lot, modifiés à la demande de l'orchestrateur : `apps/documents/contrats/contenu.py` (`_reserves_du_chantier`), `apps/documents/contrats/rendu/documents.py` (case), `apps/installations/selectors_recette.py` (`reserves_ouvertes_pour_acte`, fichier du lot srv-fiche, ajout seul), `apps/documents/tests/test_contrats_rendu.py`.
+- Le contenu VIVANT d'un PV de réception porte les réserves OUVERTES du chantier (jamais levées ni retirées) : libellé + « (signalée le JJ/MM/AAAA) ». Pas d'emplacement : la réserve n'a pas ce champ. Ni photo, ni nom de personne. Elles passent AVANT celles écrites à la main et ne peuvent pas être effacées par une liste vide enregistrée sur l'acte.
+- Case « avec réserves » cochée d'office dès qu'elles existent (`reception.avec_reserves`), même si la réception n'est pas encore marquée prononcée. Sans réserve : encadré vide, aucune case tant que non prononcée, puis « sans réserve ».
+- Un acte émis ou signé garde son contenu figé (`contenu_de` sert le figé ; la marque `avec_reserves` n'existe que dans les contenus neufs).
+- Preuve : 17 tests de rendu SANS base lancés → OK (dont les 2 neufs sur les cases). Test de contenu en base (2 ouvertes + 1 levée + 1 retirée → 2 lignes ; figé inchangé) écrit, NON lancé.
+
+**Y1, frise des paiements du PV (48 600 + 8 100 à côté d'un solde de 24 300) — NON corrigé, cause lue, non rejouée.** Ce n'est pas `_lignes_paiements` (quitus de clôture seulement). Sur le PV, la frise vient de `contenu.py::situation` : elle marque les tranches « réglées » en comparant le CUMUL payé aux cibles cumulées, dans l'ordre ; le solde vient de `solde_devis['restant']`. Hypothèse (non établie, pas de base ici) : acompte et dernière tranche payés, tranche du milieu impayée — la frise et l'écran ne rangent pas les mêmes tranches comme réglées. Je n'ai pas changé ce calcul : il sert les quatre actes signés (contrat, livraison, réception, clôture) et je ne peux lancer aucun de leurs tests en base. À rejouer sur la pile avec le chantier en cause avant de toucher.
+
+**Page du client (PC3-02, PC3-03, PC3-09) — corrigé.**
+- PC3-02 : une seule date de pose pour toute la page, le calcul de la fiche (pose commencée = son premier jour réel, sinon la date de pose du chantier) ; l'étape « Pose » porte ce même jour ; `pose.commencee` et `pose.jour` (`{n, total}`) servis.
+- PC3-03 : cause = le lien du compte rendu était bâti sur l'hôte de la requête d'API quand ni `PUBLIC_BASE_URL` ni en-tête `Origin` n'étaient là. `documents[].url` est maintenant un chemin RELATIF (`/intervention-rapport/<jeton>`) que l'écran ouvre sur sa propre origine. En production, l'écran et l'API partagent le même hôte : le lien y marchait déjà.
+- PC3-09 : la date d'une photo venait du CODE, pas du semis : jour PRÉVU de son intervention. Une intervention datée plus tard sert maintenant le jour où la photo a été acceptée, jamais un jour à venir.
+- Tests en base écrits, non lancés.
+
 ## Suite du rejeu P4 n° 1 (24/12/2026)
 
 Parti de `git merge --no-ff origin/dev-l5-chantiers-lot3` (pas de rebase). Aucun test en base lancé ; ce qui a tourné est dit.
@@ -130,3 +237,16 @@ Aucun test en base lancé ; tests écrits dans les modules existants (`tests_rev
 - **« Utilisé » à 216 pour 96 panneaux posés** : `field_capture.py::ensure_consommation` (ligne 326) pré-remplit « Utilisé » avec la quantité PRÉVUE du chantier entier (la nomenclature : 216) moins ce que des réconciliations déjà APPLIQUÉES au stock ont posé (`_deja_pose_f11`). Les numéros de série saisis le jour (96) n'y entrent pas. Rien changé : règle AAPV31, à décider (pré-remplir par les séries du jour, ou laisser vide).
 
 Contrôles après ces commits : `flake8`, `lint-imports` (22 tenus), `check_api_shapes`, `check_openapi_shapes`, `check_openapi_schema`, `check_forme_code --base origin/main`, `check_ownership` → OK.
+
+## Jugement à l'aveugle : ACHT1502, ACHT1519, ACHT1516 (suite)
+
+Aucun test en base lancé ; tests dans `tests_suivi_client.py` et `tests_journee_terrain.py`.
+
+- **ACHT1502** : `suivi_client._conseiller` ne retombe plus sur l'auteur du devis. Une seule règle, celle de la fiche (`entete_chantier.conseiller_du_chantier`, le commercial du lead) ; sans commercial, `conseiller` = `null` et la page a le contact de la société (`societe.nom`, `societe.telephone`). Les deux tests (ex-lignes 149 et 197-200) affirment maintenant la règle. À voir par la session de la page du client : l'écran doit écrire le contact de la société quand `conseiller` est nul.
+- **ACHT1508 (facultatif)** : la page publique du suivi affirme l'absence de toute image de signature (`data:image`). Je n'ai PAS écrit de test sur `documents/contrats/selectors.py::etat_public` : module Documents, hors de mon lot.
+- **ACHT1519** : `_prenom` passe par `nom_public` (règle unique) : un identifiant ou un courriel saisi comme prénom, ou un prénom vide, rend `null`. Joué hors base : `hamza.connexion` → `None`. Lecteurs de `_prenom` : `equipe.chef_prenom` seul. Lecteurs de `nom_public` : `technicien_nom` (page publique), et le compte rendu public (équipe, affecté d'une réserve, PDF public). Le test joue les quatre comptes et affirme `chef_prenom`. `pose.a_venir` reste servi (non lu par l'écran, dit par l'orchestrateur).
+- **ACHT1516** : `serializers.py:343` appartient au lot **srv-fiche** ; je ne l'ai pas modifié. La règle est appliquée à la SORTIE des deux routes que je porte (`GET interventions/` et `GET interventions/<id>/`, `views/intervention_liens.py`) par `journee_terrain.masquer_telephone_refuse`. Reste pour srv-fiche, non traité : tout AUTRE lecteur de ce sérialiseur (interventions imbriquées dans la fiche d'un chantier, par exemple) sert encore le numéro brut. Autres lecteurs du téléphone du contact lus : `entete_chantier.py:369` (fiche, srv-fiche), `whatsapp_client.py:23`, `intervention_pdf.py:265` — non vérifiés contre la règle de contact.
+
+## Conflit de pli sur `views/intervention_liens.py` (24/12)
+
+Cause : mon import de la règle du téléphone (ACHT1516) et l'import `refus_de_role` du lot srv-regles touchaient la même ligne d'en-tête. Mon import est devenu local aux deux fonctions qui s'en servent ; comportement inchangé, les deux comportements sont gardés (refus de création par le Technicien et code `droit_manquant` côté srv-regles, numéro masqué côté terrain). Preuve : pli d'essai de `origin/lane/l5ch3-srv-regles` (2a2737897a) sur ma branche → « Automatic merge went well », puis annulé. À ce moment la tête du lot 3 (28abd38237) ne portait pas encore ce changement : pli « Already up to date ». `flake8`, `lint-imports` (22 tenus), `check_forme_code` → OK.

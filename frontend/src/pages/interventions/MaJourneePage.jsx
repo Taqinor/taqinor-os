@@ -22,6 +22,7 @@ import {
   PenLine, RefreshCw, CircleCheck, Map as MapIcon, Package, ArrowRight, MoonStar,
 } from 'lucide-react'
 import PlanPoseTerrain from '../../features/installations/PlanPoseTerrain'
+import { safeGet, safeRemove, safeSet } from '../../lib/safeStorage'
 import installationsApi from '../../api/installationsApi'
 import {
   Spinner, EmptyState, Badge, StatusPill, StatusAccentCard, Button,
@@ -68,7 +69,8 @@ import TourneeStops from '../../features/installations/TourneeStops'
 import AFaireAujourdhui from '../../features/offlinesync/mobile/AFaireAujourdhui'
 import MeteoTerrainCard from '../../features/installations/MeteoTerrainCard'
 import { readCache } from '../../features/offlinesync/readCache'
-import { etatJournee } from '../../features/installations/terrain/etatJournee'
+import { prefetchRoute } from '../../router/prefetchMap'
+import { etatJournee, finDeJourneeLe } from '../../features/installations/terrain/etatJournee'
 import DonneesHorsLigneBanner from '../../features/offlinesync/DonneesHorsLigneBanner'
 import OnboardingTerrain from '../../features/offlinesync/OnboardingTerrain'
 import {
@@ -225,6 +227,19 @@ function usePrenom() {
   return useSyncExternalStore(store?.subscribe ?? sansAbonnement,
     () => String(store?.getState().auth?.user?.first_name ?? '').trim())
 }
+const useIdCompte = () => {
+  const store = useContext(ReactReduxContext)?.store
+  return useSyncExternalStore(store?.subscribe ?? sansAbonnement, () => store?.getState().auth?.user?.id ?? null)
+}
+// Accord GPS gardé pour la lecture hors ligne : au nom du COMPTE, vidé à chaque déconnexion
+// (`session-bridge.js::PREFIXES_VIDES_A_LA_DECONNEXION`). Sans compte connu, rien n'est gardé ni lu.
+const cleAccordGps = (compte) => `taqinor.gps-accord.${compte}`
+const accordGarde = (compte) => compte != null && safeGet(cleAccordGps(compte)) === 'actif'
+const garderAccord = (compte, statut) => {
+  if (compte == null) return
+  if (statut === 'actif') safeSet(cleAccordGps(compte), 'actif')
+  else safeRemove(cleAccordGps(compte))
+}
 const fr = (iso, o) => (iso ? new Intl.DateTimeFormat('fr-FR', o).format(new Date(iso)) : null)
 const jourLong = (iso) => fr(`${iso}T12:00:00`, { weekday: 'long', day: 'numeric', month: 'long' })
 const pluriel = (n, mot, suite = '') => `${n} ${mot}${n > 1 ? 's' : ''}${suite && ` ${suite}${n > 1 ? 's' : ''}`}`
@@ -356,7 +371,7 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
   // Heure du Maroc (celle des documents), jamais celle du téléphone.
   const heure = (instant) => (instant ? heureMaroc(instant) : null)
   const depuis = heure(surSite ? stop.arrivee_site_le : stop.depart_depot_le)
-  const retour = etat ? heure(stop.retour_depot_le) : null
+  const retour = heure(finDeJourneeLe(stop))
   const { checklist: ck, series, bilan_du_jour: bilan } = stop
   const restants = ck ? ck.total - ck.faits : null
   // NEUF-B (rejeu 4) — un seul compte fait foi : celui du chantier (`checklist`),
@@ -381,8 +396,8 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
           {pastille === 'Maintenant' && depuis && (
             <span className="ch-journee__depuis"><PictoEpingle />
               {surSite ? 'Sur site' : 'En route'} depuis {depuis}</span>)}
-          {etat === 'finie' && retour && (
-            <span className="ch-journee__depuis">Retour au dépôt à {retour}</span>)}
+          {retour && (
+            <span className="ch-journee__depuis">{etat === 'finie' ? 'Retour au dépôt à' : 'à'} {retour}</span>)}
           {PRIORITE_BADGE[stop.priorite] && (
             <Badge tone={PRIORITE_BADGE[stop.priorite].tone}>{PRIORITE_BADGE[stop.priorite].label}</Badge>)}
         </div>
@@ -485,8 +500,19 @@ function LigneDemain({ demain }) {
 
 // `demain` : undefined = inconnu (cache, clé non servie), null = rien demain ;
 // `a_charger` null = aucune préparation (jamais lu comme « rien à charger »).
-function Ensuite({ demain }) {
-  const charge = demain?.a_charger
+/* Tour 4 (T4-J2) — sans préparation, « À charger » dit ce que dit l'écran Matériel pour la
+   même pose (`a_charger`, même jour, même chantier) : ses lignes, ou la raison servie. */
+function chargeDuMateriel(data, demain) {
+  if (data?.a_charger?.jour !== demain.date) return null
+  const sorties = (data.a_charger.equipes ?? []).filter((e) => e.installation_id === demain.installation)
+  if (!sorties.length) return null
+  const lignes = sorties.flatMap((e) => e.lignes ?? [])
+  if (lignes.length) return { lignes }
+  return { texte: sorties.some((e) => e.source === 'deja_sorti') ? 'Rien, tout est déjà sorti' : 'Aucun article listé' }
+}
+
+function Ensuite({ demain, materiel }) {
+  const charge = demain?.a_charger ?? materiel?.lignes
   return (
     <section className="ch-journee__bloc" aria-labelledby="mj-ensuite-titre">
       <h2 id="mj-ensuite-titre" className="ch-journee__h2">Ensuite</h2>
@@ -505,8 +531,8 @@ function Ensuite({ demain }) {
             <span className="ch-journee__tuile"><Package className="size-5.5" aria-hidden="true" /></span>
             <span className="min-w-0 flex-1">
               <span className="ch-journee__petit">À charger demain matin</span>
-              <span className="ch-journee__charge" data-vide={charge == null || undefined}>
-                {charge == null ? A_RENSEIGNER : charge.length === 0 ? 'Tout est chargé'
+              <span className="ch-journee__charge" data-vide={(charge == null && !materiel) || undefined}>
+                {charge == null ? (materiel?.texte ?? A_RENSEIGNER) : charge.length === 0 ? 'Tout est chargé'
                   : resumeCharge(charge)}
               </span>
             </span>
@@ -617,8 +643,17 @@ export default function MaJourneePage() {
   // AERR36 — tournée illisible SANS cache : le dire, jamais une journée vide.
   const [erreur, setErreur] = useState(false)
   const [demain, setDemain] = useState(undefined)
+  // T4-J2 — ce que l'écran Matériel dit de la pose de demain (`null` : rien lu).
+  const [materielDemain, setMaterielDemain] = useState(null)
   const prenom = usePrenom()
   const horsLigne = !useOnlineStatus()
+  // T4-J1 — « Mes chantiers » et « Voir la liste » : le code de ces deux écrans est chargé
+  // tant qu'il y a du réseau ; hors ligne, ils s'ouvrent et disent eux-mêmes « Hors ligne ».
+  useEffect(() => {
+    if (loading || horsLigne) return
+    prefetchRoute('/chantiers')
+    prefetchRoute('/chantiers/materiel')
+  }, [loading, horsLigne])
   // Verdict P4 n°1 (G2) — la check-list de chaque chantier du jour est gardée sur le
   // téléphone tant qu'il y a du réseau : elle s'ouvre ensuite sans réseau, même
   // jamais ouverte avant. Une fois par chantier et par ouverture de l'écran ; sans bruit.
@@ -679,7 +714,19 @@ export default function MaJourneePage() {
       setErreur(false)
       readCache.put('tournee', today, stops)
       // Tour 2 (G5) — « Demain » a sa copie, à part : la tournée gardée reste une liste.
-      if (r.data && 'demain' in r.data) readCache.put('demain', today, { demain: r.data.demain })
+      if (r.data && 'demain' in r.data) {
+        const d = r.data.demain
+        const garder = (materiel) => {
+          setMaterielDemain(materiel)
+          readCache.put('demain', today, { demain: d, materiel })
+        }
+        if (!d || d.a_charger != null) garder(null)
+        else {
+          readCache.put('demain', today, { demain: d })
+          installationsApi.getChantiersMateriel?.({ suppressErrorToast: true })
+            ?.then((m) => garder(chargeDuMateriel(m?.data, d))).catch(() => {})
+        }
+      }
       garderFeuilles(stops)
       // EZ6 — `load()` rend les arrêts frais : le dérivateur de statut compare
       // l'avant/après sans re-lire un état React pas encore commis.
@@ -691,6 +738,7 @@ export default function MaJourneePage() {
     .catch(() => Promise.all([readCache.get('tournee', today), readCache.get('demain', today)])
       .then(([entree, garde]) => {
         setDemain(garde?.data.demain) // dernière valeur connue ; sans copie : inconnu
+        setMaterielDemain(garde?.data.materiel ?? null)
         if (!entree) { setRows([]); setErreur(true); return [] }
         setRows(entree.data)
         setCachedAt(entree.cachedAt)
@@ -787,14 +835,33 @@ export default function MaJourneePage() {
   // Fondateur 27/10/2026 — `mon-consentement` (le serveur crée l'accord en
   // attente d'un utilisateur terrain ; un responsable/admin reste « absent »).
   // Réseau indisponible : rien ne bloque (le serveur, lui, refuse le départ).
-  const [consentementGps, setConsentementGps] = useState(null)
+  // Point figé 14 (« jamais de GPS à l'insu »), téléphone PARTAGÉ : l'accord est celui de la
+  // personne CONNECTÉE. Seuls la réponse du serveur pour ELLE, ou l'accord gardé à SON nom,
+  // ouvrent le suivi ; ni l'accord d'un collègue, ni la tournée (son champ `gps_consentement`
+  // est celui du technicien de l'intervention, et sa copie hors ligne est commune au téléphone).
+  const compte = useIdCompte()
+  const [lectureGps, setLectureGps] = useState(null) // { compte, data } ; data `null` : sans réponse
+  const [essaiGps, setEssaiGps] = useState(0)
+  const lueGps = lectureGps?.compte === compte ? lectureGps : null
+  const consentementGps = lueGps?.data ?? null
+  const setConsentementGps = (data) => { garderAccord(compte, data?.statut); setLectureGps({ compte, data }) }
   useEffect(() => {
     let vivant = true
-    installationsApi.getMonConsentementGps?.({ suppressErrorToast: true })
-      ?.then((r) => { if (vivant) setConsentementGps(r?.data ?? null) })
-      .catch(() => {})
+    const sansReponse = () => {
+      if (!vivant) return
+      const data = accordGarde(compte) ? { statut: 'actif' } : null
+      setLectureGps((l) => (l?.compte === compte && l.data ? l : { compte, data }))
+    }
+    Promise.resolve(installationsApi.getMonConsentementGps?.({ suppressErrorToast: true }))
+      .then((r) => {
+        if (!vivant) return // compte parti entre-temps : sa réponse ne se garde plus
+        if (!r?.data?.statut) { sansReponse(); return }
+        garderAccord(compte, r.data.statut)
+        setLectureGps({ compte, data: r.data })
+      })
+      .catch(sansReponse)
     return () => { vivant = false }
-  }, [])
+  }, [compte, horsLigne, essaiGps])
   // fix-tel S1 — « Carte et liste du jour » : fermé par défaut.
   const [jourOuvert, setJourOuvert] = useState(false)
   // ACHT1341 (lot 3, écart 1) — sur téléphone le pli (absent de la maquette) ne
@@ -848,9 +915,10 @@ export default function MaJourneePage() {
 
   if (consentementBloquant(consentementGps)) {
     return (
-      <ConsentementGpsBloquant consentement={consentementGps}
+      <ConsentementGpsBloquant consentement={consentementGps} barre={telephone ? <BarreJournee /> : null}
         onAccepte={(data) => {
           setConsentementGps(data ?? { ...consentementGps, statut: 'actif' })
+          document.getElementById('contenu')?.scrollTo?.(0, 0) // T4-J4 — la notice a fait défiler la page ; l'écran s'ouvre par le haut.
           load() // les interventions relisent `gps_consentement: 'actif'`
         }} />
     )
@@ -880,11 +948,29 @@ export default function MaJourneePage() {
           la donnée plutôt que de la faire passer pour fraîche. */}
       {!telephone && <DonneesHorsLigneBanner cachedAt={cachedAt} />}
 
+      {/* Sans réponse du serveur ni accord à son nom : aucun relevé, et l'écran le dit. La notice
+          pleine page revient dès que le serveur répond. */}
+      {lueGps && !consentementGps && sessionGps && !suiviTermine(sessionGps)
+        && ['actif', 'a_accepter'].includes(sessionGps.gps_consentement) && (
+        <section className="shrink-0 rounded-[20px] bg-card p-4 shadow-sm" aria-label="Conditions de géolocalisation" role="status">
+          <p className="text-[15px] font-semibold">Conditions de géolocalisation à lire</p>
+          <p className="mt-1 text-[14px]">Elles n&apos;ont pas pu être chargées. Votre position n&apos;est pas
+            relevée tant que vous ne les avez pas acceptées.</p>
+          <Button variant="outline" className="mt-2 min-h-11" onClick={() => setEssaiGps((n) => n + 1)}>
+            Réessayer
+          </Button>
+        </section>
+      )}
       {courant && <JourneesFinies finis={finis} />}
       {courant && <ChantierEnCours stop={arretAvecSaisies(courant, saisies)} onToit={versLeToit} onLigne={ouvrirLigne}
         gps={sessionGps && (
           <div className="ch-journee__gps">
-            <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps} compact
+            {/* L'accord de la personne connectée décide seul ; donné ici, il l'emporte aussi sur une
+                tournée lue avant lui (T4-J4). Pas encore de réponse : ni suivi, ni puce. */}
+            <GpsTrackingToggle key={sessionGps.id} compact
+              intervention={{ ...sessionGps, gps_consentement: consentementGps?.statut !== 'actif'
+                ? consentementGps?.statut ?? null
+                : sessionGps.gps_consentement === 'a_accepter' ? 'actif' : sessionGps.gps_consentement }}
               journeeFinie={suiviTermine(sessionGps)} />
           </div>)} />}
       {/* Revue chantier 26/10/2026 — suivi de position de l'intervention EN
@@ -894,7 +980,7 @@ export default function MaJourneePage() {
           (figé 14 : aucun suivi caché), à 13 px ; verdict P4 n°1 (2) — dans le
           rang « À faire sur ce chantier » (le suivi est celui du chantier, pas de
           demain), sans prendre de hauteur. */}
-      {!loading && <Ensuite demain={demain} />}
+      {!loading && <Ensuite demain={demain} materiel={materielDemain} />}
       {/* Rejeu P4 n°1 (6) — la réponse (envoyée, ou refus en clair) prend la PLACE
           du bouton, à la même hauteur : l'écran tient toujours en 844 px. */}
       {courant && (manqueInfo ? (
@@ -1377,15 +1463,27 @@ function InterventionFlowSheet({
 export function FinDeJourneePage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const telephone = useEstTelephone()
   const peutLire = useDroitMetier('installation_voir')
   const today = useMemo(() => todayISO(), [])
   const [rows, setRows] = useState(null)
+  const [nonLue, setNonLue] = useState(false)
   const load = useCallback(() => (!peutLire ? Promise.resolve([]).then((s) => { setRows(s); return s })
     : installationsApi.getMaTournee(today)
-      .then((r) => { const stops = r.data?.stops ?? []; setRows(stops); return stops })
-      .catch(() => readCache.get('tournee', today)
-        .then((entree) => { const stops = entree?.data ?? []; setRows(stops); return stops })
-        .catch(() => { setRows([]); return [] }))), [today, peutLire])
+      .then((r) => {
+        const stops = r.data?.stops ?? []
+        // Verdict du tour 3 — ouvert par son adresse, l'écran garde aussi sa copie : sans elle, terminer sans
+        // réseau le vidait.
+        Promise.resolve(readCache.put('tournee', today, stops)).catch(() => undefined)
+        setNonLue(false); setRows(stops); return stops
+      })
+      // Une panne ne retire jamais ce qui est affiché.
+      .catch(() => readCache.get('tournee', today).catch(() => null)
+        .then((entree) => {
+          setNonLue(!entree)
+          setRows((avant) => (avant?.length ? avant : entree?.data ?? []))
+          return entree?.data ?? []
+        }))), [today, peutLire])
   useEffect(() => { load() }, [load])
   const { indiceStatut, onFieldChanged } = useStatutAuto(load)
   const [consentement, setConsentement] = useState(null)
@@ -1397,7 +1495,7 @@ export function FinDeJourneePage() {
     return () => { vivant = false }
   }, [])
   if (consentementBloquant(consentement)) {
-    return <ConsentementGpsBloquant consentement={consentement}
+    return <ConsentementGpsBloquant consentement={consentement} barre={telephone ? <BarreJournee /> : null}
       onAccepte={(data) => { setConsentement(data ?? { ...consentement, statut: 'actif' }); load() }} />
   }
   const stop = rows?.find((r) => String(r.id) === String(id))
@@ -1406,6 +1504,9 @@ export function FinDeJourneePage() {
       <AppLockGate />
       {rows === null ? (
         <p className="flex items-center gap-2 p-4 text-sm"><Spinner className="size-4" /> Chargement…</p>
+      ) : !stop && nonLue ? (
+        <p role="status" className="p-4 text-sm">Journée non chargée : pas de réseau, ou serveur injoignable.{' '}
+          <button type="button" className="min-h-12 underline" onClick={load}>Réessayer</button></p>
       ) : !stop ? (
         <p className="p-4 text-sm">Cette intervention n'est pas dans votre journée.{' '}
           <Link to="/ma-journee" className="underline">Ma journée</Link></p>

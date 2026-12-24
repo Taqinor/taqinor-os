@@ -402,9 +402,10 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     render(<MemoryRouter><SurLeToit intervention={{ ...STOP, arrivee_site_le: instant }} /></MemoryRouter>)
     await screen.findByText('3 sur 3')
     expect(screen.getByRole('button', { name: `Arrivée, faite : ${attendu}. Rouvrir` })).toBeInTheDocument()
-    // « Tout le détail », onglet Trajet : la date et l'heure par le même formateur.
+    // La feuille « Arrivée », ouverte sur place : l'heure par le même formateur.
     await userEvent.click(screen.getByRole('button', { name: /^Arrivée, faite/ }))
-    expect(await screen.findByText(new RegExp(`${attendu}$`))).toBeInTheDocument()
+    const feuille = await screen.findByRole('dialog', { name: 'Arrivée' })
+    expect(within(feuille).getByText(new RegExp(`${attendu}$`))).toBeInTheDocument()
   })
 
   it('verdict tour 1 — une étape cochée par erreur se décoche dans la liste entière, ouverte ici', async () => {
@@ -437,12 +438,13 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(await screen.findByText('Ma journée')).toBeInTheDocument()
   })
 
-  it('verdict tour 1 — photos sans emplacement : « prises » (serveur 6 + 1 en file) à côté de « 0 sur 6 »', async () => {
+  it('verdict tour 3 — photos sans emplacement : un seul compte, « 0 sur 6 », sans « prises »', async () => {
     api.getPhotos.mockResolvedValue({ data: { groupes: {}, autres: [{ cle: 'vieux', photos: [{ id: 1 }, { id: 2 }] }],
       sans_creneau: [3, 4, 5, 6].map((id) => ({ id })), obligatoires_manquants: [] } })
     const stop = { ...STOP, photos_demandees: { faits: 0, total: 6 }, bilan_du_jour: { ...STOP.bilan_du_jour, photos: 6 } }
     const { container } = render(<MemoryRouter><SurLeToit intervention={stop} /></MemoryRouter>)
-    await waitFor(() => expect(container.querySelector('[data-compteur="photos"]')).toHaveTextContent('7 prises0 sur 6'))
+    await waitFor(() => expect(container.querySelector('[data-compteur="photos"]')).toHaveTextContent('0 sur 6'))
+    expect(container.querySelector('[data-compteur="photos"]')).not.toHaveTextContent('prise')
   })
 
   it('verdict tour 1 — libellé long marqué pour deux lignes ; après l’arrivée, « Check-in » n’est plus plein', async () => {

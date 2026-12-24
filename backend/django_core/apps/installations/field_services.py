@@ -303,9 +303,9 @@ def _sync_materiel(prep):
                 for li in prep.materiel.all()}
     seen = set()
     from apps.stock.selectors import get_produit_scoped
+    from apps.stock.selectors_prestation import est_prestation
     from apps.stock.services import en_commande_chantier_par_statut
     from .selectors import quantites_deja_sorties_chantier, reservations_anterieures_map
-    from .services import _nature_ligne_bom
     anterieures = reservations_anterieures_map(installation)
     en_commande_envoye, _brouillon = en_commande_chantier_par_statut(
         installation)
@@ -318,10 +318,9 @@ def _sync_materiel(prep):
         if b['produit_id']:
             produit = get_produit_scoped(company, b['produit_id'])
         # Rejeu V2 — une PRESTATION ne se charge pas et ne « manque » pas
-        # (préparation, « Il me manque ») : même règle de nature que « À
-        # charger » (``materiel_chantiers._a_charger``), lue AUSSI sur la catégorie
-        # du jour (rejeu 3 : nature « materiel » gelée avant le classement).
-        if 'service' in (b.get('nature'), _nature_ligne_bom(produit)):
+        # (préparation, « Il me manque ») : LA définition du stock, celle
+        # du besoin et d'« À charger » (nature gelée, catégorie du jour, rôle, nom).
+        if est_prestation(produit, b.get('nature')):
             continue
         key = (produit.id if produit else None, b['designation'])
         seen.add(key)

@@ -103,15 +103,17 @@ def _point_du_client(confirmation):
 def _assembler(installation, resume, etat, faits, montants, ecrire=False, fiche=False):
     """Rejeu R2 — « Date et équipe » n'est acquis qu'avec une date ET une
     équipe (``entete_chantier.equipes_des_chantiers``) ; sans équipe, la valeur le dit."""
+    from .carte_chantier import date_de_pose_dite
     acompte, equipe = faits['acompte'], faits['equipe']
-    date = faits.get('debut_pose') or faits['date']
+    date = date_de_pose_dite(faits)  # S3 — la date de la carte et de l'en-tête
     points = [
         ('acompte', acompte, 'Acompte reçu',
          etat['paye_ttc'] if acompte and montants and etat else None),
         # MAT-1 — « complet » = ni manque ni article encore en route (la même
         # règle que l'écran Matériel : ``carte_chantier.comptes_materiel``).
         ('materiel', faits['etat_materiel'] not in ('a_commander', 'en_route'), 'Matériel complet',
-         f"{resume['lignes_ok']} / {resume['lignes_total']}" if resume else None),
+         f"{resume['lignes_ok']} / {resume['lignes_total']}"
+         if resume and resume['lignes_total'] else None),
         ('dossier_82_21', faits['dossier_ok'], 'Dossier réseau (loi 82-21)',
          faits['dossier_detail']),
         ('date_equipe', date is not None and equipe is not None, 'Date et équipe',
@@ -161,7 +163,7 @@ def _confirmer_avec(installation):
 def _prochaine(installation, faits, montants, ecrire=False):
     """L'étape décidée par ``carte_chantier.etape_utile``, avec le titre, le
     détail et le geste de la fiche. ``None`` : annulé ou clôturé."""
-    from .carte_chantier import _pluriel, etape_utile
+    from .carte_chantier import _pluriel, etape_utile, phrase_finie
     if installation.annule:
         return None
     cle, _niveau, phrase = etape_utile(installation, faits)
@@ -190,16 +192,17 @@ def _prochaine(installation, faits, montants, ecrire=False):
     elif cle == 'fixer_reception':
         libelle, geste = 'Fixer la réception avec le client', 'fixer_reception'
         if installation.date_reception:
-            detail = f'Réception notée le {_jour(installation.date_reception)}.'
+            detail = phrase_finie(f'Réception notée le {_jour(installation.date_reception)}')
     elif cle == 'facturer_etape':
-        # La tranche vraiment due, celle de la carte ; à défaut la première
-        # échéance. « À facturer » et « à encaisser » se comparent par la CLÉ
-        # de l'échéancier. Déjà facturée mais pas payée : la phrase de la carte.
-        echeances = faits['echeances']
-        cle_due = faits.get('tranche_due_cle') or (echeances[0]['cle'] if echeances else None)
-        a_facturer = next((e['libelle'] for e in echeances if e['cle'] == cle_due), None)
+        # La tranche vraiment due, celle que la carte nomme, et elle seule :
+        # sans ``ventes_voir`` la carte n'en nomme aucune, la fiche non plus
+        # (S7). « À facturer » et « à encaisser » se comparent par la CLÉ de
+        # l'échéancier. Déjà facturée mais pas payée : la phrase de la carte.
+        cle_due = faits.get('tranche_due_cle')
+        a_facturer = next((e['libelle'] for e in faits['echeances']
+                           if cle_due and e['cle'] == cle_due), None)
         libelle = f'Facturer : {a_facturer}' if a_facturer else phrase
-        detail, geste = f'{phrase}.' if a_facturer else None, 'facturer_etape'
+        detail, geste = phrase_finie(phrase) if a_facturer else None, 'facturer_etape'
     else:
         reserves = faits.get('reserves_ouvertes') or 0
         libelle, geste = 'Clôturer le chantier', None

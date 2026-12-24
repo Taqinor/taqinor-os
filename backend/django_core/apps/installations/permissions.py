@@ -64,6 +64,13 @@ ACTIONS_FICHE_DU_BUREAU = frozenset({
 })
 
 
+#: Critique tour 3 — gestes du bureau gardés AVANT toute permission d'action
+#: (leur permission déclarée, propre à chacun, reste telle quelle) : créer la
+#: chaîne d'interventions standard, commander le besoin, supprimer le chantier.
+ACTIONS_DU_BUREAU_AVANT_TOUT = frozenset({
+    'creer_interventions_standard', 'commander_besoin', 'destroy'})
+
+
 def peut_modifier_la_fiche(user):
     """LA règle unique (garde de l'écriture ET drapeau servi ``peut_modifier``
     des cartes de liste / planning) : ne dépend que du compte, jamais d'un
@@ -92,7 +99,9 @@ class FicheReserveeAuBureau(BasePermission):
     hérité sans rôle fin, ni superutilisateur n'est touché — le Directeur
     n'est donc jamais bloqué (``core/passe_outre.py`` inchangé)."""
 
-    message = 'Seul le bureau modifie la fiche du chantier.'
+    # Le code machine que la grille des rôles attend de tout refus de droit.
+    message = {'detail': 'Seul le bureau modifie la fiche du chantier.',
+               'code': 'droit_manquant'}
 
     def has_permission(self, request, view):
         return peut_modifier_la_fiche(getattr(request, 'user', None))
@@ -109,6 +118,9 @@ class FicheReserveeAuBureau(BasePermission):
 
 #: La phrase de l'écran et du refus : une seule source.
 PHRASE_VUE_ETAT = "Vous voyez l'état du chantier. Le détail est suivi par le bureau."
+
+#: Le corps du 403 servi au lecteur de l'état, partout (code machine compris).
+REFUS_VUE_ETAT = {'detail': PHRASE_VUE_ETAT, 'code': 'droit_manquant'}
 
 #: Seules lectures ouvertes au lecteur de l'état (actions de ``InstallationViewSet``).
 ACTIONS_DE_L_ETAT = frozenset({'list', 'retrieve'})
@@ -157,7 +169,7 @@ class LectureDeLEtatSeulement(BasePermission):
     ``ecritures_de_l_etat``) passent ; tout le reste (autres lectures,
     écritures, autres routes du module) → 403. Tout autre compte : sans effet."""
 
-    message = PHRASE_VUE_ETAT
+    message = REFUS_VUE_ETAT
 
     def has_permission(self, request, view):
         if not lit_seulement_l_etat(getattr(request, 'user', None)):
@@ -168,3 +180,21 @@ class LectureDeLEtatSeulement(BasePermission):
         return (request.method in ('GET', 'HEAD', 'OPTIONS')
                 and action in (tuple(getattr(view, 'actions_de_l_etat', ()))
                                + tuple(getattr(view, 'lectures_ventes_conservees', ()))))
+
+
+class GardesDEntree(BasePermission):
+    """Les refus servis AVANT toute permission d'action de la vue chantier :
+    le lecteur de l'état (``LectureDeLEtatSeulement``), puis le rôle
+    Technicien sur ``ACTIONS_DU_BUREAU_AVANT_TOUT`` (403 ``droit_manquant``).
+    ``message`` porte le refus de la garde qui a parlé."""
+
+    def has_permission(self, request, view):
+        etat = LectureDeLEtatSeulement()
+        if not etat.has_permission(request, view):
+            self.message = etat.message
+            return False
+        if (getattr(view, 'action', None) in ACTIONS_DU_BUREAU_AVANT_TOUT
+                and not peut_modifier_la_fiche(getattr(request, 'user', None))):
+            self.message = FicheReserveeAuBureau.message
+            return False
+        return True

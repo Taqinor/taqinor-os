@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { LayoutGrid, MoreHorizontal, Sun } from 'lucide-react'
 import { useActiveApp, HOME_MENU_PATH } from '../../../lib/apps/ActiveAppContext'
 import { VoletSurPlace } from '../InterventionFieldExecution'
@@ -28,10 +28,13 @@ const COLONNES = (
 
 export default function BarreJournee({ actions = [] }) {
   const app = useActiveApp()
+  const { pathname } = useLocation()
   const [plus, setPlus] = useState(false)
   const items = app?.items ?? []
   const chantiers = items.some((i) => i.to === CHANTIERS)
   const autres = items.filter((i) => i.to !== JOURNEE && !(chantiers && i.to === CHANTIERS))
+  // Un écran rangé sous « Plus » (Matériel…) allume « Plus » : on sait toujours où l'on est.
+  const dansPlus = autres.some((i) => i.to === pathname)
   const onglet = ({ isActive }) => `ch-barre__onglet${isActive ? ' is-actif' : ''}`
   const picto = (icone) => <span className="ch-barre__pastille" aria-hidden="true">{icone}</span>
   return (
@@ -44,7 +47,7 @@ export default function BarreJournee({ actions = [] }) {
           <NavLink to={CHANTIERS} end className={onglet}>
             {picto(COLONNES)}<span>Mes chantiers</span>
           </NavLink>)}
-        <button type="button" className="ch-barre__onglet" aria-haspopup="dialog" onClick={() => setPlus(true)}>
+        <button type="button" className={onglet({ isActive: dansPlus })} aria-haspopup="dialog" onClick={() => setPlus(true)}>
           {picto(<MoreHorizontal className="size-5" />)}<span>Plus</span>
         </button>
       </nav>

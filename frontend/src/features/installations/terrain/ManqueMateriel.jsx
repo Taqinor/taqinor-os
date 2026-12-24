@@ -14,6 +14,11 @@ import { VoletSurPlace } from '../InterventionFieldExecution'
    besoin du réseau : hors ligne, c'est dit et rien ne part. */
 const HORS_LIGNE = 'Pas de réseau : la demande de matériel demande du réseau. Rien n’est envoyé ; réessayez dès qu’il revient.'
 
+// T4-J5 — une prestation ne manque pas : le serveur ne sert pas la nature de la ligne, on
+// écarte les intitulés de service (« Installation et mise en service », « Transport »).
+const PRESTATION = /^(installation|mise en service|pose|transport|livraison|main[- ]d.(œ|oe)uvre|déplacement|étude)(?![\p{L}])/iu
+const estArticle = (m) => !!m?.designation && !PRESTATION.test(m.designation.trim())
+
 function refusEnClair(err) {
   const statut = err?.response?.status
   if (!err?.response) return HORS_LIGNE
@@ -37,7 +42,7 @@ export default function ManqueMateriel({ stop, libelleIntervention, ouvert, onFe
     if (!ouvert || !stop?.id) return undefined
     let vivant = true
     installationsApi.getPreparation(stop.id)
-      .then((r) => { if (vivant) setMateriel((r?.data?.materiel ?? []).filter((m) => m?.designation)) })
+      .then((r) => { if (vivant) setMateriel((r?.data?.materiel ?? []).filter(estArticle)) })
       .catch(() => { if (vivant) setMateriel([]) })
     return () => { vivant = false }
   }, [ouvert, stop?.id])

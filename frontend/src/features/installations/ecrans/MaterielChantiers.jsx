@@ -10,6 +10,7 @@ import { usePermissionAchats } from '../../stock/useVoitPrixAchat'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, toast } from '../../../ui'
 import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../sav/useDroitMetier'
+import useLitChantiers from '../useLitChantiers'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 import toutesLesPages from '../../../pages/parametres/toutesLesPages'
@@ -44,11 +45,32 @@ const mesure = (l) => {
 }
 const unite = (l) => { const u = mesure(l).unite; return u ? ` ${u}` : '' }
 const de = (l) => (unite(l) ? (/^[aeiouyéèêh]/i.test(mesure(l).designation) ? 'd’' : 'de ') : '')
-const deLigne = (l) => `${l.quantite}${unite(l)} ${de(l)}${minus(mesure(l).designation)}`
+/* « 12 panneaux », « 2 onduleurs hybrides » : seuls ces noms (et l'adjectif qui les
+   suit) prennent le pluriel ; une marque ou un modèle n'est jamais accordé. */
+const NOM = 'panneau|tableau|coffret|rail|crochet|onduleur|batterie|connecteur|module|structure|support|fixation|disjoncteur|parafoudre|pompe|variateur'
+const ACCORD = new RegExp(`^((?:micro-)?(?:${NOM}))((?: (?:solaire|hybride|photovolta[iï]que|monophasé|triphasé))*)(?![\\p{L}-])`, 'iu')
+const accord = (l) => {
+  const nom = minus(mesure(l).designation)
+  if (!(Number(l.quantite) > 1) || unite(l)) return nom
+  return nom.replace(ACCORD, (_, n, adj) => `${n}${/eau$/i.test(n) ? 'x' : 's'}${adj.replace(/(\S)(?= |$)/g, '$1s')}`)
+}
+const deLigne = (l) => `${l.quantite}${unite(l)} ${de(l)}${accord(l)}`
+/* Un article sans stock n'est pas « à charger », il est MANQUANT, même commandé et
+   en route : l'état de chaque ligne est SERVI (`a_charger.equipes[].lignes[].etat`),
+   jamais recalculé ici ; la même lecture tient la carte, le papier et la vue réduite. */
+const separer = (lignes) => ({
+  aCharger: lignes.filter((l) => l.etat !== 'manquant'),
+  manquants: lignes.filter((l) => l.etat === 'manquant'),
+})
 const plur = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`
 const fiche = (id) => `/chantiers?id=${id}`
 // Recherche sans accent ni casse, dans les DEUX sens (« cablerie » trouve « Câblerie »).
-const norme = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+// Le pluriel ne compte pas non plus (« panneaux » trouve « Panneau »).
+const norme = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/([a-z]{2})[sx](?![a-z0-9])/g, '$1')
+/* Un article se trouve par sa désignation ET par le nom courant de sa famille
+   (« coffret » trouve « Tableau de protection AC/DC »). */
+const FAMILLES = [[/tableau|armoire|protection/, 'coffret'], [/coffret|armoire/, 'tableau'], [/module|photovolta/, 'panneau'], [/\bfil\b/, 'cable'], [/crochet|rail|support/, 'fixation structure'], [/variateur/, 'pompage'], [/pompe/, 'pompage']]
+const article = (designation) => { const n = norme(designation); return [n, ...FAMILLES.filter(([re]) => re.test(n)).map(([, nom]) => nom)].join(' ') }
 const filtre = (q, ...champs) => !q || champs.some((c) => norme(c).includes(q))
 
 const PASTILLE = {
@@ -243,6 +265,7 @@ function GesteChargement({ c, libelle }) {
     {ouvert && <DialogueChargement c={c} onFermer={() => setOuvert(false)} />}
   </>)
 }
+const precisions = (l) => [['déjà sorti', l.deja_sorti], ['manque', l.manque], ['commandé', l.en_commande_envoye]].filter(([, n]) => n > 0).map(([mot, n]) => `${mot} : ${n}`)
 /* La feuille de papier : seule imprimée quand elle est là (65-materiel.css,
    `@media print` masque tout le reste de la page), invisible à l'écran. Posée
    sur `body`, hors du dialogue et de son voile. Aucun prix. */
@@ -257,7 +280,8 @@ function Feuille({ titre = 'Liste de chargement', sousTitre, blocs }) {
           <p>{b.detail}</p>
           <table>
             <thead><tr><th>Article</th><th>Quantité</th></tr></thead>
-            <tbody>{b.lignes.map((l) => <tr key={l.cle}><td>{mesure(l).designation}{l.deja_sorti > 0 && ` (déjà sorti : ${l.deja_sorti})`}</td><td>{l.quantite}{unite(l)}</td></tr>)}</tbody>
+            {b.lignes.length > 0 && <tbody>{b.lignes.map((l) => <tr key={l.cle}><td>{mesure(l).designation}{precisions(l).map((t) => ` (${t})`)}</td><td>{l.quantite}{unite(l)}</td></tr>)}</tbody>}
+            {b.manquants?.length > 0 && <tbody><tr><th colSpan={2} scope="rowgroup">Manquant, pas en stock</th></tr>{b.manquants.map((l) => <tr key={l.cle}><td>{mesure(l).designation}</td><td>{l.quantite}{unite(l)}</td></tr>)}</tbody>}
           </table>
         </section>
       ))}
@@ -266,8 +290,10 @@ function Feuille({ titre = 'Liste de chargement', sousTitre, blocs }) {
 
 /* `chargement` (ISO) : ouvert depuis « À charger demain matin » pour une sortie
    sans article servi. C'est alors le matériel de TOUT le chantier, et le
-   dialogue le dit : jamais présenté comme le chargement de ce jour-là. */
-function DialogueChargement({ c, chargement, onFermer }) {
+   dialogue le dit : jamais présenté comme le chargement de ce jour-là. Sinon, ouvert
+   depuis un chantier que le serveur dit complet. Les lignes ne portent pas d'état :
+   ce qui y est servi (sorti, manque, commandé) est dit sur la ligne, rien n'en est déduit. */
+function DialogueChargement({ c, chargement, toutSorti, onFermer }) {
   const [lignes, setLignes] = useState(null)
   const [erreur, setErreur] = useState(null)
   useEffect(() => {
@@ -280,8 +306,7 @@ function DialogueChargement({ c, chargement, onFermer }) {
   const quand = c.date_pose ? `pose ${jour(c.date_pose, { weekday: 'long', day: 'numeric', month: 'long' })}` : 'date à fixer'
   const detail = [c.reference, !chargement && quand, c.equipe || 'équipe à choisir'].filter(Boolean).join(' · ')
   const titre = chargement ? 'Matériel du chantier' : 'Liste de chargement'
-  const toutSorti = lignes?.length > 0 && lignes.every((l) => l.deja_sorti >= l.requis)
-  const portee = chargement ? `Tout le matériel du chantier, pas seulement le chargement du ${jour(chargement, { weekday: 'long', day: 'numeric', month: 'long' })}.${toutSorti ? ' Tout est déjà sorti du dépôt.' : ''}` : null
+  const portee = chargement ? `Tout le matériel du chantier, pas seulement le chargement du ${jour(chargement, { weekday: 'long', day: 'numeric', month: 'long' })}.${toutSorti ? ' Tout est déjà sorti du stock.' : ''}` : null
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onFermer() }}>
       <DialogContent className="chantiers-v2 mat-dialogue mat-dialogue--chargement">
@@ -293,15 +318,14 @@ function DialogueChargement({ c, chargement, onFermer }) {
         {!erreur && !lignes && <p role="status">Lecture de la liste…</p>}
         {portee && lignes?.length > 0 && <p role="note">{portee}</p>}
         {lignes?.length === 0 && <p>Nomenclature vide : à renseigner.</p>}
-        {lignes?.length > 0 && <ul className="mat-articles">{lignes.map((l) => {
-          const a = { designation: l.designation, quantite: l.requis }
-          return <li key={l.produit_id ?? l.designation}><strong>{mesure(a).designation}{l.deja_sorti > 0 && <small> déjà sorti : {l.deja_sorti}</small>}</strong><span className="mat-fois">× {a.quantite}{unite(a)}</span></li>
-        })}</ul>}
+        {lignes?.length > 0 && <ul className="mat-articles">{lignes.map((l) => (
+          <li key={l.produit_id ?? l.designation}><strong>{mesure(l).designation}{precisions(l).map((t) => <small key={t}> {t}</small>)}</strong><span className="mat-fois">× {l.requis}{unite(l)}</span></li>
+        ))}</ul>}
         <div className="mat-dialogue__pied">
           <button type="button" className="mat-dialogue__bouton mat-dialogue__bouton--doux" onClick={onFermer}>Fermer</button>
           {lignes?.length > 0 && <button type="button" className="mat-dialogue__bouton" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Imprimer</button>}
         </div>
-        {lignes?.length > 0 && <Feuille titre={titre} sousTitre={portee} blocs={[{ cle: c.installation_id, titre: c.client, detail, lignes: lignes.map((l) => ({ cle: l.produit_id ?? l.designation, designation: l.designation, quantite: l.requis, deja_sorti: l.deja_sorti })) }]} />}
+        {lignes?.length > 0 && <Feuille titre={titre} sousTitre={portee} blocs={[{ cle: c.installation_id, titre: c.client, detail, lignes: lignes.map((l) => ({ ...l, cle: l.produit_id ?? l.designation, quantite: l.requis })) }]} />}
       </DialogContent>
     </Dialog>
   )
@@ -353,10 +377,9 @@ function TuileEnPose({ p }) {
   return <><span>pose</span><strong>{jour(p.date_pose, { day: 'numeric' })}</strong></>
 }
 
-/* La demande de l'équipe : la chose et sa quantité. Une demande envoyée du terrain
-   porte pour objet « Besoin non prévu — intervention #4 » ; ses articles sont lus
-   sur la demande d'achat elle-même (`da`). Tout autre objet, tapé par quelqu'un,
-   est dit tel quel. Aucun prix lu. */
+/* La demande de l'équipe : la chose et sa quantité, jamais l'objet du document. Tous
+   ses articles sont lus sur la demande d'achat (`da`), à défaut le premier, servi avec
+   le chantier. Sans article : l'objet tapé par quelqu'un, jamais « … intervention #4 ». */
 const OBJET_TERRAIN = /^Besoin non prévu — intervention #\d+$/
 function quandDemandee(iso, aujourdhui) {
   const t = new Date(iso ?? NaN)
@@ -365,19 +388,20 @@ function quandDemandee(iso, aujourdhui) {
   if (t.getHours() < 12) return ' ce matin'
   return t.getHours() < 18 ? ' cet après-midi' : ' ce soir'
 }
-function texteDemande(libelle, da, aujourdhui) {
-  if (!OBJET_TERRAIN.test(libelle)) return libelle
-  const articles = (da?.lignes ?? []).map((l) => deLigne({ ...l, quantite: Number(l.quantite) })).join(', ')
-  if (!articles) return 'Demande de matériel du chantier'
+function texteDemande(demande, da, aujourdhui) {
+  const lignes = da?.lignes?.length > 0 ? da.lignes : (demande.designation ? [demande] : [])
+  const articles = lignes.map((l) => deLigne({ ...l, quantite: Number(l.quantite) })).join(', ')
+  if (!articles) return !demande.libelle || OBJET_TERRAIN.test(demande.libelle) ? 'Demande de matériel du chantier' : demande.libelle
+  if (!da) return `${articles}, demande du chantier`
   return `${articles}, demande ${/Ma journée/.test(da.note ?? '') ? 'de l’équipe' : 'du chantier'}${quandDemandee(da.date_creation, aujourdhui)}`
 }
 
-function LigneEnPose({ p, da, aujourdhui }) {
+function LigneEnPose({ p, da, demandeId, aujourdhui }) {
   const s = p.series
   // La tuile dit le jour seul (56 px) ; la date entière est dans le détail.
   const pose = !Number.isInteger(p.jour) && p.date_pose ? `pose ${jour(p.date_pose, { weekday: 'short', day: 'numeric', month: 'short' })}` : null
   const detail = [p.equipe || 'équipe à choisir', pose].filter(Boolean).join(' · ')
-  const demande = p.demande?.libelle ? texteDemande(p.demande.libelle, da, aujourdhui) : null
+  const demande = p.demande ? texteDemande(p.demande, da, aujourdhui) : null
   return (
     <li className="mat-ligne">
       <div className="mat-tuile mat-tuile--pose"><TuileEnPose p={p} /></div>
@@ -387,7 +411,7 @@ function LigneEnPose({ p, da, aujourdhui }) {
       </div>
       <Jauge fait={s?.releves} total={s?.attendues} etat="pose" suffixe={`posés${Number.isInteger(p.pourcentage) ? ` · ${p.pourcentage} %` : ''}`} libelle={`${s?.releves} panneaux posés sur ${s?.attendues}`} />
       {p.demande ? <Pastille etat="demande" libelle="Demande" /> : <span className="mat-pastille mat-pastille--vide" />}
-      {p.demande ? <Link className="mat-geste" to={`/chantiers/demandes-achat${da ? `?da=${da.id}` : ''}`}>Voir la demande</Link> : <span className="mat-geste mat-geste--vide" />}
+      {p.demande ? <Link className="mat-geste" to={`/chantiers/demandes-achat${demandeId ? `?da=${demandeId}` : ''}`}>Voir la demande</Link> : <span className="mat-geste mat-geste--vide" />}
     </li>
   )
 }
@@ -520,7 +544,7 @@ const sortie = (e) => [e.type_libelle, Number.isInteger(e.jour_rang) && Number.i
 function SectionCharger({ a_charger, clients }) {
   const [impression, setImpression] = useState(false)
   const [liste, setListe] = useState(null)
-  const litChantiers = useDroitMetier('installation_voir')
+  const litChantiers = useLitChantiers()
   // La feuille existe le temps de l'impression seulement : Ctrl+P sur l'écran reste l'écran.
   const imprimer = () => {
     flushSync(() => setImpression(true))
@@ -529,24 +553,28 @@ function SectionCharger({ a_charger, clients }) {
   }
   if (!a_charger) return null
   const equipes = a_charger.equipes ?? []
+  const listes = new Map(equipes.map((e) => [e, separer(e.lignes ?? [])]))
   const aImprimer = equipes.some((e) => e.lignes?.length > 0)
   return (
     <section className="mat-carte mat-charger" aria-label="À charger demain matin">
       <div className="mat-titre"><h2>À charger demain matin</h2><span>{jour(a_charger.jour, { weekday: 'short', day: 'numeric' })}</span></div>
-      {equipes.length === 0 ? <p className="mat-vide">Aucune équipe ne sort demain.</p> : equipes.map((e) => (
+      <div className="mat-charger__equipes">{equipes.length === 0 ? <p className="mat-vide">Aucune équipe ne sort demain.</p> : equipes.map((e) => (
         <div key={`${e.equipe_id}-${e.installation_id ?? e.chantier}-${e.intervention_id}`} className="mat-equipe"><span className="mat-initiale" aria-hidden="true">{e.initiale || '?'}</span>
           <div><strong title={`${e.equipe || 'équipe à choisir'} — ${e.chantier}`}>{e.equipe || 'équipe à choisir'} — {clients?.get(e.installation_id)?.client ?? e.chantier}</strong>
             {e.lignes?.length > 0
-              ? <span>{e.lignes.map((l, i) => <span key={l.designation}>{i > 0 && ' · '}<b>{l.quantite}</b>{unite(l)} {de(l)}{minus(mesure(l).designation)}</span>)}</span>
+              ? <>
+                {listes.get(e).aCharger.length > 0 && <span>{listes.get(e).aCharger.map((l, i) => <span key={l.designation}>{i > 0 && ' · '}<b>{l.quantite}</b>{unite(l)} {de(l)}{accord(l)}</span>)}</span>}
+                {listes.get(e).manquants.length > 0 && <span><span className="mat-manque">Manquant :</span> {listes.get(e).manquants.map(deLigne).join(', ')}</span>}
+              </>
               : <>
-                <span>{[sortie(e), 'aucun article listé'].filter(Boolean).join(' · ')}</span>
-                {litChantiers && e.installation_id && <button type="button" className="mat-equipe__ouvrir" onClick={() => setListe({ ...clients?.get(e.installation_id), installation_id: e.installation_id, client: clients?.get(e.installation_id)?.client ?? e.chantier, equipe: e.equipe })}>Voir le matériel du chantier</button>}
+                <span>{[sortie(e), e.source === 'deja_sorti' ? 'déjà sorti du stock' : 'aucun article listé'].filter(Boolean).join(' · ')}</span>
+                {litChantiers && e.installation_id && <button type="button" className="mat-equipe__ouvrir" onClick={() => setListe({ ...clients?.get(e.installation_id), installation_id: e.installation_id, client: clients?.get(e.installation_id)?.client ?? e.chantier, equipe: e.equipe, toutSorti: e.source === 'deja_sorti' })}>Voir le matériel du chantier</button>}
               </>}</div></div>
-      ))}
+      ))}</div>
       {aImprimer && <button type="button" className="mat-geste mat-geste--large" onClick={imprimer}><Printer size={17} aria-hidden="true" />Imprimer la liste de chargement</button>}
-      {liste && <DialogueChargement c={liste} chargement={a_charger.jour} onFermer={() => setListe(null)} />}
+      {liste && <DialogueChargement c={liste} chargement={a_charger.jour} toutSorti={liste.toutSorti} onFermer={() => setListe(null)} />}
       {impression && <Feuille sousTitre={`À charger pour le ${jour(a_charger.jour, { weekday: 'long', day: 'numeric', month: 'long' })}`}
-        blocs={equipes.filter((e) => e.lignes?.length > 0).map((e, i) => ({ cle: i, titre: e.chantier, detail: [e.equipe || 'équipe à choisir', sortie(e)].filter(Boolean).join(' · '), lignes: e.lignes.map((l) => ({ ...l, cle: l.designation })) }))} />}
+        blocs={equipes.filter((e) => e.lignes?.length > 0).map((e, i) => ({ cle: i, titre: e.chantier, detail: [e.equipe || 'équipe à choisir', sortie(e)].filter(Boolean).join(' · '), lignes: listes.get(e).aCharger.map((l) => ({ ...l, cle: l.designation })), manquants: listes.get(e).manquants.map((l) => ({ ...l, cle: l.designation })) }))} />}
     </section>
   )
 }
@@ -598,6 +626,9 @@ function Defile({ children, repere, libelle }) {
   )
 }
 
+// Tour 4 (T4-J1) — sans réponse du serveur : dit en clair, relu au retour du réseau.
+const HORS_LIGNE = 'Hors ligne : le matériel se charge avec le réseau. Il s’affichera dès qu’il revient.'
+
 export default function MaterielChantiers(props) {
   const Coque = props.Coque ?? Passe
   useDocumentTitle('Chantiers — Matériel')
@@ -607,8 +638,12 @@ export default function MaterielChantiers(props) {
   const [commande, setCommande] = useState(null)
   const charger = useCallback(() => installationsApi.getChantiersMateriel()
     .then((r) => setEtat({ data: r.data, erreur: null, a: new Date() }))
-    .catch((e) => setEtat((s) => ({ ...s, erreur: e?.response?.data?.detail || 'Le matériel des chantiers n’a pas pu être chargé.' }))), [])
+    .catch((e) => setEtat((s) => ({ ...s, erreur: e?.response?.data?.detail || (e?.response ? 'Le matériel des chantiers n’a pas pu être chargé.' : HORS_LIGNE) }))), [])
   useEffect(() => { charger() }, [charger])
+  useEffect(() => {
+    window.addEventListener('online', charger)
+    return () => window.removeEventListener('online', charger)
+  }, [charger])
 
   const d = etat.data
   // Les demandes d'achat à décider, lues seulement quand un chantier en porte une :
@@ -623,13 +658,16 @@ export default function MaterielChantiers(props) {
     return () => { vivant = false }
   }, [avecDemande, d])
   // Le serveur dit l'objet de la plus récente ; la liste est servie dans cet ordre.
-  const demandeDe = (p) => p.demande && demandes.find((x) => x.chantier === p.installation_id && (x.objet ?? '').trim() === p.demande.libelle)
+  const demandeDe = (p) => p.demande && demandes.find((x) => x.chantier === p.installation_id && ['', p.demande.libelle].includes((x.objet ?? '').trim()))
   const t = norme(q)
   // MAT-3 : un article trouvé (nom ou fournisseur) amène aussi les chantiers qui le demandent.
-  const parArticle = new Set(!t ? [] : (d?.a_commander ?? []).filter((a) => filtre(t, a.designation, a.fournisseur_nom)).flatMap((a) => (a.chantiers ?? []).map((c) => c.installation_id)))
-  const chantiers = (d?.chantiers ?? []).filter((c) => parArticle.has(c.installation_id) || filtre(t, c.client, c.ville, c.reference, ...(c.manque ?? []).map((l) => l.designation)))
-  const enPose = (d?.deja_sur_chantier ?? []).filter((p) => parArticle.has(p.installation_id) || filtre(t, p.client, p.ville, p.reference))
-  const aCommander = (d?.a_commander ?? []).filter((a) => filtre(t, a.designation, a.fournisseur_nom, ...(a.chantiers ?? []).map((c) => c.client)))
+  const parArticle = new Set(!t ? [] : [...(d?.a_commander ?? []), ...(d?.demandes_terrain ?? [])].filter((a) => filtre(t, article(a.designation), a.fournisseur_nom)).flatMap((a) => (a.chantiers ?? []).map((c) => c.installation_id)))
+  const chantiers = (d?.chantiers ?? []).filter((c) => parArticle.has(c.installation_id) || filtre(t, c.client, c.ville, c.reference, ...(c.manque ?? []).map((l) => article(l.designation)), ...(c.designations ?? []).map(article)))
+  const enPose = (d?.deja_sur_chantier ?? []).filter((p) => parArticle.has(p.installation_id) || filtre(t, p.client, p.ville, p.reference, ...(p.designations ?? []).map(article)))
+  const aCommander = (d?.a_commander ?? []).filter((a) => filtre(t, article(a.designation), a.fournisseur_nom, ...(a.chantiers ?? []).map((c) => c.client)))
+  /* Articles demandés du terrain : listés, mais ni comptés ni commandés par le bouton
+     or (`commander-besoin` ne connaît que la nomenclature) ; leur demande se décide. */
+  const duTerrain = (d?.demandes_terrain ?? []).filter((a) => filtre(t, article(a.designation), a.fournisseur_nom, ...(a.chantiers ?? []).map((c) => c.client)))
   const p7 = d?.poses_7_jours
   /* Le compteur du bouton or compte ce qui est listé (après recherche), et le
      dialogue reprend exactement ces articles. */
@@ -672,9 +710,9 @@ export default function MaterielChantiers(props) {
               {phraseTronque(d.tronque) && <p role="note" className="mat-note mat-tronque">{phraseTronque(d.tronque)}</p>}
               <Defile repere=".mat-intertitre" libelle={enPose.length > 0 ? `Déjà sur le chantier : ${enPose.length}` : null}>
                 {chantiers.map((c) => <LigneChantier key={c.installation_id} c={c} onFait={charger} />)}
-                {chantiers.length === 0 && <li className="mat-vide">{t ? 'Aucun chantier ne correspond à la recherche.' : 'Aucune pose à venir.'}</li>}
+                {chantiers.length === 0 && (!t || enPose.length === 0) && <li className="mat-vide">{t ? 'Aucun chantier ne correspond à la recherche.' : 'Aucune pose à venir.'}</li>}
                 {enPose.length > 0 && <li className="mat-intertitre">Déjà sur le chantier</li>}
-                {enPose.map((p) => <LigneEnPose key={p.installation_id} p={p} da={demandeDe(p)} aujourdhui={d.date} />)}
+                {enPose.map((p) => <LigneEnPose key={p.installation_id} p={p} da={demandeDe(p)} demandeId={demandeDe(p)?.id ?? d.demandes_terrain?.find((a) => a.chantiers?.some((c) => c.installation_id === p.installation_id))?.demande_id} aujourdhui={d.date} />)}
               </Defile>
               <p className="mat-pied"><FileText size={16} aria-hidden="true" />La liste de chaque chantier vient du devis signé. Rien n&apos;est à ressaisir.</p>
             </section>
@@ -686,7 +724,11 @@ export default function MaterielChantiers(props) {
                   <li key={a.produit_id}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
                     <div><strong>{mesure(a).designation} <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner'].join(' · ')}</span></div>
                     <span className="mat-stock">en stock : {a.stock_total ?? 'à renseigner'}</span></li>
-                ))}{aCommander.length === 0 && <li className="mat-vide">{t ? 'Aucun article ne correspond à la recherche.' : 'Aucun manque : rien à commander.'}</li>}</Defile>
+                ))}{duTerrain.map((a, i) => (
+                  <li key={`terrain-${a.demande_id}-${i}`}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
+                    <div><strong><Link to={`/chantiers/demandes-achat?da=${a.demande_id}`}>{mesure(a).designation}</Link> <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), 'demande à décider'].join(' · ')}</span></div>
+                    {a.stock_total != null && <span className="mat-stock">en stock : {a.stock_total}</span>}</li>
+                ))}{aCommander.length + duTerrain.length === 0 && <li className="mat-vide">{t ? 'Aucun article ne correspond à la recherche.' : 'Aucun manque : rien à commander.'}</li>}</Defile>
                 {nbArticles > 0 && (peutAcheter ? (<>
                   <button type="button" className="mat-bouton-or" onClick={ouvrir}><ShoppingCart size={18} aria-hidden="true" />Préparer la commande ({plur(nbArticles, 'article', 'articles')})</button>
                   <span className="mat-note">Vous relisez la commande avant tout envoi au fournisseur.</span>

@@ -840,7 +840,7 @@ const installationsApi = {
 
   // ACHT1321 — vue « Matériel » de tous les chantiers (lecture seule, aucun
   // prix). Contrat : contract_samples/chantiers_materiel.json.
-  getChantiersMateriel: () => api.get('/installations/chantiers/materiel/'),
+  getChantiersMateriel: (config) => api.get('/installations/chantiers/materiel/', config),
   // ACHT1301 — compteurs serveur (par étape, filtres, à encaisser) sur TOUS les chantiers.
   getChantiersSynthese: () => api.get('/installations/chantiers/synthese/'),
 
@@ -904,6 +904,14 @@ const installationsApi = {
   // la ligne « client sans nouvelle » d'« Aujourd'hui » disparaît à la relecture.
   noterNouvelleDonnee: (id) =>
     api.post(`/installations/chantiers/${id}/nouvelle-donnee/`, null, { suppressErrorToast: true }),
+  // « Fin de journée » : l'écran garde le geste dans la file et le dit lui-même, jamais « Connexion perdue, réessayez ».
+  retourDepotMuet: (id) => api.post(`/installations/interventions/${id}/retour/`, {}, { suppressErrorToast: true }),
+  noterMuet: (id, body) => api.post(`/installations/chantiers/${id}/noter/`, { body }, { suppressErrorToast: true }),
+  noterInterventionMuet: (id, body) =>
+    api.post(`/installations/interventions/${id}/noter/`, { body }, { suppressErrorToast: true }),
+  getHistoriqueMuet: (id) => api.get(`/installations/chantiers/${id}/historique/`, { suppressErrorToast: true }),
+  getInterventionHistoriqueMuet: (id) =>
+    api.get(`/installations/interventions/${id}/historique/`, { suppressErrorToast: true }),
 }
 
 export default installationsApi

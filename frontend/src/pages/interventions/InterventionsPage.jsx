@@ -138,7 +138,9 @@ function InterventionCard({ it, users, onReassign, onChangeStatus }) {
           </select>
         </div>
       )}
-      {onReassign && (
+      {/* T4-J3 — le menu n'existe que pour qui reçoit la liste des comptes ; sinon le nom, en texte. */}
+      {!users?.length && <p className="kc-card-sub">Technicien : {it.technicien_nom || 'à renseigner'}</p>}
+      {onReassign && users?.length > 0 && (
         <SelectReaffectation valeur={it.technicien} users={users} label="Technicien"
           onChange={(tech) => onReassign(it, tech)} />
       )}
@@ -478,6 +480,7 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
 
           <div className="flex flex-col gap-1">
             <span className="text-muted-foreground">Technicien</span>
+            {!users?.length ? <span className="font-medium">{intervention.technicien_nom || 'à renseigner'}</span> : (
             <Select value={techValue} onValueChange={setTech} disabled={busy}>
               <SelectTrigger aria-label="Technicien">
                 <SelectValue placeholder="— Technicien —" />
@@ -486,7 +489,7 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
                 <SelectItem value={NO_TECH}>— Technicien —</SelectItem>
                 <ItemsUtilisateurs users={users} />
               </SelectContent>
-            </Select>
+            </Select>)}
           </div>
 
           <div className="flex flex-col gap-2">

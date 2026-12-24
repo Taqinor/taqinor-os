@@ -330,7 +330,20 @@ class ContratLot3PlanningTests(TestCase):
         self.assertEqual((libre['jours_occupes'], libre['premier_jour'], libre['dernier_jour']),
                          (0, None, None))
         self.assertEqual([x['cle'] for x in r.data['legende']],
-                         ['confirmee', 'a_confirmer', 'propose', 'indisponible'])
+                         ['confirmee', 'a_confirmer', 'propose', 'indisponible', 'conflit'])
+
+    def test_chaque_etat_que_la_grille_sert_a_son_entree_de_legende(self):
+        """ACHT1527 — « la légende couvre chaque état affiché ». Les états d'une
+        carte : son ``statut`` (littéraux du module), la réponse du client
+        (``a_confirmer``), le conflit et la cellule indisponible. ROUGE sans
+        l'entrée ``conflit`` ; le redevient si un état neuf est servi sans elle."""
+        import re
+        from apps.installations import planning_semaine
+        source = Path(planning_semaine.__file__).read_text(encoding='utf-8')
+        etats = set(re.findall(r"'statut': '([a-z_]+)'", source))
+        self.assertIn('confirmee', etats)
+        etats |= {'a_confirmer', 'conflit', 'indisponible'}
+        self.assertLessEqual(etats, {cle for cle, _libelle in planning_semaine.LEGENDE})
 
     def _membres(self, *noms):
         membres = []
@@ -610,6 +623,90 @@ class RelectureProduitPlanningTests(TestCase):
         self.assertEqual([(c['genre'], c['equipe_id'], c['personnes'])
                           for c in self._get().data['conflits']],
                          [('equipe', self.equipe.id, [])])
+
+    # ── S4 ────────────────────────────────────────────────────────────────
+
+    def test_s4_pose_sans_equipe_suit_l_equipe_du_chantier_sans_conflit(self):
+        """S4 — la pose de mardi n'a personne, celle de lundi est à l'Équipe
+        Hamza : la carte de mardi est sur sa ligne et dans sa charge. L'équipe
+        déduite ne fait pas de conflit avec l'autre chantier de Hamza mardi ;
+        une visite sans personne reste « Sans équipe ». ROUGE sans la
+        correction : la carte de mardi était sur « Sans équipe »."""
+        mardi = LUNDI + datetime.timedelta(days=1)
+        usine, riad = self._chantier('Usine'), self._chantier('Riad')
+        lundi_u = self._interv(usine, LUNDI)
+        mardi_u = self._interv(usine, mardi, equipe=False)
+        mardi_r = self._interv(riad, mardi)
+        visite = Intervention.objects.create(
+            company=self.company, installation=usine, type_intervention='controle',
+            date_prevue=mardi)
+        data = self._get().data
+        cartes = self._cartes(data)
+        self.assertEqual({k: v[0] for k, v in cartes.items()},
+                         {lundi_u.id: 'Équipe Hamza', mardi_u.id: 'Équipe Hamza',
+                          mardi_r.id: 'Équipe Hamza', visite.id: 'Sans équipe'})
+        self.assertEqual(data['conflits'], [])
+        self.assertFalse(any(c['conflit'] for _nom, c in cartes.values()))
+        charge = next(c for c in data['charge'] if c['equipe_id'] == self.equipe.id)
+        self.assertEqual((charge['nb_cartes'], charge['nb_chantiers'], charge['jours_occupes'],
+                          charge['jours_en_double']), (3, 2, 2, []))
+
+    def test_s4_pose_datee_sans_intervention_suit_l_equipe_du_chantier(self):
+        """S4 — une date de pose seule, et une intervention de pose encore
+        sans date à l'Équipe Hamza : la fiche dit « Équipe Hamza », la carte
+        datée est sur sa ligne. ROUGE sans la correction : « Sans équipe »."""
+        from apps.installations.entete_chantier import equipe_du_chantier
+        inst = self._chantier('Villa', statut=Installation.Statut.PLANIFIE,
+                              date_pose_prevue=LUNDI)
+        self._interv(inst, None)
+        self.assertEqual(equipe_du_chantier(inst), 'Équipe Hamza')
+        data = self._get().data
+        self.assertEqual(
+            [(e['nom'], c['installation_id'], c['intervention_id'])
+             for e in data['equipes'] for j in e['jours'] for c in j['cartes']],
+            [('Équipe Hamza', inst.id, None)])
+        self.assertNotIn('Sans équipe', [e['nom'] for e in data['equipes']])
+
+    def test_n4_pose_heritee_un_jour_d_absence_sur_la_ligne_indisponible(self):
+        """N4 — l'Équipe Hamza, absente mardi, hérite de la pose de mardi (sans
+        personne) : la carte est sur sa ligne et mardi y est un jour
+        indisponible, ce que dit aussi « À régler » (``pose_a_deplacer``).
+        Garde de la parité ; ROUGE si la carte retombe sur « Sans équipe »."""
+        from apps.installations.models import IndisponibiliteRessource
+        self.equipe.membres.set([self._technicien('Omar', 'Idrissi')])
+        mardi = LUNDI + datetime.timedelta(days=1)
+        inst = self._chantier('Usine')
+        self._interv(inst, LUNDI)
+        heritee = self._interv(inst, mardi, equipe=False)
+        IndisponibiliteRessource.objects.create(
+            company=self.company, equipe=self.equipe, type_indispo='conge',
+            date_debut=mardi, date_fin=mardi)
+        data = self._get().data
+        self.assertEqual(self._cartes(data)[heritee.id][0], 'Équipe Hamza')
+        charge = next(c for c in data['charge'] if c['equipe_id'] == self.equipe.id)
+        self.assertEqual(charge['jours_indisponibles'], [mardi.isoformat()])
+
+    def test_date_estampillee_n_est_pas_une_pose_de_la_grille(self):
+        """Une date seulement estampillée au clic n'est pas une pose : le
+        chantier reste « À placer », sans carte ; son jumeau à la date saisie a
+        sa carte. ROUGE si ``_dates_sans_intervention`` lit la colonne brute."""
+        from apps.installations.date_de_pose import CLE_ESTAMPILLE
+        champs = {'statut': Installation.Statut.PLANIFIE, 'date_pose_prevue': LUNDI}
+        estampille = self._chantier(
+            'Villa', custom_data={CLE_ESTAMPILLE: LUNDI.isoformat()}, **champs)
+        saisi = self._chantier('Riad', **champs)
+        data = self._get().data
+        self.assertEqual([c['installation_id'] for e in data['equipes']
+                          for j in e['jours'] for c in j['cartes']], [saisi.id])
+        self.assertEqual([x['installation_id'] for x in data['a_placer']], [estampille.id])
+
+    def test_conflit_id_servi_sur_chaque_conflit(self):
+        """Chaque entrée de ``conflits[]`` porte son identité stable
+        (``synthese_chantiers.conflit_id``). ROUGE sans la clé."""
+        self._interv(self._chantier('Usine'), LUNDI)
+        self._interv(self._chantier('Riad'), LUNDI)
+        self.assertEqual([c['conflit_id'] for c in self._get().data['conflits']],
+                         [f'{LUNDI.isoformat()}:equipe:{self.equipe.id}'])
 
     # ── G3 ────────────────────────────────────────────────────────────────
 

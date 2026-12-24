@@ -142,6 +142,29 @@ class ActionLayoutTest(BaseApiCalepinage):
         reponse = self._poster(self.calepinage.pk, LAYOUT, api=self.api_sans)
         self.assertEqual(reponse.status_code, 403)
 
+    def test_le_technicien_lit_la_conception_mais_ne_l_enregistre_pas_403(self):
+        """Lot 69 (C108-13) — le Technicien, dans SA visite, ouvre la conception ; l'enregistrer entière est
+        refusé par le serveur, quoi que l'écran montre, et rien n'est écrit."""
+        from django.contrib.auth import get_user_model
+
+        from apps.crm.models import Lead
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
+        from apps.visites.models import VisiteTerrain
+
+        societe = self.calepinage.company
+        role = Role.objects.create(company=societe, nom='C10813 Technicien', permissions=list(TECHNICIEN_PERMISSIONS))
+        tech = get_user_model().objects.create_user(username='c10813-tech', password='x', company=societe, role=role)
+        lead = Lead.objects.create(company=societe, nom='C10813')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(lead_id=lead.pk)
+        VisiteTerrain.objects.create(company=societe, lead=lead, commercial=tech)
+        api = self._client(tech)
+        self.assertEqual(api.get(url_layout(self.calepinage.pk)).status_code, 200)
+        reponse = self._poster(self.calepinage.pk, LAYOUT, api=api)
+        self.assertEqual(reponse.status_code, 403, reponse.data)
+        self.calepinage.refresh_from_db()
+        self.assertIsNone(self.calepinage.roof_layout)
+
     def test_caractere_nul_en_cle_ou_en_valeur_est_un_conflit_409(self):
         """ENF11 (api-fuzz-full 24/10) : le document est un objet libre, un
         NUL (clé OU texte imbriqué) ne se dit pas au schéma -> 409, jamais 400

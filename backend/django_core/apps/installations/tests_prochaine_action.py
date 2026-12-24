@@ -509,6 +509,25 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         carte, _fiche = self._etat_et_action(inst, sans_ventes)
         self.assertEqual(carte['libelle'], 'Solde à encaisser')
 
+    def test_s7_sans_ventes_voir_la_fiche_ne_nomme_aucune_tranche(self):
+        """S7 — rien n'est facturé, le compte n'a pas ``ventes_voir``. Échoue
+        sans la correction : la carte disait « Solde à encaisser », la fiche
+        « Facturer : Acompte » (première échéance prise à défaut). Avec le
+        droit, les deux nomment la même tranche."""
+        from apps.roles.models import Role
+        inst, _devis, _client = _receptionne_vendu(self.company, self.user)
+        sans_ventes = User.objects.create_user(
+            username=f'acht1512-s7-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.create(company=self.company, nom='Sans ventes S7',
+                                     permissions=['installation_voir']))
+        carte, fiche = self._etat_et_action(inst, sans_ventes)
+        self.assertEqual(carte['libelle'], 'Solde à encaisser')
+        self.assertEqual((fiche['cle'], fiche['libelle'], fiche['detail']),
+                         ('facturer_etape', carte['libelle'], None))
+        carte, fiche = self._etat_et_action(inst, self.user)
+        self.assertEqual((carte['libelle'], fiche['libelle']),
+                         ('Acompte à encaisser', 'Facturer : Acompte'))
+
     def test_a_facturer_et_a_encaisser_se_comparent_par_la_cle(self):
         """Deux livraisons du même libellé : la première est facturée et
         impayée, la seconde reste à facturer. La fiche dit d'encaisser, pas de
@@ -893,6 +912,47 @@ class ComplementsDetailTests(TestCase):
         self.assertEqual(set(pose['jour']), set(contrat['jour']))
         Intervention.objects.filter(pk=poses[1].pk).delete()
         self.assertEqual(lire()[0], {**attendu, 'jour': None})
+
+    def test_m3_etape_en_cours_au_premier_jour_de_pose_partout(self):
+        """M3 — pose commencée il y a trois jours, « En cours » cliqué
+        aujourd'hui. Échoue sans la correction : la frise de la fiche datait
+        l'étape du clic noté au journal, l'en-tête et la page du client du
+        premier jour de pose. Installé ensuite, la date reste ; sans aucune
+        pose datée, le clic est la seule source."""
+        from apps.installations.models import InstallationActivity, Intervention
+        from apps.installations.suivi_client import suivi_client
+        jour = timezone.localdate()
+        premier = jour - datetime.timedelta(days=3)
+
+        def poser(**champs):
+            Installation.objects.filter(pk=self.inst.pk).update(**champs)
+
+        def en_cours(etapes):
+            return next(e['date'] for e in etapes if e['cle'] == 'en_cours')
+        poser(statut=Installation.Statut.EN_COURS, date_pose_prevue=premier,
+              date_pose_fin_prevue=None, date_materiel_commande=None,
+              date_signature=premier - datetime.timedelta(days=20))
+        for date, statut in ((premier, 'terminee'), (jour, 'a_preparer')):
+            Intervention.objects.create(
+                company=self.company, installation=self.inst, type_intervention='pose',
+                date_prevue=date, statut=statut)
+        InstallationActivity.objects.create(
+            company=self.company, installation=self.inst,
+            kind=InstallationActivity.Kind.MODIFICATION, field='statut',
+            new_value=str(Installation.Statut.EN_COURS.label))
+        data = self._detail()
+        client = suivi_client(Installation.objects.get(pk=self.inst.pk))
+        self.assertEqual(
+            [en_cours(data['frise']), data['equipe_pose']['date_debut'],
+             client['pose']['date_debut'], en_cours(client['etapes'])],
+            [premier.isoformat()] * 4)
+        poser(statut=Installation.Statut.INSTALLE)
+        client = suivi_client(Installation.objects.get(pk=self.inst.pk))
+        self.assertEqual([en_cours(self._detail()['frise']), en_cours(client['etapes'])],
+                         [premier.isoformat()] * 2)
+        Intervention.objects.filter(installation=self.inst).delete()
+        poser(statut=Installation.Statut.EN_COURS, date_pose_prevue=None)
+        self.assertEqual(en_cours(self._detail()['frise']), jour.isoformat())
 
     def test_signe_lit_l_acceptation_du_devis_avant_la_creation(self):
         Installation.objects.filter(pk=self.inst.pk).update(date_signature=None)

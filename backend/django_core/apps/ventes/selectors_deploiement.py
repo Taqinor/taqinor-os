@@ -75,11 +75,16 @@ CLE_SCHEMA_TEXTES_ENTIERS = 'en-service:ventes.schema_textes_entiers'
 #: R104-15 du 23/12/2026 — même mécanisme, clé PROPRE à la règle « la page Étude ne
 #: sort que si elle porte une donnée saisie » : un devis envoyé avant garde sa page.
 CLE_ETUDE_SANS_SAISIE = 'en-service:ventes.etude_sans_saisie'
+#: D-ACAL-356 du 24/12/2026 — même mécanisme, clé PROPRE à la règle « la garantie
+#: imprimée est celle des champs chiffrés de la fiche » : un devis accepté ou signé
+#: avant cet instant garde le texte qu'il a signé.
+CLE_GARANTIE_IMPRIMEE = 'en-service:ventes.garantie_imprimee'
 #: Les clés posées à la mise en service (chacune une fois, la plus ancienne gagne).
 CLES_MISE_EN_SERVICE = (CLE_RETRAIT_COUPURES, CLE_UNE_PAGE_SANS_ECONOMIE, CLE_INCLINAISON_20, CLE_PDF_LOT10,
                         CLE_NOTE_RATIO_CHAMP, CLE_SANS_PRIX_DU_DEVIS, CLE_VILLE_ANCREE,
                         CLE_MISE_EN_AVANT_TTC, CLE_OPTION_NON_ACTIVEE,
-                        CLE_SCHEMA_TEXTES_ENTIERS, CLE_ETUDE_SANS_SAISIE)
+                        CLE_SCHEMA_TEXTES_ENTIERS, CLE_ETUDE_SANS_SAISIE,
+                        CLE_GARANTIE_IMPRIMEE)
 
 #: ``dispatch_uid`` du récepteur : un seul branchement par processus.
 UID_MISE_EN_SERVICE = 'ventes_lot22_mise_en_service_retrait_coupures'
@@ -177,6 +182,12 @@ def instant_schema_textes_entiers():
     """P102-12 — l'instant où le schéma unifilaire aux textes entiers a commencé
     à servir, ou ``None`` s'il ne sert pas encore."""
     return _instant_en_service(CLE_SCHEMA_TEXTES_ENTIERS)
+
+
+def instant_garantie_imprimee():
+    """D-ACAL-356 — l'instant où la garantie imprimée depuis les champs chiffrés
+    a commencé à servir, ou ``None`` si elle ne sert pas encore."""
+    return _instant_en_service(CLE_GARANTIE_IMPRIMEE)
 
 
 def marquer_mise_en_service(sender=None, connection=None, **kwargs):

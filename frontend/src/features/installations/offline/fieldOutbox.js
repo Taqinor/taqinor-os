@@ -8,6 +8,7 @@ import installationsApi from '../../../api/installationsApi'
 import { FieldOutbox, BinaryOutbox, OutboxQuotaError, conflitEnErreur, repliHorsLigne } from './outbox'
 import { notifyOfflineOutboxChange, purgeModuleOutboxes } from '../../../lib/offlineOutbox'
 import { createFieldOutboxStore, createBinaryOutboxStore } from './idbStore'
+import { suivreEnvoi } from './envoisEnCours'
 
 // Types d'opérations — DOIVENT correspondre aux clés de FIELD_OP_HANDLERS du
 // backend (apps/installations/field_sync.py). Centralisés ici pour éviter les
@@ -59,11 +60,38 @@ export const BINARY_OPS = {
   // l'uploader ne serait enregistré qu'au montage d'un écran serait refusé par
   // un flush survenu AVANT ce montage, et la photo marquée « refusée » à tort.
   PHOTO_VISITE: 'visite.photo',
+  // Verdict du tour 3 — le choix des photos du client, sans binaire (`bytes` vide). Il passe par cette file parce que
+  // `/installations/sync/` ne connaît pas ce geste : le rejeu reprend l'endpoint existant.
+  CHOIX_PHOTOS_CLIENT: 'intervention.photos_client',
+  // Verdict du tour 4 — le mot pour demain, sans binaire et pour la même raison.
+  MOT_POUR_DEMAIN: 'intervention.mot_demain',
+}
+/** Les types de cette file qui ne sont pas des photos : comptés comme des envois ordinaires. */
+export const SANS_PHOTO = [BINARY_OPS.CHOIX_PHOTOS_CLIENT, BINARY_OPS.MOT_POUR_DEMAIN]
+
+/** Laisse le mot au journal du chantier (de l'intervention sans chantier). */
+export const laisserMot = ({ chantier, intervention, corps }) => (chantier
+  ? installationsApi.noterMuet(chantier, corps) : installationsApi.noterInterventionMuet(intervention, corps))
+
+/* Une réponse perdue n'est pas un échec : le mot est peut-être déjà au journal. On relit avant de renvoyer, avec dix
+   minutes de tolérance entre l'horloge du téléphone et celle du serveur. */
+const TOLERANCE_HORLOGE_MS = 10 * 60000
+async function rejouerMot(meta) {
+  const lu = await (meta.chantier ? installationsApi.getHistoriqueMuet(meta.chantier)
+    : installationsApi.getInterventionHistoriqueMuet(meta.intervention)).catch(() => null)
+  const depuis = new Date(meta.saisi_le).getTime() - TOLERANCE_HORLOGE_MS
+  const deja = Array.isArray(lu?.data)
+    && lu.data.some((a) => a.body === meta.corps && new Date(a.created_at).getTime() >= depuis)
+  return deja ? null : laisserMot(meta)
 }
 
 const _binaryStore = createBinaryOutboxStore()
 
 async function binaryUploader(entry) {
+  if (entry.op_type === BINARY_OPS.CHOIX_PHOTOS_CLIENT) {
+    return installationsApi.choisirPhotosClient(entry.meta.intervention, entry.meta.photos)
+  }
+  if (entry.op_type === BINARY_OPS.MOT_POUR_DEMAIN) return rejouerMot(entry.meta)
   const file = new File([entry.bytes], entry.name || 'photo.jpg',
     { type: entry.type || 'image/jpeg' })
   if (entry.op_type === BINARY_OPS.PHOTO_INTERVENTION) {
@@ -113,6 +141,40 @@ export async function queuePhoto(blob, { intervention, slot, geo }) {
   return id
 }
 
+const estChoixDe = (intervention) => (op) => op.op_type === BINARY_OPS.CHOIX_PHOTOS_CLIENT
+  && String(op.meta?.intervention) === String(intervention)
+
+/** Le choix de photos gardé sur le téléphone pour cette intervention (`null` = aucun). */
+export async function choixPhotosEnFile(intervention) {
+  return (await binaryOutbox.pending()).filter(estChoixDe(intervention)).at(-1)?.meta.photos ?? null
+}
+
+/** Oublie le choix gardé : le serveur en a reçu un plus récent. */
+export async function oublierChoixPhotos(intervention) {
+  const gardes = (await binaryOutbox.pending()).filter(estChoixDe(intervention))
+  for (const op of gardes) await binaryOutbox.discard(op.client_op_id)
+  if (gardes.length) notifyOfflineOutboxChange()
+}
+
+/** Garde le choix des photos du client. Le serveur REMPLACE le choix : seul le dernier attend. */
+export async function filerChoixPhotos(intervention, photos) {
+  const id = await binaryOutbox.enqueue(BINARY_OPS.CHOIX_PHOTOS_CLIENT, { intervention, photos },
+    { bytes: new ArrayBuffer(0), name: 'choix', type: 'application/json' })
+  for (const op of (await binaryOutbox.pending()).filter(estChoixDe(intervention))) {
+    if (op.client_op_id !== id) await binaryOutbox.discard(op.client_op_id)
+  }
+  notifyOfflineOutboxChange()
+  requestBackgroundSync()
+}
+
+/** Garde le mot pour demain ; il part seul au retour du réseau. `mot` = `{ intervention, chantier, corps, saisi_le }`. */
+export async function filerMot(mot) {
+  await binaryOutbox.enqueue(BINARY_OPS.MOT_POUR_DEMAIN, mot,
+    { bytes: new ArrayBuffer(0), name: 'mot', type: 'application/json' })
+  notifyOfflineOutboxChange()
+  requestBackgroundSync()
+}
+
 export { OutboxQuotaError }
 
 // LW45 — purge à la DÉCONNEXION : sur un terminal PARTAGÉ (atelier, camionnette),
@@ -143,7 +205,7 @@ export async function withOfflineFallback(onlineCall, opType, payload, meta = {}
   // ADEP45 — `onlineCall(clientOpId)` reçoit la clé d'idempotence, réutilisée
   // pour la mise en file (voir `repliHorsLigne`). Les appels qui ne l'utilisent
   // pas (last-write-wins) l'ignorent : comportement inchangé.
-  return repliHorsLigne({
+  return suivreEnvoi(() => repliHorsLigne({
     outbox: fieldOutbox, onlineCall, opType, payload, meta,
     apresMiseEnFile: () => {
       // NTMOB24 — le badge d'en-tête ET les badges de liste se rafraîchissent
@@ -151,7 +213,7 @@ export async function withOfflineFallback(onlineCall, opType, payload, meta = {}
       notifyOfflineOutboxChange()
       requestBackgroundSync()
     },
-  })
+  }))
 }
 
 // Demande au navigateur une Background Sync : il rejouera l'outbox au retour du

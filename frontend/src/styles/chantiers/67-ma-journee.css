@@ -387,13 +387,37 @@
   .chantiers-v2 .ch-journee__bilan:hover,
   .chantiers-v2 .ch-journee__plus:hover { background: color-mix(in srgb, var(--ch-navy) 5%, var(--ch-surface)); }
 }
-/* ACHT1342 — puce de suivi GPS (figé 14 : visible) à 13 px, « Pourquoi ? »
-   cible de 48 px sans épaissir la ligne. */
-.chantiers-v2 .ch-journee__gps [data-testid='gps-suivi-puce'] { position: relative; line-height: 20px; color: var(--ch-texte-2); }
-/* Verdict P4 n°1 (2) — « Pourquoi ? » jaune sur crème (1,71) : couleur des liens de
-   l'écran ; toute la puce est la cible (48 px), sans épaissir la ligne. */
-.chantiers-v2 .ch-journee__gps [data-testid='gps-suivi-puce'] button { min-height: 48px; margin: -14px 0; color: var(--ch-lien); }
-.chantiers-v2 .ch-journee__gps [data-testid='gps-suivi-puce'] button::after { content: ""; position: absolute; inset: -14px 0; }
+/* Tour 3 (J4) — la puce GPS EST le bouton : un point et trois mots, cible de 48 px
+   (44 px de large au moins) sans épaissir la ligne. Figé 14 : visible tant que le suivi tourne. */
+.chantiers-v2 .ch-journee__gps [data-testid='gps-suivi-puce'] { line-height: 20px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-journee__gps [data-testid='gps-suivi-puce'] button { min-height: 48px; margin: -14px 0; color: var(--ch-texte-2); }
+/* Tour 3 (J6) — la même barre sur « Mes chantiers » et « Matériel » ; celle de l'ERP s'efface. */
+.chantiers-v2.ch-barre-ecran {
+  position: fixed; inset: auto 0 0; z-index: var(--z-sticky, 1100); min-height: 0; background: var(--ch-surface);
+}
+.chantiers-v2.ch-barre-ecran .ch-barre { margin: 0; }
+.chantiers-v2 .ch-barre--attente { min-height: calc(64px + env(safe-area-inset-bottom)); }
+body:has(> .ch-barre-ecran) .bottom-tabbar { display: none; }
+/* Tour 4 (J6) — la place du code de langue (le globe reste) rend le titre entier : « Chantiers », « Matériel ». */
+body:has(> .ch-barre-ecran) .header-lang-code { display: none; }
+body:has(> .ch-barre-ecran) .layout-content { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+@media print { .ch-barre-ecran { display: none; } }
+/* Tour 3 (J5) — conditions GPS, à l'habillage de « Ma journée ». */
+.chantiers-v2.ch-cgu {
+  display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 672px; margin: 0 auto; padding: 16px;
+  color: var(--ch-texte-1);
+}
+.chantiers-v2.ch-cgu.ch-journee { padding-bottom: 0; }
+.chantiers-v2 .ch-cgu__bloc { display: flex; flex-direction: column; gap: 12px; }
+.chantiers-v2 .ch-cgu__titre { font-size: 22px; font-weight: 700; line-height: 1.2; }
+.chantiers-v2 .ch-cgu__chapeau { display: flex; gap: 8px; font-size: 15px; font-weight: 600; line-height: 20px; }
+.chantiers-v2 .ch-cgu__chapeau svg { flex: none; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-cgu__notice { padding: 16px; border-radius: var(--ch-rayon-entete); background: var(--ch-surface); box-shadow: 0 4px 12px rgba(12, 19, 53, .07); }
+.chantiers-v2 .ch-cgu__notice [data-testid='gps-notice'] { gap: 12px; font-size: 14px; line-height: 20px; }
+.chantiers-v2 .ch-cgu__pied { display: flex; flex-direction: column; gap: 8px; }
+.chantiers-v2 .ch-cgu__barre { position: sticky; bottom: 0; margin: auto -16px 0; }
+.chantiers-v2 .ch-cgu__barre .ch-barre { margin: 0; }
+.chantiers-v2 .ch-cgu__erreur { font-size: 14px; font-weight: 600; }
 /* ACHT1342 (écart B) — saisie des séries dans la feuille : champs de 48 px,
    texte ≥ 13 px, bouton de fichier à la taille d'une cible. */
 .chantiers-v2 .ch-journee__series :is(input:not([type='file']), select) { min-height: 48px; font-size: 16px; }

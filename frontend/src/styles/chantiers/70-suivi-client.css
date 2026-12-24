@@ -26,6 +26,10 @@
 /* ACHT1406 écart 1 — dans l'aperçu « Ce que voit le client » (dialogue de la
    fiche), la page prend la hauteur de son contenu : pas de vide sous le pied. */
 .chantiers-v2.ch-apercu .chantiers-v2.ch-suivi { min-height: 0; }
+/* PC4-07 — un seul fond : celui de la page couvre aussi les côtés d'un écran large (ombre
+   pleine, coupée en haut et en bas, sans défilement horizontal) ; jamais dans l'aperçu. */
+.chantiers-v2.ch-suivi { box-shadow: 0 0 0 100vmax var(--ch-fond); clip-path: inset(0 -100vmax); }
+.chantiers-v2.ch-apercu .chantiers-v2.ch-suivi { box-shadow: none; clip-path: none; }
 /* … et aucun bloc ne rétrécit pour tenir dans l'écran */
 .chantiers-v2.ch-suivi > * { flex-shrink: 0; }
 .chantiers-v2 .ch-suivi__entete {
@@ -122,7 +126,9 @@
   cursor: pointer;
 }
 .chantiers-v2 .ch-suivi__autre > span { white-space: nowrap; }
-.chantiers-v2 .ch-suivi__gestes > .ch-suivi__autre:only-child { width: auto; }
+/* PC3-14 — date confirmée : le lien seul garde 48 px au doigt ; son air est repris sur les
+   marges pour que la carte garde la hauteur de la maquette */
+.chantiers-v2 .ch-suivi__gestes > .ch-suivi__autre:only-child { width: auto; min-height: 48px; margin: -10px 0 -13px; }
 .chantiers-v2 .ch-suivi__confirmer:disabled,
 .chantiers-v2 .ch-suivi__autre:disabled { cursor: default; opacity: 0.6; }
 .chantiers-v2 .ch-suivi__proposer { display: flex; flex-direction: column; gap: 10px; }
@@ -338,6 +344,13 @@
   .chantiers-v2 .ch-suivi__document:hover .ch-suivi__ouvrir { text-decoration: underline; text-underline-offset: 3px; }
   .chantiers-v2 .ch-suivi__appel:hover { background: var(--ch-surface-2); }
 }
+/* Relecture 3, PC3-04 — page publique du compte rendu : lignes « nom … valeur », lien-bouton */
+.chantiers-v2 .ch-suivi__lignes { margin: 4px 0 0; padding: 0; list-style: none; }
+.chantiers-v2 .ch-suivi__lignes > li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 14px; line-height: 19px; }
+.chantiers-v2 .ch-suivi__lignes > li + li { border-top: 1px solid var(--ch-filet); }
+.chantiers-v2 .ch-suivi__lignes > li > span { min-width: 0; overflow-wrap: anywhere; }
+.chantiers-v2 .ch-suivi__lignes b { flex: none; font-weight: 600; }
+.chantiers-v2 a.ch-suivi__confirmer { flex: none; text-decoration: none; }
 /* Relecture 2, T2-5 — téléphones étroits : le bouton et le pied restent sur leurs lignes */
 @media (max-width: 379px) {
   .chantiers-v2 .ch-suivi__confirmer { gap: 6px; padding: 0 6px; }
