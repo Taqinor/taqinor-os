@@ -1418,6 +1418,7 @@ def rendre_schema_du_devis(devis, *, standard=False):
     # il peut faire disparaître la planche, jamais en changer un trait.
     if fiches_manquantes_du_devis(devis):
         return None
+    from core.dates import date_locale
     from core.electrique.schema import rendre_schema
 
     # DEV-202608-0016 — CONFORMITÉ : le verdict lu est celui de L'ÉTUDE RANGÉE
@@ -1443,7 +1444,8 @@ def rendre_schema_du_devis(devis, *, standard=False):
     cartouche = {
         "client": getattr(getattr(devis, "client", None), "nom", "") or "",
         "reference": getattr(devis, "reference", "") or "",
-        "date": date_creation.strftime("%d/%m/%Y") if date_creation else "",
+        # D-ACAL-120 — le jour du Maroc, jamais le jour UTC de l'instant.
+        "date": date_locale(date_creation),
     }
     from apps.ventes.domain.regles_calcul import schema_textes_entiers_ouvert
     return rendre_schema(entree, resultat, cartouche=cartouche, standard=standard,

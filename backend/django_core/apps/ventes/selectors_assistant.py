@@ -11,6 +11,8 @@ e-mail du client (décision D-W2-Q6 ; contrats ``assistant_*.json``).
 """
 from decimal import Decimal, ROUND_HALF_UP
 
+from core.dates import aujourd_hui_local
+
 #: Au plus cinq factures dans l'état compact d'une vente (les plus récentes).
 FACTURES_MAX = 5
 #: Statuts d'une facture émise (reste dû réclamable).
@@ -259,8 +261,9 @@ def _ligne_devis(devis):
         'client': nom_du_client(devis.client if devis.client_id else None),
         'lead_id': devis.lead_id,
         'total_ttc': texte_montant(total) if total is not None else None,
-        'cree_le': devis.date_creation.date().isoformat(),
-        'envoye_le': envoi.date().isoformat() if envoi else None,
+        'cree_le': aujourd_hui_local(devis.date_creation).isoformat(),
+        'envoye_le': (aujourd_hui_local(envoi).isoformat()
+                      if envoi else None),
         'accepte_le': accepte.isoformat() if accepte else None,
         'lien': lien_devis(devis.pk),
     }

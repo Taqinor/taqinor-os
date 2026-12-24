@@ -14,6 +14,7 @@ from django.db import models
 from django.utils import timezone
 from django.utils.functional import cached_property
 
+from core.dates import aujourd_hui_local
 from core.models import TenantModel
 
 from .models import (
@@ -239,7 +240,8 @@ class BonCommande(models.Model):
         au détriment du client."""
         if self.date_signature_domicile:
             return self.date_signature_domicile
-        return self.date_creation.date() if self.date_creation else None
+        return (aujourd_hui_local(self.date_creation)
+                if self.date_creation else None)
 
     @property
     def acompte_encaissable_le(self):

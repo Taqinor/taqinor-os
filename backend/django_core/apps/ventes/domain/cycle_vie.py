@@ -41,6 +41,7 @@ suit pas un patch posé ici, et réciproquement. D'où la règle :
   sur ``apps.ventes.services.X`` — inchangé.
 """
 from django.core.exceptions import ObjectDoesNotExist
+from core.dates import aujourd_hui_local
 import logging
 import os
 # QJR146 (i) — comparaison d'OTP à temps constant (``compare_digest``).
@@ -953,7 +954,9 @@ def signature_entreprise(devis):
         'signataire_nom': sig.signataire_nom,
         'signataire_qualite': sig.signataire_qualite,
         'ice': sig.ice_declare,
-        'date': sig.signed_at.date().isoformat() if sig.signed_at else None,
+        # D-ACAL-120 — le JOUR du Maroc de l'instant signé.
+        'date': (aujourd_hui_local(sig.signed_at).isoformat()
+                 if sig.signed_at else None),
     }
 
 

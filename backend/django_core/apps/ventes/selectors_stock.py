@@ -147,6 +147,7 @@ def devis_utilisant_produit(user, produit_id, limit=20):
     from .models import Devis
     # QJR655 — LA règle de portée société (core.mixins), celle de
     # TenantMixin : il n'existe pas DEUX règles société.
+    from core.dates import aujourd_hui_local
     from core.mixins import company_qs
 
     if user is None or not getattr(user, 'is_authenticated', False):
@@ -187,7 +188,7 @@ def devis_utilisant_produit(user, produit_id, limit=20):
             'reference': devis.reference or '',
             'client_nom': (getattr(client, 'nom', '') or '') if client else '',
             'statut': devis.statut or '',
-            'date': (devis.date_creation.date().isoformat()
+            'date': (aujourd_hui_local(devis.date_creation).isoformat()
                      if devis.date_creation else ''),
             'total_ttc': str(devis.total_ttc),
         })
