@@ -702,7 +702,7 @@ const installationsApi = {
 
   // WIR112 — équipes terrain canoniques (DC40). CRUD depuis Paramètres ;
   // `membres` (M2M utilisateurs) + `chef` optionnel. Société posée serveur.
-  getEquipesTerrain: (params) => api.get('/installations/equipes/', { params }),
+  getEquipesTerrain: (params, config) => api.get('/installations/equipes/', { ...config, params }),
   saveEquipeTerrain: (id, data) => id
     ? api.patch(`/installations/equipes/${id}/`, data)
     : api.post('/installations/equipes/', data),

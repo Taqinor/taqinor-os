@@ -100,13 +100,15 @@ def porte_un_montant(texte):
     return isinstance(texte, str) and bool(MONTANT_ECRIT.search(texte))
 
 
-def texte_sans_montant(texte, langue='fr'):
+def texte_sans_montant(texte, langue='fr', mention=None):
     """``texte`` libre, ligne par ligne : toute ligne qui porte un montant
     écrit (``porte_un_montant``) est remplacée EN ENTIER par la mention
-    neutre — jamais le seul mot « dirhams », qui laisserait le chiffre."""
+    neutre — jamais le seul mot « dirhams », qui laisserait le chiffre.
+    ``mention`` : celle d'un autre lecteur que l'acte (réserves du chantier),
+    même détection."""
     if not porte_un_montant(texte):
         return texte
-    mention = MENTION_SANS_MONTANT.get(langue) or MENTION_SANS_MONTANT['fr']
+    mention = mention or MENTION_SANS_MONTANT.get(langue) or MENTION_SANS_MONTANT['fr']
     return '\n'.join(mention if porte_un_montant(ligne) else ligne
                      for ligne in texte.split('\n'))
 

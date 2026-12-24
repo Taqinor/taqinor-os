@@ -25,6 +25,7 @@ from .listes_prechargees import totaux_temps_memo
 from .carte_chantier import champ_de_carte
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
 from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve
+from .texte_libre import SansMontantMixin
 from .serializers_blocs import (
     MasqueBudgetProjet, MasqueCoutPrevu, MasqueCoutTransport, MasqueLandedCost, MasqueMontant, MasqueMontantApprouve,
     MasquePrixConvenu, MasquePrixNegocie, SansJetonsPublicsMixin, bloc_avertissements_cloture, bloc_calepinage,
@@ -283,7 +284,7 @@ class TypeInterventionSerializer(ChampsStrictsSansDecimalMixin, serializers.Mode
         return value
 
 
-class InstallationActivitySerializer(serializers.ModelSerializer):
+class InstallationActivitySerializer(SansMontantMixin, serializers.ModelSerializer):
     user_nom = serializers.SerializerMethodField()
 
     class Meta:
@@ -547,7 +548,7 @@ class InterventionPreparationSerializer(SameCompanyFKSerializerMixin,
         return sum(1 for li in obj.materiel.all() if li.manquant)
 
 
-class InterventionActivitySerializer(serializers.ModelSerializer):
+class InterventionActivitySerializer(SansMontantMixin, serializers.ModelSerializer):
     user_nom = serializers.SerializerMethodField()
 
     class Meta:
@@ -1116,7 +1117,7 @@ class VoiceMemoSerializer(serializers.ModelSerializer):
 
 
 # ── F16 — réserve (punch-list) ────────────────────────────────────────────────
-class ReserveSerializer(SameCompanyFKSerializerMixin, serializers.ModelSerializer):
+class ReserveSerializer(SansMontantMixin, SameCompanyFKSerializerMixin, serializers.ModelSerializer):
     # ACHT53/ENF17 — FK inscriptibles bornées à la société.
     same_company_fields = ('assignee', 'memo', 'photo')
     assignee_nom = NomPersonneLu(source='assignee')  # ACHT1503
