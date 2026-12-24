@@ -797,7 +797,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     rendre(d)
     expect(titres().filter((x) => x === 'Riad Fassi — Fès')).toHaveLength(1)
     const ligne = within(regler()).getByText('Riad Fassi — Fès').closest('li')
-    expect(ligne.textContent.match(/articles manquent/g)).toHaveLength(1)
+    expect(ligne.textContent.split('articles manquent')).toHaveLength(2) // dit une seule fois
     expect(within(ligne).getAllByRole('button')).toHaveLength(2)
     expect(within(ligne).getByRole('button', { name: 'Commander les manques' })).toBeInTheDocument()
   })
