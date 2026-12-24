@@ -404,7 +404,8 @@ describe('ACHT1380 — Réception avec le client', () => {
 
   // Jumeau d'ACTR47 (D-ACTR-12) — client opposé : l'agent est AVERTI dans le dialogue, l'envoi reste possible et n'est jamais automatique.
   it('D-ACTR-12 — envoi WhatsApp du PV : avertissement si le client a demandé à ne plus être contacté, envoi encore possible', async () => {
-    const reponse = { message: 'Bonjour', url: 'https://x/acte/j', wa_url: 'https://wa.me/?text=x', signable: true }
+    // La réponse est l'exemple du CONTRAT (`acte_contractuel.json`, `exemple_whatsapp`), jamais écrite à la main.
+    const reponse = reponseContrat('documents', 'acte_contractuel', 'exemple_whatsapp').data
     documentsApi.whatsappActe.mockResolvedValue({ data: { ...reponse, client_oppose: true } })
     preparer({ dos: reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien') })
     const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
@@ -426,14 +427,15 @@ describe('ACHT1380 — Réception avec le client', () => {
 
   // Jumeau d'ACTR46 — le numéro du destinataire et la durée du lien viennent du serveur ; une clé absente est tue (plus de « 30 jours » écrit ici).
   it('ACTR46 — dialogue WhatsApp du PV : numéro et durée SERVIS ; sans clé servie, aucune durée affichée', async () => {
-    const reponse = { message: 'Bonjour', url: 'https://x/acte/j', wa_url: 'https://wa.me/?text=x', signable: true }
-    documentsApi.whatsappActe.mockResolvedValue({ data: { ...reponse, phone: '+212 6 61 00 00 00', duree_jours: 14 } })
+    // La réponse est l'exemple du CONTRAT (`acte_contractuel.json`, `exemple_whatsapp`), jamais écrite à la main.
+    const reponse = reponseContrat('documents', 'acte_contractuel', 'exemple_whatsapp').data
+    documentsApi.whatsappActe.mockResolvedValue({ data: reponse })
     preparer({ dos: reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien') })
     const { unmount } = monter()
     fireEvent.click(await screen.findByRole('button', { name: 'Faire signer par WhatsApp' }))
-    expect(await screen.findByText(/À : \+212 6 61 00 00 00\. Le lien ouvre le procès-verbal sans compte, pendant 14 jours\./)).toBeInTheDocument()
+    expect(await screen.findByText(`Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp. À : ${reponse.phone}. Le lien ouvre le procès-verbal sans compte, pendant ${reponse.duree_jours} jours.`)).toBeInTheDocument()
     unmount()
-    documentsApi.whatsappActe.mockResolvedValue({ data: reponse })
+    documentsApi.whatsappActe.mockResolvedValue({ data: Object.fromEntries(Object.entries(reponse).filter(([cle]) => !['phone', 'duree_jours'].includes(cle))) })
     monter()
     fireEvent.click(await screen.findByRole('button', { name: 'Faire signer par WhatsApp' }))
     const texte = await screen.findByText(/Le lien ouvre le procès-verbal sans compte\.$/)
