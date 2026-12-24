@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
   ops: [], photos: [], abonnes: new Set(), envois: {},
   api: {
     noterMuet: vi.fn(), retourDepotMuet: vi.fn(), getPhotosClient: vi.fn(), choisirPhotosClient: vi.fn(),
-    getHistorique: vi.fn(), getPhotos: vi.fn(),
+    getHistoriqueMuet: vi.fn(), getPhotos: vi.fn(),
   },
   horsFile: vi.fn(), filerMot: vi.fn(), filer: vi.fn(), oublier: vi.fn(),
 }))
@@ -78,7 +78,7 @@ beforeEach(async () => {
   h.horsFile.mockImplementation((appel) => appel().then((data) => ({ queued: false, data })))
   h.api.getPhotosClient.mockResolvedValue({ data: lot() })
   h.api.getPhotos.mockRejectedValue(reseau())
-  h.api.getHistorique.mockResolvedValue({ data: [] })
+  h.api.getHistoriqueMuet.mockResolvedValue({ data: [] })
   h.api.retourDepotMuet.mockResolvedValue({ data: {} })
   h.filer.mockImplementation(async (id, ids) => { h.photos = [enFileChoix({ id }, ids)]; h.abonnes.forEach((f) => f()) })
   h.oublier.mockResolvedValue()
@@ -99,7 +99,7 @@ describe('M1 — choix des photos sans réseau', () => {
     expect(within(b).getByRole('button', { name: 'Photo Coffret, choisie en deuxième' })).toBeInTheDocument()
     expect(within(b).queryByRole('alert')).not.toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem(`taqinor.fin-ordre-photos.${stop.id}`))).toEqual([3, 1])
-    await waitFor(() => expect(bandeau()).toHaveTextContent('2 photos partiront'))
+    await waitFor(() => expect(bandeau()).toHaveTextContent('Votre choix de 2 photos partira'))
   })
 
   it('refus du serveur : dit, et le choix d’avant revient ; rien n’est mis en file', async () => {
@@ -143,7 +143,7 @@ describe('M1 — choix des photos sans réseau', () => {
     ouvrir(stop)
     expect(await screen.findByRole('button', { name: 'Photo Cablage, choisie en premier' })).toBeInTheDocument()
     expect(within(await bloc()).getByText('2 sur 3 choisies')).toBeInTheDocument()
-    expect(bandeau()).toHaveTextContent('2 photos partiront dès qu\'il y a du réseau. Rien n’est perdu.')
+    expect(bandeau()).toHaveTextContent('Votre choix de 2 photos partira dès qu\'il y a du réseau. Rien n’est perdu.')
     h.api.getPhotosClient.mockResolvedValue({ data: lot([1, 2]) })
     h.photos = []
     h.envois = {}
@@ -304,6 +304,42 @@ describe('Tour 4 — le mot pour demain sans réseau', () => {
     const stop = arret()
     h.photos = [garde(stop, 'Chantier archivé.')]
     ouvrir(stop)
-    expect(await screen.findByText(/Mot refusé par le serveur \(Chantier archivé\.\)\. Il reste sur le téléphone\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Mot refusé par le serveur \(Chantier archivé\)\. Il reste sur le téléphone\./)).toBeInTheDocument()
+  })
+})
+
+describe('Tour 5 — Fin de journée', () => {
+  it('T4-FIN-5 — la place de « Pour le client » est tenue pendant la lecture', async () => {
+    let repondre
+    h.api.getPhotosClient.mockImplementation(() => new Promise((ok) => { repondre = ok }))
+    const { container } = ouvrir()
+    expect(container.querySelector('.ch-fin__attente')).toBeInTheDocument()
+    await act(async () => repondre({ data: lot() }))
+    await bloc()
+    expect(container.querySelector('.ch-fin__attente')).toBeNull()
+  })
+  it('T4-FIN-6 — la dernière photo retirée : « Votre choix de photos partira »', async () => {
+    const stop = arret()
+    h.photos = [enFileChoix(stop, [])]
+    h.envois = { pending: 1 }
+    ouvrir(stop)
+    await waitFor(() => expect(bandeau()).toHaveTextContent('Votre choix de photos partira dès qu\'il y a du réseau.'))
+  })
+  it('T4-FIN-7 — mot non relu sans réseau : relu quand le réseau revient', async () => {
+    h.api.getHistoriqueMuet.mockRejectedValue(reseau())
+    ouvrir(arret({ statut: 'terminee', retour_depot_le: `${JOUR}T17:00:00Z` }))
+    expect(await screen.findByText(/n’a pas pu être relu/)).toBeInTheDocument()
+    h.api.getHistoriqueMuet.mockResolvedValue({ data: [{ body: 'Un mot pour demain : Rangée nord', created_at: `${JOUR}T17:00:00Z` }] })
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    expect(await screen.findByText(/Mot laissé pour demain.*Rangée nord/)).toBeInTheDocument()
+  })
+  it('T5-FIN-1 et T4-FIN-3 — un seul point ; refus et bandeau restent au-dessus du pied', async () => {
+    h.horsFile.mockRejectedValue({ response: { status: 500, data: { detail: 'Prévenez-nous si cela persiste.' } } })
+    ouvrir()
+    await appuyer(/Terminer la journée/)
+    const refus = await screen.findByRole('alert')
+    expect(refus.textContent).toMatch(/[^.]\.$/)
+    const bas = document.querySelector('.ch-fin__bas')
+    for (const e of [refus, bandeau(), pied()]) expect(bas).toContainElement(e)
   })
 })

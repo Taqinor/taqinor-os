@@ -19,8 +19,8 @@ vi.mock('../../../api/installationsApi', () => ({
     // ACHT1903 — sans réponse du serveur, « Pour le client » n'est pas rendu.
     getPhotosClient: vi.fn(() => Promise.reject(new Error('non servi'))),
     choisirPhotosClient: vi.fn(),
-    getHistorique: vi.fn(() => Promise.resolve({ data: [] })),
-    getInterventionHistorique: vi.fn(() => Promise.resolve({ data: [] })),
+    getHistoriqueMuet: vi.fn(() => Promise.resolve({ data: [] })),
+    getInterventionHistoriqueMuet: vi.fn(() => Promise.resolve({ data: [] })),
     getPhotos: vi.fn(() => Promise.reject(new Error('non servi'))),
   },
 }))
@@ -546,7 +546,7 @@ describe('FinDeJournee (ACHT1361)', () => {
       expect(bouton.querySelector('svg')).toHaveClass('size-4')
       const photo = new File(['x'], 'propre.jpg', { type: 'image/jpeg' })
       await user.upload(within(auj).getByLabelText('Photo du chantier nettoyé'), photo)
-      expect(envoyerPhoto).toHaveBeenCalledWith(stop.id, photo, 'chantier_nettoye')
+      expect(envoyerPhoto).toHaveBeenCalledWith(stop.id, photo, 'chantier_nettoye', { apresEnvoi: expect.any(Function) })
       expect(await within(auj).findByText('Chantier nettoyé, photo prise')).toBeInTheDocument()
     })
     it('photo ni envoyée ni mise en file : la ligne ne se coche pas, la photo reste à prendre', async () => {
@@ -586,21 +586,21 @@ describe('FinDeJournee (ACHT1361)', () => {
     const rouverte = () => ({ ...arret('exemple'), installation: 12, retour_depot_le: '2026-12-18T17:30:00Z' })
     const mot = (id, created_at, body) => ({ id, kind: 'note', body, user_nom: 'Hamza Alami', created_at })
     it('le dernier mot du jour s’affiche ; ni celui de la veille, ni une note ordinaire', async () => {
-      installationsApi.getHistorique.mockResolvedValueOnce({ data: [
+      installationsApi.getHistoriqueMuet.mockResolvedValueOnce({ data: [
         mot(4, '2026-12-18T17:40:00Z', 'Clés rendues au gardien.'),
         mot(2, '2026-12-18T17:10:00Z', 'Un mot pour demain : Brouillon.'),
         mot(3, '2026-12-18T17:29:00Z', 'Un mot pour demain : Reste la rangée nord.'),
         mot(1, '2026-12-17T17:29:00Z', 'Un mot pour demain : La veille.')] })
       render(<FinDeJournee stop={rouverte()} date={DATE} onRetour={() => {}} />)
       expect(await screen.findByText('Mot laissé pour demain : « Reste la rangée nord. »')).toBeInTheDocument()
-      expect(installationsApi.getHistorique).toHaveBeenCalledWith(12)
+      expect(installationsApi.getHistoriqueMuet).toHaveBeenCalledWith(12)
       expect(screen.queryByText(/Aucun mot laissé/)).not.toBeInTheDocument()
     })
     it('historique relu sans mot : « Aucun mot laissé » ; relecture impossible : on ne l’affirme pas', async () => {
       const vide = render(<FinDeJournee stop={rouverte()} date={DATE} onRetour={() => {}} />)
       expect(await screen.findByText('Aucun mot laissé pour demain.')).toBeInTheDocument()
       vide.unmount()
-      installationsApi.getHistorique.mockRejectedValueOnce(new Error('réseau'))
+      installationsApi.getHistoriqueMuet.mockRejectedValueOnce(new Error('réseau'))
       render(<FinDeJournee stop={rouverte()} date={DATE} onRetour={() => {}} />)
       expect(await screen.findByText(/n’a pas pu être relu/)).toBeInTheDocument()
       expect(screen.queryByText(/Aucun mot laissé/)).not.toBeInTheDocument()
