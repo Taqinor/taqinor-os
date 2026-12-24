@@ -284,6 +284,13 @@ class JourneeTerrainTests(TestCase):
         stop = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
         self.assertIs(stop['bilan_du_jour']['chantier_nettoye'], True)
 
+    # ── ACHT1529 — clés de droit des gestes du bureau ────────────────────
+    def test_cles_de_droit_servies_sur_chaque_arret(self):
+        self._iv()
+        stop = self._lire()['stops'][0]
+        for cle in ('peut_valider', 'peut_annuler', 'peut_redater'):
+            self.assertIsInstance(stop[cle], bool, cle)
+
     # ── ACHT1903 — photos proposées pour le client ───────────────────────
     def test_photos_client_comptees_par_arret(self):
         from apps.installations.models import PhotoClient

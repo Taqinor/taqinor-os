@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin
 
+from ..droits_intervention import MESSAGE_RESERVE_AU_BUREAU, droits_intervention
 from ..permissions import peut_modifier_la_fiche
 from . import _openapi as oa
 
@@ -38,9 +39,7 @@ class LienRapportAuBureauMixin:
 # n'annule ni ne valide). Sur une intervention, le rôle Technicien ne change
 # que le statut, et jamais vers « Validée ».
 STATUTS_DU_TERRAIN = frozenset({'a_preparer', 'prete', 'en_route', 'sur_site', 'terminee'})
-MESSAGE_INTERVENTION_AU_BUREAU = (
-    "Seul le bureau modifie, valide, annule ou supprime une intervention. "
-    "Sur le terrain, vous changez son statut jusqu'à « Terminée ».")
+MESSAGE_INTERVENTION_AU_BUREAU = MESSAGE_RESERVE_AU_BUREAU
 
 
 class InterventionReserveeAuBureauMixin:
@@ -51,8 +50,11 @@ class InterventionReserveeAuBureauMixin:
 
     def _geste_du_bureau(self, request):
         action = getattr(self, 'action', None)
-        if action in ('annuler', 'destroy'):
+        if action in ('annuler', 'destroy', 'replanifier_en_masse'):
             return True
+        if action == 'confirmer_rdv':  # ACHT1529 — une date dans le corps = redater
+            corps = request.data if hasattr(request.data, 'get') else {}
+            return corps.get('date_prevue') is not None
         if action not in ('update', 'partial_update'):
             return False
         corps = request.data if hasattr(request.data, 'keys') else {}
@@ -95,7 +97,22 @@ class JourChantierMixin:
         data = dict(self.get_serializer(interv).data)
         data['jour_chantier'] = jour_sur_total(interv, jours_de_pose_par_chantier(
             interv.company, {interv.installation_id}))
+        data.update(droits_intervention(request.user))  # ACHT1529
         return Response(data)
+
+    def list(self, request, *args, **kwargs):
+        """ACHT1529 — chaque ligne de la liste porte ``peut_valider``,
+        ``peut_annuler``, ``peut_redater`` (une valeur par compte, aucune
+        requête) : l'écran retire les boutons sans deviner."""
+        reponse = super().list(request, *args, **kwargs)
+        corps = getattr(reponse, 'data', None)
+        lignes = corps.get('results') if isinstance(corps, dict) else corps
+        if isinstance(lignes, list):
+            droits = droits_intervention(request.user)
+            for ligne in lignes:
+                if isinstance(ligne, dict):
+                    ligne.update(droits)
+        return reponse
 
 
 class CouperLienRapportMixin(LienRapportAuBureauMixin, InterventionReserveeAuBureauMixin,
