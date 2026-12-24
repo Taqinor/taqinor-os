@@ -259,7 +259,7 @@ export function titleFor(pathname, t) {
     if (!pathname.startsWith(entry[0])) continue
     if (!hit || entry[0].length > hit[0].length) hit = entry
   }
-  if (!hit) return t ? t('title.fallback') : 'ERP Agentique'
+  if (!hit) return t ? t('title.fallback') : 'TAQINOR'
   if (t) {
     const key = TITLE_KEYS[hit[0]]
     // t() retombe déjà sur la clé si manquante ; on garde le libellé FR comme

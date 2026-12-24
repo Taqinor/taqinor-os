@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 
@@ -18,11 +18,13 @@ vi.mock('../../api/installationsApi', async () => ({
     ...(await import('../../test/mocksMaJournee')).panneauxRejetes(),
   },
 }))
+vi.mock('../../hooks/useEstTelephone', () => ({ default: vi.fn(() => false) }))
 // La carte (chargée à part) demande le thème de l'application : un témoin suffit ici.
 vi.mock('../../components/MapView', () => ({ default: () => null }))
 vi.mock('../../api/crmApi', () => ({ default: { getRelances: vi.fn(() => Promise.resolve({ data: { results: [] } })) } }))
 
 import installationsApi from '../../api/installationsApi'
+import useEstTelephone from '../../hooks/useEstTelephone'
 import MaJourneePage from './MaJourneePage'
 import ManqueMateriel from '../../features/installations/terrain/ManqueMateriel'
 import { readCache } from '../../features/offlinesync/readCache'
@@ -36,7 +38,7 @@ beforeAll(polyfillResizeObserver)
 
 const preparer = (stop = {}, demain = {}) => {
   const { data } = reponseContrat('installations', 'ma_tournee_journee')
-  const d = { ...data.demain, installation: 105, a_charger: null, heure_depart_depot: null, ...demain }
+  const d = { ...data.demain, installation: 105, installations: [105], a_charger: null, heure_depart_depot: null, ...demain }
   installationsApi.getMaTournee.mockResolvedValue({ data: { ...data, demain: d,
     stops: [{ ...data.stops[0], statut: 'sur_site', annulee: false, retour_depot_le: null, ...stop }] } })
   return d
@@ -110,22 +112,47 @@ describe('Ma journée — tour 4', () => {
     })
   })
 
-  describe('Tour 5 — À charger demain matin (T5-J1)', () => {
-    const deuxPoses = (jour) => installationsApi.getChantiersMateriel.mockResolvedValue({ data: { date: jour, a_charger: { jour, equipes: [
-      { equipe_id: 1, installation_id: 105, source: 'deja_sorti', lignes: [] },
-      { equipe_id: 2, installation_id: 9, source: 'nomenclature', lignes: [
-        { designation: 'Panneau 550 Wc', quantite: 12, unite: 'u', etat: 'a_charger' },
-        { designation: 'Onduleur 5 kW', quantite: 1, unite: 'u', etat: 'a_charger' }] }] } } })
-    it('premier chantier déjà sorti, seconde pose à charger : la seconde est dite', async () => {
-      deuxPoses(preparer().date)
+  describe('Tours 5 et 6 — À charger demain matin, chantier par chantier (T5-J1, T6-J1)', () => {
+    const RIAD = { equipe_id: 2, installation_id: 9, chantier: 'Riad Fassi — Fès', jour_rang: 1, jour_total: 1, source: 'nomenclature', lignes: [
+      { designation: 'Panneau 550 Wc', quantite: 12, unite: 'u', etat: 'a_charger' },
+      { designation: 'Onduleur 5 kW', quantite: 1, unite: 'u', etat: 'a_charger' }] }
+    const ATLAS = { equipe_id: 1, installation_id: 105, chantier: 'Usine Atlas Plast — Mohammedia', source: 'deja_sorti', lignes: [] }
+    const servir = (jour, ...equipes) => installationsApi.getChantiersMateriel.mockResolvedValue({ data: { date: jour, a_charger: { jour, equipes } } })
+    const deux = (plus = {}) => preparer({}, { installations: [105, 9], client_nom: 'Usine Atlas Plast', ...plus }).date
+    const rangee = async (id) => (await screen.findByRole('region', { name: 'Ensuite' })).querySelector(`[data-chantier="${id}"]`)
+    it('deux chantiers demain : chacun sa ligne et SON matériel, jamais celui de l’autre', async () => {
+      servir(deux(), ATLAS, RIAD)
       rendre()
-      await waitFor(async () => expect(await charge()).toHaveTextContent('12 panneaux 550 Wc, 1 onduleur 5 kW'))
-      expect(await charge()).not.toHaveTextContent('déjà sorti')
+      await waitFor(async () => expect(await rangee(9)).toHaveTextContent('12 panneaux 550 Wc, 1 onduleur 5 kW'))
+      expect(await rangee(9)).toHaveTextContent('Riad Fassi — Fès')
+      expect(await rangee(9)).not.toHaveTextContent('Atlas')
+      expect(await rangee(105)).toHaveTextContent('Usine Atlas Plast')
+      expect(await rangee(105)).toHaveTextContent('Rien, tout est déjà sorti')
+      expect(await rangee(105)).not.toHaveTextContent('panneaux')
+      const ensuite = screen.getByRole('region', { name: 'Ensuite' })
+      expect(ensuite).toHaveTextContent('Départ du dépôt : à renseigner')
+      expect(screen.getAllByRole('link', { name: 'Voir la liste' })).toHaveLength(1)
     })
-    it('préparation du premier et seconde pose : les deux, le même article additionné', async () => {
-      deuxPoses(preparer({}, { a_charger: [{ designation: 'Panneau 550 Wc', quantite: 60 }] }).date)
+    it('préparation du premier et seconde pose : le même article n’est pas additionné entre chantiers', async () => {
+      servir(deux({ a_charger: [{ designation: 'Panneau 550 Wc', quantite: 60 }] }), ATLAS, RIAD)
       rendre()
-      await waitFor(async () => expect(await charge()).toHaveTextContent('72 panneaux 550 Wc, 1 onduleur 5 kW'))
+      await waitFor(async () => expect(await rangee(9)).toHaveTextContent('12 panneaux 550 Wc'))
+      expect(await rangee(105)).toHaveTextContent('60 panneaux 550 Wc')
+      expect(screen.getByRole('region', { name: 'Ensuite' })).not.toHaveTextContent('72')
+    })
+    it('un seul chantier demain : le matériel d’un chantier où l’on ne va pas n’est pas affiché', async () => {
+      servir(preparer({}, { installations: [105] }).date, ATLAS, RIAD)
+      rendre()
+      await waitFor(async () => expect(await charge()).toHaveTextContent('Rien, tout est déjà sorti'))
+      expect(screen.getByRole('region', { name: 'Ensuite' })).not.toHaveTextContent('panneaux')
+      expect(await rangee(105)).toBeNull()
+    })
+    it('liste non lue : l’autre chantier de demain est quand même annoncé', async () => {
+      deux()
+      installationsApi.getChantiersMateriel.mockRejectedValue(new Error('403'))
+      rendre()
+      await waitFor(async () => expect(await rangee(105)).toHaveTextContent('Liste non chargée'))
+      expect(screen.getByRole('region', { name: 'Ensuite' })).toHaveTextContent('Demain aussi : 1 autre chantier')
     })
     it('pendant la lecture : « Chargement… », jamais « à renseigner »', async () => {
       const d = preparer()
@@ -166,6 +193,37 @@ describe('Ma journée — tour 4', () => {
       rendre()
       expect((await lignes()).slice(0, -1)).toEqual(['Aujourd’hui · MatinAttendu à 09:30',
         'Aujourd’hui · Après-midiAttendu entre 14:00 et 16:00', 'Aujourd’hui · Sans heure'])
+    })
+    it('T6-J3 — chantier d’un seul jour : aucun « jour 1 » ; de plusieurs jours : le rang', async () => {
+      for (const [total, dit] of [[1, false], [3, true]]) {
+        stops({ client_nom: 'Omar Tazi', jour_chantier: { n: 1, total } })
+        rendre()
+        const [omar] = await lignes()
+        expect(/jour 1/.test(omar)).toBe(dit)
+        cleanup()
+      }
+    })
+    it('T6-J4 — la ligne d’un arrêt du jour ouvre cet arrêt', async () => {
+      stops({ client_nom: 'Omar Tazi' })
+      let ou
+      const Temoin = () => { ou = useLocation().pathname; return null }
+      render(<MemoryRouter><MaJourneePage /><Temoin /></MemoryRouter>)
+      await userEvent.click(await screen.findByRole('button', { name: /Aujourd’hui.*Omar Tazi/ }))
+      expect(ou).toBe('/ma-journee/sur-le-toit/900')
+    })
+    it('T6-J2 — au téléphone, « Il me manque du matériel » est dans le pied collant ; forme resserrée dès deux arrêts', async () => {
+      useEstTelephone.mockReturnValue(true)
+      try {
+        for (const [autres, serre] of [[[], false], [[{ client_nom: 'Omar Tazi' }], true]]) {
+          stops(...autres)
+          const store = configureStore({ reducer: { auth: (e = { role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'] }) => e } })
+          const { container } = render(<Provider store={store}><MemoryRouter><MaJourneePage /></MemoryRouter></Provider>)
+          const bouton = await screen.findByRole('button', { name: 'Il me manque du matériel' })
+          expect(bouton.closest('.ch-journee__zone-or')).not.toBeNull()
+          expect(container.querySelector('.ch-journee').hasAttribute('data-serre')).toBe(serre)
+          cleanup()
+        }
+      } finally { useEstTelephone.mockReturnValue(false) }
     })
     it('un seul arrêt : la ligne « Demain » seule, comme la maquette', async () => {
       stops()

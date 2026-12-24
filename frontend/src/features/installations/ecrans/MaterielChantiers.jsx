@@ -134,8 +134,12 @@ function Tuile({ c }) {
    dit tel quel, aucun lien de repli. Ouvrir WhatsApp note le geste au journal du
    chantier (`nouvelle-donnee`), puis relit l'écran ; fermer l'aperçu ne note rien.
    Sans le droit, la fiche du chantier. */
-const MESSAGE_NOUVELLES = 'Bonjour, nous revenons vers vous au sujet de votre installation solaire. N’hésitez pas à nous répondre ici pour toute question.'
-function GesteNouvelles({ c, libelle, onFait }) {
+// La livraison attendue est dite quand le serveur en sert la date et qu'elle n'est pas passée.
+const messageNouvelles = (c, aujourdhui) => ['Bonjour, nous revenons vers vous au sujet de votre installation solaire.',
+  c.livraison_prevue && c.livraison_prevue >= aujourdhui && `La livraison du matériel attendu est prévue le ${jour(c.livraison_prevue, { weekday: 'long', day: 'numeric', month: 'long' })}.`,
+  'N’hésitez pas à nous répondre ici pour toute question.'].filter(Boolean).join(' ')
+function GesteNouvelles({ c, libelle, aujourdhui, onFait }) {
+  const message = messageNouvelles(c, aujourdhui)
   const responsable = useIsAdminOrResponsable()
   const gerer = useDroitMetier('installation_gerer')
   const [apercu, setApercu] = useState(null)
@@ -144,9 +148,9 @@ function GesteNouvelles({ c, libelle, onFait }) {
   const ouvrir = async () => {
     setOccupe(true)
     try {
-      const { data } = await installationsApi.getLienWhatsappChantier(c.installation_id, MESSAGE_NOUVELLES)
+      const { data } = await installationsApi.getLienWhatsappChantier(c.installation_id, message)
       const lien = data?.wa_url ?? ''
-      setApercu({ reference: c.reference, message: MESSAGE_NOUVELLES, url: null, wa_url: lien, tel: Boolean(lien) && !lien.includes('wa.me/?') })
+      setApercu({ reference: c.reference, message, url: null, wa_url: lien, tel: Boolean(lien) && !lien.includes('wa.me/?') })
     } catch (e) {
       const motif = e?.response?.data?.detail
       toast.error(typeof motif === 'string' ? motif : 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.')
@@ -331,10 +335,10 @@ function DialogueChargement({ c, chargement, toutSorti, onFermer }) {
   )
 }
 
-function Geste({ c, onFait }) {
+function Geste({ c, aujourdhui, onFait }) {
   const g = GESTES[c.geste]
   if (!g || g.aucun) return <span className="mat-geste mat-geste--vide" />
-  if (g.rendu) return <g.rendu c={c} libelle={g.libelle} onFait={onFait} />
+  if (g.rendu) return <g.rendu c={c} libelle={g.libelle} aujourdhui={aujourdhui} onFait={onFait} />
   if (g.planifier) {
     // MAT-2 : déjà datée, il ne manque que l'équipe ; le dialogue garde la date servie.
     const sansEquipe = c.geste === 'fixer_date_pose' && c.date_pose && !c.equipe
@@ -345,7 +349,7 @@ function Geste({ c, onFait }) {
   return <Link className="mat-geste" to={g.fiche ? fiche(c.installation_id) : g.to}>{g.libelle}</Link>
 }
 
-function LigneChantier({ c, onFait }) {
+function LigneChantier({ c, aujourdhui, onFait }) {
   const sansListe = c.etat === 'sans_nomenclature'
   const pose = livraisonEnTuile(c) && c.date_pose ? `pose ${jour(c.date_pose, { weekday: 'short', day: 'numeric' })}` : null
   // L'état servi dit déjà « équipe à choisir » ? On ne le répète pas au-dessus.
@@ -364,7 +368,7 @@ function LigneChantier({ c, onFait }) {
         <Jauge fait={c.articles_ok} total={c.articles_total} suffixe="articles" etat={c.etat} libelle={`${c.articles_ok} articles sur ${c.articles_total} prêts`} />
       )}
       <Pastille etat={c.etat} />
-      <Geste c={c} onFait={onFait} />
+      <Geste c={c} aujourdhui={aujourdhui} onFait={onFait} />
     </li>
   )
 }
@@ -761,7 +765,7 @@ export default function MaterielChantiers(props) {
                   liste, pas au-dessus des comptes (la maquette n'a rien là). */}
               {phraseTronque(d.tronque) && <p role="note" className="mat-note mat-tronque">{phraseTronque(d.tronque)}</p>}
               <Defile repere=".mat-intertitre" libelle={enPose.length > 0 ? `Déjà sur le chantier : ${enPose.length}` : null}>
-                {chantiers.map((c) => <LigneChantier key={c.installation_id} c={c} onFait={charger} />)}
+                {chantiers.map((c) => <LigneChantier key={c.installation_id} c={c} aujourdhui={d.date} onFait={charger} />)}
                 {chantiers.length === 0 && (!t || enPose.length === 0) && <li className="mat-vide">{t ? 'Aucun chantier ne correspond à la recherche.' : 'Aucune pose à venir.'}</li>}
                 {enPose.length > 0 && <li className="mat-intertitre">Déjà sur le chantier</li>}
                 {enPose.map((p) => <LigneEnPose key={p.installation_id} p={p} litDemandes={litDemandes} da={demandeDe(p)} demandeId={demandeDe(p)?.id ?? d.demandes_terrain?.find((a) => a.chantiers?.some((c) => c.installation_id === p.installation_id))?.demande_id} aujourdhui={d.date} />)}

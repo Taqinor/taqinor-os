@@ -1363,7 +1363,7 @@ def _entrees_de_simulation(calepinage, *, entree=None, layout=None, materiel=Non
     return donnees, document, materiel, sans_fiche
 
 
-@_pret_a_envoyer.une_fois_par_lecture('conception')  # H5 — sans option seulement
+@_pret_a_envoyer.une_fois_par_lecture('conception', par_document=True)  # H5 — par document
 def conception_du_calepinage(calepinage, *, entree=None, layout=None,
                              materiel=None, reglages=None):
     """La ``Conception`` (CAL124) de CE calepinage, matériel et site compris.

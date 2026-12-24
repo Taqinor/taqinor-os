@@ -462,19 +462,32 @@ export function EtatCarte({ inst, sansDate, carte = false }) {
   const jours = Number.isInteger(muet) && !/sans nouvelle/i.test(etat?.libelle ?? '') ? `${muet}\u00a0jour${muet > 1 ? 's' : ''}` : null
   const relance = jours && `Client sans nouvelle depuis ${jours}`
   const courte = carte && niveau === 'a_regler'
+  // Tour 6 (C6-2) — `etat_carte.autres` (phrases servies) : les autres manques sont comptés à l'écran et nommés
+  // au survol. Clé absente ⇒ rien : l'écran ne devine pas ce que le serveur ne dit pas.
+  const autres = Array.isArray(etat?.autres) ? etat.autres : []
+  // Tour 6 (C5-3) — réserves ouvertes servies : seconde ligne, l'argent garde la première.
+  const n = inst.reserves_ouvertes
+  const reserves = n > 0 && !/réserves? ouverte/i.test(etat?.libelle ?? '') && `${n}\u00a0réserve${n > 1 ? 's' : ''} ouverte${n > 1 ? 's' : ''}`
   return (<>
-    {phrase && <LigneEtat niveau={niveau} entiere={carte ? phrase : undefined}
+    {phrase && <LigneEtat niveau={niveau} entiere={autres.length ? [phrase, ...autres].join(' ; ') : carte ? phrase : undefined} autres={autres}
       phrase={datesEntieres(carte ? phraseDeCarte(phrase, inst) : phrase, inst)} />}
+    {reserves && <LigneEtat niveau="a_surveiller" phrase={reserves} />}
     {relance && <LigneEtat niveau="a_surveiller" phrase={courte ? `Sans nouvelle, ${jours}` : relance} entiere={courte ? relance : undefined} />}
   </>)
 }
 
-function LigneEtat({ niveau, phrase, entiere }) {
+function LigneEtat({ niveau, phrase, entiere, autres = [] }) {
   return (
     <span className={`cte-etat cte-etat--${niveau || 'neutre'}`} title={entiere}>
       <Forme niveau={niveau} />
       {NIVEAUX[niveau] && <span className="sr-only">{NIVEAUX[niveau]} : </span>}
-      <span className="cte-etat-texte">{phrase}</span>
+      <span className="cte-etat-texte">
+        {phrase}
+        {autres.length > 0 && <>
+          <span aria-hidden="true">{` + ${autres.length}\u00a0autre${autres.length > 1 ? 's' : ''}`}</span>
+          <span className="sr-only">{` ; ${autres.join(' ; ')}`}</span>
+        </>}
+      </span>
     </span>
   )
 }
@@ -485,10 +498,8 @@ const poseFaite = (inst) => canonicalRank(inst.statut) >= INSTALLATION_STATUSES.
 // eslint-disable-next-line react-refresh/only-export-components -- règle pure, lue aussi par la vue « Liste »
 export const sansEquipe = (inst) => (poseFaite(inst) ? 'Équipe non renseignée' : 'Équipe à choisir')
 
-// « type · puissance » servis ; rien de servi ⇒ omis. Verdict 1 (E4) — le libellé servi
-// « Industriel / Commercial » ne tient pas sur une ligne de carte, et rien de servi ne dit lequel
-// des deux : un seul mot vrai pour les deux, l'entier au survol.
-const TYPES_COURTS = { 'Industriel / Commercial': 'Professionnel', 'Agricole (pompage)': 'Pompage agricole' }
+// « type · puissance » servis ; rien de servi ⇒ omis. Tour 6 (C5-8) — les mots du type sont ceux de la
+// fiche (même libellé servi), jamais abrégés ici.
 export function TypePuissance({ inst }) {
   const kwc = inst.puissance_kwc ?? inst.puissance_installee_kwc
   const type = inst.type_libelle ?? inst.type_installation_display
@@ -496,8 +507,8 @@ export function TypePuissance({ inst }) {
   const puissance = kwc != null && kwc !== '' ? `${nombreFr(kwc)}\u00a0kWc` : null
   if (!type && !puissance) return null
   return (
-    <span className="cte-type" title={TYPES_COURTS[type] && type}>
-      {TYPES_COURTS[type] ?? type}{type && puissance ? ' · ' : null}{puissance && <span className="cte-puissance">{puissance}</span>}
+    <span className="cte-type">
+      {type}{type && puissance ? ' · ' : null}{puissance && <span className="cte-puissance">{puissance}</span>}
     </span>
   )
 }
@@ -520,15 +531,15 @@ function CarteEtape({ inst }) {
   )
 }
 
-function CarteGlissable({ inst, onOpen }) {
-  const fige = inst.peut_modifier === false // ACHT1426
+function CarteGlissable({ inst, onOpen, vers }) {
+  const fige = inst.peut_modifier === false || Boolean(vers) // ACHT1426 ; tour 6 (C6-3) : déjà en route
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: inst.id, data: { inst }, disabled: fige, attributes: ROLE_CARTE })
   // Verdict 2 (D3) — une carte qu'on ne peut pas glisser s'ouvre quand même : dnd-kit la
   // déclarerait désactivée (`aria-disabled`). Elle reste un bouton simple.
   return (
     <button ref={setNodeRef} type="button" className={isDragging ? 'cte-ouvrir cte-ouvrir--source' : 'cte-ouvrir'}
-      onClick={() => onOpen?.(inst)} {...(fige ? null : { ...listeners, ...attributes })}>
-      <CarteEtape inst={inst} />
+      onClick={vers ? undefined : () => onOpen?.(inst)} {...(vers ? { 'aria-busy': true, 'aria-disabled': true } : null)} {...(fige ? null : { ...listeners, ...attributes })}>
+      <CarteEtape inst={vers ? { ...inst, retard: null, sans_nouvelle_jours: null, reserves_ouvertes: null, etat_carte: { niveau: null, libelle: `Passage à « ${statusLabel(vers)} » en cours…` } } : inst} />
     </button>
   )
 }
@@ -662,7 +673,7 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
   )
 }
 
-export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false, attente, aucun, sautDirecteur = false, filtre, onFiltre }) {
+export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false, attente, aucun, sautDirecteur = false, filtre, onFiltre, enRoute = {} }) {
   const prefersReducedMotion = usePrefersReducedMotion()
   const { dndProps, active, refusMsg, issue, fermerRefus } = useGlisser(items, onChangeStatus, sautDirecteur)
   const [clotureOuverte, setClotureOuverte] = useState(false)
@@ -716,7 +727,8 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
                       )}
                     </p>
                   ) : null}>
-                  {colonnes[cle].map((inst) => <CarteGlissable key={inst.id} inst={inst} onOpen={onOpen} />)}
+                  {attente && !items?.length && cle !== 'cloture' && <span className="cte-squelette" aria-hidden="true" />}
+                  {colonnes[cle].map((inst) => <CarteGlissable key={inst.id} inst={inst} onOpen={onOpen} vers={enRoute[inst.id]} />)}
                 </ColonneEtape>
               ))}
             </div>
