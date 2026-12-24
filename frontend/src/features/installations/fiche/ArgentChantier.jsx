@@ -44,13 +44,26 @@ function AFacturer({ facturer }) {
   return <a className="ch-argent__facturer" href={facturer.href} onClick={clic}>à facturer</a>
 }
 
+// Libellés de tranche connus du serveur (ventes, TRANCHE_LABELS) dits en phrase
+// derrière le pourcentage (maquette « 40 % à la livraison du matériel »).
+const SUITE_DU_POURCENTAGE = {
+  'Livraison du matériel': 'à la livraison du matériel',
+  'Mise en service': 'à la mise en service',
+  'Réception définitive': 'à la réception définitive',
+  Commande: 'à la commande',
+  Acompte: "d'acompte",
+  Solde: 'de solde',
+}
+
 // ACHT1510 — le pourcentage est servi à part ; il n'est pas redit quand le
 // libellé le porte déjà (« 40 % à la livraison du matériel »).
 function texteEcheance(echeance) {
   const libelle = echeance?.libelle || null
   const part = Number.isInteger(echeance?.pourcentage) ? `${echeance.pourcentage}\u00a0%` : null
   if (!libelle) return part || A_RENSEIGNER
-  return part && !/\d\s*%/.test(libelle) ? `${part} · ${libelle}` : libelle
+  if (!part || /\d\s*%/.test(libelle)) return libelle
+  return Object.hasOwn(SUITE_DU_POURCENTAGE, libelle)
+    ? `${part} ${SUITE_DU_POURCENTAGE[libelle]}` : `${part} · ${libelle}`
 }
 
 export default function ArgentChantier({ argent = null, facturer = null }) {

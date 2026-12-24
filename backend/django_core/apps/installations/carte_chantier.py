@@ -179,61 +179,76 @@ def _anterieures(chantier_id, pid, reservations, assemblage):
     return total
 
 
-def _resume(lignes_ok, total, manques, en_route):
-    if manques:
-        etat = 'a_commander'
-    elif en_route:
-        etat = 'en_route'
-    else:
-        etat = 'complet'
-    return {'lignes_ok': lignes_ok, 'lignes_total': total, 'manques': manques,
-            'etat': etat, 'libelle': f'{lignes_ok} / {total}'}
+def etat_de_ligne(requis, deja_sorti, disponible, en_commande_envoye):
+    """MAT-1 — LA règle d'une ligne de nomenclature (un produit du catalogue) :
+    ``pret`` = rien ne reste à recevoir ; ``en_route`` = le reste est couvert par
+    un bon ENVOYÉ, pas encore reçu ; ``manque`` = le reste ne l'est pas."""
+    brut = max(requis - deja_sorti - disponible, 0)
+    if not brut:
+        return 'pret'
+    return 'manque' if brut > max(en_commande_envoye, 0) else 'en_route'
 
 
-def resumes_materiel(chantiers):
-    """``{pk: resume ou None}`` du matériel d'une liste de chantiers
-    (instances), en nombre constant de requêtes. Aucune lecture d'équipe."""
+def compte_des_lignes(etats):
+    """MAT-1 — ``{total, prets, en_route, manques, etat}`` d'une liste d'états
+    de ligne (``etat_de_ligne``) ; ``None`` sans ligne. Une ligne en route n'est
+    JAMAIS comptée prête : total = prets + en_route + manques."""
+    if not etats:
+        return None
+    manques, en_route = etats.count('manque'), etats.count('en_route')
+    return {'total': len(etats), 'prets': etats.count('pret'),
+            'en_route': en_route, 'manques': manques,
+            'etat': 'a_commander' if manques else 'en_route' if en_route else 'complet'}
+
+
+def comptes_materiel(chantiers):
+    """MAT-1 — LA source de l'état du matériel d'un chantier, en lot :
+    ``{pk: {total, prets, en_route, manques, etat} ou None}``, en nombre
+    constant de requêtes. Lue par la carte et la fiche (``resumes_materiel``)
+    et par l'écran Matériel (``materiel_chantiers``).
+
+    Unité = un produit du catalogue de la nomenclature gelée ; une ligne libre
+    (sans produit) n'est pas comptée, une prestation au catalogue l'est.
+    ``etat`` ∈ a_commander, en_route, complet, pose (chantier installé et
+    après) ; ``None`` = aucune nomenclature à compter."""
     chantiers = list(chantiers)
     avant = _statuts_avant_installe()
     quantites = {c.pk: _quantites(c) for c in chantiers}
     produit_ids = {pid for q in quantites.values() for pid in q}
-    stock = reservations = assemblage = en_commande = None
-    if produit_ids:
-        stock, reservations, assemblage, en_commande = _lectures_groupees(
-            chantiers, produit_ids)
+    if not produit_ids:
+        return {c.pk: None for c in chantiers}
+    stock, reservations, assemblage, en_commande = _lectures_groupees(
+        chantiers, produit_ids)
     sorties = _deja_sorties_en_lot(
         [c for c in chantiers if Installation.canonical_statut(c.statut)
-         in avant], quantites) if produit_ids else {}
+         in avant], quantites)
     out = {}
     for chantier in chantiers:
-        requis = quantites[chantier.pk]
+        requis = {pid: q for pid, q in quantites[chantier.pk].items() if pid in stock}
+        if Installation.canonical_statut(chantier.statut) not in avant:
+            compte = compte_des_lignes(['pret'] * len(requis))
+            out[chantier.pk] = dict(compte, etat='pose') if compte else None
+            continue
         sorti = sorties.get(chantier.pk, {})
-        resume = None
-        if requis:
-            if Installation.canonical_statut(chantier.statut) not in avant:
-                lignes = [p for p in requis if p in stock]
-                if lignes:
-                    resume = _resume(len(lignes), len(lignes), 0, False)
-                    resume['etat'] = 'pose'
-                    resume['libelle'] = 'posé'
-            else:
-                manques = couvertes = lignes = 0
-                for pid, besoin in requis.items():
-                    if pid not in stock:
-                        continue
-                    lignes += 1
-                    dispo = max(stock[pid] - _anterieures(
-                        chantier.pk, pid, reservations, assemblage), 0)
-                    brut = max(besoin - sorti.get(pid, 0) - dispo, 0)
-                    if brut > max(en_commande.get((chantier.pk, pid), 0), 0):
-                        manques += 1
-                    elif brut:
-                        couvertes += 1
-                if lignes:
-                    resume = _resume(lignes - manques, lignes, manques,
-                                     bool(couvertes))
-        out[chantier.pk] = resume
+        out[chantier.pk] = compte_des_lignes([
+            etat_de_ligne(
+                besoin, sorti.get(pid, 0),
+                max(stock[pid] - _anterieures(
+                    chantier.pk, pid, reservations, assemblage), 0),
+                en_commande.get((chantier.pk, pid), 0))
+            for pid, besoin in requis.items()])
     return out
+
+
+def resumes_materiel(chantiers):
+    """``{pk: resume ou None}`` : la forme servie (``materiel_resume``) de
+    ``comptes_materiel``. MAT-1 — ``lignes_ok`` = les lignes PRÊTES : une ligne
+    en route ne compte plus comme reçue. Aucune lecture d'équipe."""
+    return {pk: None if c is None else {
+        'lignes_ok': c['prets'], 'lignes_total': c['total'],
+        'manques': c['manques'], 'etat': c['etat'],
+        'libelle': 'posé' if c['etat'] == 'pose' else f"{c['prets']} / {c['total']}"}
+        for pk, c in comptes_materiel(chantiers).items()}
 
 
 def _livraisons_prevues(chantiers):
