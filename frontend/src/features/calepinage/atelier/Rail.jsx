@@ -16,7 +16,7 @@ import ZoneEcriture from '../commun/ZoneEcriture'
 import { DossierArchiveContext, RAISON_DOSSIER_ARCHIVE } from '../commun/dossierArchive'
 import { useModeExpertParAdresse } from './modeExpert'
 import { PARAM_CHAMP, amenerDansLaVue, useOuvrirChamp } from './ouvrirChamp'
-import { ReserveOngletContext, styleReserve } from './reserveOnglet'
+import { ReserveOngletContext } from './reserveOnglet'
 import {
   ECRANS_ETAPE, ongletsVisibles, premierOngletEtape, useParcours, vueParcours,
 } from './parcoursGuide'
@@ -258,6 +258,7 @@ function RailCorps({
   // ACAL1268 (D-ACAL-66) — pompage : les onglets de résultats et d'électrique du réseau ne s'ouvrent pas (carte de renvoi).
   const pompageSansReseau = estAtelierPompage(contexte)
     && (actif?.groupe === 'Résultats' || ECRANS_ETAPE.electrique.onglets.includes(cleActive))
+  const reserve = !ecran && actif?.hauteurMin ? { minHeight: actif.hauteurMin } : null
   const libelleActif = ecran ? ecran.libelle : actif?.libelle
   const archive = contexte?.archive === true
   const Zone = ONGLETS_DE_SAISIE.has(cleActive) ? ZoneEcriture : Fragment
@@ -314,7 +315,7 @@ function RailCorps({
             <p role="status" className="mt-3 text-sm text-muted-foreground">{RAISON_DOSSIER_ARCHIVE}</p>
           )}
           <DossierArchiveContext.Provider value={archive}>
-          <ReserveOngletContext.Provider value={ecran ? null : styleReserve(cleActive) ?? null}>
+          <ReserveOngletContext.Provider value={reserve}>
           <ErrorBoundary
             key={cleVue}
             fallback={<EchecOnglet libelle={libelleActif} />}
@@ -322,7 +323,7 @@ function RailCorps({
             <Suspense
               fallback={(
                 <div role="status" aria-label="Chargement…" className="mt-3 space-y-3"
-                  style={ecran ? undefined : styleReserve(cleActive) ?? (actif?.hauteurMin ? { minHeight: actif.hauteurMin } : undefined)}>
+                  style={reserve ?? undefined}>
                   <SkeletonCard />
                   <SkeletonText lines={2} />
                 </div>

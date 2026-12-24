@@ -65,7 +65,7 @@ import { BoutonOr, BoutonMarine, Segmente, Tuile, Indicateur, SectionEtape } fro
 import { GLOSSAIRE_ONGLETS } from '../commun/glossaireOnglets'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { ETAPES, ESSENTIELS, ecranGuideDeOnglet, ongletDansLaFeuille, ongletsVisibles, vueParcours } from './parcoursGuide'
-import { ONGLETS, PARAM_ONGLET, ongletParCle, ongletsTries, resoudreOnglet } from './onglets'
+import { HAUTEUR_RESERVEE, ONGLETS, PARAM_ONGLET, ongletParCle, ongletsTries, resoudreOnglet } from './onglets'
 
 /* D-ACAL-177 : les panneaux de l'atelier vivent dans UN module. Sa première transformation sous vitest dure plus que le
    délai d'un test : on la paie ici, une fois, pour tout le fichier. */
@@ -143,7 +143,7 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
   })
 
   it('ACAL437 — Production et Pertes : le repli réserve la hauteur du contenu ; les autres onglets non', async () => {
-    for (const [cle, attendu] of [['production', '1100px'], ['pertes', '2600px'], ['pente', '']]) {
+    for (const [cle, attendu] of [['production', HAUTEUR_RESERVEE], ['pertes', HAUTEUR_RESERVEE], ['pente', '']]) {
       const entree = ONGLETS.find((o) => o.cle === cle)
       const original = entree.composant
       entree.composant = lazy(() => new Promise(() => {}))
@@ -190,13 +190,13 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
 })
 
 /* ACAL437 — jsdom ne mesure rien : la règle testée est « la hauteur du contenu attendu est réservée PENDANT le chargement, et
-   seulement là » (une erreur ou un état vide sous 2 600 px de blanc se lit comme une page cassée). Hauteurs relevées à l'écran :
-   Production 1 103 à 2 520 px, Pertes 2 671, Schéma 1 391, Dossiers 144 (moins que le squelette de 192). */
+   seulement là ». Production et Pertes réservent `HAUTEUR_RESERVEE`, la hauteur que leur carte chargée garde (registre
+   `onglets.js`, seule source) : plus jamais 2 600 px qui se referment. Relevés à l'écran : Schéma 1 391 px, Dossiers 144. */
 describe('ACAL437 — la hauteur du contenu attendu, pendant le chargement seulement', () => {
   const reservees = (panneau) => [panneau, ...panneau.querySelectorAll('*')].map((n) => n.style.minHeight).filter(Boolean)
 
   it.each([
-    ['production', '1100px'], ['pertes', '2600px'], ['schema', '1390px'], ['dossiers', '192px'],
+    ['production', HAUTEUR_RESERVEE], ['pertes', HAUTEUR_RESERVEE], ['schema', '1390px'], ['dossiers', '192px'],
   ])('onglet %s : %s sous les deux squelettes, rien sous le contenu ni sous l’erreur', async (cle, hauteur) => {
     const entree = ongletParCle(cle)
     const original = entree.composant
