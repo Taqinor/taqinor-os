@@ -1376,7 +1376,19 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(screen.getByText('Aucun résultat cette semaine pour « Lahcen ».')).toBeInTheDocument()
     await userEvent.click(await screen.findByRole('button', { name: 'Ferme Aït Lahcen : lundi 28 décembre, y aller' }))
     expect(await screen.findByText('Semaine du 28 décembre')).toBeInTheDocument()
-    expect(api.getInstallations).toHaveBeenCalledWith({ search: 'Lahcen', annule: 'sans' })
+    expect(api.getInstallations).toHaveBeenCalledWith(expect.objectContaining({ search: 'Lahcen', annule: 'sans' }))
+  })
+
+  it('tour 4 (M1) · la recherche lit toutes les pages de la réponse, pas la première seule', async () => {
+    const page = (n) => ({ data: { count: 4, next: n === 1 ? 'suite' : null, results: [2 * n - 1, 2 * n].map((id) => ({ id, client_nom: `Client ${id}`, date_pose: '2026-12-28' })) } })
+    api.getInstallations.mockImplementation(({ page: n = 1 }) => Promise.resolve(page(n)))
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    chercher('Client')
+    // Le troisième vient de la page 2.
+    expect(await screen.findByRole('button', { name: 'Client 3 : lundi 28 décembre, y aller' })).toBeInTheDocument()
+    expect(screen.getByText('Et 1 autre : précisez la recherche.')).toBeInTheDocument()
+    expect(api.getInstallations).toHaveBeenCalledWith(expect.objectContaining({ search: 'Client', page: 2 }))
   })
 
   it('tour 4 (M1) · en vue Mois aussi, et le bouton ouvre le mois du chantier', async () => {
