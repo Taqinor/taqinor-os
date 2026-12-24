@@ -322,8 +322,8 @@ Clés masquées en lecture (`texte_libre.CLES`) : `description`, `resolution`, `
 | Fiche du chantier : notes, consignes d'accès, notes de mise en service, motif d'annulation | `chantiers/<id>/` | oui (notes, consignes) |
 | Fiche de l'intervention : compte rendu, motif d'annulation | `interventions/<id>/` | oui (compte rendu) |
 | Mémo dicté | `interventions/<id>/memos/` et réserves du chantier | oui |
-| Ticket SAV : description, résumé de résolution, instructions | `sav/tickets/<id>/` | oui |
-| Historique du ticket SAV | `sav/tickets/<id>/historique/` | oui |
+| Ticket SAV : description, résumé de résolution, instructions | `sav/tickets/<id>/` | **RETIRÉ (voie A du fuzz) : en clair** |
+| Historique du ticket SAV | `sav/tickets/<id>/historique/` | **RETIRÉ (voie A du fuzz) : en clair** |
 | Consommation (justification), légende de photo, retour d'outil, re-vérification, recette, recette de pompage | leurs sérialiseurs | non |
 | Bloc recette, pont qualité, phrase « Réserve(s) ouverte(s) » des refus | sélecteurs | non |
 
@@ -334,3 +334,19 @@ Clés masquées en lecture (`texte_libre.CLES`) : `description`, `resolution`, `
 ### Suppression d'une intervention (hors liste)
 
 `intervention_liens.garder_suppression` : tout profil autre que le Directeur lit 403 `droit_manquant`, « Supprimer une intervention est réservé au Directeur : demandez au Directeur. Pour l'écarter sans la supprimer, annulez-la. » Le Directeur supprime comme avant (trace au fil du chantier et au journal ; signée ou validée : en-tête et motif). **Tests modifiés, à connaître** : `tests_aud302_destroy_garde.py` jouait la suppression avec un Responsable, il la joue maintenant avec le Directeur ; `tests_critique_tour3.test_t4_…` attendait 409 pour le Responsable, il attend 403. Le Technicien lisait déjà 403, avec la phrase du bureau.
+
+## CI rouge `api-fuzz-pr (3)` — PUT `sav/tickets/{id}/` : voie A, et ce qu'elle coûte
+
+**Voie prise : A.** `apps/sav/serializers.py` est revenu EXACTEMENT à sa version de `main` ; plus aucun fichier d'`apps/sav` n'est dans le diff.
+
+**Vérifié par exécution** : `scripts/fuzz/api_fuzz_scope.py proprietaires` choisit les apps d'après les fichiers modifiés (un fichier d'`apps/<x>/` hors tests ajoute `apps.<x>`). Nourri de la liste des fichiers de la branche d'intégration plus les miens, il rend : achats, crm, dataimport, documents, installations, notifications, reporting, stock, ventes, visites, authentication, core — **`apps.sav` n'y est plus**. Mon fichier était le seul d'`apps/sav` dans le diff de la branche d'intégration. Je n'ai pas lancé le fuzz lui-même (pas de base).
+
+**Ce que la voie A coûte, à dire au relecteur : le ticket SAV n'est PLUS masqué.** La description, les instructions, le résumé de résolution et l'historique d'un ticket SAV se relisent en clair par un Technicien (G4 et le point 2 du vérificateur précédent sont ROUVERTS). La règle étant dans `core`, il n'existe pas de moyen de masquer un sérialiseur du SAV sans toucher un fichier du SAV, sauf un masque global dans la vue de base de `core` (toutes les réponses de l'ERP) : changement d'architecture, non fait, à décider par Reda.
+
+**Pourquoi pas la voie B ici.** Lu dans le code, pas exécuté :
+- `cause` / `remede` : le harnais (`scripts/fuzz/prepare_fuzz_env.py`, `REGLES_PAR_CHEMIN`) n'a aucune règle ni semence pour `sav.CauseDefaillance` et `sav.RemedeDefaillance` ; le fuzz envoie donc un identifiant quelconque. Correctible au harnais (deux règles, deux semences).
+- `equipement` : la semence crée UN équipement en service ; le refus « n'est plus en service » vient d'un équipement retiré PENDANT le run par une autre opération du fuzz. Un filtre au départ ne le garantit pas ; le correctif juste est côté SAV (un refus d'état en 409 comme le reste du dépôt, sans toucher à la règle `validate_equipement`), donc un changement du contrat du SAV.
+- Les trois erreurs arrivent mêlées, ce qui garde le 400 (`IdInconnu404Mixin` ne convertit que les identifiants inconnus SEULS).
+Sans pouvoir lancer le fuzz, je ne peux pas prouver B ; et B ne serait jugé par la CI que si le SAV revient dans le diff. **Ordre proposé** : B dans un lot du SAV (harnais + 409), puis les trois lignes du masque sur `TicketSerializer` et `TicketActivitySerializer` (`from core.texte_libre import SansMontantMixin`), avec les deux tests de route que j'ai retirés (`test_ticket_sav_ne_d_une_reserve`, `test_g4_instructions_et_historique_du_ticket_sav`, lisibles dans l'historique de `tests_p45_montants_reserves.py`).
+
+Lancé ici, vert : `core.tests.test_texte_libre` (10) et `RegleSansBaseTests` (6). Gardes vertes : flake8, `lint-imports`, `check_api_shapes.py`, `check_ownership.py`, `check_forme_code.py`.
