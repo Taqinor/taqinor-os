@@ -18,6 +18,7 @@ from apps.calepinage.services import simulation
 from apps.calepinage.services.plan_par_defaut import _pente_supposee_deg, simuler_plan_par_defaut
 from apps.calepinage.tests.test_calx5_simulation import MATERIEL, REGLAGES, _ClientRejoue
 from authentication.models import Company
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 CASABLANCA = (33.5731, -7.5898)
 #: La table société de l'échauffement (profil de départ, D-ACAL-84) : sans elle ni Uc / NOCT

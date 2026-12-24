@@ -1,9 +1,14 @@
+// @vitest-environment jsdom
 // CAL66 + CAL67 — BRANCHEMENT de la hauteur d'obstacle et des objets d'environnement dans
 // l'ombrage VIVANT. Jusqu'ici seules les ombres tracées (WJ19) dératant la production ; une
 // cheminée à hauteur saisie ou un arbre voisin n'ombraient RIEN. Ce fichier prouve, sans DOM
 // ni WebGL, que la source unifiée alimente bien le moteur d'ombrage — et que sans obstruction
 // renseignée, rien ne change (non-régression stricte).
 import { describe, expect, it } from 'vitest';
+import { createShadingUi, heatmapAccessValues } from './shadingUi'; // ACAL1984
+import { TEINTE_OMBRAGE_NON_CALCULE } from './legendeAcces'; // ACAL1984
+import { couleurAccesActive } from '../../lib/shadingEngine'; // ACAL1984
+import type { Ctx } from './context'; // ACAL1984
 import { unifiedShadeEntries } from './shadingUi';
 import { newEnvironmentObject, withEnvHeight, withCrownDiameter } from './environment';
 import { roofObstacleShadeEntries, withHeight, defaultObstacle, resizedObstacle, type Obstacle } from '../../lib/obstacles';
@@ -108,5 +113,34 @@ describe('CAL66 + CAL67 — la production et l’accès solaire SUIVENT réellem
     const aCote = pointSolarAccess(LAT, enu, prod, 80, 0);
     expect(derriere).toBeLessThan(1);
     expect(aCote).toBeGreaterThan(derriere);
+  });
+});
+
+// ACAL1984 — « chaque panneau » : la carte d’accès donne aussi la couleur des modules d’un pan NON actif.
+describe('ACAL1984 — buildHeatmapColorFn().pan : le pan voisin reçoit la couleur de SES valeurs', () => {
+  it('grille rendue du voisin, son origine ; hors table : la teinte neutre', async () => {
+    const coin: [number, number][] = [[-7.60002, 33.49995], [-7.5999, 33.49995], [-7.5999, 33.5001], [-7.60002, 33.5001]];
+    const grille = { panels: [{ cx: 0, cy: 0 }, { cx: 40, cy: 0 }], kwc: 1 };
+    const ctx = {
+      areas: [{ id: 'z1' }, { id: 'z2', vertices: coin, renderPlan: { pack: { origin: ORIGIN }, grid: grille } }],
+      activeAreaId: 'z1', vertices: coin, closed: true,
+      obstacles: [{ id: 'o1', centerLng: -7.6, centerLat: LAT - 3 / 111320, lengthM: 3, widthM: 3, heightM: 5 }],
+      batiments: [], shadeObstructions: [], environment: [], activeArea: () => null, pushWorkshopHistory: () => {},
+      centroid: ORIGIN, centroidLat: LAT, prodPerKwc: null, shadeFactors: null, layoutPlan: { grid: grille },
+    } as unknown as Ctx;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const teintes: unknown[] = [];
+    const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: (f) => teintes.push(f) });
+    await ui.avecCarteDAcces(async () => 'png');
+    (ctx as unknown as { vertices: unknown }).vertices = coin.map(([x, y]) => [x + 0.01, y]); // le pan actif est ailleurs : l’obstacle désigne z2
+    const voisin = (teintes[0] as { pan(id: string): (i: number) => { r: number; g: number; b: number } }).pan('z2');
+    const acces = heatmapAccessValues(LAT, [{
+      x: 0, y: -3, effHeightM: 5, halfWidthM: Math.hypot(3, 3) / 2,
+      footprint: [[-1.5, -4.5], [1.5, -4.5], [1.5, -1.5], [-1.5, -1.5]],
+    }], fallbackPerKwc(), grille.panels, null);
+    expect(acces[0]).toBeLessThan(acces[1]);
+    expect(voisin(0)).toEqual(couleurAccesActive(acces[0]));
+    expect(voisin(1)).toEqual(couleurAccesActive(acces[1]));
+    expect(voisin(2)).toEqual(TEINTE_OMBRAGE_NON_CALCULE);
   });
 });

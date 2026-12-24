@@ -29,7 +29,7 @@ import { type Measurement, type MeasureKind, isMeasureValid } from './mesureUi';
 import { deduceEdgeTypes, fusionnerAretesSaisies, type SerializedEdge, type EdgeDeductionZone } from './edges';
 import { nettoyerEnvironment, type EnvironmentObject } from './environment';
 import { type ShadeObstruction } from '../../lib/shadingEngine'; // ACAL27
-import { garderBesoinRelu, poseAComparer, retirerPosesVues } from './besoinDuPanVu';
+import { garderBesoinRelu, poseAComparer, retirerPosesVues } from './besoinDuPanVu'; import { zoneLue } from './besoinRouvert'; // O106-6
 import { serializeExclusionZones, deserializeExclusionZones, idPanEnDouble, type ExclusionZone, type PanAuChoix } from './zones';
 import { resolveSetbacks, PERIMETER_SETBACK_M, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { serializeHorizonProfile, type HorizonProfile } from '../../lib/horizonEngine';
@@ -1356,7 +1356,7 @@ function reconcilierAvecDocumentRelu<T extends SerializedLayout>(layout: T, ctx:
     if (!CLES_RACINE_ATELIER.has(cle) && !(cle in sortie)) sortie[cle] = copieJson(valeur);
   }
   const zonesRelues = Array.isArray(relu.zones) ? (relu.zones as Array<Record<string, unknown>>) : [];
-  const parId = new Map(zonesRelues.filter((z) => z && typeof z.id === 'string').map((z) => [z.id as string, z]));
+  const parId = new Map(zonesRelues.filter((z) => z && typeof z.id === 'string').map((z) => [z.id as string, zoneLue(z)]));
   let geometriesIntactes = zonesRelues.length === layout.zones.length;
   for (const zone of layout.zones) {
     const rz = parId.get(zone.id);

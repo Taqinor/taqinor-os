@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { destinationManque, lienManque } from './lienManque'
+import { destinationManque, lienManque, sansDoublon } from './lienManque'
 
 /* ACAL397 — « Ce qui manque encore » en liste d'ACTIONS. Une ligne par entrée
    de `parcours.manque` (déjà dédupliquée par code + cible côté serveur,
@@ -31,7 +31,7 @@ export default function ListeManques({ calepinageId, manque = [], refus = [] }) 
   // ACAL2037 — un manque se dit UNE fois : même texte ET même destination ne font qu'une ligne. Deux textes différents,
   // ou un même texte qui mène à deux endroits, restent deux lignes : aucun geste ne disparaît.
   const vus = new Set()
-  const lignes = manque
+  const uniques = manque
     .map((m, i) => ({ m, i }))
     .sort((a, b) => rang(a.m.gravite) - rang(b.m.gravite) || a.i - b.i)
     .flatMap(({ m, i }) => parGeste(m).map((p, j) => ({ m: p, i: `${i}-${j}` })))
@@ -42,6 +42,8 @@ export default function ListeManques({ calepinageId, manque = [], refus = [] }) 
       vus.add(cle)
       return true
     })
+  // ACAL700 — puis un même geste dit par deux phrases (la règle de « Pour un résultat complet ») : une ligne, deux phrases.
+  const lignes = sansDoublon(uniques, (m) => destinationManque(calepinageId, m).to)
   // ACAL1650 — le refus 409 de la simulation nomme LE vrai blocage : ses lignes (servies) passent en tête, les autres
   // restent dessous sous « Pour un résultat complet ».
   const duRefus = Array.isArray(refus) ? refus.filter((l) => l && typeof l.motif === 'string') : []
@@ -62,7 +64,7 @@ export default function ListeManques({ calepinageId, manque = [], refus = [] }) 
       <p className="mt-2 text-xs font-medium text-muted-foreground">Pour un résultat complet</p>
     )}
     <ul className="list-disc pl-5 text-xs" data-testid="calx48-manques-liste">
-      {lignes.map(({ m, i }) => {
+      {lignes.map(({ m, i, doublons = [] }) => {
         // R5B-N5 — LA destination des lignes de manque (`lienManque.js::destinationManque`), la même qu'aux Résultats :
         // la ligne des ombres ouvre l'étape Panneaux, jamais l'onglet Production où elle se lit déjà.
         const vers = destinationManque(calepinageId, m)
@@ -74,6 +76,7 @@ export default function ListeManques({ calepinageId, manque = [], refus = [] }) 
               {majuscule(m.message)}
             </Link>
             {m.nombre > 1 && <span className="ml-1 tabular-nums">{`× ${m.nombre}`}</span>}
+            {doublons.map((d) => <span key={d.message} className="block text-muted-foreground">{majuscule(d.message)}</span>)}
           </li>
         )
       })}

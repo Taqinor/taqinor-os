@@ -849,7 +849,7 @@ CLES_PRODUCTION = ('p50_kwh', 'p75_kwh', 'p90_kwh', 'performance_ratio',
                    'specific_yield_kwh_kwc', 'self_consumption_rate')
 
 
-def comparer_variantes(calepinage):
+def comparer_variantes(calepinage, user=None):
     """CAL21 — le comparatif des variantes, à la forme du contrat CAL3.
 
     Forme : ``{calepinage, retenue_id, reference_modules, introuvables,
@@ -867,21 +867,18 @@ def comparer_variantes(calepinage):
     * aucune grandeur n'est recalculée ici : tout est LU dans le ``resultat``
       déposé par le moteur. Ce comparatif compare, il ne calcule pas.
     """
-    from .services.comparaison import hypotheses_comparees
+    from .services.comparaison import dernier_retour_servi, hypotheses_comparees, retour_possible_servi
 
     lignes = list(variantes(calepinage))
     retenue = next((v for v in lignes if v.retenue), None)
-    # ACAL978 — la CONCEPTION COURANTE est comparée d'office, en tête : un
-    # calepinage à une seule variante montre deux colonnes. Les écarts se
-    # lisent contre la retenue, sinon contre la courante.
+    # ACAL978 — la CONCEPTION COURANTE est comparée d'office, en tête. Les écarts
+    # se lisent contre la retenue, sinon contre la courante.
     courante = _courante_comme_variante(calepinage)
     colonnes = ([courante] if courante is not None else []) + lignes
     pivot = retenue if retenue is not None else courante
     reference = _mesures_variante(pivot) if pivot is not None else {}
-    # CAL145 — la RÉFÉRENCE de production est calculée par le même chemin de
-    # lecture que les autres lignes : une retenue périmée ne sert donc pas de
-    # référence, et l'écart des autres vaut ``None`` plutôt qu'un écart
-    # mesuré contre un chiffre qui ne décrit plus ce toit.
+    # CAL145 — la RÉFÉRENCE de production se lit comme les autres lignes : une retenue
+    # périmée ne sert pas de référence, l'écart des autres vaut alors ``None``.
     reference_p50 = None
     if pivot is not None:
         simulee_ref, production_ref, _ = _production_comparee(pivot)
@@ -899,6 +896,8 @@ def comparer_variantes(calepinage):
         'hypotheses': hypotheses_comparees({
             v.pk: v.resultat for v in lignes
             if _production_comparee(v)[0]}),
+        'retour_possible': retour_possible_servi(calepinage, retenue, user),  # R104-10
+        'dernier_retour': dernier_retour_servi(calepinage),
     }
 
 

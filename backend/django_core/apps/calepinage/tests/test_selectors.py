@@ -31,6 +31,7 @@ from apps.calepinage.models import (
 from apps.calepinage.services.variantes import bascule_autorisee
 from apps.crm.models import Client
 from authentication.models import Company
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 
 class BaseLecture(TestCase):

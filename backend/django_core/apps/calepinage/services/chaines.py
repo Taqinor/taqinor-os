@@ -880,7 +880,7 @@ def _concevoir_par_module(pans, fiches_par_pan, module, onduleur,
         verdicts.extend(resultat.verdicts)
     nom = getattr(onduleur, 'designation', '') or "l'onduleur retenu"
     messages = [
-        "champ à %d modèles de module : chaque modèle est chaîné avec SA "
+        "champ à %d modèles de module : chaque modèle est chaîné avec sa "
         "fiche sur ses propres entrées MPPT (%s) — aucune chaîne ne mélange "
         "deux modules" % (len(ordre), ', '.join(
             '%d entrée(s)' % part for part in parts))]
@@ -1822,7 +1822,7 @@ def normaliser_affectation_imposee(brut):
                   for cle in ('cx', 'cy')]
         if None in centre and centre != [None, None]:
             raise AffectationInvalide(
-                f"Le centre du module « {module} » demande cx ET cy.",
+                f"Le centre du module « {module} » demande cx et cy.",
                 champ='cx')
         if centre[0] is not None:
             propre['cx'], propre['cy'] = centre
@@ -1928,7 +1928,7 @@ def verdict_affectation(conception, imposee, *, specs_onduleur=None,
         if len({groupe_de.get(p, p) for p in pans}) > 1:
             refus.append(
                 "Chaîne %d : elle traverse les pans %s — une chaîne reste sur "
-                "UN pan." % (rangs.get(numero, numero), ', '.join(sorted(pans))))
+                "un seul pan." % (rangs.get(numero, numero), ', '.join(sorted(pans))))
 
     for numero, nombre in sorted(modules_par_chaine.items()):
         pans = sorted(pans_par_chaine.get(numero, ()))

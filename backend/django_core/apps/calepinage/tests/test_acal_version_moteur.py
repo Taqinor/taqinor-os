@@ -16,6 +16,7 @@ from apps.calepinage.services.planche import (
 from apps.calepinage.services.simulation import simuler_calepinage
 from core.electrique.version import VERSION_MOTEUR
 
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from .acal_livrables_helpers import patch_materiel
 from .test_acal_multi_pans import _ClientParOrientation, _layout, _zone
 from .test_api_liste import BaseApiCalepinage, url_detail

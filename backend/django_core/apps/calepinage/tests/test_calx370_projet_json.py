@@ -37,6 +37,7 @@ from apps.calepinage.services.export_projet import (
 )
 
 from .test_api_liste import URL, BaseApiCalepinage
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 ECHANTILLONS = pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
 
