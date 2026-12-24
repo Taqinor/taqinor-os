@@ -289,7 +289,7 @@
 - frontend/src/api/installationsApi.js :: getLienClientIntervention -> /api/django/installations/interventions/<>/lien-client
     detail:inconnu, path:inconnu, token:inconnu, url:inconnu
 - frontend/src/api/installationsApi.js :: getLienRapportIntervention -> /api/django/installations/interventions/<>/lien-rapport
-    path:inconnu, token:inconnu, url:inconnu, wa_url:inconnu
+    motif:inconnu, path:inconnu, token:inconnu, url:inconnu, wa_url:inconnu
 - frontend/src/api/installationsApi.js :: getLienWhatsappChantier -> /api/django/installations/chantiers/<>/lien-whatsapp
     wa_url:inconnu
 - frontend/src/api/installationsApi.js :: getMaTournee -> /api/django/installations/interventions/ma-tournee

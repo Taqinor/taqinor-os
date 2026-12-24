@@ -134,19 +134,19 @@ def _duree_sur_site(iv, maintenant=None):
 def contact_site(installation, user):
     """ACHT1516 — « Appeler le client » : ``{nom, telephone, peut_appeler,
     motif}`` ou ``None`` sans nom ni téléphone. Même source que l'en-tête de
-    la fiche (``entete_chantier.client_site``) : le contact du site, à défaut
-    le client, et le téléphone seulement pour un compte qui voit les
-    coordonnées client. DERRIÈRE la règle de contact du CRM : une personne qui
+    la fiche (``whatsapp_client.numero_du_chantier``), et le téléphone
+    seulement pour un compte qui voit les coordonnées client. DERRIÈRE la règle de contact du CRM : une personne qui
     a demandé à ne plus être contactée n'a ni numéro ni appel, et le motif est
     dit. Aucune requête si ``installation.lead`` / ``.client`` sont chargés."""
     from apps.crm.selectors import MOTIF_CONTACT_REFUSE, peut_contacter
+
+    from .whatsapp_client import numero_du_chantier
     client = installation.client if installation.client_id else None
     nom = ((installation.contact_site_nom or '').strip()
            or (nom_affiche_client(client.prenom, client.nom) if client else '') or None)
     tel = None
     if getattr(user, 'can_view_client_pii', False):
-        tel = ((installation.contact_site_telephone or '').strip()
-               or (getattr(client, 'telephone', None) or '').strip() or None)
+        tel = numero_du_chantier(installation)
     if nom is None and tel is None:
         return None
     if not peut_contacter(installation):
