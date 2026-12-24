@@ -235,6 +235,9 @@ export function tuilesClient(document, resultat, chiffrage = null, moteur = null
   // (omise pour une conception d'une AUTRE taille ou sans prédicat, ACAL1353 / T4-X9-008) ; périmée ⇒ rien ; sinon la part de la
   // conception, à côté d'une pose de la même taille (B1), non tue par la simulation (T4-X7-002, R77), et de la MÊME grandeur.
   const part = partDeLaConsommation(resultat, chiffrage, moteur, kwcPose)
+  // ACAL2024 — simulation faite sans consommation : le bloc omis porte les taux de la conception pour l'écran de l'atelier
+  // seulement ; devant le client ils ne sont pas montrés (la garde du serveur, `rapport/autoconsommation.py::taux_du_rapport`).
+  const reserveeALAtelier = !!resultat?.autoconsommation?.motif_absence && resultat.autoconsommation.taux_source === 'conception'
   if (!pompage && simulationDuDocument(resultat, panneaux)) { // Lot 23 — LE chiffre de l'étape Résultats
     const total = resultat.production.total
     if (!(total.p50_kwh > 0)) return tuileKwc() // une production nulle ne se montre pas en grand ; jamais un autre chiffre à sa place
@@ -246,7 +249,7 @@ export function tuilesClient(document, resultat, chiffrage = null, moteur = null
       comptee: productionComptee(resultat, { locale: 'fr' })?.comptee ?? null,
       devisEnvoye: phraseDevisEnvoye(resultat),
     })
-    return tuileCouverture(part.source === 'simulation' ? part : null)
+    return tuileCouverture(part.source === 'simulation' && !reserveeALAtelier ? part : null)
   }
   // R28-1 — simulation périmée en train de se refaire (`simulation_automatique.en_cours`, la consommation du lead a changé) :
   // l'attente est dite, jamais l'estimation ni la part d'avant présentées comme actuelles.
