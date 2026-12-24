@@ -187,6 +187,7 @@ export default function AtelierPanneaux({
      gestes qui changent cet état (resynchronisation, import de contour) —
      jamais un `setState` posé dans le corps de l'effet (react-hooks v7). */
   const [detail, setDetail] = useState(null)
+  const [echecDetail, setEchecDetail] = useState(false) // Lot 69 — la dernière lecture du détail a échoué
   const [relecture, setRelecture] = useState(0)
   /* ACAL942 — l'empreinte du document change à chaque enregistrement : la fiche
      (« Conception enregistrée : Oui ») se relit sans F5. */
@@ -199,8 +200,13 @@ export default function AtelierPanneaux({
     // `Promise.resolve` : un client qui ne rendrait pas de promesse ne doit pas
     // faire exploser l'effet — l'écran n'affiche alors simplement pas la fiche.
     Promise.resolve(calepinageApi.calepinages.get(calepinageId))
-      .then((res) => { if (!annule) setDetail(res?.data ?? null) })
-      .catch(() => { if (!annule) setDetail(null) })
+      .then((res) => { if (!annule) { setDetail(res?.data ?? null); setEchecDetail(false) } })
+      // Lot 69 — le détail déjà lu de CE calepinage reste à l'écran, marqué « pas à jour » ; jamais celui d'un autre.
+      .catch(() => {
+        if (annule) return
+        setDetail((d) => (d && String(d.id) === String(calepinageId) ? d : null))
+        setEchecDetail(true)
+      })
     return () => { annule = true }
   }, [calepinageId, relecture, empreinteDocument])
   const relire = () => setRelecture((n) => n + 1)
@@ -349,6 +355,18 @@ export default function AtelierPanneaux({
       {/* CAL17 — TOUT ce que le serveur publie sur ce calepinage, lu et rendu.
           Silencieuse tant que l'agrégat n'est pas arrivé : jamais une fiche de
           tirets qui aurait l'air de dire « rien à afficher ». */}
+      {echecDetail && (
+        <div role="alert" className="mt-2 flex flex-wrap items-center gap-3 text-xs text-destructive"
+          data-testid="cal-fiche-pas-a-jour">
+          <span>{detail
+            ? 'La fiche affichée n’est pas à jour : la relecture a échoué.'
+            : 'La fiche du calepinage n’a pas pu être lue.'}</span>
+          <button type="button" onClick={relire}
+            className="min-h-11 rounded-md border border-border bg-card px-3 text-sm font-semibold text-foreground">
+            Réessayer
+          </button>
+        </div>
+      )}
       <FicheCalepinage detail={detail} onRelire={relire}
         archiveServie={contexte?.archive === true} onArchivage={onRafraichir} />
 

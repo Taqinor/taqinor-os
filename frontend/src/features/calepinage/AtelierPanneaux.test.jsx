@@ -161,6 +161,32 @@ describe('AtelierPanneaux (CAL37)', () => {
     await waitFor(() => expect(calepinageApi.calepinages.get).toHaveBeenCalledTimes(2))
   })
 
+  it('Lot 69 — une relecture du détail en échec garde la fiche, la dit « pas à jour » et « Réessayer » relit', async () => {
+    const lu = { ...DETAIL, id: CTX.calepinage.id, layout_present: true }
+    calepinageApi.calepinages.get
+      .mockResolvedValueOnce({ data: lu })
+      .mockRejectedValueOnce(new Error('panne'))
+      .mockResolvedValue({ data: lu })
+    const { rerender } = rendre()
+    await screen.findByTestId('cal-fiche-layout_present')
+
+    const apres = {
+      ...CTX, geometrie: { ...CTX.geometrie, empreinte_document: 'd'.repeat(64) },
+    }
+    rerender(
+      <MemoryRouter>
+        <AtelierPanneaux calepinageId={CTX.calepinage.id} contexte={apres} />
+      </MemoryRouter>,
+    )
+    const alerte = await screen.findByTestId('cal-fiche-pas-a-jour')
+    expect(alerte).toHaveTextContent('pas à jour')
+    expect(screen.getByTestId('cal-fiche-layout_present')).toHaveTextContent('Oui')
+
+    fireEvent.click(within(alerte).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('cal-fiche-pas-a-jour')).toBeNull())
+    expect(calepinageApi.calepinages.get).toHaveBeenCalledTimes(3)
+  })
+
   it('ACAL942 — la fiche relue après changement d\'empreinte affiche « Oui » (le résultat relu est montré)', async () => {
     calepinageApi.calepinages.get
       .mockResolvedValueOnce({ data: { ...DETAIL, layout_present: false } })
