@@ -37,6 +37,7 @@ from apps.calepinage.services.simulation import (
 from apps.calepinage.tests.test_calx5_simulation import (
     MATERIEL, REGLAGES, _Calepinage,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 ICI = pathlib.Path(__file__).resolve().parent
 FIXTURE = ICI / 'fixtures_pvgis' / 'seriescalc_casablanca_sud_composantes.json'

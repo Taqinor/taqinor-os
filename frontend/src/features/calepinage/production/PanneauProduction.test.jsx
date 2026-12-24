@@ -1656,7 +1656,7 @@ describe('PanneauProduction — tuile couverture (ACAL709)', () => {
     cleanup()
     servirAutoconso((d) => { d.autoconsommation = null })
     rendre()
-    expect(await screen.findByTestId('acal709-couverture')).toHaveTextContent('Aucune consommation connue.')
+    expect(await screen.findByTestId('acal709-couverture')).toHaveTextContent('non servis par cette simulation') // la phrase de la tuile Guidé
   })
 })
 

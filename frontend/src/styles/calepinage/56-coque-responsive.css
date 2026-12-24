@@ -1796,3 +1796,83 @@
 @media (min-width: 640px) and (max-width: 899px) {
   .cal-coque .cal-barre-projet .cal-etat-modifie { white-space: normal; max-width: 7rem; line-height: 1.2; }
 }
+
+/* TEL-390 — Résultats sur téléphone, « Mois par mois » : le titre était écrasé sur trois lignes et la légende poussait la bascule
+   « Année / Journée type » hors de l'écran (bord droit à 520 px sur 390). Titre sur sa ligne, puis légende et bascule à la
+   ligne ; le repère haut de l'axe (« 1 500 »), rogné par la zone qui défile, retrouve sa place. */
+@media all and (max-width: 639px) {
+  .cal-res-carte-mois .cal-res-entete { flex-wrap: wrap; }
+  .cal-res-carte-mois .cal-res-titre { flex: 1 0 100%; }
+  .cal-res-legende[data-testid='cal-res-mois-choisi'] { flex-wrap: wrap; height: auto; min-height: 30px; row-gap: 4px; padding-block: 6px; }
+  .cal-res-defile { padding-top: 10px; }
+}
+
+/* TEL-390 — Résultats sur téléphone, « Du soleil au réseau » : la piste d'un poste touchait le nom du poste SUIVANT, et un poste
+   « non compté » avait sa cause écrasée dans la colonne de 58 px, son « — » seul une ligne plus bas. Nom et pourcentage
+   sur la première ligne, piste ou cause sur toute la largeur en dessous, et un blanc entre deux postes. */
+@media all and (max-width: 639px) {
+  .cal-res-poste { row-gap: 4px; padding-block: 8px; }
+  .cal-res-poste > .cal-res-sourdine { grid-column: 1 / -1; grid-row: 2; }
+  .cal-res-poste > .cal-res-poste-pct { grid-column: 2; grid-row: 1; }
+}
+
+/* TEL-390 — Documents sur téléphone : le détail d'un point à régler était coupé à deux lignes (« annonce 14,40 kWc, la fiche
+   des… ») et un détail trop court pour « Tout voir » n'avait aucun moyen de se lire. La page défile déjà : tout se lit. */
+@media all and (max-width: 639px) {
+  .cdoc-ecran .cdoc-ligne-detail { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; overflow-wrap: anywhere; }
+  .cdoc-ecran .cdoc-ligne-plus { display: none; }
+}
+
+/* TEL-390 — le bandeau « Brouillon non enregistré » prenait 255 px sur 844, hors de la zone qui défile, et son bouton se lisait
+   en deux colonnes. Replié au téléphone : le titre sur une ligne, « Reprendre le brouillon du … » d'un trait sur un bouton
+   pleine largeur, puis « Effacer », « Voir le détail » et « En savoir plus » sur la même rangée. Étapes à carte ouverte
+   (`data-pl`) : leur grille (plus haut) reste. */
+@media all and (max-width: 639px) {
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; row-gap: 0 !important; align-items: center;
+    padding: 0 !important; margin: 0; min-height: 0 !important;
+  }
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0']:has(> .cal-coque-alertes-contenu > .cal-brouillon-bandeau) { padding-block: 2px; }
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-titre {
+    grid-area: 1 / 1 / 2 / -1; display: block !important; max-width: none; margin: 0; font-size: 0.6875rem; line-height: 16px; white-space: normal;
+  }
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] {
+    grid-area: 4 / 1 / 5 / -1;
+  }
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions { display: contents; }
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton {
+    min-height: 44px; margin: 0; font-size: 0.8125rem; line-height: 1.2;
+  }
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:first-child {
+    grid-area: 2 / 1 / 3 / -1; flex-direction: row; flex-wrap: wrap; justify-content: center; column-gap: 4px; row-gap: 0; padding: 2px 8px;
+  }
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:last-child {
+    grid-area: 3 / 1; justify-self: start; padding: 0;
+  }
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] {
+    grid-area: 3 / 2; justify-self: start; width: auto; margin: 0; font-size: 0.8125rem; white-space: nowrap;
+  }
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0']:has(> .cal-coque-alertes-contenu > .cal-brouillon-bandeau) > .cal-coque-alertes-contenu { flex: 1 1 100%; }
+  /* Détail replié seulement : déplié, « En savoir plus » repasse sous le texte, jamais par-dessus. */
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0']:has([data-testid='cal-brouillon-detail-toggle'][aria-expanded='false']) > .cal-coque-alertes-plus {
+    position: absolute; right: 20px; bottom: 2px; margin: 0;
+  }
+  /* Bandeau déplié (« Réduire ») compris : le libellé du bouton et sa date ne se lisent jamais en deux colonnes. */
+  .cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes .cal-brouillon-bandeau .cal-brouillon-bouton:first-child { flex-wrap: wrap; justify-content: center; column-gap: 4px; row-gap: 0; }
+}
+
+/* TEL-390 — Résultats et Documents au téléphone : « 10 panneaux · 7,10 kWc · … » était coupé à 152 px, à côté de l'état. La ligne
+   reste UNE ligne (Y-5) mais prend toute la largeur sous le nom : le `h1` rend ses deux lignes à la rangée. Autres étapes
+   inchangées (la hauteur de leur carte est comptée), fenêtre courte aussi (ligne masquée). */
+@media all and (max-width: 639px) {
+  .cal-coque:not([data-scene-courte='1']):is([data-etape='resultats'], [data-etape='documents']) .cal-barre-projet .cal-projet { display: contents; }
+  .cal-coque:not([data-scene-courte='1']):is([data-etape='resultats'], [data-etape='documents']) .cal-barre-projet .cal-projet-titre { order: 1; flex: 1 1 0; min-width: 0; }
+  .cal-coque:not([data-scene-courte='1']):is([data-etape='resultats'], [data-etape='documents']) .cal-barre-projet .cal-projet-sous-titre { order: 2; flex: 0 0 100%; min-width: 0; padding-left: 52px; }
+  .cal-coque:not([data-scene-courte='1']):is([data-etape='resultats'], [data-etape='documents']) .cal-barre-projet .cal-barre-espace { display: none; }
+}
+
+/* TEL-390 — « Mois par mois » au téléphone : la zone des douze mois défile et s'ouvrait sur janvier, le mois choisi (juillet) à
+   demi hors champ. Elle s'ouvre sur lui (`scroll-initial-target`, Chromium ; ailleurs le défilement reste comme avant). */
+@media all and (max-width: 639px) {
+  .cal-res-mois-paire[aria-pressed='true'] { scroll-initial-target: nearest; scroll-snap-align: center; }
+}

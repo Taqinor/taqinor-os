@@ -33,13 +33,16 @@ Run :
 import copy
 import json
 import pathlib
+from types import SimpleNamespace
 
 from django.test import SimpleTestCase
 
 from apps.calepinage.services.electrique import (
     BLOCS_SIMULATION, CLE_SIMULATION, enregistrer_entree, resultat_calepinage,
 )
+from apps.calepinage.services.fraicheur import avec_nature, nature_de_la_simulation
 from apps.calepinage.tests._m0_en_attente import EN_ATTENTE_RESULTAT
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 ECHANTILLONS = (pathlib.Path(__file__).resolve().parents[1]
                 / 'contract_samples')
@@ -455,7 +458,9 @@ class ContratPartageTest(SimpleTestCase):
     """
 
     def _servi(self, calepinage):
-        return set(resultat_calepinage(calepinage, materiel=MATERIEL))
+        # R104-3 — ``production_nature`` est posée par la VUE (``avec_nature``), jamais par le résultat que
+        # les documents impriment et empreintent (``empreinte_livrable``).
+        return set(avec_nature(resultat_calepinage(calepinage, materiel=MATERIEL)))
 
     def test_les_cles_promises_par_chaque_etat_sont_servies(self):
         etats = {
@@ -499,6 +504,125 @@ class ContratPartageTest(SimpleTestCase):
     def test_l_echantillon_ne_promet_pas_la_serie_horaire(self):
         for etat in ('exemple', 'exemple_perime', 'exemple_vide'):
             self.assertNotIn('serie_horaire', CONTRAT[etat])
+
+
+class NatureDeLaSimulationTest(SimpleTestCase):
+    """R104-3 — une seule fonction dit la fraîcheur, avec un seul vocabulaire, pour la liste et pour
+    ``GET resultat/`` : un même dossier n'est jamais dit à jour d'un côté et périmé de l'autre."""
+
+    def _servi(self, layout, resultat):
+        return avec_nature(resultat_calepinage(_Calepinage(layout, resultat=resultat), materiel=MATERIEL))
+
+    def test_a_jour_perimee_et_jamais_simulee(self):
+        range_ = _document_simule(_empreinte_du_document(LAYOUT))
+        for layout, resultat, nature, etat in (
+                (LAYOUT, range_, 'simulation_a_jour', 'exemple'),
+                (LAYOUT_MODIFIE, range_, 'simulation_perimee', 'exemple_perime'),
+                (LAYOUT, None, None, 'exemple_vide')):
+            with self.subTest(etat=etat):
+                self.assertEqual(self._servi(layout, resultat)['production_nature'], nature)
+                self.assertEqual(CONTRAT[etat]['production_nature'], nature)
+
+    def test_batterie_du_devis_changee_simulee_mais_perimee(self):
+        """P94-02 — les blocs restent servis (``simule`` vrai) : la nature reste « périmée »."""
+        from unittest import mock
+
+        from apps.calepinage.services.batterie_du_devis import MOTIF_BATTERIE_DU_DEVIS_CHANGEE
+
+        with mock.patch('apps.calepinage.services.simulation.motif_resultat_a_relancer',
+                        return_value=MOTIF_BATTERIE_DU_DEVIS_CHANGEE):
+            servi = self._servi(LAYOUT, _document_simule(_empreinte_du_document(LAYOUT)))
+
+        self.assertTrue(servi['simule'])
+        self.assertTrue(servi['simulation_perimee'])
+        self.assertEqual(servi['production_nature'], 'simulation_perimee')
+
+    def test_le_resultat_des_documents_ne_porte_pas_la_cle(self):
+        """Une clé neuve dans ``resultat_calepinage`` changerait l'empreinte de chaque document déjà remis."""
+        self.assertNotIn('production_nature', resultat_calepinage(_Calepinage(LAYOUT), materiel=MATERIEL))
+
+    def test_la_liste_ne_dit_jamais_a_jour(self):
+        self.assertEqual(nature_de_la_simulation(energie=True, contredite=False), 'simulation_non_verifiee')
+        self.assertEqual(nature_de_la_simulation(energie=True, contredite=True), 'simulation_perimee')
+        self.assertIsNone(nature_de_la_simulation(energie=False, contredite=False))
+
+
+class ConsommationARenseignerTest(SimpleTestCase):
+    """R104-4 / R104-6 — part de la consommation non servie : le serveur dit pourquoi et quel champ la débloque."""
+
+    def _servie(self, *, lead=None, motif=None, **servi):
+        from unittest import mock
+
+        from apps.calepinage.services.autoconsommation import MOTIF_SANS_COURBE
+        from apps.calepinage.services.suppositions import avec_consommation_a_renseigner
+
+        calepinage = _Calepinage(LAYOUT)
+        calepinage.lead_id = 1742 if lead else None
+        servi = dict({'simule': True, 'consommation': None, 'autoconsommation': {
+            'taux_couverture': None, 'motif_absence': motif or MOTIF_SANS_COURBE}}, **servi)
+        with mock.patch('apps.calepinage.services.consommation._lire_lead', return_value=lead), \
+                mock.patch('apps.calepinage.services.consommation._kwh_declares_du_lead', return_value=None):
+            rendu = avec_consommation_a_renseigner(servi, calepinage)
+        self.assertEqual(rendu['autoconsommation'], servi['autoconsommation'])  # le motif existant reste tel quel
+        return rendu.get('consommation_a_renseigner')
+
+    def test_consommation_inconnue_le_champ_de_la_fiche_et_sa_cible(self):
+        self.assertEqual(self._servie(lead=SimpleNamespace(facture_hiver=None)), CONTRAT['consommation_a_renseigner'])
+
+    def test_sans_lead_l_endroit_de_l_atelier_sans_lien_invente(self):
+        self.assertEqual(self._servie(), CONTRAT['consommation_a_renseigner_sans_lead'])
+
+    def test_facture_connue_mais_non_convertie_jamais_redemandee(self):
+        servie = self._servie(lead=SimpleNamespace(facture_hiver=900))
+        self.assertEqual(servie['champ'], 'fiche du lead : consommation mensuelle déclarée (kWh)')
+        self.assertNotIn('ne donne ni facture', servie['raison'])
+        # R104-4 — la cible vise le champ NOMMÉ, jamais la facture déjà saisie.
+        self.assertEqual(servie['cible'], {'lead': 1742, 'champ': 'conso_mensuelle_kwh'})
+        self.assertEqual(servie, CONTRAT['consommation_a_renseigner_fiche_non_lue'])
+
+    def test_suppose_la_cible_vise_le_champ_nomme(self):
+        """Relecture R104-4 — « ce qui est supposé » : kWh déclarés nommés → la cible ouvre ce champ, pas la facture."""
+        from unittest import mock
+
+        from apps.calepinage.services import consommation, suppositions
+
+        calepinage = SimpleNamespace(lead_id=1742, company=None)
+        with mock.patch.object(consommation, '_lire_lead', return_value=SimpleNamespace()), \
+                mock.patch.object(consommation, 'champ_facture_du_lead', return_value=consommation.CHAMP_KWH_DECLARE):
+            declare, = suppositions.supposition_conso_du_lead({'courbe_origine': 'facture_lead'}, calepinage)
+        self.assertEqual(declare['cible'], {'lead': 1742, 'champ': 'conso_mensuelle_kwh'})
+        with mock.patch.object(consommation, '_lire_lead', return_value=SimpleNamespace()), \
+                mock.patch.object(consommation, 'champ_facture_du_lead', return_value="facture d'hiver"):
+            facture, = suppositions.supposition_conso_du_lead({'courbe_origine': 'facture_lead'}, calepinage)
+        self.assertEqual(facture['cible'], {'lead': 1742, 'champ': 'facture'})
+
+    def test_documents_lit_l_hypothese_de_consommation_dans_suppose(self):
+        """DOC-HYPOTHESES — Documents lit ``suppose[]`` comme Résultats ; pour information, sans retenir le dossier."""
+        from apps.calepinage.services.pret_a_envoyer import _hypotheses_conso
+        from apps.calepinage.services.suppositions import supposition_conso_du_lead
+
+        entree, = supposition_conso_du_lead({'courbe_origine': 'facture_lead', 'total_base_kwh': 9600.0},
+                                            SimpleNamespace(lead_id=None, company=None))
+        controle = _hypotheses_conso([{'code': 'allee_par_defaut', 'libelle': 'allée'}, entree])
+        self.assertEqual((controle['etat'], controle['valeur_texte'], controle['cause']),
+                         ('info', '1 hypothèse(s) à confirmer', entree['libelle']))
+        self.assertEqual(_hypotheses_conso([{'code': 'allee_par_defaut'}])['valeur_texte'], 'Aucune hypothèse servie')
+
+    def test_rien_a_renseigner_la_raison_seule(self):
+        from apps.calepinage.services.etapes.autoconsommation import MOTIF_HORS_RESEAU, MOTIF_SANS_PRODUCTION
+
+        self.assertEqual(self._servie(lead=SimpleNamespace(facture_hiver=None), motif=MOTIF_HORS_RESEAU),
+                         CONTRAT['consommation_a_renseigner_hors_reseau'])
+        connue = {'consommation': {'total_kwh': 4200.0}}
+        for servie in (self._servie(motif=MOTIF_SANS_PRODUCTION, **connue), self._servie(autoconsommation=None),
+                       self._servie(motif='Série au pas de 15 min.', **connue)):
+            self.assertTrue(servie['raison'])
+            self.assertEqual((servie['champ'], servie['cible']), (None, None))
+
+    def test_part_servie_ou_jamais_simule_cle_absente(self):
+        self.assertIsNone(self._servie(autoconsommation={'taux_couverture': 0.0}))
+        self.assertIsNone(self._servie(simule=False))
+        self.assertNotIn('consommation_a_renseigner', resultat_calepinage(_Calepinage(LAYOUT), materiel=MATERIEL))
 
 
 class SupposeServiParResultatTest(SimpleTestCase):

@@ -297,6 +297,7 @@
   "calepinages.declencherDocument": [
     {
       "config": {
+        "k": 1,
         "params": 3
       },
       "data": null,
@@ -932,6 +933,16 @@
       "data": null,
       "url": "/calepinage/calepinages/7/modules-disponibles/",
       "verbe": "get"
+    }
+  ],
+  "calepinages.nePlusRetenirVariante": [
+    {
+      "config": {
+        "k": 1
+      },
+      "data": null,
+      "url": "/calepinage/calepinages/7/variantes/3/ne-plus-retenir/",
+      "verbe": "post"
     }
   ],
   "calepinages.parcours": [

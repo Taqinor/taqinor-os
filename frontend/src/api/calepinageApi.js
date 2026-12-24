@@ -142,6 +142,9 @@ const calepinageApi = {
     // T4-X9-010 — `config` (ex. `{ suppressErrorToast: true }`) : l'écran dit le refus sous « Retenir », le toast ne le répète pas.
     retenirVariante: (id, varianteId, config) =>
       api.post(`${pivot(id)}variantes/${varianteId}/retenir/`, undefined, config),
+    // R104-10 — l'inverse : la conception d'avant « Retenir » revient (contrat calepinage_variante_ne_plus_retenir.json).
+    nePlusRetenirVariante: (id, varianteId, config) =>
+      api.post(`${pivot(id)}variantes/${varianteId}/ne-plus-retenir/`, undefined, config),
 
     // CALX37 — créer une variante (`services.creer_variante`, déjà servi par
     // `POST variantes/`) : `corps` porte `nom`/`roof_layout`/`resultat`, un nom
@@ -333,7 +336,7 @@ const calepinageApi = {
     // ACAL223 — une pièce de méthode POST (dossier de fin de chantier) : l'`endpoint` vient
     // TOUJOURS de l'entrée servie ; `params` (ex. `{langue}`) voyagent en query.
     // chemins-requete: /calepinage/calepinages/{id}/dossier-fin-chantier/
-    declencherDocument: (endpoint, params) => api.post(endpoint, null, { params }), // ACAL
+    declencherDocument: (endpoint, params, options) => api.post(endpoint, null, { params, ...options }), // ACAL
     // ACAL223 — l'aperçu HTML EXACT d'une pièce (`apercu-document?code=&langue=`), texte brut.
     // Réponse text/html décrite par contract_samples/calepinage_apercu_document.json (ENF15).
     apercuDocument: (id, code, params) => api.get(`${pivot(id)}apercu-document/`, // ACAL

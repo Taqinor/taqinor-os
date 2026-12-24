@@ -294,7 +294,11 @@ class SupposeTest(SimpleTestCase):
         'avec': {'onduleur_produit': {'valeur': 9}, 'onduleurs': {'valeur': [
             {'produit': 9, 'designation': 'Onduleur hybride 6 kW'}]}}}}
 
-    def _onduleur_atelier(self, produit, designation, provenance='explicite', conception=None):
+    #: N3 — le devis qui porte réellement ces deux onduleurs (un par variante).
+    LIGNES_DEUX_ONDULEURS = [{'element': 'onduleur', 'variante': 'sans', 'produit': 5},
+                             {'element': 'onduleur', 'variante': 'avec', 'produit': 9}]
+
+    def _onduleur_atelier(self, produit, designation, provenance='explicite', conception=None, lignes=None):
         from types import SimpleNamespace
         from unittest import mock
 
@@ -302,8 +306,11 @@ class SupposeTest(SimpleTestCase):
 
         materiel = {'produits': {'onduleur': produit}, 'designations': {'onduleur': designation},
                     'provenances': {'onduleur': provenance}}
+        lignes = self.LIGNES_DEUX_ONDULEURS if lignes is None else lignes
+        devis = (SimpleNamespace(pk=1) if lignes else None, lignes, {}, bool(lignes))
         with mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage',
-                        return_value=conception or self.CONCEPTION_DEUX_ONDULEURS):
+                        return_value=conception or self.CONCEPTION_DEUX_ONDULEURS), \
+                mock.patch('apps.calepinage.services.ecart_devis._devis_du_dossier', return_value=devis):
             return _supposition_onduleur_de_l_atelier(materiel, SimpleNamespace(company=None, lead_id=3))
 
     def test_onduleur_choisi_dans_l_atelier_nomme_et_l_autre_option_signalee(self):
@@ -331,6 +338,21 @@ class SupposeTest(SimpleTestCase):
         self.assertIn("« Onduleur réseau 8 kW »", libelle)
         self.assertIn("l'option sans batterie du devis porte un autre onduleur (« Onduleur réseau 5 kW »)", libelle)
         self.assertIn("l'option avec batterie du devis porte un autre onduleur (« Onduleur hybride 6 kW »)", libelle)
+
+    def test_sans_devis_qui_le_porte_la_phrase_dit_la_conception_calculee(self):
+        """N3 — vu à l'écran sur des dossiers SANS devis : la phrase disait « du devis » alors qu'elle lit la
+        conception calculée du lead. « du devis » ne se dit que d'une option dont un devis porte cet onduleur."""
+        libelle = self._onduleur_atelier(11, 'Onduleur réseau 8 kW', lignes=[])[0]['libelle']
+        self.assertNotIn('devis', libelle)
+        self.assertIn("la conception calculée pour ce lead propose un autre onduleur pour l'option sans batterie "
+                      "(« Onduleur réseau 5 kW »)", libelle)
+        # Un devis qui ne porte que l'onduleur « avec » : lui seul est dit du devis.
+        libelle = self._onduleur_atelier(
+            11, 'Onduleur réseau 8 kW',
+            lignes=[{'element': 'onduleur', 'variante': 'avec', 'produit': 9}])[0]['libelle']
+        self.assertIn("l'option avec batterie du devis porte un autre onduleur (« Onduleur hybride 6 kW »)", libelle)
+        self.assertIn("la conception calculée pour ce lead propose un autre onduleur pour l'option sans batterie",
+                      libelle)
 
     def test_sans_onduleur_choisi_dans_l_atelier_rien_ne_change(self):
         # Sans désignation à l'étape Électrique : comportement d'aujourd'hui (l'option retenue), rien n'est dit.

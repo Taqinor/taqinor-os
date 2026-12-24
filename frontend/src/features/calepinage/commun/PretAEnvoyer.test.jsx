@@ -827,12 +827,41 @@ describe('PretAEnvoyer — « Régler » mène à un écran qui existe (ACAL1703
   })
 })
 
+/* N15-BOUTON — la facture servie sans onglet était le seul point sans bouton : il ouvre l'étape Panneaux. */
+describe('PretAEnvoyer — le point de la facture a son bouton (N15-BOUTON)', () => {
+  it('« Saisir la facture » : un bouton « Régler » qui ouvre l’étape Panneaux, dans les deux listes', async () => {
+    const Ou = () => { const l = useLocation(); return <output data-testid="ou">{l.pathname}{l.search}</output> }
+    const OuEtat = () => <output data-testid="etat">{String(useLocation().state?.etapeChoisie === true)}</output>
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([{
+      ...ligne(modeleARegler, 'taille_sans_facture'), geste: 'Saisir la facture',
+      cible: { etape: 'toit', onglet: '', champ: 'facture' },
+    }]))
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    for (const groupes of [false, true]) {
+      const { unmount } = render(
+        <MemoryRouter initialEntries={['/calepinage/208']}>
+          <Routes>
+            <Route path="/calepinage/:id" element={<><PretAEnvoyer calepinageId={208} groupes={groupes} /><Ou /><OuEtat /></>} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      const bouton = await screen.findByTestId('cal-pret-regler-taille_sans_facture')
+      if (groupes) expect(bouton).toHaveTextContent('Régler dans Panneaux')
+      await userEvent.click(bouton)
+      expect(screen.getByTestId('ou')).toHaveTextContent(`/calepinage/208?onglet=${premierOngletEtape('panneaux')}`)
+      expect(screen.getByTestId('ou')).not.toHaveTextContent('champ=')
+      expect(screen.getByTestId('etat')).toHaveTextContent('true')
+      unmount()
+    }
+  })
+})
+
 /* T4-U4-014 — un calepinage SANS lead (créé depuis un client) : le « ? » de « Facture ou taille souhaitée renseignée »
    ne renvoie plus à « la facture du lead » qui n'existe pas ; le geste proposé est faisable. */
 describe('PretAEnvoyer — un calepinage sans lead ne parle pas du lead (T4-U4-014)', () => {
   const taille = {
     ...ligne(modeleARegler, 'taille_sans_facture'), libelle: 'Facture ou taille souhaitée renseignée',
-    valeur_texte: 'le toit est rempli : 9 kWc', cause: 'aucune facture ni taille souhaitée : le système n’est pas dimensionné sur la consommation',
+    valeur_texte: 'taille non vérifiée faute de facture : 9 kWc posés', cause: 'aucune facture ni taille souhaitée : le système n’est pas dimensionné sur la consommation',
     geste: 'Saisir la facture', cible: { etape: 'toit', onglet: '', champ: 'facture' },
   }
   const registreTaille = { entrees: [{ cle: 'controle.taille_sans_facture', phrase: 'Vérifie la facture du lead.', geste: 'Si ce n’est pas bon : saisissez la facture du lead.', valeurs: {} }] }
