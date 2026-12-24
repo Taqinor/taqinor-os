@@ -338,7 +338,7 @@ export default function ReceptionChantier() {
               <li key={cle} data-etape={cle} data-fait={fait ? 'oui' : 'non'} data-courant={marque(cle)} aria-current={courant === cle ? 'step' : undefined}>
                 <a href={`#reception-${cle}`}>
                   <span className="ch-reception__barre" aria-hidden="true"
-                    style={cle === 'documents' && partDocuments !== null ? { '--ch-reception-part': `${partDocuments}%` } : undefined} />
+                    style={cle === 'documents' && partDocuments !== null ? { '--reception-part': `${partDocuments}%` } : undefined} />
                   <span><strong>{`${i + 1} ${titre}`}</strong>
                     <small>{fait ? `Fait · ${etat}` : (courant === cle && cle !== 'signature' ? `En cours · ${etat}` : etat)}</small></span></a>
               </li>
