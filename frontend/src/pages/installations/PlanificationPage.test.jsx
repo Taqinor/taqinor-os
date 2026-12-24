@@ -27,8 +27,23 @@ import { moveInterventionLocal } from './PlanificationPage.helpers'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
 import { documentContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
-// La feuille du Planning, lue à la source : jsdom ne mesure aucun pixel.
-const feuille = () => readFileSync(resolve(process.cwd(), 'src', 'styles', 'chantiers', '66-planning.css'), 'utf8')
+// La feuille du Planning APPLIQUÉE à l'écran rendu : les tests lisent les styles calculés
+// des éléments, jamais le texte de la feuille. jsdom n'évalue pas `min-width` : les
+// règles du bureau (le jugement se fait à 1440 px) sont remises au premier niveau.
+function appliquerFeuille() {
+  const balise = document.createElement('style')
+  // `css: false` (vitest.config.js) vide tout import de feuille : elle est injectée d'ici.
+  balise.textContent = readFileSync(resolve(process.cwd(), 'src', 'styles', 'chantiers', '66-planning.css'), 'utf8')
+  document.head.append(balise)
+  for (const regle of [...balise.sheet.cssRules]) {
+    if (regle.media?.mediaText !== '(min-width: 1101px)') continue
+    for (const r of regle.cssRules) balise.sheet.insertRule(r.cssText, balise.sheet.cssRules.length)
+  }
+  document.body.className = 'chantiers-v2 ch-coque'
+  document.body.dataset.cadre = 'plein'
+  return balise.sheet
+}
+const style = (el) => window.getComputedStyle(el)
 
 // ACHT1331 — la vue « Planning » rend des liens vers la fiche : routeur requis.
 const renderPage = (role = 'responsable', permissions = []) => renderAvecAuth(<PlanificationPage />, { role, permissions })
@@ -48,7 +63,12 @@ beforeEach(() => {
   crm.getAssignableUsers.mockResolvedValue({ data: [{ id: 5, username: 'karim.b', first_name: 'Karim' }] })
 })
 
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => {
+  cleanup(); vi.clearAllMocks()
+  document.head.querySelectorAll('style').forEach((b) => b.remove())
+  document.body.className = ''
+  delete document.body.dataset.cadre
+})
 
 describe('PlanificationPage (WR10)', () => {
   it('rend tous les onglets de planification', () => {
@@ -231,8 +251,12 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(d.legende.length).toBeGreaterThan(0)
     expect([...document.querySelectorAll('.pl-legende > span')].map((e) => e.textContent)).toEqual(d.legende.map((l) => l.libelle))
     expect([...document.querySelectorAll('.pl-legende__forme')].map((e) => e.getAttribute('data-forme'))).toEqual(d.legende.map((l) => l.cle))
-    // Chaque clé servie a son dessin dans la feuille.
-    for (const l of d.legende) expect(feuille()).toContain(`.pl-legende__forme[data-forme='${l.cle}']`)
+    // Chaque forme servie est réellement dessinée : une règle propre à SA forme s'applique
+    // à l'élément rendu (jsdom ne calcule pas un contour écrit avec un jeton).
+    const regles = [...appliquerFeuille().cssRules].filter((r) => r.selectorText?.includes('data-forme'))
+    for (const e of document.querySelectorAll('.pl-legende__forme')) {
+      expect(regles.some((r) => e.matches(r.selectorText)), e.dataset.forme).toBe(true)
+    }
   })
 
   it('ACHT1900 · la grille montre l’indisponibilité servie : hachures « Congé / Toute l’équipe », absence d’une personne nommée', async () => {
@@ -445,21 +469,27 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     // Aucun « · » précédé d'une espace sécable : le retour à la ligne se fait APRÈS le point.
     for (const d of details) expect(d).not.toMatch(/ ·/)
     expect(document.querySelector('.pl-carte__morceau')).toBeNull()
-    const css = feuille()
-    // Insensible aux fins de ligne (CRLF sur un poste Windows).
-    const regle = css.match(/\.chantiers-v2 \.pl-carte__client,\r?\n\.chantiers-v2 \.pl-carte__detail \{[^}]*\}/)?.[0]
-    expect(regle).toMatch(/white-space: normal/)
-    expect(regle).not.toMatch(/ellipsis|nowrap/)
+    // Styles calculés sur la carte rendue : le nom et le détail passent à la ligne, sans ellipse.
+    appliquerFeuille()
+    for (const el of document.querySelectorAll('.pl-carte__client, .pl-carte__detail')) {
+      expect(style(el).whiteSpace).toBe('normal')
+      expect(style(el).textOverflow).not.toBe('ellipsis')
+    }
   })
 
-  it('ACHT1404 écart 3 · en plein cadre, ni la grille ni la colonne de côté ne défilent à l’intérieur', () => {
-    const css = feuille()
-    const plein = css.split('\n').filter((l) => l.includes("[data-cadre='plein']"))
-    expect(plein.length).toBeGreaterThan(0)
+  it('ACHT1404 écart 3 · en plein cadre, ni la grille ni la colonne de côté ne défilent à l’intérieur', async () => {
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    appliquerFeuille()
     // Aucune hauteur fixe ni défilement interne : l'écran fait au moins la fenêtre et grandit.
-    for (const l of plein) expect(l).not.toMatch(/overflow|[^-]height: calc/)
-    expect(plein.join('\n')).toMatch(/\.pl-planning \{ min-height: calc\(100vh - 104px\)/)
-    expect(plein.join('\n')).toMatch(/\.pl-legende \{ position: sticky; bottom: 0/)
+    for (const sel of ['.pl-planning', '.pl-semaine', '.pl-grille', '.pl-cote']) {
+      const c = style(document.querySelector(sel))
+      expect(['', 'auto']).toContain(c.height)
+      for (const v of [c.overflow, c.overflowX, c.overflowY]) expect(['', 'visible']).toContain(v)
+    }
+    expect(style(document.querySelector('.pl-planning')).minHeight).toBe('calc(100vh - 104px)')
+    expect(style(document.querySelector('.pl-legende')).position).toBe('sticky')
+    expect(style(document.querySelector('.pl-legende')).bottom).toMatch(/^0(px)?$/)
   })
 
   it('ACHT1404 écart 4 · sélecteur « Affichage » Semaine / Mois ; « Autres vues » reste joignable ; pas de « Carte » sans position servie', async () => {
