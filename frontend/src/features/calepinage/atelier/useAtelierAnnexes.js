@@ -6,7 +6,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { store } from '../../../store'
 import { normaliserTextureToit } from '../../crm/workspace/photoToit'
 import { construireCle, lireBrouillon, memoriserReprise } from '../brouillon'
-import { mettreEnAttente, oublierEnAttente, rangerEnAttente, retirerCopies } from '../brouillonGarde.js'
+import { horodatagesSuivis, mettreEnAttente, oublierEnAttente, rangerEnAttente, retirerCopies } from '../brouillonGarde.js'
 import { rebaserBrouillonPerime } from '../brouillonPerime.js'
 import { creerStockageMiroir, formaterDateHeureBrouillon } from '../brouillonServeur.js'
 import { resumerBrouillon } from '../brouillonResume.js'
@@ -134,7 +134,7 @@ export function useReprisesBrouillon({
     } catch { return /* serveur injoignable : sa copie n'est pas touchée, le bandeau la proposera à nouveau */ }
     // Le travail en cours a pu partir entre la lecture et l'effacement : sa copie serveur est renvoyée.
     const enCours = lireBrouillon(base, cleCourante)
-    if (enCours) {
+    if (enCours && horodatagesSuivis(ids).includes(enCours.horodatage)) {
       creerStockageMiroir({ base, calepinageId, envoyer: calepinageApi.calepinages.envoyerBrouillon }).setItem(cleCourante, JSON.stringify(enCours))
     }
   }

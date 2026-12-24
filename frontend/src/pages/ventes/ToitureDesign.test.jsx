@@ -593,6 +593,38 @@ describe('ToitureDesign — mode devis (PV20)', () => {
       } finally { viderStockages() }
     }, 20000)
 
+    it('Constat 10 — un brouillon local ancien ne cache pas celui, plus récent, d’un autre appareil ; l’ancien reste et est proposé à son tour', async () => {
+      const place = { v: { layout: { version: 2, zones: [{ id: 'travail-du-telephone' }] }, horodatage: '2026-10-06T09:00:00.000Z', base_empreinte: CTX_CAL.geometrie.empreinte_document } }
+      window.localStorage.setItem(CLE, JSON.stringify(PROPOSE))
+      try {
+        await ouvrirAvecPlace(place)
+        await waitFor(() => expect(screen.getByTestId('cal-brouillon-bandeau').textContent).toMatch(/06\/10\/2026/))
+        await userEvent.click(screen.getByTestId('cal-brouillon-ignorer'))
+        await waitFor(() => expect(place.v).toBeNull())
+        expect(local()).toContain('travail-propose')
+        await rouvrir(place)
+        expect(screen.getByTestId('cal-brouillon-bandeau').textContent).toMatch(/05\/10\/2026/)
+      } finally { viderStockages() }
+    }, 20000)
+
+    it.each([['proposé', false], ['repris', true]])('Constat 10 — brouillon local plus récent (%s) : la copie plus ancienne du serveur n’est pas écrasée en silence par le premier geste', async (_nom, repris) => {
+      const place = { v: { layout: { version: 2, zones: [{ id: 'travail-du-telephone' }] }, horodatage: '2026-10-04T09:00:00.000Z', base_empreinte: CTX_CAL.geometrie.empreinte_document } }
+      window.localStorage.setItem(CLE, JSON.stringify(PROPOSE))
+      try {
+        await ouvrirAvecPlace(place)
+        expect(screen.getByTestId('cal-brouillon-bandeau').textContent).toMatch(/05\/10\/2026/)
+        if (repris) {
+          await userEvent.click(screen.getByTestId('cal-brouillon-reprendre'))
+          await waitFor(() => expect(rechargerSansGardeMock).toHaveBeenCalled())
+          await rouvrir(place, { bandeau: false })
+        }
+        await attendre(50)
+        await travailler()
+        expect(place.v.layout.zones[0].id).toBe('travail-courant')
+        expect(local()).toContain('travail-du-telephone')
+      } finally { viderStockages() }
+    }, 20000)
+
     it('Constat 2 — « Reprendre » sur une scène modifiée : une seule confirmation (« Rester » ne laisse aucune reprise en attente), puis le rechargement sans celle du navigateur', async () => {
       const id = CTX_CAL.calepinage.id
       const base = CTX_CAL.geometrie.empreinte_document
