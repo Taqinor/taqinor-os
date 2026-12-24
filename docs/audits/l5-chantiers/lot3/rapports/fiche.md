@@ -14,6 +14,12 @@ Branche `lane/l5ch3-fiche`. TEMPS B FAIT côté écran (fusion de `dev-l5-chanti
 
 ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantier.jsx` (hors de mes fichiers) ; lu dans le code, le premier rend `detail` et le dialogue vient de l'intercepteur. Pas de test ajouté.
 
+## Réserves du cochage à l'aveugle (ACHT1503, ACHT1510) : ce qui est fait (24/12)
+| Réserve | État | Détail |
+|---|---|---|
+| ACHT1503 listes de techniciens | FERMÉ SUR LA FICHE | Les deux listes de l'onglet Interventions (ajouter, éditer) affichent le `nom` servi par `crm/assignable-users/`, jamais l'identifiant ; un cas de test par liste, sur l'exemple du contrat. **`SuiviGpsPage.jsx:162` et `:328` : pas fait**, ce fichier n'est dans aucun brief du lot (à envoyer à la session transverse ; même clé `nom`, déjà servie). |
+| ACHT1510 « Signé » sans date | ÉCRAN PRÊT, ATTEND LE SERVEUR | La frise dit « à renseigner » sous « Signé » quand la date servie est nulle (« date non notée » reste pour une autre étape, peut-être sautée). Mais la date de création vient du SERVEUR : `backend/django_core/apps/installations/entete_chantier.py`, fonction `_date_atteinte`, les deux lignes qui rendent `inst.date_creation`, et la docstring du module. Tant qu'elles restent, l'écran reçoit une date et l'affiche : il ne peut pas la reconnaître. |
+
 ## Rejeu des droits du tour 5 (P45-03, 05, 06, 07) : ce qui est fait (24/12)
 | Point | État | Détail |
 |---|---|---|
