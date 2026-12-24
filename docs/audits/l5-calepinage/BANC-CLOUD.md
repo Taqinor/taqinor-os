@@ -599,3 +599,16 @@ Base `0867dc1ea4` et `main` `cf030ad5a9` sont ancêtres. Entrées : `docs-107b`,
 **Optionnel** : `planche_mentions.py` et `planche_pan.py` manquent dans `FICHIERS` de `garde_rendu.py` — un futur changement de rendu y passerait sans rougir.
 
 **Non vérifié** : suites entières, tests `pdf`/`slow`, e2e, bandit et api-fuzz (deux commits de `ci-78` les visent).
+
+## `lot69/cloud-banc79` @ `cc3b16a59c` — corrections du banc sur `integration-79` (`7bd4fa2bb4`), contre-vérification Opus en cours
+
+**En tête : un chiffre client change** — le contour transmis par le site public (« mon toit »), donc le plafond de panneaux du devis automatique, pour un tracé en cours croisé. Coins (0,0)(10,0)(10,10)(14,6) non fermés : 4 coins croisés (10 m²) avant, les 3 premiers (50 m²) après.
+
+- `e79213664f` — point 1 du verdict `integration-79` : `apps/web/src/scripts/roofPro11/captureBoot.ts::currentOutline`, sur un tracé non fermé, ne transmet que les premiers coins formant un contour simple (via `refusContour` existant de `traceValide.ts`, fermeture implicite comprise). Choix « dernier contour valide » plutôt que « rien » : c'est ce que l'ancien refus du 4ᵉ coin laissait, et « rien » supprimerait la limite de toit. Les contours fermés ne changent pas. Tests ajoutés dans `captureBoot.multiPans.test.ts` (2 croisés — rouges avant, « 2 failed | 8 passed » —, 4 coins simples non fermés transmis, 5ᵉ coin qui redresse).
+- `cc3b16a59c` — point 8 : `test_calx297_rapport_etude…test_imprime_les_valeurs_de_l_exemple_du_contrat`. Le commit `6096e9a3e5` (« N18 — « Pourquoi ce chiffre ? » ne sert plus le code de règle interne ») a retiré VOLONTAIREMENT « (règle COUV-AUTO) » du contrat-exemple ; le test suit (exemple = `DEFINITION_TAUX` sans le code, valeur rangée réinjectée, imprimée sans « COUV-AUTO »). Aucun fichier produit touché ; 1 996 lignes.
+
+**Vérifications de la lane** : vitest des 18 fichiers nommant `captureBoot` ou `mapDraw` → 901 tests verts ; `npm run check` rc 0 ; Django `test_calx297_rapport_etude` + `test_contracts` → 134 tests, OK ; flake8, `check_forme_code`, `check_test_placement`, `check_duplicats_litteraux` rc 0.
+
+**Non vérifié / à suivre** : pas d'essai en navigateur ; le plafond serveur (3 au lieu de 16 panneaux) n'a pas été rejoué par la lane ; « Terminer » et le double-clic ne contrôlent que `isSimplePolygon`, pas un contour qui se touche ou se replie — le vérificateur Opus sonde ces cas.
+
+**Recette proposée pour `integration-79`** : `lot69/ci-78` + `3873f53cb8` (points 3 à 7) + `e79213664f` et `cc3b16a59c` (points 1 et 8) ; reste le point 2 (empreinte CODEMAP, en dernier).
