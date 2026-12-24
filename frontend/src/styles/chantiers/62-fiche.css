@@ -143,6 +143,21 @@
 .chantiers-v2 .ch-fil__noter::after { content: ''; position: absolute; inset: -5px 0; }
 .chantiers-v2 .ch-fil__puce:focus-visible,
 .chantiers-v2 .ch-fil__noter:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+/* En-tête à la taille de la maquette (40 px) au-delà du téléphone ; la cible
+   tactile reste de 44 px, portée par ::after. */
+@media (min-width: 768px) {
+  .chantiers-v2 .ch-fiche .ch-bandeau__retour,
+  .chantiers-v2 .ch-fiche .ch-bandeau__bouton { position: relative; }
+  .chantiers-v2 .ch-fiche .ch-bandeau__retour { width: 40px; height: 40px; }
+  .chantiers-v2 .ch-fiche .ch-bandeau__bouton { min-height: 40px; }
+  .chantiers-v2 .ch-fiche .ch-bandeau__bouton--carre { width: 40px; }
+  .chantiers-v2 .ch-fiche .ch-bandeau__retour::after,
+  .chantiers-v2 .ch-fiche .ch-bandeau__bouton::after { content: ''; position: absolute; inset: -2px; }
+}
+.chantiers-v2 .ch-fiche .ch-prochaine__bouton:disabled { opacity: 0.6; cursor: default; }
+/* La barre du détail est `sticky` dans le dialogue : elle descend de son
+   padding (16 px à toutes les largeurs), sinon le contenu se voit dessous. */
+.chantiers-v2 .ch-fiche__actions { bottom: -16px; }
 /* ACHT1401 — « à facturer » : lien bleu de la maquette ; zone de note : un
    fichier tenu au-dessus la cerne (geste de dépôt). */
 .chantiers-v2 .ch-argent__facturer { color: var(--ch-lien); font-weight: 600; text-decoration: none; }
@@ -159,7 +174,11 @@
   .chantiers-v2 .ch-fiche { height: calc(100dvh - 32px); min-height: 760px; }
   .chantiers-v2 .ch-fiche__corps { flex: 1 1 auto; }
   .chantiers-v2 .ch-fiche__principal { flex: 1 1 auto; min-height: 0; }
-  .chantiers-v2 .ch-fiche__haut { flex: 0 0 188px; }
+  .chantiers-v2 .ch-fiche__haut { flex: 0 0 auto; min-height: 188px; }
+  /* Héros : le bouton est collé en bas, 12 px au moins sous le texte. La
+     rangée fait 188 px (maquette) et grandit avec un nom long ou un refus. */
+  .chantiers-v2 .ch-fiche .ch-fiche__haut > .ch-prochaine > .ch-prochaine__bouton { margin-top: auto; }
+  .chantiers-v2 .ch-fiche .ch-fiche__haut > .ch-prochaine > :has(+ .ch-prochaine__bouton) { margin-bottom: 12px; }
   .chantiers-v2 .ch-fiche__bas { flex: 1 1 auto; min-height: 0; align-items: stretch; }
   .chantiers-v2 .ch-fiche__bas > .ch-fil { overflow-y: auto; }
   .chantiers-v2 .ch-fiche__colonne { min-height: 0; overflow-y: auto; }

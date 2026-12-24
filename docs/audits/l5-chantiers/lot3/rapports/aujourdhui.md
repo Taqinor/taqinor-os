@@ -38,3 +38,38 @@ Fusion de `origin/dev-l5-chantiers-lot3` (a69848bc) : 829c0612, sans conflit ni 
 3. Deux gardes sont rouges, à l'identique sur `origin/dev-l5-chantiers-lot3` sans mes commits : `check_api_contract.py` (`installationsApi.js:861` appelle `/public/installations/intervention/{}/date-de-pose/`, sans route serveur) et `check_api_shapes.py` (`contract_samples/chantier_changer_statut.json` sans `endpoint` ou `exemple` valide).
 
 **À juger à l'écran** : le dialogue « Donner des nouvelles à … » et l'ouverture de WhatsApp.
+
+## Verdict 1 du relecteur neuf (24/12, PROCHE) : écarts fermés
+
+Fusion de `origin/dev-l5-chantiers-lot3` (53801cfba0) : 0b515e6263, sans conflit ni rebase. `lot3/verdicts-1/Aujourdhui.md` n'est PAS sur cette tête (seul `Materiel.md` y est) : j'ai travaillé sur le texte du verdict transmis et les captures `preuve-1/`. Cette section remplace ce qui est dit plus haut du texte de la recherche, du corail et du point ambre.
+
+Mesures ci-dessous : page STATIQUE (exemple du contrat, coque et rail réels, enfant flex de `#root` comme dans l'ERP, interligne 1,5 hérité, 1440×900), pas la pile réelle. Tout reste à juger à l'écran.
+
+| Écart | Sort | Commit | Preuve |
+|---|---|---|---|
+| Forme 1, barres ternies, « en retard » orange, coloré à 0 | fermé | 2003f41356 | cause : mélange avec le navy ou le blanc. Teintes exactes de la maquette, propres à l'écran (`--auj-*`) ; « 0 en retard » neutre ; thème sombre inchangé pour les barres |
+| Forme 2, interligne et point ambre | fermé | 2003f41356 | ligne « À régler » 83 px, carte d'équipe 129, jour 36 ; point rgb(201,154,43) |
+| Forme 3, en-tête | fermé, un vide gardé | 1c41b6a7a4 | champ x = 699, 380 × 40 px, texte de la maquette. Au doigt, le champ garde 44 px. Le vide à droite de « Tout est à jour » (≈ 182 px) est la place de « Nouveau chantier », non affiché (D-CHL5-12) |
+| Forme 4, page longue | fermé | 2003f41356 | cause : la coque était étirée à la hauteur de `#root` (une fenêtre). Avec 5 équipes : fond crème jusqu'en bas, 16 px sous les panneaux |
+| AUJ-1, recherche | fermé | 1c41b6a7a4 | voir dessous |
+| AUJ-3, « Fixer la réception » | fermé | 80a2e2e972 | ouvre `/chantiers/reception?id=…` |
+| AUJ-4, Riad Fassi sans bouton | fermé | 9aec301edf | « Voir les manques » vers Matériel. Commander reste réservé à `achats_commander` (contrat) |
+| AUJ-5, « Préparer la commande » | hors de mes fichiers | — | dialogue de `MaterielChantiers.jsx` ; la lane Matériel annonce sa correction dans 357193d84a, non rejugée ici |
+| Retour à « Chargement de la journée… » | en partie | f1644d3770 | une actualisation en cours gardait déjà l'écran ; une actualisation RATÉE le vidait : elle garde la journée et le dit. La cause du retour passager vu par le relecteur n'est pas établie (un remontage de la page reste possible) |
+
+**AUJ-1.** Le champ de l'en-tête cherche dans l'écran, sans accents ni casse : client, ville, référence, équipe, sur tous les chantiers non annulés, clôturés compris (liste complète lue à la première frappe), et numéro de série du parc. Entrée ouvre le premier résultat, Échap ferme, « Chercher dans tout l'ERP » ouvre la recherche générale. Limites :
+- un numéro de série relevé sur le toit n'est trouvé qu'une fois le matériel entré au parc posé (aucune route ne cherche dans les relevés) : l'écran le dit quand rien ne correspond ;
+- sans `equipement_voir`, le champ ne promet pas le numéro de série ;
+- une équipe est reliée à ses chantiers du jour et des 7 jours servis, pas au-delà ;
+- si une lecture échoue, la recherche se dit incomplète.
+
+**Contrôles lancés.** `AujourdhuiChantiers.test.jsx` : 46 tests passés (28 avant), relancés à chaque commit ; dossiers `ecrans/` et `coque/` : 130 passés (6 fichiers), avant la dernière retouche CSS (croix du champ) ; eslint sortie 0 ; `check_ownership`, `check_api_contract`, `check_api_shapes`, `check_hex` : OK (les deux gardes d'API rouges au tour précédent sont vertes).
+
+**Côté serveur, vu par le relecteur, non corrigé ici :**
+1. `arrivee_prevue`, `client_prevenu_a` et `a_faire` vides : heure d'arrivée, « Client prévenu à … » et tâche du jour manquent sur les cartes d'équipe.
+2. Le rang « jour N » manque dans les 7 prochains jours.
+3. `meteo_a_risque` vide : pas de bandeau météo.
+4. « équipes sur 5 » compte 2 techniciens seuls comme des équipes.
+5. AUJ-2 : « Donner des nouvelles » rend 403 au responsable. L'écran exige déjà responsable ou administrateur et `installation_gerer`, comme la route `lien-whatsapp` ; cause du refus non établie.
+
+**À nettoyer par la lane de la coque :** deux règles mortes de `61-coque.css` (`.ch-auj__recherche`, `.ch-auj__touche`).

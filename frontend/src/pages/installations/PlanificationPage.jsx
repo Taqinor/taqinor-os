@@ -108,7 +108,7 @@ function DispatchCard({ iv, technicienId, conflit = false, compact = false, styl
         isDragging ? 'opacity-40' : '',
         compact ? 'text-xs' : '',
       ].join(' ')}
-      title={conflit ? `${titre} — chevauchement de créneau` : titre}>
+      title={[iv.client_nom, titre, conflit && 'chevauchement de créneau'].filter(Boolean).join(' — ')}>
       {draggable && (
         <button type="button" {...listeners} {...attributes}
           className="shrink-0 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
@@ -116,8 +116,10 @@ function DispatchCard({ iv, technicienId, conflit = false, compact = false, styl
           <GripVertical className="size-4" aria-hidden="true" />
         </button>
       )}
-      <span className="min-w-0 flex-1 truncate">
-        {titre} — {iv.client_nom ?? '—'}
+      {/* Le CLIENT d'abord, sur sa ligne : la référence en tête mangeait toute la largeur (« CHT-20261… »). */}
+      <span className="flex min-w-0 flex-1 flex-col leading-tight" data-testid={`iv-libelle-${iv.id}`}>
+        <span className="truncate font-semibold">{iv.client_nom ?? 'Client à renseigner'}</span>
+        <span className="truncate text-[11px] text-muted-foreground">{titre}</span>
       </span>
       {conflit && <AlertTriangle className="size-3.5 shrink-0 text-destructive" aria-label="Conflit" />}
       <span className="shrink-0 text-xs text-muted-foreground">
@@ -515,7 +517,7 @@ function CalendrierTab() {
           <DragOverlay>
             {activeIv ? (
               <div className="rounded border border-primary bg-background px-2 py-1.5 text-sm shadow-lg">
-                {activeIv.installation_reference ?? `#${activeIv.id}`} — {activeIv.client_nom ?? '—'}
+                {activeIv.client_nom ?? 'Client à renseigner'} — {activeIv.installation_reference ?? `#${activeIv.id}`}
               </div>
             ) : null}
           </DragOverlay>
@@ -975,9 +977,11 @@ const messagePose = (date) => `Bonjour, la pose de votre installation solaire es
 // pas lequel on choisit. Rejeu 3 G — on les départage par le nom (prénom + nom),
 // puis le courriel, puis le poste ; JAMAIS l'identifiant de connexion (même règle
 // que nom_client.nom_personne). Nom et courriel ne servent que s'ils sont servis.
+const prenomDe = (u) => (u.first_name ?? '').trim()
 function nomDistinct(u, comptes) {
-  const prenom = u.first_name.trim()
-  const memes = comptes.filter((x) => x.first_name.trim().toLowerCase() === prenom.toLowerCase())
+  const prenom = prenomDe(u)
+  if (!prenom) return u.nom?.trim() || u.last_name.trim()
+  const memes = comptes.filter((x) => prenomDe(x).toLowerCase() === prenom.toLowerCase())
   if (memes.length < 2) return prenom
   const propre = (cle) => {
     const v = u[cle]?.trim()
@@ -987,6 +991,15 @@ function nomDistinct(u, comptes) {
   if (nom) return `${prenom} ${nom}`
   const autre = propre('email') ?? propre('poste')
   return autre ? `${prenom} · ${autre}` : `${prenom} · homonyme ${memes.indexOf(u) + 1} sur ${memes.length}`
+}
+
+// Le compte du technicien PROPOSÉ : son nom complet d'abord (« Hamza Ouazzani » parmi deux
+// Hamza), le prénom seul quand lui seul est servi. Deux comptes possibles = aucun choisi.
+function compteDuPropose(noms, comptes) {
+  const seul = (garde) => { const t = comptes.filter(garde); return t.length === 1 ? t[0] : null }
+  const cles = noms.map(norme).filter(Boolean)
+  return seul((u) => [u.nom, `${prenomDe(u)} ${u.last_name ?? ''}`].some((n) => norme(n) && cles.includes(norme(n))))
+    ?? seul((u) => cles.includes(norme(u.first_name)))
 }
 
 // `cible.replanifier` : le chantier a déjà une date (en cours, en retard, conflit) —
@@ -999,27 +1012,31 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
   const [envoi, setEnvoi] = useState(false)
   const [apercu, setApercu] = useState(null)
   const peutLister = useCanListAssignableUsers()
-  const propose = cible.technicien_nom?.trim() || null
+  const [nomPropose, nomCourt] = [cible.nom_personne?.trim() || null, cible.technicien_nom?.trim() || null]
+  const propose = nomPropose ?? nomCourt
   useEffect(() => {
     if (!peutLister) return
     crmApi.getAssignableUsers({ permission: 'intervention_gerer' }).then(({ data }) => {
-      const liste = (Array.isArray(data) ? data : []).filter((u) => u.first_name)
+      const liste = (Array.isArray(data) ? data : []).filter((u) => u.first_name || u.last_name)
       setComptes(liste)
-      const nom = propose?.toLowerCase()
-      const trouves = liste.filter((u) => nom && u.first_name.trim().toLowerCase() === nom)
-      if (trouves.length === 1) setTech(String(trouves[0].id))
+      const trouve = compteDuPropose([nomPropose, nomCourt], liste)
+      if (trouve) setTech(String(trouve.id))
     }).catch(() => setComptes([]))
-  }, [propose, peutLister])
-  const retenu = (comptes ?? []).find((u) => String(u.id) === tech)
+  }, [nomPropose, nomCourt, peutLister])
+  const compte = compteDuPropose([nomPropose, nomCourt], comptes ?? [])
+  // L'écran a promis quelqu'un que la liste ne permet pas de désigner : le choix est
+  // DEMANDÉ, jamais « garder le technicien actuel » en silence.
+  const aChoisir = Boolean(propose) && (comptes ?? []).length > 0 && !compte
   const titre = cible.replanifier ? 'Replanifier la pose' : 'Planifier la pose'
   const envoyer = async (e) => {
     e.preventDefault()
     if (!date) { setRefus({ champ: 'Date de pose', texte: 'choisissez le jour de la pose.' }); return }
+    if (aChoisir && !tech) { setRefus({ champ: 'Technicien', texte: `${propose} n’a pas pu être présélectionné : choisissez qui pose, ou gardez le technicien actuel.` }); return }
     setEnvoi(true)
     setRefus(null)
     try {
       await installationsApi.planifierPose(cible.installation_id,
-        { date_pose_prevue: date, ...(tech ? { technicien: Number(tech) } : {}) })
+        { date_pose_prevue: date, ...(Number(tech) ? { technicien: Number(tech) } : {}) })
       toast.success(`Pose planifiée le ${dateLongue(date)}.`)
       // ACRM50 : le lien WhatsApp est bâti par le serveur, qui refuse un client opposé (409).
       const message = messagePose(date)
@@ -1057,13 +1074,14 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
           </label>
           <label className="pl-dialogue__champ">Technicien
             <select value={tech} onChange={(e) => setTech(e.target.value)}>
-              <option value="">Garder le technicien actuel</option>
+              {aChoisir && <option value="">Choisir le technicien</option>}
+              <option value={aChoisir ? 'garder' : ''}>Garder le technicien actuel</option>
               {(comptes ?? []).map((u) => <option key={u.id} value={u.id}>{nomDistinct(u, comptes)}</option>)}
             </select>
           </label>
           {propose && (
             <p className="pl-dialogue__note">
-              {retenu && retenu.first_name.trim().toLowerCase() === propose.toLowerCase()
+              {compte && String(compte.id) === tech
                 ? `Technicien proposé : ${propose}, présélectionné — technicien à confirmer.`
                 : `Technicien proposé : ${propose} — technicien à confirmer : choisissez-le dans la liste.`}
             </p>
@@ -1178,11 +1196,37 @@ const Coche = ({ taille = 14 }) => (
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
 )
 const lundiDe = (iso) => decaler(iso, -((utc(iso).getUTCDay() + 6) % 7))
-function lundisDuMois(mois) {
-  const out = []
-  for (let l = lundiDe(`${mois}-01`); l <= `${mois}-31`; l = decaler(l, 7)) out.push(l)
+// La route sert SIX jours à partir de n'importe quelle date : des lectures bout à bout
+// couvrent les semaines entières du mois, dimanches compris.
+const JOURS_SERVIS = 6
+function joursDuMois(mois) {
+  const [out, debut] = [[], lundiDe(`${mois}-01`)]
+  for (let j = debut; j <= `${mois}-31` || out.length % 7; j = decaler(j, 1)) out.push(j)
   return out
 }
+// Une réponse du client vaut pour TOUTE la pose : `date` est son premier jour, les jours
+// suivants du même chantier attendent la même réponse. Une seule règle, lue par les vues
+// Semaine, Mois et Carte.
+function attenteClient(confirmations, c, date) {
+  if (c.type !== 'pose') return null
+  const k = (confirmations ?? []).find((x) => x.installation === c.installation_id && x.date && x.date <= date)
+  if (k?.etat === 'a_confirmer') return 'Client à confirmer'
+  if (k?.etat === 'autre_date_proposee') return k.date_proposee ? `Le client propose le ${abrege(k.date_proposee)} ${quantieme(k.date_proposee)} ${moisFr(k.date_proposee)}` : 'Le client propose une autre date'
+  return null
+}
+// Une PERSONNE sur deux chantiers le même jour alors que ses cartes sont sur deux lignes
+// (son équipe et son nom) : `conflits` ne compare que les cartes d'une même équipe. Lu sur la
+// route du « Plan de charge », pour que les deux vues disent la même chose. Un cas déjà dit
+// par le conflit de l'équipe n'est pas répété.
+function conflitsDePersonnes(conflits, conflitsEquipe) {
+  return (conflits ?? []).filter((k) => k.type === 'technicien').flatMap((k) => {
+    const ids = (k.interventions ?? []).map((i) => i.id)
+    const nb = new Set((k.interventions ?? []).map((i) => i.installation_id)).size
+    const dit = conflitsEquipe.some((e) => e.date === k.date && ids.every((id) => (e.cartes ?? []).includes(id)))
+    return nb < 2 || dit ? [] : [{ technicien_id: k.ressource_id, nom: k.ressource_nom, date: k.date, ids, nb }]
+  })
+}
+const enLettres = (n) => EN_LETTRES[n] ?? n
 const titreMois = (mois) => `${majuscule(MOIS_FR[Number(mois.slice(5, 7)) - 1])} ${mois.slice(0, 4)}`
 const moisVoisin = (mois, n) => {
   const d = new Date(Date.UTC(Number(mois.slice(0, 4)), Number(mois.slice(5, 7)) - 1 + n, 1))
@@ -1202,41 +1246,55 @@ function SelecteurAffichage({ affichage, choisir, avecCarte }) {
   )
 }
 
-// Vue « Mois » : les semaines (lun. au sam.) qui couvrent le mois, lues par la MÊME
-// route que la semaine (une lecture par semaine, aucune clé nouvelle). Un jour dit ses
-// chantiers, toutes équipes confondues ; son numéro ouvre la semaine.
-function PlanningMois({ mois, q, onSemaine }) {
-  const [semaines, setSemaines] = useState(null)
+// Vue « Mois » : les semaines entières qui couvrent le mois, lues par la MÊME route que la
+// semaine (aucune clé nouvelle). Un jour dit ses chantiers, toutes équipes confondues, en
+// pointillé tant que le client n'a pas confirmé ; son numéro ouvre la semaine.
+function PlanningMois({ mois, q, onSemaine, confirmations }) {
+  const [lu, setLu] = useState(null)
   const [erreur, setErreur] = useState(false)
+  const dates = useMemo(() => joursDuMois(mois), [mois])
   useEffect(() => {
     let vivant = true
-    Promise.all(lundisDuMois(mois).map((l) => installationsApi.getPlanningSemaine(l)))
-      .then((rs) => { if (vivant) setSemaines(rs.map((r) => r.data)) })
+    const debuts = dates.filter((_, i) => i % JOURS_SERVIS === 0)
+    Promise.all([
+      Promise.all(debuts.map((d) => installationsApi.getPlanningSemaine(d))),
+      installationsApi.getConflitsAffectation({ debut: dates[0], fin: dates[dates.length - 1] }).catch(() => null),
+    ])
+      .then(([rs, k]) => {
+        if (!vivant) return
+        const equipe = rs.flatMap((r) => r.data.conflits ?? [])
+        setLu({ lectures: rs.map((r) => r.data), equipe, personnes: conflitsDePersonnes(k?.data?.conflits, equipe) })
+      })
       .catch(() => { if (vivant) setErreur(true) })
     return () => { vivant = false }
-  }, [mois])
+  }, [dates])
   if (erreur) return <p role="alert" className="pl-refus">Le planning du mois n’a pas pu être lu.</p>
-  if (!semaines) return <Spinner />
-  const jours0 = semaines[0]?.jours ?? []
+  if (!lu) return <Spinner />
   return (
-    <div className="pl-mois" style={{ '--pl-jours': jours0.length || 6 }} data-testid="planning-mois">
-      {jours0.map((j) => <span key={j.date} className="pl-mois__tete">{majuscule(abrege(j.date))}</span>)}
-      {semaines.flatMap((sem) => (sem.jours ?? []).map((j) => {
-        const cartes = (sem.equipes ?? []).flatMap((eq) => (eq.jours ?? []).filter((x) => x.date === j.date)
-          .flatMap((x) => (x.cartes ?? []).map((c) => ({ ...c, equipe: eq.nom }))))
-        const double = (sem.conflits ?? []).some((k) => k.date === j.date)
+    <div className="pl-mois" style={{ '--pl-jours': 7 }} data-testid="planning-mois">
+      {dates.slice(0, 7).map((d) => <span key={d} className="pl-mois__tete">{majuscule(abrege(d))}</span>)}
+      {dates.map((date) => {
+        const cartes = lu.lectures.flatMap((sem) => (sem.equipes ?? []).flatMap((eq) => (eq.jours ?? []).filter((x) => x.date === date)
+          .flatMap((x) => (x.cartes ?? []).map((c) => ({ ...c, equipe: eq.nom })))))
+        const double = lu.equipe.some((k) => k.date === date)
+        const personnes = lu.personnes.filter((k) => k.date === date && cartes.some((c) => k.ids.includes(c.intervention_id)))
         return (
-          <div key={j.date} className="pl-mois__jour" data-hors-mois={j.date.slice(0, 7) === mois ? undefined : 'oui'} data-conflit={double ? 'oui' : undefined}>
-            <button type="button" className="pl-mois__numero" aria-label={`${majuscule(dateLongue(j.date))} : ouvrir la semaine`} onClick={() => onSemaine(sem.debut)}>{quantieme(j.date)}</button>
-            {cartes.map((c) => (
-              <Link key={c.intervention_id ?? `inst-${c.installation_id}`} to={`/chantiers?id=${c.installation_id}`} className="pl-mois__carte"
-                data-hors-recherche={correspond(q, c.client, c.ville, c.reference, c.equipe) ? undefined : 'oui'}
-                title={[c.client, c.ville, c.type_libelle, c.equipe].filter(Boolean).join(' · ')}>{c.client}</Link>
-            ))}
+          <div key={date} className="pl-mois__jour" data-jour={date} data-hors-mois={date.slice(0, 7) === mois ? undefined : 'oui'} data-conflit={double || personnes.length ? 'oui' : undefined}>
+            <button type="button" className="pl-mois__numero" aria-label={`${majuscule(dateLongue(date))} : ouvrir la semaine`} onClick={() => onSemaine(lundiDe(date))}>{quantieme(date)}</button>
+            {cartes.map((c) => {
+              const attente = attenteClient(confirmations, c, date)
+              return (
+                <Link key={c.intervention_id ?? `inst-${c.installation_id}`} to={`/chantiers?id=${c.installation_id}`} className="pl-mois__carte"
+                  data-attente={attente ? 'oui' : undefined}
+                  data-hors-recherche={correspond(q, c.client, c.ville, c.reference, c.equipe) ? undefined : 'oui'}
+                  title={[c.client, c.ville, c.type_libelle, c.equipe, attente].filter(Boolean).join(' · ')}>{c.client}{attente && <span className="sr-only">{` : ${attente}`}</span>}</Link>
+              )
+            })}
             {double && <span className="pl-case__alerte"><Alerte />Deux chantiers le même jour</span>}
+            {personnes.map((k) => <span key={k.technicien_id} className="pl-case__alerte"><Alerte />{`${k.nom} : ${enLettres(k.nb)} chantiers`}</span>)}
           </div>
         )
-      }))}
+      })}
     </div>
   )
 }
@@ -1255,13 +1313,14 @@ const Nuage = () => (
 // Vue « Carte » (ACHT1511) : un repère par chantier de la semaine qui a une position
 // servie ; l'étiquette dit ses jours et son équipe. Les chantiers sans position sont
 // comptés en clair, jamais placés au hasard.
-function PlanningCarte({ equipes, q }) {
+function PlanningCarte({ equipes, q, confirmations }) {
   const naviguer = useNavigate()
   const { reperes, sansPosition } = useMemo(() => {
     const parChantier = new Map()
     for (const eq of equipes) for (const j of eq.jours ?? []) for (const c of j.cartes ?? []) {
       if (!correspond(q, c.client, c.ville, c.reference, eq.nom)) continue
-      const k = parChantier.get(c.installation_id) ?? { c, jours: new Set(), equipes: new Set() }
+      const k = parChantier.get(c.installation_id) ?? { c, jours: new Set(), equipes: new Set(), attente: null }
+      k.attente ??= attenteClient(confirmations, c, j.date)
       k.jours.add(j.date); k.equipes.add(eq.nom)
       parChantier.set(c.installation_id, k)
     }
@@ -1269,12 +1328,12 @@ function PlanningCarte({ equipes, q }) {
     const places = tous.filter(({ c }) => c.latitude != null && c.longitude != null)
     return {
       sansPosition: tous.length - places.length,
-      reperes: places.map(({ c, jours, equipes: noms }) => ({
+      reperes: places.map(({ c, jours, equipes: noms, attente }) => ({
         id: c.installation_id, lat: Number(c.latitude), lng: Number(c.longitude),
-        label: `${[c.client, c.ville].filter(Boolean).join(' — ')} · ${[...jours].sort().map((d) => `${abrege(d)} ${quantieme(d)}`).join(', ')} · ${[...noms].join(', ')}`,
+        label: `${[c.client, c.ville].filter(Boolean).join(' — ')} · ${[...jours].sort().map((d) => `${abrege(d)} ${quantieme(d)}`).join(', ')} · ${[...noms].join(', ')}${attente ? ` · ${attente}` : ''}`,
       })),
     }
-  }, [equipes, q])
+  }, [equipes, q, confirmations])
   return (
     <div className="pl-carte-vue" data-testid="planning-carte">
       {reperes.length === 0
@@ -1291,33 +1350,163 @@ function PlanningCarte({ equipes, q }) {
   )
 }
 
-function CartePlanning({ c, onPlanifier, estompe = false, risque = null, attente = null }) {
-  const morceaux = [c.ville, c.type_libelle, kwc(c.puissance_kwc)].filter(Boolean)
-  const detail = morceaux.join(' · ')
+// Une pose de plusieurs jours est UNE carte étirée (maquette), pas une carte par jour : les
+// cartes du même chantier et du même type qui se suivent dans la ligne forment un segment.
+// Chaque segment (et chaque absence) prend le premier rang libre sur ses jours.
+function rangerBande(eq, jours, absences, attenteDe) {
+  const segments = []
+  for (const x of absences) {
+    jours.forEach((j, i) => {
+      if (!(x.jours ?? []).includes(j.date)) return
+      const suite = segments.find((g) => g.absence === x && g.fin === i - 1)
+      if (suite) suite.fin = i
+      else segments.push({ absence: x, debut: i, fin: i })
+    })
+  }
+  jours.forEach((j, i) => {
+    for (const c of (eq.jours ?? []).find((x) => x.date === j.date)?.cartes ?? []) {
+      const attente = attenteDe(c, j.date)
+      const suite = c.intervention_id == null ? null : segments.find((g) => g.cartes && g.fin === i - 1 && g.attente === attente
+        && g.cartes[0].intervention_id != null && g.cartes[0].installation_id === c.installation_id && g.cartes[0].type === c.type)
+      if (suite) { suite.fin = i; suite.cartes.push(c) } else segments.push({ cartes: [c], attente, debut: i, fin: i })
+    }
+  })
+  const pris = jours.map(() => new Set())
+  for (const g of segments) {
+    const couverts = pris.slice(g.debut, g.fin + 1)
+    let rang = 0
+    while (couverts.some((p) => p.has(rang))) rang += 1
+    couverts.forEach((p) => p.add(rang))
+    g.rang = rang
+  }
+  return { segments, suivant: pris.map((p) => (p.size ? Math.max(...p) + 1 : 0)) }
+}
+const place = (debut, fin, rang) => ({ gridColumn: `${debut + 2} / ${fin + 3}`, gridRow: rang + 1 })
+
+function CartePlanning({ segment, jours, onPlanifier, estompe = false, risques = [], conflit = false }) {
+  const { cartes, attente, debut, fin, rang } = segment
+  const c = cartes[0]
+  const derniere = cartes[cartes.length - 1]
+  const etiree = cartes.length > 1
+  // Chantier daté SANS intervention (lot 2, cohérence 3) : ni déplacement ni
+  // réaffectation, ni « jour N sur M » ; son seul geste est « Planifier ».
+  const sansIntervention = c.intervention_id == null
+  const rangs = sansIntervention || !(c.jour_total > 1) ? null
+    : etiree ? `jours ${c.jour_rang} à ${derniere.jour_rang} sur ${c.jour_total}` : `Jour ${c.jour_rang} sur ${c.jour_total}`
+  // Maquette : une carte d'un jour dit « Fès · Pose » ; la puissance s'écrit sur une carte
+  // étirée, et reste dans l'infobulle des autres.
+  const morceaux = [c.ville, c.type_libelle, etiree && kwc(c.puissance_kwc), etiree && rangs].filter(Boolean)
   // ACHT1404 écart 2 — UNE phrase qui passe à la ligne comme un texte : l'espace
   // AVANT chaque « · » est insécable (et celle de « 6,96 kWc »), donc une ligne ne
   // commence jamais par le point ; le nom du client s'écrit en entier.
   const detailLie = morceaux.map((m) => m.replace(/ /g, '\u00a0')).join('\u00a0· ')
-  // Chantier daté SANS intervention (lot 2, cohérence 3) : ni déplacement ni
-  // réaffectation, ni « jour N sur M » ; son seul geste est « Planifier ».
-  const sansIntervention = c.intervention_id == null
+  const court = (i) => `${abrege(jours[i].date)} ${quantieme(jours[i].date)}`
+  const quand = etiree ? `${court(debut)} au ${court(fin)}` : court(debut)
   const lien = (
-    <Link to={`/chantiers?id=${c.installation_id}`} className="pl-carte" data-conflit={c.conflit ? 'oui' : undefined} data-attente={attente ? 'oui' : undefined} data-hors-recherche={estompe ? 'oui' : undefined}
-      title={[c.client, detail].filter(Boolean).join(' — ')}>
+    <Link to={`/chantiers?id=${c.installation_id}`} className="pl-carte" data-conflit={conflit ? 'oui' : undefined} data-attente={attente ? 'oui' : undefined} data-hors-recherche={estompe ? 'oui' : undefined}
+      title={[c.client, [c.ville, c.type_libelle, kwc(c.puissance_kwc)].filter(Boolean).join(' · '), quand].filter(Boolean).join(' — ')}>
       <span className="pl-carte__client">{c.client}</span>
       {detailLie && <span className="pl-carte__detail">{detailLie}</span>}
-      {!sansIntervention && c.jour_total > 1 && <span className="pl-carte__detail">{`Jour ${c.jour_rang} sur ${c.jour_total}`}</span>}
-      {risque && <span className="pl-carte__alerte" title={risque.texte}>{`${causesDe([risque]).join(' et ') || 'Météo à risque'} ${(risque.causes ?? []).length > 1 ? 'annoncés' : (risque.causes ?? [])[0] === 'vent' ? 'annoncé' : 'annoncée'}`}</span>}
-      {attente && <span className="pl-carte__alerte"><span className="pl-carte__rond" aria-hidden="true" />{attente}</span>}
+      {!etiree && rangs && <span className="pl-carte__detail">{rangs}</span>}
+      {risques.map((r) => <span key={r.date} className="pl-carte__alerte" title={r.texte}>{`${causesDe([r]).join(' et ') || 'Météo à risque'} ${(r.causes ?? []).length > 1 ? 'annoncés' : (r.causes ?? [])[0] === 'vent' ? 'annoncé' : 'annoncée'}${etiree ? ` ${abrege(r.date)} ${quantieme(r.date)}` : ''}`}</span>)}
+      {attente && <span className="pl-carte__alerte">{etiree && <span className="pl-carte__rond" aria-hidden="true" />}{attente}</span>}
     </Link>
   )
-  if (!sansIntervention) return lien
   return (
-    <div className="pl-carte-bloc" data-sans-intervention="oui">
+    <div className={sansIntervention ? 'pl-rang pl-carte-bloc' : 'pl-rang'} data-du={jours[debut].date} data-au={jours[fin].date}
+      data-sans-intervention={sansIntervention ? 'oui' : undefined} style={place(debut, fin, rang)}>
       {lien}
-      {onPlanifier && (
-        <button type="button" className="pl-bouton pl-bouton--doux" aria-label={`Planifier ${c.client}`} onClick={() => onPlanifier(c)}>Planifier</button>
+      {sansIntervention && onPlanifier && (
+        <button type="button" className="pl-bouton pl-bouton--doux" aria-label={`Planifier ${c.client}`} onClick={() => onPlanifier(c, jours[debut].date)}>Planifier</button>
       )}
+    </div>
+  )
+}
+
+// Une ligne de la grille. Les cases du jour (cible de dépôt, « Libre », cadre du conflit)
+// tiennent toute la hauteur de la bande ; les cartes sont posées par-dessus, sur leurs rangs.
+function BandeEquipe({ eq, jours, absences, conflitsEquipe, personnes, attenteDe, risques, q, survol, depot, onPlanifier, onRetirer }) {
+  const { segments, suivant } = rangerBande(eq, jours, absences, attenteDe)
+  const cle = (date) => `${eq.equipe_id}t${eq.technicien_id ?? ''}${date}`
+  const alertes = jours.map((j, i) => {
+    const ids = segments.filter((g) => g.cartes && g.debut <= i && i <= g.fin).map((g) => g.cartes[i - g.debut].intervention_id)
+    return [
+      ...(conflitsEquipe.some((k) => k.equipe_id === eq.equipe_id && k.date === j.date) ? ['Deux chantiers le même jour'] : []),
+      ...personnes.filter((k) => k.date === j.date && k.ids.some((id) => ids.includes(id)))
+        .map((k) => (k.technicien_id === eq.technicien_id ? `${majuscule(String(enLettres(k.nb)))} chantiers le même jour` : `${k.nom} : ${enLettres(k.nb)} chantiers`)),
+    ]
+  })
+  const rangs = Math.max(1, ...suivant.map((n, i) => n + (alertes[i].length ? 1 : 0)))
+  return (
+    <div className="pl-bande" style={{ '--pl-rangs': rangs }}>
+      <div className="pl-equipe">
+        <span className="pl-equipe__initiale" aria-hidden="true">{eq.initiale}</span>
+        <span className="pl-equipe__qui">
+          <span className="pl-equipe__nom">{eq.nom}</span>
+          {Number.isInteger(eq.nb_membres) && <span className="pl-equipe__membres">{`${eq.nb_membres} ${pluriel(eq.nb_membres, 'poseur')}`}</span>}
+        </span>
+      </div>
+      {jours.map((j, i) => (
+        <div key={j.date} className="pl-case" data-jour={j.date} data-conflit={alertes[i].length ? 'oui' : undefined}
+          data-survol={survol === cle(j.date) ? 'oui' : undefined} style={{ gridColumn: i + 2 }} {...depot(cle(j.date), j.date)}>
+          {suivant[i] === 0 && <span className="pl-case__vide">Libre</span>}
+        </div>
+      ))}
+      {segments.map((g) => {
+        if (g.absence) {
+          const x = g.absence
+          return (
+            <div key={`a${x.ids.join('-')}-${g.debut}`} className="pl-rang pl-indispo" data-toute={x.toute_l_equipe ? 'oui' : 'non'}
+              data-du={jours[g.debut].date} data-au={jours[g.fin].date} style={place(g.debut, g.fin, g.rang)}>
+              <span className="pl-indispo__libelle">{majuscule(x.libelle ?? x.type_libelle ?? 'Indisponible')}</span>
+              <span className="pl-indispo__qui">{x.toute_l_equipe ? 'Toute l’équipe' : (x.personnes ?? []).join(', ')}</span>
+              {onRetirer && (
+                <button type="button" className="pl-indispo__retirer" aria-label={`Retirer l’indisponibilité : ${x.libelle ?? x.type_libelle}, ${x.equipe_nom}`} onClick={() => onRetirer(x)}>Retirer</button>
+              )}
+            </div>
+          )
+        }
+        const c = g.cartes[0]
+        const ids = g.cartes.map((x) => x.intervention_id)
+        return (
+          <CartePlanning key={c.intervention_id ?? `inst-${c.installation_id}`} segment={g} jours={jours}
+            risques={risques.filter((r) => r.intervention_id != null && ids.includes(r.intervention_id))}
+            conflit={g.cartes.some((x) => x.conflit) || personnes.some((k) => k.ids.some((id) => id != null && ids.includes(id)))}
+            estompe={!correspond(q, c.client, c.ville, c.reference, eq.nom)}
+            onPlanifier={onPlanifier && c.peut_modifier !== false ? onPlanifier : null} />
+        )
+      })}
+      {alertes.map((textes, i) => textes.length > 0 && (
+        <div key={`k${jours[i].date}`} className="pl-rang pl-rang--alerte" data-du={jours[i].date} data-au={jours[i].date} style={place(i, i, suivant[i])}>
+          {textes.map((t) => <span key={t} className="pl-case__alerte"><Alerte />{t}</span>)}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// Le dimanche n'a pas de colonne (la route sert lun. au sam.) : quand on y pose, une ligne
+// sous la grille le dit. Sans travail le dimanche, rien ne s'affiche.
+function BandeDimanche({ lu, confirmations, q }) {
+  if (!lu) return null
+  if (lu.erreur) return <p className="pl-dimanche">{`Le ${dateLongue(lu.date)} n’a pas pu être lu.`}</p>
+  const cartes = (lu.data.equipes ?? []).flatMap((eq) => (eq.jours ?? []).filter((j) => j.date === lu.date)
+    .flatMap((j) => (j.cartes ?? []).map((c) => ({ ...c, equipe: eq.nom }))))
+  if (cartes.length === 0) return null
+  const doubles = (lu.data.conflits ?? []).filter((k) => k.date === lu.date)
+  return (
+    <div className="pl-dimanche" role="group" aria-label={majuscule(dateLongue(lu.date))}>
+      <span className="pl-dimanche__jour">{majuscule(abrege(lu.date))} <strong>{quantieme(lu.date)}</strong></span>
+      {cartes.map((c) => {
+        const attente = attenteClient(confirmations, c, lu.date)
+        return (
+          <Link key={c.intervention_id ?? `inst-${c.installation_id}`} to={`/chantiers?id=${c.installation_id}`} className="pl-dimanche__carte" data-attente={attente ? 'oui' : undefined}
+            data-hors-recherche={correspond(q, c.client, c.ville, c.reference, c.equipe) ? undefined : 'oui'}>
+            <strong>{c.client}</strong>{` ${[c.type_libelle, c.equipe, attente].filter(Boolean).join(' · ')}`}
+          </Link>
+        )
+      })}
+      {doubles.map((k) => <span key={k.equipe_id} className="pl-case__alerte"><Alerte />{`${k.equipe_nom} : deux chantiers le même jour`}</span>)}
     </div>
   )
 }
@@ -1349,11 +1538,14 @@ export function PlanningSemaine() {
   // ACHT1902 — confirmations de la date de pose (lot srv-terrain), lues à part : si la
   // lecture échoue, aucune carte n'est dessinée « à confirmer » (jamais deviné).
   const [confirmations, setConfirmations] = useState([])
+  const [personnesEnConflit, setPersonnesEnConflit] = useState([])
+  const [dimanche, setDimanche] = useState(null)
+  const [glisse, setGlisse] = useState(false)
   useEffect(() => {
     let vivant = true
     Promise.resolve(installationsApi.getConfirmationsDatePose?.())
       .then((r) => { if (vivant) setConfirmations(Array.isArray(r?.data?.confirmations) ? r.data.confirmations : []) })
-      .catch(() => { if (vivant) setConfirmations([]) })
+      .catch(() => { if (vivant) setConfirmations(null) })
     return () => { vivant = false }
   }, [tour])
   const plein = useCadrePlein()
@@ -1370,6 +1562,21 @@ export function PlanningSemaine() {
       .catch(() => { if (vivant) setErreur('Le planning de la semaine n’a pas pu être lu.') })
     return () => { vivant = false }
   }, [debut, tour])
+  // Le dimanche et les doubles affectations d'une personne se lisent à part : un échec de l'un
+  // ne cache pas la semaine.
+  const semaineLue = data?.debut
+  useEffect(() => {
+    if (!semaineLue) return undefined
+    let vivant = true
+    const date = decaler(semaineLue, JOURS_SERVIS)
+    installationsApi.getPlanningSemaine(date)
+      .then((r) => { if (vivant) setDimanche({ date, data: r.data }) })
+      .catch(() => { if (vivant) setDimanche({ date, erreur: true }) })
+    installationsApi.getConflitsAffectation({ debut: semaineLue, fin: decaler(semaineLue, JOURS_SERVIS - 1) })
+      .then((r) => { if (vivant) setPersonnesEnConflit(r?.data?.conflits ?? []) })
+      .catch(() => { if (vivant) setPersonnesEnConflit([]) })
+    return () => { vivant = false }
+  }, [semaineLue, tour])
   if (erreur) {
     return <p role="alert" className="pl-refus">{erreur} <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setTour((t) => t + 1)}>Réessayer</button></p>
   }
@@ -1382,7 +1589,9 @@ export function PlanningSemaine() {
   // faux = aucun geste de planification (le serveur répondrait 403).
   const cartesServies = equipes.flatMap((eq) => (eq.jours ?? []).flatMap((j) => j.cartes ?? []))
   const peutModifierCarte = (id) => cartesServies.find((c) => c.intervention_id === id)?.peut_modifier !== false
-  const enConflit = new Set((data.conflits ?? []).map((k) => `${k.equipe_id}|${k.date}`))
+  const personnes = conflitsDePersonnes(personnesEnConflit, data.conflits ?? [])
+    .filter((k) => cartesServies.some((c) => k.ids.includes(c.intervention_id)))
+  const chantiersDe = (k) => [...new Set(cartesServies.filter((c) => k.ids.includes(c.intervention_id)).map((c) => c.client))].join(' et ')
   const conflit = data.conflits?.[0]
   const toutes = equipes.flatMap((e) => e.jours.flatMap((j) => j.cartes))
   const clientDe = (id) => toutes.find((c) => c.installation_id === id)?.client
@@ -1394,16 +1603,8 @@ export function PlanningSemaine() {
   const peutSaisir = data.peut_saisir_indisponibilite === true && !isMobile
   const equipesNommees = equipes.filter((e) => e.equipe_id != null)
   const risques = data.meteo?.risques ?? []
-  const risqueDe = (c) => (c.intervention_id == null ? null : risques.find((r) => r.intervention_id === c.intervention_id) ?? null)
-  // Une réponse vaut pour UNE date de pose : seule la carte de pose de CE jour attend le client.
-  const attenteDe = (c, date) => {
-    if (c.type !== 'pose') return null
-    const k = confirmations.find((x) => x.installation === c.installation_id && x.date === date)
-    if (k?.etat === 'a_confirmer') return 'Client à confirmer'
-    if (k?.etat === 'autre_date_proposee') return k.date_proposee ? `Le client propose le ${abrege(k.date_proposee)} ${quantieme(k.date_proposee)} ${moisFr(k.date_proposee)}` : 'Le client propose une autre date'
-    return null
-  }
-  const absencesDe = (eq, date) => (eq.equipe_id == null ? [] : indispos.filter((x) => x.equipe_id === eq.equipe_id && (x.jours ?? []).includes(date)))
+  const attenteDe = (c, date) => attenteClient(confirmations, c, date)
+  const absencesDe = (eq) => (eq.equipe_id == null ? [] : indispos.filter((x) => x.equipe_id === eq.equipe_id))
   const retirer = () => {
     const x = retrait
     setRetrait(null)
@@ -1417,11 +1618,10 @@ export function PlanningSemaine() {
   const placables = (data.a_placer ?? []).filter((p) => p.prete && peutPlanifier && p.peut_modifier !== false)
   const viser = (p, date) => setCible({ installation_id: p.installation_id, reference: p.reference, client: p.client, ...(date ? { date } : {}) })
   const depot = (cle, date) => (placables.length ? {
-    'data-survol': survol === cle ? 'oui' : undefined,
     onDragOver: (e) => { e.preventDefault(); setSurvol(cle) },
     onDragLeave: () => setSurvol(null),
     onDrop: (e) => {
-      e.preventDefault(); setSurvol(null)
+      e.preventDefault(); setSurvol(null); setGlisse(false)
       const p = placables.find((x) => String(x.installation_id) === e.dataTransfer?.getData('text/plain'))
       if (p) viser(p, date)
     },
@@ -1450,13 +1650,13 @@ export function PlanningSemaine() {
           <h2 className="pl-barre__titre">{mois ? titreMois(mois) : `Semaine du ${quantieme(data.debut)} ${moisFr(data.debut)}`}</h2>
           {!mois && <span className="pl-barre__sous">{`${abrege(premier)} ${quantieme(premier)} au ${abrege(dernier)} ${quantieme(dernier)} · ${equipes.length} ${pluriel(equipes.length, 'équipe')}`}</span>}
           {!mois && !enCarte && peutSaisir && equipesNommees.length > 0 && (
-            <button type="button" className="pl-bouton pl-bouton--doux pl-barre__geste" onClick={() => setIndispo(true)}>Équipe indisponible</button>
+            <button type="button" className="pl-bouton pl-bouton--doux pl-barre__geste" aria-label="Équipe indisponible : saisir une indisponibilité" onClick={() => setIndispo(true)}>Indisponibilité</button>
           )}
           <SelecteurAffichage affichage={mois ? 'mois' : enCarte ? 'carte' : 'semaine'} choisir={choisirAffichage} avecCarte={avecCarte} />
         </div>
-        {mois && <PlanningMois key={mois} mois={mois} q={q} onSemaine={(lundi) => { setDebut(lundi); setMois(null) }} />}
-        {enCarte && <PlanningCarte equipes={equipes} q={q} />}
-        {!mois && !enCarte && <div className="pl-grille" data-meteo={data.meteo ? 'oui' : undefined} style={{ '--pl-jours': jours.length }}>
+        {mois && <PlanningMois key={mois} mois={mois} q={q} confirmations={confirmations} onSemaine={(lundi) => { setDebut(lundi); setMois(null) }} />}
+        {enCarte && <PlanningCarte equipes={equipes} q={q} confirmations={confirmations} />}
+        {!mois && !enCarte && <div className="pl-grille" data-meteo={data.meteo ? 'oui' : undefined} data-dense={equipes.length > 3 ? 'oui' : undefined} data-glisse={glisse ? 'oui' : undefined} style={{ '--pl-jours': jours.length }}>
           <span className="pl-grille__coin">Équipes</span>
           {jours.map((j) => (
             <span key={j.date} className="pl-grille__jour"><span>{majuscule(abrege(j.date))}</span><strong>{quantieme(j.date)}</strong></span>
@@ -1475,34 +1675,14 @@ export function PlanningSemaine() {
               </span>
             )
           })}
-          {equipes.map((eq) => [
-            <div key={`e${eq.equipe_id}t${eq.technicien_id ?? ''}`} className="pl-equipe">
-              <span className="pl-equipe__initiale" aria-hidden="true">{eq.initiale}</span>
-              <span className="pl-equipe__nom">{eq.nom}</span>
-              {Number.isInteger(eq.nb_membres) && <span className="pl-equipe__membres">{`${eq.nb_membres} ${pluriel(eq.nb_membres, 'poseur')}`}</span>}
-            </div>,
-            ...eq.jours.map((j) => {
-              const double = enConflit.has(`${eq.equipe_id}|${j.date}`)
-              const cle = `${eq.equipe_id}t${eq.technicien_id ?? ''}${j.date}`
-              return (
-                <div key={cle} className="pl-case" data-conflit={double ? 'oui' : undefined} {...depot(cle, j.date)}>
-                  {absencesDe(eq, j.date).map((x) => (
-                    <div key={x.ids.join('-')} className="pl-indispo" data-toute={x.toute_l_equipe ? 'oui' : 'non'}>
-                      <span className="pl-indispo__libelle">{majuscule(x.libelle ?? x.type_libelle ?? 'Indisponible')}</span>
-                      <span className="pl-indispo__qui">{x.toute_l_equipe ? 'Toute l’équipe' : (x.personnes ?? []).join(', ')}</span>
-                      {peutSaisir && (
-                        <button type="button" className="pl-indispo__retirer" aria-label={`Retirer l’indisponibilité : ${x.libelle ?? x.type_libelle}, ${x.equipe_nom}`} onClick={() => setRetrait(x)}>Retirer</button>
-                      )}
-                    </div>
-                  ))}
-                  {j.cartes.map((c) => <CartePlanning key={c.intervention_id ?? `inst-${c.installation_id}`} c={c} risque={risqueDe(c)} attente={attenteDe(c, j.date)} estompe={!correspond(q, c.client, c.ville, c.reference, eq.nom)} onPlanifier={peutPlanifier && c.peut_modifier !== false ? (carte) => viser(carte, j.date) : null} />)}
-                  {double && <span className="pl-case__alerte"><Alerte />Deux chantiers le même jour</span>}
-                  {j.cartes.length === 0 && absencesDe(eq, j.date).length === 0 && <span className="pl-case__vide">Libre</span>}
-                </div>
-              )
-            }),
-          ])}
+          {equipes.map((eq) => (
+            <BandeEquipe key={`e${eq.equipe_id}t${eq.technicien_id ?? ''}`} eq={eq} jours={jours} absences={absencesDe(eq)}
+              conflitsEquipe={data.conflits ?? []} personnes={personnes} attenteDe={attenteDe} risques={risques} q={q}
+              survol={survol} depot={depot} onPlanifier={peutPlanifier ? viser : null} onRetirer={peutSaisir ? setRetrait : null} />
+          ))}
         </div>}
+        {!mois && dimanche?.date === decaler(data.debut, JOURS_SERVIS) && <BandeDimanche lu={dimanche} confirmations={confirmations} q={q} />}
+        {confirmations === null && <p className="pl-dimanche">Les confirmations des clients n’ont pas pu être lues : une carte pleine ne dit pas que la date est confirmée.</p>}
         {/* ACHT1527 — la légende SERVIE (les quatre formes de la maquette, dans l'ordre) ;
             un serveur d'avant le lot 3 garde les deux entrées d'origine. */}
         <div className="pl-legende">
@@ -1520,7 +1700,7 @@ export function PlanningSemaine() {
         {conflit && (
           <section className="pl-conflit" aria-label="Conflit à régler">
             <span className="pl-conflit__sur"><Alerte />{data.conflits.length === 1 ? `Un conflit ${jourFr(conflit.date)} ${quantieme(conflit.date)}` : `${data.conflits.length} conflits, le premier ${jourFr(conflit.date)} ${quantieme(conflit.date)}`}</span>
-            <p className="pl-conflit__titre">{`${/^équipe /i.test(conflit.equipe_nom ?? '') ? `L’${conflit.equipe_nom}` : conflit.equipe_nom} a ${EN_LETTRES[conflit.cartes.length] ?? conflit.cartes.length} chantiers le même jour`}</p>
+            <p className="pl-conflit__titre">{`${/^équipe /i.test(conflit.equipe_nom ?? '') ? `L’${conflit.equipe_nom}` : conflit.equipe_nom} a ${enLettres(conflit.cartes.length)} chantiers le même jour`}</p>
             <p className="pl-conflit__texte">{remede
               ? `Décaler ${clientDe(remede.installation_id) ?? remede.reference} au ${dateLongue(remede.date)} avec ${[remede.nom_personne?.trim() || remede.technicien_nom, remede.equipe_nom && `(${remede.equipe_nom})`].filter(Boolean).join(' ')} : premier créneau libre trouvé.`
               : 'Aucun créneau libre trouvé dans les jours qui suivent : choisissez une date sur la fiche du chantier.'}</p>
@@ -1529,7 +1709,15 @@ export function PlanningSemaine() {
                 <Coche taille={18} />{`Régler le conflit de ${jourFr(conflit.date)}`}
               </button>
             )}
+            {personnes.map((k) => <p key={`${k.technicien_id}${k.date}`} className="pl-conflit__texte">{`Aussi : ${k.nom} a ${enLettres(k.nb)} chantiers ${jourFr(k.date)} ${quantieme(k.date)} (${chantiersDe(k)}).`}</p>)}
             {remede && isMobile && <p className="pl-conflit__texte">Lecture seule sur téléphone : la replanification se fait au bureau.</p>}
+          </section>
+        )}
+        {!conflit && personnes.length > 0 && (
+          <section className="pl-conflit" aria-label="Conflit à régler">
+            <span className="pl-conflit__sur"><Alerte />{personnes.length === 1 ? `Un conflit ${jourFr(personnes[0].date)} ${quantieme(personnes[0].date)}` : `${personnes.length} conflits`}</span>
+            {personnes.map((k) => <p key={`${k.technicien_id}${k.date}`} className="pl-conflit__titre">{`${k.nom} a ${enLettres(k.nb)} chantiers ${jourFr(k.date)} ${quantieme(k.date)}`}</p>)}
+            <p className="pl-conflit__texte">Aucun créneau n’est proposé pour une personne : ouvrez la fiche de l’un des chantiers pour le replanifier.</p>
           </section>
         )}
         <section className="pl-placer" aria-label="À placer">
@@ -1541,7 +1729,7 @@ export function PlanningSemaine() {
             const points = <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{[5, 12, 19].flatMap((y) => [9, 15].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.6" />))}</svg>
             return (
               <div key={p.installation_id} className="pl-placer__item" data-prete={p.prete ? 'oui' : 'non'} aria-disabled={p.prete ? undefined : 'true'} data-hors-recherche={correspond(q, p.client, p.ville, p.reference) ? undefined : 'oui'} draggable={placable || undefined}
-                onDragStart={placable ? (e) => { e.dataTransfer.setData('text/plain', String(p.installation_id)); e.dataTransfer.effectAllowed = 'move' } : undefined}>
+                onDragStart={placable ? (e) => { e.dataTransfer.setData('text/plain', String(p.installation_id)); e.dataTransfer.effectAllowed = 'move'; setGlisse(true) } : undefined} onDragEnd={placable ? () => { setGlisse(false); setSurvol(null) } : undefined}>
                 {/* ACHT1404 écart 5 — maquette : poignée à gauche d'une carte prête, cadenas sur celle qui attend. */}
                 {placable && (
                   <button type="button" className="pl-placer__poignee" aria-label={`Planifier ${p.client}`} title="Glisser sur un jour de la grille, ou toucher pour choisir la date" onClick={() => viser(p)}>{points}</button>
@@ -1572,7 +1760,7 @@ export function PlanningSemaine() {
           {(data.charge ?? []).map((ch) => {
             const eq = equipes.find((e) => e.equipe_id === ch.equipe_id && (e.technicien_id ?? null) === (ch.technicien_id ?? null))
             const occupes = new Set((eq?.jours ?? []).filter((j) => j.cartes.length).map((j) => j.date))
-            const doubles = new Set(ch.jours_en_double ?? [])
+            const doubles = new Set([...(ch.jours_en_double ?? []), ...personnes.filter((k) => ch.technicien_id != null && k.technicien_id === ch.technicien_id).map((k) => k.date)])
             // ACHT1404 écart 6 — maquette : « 4 jours · lun. 21 au jeu. 24 », « Lundi en double ».
             // Les jours viennent des cartes déjà servies dans la grille (aucune clé nouvelle) :
             // une plage si les jours se suivent, sinon la liste ; sans ligne dans la grille, rien.
