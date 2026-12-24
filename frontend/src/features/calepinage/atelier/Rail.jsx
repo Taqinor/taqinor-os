@@ -14,6 +14,7 @@ import RailGuide from '../commun/RailGuide'
 import OutilPosePompage from '../commun/OutilPosePompage'
 import { useModeExpertParAdresse } from './modeExpert'
 import { PARAM_CHAMP, amenerDansLaVue, useOuvrirChamp } from './ouvrirChamp'
+import { styleReserve } from './reserveOnglet'
 import {
   ECRANS_ETAPE, ongletsVisibles, premierOngletEtape, useParcours, vueParcours,
 } from './parcoursGuide'
@@ -296,7 +297,7 @@ function RailCorps({
       </div>
 
       {actif && Composant && !(dansCoque && !expert) && (
-        <TabsContent ref={panneauRef} value={cleVue} data-testid="cal-onglet-panneau">
+        <TabsContent ref={panneauRef} value={cleVue} data-testid="cal-onglet-panneau" style={styleReserve(ecran ? null : cleActive)}>
           <ErrorBoundary
             key={cleVue}
             fallback={<EchecOnglet libelle={libelleActif} />}
