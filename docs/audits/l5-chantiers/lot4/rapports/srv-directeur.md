@@ -1,24 +1,29 @@
 # Chantiers L5, lot 4 — rapport du lot `srv-directeur` (24/12/2026)
 
-## EN TÊTE — gel K10 à recaler par l'orchestrateur (critique adverse G1, commit dd7f002537)
-La règle « tout passe-outre d'un gel exige un motif écrit » contredit TROIS attentes de
-`backend/django_core/apps/installations/test_gel_l5_chantiers.py` (non touché ; rouge sur cette branche tant qu'elles
-ne sont pas recalées). Dans les trois cas l'en-tête seul rend maintenant 409 `motif_requis` au lieu de 200 :
-1. `test_directeur_avec_motif_200_note_et_verrou_leve`, l.256-258 : le corps
-   `{'statut': 'en_cours', 'motif_reouverture': 'Réserve client'}` devient
-   `{'statut': 'en_cours', 'motif_reouverture': 'Réserve client', 'motif_passe_outre': 'Réserve client'}`.
-   Attentes inchangées (200, statut, verrou levé, note « Chantier CLÔTURÉ rouvert par un Directeur — motif : Réserve
-   client » : elle vient du service, qui lit `motif_reouverture`).
-2. `test_reouverture_vers_n_importe_quel_rang`, l.267-269 : le corps
-   `{'statut': 'signe', 'motif_reouverture': 'Erreur de saisie'}` reçoit en plus
-   `'motif_passe_outre': 'Erreur de saisie'`. Attentes inchangées.
-3. `PasseOutreChampsGelesTests::test_equipe_400_directeur_409_marque_puis_200_journalise`, l.447 :
-   `r = self._patch(self.dir, HTTP_X_TAQINOR_PASSE_OUTRE='directeur')` attend 200 mais `_patch` (l.430-433) envoie le
-   corps fixe `{'puissance_installee_kwc': '7'}`. À recaler : `_patch(self, user, motif=None, **extra)` qui ajoute
-   `'motif_passe_outre': motif` au corps quand il est donné, et l.447
-   `self._patch(self.dir, motif='Erreur de saisie', HTTP_X_TAQINOR_PASSE_OUTRE='directeur')`. Les lignes 437-446
-   (400 de l'équipe, 409 marqué sans en-tête, aucune ligne au journal) ne changent pas.
-Les tests à base restent ÉCRITS, NON LANCÉS (ni Docker ni base ici).
+## EN TÊTE — état au 24/12/2026, après la contre-vérification de l'orchestrateur (commit 66765fb432)
+- **Plus aucun recalage du gel K10 demandé.** Le 409 `motif_requis` posé par dd7f002537 est RETIRÉ : le motif du
+  passe-outre est TRACÉ s'il est écrit, JAMAIS exigé. `test_gel_l5_chantiers.py` et `test_regime.py` sont identiques à
+  `origin/dev-l5-chantiers-lot4` (`git diff --stat` vide). Relu, non lancé : ses trois attentes « en-tête seul ⇒ 200 »
+  (l.255-259, l.266-270, l.447-454) tiennent, et la ligne des champs gelés commence toujours par « Passe-outre du
+  directeur : Modification des champs gelés du chantier clôturé <réf> ».
+- **Ce que la branche avait durci, et qui ne l'est plus :** champs gelés d'un chantier clôturé, suppression d'un
+  chantier, réouverture, annulation. Aucun de ces quatre gestes n'exigeait le motif du dialogue sur `main`.
+  **Ce qui exigeait déjà un motif sur `main` et le garde :** `motif_reouverture` (réouverture) et `motif` (annulation
+  d'un chantier clôturé), exigés par `services.verifier_reouverture_cloture` / `verifier_annulation_cloture`.
+- **Mécanisme commun :** `core.passe_outre.franchir` inscrit `motif=` ou, à défaut, `motif_ecrit(request)` (corps,
+  `motif_passe_outre`) ; `exiger_motif`, `franchir_motive`, `CLE_MOTIF_REQUIS` supprimés (grep : plus aucun appelant).
+- **LIMITE À CONNAÎTRE (G1 n'est fermé que côté serveur) :** l'intercepteur `frontend/src/api/axios.js` n'envoie le
+  motif du dialogue que sur un 409 `motif_requis` (`rejeuAvecMotif`). Ces quatre gardes ne le demandant plus, le motif
+  écrit à l'écran n'arrive PAS au serveur tant que l'écran ne le pose pas dans le corps dès le premier rejeu
+  (`motif_passe_outre`). Fichier hors de ce lot : non modifié.
+- **APOD10 / APOD17 (« Voir le journal » fait un Directeur) : ARRÊT, question posée à Reda.** Le critère voulu par
+  les deux tâches est le droit dédié `passe_outre_directeur` (D-APOD-1 = marque_dediee), que pose APOD1 : code au
+  registre des rôles, migration de données `roles 0017` sur le rôle système Directeur, garde d'octroi dans
+  `RoleSerializer` et dans l'import de configuration, `useEstDirecteur` côté écran (APOD2). Rien de cela n'est sur la
+  branche (`grep passe_outre_directeur` hors tests : 0). Changer `est_directeur` sans la migration retirerait le
+  passe-outre à tout Directeur réel ; c'est un changement de droits avec migration, hors des fichiers du lot.
+- Tests à base : ÉCRITS, NON LANCÉS (ni Docker ni base ici). Lancés et verts : flake8, `py_compile`, `lint-imports`
+  (22 kept, 0 broken), `check_forme_code`, `check_api_shapes`.
 
 Branche `lane/l5ch4-srv-directeur`, partie de `dev-l5-chantiers-lot4` (df898270e). Aucune PR, aucune fusion, aucun
 déploiement, aucune migration, aucune case cochée. AUCUN test à base n'a été lancé (ni Docker ni base ici, Django non
@@ -150,3 +155,11 @@ Branche à jour de `origin/dev-l5-chantiers-lot4` (2c4f857ed5, vérifié par `gi
 - **CHOIX :** `regles_etape.py` et `intervention_liens.py` (lot 3) gardent leurs constantes `CHAMP_MOTIF_SAUT` /
   `CLE_MOTIF_REQUIS` de même valeur ; les faire lire `core.passe_outre` est à faire par leur lot.
 - **Tests ACTR31, 32, 90 :** hors de mes fichiers (lot `contrats-onglet`), NON relus par moi.
+
+## Suite 4 — motif non exigé (remplace la partie « 409 motif_requis » de la Suite 3)
+- Tests réécrits (non lancés) : `tests_aud304…::test_entete_sans_motif_passe_et_la_ligne_n_en_porte_pas`,
+  `tests_aud326…::ClotureGeleeTests::test_recul_directeur_entete_sans_motif_de_dialogue_passe`,
+  `::AnnulationChantierClotureTests::test_annulation_entete_sans_motif_de_dialogue_passe`,
+  `::ChampsGelesPasseOutreTests::test_directeur_entete_sans_motif_passe_ligne_sans_motif`. Les tests « avec motif ⇒ le
+  motif est relu dans la ligne » et le test M3 (une seule ligne pour client + réouverture) sont gardés.
+- `franchir` lit maintenant le motif du corps pour TOUS ses appelants (factures, actes…) : ajout seul, rien d'exigé.
