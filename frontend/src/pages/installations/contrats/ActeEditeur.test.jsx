@@ -377,6 +377,25 @@ describe('Éditeur d’un acte', () => {
     expect(onSaved).toHaveBeenCalled()
   })
 
+  // APOD12 — le Directeur enregistre un acte figé puis répond « Annuler » au dialogue commun.
+  it('Annuler du passe-outre : aucun message, la saisie est gardée', async () => {
+    const fige = exempleContrat('documents', 'acte_contractuel', 'exemple_409_acte_fige')
+    documentsApiMock.modifierActe.mockRejectedValueOnce({
+      config: {}, response: { status: 409, data: { ...fige, passe_outre: 'directeur' } },
+    })
+    const user = userEvent.setup()
+    const { onSaved } = monter({ estDirecteur: true })
+    await salir(user)
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(documentsApiMock.modifierActe).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled())
+    expect(screen.queryByText(fige.detail)).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(within(section('Conditions particulières')).getByLabelText('Conditions particulières').value).toMatch(/ x$/)
+    expect(onSaved).not.toHaveBeenCalled()
+    expect(toastMock.success).not.toHaveBeenCalled()
+  })
+
   it('F6 — si l’arabe ne se charge pas, le brouillon français ne reste pas sous l’étiquette arabe', async () => {
     documentsApiMock.acte.mockImplementation((id, langue) => (langue === 'ar'
       ? Promise.reject({ response: { data: { detail: 'Traduction indisponible.', code: 'x' } } })

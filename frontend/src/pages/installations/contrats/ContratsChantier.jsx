@@ -8,6 +8,7 @@ import { Button, Spinner } from '../../../ui'
 import documentsApi from '../../../api/documentsApi'
 import { useEstDirecteur } from '../../../hooks/useHasPermission'
 import { downloadBlob } from '../../../utils/downloadBlob'
+import { estRefusFranchissable } from '../../../lib/passeOutre'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import ActeEtape from './ActeEtape'
 import ActeEditeur from './ActeEditeur'
@@ -144,6 +145,8 @@ function OngletContrats({
       rechargerApercu?.()
       return true
     } catch (err) {
+      // APOD12 — « Annuler » au dialogue du passe-outre : un choix, pas un refus à afficher.
+      if (estRefusFranchissable(err)) return false
       noterErreur(acte.id, await detailErreur(err))
       // ACTR73 — un refus d'ÉTAT (409 : acte rouvert ou émis ailleurs) : les
       // gestes affichés sont périmés. Le dossier est relu, le refus reste.

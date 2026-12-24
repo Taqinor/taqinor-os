@@ -531,6 +531,40 @@ describe('Onglet Contrats', () => {
     expect(documentsApiMock.rouvrirActe).toHaveBeenCalledWith(dossier().actes[0].id)
   })
 
+  // APOD12 — le Directeur répond « Annuler » au dialogue commun : le 409 marqué revient tel quel.
+  const refusMarque = () => ({
+    config: {},
+    response: {
+      status: 409,
+      data: { ...exempleContrat('documents', 'acte_contractuel', 'exemple_409_deja_signe'), passe_outre: 'directeur' },
+    },
+  })
+
+  it('Annuler du passe-outre : aucun message sur l’acte ; un refus non marqué s’affiche comme avant', async () => {
+    documentsApiMock.rouvrirActe.mockRejectedValueOnce(refusMarque())
+    const user = userEvent.setup()
+    monter({}, DIRECTEUR)
+    await screen.findByText("Contrat d'installation")
+    const contrat = () => carte("Contrat d'installation")
+    await user.click(within(contrat()).getByRole('button', { name: 'Rouvrir' }))
+    await waitFor(() => expect(documentsApiMock.rouvrirActe).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(within(contrat()).getByRole('button', { name: 'Rouvrir' })).toBeEnabled())
+    expect(screen.queryByRole('alert')).toBeNull()
+    // Dossier inchangé : rien n'est relu, l'acte reste signé.
+    expect(documentsApiMock.dossierContrats).toHaveBeenCalledTimes(1)
+    // Le même 409 SANS la marque (ou déjà rejoué) reste un vrai refus, affiché.
+    const sansMarque = refusMarque()
+    delete sansMarque.response.data.passe_outre
+    documentsApiMock.rouvrirActe.mockRejectedValueOnce(sansMarque)
+    await user.click(within(contrat()).getByRole('button', { name: 'Rouvrir' }))
+    expect(await within(contrat()).findByRole('alert')).toHaveTextContent(sansMarque.response.data.detail)
+    const rejoue = { ...refusMarque(), config: { _passeOutre: true } }
+    documentsApiMock.regenererActe.mockRejectedValueOnce(rejoue)
+    await user.click(within(contrat()).getByRole('button', { name: 'Régénérer' }))
+    await waitFor(() => expect(documentsApiMock.regenererActe).toHaveBeenCalled())
+    expect(await within(contrat()).findByRole('alert')).toHaveTextContent(rejoue.response.data.detail)
+  })
+
   it('F16 — l’aperçu s’intitule avec la référence de l’ACTE', async () => {
     const ouvrirApercu = vi.fn()
     const user = userEvent.setup()
