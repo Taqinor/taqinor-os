@@ -877,7 +877,7 @@ describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
     d.pose = { ...d.pose, ...plus }
     return d
   }
-  const monter = ({ resultat = sansPose(), cible = {}, catalogue = { modules: [] }, panneaux = '12 × 717 W', kwc = '8,61 kWc', tiennent = 14, lePlus = false, besoin = '12' } = {}) => {
+  const monter = ({ resultat = sansPose(), cible = {}, catalogue = { modules: [] }, panneaux = '12 × 717 W', kwc = '8,61 kWc', tiennent = 14, lePlus = false, besoin = '12', builderApi = null } = {}) => {
     oublierLecturesServies()
     const c = structuredClone(exempleContrat('calepinage', 'calepinage_cible_factures', 'exemple'))
     Object.assign(c.cible_factures, cible)
@@ -893,7 +893,7 @@ describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
     const carte = noeud()
     render(
       <MemoryRouter><ContexteCoque.Provider value={{ noeuds: { surCarte: carte }, prendrePied: () => () => {} }}>
-        <EtapePanneaux calepinageId={7} /></ContexteCoque.Provider></MemoryRouter>)
+        <EtapePanneaux calepinageId={7} builderApi={builderApi} /></ContexteCoque.Provider></MemoryRouter>)
     return carte
   }
   const max = () => screen.getByTestId('cal-panneaux-option-max')
@@ -942,6 +942,24 @@ describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
   it('« Couvrir la facture », la pose enregistrée compte ce qui tient : son kWc servi', async () => {
     monter({ resultat: enregistre({ total_modules: 8, kwc: 4.58, puissance_module_wc: 580 }, 'exemple_perime'), panneaux: '8 × 580 W', kwc: '4,64 kWc', tiennent: 8 })
     await waitFor(() => expect(facture()).toHaveTextContent('8 panneaux · 4,58 kWc · 12 cible'))
+  })
+
+  const bouger = async (oui) => {
+    const { publierPoseModifiee } = await import('../atelier/simulationFraiche')
+    act(() => publierPoseModifiee(7, oui))
+  }
+
+  it('bande « Puissance » : scène modifiée ou compte non enregistré, le kWc du document se dit « non enregistré »', async () => {
+    const carte = monter({ resultat: enregistre({ total_modules: 12, kwc: 8.58 }, 'exemple_perime') })
+    await waitFor(() => expect(carte.textContent).toContain('8,58 kWc'))
+    expect(carte.textContent).not.toMatch(/non enregistré/)
+    await bouger(true)
+    await waitFor(() => expect(carte.textContent.replace(/\s+/g, ' ')).toContain('8,61 kWc (non enregistré)'))
+    await bouger(false)
+    cleanup()
+    noeuds.splice(0).forEach((n) => n.remove())
+    const autre = monter({ resultat: enregistre({ total_modules: 8, kwc: 5.72 }, 'exemple_perime') }) // 12 à l’écran, 8 enregistrés
+    await waitFor(() => expect(autre.textContent.replace(/\s+/g, ' ')).toContain('8,61 kWc (non enregistré)'))
   })
 
   it.each(['exemple', 'exemple_perime'])('parité (%s) : l’en-tête et l’étape Panneaux disent le même kWc et le même compte', async (exemple) => {
