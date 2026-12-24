@@ -26,9 +26,11 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
   avec ``client_pii_voir`` ; ``civilite`` (ACHT1501) = celle du lead lié,
   portée aussi devant ``nom`` ; ``suivi_par`` = le commercial du lead lié
   (``crm.selectors.suivi_du_lead``, ``Lead.owner``), ``None`` sans lead ou
-  sans commercial. Aucun montant, aucun GPS.
-- Page publique : ``salutation_client`` (ACHT1501) est appelée par
-  ``suivi_client.py`` (lot srv-terrain), qui ne lit pas le CRM lui-même.
+  sans commercial, et ``suivi_par_telephone`` (ACHT1502) le numéro de son
+  compte. Aucun montant, aucun GPS.
+- Page publique : ``salutation_client`` (ACHT1501) et
+  ``conseiller_du_chantier`` (ACHT1502) sont appelées par ``suivi_client.py``
+  (lot srv-terrain), qui ne lit pas le CRM lui-même.
 """
 from django.utils import timezone
 from django.apps import apps as django_apps
@@ -97,6 +99,24 @@ def salutation_client(inst):
     civilite = _suivi(inst)['civilite'] if (prenom or nom) else None
     appel = f'{civilite} {nom}' if civilite and nom else (prenom or nom)
     return {'civilite': civilite, 'prenom': prenom, 'nom': nom, 'appel': appel}
+
+
+def _conseiller(commercial):
+    """``{prenom, nom, telephone}`` du compte du commercial, ``None`` sans
+    compte. ``nom`` suit D-CHL5-25 (``nom_personne`` : jamais l'identifiant) ;
+    ``telephone`` = le numéro du compte, ``None`` s'il n'est pas saisi."""
+    if commercial is None:
+        return None
+    return {'prenom': _texte(commercial.first_name), 'nom': nom_personne(commercial),
+            'telephone': _texte(commercial.phone_number)}
+
+
+def conseiller_du_chantier(inst):
+    """ACHT1502 — le conseiller du client (le commercial du lead lié) pour le
+    pied de la page publique : ``{prenom, nom, telephone}`` ou ``None`` sans
+    lead ou sans commercial. Appelée par ``suivi_client.py`` (lot
+    srv-terrain) ; la fiche lit la même source (``client_site``)."""
+    return _conseiller(_suivi(inst)['commercial'])
 
 
 def _nombre_fr(valeur):
@@ -258,8 +278,11 @@ def client_site(inst, user):
     tel = _texte(inst.contact_site_telephone) or _texte(getattr(inst.client, 'telephone', None))
     suivi = _suivi(inst)
     civilite = suivi['civilite']
+    conseiller = _conseiller(suivi['commercial'])
     return {'civilite': civilite, 'nom': _avec_civilite(inst, civilite),
-            'suivi_par': nom_personne(suivi['commercial']), 'adresse': adresse,
+            'suivi_par': conseiller and conseiller['nom'],
+            'suivi_par_telephone': conseiller and conseiller['telephone'],
+            'adresse': adresse,
             'acces': acces, 'telephone': tel if pii else None,
             'itineraire_possible': bool(adresse or (
                 inst.gps_lat is not None and inst.gps_lng is not None))}

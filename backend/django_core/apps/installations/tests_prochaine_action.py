@@ -441,6 +441,8 @@ class ComplementsDetailTests(TestCase):
         self.assertEqual(site['acces'], 'Portail vert')
         self.assertTrue(site['itineraire_possible'])
         self.assertIsNone(site['suivi_par'])  # ACHT1410 : le lead n'a pas de commercial
+        self.assertIsNone(site['suivi_par_telephone'])
+        self.inst.refresh_from_db()
         # ACHT1410 — le commercial du lead lié est servi (nom complet).
         commercial = User.objects.create_user(
             username=f'acht1410-{next(_seq)}', password='x',
@@ -448,6 +450,18 @@ class ComplementsDetailTests(TestCase):
         Installation.objects.filter(pk=self.inst.pk).update(lead_id=self.devis.lead_id)
         Lead.objects.filter(pk=self.devis.lead_id).update(owner=commercial)
         self.assertEqual(self._detail()['client_site']['suivi_par'], 'Salma Idrissi')
+        # ACHT1502 — son téléphone : null tant que le compte n'en porte pas.
+        from apps.installations.entete_chantier import conseiller_du_chantier
+        self.assertIsNone(self._detail()['client_site']['suivi_par_telephone'])
+        User.objects.filter(pk=commercial.pk).update(phone_number='+212661000000')
+        self.assertEqual(self._detail()['client_site']['suivi_par_telephone'], '+212661000000')
+        self.inst.refresh_from_db()
+        self.assertEqual(conseiller_du_chantier(self.inst), {
+            'prenom': 'Salma', 'nom': 'Salma Idrissi', 'telephone': '+212661000000'})
+        # D-CHL5-25 — un commercial sans prénom ni nom : son courriel, jamais l'identifiant.
+        User.objects.filter(pk=commercial.pk).update(
+            first_name='', last_name='', email='salma@example.invalid')
+        self.assertEqual(self._detail()['client_site']['suivi_par'], 'salma@example.invalid')
         role = Role.objects.create(company=self.company, nom='Sans PII',
                                    permissions=['installation_voir'])
         sans = User.objects.create_user(
