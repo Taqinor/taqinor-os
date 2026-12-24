@@ -136,6 +136,7 @@ def calculer_arrets(company, interventions, user=None):
     """``{intervention_id: {photos_demandees, checklist, series, bilan_du_jour,
     contact_site}}`` ; ``user`` : le compte qui lit (coordonnées client)."""
     from .field_services import active_shotlist
+    from .photos_client import compteurs_par_intervention
     if not interventions:
         return {}
     obligatoires = [s.cle for s in active_shotlist(company) if s.obligatoire]
@@ -144,6 +145,8 @@ def calculer_arrets(company, interventions, user=None):
     nb_photos, creneaux = _photos(company, interventions)
     series_jour, series_cumul, panneaux = _series(company, interventions)
     attendus = _attendus(company, interventions)
+    # ACHT1903 — photos proposées pour le client : une requête pour tous.
+    pour_le_client = compteurs_par_intervention(company, [i.pk for i in interventions])
     # ACHT1342 / critique C4 : « jour N sur M », la règle unique.
     jours_pose = jours_de_pose_par_chantier(
         company, {i.installation_id for i in interventions})
@@ -163,6 +166,7 @@ def calculer_arrets(company, interventions, user=None):
         out[iv.pk] = {
             'jour_chantier': jour_sur_total(iv, jours_pose),
             'contact_site': contact,
+            'photos_client': pour_le_client[iv.pk],
             'photos_demandees': _paire(couverts, len(obligatoires)),
             'checklist': checklist,
             'series': {'jour': series_jour[iv.pk], 'faits': cumul,

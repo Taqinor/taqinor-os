@@ -210,6 +210,7 @@ def _societe(company):
 def suivi_client(installation, request=None):
     """Le suivi du chantier tel que le client le voit (liste blanche ``CLES``)."""
     from .confirmation_pose import confirmation_client
+    from .photos_client import nouvelles_du_chantier
     from .selectors import membres_intervention
 
     etape_courante, etapes = _etapes(installation)
@@ -241,7 +242,7 @@ def suivi_client(installation, request=None):
         'equipe': ({'chef_prenom': _prenom(pose_interv.technicien),
                     'effectif': len(membres_intervention(pose_interv))}
                    if pose_interv is not None else None),
-        'nouvelles': nouvelles(etapes),
+        'nouvelles': nouvelles(etapes, nouvelles_du_chantier(installation)),
         'garanties': garanties(installation),
         'documents': _documents(installation, request),
         'conseiller': _conseiller(installation),
