@@ -25,6 +25,7 @@ import {
   choixOptimisationCourant,
   cibleOptimisationSaisie,
   poserCibleOptimisation,
+  type VariantCardId,
 } from './optimizer';
 import { catalogueAvecModulesDuDocument, estRefus, lireModulesDisponibles, resoudreModuleDuPan } from './moduleSelect'; // ACAL1514
 import { PERIMETER_SETBACK_M, type PerimeterSetbacks } from '../../lib/roofPro2';
@@ -32,6 +33,18 @@ import { type LngLat } from '../../lib/roof';
 import { $, celluleEconomies, esc, fmt, fmtKwcCourt } from './dom';
 import { type Ctx } from './context';
 import { type RenderConfigOpts } from './types';
+
+export const VARIANT_TITLES: Record<VariantCardId, string> = {
+  'couvre-besoin': 'Couvre le besoin',
+  'south-max': 'Densité maximale (plein sud)',
+  eastwest: 'Est-Ouest dos à dos',
+  aligned: 'Aligné sur le toit',
+};
+
+/** Clé d'identité d'une ligne de balayage (dédoublonnage des cartes). */
+export function variantRowKey(r: MatrixEvalV6): string {
+  return `${r.family}|${r.tiltDeg}|${Math.round(r.azimuthDeg * 10)}|${r.orientation}|${r.margin}`;
+}
 
 /** Dépendances injectées (rendu de config + facture + obstacles). */
 export interface MatrixDeps {

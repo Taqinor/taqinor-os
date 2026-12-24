@@ -19,7 +19,7 @@
  * DOM RESTENT dans l'entrée et appellent ces fonctions via l'objet renvoyé.
  * L'état partagé (sélection/verrous/affinages PVGIS/caches) passe par `ctx`.
  */
-import { accorderRecommandee } from './matrix';
+import { accorderRecommandee, variantRowKey, VARIANT_TITLES } from './matrix';
 import {
   packConfig,
   productionKwh,
@@ -149,18 +149,6 @@ export interface VariantCard {
   annualKwh: number;
   /** La ligne du balayage dont la carte est le reflet (source des verrous au clic). */
   row: MatrixEvalV6;
-}
-
-const VARIANT_TITLES: Record<VariantCardId, string> = {
-  'couvre-besoin': 'Couvre le besoin',
-  'south-max': 'Densité maximale (plein sud)',
-  eastwest: 'Est-Ouest dos à dos',
-  aligned: 'Aligné sur le toit',
-};
-
-/** Clé d'identité d'une ligne de balayage (dédoublonnage des cartes). */
-function variantRowKey(r: MatrixEvalV6): string {
-  return `${r.family}|${r.tiltDeg}|${Math.round(r.azimuthDeg * 10)}|${r.orientation}|${r.margin}`;
 }
 
 /**
