@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 
 vi.mock('../../../api/calepinageApi', () => ({ default: { calepinages: {} } }))
+vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
 vi.mock('../../../lib/toast', async (orig) => ({ ...(await orig()), toastSuccess: vi.fn() }))
 
 import { sousTitrePose } from '../atelier/coque/projet'
@@ -14,6 +15,7 @@ import { ContexteCoque } from '../atelier/coque/contexteCoque'
 import { PARAM_CHAMP, useOuvrirChamp } from '../atelier/ouvrirChamp'
 import { publierLecturePret } from '../commun/lecturePretAEnvoyer'
 import CarteBatterie from './CarteBatterie'
+import VerdictElectrique from './VerdictElectrique'
 import { ligneCalculSansModele } from './entreeElectrique'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import { serveurEntree } from '../../../test/fixtures/serveurEntreeElectrique'
@@ -686,5 +688,50 @@ describe('Lot 69 — deux onglets sur l’étape Électrique : les cartes écriv
     fireEvent.click(screen.getByRole('button', { name: 'Une batterie de plus' }))
     expect(await screen.findByTestId('acal153-conflit')).toHaveTextContent('Batterie')
     expect(etat.entree.batterie.packs).toBe(5)
+  })
+})
+
+describe('Lot 69 — étape Électrique en lecture seule', () => {
+  const servir = () => {
+    const api = calepinageApi.calepinages
+    const resultat = structuredClone(exempleContrat('calepinage', 'calepinage_resultat'))
+    resultat.electrique.verdicts = [{ code: 'ratio_dc_ac', libelle: 'Ratio DC/AC', conforme: false, bloquant: false, source: 'fiche', detail: '' }]
+    api.resultat = vi.fn().mockResolvedValue({ data: resultat })
+    api.entreeElectrique = vi.fn().mockResolvedValue({ data: structuredClone(exempleContrat('calepinage', 'calepinage_entree_electrique')) })
+    api.configurationsOnduleur = vi.fn().mockResolvedValue({ data: structuredClone(exempleContrat('calepinage', 'calepinage_configurations_onduleur')) })
+    api.pretAEnvoyer = vi.fn().mockResolvedValue({ data: structuredClone(exempleContrat('calepinage', 'calepinage_pret_a_envoyer')) })
+    api.explications = vi.fn().mockResolvedValue({ data: { entrees: [] } })
+    api.evaluerElectrique = vi.fn().mockResolvedValue({ data: { publication: null, manquantes: [] } })
+  }
+  const rendreEtape = async (props) => {
+    servir()
+    render(<MemoryRouter><EtapeElectrique calepinageId={7} builderApi={null} {...props} /></MemoryRouter>)
+    await waitFor(() => expect(calepinageApi.calepinages.entreeElectrique).toHaveBeenCalled())
+  }
+  const DROIT = { peut_modifier: true }
+
+  it.each([
+    ['devis accepté', { raison_lecture_seule: 'Le devis lié est accepté.', permissions: DROIT },
+      ['Le devis lié est accepté.', 'utilisez « Réviser (nouvelle version) »'], /Demandez/],
+    ['compte sans droit', { raison_lecture_seule: '', permissions: { peut_modifier: false } },
+      ['seul un compte qui gère les calepinages', 'Demandez la modification'], /Réviser/],
+    ['variante ouverte', { raison_lecture_seule: '', permissions: DROIT, variante: { id: 3 } },
+      ['Vous êtes sur une variante', 'depuis le calepinage principal'], /Réviser/],
+  ])('%s : l’étape dit une fois pourquoi et quoi faire', async (_cas, contexte, phrases, absente) => {
+    await rendreEtape({ contexte, lectureSeule: true })
+    const avis = screen.getByTestId('elec-lecture-seule')
+    phrases.forEach((phrase) => expect(avis).toHaveTextContent(phrase))
+    expect(avis).not.toHaveTextContent(absente)
+  })
+
+  it('étape modifiable : aucun avis', async () => {
+    await rendreEtape({ contexte: { permissions: DROIT } })
+    expect(screen.queryByTestId('elec-lecture-seule')).toBeNull()
+  })
+
+  it('une alerte se lit, « Passer outre » est fermé', async () => {
+    servir()
+    render(<MemoryRouter><VerdictElectrique calepinageId={7} lectureSeule /></MemoryRouter>)
+    expect(await screen.findByTestId('acal284-passer-outre-ratio_dc_ac')).toBeDisabled()
   })
 })

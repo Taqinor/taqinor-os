@@ -20,7 +20,7 @@ function raisonEtGeste(contexte) {
 export function AvisLectureSeule({ contexte = null }) {
   const [raison, geste] = raisonEtGeste(contexte)
   return (
-    <div role="status" className="flex flex-col gap-1 rounded border border-border p-3 text-sm" data-testid="cal-elec-lecture-seule">
+    <div role="status" className="flex flex-col gap-1 rounded border border-border p-3 text-sm" data-testid="elec-lecture-seule">
       <p className="font-medium">Réglages électriques en lecture seule</p>
       <p>{raison}</p>
       {geste ? <p className="text-muted-foreground">{geste}</p> : null}
