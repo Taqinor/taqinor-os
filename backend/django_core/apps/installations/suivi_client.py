@@ -206,6 +206,24 @@ def nouvelle_de_visite(installation):
              'texte': 'La visite technique est faite.', 'photo_url': None}]
 
 
+def nouvelle_de_planification(installation, etapes, debut):
+    """ACHT1520 — l'étape passée « Pose planifiée » : une ligne au jour du
+    passage noté au journal, quand une date de pose EXISTE (sinon la pose n'est
+    pas planifiée). L'étape, elle, reste sans date (on la lirait comme le jour
+    de la pose). Un passage hors chronologie (avant l'étape précédente, après
+    le début de la pose) est omis, jamais corrigé."""
+    from .entete_chantier import _passages_au_journal
+    etat = {e['cle']: e for e in etapes}
+    if debut is None or etat['planifie']['etat'] == 'a_venir':
+        return []
+    jour = _passages_au_journal(installation).get(Installation.Statut.PLANIFIE)
+    avant = [e['date'] for e in (etat['signe'], etat['materiel_commande']) if e['date']]
+    if jour is None or jour > debut or any(jour.isoformat() < d for d in avant):
+        return []
+    return [{'type': 'etape', 'date': jour.isoformat(),
+             'texte': 'Votre pose est planifiée.', 'photo_url': None}]
+
+
 def _duree_jours(installation, debut, fin, faite=False):
     """Durée de la pose : celle saisie, sinon comptée du début à la fin servis
     (les deux jours compris) ; ``None`` sans l'un ni l'autre. Pose ``faite``
@@ -379,6 +397,7 @@ def suivi_client(installation, request=None):
         },
         'equipe': _equipe_montree(installation, pose_interv, debut),
         'nouvelles': nouvelles(etapes, [*nouvelle_de_visite(installation),
+                                        *nouvelle_de_planification(installation, etapes, debut),
                                         *nouvelles_du_chantier(installation)]),
         'garanties': garanties(installation),
         'documents': _documents(installation, request),
