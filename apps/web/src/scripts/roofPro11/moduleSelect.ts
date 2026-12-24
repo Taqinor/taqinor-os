@@ -266,11 +266,11 @@ export function moduleDeclare(doc: { modules?: unknown; panelWatt?: unknown } | 
 /**
  * Ce que l'écran doit DIRE des pans DÉJÀ posés, qu'on n'a pas touchés à l'ouverture : un panneau autre que celui que le
  * dossier déclare (`ids` = ceux qu'un geste peut reposer), ou un panneau supposé quand le dossier n'en déclare aucun.
- * `panneauDe` rend le module qui fait les chiffres du pan. PURE.
+ * La puissance dite est celle ENREGISTRÉE avec la pose (`kwc / count`) ; `panneauDe` ne sert qu'à défaut. PURE.
  */
 export function avisModuleDesPans(
   pans: readonly { id: string; label?: string; moduleId?: string; moduleChoisi?: boolean; existant?: boolean;
-    geometrieEnregistree?: { count?: number } | null }[],
+    geometrieEnregistree?: { count?: number; kwc?: number } | null }[],
   doc: { modules?: unknown; panelWatt?: unknown; zones?: unknown } | null | undefined,
   panneauDe: (pan: { id: string }) => ModuleDocument,
 ): { texte: string; ids: string[] } {
@@ -280,13 +280,14 @@ export function avisModuleDesPans(
   const zones = (Array.isArray(doc?.zones) ? doc.zones : []) as { id?: unknown; geometry?: { moduleId?: unknown } }[];
   if (doc) pans.forEach((p, i) => {
     if (p.existant || p.moduleChoisi || !(Number(p.geometrieEnregistree?.count) > 0)) return;
-    const pose = panneauDe(p);
+    const kwc = Number(p.geometrieEnregistree?.kwc);
+    const watt = kwc > 0 ? Math.round((kwc * 1000) / Number(p.geometrieEnregistree?.count)) : panneauDe(p).pmaxWc ?? 0;
     const nom = p.label || `Pan ${i + 1}`;
-    if (declare && pose.pmaxWc !== declare.pmaxWc) {
+    if (declare && !(Math.abs(watt - (declare.pmaxWc ?? 0)) < 2.5)) {
       ids.push(p.id);
-      lignes.push(`${nom} est posé en ${pose.pmaxWc} W, le dossier déclare ${declare.pmaxWc} W.`);
+      lignes.push(`${nom} est posé en ${watt} W, le dossier déclare ${declare.pmaxWc} W.`);
     } else if (!declare && !(zones.some((z) => z.id === p.id) ? zones.find((z) => z.id === p.id)?.geometry?.moduleId : p.moduleId)) {
-      lignes.push(`${nom} : le dossier ne précise pas le panneau, ${pose.pmaxWc} W supposé.`);
+      lignes.push(`${nom} : le dossier ne précise pas le panneau, ${watt} W supposé.`);
     }
   });
   return { texte: lignes.join(' '), ids };
