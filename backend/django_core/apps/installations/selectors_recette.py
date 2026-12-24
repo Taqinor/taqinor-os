@@ -185,9 +185,11 @@ def reception_du_chantier(installation):
     ``contract_samples/chantier_reception.json``). Lecture seule, aucun prix.
 
     ACHT1507 : ``date_pose`` et ``date_pose_fin`` = la règle unique de
-    ``date_de_pose.py`` ; ``None`` sans source, jamais une date supposée."""
+    ``date_de_pose.py`` (pose en cours : son premier jour, comme la fiche) ;
+    ``None`` sans source, jamais une date supposée."""
+    from .carte_chantier import pose_commencee
     from .date_de_pose import date_de_pose, fin_de_pose
-    debut = date_de_pose(installation)
+    debut = pose_commencee(installation).get('debut_pose') or date_de_pose(installation)
     fin = fin_de_pose(installation, debut)
     return {
         'installation': installation.pk,

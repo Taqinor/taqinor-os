@@ -835,7 +835,7 @@ class ComplementsDetailTests(TestCase):
         from apps.installations.models import Equipe, Intervention
         data = self._detail()
         self.assertEqual(data['equipe_pose'], {'equipe_nom': None, 'date_debut': '2026-12-23',
-                                               'date_fin': None})
+                                               'date_fin': None, 'commencee': False, 'jour': None})
         equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
         Intervention.objects.create(
             company=self.company, installation=self.inst, type_intervention='pose',
@@ -844,6 +844,46 @@ class ComplementsDetailTests(TestCase):
         Installation.objects.filter(pk=self.inst.pk).update(date_pose_prevue=None)
         Intervention.objects.filter(installation=self.inst).delete()
         self.assertIsNone(self._detail()['equipe_pose'])
+
+    def test_pose_commencee_son_premier_jour_et_le_jour_de_la_carte(self):
+        """Pose du 23 au 26, on est le 2e jour : la fiche servait la
+        prochaine journée comme date de pose. Échoue sans la correction.
+        Un jour sans pose : le début reste, aucun « jour N »."""
+        from apps.installations.models import Intervention
+        jour = timezone.localdate()
+        j = [jour + datetime.timedelta(days=n) for n in (-1, 0, 1, 2)]
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.EN_COURS, date_pose_prevue=j[0], date_pose_fin_prevue=None)
+        poses = [Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='pose',
+            date_prevue=d) for d in j]
+
+        def lire():
+            data = self._detail()
+            r = self.api.get(BASE)
+            rows = r.data['results'] if isinstance(r.data, dict) else r.data
+            carte = next(x for x in rows if x['id'] == self.inst.pk)['etat_carte']['libelle']
+            reception = self.api.get(f'{BASE}{self.inst.pk}/reception/').data
+            self.assertEqual(reception['date_pose'], data['equipe_pose']['date_debut'])
+            self.assertTrue(_point(data['pret_a_poser'], 'date_equipe')['valeur'].startswith(
+                f'{j[0].day} '))
+            return data['equipe_pose'], carte
+        attendu = {'equipe_nom': None, 'date_debut': j[0].isoformat(),
+                   'date_fin': j[3].isoformat(), 'commencee': True}
+        pose, carte = lire()
+        self.assertEqual(pose, {**attendu, 'jour': {'n': 2, 'total': 4}})
+        self.assertTrue(carte.startswith('Pose jour 2 sur 4'), carte)
+        contrat = _contrat('chantier_pret_a_poser')['exemple_pose_commencee']['equipe_pose']
+        self.assertEqual(set(pose), set(contrat))
+        self.assertEqual(set(pose['jour']), set(contrat['jour']))
+        Intervention.objects.filter(pk=poses[1].pk).delete()
+        self.assertEqual(lire()[0], {**attendu, 'jour': None})
+
+    def test_signe_lit_l_acceptation_du_devis_avant_la_creation(self):
+        Installation.objects.filter(pk=self.inst.pk).update(date_signature=None)
+        Devis.objects.filter(pk=self.inst.devis_id).update(
+            date_acceptation=datetime.date(2026, 11, 20))
+        self.assertEqual(self._detail()['frise'][0]['date'], '2026-11-20')
 
     def test_entete_resume_materiel_depuis_la_nomenclature(self):
         from apps.stock.models import Categorie, Produit

@@ -72,3 +72,18 @@ Trois fichiers en conflit ; les deux intentions sont gardées. **Aucun test Djan
 - **Coût** : la fiche relit les faits une seconde fois pour cette clé (nombre de requêtes fixe, non mesuré).
 
 Contrôles sur l'arbre final : flake8 et compilation sans erreur ; `lint-imports` « 22 kept, 0 broken » ; `check_api_shapes` « OK : 395 endpoint(s) » ; `check_api_contract`, `check_tests_source_regex`, `check_tenant_isolation`, `check_except_larges`, `check_ownership` OK.
+
+### Verdict du tour 3 sur la Fiche (24/12/2026)
+
+**Aucun test Django lancé** (Django absent). La base de la pile n'est pas lisible d'ici ; `verdicts-3/Fiche.md` n'était pas encore poussé.
+
+1. **T3-F6, pose commencée : fait.** `equipe_pose` gagne `commencee` (vrai à « En cours ») et `jour` = `{n, total}` ou `null`. `date_debut` devient le premier jour de la pose. Calcul de la carte, réutilisé tel quel (`carte_chantier.pose_commencee` → `_ajouter_jours_de_pose`). « Date et équipe » et la Réception disent la même date. Sans pose aujourd'hui, `jour` vaut `null` et le début reste. Après « Installé », la règle est inchangée : une pose de plusieurs jours y dit encore son dernier jour.
+2. **Fil « pose prévue le 24 décembre » : défaut du code, corrigé.** Passer à « Planifié » un chantier sans date écrivait le jour du clic dans `date_pose_prevue` (`services._STATUT_DATE_FIELD`), et le journal le notait. Cela explique une même date sur 69, 72 et 75 ; non vérifié sur leurs lignes. « Planifié » n'écrit plus aucune date. **Effet à connaître** : un chantier passé à « Planifié » sans date reste sans date, et la fiche demande de la fixer.
+   Il manquait aussi une ligne après un changement de date : le fil disait « Intervention modifiée : Pose ». Il dit maintenant « Pose : rendez-vous déplacé du 24 déc. au 28 déc. », annulation du déplacement et déplacement en masse compris, et une intervention ajoutée porte sa date.
+   **Non corrigé** : les dates et lignes fausses déjà en base restent (pile, et peut-être production) ; les réparer demande une liste montrée à Reda. Déplacer une pose de chantier par l'agenda (`apps/reporting/calendar.py`, type `pose`) n'écrit toujours aucune ligne au fil : hors lot.
+3. **Jalons « Signé » : la date est servie, l'écran lit ailleurs.** `ChantierTimeline.jsx` lit le champ brut `date_signature`, vide sur ces chantiers ; `frise[signe].date` a une date. Ajout : à défaut de `date_signature`, l'acceptation du devis lié passe avant le journal et la date de création. **À faire par l'écran** : lire `frise` pour « Signé ».
+4. **Technicien et « Émettre » : aucun 403 ajouté, décision contraire de Reda.** D-CHL5-22 (`docs/audits/decisions.yml`, réponse du 23/12/2026) : « le Technicien émet, version sans montant » pour la livraison et la réception. Le serveur accepte donc le technicien responsable (`test_d_chl5_18_emis_remis_et_signe_par_le_lien_sans_montant`). Il refuse déjà en 403 le contrat et le quitus, et tout acte d'un chantier hors de sa portée d'écriture ; `peut_emettre` suit les mêmes règles. Pour changer cela, il faut une nouvelle réponse de Reda.
+
+Fichiers d'autres lots touchés : `services.py`, `activity.py`, `planification_pose.py`, `views/intervention.py`, `carte_chantier.py`, `prochaine_action.py`, `tests_acht_replanifier.py`. `docs/openapi-schema.yml` : non régénéré. Six copies mortes de `_STATUT_DATE_FIELD` restent dans `views/` (aucun appel trouvé).
+
+Contrôles : flake8 et compilation sans erreur ; `lint-imports` « 22 kept, 0 broken » ; `check_api_shapes` « OK : 395 endpoint(s) » ; `check_api_contract`, `check_tests_source_regex`, `check_tenant_isolation`, `check_except_larges`, `check_ownership`, `check_platform`, `check_stages`, `check_forme_code` OK.
