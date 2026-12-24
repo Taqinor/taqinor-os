@@ -277,7 +277,7 @@
 - frontend/src/api/installationsApi.js :: getChantierFil -> /api/django/installations/chantiers/<>/fil
     compteurs:objet, entrees:inconnu, installation:inconnu, page:inconnu, suite:inconnu
 - frontend/src/api/installationsApi.js :: getChantiersAujourdhui -> /api/django/installations/chantiers/aujourdhui
-    a_regler:inconnu, date:texte, equipes_sorties:objet, jour_libelle:inconnu, jours:inconnu, meteo_a_risque:inconnu, sur_le_terrain:inconnu, synthese:inconnu
+    a_regler:inconnu, a_regler_chantiers:inconnu, a_regler_faits:nombre, date:texte, equipes_sorties:objet, jour_libelle:inconnu, jours:inconnu, meteo_a_risque:inconnu, sur_le_terrain:inconnu, synthese:inconnu
 - frontend/src/api/installationsApi.js :: getChantiersMateriel -> /api/django/installations/chantiers/materiel
     a_charger:objet, a_commander:liste, chantiers:inconnu, complets:objet, date:texte, deja_sur_chantier:liste, demandes_terrain:inconnu, en_attente_livraison:objet, manques_a_commander:objet, poses_7_jours:objet, tronque:inconnu
 - frontend/src/api/installationsApi.js :: getChecklist -> /api/django/installations/chantiers/<>/checklist
