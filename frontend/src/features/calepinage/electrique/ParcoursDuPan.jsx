@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import useDocumentCalepinage from '../useDocumentCalepinage'
 import { zonesDuDocument } from '../SaisiePente.helpers'
+import { AvisConflit } from './AvisSaisies'
 import { copieEntree, refusParChamp } from './entreeElectrique'
+import { useEcritureElectrique } from './useEcritureElectrique'
 
 /* ACAL641 — « Parcours du câble » par pan : le motif (le long de la rangée / aller-retour) et le
    point de collecte, que le serveur lit (`cheminement.pans.<clé du pan>`, services/cables.py) mais
@@ -19,20 +21,24 @@ const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 export default function ParcoursDuPan({ calepinageId, troncons = [], lectureSeule = false, onEnregistre = null }) {
   const doc = useDocumentCalepinage(calepinageId)
-  const [entree, setEntree] = useState(null)
+  const [lecture, setLecture] = useState(null)
   const [choix, setChoix] = useState({}) // { [clé du pan]: { motif, module } }
   const [erreurs, setErreurs] = useState({})
   const [message, setMessage] = useState(null)
 
   const lire = useCallback(() => Promise.resolve()
     .then(() => calepinageApi.calepinages.entreeElectrique(calepinageId))
-    .then((res) => setEntree(res?.data?.entree ?? {}))
-    .catch(() => setEntree(null)), [calepinageId])
+    .then((res) => setLecture(res?.data ?? {}))
+    .catch(() => setLecture(null)), [calepinageId])
   useEffect(() => { lire() }, [lire])
+  const { ecrire, enCours, conflits, garder, recharger } = useEcritureElectrique(calepinageId, {
+    relire: () => { setChoix({}); return lire() },
+  })
 
   const pans = zonesDuDocument(doc.document)
     .filter((z) => Array.isArray(z.geometry?.panels) && z.geometry.panels.length > 0)
-  if (doc.etat !== 'ok' || entree === null || pans.length === 0) return null
+  if (doc.etat !== 'ok' || lecture === null || pans.length === 0) return null
+  const entree = lecture.entree ?? {}
 
   const existant = estObjet(entree.cheminement?.pans) ? entree.cheminement.pans : {}
   // ACAL1547 — le point enregistré (`point_collecte` = centre d'un module du pan) est relu : l'index du module
@@ -64,13 +70,19 @@ export default function ParcoursDuPan({ calepinageId, troncons = [], lectureSeul
     const base = estObjet(entree.cheminement) ? copieEntree(entree.cheminement) : {}
     setErreurs({})
     setMessage(null)
-    calepinageApi.calepinages.enregistrerEntreeElectrique(calepinageId, { cheminement: { ...base, pans: nouveaux } })
-      .then(() => { setChoix({}); setMessage('Parcours enregistré : la longueur est relue.'); return lire() })
-      .then(() => onEnregistre?.())
-      .catch((err) => {
+    ecrire({
+      corps: { cheminement: { ...base, pans: nouveaux } },
+      lecture,
+      apres: () => {
+        setChoix({})
+        setMessage('Parcours enregistré : la longueur est relue.')
+        return lire().then(() => onEnregistre?.())
+      },
+      refus: (err, phrase) => {
         const parChamp = refusParChamp(err?.response?.data)
-        setErreurs(Object.keys(parChamp).length ? parChamp : { parcours: 'Parcours non enregistré : le serveur n’a pas accepté la saisie.' })
-      })
+        setErreurs(Object.keys(parChamp).length ? parChamp : { parcours: phrase ?? 'Parcours non enregistré : le serveur n’a pas accepté la saisie.' })
+      },
+    })
   }
 
   const details = troncons.filter((t) => t.cote === 'dc' && t.longueur_detail)
@@ -107,9 +119,10 @@ export default function ParcoursDuPan({ calepinageId, troncons = [], lectureSeul
       })}
       {details.map((t) => <p key={t.id} className="text-xs text-muted-foreground" data-testid={`acal641-detail-${t.id}`}>{t.longueur_detail}</p>)}
       {erreurs.parcours && <p role="alert" className="text-xs text-destructive">{erreurs.parcours}</p>}
+      <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
       {message && <p role="status" className="text-sm text-foreground">{message}</p>}
       {!lectureSeule && (
-        <button type="button" onClick={enregistrer} data-testid="acal641-enregistrer"
+        <button type="button" onClick={enregistrer} disabled={enCours} data-testid="acal641-enregistrer"
           className="min-h-11 self-start rounded bg-brass-500/20 px-4 text-sm font-semibold text-primary-text">
           Enregistrer le parcours
         </button>

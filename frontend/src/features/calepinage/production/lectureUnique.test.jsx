@@ -463,3 +463,86 @@ describe('Étape Résultats — publication versionnée du résultat lu (critiqu
     arret()
   })
 })
+
+/* R104-9 — une pose NON enregistrée (24 panneaux) est à l'écran, la simulation servie est celle de la pose enregistrée
+   (10 panneaux) : l'étape le DIT, avec les deux nombres, et aucun chiffre n'y est nommé comme celui de la pose affichée.
+   Module voisin : EtapeResultats.test.jsx dépasse 2 000 lignes (FICHIER_MUR). */
+describe('Étape Résultats — pose à l’écran différente de la pose simulée (R104-9)', () => {
+  const poseDessinee = (count, kwc) => ({
+    serializeLayout: () => ({ zones: [{ vertices: [[0, 0], [1, 0], [1, 1]], geometry: { count, kwc } }] }),
+  })
+  const servi = (modules) => {
+    const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
+    return { ...d, simule: true, simulation_perimee: false, pose: { ...d.pose, total_modules: modules } }
+  }
+  const rendre = (builderApi) => render(<MemoryRouter><EtapeResultats calepinageId={1} builderApi={builderApi} /></MemoryRouter>)
+  const bandeau = () => document.querySelector('[data-zone="pose-ecran-differente"]')
+  let publierPoseModifiee
+  beforeEach(async () => {
+    configure({ asyncUtilTimeout: 8000 })
+    oublierLecturesServies()
+    declarerSource(1, `r104-9-${Math.random()}`)
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } });
+    ({ publierPoseModifiee } = await import('../atelier/simulationFraiche'))
+  })
+  afterEach(() => { publierPoseModifiee(1, false); configure({ asyncUtilTimeout: 1000 }) })
+
+  it('10 panneaux simulés, 24 à l’écran non enregistrés : le bandeau dit les deux nombres et le geste', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi(10) })
+    publierPoseModifiee(1, true)
+    rendre(poseDessinee(24, 13.2))
+    await screen.findByTestId('cal-resultats-tuiles')
+    await waitFor(() => expect(bandeau()).not.toBeNull())
+    expect(bandeau()).toHaveTextContent('10 panneaux')
+    expect(bandeau()).toHaveTextContent('24')
+    expect(bandeau()).toHaveTextContent(/enregistrez/i)
+    expect(bandeau()).toHaveTextContent(/relancez la simulation/i)
+    // Le chiffre du héros est nommé comme celui de la pose ENREGISTRÉE, jamais comme celui de la pose affichée.
+    expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('pose enregistrée')
+    expect(document.body).not.toHaveTextContent('votre pose en compte 10')
+  })
+
+  it('même nombre de panneaux mais scène modifiée : le bandeau dit que les chiffres sont ceux de la pose enregistrée', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi(10) })
+    publierPoseModifiee(1, true)
+    rendre(poseDessinee(10, 5.5))
+    await screen.findByTestId('cal-resultats-tuiles')
+    await waitFor(() => expect(bandeau()).not.toBeNull())
+    expect(bandeau()).toHaveTextContent('modifiée')
+    expect(bandeau()).toHaveTextContent('10 panneaux')
+  })
+
+  it('pose enregistrée et affichée identiques (rien de modifié) : aucun bandeau, le héros garde son nom', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi(10) })
+    rendre(poseDessinee(10, 5.5))
+    await screen.findByTestId('cal-resultats-tuiles')
+    expect(bandeau()).toBeNull()
+    expect(document.querySelector('[data-tuile="heros"]')).not.toHaveTextContent('pose enregistrée')
+  })
+})
+
+/* R104-11 — résultat INCOMPLET (aucune tuile) : la batterie du devis lié que la simulation ne compte pas reste dite. */
+describe('Étape Résultats — batterie du devis non simulée, résultat incomplet (R104-11)', () => {
+  beforeEach(() => {
+    configure({ asyncUtilTimeout: 8000 })
+    oublierLecturesServies()
+    declarerSource(1, `r104-11-${Math.random()}`)
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+  })
+  afterEach(() => { configure({ asyncUtilTimeout: 1000 }) })
+
+  it('la phrase et le geste servis sont à l’écran sans les tuiles', async () => {
+    const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
+    const servie = exempleContrat('calepinage', 'calepinage_resultat', 'batterie_du_devis_non_simulee')
+    d.production.total = { ...d.production.total, complete: false }
+    // GET calepinages/<id>/resultat/ (contrat calepinage_resultat.json) : l'enveloppe axios passe par un helper, la garde des
+    // formes apparie par nom de fonction et confondrait ce `resultat` avec `moteur.resultat` (job).
+    const lecture = (data) => ({ data })
+    Object.assign(d, { simule: true, simulation_perimee: false, batterie_du_devis_non_simulee: servie })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture(d))
+    render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
+    await waitFor(() => expect(document.querySelector('[data-zone="batterie-du-devis"]')).not.toBeNull())
+    expect(document.querySelector('[data-zone="batterie-du-devis"]')).toHaveTextContent(`${servie.phrase} ${servie.geste}`)
+    expect(screen.queryByTestId('cal-resultats-tuiles')).toBeNull()
+  })
+})

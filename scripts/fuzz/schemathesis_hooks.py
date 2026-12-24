@@ -775,6 +775,10 @@ _FICHIERS_VALIDES = (
                 'fichier': _PNG_CAPTURE}),
     (re.compile(_CALEPINAGE + r'importer-plan/$'), {'POST'},
      {'fichier': _DXF_PLAN}),
+    # CI lot 74 (k1bVoy) — photo de facture soumise à la lecture (ACAL839) : un
+    # part ``fichier`` vide est « Déposez la photo de la facture » (400).
+    (re.compile(_CALEPINAGE + r'consommation/lire-facture/$'), {'POST'},
+     {'fichier': _PNG_CAPTURE}),
     (re.compile(_CALEPINAGE + r'meteo-fichier/$'), {'POST'},
      {'fichier': _CSV_METEO}),
     (re.compile(r'^/api/django/imports/(dry-run|commit)/$'), {'POST'},

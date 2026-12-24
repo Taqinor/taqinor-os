@@ -51,6 +51,22 @@ class DatePoseChangee(Exception):
     n'est à confirmer) : rien n'est écrit. ``str()`` = le message à afficher."""
 
 
+def chantiers_lisibles(request):
+    """Portée des lectures greffées à UNE fiche (confirmation, photos pour le
+    client) : celle de la fiche. En LECTURE, le technicien affecté à une
+    intervention non annulée du chantier le lit aussi (200 réduit, sans droit
+    d'écrire) au lieu d'un 404 à chaque ouverture ; l'écriture garde la portée
+    stricte (``selectors.chantiers_visibles``)."""
+    from rest_framework.permissions import SAFE_METHODS
+
+    from .selectors import chantiers_visibles, scoper_chantiers_du_technicien
+    user = request.user
+    if request.method in SAFE_METHODS:
+        return scoper_chantiers_du_technicien(
+            Installation.objects.filter(company=user.company), user)
+    return chantiers_visibles(user)
+
+
 def date_a_confirmer(installation, jour=None, poses=None):
     """La date de pose que le client peut encore confirmer, ou ``None``
     (``sans_objet``)."""
@@ -284,4 +300,20 @@ def enregistrer_reponse(installation, date, *, canal, par=None, date_proposee=No
             _clore_taches(installation)  # date confirmée : plus rien à rappeler
             ligne.tache = None
         ligne.save()
+        _noter_au_fil(installation, date, date_proposee, canal, par)
         return ligne
+
+
+def _noter_au_fil(installation, date, date_proposee, canal, par):
+    """Rejeu G1 — la réponse du client laisse une ligne lisible au fil du
+    chantier (journal d'activité) ; une réponse rejouée n'en écrit pas."""
+    from .activity import log_note
+    from .prochaine_action import _jour
+    par_telephone = canal == ReponseDatePose.Canal.TELEPHONE
+    if date_proposee:
+        texte = f'Le client propose le {_jour(date_proposee)} au lieu du {_jour(date)}.'
+    elif par_telephone:
+        texte = f'Le client a confirmé la pose du {_jour(date)} par téléphone.'
+    else:
+        texte = f'Le client a confirmé la pose du {_jour(date)}.'
+    log_note(installation, par if par_telephone else None, texte)

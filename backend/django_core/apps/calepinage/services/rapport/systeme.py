@@ -64,6 +64,7 @@ __all__ = [
 CSS_SECTION = (
     '.systeme-onduleurs td.num,.systeme-onduleurs th.num,'
     '.systeme-pans td.num,.systeme-pans th.num{text-align:right;}'
+    '.systeme-onduleurs .detail{display:block;font-size:7.5pt;color:#555;}'
     '.annexe-fiche{margin-top:3mm;}'
     '.annexe-fiche tr.manquant td{background:repeating-linear-gradient('
     '45deg,#f2f2f2 0,#f2f2f2 1.2mm,#999 1.2mm,#999 1.5mm);}'

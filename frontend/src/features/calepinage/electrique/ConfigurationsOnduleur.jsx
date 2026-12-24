@@ -2,7 +2,9 @@ import { useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { formatNumber } from '../../../lib/format'
 import { Badge, Button, Spinner } from '../../../ui'
+import { AvisConflit } from './AvisSaisies'
 import { refusParChamp } from './entreeElectrique'
+import { useEcritureElectrique } from './useEcritureElectrique'
 
 /* ============================================================================
    ACAL617 — « COMPARER AVEC D'AUTRES ONDULEURS » sous le champ Onduleur.
@@ -24,32 +26,39 @@ const nombre = (v, decimals) => (v === null || v === undefined ? 'non calculable
 
 /* Maquette Électrique (22/11) : l'étape guidée ouvre la comparaison par SON lien « Comparer avec N autres
    onduleurs » — `ouvertDOffice` rend les cartes sans le lien interne, `donneesInitiales` (la réponse déjà
-   lue par l'étape) évite une seconde lecture. Sans ces props, le comportement d'origine est inchangé. */
+   lue par l'étape) évite une seconde lecture. Sans ces props, le comportement d'origine est inchangé.
+   `lecture` : la réponse de l'entrée montrée par l'écran (son jeton part avec l'écriture) ; `surRecharger` la relit. */
 export default function ConfigurationsOnduleur({
   calepinageId, designations, lectureSeule = false, apresApplication = null, surRefus = null, ouvertDOffice = false, donneesInitiales = null,
+  lecture = null, surRecharger = null,
 }) {
   const [donnees, setDonnees] = useState(donneesInitiales)
   const [ouvert, setOuvert] = useState(ouvertDOffice)
   const [erreur, setErreur] = useState(null)
-  const [enCours, setEnCours] = useState(false)
 
   const charger = () => calepinageApi.calepinages.configurationsOnduleur(calepinageId)
     .then((res) => { setDonnees(res?.data ?? null); setErreur(null) })
     .catch(() => setErreur('Comparaison indisponible.'))
 
+  const { ecrire, enCours, conflits, garder, recharger } = useEcritureElectrique(calepinageId, {
+    relire: () => Promise.all([surRecharger?.(), charger()]),
+  })
+
   const comparer = () => { setOuvert(true); charger() }
 
   const appliquer = (produitId) => {
-    setEnCours(true)
     setErreur(null)
-    calepinageApi.calepinages.enregistrerEntreeElectrique(calepinageId, { ...designations, onduleur_produit: produitId })
-      .then(() => Promise.all([apresApplication ? apresApplication(produitId) : null, charger()]))
-      .catch((err) => {
-        if (surRefus) { surRefus(err); return } // le refus est dit sous le sélecteur de l'écran, pas sous les cartes
+    ecrire({
+      corps: { ...designations, onduleur_produit: produitId },
+      depart: designations,
+      lecture,
+      apres: () => Promise.all([apresApplication ? apresApplication(produitId) : null, charger()]),
+      refus: (err, phrase) => {
+        if (surRefus) { surRefus(err, phrase); return } // le refus est dit sous le sélecteur de l'écran, pas sous les cartes
         const parChamp = refusParChamp(err?.response?.data)
-        setErreur(parChamp.onduleur_produit || Object.values(parChamp)[0] || 'Onduleur non enregistré : le serveur a refusé ce choix.')
-      })
-      .finally(() => setEnCours(false))
+        setErreur(phrase || parChamp.onduleur_produit || Object.values(parChamp)[0] || 'Onduleur non enregistré : le serveur a refusé ce choix.')
+      },
+    })
   }
 
   return (
@@ -62,6 +71,7 @@ export default function ConfigurationsOnduleur({
       )}
       {ouvert && !donnees && !erreur && <Spinner />}
       {erreur && <p role="alert" className="text-sm text-destructive" data-testid="acal617-erreur">{erreur}</p>}
+      <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
       {donnees?.motif_vide && <p className="text-sm text-muted-foreground" data-testid="acal617-vide">{donnees.motif_vide}</p>}
       <ul className="mt-2 flex flex-col gap-3">
         {(donnees?.configurations ?? []).map((c) => {

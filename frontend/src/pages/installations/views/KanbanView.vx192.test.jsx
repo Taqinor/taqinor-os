@@ -141,7 +141,7 @@ describe('Vue par étape (ACHT1301)', () => {
       carte(4, 'en_cours', 'exemple_en_retard', 'Hôtel Al Kasbah')]
     render(<VueParEtape items={items} synthese={synthese} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: /^En retard/ }))
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`1 chantier affiché sur ${synthese.en_cours} en cours`)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`1 affiché sur ${synthese.en_cours}`)
     expect(screen.getByRole('region', { name: /^En cours, 1 chantier$/ })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: /^Planifié, 0 chantier$/ })).toBeInTheDocument()
     expect(screen.queryByText(/DH à encaisser/)).toBeNull()
@@ -150,7 +150,7 @@ describe('Vue par étape (ACHT1301)', () => {
   it('recherche ou « Mes chantiers » (restreint) : mêmes comptes affichés', () => {
     render(<VueParEtape items={[carte(1, 'planifie', 'exemple', 'Villa Bennani')]} synthese={synthese} restreint
       onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`1 chantier affiché sur ${synthese.en_cours} en cours`)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`1 affiché sur ${synthese.en_cours}`)
     expect(screen.getByRole('region', { name: /^Planifié, 1 chantier$/ })).toBeInTheDocument()
   })
 
@@ -422,5 +422,71 @@ describe('Carte et ligne · ACHT1904 : client sans nouvelle', () => {
       expect(screen.queryByText(phrase)).toBeNull()
       expect(container.querySelectorAll('.cte-etat')).toHaveLength(1)
     })
+  })
+})
+
+// Verdict 1 du lot 3 (relecteur neuf) — un test par écart fermé à l'écran.
+describe('Tous les chantiers · verdict 1', () => {
+  const c = (id, statut, extra) => ({ id, reference: `CH-${id}`, client_nom: `Client ${id}`, statut, ...extra })
+  const etape = (items, props) => render(<VueParEtape items={items} synthese={{ en_cours: 13 }} onOpen={vi.fn()} onChangeStatus={vi.fn()} onVue={vi.fn()} {...props} />)
+  const liste = (items) => render(<ListeChantiers items={items} synthese={{ en_cours: 13 }} onOpen={vi.fn()} onVue={vi.fn()} />)
+
+  it('G2 — Entrée ouvre la fiche sans saisir la carte ; Espace la saisit, et le mode d’emploi le dit', async () => {
+    const onOpen = vi.fn()
+    const { container } = etape([c(1, 'signe')], { onOpen })
+    const carte = container.querySelector('.cte-ouvrir')
+    expect(document.getElementById(carte.getAttribute('aria-describedby'))).toHaveTextContent(/^Entrée ouvre la fiche\..*Espace pour la saisir/)
+    carte.focus()
+    expect(fireEvent.keyDown(carte, { key: 'Enter', code: 'Enter' })).toBe(true) // non retenue : le bouton natif clique
+    expect(container.querySelector('.cte-ouvrir--source')).toBeNull()
+    fireEvent.click(carte)
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    fireEvent.keyDown(carte, { key: ' ', code: 'Space' })
+    await vi.waitFor(() => expect(container.querySelector('.cte-ouvrir--source')).not.toBeNull())
+  })
+
+  it('G3 — le titre filtré réserve la largeur du titre plein ; le message vide est dans le corps', () => {
+    etape([], { restreint: true })
+    const titre = screen.getByRole('heading', { level: 1 })
+    expect(titre).toHaveTextContent('0 affiché sur 13')
+    expect(titre).toHaveAttribute('data-gabarit', '13 chantiers en cours')
+    expect(screen.getByText(/Aucun chantier en cours ne correspond/).parentElement).toHaveClass('cte-corps')
+  })
+
+  it.each([
+    ['signe', { etat: 'complet', manques: 0, libelle: '5 / 5' }, 'Matériel en stock'],
+    ['signe', { etat: 'a_commander', manques: 2, libelle: '3 / 5' }, 'Matériel à commander'],
+    ['planifie', { etat: 'complet', manques: 0, libelle: '6 / 6' }, 'Matériel 6 / 6'],
+    ['planifie', { etat: 'a_commander', manques: 2, libelle: '4 / 6' }, 'Manque 2'],
+  ])('E7 — matériel d’un chantier %s (%o) : « %s »', (statut, materiel_resume, attendu) => {
+    const { container } = etape([c(1, statut, { materiel_resume })])
+    expect(container.querySelector('.cte-pied > span')).toHaveTextContent(new RegExp(`^${attendu}$`))
+  })
+
+  it('E4 — « Industriel / Commercial » abrégé sur la carte, entier au survol', () => {
+    const { container } = etape([c(1, 'signe', { type_libelle: 'Industriel / Commercial', puissance_kwc: 16 })])
+    expect(container.querySelector('.cte-type')).toHaveTextContent('Ind. / Commerce · 16 kWc')
+    expect(container.querySelector('.cte-type')).toHaveAttribute('title', 'Industriel / Commercial')
+  })
+
+  it('E11 — « Équipe à choisir » avant la pose, « Équipe non renseignée » après', () => {
+    etape([c(1, 'planifie'), c(2, 'receptionne')])
+    expect(screen.getAllByRole('img').map((i) => i.getAttribute('aria-label'))).toEqual(['Équipe à choisir', 'Équipe non renseignée'])
+  })
+
+  it('E12 — la Liste a ses en-têtes et ne dit la date de pose qu’une fois', () => {
+    const { container } = liste([
+      c(1, 'planifie', { date_pose: '2027-03-12', etat_carte: { niveau: 'a_surveiller', libelle: 'Pose prévue le 12 mars, équipe à choisir' } }),
+      c(2, 'planifie', { date_pose: '2027-03-13', etat_carte: { niveau: 'a_regler', libelle: '2 articles manquent pour la pose du 13 mars' } }),
+      c(3, 'en_cours', { date_pose: '2027-03-14', etat_carte: { niveau: 'tout_va_bien', libelle: 'Pose en cours, prochaine journée le 15 mars' } }),
+    ])
+    expect([...container.querySelectorAll('.cte-ligne-tete > span')].map((s) => s.textContent))
+      .toEqual(['Client', 'Type et puissance', 'Étape', 'État', 'Pose', 'Matériel', 'Équipe'])
+    const lignes = [...container.querySelectorAll('.cte-ligne')].map((l) => l.textContent)
+    expect(lignes[0]).toContain('Pose prévue, équipe à choisir')
+    expect(lignes[0].match(/12 mars/g)).toHaveLength(1)
+    expect(lignes[1]).toContain('2 articles manquent pour la pose')
+    expect(lignes[1].match(/13 mars/g)).toHaveLength(1)
+    expect(lignes[2]).toContain('prochaine journée le 15 mars')
   })
 })

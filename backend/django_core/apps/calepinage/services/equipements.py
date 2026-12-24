@@ -239,8 +239,13 @@ def devis_lie_et_pose(calepinage):
              else devis_lu_par_pk(devis_id))
     if devis is None or devis.company_id != getattr(calepinage, 'company_id', None):
         return None
-    return {'devis': devis.pk, 'reference': devis.reference or '', 'statut': devis.statut,
-            'a_jour': devis_a_jour(devis, calepinage)}
+    # R104-7 — ``ecart`` : pourquoi, la phrase de la page du devis ; clé ABSENTE quand il n'y a rien à dire.
+    from apps.ventes.selectors_conception import ecart_du_devis_lie
+
+    a_jour = devis_a_jour(devis, calepinage)
+    ecart = ecart_du_devis_lie(devis, calepinage, a_jour)
+    return {'devis': devis.pk, 'reference': devis.reference or '', 'statut': devis.statut, 'a_jour': a_jour,
+            **({'ecart': ecart} if ecart else {})}
 
 
 #: ACAL2013 — la provenance d'un matériel servi par la conception du moteur unique.
@@ -732,6 +737,13 @@ def empreintes_du_materiel():
     from apps.ventes.selectors_calepinage import empreintes_du_materiel as portes
 
     return portes()
+
+
+def coupure_longueurs_saisies():
+    """P102-03 — le jour d'effet des longueurs saisies (``apps.ventes.selectors_conception``), même cliquet."""
+    from apps.ventes.selectors_conception import coupure_longueurs_saisies as lue
+
+    return lue()
 
 
 def lecture_des_conceptions_courantes():

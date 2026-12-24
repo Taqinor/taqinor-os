@@ -91,6 +91,19 @@ const enLettres = (n) => (n >= 0 && n <= 10 ? NOMBRES[n] : String(n))
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 const entierPositif = (n) => Number.isInteger(n) && n > 0
 
+// Relecture 1 — durée de la pose : celle servie, sinon le nombre de jours du premier au
+// dernier jour servis, compris. Un dimanche au milieu rend ce compte douteux : rien n'est dit.
+function dureeDePose(pose) {
+  if (entierPositif(pose?.duree_jours)) return pose.duree_jours
+  const a = lireDate(pose?.date_debut)
+  const b = lireDate(pose?.date_fin)
+  if (!a || !b) return null
+  const debut = Date.UTC(a.a, a.m - 1, a.j)
+  const jours = Math.round((Date.UTC(b.a, b.m - 1, b.j) - debut) / 86400000) + 1
+  if (jours < 1 || new Date(debut).getUTCDay() + jours > 7) return null
+  return jours
+}
+
 function lignesEquipe(pose, equipe) {
   const chef = equipe?.chef_prenom
   const debut = heure(pose?.fenetre_debut)
@@ -102,7 +115,7 @@ function lignesEquipe(pose, equipe) {
   else if (chef) arrivee = `${qui} s'occupe de votre pose.`
   const n = equipe?.effectif
   const personnes = entierPositif(n) ? (n === 1 ? 'Une personne' : `${majuscule(enLettres(n))} personnes`) : null
-  const d = pose?.duree_jours
+  const d = dureeDePose(pose)
   const duree = entierPositif(d) ? (d === 1 ? 'une journée' : `${enLettres(d)} jours`) : null
   let combien = null
   if (personnes && duree) combien = `${personnes}, pendant ${duree}.`
@@ -259,7 +272,9 @@ function ConfirmationDate({ confirmation, onRepondre }) {
             </button>
           )}
           <button type="button" className="ch-suivi__autre" disabled={inerte || envoi}
-            onClick={() => { setOuvert(true); setRefus(null) }}>Proposer une autre date</button>
+            onClick={() => { setOuvert(true); setRefus(null) }}>
+            <span>Proposer une</span> <span>autre date</span>
+          </button>
         </div>
       )}
       {refus && <p className="ch-suivi__reponse-refus" role="alert">{refus}</p>}

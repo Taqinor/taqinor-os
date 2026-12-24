@@ -127,6 +127,14 @@ class HtmlDeSectionTest(unittest.TestCase):
         self.assertIn('non conforme', ligne)
         self.assertNotIn('>oui<', ligne)
 
+    def test_p102_16_le_detail_d_un_onduleur_passe_a_la_ligne(self):
+        from apps.calepinage.services.rapport.systeme import CSS_SECTION
+
+        html = html_de_section(contexte({'pose': {'total_modules': 1, 'kwc': 0.72, 'pans': []}, 'electrique': {
+            'onduleurs': [{'reference': 'A', 'conforme': None, 'motif': 'Ratio DC/AC à confirmer'}]}}))
+        self.assertIn('<span class="detail">', html)
+        self.assertRegex(CSS_SECTION, r'\.systeme-onduleurs \.detail[^{}]*\{display:block;')
+
     def test_onduleur_non_conforme_et_non_verifiable_jamais_ok(self):
         resultat = {
             'pose': {'total_modules': 1, 'kwc': 0.72, 'pans': []},

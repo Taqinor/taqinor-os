@@ -2,7 +2,7 @@
 ``CalepinageViewSet`` (même patron que ``views/pret_a_envoyer.py``). Contrat ``calepinage_ecarts_devis.json``."""
 from __future__ import annotations
 
-from drf_spectacular.utils import extend_schema, inline_serializer
+from drf_spectacular.utils import extend_schema, extend_schema_field, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -12,7 +12,7 @@ from core.parseurs import PARSEURS_JSON
 from ..permissions import PeutGererCalepinage, PeutVoirCalepinage
 from ..serializers import corps_obligatoire, corps_objet, forme_du_contrat
 from ..services.arbitrage_devis import (
-    GARDER_CALEPINAGE, GARDER_DEVIS, ArbitrageRefuse, arbitrer, ecarts_avec_le_devis,
+    GARDER_CALEPINAGE, GARDER_DEVIS, LIBELLES, ArbitrageRefuse, arbitrer, ecarts_avec_le_devis, erreur_de_forme,
 )
 from ..services.devis import lit_les_devis
 from ..services.devis_apercu import MOTIF_LECTURE_VENTES
@@ -30,21 +30,34 @@ def ecarts_devis(self, request, pk=None):
     return Response(ecarts_avec_le_devis(self.get_object(), request.user))
 
 
+_COTE = {'type': 'string', 'enum': [GARDER_DEVIS, GARDER_CALEPINAGE]}
+
+
+@extend_schema_field({
+    'oneOf': [_COTE, {'type': 'object', 'additionalProperties': False, 'minProperties': 1,
+                      'properties': {element: _COTE for element in LIBELLES}}],
+    'description': ('« devis » ou « calepinage » pour tous les articles, ou un côté par article : '
+                    '{"onduleur": "devis", "batterie": "calepinage"}.')})
+class _ChoixGardeField(serializers.JSONField):
+    """CI lot 74 (fuzz) — le schéma dit exactement ce que ``erreur_de_forme`` accepte : un côté, ou un côté par
+    article parmi ``LIBELLES`` (au moins un). Un ``JSONField`` nu annonçait « n'importe quel JSON »."""
+
+
 @extend_schema(
     request=inline_serializer('CalepinageArbitrerDevisCorps', {
-        'garde': serializers.ChoiceField(choices=[GARDER_DEVIS, GARDER_CALEPINAGE]),
-        'jeton': serializers.CharField(allow_blank=True)}),
+        'garde': _ChoixGardeField(), 'jeton': serializers.CharField(allow_blank=True)}),
     responses=_FORME)
 @corps_obligatoire
 @action(detail=True, methods=['post'], url_path='arbitrer-devis',
         permission_classes=[PeutGererCalepinage], parser_classes=PARSEURS_JSON)
 def arbitrer_devis(self, request, pk=None):
-    """Le choix du vendeur : garder les éléments du devis, ou ceux du calepinage."""
+    """Le choix du vendeur, pour tous les articles ou article par article : le devis, ou le calepinage."""
     calepinage = self.get_object()
     corps = corps_objet(request)
     garde, jeton = corps.get('garde'), corps.get('jeton')
-    if garde not in (GARDER_DEVIS, GARDER_CALEPINAGE):
-        return Response({'garde': 'Choisissez « devis » ou « calepinage ».'}, status=status.HTTP_400_BAD_REQUEST)
+    mal_forme = erreur_de_forme(garde)
+    if mal_forme:
+        return Response({'garde': mal_forme}, status=status.HTTP_400_BAD_REQUEST)
     if not isinstance(jeton, str):
         return Response({'jeton': 'Le jeton des différences affichées est attendu.'},
                         status=status.HTTP_400_BAD_REQUEST)

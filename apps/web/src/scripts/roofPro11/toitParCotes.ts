@@ -8,19 +8,19 @@
  * carte, côté long vers l'est-ouest tourné de l'orientation saisie, puis le contour est
  * fermé par le chemin habituel (`close`).
  *
- * Aucun champ n'est borné ni arrondi (`type="text"`, `step="any"`) ; un champ vide, non
- * numérique ou ≤ 0 est refusé en nommant le champ, rien n'est créé. La géométrie des coins
+ * Aucun champ n'est arrondi (`type="text"`, `step="any"`) ; un champ vide, non numérique, ≤ 0
+ * ou de plus de `COTE_TOIT_MAX_M` est refusé en nommant le champ, rien n'est créé. La géométrie des coins
  * est `snap.ts::pointDepuisCap` (aucun calcul de coordonnées neuf).
  */
 import type { LngLat } from '../../lib/roof';
-import { pointDepuisCap } from './snap';
+import { COTE_TOIT_MAX_M, pointDepuisCap, refusCoteTropLongue } from './snap';
 import { ZOOM_TOIT_VISIBLE } from './provenanceEpingle';
 
 export type VerdictCotes =
   | { ok: true; longueurM: number; largeurM: number; orientationDeg: number }
   | { ok: false; motif: string };
 
-/** Lit les trois champs : refus nommé (jamais de borne ni d'arrondi). L'orientation vide vaut 0. */
+/** Lit les trois champs : refus nommé (jamais d'arrondi). L'orientation vide vaut 0. */
 export function lireCotes(longueur: string, largeur: string, orientation: string): VerdictCotes {
   const nombre = (brut: string): number => {
     const t = String(brut).trim().replace(',', '.');
@@ -30,6 +30,8 @@ export function lireCotes(longueur: string, largeur: string, orientation: string
   if (!Number.isFinite(l) || l <= 0) return { ok: false, motif: 'Longueur : saisissez un nombre de mètres supérieur à 0.' };
   const w = nombre(largeur);
   if (!Number.isFinite(w) || w <= 0) return { ok: false, motif: 'Largeur : saisissez un nombre de mètres supérieur à 0.' };
+  if (l > COTE_TOIT_MAX_M) return { ok: false, motif: refusCoteTropLongue('Longueur') };
+  if (w > COTE_TOIT_MAX_M) return { ok: false, motif: refusCoteTropLongue('Largeur') };
   const o = String(orientation).trim() === '' ? 0 : nombre(orientation);
   if (!Number.isFinite(o)) return { ok: false, motif: 'Orientation : saisissez un angle en degrés (nombre).' };
   return { ok: true, longueurM: l, largeurM: w, orientationDeg: o };

@@ -202,7 +202,7 @@ function Ligne({ rang, m, membres = null, calepinageId, deplie }) {
 }
 
 export default function ResultatAvantSimulation({
-  calepinageId, data, parcours = null, intervalleMs = 2000, onTermine, enregistrerAvant = null, aDesRetouches = null,
+  calepinageId, data, parcours = null, intervalleMs = 2000, onTermine, enregistrerAvant = null, aDesRetouches = null, chiffreAffiche = false,
 }) {
   const [deplie, setDeplie] = useState(false)
   const perime = data?.simulation_perimee === true
@@ -222,7 +222,7 @@ export default function ResultatAvantSimulation({
         <section className="cal-res-tuile cal-resinc-plafond">
           <h1 className="cal-res-titre cal-resavant-titre" title={perime ? data?.motif || undefined : undefined}
             data-testid="cal-avant-titre">
-            {perime ? 'Calcul à refaire' : 'Production pas encore calculée'}
+            {perime ? 'Calcul à refaire' : chiffreAffiche ? 'Simulation à lancer' : 'Production pas encore calculée'}
           </h1>
           <p className="cal-resinc-phrase" data-testid="cal-avant-phrase">
             {perime
