@@ -140,9 +140,12 @@ class NTSRV28FicheTicketPdfTest(TestCase):
             # Rapport remis au client : jamais la mention interne ; fiche
             # interne : la mention, comme à l'écran.
             self.assertEqual(texte_libre.MENTION in lu, chemin == 'fiche-pdf', chemin)
+            # CHOIX (24/12) : le rapport remis au CLIENT ne porte aucun montant
+            # écrit, quel que soit le profil qui l'imprime ; la fiche interne
+            # reste entière pour qui a le droit.
             entier = self._html_par_la_route(chemin, self.user)
-            self.assertIn('900 DH', entier, chemin)
-            self.assertIn('4 500', entier, chemin)
+            self.assertEqual('900 DH' in entier, chemin == 'fiche-pdf', chemin)
+            self.assertEqual('4 500' in entier, chemin == 'fiche-pdf', chemin)
 
     def _html(self):
         """Rend la fiche en interceptant la conversion PDF → HTML brut."""

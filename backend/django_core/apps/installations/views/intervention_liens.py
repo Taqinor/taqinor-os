@@ -221,11 +221,19 @@ def description_ecrite(reserve, request):
     """La description d'une réserve telle qu'elle sera enregistrée : celle du
     corps, ou l'originale quand elle porte un montant réservé au bureau pour
     ce profil (champ ignoré, noté dans la réponse — jamais un refus)."""
+    return texte_garde(reserve, 'description', (request.data.get('description') or '').strip(), request)
+
+
+def texte_garde(objet, champ, nouveau, request):
+    """LA règle d'écriture d'un texte existant par une action de la vue
+    (``core.texte_libre.garder``) : la valeur à poser, ou celle en base quand
+    le champ est ignoré (noté dans la réponse, tracé)."""
     from core import texte_libre
-    nouvelle = (request.data.get('description') or '').strip()
-    if texte_libre.ecrire(reserve, 'description', nouvelle, request.user, request):
-        return nouvelle
-    return reserve.description
+    from ..auteurs_textes import noter_retouche
+    garde = texte_libre.garder(objet, champ, nouveau, request.user, request)
+    if garde != getattr(objet, champ, None):
+        noter_retouche(objet, champ, request.user)   # qui écrit devient l'auteur
+    return garde
 
 
 def reserve_en_vigueur(interv, pk, geste):

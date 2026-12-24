@@ -2856,7 +2856,8 @@ def lever_reserve_chantier(reserve, user, *, resolution=''):
         verrou.resolue_le = timezone.now()
         verrou.levee_par = user if getattr(user, 'pk', None) else None
         if resolution:
-            verrou.resolution = resolution
+            from core import texte_libre
+            verrou.resolution = texte_libre.garder(verrou, 'resolution', resolution, user)
         verrou.save(update_fields=['statut', 'resolue_le', 'levee_par',
                                    'resolution', 'date_modification'])
     reserve.refresh_from_db()
@@ -2864,7 +2865,7 @@ def lever_reserve_chantier(reserve, user, *, resolution=''):
         reserve.intervention, 'installation', None)
     if chantier is not None:
         activity.log_note(chantier, user,
-                          f"Réserve levée : {reserve.description}")
+                          f"Réserve levée : {reserve.description}", cite='reserve')
     _resoudre_ticket_de_reserve(reserve, user, chantier)
     return reserve
 

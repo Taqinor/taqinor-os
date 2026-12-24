@@ -342,6 +342,9 @@ def _h_consommation_ligne(company, user, payload):
     if 'justification' in payload:
         nouvelle = (payload.get('justification') or '').strip()
         if texte_libre.ecrire(ligne, 'justification', nouvelle, user):
+            if nouvelle != ligne.justification:
+                from .auteurs_textes import noter_retouche
+                noter_retouche(ligne, 'justification', user)   # il en devient l'auteur
             ligne.justification = nouvelle
         else:
             # Elle porte un montant réservé au bureau : jamais écrasée, quoi

@@ -74,6 +74,35 @@ class RegleSansBaseTests(SimpleTestCase):
         # Les anciens refus (409) n'existent plus.
         self.assertIsNone(texte_libre.refuser_reecriture({'description': texte_libre.MENTION}, tech))
 
+    def test_auteur_porte_par_le_modele_sans_retouche(self):
+        """G3 — sans retouche tracée, l'auteur est celui que le modèle porte
+        déjà ; un champ que rien ne porte reste d'auteur inconnu."""
+        from apps.installations import auteurs_textes
+
+        def objet(modele, **champs):
+            return SimpleNamespace(pk=None, _meta=SimpleNamespace(model_name=modele), **champs)
+        with mock.patch.object(auteurs_textes, '_journal_de', return_value=None):
+            reserve = objet('reserve', created_by_id=7, levee_par_id=8, retiree_par_id=9)
+            reserve.pk = 1
+            self.assertEqual(auteurs_textes._par_retouche(reserve, 'description'), 7)
+            self.assertEqual(auteurs_textes._par_retouche(reserve, 'resolution'), 8)
+            self.assertEqual(auteurs_textes._par_retouche(reserve, 'motif_retrait'), 9)
+            memo = objet('voicememo', created_by_id=7)
+            memo.pk = 2
+            self.assertEqual(auteurs_textes._par_retouche(memo, 'transcript'), 7)
+            ligne = objet('consommationligne')
+            ligne.pk = 3
+            self.assertIsNone(auteurs_textes._par_retouche(ligne, 'justification'))
+        # Le journal où tracer : celui de l'intervention, sinon du chantier.
+        self.assertEqual(auteurs_textes._journal_de(SimpleNamespace(intervention_id=4)),
+                         ('InterventionActivity', 'intervention_id', 4))
+        self.assertEqual(auteurs_textes._journal_de(
+            SimpleNamespace(consommation=SimpleNamespace(intervention_id=5))),
+            ('InterventionActivity', 'intervention_id', 5))
+        self.assertEqual(auteurs_textes._journal_de(SimpleNamespace(intervention_id=None, installation_id=6)),
+                         ('InstallationActivity', 'installation_id', 6))
+        self.assertIsNone(auteurs_textes._journal_de(SimpleNamespace()))
+
     def test_hors_requete_et_sans_compte_rien_n_est_touche(self):
         self.assertEqual(texte_libre.sans_montant(TEXTE), TEXTE)
         anonyme = SimpleNamespace(is_authenticated=False)
@@ -190,7 +219,7 @@ class AutresLecteursTests(_Socle, TestCase):
     def test_p47_01_compte_rendu_pdf_de_l_intervention_lu_par_le_technicien(self):
         """P47-01 — le PDF « Compte-rendu » téléchargé par le technicien : la
         section « Accès au site » passe par le même point de masque que l'écran
-        (l'expression part, la phrase reste) ; le Directeur lit tout."""
+        (ni montant ni mention interne), pour tout profil — document du client."""
         from unittest import mock
 
         from apps.installations import intervention_pdf
@@ -209,9 +238,11 @@ class AutresLecteursTests(_Socle, TestCase):
         self.assertNotIn('900 DH', technicien)
         self.assertNotIn('4 500', technicien)
         self.assertNotIn(CHIFFRE, technicien)
-        self.assertIn('portail vert', technicien)
-        self.assertIn('900 DH', directeur)
-        self.assertIn('4 500', directeur)
+        self.assertIn('Gardien', technicien)
+        self.assertNotIn(texte_libre.MENTION, technicien)
+        # CHOIX (24/12) : document remis au client — aucun montant écrit,
+        # quel que soit le profil qui l'imprime (Directeur compris).
+        self.assertEqual(directeur.count('900 DH') + directeur.count('4 500'), 0)
 
     def test_champs_libres_de_l_intervention(self):
         Intervention.objects.filter(pk=self.iv.pk).update(compte_rendu=TEXTE)
@@ -247,6 +278,32 @@ class AutresLecteursTests(_Socle, TestCase):
             username='tech2-p45', password='x', company=self.company, role=self.tech.role)
         self.assertFalse(texte_libre.est_auteur(self.inst, 'notes', autre))
         self.assertTrue(texte_libre.reserve(self.inst, 'notes', autre))
+
+    def test_le_technicien_relit_la_justification_qu_il_a_ecrite(self):
+        """G3 + B1 par la route : il écrit un montant dans SA justification,
+        la relit en clair ; un autre Technicien la lit masquée et ne peut ni
+        l'écraser ni la vider (texte masqué renvoyé compris)."""
+        from apps.installations import field_capture
+        from apps.installations.models import ConsommationLigne
+        cons = field_capture.ensure_consommation(self.iv)
+        ligne = ConsommationLigne.objects.create(
+            company=self.company, consommation=cons, designation='Câble 6 mm²',
+            quantite_prevue=10, quantite_utilisee=10, hors_nomenclature=True)
+        url = f'{BASE}/interventions/{self.iv.id}/modifier-ligne-consommation/'
+        sienne = f'Câble abîmé, refacturé {CHIFFRE} DH'
+        r = _api(self.tech).post(url, {'ligne': ligne.id, 'justification': sienne}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        ligne.refresh_from_db()
+        self.assertEqual(ligne.justification, sienne)
+        self.assertTrue(texte_libre.est_auteur(ligne, 'justification', self.tech))
+        autre = User.objects.create_user(
+            username='tech3-p45', password='x', company=self.company, role=self.tech.role)
+        Intervention.objects.filter(pk=self.iv.pk).update(technicien=autre)
+        for envoi in (f'Câble abîmé, refacturé {texte_libre.MENTION}', '', 'Chute de 2 m'):
+            r = _api(autre).post(url, {'ligne': ligne.id, 'justification': envoi}, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+            ligne.refresh_from_db()
+            self.assertEqual(ligne.justification, sienne, envoi)
 
     def test_un_champ_reserve_est_ignore_le_reste_est_enregistre(self):
         reserve = Reserve.objects.get(intervention=self.iv)

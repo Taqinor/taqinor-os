@@ -92,10 +92,13 @@ def log_changes(old: Installation, new: Installation, user):
         )
 
 
-def log_note(inst: Installation, user, body: str) -> InstallationActivity:
+def log_note(inst: Installation, user, body: str, cite: str = '') -> InstallationActivity:
+    """``cite`` : la note RECOPIE un autre texte (``'reserve'``) — elle n'est
+    alors le texte de personne (``auteurs_textes``) : qui lève une réserve
+    n'en lit pas le montant par le fil."""
     return InstallationActivity.objects.create(
         company=inst.company, installation=inst, user=user,
-        kind=InstallationActivity.Kind.NOTE, body=body,
+        kind=InstallationActivity.Kind.NOTE, body=body, field=cite or None,
     )
 
 

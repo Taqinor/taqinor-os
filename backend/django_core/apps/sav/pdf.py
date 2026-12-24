@@ -267,6 +267,8 @@ def rapport_maintenance_pdf(contrat, visite_date=None):
         'periodicite_label': periodicite_label,
         'prochaine_visite': contrat.prochaine_visite(),
         'date_renouvellement': contrat.date_renouvellement,
+        # Document du client : jamais un montant écrit par le bureau.
+        'notes_imprimees': _document(contrat.notes),
     })
     html = _render_html('maintenance.html', context)
     return _html_to_pdf(html)
