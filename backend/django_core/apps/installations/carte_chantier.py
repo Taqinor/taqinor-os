@@ -354,9 +354,9 @@ def etape_utile(chantier, faits):
     """ACHT1512 — ``(cle, niveau, libelle)`` : LA seule décision de l'étape
     utile d'un chantier, appelée par la carte (``etat_et_action``) ET par la
     fiche (``prochaine_action``). Même jeu de ``faits`` des deux côtés
-    (``faits_des_chantiers``), même ordre : acompte, matériel, dossier 82-21,
-    date et équipe de pose, confirmation de la date par le client, pose,
-    réception, argent, réserves, clôture.
+    (``faits_des_chantiers``), même ordre : acompte, matériel, date et équipe
+    de pose, confirmation de la date par le client, pose (le dossier 82-21
+    avertit en plus, sans bloquer), réception, argent, réserves, clôture.
     ``cle`` est celle de ``prochaine_action`` (``None`` : clôturé, rien à
     faire). Aucun montant, aucun chiffre sans source."""
     from .entete_chantier import _jour
@@ -417,25 +417,48 @@ def cle_de_pose(confirmation):
     return 'confirmer_pose' if etat in (A_CONFIRMER, AUTRE_DATE_PROPOSEE) else 'poser'
 
 
+def avertissement_dossier(faits):
+    """« dossier réseau à renseigner » / « dossier réseau non approuvé », ``None``
+    quand il est en règle. Le dossier 82-21 AVERTIT, il n'empêche jamais
+    « prêt » et ne met jamais un chantier « à régler » : ces mots suivent la
+    phrase de l'étape (carte, fiche) et sont servis à part (synthèse, Planning)."""
+    if faits['dossier_ok']:
+        return None
+    vide = faits.get('dossier_detail') == DOSSIER_A_RENSEIGNER
+    return f"dossier réseau {'à renseigner' if vide else 'non approuvé'}"
+
+
 def _etape_avant_pose(chantier, faits):
     """Avant la pose : le premier point manquant de « Prêt à poser ? », dans
     l'ordre de la fiche, puis la confirmation de la date par le client. Une
-    pose déjà datée à qui il manque l'acompte, le matériel ou le dossier est
-    « à régler » ; non confirmée, elle est « à surveiller ». Un premier jour
-    de pose PASSÉ sans que le chantier soit « En cours » l'est aussi : jamais
-    « tout va bien », même quand la fin prévue est encore à venir."""
-    from .entete_chantier import _jour
-    date = faits['date']
-    pose = f'Pose prévue le {_jour(date)}' if date else ''
+    pose déjà datée à qui il manque l'acompte ou le matériel est « à régler ».
+    Le dossier réseau, lui, avertit (``avertissement_dossier``) : l'étape reste
+    la sienne, « à surveiller » au plus. Il ne devient l'étape que s'il ne reste
+    rien d'autre à faire, ou, sans aucune donnée, tant que la pose datée n'a pas
+    d'équipe (N-1)."""
     if not faits['acompte']:
         return ('demander_acompte', *phrase_du_fait('acompte', chantier, faits))
     if faits['manques']:
         return ('commander_manques', *phrase_du_fait('manque', chantier, faits))
-    if not faits['dossier_ok']:
-        vide = faits.get('dossier_detail') == DOSSIER_A_RENSEIGNER
-        return ('dossier_82_21', 'a_regler' if date else 'a_surveiller',
-                f"{pose}, dossier réseau {'à renseigner' if vide else 'non approuvé'}" if date
-                else f"Dossier réseau {'à renseigner' if vide else 'à faire avancer'}")
+    cle, niveau, libelle = _etape_de_pose(faits)
+    dossier = avertissement_dossier(faits)
+    if dossier is None:
+        return cle, niveau, libelle
+    sans_equipe = faits['date'] and not faits['equipe']
+    if niveau == 'tout_va_bien' or (
+            sans_equipe and faits.get('dossier_detail') == DOSSIER_A_RENSEIGNER):
+        cle = 'dossier_82_21'
+    return cle, 'a_surveiller', f'{libelle}, {dossier}'
+
+
+def _etape_de_pose(faits):
+    """Acompte et matériel en règle : la date, l'équipe, la confirmation du
+    client, puis la pose. Non confirmée, elle est « à surveiller ». Un premier
+    jour de pose PASSÉ sans que le chantier soit « En cours » l'est aussi :
+    jamais « tout va bien », même quand la fin prévue est encore à venir."""
+    from .entete_chantier import _jour
+    date = faits['date']
+    pose = f'Pose prévue le {_jour(date)}' if date else ''
     en_route = faits['etat_materiel'] == 'en_route'
     if not date:
         if en_route:
@@ -780,14 +803,15 @@ def _faits_et_etats(chantiers, jour, materiel, par, livraisons=None, user=None, 
 
 
 def niveaux_des_chantiers(chantiers, jour, materiel, par):
-    """``(faits, {pk: niveau})`` : le niveau de la carte (``a_regler``,
-    ``a_surveiller``, ``tout_va_bien``) pour un lot, sans carte à construire,
-    et les faits lus pour lui, que les lignes d'Aujourd'hui redisent
-    (``phrase_du_fait``) sans rien relire : requêtes en nombre constant.
+    """``(faits, {pk: {'niveau', 'libelle'}})`` : l'état de la carte (niveau
+    ``a_regler``, ``a_surveiller``, ``tout_va_bien`` et sa phrase) pour un lot,
+    sans carte à construire, et les faits lus pour lui, que les lignes
+    d'Aujourd'hui redisent (``phrase_du_fait``) sans rien relire : requêtes en
+    nombre constant.
     ``materiel`` : ``resumes_materiel`` ; ``par`` :
     ``poses_par_chantier``. Un chantier annulé n'a pas de niveau."""
     faits, etats = _faits_et_etats(chantiers, jour, materiel, par)
-    return faits, {pk: etat['niveau'] for pk, (etat, _action) in etats.items() if etat}
+    return faits, {pk: etat for pk, (etat, _action) in etats.items() if etat}
 
 
 def _jours_sans_nouvelle(chantiers, jour):
@@ -858,8 +882,8 @@ def etat_de_la_fiche(chantier, user=None):
     """L'état de la CARTE (``{'niveau', 'libelle'}``, ``None`` si annulé) pour
     l'entête de la fiche : même calcul, donc même couleur des deux côtés. Le
     bandeau de la fiche ne lisait que ``retard`` et disait « À l'heure » en
-    vert quand la carte était rouge (pose datée sans acompte, sans matériel ou
-    sans dossier). Un chantier « à régler » n'est jamais « à l'heure »."""
+    vert quand la carte était rouge (pose datée sans acompte ou sans matériel).
+    Un chantier « à régler » n'est jamais « à l'heure »."""
     return cartes_de_la_page([chantier], user)[chantier.pk]['etat_carte']
 
 

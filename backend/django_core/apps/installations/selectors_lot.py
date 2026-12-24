@@ -107,8 +107,9 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
     (« Nomenclature vide » reste dite). ``preparation`` : déjà lue en lot.
 
     Critique C1 — un seul verdict, cohérent avec ses raisons : toute raison
-    bloque, sauf « Nomenclature vide », simple mention (la fiche tient un
-    chantier sans matériel pour complet, ACHT1425). Un manque compté ici
+    bloque, sauf deux mentions : « Nomenclature vide » (la fiche tient un
+    chantier sans matériel pour complet, ACHT1425) et « Loi 82-21 : … » (le
+    dossier réseau avertit, il n'empêche pas « prêt »). Un manque compté ici
     (chantier « Installé » compris, que la fiche dit « posé ») n'est donc
     jamais « prêt »."""
     if preparation is None:
@@ -130,13 +131,16 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
     if 'dossier_82_21' in manquants:
         detail = manquants['dossier_82_21']['valeur'] or ''
         raisons.append(f'Loi 82-21 : {detail}'.rstrip())
-    bloquantes = [r for r in raisons if r != 'Nomenclature vide']
+    bloquantes = [r for r in raisons
+                  if r != 'Nomenclature vide' and not r.startswith('Loi 82-21')]
     return pret['ok'] and not bloquantes, raisons
 
 
 #: Points de « prêt à poser » hors date : ce qui manque encore pour poser une
 #: fois la date fixée (contrat ``chantiers_planning_semaine.json``, ``manques``).
-POINTS_AVANT_DATE = ('acompte', 'materiel', 'dossier_82_21')
+#: Le dossier réseau 82-21 n'y est pas : il avertit
+#: (``preparation['avertissement_dossier']``), il ne bloque jamais « prêt ».
+POINTS_AVANT_DATE = ('acompte', 'materiel')
 
 
 def statuts_avant_pose():
@@ -164,9 +168,10 @@ def manques_avant_pose(preparation):
 def verdict_de_pose(preparation):
     """LA lecture de « prêt », partagée par « À placer » du Planning (``prete``)
     et la synthèse d'« Aujourd'hui » : ``a_confirmer`` (le client n'a pas
-    confirmé la date), ``pret`` (prêt à poser), ``manque`` (acompte, matériel ou
-    dossier), ``a_dater`` (rien ne manque que la date de pose) ou
-    ``sans_equipe`` (daté, équipe à choisir)."""
+    confirmé la date), ``pret`` (prêt à poser), ``manque`` (acompte ou matériel),
+    ``a_dater`` (rien ne manque que la date de pose) ou ``sans_equipe`` (daté,
+    équipe à choisir). Le dossier réseau 82-21 ne change jamais ce verdict : il
+    est dit à part, dans ``preparation['avertissement_dossier']``."""
     if (preparation.get('prochaine_action') or {}).get('cle') == 'confirmer_pose':
         return 'a_confirmer'
     if preparation['pret_a_poser']['ok']:

@@ -472,6 +472,67 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         _acompte_paye(self.company, sans_acompte.devis, sans_acompte.client)
         self.assertEqual(lire()[0], {a_dater.pk, sans_acompte.pk})
 
+    def test_dossier_reseau_avertit_sans_empecher_pret_partout(self):
+        """« 0 chantier prêt » à l'accueil, « Villa Idrissi, Prête » au
+        Planning, « attend le dossier réseau » ailleurs. Acompte reçu, rien à
+        commander, dossier pas approuvé : prêt partout, l'avertissement servi à
+        part. Échoue sans la correction : le dossier bloquait (``manques``,
+        ``pret_a_poser.ok``) et mettait la pose datée « à régler »."""
+        from apps.installations.confirmation_pose import enregistrer_reponse
+        from apps.installations.models import ReponseDatePose
+        S, Dossier = Installation.Statut, Installation.DossierStatut
+        jour = timezone.localdate() + datetime.timedelta(days=6)
+
+        def ids(bloc):
+            return {c['installation_id']: c.get('avertissement_dossier') for c in bloc}
+        for statut, court in ((Dossier.A_DEPOSER, 'non approuvé'),
+                              (Dossier.NON_CONCERNE, 'à renseigner')):
+            with self.subTest(statut=statut):
+                inst = self._avant_pose(True, dossier_statut=statut)
+                avertissement = f'Dossier réseau {court}'
+
+                def lire():
+                    auj = self.api.get(f'{BASE}aujourdhui/').data
+                    synthese = auj['synthese']
+                    planning = self.api.get(f'{BASE}planning-semaine/').data['a_placer']
+                    carte, action = self._carte_et_fiche(inst)
+                    self.assertEqual(carte['niveau'], 'a_surveiller')
+                    self.assertTrue(carte['libelle'].endswith(f', dossier réseau {court}'), carte)
+                    self.assertEqual(synthese['nb_a_regler'], 0)
+                    pret = self.api.get(f'{BASE}{inst.pk}/').data['pret_a_poser']
+                    self.assertFalse(_point(pret, 'dossier_82_21')['ok'])  # jamais un vert
+                    return (ids(synthese['prets_a_dater']['chantiers']),
+                            ids(synthese['prets_a_poser']['chantiers']),
+                            {x['installation_id']: x for x in planning},
+                            [x['genre'] for x in auj['a_regler'] if x['installation_id'] == inst.pk],
+                            pret['ok'], action)
+
+                # Sans date : prêt à dater, partout ; « Fixer la date de pose ».
+                a_dater, a_poser, planning, _genres, ok, action = lire()
+                self.assertEqual((a_dater, a_poser), ({inst.pk: avertissement}, {}))
+                self.assertEqual((planning[inst.pk]['prete'], planning[inst.pk]['manques'],
+                                  planning[inst.pk]['avertissement_dossier']),
+                                 (True, [], avertissement))
+                self.assertEqual((ok, action['cle'], action['geste'], action['detail']),
+                                 (False, 'fixer_date_pose', 'fixer_date_pose',
+                                  f'Attention : dossier réseau {court}.'))
+                # Pose à J+6, équipe nommée : reste l'accord du client.
+                Installation.objects.filter(pk=inst.pk).update(
+                    statut=S.PLANIFIE, date_pose_prevue=jour)
+                _pose_avec_technicien(self.company, inst, jour)
+                a_dater, a_poser, planning, genres, ok, action = lire()
+                self.assertEqual((a_dater, a_poser, planning), ({}, {}, {}))
+                self.assertIn('pose_a_confirmer', genres)
+                self.assertEqual((ok, action['cle']), (True, 'confirmer_pose'))
+                # Accord noté : prêt à poser, l'avertissement reste dit.
+                enregistrer_reponse(
+                    inst, jour, canal=ReponseDatePose.Canal.TELEPHONE, par=self.user)
+                a_dater, a_poser, _planning, genres, ok, action = lire()
+                self.assertEqual((a_dater, a_poser), ({}, {inst.pk: avertissement}))
+                self.assertNotIn('pose_a_confirmer', genres)
+                self.assertEqual((ok, action['cle']), (True, 'dossier_82_21'))
+                Installation.objects.filter(pk=inst.pk).update(annule=True)
+
     def test_parite_carte_fiche(self):
         """Échoue sans la correction : la carte ignorait le dossier 82-21, les
         factures impayées et la confirmation du client (« tout va bien » quand
@@ -515,8 +576,8 @@ class CarteEtFicheMemeEtapeTests(TestCase):
             ('dossier 82-21 manquant',
              self._avant_pose(True, regime_8221=regime,
                               dossier_statut=Installation.DossierStatut.A_DEPOSER),
-             'a_surveiller', 'Dossier réseau à faire avancer',
-             'dossier_82_21', 'Faire avancer le dossier réseau'),
+             'a_surveiller', 'Acompte reçu, date de pose à fixer, dossier réseau non approuvé',
+             'fixer_date_pose', 'Fixer la date de pose'),
             ('pose à confirmer', a_confirmer, 'a_surveiller',
              f'Pose prévue le {jour}, à confirmer avec le client',
              'confirmer_pose', 'Confirmer la pose avec Youssef Bennani'),
