@@ -108,6 +108,15 @@ describe('CAL159 — le rendu d’un dimensionnement SERVI', () => {
       .toHaveTextContent('PVGIS, calculée au point du site')
   })
 
+  it('ACAL2158 — la puissance de la pompe retenue s’écrit avec la virgule française, jamais « 1.1 kW »', async () => {
+    pompage.mockResolvedValue({ data: { ...RESULTAT, pompe: { ...RESULTAT.pompe, pompe_kw: 1.1 } } })
+    rendre()
+    calculer()
+    const bloc = await screen.findByTestId('cal-pompage-pompe')
+    expect(bloc).toHaveTextContent('Pompe retenue · 1,1 kW')
+    expect(bloc).not.toHaveTextContent('1.1')
+  })
+
   it('Restes-b 4 : la source de la HMT et celle de l’irradiation sont dites en mots, jamais par leur code', async () => {
     const cas = [
       [{ hmt: { ...RESULTAT.hmt, source: 'saisie' }, volumes: { ...RESULTAT.volumes, source_irradiation: 'pvgis_ville_proche:agadir~45km' } },
