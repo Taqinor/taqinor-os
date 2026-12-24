@@ -47,7 +47,7 @@ const LIGNE = { id: 101, reference: 'CHT-202612-0101', statut: 'planifie', annul
 
 const Ou = () => { const l = useLocation(); return <output data-testid="ou">{l.pathname}{l.search}</output> }
 
-function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chantier_argent')), ligne = LIGNE, servi = detail, auth = { role: 'admin', permissions: ['installation_voir', 'installation_gerer'] }, entree = '/', lireDetail } = {}) {
+function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chantier_argent')), ligne = LIGNE, servi = detail, auth = { role: 'admin', permissions: ['installation_voir', 'installation_gerer', 'intervention_gerer'] }, entree = '/', lireDetail } = {}) {
   api.getInstallation = vi.fn(lireDetail ?? (() => Promise.resolve({ data: { ...LIGNE, ...servi } })))
   api.getChantierArgent = vi.fn(() => argent)
   api.getChantierFil = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_fil')))
@@ -788,5 +788,16 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
   it('T6-3 — « sans nouvelle » : la phrase de la carte dans l’en-tête dès que le détail sert le nombre de jours', async () => {
     ouvrir({ servi: { ...detail, etat_fiche: { niveau: 'a_surveiller', libelle: 'Acompte reçu' }, sans_nouvelle_jours: 9 } })
     await vi.waitFor(() => expect(document.querySelector('.ch-bandeau__etat')).toHaveTextContent(/Client sans nouvelle depuis 9\sjours/))
+  })
+
+  it('Admin Ventes (P46-05, P45-07) : aucun lien vers un planning où il ne place rien ; l’onglet Photos dit à qui les demander', async () => {
+    ouvrir({ servi: { ...detail, prochaine_action: { cle: 'fixer_date_pose', libelle: 'Fixer la date de pose', detail: null, geste: 'fixer_date_pose' } },
+      auth: { user: { portee: 'interne' }, role: 'responsable', role_nom: 'Admin Ventes', permissions: ['ventes_voir', 'ventes_creer'] } })
+    expect(await screen.findByText('Fixer la date de pose')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ouvrir le planning' })).toBeNull()
+    expect(screen.getByText('À faire par le responsable du chantier.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+    await userEvent.click(screen.getByRole('tab', { name: 'Photos' }))
+    expect(await screen.findByText(/réservées à l’équipe du chantier et au Directeur : demandez-les au responsable/)).toBeInTheDocument()
   })
 })

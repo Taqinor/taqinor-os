@@ -16,6 +16,7 @@ import MiseEnService from '../../features/installations/fiche/MiseEnService'
 import GestesIntervention from '../../features/installations/fiche/GestesIntervention'
 import { ANCRES_APERCU } from '../../features/installations/fiche/ancresApercu'
 import { etatIntervention, nomDuCollegue, pourAnnulation } from '../../features/installations/fiche/interventions'
+import PhotosReservees from '../../features/installations/fiche/PhotosReservees'
 import useContactClient from '../../features/installations/fiche/useContactClient'
 import usePeutOuvrirPlanning from '../../features/installations/fiche/usePeutOuvrirPlanning'
 import HistoriqueChantier from '../../features/installations/fiche/HistoriqueChantier'
@@ -1804,7 +1805,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             <TabsContent value="photos" className="flex flex-col gap-4">
             {/* ── Photos & fichiers avant/pendant/après (N5) ── */}
             <Section icon={Camera} title="Photos & fichiers">
-              <ChantierPhotos installationId={id} />
+              <PhotosReservees><ChantierPhotos installationId={id} /></PhotosReservees>
             </Section>
             </TabsContent>
 
