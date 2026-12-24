@@ -386,6 +386,12 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
     [chaineFaible],
   )
 
+  /* ELEC-AFFECTATION — le verdict est sous la grille, souvent sous le bord de l'écran : il y est amené quand il arrive. */
+  const zoneVerdict = useRef(null)
+  useEffect(() => {
+    if (verdict) zoneVerdict.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [verdict])
+
   const appliquerResultat = useCallback((donnees) => {
     setSurcharge(donnees)
     setEditions(new Map())
@@ -950,7 +956,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
       </ZoneEcriture>
 
       {/* LE VERDICT — RECOPIÉ du serveur, jamais reformulé. */}
-      <section className="flex flex-col gap-1" data-testid="cal234-verdict">
+      <section ref={zoneVerdict} className="flex scroll-mb-4 flex-col gap-1" data-testid="cal234-verdict">
         {!aProposition
           ? <p className="text-sm text-muted-foreground">Affectation automatique : aucune proposition manuelle en cours.</p>
           : null}

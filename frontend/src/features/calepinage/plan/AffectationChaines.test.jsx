@@ -330,6 +330,32 @@ describe('AffectationChaines (ACAL619) — la tension des chaînes affectées', 
   })
 })
 
+describe('ELEC-AFFECTATION — la proposition se voit : verdict à l’écran', () => {
+  const affecter = (modules, numero) => {
+    glisserSur(modules)
+    saisir('chaine', numero)
+    saisir('mppt', '1')
+    saisir('onduleur', '1')
+    fireEvent.click(screen.getByTestId('cal234-affecter'))
+  }
+  it('à l’arrivée du verdict, il est amené à l’écran', async () => {
+    const defiler = vi.fn()
+    const avant = window.HTMLElement.prototype.scrollIntoView
+    window.HTMLElement.prototype.scrollIntoView = defiler
+    try {
+      rendre()
+      await screen.findByTestId('cal234-ecran')
+      expect(defiler).not.toHaveBeenCalled()
+      affecter([B1, B2], '2')
+      await screen.findByTestId('cal234-verdict-etat')
+      await waitFor(() => expect(defiler).toHaveBeenCalledWith({ block: 'nearest' }))
+      expect(defiler.mock.contexts[0]).toBe(screen.getByTestId('cal234-verdict'))
+    } finally {
+      window.HTMLElement.prototype.scrollIntoView = avant
+    }
+  })
+})
+
 describe('AffectationChaines (ACAL631) — importer un plan de chaînes (CSV)', () => {
   const IMPORT = exempleContrat('calepinage', 'calepinage_import_affectation')
   const REFUS = exempleContrat('calepinage', 'calepinage_import_affectation', 'exemple_refus')
