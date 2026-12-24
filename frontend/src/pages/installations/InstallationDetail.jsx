@@ -22,6 +22,7 @@ import PhotosReservees from '../../features/installations/fiche/PhotosReservees'
 import useContactClient from '../../features/installations/fiche/useContactClient'
 import usePeutOuvrirPlanning from '../../features/installations/fiche/usePeutOuvrirPlanning'
 import HistoriqueChantier from '../../features/installations/fiche/HistoriqueChantier'
+import { phraseTicketsSav } from '../../features/installations/fiche/phrases'
 import { fetchProduits } from '../../features/stock/store/stockSlice'
 import { typeOfProduit } from '../../features/stock/catalogue'
 import installationsApi from '../../api/installationsApi'
@@ -158,7 +159,7 @@ function MiniTable({ head, children }) {
   )
 }
 
-const Hint = ({ children }) => <p className="text-sm text-muted-foreground">{children}</p>
+const Hint = ({ children }) => (children ? <p className="text-sm text-muted-foreground">{children}</p> : null)
 
 // APX25 — bannière de synthèse : la plus grave est rendue en clair, les autres
 // restent accessibles (compteur + popover). `alerts` arrive déjà triée par
@@ -1881,9 +1882,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             <Section icon={Wrench} title="Interventions récurrentes"><RecurrencesInterventionSection installationId={id} peutGerer={peutPlanifier} /></Section>
             {/* ── Tickets SAV ── */}
             <Section icon={Wrench} title="Tickets SAV">
-              {tickets.length === 0 ? (
-                <Hint>Aucun ticket SAV sur ce chantier.</Hint>
-              ) : (
+              <Hint>{phraseTicketsSav(current.tickets_sav, tickets.length, 'Aucun ticket SAV sur ce chantier.')}</Hint>
+              {tickets.length > 0 && (
                 <MiniTable head={['Référence', 'Statut', 'Type', 'Garantie']}>
                   {tickets.map((t) => (
                     <tr key={t.id} className="border-t border-border">
