@@ -313,7 +313,9 @@ export default function ReleveVisite() {
     }
   }
 
-  const carteP = penteDuPan(zone, pente)
+  // ACAL1313 / ACAL1341 — un pan « Toit plat » n'a pas de pente à écrire : rien n'est mesuré ni annoncé « enregistré ».
+  const plat = zone?.roofType === 'flat'
+  const carteP = penteDuPan(zone, plat ? null : pente)
   /* ACAL1814 — ce que dit la carte : la valeur tapée, sinon l'orientation saisie déjà écrite sur le pan (relue), sinon la boussole du relevé. */
   const azimutDuPan = zone?.facingAzimuthSource === 'saisie' && Number.isFinite(Number(zone.facingAzimuthDeg))
     && zone.facingAzimuthDeg !== null ? String(zone.facingAzimuthDeg) : ''
@@ -391,7 +393,7 @@ export default function ReleveVisite() {
       precisionDeg: precision, notes: releve.notes, photoIds: releve.photoIds, obstacles: releve.obstacles,
     })
     const pretAEcrire = !!zone && doc.etat === 'ok'
-    const penteAEcrire = !!pente && !pente.enregistree && pretAEcrire
+    const penteAEcrire = !!pente && !pente.enregistree && pretAEcrire && !plat
     const azimutAEcrire = azimutTape !== null && pretAEcrire
     const panAEcrire = penteAEcrire || azimutAEcrire
     const sansPanPourAzimut = azimutTape !== null && !zone
@@ -403,7 +405,7 @@ export default function ReleveVisite() {
     const cle = releve.id ? null : cleDuCorps(cleReleve, corps)
     const garderSurLeTelephone = async () => {
       await fileReleve.garder(corps, releve.id, cle)
-      const champsPan = champsDuPan(pente && !pente.enregistree ? pente : null, azimutTape)
+      const champsPan = champsDuPan(pente && !pente.enregistree && !plat ? pente : null, azimutTape)
       const aGarder = Object.keys(champsPan).length > 0
       if (aGarder) { brouillons.garderPan({ zoneId: zone?.id ?? null, champs: champsPan }); setPanRefuse(false); conflitsPan.current = 0 }
       setReleve((r) => ({ ...r, releveLe: corps.releve_le }))
@@ -584,11 +586,11 @@ export default function ReleveVisite() {
             <div className="cal-tel-cartes">
               <CarteMesure testId="releve-pente" libelle="Pente du toit"
                 valeur={carteP.nombre ?? 'à mesurer'} provenance={carteP.provenance} provenanceOk={carteP.provenance === 'mesurée'}
-                bouton={carteP.bouton} onBouton={mesurerPente} desactive={!zone}>
+                bouton={carteP.bouton} onBouton={mesurerPente} desactive={!zone || plat}>
                 {carteP.aide && <p className="cal-tel-aide" data-testid="releve-pente-aide">{carteP.aide}</p>}
                 {sansPan && <p className="cal-tel-aide" data-testid="releve-pente-sans-pan">Aucun pan dessiné : la pente s’enregistre sur un pan, tracez le toit dans l’atelier.</p>}
                 {motifs.pente && <p role="alert" className="cal-tel-aide">{motifs.pente}</p>}
-                {manuel.pente && zone && (
+                {manuel.pente && zone && !plat && (
                   <ChampDecimal id="releve-pente-main" testId="releve-pente-main" libelle="Pente saisie à la main" unite="°" compact
                     valeur={pente && !pente.capteur ? versVirgule(pente.saisie) : ''}
                     onChange={(v) => { const n = Number(versPoint(v)); majPente(v.trim() === '' || !Number.isFinite(n) ? null : { degres: n, capteur: false, saisie: versPoint(v) }) }} />
