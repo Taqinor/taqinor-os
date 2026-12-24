@@ -724,6 +724,34 @@ class CarteEgaleDevisProprieteTests(_BasePrixCarte):
     carte est le total TTC du devis qui la reçoit, au centime."""
 
     GRAINE = 20261224
+    #: Le câble solaire du dossier : absent, celui que le moteur compose, ou retapé à une autre longueur.
+    CABLES = (None, 'compose', 'tape')
+
+    def _dossier_cable(self, rang, nb, scenario, ville='Casablanca'):
+        """Le moteur ne compose que le câble vendu « au mètre », et tarifé : sans lui, aucun dossier n'en a."""
+        cable = self.CABLES[rang // 6 % 3]
+        for nom, prix in (('Câble DC solaire 6 mm² (au mètre)', '12.50'), ('Câble de terre 16 mm² (au mètre)', '10')):
+            Produit.objects.update_or_create(
+                company=self.company, nom=nom, defaults={'prix_vente': Decimal(prix if cable else '0')},
+                create_defaults={'prix_vente': Decimal(prix if cable else '0'), 'prix_achat': Decimal('1'),
+                                 'quantite_stock': 100})
+        devis = self.dossier(nb, scenario, ville)
+        if cable is None:
+            return devis
+        lignes = devis.lignes.filter(designation__startswith='Câble DC solaire')
+        composes = list(lignes.values_list('quantite', flat=True))
+        self.assertTrue(composes and all(composes), (rang, composes))
+        if cable == 'tape':
+            lignes.update(quantite=max(composes) + 17, quantite_manuelle=True)
+        self.cables_tires[cable, scenario] += 1
+        return self.relire(devis)
+
+    def setUp(self):
+        self.cables_tires = Counter()
+
+    def _tous_les_cables(self):
+        self.assertEqual(set(self.cables_tires), {
+            (cable, scenario) for cable in ('compose', 'tape') for scenario in SCENARIOS})
 
     def _retoucher(self, devis, tirage):
         """Ce qu'un vendeur change : prix, remises, métré, ligne retirée ou ajoutée."""
@@ -760,7 +788,7 @@ class CarteEgaleDevisProprieteTests(_BasePrixCarte):
             nb = tirage.randint(6, 20)
             scenario = ('sans', 'avec', 'les_deux')[rang % 3]
             ville = ('Casablanca', '')[rang // 3 % 2]
-            devis = self._retoucher(self.dossier(nb, scenario, ville), tirage)
+            devis = self._retoucher(self._dossier_cable(rang, nb, scenario, ville), tirage)
             devis = self.poser_tailles(devis, nb - tirage.randint(1, 3), nb + tirage.randint(1, 8))
             bloc = self.bloc(devis)
             self.assertEqual([o['cle'] for o in bloc['offres']], ['eco', 'recommande', 'max'], rang)
@@ -787,6 +815,7 @@ class CarteEgaleDevisProprieteTests(_BasePrixCarte):
                     self.assertEqual(carte, self.totaux(copie))
                     cartes_lues[cle] += 1
         self.assertEqual(cartes_lues, dict.fromkeys(('eco', 'recommande', 'max', 'reglee'), fin - debut))
+        self._tous_les_cables()
 
     def _copie(self, devis, lignes):
         """Le même dossier, à neuf : chaque carte s'applique au devis d'origine."""
@@ -853,7 +882,7 @@ class CarteEgaleDevisDossiersDursTests(CarteEgaleDevisProprieteTests):
             fait = self.FAITS[rang % 4]
             faits = {fait, *(autre for autre in self.FAITS if tirage.random() < 0.25)}
             nb, scenario = tirage.randint(8, 16), ('sans', 'avec', 'les_deux')[rang % 3]
-            devis = self._durcir(self._retoucher(self.dossier(nb, scenario), tirage), faits, tirage)
+            devis = self._durcir(self._retoucher(self._dossier_cable(rang, nb, scenario), tirage), faits, tirage)
             data = build_quote_data(devis)
             total = int(data.get('nb_panneaux_sans') or data.get('nb_panneaux_avec'))
             devis = self.poser_tailles(devis, total - tirage.randint(1, 3), total + tirage.randint(1, 8))
@@ -886,6 +915,7 @@ class CarteEgaleDevisDossiersDursTests(CarteEgaleDevisProprieteTests):
             self.assertGreater(issues[fait, 'prix'], 0, issues)
         for fait in ('villas', 'verrou', 'onduleur_remise'):
             self.assertGreater(issues[fait, 'refus'], 0, issues)
+        self._tous_les_cables()
 
     def test_propriete_24_dossiers_durs(self):
         self._verifier_durs(0, 24)
