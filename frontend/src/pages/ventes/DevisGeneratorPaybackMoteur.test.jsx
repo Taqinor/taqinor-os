@@ -383,6 +383,26 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
       .toBe(String(APERCU.valeurs.sans.production_annuelle.valeur)), { timeout: 5000 })
   }, 30000)
 
+  it('aperçu hors délai : les derniers chiffres restent, « pas à jour » avec l’heure et « Réessayer » ; réussite : mention retirée', async () => {
+    ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+    ventesApi.apercuConception.mockResolvedValue({ data: APERCU })
+    const { container } = renderEdition()
+    const lire = () => (figure(container, 'production_annuelle_kwh') || '').replace(/\D/g, '')
+    const attendu = String(APERCU.valeurs.sans.production_annuelle.valeur)
+    const mention = () => container.querySelector('[data-testid="apercu-pas-a-jour"]')
+    await act(async () => { fireEvent.change(container.querySelector('#gen-hiver'), { target: { value: '1400' } }) })
+    await waitFor(() => expect(lire()).toBe(attendu), { timeout: 5000 })
+    ventesApi.apercuConception.mockRejectedValue({ code: 'ECONNABORTED' })
+    await act(async () => { fireEvent.change(container.querySelector('#gen-hiver'), { target: { value: '1500' } }) })
+    await waitFor(() => expect(mention()?.textContent).toContain('plus de temps que prévu'), { timeout: 5000 })
+    expect(mention().textContent).toMatch(/dernier calcul réussi à \d{2}:\d{2}/)
+    expect(lire()).toBe(attendu)
+    ventesApi.apercuConception.mockResolvedValue({ data: APERCU })
+    await act(async () => { fireEvent.click([...mention().querySelectorAll('button')].find((b) => b.textContent === 'Réessayer')) })
+    await waitFor(() => expect(mention()).toBeNull(), { timeout: 5000 })
+    expect(lire()).toBe(attendu)
+  }, 30000)
+
   // E7d (revue lot 4, M3) — un refus du moteur est TOUJOURS dit (sa phrase, son
   // champ) : jamais remplacé par les chiffres d'un autre calcul ; aucun appel à
   // l'aperçu horaire.
