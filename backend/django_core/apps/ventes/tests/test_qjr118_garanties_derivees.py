@@ -310,6 +310,15 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
             with self.subTest(texte=texte, mois=mois, production=production):
                 self.assertEqual(self._item('envoye', mois, production, texte, nom)['garantie'], texte)
 
+    def test_le_badge_onduleur_ne_lit_pas_le_texte_d_un_champ_rempli(self):
+        """D-ACAL-356 : fiche à 6 mois, texte « 10 ans » : aucun badge « 10 ans »."""
+        for statut in ('brouillon', 'envoye'):
+            with self.subTest(statut=statut):
+                item = self._item(statut, 6, None, 'Garantie 10 ans', 'Onduleur hybride Deye 8kW')
+                badges = theme.warranties_for({'deux_options': True, 'sans_items': [item], 'avec_items': [item]})
+                self.assertEqual(item['garantie'], '6 mois')
+                self.assertFalse([b for b in badges if 'Onduleur' in b[2]])
+
     def test_les_cycles_d_une_batterie_restent_imprimes(self):
         """D-ACAL-356 : « 6 000 cycles » n'est pas une durée. La phrase réécrite
         depuis les champs les garde, et relue après l'envoi elle ne bouge plus."""

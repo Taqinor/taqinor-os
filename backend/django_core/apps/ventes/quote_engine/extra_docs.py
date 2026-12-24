@@ -677,6 +677,24 @@ def _composants_du_parc(parc):
     return list(lignes.values())
 
 
+def _garantie_vendue(devis, ligne, fiches) -> str:
+    """D-ACAL-356 — la garantie d'une ligne vendue : les champs CHIFFRÉS de la
+    fiche (celle figée à l'envoi, comme sur le devis) gagnent sur son texte libre.
+    Champs vides ou devis agricole : le texte de la fiche, inchangé."""
+    from .lignes_classement import _duree_garantie, _line_to_item, garantie_imprimee
+    texte = (getattr(ligne.produit, "garantie", None) or "").strip()
+    if ligne.produit is None or devis.mode_installation == "agricole":
+        return texte
+    item = _line_to_item(ligne, devis.taux_tva, fiches)
+    produit, production = item["garantie_mois"], item["garantie_production_mois"]
+    if not (produit or production):
+        return texte
+    imprimee = garantie_imprimee(item["garantie"], item["_produit_nom"], produit, production)
+    return imprimee.strip() or " · ".join(
+        f"{_duree_garantie(mois)} {objet}"
+        for mois, objet in ((produit, "produit"), (production, "performance")) if mois)
+
+
 def _chantier_composants(chantier):
     """Composants installés (désignation + quantité + marque + garantie texte).
 
@@ -703,18 +721,18 @@ def _chantier_composants(chantier):
         return []
     # ADOC198 — matériel VENDU : lignes de l'option retenue × nombre de villas.
     from apps.ventes.utils.options import lignes_vendues
+    from .lignes_classement import fiches_figees
+    fiches = fiches_figees(devis)
     out = []
     for ligne, quantite in lignes_vendues(devis):
         produit = ligne.produit
-        garantie = ((getattr(produit, "garantie", None) or "").strip()
-                    if produit else "")
         marque = ((getattr(produit, "marque", None) or "").strip()
                   if produit else "")
         out.append({
             "designation": ligne.designation,
             "quantite": quantite,
             "marque": marque,
-            "garantie": garantie or DEFAULT_GARANTIE,
+            "garantie": _garantie_vendue(devis, ligne, fiches) or DEFAULT_GARANTIE,
         })
     return out
 

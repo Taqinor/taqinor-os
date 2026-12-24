@@ -160,6 +160,37 @@ class TestFicheRemiseFiltreParOption(_Base):
         self.assertEqual(
             designations, {'Onduleur réseau', 'Panneau mono 550W'})
 
+    def test_la_garantie_imprimee_est_celle_du_champ_de_la_fiche(self):
+        """D-ACAL-356 : le champ chiffré rempli gagne sur le texte libre, comme
+        sur le devis ; champ vide ou devis agricole, le texte ne change pas."""
+        def remise(reference, cas, **champs):
+            devis = Devis.objects.create(
+                company=self.company, reference=reference, client=self.client_obj,
+                statut=Devis.Statut.ACCEPTE, taux_tva=Decimal('20.00'), created_by=self.user, **champs)
+            for nom, texte, mois, production, _ in cas:
+                produit = self._produit(nom, 'GAR', garantie=texte)
+                Produit.objects.filter(pk=produit.pk).update(
+                    garantie_mois=mois, garantie_production_mois=production)
+                produit.refresh_from_db()
+                LigneDevis.objects.create(
+                    devis=devis, produit=produit, designation=nom, quantite=Decimal('1'),
+                    prix_unitaire=Decimal('1000'), remise=Decimal('0'))
+            chantier = Installation.objects.create(
+                company=self.company, reference=f'CH-{reference}', client=self.client_obj, devis=devis)
+            return [c['garantie'] for c in _chantier_composants(chantier)]
+
+        cas = (
+            ('Panneau mono 550W', '12 ans produit, 30 ans performance', 144, 300,
+             '12 ans produit · 25 ans performance'),
+            ('Onduleur réseau', 'Garantie dix ans', 60, None, '5 ans'),
+            ('Structure aluminium', '', 240, None, '20 ans produit'),
+            ('Câble solaire', 'Garantie test 7 ans', None, None, 'Garantie test 7 ans'),
+            ('Coffret AC', '', None, None, 'Garantie selon conditions constructeur.'))
+        self.assertEqual(remise('DEV-QJR128-0010', cas), [c[4] for c in cas])
+        self.assertEqual(
+            remise('DEV-QJR128-0011', cas, mode_installation='agricole'),
+            [c[1] or 'Garantie selon conditions constructeur.' for c in cas])
+
     def test_html_ne_mentionne_pas_lautre_option(self):
         devis = self._devis_deux_options_accepte_sans()
         chantier = self._chantier(devis)
