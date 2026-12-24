@@ -655,6 +655,24 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     expect(t.coque.hasAttribute('data-pl-trop-petit')).toBe(false) // Lot 52 : jamais à 390 × 664
   })
 
+  // ACAL1807 — fenêtre courte : la puce de Panneaux qui ne fait que redire la poignée du tiroir quitte la carte.
+  it('fenêtre courte : la puce de Panneaux sans phrase, redite par la poignée, se replie ; une phrase ou une poignée vide la gardent', () => {
+    telephone(true)
+    const t = monterCoque()
+    const puce = t.coque.querySelector('.cal-sur-carte-resume')
+    const tiroir = t.coque.querySelector('.cal-panneau-etape')
+    const remesurer = () => act(() => { window.dispatchEvent(new Event('resize')) })
+    puce.classList.add('cal-pan-puce')
+    remesurer()
+    expect(t.coque.getAttribute('data-pl-resume')).toBe('posee') // poignée sans les valeurs : la puce reste
+    tiroir.insertAdjacentHTML('beforeend', '<span class="cal-tiroir-resume">2 panneaux</span>')
+    remesurer()
+    expect(t.coque.getAttribute('data-pl-resume')).toBe('masquee')
+    puce.insertAdjacentHTML('beforeend', '<p class="cal-pan-puce-phrase">Simulation à refaire.</p>')
+    remesurer()
+    expect(t.coque.getAttribute('data-pl-resume')).toBe('posee') // un avertissement ne se tait jamais
+  })
+
   it('390 × 664 avec brouillon (128 px) : la pastille cède sa bande (0 px), les chiffres sont masqués, la barre reste', () => {
     telephone(true)
     const t = monterCoque({ brouillon: true })
