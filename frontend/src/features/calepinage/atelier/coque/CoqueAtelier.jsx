@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
 import { ecouterMateriel } from '../../../../api/calepinageMateriel'
@@ -23,7 +23,7 @@ import { ContexteDevisSigne } from '../../commun/devisSigne'
 import { useRefusPublie } from '../../production/refusPublie'
 import BandeauArchive from './BandeauArchive'
 import BandeauDevisLie from './BandeauDevisLie'
-import { simulationPartielle } from '../../production/chiffresServis'
+import { mentionSimulation } from '../../production/chiffresServis'
 import { BandeauAlertes } from './BandeauxCoque'
 import { LienDevisAgricole } from '../../commun/OutilPosePompage'
 import BarreProjet from './BarreProjet'
@@ -137,8 +137,9 @@ function useFermetureFeuille(feuille, fermer, cleLieu) {
   }, [feuille])
 }
 
-const etatSimulation = (data) => (data?.calcule_le && data?.simulation_perimee === false
-  ? `Simulation ${simulationPartielle(data) ? 'partielle' : 'à jour'} · ${formaterMomentCalcul(data.calcule_le)}` : null)
+// R104-3 — le verdict vient de `chiffresServis.js` (la nature servie), le même que l'étape Résultats ; ici, l'heure en plus.
+const etatSimulation = (data) => (data?.calcule_le && mentionSimulation(data)
+  ? `${mentionSimulation(data)} · ${formaterMomentCalcul(data.calcule_le)}` : null)
 
 /** Le résultat SERVI (`resultat/`) à toute étape : « Simulation à jour · HH:MM » à
     Résultats, et la ligne « N panneaux · x kWc (· onduleur) » du bandeau (maquettes). `null` tant qu'il n'est pas lu. */
@@ -363,6 +364,12 @@ export default function CoqueAtelier({
   useFermetureFeuille(feuille, () => setAvanceOuvert(false), `${lieu.pathname}${lieu.search}`)
   const carteVisible = cadre === CADRES.CARTE
 
+  // N7 — « Versions de la pose » est rangé sous Documents sans en être l'étape : en guidé, la barre garde allumée celle
+  // d'où l'on vient (aucune à l'arrivée par le lien). Ajustement au rendu, comme `ongletVu` plus bas.
+  const surLesVersions = !expert && cleActive === 'versions'
+  const [etapeDOrigine, setEtapeDOrigine] = useState(null)
+  if (!surLesVersions && etapeDOrigine !== cleEtape) setEtapeDOrigine(cleEtape)
+
   // T4-X3-007 — un lien SUIVI dans l'atelier (clic sur un lien qui change `?onglet=`) vers un panneau que l'écran de l'étape
   // ne monte pas ouvre la feuille « Avancé » sur lui. Le clic sur une étape change aussi `?onglet=` (vers son premier
   // panneau) : ce changement-là, posé par `choisirEtape`, porte `state.etapeChoisie` et n'ouvre jamais la feuille.
@@ -443,7 +450,7 @@ export default function CoqueAtelier({
     setParametres(suivants, { state: { etapeChoisie: true } })
   }
   const choisirRef = useRef(choisirEtape)
-  useEffect(() => { choisirRef.current = choisirEtape })
+  useLayoutEffect(() => { choisirRef.current = choisirEtape }) // dès le commit : en effet passif, un clic lisait l'ancien refus
   const allerA = useCallback((cle) => choisirRef.current(cle), [])
   useEffect(() => { onEtape?.({ etape: cleEtape, expert, allerA }) }, [onEtape, cleEtape, expert, allerA])
   // ACAL1731 — l'étape où l'on s'arrête (choisie par l'URL) est mémorisée sur cet appareil : l'atelier y rouvre.
@@ -626,7 +633,7 @@ export default function CoqueAtelier({
           {alertes}
         </BandeauAlertes>
         <div id="rp9-studio" className="cal-coque-corps">
-          <RailEtapes calepinageId={calepinageId} cache={!!presentation} etapeActive={cleEtape} parcours={parcours} onChoisir={allerA}
+          <RailEtapes calepinageId={calepinageId} cache={!!presentation} etapeActive={surLesVersions ? etapeDOrigine : cleEtape} parcours={parcours} onChoisir={allerA}
             avance={feuille || (expert && !tiroir)} onAvance={setAvanceOuvert} />
           <main className="cal-coque-centre">
             <div id="rp9-studio-scene" className="cal-coque-scene" hidden={!carteVisible}>

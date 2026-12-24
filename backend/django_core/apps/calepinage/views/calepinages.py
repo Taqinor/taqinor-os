@@ -1011,7 +1011,7 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         Le calcul est celui du sélecteur : une variante non simulée le DIT et
         ses grandeurs valent ``null`` ; les écarts sont relatifs à la retenue.
         """
-        return Response(selectors.comparer_variantes(self.get_object()))
+        return Response(selectors.comparer_variantes(self.get_object(), request.user))
 
     # ── L'historique : visible, et REJOUABLE sans être réécrit ─────────────
     @extend_schema(responses=VERSION_LIGNE)

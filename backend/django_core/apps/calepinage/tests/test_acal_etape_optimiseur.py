@@ -19,6 +19,7 @@ from apps.calepinage.services.chaine_pertes import (
     EXCLUSIVITES, appliquer_chaine, completude_de_la_chaine,
 )
 from apps.calepinage.services.etapes import optimiseur
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 SERIE = {
     'pas_minutes': 60, 'colonne_energie': 'p_w',

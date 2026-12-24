@@ -20,7 +20,7 @@ POSE_DATEE = re.compile(
     r'|تاريخ التركيب يُحدَّد باتفاق لاحق')
 
 
-def date_de_pose_relue(contenu, chantier, langue):
+def date_de_pose_relue(contenu, lecture, langue):
     """Acte de LIVRAISON, contenu vivant : une phrase de pose DATÉE gardée par
     une personnalisation de la section (« Pose le X ») est relue à chaque
     construction — une replanification ne laisse pas l'ancienne date. Seule
@@ -29,7 +29,7 @@ def date_de_pose_relue(contenu, chantier, langue):
     bloc = contenu.get('livraison') if contenu.get('type') == T.LIVRAISON else None
     if bloc and POSE_DATEE.fullmatch(str(bloc.get('suite') or '').strip()):
         from .contenu import _livraison_defaut
-        bloc['suite'] = _livraison_defaut(chantier, langue)['suite']
+        bloc['suite'] = _livraison_defaut(lecture, langue)['suite']
 
 
 def lignes_ecrites(lignes, du_chantier):
@@ -48,7 +48,7 @@ def lignes_ecrites(lignes, du_chantier):
     return ecrites
 
 
-def reserves_du_chantier(contenu, chantier):
+def reserves_du_chantier(contenu, lecture):
     """PV de RÉCEPTION, contenu vivant : les réserves OUVERTES du chantier
     (celles de l'écran Réception) sont imprimées par l'acte, relues à chaque
     construction (``reserves_chantier``, lecture seule pour l'éditeur) ; ce
@@ -58,8 +58,7 @@ def reserves_du_chantier(contenu, chantier):
     émis garde son contenu figé (``contenu_de``)."""
     if contenu.get('type') != T.RECEPTION:
         return
-    from apps.installations.selectors_recette import reserves_pour_acte
-    ouvertes, datees = reserves_pour_acte(chantier)
+    ouvertes, datees = lecture.reserves_ouvertes()  # jamais une lecture directe
     ecrites = lignes_ecrites(contenu.get('reserves'), ouvertes)
     contenu['reserves_chantier'] = ouvertes
     contenu['reserves_ecrites'] = ecrites
@@ -85,12 +84,13 @@ MENTION_SANS_MONTANT = {
     'ar': 'عبارة تتضمن مبلغاً: غير مدرجة في هذه النسخة.'}
 
 
-def texte_sans_montant(texte, langue):
+def texte_sans_montant(texte, langue, mention=None):
     """``texte`` libre, ligne par ligne : toute ligne qui porte un montant
-    écrit est remplacée EN ENTIER par la mention neutre."""
+    écrit est remplacée EN ENTIER par la mention neutre (``mention`` : celle
+    d'un autre lecteur que l'acte, même détection)."""
     if not isinstance(texte, str) or not MONTANT_ECRIT.search(texte):
         return texte
-    mention = MENTION_SANS_MONTANT.get(langue) or MENTION_SANS_MONTANT['fr']
+    mention = mention or MENTION_SANS_MONTANT.get(langue) or MENTION_SANS_MONTANT['fr']
     return '\n'.join(mention if MONTANT_ECRIT.search(ligne) else ligne
                      for ligne in texte.split('\n'))
 

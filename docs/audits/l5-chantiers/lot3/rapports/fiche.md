@@ -14,6 +14,23 @@ Branche `lane/l5ch3-fiche`. TEMPS B FAIT côté écran (fusion de `dev-l5-chanti
 
 ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantier.jsx` (hors de mes fichiers) ; lu dans le code, le premier rend `detail` et le dialogue vient de l'intercepteur. Pas de test ajouté.
 
+## Verdict du tour 5 (Fiche = PROCHE, aucun majeur) : ce qui est fait (24/12)
+| Point | État | Détail |
+|---|---|---|
+| F-12 case vide | FERMÉ | Une étape faite que le serveur sert sans date ni mention dit « date non notée ». |
+| N-1 dossier réseau coché | FERMÉ À L'ÉCRAN | « Non concerné » avec un `regime_suggere` servi différent : rond et « à renseigner », et le compteur suit les coches visibles. LIMITE : « non concerné » est aussi la valeur de départ du régime ; un choix volontaire contraire à la suggestion reste donc « à renseigner ». Les listes, elles, comptent encore ce point comme acquis (`carte_chantier.dossiers_en_lot`). Le vrai correctif est au serveur. |
+| N-2 « Photos 0 » | CONTRADICTION FERMÉE, COMPTE AU SERVEUR | Deux sources différentes, lues dans le code : `fil_chantier.py` ne compte que les pièces jointes du chantier ; la galerie « Photos pour le client » montre celles des interventions. À zéro, la pastille n'affiche plus de nombre. Un compte commun reste à servir : avec 2 photos au chantier et 3 aux interventions, elle dirait encore « 2 ». |
+| Invite de la note à 390 | FERMÉ | « Écrire une note… » au téléphone. |
+| « 26 déc.. » | FERMÉ À L'ÉCRAN | Vient du serveur, `confirmation_pose.py`, lignes 314 et 318 (`{_jour(date)}.`). L'écran nettoie aussi les lignes déjà enregistrées. |
+| « Planifié » écrit deux fois | AU SERVEUR | `services.py`, vers la ligne 6114 : `log_changes` écrit le changement de statut, puis `log_passage_a_planifie` ajoute une note. Rien masqué à l'écran. |
+| F-10 « Technicien », date actuelle | NON FAIT, LOT PLANNING | `DialoguePlanifier` est dans `PlanificationPage.jsx`, fichier du brief planning, interdit à cette lane. |
+| F-9 « Émettre » | RIEN À CHANGER ICI | `contrats/ActeEtape.jsx` suit déjà `peut_emettre` : le bouton suivra dès que le serveur appliquera l'étape. |
+| F-2 acompte | ATTEND LE CONTRAT | Aucune clé séparée servie dans la branche du lot à ce jour. |
+| D-1 | PAS TOUCHÉ | Attend Reda. |
+
+**Vu en passant, non corrigé** : à 390 px, dans le fil, le titre « 9 photos ajoutées » est serré contre ses quatre vignettes et passe dessous.
+**Contrôles** : lot fusionné, vitest 1 419 verts (chantiers et styles), eslint sans erreur, gardes `check_tests_source_regex` et `check_ownership` vertes, rendu Chromium à 1440 et 390 avec les données des contrats : positions inchangées à 1440, aucun débordement. Pas de vrai serveur. `verdicts-5/Fiche.md` n'était pas encore poussé : travail fait d'après le message.
+
 ## Verdict du tour 4 (Fiche = PROCHE) : ce qui est fait (24/12)
 **F-9 : le bouton « Émettre » du Technicien n'a jamais été retiré.** Rien à remettre : la première consigne contredisait D-CHL5-22 (réponse de Reda du 23/12).
 

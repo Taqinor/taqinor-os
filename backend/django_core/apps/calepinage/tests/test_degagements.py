@@ -226,6 +226,17 @@ class UnNouveauTypeLitLeReglageSociete(SimpleTestCase):
             phrase, 'Citerne : 0.30 m (recul de base, aucun dégagement '
                     'société pour ce type)')
 
+    def test_obs_types_fenetre_de_toit_et_chauffe_eau_solaire(self):
+        for nom, libelle in (('fenetre_toit', 'Fenêtre de toit'),
+                             ('chauffe_eau_solaire', 'Chauffe-eau solaire')):
+            valeur, phrase = _degagement_du_type(nom, {})
+            self.assertEqual(valeur, DEGAGEMENT_ATELIER_DEFAUT_M)
+            self.assertEqual(
+                phrase, '%s : 0.30 m (recul de base, aucun dégagement '
+                        'société pour ce type)' % libelle)
+            section = normaliser_section_degagements({nom: 0.8})
+            self.assertEqual(_degagement_du_type(nom, section)[0], 0.8)
+
     def test_l_atelier_garde_six_lignes(self):
         self.assertEqual(len(DEGAGEMENTS_ATELIER), 6)
 

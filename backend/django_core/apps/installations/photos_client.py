@@ -110,6 +110,14 @@ def photos_du_chantier(installation, peut_relire=False):
             'photos': [_ligne_bureau(p) for p in _du_chantier(installation)]}
 
 
+def nombre_de_photos(installation):
+    """Tour 5, N-2 — combien de photos la galerie de la fiche montre
+    (``photos_du_chantier``) : le compteur « Photos » du fil les ajoute à
+    celles jointes au chantier (les siennes sont jointes aux interventions,
+    donc jamais comptées deux fois)."""
+    return _du_chantier(installation).count()
+
+
 def relire(installation, photo_id, accepter, user):
     """Le bureau accepte ou retire une photo proposée ; ``None`` si elle n'est
     pas de ce chantier. Idempotent ; revenir sur une décision est permis."""

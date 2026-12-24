@@ -781,11 +781,12 @@ class PhraseDEtatUtileTests(TestCase):
         Dossier = django_apps.get_model('ventes', 'RegulatoryDossier')
         Regime = Installation.Regime8221
         regime = next(r for r in Regime if r != Regime.NON_CONCERNE)
-        pks = [_chantier(self.company, self.user)[0].pk]  # non concerné
-        for saisie in Installation.DossierStatut:
+        pks = [_chantier(self.company, self.user)[0].pk]
+        for autre, saisie in [(r, s) for r in (regime, Regime.NON_CONCERNE)
+                              for s in Installation.DossierStatut]:
             inst = _chantier(self.company, self.user)[0]
             Installation.objects.filter(pk=inst.pk).update(
-                regime_8221=regime, dossier_statut=saisie)
+                regime_8221=autre, dossier_statut=saisie)
             pks.append(inst.pk)
         for statut in Dossier.Statut:
             inst, devis, _client = _chantier(self.company, self.user)

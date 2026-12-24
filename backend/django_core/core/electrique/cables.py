@@ -149,9 +149,9 @@ CRITERE_CHUTE = "chute de tension"
 CRITERE_LES_DEUX = "échauffement et chute de tension"
 CRITERE_PLANCHER = "section minimale DC de 6 mm² retenue"
 #: CIQ139 — l'exigence thermique dépasse la DERNIÈRE ligne relevée du barème :
-#: aucune section ne la tient, le verdict est NON CONFORME (jamais extrapolé).
-CRITERE_HORS_BAREME_THERMIQUE = ("échauffement hors barème relevé — NON "
-                                 "CONFORME")
+#: aucune section ne la tient, le verdict est non conforme (jamais extrapolé).
+CRITERE_HORS_BAREME_THERMIQUE = ("échauffement hors barème relevé — non "
+                                 "conforme")
 
 
 @dataclass(frozen=True)

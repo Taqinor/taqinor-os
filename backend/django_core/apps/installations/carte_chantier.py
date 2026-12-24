@@ -432,9 +432,10 @@ def _etape_avant_pose(chantier, faits):
     if faits['manques']:
         return ('commander_manques', *phrase_du_fait('manque', chantier, faits))
     if not faits['dossier_ok']:
+        vide = faits.get('dossier_detail') == DOSSIER_A_RENSEIGNER
         return ('dossier_82_21', 'a_regler' if date else 'a_surveiller',
-                f'{pose}, dossier réseau non approuvé' if date
-                else 'Dossier réseau à faire avancer')
+                f"{pose}, dossier réseau {'à renseigner' if vide else 'non approuvé'}" if date
+                else f"Dossier réseau {'à renseigner' if vide else 'à faire avancer'}")
     en_route = faits['etat_materiel'] == 'en_route'
     if not date:
         if en_route:
@@ -476,18 +477,36 @@ def _pose_passee(poses, jour):
             any(p.statut not in _AVANT_DEPART for p in passees))
 
 
+#: Tour 5, N-1 — ni dossier réglementaire, ni statut saisi sur le chantier.
+DOSSIER_A_RENSEIGNER = 'à renseigner'
+
+
+def verdict_du_dossier(statut, refuse=False):
+    """``(en règle ?, détail)`` : LA règle de l'état du dossier réseau, pour la
+    fiche, la carte et ``services.compute_chantier_readiness``. ``statut`` :
+    celui du dossier réglementaire, à défaut la saisie du chantier. « Non
+    concerné » est la valeur PAR DÉFAUT du champ, donc l'absence de donnée :
+    « à renseigner », jamais un vert (l'Aperçu suggère au même moment une
+    déclaration ou un accord ; la loi 82-21 n'exempte aucune installation)."""
+    from .services import _STATUTS_CHANTIER_APPROUVES, RAISON_DOSSIER_REFUSE
+    Dossier = Installation.DossierStatut
+    if statut == Dossier.NON_CONCERNE and not refuse:
+        return False, DOSSIER_A_RENSEIGNER
+    mot = RAISON_DOSSIER_REFUSE if refuse else str(Dossier(statut).label)
+    if not refuse and statut in _STATUTS_CHANTIER_APPROUVES:
+        return True, mot
+    return False, f'Dossier requis non approuvé ({mot}).'
+
+
 def dossiers_en_lot(chantiers):
     """``{pk: (en règle ?, détail)}`` du dossier 82-21, en UNE requête au plus :
-    même règle et mêmes mots que ``services.compute_chantier_readiness``, qui
-    lit le dossier un chantier à la fois. Source : le dossier réglementaire le
-    plus récent du devis, de la même société ; à défaut la saisie chantier."""
-    from .services import (
-        _STATUTS_CHANTIER_APPROUVES, RAISON_DOSSIER_REFUSE, STATUT_DOSSIER_VERS_CHANTIER)
-    Dossier = Installation.DossierStatut
-    requis = [c for c in chantiers
-              if c.regime_8221 != Installation.Regime8221.NON_CONCERNE]
+    ``verdict_du_dossier`` sur la même source que
+    ``services.etat_dossier_8221``, qui lit un chantier à la fois : le dossier
+    réglementaire le plus récent du devis, de la même société ; à défaut la
+    saisie chantier."""
+    from .services import STATUT_DOSSIER_VERS_CHANTIER
     statuts = {}
-    avec_devis = [c for c in requis if c.devis_id and c.company_id]
+    avec_devis = [c for c in chantiers if c.devis_id and c.company_id]
     if avec_devis:
         # Du plus ancien au plus récent : le dernier écrit l'emporte.
         for societe, devis_id, statut in (
@@ -497,15 +516,14 @@ def dossiers_en_lot(chantiers):
                 .order_by('created_at', 'id')
                 .values_list('company_id', 'devis_id', 'statut')):
             statuts[(societe, devis_id)] = statut
-    out = {c.pk: (True, 'Non concerné.') for c in chantiers}
-    for c in requis:
+    out = {}
+    for c in chantiers:
         reglementaire = statuts.get((c.company_id, c.devis_id))
-        refuse = reglementaire == 'refuse'
-        statut = (c.dossier_statut if reglementaire is None
-                  else STATUT_DOSSIER_VERS_CHANTIER.get(reglementaire, Dossier.A_DEPOSER))
-        mot = RAISON_DOSSIER_REFUSE if refuse else Dossier(statut).label
-        ok = not refuse and statut in _STATUTS_CHANTIER_APPROUVES
-        out[c.pk] = (ok, mot if ok else f'Dossier requis non approuvé ({mot}).')
+        out[c.pk] = verdict_du_dossier(
+            c.dossier_statut if reglementaire is None
+            else STATUT_DOSSIER_VERS_CHANTIER.get(
+                reglementaire, Installation.DossierStatut.A_DEPOSER),
+            reglementaire == 'refuse')
     return out
 
 
