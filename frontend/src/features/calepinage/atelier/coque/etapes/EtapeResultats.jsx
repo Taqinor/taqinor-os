@@ -38,7 +38,7 @@ import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, 
 import PanneauPertes from '../../PanneauPertes'
 import ChutesTension from '../../../electrique/ChutesTension'
 import { useLectureServie } from './panneaux/lectures'
-import { usePoseVivante } from './panneaux/constructeur'
+import { donneesALEcran, sansKwcServi, usePoseVivante } from './panneaux/constructeur'
 
 /* ============================================================================
    L'ÉTAPE « RÉSULTATS » DU PARCOURS GUIDÉ (maquettes Resultats.dc.html et
@@ -711,7 +711,7 @@ export default function EtapeResultats({
   // R40 D3 — des panneaux posés à l'écran, aucun d'enregistré : l'étape dit la pose en cours (jamais « 0 », jamais « Posez »).
   // R104-9 — la scène diffère du document enregistré (signal de la coque) : la pose à l'écran est suivie elle aussi.
   const sceneModifiee = usePoseModifiee(id)
-  const poseEcran = usePoseVivante(data?.pose?.total_modules === 0 || sceneModifiee, builderApi)
+  const poseEcran = usePoseVivante(data?.pose?.total_modules === 0 || sansKwcServi(data?.pose) || sceneModifiee, builderApi)
   if (loading || error) {
     return (
       <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal236-erreur" forme="resultats"
@@ -765,9 +765,7 @@ export default function EtapeResultats({
   // R104-9 — des panneaux enregistrés, une scène modifiée : les chiffres servis sont ceux de la pose ENREGISTRÉE.
   const autrePose = sceneModifiee && data?.pose?.total_modules > 0 && (poseEcran == null || poseEcran.panneaux > 0)
   const nulle = productionNulleAvecPanneaux(data) // Rejeu 24 — jamais « 0 kWh » pour une pose qui a des panneaux
-  const kwcEcran = Number(String(poseEcran?.kwc ?? '').replace(/[^\d,]/g, '').replace(',', '.'))
-  const dataAvant = nonEnregistrees
-    ? { ...data, pose: { ...data.pose, total_modules: poseEcran.panneaux, kwc: kwcEcran > 0 ? kwcEcran : null } } : data
+  const dataAvant = donneesALEcran(data, poseEcran) // GUIDE-PUISSANCE — « Puissance » : celle de la bande Panneaux
   // Lot 69 (Y5) — un chiffre de production est déjà à l'écran (conception, devis ou annonce) : le titre ne le nie pas.
   const chiffreAffiche = [
     data?.pose?.total_modules === 0 ? null : (data?.conception ?? blocDuDevis(data))?.production_annuelle_kwh,

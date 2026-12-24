@@ -80,7 +80,7 @@ export function attendLeCalcul(entree) {
 
 export function cartesGuide(documents, sorties, {
   sortiesIllisibles = false, chainesDansLeDxf: chaines = false, enRecalcul = false, causeSansChaine = null,
-  motifSansChaine = null, simulationEnCours = false, schemaDessine = false, schemaUnifilaire = null,
+  motifSansChaine = null, simulationEnCours = false, schemaDessine = false, schemaUnifilaire = null, co2Omis = null,
 } = {}) {
   // UN seul signal « en recalcul » : le flag de `resultat/` OU la cause servie par `sorties/` (relue avec les cartes) ;
   // la mention « Provisoire » et l'avis du DXF ne peuvent plus diverger (ACAL2155).
@@ -110,6 +110,8 @@ export function cartesGuide(documents, sorties, {
       }
     }
     if (recalcul && CARTES_PROVISOIRES.has(carte.cle)) carte = { ...carte, mention: MENTION_EN_RECALCUL }
+    // D-ACAL-374 — le rapport tait le CO₂ évité : la carte dit quel réglage renseigner (motif servi).
+    if (carte.cle === 'rapport_etude' && co2Omis?.motif) carte = { ...carte, avis: co2Omis.motif }
     // ACAL2155 — une pièce que le serveur refuse pour « simulation périmée » (note de calcul, rapport d'étude : même règle
     // servie) dit où en est la simulation : en cours quand le serveur la dit en cours (`simulation_automatique.en_cours`, le signal de l'étape Résultats), à relancer sinon ; la conception du lead en recalcul est dite comme telle. Le plan de pose, qui ne
     // dépend que de la pose, n'est jamais touché.

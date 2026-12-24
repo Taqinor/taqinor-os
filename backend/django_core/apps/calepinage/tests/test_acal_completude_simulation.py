@@ -375,6 +375,33 @@ class ARenseignerTest(SimpleTestCase):
         ligne = ar.construire({'etapes': [vide]}, ['thermique'])['lignes'][0]
         self.assertNotIn('motif', ligne)
 
+    def test_acal2144_la_ligne_de_fiche_nomme_le_produit_du_module_pose(self):
+        """ACAL2144 — « Renseigner » : la ligne porte l'identifiant du panneau dont la fiche n'a pas le champ."""
+        sans = {k: v for k, v in MATERIEL_CHAUD['module'].items() if k != 'temp_coeff_pmax_pct_c'}
+        materiel = dict(MATERIEL_CHAUD, module=sans, produits={'module': 42})
+        blocs = simuler_calepinage(
+            _Calepinage(layout=copy.deepcopy(LAYOUT)), client=_ClientRejoue(),
+            materiel=materiel, reglages=REGLAGES_SIGMAS, enregistrer=False)['blocs']
+        fiches = [li for li in blocs['cascade']['a_renseigner']['lignes'] if li['nature'] == 'fiche_panneau']
+        self.assertIn('thermique', [li['etape'] for li in fiches])
+        for ligne in fiches:
+            self.assertEqual(ligne['cible']['produit_id'], 42, ligne['etape'])
+
+    def test_acal2144_le_produit_est_celui_du_module_qui_manque_du_champ(self):
+        """Module posé d'abord ; un module dont la fiche porte le champ n'est jamais désigné ; inconnu : pas de clé."""
+        from apps.calepinage.services import a_renseigner as ar
+        from apps.calepinage.services.etapes import etape_omise
+
+        etape = dict(etape_omise('lid', 'Absent.', champ='fiche_module.techno_cellule'), etape='lid')
+        complet, vide = {'techno_cellule': 'mono'}, {'pmax_wc': 400}
+        contexte = {'fiche_module': complet, 'fiche_module_pose': vide, 'materiel': {
+            'produits': {'module': 7}, 'fiches_modules': {9: {'specs': vide}}}}
+        cible = ar.construire({'etapes': [etape]}, ['lid'], contexte)['lignes'][0]['cible']
+        self.assertEqual(cible['produit_id'], 9)
+        contexte['materiel'] = {}
+        cible = ar.construire({'etapes': [etape]}, ['lid'], contexte)['lignes'][0]['cible']
+        self.assertNotIn('produit_id', cible)
+
     def test_un_champ_de_site_n_est_jamais_un_reglage(self):
         # Mutant « serie.points traité comme un réglage » : échec ici.
         from apps.calepinage.services import a_renseigner as ar

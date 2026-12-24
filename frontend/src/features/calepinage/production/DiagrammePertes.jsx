@@ -118,7 +118,7 @@ export default function DiagrammePertes({ calepinageId, sourcesOuvertes, onSourc
   const data = publie?.id === id ? publie.data : lu
 
   if (loading || error) {
-    return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal143-erreur" />
+    return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal143-erreur" hauteurMin="720px" />
   }
 
   const pertes = data?.pertes ?? []

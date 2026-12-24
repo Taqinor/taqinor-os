@@ -1460,3 +1460,22 @@ describe('Lot 69 — une carte de document ne dit pas « Prêt » quand un contr
     await waitFor(() => expect(pastille().textContent).toBe('Bloqué : Terre et protections'))
   })
 })
+
+// ACAL1943 — le bouton or de la carte Documents : 52 px de haut (coque) et 24 px de marge de chaque côté (la coque en donne
+// 22 ; la feuille Documents, chargée après, l'emporte). Feuilles réelles, dans l'ordre de `index.css`.
+describe('ACAL1943 — la marge du bouton de la carte Documents', () => {
+  it('dans « .cdoc-devis », le bouton or a 24 px de marge et garde 52 px de haut', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = ['50-coque-atelier.css', '55-etape-documents.css']
+      .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
+    document.head.appendChild(style)
+    try {
+      const { container } = render(
+        <div className="cal-coque"><div className="cdoc-devis"><button type="button" className="cal-bouton-or cal-bouton-or-grand">Générer le devis</button></div></div>,
+      )
+      const bouton = getComputedStyle(container.querySelector('button'))
+      expect([bouton.paddingLeft, bouton.paddingRight, bouton.height]).toEqual(['24px', '24px', '52px'])
+    } finally { style.remove() }
+  })
+})

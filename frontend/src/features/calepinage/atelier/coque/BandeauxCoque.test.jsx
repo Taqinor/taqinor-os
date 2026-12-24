@@ -3,17 +3,21 @@
    `data-ton="a-regler"` par zones.ts::direRefusModule) est posé à la main, comme il l'écrit ; la bande est jugée sur
    ce qu'elle LIT et CLIQUE. */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { render, screen, cleanup, act, fireEvent, within, waitFor } from '@testing-library/react'
 import { BandeauAlertes, StatutCarte } from './BandeauxCoque'
 import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, hauteurSceneUtile, margesCouvertes, RESERVE_PASTILLE_CHAINE_PX, sceneEstCourte, placementTelephone, TOIT_MIN_PX, ORDRE_DE_REPLI,
   PART_CADRAGE_TELEPHONE, ZONE_TOIT_MIN_PX, HAUTEUR_PUCE_PX, hauteurSuffisante, placementPile, PILE_ZOOM_PX, PILE_PLEIN_ECRAN_PX,
   PILE_BOUSSOLE_PX, PILE_BOUSSOLE_DECALAGE_PX, cadrerDansZoneLibre } from './cadrageZoneLibre'
 import { PART_VOLUME_ATELIER, apiCamera } from '@roofpro/cadrageToit'
-import { CarteSoleil } from './etapes/EtapePanneaux'
+import EtapePanneaux, { CarteSoleil } from './etapes/EtapePanneaux'
 import { publierLecturePret } from '../../commun/lecturePretAEnvoyer'
 import { readFileSync } from 'node:fs'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
+import { Combobox } from '../../../../ui/Combobox'
+import BandeauDevisLie from './BandeauDevisLie'
 import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
 import { partSelonLaSimulation } from './etapes/panneaux/sources'
@@ -41,7 +45,6 @@ function monter(etape = 'electrique', id = null) {
 }
 
 afterEach(cleanup)
-
 describe('BandeauAlertes — « module absent du catalogue » au ton « À régler » (ACAL1980)', () => {
   it('étape Électrique : le motif posé par le script s’affiche dans la bande, avec « À régler » et le lien de réparation', async () => {
     const t = monter('electrique')
@@ -164,7 +167,6 @@ describe('ACAL2138 — StatutCarte : message long, title entier', () => {
    `cadrageZoneLibre`, la puce du soleil qui s'ouvre au toucher) ; ce que ces règles laissent à l'écran se mesure en
    Chromium (calepinage-mesures-ecran.spec.js, « Lot 48 »). */
 const boite = (el, [x, y, r, b]) => { el.getBoundingClientRect = () => ({ left: x, top: y, right: r, bottom: b, width: r - x, height: b - y, x, y }) }
-
 describe('Lot 48 — le seuil de la scène courte (cadrageZoneLibre)', () => {
   it('sous le seuil, courte ; au-dessus, normale ; entre les deux, l’état précédent tient (pas de va-et-vient)', () => {
     expect(sceneEstCourte(SCENE_COURTE_PX - 1, false, true)).toBe(true)
@@ -199,7 +201,6 @@ describe('Lot 48 — le seuil de la scène courte (cadrageZoneLibre)', () => {
     document.body.innerHTML = ''
   })
 })
-
 describe('Lot 48 — la coque porte `data-scene-courte` selon la hauteur de la scène', () => {
   const avant = window.matchMedia
   afterEach(() => { window.matchMedia = avant; cleanup() })
@@ -251,7 +252,6 @@ describe('Lot 48 — la coque porte `data-scene-courte` selon la hauteur de la s
     expect(t.coque.hasAttribute('data-scene-courte')).toBe(false)
   })
 })
-
 describe('Lot 48 — zone libre de la scène courte : le toit reste cadré dans l’espace qui reste', () => {
   const DOM = (courte) => `<div class="cal-coque" data-scene-courte="${courte}"><nav data-testid="cal-rail-etapes"></nav><div id="rp9-map"></div>
     <div class="cal-coque-sur-carte"><div class="cal-pan-puce"></div><div class="cal-carte-soleil"><button class="cal-soleil-puce"></button></div></div>
@@ -283,7 +283,6 @@ describe('Lot 48 — zone libre de la scène courte : le toit reste cadré dans 
     expect(margesCouvertes(document).bas).toBeGreaterThanOrEqual(600 - 540 + 8)
   })
 })
-
 describe('Lot 48 — la carte du soleil se replie en puce, qui s’ouvre au toucher', () => {
   it('la puce est un bouton replié ; un toucher ouvre la légende et le lecteur, un second les referme ; rien n’est retiré du DOM', () => {
     render(<CarteSoleil><p>Légende</p><p>Lecteur</p></CarteSoleil>)
@@ -361,7 +360,6 @@ const PANNEAUX = { statut: { present: true, hauteur: 44 }, resume: { present: tr
   lecteur: { present: true, hauteur: 56 }, soleil: { present: true, hauteur: 54 } }
 const ELEC = { statut: { present: true, hauteur: 44 }, resume: { present: true, hauteur: 76 }, legende: { present: true, hauteur: 40 },
   raccorder: { present: true, hauteur: 56 } }
-
 describe('Lot 49 — placementTelephone : un seul placement, bandes calculées, zone libre et toit minimal', () => {
   it('390 × 664 sans brouillon (scène utile de 390 px) : rien ne se replie, le toit dispose d’au moins TOIT_MIN_PX', () => {
     for (const pieces of [TOIT, PANNEAUX, ELEC]) {
@@ -655,6 +653,24 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     expect(t.coque.hasAttribute('data-pl-trop-petit')).toBe(false) // Lot 52 : jamais à 390 × 664
   })
 
+  // ACAL1807 — fenêtre courte : la puce de Panneaux qui ne fait que redire la poignée du tiroir quitte la carte.
+  it('fenêtre courte : la puce de Panneaux sans phrase, redite par la poignée, se replie ; une phrase ou une poignée vide la gardent', () => {
+    telephone(true)
+    const t = monterCoque()
+    const puce = t.coque.querySelector('.cal-sur-carte-resume')
+    const tiroir = t.coque.querySelector('.cal-panneau-etape')
+    const remesurer = () => act(() => { window.dispatchEvent(new Event('resize')) })
+    puce.classList.add('cal-pan-puce')
+    remesurer()
+    expect(t.coque.getAttribute('data-pl-resume')).toBe('posee') // poignée sans les valeurs : la puce reste
+    tiroir.insertAdjacentHTML('beforeend', '<span class="cal-tiroir-resume">2 panneaux</span>')
+    remesurer()
+    expect(t.coque.getAttribute('data-pl-resume')).toBe('masquee')
+    puce.insertAdjacentHTML('beforeend', '<p class="cal-pan-puce-phrase">Simulation à refaire.</p>')
+    remesurer()
+    expect(t.coque.getAttribute('data-pl-resume')).toBe('posee') // un avertissement ne se tait jamais
+  })
+
   it('390 × 664 avec brouillon (128 px) : la pastille cède sa bande (0 px), les chiffres sont masqués, la barre reste', () => {
     telephone(true)
     const t = monterCoque({ brouillon: true })
@@ -746,6 +762,34 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     t.unmount()
     expect(t.coque.hasAttribute('data-pl-trop-petit')).toBe(false)
     expect(t.coque.style.getPropertyValue('--cal-pl-corps')).toBe('')
+  })
+
+  // PAGE-DEMESUREE (390 × 844, Expert, calepinage neuf) — la mesure `--cal-pl-dessous` devient la marge basse de la carte
+  // (feuille 56), donc allonge une scène qui défile : mesurée sur le bas de la SCÈNE, elle grandissait sans fin (186 629 px).
+  it('scène qui défile : --cal-pl-dessous reste la part cachée par le tiroir, deux passes rendent la même valeur', () => {
+    telephone(true)
+    const t = monterCoque()
+    const scene = t.scene
+    // Le formulaire d'adresse et les puces débordent de 341 px : la scène va sous le tiroir, et sa marge l'allonge d'autant.
+    scene.getBoundingClientRect = () => {
+      const bas = 586 + 341 + (parseFloat(scene.style.getPropertyValue('--cal-pl-dessous')) || 0)
+      return { left: 0, top: 100, right: 390, bottom: bas, width: 390, height: bas - 100, x: 0, y: 100 }
+    }
+    const passes = [0, 1, 2, 3].map(() => {
+      act(() => { window.dispatchEvent(new Event('resize')) })
+      return scene.style.getPropertyValue('--cal-pl-dessous')
+    })
+    expect(passes).toEqual(['96px', '96px', '96px', '96px'])
+  })
+
+  it('Expert : le formulaire d’adresse, posé dans le flux, n’est jamais masqué par le placement (pas de vide au-dessus de la carte)', () => {
+    telephone(true)
+    const t = monterCoque()
+    const form = t.scene.appendChild(document.createElement('form'))
+    form.id = 'rp9-search'
+    boite(form, [0, 100, 390, 100 + 600]) // plus haut que la zone libre : sans place
+    act(() => { t.coque.setAttribute('data-expert', '1'); window.dispatchEvent(new Event('resize')) })
+    expect(t.coque.getAttribute('data-pl-adresse')).toBeNull()
   })
 
   // Rejeu 16 (2030, 1980) — simulation PÉRIMÉE : le résumé gagne la ligne « Simulation à refaire… » et grandit ; le placement
@@ -1163,7 +1207,33 @@ describe('Rejeu 52 — la re-pose du cadrage ne donne jamais une coordonnée non
     expect(Math.max(...y)).toBeLessThanOrEqual(260) // au-dessus de la barre d'outils
   })
 })
+describe('TEL-ENTETE — l’en-tête compact au téléphone', () => {
+  afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
+  it('un message réservé au lecteur d’écran (un pixel) ne fait pas apparaître « En savoir plus »', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function largeur() { return this.classList.contains('sr-only') ? 300 : 100 })
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function visible() { return this.classList.contains('sr-only') ? 1 : 100 })
+    render(<BandeauAlertes><p className="sr-only">Fond non affiché.</p><p>Phrase entière.</p></BandeauAlertes>)
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: 'En savoir plus' })).toBeNull()
+  })
+
+  it('le bandeau du projet et la bande des alertes sont resserrés, la phrase reste entière', () => {
+    const css = FEUILLE_COQUE()
+    const bloc = css.slice(css.indexOf('TEL-ENTETE'))
+    expect(bloc).toContain('@media (max-width: 639px)')
+    expect(bloc).toContain('.cal-coque .cal-barre-projet { gap: 2px 8px; padding: 2px 8px; }')
+    expect(bloc).toContain('-webkit-line-clamp: unset')
+    expect(bloc).toContain('inset: -28px 0 0')
+  })
+
+  it('calepinage modifié : « Enregistrer » reste sur la rangée du titre, l’avertissement de superposition a sa bande', () => {
+    const css = FEUILLE_COQUE()
+    const bloc = css.slice(css.indexOf('TEL-ENTETE (suite)'))
+    expect(bloc).toContain('max-width: 11.5rem')
+    expect(bloc).toContain('flex-direction: column; align-items: stretch; justify-content: center;')
+  })
+})
 describe('BandeauAlertes — « En savoir plus » quand la phrase est coupée en hauteur (lot 69, constat 6a)', () => {
   afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
@@ -1519,7 +1589,8 @@ describe('P90-8 — bandeau du brouillon hors téléphone : les deux actions res
 /* Lot 69, P90-12 — à 1024 × 768, le lecteur du soleil partait à droite de la légende avec un curseur à largeur fixe : « Été »
    passait sous le volet de l'étape. jsdom n'évalue pas `@media` : on lit la requête dans le CSSOM, puis on pose ses règles
    sur les VRAIES feuilles ; la largeur se revoit à l'écran. */
-describe('P90-12 — lecteur du soleil entre 1024 et 1279 px : toute la largeur, curseur rétrécissable', () => {
+// ACAL1835 (5) : le repli s'arrête à 1 179 px ; dès 1 180 px (maquette Tablette) le lecteur tient à droite de la légende.
+describe('P90-12 — lecteur du soleil entre 1024 et 1179 px : toute la largeur, curseur rétrécissable', () => {
   afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
   it('le lecteur est borné à droite, son curseur rétrécit, la légende se pose au-dessus', () => {
     const poser = (texte) => {
@@ -1529,10 +1600,11 @@ describe('P90-12 — lecteur du soleil entre 1024 et 1279 px : toute la largeur,
       return s
     }
     const lire = (f) => readFileSync(`${globalThis.process.cwd()}/src/${f}`, 'utf8')
-    const feuille = poser(lire('features/calepinage/atelier/coque/tablette.css'))
-    const tablette = [...feuille.sheet.cssRules].find((r) => r.media?.mediaText.includes('1279px'))
-    expect(tablette?.media.mediaText).toContain('1024px')
-    const regles = [...tablette.cssRules].map((r) => r.cssText).join('\n')
+    const feuille = poser(lire('styles/calepinage/56-coque-responsive.css'))
+    const tablette = [...feuille.sheet.cssRules].filter((r) => r.media?.mediaText === '(min-width: 1024px) and (max-width: 1179px)')
+    const regles = tablette.flatMap((r) => [...r.cssRules]).map((r) => r.cssText).join('\n')
+    expect(regles).toContain('.cal-pan-curseur')
+    feuille.remove()
     poser(lire('styles/calepinage/52-etape-panneaux.css'))
     poser(lire('styles/calepinage/56-coque-responsive.css'))
     poser(regles)
@@ -1552,7 +1624,7 @@ describe('P101-09 — au doigt, les petites commandes relevées font 44 px', () 
   afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()) })
   it('les règles existent sous `pointer: coarse`, et la zone de 44 px vaut aussi au téléphone', () => {
     const s = document.createElement('style')
-    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/features/calepinage/atelier/coque/tablette.css`, 'utf8')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
     document.head.appendChild(s)
     const dans = (requete) => [...s.sheet.cssRules].filter((r) => r.media?.mediaText === requete)
       .flatMap((r) => [...r.cssRules]).map((r) => r.cssText).join('\n')
@@ -1562,8 +1634,18 @@ describe('P101-09 — au doigt, les petites commandes relevées font 44 px', () 
     }
     expect(dans('(pointer: coarse) and (max-width: 639px)')).toContain('.cal-cible-tactile::after')
   })
+  it('CHAMPS-36 : « Longueur », « Largeur » d’un obstacle et le « Réessayer » du chargement font 44 px au doigt', () => {
+    const s = document.createElement('style')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    document.head.appendChild(s)
+    document.body.innerHTML = `<div class="cal-coque"><input id="rp9-obs-length"><input id="rp9-obs-width">
+      <p data-testid="cal-erreur-chargement"><button type="button">Réessayer</button></p></div>`
+    const doigt = [...s.sheet.cssRules].filter((r) => r.media?.mediaText === '(pointer: coarse)').flatMap((r) => [...r.cssRules])
+    for (const el of document.querySelectorAll('input, button')) {
+      expect(doigt.some((r) => r.style.minHeight === '44px' && el.matches(r.selectorText))).toBe(true)
+    }
+  })
 })
-
 describe('P101-08 — tablette en hauteur : l’état « non enregistré » laisse sa place au nom', () => {
   it('la règle existe entre 640 et 899 px', () => {
     const s = document.createElement('style')
@@ -1575,7 +1657,6 @@ describe('P101-08 — tablette en hauteur : l’état « non enregistré » lais
     expect(regles).toMatch(/cal-etat-modifie\s*\{[^}]*white-space: normal/)
   })
 })
-
 describe('Lecture seule — l’inspecteur du constructeur est inerte comme les gestes de pose (AtelierCoque)', () => {
   const BLOCS = ['#rp9-results', '#rp9-areas-window', '#rp9-cons-window', '[data-cons-charges]']
   const inertes = (lectureSeule) => {
@@ -1595,7 +1676,24 @@ describe('Lecture seule — l’inspecteur du constructeur est inerte comme les 
     expect(inertes(false)).toEqual(BLOCS.map(() => false))
   })
 })
+describe('Lecture seule — la commande de pose fermée dit pourquoi et quoi faire', () => {
+  const ACCEPTE = { modifiable: false, permissions: { peut_modifier: true },
+    raison_lecture_seule: 'Devis « Accepté » : utilisez « Réviser » pour en créer une nouvelle version.' }
 
+  it('« Paysage », l’alignement, Annuler et les cartes de taille portent le motif du serveur, et ne font rien', async () => {
+    vi.spyOn(calepinageApi.calepinages, 'designContext').mockResolvedValue({ data: ACCEPTE })
+    render(<MemoryRouter><EtapePanneaux calepinageId={null} lectureSeule contexte={ACCEPTE} /></MemoryRouter>)
+    const paysage = screen.getByRole('button', { name: 'Paysage' })
+    expect(paysage).toBeDisabled()
+    expect(paysage.closest('[title]')).toHaveAttribute('title', ACCEPTE.raison_lecture_seule)
+    expect(screen.getByTestId('cal-panneaux-option-max')).toHaveAttribute('title', ACCEPTE.raison_lecture_seule)
+    fireEvent.click(screen.getByText(/Personnaliser la disposition|Plus : sens de pose/))
+    for (const nom of ['Annuler', 'Rétablir', 'Retirer un panneau', 'Ajouter un panneau']) {
+      expect(screen.getByRole('button', { name: nom })).toBeDisabled()
+      expect(screen.getByRole('button', { name: nom })).toHaveAttribute('title', ACCEPTE.raison_lecture_seule)
+    }
+  })
+})
 describe('Attente de la simulation — plusieurs motifs servis, chacun fini par un point', () => {
   it('la phrase ne porte jamais « . ; »', () => {
     const motifs = ['Choisissez le mode météo.', 'Choisissez la fenêtre d’années.']
@@ -1619,6 +1717,139 @@ describe('ACAL2166 — feuille 42 : en Expert sur bureau bas, la carte du Toit g
   })
 })
 
+const FEUILLE_COQUE = () => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+describe('TEL-COUCHE — téléphone couché : la feuille de réglages monte à côté du bandeau d’alertes', () => {
+  it('au-dessous de 520 px de haut, le panneau reprend la hauteur des alertes et sa tête se tasse', () => {
+    const css = FEUILLE_COQUE()
+    const debut = css.indexOf('@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 1023px)')
+    expect(debut).toBeGreaterThan(-1)
+    const bloc = css.slice(debut, css.indexOf('\n}', debut))
+    expect(bloc).toContain('margin-top: min(0px, calc(8px - var(--cal-alertes-h, 0px)))')
+    expect(bloc).toContain('.cal-progression-etapes { display: none; }')
+  })
+})
+
+/* TEL-COUCHE (L1 à L4) : jsdom ne met rien en page, les bords se mesurent à l'écran à 844 × 390. */
+const BLOC_COUCHE = (repere) => {
+  const css = FEUILLE_COQUE()
+  const debut = css.indexOf(repere)
+  expect(debut).toBeGreaterThan(-1)
+  const bloc = css.slice(debut, css.indexOf('\n}', debut))
+  expect(bloc).toContain('@media (orientation: landscape) and (max-height: 520px)')
+  return bloc
+}
+describe('TEL-COUCHE L1 — « Les panneaux » : le toit garde sa hauteur et rien ne sort de l’écran', () => {
+  it('chiffres serrés, pièces du bas au ras du bord, panneau replié et calque calés sur les marges de 8 px', () => {
+    const bloc = BLOC_COUCHE('L1 — TOIT-INVISIBLE')
+    expect(bloc).toContain(".cal-coque .cal-panneau-etape[data-replie='1']:not([hidden]) { margin: 0 -8px 0 0; }")
+    expect(bloc).toContain('.cal-coque-sur-carte { inset: -8px; }')
+    expect(bloc).toContain('.cal-pan-puce:not(:has(> .cal-pan-puce-phrase, > .cal-pan-puce-ligne)) { flex-wrap: nowrap; }')
+    expect(bloc).toContain('.cal-pan-lecteur { left: 122px; right: 8px; bottom: 8px; }')
+    expect(bloc).toContain('.cal-pan-legende { left: 122px; bottom: 8px; }')
+    expect(bloc).toContain('.cal-pan-lecteur { left: 350px; }')
+  })
+})
+describe('TEL-COUCHE L2 — « Le toit » : la carte reste touchable sous les surcouches', () => {
+  it('adresse et outils au ras des bords, soleil compact (absent sans toit), consigne traversable sous l’adresse', () => {
+    const bloc = BLOC_COUCHE('L2 — CARTE-COUVERTE')
+    expect(bloc).toContain('#rp9-search { top: 4px; }')
+    expect(bloc).toContain('.cal-barre-outils-carte { bottom: 8px; }')
+    expect(bloc).toContain('.cal-toit-soleil svg { display: none; }')
+    expect(bloc).toContain("[data-sans-toit='1'] .cal-coque-sur-carte .cal-toit-soleil { display: none; }")
+    expect(bloc).toContain('.cal-coque-sur-carte .cal-toit-bulle { max-width: 16rem; padding: 6px 10px; pointer-events: none; }')
+    // Panneau ouvert, la pastille d'état se serre pour ne pas couvrir « Soleil ».
+    expect(bloc).toContain('bottom: 64px; right: 64px; left: auto; max-width: min(16rem, calc(100% - 264px));')
+    // La pastille ne couvre pas « Surface du toit » : elle passe sous la carte de chiffres.
+    expect(bloc).toContain('.cal-sur-carte-resume) #rp9-studio-scene > .cal-coque-statut.cal-coque-statut { top: 82px; }')
+    expect(bloc).toContain('#rp9-etat-vide { top: calc(var(--cal-libre-haut) + 56px) !important; pointer-events: none;')
+  })
+})
+describe('TEL-COUCHE L4 — bandeau de brouillon compact au téléphone', () => {
+  it('couché : titre puis deux boutons de 44 px ; la phrase de détail est réservée au lecteur d’écran', () => {
+    const bloc = BLOC_COUCHE('/* TEL-COUCHE L4 — BROUILLON')
+    expect(bloc).toContain('> .cal-brouillon-actions > .cal-brouillon-bouton { min-height: 44px;')
+    expect(bloc).toContain("> p[data-testid='cal-brouillon-detail'] { position: absolute; width: 1px; height: 1px;")
+    expect(bloc).toContain('.cal-brouillon-bouton-date { display: none; }')
+  })
+
+  it('debout : les deux boutons côte à côte dès 360 px de large', () => {
+    const css = FEUILLE_COQUE()
+    const debut = css.indexOf('/* TEL-COUCHE L4 — debout')
+    expect(debut).toBeGreaterThan(-1)
+    const bloc = css.slice(debut, css.indexOf('\n}', debut))
+    expect(bloc).toContain('@media (min-width: 360px) and (max-width: 479px)')
+    expect(bloc).toContain('> .cal-brouillon-bouton:last-child { grid-column: 2 !important; }')
+  })
+})
+describe('TEL-COUCHE L3 bis — paysage court : le champ saisi et son refus restent ensemble à l’écran', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('un refus sorti du corps (dessous ou dessus) est ramené dans la vue avec son champ', async () => {
+    const { default: PanneauEtape } = await import('./PanneauEtape')
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    vi.stubGlobal('requestAnimationFrame', (f) => f())
+    const { container } = render(<PanneauEtape titre="Le toit" refCorps={() => {}} refPied={() => {}}>
+      <input id="champ" aria-label="Dégagement" /><p id="champ-refus">refusé</p>
+    </PanneauEtape>)
+    const corps = container.querySelector('.cal-panneau-etape-corps')
+    const boite = (el, top, bottom) => { el.getBoundingClientRect = () => ({ top, bottom }) }
+    const champ = container.querySelector('#champ')
+    const refus = container.querySelector('#champ-refus')
+    boite(corps, 107, 309)
+    boite(champ, 261, 305); boite(refus, 325, 357)
+    champ.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(corps.scrollTop).toBe(48)
+    corps.scrollTop = 100
+    boite(champ, 58, 102); boite(refus, 102, 134)
+    champ.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(corps.scrollTop).toBe(51)
+  })
+})
+describe('TEL-FACTURE — poignée du tiroir : une raison passe à la ligne sous les chiffres', () => {
+  it('les chiffres restent sur la première ligne, la phrase a la sienne, la feuille la laisse revenir à la ligne', async () => {
+    const { default: PanneauEtape } = await import('./PanneauEtape')
+    render(<PanneauEtape titre="Les panneaux" tiroir refCorps={() => {}} refPied={() => {}} resume={[
+      { libelle: 'Panneaux', valeur: '2', court: '2 panneaux' },
+      { libelle: 'Production', valeur: 'non calculée : renseignez la facture', phrase: true },
+    ]} />)
+    const resume = screen.getByTestId('cal-tiroir-resume')
+    expect(resume.querySelector('span[aria-hidden]').textContent).toBe('2 panneaux')
+    expect(resume.querySelector('.cal-tiroir-phrase').textContent).toBe('Production non calculée : renseignez la facture')
+    expect(FEUILLE_COQUE()).toContain('.cal-coque .cal-tiroir-phrase { display: block; white-space: normal; }')
+  })
+})
+describe('TEL-44 — au doigt, les liens et le « ? » de l’atelier font 44 px', () => {
+  it('la feuille donne aux liens des listes leur ligne de 44 px et ôte au « ? » sa marge qui le faisait recouvrir', () => {
+    const css = FEUILLE_COQUE()
+    const debut = css.indexOf('TEL-44')
+    expect(debut).toBeGreaterThan(-1)
+    const bloc = css.slice(debut, css.indexOf('\n}', debut))
+    expect(bloc).toContain('@media (pointer: coarse)')
+    expect(bloc).toContain('.cal-coque li a.underline,')
+    expect(bloc).toContain('min-height: 44px')
+    expect(bloc).toContain(".cal-coque li button.size-11[aria-label^='Pourquoi'] { margin-block: 0; }")
+  })
+})
+
+/* ACAL2164 — la bande « Terminer le tracé » (BuilderCarte, centrée en bas de la carte) laisse 74 px de chaque côté à la
+   pile de zoom (46 px à 16 px du bord droit, plus 12 px d'écart). Au repos (bouton inerte), rien n'est borné. */
+describe('ACAL2164 — « Terminer le tracé » ne recouvre pas la pile de zoom', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+
+  it.each([
+    ['tracé en cours : bande bornée hors de la pile', '', 'calc(100% - 148px)'],
+    ['bouton inerte : aucune borne', 'disabled', 'none'],
+  ])('%s', (_cas, inerte, attendu) => {
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    document.head.appendChild(style)
+    document.body.innerHTML = `<div class="cal-coque"><div class="rp9-map-wrap"><div data-testid="bande">
+      <button id="rp9-finish" ${inerte}>Terminer le tracé</button><button id="rp9-undo-point" hidden>Annuler le dernier point</button>
+    </div></div></div>`
+    expect(getComputedStyle(document.querySelector('[data-testid="bande"]')).maxWidth).toBe(attendu)
+  })
+})
+
 /* P100-01 — grande toiture : la puce des chiffres (`cal-pan-puce`, structure de `primitives.jsx::Indicateur`) sous les vraies
    feuilles ; la largeur peinte se mesure à l'écran, jsdom ne met rien en page. */
 describe('P100-01 — des nombres à 6 chiffres passent à la ligne dans la puce, rien n’est tronqué', () => {
@@ -1639,5 +1870,128 @@ describe('P100-01 — des nombres à 6 chiffres passent à la ligne dans la puce
     expect(vu('.cal-indicateur').maxWidth).toBe('100%')
     expect(vu('.cal-indicateur-valeur').whiteSpace).toBe('normal')
     expect(vu('.cal-indicateur-valeur').textOverflow).not.toBe('ellipsis')
+  })
+})
+describe('Dossier archivé — dit dès l’ouverture, avec le geste qui le rend modifiable', () => {
+  const ARCHIVE = { archive: true, modifiable: false, permissions: { peut_modifier: true },
+    calepinage: { devis_lie: { id: 7, reference: 'DEV-1', statut: 'envoye' } }, geometrie: { source: 'calepinage', roof_layout: {} } }
+  beforeEach(() => {
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+    for (const espace of [calepinageApi.calepinages, calepinageApi.parametres]) {
+      for (const [nom, f] of Object.entries(espace)) {
+        if (typeof f === 'function') vi.spyOn(espace, nom).mockImplementation(() => new Promise(() => {}))
+      }
+    }
+  })
+  afterEach(() => { vi.restoreAllMocks() })
+  const ouvrir = (contexte, onRecharger = vi.fn()) => {
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} enregistrement={null}
+          ecranProps={{ builderApi: { serializeLayout: () => ({ zones: [] }) }, contexte, lectureSeule: true, outilsFermes: true, onRecharger }} />
+      </MemoryRouter>)
+    return onRecharger
+  }
+
+  it('le bandeau s’affiche seul, « Restaurer le dossier » restaure puis relit l’écran', async () => {
+    calepinageApi.calepinages.restaurerCorbeille.mockResolvedValue({ data: {} })
+    const onRecharger = ouvrir(ARCHIVE)
+    expect(screen.getByTestId('cal-dossier-archive')).toHaveTextContent('Dossier archivé')
+    expect(screen.queryByTestId('cal-devis-envoye')).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Restaurer le dossier' })) })
+    expect(calepinageApi.calepinages.restaurerCorbeille).toHaveBeenCalledWith(1)
+    expect(onRecharger).toHaveBeenCalledTimes(1)
+  })
+
+  it('un refus du serveur est dit, et l’écran n’est pas relu', async () => {
+    calepinageApi.calepinages.restaurerCorbeille.mockRejectedValue({ response: { status: 409, data: { detail: 'Restauration impossible.' } } })
+    const onRecharger = ouvrir(ARCHIVE)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Restaurer le dossier' })) })
+    expect(screen.getByTestId('cal-dossier-archive-refus')).toHaveTextContent('Restauration impossible.')
+    expect(onRecharger).not.toHaveBeenCalled()
+  })
+
+  it('sans le droit de modifier : le bandeau, sans le bouton ; dossier actif : aucun bandeau', () => {
+    ouvrir({ ...ARCHIVE, permissions: { peut_modifier: false } })
+    expect(screen.getByTestId('cal-dossier-archive')).toHaveTextContent('Demandez sa restauration')
+    expect(screen.queryByRole('button', { name: 'Restaurer le dossier' })).toBeNull()
+    cleanup()
+    ouvrir({ ...ARCHIVE, archive: false })
+    expect(screen.queryByTestId('cal-dossier-archive')).toBeNull()
+  })
+})
+describe('Feuille « Avancé » — une liste de choix ouverte depuis elle ne la ferme pas (« Dupliquer » vers un lead)', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+    for (const espace of [calepinageApi.calepinages, calepinageApi.parametres]) {
+      for (const [nom, f] of Object.entries(espace)) {
+        if (typeof f === 'function') vi.spyOn(espace, nom).mockImplementation(() => new Promise(() => {}))
+      }
+    }
+    vi.useFakeTimers()
+  })
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+  function Contenu() {
+    const [lead, setLead] = useState(null)
+    const [dialogue, setDialogue] = useState(false)
+    return (<>
+      <Combobox aria-label="Lead" options={[{ value: 1, label: 'Lead un' }, { value: 2, label: 'Lead deux' }]} value={lead} onChange={setLead} />
+      <button type="button" onClick={() => setDialogue(true)}>Ouvrir un dialogue</button>
+      {dialogue && createPortal(<div role="dialog">Autre dialogue</div>, document.body)}
+    </>)
+  }
+  const passer = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const ouvrirFeuille = async () => {
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} enregistrement={null}
+          renderAtelierPanneaux={() => <Contenu />}
+          ecranProps={{ builderApi: { serializeLayout: () => ({ zones: [] }) }, contexte: { geometrie: { source: 'calepinage', roof_layout: {} } } }} />
+      </MemoryRouter>)
+    await act(async () => { fireEvent.click(screen.getByTestId('cal-rail-avance')) })
+    await passer(100)
+  }
+  const feuille = () => screen.getByTestId('cal-coque').getAttribute('data-feuille')
+
+  it('ouvrir la liste, chercher, Échap puis choisir : la feuille reste ouverte', async () => {
+    await ouvrirFeuille()
+    expect(feuille()).toBe('1')
+    const champ = screen.getByRole('combobox', { name: 'Lead' })
+    await act(async () => { fireEvent.click(champ) })
+    await passer(1600)
+    expect(feuille()).toBe('1')
+    const recherche = screen.getByPlaceholderText('Rechercher…')
+    await act(async () => { fireEvent.keyDown(recherche, { key: 'Escape' }) })
+    await passer(1600)
+    expect(feuille()).toBe('1')
+    if (!screen.queryByText('Lead deux')) await act(async () => { fireEvent.click(champ) })
+    await act(async () => { fireEvent.click(screen.getByText('Lead deux')) })
+    await passer(1600)
+    expect(feuille()).toBe('1')
+    expect(champ).toHaveTextContent('Lead deux')
+  })
+
+  it('un vrai dialogue ouvert depuis elle la referme toujours', async () => {
+    await ouvrirFeuille()
+    await act(async () => { fireEvent.click(screen.getByText('Ouvrir un dialogue')) })
+    await passer(1600)
+    expect(feuille()).toBeNull()
+  })
+})
+describe('Devis envoyé — le bandeau dit aussi ce qui reste modifiable', () => {
+  const ENVOYE = { modifiable: true, permissions: { peut_modifier: true }, calepinage: { devis_lie: { id: 7, reference: 'DEV-1', statut: 'envoye' } } }
+
+  it('dossier modifiable : l’envoi, et ce qui se modifie encore', () => {
+    render(<BandeauDevisLie contexte={ENVOYE} />)
+    const bandeau = screen.getByTestId('cal-devis-envoye')
+    expect(bandeau).toHaveTextContent('Le devis DEV-1 est chez le client et ne change plus')
+    expect(bandeau).toHaveTextContent('Le toit, les panneaux et l’étude restent modifiables ici')
+  })
+
+  it('conception figée par le serveur : rien n’est annoncé modifiable', () => {
+    render(<BandeauDevisLie contexte={{ ...ENVOYE, modifiable: false }} />)
+    expect(screen.getByTestId('cal-devis-envoye')).not.toHaveTextContent('modifiables')
   })
 })

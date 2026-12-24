@@ -71,6 +71,8 @@ export interface ValueHistory<T> {
   /** Jette la dernière photo (action finalement REFUSÉE) — cf. `LayoutHistory.drop`. */
   drop: () => boolean;
   clear: () => void;
+  /** E110-11 — jette seulement le « Rétablir » (le toit est effacé) ; « Annuler » reste. */
+  oublierRetablir: () => void;
   size: () => { undo: number; redo: number };
 }
 
@@ -105,6 +107,7 @@ export function createValueHistory<T>(copy: (v: T) => T, limit: number = LAYOUT_
       undoStack = [];
       redoStack = [];
     },
+    oublierRetablir() { redoStack = []; },
     size: () => ({ undo: undoStack.length, redo: redoStack.length }),
   };
 }

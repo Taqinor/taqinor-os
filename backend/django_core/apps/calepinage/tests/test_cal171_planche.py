@@ -453,6 +453,103 @@ class CotesDuToitSeulTest(SimpleTestCase):
                       svg_de_planche(geometrie_de_planche(LAYOUT)))
         self.assertIn('>Cheminée</text>', ''.join(_svgs_de_pans(LAYOUT, [])))
 
+    def test_plan_obstacle_porte_son_nom_et_ses_cotes(self):
+        import copy
+
+        layout = copy.deepcopy(LAYOUT)
+        obstacle = layout['zones'][0]['obstacles'][0]
+        svg = svg_de_planche(geometrie_de_planche(layout))
+        self.assertIn('>Cheminée</text>', svg)
+        self.assertIn('>1,20 m × 0,80 m</text>', svg)  # hauteur inconnue : pas de cote
+        obstacle.update(type='ventilation', heightM=0.6, forme='cercle', rayonM=0.4)
+        svg = svg_de_planche(geometrie_de_planche(layout))
+        self.assertIn('>Ventilation / VMC</text>', svg)
+        self.assertIn('>Ø 0,80 m · haut. 0,60 m</text>', svg)
+        del obstacle['type']
+        self.assertIn('>Obstacle</text>', svg_de_planche(geometrie_de_planche(layout)))
+
+    def test_plan_forme_un_obstacle_rond_ou_polygonal_est_dessine_a_sa_forme(self):
+        import copy
+        import re
+
+        from apps.calepinage.services.planche_pan import _svgs_de_pans
+
+        layout = copy.deepcopy(LAYOUT)
+        obstacle = layout['zones'][0]['obstacles'][0]
+
+        def dessins():
+            return svg_de_planche(geometrie_de_planche(layout)), ''.join(_svgs_de_pans(layout, []))
+
+        rond = r'<circle class="obstacle" [^>]*r="[\d.]+"'
+        trace = r'<polygon class="obstacle" points="([^"]+)"'
+        for svg in dessins():  # sans ``forme`` : le rectangle
+            self.assertIsNone(re.search(rond, svg))
+            self.assertEqual([len(p.split()) for p in re.findall(trace, svg)], [4])
+        obstacle.update(forme='cercle', rayonM=0.4)
+        for svg in dessins():
+            self.assertEqual(len(re.findall(rond, svg)), 1)
+            self.assertIsNone(re.search(trace, svg))
+        del obstacle['rayonM']
+        obstacle.update(forme='polygone', contour=[
+            [-7.599956, 33.499996], [-7.599944, 33.499996], [-7.599944, 33.500054],
+            [-7.599950, 33.500058], [-7.599956, 33.500054]])
+        for svg in dessins():
+            self.assertEqual([len(p.split()) for p in re.findall(trace, svg)], [5])
+
+    def test_plan_libelles_deux_obstacles_proches_et_un_module_dessous(self):
+        import copy
+        import re
+
+        from apps.calepinage.services.planche_pan import _svgs_de_pans
+
+        layout = copy.deepcopy(LAYOUT)
+        modele = layout['zones'][0]['obstacles'][0]
+
+        def pose(repere, est, nord):
+            return dict(modele, id=repere, widthM=0.6, lengthM=0.6,
+                        centerLng=-7.6 + est * 1.0778e-5, centerLat=33.5 + nord * 8.98e-6)
+
+        # Deux souches à 30 cm l'une de l'autre, une troisième près du bord bas, juste au-dessus d'un module.
+        layout['zones'][0]['obstacles'] = [pose('a', 4.0, 5.0), pose('b', 4.9, 5.0), pose('c', 1.0, 2.1)]
+        for svg in (svg_de_planche(geometrie_de_planche(layout)), ''.join(_svgs_de_pans(layout, []))):
+            boites = []
+            for x, y, texte in re.findall(
+                    r'<text x="([\d.]+)" y="([\d.]+)" font-size="2\.6" text-anchor="middle"[^>]*>([^<]*)</text>', svg):
+                demi = 0.3 * 2.6 * len(texte)
+                boites.append((float(x) - demi, float(y) - 2.6, float(x) + demi, float(y)))
+            self.assertEqual(len(boites), 6)
+            formes = []
+            for classe, points, fond in re.findall(
+                    r'<polygon (class="obstacle" )?points="([^"]+)" fill="([^"]+)"', svg):
+                if fond == '#111111':  # la flèche du nord
+                    continue
+                xs, ys = zip(*[[float(v) for v in p.split(',')] for p in points.split()])
+                formes.append((bool(classe), (min(xs), min(ys), max(xs), max(ys))))
+            aire = max((b[2] - b[0]) * (b[3] - b[1]) for _o, b in formes)
+            modules = [b for obstacle, b in formes if not obstacle and (b[2] - b[0]) * (b[3] - b[1]) < aire / 3.0]
+            self.assertEqual(len(modules), 2)
+            autres = modules + [b for obstacle, b in formes if obstacle]
+            for rang, boite in enumerate(boites):
+                for autre in boites[rang + 1:] + autres:
+                    self.assertFalse(boite[0] < autre[2] and autre[0] < boite[2]
+                                     and boite[1] < autre[3] and autre[1] < boite[3], (boite, autre))
+
+    def test_plan_pan_obstacle_dessine_et_lisible_sur_la_page_du_pan(self):
+        import copy
+
+        from apps.calepinage.services.planche_pan import _svgs_de_pans
+
+        # Centre hors de tout pan (souche en bord de toit) : la page du pan qui l'a déclaré la porte.
+        layout = copy.deepcopy(LAYOUT)
+        layout['zones'][0]['obstacles'][0]['centerLng'] = -7.60001
+        pages = ''.join(_svgs_de_pans(layout, []))
+        self.assertIn('>Cheminée</text>', pages)
+        self.assertIn('>1,20 m × 0,80 m</text>', pages)
+        # Le nom et les cotes s'écrivent APRÈS les modules : aucun module ne les recouvre.
+        pages = ''.join(_svgs_de_pans(LAYOUT, []))
+        obstacle = pages.index('>Cheminée</text>')
+        self.assertGreater(obstacle, pages.rindex('fill="none"'))
+
     def test_p102_20_la_feuille_du_pan_cote_l_obstacle(self):
         import re
 

@@ -11,6 +11,7 @@ import { act, render, screen, cleanup, within, waitFor } from '@testing-library/
 import { MemoryRouter } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import process from 'node:process'
 import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { formatNumber } from '../../../lib/format'
 
@@ -27,6 +28,7 @@ import BandeauProvenanceProduction, {
 } from './BandeauProvenanceProduction'
 import { estIncomplet, nomDeComposante } from './BandeauProvenanceProduction.helpers'
 import { libelleSource } from './DiagrammePertes.helpers'
+import { LIBELLES_REGLAGES } from '../reglages/profilDepart'
 import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
 
 const servir = (variante) => {
@@ -428,7 +430,7 @@ describe('ReglagesUtilises — en mots de l’écran (ACAL1654)', () => {
     expect(ligneDe('Mode météo')).toHaveTextContent('Plusieurs années réelles')
     expect(ligneDe('Mode météo')).toHaveTextContent('Réglage société')
     expect(ligneDe('Fenêtre d’années météo')).toHaveTextContent('de 2005 à 2023')
-    expect(ligneDe('Perte des premières heures de soleil')).toHaveTextContent('Cellules HJT : 1 % · Cellules PERC : 1,5 %')
+    expect(ligneDe('Vieillissement de la première année')).toHaveTextContent('Cellules HJT : 1 % · Cellules PERC : 1,5 %')
     expect(ligneDe('Échauffement selon la pose'))
       .toHaveTextContent('Dos isolé : Uc 15 W/m²K, Uv 0 W·s/m³K · Pose libre : Uc 29 W/m²K, Uv 0 W·s/m³K')
     expect(ligneDe('Qualité des panneaux à la sortie d’usine')).toHaveTextContent('Un quart de l’écart, comme PVsyst')
@@ -438,6 +440,16 @@ describe('ReglagesUtilises — en mots de l’écran (ACAL1654)', () => {
     lignes.forEach((l) => {
       expect(l.textContent).not.toMatch(/texte|societe|[a-z]+_[a-z_]+|[{}"]/)
     })
+  })
+
+  /* ACAL1806 (D-ACAL-233, la v2 fait foi) — les rangées ajoutées après la v2 se lisent comme la maquette les écrit.
+     « Taille minimale… » reste : l'un des onze mots validés tels qu'écrits (D-ACAL-79). */
+  it('ACAL1806 — Démarrage rapide : salissure, première année et câbles côté panneaux dans les mots de la v2', () => {
+    const v2 = readFileSync(join(process.cwd(), '../docs/audits/l5-calepinage/maquettes-v2/DemarrageRapide.dc.html'), 'utf8')
+      .replace(/'/g, '’')
+    for (const cle of ['salissure_mensuelle_pct', 'lid_par_techno', 'ohmique_dc_conception_pct']) {
+      for (const mot of LIBELLES_REGLAGES[cle]) expect(v2).toContain(`>${mot}</span>`)
+    }
   })
 
   it('ACAL2170 — l’infobulle d’une valeur de départ ne dit ni « fondateur » ni numéro de décision', async () => {

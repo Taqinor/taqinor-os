@@ -1161,6 +1161,7 @@ function PanneauDocumentsDuCalepinage({
       motifSansChaine: inventaireSorties?.dxf_sans_chaines_motif ?? null,
       schemaDessine: schemaEnAttente && schemaDessine,
       schemaUnifilaire: data?.schema_unifilaire ?? null, // P94-06
+      co2Omis: data?.co2_omis ?? null, // D-ACAL-374
     })
   const carteDxf = chainesServies === null ? null : (cartes.find((c) => c.cle === 'dxf') ?? null)
 
@@ -1178,6 +1179,9 @@ function PanneauDocumentsDuCalepinage({
         <p className="text-sm text-muted-foreground" data-testid="cal-doc-vide">
           Aucun document disponible pour l’instant.
         </p>
+      )}
+      {data?.co2_omis?.motif && (
+        <p className="text-xs text-muted-foreground" data-testid="cal-doc-co2-omis">{data.co2_omis.motif}</p>
       )}
       {/* ACAL228 — les inventaires `documents/` et `sorties/` en une liste, groupée par public (D107-9). */}
       <SectionSorties

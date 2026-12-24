@@ -24,7 +24,7 @@ export function obstacleHorsDesPans(o: ObstaclePose, pans: PanTrace[]): boolean 
     || (emprise != null && anneauxSeChevauchent(emprise, anneau as LngLat[])));
 }
 /** Deux anneaux se chevauchent : un sommet de l'un dans l'autre, ou deux côtés qui se coupent. */
-function anneauxSeChevauchent(a: LngLat[], b: LngLat[]): boolean {
+export function anneauxSeChevauchent(a: LngLat[], b: LngLat[]): boolean {
   if (a.some((p) => pointInPolygon(p, b as [number, number][])) || b.some((p) => pointInPolygon(p, a as [number, number][]))) return true;
   const croise = (p: LngLat, q: LngLat, r: LngLat, s: LngLat) => {
     const x = (u: LngLat, v: LngLat, w: LngLat) => Math.sign((v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]));

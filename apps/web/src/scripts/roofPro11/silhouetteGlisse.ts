@@ -10,6 +10,7 @@ import { enuToLngLat } from './viewerOnly';
 import { GOLD, OBSTACLE_RED } from './constants';
 import type { LngLat } from '../../lib/roof';
 import { borneMarge, margesCarte, type MargesCouvertes } from './zoneLibre'; // ACAL551 (reprise)
+import { ID_INFO_BULLE_OMBRAGE } from './infoBulleOmbrage'; // E110-13
 
 export type NatureSilhouette = 'dur' | 'relachable';
 export type SilhouetteFeature = {
@@ -114,6 +115,12 @@ export function placerBulleCause(
 
 const ID_CAUSE = 'rp9-glisse-cause';
 
+/** E110-13 — vrai tant que la bulle qui dit la cause d'un refus est affichée dans la vue de CETTE carte. */
+export function causeGlisseAffichee(map: unknown): boolean {
+  const hote = (map as { getContainer?: () => HTMLElement | null } | null)?.getContainer?.();
+  return !!hote?.querySelector(`#${ID_CAUSE}:not([hidden])`);
+}
+
 /** Écrit (`texte`) ou cache (`null`) la cause du refus dans la vue, près de `curseur` (repère de la carte). Ne plante jamais
  *  sur une carte sans conteneur. Aucune couleur en dur : les jetons de l'atelier (`rp9-*`) portent l'aspect. */
 export function afficherCauseGlisse(map: unknown, texte: string | null, curseur?: { x: number; y: number }): void {
@@ -140,6 +147,9 @@ export function afficherCauseGlisse(map: unknown, texte: string | null, curseur?
   }
   bulle.hidden = false;
   bulle.textContent = texte;
+  // E110-13 — la bulle de survol d'un module (fixe, z-50) ne se pose jamais sur la cause, même quand aucun survol ne suit.
+  const survol = document.getElementById(ID_INFO_BULLE_OMBRAGE);
+  if (survol) survol.hidden = true;
   bulle.style.left = '0px';
   bulle.style.top = '0px';
   const rect = hote.getBoundingClientRect();

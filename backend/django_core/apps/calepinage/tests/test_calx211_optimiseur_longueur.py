@@ -175,7 +175,7 @@ class EntreeMultiModulesTest(SimpleTestCase):
                                        modules_par_optimiseur=2))
         puissance = verdicts['optimiseur_pmax_in_w']
         self.assertFalse(puissance['conforme'])
-        self.assertIn('440 Wc AU-DESSUS DE 400 Wc', puissance['detail'])
+        self.assertIn('440 Wc au-dessus de 400 Wc', puissance['detail'])
         self.assertTrue(verdicts['optimiseur_v_in_max']['conforme'])
 
     def test_ratio_absent_compare_un_module_et_le_dit(self):

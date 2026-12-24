@@ -19,7 +19,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import ventesApi from '../../../api/ventesApi'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
 import LigneValeursPubliees from './LigneValeursPubliees'
-import ResultatIncomplet from './ResultatIncomplet'
+import ResultatIncomplet, { CeQuiEstSur } from './ResultatIncomplet'
 import ResultatHeros from './ResultatHeros'
 import TuileCouverture from './TuileCouverture'
 import TuilesResultat from './TuilesResultat'
@@ -108,6 +108,14 @@ describe('Paquet 6a — clauses complétées (ACAL698, 700, 709, 710)', () => {
     expect(sur).toHaveTextContent(/1,8\s*%/)
     expect(sur.textContent).not.toMatch(/Ombres proches\s*à renseigner/)
   })
+
+  it('OMB-PROCHES — obstacle haut posé, rien de simulé : « à compter », jamais « à renseigner »', () => {
+    render(<MemoryRouter><CeQuiEstSur data={{}} parcours={{ manque: [], ombres_a_compter: true }} /></MemoryRouter>)
+    const sur = screen.getByTestId('acal700-sur')
+    expect(sur.textContent).toMatch(/Ombres proches\s*à compter/)
+    expect(sur.textContent).not.toMatch(/Ombres proches\s*à renseigner/)
+  })
+
 
   it('ACAL709 — sans batterie, « batterie comprise » n’est pas dit', () => {
     const base = exempleContrat('calepinage', 'calepinage_simulation', 'exemple').autoconsommation

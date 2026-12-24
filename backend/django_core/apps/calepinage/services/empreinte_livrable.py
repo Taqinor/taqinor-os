@@ -41,6 +41,7 @@ réunit TOUT ce qu'un livrable lit —
 * l'identité imprimée (titre, client et adresses LUS par ``crm.selectors``) et
   la marque de la société (``styles_de_societe``) ;
 * la langue et la sélection de sections demandées ;
+* le facteur CO₂ du réseau réglé par la société (ACAL765), quand il l'est ;
 * ACON45 — les lignes matériel du devis lié, l'état d'approbation et de
   verrou (``etat_de_conception``) et :data:`VERSION_RENDU`.
 
@@ -95,8 +96,8 @@ VERSION_RENDU = 6
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
-    6: '289df3f1ee82fc5b74b7ecce5c7486fdb6e7a41591127e3f13714387a3947487',
-    5: '4765d4c7207c5cf3cedfb31d0123120774d9d7777fad84d99b2cdb0905d38335',
+    6: '9a67901a48ef58ac68b288fc37206df71adcbfa72cf6a5834196e116afdf5ad7',
+    5: 'f0271ed683853628ee679dc7cf169137ae8ca15e30538069128e8350e40ccb40',
     4: '4765d4c7207c5cf3cedfb31d0123120774d9d7777fad84d99b2cdb0905d38335',
     3: '78fb1bb80754aa9c0311f14596ac58a1663457d27b88da3a1e3dedfc9a3f91b5',
 }
@@ -337,9 +338,11 @@ def _entrees_du_livrable(calepinage, langue='fr', sections=None,
     from .layout import empreinte_document
     from .versions import instant_de_la_pose
 
+    from apps.parametres.selectors import facteur_co2_reseau
+
     servi = _resultat_servi(calepinage)
     company = getattr(calepinage, 'company', None)
-    return {
+    entrees = {
         'document': empreinte_document(getattr(calepinage, 'roof_layout', None)),
         'simulation': _simulation_servie(calepinage, servi),
         'resultat': _resultat_imprime(servi, calepinage),
@@ -366,6 +369,12 @@ def _entrees_du_livrable(calepinage, langue='fr', sections=None,
         'etat': etat_de_conception(calepinage),
         'rendu': VERSION_RENDU,
     }
+    # ACAL765 — la clé n'existe qu'avec un facteur réglé et sourcé : sans
+    # lui, les empreintes déjà remises ne bougent pas.
+    co2 = facteur_co2_reseau(company)
+    if co2:
+        entrees['co2'] = co2
+    return entrees
 
 
 def empreinte_des_entrees(calepinage, langue='fr', sections=None,
