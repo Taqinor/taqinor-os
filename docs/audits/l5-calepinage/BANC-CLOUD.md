@@ -127,3 +127,21 @@ Une section par branche, ajoutée à chaque verdict.
 - **Non vérifié** : durée réelle dans un navigateur et en CI ; les 255 autres fichiers vitest d'`apps/web` ; rendu visuel du plan de pose.
 
 **Remarque commune aux juges** : `frontend/src/pages/ventes/ToitureDesign.calepinage.test.jsx` a été vu instable sous charge par deux juges indépendants (tests « lecture seule → aucun brouillon » et « ACAL945 réseau coupé »), vert seul sur la base : instabilité de la base, pas des branches.
+
+### `lot69/cloud2-choix-article-restes` @ `3911d5ec37`, fusionnée sur `ffbd2de254` — **NE PEUT PAS ENTRER**
+
+- **Rouge apporté n° 1** : `apps.calepinage.tests.test_api_sync_devis.ChoixDuCalepinageTest.test_deux_onduleurs_au_devis_la_carte_et_la_mise_a_jour_lisent_la_meme_ligne` (l. 639) — `ecarts` non vide au lieu de `[]`. Vert sur la base, rouge sur la branche seule (pas un effet de la fusion). Cause : `arbitrage_devis.py::_ecart` / `_onduleurs_a_cote` fait désormais un écart d'un second modèle d'onduleur à côté du désigné (commit « un second onduleur à côté du désigné est montré et se tranche ») ; le test existant (« rien à choisir ») n'a pas été aligné. À trancher par l'auteur : le comportement voulu ou le test.
+- **Rouge apporté n° 2** : `python scripts/check_openapi_schema.py` — composant `PompeGardeeEnum` absent de `docs/openapi-schema.yml` (`views/pompage.py::_champs_corps`, champ `pompe_gardee`). Remède : `--write` puis commit.
+- **Conflits** : 2, mécaniques — `contract_samples/calepinage_ecarts_devis.json` (« pourquoi » : les deux côtés insèrent une phrase, les deux gardées) ; `empreinte_livrable.py` (base puis `garde_rendu.py` → `7c7603e96c64…`).
+- **Migrations** : aucune.
+- **Tests rejoués sur Postgres** : 44 modules Django → 1 313 tests, 1 échec (ci-dessus) ; vitest `features/calepinage/pompage` 76/76 ; `node --test` 4 737, 0 échec ; eslint, flake8, `lint-imports`, forme, placement, arrondis, dérogations, erreurs et paramètres frontend : verts.
+- **Lecture** : pas de prix d'achat, pompe du devis lue bornée à la société, aucun test retiré. Optionnel, non exécuté : `choix_article.py::poser_l_article` avec `choisi` supprime les lignes jumelles, prix saisi compris, et ne dit que « une seule reste ».
+- **Non vérifié** : suite complète ; rejeu sur la base `1e42e5cf2f`.
+
+### `lot69/cloud2-perf-grand` @ `5b0168ef28`, fusionnée sur `1e42e5cf2f` — **NE PEUT PAS ENTRER** (sauf accord écrit du fondateur)
+
+- **Raison : un plafond PRODUIT est relevé sans décision écrite.** `apps/web/src/scripts/roofPro11/limiteModules.ts:11` : la limite de « Remplir automatiquement » n'est plus lue dans `frontend/e2e/calepinage-perf.limite.json` (`limite_modules: 500`) mais vaut une constante `PLAFOND_MODULES = 2000`. Dans l'atelier ERP : 500 → 2 000 par zone ; hors ERP (où le fichier n'était pas lu) un plafond de 2 000 apparaît là où il n'y en avait aucun.
+- **Contre la spec** : ACAL891 (`docs/plans/PLAN_AUDIT_CALEPINAGE.md:1337`) veut la limite « lue d'un JSON, jamais écrite à la main » ; l'acceptation `2026-12-20-ee0681622.md:32` demande une mesure sur un poste réel avant de la relever. La « décision du 23/10 » citée par le commit porte sur le plafond dur de dimensionnement et de dessin ; aucune décision relevant la limite de Remplir n'a été trouvée, D-ACAL-370 à 373 comprises. Les mesures du 20/12 à 2 000 (400 ms, sans GPU) sont dans le JSON, qui les dit « indication seulement ».
+- **Conflits** : aucun. **Migrations** : aucune.
+- **Tests rejoués** : vitest `apps/web/src/scripts/roofPro11` 61 fichiers, 2 525 / 2 525 ; `npm run check` rc 0 ; `node --test` 4 737, 0 échec ; gardes verts. Aucune borne de TEST relevée, aucun test retiré ; `layoutEditor.test.ts` fige la nouvelle phrase et 2 000.
+- **Non vérifié** : les chiffres « moteur seul, 137 ms / 152 ms à 2 158 modules » du commit ; la spec e2e de performance ; le refus à l'écran.
