@@ -196,3 +196,20 @@ Les quatre premiers verdicts venaient de juges Sonnet. Relus par un vérificateu
 - `cloud7-taches` : le test instable est une fuite d'état entre tests (clé « poste » jamais retirée, pas de `localStorage.clear()`), pas une écriture en lecture seule ; déduit par lecture. D-ACAL-358 ajoute au rapport d'étude la ligne « CO₂ évité la première année », seulement si la société a réglé un facteur ET sa source.
 - `cloud6-resultats-serveur` : route `ne-plus-retenir` sous `PeutGererCalepinage`, objet filtré par société, verrou → 409 ; aucun GET n'écrit ; nouvelles clés sans prix ni marge ; contrat et instantané OpenAPI concordent avec ce que le front lit.
 - Non vérifié par ce passage : suites et gardes non rejouées ; page client non rendue.
+
+### `lot69/docs-107` @ `61c0f718c6` (sur `ffbd2de254`), rejouée @ `ac2e1d0ac5` (sur `54d65502cb`) — **NE PEUT PAS ENTRER**
+
+- **Rouge apporté (présent sur les deux têtes)** : `node --test`, `e2eHooks.test.mjs` « aucun data-testid="cal-*" hors contrat » — `hooks hors contrat : cal-docs-public (ColonneDocuments.jsx), cal-doc-public (PanneauDocuments.jsx)`. La branche ajoute ces deux `data-testid` sans les déclarer au contrat (4 748 tests, 1 échec ; la base : 0 échec). Remède : les inscrire au contrat des hooks.
+- Sur `61c0f718c6` seulement : `check_forme_code` C20 (`PanneauDocuments.test.jsx`, 2 022 lignes, +33 net) — **corrigé** par la branche dans `ac2e1d0ac5` (garde vert).
+- **Conflit** : un seul, `calepinage/services/empreinte_livrable.py` (`EMPREINTE_DU_RENDU[4]`) : prendre la base puis `garde_rendu.py`.
+- **Migrations** : aucune.
+- **Tests rejoués sur Postgres** (`ac2e1d0ac5`) : 43 modules Django → 1 069 tests verts, + 18 modules visant les fichiers ajoutés → 402 verts (1 sauté) ; vitest `calepinage/documents` 112/112 ; flake8, `lint-imports`, forme, placement, OpenAPI, arrondis, dérogations, erreurs et paramètres frontend : verts.
+- **À trancher** : `empreinte_livrable.py:84`, `VERSION_RENDU` reste à 4 alors que le texte imprimé change (`gabarit_document.py::document_html` passe tout le corps par `sans_jargon_interne`) ; si le 4 est déployé, une version remise pourrait être resservie avec l'ancien texte. Même remarque que pour `cloud4-obstacles`.
+- **Non vérifié** : le diff des commits ajoutés après `61c0f718c6` n'a pas été relu ; ~85 autres modules ; rendu visuel des PDF.
+
+### `lot69/cloud-reviser` @ `add655c94e` (contient `reviser-rapide` `187cc0bf75`), sur `1e42e5cf2f` puis `54d65502cb` — **NE PEUT PAS ENTRER** (sauf acceptation explicite des écarts de requêtes)
+
+- **(a) Fusion et tests** : aucun conflit sur les deux bases, aucune migration ; 42 modules Django → 948 tests, 0 rouge ; vitest 44 fichiers 1 445/1 445 ; `node --test` 0 échec ; gardes verts **sauf flake8** : E501 `apps/ventes/tests/test_payload_paliers_batterie.py:989` (135 > 120), ligne introduite par `187cc0bf75` — la commande de la CI sort rc 1. À couper avant toute entrée.
+- **(b) Critère « un GET sur un brouillon à jour ne gagne aucune requête » : non tenu** (mesures du banc avant fusion, non remesurées ici) : détail d'une version 2 23 → 28 ; `/proposal/` 15 → 21 ; devis relié à un calepinage 25 → 65. `test_budget_d_une_lecture_de_revision_a_jour` tolère ces surcoûts (≤ 5, ≤ 6, ≤ 6, ≤ 10) : il est vert sans faire respecter le critère.
+- **Lecture, à connaître** : `domain/etudes_revision.py::_recalculer_ou_retirer` — un simple téléchargement peut retirer l'étude d'un BROUILLON si le moteur échoue (voulu, documenté ; devis envoyés exclus par le statut) ; `terminer_avant_envoi` peut calculer en synchrone pendant l'envoi ; le contrôle « journal ERROR R6-N1 » est retiré du fichier de test, remplacé d'après leur nom par des tests `d2`/`d3` non relus.
+- **Non vérifié** : ~115 autres modules (moteur C&I, pompage, agricole, facturation) ; aucun essai à l'écran ni avec un worker Celery réel.
