@@ -215,4 +215,49 @@ describe('toits-110 — un contour en cours qui se croise n’est jamais transmi
     tracer(...TROIS, [14, 6], [14, 16]);
     expect(dernier().outline).toEqual(attendu(...TROIS, [14, 6], [14, 16]));
   });
+
+  // Un vrai double-clic = deux `click` au même point puis un `dblclick` (MapLibre).
+  const doubleCliquer = (x: number, y: number) => {
+    tracer([x, y], [x, y]);
+    dbl(...coin(x, y));
+  };
+  const statut = () => document.getElementById('rp9-status')!.textContent;
+  const QUATRE: Array<[number, number]> = [[0, 0], [12, 1], [11, 9], [-1, 8]];
+
+  it.each([
+    ['antihoraire', QUATRE],
+    ['horaire', [QUATRE[0], QUATRE[3], QUATRE[2], QUATRE[1]]],
+  ])('double-clic sur le 4ᵉ coin (sens %s) : pan fermé à 4 coins exacts', (_sens, coins) => {
+    monter();
+    tracer(...coins.slice(0, 3));
+    doubleCliquer(...coins[3]);
+    expect(dernier().pans).toEqual([attendu(...coins)]);
+    expect(dernier().outline).toEqual(attendu(...coins));
+  });
+
+  it.each([
+    ['antihoraire', QUATRE],
+    ['horaire', [QUATRE[0], QUATRE[3], QUATRE[2], QUATRE[1]]],
+  ])('dernier coin doublé (sens %s) puis « Terminer » : fermé, jamais « se croise »', (_sens, coins) => {
+    monter();
+    tracer(...coins, coins[3]);
+    press('rp9-finish');
+    expect(statut()).not.toMatch(/crois/);
+    expect(dernier().pans).toEqual([attendu(...coins)]);
+  });
+
+  it('double-clic en premier geste : ni contour fermé ni contour transmis', () => {
+    monter();
+    doubleCliquer(0, 0);
+    expect(dernier().pans).toEqual([]);
+    expect(dernier().outline).toEqual([]);
+  });
+
+  it('un coin puis double-clic sur un 2ᵉ : ni contour fermé ni contour transmis', () => {
+    monter();
+    tracer([0, 0]);
+    doubleCliquer(10, 0);
+    expect(dernier().pans).toEqual([]);
+    expect(dernier().outline).toEqual([]);
+  });
 });

@@ -48,6 +48,11 @@ function distincts(m: readonly Pt[]): number[] {
   return m.map((_, i) => i).filter((i) => i === 0 || ecartM(m[i], m[i - 1]) >= CONTACT_M);
 }
 
+/** `p` répète-t-il le dernier coin (les deux `click` d'un double-clic) ? Il n'est alors jamais posé. */
+export function repeteLeDernier(coins: readonly LngLat[], p: LngLat): boolean {
+  return coins.length > 0 && distincts(enMetres([coins[coins.length - 1], p])).length < 2;
+}
+
 /** Le refus du coin `p` posé après `coins`, ou `null` s'il est posable. */
 export function refusCoin(coins: readonly LngLat[], p: LngLat): string | null {
   if (coins.length < 2) return null;
