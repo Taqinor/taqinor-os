@@ -284,6 +284,7 @@ class ElectriqueActionsMixin:
             'CalepinageControleChaine', 'calepinage_controle_chaine.json'))
     @action(detail=False, methods=['post'], url_path='controle-chaine',
             permission_classes=[PeutVoirCalepinage],
+            PERMISSIONS_ECRITURE_PAR_ACTION={'controle_chaine': CAL_VOIR},  # lot 69 : lire suffit, rien n'est écrit
             parser_classes=PARSEURS_JSON)  # api-fuzz #1523 : entiers = JSON
     def controle_chaine(self, request):
         """ACAL627 — le verdict d'UNE chaîne sans dessin ; rien n'est écrit.

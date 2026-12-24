@@ -725,6 +725,17 @@ class EvaluationEnLectureSeule(BaseValidation):
         self.assertEqual(self._poster(self._compte('eval_ailleurs_2', [CAL_VOIR], ailleurs))[0].status_code, 404)
         self.assertEqual(self._poster(self._compte('eval_sans_droit_2', []))[0].status_code, 403)
 
+    def test_controle_rapide_d_une_chaine_meme_garde(self):
+        """Même règle que l'évaluation : lire suffit ; corps vide = 400 nommé, donc la garde est passée."""
+        self.url = url_detail(self.calepinage.pk).replace(f'{self.calepinage.pk}/', 'controle-chaine/')
+        lecteur = self._compte('chaine_lecteur', [CAL_VOIR])
+        with mock.patch('celery.app.task.Task.apply_async') as tache:
+            reponse, ecritures = self._poster(lecteur)
+        tache.assert_not_called()
+        self.assertEqual((reponse.status_code, ecritures), (400, []), reponse.data)
+        self.assertIn('temperature_min_c', reponse.data)
+        self.assertEqual(self._poster(self._compte('chaine_sans_droit', []))[0].status_code, 403)
+
     def test_les_ecritures_voisines_gardent_leur_refus(self):
         lecteur = self._compte('voisin_lecteur', [CAL_VOIR])
         self.assertEqual(lecteur.post(url_entree(self.calepinage.pk), {'dc_m': 33}, format='json').status_code, 403)
