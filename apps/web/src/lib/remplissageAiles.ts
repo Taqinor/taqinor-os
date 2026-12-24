@@ -185,3 +185,18 @@ export function auMieuxDesAiles<T extends { cx: number; cy: number }, O extends 
   });
   return ailes.length > deja.length ? ailes : deja;
 }
+
+/** La pose par ailes mise en grille (cotes de la pose dominante) si elle loge plus que `meilleure`, sinon rien. */
+export function grilleDesAiles<G extends { panels: { cx: number; cy: number }[] }>(
+  meilleure: G,
+  grilles: { portrait: G; landscape: G },
+  wattParPanneau: number,
+  pan: PanAPaver,
+  poses: PoseAile<'portrait' | 'landscape'>[],
+): (G & { count: number; kwc: number }) | undefined {
+  const ailes = auMieuxDesAiles(meilleure.panels, pan, poses);
+  if (ailes === meilleure.panels) return undefined;
+  const portraits = (ailes as PanneauAile<'portrait' | 'landscape'>[]).filter((p) => p.orient === 'portrait').length;
+  const dominante = portraits * 2 >= ailes.length ? grilles.portrait : grilles.landscape;
+  return { ...dominante, count: ailes.length, kwc: (ailes.length * wattParPanneau) / 1000, panels: ailes };
+}

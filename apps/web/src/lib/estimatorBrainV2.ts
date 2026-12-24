@@ -36,7 +36,7 @@
 import { distToBoundary, geodesicAreaM2, geodesicPerimeterM, pointInPolygon, type LngLat } from './roof';
 import { obstructionOverlapM2 } from './recouvrementObstacles';
 import { makeClearanceAt, makeHitsObstruction, makeCellInside, makeCellTests, latticeDims } from './estimatorBrainGeom';
-import { PANEL2_WATT, PERIMETER_SETBACK_M, cotesDePavage, resolveSetbacks, extremityTotalM, type Panel2Module, type PerimeterSetbacks } from './roofPro2';
+import { PANEL2_WATT, PERIMETER_SETBACK_M, cotesDePavage, resolveSetbacks, extremityTotalM, type Panel2Module, type PerimeterSetbacks } from './roofPro2'; import { auMieuxDesAiles } from './remplissageAiles';
 import { projectRingENU, ringUVBounds, uvToENU } from './roofGrid';
 import { chassisApplicable, dimensionsChassis, developperChassis, panVide, type ChassisPose, type OptionChassis } from './estimatorBrainV2Blocs'; // ACAL583
 import { YIELD_TABLE } from './yieldTable';
@@ -1402,10 +1402,10 @@ export function packConfig(ring: LngLat[], latitudeDeg: number, opts: PackOption
     if (eastWest) return (mixedMemo = best);
     const cP = cellFor(moduleLongM, moduleCourtM);
     const cL = cellFor(moduleCourtM, moduleLongM);
-    const panels = packMixedCells(ringENU, obstructionsENU, azimuthDeg, setbacks, cP, cL, clearanceM, overhangM, opts.obstructionClearancesM);
+    const pan = { anneau: ringENU, azimutDeg: azimuthDeg, obstructions: obstructionsENU, degagementsM: opts.obstructionClearancesM, degagementM: clearanceM, retraits: setbacks, debordM: overhangM, tolM: EDGE_EPS_M, jeuColonneM: colGapM };
+    const panels: PackedPanel[] = auMieuxDesAiles(packMixedCells(ringENU, obstructionsENU, azimuthDeg, setbacks, cP, cL, clearanceM, overhangM, opts.obstructionClearancesM), pan, [{ orient: 'portrait' as const, largeurM: cP.rowWidthM, profondeurM: cP.cellDepthM, pasRangeeM: cP.pitchM }, { orient: 'landscape' as const, largeurM: cL.rowWidthM, profondeurM: cL.cellDepthM, pasRangeeM: cL.pitchM }]); // lot 69 : L / T par ailes
     if (panels.length <= best.count) return (mixedMemo = best);
-    // Pose DOMINANTE = celle du plus grand nombre de panneaux : elle porte les
-    // dimensions/pas de la grille ; chaque panneau garde SA pose dans `orient`.
+    // Pose DOMINANTE (la plus nombreuse) : elle porte les cotes de la grille ; chacun garde SON `orient`.
     let nPortrait = 0;
     for (const p of panels) if (p.orient === 'portrait') nPortrait++;
     const dominant: PanelLayoutOrient = nPortrait * 2 >= panels.length ? 'portrait' : 'landscape';

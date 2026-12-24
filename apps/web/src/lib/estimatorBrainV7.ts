@@ -31,6 +31,7 @@
  */
 import { type LngLat } from './roof';
 import { centroidLngLat } from './roofGrid';
+import { contourRentrant } from './remplissageAiles';
 import { PERIMETER_SETBACK_M, cotesDePavage, retraitsSaisis, type Panel2Module, type PerimeterSetbacks } from './roofPro2';
 import { rognerParArete } from './roofSetbackEdge'; // CALX95 câblage
 import { PANEL2_WATT, type ConfigFamily, type PackResult, type EastWestGeometry, type TariffGrid, annualSavingsMad, aspectForAzimuth, billToAnnualKwh, neededPanelsForTarget, optimalSouthTiltDeg, packConfig, roofDominantAzimuthDeg, specificYield, tariffForCity } from './estimatorBrainV2';
@@ -362,10 +363,10 @@ function tiltCandidates(ctx: SolveCtx, locked: number | undefined, orientation: 
   if (orientation === 'eastwest') return [...EW_TILTS];
   return matrixTiltGrid(ctx.latitudeDeg);
 }
-function layoutCandidates(locked: LayoutAxis | undefined): LayoutAxis[] {
-  // PV62 — 'mixed' n'est PAS balayé en AUTO (coût du pavage fin) : il n'apparaît que
-  // verrouillé, via la puce « Mixte ». Le balayage libre reste identique à avant.
-  return locked ? [locked] : ['portrait', 'landscape'];
+function layoutCandidates(locked: LayoutAxis | undefined, ailes: boolean): LayoutAxis[] {
+  // PV62 — 'mixed' coûte un pavage fin : en AUTO il n'est balayé que sur un contour à coin
+  // rentrant (lot 69, pose par ailes). Sur un toit convexe le balayage reste identique.
+  return locked ? [locked] : ailes ? ['portrait', 'landscape', 'mixed'] : ['portrait', 'landscape'];
 }
 function marginCandidates(locked: MarginAxis | undefined, setbacksM?: Partial<PerimeterSetbacks>): MarginAxis[] {
   return locked ? [locked] : retraitsSaisis(setbacksM) ? ['keep'] : ['keep', 'remove']; // ACAL1902
@@ -377,7 +378,8 @@ function solveConstrained(ctx: SolveCtx, locks: AxisLocks, turned: boolean): Liv
   let winner: LiveConfigEval | null = null;
   for (const orientation of orientationCandidates(ctx, locks.orientation, turned)) {
     for (const tiltDeg of tiltCandidates(ctx, locks.tiltDeg, orientation)) {
-      for (const layout of layoutCandidates(locks.layout)) {
+      const ailes = orientation !== 'eastwest' && !ctx.chassis && contourRentrant(ctx.ring);
+      for (const layout of layoutCandidates(locks.layout, ailes)) {
         for (const margin of marginCandidates(locks.margin, ctx.setbacksM)) {
           const e = bestForOrientation(ctx, orientation, tiltDeg, layout, margin);
           if (!winner || betterLive(e, winner)) winner = e;
@@ -517,18 +519,19 @@ export function solveLive(
   // vaut alors ~110 % au MÊME rendement PVGIS que la production. Le plafond d'économies
   // reste intact : posé = min(besoin, ce qui tient), jamais au-delà du besoin.
   const seedNeed = neededPanelsForTarget(target, latitudeDeg);
-  const globalSeed = solveConstrained({ ...baseCtx, effectiveNeed: seedNeed, cache: new Map() }, {}, hasAlignedChoice);
+  const cache = new Map<string, PackResult>(); // un seul cache : les pavages ne dépendent pas du besoin (lot 69 : un L les paie plus cher)
+  const globalSeed = solveConstrained({ ...baseCtx, effectiveNeed: seedNeed, cache }, {}, hasAlignedChoice);
   const neededPanels = neededPanelsForTarget(target, latitudeDeg, globalSeed.perPanelYield);
   const effectiveNeed = lockedNeed ?? neededPanels;
 
-  const ctx: SolveCtx = { ...baseCtx, effectiveNeed, cache: new Map<string, PackResult>() };
+  const ctx: SolveCtx = { ...baseCtx, effectiveNeed, cache };
 
   const winner = solveConstrained(ctx, geomLocks, hasAlignedChoice);
 
   // Optimum GLOBAL = tous axes libres, besoin dérivé de la facture (recalé W72).
   let globalWinner = winner;
   if (Object.values(geomLocks).some((v) => v != null) || effectiveNeed !== neededPanels) {
-    const globalCtx: SolveCtx = { ...ctx, effectiveNeed: neededPanels, cache: new Map() };
+    const globalCtx: SolveCtx = { ...ctx, effectiveNeed: neededPanels };
     globalWinner = solveConstrained(globalCtx, {}, hasAlignedChoice);
   }
 

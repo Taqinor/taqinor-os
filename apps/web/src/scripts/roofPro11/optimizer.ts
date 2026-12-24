@@ -1334,7 +1334,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const slopeLenM = fg.orientation === 'portrait' ? PANEL2_LONG_M : PANEL2_SHORT_M;
     const rowWidthM = fg.orientation === 'portrait' ? PANEL2_SHORT_M : PANEL2_LONG_M;
     return {
-      panelOrientation: fg.orientation,
+      panelOrientation: (fg.panels as PanelGrid['panels']).some((p) => p.orient) ? 'mixed' : fg.orientation, // lot 69 : pose par ailes
       count: fg.count,
       kwc: fg.kwc,
       rowPitchM: fg.rowPitchM,
