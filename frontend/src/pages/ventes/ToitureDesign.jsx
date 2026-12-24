@@ -62,7 +62,8 @@ import { suivreSimulationDuServeur } from '../../features/calepinage/production/
 // bandeau de reprise. Logique pure, voir l'en-tête de ce module.
 import { creerGestionnaireBrouillon, estPanneReseau } from '../../features/calepinage/brouillon'
 import { messageRefus } from '../../features/calepinage/commun/refusServeur' // ACAL2167 (b) — le motif nommé du 400
-import { ECRITURE_LENTE, MESSAGE_ENREGISTREMENT_EXPIRE, ecrireOuRelire, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
+import { MESSAGE_ENREGISTREMENT_EXPIRE, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
+import { ecrireConception, messageResyncSansCode, resynchroniserOuRetrouver } from '../../features/calepinage/atelier/ecrituresAtelier'
 import { creerStockageMiroir, nomCompletUtilisateur, sansVue, empreinteSansVue, suivreGestes } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
 import { creerGardeReleve } from '../../features/calepinage/gardeReleve' // ACAL1347 — une seule garde du relevé
 import { appliquerSectionEcrite } from '../../features/calepinage/useDocumentCalepinage' // ACAL1816
@@ -737,7 +738,7 @@ function AtelierToiture({
     if (!devisSynchronise || !calepinageId) return true
     try {
       const charge = varianteId ? { ...corps, devis: Number(devisSynchronise) } : corps
-      const res = await calepinageApi.calepinages.syncDevis(calepinageId, charge)
+      const res = await resynchroniserOuRetrouver(calepinageId, charge)
       const donnees = res?.data ?? {}
       setAvertissementsSync(Array.isArray(donnees.avertissements) ? donnees.avertissements : [])
       setBloquageSync(null)
@@ -763,7 +764,7 @@ function AtelierToiture({
       // resynchro du devis qui est refusée : le motif du SERVEUR, décodé par
       // le décodeur partagé (`refusDevis.js`), jamais « données invalides ».
       if (!code) {
-        setGenError(MESSAGE_RESYNC_RESEAU)
+        setGenError(messageResyncSansCode(err, MESSAGE_RESYNC_RESEAU))
         return refus('resynchronisation impossible (réseau)')
       }
       // Lot 2 critique #29 — refus ÉLECTRIQUE (422) : la liste des bloquants
@@ -876,12 +877,8 @@ function AtelierToiture({
       try {
         // ACAL23 — l'écriture COMPLÈTE porte If-Match = l'empreinte « document »
         // lue au boot puis remplacée par celle de chaque réponse 2xx.
-        const res = varianteId
-          ? await calepinageApi.calepinages.modifierVariante(calepinageId, varianteId, { roof_layout: layout })
-          // ACAL1905 — réponse trop lente : l'écran RELIT l'empreinte du serveur (l'écriture a pu aboutir) avant de parler.
-          : await ecrireOuRelire(() => calepinageApi.calepinages
-            .enregistrerLayoutCalepinageConditionnel(calepinageId, layout, empreinteDocument, ECRITURE_LENTE), calepinageId, empreinteDocument,
-          (relu) => relu != null && empreinteSansVue(relu) === empreinteSansVue(layout)) // la NÔTRE, pas celle d'un autre onglet
+        // ACAL1905 — réponse trop lente : l'écran RELIT le serveur (l'écriture a pu aboutir) avant de parler.
+        const res = await ecrireConception({ calepinageId, varianteId, paramsContexte, layout, empreinte: empreinteDocument })
         resultat = varianteId ? {} : (res?.data ?? {})
         heureReponse = res?.headers?.date || new Date().toISOString() // ACAL399
         passeOutre = res?.config?._passeOutre === true
@@ -1054,7 +1051,7 @@ function AtelierToiture({
   const renvoyerApresPanne = useEffectEvent(async ({ layout, empreinte }) => {
     setRenvoiReseau(null)
     try {
-      const res = await calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel(calepinageId, layout, empreinte, ECRITURE_LENTE)
+      const res = await ecrireConception({ calepinageId, varianteId, paramsContexte, layout, empreinte })
       const nouvelle = res?.data?.empreinte_document
       if (nouvelle) setEmpreinteEcrite(nouvelle)
       gestionnaireBrouillonRef.current?.effacer()
@@ -1069,7 +1066,7 @@ function AtelierToiture({
       const data = err?.response?.data
       setGenStatus(null)
       if (err?.response?.status === 409 && data?.code === 'document_modifie') setDocumentModifie({ detail: data.detail || MESSAGE_DOCUMENT_MODIFIE })
-      else setGenError(httpMessage(err?.response?.status ?? 0, data))
+      else setGenError(estDelaiDepasse(err) ? MESSAGE_ENREGISTREMENT_EXPIRE : httpMessage(err?.response?.status ?? 0, data))
     }
   })
   useEffect(() => {
