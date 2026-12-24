@@ -52,14 +52,15 @@
   gap: 6px;
   min-height: 32px;
   padding: 0 11px 0 9px;
-  border: 1px solid var(--ch-or);
+  border: 1px solid color-mix(in srgb, var(--ch-or) 45%, var(--ch-surface));
   border-radius: 999px;
   background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface));
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
-  color: var(--ch-texte-1);
+  color: color-mix(in srgb, var(--ch-or-texte) 66%, var(--ch-texte-1));
 }
+.chantiers-v2 .ch-toit__envoi svg { color: var(--ch-or-texte); }
 /* lot 3 (ACHT1407) — la pastille est un bouton quand un envoi attend : 32 px à
    l'œil (maquette), 48 px sous le pouce (zone d'appui étendue). */
 .chantiers-v2 button.ch-toit__envoi { position: relative; flex: none; }
@@ -153,7 +154,7 @@
   border-radius: 12px;
   background: var(--ch-navy);
   color: var(--ch-navy-texte);
-  font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1;
+  font-family: var(--font-brand); font-size: 13px; font-weight: 600; line-height: 1;
 }
 .chantiers-v2 .ch-toit__courante h1 small::before {
   content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ch-or);
@@ -166,14 +167,16 @@
 .chantiers-v2 .ch-toit__rang > span:first-child { flex: 1 1 auto; font-weight: 600; color: var(--ch-texte-1); }
 .chantiers-v2 .ch-toit__rang b { font: 700 14px var(--ch-police-titre); color: var(--ch-texte-1); }
 .chantiers-v2 .ch-toit__rang + .ch-toit__rang, .chantiers-v2 .ch-toit__grille + .ch-toit__rang { margin-top: 4px; }
-.chantiers-v2 .ch-toit__a-envoyer { display: inline-flex; align-items: center; gap: 4px; color: var(--ch-or-texte); }
+.chantiers-v2 .ch-toit__a-envoyer { display: inline-flex; align-items: center; gap: 4px; color: color-mix(in srgb, var(--ch-or-texte) 66%, var(--ch-texte-1)); }
+.chantiers-v2 .ch-toit__a-envoyer svg { color: var(--ch-or-texte); }
 .chantiers-v2 .ch-toit__a-envoyer svg,
 .chantiers-v2 .ch-toit__envoi svg,
 .chantiers-v2 .ch-toit__pied p svg { flex: 0 0 auto; width: 16px; height: 16px; }
 /* Le rang Check-list ouvre la liste entière : 18 px à l'œil, 44 px sous le pouce. */
 .chantiers-v2 .ch-toit__rang-lien { position: relative; width: 100%; padding: 0; border: 0; background: transparent; text-align: start; }
 .chantiers-v2 .ch-toit__rang-lien::before { content: ''; position: absolute; inset: -14px 0 -12px; }
-.chantiers-v2 .ch-toit__rang-lien > svg { flex: none; width: 16px; height: 16px; margin: 0 -4px 0 -6px; }
+/* Le chevron se loge dans la marge de la carte : le compteur reste aligné sur les autres. */
+.chantiers-v2 .ch-toit__rang-lien > svg { position: absolute; top: 1px; right: -12px; width: 12px; height: 16px; }
 .chantiers-v2 .ch-toit__grille { margin-top: -2px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 62px; gap: 6px; }
 /* lot 3 (ACHT1407) — tuiles de 62 px, rayon 12 : à prendre = appareil photo au
    trait doré et libellé ; « suivante » = tirets pleins de 2 px ; prise = la
@@ -209,12 +212,12 @@
 /* Verdict du tour 1 (forme 1) — libellé long : deux lignes, jamais coupé (« avant » et « après » se
    distinguent). L'icône et l'état (« suivante », « à envoyer ») partagent alors la première ligne. */
 .chantiers-v2 .ch-toit__tuile[data-long] > span { white-space: normal; text-wrap: balance; }
-.chantiers-v2 .ch-toit__tuile[data-long]:not([data-etat='prise']) {
+.chantiers-v2 .ch-toit__tuile[data-long]:not([data-etat='prise'], [data-etat='suivante']) {
   flex-flow: row wrap; align-content: center; justify-content: center; gap: 0 4px; padding: 0 2px;
 }
-.chantiers-v2 .ch-toit__tuile[data-long]:not([data-etat='prise']) > span { order: 1; flex: 0 0 100%; max-width: 100%; line-height: 14px; }
-.chantiers-v2 .ch-toit__tuile[data-long]:not([data-etat='prise']) > svg { width: 15px; height: 15px; }
-.chantiers-v2 .ch-toit__tuile[data-long]:not([data-etat='prise']) > small { line-height: 15px; }
+.chantiers-v2 .ch-toit__tuile[data-long]:not([data-etat='prise'], [data-etat='suivante']) > span { order: 1; flex: 0 0 100%; max-width: 100%; line-height: 14px; }
+.chantiers-v2 .ch-toit__tuile[data-long]:not([data-etat='prise'], [data-etat='suivante']) > svg { width: 15px; height: 15px; }
+.chantiers-v2 .ch-toit__tuile[data-long]:not([data-etat='prise'], [data-etat='suivante']) > small { line-height: 15px; }
 .chantiers-v2 .ch-toit__tuile[data-long] > .ch-toit__pastille[data-role='a-envoyer'] { position: static; width: 15px; height: 15px; min-width: 0; padding: 0; border: 0; background: transparent; }
 .chantiers-v2 .ch-toit__tuile[data-long][data-etat='prise'] > span:not(.ch-toit__illisible) { height: auto; padding-top: 12px; }
 /* Rejeu P4-1 (défaut 1) — image non chargée : dit en clair, au-dessus du libellé. */
@@ -238,7 +241,7 @@
 .chantiers-v2 .ch-toit__pastille[data-role='a-envoyer'] {
   left: 5px; width: 24px; border-radius: 8px; color: var(--ch-or-texte);
   background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ch-or) 45%, var(--ch-surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ch-or) 45%, var(--ch-surface)), 0 2px 6px color-mix(in srgb, var(--ch-navy) 18%, transparent);
 }
 .chantiers-v2 .ch-toit__pastille[data-role='a-envoyer'] svg { width: 15px; height: 15px; }
 .chantiers-v2 .ch-toit__tuile[data-etat='suivante'] {
@@ -246,6 +249,13 @@
   background: color-mix(in srgb, var(--ch-fond) 60%, var(--ch-surface));
 }
 .chantiers-v2 .ch-toit__tuile[data-etat='suivante'] > svg { width: 18px; height: 18px; }
+/* Maquette : « suivante » en 12 px SOUS le libellé, à distance du bord. */
+.chantiers-v2 .ch-toit__tuile[data-etat='suivante'] { gap: 1px; padding: 0 4px; }
+.chantiers-v2 .ch-toit__tuile[data-etat='suivante'] > small { font-size: 12px; line-height: 14px; }
+/* Libellé long : l'icône rejoint « suivante » sur la dernière ligne, « (avant) » reste lisible même sur trois lignes. */
+.chantiers-v2 .ch-toit__tuile[data-etat='suivante'][data-long] { flex-flow: row wrap; align-content: center; gap: 0 4px; padding: 0 2px; }
+.chantiers-v2 .ch-toit__tuile[data-etat='suivante'][data-long] > span { order: -1; flex: 0 0 100%; line-height: 14px; }
+.chantiers-v2 .ch-toit__tuile[data-etat='suivante'][data-long] > svg { width: 14px; height: 14px; }
 /* En file : la pastille en haut à gauche, le libellé et « à envoyer » dessous (jamais sous la pastille). */
 .chantiers-v2 .ch-toit__tuile[data-etat='en-file'] { justify-content: flex-end; gap: 0; padding-bottom: 3px; border-style: solid; border-color: var(--ch-or); }
 .chantiers-v2 .ch-toit__tuile small { font-size: 13px; font-weight: 700; line-height: 14px; color: color-mix(in srgb, var(--ch-or-texte) 62%, var(--ch-texte-1)); }
@@ -258,7 +268,8 @@
   line-height: 1.25;
 }
 .chantiers-v2 .ch-toit__case + .ch-toit__case { margin-top: -4px; }
-.chantiers-v2 .ch-toit__courante label.ch-toit__case { gap: 12px; }
+/* Plus précis que la règle des cases (gap 14 px) : libellés à x 84, comme la maquette. */
+.chantiers-v2 .ch-toit__courante label.ch-toit__case:has(> button[role='checkbox']) { gap: 12px; }
 .chantiers-v2 .ch-toit__case button[role='checkbox'] {
   width: var(--toit-cible);
   height: var(--toit-cible);
