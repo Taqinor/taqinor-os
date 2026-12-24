@@ -820,6 +820,16 @@ def porter_quantite(ligne, quantite):
     ligne.save(update_fields=['quantite'])
 
 
+def poser_quantite(ligne, quantite):
+    """QJR6 — l'ÉCRIVAIN SANCTIONNÉ d'une quantité EN MÉMOIRE (plan d'une taille).
+
+    Pose ``quantite`` TELLE QUELLE, SANS persister : la ligne est une copie de
+    travail ou pas encore enregistrée. La garde des quantités TAPÉES
+    (``quantite_manuelle``) reste chez l'appelant.
+    """
+    ligne.quantite = quantite
+
+
 def poser_prix_unitaire(ligne, prix):
     """QJR6 — l'ÉCRIVAIN SANCTIONNÉ d'un prix unitaire qui suit le catalogue.
 

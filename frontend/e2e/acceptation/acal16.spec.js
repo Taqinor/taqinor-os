@@ -376,7 +376,9 @@ async function confirmerApercu(page, c, nom, suivi) {
   await capturer(page, nom)
   // « Une simulation est en cours … Réessayez dans un instant » : le geste demandé par l'écran est rejoué, cinq fois au plus.
   suivi.attendre(new RegExp(`/calepinages/${c.id}/sync-devis/`), 409)
-  for (let essai = 1; ; essai += 1) {
+  let essai = 0
+  await expect.poll(async () => {
+    essai += 1
     const sync = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes(`/calepinages/${c.id}/sync-devis/`), { timeout: 300_000 })
     const depart = Date.now()
     // Le refus referme l'aperçu : la suite se fait au bouton « Réessayer » que l'écran propose.
@@ -384,11 +386,11 @@ async function confirmerApercu(page, c, nom, suivi) {
     const r = await sync
     const corps = await r.text()
     console.log(`[2178] confirmer (essai ${essai}) → ${r.status()} en ${Math.round((Date.now() - depart) / 1000)} s ${r.status() < 300 ? '' : corps.slice(0, 200)}`)
-    if (r.status() < 300) break
+    if (r.status() < 300) return true
     expect([r.status(), corps.includes('calepinage_occupe'), essai < 5], corps.slice(0, 400)).toEqual([409, true, true])
     await expect(page.getByText('Une simulation est en cours sur ce calepinage').first(), 'le refus est dit à l’écran').toBeVisible(T)
-    await page.waitForTimeout(8000)
-  }
+    return false
+  }, { timeout: 1_700_000, intervals: [8000] }).toBe(true)
   return texte
 }
 
@@ -488,7 +490,7 @@ etape('L74.2178-ONDULEUR-CALEPINAGE-BATTERIE-DEVIS', ['ACAL2178'], async (o) => 
     await encorePosee('après la mise à jour')
     if (ecarts.length) { await question.scrollIntoViewIfNeeded(); await capturer(page, 'L74-ACAL2178-question-restee') }
     const lu = page.getByRole('button', { name: 'J’ai lu' })
-    if (await lu.isVisible()) { await lu.click(); await page.waitForTimeout(5000); await encorePosee('après « J’ai lu »'); await capturer(page, 'L74-ACAL2178-apres-lu') }
+    if (await lu.isVisible()) { await lu.click(); await expect(lu).toBeHidden(T); await encorePosee('après « J’ai lu »'); await capturer(page, 'L74-ACAL2178-apres-lu') }
     await ouvrirAtelier(page, c.id)
     await page.getByTestId('cal-etape-documents').click()
     await encorePosee('après rechargement')

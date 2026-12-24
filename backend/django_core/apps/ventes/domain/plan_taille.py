@@ -20,7 +20,7 @@ import copy
 import logging
 from collections import Counter
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 logger = logging.getLogger(__name__)
 
@@ -99,8 +99,8 @@ def _famille(role):
 def _au_prix_catalogue(ligne):
     prix = getattr(getattr(ligne, 'produit', None), 'prix_vente', None)
     return (prix is not None and not getattr(ligne, 'prix_manuel', False)
-            and _decimal(ligne.prix_unitaire).quantize(Decimal('0.01'))
-            == _decimal(prix).quantize(Decimal('0.01')))
+            and _decimal(ligne.prix_unitaire).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+            == _decimal(prix).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
 
 
 def _saisie_a_la_main(ligne):
@@ -240,7 +240,8 @@ class _Atelier:
 
     @staticmethod
     def _poser(ligne, kit, variante):
-        ligne.quantite = _decimal(kit.quantite)
+        from apps.ventes.domain.lignes import poser_quantite
+        poser_quantite(ligne, _decimal(kit.quantite))
         if variante is not None:
             ligne.variante = variante
 
@@ -255,6 +256,7 @@ class _Atelier:
 
     def _ajuster(self, groupe, total, forcer):
         """Porte la somme de ``groupe`` à ``total`` par ses lignes libres, la plus grosse d'abord."""
+        from apps.ventes.domain.lignes import poser_quantite
         libres = sorted((li for li in groupe if forcer or not getattr(li, 'quantite_manuelle', False)),
                         key=_qte, reverse=True)
         ecart = _decimal(total) - _somme(groupe)
@@ -263,7 +265,7 @@ class _Atelier:
                 break
             nouvelle = max(Decimal(0), _qte(ligne) + ecart)
             ecart -= nouvelle - _qte(ligne)
-            ligne.quantite = nouvelle
+            poser_quantite(ligne, nouvelle)
             if nouvelle == 0:
                 self._retirer(ligne)
         return ecart == 0
@@ -334,6 +336,7 @@ class _Atelier:
 
     def batteries(self):
         from apps.ventes.domain.catalogue import _batterie_compatible, _plage_batterie_de_l_onduleur
+        from apps.ventes.domain.lignes import poser_quantite
         if 'avec' not in self.options:
             return
         actuelles = [li for li in self.famille('batterie', 'avec') if li.produit is not None]
@@ -357,7 +360,7 @@ class _Atelier:
                 (kit, None if any(li.variante == '' for li in actuelles) or not self.deux else 'avec')
                 for kit in voulues])
         elif modules:
-            max(actuelles, key=_qte).quantite = Decimal(modules)
+            poser_quantite(max(actuelles, key=_qte), Decimal(modules))
         if modules:
             self.plan.batterie_modules = modules
 
