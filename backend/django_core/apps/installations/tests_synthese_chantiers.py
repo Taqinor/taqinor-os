@@ -561,11 +561,11 @@ class ToutesTranchesExigiblesTests(TestCase):
 
     def test_meme_tranche_jamais_deux_fois(self):
         """Deux jalons pour la même tranche, un jalon d'acompte en plus de la
-        règle sans jalon, un second chantier du même devis : une fois."""
+        règle sans jalon : une fois. (Un second chantier sur le même devis est
+        interdit par ``installation_unique_devis_par_societe`` : cas sans objet.)"""
         self._jalon('acompte', 'etude')
         self._jalon('intermediaire', 'appro')
         self._jalon('intermediaire', None)
-        self._chantier(Installation.Statut.SIGNE, client=self.devis.client, devis=self.devis)
         self.assertEqual([t['cle'] for t in self._tranches()], ['acompte', 'materiel'])
 
     def test_jalon_non_atteint_et_chantier_cloture(self):

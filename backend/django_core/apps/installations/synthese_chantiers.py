@@ -158,6 +158,20 @@ def _tranche_du_jalon(nature, phase, tranches, prises):
         next((i for i, t in libres if t['type'] == nature and _base(t) not in exclues), None))
 
 
+def _etats_des_ventes(devis, user):
+    """``etat_vente_map`` sous UN mémo de configuration : l'échéancier relit
+    le profil société à chaque devis, mémorisé seulement pendant une requête
+    HTTP (``core.request_cache``). Hors requête (tâche planifiée, appel
+    direct), sans ce mémo : une requête de plus PAR VENTE. Dans une requête,
+    le mémo déjà ouvert est gardé tel quel. Lecture seule, rien n'est écrit."""
+    from apps.ventes.selectors import etat_vente_map
+    from core import request_cache
+    if request_cache.is_active():
+        return etat_vente_map(devis, user)
+    with request_cache.request_scope():
+        return etat_vente_map(devis, user)
+
+
 def _tranches_dues(company, user, chantiers):
     """ACHT1530 — ``{installation_id: [{cle, libelle, montant Decimal}]}`` :
     LA lecture des tranches exigibles et non payées, facturées ou non.
@@ -170,7 +184,6 @@ def _tranches_dues(company, user, chantiers):
     chantiers du même devis, ne la comptent pas deux fois). Requêtes en nombre
     constant : les jalons, les factures en lot, l'état des ventes en lot.
     Aucun contrôle de droit ici : l'appelant masque."""
-    from apps.ventes.selectors import etat_vente_map
     chantiers = [c for c in chantiers if c.company_id == company.pk and not c.annule]
     if not chantiers:
         return {}
@@ -205,7 +218,7 @@ def _tranches_dues(company, user, chantiers):
     concernes = list({c.pk: c for c, _n, _p in demandes}.values())
     prefetch_related_objects(concernes, *(f'devis__factures__{r}' for r in _RELATIONS_FACTURE))
     devis = {c.devis_id: c.devis for c in concernes}
-    etats = etat_vente_map(list(devis.values()), user)
+    etats = _etats_des_ventes(list(devis.values()), user)
     ventes = {pk: _tranches_de_la_vente(d, etats.get(pk) or {}) for pk, d in devis.items()}
     prises, dues = {}, {}
     for c, nature, phase in demandes:
