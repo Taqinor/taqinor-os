@@ -19,6 +19,7 @@ vi.mock('../ui/confirm', () => ({ toast: { success: vi.fn(), error: vi.fn() } })
 vi.mock('../components/MapView', () => ({ default: ({ markers }) => <ul data-testid="carte-doublure">{markers.map((m) => <li key={m.id} data-lat={m.lat} data-lng={m.lng}>{m.label}</li>)}</ul> }))
 
 import PlanificationPage, { OutilsChantierTab } from '../pages/installations/PlanificationPage'
+import { decaler } from '../pages/installations/PlanningSemaine.helpers'
 import { renderAvecAuth } from './renderAvecAuth'
 import { reponseContrat } from './fixtures/contractSamples'
 
@@ -138,7 +139,7 @@ export const ouvrirRemede = async () => {
 // Un remède de la semaine servie tombe la semaine suivante, que le serveur sert sans conflit.
 export const deuxSemaines = (d, date = '2026-12-29') => {
   d.conflits[0].remede = { ...d.conflits[0].remede, date, equipe_id: d.equipes[1].equipe_id, equipe_nom: d.equipes[1].nom }
-  const jours = d.jours.map((_, i) => ({ date: new Date(Date.UTC(2026, 11, 28 + i)).toISOString().slice(0, 10) }))
+  const jours = d.jours.map((_, i) => ({ date: decaler('2026-12-28', i) }))
   const suivante = { ...lot3(), debut: '2026-12-28', jours, conflits: [], indisponibilites: [], a_placer: [], equipes: d.equipes.map((e) => ({ ...e, jours: jours.map((j) => ({ ...j, cartes: [] })) })) }
   api.getPlanningSemaine.mockImplementation((l) => Promise.resolve({ data: l === '2026-12-28' ? suivante : d }))
   return suivante
