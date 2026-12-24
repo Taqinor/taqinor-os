@@ -729,6 +729,7 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
                       )}
                     </p>
                   ) : null}>
+                  {attente && !items?.length && cle !== 'cloture' && <span className="cte-squelette" aria-hidden="true" />}
                   {colonnes[cle].map((inst) => <CarteGlissable key={inst.id} inst={inst} onOpen={onOpen} vers={enRoute[inst.id]} />)}
                 </ColonneEtape>
               ))}

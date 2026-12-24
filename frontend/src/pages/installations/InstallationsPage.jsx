@@ -619,7 +619,10 @@ export default function InstallationsPage() {
   // la vue active (kanban / liste / calendrier). Le squelette ne s'affiche que
   // lors d'un PREMIER chargement (aucun chantier déjà à l'écran) — un refetch en
   // arrière-plan garde le tableau en place.
-  const firstLoad = loading && items.length === 0
+  // Tour 6 (C5-6) — l'écran a déjà été servi une fois : le cadre reste, avec ses cartes en attente.
+  const cadreGarde = Boolean(chargeA) && (enEtape || view === 'liste' || view === 'carte')
+  const relecture = cadreGarde && loading && items.length === 0
+  const firstLoad = loading && items.length === 0 && !cadreGarde
   const { showSpinner, showSkeleton } = useDelayedLoading(firstLoad)
   if (firstLoad && !showSkeleton) {
     // Phase imperceptible (rien) ou spinner discret — on ne monte pas encore le
@@ -825,19 +828,19 @@ export default function InstallationsPage() {
             mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
             onListeStatut={(statut) => { setFilters((f) => ({ ...f, statut })); setView('tableau') }}
-            onMine={basculerMine} attente={attenteMine || serieEnCours} aucun={aucun} />
+            onMine={basculerMine} attente={attenteMine || serieEnCours || relecture} aucun={aucun} />
         )}
         {!showSkeleton && view === 'liste' && (
           <ListeChantiers items={filtered} filtre={pastille} onFiltre={setPastille} nouveauxIds={nouveauxIds} synthese={syntheseServeur} onOpen={onOpen}
             mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
-            onMine={basculerMine} attente={attenteMine || serieEnCours} />
+            onMine={basculerMine} attente={attenteMine || serieEnCours || relecture} />
         )}
         {!showSkeleton && view === 'carte' && (
           <CarteChantiers items={filtered} filtre={pastille} onFiltre={setPastille} synthese={syntheseServeur} onOpen={onOpen}
             mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
-            onMine={basculerMine} attente={attenteMine || serieEnCours} />
+            onMine={basculerMine} attente={attenteMine || serieEnCours || relecture} />
         )}
         {!showSkeleton && view === 'tableau' && (
           <ListView items={filtered} onOpen={onOpen} users={users}
