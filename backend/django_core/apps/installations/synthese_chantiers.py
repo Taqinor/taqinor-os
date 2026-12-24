@@ -11,8 +11,16 @@ chantiers, puis les lectures groupées du matériel
 
 Le retard est CELUI de ``retard_chantier.retard_du_chantier`` (règle unique) ;
 rien n'est recalculé autrement. Ce que le serveur ne sait pas est servi
-``null`` ou liste vide (indisponibilité d'équipe, météo, « client sans
-nouvelle »). Aucun prix d'achat, aucune marge.
+``null`` ou liste vide. Aucun prix d'achat, aucune marge.
+
+ACHT1900 — l'indisponibilité d'une équipe (``planning_semaine
+.lire_indisponibilites``, LA lecture, celle du Planning) : l'équipe absente
+aujourd'hui est servie ``indisponible`` avec son motif et son « jusqu'au »,
+une ligne la dit dans les 7 jours, et le retard d'un chantier dont l'équipe de
+pose était absente à la date de fin prévue porte ce motif en ``cause``.
+ACHT1901 — ``meteo_a_risque`` : prévisions lues dans le seul cache.
+ACHT1904 — « client sans nouvelle » : ``dernieres_nouvelles`` (en lot), seuil
+``SEUIL_SANS_NOUVELLE_JOURS``.
 
 Rejeu C9 — « Aujourd'hui » : la fenêtre est ``date_de_pose.dans_les_7_jours``
 (aujourd'hui et J+7 compris, la même que le bandeau du Matériel) ; une
@@ -25,16 +33,24 @@ qui ne change pas le statut) vaut « sur site ».
 from datetime import timedelta
 from decimal import Decimal
 
+from django.apps import apps as django_apps
+from django.db.models import Max
 from django.utils import timezone
 
 from core.dates import aujourd_hui_local
 
-from .carte_chantier import initiale_equipe, resumes_materiel
+from .carte_chantier import initiale_equipe, phrase_reception, position_du_site, resumes_materiel
 from .date_de_pose import FENETRE_JOURS, poses_par_chantier
 from .models import Equipe, Installation, Intervention
+from .nom_client import nom_personne
 from .prochaine_action import voit_montants_vente
 from .retard_chantier import retard_du_chantier
 from .selectors_lot import statuts_avant_pose
+
+#: ACHT1904 (D-CHL5-5) — un client est « sans nouvelle » après N jours.
+SEUIL_SANS_NOUVELLE_JOURS = 7
+#: Prises de contact du CRM qui valent une nouvelle donnée au client.
+_CONTACTS_CRM = ('appel', 'whatsapp', 'email')
 
 _JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
 _MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
@@ -133,6 +149,7 @@ def synthese(queryset, user, company, aujourd_hui=None):
                 'fin_prevue': (jour - timedelta(days=r['jours'])).isoformat(),
                 'cause': None})
     retards.sort(key=lambda x: (-x['jours_retard'], x['installation_id']))
+    _causes_des_retards(company, retards, par, jour)
 
     avant = [c for c in actifs if Installation.canonical_statut(c.statut) in _AVANT_INSTALLE]
     materiel = resumes_materiel(avant)
@@ -153,6 +170,12 @@ def synthese(queryset, user, company, aujourd_hui=None):
         par_etape_montant, total, nb_etapes = _a_encaisser(
             company, user, qs_ids, statut_de, devis_par_chantier.get)
     libelles = dict(Installation.Statut.choices)
+    nouvelles = dernieres_nouvelles(company, actifs)
+    sans_nouvelle = sorted(
+        ({'installation_id': c.pk, 'jours': (jour - nouvelles[c.pk]).days,
+          'derniere_nouvelle': nouvelles[c.pk].isoformat()}
+         for c in actifs if (jour - nouvelles[c.pk]).days >= SEUIL_SANS_NOUVELLE_JOURS),
+        key=lambda x: (-x['jours'], x['installation_id']))
     out = {
         'date': jour.isoformat(),
         'en_cours': en_cours,
@@ -168,6 +191,9 @@ def synthese(queryset, user, company, aujourd_hui=None):
         'badge_materiel': len(manquants),
         'retards': retards,
         'prets_a_poser': {'nombre': len(prets), 'chantiers': prets},
+        'positions': [_position(c) for c in actifs],
+        'clients_sans_nouvelle': {'seuil_jours': SEUIL_SANS_NOUVELLE_JOURS,
+                                  'chantiers': sans_nouvelle},
     }
     if droit_ventes:
         out['a_encaisser'] = {
@@ -177,6 +203,113 @@ def synthese(queryset, user, company, aujourd_hui=None):
     out['_actifs'] = actifs
     out['_materiel'] = materiel
     return out
+
+
+def _jour_local(instant):
+    return timezone.localtime(instant).date() if instant is not None else None
+
+
+def dernieres_nouvelles(company, chantiers):
+    """ACHT1904 — ``{pk: date}`` de la dernière nouvelle donnée au client de
+    chaque chantier, EN LOT (cinq requêtes quel que soit le nombre de
+    chantiers). Comptent (D-CHL5-5) : un message au client (WhatsApp ou
+    courriel notés au CRM, avis de livraison en route), un appel noté où le
+    client a été joint (un appel « non joint » n'est pas une nouvelle), une
+    visite (visite technique réalisée, arrivée de l'équipe sur le site) et un
+    passage d'étape du chantier. Plancher : la création du chantier (un
+    chantier neuf n'est pas « sans nouvelle »).
+
+    CRM et visites sont lus par leur nom de modèle (``apps.get_model``, comme
+    ``carte_chantier`` pour le stock) : aucun import de leurs modèles."""
+    chantiers = list(chantiers)
+    dernier = {c.pk: _jour_local(c.date_creation) for c in chantiers}
+    if not chantiers:
+        return dernier
+    ids = list(dernier)
+
+    def retenir(pk, instant):
+        d = _jour_local(instant)
+        if d is not None and pk in dernier and (dernier[pk] is None or d > dernier[pk]):
+            dernier[pk] = d
+
+    from .models import InstallationActivity
+    livraison = django_apps.get_model('installations', 'Livraison')
+    for pk, instant in (InstallationActivity.objects
+                        .filter(company=company, installation_id__in=ids, field='statut')
+                        .values('installation_id').annotate(d=Max('created_at'))
+                        .values_list('installation_id', 'd')):
+        retenir(pk, instant)
+    for pk, instant in (Intervention.objects
+                        .filter(company=company, installation_id__in=ids, annulee=False,
+                                arrivee_site_le__isnull=False)
+                        .values('installation_id').annotate(d=Max('arrivee_site_le'))
+                        .values_list('installation_id', 'd')):
+        retenir(pk, instant)
+    for pk, instant in (livraison.objects
+                        .filter(company=company, installation_id__in=ids,
+                                notifie_transit_le__isnull=False)
+                        .values('installation_id').annotate(d=Max('notifie_transit_le'))
+                        .values_list('installation_id', 'd')):
+        retenir(pk, instant)
+    par_lead = {}
+    for c in chantiers:
+        lead_id = c.lead_id or (c.devis.lead_id if c.devis_id else None)
+        if lead_id:
+            par_lead.setdefault(lead_id, []).append(c.pk)
+    if par_lead:
+        activite = django_apps.get_model('crm', 'LeadActivity')
+        visite = django_apps.get_model('visites', 'VisiteTerrain')
+        for lead_id, instant in (activite.objects
+                                 .filter(company=company, lead_id__in=list(par_lead),
+                                         kind__in=_CONTACTS_CRM)
+                                 .exclude(kind='appel', outcome='non_joint')
+                                 .values('lead_id').annotate(d=Max('created_at'))
+                                 .values_list('lead_id', 'd')):
+            for pk in par_lead[lead_id]:
+                retenir(pk, instant)
+        for lead_id, instant in (visite.objects
+                                 .filter(company=company, lead_id__in=list(par_lead),
+                                         date_realisee__isnull=False)
+                                 .values('lead_id').annotate(d=Max('date_realisee'))
+                                 .values_list('lead_id', 'd')):
+            for pk in par_lead[lead_id]:
+                retenir(pk, instant)
+    return {pk: d or aujourd_hui_local() for pk, d in dernier.items()}
+
+
+def _causes_des_retards(company, retards, par, jour):
+    """ACHT1900 — ``cause`` d'un retard : le motif de l'indisponibilité de
+    l'équipe de pose (toute l'équipe absente) à la date de fin prévue, le jour
+    où le chantier aurait dû finir. ``None`` sinon : rien n'est supposé.
+    Deux requêtes pour tous les retards, aucune sans retard."""
+    from .planning_semaine import lire_indisponibilites
+    equipe_de = {}
+    for r in retards:
+        fin = jour - timedelta(days=r['jours_retard'])
+        poses = [p for p in par.get(r['installation_id'], ()) if p.equipe_ref_id]
+        if poses:
+            pose = min(poses, key=lambda p: (abs((p.date_prevue - fin).days), p.pk))
+            equipe_de[r['installation_id']] = (pose.equipe_ref_id, fin)
+    if not equipe_de:
+        return
+    equipes = list(Equipe.objects.filter(
+        company=company, id__in={e for e, _f in equipe_de.values()}).prefetch_related('membres'))
+    _lignes, pleins = lire_indisponibilites(
+        company, equipes, min(f for _e, f in equipe_de.values()), jour)
+    for r in retards:
+        equipe_id, fin = equipe_de.get(r['installation_id'], (None, None))
+        info = pleins.get(equipe_id, {}).get(fin)
+        if info:
+            r['cause'] = info['libelle']
+
+
+def _position(chantier):
+    """ACHT1511 — un point de la vue « Carte » ; position absente → ``null``."""
+    latitude, longitude = position_du_site(chantier)
+    return {'installation_id': chantier.pk, 'reference': chantier.reference,
+            'client': _client(chantier), 'ville': chantier.site_ville or None,
+            'statut': Installation.canonical_statut(chantier.statut),
+            'latitude': latitude, 'longitude': longitude}
 
 
 def _prets_a_poser(avant, user):
@@ -223,16 +356,24 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     du_jour = [i for i in interventions if i.date_prevue == jour]
 
     detail = _equipes_sorties(interventions, du_jour, company, user)
+    absences = _absences_des_equipes(company, detail, jour)
+    for d in detail:
+        info = absences.get(d['equipe_id'], {}).get(jour)
+        # Une équipe réellement partie reste « en route » / « sur site ».
+        if info and d['statut'] == 'dispo':
+            d.update(statut='indisponible', motif=info['libelle'],
+                     jusquau=info['jusquau'].isoformat())
     sorties = sum(1 for d in detail if d['statut'] in ('sur_site', 'en_route'))
     a_regler = _a_regler(donnees, actifs, materiel, peut_commander, jour, interventions)
     terrain, sur_le_terrain_ids = _sur_le_terrain(company, du_jour)
-    jours = _sept_jours(interventions, sur_le_terrain_ids)
+    jours = _sept_jours(interventions, sur_le_terrain_ids, absences,
+                        {d['equipe_id']: d['nom'] for d in detail if d['equipe_id']})
     return {
         'date': jour.isoformat(), 'jour_libelle': _libelle_jour(jour),
         'synthese': _public(donnees),
         'equipes_sorties': {'sorties': sorties, 'total': len(detail), 'detail': detail},
         'a_regler': a_regler, 'sur_le_terrain': terrain,
-        'meteo_a_risque': [], 'jours': jours,
+        'meteo_a_risque': _meteo_a_risque(interventions), 'jours': jours,
     }
 
 
@@ -267,6 +408,31 @@ def _equipes_sorties(interventions, du_jour, company, user):
                        'initiale': initiale_equipe(nom), 'statut': st,
                        'motif': None, 'jusquau': None})
     return detail
+
+
+def _meteo_a_risque(interventions):
+    """ACHT1901 — poses et travaux électriques des 7 jours dont la prévision
+    EN CACHE dépasse un seuil (``weather``, règle unique) ; la lecture du
+    Planning, aucun appel réseau. Sans prévision : aucune entrée."""
+    from .planning_semaine import meteo_des_travaux
+    risques, _connues = meteo_des_travaux(interventions)
+    return [{'jour': r['jour'].isoformat(), 'ville': r['ville'],
+             'installation_id': r['installation_id'], 'texte': r['texte'],
+             'nature': r['nature'], 'causes': r['causes']} for r in risques]
+
+
+def _absences_des_equipes(company, detail, jour):
+    """ACHT1900 — ``{equipe_id: {jour: info}}`` des jours où toute l'équipe est
+    absente, d'aujourd'hui à J+7, pour les équipes SERVIES à ce compte
+    (``detail``) : la lecture du Planning, deux requêtes."""
+    from .planning_semaine import lire_indisponibilites
+    ids = [d['equipe_id'] for d in detail if d['equipe_id']]
+    if not ids:
+        return {}
+    equipes = list(Equipe.objects.filter(company=company, id__in=ids).prefetch_related('membres'))
+    _lignes, pleins = lire_indisponibilites(
+        company, equipes, jour, jour + timedelta(days=FENETRE_JOURS))
+    return pleins
 
 
 def _poses_par_equipe(interventions):
@@ -321,14 +487,22 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour, interventions=())
             'geste': 'commander_manques' if peut_commander else None})
     for c in actifs:
         if Installation.canonical_statut(c.statut) == Installation.Statut.INSTALLE and not c.date_reception:
-            depuis = ''
-            if c.date_pose_reelle and c.date_pose_reelle <= jour:
-                n = (jour - c.date_pose_reelle).days
-                depuis = f" depuis {n} jour{'s' if n > 1 else ''}"
             a_regler.append({
                 'genre': 'reception', 'installation_id': c.pk, 'reference': c.reference,
-                'titre': _titre(c), 'detail': f'Installé{depuis}, réception pas encore faite.',
+                # ACHT1512 — la phrase de la carte de « Par étape », une source.
+                'titre': _titre(c), 'detail': f'{phrase_reception(c, jour)}.',
                 'bouton': 'Fixer la réception', 'geste': 'fixer_reception'})
+    # ACHT1904 — client sans nouvelle : après les réceptions, jamais en
+    # double d'un retard (sa ligne dit déjà « Replanifier et prévenir »).
+    en_retard = {r['installation_id'] for r in donnees['retards']}
+    for s in donnees.get('clients_sans_nouvelle', {}).get('chantiers', ()):
+        c = par_pk.get(s['installation_id'])
+        if c is None or c.pk in en_retard:
+            continue
+        a_regler.append({
+            'genre': 'client_sans_nouvelle', 'installation_id': c.pk, 'reference': c.reference,
+            'titre': _titre(c), 'detail': f"Client sans nouvelle depuis {s['jours']} jours.",
+            'bouton': 'Donner des nouvelles', 'geste': 'donner_nouvelles'})
     return a_regler
 
 
@@ -368,22 +542,34 @@ def _sur_le_terrain(company, du_jour):
     return terrain, sur_le_terrain_ids
 
 
-def _sept_jours(interventions, sur_le_terrain_ids):
-    """Les 7 prochains jours : aujourd'hui (hors « sur le terrain ») à J+7."""
+def _sept_jours(interventions, sur_le_terrain_ids, absences=None, noms_equipes=None):
+    """Les 7 prochains jours : aujourd'hui (hors « sur le terrain ») à J+7.
+
+    ACHT1900 — une équipe entièrement absente un jour y a SA ligne (« Équipe
+    Youssef en congé », ``installation_id`` ``null``), après les chantiers du
+    jour ; une pose prévue ce jour-là pour cette équipe est « à déplacer »."""
+    absences, noms_equipes = absences or {}, noms_equipes or {}
     lignes_par_jour = {}
     for i in interventions:
         if i.pk not in sur_le_terrain_ids:
             lignes_par_jour.setdefault(i.date_prevue, []).append(i)
+    absents_par_jour = {}
+    for equipe_id in sorted(absences, key=lambda e: (noms_equipes.get(e, ''), e)):
+        for d, info in absences[equipe_id].items():
+            absents_par_jour.setdefault(d, []).append({
+                'libelle': info['phrase'], 'installation_id': None,
+                'equipe': noms_equipes.get(equipe_id), 'a_deplacer': False})
     jours = []
     pris = _poses_par_equipe(i for lignes in lignes_par_jour.values() for i in lignes)
-    for d in sorted(lignes_par_jour):
+    for d in sorted(set(lignes_par_jour) | set(absents_par_jour)):
         jours.append({'date': d.isoformat(), 'lignes': [{
             'libelle': f'{_client(i.installation) or i.installation.reference}, {i.get_type_intervention_display()}',
             'installation_id': i.installation_id,
             'equipe': i.equipe_ref.nom if i.equipe_ref_id else _nom_technicien(i.technicien),
             'a_deplacer': bool(i.equipe_ref_id and i.type_intervention == 'pose'
-                               and len(pris.get((d, i.equipe_ref_id), ())) > 1),
-        } for i in lignes_par_jour[d]]})
+                               and (len(pris.get((d, i.equipe_ref_id), ())) > 1
+                                    or d in absences.get(i.equipe_ref_id, {}))),
+        } for i in lignes_par_jour.get(d, [])] + absents_par_jour.get(d, [])})
     return jours
 
 
@@ -430,7 +616,7 @@ def _nom_technicien(user):
     sans technicien (jamais un nom inventé)."""
     if user is None:
         return None
-    return (user.get_full_name() or '').strip() or user.username
+    return nom_personne(user)  # ACHT1503
 
 
 def _pks_clotures(queryset):

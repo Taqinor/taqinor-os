@@ -350,3 +350,38 @@ describe('Fiche plein écran — rail de la coque', () => {
     await act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve() })
   })
 })
+
+describe('ACHT1902 — coche du responsable « le client a confirmé »', () => {
+  // Recopie de `exemple_a_confirmer` / `exemple` / `exemple_erreur_409` (chantier_confirmation_date_pose.json, lot srv-terrain).
+  const A_CONFIRMER = { installation: 101, etat: 'a_confirmer', date: '2026-12-23', confirmee_le: null, canal: null, par: null,
+    date_proposee: null, proposee_le: null, tache: null, peut_confirmer: true }
+  const CONFIRMEE = { ...A_CONFIRMER, etat: 'confirmee', confirmee_le: '2026-12-19T10:42:00+00:00', canal: 'telephone', par: 'Salma Idrissi' }
+
+  it('relit la question, envoie la date de pose servie, puis relit la fiche et le fil', async () => {
+    api.getConfirmationDatePose = vi.fn(() => Promise.resolve({ data: A_CONFIRMER }))
+    api.confirmerDatePose = vi.fn(() => Promise.resolve({ data: CONFIRMEE }))
+    ouvrir()
+    await vi.waitFor(() => expect(vus.pret?.confirmation).toEqual(A_CONFIRMER))
+    const lectures = api.getInstallation.mock.calls.length
+    act(() => { vus.pret.onConfirmer() })
+    const dialogue = await screen.findByText('Le client a confirmé au téléphone ?')
+    expect(api.confirmerDatePose).not.toHaveBeenCalled()
+    expect(dialogue).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Oui, il a confirmé' }))
+    await vi.waitFor(() => expect(vus.pret.confirmation).toEqual(CONFIRMEE))
+    expect(api.confirmerDatePose).toHaveBeenCalledWith(101, '2026-12-23')
+    await vi.waitFor(() => expect(api.getInstallation.mock.calls.length).toBeGreaterThan(lectures))
+  })
+
+  it('409 « la date a changé » : la phrase du serveur est dite et l’état relu', async () => {
+    const phrase = 'La date de pose a changé : elle est maintenant le 24/12/2026. Rechargez la page.'
+    api.getConfirmationDatePose = vi.fn(() => Promise.resolve({ data: A_CONFIRMER }))
+    api.confirmerDatePose = vi.fn(() => Promise.reject({ response: { status: 409, data: { detail: phrase } } }))
+    ouvrir()
+    await vi.waitFor(() => expect(vus.pret?.confirmation).toEqual(A_CONFIRMER))
+    act(() => { vus.pret.onConfirmer() })
+    await userEvent.click(await screen.findByRole('button', { name: 'Oui, il a confirmé' }))
+    await vi.waitFor(() => expect(vus.pret.refus).toBe(phrase))
+    expect(api.getConfirmationDatePose.mock.calls.length).toBeGreaterThan(1)
+  })
+})

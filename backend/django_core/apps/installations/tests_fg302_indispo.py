@@ -169,3 +169,85 @@ class TestIndispoTenant(TestCase):
         # Et B la voit bien.
         self.assertTrue(
             ressource_indisponible(company_b, tech_b, LUNDI, VENDREDI))
+
+
+# ── ACHT1900 — indisponibilité d'une ÉQUIPE (routes de l'équipe) ─────────────
+
+class TestIndisponibiliteEquipeRoutes(TestCase):
+    """ACHT1900 — saisie, lecture et retrait par ``equipes/{id}/indisponibilites/``.
+    Le modèle reste par personne : un geste pose l'absence de chaque membre."""
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+        from rest_framework_simplejwt.tokens import AccessToken
+        from apps.installations.models import Equipe
+        self.company = make_company()
+        self.user = make_user(self.company)
+        self.api = APIClient()
+        self.api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
+        self.equipe = Equipe.objects.create(company=self.company, nom='Équipe Karim')
+        self.membres = [make_user(self.company, role='normal') for _ in range(2)]
+        self.equipe.membres.set(self.membres)
+        self.url = f'/api/django/installations/equipes/{self.equipe.pk}/indisponibilites/'
+
+    def _poser(self, **corps):
+        corps.setdefault('du', LUNDI.isoformat())
+        return self.api.post(self.url, corps, format='json')
+
+    def test_un_geste_pose_l_absence_de_chaque_membre_sans_doublon(self):
+        r = self._poser(au=MERCREDI.isoformat(), motif='véhicule au garage', type='arret')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(len(r.data['ids']), 2)
+        self.assertEqual((r.data['type'], r.data['motif'], r.data['libelle']),
+                         ('arret', 'véhicule au garage', 'véhicule au garage'))
+        lignes = IndisponibiliteRessource.objects.filter(company=self.company)
+        self.assertEqual({x.technicien_id for x in lignes}, {m.pk for m in self.membres})
+        self.assertEqual({x.created_by_id for x in lignes}, {self.user.pk})
+        # La proposition de créneau lit déjà ces absences (FG302).
+        self.assertTrue(ressource_indisponible(self.company, self.membres[0], LUNDI, LUNDI))
+        # Rejouer le même geste ne double rien.
+        again = self._poser(au=MERCREDI.isoformat(), motif='véhicule au garage', type='arret')
+        self.assertEqual(again.status_code, 201, again.data)
+        self.assertEqual(again.data['ids'], r.data['ids'])
+        self.assertEqual(lignes.count(), 2)
+
+    def test_lecture_sur_la_fenetre_puis_retrait(self):
+        cree = self._poser().data
+        lu = self.api.get(self.url, {'debut': LUNDI.isoformat(), 'fin': VENDREDI.isoformat()})
+        self.assertEqual(lu.status_code, 200, lu.data)
+        self.assertEqual(lu.data, [cree])
+        hors = self.api.get(self.url, {'debut': MERCREDI.isoformat(), 'fin': VENDREDI.isoformat()})
+        self.assertEqual(hors.data, [])
+        r = self.api.post(f'{self.url}retirer/', {'ids': cree['ids']}, format='json')
+        self.assertEqual(r.status_code, 204)
+        self.assertFalse(IndisponibiliteRessource.objects.filter(company=self.company).exists())
+
+    def test_refus_nommes(self):
+        from apps.installations.models import Equipe
+        r = self._poser(au=(LUNDI - datetime.timedelta(days=1)).isoformat())
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('au', r.data)
+        self.assertEqual(self.api.post(self.url, {}, format='json').status_code, 400)
+        self.assertEqual(self._poser(type='vacances').status_code, 400)
+        vide = Equipe.objects.create(company=self.company, nom='Équipe vide')
+        r = self.api.post(f'/api/django/installations/equipes/{vide.pk}/indisponibilites/',
+                          {'du': LUNDI.isoformat()}, format='json')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('equipe', r.data)
+        self.assertFalse(IndisponibiliteRessource.objects.filter(company=self.company).exists())
+
+    def test_une_autre_societe_ou_une_autre_equipe_ne_retire_rien(self):
+        from rest_framework.test import APIClient
+        from rest_framework_simplejwt.tokens import AccessToken
+        from apps.installations.models import Equipe
+        cree = self._poser().data
+        autre = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
+        r = self.api.post(
+            f'/api/django/installations/equipes/{autre.pk}/indisponibilites/retirer/',
+            {'ids': cree['ids']}, format='json')
+        self.assertEqual(r.status_code, 404)
+        intrus = APIClient()
+        intrus.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(make_user(make_company()))}')
+        self.assertEqual(intrus.get(self.url).status_code, 404)
+        self.assertEqual(intrus.post(self.url, {'du': LUNDI.isoformat()}, format='json').status_code, 404)
+        self.assertEqual(IndisponibiliteRessource.objects.filter(company=self.company).count(), 2)

@@ -98,27 +98,27 @@ describe('InterventionSuiviPublicPage — WIR264/XFSM7', () => {
     expect(screen.getByTestId('suivi-eta')).not.toHaveTextContent('12.4')
   })
 
-  it('suivi_client : « Votre intervention » absent quand il n\'apprend rien', async () => {
+  it('ACHT1406 écart 2 — suivi_client : aucun bloc « Votre intervention », jamais le nom d\'un compte', async () => {
+    api.getInterventionPublique.mockResolvedValue({ data: {
+      ...SUIVI, eta_minutes: null, distance_km: 12.4, suivi_client: { etapes: [] },
+    } })
+    const { container } = renderRoute('/intervention/JETON', '/intervention/:token', <InterventionSuiviPublicPage />)
+    // « en route » et la distance servie sont dits par la carte du haut
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Votre équipe est en route')
+    expect(screen.getByText(/^Votre équipe est à environ 12,4\skm\.$/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Votre intervention' })).toBeNull()
+    expect(container.textContent).not.toMatch(/Technicien|Youssef|Statut/)
+  })
+
+  it('ACHT1406 écart 2 — suivi_client sans rien à apprendre : le titre du suivi, aucun bloc ajouté', async () => {
     api.getInterventionPublique.mockResolvedValue({ data: {
       statut: 'planifiee', statut_display: 'Planifiée', technicien_nom: 'Youssef B.',
       eta_minutes: null, distance_km: null, suivi_client: { etapes: [] },
     } })
-    renderRoute('/intervention/JETON', '/intervention/:token', <InterventionSuiviPublicPage />)
+    const { container } = renderRoute('/intervention/JETON', '/intervention/:token', <InterventionSuiviPublicPage />)
     expect(await screen.findByText('Votre installation solaire', { selector: 'h1' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Votre intervention' })).toBeNull()
-  })
-
-  it('suivi_client : « Votre intervention » présent quand le technicien est en route', async () => {
-    api.getInterventionPublique.mockResolvedValue({ data: {
-      ...SUIVI, eta_minutes: null, distance_km: null, suivi_client: { etapes: [] },
-    } })
-    renderRoute('/intervention/JETON', '/intervention/:token', <InterventionSuiviPublicPage />)
-    const bloc = await screen.findByRole('region', { name: 'Votre intervention' })
-    expect(bloc).toHaveTextContent('Technicien : Youssef B.')
-    // fin-ecrans T2-5 — « en route » est dit par la carte du haut, pas répété dans le bloc
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Votre équipe est en route')
-    expect(bloc).not.toHaveTextContent('en route')
-    expect(bloc).not.toHaveTextContent('Statut')
+    expect(container.textContent).not.toMatch(/Technicien|Youssef/)
   })
 })
 

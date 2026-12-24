@@ -1,8 +1,12 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
-from .views.commissioning import RecettePompageViewSet
+from .views.commissioning import PhotoReserveView, RecettePompageViewSet, RetirerReserveView
+from .views.confirmation_pose import ConfirmationDatePoseView, ConfirmationsDatePoseView  # ACHT1902
 from .views.gps_tracking import InterventionPresenceView
+from .views.photos_client import (  # ACHT1903
+    PhotosClientChantierView, PhotosClientInterventionView, RelirePhotoClientView,
+)
 from .views.recurrence_intervention import RecurrenceInterventionViewSet  # ACEL46
 
 from .views import (
@@ -170,5 +174,26 @@ urlpatterns = [
     # contract_samples/intervention_presence.json). Avant le routeur.
     path('interventions/<int:pk>/presence/', InterventionPresenceView.as_view(),
          name='installations-intervention-presence'),
+    # ACHT1528 — retirer une réserve saisie par erreur (marquée, jamais
+    # effacée ; contrat chantier_reserve_retirer.json). Avant le routeur.
+    path('chantiers/<int:pk>/reserves/<int:rid>/retirer/', RetirerReserveView.as_view(),
+         name='installations-reserve-retirer'),
+    # ACHT1509 — joindre une photo du chantier à une réserve.
+    path('chantiers/<int:pk>/reserves/<int:rid>/photo/', PhotoReserveView.as_view(),
+         name='installations-reserve-photo'),
+    # ACHT1902 — confirmation de la date de pose par le client (contrat
+    # contract_samples/chantier_confirmation_date_pose.json). Avant le routeur.
+    path('chantiers/confirmations-date-pose/', ConfirmationsDatePoseView.as_view(),
+         name='installations-confirmations-date-pose'),
+    path('chantiers/<int:pk>/confirmation-date-pose/', ConfirmationDatePoseView.as_view(),
+         name='installations-confirmation-date-pose'),
+    # ACHT1903 — trois photos pour le client : le technicien choisit, le
+    # bureau relit (contrat contract_samples/intervention_photos_client.json).
+    path('interventions/<int:pk>/photos-client/', PhotosClientInterventionView.as_view(),
+         name='installations-intervention-photos-client'),
+    path('chantiers/<int:pk>/photos-client/', PhotosClientChantierView.as_view(),
+         name='installations-chantier-photos-client'),
+    path('chantiers/<int:pk>/photos-client/<int:photo_id>/relire/',
+         RelirePhotoClientView.as_view(), name='installations-chantier-photo-client-relire'),
     path('', include(router.urls)),
 ]
