@@ -24,6 +24,7 @@ from rest_framework.throttling import SimpleRateThrottle
 from apps.installations.selectors_lot import chantiers_poses_entre
 from authentication.permissions import IsAnyRole, IsResponsableOrAdmin
 from core.conflit_etat import ConflitEtat
+from core.texte_libre import sans_montant
 from core.throttling import IdentIpPartageeMixin
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
@@ -317,7 +318,7 @@ def calendar_events(request):
             events.append({
                 'id': f'activite-{a.id}', 'type': 'activite',
                 'type_label': 'Activité',
-                'title': a.summary or 'Activité',
+                'title': sans_montant(a.summary, request.user, a, 'summary') or 'Activité',
                 'date': a.due_date.isoformat(),
                 'assignee_id': a.assigned_to_id,
                 'assignee_nom': _user_label(a.assigned_to),
@@ -569,7 +570,7 @@ def _user_calendar_events(user):
     for a in acts:
         events.append({
             'uid': f'activite-{a.id}', 'date': a.due_date,
-            'summary': a.summary or 'Activité',
+            'summary': sans_montant(a.summary, user, a, 'summary') or 'Activité',
             'description': 'Activité de suivi',
         })
 

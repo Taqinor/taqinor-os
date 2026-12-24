@@ -336,7 +336,8 @@ def _notifier_reveil_activite(activity):
                 link = '/chantiers'
             elif label == 'sav.ticket':
                 link = '/sav'
-        resume = sans_montant(activity.summary, user=activity.assigned_to)
+        resume = sans_montant(activity.summary, user=activity.assigned_to,
+                              objet=activity, champ='summary')
         notify(
             activity.assigned_to, ET.SNOOZE_REVEIL,
             f'⏰ De retour : {resume or "Activité"}',

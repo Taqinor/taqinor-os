@@ -743,7 +743,7 @@ class PhraseDEtatUtileTests(TestCase):
             next(e['date'] for e in fiche['frise'] if e['cle'] == 'en_cours'), debut)
 
     def test_debuts_reels_de_pose_en_deux_requetes(self):
-        """Lecture en lot : poses puis journal, quel que soit le nombre de
+        """Lecture en lot : poses puis dates saisies, quel que soit le nombre de
         chantiers. Mutant : une lecture par chantier ⇒ plus de deux."""
         from apps.installations.selectors_lot import debuts_reels_de_pose
         hier = timezone.localdate() - datetime.timedelta(days=1)
