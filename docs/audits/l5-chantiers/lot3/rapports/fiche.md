@@ -35,7 +35,7 @@ ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantie
 | T3 ajout d'intervention | FERMÉ À L'ÉCRAN | Formulaire, chaîne standard et récurrences réservés au bureau. Le serveur accepte toujours la création par un technicien : garde à poser côté serveur. |
 | T4 téléphone | FERMÉ | À 390 px la prochaine action commence à y = 160 (716 avant). |
 
-**Au pli avec le lot 4** : `InstallationDetail.jsx` devrait passer sans conflit. `InstallationDetail.cht22.test.jsx` peut en avoir un : le lot 4 attend que le Statut reste sur la valeur refusée, ta demande dit l'inverse. Garder la version de cette branche.
+**Au pli avec le lot 4** : `InstallationDetail.jsx` passe sans conflit. `InstallationDetail.cht22.test.jsx` en a un (vérifié par une fusion à blanc) : le lot 4 attend que le Statut reste sur la valeur refusée, ta demande dit l'inverse. Garder la version de cette branche.
 
 **Contrôles** : vitest 73 fichiers, 1 053 verts ; `fiche/` et `coque/` rejoués avec le contrat de srv-fiche copié puis retiré, 180 verts ; eslint sans erreur ; `check_ownership.py` OK ; `InstallationDetail.jsx` à 2 205 lignes. Rendu dans Chromium à 1440 et 390 px avec les données des contrats, pas contre un vrai serveur.
 **Sous-agents** : aucun ce tour-ci, les corrections étaient petites et presque toutes dans les mêmes fichiers.

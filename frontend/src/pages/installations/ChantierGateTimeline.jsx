@@ -485,7 +485,7 @@ function RecetteDialog({
       setIv(IV_VIDE)
     } catch (err) {
       if (estRefusFranchissable(err)) return // « Annuler » du passe-outre
-      setErreur(err?.response?.data?.detail || "Le relevé I-V n'a pas pu être ajouté.")
+      setErreur(err?.response?.data?.detail || "Le relevé n'a pas pu être ajouté.")
     } finally {
       setIvBusy(false)
     }
