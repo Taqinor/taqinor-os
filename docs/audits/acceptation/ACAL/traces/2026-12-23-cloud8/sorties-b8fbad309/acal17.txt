@@ -1,0 +1,46 @@
+$ ACCEPTATION_SHA=b8fbad3093e84ff8825dc86565a249564b4fa493 E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal17.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal17 --grep "C7.2052"
+début 2026-12-24T09:52:54Z
+
+Running 2 tests using 1 worker
+
+  ✓  1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.1s)
+[2052] pose de l'original portée à 9 panneaux
+[2052] liste « Onduleur » : ["Onduleur hybride Deye 10kW Monophasé (Deye) · En stock","Onduleur hybride Deye 10kW Triphasé (Deye) · En stock","Onduleur hybride Deye 15kW Triphasé (Deye) · En stock","Onduleur hybride Deye 20kW Triphasé (Deye) · En stock","Onduleur hybride Deye 5kW Monophasé (Deye) · En stock","Onduleur hybride Deye 80kW Triphasé (Deye) · En stock","Onduleur réseau Huawei 100kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 10kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 150kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 15kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 20kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 25kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 50kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 5kW Monophasé (Huawei) · En stock"]
+[2052] désigné sur l'original : {"v":"16","t":"Onduleur réseau Huawei 5kW Monophasé (Huawei) · En stock"}
+[2052] copie 1107 (K2 — Maquettes my1dvh3s2 (copie))
+[2052] convient-meme-lead écran : Le devis portera : module Panneau Canadian Solar 710W · Onduleur réseau Huawei 5kW Monophasé
+[2052] convient-meme-lead api : {"onduleurs":["Onduleur réseau Huawei 5kW Monophasé"],"ecarts":[]} · marqueur null · stocké {"onduleur_repris":{"calepinage":1106,"onduleur_produit":16}}
+[2052] convient-meme-lead lisible après défilement : {"haut":617,"bas":649,"vus":[true,true,true]}
+[2052] ok convient-meme-lead : l'aperçu du devis se lit à l'écran après défilement
+[2052] ok convient-meme-lead : l'aperçu porte « Onduleur réseau Huawei 5kW Monophasé »
+[2052] ok convient-meme-lead : onduleur et raison relus identiques après rechargement
+[2052] devis 109 lignes ["Onduleur réseau Huawei 5kW Monophasé","Smart Meter","Wifi Dongle","Panneau Canadian Solar 710W","Câble solaire Nexans 6 mm² (au mètre)","Câble de terre Nexans 6 mm² (au mètre)","Accessoires","Tableau De Protection AC/DC","Installation","Transport"]
+[2052] ok devis de la copie : ligne « Onduleur réseau Huawei 5kW Monophasé »
+[2052] copie 1108 (K2 — Maquettes my1dvh3s2 (copie))
+[2052] convient-autre-lead écran : Le devis portera : module Panneau Canadian Solar 710W · Onduleur réseau Huawei 5kW Monophasé
+[2052] convient-autre-lead api : {"onduleurs":["Onduleur réseau Huawei 5kW Monophasé"],"ecarts":[]} · marqueur null · stocké {"onduleur_repris":{"calepinage":1106,"onduleur_produit":16}}
+[2052] convient-autre-lead lisible après défilement : {"haut":664,"bas":696,"vus":[true,true,true]}
+[2052] ok convient-autre-lead : l'aperçu du devis se lit à l'écran après défilement
+[2052] ok convient-autre-lead : l'aperçu porte « Onduleur réseau Huawei 5kW Monophasé »
+[2052] ok convient-autre-lead : onduleur et raison relus identiques après rechargement
+[2052] liste « Onduleur » : ["Onduleur hybride Deye 10kW Monophasé (Deye) · En stock","Onduleur hybride Deye 10kW Triphasé (Deye) · En stock","Onduleur hybride Deye 15kW Triphasé (Deye) · En stock","Onduleur hybride Deye 20kW Triphasé (Deye) · En stock","Onduleur hybride Deye 5kW Monophasé (Deye) · En stock","Onduleur hybride Deye 80kW Triphasé (Deye) · En stock","Onduleur réseau Huawei 100kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 10kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 150kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 15kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 20kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 25kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 50kW Triphasé (Huawei) · En stock","Onduleur réseau Huawei 5kW Monophasé (Huawei) · En stock"]
+[2052] désigné sur l'original : {"v":"196","t":"Onduleur hybride Deye 80kW Triphasé (Deye) · En stock"}
+[2052] copie 1109 (K2 — Maquettes my1dvh3s2 (copie))
+[2052] inadapte-autre-lead écran : Le devis portera : module Panneau Canadian Solar 710W · Onduleur réseau Huawei 10kW Triphasé L’onduleur « Onduleur hybride Deye 80kW Triphasé » de l’original n’est pas repris : il ne convient pas à cette pose : Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,08, sous le seuil bas de 1,00 réglé par la société (2,00 au plus, capacité publiée de l'onduleur). Le devis prend « Onduleur réseau Huawei 10kW Triphasé ».
+[2052] inadapte-autre-lead api : {"onduleurs":["Onduleur réseau Huawei 10kW Triphasé"],"ecarts":[]} · marqueur null · stocké {"onduleur_non_repris":{"raison":"il ne convient pas à cette pose : Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,08, sous le seuil bas de 1,00 réglé par la société (2,00 au plus, capacité publiée de l'onduleur)","calepinage":1106,"onduleur_produit":196}}
+[2052] inadapte-autre-lead lisible après défilement : {"haut":714,"bas":794,"vus":[true,true,true]}
+[2052] ok inadapte-autre-lead : l'aperçu du devis se lit à l'écran après défilement
+[2052] ok inadapte-autre-lead : la raison du refus est écrite dans l'aperçu
+[2052] ok inadapte-autre-lead : onduleur et raison relus identiques après rechargement
+[2052] copie 1110 (K2 — Maquettes my1dvh3s2 (copie))
+[2052] inadapte-meme-lead écran : Le devis portera : module Panneau Canadian Solar 710W · Onduleur réseau Huawei 10kW Triphasé L’onduleur « Onduleur hybride Deye 80kW Triphasé » de l’original n’est pas repris : il ne convient pas à cette pose : Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,08, sous le seuil bas de 1,00 réglé par la société (2,00 au plus, capacité publiée de l'onduleur). Le devis prend « Onduleur réseau Huawei 10kW Triphasé ».
+[2052] inadapte-meme-lead api : {"onduleurs":["Onduleur réseau Huawei 10kW Triphasé"],"ecarts":[]} · marqueur null · stocké {"onduleur_non_repris":{"raison":"il ne convient pas à cette pose : Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,08, sous le seuil bas de 1,00 réglé par la société (2,00 au plus, capacité publiée de l'onduleur)","calepinage":1106,"onduleur_produit":196}}
+[2052] inadapte-meme-lead lisible après défilement : {"haut":714,"bas":794,"vus":[true,true,true]}
+[2052] ok inadapte-meme-lead : l'aperçu du devis se lit à l'écran après défilement
+[2052] ok inadapte-meme-lead : la raison du refus est écrite dans l'aperçu
+[2052] ok inadapte-meme-lead : onduleur et raison relus identiques après rechargement
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✓  2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2052 — ACAL2052 (3.2m)
+
+  2 passed (3.4m)
+exit 0

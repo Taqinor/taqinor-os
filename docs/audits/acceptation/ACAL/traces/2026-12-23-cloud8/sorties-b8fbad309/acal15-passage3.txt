@@ -1,0 +1,55 @@
+$ ACCEPTATION_SHA=b8fbad3093e84ff8825dc86565a249564b4fa493 E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal15.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15 --grep "C7.2163|C7.1917"
+début 2026-12-24T09:49:18Z
+
+Running 3 tests using 1 worker
+
+  ✓  1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.1s)
+[cartes] ouverture : {"facture":[13," 9,23",45],"max":null} | « Couvrir la facture Recommandé 13 panneaux 9,23 kWc Factures du lead ≈ 45 % de la consommation » | « Le plus de panneaux ≈ 50 % de la consommation 27 panneaux 19,17 kWc »
+[cartes] « Le plus » choisi : {"facture":[13," 9,23",45],"max":null} | « Couvrir la facture Recommandé 13 panneaux 9,23 kWc Factures du lead ≈ 45 % de la consommation » | « Le plus de panneaux ≈ 50 % de la consommation 27 panneaux 19,17 kWc »
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✘  2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.1917 — ACAL1917 (30.6s)
+[cartes] 2163 ouverture (pose d’une autre taille) : {"facture":[13," 9,23",45],"max":null} | « Couvrir la facture Recommandé 13 panneaux 9,23 kWc Factures du lead ≈ 45 % de la consommation » | « Le plus de panneaux ≈ 55 % de la consommation 126 panneaux 89,46 kWc »
+[2163] pose enregistrée dite : « Pose actuelle : 11 panneaux · 7,81 kWc »
+[cartes] 2163 rechargé : {"facture":[13," 9,23",45],"max":null} | « Couvrir la facture Recommandé 13 panneaux 9,23 kWc Factures du lead ≈ 45 % de la consommation » | « Le plus de panneaux ≈ 55 % de la consommation 126 panneaux 89,46 kWc »
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✓  3 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2163 — ACAL2163 (48.5s)
+
+
+  1) [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.1917 — ACAL1917 ────────────────────────
+
+    TypeError: Cannot read properties of null (reading '0')
+
+       at acceptation/acal15.spec.js:413
+
+      411 |     await expect(carteMax(page)).toHaveAttribute('aria-pressed', 'true')
+      412 |     const choisi = await deuxCartes(page, '« Le plus » choisi')
+    > 413 |     expect(choisi.max[0], 'la pose « Le plus » a une autre taille que la cible').not.toBe(choisi.facture[0])
+          |                      ^
+      414 |     await enregistrer(page, cal.id)
+      415 |     await attendreSimulation(page.request, cal.id)
+      416 |     await page.reload()
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal15.spec.js:413:22
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-1917-—-ACAL1917-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-1917-—-ACAL1917-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-1917-—-ACAL1917-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-1917-—-ACAL1917-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-1917-—-ACAL1917-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-1917-—-ACAL1917-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.1917 — ACAL1917 ─────────────────────────
+  2 passed (1.4m)
+exit 1

@@ -1,0 +1,151 @@
+POMPAGE SOLAIRE
+
+LE PUITS
+NIVEAU STATIQUE (M)
+RABATTEMENT SPÉCIFIQUE (M PAR M³/H)
+LONGUEUR DE TUYAUTERIE (M)
+COEFFICIENT DE FROTTEMENT
+HAUTEUR DE REFOULEMENT (M)
+HMT SAISIE (M) — SI LE PUITS N’EST PAS MESURÉ
+LA HMT CALCULÉE COMME AU DEVIS
+NIVEAU DYNAMIQUE MESURÉ (M)
+DÉNIVELÉ (M)
+DIAMÈTRE INTÉRIEUR DE LA CONDUITE (MM)
+MATÉRIAU DE LA CONDUITE (PVC, PEHD…)
+COEFFICIENT DE HAZEN-WILLIAMS (C)
+PERTES SINGULIÈRES (M)
+PRESSION DE SERVICE (BAR)
+LE NIVEAU D’EAU
+PROFONDEUR DE L’EAU AU REPOS EN ÉTÉ (M)
+PROFONDEUR DE L’EAU AU REPOS EN HIVER (M)
+PROFONDEUR DE POSE DE LA POMPE (M)
+DIAMÈTRE DU TUBAGE (MM)
+DÉBIT QUE DONNE LE FORAGE (M³/H)
+Le forage ne donne pas assez d'eau pour ce besoin. Le forage ne donne que 12,5 m³/h : le débit de la pompe est plafonné à cette valeur, le volume pompé est réduit d’autant.
+MOIS OÙ LE NIVEAU D’EAU EST BAS
+Jan
+Fév
+Mar
+Avr
+Mai
+Juin
+Juil
+Août
+Sep
+Oct
+Nov
+Déc
+LE BESOIN
+DÉBIT SOUHAITÉ (M³/H)
+BESOIN EN EAU (M³/JOUR)
+HEURES DE POMPAGE PAR JOUR
+HEURES PAR JOUR OÙ L’ON TIRE L’EAU
+LE RÉSERVOIR
+VOLUME DU RÉSERVOIR (M³)
+LE CHAMP SOLAIRE
+MODULES EN SÉRIE
+À saisir pour vérifier la chaîne : nombre de modules par chaîne non saisi
+CHAÎNES EN PARALLÈLE
+
+Modules posés : 8
+
+Pas d’appoint
+Réseau
+Groupe
+PLUSIEURS POMPES SUR CE VARIATEUR
+Ajouter une pompe
+Ensemble
+À tour de rôle
+Calculer le dimensionnement
+
+Le calcul enregistre son résultat dans le calepinage.
+
+Enregistré dans le calepinage : ce dimensionnement.
+
+45,5 m
+HMT — SAISIE
+16,8 m³/h
+
+retenu : 12,5 m³/h, plafonné par le forage
+
+DÉBIT À CETTE HMT
+cloud8-C pompe immergée c8c my1ansek5
+POMPE RETENUE · 1.1 KW
+cloud8-C variateur c8c my1ansek5
+VARIATEUR ASSORTI
+1,3 j
+AUTONOMIE DU RÉSERVOIR
+PVGIS, table de la ville du site
+SOURCE D’IRRADIATION
+COURBE DE LA POMPE
+Débit (m³/h)
+HMT (m)
+VOLUMES MENSUELS
+Mois	m³ (plat)	m³ (PVGIS)
+	Couverture
+
+Jan	2 712,5	3 282,9	176,5 %
+Fév	2 450	3 138,8	186,8 %
+Mar	2 712,5	3 974,2	213,7 %
+Avr	2 625	3 933	218,5 %
+Mai	2 712,5	4 082,7	219,5 %
+Juin	2 625	4 263	236,8 %
+Juil	2 712,5	4 442,3	238,8 %
+Août	2 712,5	4 402	236,7 %
+Sep	2 625	3 900	216,7 %
+Oct	2 712,5	3 906	210 %
+Nov	2 625	3 750	208,3 %
+Déc	2 712,5	3 208,5	172,5 %
+
+m³ (plat) : débit retenu à cette HMT × 7 h de pompage par jour, le même chaque jour de l’année. m³ (PVGIS) : production heure par heure sur les heures de soleil du site, mois par mois ; la couverture se lit sur cette colonne.
+
+RÉSERVOIR JOUR PAR JOUR
+
+Jours où l'eau manque : 0 sur 365
+
+Jours où le réservoir est plein (la pompe s'arrête) : 365
+
+Besoin couvert : 100 %
+
+J
+Jan
+F
+Fév
+M
+Mar
+A
+Avr
+M
+Mai
+J
+Juin
+J
+Juil
+A
+Août
+S
+Sep
+O
+Oct
+N
+Nov
+D
+Déc
+
+année type : chaque mois est une journée moyenne, les séries de jours sans soleil ne sont pas simulées
+
+POMPAGE DIRECT
+
+Non calculé : fenêtre de demande non saisie — à remplir : Heures par jour où l’on tire l’eau
+
+AVEC LE RÉSERVOIR
+
+Débit de conception : 9,2 m³/h · Mois critique : Fév · Jours où l'eau manque : 0
+
+MODULES EN SÉRIE ET VARIATEUR
+
+— modules en série : Voc à froid —, fenêtre du variateur inconnue : ⚠ À vérifier
+
+nombre de modules par chaîne non saisi
+
+Températures du site : -5 °C à froid, 70 °C à chaud — températures de référence par défaut (-5 °C / 70 °C), non sourcées : les températures du site ne sont pas connues

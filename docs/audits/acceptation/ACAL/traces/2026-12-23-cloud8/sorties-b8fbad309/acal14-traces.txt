@@ -1,0 +1,77 @@
+$ ACCEPTATION_SHA=b8fbad3093e84ff8825dc86565a249564b4fa493 E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal14.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal14 --grep "L73.2176"
+début 2026-12-24T09:51:21Z
+
+Running 3 tests using 1 worker
+
+  ✓  1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.1s)
+[2176-TEL] lien {"x":187.484375,"y":60.59375,"width":44,"height":44} ; barre : Calepinages | cloud8-D TEL MY1DTHQR823 — Casablanca | Lead · facture 3 000 MAD / mois | Relevé | Montrer au client | Enregistrer le calepinage | Mode expert | Guidé | Expert | Générer le devis
+[2176-TEL] chargements [["navigation",57,"http://localhost:4173/calepinage/1103/client"],["navigation",516,"http://localhost:4173/calepinage/1103/client"],["document",791,"http://localhost:4173/calepinage/1103/client"]]
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✘  2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2176-TEL — ACAL2176 (10.4s)
+[2176-BUREAU] barre : Calepinages | cloud8-D BUREAU MY1DTQE866 — Casablanca | Lead · facture 3 000 MAD / mois | Montrer au client | Enregistrer le calepinage | Mode expert | Guidé | Expert | Générer le devis
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✓  3 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2176-BUREAU — ACAL2176 (9.4s)
+
+
+  1) [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2176-TEL — ACAL2176 ───────────────────
+
+    Error: shell Django : 478613946/scratchpad/venv/lib/python3.11/site-packages/django/db/models/query.py", line 1201, in delete
+        num_deleted, num_deleted_per_model = collector.delete()
+                                             ^^^^^^^^^^^^^^^^^^
+      File "/tmp/claude-0/s/596478613946/scratchpad/venv/lib/python3.11/site-packages/django/db/models/deletion.py", line 454, in delete
+        with transaction.atomic(using=self.using, savepoint=False):
+      File "/tmp/claude-0/s/596478613946/scratchpad/venv/lib/python3.11/site-packages/django/db/transaction.py", line 263, in __exit__
+        connection.commit()
+      File "/tmp/claude-0/s/596478613946/scratchpad/venv/lib/python3.11/site-packages/django/utils/asyncio.py", line 26, in inner
+        return func(*args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^
+      File "/tmp/claude-0/s/596478613946/scratchpad/venv/lib/python3.11/site-packages/django/db/backends/base/base.py", line 327, in commit
+        self._commit()
+      File "/tmp/claude-0/s/596478613946/scratchpad/venv/lib/python3.11/site-packages/django/db/backends/base/base.py", line 302, in _commit
+        with debug_transaction(self, "COMMIT"), self.wrap_database_errors:
+      File "/tmp/claude-0/s/596478613946/scratchpad/venv/lib/python3.11/site-packages/django/db/utils.py", line 91, in __exit__
+        raise dj_exc_value.with_traceback(traceback) from exc_value
+      File "/tmp/claude-0/s/596478613946/scratchpad/venv/lib/python3.11/site-packages/django/db/backends/base/base.py", line 303, in _commit
+        return self.connection.commit()
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+    django.db.utils.IntegrityError: update or delete on table "crm_lead" violates foreign key constraint "ventes_conceptionlead_lead_id_2bb494c6_fk_crm_lead_id" on table "ventes_conceptionlead"
+    DETAIL:  Key (id)=(1085) is still referenced from table "ventes_conceptionlead".
+
+
+
+       at acceptation/_django.js:77
+
+      75 |     serveur.proc.stdin.write(`${Buffer.from(`${PRELUDE}\n${code}`).toString('base64')}\n`)
+      76 |   })
+    > 77 |   if (!rep.ok) throw new Error(`shell Django : ${rep.err}`)
+         |                      ^
+      78 |   const l = rep.out.split('\n').filter((x) => x.startsWith('@@')).pop()
+      79 |   return l ? JSON.parse(l.slice(2)) : null
+      80 | }
+        at py (/home/user/taqinor-os/frontend/e2e/acceptation/_django.js:77:22)
+        at nettoyer (/home/user/taqinor-os/frontend/e2e/acceptation/acal14.spec.js:117:3)
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal14.spec.js:719:5
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal14/acceptation-acal14-L73-2176-TEL-—-ACAL2176-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal14/acceptation-acal14-L73-2176-TEL-—-ACAL2176-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal14/acceptation-acal14-L73-2176-TEL-—-ACAL2176-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal14/acceptation-acal14-L73-2176-TEL-—-ACAL2176-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal14/acceptation-acal14-L73-2176-TEL-—-ACAL2176-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal14/acceptation-acal14-L73-2176-TEL-—-ACAL2176-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2176-TEL — ACAL2176 ────────────────────
+  2 passed (25.1s)
+exit 1
