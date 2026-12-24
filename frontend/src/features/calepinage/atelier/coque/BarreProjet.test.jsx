@@ -984,3 +984,13 @@ describe('Simulation à jour : la date dès que le calcul n’est pas du jour (P
     expect(formaterMomentCalcul('', maintenant)).toBe('')
   })
 })
+
+// ACAL1346 — téléphone 390 × 844 : un toast du haut recouvrait « Enregistrer le calepinage » (bandeau sur quatre rangées,
+// bas mesuré à 162 px). Atelier monté, les toasts passent SOUS le bandeau ; le Toaster partagé ne change pas ailleurs.
+describe('Toasts de l’atelier au téléphone (ACAL1346)', () => {
+  it('sous le bandeau du projet, à la largeur où le Toaster se place en haut, et seulement atelier monté', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/58-telephone.css`, 'utf8')
+    expect(css).toMatch(/@media \(max-width: 640px\) \{\s*body\[data-cal-atelier\] \[data-sonner-toaster\]\[data-y-position='top'\] \{ top: calc\(env\(safe-area-inset-top, 0px\) \+ 176px\); \}/)
+  })
+})
