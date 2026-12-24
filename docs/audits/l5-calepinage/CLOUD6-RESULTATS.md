@@ -144,7 +144,7 @@ Constats neufs corrigés ensuite (non rejoués dans un navigateur) :
 - N24 : après une restauration, l'étape d'origine reste allumée : `e7119b5540`.
 - N27 : les deux bulles d'aide suivent les lignes corrigées : `2f33d04461`.
 
-### Contrôles (tête `127878a28f`)
+### Contrôles (tête `127878a28f`, rejoués après la fusion de la dernière base : 4 208 tests d'écran du calepinage, 177 gardes node, 587 tests Django, gardes du dépôt, tous verts)
 
 - Vitest `src/features/calepinage` : 127 fichiers, 4 208 tests verts. Une première passe a montré un rouge dans `DiagrammePertes.test.jsx` (« simulation périmée (CALX70), sans poste saisi »), non reproduit seul (3 passes) ni au second passage du dossier : instable sous charge, cause non élucidée. Tout `frontend` : 1 150 fichiers, 14 762 tests verts (lancé sur `27ff79e3f1`, non relancé après les derniers commits d'écran).
 - Node : `e2eHooks`, `themeAtelier`, garde VX75, clés d'API : 164 verts (APX2 : vert sur `491bd0306a`).
