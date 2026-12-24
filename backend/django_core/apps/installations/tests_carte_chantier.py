@@ -431,8 +431,8 @@ class PhraseDEtatUtileTests(TestCase):
                                origine='reception', description='Goulotte à reprendre')
         lignes = self._liste()
         # La tranche due est nommée : l'acompte d'un devis accepté.
-        from apps.installations.carte_chantier import cartes_de_la_page
-        self.assertEqual(cartes_de_la_page([du], self.user)[du.pk]['etat_carte'],
+        # Lue dans la liste SERVIE (chantier relu en base), comme les deux autres.
+        self.assertEqual(lignes[du.pk]['etat_carte'],
                          {'niveau': 'a_surveiller', 'libelle': 'Acompte à encaisser'})
         self.assertEqual(lignes[reserve.pk]['etat_carte'],
                          {'niveau': 'a_surveiller', 'libelle': '1 réserve ouverte'})
