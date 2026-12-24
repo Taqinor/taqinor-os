@@ -138,8 +138,8 @@ def _equipe_sur_place(installation):
 
 def _etapes(installation, debut_reel=None):
     # Rejeu C1 — même date d'étape que la frise de la fiche (jalon saisi,
-    # sinon passage noté au journal, sinon création pour « signé ») : la
-    # fiche ne dit plus « Signé 24 déc. » quand la page du client ne dit rien.
+    # sinon acceptation du devis pour « signé », sinon passage noté au
+    # journal) ; sans source, aucune date et aucune nouvelle (ACHT1520).
     from .entete_chantier import _date_atteinte, _passages_au_journal
     journal = _passages_au_journal(installation)
     canon = Installation.canonical_statut(installation.statut)
