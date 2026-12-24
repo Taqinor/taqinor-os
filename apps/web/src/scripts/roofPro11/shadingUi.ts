@@ -1293,7 +1293,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     // table figée au plan de l'allumage teintait les nouveaux modules avec les valeurs d'autres cellules.
     let cle: [readonly HeatmapPoint[], number, number] | null = null;
     let access: number[] = [];
-    return (cellIndex: number) => {
+    const couleur = (cellIndex: number) => {
       const cells = ctx.vertices.length >= 3 ? cellulesRendues() : [];
       const empreinte = cells.reduce((s, p, i) => s + p.cx * (i + 1) + p.cy * (i + 7), 0);
       if (!cle || cle[0] !== cells || cle[1] !== cells.length || cle[2] !== empreinte) { cle = [cells, cells.length, empreinte]; access = heatmapAccessValues(ctx.centroidLat, enu, prod, cells, heatmapMonth); }
@@ -1302,6 +1302,17 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       if (heatmapOn) publierTeintePosee(true);
       return couleurAccesActive(access[cellIndex]);
     };
+    // ACAL1984 — « chaque panneau » : un pan NON actif, sur SA grille rendue (origine, obstacles et hauteur de son pan).
+    couleur.pan = (panId: string) => {
+      const pan = ctx.areas.find((a) => a.id === panId);
+      const plan = pan?.renderPlan;
+      if (!plan) return null;
+      const origine = plan.pack.origin;
+      const siennes = unifiedShadeEntries(ctx.shadeObstructions, obstaclesDuPan(ctx, panId), ctx.environment, origine, hauteurToitPourOmbrageM(ctx.batiments, pan!.buildingId));
+      const acces = heatmapAccessValues(origine[1], siennes, prod, plan.grid.panels, heatmapMonth);
+      return (i: number) => (i >= 0 && i < acces.length ? couleurAccesActive(acces[i]) : { ...TEINTE_OMBRAGE_NON_CALCULE });
+    };
+    return couleur;
   }
 
   /** ACAL717 — courbe « direct perdu » du mois de la date choisie, sous la barre du soleil (expert). */
