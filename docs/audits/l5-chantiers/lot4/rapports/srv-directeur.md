@@ -16,7 +16,8 @@
   motif du dialogue que sur un 409 `motif_requis` (`rejeuAvecMotif`). Ces quatre gardes ne le demandant plus, le motif
   écrit à l'écran n'arrive PAS au serveur tant que l'écran ne le pose pas dans le corps dès le premier rejeu
   (`motif_passe_outre`). Fichier hors de ce lot : non modifié.
-- **APOD10 / APOD17 (« Voir le journal » fait un Directeur) : ARRÊT, question posée à Reda.** Le critère voulu par
+- **APOD10 / APOD17 (« Voir le journal » fait un Directeur) : ARRÊT. Réponse de Reda du 24/12/2026 (question
+  interactive) : « Attendre APOD1 » — `est_directeur` n'est PAS modifiée dans ce lot.** Le critère voulu par
   les deux tâches est le droit dédié `passe_outre_directeur` (D-APOD-1 = marque_dediee), que pose APOD1 : code au
   registre des rôles, migration de données `roles 0017` sur le rôle système Directeur, garde d'octroi dans
   `RoleSerializer` et dans l'import de configuration, `useEstDirecteur` côté écran (APOD2). Rien de cela n'est sur la
