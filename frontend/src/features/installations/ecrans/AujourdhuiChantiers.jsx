@@ -535,7 +535,8 @@ function Terrain({ terrain, equipes, meteo, voirPlanning }) {
     <section className="ch-auj__panneau ch-auj__terrain" aria-label="Sur le terrain aujourd'hui">
       <h2 className="ch-auj__titre">Sur le terrain aujourd&apos;hui</h2>
       {terrain.length === 0 && restees.length === 0 ? <p className="ch-auj__rien">Aucune équipe sur le terrain aujourd&apos;hui.</p> : null}
-      <div className="ch-auj__cartes">
+      {/* AU5-4 — à partir de quatre cartes, elles se resserrent pour tenir dans le panneau. */}
+      <div className="ch-auj__cartes" data-serre={terrain.length + restees.length > 3 ? 'oui' : undefined}>
       {terrain.map((t) => <Equipe key={`${t.equipe}-${t.installation_id}`} t={t} />)}
       {restees.map((e) => (
         <article key={e.equipe_id} className="ch-auj__equipe ch-auj__equipe--libre">
