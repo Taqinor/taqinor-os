@@ -712,13 +712,14 @@ def postes_prix_a_renseigner(message):
     return postes(message)
 
 
-def motif_depart_hors_panneau_par_defaut(calepinage, watt_depart, nom_depart=None):
+def motif_depart_hors_panneau_par_defaut(calepinage, watt_depart, nom_depart=None, devis_lie=True):
     """D-ACAL-169 (rejeu 2) — la phrase du devis automatique qui dit pourquoi le pan neuf ne part pas du panneau
     par défaut (``apps.ventes.services.motif_depart_hors_panneau_par_defaut``), passée par ce module déjà
     importateur de ventes : aucun importateur de plus (cliquet ``test_imports_croises_ventes``)."""
     from apps.ventes.services import motif_depart_hors_panneau_par_defaut as motif
 
-    return motif(calepinage.company, getattr(calepinage, 'lead_id', None), watt_depart, nom_depart=nom_depart)
+    return motif(calepinage.company, getattr(calepinage, 'lead_id', None), watt_depart, nom_depart=nom_depart,
+                 devis_lie=devis_lie)
 
 
 def composition_a_blanc():

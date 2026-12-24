@@ -273,6 +273,19 @@ class LePanneauParDefautDeLaSocieteDemarreLeCalepinageTest(SimpleTestCase):
                 entree['en_stock'] = None  # l'exemple : stock non suivi pour ce module
         self.assertEqual(servi, exemple)
 
+    def test_module_la_phrase_recoit_le_lien_au_devis(self):
+        """MODULE — sans devis lié au calepinage, la phrase est demandée avec ``devis_lie=False``."""
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.module_de_depart import explication_du_depart
+
+        entrees = [{'par_defaut': True, 'selectionnable': True}]
+        depart = {'selectionnable': True, 'module': {'pmaxWc': 710.0, 'libelle': 'Module 710'}}
+        for devis_id, attendu in ((None, False), (12, True)):
+            with mock.patch(self.MOTIF, return_value='phrase') as motif:
+                explication_du_depart(SimpleNamespace(company=None, lead_id=5, devis_id=devis_id), entrees, depart)
+            self.assertIs(motif.call_args.kwargs['devis_lie'], attendu)
+
     def test_rejeu_2_une_raison_illisible_ne_casse_pas_la_liste(self):
         with self.assertLogs('apps.calepinage.services.module_de_depart', 'WARNING'):
             servi = self._servi(self._produit_715(), [_produit_complet(), self._produit_715()], du_devis='4112',
