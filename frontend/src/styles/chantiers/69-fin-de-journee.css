@@ -106,7 +106,7 @@
 }
 /* ACHT1408 D (TelPhotos) — la carte garde la hauteur de la maquette (champ de
    60px, « Dicter » à côté) au lieu de s'étirer. */
-.chantiers-v2 .ch-fin__mot { flex: none; padding: 12px 16px; }
+.chantiers-v2 .ch-fin__mot { flex: none; gap: 8px; padding: 12px 16px; }
 .chantiers-v2 .ch-fin__saisie { display: flex; align-items: flex-start; gap: 10px; }
 .chantiers-v2 .ch-fin__saisie textarea {
   /* lot 3 (ACHT1408) — champ sans bordure ni poignée (maquette) : fond de page, rayon 12. */
@@ -115,10 +115,22 @@
   color: var(--ch-texte-1); font-size: 14px; line-height: 20px;
 }
 .chantiers-v2 .ch-fin__saisie textarea::placeholder { color: var(--ch-texte-2); }
-.chantiers-v2 .ch-fin__dicter { min-width: 56px; min-height: 56px; border-radius: 28px; }
-.chantiers-v2 .ch-fin__dictee { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+/* « Dicter » (maquette) : rond de 60 px, icône de 20 et libellé dedans. Le
+   libellé est posé sur le bouton sans prendre l'appui. */
+.chantiers-v2 .ch-fin__dicter {
+  box-sizing: border-box; width: 60px; height: 60px; min-width: 60px; min-height: 60px; padding: 0 0 18px;
+  border: 0; border-radius: 30px; background: var(--ch-fond); color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-fin__dicter svg { width: 20px; height: 20px; }
+.chantiers-v2 .ch-fin__dicter[aria-pressed='true'] { color: var(--ch-refus); box-shadow: inset 0 0 0 2px var(--ch-refus); }
+.chantiers-v2 .ch-fin__dictee { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; }
 .chantiers-v2 .ch-fin__dictee:not(:has(button)) { display: none; }
-.chantiers-v2 .ch-fin__dictee-libelle { font-size: 13px; font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-fin__dictee-libelle {
+  position: absolute; top: 33px; left: 0; right: 0; pointer-events: none;
+  text-align: center; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--ch-texte-1);
+}
+/* Micro refusé : le message du composant reste lisible, sous le rond. */
+.chantiers-v2 .ch-fin__dictee p { font-size: 13px; line-height: 16px; color: var(--ch-texte-1); }
 .chantiers-v2 .ch-fin__echo { font-size: 15px; line-height: 22px; color: var(--ch-texte-1); overflow-wrap: anywhere; }
 
 .chantiers-v2 .ch-fin__etat {
