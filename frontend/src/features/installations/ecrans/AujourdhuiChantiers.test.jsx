@@ -7,9 +7,10 @@ import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import config from '../module.config.jsx'
-import { reponseContrat } from '../../../test/fixtures/contractSamples'
+import { documentContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import installationsApi from '../../../api/installationsApi'
 import savApi from '../../../api/savApi'
+import reportingApi from '../../../api/reportingApi'
 import { toast } from '../../../ui'
 import AujourdhuiChantiers, { VueAujourdhui } from './AujourdhuiChantiers'
 
@@ -17,7 +18,8 @@ import AujourdhuiChantiers, { VueAujourdhui } from './AujourdhuiChantiers'
    chantiers_aujourdhui tel quel : « À encaisser » absent quand non servi (jamais
    « 0 DH »), un seul bouton or, chaque bouton vers un écran routé existant. */
 
-vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersAujourdhui: vi.fn(), getChantiersMateriel: vi.fn(), commanderBesoin: vi.fn(), getLienWhatsappChantier: vi.fn(), getInstallations: vi.fn(), noterNouvelleDonnee: vi.fn(), getPlanningSemaine: vi.fn(async () => ({ data: { equipes: [], conflits: [] } })) } }))
+vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersAujourdhui: vi.fn(), getChantiersMateriel: vi.fn(), commanderBesoin: vi.fn(), getLienWhatsappChantier: vi.fn(), getInstallations: vi.fn(), noterNouvelleDonnee: vi.fn(), getChantierArgent: vi.fn(), getPlanningSemaine: vi.fn(async () => ({ data: { equipes: [], conflits: [] } })) } }))
+vi.mock('../../../api/reportingApi', () => ({ default: { search: vi.fn() } }))
 vi.mock('../../../api/savApi', () => ({ default: { getEquipements: vi.fn() } }))
 
 const exemple = () => reponseContrat('installations', 'chantiers_aujourdhui').data
@@ -277,17 +279,17 @@ describe('ACHT1402 lot 3 — forme de la vue Aujourd\'hui', () => {
     expect([...youssef.querySelector('.ch-auj__faits').children].map((e) => e.textContent))
       .toEqual(['Client prévenu à 08:30', 'Essai de débit à faire'])
     expect(youssef.textContent).not.toContain('à renseigner')
-    // Une mesure servie pour une équipe en route : la ligne revient, le reste dit « à renseigner ».
+    // Verdict 3 (12) — des mesures servies pour une équipe pas encore arrivée ne changent pas sa carte.
     const d = exemple()
-    d.sur_le_terrain[1] = { ...d.sur_le_terrain[1], photos: 2 }
+    d.sur_le_terrain[1] = { ...d.sur_le_terrain[1], photos: 2, checklist: { faits: 1, total: 3 }, client_prevenu_a: null, a_faire: '2 points à faire' }
     const autre = rendre(d).container.querySelectorAll('.ch-auj__terrain .ch-auj__equipe:not(.ch-auj__equipe--libre)')[1]
-    expect([...autre.querySelector('.ch-auj__faits').children].slice(0, 2).map((e) => e.textContent))
-      .toEqual(['Photos 2', 'Check-list et numéros de série à renseigner'])
+    expect(autre.querySelector('.ch-auj__progression')).toBeNull()
+    expect(autre.querySelector('.ch-auj__faits').textContent).toBe('2 points à faire')
     // Équipe en route sans aucun fait servi : pas de ligne vide.
     const e = exemple()
     e.sur_le_terrain[1] = { ...e.sur_le_terrain[1], client_prevenu_a: null, a_faire: null }
     expect(rendre(e).container.querySelectorAll('.ch-auj__faits')).toHaveLength(1)
-    expect(regle('.chantiers-v2 .ch-auj__progression + .ch-auj__faits')).toMatch(/margin-top:\s*8px/)
+    expect(regle('.chantiers-v2 .ch-auj__faits')).toMatch(/margin-top:\s*8px/)
   })
 })
 
@@ -552,11 +554,7 @@ describe('ACHT1402 verdict 1 — AUJ-1, la recherche tient ce qu\'elle promet', 
 
   it('Entrée ouvre le premier résultat ; Échap ferme ; la recherche de tout l\'ERP reste à un clic', async () => {
     const { utilisateur, zone } = await chercher('riad')
-    const ecoute = vi.fn()
-    window.addEventListener('taqinor:command-palette', ecoute)
-    await utilisateur.click(within(zone).getByRole('button', { name: 'Chercher dans tout l\'ERP' }))
-    window.removeEventListener('taqinor:command-palette', ecoute)
-    expect(ecoute).toHaveBeenCalledTimes(1)
+    expect(within(zone).getByRole('button', { name: 'Chercher dans tout l\'ERP' })).toBeInTheDocument()
     const champ = screen.getByRole('searchbox')
     await utilisateur.type(champ, 'riad{Escape}')
     expect(screen.queryByRole('region', { name: 'Résultats de la recherche' })).toBeNull()
@@ -566,9 +564,10 @@ describe('ACHT1402 verdict 1 — AUJ-1, la recherche tient ce qu\'elle promet', 
 })
 
 describe('ACHT1402 verdict 1 — gestes et rechargement', () => {
-  it('AUJ-3 — « Fixer la réception » ouvre directement l\'écran de réception du chantier', () => {
+  it('AUJ-3, verdict 3 (7) — « Faire la réception » ouvre l\'écran de réception du chantier (il fait signer, il ne fixe pas de date)', () => {
     rendre(exemple())
-    expect(screen.getByRole('link', { name: 'Fixer la réception' })).toHaveAttribute('href', '/chantiers/reception?id=106')
+    expect(screen.getByRole('link', { name: 'Faire la réception' })).toHaveAttribute('href', '/chantiers/reception?id=106')
+    expect(screen.queryByText('Fixer la réception')).toBeNull()
   })
 
   it('AUJ-4 — un manque servi sans bouton mène à la liste des manques, sans promettre de commander', () => {
@@ -663,31 +662,84 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(regler().textContent).not.toContain('Rien d\'autre')
   })
 
-  it('un acompte dû : « Relancer l\'acompte » propose le message avec son montant ; une autre tranche mène à l\'argent', async () => {
+  // Verdict 3 (4) — le bloc argent dit si l'acompte est encore « à facturer ».
+  const argentServi = (prochaine) => installationsApi.getChantierArgent.mockReset().mockResolvedValue({ data: { prochaine_echeance: prochaine } })
+  const NON_FACTURE = { libelle: 'Acompte', montant_ttc: '24800.00', a_facturer: true }
+  const deplier = async () => {
+    rendre(exemple())
+    const utilisateur = userEvent.setup()
+    await utilisateur.click(screen.getByRole('button', { name: 'Voir le détail' }))
+    return { utilisateur, lignes: within(screen.getByRole('list', { name: 'Tranches à encaisser' })).getAllByRole('listitem') }
+  }
+
+  it('acompte pas encore facturé : « Demander l\'acompte », comme la fiche ; le message porte son montant ; une autre tranche mène à la fiche, et le dit', async () => {
+    argentServi(NON_FACTURE)
     installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/212600000000?text=x' } })
     installationsApi.noterNouvelleDonnee.mockReset()
     const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
     try {
-      rendre(exemple())
-      const utilisateur = userEvent.setup()
-      await utilisateur.click(screen.getByRole('button', { name: 'Voir le détail' }))
-      const lignes = within(screen.getByRole('list', { name: 'Tranches à encaisser' })).getAllByRole('listitem')
+      const { utilisateur, lignes } = await deplier()
+      expect(installationsApi.getChantierArgent.mock.calls).toEqual([[103]]) // le seul acompte
       expect(lignes[0].textContent).toContain('Riad Fassi — Fès')
-      expect(within(lignes[1]).getByRole('link', { name: 'Voir l’argent' })).toHaveAttribute('href', '/chantiers?id=106')
-      await utilisateur.click(within(lignes[0]).getByRole('button', { name: 'Relancer l’acompte' }))
+      expect(within(lignes[1]).getByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', '/chantiers?id=106')
+      await utilisateur.click(within(lignes[0]).getByRole('button', { name: 'Demander l’acompte' }))
       const dialogue = await screen.findByRole('dialog')
-      expect(within(dialogue).getByText('Relancer l’acompte de Riad Fassi')).toBeInTheDocument()
+      expect(within(dialogue).getByText('Demander l’acompte : Riad Fassi')).toBeInTheDocument()
       const [id, message] = installationsApi.getLienWhatsappChantier.mock.calls[0]
       expect(id).toBe(103)
       expect(message.replace(/\s/g, ' ')).toContain('(24 800 DH TTC)')
+      expect(message).not.toContain('reste à régler')
       await utilisateur.click(within(dialogue).getByRole('button', { name: /Ouvrir WhatsApp/ }))
       expect(ouvrir).toHaveBeenCalledTimes(1)
       expect(installationsApi.noterNouvelleDonnee).not.toHaveBeenCalled()
     } finally { ouvrir.mockRestore() }
   })
 
-  it('planning lu sans conflit : « Rien d\'autre ne demande votre attention » ; les deux semaines des 7 jours sont lues', async () => {
-    rendre(exemple())
+  it('acompte facturé (la prochaine échéance à facturer est une autre) : « Relancer l\'acompte »', async () => {
+    argentServi({ libelle: '40 % à la livraison du matériel', montant_ttc: '36800.00', a_facturer: true })
+    const { lignes } = await deplier()
+    expect(await within(lignes[0]).findByRole('button', { name: 'Relancer l’acompte' })).toBeInTheDocument()
+  })
+
+  it('état de facturation illisible : « Demander », le mot du serveur, jamais « Relancer »', async () => {
+    installationsApi.getChantierArgent.mockReset().mockRejectedValue(new Error('403'))
+    const { lignes } = await deplier()
+    await waitFor(() => expect(installationsApi.getChantierArgent).toHaveBeenCalled())
+    expect(within(lignes[0]).getByRole('button', { name: 'Demander l’acompte' })).toBeInTheDocument()
+  })
+
+  // Lignes additives du contrat (24/12) : pose du jour sans équipe, puis conflit.
+  const CONTRAT = () => structuredClone(documentContrat('installations', 'chantiers_aujourdhui').exemple_ligne_pose_sans_equipe)
+  const CONFLIT = () => structuredClone(documentContrat('installations', 'chantiers_aujourdhui').exemple_ligne_conflit)
+
+  it('ordre du serveur : la pose du jour sans équipe est la première ligne, point rouge, bouton doré ; il ouvre la date du jour', async () => {
+    const d = exemple()
+    d.a_regler.unshift(CONTRAT(), CONFLIT())
+    rendre(d)
+    expect([...regler().querySelectorAll('.ch-auj__point')].map((p) => p.dataset.genre))
+      .toEqual(['pose_sans_equipe', 'conflit', 'retard', 'manque', 'reception', 'a_encaisser', 'client_sans_nouvelle'])
+    expect(FEUILLE).toMatch(/\[data-genre='pose_sans_equipe'\],[^{]*\{ background: var\(--ch-refus\)/)
+    const [bouton] = boutonsOr(regler())
+    expect(bouton.textContent).toBe('Choisir le technicien')
+    await userEvent.setup().click(bouton)
+    expect(within(await screen.findByRole('dialog')).getByLabelText('Date de pose')).toHaveValue('2026-12-18')
+  })
+
+  it('un conflit servi par la journée ET par le planning ne fait qu\'une ligne ; une autre identité garde la sienne', async () => {
+    const s = SEMAINE()
+    const servi = { ...CONFLIT(), conflit: { ...s.conflits[0], cartes: [303, 301] } }
+    const d = exemple()
+    d.a_regler.unshift(servi, { ...servi })
+    semaines(SEMAINE_CALME, { ...s, conflits: [{ ...s.conflits[0], cartes: [301, 303] }, { ...s.conflits[0], equipe_nom: 'Équipe Karim', date: '2026-12-23', cartes: [303, 304] }] })
+    rendre(d)
+    await waitFor(() => expect(titres()).toContain('Équipe Karim'))
+    expect(regler().querySelectorAll("[data-genre='conflit']")).toHaveLength(2)
+    expect(titres().slice(0, 3)).toEqual(['Villa Idrissi — Fès', 'Hôtel Al Kasbah — Marrakech', 'Équipe Karim'])
+  })
+
+  const sansPoseADeplacer = () => { const d = exemple(); for (const j of d.jours) for (const l of j.lignes) l.a_deplacer = false; return d }
+  it('planning lu et tout dit : « Rien d\'autre ne demande votre attention » ; les deux semaines des 7 jours sont lues', async () => {
+    rendre(sansPoseADeplacer())
     expect(regler().textContent).not.toContain('Rien d\'autre') // tant que ce n'est pas su
     await waitFor(() => expect(regler().textContent).toContain('Rien d\'autre ne demande votre attention'))
     expect(installationsApi.getPlanningSemaine.mock.calls).toEqual([['2026-12-14'], ['2026-12-21']])
@@ -712,6 +764,20 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     await waitFor(() => expect(installationsApi.getPlanningSemaine).toHaveBeenCalledTimes(2))
     await Promise.resolve()
     expect(titres()).toEqual(['Hôtel Al Kasbah — Marrakech', 'Riad Fassi — Fès', 'Villa Chraibi — Rabat', expect.stringContaining('À encaisser'), 'Ferme Aït Lahcen — Berrechid'])
+    expect(regler().textContent).not.toContain('Rien d\'autre')
+  })
+
+  it('conflit affiché et rien d\'autre en attente : la phrase revient ; un client à confirmer ou une pose à déplacer sans ligne la retire', async () => {
+    const s = SEMAINE()
+    for (const e of s.equipes) for (const j of e.jours) for (const c of j.cartes) c.confirmation_client = null
+    semaines(SEMAINE_CALME, s)
+    const vue = rendre(exemple())
+    await waitFor(() => expect(regler().textContent).toContain('Rien d\'autre'))
+    vue.unmount()
+    semaines(SEMAINE_CALME, { ...s, conflits: [] }) // la pose de lundi reste « à déplacer », sans ligne ici
+    rendre(exemple())
+    await waitFor(() => expect(installationsApi.getPlanningSemaine).toHaveBeenCalledTimes(2))
+    await Promise.resolve()
     expect(regler().textContent).not.toContain('Rien d\'autre')
   })
 
@@ -749,16 +815,17 @@ describe('ACHT1402 verdict 2 — semaine, cartes et recherche', () => {
       .toEqual(["Mer. 30Équipe Karim indisponible jusqu'à lundi 4"])
   })
 
-  it('la semaine commence demain ; seul un chantier du jour absent du terrain garde sa ligne « Auj. »', () => {
+  it('la semaine commence demain ; aucune ligne « Auj. »', () => {
     expect(semaine([{ date: '2026-12-24', lignes: [absence('Équipe Karim', 'Équipe Karim indisponible')] }, { date: '2026-12-25', lignes: [pose('Villa A, pose', 1)] }]))
       .toEqual(['Ven. 25Villa A, pose'])
     screen.getByRole('region', { name: 'Les 7 prochains jours' }).remove()
-    expect(semaine([{ date: '2026-12-24', lignes: [pose('Villa Idrissi, Pose', 2, { equipe: null })] }])).toEqual(['Auj.Villa Idrissi, Pose'])
+    expect(semaine([{ date: '2026-12-24', lignes: [pose('Villa Idrissi, Pose', 2, { equipe: null })] }])).toEqual([])
+    expect(screen.getByText('Rien de prévu sur les 7 prochains jours.')).toBeInTheDocument()
   })
 
   it('« (à déplacer) » ne vise pas la pose déjà commencée, mais l\'autre chantier du jour', () => {
     expect(semaine([{ date: '2026-12-28', lignes: [pose('Usine Atlas Plast, jour 4', 105, { a_deplacer: true, jour_rang: 4, jour_total: 4 }), pose('Riad Fassi, Pose', 103, { a_deplacer: true })] }]))
-      .toEqual(['Lun. 28Usine Atlas Plast, jour 4 · Riad Fassi, Pose (à déplacer)'])
+      .toEqual(['Lun. 28Usine Atlas Plast, jour 4 · Riad Fassi, pose (à déplacer)'])
   })
 
   it('« Pas encore parti » est neutre', () => {
@@ -770,12 +837,43 @@ describe('ACHT1402 verdict 2 — semaine, cartes et recherche', () => {
     rendre(exemple())
     const utilisateur = userEvent.setup()
     await utilisateur.type(screen.getByRole('searchbox'), 'riad')
-    const ecoute = vi.fn()
-    window.addEventListener('taqinor:command-palette', ecoute)
+    reportingApi.search.mockReset().mockResolvedValue({ data: { groups: [{ type: 'devis', label: 'Devis', results: [{ id: 9, label: 'DEV-009', sublabel: 'Riad Fassi' }] }] } })
     await utilisateur.click(await screen.findByRole('button', { name: 'Chercher dans tout l\'ERP' }))
-    window.removeEventListener('taqinor:command-palette', ecoute)
-    expect(ecoute.mock.calls[0][0].detail).toEqual({ q: 'riad' })
+    const lien = await screen.findByRole('link', { name: /DEV-009/ })
+    expect(reportingApi.search).toHaveBeenCalledWith('riad')
+    expect(lien).toHaveAttribute('href', '/ventes/devis?devis=9')
+    expect(screen.getByRole('searchbox')).toHaveValue('riad')
+    await utilisateur.clear(screen.getByRole('searchbox'))
     await utilisateur.type(screen.getByRole('searchbox'), 'riad{Enter}')
     expect(screen.getByTestId('ou')).toHaveAttribute('data-retour', '/chantiers/aujourdhui')
+  })
+
+  it('carte sur site : « 5 points à faire » ne redit pas la check-list ; le type s\'écrit en minuscule, un sigle reste', () => {
+    const d = exemple()
+    d.sur_le_terrain[0] = { ...d.sur_le_terrain[0], libelle: 'Pose', a_faire: '5 points à faire' }
+    d.sur_le_terrain[1] = { ...d.sur_le_terrain[1], libelle: 'SAV' }
+    const { container } = rendre(d)
+    const cartes = container.querySelectorAll('.ch-auj__terrain .ch-auj__equipe')
+    expect(cartes[0].textContent).toContain('pose, jour 2 sur 4')
+    expect(cartes[0].textContent).not.toContain('points à faire')
+    expect(cartes[1].textContent).toContain('SAV')
+  })
+
+  it('le bas des tuiles dit toujours quelque chose', () => {
+    const pied = (nom, d) => { const v = rendre(d); const t = screen.getByRole('region', { name: nom }).querySelector('.ch-auj__pied')?.textContent; v.unmount(); return t }
+    const d = exemple()
+    d.equipes_sorties = { sorties: 1, total: 3, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }, { equipe_id: 2, nom: 'Équipe Youssef', statut: 'dispo' }, { equipe_id: 3, nom: 'Équipe Karim', statut: 'dispo' }] }
+    d.sur_le_terrain[1].statut = 'pas_parti'
+    expect(pied('Équipes sorties', d)).toBe('Équipe Karim : pas de chantier aujourd\'hui · Équipe Youssef : pas encore en route')
+    d.equipes_sorties = { sorties: 1, total: 1, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }] }
+    expect(pied('Équipes sorties', d)).toBe('Toutes les équipes sont sorties')
+    d.synthese.prets_a_poser = { nombre: 0, chantiers: [] }
+    expect(pied('Prêts à poser', d)).toBe('6 à poser, un point manque à chacun : acompte, matériel, date, client…')
+    d.synthese.par_etape = []
+    expect(pied('Prêts à poser', d)).toBe('Aucun chantier à poser')
+  })
+
+  it('le titre d\'un dialogue ouvert d\'ici garde sa marge haute', () => {
+    expect(regle("body:has(.ch-auj) [role='dialog'].safe-top")).toMatch(/padding-top:\s*max\(20px/)
   })
 })

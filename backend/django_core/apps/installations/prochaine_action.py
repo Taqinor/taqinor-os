@@ -55,8 +55,8 @@ def preparations_chantiers(installations, user, fiche=False):
     from apps.ventes.selectors import etat_vente_map
     from core.dates import aujourd_hui_local
     from .carte_chantier import (
-        _devis_de_la_societe, faits_des_chantiers, resumes_materiel)
-    from .date_de_pose import poses_retenues
+        _ajouter_jours_de_pose, _devis_de_la_societe, faits_des_chantiers, resumes_materiel)
+    from .date_de_pose import poses_par_chantier, poses_retenues
     from .permissions import peut_ecrire_au_client
 
     installations = list(installations)
@@ -66,9 +66,12 @@ def preparations_chantiers(installations, user, fiche=False):
     # Un devis d'une autre société n'est jamais lu.
     devis = _devis_de_la_societe(installations)
     etats = etat_vente_map(devis, user) if devis else {}
+    par = poses_par_chantier(installations)
     faits = faits_des_chantiers(
-        installations, resumes, poses_retenues(installations, jour), jour, etats,
+        installations, resumes, poses_retenues(installations, jour, par), jour, etats,
         user=user)
+    if fiche:   # pose commencée : son premier jour, pas la prochaine journée
+        _ajouter_jours_de_pose(faits, installations, par, jour)
     return {i.pk: _assembler(i, resumes.get(i.pk), etats.get(i.devis_id),
                              faits[i.pk], montants, ecrire, fiche)
             for i in installations}
@@ -100,7 +103,8 @@ def _point_du_client(confirmation):
 def _assembler(installation, resume, etat, faits, montants, ecrire=False, fiche=False):
     """Rejeu R2 — « Date et équipe » n'est acquis qu'avec une date ET une
     équipe (``entete_chantier.equipes_des_chantiers``) ; sans équipe, la valeur le dit."""
-    acompte, date, equipe = faits['acompte'], faits['date'], faits['equipe']
+    acompte, equipe = faits['acompte'], faits['equipe']
+    date = faits.get('debut_pose') or faits['date']
     points = [
         ('acompte', acompte, 'Acompte reçu',
          etat['paye_ttc'] if acompte and montants and etat else None),
@@ -189,11 +193,12 @@ def _prochaine(installation, faits, montants, ecrire=False):
             detail = f'Réception notée le {_jour(installation.date_reception)}.'
     elif cle == 'facturer_etape':
         # La tranche vraiment due, celle de la carte ; à défaut la première
-        # échéance. Déjà facturée mais pas payée : la phrase de la carte.
+        # échéance. « À facturer » et « à encaisser » se comparent par la CLÉ
+        # de l'échéancier. Déjà facturée mais pas payée : la phrase de la carte.
         echeances = faits['echeances']
-        tranche = faits.get('tranche_due') or (echeances[0] if echeances else None)
-        a_facturer = tranche in echeances
-        libelle = f'Facturer : {tranche}' if a_facturer else phrase
+        cle_due = faits.get('tranche_due_cle') or (echeances[0]['cle'] if echeances else None)
+        a_facturer = next((e['libelle'] for e in echeances if e['cle'] == cle_due), None)
+        libelle = f'Facturer : {a_facturer}' if a_facturer else phrase
         detail, geste = f'{phrase}.' if a_facturer else None, 'facturer_etape'
     else:
         reserves = faits.get('reserves_ouvertes') or 0
