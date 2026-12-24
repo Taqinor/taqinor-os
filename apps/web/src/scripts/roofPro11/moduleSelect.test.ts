@@ -52,6 +52,8 @@ import { uniformSetbacks } from '../../lib/roofPro2'; // ACAL30
 import { computePanStats } from './panStats';
 import { type Ctx } from './context';
 import { type AreaRecord } from './types';
+import { panDeTest } from './harnaisAtelier';
+import { poserModuleDeDepart } from './zones';
 
 /** L'échantillon de contrat, LU dans le dépôt (jamais recopié ici). */
 const CONTRAT = JSON.parse(readFileSync(fileURLToPath(new URL(
@@ -635,5 +637,28 @@ describe('ACAL721 — sousChaines de la fiche et bandes d’accès solaire du pa
     expect(bandes![0][0]).toBeLessThan(bandes![0][2]); // la bande basse (aval, vers l'obstacle) est la plus ombrée
     expect(bandesDuPan({ ...base, catalogue: [module({ id: 'm3' })] })).toBeNull();
     expect(bandesDuPan({ ...base, catalogue: [module({ id: 'm3', sousChaines: 1 })] })).toBeNull();
+  });
+});
+
+// Lot 69 (N1, N2) — un seul module par dossier : l'atelier lit celui que le document déclare.
+const m710Document = { id: 'produit-7', produitId: 7, libelle: 'Module 710 W', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 33, poidsKg: 38, pmaxWc: 710, source: 'fiche' as const };
+
+describe('poserModuleDeDepart — le module déclaré au document', () => {
+  it('le module que le DOCUMENT déclare vaut pour tous ses pans non choisis : un seul watt', () => {
+    const m715 = { ...m710Document, id: 'produit-8', pmaxWc: 715 };
+    const poser = (pans: AreaRecord[], zones: unknown[], modules: (typeof m710Document)[]) =>
+      poserModuleDeDepart(pans, zones as never, m715, { modules, panelWatt: modules[0].pmaxWc });
+    // 853 : un pan posé sans module, à côté d'un pan au 715 W déclaré (il comptait 720 Wc : 8,61 pour 8,58).
+    const mixte = [panDeTest('area-2', { moduleId: 'produit-8' }), panDeTest('area-3')];
+    poser(mixte, [{ id: 'area-2', geometry: { moduleId: 'produit-8', count: 7 } }, { id: 'area-3', geometry: { count: 5 } }], [m715]);
+    expect(mixte.map((p) => p.moduleId)).toEqual(['produit-8', 'produit-8']);
+    // 780 : le pan désigne le 715 W jamais choisi, le document déclare le 710 W.
+    const contredit = [panDeTest('area-2', { moduleId: 'produit-8' })];
+    poser(contredit, [{ id: 'area-2', geometry: { moduleId: 'produit-8', count: 16 } }], [m710Document]);
+    expect(contredit[0].moduleId).toBe('produit-7');
+    // Aucun moduleId au pan : le document passe avant le départ de la société ; un module CHOISI reste.
+    const nu = [panDeTest('area-1'), panDeTest('area-2', { moduleId: 'produit-9', ...{ moduleChoisi: true } } as Partial<AreaRecord>)];
+    poser(nu, [{ id: 'area-1' }, { id: 'area-2' }], [m710Document]);
+    expect(nu.map((p) => p.moduleId)).toEqual(['produit-7', 'produit-9']);
   });
 });
