@@ -673,7 +673,7 @@ describe('Lot 69 — conception ou photos non lues : dites, avec « Réessayer �
     fireEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByTestId('cal-releve-photos')).toBeInTheDocument()
     expect(screen.queryByTestId('cal-releve-photos-illisibles')).toBeNull()
-    expect(champ).toHaveValue('123')
+    expect(champ).toHaveValue(123)
     expect(releve).toHaveBeenCalledTimes(1)
   })
 })
