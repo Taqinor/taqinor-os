@@ -1,5 +1,7 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { act, render, screen, cleanup, fireEvent, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import useEstTelephone from '../../../hooks/useEstTelephone'
 import KanbanView, { StatusMover, VueParEtape, refusDuDepot } from './KanbanView'
 import { ListeChantiers } from './ListView'
 import { refusDuGlisser } from '../../../features/installations/statuses'
@@ -7,6 +9,8 @@ import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import {
   buildKanbanAnnouncements,
 } from '../../../features/kanban/kanbanA11y'
+
+vi.mock('../../../hooks/useEstTelephone', () => ({ default: vi.fn(() => false) }))
 
 /* VX192 — accessibilité clavier du kanban CHANTIERS : (1) un sélecteur d'étape
    accessible sous chaque carte (StatusMover) restreint aux statuts atteignables
@@ -679,5 +683,36 @@ describe('Tous les chantiers · verdict 2', () => {
   it('A9 — la carte s’annonce en français, jamais « draggable »', () => {
     const { container } = etape([c(1, 'signe')])
     expect(container.querySelector('.cte-ouvrir')).toHaveAttribute('aria-roledescription', 'carte à déplacer')
+  })
+})
+
+describe('VueParEtape au téléphone', () => {
+  const POSE = { id: 1, reference: 'CH-1', client_nom: 'Usine Atlas', statut: 'en_cours' }
+  const monter = (props) => render(<MemoryRouter><VueParEtape onOpen={vi.fn()} onChangeStatus={vi.fn()} {...props} /></MemoryRouter>)
+  // Chaque colonne à 200 px de la précédente : jsdom ne met rien en page.
+  const poser = () => vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
+    const i = this.classList.contains('cte-col') ? [...this.parentElement.children].indexOf(this) : 0
+    return { left: i * 200, right: 0, top: 0, bottom: 0, width: 0, height: 0 }
+  })
+  beforeEach(() => useEstTelephone.mockReturnValue(true))
+  afterEach(() => { vi.restoreAllMocks(); useEstTelephone.mockReturnValue(false) })
+
+  it('s’ouvre sur la première étape qui a un chantier ; au bureau, rien ne bouge', () => {
+    poser()
+    const { container } = monter({ items: [POSE] })
+    const board = container.querySelector('.cte-board')
+    const rang = [...board.children].indexOf(container.querySelector('#cte-col-en_cours'))
+    expect(rang).toBeGreaterThan(0)
+    expect(board.scrollLeft).toBe(rang * 200)
+    cleanup()
+    useEstTelephone.mockReturnValue(false)
+    expect(monter({ items: [POSE] }).container.querySelector('.cte-board').scrollLeft).toBe(0)
+  })
+
+  it('rien de confié : la phrase, une seule fois', () => {
+    const texte = 'Aucun chantier ne vous est confié pour le moment.'
+    monter({ items: [], aucun: texte, restreint: true })
+    expect(screen.getAllByRole('status').filter((e) => e.textContent.startsWith('Aucun chantier'))).toHaveLength(1)
+    expect(screen.getByText(texte)).toBeInTheDocument()
   })
 })

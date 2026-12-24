@@ -4,8 +4,8 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import savApi from '../../api/savApi'
-import { champsMontantReserve, TEXTE_MONTANT_RESERVE } from '../../lib/champsIgnores'
 import fetchAllPages from '../../utils/fetchAllPages'
+import { AvisMontantReserve } from './SavCommun'
 
 /* ============================================================================
    WIR119 — Panneau de saisie de la feuille de maintenance (worksheet) sur le
@@ -23,7 +23,7 @@ import fetchAllPages from '../../utils/fetchAllPages'
 // ticket, feuille de route) utilisent `Label`/`Input`/`Checkbox`. Résultat :
 // des hauteurs, des focus et des cases différents sur le MÊME écran. Il rejoint
 // le kit — même comportement, même apparence que le reste du ticket.
-function ChampInput({ champ, value, onChange, disabled, reserve }) {
+function ChampInput({ champ, value, onChange, disabled, feuille }) {
   const id = `ws-${champ.cle}`
   const texteLabel = `${champ.libelle || champ.cle}${champ.requis ? ' *' : ''}`
     + (champ.type === 'mesure' && champ.unite ? ` (${champ.unite})` : '')
@@ -52,7 +52,7 @@ function ChampInput({ champ, value, onChange, disabled, reserve }) {
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}
       />
-      {reserve && <p className="form-error" role="status">{TEXTE_MONTANT_RESERVE}</p>}
+      <AvisMontantReserve reponse={feuille} champ={champ.cle} />
     </div>
   )
 }
@@ -65,7 +65,6 @@ export default function TicketWorksheetPanel({ ticketId }) {
   const [error, setError] = useState(null)
   const [modeleId, setModeleId] = useState('')
   const [valeurs, setValeurs] = useState({})
-  const [reserves, setReserves] = useState([]) // champs laissés intacts (montant réservé au bureau)
   const [busy, setBusy] = useState(false)
 
   const loadModeles = useCallback(() => {
@@ -160,11 +159,10 @@ export default function TicketWorksheetPanel({ ticketId }) {
     const r = await savApi.updateTicketWorksheet(ticketId, { valeurs: changees, ...complement })
     setWorksheet(r.data)
     setValeurs(r.data?.valeurs ?? valeurs)
-    setReserves(champsMontantReserve(r.data).map((champ) => champ.replace(/^valeurs\./, '')))
   }
 
   const enregistrer = async () => {
-    setBusy(true); setError(null); setReserves([])
+    setBusy(true); setError(null)
     try {
       await envoyer()
     } catch (err) {
@@ -173,7 +171,7 @@ export default function TicketWorksheetPanel({ ticketId }) {
   }
 
   const marquerComplete = async () => {
-    setBusy(true); setError(null); setReserves([])
+    setBusy(true); setError(null)
     try {
       // Enregistre d'abord les valeurs saisies, puis marque complétée.
       await envoyer({ complete: true })
@@ -245,7 +243,7 @@ export default function TicketWorksheetPanel({ ticketId }) {
           <ChampInput key={champ.cle} champ={champ}
             value={valeurs[champ.cle]}
             disabled={busy || worksheet.complete}
-            reserve={reserves.includes(champ.cle)}
+            feuille={worksheet}
             onChange={(v) => setValeurs((prev) => ({ ...prev, [champ.cle]: v }))} />
         ))}
         {champs.length === 0 && (
@@ -258,7 +256,7 @@ export default function TicketWorksheetPanel({ ticketId }) {
           Champs requis restants : {manquants.join(', ')}
         </p>
       )}
-      {reserves.includes('valeurs') && <p className="form-error" role="status">{TEXTE_MONTANT_RESERVE}</p>}
+      <AvisMontantReserve reponse={worksheet} champ="valeurs" />
       {error && <p className="form-error" role="alert">{error}</p>}
 
       {!worksheet.complete && (

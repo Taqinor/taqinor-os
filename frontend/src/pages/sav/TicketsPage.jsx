@@ -92,12 +92,12 @@ import {
   toast,
 } from '../../ui'
 import {
-  annulerEditionStatut, champsDeLaFiche, champsRelus, chargeFicheTicket, executerEditionStatut, formatDateFR, frError, messageRefusFiche,
+  annulerEditionStatut, chargeFicheTicket, executerEditionStatut, formatDateFR, frError, messageRefusFiche,
   parseBulkResult, ticketSlaEcheance, ticketSlaTri,
 } from './ticketsLogique'
 import { TicketCalendarView } from './TicketCalendarView'
-import { champsMontantReserve, TEXTE_MONTANT_RESERVE } from '../../lib/champsIgnores'
-import { BandeauListePasAJour, BoutonExportExcel, ChampTypeTicket, CollapsibleSection, ErreurChargement, OptionsEquipement, SqueletteListe, ScannerQrPleinEcran, SupprimerTicketDirecteur } from './SavCommun'
+import useChampsFiche from './useChampsFiche'
+import { AvisMontantReserve, BandeauListePasAJour, BoutonExportExcel, ChampTypeTicket, CollapsibleSection, ErreurChargement, OptionsEquipement, SqueletteListe, ScannerQrPleinEcran, SupprimerTicketDirecteur } from './SavCommun'
 import { useServerSavedViews } from '../../features/uxviews/useServerSavedViews'
 import ViewsManagerPopover from '../../features/uxviews/ViewsManagerPopover'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
@@ -283,22 +283,13 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       (!latest || iv.date_realisee > latest.date_realisee ? iv : latest), null)
   }, [current.interventions])
 
-  const initialFields = useMemo(() => champsDeLaFiche(current), [current])
+  const { initialFields, fields, set, remettreReserves } = useChampsFiche(current)
 
   // ASAV54 — référentiels cause / remède + assistant de résolution/clôture.
   const [causes, setCauses] = useState([])
   const [remedes, setRemedes] = useState([])
   const [clotureCible, setClotureCible] = useState(null)
-  const [fields, setFields] = useState(initialFields)
-  // La fiche relue (rechargement, autre panneau) remplace les champs que l'utilisateur
-  // n'a PAS touchés : seuls les siens diffèrent de `current`, donc partent au serveur.
-  const [chargees, setChargees] = useState(initialFields)
-  if (chargees !== initialFields) {
-    setChargees(initialFields)
-    setFields((f) => champsRelus(f, chargees, initialFields))
-  }
-  const [reserves, setReserves] = useState([]) // champs laissés intacts (montant réservé au bureau)
-  const set = (k, v) => setFields((f) => ({ ...f, [k]: v }))
+  const [enregistree, setEnregistree] = useState(null) // réponse du dernier enregistrement (`champs_ignores`)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
   // ACSV60 — clôture d'un ticket facturable non facturé : forçage motivé.
@@ -524,7 +515,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     setSaving(true)
     setSaveError(null)
     setForcerSansFacture(false)
-    setReserves([])
+    setEnregistree(null)
     let champsEnregistres = false
     try {
       // Relecture B1 — les champs CHANGÉS d'abord (`chargeFicheTicket`), l'action de
@@ -533,10 +524,8 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       const servi = await dispatch(updateTicket({ id, data: chargeFicheTicket(fields, current) })).unwrap()
       setCurrent(servi)
       champsEnregistres = true
-      const intacts = champsMontantReserve(servi)
-      const valeurs = champsDeLaFiche(servi)
-      intacts.filter((champ) => champ in valeurs).forEach((champ) => set(champ, valeurs[champ]))
-      setReserves(intacts)
+      remettreReserves(servi)
+      setEnregistree(servi)
       const action = fields.statut && fields.statut !== current.statut ? STATUT_ACTION[fields.statut] : null
       const r = action ? await action(id) : null
       if (r?.data) setCurrent(r.data)
@@ -934,7 +923,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
                 />
                 <HelpTip label="Confidentialité de la dictée">{DICTATION_PRIVACY_FR}</HelpTip>
               </div>
-              {reserves.includes('description') && <p className="form-error" role="status">{TEXTE_MONTANT_RESERVE}</p>}
+              <AvisMontantReserve reponse={enregistree} champ="description" />
             </FormField>
           </FormSection>
 
@@ -1343,7 +1332,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
           <FormField label="Instructions d'intervention" htmlFor="ticket-instructions">
             <Textarea id="ticket-instructions" rows={4} value={fields.instructions}
                       onChange={(e) => set('instructions', e.target.value)} />
-            {reserves.includes('instructions') && <p className="form-error" role="status">{TEXTE_MONTANT_RESERVE}</p>}
+            <AvisMontantReserve reponse={enregistree} champ="instructions" />
           </FormField>
         </CollapsibleSection>
 
