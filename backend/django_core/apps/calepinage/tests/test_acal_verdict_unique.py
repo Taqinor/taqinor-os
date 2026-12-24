@@ -518,9 +518,12 @@ class GrandeurUnique(BaseApiCalepinage):
 
     def test_la_garde_nomme_un_document_faux(self):
         cas, pan, watt, champ = CAS_982[2]
-        faux = document_982(dict(pan, kwc=8.64), watt, champ)
+        # Lot 69 — le kWc enregistré avec la pose est suivi par toutes les lectures du serveur : la garde
+        # se prouve sur une surface qui s'en écarte.
+        surfaces = surfaces_982(document_982(pan, watt, champ), watt, self.company)[0]
+        surfaces['kWc du pan toit']['document geometry.kwc'] = 8.64
         self.assertIn('module catalogue 710 W — kWc du pan toit : document geometry.kwc = 8.64, '
-                      'liste (mesures du pan) = 8.52', ecarts_982(cas, surfaces_982(faux, watt, self.company)[0]))
+                      'liste (mesures du pan) = 8.52', ecarts_982(cas, surfaces))
 
     def test_le_seul_ecart_admis_est_publie(self):
         """L'écart admis (production annuelle, atelier / PDF du devis) est LU dans ce que le serveur publie

@@ -145,6 +145,7 @@ class PanPose:
     #: et le motif d'affectation SAISI pour ce pan (``None`` = ``rangee``).
     centres: Tuple[Tuple[float, float], ...] = ()
     motif_affectation: Optional[str] = None
+    wc_pose: Optional[float] = None  # Wc/module ENREGISTRÉ avec la pose
 
     @property
     def cle_stable(self):
@@ -281,6 +282,7 @@ def _pans_poses(layout):
     from apps.ventes.services import pans_du_document
 
     from .production import cles_des_modules, cles_des_pans
+    from .puissance_posee import poses_avec_puissance
 
     if not isinstance(layout, dict):
         return ()
@@ -311,7 +313,7 @@ def _pans_poses(layout):
             numeros=numeros if len(numeros) == modules else (),
             centres=_centres_du_pan(zones_par_cle.get(pan.get('cle')),
                                     modules)))
-    return tuple(pans)
+    return poses_avec_puissance(layout, pans)
 
 
 def _centres_du_pan(zone, modules):
@@ -1459,10 +1461,8 @@ def bloc_pose(conception):
     Même sans simulation électrique, les modules et les kWc sont connus — ils
     restent donc des nombres, jamais ``null`` (discipline du null, CAL244).
 
-    ACAL264 — le kWc est celui du module de CHAQUE pan (fiche du stock, à
-    défaut ``modules[].pmaxWc`` du document) ; le module de l'entrée
-    (``module_produit``) n'est que le défaut d'un pan sans module. Deux pans
-    de 10 modules à 550 et 400 Wc font 9,5 kWc, jamais 11.
+    Lot 69 — kWc par pan : la pose enregistrée (``puissance_posee``), à défaut
+    son module (ACAL264, stock puis ``modules[]``), à défaut ``module_produit``.
     ``puissance_module_wc`` vaut la puissance commune, ou ``None`` quand les
     pans portent des modules différents (aucun nombre unique n'est vrai).
     """
@@ -1470,7 +1470,7 @@ def bloc_pose(conception):
     defaut = module.pmax_wc if module is not None else None
     pans, puissances = [], []
     for pan in conception.pans:
-        puissance = (getattr(pan.module, 'pmax_wc', None) or defaut)
+        puissance = (pan.wc_pose or getattr(pan.module, 'pmax_wc', None) or defaut)
         puissances.append(puissance)
         pans.append({
             'pan': pan.label,
