@@ -745,13 +745,17 @@ function PanneauDocumentsDuCalepinage({
   // ne promet la chaîne que si le fichier la porte. Lecture partagée (`relireResultatPartage`) et résultats publiés.
   // DOC-DEVIS-ENVOYE — lue aussi en Expert : elle porte le devis que le client a reçu.
   const [resultatServi, setResultatServi] = useState(null)
+  const [echecResultat, setEchecResultat] = useState(false) // Lot 69 — une lecture ratée se dit, avec « Réessayer »
+  const [relanceResultat, setRelanceResultat] = useState(0)
   useEffect(() => {
     if (!id) return undefined
     let vivant = true
-    relireResultatPartage(id).then((rep) => { if (vivant) setResultatServi(rep?.data ?? null) }).catch(() => {})
-    const arret = ecouterResultat(id, (r) => { if (vivant && r) setResultatServi(r) })
+    relireResultatPartage(id)
+      .then((rep) => { if (vivant) { setResultatServi(rep?.data ?? null); setEchecResultat(false) } })
+      .catch(() => { if (vivant) setEchecResultat(true) })
+    const arret = ecouterResultat(id, (r) => { if (vivant && r) { setResultatServi(r); setEchecResultat(false) } })
     return () => { vivant = false; arret() }
-  }, [id, enregistreLe])
+  }, [id, enregistreLe, relanceResultat])
   // ACAL2155 — un changement de matériel ne change pas `enregistreLe` : les deux inventaires se relisent quand la fraîcheur
   // servie de la simulation, ou l'état « en recalcul » de la conception, change (sinon une carte reste « Prêt »).
   const empreinteFraicheur = resultatServi
@@ -1146,15 +1150,17 @@ function PanneauDocumentsDuCalepinage({
   // P93-04 — la carte du schéma livre `schema-unifilaire.pdf/` : quand l'inventaire la dit en attente du calcul,
   // on demande à la source d'Électrique > Voir si le schéma se dessine déjà.
   const schemaEnAttente = guide && attendLeCalcul((data?.documents || []).find((d) => d.code === 'plan_cablage'))
-  const [schemaDessine, setSchemaDessine] = useState(false)
+  const [schemaDessine, setSchemaDessine] = useState(null) // `null` : jamais lu
+  const [echecSchema, setEchecSchema] = useState(false)
+  const [relanceSchema, setRelanceSchema] = useState(0)
   useEffect(() => {
     if (!schemaEnAttente || !id) return undefined
     let vivant = true
     calepinageApi.calepinages.schemaUnifilaire(id)
-      .then((rep) => { if (vivant) setSchemaDessine(Boolean(rep?.data?.svg)) })
-      .catch(() => { if (vivant) setSchemaDessine(false) })
+      .then((rep) => { if (vivant) { setSchemaDessine(Boolean(rep?.data?.svg)); setEchecSchema(false) } })
+      .catch(() => { if (vivant) setEchecSchema(true) }) // Lot 69 — l'état déjà lu reste
     return () => { vivant = false }
-  }, [schemaEnAttente, id, enregistreLe])
+  }, [schemaEnAttente, id, enregistreLe, relanceSchema])
   // ACAL942 — une relecture (après un enregistrement, une remise…) ne vide jamais la liste déjà lue : l'attente et l'erreur
   // ne remplacent l'écran que tant qu'il n'y a encore RIEN à montrer.
   if (loading && !data) return <Spinner />
@@ -1174,7 +1180,7 @@ function PanneauDocumentsDuCalepinage({
       simulationEnCours: resultatServi?.simulation_automatique?.en_cours === true,
       causeSansChaine: inventaireSorties?.dxf_sans_chaines_cause ?? null,
       motifSansChaine: inventaireSorties?.dxf_sans_chaines_motif ?? null,
-      schemaDessine: schemaEnAttente && schemaDessine,
+      schemaDessine: schemaEnAttente && schemaDessine === true,
       schemaUnifilaire: data?.schema_unifilaire ?? null, // P94-06
       co2Omis: data?.co2_omis ?? null, // D-ACAL-374
     })
@@ -1188,6 +1194,14 @@ function PanneauDocumentsDuCalepinage({
       {erreurSorties ? (
         <AvisLectureEnEchec perimee={Boolean(inventaireSorties)} message={MOTIF_SORTIES_ILLISIBLES}
           onReessayer={relireSorties} testId="cal-doc-sorties-illisibles" />
+      ) : null}
+      {schemaEnAttente && echecSchema ? (
+        <AvisLectureEnEchec perimee={schemaDessine !== null} message="Le schéma électrique n’a pas pu être lu."
+          onReessayer={() => setRelanceSchema((n) => n + 1)} testId="cal-doc-schema-illisible" />
+      ) : null}
+      {echecResultat ? (
+        <AvisLectureEnEchec perimee={resultatServi !== null} message="Le résultat du calcul n’a pas pu être lu."
+          onReessayer={() => setRelanceResultat((n) => n + 1)} testId="cal-doc-resultat-illisible" />
       ) : null}
     </>
   )

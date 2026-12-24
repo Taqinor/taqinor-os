@@ -79,3 +79,33 @@ describe('Documents — inventaire des plans et exports en échec', () => {
     expect(screen.getAllByTestId('cal-docs-carte')).toHaveLength(5)
   })
 })
+
+describe('Documents — schéma et résultat non lus', () => {
+  const enAttente = () => {
+    const r = inventaire()
+    r.data.documents = r.data.documents.map((d) => (d.code === 'plan_cablage'
+      ? { ...d, disponible: false, manque: [{ champ: 'resultat', libelle: 'Calcul', ou_saisir: '' }] } : d))
+    return r
+  }
+
+  it('schéma : un échec de lecture se dit (pas « non dessiné » en silence), « Réessayer » relit', async () => {
+    api.documents.mockResolvedValue(enAttente())
+    api.schemaUnifilaire.mockRejectedValueOnce(new Error('500')).mockResolvedValue({ data: { svg: '<svg/>' } })
+    rendre()
+    const avis = await screen.findByTestId('cal-doc-schema-illisible')
+    expect(avis).toHaveTextContent('Le schéma électrique n’a pas pu être lu')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('cal-doc-schema-illisible')).toBeNull())
+    await waitFor(() => expect(screen.getByTestId('cal-docs-pastille-schema')).toHaveTextContent('Prêt'))
+  })
+
+  it('résultat : un échec de lecture se dit, « Réessayer » relit', async () => {
+    api.resultat.mockRejectedValueOnce(new Error('500'))
+    rendre()
+    const avis = await screen.findByTestId('cal-doc-resultat-illisible')
+    expect(avis).toHaveTextContent('Le résultat du calcul n’a pas pu être lu')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('cal-doc-resultat-illisible')).toBeNull())
+    expect(api.resultat).toHaveBeenCalledTimes(2)
+  })
+})
