@@ -32,6 +32,7 @@ from apps.calepinage.tests.test_calx5_simulation import (
     MATERIEL, REGLAGES, _Calepinage,
 )
 from apps.calepinage.tests.test_acal_multi_pans import _ClientParOrientation
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 CONTRAT = (pathlib.Path(__file__).resolve().parent.parent
            / 'contract_samples' / 'roof_layout_v2.schema.json')

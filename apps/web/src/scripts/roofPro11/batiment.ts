@@ -115,6 +115,13 @@ function estMesure(v: unknown): v is number {
 const fmt1 = (n: number): string =>
   n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
+/**
+ * E110-9 — la valeur d'un CHAMP en mètres : TOUTES ses décimales, virgule française. Ces champs
+ * sont relus à la saisie voisine : un arrondi à l'affichage (0,25 → « 0,3 », 0,04 → « 0,0 »)
+ * changeait ou effaçait la mesure dans le document.
+ */
+export const metresDuChamp = (n: number): string => (Number.isInteger(n) ? n.toFixed(1) : String(n)).replace('.', ',');
+
 /** D'où vient la hauteur réellement extrudée. */
 export interface HauteurExtrusion {
   /** Hauteur (m) que la 3D extrude. */

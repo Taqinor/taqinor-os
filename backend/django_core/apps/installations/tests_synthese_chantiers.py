@@ -114,6 +114,30 @@ class SyntheseChantiersTests(TestCase):
                 (data['en_cours'], data['a_l_heure'], data['en_retard'], data['nb_a_regler']),
                 (3, 1, 1, 1))
 
+    def test_parts_de_en_cours_toutes_dites_et_leur_somme_juste(self):
+        """« 13 dont 9 à l'heure et 1 en retard » : trois chantiers « à régler »
+        n'étaient dits nulle part. Échoue sans la correction : pas de clé
+        ``parts``. Un chantier en retard ET à régler n'est compté qu'une fois ;
+        tous en retard, ``a_l_heure`` vaut 0, jamais moins."""
+        def lire():
+            data = self._get('synthese')
+            self.assertEqual([(p['cle'], p['libelle']) for p in data['parts']],
+                             [(p['cle'], p['libelle']) for p in SYNTHESE['exemple']['parts']])
+            nombres = [p['nombre'] for p in data['parts']]
+            self.assertEqual(sum(nombres), data['en_cours'])
+            self.assertEqual(
+                nombres, [data['a_l_heure'], data['nb_a_regler'], data['en_retard']])
+            self.assertEqual(self._get('aujourdhui')['synthese']['parts'], data['parts'])
+            return nombres
+        self.assertEqual(lire(), [0, 0, 0])
+        for _ in range(2):  # en retard, et rouge « à régler » sur la carte
+            self._chantier(date_pose_prevue=self.jour - timedelta(days=2))
+        self.assertEqual(lire(), [0, 0, 2])
+        self._chantier(date_pose_prevue=self.jour + timedelta(days=5))  # sans acompte
+        self._chantier()  # sans date
+        self._chantier(Installation.Statut.CLOTURE)  # hors compte
+        self.assertEqual(lire(), [1, 1, 2])
+
     def test_retard_est_la_regle_unique(self):
         hier = self.jour - timedelta(days=1)
         en_retard = self._chantier(date_pose_prevue=self.jour - timedelta(days=5),

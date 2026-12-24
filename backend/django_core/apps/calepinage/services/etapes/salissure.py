@@ -69,8 +69,8 @@ REFERENCE = (
     'mensuels, très dépendants de la pluviométrie, sans valeur universelle '
     'par défaut (https://www.pvsyst.com/help/project-design/'
     'array-and-system-losses/soiling-loss.html) ; Aurora — System Losses : '
-    '« Shading, snow, and soiling losses can all be specified on an annual '
-    'OR monthly basis. The default is annual. » '
+    'les pertes dues à l’ombrage, à la neige et à la salissure se saisissent '
+    'par an ou par mois, la saisie annuelle étant celle par défaut '
     '(https://help.aurorasolar.com/hc/en-us/articles/220450107-System-Losses)'
     '.')
 

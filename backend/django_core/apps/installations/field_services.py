@@ -319,8 +319,8 @@ def _sync_materiel(prep):
             produit = get_produit_scoped(company, b['produit_id'])
         # Rejeu V2 — une PRESTATION ne se charge pas et ne « manque » pas
         # (préparation, « Il me manque ») : LA définition du stock, celle
-        # du besoin et d'« À charger » (nature gelée, catégorie du jour, rôle, nom).
-        if est_prestation(produit, b.get('nature')):
+        # du besoin et d'« À charger » ; une ligne libre se lit à sa désignation.
+        if est_prestation(produit, b.get('nature'), b['designation']):
             continue
         key = (produit.id if produit else None, b['designation'])
         seen.add(key)

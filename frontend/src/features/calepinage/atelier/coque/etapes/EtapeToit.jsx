@@ -403,7 +403,7 @@ function Obstacles({ obstacles, relire, ferme = false, raison }) {
   )
 }
 
-function Outil({ nom, libelle, presse, desactive = false, onClick, titre }) {
+export function Outil({ nom, libelle, presse, desactive = false, onClick, titre }) {
   return (
     <button type="button" className="cal-outil-carte" aria-label={libelle} aria-pressed={presse}
       title={titre} disabled={desactive} onClick={onClick}>

@@ -23,6 +23,7 @@ from .test_api_liste import BaseApiCalepinage, url_detail
 from .test_calx5_simulation import (
     LAYOUT, MATERIEL, REGLAGES, _ClientRejoue,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 DECLARATION = {
     'declare': True,

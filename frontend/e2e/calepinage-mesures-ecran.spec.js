@@ -111,7 +111,7 @@ async function lirePremierEcran(page, { sansAlertes = false } = {}) {
       return el.closest('[data-testid="cal-rail-etapes"]') ? lu.replace(ETAT_RAIL, '') : lu
     }
     return [...document.querySelectorAll(SEL)].filter(visible)
-      .filter((el) => !(exclure && el.closest('.cal-coque-alertes')))
+      .filter((el) => !el.closest('[data-sonner-toast]') && !(exclure && el.closest('.cal-coque-alertes')))
       .map(nom)
   }, sansAlertes)
 }
@@ -278,7 +278,7 @@ function ecartsVisibilite(mesure, base) {
 // rangée »), or cette garde juge la visibilité des éléments de l'atelier, pas le geste de tracé.
 const CAL = `${API_DJANGO}/calepinage`
 const SCHEMA_LAYOUT = join(here, '../../backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json')
-async function calepinageParApi(request, prefixe, { layout = false, cadre = false, sansSite = false, adresse = null } = {}) {
+async function calepinageParApi(request, prefixe, { layout = false, sansSite = false, adresse = null } = {}) {
   const T = { timeout: 120_000 }
   const lead = await lireJson(await request.post(`${API_DJANGO}/crm/leads/`, {
     ...T,
@@ -289,19 +289,17 @@ async function calepinageParApi(request, prefixe, { layout = false, cadre = fals
   if (layout) {
     const lu = await lireJson(await request.get(`${CAL}/calepinages/${cal.id}/layout/`, T), 'layout')
     const document = JSON.parse(readFileSync(SCHEMA_LAYOUT, 'utf8')).exemple
-    if (cadre) {
-      // ACAL1824 — l'exemple du contrat donne ses pans, obstacles et mesures en MÈTRES, que la carte lit en degrés : la
-      // caméra cadrait alors un point entre le Maroc et le golfe de Guinée, contour hors fenêtre. Pour mesurer le toit
-      // CADRÉ, les deux pans sont posés sur le contour ([lng, lat], moitié sud et moitié nord) et rien d'autre n'est en mètres.
-      // Le plan de fond de l'exemple désigne une pièce jointe qui n'existe pas : son message d'erreur n'est pas mesuré ici.
-      const [[lat0, lng0], , [lat1, lng1]] = document.outline
-      const pan = (a, b) => [[lng0, a], [lng1, a], [lng1, b], [lng0, b]]
-      const milieu = (lat0 + lat1) / 2
-      document.zones[0] = { ...document.zones[0], vertices: pan(lat0, milieu), obstacles: [] }
-      document.zones[1] = { ...document.zones[1], vertices: pan(milieu, lat1) }
-      Object.assign(document, { exclusionZones: [], measurements: [] })
-      delete document.underlay
-    }
+    // ACAL1824 — l'exemple du contrat donne ses pans, obstacles et mesures en MÈTRES, refusés depuis ACAL2167 (plus de
+    // 10 hectares) : les deux pans sont toujours posés sur le contour ([lng, lat], moitié sud et moitié nord).
+    // Rien d'autre n'est en mètres.
+    // Le plan de fond de l'exemple désigne une pièce jointe qui n'existe pas : son message d'erreur n'est pas mesuré ici.
+    const [[lat0, lng0], , [lat1, lng1]] = document.outline
+    const pan = (a, b) => [[lng0, a], [lng1, a], [lng1, b], [lng0, b]]
+    const milieu = (lat0 + lat1) / 2
+    document.zones[0] = { ...document.zones[0], vertices: pan(lat0, milieu), obstacles: [] }
+    document.zones[1] = { ...document.zones[1], vertices: pan(milieu, lat1) }
+    Object.assign(document, { exclusionZones: [], measurements: [] })
+    delete document.underlay
     // Lot 48 — « Site non localisé » : personne n'a localisé le site (contrat roof_layout_v2 : `siteLocalise: null`), le lead n'a
     // pas de coordonnées ; l'atelier pose alors son bandeau au-dessus de la carte (ToitureDesign.jsx, `pv-sans-gps`).
     if (sansSite) document.siteLocalise = null
@@ -549,13 +547,13 @@ test('ACAL385: mesures de l’atelier ≤ base committée', async ({ page }) => 
       return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'
         && r.bottom > 0 && r.right > 0 && r.top < vh && r.left < vw
     }
-    // Le bandeau d'alerte sort du COMPTE des contrôles (amendement du 15/12), jamais de la mesure des cibles tactiles.
-    const tous = [...document.querySelectorAll(SEL)].filter(visible)
+    // Le bandeau d'alerte sort du COMPTE (amendement du 15/12), pas des cibles ; un toast, message passager, sort de toute mesure.
+    const tous = [...document.querySelectorAll(SEL)].filter((el) => visible(el) && !el.closest('[data-sonner-toast]'))
     const ctrls = tous.filter((el) => !el.closest('.cal-coque-alertes'))
     const tailles = new Set()
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (!n.nodeValue.trim() || !n.parentElement || !visible(n.parentElement)) continue
+      if (!n.nodeValue.trim() || !n.parentElement || !visible(n.parentElement) || n.parentElement.closest('[data-sonner-toast]')) continue
       tailles.add(getComputedStyle(n.parentElement).fontSize)
     }
     const petits = tous.filter((el) => {
@@ -660,7 +658,7 @@ test('ACAL478: budget du mode guidé', async ({ page }) => {
   await carteRefusee(page.context())
   await amorcerSession(page)
   // Lead + calepinage par l'API (le formulaire dépasse parfois 15 s sous charge : le chemin par formulaire reste joué par ACAL385).
-  const id = await calepinageParApi(page.request, 'ACAL478'); await poserToitParApi(page.request, id) // Lot 72 (ACAL2168) : sans toit tracé, les étapes après le Toit restent fermées
+  const id = await calepinageParApi(page.request, 'ACAL478'); await poserToitParApi(page.request, id, { simple: true }) // ACAL2168 : un toit, sans champ au sol (l'état de la base)
   await ouvrirAtelier(page, id, { largeur: 1280, hauteur: 720 })
   await attendreAtelierPret(page)
 
@@ -1811,7 +1809,7 @@ async function jouerRejeu20(page, taille, ids) {
   const fautes = []
   for (const [cas, id] of [['sans bandeau', ids.libre], ['bandeau « Site non localisé »', ids.sansSite], ['bandeau du brouillon', ids.brouillon]]) {
     await ouvrirAtelier(page, id, taille)
-    if (cas.includes('Site non localisé')) await expect(page.getByText(/Site non localisé/i).first(), 'le bandeau « Site non localisé » est posé').toBeVisible({ timeout: 60_000 })
+    if (cas.includes('Site non localisé')) await expect(page.getByText(/Site non localisé|Position approximative/i).first(), 'le bandeau « Site non localisé » est posé').toBeVisible({ timeout: 60_000 })
     if (cas.includes('brouillon')) await expect(page.getByTestId('cal-brouillon-bandeau'), 'le bandeau du brouillon est posé').toBeVisible({ timeout: 60_000 })
     const poignee = page.locator('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee')
     if ((await poignee.getAttribute('aria-expanded')) !== 'true') await poignee.click()
@@ -1960,7 +1958,7 @@ test('ACAL1293: la v2 nomme ses champs par leur étiquette, un contrôle renomm�
   await page.setContent('<a href="#" aria-label="Retour aux calepinages">x</a>'
     + '<label>Longueur <span><input value="12,4" inputmode="decimal"><span>m</span></span></label>'
     + '<label>Largeur <span><input value="8,6" inputmode="decimal"><span>m</span></span></label>'
-    + '<input aria-label="Hauteur" value="3"><button type="button" aria-label="Tracer un pan">t</button>')
+    + '<input aria-label="Hauteur" value="3"><button type="button" aria-label="Tracer un pan">t</button><ol><li data-sonner-toast><button aria-label="Close toast">×</button></li></ol>') // R3 : la fermeture d’un toast n’est pas un contrôle de l’atelier
   const pendants = new Set(await lirePremierEcran(page))
   expect([...pendants]).toEqual(['retour aux calepinages', 'longueur', 'largeur', 'hauteur', 'tracer un pan'])
   const reels = ['calepinages', 'ajouter un pan', 'longueur', 'largeur', 'montrer au client']

@@ -35,6 +35,7 @@ from .nom_client import nom_personne
 from .permissions import lit_seulement_l_etat, peut_modifier_la_fiche
 from .selectors_lot import (
     jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose, statuts_avant_pose,
+    verdict_de_pose,
 )
 
 #: Lundi à samedi ; un 7e jour (dimanche) s'ajoute quand il porte une carte.
@@ -465,7 +466,11 @@ def _a_placer(installations, user, peut=True):
     intervention de pose non annulée datée.
 
     CRITIQUE I5 — filtre du statut EN BASE, préchargements du viewset
-    retirés, tranche à ``MAX_A_PLACER`` AVANT le calcul par ligne."""
+    retirés, tranche à ``MAX_A_PLACER`` AVANT le calcul par ligne.
+
+    ``prete`` = il ne manque QUE la date (``verdict_de_pose``) : ces chantiers
+    sont ``prets_a_dater`` dans la synthèse, jamais ``prets_a_poser`` (qui exige
+    date, équipe et accord du client) ; ``prete_libelle`` le dit."""
     lignes = (installations.prefetch_related(None)
               .filter(Q(date_pose_prevue__isnull=True) | est_estampillee(),
                       annule=False, statut__in=statuts_avant_pose())
@@ -477,9 +482,11 @@ def _a_placer(installations, user, peut=True):
     res = []
     for inst in lignes:
         manques = manques_avant_pose(preparations[inst.pk])
+        prete = verdict_de_pose(preparations[inst.pk]) == 'a_dater'
         res.append({'installation_id': inst.id, 'reference': inst.reference,
                     'client': _client(inst), 'ville': inst.site_ville,
-                    'puissance_kwc': _kwc(inst), 'prete': not manques,
+                    'puissance_kwc': _kwc(inst), 'prete': prete,
+                    'prete_libelle': 'Prête, date de pose à fixer' if prete else None,
                     'manques': manques, 'peut_modifier': peut})
     return res
 
