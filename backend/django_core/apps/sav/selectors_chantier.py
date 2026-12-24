@@ -31,3 +31,20 @@ def tickets_du_chantier(installation, user):
     return {'nombre': nombre, 'visibles': visibles, 'code': HORS_PORTEE,
             'motif': (f'{reste} ticket{"s" if reste > 1 else ""} de ce chantier '
                       f'suivi{"s" if reste > 1 else ""} par une autre personne du SAV')}
+
+
+def chantiers_par_fragment_de_serie(company, fragment):
+    """Sous-requête des ids de chantiers de ``company`` dont un équipement du
+    parc (ni remplacé, ni au rebut) porte un n° de série contenant
+    ``fragment`` (casse ignorée). Lu par
+    ``installations.recherche_serie.filtrer_par_serie`` ; vide sans société ou
+    sans fragment."""
+    from .models import Equipement
+    if company is None or not fragment:
+        return Equipement.objects.none().values('installation_id')
+    return (
+        Equipement.objects
+        .filter(company=company, installation__isnull=False,
+                mis_au_rebut=False, numero_serie__icontains=fragment)
+        .exclude(statut=Equipement.Statut.REMPLACE)
+        .values('installation_id'))
