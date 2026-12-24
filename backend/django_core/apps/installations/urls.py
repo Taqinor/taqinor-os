@@ -4,6 +4,9 @@ from rest_framework.routers import DefaultRouter
 from .views.commissioning import RecettePompageViewSet
 from .views.confirmation_pose import ConfirmationDatePoseView, ConfirmationsDatePoseView  # ACHT1902
 from .views.gps_tracking import InterventionPresenceView
+from .views.photos_client import (  # ACHT1903
+    PhotosClientChantierView, PhotosClientInterventionView, RelirePhotoClientView,
+)
 from .views.recurrence_intervention import RecurrenceInterventionViewSet  # ACEL46
 
 from .views import (
@@ -177,5 +180,13 @@ urlpatterns = [
          name='installations-confirmations-date-pose'),
     path('chantiers/<int:pk>/confirmation-date-pose/', ConfirmationDatePoseView.as_view(),
          name='installations-confirmation-date-pose'),
+    # ACHT1903 — trois photos pour le client : le technicien choisit, le
+    # bureau relit (contrat contract_samples/intervention_photos_client.json).
+    path('interventions/<int:pk>/photos-client/', PhotosClientInterventionView.as_view(),
+         name='installations-intervention-photos-client'),
+    path('chantiers/<int:pk>/photos-client/', PhotosClientChantierView.as_view(),
+         name='installations-chantier-photos-client'),
+    path('chantiers/<int:pk>/photos-client/<int:photo_id>/relire/',
+         RelirePhotoClientView.as_view(), name='installations-chantier-photo-client-relire'),
     path('', include(router.urls)),
 ]
