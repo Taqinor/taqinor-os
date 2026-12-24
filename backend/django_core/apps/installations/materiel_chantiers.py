@@ -12,7 +12,12 @@ seules les clés nommées ci-dessous sortent des lignes d'approvisionnement.
 carte : le premier jour d'une pose commencée, sinon la date retenue par
 ``date_de_pose``) ; ``prochaine_journee`` = la journée de pose qui vient. Bandeau
 « poses des 7 prochains jours » = chaque jour de pose dans ``dans_les_7_jours``
-(aujourd'hui et J+7 compris, rejeu C9), la même fenêtre que « Aujourd'hui ».
+(aujourd'hui et J+7 compris, rejeu C9), la même fenêtre que « Aujourd'hui », plus
+chaque jour d'une autre intervention active (``planning_semaine.qui_sort``, la
+grille du Planning) : voir ``_bandeau``.
+
+Le dossier réseau 82-21 AVERTIT, il ne BLOQUE PAS (``avertissement``) ; seul
+l'acompte non reçu retire le geste d'un chantier complet.
 
 Le technicien et le commercial (ni ``stock_modifier`` ni ``achats_commander``)
 ne lisent que ``{date, a_charger}`` (ACHT1320, D-CHL5-10), chacun dans SA portée.
@@ -40,8 +45,8 @@ from .models import (
 from .permissions import lit_seulement_l_etat
 from .prochaine_action import EQUIPE_A_CHOISIR, _jour, preparations_chantiers
 from .carte_chantier import (
-    _ajouter_jours_de_pose, _anterieures, _deja_sorties_en_lot, _lectures_groupees,
-    _statuts_avant_installe, compte_des_lignes, comptes_materiel,
+    DOSSIER_A_RENSEIGNER, _ajouter_jours_de_pose, _anterieures, _deja_sorties_en_lot,
+    _lectures_groupees, _statuts_avant_installe, compte_des_lignes, comptes_materiel,
     date_de_pose_dite, etat_de_ligne, initiale_equipe,
 )
 from .date_de_pose import dans_les_7_jours, date_retenue, poses_par_chantier, poses_retenues
@@ -59,9 +64,9 @@ S = Installation.Statut
 STATUTS_A_VENIR = (S.SIGNE, S.MATERIEL_COMMANDE, S.PLANIFIE, S.A_PLANIFIER)
 STATUTS_EN_POSE = (S.EN_COURS, S.POSE_EN_COURS)
 BCF_ENVOYE = 'envoye'
-#: Point avant date manquant → fin de la ligne d'état d'un chantier complet.
-_ATTENTES = {'acompte': "attend l'acompte",
-             'dossier_82_21': 'attend le dossier réseau (loi 82-21)'}
+#: Point avant date BLOQUANT → fin de la ligne d'état d'un chantier complet. Le
+#: dossier 82-21 n'y est pas : il avertit (``_avertissement_dossier``).
+_ATTENTES = {'acompte': "attend l'acompte"}
 #: Qui agit sur l'approvisionnement lit la vue entière ; les autres lecteurs du
 #: module (technicien, commercial) ne lisent que ``{date, a_charger}``.
 CODES_VUE_APPRO = ('stock_modifier', 'achats_commander')
@@ -223,19 +228,49 @@ def _hors_stock(chantiers, restes):
     return hors
 
 
+def _avertissement_dossier(inst, preparation):
+    """La phrase d'avertissement du dossier réseau 82-21, ou ``None``. Lue
+    dans le point ``dossier_82_21`` de la préparation de la fiche. « Non
+    concerné » (régime ET statut) n'est jamais un manque : rien à dire."""
+    if not preparation:
+        return None
+    point = next((p for p in preparation['pret_a_poser']['points']
+                  if p['cle'] == 'dossier_82_21'), None)
+    if point is None or point['ok']:
+        return None
+    detail = point.get('valeur') or ''
+    if detail == DOSSIER_A_RENSEIGNER:
+        if inst.regime_8221 == Installation.Regime8221.NON_CONCERNE:
+            return None
+        return f'Dossier réseau (loi 82-21) {detail}'
+    return f'Loi 82-21 : {detail}' if detail else 'Dossier réseau (loi 82-21) non approuvé'
+
+
+def _pret_hors_dossier(appro, preparation):
+    """« Prêt à poser » de la fiche, le dossier réseau mis à part (il avertit,
+    il ne bloque pas)."""
+    if appro['resume']['pret_a_poser']:
+        return True
+    if not preparation:
+        return False
+    refus = [p['cle'] for p in preparation['pret_a_poser']['points'] if not p['ok']]
+    return refus == ['dossier_82_21']
+
+
 def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None, compte=None,
              note=None, tout_sorti=False):
     """Une ligne de ``chantiers[]`` + ses manques ; nomenclature vide ⇒ état dit.
-    Matériel complet : « prêt à poser » n'est dit que si les autres points
-    avant date (acompte, dossier 82-21) sont en règle, lus par
-    ``selectors_lot.manques_avant_pose`` comme « À placer » du planning.
+    Matériel complet : « prêt à poser » n'est dit que si l'acompte est reçu, lu
+    par ``selectors_lot.manques_avant_pose`` comme « À placer » du planning. Le
+    dossier 82-21 non approuvé ne retire ni l'état ni le geste : il est servi à
+    part dans ``avertissement``.
     MAT-1 — ``compte`` = celui de ``comptes_materiel`` ; les lignes
     d'approvisionnement ne servent qu'à NOMMER ce qui manque ou est attendu
     (même règle, ``etat_de_ligne``), jamais une prestation (écartée à la source,
     ``stock.services.compute_besoin_materiel``).
     ``tout_sorti`` = plus rien à sortir du stock, selon la lecture même de la
     liste à charger (``_lignes_nomenclature``) : la ligne d'état le dit, après
-    ce qui BLOQUE la pose (acompte, dossier)."""
+    ce qui BLOQUE la pose (acompte)."""
     lignes = appro['lignes']
     etats = [etat_de_ligne(li['requis'], li['deja_sorti'], li['disponible'],
                            li.get('en_commande_envoye', 0)) for li in lignes]
@@ -246,6 +281,7 @@ def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None, compte=Non
         'date_pose': date_pose.isoformat() if date_pose else None,
         'equipe': equipe, 'note': note, 'livraison_prevue': None,
         'designations': _designations(inst, lignes),
+        'avertissement': _avertissement_dossier(inst, preparation),
     }
     if not compte:
         return dict(base, articles_ok=None, articles_total=None, manque=[],
@@ -281,7 +317,7 @@ def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None, compte=Non
         else:
             # ACHT1425 : « prêt à poser » n'est dit que si la fiche le dit.
             ligne = ((f'Complet, rangé pour {equipe}' if equipe else 'Complet, prêt à poser')
-                     if appro['resume']['pret_a_poser']
+                     if _pret_hors_dossier(appro, preparation)
                      else 'Matériel complet, pose pas encore prête')
             geste = 'imprimer_chargement'
     return dict(base, articles_ok=compte['prets'], articles_total=compte['total'], manque=nommes,
@@ -501,6 +537,37 @@ def _borne(qs, plafond):
     return lignes[:plafond], qs.count()
 
 
+def _sorties_des_7_jours(company, user, today, base):
+    """``[(jour, chantier, est une pose)]`` d'aujourd'hui à J+7 : la lecture de
+    la grille du Planning (``planning_semaine.qui_sort`` : interventions actives
+    de tout type, plus les poses datées sans intervention), même portée."""
+    from .planning_semaine import _miennes, qui_sort
+    fin = today + timedelta(days=7)
+    portee = _miennes(company, user, today, fin)
+    interventions, datees = qui_sort(company, base, today, fin, portee[0] if portee else ())
+    return [(iv.date_prevue, iv.installation, iv.type_intervention == Intervention.Type.POSE)
+            for iv in interventions] + [
+        (jour, inst, True) for jour, chantiers in datees.items() for inst in chantiers]
+
+
+def _bandeau(jours, comptes):
+    """``poses_7_jours.par_jour`` ; ``jours`` = ``{jour: {pk: porte une pose}}``,
+    ``comptes`` = ``comptes_materiel``. Un jour est « manque » dès qu'un de ses
+    chantiers a un article en manque ou en route, ou pose sans nomenclature ;
+    ``manques`` = articles en manque du jour (le « N manquent » du Planning).
+    Sans aucun compte à lire ni pose, le jour n'est pas servi : jamais « prêt »
+    sans donnée."""
+    servis = []
+    for jour, chantiers in sorted(jours.items()):
+        connus = [comptes[pk] for pk in chantiers if comptes.get(pk)]
+        manque = (any(c['etat'] in ('a_commander', 'en_route') for c in connus)
+                  or any(pose and not comptes.get(pk) for pk, pose in chantiers.items()))
+        if manque or connus:
+            servis.append({'date': jour.isoformat(), 'etat': 'manque' if manque else 'pret',
+                           'manques': sum(c['manques'] for c in connus)})
+    return servis
+
+
 def materiel_tous_chantiers(chantiers_qs, user, today=None):
     """``chantiers_qs`` = chantiers visibles de l'appelant (société + portée)."""
     today = today or timezone.localdate()
@@ -547,9 +614,11 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     # À venir : jamais NULL en tête (les dates fixées d'abord, dans l'ordre).
     a_venir.sort(key=lambda i: (dates[i.pk] is None, dates[i.pk] or today, i.pk))
     lignes_ch, manques_par, regroupe = [], [], OrderedDict()
-    par_jour = OrderedDict()
     preparations = preparations_chantiers(a_venir, user)  # LA définition, en lot
-    comptes = comptes_materiel(a_venir + en_pose)  # MAT-1 : LE compte, en lot
+    sorties = _sorties_des_7_jours(company, user, today, base)
+    autres = {c.pk: c for _jour_sorti, c, _pose in sorties if c.pk not in set(ids)}
+    # MAT-1 : LE compte, en lot (chantiers servis et ceux qui sortent sous 7 jours).
+    comptes = comptes_materiel(a_venir + en_pose + list(autres.values()))
     en_manque = {c.pk for c in chantiers_en_manque(a_venir, comptes)}
     notes = _notes_de_livraison(company, [i.pk for i in a_venir])
     demandes = _demandes_en_attente(company, ids)
@@ -579,14 +648,15 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
             r['quantite'] += li['manque']
             r['chantiers'].append({'installation_id': inst.pk, 'client': ligne['client']})
     # N8 — CHAQUE jour de pose de la fenêtre, à venir comme en cours (une pose
-    # de plusieurs jours compte tous les siens).
-    etat_ligne = {c['installation_id']: c['etat'] for c in lignes_ch}
+    # de plusieurs jours compte tous les siens), puis chaque autre sortie.
+    par_jour = {}
     for inst in a_venir + en_pose:
-        complet = (etat_ligne.get(inst.pk)
-                   or (comptes.get(inst.pk) or {}).get('etat')) == 'complet'
         for d in jours_pose.get(inst.pk, ([dates[inst.pk]], None))[0]:
             if dans_les_7_jours(d, today):
-                par_jour[d] = par_jour.get(d, True) and complet
+                par_jour.setdefault(d, {})[inst.pk] = True
+    for d, inst, pose in sorties:
+        du_jour = par_jour.setdefault(d, {})
+        du_jour[inst.pk] = du_jour.get(inst.pk, False) or pose
     # Demandé par le terrain : une ligne à part, jamais fondue dans un manque de
     # nomenclature ni comptée dans ``manques_a_commander`` (compte du badge).
     terrain = [dict(li, chantiers=[{'installation_id': i.pk, 'client': _client(i)}],
@@ -596,8 +666,7 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     attente = [{'installation_id': c['installation_id'], 'client': c['client'],
                 'livraison_prevue': c['livraison_prevue']}
                for c in lignes_ch if c['etat'] == 'en_route']
-    jours = [{'date': d.isoformat(), 'etat': 'pret' if p else 'manque'}
-             for d, p in sorted(par_jour.items())]
+    jours = _bandeau(par_jour, comptes)
     complets = [{'installation_id': c['installation_id'], 'client': c['client']}
                 for c in lignes_ch if c['etat'] == 'complet']
     return {
