@@ -77,10 +77,16 @@ endpoints:
   # identifiant OPAQUE, jamais une FK joignable). Mesuré 11 à 10 et à 25 lignes.
   # 22/11/2026 (maquette Liste) : +1 requête O(1) — `compteurs_statut` (effectifs par statut, UNE requête
   # groupée) ; le P50 et le kWc se lisent sans requête par ligne. 11 + 1 = 12, par RAISONNEMENT (test à base non lancé ici).
+  # 23/12/2026 (lot 69, premier affichage) : 12, MESURÉ (SQLite) et désormais pour le PREMIER affichage, caches vides ;
+  # 11 ensuite : les documents ne se lisent (UNE requête) que pour les lignes sans résumé rangé. Page simulée : 14 à
+  # froid avec devis (réglages et tarif de la société, une fois par page), 13 sans, bornés par test_a2 et test_a5.
+  # 23/12/2026 (lot 69, liste) : −1 les deux compteurs de puces en une requête ; −1 le count de la page vient de ces
+  # effectifs (plus de COUNT(*)) ; −1 le produit joint aux lignes. MESURÉ (SQLite, 25 lignes, froid/chaud) : non
+  # simulée 10/9, avec produit au devis 10/9 ; simulée 12/11, simulée avec produit 12/11 (le pire cas, borné).
   - path: /api/django/calepinage/calepinages/
     budget: 12
     enforced: true
-    note: "Liste des calepinages (CALX390) — layout_stale lu sur le devis lié (select_related + prefetch devis__lignes__produit : ACAL1343, une requête PAR LIGNE DE DEVIS sans le produit) + UN préchargement des leads de la page (CALX407)."
+    note: "Liste des calepinages (CALX390) — layout_stale lu sur le devis lié (select_related + prefetch des lignes, produit joint : ACAL1343, une requête PAR LIGNE DE DEVIS sans le produit) + UN préchargement des leads de la page (CALX407)."
 
   - path: /api/django/calepinage/calepinages/<pk>/
     budget: 25

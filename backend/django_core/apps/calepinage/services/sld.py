@@ -79,6 +79,7 @@ from types import SimpleNamespace
 from core.champs_stricts import non_blanc
 
 from .garde_montants import MOTS_D_ARGENT, premier_mot_d_argent
+from .numeros_chaines import numeros_affichage
 
 __all__ = [
     'CLE_EDITION', 'RUBRIQUES', 'LONGUEUR_TEXTE_MAX', 'MOTS_D_ARGENT',
@@ -515,8 +516,10 @@ def _dessin_du_calepinage(calepinage):
         _reglages_electrique_societe, conception_du_calepinage,
     )
 
-    conception, _materiel, donnees, _document = conception_du_calepinage(
-        calepinage)
+    from .troncons import noyau_des_longueurs_servies
+
+    lecture = conception_du_calepinage(calepinage)
+    conception, _materiel, donnees, _document = lecture
     if (list(getattr(conception, 'manquantes', ()) or ())
             or list(bloquants_du_cablage(conception, donnees) or ())
             or getattr(conception, 'micro_seul', False)
@@ -528,7 +531,8 @@ def _dessin_du_calepinage(calepinage):
     # réduit à la check-list DÉCIDÉE.
     resultat, gabarit = resultat_et_gabarit_decides(
         conception, donnees, norme,
-        reglages=_reglages_electrique_societe(calepinage))
+        reglages=_reglages_electrique_societe(calepinage),
+        noyau=noyau_des_longueurs_servies(calepinage, lecture, norme))
     return rendu_du_schema(getattr(conception, 'entree', None), resultat,
                            edition=edition_sld(calepinage),
                            gabarit=gabarit,
@@ -538,11 +542,14 @@ def _dessin_du_calepinage(calepinage):
 
 
 def resultat_et_gabarit_decides(conception, donnees, norme, *,
-                                gabarit=None, reglages=None):
+                                gabarit=None, reglages=None, noyau=None):
     """ACAL159 — ``(ResultatElectrique, gabarit)`` de la check-list DÉCIDÉE.
 
     ``reglages`` : la section « electrique_societe » (REP-676b) — la planche
     lit la MÊME check-list que le résultat électrique (réglage foudre…).
+
+    ``noyau`` (P95-13) : celui des longueurs que l'écran montre
+    (``troncons.noyau_des_longueurs_servies``) ; absent, l'entrée de la conception.
 
     Le résultat ne porte que les organes RETENUS (un organe écarté n'est
     plus dessiné) ; un organe AJOUTÉ par la société, qu'aucun bloc du noyau
@@ -553,9 +560,9 @@ def resultat_et_gabarit_decides(conception, donnees, norme, *,
     from .protections import ORIGINE_SOCIETE, organes_retenus
 
     checklist, _avis = checklist_decidee(conception, donnees, norme,
-                                         reglages=reglages)
+                                         reglages=reglages, noyau=noyau)
     resultat = resultat_electrique_complet(conception, norme=norme,
-                                           checklist=checklist)
+                                           noyau=noyau, checklist=checklist)
     # Lot 51 (rejeu 20) — les amorces MPPT du dessin (SVG, PDF, DXF) sont celles du câblage EFFECTIF que le
     # verdict juge (``conception_cablee``), jamais la répartition automatique refaite par le noyau.
     from .tensions_chaines import conception_cablee, imposee_et_refus
@@ -778,9 +785,11 @@ def _couleurs_des_chaines(conception, donnees):
     comprise) : la couleur est celle de la carte et du plan de câblage, liée au NUMÉRO de la chaîne,
     jamais une copie. Ordre : le NUMÉRO de la chaîne, jamais celui de la première ligne servie."""
     vues = {}
-    for ligne in _lignes_d_affectation(conception, donnees):
+    lignes = _lignes_d_affectation(conception, donnees)
+    for ligne in lignes:
         vues.setdefault(ligne.get('chaine'), ligne.get('couleur_chaine'))
-    return tuple(('Chaîne %d' % numero, couleur) for numero, couleur in sorted(
+    affiches = numeros_affichage(lignes)  # D-ACAL-315 — le libellé sans trou
+    return tuple(('Chaîne %d' % affiches[numero], couleur) for numero, couleur in sorted(
         (n, c) for n, c in vues.items() if n is not None))
 
 
@@ -790,12 +799,14 @@ def _chaines_de_l_affectation(conception, donnees):
     posée par le noyau (``chaines_colorees``) : liée au NUMÉRO de la chaîne (``couleur_de_chaine``),
     jamais à l'ordre d'apparition."""
     par_numero = {}
-    for ligne in _lignes_d_affectation(conception, donnees):
+    lignes = _lignes_d_affectation(conception, donnees)
+    affiches = numeros_affichage(lignes)
+    for ligne in lignes:
         numero = ligne.get('chaine')
         if numero is None:
             continue
         chaine = par_numero.setdefault(numero, {
-            'numero': numero, 'nb_panneaux': 0,
+            'numero': numero, 'numero_affiche': affiches[numero], 'nb_panneaux': 0,
             'onduleur': ligne.get('onduleur'), 'entree': ligne.get('mppt')})
         chaine['nb_panneaux'] += 1
     return list(par_numero.values())
@@ -808,39 +819,6 @@ MOTIF_COTE_RESEAU_A_CALCULER = (
     "dans les réglages, puis lancez la simulation.")
 
 
-def _batterie_du_document(calepinage, donnees, materiel):
-    """SCHEL-B2 — ``(batterie, option)`` du document : la batterie DÉCLARÉE, ou celle de
-    l'option « avec » que la conception du calepinage retient — résolue par
-    ``chaines.batterie_du_calepinage`` (la ligne du devis lié comprise). Capacité =
-    ``kwh_nominal`` de la fiche × packs, jamais la capacité utile supposée. Lecture
-    seule : l'entrée électrique (et son empreinte) n'est pas touchée."""
-    from apps.stock.selectors import specs_for_produit
-
-    from .chaines import batterie_du_calepinage
-    from .devis_retenu import conception_du_calepinage as conception_retenue
-    from .devis_retenu import lecture_de_liste, option_retenue
-
-    declaree = isinstance((donnees or {}).get('batterie'), dict) and bool(donnees['batterie'])
-    option = None
-    if not declaree:
-        # Lecture de LISTE : la version rangée telle quelle, sans relance en file ni
-        # péremption — ce dessin ne déclenche jamais de calcul.
-        with lecture_de_liste():
-            option, _valeurs = option_retenue(conception_retenue(calepinage))
-        if option != 'avec':
-            return None, option
-    trouvee = batterie_du_calepinage(calepinage, donnees, materiel)
-    if trouvee is None:
-        return None, option
-    packs = trouvee.get('packs') or 1
-    nominal = (((trouvee.get('specs') or {}).get('grandeurs') or {})
-               .get('kwh_nominal') or {}).get('valeur')
-    fiche = specs_for_produit(trouvee.get('produit')) or {}
-    return {'designation': trouvee.get('designation'), 'unites': packs,
-            'capacite_kwh': round(float(nominal) * packs, 3) if nominal else None,
-            'tension_v': fiche.get('v_nominal') if isinstance(fiche, dict) else None}, option
-
-
 def _document_electrique(calepinage, conception, materiel, donnees, document,
                          resultat, gabarit, edition, norme):
     """SCHEL-B2 — le document « schéma électrique » de CE calepinage (contrat
@@ -850,10 +828,11 @@ def _document_electrique(calepinage, conception, materiel, donnees, document,
         SOURCE_CALEPINAGE, document_schema_electrique,
     )
 
+    from .batterie_du_dossier import batterie_du_dossier
     from .chaines import evaluer_onduleurs
     from .troncons import troncons_de_la_conception
 
-    batterie, option = _batterie_du_document(calepinage, donnees, materiel)
+    batterie, option = batterie_du_dossier(calepinage, donnees, materiel)
     hors_reseau = bool(((donnees or {}).get('hors_reseau') or {}).get('actif'))
     evaluation = evaluer_onduleurs(conception)
     troncons = troncons_de_la_conception(conception, document, norme).get('troncons') or ()
@@ -993,26 +972,35 @@ def cartouche_du_calepinage(calepinage):
 
     ``rendre_schema`` n'accepte aucun autre champ, et aucun montant n'y a sa
     place — c'est une pièce qui part au bureau de contrôle, pas une offre
-    (D-CALX 5). La date est celle de CRÉATION telle qu'elle est stockée,
-    jamais une date de rendu : deux impressions du même dossier portent le
-    même cartouche.
+    (D-CALX 5). D107-10 — la référence est celle du devis lié (sinon le titre)
+    et la date celle de l'édition, comme au pied des autres pièces.
 
     Lot 69 — tant que la conception est en recalcul
     (``equipements.conception_en_recalcul``, la seule source), la référence
     porte la mention « Provisoire — conception en recalcul » : les chaînes
     dessinées vont changer sans geste, le schéma ne les présente pas à jour.
-    """
-    from .equipements import MENTION_EN_RECALCUL, conception_en_recalcul
 
-    cree_le = getattr(calepinage, 'created_at', None)
-    reference = getattr(calepinage, 'titre', '') or ''
+    D107-14 — ``indice`` dit la version dessinée (l'instant où la pose a été
+    enregistrée) ; absent quand cet instant n'est pas connu.
+    """
+    from django.utils import timezone
+
+    from .equipements import (
+        MENTION_EN_RECALCUL, conception_en_recalcul, reference_du_devis_lie,
+    )
+    from .versions import mention_de_version
+
+    reference = (reference_du_devis_lie(calepinage)
+                 or getattr(calepinage, 'titre', '') or '')
     if conception_en_recalcul(calepinage):
         reference = ('%s — %s' % (reference, MENTION_EN_RECALCUL)
                      if reference else MENTION_EN_RECALCUL)
+    indice = mention_de_version(calepinage, code='version_du')
     return {
+        **({'indice': indice} if indice else {}),
         'client': _nom_du_client_ou_du_lead(calepinage),
         'reference': reference,
-        'date': cree_le.strftime('%d/%m/%Y') if cree_le else '',
+        'date': timezone.localtime(timezone.now()).strftime('%d/%m/%Y'),
     }
 
 
@@ -1044,9 +1032,10 @@ def document_electrique_du_calepinage(calepinage, *, lecture=None):
     from .electrique import (
         _reglages_electrique_societe, conception_du_calepinage,
     )
+    from .troncons import noyau_des_longueurs_servies
 
-    conception, materiel, donnees, document = (
-        lecture or conception_du_calepinage(calepinage))
+    lecture = lecture or conception_du_calepinage(calepinage)
+    conception, materiel, donnees, document = lecture
     if (getattr(conception, 'manquantes', ()) or bloquants_du_cablage(conception, donnees)
             or getattr(conception, 'micro_seul', False)
             or motif_sans_dessin(conception)):
@@ -1054,7 +1043,8 @@ def document_electrique_du_calepinage(calepinage, *, lecture=None):
     norme = _norme_du_calepinage(calepinage)
     resultat, gabarit = resultat_et_gabarit_decides(
         conception, donnees, norme,
-        reglages=_reglages_electrique_societe(calepinage))
+        reglages=_reglages_electrique_societe(calepinage),
+        noyau=noyau_des_longueurs_servies(calepinage, lecture, norme))
     return _document_electrique_tolerant(
         calepinage, conception, materiel, donnees, document, resultat, gabarit,
         edition_sld(calepinage), norme)
@@ -1074,9 +1064,10 @@ def schema_du_calepinage(calepinage):
     from .electrique import (
         _reglages_electrique_societe, conception_du_calepinage,
     )
+    from .troncons import noyau_des_longueurs_servies
 
-    conception, materiel, donnees, document = conception_du_calepinage(
-        calepinage)
+    lecture = conception_du_calepinage(calepinage)
+    conception, materiel, donnees, document = lecture
     manquantes = list(getattr(conception, 'manquantes', ()) or ())
     bloquants = list(bloquants_du_cablage(conception, donnees) or ())
     reponse = {
@@ -1109,7 +1100,8 @@ def schema_du_calepinage(calepinage):
     # — réduit à la check-list décidée, ajouts signalés au bandeau.
     resultat, gabarit = resultat_et_gabarit_decides(
         conception, donnees, norme,
-        reglages=_reglages_electrique_societe(calepinage))
+        reglages=_reglages_electrique_societe(calepinage),
+        noyau=noyau_des_longueurs_servies(calepinage, lecture, norme))
     dessin = rendu_du_schema(
         getattr(conception, 'entree', None), resultat,
         edition=edition,

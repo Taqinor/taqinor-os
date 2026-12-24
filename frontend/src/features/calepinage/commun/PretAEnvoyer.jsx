@@ -1,7 +1,7 @@
-import { useEffect } from 'react'
+import { useContext, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  LIBELLE_LECTURE_PRET, inscrireRelecteur, publierLecturePret, useEtatLecturePret,
+  LIBELLE_LECTURE_PRET, inscrireRelecteur, publierLecturePret, signalerColonne, useEtatLecturePret,
 } from './lecturePretAEnvoyer'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
@@ -13,8 +13,9 @@ import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
 import { libelleEtat } from '../electrique/etatVerdict'
 import { lienManque } from '../production/lienManque'
 import Pourquoi from './Pourquoi'
+import { ContexteDevisSigne } from './devisSigne'
 import {
-  GROUPES, GROUPE_AUTRES, MESSAGE_ECHEC, MESSAGE_LENT, cibleDuReglage, estDelaiDepasse, etatPret, groupeDuControle, heureDe,
+  CIBLE_AFFECTATION, GROUPES, GROUPE_AUTRES, MESSAGE_ECHEC, MESSAGE_LENT, cibleDuReglage, inviteAAffecter, estDelaiDepasse, etatPret, groupeDuControle, heureDe,
   nombreDePointsDuDossier, valeurAffichee,
 } from './PretAEnvoyer.helpers'
 import GroupesPretAEnvoyer, { BoutonRelireCompte } from './GroupesPretAEnvoyer'
@@ -60,10 +61,10 @@ function pastille(controle) {
   return MOT[controle.etat] ? { libelle: MOT[controle.etat], ton: TON[controle.etat] } : null
 }
 
-function Ligne({ controle, onRegler }) {
-  const marque = pastille(controle)
+function Ligne({ controle, onRegler, informatif = false }) {
+  const marque = informatif ? null : pastille(controle)
   const cible = cibleDuReglage(controle) // T4-U4-007 — la cible du point servi
-  const aRegler = Boolean(TON[controle.etat]) && Boolean(cible?.onglet)
+  const aRegler = !informatif && Boolean(TON[controle.etat]) && Boolean(cible?.onglet || cible?.lead)
   const pastilleAffichee = Boolean(marque) && controle.etat !== 'ok'
   return (
     <li data-testid={`cal-pret-ligne-${controle.code}`}
@@ -80,6 +81,12 @@ function Ligne({ controle, onRegler }) {
           onClick={() => onRegler(cible)}
           className="ml-auto inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-primary hover:underline focus-ring">
           Régler
+        </button>
+      )}
+      {!informatif && inviteAAffecter(controle) && (
+        <button type="button" data-testid={`cal-pret-affecter-${controle.code}`} onClick={() => onRegler(CIBLE_AFFECTATION)}
+          className="ml-auto inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-primary hover:underline focus-ring">
+          Affecter les chaînes
         </button>
       )}
       {controle.etat !== 'ok' && controle.cause && (
@@ -122,6 +129,7 @@ export default function PretAEnvoyer({
   // ACAL1830 — avec `court` : la carte ne montre que le premier point à régler, les autres vont dans « Contrôles » (compte dit).
   unSeulPoint = false,
 }) {
+  const signe = useContext(ContexteDevisSigne) // P95-03
   const [parametres, setParametres] = useSearchParams()
   const naviguer = useNavigate()
   const { data: lue, loading, error, refetch } = useResource(
@@ -150,6 +158,15 @@ export default function PretAEnvoyer({
   const data = typeof lue?.pret === 'boolean' && !loading ? lue : ((loading || lent) ? precedente?.data : lue)
   const lu = typeof data?.pret === 'boolean'
   const avis = lent ? <AvisLent lueA={lu ? precedente?.lueA : null} onReessayer={() => { refetch() }} /> : null
+  // Lot 69 — les cartes de documents voisines disent ce que CETTE colonne affiche : attente, échec ou contrôles lus.
+  const etatColonne = !loading && error && !(lent && lu) ? 'echec' : (lu ? 'lu' : 'attente')
+  useEffect(() => {
+    if (filtre) return undefined
+    return signalerColonne(calepinageId, {
+      etat: etatColonne, message: error, relire: refetch,
+      bloquants: (data?.controles ?? []).filter((c) => c.etat === 'bloquant'),
+    })
+  }, [calepinageId, filtre, etatColonne, data, error, refetch])
   if ((loading || lent) && !lu && (court || groupes)) {
     // Le titre est posé tout de suite ; seules les lignes encore en lecture sont grisées (ou l'avis
     // « plus de temps que prévu »). Le `pied` reste à l'écran.
@@ -183,7 +200,8 @@ export default function PretAEnvoyer({
     if (surRegler?.(cible) === true) return
     // ACAL1703 — `reglages` n'est pas un onglet de l'atelier : c'est la route nommée des réglages
     // (même lien que « Ce qui manque encore », `lienManque`), jamais `?onglet=reglages`.
-    if (cible.onglet === 'reglages') {
+    // Une cible qui porte un lead se règle sur SA fiche (`lienManque`).
+    if (cible.onglet === 'reglages' || cible.lead) {
       naviguer(lienManque(calepinageId, cible))
       return
     }
@@ -192,6 +210,26 @@ export default function PretAEnvoyer({
     if (cible.champ) suivants.set(PARAM_CHAMP, cible.champ)
     else suivants.delete(PARAM_CHAMP)
     setParametres(suivants, cible.etapeSeule ? { state: { etapeChoisie: true } } : undefined) // ACAL864 : l'étape
+  }
+
+  if (signe) {
+    // P95-03 — devis signé : ni compte « à régler », ni « Régler », ni « bloque le devis » : les points pour information.
+    const releves = enTete.filter((c) => c.etat !== 'info')
+    return (
+      <section data-testid="cal-pret-a-envoyer" aria-label="Points relevés à la signature" className="mb-3 rounded-lg border border-border bg-card p-3">
+        {avis}
+        <h3 className="text-base font-semibold">Devis signé</h3>
+        <p data-testid={testIdCompte} className="text-sm text-muted-foreground">
+          {releves.length > 0
+            ? `${releves.length} point${releves.length > 1 ? 's' : ''} relevé${releves.length > 1 ? 's' : ''} à la signature, pour information.`
+            : 'Aucun point relevé à la signature.'}
+        </p>
+        <ul className="mt-2">
+          {releves.map((c) => <Ligne key={c.code} controle={c} onRegler={regler} informatif />)}
+        </ul>
+        {pied && <div className="cdoc-pied">{pied}</div>}
+      </section>
+    )
   }
 
   if (court) {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { panneauxDuModule } from './atelier/cibleAuModule'
-import { libelleSourceCible } from './atelier/contexteAtelier' // T4-X8-012 (une cible) — UNE table de mots pour la source de la cible
+import { estAtelierPompage, libelleSourceCible } from './atelier/contexteAtelier' // T4-X8-012 (une cible) — UNE table de mots pour la source de la cible
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../api/calepinageApi'
@@ -14,6 +14,9 @@ import FicheCalepinage from './FicheCalepinage'
 // CAL38 — la SORTIE vers le devis (générer / resynchroniser). Elle se pose ici,
 // dans l'emplacement enregistré par CAL37 : l'atelier n'est pas rouvert.
 import BoutonDevis from './BoutonDevis'
+import useRestaurerDossier from './commun/useRestaurerDossier'
+import { redireSuccesDevis } from './commun/succesDevis'
+import { LienDevisAgricole } from './commun/OutilPosePompage'
 import { libellePasseOutreDevisFige, phraseDevisFige } from './atelier/coque/projet'
 /* CAL101 — les raccourcis clavier de l'atelier et leur aide-mémoire (« ? »).
    Ils se posent ICI, dans l'emplacement enregistré par CAL37 : un composant de
@@ -39,6 +42,7 @@ import RemplissageProuve from './RemplissageProuve'
 import PanneauAllees from './PanneauAllees'
 // CAL188 — le badge « calepinage périmé », lu du MÊME champ serveur.
 import BadgePerime from './BadgePerime'
+import { RAISON_SANS_DROIT_MODIFIER } from './conflitEcriture'
 import { CLASSES_PASTILLE_PERIMEE } from './BadgePerime.helpers'
 /* CALX1 — LE RAIL D'ONGLETS. Treize écrans du module étaient servis par le
    routeur (`module.config.jsx`) sans qu'aucun lien du dépôt n'y mène : livrés
@@ -99,7 +103,7 @@ function valeur(brut, suffixe = '') {
    porte la mise à jour ; le devis déjà reçu par le client ne change pas — la phrase dit les deux. */
 const LIBELLES_DEVIS_FIGES = { accepte: 'accepté', refuse: 'refusé', expire: 'expiré' }
 const LIBELLE_DEVIS_ENVOYE_PERIME = 'Devis envoyé : « Resynchroniser le devis » montre d’abord ce qui change, '
-  + 'puis crée une version 2 ; le devis déjà reçu par le client ne change pas'
+  + 'puis crée une nouvelle version ; le devis déjà reçu par le client ne change pas'
 function libelleDevisPerime(statut) {
   if (statut === 'envoye') return LIBELLE_DEVIS_ENVOYE_PERIME
   if (LIBELLES_DEVIS_FIGES[statut]) {
@@ -108,7 +112,36 @@ function libelleDevisPerime(statut) {
   return 'Devis périmé — à resynchroniser'
 }
 
-function BandeauVerrou({ raison }) {
+/* Dossier archivé : « Réviser » y est impossible, le seul geste est la restauration. */
+function VerrouArchive({ raison, calepinageId, onRestaure = null }) {
+  const { restaurer, enCours, refus } = useRestaurerDossier(calepinageId, onRestaure)
+  return (
+    <div className="mt-4 border border-brass-400/40 p-3" data-testid="cal-bandeau-lecture-seule">
+      <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Dossier archivé</p>
+      <p className="mt-1 text-sm text-foreground" data-testid="cal-bandeau-lecture-seule-raison">
+        {raison || 'Dossier archivé : restaurez-le pour le modifier.'}
+      </p>
+      {refus && <p className="mt-1 text-sm text-destructive" role="alert">{refus}</p>}
+      <button type="button" onClick={restaurer} disabled={enCours}
+        className="mt-2 min-h-11 text-sm font-semibold text-primary-text underline">
+        {enCours ? 'Restauration…' : 'Restaurer le dossier'}
+      </button>
+    </div>
+  )
+}
+
+function BandeauVerrou({ raison, sansDroit = false }) {
+  // P89-3 — le compte n'a pas le droit de modifier : ni « figée », ni « Réviser » (il n'y a pas droit non plus).
+  if (sansDroit) {
+    return (
+      <div className="mt-4 border border-brass-400/40 p-3" data-testid="cal-bandeau-lecture-seule">
+        <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Lecture seule</p>
+        <p className="mt-1 text-sm text-foreground" data-testid="cal-bandeau-lecture-seule-raison">
+          {raison || RAISON_SANS_DROIT_MODIFIER}
+        </p>
+      </div>
+    )
+  }
   return (
     <div className="mt-4 border border-brass-400/40 p-3" data-testid="cal-bandeau-lecture-seule">
       <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Conception figée</p>
@@ -126,6 +159,7 @@ function BandeauVerrou({ raison }) {
 export default function AtelierPanneaux({
   calepinageId, contexte, builderApi, lectureSeule = false,
   onRecharger, documentVivant = null, enregistrerAvant = null, aDesRetouches = null, atelierPret = true,
+  onRafraichir = null, // lot 69 — relire le dossier de l'atelier sans recharger la page
   onEtape = null, // ACAL868 — relayé au rail
   // Coque (22/11) — monté dans le volet « Avancé » de la coque : le niveau expert et le parcours
   // sont TENUS par la coque (un seul état), et à l'étape Documents guidée le bouton de devis part
@@ -157,6 +191,8 @@ export default function AtelierPanneaux({
   /* ACAL942 — l'empreinte du document change à chaque enregistrement : la fiche
      (« Conception enregistrée : Oui ») se relit sans F5. */
   const empreinteDocument = contexte?.geometrie?.empreinte_document ?? null
+  // P98-06 — l'atelier rechargé après « Resynchroniser » redit le succès.
+  useEffect(() => { redireSuccesDevis(calepinageId) }, [calepinageId])
   useEffect(() => {
     if (!calepinageId) return undefined
     let annule = false
@@ -181,7 +217,9 @@ export default function AtelierPanneaux({
     onEtape?.(vue)
   }, [onEtape])
   const devisAuRail = etapeVue?.etape === 'documents' && !etapeVue.expert
-  const boutonDevis = (
+  // Lot 69 (agricole-atelier) — un lead agricole : le serveur refuse « Générer le devis » (409) ; le bouton principal
+  // renvoie au devis agricole (servi : `cible.devis_agricole`), ou à sa création.
+  const boutonDevis = estAtelierPompage(contexte) ? <LienDevisAgricole contexte={contexte} className="cal-bouton-or" /> : (
     <BoutonDevis
       calepinageId={calepinageId}
       detail={detail}
@@ -189,12 +227,13 @@ export default function AtelierPanneaux({
       lectureSeule={enLectureSeule}
       onRecharger={onRecharger}
       onRelire={relire}
+      onRafraichir={onRafraichir}
       enregistrerAvant={enregistrerAvant}
       aDesRetouches={aDesRetouches}
       atelierPret={atelierPret}
       actionEtape={devisAuRail}
       // ACAL93 — le verdict SERVEUR (design-context, ACAL36).
-      revisionPossible={!!contexte?.revision_possible}
+      revisionPossible={!!contexte?.revision_possible && contexte?.permissions?.peut_modifier !== false}
       // R41-8 — le devis lié que le serveur dit à jour (design-context, `devis_lie.a_jour`) : l'état se dit, sans inviter.
       devisAJourId={contexte?.calepinage?.devis_lie?.a_jour === true ? contexte.calepinage.devis_lie.id ?? null : null}
       // ACAL351 S-H — devis lié figé (`devis_lie.statut`) : la MÊME phrase que le haut (`phraseDevisFige`), sinon `null`.
@@ -268,8 +307,12 @@ export default function AtelierPanneaux({
       {expert && !enLectureSeule && calepinageId && <ComparerModules calepinageId={calepinageId} />}
 
       {/* ACAL42 — le bandeau de lecture seule : le motif du serveur. */}
-      {enLectureSeule && (
-        <BandeauVerrou raison={contexte?.raison_lecture_seule ?? ''} />
+      {enLectureSeule && (contexte?.archive === true && contexte?.permissions?.peut_modifier !== false
+        ? (
+          <VerrouArchive raison={contexte?.raison_lecture_seule ?? ''} calepinageId={calepinageId}
+            onRestaure={onRafraichir ?? onRecharger} />
+        )
+        : <BandeauVerrou raison={contexte?.raison_lecture_seule ?? ''} sansDroit={contexte?.permissions?.peut_modifier === false} />
       )}
 
       {/* LA CIBLE, TELLE QUE LE SERVEUR LA SERT. `source` dit d'où elle vient
@@ -306,7 +349,8 @@ export default function AtelierPanneaux({
       {/* CAL17 — TOUT ce que le serveur publie sur ce calepinage, lu et rendu.
           Silencieuse tant que l'agrégat n'est pas arrivé : jamais une fiche de
           tirets qui aurait l'air de dire « rien à afficher ». */}
-      <FicheCalepinage detail={detail} onRelire={relire} />
+      <FicheCalepinage detail={detail} onRelire={relire}
+        archiveServie={contexte?.archive === true} onArchivage={onRafraichir} />
 
       {!cible && (
         <p className="mt-2 text-xs text-muted-foreground" role="status">

@@ -25,6 +25,7 @@ from apps.calepinage.services.variantes import (
 )
 from apps.crm.models import Lead
 
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from .test_api_liste import BaseApiCalepinage
 
 CASA = {'lat': 33.5731, 'lng': -7.5898}
@@ -348,6 +349,23 @@ class OnduleurDeLOriginalTest(SimpleTestCase):
         # 20 panneaux posés ≠ 24 de la conception : l'original n'imposait rien, la copie non plus.
         self.assertEqual(self._copier(self._original(), lead_cible=9, poses=20)['entree_electrique'],
                          {'onduleur_produit': 42})
+
+    def test_conception_d_une_autre_taille_que_la_pose_la_copie_ne_reprend_aucun_onduleur(self):
+        # 408 posés pour une conception de 3 calculée pour CETTE pose : l'onduleur de la conception est hors
+        # d'échelle, la copie n'inscrit ni onduleur repris ni entrée ; à compte égal, rien ne change.
+        from apps.calepinage.services.variantes import CLE_ONDULEUR_REPRIS
+        conception = {**self.CONCEPTION, 'empreinte_pose': 'f' * 64}
+        conception['valeurs'] = {'A': {**self.CONCEPTION['valeurs']['A'], 'nb_panneaux': {'valeur': 3}}}
+        original = self._original(lead_id=None)
+        original.layout_hash = 'f' * 64
+        with mock.patch.object(type(self), 'CONCEPTION', conception):
+            copie = self._copier(original, lead_cible=None, poses=408)
+        self.assertNotIn(CLE_ONDULEUR_REPRIS, copie or {})
+        self.assertFalse(((copie or {}).get('entree_electrique') or {}).get('onduleur_produit'))
+        egaux = {**conception, 'valeurs': {'A': {**conception['valeurs']['A'], 'nb_panneaux': {'valeur': 408}}}}
+        with mock.patch.object(type(self), 'CONCEPTION', egaux):
+            copie = self._copier(original, lead_cible=None, poses=408)
+        self.assertEqual(copie[CLE_ONDULEUR_REPRIS], {'calepinage': 11, 'onduleur_produit': 42})
 
     def test_onduleur_designe_a_la_main_sur_l_original_est_repris_et_juge_s_il_convient(self):
         """Lot 22 (fondateur, 06/12/2026, réponse à Q-a : « oui, même contrôle ») — réécrit : un onduleur
@@ -1347,6 +1365,26 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         self.assertEqual(self._un_onduleur_partout(), (tri15.nom, [15.0], [tri15.nom]))
         self.assertEqual(self._onduleurs_du_devis(), [tri15.nom])
 
+    def test_r92_12_generer_le_devis_garde_l_onduleur_et_les_chaines(self):
+        """R92-12 — la conception du lead ne donne pas d'onduleur : la carte propose celui que le devis prendra et
+        câble ses chaînes. « Générer le devis » ne vide rien : le même onduleur, les mêmes chaînes, celui des lignes
+        du devis. Mutant : ``equipements.materiel_retenu`` sans le devis lié ⇒ « non désigné », chaînes nulles."""
+        self._poser()
+        tri10 = self._client_triphase()
+
+        def electrique():
+            url = '/api/django/calepinage/calepinages/%s/' % self.calepinage.pk
+            carte = self.api.get(url + 'entree-electrique/').data['materiel']['onduleur'] or {}
+            bloc = self.api.get(url + 'resultat/').data.get('electrique') or {}
+            return carte.get('designation'), [o['reference'] for o in bloc.get('onduleurs') or ()], bloc.get('chainage')
+
+        avant = electrique()
+        self.assertEqual(avant[:2], (tri10.nom, [tri10.nom]))
+        self.assertTrue(avant[2])
+        self.assertEqual(self._onduleurs_du_devis(), [tri10.nom])
+        self.assertIsNotNone(Calepinage.objects.get(pk=self.calepinage.pk).devis_id)
+        self.assertEqual(electrique(), avant)
+
     def test_r33_copie_dont_le_repris_ne_convient_pas_au_client_triphase(self):
         """Rejeu 33 (copie inadaptée) — l'onduleur repris de l'original (4 kW monophasé, il convient à la pose)
         sur une copie dont le client est triphasé : le devis prend le 10 kW triphasé (L-TRI), la carte nommait
@@ -1364,6 +1402,96 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         self._copie(self.p4)
         self.assertEqual(self._un_onduleur_partout(), (self.p4.nom, [4.0], [self.p4.nom]))
         self.assertEqual(self._onduleurs_du_devis(), [self.p4.nom])
+
+    def _saisir_le_nombre(self, nombre):
+        """Le SEUL nombre d'onduleurs saisi à l'étape Électrique (le champ et « Prendre n onduleurs » envoient le
+        même corps) : l'onduleur reste celui que le calcul propose."""
+        url = '/api/django/calepinage/calepinages/%s/' % self.calepinage.pk
+        reponse = self.api.post(url + 'entree-electrique/', {'nombre_onduleurs': nombre}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertIsNone(self.api.get(url + 'entree-electrique/').data['entree'].get('onduleur_produit'))
+        return url
+
+    def _lignes_onduleur(self, devis):
+        return [(li.designation, int(li.quantite)) for li in devis.lignes.all()
+                if str(li.role_devis or '').startswith('onduleur_') and li.quantite]
+
+    def _pose_au_seuil_par_defaut(self):
+        """Le seuil bas par défaut (celui du setUp refuserait 4,26 kWc sur trois onduleurs de 4 kW)."""
+        patch = mock.patch('apps.calepinage.services.electrique.parametres_societe', return_value={})
+        patch.start()
+        self.addCleanup(patch.stop)
+        self._poser()
+
+    def test_74_le_nombre_saisi_seul_est_au_schema_a_l_apercu_et_au_devis(self):
+        """Lot 74 — 3 onduleurs saisis, l'onduleur seulement proposé par le calcul : le schéma en dessinait 3,
+        l'aperçu se taisait et le devis en vendait 1. Une vérité : 3 partout. Mutant : ``_onduleur_designe``
+        rend ``None`` sans produit désigné ⇒ rouge."""
+        self._pose_au_seuil_par_defaut()
+        url = '/api/django/calepinage/calepinages/%s/' % self.calepinage.pk
+        propose = self.api.get(url + 'entree-electrique/').data['materiel']['onduleur']['designation']
+        self._saisir_le_nombre(3)
+        apercu = self.api.get(url + 'apercu-devis/').data
+        self.assertEqual([(o['onduleur'], o['onduleur_nombre']) for o in apercu['options']], [(propose, 3)])
+        self.assertEqual(apercu['ecarts'], [])
+        electrique = self.api.get(url + 'resultat/').data['electrique']
+        self.assertEqual(sum(o['nombre'] for o in electrique['onduleurs']), 3)
+        _reponse, devis = self._generer()
+        self.assertEqual(self._lignes_onduleur(devis), [(propose, 3)])
+
+    def test_74_le_brouillon_deja_genere_dit_l_ecart_puis_prend_le_nombre(self):
+        """Lot 74 — le nombre saisi APRÈS la génération : l'aperçu du brouillon dit l'écart et le geste ;
+        « Resynchroniser le devis » pose le nombre sur le MÊME onduleur."""
+        self._pose_au_seuil_par_defaut()
+        _reponse, devis = self._generer()
+        (nom, _un), = self._lignes_onduleur(devis)
+        url = self._saisir_le_nombre(3)
+        apercu = self.api.get(url + 'apercu-devis/').data
+        self.assertEqual([(o['onduleur'], o['onduleur_nombre']) for o in apercu['options']], [(nom, 1)])
+        (ecart,) = [e['message'] for e in apercu['ecarts'] if e['champ'] == 'nombre_onduleurs']
+        self.assertIn('(3)', ecart)
+        self.assertIn('Resynchroniser le devis', ecart)
+        # « Quel matériel garder ? » : le même onduleur, un puis trois ; « Prêt à envoyer » dit le nombre.
+        (garder,) = [e for e in self.api.get(url + 'ecarts-devis/').data['ecarts'] if e['element'] == 'onduleur']
+        self.assertEqual([(garder[cote]['designation'], garder[cote]['quantite']) for cote in ('devis', 'calepinage')],
+                         [(nom, 1), (nom, 3)])
+        (materiel,) = [c for c in self.api.get(url + 'pret-a-envoyer/').data['controles']
+                       if c['code'] == 'materiel_designe']
+        self.assertIn('Nombre d’onduleurs saisi à l’étape Électrique : 3.', materiel['cause'])
+        reponse = self.api.post(url + 'sync-devis/', {}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(self._lignes_onduleur(devis), [(nom, 3)])
+        apercu = self.api.get(url + 'apercu-devis/').data
+        self.assertEqual([e for e in apercu['ecarts'] if e['champ'] == 'nombre_onduleurs'], [])
+
+    def test_74_un_devis_envoye_accepte_ou_signe_ne_prend_pas_le_nombre_saisi(self):
+        """Lot 74 — figé : ni les lignes, ni le total, ni le statut ne bougent après un nombre saisi (refusé 409
+        quand le devis est accepté) puis « Resynchroniser le devis »."""
+        from django.utils import timezone
+
+        from apps.ventes.models import Devis, DevisSignature
+
+        def empreinte():
+            devis.refresh_from_db()
+            return devis.statut, str(devis.total_ttc), devis.etude_params, sorted(
+                (li.designation, str(li.quantite), str(li.prix_unitaire)) for li in devis.lignes.all())
+
+        self._pose_au_seuil_par_defaut()
+        _reponse, devis = self._generer()
+        url = '/api/django/calepinage/calepinages/%s/' % self.calepinage.pk
+        for statut, signe in (('envoye', False), ('accepte', False), ('accepte', True)):
+            with self.subTest(statut=statut, signe=signe):
+                Devis.objects.filter(pk=devis.pk).update(statut=statut)
+                if signe:
+                    DevisSignature.objects.create(
+                        company=self.company, devis=devis, signataire_nom='Signataire test',
+                        consentement_explicite=True, ip_address='10.0.0.1', signed_at=timezone.now())
+                avant = empreinte()
+                reponse = self.api.post(url + 'entree-electrique/', {'nombre_onduleurs': 3}, format='json')
+                self.assertIn(reponse.status_code, (200, 409), reponse.data)
+                self.assertEqual(self.api.get(url + 'apercu-devis/').status_code, 200)
+                self.api.post(url + 'sync-devis/', {}, format='json')
+                self.assertEqual(empreinte(), avant)
 
 
 class CopieVersUnLeadSansRepereTest(BaseApiCalepinage):

@@ -18,8 +18,10 @@ Run :
 """
 from __future__ import annotations
 
+import ast
 import json
 import pathlib
+import re
 import unittest
 
 ECHANTILLONS = (pathlib.Path(__file__).resolve().parents[1]
@@ -340,7 +342,8 @@ class MotifServiLisibleTest(unittest.TestCase):
                 'postes_lisibles': {'postes': [{'poste': 'chaleur', 'etapes': [
                     {'etape': 'thermique', 'motif_omission': ' '.join([phrase] * 5)}]}]}}}
         avant = copy.deepcopy(range_)
-        faux_viewset = SimpleNamespace(get_object=lambda: SimpleNamespace(pk=1))
+        faux_viewset = SimpleNamespace(get_object=lambda: SimpleNamespace(
+            pk=1, company_id=1, resultat=None))
         requete = SimpleNamespace(query_params={})
         with mock.patch.object(vue, 'resultat_calepinage', return_value=range_) as lu:
             reponse = vue.ElectriqueActionsMixin.resultat(faux_viewset, requete, pk=1)
@@ -1004,6 +1007,8 @@ class TextesServisDesEtapesSansMajusculeTest(unittest.TestCase):
 
     SIGLES = frozenset(('PVGIS', 'PVSYST', 'MPPT', 'HTTP', 'HTML', 'NASA', 'STC', 'NOCT', 'TSRF', 'IEC', 'NREL',
                         'ASHRAE', 'IANA', 'NOAA', 'ACAL', 'CALX', 'TGBT', 'DISC', 'ERBS', 'PERC'))
+    # Liste fermée : un seuil plus bas que quatre lettres prendrait les sigles (PV, MPP, DC, AC…).
+    MOTS_COURTS = ('UNE', 'UN', 'PAS', 'NON', 'NE', 'NI', 'OU', 'ET', 'OR')
 
     def test_aucune_reference_ni_motif_d_etape_n_est_en_capitales(self):
         import importlib
@@ -1012,7 +1017,8 @@ class TextesServisDesEtapesSansMajusculeTest(unittest.TestCase):
 
         from apps.calepinage.services import etapes
 
-        mot = re.compile(r'(?<![\w/_.-])[A-ZÉÈÀÙÂÊÎÔÛÇ]{4,}(?![\w/_.-])')
+        courts = '|'.join(self.MOTS_COURTS)
+        mot = re.compile(rf'(?<![\w/_.-])(?:[A-ZÉÈÀÙÂÊÎÔÛÇ]{{4,}}|{courts})(?![\w/_.-])')
         trouves = []
         for info in pkgutil.iter_modules(etapes.__path__):
             module = importlib.import_module(f'{etapes.__name__}.{info.name}')
@@ -1021,6 +1027,65 @@ class TextesServisDesEtapesSansMajusculeTest(unittest.TestCase):
                     sans_adresse = re.sub(r'https?://\S+', '', valeur)
                     trouves += [f'{info.name}.{nom} : {m}' for m in mot.findall(sans_adresse)
                                 if m not in self.SIGLES]
+        self.assertEqual(trouves, [])
+
+    #: ACAL2153 — (module, constante) : titre de la source et adresse qui restent tels quels.
+    REFERENCES_TRADUITES = {
+        ('neige', 'REFERENCE'): ('System Losses', '220450107-System-Losses'),
+        ('salissure', 'REFERENCE'): ('Soiling loss', 'soiling-loss.html'),
+        ('mismatch_fabricant', 'REFERENCE_AURORA'): ('System Losses', '220450107-System-Losses'),
+        ('thermique', 'REFERENCE'): ('Array thermal losses', 'array-thermal-losses/index.html'),
+        ('iam', 'REFERENCE'): ('Array incidence loss (IAM)', 'array-incidence-loss-iam.html'),
+    }
+    #: Titres propres des sources, en anglais chez leur auteur.
+    TITRES = ('System Losses', 'Soiling loss', 'Array thermal losses', 'Module temperature',
+              'Array incidence loss (IAM)', 'Solar Engineering of Thermal Processes', 'Solar Energy')
+
+    def test_aucune_reference_des_pertes_ne_cite_une_phrase_anglaise(self):
+        import importlib
+        import re
+
+        anglais = re.compile(r'\b(the|and|of|to|is|are|does|not|can|be|or|in|laws|annual|fitted)\b', re.IGNORECASE)
+        trouves = []
+        for (nom_module, nom), (titre, adresse) in self.REFERENCES_TRADUITES.items():
+            texte = getattr(importlib.import_module(f'apps.calepinage.services.etapes.{nom_module}'), nom)
+            with self.subTest(reference=f'{nom_module}.{nom}'):
+                self.assertIn(titre, texte)
+                self.assertIn(adresse, texte)
+            prose = re.sub(r'https?://\S+', '', texte)
+            for propre in self.TITRES:
+                prose = prose.replace(propre, '')
+            trouves += [f'{nom_module}.{nom} : {m}' for m in anglais.findall(prose)]
+        self.assertEqual(trouves, [])
+
+
+class AucuneInsistanceDansLesTextesServisTest(unittest.TestCase):
+    """ACAL2152 — chaque chaîne servie de la chaîne de pertes, de l'électrique, des modèles et du tronçon
+    (toutes les constantes texte hors docstrings, f-strings comprises) est sans mot français d'insistance."""
+
+    RACINE = pathlib.Path(__file__).resolve().parents[3]
+    SOURCES = ('apps/calepinage/services/chaine_pertes.py', 'apps/calepinage/services/etapes',
+               'apps/calepinage/services/electrique.py', 'apps/calepinage/services/chaines.py',
+               'apps/calepinage/services/troncons.py', 'apps/calepinage/models.py', 'core/electrique')
+    #: Mots français courants : en capitales, ils ne sont jamais des sigles.
+    MOTS = ('AU-DESSUS|AU-DESSOUS|DESSUS|DESSOUS|SOUS|SUR|DANS|NON|NE|PAS|NI|OU|ET|UN|UNE|SA|SON|SES|DE|DES|DU|'
+            'LE|LA|LES|TÊTE|JAMAIS|TOUJOURS|SEUL|SEULE|AUCUN|AUCUNE|SANS|AVEC|TOUS|TOUTE|TOUTES|TOUT|DOIT|MAIS|'
+            'AVANT|APRÈS|PLUS|MOINS|CONFORME|INCOMPATIBLE|HORS|SPÉCIFICATION|DEUX|CE|CETTE|PAR|POUR')
+
+    def test_aucune_chaine_servie_n_insiste_en_capitales(self):
+        mot = re.compile(rf'(?<![\w/_.{{-])(?:{self.MOTS})(?![\w/_}}-])')
+        trouves = []
+        for source in self.SOURCES:
+            chemin = self.RACINE / source
+            for fichier in ([chemin] if chemin.is_file() else sorted(chemin.glob('*.py'))):
+                if fichier.name == 'en_mots.py':  # la table des anciens mots à redire
+                    continue
+                arbre = ast.parse(fichier.read_text(encoding='utf-8'))
+                docs = {id(n.value) for n in ast.walk(arbre) if isinstance(n, ast.Expr)}
+                for noeud in ast.walk(arbre):
+                    if (isinstance(noeud, ast.Constant) and isinstance(noeud.value, str)
+                            and id(noeud) not in docs and ' ' in noeud.value):
+                        trouves += [f'{fichier.name}:{noeud.lineno} {m}' for m in mot.findall(noeud.value)]
         self.assertEqual(trouves, [])
 
 

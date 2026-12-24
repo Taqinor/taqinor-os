@@ -1,5 +1,5 @@
 import { estAtelierPompage } from './contexteAtelier'
-import { Suspense, useCallback, useEffect, useRef } from 'react'
+import { Fragment, Suspense, useCallback, useEffect, useRef } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import api from '../../../api/axios'
 import {
@@ -12,8 +12,11 @@ import { PARAM_ONGLET, ongletParCle, resoudreOnglet } from './onglets'
 // Le bandeau d'étapes du mode guidé n'est pas un onglet : il vit hors d'atelier/ (CALX383).
 import RailGuide from '../commun/RailGuide'
 import OutilPosePompage from '../commun/OutilPosePompage'
+import ZoneEcriture from '../commun/ZoneEcriture'
+import { DossierArchiveContext, RAISON_DOSSIER_ARCHIVE } from '../commun/dossierArchive'
 import { useModeExpertParAdresse } from './modeExpert'
 import { PARAM_CHAMP, amenerDansLaVue, useOuvrirChamp } from './ouvrirChamp'
+import { styleReserve } from './reserveOnglet'
 import {
   ECRANS_ETAPE, ongletsVisibles, premierOngletEtape, useParcours, vueParcours,
 } from './parcoursGuide'
@@ -95,6 +98,14 @@ import {
        `uxviewsApi.listSavedViews` — c'est l'instance axios partagée qui porte
        l'option, que ce raccourci ne transmet pas.
    ========================================================================== */
+
+/* Dossier archivé : ces onglets ne font que saisir — le panneau entier est désactivé. Les autres mêlent lecture et
+   écriture et posent leur `ZoneEcriture` autour des seules écritures. */
+const ONGLETS_DE_SAISIE = new Set([
+  'releve', 'pompage', 'pose-reelle', 'consommation-mesuree', 'equipements-electriques', 'reprise-visite',
+  'controle-chaine', 'postes-pertes', 'photos', 'decisions-electriques', 'saisies-electriques', 'plan', 'pente',
+  'terrain', 'ombriere',
+])
 
 /** Le chemin EXISTANT qui écrit `EcranRecent` (NTUX39). */
 const URL_VUES_SAUVEGARDEES = '/uxviews/saved-views/'
@@ -248,6 +259,8 @@ function RailCorps({
   const pompageSansReseau = estAtelierPompage(contexte)
     && (actif?.groupe === 'Résultats' || ECRANS_ETAPE.electrique.onglets.includes(cleActive))
   const libelleActif = ecran ? ecran.libelle : actif?.libelle
+  const archive = contexte?.archive === true
+  const Zone = ONGLETS_DE_SAISIE.has(cleActive) ? ZoneEcriture : Fragment
 
   return (
     <Tabs
@@ -296,14 +309,19 @@ function RailCorps({
       </div>
 
       {actif && Composant && !(dansCoque && !expert) && (
-        <TabsContent ref={panneauRef} value={cleVue} data-testid="cal-onglet-panneau">
+        <TabsContent ref={panneauRef} value={cleVue} data-testid="cal-onglet-panneau" style={styleReserve(ecran ? null : cleActive)}>
+          {archive && (
+            <p role="status" className="mt-3 text-sm text-muted-foreground">{RAISON_DOSSIER_ARCHIVE}</p>
+          )}
+          <DossierArchiveContext.Provider value={archive}>
           <ErrorBoundary
             key={cleVue}
             fallback={<EchecOnglet libelle={libelleActif} />}
           >
             <Suspense
               fallback={(
-                <div role="status" aria-label="Chargement…" className="mt-3 space-y-3">
+                <div role="status" aria-label="Chargement…" className="mt-3 space-y-3"
+                  style={!ecran && actif?.hauteurMin ? { minHeight: actif.hauteurMin } : undefined}>
                   <SkeletonCard />
                   <SkeletonText lines={2} />
                 </div>
@@ -316,19 +334,24 @@ function RailCorps({
                 <OutilPosePompage contexte={contexte}
                   phrase="Lead de pompage : l’atelier pose les panneaux, sans économies, énergie du réseau, onduleur ni batterie." />
               ) : (
+              <Zone>
               <Composant
                 calepinageId={calepinageId}
                 builderApi={builderApi}
                 onRecharger={onRecharger}
                 lectureSeule={lectureSeule}
                 documentVivant={documentVivant}
+                saisieReleveOuverte={contexte?.modifiable === true && !contexte?.variante
+                  && contexte?.permissions?.peut_modifier === false && contexte?.permissions?.peut_relever === true}
                 parcours={parcours}
                 actionDevis={actionDevis}
                 ouvert={cleActive}
               />
+              </Zone>
               )}
             </Suspense>
           </ErrorBoundary>
+          </DossierArchiveContext.Provider>
         </TabsContent>
       )}
     </Tabs>

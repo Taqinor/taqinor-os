@@ -25,9 +25,13 @@ version (``services/layout.py``) n'est pas un écrivain de clé : il reste à pa
 """
 from __future__ import annotations
 
-__all__ = ['CLES_SAISIES', 'CLES_SORTIES', 'appliquer_en_memoire',
-           'ecrire_cle_sans_date', 'ecrire_resultat_variante',
-           'modifier_resultat', 'poser_resultat_variante']
+import hashlib
+import json
+
+__all__ = ['CLES_SAISIES', 'CLES_SORTIES', 'CLE_SAISIE_LE', 'appliquer_en_memoire',
+           'ecrire_cle_sans_date', 'ecrire_resultat_variante', 'empreinte_entree',
+           'modifier_resultat', 'modifier_saisie_electrique',
+           'poser_resultat_variante']
 
 #: Les clés de ``resultat`` qui portent une SAISIE (ou un geste) de
 #: l'utilisateur — par opposition aux sorties du moteur, recalculables.
@@ -46,6 +50,12 @@ CLES_SORTIES = (
     'journal_longueur_chaine',   # CAL170 — fil des écarts de longueur
     'simulation',                # CALX5 — en-tête de la simulation
 )
+
+
+#: ACAL2177 — instant SERVEUR de la dernière saisie électrique (ISO 8601), servi
+#: par le détail. HORS de ``CLES_SAISIES`` : ce n'est pas une saisie, il ne doit
+#: pas changer l'empreinte d'un livrable.
+CLE_SAISIE_LE = 'saisie_electrique_le'
 
 
 def _est_un_modele(calepinage):
@@ -110,6 +120,43 @@ def modifier_resultat(calepinage, modifier):
     if hasattr(calepinage, 'updated_at'):
         calepinage.updated_at = frais.updated_at
     return valeur
+
+
+def empreinte_entree(entree):
+    """R105-7 — le jeton de version des saisies électriques : l'empreinte de l'entrée STOCKÉE, et d'elle seule
+    (une simulation ou une retouche du schéma ne périme pas l'écran des saisies)."""
+    texte = json.dumps(entree or {}, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(texte.encode('utf-8')).hexdigest()
+
+
+def exiger_empreinte(stockee, empreinte):
+    """R105-7 — ``empreinte`` (le jeton lu avec l'écran) contre ce qui est STOCKÉ ; à appeler sous le verrou de ligne.
+    Périmée ⇒ ``SaisiesModifiees`` ; ``None`` (client d'avant le jeton, appel interne) : aucune comparaison."""
+    if empreinte is None:
+        return
+    courante = empreinte_entree(stockee)
+    if empreinte != courante:
+        from .layout import SaisiesModifiees
+
+        raise SaisiesModifiees(courante)
+
+
+def modifier_saisie_electrique(calepinage, modifier, *, empreinte=None):
+    """:func:`modifier_resultat` pour une SAISIE électrique : la même
+    écriture, datée par le SERVEUR sous ``CLE_SAISIE_LE`` (ACAL2177).
+
+    R105-7 — ``empreinte`` (le jeton lu avec les saisies) est comparée à l'entrée RELUE sous le verrou de ligne :
+    périmée ⇒ ``SaisiesModifiees``, rien n'est écrit. ``None`` (client d'avant le jeton, appels internes) : aucune
+    comparaison, l'écriture reste acceptée."""
+    from django.utils import timezone
+
+    def _dater(resultat):
+        exiger_empreinte(resultat.get('entree_electrique'), empreinte)
+        valeur = modifier(resultat)
+        resultat[CLE_SAISIE_LE] = timezone.now().isoformat()
+        return valeur
+
+    return modifier_resultat(calepinage, _dater)
 
 
 def poser_resultat_variante(variante, valeur):

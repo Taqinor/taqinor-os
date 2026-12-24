@@ -29,6 +29,7 @@ import copy
 # le chemin d'écriture unique reste le service.
 from ..garde_retenue import bascule_autorisee
 from .resultat import poser_resultat_variante
+from .versions import LIBELLE_AVANT_RETENUE, LIBELLE_AVANT_RETOUR
 
 
 # ---------------------------------------------------------------------------
@@ -97,6 +98,7 @@ def creer_variante(calepinage, *, nom, roof_layout=None, resultat=None,
     from apps.ventes.services import layout_hash
 
     from ..models import CalepinageVariante
+    from .besoin_auto import document_a_ranger
 
     if calepinage is None or not getattr(calepinage, 'pk', None):
         raise VarianteRefusee(
@@ -117,6 +119,8 @@ def creer_variante(calepinage, *, nom, roof_layout=None, resultat=None,
             f"(reçu : {type(roof_layout).__name__}).", champ='roof_layout')
     _sans_caractere_interdit(roof_layout, 'roof_layout')
     _sans_caractere_interdit(resultat, 'resultat')
+    # D-ACAL-318 — « Dupliquer » renvoie le document SERVI, qui porte le besoin des pans automatiques.
+    roof_layout = document_a_ranger(None, roof_layout)
 
     with transaction.atomic():
         variante = CalepinageVariante.objects.create(
@@ -156,6 +160,7 @@ def modifier_variante(variante, *, nom=None, roof_layout=..., resultat=...,
     """
     from apps.ventes.services import layout_hash
 
+    from .besoin_auto import document_a_ranger
     from .layout import empreinte_document, garder_types_numeriques
 
     if variante is None or not getattr(variante, 'pk', None):
@@ -192,6 +197,7 @@ def modifier_variante(variante, *, nom=None, roof_layout=..., resultat=...,
         # ERR-ACAL351 — 15 reçu sur 15.0 stocké n'est pas un changement.
         roof_layout = garder_types_numeriques(variante.roof_layout,
                                               roof_layout)
+        roof_layout = document_a_ranger(variante.roof_layout, roof_layout)  # D-ACAL-318
         if (empreinte_document(roof_layout)
                 != empreinte_document(variante.roof_layout)
                 or (roof_layout is None) != (variante.roof_layout is None)):
@@ -307,6 +313,8 @@ def retenir_variante(variante, *, user=None, appliquer=True):
         # de la contrainte partielle, rendue en 409 générique).
         list(Calepinage.objects.select_for_update()
              .filter(pk=variante.calepinage_id).values_list('pk', flat=True))
+        # R104-10 — l'état D'AVANT, relu sous ce verrou : ce que « ne plus retenir » remettra.
+        avant = Calepinage.objects.filter(pk=variante.calepinage_id).first()
         deja_retenue = bool(CalepinageVariante.objects
                             .filter(pk=variante.pk, retenue=True).exists())
         ancienne = (CalepinageVariante.objects
@@ -328,16 +336,24 @@ def retenir_variante(variante, *, user=None, appliquer=True):
 
             # Revue lot 8 (suite ACAL1720) — la variante devient la conception avec le plafond de numérotation
             # COURANT (document du pivot verrouillé) : un numéro dépensé depuis n'est jamais redonné.
-            courant = (Calepinage.objects.filter(pk=variante.calepinage_id)
-                       .values_list('roof_layout', flat=True).first())
+            courant = avant.roof_layout
+            document = avec_plafonds_gardes(courant, document)
+            a_garder = not deja_retenue and isinstance(courant, dict) and bool(courant)
+            # ACAL1659 — la pose est DÉJÀ celle de la variante : rien à défaire, donc rien à geler, sauf si
+            # l'enregistrement écrit quand même (pivot sans aucune version) ; l'état d'avant se range alors après.
+            identique = a_garder and _empreinte_du_dessin(courant) == _empreinte_du_dessin(document)
+            if a_garder and not identique:
+                _garder_la_conception_d_avant(avant, variante, ancienne, user=user)
             try:
-                enregistrer_layout(
-                    calepinage, avec_plafonds_gardes(courant, document), user=user,
+                rendu = enregistrer_layout(
+                    calepinage, document, user=user,
                     libelle=f'Variante « {variante.nom} » retenue')
             except LayoutRefuse as refus:
                 raise VarianteRefusee(
                     str(refus), champ=refus.champ or 'roof_layout',
                     etat=True) from refus
+            if identique and not rendu['inchange']:
+                _garder_la_conception_d_avant(avant, variante, ancienne, user=user)
     if not deja_retenue:
         # CAL26 — la bascule se journalise par les NOMS, AVEC son auteur.
         from .journal import journaliser_variante_retenue
@@ -345,6 +361,328 @@ def retenir_variante(variante, *, user=None, appliquer=True):
         journaliser_variante_retenue(calepinage, ancienne=ancienne,
                                      nouvelle=variante, user=user)
     return variante
+
+
+# ---------------------------------------------------------------------------
+# R104-10 — « ne plus retenir » : la conception d'avant « Retenir ».
+# ---------------------------------------------------------------------------
+
+#: Le SERVEUR sait à quoi revenir : « Retenir » gèle l'état d'avant (dessin ET ``resultat``) dans une version, et
+#: y pose cette clé — ``{retenue_id, precedente: {id, nom, dessin} | None, image}`` — dans le ``resultat`` GELÉ de
+#: la version, jamais dans celui du calepinage. Aucune colonne neuve, aucune version réécrite.
+CLE_AVANT_RETENUE = 'avant_retenue'
+#: Posée de même sur la version de l'état QUITTÉ par un retour : ``{version, variante: {id, nom}}`` = la version à
+#: laquelle on est revenu et la variante quittée. Les « Retenir » plus récents qu'elle sont défaits : ils ne
+#: s'offrent plus.
+CLE_RETOUR_SUR = 'retour_sur'
+
+LIBELLE_RETOUR = "Retour à la conception d'avant « {nom} »"
+
+MESSAGE_PAS_RETENUE = ("« {nom} » n'est pas la variante retenue : il n'y a rien à défaire. Rechargez le "
+                       "comparatif.")
+MESSAGE_SANS_RETOUR = ("La conception d'avant « {nom} » n'est plus gardée : restaurez une version depuis "
+                       "l'historique, ou retenez une autre variante.")
+
+
+def _nombres_unifies(valeur):
+    """``15.0`` et ``15`` sont le même nombre : l'enregistrement garde le type déjà rangé (ERR-ACAL351)."""
+    if isinstance(valeur, dict):
+        return {cle: _nombres_unifies(v) for cle, v in valeur.items()}
+    if isinstance(valeur, (list, tuple)):
+        return [_nombres_unifies(v) for v in valeur]
+    if isinstance(valeur, float) and valeur.is_integer():
+        return int(valeur)
+    return valeur
+
+
+def _empreinte_du_dessin(document):
+    from .besoin_auto import sans_besoin_automatique
+    from .layout import empreinte_document
+
+    if not isinstance(document, dict):
+        return ''
+    return empreinte_document(_nombres_unifies(sans_besoin_automatique(document)))
+
+
+def _empreinte_complete(document, resultat):
+    """R104-10 — l'empreinte d'une conception ENTIÈRE : le dessin (``empreinte_document``) ET l'entrée électrique
+    (``resultat['entree_electrique']``). Deux conceptions de même empreinte sont la même pose. Pure."""
+    import hashlib
+    import json
+
+    from .electrique import CLE_ENTREE
+
+    entree = resultat.get(CLE_ENTREE) if isinstance(resultat, dict) else None
+    canonique = json.dumps([_empreinte_du_dessin(document), _nombres_unifies(entree or {})], sort_keys=True,
+                           separators=(',', ':'), ensure_ascii=False, default=str)
+    return hashlib.sha256(canonique.encode('utf-8')).hexdigest()
+
+
+def _empreinte_image(image):
+    import hashlib
+
+    return hashlib.sha256(str(image or '').encode('utf-8')).hexdigest()
+
+
+def _geler(etat, *, libelle, cle, valeur, user):
+    """Une version de ``etat`` (dessin et ``resultat`` entiers), ``cle`` posée dans le ``resultat`` gelé."""
+    from .versions import enregistrer_version
+
+    resultat = etat.resultat if isinstance(etat.resultat, dict) else {}
+    return enregistrer_version(etat, user=user, libelle=libelle, resultat={**resultat, cle: valeur},
+                               meme_empreinte_admise=True)
+
+
+def _garder_la_conception_d_avant(avant, variante, ancienne, *, user):
+    precedente = None if ancienne is None else {
+        'id': ancienne.pk, 'nom': ancienne.nom, 'dessin': _empreinte_du_dessin(ancienne.roof_layout)}
+    return _geler(avant, libelle=LIBELLE_AVANT_RETENUE.format(nom=variante.nom), cle=CLE_AVANT_RETENUE,
+                  valeur={'retenue_id': variante.pk, 'precedente': precedente,
+                          'image': _empreinte_image(avant.roof_image)}, user=user)
+
+
+def _dernier_geste(calepinage):
+    """``(versions, version du dernier « Retenir » ou retour)`` ; la seconde vaut ``None`` sans aucun geste gardé."""
+    from django.db.models import Q
+
+    from ..models import CalepinageVersion
+
+    versions = CalepinageVersion.objects.filter(calepinage_id=calepinage.pk).order_by('-created_at', '-id')
+    return versions, versions.filter(
+        Q(resultat__has_key=CLE_AVANT_RETENUE) | Q(resultat__has_key=CLE_RETOUR_SUR)).first()
+
+
+def _version_d_avant(calepinage, retenue):
+    """La version « Avant de retenir » de la variante RETENUE, ou ``None`` (jamais gardée, purgée, ou le dernier
+    choix n'est pas passé par « Retenir »)."""
+    if retenue is None or not getattr(calepinage, 'pk', None):
+        return None
+    versions, derniere = _dernier_geste(calepinage)
+    if derniere is not None and CLE_RETOUR_SUR in derniere.resultat:
+        derniere = versions.filter(pk__lt=derniere.resultat[CLE_RETOUR_SUR]['version'],
+                                   **{f'resultat__{CLE_AVANT_RETENUE}__retenue_id': retenue.pk}).first()
+    if derniere is None or derniere.resultat[CLE_AVANT_RETENUE]['retenue_id'] != retenue.pk:
+        return None
+    return derniere
+
+
+def _precedente_a_retenir(calepinage, version):
+    """``(variante, avertissement)`` — la variante retenue AVANT, si elle est restée telle quelle ; sinon ``None`` et
+    la phrase qui dit pourquoi. Une variante modifiée depuis garde ses changements : elle n'est jamais écrasée."""
+    from ..models import CalepinageVariante
+
+    marque = version.resultat[CLE_AVANT_RETENUE]['precedente']
+    if marque is None:
+        return None, None
+    variante = CalepinageVariante.objects.filter(calepinage_id=calepinage.pk, pk=marque['id']).first()
+    if variante is None:
+        return None, f"« {marque['nom']} » a été supprimée depuis : aucune variante ne sera retenue."
+    if _empreinte_du_dessin(variante.roof_layout) != marque['dessin']:
+        return None, (f"« {variante.nom} » a été modifiée depuis : elle garde ses changements et ne sera pas "
+                      "retenue.")
+    return variante, None
+
+
+def _refus_de_publication(calepinage, version, precedente):
+    """La phrase que la porte de publication (:func:`feu_vert.verifier_avant_publication`) opposerait au retour,
+    ou ``None``. LECTURE seule : elle juge une copie en mémoire portant la conception qui serait REMISE."""
+    from rest_framework.exceptions import ValidationError
+
+    from core.conflit_etat import ConflitEtat
+
+    from .feu_vert import GESTE_RETENUE, verifier_avant_publication
+    from .layout import avec_plafonds_gardes
+    from .resultat import appliquer_en_memoire
+
+    remis = copy.copy(calepinage)
+    appliquer_en_memoire(remis, _remise(version))
+    remis.roof_layout = avec_plafonds_gardes(calepinage.roof_layout, version.roof_layout)
+    precedente.calepinage = remis
+    try:
+        verifier_avant_publication(remis, geste=GESTE_RETENUE, variante=precedente)
+    except (ConflitEtat, ValidationError) as refus:
+        return str(next(valeur for cle, valeur in refus.detail.items() if cle != 'detail')[0])
+    return None
+
+
+def _refus_du_geste(calepinage, user, version, precedente):
+    """R104-10-a — la phrase du refus que « ne plus retenir » répondrait à ``user``, ou ``None`` (geste ouvert, ou
+    gel par statut que le Directeur franchit par le dialogue commun, comme pour « Retenir »). Deux portes, dans
+    l'ordre du geste : le verrou, puis la publication de la variante d'avant."""
+    from apps.ventes.selectors_calepinage import conception_franchissable
+
+    from .archivage import est_archive
+    from .verrou import VerrouilleRefuse, verifier_ecriture_autorisee
+
+    try:
+        verifier_ecriture_autorisee(calepinage, champ='variante')
+    except VerrouilleRefuse as refus:
+        if est_archive(calepinage) or not conception_franchissable(calepinage.devis, user):
+            return str((refus.detail.get('variante') or refus.detail.get('calepinage'))[0])
+    return None if precedente is None else _refus_de_publication(calepinage, version, precedente)
+
+
+def retour_possible(calepinage, retenue, user=None):
+    """R104-10 — ce à quoi « ne plus retenir » ``retenue`` reviendrait, ou ``None``. Lu des versions : l'offre survit
+    à l'onglet. Rien à offrir à un ``user`` sans droit d'écriture (le geste répondrait 403). Forme :
+    ``contract_samples/variantes_comparer.json``."""
+    from core.permissions import _user_has_or_legacy
+
+    from ..permissions import CAL_GERER
+    from .resultat import CLE_SAISIE_LE
+
+    if user is not None and not _user_has_or_legacy(user, CAL_GERER):
+        return None
+    version = _version_d_avant(calepinage, retenue)
+    if version is None:
+        return None
+    precedente, avertissement = _precedente_a_retenir(calepinage, version)
+    avertissements = [avertissement] if avertissement else []
+    actuel = calepinage.resultat if isinstance(calepinage.resultat, dict) else {}
+    if actuel.get(CLE_SAISIE_LE) != version.resultat.get(CLE_SAISIE_LE):
+        avertissements.append("L'étape Électrique a été modifiée depuis : ses saisies d'avant seront remises.")
+    return {
+        'variante_id': retenue.pk,
+        'precedente': None if precedente is None else {'id': precedente.pk, 'nom': precedente.nom},
+        'version': {'id': version.pk, 'libelle': version.libelle},
+        'empreinte_avant': _empreinte_complete(version.roof_layout, version.resultat),
+        'empreinte_courante': _empreinte_complete(calepinage.roof_layout, calepinage.resultat),
+        'avertissements': avertissements,
+        'refus': _refus_du_geste(calepinage, user, version, precedente),
+    }
+
+
+def dernier_retour(calepinage):
+    """R104-10 — le verdict du dernier « ne plus retenir » : la conception courante est-elle EXACTEMENT celle d'avant
+    (dessin et entrée électrique) ? ``None`` dès que la conception a bougé depuis : ce n'est plus de ce retour qu'on
+    parlerait. Servi (et non gardé par l'écran) : la page de l'atelier se recharge après le geste."""
+    from .resultat import CLE_SAISIE_LE
+
+    if not getattr(calepinage, 'pk', None):
+        return None
+    versions, quittee = _dernier_geste(calepinage)
+    if quittee is None or CLE_RETOUR_SUR not in quittee.resultat:
+        return None
+    marque = quittee.resultat[CLE_RETOUR_SUR]
+    version = versions.filter(pk=marque['version']).first()
+    actuel = calepinage.resultat if isinstance(calepinage.resultat, dict) else {}
+    libelle = LIBELLE_RETOUR.format(nom=marque['variante']['nom'])
+    from ..models import CalepinageVariante
+
+    retenue = CalepinageVariante.objects.filter(calepinage_id=calepinage.pk, retenue=True).values_list(
+        'pk', flat=True).first()
+    if 'retenue_apres' in marque and retenue != marque['retenue_apres']:
+        return None  # une autre variante a été retenue depuis : ce verdict ne parle plus d'elle
+    if version is None or actuel.get(CLE_SAISIE_LE) != version.resultat.get(CLE_SAISIE_LE) or versions.filter(
+            pk__gt=quittee.pk).exclude(libelle=libelle).exists():
+        return None
+    return {
+        'variante_quittee': marque['variante'],
+        'version': {'id': version.pk, 'libelle': version.libelle},
+        'exacte': (_empreinte_complete(version.roof_layout, version.resultat)
+                   == _empreinte_complete(calepinage.roof_layout, calepinage.resultat)),
+    }
+
+
+#: L'étude de pompage (``views/pompage.py`` : saisie, dernier dimensionnement) : ni remise ni effacée par un retour.
+CLES_POMPAGE_GARDEES = ('pompage_saisie', 'pompage_dernier')
+
+
+def _resultat_remis(actuel, version):
+    """L'entrée électrique et les résultats GELÉS reviennent ; les autres saisies (schéma, raccordement,
+    dérogations, étude de pompage) restent celles d'aujourd'hui : revenir n'efface pas un travail étranger au choix
+    de la variante. Rend un dict neuf, ``actuel`` n'est pas modifié."""
+    from .electrique import CLE_ENTREE
+    from .resultat import CLES_SAISIES
+
+    actuel = actuel if isinstance(actuel, dict) else {}
+    etrangeres = [cle for cle in (*CLES_SAISIES, *CLES_POMPAGE_GARDEES) if cle != CLE_ENTREE]
+    remis = {cle: copy.deepcopy(valeur) for cle, valeur in version.resultat.items()
+             if cle not in (CLE_AVANT_RETENUE, CLE_RETOUR_SUR, *etrangeres)}
+    remis.update({cle: actuel[cle] for cle in etrangeres if cle in actuel})
+    return remis
+
+
+def _remise(version):
+    """Le ``modifier`` qui remet ``version`` dans un ``resultat``, pour les écrivains de ``services/resultat.py``."""
+    def _remettre(resultat):
+        remis = _resultat_remis(resultat, version)
+        resultat.clear()
+        resultat.update(remis)
+    return _remettre
+
+
+def _remettre_le_resultat(calepinage, version):
+    from .resultat import modifier_resultat
+
+    modifier_resultat(calepinage, _remise(version))
+
+
+def ne_plus_retenir(variante, *, user=None):
+    """R104-10 — défait « Retenir » : la conception d'avant (dessin ET entrée électrique) redevient la courante, et la
+    variante retenue avant l'est de nouveau (aucune si aucune ne l'était).
+
+    MÊMES verrous que :func:`retenir_variante`. L'historique n'est ni effacé ni réécrit : l'état quitté et le retour y
+    AJOUTENT chacun une version. La variante quittée garde son dessin et reste dans la liste.
+
+    Returns:
+        La forme de ``contract_samples/calepinage_variante_ne_plus_retenir.json``.
+    """
+    from django.db import transaction
+
+    from ..models import Calepinage, CalepinageVariante
+    from .feu_vert import GESTE_RETENUE, verifier_avant_publication
+    from .journal import journaliser_variante_retenue
+    from .layout import LayoutRefuse, avec_plafonds_gardes, enregistrer_layout
+    from .verrou import verifier_ecriture_autorisee
+
+    verifier_ecriture_autorisee(variante.calepinage, champ='variante')
+    with transaction.atomic():
+        calepinage = Calepinage.objects.select_for_update().get(pk=variante.calepinage_id)
+        if not CalepinageVariante.objects.filter(pk=variante.pk, retenue=True).exists():
+            raise VarianteRefusee(MESSAGE_PAS_RETENUE.format(nom=variante.nom), champ='retenue', etat=True)
+        version = _version_d_avant(calepinage, variante)
+        if version is None:
+            raise VarianteRefusee(MESSAGE_SANS_RETOUR.format(nom=variante.nom), champ='version', etat=True)
+        precedente, _ = _precedente_a_retenir(calepinage, version)
+        _geler(calepinage, libelle=LIBELLE_AVANT_RETOUR.format(nom=variante.nom), cle=CLE_RETOUR_SUR,
+               valeur={'version': version.pk, 'variante': {'id': variante.pk, 'nom': variante.nom},
+                       'retenue_apres': getattr(precedente, 'pk', None)}, user=user)
+        # Plus AUCUNE retenue pendant l'écriture : ACON25 recopierait le dessin sur la variante retenue.
+        with bascule_autorisee():
+            CalepinageVariante.objects.filter(pk=variante.pk).update(retenue=False)
+        # AVANT l'enregistrement (le suivi du module et le rejeu du verdict lisent la bonne entrée) ET après :
+        # l'entrée remise est celle d'avant, même si le suivi du module en aurait choisi une autre.
+        _remettre_le_resultat(calepinage, version)
+        meme_image = _empreinte_image(calepinage.roof_image) == version.resultat[CLE_AVANT_RETENUE]['image']
+        try:
+            enregistrer_layout(
+                calepinage, avec_plafonds_gardes(calepinage.roof_layout, version.roof_layout), user=user,
+                libelle=LIBELLE_RETOUR.format(nom=variante.nom), roof_image=None if meme_image else '')
+        except LayoutRefuse as refus:
+            raise VarianteRefusee(str(refus), champ=refus.champ or 'roof_layout', etat=True) from refus
+        _remettre_le_resultat(calepinage, version)
+        if precedente is not None:
+            # Jugée sur la conception REMISE (son module, ses chaînes) ; un refus annule tout le retour.
+            precedente.calepinage = calepinage
+            verifier_avant_publication(calepinage, geste=GESTE_RETENUE, variante=precedente)
+            with bascule_autorisee():
+                precedente.retenue = True
+                precedente.save(update_fields=['retenue', 'updated_at'])
+        journaliser_variante_retenue(calepinage, ancienne=variante, nouvelle=precedente, user=user)
+        calepinage.refresh_from_db()
+        avant = _empreinte_complete(version.roof_layout, version.resultat)
+        apres = _empreinte_complete(calepinage.roof_layout, calepinage.resultat)
+    variante.retenue = False
+    return {
+        'calepinage': calepinage.pk,
+        'variante_quittee': {'id': variante.pk, 'nom': variante.nom},
+        'retenue': None if precedente is None else {'id': precedente.pk, 'nom': precedente.nom},
+        'version': {'id': version.pk, 'libelle': version.libelle},
+        'empreinte_avant': avant,
+        'empreinte_courante': apres,
+        'exacte': avant == apres,
+    }
 
 
 #: ACAL117 (C-ACAL-011, C-ACAL-090) — LA règle de copie, UNE constante pour
@@ -487,7 +825,9 @@ def _resultat_de_la_copie(calepinage, lead_cible):
     choisi à la main SUR LA COPIE ensuite (autre onduleur : le marqueur devient caduc) est un choix du
     vendeur, imposé comme toute désignation."""
     from .electrique import CLE_ENTREE
-    from .equipements import materiel_de_la_conception, options_de_la_conception
+    from .equipements import (
+        _sans_onduleur_d_une_autre_taille, materiel_de_la_conception, options_de_la_conception,
+    )
 
     resultat = _resultat_du_modele(getattr(calepinage, 'resultat', None))
     entree = (resultat or {}).get(CLE_ENTREE) or {}
@@ -503,7 +843,10 @@ def _resultat_de_la_copie(calepinage, lead_cible):
                 CLE_ONDULEUR_REPRIS: {'calepinage': calepinage.pk, 'onduleur_produit': entree['onduleur_produit']}}
     if lead_cible and lead_cible == getattr(calepinage, 'lead_id', None):
         return resultat
-    onduleur = (materiel_de_la_conception(calepinage).get('produits') or {}).get('onduleur')
+    # Lot 69 (onduleur-sol) : même règle que la carte — conception d'une autre taille que la pose, onduleur non
+    # proposé, donc rien à reprendre (il reste à désigner) ; comptes égaux : lecture inchangée.
+    lu = _sans_onduleur_d_une_autre_taille(calepinage, materiel_de_la_conception(calepinage))
+    onduleur = (lu.get('produits') or {}).get('onduleur')
     if onduleur in (None, ''):
         return resultat
     options = options_de_la_conception({}, calepinage, {})

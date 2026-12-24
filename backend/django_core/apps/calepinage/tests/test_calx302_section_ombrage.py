@@ -188,6 +188,18 @@ class HtmlDeSectionOmbrageTest(unittest.TestCase):
             html = section_ombrage.html_de_section(contexte)
         self.assertIn('Aucun accès solaire par module mesuré', html)
 
+    def test_champ_au_sol_la_section_ne_parle_pas_de_toit(self):
+        class Champ:
+            roof_layout = {'zones': [], 'poseSurfaces': [
+                {'id': 'champ-1', 'kind': 'sol', 'moduleWc': 550, 'engine': {'modules': 176}}]}
+
+        with mock.patch.object(section_ombrage, '_calepinage_et_roof_layout', return_value=Champ()), \
+                mock.patch('apps.calepinage.services.rapport_ombrage.html_carte_de_chaleur', return_value=''):
+            html = section_ombrage.html_de_section({'resultat': _resultat()})
+        self.assertIn('publiés pour le champ au sol.', html)
+        self.assertIn('aucune ombre n’a été tracée sur le champ au sol', html)
+        self.assertNotIn('ce toit', html)
+
     def test_matrice_valide_imprimee_en_chiffres(self):
         matrice = [[0.5] * 24 for _ in range(12)]
 
@@ -391,7 +403,8 @@ class CalepinageApiTest(BaseApiCalepinage):
         self.assertEqual(reponse.status_code, 201, reponse.data)
         self.assertFalse(reponse.data['perimee'])
         html = section_ombrage.html_de_section(
-            {'resultat': {'calepinage': self.calepinage.pk}})
+            {'resultat': {'calepinage': self.calepinage.pk},
+             'company_id': self.calepinage.company_id})
         self.assertIn('<img class="ombrage-image"', html)
         self.assertIn('data:image/png;base64,', html)
 

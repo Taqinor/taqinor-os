@@ -181,7 +181,8 @@ class PorteeApprobationTest(BaseApiCalepinage):
         )
 
         from .acal_livrables_helpers import (
-            calepinage_simule_reel, exiger_bibliotheques_pdf, patch_materiel,
+            calepinage_simule_reel, exiger_bibliotheques_pdf,
+            get_apres_preparation, patch_materiel,
         )
 
         exiger_bibliotheques_pdf()
@@ -197,7 +198,8 @@ class PorteeApprobationTest(BaseApiCalepinage):
         for route in ('planche.pdf/', 'rapport-etude.pdf/'):
             with self.subTest(route=route):
                 with patch_materiel():
-                    reponse = self.api.get(f'{self.base}{route}')
+                    reponse = get_apres_preparation(
+                        self.api, f'{self.base}{route}')
                 self.assertEqual(reponse.status_code, 200,
                                  getattr(reponse, 'data', None))
                 octets = (b''.join(reponse.streaming_content)

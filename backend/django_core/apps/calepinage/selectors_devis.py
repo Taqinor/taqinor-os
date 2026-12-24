@@ -12,6 +12,7 @@ import contextvars
 from .selectors import (
     MOTIF_CONCEPTION_DIVERGENTE, _calepinage_lisible_pour_devis,
     lignes_lues_une_fois, resultat_servi, variante_portant_le_devis)
+from .services.batterie_du_devis import seule_la_batterie_a_change
 from .services.periode_meteo import periode_partielle
 
 MOTIF_SURFACES = ('une surface posée n’a pas été simulée : '
@@ -67,7 +68,9 @@ def contrat_depuis_servi(servi, kwc_document, *, tolerance_kwc_ratio):
              'pertes_et_ombrage_inclus': False,
              'couvre_toutes_les_surfaces': False, 'pans': [],
              'materiel_simule': _materiel_simule(servi), 'meteo_source': None}
-    if servi.get('simulation_perimee'):
+    # P94-02 — seule la batterie du devis a changé : la production de la pose reste servie, dite périmée.
+    batterie_changee = bool(servi.get('simule')) and seule_la_batterie_a_change(servi)
+    if servi.get('simulation_perimee') and not batterie_changee:
         return dict(rendu, motif=servi.get('motif') or '')
     production = servi.get('production')
     production = production if isinstance(production, dict) else {}
@@ -100,6 +103,8 @@ def contrat_depuis_servi(servi, kwc_document, *, tolerance_kwc_ratio):
             total.get('socle_manquant') or ())
     elif not couvre:
         motif = MOTIF_SURFACES
+    if batterie_changee:
+        motif = ' ; '.join(partie for partie in (motif, servi.get('motif')) if partie)
     cascade = servi.get('cascade') or {}
     rendu.update(
         perime=bool(motif), motif=motif, kwc_simule=kwc, p50_kwh=p50,
@@ -484,3 +489,12 @@ def production_annoncee_du_devis(devis_id, company):
     """Relais de ``ventes.selectors_calepinage.production_annoncee_du_devis``."""
     from apps.ventes.selectors_calepinage import production_annoncee_du_devis as lire
     return lire(devis_id, company)
+
+
+def prefetch_lignes_avec_produit():
+    """Le préchargement des lignes de devis d'une page de liste, produit joint
+    (``apps.ventes.selectors_listes.prefetch_lignes_avec_produit``), passé par ce module déjà
+    importateur de ventes (cliquet ``test_imports_croises_ventes``)."""
+    from apps.ventes.selectors_listes import prefetch_lignes_avec_produit as prefetch
+
+    return prefetch()

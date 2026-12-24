@@ -1,8 +1,8 @@
 /* ACAL1422 — le cadrage à l'entrée d'étape se rejoue quand le tiroir (tablette, téléphone) se déplie ou se replie :
    la zone libre change (hauteurCouverteParTiroir lit le haut du tiroir), et la bulle de cause du glisse (ACAL551)
    lit les marges du DERNIER cadrage. Sans cela, l'une et l'autre gardaient l'ancienne zone. */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook, render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { act, renderHook, render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { exempleContrat } from '../../../../test/fixtures/contractSamples'
@@ -73,6 +73,21 @@ describe('usePlanALEntreeDEtape — la zone libre change avec le tiroir', () => 
     rerender({ tiroir: false, replie: false })
     await laisserPasser()
     expect(cadrerDansZoneLibre.mock.calls.length).toBeGreaterThan(apresRepli)
+  })
+
+  it('P101-04 — la tablette tournée (paysage → portrait) rejoue le cadrage dans la nouvelle zone libre', async () => {
+    let tourner = null
+    const mq = { matches: false, addEventListener: (_t, f) => { tourner = f }, removeEventListener() {} }
+    window.matchMedia = () => mq
+    try {
+      rendre({ tiroir: false })
+      await laisserPasser(9000) // la fenêtre d'entrée est passée
+      const avant = cadrerDansZoneLibre.mock.calls.length
+      mq.matches = true
+      await act(async () => tourner())
+      await laisserPasser()
+      expect(cadrerDansZoneLibre.mock.calls.length).toBeGreaterThan(avant)
+    } finally { delete window.matchMedia }
   })
 
   it('une carte touchée par l’utilisateur n’est pas recadrée sous ses doigts', async () => {
@@ -246,6 +261,9 @@ describe('CoqueAtelier — la poignée du bord gauche replie le panneau flottant
    (300 à 448 px, cartes qui défilent seules) ; le détail des pertes, monté après elle, est replié. */
 describe('ACAL2077 — Guidé, étape Résultats : graphique et axe des mois dans la colonne bornée, détail replié', () => {
   const styles = []
+  // Amorçage du gros chunk paresseux de l'écran d'étape (même motif que ToitureDesign.cibleServie.test.jsx) : sa première
+  // transformation ne compte plus dans l'attente de `cal-resultats-tuiles` ni dans le délai du test.
+  beforeAll(() => import('../panneauxAtelier'), 240_000)
   beforeEach(() => {
     vi.useRealTimers()
     calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
@@ -264,7 +282,7 @@ describe('ACAL2077 — Guidé, étape Résultats : graphique et axe des mois dan
   })
   afterEach(() => { styles.splice(0).forEach((s) => s.remove()) })
 
-  it('ACAL1832 — le milieu (de 340 à 448 px selon la fenêtre) porte le graphique et ses 12 mois ; ses cartes défilent seules ; le détail suit, replié', async () => {
+  it('ACAL1832 — le milieu (de 260 à 448 px selon la fenêtre) porte le graphique et ses 12 mois ; ses cartes défilent seules ; le détail suit, replié', async () => {
     render(coqueSurRoute(CoqueAtelier, 'production'))
     await screen.findByTestId('cal-resultats-tuiles', {}, { timeout: 15_000 }) // l'écran d'étape arrive par import() paresseux
     const coque = screen.getByTestId('cal-coque')
@@ -273,9 +291,9 @@ describe('ACAL2077 — Guidé, étape Résultats : graphique et axe des mois dan
     const milieu = screen.getByTestId('cal-resultats-mois').closest('.cal-res-milieu')
     expect(milieu).not.toBeNull()
     // Lot 69 : 448 px (la maquette) quand la fenêtre le permet, jamais coupé quand elle est plus basse : la hauteur suit la
-    // fenêtre (`clamp` dans la feuille ; jsdom ne le calcule pas, on prouve ses deux bornes) entre un plancher qui garde l'axe des mois (340 px) et le plafond de la maquette (448 px).
+    // fenêtre (`clamp` dans la feuille ; jsdom ne le calcule pas, on prouve ses deux bornes) entre un plancher qui garde l'axe des mois (260 px : titre 38 + graphe 150 + noms des mois 20 + marges 52 ; un plancher de 340 repousserait le milieu sous le pied à 1440 × 900, où il reste 312 px) et le plafond de la maquette (448 px).
     const hauteur = getComputedStyle(milieu)
-    expect(hauteur.minHeight).toBe('340px')
+    expect(hauteur.minHeight).toBe('260px')
     expect(hauteur.maxHeight).toBe('448px')
     expect(milieu.querySelector('.cal-res-graphe')).not.toBeNull()
     expect(getComputedStyle(milieu.querySelector('.cal-res-graphe')).minHeight).toBe('150px')

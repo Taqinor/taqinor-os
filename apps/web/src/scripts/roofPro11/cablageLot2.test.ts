@@ -117,7 +117,7 @@ describe('CALX94 câblage — le type d’arête corrigé se voit en 3D et le cl
   });
 
   it('l’entrée route le clic carte vers `edgesUi` quand le mode arêtes est armé', () => {
-    expect(SOURCE_ENTREE).toContain('if (edgesUi.isEdgeMode()) {');
+    expect(SOURCE_ENTREE).toContain('if (edgesUi.isEdgeMode() || edgesUi.isAzimuthMode()) {');
     expect(SOURCE_ENTREE).toContain('edgesUi.handleMapClick(lngLat); // CALX94 câblage');
     // Le module ne reçoit PAS la carte : sans cela il s'abonnerait aussi et le clic serait
     // traité deux fois.

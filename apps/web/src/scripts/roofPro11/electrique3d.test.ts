@@ -18,7 +18,8 @@
        et sa taille vient des seules conventions de dessin du module.
    ========================================================================== */
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createScene3d, GAIN_TEINTE_PANNEAU, srgbVersLineaire } from './scene3d'; // ACAL1984
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';
@@ -31,6 +32,7 @@ import {
   creerCoucheElectrique,
   creerMarqueur,
   etiquettesChaines, // ACAL1944
+  ajusterEtiquettesChaines, // R92-05
   calqueElectriqueVisible, // T4-X7-015
   brancherCalqueElectrique, // T4-X7-015
   estTypeEquipement,
@@ -247,6 +249,23 @@ describe('ACAL1944 — chaîne servie ⇒ étiquette « Chaîne n » et pastille
     });
     expect(chevauche(rect(pilules[0]), rect(pilules[1]))).toBe(false); // les deux pilules ne se recouvrent pas non plus
     expect(pilules[1].position.x).toBeCloseTo(1.8, 9); // à l'aplomb de SA chaîne
+  });
+  it('R92-05 — carte dézoomée : les pilules sont grossies jusqu’à la taille lisible, sans se recouvrir ; de près, taille d’origine', () => {
+    const chaines = [0, 1, 2, 3].map((i) => ({ libelle: `Chaîne ${i + 1}`, couleur: { r: 0, g: 0, b: 1 }, points: [[i * 2, 0, 7] as const] }));
+    const groupe = etiquettesChaines(chaines);
+    const [largeurM, hauteurM] = [groupe.children[0].scale.x, groupe.children[0].scale.y];
+    const vue = (pxParMetre: number) => new THREE.Matrix4().makeScale(pxParMetre / 500, pxParMetre / 500, 1).elements; // écran 1000 × 1000 px
+    expect(ajusterEtiquettesChaines(groupe, vue(10), 1000, 1000)).toBe(true);
+    for (const e of groupe.children) {
+      expect(e.scale.x * 10).toBeCloseTo(96, 6);
+      expect(e.scale.y * 10).toBeCloseTo(28, 6);
+    }
+    groupe.children.forEach((a, i) => groupe.children.slice(i + 1).forEach((b) => {
+      expect(Math.abs(a.position.x - b.position.x) < a.scale.x && Math.abs(a.position.y - b.position.y) < a.scale.y).toBe(false);
+    }));
+    expect(ajusterEtiquettesChaines(groupe, vue(10), 1000, 1000)).toBe(false); // même vue : rien à refaire
+    ajusterEtiquettesChaines(groupe, vue(200), 1000, 1000);
+    expect([groupe.children[0].scale.x, groupe.children[0].scale.y]).toEqual([largeurM, hauteurM]);
   });
   it('l’onduleur posé porte la pastille « Onduleur » ; les autres organes gardent leur cartouche', () => {
     const base = { lng: -7.6002, lat: 33.5001, altitudeM: null, source: 'saisie' as const };
@@ -1186,5 +1205,67 @@ describe('ACAL1317 — un pan refusé reste dit, même si le suivant réussit', 
     const r = couche.pousser('eq1', 0, 0.25);
     expect(r.ok && r.refusTrace?.message).toMatch(/Aucune rive de toit exploitable/);
     expect(couche.dernierRefus()?.message).toMatch(/Aucune rive de toit exploitable/);
+  });
+});
+
+describe('ACAL1984 — « chaque panneau » : la carte d’accès teinte aussi les modules des pans NON actifs (atelier)', () => {
+  const faux = (): unknown => new Proxy(function () { /* no-op */ }, { get: (_c, k) => (typeof k === 'symbol' ? (k === Symbol.toPrimitive ? () => 0 : undefined) : k === 'then' ? undefined : faux()), apply: () => faux(), set: () => true });
+  afterEach(() => { vi.unstubAllGlobals(); });
+  function monter(readOnly = false) {
+    vi.stubGlobal('document', { createElement: () => faux(), getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] });
+    const map = { getPitch: () => 0, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
+    const o: [number, number] = [-7.6, 33.5];
+    const panels = [{ cx: 1, cy: 1 }, { cx: 3, cy: 1 }];
+    const grid = { panelOrientation: 'portrait', count: 2, kwc: 1.4, rowPitchM: 3, panels, slopeLenM: 2.3, rowWidthM: 1.1, footprintPerPanelM2: 2.6 };
+    const pack = { origin: o, ringENU: [[0, 0], [8, 0], [8, 8], [0, 8]], azimuthDeg: 180, tiltDeg: 0, family: 'south', areaM2: 64, usableAreaM2: 64, portrait: grid, landscape: grid, best: grid };
+    const renderPlan = { pack, grid, tiltDeg: 10, family: 'south', flush: false, count: 2, obstacles: [] };
+    const ctx = {
+      opts: { productionAtelier: {} }, activeAreaId: 'A', obstacles: [], batiments: [], affectationColoration: null,
+      areas: [{ id: 'A', vertices: [] }, { id: 'B', roofType: 'flat', vertices: [], renderPlan }],
+      dom: {},
+    } as unknown as Ctx;
+    const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512, readOnly });
+    try { scene.customLayer.onAdd?.(map as never, {} as never); } catch { /* aucun moteur de rendu hors navigateur */ }
+    const groupe = new THREE.Group();
+    scene.setCoucheElectrique(groupe);
+    const teintes = () => groupe.parent!.children
+      .filter((m): m is THREE.InstancedMesh => (m as THREE.InstancedMesh).isInstancedMesh === true && !!(m as THREE.InstancedMesh).instanceColor)
+      .flatMap((m) => Array.from(m.instanceColor!.array));
+    // Couleur du verre (5e face) du maillage : le pan voisin est assombri, sauf quand la carte le teinte.
+    const verre = () => (groupe.parent!.children
+      .find((m) => (m as THREE.InstancedMesh).isInstancedMesh === true && !!(m as THREE.InstancedMesh).instanceColor) as THREE.InstancedMesh)
+      .material as THREE.MeshStandardMaterial[];
+    return { scene, teintes, o, verre: () => verre()[4].color.getHex() };
+  }
+  const gris = { r: 0.5, g: 0.5, b: 0.5 };
+  const carte = Object.assign(() => ({ r: 1, g: 0, b: 0 }), { pan: (id: string) => (id === 'B' ? () => gris : null) });
+  const attendu = srgbVersLineaire(0.5) * GAIN_TEINTE_PANNEAU;
+
+  it('carte allumée : les 2 modules du pan voisin portent LEUR teinte ; éteinte : teinte d’origine', () => {
+    const { scene, teintes, o, verre } = monter();
+    scene.appendOtherZones(o);
+    const assombri = verre();
+    scene.setSolarAccessHeatmap(carte);
+    expect(teintes()).toHaveLength(6);
+    teintes().forEach((v) => expect(v).toBeCloseTo(attendu, 5));
+    expect(verre(), 'à valeur égale, couleur égale : le verre du pan voisin n’assombrit plus la teinte').toBe(0xffffff);
+    scene.setSolarAccessHeatmap(null);
+    teintes().forEach((v) => expect(v).toBe(1));
+    expect(verre()).toBe(assombri);
+  });
+
+  it('pan bâti pendant que la carte est allumée : teinté tout de suite', () => {
+    const { scene, teintes, o } = monter();
+    scene.setSolarAccessHeatmap(carte);
+    scene.appendOtherZones(o);
+    expect(teintes()).toHaveLength(6);
+    teintes().forEach((v) => expect(v).toBeCloseTo(attendu, 5));
+  });
+
+  it('page en lecture seule : aucun pan voisin teinté (D-ACAL-136, pan principal seulement)', () => {
+    const { scene, teintes, o } = monter(true);
+    scene.appendOtherZones(o);
+    scene.setSolarAccessHeatmap(carte);
+    teintes().forEach((v) => expect(v).toBe(1));
   });
 });

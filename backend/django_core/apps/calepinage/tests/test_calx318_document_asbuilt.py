@@ -15,7 +15,9 @@ Run (pur, sans base) :
     cd backend/django_core
     python -m pytest apps/calepinage/tests/test_calx318_document_asbuilt.py
 """
+import base64
 import importlib
+import io
 import pathlib
 import unittest
 from html import escape
@@ -23,6 +25,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from django.test import tag
+from PIL import Image
 
 from apps.calepinage.services.asbuilt import MENTION_SANS_SAISIE
 from apps.calepinage.services.documents import mise_en_page
@@ -30,6 +33,7 @@ from apps.calepinage.services.documents.document_asbuilt import (
     CODE_DOCUMENT,
     _construire_document,
     _html_de_document,
+    _photos_du_calepinage,
     html_du_document_asbuilt,
     rendre_document_asbuilt,
 )
@@ -45,7 +49,7 @@ SOURCE = (RACINE_APP / 'services' / 'documents' / 'document_asbuilt.py') \
 NU = SimpleNamespace(company=None, client_id=None, lead_id=None, pk=None,
                      titre='Villa Anfa', layout_hash='', version_moteur='')
 SITE = {'ville': 'Bouskoura', 'adresse': 'Zone industrielle'}
-IDENTITE = {'titre_document': 'Document as-built', 'projet': 'Villa Anfa',
+IDENTITE = {'titre_document': 'Plan de recollement (as-built)', 'projet': 'Villa Anfa',
             'client': 'Mme Bennani', 'produit_le': '23/09/2026'}
 STYLES = {'nom_affiche': 'Soleil Atlas', 'logo_url': '',
           'couleur_primaire': '', 'couleur_secondaire': ''}
@@ -118,7 +122,7 @@ class TableEcartsTest(unittest.TestCase):
         self.assertEqual(self.html.count(escape(MENTION_SANS_SAISIE)), 2)
 
     def test_le_pan_relevee_porte_sa_date_et_ses_ecarts_de_position(self):
-        self.assertIn('2026-09-19', self.html)
+        self.assertIn('19/09/2026', self.html)
         self.assertIn('Une rangée décalée vers le faîtage', self.html)
 
     def test_ecart_total_affiche_quand_au_moins_un_pan_est_releve(self):
@@ -145,7 +149,7 @@ class PhotosTest(unittest.TestCase):
                   'prise_le': '2026-09-01', 'url': 'https://minio/x.jpg'}]
         html = _html_de_document(document(photos=photos))
         self.assertIn('Vue toiture', html)
-        self.assertIn('2026-09-01', html)
+        self.assertIn('01/09/2026', html)
         self.assertIn('<img src="https://minio/x.jpg"', html)
 
 
@@ -177,11 +181,76 @@ class MiseEnPageTest(unittest.TestCase):
         self.assertEqual(agrege['code'], CODE_DOCUMENT)
         html = _html_de_document(agrege)
         self.assertEqual(html.count('class="page-de-garde"'), 1)
-        self.assertIn('Document as-built', html)
+        self.assertIn('Plan de recollement (as-built)', html)
+
+    def test_la_piece_s_appelle_plan_de_recollement_partout(self):
+        """D107-12 — « Plan de recollement (as-built) », plus « Document
+        as-built » : liste des documents, dossier de fin de chantier, titre."""
+        from apps.calepinage.services import pack_technique
+        from apps.calepinage.services.documents import _DEFINITIONS_DOCUMENTS
+
+        libelles = {ligne[0]: ligne[1] for ligne in _DEFINITIONS_DOCUMENTS}
+        self.assertEqual(libelles['document_asbuilt'],
+                         'Plan de recollement (as-built)')
+        pieces = {ligne[0]: ligne[1]
+                  for ligne in pack_technique.DOSSIER_FIN_CHANTIER}
+        self.assertEqual(pieces['document_asbuilt'],
+                         'Plan de recollement (as-built)')
+        self.assertNotIn('Document as-built', _html_de_document(document()))
 
     def test_l_apercu_et_le_pdf_partagent_une_seule_fonction(self):
         self.assertIs(mise_en_page('document_asbuilt'),
                       html_du_document_asbuilt)
+
+
+def _image(taille, forme, mode='RGB', **options):
+    sortie = io.BytesIO()
+    Image.new(mode, taille).save(sortie, forme, **options)
+    return sortie.getvalue()
+
+
+class PhotosImprimeesTest(unittest.TestCase):
+    """Les photos sont embarquées à la taille d'impression, jamais en pleine
+    taille ; une image illisible est sautée avec sa légende."""
+
+    def _lire(self, pieces):
+        lignes = [SimpleNamespace(
+            attachment=SimpleNamespace(file_key=nom, mime='image/png'),
+            legende=nom) for nom in pieces]
+        with mock.patch('apps.calepinage.models.PhotoSite.objects') as objets, \
+                mock.patch('apps.calepinage.services.photos.photo_en_ligne',
+                           lambda p: {'legende': p.legende}), \
+                mock.patch('apps.calepinage.services.photos.lire_octets_piece',
+                           pieces.get):
+            objets.filter.return_value.select_related.return_value \
+                .order_by.return_value = lignes
+            return _photos_du_calepinage(SimpleNamespace(pk=1))
+
+    def _ouvrir(self, url):
+        entete, donnees = url.split(',', 1)
+        return entete, Image.open(io.BytesIO(base64.b64decode(donnees)))
+
+    def test_une_grande_photo_est_reduite_en_jpeg(self):
+        entete, image = self._ouvrir(self._lire(
+            {'a': _image((4000, 3000), 'PNG', 'RGBA')})[0]['url'])
+        self.assertEqual(entete, 'data:image/jpeg;base64')
+        self.assertEqual(image.size, (1600, 1200))
+
+    def test_l_orientation_exif_est_appliquee(self):
+        exif = Image.Exif()
+        exif[0x0112] = 6  # prise couchée : à tourner d'un quart de tour
+        _entete, image = self._ouvrir(self._lire(
+            {'a': _image((2000, 1000), 'JPEG', exif=exif)})[0]['url'])
+        self.assertEqual(image.size, (800, 1600))
+
+    def test_une_image_illisible_est_sautee_avec_sa_legende(self):
+        photos = self._lire({'cassee': b'pas une image',
+                             'bonne': _image((2, 2), 'PNG')})
+        self.assertEqual([p['legende'] for p in photos], ['bonne'])
+
+    def test_toutes_illisibles_restent_annoncees_indisponibles(self):
+        photos = self._lire({'cassee': b'pas une image'})
+        self.assertEqual(photos, [{'legende': 'cassee', 'url': ''}])
 
 
 class RenduPartageTest(unittest.TestCase):
@@ -237,8 +306,20 @@ class EndpointAsBuiltEnBaseTest(BaseApiCalepinage):
         return f'{url_detail(calepinage.pk)}document-asbuilt.pdf/'
 
     def test_le_pdf_se_telecharge_borne_societe(self):
-        with mock.patch('core.pdf.render_pdf', return_value=PDF) as rendu:
+        # P102-18 — la mise en page part en tâche de fond : 202, puis le PDF.
+        envois = []
+        with mock.patch('celery.app.task.Task.delay', autospec=True,
+                        side_effect=lambda tache, **kw:
+                        envois.append((tache, kw))), \
+                mock.patch('core.pdf.render_pdf', return_value=PDF) as rendu:
+            attente = self.api.get(self._url(self.calepinage))
+            self.assertEqual(attente.status_code, 202, attente.content[:300])
+            self.assertEqual(attente.json(), {'etat': 'en_cours'})
+            rendu.assert_not_called()
+            tache, kwargs = envois[-1]
+            tache.apply(kwargs=kwargs)
             reponse = self.api.get(self._url(self.calepinage))
+        self.assertEqual(len(envois), 1)
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(reponse.content, PDF)
         self.assertEqual(rendu.call_args.kwargs['company'], self.company)

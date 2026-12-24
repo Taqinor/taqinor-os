@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
-import { formatDateTime } from '../../../lib/format'
+import { dateHeureMaroc } from '../../../lib/format'
 import RetourAtelier from './RetourAtelier'
 import { RAISON_LECTURE_SEULE } from '../conflitEcriture'
 import { LIBELLE_SOURCE } from '../SaisiePente.helpers'
@@ -158,7 +158,7 @@ function EcartsAvecVisite({ etat }) {
             </tbody>
           </table>
           <p className="mt-1 text-xs text-muted-foreground">
-            {[etat.validee_le ? `visite validée le ${formatDateTime(etat.validee_le)}` : 'visite validée', ...sources].join(' · ')}
+            {[etat.validee_le ? `visite validée le ${dateHeureMaroc(etat.validee_le)}` : 'visite validée', ...sources].join(' · ')}
           </p>
         </>
       )}
@@ -260,7 +260,7 @@ export default function RepriseVisite({ calepinageId: idPropose, lectureSeule = 
           <p className="mt-3 text-sm text-muted-foreground" data-testid="cal-reprise-visite-entete">
             {`Visite technique n° ${etat.visite_id} — `}
             {etat.validee_le
-              ? `validée le ${formatDateTime(etat.validee_le)}`
+              ? `validée le ${dateHeureMaroc(etat.validee_le)}`
               : 'validée (la visite n’enregistre pas encore l’heure de sa validation)'}
           </p>
 

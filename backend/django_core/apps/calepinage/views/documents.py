@@ -28,6 +28,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL
@@ -44,37 +45,77 @@ from rest_framework.renderers import JSONRenderer
 # ── CALX297 — le rapport d'étude (PDF) ──────────────────────────────────────
 @extend_schema(
     responses={(200, 'application/pdf'): OpenApiTypes.BINARY,
+               202: inline_serializer('CalepinageRapportPreparation', {
+                   'etat': drf_serializers.CharField()}),
                409: REPONSE_REFUS_ETAT},
-    parameters=[OpenApiParameter(
-        name='langue', type=OpenApiTypes.STR, required=False,
-        description="Langue de sortie demandée (fr, en ; ar retombe sur le "
-                    "français en le disant au pied du document).")],
+    parameters=[
+        OpenApiParameter(
+            name='langue', type=OpenApiTypes.STR, required=False,
+            description="Langue de sortie demandée (fr, en ; ar retombe sur "
+                        "le français en le disant au pied du document)."),
+        OpenApiParameter(
+            name='regenerer', type=OpenApiTypes.STR, required=False,
+            description="« 1 » : rend le rapport à neuf au lieu de servir la "
+                        "version déjà remise (droit de remettre exigé)."),
+    ],
 )
 @action(detail=True, methods=['get'], url_path=r'rapport-etude\.pdf',
         url_name='rapport-etude-pdf', permission_classes=[PeutVoirCalepinage])
 def rapport_etude_pdf(self, request, pk=None):
     """CALX297 — le rapport d'étude : site, système, pertes, production…
 
-    * **200** — le PDF, nommé d'après le calepinage ;
-    * **400** — aucun résultat de moteur, ou une donnée refusée (clé de coût,
-      températures illisibles) : le motif français et le champ NOMMÉ.
+    ACAL2174 — la mise en page dure : la route répond aussitôt par l'état de la
+    préparation, à redemander jusqu'à l'issue.
+
+    * **200** — PRÊT : le PDF, nommé d'après le calepinage (tout de suite quand
+      la version remise est à jour) ;
+    * **202** — EN COURS : ``{"etat": "en_cours"}`` ;
+    * **409** — ÉCHEC : aucun résultat de moteur, une donnée refusée (clé de
+      coût, températures illisibles) ou une préparation interrompue, motif
+      français sous le champ NOMMÉ ; la demande suivante relance ;
+    * **403** — ``?regenerer=1`` sans le droit de remettre un document.
     """
-    from ..services.rapport import RapportRefuse, rendre_rapport
+    from ..services.rapport import RapportRefuse
     from .sorties import MIME_PDF, nom_de_livrable, reponse_de_fichier
 
     calepinage = self.get_object()  # borné société par get_queryset
     langue = request.query_params.get('langue')
-    # CALX307 (clôture M4) — la sélection de sections de la SOCIÉTÉ
-    # s'applique au rendu : ``None`` = toutes les sections, le rapport
-    # d'aujourd'hui octet pour octet ; un réglage invalide est REFUSÉ en
-    # nommant ``sections`` (RapportRefuse, attrapé ci-dessous).
-    from ..selectors import parametres_de_societe
-    from ..services.rapport.sections_societe import sections_retenues
+    # ``?regenerer=1`` — un rendu neuf même si la version remise est à jour ;
+    # la remise, elle, reste dédoublonnée sur l'empreinte.
+    regenerer = request.query_params.get('regenerer') == '1'
+    if regenerer and not PeutGererCalepinage().has_permission(request, self):
+        raise PermissionDenied(
+            "Vous n'avez pas le droit de régénérer ce rapport.")
+    from ..services.documents import preparation_rapport
+    from ..services.documents.versions_document import (
+        octets_de_la_version_a_jour,
+    )
+    from ..services.documents.libelles_document import resolution_langue
     try:
-        octets = rendre_rapport(
-            calepinage, company=calepinage.company, langue=langue,
-            sections=sections_retenues(
-                parametres_de_societe(calepinage.company)))
+        # Sans ``?langue=``, le rapport suit la langue du client : la version
+        # cherchée est celle de cette langue, jamais le français par défaut.
+        # Une version déjà REMISE dont les entrées n'ont pas bougé est servie
+        # telle quelle : le rapport coûte trop cher à remettre en page.
+        demandee = resolution_langue(calepinage, langue)['demandee']
+        octets = None if regenerer else octets_de_la_version_a_jour(
+            calepinage, 'rapport_etude', demandee)
+        # La REMISE (``remise_document``) attend les octets : rendu sur place.
+        if not octets and not getattr(request, 'rendu_immediat', False):
+            etat = preparation_rapport.etat_de_la_preparation(
+                calepinage, user=request.user, langue=langue,
+                langue_demandee=demandee)
+            if etat is not None:
+                if etat['etat'] == preparation_rapport.EN_COURS:
+                    return Response(etat, status=status.HTTP_202_ACCEPTED)
+                if etat['etat'] == preparation_rapport.ECHEC:
+                    return Response({etat['champ']: etat['motif']},
+                                    status=status.HTTP_409_CONFLICT)
+                octets = etat['octets']
+        # CALX307 (clôture M4) — la sélection de sections de la SOCIÉTÉ
+        # s'applique au rendu ; un réglage invalide est REFUSÉ en nommant
+        # ``sections`` (RapportRefuse, attrapé ci-dessous).
+        octets = octets or preparation_rapport.octets_du_rapport(
+            calepinage, langue)
     except RapportRefuse as refus:
         return Response({refus.champ or 'resultat': str(refus)},
                         status=status.HTTP_409_CONFLICT)
@@ -605,30 +646,55 @@ CalepinageViewSet.manuel_proprietaire_pdf = manuel_proprietaire_pdf
 
 
 # ── CALX318 — le document as-built (prévu, posé, écarts, photos) ───────────
-@extend_schema(responses={(200, 'application/pdf'): OpenApiTypes.BINARY,
-                          409: REPONSE_REFUS_ETAT})
+@extend_schema(responses={
+    (200, 'application/pdf'): OpenApiTypes.BINARY,
+    202: inline_serializer('CalepinageAsBuiltEnCours', {
+        'etat': drf_serializers.CharField()}),
+    409: REPONSE_REFUS_ETAT})
 @action(detail=True, methods=['get'], url_path=r'document-asbuilt\.pdf',
         url_name='document-asbuilt-pdf',
         permission_classes=[PeutVoirCalepinage])
 def document_asbuilt_pdf(self, request, pk=None):
     """CALX318 — le document as-built : prévu, posé, écarts, photos de site.
 
-    * **200** — le PDF, nommé d'après le calepinage.
+    P102-18 — la mise en page dure : même préparation en tâche de fond que le
+    rapport d'étude (ACAL2174), à redemander jusqu'à l'issue.
 
-    Ce document ne refuse jamais : un pan sans relevé imprime sa mention
+    * **200** — le PDF, nommé d'après le calepinage ;
+    * **202** — EN COURS : ``{"etat": "en_cours"}`` ;
+    * **409** — la préparation a échoué, motif en français.
+
+    Aucune donnée manquante ne refuse ce document : un pan sans relevé imprime sa mention
     (``asbuilt.MENTION_SANS_SAISIE``), une conception absente laisse la
     planche « en regard » vide, et l'absence de photo est DITE — jamais un
     document manquant pour autant.
     """
-    from ..services.documents.document_asbuilt import rendre_document_asbuilt
+    from ..services.asbuilt import conception_du_chantier
+    from ..services.documents import preparation_rapport
     from ..services.planche import nom_de_fichier
     from .sorties import MIME_PDF, reponse_de_fichier
 
     calepinage = self.get_object()  # borné société par get_queryset
-    octets = rendre_document_asbuilt(calepinage, company=calepinage.company)
+    octets = None
+    # La REMISE (``remise_document``) attend les octets : rendu sur place.
+    if not getattr(request, 'rendu_immediat', False):
+        etat = preparation_rapport.etat_de_la_preparation(
+            calepinage, user=request.user, langue=None, langue_demandee='fr',
+            document=preparation_rapport.ASBUILT)
+        if etat is not None:
+            if etat['etat'] == preparation_rapport.EN_COURS:
+                return Response(etat, status=status.HTTP_202_ACCEPTED)
+            if etat['etat'] == preparation_rapport.ECHEC:
+                return Response({etat['champ']: etat['motif']},
+                                status=status.HTTP_409_CONFLICT)
+            octets = etat['octets']
+    octets = octets or preparation_rapport.octets_du_document(
+        calepinage, preparation_rapport.ASBUILT)
     return reponse_de_fichier(
         octets, mime=MIME_PDF,
-        nom_fichier=nom_de_fichier(calepinage, 'document-asbuilt.pdf'))
+        nom_fichier=nom_de_fichier(
+            calepinage, 'document-asbuilt.pdf',
+            document=conception_du_chantier(calepinage)[0]))
 
 
 CalepinageViewSet.document_asbuilt_pdf = document_asbuilt_pdf

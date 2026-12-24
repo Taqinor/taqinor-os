@@ -51,6 +51,7 @@ from core.calepinage.pans_poses import pans_poses
 
 from .test_api_liste import BaseApiCalepinage, url_detail
 from .test_calx5_simulation import MATERIEL, REGLAGES, _Calepinage
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 STYLES = {'nom_affiche': 'Soleil Atlas', 'logo_url': '',
           'couleur_primaire': '', 'couleur_secondaire': ''}
@@ -379,7 +380,12 @@ class LivrablesCommeLeDevisTest(BaseApiCalepinage):
                 self.assertEqual(len(re.findall(
                     r'<polygon points="[^"]+" fill="%s"' % VERT_MODULE_FOND,
                     svg)), devis['modules'])
-                self.assertIn('azimut 90°', svg)
+                # Un pan Est-Ouest se dit versant par versant (jamais un seul
+                # azimut) : les deux versants viennent du pan lu à 90.
+                self.assertIn('versant Est : 2 panneaux', svg)
+                self.assertIn('versant Ouest : 2 panneaux', svg)
+                self.assertNotIn('azimut', svg.partition(
+                    'ORIENTATION DES PANS')[2])
 
 
 class EmpreintesPlancheTest(SimpleTestCase):

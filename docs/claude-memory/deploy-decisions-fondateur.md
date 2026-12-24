@@ -34,3 +34,7 @@ clé dans le `.env` serveur, passée à Caddy) ; sans le bon secret Caddy retire
 **How to apply:** clé absente = comportement d'avant (D-ADEP-3). Activation par Reda, **Worker d'abord
 puis serveur** (`up -d caddy`), procédure docs/production.md. Tout nouveau relais Worker → API passe par
 `entetesIpVisiteur` (`apps/web/src/pages/api/_apiBase.ts`) — garde `scripts/tests/test_caddyfile_adep103_relais.py`.
+
+## Repris de l'index (23/12/2026)
+
+- 09/10/2026 : aucune des 11 clés (WhatsApp Cloud, e-signature, GED PAdES, CMI, GeoIP, OpenSearch, IP Cloudflare) n'est dans le .env prod

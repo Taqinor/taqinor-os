@@ -33,13 +33,16 @@ Run :
 import copy
 import json
 import pathlib
+from types import SimpleNamespace
 
 from django.test import SimpleTestCase
 
 from apps.calepinage.services.electrique import (
     BLOCS_SIMULATION, CLE_SIMULATION, enregistrer_entree, resultat_calepinage,
 )
+from apps.calepinage.services.fraicheur import avec_nature, nature_de_la_simulation
 from apps.calepinage.tests._m0_en_attente import EN_ATTENTE_RESULTAT
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 ECHANTILLONS = (pathlib.Path(__file__).resolve().parents[1]
                 / 'contract_samples')
@@ -455,7 +458,9 @@ class ContratPartageTest(SimpleTestCase):
     """
 
     def _servi(self, calepinage):
-        return set(resultat_calepinage(calepinage, materiel=MATERIEL))
+        # R104-3 — ``production_nature`` est posée par la VUE (``avec_nature``), jamais par le résultat que
+        # les documents impriment et empreintent (``empreinte_livrable``).
+        return set(avec_nature(resultat_calepinage(calepinage, materiel=MATERIEL)))
 
     def test_les_cles_promises_par_chaque_etat_sont_servies(self):
         etats = {
@@ -499,6 +504,125 @@ class ContratPartageTest(SimpleTestCase):
     def test_l_echantillon_ne_promet_pas_la_serie_horaire(self):
         for etat in ('exemple', 'exemple_perime', 'exemple_vide'):
             self.assertNotIn('serie_horaire', CONTRAT[etat])
+
+
+class NatureDeLaSimulationTest(SimpleTestCase):
+    """R104-3 — une seule fonction dit la fraîcheur, avec un seul vocabulaire, pour la liste et pour
+    ``GET resultat/`` : un même dossier n'est jamais dit à jour d'un côté et périmé de l'autre."""
+
+    def _servi(self, layout, resultat):
+        return avec_nature(resultat_calepinage(_Calepinage(layout, resultat=resultat), materiel=MATERIEL))
+
+    def test_a_jour_perimee_et_jamais_simulee(self):
+        range_ = _document_simule(_empreinte_du_document(LAYOUT))
+        for layout, resultat, nature, etat in (
+                (LAYOUT, range_, 'simulation_a_jour', 'exemple'),
+                (LAYOUT_MODIFIE, range_, 'simulation_perimee', 'exemple_perime'),
+                (LAYOUT, None, None, 'exemple_vide')):
+            with self.subTest(etat=etat):
+                self.assertEqual(self._servi(layout, resultat)['production_nature'], nature)
+                self.assertEqual(CONTRAT[etat]['production_nature'], nature)
+
+    def test_batterie_du_devis_changee_simulee_mais_perimee(self):
+        """P94-02 — les blocs restent servis (``simule`` vrai) : la nature reste « périmée »."""
+        from unittest import mock
+
+        from apps.calepinage.services.batterie_du_devis import MOTIF_BATTERIE_DU_DEVIS_CHANGEE
+
+        with mock.patch('apps.calepinage.services.simulation.motif_resultat_a_relancer',
+                        return_value=MOTIF_BATTERIE_DU_DEVIS_CHANGEE):
+            servi = self._servi(LAYOUT, _document_simule(_empreinte_du_document(LAYOUT)))
+
+        self.assertTrue(servi['simule'])
+        self.assertTrue(servi['simulation_perimee'])
+        self.assertEqual(servi['production_nature'], 'simulation_perimee')
+
+    def test_le_resultat_des_documents_ne_porte_pas_la_cle(self):
+        """Une clé neuve dans ``resultat_calepinage`` changerait l'empreinte de chaque document déjà remis."""
+        self.assertNotIn('production_nature', resultat_calepinage(_Calepinage(LAYOUT), materiel=MATERIEL))
+
+    def test_la_liste_ne_dit_jamais_a_jour(self):
+        self.assertEqual(nature_de_la_simulation(energie=True, contredite=False), 'simulation_non_verifiee')
+        self.assertEqual(nature_de_la_simulation(energie=True, contredite=True), 'simulation_perimee')
+        self.assertIsNone(nature_de_la_simulation(energie=False, contredite=False))
+
+
+class ConsommationARenseignerTest(SimpleTestCase):
+    """R104-4 / R104-6 — part de la consommation non servie : le serveur dit pourquoi et quel champ la débloque."""
+
+    def _servie(self, *, lead=None, motif=None, **servi):
+        from unittest import mock
+
+        from apps.calepinage.services.autoconsommation import MOTIF_SANS_COURBE
+        from apps.calepinage.services.suppositions import avec_consommation_a_renseigner
+
+        calepinage = _Calepinage(LAYOUT)
+        calepinage.lead_id = 1742 if lead else None
+        servi = dict({'simule': True, 'consommation': None, 'autoconsommation': {
+            'taux_couverture': None, 'motif_absence': motif or MOTIF_SANS_COURBE}}, **servi)
+        with mock.patch('apps.calepinage.services.consommation._lire_lead', return_value=lead), \
+                mock.patch('apps.calepinage.services.consommation._kwh_declares_du_lead', return_value=None):
+            rendu = avec_consommation_a_renseigner(servi, calepinage)
+        self.assertEqual(rendu['autoconsommation'], servi['autoconsommation'])  # le motif existant reste tel quel
+        return rendu.get('consommation_a_renseigner')
+
+    def test_consommation_inconnue_le_champ_de_la_fiche_et_sa_cible(self):
+        self.assertEqual(self._servie(lead=SimpleNamespace(facture_hiver=None)), CONTRAT['consommation_a_renseigner'])
+
+    def test_sans_lead_l_endroit_de_l_atelier_sans_lien_invente(self):
+        self.assertEqual(self._servie(), CONTRAT['consommation_a_renseigner_sans_lead'])
+
+    def test_facture_connue_mais_non_convertie_jamais_redemandee(self):
+        servie = self._servie(lead=SimpleNamespace(facture_hiver=900))
+        self.assertEqual(servie['champ'], 'fiche du lead : consommation mensuelle déclarée (kWh)')
+        self.assertNotIn('ne donne ni facture', servie['raison'])
+        # R104-4 — la cible vise le champ NOMMÉ, jamais la facture déjà saisie.
+        self.assertEqual(servie['cible'], {'lead': 1742, 'champ': 'conso_mensuelle_kwh'})
+        self.assertEqual(servie, CONTRAT['consommation_a_renseigner_fiche_non_lue'])
+
+    def test_suppose_la_cible_vise_le_champ_nomme(self):
+        """Relecture R104-4 — « ce qui est supposé » : kWh déclarés nommés → la cible SERVIE ouvre ce champ, pas
+        la facture. EMPREINTE-CIBLE : le service (haché par l'empreinte des documents) garde la cible d'origine."""
+        from unittest import mock
+
+        from apps.calepinage.services import consommation, suppositions
+
+        calepinage = SimpleNamespace(lead_id=1742, company=None)
+        for champ, lue in ((consommation.CHAMP_KWH_DECLARE, 'conso_mensuelle_kwh'), ("facture d'hiver", 'facture')):
+            with mock.patch.object(consommation, '_lire_lead', return_value=SimpleNamespace()), \
+                    mock.patch.object(consommation, 'champ_facture_du_lead', return_value=champ):
+                entree, = suppositions.supposition_conso_du_lead({'courbe_origine': 'facture_lead'}, calepinage)
+            self.assertEqual(entree['cible'], {'lead': 1742, 'champ': 'facture'}, champ)
+            servie, = suppositions.avec_phrases_justes({'suppose': [entree]}, calepinage)['suppose']
+            self.assertEqual(servie, dict(entree, cible={'lead': 1742, 'champ': lue}), champ)
+
+    def test_documents_lit_l_hypothese_de_consommation_dans_suppose(self):
+        """DOC-HYPOTHESES — Documents lit ``suppose[]`` comme Résultats ; pour information, sans retenir le dossier."""
+        from apps.calepinage.services.pret_a_envoyer import _hypotheses_conso
+        from apps.calepinage.services.suppositions import supposition_conso_du_lead
+
+        entree, = supposition_conso_du_lead({'courbe_origine': 'facture_lead', 'total_base_kwh': 9600.0},
+                                            SimpleNamespace(lead_id=None, company=None))
+        controle = _hypotheses_conso([{'code': 'allee_par_defaut', 'libelle': 'allée'}, entree])
+        self.assertEqual((controle['etat'], controle['valeur_texte'], controle['cause']),
+                         ('info', '1 hypothèse(s) à confirmer', entree['libelle']))
+        self.assertEqual(_hypotheses_conso([{'code': 'allee_par_defaut'}])['valeur_texte'], 'Aucune hypothèse servie')
+
+    def test_rien_a_renseigner_la_raison_seule(self):
+        from apps.calepinage.services.etapes.autoconsommation import MOTIF_HORS_RESEAU, MOTIF_SANS_PRODUCTION
+
+        self.assertEqual(self._servie(lead=SimpleNamespace(facture_hiver=None), motif=MOTIF_HORS_RESEAU),
+                         CONTRAT['consommation_a_renseigner_hors_reseau'])
+        connue = {'consommation': {'total_kwh': 4200.0}}
+        for servie in (self._servie(motif=MOTIF_SANS_PRODUCTION, **connue), self._servie(autoconsommation=None),
+                       self._servie(motif='Série au pas de 15 min.', **connue)):
+            self.assertTrue(servie['raison'])
+            self.assertEqual((servie['champ'], servie['cible']), (None, None))
+
+    def test_part_servie_ou_jamais_simule_cle_absente(self):
+        self.assertIsNone(self._servie(autoconsommation={'taux_couverture': 0.0}))
+        self.assertIsNone(self._servie(simule=False))
+        self.assertNotIn('consommation_a_renseigner', resultat_calepinage(_Calepinage(LAYOUT), materiel=MATERIEL))
 
 
 class SupposeServiParResultatTest(SimpleTestCase):
@@ -821,3 +945,164 @@ class ModuleSuiviParLaPoseNommeSaCauseTest(SimpleTestCase):
                 relu = _relire(layout, _aller_retour_base(pivot.resultat))
                 self.assertEqual(relu['motif'], 'simulation périmée : le module de la pose et les saisies '
                                                 'électriques ont changé depuis le calcul du 21/12/2026')
+
+    def test_le_materiel_qui_suit_le_module_n_est_pas_blame(self):
+        """Lot 69 (perimee-variantes) — en production le matériel est RÉSOLU depuis ``module_produit``
+        (``_entrees_de_simulation`` → ``resoudre_materiel``, aucun ``materiel=`` injecté) : après un suivi,
+        la partie « le matériel » change AUSSI, du seul fait du module suivi. Le motif ne la blâme pas ;
+        une vraie saisie après le suivi reste dite."""
+        from unittest import mock
+
+        def _resoudre(company, entree, *, calepinage=None):
+            materiel = copy.deepcopy(MATERIEL)
+            if str((entree or {}).get('module_produit')) != '710':
+                materiel['module'] = dict(MODULE, pmax_wc=715.0)
+                materiel['designations']['module'] = 'Module 715'
+            return materiel
+
+        for nom, layout in POSES_ACAL447:
+            for cas, saisie, attendu in (
+                    ('suivi seul', {}, 'le module de la pose a changé'),
+                    ('saisie après le suivi', {'dc_m': 20},
+                     'le module de la pose et les saisies électriques ont changé')):
+                with self.subTest(pose=nom, cas=cas):
+                    pivot = self._pivot_simule(layout)
+                    self._suivre(pivot, layout)
+                    if saisie:
+                        self._saisir(pivot, **saisie)
+                    with mock.patch('apps.calepinage.services.electrique.resoudre_materiel',
+                                    side_effect=_resoudre):
+                        relu = _relire(layout, _aller_retour_base(pivot.resultat), materiel=None)
+                    self.assertIs(relu['simulation_perimee'], True)
+                    self.assertEqual(relu['motif'], 'simulation périmée : %s depuis le calcul du 21/12/2026'
+                                     % attendu)
+
+    def test_les_pans_qui_portent_le_module_suivi_ne_blament_pas_le_materiel(self):
+        """Lot 69 (perimee-variantes, revue) — la pose passe TOUS les pans de 710 à 715 (``modules[].produitId``) :
+        rejoué avec le module d'avant, le défaut redevient 710 et les pans à 715 en DIFFÈRENT, la lecture leur
+        ajouterait une fiche (``fiches_modules``) que la simulation rangée n'avait pas. Le rejeu garde les fiches
+        d'AUJOURD'HUI : seul le module suivi change le matériel, il n'est pas blâmé. La lecture des fiches par la
+        base (``get_produit_scoped``) est remplacée par la même règle sans base : ``produits_des_pans`` réel."""
+        from unittest import mock
+
+        from apps.calepinage.services.modules_pans import produits_des_pans
+
+        def _pose(produit):
+            layout = copy.deepcopy(LAYOUT)
+            layout['modules'] = [{'id': 'm', 'produitId': produit, 'pmaxWc': float(produit),
+                                  'libelle': 'Module %s' % produit}]
+            for zone in layout['zones']:
+                zone['geometry']['moduleId'] = 'm'
+            return layout
+
+        def _resoudre(company, entree, *, calepinage=None):
+            produit = int((entree or {}).get('module_produit') or 710)
+            materiel = copy.deepcopy(MATERIEL)
+            materiel['produits'] = {'module': produit}
+            if produit != 710:
+                materiel['module'] = dict(MODULE, pmax_wc=715.0)
+                materiel['designations']['module'] = 'Module 715'
+            return materiel
+
+        def _fiches(company, document, materiel):
+            return {produit: {'specs': dict(MODULE, pmax_wc=715.0), 'designation': 'Module %s' % produit}
+                    for produit in produits_des_pans(document, materiel)}
+
+        pivot = self._pivot_simule(_pose(710))
+        self._suivre(pivot, _pose(715))
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', side_effect=_resoudre), \
+                mock.patch('apps.calepinage.services.electrique._fiches_modules_du_document', side_effect=_fiches):
+            relu = _relire(_pose(715), _aller_retour_base(pivot.resultat), materiel=None)
+        self.assertIs(relu['simulation_perimee'], True)
+        self.assertEqual(relu['motif'], 'simulation périmée : le plan de pose et le module de la pose ont changé '
+                                        'depuis le calcul du 21/12/2026')
+
+    def test_une_variante_nomme_aussi_le_module_suivi(self):
+        """Lot 69 (perimee-variantes) — une variante lit l'entrée de SON calepinage (``_entrees_de_simulation``,
+        vue ``variante.resultat`` : ``porteur_simulation=variante``) : le suivi du module sur le calepinage
+        périme la simulation de la variante, et son motif nomme la même cause. Une simulation de variante que
+        le suivi n'a pas vue (rangée après lui) n'est jamais prêtée à la pose."""
+        from unittest import mock
+
+        from apps.calepinage.services import suivi_module_pose
+
+        for cas, vues, attendu in (
+                ('simulée avant le suivi', True, 'le module de la pose a changé'),
+                ('inconnue du suivi', False, 'les saisies électriques ont changé')):
+            with self.subTest(cas=cas):
+                pivot = self._pivot_simule(LAYOUT)
+                variante = self._pivot_simule(LAYOUT_MODIFIE)  # même site, un module de plus
+                variante.resultat.pop('entree_electrique')
+                empreinte = variante.resultat[CLE_SIMULATION]['hash_entree']
+                self.assertNotEqual(empreinte, pivot.resultat[CLE_SIMULATION]['hash_entree'])
+                with mock.patch.object(suivi_module_pose, '_simulations_des_variantes',
+                                       return_value=[empreinte] if vues else []):
+                    self._suivre(pivot, LAYOUT)
+                relu = resultat_calepinage(
+                    _Calepinage(_aller_retour_base(LAYOUT), resultat=_aller_retour_base(pivot.resultat)),
+                    layout=_aller_retour_base(LAYOUT_MODIFIE), materiel=MATERIEL,
+                    porteur_simulation=_Calepinage(_aller_retour_base(LAYOUT_MODIFIE),
+                                                   resultat=_aller_retour_base(variante.resultat)))
+                self.assertIs(relu['simulation_perimee'], True)
+                self.assertEqual(relu['motif'], 'simulation périmée : %s depuis le calcul du 21/12/2026' % attendu)
+
+    def test_une_saisie_du_module_eteint_le_suivi(self):
+        """Lot 69 (perimee-variantes) — après un suivi, l'utilisateur tape un autre module puis RETAPE celui
+        du suivi, sans nouvelle simulation : c'est SA saisie, le motif ne la prête jamais à la pose."""
+        from unittest import mock
+
+        attendu = 'simulation périmée : les saisies électriques ont changé depuis le calcul du 21/12/2026'
+        for nom, layout in POSES_ACAL447:
+            with self.subTest(pose=nom):
+                pivot = self._pivot_simule(layout)
+                self._suivre(pivot, layout)
+                with mock.patch('apps.calepinage.services.electrique._valider_produits_designes'):
+                    enregistrer_entree(pivot, {'module_produit': 720})
+                    enregistrer_entree(pivot, {'module_produit': 715})
+                self.assertEqual(pivot.resultat['entree_electrique']['module_produit'], 715)
+                relu = _relire(layout, _aller_retour_base(pivot.resultat))
+                self.assertEqual(relu['motif'], attendu)
+
+    def test_le_meme_module_renvoye_avec_l_onduleur_garde_la_note(self):
+        """Lot 69 (perimee-variantes, revue) — « reprendre le matériel » (``PanneauProduction.jsx``) renvoie
+        ``module_produit`` INCHANGÉ avec ``onduleur_produit`` : changer l'onduleur n'éteint pas la note du suivi.
+        L'onduleur change le matériel, et il le dit ; la cause de la partie électrique reste la pose."""
+        from unittest import mock
+
+        pivot = self._pivot_simule(LAYOUT)
+        self._suivre(pivot, LAYOUT)
+        with mock.patch('apps.calepinage.services.electrique._valider_produits_designes'):
+            enregistrer_entree(pivot, {'module_produit': 715})
+        self.assertIn('module_pose_suivi', pivot.resultat)
+        relu = _relire(LAYOUT, _aller_retour_base(pivot.resultat))
+        self.assertEqual(relu['motif'], 'simulation périmée : le module de la pose a changé depuis le calcul '
+                                        'du 21/12/2026')
+
+    def test_une_erreur_du_recalcul_est_journalisee_jamais_fatale(self):
+        """Lot 69 (perimee-variantes, revue) — la phrase de péremption est une information : une erreur levée
+        PENDANT le recalcul ne fait jamais tomber ``GET resultat/`` ; elle est journalisée avec le pk et la
+        phrase générale est dite, jamais une cause devinée. Un ``parties`` sans argument garde la phrase d'avant."""
+        from unittest import mock
+
+        from apps.calepinage.services import simulation
+        from apps.calepinage.services.suivi_module_pose import parties_changees_dites
+
+        vrai = simulation.empreinte_et_parties
+
+        def _casse(calepinage, **lire):
+            if str((lire.get('donnees') or {}).get('module_produit')) == '710':
+                raise TypeError('erreur du calcul')
+            return vrai(calepinage, **lire)
+
+        pivot = self._pivot_simule(LAYOUT)
+        self._suivre(pivot, LAYOUT)
+        with mock.patch.object(simulation, 'empreinte_et_parties', side_effect=_casse), \
+                self.assertLogs('apps.calepinage.services.suivi_module_pose', level='ERROR') as journal:
+            relu = _relire(LAYOUT, _aller_retour_base(pivot.resultat))
+        self.assertEqual(relu['motif'], 'simulation périmée : les saisies électriques ont changé '
+                                        'depuis le calcul du 21/12/2026')
+        self.assertIn('calepinage 1', journal.output[0])
+        self.assertEqual(str(journal.records[0].exc_info[1]), 'erreur du calcul')
+        rangees = pivot.resultat[CLE_SIMULATION]['parties']
+        self.assertEqual(parties_changees_dites(rangees, lambda: dict(rangees, electrique='autre'), pivot.resultat),
+                         ['les saisies électriques'])

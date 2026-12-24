@@ -8250,9 +8250,9 @@ decisions:
         texte: "Garder les numéros servis (état actuel, recommandé)"
       - cle: sans_trou
         texte: "Numéroter sans trou à l'affichage"
-    reponse: ouverte
-    date: "2026-12-21"
-    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    reponse: sans_trou
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
     taches: []
   - id: D-ACAL-316
     question: "Fiche sans Uc ni NOCT, ou série météo sans température : la simulation se déclare-t-elle aussi incomplète ?"
@@ -8261,9 +8261,9 @@ decisions:
         texte: "Oui, même règle que le coefficient de température (recommandé)"
       - cle: non
         texte: "Non, garder le calcul actuel"
-    reponse: ouverte
-    date: "2026-12-21"
-    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    reponse: oui_meme_regle
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
     taches: [ACAL2144]
   - id: D-ACAL-317
     question: "Obstacle à cheval sur deux pans : à quel pan appartient-il ?"
@@ -8272,9 +8272,9 @@ decisions:
         texte: "Rangé au pan de son centre (état actuel, recommandé)"
       - cle: refuse
         texte: "Refusé"
-    reponse: ouverte
-    date: "2026-12-21"
-    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    reponse: pan_de_son_centre
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
     taches: []
   - id: D-ACAL-318
     question: "Besoin enregistré d'un pan en automatique (0 puis 17 à la sortie du pan) : le garde-t-on dans le document ?"
@@ -8283,9 +8283,9 @@ decisions:
         texte: "Garder la mémoire du document (recommandé)"
       - cle: ne_rien_stocker
         texte: "Ne rien stocker"
-    reponse: ouverte
-    date: "2026-12-21"
-    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    reponse: ne_rien_stocker
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
     taches: [ACAL2167]
   - id: D-ACAL-319
     question: "Titre « Écrêtage de l'onduleur » ou « Panneaux pour l'onduleur » ?"
@@ -8305,10 +8305,540 @@ decisions:
         texte: "Ne plus l'imprimer dans ce cas (recommandé)"
       - cle: l_imprimer
         texte: "L'imprimer quand même"
-    reponse: ouverte
-    date: "2026-12-21"
-    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    reponse: ne_plus_l_imprimer
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
     taches: [ACAL2158]
+  - id: D-ACAL-321
+    question: "Atelier d'un calepinage lié à un devis brouillon : l'atelier juge-t-il l'onduleur que porte ce devis ?"
+    options:
+      - cle: juger_le_devis_lie
+        texte: "Oui : l'atelier juge l'onduleur du devis lié et le nomme à l'écran (recommandé)"
+      - cle: garder_la_conception
+        texte: "Non : l'atelier garde l'onduleur de la conception du lead et dit lequel il juge"
+      - cle: montrer_l_ecart_et_choisir
+        texte: "Ni l'un ni l'autre en silence : l'atelier montre les anciens et les nouveaux éléments et demande lequel garder ; un seul devis reste, celui choisi"
+    reponse: montrer_l_ecart_et_choisir
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026 : « si le calepinage n'est pas d'accord avec l'onduleur du devis ou quoi que ce soit du devis, il me le demande en me montrant les nouveaux et les anciens éléments, pour qu'un seul devis soit gardé, celui que je choisis »"
+    taches: [ACAL2178]
+  - id: D-ACAL-322
+    question: "Lead agricole qui a déjà son devis agricole : quelle pompe l'atelier affiche-t-il quand son calcul en trouve une autre ?"
+    options:
+      - cle: montrer_l_ecart_et_choisir
+        texte: "Même règle que D-ACAL-321 : l'atelier montre la pompe du devis et celle du calcul et demande laquelle garder"
+      - cle: pompe_du_calcul
+        texte: "L'atelier garde sa propre sélection"
+    reponse: montrer_l_ecart_et_choisir
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026 : « même réponse que pour l'onduleur »"
+    taches: []
+  - id: D-ACAL-323
+    question: "Pied de page du rapport d'étude remis au client : garde-t-on les numéros internes (calepinage, lead) ?"
+    options:
+      - cle: reference_du_devis_seule
+        texte: "Référence du devis et date ; plus de numéros internes"
+      - cle: garder_les_numeros_internes
+        texte: "Garder les numéros internes"
+    reponse: reference_du_devis_seule
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
+    taches: []
+  - id: D-ACAL-324
+    question: "Dossier résidentiel SANS batterie dont la simulation heure par heure du calepinage est à jour : quel calcul fait foi ?"
+    options:
+      - cle: simulation_fait_foi
+        texte: "Le bilan de la simulation remplace les douze journées moyennes : écran du calepinage, fiche du lead, nouveaux devis, rapport d'étude ; un bilan qui ne tient pas sur l'étude est refusé avec son motif"
+      - cle: conception
+        texte: "Les taux et le calcul de la conception (douze journées moyennes) restent servis"
+    reponse: simulation_fait_foi
+    date: "2026-12-23"
+    source: "reconstituée depuis les commits et leur code, qui l'attribuent au fondateur (23/12/2026) ; inscrite au registre après coup, libellé à confirmer par le fondateur ; code : apps/ventes/horaire/bilan_sans_batterie.py, apps/calepinage/services/etapes/autoconsommation.py ; commits 57a14eefce, 4ab9c414e2, c546fddeb7, a18c94c9c1, 4c5209df34. Un devis sorti du brouillon garde le bilan rangé à l'envoi ; un marché professionnel n'est pas concerné"
+    taches: []
+  - id: D-ACAL-325
+    question: "Devis sans simulation servie : sur quel plan estimer la production quand le calepinage a des pans dessinés ?"
+    options:
+      - cle: pans_dessines
+        texte: "La pente et l'orientation des pans dessinés, chaque pan pondéré par ses panneaux ; la source dit « pose dessinée au calepinage » et le statut reste « estimation »"
+      - cle: plan_suppose
+        texte: "20 degrés plein sud, sans lire les pans"
+    reponse: pans_dessines
+    date: "2026-12-23"
+    source: "reconstituée depuis les commits et leur code, qui l'attribuent au fondateur (23/12/2026) ; inscrite au registre après coup, libellé à confirmer par le fondateur ; code : apps/ventes/domain/pose_dessinee.py, apps/ventes/horaire/productible_pose.py ; commits 6f6480294a, 6fdbabba4a. Résidentiel, commercial et industriel ; la pente de la fiche du lead garde la priorité ; seuls les brouillons jamais envoyés au niveau de règles courant changent"
+    taches: []
+  - id: D-ACAL-326
+    question: "Devis commerce ou industrie dont le statut de TVA du client est inconnu : quel montant mettre en avant (couverture, format une page, page finance de l'industriel) ?"
+    options:
+      - cle: ttc_puis_soit_ht
+        texte: "Le TTC est mis en avant, investissement comme économies, suivi de « soit … HT » ; les devis envoyés ne changent pas"
+      - cle: ht_en_avant
+        texte: "Le HT est mis en avant, suivi du TTC"
+    reponse: ttc_puis_soit_ht
+    date: "2026-12-23"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73), à confirmer, réversible ; code : apps/ventes/quote_engine/ci/couverture.py (economie_en_avant_ttc, soit_ht), ci/onepage.py, industriel/finance.py, apps/ventes/domain/regles_calcul.py (drapeaux_mise_en_avant) ; commits 6c25e00897, c09ec082ac"
+    taches: []
+  - id: D-ACAL-327
+    question: "Lead résidentiel sans information de raccordement : garde-t-on les deux options (sans et avec batterie) ?"
+    options:
+      - cle: garder_les_deux_options
+        texte: "Les deux options restent proposées (D-ACAL-109) ; le raccordement vide ne retire la batterie qu'en commerce et industrie"
+      - cle: sans_batterie
+        texte: "Pas d'option batterie tant que le raccordement n'est pas renseigné"
+    reponse: garder_les_deux_options
+    date: "2026-12-23"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73), à confirmer, réversible ; code : apps/ventes/domain/geometrie.py (_refus_du_raccordement, _option_du_lead_pour_la_pose) ; commits 37bece6f44, 4b272b7e97, c996b4d7d1. Dans les trois marchés, l'option tombe aussi si le catalogue ne sait pas la composer, ou si la phase DÉCLARÉE est triphasée et qu'aucun hybride triphasé n'est au catalogue"
+    taches: []
+  - id: D-ACAL-328
+    question: "Atelier sur tablette : le plafond de 22 commandes visibles (D-ACAL-283) est dépassé ; que faire des commandes secondaires ?"
+    options:
+      - cle: replier_derriere_plus
+        texte: "Le plafond est gardé ; les commandes secondaires se replient derrière « Plus »"
+      - cle: relever_le_plafond
+        texte: "Le plafond est relevé"
+    reponse: replier_derriere_plus
+    date: "2026-12-23"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73), à confirmer, réversible ; code : frontend, atelier/coque/BarreProjet.jsx, etapes/EtapePanneaux.jsx, useTablette.js ; commit c9648f8255"
+    taches: []
+  - id: D-ACAL-329
+    question: "Niveau de rendu des documents à la livraison (production à 2, le niveau 3 jamais livré) : quel niveau ?"
+    options:
+      - cle: niveau_4
+        texte: "Passage direct au niveau 4 : un seul nouveau rendu des documents à la livraison"
+      - cle: livrer_3_puis_4
+        texte: "Deux niveaux successifs, deux nouveaux rendus"
+    reponse: niveau_4
+    date: "2026-12-23"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73), à confirmer, réversible ; code : apps/calepinage/services/empreinte_livrable.py (VERSION_RENDU = 4 ; 2 sur main)"
+    taches: []
+  - id: D-ACAL-330
+    question: "Orientation : le pan dessiné et l'azimut déclaré sur la fiche ne disent pas la même chose ; lequel fait foi ?"
+    options:
+      - cle: pan_dessine
+        texte: "L'azimut du pan DESSINÉ l'emporte ; l'azimut déclaré ne sert que quand le dessin n'en donne pas"
+      - cle: fiche
+        texte: "L'azimut déclaré sur la fiche l'emporte"
+    reponse: pan_dessine
+    date: "2026-12-23"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73), à confirmer, réversible ; code : apps/ventes/domain/pose_dessinee.py ; commit 0de81f4992. L'azimut déclaré sert aussi à un pan dessiné SANS azimut ; à défaut des deux, plein sud annoncé « orientation supposée » ; les devis envoyés ne changent pas"
+    taches: []
+  - id: D-ACAL-331
+    question: "Création du toit sans coordonnées GPS : bloquer ou demander l'adresse ?"
+    options:
+      - cle: demander_sans_bloquer
+        texte: "La création DEMANDE l'adresse mais ne bloque pas"
+      - cle: bloquer
+        texte: "Création refusée tant que le site n'est pas placé"
+    reponse: demander_sans_bloquer
+    date: "2026-12-23"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73), à confirmer, réversible ; code : apps/web/src/scripts/roofPro11/toitParCotes.ts ; commits 13ab755ccc, 64fb07c124. Le toit n'est refusé que pendant le chargement du dossier ; après création, la demande n'est redite que si la carte est encore dézoomée"
+    taches: []
+  - id: D-ACAL-332
+    question: "Détail du schéma électrique : combien de chaînes détaillées par feuille ?"
+    options:
+      - cle: plafond_12
+        texte: "12 chaînes au plus ; au-delà, regroupement dit en clair"
+      - cle: toutes
+        texte: "Toutes les chaînes, sur autant de feuilles qu'il faut"
+    reponse: plafond_12
+    date: "2026-12-23"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73), à confirmer, réversible ; code : core/electrique/schema_electrique.py (_RANGEES_MAX_DETAILLEES = 12) ; commit 7e5d663cbe. Le détail vaut pour le PDF du schéma ; au-delà de 12 il revient au résumé (3 chaînes puis la ligne « + N chaînes »), comme les autres rendus au-delà de 4"
+    taches: []
+  - id: D-ACAL-333
+    question: "Devis lié avec batterie : que simule le calepinage ?"
+    options:
+      - cle: batterie_du_devis
+        texte: "Il simule la batterie du devis lié (un seul calcul batterie) ; quand il ne sait pas, il le DIT et sert les taux sans batterie"
+      - cle: batterie_saisie_seulement
+        texte: "Seule la batterie désignée à l'étape Électrique est simulée"
+    reponse: batterie_du_devis
+    date: "2026-12-23"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73), à confirmer, réversible ; code : apps/calepinage/services/batterie_du_devis.py, services/ecart_devis.py ; commits fecba48dc8, e67d281fb3. Non prise : plusieurs lignes de batterie, batterie de la seule option avec d'un devis à deux options, installation gardée sans batterie par choix ; une batterie SAISIE l'emporte"
+    taches: []
+  - id: D-ACAL-334
+    question: "Réviser un devis accepté : la version 1 est-elle remplacée tout de suite ?"
+    options:
+      - cle: remplacement_immediat_confirme
+        texte: "Remplacement immédiat conservé (parcours modifiable QJR5), avec confirmation à l'écran ; la recherche retrouve la vente signée"
+      - cle: remplacement_a_l_acceptation
+        texte: "La version 1 n'est remplacée qu'à l'acceptation de la version 2"
+    reponse: remplacement_immediat_confirme
+    date: "2026-12-23"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73), à confirmer, réversible ; code : frontend/src/features/ventes/reviserDevis.js (questionReviserAccepte), apps/ventes/selectors_listes.py ; commit 59f9617916"
+    taches: []
+  - id: D-ACAL-335
+    question: "Documents remis à un tiers (client, distributeur, organisme) : quels repères internes y restent ?"
+    options:
+      - cle: aucun
+        texte: "Ni empreinte, ni nom ou version du moteur, ni numéro interne ; le pied porte référence du dossier, date et pagination"
+      - cle: garder
+        texte: "Les repères de rejeu restent imprimés"
+    reponse: aucun
+    date: "2026-12-23"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73), à confirmer, réversible ; code : commits c3ed00b2f6, 268a1a1cbc, 3197f33c69 ; les points restants sont D-ACAL-336 à 338"
+    taches: []
+  - id: D-ACAL-336
+    question: "Exports CSV et JSON : gardent-ils empreinte et version du moteur ?"
+    options:
+      - cle: garder_pour_le_rejeu
+        texte: "Gardées, pour rejouer le calcul"
+      - cle: retirer
+        texte: "Retirées, comme des documents remis"
+    reponse: ouverte
+    date: "2026-12-23"
+    source: "question laissée OUVERTE par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73) ; code : apps/calepinage/services/export_csv.py et export_projet.py les écrivent aujourd'hui"
+    taches: []
+  - id: D-ACAL-337
+    question: "Nom de fichier famille__<empreinte>.pdf : l'empreinte y reste-t-elle ?"
+    options:
+      - cle: garder
+        texte: "Nom gardé"
+      - cle: nom_sans_empreinte
+        texte: "Nom sans empreinte (référence du dossier et date)"
+    reponse: ouverte
+    date: "2026-12-23"
+    source: "question laissée OUVERTE par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73) ; code : apps/calepinage/services/pack_technique.py le compose ainsi aujourd'hui"
+    taches: []
+  - id: D-ACAL-338
+    question: "Le schéma unifilaire de apps/ventes imprime encore « Brouillon » : faut-il l'enlever ?"
+    options:
+      - cle: retirer
+        texte: "Mention retirée"
+      - cle: garder
+        texte: "Mention gardée tant que le schéma n'est pas validé"
+    reponse: ouverte
+    date: "2026-12-23"
+    source: "question laissée OUVERTE par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73) ; code : apps/ventes/single_line_diagram.py imprime « Brouillon — dossier technique (schéma unifilaire) »"
+    taches: []
+  - id: D-ACAL-339
+    question: "Parafoudre côté panneaux quand la longueur de la liaison n'est pas relevée : que dire ?"
+    options:
+      - cle: a_confirmer_a_la_visite
+        texte: "« à confirmer à la visite », ligne sans quantité au bordereau, jamais déclaré non nécessaire"
+      - cle: non_necessaire
+        texte: "Organe omis comme non nécessaire"
+    reponse: a_confirmer_a_la_visite
+    date: "2026-12-23"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73), à confirmer, réversible ; code : core/electrique/protections.py (MENTION_A_CONFIRMER_VISITE), nomenclature.py ; commits f03dab143e, e0cd49527f"
+    taches: []
+  - id: D-ACAL-340
+    question: "Pied des planches : comment dire la date imprimée ?"
+    options:
+      - cle: emis_le
+        texte: "La date du pied est la date d'émission et le dit : « Émis le … »"
+      - cle: date_nue
+        texte: "Date sans libellé"
+    reponse: emis_le
+    date: "2026-12-23"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73), à confirmer, réversible ; code : apps/calepinage/services/planche_mentions.py (_date_du_pied) ; commit 3871502cd2"
+    taches: []
+  - id: D-ACAL-341
+    question: "Repères des panneaux avec des trous ou plusieurs pans : renuméroter ou le dire ?"
+    options:
+      - cle: reperes_stables_et_le_dire
+        texte: "Repères stables, sans renumérotation ; la feuille du pan dit « N panneaux ; repères propres à ce pan »"
+      - cle: renumeroter
+        texte: "Renumérotation continue à chaque rendu"
+    reponse: reperes_stables_et_le_dire
+    date: "2026-12-23"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73), à confirmer, réversible ; code : apps/calepinage/services/planche_pan.py ; commit bd04610a9e"
+    taches: []
+  - id: D-ACAL-342
+    question: "Devis agricole, pose dessinée : quel nombre de panneaux porte le devis ?"
+    options:
+      - cle: pose
+        texte: "Celui de la POSE ; « champ ≈ 1,4 × la puissance de la pompe » reste la règle de DÉPART du devis ; l'écart est dit et ne bloque pas ; un devis existant avec un autre nombre pose la question ancien / nouveau"
+      - cle: regle_de_depart
+        texte: "Le devis garde le nombre de la règle 1,4 × la puissance de la pompe"
+    reponse: pose
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, lot 73), réversible ; suite de la décision du fondateur du 23/12 : devis agricole lié à la pose comme les autres marchés"
+    taches: []
+  - id: D-ACAL-343
+    question: "Aperçu de resynchronisation d'un devis : que peut-il déclencher ?"
+    options:
+      - cle: lecture_seule
+        texte: "C'est une LECTURE : ni étude, ni appel à la source météo, ni verrou d'écriture ; ce qui ne se déduit pas des valeurs rangées s'affiche « à confirmer par la simulation »"
+      - cle: recalculer
+        texte: "L'aperçu relance l'étude pour montrer les nouveaux chiffres"
+    reponse: lecture_seule
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, lot 73), réversible"
+    taches: []
+  - id: D-ACAL-344
+    question: "Liste des calepinages : comment dire qu'une production est à jour ou périmée ?"
+    options:
+      - cle: jamais_a_jour
+        texte: "Jamais à jour sans vérification : « simulation du JJ/MM » tant que rien n'est jugé, « périmée » dès qu'un dossier ouvert l'a dit ; la liste n'écrit jamais « à jour »"
+      - cle: dire_a_jour
+        texte: "La liste affiche la production comme à jour"
+    reponse: jamais_a_jour
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, lot 73), réversible"
+    taches: []
+  - id: D-ACAL-345
+    question: "Calepinage commerce ou industrie : la borne de 200 panneaux de la composition résidentielle l'arrête-t-elle ?"
+    options:
+      - cle: avertir
+        texte: "Non : plafond dur inchangé à 2 000 (décision du 23/10) ; au-delà de 200, avertissement dit"
+      - cle: borne_200
+        texte: "Oui : arrêt à 200 panneaux"
+    reponse: avertir
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, lot 73), réversible"
+    taches: []
+  - id: D-ACAL-346
+    question: "Inclinaison 0° recommandée sous bacs lestés, et sens par rangée d'un toit Est-Ouest (fonction à construire) : que fait-on ?"
+    options:
+      - cle: corriger_et_construire
+        texte: "Revoir l'inclinaison recommandée sous bacs lestés et construire le sens par rangée"
+      - cle: garder
+        texte: "Garder le comportement actuel"
+    reponse: ouverte
+    date: "2026-12-23"
+    source: "question laissée OUVERTE, aucune réponse prise (23/12/2026, lot 73)"
+    taches: []
+  - id: D-ACAL-347
+    question: "« Réviser » un devis : que deviennent les études copiées de la version précédente ?"
+    options:
+      - cle: comparer_puis_recalculer_ou_retirer
+        texte: "Comparées aux entrées actuelles à chaque rendu client et à l'envoi ; périmées, recalculées sur le moment ou retirées, jamais servies telles quelles"
+      - cle: servir_la_copie
+        texte: "La copie est servie telle quelle"
+    reponse: comparer_puis_recalculer_ou_retirer
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, lot 73), réversible ; branche hors du lot 73 tant qu'une vraie base ne l'a pas jugée"
+    taches: []
+  - id: D-ACAL-348
+    question: "Documents du calepinage sans titre saisi : quel nom de fichier ?"
+    options:
+      - cle: sans_nom_de_client
+        texte: "Sans nom de client dans le nom du fichier quand aucun titre n'a été saisi"
+      - cle: nom_du_client
+        texte: "Le nom du client entre dans le nom du fichier"
+    reponse: sans_nom_de_client
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-349
+    question: "Onduleur du devis trop petit pour la pose dessinée : que faire ?"
+    options:
+      - cle: ecart_signale
+        texte: "Signalé comme un écart sur un brouillon (« l'onduleur du devis écrête N % de la production de cette pose ») au-delà de 2 % d'écrêtage simulé ; rien n'est écrit au devis ; devis envoyés et agricoles exclus"
+      - cle: corriger_le_devis
+        texte: "L'onduleur du devis est remplacé automatiquement"
+    reponse: ecart_signale
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-350
+    question: "Longueur de câble tracée au calepinage qui chiffre le devis : quand demander confirmation ?"
+    options:
+      - cle: apercu_au_dela_de_100_m
+        texte: "Au-delà de 100 m par sens, l'écriture au devis exige un aperçu confirmé"
+      - cle: ecrire_sans_apercu
+        texte: "La longueur tracée est écrite au devis sans aperçu, quelle qu'elle soit"
+    reponse: apercu_au_dela_de_100_m
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-351
+    question: "Schéma électrique : quel dessin pour un devis antérieur à la mise en service des textes entiers ?"
+    options:
+      - cle: ancien_pour_signe_ou_accepte
+        texte: "Un devis signé ou accepté avant la mise en service garde l'ancien dessin à l'identique ; un devis envoyé non signé reçoit le dessin du jour ; un devis accepté à la main le jour même de la mise en service garde l'ancien dessin"
+      - cle: dessin_du_jour_partout
+        texte: "Tous les devis reçoivent le dessin du jour"
+    reponse: ancien_pour_signe_ou_accepte
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-352
+    question: "Lot 73 et les quatre corrections du choix d'article : dans quel ordre fusionner et déployer ?"
+    options:
+      - cle: lot73_d_abord_deploiement_ensemble
+        texte: "Lot 73 fusionné avant les quatre corrections (elles ne touchent ni prix ni devis envoyés) ; déploiement des lots 73 et 74 ensemble"
+      - cle: attendre_les_corrections
+        texte: "Le lot 73 attend les quatre corrections avant d'être fusionné"
+    reponse: lot73_d_abord_deploiement_ensemble
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-353
+    question: "Étape Panneaux : quel module afficher ?"
+    options:
+      - cle: module_pose
+        texte: "Celui réellement posé dès que des panneaux sont posés ; « Module par défaut » seulement quand rien n'est posé"
+      - cle: module_par_defaut
+        texte: "Toujours le module par défaut"
+    reponse: module_pose
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-354
+    question: "Saisies électriques hors ligne : faut-il une file de renvoi ?"
+    options:
+      - cle: pas_de_file_reessayer
+        texte: "Pas de file de renvoi ; l'écran dit « Non enregistré : pas de réseau », garde la saisie et propose « Réessayer »"
+      - cle: file_de_renvoi
+        texte: "La saisie est mise en file et renvoyée au retour du réseau"
+    reponse: pas_de_file_reessayer
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-355
+    question: "Page « Étude » du PDF résidentiel réduite à la production et au prix par kWc : la garder ?"
+    options:
+      - cle: retirer_sauf_devis_envoye
+        texte: "Elle ne sort plus quand elle n'a que la production et le prix par kWc ; un devis envoyé avant la mise en service garde sa page"
+      - cle: garder
+        texte: "La page sort comme avant"
+    reponse: retirer_sauf_devis_envoye
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-356
+    question: "Garantie imprimée sur le devis : la fiche produit a une durée dans son champ chiffré et une autre dans son texte libre, laquelle fait foi ?"
+    options:
+      - cle: champ_chiffre
+        texte: "Le champ chiffré fait foi ; le texte libre n'est jamais interprété pour en tirer une durée ; champ vide : comportement inchangé"
+      - cle: texte_de_la_fiche
+        texte: "Le texte de la fiche d'abord"
+    reponse: champ_chiffre
+    date: "2026-12-23"
+    source: "confirmée par le fondateur le 23/12/2026 (soir) ; remplace la formulation prise par l'orchestrateur le même jour"
+    taches: []
+  - id: D-ACAL-357
+    question: "Page « Bon pour accord » du PDF dont le contenu déborde : que faire ?"
+    options:
+      - cle: mettre_a_l_echelle
+        texte: "Mise à l'échelle quand son contenu déborde, y compris pour un devis déjà envoyé (mise en page seule, aucun texte ni chiffre ne change)"
+      - cle: nouveaux_rendus_des_brouillons
+        texte: "La mise à l'échelle ne touche pas les devis déjà envoyés"
+    reponse: mettre_a_l_echelle
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-358
+    question: "Quel facteur d'émission du réseau le rapport d'étude du calepinage lit-il pour le CO₂ évité ?"
+    options:
+      - cle: reglage_societe_existant
+        texte: "Le réglage de la société déjà lu par le monitoring, les chantiers et le devis C&I (`apps.parametres.selectors.facteur_co2_reseau`) ; aucune valeur par défaut ; sans valeur ou sans source, la ligne n'est pas imprimée"
+      - cle: cle_calepinage
+        texte: "Une clé propre au calepinage (`facteur_emission_reseau_kg_kwh`), comme l'écrit le texte d'ACAL765 : deux réglages pour une même valeur"
+    reponse: reglage_societe_existant
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; option recommandée par le tri : un seul chiffre par valeur ; le motif GATED d'ACAL765 tombe (aucun facteur n'est choisi par nous)"
+    taches: [ACAL765]
+  - id: D-ACAL-359
+    question: "La clause d'ACAL1312 « toutes les @media de la coque dans la feuille 56 » couvre-t-elle `tablette.css`, `58-telephone.css` et `roofbuilder.css` ?"
+    options:
+      - cle: mise_en_page_de_la_coque
+        texte: "Toutes celles de la mise en page de la coque : les blocs @media de `atelier/coque/tablette.css` passent dans la feuille 56 ; le téléphone (`58-telephone.css`) et `roofbuilder.css` gardent les leurs"
+      - cle: toutes_sans_exception
+        texte: "Toutes sans exception, téléphone et outil de toit compris"
+    reponse: mise_en_page_de_la_coque
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; option recommandée par la trace docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/coque.md"
+    taches: [ACAL1312]
+  - id: D-ACAL-360
+    question: "Quel code HTTP pour une plage de plafond d'injection inversée ou qui en chevauche une autre (ACAL828, ACAL1675) ?"
+    options:
+      - cle: garder_409
+        texte: "Garder 409, comme le code et `test_calx190_autoconsommation.py` : une règle qui lie plusieurs valeurs est un conflit ; 400 reste pour un format invalide ; le texte d'ACAL828 est à corriger, pas le code"
+      - cle: passer_400
+        texte: "Passer à 400, comme l'écrit ACAL828"
+    reponse: garder_409
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; le texte d'ACAL1675 prévoit ce cas (corriger ACAL828, pas le code) ; D-ENF11-CRENEAU-400 et D-ENF11-WORKFLOW-BOUCLE-400 ne visent que leurs propres routes ; l'écran lit la clé d'erreur, pas le code"
+    taches: [ACAL1675]
+  - id: D-ACAL-361
+    question: "Après un repavage complet d'un pan, les numéros des panneaux repartent-ils de 1 à N (ACAL1720) ?"
+    options:
+      - cle: invariant_si_cable
+        texte: "Un pan câblé (ou dont la table n'a pas été lue) garde l'invariant « un numéro engagé désigne une place pour toujours » ; les autres pans repartent de 1 — état du code de la base"
+      - cle: toujours_1_a_n
+        texte: "Toujours 1…N après tout repavage complet, comme l'écrivait le texte d'origine de la tâche ; l'affectation manuelle des chaînes est alors purgée ou signalée"
+    reponse: invariant_si_cable
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; recommandation de la note du 21/12 dans la tâche ; S'ÉCARTE du « choix tranché » du texte d'origine d'ACAL1720 : un plan de pose câblé peut donc encore commencer après 1 ; aucun code changé"
+    taches: [ACAL1720]
+  - id: D-ACAL-362
+    question: "ACAL2025 et ACAL2013 disent que le devis n'est « jamais une source » : le devis lié peut-il encore donner l'onduleur quand la conception n'en désigne aucun ?"
+    options:
+      - cle: exception_onduleur_inscrite
+        texte: "Oui, seule exception : quand la conception ne désigne aucun onduleur, `devis_apercu.onduleur_du_calepinage_lie` lit celui du devis lié, par le lecteur commun (état du code, R92-12, tests existants) ; le texte d'ACAL2025 est à préciser, pas le code"
+      - cle: jamais_source
+        texte: "Non : sans onduleur désigné dans la conception, l'étude reste sans onduleur et le dit ; le repli R92-12 est retiré"
+    reponse: exception_onduleur_inscrite
+    date: "2026-12-24"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; option recommandée par le vérificateur du 24/12 : le repli est voulu et testé, aucun code changé ; D-ACAL-235 ne vise que les lectures de la conception retenue du devis"
+    taches: [ACAL2025]
+  - id: D-ACAL-363
+    question: "« Prêt à envoyer ? » : quand le calcul propose un onduleur que personne n'a désigné, la ligne est-elle « à régler » (texte d'ACAL858) ou une information ?"
+    options:
+      - cle: information_proposee
+        texte: "Une information « Proposé par le calcul » (état du code, commit 43e164e231, test `test_acal858_onduleur_du_calcul_est_propose_pas_designe`) ; sans aucun onduleur la ligne reste « à régler » ; le verdict global reste « À compléter », jamais « Publiable » ; le texte d'ACAL858 est à préciser, pas le code"
+      - cle: a_regler
+        texte: "« À régler : matériel non désigné », comme l'écrit ACAL858, même quand le calcul en propose un"
+    reponse: information_proposee
+    date: "2026-12-24"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; l'écart a été relevé par la vérification du 24/12 ; aucun code changé"
+    taches: [ACAL858]
+  - id: D-ACAL-370
+    question: "Onduleurs Deye : la fiche dit 5 ans dans son champ et « 10 ans » dans son texte, quelle est la garantie ?"
+    options:
+      - cle: cinq_ans
+        texte: "5 ans (le champ de la fiche est juste) ; le texte des fiches qui dit « 10 ans » est à corriger en production, par l'application"
+      - cle: dix_ans
+        texte: "10 ans ; le champ de la fiche est à corriger"
+    reponse: cinq_ans
+    date: "2026-12-23"
+    source: "réponse du fondateur le 23/12/2026 (soir), questions posées en session"
+    taches: []
+  - id: D-ACAL-371
+    question: "Panneau 710 W : quelle durée pour la garantie de performance ?"
+    options:
+      - cle: trente_ans
+        texte: "30 ans ; le champ de la fiche (25 ans) est à corriger à 360 mois en production, par l'application, après relecture de la liste à blanc des devis touchés ; les devis signés ne bougent pas"
+      - cle: vingt_cinq_ans
+        texte: "25 ans ; le champ de la fiche est juste"
+    reponse: trente_ans
+    date: "2026-12-23"
+    source: "réponse du fondateur le 23/12/2026 (soir), questions posées en session"
+    taches: []
+  - id: D-ACAL-372
+    question: "Documents du calepinage : quel public pour chacun ?"
+    options:
+      - cle: trois_publics
+        texte: "Distributeur : schéma unifilaire, note de calcul, plan de masse ; client : rapport d'étude, manuel, pertes par poste ; interne : plan de recollement, DXF, tableurs, rapport d'ombrage ; chaque document porte son public à l'écran"
+      - cle: sans_public
+        texte: "Les documents ne portent pas de public"
+    reponse: trois_publics
+    date: "2026-12-23"
+    source: "réponse du fondateur le 23/12/2026 (soir), questions posées en session"
+    taches: []
+  - id: D-ACAL-373
+    question: "Documents du calepinage : sur lesquels sortent les notes internes ?"
+    options:
+      - cle: internes_seulement
+        texte: "Sur les documents internes seulement"
+      - cle: tous
+        texte: "Sur tous les documents"
+    reponse: internes_seulement
+    date: "2026-12-23"
+    source: "réponse du fondateur le 23/12/2026 (soir), questions posées en session"
+    taches: []
+  - id: D-ACAL-374
+    question: "CO₂ évité sur le rapport d'étude : que faire quand le facteur d'émission réglé n'a pas de date ou pas de source ?"
+    options:
+      - cle: ne_pas_imprimer
+        texte: "La ligne ne sort pas sur le document client ; l'écran nomme le réglage à renseigner ; un facteur daté et sourcé s'imprime avec sa source"
+      - cle: imprimer_sans_date
+        texte: "La ligne sort, la date (ou la source) est simplement omise"
+    reponse: ne_pas_imprimer
+    date: "2026-12-24"
+    source: "décision prise par l'orchestrateur le 24/12/2026, à confirmer par le fondateur ; ce n'est pas une réponse de Reda ; règle : un chiffre client est réel, traçable, ou omis"
+    taches: [ACAL765]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:

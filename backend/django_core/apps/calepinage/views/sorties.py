@@ -121,8 +121,12 @@ def _inventaire_des_sorties(calepinage):
     a_resultat = motif_note is None
     motif_lestage = _motif_plan_lestage(calepinage)  # ACAL565
 
+    # Lot 69 — « sans objet » (note de calcul d’un pompage) est SERVI : l’écran ne le déduit jamais du type de lead.
+    from ..services.note_calcul import MOTIF_POMPAGE_SANS_NOTE
+    note_sans_objet = motif_note == MOTIF_POMPAGE_SANS_NOTE
+
     def entree(code, libelle, extension, chemin, disponible, motif,
-               produit_par='serveur'):
+               produit_par='serveur', sans_objet=False):
         return {
             'code': code,
             'libelle': libelle,
@@ -131,11 +135,13 @@ def _inventaire_des_sorties(calepinage):
             'produit_par': produit_par,
             'disponible': bool(disponible),
             'motif_indisponible': None if disponible else motif,
+            'sans_objet': bool(sans_objet and not disponible),
         }
 
     dessinable = geometrie is not None
     # Lot 69 — « le DXF porte les chaînes » : la MÊME lecture que l'export (``export_dxf``).
     dxf_chaines = dessinable and dxf_porte_les_chaines(calepinage)
+    cause_sans_chaines, motif_sans_chaines = _cause_sans_chaines(calepinage, dessinable, dxf_chaines)
     sorties = [
         entree('planche_pdf', 'Planche de calepinage cotée (A3)', 'pdf',
                'planche.pdf/', dessinable, motif_dessin),
@@ -154,7 +160,8 @@ def _inventaire_des_sorties(calepinage):
         entree('plan_masse_pdf', 'Plan de masse (bâtiment dans sa parcelle)',
                'pdf', 'plan-masse.pdf/', a_parcelle, SANS_PARCELLE),
         entree('note_calcul_pdf', 'Note de calcul', 'pdf',
-               'note-calcul.pdf/', a_resultat, motif_note),
+               'note-calcul.pdf/', a_resultat, motif_note,
+               sans_objet=note_sans_objet),
         entree('dxf',
                'Export DXF (calques TOITURE / OBSTACLES / MODULES / COTES)',
                'dxf', 'export.dxf/', dessinable, motif_geometrie),
@@ -185,24 +192,37 @@ def _inventaire_des_sorties(calepinage):
         'dxf_porte_les_chaines': bool(dxf_chaines),
         # ACAL2154 — pourquoi le DXF ne porte pas les chaînes : conception non enregistrée (rien à dessiner) ou
         # enregistrée sans chaînes affectées ; ``None`` quand il les porte.
-        'dxf_sans_chaines_cause': _cause_sans_chaines(calepinage, dessinable, dxf_chaines),
-        'sorties': sorties,
+        'dxf_sans_chaines_cause': cause_sans_chaines,
+        # Lot 73 (E) — ``chaines_non_calculables`` : la cause nommée et le geste qui la lève, ceux des lignes de
+        # chaîne de l'étape Électrique ; ``None`` pour toute autre cause.
+        'dxf_sans_chaines_motif': motif_sans_chaines,
+        'sorties': _selon_la_surface(calepinage, sorties),
     }
 
 
 def _cause_sans_chaines(calepinage, dessinable, dxf_chaines):
-    """ACAL2154 — pourquoi le DXF ne porte pas les chaînes : ``None`` (il les porte), ``non_enregistre`` (aucune
-    conception), ``planche_refusee`` (conception enregistrée que la planche refuse), ``en_recalcul`` (les chaînes
-    sont affectées mais ne sont pas publiées tant que le calcul tourne), ``sans_affectation``."""
+    """ACAL2154 — pourquoi le DXF ne porte pas les chaînes : ``(code, motif)``. Codes : ``None`` (il les porte),
+    ``non_enregistre`` (aucune conception), ``planche_refusee`` (conception enregistrée que la planche refuse),
+    ``en_recalcul`` (les chaînes ne sont pas publiées tant que le calcul tourne), ``chaines_non_calculables``
+    (lot 73 : le calcul nomme ce qui les empêche — matériel, fiche, aucun module posé ; ``motif`` =
+    ``{cause, geste, cible}``), ``sans_affectation`` (rien de nommé : aucune chaîne affectée). La cause est celle
+    des lignes de chaîne de l'étape Électrique (``pret_a_envoyer.pourquoi_sans_chaine_du_calepinage``), et comme
+    elle, seulement quand aucun verdict de chaîne n'est servi (lot 69 : ``chaines_calculees``)."""
     from ..services.equipements import conception_en_recalcul
+    from ..services.pret_a_envoyer import chaines_calculees, pourquoi_sans_chaine_du_calepinage
 
     if dxf_chaines:
-        return None
+        return None, None
     if not calepinage.roof_layout:
-        return 'non_enregistre'
+        return 'non_enregistre', None
     if not dessinable:
-        return 'planche_refusee'
-    return 'en_recalcul' if conception_en_recalcul(calepinage) else 'sans_affectation'
+        return 'planche_refusee', None
+    if conception_en_recalcul(calepinage):
+        return 'en_recalcul', None
+    cause, geste, cible = pourquoi_sans_chaine_du_calepinage(calepinage)
+    if cause and not chaines_calculees(calepinage):  # lot 69 : verdicts de chaîne servis => seule l'affectation manque
+        return 'chaines_non_calculables', {'cause': cause, 'geste': geste, 'cible': cible}
+    return 'sans_affectation', None
 
 
 def porte_execution(calepinage, piece):
@@ -679,4 +699,19 @@ def nom_de_livrable(calepinage, quoi, extension='pdf'):
     while '--' in assaini:
         assaini = assaini.replace('--', '-')
     assaini = assaini.strip('-')[:60].strip('-')
-    return '%s-%s.%s' % (quoi, assaini or getattr(calepinage, 'pk', None) or 'sans-numero', extension)
+    # D107-14 — l'instant de la pose : deux versions ne portent plus le même nom.
+    from ..services.versions import suffixe_de_version
+
+    return '%s-%s%s.%s' % (quoi, assaini or getattr(calepinage, 'pk', None) or 'sans-numero',
+                           suffixe_de_version(calepinage), extension)
+
+
+def _selon_la_surface(calepinage, sorties):
+    """Une conception sans aucun pan de toit ne propose pas de « plan de toiture », et dit ses pièces en mots de
+    terrain ; un dossier mixte (toit et sol) garde l'inventaire entier."""
+    from ..services.mesures import sans_pan_de_toit
+
+    if not sans_pan_de_toit(getattr(calepinage, 'roof_layout', None)):
+        return sorties
+    mots = {'plan_masse_pdf': 'Plan de masse (terrain dans sa parcelle)', 'image_3d': 'Rendu 3D du terrain'}
+    return [dict(s, libelle=mots.get(s['code'], s['libelle'])) for s in sorties if s['code'] != 'plan_toiture_pdf']

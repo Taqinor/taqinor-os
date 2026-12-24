@@ -53,6 +53,7 @@ appliqué au résultat lu ici.
 """
 from __future__ import annotations
 
+import datetime
 from html import escape
 
 import logging
@@ -90,6 +91,66 @@ LIBELLE_METHODE_HORIZON = 'profil d’horizon PVGIS enregistré'
 AVERTISSEMENT_SANS_COURSE_SOLEIL = (
     'Diagramme de course du soleil non disponible : il '
     'n’est pas encore produit par ce rapport.')
+
+
+#: P102-13 — origines météo qui disent qu'un masque d'horizon est déjà retiré.
+_ORIGINES_EMPLOYEES = ('dem_pvgis', 'profil_mesure', 'saisie')
+
+
+def _etape_du_calcul(resultat, code):
+    """P102-13 — ``(appliquée, motif)`` de l'étape ``code`` des cascades servies,
+    ``(None, '')`` quand aucune ne la porte (rien ne s'affirme)."""
+    resultat = resultat if isinstance(resultat, dict) else {}
+    lignes = (resultat.get('ombrage') or {}).get('par_pan') or ()
+    cascades = [resultat.get('cascade')] + [
+        ligne.get('cascade') for ligne in lignes if isinstance(ligne, dict)]
+    etapes = [e for c in cascades if isinstance(c, dict)
+              for e in c.get('etapes') or ()
+              if isinstance(e, dict) and e.get('etape') == code]
+    if any(etape.get('kwh_apres') is not None for etape in etapes):
+        return True, ''
+    motifs = [e['motif_omission'] for e in etapes if e.get('motif_omission')]
+    return (False, str(motifs[0])) if motifs else (None, '')
+
+
+def horizon_de_la_simulation(resultat):
+    """P102-13 — le masque d'horizon que la SIMULATION a employé : son origine
+    météo, ``'conception'`` (étape appliquée sur le profil du document),
+    ``'aucun'``, ou ``None`` quand le résultat n'en dit rien."""
+    meteo = (resultat or {}).get('meteo') if isinstance(resultat, dict) else None
+    meteo = meteo if isinstance(meteo, dict) else {}
+    origine = str((meteo.get('horizon') or {}).get('origine') or '')
+    if origine in _ORIGINES_EMPLOYEES:
+        return origine
+    appliquee, _motif = _etape_du_calcul(resultat, 'horizon')
+    if appliquee:
+        return 'conception'
+    return 'aucun' if meteo or appliquee is False else None
+
+
+def _methodes_employees(rapport):
+    """P102-13 — les deux libellés (matrice, horizon) et les notes qui disent ce
+    que la simulation a fait de ce que la conception porte."""
+    from .rapport.champs_lisibles import motif_lisible
+
+    matrice, horizon, notes = LIBELLE_METHODE_MATRICE, LIBELLE_METHODE_HORIZON, {}
+    appliquee, motif = rapport.get('matrice_employee') or (None, '')
+    if appliquee is False:
+        matrice += ' — non employée par la simulation'
+        notes['matrice'] = 'La simulation n’a pas employé cette matrice. %s' % (
+            motif_lisible(motif) if motif else '')
+    employe = rapport.get('horizon_employe')
+    if employe in ('aucun', 'dem_pvgis'):
+        horizon += ' — non employé par la simulation'
+        notes['horizon'] = (
+            'La simulation n’a pas employé ce profil : elle a employé le masque du '
+            'modèle de terrain de PVGIS.' if employe == 'dem_pvgis' else
+            'La simulation n’a employé aucun masque d’horizon.')
+    return matrice, horizon, notes
+
+
+def _note(texte):
+    return '<p class="note">%s</p>' % escape(texte.strip()) if texte else ''
 
 
 class RapportOmbrageRefuse(ValueError):
@@ -190,10 +251,13 @@ def _construire_rapport_ombrage(calepinage, *, langue=None, resultat=None,
     """
     from . import ombrage_chaines as _ombrage_chaines
     from .documents.gabarit_document import (
-        etat_de_conception, identite_du_calepinage, styles_de_societe,
+        etat_de_conception, identite_du_calepinage, reference_du_dossier,
+        styles_de_societe,
     )
     from .documents.libelles_document import libelle, resolution_langue
     from .electrique import TemperaturesInvalides, resultat_calepinage
+    from .etapes.thermique import SURFACES_DITES, SURFACES_DITES_DE
+    from .feuille_surface_terrain import genre_sans_toit
     from .rapport import RapportRefuse, verifier_etancheite
 
     roof_layout = getattr(calepinage, 'roof_layout', None)
@@ -225,10 +289,14 @@ def _construire_rapport_ombrage(calepinage, *, langue=None, resultat=None,
 
     pans = [p for p in (resultat.get('pose') or {}).get('pans') or ()
             if isinstance(p, dict)]
+    # Un champ au sol ou une ombrière seuls ne sont pas un « toit ».
+    genre = genre_sans_toit(roof_layout)
+    ce_lieu = SURFACES_DITES.get(genre, 'ce toit')
+    de_ce_lieu = SURFACES_DITES_DE.get(genre, 'de ce toit')
     if not pans:
         raise RapportOmbrageRefuse(
-            'Aucun pan posé : le rapport d’ombrage se rend par pan, et ce '
-            'toit n’en porte aucun.', champ='pose')
+            'Aucun pan posé : le rapport d’ombrage se rend par pan, et %s '
+            'n’en porte aucun.' % ce_lieu, champ='pose')
 
     acces_module = _ombrage_chaines.acces_par_module(roof_layout)
     ombrage_par_pan = {
@@ -249,12 +317,12 @@ def _construire_rapport_ombrage(calepinage, *, langue=None, resultat=None,
     methodes = {b['methode_acces'] for b in blocs if b['methode_acces']}
     if len(methodes) > 1:
         raise RapportOmbrageRefuse(
-            "Les pans de ce toit publient leur accès solaire par deux "
+            "Les pans %s publient leur accès solaire par deux "
             'méthodes qui ne se comparent pas (%s) : le rapport refuse de '
             'les imprimer côte à côte plutôt que de laisser croire à une '
             'mesure homogène.'
-            % ' / '.join(sorted(LIBELLE_METHODE_ACCES.get(m, m)
-                                for m in methodes)),
+            % (de_ce_lieu, ' / '.join(sorted(LIBELLE_METHODE_ACCES.get(m, m)
+                                             for m in methodes))),
             champ='methode_acces')
 
     horizon = roof_layout.get('horizonProfile')
@@ -277,6 +345,8 @@ def _construire_rapport_ombrage(calepinage, *, langue=None, resultat=None,
 
     return {
         'code': CODE_DOCUMENT,
+        'reference_pied': reference_du_dossier(
+            calepinage, produit_le=(identite or {}).get('produit_le')),
         'calepinage': getattr(calepinage, 'pk', None),
         'langue': langue_servie,
         'resolution_langue': resolution,
@@ -292,11 +362,13 @@ def _construire_rapport_ombrage(calepinage, *, langue=None, resultat=None,
         'matrice_12x24': matrice,
         'moyennes_mensuelles': _moyennes_mensuelles(matrice),
         'horizon': horizon,
+        'matrice_employee': _etape_du_calcul(resultat, 'ombrage_proche'),
+        'horizon_employe': horizon_de_la_simulation(resultat),
         'avertissements': [AVERTISSEMENT_SANS_COURSE_SOLEIL],
     }
 
 
-def _table_blocs(blocs, langue_libelle):
+def _table_blocs(blocs, langue_libelle, du_lieu='du toit'):
     from .rapport import nombre_tel_que_servi, valeur_imprimable
 
     lignes = []
@@ -314,9 +386,10 @@ def _table_blocs(blocs, langue_libelle):
         bloc_chaine = ''
         if chaine:
             bloc_chaine = (
-                '<p class="note">Chaîne la plus faible du toit : chaîne %s '
+                '<p class="note">Chaîne la plus faible %s : chaîne %s '
                 '— accès solaire %s %% (raison : %s)</p>'
-                % (escape(str(chaine.get('chaine', ''))),
+                % (escape(du_lieu),
+                   escape(str(chaine.get('chaine_affichee', chaine.get('chaine', '')))),
                    valeur_imprimable(_en_pourcent(chaine.get('acces_solaire'))),
                    escape(str(chaine.get('raison', '')))))
         lignes.append(
@@ -371,34 +444,44 @@ MOTIF_CARTE_PERIMEE = ('Carte de chaleur à rejoindre (conception modifiée '
                        'depuis le {date})')
 LEGENDE_CARTE = 'Carte de chaleur déposée le {date} pour cette conception'
 
-#: ACAL727 / ACAL726 c2b — UNE seule échelle sur la page : celle de l'image
-#: déposée (palette « atelier », bleu nuit → or, ``RAMPE_ATELIER`` de
-#: apps/web/src/lib/shadingEngine.ts, lue par ``couleurAccesActive``). Les
-#: stops (accès 0-1, RVB 0-255) sont ceux de ``exemple.stops_atelier`` du
-#: contrat partagé ; l'ancienne rampe rouge → jaune → vert (palette « site »,
-#: ``solarAccessColorRGB``) n'est plus imprimée sous cette image.
+#: Les stops de la palette « atelier » (bleu nuit → or, accès 0-1, RVB
+#: 0-255), miroir serveur de ``exemple.stops_atelier`` du contrat partagé.
+#: Plus lue en production depuis ACAL2161 (le rapport n'imprime plus de rampe,
+#: l'échelle est dans l'image) : seul le test de contrat la lit.
 STOPS_LEGENDE = ((0, (0x1f, 0x3b, 0x73)), (0.3, (0x2f, 0x8f, 0xa8)),
                  (0.5, (0x5e, 0xc4, 0xb6)), (0.72, (0xf3, 0xd3, 0x6a)),
                  (1, (0xf5, 0x9e, 0x0b)))
-LEGENDE_ECHELLE_BAS = '0 % — à l’ombre'
-LEGENDE_ECHELLE_HAUT = '100 % — plein soleil'
-LEGENDE_ECHELLE_PHRASE = ('Échelle fixe : la couleur se lit en valeur '
-                          'absolue, jamais relative à ce pan.')
+#: ACAL2161 — UNE seule échelle sur la page : celle que l'image porte déjà
+#: (``composerAvecLegende``, apps/web/src/scripts/roofPro11/legendeAcces.ts,
+#: peinte avec la palette ACTIVE qui a teint les modules). Le serveur ne sait
+#: pas quelle palette a servi et ne retouche jamais une image déposée : il ne
+#: dessine plus de rampe sous l'image, la phrase renvoie à celle de l'image.
+LEGENDE_ECHELLE_IMAGE = ('Échelle de couleur : celle imprimée dans l’image, '
+                         'sous la carte (fixe, de 0 % à l’ombre à 100 % plein '
+                         'soleil ; la couleur se lit en valeur absolue, jamais '
+                         'relative à ce pan).')
+#: ACAL2161 — l'instant (UTC) de la MISE EN PRODUCTION du lot (05/12/2026
+#: 23:24) qui a mis le bandeau d'échelle DANS l'image (ACAL1621,
+#: ``ajouterLegendeAuPng``, commit 49b195c1a9). Une
+#: image jointe avant (ou sans date) n'a aucune échelle : la phrase ci-dessus
+#: mentirait et une rampe dessinée par le serveur pourrait ne pas être la
+#: sienne (palette inconnue). Elle n'est pas imprimée : motif daté, à
+#: rejoindre. Instant du déploiement, pas du commit : une carte jointe entre
+#: les deux l'a été par l'ancien code, sans échelle.
+IMAGE_AVEC_ECHELLE_DEPUIS = datetime.datetime(
+    2026, 12, 5, 23, 24, tzinfo=datetime.timezone.utc)
+MOTIF_CARTE_SANS_ECHELLE = ('Carte de chaleur à rejoindre : celle jointe le '
+                            '{date} ne porte pas son échelle de couleur. '
+                            'Ouvrez l’atelier et joignez de nouveau l’image '
+                            'depuis le panneau Documents.')
 
 
-def _html_legende_acces():
-    """ACAL727 — la rampe fixe 0-100 % sous la carte (bornes du DOMAINE)."""
-    arrets = ', '.join(
-        'rgb(%d, %d, %d) %g%%' % (*rgb, acces * 100)
-        for acces, rgb in STOPS_LEGENDE)
-    return (
-        '<div class="ombrage-legende" style="height:10px;margin:6px 0 2px;'
-        'background:linear-gradient(to right, %s)"></div>'
-        '<table class="ombrage-legende-bornes" style="width:100%%"><tr>'
-        '<td>%s</td><td style="text-align:right">%s</td></tr></table>'
-        '<p class="note">%s</p>'
-        % (arrets, escape(LEGENDE_ECHELLE_BAS), escape(LEGENDE_ECHELLE_HAUT),
-           escape(LEGENDE_ECHELLE_PHRASE)))
+def _image_porte_son_echelle(moment):
+    if moment is None:
+        return False
+    if moment.tzinfo is None:
+        return moment >= IMAGE_AVEC_ECHELLE_DEPUIS.replace(tzinfo=None)
+    return moment >= IMAGE_AVEC_ECHELLE_DEPUIS
 
 
 def _date_de_depot(moment):
@@ -432,6 +515,9 @@ def html_carte_de_chaleur(calepinage):
         if not image_est_fraiche(piece, calepinage):
             return '<p class="note">%s</p>' % escape(
                 MOTIF_CARTE_PERIMEE.format(date=date))
+        if not _image_porte_son_echelle(getattr(piece, 'created_at', None)):
+            return '<p class="note">%s</p>' % escape(
+                MOTIF_CARTE_SANS_ECHELLE.format(date=date))
         data_uri = derniere_image_encodee(calepinage, genre='ombrage')
     except Exception:  # image omise, jamais rapport cassé
         logger.warning("html carte de chaleur : échec ignoré, comportement dégradé", exc_info=True)
@@ -444,10 +530,11 @@ def html_carte_de_chaleur(calepinage):
     if not data_uri:
         return '<p class="note">%s</p>' % escape(MOTIF_CARTE_ABSENTE)
     return ('<img class="ombrage-image" style="max-width:100%%" src="%s" '
-            'alt="Carte de chaleur d’ombrage"><p class="note">%s</p>%s'
+            'alt="Carte de chaleur d’ombrage"><p class="note">%s</p>'
+            '<p class="note">%s</p>'
             % (escape(data_uri, quote=True),
                escape(LEGENDE_CARTE.format(date=date)),
-               _html_legende_acces()))
+               escape(LEGENDE_ECHELLE_IMAGE)))
 
 
 def _table_moyennes_mensuelles(moyennes):
@@ -484,6 +571,8 @@ def _html_du_rapport_ombrage(calepinage, **options):
     """L'UNIQUE mise en page du rapport d'ombrage."""
     from .documents.gabarit_document import document_html, page_de_garde_html
     from .documents.libelles_document import libelle, libelles_de_garde
+    from .etapes.thermique import SURFACES_DITES_DE
+    from .feuille_surface_terrain import genre_sans_toit
 
     rapport = _construire_rapport_ombrage(calepinage, **options)
     langue = rapport['langue']
@@ -492,22 +581,26 @@ def _html_du_rapport_ombrage(calepinage, **options):
         rapport['identite'], rapport['site'], rapport['provenance'],
         rapport['styles'], libelles=libelles_de_garde(langue))]
 
+    matrice_dite, horizon_dit, notes = _methodes_employees(rapport)
     corps.append(
         '<section><h2>%s</h2><p class="note">Méthode : %s ; matrice : %s ; '
         'horizon : %s.</p>%s</section>'
         % (escape(libelle('ombrage', langue)),
            escape(LIBELLE_METHODE_ACCES.get(rapport['methode_acces'],
                                             'non disponible')),
-           escape(LIBELLE_METHODE_MATRICE), escape(LIBELLE_METHODE_HORIZON),
-           _table_blocs(rapport['blocs'], langue)))
+           escape(matrice_dite), escape(horizon_dit),
+           _table_blocs(rapport['blocs'], langue, SURFACES_DITES_DE.get(
+               genre_sans_toit(getattr(calepinage, 'roof_layout', None)),
+               'du toit'))))
 
-    corps.append('<section><h2>Matrice d’ombrage horaire (12 × 24)</h2>%s'
-                 '</section>' % _table_matrice(rapport['matrice_12x24']))
+    corps.append('<section><h2>Matrice d’ombrage horaire (12 × 24)</h2>%s%s'
+                 '</section>' % (_note(notes.get('matrice')),
+                                 _table_matrice(rapport['matrice_12x24'])))
     corps.append('<section><h2>Moyennes mensuelles d’accès solaire</h2>%s'
                  '</section>' % _table_moyennes_mensuelles(
                      rapport['moyennes_mensuelles']))
-    corps.append('<section><h2>Profil d’horizon</h2>%s</section>'
-                 % _table_horizon(rapport['horizon']))
+    corps.append('<section><h2>Profil d’horizon</h2>%s%s</section>'
+                 % (_note(notes.get('horizon')), _table_horizon(rapport['horizon'])))
 
     corps.append('<section><h2>Carte de chaleur</h2>%s</section>'
                  % html_carte_de_chaleur(calepinage))
@@ -521,7 +614,7 @@ def _html_du_rapport_ombrage(calepinage, **options):
         ''.join(corps), titre=libelle(CODE_DOCUMENT, langue),
         styles=rapport['styles'], provenance=rapport['provenance'],
         mentions=[rapport['resolution_langue']['mention']],
-        langue=langue, etat=rapport.get('etat'))
+        reference=rapport.get('reference_pied'), langue=langue, etat=rapport.get('etat'))
 
 
 def rendre_rapport_ombrage(calepinage, *, company=None, **options):

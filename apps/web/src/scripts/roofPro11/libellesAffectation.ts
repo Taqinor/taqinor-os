@@ -16,9 +16,10 @@ export function affectationGroupKey(row: AffectationRow, mode: AffectationMode):
   return `o${row.onduleur ?? 1}m${row.mppt}`;
 }
 
-/** Libellé lisible d'un groupe, pour la légende. */
+/** Libellé lisible d'un groupe, pour la légende. D-ACAL-315 « sans trou » : le numéro AFFICHÉ est celui de la ligne
+ *  (`chaine_affichee`, servi par le serveur ou posé par la proposition de l'ERP) ; `chaine` reste l'identifiant. */
 export function affectationGroupLabel(row: AffectationRow, mode: AffectationMode): string {
-  if (mode === 'chaine') return row.chaine == null ? 'Non affecté' : `Chaîne ${row.chaine}`;
+  if (mode === 'chaine') return row.chaine == null ? 'Non affecté' : `Chaîne ${row.chaine_affichee ?? row.chaine}`;
   if (row.mppt == null) return 'Non affecté';
   return row.onduleur == null ? `MPPT ${row.mppt}` : `Onduleur ${row.onduleur} — MPPT ${row.mppt}`;
 }

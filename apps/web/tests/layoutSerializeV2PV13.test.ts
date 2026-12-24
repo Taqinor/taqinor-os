@@ -85,7 +85,7 @@ describe('PV13 — la v2 AJOUTE sans rien retirer', () => {
     const l = serializeLayout(ctx, 9000);
     expect(l.version).toBe(2);
     expect(l.result).toBeDefined();
-    expect(l.scenario).toBe('reseau'); // défaut
+    expect(l.scenario).toBeUndefined(); // aucun défaut : le lead décide
     expect(l.panelWatt).toBe(PANEL2_WATT);
     expect(l.battery).toBeNull();
     expect(l.source).toBe('lead');
@@ -161,7 +161,11 @@ describe('PV13 — deserializeLayout ignore les ajouts v2', () => {
     expect(back.length).toBe(2);
     expect(back[0].vertices).toEqual(z1.vertices);
     expect(back[0].obstacles).toEqual(z1.obstacles);
-    expect(back[0].neededPanels).toBe(12);
+    // D-ACAL-318 : un pan automatique ne range aucun nombre demandé ; un nombre tapé le range.
+    expect(l.zones[0]).not.toHaveProperty('neededPanels');
+    expect(l.zones[1].neededPanels).toBe(8);
+    expect(back[0].neededPanels).toBe(0);
+    expect(back[0].neededAuto).toBe(true);
     expect(back[1].neededPanels).toBe(8);
     expect(back[1].neededAuto).toBe(false);
     expect(back[1].roofType).toBe('pitched');

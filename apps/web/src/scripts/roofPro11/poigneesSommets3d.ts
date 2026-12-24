@@ -6,6 +6,9 @@ import type { Map as CarteMapLibre } from 'maplibre-gl';
 import { DEG2M, DEG2RAD } from './constants';
 import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; // H6 — vue client : aucune poignée
 
+/** Les noms des zones interdites / réservées, écrits sur la carte (posés par roof-tool-pro11.ts). */
+const CALQUE_REPERES_ZONES = 'rp9-zones-label';
+
 export interface PoigneeSommet { idx: number; x: number; y: number; z: number }
 export interface PoigneeEcran { idx: number; x: number; y: number }
 
@@ -76,7 +79,13 @@ export function creerPoignees3d(map: CarteMapLibre) {
     masquer(): () => void {
       const g = groupe;
       if (g) g.visible = false;
-      return () => { if (g) g.visible = incline(); };
+      // P97-03 — l'image part au client (page, PDF) : le repère interne des zones réservées n'y figure pas.
+      const reperes = map.getLayer?.(CALQUE_REPERES_ZONES) ? map.getLayoutProperty(CALQUE_REPERES_ZONES, 'visibility') ?? 'visible' : null;
+      if (reperes) map.setLayoutProperty(CALQUE_REPERES_ZONES, 'visibility', 'none');
+      return () => {
+        if (g) g.visible = incline();
+        if (reperes) map.setLayoutProperty(CALQUE_REPERES_ZONES, 'visibility', reperes);
+      };
     },
   };
 }

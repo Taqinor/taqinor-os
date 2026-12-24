@@ -10,6 +10,7 @@
         affiche « Calepinage introuvable », jamais une erreur générique. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { champsOuverts } from '../../../test/fixtures/lectureSeule'
 import { MemoryRouter } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -24,6 +25,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import CheminementCables from './CheminementCables'
 import { celluleLongueur, libelleCote, libelleOrigine } from './CheminementCables.helpers'
 import { documentContrat, fichierContrat } from '../../../test/fixtures/contractSamples'
+import { serveurEntree } from '../../../test/fixtures/serveurEntreeElectrique'
 
 const servir = (data) => { calepinageApi.calepinages.troncons.mockResolvedValue({ data }) }
 const refuser404 = () => {
@@ -135,6 +137,9 @@ describe('CheminementCables (CALX229)', () => {
 
     expect(await screen.findByTestId('calx229-total-dc')).toHaveTextContent('0,70 %')
     expect(screen.getByTestId('calx229-total-ac')).toHaveTextContent('1,18 %')
+    // Lot 69 (Y8) — des mots de vendeur, pas de développeur.
+    expect(document.body).toHaveTextContent('La longueur des câbles et la tension perdue en route')
+    expect(document.body.textContent).not.toMatch(/serveur|côté écran|tronçon par tronçon/)
   })
 
   it('ACAL874 — les chutes DC/AC cumulées, la section et la longueur de chaque tronçon portent leur « ? » (phrase du registre, valeur servie)', async () => {
@@ -165,6 +170,9 @@ describe('CheminementCables (CALX229)', () => {
     rendre()
 
     expect(await screen.findByTestId('calx229-vide')).toBeInTheDocument()
+    // P102-03 — aucun champ de longueur ici : le lien mène à la case, dans « Saisies électriques ».
+    expect(screen.getByRole('link', { name: 'Saisir les longueurs' }).getAttribute('href'))
+      .toMatch(/^\/calepinage\/[^/?]+\?onglet=saisies-electriques&champ=acal153-champ-dc_m$/)
     expect(await screen.findByTestId('calx229-omission-0')).toHaveTextContent(
       CONTRAT.exemple_vide.omissions[0].motif,
     )
@@ -244,6 +252,24 @@ describe('CheminementCables (CALX229)', () => {
     await waitFor(() => expect(calepinageApi.calepinages.troncons.mock.calls.length).toBeGreaterThan(avant))
   })
 
+  it('lot 69 — le parcours d’un autre pan, enregistré dans un autre onglet, n’est pas perdu', async () => {
+    const exemple = documentContrat('calepinage', 'calepinage_entree_electrique').exemple
+    servir(CONTRAT.exemple)
+    calepinageApi.calepinages.layout.mockResolvedValue({ data: {
+      roof_layout: { zones: [{ id: 'z1', label: 'Pan Sud', geometry: { panels: [{ n: 1, cx: 0.5, cy: 0.5 }] } }] }, empreinte_document: 'E0',
+    } })
+    const { etat, ecrireAilleurs } = serveurEntree(
+      calepinageApi.calepinages, exemple, { ...exemple.entree, cheminement: { descente_m: 4 } })
+    rendre()
+    const motif = await screen.findByTestId('acal641-motif-z1')
+    const ailleurs = { motif_parcours: 'aller_retour' }
+    ecrireAilleurs({ cheminement: { descente_m: 4, pans: { z2: ailleurs } } })
+    fireEvent.change(motif, { target: { value: 'aller_retour' } })
+    fireEvent.click(screen.getByTestId('acal641-enregistrer'))
+    await waitFor(() => expect(etat.entree.cheminement.pans.z1).toEqual(expect.objectContaining(ailleurs)))
+    expect(etat.entree.cheminement.pans.z2).toEqual(ailleurs)
+  })
+
   it('ACAL1547 : le point de collecte enregistré est relu et affiché (« Module n° 2 »), pas « non choisi »', async () => {
     servir(CONTRAT.exemple)
     calepinageApi.calepinages.layout.mockResolvedValue({ data: {
@@ -259,6 +285,19 @@ describe('CheminementCables (CALX229)', () => {
     const point = await screen.findByTestId('acal641-point-z1')
     expect(point).toHaveValue('1')
     expect(point.selectedOptions[0]).toHaveTextContent('Module n° 2')
+  })
+
+  it('lecture seule (lot 69) : ni tracé proposé, ni parcours de pan modifiable', async () => {
+    servir(CONTRAT.exemple)
+    calepinageApi.calepinages.layout.mockResolvedValue({ data: {
+      roof_layout: { zones: [{ id: 'z1', label: 'Pan Sud', geometry: { panels: [{ n: 1, cx: 0.5, cy: 0.5 }] } }] },
+      empreinte_document: 'E0',
+    } })
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { entree: {} } })
+    render(<MemoryRouter><CheminementCables calepinageId={12} lectureSeule /></MemoryRouter>)
+    await screen.findByTestId('acal641-motif-z1')
+    expect(champsOuverts(screen.getByTestId('calx229-panneau'))).toEqual([])
+    expect(screen.getByTestId('acal472-proposer')).toBeDisabled()
   })
 
   it('ACAL641 : un refus 400 s’affiche SOUS le champ du pan', async () => {

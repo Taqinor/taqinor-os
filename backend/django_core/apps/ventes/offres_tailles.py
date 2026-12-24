@@ -2019,7 +2019,7 @@ def _layout_de_la_taille(devis, contexte, nb_panneaux, modules,
                              if module_kwh > 0 else {'declaree': True})
     else:
         layout['battery'] = None
-    layout['scenario'] = ('avec_batterie' if layout['battery'] else 'reseau')
+    layout.update(scenario='avec_batterie' if layout['battery'] else 'reseau', scenarioSource='choix')  # lot 73, D1
     return layout
 
 

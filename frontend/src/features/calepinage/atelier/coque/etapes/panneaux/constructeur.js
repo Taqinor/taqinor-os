@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { formatNumber } from '../../../../../../lib/format'
-import { totalPose } from '../../../../surfacePose'
+import { estPanTrace, totalPose } from '../../../../surfacePose'
 import { useGardeReleve } from '../../../../gardeReleve' // lot 53 — LA garde du relevé de l'atelier
 
 /* ============================================================================
@@ -74,6 +74,19 @@ const kwcDuTexte = (texte) => {
   return /\d/.test(texte ?? '') && Number.isFinite(n) ? n : null
 }
 
+/** GUIDE-PUISSANCE — des panneaux enregistrés sans aucun kWc servi (modèle pas encore choisi). */
+export const sansKwcServi = (pose) => pose?.total_modules > 0 && pose.kwc == null
+
+/** La pose DITE par Résultats avant le calcul : la servie, sauf quand l'écran seul la connaît (rien d'enregistré, ou aucun kWc
+    servi au MÊME compte) — alors ses chiffres sont ceux de `usePoseVivante`, la source de la bande Panneaux. */
+export function donneesALEcran(data, poseEcran) {
+  const panneaux = poseEcran?.panneaux
+  const nonEnregistree = data?.pose?.total_modules === 0 && panneaux > 0
+  if (!nonEnregistree && !(sansKwcServi(data?.pose) && panneaux === data.pose.total_modules)) return data
+  const kwc = kwcDuTexte(poseEcran.kwc)
+  return { ...data, pose: { ...data.pose, total_modules: panneaux, kwc: kwc > 0 ? kwc : null } }
+}
+
 /** R26-5 — la phrase des deux tailles de la bande Panneaux. La carte du constructeur ne compte que le pan actif : sa phrase
     opposait CE pan à la conception du site (« votre pose en compte 4,97 kWc » pour un site de 17,75 kWc), un faux écart.
     Le site compte plus que ce pan (`site`, lu sur le document) : la comparaison se fait TOTAL contre TOTAL, par le prédicat
@@ -120,6 +133,30 @@ export function usePoseVivante(actif, builderApi = null) {
     }
   }, [actif, lire, parDocument, garde])
   return actif ? pose : null
+}
+
+const nomDuPan = (zone) => (typeof zone?.label === 'string' ? zone.label.trim() : '')
+
+/**
+ * M1 — l'étape Panneaux parle du pan OUVERT (`activeAreaId`), pas du toit entier : à la réouverture il peut être vide alors que
+ * la pose est sur un autre pan. Rend `{ nom, designation, autres: [{ nom, panneaux, moduleId }], ailleurs }`, lu dans le document ;
+ * `null` quand il n'y a qu'un pan tracé ou que le pan ouvert n'a pas de nom (« ce toit » reste alors juste).
+ * `ailleurs` : « 8 panneaux posés sur Zone 1 », vide quand aucun autre pan ne porte de panneau.
+ */
+export function contextePan(document) {
+  const zones = Array.isArray(document?.zones) ? document.zones : []
+  const actif = zones.find((z) => z?.id != null && z.id === document.activeAreaId)
+  const nom = nomDuPan(actif)
+  if (!nom || zones.filter(estPanTrace).length < 2) return null
+  const autres = zones.filter((z) => z !== actif)
+    .map((z) => ({ nom: nomDuPan(z) || 'un autre pan', panneaux: totalPose({ zones: [z] }).toit.panneaux, moduleId: z?.geometry?.moduleId ?? null }))
+    .filter((a) => a.panneaux > 0)
+  return {
+    nom,
+    designation: /^pan\b/i.test(nom) ? nom : `le pan ${nom}`,
+    autres,
+    ailleurs: autres.map((a) => `${a.panneaux} ${a.panneaux > 1 ? 'panneaux posés' : 'panneau posé'} sur ${a.nom}`).join(' · '),
+  }
 }
 
 /**
@@ -378,6 +415,9 @@ export const gestes = {
     const champ = $('rp9-need-input')
     if (!champ || champ.disabled) return false
     poserEtDire(champ, n, 'input')
+    // « change » VALIDE la saisie : sans lui le script la croit en cours, les appuis suivants se fondent dans le même pas
+    // d'Annuler (et, l'historique vidé entre-temps, n'en ont aucun : Annuler reste grisé).
+    poserEtDire(champ, n, 'change')
     return true
   },
   /** T4-X7-012 (décision du 25/11 : « Add a button ») — un panneau de moins sur le pan : le besoin ramené à la pose
@@ -386,6 +426,8 @@ export const gestes = {
       champ affiche le besoin de la facture (T4-X8-012), « − » y laissait la pose inchangée quand ce besoin dépasse ce
       qui tient. Le script ne descend jamais sous 1 (`clampNeeded`). */
   retirerUnPanneau: (pose) => (Number.isInteger(pose) && pose >= 2 ? gestes.besoin(pose - 1) : false),
+  /** P98-07 — un panneau de plus, par le même champ : le script borne à ce qui tient sur le pan. */
+  ajouterUnPanneau: (pose) => (Number.isInteger(pose) && pose >= 0 ? gestes.besoin(pose + 1) : false),
   heure: (h) => {
     const champ = $('rp9-sun-hour')
     if (!champ) return false

@@ -24,6 +24,7 @@ from django.test import SimpleTestCase, TestCase, TransactionTestCase
 
 from core.models import BackgroundJob
 
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from . import test_calx5_simulation as calx5
 from .test_api_liste import BaseApiCalepinage
 from .test_api_moteur import DOCUMENT, URL, CoutFactice
@@ -468,7 +469,11 @@ class DernierEchecServiSansBaseTest(SimpleTestCase):
         self._echec_de_la_relance()
         etat = self._etat()
         self.assertEqual(sorted(etat), sorted(self.attendu))
-        self.assertEqual(etat, self.attendu)
+        # Lot 73 (P87-2) — ``le`` est l'heure réelle de l'échec : présente, et hors de la comparaison au contrat.
+        self.assertTrue(etat['dernier_echec'].pop('le'))
+        sans_heure = {k: v for k, v in self.attendu['dernier_echec'].items() if k != 'le'}
+        attendu = {**self.attendu, 'dernier_echec': sans_heure}
+        self.assertEqual(etat, attendu)
 
     def test_un_calcul_en_cours_ne_redit_pas_l_echec(self):
         self._echec_de_la_relance()
@@ -589,7 +594,7 @@ class EmpreinteOnduleurProposeTest(TestCase):
 class EmpreinteOnduleurProposeSansBaseTest(SimpleTestCase):
     """Lot 70 — sans base : le matériel que ``simuler_pose`` passe à la simulation (module 1 du moteur,
     onduleur cédé au devis) et celui que relit le verdict de péremption (``electrique.
-    empreinte_simulation_du_jour``, comparée à ``resultat.simulation.hash_entree``) donnent la MÊME
+    _entrees_de_simulation``, l'empreinte comparée à ``resultat.simulation.hash_entree``) donnent la MÊME
     empreinte quand la conception rangée porte ce module. Seuls le catalogue, la conception, l'onduleur
     du devis et la grille horaire de la société sont des doublures ; la résolution est réelle."""
 
@@ -626,10 +631,12 @@ class EmpreinteOnduleurProposeSansBaseTest(SimpleTestCase):
                 mock.patch.object(pose_pour_moteur, 'onduleur_du_devis', return_value=7), \
                 mock.patch.object(pose_pour_moteur, '_manquants', side_effect=arret):
             pose_pour_moteur.simuler_pose(pivot, materiel={'module': 1, 'onduleur': 2})
-            donnees, document, materiel, _ = electrique._entrees_de_simulation(pivot, materiel=simules[0])
-            rangee = empreinte_simulation(pivot, document=document, donnees=donnees, materiel=materiel,
-                                          reglages=calx5.REGLAGES)
-            relue = electrique.empreinte_simulation_du_jour(pivot)
+            rangee, relue = (
+                empreinte_simulation(pivot, document=document, donnees=donnees, materiel=materiel,
+                                     reglages=calx5.REGLAGES)
+                for donnees, document, materiel, _ in (
+                    electrique._entrees_de_simulation(pivot, materiel=simules[0]),
+                    electrique._entrees_de_simulation(pivot)))
             relu = electrique.resoudre_materiel(pivot.company, {}, calepinage=pivot)
         return simules[0], relu, rangee, relue
 
@@ -638,6 +645,46 @@ class EmpreinteOnduleurProposeSansBaseTest(SimpleTestCase):
         self.assertEqual(simule['produits'], {'module': 1, 'onduleur': 7, 'optimiseur': None})
         self.assertEqual(relu['produits'], simule['produits'])
         self.assertEqual(rangee, relue)
+
+
+class PoseALaMainSansBaseTest(SimpleTestCase):
+    """ACAL2167 (D-ACAL-318) — l'outil n'écrit plus ``neededPanels`` pour un pan automatique : « posé à la
+    main » se lit pareil sur le document qui le porte encore et sur celui qui ne le porte plus."""
+
+    @staticmethod
+    def _pan(poses, demandes=None, auto=True, marque=None):
+        geometrie = {'count': poses}
+        if marque is not None:
+            geometrie['poseManuelle'] = marque
+        pan = {'neededAuto': auto, 'geometry': geometrie}
+        if demandes is not None:
+            pan['neededPanels'] = demandes
+        return pan
+
+    def _lue(self, *pans):
+        from apps.calepinage.services.pose_pour_moteur import _a_la_main
+        return _a_la_main({'zones': list(pans)}, sum(pan['geometry']['count'] for pan in pans))
+
+    def test_pan_automatique_sans_nombre_a_cote_d_un_pan_a_la_main_d_avant_la_marque(self):
+        manuel = self._pan(8, 8, auto=False)
+        self.assertIs(self._lue(self._pan(12, 12), manuel), False)  # ancien document
+        self.assertIs(self._lue(self._pan(12), manuel), False)  # le même, sans le nombre (l'ancienne somme : vrai)
+        self.assertIs(self._lue(self._pan(12, marque=False), manuel), False)  # le pan automatique réédité, marqué
+        # Une vraie différence sur le pan réglé à la main se lit toujours, avec ou sans le nombre du pan automatique.
+        for automatique in (self._pan(12, 12), self._pan(12)):
+            self.assertIs(self._lue(automatique, self._pan(7, 8, auto=False)), True)
+
+    def test_document_ancien_qui_porte_ses_nombres_garde_sa_reponse(self):
+        # L'outil le réécrit tel quel tant que le pan n'est pas édité : 10 posés pour 14 demandés reste vrai…
+        self.assertIs(self._lue(self._pan(10, 14)), True)
+        self.assertIs(self._lue(self._pan(10, 14), self._pan(8, 8)), True)
+        self.assertIs(self._lue(self._pan(10, 14), self._pan(8, marque=False)), True)  # …même si l'AUTRE pan est édité
+        self.assertIs(self._lue(self._pan(12, 12)), False)
+
+    def test_document_nouveau_la_marque_fait_foi_avec_ou_sans_le_nombre(self):
+        for demandes in (None, 14):
+            self.assertIs(self._lue(self._pan(10, demandes, marque=False)), False)
+            self.assertIs(self._lue(self._pan(10, demandes, marque=False), self._pan(8, marque=True)), True)
 
 
 class PoseServieKwcTest(BaseApiCalepinage):
@@ -661,6 +708,28 @@ class PoseServieKwcTest(BaseApiCalepinage):
             pose = pose_servie(self.company, calepinage.pk)
         self.assertEqual(pose['nb_panneaux'], 12)
         self.assertAlmostEqual(pose['kwc'], 12 * 710 / 1000)
+
+    def test_acal2175_un_champ_au_sol_porte_le_compte_de_sa_pose(self):
+        """ACAL2175 — un champ au sol (``zones`` vide, pose dans ``poseSurfaces``) n'a aucun compte
+        demandé par la facture : sa pose, même incomplète pour la simulation, donne la taille
+        (``a_la_main``), avec son compte RÉEL. Sans panneau posé : rien ; un toit garde sa marque."""
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.services.pose_pour_moteur import pose_servie
+
+        def servie(poses, zones=()):
+            layout = {'version': 2, 'pin': {'lat': 33.5731, 'lng': -7.5898}, 'zones': list(zones), 'poseSurfaces': [{
+                'id': 'champ-1', 'kind': 'sol', 'label': 'Champ', 'moduleWc': 710, 'tiltDeg': 20,
+                'rowAzimuthDeg': 90, 'engine': {'modules': poses}}]}
+            calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Pose 2175',
+                                                   roof_layout=layout, layout_hash='e' * 64)
+            pose = pose_servie(self.company, calepinage.pk)
+            return pose['nb_panneaux'], pose['complete'], pose['a_la_main']
+
+        toit = copy.deepcopy(calx5.LAYOUT)['zones'][0]
+        toit['geometry']['poseManuelle'] = False
+        self.assertEqual(servie(408), (408, False, True))
+        self.assertEqual(servie(0), (0, False, False))
+        self.assertEqual(servie(408, [toit]), (420, False, False))  # toit posé par l'outil : sa marque décide
 
     def test_acal2095_le_couple_est_juge_sur_les_chaines_de_la_pose(self):
         """ACAL2095 — ``refus_du_couple_sur_la_pose`` : aucun refus pour une pose dont les chaînes

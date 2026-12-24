@@ -57,11 +57,17 @@ def refus_numeros(conception, imposee):
     """Les refus ``[(champ, phrase)]`` d'une affectation NORMALISÉE ; un par chaîne et par champ."""
     if getattr(conception, 'micro_seul', False):
         return []
+    from . import chaines
+    from .numeros_chaines import numeros_affichage
+
     nombre, n_mppt = _bornes(conception)
-    refus, vus = [], set()
+    refus, vus, rangs = [], set(), None
     for ligne in imposee or ():
         chaine, onduleur, mppt = ligne.get('chaine'), ligne.get('onduleur'), ligne.get('mppt')
-        etiquette = 'Chaîne %s' % chaine if chaine is not None else 'Module « %s »' % ligne.get('module')
+        if chaine is not None and rangs is None:  # D-ACAL-315 — le numéro affiché, table entière
+            rangs = numeros_affichage(chaines.affectation(conception, imposee=imposee))
+        etiquette = ('Chaîne %s' % rangs.get(chaine, chaine) if chaine is not None
+                     else 'Module « %s »' % ligne.get('module'))
         onduleur_faux = bool(nombre and onduleur is not None and not 1 <= onduleur <= nombre)
         if onduleur_faux and ('onduleur', etiquette) not in vus:
             vus.add(('onduleur', etiquette))

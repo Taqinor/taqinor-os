@@ -23,9 +23,13 @@ logger = logging.getLogger(__name__)
 
 #: D-ACAL-109 / D-ACAL-110 : une conception désignée garde ses deux options et dit l'arrondi
 #: (forme rangée changée : toute conception rangée est périmée et refaite par le filet).
-VERSION_MOTEUR = 'moteur-unique-3'
+#: D-ACAL-324 : sans batterie, le bilan de la simulation à jour remplace la journée moyenne (idem).
+VERSION_MOTEUR = 'moteur-unique-4'
 CODE_LOCALISATION = 'localisation_inconnue'
 MESSAGE_LOCALISATION = 'Ville inconnue du moteur : renseigner la ville ou le point GPS du lead.'
+#: Lot 69 (ville-inconnue) — une ville tapée qu'aucune table ne situe.
+MESSAGE_VILLE_INTROUVABLE = ('Ville du lead « %s » non reconnue : corrigez la ville de la fiche ou '
+                             'posez le point GPS.')
 #: T4-X9-013 — le même refus pour un calepinage SANS lead : son entrée ne porte aucun lieu.
 MESSAGE_LOCALISATION_SANS_LEAD = ("Sans lead, l'atelier ne calcule pas de conception : la production "
                                   'vient de la simulation de la pose.')
@@ -212,7 +216,7 @@ def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_
         resultat.pose_a_produire = (calepinage_id, pose)
     elif plan_par_defaut_ouvert(calepinage_id, entrees.marche):
         resultat.plan_a_produire = lead
-    refus = refus_localisation(lead)
+    refus = refus_localisation(lead, entrees.marche, situe_par_la_pose=bool(pose and pose['complete']))
     if refus is None:
         calcul = {'residentiel': _residentiel, 'agricole': _agricole}.get(entrees.marche, _ci)
         if taille_de_la_pose and not pose['a_la_main'] and not pose.get('module_produit'):
@@ -222,7 +226,12 @@ def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_
         if taille_de_la_pose:
             # ACAL2095 / D-ACAL-278 — la pose qui donne la taille juge le couple : son compte, SES chaînes.
             from apps.ventes.conception.porte_calepinage import cablage_de_la_pose
-            calcul = partial(calcul, pose_cablee=cablage_de_la_pose(company, calepinage_id))
+            calcul = partial(calcul, pose_cablee=cablage_de_la_pose(company, calepinage_id),
+                             nb_de_la_pose=pose['nb_panneaux'])
+        elif pose is not None and entrees.marche == 'residentiel' and (
+                imposes or {}).get('nb_panneaux') == pose['nb_panneaux']:
+            # P100-03 — l'aperçu du devis renvoie le compte de SA pose, même incomplète : pas une saisie.
+            calcul = partial(calcul, nb_de_la_pose=pose['nb_panneaux'])
         refus = _calcul_et_repli(resultat, calcul, (lead, company, entrees), toit, imposes, designes)
     if refus is not None:
         resultat.etat, resultat.refus = 'refus', refus
@@ -232,9 +241,11 @@ def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_
     from apps.ventes.compatibilites import froid_du_lead
     froid = None if entrees.marche == 'agricole' else froid_du_lead(lead)
     resultat.blocs = blocs_du_moteur(resultat.etude_params)
-    from apps.ventes.conception.suppositions import suppositions_de
+    from apps.ventes.conception.suppositions import signaler_la_grande_taille, suppositions_de
+    from apps.ventes.horaire.bilan_sans_batterie import supposition_journee_moyenne
     resultat.suppositions = (suppositions_de(resultat, froid=froid) + resultat.designations_ecartees
-                             + resultat.suppositions_plan)
+                             + resultat.suppositions_plan + supposition_journee_moyenne(resultat)
+                             + signaler_la_grande_taille(resultat))
     resultat.option_retenue, options = V.options(resultat)
     resultat.valeurs = {option: V.valeurs(resultat, option, investissement, froid=froid, company=company)
                         for option in options}
@@ -350,6 +361,31 @@ def _compte_designe(lead, company, toit, imposes, dimensionner, scenario=None, a
     return dict(imposes, nb_panneaux=nombre, **complets), scenario
 
 
+#: ACAL2175 — des panneaux posés dont aucun produit ne se déduit : ce qui manque, et où le choisir.
+MESSAGE_PANNEAU_DE_LA_POSE = ("Panneau non choisi pour les %d panneaux posés, et aucun panneau du catalogue ne peut "
+                              "être retenu à sa place : choisissez le panneau du champ au sol (ou du toit) dans le "
+                              "calepinage.")
+
+
+def _panneau_de_la_pose(lead, company, toit, imposes, dimensionner):
+    """ACAL2175 — ``imposes`` d'une pose SANS module choisi. La règle en place d'abord (le résolveur : panneau
+    par défaut de la société, sinon 710 Wc) : rien n'est ajouté, ``preparer_imposition`` la refait et la DIT.
+    Là où elle ne trouve rien, le module que le moteur choisirait (:func:`_compte_designe`), le compte reste.
+    Sinon un refus qui dit où choisir le panneau."""
+    from apps.ventes.domain import resolution_catalogue as rc
+    from apps.ventes.domain.taille import AutoDevisError
+
+    if rc.resoudre_panneau(company, rc.vivier(company)).statut == rc.STATUT_UNIQUE:
+        return imposes
+    try:  # lead sans facture : le moteur n'a pas de module à proposer, ce n'est pas le motif à dire
+        module = _compte_designe(lead, company, toit, imposes, dimensionner)[0].get('panneau_produit_id')
+    except AutoDevisError:
+        module = None
+    if not module:
+        raise AutoDevisError(MESSAGE_PANNEAU_DE_LA_POSE % imposes['nb_panneaux'], field='panneau_produit_id')
+    return dict(imposes, panneau_produit_id=module)
+
+
 def pose_reelle(company, calepinage_id, marche):
     """ADEV149 — la pose servie (façade du calepinage) quand la branche est OUVERTE :
     niveau de règles courant ≥ 15 (``REGLES_POSE_REELLE_2111``, activé par le
@@ -459,6 +495,15 @@ def _base_de_la_pose(resultat, devis, company):
         return
     resultat.productible_pose = servi
     devis.productible_pose_moteur = servi
+    # D-ACAL-324 — sans batterie, l'étude lit aussi le BILAN de cette simulation (ou dit pourquoi non).
+    from apps.ventes.horaire.bilan_sans_batterie import ATTRIBUT_BILAN
+    from apps.ventes.selectors_calepinage import bilan_sans_batterie_de_la_pose
+    try:
+        bilan = bilan_sans_batterie_de_la_pose(calepinage_id, company)
+    except Exception:  # noqa: BLE001 — la journée moyenne reste, et c'est dit (D-ENF22-BLE001)
+        logger.warning('Bilan sans batterie de la pose non lu (moteur unique)', exc_info=True)
+        bilan = None
+    setattr(devis, ATTRIBUT_BILAN, bilan)
 
 
 def sans_cles_interdites(noeud):
@@ -508,11 +553,18 @@ def lead_du_calepinage(calepinage, company):
     return lead
 
 
-def refus_localisation(lead):
+def refus_localisation(lead, marche=None, *, situe_par_la_pose=False):
+    """Le refus nommé d'un lead sans lieu, ou (lot 69) d'une ville tapée qui ne mène à aucune ville
+    de référence, sans point GPS : le calcul la prenait en silence pour Casablanca. Une pose
+    complète situe le chantier ; l'agricole garde sa règle."""
     from apps.crm.selectors import ville_effective
+    from apps.ventes.domain.ville_production import ville_introuvable
     if ville_effective(lead) or (getattr(lead, 'gps_lat', None) is not None
                                  and getattr(lead, 'gps_lng', None) is not None):
-        return None
+        marche = marche or (getattr(lead, 'type_installation', None) or '').strip().lower()
+        ville = '' if marche == 'agricole' or situe_par_la_pose else ville_introuvable(lead)
+        return ville and {'code': CODE_LOCALISATION, 'champ': 'ville',
+                          'message': MESSAGE_VILLE_INTROUVABLE % ville} or None
     sans_lead = getattr(lead, 'porteur_calepinage', False)  # T4-X9-013 : jamais « du lead » sans lead
     return {'code': CODE_LOCALISATION, 'champ': 'ville',
             'message': MESSAGE_LOCALISATION_SANS_LEAD if sans_lead else MESSAGE_LOCALISATION}
@@ -566,14 +618,17 @@ def _provenance(devis, contexte, intention):
 
 
 def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=False, scenario=None,
-                 module_du_moteur=False, pose_cablee=None):
+                 module_du_moteur=False, pose_cablee=None, nb_de_la_pose=None):
     """``_build_devis_auto_residentiel`` sans écriture : décision, contrôle à
     blanc, intention, étapes 1-4, lignes de l'écrivain, étapes 6-8. ``completer``
     (relecture E6 B2) : un matériel désigné sans compte reçoit celui du moteur ;
     ``scenario`` (D-ACAL-109) : l'option demandée de ce compte. ``module_du_moteur``
     (D-ACAL-278, pose complète sans module au catalogue) : un compte imposé sans panneau
     reçoit le module que le moteur choisirait (:func:`_compte_designe`), le compte reste.
-    ``pose_cablee`` (ACAL2095, D-ACAL-278) : le couple est jugé sur le compte et les chaînes de la pose."""
+    ``pose_cablee`` (ACAL2095, D-ACAL-278) : le couple est jugé sur le compte et les chaînes de la pose.
+    ``nb_de_la_pose`` (ACAL2175) : le compte réellement posé, que la borne de SAISIE ne juge pas (P100-03 : ni
+    celui que le moteur calcule pour un matériel désigné), et dont le panneau non choisi est résolu par
+    :func:`_panneau_de_la_pose`."""
     demande_option = scenario
     from apps.ventes.conception.decisions import decider_taille_residentielle, verifier_composition_residentielle
     from apps.ventes.domain import creation_auto_residentiel as R
@@ -590,11 +645,12 @@ def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=F
         return resultat.taille_moteur
     if imposes:
         from apps.ventes.domain.composition_imposee import _alerter, preparer_imposition
-        demande = None
+        demande, compte_non_tape = None, nb_de_la_pose
         if completer and not imposes.get('nb_panneaux'):
             imposes, demande = _compte_designe(lead, company, toit, imposes, dimensionner, scenario=demande_option,
                                                arrondis=resultat.arrondis)
             resultat.option_designee = demande
+            compte_non_tape = imposes['nb_panneaux']  # P100-03 : CALCULÉ (la facture), jamais une saisie
         elif completer and imposes.get('onduleur_produit_id'):
             # ACAL2095 — la pose complète donne déjà le compte : l'onduleur désigné garde SON option
             # (hybride ⇒ avec batterie, réseau ⇒ sans — règle de ``_compte_designe``, D-ACAL-109).
@@ -605,11 +661,13 @@ def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=F
         elif module_du_moteur and not imposes.get('panneau_produit_id'):
             module = _compte_designe(lead, company, toit, imposes, dimensionner)[0].get('panneau_produit_id')
             imposes = dict(imposes, **({'panneau_produit_id': module} if module else {}))
+        if nb_de_la_pose and not imposes.get('panneau_produit_id'):
+            imposes = _panneau_de_la_pose(lead, company, toit, imposes, dimensionner)
         from apps.ventes.conception.autre_option import option_de_la_pose
         option = option_de_la_pose(lead, demande or demande_option)  # D-ACAL-109 : la pose garde les options
         imposition, alertes, _phase, _isole = preparer_imposition(
             company=company, lead=lead, imposes=imposes, scenario=None if option == 'les_deux' else option,
-            pose_cablee=pose_cablee)
+            pose_cablee=pose_cablee, nb_de_la_pose=compte_non_tape)
         scenario = 'les_deux' if option == 'les_deux' and imposition.scenario == 'sans' else imposition.scenario
         for alerte in alertes:
             _alerter(journal.setdefault('alertes', []), alerte['code'], alerte['message'], alerte.get('champ'))

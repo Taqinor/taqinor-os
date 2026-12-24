@@ -104,13 +104,15 @@ def _blocs_au_plan(devis, plan, *, kwc, batterie_kwh_utile, kwc_sans):
     from apps.ventes.domain.inclinaison_residentielle import series_du_plan
     from apps.ventes.etude_horaire import etude_horaire_pour_devis
     from apps.ventes.horaire.batterie_servie import batterie_unique
+    from apps.ventes.horaire.bilan_sans_batterie import bilan_sans_unique
     entrees = entrees_depuis_devis(devis)
     empreinte = (empreinte_entrees(entrees)
                  if entrees is not None and entrees.conso_kwh_mensuelles else None)
     # Revue du 03/12/2026 (constat 2) — un plan SANS table range ses séries PVGIS
     # avec le bloc : relu, il ne dépend plus ni du cache ni du réseau.
     rangement = dict(inclinaison_deg=plan['angle_deg'], inclinaison_source=plan['source'],
-                     **{cle: plan[cle] for cle in ('inclinaison_fiche_deg',) if plan.get(cle) is not None})
+                     **{cle: plan[cle] for cle in ('inclinaison_fiche_deg', 'orientation_ecartee')
+                        if plan.get(cle) is not None})
     series = series_du_plan(devis, plan)
     if series:
         rangement['pvgis_au_plan'] = series
@@ -122,7 +124,8 @@ def _blocs_au_plan(devis, plan, *, kwc, batterie_kwh_utile, kwc_sans):
         if bloc_calcule is None:
             return None
         # ACAL2148 (D-ACAL-311) — UNE batterie : celle du calepinage, lue par une seule fonction.
-        bloc_calcule = batterie_unique(devis, bloc_calcule)
+        # D-ACAL-324 — sans batterie : le bilan de la simulation, taux et économies ensemble.
+        bloc_calcule = bilan_sans_unique(devis, batterie_unique(devis, bloc_calcule))
         bloc_calcule = dict(bloc_calcule, **rangement)
         bloc_calcule['_empreinte_entrees'] = empreinte
         return bloc_calcule
@@ -307,6 +310,7 @@ def etude_ci_calculee(devis, preparation, lignes=None, *, entrees=None):
         CLE_PRODUCTION_FIGEE, CLE_PRODUCTION_FIGEE_RASANTE, CLE_TAILLE_CREATION, VERSION_MOTEUR,
         _source_production, bloc_etude_ci_stocke, etudier_ci, provenance_lignes_du_devis)
     from apps.ventes.domain.inclinaison_etudes import plan_de_l_etude_ci
+    from apps.ventes.domain.pose_dessinee import production_dessinee
     devis = avec_lignes(devis, lignes)
     params, base = preparation['params'], preparation['base']
     corps = dict(entrees or {}, mode=preparation['mode'], taille_explicite_kwc=preparation['kwc'])
@@ -322,7 +326,11 @@ def etude_ci_calculee(devis, preparation, lignes=None, *, entrees=None):
             verdict_creation=params.get(CLE_TAILLE_CREATION),
             provenance_corps=None if entrees else provenance_lignes_du_devis(), base_production=base)
     if preparation['hyp_base'] and etude.get('bilan') is not None:
-        etude['hypotheses'] = list(etude.get('hypotheses') or []) + [preparation['hyp_base']]
+        hyp = preparation['hyp_base']
+        if not base and production_dessinee(etude.get('production')):
+            hyp = dict(hyp, source=str(hyp['source']).replace(
+                'production de la ville', 'production estimée à la pose dessinée au calepinage', 1))
+        etude['hypotheses'] = list(etude.get('hypotheses') or []) + [hyp]
     if etude.get('bilan') is None:
         return etude, None
     return etude, dict(bloc_etude_ci_stocke(etude, mono=preparation['mono']), version=VERSION_MOTEUR,

@@ -49,7 +49,8 @@ __all__ = ['ETAT_A_JOUR', 'ETAT_EN_FILE', 'ETAT_IGNOREE', 'ETAT_INCOMPLETE',
            'relancer_sur_designation',
            'simulation_automatique_en_cours', 'soumettre_relance_du_moteur',
            'coupure_pvgis', 'oublier_reprise_pvgis', 'programmer_reprise_pvgis', 'reprise_pvgis',
-           'noter_dernier_echec', 'oublier_dernier_echec']
+           'noter_dernier_echec', 'oublier_dernier_echec',
+           'pose_a_resimuler_pour_la_conso', 'noter_pose_resimulee']
 
 ETAT_LANCEE = 'lancee'
 ETAT_A_JOUR = 'a_jour'
@@ -186,9 +187,11 @@ def _relance_de_la_conso(calepinage, motif):
     """R28-1 — vrai quand la simulation servie est périmée parce que la consommation de la conception
     du lead a changé ET qu'une relance du lead (sa tâche re-simule la pose) est vivante ou vient d'être
     remise en file. Une seule remise en file par motif (les versions y sont nommées) : une
-    re-simulation qui échoue laisse « Calcul à refaire » et le bouton, jamais une boucle."""
+    re-simulation qui échoue laisse « Calcul à refaire » et le bouton, jamais une boucle.
+    ACAL2149 — sous ``lecture_de_liste`` (liste, commande de contrôle) : ni file, ni marqueur."""
     from core import cache as cache_tenant
 
+    from . import devis_retenu
     from .etapes.autoconsommation import MOTIF_CONSO_DE_LA_CONCEPTION_CHANGEE
 
     if not motif or not getattr(calepinage, 'lead_id', None) or not motif.startswith(
@@ -202,7 +205,7 @@ def _relance_de_la_conso(calepinage, motif):
         if jeton_de_la_relance_du_moteur(calepinage):
             return True
         cle = 'r28_1_conso_relancee:%s:%s' % (calepinage.pk, hashlib.sha256(motif.encode('utf-8')).hexdigest()[:16])
-        if cache_tenant.get(calepinage.company_id, cle):
+        if devis_retenu._EN_LISTE.get() or cache_tenant.get(calepinage.company_id, cle):
             return False
         cache_tenant.set(calepinage.company_id, cle, True, timeout=DUREE_MARQUEUR_S)
         return remettre_la_relance_en_file(calepinage.company_id, lead_id=calepinage.lead_id) in (
@@ -210,6 +213,57 @@ def _relance_de_la_conso(calepinage, motif):
     except Exception:  # noqa: BLE001 — une lecture ne tombe jamais pour la relance (D-ENF22-BLE001)
         logger.exception('R28-1 : relance de la consommation non remise en file (calepinage %s)', calepinage.pk)
         return False
+
+
+def _conso_de_la_conception_a_simuler(calepinage):
+    """Lot 69 — l'empreinte de la consommation de la conception du lead quand la simulation RANGÉE de
+    la pose a été faite SANS conception (lead neuf : simulée avant que le calcul de repli, en file, la
+    range) ; ``''`` sinon (pose non simulée, sans lead, consommation imposée, simulée sur une
+    conception : R27-5 la compare, ``motif_conso_de_la_conception_changee``). Lecture pure."""
+    from .consommation import document_avec_conso_de_la_conception
+    from .etapes.autoconsommation import CLE_CONSO_SIMULEE
+    from .simulation import CLE_SIMULATION
+
+    resultat = calepinage.resultat if isinstance(calepinage.resultat, dict) else {}
+    if not getattr(calepinage, 'lead_id', None) or not resultat.get(CLE_SIMULATION):
+        return ''
+    bloc = resultat.get('autoconsommation')
+    if isinstance(bloc, dict) and isinstance(bloc.get(CLE_CONSO_SIMULEE), dict):
+        return ''
+    document = calepinage.roof_layout if isinstance(calepinage.roof_layout, dict) else {}
+    source = ((document_avec_conso_de_la_conception(calepinage, document) or {}).get('consumption') or {}).get(
+        'source') or {}
+    if source.get('origine') != 'conception' or not source.get('empreinte'):
+        return ''
+    return str(source['empreinte'])
+
+
+def pose_a_resimuler_pour_la_conso(calepinage):
+    """Lot 69 — la clé de la consommation à suivre quand la pose fut simulée SANS la conception du
+    lead (:func:`_conso_de_la_conception_a_simuler`) ; ``''`` sinon, sur un calepinage figé (devis
+    accepté, e-signé compris) ou dont le devis est ENVOYÉ, et une fois la clé notée
+    (:func:`noter_pose_resimulee`, posée APRÈS une simulation refaite). Ne lève jamais."""
+    from core import cache as cache_tenant
+
+    from .verrou import apres_envoi, est_verrouille
+
+    try:
+        conso = _conso_de_la_conception_a_simuler(calepinage)
+        if not conso or est_verrouille(calepinage) or apres_envoi(calepinage):
+            return ''
+        cle = 'conso_de_la_conception_suivie:%s:%s' % (calepinage.pk, conso)
+        return '' if cache_tenant.get(calepinage.company_id, cle) else cle
+    except Exception:  # noqa: BLE001 — la conception rangée reste rangée (D-ENF22-BLE001)
+        logger.exception('Lot 69 : pose à re-simuler illisible (calepinage %s)', getattr(calepinage, 'pk', None))
+        return ''
+
+
+def noter_pose_resimulee(calepinage, cle):
+    """Lot 69 — la pose a été RÉELLEMENT re-simulée (forcée, complète) pour ``cle`` : plus de relance
+    sur cette consommation pendant :data:`DUREE_MARQUEUR_S`. Une relance ratée ne la pose jamais."""
+    from core import cache as cache_tenant
+
+    cache_tenant.set(calepinage.company_id, cle, True, timeout=DUREE_MARQUEUR_S)
 
 
 def lancer_simulation_automatique(calepinage, *, user, emettre_pose=True):
@@ -366,17 +420,19 @@ def par_le_moteur(calepinage):
     return moteur_simule_la_pose()
 
 
-def soumettre_relance_du_moteur(calepinage, *, user, hash_entree):
+def soumettre_relance_du_moteur(calepinage, *, user, hash_entree, forcer=False):
     """ACAL2019 — le bouton au niveau 15 : UN job du kind ``calepinage`` (même accusé
     202, même suivi ``moteur/resultat/<job_id>/``) dont la tâche relance le moteur unique
     en forçant (``tasks.relancer_moteur_calepinage``). Le marqueur « simulation en cours »
-    porte ce job : l'écran dit « Simulation en cours… » par le même chemin."""
+    porte ce job : l'écran dit « Simulation en cours… » par le même chemin. ``forcer`` (P94-02) : la pose est
+    re-simulée même quand la simulation rangée est à jour (elle a omis la batterie du devis)."""
     from ..tasks import relancer_moteur_calepinage
 
-    return _soumettre_suivi(relancer_moteur_calepinage, calepinage, user, hash_entree)
+    return _soumettre_suivi(relancer_moteur_calepinage, calepinage, user, hash_entree,
+                            **({'forcer': True} if forcer else {}))
 
 
-def _soumettre_suivi(tache, calepinage, user, hash_entree):
+def _soumettre_suivi(tache, calepinage, user, hash_entree, **options):
     """UN job ``tache`` du kind ``calepinage`` sur ce calepinage, porté par le marqueur
     « simulation en cours » (l'écran dit « Simulation en cours… » par le même chemin)."""
     from core import cache as cache_tenant
@@ -385,7 +441,7 @@ def _soumettre_suivi(tache, calepinage, user, hash_entree):
 
     job = soumettre_sur_calepinage(
         tache, company=calepinage.company, user=user,
-        calepinage_id=calepinage.pk, nature=NATURE_SIMULATION)
+        calepinage_id=calepinage.pk, nature=NATURE_SIMULATION, **options)
     cache_tenant.set(calepinage.company_id, _cle_marqueur(calepinage),
                      {'hash_entree': hash_entree, 'job_id': job.pk}, timeout=DUREE_MARQUEUR_S)
     return job
@@ -557,6 +613,8 @@ def noter_dernier_echec(calepinage, champ, motif):
     rangée avec l'empreinte d'entrée qu'il a lue, pour que ``GET resultat/`` la redise après un
     rechargement. Empreinte illisible ⇒ rien n'est rangé (jamais une cause qui ne décrit plus ce
     dossier). Ne lève jamais : l'échec, lui, est déjà publié par le job."""
+    from django.utils import timezone
+
     from core import cache as cache_tenant
 
     from .simulation import construire_contexte
@@ -566,7 +624,8 @@ def noter_dernier_echec(calepinage, champ, motif):
         if not empreinte or not motif:
             return
         cache_tenant.set(calepinage.company_id, _cle_dernier_echec(calepinage.pk),
-                         {'champ': champ or '', 'motif': motif, 'hash_entree': empreinte},
+                         {'champ': champ or '', 'motif': motif, 'hash_entree': empreinte,
+                          'le': timezone.now().isoformat()},  # Lot 73 (P87-2) : quand
                          timeout=DUREE_MARQUEUR_S)
     except Exception:  # noqa: BLE001 — l'échec est déjà publié ; sa mémoire ne le fait pas tomber (D-ENF22-BLE001)
         logger.exception('Lot 69 : cause du dernier échec non rangée (calepinage %s)', calepinage.pk)
@@ -594,7 +653,8 @@ def _dernier_echec_de_cette_entree(calepinage, empreinte):
     rangee = (getattr(calepinage, 'resultat', None) or {}).get(CLE_SIMULATION)
     if isinstance(rangee, dict) and rangee.get('hash_entree') == empreinte:
         return None
-    return {'champ': note.get('champ') or '', 'motif': note['motif']}
+    return {'champ': note.get('champ') or '', 'motif': note['motif'],
+            **({'le': note['le']} if note.get('le') else {})}
 
 
 def programmer_reprise_pvgis(calepinage, hash_entree, *, essai=1):

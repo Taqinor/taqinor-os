@@ -27,6 +27,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
+from django.core.cache import cache
 from django.db import connections
 from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from rest_framework.test import APIClient
@@ -35,17 +36,20 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.calepinage import selectors
 from apps.calepinage.models import Calepinage
 from apps.calepinage.services.documents.versions_document import (
-    enregistrer_version_document, versions_du_document,
+    empreinte_courante, enregistrer_version_document, versions_du_document,
 )
 from apps.calepinage.services.layout import enregistrer_layout
 from apps.calepinage.views.remise_document import REGISTRE_REMISE
-from apps.crm.models import Lead
+from apps.crm.models import Client, Lead
 from apps.records.models import Attachment
 from apps.roles.models import Role
 from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
 from authentication.models import Company
 
-from .acal_livrables_helpers import calepinage_simule_reel, patch_materiel
+from .acal_livrables_helpers import (
+    calepinage_simule_reel, get_apres_preparation, patch_materiel,
+)
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 User = get_user_model()
 
@@ -100,6 +104,10 @@ def _pieces(calepinage):
 
 class RemiseDocumentTest(TestCase):
     def setUp(self):
+        # SQLite rend les mêmes ids après l'annulation d'un test : sans vidage,
+        # un état de préparation resté en cache serait relu. PostgreSQL ne
+        # réémet jamais un id, et la clé porte société et calepinage.
+        cache.clear()
         self.societe, self.user, self.calepinage = _societe('a')
         self.api = APIClient()
         self.api.credentials(
@@ -135,7 +143,7 @@ class RemiseDocumentTest(TestCase):
                        'export-projet.json/'):
             for _ in range(3):
                 with patch_materiel():
-                    self.api.get(self._url(chemin))
+                    get_apres_preparation(self.api, self._url(chemin))
         self.assertEqual(_pieces(self.calepinage).count(), 0)
         self.assertEqual(
             versions_du_document(self.calepinage, 'rapport_etude'), [])
@@ -202,6 +210,117 @@ class RemiseDocumentTest(TestCase):
         self.assertIsNone(versions[0]['empreinte'])
         self.assertTrue(versions[0]['perimee'])
 
+    def test_le_rapport_remis_et_inchange_est_servi_sans_etre_rendu(self):
+        remise = self._remettre(code='rapport_etude')
+        self.assertEqual(remise.status_code, 201,
+                         getattr(remise, 'data', None))
+        rendu = mock.patch(
+            'apps.calepinage.services.rapport.rendre_rapport',
+            return_value=b'%PDF-rendu-a-neuf')
+        with rendu as moteur, patch_materiel():
+            lecture = get_apres_preparation(
+                self.api, self._url('rapport-etude.pdf/'),
+                {'langue': 'fr'})
+        self.assertEqual(lecture.status_code, 200)
+        moteur.assert_not_called()
+        self.assertTrue(lecture.content.startswith(b'%PDF'))
+        self.assertNotEqual(lecture.content, b'%PDF-rendu-a-neuf')
+
+        self._modifier_le_toit()
+        with rendu as moteur, patch_materiel():
+            relecture = get_apres_preparation(
+                self.api, self._url('rapport-etude.pdf/'),
+                {'langue': 'fr'})
+        moteur.assert_called_once()
+        self.assertEqual(relecture.content, b'%PDF-rendu-a-neuf')
+
+    def test_une_donnee_changee_pendant_le_rendu_laisse_la_version_perimee(self):
+        """L'ancien PDF n'est jamais rangé sous l'empreinte neuve : la version
+        porte celle d'avant le rendu et la lecture suivante rend à neuf."""
+        def rendre_puis_modifier(*_args, **_kwargs):
+            Calepinage.objects.filter(pk=self.calepinage.pk).update(
+                titre='Changé pendant le rendu')
+            return b'%PDF-avant-le-changement'
+
+        moteur = 'apps.calepinage.services.rapport.rendre_rapport'
+        with patch_materiel():
+            avant = empreinte_courante(
+                Calepinage.objects.get(pk=self.calepinage.pk),
+                'rapport_etude', 'fr')
+        with mock.patch(moteur, side_effect=rendre_puis_modifier):
+            remise = self._remettre(code='rapport_etude')
+        self.assertEqual(remise.status_code, 201,
+                         getattr(remise, 'data', None))
+        self.assertEqual(remise.data['empreinte'], avant)
+        with mock.patch(moteur, return_value=b'%PDF-rendu-a-neuf'), \
+                patch_materiel():
+            lecture = get_apres_preparation(
+                self.api, self._url('rapport-etude.pdf/'),
+                {'langue': 'fr'})
+        self.assertEqual(lecture.content, b'%PDF-rendu-a-neuf')
+
+    def test_l_ombrage_ne_relit_le_toit_que_dans_la_societe_du_rapport(self):
+        from apps.calepinage.services.rapport.ombrage import (
+            _calepinage_et_roof_layout)
+
+        resultat = {'calepinage': self.calepinage.pk}
+        autre = Company.objects.create(
+            nom='Autre', slug='acal222-autre-%s' % uuid.uuid4().hex[:8])
+        self.assertEqual(
+            _calepinage_et_roof_layout(resultat, self.societe.pk),
+            self.calepinage)
+        self.assertIsNone(_calepinage_et_roof_layout(resultat, autre.pk))
+        self.assertIsNone(_calepinage_et_roof_layout(resultat, None))
+
+    def test_regenerer_rend_a_neuf_pour_qui_peut_remettre(self):
+        """``?regenerer=1`` ignore la version remise, encore à jour ; il est
+        refusé à qui ne peut que voir."""
+        remise = self._remettre(code='rapport_etude')
+        self.assertEqual(remise.status_code, 201,
+                         getattr(remise, 'data', None))
+        role = Role.objects.create(company=self.societe, nom='Lecteur',
+                                   permissions=['calepinage_voir'])
+        lecteur = User.objects.create_user(
+            username='lecteur-%s' % uuid.uuid4().hex[:8], password='x',
+            company=self.societe, role=role)
+        api_lecteur = APIClient()
+        api_lecteur.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(lecteur)}')
+        demande = {'langue': 'fr', 'regenerer': '1'}
+        with mock.patch('apps.calepinage.services.rapport.rendre_rapport',
+                        return_value=b'%PDF-rendu-a-neuf') as moteur, \
+                patch_materiel():
+            refus = api_lecteur.get(self._url('rapport-etude.pdf/'), demande)
+            self.assertEqual(refus.status_code, 403)
+            moteur.assert_not_called()
+            neuf = get_apres_preparation(
+                self.api, self._url('rapport-etude.pdf/'), demande)
+        self.assertEqual(neuf.status_code, 200)
+        self.assertEqual(neuf.content, b'%PDF-rendu-a-neuf')
+        self.assertEqual(_pieces(self.calepinage).count(), 1)
+
+    def test_le_rapport_remis_sans_langue_porte_celle_du_client(self):
+        """Sans langue demandée, le rapport suit la langue du client : la
+        version remise la porte, et n'est jamais servie pour le français."""
+        client = Client.objects.create(company=self.societe, nom='Atlas',
+                                       langue_document='en')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            client_id=client.pk)
+        with patch_materiel():
+            remise = self.api.post(self._url('remettre-document/'),
+                                   {'code': 'rapport_etude'}, format='json')
+        self.assertEqual(remise.status_code, 201,
+                         getattr(remise, 'data', None))
+        self.assertEqual(remise.data['langue'], 'en')
+        with mock.patch('apps.calepinage.services.rapport.rendre_rapport',
+                        return_value=b'%PDF-rendu-a-neuf') as moteur, \
+                patch_materiel():
+            self.api.get(self._url('rapport-etude.pdf/'))
+            moteur.assert_not_called()
+            get_apres_preparation(
+                self.api, self._url('rapport-etude.pdf/'), {'langue': 'fr'})
+        moteur.assert_called_once()
+
     def test_code_inconnu_refuse_sous_code(self):
         reponse = self._remettre(code='rapport_x')
         self.assertEqual(reponse.status_code, 400)
@@ -219,8 +338,9 @@ class RemiseDocumentTest(TestCase):
                 return_value='2026-10-06T12:00:00Z')
             with self.subTest(code=code), heure:
                 with patch_materiel():
-                    lecture = self.api.get(self._url(CHEMIN_GET[code]),
-                                           {'langue': 'fr'})
+                    lecture = get_apres_preparation(
+                        self.api, self._url(CHEMIN_GET[code]),
+                        {'langue': 'fr'})
                 remise = self._remettre(code=code)
                 if lecture.status_code != 200:
                     # Même rendu ⇒ même refus, relayé tel quel, rien d'écrit.

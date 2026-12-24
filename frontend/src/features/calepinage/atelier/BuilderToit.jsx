@@ -58,7 +58,7 @@ export default function BuilderToit({
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <label htmlFor="rp9-overhang-input" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mr-1">Débord (m)</label>
-                <input id="rp9-overhang-input" type="number" inputMode="decimal" step="any" min="0" defaultValue="0"
+                <input id="rp9-overhang-input" type="text" inputMode="decimal" defaultValue="0"
                   className="fig h-9 w-20 border border-border bg-background px-2 text-center text-base text-foreground outline-none focus:border-brass-400" />
               </div>
               <div className="flex flex-wrap items-center gap-2">

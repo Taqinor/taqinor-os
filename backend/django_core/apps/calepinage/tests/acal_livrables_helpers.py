@@ -23,6 +23,7 @@ from apps.calepinage.services.electrique import (
 )
 from apps.calepinage.services.simulation import simuler_calepinage
 
+from ._m0_en_attente import pvgis_injoignable, sans_pvgis  # noqa: F401 — réexportés aux essais
 from .test_cal171_planche import LAYOUT as _LAYOUT_PLANCHE
 from .test_calx5_simulation import (
     LAYOUT as LAYOUT_SIMULABLE, MATERIEL, REGLAGES, _ClientRejoue,
@@ -36,7 +37,20 @@ LAYOUT_PLANCHE_SIMULABLE = dict(copy.deepcopy(_LAYOUT_PLANCHE),
 __all__ = ['LAYOUT_SIMULABLE', 'LAYOUT_PLANCHE_SIMULABLE', 'MATERIEL',
            'PivotSansBase', 'exiger_bibliotheques_pdf',
            'calepinage_simule_reel', 'modifier_la_conception',
-           'patch_materiel', 'patch_servi_frais', 'texte_des_lignes_svg']
+           'patch_materiel', 'patch_servi_frais', 'texte_des_lignes_svg',
+           'get_apres_preparation']
+
+
+def get_apres_preparation(api, url, *args, **kwargs):
+    """ACAL2174 — le GET tel que l'écran le mène : si la préparation part
+    (202), la tâche s'exécute sur place (aucun travailleur en test) puis la
+    même route est redemandée. Rend la réponse de l'issue."""
+    with mock.patch('celery.app.task.Task.delay', autospec=True,
+                    side_effect=lambda tache, **kw: tache.apply(kwargs=kw)):
+        reponse = api.get(url, *args, **kwargs)
+        if reponse.status_code == 202:
+            reponse = api.get(url, *args, **kwargs)
+    return reponse
 
 
 class PivotSansBase:
@@ -135,7 +149,7 @@ def calepinage_simule_reel(layout=None):
     # le catalogue de la société est simulé (les ids 1 et 2 y existent).
     catalogue = mock.patch('apps.stock.selectors.get_produit_scoped',
                            side_effect=lambda company, pk: object())
-    with patch_materiel(), catalogue:
+    with patch_materiel(), catalogue, pvgis_injoignable():
         enregistrer_entree(pivot, {'module_produit': 1, 'onduleur_produit': 2})
         # ACAL48 — les réglages sont ceux que la LECTURE verra
         # (``patch_materiel`` : réels + section simulation du cas).

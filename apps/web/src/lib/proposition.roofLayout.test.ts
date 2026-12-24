@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildViewerModel, parseRoofLayout, batteryCoverageInfo, batteryReadingAt, batteryBlockState, BATTERY_SIM_INDISPONIBLE,
 } from './proposition';
+import { libellesVue3d } from './proposition/champSol';
 
 const VERTS = [[-7.6001, 33.4999], [-7.5999, 33.4999], [-7.5999, 33.5001], [-7.6001, 33.5001]];
 const GEO = { azimuthDeg: 180, tiltDeg: 17, family: 'south', flush: false, count: 1, origin: [-7.6, 33.5] };
@@ -56,6 +57,81 @@ describe('ACON93 - buildViewerModel, plafond par zone', () => {
     const grand = buildViewerModel(parseRoofLayout({ version: 2, zones: [zone('g', 2400, 2000)] }));
     expect(grand?.totalPanels).toBe(2000);
     expect(grand?.simplifie).toBe(true);
+  });
+});
+
+// ACAL2167 - un pan automatique sans pose servie n'a aucun nombre connu : la 3D du client n'y invente aucun panneau.
+describe('ACAL2167 - pan automatique sans géométrie', () => {
+  const pose = { ...GEO, count: 2, panels: [{ cx: 1, cy: 2 }, { cx: 3, cy: 2 }] };
+  const dessines = (zone: Record<string, unknown>, ...autres: Record<string, unknown>[]) =>
+    buildViewerModel(parseRoofLayout({ version: 2, zones: [zone, ...autres].map((z, i) => ({ id: `z${i}`, vertices: VERTS, ...z })) }))!;
+
+  it.each([{}, { neededPanels: 0 }, { neededPanels: 12 }])('aucun panneau dessiné sur ce pan (%j), son contour reste', (nombre) => {
+    const m = dessines({ neededAuto: true, ...nombre });
+    expect(m.zones[0].panels).toEqual([]);
+    expect(m.zones[0].ringENU).toHaveLength(4);
+    expect(m.totalPanels).toBe(0);
+  });
+
+  it('un autre pan posé garde ses panneaux réels, et eux seuls sont comptés', () => {
+    const m = dessines({ neededAuto: true }, { neededAuto: true, geometry: pose });
+    expect(m.zones.map((z) => z.panels.length)).toEqual([0, 2]);
+    expect(m.totalPanels).toBe(2);
+  });
+
+  it('un pan dont le nombre est choisi, ou un ancien document sans ce champ, reste dessiné comme avant', () => {
+    const ancien = dessines({ neededPanels: 3 });
+    expect(ancien.totalPanels).toBe(3);
+    expect(dessines({ neededPanels: 3, neededAuto: false })).toEqual(ancien);
+    expect(dessines({}).totalPanels).toBeGreaterThan(3);
+  });
+});
+
+describe('P97-01 - champ au sol dans la vue 3D du client', () => {
+  const profondeur = 2 * 2.384 * Math.cos((25 * Math.PI) / 180);
+  const tables = Array.from({ length: 14 }, (_, i) => ({ x0: 0.5 + i * 1.323, x1: 0.5 + i * 1.323 + 1.303, y0: 5, y1: 5 + profondeur }));
+  const sol = {
+    id: 'TERRAIN', kind: 'sol', contourM: [[0, 0], [20, 0], [20, 10], [0, 10]], tiltDeg: 25, rowAzimuthDeg: 180,
+    moduleLongM: 2.384, moduleCourtM: 1.303, engine: { modules: 28, tables },
+  };
+  const toitVide = { id: 'z', vertices: VERTS, roofType: 'pitched', pitchDeg: 22, facingAzimuthDeg: 0, neededPanels: 0 };
+  const modele = (surfaces: unknown[], zone: Record<string, unknown> = toitVide) =>
+    buildViewerModel(parseRoofLayout({ version: 2, zones: [zone], poseSurfaces: surfaces }));
+
+  it('devis tout au sol : les 28 modules du champ, aucun panneau inventé sur la toiture vide', () => {
+    const m = modele([sol])!;
+    expect(m.totalPanels).toBe(28);
+    expect(m.zones).toHaveLength(1);
+    expect(m.zones[0]).toMatchObject({ auSol: true, tiltDeg: 25, azimuthDeg: 180, panelPose: 'portrait' });
+    expect(m.zones[0].panels.filter((p) => p.z! > 0)).toHaveLength(14);
+    expect(libellesVue3d(m).support.fr).toBe('Votre terrain');
+  });
+
+  it('rangées tournées : le haut des tables part à l’opposé de la façade regardée', () => {
+    const carre = [[-10, -10], [10, -10], [10, 10], [-10, 10]];
+    const azimut = (140 * Math.PI) / 180;
+    const [bas, haut] = modele([{ ...sol, contourM: carre, rowAzimuthDeg: 140, engine: { modules: 28, tables, repereTables: 'rangees' } }])!.zones[0].panels;
+    const pas = profondeur / 2;
+    expect(haut.x - bas.x).toBeCloseTo(-Math.sin(azimut) * pas, 6);
+    expect(haut.y - bas.y).toBeCloseTo(-Math.cos(azimut) * pas, 6);
+  });
+
+  it('tables illisibles ou compte différent du moteur : aucune vue plutôt qu’un faux nombre', () => {
+    expect(modele([{ ...sol, engine: { modules: 30, tables } }])).toBeNull();
+    expect(modele([{ ...sol, moduleLongM: null }])).toBeNull();
+    expect(modele([{ ...sol, kind: 'facade' }])).toBeNull();
+  });
+
+  it('toiture posée et champ tracé sur la carte : les deux sont dessinés et comptés', () => {
+    const toit = { ...toitVide, geometry: { ...GEO, count: 2, panels: [{ cx: 1, cy: 2 }, { cx: 3, cy: 2 }] } };
+    const m = modele([{ ...sol, vertices: VERTS }], toit)!;
+    expect(m.zones.map((z) => z.panels.length)).toEqual([2, 28]);
+    expect(m.totalPanels).toBe(30);
+    expect(m.simplifie).toBe(false);
+    expect(libellesVue3d(m).support.fr).toBe('Votre toiture');
+    // Champ sans tracé : il n'est pas placé au hasard, la vue se dit simplifiée.
+    const sansTrace = modele([sol], toit)!;
+    expect([sansTrace.totalPanels, sansTrace.simplifie]).toEqual([2, true]);
   });
 });
 

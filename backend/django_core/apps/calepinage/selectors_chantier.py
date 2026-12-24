@@ -121,7 +121,7 @@ def _libelle_de_chaine(chaine, lignes):
             troncs.append((ligne.get('pan'), [_numero(ligne.get('module'))]))
     morceaux = [_tronc_de_pan(pan, numeros) for pan, numeros in troncs]
     texte = 'Chaîne %s : %d modules, %s, dans l\'ordre de l\'affectation ' \
-        'publiée' % (chaine, len(lignes), ' puis '.join(morceaux))
+        'publiée' % (lignes[0].get('chaine_affichee', chaine), len(lignes), ' puis '.join(morceaux))
     for cle, nom in (('mppt', 'entrée MPPT'), ('onduleur', 'onduleur')):
         valeurs = []
         for ligne in lignes:

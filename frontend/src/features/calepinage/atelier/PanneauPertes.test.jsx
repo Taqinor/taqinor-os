@@ -19,11 +19,11 @@ import { documentContrat, exempleContrat } from '../../../test/fixtures/contract
 
 const CATALOGUE_TEST = [
   { poste: 'iam', libelle: 'Incidence (IAM)',
-    reference: 'PVsyst — array and system losses', mensuel: false },
+    reference: 'PVsyst — pertes du champ de modules et du système', mensuel: false },
   { poste: 'salissure', libelle: 'Salissure',
-    reference: 'PVsyst — soiling loss', mensuel: true },
+    reference: 'PVsyst — perte par salissure', mensuel: true },
   { poste: 'onduleur', libelle: 'Rendement onduleur',
-    reference: 'PVsyst — inverter loss', mensuel: false },
+    reference: 'PVsyst — pertes de l’onduleur', mensuel: false },
 ]
 
 /* ACAL136 — les réponses viennent de `contract_samples/calepinage_pertes.json`

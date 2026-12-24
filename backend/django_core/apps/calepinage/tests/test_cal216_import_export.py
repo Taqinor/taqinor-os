@@ -29,12 +29,24 @@ from apps.crm.models import Client
 from apps.ventes.models import Devis
 from apps.ventes.services import layout_hash
 from authentication.models import Company
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 _SCHEMA = (Path(__file__).resolve().parents[1] / 'contract_samples'
            / 'roof_layout_v2.schema.json')
 
 with open(_SCHEMA, encoding='utf-8') as _fichier:
     _DOCUMENT_VALIDE = json.load(_fichier)['exemple']
+
+#: Le même document une fois RANGÉ : l'exemple ne porte déjà aucun besoin sur son pan automatique (D-ACAL-318).
+_DOCUMENT_RANGE = _DOCUMENT_VALIDE
+
+
+class ExempleDuContratTest(SimpleTestCase):
+    def test_un_pan_automatique_ne_porte_pas_de_besoin(self):
+        """D-ACAL-318 — l'exemple suit la règle qu'il décrit."""
+        for zone in _DOCUMENT_VALIDE['zones']:
+            if zone.get('neededAuto'):
+                self.assertNotIn('neededPanels', zone)
 
 
 class ExportLayoutTest(TestCase):
@@ -51,11 +63,11 @@ class ExportLayoutTest(TestCase):
         self.assertIsNone(resultat['roof_layout'])
         self.assertEqual(resultat['schema_version'], VERSION_SCHEMA)
 
-    def test_avec_document_rend_le_document_tel_quel(self):
+    def test_avec_document_rend_le_document_range(self):
         importer_layout(self.calepinage, _DOCUMENT_VALIDE)
         self.calepinage.refresh_from_db()
         resultat = exporter_layout(self.calepinage)
-        self.assertEqual(resultat['roof_layout'], _DOCUMENT_VALIDE)
+        self.assertEqual(resultat['roof_layout'], _DOCUMENT_RANGE)
         self.assertTrue(resultat['layout_hash'])
 
 
@@ -129,7 +141,7 @@ class ImporterLayoutTest(TestCase):
                     'porteeEntrePieds'):
             self.assertNotIn(cle, _DOCUMENT_VALIDE['zones'][0])
         self.assertEqual(self._hash_importe(_DOCUMENT_VALIDE),
-                         layout_hash(_DOCUMENT_VALIDE))
+                         layout_hash(_DOCUMENT_RANGE))
 
     def test_pente_hors_bornes_refusee_en_clair_a_l_import(self):
         """Lot 50 (rejeu 18) — mutant : retirer la borne de ``_controles_croises`` ⇒ import accepté, rouge."""
@@ -139,7 +151,8 @@ class ImporterLayoutTest(TestCase):
             importer_layout(self.calepinage, document)
         self.assertEqual(ctx.exception.champ, 'zones.0.pitchDeg')
         self.assertIn('« Pan Sud »', str(ctx.exception))
-        self.assertIn('200° n’est pas possible', str(ctx.exception))
+        self.assertIn('Pente de 200°', str(ctx.exception))
+        self.assertIn('degrés ou %. Une toiture va de 0 à 60°', str(ctx.exception))
 
     def test_retrait_negatif_refuse_en_clair_a_l_import_par_le_schema(self):
         """Lot 50 (suite) — l'import valide déjà le schéma v2 : même borne, dite en mots (aucun chemin pointé)."""
@@ -196,7 +209,7 @@ class ImporterLayoutTest(TestCase):
         volatile : l'empreinte « document » est celle du fichier."""
         from apps.calepinage.services.layout import empreinte_document
 
-        ancien = copy.deepcopy(_DOCUMENT_VALIDE)
+        ancien = copy.deepcopy(_DOCUMENT_RANGE)
         pan = ancien['zones'][0]
         poses = [p['n'] for p in pan['geometry']['panels']]
         depense = copy.deepcopy(ancien)

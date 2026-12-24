@@ -173,6 +173,10 @@ const ETIQUETTE_HAUTEUR_M = 0.55;
 const ETIQUETTE_LARGEUR_M = 1.9;
 /** ACAL1944 — largeur d'une PASTILLE (« Chaîne n », « Onduleur ») : lisible sur la carte d'un toit entier (≈ 70 px au cadrage de l'atelier). */
 const PASTILLE_LARGEUR_M = 3.2;
+/** R92-05 — taille à l'écran sous laquelle une pilule « Chaîne n » n'est plus lisible (px CSS : texte ≈ 14 px), et le
+ *  grossissement maximal (carte très dézoomée : les pilules ne recouvrent pas tout). */
+const CHAINE_MIN_PX = { largeur: 96, hauteur: 28 } as const;
+const CHAINE_GROSSISSEMENT_MAX = 5;
 
 /** CONVENTION DE DESSIN : l'altitude d'un point NON RENSEIGNÉE est dessinée au
  *  niveau de référence de la scène. C'est un choix d'affichage — il ne dit pas
@@ -508,9 +512,53 @@ export function etiquettesChaines(chaines: readonly ChaineAPoser[]): THREE.Group
     let y = nordDuChamp + etiquette.scale.y / 2;
     while (groupe.children.some((e) => Math.abs(e.position.x - x) < etiquette.scale.x && Math.abs(e.position.y - y) < pas)) y += pas;
     etiquette.position.set(x, y, z + ETIQUETTE_HAUTEUR_M * 2);
+    etiquette.userData.tailleM = [etiquette.scale.x, etiquette.scale.y];
+    etiquette.onBeforeRender = (renderer, _scene, camera) => {
+      const m = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      const { clientWidth, clientHeight } = renderer.domElement;
+      if (ajusterEtiquettesChaines(groupe, m.elements, clientWidth, clientHeight)) groupe.updateMatrixWorld(true);
+    };
     groupe.add(etiquette);
   }
+  groupe.userData.ancre = [posees.flatMap((c) => c.points).reduce((a, p, _i, t) => a + p[0] / t.length, 0), nordDuChamp, z];
   return groupe;
+}
+
+/** R92-05 — les pilules sont à plat en mètres : sur un grand toit, ou carte inclinée, leur texte devenait illisible. Chaque
+ *  axe est grossi jusqu'à sa taille minimale à l'écran (`m` : monde → clip), puis les pilules sont de nouveau empilées
+ *  vers le nord. Jamais rapetissées sous leur taille en mètres. Rend `true` quand la disposition a changé. */
+export function ajusterEtiquettesChaines(groupe: THREE.Group, m: ArrayLike<number>, largeurPx: number, hauteurPx: number): boolean {
+  const ancre = groupe.userData.ancre as [number, number, number] | undefined;
+  const premiere = groupe.children[0];
+  if (!ancre || !premiere) return false;
+  const o = new THREE.Vector3(...ancre).applyMatrix4(groupe.matrixWorld);
+  const ecran = (dx: number, dy: number): [number, number] | null => {
+    const x = o.x + dx, y = o.y + dy;
+    const w = m[3] * x + m[7] * y + m[11] * o.z + m[15];
+    if (!(w > 0)) return null;
+    return [((m[0] * x + m[4] * y + m[8] * o.z + m[12]) / w) * (largeurPx / 2), ((m[1] * x + m[5] * y + m[9] * o.z + m[13]) / w) * (hauteurPx / 2)];
+  };
+  const [c, est, nord] = [ecran(0, 0), ecran(1, 0), ecran(0, 1)];
+  if (!c || !est || !nord) return false;
+  const facteur = (bout: [number, number], tailleM: number, minPx: number) => {
+    const px = Math.hypot(bout[0] - c[0], bout[1] - c[1]) * tailleM;
+    return px > 0 ? Math.min(CHAINE_GROSSISSEMENT_MAX, Math.max(1, minPx / px)) : 1;
+  };
+  const [largeurM, hauteurM] = premiere.userData.tailleM as [number, number];
+  const kx = facteur(est, largeurM, CHAINE_MIN_PX.largeur);
+  const ky = facteur(nord, hauteurM, CHAINE_MIN_PX.hauteur);
+  const [avantX, avantY] = [premiere.scale.x / largeurM, premiere.scale.y / hauteurM];
+  if (Math.abs(kx - avantX) < 0.02 * avantX && Math.abs(ky - avantY) < 0.02 * avantY) return false;
+  const [l, h] = [largeurM * kx, hauteurM * ky];
+  const posees: THREE.Object3D[] = [];
+  for (const e of groupe.children) {
+    e.scale.set(l, h, 1);
+    let y = ancre[1] + h / 2;
+    while (posees.some((a) => Math.abs(a.position.x - e.position.x) < l && Math.abs(a.position.y - y) < h * 1.2)) y += h * 1.2;
+    e.position.y = y;
+    posees.push(e);
+  }
+  return true;
 }
 
 /** Le marqueur 3D d'UN organe : sa silhouette de type, son étiquette flottante,

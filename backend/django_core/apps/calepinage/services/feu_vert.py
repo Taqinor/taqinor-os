@@ -177,7 +177,7 @@ def _verifier_verdict_de_la_variante(calepinage, variante):
     from .electrique import TemperaturesInvalides, verdict_de_conception
 
     try:
-        verdict = verdict_de_conception(calepinage, layout=document)
+        verdict = verdict_de_conception(calepinage, layout=document, porteur_simulation=variante)
     except TemperaturesInvalides as refus:
         # Lot 2 critique #19 — refus NOMMÉ (409), jamais un 500.
         raise ConflitEtat({

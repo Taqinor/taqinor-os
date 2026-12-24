@@ -5,6 +5,7 @@ import { CHART_TOKENS } from '../../../ui/charts/chart-theme.js'
 import { useModeExpert } from '../atelier/modeExpert'
 import CascadePertesLignes from './CascadePertesLignes'
 import { arriveeAffichee, construireCascadeDetaillee } from './DiagrammePertes.helpers'
+import { LEGENDE_EFFETS } from './nomsPertes'
 
 /* ACAL696 — « Du soleil au réseau » : cinq postes en barres lus dans
    `cascade.postes_lisibles` (ACAL695), « Soleil reçu » en tête, « Électricité
@@ -73,6 +74,7 @@ export default function CartePostesPertes({ cascade }) {
         <span>Soleil reçu par les panneaux</span>
         <span className="tabular-nums">100 %</span>
       </p>
+      <p className="mt-1 text-xs text-muted-foreground" data-testid="cal-res-postes-legende">{LEGENDE_EFFETS}</p>
       <ul className="divide-y divide-border">
         {liste.map((poste) => <Poste key={poste.poste} poste={poste} />)}
       </ul>
@@ -135,6 +137,7 @@ export function DuSoleilAuReseau({ cascade, note = null }) {
           </button>
         )}
       </div>
+      <p className="cal-res-sourdine m-0" data-testid="cal-res-postes-legende">{LEGENDE_EFFETS}</p>
       <ul className="cal-res-postes">
         <li className="cal-res-poste" data-poste="soleil">
           <span>Soleil reçu par les panneaux</span>

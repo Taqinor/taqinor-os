@@ -40,8 +40,8 @@
  * JAMAIS un devis : une fourchette indicative. Voir apps/web/BRAIN_V3_NOTES.md.
  */
 import { distToBoundary, geodesicAreaM2, geodesicPerimeterM, pointInPolygon, type LngLat } from './roof';
-import { makeClearanceAt, makeHitsObstruction, makeCellInside, makeCellTests, latticeDims } from './estimatorBrainGeom';
-import { PERIMETER_SETBACK_M, cotesDePavage, resolveSetbacks, extremityTotalM, type Panel2Module, type PerimeterSetbacks } from './roofPro2';
+import { paverUniforme } from './phasePavage';
+import { PERIMETER_SETBACK_M, cotesDePavage, resolveSetbacks, type Panel2Module, type PerimeterSetbacks } from './roofPro2';
 import {
   PANEL2_WATT,
   REGIE_TARIFF,
@@ -68,7 +68,7 @@ export { PANEL2_WATT };
 
 const DEG2RAD = Math.PI / 180;
 import { WGS84_RADIUS } from './geo';
-import { projectRingENU, ringUVBounds, uvToENU } from './roofGrid';
+import { projectRingENU } from './roofGrid';
 import { departageBase, packFlat, type EvalProduction } from './estimatorBrainCommun';
 const DEG2M = DEG2RAD * WGS84_RADIUS;
 const MAX_CELLS = 200000;
@@ -387,6 +387,8 @@ export const PITCH_PRESETS_DEG = [15, 22, 30] as const;
 export const FLUSH_MAINTENANCE_GAP_M = 0.15;
 /** Au-delà de cet écart au sud (deg), une face est trop au nord → pan non retenu. */
 export const NORTH_FACING_OFFSOUTH_DEG = 90;
+/** Pan ouest — tolérance (deg) du seuil : un pan tracé à 270,3° (ou 89,7°) est ouest (est), jamais « trop au nord ». */
+export const NORTH_FACING_TOLERANCE_DEG = 1;
 
 /** Un pan de toiture en pente : tracé + pente saisie + face (azimut) saisie. */
 export interface RoofPlane {
@@ -479,23 +481,6 @@ function packFlushCells(
   obstacleRule: ObstacleRule = 'footprint',
   clearancesM?: number[],
 ): { cx: number; cy: number }[] {
-  if (ringENU.length < 3) return [];
-  const azRad = azimuthDeg * DEG2RAD;
-  const f: [number, number] = [Math.sin(azRad), Math.cos(azRad)];
-  const s = f; // empilement des rangées vers le bas de la pente (la face)
-  const u: [number, number] = [-f[1], f[0]]; // axe long des rangées
-
-  const { uMin, uMax, vMin, vMax } = ringUVBounds(ringENU, u, s);
-
-  const colPitch = p.rowWidthM + PANEL_SIDE_GAP_M;
-  // W108 — débord : fenêtre de balayage étendue d'un nombre ENTIER de pas de chaque
-  // côté (phase du lattice inchangée → panneaux intérieurs identiques). overhangM=0
-  // → ohRows=ohCols=0 → calepinage identique à aujourd'hui.
-  const dims = latticeDims({ uMin, uMax, vMin, vMax }, p.rowPitchM, colPitch, overhangM, MAX_CELLS);
-  if (!dims) return [];
-  const { ohRows, ohCols, rows, cols } = dims;
-
-  const toENU = uvToENU(u, s);
   // PV60 — l'empreinte COMPLÈTE du panneau (ses 4 coins + son centre) est sondée contre
   // l'obstacle et son dégagement : un panneau à moitié dans la cheminée ne se pose plus.
   // `center` = ancienne règle (centre seul), gardée pour le diff de comptage des tests.
@@ -506,31 +491,11 @@ function packFlushCells(
   // → équivaut exactement à l'ancienne règle (dedans/pile-rive ET retrait).
   // PV63 — acrotère = distance minimale à toute rive (chaque coin) ; latéral/extrémité
   // décalent le départ du balayage. Trois valeurs égales → comportement historique.
-  const { hitsObstruction, cellInside } = makeCellTests(ringENU, obstructionsENU, clearancesM, clearanceM, setbacks.parapetM, overhangM, EDGE_EPS_M);
-
-  // CAL76 — total extrémité+joint (défaut joint=0 → identique au retrait d'extrémité seul,
-  // même discipline que estimatorBrainV2.ts).
-  const extremityTotal = extremityTotalM(setbacks);
-  const vStart = vMin + extremityTotal - ohRows * p.rowPitchM;
-  const uStart = uMin + setbacks.lateralM - ohCols * colPitch;
-  const panels: { cx: number; cy: number }[] = [];
-  for (let r = 0; r < rows; r++) {
-    const v0 = vStart + r * p.rowPitchM;
-    const v1 = v0 + p.panelPlanDepthM;
-    if (v1 > vMax - extremityTotal + overhangM + EDGE_EPS_M) break;
-    for (let c = 0; c < cols; c++) {
-      const u0 = uStart + c * colPitch;
-      const u1 = u0 + p.rowWidthM;
-      const corners: [number, number][] = [toENU(u0, v0), toENU(u1, v0), toENU(u1, v1), toENU(u0, v1)];
-      if (!cellInside(corners)) continue;
-      const center = toENU(u0 + p.rowWidthM / 2, v0 + p.panelPlanDepthM / 2);
-      // PV60 — la cellule EST l'empreinte du panneau en pose affleurante : on sonde ses
-      // 4 coins + son centre (règle `footprint`), ou le centre seul (règle `center`).
-      if (hitsObstruction(obstacleRule === 'center' ? [center] : [...corners, center])) continue;
-      panels.push({ cx: center[0], cy: center[1] });
-    }
-  }
-  return panels;
+  // O106-3 — le balayage vit dans `phasePavage.ts`, partagé avec le toit plat.
+  const cell = { panelDepthM: p.panelPlanDepthM, cellDepthM: p.panelPlanDepthM, pitchM: p.rowPitchM, rowWidthM: p.rowWidthM, panelsPerCell: 1, colGapM: PANEL_SIDE_GAP_M };
+  return paverUniforme({ ringENU, obstructionsENU, azimuthDeg, setbacks, cell, clearanceM, clearancesM, overhangM, centreSeul: obstacleRule === 'center', epsM: EDGE_EPS_M, maxCells: MAX_CELLS }).map(
+    ({ cx, cy }) => ({ cx, cy }),
+  );
 }
 
 /**
@@ -579,7 +544,7 @@ export function packFlushPlane(
   const overhangRingM2 = overhangM > 0 ? geodesicPerimeterM(ring) * overhangM + Math.PI * overhangM * overhangM : 0;
   const usableAreaM2 = Math.max(0, areaM2 + overhangRingM2 - obstructionOverlapM2(ring, obstructions, areaM2));
   const off = offSouth(facingAzimuthDeg);
-  const northFacing = Math.abs(off) > NORTH_FACING_OFFSOUTH_DEG;
+  const northFacing = Math.abs(off) > NORTH_FACING_OFFSOUTH_DEG + NORTH_FACING_TOLERANCE_DEG;
 
   const buildGrid = (orientation: AxisOrient, slopeLenM: number, rowWidthM: number, ringENU: [number, number][], obsENU: [number, number][][]): FlushGrid => {
     const panelPlanDepthM = slopeLenM * Math.cos(beta);
@@ -693,6 +658,44 @@ export interface PitchedRecommendation {
   roofLimited: boolean;
   /** Pans signalés non retenus (ex. orientés nord) — honnêteté. */
   skippedNorth: number;
+}
+
+/** Face incompatible — au-delà de cet écart (deg) entre la face choisie et la perpendiculaire à l'égout, la note de face le dit. */
+export const FACE_BIAIS_SEUIL_DEG = 20;
+
+/** Azimut (deg, [0, 360[) de la perpendiculaire à l'égout `egoutIndex` (arête ring[i] → ring[i+1]), tournée vers
+ *  l'extérieur du pan : la face qui suit l'égout. `null` si l'arête n'existe pas ou est nulle. */
+export function azimutFaceEgout(ring: LngLat[], egoutIndex: number): number | null {
+  if (ring.length < 3 || !Number.isInteger(egoutIndex) || egoutIndex < 0 || egoutIndex >= ring.length) return null;
+  const { ringENU } = projectRingENU(ring);
+  const [ax, ay] = ringENU[egoutIndex];
+  const [bx, by] = ringENU[(egoutIndex + 1) % ringENU.length];
+  const cx = ringENU.reduce((s, p) => s + p[0], 0) / ringENU.length;
+  const cy = ringENU.reduce((s, p) => s + p[1], 0) / ringENU.length;
+  let nx = by - ay;
+  let ny = -(bx - ax);
+  if (Math.hypot(nx, ny) < 1e-9) return null;
+  if (nx * ((ax + bx) / 2 - cx) + ny * ((ay + by) / 2 - cy) < 0) { nx = -nx; ny = -ny; }
+  return (((Math.atan2(nx, ny) / DEG2RAD) % 360) + 360) % 360;
+}
+
+/** Face incompatible — la phrase de la note de face quand la face choisie s'écarte de plus de `FACE_BIAIS_SEUIL_DEG` de la
+ *  perpendiculaire à l'égout : l'écart, mesuré sur le tracé, et quoi faire. Aucun nombre de panneaux : la pose réelle dépend
+ *  du module, des retraits par arête et du sens imposé, que cette fonction ne connaît pas. Seul compte un égout
+ *  DÉSIGNÉ (`manuel: true`, à l'écran ou relu du document) : un égout déduit vient de la face elle-même. Sinon, ou écart faible : ''. */
+export function phraseFaceDeBiais(
+  ring: LngLat[], facingAzimuthDeg: number, edges: readonly { index: number; type: string; manuel?: boolean }[] | null | undefined,
+): string {
+  const ecarts = (edges ?? [])
+    .filter((e) => e.type === 'egout' && e.manuel === true)
+    .map((e) => azimutFaceEgout(ring, e.index))
+    .filter((az): az is number => az != null)
+    .map((az) => Math.abs(((((facingAzimuthDeg - az) % 360) + 540) % 360) - 180));
+  if (!ecarts.length) return '';
+  const ecart = Math.min(...ecarts); // plusieurs égouts désignés : le mieux suivi
+  if (ecart <= FACE_BIAIS_SEUIL_DEG) return '';
+  const constat = ecart >= 180 - FACE_BIAIS_SEUIL_DEG ? 'tourne le dos à l’égout' : 'n’est pas perpendiculaire à l’égout';
+  return `La face du pan ${constat} (écart de ${Math.round(ecart)}°) : corrigez la face du pan, ou le type de l’arête.`;
 }
 
 /**

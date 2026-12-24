@@ -51,6 +51,7 @@ from core.electrique.types import (
 )
 from .bornes_affectation import controle_numeros, refus_numeros  # Lot 50 — l'UNIQUE borne des numéros
 from .libelle_materiel import libelle_marque_nom
+from .numeros_chaines import numeros_affichage, numeroter
 from .production import cle_de_module, pan_en_clair, panneau_en_clair
 from .valeurs import nombre as _nombre
 
@@ -577,16 +578,16 @@ def _chaines_max_par_mppt(specs):
 
 
 # ───────────────────────────────────────────────────────── la batterie
-def batterie_du_calepinage(calepinage, donnees, materiel=None, company=None):
+def batterie_du_calepinage(calepinage, donnees, materiel=None, company=None, ligne=None):
     """ACAL166/ACAL168 — LA résolution de la batterie d'un calepinage.
 
     UNE fonction pour deux lecteurs : la simulation (``simulation._declaration_
     batterie``) et le dessin du schéma (``entree_electrique``) lisent la MÊME
-    déclaration, jamais deux copies qui divergeraient.
+    déclaration (``batterie_du_dossier.batterie_resolue`` décide et passe ``ligne``, celle du devis).
 
     La déclaration est celle de l'ENTRÉE électrique enregistrée
     (``donnees['batterie']``). Le PRODUIT et les PACKS prennent, à défaut de
-    saisie, la ligne batterie du devis lié (``equipements_du_calepinage``) ;
+    saisie, ``ligne``, celle du devis lié (``{produit, quantite}``) ;
     leur provenance voyage (``explicite`` | ``devis`` | ``defaut``). Les
     grandeurs viennent de la FICHE du produit : rien n'est supposé.
 
@@ -596,10 +597,8 @@ def batterie_du_calepinage(calepinage, donnees, materiel=None, company=None):
         specs, designation, declaree}`` — ``declaree`` : vrai quand l'entrée
         porte une déclaration de batterie (et pas seulement une ligne de devis).
     """
-    from apps.stock.selectors import get_produit_scoped
-
     from .batterie import specs_batterie
-    from .equipements import equipements_du_calepinage
+    from .produits_de_page import get_produit_scoped
 
     company = company or getattr(calepinage, 'company', None)
     if company is None:
@@ -608,14 +607,11 @@ def batterie_du_calepinage(calepinage, donnees, materiel=None, company=None):
         donnees, dict) else None
     saisie = dict(saisie) if isinstance(saisie, dict) else {}
 
-    equipements = equipements_du_calepinage(calepinage)
-    bloc = equipements.get('batterie') if isinstance(equipements,
-                                                     dict) else None
     produit_devis = None
     packs_devis = None
-    if isinstance(bloc, dict) and bloc.get('produit'):
-        produit_devis = bloc['produit']
-        quantite = _nombre(bloc.get('quantite'))
+    if isinstance(ligne, dict) and ligne.get('produit'):
+        produit_devis = ligne['produit']
+        quantite = _nombre(ligne.get('quantite'))
         if quantite is not None and quantite >= 1:
             packs_devis = int(round(quantite))
     identifiant = saisie.get('produit')
@@ -654,7 +650,7 @@ def entree_electrique(layout, module, onduleur, temperatures, *,
                       zone_keraunique=False, inclure_prise_terre=False,
                       plafond_kwc_par_onduleur=None, regime=None,
                       batterie=False, batterie_designation='',
-                      batterie_kwh=None, batterie_v_nominal=None,
+                      batterie_kwh=None, batterie_v_nominal=None, batterie_unites=0, batterie_lignes=(),
                       tolerance_orientation_deg=None):
     """L'``EntreeElectrique`` du noyau, construite depuis le CALEPINAGE.
 
@@ -682,12 +678,12 @@ def entree_electrique(layout, module, onduleur, temperatures, *,
         # le « TT » par défaut du noyau.
         regime=regime or None,
         # ACAL168 — le parc de stockage DÉCLARÉ : le schéma dessine le bloc
-        # « Batterie » et nomme son matériel. Le booléen est la seule chose
-        # qui pilote les règles ; l'identité, elle, est descriptive.
+        # « Batterie » et nomme son matériel. Seul le booléen pilote les règles.
         batterie=bool(batterie),
         batterie_designation=str(batterie_designation or ''),
         batterie_kwh=float(batterie_kwh or 0.0),
-        batterie_v_nominal=float(batterie_v_nominal or 0.0),
+        batterie_v_nominal=float(batterie_v_nominal or 0.0), batterie_unites=int(batterie_unites or 0),
+        batterie_lignes=tuple(batterie_lignes),
         # Le calepinage câble des chaînes INÉGALES d'une entrée MPPT à l'autre
         # quand la partition égale ne tient pas (Isc d'entrée dépassé,
         # modules hors chaîne) ; une conception valide reste celle d'avant.
@@ -884,7 +880,7 @@ def _concevoir_par_module(pans, fiches_par_pan, module, onduleur,
         verdicts.extend(resultat.verdicts)
     nom = getattr(onduleur, 'designation', '') or "l'onduleur retenu"
     messages = [
-        "champ à %d modèles de module : chaque modèle est chaîné avec SA "
+        "champ à %d modèles de module : chaque modèle est chaîné avec sa "
         "fiche sur ses propres entrées MPPT (%s) — aucune chaîne ne mélange "
         "deux modules" % (len(ordre), ', '.join(
             '%d entrée(s)' % part for part in parts))]
@@ -1229,9 +1225,8 @@ def affectation(conception, *, imposee=None):
                 'chaine': None, 'onduleur': None, 'mppt': None,
                 'source': SOURCE_AUTO,
             })
-    # ACAL285 — la teinte est attribuée APRÈS l'affectation manuelle.
     imposee, _reancrees = _reancrer_par_position(conception, imposee)
-    return tuple(_colorer(_appliquer_imposee(lignes, imposee)))
+    return tuple(numeroter(_colorer(_appliquer_imposee(lignes, imposee))))
 
 
 #: ACAL642 — les deux motifs d'affectation d'un pan : ``rangee`` (l'ordre du
@@ -1827,7 +1822,7 @@ def normaliser_affectation_imposee(brut):
                   for cle in ('cx', 'cy')]
         if None in centre and centre != [None, None]:
             raise AffectationInvalide(
-                f"Le centre du module « {module} » demande cx ET cy.",
+                f"Le centre du module « {module} » demande cx et cy.",
                 champ='cx')
         if centre[0] is not None:
             propre['cx'], propre['cy'] = centre
@@ -1928,21 +1923,21 @@ def verdict_affectation(conception, imposee, *, specs_onduleur=None,
     groupe_de = {p.label: i for i, fusion in enumerate(
         getattr(conception, 'fusions', ())) for p in conception.pans
         if p.cle_stable in fusion}
+    rangs = numeros_affichage(affectation(conception, imposee=imposee))
     for numero, pans in sorted(pans_par_chaine.items()):
         if len({groupe_de.get(p, p) for p in pans}) > 1:
             refus.append(
                 "Chaîne %d : elle traverse les pans %s — une chaîne reste sur "
-                "UN pan." % (numero, ', '.join(sorted(pans))))
+                "un seul pan." % (rangs.get(numero, numero), ', '.join(sorted(pans))))
 
     for numero, nombre in sorted(modules_par_chaine.items()):
         pans = sorted(pans_par_chaine.get(numero, ()))
-        motif = _hors_fenetre(conception, pans, nombre)
-        if motif:
+        if motif := _hors_fenetre(conception, pans, nombre):
             refus.append("Chaîne %d (pan %s) : %d modules, %s."
-                         % (numero, ', '.join(pans), nombre, motif))
+                         % (rangs.get(numero, numero), ', '.join(pans), nombre, motif))
 
-    refus.extend(_refus_paralleles_inegales(conception, imposee))
-    refus.extend(phrase for _champ, phrase in refus_numeros(conception, imposee))  # Lot 50 (rejeu 18)
+    refus.extend([*_refus_paralleles_inegales(conception, imposee),
+                  *(phrase for _champ, phrase in refus_numeros(conception, imposee))])  # Lot 50 (rejeu 18)
     maximum = _chaines_max_par_mppt(specs_onduleur)
     if maximum:
         for (onduleur, mppt), chaines in sorted(
@@ -1959,13 +1954,11 @@ def verdict_affectation(conception, imposee, *, specs_onduleur=None,
 def _refus_paralleles_inegales(conception, imposee):
     """Des chaînes en PARALLÈLE sur une même entrée MPPT ont la même longueur.
 
-    Lu sur le câblage EFFECTIF (table automatique + affectation imposée) : deux
-    chaînes de longueurs différentes sur une entrée tirent deux tensions
-    différentes sur un seul suiveur (Voc à vide inégaux, courant de retour de
-    l'une dans l'autre). Deux entrées DIFFÉRENTES peuvent porter des longueurs
-    différentes — c'est ce que fait le câblage automatique (12 + 12 | 11).
-    Seules les entrées qui portent une chaîne SAISIE à la main sont jugées ici :
-    l'automatique dit lui-même ce qu'il pose (pans qui partagent une entrée).
+    Lu sur le câblage EFFECTIF : deux chaînes de longueurs différentes sur une
+    entrée tirent deux tensions différentes sur un seul suiveur (Voc à vide
+    inégaux, courant de retour). Deux entrées DIFFÉRENTES peuvent différer
+    (12 + 12 | 11 automatique). Seules les entrées qui portent une chaîne SAISIE
+    à la main sont jugées : l'automatique dit lui-même ce qu'il pose.
     """
     table = affectation(conception, imposee=imposee)
     # Un seul onduleur (toutes les lignes à 1 ou vides) : vide et 1 = le même.
@@ -1991,7 +1984,7 @@ def _refus_paralleles_inegales(conception, imposee):
                 "chaînes en parallèle sur une même entrée doivent avoir la "
                 "même longueur (des entrées différentes peuvent différer)."
                 % (_libelle_mppt(onduleur, mppt),
-                   ', '.join(str(n) for n in sorted(numeros)),
+                   ', '.join(str(numeros_affichage(table)[n]) for n in sorted(numeros)),
                    ' et '.join(str(t) for t in tailles)))
     return refus
 

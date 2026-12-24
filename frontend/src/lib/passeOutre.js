@@ -46,12 +46,15 @@ export function effetDuPasseOutre(error) {
   return typeof effet === 'string' ? effet.trim() : ''
 }
 
+/** Une phrase servie sans point final ne se colle pas à la suivante (« … révisez-le Il reste accepté »). */
+const enPhrase = (texte) => (/[.!?…]$/.test(texte) ? texte : `${texte}.`)
+
 /** Le texte du dialogue — une seule formulation pour tout l'ERP : la phrase
  *  du refus, la conséquence si le serveur en annonce une, puis la règle. */
 export function texteDuDialogue(message, effet = '') {
   return {
     title: 'Passer outre en tant que directeur ?',
-    description: `${message} ${effet ? `${effet} ` : ''}Ce blocage est la règle `
+    description: `${enPhrase(message)} ${effet ? `${enPhrase(effet)} ` : ''}Ce blocage est la règle `
       + "de l'équipe : vous pouvez le passer outre. Le geste sera inscrit au "
       + "journal d'activité.",
     confirmLabel: 'Passer outre',

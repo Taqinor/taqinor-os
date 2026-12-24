@@ -25,18 +25,23 @@ Run :
 """
 from __future__ import annotations
 
+import dataclasses
+import datetime
 import json
 import pathlib
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
 from core.electrique import cables as noyau
+from core.electrique.protections import concevoir_protections
 
 from apps.calepinage.services import troncons as service
-from apps.calepinage.services.chaines import concevoir_par_pan
+from apps.calepinage.services.chaines import concevoir_par_pan, evaluer_onduleurs
 from apps.calepinage.services.electrique import temperatures_site
 from apps.calepinage.services.norme import norme_applicable
+from apps.calepinage.services.pret_a_envoyer import _chutes
 
 ECHANTILLONS = (pathlib.Path(__file__).resolve().parents[1]
                 / 'contract_samples')
@@ -347,6 +352,201 @@ class EnveloppeTest(SimpleTestCase):
         dc = par_id(paquet)['ch1']
         self.assertIsNotNone(dc['section_mm2'])
         self.assertGreaterEqual(dc['section_mm2'], noyau.SECTION_MIN_DC_MM2)
+
+
+@patch('apps.calepinage.services.electrique.parametres_societe',
+       return_value={'imagerie': {'pays': 'fr'}, 'norme_electrique': {}})
+@patch('apps.calepinage.services.electrique.conception_du_calepinage')
+class LongueursSaisiesSansTraceTest(SimpleTestCase):
+    """M3 — ``dc_m`` / ``ac_m`` saisies, aucun cheminement : le point se lève."""
+
+    def setUp(self):
+        # Jamais simulé : la règle est celle d'un calcul d'aujourd'hui, figé au jour de la coupure.
+        from apps.ventes.domain.regles_calcul import COUPURE_LONGUEURS_SAISIES
+
+        jour = patch('django.utils.timezone.localdate', return_value=datetime.date(*COUPURE_LONGUEURS_SAISIES))
+        jour.start()
+        self.addCleanup(jour.stop)
+
+    def _paquet(self, conception, document=None, cheminement=None, **longueurs):
+        faite = conception_reelle()
+        faite = dataclasses.replace(faite, entree=dataclasses.replace(faite.entree, **longueurs))
+        self.document = {'zones': LAYOUT['zones']} if document is None else document
+        conception.return_value = (faite, {}, {'cheminement': cheminement or {}}, self.document)
+        self.faite = faite
+        return service.troncons_du_calepinage(object(), longueurs_saisies=True)
+
+    def test_deux_longueurs_deux_troncons_et_la_chute_du_noyau(self, conception, _reglages):
+        paquet = self._paquet(conception, dc_m=15.0, ac_m=10.0)
+        self.assertEqual(paquet['omissions'], [])
+        troncons = par_id(paquet)
+        self.assertEqual([(t['cote'], t['longueur_m'], t['longueur_origine']) for t in paquet['troncons']],
+                         [('dc', 15.0, 'saisie'), ('ac', 10.0, 'saisie')])
+        protections = concevoir_protections(self.faite.entree, self.faite.resultat, evaluer_onduleurs(self.faite))
+        cables = {c.repere: c for c in noyau.dimensionner_cables(
+            self.faite.entree, self.faite.resultat, protections).cables}
+        for repere, cable in (('liaison DC', 'W1'), ('liaison AC', 'W2')):
+            self.assertEqual(troncons[repere]['longueur_m'], cables[cable].longueur_m)
+            self.assertEqual(troncons[repere]['section_mm2'], cables[cable].section_mm2)
+            self.assertAlmostEqual(troncons[repere]['chute_pct'], cables[cable].chute_tension_pct, places=2)
+        self.assertNotIn('electrical', self.document)
+        ligne = _chutes(paquet)
+        self.assertEqual(ligne['etat'], 'ok')
+        self.assertIn('longueurs saisies, non tracées', ligne['valeur_texte'])
+
+    def test_une_seule_longueur_nomme_celle_qui_manque(self, conception, _reglages):
+        paquet = self._paquet(conception, dc_m=15.0, ac_m=0.0)
+        self.assertEqual([o['troncon'] for o in paquet['omissions']], ['liaison AC'])
+        self.assertIn('onduleur → tableau', paquet['omissions'][0]['motif'])
+        self.assertEqual(_chutes(paquet)['etat'], 'a_regler')
+
+    def test_aucune_longueur_l_omission_d_aujourd_hui(self, conception, _reglages):
+        paquet = self._paquet(conception, dc_m=0.0, ac_m=0.0)
+        self.assertEqual((paquet['troncons'], paquet['omissions']),
+                         ([], [service._omission_aucun_cheminement()]))
+
+    def test_une_chute_trop_forte_reste_un_point(self, conception, _reglages):
+        self.assertNotEqual(_chutes(self._paquet(conception, dc_m=20000.0, ac_m=10.0))['etat'], 'ok')
+
+    def test_le_trace_garde_la_priorite_et_le_metre_ne_change_pas(self, conception, _reglages):
+        trace = self._paquet(conception, DOCUMENT_EXEMPLE, dc_m=15.0, ac_m=10.0)
+        self.assertNotIn('liaison DC', par_id(trace))
+        self._paquet(conception, dc_m=15.0, ac_m=10.0)
+        self.assertEqual(service.troncons_du_calepinage(object())['troncons'], [])
+
+    @patch('apps.calepinage.services.simulation.empreinte_simulation', return_value='abc')
+    def test_d4_les_trois_lectures_suivent_la_date_du_resultat_range(self, _empreinte, conception, _reglages):
+        from apps.calepinage.services.cables import cables_du_calepinage, jour_du_calcul_servi
+        from apps.ventes.domain.regles_calcul import COUPURE_LONGUEURS_SAISIES
+
+        self._paquet(conception, dc_m=15.0, ac_m=10.0)
+        for decalage, empreinte, comptees in ((-1, 'abc', False), (0, 'abc', True),
+                                              (-1, 'perimee', True)):  # périmé : le prochain calcul est neuf
+            with self.subTest(decalage=decalage, empreinte=empreinte):
+                jour = datetime.date(*COUPURE_LONGUEURS_SAISIES) + datetime.timedelta(days=decalage)
+                calcule_le = '%sT12:00:00+00:00' % jour.isoformat()
+                porteur = SimpleNamespace(roof_layout=None, resultat={
+                    'simulation': {'hash_entree': empreinte, 'calcule_le': calcule_le}})
+                paquet = service.troncons_du_calepinage(porteur, longueurs_saisies=True)  # GET troncons/
+                cables = cables_du_calepinage(  # GET resultat/
+                    self.faite, cheminement={}, norme=NORME_FR, layout=self.document,
+                    jour=jour_du_calcul_servi(porteur, empreinte != 'abc', calcule_le))['cables']
+                self.assertEqual([t['longueur_m'] for t in paquet['troncons']],
+                                 [c['longueur_m'] for c in cables])
+                self.assertEqual(len(cables), 2 if comptees else 0)
+                self.assertEqual(_chutes(paquet)['etat'], 'ok' if comptees else 'a_regler')  # Prêt à envoyer ?
+
+    @patch('apps.calepinage.services.simulation.empreinte_simulation', return_value='abc')
+    def test_p102_03_une_longueur_pas_encore_comptee_est_dite(self, _empreinte, conception, _reglages):
+        from apps.calepinage.services.equipements import coupure_longueurs_saisies
+
+        coupure = coupure_longueurs_saisies()
+        veille = coupure - datetime.timedelta(days=1)
+        porteur = SimpleNamespace(roof_layout=None, resultat={
+            'simulation': {'hash_entree': 'abc', 'calcule_le': '%sT12:00:00+00:00' % veille.isoformat()}})
+        self._paquet(conception, dc_m=80.0, ac_m=10.0)
+        for aujourd_hui, suite in ((veille, coupure.strftime('%d/%m/%Y')), (coupure, 'relancez le calcul')):
+            with self.subTest(aujourd_hui=aujourd_hui), patch(
+                    'django.utils.timezone.localdate', return_value=aujourd_hui):
+                paquet = service.troncons_du_calepinage(porteur, longueurs_saisies=True)
+                self.assertEqual([(o['troncon'], o['champ']) for o in paquet['omissions']],
+                                 [('liaison DC', 'longueur_m'), ('liaison AC', 'longueur_m')])
+                motif = paquet['omissions'][0]['motif']
+                for morceau in ('longueur saisie : 80,0 m', 'longueur utilisée : aucune', suite):
+                    self.assertIn(morceau, motif)
+                ligne = _chutes(paquet)
+                self.assertEqual((ligne['etat'], ligne['cause']), ('a_regler', motif))
+
+    def test_p102_03_la_chute_et_sa_longueur_sont_dites(self, conception, _reglages):
+        paquet = self._paquet(conception, dc_m=15.0, ac_m=10.0)
+        dc = next(v for v in paquet['verdicts'] if v['cote'] == 'dc')
+        texte = _chutes(paquet)['valeur_texte']
+        self.assertIn('courant continu : %s %% sur 15,0 m' % ('%.2f' % dc['valeur_pct']).replace('.', ','), texte)
+        self.assertIn('courant alternatif : ', texte)
+
+    def test_p102_03_au_dela_du_seuil_le_verdict_dit_quoi_faire(self, conception, _reglages):
+        # La plus grosse section ne suffit pas : la longueur donnée tient la cible.
+        paquet = self._paquet(conception, dc_m=20000.0, ac_m=10.0)
+        detail = next(v for v in paquet['verdicts'] if v['cote'] == 'dc')['detail']
+        self.assertIn('ramener la liaison à ', detail)
+        admise = float(detail.split('ramener la liaison à ')[1].split(' m ')[0].replace('\u202f', '').replace(
+            '\xa0', '').replace(' ', '').replace(',', '.'))
+        tenu = next(v for v in self._paquet(conception, dc_m=admise, ac_m=10.0)['verdicts'] if v['cote'] == 'dc')
+        self.assertTrue(tenu['conforme'], tenu)
+
+    def test_p102_03_le_remede_nomme_la_section_qui_suffit(self, _conception, _reglages):
+        troncon = {'id': 'liaison DC', 'cote': 'dc', 'longueur_m': 80.0, 'section_mm2': 6.0, 'chute_pct': 2.0}
+        with patch.object(service, '_cumuler_les_chutes', side_effect=lambda ts: {'dc': ts[0]['chute_pct']}):
+            self.assertIn('Passer en 10 mm² ramène la chute à 1,20 %',
+                          service._remede_de_chute('dc', 2.0, [troncon], 1.5))
+            self.assertIn('2,5 mm²', service._remede_de_chute(
+                'dc', 2.0, [dict(troncon, section_mm2=1.5)], 1.5))
+
+    def test_p102_03_regler_mene_au_champ_de_la_longueur(self, conception, _reglages):
+        """« Régler » ouvrait Cheminement, qui n'a AUCUN champ de longueur : la cible est la case fautive."""
+        def cible(paquet):
+            ligne = _chutes(paquet, self.faite, {})
+            self.assertEqual(ligne['etat'] in ('a_regler', 'bloquant'), True, ligne)
+            return ligne['cible']['onglet'], ligne['cible']['champ']
+
+        def case(cle):
+            return 'saisies-electriques', 'acal153-champ-%s' % cle
+
+        cas = (
+            ('DC manquante', {}, {'dc_m': 0.0, 'ac_m': 10.0}, case('dc_m')),
+            ('AC manquante', {}, {'dc_m': 15.0, 'ac_m': 0.0}, case('ac_m')),
+            ('rien de saisi', {}, {'dc_m': 0.0, 'ac_m': 0.0}, case('dc_m')),
+            ('DC trop longue', {}, {'dc_m': 20000.0, 'ac_m': 10.0}, case('dc_m')),
+            ('AC trop longue', {}, {'dc_m': 15.0, 'ac_m': 20000.0}, case('ac_m')),
+            ('AC trop longue, saisie dans le détail', {'onduleur_vers_tgbt_m': 20000.0},
+             {'dc_m': 15.0, 'ac_m': 0.0}, case('onduleur_vers_tgbt_m')))
+        for nom, cheminement, longueurs, attendue in cas:
+            with self.subTest(nom):
+                self.assertEqual(cible(self._paquet(conception, cheminement=cheminement, **longueurs)), attendue)
+        with self.subTest('micro-onduleurs : ces longueurs ne comptent pas, le tracé reste la voie'):
+            paquet = self._paquet(conception, dc_m=0.0, ac_m=0.0)
+            with patch.object(service, '_branches_micro_du_champ', return_value=('BR1',)):
+                self.assertEqual(cible(paquet), ('cheminement-cables', ''))
+
+    def test_p102_03_les_cases_visees_sont_les_quatre_de_l_ecran(self, _conception, _reglages):
+        """Tout ce que le serveur peut viser tient en quatre cases, celles que le test de l'écran rend et
+        retrouve par leur ``id`` (``SaisiesElectriques.test.jsx``, « les cases que le serveur vise existent »)."""
+        visees = {service.cible_de_l_omission({'troncon': repere, 'champ': 'longueur_m'})['champ']
+                  for _cote, _cle, repere, _relie in service.LIAISONS_SAISIES}
+        visees.add(service.cible_de_l_omission({'champ': service.CHAMP_CHEMINEMENTS})['champ'])
+        for cote, _cle, repere, _relie in service.LIAISONS_SAISIES:
+            visees.add(service.cible_du_verdict({'cote': cote}, [{'cote': cote, 'id': repere, 'longueur_m': 5.0}],
+                                                SimpleNamespace(entree=SimpleNamespace(dc_m=0.0, ac_m=0.0)))['champ'])
+        self.assertEqual(visees, {'acal153-champ-dc_m', 'acal153-champ-ac_m',
+                                  'acal153-champ-coffret_vers_onduleur_m', 'acal153-champ-onduleur_vers_tgbt_m'})
+
+    def test_d4_le_controle_juge_la_longueur_que_la_simulation_compte(self, conception, _reglages):
+        from apps.calepinage.services.cables import cables_du_calepinage
+        from apps.ventes.domain.regles_calcul import COUPURE_LONGUEURS_SAISIES
+
+        jour = datetime.date(*COUPURE_LONGUEURS_SAISIES)
+        for cheminement, attendu in (({}, 10.0), ({'onduleur_vers_tgbt_m': 40.0}, 40.0)):
+            with self.subTest(cheminement=cheminement):
+                paquet = self._paquet(conception, cheminement=cheminement, dc_m=15.0, ac_m=10.0)
+                cables = {c['repere']: c for c in cables_du_calepinage(
+                    self.faite, cheminement=cheminement, norme=NORME_FR, layout=self.document, jour=jour)['cables']}
+                troncons = par_id(paquet)
+                self.assertEqual(troncons['liaison AC']['longueur_m'], attendu)
+                for repere, cable in (('liaison DC', 'W1'), ('liaison AC', 'W2')):
+                    self.assertEqual(troncons[repere]['longueur_m'], cables[cable]['longueur_m'])
+                    self.assertEqual(troncons[repere]['section_mm2'], cables[cable]['section_mm2'])
+
+    def test_d4_deux_longueurs_differentes_pour_une_liaison_sont_signalees(self, conception, _reglages):
+        for document in (None, DOCUMENT_EXEMPLE):
+            with self.subTest(trace=document is not None):
+                paquet = self._paquet(conception, document, {'onduleur_vers_tgbt_m': 40.0}, dc_m=15.0, ac_m=10.0)
+                ecart, = [o for o in paquet['omissions'] if 'deux longueurs' in o['motif']]
+                self.assertEqual(ecart['troncon'], 'liaison AC')
+                self.assertIn('40,0 m', ecart['motif'])
+                self.assertIn('10,0 m', ecart['motif'])
+                self.assertEqual(_chutes(paquet)['etat'], 'a_regler')
+        egales = self._paquet(conception, None, {'onduleur_vers_tgbt_m': 10.0}, dc_m=15.0, ac_m=10.0)
+        self.assertEqual((egales['omissions'], _chutes(egales)['etat']), ([], 'ok'))
 
 
 def reglages_cablage(**saisies):

@@ -62,11 +62,11 @@ export function BoutonMarine({ children, className = '', ...props }) {
 
 /** Le contrôle segmenté (Guidé | Expert, Plan | 3D, Portrait | Paysage | Au mieux).
     `options` = [{ valeur, libelle }] ; `aria-pressed` porte l'état choisi. */
-export function Segmente({ libelle, options, valeur, onChange, grand = false, className = '' }) {
+export function Segmente({ libelle, options, valeur, onChange, grand = false, className = '', raison = null }) {
   return (
     <div role="group" aria-label={libelle} className={`cal-segmente${grand ? ' cal-segmente-grand' : ''} ${className}`}>
       {options.map((o) => (
-        <button key={o.valeur} type="button" aria-pressed={o.valeur === valeur}
+        <button key={o.valeur} type="button" aria-pressed={o.valeur === valeur} disabled={!!raison} title={raison ?? undefined}
           onClick={() => onChange?.(o.valeur)}>
           {o.libelle}
         </button>
@@ -82,9 +82,9 @@ export function CarteFlottante({ children, className = '', ...props }) {
 }
 
 /** Un indicateur de la puce de carte : libellé 12 px au-dessus, valeur 20 px. */
-export function Indicateur({ libelle, valeur }) {
+export function Indicateur({ libelle, valeur, className = '' }) {
   return (
-    <div className="cal-indicateur">
+    <div className={`cal-indicateur ${className}`.trim()}>
       <span className="cal-indicateur-libelle">{libelle}</span>
       <span className="cal-indicateur-valeur">{valeur}</span>
     </div>

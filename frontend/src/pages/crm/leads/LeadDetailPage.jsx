@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import crmApi from '../../../api/crmApi'
 import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
+import fieldLabels from '../../../features/crm/workspace/fieldLabels'
+import jumpToField from '../../../features/crm/workspace/jumpToField'
 import FavoriButton from '../../../features/uxviews/FavoriButton'
 import SigneDialog from './SigneDialog'
 import { Spinner, EmptyState, Button } from '../../../ui'
@@ -52,6 +54,26 @@ export default function LeadDetailPage() {
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [id, essai])
+
+  // Lot 73 (P87-4) — `?champ=<champ du lead>` (refus d'un autre écran) : la fiche s'ouvre sur ce champ. La section est
+  // attendue quelques trames : la fiche la monte après la page.
+  const [params] = useSearchParams()
+  const champ = params.get('champ')
+  const ficheLue = lead?.id ?? null
+  useEffect(() => {
+    const cible = ficheLue != null ? fieldLabels[champ] : null
+    if (!cible) return undefined
+    let essais = 0
+    let trame = null
+    const aller = () => {
+      essais += 1
+      if (essais < 120 && !document.querySelector(`[data-nav-id="${cible.section}"]`)) {
+        trame = requestAnimationFrame(aller)
+      } else jumpToField({ section: cible.section, field: cible.inputId })
+    }
+    trame = requestAnimationFrame(aller)
+    return () => cancelAnimationFrame(trame)
+  }, [ficheLue, champ])
 
   const backToList = () => navigate('/crm/leads')
   // Recharge la fiche depuis le serveur pour refléter la modification (ex. devis

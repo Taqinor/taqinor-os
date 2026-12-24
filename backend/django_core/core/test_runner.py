@@ -1,7 +1,10 @@
 """Runner de tests du PROJET (``settings.TEST_RUNNER``).
 
-Un seul rôle aujourd'hui : rendre la purge de fin de ``TransactionTestCase``
-compatible avec les **coquilles de migrations** du MVP solaire.
+Trois rôles : couper toute sortie vers PVGIS (:func:`installer_garde_pvgis`),
+rendre la purge de fin de ``TransactionTestCase`` compatible avec les
+**coquilles de migrations** du MVP solaire (ci-dessous), et rendre un
+sous-test en échec transmissible par un worker ``--parallel``
+(:func:`installer_echec_transmissible`).
 
 Le problème, une fois pour tout le dépôt
 ----------------------------------------
@@ -32,7 +35,7 @@ une classe déclare ``available_apps`` (``allow_cascade=self.available_apps is
 not None``) — d'où le fait que la seule classe verte avant ce correctif était
 justement celle qui borne ses apps (``apps/crm/tests_webhook.py``).
 
-Rien d'autre n'est modifié : ``DiscoverRunner`` garde tout son comportement
+Le reste n'est pas modifié : ``DiscoverRunner`` garde tout son comportement
 (découverte, ``--parallel``, ``--keepdb``, shards CI).
 
 Portée : la rustine est posée sur la CLASSE Django au moment du
@@ -47,9 +50,13 @@ ce chemin (l'unique harnais local est le même conteneur Linux).
 from __future__ import annotations
 
 import functools
+import urllib.error
+import urllib.parse
+import urllib.request
 
-from django.test import TransactionTestCase
+from django.test import SimpleTestCase, TransactionTestCase
 from django.test.runner import DiscoverRunner
+from django.test.testcases import is_pickable
 
 from core.test_utils import cascading_flush, wide_fixture_teardown_timeout
 
@@ -57,6 +64,11 @@ from core.test_utils import cascading_flush, wide_fixture_teardown_timeout
 #: ``setup_test_environment()`` est appelé deux fois (runner imbriqué, outil
 #: tiers qui réutilise la classe).
 _ATTR_POSEE = '_taqinor_flush_cascade'
+_ATTR_TRANSMISSIBLE = '_taqinor_echec_transmissible'
+_ATTR_GARDE_PVGIS = '_taqinor_garde_pvgis'
+
+#: Hôte du service PVGIS (ACAL1606) : aucun test ne l'appelle.
+HOTE_PVGIS = 're.jrc.ec.europa.eu'
 
 
 def installer_flush_cascade():
@@ -74,6 +86,51 @@ def installer_flush_cascade():
 
     setattr(_fixture_teardown, _ATTR_POSEE, True)
     TransactionTestCase._fixture_teardown = _fixture_teardown
+
+
+def installer_echec_transmissible():
+    """Un sous-test (``subTest``) en échec voyage du worker au processus
+    principal avec son ``TestCase`` entier. Django n'écarte ses attributs non
+    sérialisables (un ``APIClient`` qui a servi, par exemple) que PENDANT le test
+    (``_outcome`` posé) ; or le résultat part APRÈS, quand ``_outcome`` est vide.
+    L'envoi échoue alors (``MaybeEncodingError``), le shard s'arrête et tous ses
+    autres résultats sont perdus (vu le 23/12/2026, shard 3). Le tri est ici le
+    même, pendant ET après le test. Idempotent, sans effet hors tests."""
+    if getattr(SimpleTestCase.__getstate__, _ATTR_TRANSMISSIBLE, False):
+        return
+
+    def __getstate__(self):  # nom imposé par pickle
+        # ``_outcome`` et ``_subtest`` contiennent le TestCase lui-même : les
+        # essayer bouclerait sans fin (même exclusion que Django).
+        etat = {'_outcome': None, '_subtest': None}
+        etat.update((cle, valeur) for cle, valeur in self.__dict__.items()
+                    if cle not in etat and is_pickable(valeur))
+        return etat
+
+    setattr(__getstate__, _ATTR_TRANSMISSIBLE, True)
+    SimpleTestCase.__getstate__ = __getstate__
+
+
+def installer_garde_pvgis():
+    """ACAL1606 — aucun test ne sort vers PVGIS : ``urllib.request.urlopen`` (la
+    seule porte des clients PVGIS du dépôt) répond à cet hôte comme à un réseau
+    coupé, sans ouvrir de connexion. Les appelants prennent leur repli habituel.
+    Un test qui veut une réponse PVGIS la simule (``mock.patch`` sur ``urlopen``
+    ou sur le transport du client), comme avant. Idempotent, sans effet hors
+    tests et sur toute autre adresse."""
+    origine = urllib.request.urlopen
+    if getattr(origine, _ATTR_GARDE_PVGIS, False):
+        return
+
+    @functools.wraps(origine)
+    def urlopen(url, *args, **kwargs):
+        adresse = str(getattr(url, 'full_url', url))
+        if urllib.parse.urlsplit(adresse).hostname == HOTE_PVGIS:
+            raise urllib.error.URLError('suite de tests : aucune sortie vers PVGIS')
+        return origine(url, *args, **kwargs)
+
+    setattr(urlopen, _ATTR_GARDE_PVGIS, True)
+    urllib.request.urlopen = urlopen
 
 
 #: Modules que freezegun ne doit PAS parcourir : ``freeze_time.start()`` lit
@@ -96,9 +153,12 @@ def configurer_freezegun():
 
 
 class TaqinorTestRunner(DiscoverRunner):
-    """``DiscoverRunner`` + purge de fixtures compatible coquilles parquées."""
+    """``DiscoverRunner`` + purge de fixtures compatible coquilles parquées +
+    sous-tests en échec transmissibles entre processus + aucune sortie PVGIS."""
 
     def setup_test_environment(self, **kwargs):
         installer_flush_cascade()
+        installer_echec_transmissible()
         configurer_freezegun()
+        installer_garde_pvgis()
         super().setup_test_environment(**kwargs)

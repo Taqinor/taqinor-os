@@ -7,6 +7,7 @@ import { render, renderHook, screen, cleanup, within, fireEvent, waitFor, act } 
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
+vi.mock('../../../../../hooks/useHasPermission', async (vrai) => ({ ...(await vrai()), useHasPermission: () => true, useIsAdmin: () => true, useIsAdminOrResponsable: () => true }))
 vi.mock('../../../../../api/calepinageApi', () => ({
   default: { calepinages: {
     designContext: vi.fn(), cibleFactures: vi.fn(), modulesDisponibles: vi.fn(), entreeElectrique: vi.fn(), resultat: vi.fn(),
@@ -204,12 +205,12 @@ describe('étape Panneaux — panneau de droite', () => {
     document.getElementById('faux-constructeur').insertAdjacentHTML('beforeend', '<div id="rp9-pan-module" hidden></div>')
     rendre()
     const carte = screen.getByTestId('cal-panneaux-module')
-    expect(within(carte).getByRole('button', { name: /Module par défaut/ })).toBeDisabled()
+    expect(within(carte).getByRole('button', { name: /Modèle des panneaux posés non choisi/ })).toBeDisabled()
     expect(within(carte).getByText('Sélectionnez un pan sur la carte pour choisir son module.')).toBeInTheDocument()
     expect(carte.querySelector('[data-zone="aucun-module"]')).toBeNull()
     // Un pan sélectionné : à la relecture suivante du constructeur, le sélecteur s'ouvre, la phrase s'éteint.
     document.getElementById('rp9-pan-module').hidden = false
-    await waitFor(() => expect(within(carte).getByRole('button', { name: /Module par défaut/ })).toBeEnabled())
+    await waitFor(() => expect(within(carte).getByRole('button', { name: /Modèle des panneaux posés non choisi/ })).toBeEnabled())
     expect(within(carte).queryByText('Sélectionnez un pan sur la carte pour choisir son module.')).toBeNull()
   })
 
@@ -219,7 +220,7 @@ describe('étape Panneaux — panneau de droite', () => {
     rendre()
     const carte = screen.getByTestId('cal-panneaux-module')
     expect(within(carte).getByText('module de départ, à confirmer')).toBeInTheDocument()
-    fireEvent.click(within(carte).getByRole('button', { name: /Module par défaut/ }))
+    fireEvent.click(within(carte).getByRole('button', { name: /Modèle des panneaux posés non choisi/ }))
     const options = within(carte).getAllByRole('option')
     expect(options).toHaveLength(3)
     // la fiche incomplète reste visible, grisée, avec son motif servi
@@ -230,14 +231,14 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(surChange).toHaveBeenCalledTimes(1)
   })
 
-  it('D-ACAL-71 — le menu dit « En stock » sur la ligne servie, rien sur celle qui ne l’est pas', async () => {
-    monterConstructeur()
+  it('D-ACAL-71 / ACAL1298 — le menu ET la carte du modèle choisi disent « En stock » quand c’est servi, rien sinon', async () => {
+    monterConstructeur().racine.querySelector('#rp9-pan-module-select').value = 'produit-1'
     calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({
       data: { modules: [{ ...CATALOGUE[0], en_stock: true }, { ...CATALOGUE[1], en_stock: null }] },
     })
     rendre()
     const carte = screen.getByTestId('cal-panneaux-module')
-    fireEvent.click(within(carte).getByRole('button', { name: /Module par défaut/ }))
+    fireEvent.click(await waitFor(() => (expect(carte.querySelector('#cal-pan-module [data-en-stock]')).toHaveTextContent('En stock · 580 Wc · 2,28 × 1,13 m'), carte.querySelector('#cal-pan-module'))))
     await waitFor(() => expect(within(carte).getAllByRole('option')[1]).toHaveTextContent('En stock · 580 Wc · 2,28 × 1,13 m'))
     expect(within(carte).getAllByRole('option')[2]).not.toHaveTextContent(/stock/i)
   })
@@ -249,7 +250,7 @@ describe('étape Panneaux — panneau de droite', () => {
     })
     rendre()
     const carte = screen.getByTestId('cal-panneaux-module')
-    fireEvent.click(within(carte).getByRole('button', { name: /Module par défaut/ }))
+    fireEvent.click(within(carte).getByRole('button', { name: /Modèle des panneaux posés non choisi/ }))
     await waitFor(() => expect(within(within(carte).getAllByRole('option')[1]).getByTestId('cal-pan-par-defaut')).toHaveTextContent('Par défaut'))
     expect(within(carte).getAllByTestId('cal-pan-par-defaut')).toHaveLength(1)
     expect(within(carte).getAllByRole('option')[2]).not.toHaveTextContent('Par défaut')
@@ -435,7 +436,7 @@ describe('étape Panneaux — panneau de droite', () => {
     // la pose actuelle = tout ce qui tient (55) : « Le plus de panneaux », sa part SERVIE à son kWc (ACAL1917), jamais lue sur la pose
     const max = screen.getByTestId('cal-panneaux-option-max')
     expect(max).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(max).toHaveTextContent('55 panneaux · 39,60 kWc · ≈ 68 % de la consommation'))
+    await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 68 % de la consommation55 panneaux · 39,60 kWc$/))
     expect(max).not.toHaveTextContent('809')
     expect(document.body).not.toHaveTextContent('de la facture')
     fireEvent.click(facture)
@@ -624,7 +625,7 @@ describe('étape Panneaux — panneau de droite', () => {
       const [facture, max] = monter()
       await waitFor(() => expect(facture).toHaveTextContent('27 panneaux · 15,66 kWc'))
       await waitFor(() => expect(facture).toHaveTextContent('≈ 63 % de la consommation'))
-      await waitFor(() => expect(max).toHaveTextContent('40 panneaux · 23,20 kWc · ≈ 80 % de la consommation'))
+      await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 80 % de la consommation40 panneaux · 23,20 kWc$/))
     }
   })
 
@@ -638,7 +639,7 @@ describe('étape Panneaux — panneau de droite', () => {
     rendre()
     const [facture, max] = ['facture', 'max'].map((o) => screen.getByTestId(`cal-panneaux-option-${o}`))
     await waitFor(() => expect(facture).toHaveTextContent('≈ 63 % de la consommation'))
-    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 14,20 kWc · ≈ 68 % de la consommation')) // ACAL1917 : les trois chiffres dès l'ouverture, carte non choisie
+    await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 68 % de la consommation20 panneaux · 14,20 kWc$/)) // ACAL1917 : les trois chiffres dès l'ouverture, carte non choisie
     fireEvent.click(max)
     expect(document.getElementById('rp9-need-input').value).toBe('400')
     document.getElementById('rp9-reco-panels').textContent = '20 × 710 W'
@@ -698,24 +699,20 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(document.body).not.toHaveTextContent('Aucune taille ne se tire des factures')
   })
 
-  it('lot 69 (parcours-suite) — prix manquant (`refus_code` servi) : une ligne courte dans la carte, la phrase servie repliée', async () => {
-    servir()
-    const exemple = exempleContrat('calepinage', 'calepinage_cible_factures', 'exemple_refus_prix')
+  it('lot 69 (parcours-suite) / lot 73 (P87-1) — prix manquants : le compte, la liste repliée, le lien, dans la carte ET la bande', async () => {
+    servir(); monterConstructeur({ cover: '' })
+    const { refus } = exempleContrat('calepinage', 'calepinage_cible_factures', 'exemple_refus_prix')
     calepinageApi.calepinages.cibleFactures.mockResolvedValue(reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_refus_prix'))
+    calepinageApi.calepinages.couverture.mockResolvedValue({ data: { couverture_pct: { valeur: null, unite: '%', etat: 'omis' }, motif: refus } })
     rendre()
     const bloc = await screen.findByTestId('cal-panneaux-prix-manquant')
-    expect(bloc.querySelector('p').textContent)
-      .toBe('Chiffrage indisponible : un prix manque dans les paramètres (à régler par un administrateur)')
-    // La phrase servie n'est pas affichée entière : abrégée, le reste derrière « Voir le détail ».
-    const plus = within(bloc).getByTestId('cal-panneaux-prix-manquant-plus')
-    expect(plus.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(plus)
-    expect(bloc.querySelector('.cdoc-refus-detail').textContent).toBe(exemple.refus)
-    // Dans le flux de la carte (aucun positionnement propre) ; un seul dire de la cause, sans renvoi vers la facture.
-    expect(bloc.closest('.cal-pan-section')).not.toBeNull()
-    expect(bloc.getAttribute('style')).toBeNull()
+    expect(bloc.querySelector('p').textContent).toBe('Chiffrage indisponible : 2 prix de prestations à renseigner')
+    expect([...bloc.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Structure', 'Câblage'])
+    expect(within(bloc).getByRole('link')).toHaveAttribute('href', '/parametres?onglet=devis#prestations-ci')
+    const bande = await within(noeudCarte).findByTestId('cal-puce-prix-manquant')
+    expect(bande).toHaveTextContent('2 prix de prestations à renseigner')
+    expect(noeudCarte).not.toHaveTextContent(refus)
     expect(screen.queryByText('Renseigner la facture du lead')).toBeNull()
-    expect(document.body.textContent.split('Chiffrage indisponible').length).toBe(2)
   })
 
   // Relecture E5 B1, lot 61 (R26-1) — le lead n'a encore aucune conception : son premier calcul est en file (`calcul_en_cours`,
@@ -935,7 +932,7 @@ describe('étape Panneaux — panneau de droite', () => {
     await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('Recommandé'))
     expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByTestId('cal-panneaux-option-max')).toHaveAttribute('aria-pressed', 'false')
-    expect(document.querySelector('.cal-pan-titre-ligne > .cal-pan-titre + [data-zone="pose-actuelle"]')).toHaveTextContent('Pose actuelle : 30 panneaux · 17,40 kWc')
+    expect(document.querySelector('.cal-pan-titre-ligne > .cal-pan-titre + [data-zone="pose-actuelle"]:has(> .sr-only)')).toHaveTextContent('Pose actuelle : 30 panneaux · 17,40 kWc') // ACAL1298 : le kWc est lu, pas redit à l'œil
   })
 
   /* ACAL1613 / ACAL1917 — la part de chaque carte (servie à SA taille, `cible_factures.couverture_pct` et `couverture/?kwc=`,
@@ -1003,11 +1000,9 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(calepinageApi.calepinages.cibleFactures).toHaveBeenCalledTimes(1)
   })
 
-  it('module : pans sans module mais étude électrique qui en désigne un → état honnête, jamais le défaut du script', async () => {
-    servir({ materiel: { module: null, modules_par_pan: [
-      { pan: 'A', designation: 'Canadien Solar 710 Wc', produit_id: 1 }, { pan: 'B', designation: 'Canadien Solar 710 Wc', produit_id: 1 },
-    ] } })
-    const { racine } = monterConstructeur()
+  it('module : rien de posé, étude électrique qui en désigne un → état honnête, jamais le défaut du script', async () => {
+    servir({ materiel: { module: null, modules_par_pan: [{ pan: 'A', designation: 'Canadien Solar 710 Wc', produit_id: 1 }] } })
+    const { racine } = monterConstructeur({ panneaux: '0 × 720 W', kwc: '0 kWc' })
     racine.querySelector('#rp9-pan-module-mention').textContent =
       `${MODULE_PAR_DEFAUT_ATELIER.libelle} — aucun module du catalogue n’est posé sur ce site.`
     rendre()
@@ -1033,8 +1028,8 @@ describe('étape Panneaux — panneau de droite', () => {
     monterConstructeur()
     rendre()
     const carte = screen.getByTestId('cal-panneaux-module')
-    await waitFor(() => expect(carte.querySelector('[data-zone="module-etude"]'))
-      .toHaveTextContent('L’étude électrique utilise : 2 modèles (Canadien Solar 710 Wc · Jinko 580 Wc).'))
+    await waitFor(() => expect(carte.querySelector('.cal-pan-module-nom')).toHaveTextContent('2 modèles'))
+    expect(carte.querySelector('.cal-pan-module-ligne')).toHaveTextContent('Canadien Solar 710 Wc · Jinko 580 Wc')
     document.getElementById('rp9-pan-module-select').value = 'produit-1'
     await waitFor(() => expect(carte.querySelector('.cal-pan-module-nom')).toHaveTextContent('Jinko Tiger Neo 580 Wc'), { timeout: 3000 })
     expect(carte.querySelector('[data-zone="aucun-module"]')).toBeNull()
@@ -1321,7 +1316,7 @@ describe('étape Panneaux — sur la carte', () => {
   it('ACAL1749 — la carte « Couvrir la facture » d’une cible sans panneau ne dit jamais « 0 panneaux · 0,00 kWc »', async () => {
     servir({ cible: { panneaux: 0, kwc: 0, module_wc: 710 } })
     monterConstructeur({ besoin: '', panneaux: '0 panneaux', kwc: '0,00 kWc', prod: '—', cover: '—' })
-    rendre({ builderApi: { serializeLayout: () => ({ zones: [], poseSurfaces: [{ kind: 'sol', id: 'sol-1', engine: { modules: 96 }, moduleWc: 710 }] }) } })
+    rendre({ builderApi: { serializeLayout: () => ({ zones: [{ geometry: { count: 0 } }], poseSurfaces: [{ kind: 'sol', id: 'sol-1', engine: { modules: 96 }, moduleWc: 710 }] }) } })
     const facture = screen.getByTestId('cal-panneaux-option-facture')
     await waitFor(() => expect(facture).toBeInTheDocument())
     expect(facture).not.toHaveTextContent('0 panneaux')
@@ -2158,7 +2153,7 @@ describe('ACAL1829 — l’étape Panneaux à sa maquette v2', () => {
   it('modèle : vignette du panneau à gauche du nom, carte de 64 px', async () => {
     monterConstructeur()
     rendre()
-    const bouton = screen.getByRole('button', { name: /Module par défaut|Panneau/ })
+    const bouton = screen.getByRole('button', { name: /Panneau Modèle/ })
     const vignette = bouton.querySelector('.cal-pan-vignette')
     expect(vignette).not.toBeNull()
     expect(vignette.compareDocumentPosition(bouton.querySelector('.cal-pan-module-texte')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -2183,7 +2178,7 @@ describe('ACAL1829 — l’étape Panneaux à sa maquette v2', () => {
     expect(puissance.querySelector('.cal-unite')).toHaveTextContent('kWc')
     expect(puissance.querySelector('.cal-indicateur-valeur')).toHaveTextContent('6,96 kWc')
     expect(cs(puissance.querySelector('.cal-unite')).fontSize).toBe('0.8125rem')
-    expect(cs(puce).height).toBe('62px')
+    expect(cs(puce).minHeight).toBe('62px') // R92-02 : plancher de la maquette, une valeur en mots fait grandir
   })
 })
 
@@ -2195,15 +2190,15 @@ describe('en-tête de pose — suit la pose affichée tant que la scène n’est
 
   it('sousTitrePose : la pose vivante prime sur la servie ; un retrait total dit « Aucun panneau posé »', () => {
     expect(sousTitrePose(servi)).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
-    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' })).toBe('non enregistré : 5 panneaux · 3,60 kWc · enregistré : 16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
-    expect(sousTitrePose(servi, { panneaux: 1, kwc: null })).toBe('non enregistré : 1 panneau · enregistré : 16 panneaux · 11,36 kWc · 1 onduleur 5 kW') // rien d’inventé : pas de kWc lu
-    expect(sousTitrePose(servi, { panneaux: 0, kwc: '0,00 kWc' })).toBe('non enregistré : aucun panneau · enregistré : 16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
+    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' })).toBe('5 panneaux · 3,60 kWc · 1 onduleur 5 kW — enregistré : 16 panneaux · 11,36 kWc')
+    expect(sousTitrePose(servi, { panneaux: 1, kwc: null })).toBe('1 panneau · 1 onduleur 5 kW — enregistré : 16 panneaux · 11,36 kWc') // rien d’inventé : pas de kWc lu
+    expect(sousTitrePose(servi, { panneaux: 0, kwc: '0,00 kWc' })).toBe('aucun panneau — enregistré : 16 panneaux · 11,36 kWc')
     expect(sousTitrePose(servi, null)).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
   })
 
   it('R70 — l’en-tête d’un lead de pompage ne dit jamais « onduleur » (un devis de pompage n’en a pas)', () => {
     expect(sousTitrePose(servi, null, { pompage: true })).toBe('16 panneaux · 11,36 kWc')
-    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' }, { pompage: true })).toBe('non enregistré : 5 panneaux · 3,60 kWc · enregistré : 16 panneaux · 11,36 kWc')
+    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' }, { pompage: true })).toBe('5 panneaux · 3,60 kWc — enregistré : 16 panneaux · 11,36 kWc')
     expect(sousTitrePose(servi, null, { pompage: true })).not.toMatch(/onduleur/)
     // hors pompage, rien ne change : l'onduleur servi reste dit
     expect(sousTitrePose(servi, null, { pompage: false })).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
@@ -2222,7 +2217,7 @@ describe('en-tête de pose — suit la pose affichée tant que la scène n’est
     expect(result.current).toEqual({ panneaux: 40, kwc: '28,40 kWc' })
     doc = { zones: [pan], poseSurfaces: [sol, omb] } // « Enregistrer l'ombrière » : la carte du pan ne bouge pas
     await waitFor(() => expect(result.current).toEqual({ panneaux: 56, kwc: '39,76 kWc' }), { timeout: 3000 })
-    expect(sousTitrePose({ pose: { total_modules: 54, kwc: 38.34 } }, result.current)).toBe('non enregistré : 56 panneaux · 39,76 kWc · enregistré : 54 panneaux · 38,34 kWc')
+    expect(sousTitrePose({ pose: { total_modules: 54, kwc: 38.34 } }, result.current)).toBe('56 panneaux · 39,76 kWc — enregistré : 54 panneaux · 38,34 kWc')
   })
 
   it('usePoseVivante : lit la carte du constructeur, la suit quand le module change, se tait hors scène modifiée', async () => {
@@ -2247,13 +2242,13 @@ describe('en-tête de pose — suit la pose affichée tant que la scène n’est
 describe('étape Panneaux — « Retirer un panneau » (T4-X7-012)', () => {
   it('renvoie au script la pose − 1', () => {
     const { espion } = monterConstructeur({ besoin: '12', panneaux: '12 × 580 W', kwc: '6,96 kWc' })
-    const surInput = espion('#rp9-need-input', 'input')
+    const surInput = espion('#rp9-need-input', 'input'), surChange = espion('#rp9-need-input', 'change')
     rendre()
     const bouton = within(ouvrirDisposition()).getByTestId('cal-panneaux-retirer-un')
     expect(bouton).toHaveTextContent('Retirer un panneau')
     expect(bouton).toBeEnabled()
     fireEvent.click(bouton)
-    expect(surInput).toHaveBeenCalledTimes(1)
+    expect(surInput).toHaveBeenCalledTimes(1); expect(surChange).toHaveBeenCalledTimes(1) // saisie validée : ce geste a son propre pas d'Annuler
     expect(document.getElementById('rp9-need-input').value).toBe('11')
   })
 
@@ -2267,7 +2262,7 @@ describe('étape Panneaux — « Retirer un panneau » (T4-X7-012)', () => {
     const titre = screen.getByText('Personnaliser la disposition'); titre.focus() // atteint au Tab ; Entrée sur un <summary> = ce clic
     expect(document.activeElement).toBe(titre); fireEvent.click(titre)
     expect(within(screen.getByTestId('cal-panneaux-disposition')).getByRole('button', { name: 'Retirer un panneau' })).toBeEnabled()
-    expect(controles()).toHaveLength(9) // + Annuler, Rétablir, Retirer un panneau (pas de select d'alignement monté ici)
+    expect(controles()).toHaveLength(10) // + Annuler, Rétablir, Ajouter et Retirer un panneau (pas de select d'alignement monté ici)
   })
 
   it('« le plus de panneaux » : part de la pose (9), jamais du besoin de la facture affiché (12)', () => {
@@ -2280,7 +2275,7 @@ describe('étape Panneaux — « Retirer un panneau » (T4-X7-012)', () => {
 
   it('grisé avec sa raison : lecture seule, aucun panneau, un seul panneau, aucune taille choisie', () => {
     const cas = [
-      [{}, { lectureSeule: true }, 'Ce calepinage est en lecture seule : la pose ne se modifie pas ici.'],
+      [{}, { lectureSeule: true }, 'Lecture seule : la conception ne peut pas être modifiée.'],
       [{ panneaux: '—', kwc: '—' }, {}, 'Aucun panneau posé à retirer.'],
       [{ besoin: '1', panneaux: '1 × 580 W', kwc: '0,58 kWc' }, {}, 'Il reste un seul panneau sur ce pan : il ne se retire pas ici.'],
       [{ besoin: '—', besoinDesactive: true }, {}, 'Choisissez d’abord une taille ci-dessus.'],

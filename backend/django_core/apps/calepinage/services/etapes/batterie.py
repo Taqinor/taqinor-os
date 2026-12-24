@@ -154,7 +154,7 @@ MOTIF_TARIF_PAS_NON_HORAIRE = (
 
 MENTION_PLAFOND_AU_COMPTEUR = (
     'Stratégie « plafond d’injection » : la batterie ne stocke que le surplus '
-    'AU-DESSUS du plafond saisi au raccordement ; ce qui reste au-dessus est '
+    'au-dessus du plafond saisi au raccordement ; ce qui reste au-dessus est '
     'écrêté et publié par le bloc « autoconsommation » (CALX190), sur la '
     'série après batterie — une seule fonction d’écrêtage, un seul endroit.')
 
@@ -179,8 +179,8 @@ MOTIF_VIEILLISSEMENT_PLUSIEURS = (
 
 MENTION_PLUSIEURS_GROUPES = (
     'Plusieurs groupes de batteries sont déclarés : ils sont dispatchés comme '
-    'UNE banque (c’est le même point de livraison). L’énergie restituée et le '
-    'nombre de cycles ne sont donc PAS publiés groupe par groupe — les '
+    'une seule banque (c’est le même point de livraison). L’énergie restituée et le '
+    'nombre de cycles ne sont donc pas publiés groupe par groupe — les '
     'répartir au prorata serait un chiffre inventé.')
 
 MOTIF_RESERVE_EN_DOUBLE = (
@@ -354,6 +354,7 @@ def _groupes_declares(declaration):
             'puissance_charge_kw': _nombre(specs.get('puissance_charge_kw')),
             'puissance_decharge_kw': _nombre(
                 specs.get('puissance_decharge_kw')),
+            'borne_onduleur': specs.get('borne_onduleur') or {},
             'rendement_ar_pct': _grandeur(specs, 'rendement_ar_pct')[0],
             # ACAL306 — le motif nommé d'une fiche muette sur le rendement.
             'motif_rendement': _mention(specs, 'rendement_ar_pct'),
@@ -370,7 +371,8 @@ def _banque(groupes):
 
     Les capacités et les puissances s'additionnent ; le rendement retenu est
     le PLUS BAS publié par les fiches (le maillon faible), jamais une moyenne
-    qui flatterait le parc.
+    qui flatterait le parc. Toutes les batteries passent par le MÊME port de
+    l'onduleur : la somme des puissances ne dépasse jamais sa borne.
     """
     capacite = 0.0
     charge_kw = 0.0
@@ -388,6 +390,10 @@ def _banque(groupes):
             rendements.append(groupe['rendement_ar_pct'])
     if capacite <= 0:
         return None
+    for groupe in groupes:
+        borne = groupe.get('borne_onduleur') or {}
+        charge_kw = min(charge_kw, borne.get('charge_kw') or charge_kw)
+        decharge_kw = min(decharge_kw, borne.get('decharge_kw') or decharge_kw)
     return {
         'capacite_utile_kwh': capacite,
         'puissance_charge_kw': charge_kw if charge_kw > 0 else None,

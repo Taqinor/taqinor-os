@@ -1395,7 +1395,8 @@ class ControleABlancSurLaPoseTest(SimpleTestCase):
             return repli.call_args.args[1]
 
         for etat in ((True, False), (True, True), (False, True)):
-            self.assertEqual(calcul_retenu(*etat).keywords, {'pose_cablee': ('societe', 41)}, etat)
+            self.assertEqual(calcul_retenu(*etat).keywords, {'pose_cablee': ('societe', 41), 'nb_de_la_pose': 12},
+                             etat)
         self.assertIs(calcul_retenu(False, False), M._residentiel)
 
 
@@ -1634,3 +1635,18 @@ class UnSeulCompteDePanneauxTest(SimpleTestCase):
         self.assertIs(recomposer(SimpleNamespace(pk=7), pose), pose)
         self.assertIsNone(recomposer(None, pose))  # aucun calepinage lié : configuration supposée
         self.assertIsNone(recomposer(SimpleNamespace(pk=7), pose, compte=12))  # jamais le compte d'une autre pose
+
+
+class DetailChainesSansCapitalesTest(SimpleTestCase):
+    """ACAL2152 — la phrase des chaînes, servie à l'écran, n'insiste par aucune capitale."""
+
+    def test_les_trois_depassements_se_disent_en_minuscules(self):
+        design = {'voltages': {'voc_cold': 700.0}, 'panels_per_string': 14, 'strings': 2,
+                  'checks': {'voc_cold_under_vmax': False, 'vmp_cold_under_mppt_max': False}}
+        inv = {'v_max': 600, 'v_mppt_min': 140, 'v_mppt_max': 580, 'i_max_mppt_a': 10, 'n_mppt': 1}
+        with mock.patch.object(cp, 'string_design', return_value=design):
+            phrase = cp._detail_chaines(28, {'imp_a': 13.0}, inv,
+                                        {'longueur_chaine': 14, 'nb_chaines': 2})
+        for attendu in ('V au-dessus de la limite 600 V', 'plage MPPT 140-580 V non respectée',
+                        'par entrée MPPT au-dessus des'):
+            self.assertIn(attendu, phrase)

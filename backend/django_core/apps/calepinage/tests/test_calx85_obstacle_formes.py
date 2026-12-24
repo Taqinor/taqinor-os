@@ -35,9 +35,12 @@ import pathlib
 
 from django.test import SimpleTestCase
 
+from .test_pret_a_envoyer import _Document, _forme_du_contrat
+
 from apps.calepinage.services.io_layout import (
     ImportLayoutRefuse, valider_document,
 )
+from apps.calepinage.services.planche_mentions import NOMS_D_OBSTACLES
 
 ECHANTILLONS = (pathlib.Path(__file__).resolve().parents[1]
                 / 'contract_samples')
@@ -136,6 +139,15 @@ class CleAdditiveTest(SimpleTestCase):
 
     def test_un_document_avec_les_trois_formes_est_valide(self):
         self.assertEqual(erreurs(document_avec_formes()), [])
+
+    def test_obs_types_neufs_passent_la_porte_et_sont_nommes(self):
+        for nom, libelle in (('fenetre_toit', 'Fenêtre de toit'),
+                             ('chauffe_eau_solaire', 'Chauffe-eau solaire')):
+            document = document_avec_formes()
+            document['zones'][0]['obstacles'][0]['type'] = nom
+            self.assertEqual(erreurs(document), [])
+            valider_document(document)
+            self.assertEqual(NOMS_D_OBSTACLES[nom], libelle)
 
     def test_retirer_les_cles_rend_le_document_de_depart(self):
         """Définition opérationnelle d'« additif » : rien d'autre ne change."""
@@ -242,3 +254,230 @@ class RefusNommeLeChampTest(SimpleTestCase):
         document['zones'][0]['obstacles'][2]['contour'][0] = [6.0, 3.0, 1.0]
         refus = self._refus(document)
         self.assertIn('contour', refus.champ)
+
+
+#: Un pan carré d'environ 9 m × 11 m (sommets [lng, lat]).
+PAN_A = [[-7.5900, 33.5700], [-7.5899, 33.5700], [-7.5899, 33.5701],
+         [-7.5900, 33.5701]]
+
+
+class ObstacleHorsPanTest(SimpleTestCase):
+    """ACAL863 — dedans ou dehors, aucune distance écrite."""
+
+    def _controle(self, *obstacles, vertices=PAN_A):
+        from apps.calepinage.services.pret_a_envoyer import (
+            controle_obstacle_hors_pan,
+        )
+
+        zone = {'id': 'a', 'label': 'A', 'vertices': vertices,
+                'obstacles': list(obstacles)}
+        controle = controle_obstacle_hors_pan(_Document([zone]))
+        _forme_du_contrat(self, [controle])
+        return controle
+
+    def test_rectangle_dont_un_coin_depasse(self):
+        # Centre DEDANS (1 m du bord nord), 4 m nord-sud : le coin sort.
+        # Mutant « le seul centre » ⇒ ok, échec.
+        cheminee = {'type': 'cheminee', 'centerLat': 33.57009,
+                    'centerLng': -7.58995, 'lengthM': 4.0, 'widthM': 1.0}
+        controle = self._controle(cheminee)
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertEqual(controle['valeur_texte'],
+                         'Cheminée / souche dépasse du pan A')
+        # ACAL1971 — le geste nomme l'obstacle et le pan.
+        self.assertEqual(controle['geste'],
+                         "Sélectionnez l'obstacle « Cheminée / souche » "
+                         'et ramenez-le dans le pan A')
+        self.assertNotRegex(controle['valeur_texte'], r'\d')
+
+    def test_pan_deja_nomme_pan_aucun_mot_double(self):
+        # T4-B4-012 — « dépasse du pan Pan Sud » : un pan dont le nom dit
+        # déjà « Pan » n'est pas re-préfixé.
+        from apps.calepinage.services.pret_a_envoyer import (
+            controle_obstacle_hors_pan,
+        )
+
+        cheminee = {'type': 'cheminee', 'centerLat': 33.57009,
+                    'centerLng': -7.58995, 'lengthM': 4.0, 'widthM': 1.0}
+        zone = {'id': 'a', 'label': 'Pan Sud', 'vertices': PAN_A,
+                'obstacles': [cheminee]}
+        controle = controle_obstacle_hors_pan(_Document([zone]))
+        self.assertEqual(controle['valeur_texte'],
+                         'Cheminée / souche dépasse du pan Sud')
+
+    def test_document_ancien_l_obstacle_est_juge_au_pan_de_son_centre(self):
+        """Rangé au pan A, centré dans le pan B : c'est B qui le juge et qui est nommé, sans réécrire le
+        document. Un pan verrouillé ne reçoit rien ; centre hors de tout pan : le pan le plus proche."""
+        import copy
+
+        from apps.calepinage.services.pret_a_envoyer import (
+            controle_obstacle_hors_pan,
+        )
+
+        pan_b = [[lng + 0.0002, lat] for lng, lat in PAN_A]
+        # (est du pan B, nord-sud m, B verrouillé, texte attendu ou None quand tout va bien).
+        cas = ((-7.58975, 2.0, False, None),
+               (-7.58975, 40.0, False, 'Cheminée / souche dépasse du pan B'),
+               (-7.58975, 2.0, True, 'Cheminée / souche dépasse du pan A'),
+               (-7.58982, 2.0, False, 'Cheminée / souche dépasse du pan B'),
+               (-7.58988, 2.0, False, 'Cheminée / souche dépasse du pan A'))
+        for lng, nord_sud, verrouille, attendu in cas:
+            with self.subTest(lng=lng, nord_sud=nord_sud, verrouille=verrouille):
+                document = _Document([
+                    {'id': 'a', 'label': 'A', 'vertices': PAN_A, 'obstacles': [
+                        {'id': 'o1', 'type': 'cheminee', 'centerLat': 33.57005,
+                         'centerLng': lng, 'lengthM': nord_sud, 'widthM': 1.0}]},
+                    {'id': 'b', 'label': 'B', 'vertices': pan_b, 'verrouille': verrouille}])
+                avant = copy.deepcopy(document.roof_layout)
+                controle = controle_obstacle_hors_pan(document)
+                self.assertEqual(controle['etat'], 'a_regler' if attendu else 'ok')
+                if attendu:
+                    self.assertEqual(controle['valeur_texte'], attendu)
+                    self.assertIn('dans le %s' % attendu[-5:], controle['geste'])
+                    self.assertEqual(controle['cible']['champ'], 'o1')
+                self.assertEqual(document.roof_layout, avant)
+
+    def test_polygone_a_cheval_sur_la_rive(self):
+        lucarne = {'type': 'chien_assis', 'forme': 'polygone', 'contour': [
+            [-7.59002, 33.57003], [-7.58998, 33.57003],
+            [-7.58998, 33.57006]]}
+        controle = self._controle(lucarne)
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertIn('lucarne dépasse du pan A', controle['valeur_texte'])
+
+    def test_cible_porte_l_id_stable_de_l_obstacle_fautif(self):
+        # ACAL1971 — `cible.champ` = `id` de l'obstacle (jamais son rang) ; le
+        # PREMIER fautif, même placé après un obstacle correct. Mutant : champ
+        # vide ou rang « 1 » => echec.
+        dedans = {'id': 'obs-ok', 'type': 'ventilation', 'centerLat': 33.57005,
+                  'centerLng': -7.58995, 'lengthM': 2.0, 'widthM': 2.0}
+        cheminee = {'id': 'obs-cheminee', 'type': 'cheminee',
+                    'centerLat': 33.57009, 'centerLng': -7.58995,
+                    'lengthM': 4.0, 'widthM': 1.0}
+        controle = self._controle(dedans, cheminee)
+        self.assertEqual(controle['cible'], {
+            'etape': 'toit', 'onglet': 'pente', 'champ': 'obs-cheminee'})
+        # Sans `id` : champ vide ; la constante partagee n'est pas mutee.
+        sans_id = {k: v for k, v in cheminee.items() if k != 'id'}
+        self.assertEqual(self._controle(sans_id)['cible']['champ'], '')
+        from apps.calepinage.services.pret_a_envoyer import CIBLE_OBSTACLES
+        self.assertEqual(CIBLE_OBSTACLES['champ'], '')
+        # Tout est dans le pan : aucun obstacle vise.
+        self.assertEqual(self._controle(dedans)['cible']['champ'], '')
+
+    def test_obstacle_dans_le_pan_ok(self):
+        dedans = {'type': 'ventilation', 'centerLat': 33.57005,
+                  'centerLng': -7.58995, 'lengthM': 2.0, 'widthM': 2.0}
+        disque = {'type': 'antenne', 'forme': 'cercle', 'rayonM': 1.0,
+                  'centerLat': 33.57005, 'centerLng': -7.58995}
+        self.assertEqual(self._controle(dedans, disque)['etat'], 'ok')
+
+    def test_acal863_disque_qui_depasse_a_regler_sans_chiffre(self):
+        """ACAL863 : un disque dont le pourtour sort du pan est « a_regler », sans aucun chiffre."""
+        disque = {'type': 'antenne', 'forme': 'cercle', 'rayonM': 2.0,
+                  'centerLat': 33.57009, 'centerLng': -7.58995}
+        controle = self._controle(disque)
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertTrue(controle['valeur_texte'].endswith('dépasse du pan A'))
+        self.assertNotRegex(controle['valeur_texte'], r'\d')
+
+    def test_contour_absent_info(self):
+        dedans = {'type': 'ventilation', 'centerLat': 33.57005,
+                  'centerLng': -7.58995, 'lengthM': 2.0, 'widthM': 2.0}
+        self.assertEqual(self._controle(dedans, vertices=[])['etat'], 'info')
+        sans_dimension = {'centerLat': 33.57005, 'centerLng': -7.58995}
+        self.assertEqual(self._controle(sans_dimension)['etat'], 'info')
+
+
+class PansSuperposesTest(SimpleTestCase):
+    """P102-01 — deux tracés au même endroit bloquent l'envoi. Contours et aires du jumeau de l'atelier
+    (``roofPro11/zones.test.ts``, « pans superposés »)."""
+
+    @staticmethod
+    def _contour(*points):
+        from core.calepinage.geo import deprojeteur_local
+
+        vers_degres = deprojeteur_local((-7.6, 33.5))
+        return [list(vers_degres(point)) for point in points]
+
+    def _rect(self, x, y, largeur, hauteur):
+        return self._contour((x, y), (x + largeur, y), (x + largeur, y + hauteur), (x, y + hauteur))
+
+    def _controle(self, zones, surfaces=()):
+        from apps.calepinage.services.pret_a_envoyer import controle_pans_superposes
+
+        document = _Document([dict(zone, id=zone['label']) for zone in zones])
+        document.roof_layout['poseSurfaces'] = list(surfaces)
+        avant = copy.deepcopy(document.roof_layout)
+        controle = controle_pans_superposes(document)
+        _forme_du_contrat(self, [controle])
+        self.assertEqual(document.roof_layout, avant)
+        return controle
+
+    def test_aire_commune_et_contours_qui_se_touchent(self):
+        from core.calepinage.recouvrement import aire_commune_m2
+
+        en_l = self._contour((0, 0), (10, 0), (10, 4), (4, 4), (4, 10), (0, 10))
+        carre = self._rect(0, 0, 10, 10)
+        for a, b, attendue in (
+                (carre, self._rect(6, 5, 10, 10), 20), (carre[::-1], self._rect(6, 5, 10, 10), 20),
+                (carre, self._rect(2, 2, 3, 3), 9), (en_l, self._rect(3, 3, 7, 7), 13), (en_l, en_l, 64),
+                (carre, self._rect(10, 0, 10, 10), 0), (carre, self._rect(10, 10, 5, 5), 0),
+                (en_l, self._rect(4, 4, 6, 6), 0), (carre, self._rect(9.95, 0, 10, 10), 0),
+                (carre, self._rect(9.8, 0, 10, 10), 2)):
+            with self.subTest(b=b, attendue=attendue):
+                self.assertAlmostEqual(aire_commune_m2(a, b), attendue, places=1)
+
+    def test_un_creux_pose_sur_une_diagonale_ne_fausse_pas_la_decoupe(self):
+        """Toit en L dont le creux tombe exactement sur une diagonale : la découpe rendait 14,82 m² de trop."""
+        from core.calepinage import recouvrement
+
+        en_l = [(0, 8), (-8, 8), (-8, -8), (0, -8), (0, 0), (8, 0), (8, 8)]
+        for sens in (en_l, en_l[::-1]):
+            for depart in range(len(sens)):
+                contour = sens[depart:] + sens[:depart]
+                with self.subTest(contour=contour):
+                    triangles = recouvrement._trianguler(contour)
+                    self.assertAlmostEqual(sum(recouvrement._aire_signee(t) for t in triangles), 192.0, places=9)
+
+    def test_le_creux_sur_la_diagonale_tient_aussi_en_coordonnees_gps_et_tourne(self):
+        """Après projection, le sommet du creux sort à peine négatif de la diagonale : sans tolérance, un L tourné
+        de 3° « recouvrait » de 6,3 m² le pan logé dans son creux (alerte bloquante fausse)."""
+        import math
+
+        from core.calepinage import recouvrement
+
+        en_l = [(0, 8), (-8, 8), (-8, -8), (0, -8), (0, 0), (8, 0), (8, 8)]
+        voisin = [(1, -7), (7, -7), (7, -1), (1, -1)]
+
+        def gps(points, degres):
+            a = math.radians(degres)
+            return [[-7.6 + (x * math.cos(a) - y * math.sin(a)) / (111320 * math.cos(math.radians(33.5))),
+                     33.5 + (x * math.sin(a) + y * math.cos(a)) / 110540] for x, y in points]
+        faux = [(depart, degres) for depart in range(len(en_l)) for degres in range(0, 360, 3)
+                if recouvrement.aire_commune_m2(gps(en_l[depart:] + en_l[:depart], degres), gps(voisin, degres)) > 0]
+        self.assertEqual(faux, [])
+
+    def test_deux_pans_superposes_bloquent_et_sont_nommes(self):
+        controle = self._controle([{'label': 'A', 'vertices': self._rect(0, 0, 10, 10)},
+                                   {'label': 'B', 'vertices': self._rect(6, 5, 10, 10)}])
+        self.assertEqual(controle['etat'], 'bloquant')
+        self.assertEqual(controle['valeur_texte'], 'Le pan B recouvre le pan A sur 20,0 m²')
+        self.assertEqual(controle['geste'], 'Corrigez le contour du pan B ou du pan A')
+
+    def test_faitage_partage_ok(self):
+        controle = self._controle([{'label': 'A', 'vertices': self._rect(0, 0, 10, 10)},
+                                   {'label': 'B', 'vertices': self._rect(0, 10, 10, 10)}])
+        self.assertEqual(controle['etat'], 'ok')
+
+    def test_champs_au_sol_meme_regle_ombriere_exclue(self):
+        pan = {'label': 'A', 'vertices': self._rect(0, 0, 10, 10)}
+
+        def surface(nom, x, kind='sol'):
+            return {'kind': kind, 'id': nom, 'label': nom, 'vertices': self._rect(x, 0, 10, 10)}
+        self.assertEqual(self._controle([pan], [surface('Nord', 5)])['valeur_texte'],
+                         'Le champ au sol Nord recouvre le pan A sur 50,0 m²')
+        self.assertEqual(self._controle([], [surface('Nord', 50), surface('Sud', 55)])['etat'], 'bloquant')
+        self.assertEqual(self._controle([pan], [surface('Abri', 5, 'ombriere')])['etat'], 'ok')
+        sans_contour = {'kind': 'sol', 'id': 'S', 'label': 'S'}
+        self.assertEqual(self._controle([pan], [sans_contour])['etat'], 'info')

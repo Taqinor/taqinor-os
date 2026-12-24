@@ -30,6 +30,7 @@ from apps.stock.models import Categorie, FicheTechnique, Produit
 from apps.ventes.domain.pompage import etudier_pompage
 from authentication.models import Company
 from core.pompage.hydraulique import hmt_composantes
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 User = get_user_model()
 
@@ -287,6 +288,60 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         self.assertEqual(sans['motif'], 'nombre de modules par chaîne non saisi')
         self.assertEqual(sans['champ'], 'modules_en_serie')
 
+    def test_lot69_modules_poses_lus_sur_la_pose_courante_pas_sur_la_variante_rangee(self):
+        """D-ACAL-278 — en-tête et onglet Variantes disent 12 modules ; le ``resultat`` rangé de la variante retenue
+        décrit une pose d'avant (20). Le pompage dit 12 et ne signale aucun écart pour 1 chaîne de 12."""
+        from apps.calepinage.models import CalepinageVariante
+        from apps.calepinage.services.variantes import bascule_autorisee
+
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            roof_layout={'result': {'panels': 12, 'kwc': 8.52}},
+            resultat={'entree_electrique': {'module_produit': self.panneau.pk}})
+        with bascule_autorisee():
+            CalepinageVariante.objects.create(
+                company=self.co, calepinage=self.calepinage, nom='p63-variante', retenue=True,
+                roof_layout={'result': {'panels': 20}},
+                resultat={'pose': {'total_modules': 20, 'kwc': 14.2}})
+        donnees = self._calepinage({'hmt_saisie': self._preview()['hmt']['valeur_m'], 'debit_souhaite_m3h': 1,
+                                    'modules_en_serie': 12, 'chaines_paralleles': 1})
+        self.assertEqual(donnees['chaines_variateur']['modules_poses'], 12)
+        self.assertEqual([a for a in donnees['avertissements'] if 'ne font pas' in a], [])
+        # Le kWc a la même source que les modules : 8.52 (pose courante), pas 14.2 (variante rangée).
+        hmt = self._preview()['hmt']['valeur_m']
+        retenu = self._calepinage({'hmt_saisie': hmt, 'debit_souhaite_m3h': 1})['volumes']['m3_mois_pvgis']
+        self.assertIsNotNone(retenu)
+        self.assertEqual(retenu, self._calepinage(
+            {'hmt_saisie': hmt, 'debit_souhaite_m3h': 1, 'kwc': 8.52})['volumes']['m3_mois_pvgis'])
+        self.assertNotEqual(retenu, self._calepinage(
+            {'hmt_saisie': hmt, 'debit_souhaite_m3h': 1, 'kwc': 14.2})['volumes']['m3_mois_pvgis'])
+
+    def test_lot69_devis_accepte_le_panneau_lit_l_instantane_fige_comme_le_chantier(self):
+        """Devis lié ACCEPTÉ : l'atelier retouché après (12 modules) ne change pas le panneau, qui dit les 10 de
+        l'instantané figé — le chiffre que le chantier voit (``conception_du_chantier``)."""
+        from apps.calepinage.models import CalepinageVariante
+        from apps.calepinage.services.variantes import bascule_autorisee
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis
+
+        devis = Devis.objects.create(
+            company=self.co, client=Client.objects.create(company=self.co, nom='Client AGR125'),
+            reference='DEV-AGR125-ACC', statut=Devis.Statut.ACCEPTE,
+            roof_layout={'result': {'panels': 10, 'kwc': 7.1}})
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            devis=devis, roof_layout={'result': {'panels': 12, 'kwc': 8.52}},
+            resultat={'entree_electrique': {'module_produit': self.panneau.pk}})
+        with bascule_autorisee():
+            CalepinageVariante.objects.create(
+                company=self.co, calepinage=self.calepinage, nom='acc-variante', retenue=True,
+                roof_layout={'result': {'panels': 12}})
+        hmt = self._preview()['hmt']['valeur_m']
+        donnees = self._calepinage({'hmt_saisie': hmt, 'debit_souhaite_m3h': 1,
+                                    'modules_en_serie': 10, 'chaines_paralleles': 1})
+        self.assertEqual(donnees['chaines_variateur']['modules_poses'], 10)
+        self.assertEqual([a for a in donnees['avertissements'] if 'ne font pas' in a], [])
+        figee = self._calepinage({'hmt_saisie': hmt, 'debit_souhaite_m3h': 1, 'kwc': 7.1})
+        self.assertEqual(donnees['volumes']['m3_mois_pvgis'], figee['volumes']['m3_mois_pvgis'])
+
     def test_acal810_module_non_designe_non_verifiable(self):
         donnees = self._calepinage({'hmt_saisie': self._preview()['hmt']['valeur_m'],
                                     'debit_souhaite_m3h': 1, 'modules_en_serie': 12})
@@ -315,6 +370,20 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         self.assertNotIn('calepinage', stocke)
         self.assertNotIn('erreurs', stocke)
         self.assertNotIn('"prix', json.dumps(stocke))  # aucune clé « prix »
+        # La saisie est rangée à côté, telle que reçue : le panneau la recharge.
+        self.assertEqual(self.calepinage.resultat['pompage_saisie']['hmt_saisie'],
+                         self._complet()['hmt_saisie'])
+        # Panneau et rapport : les MÊMES heures, celles que le calcul a retenues.
+        self.assertEqual(self.calepinage.resultat['pompage_saisie']['heures_pompage'],
+                         stocke['entrees']['heures_pompage'])
+        # Un calcul rangé avant la saisie : ses entrées se rechargent au panneau.
+        from apps.calepinage.views.chiffrage_contexte import _saisie_du_pompage
+
+        ancienne = _saisie_du_pompage({'pompage_dernier': stocke})
+        self.assertEqual(ancienne['debit_souhaite_m3h'],
+                         stocke['entrees']['debit_souhaite_m3h'])
+        self.assertEqual(ancienne['heures_pompage'], stocke['entrees']['heures_pompage'])
+        self.assertIsNone(_saisie_du_pompage({}))
         # un nouveau POST remplace le précédent
         second = self._calepinage(dict(self._complet(), heures_pompage=5))
         self.assertTrue(second['enregistre'])

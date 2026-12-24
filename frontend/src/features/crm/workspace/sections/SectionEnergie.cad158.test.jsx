@@ -51,7 +51,7 @@ describe('CAD158 — la facture est enregistrée au mois', () => {
       { target: { value: CONTRAT.corps.facture_hiver } })
     expect(setField).toHaveBeenCalledWith('facture_hiver', CONTRAT.exemple.facture_hiver)
     // La commerciale voit ce qu'elle a tapé (le montant de la facture).
-    expect(document.getElementById('lf-facture-hiver')).toHaveValue(Number(CONTRAT.corps.facture_hiver))
+    expect(document.getElementById('lf-facture-hiver')).toHaveValue(String(Number(CONTRAT.corps.facture_hiver)))
   })
 
   it('la valeur normalisée est affichée sous le champ', () => {

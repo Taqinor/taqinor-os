@@ -7,8 +7,10 @@ import { useHasPermission } from '../../../hooks/useHasPermission'
 import { Badge, Button, Card, Spinner } from '../../../ui'
 import { useFormSafety } from '../../../ui/useFormSafety'
 import ReglagesSite from './ReglagesSite'
+import ReglagesFacteurCO2 from './ReglagesFacteurCO2' // D-ACAL-374
 import ReglagesGabaritsObstacle from './ReglagesGabaritsObstacle'
 import DemarrageRapide from './DemarrageRapide'
+import { referenceLisible } from './profilDepart'
 import ReglagesNorme from './ReglagesNorme'
 import ReglagesLestage from './ReglagesLestage'
 import ReglagesRetraitsAretes from './ReglagesRetraitsAretes'
@@ -159,7 +161,12 @@ function validerSection(registre, lignes) {
     const ligne = lignes[cle] || LIGNE_VIDE
     const valeurTexte = (ligne.valeurTexte || '').trim()
     const source = (ligne.source || '').trim()
-    const reference = (ligne.reference || '').trim()
+    // La frappe vit dans `referenceSaisie` ; absente ou égale au texte lisible
+    // montré, l'origine part telle quelle (le serveur la compare exactement).
+    const saisie = ligne.referenceSaisie
+    const reference = (saisie === undefined || saisie === referenceLisible(ligne.reference))
+      ? (ligne.reference || '').trim()
+      : String(saisie).trim()
     // ACAL132 — le PUT FUSIONNE clé par clé : une clé STOCKÉE puis vidée à
     // l'écran est envoyée à `null` pour être RETIRÉE (l'omettre la garderait
     // stockée) ; une clé jamais saisie reste omise.
@@ -263,7 +270,7 @@ function LigneReglage({ r, ligne, erreur, disabled, onChange }) {
       </legend>
       {r.reference && (
         <p className="text-xs text-muted-foreground" data-testid={`calx69-aide-${r.cle}`}>
-          {r.reference}
+          {referenceLisible(r.reference)}
         </p>
       )}
       {aide && (
@@ -301,9 +308,9 @@ function LigneReglage({ r, ligne, erreur, disabled, onChange }) {
           <span className="text-xs text-muted-foreground">Référence (facultatif)</span>
           <input
             type="text"
-            value={ligne.reference}
+            value={ligne.referenceSaisie !== undefined ? ligne.referenceSaisie : referenceLisible(ligne.reference)}
             disabled={disabled}
-            onChange={(e) => majer('reference', e.target.value)}
+            onChange={(e) => majer('referenceSaisie', e.target.value)}
             className={CLASSE_CHAMP}
           />
         </label>
@@ -752,6 +759,7 @@ export default function ReglagesSimulation() {
       />
 
       <ReglagesSite imagerie={imagerie} />
+      <ReglagesFacteurCO2 />
       <ReglagesGabaritsObstacle zonesTypes={zonesTypes} />
       <ReglagesNorme normeElectrique={normeServie} />
 

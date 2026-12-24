@@ -215,6 +215,57 @@ class AdoptionDevisTest(BaseApiCalepinage):
         self.assertIsNone(self.c1.devis_id)
         self.assertIsNone(c2.devis_id)
 
+    def _devis_agricole(self, reference, lead=None):
+        return Devis.objects.create(
+            company=self.company, client=self.client_a, lead=lead or self.lead,
+            reference=reference, mode_installation='agricole')
+
+    def test_agr16_plusieurs_ouverts_le_devis_va_au_calepinage_du_geste(self):
+        """D-AGR-16 — le lead a deux calepinages ouverts : le devis se rattache
+        à celui de l'atelier d'où il vient, aucun troisième n'est créé et aucun
+        document n'est réécrit. Un second devis du même atelier y entre en
+        variante, comme les autres marchés (D-ACON-2)."""
+        c2 = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, titre='Second',
+            roof_layout=copy.deepcopy(CONCEPTION_DU_MODULE))
+        devis = self._devis_agricole('DEV-202612-1601')
+        reponse = self.api.post(
+            URL_DEPUIS_MODELE,
+            {'devis_id': devis.pk, 'calepinage_id': c2.pk}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(reponse.data['id'], c2.pk)
+        self.c1.refresh_from_db()
+        c2.refresh_from_db()
+        self.assertEqual((self.c1.devis_id, c2.devis_id), (None, devis.pk))
+        self.assertEqual(c2.roof_layout, CONCEPTION_DU_MODULE)
+
+        second = self._devis_agricole('DEV-202612-1602')
+        reponse = self.api.post(
+            URL_DEPUIS_MODELE,
+            {'devis_id': second.pk, 'calepinage_id': c2.pk}, format='json')
+        self.assertEqual((reponse.status_code, reponse.data['id']), (200, c2.pk))
+        c2.refresh_from_db()
+        self.assertEqual(c2.devis_id, devis.pk)
+        self.assertEqual(calepinage_du_devis(second.pk, self.company), c2)
+        self.assertEqual(self._du_lead().count(), 2)
+
+    def test_agr16_calepinage_du_geste_introuvable_rien_n_est_cree(self):
+        """Un calepinage d'un AUTRE lead, ou inconnu : 404 qui nomme le champ,
+        aucun calepinage créé, aucun rattachement écrit."""
+        ailleurs = _creer_pour_lead(self.lead_2.pk, self.company, user=self.user)
+        devis = self._devis_agricole('DEV-202612-1603')
+        avant = Calepinage.objects.filter(company=self.company).count()
+        for vise in (ailleurs.pk, 2_000_000_000):
+            with self.subTest(calepinage=vise):
+                reponse = self.api.post(
+                    URL_DEPUIS_MODELE,
+                    {'devis_id': devis.pk, 'calepinage_id': vise}, format='json')
+                self.assertEqual(reponse.status_code, 404, reponse.data)
+                self.assertIn('calepinage_id', reponse.data)
+        self.assertEqual(
+            Calepinage.objects.filter(company=self.company).count(), avant)
+        self.assertIsNone(calepinage_du_devis(devis.pk, self.company))
+
 
 class EtatDeDepartSansBaseTest(SimpleTestCase):
     """ACAL1419 — « rapide » = aucun PAN dessiné, pas « aucun document » : le document

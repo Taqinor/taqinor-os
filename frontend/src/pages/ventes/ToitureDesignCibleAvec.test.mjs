@@ -155,10 +155,15 @@ test('T4-U4-013 — siteLocaliseInitial : provenance relue, document ancien, rep
 })
 
 test('T4-U4-013 — phraseSiteNonLocalise : le geste, et ce que fait le calcul sans lui', () => {
-  // Relecture M1 — le « sinon » imprime le site SERVI (`calepinage.site_de_repli`), tel quel.
+  // Relecture M1 — le lieu est celui SERVI (`calepinage.site_de_repli`) ; une ville est dite APPROXIMATIVE, jamais le site.
   assert.equal(phraseSiteNonLocalise('Marrakech (ville de référence)'),
-    'Site non localisé — carte au niveau Maroc. Cherchez l’adresse du client puis « Localiser », ou zoomez jusqu’au toit avant de le tracer : sinon le calcul se fait sur Marrakech (ville de référence).')
-  assert.ok(phraseSiteNonLocalise('la position GPS de la fiche').endsWith('sinon le calcul se fait sur la position GPS de la fiche.'))
-  assert.ok(phraseSiteNonLocalise('').endsWith('sinon le calcul est refusé.'))
-  assert.ok(phraseSiteNonLocalise(null).endsWith('sinon le calcul est refusé.'))
+    'Position approximative : centre de Marrakech. Placez le repère sur le toit : « Localiser », ou zoomez jusqu’au toit avant de le tracer.')
+  assert.ok(phraseSiteNonLocalise('Bouskoura (ville de référence la plus proche)')
+    .startsWith('Position approximative : centre de Bouskoura (ville de référence la plus proche). '), 'jamais « centre de la ville du lead »')
+  assert.ok(phraseSiteNonLocalise('la position GPS de la fiche')
+    .startsWith('Site non placé sur la carte : le calcul se fait sur la position GPS de la fiche. '))
+  for (const vide of ['', null]) {
+    assert.ok(phraseSiteNonLocalise(vide).startsWith('Site non localisé : le calcul est refusé. Remplissez le champ Ville de la fiche du lead'))
+  }
+  assert.ok(!phraseSiteNonLocalise(null, { avecLead: false }).includes('fiche du lead'), 'sans lead, aucun champ de fiche à remplir')
 })

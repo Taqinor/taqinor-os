@@ -30,9 +30,11 @@ from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
 from authentication.models import Company
 
 from .acal_livrables_helpers import (
+    get_apres_preparation,
     LAYOUT_PLANCHE_SIMULABLE, calepinage_simule_reel,
     exiger_bibliotheques_pdf, patch_materiel,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 User = get_user_model()
 
@@ -96,7 +98,8 @@ class LivrablesArchiveTest(TestCase):
         import fitz
 
         with patch_materiel():
-            reponse = self.api.get(self._url('rapport-etude.pdf/'))
+            reponse = get_apres_preparation(
+                self.api, self._url('rapport-etude.pdf/'))
         self.assertEqual(reponse.status_code, 200,
                          getattr(reponse, 'data', None))
         octets = b''.join(reponse.streaming_content) if getattr(

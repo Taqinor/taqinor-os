@@ -140,7 +140,7 @@ describe('Relevé de visite — la maquette, dans son ordre', () => {
     rendre()
     expect(await screen.findByTestId('releve-hors-ligne')).toHaveTextContent('Hors ligne')
     await waitFor(() => expect(screen.getByTestId('releve-note-hors-ligne'))
-      .toHaveTextContent('2 photos gardées sur ce téléphone. Elles partiront dès le retour du réseau.'))
+      .toHaveTextContent('2 photos gardées sur cet appareil. Elles partiront dès le retour du réseau.'))
     // Lot 64 (B62-G4-F2, ACAL1313 c7) — la note vit HORS du corps qui défile, juste au-dessus du pied : visible sans défiler.
     const note = screen.getByTestId('releve-note-hors-ligne')
     expect(note.closest('.cal-tel-corps')).toBeNull()
@@ -155,8 +155,8 @@ describe('Relevé de visite — la maquette, dans son ordre', () => {
   // phrase « le relevé est gardé… et partira » était fausse) ; relevé terminé en file, il partira au retour du réseau.
   it('R82 O4 — hors ligne, la flèche « Retour » reste sur le relevé et dit l’état RÉEL de la file ; en ligne, elle ramène', async () => {
     const RIEN_EN_FILE = 'Vous êtes hors ligne : le relevé n’est pas encore enregistré, vos saisies restent sur cet écran. '
-      + '« Terminer le relevé » garde le relevé sur ce téléphone jusqu’au retour du réseau.'
-    const EN_FILE = 'Vous êtes hors ligne. Le relevé terminé est gardé sur ce téléphone : il partira dès le retour du réseau.'
+      + '« Terminer le relevé » garde le relevé sur cet appareil jusqu’au retour du réseau.'
+    const EN_FILE = 'Vous êtes hors ligne. Le relevé terminé est gardé sur cet appareil : il partira dès le retour du réseau.'
     const rendreAvecFiche = () => render(
       <MemoryRouter initialEntries={['/calepinage/1/releve']}>
         <Routes>
@@ -228,6 +228,24 @@ describe('ACAL1836 — les cibles tactiles du relevé font 44 px au moins', () =
       expect(saisie.parentElement).toHaveClass('cal-tel-saisie')
       expect(getComputedStyle(saisie).minHeight).toBe('44px')
       expect(getComputedStyle(screen.getByTestId('releve-largeur')).minHeight).toBe('44px')
+    } finally { style.remove() }
+  })
+
+  /* ACAL2164 — un seul anneau : la boîte `.cal-tel-saisie` le porte (`:focus-within`), le champ focalisé n'en dessine
+     pas un second, malgré la règle générale `.cal-tel :focus-visible`. */
+  it('ACAL2164 — le champ Largeur focalisé n’a ni contour ni ombre propres (l’anneau est celui de sa boîte)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(resolve(process.cwd(), 'src/styles/calepinage/58-telephone.css'), 'utf8')
+    document.head.appendChild(style)
+    try {
+      rendre()
+      const largeur = await screen.findByTestId('releve-largeur')
+      largeur.focus()
+      expect(largeur.matches('.cal-tel :focus-visible')).toBe(true)
+      expect(getComputedStyle(largeur).boxShadow).toBe('none')
+      expect(getComputedStyle(largeur).outlineStyle || getComputedStyle(largeur).outline).toMatch(/^(0|none)/)
+      expect(style.textContent).toMatch(/\.cal-tel-saisie:focus-within\s*\{\s*box-shadow:\s*var\(--focus-ring\)/)
     } finally { style.remove() }
   })
 })
@@ -466,11 +484,11 @@ describe('Relevé de visite — terminé hors ligne : gardé sur le téléphone,
     remplir()
     fireEvent.click(screen.getByTestId('releve-terminer'))
     await waitFor(() => expect(screen.getByTestId('releve-message'))
-      .toHaveTextContent('Relevé gardé sur ce téléphone : il partira au retour du réseau.'))
+      .toHaveTextContent('Relevé gardé sur cet appareil : il partira au retour du réseau.'))
     expect(api.corrigerReleve).not.toHaveBeenCalled()
     expect(api.enregistrerReleve).not.toHaveBeenCalled()
     expect(await releveEnAttente('1')).toBe(true)
-    expect(screen.getByTestId('releve-note-hors-ligne')).toHaveTextContent('Le relevé terminé est gardé sur ce téléphone')
+    expect(screen.getByTestId('releve-note-hors-ligne')).toHaveTextContent('Le relevé terminé est gardé sur cet appareil')
 
     enLigne = true
     window.dispatchEvent(new Event('online'))
@@ -495,7 +513,7 @@ describe('Relevé de visite — terminé hors ligne : gardé sur le téléphone,
     enLigne = false
     remplir()
     fireEvent.click(screen.getByTestId('releve-terminer'))
-    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur ce téléphone'))
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur cet appareil'))
     expect(await releveEnAttente('1')).toBe(true)
 
     api.corrigerReleve.mockRejectedValueOnce({ response: { status: 502, data: {} } })
@@ -517,11 +535,11 @@ describe('Relevé de visite — terminé hors ligne : gardé sur le téléphone,
     await waitFor(() => expect(api.releve).toHaveBeenCalled())
     remplir()
     fireEvent.click(screen.getByTestId('releve-terminer'))
-    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur ce téléphone'))
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur cet appareil'))
     cleanup()
     enLigne = false
     rendre() // rechargement hors ligne : rien ne part, la file garde le relevé et l’écran le dit
-    await waitFor(() => expect(screen.getByTestId('releve-note-hors-ligne')).toHaveTextContent('Le relevé terminé est gardé sur ce téléphone'))
+    await waitFor(() => expect(screen.getByTestId('releve-note-hors-ligne')).toHaveTextContent('Le relevé terminé est gardé sur cet appareil'))
     expect(api.corrigerReleve).toHaveBeenCalledTimes(1)
     expect(await releveEnAttente('1')).toBe(true)
   })
@@ -535,7 +553,7 @@ describe('Relevé de visite — terminé hors ligne : gardé sur le téléphone,
     await waitFor(() => expect(api.releve).toHaveBeenCalled())
     remplir()
     fireEvent.click(screen.getByTestId('releve-terminer'))
-    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur ce téléphone'))
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur cet appareil'))
     expect(await releveEnAttente('1')).toBe(true)
 
     api.enregistrerReleve.mockResolvedValueOnce({ data: { releve: { id: 12 } } }) // la réponse mémorisée du serveur
@@ -937,6 +955,36 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
     expect(await screen.findByTestId('releve-cotes-aucun-rectangle')).toHaveTextContent('(vues de dessus)')
   })
 
+  /* P89-2 — le toit de l'atelier (12,4 × 8,6) était dessiné sous les cotes du relevé (12,6 × 8,1). */
+  it('P89-2 — le dessin est à l’échelle des cotes relevées ; un toit dessiné debout porte sa longueur sur son grand côté', async () => {
+    const boite = () => {
+      const pts = screen.getByTestId('client-plan').querySelector('.cal-client-pan').getAttribute('points').split(' ').map((p) => p.split(',').map(Number))
+      const cote = (i) => Math.max(...pts.map((p) => p[i])) - Math.min(...pts.map((p) => p[i]))
+      return [cote(0), cote(1)]
+    }
+    api.releve.mockResolvedValue({ data: { releves: [{ ...RELEVE_COURANT, chaines: [
+      { nom: 'Longueur', total_mesure: null, tolerance_m: null, cotes: [{ nom: 'Longueur', valeur: 12.6 }] },
+      { nom: 'Largeur', total_mesure: null, tolerance_m: null, cotes: [{ nom: 'Largeur', valeur: 8.1 }] },
+    ] }], releve_courant_id: 9 } })
+    avecToit(rectangle())
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('releve-cote-longueur')).toHaveTextContent('12,6'))
+    await screen.findByTestId('client-plan')
+    expect(screen.getByTestId('releve-cote-largeur')).toHaveTextContent('8,1')
+    expect(boite()[0]).toBeCloseTo(12.6, 2)
+    expect(boite()[1]).toBeCloseTo(8.1, 2)
+    // Une seule des deux cotes connue : le plan de l'atelier reste, sans une cote qui n'est pas la sienne.
+    taper('releve-largeur', '')
+    expect(boite()[0]).toBeCloseTo(12.4, 1)
+    expect(screen.queryByTestId('releve-cote-longueur')).toBeNull()
+    cleanup()
+    api.releve.mockResolvedValue({ data: { releves: [RELEVE_COURANT], releve_courant_id: 9 } })
+    avecToit(pan(0, 0, 8.6, 12.4))
+    rendre()
+    expect(await screen.findByTestId('releve-cote-longueur')).toHaveClass('cal-tel-cote-largeur') // à droite, contre le côté vertical
+    expect(screen.getByTestId('releve-cote-largeur')).toHaveClass('cal-tel-cote-longueur')
+  })
+
   it('une mesure déjà relevée prime sur le toit dessiné', async () => {
     api.releve.mockResolvedValue({ data: { releves: [{ ...RELEVE_COURANT, chaines: [
       { nom: 'Longueur', total_mesure: null, tolerance_m: null, cotes: [{ nom: 'Longueur', valeur: 13.1 }] },
@@ -1039,7 +1087,7 @@ describe('T4-U4-020..023 — ce qui est tapé n’est jamais perdu, l’écran d
     taper('releve-azimut-main', '170')
     fireEvent.click(screen.getByTestId('releve-terminer'))
     await waitFor(() => expect(screen.getByTestId('releve-message'))
-      .toHaveTextContent('Relevé gardé sur ce téléphone : il partira au retour du réseau. La pente et l’orientation du toit partiront avec lui.'))
+      .toHaveTextContent('Relevé gardé sur cet appareil : il partira au retour du réseau. La pente et l’orientation du toit partiront avec lui.'))
     expect(api.enregistrerSectionLayout).not.toHaveBeenCalled()
     expect(screen.getByTestId('releve-envois')).toHaveTextContent('Pente et orientation du toit : en attente')
     expect(screen.getByTestId('releve-envois')).toHaveTextContent('Relevé : en attente')
@@ -1083,7 +1131,7 @@ describe('T4-U4-020..023 — ce qui est tapé n’est jamais perdu, l’écran d
       expect(screen.queryByTestId('releve-stockage-indisponible')).toBeNull()
       taper('releve-longueur', '9,5')
       expect(await screen.findByTestId('releve-stockage-indisponible'))
-        .toHaveTextContent('Ce téléphone ne peut pas garder vos mesures : terminez le relevé tant que vous avez du réseau.')
+        .toHaveTextContent('Cet appareil ne peut pas garder vos mesures : terminez le relevé tant que vous avez du réseau.')
     } finally {
       refus.mockRestore()
     }
@@ -1096,7 +1144,7 @@ describe('T4-U4-020..023 — ce qui est tapé n’est jamais perdu, l’écran d
     taper('releve-longueur', '9,5')
     taper('releve-largeur', '6,2')
     expect(screen.getByTestId('releve-note-hors-ligne'))
-      .toHaveTextContent('2 mesures gardées sur ce téléphone : elles s’enregistrent avec « Terminer le relevé ».')
+      .toHaveTextContent('2 mesures gardées sur cet appareil : elles s’enregistrent avec « Terminer le relevé ».')
     cleanup()
     rendre()
     await screen.findByTestId('releve-projet')
@@ -1271,7 +1319,7 @@ describe('T4-U4-020..023 — ce qui est tapé n’est jamais perdu, l’écran d
     expect(screen.getByTestId('releve-longueur')).toHaveValue('12,4')
     taper('releve-longueur', '12,6')
     fireEvent.click(screen.getByTestId('releve-terminer'))
-    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur ce téléphone'))
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur cet appareil'))
     enLigne = true
     await act(async () => { window.dispatchEvent(new Event('online')) })
     await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé envoyé.'))
@@ -1320,7 +1368,7 @@ describe('T4-U4-020..023 — ce qui est tapé n’est jamais perdu, l’écran d
     await waitFor(() => expect(api.releve).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(screen.getByLabelText('Notes de terrain')).toHaveValue('Tuiles fragiles côté rue'))
     fireEvent.click(screen.getByTestId('releve-terminer'))
-    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur ce téléphone'))
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur cet appareil'))
     enLigne = true
     await act(async () => { window.dispatchEvent(new Event('online')) })
     await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé envoyé.'))
@@ -1475,5 +1523,71 @@ describe('ACAL1319 / D-ACAL-68 — « Terminer le relevé » enregistre puis rev
     expect(screen.getByRole('link', { name: 'Retour' }).getAttribute('href')).toBe('/calepinage/1')
     fireEvent.click(screen.getByTestId('releve-terminer'))
     await waitFor(() => expect(allerA).toHaveBeenCalledWith('/calepinage/1'))
+  })
+})
+
+describe('Lot 69 — les obstacles du toit', () => {
+  const pret = async () => {
+    rendre()
+    await screen.findByTestId('releve-projet')
+    await waitFor(() => expect(api.releve).toHaveBeenCalled())
+  }
+  const ajouter = () => fireEvent.click(screen.getByTestId('releve-obstacle-ajouter'))
+
+  it('saisis avec la virgule, ils partent dans le corps ; une cote non relevée vaut null', async () => {
+    await pret()
+    ajouter()
+    taper('releve-obstacle-0-type', 'cheminee')
+    taper('releve-obstacle-0-largeur_m', '0,6')
+    taper('releve-obstacle-0-longueur_m', '0,6')
+    taper('releve-obstacle-0-distance_gauche_m', '2,1')
+    fireEvent.click(screen.getByTestId('releve-terminer'))
+    await waitFor(() => expect(api.corrigerReleve).toHaveBeenCalledTimes(1))
+    expect(api.corrigerReleve.mock.calls[0][2].obstacles).toEqual([{
+      type: 'cheminee', largeur_m: 0.6, longueur_m: 0.6, hauteur_m: null, distance_gauche_m: 2.1,
+      distance_bas_m: null, note: '',
+    }])
+  })
+
+  it('un type, une cote manquante ou illisible : refus sous le champ, rien ne part', async () => {
+    await pret()
+    ajouter()
+    taper('releve-obstacle-0-longueur_m', '0,6')
+    taper('releve-obstacle-0-hauteur_m', 'un mètre')
+    fireEvent.click(screen.getByTestId('releve-terminer'))
+    for (const champ of ['type', 'largeur_m', 'hauteur_m']) {
+      expect(await screen.findByTestId(`releve-obstacle-0-${champ}-erreur`)).toBeInTheDocument()
+    }
+    expect(screen.queryByTestId('releve-obstacle-0-longueur_m-erreur')).toBeNull()
+    expect(api.corrigerReleve).not.toHaveBeenCalled()
+  })
+
+  it('relus du serveur, puis retirés : la liste vide part ; sans obstacle touché ni servi, la clé est absente', async () => {
+    api.releve.mockResolvedValue({ data: { releve_courant_id: 9, releves: [{
+      ...RELEVE_COURANT,
+      obstacles: [{ type: 'antenne', largeur_m: 0.3, longueur_m: 0.3, hauteur_m: null,
+        distance_gauche_m: null, distance_bas_m: null, note: 'sur mât' }],
+    }] } })
+    await pret()
+    expect((await screen.findByTestId('releve-obstacle-0-largeur_m')).value).toBe('0,3')
+    fireEvent.click(screen.getByTestId('releve-obstacle-0-retirer'))
+    fireEvent.click(screen.getByTestId('releve-terminer'))
+    await waitFor(() => expect(api.corrigerReleve).toHaveBeenCalledTimes(1))
+    expect(api.corrigerReleve.mock.calls[0][2].obstacles).toEqual([])
+    cleanup()
+    api.releve.mockResolvedValue({ data: { releves: [RELEVE_COURANT], releve_courant_id: 9 } })
+    await pret()
+    fireEvent.click(screen.getByTestId('releve-terminer'))
+    await waitFor(() => expect(api.corrigerReleve).toHaveBeenCalledTimes(2))
+    expect(api.corrigerReleve.mock.calls[1][2]).not.toHaveProperty('obstacles')
+  })
+
+  it('tapé puis écran fermé : l’obstacle est encore là à la réouverture', async () => {
+    await pret()
+    ajouter()
+    taper('releve-obstacle-0-largeur_m', '1,2')
+    cleanup()
+    await pret()
+    expect(screen.getByTestId('releve-obstacle-0-largeur_m').value).toBe('1,2')
   })
 })

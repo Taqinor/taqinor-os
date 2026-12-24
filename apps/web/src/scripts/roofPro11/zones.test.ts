@@ -9,6 +9,7 @@ import { montagePlat } from './montageOptimiseur.testutil';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom'; // ACAL574
 import { buildingLabel, createZones } from './zones'; // ACAL574
+import { ouvrirBoiteReport } from './boiteReport.testutil';
 import { motifPanExistant } from './panExistant'; // ACAL574
 import { ctxDeBase, panDeTest, ptM, rectRing } from './harnaisAtelier'; // ACAL574, ACAL1328
 import { fileURLToPath } from 'node:url';
@@ -578,10 +579,10 @@ describe('ACAL1273 — module de départ posé dans le document', () => {
     expect(pans[0].moduleId).toBeUndefined(); // le document relu n'en porte aucun
     poserModuleDeDepart(pans, doc.zones, m710);
     expect(pans.map((p) => p.moduleId)).toEqual(['produit-7']);
-    // Un document qui DÉSIGNE déjà un module reste tel quel ; une installation existante n'est pas la nôtre.
+    // Un document qui DÉSIGNE un module le garde, et le pan sans module prend le sien (lot 73 e) ; une installation existante n'est pas la nôtre.
     const choisi = [panDeTest('area-1', { moduleId: 'produit-9' }), panDeTest('area-2')];
     poserModuleDeDepart(choisi, [{ geometry: { moduleId: 'produit-9' } }, {}], m710);
-    expect(choisi.map((p) => p.moduleId)).toEqual(['produit-9', undefined]);
+    expect(choisi.map((p) => p.moduleId)).toEqual(['produit-9', 'produit-9']);
     const existant = [panDeTest('area-1', { existant: true })];
     poserModuleDeDepart(existant, [{}], m710);
     expect(existant[0].moduleId).toBeUndefined();
@@ -1488,43 +1489,24 @@ describe('D2 (ACAL554) — pente et face du pan actif : tableau et annulation d�
 
 describe("ACAL1527 — la boîte « Appliquer ces réglages à… » nomme « Zone 2 / Zone 3 »", () => {
   it("un pan dupliqué sans libellé s'écrit « Zone 2 », jamais area-copie-1", () => {
-    const fen = new JSDOM('<!doctype html><body><ul id="l"></ul><div id="w"></div></body>').window;
-    const g = globalThis as unknown as { document?: Document };
-    const avant = g.document;
-    g.document = fen.document;
+    const areas = [panDeTest('area-1', { label: 'Zone 1' }), panDeTest('area-copie-1', { label: '' }), panDeTest('area-copie-2', { label: '' })];
+    const { boite, fermer } = ouvrirBoiteReport(areas);
     try {
-      const areas = [panDeTest('area-1', { label: 'Zone 1' }), panDeTest('area-copie-1', { label: '' }), panDeTest('area-copie-2', { label: '' })];
-      const dom = { areasListEl: fen.document.getElementById('l'), areasWindowEl: fen.document.getElementById('w') };
-      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true, dom } as unknown as Ctx;
-      createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn(), selectArea: vi.fn() });
-      const bouton = fen.document.createElement('button');
-      bouton.dataset.areaReport = 'area-1';
-      dom.areasListEl!.appendChild(bouton);
-      bouton.dispatchEvent(new fen.MouseEvent('click', { bubbles: true }));
-      const texte = fen.document.getElementById('rp9-pan-report')?.textContent ?? '';
+      const texte = boite?.textContent ?? '';
       expect(texte).toContain('Zone 2');
       expect(texte).toContain('Zone 3');
       expect(texte).not.toContain('area-copie');
-    } finally { g.document = avant; }
+    } finally { fermer(); }
   });
 
   it('lot 22 — avec 24 pans, la liste défile dans la boîte (bornée) et la boîte est ramenée sous les yeux', () => {
-    const fen = new JSDOM('<!doctype html><body><ul id="l"></ul><div id="w"></div></body>').window;
-    const g = globalThis as unknown as { document?: Document };
-    const avant = g.document;
-    g.document = fen.document;
     const ramenee = vi.fn();
-    (fen.Element.prototype as unknown as { scrollIntoView: unknown }).scrollIntoView = ramenee;
+    const areas = Array.from({ length: 24 }, (_, i) => panDeTest(`area-${i + 1}`, { label: '' }));
+    const { fen, boite: ouverte, fermer } = ouvrirBoiteReport(areas, (f) => {
+      (f.Element.prototype as unknown as { scrollIntoView: unknown }).scrollIntoView = ramenee;
+    });
     try {
-      const areas = Array.from({ length: 24 }, (_, i) => panDeTest(`area-${i + 1}`, { label: '' }));
-      const dom = { areasListEl: fen.document.getElementById('l'), areasWindowEl: fen.document.getElementById('w') };
-      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true, dom } as unknown as Ctx;
-      createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn(), selectArea: vi.fn() });
-      const bouton = fen.document.createElement('button');
-      bouton.dataset.areaReport = 'area-1';
-      dom.areasListEl!.appendChild(bouton);
-      bouton.dispatchEvent(new fen.MouseEvent('click', { bubbles: true }));
-      const boite = fen.document.getElementById('rp9-pan-report')!;
+      const boite = ouverte!;
       const cases = boite.querySelectorAll('input[type="checkbox"]');
       expect(cases).toHaveLength(23);
       const liste = cases[0].closest<HTMLElement>('[data-report-liste]');
@@ -1535,7 +1517,7 @@ describe("ACAL1527 — la boîte « Appliquer ces réglages à… » nomme « Zo
       expect(ramenee).toHaveBeenCalledWith({ block: 'nearest' });
       expect(ramenee.mock.contexts[0]).toBe(boite);
     } finally {
-      g.document = avant;
+      fermer();
       delete (fen.Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView;
     }
   });
@@ -1964,7 +1946,7 @@ describe('ACAL1328 — calque rp9-cotes', () => {
     expect(t.visibilite.get(CALQUE_COTES)).toBe('none');
     t.pencher(0);
     expect(t.visibilite.get(CALQUE_COTES)).toBe('visible');
-    expect(CALQUES_EDITION).toContain(CALQUE_COTES);
+    expect(CALQUES_EDITION).toContain(CALQUE_COTES); expect(CALQUES_EDITION).toContain('rp9-obs-degagement'); // OBS-DEGAGEMENT
     poserPresentation(t.carte, true);
     expect(t.visibilite.get(CALQUE_COTES)).toBe('none');
     poserPresentation(t.carte, false);
@@ -2179,7 +2161,7 @@ describe('ACAL1916 — choisir un pan ne marque pas le document modifié', () =>
     const a = pan();
     expect(selectionSansChangement(a as never, vif(a), { count: 4, panels: [{ cx: 9, cy: 2 }] } as never)).toBe(false);
     expect(selectionSansChangement(a as never, { ...vif(a), pitchDeg: 22 }, a.geometrieEnregistree as never)).toBe(false);
-    expect(selectionSansChangement(a as never, { ...vif(a), neededPanels: 5 }, a.geometrieEnregistree as never)).toBe(false);
+    expect(selectionSansChangement(a as never, { ...vif(a), neededPanels: 5, neededAuto: false }, a.geometrieEnregistree as never)).toBe(false);
   });
   it('un pan sans pose enregistrée n’est jamais « inchangé »', () => {
     const a = { ...pan(), geometrieEnregistree: undefined };

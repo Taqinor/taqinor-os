@@ -523,7 +523,7 @@ def _avec_consigne_batterie(resultat):
     batterie déclarée retrouve le champ à compléter (« Champ manquant :
     « batterie.groupes » », que ``motif_lisible`` nomme par
     ``INTITULES_CHEMINS``). Le motif RANGÉ n'est que le constat : le rapport
-    d'étude l'imprime tel quel, sans consigne d'installateur. Un autre motif
+    d'étude n'en imprime que le constat (R92-08). Un autre motif
     (ou un ancien résultat qui porte déjà le champ) est rendu tel quel ; le
     résultat STOCKÉ n'est jamais modifié (une copie)."""
     batterie = resultat.get('batterie') if isinstance(resultat, dict) else None
@@ -535,6 +535,34 @@ def _avec_consigne_batterie(resultat):
         return resultat
     motif = '%s Champ manquant : « %s.groupes ».' % (MOTIF_SANS_DECLARATION.strip(), CLE_CONTEXTE)
     return dict(resultat, batterie=dict(batterie, motif_absence=motif))
+
+
+#: Ce que l'écran demande quand la fiche du panneau n'a ni NOCT ni Uc.
+CONSIGNE_FICHE_PANNEAU = (" Fiche du panneau : renseignez la température nominale de fonctionnement (NOCT) ou le "
+                          "coefficient d'échange (Uc).")
+
+
+def _avec_consigne_panneau(noeud):
+    """D-ACAL-316 (reprise) — à l'ÉCRAN seul, une chaleur omise faute de NOCT et de Uc dit quoi saisir en clair ; le
+    code machine reste à côté du motif (``champ_manquant``), dans la cascade de la tête comme dans celle de chaque
+    pan. Le STOCKÉ n'est jamais modifié : le MÊME objet si rien ne change."""
+    from ..a_renseigner import FORMAT_CHAMP_MANQUANT
+    from ..etapes.thermique import CHAMP_COEFFICIENTS_POSE
+
+    technique = FORMAT_CHAMP_MANQUANT.format(champ=CHAMP_COEFFICIENTS_POSE)
+
+    def marquer(valeur):
+        if isinstance(valeur, list):
+            lus = [marquer(v) for v in valeur]
+            return lus if any(a is not b for a, b in zip(lus, valeur)) else valeur
+        if not isinstance(valeur, dict):
+            return valeur
+        lus = {c: marquer(v) for c, v in valeur.items()}
+        if technique in str(valeur.get('motif_omission') or ''):
+            return dict(lus, champ_manquant=CHAMP_COEFFICIENTS_POSE)
+        return lus if any(lus[c] is not valeur[c] for c in valeur) else valeur
+
+    return _remplacer_textes(marquer(noeud), ((technique, CONSIGNE_FICHE_PANNEAU),))
 
 
 #: Un nom de champ de fiche cité dans une phrase : « FicheTechnique.opt_rendement_pct ».
@@ -571,6 +599,7 @@ def avec_motifs_lisibles(resultat):
     sans motif, rendu tel quel."""
     resultat = sans_pvgis_pour_un_fichier(resultat)  # reprise lot 22 — un fichier météo ne dit jamais « PVGIS »
     resultat = _avec_consigne_batterie(resultat)  # reprise lot 22 — la consigne batterie, à l'écran seul
+    resultat = _avec_consigne_panneau(resultat)  # D-ACAL-316 — NOCT ou Uc à saisir, en clair
     cascade = resultat.get('cascade') if isinstance(resultat, dict) else None
     etapes = cascade.get('etapes') if isinstance(cascade, dict) else None
     if isinstance(etapes, list):
@@ -580,3 +609,70 @@ def avec_motifs_lisibles(resultat):
             {'a_renseigner': ailleurs} if 'a_renseigner' in cascade else {}))
         resultat = dict(resultat, cascade=cascade)
     return _sans_nom_de_fiche(_servis_lisibles(resultat))
+
+
+# ── R92-08 — le rapport remis au client ─────────────────────────────────────
+# Une consigne ou un réglage d'équipe reste sur l'écran interne.
+
+_OMBRES_NON_CALCULEES = re.compile(
+    r'(accès solaire de chaque panneau n.est pas calculé) : lancez[^.]*\.')
+_CONSIGNE_EN_FIN = re.compile(
+    r'\s*[:;,—]\s*(?:lancez|relancez|saisissez|renseignez|complétez|ouvrez)\b'
+    r'[^.]*', re.IGNORECASE)
+_POUR_L_EQUIPE = re.compile(
+    r'à cocher|renseignez|saisissez|lancez|relancez|relancer|complétez|ouvrez'
+    r'|réglé par la société|non saisie?\b|conception du lead|fiche du lead'
+    r'|proposition faite au client|le devis n.est pas modifié'
+    r'|à renseigner\s*:', re.IGNORECASE)
+_FIN_DE_PHRASE = re.compile(r'(?<=[.!?])\s+(?=[A-ZÀ-Ý])')
+
+_JARGON_IMPRIME = (
+    # P99-07 — un résultat rangé AVANT porte encore ces tournures : la règle, sans son histoire.
+    (re.compile(r'plancher DC ([\d,.]+) mm² \(décision fondateur [0-9/]+\)'),
+     r'section minimale DC de \1 mm² retenue'),
+    (re.compile(r'(?:décision fondateur [0-9/]+ — )?plancher commercial, jamais normatif'),
+     'Règle de pose de l’installateur : jamais en dessous de cette section'),
+    # Le nom de la société qui précède le verbe n'est pas cité : quel qu'il soit, il part.
+    (re.compile(r'plancher ([\d,.]+) mm² \(décision fondateur [0-9/]+ — [^()]*?'
+                r'n(?:&#x27;|.)installe pas moins\)'),
+     r'jamais moins de \1 mm² en courant continu'),
+    (re.compile(r'\s*\([Dd]écision fondateur [0-9/]+\)'), ''),
+    (re.compile(r'[Dd]écision fondateur [0-9/]+ — '), ''),
+    # D107-5 — un numéro de tâche ou de décision, une date au format machine (jamais dans une adresse web).
+    (re.compile(r'\s*\(D-A?CALX?-\d+\)'), ''),
+    (re.compile(r',? mesuré par A?CALX?\d+'), ''),
+    (re.compile(r'(?<![\w/.=&?"-])(20\d\d)-(0[1-9]|1[0-2])-([0-3]\d)(?![\w/-])'), r'\3/\2/\1'),
+    (re.compile(r'(cible|maximum|minimum) jeu du moteur'), r'\1 de calcul'),
+    (re.compile(r'jeu du moteur \(calcul électrique\)'),
+     'valeur du calcul électrique'),
+    (re.compile(r'jeu du moteur'), 'valeur de calcul'),
+    (re.compile(r' : ouvrez l.atelier et joignez l.image depuis le panneau '
+                r'Documents'), ''),
+)
+
+
+def _ombres_en_clair(phrase):
+    return _OMBRES_NON_CALCULEES.sub(
+        r'\1 : aucune ombre n’est comptée.', str(phrase or ''))
+
+
+def avertissement_pour_le_client(phrase):
+    """L'avertissement tel qu'un client le lit, ou ``''`` quand il s'adresse
+    à l'équipe."""
+    texte = _ombres_en_clair(phrase)
+    return '' if _POUR_L_EQUIPE.search(texte) else texte
+
+
+def motif_pour_le_client(motif):
+    """Un motif sans sa consigne d'atelier ; les faits restent."""
+    texte = _CONSIGNE_EN_FIN.sub('', _ombres_en_clair(motif))
+    texte = ' '.join(p for p in _FIN_DE_PHRASE.split(texte)
+                     if not _POUR_L_EQUIPE.search(p))
+    return texte.replace('Champ manquant', 'Donnée manquante').strip()
+
+
+def sans_jargon_interne(html):
+    """Le HTML d'une section, sans les mentions internes."""
+    for motif, remplacement in _JARGON_IMPRIME:
+        html = motif.sub(remplacement, html)
+    return html

@@ -23,14 +23,16 @@ import {
   opacityPropFor,
   createMapDraw, // ACAL68
   lieuDansLePays, // ACAL507
+  ADRESSE_VIDE, // Lot 69
 } from './mapDraw';
+import { refusCoin, refusContour } from './traceValide';
 import { lireCoordonneesCollees, proposerEchange } from './coordonneesCollees'; // ACAL506 / ACAL507
 import { underlayPourDocument } from './underlay'; // ACAL68
 import { dateImageCapturee, motifSaisieImageCapture, semerImageCapture } from './imageCapture'; // ACAL1405
 import { type Ctx } from './context'; // ACAL68
 import { UNDERLAY_PHOTO_LAYER_ID, UNDERLAY_PLAN_LAYER_ID } from './underlay';
 import { distanceEntreM } from './snap';
-import { activerSuiviSite, emettreProvenanceEpingle, etatSite, ZOOM_TOIT_VISIBLE } from './provenanceEpingle'; // T4-U4-013 ; Rejeu 33
+import { cadrerSurLeRepli, activerSuiviSite, emettreProvenanceEpingle, etatSite, ZOOM_TOIT_VISIBLE } from './provenanceEpingle'; // T4-U4-013 ; Rejeu 33
 import { geodesicAreaM2, layoutPanels, type LngLat } from '../../lib/roof';
 
 describe('CAL49 — pays du géocodage', () => {
@@ -1015,5 +1017,76 @@ describe('ACAL1828 — observateur de thème', () => {
     expect(couchesPosees).toHaveLength(2);
     expect(couchesPosees[0].paint).toMatchObject({ 'raster-saturation': -0.15, 'raster-brightness-max': 0.94 });
     expect(couchesPosees[1].paint).not.toHaveProperty('raster-saturation');
+  });
+});
+
+// Lot 69 (toit neuf) — « Localiser » sur un champ vide ne reste jamais muet : la ligne d'état dit quoi faire.
+describe('Lot 69 — « Localiser » avec le champ adresse vide', () => {
+  it('dit quoi faire (adresse ou lien Google Maps) au lieu de ne rien changer, et ne lance aucune recherche', () => {
+    document.body.innerHTML = '<form id="rp9-search"><input id="rp9-address"><ul id="rp9-suggestions" hidden></ul></form>';
+    const map = { getSource: () => undefined, flyTo: vi.fn(), jumpTo: vi.fn(), ...methodesCarteInertes(), getZoom: () => 5, getCenter: () => ({ lng: -7.62, lat: 33.58 }), getCanvas: () => ({ clientWidth: 800, clientHeight: 600 }) };
+    const ctx = { opts: { maptilerKey: 'K', reducedMotion: true }, vertices: [], obstacles: [], areas: [], activeAreaId: 'a1', closed: false, centroid: [-7.62, 33.58] } as unknown as Ctx;
+    const setStatus = vi.fn();
+    const f = vi.fn();
+    vi.stubGlobal('fetch', f);
+    try {
+      createMapDraw(ctx, { map: map as never, setStatus, updateAreaReadout: vi.fn() });
+      document.getElementById('rp9-search')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      expect(setStatus).toHaveBeenCalledWith(ADRESSE_VIDE);
+      expect(ADRESSE_VIDE).toMatch(/adresse.*Google Maps/i);
+      expect(f).not.toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); }
+  });
+});
+
+describe('Carte d’un calepinage sans GPS : elle s’ouvre sur la ville du lead', () => {
+  const monter = (repli: Record<string, unknown> | null | undefined) => {
+    const map = { resize: vi.fn(), jumpTo: vi.fn(), once: vi.fn() };
+    const setStatus = vi.fn();
+    const opts = repli === undefined ? {} : { suiviSite: { initial: null, repli } };
+    return { map, setStatus, fait: cadrerSurLeRepli({ opts } as unknown as Ctx, map, setStatus) };
+  };
+
+  it('ville de référence servie : la carte va sur la ville, sans toit « vu », et le dit', () => {
+    const { map, setStatus, fait } = monter({ lat: 33.573, lon: -7.589, libelle: 'Casablanca (ville de référence)' });
+    expect(fait).toBe(true);
+    expect(map.jumpTo).toHaveBeenCalledWith({ center: [-7.589, 33.573], zoom: 12, pitch: 0 });
+    expect(map.jumpTo.mock.calls[0][0].zoom).toBeLessThan(ZOOM_TOIT_VISIBLE);
+    expect(setStatus).toHaveBeenCalledWith('Position approximative : centre de Casablanca. Placez le toit.');
+  });
+
+  it('site public (aucun suivi), aucune ville, ou repère GPS de la fiche : rien ne change', () => {
+    for (const repli of [undefined, null, { lat: 33.5, lon: -7.6, libelle: 'la position GPS de la fiche' }]) {
+      const { map, setStatus, fait } = monter(repli);
+      expect(fait).toBe(false);
+      expect(map.jumpTo).not.toHaveBeenCalled();
+      expect(setStatus).not.toHaveBeenCalled();
+    }
+  });
+});
+
+describe('E110-3 — un contour invalide est refusé au tracé, jamais à l’enregistrement', () => {
+  const coin = ([est, nord]: [number, number]): [number, number] => [-7.6 + est / 92_790, 33.5 + nord / 111_195];
+  const coins = (...c: [number, number][]) => c.map(coin);
+
+  it('revenir sur le côté précédent (la pointe du parcours du relecteur) est refusé sous le geste', () => {
+    const trace = coins([0, 0], [4.37, 0], [4.37, -7.21]);
+    expect(refusCoin(trace, coin([4.37, 0]))).toBe(
+      'Coin 4 refusé : le côté du coin 3 au coin 4 reviendrait sur le côté du coin 2 au coin 3 — placez-le ailleurs.');
+  });
+
+  it('toucher un côté déjà posé est refusé ; revenir sur le premier coin ne l’est pas', () => {
+    const trace = coins([0, 0], [8, 0], [8, -5], [4, -5]);
+    expect(refusCoin(trace, coin([4, 0]))).toContain('toucherait le côté du coin 1 au coin 2');
+    expect(refusCoin(trace, coin([0, 0]))).toBeNull();
+    expect(refusCoin(trace, coin([0, -5]))).toBeNull();
+  });
+
+  it('à la fermeture : la même règle que le serveur, avec les deux côtés fautifs nommés', () => {
+    expect(refusContour(coins([0, 0], [8, 6], [8, 0], [0, 6]))).toBe(
+      'le côté du coin 1 au coin 2 croise le côté du coin 3 au coin 4');
+    expect(refusContour(coins([0, 0], [4.37, 0], [4.37, -7.21], [4.37, 0], [8.37, 0], [8.37, -12]))).toContain('revient sur');
+    // Un U, et un contour dont le premier coin est re-saisi à la fin, restent valides.
+    expect(refusContour(coins([0, 0], [4, 0], [4, -7], [10, -7], [10, 0], [14, 0], [14, -12], [0, -12], [0, 0]))).toBeNull();
   });
 });

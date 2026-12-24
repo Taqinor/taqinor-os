@@ -20,13 +20,48 @@ import math
 from dataclasses import dataclass
 from typing import Tuple
 
+from core.electrique.protections import MENTION_A_CONFIRMER_VISITE
 from core.electrique.types import LigneNomenclature, fr, fr_a
 
 __all__ = [
     "CATEGORIE_PAR_REPERE", "MOTIF_STRUCTURE_NON_SOURCEE",
     "CATEGORIE_PAR_COTE", "REPERE_PAR_COTE", "LIBELLE_PAR_COTE",
     "ResultatNomenclature", "nomenclature", "nomenclature_dict",
+    "SPEC_LONGUEUR_NON_CALCULEE", "MENTION_TRONCONS_A_MESURER",
+    "MENTION_CHUTE_NON_CALCULEE", "A_MESURER_A_LA_VISITE", "metre_imprime",
 ]
+
+#: La quantité IMPRIMÉE d'un métré dont la longueur n'est pas connue.
+A_MESURER_A_LA_VISITE = "à mesurer à la visite"
+
+
+def metre_imprime(longueur_m, nb_conducteurs=1):
+    """D107-1 — le métré d'un câble tel que TOUT document l'imprime.
+
+    La seule décision « longueur connue ou non » du schéma, du bordereau et du
+    tableur : « 60,8 m », ou :data:`A_MESURER_A_LA_VISITE`, jamais « 0,0 m ».
+    """
+    total_m = (longueur_m or 0) * (nb_conducteurs or 1)
+    if round(total_m, 1) <= 0:
+        return A_MESURER_A_LA_VISITE
+    return "%s m" % fr(total_m, 1)
+
+
+#: Ce que dit la spécification d'un câble dont aucune longueur n'est connue.
+SPEC_LONGUEUR_NON_CALCULEE = "longueur non calculée"
+
+#: P102-10 — le coffret DC que le schéma dessine sans qu'aucun soit posé : une
+#: ligne sans quantité, jamais un organe absent du bordereau du même dossier.
+SPEC_COFFRET_DC_A_CONFIRMER = (
+    "%s — aucun coffret DC retenu dans le plan du schéma électrique"
+    % MENTION_A_CONFIRMER_VISITE)
+
+#: P95-13 — la chute d'un câble sans longueur : jamais « 0,00 % ».
+MENTION_CHUTE_NON_CALCULEE = (
+    "chute de tension non calculée : liaison non tracée")
+
+#: Ce que dit la spécification d'un métré PARTIEL, précédé du nombre.
+MENTION_TRONCONS_A_MESURER = "tronçon(s) à mesurer à la visite"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # CALX246 — RATTACHER CHAQUE LIGNE À UNE RÉFÉRENCE DU CATALOGUE
@@ -231,7 +266,7 @@ def _designation_de_cote(cables, cote):
     return _par_cote(LIBELLE_PAR_COTE, cote, "Câble")
 
 
-def _ligne_de_metre(ajouter, ligne, cables):
+def _ligne_de_metre(ajouter, ligne, cables, sans_quantite=False):
     """UNE ligne de bordereau pour UN couple (côté, section) — CALX227."""
     cote = ligne.get("cote")
     section = ligne.get("section_mm2")
@@ -248,7 +283,10 @@ def _ligne_de_metre(ajouter, ligne, cables):
         longueur = float(cable.longueur_m)
         conducteurs = conducteurs or cable.nb_conducteurs
         detail = "liaison dimensionnée %s" % (cable.repere or "")
-    if conducteurs:
+    if longueur <= 0 and sans_quantite:
+        quantite = None
+        spec = "%s ; %s" % (detail, SPEC_LONGUEUR_NON_CALCULEE)
+    elif conducteurs:
         quantite = round(longueur * int(conducteurs), 1)
         spec = ("%s ; %s m de cheminement × %d conducteur(s)"
                 % (detail, fr(longueur, 2), int(conducteurs)))
@@ -260,6 +298,11 @@ def _ligne_de_metre(ajouter, ligne, cables):
         spec = ("%s ; longueur de cheminement — nombre de conducteurs non "
                 "homogène sur ce couple, quantité à multiplier à la "
                 "commande" % detail)
+    non_mesures = ligne.get("troncons_non_mesures")
+    if non_mesures and quantite is not None \
+            and (ligne.get("longueur_m") or 0) > 0:
+        # La somme ne porte que les tronçons mesurés : elle le dit.
+        spec = "%s ; %d %s" % (spec, non_mesures, MENTION_TRONCONS_A_MESURER)
     ajouter(_par_cote(CATEGORIE_PAR_COTE, cote, "Câblage"),
             "%s %s mm²" % (_designation_de_cote(cables, cote),
                            fr(section, 1)),
@@ -267,10 +310,21 @@ def _ligne_de_metre(ajouter, ligne, cables):
             repere=_par_cote(REPERE_PAR_COTE, cote, ""))
 
 
+def _departs_ac(resultat_coffret_ac):
+    """« 1 départ(s) — calibre de tête 20 A », ou ``""`` sans départ connu."""
+    if resultat_coffret_ac is None or not resultat_coffret_ac.departs:
+        return ""
+    tete = resultat_coffret_ac.calibre_tete_a
+    return "%d départ(s)%s" % (
+        resultat_coffret_ac.departs,
+        " — calibre de tête %s" % fr_a(tete, 0) if tete else "")
+
+
 def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
                  resultat_cables=None, resultat_coffrets_dc=None,
                  resultat_coffret_ac=None, regle_bom_structure=None,
-                 references=None, metre_cable=None):
+                 references=None, metre_cable=None,
+                 longueur_inconnue_sans_quantite=False):
     """PV37 — les lignes de bordereau déduites des calculs amont.
 
     ``references`` (CALX246) — table ``{repère ou catégorie: {produit_id,
@@ -282,6 +336,14 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
     (``apps/calepinage/services/troncons.py::metre_de_cable``), une entrée par
     couple (côté, section). Fourni, il REMPLACE les deux lignes forfaitaires
     ``W1``/``W2`` ; absent ou vide, la sortie est celle d'aujourd'hui.
+
+    ``longueur_inconnue_sans_quantite`` — un câble de longueur nulle n'a pas
+    été mesuré : sa ligne sort avec ``quantite=None`` et le dit, jamais
+    « 0 m ». De même la terre dès qu'une des longueurs de sa formule manque,
+    et le câble de la batterie, dont la longueur n'est jamais relevée. Un
+    organe « à confirmer » (parafoudre DC sans longueur, coffret DC dessiné
+    mais non posé) y a aussi sa ligne.
+    Le calepinage le demande ; le devis garde sa forme numérique.
     """
     lignes = []
     alertes = []
@@ -306,30 +368,50 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
         # forfaitaires : une ligne par couple (côté, section), et les repères
         # des tronçons qui la composent pour que le poseur sache où ça va.
         for ligne in metre_cable:
-            _ligne_de_metre(ajouter, ligne, cables)
+            _ligne_de_metre(ajouter, ligne, cables,
+                            longueur_inconnue_sans_quantite)
     else:
         for cable in cables:
             categorie = "Câblage DC" if cable.repere == "W1" else "Câblage AC"
-            ajouter(categorie,
-                    "%s %s mm²" % (cable.designation,
-                                   fr(cable.section_mm2, 1)),
-                    round(cable.longueur_m * cable.nb_conducteurs, 1), "m",
-                    "chute de tension %s %% (cible %s %%), Iz %s A, critère "
+            quantite = round(cable.longueur_m * cable.nb_conducteurs, 1)
+            spec = ("chute de tension %s %% (cible %s %%), Iz %s A, critère "
                     "dimensionnant : %s"
                     % (fr(cable.chute_tension_pct, 2),
                        fr(cable.chute_cible_pct, 1),
-                       fr(cable.iz_a, 0), cable.critere_dimensionnant),
-                    repere=cable.repere)
+                       fr(cable.iz_a, 0), cable.critere_dimensionnant))
+            if longueur_inconnue_sans_quantite and cable.longueur_m <= 0:
+                # Sans longueur, la chute « 0,00 % » serait aussi inventée.
+                quantite = None
+                spec = ("%s ; %s, Iz %s A"
+                        % (SPEC_LONGUEUR_NON_CALCULEE,
+                           MENTION_CHUTE_NON_CALCULEE, fr(cable.iz_a, 0)))
+            ajouter(categorie,
+                    "%s %s mm²" % (cable.designation,
+                                   fr(cable.section_mm2, 1)),
+                    quantite, "m", spec, repere=cable.repere)
 
     # ── Protections, une ligne par organe RETENU par une règle ───────────────
     protections = (resultat_protections.protections
                    if resultat_protections else ())
+    # P102-10 — l'enveloppe ARM1 EST le coffret des départs AC : elle porte leur
+    # nombre et le calibre de tête, sans seconde ligne « Coffret de protection AC ».
+    departs_ac = _departs_ac(resultat_coffret_ac)
+    enveloppe_retenue = any(p.repere == "ARM1" for p in protections)
     for protection in protections:
+        calibre = protection.calibre
+        if departs_ac and protection.repere == "ARM1":
+            calibre = "%s ; côté AC : %s" % (calibre, departs_ac)
         ajouter(_categorie(protection.repere),
                 "%s — %s" % (protection.repere, protection.designation),
                 protection.quantite, "u",
-                "%s ; %s" % (protection.calibre, protection.regle_source),
+                "%s ; %s" % (calibre, protection.regle_source),
                 repere=protection.repere)
+    if longueur_inconnue_sans_quantite and resultat_protections is not None:
+        # Un organe que rien ne permet de trancher : nommé, sans quantité.
+        for organe in resultat_protections.a_confirmer:
+            ajouter(_categorie(organe.repere),
+                    "%s — %s" % (organe.repere, organe.designation),
+                    None, "u", organe.mention, repere=organe.repere)
 
     # ── Coffrets DC — CALX230 : leur nombre suit les coffrets RÉELLEMENT
     # posés dans le plan (``electrical.equipements[]``), jamais un comptage
@@ -368,6 +450,9 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
         # ``coffrets_dc`` a tourné (equipements[] connu, éventuellement vide)
         # et n'a rien pu retenir : son propre motif est publié — jamais un
         # second motif inventé ici.
+        if longueur_inconnue_sans_quantite and resultat_coffrets_dc.omissions:
+            ajouter("Coffret", "Coffret DC", None, "u",
+                    SPEC_COFFRET_DC_A_CONFIRMER)
         alertes.extend(resultat_coffrets_dc.refus)
         alertes.extend(resultat_coffrets_dc.omissions)
 
@@ -375,15 +460,12 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
     # ``resultat_coffret_ac`` (apps.calepinage.services.coffrets.coffret_ac)
     # est fourni ; comportement d'aujourd'hui préservé tant qu'il ne l'est
     # pas, pour qu'un appelant qui n'a pas encore câblé CALX232 ne voie rien
-    # changer.
+    # changer. P102-10 — la ligne ne sort que sans enveloppe ARM1 retenue :
+    # deux lignes compteraient deux fois le même coffret.
     if resultat_coffret_ac is not None:
-        if resultat_coffret_ac.departs:
-            tete_texte = (" — calibre de tête %s"
-                          % fr_a(resultat_coffret_ac.calibre_tete_a, 0)
-                          if resultat_coffret_ac.calibre_tete_a else "")
+        if departs_ac and not enveloppe_retenue:
             ajouter("Coffret",
-                    "Coffret de protection AC — %d départ(s)%s"
-                    % (resultat_coffret_ac.departs, tete_texte), 1, "u",
+                    "Coffret de protection AC — %s" % departs_ac, 1, "u",
                     "IP65, prêt à raccorder au tableau, %d organe(s) AC ; %s"
                     % (resultat_coffret_ac.organes,
                        resultat_coffret_ac.regle_source),
@@ -397,10 +479,16 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
     # ── Mise à la terre — le conducteur, en plus des organes ci-dessus ───────
     longueur_terre = round(float(entree.dc_m or 0.0) * 0.6
                            + float(entree.ac_m or 0.0), 1)
-    if longueur_terre > 0:
+    spec_terre = ("liaison équipotentielle structure + masses "
+                  "(NF C 15-100 §542)")
+    if longueur_inconnue_sans_quantite and (
+            (entree.dc_m or 0) <= 0 or (entree.ac_m or 0) <= 0):
+        # Une longueur inconnue comptée 0 donnerait un métré partiel.
+        longueur_terre = None
+        spec_terre = "%s ; %s" % (spec_terre, SPEC_LONGUEUR_NON_CALCULEE)
+    if longueur_terre is None or longueur_terre > 0:
         ajouter("Mise à la terre", "Câble de terre cuivre nu 25 mm²",
-                longueur_terre, "m",
-                "liaison équipotentielle structure + masses (NF C 15-100 §542)")
+                longueur_terre, "m", spec_terre)
 
     # ── Structure — CALX247 : conditionnée à une règle de bordereau SOCIÉTÉ
     # portant sa source ; sans elle, OMISE en le disant (décision fondateur
@@ -414,8 +502,23 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
 
     # ── Stockage ─────────────────────────────────────────────────────────────
     if entree.batterie:
-        ajouter("Batterie", "Câble batterie DC 25 mm²", 6.0, "m",
-                "section forte intensité, cosses serties")
+        spec_cable = "section forte intensité, cosses serties"
+        metres = 6.0
+        if longueur_inconnue_sans_quantite:
+            # P96-02 — le bordereau du calepinage nomme et compte la batterie,
+            # et ne métre pas un câble que personne n'a mesuré.
+            metres = None
+            spec_cable = "%s ; %s" % (spec_cable, SPEC_LONGUEUR_NON_CALCULEE)
+            parc = entree.batterie_lignes or ((
+                entree.batterie_designation, entree.batterie_unites, entree.batterie_kwh),)
+            for designation, unites, kwh in parc:
+                if unites > 0:
+                    ajouter("Stockage", designation or "Batterie de stockage",
+                            unites, "u",
+                            "capacité nominale totale %s kWh" % fr(kwh, 1)
+                            if kwh else "")
+        ajouter("Batterie", "Câble batterie DC 25 mm²", metres, "m",
+                spec_cable)
 
     if resultat_chaines is not None and resultat_chaines.reste_total:
         alertes.append(

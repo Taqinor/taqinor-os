@@ -974,6 +974,17 @@ describe('Lot 21 — le sens de pose choisi suit son pan', () => {
     expect(ctx.pitchedLocks.layout).toBe('landscape');
   });
 
+  it('P102-02 — toit en pente : la marge choisie suit son pan, jamais celle du pan précédent', () => {
+    const ctx = sens([zone('A'), zone('B')]);
+    ctx.roofType = 'pitched';
+    ctx.pitchedLocks.margin = 'keep';
+    memoriserSensDuPan(ctx.activeArea(), ctx); // `zones.ts::snapshotActiveAreaGeometry`
+    ouvrir(ctx, 'B');
+    expect(ctx.pitchedLocks.margin).toBeUndefined();
+    ouvrir(ctx, 'A');
+    expect(ctx.pitchedLocks.margin).toBe('keep');
+  });
+
   it('O3 — un pan NEUF (« + Ajouter une zone ») n’hérite pas du sens du pan précédent : rien n’est enregistré tant qu’on n’a pas cliqué', () => {
     for (const [roofType, choisi] of [['pitched', 'landscape'], ['flat', 'portrait']] as const) {
       const ctx = sens([zone('A', { roofType }), zone('B', { roofType })]);
@@ -1091,5 +1102,16 @@ describe('ACAL2167 (b) — un tracé refusé (plus de 10 hectares) n’entre pas
     const avec = serializeLayout(makeCtx([panDeTest('ok', { annualKwhEnregistre: 1000 }), panDeTest('fou', { vertices: enorme, annualKwhEnregistre: 99999 })]));
     expect(avec.result.annualKwh).toBe(seul.result.annualKwh);
     expect(avec.result.panels).toBe(seul.result.panels);
+  });
+});
+
+describe('M2 — l’atelier n’écrit un scénario que s’il a été choisi', () => {
+  it('pose neuve : la clé est absente, jamais « reseau »', () => {
+    expect('scenario' in serializeLayout(makeCtx([panDeTest('a')]))).toBe(false);
+  });
+
+  it('un scénario fourni est écrit tel quel', () => {
+    expect(serializeLayout(makeCtx([panDeTest('a')]), null, { scenario: 'reseau' }).scenario).toBe('reseau');
+    expect(serializeLayout(makeCtx([panDeTest('a')]), null, { scenario: 'avec_batterie' }).scenario).toBe('avec_batterie');
   });
 });

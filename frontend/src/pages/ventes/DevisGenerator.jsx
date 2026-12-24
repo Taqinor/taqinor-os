@@ -36,7 +36,7 @@ import {
 } from '../../features/ventes/quote/etudeMarcheBloc'
 import { useApercuEconomieCi, lignesEconomieCi } from '../../features/ventes/quote/hooks/useApercuEconomieCi'
 import {
-  POMPAGE_SAISIE_VIDE, etatPompageEcran, poserSaisie, libelleProvenance, siteDuLead,
+  POMPAGE_SAISIE_VIDE, etatPompageEcran, poserSaisie, libelleProvenance, siteDuLead, devisSansVariateur,
 } from '../../features/ventes/etudePompagePreviewPur'
 import { entreesPompageDuLead, appliquerSaisiePompageLead } from '../../features/ventes/quote/entreesPompageLead'
 import crmApi from '../../api/crmApi'
@@ -187,7 +187,7 @@ import PanneauAgricole from './generator/PanneauAgricole'
 // HT déjà livré) ; jamais un calcul local ici. `puRemise` (P.U. après remise)
 // est utilisé par `DevisLineRow`, pas ici.
 // ATOT25 — désormais via `solar.lignesRemiseesParPanier` (répartition par panier).
-import { usePersistanceDevis } from '../../features/ventes/quote/hooks/usePersistanceDevis'
+import { arriveeAtelier, usePersistanceDevis } from '../../features/ventes/quote/hooks/usePersistanceDevis'
 import { normaliserNombreEntete } from '../../features/ventes/quote/etatDevis'
 import { lignesNonEnvoyees } from '../../features/ventes/quote/lignesEcran'
 import { useChargeurEdition } from '../../features/ventes/quote/hooks/useChargeurEdition'
@@ -1635,7 +1635,7 @@ export default function DevisGenerator({
     marquerEnregistre, recommended, consoAnnuelleReelle,
     facturesSaisies, selectedLead, marcheCi, ctxProfilCi,
     consoCiConnue, aujourdhuiIso, ecoAvecCalendrier,
-    setEditDevis, setReserveEnregistrement,
+    setEditDevis, setReserveEnregistrement, atelier: embedded ? null : arriveeAtelier(searchParams),
     setErreursChamps, baremeSociete, embedded, onEnregistre, kpiTotal, provenanceMois, fHiver, fEte,
   })
 
@@ -1993,7 +1993,7 @@ export default function DevisGenerator({
           farmHmtDrawdown={farmHmtDrawdown} setFarmHmtDrawdown={setFarmHmtDrawdown}
           pompageSaisie={pompageSaisie} majPompage={majPompage}
           // AGQ16 — la carte économie chiffre le devis EN COURS (lignes comptées + remise globale).
-          apercuPompage={apercuPompage} lignesDevis={lignesEconomieDepuisEcran(lines, discountPct)}
+          apercuPompage={apercuPompage} lignesDevis={lignesEconomieDepuisEcran(lines, discountPct)} sansVariateur={devisSansVariateur(lines, produits)}
         />
 
         {/* ── Paramètres techniques ── */}

@@ -15,6 +15,7 @@ vi.mock('../../../api/ventesApi', () => ({
 
 import ventesApi from '../../../api/ventesApi'
 import BandeauConception from './BandeauConception'
+import { conceptionRangee } from './hooks/useConceptionEcran'
 import BandeauxEdition from './BandeauxEdition'
 
 const CONCEPTION = exempleContrat('ventes', 'conception_lead')
@@ -66,6 +67,19 @@ describe('AGEN12 — bandeau « La conception a changé »', () => {
     expect(bandeau.textContent).toContain(`${ECART.valeur} ${ECART.devis} → ${ECART.conception}`)
     expect(screen.getByTestId('bandeau-conception-reviser').textContent).toBe('Réviser le devis')
     expect(screen.queryByTestId('bandeau-conception-mettre-a-jour')).toBeNull()
+  })
+
+  it('Lot 69 — calcul en file (200 « en_calcul ») : rien de rangé, aucun bandeau', async () => {
+    const enCalcul = exempleContrat('ventes', 'conception_lead', 'exemple_en_calcul')
+    expect(conceptionRangee(enCalcul)).toBeNull()
+    expect(conceptionRangee(exempleContrat('ventes', 'conception_lead', 'exemple_aucune'))).toBeNull()
+    expect(conceptionRangee(CONCEPTION)).toBe(CONCEPTION)
+    ventesApi.getConceptionLead.mockResolvedValue({ data: enCalcul })
+    const { container } = rendre({ id: LISTE.devis, reference: LISTE.reference, statut: 'brouillon',
+      lead: CONCEPTION.lead, lignes: panneaux(8) })
+    await waitFor(() => expect(ventesApi.getConceptionLead).toHaveBeenCalledWith(CONCEPTION.lead))
+    await act(async () => {})
+    expect(container.textContent).toBe('')
   })
 
   it('sans lead : rien n’est demandé', () => {

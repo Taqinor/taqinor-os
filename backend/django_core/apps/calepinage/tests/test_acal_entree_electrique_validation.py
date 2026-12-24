@@ -18,15 +18,19 @@ import pathlib
 import re
 from decimal import Decimal
 
+from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase
 
 from apps.calepinage.models import Calepinage, ParametresCalepinage
+from apps.calepinage.permissions import CAL_VOIR
 from apps.calepinage.services.electrique import (
     CLE_ENTREE, EntreeInvalide, enregistrer_entree,
 )
+from apps.roles.models import Role
 from apps.stock.models import FicheTechnique, Produit
 
 from .test_api_liste import BaseApiCalepinage, url_detail
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 LAYOUT = {
     'pin': {'lat': 33.5731, 'lng': -7.5898},
@@ -224,6 +228,71 @@ class Ecriture(BaseValidation):
                 self.assertEqual(reponse.status_code, 200, reponse.data)
 
 
+class EcritureSurEtatPerime(BaseValidation):
+    """R105-7 — deux onglets sur « Saisies électriques » : le second ne remplace plus la valeur du premier
+    sans le dire. Le jeton (``empreinte``) est lu avec les saisies et renvoyé dans ``If-Match``."""
+
+    def _lire(self):
+        reponse = self.api.get(url_entree(self.calepinage.pk))
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data
+
+    def _ecrire(self, corps, **entetes):
+        return self.api.post(url_entree(self.calepinage.pk), corps, format='json', **entetes)
+
+    def _stockee(self):
+        self.calepinage.refresh_from_db()
+        return self.calepinage.resultat[CLE_ENTREE]
+
+    def test_un_jeton_perime_repond_409_en_clair_et_n_ecrit_rien(self):
+        onglet_1, onglet_2 = self._lire()['empreinte'], self._lire()['empreinte']
+        self.assertTrue(onglet_1)
+        self.assertEqual(onglet_1, onglet_2)
+        premier = self._ecrire({'dc_m': 40.0}, HTTP_IF_MATCH=f'"{onglet_1}"')
+        self.assertEqual(premier.status_code, 200, premier.data)
+        date = self.calepinage.__class__.objects.get(pk=self.calepinage.pk).resultat['saisie_electrique_le']
+
+        second = self._ecrire({'dc_m': None}, HTTP_IF_MATCH=f'"{onglet_2}"')
+
+        self.assertEqual(second.status_code, 409, second.data)
+        self.assertEqual(second.data['code'], 'document_modifie')
+        self.assertIn('modifiés ailleurs', second.data['detail'])
+        self.assertEqual(second.data['empreinte_courante'], self._lire()['empreinte'])
+        self.assertEqual(self._stockee()['dc_m'], 40.0)
+        self.assertEqual(self.calepinage.resultat['saisie_electrique_le'], date)
+        contrat = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                              / 'calepinage_entree_electrique.json').read_text(encoding='utf-8'))
+        self.assertEqual(set(contrat['exemple_refus_409']), set(second.data) - {'error'})
+        self.assertEqual(contrat['exemple_refus_409']['detail'], second.data['detail'])
+
+    def test_le_jeton_courant_ecrit_et_change_avec_la_saisie(self):
+        avant = self._lire()['empreinte']
+        self.assertEqual(self._ecrire({'dc_m': 40.0}, HTTP_IF_MATCH=f'"{avant}"').status_code, 200)
+        apres = self._lire()['empreinte']
+        self.assertNotEqual(apres, avant)
+        self.assertEqual(self._ecrire({'ac_m': 12.0}, HTTP_IF_MATCH=f'"{apres}"').status_code, 200)
+        self.assertEqual((self._stockee()['dc_m'], self._stockee()['ac_m']), (40.0, 12.0))
+
+    def test_un_client_ancien_sans_jeton_reste_accepte(self):
+        """Le temps du déploiement (et pour les autres cartes de l'étape) : pas d'en-tête, pas de comparaison."""
+        self._lire()
+        self.assertEqual(self._ecrire({'dc_m': 40.0}).status_code, 200)
+        self.assertEqual(self._ecrire({'dc_m': 25.0}).status_code, 200)
+        self.assertEqual(self._ecrire({'dc_m': 26.0}, HTTP_IF_MATCH='').status_code, 200)
+        self.assertEqual(self._stockee()['dc_m'], 26.0)
+
+    def test_le_jeton_est_compare_a_l_entree_relue_sous_verrou(self):
+        """L'instance de la requête est PÉRIMÉE (lue avant l'écriture de l'autre onglet) : c'est la base qui décide."""
+        from apps.calepinage.services.layout import SaisiesModifiees
+
+        jeton = self._lire()['empreinte']
+        requete_2 = Calepinage.objects.get(pk=self.calepinage.pk)
+        enregistrer_entree(Calepinage.objects.get(pk=self.calepinage.pk), {'dc_m': 40.0})
+        with self.assertRaises(SaisiesModifiees):
+            enregistrer_entree(requete_2, {'dc_m': 25.0}, empreinte=jeton)
+        self.assertEqual(self._stockee()['dc_m'], 40.0)
+
+
 class AffectationManuelleEcrite(BaseValidation):
     """ACAL1627 — un drapeau « optimiseur » non booléen est refusé à
     l'ÉCRITURE (400 nommant le champ et le module), rien n'est stocké ;
@@ -254,14 +323,16 @@ class AffectationManuelleEcrite(BaseValidation):
 
     def test_chaine_99_mppt_99_onduleur_9_refusee_et_rien_n_est_stocke(self):
         """Lot 50 (rejeu 18) — l'onduleur désigné est UN onduleur à 2 entrées MPPT : onduleur 9 et entrée 99
-        sont refusés à l'écriture, chaque refus sous SON champ et disant ce qui existe ; rien n'est stocké."""
+        sont refusés à l'écriture, chaque refus sous SON champ et disant ce qui existe ; rien n'est stocké.
+        D-ACAL-315 : la phrase cite le numéro AFFICHÉ (rang sans trou) : la chaîne 99, posée à côté d'une
+        chaîne automatique, est la « Chaîne 2 » de l'écran."""
         avant = dict(self.calepinage.resultat[CLE_ENTREE])
         reponse = self.api.post(url_entree(self.calepinage.pk), {
             'affectation_manuelle': [self._ligne(chaine=99, mppt=99, onduleur=9)]}, format='json')
         self.assertEqual(reponse.status_code, 400, reponse.data)
-        self.assertEqual(reponse.data['onduleur'], "Chaîne 99 : l'onduleur 9 n'existe pas, le matériel désigné "
+        self.assertEqual(reponse.data['onduleur'], "Chaîne 2 : l'onduleur 9 n'existe pas, le matériel désigné "
                                                    "n'en compte qu'un : choisissez 1.")
-        self.assertEqual(reponse.data['mppt'], "Chaîne 99 : chaque onduleur n'a que 2 entrées MPPT : "
+        self.assertEqual(reponse.data['mppt'], "Chaîne 2 : chaque onduleur n'a que 2 entrées MPPT : "
                                                "choisissez 1 ou 2.")
         self.calepinage.refresh_from_db()
         self.assertEqual(self.calepinage.resultat[CLE_ENTREE], avant)
@@ -385,12 +456,12 @@ class Lecture(BaseValidation):
 
     def test_affectation_fausse_deja_rangee_s_ouvre_a_revoir_jamais_500(self):
         """Lot 50 — une affectation 99/99/9 RANGÉE avant la garde : le résultat, l'entrée et l'évaluation
-        s'ouvrent (200), et la raison « à revoir » est servie en clair."""
+        s'ouvrent (200), et la raison « à revoir » est servie en clair, au numéro affiché (D-ACAL-315)."""
         Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={CLE_ENTREE: dict(
             self.entree_initiale, affectation_manuelle=[
                 {'module': 'z1#1', 'chaine': 99, 'mppt': 99, 'onduleur': 9}])})
-        phrases = ["Chaîne 99 : l'onduleur 9 n'existe pas, le matériel désigné n'en compte qu'un : choisissez 1.",
-                   "Chaîne 99 : chaque onduleur n'a que 2 entrées MPPT : choisissez 1 ou 2."]
+        phrases = ["Chaîne 2 : l'onduleur 9 n'existe pas, le matériel désigné n'en compte qu'un : choisissez 1.",
+                   "Chaîne 2 : chaque onduleur n'a que 2 entrées MPPT : choisissez 1 ou 2."]
         lecture = self.api.get(url_resultat(self.calepinage.pk))
         self.assertEqual(lecture.status_code, 200, lecture.data)
         self.assertEqual(lecture.data['electrique']['controle_affectation'],
@@ -415,8 +486,8 @@ class Lecture(BaseValidation):
         self.assertEqual((lecture.status_code, evaluation.status_code), (200, 200))
         textes = _textes_servis([lecture.data, evaluation.data])
         # Saisis (99, 9) ou existants : l'onduleur 1, ses entrées 1 et 2, les chaînes de la table servie.
-        permis = {99, 9, 1, 2} | {ligne['chaine'] for ligne in lecture.data['electrique']['affectation']
-                                  if ligne['chaine'] is not None}
+        table = [ligne for ligne in lecture.data['electrique']['affectation'] if ligne['chaine'] is not None]
+        permis = {99, 9, 1, 2} | {ligne['chaine_affichee'] for ligne in table}
         cites = _numeros_cites(textes)
         self.assertTrue(any('MPPT' in texte and 'Imp' in texte or 'Isc' in texte for texte in textes))
         self.assertEqual([texte for texte in textes if '115' in texte], [])
@@ -424,9 +495,12 @@ class Lecture(BaseValidation):
         # Les points du dossier : les 3 motifs bloquants, chacun dit en clair.
         bloquants = [m['libelle'] for m in evaluation.data['publication']['motifs'] if m['statut'] == 'bloquant']
         self.assertEqual(evaluation.data['points'], len(bloquants))
-        self.assertIn("Chaîne 99 : l'onduleur 9 n'existe pas, le matériel désigné n'en compte qu'un : choisissez 1.",
-                      bloquants)
-        self.assertIn("Chaîne 99 : chaque onduleur n'a que 2 entrées MPPT : choisissez 1 ou 2.", bloquants)
+        # D-ACAL-315 — la phrase cite le numéro que la table servie affiche pour la chaîne rangée sous 99.
+        affichee, = {ligne['chaine_affichee'] for ligne in table if ligne['chaine'] == 99}
+        self.assertNotEqual(affichee, 99)
+        self.assertIn("Chaîne %s : l'onduleur 9 n'existe pas, le matériel désigné n'en compte qu'un : choisissez 1."
+                      % affichee, bloquants)
+        self.assertIn("Chaîne %s : chaque onduleur n'a que 2 entrées MPPT : choisissez 1 ou 2." % affichee, bloquants)
 
     def _deux_onduleurs_isc_borne(self, **entree):
         """2 onduleurs × 2 entrées MPPT acceptés, fiche bornant l'Isc d'entrée à 15 A (un module : 18,59 A)."""
@@ -512,3 +586,17 @@ class Lecture(BaseValidation):
         textes = ' '.join(reponse.data['avertissements'])
         self.assertIn('décision illisible', textes)
         self.assertIn('terre', textes)
+
+
+class EcritureSansDroit(BaseValidation):
+    """Lot 69 — l'écran ferme ses champs en lecture seule ; le serveur refuse de toute façon."""
+
+    def test_un_lecteur_lit_l_entree_mais_ne_l_ecrit_pas(self):
+        role = Role.objects.create(company=self.company, nom='Lecteur lot 69', permissions=[CAL_VOIR])
+        api = self._client(get_user_model().objects.create_user(
+            username='lot69_lecteur', password='x', company=self.company, role=role))
+        self.assertEqual(api.get(url_entree(self.calepinage.pk)).status_code, 200)
+        reponse = api.post(url_entree(self.calepinage.pk), {'dc_m': 33}, format='json')
+        self.assertEqual(reponse.status_code, 403, reponse.data)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.resultat[CLE_ENTREE], self.entree_initiale)

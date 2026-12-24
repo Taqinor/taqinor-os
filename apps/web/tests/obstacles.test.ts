@@ -24,6 +24,10 @@ import {
   type Obstacle,
 } from '../src/lib/obstacles';
 import type { LngLat } from '../src/lib/roof';
+import { degagementObstacle } from '../src/scripts/roofPro11/types';
+import { titreZone } from '../src/scripts/roofPro11/zones'; // ACAL2152
+import { panDuCentre, obstaclesDuPan, panDuClic } from '../src/scripts/roofPro11/obstacleHorsToit'; // D-ACAL-317
+import { DEG2M, DEG2RAD } from '../src/scripts/roofPro11/constants'; // D-ACAL-317
 
 const at = (lng: number, lat: number, lengthM: number, widthM: number): Obstacle => ({
   id: 'o1',
@@ -201,5 +205,73 @@ describe('CAL73 — duplicatedObstacle + gridPositions', () => {
 
   it('gridPositions : 20 lanterneaux (4×5) en une trame', () => {
     expect(gridPositions([-7.62, 33.59], 3, 4, 5)).toHaveLength(20);
+  });
+});
+
+// D-ACAL-317 (fondateur, 22/12/2026) — à cheval sur deux pans : rangé au pan de son CENTRE.
+describe('D-ACAL-317 — le pan d’un obstacle est celui de son centre', () => {
+  const m = (x: number, y: number): LngLat => [-7.62 + x / (DEG2M * Math.cos(33.59 * DEG2RAD)), 33.59 + y / DEG2M];
+  const carre = (id: string, x0: number) => ({ id, vertices: [m(x0, 0), m(x0 + 10, 0), m(x0 + 10, 10), m(x0, 10)] });
+  const A = carre('A', 0), B = carre('B', 10); // faîtage commun à x = 10
+  const a = (x: number, y = 5) => ({ id: 'o', centerLng: m(x, y)[0], centerLat: m(x, y)[1], lengthM: 2, widthM: 2 });
+
+  it('à cheval, centre côté A → A ; déplacé côté B → B ; d’où qu’il vienne', () => {
+    for (const origine of ['A', 'B']) {
+      expect(panDuCentre(a(9.5), [A, B], origine)).toBe('A');
+      expect(panDuCentre(a(10.5), [A, B], origine)).toBe('B');
+    }
+  });
+  it('centre hors de tout pan : le plus proche ; à égalité, le pan d’origine', () => {
+    expect(panDuCentre(a(-3), [A, B], 'B')).toBe('A');
+    expect(panDuCentre(a(23), [A, B], 'A')).toBe('B');
+    expect(panDuCentre(a(10, 14), [A, B], 'B')).toBe('B');
+    expect(panDuCentre(a(10, 14), [A, B], 'A')).toBe('A');
+  });
+  it('un pan verrouillé ne reçoit rien et garde les siens ; un tracé en cours garde le sien hors de tout pan', () => {
+    expect(panDuCentre(a(9.5), [{ ...A, verrouille: true }, B], 'B')).toBe('B');
+    expect(panDuCentre(a(10.5), [{ ...A, verrouille: true }, B], 'A')).toBe('B');
+    expect(panDuCentre(a(-3), [{ ...A, verrouille: true }, B], 'A')).toBe('A');
+    expect(panDuCentre(a(-3), [A, { id: 'C', vertices: [] }], 'C')).toBe('C');
+  });
+  it('relecture : la liste qui compte pour chaque pan suit le centre ; toit à un pan : la liste telle quelle', () => {
+    const o = a(9.5);
+    const ctx = { activeAreaId: 'B', closed: true, vertices: B.vertices, obstacles: [o], areas: [{ ...A, obstacles: [] }, { ...B, obstacles: [] }] };
+    expect(obstaclesDuPan(ctx, 'A')).toEqual([o]);
+    expect(obstaclesDuPan(ctx)).toEqual([]);
+    expect(ctx.obstacles).toEqual([o]); // lecture seule
+    const seul = { ...ctx, areas: [{ ...B, obstacles: [] }] };
+    expect(obstaclesDuPan(seul)).toBe(seul.obstacles);
+  });
+});
+
+describe('Rejeu 32 — un clic sur un autre pan le choisit', () => {
+  const carre = (x0: number, y0: number): [number, number][] => [[x0, y0], [x0 + 1, y0], [x0 + 1, y0 + 1], [x0, y0 + 1]];
+  const atelier = { activeAreaId: 'z1', closed: true, vertices: carre(0, 0), areas: [{ id: 'z1', vertices: carre(0, 0) }, { id: 'z2', vertices: carre(0, 1) }, { id: 'z3', vertices: carre(2, 0), verrouille: true }] };
+  it('dans l’autre pan : son id ; dans le pan actif, hors de tout pan ou sur un obstacle : rien', () => {
+    expect(panDuClic([0.5, 1.5], atelier, false)).toBe('z2');
+    expect(panDuClic([0.5, 0.5], atelier, false)).toBeNull();
+    expect(panDuClic([5, 5], atelier, false)).toBeNull();
+    expect(panDuClic([0.5, 1.5], atelier, true)).toBeNull(); // le clic choisit l'obstacle, pas le pan
+  });
+  it('un pan verrouillé se choisit aussi (il se regarde ; ses gestes restent refusés)', () => {
+    expect(panDuClic([2.5, 0.5], atelier, false)).toBe('z3');
+  });
+});
+
+describe('ACAL2152 — le titre d’une zone sur la carte n’emploie aucun mot en majuscules', () => {
+  it('repère + nature en minuscules ; sans repère, la nature seule', () => {
+    expect(titreZone({ label: 'Bande technique', nature: 'INTERDITE' })).toBe('Bande technique — interdite');
+    expect(titreZone({ label: 'Local', nature: 'RESERVEE' })).toBe('Local — réservée');
+    expect(titreZone({ nature: 'PREFEREE' })).toBe('préférée');
+  });
+});
+
+describe('OBS-TEXTES — la page d’aperçu ne promet pas un dégagement unique', () => {
+  it('le dégagement dépend du type : la phrase ne donne pas 0,3 m pour tous', async () => {
+    const { readFileSync } = await import('node:fs');
+    const page = readFileSync('src/pages/preview/toiture-3d-pro-11.astro', 'utf8').replace(/\s+/g, ' ');
+    expect(degagementObstacle({ type: 'cheminee' } as never)).toBe(0.5);
+    expect(page).not.toContain('0,3 m est réservé');
+    expect(page).toContain('Un dégagement est réservé autour de chaque obstacle, selon son type.');
   });
 });

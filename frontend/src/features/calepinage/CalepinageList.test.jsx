@@ -23,7 +23,7 @@ import { mocks } from '../../test/calepinageListMocks'
 
 import CalepinageList from './CalepinageList'
 import {
-  STATUTS_CALEPINAGE, apercuVide, identiteCarte, initiales, modifieDe,
+  STATUTS_CALEPINAGE, apercuVide, identiteCarte, initiales, modifieDe, morceauxMesures,
 } from './CalepinageList.helpers'
 import { documentContrat, exempleContrat } from '../../test/fixtures/contractSamples'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
@@ -41,7 +41,12 @@ const rendre = () => render(
   <MemoryRouter><ThemeProvider><CalepinageList /></ThemeProvider></MemoryRouter>,
 )
 
-const derniersParams = () => mocks.list.mock.calls.at(-1)?.[0] ?? {}
+// Les filtres de la dernière lecture ; la taille de page (constante de l'écran) a son propre test.
+const derniersParams = () => {
+  const filtres = { ...(mocks.list.mock.calls.at(-1)?.[0] ?? {}) }
+  delete filtres.page_size
+  return filtres
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -390,6 +395,65 @@ describe('CalepinageList (CAL35)', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  // P93-02 — la liste se demande par petites pages, et une relecture ne la vide jamais.
+  it('lit des pages de 24 lignes et garde la liste affichée pendant une relecture', async () => {
+    rendre()
+    expect(await screen.findByText('2 projets')).toBeInTheDocument()
+    expect(mocks.list.mock.calls.at(-1)[0]).toMatchObject({ page_size: 24 })
+    const avant = screen.getByText(/calepinage\(s\) affiché\(s\)/).textContent
+    mocks.list.mockReturnValue(new Promise(() => {}))
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'toit' } })
+    expect(await screen.findByText('Actualisation de la liste…')).toBeInTheDocument()
+    expect(screen.getByText(/calepinage\(s\) affiché\(s\)/).textContent).toBe(avant)
+  })
+
+  // Lot 69 — une page qui échoue ou se charge ne vide rien et ne fait jamais sauter de page.
+  const PAGE_1 = { data: { count: 60, next: 'http://x/?page=2', previous: null, results: [AVEC_IMAGE] } }
+  const bouton = (nom) => screen.getByRole('button', { name: nom })
+
+  it('pendant le chargement d’une page : les lignes restent et « Suivant » attend (aucune page sautée)', async () => {
+    mocks.list.mockResolvedValueOnce(PAGE_1).mockReturnValue(new Promise(() => {}))
+    rendre()
+    await screen.findByTestId(`cal-vignette-${AVEC_IMAGE.id}`)
+    fireEvent.click(bouton('Suivant'))
+    expect(await screen.findByText('Actualisation de la liste…')).toBeInTheDocument()
+    expect(screen.getByTestId(`cal-vignette-${AVEC_IMAGE.id}`)).toBeInTheDocument()
+    expect(bouton('Suivant')).toBeDisabled()
+    expect(bouton('Précédent')).toBeDisabled()
+  })
+
+  it('échec de la page suivante : message et liste intacte ; « Suivant » et « Réessayer » redemandent la MÊME page', async () => {
+    mocks.list.mockResolvedValueOnce(PAGE_1)
+      .mockRejectedValue({ response: { status: 503, data: { detail: 'Service indisponible.' } } })
+    rendre()
+    await screen.findByTestId(`cal-vignette-${AVEC_IMAGE.id}`)
+    fireEvent.click(bouton('Suivant'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Service indisponible.')
+    expect(screen.getByTestId(`cal-vignette-${AVEC_IMAGE.id}`)).toBeInTheDocument()
+    const lectures = mocks.list.mock.calls.length
+    fireEvent.click(bouton('Suivant'))
+    await waitFor(() => expect(mocks.list.mock.calls.length).toBe(lectures + 1))
+    expect(derniersParams()).toEqual({ page: 2 })
+    mocks.list.mockResolvedValue({
+      data: { count: 60, next: null, previous: 'http://x/', results: [SANS_IMAGE] },
+    })
+    fireEvent.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId(`cal-vignette-${SANS_IMAGE.id}`)).toBeInTheDocument()
+    expect(derniersParams()).toEqual({ page: 2 })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('filtre en échec : la liste reste, et la pagination de l’ancien filtre n’est plus proposée', async () => {
+    mocks.list.mockResolvedValueOnce(PAGE_1)
+      .mockRejectedValue({ response: { status: 503, data: { detail: 'Service indisponible.' } } })
+    rendre()
+    await screen.findByTestId(`cal-vignette-${AVEC_IMAGE.id}`)
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'toit' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Service indisponible.')
+    expect(screen.getByTestId(`cal-vignette-${AVEC_IMAGE.id}`)).toBeInTheDocument()
+    expect(bouton('Suivant')).toBeDisabled()
+  })
+
   describe('ACAL1310 — les filtres vivent dans l’URL', () => {
     const Sonde = () => <span data-testid="sonde-url">{useLocation().search}</span>
     const rendreA = (url) => render(
@@ -586,7 +650,7 @@ describe('CalepinageList — maquette Liste', () => {
   })
 
   it('la ligne « kWc · panneaux · kWh/an » n’affiche que les morceaux servis', async () => {
-    const complete = { ...AVEC_IMAGE, id: 301, kwc: 6.96, layout_nb_panneaux: 12, production_kwh_an: 11480 }
+    const complete = { ...AVEC_IMAGE, id: 301, kwc: 6.96, layout_nb_panneaux: 12, production_kwh_an: 11480, production_calculee_le: null }
     const partielle = { ...SANS_IMAGE, id: 302, kwc: null, layout_nb_panneaux: 8, production_kwh_an: null }
     const nulle = { ...SANS_IMAGE, id: 303, kwc: null, layout_nb_panneaux: null, production_kwh_an: null }
     mocks.list.mockResolvedValue({
@@ -596,11 +660,25 @@ describe('CalepinageList — maquette Liste', () => {
     const c1 = await screen.findByTestId('cal-vignette-301')
     // Le séparateur de milliers français est une espace fine insécable : on compare à l'espace simple.
     // ACAL1310 (langage v2) — le kWc en grand chiffre, panneaux et production à côté.
-    expect(c1.textContent.replace(/\s/g, ' ')).toContain('6,96 kWc12 panneaux · 11 480 kWh/an')
+    expect(c1.textContent.replace(/\s/g, ' ')).toContain('6,96 kWc12 panneaux · 11 480 kWh/an, simulation non vérifiée')
     expect(within(c1).getByText('kWc').className).toContain('cliste-unite')
     expect(screen.getByTestId('cal-vignette-302')).toHaveTextContent('8 panneaux')
     expect(screen.getByTestId('cal-vignette-302')).not.toHaveTextContent('kWc')
     expect(screen.getByTestId('cal-vignette-303').textContent).not.toMatch(/panneau|kWc|kWh/)
+  })
+
+  it('un kWh/an n’est jamais écrit nu : la date de la simulation le suit, au jour du Maroc', () => {
+    const ligne = AVEC_IMAGE
+    expect(ligne.production_nature).toBe('simulation_non_verifiee')
+    const lire = (sur, maintenant = new Date('2026-12-23T10:00:00Z')) =>
+      morceauxMesures({ ...ligne, ...sur }, maintenant).at(-1).texte.replace(/\s/g, ' ')
+    expect(lire({})).toBe('11 480 kWh/an, simulation du 02/10')
+    // 23:30 UTC : déjà le lendemain à Casablanca (UTC+1 à cette date).
+    expect(lire({ production_calculee_le: '2026-03-31T23:30:00Z' })).toBe('11 480 kWh/an, simulation du 01/04')
+    expect(lire({}, new Date('2027-01-05T10:00:00Z'))).toBe('11 480 kWh/an, simulation du 02/10/2026')
+    for (const illisible of [null, undefined, '', 'hier']) {
+      expect(lire({ production_calculee_le: illisible })).toBe('11 480 kWh/an, simulation non vérifiée')
+    }
   })
 
   it('simulation périmée (`production_nature`) : aucun kWh/an, la carte dit « simulation à refaire »', async () => {
@@ -611,7 +689,7 @@ describe('CalepinageList — maquette Liste', () => {
     }
     const fraiche = {
       ...AVEC_IMAGE, id: 322, kwc: 6.96, layout_nb_panneaux: 12,
-      production_kwh_an: 11480, production_nature: 'simulation',
+      production_kwh_an: 11480, production_nature: 'simulation_non_verifiee', production_calculee_le: '2026-10-02T14:20:00Z',
     }
     mocks.list.mockResolvedValue({ data: { count: 2, next: null, previous: null, results: [perimee, fraiche] } })
     rendre()
@@ -619,7 +697,7 @@ describe('CalepinageList — maquette Liste', () => {
     expect(c1).toHaveTextContent('simulation à refaire')
     expect(c1.textContent).not.toMatch(/kWh\/an/)
     const c2 = screen.getByTestId('cal-vignette-322')
-    expect(c2.textContent.replace(/\s/g, ' ')).toContain('11 480 kWh/an')
+    expect(c2.textContent.replace(/\s/g, ' ')).toContain('11 480 kWh/an, simulation du 02/10')
     expect(c2).not.toHaveTextContent('simulation à refaire')
   })
 
@@ -803,13 +881,13 @@ describe('CalepinageList — maquette Liste', () => {
 })
 
 describe('CalepinageList.helpers — modifieDe / initiales', () => {
-  const MAINTENANT = new Date(2026, 10, 22, 16, 0)
+  const MAINTENANT = new Date('2026-11-22T16:00:00Z')
 
   it('modifieDe : aujourd’hui, hier, puis la date', () => {
-    expect(modifieDe(new Date(2026, 10, 22, 14, 41).toISOString(), MAINTENANT)).toBe("Modifié aujourd'hui à 14:41")
-    expect(modifieDe(new Date(2026, 10, 21, 17, 20).toISOString(), MAINTENANT)).toBe('Modifié hier à 17:20')
-    expect(modifieDe(new Date(2026, 9, 18, 9, 0).toISOString(), MAINTENANT)).toBe('Modifié 18 octobre')
-    expect(modifieDe(new Date(2025, 10, 18, 9, 0).toISOString(), MAINTENANT)).toBe('Modifié 18 novembre 2025')
+    expect(modifieDe('2026-11-22T14:41:00Z', MAINTENANT)).toBe("Modifié aujourd'hui à 14:41")
+    expect(modifieDe('2026-11-21T17:20:00Z', MAINTENANT)).toBe('Modifié hier à 17:20')
+    expect(modifieDe('2026-10-18T09:00:00Z', MAINTENANT)).toBe('Modifié 18 octobre')
+    expect(modifieDe('2025-11-18T09:00:00Z', MAINTENANT)).toBe('Modifié 18 novembre 2025')
     expect(modifieDe(null, MAINTENANT)).toBeNull()
   })
 

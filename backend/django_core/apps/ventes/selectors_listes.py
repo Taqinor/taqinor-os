@@ -65,6 +65,19 @@ def prefetch_devis_resume(prefixe='devis'):
     return (Prefetch(prefixe, queryset=_devis_sans_etude()),)
 
 
+def prefetch_lignes_avec_produit(prefixe='devis'):
+    """Les lignes des devis d'une LISTE, leur produit JOINT : une requête pour les deux.
+
+    À passer tel quel à ``prefetch_related(*…)`` sur un queryset qui porte déjà ses
+    devis (``select_related``), depuis une autre app (frontière M3).
+    """
+    from django.db.models import Prefetch
+
+    from .models import LigneDevis
+
+    return (Prefetch(f'{prefixe}__lignes', queryset=LigneDevis.objects.select_related('produit')),)
+
+
 def _devis_sans_etude():
     """Les devis ``defer('etude_params')`` avec ses seuls chemins lus ANNOTÉS."""
     from django.db.models.fields.json import KeyTransform
@@ -88,7 +101,10 @@ def _devis_sans_etude():
         return expression
 
     return (Devis.objects
-            .defer('etude_params')
+            # Le verdict d'un devis clos lit sa signature électronique.
+            .select_related('signature')
+            .defer('etude_params', 'signature__signature_image',
+                   'signature__user_agent')
             .annotate(**{annote: _extrait(chemin)
                          for chemin, annote in ANNOTATION_PAR_CLE.items()}))
 
@@ -108,7 +124,10 @@ def filtrer_liste_devis(qs, company, *, q=None, statut_effectif=None,
                         actifs=False, auteurs=None):
     """Recherche (référence ou nom du client), statut effectif, versions
     remplacées masquées, auteurs — les mêmes règles que l'écran appliquait
-    aux devis chargés, appliquées en SQL."""
+    aux devis chargés, appliquées en SQL.
+
+    P95-04 — une RECHERCHE rend aussi le devis accepté dont la révision n'est
+    pas encore acceptée : il reste la vente en vigueur (D-ADEV-1)."""
     from django.db.models import Q
     from django.utils import timezone
 
@@ -125,7 +144,12 @@ def filtrer_liste_devis(qs, company, *, q=None, statut_effectif=None,
         else:
             qs = qs.filter(statut=statut_effectif)
     if actifs:
-        qs = qs.filter(is_active=True)
+        visibles = Q(is_active=True)
+        if q:
+            from .selectors import devis_signes_en_vigueur
+            visibles |= Q(pk__in=devis_signes_en_vigueur(company).filter(
+                superseded_by__isnull=False).values('pk'))
+        qs = qs.filter(visibles)
     if auteurs:
         qs = qs.filter(created_by_id__in=auteurs)
     return qs

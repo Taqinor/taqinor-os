@@ -53,7 +53,7 @@ MENTION_PAS_UN_DEVIS = (
 #: Le motif de la page 2 quand aucun résultat de moteur n'est enregistré —
 #: jamais une page vide, jamais une production inventée.
 MOTIF_SANS_RESULTAT = (
-    "Aucun résultat de moteur enregistré pour ce calepinage : la production "
+    "Aucun calcul enregistré pour ce calepinage : la production "
     "P50 mensuelle, le ratio de performance et le taux d'autoconsommation ne "
     "sont pas encore disponibles. Lancez la simulation pour les voir "
     "apparaître ici."
@@ -129,7 +129,7 @@ def _construire_presentation(calepinage, *, resultat=_LIRE, roof_layout=None,
         verifier_etancheite(servi)
         if servi.get('simulation_perimee'):
             motif_perime = str(servi.get('motif') or '')
-        if servi.get('simule'):
+        if servi.get('simule') and not servi.get('simulation_perimee'):
             resultat = servi
             empreinte_servie = servi.get('hash_entree') or ''
         else:
@@ -145,7 +145,9 @@ def _construire_presentation(calepinage, *, resultat=_LIRE, roof_layout=None,
 
         svg_planche = planche_svg_ou_vide(calepinage)
 
-    from .gabarit_document import etat_de_conception, styles_de_societe
+    from .gabarit_document import (
+        etat_de_conception, reference_du_dossier, styles_de_societe,
+    )
 
     if etat is None:
         etat = etat_de_conception(calepinage)
@@ -162,6 +164,7 @@ def _construire_presentation(calepinage, *, resultat=_LIRE, roof_layout=None,
 
     return {
         'code': CODE_DOCUMENT,
+        'reference_pied': reference_du_dossier(calepinage),
         'production_devis': _production_du_devis_lie(calepinage),  # ACON42
         # ACAL259 — le résultat SERVI porte le bloc ``pose`` (fiche du stock).
         'totaux': _totaux_de_pose(roof_layout, resultat),
@@ -367,7 +370,8 @@ def _html_de_presentation(document):
     return document_html(
         corps, titre='Présentation compacte', styles=document['styles'],
         provenance=document['provenance'], mentions=[MENTION_PAS_UN_DEVIS],
-        langue='fr', css=CSS_PRESENTATION, etat=document.get('etat'))
+        langue='fr', css=CSS_PRESENTATION, etat=document.get('etat'),
+        reference=document.get('reference_pied'))
 
 
 def html_de_presentation_compacte(calepinage, *, langue=None, **options):

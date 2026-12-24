@@ -3972,6 +3972,22 @@
       "champ": "thermique_par_pose"
     }
   },
+  "exemple_ligne_a_renseigner_fiche_panneau": {
+    "pourquoi": "ACAL2144 — une ligne de `cascade.a_renseigner.lignes[]` d'une valeur absente de la fiche du panneau. `cible.produit_id` = le panneau du catalogue de la société dont la fiche n'a pas la valeur (`services/a_renseigner.py`) : « Renseigner » ouvre `/stock?produit=<id>`. Clé FACULTATIVE : absente quand le serveur ne connaît pas le produit, et sur un résultat simulé avant elle.",
+    "etape": "thermique",
+    "libelle": "Chaleur des panneaux",
+    "nature": "fiche_panneau",
+    "section": "fiche_module",
+    "cle": "temp_coeff_pmax_pct_c",
+    "libelle_champ": "temp_coeff_pmax_pct_c",
+    "unite": "",
+    "ou_trouver": "Fiche technique du panneau : champ « temp_coeff_pmax_pct_c », à lire sur la fiche du fabricant",
+    "cible": {
+      "onglet": "fiches",
+      "champ": "temp_coeff_pmax_pct_c",
+      "produit_id": 42
+    }
+  },
   "exemple_refus": {
     "endpoint": "GET /api/django/calepinage/moteur/resultat/<int:job_id>/",
     "job_id": 1,
@@ -3980,6 +3996,7 @@
     "statut": "failed",
     "progress_pct": 100,
     "message_erreur": "Simulation refusée : un réglage requis est absent.",
+    "termine_le": "2026-12-22T19:35:12+01:00",
     "resultat": null,
     "elements": [
       {
@@ -3998,6 +4015,7 @@
     "statut": "done",
     "progress_pct": 100,
     "message_erreur": "",
+    "termine_le": null,
     "resultat": {
       "calepinage": 1,
       "variante": null,
@@ -4055,7 +4073,7 @@
       },
       {
         "champ": "site.pin",
-        "motif": "Position du site manquante : posez l'épingle du site sur la carte ou renseignez la ville du lead. La météo se demande à une latitude et une longitude, elles ne se devinent pas.",
+        "motif": "Position du site manquante : à l'étape Toit, posez l'épingle du site sur la carte (cherchez l'adresse puis cliquez « Localiser »), ou renseignez la ville du lead (champ Ville de sa fiche). La météo se demande à une latitude et une longitude, elles ne se devinent pas.",
         "cible": null
       }
     ]
@@ -4092,5 +4110,6 @@
   },
   "refus_variante_introuvable": {
     "detail": "Introuvable."
-  }
+  },
+  "termine_le_note": "Lot 73 (P87-2) — `termine_le` (ISO 8601, `null` tant que le job n'a pas échoué) : l'heure de l'échec, dite à l'écran. `simulation_automatique.dernier_echec.le` la redit après un rechargement."
 }

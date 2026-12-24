@@ -13,7 +13,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 
 // CALX27 — le bandeau « lecture seule » de l'atelier lit `useHasPermission`
 // (store Redux) : ce test rend la page sans Provider, on fige le droit à faux.
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useIsAdmin: () => false, useCanListAssignableUsers: () => true }))
 
 import '../../test/toitureDesignHarnessCalepinage'
 import { installerHooksCalepinage, initRoofToolPro8, rendreCalepinage, reinitialiserBoot, brancherBoot, serializeLayout, LAYOUT } from '../../test/toitureDesignHarness'
@@ -186,11 +186,11 @@ describe('ACAL1816 — le profil d’horizon enregistré sur une scène propre e
     const CTX = exempleContrat('calepinage', 'calepinage_design_context')
     calepinageApi.calepinages.designContext.mockResolvedValue(
       reponseContrat('calepinage', 'calepinage_design_context'))
-    // Détail servi : aucune version enregistrée, aucun panneau (la scène chargée n'en pose pas) — l'heure « Enregistré à »
+    // Détail servi : aucune version ni saisie électrique (ACAL2177) enregistrée, aucun panneau (la scène chargée n'en pose pas) — l'heure « Enregistré à »
     // ne peut donc venir que de l'enregistrement de la section.
     const detail = exempleContrat('calepinage', 'calepinage_detail')
     calepinageApi.calepinages.get.mockResolvedValue({
-      data: { ...detail, layout_nb_panneaux: 0, versions: { ...detail.versions, derniere_le: null } } })
+      data: { ...detail, layout_nb_panneaux: 0, versions: { ...detail.versions, derniere_le: null }, saisie_electrique_le: null } })
     const points = [0, 45, 90, 135, 180, 225, 270, 315].map((azimuthDeg) => ({ azimuthDeg, heightDeg: 5 }))
     // Le document servi EST la scène chargée : la scène est propre au départ.
     const servi = { ...LAYOUT, horizonProfile: { source: 'saisie', points } }
@@ -341,7 +341,7 @@ describe('Lot 56 — un « Enregistrer » cliqué pendant un enregistrement en v
     // quand même faire relire le document servi (compte de panneaux, heure), sinon la barre compare la scène au compte
     // relu après le PREMIER et reste « Modifications non enregistrées » (banc CI du lot 56, 4 passes sur 5).
     const date = 'Sun, 20 Dec 2026 06:30:00 GMT'
-    const version = (n) => { const j = new Date(); j.setHours(9, n, 0, 0); return n ? j.toISOString() : null } // 0 : rien d'écrit
+    const version = (n) => { const j = new Date(); j.setUTCHours(9, n, 0, 0); return n ? j.toISOString() : null } // 0 : rien d'écrit ; heure du Maroc (UTC), jamais celle du poste
     const detail = reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')
     calepinageApi.calepinages.get.mockImplementation(() => Promise.resolve({ ...detail,
       data: { ...detail.data, versions: { ...detail.data.versions, derniere_le: version(abouties) } } }))

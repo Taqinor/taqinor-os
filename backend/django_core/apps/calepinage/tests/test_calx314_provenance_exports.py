@@ -120,8 +120,14 @@ class UneSeuleFonctionTest(unittest.TestCase):
         objet = calepinage()
         attendues = lignes_de_provenance(objet)
         self.assertEqual(len(attendues), 8)
-        self.assertEqual(lignes_xlsx(exporter_xlsx(objet)), attendues)
-        self.assertEqual(lignes_dxf(exporter_dxf(objet)), attendues)
+        # Le calque DXF et le classeur sont REMIS : ni version ni empreinte.
+        remises = provenance_document.sans_les_internes(attendues)
+        self.assertEqual(len(remises), 5)
+        for libelle, _valeur in remises:
+            self.assertNotIn('Empreinte', libelle)
+            self.assertNotIn('moteur', libelle)
+        self.assertEqual(lignes_xlsx(exporter_xlsx(objet)), remises)
+        self.assertEqual(lignes_dxf(exporter_dxf(objet)), remises)
         self.assertEqual(lignes_du_json(objet), attendues)
 
     def test_la_composition_reprend_celle_du_csv(self):
@@ -167,9 +173,16 @@ class EmpreinteAbsenteTest(unittest.TestCase):
         for libelle, valeur in lignes_xlsx(exporter_xlsx(self.objet)):
             self.assertTrue(str(valeur or '').strip(), libelle)
 
-    def test_le_dxf_ecrit_non_calculee(self):
-        lignes = dict(lignes_dxf(exporter_dxf(self.objet)))
-        self.assertEqual(lignes[LIBELLE_EMPREINTE_LAYOUT], NON_CALCULEE)
+    def test_le_dxf_remis_ne_porte_aucune_empreinte_meme_absente(self):
+        lignes = lignes_dxf(exporter_dxf(self.objet))
+        self.assertEqual(lignes, provenance_document.sans_les_internes(
+            lignes_de_provenance(self.objet)))
+        libelles = dict(lignes)
+        self.assertNotIn(LIBELLE_EMPREINTE_LAYOUT, libelles)
+        self.assertNotIn(LIBELLE_EMPREINTE_SIMULATION, libelles)
+        self.assertNotIn('Version du moteur', libelles)
+        for libelle, valeur in lignes:
+            self.assertTrue(str(valeur).strip(), libelle)
 
 
 class PerteEnvoyeeConserveeTest(unittest.TestCase):
@@ -239,7 +252,9 @@ class FormeDesSortiesTest(unittest.TestCase):
                         'source': 'automatique'} for rang in (1, 2)]
         objet = calepinage()
         octets = exporter_plan_cablage_dxf(objet, affectation=affectation)
-        self.assertEqual(lignes_dxf(octets), lignes_de_provenance(objet))
+        self.assertEqual(lignes_dxf(octets),
+                         provenance_document.sans_les_internes(
+                             lignes_de_provenance(objet)))
 
     def test_sans_le_parametre_cal178_et_cal179_sont_inchanges(self):
         geometrie = geometrie_de_planche(LAYOUT)
@@ -301,10 +316,20 @@ class DxfPlanNumeroPanChaineTest(unittest.TestCase):
                         'onduleur': 1, 'mppt': 1, 'source': 'automatique'}]
         attributs = self._inserts(
             exporter_dxf(self._objet(), affectation=affectation))
-        # PAN = le nom imprimé sur le plan, jamais l'identifiant interne.
+        # PAN = le nom imprimé sur le plan, jamais l'identifiant interne ;
+        # CHAINE = le numéro affiché (D-ACAL-315 : la seule chaîne est la 1).
         self.assertEqual(
             sorted((a['N'], a['PAN'], a['CHAINE']) for a in attributs),
-            [('7', 'Pan Sud', '2'), ('9', 'Pan Sud', '')])
+            [('7', 'Pan Sud', '1'), ('9', 'Pan Sud', '')])
+
+    def test_les_chaines_du_dxf_sont_numerotees_sans_trou(self):
+        # D-ACAL-315 — identifiants 2 et 5 : écrits 1 et 2, comme à l'écran.
+        affectation = [{'module': 'area-1#7', 'chaine': 5},
+                       {'module': 'area-1#9', 'chaine': 2}]
+        attributs = self._inserts(
+            exporter_dxf(self._objet(), affectation=affectation))
+        self.assertEqual(sorted((a['N'], a['CHAINE']) for a in attributs),
+                         [('7', '2'), ('9', '1')])
 
     def test_un_module_sans_emprise_porte_aussi_sa_chaine(self):
         # L66R-G1-01 — la carte promet « avec sa chaîne » dès que
@@ -317,7 +342,7 @@ class DxfPlanNumeroPanChaineTest(unittest.TestCase):
             octets = exporter_dxf(self._objet(), affectation=affectation)
         textes = sorted(e.dxf.text for e in relire_dxf(octets).modelspace()
                         if e.dxftype() == 'TEXT' and e.dxf.layer == 'NUMEROS')
-        self.assertEqual(textes, ['N7 Pan Sud C2', 'N9 Pan Sud'])
+        self.assertEqual(textes, ['N7 Pan Sud C1', 'N9 Pan Sud'])
 
     def test_un_module_sans_emprise_est_aussi_un_bloc_module_pose(self):
         # Lot 69 (ACAL1721, DXF de la recette : textes NUMEROS, aucun bloc) —
@@ -330,7 +355,7 @@ class DxfPlanNumeroPanChaineTest(unittest.TestCase):
         self.assertEqual(
             sorted((a['N'], a['PAN'], a['CHAINE'])
                    for a in self._inserts(octets)),
-            [('7', 'Pan Sud', '2'), ('9', 'Pan Sud', '')])
+            [('7', 'Pan Sud', '1'), ('9', 'Pan Sud', '')])
         document = relire_dxf(octets)
         noms = {e.dxf.name for e in document.modelspace()
                 if e.dxftype() == 'INSERT' and e.dxf.layer == 'NUMEROS'}
@@ -397,7 +422,7 @@ class DxfPlanNumeroPanChaineTest(unittest.TestCase):
         self.assertEqual(reponse.status_code, 200)
         attributs = self._inserts(reponse.content)
         self.assertEqual(sorted((a['N'], a['CHAINE']) for a in attributs),
-                         [('7', '3'), ('9', '')])
+                         [('7', '1'), ('9', '')])
 
 
 if __name__ == '__main__':  # pragma: no cover

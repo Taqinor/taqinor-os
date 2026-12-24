@@ -14,6 +14,7 @@ Run :
 """
 from __future__ import annotations
 
+import contextlib
 import copy
 import io
 from types import SimpleNamespace
@@ -27,6 +28,7 @@ from django.test.utils import CaptureQueriesContext
 from apps.calepinage.services.chaines import _pans_poses
 from apps.calepinage.services.production import _pans_du_layout
 from apps.ventes.services import pans_du_document
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 SOL_340 = {
     'version': 2,
@@ -193,10 +195,14 @@ EMPREINTE_SOL_DEVIS_14_AVANT = 'b9cebb53bd11643a3d180af27e0e518081ccf721f88ac7c3
 EMPREINTE_SOL_SANS_DEVIS_AVANT = '8a6445d1b7a9d8285d75863f330841318d520bab989aaa4bf055c6fcb8ea281b'
 
 
+@contextlib.contextmanager
 def _devis_lie(regles):
-    """Le devis lié, relu par la porte ``ventes.selectors`` (aucun ORM)."""
-    return mock.patch('apps.ventes.selectors.get_devis_by_pk',
-                      return_value=SimpleNamespace(regles_calcul=regles, company_id=None))
+    """Le devis lié, relu par la porte ``ventes.selectors`` (aucun ORM). La décision batterie (lignes du devis,
+    option retenue : ``batterie_du_dossier``) est hors sujet ici : neutralisée à sa frontière, un devis sans parc."""
+    with mock.patch('apps.ventes.selectors.get_devis_by_pk',
+                    return_value=SimpleNamespace(regles_calcul=regles, company_id=None)) as lu, \
+            mock.patch('apps.calepinage.services.batterie_du_dossier.devis_et_lignes', return_value=(None, [])):
+        yield lu
 
 
 def _servi_sans_ecart(pivot):

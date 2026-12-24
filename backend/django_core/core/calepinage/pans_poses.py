@@ -225,6 +225,11 @@ def _pan_de_toit(index, zone, watt_annonce, catalogue, toit_plat_corrige):
     return pan
 
 
+def cle_de_surface(index, surface):
+    """La clé du pan d'une surface de pose (``str(id)``, repli ``surface-<rang+1>``) : LA règle partagée."""
+    return str(surface.get('id') or 'surface-%d' % (index + 1))
+
+
 def _pan_de_surface(index, surface):
     """Le pan d'une surface de pose de :func:`lire_pans` (corps inchangé)."""
     moteur = surface.get('engine')
@@ -239,7 +244,7 @@ def _pan_de_surface(index, surface):
     if rangee is None and surface.get('rowAzimuthDeg') == 0:
         rangee = 0.0
     pan = {
-        'cle': str(surface.get('id') or 'surface-%d' % (index + 1)),
+        'cle': cle_de_surface(index, surface),
         'kind': kind,
         'libelle': libelle,
         'modules': modules,

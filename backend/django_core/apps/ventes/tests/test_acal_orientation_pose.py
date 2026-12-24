@@ -124,6 +124,24 @@ class OrientationPoseeTest(SimpleTestCase):
                          [('annexe (sans _pans_geometry)', (0, 180), (10, 90))])
         self.assertEqual(_comparer(SimpleNamespace(roof_layout=_layout(_zone_plate_inclinee()))), [])
 
+    def test_annexe_client_d_un_champ_au_sol_dit_le_sol(self):
+        """P97-02 — panneaux tous au sol, tracé de toit vide : l'annexe client dit l'orientation et la pente
+        des tables posées et « sol » ; avec des modules en toiture, elle décrit toujours le toit."""
+        from apps.ventes.calepinage_options import parametres_site_publics
+
+        pan = {'label': 'Zone 2', 'orientation': 'Nord', 'azimut_deg': 0, 'inclinaison_deg': 22,
+               'nb_panneaux': 0, 'kwc': 0, 'roof_type': 'pitched'}
+        sol = {'kind': 'sol', 'tiltDeg': 25, 'rowAzimuthDeg': 180, 'engine': {'modules': 28}}
+        layout = {'pans': [pan], 'zones': [{'roofType': 'pitched', 'neededPanels': 0}], 'poseSurfaces': [sol]}
+        self.assertEqual(parametres_site_publics(None, layout), {
+            'orientation_deg': 180.0, 'inclinaison_deg': 25.0, 'orientation': 'Sud', 'type_toit': 'sol'})
+        # Azimut des rangées absent : la ligne d'orientation disparaît, elle n'est pas reprise du toit.
+        sans_azimut = dict(layout, poseSurfaces=[{k: v for k, v in sol.items() if k != 'rowAzimuthDeg'}])
+        self.assertEqual(parametres_site_publics(None, sans_azimut),
+                         {'inclinaison_deg': 25.0, 'type_toit': 'sol'})
+        sur_toit = dict(layout, pans=[dict(pan, nb_panneaux=6, kwc=4.2)])
+        self.assertEqual(parametres_site_publics(None, sur_toit)['type_toit'], 'pitched')
+
     def test_annexe_client_branche_zones_lit_la_pose(self):
         pan = _pan_principal({'zones': [_zone_plate_inclinee()]})
         self.assertEqual(pan['inclinaison_deg'], 10)
@@ -359,9 +377,13 @@ class ToitPlatPartieDeuxTest(SimpleTestCase):
         # Le journal (panneau du lead) dit ce qui est vraiment supposé : l'orientation, pas l'angle saisi
         from apps.ventes.domain.creation_auto_residentiel import alerte_inclinaison
         ligne = alerte_inclinaison(saisi)
-        self.assertEqual(ligne['champ_lead'], 'orientation')
+        # La fiche du lead ne lève rien : aucun champ désigné, la phrase dit le geste qui lève la supposition
+        self.assertIsNone(ligne['champ_lead'])
         self.assertTrue(ligne['message'].startswith(
             'Production calculée à 25° (inclinaison saisie au calepinage), orientation supposée plein sud'))
+        self.assertIn("relancez la simulation du calepinage puis mettez le devis à jour depuis l'atelier",
+                      ligne['message'])
+        self.assertNotIn('interne', ligne)
         self.assertNotIn('fiche', ligne['message'])
         self.assertEqual(plan(document(champ(tiltDeg=20, rowAzimuthDeg=180))),  # le cas du relecteur
                          {'angle_deg': 20, 'source': 'calepinage'})
@@ -380,11 +402,257 @@ class ToitPlatPartieDeuxTest(SimpleTestCase):
         sans = plan(document(champ(rowAzimuthDeg=180)))
         self.assertEqual(sans, {'angle_deg': 20, 'source': 'supposee'})
         self.assertIn('supposée', IR.LIBELLES_SOURCE[sans['source']])
+        # Orientation saisie franchement hors du sud : le plan la porte et la phrase la dit (vendeur seul)
+        for azimut, cote in ((90, 'est'), (270, 'ouest'), (0, 'nord'), (134, 'est'), (226, 'ouest')):
+            ecarte = plan(document(champ(tiltDeg=25, rowAzimuthDeg=azimut)))
+            self.assertEqual(ecarte, {'angle_deg': 25, 'source': 'calepinage', 'orientation_ecartee': cote})
+            ligne = alerte_inclinaison(ecarte)
+            self.assertEqual(ligne['message'], 'La pose est orientée %s : cette production, calculée plein sud, '
+                             "est surestimée. Relancez la simulation du calepinage puis mettez le devis à jour "
+                             "depuis l'atelier." % cote)
+            self.assertEqual((ligne['niveau'], ligne['interne'], ligne['champ_lead']), ('alerte', True, None))
+            self.assertNotRegex(ligne['message'], r'\d')
+        est_ouest = plan(document(champ(tiltDeg=25, rowAzimuthDeg=90), champ(id='B', tiltDeg=25, rowAzimuthDeg=270)))
+        self.assertEqual(est_ouest['orientation_ecartee'], 'est-ouest')
+        partie = plan(document(champ(tiltDeg=25, rowAzimuthDeg=90), champ(id='B', tiltDeg=25, rowAzimuthDeg=180)))
+        self.assertEqual(partie['orientation_ecartee'], 'en partie est')
+        # Au plus 45° du sud (sud-est, sud-ouest) ou azimut non saisi : rien n'est dit, plan inchangé
+        for azimut in (180, 135, 225, 150):
+            self.assertEqual(plan(document(champ(tiltDeg=25, rowAzimuthDeg=azimut))),
+                             {'angle_deg': 25, 'source': 'calepinage'})
+        # Relue depuis le bloc rangé, la phrase reste ; PVGIS muet : la phrase suit l'angle non appliqué
+        relu = IR.plan_du_bloc({'inclinaison_deg': 25, 'inclinaison_source': 'calepinage',
+                                'orientation_ecartee': 'est'})
+        self.assertEqual(alerte_inclinaison(relu), alerte_inclinaison(
+            {'angle_deg': 25, 'source': 'calepinage', 'orientation_ecartee': 'est'}))
+        muet = alerte_inclinaison(plan(document(champ(tiltDeg=25, rowAzimuthDeg=90)), pvgis=False))
+        self.assertTrue(muet['message'].startswith('Inclinaison saisie au calepinage (25°) non appliquée'))
+        self.assertTrue(muet['message'].endswith('La pose est orientée est : cette production, calculée plein sud, '
+                                                 "est surestimée. Relancez la simulation du calepinage puis mettez "
+                                                 "le devis à jour depuis l'atelier."))
+        # Le journal rangé suit : la phrase passe de l'une à l'autre sans garder ses marques
+        from apps.ventes.domain.creation_auto_residentiel import journal_a_jour
+        journal = {'alertes': [dict(alerte_inclinaison({'angle_deg': 25, 'source': 'calepinage',
+                                                        'orientation_ecartee': 'est'}))]}
+        neuf = journal_a_jour(journal, {'angle_deg': 25, 'source': 'calepinage'})
+        self.assertNotIn('interne', neuf['alertes'][0])
+        self.assertNotIn('niveau', neuf['alertes'][0])
         # Un TOIT qui porte des modules : chemin d'aujourd'hui (la fiche), inchangé
         toit = {'id': 'z1', 'label': 'Pan sud', 'geometry': {'count': 12}, 'tiltDeg': 30, 'azimuthDeg': 180}
         self.assertEqual(plan(document(champ(tiltDeg=25, rowAzimuthDeg=180), zones=[toit])),
                          {'angle_deg': 10, 'source': 'fiche'})
         self.assertEqual(plan({'zones': [toit]}), {'angle_deg': 10, 'source': 'fiche'})
+
+    def test_ligne_calepinage_sans_champ_est_rangee_relue_suivie_sans_doublon(self):
+        """Réserve 73b — la ligne d'inclinaison de source ``calepinage`` n'a pas de ``champ_lead`` : elle est
+        pourtant rangée à la création (par son code), suivie quand la pose revient au sud, jamais dupliquée."""
+        from apps.ventes.domain.creation_auto import cles_rapides
+        from apps.ventes.domain.creation_auto_residentiel import alerte_inclinaison, journal_a_jour
+        est = alerte_inclinaison({'angle_deg': 25, 'source': 'calepinage', 'orientation_ecartee': 'est'})
+        autre = {'code': 'sans_champ_autre', 'message': 'Une autre ligne sans champ.', 'champ_lead': None}
+        rangees = cles_rapides({'alertes': [autre, est]})['journal_auto']['alertes']
+        # rangée (l'autre ligne sans champ, non) ; la marque interne et le texte sont conservés
+        self.assertEqual(len(rangees), 1)
+        self.assertEqual((rangees[0]['code'], rangees[0]['champ_lead'], rangees[0]['interne']),
+                         (est['code'], None, True))
+        self.assertEqual(rangees[0]['message'], est['message'])
+        # relue à la réouverture : le journal rangé contient encore la ligne telle quelle
+        self.assertEqual(journal_a_jour({'alertes': rangees}, {'angle_deg': 25, 'source': 'calepinage',
+                                                               'orientation_ecartee': 'est'}), None)
+        # pose revenue au sud : la phrase est retirée, la ligne reste, sans doublon, sans toucher une autre ligne
+        mixte = {'alertes': [dict(autre), *rangees]}
+        neuf = journal_a_jour(mixte, {'angle_deg': 25, 'source': 'calepinage'})
+        self.assertEqual(len(neuf['alertes']), 2)
+        self.assertEqual(neuf['alertes'][0], autre)
+        self.assertNotIn('interne', neuf['alertes'][1])
+        self.assertNotIn('orientée', neuf['alertes'][1]['message'])
+        self.assertEqual(neuf['alertes'][1]['code'], est['code'])
+        # idempotent ; la pose réelle retire la ligne
+        self.assertIsNone(journal_a_jour(neuf, {'angle_deg': 25, 'source': 'calepinage'}))
+        retire = journal_a_jour(neuf, {'angle_deg': 25, 'source': 'supposee_pose_reelle'})
+        self.assertEqual(retire['alertes'], [autre])
+
+    def test_champ_au_sol_l_etude_electrique_nomme_la_surface_et_son_orientation(self):
+        """ACAL2159 — un champ au sol (``zones=[]``) : l'étude électrique d'un brouillon porte la surface
+        telle que le calepinage la nomme, son azimut et son inclinaison réels, plus « Toiture » 0°/0°.
+        Un devis envoyé, un compte qui diffère des lignes, une surface sans inclinaison : comme avant."""
+        from unittest import mock
+
+        from apps.ventes.electrical_service import groupes_du_devis
+        from core.electrique.types import GroupePan
+
+        sol = {'id': 's1', 'kind': 'sol', 'label': 'Parking', 'moduleWc': 600, 'tiltDeg': 25,
+               'rowAzimuthDeg': 200, 'engine': {'modules': 8}}
+        nord = dict(sol, id='s2', label='Verger', tiltDeg=0, rowAzimuthDeg=0, engine={'modules': 4})
+        toiture = (GroupePan(label='Toiture', nb_modules=12, azimut_deg=0.0, inclinaison_deg=0.0),)
+
+        def groupes(layout, panneaux=12, **devis):
+            devis = dict({'statut': 'brouillon', 'date_envoi': None}, **devis)
+            with mock.patch('apps.ventes.services.cible_depuis_lignes', return_value={'panneaux': panneaux}):
+                return groupes_du_devis(SimpleNamespace(roof_layout=layout, **devis))
+
+        au_sol = {'version': 2, 'zones': [], 'poseSurfaces': [sol, nord]}
+        self.assertEqual(groupes(au_sol), (
+            GroupePan(label='Parking', nb_modules=8, azimut_deg=200.0, inclinaison_deg=25.0),
+            GroupePan(label='Verger', nb_modules=4, azimut_deg=0.0, inclinaison_deg=0.0)))
+        # Même orientation : UN groupe (une seule entrée MPPT), libellés distincts joints dans l'ordre.
+        meme = dict(nord, tiltDeg=25, rowAzimuthDeg=200)
+        self.assertEqual(groupes({'zones': [], 'poseSurfaces': [sol, meme]}), (
+            GroupePan(label='Parking + Verger', nb_modules=12, azimut_deg=200.0, inclinaison_deg=25.0),))
+        self.assertEqual(groupes({'zones': [], 'poseSurfaces': [sol, dict(meme, label='Parking')]})[0].label,
+                         'Parking')
+        # La phrase de la note de calcul nomme la surface et son orientation réelle.
+        from core.electrique.chaines import RepartitionPan
+        from core.electrique.note import note_de_calcul
+        un = groupes({'zones': [], 'poseSurfaces': [sol]}, panneaux=8)
+        entree = SimpleNamespace(module=SimpleNamespace(pmax_wc=600), onduleur=None, nb_modules=8,
+                                 puissance_kwc=4.8, groupes=un)
+        chaines = SimpleNamespace(fenetre=None, longueur_forcee=None, chaines=(), repartitions=(
+            RepartitionPan(pan='Parking', nb_modules=8, longueur_chaine=8, nb_chaines=1, reste=0, mppt=(1,)),))
+        self.assertIn("pan « Parking » (azimut 200°, inclinaison 25°) : 8 modules → 1 chaîne(s) de 8 modules "
+                      "sur l'entrée MPPT 1", note_de_calcul(entree, chaines))
+        # D1 — hors brouillon, la décision suit l'étude RANGÉE : sans la marque (envoyé d'avant), « Toiture ».
+        self.assertEqual(groupes(au_sol, statut='envoye'), toiture)
+        self.assertEqual(groupes(au_sol, date_envoi='2026-12-01', electrical_design={'source_entree': {}}), toiture)
+        marque = {'source_entree': {'groupes': 'surfaces'}}
+        self.assertEqual(groupes(au_sol, statut='envoye', electrical_design=marque), groupes(au_sol))
+        self.assertEqual(groupes(au_sol, panneaux=10)[0].label, 'Toiture')
+        sans_pente = {'zones': [], 'poseSurfaces': [{k: v for k, v in sol.items() if k != 'tiltDeg'}]}
+        self.assertEqual(groupes(sans_pente, panneaux=8)[0].label, 'Toiture')
+        # Un devis de toiture (``_pans_geometry``) ne change pas, surfaces de pose ou non.
+        pans = [{'label': 'Pan 1', 'nb_panneaux': 12, 'azimut_deg': 180, 'inclinaison_deg': 30}]
+        attendu = (GroupePan(label='Pan 1', nb_modules=12, azimut_deg=180.0, inclinaison_deg=30.0),)
+        self.assertEqual(groupes({'_pans_geometry': pans}), attendu)
+        self.assertEqual(groupes(dict(au_sol, _pans_geometry=pans)), attendu)
+
+    def _au_sol_deux_options(self):
+        from apps.ventes.tests.test_l_choix_avec_sld import _devis_deux_options_servables
+
+        devis = _devis_deux_options_servables(n_panneaux=30)
+        parking = {'id': 's1', 'kind': 'sol', 'label': 'Parking', 'moduleWc': 710, 'tiltDeg': 20,
+                   'rowAzimuthDeg': 180, 'engine': {'modules': 20}}
+        verger = dict(parking, id='s2', label='Verger', engine={'modules': 10})
+        devis.roof_layout = {'zones': [], 'poseSurfaces': [parking, verger]}
+        devis.statut, devis.date_envoi, devis.clauses_appliquees = 'brouillon', None, []
+        return devis
+
+    def test_champ_au_sol_l_etude_rangee_decide_apres_l_envoi(self):
+        """ACAL2159 (D1) — brouillon calculé sur les surfaces, puis envoyé : l'étude rangée ne bouge
+        pas au rafraîchissement et l'autre option est figée sur les MÊMES groupes. Un envoyé d'avant
+        (étude « Toiture », sans marque) garde son étude et son empreinte."""
+        from apps.ventes import conceptions_options as co
+        from apps.ventes import electrical_service as es
+
+        phrase = 'pan « Parking + Verger » (azimut 180°, inclinaison 20°)'
+        devis = self._au_sol_deux_options()
+        es.build_electrical_design(devis)
+        design, empreinte = copy.deepcopy(devis.electrical_design), devis.electrical_design_hash
+        self.assertIn(phrase, ' '.join(design['note']))
+        devis.statut, devis.date_envoi = 'envoye', '2026-12-21'
+        sans = co.figer_conceptions_des_options(devis)['sans_batterie']['design']
+        self.assertIn(phrase, ' '.join(sans['note']))
+        es.rafraichir_conception_electrique_devis(devis)
+        es.build_electrical_design(devis)
+        self.assertEqual((devis.electrical_design, devis.electrical_design_hash), (design, empreinte))
+        # Envoyé d'avant le lot : étude « Toiture » rangée sans marque — inchangée, empreinte comprise.
+        avant = self._au_sol_deux_options()
+        avant.statut, avant.date_envoi = 'envoye', '2026-12-01'
+        es.build_electrical_design(avant)
+        rangee, hash_avant = copy.deepcopy(avant.electrical_design), avant.electrical_design_hash
+        self.assertNotIn('groupes', rangee['source_entree'])
+        self.assertIn('pan « Toiture »', ' '.join(rangee['note']))
+        es.rafraichir_conception_electrique_devis(avant)
+        self.assertEqual((avant.electrical_design, avant.electrical_design_hash), (rangee, hash_avant))
+        toiture = co.figer_conceptions_des_options(avant)['sans_batterie']['design']
+        self.assertIn('pan « Toiture »', ' '.join(toiture['note']))
+
+    def test_champ_au_sol_brouillon_sans_etude_rangee_la_range_avant_la_bascule(self):
+        """ACAL2159 (D1) — brouillon champ au sol envoyé sans étude rangée (fiche complétée après
+        l'enregistrement des lignes) : l'envoi la range AVANT la bascule, marque comprise, et l'autre
+        option est figée sur les mêmes surfaces que l'aperçu du brouillon. Par ``geler_document_engage`` :
+        l'étude est lue à l'instant où le statut est écrit (rouge si l'appel manque ou suit la bascule)."""
+        from apps.ventes import conceptions_options as co
+
+        devis = self._au_sol_deux_options()
+        self.assertIsNone(devis.electrical_design)
+        vu = self._geler_jusqu_a_la_bascule(devis)
+        self.assertEqual(vu['design']['source_entree']['groupes'], 'surfaces')
+        self.assertTrue(vu['empreinte'])
+        devis.statut, devis.date_envoi = 'envoye', '2026-12-22'
+        sans = co.figer_conceptions_des_options(devis)['sans_batterie']['design']
+        self.assertIn('pan « Parking + Verger » (azimut 180°, inclinaison 20°)', ' '.join(sans['note']))
+
+    def _geler_jusqu_a_la_bascule(self, devis, *patches):
+        """Passe par ``geler_document_engage`` jusqu'à l'écriture du statut, et rend l'étude en
+        mémoire telle qu'elle est à cet instant (les étapes de base de la suite sont hors champ)."""
+        from contextlib import ExitStack
+        from unittest import mock
+
+        from apps.ventes.domain import envoi
+
+        class Bascule(Exception):
+            pass
+
+        vu = {}
+
+        def bascule(update_fields):
+            vu.update(statut=devis.statut, champs=update_fields, design=copy.deepcopy(devis.electrical_design),
+                      empreinte=devis.electrical_design_hash)
+            raise Bascule
+
+        devis.etude_params, devis.save = {}, bascule
+        with ExitStack() as pile:
+            pile.enter_context(mock.patch('apps.ventes.domain.tarification.exiger_approbation_remise'))
+            pile.enter_context(mock.patch('apps.ventes.horaire.productible_pose.base_a_ranger_a_l_envoi',
+                                          return_value=None))
+            pile.enter_context(mock.patch('apps.ventes.horaire.batterie_servie.bilan_a_ranger_a_l_envoi',
+                                          return_value=None))
+            for cible in patches:
+                pile.enter_context(cible)
+            with self.assertRaises(Bascule):
+                envoi.geler_document_engage(devis, None, statut='envoye')
+        self.assertEqual((vu['statut'], vu['champs']), ('envoye', ['statut', 'date_envoi']))
+        return vu
+
+    def test_champ_au_sol_etude_qui_echoue_n_arrete_pas_l_envoi(self):
+        """ACAL2159 (D1) — ``build_electrical_design`` lève (erreur de base après l'écriture en
+        mémoire) : le gel va jusqu'à la bascule, l'étude en mémoire est rendue telle qu'avant et
+        l'échec est journalisé avec la référence du devis."""
+        from unittest import mock
+
+        from django.db import DatabaseError
+
+        devis = self._au_sol_deux_options()
+
+        def echoue(d, **_):
+            d.electrical_design, d.electrical_design_hash = {'conformite': {}}, 'abc'
+            raise DatabaseError('écriture refusée')
+
+        with self.assertLogs('apps.ventes.services', level='WARNING') as journal:
+            vu = self._geler_jusqu_a_la_bascule(
+                devis, mock.patch('apps.ventes.electrical_service.build_electrical_design', side_effect=echoue))
+        self.assertEqual((vu['design'], vu['empreinte']), (None, None))
+        lignes = [ligne for ligne in journal.output if 'Étude électrique non rangée' in ligne]
+        self.assertEqual(len(lignes), 1)
+        self.assertIn('DEV-L-CHOIX-AVEC', lignes[0])
+
+    def test_toiture_sans_etude_rangee_rien_n_est_range_a_l_envoi(self):
+        """ACAL2159 (D1), portée — un brouillon de toiture sans étude rangée, pourtant dessinable :
+        l'envoi ne range rien (pas d'annexe ni de schéma que l'aperçu ne montrait pas). Un champ au
+        sol dont le compte diffère des lignes (repli « Toiture ») non plus."""
+        from apps.ventes import electrical_service as es
+        from apps.ventes.domain import envoi
+        from apps.ventes.tests.test_l_choix_avec_sld import _devis_deux_options_servables
+
+        toiture = _devis_deux_options_servables(n_panneaux=30)
+        toiture.statut, toiture.date_envoi = 'brouillon', None
+        self.assertTrue(es.conception_electrique_dessinable(toiture))
+        envoi.ranger_etude_avant_envoi(toiture)
+        self.assertEqual((toiture.electrical_design, toiture.electrical_design_hash), (None, None))
+        repli = self._au_sol_deux_options()
+        repli.roof_layout['poseSurfaces'][1]['engine'] = {'modules': 4}
+        envoi.ranger_etude_avant_envoi(repli)
+        self.assertEqual((repli.electrical_design, repli.electrical_design_hash), (None, None))
 
 
 class ZonesEtudeDuDevisTest(TestCase):

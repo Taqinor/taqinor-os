@@ -12,6 +12,7 @@
      * Photos → les photos de site (genres de `PhotoSite.Genre` : drone / oblique / sol)
        par `fileEnvoiPhotos.deposerOuMettreEnFile` (la file hors ligne existante).
    ========================================================================== */
+import { formatNumber } from '../../../lib/format'
 import { identiteCarte, villeDe } from '../CalepinageList.helpers'
 
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
@@ -191,6 +192,65 @@ export function cotesDuToit(zones) {
   }
 }
 
+const metresSaisis = (v) => {
+  const n = Number(versPoint(v))
+  return versPoint(v) !== '' && Number.isFinite(n) && n > 0 ? n : null
+}
+/** Deux cotes au dixième près : la même. */
+const memeCote = (a, b) => a !== null && b !== null && b !== undefined && Math.abs(a - b) < 0.1 - 1e-9
+
+/**
+ * P89-2 — le dessin et ses cotes disent LE MÊME toit. Le plan de l'atelier (10 × 6) portait les cotes du relevé
+ * (12,6 × 8,1) : quand le toit dessiné est un rectangle et que le relevé en donne d'autres cotes, le dessin est le
+ * rectangle RELEVÉ, à l'échelle, longueur à l'horizontale (là où sa cote est écrite), sans panneau.
+ * Ailleurs le plan de l'atelier reste, et une cote qui n'est pas la sienne n'est pas posée dessus (elle reste dans son champ).
+ * `debout` : le grand côté du plan est vertical, la cote de longueur se lit donc à droite.
+ */
+export function dessinDuReleve({ plan, cotesToit, longueur, largeur }) {
+  const [l, w] = [metresSaisis(longueur), metresSaisis(largeur)]
+  if (!plan) return { plan: null, source: null, debout: false, montrerLongueur: true, montrerLargeur: true }
+  const [memeL, memeW] = [memeCote(l, cotesToit?.[LONGUEUR]), memeCote(w, cotesToit?.[LARGEUR])]
+  if (l !== null && w !== null && !(memeL && memeW) && cotesToit?.[LONGUEUR] != null) {
+    return {
+      plan: {
+        pans: [[{ x: 0, y: 0 }, { x: l, y: 0 }, { x: l, y: w }, { x: 0, y: w }]],
+        modules: [], motifs: [], sansModules: true, minX: 0, maxX: l, minY: 0, maxY: w,
+      },
+      source: 'releve', debout: false, montrerLongueur: true, montrerLargeur: true,
+    }
+  }
+  return {
+    plan, source: 'atelier', debout: plan.maxY - plan.minY > plan.maxX - plan.minX,
+    montrerLongueur: memeL, montrerLargeur: memeW,
+  }
+}
+
+const cotesRelevees = (chaines) => [LONGUEUR, LARGEUR].map((nom) => metresSaisis(mesureDesChaines(chaines, nom)))
+/** Le relevé porte-t-il une longueur ou une largeur de toit ? */
+export const aDesCotesDeToit = (chaines) => cotesRelevees(chaines).some((v) => v !== null)
+// Une décimale au moins, deux au plus.
+const metresFr = (v) => formatNumber(v, { decimals: 2 }).replace(/0$/, '')
+
+/**
+ * P89-1 — la phrase qui dit que le relevé et le toit dessiné ne font pas les mêmes cotes, ou null (mêmes cotes, ou rien de
+ * comparable : aucune cote relevée, toit qui n'est pas un rectangle). Deux cotes relevées se comparent grand côté à grand
+ * côté ; une seule, à la cote du même nom. La pente n'est pas ici : le relevé l'écrit directement sur le pan.
+ */
+export function ecartReleveToit({ releveLe, chaines, zones }) {
+  const [l, w] = cotesRelevees(chaines)
+  const toit = cotesDuToit(zones)
+  if ((l === null && w === null) || toit?.[LONGUEUR] == null || toit[LARGEUR] == null) return null
+  const deux = l !== null && w !== null
+  const [grand, petit] = deux ? [Math.max(l, w), Math.min(l, w)] : [l, w]
+  const pareil = (v, t) => v === null || memeCote(v, t)
+  if (pareil(grand, toit[LONGUEUR]) && pareil(petit, toit[LARGEUR])) return null
+  const [, mois, jour] = String(releveLe ?? '').split('-')
+  const cotes = deux ? `${metresFr(grand)} × ${metresFr(petit)} m`
+    : `${l !== null ? 'longueur' : 'largeur'} ${metresFr(l ?? w)} m`
+  return `Relevé${jour ? ` du ${jour}/${mois}` : ''} : ${cotes} — le toit dessiné fait `
+    + `${metresFr(toit[LONGUEUR])} × ${metresFr(toit[LARGEUR])} m (vu de dessus)`
+}
+
 /** D'où vient la pente enregistrée sur le pan — jamais « mesurée » sans le capteur. */
 function provenancePente(zone) {
   const source = zone?.pitchSource
@@ -246,11 +306,11 @@ export function ligneProjet(detail) {
    les mesures tapées sont au brouillon (`useBrouillonReleve`) et rien ne part au retour du réseau. */
 export const PHRASES_HORS_LIGNE = {
   /** « Terminer » sans réseau : le relevé vient d'entrer dans la file. */
-  garde: 'Relevé gardé sur ce téléphone : il partira au retour du réseau.',
+  garde: 'Relevé gardé sur cet appareil : il partira au retour du réseau.',
   /** Le relevé terminé attend dans la file (`suffixe` : « (2 mesures) », ou rien). */
-  termine: (suffixe = '') => `Le relevé terminé est gardé sur ce téléphone${suffixe} : il partira dès le retour du réseau.`,
+  termine: (suffixe = '') => `Le relevé terminé est gardé sur cet appareil${suffixe} : il partira dès le retour du réseau.`,
   /** Rien en file : seul « Terminer » le garde pour l'envoi. */
-  aTerminer: '« Terminer le relevé » garde le relevé sur ce téléphone jusqu’au retour du réseau.',
+  aTerminer: '« Terminer le relevé » garde le relevé sur cet appareil jusqu’au retour du réseau.',
 }
 
 /** R82 O4 — ce que dit la flèche « Retour » hors ligne (elle garde le technicien sur son relevé), selon l'état RÉEL de
@@ -268,15 +328,15 @@ export function noteHorsLigne(enAttente, enLigne, releveEnFile = false, mesures 
   const n = Number(enAttente) || 0
   const m = Number(mesures) || 0
   const photos = n === 0 ? ''
-    : n === 1 ? '1 photo gardée sur ce téléphone. Elle partira dès le retour du réseau.'
-      : `${n} photos gardées sur ce téléphone. Elles partiront dès le retour du réseau.`
+    : n === 1 ? '1 photo gardée sur cet appareil. Elle partira dès le retour du réseau.'
+      : `${n} photos gardées sur cet appareil. Elles partiront dès le retour du réseau.`
   const compte = m === 1 ? '1 mesure' : `${m} mesures`
   let texte = ''
   if (releveEnFile) {
     texte = PHRASES_HORS_LIGNE.termine(m ? ` (${compte})` : '')
   } else if (m) {
-    texte = m === 1 ? '1 mesure gardée sur ce téléphone : elle s’enregistre avec « Terminer le relevé ».'
-      : `${m} mesures gardées sur ce téléphone : elles s’enregistrent avec « Terminer le relevé ».`
+    texte = m === 1 ? '1 mesure gardée sur cet appareil : elle s’enregistre avec « Terminer le relevé ».'
+      : `${m} mesures gardées sur cet appareil : elles s’enregistrent avec « Terminer le relevé ».`
   } else if (!enLigne) {
     texte = `Hors ligne : ${PHRASES_HORS_LIGNE.aTerminer}`
   }

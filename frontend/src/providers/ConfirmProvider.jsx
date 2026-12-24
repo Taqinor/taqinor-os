@@ -9,6 +9,7 @@ import {
 } from '../ui/AlertDialog'
 import { ConfirmContext } from './confirm-context'
 import { brancherDemandePasseOutre, texteDuDialogue } from '../lib/passeOutre'
+import { brancherConfirmation } from '../lib/demandeConfirmation'
 
 const DEFAULTS = {
   title: 'Confirmer l’action',
@@ -55,6 +56,8 @@ export function ConfirmProvider({ children }) {
     () => brancherDemandePasseOutre((message, effet) => confirm(texteDuDialogue(message, effet))),
     [confirm],
   )
+  // P95-04 — « Réviser » un devis accepté pose sa question par CE dialogue (`lib/demandeConfirmation.js`).
+  useEffect(() => brancherConfirmation(confirm), [confirm])
 
   return (
     <ConfirmContext.Provider value={value}>

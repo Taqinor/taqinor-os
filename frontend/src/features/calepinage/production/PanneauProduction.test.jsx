@@ -767,7 +767,9 @@ describe('PanneauProduction — simulation périmée (ACAL218)', () => {
     const divers = exempleContrat('calepinage', 'calepinage_parcours_guide', 'exemple').manque.at(-1)
     const { container } = render(<MemoryRouter><BandeauProvenanceProduction calepinageId={1} /><PanneauProduction calepinageId={1}
       parcours={{ etats: {}, manque: [{ ...divers, code: 'simulation_perimee', message: motif }] }} /></MemoryRouter>)
-    expect(await screen.findByTestId('calx48-perime')).toHaveTextContent(motif)
+    // La phrase datée inscrit sa présence dans un effet passif (`inscrirePeremptionDatee`) : la ligne non datée du bandeau se
+    // tait un rendu APRÈS l'apparition de la phrase. On lit l'écran posé, pas l'instant intermédiaire (course observée en CI).
+    await waitFor(() => { expect(screen.getByTestId('calx48-perime')).toHaveTextContent(motif); expect(screen.queryByTestId('cal-simulation-a-refaire')).toBeNull() })
     const feuilles = [...container.querySelectorAll('*')].filter((el) => el.children.length === 0)
     expect(feuilles.filter((el) => /périm|à refaire/i.test(el.textContent)).map((el) => el.textContent)).toEqual([motif])
     expect([...screen.getAllByRole('button', { name: /lancer|relanc|réessayer/i }), ...screen.queryAllByRole('link', { name: /relanc/i })]).toHaveLength(1)
@@ -1241,7 +1243,7 @@ describe('PanneauProduction — valeurs publiées (ACAL698)', () => {
     const texte = await screen.findByTestId('acal698-texte')
     expect(texte).toHaveTextContent('3 réglages utilisent des valeurs publiées, non mesurées sur ce chantier')
     // Item 15 — registre absent : le nom du profil de départ, jamais la clé brute.
-    expect(texte).toHaveTextContent('Poussière sur les panneaux, Perte des premières heures de soleil, Écarts entre panneaux')
+    expect(texte).toHaveTextContent('Poussière sur les panneaux, Vieillissement de la première année, Écarts entre panneaux')
     expect(texte).not.toHaveTextContent('salissure_mensuelle_pct')
     expect(screen.getByTestId('acal52-reglages-utilises')).not.toHaveAttribute('open')
     fireEvent.click(screen.getByTestId('acal698-voir-sources'))
@@ -1654,7 +1656,7 @@ describe('PanneauProduction — tuile couverture (ACAL709)', () => {
     cleanup()
     servirAutoconso((d) => { d.autoconsommation = null })
     rendre()
-    expect(await screen.findByTestId('acal709-couverture')).toHaveTextContent('Aucune consommation connue.')
+    expect(await screen.findByTestId('acal709-couverture')).toHaveTextContent('non servis par cette simulation') // la phrase de la tuile Guidé
   })
 })
 

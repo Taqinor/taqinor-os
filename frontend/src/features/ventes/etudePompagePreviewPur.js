@@ -235,6 +235,8 @@ export function construireCorpsPompage(etat) {
     options_cochees: Array.isArray(e.options_cochees)
       ? [...e.options_cochees] : [],
     taille: TAILLES.includes(e.taille) ? e.taille : 'recommandee',
+    // P99-12 — les panneaux dessinés dans l'atelier : le champ du devis.
+    champ: { nb_panneaux_pose: nombreOuNull(e.champ?.nb_panneaux_pose) },
   }
   if (nombreOuNull(e.lead) !== null) corps.lead = nombreOuNull(e.lead)
   if (nombreOuNull(e.devis) !== null) corps.devis = nombreOuNull(e.devis)
@@ -327,6 +329,7 @@ export function etatPompageEcran(saisie, ecran = {}) {
     alim: e.pompeAlim || '',
     type_pompe: e.pompeType || '',
     // AGQ26 — ville ET GPS du lead quand l'écran les a (jamais inventés).
+    champ: { nb_panneaux_pose: e.panneauxPose ?? null },
     localisation: { ville: e.ville || '', lat: e.lat ?? '', lon: e.lon ?? '' },
     distance_champ_m: e.pompeDistance ?? '',
     options_cochees: [...(s.options_cochees || [])],
@@ -430,7 +433,18 @@ export function messagePompeSansPrix(donnees) {
     + (autres.length ? ` Autres pompes qui conviendraient, aussi sans prix : ${autres.join(', ')}.` : '')
 }
 
+/** P99-16 — le devis en cours a des articles mais plus de variateur (rôle déclaré, sinon nom, comme le serveur). */
+export const PHRASE_SANS_VARIATEUR = 'Ce devis n’a plus de variateur : les chaînes ne peuvent pas être vérifiées.'
+export function devisSansVariateur(lignes, produits) {
+  const parId = new Map((produits || []).map((p) => [String(p.id), p]))
+  const articles = (lignes || [])
+    .filter((l) => l?.produit && !l.optionnelle && (l.typeLigne ?? 'produit') === 'produit')
+    .map((l) => parId.get(String(l.produit))).filter(Boolean)
+  return articles.length > 0 && !articles.some((p) => (p.role_pompage
+    ? p.role_pompage === 'variateur_pompage' : /variateur/i.test(p.nom || '')))
+}
+
 /** AGQ26 (C-AGQ-025) — le site du lead pour l'aperçu : ville de calcul + GPS, jamais inventés. */
 export function siteDuLead(villeCalcul, lead) {
-  return { ville: villeCalcul || '', lat: lead?.gps_lat ?? '', lon: lead?.gps_lng ?? '' }
+  return { ville: villeCalcul || '', lat: lead?.gps_lat ?? '', lon: lead?.gps_lng ?? '', panneauxPose: lead?.panneaux_atelier ?? null }
 }

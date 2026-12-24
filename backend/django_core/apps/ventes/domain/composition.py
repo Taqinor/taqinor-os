@@ -225,6 +225,12 @@ def avertissement_batterie_rupture_stock():
             'autre module batterie.')
 
 
+def avertissement_batterie_sans_onduleur():
+    """Lot 69 (D) — aucun onduleur à stockage compatible n'a été composé : la batterie ne part pas seule."""
+    return ('Aucun onduleur à batterie compatible au catalogue pour ce raccordement : '
+            'le devis a été composé SANS batterie.')
+
+
 def avertissement_batterie_plafond_banc():
     """BATHOMO/F3 (fondateur 26/08/2026) — message DISTINCT des deux
     précédents : des batteries compatibles ET en stock existent, mais
@@ -612,7 +618,7 @@ def composition_deux_optimiseurs(produits, *, panel_watt,
         batterie_imposee=batterie_designee,
         **commun)
     if (regles_2710 and kit_sans
-            and 'batterie' not in (getattr(kit_avec, 'roles', ()) or ())):
+            and not {'batterie', 'onduleur_hybride'} <= set(getattr(kit_avec, 'roles', ()) or ())):
         return _sans_option_avec(kit_sans, kit_avec, avertissements)
 
     def _taguees(kit):

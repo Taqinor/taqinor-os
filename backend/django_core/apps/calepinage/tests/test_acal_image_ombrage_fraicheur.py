@@ -35,6 +35,7 @@ from apps.roles.models import Role
 
 from .test_api_liste import BaseApiCalepinage, url_detail
 from .test_calx317_rapport_ombrage import LAYOUT_OMBRAGE, MATRICE_12X24
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 User = get_user_model()
 
@@ -67,7 +68,8 @@ class ImageOmbrageFraicheurTest(BaseApiCalepinage):
         self.calepinage.refresh_from_db()
         autonome = _html_du_rapport_ombrage(self.calepinage)
         section = section_ombrage.html_de_section(
-            {'resultat': {'calepinage': self.calepinage.pk}})
+            {'resultat': {'calepinage': self.calepinage.pk},
+             'company_id': self.calepinage.company_id})
         return autonome, section
 
     def _modifier_la_conception(self):

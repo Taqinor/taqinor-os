@@ -21,18 +21,44 @@ def bilan_batterie_du_calepinage(devis_id, company):
     return bilan_batterie_servi(devis_id, company)
 
 
+def bilan_sans_batterie_du_calepinage(devis_id, company):
+    """D-ACAL-324 — le bilan heure par heure du calepinage SANS batterie qui porte le devis
+    (``calepinage.services.batterie_devis``), en lecture seule ; ``None`` sinon."""
+    from apps.calepinage.services.batterie_devis import bilan_sans_batterie_servi
+    return bilan_sans_batterie_servi(devis_id, company)
+
+
+def bilan_sans_batterie_de_la_pose(calepinage_id, company):
+    """D-ACAL-324 — le même bilan lu par la conception du lead (aucun devis encore), sur le
+    calepinage de la société ; ``None`` sinon. Lecture seule."""
+    from apps.calepinage.services.batterie_devis import bilan_sans_batterie_de_la_pose as lire
+    return lire(calepinage_de_societe(calepinage_id, company) if calepinage_id else None)
+
+
+def lecture_sans_relance():
+    """D-ACAL-324 — le bloc ``with`` d'un contrôle en LECTURE SEULE : le calepinage est lu tel
+    que rangé, sans aucune relance mise en file (``devis_retenu.lecture_de_liste``)."""
+    from apps.calepinage.services.devis_retenu import lecture_de_liste
+    return lecture_de_liste()
+
+
 def refus_batterie_du_devis(devis_id, company):
     """C1 (lot 69, D-ACAL-311) — pour le contrôle avant envoi du calepinage, à côté de
     « un seul chiffre » : ``{cause, geste}`` quand le BROUILLON n'a pas pu lire la batterie
     du calepinage (ligne à régler, non bloquante), ``None`` sinon ou devis d'une autre
-    société. Lecture seule de l'étude rangée, rien n'est recalculé."""
+    société. D-ACAL-324 : ou, sans batterie, le bilan de la simulation (``sans_batterie``).
+    Lecture seule de l'étude rangée, rien n'est recalculé."""
     from .horaire.batterie_servie import refus_a_regler
+    from .horaire.bilan_sans_batterie import refus_sans_a_regler
     from .models import Devis
 
     if company is None or not devis_id:
         return None
     devis = Devis.objects.filter(company=company, pk=devis_id).first()
-    return refus_a_regler(devis) if devis is not None else None
+    if devis is None:
+        return None
+    sans = refus_sans_a_regler(devis)
+    return refus_a_regler(devis) or (dict(sans, sans_batterie=True) if sans else None)
 
 
 def conception_pour_lead(lead, company):
@@ -69,7 +95,7 @@ def conception_pour_lead(lead, company):
     dernier = tous.order_by('-date_creation', '-id').first()
     ouvert = _calepinage_ouvert_mesure(company, lead_id, avec_kwc=False)
     calepinage = ouvert['calepinage'] if ouvert else None
-    kwc = _kwc_de_la_conception(company, lead_id)
+    kwc, estime = _kwc_de_la_conception(company, lead_id)
 
     image_url = None
     if devis is not None and (devis.roof_image or '').strip():
@@ -77,8 +103,11 @@ def conception_pour_lead(lead, company):
         image_url = url_fichier_toiture_devis(devis.pk)
     # Clé ADDITIVE : le devis le plus récent du lead (statut : « vendus » ne se
     # dit que d'un devis accepté).
-    return {'kwc': kwc, 'image_url': image_url, 'calepinage': calepinage,
-            'devis': _devis_servi(dernier)}
+    servie = {'kwc': kwc, 'image_url': image_url, 'calepinage': calepinage,
+              'devis': _devis_servi(dernier)}
+    if estime:  # Y-3 — clé ADDITIVE : aucun panneau posé, ce kWc est un besoin estimé
+        servie['estime'] = True
+    return servie
 
 
 def _devis_servi(devis):
@@ -110,13 +139,15 @@ logger = logging.getLogger(__name__)
 def _kwc_de_la_conception(company, lead_id):
     """ACAL2021 — le kWc de l'option retenue de la conception COURANTE du lead
     (``kwc_de_la_conception_courante`` : une requête), ``None`` sans conception, en
-    refus ou sans valeur : jamais un kWc supposé."""
-    from .selectors_conception import kwc_de_la_conception_courante
-    brut = kwc_de_la_conception_courante(company, lead_id)
+    refus ou sans valeur : jamais un kWc supposé. Rend ``(kwc, estime)`` :
+    ``estime`` quand aucune pose ne donne la taille (besoin estimé, Y-3)."""
+    from .selectors_conception import _kwc_et_source_courants
+    brut, source = _kwc_et_source_courants(company, lead_id)
     try:
-        return float(brut) if brut not in (None, '') else None
+        kwc = float(brut) if brut not in (None, '') else None
     except (TypeError, ValueError):
-        return None
+        kwc = None
+    return kwc, kwc is not None and source not in ('pose', 'impose')
 
 
 def _calepinage_ouvert_mesure(company, lead_id, avec_kwc=True):
@@ -174,12 +205,10 @@ def calepinage_visible_pour(user, company, calepinage_id):
 def calepinage_du_devis(devis, company=None):
     """CAL28 — le calepinage qui PILOTE ce devis, ou ``None``.
 
-    Le lien inverse n'existait pas : la fiche devis ne savait pas qu'un
-    calepinage la pilote, alors que c'est lui qui porte les versions, les
-    variantes et la planche. Cette fonction est le pont — MINCE, en lecture
-    seule, et passant par ``apps.calepinage.selectors`` (import FONCTION-LOCAL
-    pour éviter le cycle au chargement) : ``ventes`` n'importe JAMAIS
-    ``apps.calepinage.models``.
+    Le lien inverse n'existait pas : la fiche devis ne savait pas qu'un calepinage la pilote, alors que c'est lui
+    qui porte les versions, les variantes et la planche. Cette fonction est le pont — MINCE, en lecture seule, et
+    passant par ``apps.calepinage.selectors`` (import FONCTION-LOCAL pour éviter le cycle au chargement) :
+    ``ventes`` n'importe JAMAIS ``apps.calepinage.models``.
 
     ``a_jour`` est une COMPARAISON DES DEUX EMPREINTES, jamais un recalcul de
     géométrie : le devis et son calepinage portent la même empreinte tant que
@@ -190,6 +219,7 @@ def calepinage_du_devis(devis, company=None):
     """
     from apps.calepinage.selectors import calepinage_du_devis as _lire
     from apps.calepinage.selectors import reference_calepinage
+    from .domain.choix_article import articles_en_ecart, ecart_avec_onduleur
 
     if devis is None:
         return None
@@ -199,7 +229,7 @@ def calepinage_du_devis(devis, company=None):
         return None
     pose = _conception_a_jour(devis, calepinage)
     pose = _pose_comparee_au_devis(devis, calepinage) if pose is None else pose  # rejeu 24 : ancien devis
-    a_jour = pose if pose is not True else _cablage_a_jour(devis, calepinage)
+    a_jour = pose if pose is not True else _chiffres_a_jour(devis, calepinage)
     return {
         'id': calepinage.pk,
         'titre': calepinage.titre or '',
@@ -208,9 +238,10 @@ def calepinage_du_devis(devis, company=None):
         'layout_hash': (calepinage.layout_hash or '') or None,
         'a_jour': a_jour,
         # Lot 53 — POURQUOI le devis n'est plus à jour, en mots (``None`` sinon) : le bandeau de l'édition.
-        'ecart': _ecart_en_mots(devis, calepinage, pose, a_jour),
+        'ecart': ecart_avec_onduleur(devis, calepinage, pose, a_jour, _ecart_en_mots(devis, calepinage, pose, a_jour)),
         # Rejeu 23 — devis sorti du brouillon : la pose de l'atelier diffère et pourquoi elle n'a pas été reprise.
         'non_reprise': _non_reprise(devis, calepinage) if a_jour is False and devis.statut != 'brouillon' else None,
+        'articles': articles_en_ecart(devis, calepinage) if a_jour is False else [],  # P98-03 : devis / calepinage
     }
 
 
@@ -284,7 +315,15 @@ def devis_a_jour(devis, calepinage):
     câblage a changé APRÈS le devis ⇒ ``False``. Base absente ou d'une autre source : l'ordre
     n'est pas prouvé, le verdict de la pose reste. Lecture seule : rien n'est écrit."""
     verdict = _conception_a_jour(devis, calepinage)
-    return verdict if verdict is not True else _cablage_a_jour(devis, calepinage)
+    return verdict if verdict is not True else _chiffres_a_jour(devis, calepinage)
+
+
+def _chiffres_a_jour(devis, calepinage):
+    """P94-01 — la pose étant à jour, le câblage (rejeu 16) puis les chiffres d'un brouillon
+    (``domain.concordance_calepinage``) concordent-ils ?"""
+    from .domain.concordance_calepinage import ecart_de_chiffres
+
+    return _cablage_a_jour(devis, calepinage) and ecart_de_chiffres(devis, calepinage) is None
 
 
 #: Lot 53 — les phrases du bandeau de l'édition d'un devis qui ne porte plus sa conception.
@@ -307,15 +346,20 @@ ECART_PRODUCTION = ("La conception a changé : des panneaux posés ont été rac
 
 
 def _ecart_en_mots(devis, calepinage, pose, a_jour):
-    """Lot 53 — la phrase qui dit POURQUOI ``a_jour`` est faux, ``None`` quand il ne l'est pas : la pose
-    a changé (le nombre de panneaux, quand les deux documents le disent et que le devis chiffre tout le
-    calepinage), sinon le câblage (:func:`_cablage_a_jour`). Lecture seule, aucun nombre inventé."""
+    """Lot 53 — POURQUOI ``a_jour`` est faux : la pose (le nombre de panneaux, quand les deux documents le disent),
+    sinon le câblage (:func:`_cablage_a_jour`), sinon la production (P94-01). À jour : un brouillon qui chiffre
+    une partie des panneaux le dit. Lecture seule, aucun nombre inventé."""
+    from .domain.concordance_calepinage import ecart_agricole, ecart_de_chiffres, ecart_de_selection
     if a_jour is not False:
-        return None
+        return ecart_de_selection(devis, calepinage) if a_jour else None
+    if dit := ecart_agricole(devis, calepinage):
+        return dit
     if pose is not False:
-        return ECART_PRODUCTION
+        # Le câblage d'abord (sa phrase dit la cause), puis P94-01 : la production.
+        if not _cablage_a_jour(devis, calepinage):
+            return ECART_PRODUCTION
+        return ecart_de_chiffres(devis, calepinage)
     from apps.ventes.quote_engine.builder import _compte_du_layout
-
     du_devis = _compte_du_layout(getattr(devis, 'roof_layout', None))
     du_calepinage = _compte_du_layout(getattr(calepinage, 'roof_layout', None))
     if (du_devis and du_calepinage and du_devis != du_calepinage
@@ -453,7 +497,7 @@ def lignes_produits_calepinage(devis):
         {'produit': ligne.produit, 'designation': ligne.designation,
          'quantite': ligne.quantite}
         for ligne in (devis.lignes
-                      .filter(type_ligne='produit', produit_id__isnull=False)
+                      .filter(type_ligne='produit', produit_id__isnull=False, optionnelle=False)
                       .exclude(variante='avec')
                       .select_related('produit')
                       .order_by('id'))
@@ -467,7 +511,9 @@ def cible_du_devis_agricole_du_lead(lead_id, company):
     récent QUI PORTE DES PANNEAUX (un brouillon vide plus récent ne masque pas un
     devis plus ancien), ou ``None``. La MÊME lecture que l'atelier devis
     (``cible_depuis_lignes``) : aucun second dimensionnement. Lecture seule,
-    bornée par ``company``."""
+    bornée par ``company``.
+
+    ``pompe`` : la ligne de pompe de CE devis (``_pompe_du_devis``) ou ``None``."""
     from .models import Devis
     from .selectors import devis_en_jeu
     from .services import cible_depuis_lignes
@@ -483,7 +529,28 @@ def cible_du_devis_agricole_du_lead(lead_id, company):
         if cible.get('panneaux'):
             return {'panneaux': int(cible['panneaux']), 'kwc': cible.get('kwc'),
                     'panel_watt': cible.get('panel_watt'),
-                    'devis': {'id': devis.pk, 'reference': devis.reference or ''}}
+                    'devis': {'id': devis.pk, 'reference': devis.reference or ''},
+                    'pompe': _pompe_du_devis(devis)}
+    return None
+
+
+def _pompe_du_devis(devis):
+    """La première ligne de POMPE du devis : ``{produit, designation, pompe_kw}``
+    ou ``None``. Lignes retenues (ni optionnelle, ni variante « avec »), rôle lu
+    par ``stock`` (``role_pompage_produit``). Aucun prix, jamais ``prix_achat``."""
+    from apps.stock.selectors import role_pompage_produit
+
+    lignes = (devis.lignes
+              .filter(type_ligne='produit', produit_id__isnull=False, optionnelle=False)
+              .exclude(variante='avec')
+              .select_related('produit', 'produit__categorie')
+              .order_by('id'))
+    for ligne in lignes:
+        if role_pompage_produit(ligne.produit) == 'pompe':
+            kw = ligne.produit.pompe_kw
+            return {'produit': ligne.produit_id,
+                    'designation': ligne.designation or ligne.produit.nom,
+                    'pompe_kw': float(kw) if kw else None}
     return None
 
 
@@ -551,11 +618,12 @@ def borne_dc_ac_du_moteur_devis(mode_installation=None):
 STATUTS_DEVIS_RECU = ('envoye', 'accepte')
 
 
-def conception_retenue_du_devis_id(devis_id, company):
+def conception_retenue_du_devis_id(devis_id, company, lus=None):
     """ACAL1950 — :func:`conception_retenue_du_devis` du devis ``devis_id``
     de ``company`` (``None`` s'il n'existe pas ou appartient à une autre
     société), en UNE requête quand le devis a des lignes (lignes, produit et
-    devis joints) : budget de requêtes des écrans du calepinage."""
+    devis joints) : budget de requêtes des écrans du calepinage. ``lus`` : la table
+    ``{pk: (devis, lignes)}`` où l'appelant garde ce qui vient d'être lu."""
     from .models import Devis, LigneDevis
 
     if not devis_id or company is None:
@@ -566,7 +634,16 @@ def conception_retenue_du_devis_id(devis_id, company):
              else Devis.objects.filter(pk=devis_id, company=company).first())
     if devis is not None:
         _garder_devis_lu(devis)
+        if lus is not None:
+            lus[devis.pk] = (devis, lignes)
     return conception_retenue_du_devis(devis, lignes=lignes) if devis is not None else None
+
+
+def conception_retenue_du_devis_precharge(devis):
+    """:func:`conception_retenue_du_devis_id` d'un devis dont l'appelant (une liste, borné à sa société) a
+    PRÉCHARGÉ les lignes et leur produit : même ordre des lignes, aucune requête pour les lire."""
+    _garder_devis_lu(devis)
+    return conception_retenue_du_devis(devis, lignes=sorted(devis.lignes.all(), key=lambda ligne: ligne.pk))
 
 
 def _cle_devis_lu(devis_id):
@@ -1057,7 +1134,8 @@ def production_annoncee_du_devis(devis_id, company):
     cree = getattr(devis, 'date_creation', None)
     jour = cree.date() if hasattr(cree, 'date') else cree
     return {'regles_a_jour': regles_au_moins(devis, REGLES_POSE_REELLE_2111),
-            'servie': base is not None, 'motif': motif,
+            # D-ACAL-325 : une base ESTIMÉE aux pans dessinés n'est pas une pose simulée servie
+            'servie': base is not None and base.get('source') != 'pose_dessinee', 'motif': motif,
             # D-ACAL-310 : base servie mais simulation incomplète (borne haute), lu sur le fait
             'incomplete': isinstance(base, dict) and base.get('complete') is False,
             'signe': devis_est_signe(devis),
@@ -1084,6 +1162,28 @@ def liaison_dc_tracee_ouverte(jour=None):
     from django.utils import timezone
 
     from .domain.regles_calcul import liaison_dc_tracee_ouverte as ouverte
+
+    return ouverte(jour if jour is not None else timezone.localdate())
+
+
+def longueurs_saisies_ouvertes(jour=None):
+    """Lot 73 (D4) — un calcul du calepinage fait le ``jour`` (aujourd'hui, fuseau du
+    projet, par défaut) compte-t-il les longueurs ``dc_m`` / ``ac_m`` saisies ? Voir
+    ``domain.regles_calcul.COUPURE_LONGUEURS_SAISIES``. Lecture pure."""
+    from django.utils import timezone
+
+    from .domain.regles_calcul import longueurs_saisies_ouvertes as ouvertes
+
+    return ouvertes(jour if jour is not None else timezone.localdate())
+
+
+def liaison_ac_tracee_ouverte(jour=None):
+    """Liaison AC tracée — un calcul du calepinage fait le ``jour`` (aujourd'hui, fuseau
+    du projet, par défaut) prend-il le tracé AC du plan ? Voir
+    ``domain.regles_calcul.COUPURE_LIAISON_AC_TRACEE``. Lecture pure."""
+    from django.utils import timezone
+
+    from .domain.regles_calcul import liaison_ac_tracee_ouverte as ouverte
 
     return ouverte(jour if jour is not None else timezone.localdate())
 
@@ -1204,6 +1304,20 @@ def devis_brouillon_pour_layout(company, lead_id, empreinte):
                     statut=Devis.Statut.BROUILLON, layout_hash=empreinte)
             .order_by('-date_creation')
             .first())
+
+
+def brouillons_des_leads(company, lead_ids):
+    """Liste des calepinages — les paires ``(lead, empreinte)`` (lead en texte) où
+    :func:`devis_brouillon_pour_layout` trouverait un brouillon, pour TOUS ``lead_ids`` en UNE
+    requête (mêmes filtres : société, actif, brouillon, empreinte renseignée)."""
+    from .models import Devis
+
+    ids = [pk for pk in lead_ids if pk]
+    if company is None or not ids:
+        return set()
+    return {(str(lead), empreinte) for lead, empreinte in Devis.objects.filter(
+        company=company, lead_id__in=ids, is_active=True, statut=Devis.Statut.BROUILLON,
+        layout_hash__gt='').values_list('lead_id', 'layout_hash').distinct()}
 
 
 # ── AOF164 — comparaison A/B du calepinage d'un devis (LECTURE SEULE) ───────
@@ -1339,17 +1453,19 @@ def devis_concevables(qs):
 
     La règle de statut est LUE dans la table de ``domain/modifiabilite``
     (geste CALEPINAGE, devis actif) — jamais recopiée ici ; s'y ajoutent les
-    deux exclusions propres à l'écran 3D : un devis agricole (pompage) et un
-    devis multi-villa (une ligne ``groupe_index >= 1``). Ne borne pas la
+    deux exclusions propres à l'écran 3D : un devis agricole ENVOYÉ (D-AGR-16 :
+    brouillon, il se conçoit) et un devis multi-villa (une ligne ``groupe_index >= 1``). Ne borne pas la
     société : l'appelant passe un queryset déjà scopé. Présence ici ⇔
     ``contexte_conception_devis(...)['modifiable']``.
     """
     from django.db.models import Exists, OuterRef
 
-    from .domain.modifiabilite import CALEPINAGE, GESTES
+    from .domain.modifiabilite import (
+        CALEPINAGE, GESTES, STATUTS_CONCEPTION_AGRICOLE_FIGEE)
     from .models import Devis, LigneDevis
     return (qs.filter(is_active=True, statut__in=GESTES[CALEPINAGE])
-            .exclude(mode_installation=Devis.ModeInstallation.AGRICOLE)
+            .exclude(mode_installation=Devis.ModeInstallation.AGRICOLE,
+                     statut__in=STATUTS_CONCEPTION_AGRICOLE_FIGEE)
             .exclude(Exists(LigneDevis.objects.filter(
                 devis=OuterRef('pk'), groupe_index__gte=1))))
 
@@ -1361,14 +1477,15 @@ def raison_lecture_seule_conception(devis):
     d'écriture du calepinage (``verrou.verifier_ecriture_autorisee``)."""
     from .domain.modifiabilite import (
         CALEPINAGE, RAISON_CONCEPTION_MULTI_VILLA, conception_hors_statut,
-        verdict as _verdict)
+        phrase_du_refus, verdict as _verdict)
     from .models import Devis
     if devis_concevables(Devis.objects.filter(pk=devis.pk)).exists():
         return ''
     if not _verdict(devis, CALEPINAGE)['modifiable']:
-        return ('Devis « %s » : le calepinage n\'est plus modifiable. Utilisez '
-                '« Réviser » pour en créer une nouvelle version.'
-                % devis.get_statut_display())
+        return phrase_du_refus(devis, (
+            'Devis « %s » : le calepinage n\'est plus modifiable. Utilisez '
+            '« Réviser » pour en créer une nouvelle version.'
+        ) % devis.get_statut_display())
     return conception_hors_statut(devis) or RAISON_CONCEPTION_MULTI_VILLA
 
 
@@ -1381,8 +1498,8 @@ def raison_lecture_seule_conception(devis):
 
 def passe_outre_conception(devis):
     """``True`` quand le Directeur franchit le gel par statut de la
-    conception de ce devis (en-tête, devis actif, ni agricole ni
-    multi-villa, vue qui suit la trace) — noté pour sa trace."""
+    conception de ce devis (en-tête, devis actif, pas multi-villa, vue qui
+    suit la trace) — noté pour sa trace."""
     from .domain.modifiabilite import passe_outre_conception as _franchie
     return _franchie(devis)
 
@@ -1396,14 +1513,15 @@ def marques_refus_conception(devis):
 
 def conception_franchissable(devis, user):
     """L'atelier s'ouvre-t-il à ``user`` sur ce devis figé ? ``True`` ssi son
-    seul gel est un gel par statut (devis ACTIF accepté, refusé ou expiré, ni
-    agricole ni multi-villa) ET que ``user`` est Directeur — l'écran lit ce
+    seul gel est un gel par statut (devis ACTIF accepté, refusé ou expiré, ou
+    agricole envoyé ; jamais multi-villa) ET que ``user`` est Directeur — l'écran lit ce
     booléen, il ne redéduit jamais la règle."""
     if devis is None:
         return False
     from core import passe_outre
-    from .domain.modifiabilite import conception_hors_statut, gel_par_statut
-    return bool(gel_par_statut(devis) and passe_outre.est_directeur(user)
+    from .domain.modifiabilite import (
+        CALEPINAGE, conception_hors_statut, gel_du_geste)
+    return bool(gel_du_geste(devis, CALEPINAGE) and passe_outre.est_directeur(user)
                 and not conception_hors_statut(devis))
 
 
@@ -1470,7 +1588,7 @@ def contexte_conception_devis(devis, company):
     ``'lead'`` (repli sur l'épingle/le contour posés au diagnostic) ou
     ``'none'``. ``modifiable`` est faux — avec une raison FRANÇAISE dans
     ``raison_lecture_seule`` — pour un devis sorti du cycle d'édition
-    (accepté/refusé/expiré), un devis agricole (pompage) et un devis
+    (accepté/refusé/expiré), un devis agricole envoyé et un devis
     multi-villa. ``raison_lecture_seule`` vaut ``''`` quand le devis est
     modifiable, jamais ``None``.
     """
@@ -1787,17 +1905,17 @@ def phase_saisie_du_lead(company, lead_id):
 
 def option_du_devis_pour_la_pose(company, lead_id, layout):
     """Rejeu 29 — l'option (``'sans'``, ``'avec'`` ou ``'les_deux'``) que « Générer le devis » compose pour
-    ``layout`` : la MÊME lecture que la création (``geometrie.scenario_du_layout``) ; une pose MUETTE lit
-    l'option du lead (D-ACAL-109), le lead n'est relu que dans ce cas."""
-    from apps.ventes.domain.geometrie import scenario_du_layout
+    ``layout`` : la MÊME lecture que la création (``geometrie.scenario_du_layout``) ; une pose sans choix
+    d'option (``geometrie.scenario_ambigu``) lit le lead (D-ACAL-109, M2), relu dans ce seul cas."""
+    from apps.ventes.domain.geometrie import scenario_ambigu, scenario_du_layout
 
     layout = layout if isinstance(layout, dict) else {}
     lead = None
-    if lead_id and not str(layout.get('scenario') or '').strip() and not layout.get('battery'):
+    if lead_id and scenario_ambigu(layout):
         from apps.crm.selectors import get_company_lead
 
         lead = get_company_lead(company, lead_id, avec_corbeille=True)
-    return scenario_du_layout(layout, lead=lead)
+    return scenario_du_layout(layout, lead=lead, company=company)
 
 
 #: Rejeu 29 (d) — LA raison d'un onduleur triphasé plus gros que la pose, servie à l'étape Électrique et à
@@ -1860,6 +1978,19 @@ def onduleurs_au_raccordement_du_lead(company, lead_id, produits):
     lead = get_company_lead(company, lead_id, avec_corbeille=True) if lead_id and produits else None
     phase = phase_et_isolement_pour_composer(lead)[0] if lead is not None else None
     return _vivier_onduleurs_par_phase(produits, phase)[0], phase
+
+
+def empreintes_du_materiel():
+    """Lot 69 — ``(marques épinglées, vivier onduleurs et batteries, lead, catalogue entier)`` : les empreintes de
+    ce que la composition lit pour choisir le matériel (``domain.catalogue``, ``domain.taille``,
+    ``conception.societe``), rendues au calepinage
+    par cette porte. Lecture seule, résolues à l'appel."""
+    from .conception.societe import empreinte_catalogue
+    from .domain.catalogue import empreinte_des_marques_preferees, empreinte_du_vivier_onduleurs_batteries
+    from .domain.taille import empreinte_du_lead_pour_le_materiel
+
+    return (empreinte_des_marques_preferees, empreinte_du_vivier_onduleurs_batteries,
+            empreinte_du_lead_pour_le_materiel, empreinte_catalogue)
 
 
 def conception_du_devis(devis_pk, company):

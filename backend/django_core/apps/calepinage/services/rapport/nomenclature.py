@@ -85,4 +85,15 @@ def html_de_section(contexte):
         # ACAL231 - un refus d'export dans une section de rapport est un
         # REFUS DE RAPPORT (400 nomme), jamais une 500.
         raise RapportRefuse(str(refus), champ='nomenclature') from refus
+    if contexte.get('pompage'):
+        lignes = [[_en_variateur(ligne[0]), *ligne[1:]] for ligne in lignes]
     return _html_de_table(entetes, lignes, langue)
+
+
+def _en_variateur(designation):
+    """En pompage, « Onduleur <nom> » se lit « Variateur <nom> » (jamais « Variateur Variateur … »)."""
+    texte = str(designation)
+    if not texte.startswith('Onduleur '):
+        return designation
+    reste = texte[len('Onduleur '):]
+    return reste if reste.casefold().startswith('variateur') else 'Variateur %s' % reste

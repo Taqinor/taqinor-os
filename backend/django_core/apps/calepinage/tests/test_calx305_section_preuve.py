@@ -116,15 +116,16 @@ class MargeNonMesureeTest(unittest.TestCase):
                               'rangee_critique': None,
                               'obstacle_critique': None}
         html = html_de_section(contexte(resultat))
-        self.assertEqual(html.count('non mesuré'), 4)
+        self.assertNotIn('non mesuré', html)  # R92-08 : ligne omise
         self.assertNotIn('<td>0</td>', html)
 
     def test_un_resultat_sans_regime_publie_reste_non_mesure(self):
         # `calepinage_resultat.json` ne publie ni `preuve`, ni `marges`,
         # ni les champs plats : aucune valeur n'est fabriquée pour autant.
         html = html_de_section(contexte(copy.deepcopy(RESULTAT_SANS_REGIME)))
-        self.assertEqual(html.count('non mesuré'), len(CLES_VERDICT)
-                         + len(CLES_MARGES))
+        self.assertNotIn('non mesuré', html)
+        self.assertNotIn('regime-preuve', html)
+        self.assertIn('Aucune preuve', html)
 
 
 class EncartTest(unittest.TestCase):
@@ -162,8 +163,22 @@ class AvertissementsTest(unittest.TestCase):
         resultat['avertissements'] = ['Simulation périmée : conception '
                                       'modifiée après le dernier calcul.']
         html = html_de_section(contexte(resultat))
-        self.assertIn('Avertissements du moteur', html)
+        self.assertIn('Points à noter', html)
         self.assertIn('Simulation périmée', html)
+
+    def test_r92_08_une_consigne_d_equipe_ne_sort_pas_au_client(self):
+        resultat = copy.deepcopy(RESULTAT_SANS_REGIME)
+        resultat['avertissements'] = [
+            'La météo est au pas de 60 min.',
+            'La continuité de la terre reste à cocher avant publication.',
+            'Courbe lue sur la conception du lead (version 4).',
+            "L'accès solaire de chaque panneau n'est pas calculé : lancez le "
+            "calcul des ombres du toit, aucune ombre n'est supposée d'ici là."]
+        html = html_de_section(contexte(resultat))
+        self.assertIn('pas de 60 min', html)
+        self.assertIn('aucune ombre', html)
+        for interne in ('cocher', 'lead', 'lancez', 'non mesur'):
+            self.assertNotIn(interne, html)
 
 
 class DansLeRapportTest(unittest.TestCase):
@@ -177,14 +192,14 @@ class DansLeRapportTest(unittest.TestCase):
         section = re.search(r'<section class="section-rapport" '
                             r'data-section="preuve">.*?</section>',
                             html, re.S).group(0)
-        self.assertIn('regime-preuve', section)
+        self.assertIn('Aucune preuve', section)
         self.assertIn('.regime-preuve th', html.split('</head>')[0])
         self.assertNotIn('<style>', html.split('</head>')[1])
 
 
 @tag('pdf')
 class RenduReelTest(unittest.TestCase):
-    """WeasyPrint + PyMuPDF réels — l'empreinte paraît UNE FOIS PAR PAGE."""
+    """WeasyPrint + PyMuPDF réels — aucune empreinte imprimée."""
 
     def setUp(self):
         try:
@@ -193,7 +208,7 @@ class RenduReelTest(unittest.TestCase):
         except Exception:  # bibliothèques natives absentes
             self.skipTest('WeasyPrint ou PyMuPDF indisponible sur ce poste')
 
-    def test_l_empreinte_paraît_une_fois_par_page_du_rapport(self):
+    def test_l_empreinte_ne_parait_pas_dans_le_rapport(self):
         import fitz
 
         from apps.calepinage.services.pack_technique import compter_pages
@@ -217,15 +232,8 @@ class RenduReelTest(unittest.TestCase):
             texte = '\n'.join(page.get_text() for page in document)
         finally:
             document.close()
-        # La marque courte de l'empreinte (`hash_court`) : le hash de
-        # l'échantillon commence par « abababab ».
-        # UNE fois par page (le pied courant, ``gabarit_document``) + UNE
-        # fois dans la table de la page de garde (« Empreinte d'entrée »,
-        # ``page_de_garde_html``) : jamais reposée dans le corps d'une section.
-        self.assertEqual(texte.count('abababab'), pages + 1,
-                         "l'empreinte n'apparaît pas une fois par page + une "
-                         "fois sur la garde (%d occurrences, %d pages)"
-                         % (texte.count('abababab'), pages))
+        # R92-08 : ni le pied ni la garde ne portent l'empreinte.
+        self.assertNotIn('abababab', texte)
 
 
 if __name__ == '__main__':  # pragma: no cover

@@ -5,7 +5,7 @@
    aucun code technique à l'écran, le pied et son bouton, la carte « au plus » du résultat incomplet. */
 import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent, waitFor, configure } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { exempleContrat } from '../../../../../test/fixtures/contractSamples'
 import { formatNumber } from '../../../../../lib/format'
@@ -29,7 +29,7 @@ import ventesApi from '../../../../../api/ventesApi'
 import EtapeResultats from './EtapeResultats'
 import CoqueAtelier from '../CoqueAtelier'
 import RedirectionOnglet from '../../RedirectionOnglet'
-import { formaterHeureBrouillon } from '../../contexteAtelier'
+import { formaterHeureBrouillon, formaterMomentCalcul } from '../../contexteAtelier'
 import { oublierLecturesServies } from './panneaux/lectures'
 import PanneauPertesUnifie from '../../PanneauPertesUnifie'
 
@@ -68,8 +68,9 @@ const rendre = (props = {}) => render(
   <MemoryRouter><EtapeResultats calepinageId={1} {...props} /><Lieu /></MemoryRouter>,
 )
 
+// Instabilité sous charge (1 test sur 153 rouge, un autre à chaque passe) : le premier rendu à froid d'un écran aussi lourd dépasse parfois l'attente par défaut (1 s) de waitFor/findBy. Plus de marge, aucune assertion relâchée.
 beforeEach(() => {
-  vi.clearAllMocks()
+  configure({ asyncUtilTimeout: 8000 }); vi.clearAllMocks()
   isolerLesLectures()
   oublierLecturesServies()
   calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
@@ -129,6 +130,15 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     expect(conso).toHaveTextContent('Aucune courbe de consommation horaire pour ce calepinage.')
     expect(tuiles).not.toHaveTextContent('non calculée')
     expect(tuiles).not.toHaveTextContent('0 %')
+  })
+
+  it('P94-02 — batterie du devis lié non simulée : la jauge garde sa part, la phrase et le geste servis à côté', async () => {
+    const servie = exempleContrat('calepinage', 'calepinage_resultat', 'batterie_du_devis_non_simulee')
+    servir({ ...COMPLET(), batterie_du_devis_non_simulee: servie })
+    rendre()
+    const conso = (await screen.findByTestId('cal-resultats-tuiles')).querySelector('[data-tuile="couverture"]')
+    expect(conso.querySelector('.cal-res-tuile-valeur').textContent.replace(/\s/g, ' ')).toBe('71 %')
+    expect(conso).toHaveTextContent(`${servie.phrase} ${servie.geste}`)
   })
 
   it('ACAL1631 — consommation absente sans motif servi : « — » et la phrase de repli de la tuile jumelle', async () => {
@@ -697,7 +707,7 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     const incomplete = (await screen.findAllByTestId('acal700-ligne')).find((l) => l.textContent.includes('onduleur'))
     expect(incomplete).not.toHaveTextContent('Aucun onduleur désigné')
     expect(incomplete).toHaveTextContent('Absent de la fiche du panneau')
-    expect(within(incomplete).getByRole('link', { name: 'Renseigner' }).getAttribute('href')).toContain('fiches')
+    expect(within(incomplete).getByRole('link', { name: 'Renseigner' }).getAttribute('href')).toBe('/stock')
     cleanup()
     // Un onduleur désigné (aucune ligne « matériel » à compléter) : le cas courant garde sa raison de fiche et « Renseigner ».
     servir(data)
@@ -1028,9 +1038,9 @@ describe('Étape Résultats — la simulation part seule (ACAL1987)', () => {
    la barre écoute le résultat publié par l'étape (même canal que le résumé Expert). */
 describe('Étape Résultats — le bandeau suit la fin du calcul (ACAL1653)', () => {
   // ACAL1653 (revue) — par la VRAIE coque : sa lecture de l'ouverture (`etatPropre`) primait sur la fin du calcul publiée.
-  it('fin de simulation : le bandeau de la coque dit l\'heure du calcul qui vient de finir, pas celle de la lecture d\'avant', async () => {
+  it.each(['à jour', 'partielle'])('fin de simulation (%s) : le bandeau de la coque dit l\'heure du calcul qui vient de finir, pas celle d\'avant', async (mot) => {
     const ancien = { ...COMPLET(), simulation_perimee: false, calcule_le: '2026-11-26T13:10:00Z' }
-    const recent = { ...COMPLET(), simulation_perimee: false, calcule_le: '2026-11-26T14:32:00Z' }
+    const recent = { ...ancien, calcule_le: '2026-11-26T14:32:00Z', avertissements: mot === 'partielle' ? ['10 panneaux sont câblés mais absents de la simulation : …'] : [] } // P95-12
     calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
     calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
     calepinageApi.calepinages.resultat
@@ -1045,7 +1055,7 @@ describe('Étape Résultats — le bandeau suit la fin du calcul (ACAL1653)', ()
       </MemoryRouter>,
     )
     await screen.findByTestId('cal-resultats-tuiles')
-    const attendu = `Simulation à jour · ${formaterHeureBrouillon('2026-11-26T14:32:00Z')}`
+    const attendu = `Simulation ${mot} · ${formaterMomentCalcul('2026-11-26T14:32:00Z')}`
     await waitFor(() => expect(screen.getByTestId('cal-etat-enregistrement')).toHaveTextContent(attendu))
     expect(screen.getByTestId('cal-etat-enregistrement')).not.toHaveTextContent(formaterHeureBrouillon('2026-11-26T13:10:00Z'))
   })
@@ -1656,14 +1666,16 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
       `Part de la consommation calculée pour la conception du lead : ${kwc(2.13)} — votre pose en compte ${kwc(d.pose.kwc)}.`))
   })
 
-  it('T4-X9-008 / ACAL2083 — même taille : la jauge garde la part servie (conception du jour, 55 %) et dit sa source, jamais les 53 % des énergies', async () => {
-    const base = COMPLET(), d = { ...base, conception: sans(), autoconsommation: { ...base.autoconsommation, taux_source: 'conception', taux_couverture: 0.553, definition: 'Taux lus sur la conception du lead (version 5, 16 panneaux).', energie: { ...base.autoconsommation.energie, autoconsomme_kwh: 5300, consommation_kwh: 10000 } } } // les nombres de test_conso_couv_auto::test_acal2083_… (énergies de la v3 : 53 %)
+  // D-ACAL-324 — les énergies simulées font 53 %, la conception du jour dit 55 % (les nombres de test_conso_couv_auto::test_acal2083_…) :
+  // sans batterie, la simulation à jour fait foi ; avec batterie, la part de la conception du jour reste. Chacune dit sa source.
+  it.each([['D-ACAL-324 — sans batterie', 53, 'pose', 0.53, 'Taux d’autoconsommation et couverture de la simulation heure par heure de cette pose.'], ['T4-X9-008 / ACAL2083 — avec batterie', 55, 'conception', 0.553, 'Taux lus sur la conception du lead (version 5, 16 panneaux).']])('%s, même taille : la jauge montre la part servie (%i %%) et dit sa source', async (_cas, part, taux_source, taux_couverture, definition) => {
+    const base = COMPLET(), d = { ...base, conception: sans(), autoconsommation: { ...base.autoconsommation, taux_source, taux_couverture, definition, energie: { ...base.autoconsommation.energie, apres_batterie: taux_source === 'conception', autoconsomme_kwh: 5300, consommation_kwh: 10000 } } }
     calepinageApi.calepinages.designContext.mockResolvedValue(contexteDeTaille(d.pose.kwc, d.pose.total_modules))
     servir(d)
     rendre()
     const tuile = await waitFor(() => { expect(calepinageApi.calepinages.designContext).toHaveBeenCalled(); return screen.getByTestId('cal-resultats-tuiles').querySelector('[data-tuile="couverture"]') })
     fireEvent.click(within(tuile).getByRole('button', { name: 'Pourquoi ce chiffre ?' }))
-    expect(tuile).toHaveTextContent(/^De la consommation\s*55\s*%\s*Pourquoi ce chiffre \?\s*Taux lus sur la conception du lead \(version 5, 16 panneaux\)\.$/)
+    expect(tuile.textContent.replace(/\s/g, '')).toBe(`De la consommation ${part} % Pourquoi ce chiffre ? ${definition}`.replace(/\s/g, ''))
   })
 
   /* Relecture E5 M2 — « porte le même chiffre » n'est dit que si la production RANGÉE par le devis (servie) l'égale. */
@@ -1772,7 +1784,7 @@ describe('ACAL1268 (D-ACAL-66 = outil_pose) — l’étape Résultats d’un lea
     expect(carte).toHaveTextContent('sans économies ni énergie du réseau')
     // Sans devis agricole servi : la création, dite comme telle.
     expect(within(carte).getByRole('link', { name: 'Créer le devis agricole' }))
-      .toHaveAttribute('href', `/ventes/devis/nouveau?lead=${contexte.calepinage.lead}`)
+      .toHaveAttribute('href', `/ventes/devis/nouveau?lead=${contexte.calepinage.lead}&calepinage=${contexte.calepinage.id}`)
     cleanup()
     servir(COMPLET())
     rendre({ contexte: { ...contexte, cible: { ...contexte.cible, devis_agricole: { id: 42, reference: 'DEV-AGR-42' } } } })
@@ -2406,8 +2418,8 @@ describe('O-1 — « Enregistré » seulement pour la pose que le serveur a enre
 
   it('ACAL2079 — la même scène MODIFIÉE : le brouillon est dit à part, « non enregistré : 14 panneaux »', async () => {
     monterEnTete(true)
-    await waitFor(() => expect(screen.getByTestId('cal-projet-sous-titre')).toHaveTextContent('non enregistré : 14 panneaux'))
-    expect(screen.getByTestId('cal-projet-sous-titre').textContent).toBe('non enregistré : 14 panneaux · enregistré : 12 panneaux · 8,64 kWc · 1 onduleur 10 kW') // 4ff3e22ef9
+    await waitFor(() => expect(screen.getByTestId('cal-projet-sous-titre')).toHaveTextContent('14 panneaux · 1 onduleur 10 kW — enregistré : 12 panneaux'))
+    expect(screen.getByTestId('cal-projet-sous-titre').textContent).toBe('14 panneaux · 1 onduleur 10 kW — enregistré : 12 panneaux · 8,64 kWc') // 4ff3e22ef9 ; ACAL2155 : valeur en cours d’abord
   })
 })
 
@@ -2456,13 +2468,13 @@ describe('Étape Résultats — mise en page de la coque (ACAL2076, ACAL2077)', 
     } finally { nettoyer() }
   })
 
-  it('ACAL1832 / lot 69 — Guidé : « Mois par mois » et « Du soleil au réseau » ont de 340 à 448 px selon la fenêtre (plus 300), ses cartes défilent seules en secours', () => {
+  it('ACAL1832 / lot 69 — Guidé : « Mois par mois » et « Du soleil au réseau » ont de 260 à 448 px selon la fenêtre (plus 300), ses cartes défilent seules en secours', () => {
     const { racine, nettoyer } = monter(`<div class="cal-coque" data-expert="0"><div class="cal-coque-plein"><div class="cal-coque-ecran-hote"><div class="cal-res" id="res">
       <section class="cal-res-milieu" id="milieu"><div class="cal-res-carte" id="carte"><div class="cal-res-graphe" id="graphe"></div></div></section>
       </div></div></div></div>`)
     try {
       const milieu = getComputedStyle(racine.querySelector('#milieu'))
-      expect(milieu.minHeight).toBe('340px')
+      expect(milieu.minHeight).toBe('260px')
       expect(milieu.maxHeight).toBe('448px')
       expect(getComputedStyle(racine.querySelector('#carte')).overflowY).toBe('auto')
       expect(getComputedStyle(racine.querySelector('#carte')).minHeight).toBe('0px')
@@ -2478,32 +2490,6 @@ describe('Étape Résultats — mise en page de la coque (ACAL2076, ACAL2077)', 
       expect(getComputedStyle(racine.querySelector('#milieu')).minHeight).toBe('448px')
       expect(getComputedStyle(racine.querySelector('#graphe')).minHeight).toBe('260px')
     } finally { nettoyer() }
-  })
-})
-
-/* Lot 25 (critique K, A2) — le résultat que l'étape Résultats relit n'est publié que s'il vaut pour la version COURANTE de la
-   pose (même porte que `relireResultatPartage`) : une lecture partie avant un enregistrement ne devient jamais « fraîche ». */
-describe('Étape Résultats — publication versionnée du résultat lu (critique K, A2)', () => {
-  it('une réponse partie avant un enregistrement n’est pas publiée ; la lecture repart sur la version courante', async () => {
-    const { ecouterResultat } = await import('../../simulationFraiche')
-    const ancienne = COMPLET()
-    ancienne.production.total.p50_kwh = 11111
-    const recente = COMPLET()
-    recente.production.total.p50_kwh = 22222
-    let rendreAncienne
-    calepinageApi.calepinages.resultat
-      .mockReturnValueOnce(new Promise((ok) => { rendreAncienne = ok }))
-      .mockResolvedValue({ data: recente })
-    declarerSource(1, '1|v1')
-    const publies = []
-    const arret = ecouterResultat(1, (r) => publies.push(r.production.total.p50_kwh))
-    rendre()
-    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1))
-    declarerSource(1, '1|v2') // un enregistrement survient pendant la lecture
-    rendreAncienne({ data: ancienne })
-    await waitFor(() => expect(publies).toContain(22222))
-    expect(publies).not.toContain(11111)
-    arret()
   })
 })
 

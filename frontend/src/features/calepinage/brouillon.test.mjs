@@ -17,8 +17,11 @@ import assert from 'node:assert/strict'
 import {
   construireCle, hacherLayout, lireBrouillon, ecrireBrouillon, effacerBrouillon,
   brouillonPertinent, creerGestionnaireBrouillon,
-  purgerBrouillonsOrphelins, memoriserReprise, consommerReprise, estPanneReseau,
+  memoriserReprise, consommerReprise, estPanneReseau,
 } from './brouillon.js'
+import { brouillonPerimeAProposer, effacerBrouillonsPerimes, rebaserBrouillonPerime } from './brouillonPerime.js'
+import { resumerBrouillon } from './brouillonResume.js'
+import { nomDeCetAppareil } from './commun/appareil.js'
 import { baseServeur, brouillonEcritParCePoste, brouillonLocalAProposer, creerStockageMiroir, empreinteSansVue, lireBrouillonServeur, libelleBrouillonPropose, nomCompletUtilisateur, sansVue, suivreGestes } from './brouillonServeur.js'
 import { documentContrat } from '../../test/fixtures/contractSamples.js'
 
@@ -243,7 +246,7 @@ test('demarrer — sans réglage : sondage de repli, notifierGeste reste directe
 
 /* ── T4-U4-025 — le brouillon serveur : aucun PUT sans changement, anti-rebond, jamais pendant un enregistrement ── */
 const PERIODE_SONDAGE_MS = 4000
-function atelierFactice({ obtenirLayout, enregistrementEnCours, referenceInitiale } = {}) {
+function atelierFactice({ obtenirLayout, enregistrementEnCours, referenceInitiale, aucunGeste } = {}) {
   const puts = []
   const deletes = []
   const { minuteur, tic } = minuteurFactice()
@@ -255,7 +258,7 @@ function atelierFactice({ obtenirLayout, enregistrementEnCours, referenceInitial
   const g = creerGestionnaireBrouillon({
     storage: miroir, calepinageId: 41, utilisateurId: 7, hashBase: 'h1',
     intervalleSecondes: null, // le produit : aucun réglage ⇒ sondage de repli
-    obtenirLayout, hacher: empreinteSansVue, enregistrementEnCours, referenceInitiale, minuteur,
+    obtenirLayout, hacher: empreinteSansVue, enregistrementEnCours, referenceInitiale, aucunGeste, minuteur,
   })
   const attendre = async (ms) => { for (let t = 0; t < ms; t += PERIODE_SONDAGE_MS) tic(1); await new Promise((r) => setImmediate(r)) }
   return { g, puts, deletes, attendre }
@@ -267,6 +270,23 @@ test('T4-U4-025 — atelier ouvert 60 s sans geste ⇒ 0 PUT brouillon', async (
   g.demarrer()
   await attendre(60_000)
   assert.equal(puts.length, 0)
+})
+
+test('ACAL1661 — ce que l’outil réécrit sans geste n’est pas un brouillon ; après un geste, la retouche l’est', async () => {
+  let doc = { zones: [{ id: 'z1' }] }
+  let geste = false
+  const { g, puts, attendre } = atelierFactice({ obtenirLayout: () => structuredClone(doc), aucunGeste: () => !geste })
+  g.demarrer()
+  doc = { zones: [{ id: 'z1', neededPanels: 9 }] }
+  await attendre(20_000)
+  assert.equal(g.enregistrerMaintenant(), false)
+  assert.equal(puts.length, 0)
+  geste = true
+  await attendre(20_000) // le geste seul ne fait rien partir : la réécriture d'avant est déjà la référence
+  assert.equal(puts.length, 0)
+  doc = { zones: [{ id: 'z1', neededPanels: 12 }] }
+  await attendre(20_000)
+  assert.equal(puts.length, 1)
 })
 
 test('T4-U4-025 — un document qui change à CHAQUE lecture (horodatage recalculé) n’envoie pas un PUT par tic', async () => {
@@ -489,29 +509,173 @@ test('premier tic sans geste → aucune écriture (les deux modes)', () => {
   }
 })
 
-test('clé = empreinte serveur, purge des autres clés', () => {
+test('R105-2 — le dossier a changé ailleurs : le brouillon n’est plus purgé en silence, il est proposé « modifié depuis »', () => {
   const storage = stockageFactice()
   const empreinte = 'a'.repeat(64)
+  const ids = { calepinageId: 41, utilisateurId: 7 }
   // Le jeton SERVEUR (design-context / réponse d'écriture) est la clé, tel quel.
-  const courante = construireCle({ calepinageId: 41, utilisateurId: 7, hashBase: empreinte })
+  const courante = construireCle({ ...ids, hashBase: empreinte })
   assert.equal(courante, `calepinage_brouillon:41:7:${empreinte}`)
-  const perimee = construireCle({ calepinageId: 41, utilisateurId: 7, hashBase: 'b'.repeat(64) })
+  const perimee = construireCle({ ...ids, hashBase: 'b'.repeat(64) })
+  const plusVieille = construireCle({ ...ids, hashBase: 'e'.repeat(64) })
+  const identique = construireCle({ ...ids, hashBase: 'f'.repeat(64) })
   const autreUtilisateur = construireCle({ calepinageId: 41, utilisateurId: 8, hashBase: 'c'.repeat(64) })
   const autreCalepinage = construireCle({ calepinageId: 42, utilisateurId: 7, hashBase: 'd'.repeat(64) })
-  for (const cle of [courante, perimee, autreUtilisateur, autreCalepinage]) {
-    ecrireBrouillon(storage, cle, { zones: [] })
-  }
-  assert.equal(purgerBrouillonsOrphelins({
-    storage, calepinageId: 41, utilisateurId: 7, hashBase: empreinte,
-  }), 1)
-  assert.ok(lireBrouillon(storage, courante))
-  assert.equal(lireBrouillon(storage, perimee), null)
+  const servi = { zones: [{ id: 'z1' }] }
+  const monTravail = { zones: [{ id: 'z1' }, { id: 'z2' }] }
+  ecrireBrouillon(storage, perimee, monTravail, '2026-12-20T10:00:00.000Z')
+  ecrireBrouillon(storage, plusVieille, { zones: [{ id: 'vieux' }] }, '2026-12-19T10:00:00.000Z')
+  ecrireBrouillon(storage, identique, { zones: [{ id: 'z1' }] }, '2026-12-21T10:00:00.000Z') // rien de non enregistré
+  for (const cle of [autreUtilisateur, autreCalepinage]) ecrireBrouillon(storage, cle, { zones: [] })
+  const propose = brouillonPerimeAProposer({ storage, ...ids, hashBase: empreinte, layoutServi: servi })
+  // Le plus récent qui porte un travail non enregistré ; il dit qu'il date d'avant le changement.
+  assert.deepEqual(propose, { layout: monTravail, horodatage: '2026-12-20T10:00:00.000Z', perime: true })
+  // Rien n'a été retiré sans le dire — sauf la copie IDENTIQUE au document servi, qui ne portait rien.
+  assert.ok(lireBrouillon(storage, perimee))
+  assert.ok(lireBrouillon(storage, plusVieille))
+  assert.equal(lireBrouillon(storage, identique), null)
   assert.ok(lireBrouillon(storage, autreUtilisateur))
   assert.ok(lireBrouillon(storage, autreCalepinage))
-  // Storage défaillant : 0, jamais une exception.
-  assert.equal(purgerBrouillonsOrphelins({
-    storage: stockageQuiLeve(), calepinageId: 41, utilisateurId: 7, hashBase: empreinte,
-  }), 0)
+  // Aucun brouillon d'une autre empreinte : rien à proposer. Storage défaillant : `null`, jamais une exception.
+  assert.equal(brouillonPerimeAProposer({ storage: stockageFactice(), ...ids, hashBase: empreinte, layoutServi: servi }), null)
+  assert.equal(brouillonPerimeAProposer({ storage: stockageQuiLeve(), ...ids, hashBase: empreinte, layoutServi: servi }), null)
+})
+
+test('R105-2 — les deux gestes : « reprendre sur la nouvelle version » re-range le brouillon sous l’empreinte servie, « effacer » retire le proposé', () => {
+  const ids = { calepinageId: 41, utilisateurId: 7 }
+  const [ancienne, nouvelle] = ['b'.repeat(64), 'a'.repeat(64)]
+  const monTravail = { zones: [{ id: 'z1' }, { id: 'z2' }] }
+  const preparer = () => {
+    const storage = stockageFactice()
+    ecrireBrouillon(storage, construireCle({ ...ids, hashBase: ancienne }), monTravail, '2026-12-20T10:00:00.000Z')
+    ecrireBrouillon(storage, construireCle({ calepinageId: 41, utilisateurId: 8, hashBase: ancienne }), { zones: [] })
+    return storage
+  }
+  // Reprendre : le même brouillon (même date), sous la clé de la version servie ; un rechargement le retrouve.
+  let storage = preparer()
+  const ecrits = []
+  const estBrouillon = (cle) => cle.startsWith('calepinage_brouillon:')
+  const miroir = {
+    getItem: storage.getItem,
+    setItem: (cle, v) => { if (estBrouillon(cle)) ecrits.push(cle); storage.setItem(cle, v) },
+    // Le miroir n'efface AUCUN brouillon : son effacement partirait au serveur après la copie tout juste renvoyée.
+    removeItem: (cle) => { assert.equal(estBrouillon(cle), false); storage.removeItem(cle) },
+  }
+  assert.equal(rebaserBrouillonPerime({ storage, miroir, ...ids, hashBase: nouvelle }, { layout: monTravail, horodatage: '2026-12-20T10:00:00.000Z', perime: true }), true)
+  assert.deepEqual(lireBrouillon(storage, construireCle({ ...ids, hashBase: nouvelle })), { layout: monTravail, horodatage: '2026-12-20T10:00:00.000Z' })
+  assert.deepEqual(ecrits, [construireCle({ ...ids, hashBase: nouvelle })]) // parti par le miroir : la copie serveur suit
+  assert.equal(lireBrouillon(storage, construireCle({ ...ids, hashBase: ancienne })), null)
+  assert.equal(brouillonPerimeAProposer({ storage, ...ids, hashBase: nouvelle, layoutServi: { zones: [] } }), null)
+  // Effacer (geste choisi) : le brouillon PROPOSÉ part ; celui d'un collègue reste.
+  storage = preparer()
+  assert.equal(effacerBrouillonsPerimes({ storage, ...ids, hashBase: nouvelle }, { layout: monTravail, horodatage: '2026-12-20T10:00:00.000Z', perime: true }), 1)
+  assert.equal(lireBrouillon(storage, construireCle({ ...ids, hashBase: ancienne })), null)
+  assert.ok(lireBrouillon(storage, construireCle({ calepinageId: 41, utilisateurId: 8, hashBase: ancienne })))
+})
+
+test('Constat 2 — la reprise porte son empreinte de base et sa date : consommée sur le même document, écartée après un enregistrement', () => {
+  const storage = stockageFactice()
+  const ids = { calepinageId: 41, utilisateurId: 7 }
+  const layout = { zones: [{ id: 'z9' }] }
+  const horodatage = '2026-12-20T10:00:00.000Z'
+  assert.equal(memoriserReprise(storage, ids, layout, { base: 'a'.repeat(64), horodatage }), true)
+  assert.deepEqual(consommerReprise(storage, ids, { base: 'a'.repeat(64) }), { layout, base: 'a'.repeat(64), horodatage })
+  // Restée en attente pendant qu'un enregistrement change le document servi : l'ANCIEN dessin n'est pas chargé, ni gardé.
+  memoriserReprise(storage, ids, layout, { base: 'a'.repeat(64), horodatage })
+  assert.equal(consommerReprise(storage, ids, { base: 'b'.repeat(64) }), null)
+  assert.equal(consommerReprise(storage, ids, { base: 'a'.repeat(64) }), null, 'écartée pour de bon')
+  // Une reprise d'avant ce champ (sans base) ne prouve pas sur quoi elle porte : écartée aussi.
+  memoriserReprise(storage, ids, layout)
+  assert.equal(consommerReprise(storage, ids, { base: 'a'.repeat(64) }), null)
+})
+
+test('Constat 9 — « Effacer » ou « Reprendre » UN brouillon périmé ne retire que lui : les autres sont proposés à leur tour', () => {
+  const ids = { calepinageId: 41, utilisateurId: 7 }
+  const [cleA, cleB] = ['b', 'c'].map((c) => construireCle({ ...ids, hashBase: c.repeat(64) }))
+  const hashBase = 'a'.repeat(64)
+  for (const geste of ['effacer', 'reprendre']) {
+    const storage = stockageFactice()
+    ecrireBrouillon(storage, cleA, { zones: [{ id: 'recent' }] }, '2026-12-20T10:00:00.000Z')
+    ecrireBrouillon(storage, cleB, { zones: [{ id: 'autre-travail' }] }, '2026-12-19T10:00:00.000Z')
+    const propose = brouillonPerimeAProposer({ storage, ...ids, hashBase })
+    assert.equal(propose.layout.zones[0].id, 'recent')
+    if (geste === 'effacer') effacerBrouillonsPerimes({ storage, ...ids, hashBase }, propose)
+    else assert.equal(rebaserBrouillonPerime({ storage, ...ids, hashBase }, propose), true)
+    assert.equal(lireBrouillon(storage, cleA), null, `${geste} : le proposé quitte son ancienne clé`)
+    assert.equal(brouillonPerimeAProposer({ storage, ...ids, hashBase })?.layout.zones[0].id, 'autre-travail', `${geste} : l’autre reste proposable`)
+  }
+})
+
+test('Constats 3 et 4 — le brouillon trouvé à l’ouverture, non choisi, n’est ni écrasé par le travail en cours ni effacé par un enregistrement', async () => {
+  const base = stockageFactice()
+  const appels = []
+  const storage = creerStockageMiroir({
+    base, calepinageId: 31, envoyer: (_id, corps) => { appels.push(`PUT ${corps.layout.zones[0].id}`) }, effacer: () => { appels.push('DELETE') },
+  })
+  const { minuteur } = minuteurFactice()
+  let layout = { zones: [] }
+  const gestionnaire = creerGestionnaireBrouillon({ storage, calepinageId: 31, utilisateurId: 7, hashBase: 'E1', obtenirLayout: () => layout, minuteur, fenetre: null })
+  ecrireBrouillon(base, gestionnaire.cle, { zones: [{ id: 'propose' }] }, '2026-10-05T09:00:00.000Z', 'toit')
+  const copies = (id) => [...base._donnees].filter(([, v]) => v.includes(`"${id}"`)).map(([cle]) => cle)
+  gestionnaire.demarrer()
+  assert.deepEqual(copies('propose'), [gestionnaire.cle], 'ouvrir n’écrit rien')
+  for (const id of ['courant-1', 'courant-2']) { layout = { zones: [{ id }] }; assert.equal(gestionnaire.notifierGeste(), true) }
+  assert.deepEqual(copies('courant-2'), [gestionnaire.cle], 'le travail en cours garde son filet normal')
+  assert.equal(copies('courant-1').length, 0)
+  assert.equal(copies('propose').length, 1, 'le proposé est rangé à part')
+  assert.equal(gestionnaire.effacerEtAmorcer(layout), true)
+  assert.equal(copies('courant-2').length, 0)
+  assert.equal(copies('propose').length, 1, 'enregistrer n’efface pas un brouillon non choisi')
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(appels.filter((a) => a.includes('propose')), [], 'la copie à part ne part jamais au serveur')
+  assert.equal(appels.at(-1), 'DELETE')
+})
+
+test('Constats 3 et 4 — stockage plein : le brouillon proposé ne peut pas être rangé à part ⇒ il n’est pas écrasé, et c’est dit', () => {
+  const base = stockageFactice()
+  const ecrireVraiment = base.setItem
+  let plein = true
+  base.setItem = (cle, valeur) => { if (plein && cle.includes('_garde:')) throw new Error('QuotaExceededError'); ecrireVraiment(cle, valeur) }
+  const dits = []
+  const storage = creerStockageMiroir({ base, calepinageId: 32, signaler: (m) => dits.push(m) })
+  const { minuteur } = minuteurFactice()
+  let layout = { zones: [] }
+  const gestionnaire = creerGestionnaireBrouillon({ storage, calepinageId: 32, utilisateurId: 7, hashBase: 'E1', obtenirLayout: () => layout, minuteur, fenetre: null })
+  ecrireBrouillon(base, gestionnaire.cle, { zones: [{ id: 'propose' }] }, '2026-10-05T09:00:00.000Z')
+  gestionnaire.demarrer()
+  layout = { zones: [{ id: 'courant' }] }
+  assert.equal(gestionnaire.notifierGeste(), false)
+  assert.equal(lireBrouillon(base, gestionnaire.cle).layout.zones[0].id, 'propose')
+  assert.match(dits.at(-1), /stockage de ce navigateur est plein/)
+  plein = false // de la place : le même travail part, la phrase est levée
+  assert.equal(gestionnaire.notifierGeste(), true)
+  assert.equal(lireBrouillon(base, gestionnaire.cle).layout.zones[0].id, 'courant')
+  assert.equal(dits.at(-1), null)
+})
+
+test('R105-2 — enregistrer dans un onglet n’efface pas le brouillon écrit par un AUTRE onglet (même navigateur, même clé)', () => {
+  const storage = stockageFactice()
+  const commun = { storage, calepinageId: 41, utilisateurId: 7, hashBase: 'srv', intervalleSecondes: null }
+  let layoutA = { zones: [{ id: 'z1' }] }
+  let layoutB = { zones: [{ id: 'z1' }] }
+  const ongletA = creerGestionnaireBrouillon({ ...commun, obtenirLayout: () => layoutA })
+  const ongletB = creerGestionnaireBrouillon({ ...commun, obtenirLayout: () => layoutB })
+  ongletA.demarrer(); ongletB.demarrer()
+  layoutA = { zones: [{ id: 'z1' }, { id: 'travail-de-A' }] }
+  assert.equal(ongletA.notifierGeste(), true)
+  // B enregistre SON document (un autre) : le brouillon de A, que B n'a ni écrit ni vu à son ouverture, reste.
+  layoutB = { zones: [{ id: 'z1' }, { id: 'travail-de-B' }] }
+  ongletB.effacerEtAmorcer(layoutB)
+  assert.deepEqual(lireBrouillon(storage, ongletA.cle)?.layout, layoutA)
+  // Témoins : son PROPRE brouillon s'efface à l'enregistrement ; un brouillon déjà là à l'ouverture aussi (P87-3).
+  assert.equal(ongletA.effacerEtAmorcer(layoutA), true)
+  assert.equal(lireBrouillon(storage, ongletA.cle), null)
+  ecrireBrouillon(storage, ongletA.cle, { zones: [{ id: 'vu-a-l-ouverture' }] }, '2026-12-01T08:00:00.000Z')
+  const ongletC = creerGestionnaireBrouillon({ ...commun, obtenirLayout: () => layoutB })
+  ongletC.demarrer()
+  assert.equal(ongletC.effacerEtAmorcer(layoutB), true)
+  assert.equal(lireBrouillon(storage, ongletC.cle), null)
+  for (const g of [ongletA, ongletB, ongletC]) g.arreter()
 })
 
 test('reprise — mémorisée puis consommée UNE fois au boot suivant', () => {
@@ -545,6 +709,7 @@ test('ACAL400 — le miroir écrit en local ET envoie au serveur, puis efface de
       let n = 0
       return () => (n++ === 0 ? { zones: [] } : layout)
     })(),
+    obtenirEtape: () => CONTRAT_BROUILLON.corps_ecriture.etape, // R105-5 — le corps du contrat porte l'étape
     minuteur: { definir: () => 1, annuler: () => {} },
   })
   g.demarrer() // amorce : aucune écriture
@@ -579,18 +744,22 @@ test('ACAL400 — « aucun-document » part comme l’empreinte vide ; les autre
   assert.deepEqual(envois, [{ layout: { zones: [] }, horodatage: 't', base_empreinte: '' }])
 })
 
-test('ACAL400 — lecture serveur : exemple ⇒ proposé (serveur), exemple_vide ou base différente ⇒ null', async () => {
+test('ACAL400 — lecture serveur : exemple ⇒ proposé (serveur), exemple_vide ⇒ null ; base différente ⇒ proposé « modifié depuis » (R105-2)', async () => {
   const exemple = CONTRAT_BROUILLON.exemple
   const lire = (donnees) => () => Promise.resolve({ data: donnees })
   const propose = await lireBrouillonServeur({
     lire: lire(exemple), calepinageId: 41, hashBase: exemple.base_empreinte,
   })
-  assert.deepEqual(propose, { layout: exemple.layout, horodatage: exemple.horodatage, serveur: true })
+  assert.deepEqual(propose, { layout: exemple.layout, horodatage: exemple.horodatage, serveur: true, etape: exemple.etape })
   assert.equal(await lireBrouillonServeur({
     lire: lire(CONTRAT_BROUILLON.exemple_vide), calepinageId: 41, hashBase: exemple.base_empreinte,
   }), null)
-  assert.equal(await lireBrouillonServeur({
+  // R105-2 — le document a changé ailleurs : le brouillon n'est plus caché, il se dit d'avant le changement.
+  assert.deepEqual(await lireBrouillonServeur({
     lire: lire(exemple), calepinageId: 41, hashBase: 'autre-empreinte',
+  }), { layout: exemple.layout, horodatage: exemple.horodatage, serveur: true, perime: true, etape: exemple.etape })
+  assert.equal(await lireBrouillonServeur({
+    lire: lire(exemple), calepinageId: 41, hashBase: 'autre-empreinte', layoutServi: exemple.layout,
   }), null)
   assert.equal(await lireBrouillonServeur({
     lire: () => Promise.reject(new Error('réseau')), calepinageId: 41, hashBase: 'x',
@@ -1031,4 +1200,143 @@ test('ACAL400 — deux miroirs successifs partageant le même `signaler` : le pr
   neuf.setItem(cle, corps)
   await new Promise((r) => setTimeout(r, 0))
   assert.deepEqual(dits, [phrase, null])
+})
+
+test('P88-Y2 — page fermée avant le sondage : le brouillon est écrit tout de suite, plus rien après arreter()', () => {
+  const storage = stockageFactice()
+  const { minuteur } = minuteurFactice()
+  const fenetre = Object.assign(new EventTarget(), { document: { visibilityState: 'visible' } })
+  let layout = { zones: [] }
+  const gestionnaire = creerGestionnaireBrouillon({
+    storage, calepinageId: 1, utilisateurId: 2, hashBase: 'h', obtenirLayout: () => layout, minuteur, fenetre,
+  })
+  gestionnaire.demarrer()
+  layout = { zones: [{ id: 'z1' }] } // le tracé vient d'être fermé : aucun tic n'a encore passé
+  fenetre.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(storage._donnees.size, 0, 'page toujours visible : rien')
+  fenetre.dispatchEvent(new Event('pagehide'))
+  assert.equal(storage._donnees.size, 1)
+  gestionnaire.arreter()
+  gestionnaire.effacer()
+  layout = { zones: [{ id: 'z2' }] }
+  fenetre.dispatchEvent(new Event('pagehide'))
+  assert.equal(storage._donnees.size, 0)
+})
+
+test('Constat 6 — quitter l’atelier (démontage) écrit ce qui a changé depuis la dernière écriture, une fois, et rien sans geste', async () => {
+  const ouvrir = (calepinageId) => {
+    const etat = { layout: { zones: [] }, suivi: { geste: false } }
+    const storage = stockageFactice()
+    let ecritures = 0
+    const { setItem } = storage
+    storage.setItem = (cle, valeur) => { if (cle.startsWith('calepinage_brouillon:')) ecritures += 1; setItem(cle, valeur) }
+    const fenetre = new EventTarget()
+    const gestionnaire = creerGestionnaireBrouillon({
+      storage, calepinageId, utilisateurId: 2, hashBase: 'h', obtenirLayout: () => etat.layout, minuteur: minuteurFactice().minuteur, fenetre,
+      aucunGeste: () => etat.suivi?.geste === false, // comme l'écran : son suivi est retiré AVANT l'arrêt du gestionnaire
+    })
+    gestionnaire.demarrer()
+    return { etat, storage, fenetre, gestionnaire, ecritures: () => ecritures }
+  }
+  const a = ouvrir(51)
+  a.fenetre.dispatchEvent(new Event('pointerdown')); a.etat.suivi.geste = true
+  await new Promise((r) => setTimeout(r, 0))
+  a.etat.layout = { zones: [{ id: 'dernier-trace' }] } // aucun tic avant de partir
+  a.etat.suivi = null
+  a.gestionnaire.arreter(); a.gestionnaire.arreter()
+  assert.equal(lireBrouillon(a.storage, a.gestionnaire.cle)?.layout.zones[0].id, 'dernier-trace')
+  assert.equal(a.ecritures(), 1)
+  // Sans geste, ce que l'outil réécrit tout seul n'est pas un travail à garder.
+  const b = ouvrir(52)
+  b.etat.layout = { zones: [{ id: 'recalcul' }] }
+  b.etat.suivi = null
+  b.gestionnaire.arreter()
+  assert.equal(b.ecritures(), 0)
+  // Rien de neuf depuis la dernière écriture : aucune écriture de plus. Jamais démarré : rien.
+  const c = ouvrir(53)
+  c.etat.suivi.geste = true
+  c.etat.layout = { zones: [{ id: 'z1' }] }
+  assert.equal(c.gestionnaire.notifierGeste(), true)
+  c.etat.suivi = null
+  c.gestionnaire.arreter()
+  assert.equal(c.ecritures(), 1)
+})
+
+test('Constat 6 — clé neuve après un enregistrement : ce qui a changé pendant lui, écrit à l’arrêt sous l’ancienne clé, ne laisse aucun double', () => {
+  const storage = stockageFactice()
+  let layout = { zones: [] }
+  const ouvrir = (hashBase, reference = null) => {
+    const g = creerGestionnaireBrouillon({
+      storage, calepinageId: 54, utilisateurId: 2, hashBase, obtenirLayout: () => layout, minuteur: minuteurFactice().minuteur, fenetre: null, referenceInitiale: () => reference,
+    })
+    g.demarrer()
+    return g
+  }
+  const ancien = ouvrir('E1')
+  const enregistre = { zones: [{ id: 'z1' }] }
+  layout = { zones: [{ id: 'z1' }, { id: 'pendant-l-envoi' }] }
+  ancien.effacerEtAmorcer(enregistre)
+  ancien.arreter()
+  const neuf = ouvrir('E2', hacherLayout(enregistre))
+  assert.equal(neuf.notifierGeste(), true)
+  assert.deepEqual([...storage._donnees.keys()], [neuf.cle])
+  assert.equal(neuf.effacerEtAmorcer(layout), true)
+  neuf.arreter()
+  assert.equal(storage._donnees.size, 0)
+})
+
+/* ── R105-5 — le bandeau dit ce que le brouillon CONTIENT ─────────────────── */
+test('R105-5 — résumé d’un brouillon : nombre de panneaux posés (pans + surfaces de pose) et étape où il a été écrit', () => {
+  const layout = {
+    zones: [
+      { id: 'z1', geometry: { panels: [{ cx: 0, cy: 0 }, { cx: 1, cy: 0 }, { cx: 2, cy: 0 }] } },
+      { id: 'z2', geometry: { count: 4 } }, // pose enregistrée sans liste : son compte
+      { id: 'z3' }, // pan sans pose
+    ],
+    poseSurfaces: [{ engine: { modules: 5 } }, { engine: null }],
+  }
+  assert.deepEqual(resumerBrouillon({ layout, horodatage: 't', etape: 'panneaux' }), { panneaux: 12, etape: 'panneaux', texte: '12 panneaux posés · étape Panneaux' })
+  assert.equal(resumerBrouillon({ layout: { zones: [{ geometry: { panels: [{}] } }] }, etape: 'toit' }).texte, '1 panneau posé · étape Toit')
+  // Étape inconnue (brouillon d'avant, ou clé qui n'est pas une étape) : elle n'est pas inventée.
+  assert.equal(resumerBrouillon({ layout: { zones: [] }, etape: 'ailleurs' }).texte, 'aucun panneau posé')
+  assert.equal(resumerBrouillon({ layout: null }).texte, '')
+  assert.equal(resumerBrouillon(null).texte, '')
+})
+
+test('R105-5 — l’étape voyage avec le brouillon : écrite par le gestionnaire, envoyée au serveur, relue des deux côtés', async () => {
+  const base = stockageFactice()
+  const envois = []
+  const miroir = creerStockageMiroir({ base, calepinageId: 41, envoyer: (id, corps) => { envois.push(corps); return Promise.resolve() } })
+  let layout = { zones: [{ id: 'z1' }] }
+  let etape = 'toit'
+  const gestionnaire = creerGestionnaireBrouillon({
+    storage: miroir, calepinageId: 41, utilisateurId: 7, hashBase: 'E1', intervalleSecondes: null,
+    obtenirLayout: () => layout, obtenirEtape: () => etape,
+  })
+  gestionnaire.notifierGeste() // amorce
+  layout = { zones: [{ id: 'z1' }, { id: 'z2' }] }; etape = 'panneaux'
+  assert.equal(gestionnaire.notifierGeste(), true)
+  assert.equal(lireBrouillon(base, gestionnaire.cle).etape, 'panneaux')
+  await new Promise((r) => setTimeout(r, 0))
+  assert.equal(envois.at(-1).etape, 'panneaux')
+  // Relu du serveur : l'étape suit ; vide ou absente : pas de clé.
+  const lire = (etapeServie) => () => Promise.resolve({ data: { layout, horodatage: 't', base_empreinte: 'E1', etape: etapeServie } })
+  assert.equal((await lireBrouillonServeur({ lire: lire('panneaux'), calepinageId: 41, hashBase: 'E1' })).etape, 'panneaux')
+  assert.equal('etape' in (await lireBrouillonServeur({ lire: lire(''), calepinageId: 41, hashBase: 'E1' })), false)
+  // Un brouillon d'avant un changement fait ailleurs garde la sienne, proposé puis re-rangé.
+  const propose = brouillonPerimeAProposer({ storage: base, calepinageId: 41, utilisateurId: 7, hashBase: 'E2' })
+  assert.equal(propose.etape, 'panneaux')
+  rebaserBrouillonPerime({ storage: base, calepinageId: 41, utilisateurId: 7, hashBase: 'E2' }, propose)
+  assert.equal(lireBrouillon(base, construireCle({ calepinageId: 41, utilisateurId: 7, hashBase: 'E2' })).etape, 'panneaux')
+})
+
+/* ── R105-9 — le mot juste selon l'appareil ───────────────────────────────── */
+test('R105-9 — « ce téléphone » ne se dit que sur un téléphone : ordinateur, tablette, ou « cet appareil » quand rien ne le dit', () => {
+  const fenetre = (vraies) => ({ matchMedia: (requete) => ({ matches: vraies.some((v) => requete.includes(v)) && !(requete.includes('min-width') && !vraies.includes('large')) }) })
+  assert.equal(nomDeCetAppareil(fenetre([])), 'cet ordinateur') // souris : pas « au doigt »
+  assert.equal(nomDeCetAppareil(fenetre(['pointer: coarse'])), 'ce téléphone')
+  assert.equal(nomDeCetAppareil(fenetre(['pointer: coarse', 'min-width', 'large'])), 'cette tablette')
+  assert.equal(nomDeCetAppareil({}), 'cet appareil')
+  assert.equal(nomDeCetAppareil(null), 'cet appareil')
+  assert.equal(nomDeCetAppareil({ matchMedia: () => { throw new Error('refusé') } }), 'cet ordinateur')
 })

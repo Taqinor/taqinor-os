@@ -19,7 +19,7 @@ import { reponseContrat } from '../../test/fixtures/contractSamples'
    charges utiles viennent des exemples COMMITTÉS.
    ========================================================================== */
 
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useIsAdmin: () => false, useCanListAssignableUsers: () => true }))
 
 import {
   CTX_CALEPINAGE_DEVIS as CTX, DEVIS_ID_CALEPINAGE as DEVIS_ID,

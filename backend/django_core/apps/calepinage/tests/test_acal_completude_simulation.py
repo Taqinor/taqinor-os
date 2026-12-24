@@ -36,6 +36,7 @@ from .test_acal_multi_pans import _ClientParOrientation, _layout, _zone
 from .test_calx5_simulation import (
     LAYOUT, MATERIEL, REGLAGES, _Calepinage, _ClientRejoue,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 REFERENCE = 'Cas de TEST ACAL49 — aucune valeur produit'
 
@@ -68,17 +69,21 @@ def _compte(mention):
     return int(mention.split('—')[1].split()[0])
 
 
+#: D-ACAL-316 — la fiche porte sa NOCT : sans Uc ni NOCT, la chaleur entre au socle.
+MATERIEL_CHAUD = dict(MATERIEL, module=dict(MATERIEL['module'], noct_c=45.0))
+
 _SERIE_PAN = {'pas_minutes': 60, 'colonne_energie': 'p_w',
               'points': [{'annee': 2020, 'mois': 6, 'jour': 21,
                           'heure': heure, 'p_w': 1000.0 * heure,
-                          'gi_w_m2': 100.0 * heure}
+                          'gi_w_m2': 100.0 * heure, 't2m_c': 25.0}
                          for heure in range(8, 16)]}
 
 
 def _chaine_de_pan(postes):
     """La cascade RÉELLE d'un pan dont seuls ``postes`` sont saisis."""
-    # Lot 67 — la fiche porte son coefficient de chaleur : sans lui, la chaleur entre au socle.
-    contexte = {'meteo': {'heure': {'base': None}}, 'fiche_module': {'temp_coeff_pmax_pct_c': -0.35},
+    # Lot 67 — la fiche porte ses données de chaleur : sans elles, la chaleur entre au socle.
+    contexte = {'meteo': {'heure': {'base': None}},
+                'fiche_module': {'temp_coeff_pmax_pct_c': -0.35, 'noct_c': 45.0},
                 'postes_saisis': postes, 'hash_entree': 'acal49'}
     return appliquer_chaine(_SERIE_PAN, contexte, phase='pan')[1]
 
@@ -87,7 +92,7 @@ def _simuler(*, pertes=None, layout=None, reglages=None, client=None):
     calepinage = _Calepinage(layout=copy.deepcopy(layout or LAYOUT),
                              pertes=pertes)
     return simuler_calepinage(
-        calepinage, client=client or _ClientRejoue(), materiel=MATERIEL,
+        calepinage, client=client or _ClientRejoue(), materiel=MATERIEL_CHAUD,
         reglages=reglages or REGLAGES_SIGMAS, enregistrer=False)['blocs']
 
 
@@ -369,6 +374,33 @@ class ARenseignerTest(SimpleTestCase):
         vide['etape'] = 'thermique'
         ligne = ar.construire({'etapes': [vide]}, ['thermique'])['lignes'][0]
         self.assertNotIn('motif', ligne)
+
+    def test_acal2144_la_ligne_de_fiche_nomme_le_produit_du_module_pose(self):
+        """ACAL2144 — « Renseigner » : la ligne porte l'identifiant du panneau dont la fiche n'a pas le champ."""
+        sans = {k: v for k, v in MATERIEL_CHAUD['module'].items() if k != 'temp_coeff_pmax_pct_c'}
+        materiel = dict(MATERIEL_CHAUD, module=sans, produits={'module': 42})
+        blocs = simuler_calepinage(
+            _Calepinage(layout=copy.deepcopy(LAYOUT)), client=_ClientRejoue(),
+            materiel=materiel, reglages=REGLAGES_SIGMAS, enregistrer=False)['blocs']
+        fiches = [li for li in blocs['cascade']['a_renseigner']['lignes'] if li['nature'] == 'fiche_panneau']
+        self.assertIn('thermique', [li['etape'] for li in fiches])
+        for ligne in fiches:
+            self.assertEqual(ligne['cible']['produit_id'], 42, ligne['etape'])
+
+    def test_acal2144_le_produit_est_celui_du_module_qui_manque_du_champ(self):
+        """Module posé d'abord ; un module dont la fiche porte le champ n'est jamais désigné ; inconnu : pas de clé."""
+        from apps.calepinage.services import a_renseigner as ar
+        from apps.calepinage.services.etapes import etape_omise
+
+        etape = dict(etape_omise('lid', 'Absent.', champ='fiche_module.techno_cellule'), etape='lid')
+        complet, vide = {'techno_cellule': 'mono'}, {'pmax_wc': 400}
+        contexte = {'fiche_module': complet, 'fiche_module_pose': vide, 'materiel': {
+            'produits': {'module': 7}, 'fiches_modules': {9: {'specs': vide}}}}
+        cible = ar.construire({'etapes': [etape]}, ['lid'], contexte)['lignes'][0]['cible']
+        self.assertEqual(cible['produit_id'], 9)
+        contexte['materiel'] = {}
+        cible = ar.construire({'etapes': [etape]}, ['lid'], contexte)['lignes'][0]['cible']
+        self.assertNotIn('produit_id', cible)
 
     def test_un_champ_de_site_n_est_jamais_un_reglage(self):
         # Mutant « serie.points traité comme un réglage » : échec ici.

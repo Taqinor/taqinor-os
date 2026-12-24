@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 
 // On neutralise le module axios pour ne dépendre d'aucun réseau. Le stub doit
 // se COMPORTER comme axios (renvoyer une promesse) : Login monte désormais
@@ -147,5 +147,47 @@ describe('Login — WIR134/NTSEC28 bannière légale de connexion', () => {
     fireEvent.blur(input)
     await waitFor(() => expect(bannerGet).toHaveBeenCalled())
     expect(screen.queryByTestId('login-banner')).not.toBeInTheDocument()
+  })
+})
+
+// R105-11 — `?next=` ramène à l'écran quitté, jamais vers un autre site.
+describe('Login — retour à l’adresse d’origine', () => {
+  afterEach(() => cleanup())
+
+  function Arrivee() {
+    const { pathname, search } = useLocation()
+    return <p data-testid="arrivee">{pathname + search}</p>
+  }
+
+  const seConnecter = async (next) => {
+    render(
+      <Provider store={makeStore()}>
+        <MemoryRouter initialEntries={[`/login?next=${encodeURIComponent(next)}`]}>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="*" element={<Arrivee />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    )
+    fireEvent.change(screen.getByPlaceholderText('Entrez votre identifiant'), { target: { value: 'reda' } })
+    fireEvent.change(document.querySelector('input[type="password"]'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Se connecter →' }))
+    return (await screen.findByTestId('arrivee')).textContent
+  }
+
+  it('une adresse interne est reprise', async () => {
+    expect(await seConnecter('/calepinage/879?onglet=electrique')).toBe('/calepinage/879?onglet=electrique')
+  })
+
+  it.each([
+    'https://evil.example/x', '//evil.example/x', '/\\evil.example/x', '/\t/evil.example/x', 'javascript:alert(1)',
+  ])('une adresse externe est refusée : %j', async (next) => {
+    expect(await seConnecter(next)).not.toMatch(/evil|alert/)
+  })
+
+  // Adresse que `new URL` ne sait pas lire : la connexion a réussi, elle doit aboutir.
+  it.each(['//', '/\\', '//['])('une adresse illisible n’empêche pas d’entrer : %j', async (next) => {
+    expect(await seConnecter(next)).toMatch(/^\/[a-z]/)
   })
 })

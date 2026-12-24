@@ -47,7 +47,7 @@ from __future__ import annotations
 
 from html import escape
 
-from . import nombre_tel_que_servi, pourcentage_fr, valeur_imprimable
+from . import angle_deg_fr, nombre_tel_que_servi, pourcentage_fr, valeur_imprimable
 from .champs_lisibles import motif_lisible
 from ..note_calcul import _source_lisible
 from ..site import SOURCE_PVGIS, fuseau_du_site
@@ -152,7 +152,7 @@ def _ligne_horizon(horizon):
     if hauteur is None:
         return origine
     return '%s <span class="detail">hauteur maximale %s°</span>' % (
-        origine, nombre_tel_que_servi(hauteur))
+        origine, angle_deg_fr(hauteur, decimales=1))
 
 
 def _surfaces_retirees(zones):
@@ -286,9 +286,17 @@ def html_de_section(contexte):
     if surfaces is not None:
         lignes.append(_ligne('Zones d\'exclusion', surfaces))
 
+    from ..rapport_ombrage import horizon_de_la_simulation
+
     horizon = _horizon_disponible(meteo)
+    # P102-13 — le profil de la conception, appliqué par la chaîne, est dit.
+    de_la_conception = (horizon is None
+                        and horizon_de_la_simulation(resultat) == 'conception')
     if horizon is not None:
         lignes.append(_ligne("Profil d'horizon", _ligne_horizon(horizon)))
+    elif de_la_conception:
+        lignes.append(_ligne("Profil d'horizon", escape(
+            'profil de la conception, appliqué par la simulation')))
 
     # ACAL760 — les modèles employés, nommés tels que servis, jamais supposés.
     cascade = resultat.get('cascade')
@@ -300,6 +308,6 @@ def html_de_section(contexte):
                          _transposition(meteo)))
 
     table = '<table class="site-meteo generique">%s</table>' % ''.join(lignes)
-    if horizon is None:
+    if horizon is None and not de_la_conception:
         table += '<p class="motif">%s</p>' % escape(MENTION_HORIZON_ABSENT)
     return table

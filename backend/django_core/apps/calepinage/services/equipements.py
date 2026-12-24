@@ -28,7 +28,10 @@ fiche technique (``apps.stock.selectors.type_fiche_produit`` :
 ``module``/``onduleur``/``batterie``/``optimiseur``) et retient la PREMIÈRE
 ligne de chaque famille — un devis ne porte normalement qu'une seule
 référence par famille sur son option par défaut ; une famille sans ligne
-correspondante reste ``None`` (jamais un objet à moitié rempli).
+correspondante reste ``None`` (jamais un objet à moitié rempli). La batterie
+fait exception : ce sont TOUTES celles que le dossier retient au devis
+(``batterie_du_dossier``, la décision des documents et de la simulation),
+aucune quand l'installation retenue est sans batterie.
 
 Sans devis lié (calepinage autonome, ou devis d'une autre société) les
 quatre familles valent ``None`` et ``devis`` vaut ``None`` — jamais une
@@ -129,10 +132,32 @@ def conception_retenue(devis):
 
 def conception_retenue_par_id(devis_id, company):
     """ACAL1950 — la même conception, lue par l'identifiant du devis lié
-    (borné société, une requête quand le devis a des lignes)."""
+    (borné société, une requête quand le devis a des lignes). Dans une lecture PURE
+    (``selectors.lignes_lues_une_fois``) le devis et ses lignes sont gardés pour :func:`devis_deja_lu`."""
     from apps.ventes.selectors_calepinage import conception_retenue_du_devis_id
 
-    return conception_retenue_du_devis_id(devis_id, company)
+    from .. import selectors
+
+    memoire = selectors._memoire()
+    if memoire is None:
+        return conception_retenue_du_devis_id(devis_id, company)
+    return conception_retenue_du_devis_id(devis_id, company, lus=memoire.setdefault('devis_lus', {}))
+
+
+def devis_deja_lu(calepinage):
+    """P94-02 — ``(devis, lignes)`` du devis lié que la lecture PURE en cours a déjà lu (société vérifiée), sinon
+    ``(None, None)`` : l'appelant fait sa lecture. Rien ne survit au bloc, ni à une écriture de calepinage."""
+    from .. import selectors
+
+    devis, lignes = ((selectors._memoire() or {}).get('devis_lus') or {}).get(calepinage.devis_id) or (None, None)
+    return (devis, lignes) if devis is not None and devis.company_id == calepinage.company_id else (None, None)
+
+
+def conception_retenue_prechargee(devis):
+    """La même conception, lue sur les lignes qu'une liste a déjà chargées (aucune requête)."""
+    from apps.ventes.selectors_calepinage import conception_retenue_du_devis_precharge
+
+    return conception_retenue_du_devis_precharge(devis)
 
 
 def versions_completes_anciennes(company, lead_id=None, **filtres):
@@ -214,8 +239,13 @@ def devis_lie_et_pose(calepinage):
              else devis_lu_par_pk(devis_id))
     if devis is None or devis.company_id != getattr(calepinage, 'company_id', None):
         return None
-    return {'devis': devis.pk, 'reference': devis.reference or '', 'statut': devis.statut,
-            'a_jour': devis_a_jour(devis, calepinage)}
+    # R104-7 — ``ecart`` : pourquoi, la phrase de la page du devis ; clé ABSENTE quand il n'y a rien à dire.
+    from apps.ventes.selectors_conception import ecart_du_devis_lie
+
+    a_jour = devis_a_jour(devis, calepinage)
+    ecart = ecart_du_devis_lie(devis, calepinage, a_jour)
+    return {'devis': devis.pk, 'reference': devis.reference or '', 'statut': devis.statut, 'a_jour': a_jour,
+            **({'ecart': ecart} if ecart else {})}
 
 
 #: ACAL2013 — la provenance d'un matériel servi par la conception du moteur unique.
@@ -356,12 +386,27 @@ def materiel_retenu(calepinage, lire=None):
     que « Générer le devis » prendrait (``devis_apercu.onduleur_du_devis``) quand il le dit : la carte, ses
     verdicts, les en-têtes et le devis jugent le même. Le nombre et la longueur de la conception ne valent
     alors plus (ils sont ceux d'un autre onduleur). Lecture seule. ``lire`` : le lecteur de la conception de
-    l'appelant (``electrique.materiel_de_la_conception``, que les tests remplacent)."""
-    from .devis_apercu import onduleur_du_devis
+    l'appelant (``electrique.materiel_de_la_conception``, que les tests remplacent).
+
+    Lot 69 (onduleur-sol) — sans onduleur du devis, l'onduleur d'une conception calculée pour CETTE pose mais
+    d'un autre nombre de panneaux n'est pas proposé (:func:`_sans_onduleur_d_une_autre_taille`).
+
+    R92-12 — un calepinage LIÉ à son devis garde l'onduleur sur lequel il est câblé, sinon celui du devis, quand la
+    conception n'en donne aucun (``devis_apercu.onduleur_du_calepinage_lie``) : générer le devis ne vide jamais
+    l'étape Électrique. L'onduleur de la conception, quand elle en donne un, garde la main (ACAL2013)."""
+    from .devis_apercu import onduleur_du_calepinage_lie, onduleur_du_devis
 
     lu = (lire or materiel_de_la_conception)(calepinage)
     pris = onduleur_du_devis(calepinage) if calepinage is not None else None
-    if pris is None or str((lu.get('produits') or {}).get('onduleur')) == str(pris):
+    if pris is None:
+        servi = _sans_onduleur_d_une_autre_taille(calepinage, lu)
+        if (servi.get('produits') or {}).get('onduleur') not in (None, ''):
+            return servi
+        pris, phrase = onduleur_du_calepinage_lie(calepinage)
+        if pris is None:
+            return {**servi, 'onduleur_non_propose': phrase} if (
+                phrase and not servi.get('onduleur_non_propose')) else servi
+    if str((lu.get('produits') or {}).get('onduleur')) == str(pris):
         return lu
     return {**lu, 'produits': {**(lu.get('produits') or {}), 'onduleur': pris}, 'nombre_onduleurs': None,
             'longueur': None}
@@ -399,6 +444,48 @@ def _panneaux_poses(calepinage, document):
     return mesures_du_document(document)['modules'] if isinstance(document, dict) and document else None
 
 
+def comptes_differents(calepinage, document=None):
+    """``(posés, prévus)`` quand le compte de la pose (``document``, sinon celle du calepinage) et celui de la
+    conception courante (:func:`_panneaux_de_la_conception`) sont lus tous les deux et diffèrent, sinon
+    ``None`` : LE prédicat « la conception n'est pas celle de cette pose » (les comptes de l'aperçu du devis,
+    l'onduleur non proposé de :func:`materiel_retenu`). Jamais un nombre supposé, et jamais pour une pose vide
+    (0 panneau : le calepinage n'est pas commencé, aucun écart à dire)."""
+    poses, prevus = _panneaux_poses(calepinage, document), _panneaux_de_la_conception(calepinage)
+    if isinstance(poses, int) and isinstance(prevus, int) and poses > 0 and poses != prevus:
+        return poses, prevus
+    return None
+
+
+#: Lot 69 (onduleur-sol) — la conception du lead calculée pour CETTE pose en compte un autre nombre de panneaux
+#: (dimensionnée sur la facture, ex. 3 panneaux pour un champ au sol de 408) : son onduleur n'est pas proposé.
+MESSAGE_CONCEPTION_D_UNE_AUTRE_TAILLE = (
+    'onduleur de la conception du lead non proposé : la conception du lead porte %d panneaux, la pose en compte %d')
+
+
+def _sans_onduleur_d_une_autre_taille(calepinage, lu):
+    """Lot 69 (onduleur-sol) — ``lu`` (le matériel de la conception) sans son onduleur, la phrase
+    :data:`MESSAGE_CONCEPTION_D_UNE_AUTRE_TAILLE` en ``onduleur_non_propose``, quand la conception a été calculée
+    pour CETTE pose (son ``empreinte_pose`` est le ``layout_hash`` du calepinage) et que les comptes diffèrent
+    (:func:`comptes_differents`) : ``resoudre_materiel`` sert alors l'onduleur absent (la phrase, puis
+    « onduleur non désigné — » et le geste), sauf onduleur désigné. Une conception d'une AUTRE pose (relance à
+    venir) garde son onduleur : la lecture de la pose
+    par le moteur (``pose_pour_moteur.pose_servie``) doit y trouver un onduleur pour que la relance prenne la
+    taille de la pose. Lecture seule."""
+    if calepinage is None or (lu.get('produits') or {}).get('onduleur') in (None, ''):
+        return lu
+    from .devis_retenu import conception_du_calepinage
+
+    empreinte = str(getattr(calepinage, 'layout_hash', None) or '').strip()
+    if not empreinte or (conception_du_calepinage(calepinage) or {}).get('empreinte_pose') != empreinte:
+        return lu
+    ecart = comptes_differents(calepinage)
+    if ecart is None:
+        return lu
+    produits = {role: pk for role, pk in lu['produits'].items() if role != 'onduleur'}
+    return {**lu, 'produits': produits, 'nombre_onduleurs': None, 'longueur': None,
+            'onduleur_non_propose': MESSAGE_CONCEPTION_D_UNE_AUTRE_TAILLE % (ecart[1], ecart[0])}
+
+
 def options_de_la_conception(options, calepinage, donnees, document=None):
     """ACAL2013 — les options du noyau complétées par la CONCEPTION : sans onduleur
     désigné, le nombre d'onduleurs et la longueur de chaîne sont ceux de la conception
@@ -412,8 +499,10 @@ def options_de_la_conception(options, calepinage, donnees, document=None):
     materiel = materiel_retenu(calepinage)  # rejeu 33 : l'onduleur du devis n'hérite pas des chaînes d'un autre
     if not (materiel.get('produits') or {}).get('onduleur'):
         return options
-    panneaux = _panneaux_de_la_conception(calepinage)
-    if panneaux is None or _panneaux_poses(calepinage, document) != panneaux:
+    # un seul prédicat (:func:`comptes_differents`) ; une pose vide ou illisible, une conception sans compte :
+    # rien n'est imposé, comme avant
+    if (_panneaux_de_la_conception(calepinage) is None or not _panneaux_poses(calepinage, document)
+            or comptes_differents(calepinage, document) is not None):
         return options
     options = dict(options)
     if 'nombre_onduleurs' not in options and (materiel.get('nombre_onduleurs') or 0) >= 1:
@@ -479,6 +568,22 @@ def liaison_dc_tracee_ouverte(jour=None):
     return ouverte(jour)
 
 
+def longueurs_saisies_ouvertes(jour=None):
+    """Lot 73 (D4) — la coupure des longueurs ``dc_m`` / ``ac_m`` saisies, lue par la porte
+    ``apps.ventes.selectors_calepinage.longueurs_saisies_ouvertes`` (cliquet ACAL1009)."""
+    from apps.ventes.selectors_calepinage import longueurs_saisies_ouvertes as ouvertes
+
+    return ouvertes(jour)
+
+
+def liaison_ac_tracee_ouverte(jour=None):
+    """Liaison AC tracée — la coupure du tracé AC, lue par la porte
+    ``apps.ventes.selectors_calepinage.liaison_ac_tracee_ouverte`` (cliquet ACAL1009)."""
+    from apps.ventes.selectors_calepinage import liaison_ac_tracee_ouverte as ouverte
+
+    return ouverte(jour)
+
+
 def pans_du_document(document):
     """D-ACAL-169 — les pans d'un document de pose, lus par la porte
     ``apps.ventes.services.pans_du_document`` (cliquet ACAL1009 :
@@ -502,14 +607,17 @@ def _devis_lie(calepinage):
     return devis
 
 
-def _bloc_equipement(ligne):
-    """Le bloc ``{produit, designation, quantite, specs, ...}`` d'UNE ligne."""
-    produit = ligne['produit']
-    famille = BUCKET_PAR_TYPE_FICHE.get(type_fiche_produit(produit))
-    if famille is None:
-        return None, None
+def reference_du_devis_lie(calepinage):
+    """La référence du devis lié (borné à la société), ou ``''``."""
+    if getattr(calepinage, 'company', None) is None:
+        return ''
+    return str(getattr(_devis_lie(calepinage), 'reference', '') or '').strip()
 
-    specs = specs_for_produit(produit)
+
+def _bloc_equipement(ligne, famille):
+    """Le bloc ``{produit, designation, quantite, specs, ...}`` d'UNE ligne (``produit`` ``None`` : ligne libre)."""
+    produit = ligne['produit']
+    specs = (specs_for_produit(produit) or {}) if produit is not None else {}
     contrat = CHAMPS_PAR_FAMILLE[famille]
     champs_renseignes = [champ for champ in contrat if champ in specs]
     champs_manquants = [champ for champ in contrat if champ not in specs]
@@ -518,8 +626,8 @@ def _bloc_equipement(ligne):
     sources.update({champ: 'fiche' for champ in champs_renseignes})
 
     quantite = ligne['quantite']
-    bloc = {
-        'produit': produit.pk,
+    return {
+        'produit': getattr(produit, 'pk', None),
         'designation': ligne['designation'] or getattr(produit, 'nom', ''),
         'quantite': float(quantite) if quantite is not None else None,
         'specs': specs,
@@ -527,7 +635,36 @@ def _bloc_equipement(ligne):
         'champs_manquants': champs_manquants,
         'sources': sources,
     }
-    return famille, bloc
+
+
+def _batterie_retenue(calepinage):
+    """B73-D4 — la batterie du devis que le dossier retient (``batterie_du_dossier.lignes_de_batterie_du_devis``),
+    ``None`` sans elle. Plusieurs modèles : ``quantite`` les additionne, ``designation`` les nomme tous,
+    ``specs`` ne garde que ce qu'ils ont en commun, ``champs_manquants`` ce qui manque à l'un d'eux, et ``lignes``
+    (présente dans ce seul cas) porte le bloc de chacun."""
+    from .batterie_du_dossier import designation_du_parc, lignes_de_batterie_du_devis
+    from .produits_de_page import get_produit_scoped
+
+    company = getattr(calepinage, 'company', None)
+    blocs = [_bloc_equipement(dict(ligne, produit=get_produit_scoped(company, ligne['produit'])
+                                   if ligne['produit'] else None), 'batterie')
+             for ligne in lignes_de_batterie_du_devis(calepinage, {})[0]]
+    if len(blocs) < 2:
+        return blocs[0] if blocs else None
+    communs = {champ: valeur for champ, valeur in blocs[0]['specs'].items()
+               if all(champ in bloc['specs'] and bloc['specs'][champ] == valeur for bloc in blocs[1:])}
+    renseignes = [champ for champ in blocs[0]['champs_renseignes'] if champ in communs]
+    return {
+        'produit': blocs[0]['produit'],
+        'designation': designation_du_parc((round(bloc['quantite']), bloc['designation']) for bloc in blocs),
+        'quantite': sum(bloc['quantite'] for bloc in blocs),
+        'specs': communs,
+        'champs_renseignes': renseignes,
+        'champs_manquants': [champ for champ in CHAMPS_PAR_FAMILLE['batterie']
+                             if any(champ in bloc['champs_manquants'] for bloc in blocs)],
+        'sources': {'quantite': 'saisie', **{champ: 'fiche' for champ in renseignes}},
+        'lignes': blocs,
+    }
 
 
 @_pret_a_envoyer.une_fois_par_lecture('equipements')  # H5 — une fois par lecture
@@ -544,14 +681,15 @@ def equipements_du_calepinage(calepinage):
         return {'calepinage': calepinage.pk, 'devis': None, **resultat}
 
     for ligne in lignes_produits_calepinage(devis):
-        famille, bloc = _bloc_equipement(ligne)
-        if famille is None or resultat[famille] is not None:
-            # famille inconnue, ou déjà servie par une ligne antérieure — la
+        famille = BUCKET_PAR_TYPE_FICHE.get(type_fiche_produit(ligne['produit']))
+        if famille in (None, 'batterie') or resultat[famille] is not None:
+            # famille inconnue, batterie (ci-dessous), ou déjà servie par une ligne antérieure — la
             # PREMIÈRE ligne d'une famille est celle qui compte (repli sûr :
             # aucune règle métier ne dit laquelle choisir entre deux lignes
             # de la même famille sur un devis correctement composé).
             continue
-        resultat[famille] = bloc
+        resultat[famille] = _bloc_equipement(ligne, famille)
+    resultat['batterie'] = _batterie_retenue(calepinage)
 
     return {'calepinage': calepinage.pk, 'devis': devis.pk, **resultat}
 
@@ -563,6 +701,15 @@ def panneaux_pour_la_meme_puissance(kwc, watt):
     from apps.ventes.services import panneaux_pour_la_meme_puissance as regle
 
     return regle(kwc, watt)
+
+
+def postes_prix_a_renseigner(message):
+    """Lot 73 (P87-1) — les postes sans prix que nomme un refus du devis (``apps.ventes.services.
+    postes_prix_a_renseigner``), passés par ce module déjà importateur de ventes : aucun importateur de
+    plus (cliquet ``test_imports_croises_ventes``)."""
+    from apps.ventes.services import postes_prix_a_renseigner as postes
+
+    return postes(message)
 
 
 def motif_depart_hors_panneau_par_defaut(calepinage, watt_depart, nom_depart=None):
@@ -583,12 +730,44 @@ def composition_a_blanc():
     return composer_a_blanc_depuis_layout, AutoDevisError
 
 
+def empreintes_du_materiel():
+    """Lot 69 — ``(marques, vivier, lead, catalogue entier)`` : les empreintes de ce que la composition lit pour le
+    matériel (``apps.ventes.selectors_calepinage.empreintes_du_materiel``), passées par ce module déjà importateur
+    de ventes (même cliquet)."""
+    from apps.ventes.selectors_calepinage import empreintes_du_materiel as portes
+
+    return portes()
+
+
+def coupure_longueurs_saisies():
+    """P102-03 — le jour d'effet des longueurs saisies (``apps.ventes.selectors_conception``), même cliquet."""
+    from apps.ventes.selectors_conception import coupure_longueurs_saisies as lue
+
+    return lue()
+
+
+def lecture_des_conceptions_courantes():
+    """Lot 69 — ``(conception_de_la_version, versions_courantes_des_leads)`` de ventes, pour la page de liste
+    (``produits_de_page.conception_de_la_page``, même cliquet)."""
+    from apps.ventes.selectors_conception import conception_de_la_version, versions_courantes_des_leads
+
+    return conception_de_la_version, versions_courantes_des_leads
+
+
 def classer_produit_nom(nom):
     """Lot 8 (B2) — le classifieur de NOM du catalogue (``apps.ventes.selectors.classer_produit_nom``),
     passé par ce module déjà importateur de ventes (cliquet ``test_imports_croises_ventes``)."""
     from apps.ventes.selectors import classer_produit_nom as classer
 
     return classer(nom)
+
+
+def kwh_du_nom(nom):
+    """La capacité (kWh) écrite dans un NOM d'article, la lecture du devis PDF (``apps.ventes.services._parse_kwh``) ;
+    ``None`` sans elle. Passée par ce module déjà importateur de ventes (même cliquet)."""
+    from apps.ventes.services import _parse_kwh
+
+    return _parse_kwh(nom)
 
 
 def compatibilite_du_materiel(module, onduleur, company, batterie_id=None):

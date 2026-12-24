@@ -70,9 +70,9 @@ class FusibleDeChaineAuSeuil(unittest.TestCase):
         self.assertFalse(resultat.fusibles_exiges)
         # La règle examinée sans se déclencher est une JUSTIFICATION (elle va
         # dans la note de calcul), pas une alerte de l'écran.
-        self.assertTrue(any("NON exigés" in j
+        self.assertTrue(any("non exigés" in j
                             for j in resultat.justifications))
-        self.assertFalse(any("NON exigés" in a for a in resultat.alertes))
+        self.assertFalse(any("non exigés" in a for a in resultat.alertes))
 
     def test_trois_chaines_en_parallele_prennent_un_fusible(self):
         resultat = _protections(_entree(nb_modules=18, longueur=6, n_mppt=1))
@@ -170,6 +170,30 @@ class ParafoudreDcAuSeuil(unittest.TestCase):
         parafoudre = _repere(resultat, "PDC1")
         self.assertIsNotNone(parafoudre)
         self.assertIn("kéraunique", parafoudre.regle_source)
+
+    def test_une_longueur_non_relevee_laisse_le_parafoudre_a_confirmer(self):
+        # Une longueur inconnue n'est pas 0 m : ni retenu, ni « non exigé ».
+        for dc_m in (0, 0.0, None):
+            with self.subTest(dc_m=dc_m):
+                resultat = _protections(_entree(dc_m=dc_m))
+                self.assertIsNone(_repere(resultat, "PDC1"))
+                self.assertFalse([j for j in resultat.justifications
+                                  if "parafoudre DC" in j])
+                self.assertEqual(
+                    [organe.texte for organe in resultat.a_confirmer],
+                    ["parafoudre DC : à confirmer à la visite — longueur de "
+                     "la liaison DC non relevée"])
+
+    def test_une_longueur_relevee_ne_laisse_rien_a_confirmer(self):
+        for dc_m in (0.5, 9.0, 10.0, 11.0):
+            with self.subTest(dc_m=dc_m):
+                self.assertEqual(
+                    _protections(_entree(dc_m=dc_m)).a_confirmer, ())
+
+    def test_zone_keraunique_sans_longueur_impose_le_parafoudre(self):
+        resultat = _protections(_entree(dc_m=0.0, zone_keraunique=True))
+        self.assertIsNotNone(_repere(resultat, "PDC1"))
+        self.assertEqual(resultat.a_confirmer, ())
 
 
 class SectionneurEtDisjoncteur(unittest.TestCase):

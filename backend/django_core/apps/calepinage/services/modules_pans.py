@@ -130,3 +130,13 @@ def _module_pose_de_la_planche(conception, materiel, document):
                              for pan in pans if int(getattr(pan, 'modules', 0) or 0) > 0):
         champs['pmax_wc'] = puissance
     return champs
+
+
+def panneaux_poses(document):
+    """ACAL2178 — ``(produit_id, nombre)`` des panneaux À VENDRE du dessin : pans « existant » exclus, comme
+    au devis (ACAL573). ``produit_id`` : le module dominant, ``None`` sans produit du catalogue."""
+    from apps.ventes.services import pans_du_document
+
+    nombre = sum(int(pan.get('modules') or 0) for pan in pans_du_document(document)
+                 if not pan.get('existant'))
+    return _produit_du_module_pose(document, sans_existants=True), nombre

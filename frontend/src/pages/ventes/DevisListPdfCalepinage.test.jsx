@@ -151,3 +151,22 @@ describe('T4-X1-007 — planche cotée sans calepinage', () => {
     expect(within(bloc).queryByText('Aucun calepinage lié à ce devis.')).toBeNull()
   })
 })
+
+// R92-15 — un devis commercial avec un calepinage affichait « Automatique (page
+// ajoutée si ce devis porte un calepinage) » ; son document n'a jamais cette page.
+describe('R92-15 — devis commercial ou industriel : aucune page calepinage promise', () => {
+  it.each([['commercial'], ['industriel']])('%s : pas de choix, une phrase le dit, rien n’est tranché', async (mode) => {
+    const dialog = await ouvrirDialoguePdf({ ...DEVIS, mode_installation: mode })
+    expect(within(dialog).queryByTestId('cal184-calepinage')).toBeNull()
+    expect(within(dialog).getByTestId('pdf-ci-sans-calepinage'))
+      .toHaveTextContent(`Le document ${mode} n’a pas de page calepinage.`)
+    fireEvent.click(within(dialog).getByRole('button', { name: /Générer/ }))
+    expect(optionsEnvoyees().include_calepinage).toBeNull()
+  })
+
+  it('résidentiel : le choix reste, sans cette phrase', async () => {
+    const dialog = await ouvrirDialoguePdf({ ...DEVIS, mode_installation: 'residentiel' })
+    expect(within(dialog).getByTestId('cal184-calepinage')).toBeInTheDocument()
+    expect(within(dialog).queryByTestId('pdf-ci-sans-calepinage')).toBeNull()
+  })
+})

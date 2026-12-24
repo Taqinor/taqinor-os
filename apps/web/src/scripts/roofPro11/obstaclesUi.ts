@@ -11,13 +11,12 @@
  * reste dans l'entrée car il est PARTAGÉ avec le tracé ; il route vers les
  * fonctions exportées ici (beginDraw/moveDraw/endDraw/tryBeginMove/doMove/endMove).
  */
+import { poserCalquesEnvironnement } from './calquesCarte';
 import * as maplibregl from 'maplibre-gl';
 import {
   obstacleFromDrag,
   defaultObstacle,
   scaledObstacle,
-  resizedObstacle,
-  withHeight,
   withProvenance,
   duplicatedObstacle,
   gridPositions,
@@ -31,7 +30,7 @@ import { isSimplePolygon, type LngLat } from '../../lib/roof'; // ACAL77
 import { OBSTACLE_TAP_PX, VERTEX_GRAB_PX, DEG2RAD, DEG2M } from './constants';
 import { coinLePlusProche, type PoigneeEcran } from './poigneesSommets3d'; // ACAL1185
 import { montreALEtape } from './presentationCarte'; // ACAL2080
-import { insertionSurContour, supprimerSommet, metresParPixel, rayonCotePx0, ancreCoteObstacle } from './snap';
+import { insertionSurContour, supprimerSommet, metresParPixel, rayonCotePx0, ancreCoteObstacle } from './snap'; import { aretesApresInsertion, aretesApresSuppression } from './edges';
 import { $, esc } from './dom';
 import { type Ctx } from './context';
 import {
@@ -45,7 +44,6 @@ import {
   obstacleCercle,
   obstacleDepuisGabarit,
   obstaclePolygone,
-  motifDegagementType,
   poserDegagementsSociete,
   type GabaritObstacle,
   type GabaritZone,
@@ -93,7 +91,10 @@ import { suivreAlt } from './altTracker';
 import { viderObstaclesAnnulable, LIBELLE_EFFACER_OBSTACLES_DU_PAN } from './bandeauAnnuler'; // ACAL413
 import { bandesDepuisGabarit, estBande } from './bandeGabarit'; // ACAL1432
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
-import { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, positionDeCopie, obstacleDansLePan, obstaclesSurLeToit, pansDuToit, panQuiContient, rangerDansLeurPan, panDuClic } from './obstacleHorsToit'; // ACAL2143, lot 65, Rejeu 32
+import { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, positionDeCopie, obstacleDansLePan, obstaclesSurLeToit, pansDuToit, panQuiContient, rangerDansLeurPan, panDuClic, obstaclesDuPan, motifApresGeste, panQuiRecoit } from './obstacleHorsToit'; // ACAL2143, lot 65, Rejeu 32, D-ACAL-317
+import { brancherCotes, direAideBiais, direSousChamp, peindreAvis, purgerRefus, refusDeRayon } from './obstacleSaisie'; // OBS-VAL
+import { brancherDegagement, monterChampDegagement, peindreChampDegagement, peindreDegagements, phraseDegagement } from './obstacleDegagement'; // OBS-DEGAGEMENT
+import { montrerFiche, poserZonesTactiles } from './ficheObstacle'; // D-A, D-C
 
 /** CAL72 — provenances proposées (vocabulaire `core.calepinage.types.Provenance`), avec
  *  libellé FR + note « bloque le compte » pour PLAN/DEVINE. */
@@ -335,7 +336,7 @@ export const MOTIF_SOMMET_CROISE = 'Déplacement refusé : le contour se croiser
 
 
 // ACAL2143 — la règle « hors du toit » vit dans `obstacleHorsToit.ts` (fichier > 2 000 lignes) ; ré-exportée telle quelle.
-export { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, obstaclesSurLeToit, pansDuToit };
+export { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, obstaclesSurLeToit, pansDuToit, obstaclesDuPan };
 
 /** ACAL77 — le sommet `idx` d'un contour FERMÉ peut-il aller en `cible` sans que le contour
  *  se croise ? PURE : la garde unique `isSimplePolygon` (lib/roof.ts) sur le candidat. */
@@ -386,9 +387,12 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   const obstacleClearBtn = $<HTMLButtonElement>('rp9-obstacle-clear');
   if (obstacleClearBtn) obstacleClearBtn.textContent = LIBELLE_EFFACER_OBSTACLES_DU_PAN; // lot 69 — l'action ne touche que le pan actif
   const obsEditPanel = $('rp9-obs-edit');
+  if (obsEditPanel) poserZonesTactiles(obsEditPanel.ownerDocument); // D-A
   const obsLengthEl = $<HTMLInputElement>('rp9-obs-length');
   const obsWidthEl = $<HTMLInputElement>('rp9-obs-width');
   const obsDimsEl = $('rp9-obs-dims');
+  const obsDegEl = monterChampDegagement(obsEditPanel, obsDimsEl); // OBS-DEGAGEMENT
+  direAideBiais(obsDimsEl); // OBS-ROTATION
   const obsDeleteBtn = $<HTMLButtonElement>('rp9-obs-delete');
   const obsPlusBtn = $<HTMLButtonElement>('rp9-obs-plus');
   const obsMinusBtn = $<HTMLButtonElement>('rp9-obs-minus');
@@ -430,19 +434,6 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     obsEditPanel.insertBefore(label, obsEditPanel.firstElementChild?.nextSibling ?? null); // ACAL1441 — le titre reste en tête
     return select;
   }
-  /** Libellé du dégagement courant (m), affiché sous le sélecteur. CALX104 — un obstacle
-   *  posé depuis un gabarit porte SON dégagement, qui prime sur celui de son type : on dit
-   *  alors lequel s'applique ET d'où il vient (la source saisie par la société). */
-  const clearanceLabel = (obs: Obstacle): { mesure: string; note: string | null } => {
-    const o = obs as ObstacleEtendu;
-    const mesure = `Dégagement autour : ${fmt1(degagementObstacle(o))} m`;
-    // ACAL499 — type neuf : la source du chiffre (société ou recul de base).
-    const motif = motifDegagementType(o.type);
-    if (o.degagementM == null) return { mesure, note: motif ? `(${motif})` : null };
-    // ACAL1441 — la source passe en note à part : la mesure reste sur une ligne.
-    return { mesure, note: `(gabarit de votre société — ${o.sourceDegagement ?? 'source non renseignée'})` };
-  };
-
   // CAL72 — SÉLECTEUR « provenance ». Même pattern que le sélecteur de type (PV61) : créé
   // ICI s'il n'existe pas déjà (aucune page n'a à être modifiée).
   const obsProvenanceEl = ensureProvenancePicker();
@@ -561,47 +552,9 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     recalcWithShading();
   }
 
-  // ————————————————————————————————————————————————————————————————————
-  // CALX105 — MARQUEURS DES OBJETS D'ENVIRONNEMENT SUR LA CARTE
-  // Ils n'existaient nulle part sur la carte (seulement dans la liste et la 3D) : sans
-  // marqueur, il n'y a rien à cliquer ni à glisser. La source et la couche sont créées ICI,
-  // défensivement (style pas encore chargé, mode capture… = no-op silencieux).
-  // ————————————————————————————————————————————————————————————————————
-  function ensureEnvLayer(): boolean {
-    if (typeof map.getSource !== 'function' || typeof map.addSource !== 'function') return false;
-    try {
-      // R72 D9 — la ligne d'une haie / d'un mur, sous les marqueurs (qui restent saisissables).
-      if (!map.getSource('rp9-env-lignes')) map.addSource('rp9-env-lignes', { type: 'geojson', data: empty } as never);
-      if (!map.getLayer?.('rp9-env-lignes')) {
-        map.addLayer({
-          id: 'rp9-env-lignes',
-          type: 'line',
-          source: 'rp9-env-lignes',
-          layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': '#84cc16', 'line-width': 5, 'line-opacity': 0.9 },
-        } as never);
-      }
-      if (!map.getSource('rp9-env')) map.addSource('rp9-env', { type: 'geojson', data: empty } as never);
-      if (!map.getLayer?.('rp9-env')) {
-        map.addLayer({
-          id: 'rp9-env',
-          type: 'circle',
-          source: 'rp9-env',
-          paint: {
-            'circle-radius': 7,
-            // Vert pour un arbre, gris pour un bâtiment : deux objets qu'on ne doit pas
-            // confondre à l'œil, et deux couleurs distinctes de celles des obstacles/zones.
-            'circle-color': ['case', ['==', ['get', 'kind'], 'arbre'], '#22c55e', '#94a3b8'],
-            'circle-stroke-width': 2,
-            'circle-stroke-color': '#0f172a',
-          },
-        } as never);
-      }
-      return true;
-    } catch {
-      return false; // style pas prêt : le prochain appel retrouvera la carte
-    }
-  }
+  // CALX105 — MARQUEURS des objets d'environnement sur la carte (sans marqueur, rien à saisir).
+  // Source et couche créées ICI, défensivement (style pas chargé, mode capture… = no-op).
+  const ensureEnvLayer = (): boolean => poserCalquesEnvironnement(map, empty);
 
   /** R72 D9 — une haie / un mur (`ligne`) se dessine comme sa LIGNE, à sa vraie longueur (son tracé SAISI) ;
    *  le point du marqueur reste la poignée de déplacement. Un tracé de moins de 2 points ne dessine rien. */
@@ -670,14 +623,19 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     redrawEnvironment();
   }
 
+  /** P101-00 — second doigt : le repère retourne à son départ, la photo du glissé est jetée. */
+  function annulerEnvMove() {
+    if (glisseEnv?.moved) { doEnvMove([glisseEnv.startLng, glisseEnv.startLat]); ctx.jeterPhotoAtelier?.(); glisseEnv.moved = false; }
+    endEnvMove();
+  }
+
   function endEnvMove() {
     if (!glisseEnv) return;
     const bouge = glisseEnv.moved;
     glisseEnv = null;
     map.dragPan?.enable?.();
     ctx.suppressClick = true; // pas de pose/désélection parasite au click de synthèse
-    // L'ombrage ne change que si l'objet a RÉELLEMENT bougé.
-    if (bouge) {
+    if (bouge) { // l'ombrage ne change que si l'objet a RÉELLEMENT bougé
       renderEnvList();
       recalcWithShading();
     }
@@ -814,10 +772,8 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     queueMicrotask(() => deps.recomputeShading?.());
   }
 
-  // CALX105 — câblage carte : le clic POSE quand un mode est armé, le glissé DÉPLACE un
-  // marqueur. Enregistré ici (le dispatcher de l'entrée n'est pas modifié) ; ces écouteurs
-  // sont posés AVANT les siens, donc `tryBeginEnvMove` prend la main avant le glissé de
-  // sommet/obstacle — ceux-ci refusent d'ailleurs de démarrer pendant un glissé d'objet.
+  // CALX105 — câblage carte : le clic POSE quand un mode est armé, le glissé DÉPLACE un marqueur.
+  // Posés AVANT les écouteurs de l'entrée : `tryBeginEnvMove` prend la main avant sommet/obstacle.
   map.on?.('click', (e: maplibregl.MapMouseEvent) => {
     if (!poseArmee) return;
     poserEnvironment(poseArmee, [e.lngLat.lng, e.lngLat.lat]);
@@ -830,15 +786,16 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   });
   map.on?.('mouseup', () => endEnvMove());
   map.on?.('touchstart', (e: maplibregl.MapTouchEvent) => {
-    if (e.points && e.points.length !== 1) return;
+    if (e.points && e.points.length !== 1) { annulerEnvMove(); return; } // P101-00
     tryBeginEnvMove([e.lngLat.lng, e.lngLat.lat], e.point);
   });
   map.on?.('touchmove', (e: maplibregl.MapTouchEvent) => {
-    if (!glisseEnv) return;
+    if (!glisseEnv || (e.points?.length ?? 1) > 1) return; // P101-00
     e.preventDefault?.();
     doEnvMove([e.lngLat.lng, e.lngLat.lat]);
   });
   map.on?.('touchend', () => endEnvMove());
+  map.on?.('touchcancel', () => annulerEnvMove());
 
   // ————————————————————————————————————————————————————————————————————
   // CAL69 — TRACÉ DES ZONES INTERDITE / RÉSERVÉE / PRÉFÉRÉE
@@ -1096,6 +1053,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   const alleeLargeurEl = $<HTMLInputElement>('rp9-allee-largeur');
   const alleeReglageEl = $('rp9-allee-reglage');
   const formeMotifEl = $('rp9-forme-motif');
+  obsRayonEl?.addEventListener('change', () => direSousChamp(obsRayonEl, refusDeRayon(obsRayonEl.value))); // OBS-VAL
   const alleeBandeauEl = $('rp9-allee-bandeau');
 
   /** Affiche (ou efface) un refus NOMMÉ, dans le panneau ET dans le bandeau de statut. */
@@ -1242,6 +1200,9 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
 
   /** CALX104 — pose l'obstacle circulaire au point cliqué, au rayon SAISI. */
   function poserObstacleCercle(centre: LngLat): boolean {
+    const horsBornes = refusDeRayon(obsRayonEl?.value ?? ''); // OBS-VAL
+    if (obsRayonEl) direSousChamp(obsRayonEl, horsBornes);
+    if (horsBornes) return false;
     const verdict = obstacleCercle(prochainId('obs', tousLesObstacles(ctx)), centre, nombreSaisi(obsRayonEl?.value));
     if (!verdict.ok) {
       direRefusForme(verdict.motif);
@@ -1464,6 +1425,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
         };
       }),
     } as never);
+    peindreDegagements(map, ctx.obstacles); // OBS-DEGAGEMENT
     apresRedessin?.(); if (ctx.selectedObsId && !ctx.obstacles.some((o) => o.id === ctx.selectedObsId)) { ctx.selectedObsId = null; syncObsEdit(); } // ACAL1032 (lot 62) — Annuler retire la sélection disparue et replie sa carte
   }
 
@@ -1480,6 +1442,8 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     const o = ctx.obstacles.find((x) => x.id === ctx.selectedObsId) ?? null;
     if (obsEditPanel) obsEditPanel.hidden = !o;
     syncEngageBanner(); // CAL72 — visible même sans sélection (porte sur TOUS les obstacles)
+    purgerRefus(o?.id ?? null, obsLengthEl, obsWidthEl, obsHeightEl, obsDegEl); // OBS-VAL
+    peindreAvis(obsEditPanel, o, ctx); // OBS-GRAND
     if (!o) return;
     if (obsLengthEl && document.activeElement !== obsLengthEl) obsLengthEl.value = fmt1(o.lengthM);
     if (obsWidthEl && document.activeElement !== obsWidthEl) obsWidthEl.value = fmt1(o.widthM);
@@ -1487,7 +1451,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     // dimensions annonce le dégagement que ce type impose au calepinage.
     if (obsTypeEl && document.activeElement !== obsTypeEl) obsTypeEl.value = o.type ?? 'autre';
     if (obsDimsEl) {
-      const { mesure, note } = clearanceLabel(o);
+      const { mesure, note } = phraseDegagement(o);
       obsDimsEl.textContent = `${dimsLabel(o)} · ${mesure}`;
       if (note) {
         const noteEl = document.createElement('span');
@@ -1496,6 +1460,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
         obsDimsEl.appendChild(noteEl);
       }
     }
+    peindreChampDegagement(obsDegEl, o);
     // CAL66 — hauteur saisie (vide = obstacle plan, jamais un 0 inventé).
     if (obsHeightEl && document.activeElement !== obsHeightEl) obsHeightEl.value = o.heightM != null ? fmt1(o.heightM) : '';
     // CAL72 — provenance courante.
@@ -1650,6 +1615,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
       if (hit) {
         setObstacleMode(false);
         selectObstacle(hit);
+        montrerFiche(obsEditPanel); // D-C
         setStatus('Obstacle sélectionné — ajustez sa taille au doigt ou au clavier.');
         return;
       }
@@ -1658,10 +1624,11 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
       addObstacle(obstacleFromDrag(id, start.lngLat, end));
     }
     setObstacleMode(false);
+    montrerFiche(obsEditPanel); // D-C
     const pose = ctx.obstacles.find((x) => x.id === id);
-    setStatus(pose && obstacleHorsDesPans(pose, pansTraces())
-      ? MOTIF_OBSTACLE_HORS_PAN
-      : 'Obstacle ajouté — le calepinage l’évite. Touchez-le pour l’ajuster, ou ajoutez-en un autre.');
+    setStatus((pose && motifApresGeste(pose, ctx)) // T4-U1-024, D-ACAL-317
+      ||
+      'Obstacle ajouté, le calepinage l’évite. Ajustez-le dans sa fiche « Obstacle sélectionné », ou ajoutez-en un autre.');
   }
   /** T4-U1-024 — les pans tracés (fiches + contour fermé en cours). */
   function pansTraces(): Array<{ vertices?: LngLat[] | null }> {
@@ -1718,10 +1685,11 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     ctx.moveObs = null;
     map.dragPan.enable();
     ctx.suppressClick = true; // évite la désélection au click de synthèse
+    if (!moved) montrerFiche(obsEditPanel); // D-C : un simple toucher
     // Re-pavage + recalcul seulement si l'obstacle a réellement bougé.
     const deplace = moved ? ctx.obstacles.find((x) => x.id === moveObs.id) : null;
-    if (deplace && (panQuiContient(deplace, ctx) ?? ctx.activeAreaId) !== ctx.activeAreaId) ranger([deplace], deplace.id); else if (moved) recalc(); // lot 65
-    if (deplace && obstacleHorsDesPans(deplace, pansTraces())) setStatus(MOTIF_OBSTACLE_HORS_PAN); // T4-U1-024
+    if (deplace && panQuiRecoit(deplace, ctx) !== ctx.activeAreaId) ranger([deplace], deplace.id); else if (moved) recalc(); // lot 65, D-ACAL-317
+    const dit = deplace && motifApresGeste(deplace, ctx); if (dit) setStatus(dit); // T4-U1-024, D-ACAL-317
   }
 
   // — W92 — Déplacement d'un SOMMET du tracé (généralisation du glissé d'obstacle) —
@@ -1825,8 +1793,8 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     if (!trouve) return false;
     ctx.pushWorkshopHistory?.(); // CAL100 — un pas d'historique par geste
     ctx.vertices.splice(trouve.index + 1, 0, trouve.point);
-    redrawTrace();
-    recalc();
+    const pan = ctx.areas.find((a) => a.id === ctx.activeAreaId); if (pan?.edges) pan.edges = aretesApresInsertion(pan.edges, trouve.index); // la désignation suit son côté
+    redrawTrace(); recalc();
     setStatus('Sommet inséré sur le côté — glissez-le pour ajuster le contour.');
     return true;
   }
@@ -1839,10 +1807,10 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
       return false;
     }
     ctx.pushWorkshopHistory?.(); // CAL100 — un pas d'historique par geste
-    ctx.vertices.splice(0, ctx.vertices.length, ...verdict.anneau);
-    redrawTrace();
-    recalc();
-    setStatus(`Sommet supprimé — le contour garde ${ctx.vertices.length} sommets.`);
+    const pan = ctx.areas.find((a) => a.id === ctx.activeAreaId); const suite = aretesApresSuppression(pan?.edges ?? [], idx, ctx.vertices.length);
+    ctx.vertices.splice(0, ctx.vertices.length, ...verdict.anneau); if (pan?.edges) pan.edges = suite.edges;
+    redrawTrace(); recalc();
+    setStatus(`Sommet supprimé — le contour garde ${ctx.vertices.length} sommets.${suite.typeTombe ? ' Le type choisi sur ce côté est retiré : désignez-le à nouveau.' : ''}${suite.retraitTombe ? ' Le retrait réglé sur ce côté est retiré.' : ''}`);
     return true;
   }
 
@@ -1898,23 +1866,11 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   // W81 — on borne (clampDim, snap <0,5 → 0,5) et on recalcule à la VALIDATION
   // (`change` : blur ou Entrée), JAMAIS à chaque frappe. Sur `input`, écraser un
   // « 0. » ou un « 0,7 » en cours de saisie le ramenait à 0,5 au milieu de la
-  // frappe et relançait le re-pavage. Aucune saisie n'est rejetée : la valeur
-  // tapée vit librement dans le champ et n'est bornée qu'au commit.
+  // frappe et relançait le re-pavage. OBS-VAL : au commit, une cote hors bornes est
+  // refusée sous son champ (la valeur précédente reste).
   const parseNum = (s: string): number => parseFloat((s || '').replace(/\s/g, '').replace(',', '.'));
-  obsLengthEl?.addEventListener('change', () => {
-    if (!ctx.selectedObsId) return;
-    const L = parseNum(obsLengthEl.value);
-    if (!Number.isFinite(L)) return;
-    updateSelected((o) => resizedObstacle(o, L, o.widthM));
-  });
-  obsWidthEl?.addEventListener('change', () => {
-    if (!ctx.selectedObsId) return;
-    const w = parseNum(obsWidthEl.value);
-    if (!Number.isFinite(w)) return;
-    updateSelected((o) => resizedObstacle(o, o.lengthM, w));
-  });
-  // PV61 — changer le TYPE ne touche pas la géométrie : il ne change que le dégagement,
-  // donc on re-pave (recalc) pour que le calepinage reflète le nouveau recul.
+  brancherCotes({ longueur: obsLengthEl, largeur: obsWidthEl, hauteur: obsHeightEl }, () => ctx.obstacles.find((x) => x.id === ctx.selectedObsId) ?? null, updateSelected, fmt1, ctx); // OBS-VAL, OBS-GRAND
+  brancherDegagement(obsDegEl, () => ctx.obstacles.find((x) => x.id === ctx.selectedObsId) ?? null, updateSelected);
   obsTypeEl?.addEventListener('change', () => {
     if (!ctx.selectedObsId) return;
     const type = obsTypeEl.value as ObstacleType;
@@ -1929,12 +1885,6 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
 
   // CAL66 — hauteur saisie (même règle W81 : au `change`, jamais à chaque frappe ; vide ⇒
   // efface la hauteur, retour à « obstacle plan », jamais un 0 inventé).
-  obsHeightEl?.addEventListener('change', () => {
-    if (!ctx.selectedObsId) return;
-    const raw = obsHeightEl.value.trim();
-    const h = raw ? parseNum(raw) : null;
-    updateSelected((o) => withHeight(o, h));
-  });
   obsHeightEl?.addEventListener('blur', syncObsEdit);
 
   // CAL72 — provenance : ne change ni géométrie ni dégagement, mais peut lever/poser le

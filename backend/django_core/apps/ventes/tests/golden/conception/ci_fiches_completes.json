@@ -27,7 +27,7 @@
    {
     "designation": "Câble solaire Nexans H1Z2Z2-K 1000 V DC (2 conducteurs par paire descendante MPPT, + et −) 6,0 mm²",
     "quantite": 240.0,
-    "spec": "chute de tension 0,61 % (cible 1,5 %), Iz 70 A, critère dimensionnant : plancher DC 6 mm² (décision fondateur 19/08/2026)"
+    "spec": "chute de tension 0,61 % (cible 1,5 %), Iz 70 A, critère dimensionnant : section minimale DC de 6 mm² retenue"
    },
    {
     "designation": "Câble AC U-1000 R2V cuivre (3P + N + T, triphasé) 16,0 mm²",
@@ -204,9 +204,9 @@
    "protection DDR1 — Interrupteur différentiel type A : 300 mA, 80 A, quantité 1 (NF C 15-100 §411.5 / §531.2 — en régime TT la protection contre les contacts indirects repose sur un différentiel ; type A car un onduleur PV peut injecter une composante continue (IEC 62109))",
    "protection ARM1 — Coffret de protection AC/DC (tableau) : IP65, 2 organe(s) DC + 3 organe(s) AC, quantité 1 (NF C 15-100 §512.2 — organes de protection réunis dans une enveloppe unique adaptée aux conditions d'installation)",
    "protection T2 — Liaison équipotentielle des masses (structure, cadres modules, coffrets) : 6 mm² Cu minimum, quantité 1 (UTE C 15-712-1 / NF C 15-100 §542.4 — toutes les masses métalliques du champ sont reliées à la même barrette de terre)",
-   "câble W1 — Câble solaire Nexans H1Z2Z2-K 1000 V DC (2 conducteurs par paire descendante MPPT, + et −) : 6,0 mm² sur 30,0 m, Ib 22,5 A, In sans objet, Iz 70,0 A, chute de tension 0,61 % pour une cible de 1,5 % (critère dimensionnant : plancher DC 6 mm² (décision fondateur 19/08/2026))",
+   "câble W1 — Câble solaire Nexans H1Z2Z2-K 1000 V DC (2 conducteurs par paire descendante MPPT, + et −) : 6,0 mm² sur 30,0 m, Ib 22,5 A, In sans objet, Iz 70,0 A, chute de tension 0,61 % pour une cible de 1,5 % (critère dimensionnant : section minimale DC de 6 mm² retenue)",
    "câble W2 — Câble AC U-1000 R2V cuivre (3P + N + T, triphasé) : 16,0 mm² sur 15,0 m, Ib 72,2 A, In 80,0 A, Iz 88,0 A, chute de tension 0,54 % pour une cible de 1,0 % (critère dimensionnant : échauffement (Iz))",
-   "Règle examinée, sans objet — fusibles de chaîne NON exigés : 2 chaîne(s) en parallèle au maximum, le seuil est de 3 (IEC 62548 §7.3.3)",
+   "Règle examinée, sans objet — fusibles de chaîne non exigés : 2 chaîne(s) en parallèle au maximum, le seuil est de 3 (IEC 62548 §7.3.3)",
    "Règle examinée, sans objet — prise de terre non fournie par défaut (réputée déjà en place chez le client) — continuité de terre existante à vérifier, ≤ 100 Ω (NF C 15-100 §542) ; piquet et barrette de coupure en service en sus si absente",
    "bordereau : 11 ligne(s) de fournitures et quantités",
    "Alerte — entrée MPPT 1 : 2 chaînes en parallèle → Imp cumulé 34,0 A > courant d'entrée admissible 30,0 A (Isc cumulé 36,0 A) — écrêtage permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges",

@@ -22,7 +22,8 @@ import copy
 from django.test import SimpleTestCase
 
 from apps.calepinage.services.planche import (
-    CONTENU_IMPLANTATION, CONTENU_MASSE, CONTENU_TOITURE, PlancheRefusee,
+    CONTENU_IMPLANTATION, CONTENU_MASSE, CONTENU_POSE, CONTENU_TOITURE,
+    PlancheRefusee,
     _echelle_nommee, geometrie_de_planche, _mention_d_echelle, _rendre_plan_svg,
     svg_de_planche,
 )
@@ -61,6 +62,16 @@ class ParcelleTest(SimpleTestCase):
 
 
 class PlanDeMasseTest(SimpleTestCase):
+    def test_le_titre_du_plan_ne_porte_jamais_le_numero_interne(self):
+        titre = _rendre_plan_svg(FauxCalepinage(), contenu=CONTENU_POSE,
+                                 moment=MOMENT)
+        self.assertIn('Plan de pose — Toiture atelier', titre)
+        sans_titre = FauxCalepinage()
+        sans_titre.titre = ''
+        svg = _rendre_plan_svg(sans_titre, contenu=CONTENU_POSE, moment=MOMENT)
+        self.assertIn('Plan de pose — Étude photovoltaïque', svg)
+        self.assertNotIn('Calepinage', svg.split('Plan de pose')[1][:60])
+
     def test_sans_parcelle_le_plan_de_masse_est_refuse_en_la_nommant(self):
         with self.assertRaises(PlancheRefusee) as capture:
             _rendre_plan_svg(FauxCalepinage(), contenu=CONTENU_MASSE,
@@ -144,6 +155,32 @@ class EchelleNommeeTest(SimpleTestCase):
         # La barre graphique reste la référence : la fraction n'est valable
         # que sur un tirage non réduit, et la mention le dit.
         self.assertIn("barre d'échelle", mention)
+
+    def test_p9404_la_piece_client_ne_porte_aucune_mention_interne(self):
+        """P94-04 — la planche imprimée dans le devis (page A4) : ni pied, ni
+        échelle d'un tirage A3, ni source interne d'une zone ; la barre
+        d'échelle reste."""
+        from unittest import mock
+
+        from apps.calepinage.services import planche
+
+        layout = copy.deepcopy(LAYOUT)
+        layout['exclusionZones'] = [{
+            'id': 'x1', 'vertices': PARCELLE,
+            'source': 'Recul de 0,30 m (note de calcul société)'}]
+        calepinage = FauxCalepinage(roof_layout=layout)
+        with mock.patch.object(planche, 'pied_du_calepinage',
+                               return_value='calepinage ab12 · moteur 3.1.0'):
+            interne = planche.rendre_planche_svg(calepinage)
+            client = planche.rendre_planche_svg(calepinage, piece_client=True)
+        for mention in ('moteur 3.1.0', 'tirage A3', 'Échelle du tracé'):
+            self.assertIn(mention, interne)
+            self.assertNotIn(mention, client)
+        # La source est coupée en lignes dans la légende : on cherche un mot.
+        self.assertIn('société', interne)
+        self.assertNotIn('société', client)
+        self.assertIn('Zone laissée libre (sans panneau)', client)
+        self.assertIn('barre d&#x27;échelle', client)
 
     def test_une_echelle_absente_ne_produit_aucune_mention(self):
         self.assertIsNone(_echelle_nommee(0))

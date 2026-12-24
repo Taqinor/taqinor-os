@@ -7,6 +7,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import BarreProjet from './BarreProjet'
 import { sousTitrePose } from './projet'
 import CoqueAtelier from './CoqueAtelier'
+import { publierMateriel } from '../../../../api/calepinageMateriel'
+import { formaterHeureBrouillon, formaterMomentCalcul } from '../contexteAtelier'
 import { exempleContrat, reponseContrat } from '../../../../test/fixtures/contractSamples'
 
 /* ACAL2079 — la coque montée lit `resultat/` et `calepinages/<id>/` (relecture de l'enregistrement) ; le reste de l'API est
@@ -38,6 +40,42 @@ describe('BarreProjet — l’entrée « Montrer au client »', () => {
     expect(entree).toHaveAttribute('href', '/calepinage/7/client')
     expect(entree).toHaveTextContent('Montrer au client')
     expect(entree.textContent).not.toMatch(/\d|kWh|%|MAD|estimation/)
+  })
+})
+
+describe('BarreProjet — ACAL2176 : au doigt, « Montrer au client » s’atteint d’un toucher depuis la barre', () => {
+  const surLeDoigt = () => {
+    const avant = window.matchMedia
+    window.matchMedia = (q) => ({ matches: q.includes('coarse'), media: q, addEventListener: () => {}, removeEventListener: () => {} })
+    return () => { window.matchMedia = avant }
+  }
+  it('téléphone : « Relevé » et « Montrer au client » sont deux liens de la barre, le second vers la vue client existante', () => {
+    const restaurer = surLeDoigt()
+    try {
+      rendre()
+      const barre = screen.getByTestId('cal-barre-projet')
+      const client = within(barre).getByTestId('cal-barre-montrer-client')
+      expect(client).toHaveAttribute('href', '/calepinage/7/client')
+      expect(within(barre).getByRole('link', { name: 'Montrer au client' })).toBe(client)
+      expect(within(barre).getByTestId('cal-barre-releve')).toHaveAttribute('href', '/calepinage/7/releve')
+      expect(client).toHaveClass('cal-barre-entree') // la règle 58-telephone.css lui donne 44 × 44
+    } finally { restaurer() }
+  })
+  it('tablette (P89-9) : « Relevé » et « Montrer au client » sont rangés dans « Plus », les deux liens restent', () => {
+    const avant = window.matchMedia
+    window.matchMedia = (q) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} })
+    try {
+      rendre()
+      const plus = screen.getByText('Plus').closest('details')
+      expect(within(plus).getByTestId('cal-barre-releve')).toHaveAttribute('href', '/calepinage/7/releve')
+      expect(within(plus).getByTestId('cal-barre-montrer-client')).toHaveAttribute('href', '/calepinage/7/client')
+      expect(screen.getAllByTestId('cal-barre-montrer-client')).toHaveLength(1)
+    } finally { window.matchMedia = avant }
+  })
+  it('à la souris : « Montrer au client » seul, pas de « Relevé »', () => {
+    rendre()
+    expect(screen.getByTestId('cal-barre-montrer-client')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-barre-releve')).toBeNull()
   })
 })
 
@@ -190,6 +228,101 @@ describe('ACAL2078 — le bouton « Générer le devis » du haut lance la gén�
       expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', etape)
     } finally { vrai.remove() }
   })
+
+  it('lot 69 — un clic pendant la lecture de la fiche n’est pas perdu : le bouton lit, le clic attend, puis part une fois', async () => {
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    api.resultat.mockResolvedValue({ data: {} })
+    api.get.mockResolvedValue({ data: {} })
+    const vrai = Object.assign(document.createElement('button'), { disabled: true })
+    vrai.setAttribute('data-testid', 'cal-generer-devis')
+    vrai.setAttribute('data-lecture', 'oui')
+    const lance = vi.fn()
+    vrai.addEventListener('click', lance)
+    document.body.appendChild(vrai)
+    vi.useFakeTimers()
+    try {
+      render(
+        <Provider store={store}>
+          <MemoryRouter initialEntries={['/calepinage/1']}>
+            <Routes><Route path="/calepinage/:id" element={<CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+              ecranProps={{ builderApi: { serializeLayout: () => ({ zones: [] }) } }} />} /></Routes>
+          </MemoryRouter>
+        </Provider>,
+      )
+      fireEvent.click(screen.getByTestId('cal-generer-devis-haut'))
+      act(() => { vi.advanceTimersByTime(20000) })
+      expect(lance).not.toHaveBeenCalled()
+      vrai.disabled = false
+      act(() => { vi.advanceTimersByTime(200) })
+      expect(lance).toHaveBeenCalledTimes(1)
+    } finally { vi.useRealTimers(); vrai.remove() }
+  })
+})
+
+/* Lot 69 (v2-reserves) — le clic du haut qui attend la lecture de la fiche : il se DIT, il a une borne dure (30 s) et une lecture
+   en échec l'arrête tout de suite ; jamais un « Générer le devis » parti seul bien plus tard. */
+describe('lot 69 — l’attente du clic pendant la lecture de la fiche est dite, bornée et arrêtée par un échec', () => {
+  const monterEnLecture = async (lectureFiche) => {
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    api.resultat.mockResolvedValue({ data: {} })
+    api.get.mockImplementation(lectureFiche)
+    const vrai = Object.assign(document.createElement('button'), { disabled: true })
+    vrai.setAttribute('data-testid', 'cal-generer-devis')
+    vrai.setAttribute('data-lecture', 'oui')
+    const lance = vi.fn()
+    vrai.addEventListener('click', lance)
+    document.body.appendChild(vrai)
+    vi.useFakeTimers()
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/calepinage/1']}>
+          <Routes><Route path="/calepinage/:id" element={<CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+            ecranProps={{ builderApi: { serializeLayout: () => ({ zones: [] }) } }} />} /></Routes>
+        </MemoryRouter>
+      </Provider>,
+    )
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    return { vrai, lance }
+  }
+
+  it('le bouton du haut dit « Lecture de la fiche… » (annoncé en statut) tant que le clic attend', async () => {
+    const { vrai } = await monterEnLecture(() => Promise.resolve({ data: {} }))
+    try {
+      fireEvent.click(screen.getByTestId('cal-generer-devis-haut'))
+      act(() => { vi.advanceTimersByTime(200) })
+      expect(screen.getByTestId('cal-generer-devis-haut')).toHaveTextContent('Lecture de la fiche…')
+      expect(screen.getByTestId('cal-devis-attente-lecture-haut')).toHaveAttribute('role', 'status')
+    } finally { vi.useRealTimers(); vrai.remove() }
+  })
+
+  it('au-delà de 30 s le clic en attente est abandonné : la fiche arrivant après ne lance rien', async () => {
+    const { vrai, lance } = await monterEnLecture(() => Promise.resolve({ data: {} }))
+    try {
+      fireEvent.click(screen.getByTestId('cal-generer-devis-haut'))
+      act(() => { vi.advanceTimersByTime(31000) })
+      expect(screen.queryByTestId('cal-devis-attente-lecture-haut')).toBeNull()
+      expect(screen.getByTestId('cal-generer-devis-haut')).toHaveTextContent('Générer le devis')
+      vrai.disabled = false
+      act(() => { vi.advanceTimersByTime(1000) })
+      expect(lance).not.toHaveBeenCalled()
+    } finally { vi.useRealTimers(); vrai.remove() }
+  })
+
+  it('une lecture de la fiche en échec arrête l’attente tout de suite', async () => {
+    const { vrai, lance } = await monterEnLecture(() => Promise.reject(new Error('réseau')))
+    try {
+      fireEvent.click(screen.getByTestId('cal-generer-devis-haut'))
+      act(() => { vi.advanceTimersByTime(500) })
+      expect(screen.queryByTestId('cal-devis-attente-lecture-haut')).toBeNull()
+      vrai.disabled = false
+      act(() => { vi.advanceTimersByTime(1000) })
+      expect(lance).not.toHaveBeenCalled()
+    } finally { vi.useRealTimers(); vrai.remove() }
+  })
 })
 
 describe('BarreProjet — « Générer le devis » selon le droit (D-ACAL-106)', () => {
@@ -250,13 +383,43 @@ describe('BarreProjet — « Générer le devis » selon le droit (D-ACAL-106)',
   })
 })
 
+describe('en-tête du projet — onduleur à désigner (lot 69, onduleur-sol)', () => {
+  // La forme SERVIE (contrat `calepinage_resultat.json`) : `electrique.onduleur_a_designer`, posé par le serveur ;
+  // `exemple_vide` = posé, aucun onduleur retenu ; `exemple` = un onduleur servi.
+  const vide = () => structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide'))
+  const servi = () => structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+
+  it('pose présente, `onduleur_a_designer` servi vrai : l’en-tête le dit, sans séparateur orphelin', () => {
+    expect(vide().electrique.onduleur_a_designer).toBe(true)
+    const ligne = sousTitrePose(vide())
+    expect(ligne).toBe('12 panneaux · 8,64 kWc · onduleur à désigner')
+    expect(ligne).not.toMatch(/undefined|· ·|·\s*$/)
+  })
+
+  it('drapeau faux ou absent : l’en-tête se tait, même si la phrase « non désigné » est dans les avertissements', () => {
+    const r = vide()
+    r.electrique.onduleur_a_designer = false
+    r.avertissements = ['onduleur non désigné — désignez-le dans l’onglet Matériel électrique']
+    expect(sousTitrePose(r)).toBe('12 panneaux · 8,64 kWc')
+    delete r.electrique.onduleur_a_designer
+    expect(sousTitrePose(r)).toBe('12 panneaux · 8,64 kWc')
+  })
+
+  it('pas de pose : rien ; pompage : jamais ; un onduleur servi garde son texte', () => {
+    expect(sousTitrePose({ ...vide(), pose: { ...vide().pose, total_modules: 0, kwc: 0 } })).toBe('')
+    expect(sousTitrePose(vide(), null, { pompage: true })).toBe('12 panneaux · 8,64 kWc')
+    expect(servi().electrique.onduleur_a_designer).toBe(false)
+    expect(sousTitrePose(servi())).toMatch(/^12 panneaux · 8,64 kWc · .*10 kW/)
+  })
+})
+
 describe('en-tête du projet — la pose ENREGISTRÉE, le brouillon dit à part (ACAL2079)', () => {
   // Le serveur tient 23 panneaux et un onduleur de 5 kW ; la scène non enregistrée en porte 27.
   const servi = { pose: { total_modules: 23, kwc: 16.56 }, electrique: { onduleurs: [{ nombre: 1, taille_kw: 5 }] } }
 
   it('un brouillon différent : l’état en cours d’abord, étiqueté « non enregistré », puis l’enregistré nommé « enregistré : »', () => {
     const ligne = sousTitrePose(servi, { panneaux: 27, kwc: '19,44 kWc' })
-    expect(ligne).toBe('non enregistré : 27 panneaux · 19,44 kWc · enregistré : 23 panneaux · 16,56 kWc · 1 onduleur 5 kW')
+    expect(ligne).toBe('27 panneaux · 19,44 kWc · 1 onduleur 5 kW — enregistré : 23 panneaux · 16,56 kWc')
   })
 
   // Lot 69 (parcours suite, point 4) — module changé (715 W → 710 W) sans enregistrer : 7 panneaux des deux côtés, la carte
@@ -264,8 +427,20 @@ describe('en-tête du projet — la pose ENREGISTRÉE, le brouillon dit à part 
   it('même nombre de panneaux, autre kWc : l’écart est dit, jamais le kWc enregistré présenté comme celui en cours', () => {
     const enregistre = { pose: { total_modules: 7, kwc: 5.01 }, electrique: { onduleurs: [{ nombre: 1, taille_kw: 5 }] } }
     expect(sousTitrePose(enregistre, { panneaux: 7, kwc: '4,97 kWc' }))
-      .toBe('non enregistré : 7 panneaux · 4,97 kWc · enregistré : 7 panneaux · 5,01 kWc · 1 onduleur 5 kW')
+      .toBe('7 panneaux · 4,97 kWc · 1 onduleur 5 kW — enregistré : 5,01 kWc')
     expect(sousTitrePose(enregistre, { panneaux: 7, kwc: '5,01 kWc' })).toBe('7 panneaux · 5,01 kWc · 1 onduleur 5 kW')
+  })
+
+  // ACAL2155 — le constat : un autre module, 6 panneaux des deux côtés ; l'en-tête répétait tout sur trois lignes.
+  it('même nombre de panneaux, kWc différent : la valeur en cours d’abord, seul le kWc enregistré est redit', () => {
+    const six = { pose: { total_modules: 6, kwc: 4.29 }, electrique: { onduleurs: [] } }
+    expect(sousTitrePose(six, { panneaux: 6, kwc: '4,26 kWc' })).toBe('6 panneaux · 4,26 kWc — enregistré : 4,29 kWc')
+  })
+
+  // Un kWc VIVANT inconnu (`constructeur.js` rend `kwc: null`) n'est jamais un écart : la ligne enregistrée seule.
+  it('même nombre de panneaux, kWc vivant inconnu : la ligne enregistrée seule, sans faux écart', () => {
+    const sept = { pose: { total_modules: 7, kwc: 5.01 }, electrique: { onduleurs: [{ nombre: 1, taille_kw: 5 }] } }
+    expect(sousTitrePose(sept, { panneaux: 7, kwc: null })).toBe('7 panneaux · 5,01 kWc · 1 onduleur 5 kW')
   })
 
   it('un brouillon identique ou absent : la ligne enregistrée seule, sans mention', () => {
@@ -276,7 +451,7 @@ describe('en-tête du projet — la pose ENREGISTRÉE, le brouillon dit à part 
 
   it('un brouillon vidé : « aucun panneau » est dit non enregistré, l’enregistré reste', () => {
     expect(sousTitrePose(servi, { panneaux: 0, kwc: null }))
-      .toBe('non enregistré : aucun panneau · enregistré : 23 panneaux · 16,56 kWc · 1 onduleur 5 kW')
+      .toBe('aucun panneau — enregistré : 23 panneaux · 16,56 kWc')
   })
 
   it('rien d’enregistré : le brouillon est dit non enregistré (jamais comme une pose enregistrée), sans onduleur inventé', () => {
@@ -287,7 +462,7 @@ describe('en-tête du projet — la pose ENREGISTRÉE, le brouillon dit à part 
 
   it('pompage : jamais d’onduleur, l’enregistré et le brouillon restent séparés', () => {
     expect(sousTitrePose(servi, { panneaux: 27, kwc: null }, { pompage: true }))
-      .toBe('non enregistré : 27 panneaux · enregistré : 23 panneaux · 16,56 kWc')
+      .toBe('27 panneaux — enregistré : 23 panneaux · 16,56 kWc')
   })
 
   /* Lot 67 — à la station, sur le même état, « 1 onduleur 10 kW » puis « 1 onduleur 15 kW » : la conception du lead,
@@ -353,7 +528,7 @@ describe('ACAL2079 — en-tête de la coque montée : la pose servie à chaque �
     const vues = await parcourir(true)
     // La phrase ENTIÈRE, chiffres compris, à chacune des six vues : le brouillon (les 14 panneaux de la scène, SANS kWc :
     // ses panneaux ne portent aucune puissance, rien d'inventé) puis la pose servie nommée « enregistré : ».
-    const ligne = `non enregistré : 14 panneaux · enregistré : ${SERVI}`
+    const ligne = '14 panneaux · 1 onduleur 10 kW — enregistré : 12 panneaux · 8,64 kWc'
     expect(vues).toEqual([['toit', ligne], ['panneaux', ligne], ['electrique', ligne], ['resultats', ligne], ['documents', ligne], ['toit', ligne]])
   }, 60_000)
 
@@ -739,5 +914,73 @@ describe('Lot 66 (B) — étape Toit : la police de l’atelier partout, pas de 
     expect(enSaisie.matches(':focus-within')).toBe(true)
     expect(getComputedStyle(enSaisie).boxShadow).toBe('0 0 0 1px var(--cal-filet-fort), var(--shadow-md)')
     expect(getComputedStyle(enSaisie).backgroundColor).toBe('var(--card)')
+  })
+})
+
+describe('Lot 69 — lead agricole : le bouton du haut mène au devis agricole', () => {
+  it.each([
+    [{ id: 7, reference: 'DEV-2026-0007' }, 'Ouvrir le devis agricole DEV-2026-0007', '/ventes/devis/7'],
+    [null, 'Créer le devis agricole', '/ventes/devis/nouveau?lead=12&calepinage=1'],
+    // Fiche passée en agricole, conception périmée : le critère servi du refus serveur prime.
+    [null, 'Créer le devis agricole', '/ventes/devis/nouveau?lead=12&calepinage=1', 'residentiel', true],
+  ])('devis agricole %o', async (devis, libelle, href, marche = 'agricole', requis = null) => {
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    api.resultat.mockResolvedValue({ data: {} })
+    api.get.mockResolvedValue({ data: {} })
+    const base = exempleContrat('calepinage', 'calepinage_design_context')
+    const contexte = { ...base, devis_agricole_requis: requis, chiffrage: { ...base.chiffrage, marche },
+      calepinage: { ...base.calepinage, lead: 12 }, cible: { ...base.cible, devis_agricole: devis } }
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/calepinage/1']}>
+          <Routes><Route path="/calepinage/:id" element={(
+            <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+              devisPossible={false} ecranProps={{ contexte, builderApi: { serializeLayout: () => ({ zones: [] }) } }} />
+          )} /></Routes>
+        </MemoryRouter>
+      </Provider>,
+    )
+    const lien = within(screen.getByTestId('cal-barre-projet')).getByRole('link', { name: libelle })
+    expect(lien).toHaveAttribute('href', href)
+    expect(lien).toHaveAttribute('data-testid', 'cal-generer-devis-haut')
+    expect(screen.queryByText(/Générer le devis/)).toBeNull()
+  })
+})
+
+/* ACAL2177 — un onduleur enregistré (ou toute saisie électrique) ne crée aucune version : la coque relit le détail et
+   affiche la plus récente des deux heures SERVIES. `publierMateriel` est ce que le client d'API publie après chaque POST
+   `entree-electrique/` réussi, carte de l'étape et onglet Matériel compris. */
+describe('ACAL2177 — l’heure de l’en-tête après une saisie électrique', () => {
+  it('avant : l’heure de la version ; après la saisie publiée : l’heure de saisie servie', async () => {
+    const DETAIL = exempleContrat('calepinage', 'calepinage_detail', 'exemple')
+    const version = '2026-09-19T11:30:00Z'
+    const saisie = '2026-09-19T15:45:00Z'
+    const servi = (le) => ({ data: { ...DETAIL, versions: { ...DETAIL.versions, derniere_le: version }, saisie_electrique_le: le } })
+    api.get.mockResolvedValue(servi(DETAIL.saisie_electrique_le))
+    api.resultat.mockResolvedValue({ data: {} })
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+          enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: null, modifiee: false, hydratee: true }} />
+      </MemoryRouter>,
+    )
+    const barre = () => screen.getByTestId('cal-enregistrer-calepinage')
+    await waitFor(() => expect(barre()).toHaveTextContent(formaterHeureBrouillon(version)))
+    api.get.mockResolvedValue(servi(saisie))
+    act(() => publierMateriel(9999)) // un autre calepinage : rien
+    expect(barre()).toHaveTextContent(formaterHeureBrouillon(version))
+    act(() => publierMateriel(1))
+    await waitFor(() => expect(barre()).toHaveTextContent(formaterHeureBrouillon(saisie)))
+  })
+})
+
+describe('Simulation à jour : la date dès que le calcul n’est pas du jour (P95-15)', () => {
+  it('du jour : l’heure seule ; un autre jour : date et heure du Maroc ; illisible : rien', () => {
+    const maintenant = new Date('2026-12-23T10:00:00Z')
+    expect(formaterMomentCalcul('2026-12-23T03:48:00Z', maintenant)).toBe('03:48')
+    expect(formaterMomentCalcul('2026-12-15T03:48:00Z', maintenant)).toBe('15/12/2026 à 03:48')
+    expect(formaterMomentCalcul('', maintenant)).toBe('')
   })
 })

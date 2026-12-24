@@ -141,8 +141,14 @@ export function causeDuPanVide(m: MesuresPanVide, autreSens?: () => AutreSens | 
 /** ACAL1970 — chemin « toit en pente » : pan tourné au nord (le solveur le dit, `northFacing`), aucun module posé
  *  alors qu'un besoin existe ⇒ la cause `orientation_nord` (contrat ACAL1969 : mesures `azimutDeg`, `penteDeg`) ;
  *  sinon `null` (le motif noté du pan est alors retiré, comme sur le chemin plat). */
+/** Pan ouest — la pose TENUE du pan actif (disposition personnalisée, pose relue), branchée par l'outil : un pan qui porte une
+ *  pose n'affiche jamais « 0 » ni « trop au nord », le nombre affiché est celui de la pose. */
+let poseDuPanActif: () => number | undefined = () => undefined;
+export const brancherPoseDuPanActif = (f: () => number | undefined): void => { poseDuPanActif = f; };
+const posesTenues = (): number => { const n = poseDuPanActif(); return typeof n === 'number' && n > 0 ? n : 0; };
+
 export function motifPenteNord(nordique: boolean, poses: number, besoin: number, azimutDeg: number, penteDeg: number): MotifPanVide | null {
-  if (!nordique || poses > 0 || !(besoin > 0) || !Number.isFinite(azimutDeg) || !Number.isFinite(penteDeg)) return null;
+  if (!nordique || poses > 0 || posesTenues() > 0 || !(besoin > 0) || !Number.isFinite(azimutDeg) || !Number.isFinite(penteDeg)) return null;
   // Schéma : `azimutDeg` dans [0, 360[ (359,996 arrondi donnerait 360, refusé), `penteDeg` dans [0, 90].
   const azimut = ((r2(azimutDeg) % 360) + 360) % 360;
   const pente = Math.min(90, Math.max(0, r2(penteDeg)));
@@ -164,12 +170,12 @@ export function noteSansBesoin(consigne: string, tiennent: number, motif: MotifP
 /** Le compte « tiennent » d'un pan en pente, calculé UNE fois : un pan tourné au nord ne reçoit aucune pose (le solveur n'en
  *  propose pas), donc ce qui tient POUR L'UTILISATEUR y est 0 — jamais le compte géométrique du pavage. Lu par la note du besoin
  *  (`syncNeedControl`) comme par la note du pan : les deux écrivent la même valeur. */
-export const tiennentSurPan = (fitCount: number, nordique: boolean): number => (nordique ? 0 : fitCount);
+export const tiennentSurPan = (fitCount: number, nordique: boolean): number => (nordique ? posesTenues() : fitCount); // pan ouest : la pose tenue, jamais 0 sous une pose
 
 /** La phrase « Panneaux qui tiennent : N. » de la note du pan en pente ; à 0 sur un pan nord, elle dit la raison en clair
  *  (le message du motif du pan, le même que la note du besoin), sinon la raison générale. */
 export function phrasePanneauxTiennent(tiennent: number, nordique: boolean, motif: MotifPanVide | null, lieu = ''): string {
-  if (!nordique) return `Panneaux qui tiennent${lieu} : ${tiennent}.`;
+  if (!nordique || tiennent > 0) return `Panneaux qui tiennent${lieu} : ${tiennent}.`;
   return `Panneaux qui tiennent${lieu} : 0 — ${motif?.message ?? 'pan orienté au nord : aucune pose proposée'}.`;
 }
 

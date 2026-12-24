@@ -93,6 +93,10 @@ export const simulation = {
     // rien d'écrit (contrat `calepinage_apercu_resync.json`) ; `config.params` : `surfaces`, `devis` (variante).
     // Lot 69 (A7) — l'aperçu JOUE la resynchronisation (annulée) : délai long par défaut, comme la mise à jour elle-même.
     apercuResync: (id, config) => api.get(`${pivot(id)}apercu-resync/`, { timeout: LECTURE_LENTE.timeout, ...config }),
+    // ACAL2178 (D-ACAL-321) — ce qui diffère entre le devis en brouillon et le calepinage, et le choix du vendeur
+    // (`{ garde: 'devis' | 'calepinage', jeton }`), contrat `calepinage_ecarts_devis.json`.
+    ecartsDevis: (id, config) => api.get(`${pivot(id)}ecarts-devis/`, config),
+    arbitrerDevis: (id, corps, config) => api.post(`${pivot(id)}arbitrer-devis/`, corps, config),
 
     // CALX229 — le métré et la chute, TRONÇON PAR TRONÇON (contrat
     // `contract_samples/calepinage_troncons.json`, CALX203). ÉTAT DU SERVEUR
@@ -114,7 +118,7 @@ export const simulation = {
     // (`source_limite`, `phases`… — les noms du bloc `saisie`, comme
     // `refus_limite_sans_source` du contrat) : une limite ou un cos φ sans
     // leur provenance n'entre jamais en base.
-    raccordement: (id) => api.get(`${pivot(id)}raccordement/`, LECTURE_LENTE),
+    raccordement: (id, config) => api.get(`${pivot(id)}raccordement/`, config ? { ...LECTURE_LENTE, ...config } : LECTURE_LENTE),
     // ACAL2062 — `config` porte `libelleDeChamp` (le libellé du refus dans l'alerte flottante).
     enregistrerRaccordement: (id, corps, config) =>
       api.post(`${pivot(id)}raccordement/`, corps, config),

@@ -38,7 +38,7 @@ const GOLDEN_PATH = join(here, 'calepinageApi.golden.json')
 const API_PATH = join(here, 'calepinageApi.js')
 
 // Valeur CAPTURÉE le 04/10/2026 (79 `calepinages` + 3 `moteur` + 6 `parametres`, puis +2 en vague B, +4 en vague C ACAL, +1 ACAL222 remettreDocument, +2 ACAL23 enregistrerLayoutCalepinageConditionnel/enregistrerSectionLayout, -1 ACAL185 creerDepuisModele retirée, +4 ACAL242 gabarits.liste/creer/modifier/supprimer, +1 ACAL268 supprimerPoseReelle, +2 ACAL203 modifierPhoto/supprimerPhoto, -1 ACAL364 enregistrerLayoutCalepinage retirée).
-const NOMBRE_CLES_EXTRAITES = 149 // ACAL1917 +1 (calepinages.couverture), ACAL1320 +1 (calepinages.apercuResync), ACAL1508 +1 (calepinages.sldPdf), lane E9 +1 (calepinages.apercuDevis), H3 +1 (calepinages.cibleFactures), ACAL840 +2 (calepinages.lireFactureDisponible/lireFactureConsommation), ACAL887 +2 (calepinages.productionMesuree/enregistrerProductionMesuree), ACAL847 +1 (calepinages.ecartMesures), ACAL536 +1 (calepinages.exportKml), ACAL535 +1 (calepinages.suggestionPenteRelief), ACAL719 +1 (calepinages.soleilLegal), ACAL860 +1 (calepinages.pretAEnvoyer ; relu à la construction : 136 sans elle), ACAL871 +1 (calepinages.explications), ACAL761 +1 (calepinages.diagrammeEnergie), ACAL617/628/631 +3 (relu à la construction : 131 sur HEAD, soit +1 hors tâche déjà là) (calepinages.configurationsOnduleur/controleChaine/importerAffectation), ACAL600 +1 (calepinages.variantesParModule), ACAL559 +4 (systemesFixation.liste/creer/modifier/supprimer), ACAL960 +1 (parametres.catalogueMateriel), ACAL466 +1 (calepinages.penteTerrain), ACAL488 +2 (calepinages.detectionToitDisponible/detectionToit), ACAL469 +1 (calepinages.balayer), ACAL405 +3 (parametres.profilDepart/appliquerProfilDepart/retirerProfilDepart), ACAL311 +1 (calepinages.proposerConsommation), ACAL400 +3 (brouillon/envoyerBrouillon/effacerBrouillon), ACAL392 +1 (parcours)
+const NOMBRE_CLES_EXTRAITES = 155 // D-ACAL-374 +2 (parametres.facteurCo2/enregistrerFacteurCo2), R104-10 +1 (calepinages.nePlusRetenirVariante), ACAL2178 +2 (calepinages.ecartsDevis/arbitrerDevis), lot 73 +1 (calepinages.duLead), ACAL1917 +1 (calepinages.couverture), ACAL1320 +1 (calepinages.apercuResync), ACAL1508 +1 (calepinages.sldPdf), lane E9 +1 (calepinages.apercuDevis), H3 +1 (calepinages.cibleFactures), ACAL840 +2 (calepinages.lireFactureDisponible/lireFactureConsommation), ACAL887 +2 (calepinages.productionMesuree/enregistrerProductionMesuree), ACAL847 +1 (calepinages.ecartMesures), ACAL536 +1 (calepinages.exportKml), ACAL535 +1 (calepinages.suggestionPenteRelief), ACAL719 +1 (calepinages.soleilLegal), ACAL860 +1 (calepinages.pretAEnvoyer ; relu à la construction : 136 sans elle), ACAL871 +1 (calepinages.explications), ACAL761 +1 (calepinages.diagrammeEnergie), ACAL617/628/631 +3 (relu à la construction : 131 sur HEAD, soit +1 hors tâche déjà là) (calepinages.configurationsOnduleur/controleChaine/importerAffectation), ACAL600 +1 (calepinages.variantesParModule), ACAL559 +4 (systemesFixation.liste/creer/modifier/supprimer), ACAL960 +1 (parametres.catalogueMateriel), ACAL466 +1 (calepinages.penteTerrain), ACAL488 +2 (calepinages.detectionToitDisponible/detectionToit), ACAL469 +1 (calepinages.balayer), ACAL405 +3 (parametres.profilDepart/appliquerProfilDepart/retirerProfilDepart), ACAL311 +1 (calepinages.proposerConsommation), ACAL400 +3 (brouillon/envoyerBrouillon/effacerBrouillon), ACAL392 +1 (parcours)
 
 /* ── L'axios factice ENREGISTREUR (module autonome, servi en data: URL) ──── */
 const AXIOS_ENREGISTREUR = `
@@ -185,7 +185,7 @@ test('SPL291 — extraireCles(calepinageApi.js) rend exactement les NOMBRE_CLES_
    peut-être abouti : le message d'expiration est celui de l'intercepteur) ; les lectures légères restent au délai par défaut. */
 test('ACAL2075 — les lectures d\u2019ouverture d\u2019Expert partent à 60 s sans toast d\u2019expiration, les écritures non', () => {
   const config = (id) => actuel[id][0].config ?? {}
-  for (const id of ['raccordement', 'troncons', 'productionMesuree', 'meteoFichier']) {
+  for (const id of ['raccordement', 'troncons', 'productionMesuree', 'meteoFichier', 'comparer']) {
     assert.equal(config(`calepinages.${id}`).timeout, 60000, `${id} : délai de lecture lent attendu`)
     assert.equal(config(`calepinages.${id}`).silencieuxExpiration, true, `${id} : aucun toast d'expiration attendu`)
   }
@@ -254,4 +254,15 @@ test('ACAL767 — exportCsv copie { suppressErrorToast: true } dans la config ax
   await calepinageApi.calepinages.exportCsv(7, 'horaire', null)
   assert.equal(APPELS.length, 1)
   assert.ok(!('suppressErrorToast' in APPELS[0].config), 'sans option, la clé ne doit pas être portée')
+})
+
+test("ACAL2178 — enregistrer l'entrée électrique prévient les écrans de CE calepinage, et rend la réponse du serveur", async () => {
+  const { ecouterMateriel } = await import(pathToFileURL(join(here, 'calepinageMateriel.js')).href)
+  let vus = 0
+  const arret = ecouterMateriel('7', () => { vus += 1 })
+  const reponse = await calepinageApi.calepinages.enregistrerEntreeElectrique(7, { onduleur_produit: 3 })
+  await calepinageApi.calepinages.enregistrerEntreeElectrique(8, { onduleur_produit: 3 })
+  arret()
+  assert.equal(vus, 1)
+  assert.ok(reponse.data)
 })

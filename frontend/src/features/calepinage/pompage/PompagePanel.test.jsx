@@ -3,6 +3,7 @@ import { render, screen, cleanup, fireEvent, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import { formatNumber as formatNumberBrut } from '../../../lib/format'
+import OutilPosePompage from '../commun/OutilPosePompage'
 
 /* ============================================================================
    CAL159 — L'ÉCRAN POMPAGE NE CALCULE RIEN, IL REND CE QUE LE SERVEUR SERT.
@@ -864,6 +865,22 @@ describe('T4-U3-012 — préremplissage depuis la fiche du lead', () => {
     expect(screen.getByTestId('cal-pompage-champ-niveau_statique_m')).toHaveTextContent('Repris de la fiche du lead · Mesuré en visite')
     expect(screen.getByTestId('cal-pompage-champ-debit_exploitation_m3h')).toHaveTextContent('Repris de la fiche du lead · Essai de pompage')
     expect(screen.getByTestId('cal-pompage-champ-debit_souhaite_m3h')).toHaveTextContent(/^.*Repris de la fiche du lead$/)
+    // Lot 69 — le besoin déclaré sur la fiche (80 m³/j) est repris ; les heures de pompage restent vides (7 h du serveur).
+    expect(screen.getByLabelText(/Besoin en eau/)).toHaveValue(80)
+    expect(screen.getByTestId('cal-pompage-champ-besoin_m3_jour')).toHaveTextContent('Repris de la fiche du lead · Déclaré par le client')
+    expect(screen.getByLabelText(/Heures de pompage par jour/)).toHaveValue(null)
+  })
+
+  it('lot 69 — un besoin tapé dans l’atelier n’est jamais écrasé par celui du lead', async () => {
+    servirPrefill()
+    pompage.mockResolvedValue({ data: RESULTAT })
+    rendre()
+    await screen.findByDisplayValue('40')
+    fireEvent.change(screen.getByLabelText(/Besoin en eau/), { target: { value: '55' } })
+    expect(screen.getByTestId('cal-pompage-champ-besoin_m3_jour')).not.toHaveTextContent('Repris de la fiche du lead')
+    calculer()
+    expect(pompage.mock.calls[0][1]).toMatchObject({ besoin_m3_jour: '55' })
+    expect(pompage.mock.calls[0][1]).not.toHaveProperty('heures_pompage')
   })
 
   it('une valeur tapée l’emporte (la mention s’efface) ; le calcul envoie les valeurs du lead et la saisie', async () => {
@@ -956,5 +973,84 @@ describe('Lot 69 — le calcul ÉCRIT dans le calepinage : l\u2019écran le dit 
     calculer()
     expect(await screen.findByTestId('cal-pompage-enregistrement'))
       .toHaveTextContent(`Rien n’a été enregistré dans le calepinage : ${RESULTAT_VIDE.motif_non_enregistre}.`)
+  })
+})
+
+describe('Lot 69 — la pompe nommée est celle du devis agricole', () => {
+  const POMPE_DEVIS = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_pompe_devis').pompe_devis
+  const servir = (produit) => {
+    designContext.mockResolvedValue({ data: { ...exempleContrat('calepinage', 'calepinage_design_context', 'exemple_vide'),
+      prefill_lead: null, pompe_devis: { ...POMPE_DEVIS, produit } } })
+    pompage.mockResolvedValue({ data: RESULTAT })
+  }
+
+  it('dit « Pompe du devis » avant tout calcul ; une autre sélection n’est qu’une proposition', async () => {
+    servir(POMPE_DEVIS.produit)
+    rendre()
+    expect(await screen.findByTestId('cal-pompage-pompe-devis'))
+      .toHaveTextContent(`Pompe du devis ${POMPE_DEVIS.devis.reference} : ${POMPE_DEVIS.designation}`)
+    calculer()
+    expect(await screen.findByTestId('cal-pompage-pompe')).toHaveTextContent('Autre pompe proposée par le calcul')
+    expect(screen.queryByText(/Pompe retenue/)).toBeNull()
+  })
+
+  it('la sélection du calcul est la pompe du devis : aucune seconde pompe', async () => {
+    servir(RESULTAT.pompe.produit)
+    rendre()
+    await screen.findByTestId('cal-pompage-pompe-devis')
+    calculer()
+    await screen.findByTestId('cal-pompage-variateur')
+    expect(screen.queryByTestId('cal-pompage-pompe')).toBeNull()
+  })
+})
+
+describe('Lot 69 — réouverture : la saisie enregistrée prime sur la fiche du lead', () => {
+  it('recharge les champs enregistrés et les reposte ; le lead ne complète que le reste', async () => {
+    designContext.mockResolvedValue({ data: { ...exempleContrat('calepinage', 'calepinage_design_context', 'exemple_vide'),
+      prefill_lead: { pompage: { besoin_m3_jour: { valeur: 80 }, niveau_statique_m: { valeur: 35 } } },
+      pompage_saisie: { besoin_m3_jour: 120, heures_pompage: 6 } } })
+    pompage.mockResolvedValue({ data: RESULTAT })
+    rendre()
+    await screen.findByDisplayValue('120')
+    expect(screen.getByDisplayValue('35')).toBeInTheDocument()
+    expect(screen.queryByDisplayValue('80')).toBeNull()
+    expect(screen.queryByTestId('cal-pompage-repris-besoin_m3_jour')).toBeNull()
+    calculer()
+    expect(pompage).toHaveBeenCalledWith(1, expect.objectContaining({
+      besoin_m3_jour: 120, heures_pompage: 6, niveau_statique_m: 35 }))
+  })
+})
+
+describe('P99-15 — l’atelier de pompage dit l’écart avec le devis', () => {
+  const NOM = 'calepinage_design_context'
+  const monter = (devisPompage, poses) => {
+    const base = exempleContrat('calepinage', NOM)
+    const toit = { zones: [{ id: 'z1', corners: [[33, -7], [33, -7.1], [33.1, -7]], geometry: { count: poses, kwc: poses * 0.71 } }] }
+    render(<MemoryRouter><OutilPosePompage phrase="Outil de pose." contexte={{ ...base,
+      cible: { ...base.cible, devis_agricole: { id: 77, reference: 'DEV-202611-0077' } },
+      geometrie: { ...base.geometrie, roof_layout: toit }, devis_pompage: devisPompage }} /></MemoryRouter>)
+  }
+  const servi = () => exempleContrat('calepinage', NOM, 'exemple_devis_pompage').devis_pompage
+
+  it('22 au devis, 17 posés : les deux nombres et le geste vers le devis lié', () => {
+    monter(servi(), 17)
+    expect(screen.getByRole('alert')).toHaveTextContent('22 panneaux au devis, 17 posés dans l’atelier.')
+    expect(screen.getByRole('link', { name: 'Mettre à jour le devis' })).toHaveAttribute('href', '/ventes/devis/77')
+  })
+
+  it('P99-16 — variateur supprimé du devis : la phrase est dite à l’atelier', () => {
+    monter({ ...servi(), variateur: false }, 22)
+    expect(screen.getByRole('alert')).toHaveTextContent('Ce devis n’a plus de variateur : les chaînes ne peuvent pas être vérifiées.')
+  })
+
+  it('devis non lié : l’écart se lit, sans geste sans issue', () => {
+    monter({ ...servi(), lie: false }, 17)
+    expect(screen.getByRole('alert')).toHaveTextContent('17 posés')
+    expect(screen.queryByRole('link', { name: 'Mettre à jour le devis' })).toBeNull()
+  })
+
+  it.each([[{}, 22], [{ brouillon: false }, 17], [{}, 0]])('rien n’est dit (%o, %i posés)', (ecart, poses) => {
+    monter({ ...servi(), ...ecart }, poses)
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

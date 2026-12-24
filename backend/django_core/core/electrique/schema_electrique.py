@@ -30,6 +30,7 @@ import math
 import re
 from html import escape
 
+from core.electrique.protections import MENTION_A_CONFIRMER_VISITE
 from core.electrique.schema import (
     _STYLES_DE_CHAINE, MENTION_A_CONFIRMER, MENTION_DECOUPLAGE, PALETTE_CHAINES,
     blocs_du_schema,
@@ -138,7 +139,9 @@ def chaines_colorees(chaines):
     ``couleur`` = ``couleur_de_chaine(numero)`` — la règle de
     ``apps/calepinage/services/chaines.py::_colorer``, liée au NUMÉRO.
     Deux entrées du même numéro s'additionnent ; une chaîne sans numéro ni
-    panneau n'est pas une chaîne et n'est pas servie.
+    panneau n'est pas une chaîne et n'est pas servie. D-ACAL-315 : le ``numero``
+    SERVI est le numéro AFFICHÉ (``numero_affiche`` s'il est donné, sans trou) ;
+    la couleur et l'addition restent sur le numéro d'origine.
     """
     par_numero = {}
     for chaine in chaines or ():
@@ -151,7 +154,7 @@ def chaines_colorees(chaines):
             continue
         index = (numero - 1) % len(PALETTE_CHAINES)
         par_numero[numero] = {
-            "numero": numero,
+            "numero": _entier_positif(chaine.get("numero_affiche")) or numero,
             "couleur_index": index,
             "couleur": couleur_de_chaine(numero),
             "nb_panneaux": nombre,
@@ -235,6 +238,27 @@ def _coffret(blocs, protections, clefs, masque, libelles):
                          if protection is not None else None),
         })
     return {"organes": organes} if organes else None
+
+
+def _coffret_dc(coffret, resultat, libelles):
+    """Le coffret DC, plus le parafoudre que la règle n'a pas pu trancher.
+
+    P96-23 — sans longueur relevée, son absence passerait pour une décision :
+    l'organe est nommé avant le sectionneur, « à confirmer à la visite » à la
+    place du calibre et sans quantité.
+    """
+    a_confirmer = [{
+        "clef": "parafoudre_dc", "repere": organe.repere,
+        "titre": _texte(libelles.get("parafoudre_dc")) or "Parafoudre DC Type 2",
+        "calibre": MENTION_A_CONFIRMER_VISITE, "quantite": None,
+    } for organe in getattr(resultat, "a_confirmer", ()) or ()
+        if organe.repere == "PDC1"]
+    if not a_confirmer:
+        return coffret
+    organes = list((coffret or {}).get("organes") or ())
+    rang = next((i for i, organe in enumerate(organes)
+                 if organe["clef"].startswith("sectionneur_dc")), len(organes))
+    return {"organes": organes[:rang] + a_confirmer + organes[rang:]}
 
 
 def _simple(blocs, clef, libelles):
@@ -390,7 +414,9 @@ def document_schema_electrique(entree, resultat, *, chaines=None,
                       "designation": _texte(getattr(module, "designation", "")),
                       "puissance_wc": _positif(getattr(module, "pmax_wc", None))}},
         chaines_reparties=bool(servies), chaines=servies,
-        coffret_dc=_coffret(blocs, protections, _ORGANES_DC, masque, libelles),
+        coffret_dc=_coffret_dc(
+            _coffret(blocs, protections, _ORGANES_DC, masque, libelles),
+            resultat, libelles),
         onduleurs=[{"designation": _texte(getattr(onduleur, "designation", "")),
                     "puissance_kw": _positif(getattr(onduleur, "ac_kw", None)),
                     "nombre": _entier_positif(nombre_onduleurs),
@@ -619,13 +645,15 @@ def _rangees(doc, langue):
 #: planche reste bornée sur sa page d'annexe, aucune chaîne n'est perdue
 #: (le document, lui, les porte toutes). Convention de mise en page.
 _RANGEES_MAX = 4
+#: P93-03 — le PDF du schéma (A3) détaille chaque chaîne jusqu'à ce nombre ; au-delà, le résumé.
+_RANGEES_MAX_DETAILLEES = 12
 
 
 def _chaines_visibles(doc):
     """``(chaînes dessinées, reste)`` — ``reste`` ``{nombre, nb_panneaux,
     couleurs}`` des chaînes résumées sur la ligne de suite, ou ``None``."""
     chaines = list(doc.get("chaines") or [])
-    if len(chaines) <= _RANGEES_MAX:
+    if len(chaines) <= (_RANGEES_MAX_DETAILLEES if doc.get("detailler") else _RANGEES_MAX):
         return chaines, None
     visibles, autres = chaines[:_RANGEES_MAX - 1], chaines[_RANGEES_MAX - 1:]
     return visibles, {"nombre": len(autres),
@@ -995,7 +1023,8 @@ def _motif_cote_reseau(doc):
 
 
 def rendre_schema_electrique_svg(doc, langue="fr", largeur_px=None,
-                                 traits_distincts=False, motif_cote_reseau=False):
+                                 traits_distincts=False, motif_cote_reseau=False,
+                                 detailler_les_chaines=False):
     """SCHEL-B4 — le dessin en blocs du document, en SVG (texte), ou ``""``.
 
     Même dessin que l'écran du calepinage : bande « Côté panneaux · courant
@@ -1015,6 +1044,7 @@ def rendre_schema_electrique_svg(doc, langue="fr", largeur_px=None,
     if not isinstance(doc, dict) or not doc.get("onduleurs"):
         return ""
     langue = langue if langue in _LANGUES else "fr"
+    doc = dict(doc, detailler=bool(detailler_les_chaines))
     rangees_svg, fils, coffret_h, h_dc = _geometrie(doc, langue)
     y_ac = h_dc + 16.0
     bas_ac = y_ac + 44.0 + _hauteur_bande_ac(doc)

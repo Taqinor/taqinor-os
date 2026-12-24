@@ -74,8 +74,8 @@ describe('QJR536 — une version remplacée n’est plus signable', () => {
 const JETON = 'Zx8kq2Lm9Pq4Rt6Vw1Yb3Nc5Df7Gh0Jk';
 const PHRASE = 'Une nouvelle version de ce devis est en préparation.';
 
-async function rendre(remplacePar: unknown): Promise<string> {
-  const corps = { ...(CONTRAT.exemple as Record<string, unknown>), remplace_par: remplacePar };
+async function rendre(remplacePar: unknown, change: Record<string, unknown> = {}): Promise<string> {
+  const corps = { ...(CONTRAT.exemple as Record<string, unknown>), remplace_par: remplacePar, ...change };
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(corps), {
     status: 200, headers: { 'content-type': 'application/json' },
   })));
@@ -98,9 +98,63 @@ describe('version en préparation — la page se lit, rien ne s’y signe', () =
     expect(html).toMatch(/114[\s\u00a0\u202f]000/);
   });
 
+  it('P97-06 : la phrase est dite dès le haut, et plus rien n’invite à signer', async () => {
+    const html = await rendre(BROUILLON);
+    expect(html.indexOf(PHRASE)).toBeLessThan(html.indexOf('id="prop-fold-figures"'));
+    expect(html).not.toContain('vous pouvez la signer en ligne');
+    expect(html).not.toMatch(/href="#signer"[^>]*data-fr="(?:Signer|Signer en ligne|C’est mon devis — aller à la signature)"/);
+    expect(html).not.toContain('Valable jusqu’au');
+    const collant = html.slice(html.indexOf('id="sticky-cta"'));
+    expect(collant).toContain('data-fr="Écrire à mon conseiller"');
+    expect(collant).not.toContain('Demander un devis actualisé');
+  });
+
+  it('P97-06 : nouvelle version envoyée — le haut de page et la barre y mènent', async () => {
+    const html = await rendre({ ...(ENVOYE as object), url: '/proposition/k2/abc' });
+    expect(html).toMatch(/id="prop-fold-cta-suite"[^>]*href="\/proposition\/k2\/abc"[^>]*data-fr="Voir la proposition en vigueur"/);
+    expect(html).not.toContain('vous pouvez la signer en ligne');
+  });
+
   it('successeur envoyé : le message de remplacement d’avant, sans la phrase', async () => {
     const html = await rendre(ENVOYE);
     expect(html).toContain('Cette proposition a été remplacée par DEV-202609-0012');
     expect(html).not.toContain(PHRASE);
+  });
+});
+
+describe('P97-14 — « Demander un rappel » en aperçu interne', () => {
+  const bouton = (html: string): string => /<button\b[^>]*data-contact-channel="rappel"[^>]*>/.exec(html)?.[0] ?? '';
+
+  it('désactivé pour l’équipe, actif chez le client', async () => {
+    expect(bouton(await rendre(null, { apercu_interne: true }))).toMatch(/\sdisabled(?=[\s=>])/);
+    const client = bouton(await rendre(null));
+    expect(client).toContain('data-contact-channel="rappel"');
+    expect(client).not.toMatch(/\sdisabled(?=[\s=>])/);
+  });
+});
+
+describe('P97-06 — un devis déjà accepté ne demande plus de signature', () => {
+  const INVITE = /href="#signer"[^>]*data-fr="(?:Signer|Signer en ligne|C’est mon devis — aller à la signature)"/;
+  const accepte = { accepted: true, statut: 'accepte', date_acceptation: '05/12/2026', avenant: null };
+
+  it('l’en-tête dit qu’il est accepté, à la date servie, et mène au suivi', async () => {
+    const html = await rendre(null, accepte);
+    expect(html).toContain('Vous l’avez acceptée le 5 décembre 2026 : il n’y a plus rien à signer.');
+    expect(html).toMatch(new RegExp(`id="prop-fold-cta-suite"[^>]*href="/suivi/${JETON}/"`));
+    expect(html).not.toMatch(INVITE);
+    expect(html).not.toContain('vous pouvez la signer en ligne');
+    expect(html).not.toContain('Vous signez en ligne ci-dessus');
+    expect(html).not.toContain('avant%20de%20signer');
+  });
+
+  it('sans date servie, aucune date n’est dite', async () => {
+    const html = await rendre(null, { ...accepte, date_acceptation: '' });
+    expect(html).toContain('Vous l’avez acceptée : il n’y a plus rien à signer.');
+  });
+
+  it('un avenant à signer garde l’invitation à signer', async () => {
+    const html = await rendre(null, { ...accepte, visite_client: null, avenant: { a_signer: true, remplace: { reference: 'DEV-1' }, signe_le: null } });
+    expect(html).toMatch(INVITE);
+    expect(html).not.toContain('plus rien à signer');
   });
 });

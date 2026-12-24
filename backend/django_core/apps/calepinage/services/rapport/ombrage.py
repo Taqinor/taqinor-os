@@ -43,7 +43,7 @@ from html import escape
 
 from . import nombre_tel_que_servi
 from ..documents.libelles_document import libelle
-from .champs_lisibles import motif_lisible
+from .champs_lisibles import motif_lisible, motif_pour_le_client
 
 __all__ = ['CSS_SECTION', 'html_de_section']
 
@@ -70,8 +70,8 @@ def _ligne_orientation(ligne_ombrage, production_par_pan, langue='fr'):
     prod = production_par_pan.get(pan) or {}
     tof, tsrf = prod.get('tof'), prod.get('tsrf')
     acces = ligne_ombrage.get('acces_solaire_moyen_pct')
-    motif = motif_lisible(
-        str(ligne_ombrage.get('motif_omission') or '').strip())
+    motif = motif_pour_le_client(motif_lisible(
+        str(ligne_ombrage.get('motif_omission') or '').strip()))
     cellule_tof = (nombre_tel_que_servi(tof, langue)
                    if tof is not None else '—')
     cellule_tsrf = (nombre_tel_que_servi(tsrf, langue)
@@ -188,18 +188,20 @@ def _paragraphe_ciel_et_table(roof_layout, langue='fr'):
                 libelle('omb_table_directe', langue), ''.join(lignes)))
 
 
-def _calepinage_et_roof_layout(resultat):
+def _calepinage_et_roof_layout(resultat, company_id=None):
     """Le calepinage QUI A PRODUIT ce résultat, relu pour SON
     ``roof_layout`` (``shading12x24`` n'est pas publié par ``resultat``,
-    CALX70). ``None`` sur tout incident : best-effort, jamais bloquant."""
+    CALX70), dans la société du rapport. ``None`` sur tout incident (société
+    inconnue comprise) : best-effort, jamais bloquant."""
     pk = resultat.get('calepinage') if isinstance(resultat, dict) else None
-    if not pk:
+    if not pk or not company_id:
         return None
     try:
         from ...models import Calepinage
 
         return (Calepinage.objects
-                .filter(pk=pk).only('id', 'roof_layout', 'company_id')
+                .filter(pk=pk, company_id=company_id)
+                .only('id', 'roof_layout', 'company_id')
                 .first())
     except Exception:  # matrice omise, jamais rapport cassé
         logger = _logger()
@@ -230,21 +232,22 @@ def html_de_section(contexte):
     ombrage_par_pan = [p for p in ombrage.get('par_pan') or ()
                        if isinstance(p, dict)]
     production_par_pan = _production_par_pan(resultat)
+    calepinage = _calepinage_et_roof_layout(
+        resultat, contexte.get('company_id'))
+    roof_layout = getattr(calepinage, 'roof_layout', None) \
+        if calepinage is not None else None
 
     blocs = []
     if ombrage_par_pan:
         blocs.append(_table_orientation(ombrage_par_pan, production_par_pan,
                                         langue))
     else:
-        blocs.append('<p class="note">%s</p>'
-                     % libelle('omb_aucun_acces', langue))
+        blocs.append('<p class="note">%s</p>' % _dit_sur_la_surface(
+            libelle('omb_aucun_acces', langue), roof_layout))
 
     blocs.append(_paragraphe_ombrage_electrique(
         resultat, len(ombrage_par_pan), langue))
 
-    calepinage = _calepinage_et_roof_layout(resultat)
-    roof_layout = getattr(calepinage, 'roof_layout', None) \
-        if calepinage is not None else None
     blocs.append(_paragraphe_ciel_et_table(roof_layout, langue))
     matrice = _matrice_12x24(roof_layout)
     if matrice is not None:
@@ -252,8 +255,8 @@ def html_de_section(contexte):
                      % libelle('omb_titre_matrice', langue))
         blocs.append(_table_matrice(matrice))
     else:
-        blocs.append('<p class="note">%s</p>'
-                     % libelle('omb_matrice_absente', langue))
+        blocs.append('<p class="note">%s</p>' % _dit_sur_la_surface(
+            libelle('omb_matrice_absente', langue), roof_layout))
 
     if calepinage is not None:
         blocs.append('<p class="grandeur">%s</p>'
@@ -263,3 +266,16 @@ def html_de_section(contexte):
         blocs.append('<p class="note">%s</p>' % escape(MOTIF_CARTE_ABSENTE))
 
     return ''.join(blocs)
+
+
+def _dit_sur_la_surface(phrase, roof_layout):
+    """Une phrase de la section qui nomme « ce toit » nomme la surface posée quand la conception n'a aucun pan de toit
+    (mots de ``etapes.thermique``, les mêmes que la section des pertes)."""
+    from ..etapes.thermique import SURFACES_DITES, _surfaces_dites
+    from ..mesures import mesures_du_document, sans_pan_de_toit
+
+    if not sans_pan_de_toit(roof_layout):
+        return phrase
+    genres = {pan.get('kind') for pan in mesures_du_document(roof_layout)['pans']}
+    lieu = _surfaces_dites(genres, SURFACES_DITES) or 'cette installation'
+    return phrase.replace('ce toit', lieu).replace('this roof', 'this installation')

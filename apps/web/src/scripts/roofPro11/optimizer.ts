@@ -108,7 +108,7 @@ import {
 } from './shadingUi'; // CALX115 — le seuil d'accès solaire lu par le posable
 import { $, celluleEconomies, fmt, fmtKwc, fmtKwcCourt, fmtMad, renommerDt } from './dom';
 import { chiffrageDeLaPose, signatureDePose, peindreTotalProduction, kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, valeursGardees, compteDevis, couvertureServie, consommationServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent, texteProductionServie } from './affichageErp'; import { cePanEstLeSite, peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
-import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type RenderSceneFn } from './types';
+import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type RenderSceneFn } from './types'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
 import { type Ctx } from './context';
 import { besoinAutoRelu } from './cible'; // ACAL367
 import { lignesSensDePose, afficherSensDePose, marquerSensDePose } from './orientationOmbre'; // ACAL552
@@ -118,7 +118,7 @@ import { heatmapAccessValues } from './shadingUi'; // ACAL552
 import { memoParCle } from './memoParCle'; import { autreSensDe, causeDuPanVide, contourPanENU, estTraceTropGrand, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2'; import { peindreMargeAppliquee } from './alignementRangees'; // lot 64 (ACAL547)
 import { verrousPoseLibre } from './freeMode'; // ACAL1528
-import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11
+import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { panneauxDesAutresPans } from './poseEnregistree'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; import { horsTenue, horsTenueSi } from './poseRejouee'; import { sousLaMarge, tenirLAnnonce } from './poseAnnoncee'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11, O106-6
 
 // ═══════════ PV64 — TROIS VARIANTES LISIBLES DU BALAYAGE DÉJÀ CALCULÉ ═══════════
 // Le balayage V6 (`fineGridMatrixV6`) évalue déjà des centaines de configurations, mais
@@ -391,7 +391,7 @@ export interface Optimizer {
   /** Rendu UNIFIÉ d'une config toit plat (carte + 3D + contrôles). */
   renderConfig: (o: RenderConfigOpts) => void;
   /** Recalcul/rendu de l'optimiseur en pente (recommandation + vivant + PVGIS). */
-  pitchedRecompute: () => void;
+  pitchedRecompute: (affiner?: boolean) => void; refinePitchedPvgis: () => Promise<void>; perimerAffinage: () => void; syncEwUi: () => void; renderVariantCards: () => void; // R105-12 — `affiner` faux : sans appel au service
   /** « Réinitialiser » (toit plat) : relâche tous les verrous → optimum global. */
   resetFlatLocks: () => void;
   /** « Réinitialiser » (toit en pente) : relâche pose/marge → optimum global. */
@@ -507,14 +507,14 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const hauteurM = hauteurToitPourOmbrageM(ctx.batiments, ctx.activeArea()?.buildingId);
     const obstructions = unifiedShadeEntries(
       ctx.shadeObstructions,
-      ctx.obstacles,
+      obstaclesDuPan(ctx),
       ctx.environment,
       ctx.centroid,
       hauteurM,
     );
     const source =
       ctx.shadeObstructions.length > 0 ||
-      ctx.obstacles.some((o) => typeof o.heightM === 'number' && o.heightM > 0) ||
+      obstaclesDuPan(ctx).some((o) => typeof o.heightM === 'number' && o.heightM > 0) ||
       (ctx.environment ?? []).some((o) => typeof o.heightM === 'number' && o.heightM > 0);
     return { obstructions, source };
   }
@@ -606,15 +606,15 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   let partPeinte: number | null = null;
   let dernierFit = 0; let maxMemo: { pack: PackResult | null; garde: boolean; n: number | null } | null = null; // rejeu 19 — `garde` = `poseAGarder` du calcul
   let derniereNote: { fit: number; famille: string; motif?: MotifPanVide | null; ecartes?: number; pack?: PackResult | null } | null = null; // R2-13, ACAL1618
+  const BESOIN_PLAFOND = clampNeeded(Number.MAX_SAFE_INTEGER); let plusVivant: LiveSolveResult['winner'] | null = null; const gagnantAuPlafond = () => resoudreVivant({ ...buildFlatLocks(), need: BESOIN_PLAFOND, needImposedZero: false }).winner; // O106-3 — le gagnant « Le plus », et celui de la résolution en cours
   /** ACAL1903 — le maximum que « + » ATTEINT : le gagnant vivant (mêmes verrous, besoin non plafonné) RE-PAVÉ et passé au seuil
    *  d'accès solaire comme au rendu (`paveDuGagnant`, `poseSousSeuil`), sa production écrêtée + dératée comme la carte. */
-  const maxSensCarte = (): MaxDuToit | null => {
+  const maxSensCarte = (): MaxDuToit | null => horsTenue(ctx, () => { // O106-6 — jamais sous les verrous d'une pose rouverte
     if (ctx.roofType === 'pitched') return ctx.closed ? maxDuSolveur(gagnantPlus(), (g) => g.annualKwh * facteurDerateAnnuel(ctx)) : null; // lot 59 — en pente, LE gagnant du clic « Le plus » (`plusEnPente`) : l'objectif en kWh se borne à l'annonce de la carte
-    const w = derniereNote?.pack ? resoudreVivant({ ...buildFlatLocks(), need: clampNeeded(Number.MAX_SAFE_INTEGER), needImposedZero: false }).winner : null;
-    const grille = w ? paveDuGagnant(w).grid : null; // rejeu 23 — LE re-pavage du clic (écarts réglés compris), jamais le compte du solveur
-    const pose = grille ? poseSousSeuil(grille, false, clampNeeded(Number.MAX_SAFE_INTEGER)).placed : undefined; // rejeu 19 — LE filtre de la pose (`poseAGarder` compris) : la carte annonce ce que son clic pose
+    const w = derniereNote?.pack ? plusVivant ?? gagnantAuPlafond() : null;
+    const pose = w ? poseSousSeuil(paveDuGagnant(w).grid, false, BESOIN_PLAFOND).placed : undefined; // rejeu 23 — LE re-pavage du clic (écarts réglés compris), jamais le compte du solveur ; rejeu 19 — LE filtre de la pose (`poseAGarder` compris) : la carte annonce ce que son clic pose
     return maxDuSolveur(w, (g) => clipDcAcKwh(g.annualKwh, effectiveDcAcRatio(g.family)) * facteurDerateAnnuel(ctx), pose);
-  };
+  });
   const placedFor = (grid: PanelGrid, besoin = ctx.neededPanels): number =>
     besoin > 0
       ? Math.max(0, Math.min(besoin, grid.count))
@@ -636,7 +636,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   };
   /** R2-13/22/23 — l'atelier ERP (`opts.chiffrage` défini, `null` compris) dit « cible » pour LA cible servie (`cibleServie`) — sans cible servie, pour le nombre MODIFIABLE comme avant — et « au devis » que pour un devis lié (compte réel de CE devis). Site public : libellé d'avant. */
   const modeErp = (): boolean => ctx.opts?.chiffrage !== undefined; const wattPose = (): number => (moduleDuPanActif() ?? MODULE_PAR_DEFAUT_ATELIER).pmaxWc; const besoinFacture = (): number | null => besoinDeLaFacture(ctx.opts, wattPose()); const cibleServie = () => cibleDeLAtelier(ctx, wattPose()); // T4-X8-012 — le besoin de la facture au module posé (servi)
-  const surDevis = (placed: number): string => texteSurDevis(placed, ctx.neededPanels, modeErp(), Boolean(ctx.opts?.devisLie && ctx.cibleVendue), ctx.panneauxDevis, quiDuDevis(ctx.opts), cibleServie(), needInputEl?.dataset.saisi === `${ctx.activeAreaId}:${ctx.neededPanels}` && !ctx.neededAuto); // ACAL1951, T4-X8-012 (une cible) ; lot 69 — le champ suit la saisie
+  const surDevis = (placed: number): string => texteSurDevis(placed, ctx.neededPanels, modeErp(), Boolean(ctx.opts?.devisLie && ctx.cibleVendue), ctx.panneauxDevis, quiDuDevis(ctx.opts), cibleServie(), needInputEl?.dataset.saisi === `${ctx.activeAreaId}:${ctx.neededPanels}` && !ctx.neededAuto, panneauxDesAutresPans(ctx)); // ACAL1951, T4-X8-012 (une cible) ; lot 69 — le champ suit la saisie
   /** ACAL1526 — `ecartes` = emplacements retirés par le seuil d'accès solaire (`poseSousSeuil`) : la capacité dite
    *  est celle qui reste, donc la note lit la pose DESSINÉE (jamais « il reste de la place » sur une pose rognée). */
   function syncNeedControl(fitCount: number, familyLabel: string, motif?: MotifPanVide | null, ecartes = 0, pack: PackResult | null = null) {
@@ -713,7 +713,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   function renderConfig(o: RenderConfigOpts) {
     // CALX115 — la pose suit le seuil d'accès solaire SAISI ; sans seuil, `placed` vaut
     // exactement `placedFor(o.grid)` et `occupied` est absent (rendu d'aujourd'hui).
-    const { placed, grille, ecartes } = poseSousSeuil(o.grid);
+    const { placed, grille, ecartes } = poseSousSeuil(o.grid); ctx.configAffichee = o; // R105-12
     const kwc = o.grid.count > 0 ? (o.grid.kwc * placed) / o.grid.count : 0;
     // W1 : production à l'aspect réel (le rendement/panneau baisse honnêtement
     // quand l'array suit un toit tourné).
@@ -944,9 +944,8 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   // d'espacement du NOYAU (ombre de faîte est-ouest) reste à CAL167 : rien ici ne touche
   // `core/calepinage`.
 
-  /** Saisie utilisateur (m) ou null = « valeur par défaut affichée ». */
-  let ewRidgeGapM: number | null = null;
-  let ewInterTentGapM: number | null = null;
+  // La saisie (m, ou null = « valeur par défaut affichée ») vit dans `ctx.ewRidgeGapM` / `ctx.ewInterTentGapM` : Annuler la rend (R105-12).
+  const poserEw = (el: HTMLInputElement, v: number | null | undefined) => { if (v == null) el.value = ''; else if (readEwInput(el.value) !== v) el.value = String(v); };
 
   /** CAL87 — l'inclinaison est-ouest courante, pour calculer les valeurs par défaut à
    *  AFFICHER (et elles seules : le pavage, lui, les recalcule à chaque inclinaison). */
@@ -963,10 +962,10 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   /** CAL87 — ce qui part au solveur : `undefined` tant que RIEN n'a été saisi (le pavage
    *  garde alors son comportement d'aujourd'hui, au byte près). */
   function eastWestGeometryInput(): EastWestGeometry | undefined {
-    if (ewRidgeGapM == null && ewInterTentGapM == null) return undefined;
+    if (ctx.ewRidgeGapM == null && ctx.ewInterTentGapM == null) return undefined;
     return {
-      ...(ewRidgeGapM != null ? { ridgeGapM: ewRidgeGapM } : {}),
-      ...(ewInterTentGapM != null ? { interTentGapM: ewInterTentGapM } : {}),
+      ...(ctx.ewRidgeGapM != null ? { ridgeGapM: ctx.ewRidgeGapM } : {}),
+      ...(ctx.ewInterTentGapM != null ? { interTentGapM: ctx.ewInterTentGapM } : {}),
     };
   }
 
@@ -981,16 +980,16 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const m = (n: number) => `${n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} m`;
     if (ewRidgeEl && document.activeElement !== ewRidgeEl) {
       ewRidgeEl.placeholder = m(d.ridgeGapM);
-      if (ewRidgeGapM == null) ewRidgeEl.value = '';
+      poserEw(ewRidgeEl, ctx.ewRidgeGapM);
     }
     if (ewGapEl && document.activeElement !== ewGapEl) {
       ewGapEl.placeholder = m(d.interTentGapM);
-      if (ewInterTentGapM == null) ewGapEl.value = '';
+      poserEw(ewGapEl, ctx.ewInterTentGapM);
     }
     if (ewNoteEl) {
       ewNoteEl.textContent =
-        `Est-Ouest dos à dos — faîtage ${ewRidgeGapM != null ? `${m(ewRidgeGapM)} (saisi)` : `${m(d.ridgeGapM)} (valeur appliquée aujourd’hui)`}, ` +
-        `écart entre chevrons ${ewInterTentGapM != null ? `${m(ewInterTentGapM)} (saisi)` : `${m(d.interTentGapM)} (ombre de faîte résiduelle + passage de maintenance, valeur appliquée aujourd’hui)`}.`;
+        `Est-Ouest dos à dos — faîtage ${ctx.ewRidgeGapM != null ? `${m(ctx.ewRidgeGapM)} (saisi)` : `${m(d.ridgeGapM)} (valeur appliquée aujourd’hui)`}, ` +
+        `écart entre chevrons ${ctx.ewInterTentGapM != null ? `${m(ctx.ewInterTentGapM)} (saisi)` : `${m(d.interTentGapM)} (ombre de faîte résiduelle + passage de maintenance, valeur appliquée aujourd’hui)`}.`;
     }
   }
 
@@ -1005,12 +1004,12 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   }
 
   ewRidgeEl?.addEventListener('change', () => {
-    ewRidgeGapM = readEwInput(ewRidgeEl.value);
+    ctx.ewRidgeGapM = readEwInput(ewRidgeEl.value);
     syncEwUi();
     liveResolveFlat();
   });
   ewGapEl?.addEventListener('change', () => {
-    ewInterTentGapM = readEwInput(ewGapEl.value);
+    ctx.ewInterTentGapM = readEwInput(ewGapEl.value);
     syncEwUi();
     liveResolveFlat();
   });
@@ -1050,15 +1049,15 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     });
   function liveResolveFlat(annoncer = true) {
     if (!ctx.closed || ctx.vertices.length < 3 || ctx.roofType !== 'flat' || refusPanExistant(annoncer) || (!annoncer && poseTenue(ctx))) return; // ACAL1900 — le fond ne re-pose pas une pose tenue
-    const locks = buildFlatLocks();
-    const res = resoudreVivant(locks);
+    const locks = buildFlatLocks(); ctx.configAffichee = null;
+    let res = resoudreVivant(locks); if (ctx.neededAuto) ctx.neededPanels = res.neededPanels > 0 ? clampNeeded(res.neededPanels) : besoinAutoRelu(ctx.documentRelu, ctx.activeAreaId, monthlyBill());
+    if (modeErp() && ctx.neededPanels > 0 && !poseTenue(ctx)) ({ res, plus: plusVivant } = tenirLAnnonce(res, locks, ctx.neededPanels, () => (ctx.neededPanels >= BESOIN_PLAFOND ? res.winner : gagnantAuPlafond()), (w, n) => poseSousSeuil(paveDuGagnant(w).grid, false, n).placed)); // O106-3 — annonce = pose
     ctx.liveResult = res; if (modeErp()) { const e = etatEco(ctx); e.chiffrage = chiffrageDeLaPose(e, signatureDePose(res.winner), false); if (ctx.opts) ctx.opts.chiffrage = e.chiffrage; } // lot 64 (ACAL547) — une autre inclinaison/orientation à kWc égal : jamais les chiffres servis d'une autre pose (carte ET Total)
-    if (ctx.neededAuto) ctx.neededPanels = res.neededPanels > 0 ? clampNeeded(res.neededPanels) : besoinAutoRelu(ctx.documentRelu, ctx.activeAreaId, monthlyBill());
     const hasLocks = !!(locks.orientation || locks.tiltDeg != null || locks.layout || locks.margin || locks.need != null);
     ctx.useRecommended = !hasLocks;
     mapWinnerToSel(res.winner);
     if (azimuthGroup) azimuthGroup.hidden = !res.hasAlignedChoice;
-    renderLiveWinner(res, !hasLocks);
+    renderLiveWinner(res, !hasLocks); plusVivant = null;
     updateLiveBadges(res);
     syncChips(); peindreMargeAppliquee(document, ctx.sel.margin, keepSetbacks()); // lot 64 (ACAL547) — les retraits disent la marge posée
     marquerSensDePose(ctx.pinned.has('orient') && ctx.sel.orient !== 'auto' ? ctx.sel.orient : null, ctx.sel.orient); // lot 20 — « Au mieux » reste le choix enfoncé
@@ -1143,11 +1142,11 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   /** ACAL1914 — la part des panneaux du pan actif que les chaînes raccordent (table servie), ou `null` : estimation inchangée. */
   const partRaccordee = (): number | null => partRaccordeeDuPan(ctx.affectationColoration, ctx.activeAreaId, derniereCarte?.count); // rejeu L11 C10 — sur les POSÉS
   /** ACAL1914 — la table d'affectation vient d'arriver : la carte est repeinte avec la même estimation, comptée sur les raccordés. */
-  function repeindreCarte() { if (derniereCarte) paintCard(derniereCarte, derniereCarte.sourceLabel); }
+  function repeindreCarte(d: typeof derniereCarte = derniereCarte) { if (d) paintCard(d, d.sourceLabel); } // R105-12 — ou la carte d'une photo
   function paintCard(d: CardData, sourceLabel?: string) {
     // ACAL852 — sans facture (cible absente ou nulle ET aucune économie) : « facture inconnue », jamais « 0 MAD – 0 MAD/an ».
     const factureInconnue = !((d.target ?? ctx.prodTarget) > 0) && !(d.savingsHigh > 0);
-    derniereCarte = { ...d, factureInconnue, sourceLabel };
+    derniereCarte = ctx.carteAffichee = { ...d, factureInconnue, sourceLabel };
     const set = (id: string, v: string) => { const el = $(id); if (el) el.textContent = v; };
     set('rp9-reco-title', d.isReco ? `${d.title}  ·  ✓ recommandé` : d.title);
     // W97 §2 — kWc = panneaux × 0,72 (PANEL2_WATT) : toujours ≤ 2 décimales exactes.
@@ -1173,7 +1172,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     set('rp9-reco-cover', modeErp() ? (cServie != null ? `${Math.round(cServie)} %` : '—') : d.pct > 0 ? `${Math.round(d.pct)} %` : '—');
     // R2-08 — l'ERP donne UNE estimation (la borne prudente) : la fourchette 75-100 % n'encadrait rien du calcul du serveur.
     set('rp9-reco-savings', economieAffichee(ctx, 'carte', factureInconnue ? '— facture inconnue' : modeErp() ? `≈ ${fmtMad(d.savingsLow)}/an` : `${fmtMad(d.savingsLow)} – ${fmtMad(d.savingsHigh)}/an`, kwc)); if (modeErp()) peindrePhraseTailles($('rp9-reco-savings')?.closest('dl'), 'rp9-reco-tailles', phraseTaillesDuChiffrage(etatEco(ctx).chiffrage, cePanEstLeSite(ctx.areas?.length ?? 0, ctx.surfacesPose) ? kwc : null)); // T4-X9-007 — la phrase UNE fois, sous les cartes ; R26-5 — un pan ne se compare jamais à la conception du site
-    etiquetteEconomie(); if (ctx.matrixResult && ctx.roofType === 'flat') renderVariantCards(); // T4-V2-021 — la variante posée suit la carte
+    etiquetteEconomie(); if (ctx.matrixResult) renderVariantCards(); // T4-V2-021 — la variante posée suit la carte ; V1 : en pente elle les vide (cartes du toit plat seul)
     // ACAL778 — la note « chiffre du devis » seulement si un devis est lié (option `devisLie`, jamais `cibleVendue`).
     const noteEco = $('rp9-reco-savings-note');
     if (noteEco) noteEco.hidden = !ctx.opts?.devisLie;
@@ -1256,7 +1255,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   function renderVariantCards() {
     const host = variantsHost();
     if (!host) return;
-    const cards = pickVariantCards(ctx.matrixResult, cibleServie()); // ACAL1505 — la cible servie, seule
+    const balayage = sousLaMarge(ctx.matrixResult, ctx.sel?.margin), cards = pickVariantCards(balayage, cibleServie()); // ACAL1505 — la cible servie, seule ; R2 — sous la marge que l'écran montre
     if (!cards.length || ctx.roofType !== 'flat') {
       host.innerHTML = '';
       host.hidden = true;
@@ -1285,7 +1284,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       btn.addEventListener('click', () => applyVariant(c));
       host.appendChild(btn);
     }
-    const max = phraseCouvertureMax(ctx.matrixResult, modeErp() ? partPeinte ?? 0 : 0, modeErp() ? { pct: derniereCarte ? couvertureServie(etatEco(ctx).chiffrage, chiffresDeLaPose(derniereCarte, moduleDuPanActif(), prodServieAuKwc, partRaccordee()).kwc) : null, panneaux: derniereCarte?.count } : undefined, cibleServie()); // ACAL547 + R3-04 ; ERP : la part SERVIE de la carte, jamais l'estimation ; ACAL1505 : la cible servie, même critère que la carte
+    const max = phraseCouvertureMax(balayage, modeErp() ? partPeinte ?? 0 : 0, modeErp() ? { pct: derniereCarte ? couvertureServie(etatEco(ctx).chiffrage, chiffresDeLaPose(derniereCarte, moduleDuPanActif(), prodServieAuKwc, partRaccordee()).kwc) : null, panneaux: derniereCarte?.count } : undefined, cibleServie()); // ACAL547 + R3-04 ; ERP : la part SERVIE de la carte, jamais l'estimation ; ACAL1505 : la cible servie, même critère que la carte
     if (max) { // ACAL1505 — la phrase peut porter la source de la cible (texte servi) : posée en texte, jamais en HTML
       const p = document.createElement('p');
       p.className = 'rp9-variant-why'; p.setAttribute('role', 'note'); p.dataset.couvertureMax = ''; p.textContent = max;
@@ -1416,7 +1415,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       usePvgis ? '(production PVGIS · pose affleurante « building »)' : '(production estimée · table committée — PVGIS indisponible)',
     );
     const motifPan = noterMotifPanVide(ctx.activeAreaId, motifPenteNord(plane.northFacing, plane.placedCount, ctx.neededPanels, ctx.facingAzimuthDeg, fp.pitchDeg)); // ACAL1970
-    syncNeedControl(tiennentSurPan(plane.fitCount, plane.northFacing), 'pente', motifPan); // R58 — le même compte que la note du pan, ci-dessous
+    syncNeedControl(tiennentSurPan(plane.fitCount, plane.northFacing), 'pente', motifPan ?? motifPenteNord(plane.northFacing, plane.placedCount, 1, ctx.facingAzimuthDeg, fp.pitchDeg)); // R58 ; R1 — la cause dite même sans besoin
     if (pitchedNoteEl) pitchedNoteEl.textContent = pitchedNote(motifPan);
     if (pitchValueEl) pitchValueEl.textContent = `${Math.round(fp.pitchDeg)}°`;
     highlightRow(null);
@@ -1454,12 +1453,12 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     solveLivePitched(e.ring, e.lat, e.facture, e.pente, e.face, e.obstacles, locks, { ...e.options, yieldFn: (pitch, facing) => ctx.pitchedYieldCache.get(pitchedKey(pitch, facing)) ?? null });
   /** Rejeu 25 — ce que le clic « Le plus » POSE en pente : besoin au plafond, la marge (et le sens) peuvent changer de gagnant ; la capacité du gagnant au besoin courant annonçait 8 pour 9 posés.
    *  Lot 59 — ≈ 30 ms par résolution sur un grand pan : mémorisée sur ce qui change sa réponse (contour, réglages, obstacles, module, verrous, rendement), jamais sur le besoin. */
-  const verrousPlus = () => ({ ...buildPitchedLocks(), need: clampNeeded(Number.MAX_SAFE_INTEGER), needImposedZero: false });
+  const verrousPlus = () => ({ ...horsTenue(ctx, buildPitchedLocks), need: clampNeeded(Number.MAX_SAFE_INTEGER), needImposedZero: false });
   const gagnantPlus = memoParCle(() => [entreesPente(), verrousPlus(), ctx.pitchedYieldCache.get(pitchedKey(ctx.pitchDeg, ctx.facingAzimuthDeg))], () => resoudrePente(verrousPlus()).winner); const plusEnPente = (): number => gagnantPlus().placedCount;
 
   function liveResolvePitched(annoncer = true) {
     if (!ctx.closed || ctx.vertices.length < 3 || ctx.roofType !== 'pitched' || refusPanExistant(annoncer) || (!annoncer && poseTenue(ctx))) return; // ACAL574, ACAL1404, ACAL1900
-    const locks = buildPitchedLocks();
+    const locks = buildPitchedLocks(); ctx.configAffichee = null;
     const res = resoudrePente(locks);
     ctx.pitchedLiveResult = res;
     if (ctx.neededAuto) ctx.neededPanels = res.neededPanels > 0 ? clampNeeded(res.neededPanels) : besoinAutoRelu(ctx.documentRelu, ctx.activeAreaId, monthlyBill());
@@ -1516,7 +1515,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       w.yieldSource === 'pvgis' ? '(production PVGIS · pose affleurante « building »)' : '(production estimée · table committée — PVGIS indisponible)',
     );
     const motifPan = noterMotifPanVide(ctx.activeAreaId, motifPenteNord(res.northFacing, w.placedCount, ctx.neededPanels, ctx.facingAzimuthDeg, ctx.pitchDeg)); // ACAL1970
-    const tient = tiennentSurPan(plusEnPente(), res.northFacing); syncNeedControl(tient, 'pente', motifPan); // R58, rejeu 25 — UN compte : note du besoin, note du pan, carte « Le plus »
+    const tient = tiennentSurPan(plusEnPente(), res.northFacing); syncNeedControl(tient, 'pente', motifPan ?? motifPenteNord(res.northFacing, w.placedCount, 1, ctx.facingAzimuthDeg, ctx.pitchDeg)); // R1, R58, rejeu 25 — UN compte : note du besoin, note du pan, carte « Le plus »
     if (pitchValueEl) pitchValueEl.textContent = tiltTxt;
     if (pitchedNoteEl) {
       pitchedNoteEl.textContent = `Inclinaison ${tiltTxt} = pente · azimut ${Math.round(ctx.facingAzimuthDeg)}° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. ${phrasePanneauxTiennent(tient, res.northFacing, motifPan)}`;
@@ -1558,7 +1557,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     if (!tbody) return;
     const rowKey = (r: PitchedLiveResult['winner']) => `${r.layout}|${r.margin}`;
     const wk = rowKey(res.winner);
-    const rows = [...res.rows].sort((a, b) => b.annualKwh - a.annualKwh);
+    const rows = [...horsTenueSi(ctx, res, () => resoudrePente(buildPitchedLocks())).rows].sort((a, b) => b.annualKwh - a.annualKwh); // V3 — les deux sens
     tbody.innerHTML = '';
     for (const r of rows) {
       const tr = document.createElement('tr');
@@ -1570,7 +1569,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
         `<td class="num">${fmt(r.placedCount)}</td>` +
         `<td class="num">${fmtKwcCourt(r.kwc)}</td>` +
         `<td class="num">${fmt(Math.round(r.annualKwh))}</td>` +
-        `<td class="num">${Math.round(r.pctOfTarget)} %</td>` +
+        `<td class="num">${r.pctOfTarget > 0 ? `${Math.round(r.pctOfTarget)} %` : '—'}</td>` + // R3 — sans besoin connu, aucun pourcentage
         celluleEconomies(wrap, r.savingsLow, r.savingsHigh);
       tr.addEventListener('click', () => {
         ctx.pitchedLocks.layout = r.layout;
@@ -1619,7 +1618,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     if (ctx.roofType === 'pitched') liveResolvePitched(false); // ACAL1404 — fond, pas un geste
   }
 
-  function pitchedRecompute() {
+  function pitchedRecompute(affiner = true) {
     if (!ctx.closed || ctx.vertices.length < 3) return;
     const ring: LngLat[] = [...ctx.vertices];
     const plane: RoofPlane = {
@@ -1639,7 +1638,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     // W35 — l'optimiseur vivant en pente rend le gagnant + son comparatif (pose × marge).
     liveResolvePitched();
     setStatus('Mode pente : pose affleurante, inclinaison et azimut imposés par le toit.');
-    void refinePitchedPvgis(); // production de vérité PVGIS (building) au (pente, face)
+    if (!affiner) pitchedToken++; else void refinePitchedPvgis(); // production de vérité PVGIS (building) au (pente, face)
   }
 
   // ── V4 — PVGIS SOURCE DE VÉRITÉ ──────────────────────────────────────────────
@@ -1792,7 +1791,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     buildMatrix,
     computeMatrixPvgis,
     clampNeeded,
-    majChiffrage, peindreCartePosee, repeindreCarte, // ACAL1900, ACAL1914
+    majChiffrage, peindreCartePosee, repeindreCarte, refinePitchedPvgis, perimerAffinage: () => { matrixToken++; pitchedToken++; }, syncEwUi, renderVariantCards, // ACAL1900, ACAL1914, R105-12
     etatCarte: () => { const d = derniereCarte; if (!(d && d.count > 0 && d.annualKwh > 0)) return null; const { kwc, annualKwh: p } = chiffresDeLaPose(d, moduleDuPanActif(), prodServieAuKwc, partRaccordee()); const reel = !modeErp() ? null : prodServieAuKwc(kwc) != null ? p : p50ADate(etatEco(ctx).chiffrage, kwc); return { kwhParPanneau: (reel ?? d.annualKwh) / d.count, tiennent: dernierFit, estimation: reel == null, sens: d.sens, get maxSens() { const m = maxSensCarte(); return reel != null && m ? { n: m.n, ...(m.sens ? { sens: m.sens } : {}) } : m; } }; }, // ACAL1903 — le solveur ne tourne qu'à la lecture ; lot 17 (ACAL470, D-ACAL-86) : le rendement du chiffre PEINT (servi, sinon simulé), sinon « estimation »
   };
 }

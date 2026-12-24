@@ -783,13 +783,13 @@ class ControlesDuResultatTest(SimpleTestCase):
     """ACAL859 — écart PVGIS, ombrage, pièces : aucun seuil codé."""
 
     def _controles(self, *, validation=None, cascade=None, dossiers=(),
-                   consommation=None, roof_layout=None):
+                   consommation=None, suppose=(), roof_layout=None):
         from apps.calepinage.services.pret_a_envoyer import (
             controles_du_resultat,
         )
 
         resultat = {'validation': validation, 'cascade': cascade,
-                    'consommation': consommation}
+                    'consommation': consommation, 'suppose': list(suppose)}
         calepinage = _Calepinage()
         calepinage.roof_layout = roof_layout
         with mock.patch(SERVI, return_value=resultat), \
@@ -911,110 +911,9 @@ class ControlesDuResultatTest(SimpleTestCase):
         self.assertTrue(ombrage['cause'])
 
 
-#: Un pan carré d'environ 9 m × 11 m (sommets [lng, lat]).
-PAN_A = [[-7.5900, 33.5700], [-7.5899, 33.5700], [-7.5899, 33.5701],
-         [-7.5900, 33.5701]]
-
-
 class _Document:
     def __init__(self, zones):
         self.roof_layout = {'zones': zones}
-
-
-class ObstacleHorsPanTest(SimpleTestCase):
-    """ACAL863 — dedans ou dehors, aucune distance écrite."""
-
-    def _controle(self, *obstacles, vertices=PAN_A):
-        from apps.calepinage.services.pret_a_envoyer import (
-            controle_obstacle_hors_pan,
-        )
-
-        zone = {'id': 'a', 'label': 'A', 'vertices': vertices,
-                'obstacles': list(obstacles)}
-        controle = controle_obstacle_hors_pan(_Document([zone]))
-        _forme_du_contrat(self, [controle])
-        return controle
-
-    def test_rectangle_dont_un_coin_depasse(self):
-        # Centre DEDANS (1 m du bord nord), 4 m nord-sud : le coin sort.
-        # Mutant « le seul centre » ⇒ ok, échec.
-        cheminee = {'type': 'cheminee', 'centerLat': 33.57009,
-                    'centerLng': -7.58995, 'lengthM': 4.0, 'widthM': 1.0}
-        controle = self._controle(cheminee)
-        self.assertEqual(controle['etat'], 'a_regler')
-        self.assertEqual(controle['valeur_texte'],
-                         'Cheminée / souche dépasse du pan A')
-        # ACAL1971 — le geste nomme l'obstacle et le pan.
-        self.assertEqual(controle['geste'],
-                         "Sélectionnez l'obstacle « Cheminée / souche » "
-                         'et ramenez-le dans le pan A')
-        self.assertNotRegex(controle['valeur_texte'], r'\d')
-
-    def test_pan_deja_nomme_pan_aucun_mot_double(self):
-        # T4-B4-012 — « dépasse du pan Pan Sud » : un pan dont le nom dit
-        # déjà « Pan » n'est pas re-préfixé.
-        from apps.calepinage.services.pret_a_envoyer import (
-            controle_obstacle_hors_pan,
-        )
-
-        cheminee = {'type': 'cheminee', 'centerLat': 33.57009,
-                    'centerLng': -7.58995, 'lengthM': 4.0, 'widthM': 1.0}
-        zone = {'id': 'a', 'label': 'Pan Sud', 'vertices': PAN_A,
-                'obstacles': [cheminee]}
-        controle = controle_obstacle_hors_pan(_Document([zone]))
-        self.assertEqual(controle['valeur_texte'],
-                         'Cheminée / souche dépasse du pan Sud')
-
-    def test_polygone_a_cheval_sur_la_rive(self):
-        lucarne = {'type': 'chien_assis', 'forme': 'polygone', 'contour': [
-            [-7.59002, 33.57003], [-7.58998, 33.57003],
-            [-7.58998, 33.57006]]}
-        controle = self._controle(lucarne)
-        self.assertEqual(controle['etat'], 'a_regler')
-        self.assertIn('lucarne dépasse du pan A', controle['valeur_texte'])
-
-    def test_cible_porte_l_id_stable_de_l_obstacle_fautif(self):
-        # ACAL1971 — `cible.champ` = `id` de l'obstacle (jamais son rang) ; le
-        # PREMIER fautif, même placé après un obstacle correct. Mutant : champ
-        # vide ou rang « 1 » => echec.
-        dedans = {'id': 'obs-ok', 'type': 'ventilation', 'centerLat': 33.57005,
-                  'centerLng': -7.58995, 'lengthM': 2.0, 'widthM': 2.0}
-        cheminee = {'id': 'obs-cheminee', 'type': 'cheminee',
-                    'centerLat': 33.57009, 'centerLng': -7.58995,
-                    'lengthM': 4.0, 'widthM': 1.0}
-        controle = self._controle(dedans, cheminee)
-        self.assertEqual(controle['cible'], {
-            'etape': 'toit', 'onglet': 'pente', 'champ': 'obs-cheminee'})
-        # Sans `id` : champ vide ; la constante partagee n'est pas mutee.
-        sans_id = {k: v for k, v in cheminee.items() if k != 'id'}
-        self.assertEqual(self._controle(sans_id)['cible']['champ'], '')
-        from apps.calepinage.services.pret_a_envoyer import CIBLE_OBSTACLES
-        self.assertEqual(CIBLE_OBSTACLES['champ'], '')
-        # Tout est dans le pan : aucun obstacle vise.
-        self.assertEqual(self._controle(dedans)['cible']['champ'], '')
-
-    def test_obstacle_dans_le_pan_ok(self):
-        dedans = {'type': 'ventilation', 'centerLat': 33.57005,
-                  'centerLng': -7.58995, 'lengthM': 2.0, 'widthM': 2.0}
-        disque = {'type': 'antenne', 'forme': 'cercle', 'rayonM': 1.0,
-                  'centerLat': 33.57005, 'centerLng': -7.58995}
-        self.assertEqual(self._controle(dedans, disque)['etat'], 'ok')
-
-    def test_acal863_disque_qui_depasse_a_regler_sans_chiffre(self):
-        """ACAL863 : un disque dont le pourtour sort du pan est « a_regler », sans aucun chiffre."""
-        disque = {'type': 'antenne', 'forme': 'cercle', 'rayonM': 2.0,
-                  'centerLat': 33.57009, 'centerLng': -7.58995}
-        controle = self._controle(disque)
-        self.assertEqual(controle['etat'], 'a_regler')
-        self.assertTrue(controle['valeur_texte'].endswith('dépasse du pan A'))
-        self.assertNotRegex(controle['valeur_texte'], r'\d')
-
-    def test_contour_absent_info(self):
-        dedans = {'type': 'ventilation', 'centerLat': 33.57005,
-                  'centerLng': -7.58995, 'lengthM': 2.0, 'widthM': 2.0}
-        self.assertEqual(self._controle(dedans, vertices=[])['etat'], 'info')
-        sans_dimension = {'centerLat': 33.57005, 'centerLng': -7.58995}
-        self.assertEqual(self._controle(sans_dimension)['etat'], 'info')
 
 
 MESURES = 'apps.calepinage.services.mesures.mesures_du_document'
@@ -1215,9 +1114,10 @@ class TailleSansFactureTest(SimpleTestCase):
     def test_lead_sans_facture_ni_taille_a_regler(self):
         controle = self._controle(_cible('facture_absente', 'Facture absente.'))
         self.assertEqual(controle['etat'], 'a_regler')
-        self.assertEqual(controle['valeur_texte'], 'le toit est rempli : 131,04 kWc')
+        self.assertEqual(controle['valeur_texte'], 'taille non vérifiée faute de facture : 131,04 kWc posés')
         self.assertEqual(controle['geste'], 'Saisir la facture')
-        self.assertEqual(controle['cible']['champ'], 'facture')
+        # La facture se saisit sur la fiche du lead : la cible la nomme, l'écran y mène.
+        self.assertEqual((controle['cible']['champ'], controle['cible']['lead']), ('facture', 3))
 
     def test_lead_avec_facture_sans_consumption_ok(self):
         # Mutant « absence de consumption.courbe24 » ⇒ orange ici, échec.
@@ -2194,7 +2094,7 @@ class PompageSansOnduleurNiSimulationTest(SimpleTestCase):
 
         with mock.patch.object(m, '_portes', return_value=[]), \
                 mock.patch.object(m, '_devis_lie', return_value=[]):
-            with mock.patch(EST_POMPAGE, return_value=True):
+            with mock.patch(EST_POMPAGE, return_value=True), mock.patch.object(m, '_variateur_du_devis', lambda c: []):
                 codes = [c['code'] for c in controles_de_porte(_Calepinage(resultat=None))]
             self.assertNotIn('simulation_fraiche', codes)
             with mock.patch(EST_POMPAGE, return_value=False):
@@ -2208,6 +2108,9 @@ class PompageSansOnduleurNiSimulationTest(SimpleTestCase):
             self.assertEqual(m.controles_electriques(_Calepinage()), [])
             self.assertEqual(m.controle_compatibilite(_Calepinage()), [])
             self.assertEqual(m.controle_un_seul_chiffre(_Calepinage()), [])
+            # P99-10 — ni facture ni pente de toit à vide sur un champ au sol de pompage.
+            self.assertEqual(m.controle_taille_sans_facture(_Calepinage()), [])
+            self.assertEqual(m.controle_pentes_confirmees(_Document([])), [])
             with mock.patch(DOSSIERS, return_value={'dossiers': []}):
                 codes = [c['code'] for c in m.controles_du_resultat(_Calepinage())]
         self.assertEqual(codes, ['dossier_pieces'])

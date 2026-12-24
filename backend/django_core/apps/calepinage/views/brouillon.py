@@ -2,8 +2,9 @@
 
 Le brouillon d'atelier de l'APPELANT (jamais celui d'un autre), rangé côté
 serveur pour être repris depuis un autre poste (contrat
-``contract_samples/calepinage_brouillon.json``). ``GET`` rend le brouillon à
-jour ou ``null`` (absent ou périmé) ; ``PUT`` le range et le rend ; ``DELETE``
+``contract_samples/calepinage_brouillon.json``). ``GET`` rend le brouillon
+(même rangé avant un changement du document, R105-2) ou ``null`` s'il n'y en a
+pas ; ``PUT`` le range et le rend ; ``DELETE``
 l'efface et rend ``null``. Garde PAR MÉTHODE (``PeutLireOuEcrireCalepinage``) ;
 un calepinage d'une autre société est introuvable (404, ``get_object``). Le
 code métier vit dans ``services/brouillon.py``.
@@ -32,7 +33,8 @@ _BROUILLON_OU_NULL = {
     'type': 'object', 'nullable': True,
     'properties': {'layout': {'type': 'object'},
                    'horodatage': {'type': 'string'},
-                   'base_empreinte': {'type': 'string'}},
+                   'base_empreinte': {'type': 'string'},
+                   'etape': {'type': 'string'}},
     'required': ['layout', 'horodatage', 'base_empreinte'],
 }
 
@@ -46,7 +48,9 @@ _BROUILLON_OU_NULL = {
         'layout': serializers.DictField(),
         'horodatage': serializers.CharField(max_length=40),
         'base_empreinte': serializers.CharField(max_length=64,
-                                                allow_blank=True)}),
+                                                allow_blank=True),
+        'etape': serializers.CharField(max_length=40, allow_blank=True,
+                                       required=False)}),
     responses={200: _BROUILLON_OU_NULL})
 @extend_schema(methods=['DELETE'], responses={200: _BROUILLON_OU_NULL})
 @corps_obligatoire

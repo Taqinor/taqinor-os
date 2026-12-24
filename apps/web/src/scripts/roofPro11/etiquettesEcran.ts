@@ -136,6 +136,8 @@ export function retirerCroche(): void { if (typeof window !== 'undefined') delet
 export const COUCHES_TEXTE_AU_DESSUS = ['rp9-zones-label', 'rp9-obs-label'] as const;
 /** Réglage de collision commun aux deux textes : l'écart minimal vient de `ECART_ETIQUETTES_PX`, seul. */
 export const REGLAGE_ECART_TEXTE = { 'text-padding': ECART_ETIQUETTES_PX } as const;
+/** ACAL2166 — le texte de bande (« Bande technique — interdite ») ne recouvre jamais une cote : il se retire de la carte plutôt que de se superposer. */
+export const REGLAGE_TEXTE_ZONE = { ...REGLAGE_ECART_TEXTE, 'text-allow-overlap': false } as const;
 export function remonterEtiquettes(map: { getLayer(id: string): unknown; moveLayer(id: string): void }): void {
   for (const id of COUCHES_TEXTE_AU_DESSUS) if (map.getLayer(id)) map.moveLayer(id);
 }

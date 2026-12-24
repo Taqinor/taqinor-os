@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { PlugZap } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
@@ -7,11 +7,15 @@ import { formatNumber, formatPercent } from '../../../lib/format'
 import { Badge, Button, Card, Input, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
 import { messageLectureSimulation } from '../delaiReseau'
+import { AvisConflit } from './AvisSaisies'
+import { PORTE_RACCORDEMENT } from './ecritureElectrique'
+import { useEcritureElectrique } from './useEcritureElectrique'
 import RegimeEtInjection from './RegimeEtInjection'
 import Pourquoi from '../commun/Pourquoi'
 import {
   CHAMPS, PLAGES_MAXIMUM, champExpertEnErreur, libelleDuRefus, TONS_STATUT, corpsDeSaisie, erreursParChamp, libelleStatut, limitesDistributeurSaisies, saisieVide,
 } from './Raccordement.helpers'
+import ZoneEcriture from '../commun/ZoneEcriture'
 
 /* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
 const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
@@ -54,6 +58,7 @@ function PropositionLead({ proposition, peutReprendre, onReprendre, lectureSeule
       {peutReprendre
         ? (
           <div>
+            <ZoneEcriture>
             <Button
               type="button"
               onClick={onReprendre}
@@ -63,6 +68,7 @@ function PropositionLead({ proposition, peutReprendre, onReprendre, lectureSeule
             >
               Reprendre les valeurs du lead
             </Button>
+            </ZoneEcriture>
             <span className="ml-2 text-xs text-muted-foreground">Rien n’est enregistré avant « Enregistrer ».</span>
           </div>
         )
@@ -256,6 +262,8 @@ function Verdict({ verdict }) {
   )
 }
 
+const VOCABULAIRE = { libelles: Object.fromEntries(CHAMPS.map((c) => [c.cle, c.libelle])) }
+
 export default function Raccordement({ calepinageId, lectureSeule = false } = {}) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
@@ -271,7 +279,6 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
   const [brouillon, setBrouillon] = useState(null)
   const [blocPoste, setBlocPoste] = useState(null)
   const [erreurs, setErreurs] = useState({})
-  const [enregistrement, setEnregistrement] = useState(false)
   // ACAL1188 — une erreur sur un champ du pli expert l'ouvre et y place le focus.
   const pliExpert = useRef(null)
   useEffect(() => {
@@ -283,6 +290,13 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
 
   const bloc = blocPoste ?? data
   const saisie = brouillon ?? bloc?.saisie ?? {}
+  // R105-7 — le raccordement a son propre jeton (`empreinte` de sa saisie stockée), au même mécanisme que l'entrée électrique.
+  const lecture = useMemo(() => ({ entree: bloc?.saisie ?? {}, empreinte: bloc?.empreinte ?? null }), [bloc])
+  const { ecrire, enCours: enregistrement, conflits, garder, recharger } = useEcritureElectrique(id, {
+    porte: PORTE_RACCORDEMENT,
+    vocabulaire: VOCABULAIRE,
+    relire: () => { setBlocPoste(null); setBrouillon(null); return refetch() },
+  })
   const calcul = bloc?.calcul ?? {}
   const verdicts = Array.isArray(bloc?.verdicts) ? bloc.verdicts : []
   // ACAL1188 — l'alerte demande de déclarer le dispositif : le pli qui porte le champ s'ouvre.
@@ -305,23 +319,26 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
 
   const enregistrer = (evenement) => {
     evenement.preventDefault()
-    setEnregistrement(true)
     setErreurs({})
-    calepinageApi.calepinages
+    ecrire({
+      corps: corpsDeSaisie(saisie),
+      depart: corpsDeSaisie(bloc?.saisie),
+      lecture,
       // ACAL2062 — l'alerte flottante nomme le champ avec le libellé du bandeau, jamais la clé.
-      .enregistrerRaccordement(id, corpsDeSaisie(saisie), { libelleDeChamp: libelleDuRefus })
-      .then((reponse) => {
+      config: { libelleDeChamp: libelleDuRefus },
+      apres: (reponse) => {
         setBlocPoste(reponse?.data ?? null)
         setBrouillon(null)
-      })
-      .catch((err) => {
+        return reponse ? undefined : refetch() // sans réponse, le bloc enregistré se relit
+      },
+      refus: (err, phrase) => {
         const donnees = err?.response?.data
         const parChamp = erreursParChamp(donnees)
         setErreurs(Object.keys(parChamp).length > 0
           ? parChamp
-          : { raccordement: 'Raccordement non enregistré : le serveur n’a pas accepté la saisie.' })
-      })
-      .finally(() => setEnregistrement(false))
+          : { raccordement: phrase ?? 'Raccordement non enregistré : le serveur n’a pas accepté la saisie.' })
+      },
+    })
   }
 
   if (loading) {
@@ -351,8 +368,8 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
           <div className="flex flex-col gap-1">
             <h2 className="text-base font-semibold">Raccordement réseau</h2>
             <p className="text-sm text-muted-foreground">
-              Ce que le contrat de raccordement impose, et ce que le moteur en
-              tire — recopié du serveur, aucun calcul refait côté écran.
+              Ce que votre contrat avec le distributeur impose, et ce que cela
+              change pour l’installation.
             </p>
           </div>
         </header>
@@ -378,25 +395,27 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
             + 'Production signale un résultat périmé.'}
         </p>
 
+        <ZoneEcriture>
         <form className="flex flex-col gap-3" onSubmit={enregistrer} data-testid="calx244-formulaire">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <fieldset disabled={lectureSeule} className="grid gap-3 sm:grid-cols-2">
             {CHAMPS.filter((champ) => !champ.expert).map((champ) => (
               <ChampRaccordement key={champ.cle} champ={champ} saisie={saisie} bloc={bloc}
                 erreurs={erreurs} modifier={modifier} />
             ))}
-          </div>
+          </fieldset>
           {/* ACAL830 — limites du distributeur : replié, niveau expert ; ouvert si une valeur y est déjà saisie. */}
           <details ref={pliExpert} open={limitesDistributeurSaisies(bloc?.saisie) || limitationInjectionAAlerte || undefined} data-testid="acal830-limites">
             <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">
               Limites imposées par le distributeur
             </summary>
-            <div className="grid gap-3 pt-2 sm:grid-cols-2">
+            <fieldset disabled={lectureSeule} className="grid gap-3 pt-2 sm:grid-cols-2">
               {CHAMPS.filter((champ) => champ.expert).map((champ) => (
                 <ChampRaccordement key={champ.cle} champ={champ} saisie={saisie} bloc={bloc}
                   erreurs={erreurs} modifier={modifier} />
               ))}
-            </div>
+            </fieldset>
           </details>
+          <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enregistrement} />
           <div>
             <Button
               type="submit"
@@ -408,6 +427,7 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
             </Button>
           </div>
         </form>
+        </ZoneEcriture>
 
         <section className="flex flex-wrap gap-4 text-sm" data-testid="calx244-calcul">
           <span>

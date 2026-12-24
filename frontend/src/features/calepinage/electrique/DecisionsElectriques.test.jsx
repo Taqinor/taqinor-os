@@ -4,9 +4,11 @@
    façade `calepinageApi` est mockée, le composant ne l'est pas. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { champsOuverts } from '../../../test/fixtures/lectureSeule'
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { serveurEntree } from '../../../test/fixtures/serveurEntreeElectrique'
 
 vi.mock('../../../api/calepinageApi', () => {
   const lecture = vi.fn()
@@ -15,7 +17,10 @@ vi.mock('../../../api/calepinageApi', () => {
   return { default: { calepinages: { entreeElectrique: lecture, enregistrerEntreeElectrique: ecriture, evaluerElectrique: evaluation } } }
 })
 
+vi.mock('../../../lib/toast', async (original) => ({ ...(await original()), toastSuccess: vi.fn() }))
+
 import calepinageApi from '../../../api/calepinageApi'
+import { toastSuccess } from '../../../lib/toast'
 import DecisionsElectriques from './DecisionsElectriques'
 import { refusParChamp } from './entreeElectrique'
 import { corpsDeDecisions, depuisEntree } from './DecisionsElectriques.helpers'
@@ -299,7 +304,7 @@ describe('DecisionsElectriques (ACAL154)', () => {
     const enveloppe = { code: 'permission_denied', message: 'x', fields: {}, request_id: 'r-2' }
     calepinageApi.calepinages.enregistrerEntreeElectrique
       .mockRejectedValueOnce({ response: { status: 403, data: { detail: 'Droit insuffisant.', error: enveloppe } } })
-      .mockRejectedValueOnce({ response: { status: 500, data: {} } })
+      .mockRejectedValueOnce({ response: { status: 400, data: {} } })
 
     rendre()
     await userEvent.click(await screen.findByTestId('acal154-enregistrer'))
@@ -308,6 +313,44 @@ describe('DecisionsElectriques (ACAL154)', () => {
     await userEvent.click(screen.getByTestId('acal154-enregistrer'))
     await waitFor(() => expect(screen.getByTestId('acal154-bandeau').textContent)
       .toBe('Décisions non enregistrées : le serveur n’a pas accepté la saisie.'))
+  })
+
+  const ECARTE = { repere: 'PAC1', motif: 'Liaison courte' }
+  const AVEC_ECART = { ...VIDE.entree, protections: { ecartes: [ECARTE], ajouts: [] } }
+  const delaiDepasse = () => Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' })
+  const ecarterEtEnregistrer = async () => {
+    rendre()
+    await userEvent.click(await screen.findByTestId('acal154-ajouter-ecarte'))
+    await userEvent.type(champ('ecarte-0-repere'), ECARTE.repere)
+    await userEvent.type(champ('ecarte-0-motif'), ECARTE.motif)
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+  }
+
+  it('délai dépassé mais enregistré : l’écran relit, dit « enregistrée », aucun refus', async () => {
+    calepinageApi.calepinages.entreeElectrique
+      .mockResolvedValueOnce({ data: { ...EXEMPLE, entree: VIDE.entree } })
+      .mockResolvedValue({ data: { ...EXEMPLE, entree: AVEC_ECART } })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue(delaiDepasse())
+    await ecarterEtEnregistrer()
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(
+      'La réponse n’est pas arrivée ; relu sur le serveur : votre saisie est bien enregistrée.'))
+    expect(screen.queryByTestId('acal154-bandeau')).toBeNull()
+    expect(champ('ecarte-0-motif')).toHaveValue(ECARTE.motif)
+  })
+
+  it('délai dépassé ou erreur 500 sans trace au serveur : jamais « pas accepté », la saisie reste', async () => {
+    servir(VIDE.entree)
+    calepinageApi.calepinages.enregistrerEntreeElectrique
+      .mockRejectedValueOnce(delaiDepasse())
+      .mockRejectedValueOnce({ response: { status: 500, data: {} } })
+    await ecarterEtEnregistrer()
+    const attendu = 'La réponse n’est pas arrivée ; relu sur le serveur : votre saisie n’apparaît pas enregistrée. Réessayez.'
+    await waitFor(() => expect(screen.getByTestId('acal154-bandeau').textContent).toBe(attendu))
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+    await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.getByTestId('acal154-bandeau').textContent).toBe(attendu))
+    expect(champ('ecarte-0-motif')).toHaveValue(ECARTE.motif)
+    expect(toastSuccess).not.toHaveBeenCalled()
   })
 
   it('refusParChamp écarte l’enveloppe `error` et ne rend jamais un objet', () => {
@@ -322,4 +365,29 @@ describe('DecisionsElectriques (ACAL154)', () => {
 
     expect(await screen.findByTestId('acal154-erreur')).toBeInTheDocument()
   })
+})
+
+describe('DecisionsElectriques — deux onglets (lot 69)', () => {
+  it('protections changées ailleurs : la décision de l’autre onglet n’est pas effacée en silence', async () => {
+    const { etat, ecrireAilleurs } = serveurEntree(calepinageApi.calepinages, EXEMPLE, VIDE.entree)
+    rendre()
+    await userEvent.click(await screen.findByTestId('acal154-ajouter-ecarte'))
+    await userEvent.type(champ('ecarte-0-repere'), 'PAC1')
+    const ailleurs = { ecartes: [{ repere: 'DDR1', motif: 'Déjà posé' }], ajouts: [] }
+    ecrireAilleurs({ protections: ailleurs })
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+    expect(await screen.findByTestId('acal153-conflit')).toBeInTheDocument()
+    expect(etat.entree.protections).toEqual(ailleurs)
+  })
+})
+
+it('lecture seule (lot 69) : ni champ, ni ajout, ni retrait ; les décisions restent lisibles', async () => {
+  servir({ ...VIDE.entree, protections: { ecartes: [{ repere: 'DDR1', motif: 'Déjà posé' }], ajouts: [] } })
+  render(<MemoryRouter><DecisionsElectriques calepinageId={5} lectureSeule /></MemoryRouter>)
+  const formulaire = await screen.findByTestId('acal154-formulaire')
+  await waitFor(() => expect(champ('ecarte-0-repere')).toHaveValue('DDR1'))
+  expect(champsOuverts(formulaire)).toEqual([])
+  for (const bouton of ['acal154-ajouter-ecarte', 'acal154-ajouter-ajout', 'acal154-ajouter-groupe']) {
+    expect(screen.getByTestId(bouton)).toBeDisabled()
+  }
 })

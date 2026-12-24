@@ -211,6 +211,20 @@ describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
     expect(screen.queryByTestId('carte-conception-attente')).toBeNull()
   })
 
+  // Lot 69 (toit neuf) — un calepinage existe déjà sans conception rangée : la carte ne dit plus « Pas encore de conception »,
+  // elle le nomme (référence SERVIE) et offre le geste « Ouvrir le calepinage » (même onglet : un lien, pas une fenêtre muette).
+  it('Lot 69 — calepinage existant, aucune conception : « Calepinage en cours » + lien « Ouvrir le calepinage »', async () => {
+    ventesApi.getConceptionLead.mockRejectedValue(introuvable())
+    rendre({ calepinage: { id: 12, statut: 'brouillon', reference: 'CAL-2026-0012' } })
+    const carte = await screen.findByTestId('carte-conception-sans-conception')
+    expect(carte.textContent).toContain('Calepinage en cours')
+    expect(carte.textContent).toContain('CAL-2026-0012')
+    expect(carte.textContent).not.toContain('Pas encore de conception')
+    const lien = screen.getByRole('link', { name: 'Ouvrir le calepinage' })
+    expect(lien.getAttribute('href')).toBe('/calepinage/12')
+    expect(lien.getAttribute('target')).toBeNull()
+  })
+
   it('R5A-N6 — une action qui crée la conception (fiche enregistrée, devis créé) la relit : la carte se remplit', async () => {
     ventesApi.getConceptionLead.mockRejectedValueOnce(introuvable()).mockResolvedValue({ data: CONCEPTION })
     rendre()
@@ -340,6 +354,23 @@ describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
     ventesApi.getConceptionLead.mockResolvedValue({ data: aucune })
     render(<CarteConception leadId={1} creeLe={new Date().toISOString()} />)
     expect((await screen.findByTestId('carte-conception-attente')).textContent).toContain('en cours de calcul')
+  })
+
+  // Lot 69 — le calcul de repli d'un lead (pas récent) est en file : le serveur le DIT (`exemple_en_calcul`) ; la carte disait
+  // « Pas encore de conception ». Relu de façon bornée, puis la conception rangée remplit la carte.
+  it('calcul en file — 200 « en_calcul » du contrat : « Conception en cours de calcul… » sans heuristique, relu borné', async () => {
+    vi.useFakeTimers()
+    const enCalcul = exempleContrat('ventes', 'conception_lead', 'exemple_en_calcul')
+    ventesApi.getConceptionLead.mockResolvedValue({ data: enCalcul })
+    render(<CarteConception leadId={1} creeLe="2026-01-01T10:00:00Z" />)
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    expect(screen.getByTestId('carte-conception-attente').textContent).toContain('Conception en cours de calcul')
+    await act(async () => { await vi.advanceTimersByTimeAsync(ATTENTE_DELAI_MS * (ATTENTE_MAX_RELECTURES + 3)) })
+    expect(ventesApi.getConceptionLead).toHaveBeenCalledTimes(1 + ATTENTE_MAX_RELECTURES) // borné, jamais une boucle
+    expect(screen.getByTestId('carte-conception-attente')).toBeTruthy() // le serveur le dit encore : jamais « pas encore »
+    ventesApi.getConceptionLead.mockResolvedValue({ data: CONCEPTION })
+    await act(async () => { relireConceptionLead(1, { attendre: false }); await vi.advanceTimersByTimeAsync(0) })
+    expect(screen.getByTestId('carte-conception-option-avec')).toBeTruthy()
   })
 
   it('un refus nomme le champ à remplir, jamais des zéros', async () => {

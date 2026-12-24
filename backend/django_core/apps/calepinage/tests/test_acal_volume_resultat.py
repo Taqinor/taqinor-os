@@ -1,5 +1,5 @@
 """ACAL122 (C-ACAL-089) — la série horaire ne se charge ni ne se recopie hors
-du calepinage courant : la LISTE diffère ``resultat`` ; les versions de
+du calepinage courant : la LISTE diffère ``resultat`` et ``roof_layout`` ; les versions de
 géométrie et les copies n'emportent aucun sac de simulation.
 
 Calepinage simulé par les VRAIS écrivains (8 760 points), enregistré en
@@ -10,7 +10,11 @@ Run :
 """
 import copy
 import json
+import re
 
+from django.core.cache import cache
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from apps.calepinage.models import Calepinage, CalepinageVersion
@@ -20,6 +24,7 @@ from apps.calepinage.views.calepinages import CalepinageViewSet
 
 from .acal_livrables_helpers import calepinage_simule_reel
 from .test_api_liste import URL, BaseApiCalepinage
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 #: Borne de la tâche : la somme des ``resultat`` des versions reste < 10 Ko.
 BORNE_OCTETS = 10 * 1024
@@ -49,15 +54,27 @@ class VolumeResultatTest(BaseApiCalepinage):
         vue.kwargs = {}
         return vue.filter_queryset(vue.get_queryset())
 
+    def _colonnes_lues_en_entier(self):
+        """Parmi les deux colonnes lourdes, celles que la liste HTTP sélectionne telles quelles (un extrait
+        JSON ou une empreinte calculés par la base ne comptent pas), et la réponse."""
+        with CaptureQueriesContext(connection) as requetes:
+            reponse = self.api.get(URL)
+        return {colonne for colonne in ('resultat', 'roof_layout') for requete in requetes.captured_queries
+                if re.search(rf'[ ,]"\w+"\."{colonne}"(?: AS "\w+")?(?:,| FROM)', requete['sql'])}, reponse
+
     def test_liste_ne_charge_pas_resultat(self):
         lignes = list(self._queryset_de_liste())
         self.assertIn(self.calepinage.pk, [ligne.pk for ligne in lignes])
         for ligne in lignes:
             self.assertIn('resultat', ligne.get_deferred_fields())
-            self.assertNotIn('roof_layout', ligne.get_deferred_fields())
-        # La liste HTTP sert toujours ses lignes (le sérialiseur ne lit pas
-        # ``resultat``).
-        reponse = self.api.get(URL)
+            self.assertIn('roof_layout', ligne.get_deferred_fields())
+        # La liste HTTP sert toujours ses lignes : ``resultat`` n'est jamais lu en entier ; le document ne
+        # l'est qu'au premier affichage, puis plus une fois son résumé rangé (``precharger_la_page``).
+        cache.clear()
+        premiere, _reponse = self._colonnes_lues_en_entier()
+        self.assertEqual(premiere, {'roof_layout'})
+        ensuite, reponse = self._colonnes_lues_en_entier()
+        self.assertEqual(ensuite, set())
         self.assertEqual(reponse.status_code, 200, reponse.data)
         self.assertIn(self.calepinage.pk,
                       [ligne['id'] for ligne in self._lignes(reponse)])

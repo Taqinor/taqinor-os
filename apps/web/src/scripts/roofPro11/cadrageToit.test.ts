@@ -631,6 +631,23 @@ describe('modePresentation — vue client sans marqueur d\'édition (H6)', () =>
   });
 });
 
+describe('P97-03 — une image d’étude ne porte pas le nom interne des zones réservées', () => {
+  it('le calque des noms se tait pendant la capture, puis retrouve son état d’avant', () => {
+    for (const avant of ['visible', 'none']) {
+      const vis: Record<string, string> = { 'rp9-zones-label': avant };
+      const p = creerPoignees3d({
+        getLayer: (id: string) => (id in vis ? {} : undefined),
+        getLayoutProperty: (id: string) => vis[id],
+        setLayoutProperty: (id: string, _n: string, v: string) => { vis[id] = v; },
+      } as never);
+      const rendre = p.masquer();
+      expect(vis['rp9-zones-label']).toBe('none');
+      rendre();
+      expect(vis['rp9-zones-label']).toBe(avant);
+    }
+  });
+});
+
 describe('ACAL1838/1839 — le fond neutre opaque ne cache pas le ciel de la vue client', () => {
   it('le calque de fond se tait en présentation (ciel et soleil derrière la carte visibles) et revient à la sortie', () => {
     const vis: Record<string, string> = { 'fond-sans-imagerie': 'visible' };

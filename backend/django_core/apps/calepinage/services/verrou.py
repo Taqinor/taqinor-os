@@ -26,7 +26,7 @@ from rest_framework.exceptions import APIException
 
 __all__ = [
     'VerrouilleRefuse', 'GESTE_CALEPINAGE',
-    'est_verrouille', 'verifier_ecriture_autorisee', 'apres_envoi',
+    'est_verrouille', 'verifier_ecriture_autorisee', 'apres_envoi', 'devis_garde_le_resultat',
 ]
 
 #: Le geste ventes que le calepinage interroge (``GESTES`` de ventes).
@@ -87,7 +87,7 @@ def verifier_ecriture_autorisee(calepinage, champ='roof_layout', *,
 
     ACAL118 — un calepinage ARCHIVÉ refuse TOUTE écriture (409, clé
     ``calepinage`` : « Calepinage archivé : restaurez-le … ») ; restaurer
-    est le seul geste qui le rouvre. ACAL373 — un devis lié agricole ou
+    est le seul geste qui le rouvre. ACAL373 — un devis lié
     multi-villa refuse aussi (409, la raison de ``design-context`` mot pour
     mot) : « modifiable » à l'écran ⇔ cette porte passe."""
     from .archivage import MESSAGE_ARCHIVE, est_archive
@@ -97,10 +97,10 @@ def verifier_ecriture_autorisee(calepinage, champ='roof_layout', *,
     verdict = _verdict_verrou(calepinage, devis)
     if verdict is not None and not verdict.get('modifiable', True):
         # Passe-outre du directeur (vague 2, 03/12/2026) — le gel PAR STATUT
-        # d'un devis lié ACTIF accepté, refusé ou expiré est la règle de
-        # l'équipe : le Directeur le franchit (en-tête, vue qui suit la
-        # trace) — jamais un devis remplacé ou archivé, agricole ou
-        # multi-villa (``ventes.domain.modifiabilite.passe_outre_conception``).
+        # d'un devis lié ACTIF accepté, refusé ou expiré (ou agricole envoyé,
+        # D-AGR-16) est la règle de l'équipe : le Directeur le franchit
+        # (en-tête, vue qui suit la trace) — jamais un devis remplacé,
+        # archivé ou multi-villa (``ventes.domain.modifiabilite.passe_outre_conception``).
         from apps.ventes.selectors_calepinage import (
             marques_refus_conception, passe_outre_conception)
 
@@ -111,13 +111,26 @@ def verifier_ecriture_autorisee(calepinage, champ='roof_layout', *,
             verdict.get('raison_non_modifiable')
             or 'Devis lié figé : révisez-le (nouvelle version).',
             champ=champ, marques=marques_refus_conception(lie))
-    if verdict is not None:  # ACAL373 — agricole / multi-villa : la raison de l'écran
+    if verdict is not None:  # ACAL373 — multi-villa : la raison de l'écran
         from apps.ventes.selectors_calepinage import (
             raison_lecture_seule_conception)
         raison = raison_lecture_seule_conception(
             devis if devis is not None else _devis_lie(calepinage))
         if raison:
             raise VerrouilleRefuse(raison, champ=champ)
+
+
+def devis_garde_le_resultat(porteur):
+    """D-ACAL-316 (reprise) — ``True`` quand le résultat rangé reste servi : devis lié ENVOYÉ (le client a reçu ses
+    chiffres), ou devis qui refuse la relance (:func:`est_verrouille` : accepté, refusé, expiré, remplacé ou
+    archivé). ``porteur`` : le calepinage, ou une variante (son propre devis, sinon celui de son calepinage)."""
+    devis = _devis_lie(porteur) or _devis_lie(getattr(porteur, 'calepinage', None))
+    if devis is None:
+        return False
+    from apps.ventes.selectors_calepinage import STATUTS_DEVIS_RECU
+
+    return (getattr(devis, 'statut', None) in STATUTS_DEVIS_RECU
+            or est_verrouille(porteur, devis=devis))
 
 
 def apres_envoi(calepinage):

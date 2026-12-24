@@ -1,7 +1,7 @@
 """ACAL121 (C-ACAL-092) — ``Calepinage.version_moteur`` est ÉCRIT à la fin
 de chaque simulation, depuis la version PUBLIÉE dans
 ``resultat['simulation']['version_moteur']`` (une seule source :
-``core.electrique.version.VERSION_MOTEUR``) ; le pied de planche l'imprime.
+``core.electrique.version.VERSION_MOTEUR``) ; le pied de planche la tait (R92-10).
 
 Le fournisseur PVGIS est injecté au niveau RÉSEAU seulement (client rejoué) ;
 le reste (simulation, écriture, planche, détail HTTP) est réel.
@@ -11,11 +11,12 @@ Run :
 """
 from apps.calepinage.models import Calepinage
 from apps.calepinage.services.planche import (
-    _empreinte_du_calepinage, pied_du_calepinage,
+    pied_du_calepinage,
 )
 from apps.calepinage.services.simulation import simuler_calepinage
 from core.electrique.version import VERSION_MOTEUR
 
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from .acal_livrables_helpers import patch_materiel
 from .test_acal_multi_pans import _ClientParOrientation, _layout, _zone
 from .test_api_liste import BaseApiCalepinage, url_detail
@@ -51,11 +52,7 @@ class VersionMoteurTest(BaseApiCalepinage):
         self.assertEqual(detail.status_code, 200, detail.data)
         self.assertEqual(detail.data['version_moteur'], VERSION_MOTEUR)
 
-    def test_pied_de_planche_porte_le_moteur(self):
-        avant = Calepinage.objects.get(pk=self.calepinage.pk)
-        self.assertNotIn('moteur ', _empreinte_du_calepinage(avant))
+    def test_r92_10_le_pied_de_planche_tait_le_moteur(self):
         self._simuler()
         relu = Calepinage.objects.get(pk=self.calepinage.pk)
-        self.assertIn(f'moteur {VERSION_MOTEUR}',
-                      _empreinte_du_calepinage(relu))
-        self.assertIn(f'moteur {VERSION_MOTEUR}', pied_du_calepinage(relu))
+        self.assertNotIn('moteur ', pied_du_calepinage(relu))

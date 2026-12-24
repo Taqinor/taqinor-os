@@ -35,6 +35,8 @@ filtre est silencieuse ; un refus ne l'est pas.
 """
 from __future__ import annotations
 
+import re
+
 from .libelle_materiel import libelle_onduleur_imprime
 from .garde_montants import MOTS_D_ARGENT, mots_d_argent
 from .rangees import rangees_du_pan
@@ -110,6 +112,8 @@ def _affectation_par_module(resultat):
 
 def _table_modules(geometrie, resultat=None):
     """Un module POSÉ par ligne. Les quantités sont celles de la géométrie."""
+    from .rapport import angle_entier
+
     entetes = ['Pan', 'Bâtiment', 'Rangée', 'Module', 'Est (m)', 'Nord (m)',
                'Azimut (°)', 'Inclinaison (°)', 'Chaîne', 'Onduleur', 'MPPT']
     par_module = _affectation_par_module(resultat)
@@ -135,9 +139,9 @@ def _table_modules(geometrie, resultat=None):
                 numero,
                 round(centre[0], 3),
                 round(centre[1], 3),
-                pan['azimut_deg'],
-                pan['pente_deg'],
-                affectation.get('chaine'),
+                angle_entier(pan['azimut_deg']),
+                angle_entier(pan['pente_deg']),
+                affectation.get('chaine_affichee', affectation.get('chaine')),
                 affectation.get('onduleur'),
                 affectation.get('mppt'),
             ])
@@ -148,7 +152,9 @@ def _table_chaines(resultat):
     """Le chaînage PUBLIÉ par le moteur — aucune chaîne n'est recomposée ici."""
     entetes = ['Grandeur', 'Valeur']
     electrique = (resultat or {}).get('electrique') or {}
-    chainage = electrique.get('chainage') or {}
+    from .planche_mentions import _chainage_lu
+
+    chainage = _chainage_lu(electrique)
     lignes = [
         ['Modules chaînés', chainage.get('modules')],
         ['Modules par chaîne', chainage.get('modules_par_chaine')],
@@ -189,10 +195,6 @@ def _designation_bordereau(ligne):
     return cellule
 
 
-#: La quantité d'un câble dont la longueur n'est pas connue (jamais « 0,0 m »).
-A_MESURER_A_LA_VISITE = 'à mesurer à la visite'
-
-
 def _puissance_imprimee(puissance):
     """« 710 » pour 710.0 ; une puissance à décimales garde sa virgule (« 712,5 »)."""
     if isinstance(puissance, float) and puissance.is_integer():
@@ -213,17 +215,36 @@ def _lignes_bordereau_electrique(resultat):
     ``resultat['nomenclature']`` ne publie d'ailleurs déjà QUE des lignes
     dont la quantité est connue (CALX247 — sans règle de bordereau saisie,
     les lignes de structure sont absentes, pas nulles)."""
+    from core.electrique.nomenclature import (
+        MENTION_TRONCONS_A_MESURER, SPEC_LONGUEUR_NON_CALCULEE, metre_imprime,
+    )
+    from core.electrique.protections import MENTION_A_CONFIRMER_VISITE
+    from core.electrique.types import fr
+
+    partiel = re.compile(r'\d+ ' + re.escape(MENTION_TRONCONS_A_MESURER) + '$')
     lignes = []
     for entree in (resultat or {}).get('nomenclature') or ():
         if not isinstance(entree, dict):
             continue
         quantite = entree.get('quantite')
+        if entree.get('unite') == 'm' and not quantite and (
+                str(entree.get('categorie') or '').startswith('Câblage')
+                or quantite == 0
+                or SPEC_LONGUEUR_NON_CALCULEE in str(entree.get('spec') or '')):
+            # Lot 69 D4 : une longueur inconnue ne s'imprime jamais « 0,0 m ».
+            quantite = metre_imprime(None)
+        elif entree.get('unite') == 'm' and quantite:
+            mention = partiel.search(str(entree.get('spec') or ''))
+            if mention:
+                # Un métré partiel ne s'imprime jamais comme un total.
+                quantite = '%s m mesurés, %s' % (fr(quantite, 1),
+                                                 mention.group(0))
+        if quantite is None and str(entree.get('spec') or '').startswith(
+                MENTION_A_CONFIRMER_VISITE):
+            # Un organe non tranché (parafoudre DC sans longueur) se lit.
+            quantite = MENTION_A_CONFIRMER_VISITE
         if quantite is None:
             continue
-        if (entree.get('unite') == 'm' and str(entree.get('categorie') or '').startswith('Câblage')
-                and not quantite):
-            # Lot 69 D4 : une longueur inconnue ne s'imprime jamais « 0,0 m ».
-            quantite = A_MESURER_A_LA_VISITE
         lignes.append([_designation_bordereau(entree), quantite,
                        entree.get('unite') or ''])
     return lignes
@@ -292,7 +313,7 @@ def _table_surfaces_de_pose(geometrie):
     surfaces = (geometrie or {}).get('surfaces_de_pose') or ()
     if not surfaces:
         return None
-    entetes = ['Surface', 'Genre', 'Modules (moteur)', 'Tables',
+    entetes = ['Surface', 'Genre', 'Modules', 'Tables',
                'Encombrement X (m)', 'Encombrement Y (m)', 'Repère']
     lignes = []
     for surface in surfaces:
@@ -422,10 +443,12 @@ def exporter_xlsx(calepinage):
     ``provenance_document.lignes_de_provenance`` (la fonction PARTAGÉE avec le
     DXF et l'export JSON).
     """
-    from .provenance_document import lignes_de_provenance
+    from .provenance_document import (
+        lignes_de_provenance, sans_les_internes)
 
     return _classeur_octets(_tables_du_calepinage(calepinage),
-                            provenance=lignes_de_provenance(calepinage))
+                            provenance=sans_les_internes(
+                                lignes_de_provenance(calepinage)))
 
 
 def exporter_csv(calepinage, feuille=None):

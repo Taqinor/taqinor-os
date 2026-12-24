@@ -96,8 +96,10 @@ def motif_ombres_non_mesurees(layout):
     objets = ' et '.join(filter(None, (
         _compte(obstacles, 'obstacle', 'obstacles') if obstacles else '',
         _compte(voisins, 'objet voisin', 'objets voisins') if voisins else '')))
-    return ('Ce toit porte %s qui font de l’ombre, non comptée ici : ouvrez le calcul des ombres du toit, '
-            'puis relancez la simulation.' % objets)
+    # X2 (cloud4) — « non comptée » dit OÙ : l'étape Panneaux montre à côté l'estimation de l'outil (« ≈ 1 % »).
+    verbe = 'fait' if obstacles + voisins == 1 else 'font'
+    return ('Ce toit porte %s qui %s de l’ombre, pas encore comptée dans la production simulée : ouvrez le calcul '
+            'des ombres du toit, puis relancez la simulation.' % (objets, verbe))
 
 
 MOTIF_ACCES_PERIME = (
@@ -311,6 +313,7 @@ def ombrage_des_chaines(layout, affectation, *, ecart_signale=None):
         cle = (pan, chaine)
         entree = chaines.setdefault(cle, {
             'chaine': chaine, 'pan': pan, 'mppt': ligne.get('mppt'),
+            'chaine_affichee': ligne.get('chaine_affichee', chaine),
             'modules': [],
         })
         entree['modules'].append({'module': ligne.get('module'),
@@ -358,6 +361,7 @@ def ombrage_des_chaines(layout, affectation, *, ecart_signale=None):
         from .rapport import nombre_tel_que_servi as _fr
         signalements.append({
             'chaine': pire['chaine'], 'pan': pire['pan'],
+            'chaine_affichee': pire['chaine_affichee'],
             'module': pire['module_le_plus_ombre'],
             'acces': pire['acces_min'],
             'ecart': round(reference - pire['acces_min'], 4),
@@ -378,6 +382,7 @@ def ombrage_des_chaines(layout, affectation, *, ecart_signale=None):
                     continue
                 signalements.append({
                     'chaine': chaine['chaine'], 'pan': chaine['pan'],
+                    'chaine_affichee': chaine['chaine_affichee'],
                     'module': chaine['module_le_plus_ombre'],
                     'acces': chaine['acces_min'],
                     'ecart': chaine['ecart_interne'],

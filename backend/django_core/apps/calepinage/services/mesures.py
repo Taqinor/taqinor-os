@@ -190,3 +190,10 @@ def _kwc_par_pan_de_la_pose(pans, pose):
         kwc = _nombre(ligne.get('kwc'))
         if kwc is not None:
             pan['kwc'] = kwc
+
+
+def sans_pan_de_toit(layout):
+    """Vrai quand la conception a des surfaces de pose (champ au sol, ombrière, façade) et AUCUN pan de toit : ni
+    « plan de toiture » ni mot de toit n'y ont d'objet. Une conception vide répond faux."""
+    genres = {pan.get('kind') for pan in mesures_du_document(layout).get('pans') or ()}
+    return bool(genres) and 'toit' not in genres

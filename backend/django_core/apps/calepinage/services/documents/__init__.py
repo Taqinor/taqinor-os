@@ -91,7 +91,7 @@ def mise_en_page(code):
 #: POUR MOT de l'exemple committé (``calepinage_documents.json::exemple_vide``).
 MANQUE_ROOF_LAYOUT = {
     'champ': 'roof_layout',
-    'libelle': 'Conception enregistrée (toiture et modules)',
+    'libelle': 'Conception enregistrée (surfaces et modules posés)',
     'ou_saisir': "Dessiner et enregistrer une conception dans l'atelier 3D.",
     'onglet': None,
 }
@@ -205,14 +205,14 @@ MANQUE_CASCADE_DIAGRAMME = {
 }
 
 #: ``dossier_fin_chantier`` (ACAL220) — disponible dès qu'UNE pièce
-#: fusionnable existe (plan de pose, as-built, plan de câblage, manuel).
+#: fusionnable existe (plan de pose, recollement, plan de câblage, manuel).
 MOTIF_SANS_PIECE_DOSSIER = (
     "Aucune pièce à fusionner : le dossier de fin de chantier assemble le "
-    "plan de pose, le document as-built, le plan de câblage et le manuel, "
+    "plan de pose, le plan de recollement (as-built), le plan de câblage et le manuel, "
     "et aucune n'est disponible.")
 MANQUE_PIECES_DOSSIER = {
     'champ': 'pieces',
-    'libelle': 'Au moins une pièce fusionnable (plan de pose, as-built, '
+    'libelle': 'Au moins une pièce fusionnable (plan de pose, recollement, '
                'plan de câblage, manuel)',
     'ou_saisir': "Enregistrer une conception dans l'atelier 3D, puis "
                  "ouvrir l'onglet Documents.",
@@ -236,7 +236,7 @@ _DEFINITIONS_DOCUMENTS = (
     ('manuel_proprietaire',
      'Manuel propriétaire (mise en service et entretien)',
      'pdf', 'manuel-proprietaire.pdf/', 'serveur'),
-    ('document_asbuilt', "Document as-built (conforme à l'exécution)",
+    ('document_asbuilt', "Plan de recollement (as-built)",
      'pdf', 'document-asbuilt.pdf/', 'serveur'),
     ('dossier_fin_chantier',
      'Dossier de fin de chantier (pièces techniques fusionnées)',
@@ -469,6 +469,25 @@ def _entree_document(code, libelle, format_, endpoint, produit_par,
     }
 
 
+MOTIF_CO2_OMIS = (
+    'Le CO₂ évité n’est pas imprimé dans le rapport d’étude : renseignez '
+    'le réglage de la société « Facteur d’émission du réseau (kg CO₂ par '
+    'kWh) », avec sa source et sa date.')
+
+
+def _co2_omis(calepinage):
+    """D-ACAL-374 — pourquoi le rapport d'étude tait le CO₂ évité ;
+    ``None`` quand le facteur réglé est daté et sourcé."""
+    from apps.parametres.selectors import facteur_co2_reseau
+
+    from ..rapport.production import facteur_co2_imprimable
+
+    facteur = facteur_co2_reseau(getattr(calepinage, 'company', None))
+    if facteur_co2_imprimable(facteur):
+        return None
+    return {'motif': MOTIF_CO2_OMIS}
+
+
 def inventaire_des_documents(calepinage):
     """CALX321 — l'inventaire des NEUF documents du lot 6, DISTINCT de
     ``inventaire_des_sorties`` (CAL175). Forme = ``calepinage_documents.json``.
@@ -476,6 +495,7 @@ def inventaire_des_documents(calepinage):
     Une pièce indisponible reste LISTÉE (jamais masquée) et porte AU MOINS
     une entrée ``manque`` qui NOMME le champ — jamais une phrase générique.
     """
+    from ..publics_pieces import publics_servis
     from .libelles_document import resolution_langue
 
     base = _base_documents(calepinage)
@@ -530,6 +550,17 @@ def inventaire_des_documents(calepinage):
             code, libelle, format_, base + chemin, produit_par,
             disponible, motif, manque, versions, base=base))
 
+    # P94-06 — la carte « Schéma électrique » livre le schéma unifilaire : elle
+    # lit la condition de l'EXPORT, pas celle du plan de câblage seul (« Prêt »
+    # au-dessus d'un clic refusé). ``None`` : l'état du plan de câblage suffit.
+    schema = None
+    if etats['plan_cablage'][0]:
+        from ..sld_export import motif_schema_non_exportable
+
+        motif_schema = motif_schema_non_exportable(calepinage)
+        schema = {'disponible': not motif_schema,
+                  'motif_indisponible': motif_schema or None}
+
     langue = resolution_langue(calepinage)['langue'] if a_conception else None
     return {
         'calepinage': getattr(calepinage, 'pk', None),
@@ -537,6 +568,12 @@ def inventaire_des_documents(calepinage):
         'version_moteur': getattr(calepinage, 'version_moteur', '') or None,
         'langue': langue,
         'documents': documents,
+        'schema_unifilaire': schema,
+        # D107-9 — à qui s'adresse chaque pièce (écran groupé par public).
+        'publics': publics_servis(),
+        # Un pompage n'a pas de production simulée, donc pas de ligne CO₂.
+        'co2_omis': (_co2_omis(calepinage)
+                     if base_ok and a_resultat and not pompage else None),
         # CALX302 : la porte est posée (``POST image-document/``,
         # ``services/images_document.py``) — les images RÉELLEMENT déposées,
         # la plus récente d'abord.

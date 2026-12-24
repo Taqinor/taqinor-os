@@ -111,6 +111,43 @@ def marque_preferee(company, gamme_nom, role):
     return marque or None
 
 
+def empreinte_des_marques_preferees(company):
+    """Liste des calepinages — l'empreinte courte de TOUT ce que :func:`marque_preferee` lit pour
+    ``company`` (gammes, libellés, cartes de marques) ; ``None`` sans réglage. Une requête."""
+    import hashlib
+    import json
+
+    from ..models import ParametresGammes
+
+    lu = (ParametresGammes.objects.filter(company=company)
+          .values_list('deux_gammes', 'nom_essentielle', 'nom_premium', 'marques').first())
+    if lu is None:
+        return None
+    return hashlib.sha256(json.dumps(list(lu), sort_keys=True, default=str).encode('utf-8')).hexdigest()[:16]
+
+
+def empreinte_du_vivier_onduleurs_batteries(company):
+    """Liste des calepinages — l'empreinte courte de ce que la composition lit du catalogue de ``company`` (le sien et
+    le global, hors archives : :func:`catalogue_de_la_societe`) pour les rôles onduleur et batterie
+    (:func:`classer_produit`) : id, nom, marque, prix de vente et, pour une batterie, « en stock »
+    (:func:`_batterie_en_stock`). Un onduleur ajouté, archivé, repris ou une batterie vidée la change. Une requête."""
+    import hashlib
+    import json
+
+    from django.db.models import Q
+
+    from apps.stock.selectors import produits_qs  # ADEV56
+
+    lignes = (produits_qs().filter(Q(company=company) | Q(company__isnull=True), is_archived=False)
+              .order_by('id').values_list('id', 'nom', 'marque', 'prix_vente', 'quantite_stock'))
+    vivier = []
+    for pk, nom, marque, prix, stock in lignes:
+        role = classer_produit(nom) or ''
+        if role == 'batterie' or role.startswith('onduleur'):
+            vivier.append([pk, nom, marque, prix, role == 'batterie' and int(stock or 0) > 0])
+    return hashlib.sha256(json.dumps(vivier, default=str).encode('utf-8')).hexdigest()[:16]
+
+
 #: U3 — libellé FR d'un rôle de composition. MIROIR EXACT des clés/libellés de
 #: ``solar.js::PRODUCT_CATEGORIES`` : c'est ce que le commercial lit dans le
 #: message « Marque épinglée introuvable au stock », des deux côtés.
@@ -202,10 +239,9 @@ _is_battery = _sc.is_battery
 # — miroir exact de ``solar.js`` (CABLE_TERRE_M_BASE/CABLE_TERRE_M_PAR_PALIER),
 # 40 m pour 5 kWc, 55 m pour 10 kWc. Pour le câble solaire DC, la COMPOSITION
 # (``solar.js``, C4 du 19/08/2026) chiffre désormais 60 m × nb de PAIRES MPPT
-# descendantes ; cette resynchro de calepinage, qui n'a pas de compte MPPT
-# frais sous la main, garde l'approximation historique 60 m par palier de
-# 5 kWc (≈ une paire par tranche de 5 kWc) — et ne touche que des lignes
-# vendues AU MÈTRE (garde ``_est_au_metre`` ci-dessous).
+# descendantes, et la resynchro de calepinage aussi (P98-08, ``cable_dc.py``) ;
+# seul un devis aux règles d'avant le 27/10/2026 garde 60 m par palier de
+# 5 kWc. On ne touche que des lignes vendues AU MÈTRE (``_est_au_metre``).
 CABLE_DC_M_PAR_PALIER = 60
 CABLE_TERRE_M_BASE = 25
 CABLE_TERRE_M_PAR_PALIER = 15
@@ -222,9 +258,9 @@ def metre_cable_dc_par_paires(nb_paires=1):
 
     Miroir EXACT de ``solar.js::metreCableDcParPaires`` : 30 m rouge + 30 m
     noir descendent du toit par PAIRE de MPPT réellement utilisée, soit 60 m.
-    La règle « 60 m par palier de 5 kWc » (``metre_cable_dc`` ci-dessus) reste
-    l'approximation des chemins qui n'ont pas de compte MPPT frais sous la main
-    (resynchro de calepinage) ; la COMPOSITION, elle, chiffre par paire.
+    La règle « 60 m par palier de 5 kWc » (``metre_cable_dc`` ci-dessus) ne
+    vaut plus que pour resynchroniser un devis aux règles d'origine ; la
+    COMPOSITION et la resynchro (``cable_dc.py``) chiffrent par paire.
 
     Le nombre de paires est un paramètre EXPLICITE : il vit dans le moteur
     électrique (``solar_design.string_design``) et exige des données que la

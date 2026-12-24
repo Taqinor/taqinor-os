@@ -44,7 +44,7 @@ __all__ = ["build_electrical_design", "conception_electrique_stockee",
            "groupes_protections", "objets_moteur_depuis_contrat",
            "artefact_a_rejouer", "FORMAT_CONTRAT",
            "VARIABLES_MODULE_REQUISES", "VARIABLES_ONDULEUR_REQUISES",
-           "DC_M_MINIMUM", "DC_M_PAR_DEFAUT", "AC_M_DEFAUT"]
+           "DC_M_PAR_DEFAUT", "AC_M_DEFAUT"]
 
 #: L-1V (24/08/2026) — VERSION DU FORMAT de l'artefact ``electrical_design``.
 #: Elle entre dans l'empreinte des entrées : un devis dont l'étude a été rangée
@@ -62,7 +62,6 @@ FORMAT_CONTRAT = 2
 #: longueur individuelle (``core.electrique.cables.dimensionner_cables``,
 #: qui compte les conducteurs pour le métrage total du bordereau). AC
 #: onduleur → tableau : 15 m. Les deux sont surchargeables (``dc_m``/``ac_m``).
-DC_M_MINIMUM = 10.0
 DC_M_PAR_DEFAUT = 30.0
 AC_M_DEFAUT = 15.0
 
@@ -76,6 +75,8 @@ SOURCE_SURCHARGE = "surcharge"
 SOURCE_DEFAUT = "defaut"
 SOURCE_ENTREE_DEFAUT = {"temperatures": SOURCE_DEFAUT,
                         "longueurs": SOURCE_DEFAUT, "regime": SOURCE_DEFAUT}
+#: ACAL2159 — ``source_entree["groupes"]`` d'une étude calculée sur les surfaces de pose.
+GROUPES_SURFACES = "surfaces"
 
 #: Clés d'override acceptées — toute autre clé est IGNORÉE (jamais une erreur :
 #: un écran qui envoie un champ de trop ne doit pas casser une étude).
@@ -559,6 +560,11 @@ def groupes_du_devis(devis, variante=None):
     Sur un devis NON varianté — tous ceux d'hier — les deux vues portent les
     mêmes lignes : le compte est identique, quelle que soit la variante.
     """
+    return _groupes_et_surfaces(devis, variante)[0]
+
+
+def _groupes_et_surfaces(devis, variante):
+    """``(groupes, sur_surfaces)`` — ``sur_surfaces`` : ACAL2159, groupes lus des surfaces de pose."""
     from apps.ventes.services import VARIANTE_AVEC
     from core.electrique.types import GroupePan
 
@@ -579,16 +585,26 @@ def groupes_du_devis(devis, variante=None):
                 inclinaison_deg=_flottant(pan.get("inclinaison_deg"), 0.0),
             ))
     if groupes:
-        return tuple(groupes)
+        return tuple(groupes), False
 
     from apps.ventes.services import cible_depuis_lignes
     cible = cible_depuis_lignes(
         devis, variante or VARIANTE_AVEC) or {}
     panneaux = _entier(cible.get("panneaux"), 0)
     if panneaux <= 0:
-        return ()
-    return (GroupePan(label="Toiture", nb_modules=panneaux,
-                      azimut_deg=0.0, inclinaison_deg=0.0),)
+        return (), False
+    # ACAL2159 — champ au sol : la surface, son azimut et son inclinaison saisis, pour un brouillon
+    # ou une étude RANGÉE sur eux (marque de ``source_entree``) ; un envoyé d'avant reste « Toiture ».
+    from apps.ventes.domain.geometrie import surfaces_de_pose_orientees
+    rangee = getattr(devis, "electrical_design", None)
+    rangee = rangee.get("source_entree") if isinstance(rangee, dict) else None
+    sur_surfaces = _brouillon_jamais_envoye(devis) or (isinstance(rangee, dict)
+                                                       and rangee.get("groupes") == GROUPES_SURFACES)
+    surfaces = surfaces_de_pose_orientees(layout) if sur_surfaces else []
+    if surfaces and sum(s["modules"] for s in surfaces) == panneaux:
+        return tuple(GroupePan(label=s["libelle"], nb_modules=s["modules"], azimut_deg=s["azimut_deg"],
+                               inclinaison_deg=s["inclinaison_deg"]) for s in surfaces), True
+    return (GroupePan(label="Toiture", nb_modules=panneaux, azimut_deg=0.0, inclinaison_deg=0.0),), False
 
 
 def _batterie_du_devis(devis):
@@ -800,7 +816,7 @@ def construire_entree_et_source(devis, overrides=None, *,
     variante = _option_choisie(devis)[1]
     module = spec_module_du_devis(devis)
     onduleur, phases_fiche = spec_onduleur_du_devis(devis)
-    groupes = groupes_du_devis(devis, variante)
+    groupes, sur_surfaces = _groupes_et_surfaces(devis, variante)
 
     phases = _entier(reglages.get("phases"), phases_fiche)
     phases = 3 if phases == 3 else 1
@@ -839,7 +855,10 @@ def construire_entree_et_source(devis, overrides=None, *,
         source_temperatures = SOURCE_DEFAUT
     # ACAL165 — longueurs : surcharge, sinon la SAISIE du calepinage.
     ac_defaut = site.get("ac_m") or AC_M_DEFAUT
-    if "dc_m" in reglages or "ac_m" in reglages:
+    # 0, négatif, vide ou illisible n'est pas une mesure : non saisie, donc la même suite.
+    saisies = {cle: metres for cle in ("dc_m", "ac_m")
+               if 0 < (metres := _flottant(reglages.get(cle), 0.0)) < float("inf")}
+    if saisies:
         source_longueurs = SOURCE_SURCHARGE
     elif site.get("dc_m") or site.get("ac_m"):
         source_longueurs = SOURCE_CALEPINAGE
@@ -851,7 +870,7 @@ def construire_entree_et_source(devis, overrides=None, *,
         onduleur=onduleur,
         groupes=groupes,
         dc_m=0.0,
-        ac_m=_flottant(reglages.get("ac_m"), ac_defaut),
+        ac_m=saisies.get("ac_m", ac_defaut),
         phases=phases,
         regime=regime,
         batterie=(bool(reglages["batterie"]) if "batterie" in reglages
@@ -876,12 +895,11 @@ def construire_entree_et_source(devis, overrides=None, *,
         chaines_inegales_sur_bloquant_seul=chaines_inegales_ouvertes(devis),
     )
 
-    if "dc_m" in reglages:
-        dc_m = _flottant(reglages.get("dc_m"), DC_M_MINIMUM)
-    else:
-        dc_m = site.get("dc_m") or DC_M_PAR_DEFAUT
+    dc_m = saisies.get("dc_m") or site.get("dc_m") or DC_M_PAR_DEFAUT
     source = {"temperatures": source_temperatures,
               "longueurs": source_longueurs, "regime": source_regime}
+    if sur_surfaces:  # ACAL2159 — la marque rangée avec l'étude (absente : empreintes d'avant inchangées)
+        source["groupes"] = GROUPES_SURFACES
     return dataclasses.replace(entree, dc_m=dc_m), source, bool(site)
 
 
@@ -1427,8 +1445,9 @@ def rendre_schema_du_devis(devis, *, standard=False):
         "reference": getattr(devis, "reference", "") or "",
         "date": date_creation.strftime("%d/%m/%Y") if date_creation else "",
     }
-    return rendre_schema(entree, resultat, cartouche=cartouche,
-                         standard=standard)
+    from apps.ventes.domain.regles_calcul import schema_textes_entiers_ouvert
+    return rendre_schema(entree, resultat, cartouche=cartouche, standard=standard,
+                         textes_entiers=schema_textes_entiers_ouvert(devis))
 
 
 def build_electrical_design(devis, *, overrides=None, persister=True):

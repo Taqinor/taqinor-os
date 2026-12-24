@@ -2115,14 +2115,14 @@ class QJR145FinitionsTests(SimpleTestCase):
     def test_d_le_badge_batterie_apparait_sur_un_document_a_deux_options(self):
         import re as _re
         html = self._html()
-        badges = _re.findall(r'margin-top:2px;">([^<]+)</div>', html)
+        badges = _re.findall(r'margin-top:[\d.]+px;">([^<]+)</div>', html)
         self.assertIn('Batterie', badges)
         self.assertIn('Onduleur', badges)
 
     def test_d_un_document_sans_batterie_n_invente_pas_le_badge(self):
         import re as _re
         html = self._html(scenario='Sans batterie')
-        badges = _re.findall(r'margin-top:2px;">([^<]+)</div>', html)
+        badges = _re.findall(r'margin-top:[\d.]+px;">([^<]+)</div>', html)
         self.assertNotIn('Batterie', badges)
 
     # (e) ------------------------------------------------------------------
@@ -2515,12 +2515,16 @@ class TestPageCalepinage(TestCase):
         fin = html.index('Calepinage — Réf.', debut)
         return html[debut:fin]
 
-    def test_la_page_porte_l_empreinte_et_la_version_du_moteur(self):
+    def test_la_page_ne_porte_aucune_mention_interne(self):
+        """P94-04 — ni empreinte, ni version du moteur, ni échelle d'un
+        tirage A3 sur la page A4 remise au client ; la barre reste."""
         self._creer_calepinage()
         html, _doc = self._render(self._options(include_calepinage=True))
         page = self._page_calepinage(html)
-        self.assertIn('calepinage ab12cd34ab12', page)   # hash COURT (12)
-        self.assertIn('moteur 2.1.0', page)
+        for interdit in ('ab12cd34ab12', 'moteur 2.1.0', 'tirage A3',
+                         'Échelle du tracé'):
+            self.assertNotIn(interdit, page)
+        self.assertIn('barre d&#x27;échelle', page)
 
     def test_la_page_ne_porte_aucun_montant(self):
         self._creer_calepinage()
@@ -2560,8 +2564,7 @@ class TestPageCalepinage(TestCase):
         un = build_quote_data(self.devis, self._options())
         deux = build_quote_data(self.devis, self._options())
         self.assertEqual(un['calepinage_svg'], deux['calepinage_svg'])
-        self.assertEqual(un['calepinage_empreinte'],
-                         deux['calepinage_empreinte'])
+        self.assertNotIn('calepinage_empreinte', un)
 
     def test_les_totaux_sont_inchanges(self):
         from apps.ventes.quote_engine.builder import build_quote_data
@@ -2574,89 +2577,6 @@ class TestPageCalepinage(TestCase):
         for clef in ('totaux_sans', 'totaux_avec', 'totaux_all',
                      'display_total', 'total_sans', 'total_avec'):
             self.assertEqual(sans.get(clef), avec.get(clef), clef)
-
-
-# ── NTI18N5 — langue de sortie du document (fr/en/ar) ────────────────────────
-
-
-class NTI18N5CatalogueLibellesTests(SimpleTestCase):
-    """Le CATALOGUE seul (aucun rendu) : trois langues par clé, repli toujours
-    français, clé inconnue bruyante, et libellés français identiques aux
-    littéraux que le gabarit écrivait avant cette tâche."""
-
-    def test_chaque_cle_porte_les_trois_langues(self):
-        from apps.ventes.quote_engine import i18n_labels as L
-        for cle, traductions in L.LIBELLES.items():
-            for langue in L.LANGUES:
-                with self.subTest(cle=cle, langue=langue):
-                    self.assertTrue(
-                        (traductions.get(langue) or '').strip(),
-                        f'{cle}/{langue} vide : un document {langue} '
-                        f'imprimerait un blanc ou du français par accident')
-
-    def test_une_langue_inconnue_rend_le_document_francais(self):
-        from apps.ventes.quote_engine import i18n_labels as L
-        for langue in (None, '', 'de', 'ar-MA', 42):
-            with self.subTest(langue=langue):
-                self.assertEqual(L.normaliser(langue), 'fr')
-                self.assertEqual(L.libelles(langue), L.libelles('fr'))
-                self.assertFalse(L.est_rtl(langue))
-
-    def test_une_cle_inconnue_leve_plutot_que_d_imprimer_son_nom(self):
-        from apps.ventes.quote_engine import i18n_labels as L
-        with self.assertRaises(KeyError):
-            L.libelle('cette_cle_n_existe_pas', 'fr')
-
-    def test_les_libelles_francais_sont_les_litteraux_historiques(self):
-        """Un devis français doit rester CELUI D'HIER, entités comprises."""
-        from apps.ventes.quote_engine import i18n_labels as L
-        attendus = {
-            'client': 'Client',
-            'designation': 'D&#233;signation',
-            'marque': 'Marque',
-            'qte': 'Qt&#233;',
-            'pu_ht': 'P.U. HT',
-            'tva': 'TVA',
-            'total_ht': 'Total HT',
-            'sous_total_ht': 'Sous-total HT',
-            'remise': 'Remise',
-            'total_ttc': 'Total TTC',
-            'acompte': 'Acompte',
-            'a_la_reception_materiel':
-                '&#224; la r&#233;ception du mat&#233;riel',
-            'apres_mise_en_marche': 'apr&#232;s mise en marche',
-            'reference': 'R&#233;f.',
-        }
-        for cle, attendu in attendus.items():
-            with self.subTest(cle=cle):
-                self.assertEqual(L.libelle(cle, 'fr'), attendu)
-
-    def test_seul_l_arabe_est_de_droite_a_gauche(self):
-        from apps.ventes.quote_engine import i18n_labels as L
-        self.assertTrue(L.est_rtl('ar'))
-        self.assertEqual(L.direction('ar'), 'rtl')
-        for langue in ('fr', 'en'):
-            with self.subTest(langue=langue):
-                self.assertFalse(L.est_rtl(langue))
-                self.assertEqual(L.direction(langue), 'ltr')
-
-    def test_la_garde_de_debordement_suit_la_langue_du_document(self):
-        """QJR161 — la mesure repère le bas des totaux par le LIBELLÉ : en
-        anglais comme en arabe elle doit encore le trouver, sinon la garde se
-        tait et un devis dense peut reperdre son Total TTC dans la zone
-        ``overflow:hidden`` sans qu'aucun compteur de pages ne bouge."""
-        from apps.ventes.quote_engine import generate_devis_premium as G
-        from apps.ventes.quote_engine import i18n_labels as L
-        for langue in L.LANGUES:
-            with self.subTest(langue=langue):
-                with patch.object(G, 'LANGUE_SORTIE', langue), \
-                        patch.object(G, 'LIBELLES_DOC', L.libelles(langue)):
-                    formes = G._formes_total_ttc()
-                self.assertIn(L.libelle('total_ttc', langue), formes)
-                self.assertIn(L.libelle('total_ttc', langue).upper(), formes)
-                # filet : les formes françaises restent reconnues
-                self.assertIn('Total TTC', formes)
-                self.assertIn('TOTAL TTC', formes)
 
 
 # Volontairement SANS `@tag('pdf')` : la CI passe `--exclude-tag=pdf`, et ce

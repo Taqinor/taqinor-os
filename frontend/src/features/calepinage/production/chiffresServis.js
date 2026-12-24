@@ -9,18 +9,44 @@ import { estIncomplet } from './BandeauProvenanceProduction.helpers'
    (la vue client charge le moteur à part, ACAL1353) : rien n'est calculé, tout est lu.
    ========================================================================== */
 
+/* R104-3 — UNE vérité sur la fraîcheur, celle que le serveur sert : `production_nature`, la nature que la liste sert aussi
+   (serveur : `services/fraicheur.py::nature_de_la_simulation`). Un verdict périmé (servi par l'une ou l'autre clé) l'emporte ;
+   « non vérifiée » servie se dit même sans production (R104-3-P50 : P50 rangé sans empreinte) ; sinon,
+   sans production simulée (`simule`), aucune nature. `simule` + `simulation_perimee` ne servent que de repli, pour un serveur
+   qui ne sert pas encore la clé. */
+export function natureSimulation(resultat) {
+  const servie = resultat?.production_nature
+  if (resultat?.simulation_perimee === true || servie === 'simulation_perimee') return 'simulation_perimee'
+  if (servie === 'simulation_non_verifiee') return servie
+  if (resultat?.simule !== true) return null
+  if (servie !== undefined) return servie
+  return resultat.simulation_perimee === false ? 'simulation_a_jour' : 'simulation_non_verifiee'
+}
+export const simulationAJour = (resultat) => natureSimulation(resultat) === 'simulation_a_jour'
+
 /**
  * L'état de la simulation servie : `simule` (simulée ET non périmée), `incomplet` (borne haute : des pertes non
  * comptées), `complet` (simulée, à jour, complète, P50 servi) — LA « Simulation à jour » dont l'étape Résultats
  * montre le P50 sous « Production la première année » (D-ACAL-86 : le chiffre le plus réaliste).
  */
 export function etatSimulation(resultat) {
-  const simule = resultat?.simule === true && resultat?.simulation_perimee !== true
+  const nature = natureSimulation(resultat)
+  const simule = nature !== null && nature !== 'simulation_perimee' && resultat?.simule !== false
   const total = resultat?.production?.total
   const incomplet = simule && estIncomplet(total)
   const complet = simule && !incomplet && typeof total?.p50_kwh === 'number'
   return { simule, incomplet, complet }
 }
+
+/** Lot 69 (P95-12) — des panneaux câblés manquent à la simulation : la phrase SERVIE dans `avertissements`, celle que la note
+    de calcul et le rapport impriment (serveur : `agregation_electrique.py::simulation_partielle`). Un écran qui la reçoit dit
+    « Simulation partielle », jamais « Simulation à jour ». */
+export const simulationPartielle = (resultat) => Array.isArray(resultat?.avertissements)
+  && resultat.avertissements.some((t) => typeof t === 'string' && /câblés? mais absents? de la simulation/.test(t))
+
+/** Ce que la barre de l'atelier dit de la simulation, `null` quand elle n'est pas à jour (R104-3 : même verdict que l'étape). */
+export const mentionSimulation = (resultat) => (simulationAJour(resultat)
+  ? `Simulation ${simulationPartielle(resultat) ? 'partielle' : 'à jour'}` : null)
 
 /**
  * Rejeu 24 — la simulation sert 0 kWh pour une pose qui a des panneaux (cascade : chaque heure hors de la plage de
@@ -35,6 +61,54 @@ export function productionNulleAvecPanneaux(resultat) {
 /** La raison dite à la place du 0 (jamais un nom de champ ni un code, D-ACAL-228). */
 export const MOTIF_PRODUCTION_NULLE = 'Aucune production trouvée : le raccordement des panneaux à l’onduleur est à '
   + 'corriger à l’étape Électrique, puis la simulation à relancer.'
+
+/* R104-3 — le motif suit le verdict (`simulationAJour`). Le motif rangé par le
+   calcul quand la consommation manque finit par « …, ou relancez la simulation si elle l'est déjà » : vrai seulement tant que
+   la simulation n'est PAS dite à jour (une consommation saisie depuis la périme, `simulation.py::conso_changee`). Servie à
+   jour, l'écran ne redemande pas de la relancer à côté de « Simulation à jour » : la proposition conditionnelle est retirée,
+   le reste du motif est gardé mot pour mot. Aucun autre motif n'est touché. */
+const RELANCE_SI_DEJA_SAISIE = /,?\s*ou relancez la simulation si elle l[’']est déjà/i
+export function motifSelonLeVerdict(motif, resultat) {
+  if (typeof motif !== 'string' || !motif) return ''
+  return simulationAJour(resultat) ? motif.replace(RELANCE_SI_DEJA_SAISIE, '') : motif
+}
+
+/* R104-4 / R104-6 — la part couverte, l'autoconsommation et le surplus ne sont pas servis : POURQUOI, et QUEL CHAMP les
+   débloque. Le serveur les dit (`consommation_a_renseigner` {raison, champ, cible}, `suppositions.py`) : ils sont LUS tels quels.
+   REPLI, pour un serveur qui ne sert pas encore la clé, et pour lui seul — déduit ici : le bloc `autoconsommation` absent ⇒ la simulation ne les sert pas ; son motif servi sinon (suivant
+   le verdict, R104-3) ; `consommation` nul ⇒ la simulation n'a eu aucun profil de consommation, et le champ qui le donne est
+   la facture (ou les kWh) de la fiche du lead (`consommation.py::champ_facture_du_lead`) — lien seulement si le lead est connu. */
+export const MOTIF_AUTOCONSOMMATION_NON_SERVIE = 'Part couverte, autoconsommation et surplus non servis par cette simulation.'
+export function raisonPartAbsente(resultat) {
+  if (resultat?.consommation_a_renseigner?.raison) return resultat.consommation_a_renseigner.raison
+  // Relecture R104-6 — la vraie cause d'abord : périmée, ou jamais lancée ; « non servis par cette simulation » sinon.
+  if (!resultat?.autoconsommation && resultat?.simulation_perimee === true) return 'La simulation n’est plus à jour pour cette pose : relancez-la.'
+  if (!resultat?.autoconsommation && resultat?.simule === false) return 'La simulation n’a pas encore été lancée.'
+  if (!resultat?.autoconsommation) return MOTIF_AUTOCONSOMMATION_NON_SERVIE
+  return motifSelonLeVerdict(resultat.autoconsommation.motif_absence, resultat) || 'Aucune consommation connue.'
+}
+/** `{ texte, libelle, cible }` lus de la clé servie (l'appelant fait le lien : `lienManque`), `{ texte, libelle, lien }` du repli. */
+export function champDeLaConsommation(resultat, leadId = null) {
+  const servie = resultat?.consommation_a_renseigner
+  if (servie) {
+    return servie.champ ? { texte: `À renseigner pour la part couverte, l’autoconsommation et le surplus — ${servie.champ}.`,
+      cible: servie.cible ?? null, lien: null, libelle: servie.cible ? 'Ouvrir la fiche du lead' : null } : null
+  }
+  if (!resultat?.autoconsommation || partServie(resultat.autoconsommation) != null || resultat.consommation) return null
+  const pour = 'Pour la part couverte, l’autoconsommation et le surplus, renseignez'
+  return leadId != null && leadId !== ''
+    ? { texte: `${pour} la facture mensuelle (ou la consommation en kWh) sur la fiche du lead.`,
+      lien: `/crm/leads/${encodeURIComponent(leadId)}?champ=facture_hiver`, libelle: 'Ouvrir la fiche du lead' }
+    : { texte: `${pour} la consommation du site : facture ou kWh par mois sur la fiche du lead, ou « Affiner ma consommation » à l’étape Panneaux.`, lien: null, libelle: null }
+}
+
+/** R104-11 — la batterie que le devis du dossier vend et que la simulation ne compte pas : UNE phrase et son geste, ou `null`.
+    `batterie_du_devis` (devis lié ou reçu du lead, consommation connue ou non) l'emporte ; `batterie_du_devis_non_simulee`
+    (servie avec la seule part couverte) n'est que le repli d'un serveur d'avant : jamais les deux à l'écran. */
+export function batterieDuDevis(resultat) {
+  const servie = resultat?.batterie_du_devis ?? resultat?.batterie_du_devis_non_simulee
+  return servie?.phrase ? [servie.phrase, servie.geste].filter(Boolean).join(' ') : null
+}
 
 /* ---------------------------------------------------------------------------
    LA PART DE LA CONSOMMATION — les trois lectures de l'atelier, une seule fois.

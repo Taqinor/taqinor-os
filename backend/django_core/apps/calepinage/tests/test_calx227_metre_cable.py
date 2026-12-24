@@ -28,6 +28,7 @@ Tests PURS : ni base, ni réseau.
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 
 from apps.calepinage.services.export_tableur import verifier_absence_de_prix
 from apps.calepinage.services.troncons import (
@@ -233,6 +234,63 @@ class NomenclatureLitLeMetreTest(unittest.TestCase):
         for ligne, cable in zip(lignes, cables.cables):
             self.assertGreater(cable.longueur_m, 0)
             self.assertAlmostEqual(ligne.quantite, cable.longueur_m * 2, places=1)
+
+    def test_longueur_non_calculee_jamais_zero_metre(self):
+        # Ni le tronçon ni le câble n'ont de longueur : rien n'est chiffré.
+        entree, chaines, protections, _cables = _pieces()
+        entree = replace(entree, dc_m=0.0, ac_m=0.0)
+        cables = dimensionner_cables(entree, chaines, protections)
+        metre = metre_de_cable([_troncon('ch1', COTE_DC, 0.0, 6.0),
+                                _troncon('t1', COTE_TERRE, 0.0, 16.0)])
+        for couples in (metre, None):
+            resultat = nomenclature(entree, chaines, protections, cables,
+                                    metre_cable=couples,
+                                    longueur_inconnue_sans_quantite=True)
+            lignes = [ligne for ligne in resultat.lignes if ligne.unite == 'm']
+            # Deux câbles (ou couples du métré) et la terre forfaitaire.
+            self.assertEqual(len(lignes), 3)
+            for ligne in lignes:
+                self.assertIsNone(ligne.quantite)
+                self.assertIn('longueur non calculée', ligne.spec)
+                self.assertNotIn('0,00', ligne.spec)
+
+    def test_terre_forfaitaire_non_calculee_si_une_longueur_manque(self):
+        # dc_m × 0,6 + ac_m : un côté inconnu compté 0 donne un métré partiel.
+        entree, chaines, protections, cables = _pieces()
+
+        def terre(dc_m, ac_m, sans_quantite=True):
+            resultat = nomenclature(
+                replace(entree, dc_m=dc_m, ac_m=ac_m), chaines, protections,
+                cables, longueur_inconnue_sans_quantite=sans_quantite)
+            return [ligne for ligne in resultat.lignes
+                    if ligne.categorie == 'Mise à la terre'
+                    and ligne.unite == 'm']
+
+        for dc_m, ac_m in ((30.0, 0.0), (0.0, 12.0), (0.0, 0.0)):
+            (ligne,) = terre(dc_m, ac_m)
+            self.assertIsNone(ligne.quantite)
+            self.assertIn('longueur non calculée', ligne.spec)
+        (ligne,) = terre(30.0, 12.0)
+        self.assertAlmostEqual(ligne.quantite, 30.0, places=1)
+        self.assertNotIn('non calculée', ligne.spec)
+        # Le devis (option non demandée) garde sa forme numérique.
+        (ligne,) = terre(30.0, 0.0, sans_quantite=False)
+        self.assertAlmostEqual(ligne.quantite, 18.0, places=1)
+
+    def test_un_metre_partiel_dit_les_troncons_a_mesurer(self):
+        # Un tronçon sans longueur n'a pas de section : il compte par CÔTÉ.
+        metre = metre_de_cable([
+            _troncon('ch1', COTE_DC, 18.4, 6.0),
+            _troncon('ch2', COTE_DC, None, None),
+            _troncon('ch3', COTE_DC, None, None),
+            _troncon('ac1', COTE_AC, 10.0, 10.0, conducteurs=3),
+        ])
+        dc, ac = metre
+        self.assertEqual(dc['troncons_non_mesures'], 2)
+        self.assertNotIn('troncons_non_mesures', ac)
+        lignes = self._lignes_de_cablage(metre)
+        self.assertIn('2 tronçon(s) à mesurer à la visite', lignes[0].spec)
+        self.assertNotIn('à mesurer', lignes[1].spec)
 
     def test_un_couple_sans_conducteurs_homogenes_publie_le_cheminement(self):
         metre = metre_de_cable([

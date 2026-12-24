@@ -36,6 +36,7 @@ from .test_calx317_rapport_ombrage import (
     MATRICE_12X24, PANS_DEUX, FauxCalepinage,
 )
 from .test_calx318_document_asbuilt import ECARTS_3_PANS_1_RELEVE
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 RACINE_APP = pathlib.Path(__file__).resolve().parents[1]
 ECHANTILLON = json.loads(
@@ -85,9 +86,10 @@ class ProvenanceLivrablesTest(SimpleTestCase):
         self.assertEqual(provenance['version_simulation'],
                          self.entete['version_simulation'])
         pied = pied_html(provenance)
-        self.assertIn('entrée %s' % self.empreinte[:12], pied)
-        self.assertIn('simulation %s' % self.entete['version_simulation'],
-                      pied)
+        # R92-10 : la provenance reste dans l'application, pas sur le papier.
+        for interne in (self.empreinte[:12], 'entrée ', 'simulation ',
+                        'moteur '):
+            self.assertNotIn(interne, pied)
 
     def test_rapport_imprime_l_empreinte_de_la_simulation(self):
         nu = SimpleNamespace(company=None, client_id=None, lead_id=None,
@@ -97,7 +99,10 @@ class ProvenanceLivrablesTest(SimpleTestCase):
             identite=_identite("Rapport d'étude"), styles=STYLES)
         self._verifier(rapport['provenance'])
         html = html_de_rapport(rapport)
-        self.assertIn('entrée %s' % self.empreinte[:12], html)
+        # R92-08 (c57933de75) — le document remis au client n'imprime plus
+        # l'empreinte, ni sur la garde ni au pied ; ``_verifier`` prouve
+        # qu'elle reste dans la provenance du rapport.
+        self.assertNotIn(self.empreinte[:12], html)
 
     def test_manuel_et_ombrage_meme_empreinte(self):
         nu = SimpleNamespace(company=None, client_id=None, lead_id=None,
@@ -139,7 +144,7 @@ class ProvenanceLivrablesTest(SimpleTestCase):
                              resultat={'simulation': _entete()})
         document = _construire_document(
             nu, ecarts=ECARTS_3_PANS_1_RELEVE, photos=[], svg_planche='',
-            site=SITE, identite=_identite('Document as-built'),
+            site=SITE, identite=_identite('Plan de recollement (as-built)'),
             styles=STYLES)
         self._verifier(document['provenance'])
         self.assertNotIn(layout_hash[:12], _html_de_document(document))
@@ -152,6 +157,6 @@ class ProvenanceLivrablesTest(SimpleTestCase):
                                  resultat=None)
         vide = _construire_document(
             jamais, ecarts=ECARTS_3_PANS_1_RELEVE, photos=[], svg_planche='',
-            site=SITE, identite=_identite('Document as-built'),
+            site=SITE, identite=_identite('Plan de recollement (as-built)'),
             styles=STYLES)
         self.assertEqual(vide['provenance']['hash_entree'], '')

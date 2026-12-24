@@ -6,13 +6,17 @@ import { Button, Card, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
 import {
   affectationComplete, couleurParModule, drapeauOptimiseur, libelleGroupe, marquerModules, onduleursInexistants,
+  identifiantDeNumero, numerosAffiches, renumeroter, grilleDesModules, positionsDesModules,
 } from './AffectationChaines.helpers'
 import { phrasesChaines } from '../electrique/tensionsChaines'
 import { etatAffiche, etatPerime, libelleEtat } from '../electrique/etatVerdict'
 import { reessayerRelecture, useEtatLecturePret } from '../commun/lecturePretAEnvoyer'
+import { AvisConflit } from '../electrique/AvisSaisies'
+import { useEcritureElectrique } from '../electrique/useEcritureElectrique'
 import ImportAffectation from './ImportAffectation'
 import OutilsOnduleur from '../electrique/OutilsOnduleur'
 import { toucheAnnulation } from '../electrique/onduleurSurCarte'
+import ZoneEcriture from '../commun/ZoneEcriture'
 
 /* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
 const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
@@ -24,10 +28,9 @@ const CLASSE_BOUTON_TEINTE = 'h-auto min-h-[var(--control-h)] max-w-full whitesp
 /* « Relancer l'affectation automatique » : UNE requête (l'affectation manuelle vidée), partagée par
    l'écran ci-dessous et la barre de la carte de l'étape Électrique (« Raccorder automatiquement »).
    Rend le résultat recalculé ; un refus rend `{champ: motif}` (le serveur NOMME le champ). */
-function relancerAffectationAuto(id) {
-  return calepinageApi.calepinages.enregistrerEntreeElectrique(id, { affectation_manuelle: [] })
-}
-function refusAffectation(err, defaut) {
+const DEMANDE_AUTO = { corps: { affectation_manuelle: [] }, geste: true }
+function refusAffectation(err, defaut, phrase = null) {
+  if (phrase) return { affectation_manuelle: phrase }
   const corps = err?.response?.data
   // `error` = l'enveloppe technique du serveur (code, request_id…) : jamais un champ à l'écran.
   const champs = corps && typeof corps === 'object' && !Array.isArray(corps)
@@ -115,10 +118,12 @@ function causesLisibles(causes, materiel) {
    « Déplacer l'onduleur » n'est PAS proposé : aucune position d'onduleur n'est enregistrée (D-ACAL-70). */
 export function BarreRaccordement({
   calepinageId, manuelles = false, nonEnregistre = false, lectureSeule = false, onRaccorde, onModifier, onduleur = null,
-  enregistrerAvant = null, aDesRetouches = null, onOuvrirFiches = null,
+  enregistrerAvant = null, aDesRetouches = null, onOuvrirFiches = null, sansPanneau = false, onAllerAuxPanneaux = null,
+  lecture = null,
 }) {
   const [arme, setArme] = useState(false)
   const [enCours, setEnCours] = useState(false)
+  const { ecrire, enCours: ecritureEnCours, conflits, garder, recharger } = useEcritureElectrique(calepinageId, { relire: () => onRaccorde?.() })
   const [refus, setRefus] = useState(null)
   const [aEnregistrer, setAEnregistrer] = useState(false) // D-ACAL-169 (rejeu 3) — la pose n'a pas pu être rangée
   const [ficheIncomplete, setFicheIncomplete] = useState(false)
@@ -139,8 +144,11 @@ export function BarreRaccordement({
     setFicheIncomplete(false)
     setEnCours(true)
     if (!(await rangerLaPose())) { setAEnregistrer(true); setEnCours(false); return }
-    relancerAffectationAuto(calepinageId)
-      .then((r) => {
+    await ecrire({
+      ...DEMANDE_AUTO,
+      lecture,
+      sansRelecture: true,
+      apres: (r) => {
         onRaccorde?.(r.data)
         // ACAL1536 — 200 sans chaîne : la CAUSE est dite (matériel absent servi par `entree-electrique`).
         if ((r.data?.electrique?.affectation ?? []).some((l) => l?.chaine != null)) {
@@ -180,12 +188,22 @@ export function BarreRaccordement({
               .then((e) => setRefus([causeSansChaine(e?.data?.absents)]))
               .catch(() => setRefus([causeSansChaine(null)]))
           })
-      })
-      .catch((err) => setRefus(Object.values(refusAffectation(err, REFUS_AUTO)).map(String)))
-      .finally(() => setEnCours(false))
+      },
+      refus: (err, phrase) => setRefus(Object.values(refusAffectation(err, REFUS_AUTO, phrase)).map(String)),
+    })
+    setEnCours(false)
   }
   return (
     <div className="cel-barre" data-testid="cal-elec-actions-carte">
+      {/* Relecture 65 — sans panneau posé, la cause est celle-là : rien n'est demandé au serveur, le renvoi mène aux panneaux. */}
+      {sansPanneau && (
+        <div className="cel-barre-message" role="status">
+          <p>Aucun panneau n’est posé : posez les panneaux à l’étape Panneaux.</p>
+          {typeof onAllerAuxPanneaux === 'function' && (
+            <button type="button" className="cel-barre-texte" onClick={onAllerAuxPanneaux}>Aller à l’étape Panneaux</button>
+          )}
+        </div>
+      )}
       {aEnregistrer && (
         <div className="cel-barre-message" role="alert">
           <p className="cel-refus font-semibold">{PHRASE_ENREGISTRER_POSE}</p>
@@ -211,15 +229,20 @@ export function BarreRaccordement({
           )}
         </div>
       )}
+      {conflits && (
+        <div className="cel-barre-message">
+          <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || ecritureEnCours} />
+        </div>
+      )}
       {/* ACAL1317 — Ctrl+Z dans la barre annule le dernier geste ÉLECTRIQUE (jamais une action du plan en silence). */}
       <div role="toolbar" aria-label="Outils du raccordement" className="cel-barre-outils"
         onKeyDown={onduleur?.disponible ? (e) => toucheAnnulation(e, onduleur) : undefined}>
         <button type="button" className="cel-barre-principal" onClick={raccorder}
-          disabled={lectureSeule || enCours} title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}>
+          disabled={lectureSeule || enCours || sansPanneau} title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}>
           {arme ? (nonEnregistre && !manuelles ? 'Confirmer : perdre mes modifications' : 'Confirmer : effacer l’affectation manuelle') : 'Raccorder automatiquement'}
         </button>
         <span className="cel-barre-filet" aria-hidden="true" />{/* ACAL1804 — filet et crayon de la maquette v2 (Electrique.dc.html) */}
-        <button type="button" className="cel-barre-texte" onClick={onModifier}>
+        <button type="button" className="cel-barre-texte" onClick={onModifier} disabled={lectureSeule} title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
             strokeLinejoin="round" aria-hidden="true"><path d="M4 17h4l10-10-4-4L4 13z" /><path d="M12 5l4 4" /></svg>
           Modifier une chaîne
@@ -245,7 +268,7 @@ function manuellesDuServeur(lignes) {
 
 /** La table AFFICHÉE = table serveur + proposition locale par-dessus. */
 function tableAffichee(lignes, proposition) {
-  return (lignes || []).map((ligne) => {
+  const table = (lignes || []).map((ligne) => {
     const impose = proposition.get(ligne.module)
     if (!impose) return ligne
     const affichee = {
@@ -260,6 +283,7 @@ function tableAffichee(lignes, proposition) {
     if (!('optimiseur' in impose)) delete affichee.optimiseur
     return affichee
   })
+  return proposition.size ? renumeroter(table) : table
 }
 
 /** Un entier strictement positif saisi, ou `null` (module décâblé). */
@@ -277,7 +301,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
   /* Le `resultat` SERVEUR. `surcharge` est la réponse du dernier
      enregistrement (`entree-electrique/` répond avec le résultat recalculé) :
      aucun second appel n'est enchaîné pour le relire. */
-  const { data: servi, loading: chargement, error: erreur } = useResource(
+  const { data: servi, loading: chargement, error: erreur, refetch: relireResultat } = useResource(
     () => calepinageApi.calepinages.resultat(id), id,
     { select: (r) => r.data, errorMessage: 'Affectation indisponible.' },
   )
@@ -305,7 +329,8 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
      leurs lignes ENREGISTRÉES (relues sur `entree-electrique/`) repartent à
      chaque enregistrement, tant que l'utilisateur ne les a pas retirées par
      le geste nommé « Retirer l'affectation obsolète <module> ». */
-  const [stockees, setStockees] = useState(() => new Map())
+  const [lecture, setLecture] = useState(null)
+  const [relectureEntree, setRelectureEntree] = useState(0)
   const [retirees, setRetirees] = useState(() => new Set())
   /* S3 — dit à l'étape si l'éditeur porte des modifications NON enregistrées : « Raccorder automatiquement » (barre
      de la carte) remonte l'éditeur, elles seraient perdues sans avertissement. */
@@ -327,21 +352,16 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
   // désigné : « à revoir » avec la raison servie ; fiche muette : « non vérifié ».
   const aRevoir = resultat?.electrique?.controle_affectation?.a_revoir || []
   const nonVerifie = resultat?.electrique?.controle_affectation?.non_verifie || []
+  // R105-7 — l'entrée est lue à l'ouverture et après chaque écriture : elle porte le jeton que la suivante renvoie.
   useEffect(() => {
-    if (!obsoletes.length) return undefined
     let monte = true
-    calepinageApi.calepinages.entreeElectrique(id)
-      .then((r) => {
-        if (!monte) return
-        const parModule = new Map()
-        for (const ligne of r?.data?.entree?.affectation_manuelle || []) {
-          if (ligne?.module) parModule.set(ligne.module, ligne)
-        }
-        setStockees(parModule)
-      })
-      .catch(() => { /* lecture best-effort : la ligne reste affichée */ })
+    Promise.resolve(calepinageApi.calepinages.entreeElectrique?.(id))
+      .then((r) => { if (monte) setLecture(r?.data ?? null) })
+      .catch(() => { /* lecture best-effort : la ligne reste affichée, l'écriture part sans jeton */ })
     return () => { monte = false }
-  }, [id, obsoletes])
+  }, [id, relectureEntree])
+  const stockees = useMemo(() => new Map((lecture?.entree?.affectation_manuelle || [])
+    .filter((ligne) => ligne?.module).map((ligne) => [ligne.module, ligne])), [lecture])
   const lignes = useMemo(
     () => tableAffichee(lignesServeur, editions), [lignesServeur, editions],
   )
@@ -372,6 +392,17 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
     setRetirees(new Set())
     onEnregistre?.() // ACAL1516 — la carte et l'en-tête relisent le résultat, sans attendre la sortie de l'éditeur
   }, [onEnregistre])
+
+  const { ecrire, enCours: ecritureEnCours, conflits, garder, recharger } = useEcritureElectrique(id, {
+    relire: () => {
+      setSurcharge(null)
+      setEditions(new Map())
+      setSelection(new Set())
+      setRetirees(new Set())
+      setRelectureEntree((n) => n + 1)
+      return relireResultat()
+    },
+  })
 
   /* ── LE VERDICT EN DIRECT, ANTI-REBOND ───────────────────────────────────
      Rien n'est persisté par cet appel : la garde de `evaluer-electrique` est
@@ -445,6 +476,18 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
   // Lot 22 (compte-pose-vivante) — le compte du rail périmé (« à relire » / « lecture en cours… ») vaut ici aussi.
   const compteDuRail = useEtatLecturePret(id)
 
+  // P100-04 — le document dessiné, lu par la porte existante `layout/` : il porte le centre de chaque panneau.
+  const [dessin, setDessin] = useState({ lu: false, positions: new Map() })
+  useEffect(() => {
+    let monte = true
+    Promise.resolve()
+      .then(() => calepinageApi.calepinages.layout(id))
+      .then((r) => positionsDesModules(r?.data?.roof_layout))
+      .catch(() => new Map())
+      .then((positions) => { if (monte) setDessin({ lu: true, positions }) })
+    return () => { monte = false }
+  }, [id])
+
   /* ── LE GESTE : GLISSER SUR LES MODULES ─────────────────────────────── */
   const basculer = useCallback((module, additif) => {
     setSelection((precedente) => {
@@ -509,7 +552,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         const [ligne] = marquerModules(
           [{
             module,
-            chaine: base ? base.chaine : numeroChaine,
+            chaine: base ? base.chaine : numeroChaine === null ? null : identifiantDeNumero(lignes, numeroChaine),
             mppt: base ? base.mppt : numeroMppt,
             onduleur: base ? base.onduleur : numeroOnduleur,
           }], valeur)
@@ -520,48 +563,43 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
     setEnregistre(null)
   }
 
-  const enregistrer = () => {
+  /* Les trois écritures de l'écran : même jeton, même conflit ; l'entrée est relue ensuite pour le jeton suivant. */
+  const ecrireAffectation = (lignesPosees, annonce, defaut = 'Enregistrement refusé par le serveur.') => {
     setErreursChamp({})
-    calepinageApi.calepinages.enregistrerEntreeElectrique(id, {
-      affectation_manuelle: lignesProposees,
-    })
-      .then((r) => {
+    setEnregistre(null)
+    ecrire({
+      corps: { affectation_manuelle: lignesPosees },
+      lecture,
+      geste: true,
+      sansRelecture: true,
+      apres: (r) => {
         appliquerResultat(r.data)
-        setEnregistre('Affectation manuelle enregistrée.')
-      })
-      .catch((err) => setErreursChamp(refusAffectation(err, 'Enregistrement refusé par le serveur.')))
+        setEnregistre(annonce)
+        setRelectureEntree((n) => n + 1)
+      },
+      refus: (err, phrase) => setErreursChamp(refusAffectation(err, defaut, phrase)),
+    })
+  }
+  const enregistrer = () => {
+    ecrireAffectation(lignesProposees, 'Affectation manuelle enregistrée.')
   }
 
   // ACAL647 — les proposés qui n'ont pas déjà le drapeau : « Les équiper » les marque EN BLOC
   // (`marquerModules`, ACAL725), numéros de chaîne / entrée / onduleur gardés, et enregistre.
   const aEquiper = lignes.filter((l) => proposes.includes(l.module) && drapeauOptimiseur(l) !== true)
   const equiper = () => {
-    setErreursChamp({})
     const marques = marquerModules(aEquiper, true)
-    calepinageApi.calepinages.enregistrerEntreeElectrique(id, {
-      affectation_manuelle: affectationComplete(lignes, lignesProposees, marques),
-    })
-      .then((r) => {
-        appliquerResultat(r.data)
-        // Le bouton voisin « Enregistrer l'affectation manuelle » reste grisé (aucune proposition manuelle en cours) :
-        // l'écran dit donc ce qui s'est passé, avec le nombre — l'écriture a déjà eu lieu.
-        setEnregistre(marques.length === 1
-          ? '1 module équipé d’un optimiseur — enregistré'
-          : `${marques.length} modules équipés d’un optimiseur — enregistré`)
-      })
-      .catch((err) => setErreursChamp(refusAffectation(err, 'Enregistrement refusé par le serveur.')))
+    // Le bouton voisin « Enregistrer l'affectation manuelle » reste grisé (aucune proposition manuelle en cours) :
+    // l'écran dit donc ce qui s'est passé, avec le nombre — l'écriture a déjà eu lieu.
+    ecrireAffectation(affectationComplete(lignes, lignesProposees, marques), marques.length === 1
+      ? '1 module équipé d’un optimiseur — enregistré'
+      : `${marques.length} modules équipés d’un optimiseur — enregistré`)
   }
 
   const relancerAuto = () => {
     if (!armeAuto) { setArmeAuto(true); return }
     setArmeAuto(false)
-    setErreursChamp({})
-    relancerAffectationAuto(id)
-      .then((r) => {
-        appliquerResultat(r.data)
-        setEnregistre('Affectation automatique rétablie.')
-      })
-      .catch((err) => setErreursChamp(refusAffectation(err, REFUS_AUTO)))
+    ecrireAffectation(DEMANDE_AUTO.corps.affectation_manuelle, 'Affectation automatique rétablie.', REFUS_AUTO)
   }
 
   if (chargement) {
@@ -602,7 +640,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
   // anticipée, `bloquants: []`), ni pendant qu'elle est en vol : l'onduleur inexistant est dit ICI, avec la phrase
   // du serveur, et bloque l'enregistrement comme un bloquant servi.
   const bloquantsVus = [...new Set([...bloquants, ...(aProposition
-    ? onduleursInexistants(lignesProposees, resultat?.electrique?.onduleurs?.[0]?.nombre) : [])])]
+    ? onduleursInexistants(lignesProposees, resultat?.electrique?.onduleurs?.[0]?.nombre, numerosAffiches(lignes)) : [])])]
   // CALX53 — les avertissements publiés AVEC le résultat (coefficients de
   // température non sourcés, exemplaire d'onduleur non nommé…).
   const avertissements = resultat?.avertissements || []
@@ -729,12 +767,12 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         </Button>
       </div>
 
-      {/* LA GRILLE — un bouton par module, teinté par la table SERVEUR. */}
-      {Array.from(parPan.entries()).map(([pan, modules]) => (
-        <section key={pan} className="flex flex-col gap-1" data-testid={`cal234-pan-${pan}`}>
-          <p className="text-xs font-medium text-muted-foreground">{pan}</p>
-          <div className="flex flex-wrap gap-1">
-            {modules.map((ligne) => (
+      {/* LA GRILLE — un bouton par module, teinté par la table SERVEUR ; P100-04 : rangées et colonnes du toit. */}
+      {Array.from(parPan.entries()).map(([pan, modules]) => {
+        const grille = grilleDesModules(modules.map((l) => l.module), dessin.positions)
+        const boutons = modules.map((ligne) => {
+          const place = grille?.cases.get(ligne.module)
+          return (
               <button
                 key={ligne.module}
                 type="button"
@@ -748,12 +786,17 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
                 title={`${ligne.module} — ${libelleGroupe(ligne, mode)} (${ligne.source})${
                   ligne.optimiseur === true ? ' — optimiseur' : ''
                 }${estFaible(ligne) ? ' — chaîne la plus faible en ombrage' : ''}`}
-                style={{ backgroundColor: couleurs.get(ligne.module) || undefined }}
+                style={{
+                  backgroundColor: couleurs.get(ligne.module) || undefined,
+                  ...(place ? { gridRow: place.rang, gridColumn: place.colonne } : {}),
+                }}
                 className={`h-7 w-12 rounded text-xs text-foreground ${
                   selection.has(ligne.module) ? 'ring-2 ring-foreground' : ''
                 } ${ligne.optimiseur === true ? 'border-2 border-solid border-primary' : ''} ${
                   estFaible(ligne) ? 'outline outline-2 outline-dashed outline-amber-500' : ''}`}
+                disabled={lectureSeule}
                 onPointerDown={(e) => {
+                  if (lectureSeule) return
                   glisse.current = true
                   basculer(ligne.module, e.shiftKey || e.ctrlKey || e.metaKey)
                 }}
@@ -772,10 +815,37 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
               >
                 {ligne.module.split('#').pop()}
               </button>
-            ))}
-          </div>
-        </section>
-      ))}
+          )
+        })
+        return (
+          <section key={pan} className="flex min-w-0 flex-col gap-1" data-testid={`cal234-pan-${pan}`}>
+            <p className="text-xs font-medium text-muted-foreground">{pan}</p>
+            {grille ? (
+              <>
+                <p className="text-xs text-muted-foreground">
+                  Vu de dessus, comme le toit dessiné ; le bas de la grille est le côté vers lequel le pan est orienté.
+                </p>
+                {/* Grande toiture : la grille garde ses cases lisibles et défile de côté. */}
+                <div className="max-w-full overflow-x-auto p-1">
+                  <div className="grid w-max gap-1" style={{ gridTemplateColumns: `repeat(${grille.colonnes}, 3rem)` }}>
+                    {boutons}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                {dessin.lu && (
+                  <p className="text-xs text-muted-foreground">
+                    La disposition de ces modules sur le toit n’a pas pu être lue : cette liste ne la suit pas,
+                    repérez-les sur le plan du toit.
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-1">{boutons}</div>
+              </>
+            )}
+          </section>
+        )
+      })}
 
       <p className="text-xs text-muted-foreground" data-testid="cal234-aide-selection">
         Un clic sélectionne un module. Maj + clic pour ajouter un module à la sélection ; la souris maintenue
@@ -801,6 +871,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
               id={`cal234-${code}`}
               data-testid={`cal234-champ-${code}`}
               value={valeur}
+              disabled={lectureSeule}
               onChange={(e) => poser(e.target.value)}
               className="w-24 rounded border border-border px-2 py-1 text-sm"
               inputMode="numeric"
@@ -818,7 +889,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         {/* ACAL725 — l'électronique AU MODULE : inchangé / oui / non, posé avec la sélection. */}
         <div className="flex flex-col gap-1">
           <label className="text-xs text-muted-foreground" htmlFor="cal234-optimiseur">Optimiseur</label>
-          <select id="cal234-optimiseur" data-testid="cal234-champ-optimiseur" value={optimiseur}
+          <select id="cal234-optimiseur" data-testid="cal234-champ-optimiseur" value={optimiseur} disabled={lectureSeule}
             onChange={(e) => setOptimiseur(e.target.value)}
             className="min-h-11 rounded border border-border bg-background px-2 text-sm">
             <option value="inchange">Inchangé</option>
@@ -831,7 +902,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         </div>
         {/* Reprise lot 22 — désactivé tant que rien n'est sélectionné : `aria-disabled` (le bouton reste focalisable et lu par
             un lecteur d'écran) ET la raison en toutes lettres à côté, reliée par `aria-describedby`. */}
-        <Button type="button" onClick={affecterSelection} data-testid="cal234-affecter"
+        <Button type="button" onClick={affecterSelection} disabled={lectureSeule} data-testid="cal234-affecter"
           aria-disabled={selection.size === 0 ? 'true' : 'false'}
           aria-describedby={selection.size === 0 ? 'cal234-affecter-raison' : undefined}
           className={selection.size === 0 ? 'opacity-60' : undefined}>
@@ -861,13 +932,16 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         : null}
 
       {/* ACAL631 — un CSV valide REMPLIT la proposition (rien n'est enregistré avant « Enregistrer »). */}
+      <ZoneEcriture>
       <ImportAffectation
         calepinageId={id}
+        lectureSeule={lectureSeule}
         onProposer={(lignes) => {
           setEditions((precedente) => new Map([...precedente, ...lignes.map((l) => [l.module, l])]))
           setEnregistre(null)
         }}
       />
+      </ZoneEcriture>
 
       {/* LE VERDICT — RECOPIÉ du serveur, jamais reformulé. */}
       <section className="flex flex-col gap-1" data-testid="cal234-verdict">
@@ -938,11 +1012,12 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
           ))}
       </section>
 
+      <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || ecritureEnCours} />
       <div className="flex flex-wrap items-center gap-3">
         <Button
           type="button"
           onClick={enregistrer}
-          disabled={lectureSeule || !aProposition || bloquantsVus.length > 0}
+          disabled={lectureSeule || ecritureEnCours || !aProposition || bloquantsVus.length > 0}
           title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}
           data-testid="cal234-enregistrer"
         >
@@ -952,7 +1027,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
           type="button"
           variant="outline"
           onClick={relancerAuto}
-          disabled={lectureSeule}
+          disabled={lectureSeule || ecritureEnCours}
           title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}
           data-testid="cal234-relancer-auto"
         >
@@ -1004,7 +1079,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
               Chaîne la plus faible en ombrage :
               {' '}
               <span data-testid="calx16-chaine">
-                {`chaîne ${chaineFaible.chaine} (${chaineFaible.pan})`}
+                {`chaîne ${chaineFaible.chaine_affichee ?? chaineFaible.chaine} (${chaineFaible.pan})`}
               </span>
             </p>
             <p className="text-muted-foreground" data-testid="calx16-module">

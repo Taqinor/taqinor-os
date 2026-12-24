@@ -386,9 +386,33 @@ def _temperatures(temperatures):
             MENTION_TEMPERATURES_REPLI)
 
 
-def _chaines_pour(variateur, module, nb, temperatures):
+def _chaines_compte_fixe(nb, fenetre, nom):
+    """``(serie, paralleles, motif)`` d'un nombre de panneaux FIXE (pose
+    dessinée, lignes facturées) : jamais relevé ni arrondi. ``serie`` None ⇒
+    pas de chaînes égales ; ``paralleles`` reste le nombre de chaînes
+    nécessaires (le coffret se choisit dessus)."""
+    if nb < fenetre.longueur_min:
+        return nb, 1, ("%d panneaux en une chaîne, sous le minimum de %d "
+                       "demandé par %s" % (nb, fenetre.longueur_min, nom))
+    if fenetre.admet(nb):
+        return nb, 1, None
+    besoin = int(math.ceil(nb / float(fenetre.longueur_max)))
+    for paralleles in range(besoin, nb // fenetre.longueur_min + 1):
+        if nb % paralleles == 0:
+            return nb // paralleles, paralleles, None
+    return None, besoin, ("%d panneaux ne se répartissent pas en chaînes "
+                          "égales sur %s (de %d à %d panneaux par chaîne)"
+                          % (nb, nom, fenetre.longueur_min,
+                             fenetre.longueur_max))
+
+
+def _chaines_pour(variateur, module, nb, temperatures, compte_fixe=False):
     """Une tentative de câblage sur ``variateur`` : rend ``(nb, chaines,
-    alertes, suivant)`` ; ``suivant`` True ⇒ essayer le variateur suivant."""
+    alertes, suivant)`` ; ``suivant`` True ⇒ essayer le variateur suivant.
+
+    ``compte_fixe`` (P99-12) : ``nb`` vient de la pose dessinée ou des lignes
+    du devis ; il n'est JAMAIS relevé ni arrondi, un compte qui ne se câble
+    pas porte sa cause dans ``motif``."""
     nom = variateur.get("nom") or "variateur"
     if not fiche_saisie(variateur):
         # Aucune des trois bornes n'est saisie : elles sont nommées (la fiche
@@ -412,16 +436,28 @@ def _chaines_pour(variateur, module, nb, temperatures):
                                "Variateur %s : %s." % (nom, fenetre.motif)))
         return nb, _chaines_vides(fenetre.motif), alertes, True
 
-    if nb < fenetre.longueur_min:
+    # Une chaîne n'est « vérifiée » que si CHAQUE borne a été comparée et tenue :
+    # chaque réserve ci-dessous porte sa cause (constat P99-17).
+    reserves = []
+    if compte_fixe:
+        serie, paralleles, reserve = _chaines_compte_fixe(nb, fenetre, nom)
+        if reserve:
+            alertes.append(_alerte("champ_hors_fenetre", "champ.chaines",
+                                   "Chaînes à revoir : %s." % reserve))
+            reserves.append(reserve)
+        if serie is None:
+            return nb, dict(_chaines_vides(reserve),
+                            paralleles=paralleles), alertes, True
+    elif nb < fenetre.longueur_min:
         alertes.append(_alerte(
             "champ_impose_fenetre", "champ.nb_panneaux",
             "Champ imposé par la fenêtre du variateur : %d panneaux relevés à "
             "%d, minimum de chaîne pour la plage MPPT de %s (Vmp à %s °C)."
             % (nb, fenetre.longueur_min, nom, _fr(chaud, 0))))
         nb = fenetre.longueur_min
-    paralleles = 1
-    serie = nb
-    if not fenetre.admet(nb):
+    if not compte_fixe:
+        serie, paralleles = nb, 1
+    if not compte_fixe and not fenetre.admet(nb):
         paralleles = int(math.ceil(nb / float(fenetre.longueur_max)))
         serie = max(int(math.ceil(nb / float(paralleles))),
                     fenetre.longueur_min)
@@ -440,12 +476,18 @@ def _chaines_pour(variateur, module, nb, temperatures):
                 "%d chaînes en parallèle (%s A) dépassent le courant MPPT de "
                 "%s (%s A)." % (paralleles, _fr(paralleles * module.imp_a),
                                 nom, _fr(i_max))))
+            if compte_fixe:  # le compte reste : ses chaînes se lisent, jamais « vérifiées »
+                return nb, dict(_chaines_vides(
+                    "%d chaînes en parallèle dépassent le courant admis par %s"
+                    % (paralleles, nom)), paralleles=paralleles), alertes, True
             return nb, None, alertes, True
         if i_max <= 0:
             alertes.append(_alerte(
                 "courant_mppt_non_verifiable", "variateur.fiche",
                 "Courant MPPT de %s non publié : %d chaînes en parallèle non "
                 "vérifiées." % (nom, paralleles)))
+            reserves.append("courant MPPT de %s non renseigné sur sa fiche"
+                            % nom)
 
     voc_froid = serie * fenetre.voc_froid_unitaire_v
     vmp_chaud = serie * fenetre.vmp_chaud_unitaire_v
@@ -458,18 +500,23 @@ def _chaines_pour(variateur, module, nb, temperatures):
             "Champ imposé par la fenêtre du variateur : Voc à froid %s V hors "
             "de la plage recommandée %s-%s V de %s."
             % (_fr(voc_froid, 0), _fr(reco_min, 0), _fr(reco_max, 0), nom)))
+        reserves.append(
+            "tension à froid %s V hors de la plage recommandée %s-%s V de %s"
+            % (_fr(voc_froid, 0), _fr(reco_min, 0), _fr(reco_max, 0), nom))
     if fenetre.bornes_non_verifiables:
         alertes.append(_alerte(
             "bornes_non_verifiables", "variateur.fiche",
             "Bornes non vérifiables sur la fiche de %s : %s."
             % (nom, ", ".join(fenetre.bornes_non_verifiables))))
+        reserves.append("plage du variateur non renseignée sur sa fiche (%s)"
+                        % ", ".join(fenetre.bornes_non_verifiables))
     alerte_coeff = _alerte_coefficients(module)  # AGM4 : chaîne calculée
     if alerte_coeff:
         alertes.append(alerte_coeff)
     chaines = {
         "serie": serie, "paralleles": paralleles,
         "voc_froid_v": round(voc_froid), "vmp_chaud_v": round(vmp_chaud),
-        "verifiable": True, "motif": None,
+        "verifiable": not reserves, "motif": " ; ".join(reserves) or None,
         "temperatures": {"froid_c": froid, "chaud_c": chaud,
                          "source": source, "mention": mention or None},
     }
@@ -692,6 +739,46 @@ def _alerte_coefficients(module):
                     for nom in module.coefficients_non_sources))
 
 
+def _retenir_variateur(candidats, module, nb, temperatures,
+                       compte_fixe=False):
+    """``(nb, chaines, variateur, alertes)`` : le premier variateur qui accepte
+    ce champ (courant, fenêtre). Compte FIXE sans aucun preneur : le premier
+    de la liste reste, sa réserve dite."""
+    alertes, essais = [], []
+    for index, candidat in enumerate(candidats):
+        nb_essai, chaines, alertes_essai, suivant = _chaines_pour(
+            candidat, module, nb, temperatures, compte_fixe=compte_fixe)
+        chaines = chaines or _chaines_vides(
+            "aucun variateur du catalogue n'accepte ce champ")
+        essais.append((nb_essai, chaines, candidat, alertes_essai))
+        dernier = index == len(candidats) - 1
+        if suivant and dernier and compte_fixe:
+            return essais[0]
+        alertes.extend(alertes_essai)
+        if suivant and not dernier:
+            alertes.append(_alerte(
+                "variateur_suivant", "variateur",
+                "Variateur %s écarté pour ce champ : variateur suivant essayé."
+                % (candidat.get("nom") or "")))
+            continue
+        return nb_essai, chaines, candidat, alertes
+    return nb, _chaines_vides("aucun variateur retenu"), None, [_alerte(
+        "chaine_non_verifiable", "variateur",
+        "Chaîne PV non vérifiable : aucun variateur retenu.")]
+
+
+def _phrase_champ_dessine(nb, nb_regle, pmax, plaque):
+    """P99-12 — le champ DESSINÉ fait foi ; l'écart à la règle de départ est
+    dit, il ne bloque rien."""
+    phrase = "Champ de %d panneaux, comme dans l'atelier" % nb
+    if plaque and plaque > 0:
+        phrase += (", %s × la puissance de la pompe"
+                   % _fr(nb * pmax / 1000.0 / plaque, 2))
+    if nb_regle and nb_regle != nb:
+        phrase += " ; la règle de départ en donnait %d" % nb_regle
+    return _alerte("champ_dessine", "champ.nb_panneaux", phrase + ".")
+
+
 def dimensionner_champ(*, besoin_m3_jour_mois, hmt_m, panneau,
                        variateurs_candidats=(), pompe=None, p_plaque_kw=None,
                        debit_declare_m3h=None, profils_horaires=None,
@@ -699,8 +786,12 @@ def dimensionner_champ(*, besoin_m3_jour_mois, hmt_m, panneau,
                        salissure_pct=None, agricole_pump_hours=None,
                        mois_critique=None, coordonnees=None,
                        reponse_pvgis=None, plafond_m3h=None,
-                       recherche_bornee=False):
+                       recherche_bornee=False, nb_impose=None):
     """AGR115 — nombre de panneaux, chaînes et variateur retenu.
+
+    P99-12 — ``nb_impose`` : nombre de panneaux DESSINÉS dans l'atelier. La
+    règle de départ est encore calculée (son compte est dit), mais le champ,
+    ses chaînes et sa production sont ceux de la pose.
 
     AGQ40 (D-AGQ-9) — ``plafond_m3h`` (débit d'exploitation du forage × part
     du réglage) plafonne la production de chaque heure (AGR114).
@@ -720,6 +811,7 @@ def dimensionner_champ(*, besoin_m3_jour_mois, hmt_m, panneau,
     mois_critique, production, variateur, alertes, hypotheses}``.
     """
     alertes = []
+    nb_impose = int(_flottant(nb_impose) or 0) or None
     cles = {"energie_hydraulique_wh_par_m3_m", "ratio_champ_pompe_bande_alerte"}
     variateurs_candidats = list(variateurs_candidats or ())
     variateur = variateurs_candidats[0] if variateurs_candidats else None
@@ -790,18 +882,21 @@ def dimensionner_champ(*, besoin_m3_jour_mois, hmt_m, panneau,
             "production en borne haute (aucune perte variateur comptée)."
             % (("%s " % variateur.get("nom")) if variateur
                and variateur.get("nom") else "")))
+    # Ce que la règle de départ dit de SON champ ne décrit pas la pose.
+    alertes_regle = [] if nb_impose else alertes
     if heure_par_heure and mois and recherche_bornee and (plaque or 0) > 0:
-        nb, prod = _recherche_bornee(nb, pmax, plaque, besoin, params, alertes)
+        nb, prod = _recherche_bornee(nb, pmax, plaque, besoin, params,
+                                     alertes_regle)
     elif heure_par_heure and mois:
         nb, prod = _recherche_libre(nb, prod, kwc0, pmax, plaque, besoin,
-                                    params, alertes)
-    elif nb is None:
+                                    params, alertes_regle)
+    elif nb is None and not nb_impose:
         cause = _cause_champ_non_dimensionne(e_d, besoin, mois, hmt_m)
         alertes.append(_alerte(cause[0], cause[1],
                                "%s : champ non dimensionné." % cause[2]))
         sortie["production"] = prod if prod.get("m3_jour_mois") else None
         return fin(cause[3])
-    else:
+    elif nb is not None:
         raison = (prod.get("motif") or prod.get("mode")
                   or "production indisponible")
         # AGM14 (D-AGM-2 étendue) — sans production heure par heure, le kWc
@@ -811,37 +906,23 @@ def dimensionner_champ(*, besoin_m3_jour_mois, hmt_m, panneau,
         # T4-V2-011 / T4-V2-012 — UNE chose vraie, sans formule : ce qui
         # n'est PAS calculé (l'eau livrée par la pompe) et ce qui l'est (le
         # champ, sur l'énergie du besoin déclaré).
-        alertes.append(_alerte(
+        alertes_regle.append(_alerte(
             "champ_kwc_depart", "champ.nb_panneaux",
             "Eau livrée par la pompe non calculée (%s) : aucun m³/jour n'est publié. Le champ est "
             "dimensionné sur l'énergie qu'il faut pour monter le besoin déclaré à cette hauteur "
             "(%s kWc%s)." % (raison, _fr(kwc0, 2), borne)))
 
     # Chaînes : variateur retenu, sinon le suivant (courant / fenêtre).
-    chaines = _chaines_vides("aucun variateur retenu")
-    variateur_retenu = None
     nb_initial = nb
-    for index, candidat in enumerate(variateurs_candidats):
-        nb_essai, chaines_essai, alertes_essai, suivant = _chaines_pour(
-            candidat, module, nb_initial, temperatures)
-        dernier = index == len(variateurs_candidats) - 1
-        if suivant and not dernier:
-            alertes.extend(alertes_essai)
-            alertes.append(_alerte(
-                "variateur_suivant", "variateur",
-                "Variateur %s écarté pour ce champ : variateur suivant essayé."
-                % (candidat.get("nom") or "")))
-            continue
-        alertes.extend(alertes_essai)
-        variateur_retenu = candidat
-        nb = nb_essai
-        chaines = chaines_essai or _chaines_vides(
-            "aucun variateur du catalogue n'accepte ce champ")
-        break
-    if not variateurs_candidats:
-        alertes.append(_alerte(
-            "chaine_non_verifiable", "variateur",
-            "Chaîne PV non vérifiable : aucun variateur retenu."))
+    if nb is not None:
+        nb, chaines, variateur_retenu, alertes_chaines = _retenir_variateur(
+            variateurs_candidats, module, nb, temperatures)
+    if nb_impose:
+        alertes.append(_phrase_champ_dessine(nb_impose, nb, pmax, plaque))
+        nb, chaines, variateur_retenu, alertes_chaines = _retenir_variateur(
+            variateurs_candidats, module, nb_impose, temperatures,
+            compte_fixe=True)
+    alertes.extend(alertes_chaines)
     if nb != nb_initial:
         prod = _production(nb, pmax, **params)
 
@@ -859,7 +940,7 @@ def dimensionner_champ(*, besoin_m3_jour_mois, hmt_m, panneau,
         ratio = kwc / plaque
         sortie["ratio"] = round(ratio, 2)
         bande = valeur("ratio_champ_pompe_bande_alerte")
-        if ratio < bande.min or ratio > bande.max:
+        if not nb_impose and (ratio < bande.min or ratio > bande.max):
             alertes.append(_alerte(
                 "ratio_champ_pompe", "champ.kwc",
                 "Ratio champ/pompe %s× hors de la bande %s-%s× (alerte seule)."

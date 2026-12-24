@@ -21,6 +21,7 @@ Module PUR : aucune base, aucun import de modèle, aucune clé interdite
 from __future__ import annotations
 
 from apps.ventes import economie_ci_options as _options, tarif_ci
+from apps.ventes.economie_ci_investissement import _norme, investissement_non_chiffre
 from apps.ventes.moteur_ci import degradation as _deg
 from apps.ventes.quote_engine.constants_82_21 import MENTION_ART13
 
@@ -1329,94 +1330,6 @@ def _bloc_omis(motif, tarif, *, alertes, vue_interne):
     return bloc
 
 
-# ── ADEV81 — investissement incomplet : aucun retour, TRI ni coût du kWh ──
-# (D-ACI-8=a). Un investissement nul, sans un seul panneau, ou dont un article
-# de la composition reste « à renseigner » / « à chiffrer après visite »
-# sans ligne au devis n'est pas l'investissement de l'installation :
-# le flux n'est pas construit, l'omission le dit, l'économie reste servie.
-MOTIF_INVESTISSEMENT_NON_CHIFFRE = 'investissement non encore chiffré'
-#: AMOT85 (rejeu « humain » 23/10/2026) — quand SEULS des postes « à chiffrer
-#: après la visite » (hors total : câbles, structure) manquent, le client lit
-#: « à compléter après la visite technique », jamais « sans prix » à côté d'un
-#: investissement imprimé.
-MOTIF_INVESTISSEMENT_APRES_VISITE = ('investissement à compléter après la visite '
-                                     'technique')
-
-
-def motif_investissement_apres_visite(n_postes):
-    """« investissement à compléter après la visite technique (N postes hors
-    total) »."""
-    n = int(n_postes or 0)
-    return '%s (%d poste%s hors total)' % (
-        MOTIF_INVESTISSEMENT_APRES_VISITE, n, 's' if n > 1 else '')
-
-
-def motif_investissement_non_chiffre(n_sans_prix):
-    """« investissement non encore chiffré (N articles sans prix) »."""
-    n = int(n_sans_prix or 0)
-    if n <= 0:
-        return MOTIF_INVESTISSEMENT_NON_CHIFFRE
-    return '%s (%d article%s sans prix)' % (
-        MOTIF_INVESTISSEMENT_NON_CHIFFRE, n, 's' if n > 1 else '')
-
-
-def _norme(texte):
-    return ' '.join(str(texte or '').lower().split())
-
-
-def _noms_composition(composition, cle):
-    sortie = []
-    for item in (composition or {}).get(cle) or []:
-        nom = item.get('designation') if isinstance(item, dict) else item
-        if _norme(nom):
-            sortie.append(_norme(nom))
-    return sortie
-
-
-def investissement_non_chiffre(investissement, lignes, apercu, *,
-                               controle_lignes=False):
-    """Le motif d'omission de l'investissement, ou None s'il est chiffré.
-
-    Toujours : total HT et TTC ≤ 0 (ou illisibles) alors qu'un investissement
-    est transmis. ``controle_lignes`` (lecture d'un devis,
-    :func:`lignes_pour_economie_ci`) : aucune ligne panneau comptée, ou un
-    article de taille de la composition listé en ``prix_a_renseigner`` /
-    ``a_chiffrer_visite`` sans ligne au devis. N = articles de la
-    composition sans prix et absents des lignes du devis."""
-    composition = (apercu or {}).get('composition')
-    composition = composition if isinstance(composition, dict) else {}
-    lignes = [li for li in (lignes or []) if isinstance(li, dict)]
-    au_devis = {_norme(li.get('designation')) for li in lignes
-                if not li.get('optionnelle')} - {''}
-    sans_prix, a_renseigner = [], []
-    for cle in ('prix_a_renseigner', 'a_chiffrer_visite'):
-        for nom in _noms_composition(composition, cle):
-            if nom not in au_devis and nom not in sans_prix:
-                sans_prix.append(nom)
-                if cle == 'prix_a_renseigner':
-                    a_renseigner.append(nom)
-    motif = (motif_investissement_apres_visite(len(sans_prix))
-             if sans_prix and not a_renseigner
-             else motif_investissement_non_chiffre(len(sans_prix)))
-    if isinstance(investissement, dict):
-        ht = _montant(investissement.get('ht'), strictement_positif=True)
-        ttc = _montant(investissement.get('ttc'), strictement_positif=True)
-        if ht is None and ttc is None:
-            return motif
-    if not controle_lignes:
-        return None
-    if not any(li.get('panneau') and not li.get('optionnelle')
-               for li in lignes):
-        return motif
-    # D-ACI-2 (a) / D-ACI-6 (a) — « retour non imprimé tant que le total est
-    # incomplet » : TOUT article de la composition laissé hors devis (prix à
-    # renseigner, ou à chiffrer après la visite — structure, câbles…) rend
-    # l'investissement non chiffré, pas seulement un panneau ou un onduleur.
-    if sans_prix:
-        return motif
-    return None
-
-
 def _sans_investissement(flux, motif):
     """Les blocs de flux d'un investissement non chiffré : l'omission
     générique de ``flux_de_tresorerie`` porte le motif nommé."""
@@ -1472,7 +1385,8 @@ def assembler_economie_ci(apercu_ci, *, saisies=None, tarif_declare=None,
     tva = resoudre_tva_recuperable(_resolue(apercu, 'tva_recuperable'),
                                    saisies.get('tva_recuperable'))
     motif_investissement = investissement_non_chiffre(
-        investissement, lignes, apercu, controle_lignes=controle_lignes)
+        investissement, lignes, apercu, controle_lignes=controle_lignes,
+        sans_prix_etude=bool(reglages.get('sans_prix_etude')))
     base = base_economique(tva, investissement=None if motif_investissement else (  # CEC1
         _options.investissement_hors_om(investissement, lignes, not reglages.get('regles_origine'))),
         economie_annee1=valo['economie_annee1'])
@@ -1946,12 +1860,14 @@ def reglages_au_niveau_du_devis(reglages, devis):
     valeur, l'écran ne sert jamais les règles courantes à un devis envoyé."""
     from apps.ventes.domain.regles_calcul import (
         REGLES_CORRIGEES_2710, REGLES_SENSIBILITES_1911, REGLES_SENSIBILITES_3010, calcul_corrige,
-        regles_au_moins)
+        garde_sans_prix_de_l_etude, regles_au_moins)
     reglages['regles_origine'] = not regles_au_moins(devis, REGLES_CORRIGEES_2710)  # CEC (27/10)
     # D-CI-SENSIB-ENVOYES (30/10) — un devis envoyé garde son tableau de sensibilités.
     reglages.update(sensibilites_origine=not regles_au_moins(devis, REGLES_SENSIBILITES_3010),
                     sensibilites_dixieme=regles_au_moins(devis, REGLES_SENSIBILITES_1911))  # D-SENS-1
     if calcul_corrige(devis):
+        if garde_sans_prix_de_l_etude(devis):  # R92-11 — devis déjà envoyé
+            reglages['sans_prix_etude'] = True
         return True
     # AMOT96/97 — un devis envoyé garde ce que le client a reçu : ni entretien
     # minimum, ni scénarios seedés, ni sensibilités commerciales, ni courbe.

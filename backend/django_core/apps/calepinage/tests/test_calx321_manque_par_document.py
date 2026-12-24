@@ -43,12 +43,14 @@ import unittest
 from unittest import mock
 
 from apps.calepinage.services.documents import inventaire_des_documents
+from apps.calepinage.services.publics_pieces import publics_servis
 from apps.calepinage.views.sorties import inventaire_des_sorties
 
 from .acal_livrables_helpers import LAYOUT_SIMULABLE, patch_materiel
 from .test_cal171_planche import LAYOUT
 from apps.calepinage.models import Calepinage
 from .test_api_liste import BaseApiCalepinage, url_detail
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 RACINE_APP = pathlib.Path(__file__).resolve().parents[1]
 CONTRAT = json.loads(
@@ -150,6 +152,16 @@ class InventaireVideTest(SansBaseMixin, unittest.TestCase):
         servi = inventaire_des_documents(FauxVide())
         self.assertEqual([d['code'] for d in servi['documents']],
                          list(CODES_NEUF))
+
+    def test_le_vide_ne_presume_pas_d_un_toit(self):
+        """Sans conception, la surface (toit, sol, ombrière) est inconnue : aucune carte ne dit « toit »."""
+        inventaire = inventaire_des_documents(FauxVide())
+        # D107-9 — les publics servent des CODES de pièces (``plan_toiture_pdf``),
+        # pas un texte d'écran : seuls leurs libellés sont lus.
+        textes = json.dumps([
+            {**i, 'publics': [p['libelle'] for p in i['publics']]}
+            for i in (inventaire, CONTRAT['exemple_vide'])], ensure_ascii=False)
+        self.assertNotIn('toit', textes.lower())
 
     def test_correspond_mot_pour_mot_a_l_exemple_vide_committe(self):
         servi = inventaire_des_documents(FauxVide())
@@ -405,6 +417,10 @@ class SortiesInchangeTest(unittest.TestCase):
              'plan_toiture_pdf', 'plan_masse_pdf', 'note_calcul_pdf', 'dxf',
              'tableur_xlsx', 'tableur_csv', 'image_3d', 'pack_technique',
              'plan_lestage_pdf'])
+        # Lot 69 — une sortie neuve doit dire à qui elle est destinée.
+        classes = {c for p in publics_servis() for c in p['codes']}
+        self.assertEqual([s['code'] for s in servi['sorties']
+                          if s['code'] not in classes], [])
 
 
 if __name__ == '__main__':  # pragma: no cover
@@ -462,6 +478,23 @@ class EndpointDocumentsEnBaseTest(BaseApiCalepinage):
             self.assertFalse(document['disponible'], document['code'])
             self.assertEqual(document['motif_indisponible'],
                              MOTIF_SANS_SIMULATION_DOCUMENT, document['code'])
+
+    def test_co2_omis_nomme_le_reglage_tant_que_le_facteur_est_nu(self):
+        """D-ACAL-374 — l'écran dit quel réglage renseigner quand le
+        rapport d'étude n'imprime pas le CO₂ évité."""
+        self.calepinage.resultat = {'simulation': {'hash_entree': 'h'}}
+        self.calepinage.save(update_fields=['resultat'])
+        url = f'{url_detail(self.calepinage.pk)}documents/'
+        complet = {'g_kwh': 630, 'kg_kwh': 0.63, 'source': 'Essai',
+                   'date': '2026-01-15'}
+        cible = 'apps.parametres.selectors.facteur_co2_reseau'
+        for facteur in (None, dict(complet, date=None)):
+            with mock.patch(cible, return_value=facteur):
+                motif = self.api.get(url).data['co2_omis']['motif']
+            for reglage in ('Facteur d’émission du réseau', 'source', 'date'):
+                self.assertIn(reglage, motif)
+        with mock.patch(cible, return_value=complet):
+            self.assertIsNone(self.api.get(url).data['co2_omis'])
 
     def test_une_autre_societe_est_introuvable(self):
         reponse = self.api.get(f'{url_detail(self.etranger.pk)}documents/')

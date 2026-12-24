@@ -36,11 +36,49 @@ le comparatif n'a pas à savoir quel chemin a produit le chiffre.
 Module PUR : aucune base, aucun réseau, aucun prix.
 """
 from __future__ import annotations
+
+import functools
+import logging
 from .valeurs import nombre as _nombre
+
+logger = logging.getLogger(__name__)
 
 __all__ = ['CLES_PRODUCTION', 'MOTIF_NON_SIMULEE', 'MOTIF_PERIMEE',
            'NOMBRE_PERTES_DOMINANTES', 'colonnes_production',
-           'hypotheses_comparees', 'verdict_electrique_de_la_variante']
+           'dernier_retour_servi', 'hypotheses_comparees', 'retour_possible_servi',
+           'verdict_electrique_de_la_variante']
+
+
+def en_une_lecture(comparer):
+    """Le comparatif en UNE lecture pure : la conception de chaque colonne, le
+    lead et les réglages sont calculés une fois (il dépassait le délai de
+    l'écran)."""
+    @functools.wraps(comparer)
+    def lire(calepinage, user=None):
+        from .. import selectors
+        from .pret_a_envoyer import une_lecture
+
+        with une_lecture(), selectors.lignes_lues_une_fois():
+            return selectors.detail_lu_une_fois(comparer, calepinage, user)
+    return lire
+
+
+def rattachees(variantes, calepinage):
+    """Les variantes, chacune avec le parent DÉJÀ lu (pas une relecture par
+    ligne)."""
+    lignes = list(variantes)
+    for variante in lignes:
+        variante.calepinage = calepinage
+    return lignes
+
+
+def p50_de_reference(pivot, production_comparee):
+    """CAL145 — le P50 contre lequel se lisent les écarts, ``None`` quand le
+    pivot manque ou n'est pas (ou plus) simulé."""
+    if pivot is None:
+        return None
+    simulee, production, _ = production_comparee(pivot)
+    return production.get('p50_kwh') if simulee else None
 
 
 def verdict_electrique_de_la_variante(variante):
@@ -56,7 +94,7 @@ def verdict_electrique_de_la_variante(variante):
     if calepinage is None or not isinstance(document, dict) or not document:
         return indetermine
     try:
-        verdict = verdict_de_conception(calepinage, layout=document)
+        verdict = verdict_de_conception(calepinage, layout=document, porteur_simulation=variante)
     except TemperaturesInvalides:
         return indetermine
     return {'verdict': verdict['verdict'],
@@ -105,6 +143,39 @@ def empreinte_pose_du_porteur(porteur):
     MAINTENANT : son ``layout_hash`` enregistré, ``''`` s'il n'en a pas."""
     valeur = getattr(porteur, 'layout_hash', None)
     return valeur if isinstance(valeur, str) else ''
+
+
+def mesures_de_conception(variante):
+    """Modules et kWc d'une ligne du comparatif, par LE calcul de la liste.
+
+    ``mesures.mesures_du_document`` : la pose (FICHE DU STOCK) prime sur la
+    puissance recopiée dans le document (``pmaxWc``). La pose lue est celle du
+    résultat rangé ; à défaut elle est calculée (``chaines.bloc_pose``). Elle
+    n'est retenue que si les deux comptes de modules concordent.
+    """
+    from .chaines import bloc_pose
+    from .electrique import conception_du_calepinage
+    from .mesures import mesures_du_document
+
+    mesures = mesures_du_document(variante.roof_layout)
+    calepinage = getattr(variante, 'calepinage', None)
+    if not mesures.get('modules'):
+        return mesures
+    resultat = getattr(variante, 'resultat', None)
+    rangee = resultat.get('pose') if isinstance(resultat, dict) else None
+    if isinstance(rangee, dict) and rangee.get('kwc') is not None \
+            and rangee.get('total_modules') == mesures['modules']:
+        return mesures_du_document(variante.roof_layout, resultat)
+    if calepinage is None:
+        return mesures
+    try:
+        pose = bloc_pose(conception_du_calepinage(
+            calepinage, layout=variante.roof_layout)[0])
+    except Exception:  # entrées illisibles : « — », jamais une liste en panne
+        logger.warning('comparatif : pose illisible (calepinage #%s)',
+                       calepinage.pk, exc_info=True)
+        return mesures
+    return mesures_du_document(variante.roof_layout, {'pose': pose})
 
 
 def rafraichir_empreinte_pose(calepinage, variante=None):
@@ -193,7 +264,7 @@ def simulation_perimee_de_la_variante(variante):
     from .simulation import empreinte_simulation, motif_resultat_a_relancer
 
     if motif_resultat_a_relancer(resultat,
-                                 getattr(variante, 'roof_layout', None)):
+                                 getattr(variante, 'roof_layout', None), lie=variante):
         return True
 
     try:
@@ -367,3 +438,17 @@ def hypotheses_comparees(resultats):
                                 'valeurs': valeurs})
     return {'identiques': not differences, 'comparees': len(lues),
             'differences': differences}
+
+
+def retour_possible_servi(calepinage, retenue, user=None):
+    """R104-10 — ``retour_possible`` du comparatif (``services.variantes.retour_possible``), lu par ``selectors``."""
+    from .variantes import retour_possible
+
+    return retour_possible(calepinage, retenue, user)
+
+
+def dernier_retour_servi(calepinage):
+    """R104-10 — ``dernier_retour`` du comparatif (``services.variantes.dernier_retour``), lu par ``selectors``."""
+    from .variantes import dernier_retour
+
+    return dernier_retour(calepinage)

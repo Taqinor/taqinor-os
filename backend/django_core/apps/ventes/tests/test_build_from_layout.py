@@ -11,6 +11,7 @@ from django.test import SimpleTestCase, TestCase
 
 from apps.crm.models import Client, Lead
 from apps.stock.models import Produit
+from apps.ventes.models import Devis
 from apps.ventes.services import build_devis_from_layout
 
 User = get_user_model()
@@ -92,6 +93,162 @@ class TestBuildFromLayout(TestCase):
                                  (hybride, reseau), desigs)
                 self.assertEqual({int(li.quantite) for li in devis.lignes.all() if 'Panneau' in li.designation},
                                  {12})
+
+    def test_m2_reseau_par_defaut_cede_au_souhait_ecrit_du_lead(self):
+        """Lot 73 (M2) — les poses d'hier portent toutes ``'reseau'`` (défaut de l'atelier) : le souhait écrit
+        du lead l'emporte ; sans souhait, ou quand l'option a été choisie (``scenarioSource``) ou vient d'un
+        devis, le document est suivi. Le même juge répond à l'atelier. Mutant « 'reseau' ⇒ sans » : rouge."""
+        from apps.ventes.domain import scenario as sc
+        from apps.ventes.selectors_calepinage import option_du_devis_pour_la_pose
+        base = {'scenario': 'reseau', 'result': {'panels': 12, 'kwc': 6.6}}
+        for souhait, extra, option in (('avec', {}, 'avec'), ('avec', {'source': 'lead'}, 'avec'),
+                                       ('', {}, 'sans'), ('sans', {}, 'sans'),
+                                       ('avec', {'scenarioSource': 'choix'}, 'sans'),
+                                       ('avec', {'source': 'devis'}, 'sans')):
+            with self.subTest(souhait=souhait, extra=extra):
+                layout, lead = dict(base, **extra), self._lead(batterie_souhaitee=souhait)
+                self.assertEqual(option_du_devis_pour_la_pose(self.company, lead.pk, layout), option)
+                devis = build_devis_from_layout(layout=layout, user=self.user, company=self.company, lead=lead)
+                desigs = [li.designation for li in devis.lignes.all()]
+                avec = option == 'avec'
+                self.assertEqual(devis.etude_params.get('scenario'),
+                                 sc.SCENARIO_AVEC_BATTERIE if avec else sc.SCENARIO_SANS_BATTERIE)
+                self.assertEqual([any(mot in d for d in desigs) for mot in ('hybride', 'Batterie', 'réseau')],
+                                 [avec, avec, not avec], desigs)
+
+    def test_m2_batterie_demandee_sans_batterie_chiffrable_est_refusee_avant_le_devis(self):
+        """Lot 73 (M2) — lead « avec », pose ``'reseau'`` d'hier, aucune batterie au catalogue : le pré-vol de
+        « Générer le devis » le dit ; hier la pose passait et le devis sortait « sans »."""
+        from apps.ventes.domain.geometrie import validate_composition_for_layout
+        layout, lead = {'scenario': 'reseau', 'result': {'panels': 12, 'kwc': 6.6}}, self._lead(
+            batterie_souhaitee='avec')
+        self.assertFalse(validate_composition_for_layout(layout, self.company, lead=lead))
+        Produit.objects.filter(company=self.company, nom__startswith='Batterie').delete()
+        self.assertIn('atterie', str(validate_composition_for_layout(layout, self.company, lead=lead)))
+
+    def test_d3_pose_muette_et_lead_sans_souhait_deux_options_si_elles_se_composent(self):
+        """Lot 73 (D3) — rien de dit sur la batterie : deux options au résidentiel quand le catalogue sait
+        composer l'option batterie, sinon UNE option réseau et aucun refus ; commercial et industriel gardent
+        l'option réseau. Le pré-vol, la création et l'atelier répondent pareil. Un lead qui DEMANDE la batterie
+        garde son refus nommé. Mutant « muet ⇒ deux options » partout : rouge."""
+        from apps.ventes.domain import scenario as sc
+        from apps.ventes.domain.geometrie import validate_composition_for_layout
+        from apps.ventes.selectors_calepinage import option_du_devis_pour_la_pose
+        layout = {'result': {'panels': 12, 'kwc': 6.6}}
+
+        def verifier_le_devis(option, **champs):
+            lead = self._lead(raccordement='monophase', **champs)
+            self.assertFalse(validate_composition_for_layout(layout, self.company, lead=lead))
+            self.assertEqual(option_du_devis_pour_la_pose(self.company, lead.pk, layout), option)
+            devis = build_devis_from_layout(layout=dict(layout), user=self.user, company=self.company, lead=lead)
+            desigs = [li.designation for li in devis.lignes.all()]
+            self.assertEqual(devis.etude_params.get('scenario') == sc.SCENARIO_LES_DEUX, option == 'les_deux')
+            self.assertEqual(any('Batterie' in d for d in desigs), option == 'les_deux', desigs)
+            self.assertTrue(any('réseau' in d for d in desigs), desigs)
+
+        for marche, option in (('', 'les_deux'), ('residentiel', 'les_deux'), ('commercial', 'sans'),
+                               ('industriel', 'sans')):
+            with self.subTest(marche=marche):
+                verifier_le_devis(option, type_installation=marche)
+        batteries = Produit.objects.filter(company=self.company, nom__startswith='Batterie')
+
+        def retirer_les_batteries():
+            # Une ligne de devis protège son produit : les devis composés plus haut sont retirés d'abord.
+            Devis.objects.filter(company=self.company).delete()
+            batteries.delete()
+
+        for cas, retirer in (('sans prix', lambda: batteries.update(prix_vente=Decimal('0'))),
+                             ('absente', retirer_les_batteries)):
+            with self.subTest(batterie=cas):
+                retirer()
+                verifier_le_devis('sans')
+                demande = self._lead(batterie_souhaitee='avec')
+                self.assertIn('atterie', str(validate_composition_for_layout(layout, self.company, lead=demande)))
+
+    def test_p93_07_les_deux_options_ecrites_valent_en_commercial_et_industriel(self):
+        """P93-07 — « Les deux options » ÉCRIT sur la fiche d'un site commercial ou industriel : le devis du
+        calepinage porte les deux options, pose muette ou ``'reseau'`` d'hier ; une option CHOISIE dans le
+        document reste suivie et rien n'est annoncé. Mutant « C&I ⇒ sans » : rouge."""
+        from apps.ventes.domain import scenario as sc
+        from apps.ventes.selectors_calepinage import option_du_devis_pour_la_pose
+        base = {'result': {'panels': 12, 'kwc': 6.6}}
+        for marche in ('commercial', 'industriel', 'residentiel'):
+            for extra, option in (({}, 'les_deux'), ({'scenario': 'reseau'}, 'les_deux'),
+                                  ({'scenario': 'reseau', 'scenarioSource': 'choix'}, 'sans')):
+                with self.subTest(marche=marche, extra=extra):
+                    layout, journal = dict(base, **extra), {}
+                    lead = self._lead(batterie_souhaitee='les_deux', type_installation=marche,
+                                      raccordement='monophase')
+                    self.assertEqual(option_du_devis_pour_la_pose(self.company, lead.pk, layout), option)
+                    devis = build_devis_from_layout(layout=layout, user=self.user, company=self.company,
+                                                    lead=lead, journal=journal)
+                    desigs = [li.designation for li in devis.lignes.all()]
+                    deux = option == 'les_deux'
+                    self.assertEqual(devis.etude_params.get('scenario') == sc.SCENARIO_LES_DEUX, deux)
+                    self.assertEqual([any(mot in d for d in desigs) for mot in ('hybride', 'Batterie', 'réseau')],
+                                     [deux, deux, True], desigs)
+                    self.assertNotIn('demandée sur la fiche', str(journal['avertissements']))
+
+    def test_p93_07_batterie_demandee_non_composable_est_dite_avant_et_apres_le_devis(self):
+        """P93-07 — « Les deux options » écrit et aucune batterie chiffrable : le devis sort en réseau sans
+        refus, et la raison est dite à blanc (l'aperçu) comme à la création ; un lead sans souhait n'annonce
+        rien. Mutant « repli muet » : rouge."""
+        from apps.ventes.domain.geometrie import validate_composition_for_layout
+        from apps.ventes.services import composer_a_blanc_depuis_layout
+        Produit.objects.filter(company=self.company, nom__startswith='Batterie').delete()
+        layout = {'result': {'panels': 12, 'kwc': 6.6}}
+        for marche in ('commercial', 'industriel', 'residentiel'):
+            for souhait in ('les_deux', ''):
+                with self.subTest(marche=marche, souhait=souhait):
+                    lead = self._lead(batterie_souhaitee=souhait, type_installation=marche,
+                                      raccordement='monophase')
+                    self.assertFalse(validate_composition_for_layout(layout, self.company, lead=lead))
+                    apercu, creation = {}, {}
+                    composer_a_blanc_depuis_layout(layout=dict(layout), company=self.company, lead=lead,
+                                                   journal=apercu)
+                    devis = build_devis_from_layout(layout=dict(layout), user=self.user, company=self.company,
+                                                    lead=lead, journal=creation)
+                    self.assertFalse(any('hybride' in li.designation for li in devis.lignes.all()))
+                    phrase = apercu.get('batterie_non_proposee')
+                    if not souhait:
+                        self.assertIsNone(phrase)
+                        self.assertNotIn('demandée sur la fiche', str(creation['avertissements']))
+                        continue
+                    self.assertTrue(phrase.startswith('Batterie demandée sur la fiche, non proposée : aucune '
+                                                      'batterie disponible'), phrase)
+                    self.assertIn(phrase, creation['avertissements'])
+
+    def test_jamais_de_batterie_sans_hybride_du_raccordement_du_client(self):
+        """Lot 69 — catalogue au seul hybride MONOPHASÉ : un client triphasé (ou un site commercial au
+        raccordement vide) recevait un onduleur réseau et une batterie, au prix des deux.
+        Le devis sort sans batterie et la raison est dite, y
+        compris pour le résidentiel sans souhait écrit. Mutant « refus sans la phase » : rouge."""
+        demandee, defaut = 'Batterie demandée sur la fiche, non proposée : ', 'Option batterie non proposée : '
+        layout = {'result': {'panels': 12, 'kwc': 6.6}}
+        cas = [(marche, 'les_deux', demandee) for marche in ('residentiel', 'commercial', 'industriel')]
+        for marche, souhait, debut in cas + [('residentiel', '', defaut)]:
+            for raccordement, raison in (('triphase', 'aucun onduleur hybride triphasé au catalogue.'),
+                                         ('', 'raccordement non renseigné sur la fiche.')):
+                if marche == 'residentiel' and not raccordement:
+                    continue  # D-ACAL-109 : les deux options restent (test_dacal109_…)
+                with self.subTest(marche=marche, souhait=souhait, raccordement=raccordement):
+                    lead = self._lead(batterie_souhaitee=souhait, type_installation=marche,
+                                      raccordement=raccordement)
+                    journal = {}
+                    devis = build_devis_from_layout(layout=dict(layout), user=self.user, company=self.company,
+                                                    lead=lead, journal=journal)
+                    desigs = [li.designation for li in devis.lignes.all()]
+                    self.assertFalse([d for d in desigs if 'atterie' in d or 'hybride' in d], desigs)
+                    self.assertIn(debut + raison, journal['avertissements'])
+
+    def test_une_fiche_agricole_qui_demande_la_batterie_n_est_jamais_muette(self):
+        """Pompage : la composition n'a pas de batterie, l'écran interne le dit ; rien de demandé, rien de dit."""
+        from apps.ventes.domain.geometrie import batterie_demandee_non_proposee
+        layout = {'result': {'panels': 12, 'kwc': 6.6}}
+        for souhait, attendu in (('les_deux', 'Pompage : pas de batterie dans la composition'), ('', None)):
+            with self.subTest(souhait=souhait):
+                lead = self._lead(batterie_souhaitee=souhait, type_installation='agricole')
+                self.assertEqual(batterie_demandee_non_proposee(layout, lead, self.company), attendu)
 
     def test_lead_structure_produit_fallback_chemin_3d(self):
         # STKCAT8/STKCAT9 (bis) — sans choix explicite, le chemin 3D lit la

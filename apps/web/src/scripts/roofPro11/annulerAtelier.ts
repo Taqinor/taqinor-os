@@ -17,6 +17,7 @@ import type { LayoutEditor } from './layoutEditor';
 import { estChampDeSaisie } from './clavier';
 import { decrireEcartObstacles, photoAtelierDepuisCtx } from './layoutHistory';
 import type { Ctx } from './context';
+import { atelierEnLectureSeule } from './lectureSeule';
 
 export interface AnnulerAtelierDeps {
   /** Le bouton « Effacer » : les deux boutons se posent juste avant. */
@@ -36,6 +37,8 @@ interface Frappe {
   ctrlKey?: boolean;
   metaKey?: boolean;
   shiftKey?: boolean;
+  /** Le panneau de disposition a déjà défait ce geste (R105-12 : l'état rendu peut ne plus avoir de disposition). */
+  defaultPrevented?: boolean;
   target?: unknown;
   preventDefault?: () => void;
 }
@@ -60,7 +63,7 @@ export function creerAnnulerAtelier(deps: AnnulerAtelierDeps): {
   const retablir = () => geste(deps.editeur.redo, 'Action rétablie.', 'Rien à rétablir.');
   if (deps.ctx) deps.ctx.annulerGeste = { annuler, retablir }; // ACAL1901
   const surFrappe = (e: Frappe): boolean => {
-    if (!(e.ctrlKey || e.metaKey) || estChampDeSaisie(e.target) || deps.modeDisposition()) return false;
+    if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || estChampDeSaisie(e.target) || deps.modeDisposition()) return false;
     const k = String(e.key).toLowerCase();
     const ok = k === 'z' && !e.shiftKey ? annuler() : k === 'y' || (k === 'z' && e.shiftKey) ? retablir() : false;
     if (ok) e.preventDefault?.();
@@ -68,7 +71,7 @@ export function creerAnnulerAtelier(deps: AnnulerAtelierDeps): {
   };
   const ancre = deps.ancre;
   if (typeof document !== 'undefined') {
-    document.addEventListener('keydown', (e) => void surFrappe(e));
+    document.addEventListener('keydown', (e) => { if (!atelierEnLectureSeule()) void surFrappe(e); });
     if (ancre?.parentElement) {
       // ACAL1442 (lot 52) — le nom dit le geste (« Rétablir » seul doublait celui de la barre de la carte) ; le crochet
       // `data-geste-atelier` reçoit la cible 44 × 44 de 51-etape-toit.css (la classe copiée de l'ancre les laissait à 42).
@@ -80,6 +83,7 @@ export function creerAnnulerAtelier(deps: AnnulerAtelierDeps): {
         b.type = 'button';
         b.className = ancre.className;
         b.dataset.gesteAtelier = crochet;
+        b.disabled = true; // R105-13 — pile vide au montage ; ensuite `syncUndoRedoButtons` (layoutEditor) l'écrit.
         b.textContent = libelle;
         b.title = nom;
         b.setAttribute('aria-label', nom);

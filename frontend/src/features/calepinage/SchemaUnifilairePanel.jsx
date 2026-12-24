@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { cloneElement, useEffect, useId, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { AlertCircle } from 'lucide-react'
 import calepinageApi from '../../api/calepinageApi'
@@ -7,6 +7,9 @@ import { renderTrustedSvg } from '../../lib/trustedSvg'
 import { Button, Card, Dialog, DialogContent, DialogTitle, Input, Label } from '../../ui'
 import RetourAtelier from './atelier/RetourAtelier'
 import { telechargerBlob } from './exportImage'
+import { estPanneReseau } from './brouillon'
+import { toastSuccess } from '../../lib/toast'
+import { PAS_RETROUVE, phraseSansReponse, RETROUVE, sansRefus } from './electrique/ecritureElectrique'
 import {
   CIBLE_DU_BLOC, corpsEdition, couperTexte, echelleAjustee, echelleDeDepart, exporterSchemaPng, exporterSchemaSvg, motifDuRefusDxf, motifDuRefusPdf, nomFichierSchema,
 } from './SchemaUnifilairePanel.helpers'
@@ -79,6 +82,7 @@ const ZOOM_MIN = 0.5
 const ZOOM_MAX = 4
 const PAS_ZOOM = 1.25
 const PAS_CLAVIER = 40
+const SANS_DECALAGE = { x: 0, y: 0 }
 
 /* F3 (tour 2) — `dessin` : un nœud React (le schéma EN BLOCS, à l'échelle 1) posé à la place du SVG
    servi ; même zoom, même déplacement. Un glisser ne commence qu'au-delà de 4 px : un clic sur un
@@ -89,8 +93,12 @@ export function PlancheSchema({ balisage, dessin = null, largeurDessin = null, h
   // S2 (tablette) — `largeurDessin` : la largeur du schéma en blocs ; l'échelle de DÉPART le fait tenir en entier dans
   // le cadre mesuré (jamais coupé). Le zoom de l'utilisateur prend ensuite la main.
   const [ajuste, setAjuste] = useState(1)
-  const [zoomUtilisateur, setZoomUtilisateur] = useState(null)
-  const [decalage, setDecalage] = useState({ x: 0, y: 0 })
+  // P90-3 — zoom et déplacement sont tenus PAR VUE : dézoomer les blocs ne rétrécit pas le schéma détaillé.
+  const mode = dessin ? 'blocs' : 'detaille'
+  const [vues, setVues] = useState({})
+  const { zoom: zoomUtilisateur = null, decalage = SANS_DECALAGE } = vues[mode] ?? {}
+  const regler = (change) => setVues((v) => ({ ...v, [mode]: { ...v[mode], ...change(v[mode] ?? {}) } }))
+  const setDecalage = (d) => regler(() => ({ decalage: d }))
   const vue = useRef(null)
   const glisse = useRef(null)
   const aGlisse = useRef(false)
@@ -114,11 +122,16 @@ export function PlancheSchema({ balisage, dessin = null, largeurDessin = null, h
     return () => observateur.disconnect()
   }, [mesurable, largeurDessin, hauteurDessin])
   const zoomer = (facteur) => {
-    const suivante = Math.min(ZOOM_MAX, Math.max(zoomMin, echelle * facteur))
-    setZoomUtilisateur(suivante)
-    if (Math.abs(suivante - base) < 1e-9) setDecalage({ x: 0, y: 0 })
+    let suivante = Math.min(ZOOM_MAX, Math.max(zoomMin, echelle * facteur))
+    // P90-2 — le dézoom s'arrête une fois sur l'échelle qui fait tout tenir : sans ce cran, elle restait hors d'atteinte.
+    if (mesure && facteur < 1 && echelle > ajuste + 1e-9 && suivante < ajuste) suivante = ajuste
+    regler(() => ({ zoom: suivante, ...(Math.abs(suivante - base) < 1e-9 ? { decalage: SANS_DECALAGE } : null) }))
   }
-  const deplacer = (dx, dy) => setDecalage((d) => ({ x: d.x + dx, y: d.y + dy }))
+  const ajuster = () => regler(() => ({ zoom: null, decalage: SANS_DECALAGE }))
+  const deplacer = (dx, dy) => regler((v) => {
+    const d = v.decalage ?? SANS_DECALAGE
+    return { decalage: { x: d.x + dx, y: d.y + dy } }
+  })
   const auClavier = (e) => {
     const pas = { ArrowLeft: [PAS_CLAVIER, 0], ArrowRight: [-PAS_CLAVIER, 0], ArrowUp: [0, PAS_CLAVIER], ArrowDown: [0, -PAS_CLAVIER] }[e.key]
     if (pas) { e.preventDefault(); deplacer(...pas) } else if (e.key === '+' || e.key === '=') zoomer(PAS_ZOOM)
@@ -141,6 +154,7 @@ export function PlancheSchema({ balisage, dessin = null, largeurDessin = null, h
               <button type="button" aria-label="Dézoomer" onClick={() => zoomer(1 / PAS_ZOOM)} disabled={echelle <= zoomMin}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
               </button>
+              <button type="button" className="csch-ajuster" onClick={ajuster}>Ajuster</button>
             </div>
           )}
         </div>
@@ -172,11 +186,13 @@ export function PlancheSchema({ balisage, dessin = null, largeurDessin = null, h
               ? (
                 <div className="csch-dessin csch-dessin-blocs" data-testid="csch-blocs"
                   style={{
-                    transform: `translate(${decalage.x}px, ${decalage.y}px) scale(${echelle})`,
-                    ...(largeurDessin ? { width: largeurDessin, marginLeft: deborde ? 0 : -largeurDessin / 2 } : null),
+                    // P90-10 — la boîte ne fait que se déplacer : l'échelle est portée par la TAILLE du SVG (même `viewBox`),
+                    // sinon Chromium peut garder le texte mis en page à l'échelle 1 sous un `scale()` posé après coup.
+                    transform: `translate(${decalage.x}px, ${decalage.y}px)`,
+                    ...(largeurDessin ? { width: largeurDessin * echelle, marginLeft: deborde ? 0 : -(largeurDessin * echelle) / 2 } : null),
                     ...(deborde ? { left: 0, transformOrigin: 'top left' } : null),
                   }}>
-                  {dessin}
+                  {cloneElement(dessin, { echelle })}
                 </div>
               )
               : (
@@ -188,6 +204,11 @@ export function PlancheSchema({ balisage, dessin = null, largeurDessin = null, h
           </div>
         )
         : <div className="csch-motifs">{children}</div>}
+      {deborde && (
+        <p className="csch-deborde" data-testid="csch-deborde">
+          Le schéma ne tient pas en entier à une taille lisible : faites-le glisser pour voir la suite.
+        </p>
+      )}
       {note && (
         <p className="csch-note">
           {/* ACAL1831 (lot 41) — la coche verte du pied de planche (`Schema.dc.html` l. 198). */}
@@ -426,14 +447,15 @@ function EtiquetteReseau({ plan, y, texte, className, testId = undefined }) {
 }
 
 /** F3 — le schéma en blocs de la maquette `Schema.dc.html`, dessiné depuis `planSchemaEnBlocs` (données servies). */
-export function SchemaEnBlocs({ plan, onOuvrir = null, coteReseau = null }) {
+export function SchemaEnBlocs({ plan, onOuvrir = null, coteReseau = null, echelle = 1 }) {
   const { largeur, hauteur, bandes, chaines, coffretDc, onduleur, blocsAc, liaisons, terre } = plan
   const xMax = terre ? Math.max(...terre.descentes.map(([x]) => x)) : 0
   // Plusieurs dessins peuvent être montés ensemble (fiches devis ouvertes) : un identifiant de flèche par instance.
   const idFleche = `csch-fleche-${useId().replace(/:/g, '')}`
   const idQuadrillage = `${idFleche}-quadrillage`
   return (
-    <svg width={largeur} height={hauteur} viewBox={`0 0 ${largeur} ${hauteur}`} className="csch-blocs-svg"
+    <svg width={largeur * echelle} height={hauteur * echelle} viewBox={`0 0 ${largeur} ${hauteur}`} className="csch-blocs-svg"
+      style={echelle === 1 ? undefined : { width: largeur * echelle, height: hauteur * echelle }}
       xmlns="http://www.w3.org/2000/svg">
       <defs>
         {/* ACAL1831 (lot 41) — le quadrillage des bandes (`Schema.dc.html` l. 87 : motif de 16 px, traits à 4,5 %). */}
@@ -508,6 +530,14 @@ export function SchemaEnBlocs({ plan, onOuvrir = null, coteReseau = null }) {
   )
 }
 
+/** La planche relue porte-t-elle chaque libellé et repère envoyés ? Un champ remis à vide (`null`) reprend le défaut du
+    serveur, inconnu ici : il ne se confirme pas. */
+function editionEnregistree(corps, blocs) {
+  return [['libelles', 'titre'], ['reperes', 'repere']].every(([rubrique, cle]) => (
+    Object.entries(corps[rubrique] ?? {}).every(([clef, v]) => (
+      v !== null && (blocs ?? []).find((b) => b.clef === clef)?.[cle] === v))))
+}
+
 function EditionSchema({ id, donnees, onPoste, lectureSeule = false }) {
   const blocs = Array.isArray(donnees?.blocs) ? donnees.blocs : []
   const [saisie, setSaisie] = useState({ libelles: {}, reperes: {} })
@@ -523,12 +553,24 @@ function EditionSchema({ id, donnees, onPoste, lectureSeule = false }) {
     evenement.preventDefault()
     setEnCours(true)
     setErreurs({})
-    calepinageApi.calepinages.enregistrerEditionSld(id, corps)
-      .then((reponse) => {
-        onPoste(reponse?.data)
-        setSaisie({ libelles: {}, reperes: {} })
-      })
-      .catch((err) => {
+    const accueillir = (donneesServies) => {
+      onPoste(donneesServies)
+      setSaisie({ libelles: {}, reperes: {} })
+    }
+    calepinageApi.calepinages.enregistrerEditionSld(id, corps, { suppressErrorToast: true })
+      .then((reponse) => accueillir(reponse?.data))
+      .catch(async (err) => {
+        // Un délai dépassé ou une 5xx n'est pas un refus : la planche est relue avant de dire quoi que ce soit.
+        if (sansRefus(err)) {
+          const relu = await Promise.resolve(calepinageApi.calepinages.schemaUnifilaire(id)).catch(() => null)
+          if (relu?.data && editionEnregistree(corps, relu.data.blocs)) {
+            accueillir(relu.data)
+            toastSuccess(RETROUVE)
+          } else {
+            setErreurs({ edition: relu?.data && !estPanneReseau(err) ? PAS_RETROUVE : phraseSansReponse(err) })
+          }
+          return
+        }
         const donneesRefus = err?.response?.data
         const parChamp = {}
         if (donneesRefus && typeof donneesRefus === 'object') {
@@ -547,7 +589,7 @@ function EditionSchema({ id, donnees, onPoste, lectureSeule = false }) {
     <form className="flex flex-col gap-3" onSubmit={enregistrer} data-testid="acal161-edition">
       <h3 className="text-sm font-semibold">Libellés et repères des blocs</h3>
       {generaux.map(([cle, m]) => (
-        <p key={cle} role="alert" className="text-sm text-destructive" data-testid="acal161-bandeau">{`${cle} : ${m}`}</p>
+        <p key={cle} role="alert" className="text-sm text-destructive" data-testid="acal161-bandeau">{cle === 'edition' ? m : `${cle} : ${m}`}</p>
       ))}
       <ul className="flex flex-col gap-2">
         {blocs.map((bloc) => (

@@ -392,5 +392,171 @@ class RenduReelPaginationTest(unittest.TestCase):
         self.assertEqual(compter_pages(octets), sum(pages.values()))
 
 
+class PagesDixOnzeTest(unittest.TestCase):
+    """ACAL1635 — « où va l'énergie » : chaque poste porte le motif de SA
+    grandeur, aucune ligne de texte ne dépasse son bloc, le schéma et la table
+    de la cascade tiennent dans la largeur de la page."""
+
+    MOTIF_HORIZON = 'Aucun profil d horizon joint au document.'
+    MOTIF_OMBRAGE = 'Aucune matrice d ombrage proche publiée pour ce pan ' * 3
+
+    def _svg(self):
+        from apps.calepinage.services.diagramme_energie import svg_d_energie
+
+        poste = {'poste': 'ombres_proches', 'libelle': 'Ombres proches',
+                 'statut': 'non_compte', 'perte_kwh': None, 'etapes': [
+                     {'etape': 'horizon', 'motif_omission': self.MOTIF_HORIZON},
+                     {'etape': 'ombrage_proche',
+                      'motif_omission': self.MOTIF_OMBRAGE.strip()}]}
+        return svg_d_energie({'cascade': {'postes_lisibles': {
+            'depart_kwh': 6380.0, 'arrivee_kwh': 5000.0, 'postes': [poste]}}})
+
+    def test_ombres_proches_porte_le_motif_de_l_ombrage_proche(self):
+        texte = re.sub(r'<[^>]+>', '\n', self._svg())
+        self.assertIn('Aucune matrice d ombrage proche', texte)
+        self.assertNotIn(self.MOTIF_HORIZON, texte)
+
+    def test_aucune_ligne_ne_depasse_son_bloc(self):
+        from apps.calepinage.services.diagramme_energie import CARACTERES_LIGNE
+
+        lignes = re.findall(r'<text [^>]*>([^<]*)</text>', self._svg())
+        self.assertGreater(len(lignes), 4)  # le long motif est réparti
+        for ligne in lignes:
+            self.assertLessEqual(len(ligne), CARACTERES_LIGNE + len(' kWh'), ligne)
+        self.assertIn('6 380 kWh', self._svg())
+
+    def test_schema_et_table_tiennent_dans_la_page(self):
+        from apps.calepinage.services.rapport.pertes import CSS_SECTION
+
+        self.assertIn('.diagramme-energie svg{display:block;width:100%', CSS_SECTION)
+        self.assertIn('overflow-wrap:anywhere', CSS_SECTION)
+
+
+class PertesNonRenseigneesEnMotsTest(unittest.TestCase):
+    """ACAL1928 — pages 3 et 12 et écran : aucun code de poste (« ohmique_dc »)
+    ni chemin pointé (« electrique_societe.seuil_bas_dc_ac ») n'est imprimé ;
+    la donnée stockée, relue par ``a_renseigner``, ne change pas. Mutant :
+    formater les codes bruts ⇒ échec."""
+
+    POSTES = 'salissure, lid, ohmique_dc, ohmique_ac, qualite_module, indisponibilite'
+
+    def _motif(self):
+        from apps.calepinage.services.chaine_pertes import MOTIF_SOCLE_MANQUANT
+
+        return MOTIF_SOCLE_MANQUANT.format(postes=self.POSTES)
+
+    def _sans_code(self, texte):
+        self.assertIn('LID (première exposition)', texte)
+        self.assertIn('pertes ohmiques DC', texte)
+        for code in ('ohmique_dc', 'qualite_module', 'indisponibilite,', ' lid,'):
+            self.assertNotIn(code, texte)
+
+    def test_page_de_synthese_et_production(self):
+        from apps.calepinage.services.rapport.production import texte_non_publie
+        from apps.calepinage.services.rapport.synthese import _valeur
+
+        self._sans_code(_valeur(None, self._motif()))
+        total = {'p75_kwh_motif': self._motif(), 'p50_kwh': 1000.0,
+                 'portee': 'borne_haute', 'mention': 'borne haute'}
+        with mock.patch('apps.calepinage.services.rapport.production._resultat_incomplet',
+                        return_value=True):
+            self._sans_code(texte_non_publie(total, 'p75_kwh'))
+
+    def test_ecran_production_sans_chemin_pointe_stocke_intact(self):
+        from apps.calepinage.services.rapport.champs_lisibles import avec_motifs_lisibles
+
+        stocke = {'production': {'total': {
+            'p75_kwh_motif': self._motif(),
+            'performance_ratio_motif': ('Réglages à saisir : electrique_societe.'
+                                        'seuil_bas_dc_ac')}}}
+        avant = copy.deepcopy(stocke)
+        total = avec_motifs_lisibles(stocke)['production']['total']
+        self._sans_code(total['p75_kwh_motif'])
+        self.assertNotIn('electrique_societe.', total['performance_ratio_motif'])
+        self.assertEqual(stocke, avant)
+
+    def test_ecran_socle_manquant_en_libelles_stocke_intact(self):
+        """ACAL1928 — la liste ``socle_manquant`` SERVIE à l'écran (onglet
+        Pertes, Production incomplète) nomme les postes en mots, autant que
+        de codes (N de la mention = sa longueur) ; le stocké garde les codes."""
+        from apps.calepinage.services.rapport.champs_lisibles import avec_motifs_lisibles
+
+        stocke = {'production': {'total': {
+            'complete': False,
+            'socle_manquant': ['salissure', 'mismatch_fabricant', 'lid']}}}
+        avant = copy.deepcopy(stocke)
+        servis = avec_motifs_lisibles(stocke)['production']['total']['socle_manquant']
+        self.assertEqual(servis, ['Salissure', 'Dispersion de fabrication (mismatch)',
+                                  'LID (première exposition)'])
+        for poste in servis:
+            self.assertNotIn('_', poste)
+        self.assertEqual(stocke, avant)
+
+    def test_ecran_incertitude_motif_refus_en_mots_stocke_intact(self):
+        """Tour 3 (P3C1-F1) — le refus du bloc « Incertitude (σ) » servi à l'écran dit les pertes en mots, comme
+        le PDF ; le stocké garde les codes."""
+        from apps.calepinage.services.rapport.champs_lisibles import avec_motifs_lisibles
+
+        stocke = {'incertitude': {'sigma_total': None, 'motif_refus': self._motif()}}
+        avant = copy.deepcopy(stocke)
+        self._sans_code(avec_motifs_lisibles(stocke)['incertitude']['motif_refus'])
+        self.assertEqual(stocke, avant)
+
+
+class ProvenanceDesPostesTest(unittest.TestCase):
+    """ACAL1656 — pp. 7-9 et 19 : chaque poste dit sa provenance réelle, aucun
+    chemin de code ni nom de tâche."""
+
+    def _html(self, pertes, etapes_en_plus=()):
+        from apps.calepinage.services.rapport.pertes import html_de_section
+
+        etapes = [
+            # Seule la PROVENANCE est lue ici : aucune part de perte chiffrée
+            # (garde CAL238) ; la colonne « part » imprime alors « — ».
+            {'etape': 'lid', 'libelle': 'LID', 'kwh_avant': 100.0, 'kwh_apres': 98.0,
+             'motif_omission': '', 'source': 'saisie'},
+            {'etape': 'iam', 'libelle': 'IAM', 'kwh_avant': 98.0, 'kwh_apres': 97.0,
+             'motif_omission': '', 'source': 'texte',
+             'reference': 'core.calepinage.soleil (CALX146)'}, *etapes_en_plus]
+        return html_de_section({'resultat': {'cascade': {'etapes': etapes, 'total_pct': 3.0},
+                                             'pertes': pertes},
+                                'langue': 'fr', 'section': {'motif_si_absent': 'x'}})
+
+    def ligne(self, html, etape):
+        return re.search(r'<tr[^>]*data-etape="%s">.*?</tr>' % etape, html).group(0)
+
+    def test_poste_du_calepinage_dit_saisie_du_calepinage(self):
+        html = self._html([{'poste': 'lid', 'pct': 2.0, 'source': 'saisie'}])
+        self.assertIn('saisie du calepinage', self.ligne(html, 'lid'))
+        self.assertNotIn('saisie société', self.ligne(html, 'lid'))
+        # Sans poste saisi en face : le glossaire de la note (inchangé).
+        self.assertIn('saisie société', self.ligne(self._html([]), 'lid'))
+
+    def test_source_texte_et_reference_sans_code(self):
+        iam = self.ligne(self._html([]), 'iam')
+        self.assertIn('page publiée', iam)
+        self.assertIn('position du soleil', iam)
+        self.assertNotIn('CALX146', iam)
+        self.assertNotIn('core.calepinage', iam)
+
+    def test_acal1656_dispersion_porte_sa_source_lisible(self):
+        """ACAL1656 : la ligne Dispersion dit « matériel du calepinage », jamais le code brut de la source."""
+        html = self._html([], etapes_en_plus=[
+            {'etape': 'mismatch_fabricant', 'libelle': 'Dispersion', 'kwh_avant': 97.0,
+             'kwh_apres': 96.0, 'motif_omission': '', 'source': 'materiel'}])
+        ligne = self.ligne(html, 'mismatch_fabricant')
+        self.assertIn('matériel du calepinage', ligne)
+        self.assertNotIn('>materiel<', ligne)
+
+    def test_donnee_manquante_en_intitule(self):
+        from apps.calepinage.services.rapport import _motif_html
+
+        html = _motif_html({'motif_si_absent': 'Absent.',
+                            'manque': ['electrique.chainage', 'production.total.p50_kwh']}, 'fr')
+        self.assertIn('câblage des chaînes', html)
+        self.assertIn('production annuelle P50 (kWh)', html)
+        self.assertNotIn('electrique.chainage', html)
+
+
 if __name__ == '__main__':  # pragma: no cover
     unittest.main()

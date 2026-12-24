@@ -40,6 +40,7 @@ from .test_acal_multi_pans import _ClientParOrientation, _layout, _zone
 from .test_api_liste import BaseApiCalepinage
 from .test_calx5_simulation import (
     LAYOUT, MATERIEL, REGLAGES, _Calepinage, _ClientRejoue)
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 
 class OmbrageServiTest(BaseApiCalepinage):
@@ -381,7 +382,8 @@ class DemarrageRapideResultatCompletTest(SimpleTestCase):
     #: sans elle « qualité module », hors des quatre postes, reste omise.
     MATERIEL_TOLERANCE = dict(MATERIEL, module=dict(
         MATERIEL['module'], tolerance_pmax_min_pct=0.0,
-        tolerance_pmax_max_pct=3.0))
+        tolerance_pmax_max_pct=3.0,
+        noct_c=45.0))  # D-ACAL-316 : sans Uc ni NOCT, le résultat est incomplet
 
     def _reglages_du_profil(self, profil=None):
         from apps.calepinage.services.parametres import (

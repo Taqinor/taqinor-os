@@ -24,6 +24,7 @@ from apps.calepinage.services.chaine_pertes import (
     ORDRE_ETAPES, POSTE_PAR_ETAPE, POSTES_HORS_CHAINE, TOUJOURS_OMISES,
     appliquer_chaine)
 from apps.calepinage.services.pertes import CATALOGUE_PAR_POSTE
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 SERIE = {
     'pas_minutes': 60,
@@ -312,7 +313,7 @@ class PostesDePertesTest(unittest.TestCase):
         omise = postes['ombres_proches']['etapes'][0]
         self.assertEqual(omise['motif_omission'], motif_ombre)
         self.assertEqual(postes['ombres_proches']['cause'],
-                         'déjà compté : aucun obstacle saisi')
+                         "déjà compté : dans l'ombre par panneau")
         self.assertEqual(postes['ombres_proches']['cause'],
                          _cause_courte(omise))
         self.assertEqual(postes['autres']['cause'],

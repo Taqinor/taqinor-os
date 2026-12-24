@@ -46,16 +46,17 @@ function ecrire(k, valeur) {
 
 const videOuNul = (v) => v === undefined || v === null || v === ''
 
-/** Le brouillon gardé sur ce téléphone pour ce calepinage (`{}` sans brouillon). */
+/** Le brouillon gardé sur cet appareil pour ce calepinage (`{}` sans brouillon). */
 export const lireBrouillon = (id) => lire(cle(id, 'brouillon')) ?? {}
 /** Le pan en attente (`{ zoneId, champs }`) ou `null`. */
 export const lirePanEnAttente = (id) => lire(cle(id, 'pan'))
 
-/** Le nombre de MESURES gardées (Longueur, Largeur, pente, orientation) — ce que la note compte. */
+/** Le nombre de MESURES gardées (Longueur, Largeur, pente, orientation, chaque obstacle) — ce que la note compte. */
 export function compterMesures(brouillon) {
   const b = brouillon ?? {}
   return ['Longueur', 'Largeur', 'pente'].filter((k) => !videOuNul(b[k])).length
     + (!videOuNul(b.azimutMain) || !videOuNul(b.boussole?.azimutDeg) ? 1 : 0)
+    + (b.obstacles?.length ?? 0)
 }
 
 export default function useBrouillonReleve(calepinageId) {

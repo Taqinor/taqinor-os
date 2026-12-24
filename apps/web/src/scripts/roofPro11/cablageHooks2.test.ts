@@ -31,6 +31,7 @@ import { createOptimizer } from './optimizer'; import { montagePlat } from './mo
 import { remettreSurLePlan } from './panExistant'; import { createLayoutState } from '../../lib/layoutVariability'; // rejeu 18
 import { buildAffectationColoring } from './scene3d'; // ACAL1641
 import { brancherSurvolModules, poserAffectationChaines } from './survolModules'; // ACAL1641 — survol joué
+import { afficherCauseGlisse } from './silhouetteGlisse'; // E110-13
 import { numeroterDocument, poserEtiquettesNumeros, registreAtelier } from './numerotation'; // ACAL1641 — pose à obstacle relue
 
 // ACAL1641 — le contexte de la VRAIE entrée (`initRoofToolPro8`) : sans WebGL en jsdom, on relève le `ctx` passé à la scène.
@@ -79,7 +80,7 @@ describe('CALX103/CALX104 câblage — le pavage évite la FORME réelle, plus l
   });
 
   it('l’entrée passe les obstacles par `anneauxObstruction` (et plus par `obstacleRing`)', () => {
-    expect(SOURCE_ENTREE).toContain('...anneauxObstruction(obstaclesSurLeToit(obstacles, pansDuToit(ctx))), // CALX103/104 câblage'); // ACAL2143 — hors du toit : ne retire rien
+    expect(SOURCE_ENTREE).toContain('...anneauxObstruction(obstaclesSurLeToit(obstaclesDuPan(ctx), pansDuToit(ctx))), // CALX103/104 câblage'); // ACAL2143 — hors du toit : ne retire rien
     expect(SOURCE_ENTREE).not.toContain('...obstacles.map(obstacleRing),');
   });
 });
@@ -247,7 +248,7 @@ describe('CALX128 câblage — le plan clavier suit l’outil réellement actif'
 
 describe('CALX99 câblage — un azimut pris sur une arête RE-POSE le pavage', () => {
   it('`redraw` appelle la même re-résolution qu’un bouton cardinal', () => {
-    expect(SOURCE_ENTREE).toContain("if (roofType === 'pitched' && closed) pitchedRecompute(); // CALX99 câblage");
+    expect(SOURCE_ENTREE).toContain("if (roofType === 'pitched' && closed) { pitchedRecompute();");
   });
 });
 
@@ -471,8 +472,33 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     survoler(0);
     expect(bulle.texte()).not.toMatch(/chaîne|raccordé/i);
     expect(bulle.texte()).not.toBe('');
-    expect(SOURCE_ENTREE).toContain('brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage); // ACAL1641');
+    expect(SOURCE_ENTREE).toContain('brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage); brancherPoseDuPanActif(() => poseDessineeDuPanActif(ctx)); // ACAL1641');
     expect(SOURCE_ENTREE).toContain('poserAffectationChaines(ctx, rows, mode); // ACAL1641');
+  });
+
+  // E110-13 — la bulle de module (fixe, au curseur) se posait sur la bulle qui dit la cause du refus d'un glissé.
+  it('E110-13 — pendant un glissé ou un refus affiché : aucune bulle de survol ; elle revient après', () => {
+    const hote = document.body.appendChild(document.createElement('div'));
+    const ecouteurs = new Map<string, (e?: unknown) => void>();
+    const carte = { on: (type: string, f: (e?: unknown) => void) => void ecouteurs.set(type, f), getContainer: () => hote };
+    const bulle = creerInfoBulleOmbrage();
+    brancherSurvolModules(carte as never, { layoutMode: true, obstacleMode: false, layoutState: {} } as never, (p) => p as number, () => 'Module 1', bulle);
+    const survoler = (buttons: number) => ecouteurs.get('mousemove')!({ point: 0, originalEvent: { clientX: 40, clientY: 30, buttons } });
+    const cause = () => hote.querySelector<HTMLElement>('#rp9-glisse-cause')!;
+    survoler(0);
+    expect(bulle.texte()).toBe('Module 1');
+    survoler(1); // bouton tenu : un glissé
+    expect(bulle.texte()).toBe('');
+    survoler(0);
+    afficherCauseGlisse(carte, 'Ici : il chevaucherait un autre panneau.', { x: 40, y: 30 }); // le refus arrive : la bulle de survol s'efface
+    expect(bulle.texte()).toBe('');
+    survoler(0); // et ne revient pas tant qu'il est affiché
+    expect(bulle.texte()).toBe('');
+    expect(cause().hidden).toBe(false);
+    afficherCauseGlisse(carte, null);
+    survoler(0);
+    expect(bulle.texte()).toBe('Module 1');
+    hote.remove();
   });
 
   // Le branchement DANS L'ENTRÉE (`roof-tool-pro11.ts`) : l'outil réel est monté, l'affectation passe par la méthode
@@ -648,6 +674,25 @@ describe('ACAL2051 — l’avis d’ombrage publie la perte du retrait, sa saiso
     expect(bloc.dataset.ombreSaison).toBe('hiver'); // le mois le plus masqué, par la table unique mois → saison
     const heure = Number(bloc.dataset.ombreHeure);
     expect(Number.isInteger(heure) && heure >= 6 && heure < 12).toBe(true); // le matin, à l'horloge
+  });
+
+  // Lot 73 (d) — deux pans : la cheminée est sur le pan 1, le pan 2 actif n'a aucune obstruction. L'écran disait « aucune
+  // obstruction n'a été saisie » ; il dit qu'il y en a sur le reste du toit et qu'elles n'entrent pas dans le calcul de ce pan.
+  it('Lot 73 (d) — obstruction sur un autre pan : la phrase la compte et ne prétend pas qu’aucune n’a été saisie', () => {
+    const lire = (ctx: Ctx) => {
+      const { ui, bloc } = ouvrir(ctx);
+      return [bloc.textContent, document.getElementById('rp9-shade-hours')?.textContent, ui.moduleShadeTooltip(0) ?? ''];
+    };
+    const ctx = hiverLeMatin();
+    const pan2 = { id: 'z2', label: 'Pan 2', vertices: ctx.vertices, obstacles: [], buildingId: null };
+    Object.assign(ctx, { areas: [...ctx.areas, pan2], activeAreaId: 'z2', obstacles: [], activeArea: () => pan2, layoutPlan: null });
+    for (const texte of lire(ctx)) {
+      expect(texte).toContain('aucune obstruction sur ce pan ; 1 sur le reste du toit');
+      expect(texte).not.toContain('aucune obstruction n’a été saisie');
+    }
+    const vide = hiverLeMatin(); // aucune obstruction nulle part : la phrase d'origine reste
+    Object.assign(vide, { areas: [{ ...vide.areas[0], obstacles: [] }], obstacles: [], layoutPlan: null });
+    for (const texte of lire(vide)) expect(texte).toContain('aucune obstruction n’a été saisie');
   });
 
   it('ACAL2051 — persistance : rouvrir rend les mêmes clés ; le seuil retiré, le rendu suivant les efface (recalculées, jamais gardées)', () => {
@@ -1050,6 +1095,22 @@ describe('Rejeu 23 — chaque carte de l’étape Panneaux annonce ce que son cl
       expect(annonces.max).toBeGreaterThan(0);
       expect(cliquer(t.cible)).toBe(annonces.facture);
       expect(cliquer(400)).toBe(annonces.max);
+    });
+  }
+  // O106-3 — une famille de L voisins : le gagnant résolu pour la cible posait jusqu'à 3 panneaux de moins que l'annonce, soit
+  // parce que le solveur ignorait l'écart entre modules, soit (écart d'usine) parce qu'il préférait un panneau de moins, mieux orienté.
+  for (const { l, h, ecart, cibles } of [
+    { l: 11.8, h: 10, ecart: 0.1, cibles: [14, 17] }, { l: 12, h: 10, ecart: 0.1, cibles: [14, 17, 19] },
+    { l: 12.2, h: 10.2, ecart: 0.1, cibles: [14, 17] }, { l: 12, h: 10, ecart: undefined, cibles: [14, 17] },
+    { l: 12.4, h: 9.8, ecart: 0, cibles: [17] },
+  ]) {
+    it(`toit en L de ${l} × ${h} m, écart entre modules ${ecart ?? 'd’usine'} : chaque cible pose son annonce`, () => {
+      for (const cible of cibles) {
+        const { annonces, cliquer } = toit([ptM(0, 0), ptM(l, 0), ptM(l, 4), ptM(5, 4), ptM(5, h), ptM(0, h)], { colGapM: ecart }, cible);
+        expect(annonces.max).toBeGreaterThan(0);
+        expect([cible, cliquer(cible)]).toEqual([cible, annonces.facture]);
+        expect([cible, cliquer(400)]).toEqual([cible, annonces.max]);
+      }
     });
   }
   it('la cheminée retire bien des emplacements (le troisième toit porte un obstacle réel)', () => {

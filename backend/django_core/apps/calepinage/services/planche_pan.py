@@ -26,6 +26,9 @@ from core.calepinage.geometrie import point_dans_polygone
 
 from .chaines import COULEUR_NON_AFFECTE
 from .planche_chaines import _boite_du_texte, ecarter_du_cadre, reporter_hors_du_cadre
+from .planche_mentions import (
+    NOMS_D_OBSTACLES, _coins_d_obstacle, _cotes_d_obstacle, _dessin_d_obstacle, _noms_des_obstacles,
+)
 from .planche import (
     GRIS_PAN, GRIS_TEXTE, MENTION_NON_CHAINE, NOIR, ORANGE,
     TRAIT_COTE, TRAIT_MODULE, TRAIT_PAN, PlancheRefusee, _barre_echelle_svg, _cote_horizontale,
@@ -111,7 +114,8 @@ def _chaines_du_pan(modules_du_pan, modules, entrees, pans):
             'bouts': (tous[0] is lot[0] and publies[0],
                       tous[-1] is lot[-1] and publies[1]),
             'seul': len(tous) < 2,
-            'chaine': chaine, 'couleur': lot[0]['couleur'], 'modules': lot,
+            'chaine': chaine, 'chaine_affichee': lot[0].get('chaine_affichee', chaine),
+            'couleur': lot[0]['couleur'], 'modules': lot,
             'total': totaux.get(chaine), 'suite': [noms.get(c, c)
                                                    for c in autres]})
     return sortie
@@ -239,7 +243,7 @@ def _colonne_de_legende(chaines, sans_chaine):
     for chaine in chaines:
         nombre = len(chaine['modules'])
         lignes.append((chaine['couleur'], 'Chaîne %s — %d module%s sur ce pan'
-                       % (chaine['chaine'], nombre,
+                       % (chaine.get('chaine_affichee', chaine['chaine']), nombre,
                           '' if nombre < 2 else 's')))
         if chaine['suite']:
             lignes.append((None, '   suite sur %s'
@@ -270,6 +274,8 @@ MENTION_PROJECTION = ('Distances mesurées en plan, projection horizontale '
                       'du pan')
 MOTIF_SANS_ORIENTATION = ('orientation du module non enregistrée : '
                           'distances non calculées')
+MOTIF_SANS_DIMENSIONS = ('dimensions du module non enregistrées : '
+                         'distances non calculées')
 #: Les quatre sens de mesure (repère local : le nord est +y, l'est +x).
 SENS_DE_MESURE = (('N', (0.0, 1.0)), ('S', (0.0, -1.0)),
                   ('E', (1.0, 0.0)), ('O', (-1.0, 0.0)))
@@ -322,7 +328,7 @@ def _distances_aux_rives(pan, modules_du_pan):
     if not modules_du_pan:
         return {}, ''
     if any(m['coins'] is None for m in modules_du_pan):
-        return {}, MOTIF_SANS_ORIENTATION
+        return {}, MOTIF_SANS_ORIENTATION if pan.get('module_m') else MOTIF_SANS_DIMENSIONS
     sommets = [coin for m in modules_du_pan for coin in m['coins']]
     sortie = {}
     for cote, sens in SENS_DE_MESURE:
@@ -605,13 +611,19 @@ def _valeur_hors_du_cadre(trace, lx, ly, nombre, tournee, numeros, segments, pol
         return '<text x="%s" y="%s"%s>' % (_n(x), _n(y), corps)
 
     trace = re.sub(r'<text x="([^"]*)" y="([^"]*)"([^>]*)>', reposer, trace, 1)
-    trace += ('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="%s" stroke-dasharray="0.8 0.8" />'
-              % (_n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), NOIR, _n(TRAIT_COTE)))
+    trace += ('<line x1="%s" y1="%s" x2="%s" y2="%s"%s stroke="%s" stroke-width="%s"%s />'
+              % (_n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), _MARQUE_RAPPEL, NOIR, _n(TRAIT_COTE),
+                 _POINTILLE_RAPPEL))
     return trace, lettre[0], lettre[3]
 
 
-_RAPPEL = re.compile(r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"( stroke="[^"]*" stroke-width="[^"]*"'
-                     r' stroke-dasharray="0\.8 0\.8" />)')
+# ACAL2162 — le trait de rappel porte une marque explicite (sans effet sur le rendu) : pointillé ou plein, il se
+# retrouve sans deviner sa forme.
+_MARQUE_RAPPEL = ' data-rappel="1"'
+_POINTILLE_RAPPEL = ' stroke-dasharray="0.8 0.8"'
+_RAPPEL = re.compile(r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"( data-rappel="1" stroke="[^"]*"'
+                     r' stroke-width="[^"]*")(?: stroke-dasharray="0\.8 0\.8")? />')
+_RAPPEL_LISIBLE_MM = 4.0
 
 
 def _relier_le_rappel(groupe):
@@ -627,8 +639,10 @@ def _relier_le_rappel(groupe):
     boite = _boite_du_texte(dict(re.findall(r'([\w-]+)="([^"]*)"', valeur.group(1))), valeur.group(2))
     ancre = (float(rappel.group(1)), float(rappel.group(2)))
     bout = (min(max(ancre[0], boite[0]), boite[2]), min(max(ancre[1], boite[1]), boite[3]))
-    neuf = '<line x1="%s" y1="%s" x2="%s" y2="%s"%s' % (
-        _n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), rappel.group(5))
+    # ACAL2162 (763) — un pointillé 0,8 / 0,8 de moins de _RAPPEL_LISIBLE_MM n'est qu'un tiret : trait plein.
+    pointille = _POINTILLE_RAPPEL if math.hypot(bout[0] - ancre[0], bout[1] - ancre[1]) >= _RAPPEL_LISIBLE_MM else ''
+    neuf = '<line x1="%s" y1="%s" x2="%s" y2="%s"%s%s />' % (
+        _n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), rappel.group(5), pointille)
     return groupe[:rappel.start()] + neuf + groupe[rappel.end():]
 
 
@@ -745,7 +759,6 @@ def _cotes_sur_la_feuille(distances, zones, vers_feuille, numeros, fixes, module
                                                    autres)
         else:
             trace, lx, ly = _cote_verticale_hors_des_numeros(trace, lx, ly, obstacles, fixes + autres, modules, autres)
-        posees += [b for b in _boites_des_textes(trace)] + [_boite_de_texte(lx, ly, 3.2, 1)]
         traits[cote] = _traits_de_cote(trace)  # Lot 69 — y compris le trait de rappel d'une valeur sortie du cadre
         groupe = ecarter_du_cadre(
             '<g data-cote="%s">%s<text x="%s" y="%s" font-size="3.2" font-weight="bold" fill="%s">%s'
@@ -754,23 +767,33 @@ def _cotes_sur_la_feuille(distances, zones, vers_feuille, numeros, fixes, module
             and boite[3] <= FORMAT_A4_MM[1] and _libre(boite, obstacles, fixes + autres, modules))
         # Lot 69 (D6) — sans place libre à la taille normale : la lettre passe dans la marge de la feuille, la valeur
         # est lue dans la légende des mesures.
-        morceaux.append(_relier_le_rappel(reporter_hors_du_cadre(
+        posees += [b for b in _boites_des_textes(trace)] + [_boite_de_texte(lx, ly, 3.2, 1)]
+        morceau = _relier_le_rappel(reporter_hors_du_cadre(
             groupe, CADRE_DESSIN_MM, cote,
             lambda boite: 1.0 <= boite[0] and boite[2] <= COLONNE_X_MM - 1.0 and 0.0 <= boite[1]
-            and boite[3] <= FORMAT_A4_MM[1])))
+            and boite[3] <= FORMAT_A4_MM[1]))
+        # P102-22 — ET là où ils FINISSENT (après l'écartement du cadre) : la cote suivante s'écrivait sur la valeur
+        # que le cadre avait fait descendre.
+        posees += [_boite_du_texte(dict(re.findall(r'([\w-]+)="([^"]*)"', m.group(1))), m.group(2))
+                   for m in re.finditer(r'<text ([^>]*)>([^<]*)</text>', morceau)]
+        morceaux.append(morceau)
     return morceaux + des_zones
+
+
+#: ACAL2172 — la légende écrit le sens en toutes lettres ; le dessin garde la lettre.
+SENS_EN_TOUTES_LETTRES = {'N': 'Nord', 'S': 'Sud', 'E': 'Est', 'O': 'Ouest'}
 
 
 def _lignes_de_mesures(distances, motif, zones):
     lignes = [(None, MENTION_PROJECTION)]
     if motif:
         lignes.append((None, motif))
-    lignes += [(None, '%s : %s' % (cote, texte_de_longueur(m['distance'])))
+    lignes += [(None, '%s : %s' % (SENS_EN_TOUTES_LETTRES.get(cote, cote), texte_de_longueur(m['distance'])))
                for cote, m in distances.items()]
     for zone in zones:
-        nom = zone['libelle'] or zone['repere']
-        texte = 'Zone interdite %s : %s × %s' % (
-            nom, texte_de_longueur(zone['largeur_m']),
+        # P97-03 — ni le nom d'atelier ni « interdite » sur la feuille remise.
+        texte = 'Zone laissée libre : %s × %s' % (
+            texte_de_longueur(zone['largeur_m']),
             texte_de_longueur(zone['hauteur_m']))
         if zone['recouvre']:
             texte += ' — recouvre un module'
@@ -778,6 +801,38 @@ def _lignes_de_mesures(distances, motif, zones):
             texte += ' — à %s du module le plus proche' % texte_de_longueur(
                 zone['distance_m'])
         lignes.append((None, texte))
+    return lignes
+
+
+#: P102-20 — au-delà, la colonne A4 déborderait : le reste est compté, pas tu.
+_OBSTACLES_COTES_MAXI = 5
+
+
+def _cotes_des_obstacles(pan, obstacles):
+    """P102-20 — chaque obstacle du pan : son emprise et ses distances aux
+    bords, mesurées comme celles des modules (``_distances_aux_rives``)."""
+    lignes = []
+    for obstacle in obstacles[:_OBSTACLES_COTES_MAXI]:
+        distances, _motif = _distances_aux_rives(
+            pan, [{'coins': _coins_d_obstacle(obstacle)}])
+        texte = '%s %s' % (NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle'),
+                           _cotes_d_obstacle(obstacle))
+        if obstacle.get('provenance') not in ('RELEVE', 'MESURE', ''):
+            texte += ', à confirmer'
+        if not all(point_dans_polygone(coin, pan['points'])
+                   for coin in _coins_d_obstacle(obstacle)):
+            # Un coin de son emprise hors du pan : le rayon tiré vers une rive toucherait
+            # la rive d'en face, et la feuille imprimerait une fausse cote. L'emprise est un
+            # rectangle : un obstacle rond peut y être sans dépasser, d'où « au ras ».
+            texte += ' ; au ras du bord du pan ou au-delà, non coté'
+        elif distances:
+            texte += ' ; aux bords : ' + ', '.join(
+                '%s %s' % (cote, texte_de_longueur(m['distance']))
+                for cote, m in distances.items())
+        lignes.append((None, texte))
+    reste = len(obstacles) - _OBSTACLES_COTES_MAXI
+    if reste > 0:
+        lignes.append((None, 'Autres obstacles non cotés ici : %d' % reste))
     return lignes
 
 
@@ -933,8 +988,15 @@ def _pied_a4(texte):
             for rang, ligne in enumerate(lignes) if texte]
 
 
+def _obstacle_du_pan(obstacle, pan, pans):
+    """D-ACAL-317 — le pan qui contient son centre ; centre hors de tout pan : le pan qui l'a déclaré."""
+    centre = (obstacle['x'] + obstacle['largeur'] / 2.0, obstacle['y'] + obstacle['hauteur'] / 2.0)
+    contenants = [p['repere'] for p in pans if point_dans_polygone(centre, p['points'])]
+    return pan['repere'] in (contenants or [obstacle.get('pan')])
+
+
 def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
-                    fixation=None, reperes=(), hors_pan=()):
+                    fixation=None, reperes=(), hors_pan=(), obstacles=()):
     """Le SVG A4 d'UN pan posé."""
     from .documents.plan_cablage import LEGENDE_SENS
 
@@ -958,15 +1020,26 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
         _polygone(pan['points'], vers_feuille, contour=NOIR,
                   remplissage=GRIS_PAN, trait=TRAIT_PAN),
     ]
+    # P96-12 — les obstacles du pan, dessinés et nommés comme sur l'A3.
+    obstacles_du_pan = [o for o in obstacles if _obstacle_du_pan(o, pan, pans)]
+    for obstacle in obstacles_du_pan:
+        corps.append(_dessin_d_obstacle(obstacle, vers_feuille,
+                                        contour=NOIR, remplissage='#ffffff'))
     positions = _positions_des_numeros(modules_du_pan, chaines, vers_feuille)
     corps += [_forme_du_module(m, vers_feuille) for m in modules_du_pan]
     contour = [vers_feuille(p) for p in pan['points']]
     # ACAL2162 — le titre de la page est une zone réservée : aucune valeur ni lettre de cote n'y est posée.
     reserve = [_boite_de_texte(10.0, 14.0, 6.0, len(titre) + 2)]
+    noms, boites_des_noms = _noms_des_obstacles(
+        obstacles_du_pan, vers_feuille, [[vers_feuille(c) for c in m['coins']] for m in modules_du_pan if m['coins']],
+        reserve)
+    corps += noms  # après les modules : jamais recouverts
+    reserve += boites_des_noms  # aucune valeur de cote sur un nom d'obstacle
     corps += _cotes_dessinees(distances, cotes_de_zones, vers_feuille,
                               _numeros_de_modules(modules_du_pan, vers_feuille, positions) + reserve,
                               list(zip(contour, contour[1:] + contour[:1])),
-                              [[vers_feuille(c) for c in m['coins']] for m in modules_du_pan if m['coins']])
+                              [[vers_feuille(c) for c in m['coins']] for m in modules_du_pan if m['coins']]
+                              + [[vers_feuille(c) for c in _coins_d_obstacle(o)] for o in obstacles_du_pan])
     for chaine in chaines:
         corps += _reperes_de_chaine(chaine, vers_feuille)
     # ACAL1719 — les numéros APRÈS les flèches (et leur fond) : aucune flèche, la leur ou celle d'une autre chaîne,
@@ -979,6 +1052,14 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
            for chaine in chaines):
         lignes.append((None, LEGENDE_SENS))
     lignes += _lignes_de_mesures(distances, motif, cotes_de_zones)
+    lignes += _cotes_des_obstacles(pan, obstacles_du_pan)
+    # P96-17/25 — les repères sont stables (panneau n°N) : une suite à trous,
+    # ou répétée d'un pan à l'autre, est annoncée.
+    numeros = sorted(_numero(m) for m in modules_du_pan)
+    if numeros and (numeros != sorted(str(i + 1) for i in range(len(numeros)))
+                    or sum(1 for p in pans if p['modules']) > 1):
+        lignes.append((None, '%d panneau%s ; repères propres à ce pan'
+                       % (len(numeros), 'x' if len(numeros) > 1 else '')))
     lignes += _encart_fixation(fixation)
     lignes += _legende_des_reperes(reperes, hors_pan)
     _verifier_absence_d_argent('\n'.join(t for _c, t in lignes))
@@ -1013,7 +1094,8 @@ def _svgs_de_pans(roof_layout, affectation, *, pied='', fixation=None):
                             geometrie.get('zones_interdites') or (),
                             (fixation or {}).get(pan['repere']),
                             par_pan.get(pan['repere'], ()),
-                            hors_pan if pan is garnis[-1] else ())
+                            hors_pan if pan is garnis[-1] else (),
+                            geometrie.get('obstacles') or ())
             for pan in garnis]
 
 

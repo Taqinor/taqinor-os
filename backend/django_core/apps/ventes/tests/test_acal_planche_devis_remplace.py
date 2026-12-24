@@ -101,12 +101,10 @@ class PlancheDevisRemplace(TestCase):
             self.v1.pk, self.company)
         self.assertEqual(figee['source'], 'version')
         self.assertEqual(figee['roof_layout'], _conception(2))
-        pied = calepinage_services.texte_d_empreinte(
-            figee['layout_hash'], '', None)
         attendu = _svg_planche_inline(calepinage_services.rendre_planche_svg(
-            self.c, pied=pied, document=_conception(2)))
+            self.c, piece_client=True, document=_conception(2)))
         courante = _svg_planche_inline(calepinage_services.rendre_planche_svg(
-            self.c, pied=pied))
+            self.c, piece_client=True))
         self.assertNotEqual(attendu, courante)
         self.assertEqual(apres['calepinage_svg'], attendu)
         # Règle #4 : aucun statut écrit par le rendu.

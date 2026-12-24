@@ -48,6 +48,7 @@ from .acal_livrables_helpers import (
 )
 from .test_cal171_planche import LAYOUT
 from .test_cal173_empreinte import MOMENT, FauxCalepinage
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 RACINE_APP = pathlib.Path(__file__).resolve().parents[1]
 RESULTAT = json.loads(
@@ -94,10 +95,10 @@ class AucunMontantTest(SimpleTestCase):
 
 
 class EmpreinteEtCheminTest(SimpleTestCase):
-    def test_le_plan_de_pose_porte_l_empreinte_du_calepinage(self):
+    def test_r92_10_le_plan_de_pose_tait_l_empreinte_technique(self):
         svg = plan_de_pose_svg(calepinage_de_pose())
-        self.assertIn('calepinage aaaaaaaaaaaa', svg)
-        self.assertIn('moteur calepinage-1.0.0', svg)
+        self.assertNotIn('aaaaaaaaaaaa', svg)
+        self.assertNotIn('moteur ', svg)
 
     def test_le_titre_nomme_la_piece(self):
         svg = plan_de_pose_svg(calepinage_de_pose())
@@ -499,7 +500,7 @@ class FeuilleDePanTest(SimpleTestCase):
         with patch_materiel():
             _, pages = feuilles_de_pans(calepinage, moment=MOMENT)
             pied = pied_du_calepinage(calepinage, moment=MOMENT)
-        self.assertIn('calepinage', pied)
+        self.assertIn(MOMENT.strftime('%d/%m/%Y'), pied)
         for ligne in pied.splitlines():
             self.assertIn(escape(ligne), pages)
 
@@ -857,15 +858,16 @@ class FeuilleCoteeTest(SimpleTestCase):
         zone = {'repere': 'ZONE-1', 'libelle': 'Cheminee', 'nature': '',
                 'points': [(4.0, 1.0), (6.0, 1.0), (6.0, 2.0), (4.0, 2.0)]}
         svg = _feuille_de_pan(pan, modules, [], [pan], '', [zone])
-        for cote, valeur in (('N', '0,50 m'), ('S', '0,60 m'),
-                             ('E', '0,40 m'), ('O', '0,30 m')):
+        for cote, nom, valeur in (('N', 'Nord', '0,50 m'), ('S', 'Sud', '0,60 m'),
+                                  ('E', 'Est', '0,40 m'), ('O', 'Ouest', '0,30 m')):
             self.assertIn('data-cote="%s"' % cote, svg)
             # Lot 69 D6 : la valeur est dessinée si une place existe, et toujours lue dans la légende des mesures.
-            self.assertIn('%s : %s' % (cote, valeur), texte_de_svg(svg))
+            self.assertIn('%s : %s' % (nom, valeur), texte_de_svg(svg))
         self.assertIn('Distances mesurées en plan, projection horizontale '
                       'du pan', texte_de_svg(svg))
-        self.assertIn('Cheminee', svg)
-        self.assertIn('2,00 m', svg)
+        # P97-03 (6c4b070e8b) : la zone est mesurée, son nom d'atelier tu.
+        self.assertNotIn('Cheminee', svg)
+        self.assertIn('Zone laissée libre : 2,00 m × 1,00 m', texte_de_svg(svg))
 
     def test_champ_au_contact_quatre_lettres_distinctes_dans_la_feuille(self):
         """ACAL1712 — champ au contact des rives ouest et nord : quatre cotes
@@ -880,10 +882,13 @@ class FeuilleCoteeTest(SimpleTestCase):
                        modules_aux_marges(pan, [(0.55, 5.15), (1.65, 5.15)]))]
         svg = _feuille_de_pan(pan, modules, [], [pan], '', [])
         texte = texte_de_svg(svg)
-        for ligne in ('N : 0,00 m', 'O : 0,00 m', 'E : 7,80 m', 'S : 4,30 m'):
+        for ligne in ('Nord : 0,00 m', 'Ouest : 0,00 m', 'Est : 7,80 m', 'Sud : 4,30 m'):
             self.assertIn(ligne, texte)
         self.assertNotIn('−0,00', texte)
         self.assertNotIn('-0,00', texte)
+        # ACAL2172 — la légende est en toutes lettres, la lettre seule reste sur le dessin.
+        for ancien in ('N : 0,00 m', 'O : 0,00 m', 'E : 7,80 m', 'S : 4,30 m'):
+            self.assertNotIn('>%s<' % ancien, svg)
         lettres = dict(
             (cote, (float(x), float(y))) for cote, x, y in re.findall(
                 r'<g data-cote="(\w)">.*?<text x="([-\d.]+)" y="([-\d.]+)" '
@@ -924,7 +929,7 @@ class FeuilleCoteeTest(SimpleTestCase):
             'vertices': [[-7.59995, 33.50005], [-7.59992, 33.50005],
                          [-7.59992, 33.50007], [-7.59995, 33.50007]]}]
         texte = texte_de_svg(_svgs_de_pans(layout, [])[0])
-        self.assertRegex(texte, r'Zone interdite Edicule : \d+,\d{2} m × '
+        self.assertRegex(texte, r'Zone laissée libre : \d+,\d{2} m × '
                                 r'\d+,\d{2} m — à \d+,\d{2} m du module')
 
     def test_acal591_la_feuille_dit_qu_une_zone_recouvre_un_module(self):
@@ -1189,17 +1194,22 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
 
     def pan_plein(self, rng, azimut=180.0):
         """Lot 69 — un pan de taille tirée dont les modules (grille) touchent les rives : ``(svg, modules)``."""
-        from apps.calepinage.services.planche_pan import _feuille_de_pan
-
         pose = rng.choice(['portrait', 'landscape'])
         demi = (0.55, 0.85) if pose == 'portrait' else (0.85, 0.55)
         largeur, hauteur = round(rng.uniform(1.3, 16), 2), round(rng.uniform(3, 12), 2)
-        pan = dict(pan_de_10_sur_6(pose), azimut_deg=azimut,
-                   points=[(0, 0), (largeur, 0), (largeur, hauteur), (0, hauteur)])
         colonnes = min(max(1, int(largeur // (2 * demi[0]))), rng.randint(1, 6))
         rangees = min(max(1, int(hauteur // (2 * demi[1]))), rng.randint(1, 5))
         ox = rng.choice([0, 0, largeur - colonnes * 2 * demi[0]])
         oy = rng.choice([0, 0, hauteur - rangees * 2 * demi[1]])
+        return self.pan_grille(pose, largeur, hauteur, colonnes, rangees, ox, oy, azimut)
+
+    def pan_grille(self, pose, largeur, hauteur, colonnes, rangees, ox, oy, azimut):
+        """ACAL2162 — le pan rectangulaire et sa grille de modules donnés, sans tirage : ``(svg, modules)``."""
+        from apps.calepinage.services.planche_pan import _feuille_de_pan
+
+        demi = (0.55, 0.85) if pose == 'portrait' else (0.85, 0.55)
+        pan = dict(pan_de_10_sur_6(pose), azimut_deg=azimut,
+                   points=[(0, 0), (largeur, 0), (largeur, hauteur), (0, hauteur)])
         centres = [(round(ox + demi[0] * (2 * i + 1), 3), round(oy + demi[1] * (2 * j + 1), 3))
                    for i in range(colonnes) for j in range(rangees)]
         modules = [dict(m, pan='z1', chaine=None, couleur=None, rang=None, module='z1#%d' % (i + 1))
@@ -1253,7 +1263,7 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
         restes, avec_rappel = [], 0
         for k in range(40):
             svg, _nombre = self.pan_plein(rng)
-            avec_rappel += 'stroke-dasharray="0.8 0.8"' in svg
+            avec_rappel += 'data-rappel="1"' in svg
             reste = self.problemes_de_cotes(svg)
             if reste:
                 restes.append((k, reste))
@@ -1289,7 +1299,7 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
         for _ in range(40):
             svg, _nombre = self.pan_plein(rng)
             for groupe in re.findall(r'<g data-cote="\w">.*?</g>', svg):
-                if 'stroke-dasharray="0.8 0.8"' not in groupe:
+                if 'data-rappel="1"' not in groupe:
                     continue
                 lignes = re.findall(r'<line [^>]*>', groupe)
                 self.assertEqual(len(lignes), 2, groupe)
@@ -1299,12 +1309,13 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
     def test_lot70_acal2162_cote_sortie_du_cadre_ni_sur_le_titre_ni_sur_la_rose_et_rappel_continu(self):
         """ACAL2162 — pour quatre orientations (les quatre cotes), aucune boîte de lettre ou de valeur ne recoupe le
         titre de la page ni la rose des vents ; le trait de rappel va, sans coupure, du trait de la cote au bord de
-        la boîte de sa valeur (écart de 0,6 mm au plus)."""
+        la boîte de sa valeur (écart de 0,6 mm au plus). Le rappel se trouve par sa marque ``data-rappel`` : pointillé
+        (4 mm et plus) ou plein (plus court), les deux formes sont couvertes."""
         import random
 
         titre = next(b for b in boites_de_textes(self.pan_plein(random.Random(7))[0]) if b[4].endswith('plan de pose'))
         rose = (270.0, 148.0, 290.0, 168.0)  # la flèche (x = 281, y = 150 à 162) et sa lettre N
-        fautes, rappels = [], 0
+        fautes, rappels, formes = [], 0, set()
         for azimut in (0.0, 90.0, 180.0, 270.0):
             rng = random.Random(7)
             for k in range(40):
@@ -1315,11 +1326,15 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
                         for nom, zone in (('titre', titre[:4]), ('rose', rose)):
                             if boite[0] < zone[2] and zone[0] < boite[2] and boite[1] < zone[3] and zone[1] < boite[3]:
                                 fautes.append((azimut, k, nom, boite[4]))
-                    rappel = re.findall(r'<line ([^>]*stroke-dasharray[^>]*)>', groupe)
+                    rappel = re.findall(r'<line ([^>]*data-rappel="1"[^>]*)>', groupe)
                     if not rappel:
                         continue
                     rappels += 1
+                    formes.add('stroke-dasharray' in rappel[0])
                     a = {n: float(v) for n, v in re.findall(r'([xy]\d)="([^"]*)"', rappel[0])}
+                    longueur = math.hypot(a['x2'] - a['x1'], a['y2'] - a['y1'])
+                    if (longueur < 4.0) == ('stroke-dasharray' in rappel[0]):  # < 4 mm plein, pointillé >= 4 mm
+                        fautes.append((azimut, k, 'rappel de %.2f mm, forme contraire' % longueur, rappel[0]))
                     valeur = next((b for b in boites if b[4].endswith(' m')), None)
                     if valeur is None:
                         fautes.append((azimut, k, 'rappel sans valeur', groupe))
@@ -1330,7 +1345,22 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
                     if ecart > 0.6:
                         fautes.append((azimut, k, 'rappel coupé de %.1f mm' % ecart, valeur[4]))
         self.assertEqual(fautes, [])
-        self.assertGreater(rappels, 0)
+        self.assertEqual(formes, {True, False})
+
+    def test_lot72_acal2162_un_rappel_court_est_un_trait_plein_jusqu_a_sa_valeur(self):
+        """ACAL2162 (763, « 0,50 m ») — un rappel pointillé (0,8 / 0,8) de moins de 4 mm n'est qu'un tiret, illisible :
+        un rappel court est tracé en trait plein, du trait de sa cote jusqu'à la boîte de sa valeur. Cas fixe, sans
+        tirage : pan de 3,04 × 6,76 m plein sud, 2 × 2 modules portrait au coin, rappel de la cote sud ≈ 1 mm."""
+        svg, _nombre = self.pan_grille('portrait', 3.04, 6.76, 2, 2, 0, 0, 180.0)
+        groupe = re.search(r'<g data-cote="\w">(?:(?!</g>).)*data-rappel="1".*?</g>', svg).group(0)
+        rappel = re.findall(r'<line ([^>]*data-rappel="1"[^>]*)>', groupe)
+        self.assertEqual(len(rappel), 1, groupe)
+        a = {n: float(v) for n, v in re.findall(r'([xy]\d)="([^"]*)"', rappel[0])}
+        self.assertLess(math.hypot(a['x2'] - a['x1'], a['y2'] - a['y1']), 4.0, rappel[0])
+        self.assertNotIn('stroke-dasharray', rappel[0])
+        valeur = next(b for b in boites_de_textes(groupe) if b[4].endswith(' m'))
+        self.assertTrue(valeur[0] - 0.01 <= a['x2'] <= valeur[2] + 0.01
+                        and valeur[1] - 0.01 <= a['y2'] <= valeur[3] + 0.01, (a, valeur))
 
     def test_lot69_aucune_cote_ni_lettre_dans_la_colonne_de_la_legende(self):
         """Lot 69 — ACAL1935 : une cote sur un pan qui remplit la largeur du dessin (valeur et lettre poussées vers
@@ -1614,10 +1644,11 @@ class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
     # (modules, par chaine, colonnes) : 5 chaines de 6 (le cas rejoue), une chaine de 3 et une de 9.
     CAS = ((30, 6, 3), (30, 6, 10), (15, 3, 5), (18, 9, 6), (18, 9, 3))
 
-    def svg(self, nombre, par_chaine, colonnes):
+    def svg(self, nombre, par_chaine, colonnes, *, ordre_saisi=False):
         from apps.calepinage.services.planche_pan import _svgs_de_pans
 
-        feuilles = _svgs_de_pans(layout_en_grille(nombre, colonnes), chaines_de(nombre, par_chaine), pied='x')
+        table = chaines_de(nombre, par_chaine)
+        feuilles = _svgs_de_pans(layout_en_grille(nombre, colonnes), table[::-1] if ordre_saisi else table, pied='x')
         self.assertEqual(len(feuilles), 1)
         return feuilles[0]
 
@@ -1639,9 +1670,12 @@ class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
         return traces, numeros
 
     def test_acal1719_aucun_numero_cache_par_une_fleche_de_chaine(self):
-        for nombre, par_chaine, colonnes in self.CAS:
-            with self.subTest(modules=nombre, par_chaine=par_chaine, colonnes=colonnes):
-                traces, numeros = self.fleches_et_numeros(self.svg(nombre, par_chaine, colonnes))
+        # P100-11 — tracée de voisin en voisin, une chaîne de 3 en rangées de 5 ne croise plus aucun
+        # numéro : c'est un ordre SAISI (table rangée autrement, gardée telle quelle) qui en croise encore.
+        for nombre, par_chaine, colonnes, ordre_saisi in [cas + (False,) for cas in self.CAS] + [(15, 3, 5, True)]:
+            with self.subTest(modules=nombre, par_chaine=par_chaine, colonnes=colonnes, ordre_saisi=ordre_saisi):
+                traces, numeros = self.fleches_et_numeros(
+                    self.svg(nombre, par_chaine, colonnes, ordre_saisi=ordre_saisi))
                 self.assertEqual(len(traces), nombre // par_chaine)
                 self.assertEqual(len(numeros), nombre)
                 croises = 0
@@ -1658,7 +1692,8 @@ class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
                                         and fond[2] >= boite[2] and fond[3] >= boite[3],
                                         'le fond du numero %s ne couvre pas sa boite' % texte)
                 # le cas rejoue : des fleches croisent bien des numeros (le test n'est pas vide).
-                if (nombre, par_chaine, colonnes) in ((30, 6, 3), (15, 3, 5), (18, 9, 6)):
+                if (nombre, par_chaine, colonnes, ordre_saisi) in (
+                        (30, 6, 3, False), (15, 3, 5, True), (18, 9, 6, False)):
                     self.assertGreater(croises, 0)
 
     def test_acal1719_les_numeros_sont_tous_apres_toutes_les_fleches(self):
@@ -1668,7 +1703,7 @@ class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
                 self.assertGreater(min(rang for rang, _b, _f, _t in numeros), max(rang for rang, _t in traces))
 
     def test_acal1719_le_plan_de_cablage_garde_sa_fleche(self):
-        """Le plan de cablage n'est pas touche : fleche foncee sur liseré clair par chaine, aucun fond de numero."""
+        """Fleche foncee sur liseré clair par chaine ; P102-15 : chaque module porte son numero."""
         from apps.calepinage.services.documents.plan_cablage import _plan_de_cablage, _svg_de_plan_cablage
 
         plan = _plan_de_cablage(layout_en_grille(30, 3), chaines_de(30, 6))
@@ -1679,7 +1714,7 @@ class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
             self.assertEqual(re.findall(r'<polyline[^>]*stroke="([^"]+)"[^>]*stroke-width="([^"]+)"', groupe),
                              [('#ffffff', '2.4'), ('#111111', '1.2')])
             self.assertEqual(groupe.count('<polygon'), 1)
-        self.assertNotIn('fond-numero', svg)
+        self.assertEqual(svg.count('class="fond-numero"'), 30)
 
 
 class PlancheTeinteeParChaineTest(SimpleTestCase):

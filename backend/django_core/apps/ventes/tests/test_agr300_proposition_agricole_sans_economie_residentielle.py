@@ -12,13 +12,17 @@ jamais mocké) ; un devis résidentiel garde ses chiffres (non-régression).
 """
 import json
 import uuid
+from datetime import timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import Client as DjangoClient, SimpleTestCase, TestCase
+from django.utils import timezone
 
 from apps.crm.models import Client
 from apps.stock.models import Produit
+from apps.ventes.domain import regles_calcul
 from apps.ventes.models import Devis, LigneDevis, ShareLink
 from apps.ventes.public_views import (
     BLOCS_ECONOMIES_RESIDENTIELLES, CLES_ECONOMIES_RESIDENTIELLES,
@@ -133,7 +137,9 @@ class Agr300PropositionReelleTests(TestCase):
         phrase d'hypothèse du kit ni l'alerte interne n'atteignent la charge
         utile publique ; l'alerte publiable au client, la ligne du kit et la
         synthèse que lit la page restent servies ; l'étude stockée reste
-        intacte (écrans internes)."""
+        intacte (écrans internes). Constat D7 : la note « champ hors de la
+        bande usuelle » n'est retirée que des devis envoyés après la mise en
+        service du retrait — le cas de ce devis."""
         phrase = ('Calibre du disjoncteur AC déduit des 7,5 kW et 380 V de la '
                   'pompe (courant estimé 11,4 A, sans facteur de puissance ni '
                   'rendement du moteur : sous-estimé) ; saisir le courant '
@@ -148,22 +154,29 @@ class Agr300PropositionReelleTests(TestCase):
                 {'code': 'calibre_disjoncteur_deduit',
                  'champ': 'kit.disjoncteur_ac', 'message': phrase},
                 {'code': 'ratio_champ_pompe', 'champ': 'champ.kwc',
-                 'message': 'Champ publiable'}])
+                 'message': 'Champ hors bande'},
+                {'code': 'variateur_suivant', 'champ': 'variateur',
+                 'message': 'Variateur publiable'}])
         devis = self._devis('DEV-AGR300-F3', 'agricole', LIGNES_POMPAGE, etude)
-        p = self._payload(self._lien(devis))
+        with mock.patch.object(regles_calcul, 'instant_retrait_note_ratio_champ',
+                               return_value=timezone.now() - timedelta(days=1)):
+            p = self._payload(self._lien(devis))
         blob = json.dumps(p, ensure_ascii=False)
         self.assertNotIn('Calibre du disjoncteur AC déduit', blob)
         self.assertNotIn('calibre_disjoncteur_deduit', blob)
         self.assertNotIn('hypothese', json.dumps(p['quote']['etude']['kit']))
         self.assertEqual([a['code'] for a in p['quote']['etude']['alertes_pompage']],
-                         ['ratio_champ_pompe'])
+                         ['variateur_suivant'])
+        self.assertNotIn('hors de la bande', blob)
         self.assertEqual(p['quote']['etude']['kit']['inclus'][0]['cle'],
                          'disjoncteur_ac')
         self.assertIn('synthese_agricole', p)
         devis.refresh_from_db()
         self.assertEqual(devis.etude_params['kit']['inclus'][0]['hypothese'],
                          phrase)
-        self.assertEqual(len(devis.etude_params['alertes_pompage']), 2)
+        self.assertEqual([a['code'] for a in devis.etude_params['alertes_pompage']],
+                         ['calibre_disjoncteur_deduit', 'ratio_champ_pompe',
+                          'variateur_suivant'])
 
     def test_preparation_jumelle_taille_detail_meme_garde(self):
         devis = self._devis('DEV-AGR300-TWIN', 'agricole', LIGNES_POMPAGE,

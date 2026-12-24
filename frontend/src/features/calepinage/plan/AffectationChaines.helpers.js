@@ -100,16 +100,39 @@ export function affectationComplete(lignes, proposees, marques) {
  * (`electrique.onduleurs[0].nombre`, la même évaluation que la borne serveur). Nombre non servi : aucune phrase
  * (le serveur ne borne pas non plus). Une phrase par chaîne ; le numéro tapé n'est ni changé ni arrondi.
  */
-export function onduleursInexistants(lignes, nombre) {
+export function onduleursInexistants(lignes, nombre, affiches = new Map()) {
   if (!Number.isInteger(nombre) || nombre < 1) return []
   const choix = nombre === 1 ? 'choisissez 1' : nombre === 2 ? 'choisissez 1 ou 2' : `choisissez un numéro de 1 à ${nombre}`
   const compte = nombre === 1 ? 'n\'en compte qu\'un' : `n'en compte que ${nombre}`
   const phrases = new Map()
   for (const { chaine, onduleur } of lignes || []) {
     if (chaine == null || onduleur == null || (onduleur >= 1 && onduleur <= nombre) || phrases.has(chaine)) continue
-    phrases.set(chaine, `Chaîne ${chaine} : l'onduleur ${onduleur} n'existe pas, le matériel désigné ${compte} : ${choix}.`)
+    phrases.set(chaine, `Chaîne ${affiches.get(chaine) ?? chaine} : l'onduleur ${onduleur} n'existe pas, le matériel désigné ${compte} : ${choix}.`)
   }
   return [...phrases.values()]
+}
+
+/* D-ACAL-315 (« sans trou ») — le numéro AFFICHÉ d'une chaîne est servi (`chaine_affichee`) ; `chaine` reste
+   l'identifiant des clés et de ce qui est enregistré. */
+
+/** `Map(identifiant → numéro affiché)` d'une table de lignes. */
+export function numerosAffiches(lignes) {
+  return new Map((lignes || []).filter((l) => l?.chaine != null).map((l) => [l.chaine, l.chaine_affichee ?? l.chaine]))
+}
+
+/** L'APERÇU d'une proposition non enregistrée : la même règle que le serveur (rang 1..n des identifiants). */
+export function renumeroter(lignes) {
+  const ids = [...new Set(lignes.map((l) => l.chaine).filter((n) => n != null))].sort((a, b) => a - b)
+  const rangs = new Map(ids.map((n, i) => [n, i + 1]))
+  return lignes.map((l) => (l.chaine == null ? { ...l, chaine_affichee: null } : { ...l, chaine_affichee: rangs.get(l.chaine) }))
+}
+
+/** L'identifiant de la chaîne que l'utilisateur TAPE (il tape un numéro AFFICHÉ) ; au-delà de la dernière, un
+    identifiant libre. */
+export function identifiantDeNumero(lignes, numero) {
+  const affiches = numerosAffiches(lignes)
+  for (const [id, affiche] of affiches) if (affiche === numero) return id
+  return affiches.size === 0 ? numero : Math.max(...affiches.keys()) + numero - affiches.size
 }
 
 /** Clé de groupe d'une ligne. `null` = module non affecté (gris). */
@@ -122,7 +145,7 @@ export function cleGroupe(ligne, mode) {
 /** Libellé lisible d'un groupe, pour la légende. */
 export function libelleGroupe(ligne, mode) {
   if (mode === 'chaine') {
-    return ligne.chaine == null ? 'Non affecté' : `Chaîne ${ligne.chaine}`
+    return ligne.chaine == null ? 'Non affecté' : `Chaîne ${ligne.chaine_affichee ?? ligne.chaine}`
   }
   if (ligne.mppt == null) return 'Non affecté'
   return ligne.onduleur == null
@@ -157,4 +180,61 @@ export function couleurParModule(lignes, mode) {
     .map((c) => parCle.get(c))
     .sort((a, b) => (a.cle === null ? 1 : 0) - (b.cle === null ? 1 : 0))
   return { couleurs, legende }
+}
+
+/* P100-04 — LA GRILLE SUIT LE TOIT DESSINÉ. Les centres (`zones[].geometry.panels[].cx/cy`, mètres, x vers l'est,
+   y vers le nord) viennent du document enregistré ; les clés sont celles du serveur (`cle_de_pan` « zone.id » ou
+   « PAN-<rang> », `cle_de_module` « <pan>#<n> », `n` = le numéro stable s'il est porté par tous, sinon le rang). */
+const TOLERANCE_RANGEE_M = 0.25
+
+export function positionsDesModules(document) {
+  const positions = new Map()
+  const zones = document?.zones ?? document?.areas ?? document?.pans
+  if (!Array.isArray(zones)) return positions
+  zones.forEach((zone, rangZone) => {
+    const panneaux = zone?.geometry?.panels
+    if (!Array.isArray(panneaux)) return
+    const numeros = panneaux.map((p) => p?.n)
+    const stables = numeros.every((n) => Number.isInteger(n) && n > 0) && new Set(numeros).size === numeros.length
+    // Le côté vers lequel le pan regarde va en BAS de la grille (plein sud → nord en haut, comme le plan).
+    const azimut = Number.isFinite(zone.geometry.azimuthDeg) ? zone.geometry.azimuthDeg : 180
+    const a = (azimut * Math.PI) / 180
+    const cle = String(zone.id || `PAN-${rangZone + 1}`)
+    panneaux.forEach((p, i) => {
+      if (!Number.isFinite(p?.cx) || !Number.isFinite(p?.cy)) return
+      positions.set(`${cle}#${stables ? numeros[i] : i + 1}`, {
+        u: p.cy * Math.sin(a) - p.cx * Math.cos(a),
+        v: p.cx * Math.sin(a) + p.cy * Math.cos(a),
+      })
+    })
+  })
+  return positions
+}
+
+/** Rang et colonne (dès 1) de chaque module d'un groupe, ou `null` dès qu'UN module n'a pas de position connue. */
+export function grilleDesModules(modules, positions) {
+  if (!modules.length || modules.some((m) => !positions.has(m))) return null
+  const tries = modules.map((module) => ({ module, ...positions.get(module) })).sort((x, y) => x.v - y.v)
+  const rangees = []
+  tries.forEach((t) => {
+    const derniere = rangees[rangees.length - 1]
+    if (derniere && t.v - derniere[0].v <= TOLERANCE_RANGEE_M) derniere.push(t)
+    else rangees.push([t])
+  })
+  rangees.forEach((r) => r.sort((x, y) => x.u - y.u))
+  const ecarts = rangees.flatMap((r) => r.slice(1).map((t, i) => t.u - r[i].u)).filter((e) => e > TOLERANCE_RANGEE_M)
+  const pas = ecarts.length ? ecarts.reduce((min, e) => Math.min(min, e), ecarts[0]) : 1
+  const gauche = tries.reduce((min, t) => Math.min(min, t.u), tries[0].u)
+  const cases = new Map()
+  let colonnes = 1
+  rangees.forEach((r, indice) => {
+    let precedente = 0
+    r.forEach((t) => {
+      // Un trou (obstacle, allée) laisse une colonne vide ; deux modules ne partagent jamais une case.
+      precedente = Math.max(precedente + 1, Math.round((t.u - gauche) / pas) + 1)
+      cases.set(t.module, { rang: indice + 1, colonne: precedente })
+      colonnes = Math.max(colonnes, precedente)
+    })
+  })
+  return { cases, colonnes }
 }

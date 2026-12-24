@@ -23,7 +23,7 @@ export function libellesTarifForfaitaire(roleCi) {
     return {
       fixe: 'Prix par onduleur (DH HT)',
       panneau: 'Prix par panneau (DH HT)',
-      aide: "Coffret C&I : prix par onduleur × nombre d'onduleurs + prix par panneau "
+      aide: "Coffret : prix par onduleur × nombre d'onduleurs + prix par panneau "
         + '× nombre de panneaux, à la place du prix de vente.',
     }
   }
@@ -43,7 +43,7 @@ export function aideRoleEffectif(produit) {
 /** Ligne d'aide des rôles qui servent aussi l'option « avec batterie » C&I. */
 export function aideOptionBatterieCi(roleDevis) {
   return roleDevis === 'onduleur_hybride' || roleDevis === 'batterie'
-    ? "Sert aussi l'option « avec batterie » des devis C&I (fiche : plage de tension batterie, capacité utile, tension nominale)."
+    ? "Sert aussi l'option « avec batterie » des devis commerce et industrie (fiche : plage de tension batterie, capacité utile, tension nominale)."
     : null
 }
 

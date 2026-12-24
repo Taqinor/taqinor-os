@@ -415,6 +415,7 @@ def reprendre_visite(calepinage, user=None, *, remplacer=False):
     Raises:
         RepriseRefusee: aucune visite validée à reprendre — le message est le
             motif NOMMÉ par la porte de ``visites`` (champ ``visite_id``).
+        VerrouilleRefuse (409): calepinage verrouillé et la reprise écrirait.
     """
     from django.core.exceptions import ValidationError
     from django.db import transaction
@@ -422,9 +423,16 @@ def reprendre_visite(calepinage, user=None, *, remplacer=False):
 
     from ..models import Calepinage, ProvenanceTerrain, ReleveTerrain
     from .releve import resoudre_chaines
+    from .verrou import verifier_ecriture_autorisee
 
     lecture = _lecture_visite(calepinage)
     visite_id = lecture.get('visite_id')
+    # Le verrou des autres écritures du relevé (``services/releve``), avant
+    # tout refus métier. Seul passe un « reprendre » qui n'écrit rien (déjà
+    # repris, sans ``remplacer``) : « préparer » ouvre encore le calepinage.
+    if (remplacer or visite_id is None
+            or _releve_repris(calepinage, visite_id) is None):
+        verifier_ecriture_autorisee(calepinage, champ='releve')
     if visite_id is None:
         raise RepriseRefusee(lecture.get('motif_absence') or MOTIF_SANS_LEAD)
 

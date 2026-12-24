@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/Popover'
 import { Icone as Picto } from '../atelier/coque/primitives'
 import { ETAPES, etapeDeOnglet } from '../atelier/parcoursGuide'
 import {
-  cibleDuReglage, estNonJoue, etatPret, phraseDesBons, pointsServis, rangerControles, sansCleInterne, valeurAffichee,
+  CIBLE_AFFECTATION, cibleDuReglage, estNonJoue, inviteAAffecter, etatPret, phraseDesBons, pointsServis, rangerControles, sansCleInterne, valeurAffichee,
 } from './PretAEnvoyer.helpers'
 import useExplications, { remplirPhrase } from './useExplications'
 import { LIBELLE_LECTURE_PRET, reessayerRelecture } from './lecturePretAEnvoyer'
@@ -153,7 +153,7 @@ function Pourquoi({ controle }) {
           <span aria-hidden="true">?</span>
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 text-sm leading-relaxed text-foreground normal-case tracking-normal">
+      <PopoverContent collisionPadding={16} className="max-h-[var(--radix-popover-content-available-height)] max-w-[var(--radix-popover-content-available-width)] overflow-y-auto w-80 text-sm leading-relaxed text-foreground normal-case tracking-normal">
         <ContenuPourquoi controle={controle} calepinageId={calepinageId} cause={cause} entree={entree} gesteServi={gesteServi} />
       </PopoverContent>
     </Popover>
@@ -213,6 +213,8 @@ function ContenuPourquoi({ controle, calepinageId, cause, entree, gesteServi }) 
 const libelleBouton = (controle, etape) => {
   const geste = String(controle?.geste || '')
   if (/^Compléter la fiche/.test(geste) && geste.length <= 48) return geste
+  // La facture se saisit sur la fiche du lead : le bouton y mène et dit le geste servi.
+  if (controle?.cible?.lead && geste) return geste
   // ACAL1709 — « Resynchroniser le devis » est le geste servi ET le bouton qui l'exécute (étape Documents) : on le dit.
   if (geste === 'Resynchroniser le devis') return geste
   return etape ? `Régler dans ${etape}` : 'Régler'
@@ -295,7 +297,7 @@ export function RefusReplie({ texte, testId, classe = '', ...reste }) {
 
 function Ligne({ controle, onRegler }) {
   const cible = cibleDuReglage(controle) // T4-U4-007 — la cible du point servi
-  const aRegler = (controle.etat === 'a_regler' || controle.etat === 'bloquant') && Boolean(cible?.onglet)
+  const aRegler = (controle.etat === 'a_regler' || controle.etat === 'bloquant') && Boolean(cible?.onglet || cible?.lead)
   const etape = libelleEtape(cible)
   return (
     <li data-testid={`cal-pret-ligne-${controle.code}`} data-etat={controle.etat} className="cdoc-ligne">
@@ -312,6 +314,10 @@ function Ligne({ controle, onRegler }) {
         ) : null}
       </span>
       <Pourquoi controle={controle} />
+      {inviteAAffecter(controle) && (
+        <button type="button" data-testid={`cal-pret-affecter-${controle.code}`} className="cdoc-regler"
+          onClick={() => onRegler(CIBLE_AFFECTATION)}>Affecter les chaînes</button>
+      )}
       {aRegler && (
         <button type="button" data-testid={`cal-pret-regler-${controle.code}`} className="cdoc-regler"
           onClick={() => onRegler(cible)}>
@@ -331,7 +337,7 @@ const CHAINES = new Set(['tension_froid', 'tension_chaud', 'courant_entree'])
 // Lot 69 — « Désigné, conception en recalcul » (`materiel_designe` en `info`) reste à l'écran : ni vert, ni point à régler.
 const estVisible = (c) => estPoint(c) || (c.code === 'compatibilite_equipements' && c.etat === 'info')
   || (c.code === 'materiel_designe' && c.etat === 'info')
-  || (CHAINES.has(c.code) && c.etat === 'info' && Boolean(c.cause))
+  || (CHAINES.has(c.code) && c.etat === 'info' && Boolean(c.cause)) || Boolean(inviteAAffecter(c))
 
 /* ACAL1725 — un groupe qui porte un point à régler reste déplié (ses points d'abord) ; un groupe SANS point se
    replie sur UNE ligne « Électrique — 4 bons » (ses contrôles restent là, un clic les ouvre) : les quinze
@@ -401,9 +407,17 @@ function messagePied(controles) {
    « N points à régler » et, DANS la carte (fond or pâle), le point à régler avec son « Régler » bleu nuit (le premier de
    la liste rangée ; les suivants, discrets) ; puis la section « Contrôles · N bons » REPLIÉE (coches vertes, « ? » rond).
    Tous les contrôles servis restent à l'écran (rien n'est retiré) ; aucun compte n'est calculé hors des états servis. */
+// M3 (lot 69) — le motif de « Terre et protections » se lit à côté de « Régler », pas seulement derrière le « ? » : ce qui manque,
+// qui le fait. Reconnu à la case que la cible servie vise (`terre.CIBLE_JUSTIFICATION_TERRE`).
+const MOTIF_EN_CLAIR = {
+  'acal154-champ-justification_continuite': 'Aucune prise de terre n’est au devis : il faut confirmer, après la visite, que la terre'
+    + ' existante est bonne, en cochant « Justification de la continuité de la terre existante ». Un approbateur peut déroger.',
+}
+
 function LigneCourte({ c, premierARegler, onRegler }) {
   const cible = cibleDuReglage(c) // T4-U4-007 — la cible du point servi
-  const aRegler = (c.etat === 'a_regler' || c.etat === 'bloquant') && Boolean(cible?.onglet)
+  const aRegler = (c.etat === 'a_regler' || c.etat === 'bloquant') && Boolean(cible?.onglet || cible?.lead)
+  const motif = aRegler ? MOTIF_EN_CLAIR[cible.champ] : ''
   return (
     <li data-testid={`cal-pret-ligne-${c.code}`} data-etat={c.etat} className="cel-pret-ligne">
       {c.etat === 'ok'
@@ -414,6 +428,10 @@ function LigneCourte({ c, premierARegler, onRegler }) {
         {c.valeur_texte ? <span className="cel-pret-detail">{valeurAffichee(c)}</span> : null}
       </span>
       <Pourquoi controle={c} />
+      {inviteAAffecter(c) && (
+        <button type="button" data-testid={`cal-pret-affecter-${c.code}`} className="cel-pret-regler"
+          onClick={() => onRegler(CIBLE_AFFECTATION)}>Affecter les chaînes</button>
+      )}
       {aRegler && (
         <button type="button" data-testid={`cal-pret-regler-${c.code}`} className="cel-pret-regler"
           data-recommande={c.code === premierARegler ? 'oui' : 'non'}
@@ -421,6 +439,7 @@ function LigneCourte({ c, premierARegler, onRegler }) {
           Régler
         </button>
       )}
+      {motif && <p className="cel-pret-motif">{motif}</p>}
     </li>
   )
 }

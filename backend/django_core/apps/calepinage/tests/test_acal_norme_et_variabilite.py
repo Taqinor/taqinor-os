@@ -32,6 +32,7 @@ from apps.calepinage.services.norme import (
 from apps.calepinage.services.rapport.annexe_hypotheses import (
     html_de_section,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 REFERENCE_SAISIE = 'NF C 15-100 §525 — note interne du bureau d’études (essai)'
 
@@ -89,7 +90,9 @@ class CoefficientsPubliesTest(SimpleTestCase):
         self.assertIn('saisi par la société', html)
         # Les coefficients du NOYAU sont cités aussi, avec leur texte.
         self.assertIn('UTE C 15-712-1', html)
-        self.assertIn('jeu du moteur', html)
+        self.assertIn('valeur du calcul électrique', html)
+        for interne in ('jeu du moteur', 'fondateur', 'jamais normatif', 'plancher'):
+            self.assertNotIn(interne, html)
 
     def test_sans_norme_l_annexe_le_dit(self):
         norme = norme_applicable({'imagerie': {'pays': 'ma'},

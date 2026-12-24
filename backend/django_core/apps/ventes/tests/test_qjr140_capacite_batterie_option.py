@@ -13,11 +13,14 @@ Atténuation vérifiée par l'audit : ``etude_horaire_pour_devis`` essaie d'abor
 option AVEC), donc la somme brute n'était atteinte que sans ``data``. Ces deux
 chemins-là sont épinglés ici comme INCHANGÉS.
 """
+import datetime
 from decimal import Decimal
+from unittest import mock
 
 from django.test import TestCase
 
 from apps.ventes.horaire.batterie_lignes import (
+    banque_batterie_du_devis,
     capacite_batterie_du_devis,
     ligne_dans_option,
 )
@@ -55,8 +58,8 @@ class AppartenanceALOptionTests(TestCase):
         self.assertTrue(ligne_dans_option(object(), 'avec'))
 
 
-class CapaciteParOptionTests(TestCase):
-    """Le cœur du constat : un devis à DEUX paliers de stockage."""
+class _DevisAPaliers:
+    """Un devis d'un module, et de quoi lui ajouter des lignes."""
 
     def setUp(self):
         self.company = make_company()
@@ -74,6 +77,10 @@ class CapaciteParOptionTests(TestCase):
             designation=designation, quantite=Decimal(quantite),
             prix_unitaire=Decimal('9000'), remise=Decimal('0'),
             variante=variante)
+
+
+class CapaciteParOptionTests(_DevisAPaliers, TestCase):
+    """Le cœur du constat : un devis à DEUX paliers de stockage."""
 
     def _deux_paliers(self):
         """Deux paliers de stockage qui ne coexistent dans AUCUNE option."""
@@ -181,3 +188,54 @@ class CheminsAvecDataInchangesTests(TestCase):
         for appel in appels:
             self.assertIn('option', [kw.arg for kw in appel.keywords],
                           'appel ligne %d sans option nommée' % appel.lineno)
+
+
+class OptionNonActiveeTests(_DevisAPaliers, TestCase):
+    """B73-D3 — une batterie en option NON ACTIVÉE n'est pas vendue : ni sa capacité, ni ses puissances, ni son
+    rendement n'entrent dans un calcul neuf. Un devis envoyé avant la mise en service garde sa lecture."""
+
+    def _vendue_et_option(self):
+        self._ligne('Batterie LiFePO4 10 kWh', '1', '', 'Q140-V')
+        option = self._ligne('Batterie LiFePO4 5 kWh', '3', '', 'Q140-O')
+        LigneDevis.objects.filter(pk=option.pk).update(optionnelle=True)
+        return option
+
+    def _banque(self):
+        banque = banque_batterie_du_devis(self.devis) or {}
+        return banque.get('nb_packs'), banque.get('capacite_utile_totale_kwh')
+
+    def test_un_brouillon_ne_compte_pas_l_option_puis_la_compte_une_fois_activee(self):
+        option = self._vendue_et_option()
+        self.devis.refresh_from_db()
+        self.assertEqual(self.devis.statut, 'brouillon')
+        self.assertEqual(capacite_batterie_du_devis(self.devis), 10.0)
+        self.assertEqual(capacite_batterie_du_devis(self.devis, None), 10.0)
+        self.assertEqual(self._banque(), (1, 10.0))
+        LigneDevis.objects.filter(pk=option.pk).update(optionnelle=False)
+        self.assertEqual(capacite_batterie_du_devis(self.devis), 25.0)
+
+    def test_les_puissances_et_le_rendement_ne_lisent_que_les_batteries_vendues(self):
+        from apps.ventes.horaire import batterie_lignes as BL
+
+        self._vendue_et_option()
+        with mock.patch.object(BL, 'puissances_batterie_des_lignes') as puissances, \
+                mock.patch.object(BL, 'rendement_batterie_des_lignes') as rendement:
+            BL.puissance_batterie_du_devis(self.devis)
+            BL.rendement_batterie_du_devis(self.devis)
+        for lecteur in (puissances, rendement):
+            self.assertEqual([ligne.designation for ligne in lecteur.call_args.args[0]],
+                             ['Module PV 550 W', 'Batterie LiFePO4 10 kWh'])
+
+    def test_un_devis_envoye_ou_accepte_avant_la_mise_en_service_garde_sa_lecture(self):
+        from apps.ventes.domain import regles_calcul as RC
+
+        self._vendue_et_option()
+        envoi = datetime.datetime(2026, 12, 20, 10, tzinfo=datetime.timezone.utc)
+        avant, apres = envoi - datetime.timedelta(days=1), envoi + datetime.timedelta(days=1)
+        for statut in ('envoye', 'accepte'):
+            self.devis.statut, self.devis.date_envoi = statut, envoi
+            for instant, attendu in ((None, 25.0), (apres, 25.0), (avant, 10.0)):
+                with self.subTest(statut=statut, instant=instant), \
+                        mock.patch.object(RC, 'instant_option_non_activee', return_value=instant):
+                    self.assertEqual(capacite_batterie_du_devis(self.devis), attendu)
+                    self.assertEqual(self._banque()[1], attendu)

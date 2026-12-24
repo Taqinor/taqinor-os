@@ -81,7 +81,7 @@ function renderEdit(over = {}) {
 async function pret() {
   await screen.findByText(/Éditer/)
   await waitFor(() => expect(getFichesTechniques).toHaveBeenCalled())
-  await screen.findByText('Usage C&I')
+  await screen.findByText('Usage commerce et industrie')
 }
 
 beforeEach(() => {

@@ -1,6 +1,7 @@
 {
   "endpoint": "GET /api/django/calepinage/calepinages/<int:pk>/resultat/",
   "pourquoi": "Le `resultat` d'un calepinage : ce que la pose donne une fois l'électricité chaînée et la production simulée. PACT10 — POURQUOI CE CONTRAT PART SEUL : ce `resultat` est consommé par au moins QUATRE moitiés d'écran (carte des chaînes CAL126, panneau Production CAL236, diagramme de pertes CAL143, comparatif de variantes CAL145) et produit par autant de services ; publier le contrat DANS la tâche productrice ne prévient rien, puisque les lanes consommatrices sont file-disjointes d'elle et auraient déjà inventé leurs clés. Il atterrit donc SEUL sur `main` d'abord, sans une ligne de code. AUCUNE CLÉ INVENTÉE — d'où vient chaque bloc : `electrique.chainage` reprend `core/calepinage/electrique.Chainage` (`modules`, `modules_par_chaine`, `chaines`, `reste`, `puissance_module_wc`) et `electrique.onduleurs` reprend `Onduleurs` (`taille_kw`, `nombre`, `puissance_dc_kwc`, `conforme`, `motif`) ; les `verdicts` reprennent les contrôles réellement évalués par `apps/ventes/compatibilites.py` (`voc_cold_under_vmax`, `vmp_cold_under_mppt_max`, `vmp_hot_over_mppt_min`, courant par entrée MPPT via `i_max_mppt_a`/`n_mppt`, ratio DC/AC) ; `production` reprend `apps/ventes/etude._pr_block` (`performance_ratio`, `total_loss_pct`, `loss_breakdown`, `p50_kwh`, `p75_kwh`, `p90_kwh`, `annual_variability`, `specific_yield_kwh_kwc`) ; les postes de `pertes` sont ceux de `DEFAULT_LOSS_FACTORS` (`temperature`, `soiling`, `wiring`, `inverter`, `mismatch`, `availability`) plus `shading`, mesuré par le tracé d'ombres. L'AFFECTATION EST NOMINATIVE : `electrique.affectation` donne, module par module, sa chaîne ET son entrée MPPT — c'est la table que CAL126 teinte, et sans elle l'écran recalculerait une partition (donc une AUTRE partition que celle qui a été dimensionnée). CHAQUE POSTE DE PERTE PORTE SA SOURCE (`fiche`, `saisie`, `pvgis`, `mesure`, `hypothese`) : décision CAL238 — `loss` est une ENTRÉE d'appel PVGIS, le module passe toujours la somme explicite de ses postes et affiche la valeur passée ; jamais un 14 % ni un 20 % caché. Un poste non sourcé est rendu tel quel (`source: null`) pour que l'écran le hachure et le nomme, jamais pour qu'il disparaisse. DISCIPLINE DU NULL — `exemple_vide` = calepinage POSÉ mais NON SIMULÉ : la pose est un fait (modules et kWc sont connus et restent chiffrés), l'électrique n'a pas été chaîné et la production n'a pas été lancée — toutes leurs clés sont PRÉSENTES et valent `null`, jamais `0`. Un `0 kWh` se lirait « cette toiture ne produit rien » là où personne n'a lancé de simulation ; un `PR = 0` se lirait « installation catastrophique ». Les listes non produites sont vides (`[]`), ce qui se distingue sans ambiguïté d'une liste de zéros. Valeurs : des PLACEHOLDERS assumés (repères « d'essai », empreinte visiblement factice), aucun chiffre client, aucun prix, aucun prix d'achat. CAL234 — chaque ligne d'affectation porte désormais sa `source` : « automatique » (le dimensionnement) ou « affectation manuelle » (l'installateur a imposé la chaîne/l'entrée MPPT de ce module, et son choix écrase l'automatique).\n\nCALX70 — `GET resultat/` SERT LA SIMULATION PERSISTÉE, AVEC SON CONTRÔLE DE FRAÎCHEUR. Les blocs de simulation (`production`, `pertes`, `cascade`, `meteo`, `incertitude`, `performance`, `autoconsommation`, `batterie`, `hors_reseau`, `consommation`, `ombrage`, `validation`) ne sont plus publiés par littéral : `services/electrique.py::resultat_calepinage` les LIT dans `Calepinage.resultat`, où la simulation (CALX5) les dépose par fusion de clés, et les sert TELS QUELS. Leur forme détaillée est donc celle de `contract_samples/calepinage_simulation.json` (CALX4), qui reste la référence : `production` sert ce que la simulation a écrit, y compris les clés que l'exemple ci-dessous n'énumère pas (`annees`, `par_module`, `par_chaine`, `tof`/`tsrf` par pan). `serie_horaire` n'est PAS recopiée ici (D-CALX 14 : volume — elle reste servie par `export-csv` et le panneau Séries).\n\nLA FRAÎCHEUR EST UN VERDICT. Les blocs ne sont servis que si `resultat['simulation']['hash_entree']` — l'empreinte des entrées AU MOMENT DU CALCUL — égale encore `hash_entree`, l'empreinte du document AUJOURD'HUI. Sinon (`exemple_perime`) chaque bloc vaut `null`, `simulation_perimee` vaut `true` et `motif` NOMME la péremption en français avec la date du calcul : une production calculée sur un autre toit ne doit jamais s'afficher comme si elle décrivait celui-ci. EXCEPTION DE TYPE — `pertes` reste une LISTE PLATE (D-CALX 11) : périmée, elle vaut `[]`, jamais `null`, parce que quatre lecteurs l'itèrent déjà comme une liste (`services/note_calcul.py`, `services/comparaison.py`, `services/export_csv.py`, `DiagrammePertes.jsx`) — son TYPE ne change pas avec sa fraîcheur, seul son contenu disparaît. `simulation_perimee` et `motif` sont TOUJOURS présents : `false` et `''` quand il n'y a rien à signaler.\n\n`simule` NE VEUT PAS DIRE « chaîné » (CALX70) : il vaut `true` seulement si `production.total.p50_kwh` est un NOMBRE. Un calepinage chaîné mais jamais simulé — et un calepinage dont la simulation est périmée — publient `simule: false` et portent leur motif dans `avertissements`, en tête. `calcule_le` est la date enregistrée PAR la simulation servie (donc `null` tant qu'aucune n'est servie), jamais l'heure de la requête.\n\nCALX16 — `electrique.chaine_la_plus_faible` est CONDITIONNELLE : elle n'apparaît que lorsque le document porte un accès solaire par module (`zones[].geometry.solarAccess.values`). Sans lui, la clé est ABSENTE et son motif part dans `avertissements` — un module sans accès calculé n'est pas un module non ombré, et le supposer à 100 % désignerait la mauvaise chaîne. C'est un signal de câblage : aucun kWh n'en est dérivé, l'énergie de l'ombrage vit dans `cascade`. C'est pourquoi `exemple_vide` garde les quatre clés du bloc que `services/chaines.py::bloc_electrique` construit : la cinquième est posée ensuite par `resultat_calepinage`, quand elle est mesurable.\n\nCALX214 — CHAQUE VERDICT DIT À QUELLE TEMPÉRATURE IL A ÉTÉ ÉVALUÉ. Les trois clés `temperature_c`, `temperature_source` et `temperature_mention` sont TOUJOURS présentes sur chaque entrée de `electrique.verdicts[]`. Un contrôle de tension porte la température qui a servi (froid pour les bornes hautes, chaud pour les bornes basses) et sa provenance, prise sur le `TemperaturesSite` du calepinage (CAL123) ; un contrôle qui ne dépend d'aucune température (courant, ratio, bornes d'entrée d'optimiseur) laisse `temperature_c` à `null`. Quand aucune source n'est établie, `temperature_mention` porte la phrase « températures habituelles supposées : celles du site ne sont pas connues » SUR CHAQUE VERDICT, et pas seulement en tête du résultat : c'est le seul endroit où le lecteur d'un verdict la voit.\n\nCALX246 — LE BORDEREAU ÉLECTRIQUE, RATTACHÉ AU CATALOGUE. La clé racine `nomenclature` porte une ligne par organe retenu, câble dimensionné, coffret réellement posé dans le plan et ligne de structure SOURCÉE (CALX247) — sept champs : `categorie`, `designation`, `quantite`, `unite`, `spec`, `produit_id`, `reference`. Les deux derniers viennent de la table de correspondance société (`correspondances_nomenclature`, registre CALX145) résolue contre le catalogue BORNÉ société : sans correspondance ils valent `null` et la ligne reste publiée telle quelle — jamais un article deviné. Un identifiant qui ne désigne aucun produit de la société est refusé EN LE NOMMANT dans `avertissements`. AUCUN prix n'entre par ce chemin. Sans norme applicable (D1) ou sans chaîne calculée, la liste est VIDE et le motif est déjà celui des câbles.\n\nCALX228 — LE CHEMINEMENT MESURÉ, JOINT AU RÉSULTAT. La clé racine `troncons` porte EXACTEMENT la charge utile de `GET calepinages/<pk>/troncons/` (contrat `calepinage_troncons.json`, CALX203) : `troncons[]`, `totaux`, `omissions[]`, `verdicts[]`. Deux formes du même métré, ce serait deux métrés. Elle vaut `null` tant qu'aucun cheminement n'est tracé sur le plan — jamais une liste vide, qui se lirait « mesuré, et il n'y a rien ». ACAL8 — mêmes AJOUTS que calepinage_simulation.json (simulation, cascade, production.total.complete / borne haute, ombrage.par_pan[].cascade, meteo.heure.provenance_fuseau, meteo.fichier) ; en plus : (i) `ecart_devis` : null (aucun devis lié) | {devis, reference, production_devis_kwh, p50_calepinage_kwh, ecart_pct, mention « Deux chiffres : celui du devis déjà remis au client et celui de la simulation de la pose, le plus réaliste. Le devis envoyé n'est pas modifié : une révision est proposée. » (ACAL1755, D-ACAL-86/96)} ; (j) `derogations` [{code, libelle, auteur, horodatage ISO-8601 AVEC fuseau, motif, texte}] et `ecarts_longueur` [{longueur, longueur_dossier, ecart, par_pan}] — listes VIDES jamais absentes ; (k) electrique.affectation[].module au format '<zone.id>#<n>' (n = panels[].n, numérotation d'office ; le rang pour un document ancien), couleur_chaine / couleur_mppt ('rgb(r, g, b)', gris COULEUR_NON_AFFECTE 'rgb(150, 150, 150)' pour un module non affecté, JAMAIS null), electrique.affectation_obsolete [{module, libelle, motif ∈ 'module introuvable' | 'rang décalé' | 'pan inconnu'}] (vide par défaut ; Lot 50 : `libelle` nomme le panneau en clair, « le panneau n°9 du pan « Sud » » ou « … d'un pan qui n'existe plus », c'est lui que l'écran montre, jamais la clé `module`), pose.pans[] gagne `cle` (= zone.id) et `module_id`.",
+  "onduleur_a_designer_note": "Lot 69 (onduleur-sol) — `electrique.onduleur_a_designer` (bool, TOUJOURS présent, posé par `services/electrique.py::resultat_calepinage`) : `true` quand la pose porte des panneaux et qu'aucun onduleur de chaîne n'est retenu (ni désigné, ni proposé par la conception ; le régime micro-onduleurs n'en attend pas). L'en-tête de l'atelier le lit pour dire « onduleur à désigner » ; la phrase en clair reste dans `avertissements`. `exemple_vide` : posé, rien de retenu.",
   "exemple_avec_existant": {
     "pourquoi": "ACAL843 — `production.parties` n'existe que si un pan du document est `existant` (sans pan existant la clé est ABSENTE). Elle REGROUPE `par_pan` : `production.total` reste celui de la chaîne. `p50_kwh_avec_age` = P50 × f(âge + 1) ÷ f(1) (facteur du vieillissement, ACAL842) ; `null` si l'année de mise en service ou la fiche de dégradation manque. Lecteur écran : ACAL848.",
     "production": {
@@ -26,6 +27,7 @@
       }
     }
   },
+  "r104_3_note": "R104-3 (23/12/2026) — `production_nature` : la fraîcheur de la simulation servie, dite par LA MÊME fonction que la liste (`services/fraicheur.py::nature_de_la_simulation`, `calepinage_liste.json`). `simulation_a_jour` : l'empreinte entière vient d'être comparée et rien n'a changé ; `simulation_perimee` : elle ne décrit plus le dossier (vaut aussi quand seule la batterie du devis a changé : `simule` reste alors `true` et les chiffres restent servis) ; `null` : aucune simulation. `simulation_non_verifiee` n'est servie que par la liste. La valeur servie est celle que la liste répète ensuite. `simule`, `simulation_perimee` et `motif` restent servis tels quels ; l'écran lit `production_nature` et ne retombe sur eux que devant un serveur d'avant. Clé de la réponse `GET resultat/` (variante comprise), jamais du résultat que les documents impriment. R104-3-P50 : un P50 rangé SANS `hash_entree` (ancien format) n'a pas d'empreinte à juger — `resultat/` sert alors la nature de la liste (`simulation_non_verifiee`, ou `simulation_perimee`), blocs `null`, `simule: false`, et le premier avertissement dit « Simulation non vérifiée : relancez la simulation. » à la place de « pas encore calculée ».",
   "exemple": {
     "calepinage": 1,
     "variante": 11,
@@ -109,6 +111,7 @@
           "module": "z1#1",
           "pan": "PAN-A",
           "chaine": 1,
+          "chaine_affichee": 1,
           "onduleur": 1,
           "mppt": 1,
           "source": "automatique",
@@ -119,6 +122,7 @@
           "module": "z1#2",
           "pan": "PAN-A",
           "chaine": 1,
+          "chaine_affichee": 1,
           "onduleur": 1,
           "mppt": 1,
           "source": "automatique",
@@ -129,6 +133,7 @@
           "module": "z2#1",
           "pan": "PAN-B",
           "chaine": 2,
+          "chaine_affichee": 2,
           "onduleur": 1,
           "mppt": 2,
           "source": "automatique",
@@ -139,6 +144,7 @@
           "module": "z2#2",
           "pan": "PAN-B",
           "chaine": 2,
+          "chaine_affichee": 2,
           "onduleur": 1,
           "mppt": 2,
           "source": "automatique",
@@ -149,6 +155,7 @@
           "module": "z2#3",
           "pan": "PAN-B",
           "chaine": null,
+          "chaine_affichee": null,
           "onduleur": null,
           "mppt": null,
           "source": "automatique",
@@ -219,6 +226,7 @@
       ],
       "chaine_la_plus_faible": {
         "chaine": 2,
+        "chaine_affichee": 2,
         "pan": "PAN-B",
         "module": "z2#1",
         "acces_solaire": 0.62,
@@ -228,7 +236,8 @@
         "raison": "Cette chaîne contient le module le plus ombré du toit : son accès solaire est de 62,0 % contre 98,0 % pour le module le mieux exposé. Le courant d’une chaîne est celui de son module le plus faible."
       },
       "affectation_obsolete": [],
-      "controle_affectation": {"a_revoir": [], "non_verifie": []}
+      "controle_affectation": {"a_revoir": [], "non_verifie": []},
+      "onduleur_a_designer": false
     },
     "production": {
       "base": {
@@ -906,7 +915,7 @@
       },
       "soutirage": null,
       "motif_absence": "",
-      "definition": "Taux d'autoconsommation = énergie autoconsommée ÷ production vue au point de livraison. Couverture = énergie autoconsommée ÷ consommation (règle COUV-AUTO) — jamais production ÷ consommation. Autonomie = 1 − énergie importée ÷ consommation.",
+      "definition": "Taux d'autoconsommation = énergie autoconsommée ÷ production vue au point de livraison. Couverture = énergie autoconsommée ÷ consommation — jamais production ÷ consommation. Autonomie = 1 − énergie importée ÷ consommation.",
       "taux_source": "pose"
     },
     "batterie": {
@@ -1027,6 +1036,7 @@
       "poste_principal": null
     },
     "simulation_perimee": false,
+    "production_nature": "simulation_a_jour",
     "motif": "",
     "avertissements": [],
     "nomenclature": [
@@ -1035,7 +1045,7 @@
         "designation": "Câble solaire Nexans H1Z2Z2-K 1000 V DC (2 conducteurs par paire descendante MPPT, + et −) 6,0 mm²",
         "quantite": 120.0,
         "unite": "m",
-        "spec": "chute de tension 0,42 % (cible 1,0 %), Iz 70 A, critère dimensionnant : plancher DC 6 mm² (décision fondateur 19/08/2026)",
+        "spec": "chute de tension 0,42 % (cible 1,0 %), Iz 70 A, critère dimensionnant : section minimale DC de 6 mm² retenue",
         "produit_id": null,
         "reference": null
       },
@@ -1064,7 +1074,7 @@
           "iz_a": 70.0,
           "chute_pct": 0.42,
           "chute_cumulee_pct": 0.42,
-          "critere_dimensionnant": "plancher DC 6 mm² (décision fondateur 19/08/2026)",
+          "critere_dimensionnant": "section minimale DC de 6 mm² retenue",
           "regle_source": "UTE C 15-712-1 — chute DC (core/electrique/cables.py)"
         },
         {
@@ -1080,7 +1090,7 @@
           "iz_a": 70.0,
           "chute_pct": 0.28,
           "chute_cumulee_pct": 0.7,
-          "critere_dimensionnant": "plancher DC 6 mm² (décision fondateur 19/08/2026)",
+          "critere_dimensionnant": "section minimale DC de 6 mm² retenue",
           "regle_source": "UTE C 15-712-1 — chute DC (core/electrique/cables.py)"
         },
         {
@@ -1313,6 +1323,7 @@
           "module": "z1#1",
           "pan": "PAN-A",
           "chaine": 1,
+          "chaine_affichee": 1,
           "onduleur": 1,
           "mppt": 1,
           "source": "automatique",
@@ -1323,6 +1334,7 @@
           "module": "z1#2",
           "pan": "PAN-A",
           "chaine": 1,
+          "chaine_affichee": 1,
           "onduleur": 1,
           "mppt": 1,
           "source": "automatique",
@@ -1333,6 +1345,7 @@
           "module": "z2#1",
           "pan": "PAN-B",
           "chaine": 2,
+          "chaine_affichee": 2,
           "onduleur": 1,
           "mppt": 2,
           "source": "automatique",
@@ -1343,6 +1356,7 @@
           "module": "z2#2",
           "pan": "PAN-B",
           "chaine": 2,
+          "chaine_affichee": 2,
           "onduleur": 1,
           "mppt": 2,
           "source": "automatique",
@@ -1353,6 +1367,7 @@
           "module": "z2#3",
           "pan": "PAN-B",
           "chaine": null,
+          "chaine_affichee": null,
           "onduleur": null,
           "mppt": null,
           "source": "automatique",
@@ -1428,7 +1443,8 @@
           "motif": "module introuvable"
         }
       ],
-      "controle_affectation": {"a_revoir": [], "non_verifie": []}
+      "controle_affectation": {"a_revoir": [], "non_verifie": []},
+      "onduleur_a_designer": false
     },
     "production": null,
     "pertes": [],
@@ -1443,6 +1459,7 @@
     "ombrage": null,
     "validation": null,
     "simulation_perimee": true,
+    "production_nature": "simulation_perimee",
     "motif": "simulation périmée : le document ou un réglage de la société a changé depuis le calcul du 19/09/2026",
     "avertissements": [
       "simulation périmée : le document ou un réglage de la société a changé depuis le calcul du 19/09/2026"
@@ -1542,7 +1559,8 @@
       "affectation": [],
       "verdicts": [],
       "affectation_obsolete": [],
-      "controle_affectation": {"a_revoir": [], "non_verifie": []}
+      "controle_affectation": {"a_revoir": [], "non_verifie": []},
+      "onduleur_a_designer": true
     },
     "production": {
       "base": {
@@ -1638,6 +1656,7 @@
     "ombrage": null,
     "validation": null,
     "simulation_perimee": false,
+    "production_nature": null,
     "motif": "",
     "avertissements": [
       "Calepinage non simulé : la pose est connue, la production ne l'est pas."
@@ -1761,6 +1780,7 @@
           "module": "z1#1",
           "pan": "PAN-A",
           "chaine": 1,
+          "chaine_affichee": 1,
           "onduleur": 1,
           "mppt": 1,
           "source": "automatique",
@@ -1771,6 +1791,7 @@
           "module": "z1#2",
           "pan": "PAN-A",
           "chaine": 1,
+          "chaine_affichee": 1,
           "onduleur": 1,
           "mppt": 1,
           "source": "automatique",
@@ -1781,6 +1802,7 @@
           "module": "z2#1",
           "pan": "PAN-B",
           "chaine": 2,
+          "chaine_affichee": 2,
           "onduleur": 1,
           "mppt": 2,
           "source": "automatique",
@@ -1791,6 +1813,7 @@
           "module": "z2#2",
           "pan": "PAN-B",
           "chaine": 2,
+          "chaine_affichee": 2,
           "onduleur": 1,
           "mppt": 2,
           "source": "automatique",
@@ -1801,6 +1824,7 @@
           "module": "z2#3",
           "pan": "PAN-B",
           "chaine": null,
+          "chaine_affichee": null,
           "onduleur": null,
           "mppt": null,
           "source": "automatique",
@@ -1871,6 +1895,7 @@
       ],
       "chaine_la_plus_faible": {
         "chaine": 2,
+        "chaine_affichee": 2,
         "pan": "PAN-B",
         "module": "z2#1",
         "acces_solaire": 0.62,
@@ -1880,7 +1905,8 @@
         "raison": "Cette chaîne contient le module le plus ombré du toit : son accès solaire est de 62,0 % contre 98,0 % pour le module le mieux exposé. Le courant d’une chaîne est celui de son module le plus faible."
       },
       "affectation_obsolete": [],
-      "controle_affectation": {"a_revoir": [], "non_verifie": []}
+      "controle_affectation": {"a_revoir": [], "non_verifie": []},
+      "onduleur_a_designer": false
     },
     "production": {
       "base": {
@@ -2661,6 +2687,7 @@
       "poste_principal": null
     },
     "simulation_perimee": false,
+    "production_nature": "simulation_a_jour",
     "motif": "",
     "avertissements": [],
     "nomenclature": [
@@ -2669,7 +2696,7 @@
         "designation": "Câble solaire Nexans H1Z2Z2-K 1000 V DC (2 conducteurs par paire descendante MPPT, + et −) 6,0 mm²",
         "quantite": 120.0,
         "unite": "m",
-        "spec": "chute de tension 0,42 % (cible 1,0 %), Iz 70 A, critère dimensionnant : plancher DC 6 mm² (décision fondateur 19/08/2026)",
+        "spec": "chute de tension 0,42 % (cible 1,0 %), Iz 70 A, critère dimensionnant : section minimale DC de 6 mm² retenue",
         "produit_id": null,
         "reference": null
       },
@@ -2698,7 +2725,7 @@
           "iz_a": 70.0,
           "chute_pct": 0.42,
           "chute_cumulee_pct": 0.42,
-          "critere_dimensionnant": "plancher DC 6 mm² (décision fondateur 19/08/2026)",
+          "critere_dimensionnant": "section minimale DC de 6 mm² retenue",
           "regle_source": "UTE C 15-712-1 — chute DC (core/electrique/cables.py)"
         },
         {
@@ -2714,7 +2741,7 @@
           "iz_a": 70.0,
           "chute_pct": 0.28,
           "chute_cumulee_pct": 0.7,
-          "critere_dimensionnant": "plancher DC 6 mm² (décision fondateur 19/08/2026)",
+          "critere_dimensionnant": "section minimale DC de 6 mm² retenue",
           "regle_source": "UTE C 15-712-1 — chute DC (core/electrique/cables.py)"
         },
         {
@@ -2898,6 +2925,7 @@
   "lot42_conception_refusee": {"conception_refusee": {"champ": "panneau_produit_id", "motif": "Le moteur n'a pas pu recalculer cette conception : le panneau et l'onduleur désignés ne sont pas compatibles."}, "conception": null},
   "lot64_note": "Lot 64 (F28-4, 20/12/2026) — `conception_refusee.nature` ADDITIVE, servie seulement à `information` : un calepinage SANS lead dont le moteur refuse la conception faute de lieu (code `localisation_inconnue` de `conception_lead.json`) fonctionne normalement (la production vient de la simulation de la pose). Le motif est alors la phrase du moteur seule, sans « n'a pas pu » ; l'écran la dit en information neutre, jamais en alerte. Tout autre refus : clé `nature` absente, l'alerte reste. Même forme dans `resultat.conception_refusee` du job « Simuler » (`tasks._publier_succes`).",
   "lot64_conception_sans_lead": {"conception_refusee": {"champ": "ville", "motif": "Sans lead, l'atelier ne calcule pas de conception : la production vient de la simulation de la pose.", "nature": "information"}, "conception": null},
+  "acal2180_note": "D-ACAL-316 (reprise, 22/12/2026) — `note_interne` ADDITIVE, à la racine de `GET resultat/`, absente sans objet : le résultat rangé d'un calepinage (ou d'une variante) dont le devis est ENVOYÉ, ACCEPTÉ, REFUSÉ, EXPIRÉ ou REMPLACÉ et dont la perte due à la chaleur n'est pas comptée faute de donnée. Il reste servi tel que le client l'a reçu (jamais périmé pour cette cause) ; brouillon : à relancer. Note de l'équipe, jamais imprimée ni reprise dans `avertissements`. Et `cascade.etapes[].champ_manquant` ADDITIVE : le code machine des champs manquants quand `motif_omission` les dit en clair (« Fiche du panneau : renseignez la température nominale de fonctionnement (NOCT) ou le coefficient d'échange (Uc). »).",
   "lot67_note": "Lot 67 (20/12/2026) — `conception.en_recalcul` ADDITIVE : `true` quand la conception servie est périmée (la pose enregistrée a changé depuis son calcul) ET que sa relance est en file ou en cours. Le matériel choisi par le moteur (l'onduleur de l'en-tête « 1 onduleur 10 kW ») est alors celui de l'ancienne version et changera sans autre enregistrement : l'écran dit « onduleur en recalcul » au lieu du chiffre et relit le résultat jusqu'à ce que la clé repasse à `false`.",
   "e5_m2_note": "Relecture E5 M2 (25/11) — `conception.devis_envoye.option` et `.production_annuelle_kwh` : l'option et la production annuelle que le DEVIS ENVOYÉ a rangées (`conception_retenue_du_devis`, aucun recalcul ; `production_annuelle_kwh` vaut `null` quand le devis n'en range aucune). L'étape Résultats compare CE chiffre à celui qu'elle affiche : égaux ⇒ « Le devis envoyé porte le même chiffre » ; différents ⇒ les deux chiffres nommés et « Réviser le devis » ; `null` ⇒ « Le devis envoyé ne porte pas de production enregistrée ». Le devis n'est jamais modifié.",
   "acal1956_note": "ACAL1956 (D-ACAL-90) — `production_devis` : pour un calepinage lié à un devis ENVOYÉ ou ACCEPTÉ, la production annuelle RETENUE PAR LE DEVIS (`conception_retenue_du_devis`, contrat `calepinage_conception_retenue.json` : `production_annuelle_kwh`, `production_origine`, `null` quand la clé manque — jamais recalculée) avec `devis`/`reference`/`statut` ; servie même sans simulation (l'étape Résultats n'est jamais vide), et à côté du P50 quand la simulation existe. `null` sans devis lié ou devis brouillon.",
@@ -2905,18 +2933,34 @@
   "r27_1_note": "R27-1 : PVGIS ne répond pas (coupure passagère) — la simulation de la pose est reprise seule à 1 min puis 5 min. Pendant l'attente, en_cours est vrai et raison dit pourquoi en mots simples ; après la dernière reprise, un manquant « simulation » invite à relancer.",
   "r27_1_reprise_pvgis": {"en_cours": true, "job_id": null, "manquants": [], "raison": "PVGIS ne répond pas, nouvel essai automatique dans quelques minutes.", "dernier_echec": null},
   "lot69_dernier_echec_note": "Lot 69 — simulation_automatique.dernier_echec : la cause {champ, motif} du dernier calcul refusé (bouton « Calculer » ou relance du moteur), servie après un rechargement de page tant que rien ne tourne, que la simulation rangée reste périmée et que l'empreinte d'entrée est celle du calcul refusé ; null dès qu'un calcul réussit ou que l'entrée change. L'écran en part pour redire le motif et le bon bouton, jamais « Calcul en cours ».",
-  "lot69_dernier_echec": {"en_cours": false, "job_id": null, "manquants": [], "raison": null, "dernier_echec": {"champ": "simulation.materiel", "motif": "La simulation de la pose n'a pas pu être mise à jour : le moteur l'a simulée avec le module « Jinko Tiger Neo 580 » et l'onduleur « Huawei SUN2000-6KTL-M1 », alors que le calepinage lit le module « Jinko Tiger Neo 580 » et l'onduleur « Huawei SUN2000-8KTL-M1 » à l'étape Électrique (matériel électrique). La simulation affichée reste celle d'avant. Reprenez le matériel du devis et relancez, ou désignez le module et l'onduleur à l'étape Électrique puis relancez la simulation."}},
+  "lot69_dernier_echec": {"en_cours": false, "job_id": null, "manquants": [], "raison": null, "dernier_echec": {"champ": "simulation.materiel", "motif": "La simulation de la pose n'a pas pu être mise à jour : le moteur l'a simulée avec le module « Jinko Tiger Neo 580 » et l'onduleur « Huawei SUN2000-6KTL-M1 », alors que le calepinage lit le module « Jinko Tiger Neo 580 » et l'onduleur « Huawei SUN2000-8KTL-M1 » à l'étape Électrique (matériel électrique). La simulation affichée reste celle d'avant. Reprenez le matériel du devis et relancez, ou désignez le module et l'onduleur à l'étape Électrique puis relancez la simulation.", "le": "2026-12-22T19:35:12+01:00"}},
   "lot69_onduleur_propose_note": "Lot 69 — règle du fondateur : tout ce qu'un calcul suppose est annoncé avec le champ où le fixer. Quand la production est calculée avec un onduleur seulement PROPOSÉ par le calcul (aucun onduleur désigné à l'étape Électrique : `resoudre_materiel` › `provenances.onduleur` ni `null` ni `explicite`, le même prédicat que le contrôle « Proposé par le calcul » de « Prêt à envoyer ? »), `suppose[]` porte l'entrée `onduleur_propose` : `libelle` « Onduleur proposé par le calcul : <désignation> — désignez-le à l'étape Électrique pour le fixer », `valeur` la désignation (marque et modèle), `champ` et `cible` ceux de l'étape Électrique (onglet Matériel électrique, la cible que l'écran ouvre déjà pour `onduleur_de_l_atelier`). Absente dès qu'un onduleur est désigné. L'exemple `lot69_onduleur_propose` est un FRAGMENT du résultat servi.",
   "lot69_onduleur_propose": {"suppose": [{"code": "onduleur_propose", "libelle": "Onduleur proposé par le calcul : Huawei SUN2000-6KTL-M1 — désignez-le à l'étape Électrique pour le fixer", "valeur": "Huawei SUN2000-6KTL-M1", "champ": "étape Électrique de l'atelier (onduleur)", "cible": {"etape": "electrique", "onglet": "materiel-electrique", "champ": ""}}]},
   "acal1608_note": "ACAL1608 — `consommation.courbe_origine` NOMME la source de la courbe de BASE de la simulation, première disponible dans cet ordre (`services/courbe_charge.py::ORIGINES`) : `layout` (courbe saisie dans l'atelier), `import_intervalle` (relevé importé), `profil_mensuel` (douze mois saisis), `profil_type` (profil type de la société), `facture_lead` (repli quand RIEN n'est saisi dans l'atelier : la courbe que `services/consommation.py` propose pour la facture du lead, même conversion que la carte, barème société ; lead RÉSIDENTIEL seulement — un lead C&I ou agricole sans profil garde l'omission motivée). L'origine est publiée dans le résultat, le document n'est pas réécrit. L'écran dit sa source par cette valeur (libellé « facture du lead »). L'exemple `acal1608_consommation` est un FRAGMENT du résultat servi.",
   "acal1608_consommation": {"consommation": {"courbe_origine": "facture_lead", "pas_minutes": 60}},
   "acal1915_note": "ACAL1915 — Lot 22 : `devis_lie_reference` (clé racine TOUJOURS présente, chaîne : la référence du devis lié, `''` sans devis lié) nomme le devis MÊME quand `conception` vaut `null` (conception incomplète) ; sources : `services/ecart_devis.py::cles_ecart_devis` via `services/equipements.py::devis_lie_et_pose`. `ecart_devis_motif` (clé racine TOUJOURS présente, chaîne) dit, en UNE phrase, pourquoi `ecart_devis` vaut `null` alors qu'un devis est LIÉ : jamais un silence. `''` quand il n'y a rien à dire : aucun devis lié, ou écart servi. Sinon la phrase de la PREMIÈRE garde en cause, dans cet ordre (`services/ecart_devis.py`) : `simulation` (aucun P50 servi : jamais simulé, ou simulation périmée), `devis_introuvable` (devis absent ou d'une autre société), `a_resynchroniser` (`_conception_a_jour` faux : le devis décrit une autre conception), `production_recalculee_au_rendu` (`figure_stockee_imprimee` faux : règles corrigées, ou chiffrage C&I/agricole), `sans_production` (aucune production au devis), `simulation_incomplete` (lot 67 : la simulation est incomplète, `production.total.complete` faux — pertes de la société non renseignées ; son P50 n'est qu'une borne haute, la production du devis est retenue, aucun écart en %). Les phrases sont celles de `acal1915_motifs`, mot pour mot ; l'onglet Économie les affiche telles quelles. Lecture pure : aucun rendu du devis, rien n'est rangé.",
   "acal1915_motifs": {"simulation": "Écart au devis non calculé : la pose n'a pas de simulation à jour. Lancez la simulation.", "devis_introuvable": "Écart au devis non calculé : le devis lié est introuvable dans votre société.", "a_resynchroniser": "Écart au devis non calculé : devis à resynchroniser, il décrit une autre conception que cette pose.", "production_recalculee_au_rendu": "Écart au devis non calculé : ce devis imprime une production recalculée à son rendu (règles corrigées, ou chiffrage C&I ou agricole) ; l'atelier ne la lit pas sans rendre le devis.", "sans_production": "Écart au devis non calculé : le devis ne porte aucune production annuelle.", "simulation_incomplete": "Écart au devis non calculé : la simulation de la pose est incomplète (pertes de la société non renseignées), sa production n'est qu'une borne haute. La production du devis est retenue."},
+  "batterie_du_devis_note": "P94-02 (D-ACAL-311) — `batterie_du_devis_non_simulee`, clé racine ABSENTE quand il n'y a rien à dire (réponse inchangée), servie quand trois faits sont réunis : un devis lié actif de la même société porte une ligne batterie, `autoconsommation.taux_couverture` est un nombre, et le bloc `batterie` n'a aucun `groupes` (la simulation n'a compté aucune batterie). `phrase` accompagne la couverture partout où elle se lit (étape Résultats, vue client, rapport d'étude) ; `geste` ne se lit qu'à l'atelier : relancer la simulation (elle prend la batterie du devis quand l'étape Électrique n'en désigne pas d'autre), désigner la batterie à l'étape Électrique quand le devis en porte plusieurs, la vend dans la seule option « avec » ou que l'installation est choisie sans batterie, ou le motif du bloc `batterie` quand il l'a omise pour une cause nommée (fiche sans rendement). Une simulation qui compte la batterie du devis range `simulation.batterie_du_devis` = `{produit, packs}` et la clé tombe. Source : `services/ecart_devis.py::batterie_du_devis_non_simulee`. Lecture pure : ni le devis ni la simulation ne sont modifiés.",
+  "batterie_du_devis_non_simulee": {"reference": "DEV-202611-0071", "phrase": "Simulation faite sans la batterie du devis DEV-202611-0071 : la couverture et l'autoconsommation ne la comptent pas.", "geste": "Pour la compter, relancez la simulation."},
+  "r104_11_note": "R104-11 (23/12/2026) — `batterie_du_devis` {reference, lie, phrase, geste}, clé racine ABSENTE quand il n'y a rien à dire, posée par la vue `GET resultat/` SEULE (jamais dans `resultat_calepinage` : documents remis, rapport d'étude et leur empreinte inchangés). Servie quand une simulation est servie (`simule`) SANS batterie (`batterie.groupes` absent ou vide) et que le devis du dossier en vend une : le devis lié (`lie` vrai), sinon, sans devis lié, le dernier devis reçu du lead (`lie` faux). Aucune condition sur `autoconsommation.taux_couverture` : elle est dite aussi sans consommation connue. `phrase` : « comporte une batterie » quand l'option retenue du devis (ou sa seule option) la porte, « propose une option avec batterie » quand un devis à deux options retient l'option sans batterie (`batterie_du_devis_option`). `geste` : ce que l'atelier fait pour la compter. `batterie_du_devis_non_simulee` reste servie dans les mêmes cas qu'avant (rapport d'étude, vue client) ; un écran d'atelier qui reçoit les deux ne dit que `batterie_du_devis`.",
+  "batterie_du_devis": {"reference": "DEV-202611-0071", "lie": true, "phrase": "Le devis DEV-202611-0071 comporte une batterie : ces résultats sont calculés sans batterie.", "geste": "Pour la compter, relancez la simulation."},
+  "batterie_du_devis_option": {"reference": "DEV-202611-0071", "lie": false, "phrase": "Le devis DEV-202611-0071 propose une option avec batterie : ces résultats sont calculés sans batterie.", "geste": "Pour la compter, désignez-la à l'étape Électrique, puis relancez la simulation."},
+  "r104_4_note": "R104-4 / R104-6 (23/12/2026) — `consommation_a_renseigner` {raison, champ, cible}, clé racine ABSENTE quand la part de la consommation est servie ou qu'aucune simulation ne l'est ; calculée à la LECTURE par la vue `GET resultat/` seule (rien de rangé, empreintes de la simulation et des documents inchangées). `raison` : pourquoi la part manque, en clair. `champ` : le champ qui la débloque, avec le vocabulaire de `suppose[]` (fiche du lead ; sans lead, l'endroit de l'atelier), null quand rien n'est à renseigner (hors réseau, série non horaire…). `cible` : {lead, champ}, la forme de `suppose[].cible`, null sans lead : aucune cible servie n'ouvre « Affiner ma consommation ». `autoconsommation.motif_absence` reste servi tel quel. La cible vise le champ NOMMÉ : quand la fiche porte déjà une facture dont la simulation n'a tiré aucun kWh (`consommation_a_renseigner_fiche_non_lue`), `cible.champ` vaut `conso_mensuelle_kwh`, pas `facture`.",
+  "consommation_a_renseigner": {"raison": "La fiche du lead ne donne ni facture ni consommation : la part couverte, l'autoconsommation et le surplus ne sont pas calculés.", "champ": "fiche du lead : facture d'hiver", "cible": {"lead": 1742, "champ": "facture"}},
+  "consommation_a_renseigner_sans_lead": {"raison": "Aucune consommation n'est connue pour ce calepinage : la part couverte, l'autoconsommation et le surplus ne sont pas calculés.", "champ": "« Affiner ma consommation » à l'étape Panneaux", "cible": null},
+  "consommation_a_renseigner_hors_reseau": {"raison": "Installation hors réseau : rien n'est échangé avec le réseau, il n'y a donc ni autoconsommation ni surplus à calculer.", "champ": null, "cible": null},
+  "consommation_a_renseigner_fiche_non_lue": {"raison": "La simulation n'a tiré aucune consommation en kWh de la fiche du lead : la part couverte, l'autoconsommation et le surplus ne sont pas calculés.", "champ": "fiche du lead : consommation mensuelle déclarée (kWh)", "cible": {"lead": 1742, "champ": "conso_mensuelle_kwh"}},
+  "consommation_du_devis_note": "R104-12 — `consommation_autre_que_le_devis`, clé racine ABSENTE quand il n'y a rien à dire (réponse inchangée), servie quand la consommation annuelle de la simulation (`consommation.total_kwh`) n'est pas celle que l'étude RANGÉE du devis lié a lue (écart de plus de 1 %, et d'au moins 12 kWh : en dessous, bruit d'arrondi ou d'année bissextile). `phrase` donne les deux valeurs et, pour chacune, la saisie ou le champ de la fiche du lead d'où elle vient ; `calepinage_kwh` / `devis_kwh` sont les deux lectures, jamais recalculées. Absente aussi sans devis lié actif de la même société, sans étude rangée au devis, sans consommation simulée, ou sur un fichier météo de moins de douze mois. Pour l'équipe seulement : ni la vue client ni un document ne la lisent. Source : `services/ecart_devis.py::_consommation_autre_que_le_devis`. Lecture pure : la consommation du devis n'est pas modifiée.",
+  "consommation_autre_que_le_devis": {"reference": "DEV-202611-0071", "calepinage_kwh": 5856.0, "devis_kwh": 6120.0, "phrase": "Consommation comptée par an : 5\u202f856 kWh au calepinage, d'après « profil mensuel saisi » ; 6\u202f120 kWh au devis DEV-202611-0071, d'après « fiche du lead : facture d'hiver ». La part de la consommation couverte n'est pas calculée sur la même base."},
   "acal1915_ecart_devis_motif": {"ecart_devis": null, "ecart_devis_motif": "Écart au devis non calculé : devis à resynchroniser, il décrit une autre conception que cette pose.", "devis_lie_reference": "DEV-202611-0071"},
   "acal1933_note": "ACAL1933 — `validation.pertes_totales.omises_vs_pvgis` (liste, TOUJOURS présente dans `pertes_totales`, vide quand rien n'est omis) nomme les étapes que PVGIS calcule lui-même (`iam`, `spectral`, `niveau_irradiance`, `thermique`) et que NOTRE chaîne a omises POUR CE calepinage faute de donnée (`etapes_omises` de la cascade, ex. la chaleur des panneaux sans NOCT ni Uc sur la fiche ; les étapes toujours omises en v1, `chaine_pertes.TOUJOURS_OMISES` = le spectre, n'y figurent jamais : elles sont omises de tout calepinage) : `{etape, libelle, designation}`, `designation` = les mots de tous les jours (« la chaleur des panneaux »). Une étape omise ⇒ `egales` vaut `false` même si les deux pourcentages coïncident : la comparaison n'est PAS à pertes système égales, et `validation.motif` ne le dit plus ; il dit « Notre chaîne calcule sans <designations>, que PVGIS compte » (`services/validation.py`, `MOTIF_OMISES_VS_PVGIS`). L'écran écrit « à pertes système égales » seulement quand `egales === true` et, la liste non vide, « sans <designation>, que PVGIS compte ». Recalculé à chaque simulation ; la valeur de l'écart ne change pas.",
   "acal1933_omises_vs_pvgis": {"validation": {"pertes_totales": {"chaine_pct": 6.8, "pvgis_pct": 6.8, "egales": false, "cascade_pct": 9.6, "etapes_exclues": [{"etape": "iam", "libelle": "Incidence (IAM)", "perte_pct": 3.0}], "omises_vs_pvgis": [{"etape": "thermique", "libelle": "Échauffement des modules", "designation": "la chaleur des panneaux"}]}}},
   "acal1623_note": "ACAL1623 (revue lot 6) — `panneaux_non_raccordes` : null, ou {modules, phrase} quand la simulation servie compte des panneaux posés raccordés à aucun onduleur (`production.hors_chaine.modules` > 0). `phrase` est celle de `agregation_electrique.phrase_non_raccordes` : l'écran (Guidé > Résultats) la lit SUR CETTE CLÉ, jamais à un rang de `avertissements` (où la « borne haute » la précède).",
   "acal1623_non_raccordes": {"panneaux_non_raccordes": {"modules": 4, "phrase": "4 panneaux ne sont raccordés à aucun onduleur : ils ne sont pas comptés dans la production (leur énergie possible est donnée à part, « hors chaîne »)."}, "production": {"hors_chaine": {"modules": 4, "p50_kwh": null}}, "avertissements": ["Production publiée en « borne haute » : PR, P75, P90 et P95 non publiés tant que les pertes du socle ne sont pas saisies (salissure, lid).", "4 panneaux ne sont raccordés à aucun onduleur : ils ne sont pas comptés dans la production (leur énergie possible est donnée à part, « hors chaîne »)."]},
+  "longueurs_saisies_non_comptees_note": "P102-03 — `longueurs.saisies_non_comptees` (liste {liaison, champ, phrase}), clé ABSENTE quand il n'y a rien à dire (réponse inchangée) : une longueur de liaison saisie (`champ` = `dc_m` ou `ac_m`) que ce calcul ne compte pas encore, parce qu'il précède la date d'effet des longueurs saisies (`services/cables.py::_saisies_non_comptees`). `phrase` nomme la longueur saisie, celle qui est utilisée et ce qui la fera compter ; les étapes Électrique et Résultats l'affichent telle quelle, sous les chutes de `cables[]` (une ligne par câble à longueur connue : `chute_tension_pct`, `longueur_m`, `section_mm2`, `chute_cible_pct`, `chute_max_pct`).",
+  "longueurs_saisies_non_comptees": {"longueurs": {"dc": {"valeur_m": 28.0, "origine": "plan", "detail": "liaison relevée sur le tracé du plan", "composantes": []}, "ac": null, "source_dc": "trace", "saisies_non_comptees": [{"liaison": "liaison AC", "champ": "ac_m", "phrase": "liaison AC (onduleur → tableau) — longueur saisie : 80,0 m ; longueur utilisée : aucune, la chute de tension n'est pas calculée. La longueur saisie ne compte pas encore : elle comptera pour tout calcul fait à partir du 24/12/2026."}]}, "cables": [{"repere": "W1", "designation": "Câble solaire (exemple)", "longueur_m": 28.0, "section_mm2": 6.0, "chute_tension_pct": 1.62, "chute_cible_pct": 1.5, "chute_max_pct": 3.0, "conforme": false}]},
+  "r104_7_devis_lie_note": "R104-7 — `conception.devis_lie.ecart` (texte), clé ABSENTE quand il n'y a rien à dire (réponse inchangée) : pourquoi le devis lié n'est pas celui du calepinage, la phrase de `calepinage_du_devis.ecart` pour un brouillon (`a_jour` false). L'économie annuelle rangée au devis y est comparée à celle de la conception courante calculée sur cette pose (celle de la fiche du lead), au dirham. Devis sorti du brouillon : `a_jour` et ses chiffres ne bougent pas, seul l'écart d'économie est dit, à l'équipe. Lecture pure : aucun devis n'est recalculé ni réécrit.",
+  "r104_7_devis_lie": {"devis": 1744, "reference": "DEV-202611-0003", "statut": "brouillon", "a_jour": false, "ecart": "L'économie annuelle n'est pas la même : 9 229 MAD par an au devis, 8 141 pour la conception du calepinage."},
   "liaison_dc_tracee_note": "Liaison DC tracée (suite ACAL1317) — `longueurs` (services/cables.py::cables_du_calepinage) porte `source_dc` : d'où vient la liaison DC (câble `W1`) que la simulation (perte ohmique DC) et la vérification de chute emploient. « saisie » = règle d'avant : course du module le plus éloigné au point de collecte + descente + coffret → onduleur, tous SAISIS (ou `dc_m` saisi). « trace » = le plan seul : course du module le plus éloigné jusqu'au DÉPART du tracé DC + le tracé jusqu'à un onduleur posé, compté À PLAT (même projeteur que `troncons`) + le dénivelé des deux bouts du tracé quand tous deux portent `altitudeM`. « trace_et_saisie » = le tracé est entré dans la longueur avec au moins une part SAISIE (la descente, ou le coffret → onduleur à la place du tracé) — le cas courant : l'atelier propose un tracé sans altitude. « defaut » = aucune longueur connue (`longueurs.dc` null, aucune section DC ; un tracé sans altitude ni descente saisie laisse la liaison inconnue et le motif nomme la descente). Le tracé ne sert qu'aux calculs faits à partir de `regles_calcul.COUPURE_LIAISON_DC_TRACEE` ; une lecture (`GET resultat/`) sert le W1 que la simulation SERVIE a calculé (date de son `calcule_le`). L'exemple `liaison_dc_tracee` est un FRAGMENT du résultat servi : un pan, tracé tel que l'atelier l'écrit (départ au centre du pan, points sans altitude), descente saisie.",
   "liaison_dc_tracee": {"longueurs": {"dc": {"valeur_m": 28.0, "origine": "plan et saisie", "detail": "liaison relevée sur le tracé du plan (pan « PAN-A ») : module le plus éloigné → départ du tracé « chA » (plan) + tracé « chA » jusqu'à l'onduleur « eq1 », à plat (plan) + descente verticale (saisie)", "composantes": [{"poste": "module le plus éloigné → départ du tracé « chA »", "valeur_m": 3.0, "origine": "plan"}, {"poste": "tracé « chA » jusqu'à l'onduleur « eq1 », à plat", "valeur_m": 19.0, "origine": "plan"}, {"poste": "descente verticale", "valeur_m": 6.0, "origine": "saisie"}]}, "ac": {"valeur_m": 12.0, "origine": "saisie", "detail": "liaison onduleur → TGBT saisie", "composantes": [{"poste": "onduleur → TGBT", "valeur_m": 12.0, "origine": "saisie"}]}, "source_dc": "trace_et_saisie"}, "cables": [{"repere": "W1", "longueur_m": 28.0, "longueur_origine": "plan et saisie", "longueur_detail": "liaison relevée sur le tracé du plan (pan « PAN-A ») : module le plus éloigné → départ du tracé « chA » (plan) + tracé « chA » jusqu'à l'onduleur « eq1 », à plat (plan) + descente verticale (saisie)"}], "troncons": {"troncons": [{"id": "chA", "cote": "dc", "de": "PAN-A", "vers": "eq1", "longueur_m": 19.0, "longueur_origine": "plan"}]}}
 }

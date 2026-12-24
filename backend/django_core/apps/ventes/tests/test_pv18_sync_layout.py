@@ -308,6 +308,91 @@ class TestSyncLayout(TestCase):
         devis.refresh_from_db()
         self.assertEqual(devis.etude_params['scenario'], 'Sans batterie')
 
+    def _au_lead(self, devis, souhait):
+        from apps.crm.models import Lead
+        lead = Lead.objects.create(company=self.company, nom='M2', batterie_souhaitee=souhait)
+        Devis.objects.filter(pk=devis.pk).update(lead=lead)
+        devis.refresh_from_db()
+        return devis
+
+    def test_m2_brouillon_suit_le_souhait_ecrit_du_lead(self):
+        """Lot 73 (M2) — une pose ``'reseau'`` sans marque de choix : le brouillon d'un lead « avec » reçoit la
+        batterie, même sur un dessin inchangé ; un choix marqué reste « sans »."""
+        corps = layout(panels=12)
+        for souhait, extra, batterie in (('avec', {}, True), ('', {}, False),
+                                         ('avec', {'scenarioSource': 'choix'}, False)):
+            for inchange in (False, True):
+                corps = layout(panels=12, **extra)
+                with self.subTest(souhait=souhait, extra=extra, inchange=inchange):
+                    devis = self._au_lead(self._devis(
+                        panneaux=12, hash_layout=layout_hash(corps) if inchange else None), souhait)
+                    resp = self._post(devis, corps)
+                    self.assertEqual(resp.status_code, 200, resp.content)
+                    self.assertEqual(resp.data['batterie'], batterie)
+                    self.assertEqual(devis.lignes.filter(designation__icontains='hybride').exists(), batterie)
+
+    def test_d1_une_taille_appliquee_garde_l_option_du_devis(self):
+        """Lot 73 (D1) — un brouillon « sans » dont le lead dit « avec » : la taille appliquée change le compte de
+        panneaux, jamais l'option. Même document pour « Reprendre les valeurs du lead » et l'assistant."""
+        from types import SimpleNamespace
+
+        from apps.ventes.domain.pipeline import (
+            MODE_RECONCILIER, ORIGINE_RESYNCHRONISATION, IntentionDevis, appliquer)
+        from apps.ventes.offres_tailles import _layout_de_la_taille
+        from apps.ventes.services import extract_roof_config
+        for marque in (True, False):
+            with self.subTest(marque=marque):
+                devis = self._au_lead(self._devis(panneaux=12), 'avec')
+                corps = _layout_de_la_taille(devis, SimpleNamespace(panel_watt=550, module_batterie_kwh=None),
+                                             14, 0, extract_roof_config)
+                self.assertEqual((corps['scenario'], corps['scenarioSource']), ('reseau', 'choix'))
+                if not marque:  # une cible exacte est suivie même sans la marque
+                    corps.pop('scenarioSource')
+                appliquer(devis, IntentionDevis(
+                    origine=ORIGINE_RESYNCHRONISATION, company=self.company, user=self.user, layout=corps,
+                    exact=True, mode=MODE_RECONCILIER, tracer_correction=False))
+                lignes = {li.designation: (int(li.quantite), li.prix_unitaire) for li in devis.lignes.all()}
+                self.assertEqual(lignes['Panneau Jinko 550W'], (14, Decimal('980')))
+                self.assertEqual(lignes['Onduleur réseau Huawei 5kW'], (1, Decimal('13500')))
+                self.assertFalse([nom for nom in lignes if 'hybride' in nom or 'Batterie' in nom], lignes)
+
+    def test_m2_devis_envoye_et_sa_version_suivante_gardent_leur_option(self):
+        """Lot 73 (M2) — un devis envoyé (ou la V+1 née de lui) n'est jamais recomposé par la nouvelle règle :
+        il garde l'option de ses lignes et son prix total, avec comme sans batterie. Un brouillon DÉJÀ ENVOYÉ
+        (``date_envoi``) aussi ; un devis accepté refuse la resynchronisation et ne bouge pas."""
+        from django.utils import timezone
+        accepte, repasse = Devis.Statut.ACCEPTE, Devis.Statut.BROUILLON
+        for muet in (False, True):
+            corps = layout(panels=12)
+            if muet:
+                corps.pop('scenario')
+            for a_batterie in (False, True):
+                for version, statut in ((False, Devis.Statut.ENVOYE), (True, Devis.Statut.ENVOYE),
+                                        (False, repasse), (False, accepte)):
+                    with self.subTest(muet=muet, a_batterie=a_batterie, version=version, statut=statut):
+                        origine = self._devis(statut=statut)
+                        Devis.objects.filter(pk=origine.pk).update(date_envoi=timezone.now())
+                        devis = self._devis() if version else origine
+                        if version:
+                            Devis.objects.filter(pk=devis.pk).update(version=2, version_parent=origine)
+                        if a_batterie:
+                            devis.lignes.filter(designation__icontains='réseau').update(
+                                produit=self.onduleur_hybride, designation='Onduleur hybride Deye 5kW')
+                            devis.lignes.create(
+                                produit=self.batterie, designation='Batterie Dyness 5 kWh',
+                                quantite=Decimal('1'), prix_unitaire=Decimal('17000'), ordre=3)
+                        devis = self._au_lead(devis, 'avec')
+                        champs = ('designation', 'quantite', 'prix_unitaire')
+                        avant = list(devis.lignes.order_by('id').values_list(*champs))
+                        total = Devis.objects.get(pk=devis.pk).total_ttc
+                        self.assertGreater(total, 0)
+                        resp = self._post(devis, corps)
+                        self.assertEqual(resp.status_code, 409 if statut == accepte else 200, resp.content)
+                        if statut != accepte:
+                            self.assertEqual(resp.data['batterie'], a_batterie)
+                        self.assertEqual(list(devis.lignes.order_by('id').values_list(*champs)), avant)
+                        self.assertEqual(Devis.objects.get(pk=devis.pk).total_ttc, total)
+
     def test_batterie_retiree_quand_le_scenario_n_en_veut_plus(self):
         """QJR556 — réécrit avec une batterie AU PRIX CATALOGUE (17000, sans
         remise, sans marqueur) : c'est la seule qui sort en silence."""
@@ -993,13 +1078,24 @@ class TestCompletionDuKit(TestCase):
         Devis.objects.filter(pk=devis.pk).update(
             mode_installation=Devis.ModeInstallation.AGRICOLE)
         avant = devis.lignes.count()
+        # P99-15 — en brouillon, les panneaux suivent la pose ; aucun article de toiture n'est ajouté.
         resp = self._post(devis, layout(panels=16, kwc=8.8))
-        # ACAL373 — la porte d'écriture du calepinage refuse un devis
-        # agricole avec la raison de l'écran (409), rien n'est écrit.
-        self.assertEqual(resp.status_code, 409, resp.data)
-        self.assertIn('Devis agricole', str(resp.data['roof_layout']))
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data['panneaux'], 16)
         self.assertEqual(devis.lignes.count(), avant)
         self.assertFalse(devis.lignes.filter(designation='Socles').exists())
+
+    def test_devis_agricole_envoye_garde_ses_lignes(self):
+        self._catalogue()
+        devis = self._squelette()
+        Devis.objects.filter(pk=devis.pk).update(
+            mode_installation=Devis.ModeInstallation.AGRICOLE, statut='envoye')
+        avant = list(devis.lignes.order_by('pk').values_list('designation', 'quantite'))
+        resp = self._post(devis, layout(panels=16, kwc=8.8))
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertIn('Devis agricole', str(resp.data['detail']))
+        self.assertEqual(
+            list(devis.lignes.order_by('pk').values_list('designation', 'quantite')), avant)
 
     def test_devis_multi_villa_le_kit_n_est_pas_devine(self):
         self._catalogue()

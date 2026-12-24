@@ -5,6 +5,7 @@
 
 import { premierOngletEtape } from '../atelier/parcoursGuide'
 import { libelleEtat } from '../electrique/etatVerdict'
+import { heureMaroc } from '../../../lib/dateLocale'
 
 export const GROUPES = [
   { cle: 'toit', libelle: 'Toit' },
@@ -20,6 +21,7 @@ export const ETAPE_DU_CODE = {
   conception_perimee: 'toit',
   pentes_confirmees: 'toit',
   obstacle_hors_pan: 'toit',
+  pans_superposes: 'toit',
   pans_vides: 'toit',
   kwc_coherent: 'panneaux',
   taille_sans_facture: 'panneaux',
@@ -86,8 +88,8 @@ export function etatPret(controles, nARegler = null, mot = 'point') {
 export const MESSAGE_ECHEC = 'Le contrôle « Prêt à envoyer ? » n’a pas pu être lu.'
 export const MESSAGE_LENT = 'Le contrôle prend plus de temps que prévu.'
 export const estDelaiDepasse = (err) => err?.code === 'ECONNABORTED' || /timeout/i.test(String(err?.message ?? ''))
-/** L'heure d'une lecture servie, « HH:MM » (l'heure locale du poste). */
-export const heureDe = (date) => date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+/** L'heure d'une lecture servie, « HH:MM » (l'heure du Maroc, celle des documents — P94-08). */
+export const heureDe = (date) => heureMaroc(date)
 
 /** H3 — l'ordre d'une liste : bloquant, à régler, bon, puis info ; STABLE à état égal. */
 const RANG_LISTE = { bloquant: 0, a_regler: 1, ok: 2, info: 3 }
@@ -134,10 +136,20 @@ export function valeurAffichee(controle) {
   return n > 0 ? libelleEtat('bloquant', n).libelle : texte
 }
 
+/* ACAL2154 — une ligne de chaîne « Non évaluée : chaînes non calculées » SANS cause nommée (ni matériel absent, ni fiche
+   incomplète : rien à régler ailleurs) attend l'affectation des chaînes : la ligne invite à les affecter, au panneau qui le fait. */
+const CODES_CHAINE = ['tension_froid', 'tension_chaud', 'courant_entree']
+export const CIBLE_AFFECTATION = { etape: 'panneaux', onglet: 'affectation', champ: '' }
+export const inviteAAffecter = (c) => (CODES_CHAINE.includes(c?.code) && c.etat === 'info' && !c.cause
+  && /chaînes non calculées/i.test(c.valeur_texte || '') ? CIBLE_AFFECTATION : null)
+
 /** La cible de « Régler » : celle du premier point servi quand il en porte une, sinon celle du contrôle. */
 export function cibleDuReglage(controle) {
-  const cible = pointsServis(controle).find((p) => p.cible?.onglet)?.cible ?? controle?.cible
+  const servie = pointsServis(controle).find((p) => p.cible?.onglet)?.cible ?? controle?.cible
+  // N15-BOUTON — la facture servie sans onglet ni lead (la cible ne porte aucun id : pas de lien vers la fiche) : le geste
+  // s'ouvre à l'étape Panneaux, au lieu d'un point sans bouton.
+  const cible = servie?.champ === 'facture' && !servie.onglet && !servie.lead ? { etape: 'panneaux', onglet: '', champ: '' } : servie
   // ACAL864 (20/12) — une cible servie sans onglet (« Poser les panneaux ») ouvre son ÉTAPE : son premier onglet,
-  // (sans champ : la facture garde sa règle T4-U4-014), marqué `etapeSeule` (la coque montre alors l'écran de l'étape, jamais la feuille « Avancé »).
+  // marqué `etapeSeule` (la coque montre alors l'écran de l'étape, jamais la feuille « Avancé »).
   return cible && !cible.onglet && cible.etape && !cible.champ ? { ...cible, onglet: premierOngletEtape(cible.etape), etapeSeule: true } : cible
 }

@@ -6,7 +6,8 @@
    et « DXF » livrent le schéma unifilaire dessiné (`sldPdf` / `sldDxf`, ACAL1508 — jamais le plan de
    câblage de l'inventaire `documents/`) ; « ← Raccordement » rouvre l'étape Électrique. Toutes les charges utiles viennent
    des échantillons de contrat. */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { exempleContrat } from '../../../../../test/fixtures/contractSamples'
@@ -36,6 +37,7 @@ import EtapeResultats from './EtapeResultats'
 import EtapePanneaux from './EtapePanneaux'
 import { oublierLecturesServies } from './panneaux/lectures'
 import CoqueAtelier from '../CoqueAtelier'
+import { declarerSource } from '../../simulationFraiche'
 import { premierOngletEtape } from '../../parcoursGuide'
 import { coqueSurRoute } from '../../../__tests__/montageCoque'
 
@@ -655,6 +657,25 @@ describe('Étape Résultats — une seule production annuelle, brouillon lié ou
     if (devisLie) expect(document.querySelector('[data-zone="devis-lie-pose"]')).toHaveTextContent('ne porte pas votre pose')
   })
 
+  it('R104-7 — l’écart servi du devis lié est dit tel quel ; le geste n’est proposé que sur un brouillon à revoir', async () => {
+    const lie = exempleContrat('calepinage', 'calepinage_resultat', 'r104_7_devis_lie')
+    const ligne = async (devisLie) => {
+      const d = resultat()
+      d.conception.devis_lie = devisLie
+      await ouvrir(d)
+      const texte = document.querySelector('[data-zone="devis-lie-pose"]')?.textContent ?? ''
+      cleanup()
+      return texte.replace(/\s/g, ' ')
+    }
+    const brouillon = await ligne(lie)
+    expect(brouillon).toContain(`Le devis lié ${lie.reference} : ${lie.ecart}`.replace(/\s/g, ' '))
+    expect(brouillon).toContain('« Resynchroniser le devis »')
+    expect(brouillon).not.toContain('ne porte pas votre pose')
+    const envoye = await ligne({ ...lie, statut: 'envoye', a_jour: true })
+    expect(envoye).toContain('9 229 MAD par an au devis')
+    expect(envoye).not.toContain('Resynchroniser')
+  })
+
   // D-ACAL-275 — « jamais pour un brouillon lié » ne dépend ni de la taille ni de la complétude : la conception d'une AUTRE
   // taille, ou un résultat incomplet (plafond « au plus »), ne font pas revenir « Le devis annonce » d'un brouillon.
   it.each([['autre taille', false], ['résultat incomplet', true]])('D-ACAL-275 — brouillon lié, %s : toujours aucun « Le devis annonce »', async (_nom, incomplet) => {
@@ -769,6 +790,9 @@ describe('Étape Résultats guidée — « Le devis annonce » dès qu’un devi
    étape Résultats), la feuille réelle est chargée sous jsdom, et le sélecteur LU dans la feuille doit correspondre à l'élément rendu.
    Que l'axe des mois tienne dans 1440 × 900 reste à voir à l'écran. */
 describe('Étape Résultats en Guidé — la règle de hauteur atteint l\u2019élément rendu (ACAL2077)', () => {
+  // Le gros chunk paresseux de la coque se transforme ici, pas sous le délai du test (20 s dépassées sous charge).
+  beforeAll(async () => { await import('../../panneauxAtelier') }, 240_000)
+
   it('le sélecteur de la feuille 54 qui donne `flex-grow: 1` à `.cal-res` correspond au `.cal-res` rendu par la coque', async () => {
     calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
     calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
@@ -834,12 +858,13 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
       <p id="rp9-reco-panels">${panneaux}</p><p id="rp9-reco-kwc">${kwc}</p><p id="rp9-reco-cover">${cover}</p>`
     document.body.appendChild(racine)
   }
-  function ouvrir(reponseCible, reponseCouverture, resultat = null) {
+  function ouvrir(reponseCible, reponseCouverture, resultat = null, modules = null) {
     const api = calepinageApi.calepinages
     api.designContext.mockResolvedValue({ data: { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900 } } })
     api.cibleFactures.mockResolvedValue({ data: reponseCible })
     api.couverture.mockReturnValue(reponseCouverture)
-    for (const nom of ['modulesDisponibles', 'entreeElectrique']) api[nom].mockResolvedValue({ data: null })
+    api.modulesDisponibles.mockResolvedValue({ data: modules })
+    api.entreeElectrique.mockResolvedValue({ data: null })
     api.resultat.mockResolvedValue({ data: resultat })
     api.explications.mockResolvedValue({ data: { entrees: [] } })
     const surCarte = document.createElement('div')
@@ -850,6 +875,24 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
   }
   afterEach(() => oublierLecturesServies())
 
+  it('TEL-ANNULER : Annuler et Rétablir sont sur la carte, au téléphone, avec les gestes du constructeur', () => {
+    constructeur()
+    const annuler = document.createElement('button')
+    annuler.id = 'rp9-layout-undo'
+    const geste = vi.fn()
+    annuler.addEventListener('click', geste)
+    document.body.appendChild(annuler)
+    ouvrir(cibleServie('exemple'), new Promise(() => {}))
+    const barre = screen.getByRole('toolbar', { name: 'Historique de la pose' })
+    fireEvent.click(within(barre).getByRole('button', { name: 'Annuler' }))
+    expect(geste).toHaveBeenCalledOnce()
+    expect(within(barre).getByRole('button', { name: 'Rétablir' })).toBeDisabled()
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    expect(css).toContain('.cal-coque .cal-coque-sur-carte .cal-barre-historique.cal-barre-historique { display: none; }')
+    expect(css).toMatch(/@media \(max-width: 639px\), \(orientation: landscape\)[^{]+\{\s*\.cal-coque [^{]+\.cal-barre-historique\.cal-barre-historique \{ display: flex;/)
+    annuler.remove()
+  })
+
   it('à l’ouverture puis au rechargement, chaque carte dit panneaux · kWc · part servie ; en vol, aucun pourcentage', async () => {
     let repondre
     constructeur()
@@ -859,15 +902,41 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     expect(max).not.toHaveTextContent('%') // la réponse n'est pas arrivée : rien de faux, pas de « 0 % »
     expect(calepinageApi.calepinages.couverture).toHaveBeenCalledWith(7, 11.6)
     repondre({ data: couvertureServie('exemple_couverture') })
-    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 11,60 kWc · ≈ 68 % de la consommation'))
+    await waitFor(() => expect(max).toHaveTextContent('≈ 68 % de la consommation20 panneaux · 11,60 kWc'))
     // Rechargement sur la pose « Le plus de panneaux » enregistrée : la carte recommandée garde SA part, et la part que le
     // constructeur lit pour la pose posée (105 %) n'est pas celle de la carte (une seule source : le serveur).
     cleanup(); document.body.innerHTML = ''; oublierLecturesServies()
     constructeur({ besoin: '12', lePlus: true, panneaux: '20 × 580 W', kwc: '11,60 kWc', cover: '105 %' })
     const rouverte = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture') }))
     await waitFor(() => expect(rouverte.facture).toHaveTextContent('12 panneaux · 6,96 kWc · Factures du lead · ≈ 62 % de la consommation'))
-    await waitFor(() => expect(rouverte.max).toHaveTextContent('20 panneaux · 11,60 kWc · ≈ 68 % de la consommation'))
+    await waitFor(() => expect(rouverte.max).toHaveTextContent('≈ 68 % de la consommation20 panneaux · 11,60 kWc'))
     expect(rouverte.max).not.toHaveTextContent('105')
+  })
+
+  it('TEL-FACTURE : la raison de la production prend sa ligne, les chiffres gardent la leur', async () => {
+    constructeur()
+    document.body.insertAdjacentHTML('beforeend', '<p id="rp9-reco-prod">production non calculée : renseignez la facture</p>')
+    ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture') }))
+    const puce = await screen.findByTestId('cal-sur-carte-resume')
+    const phrase = await waitFor(() => { const n = puce.querySelector('.cal-pan-puce-ligne'); expect(n).toHaveTextContent('renseignez la facture'); return n })
+    expect(phrase).toHaveClass('cal-pan-puce-garde')
+    expect([...puce.querySelectorAll('.cal-pan-puce-garde:not(.cal-pan-puce-ligne)')].map((n) => n.textContent).join(' ')).toContain('2,90')
+  })
+
+  // ACAL1917 — module d'une autre puissance que la conception : « Couvrir la facture » dit la part SERVIE à la taille
+  // CONVERTIE (`couverture/?kwc=`), jamais celle de la cible à la taille des factures.
+  it('module converti (710 W) : la carte « Couvrir la facture » lit et dit la part à SA taille', async () => {
+    constructeur()
+    document.body.insertAdjacentHTML('beforeend', '<select id="rp9-pan-module-select"><option value="produit-1" selected>Module 710 Wc</option></select>')
+    const module = { id: 'produit-1', libelle: 'Module 710 Wc', pmaxWc: 710, longueurMm: 2384, largeurMm: 1303 }
+    const { facture } = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture') }), null,
+      { modules: [{ module, selectionnable: true, motif: null }], panneaux_selon_watt: { 710: 10 }, kwc_selon_watt: { 710: 7.1 } })
+    calepinageApi.calepinages.couverture.mockImplementation((_id, kwc) => Promise.resolve({
+      data: { ...couvertureServie('exemple_couverture', kwc), couverture_pct: { valeur: kwc === 7.1 ? 57 : 68, unite: '%', etat: 'servi' } } }))
+    await waitFor(() => expect(facture).toHaveTextContent('10 panneaux de 710 W · 7,1 kWc'))
+    await waitFor(() => expect(facture).toHaveTextContent('≈ 57 % de la consommation'))
+    expect(facture).not.toHaveTextContent('62 %')
+    expect(calepinageApi.calepinages.couverture).toHaveBeenCalledWith(7, 7.1)
   })
 
   // Lot 69 (parcours, point 14) — la part de « Le plus de panneaux » pas encore lue : sous la carte, une phrase le dit (en vol
@@ -885,7 +954,7 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     expect(max).not.toHaveTextContent('%')
     calepinageApi.calepinages.couverture.mockReturnValue(Promise.resolve({ data: couvertureServie('exemple_couverture') }))
     fireEvent.click(screen.getByRole('button', { name: 'réessayer' }))
-    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 11,60 kWc · ≈ 68 % de la consommation'))
+    await waitFor(() => expect(max).toHaveTextContent('≈ 68 % de la consommation20 panneaux · 11,60 kWc'))
     expect(screen.queryByTestId('cal-panneaux-part-non-lue-max')).toBeNull()
   })
 
@@ -898,7 +967,7 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
   // ACAL1917 (rejeu) — la carte porte « ≈ » comme l'autre carte : deux cartes côte à côte disent leur part de la même façon.
   it.each([
     ['« Le plus de panneaux »', { besoin: '14', lePlus: true, panneaux: '20 × 720 W', kwc: '14,40 kWc', cover: '40 %' }, {}, 'max',
-      '12 panneaux · 8,64 kWc · ≈ 71 % de la consommation', '≈ 40 % · estimation'],
+      '≈ 71 % de la consommation12 panneaux · 8,64 kWc', '≈ 40 % · estimation'],
     ['« Couvrir la facture »', { besoin: '12', panneaux: '12 × 580 W', kwc: '6,96 kWc', cover: '40 %' }, { kwc: 6.96 }, 'facture',
       '12 panneaux · 6,96 kWc · Factures du lead · ≈ 71 % de la consommation', 'De la consommation71 %'],
   ])('Lot 60 — carte %s posée, simulation à jour à sa taille : la part de Résultats, une seule', async (_c, dom, pose, carte, attendu, bande) => {
@@ -919,7 +988,7 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     constructeur({ besoin: '12', panneaux: '12 × 710 W', kwc: '8,52 kWc', cover: '40 %', tiennent: 12 })
     const resultat = contrat('calepinage_resultat', 'exemple')
     const { max } = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture_omise', 8.52) }), resultat)
-    await waitFor(() => expect(max).toHaveTextContent(`${resultat.pose.total_modules} panneaux · 8,52 kWc · ≈ 71 % de la consommation`))
+    await waitFor(() => expect(max).toHaveTextContent(`≈ 71 % de la consommation${resultat.pose.total_modules} panneaux · 8,52 kWc`))
     expect(screen.queryByTestId('cal-panneaux-part-omise-max')).toBeNull()
   })
 
@@ -1023,5 +1092,74 @@ describe('Étape Résultats — réponse lente de 17 s (ACAL1905)', () => {
     expect(await screen.findByTestId('cal-resultats-tuiles')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/connexion a expiré|Calcul en cours…/)
     expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1)
+  })
+})
+
+// ACAL2171 — la phrase « N points électriques restent à régler » sous le chiffre de l'étape Résultats.
+let versionDeTest = 0
+const isolerLesLectures = () => { versionDeTest += 1; for (let i = 1; i <= 12; i += 1) declarerSource(i, `pe-${versionDeTest}`) }
+const Lieu = () => { const l = useLocation(); return <p data-testid="lieu">{l.search}</p> }
+const rendrePoints = (props = {}) => render(
+  <MemoryRouter><EtapeResultats calepinageId={1} {...props} /><Lieu /></MemoryRouter>,
+)
+const preparerResultats = () => {
+  isolerLesLectures(); oublierLecturesServies()
+  calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+  calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+  calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+}
+describe('Étape Résultats — points électriques à régler (ACAL2171)', () => {
+  beforeEach(preparerResultats)
+  it('ACAL2171 — la phrase, le bouton, le chiffre gardé ; 1 au singulier, 0 rien', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))) })
+    const manque = (nombre) => ({ parcours: { manque: [{ code: 'materiel_designe', etape: 'electrique', gravite: 'a_regler', nombre, message: 'm' }] } })
+    rendrePoints(manque(3))
+    expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('3 points électriques restent à régler : le résultat peut changer')
+    expect(screen.getAllByText(/kWh/).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByTestId('cal-res-points-electriques-aller'))
+    expect(screen.getByTestId('lieu').textContent).toMatch(/onglet=/)
+    cleanup(); rendrePoints(manque(1))
+    expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('1 point électrique reste à régler : le résultat peut changer')
+    cleanup(); rendrePoints(manque(0)); await screen.findAllByText(/kWh/)
+    expect(screen.queryByTestId('cal-res-points-electriques')).toBeNull()
+  })
+})
+
+// Ici car `EtapeResultats.test.jsx` dépasse 2 000 lignes.
+describe('Étape Résultats — chutes de tension (P102-03)', () => {
+  beforeEach(preparerResultats)
+  const complet = () => contrat('calepinage_resultat', 'exemple')
+  it('la chute avec la longueur utilisée, et la longueur saisie pas encore comptée ; rien sans câble servi', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...complet(), ...contrat('calepinage_resultat', 'longueurs_saisies_non_comptees') } })
+    rendrePoints()
+    const bloc = await screen.findByTestId('p102-chutes-tension', {}, { timeout: 8000 })
+    expect(bloc).toHaveTextContent('Courant continu (panneaux → onduleur) : 1,62 % sur 28 m, câble 6 mm²')
+    expect(within(bloc).getByTestId('p102-longueur-non-comptee')).toHaveTextContent('Liaison AC (onduleur → tableau) — longueur saisie : 80,0 m ; longueur utilisée : aucune')
+    cleanup(); isolerLesLectures(); calepinageApi.calepinages.resultat.mockResolvedValue({ data: complet() }); rendrePoints()
+    await screen.findByText('Ce que ce résultat suppose', {}, { timeout: 8000 })
+    expect(screen.queryByTestId('p102-chutes-tension')).toBeNull()
+  })
+})
+
+describe('Lot 69 (Y7) — bandeau « La pose a changé » : jamais un mot par ligne', () => {
+  it('le bouton passe à la ligne sous la phrase (bandeaux d’avis seuls, pas la carte « Schéma électrique »)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/53-etape-electrique.css`, 'utf8')
+    document.head.appendChild(style)
+    const boite = document.createElement('div')
+    boite.innerHTML = `<section class="cel-schema" role="status"><span class="cel-schema-texte"></span>
+      <button class="cel-bouton-contour"></button></section><section class="cel-schema"></section>`
+    document.body.appendChild(boite)
+    try {
+      const [avis, carte] = boite.querySelectorAll('section')
+      expect(getComputedStyle(avis).flexWrap).toBe('wrap')
+      expect(getComputedStyle(avis.querySelector('.cel-schema-texte')).flexBasis).toBe('16rem')
+      expect(getComputedStyle(avis.querySelector('.cel-bouton-contour')).maxWidth).toBe('100%')
+      expect(getComputedStyle(carte).flexWrap).not.toBe('wrap')
+    } finally {
+      style.remove()
+      boite.remove()
+    }
   })
 })

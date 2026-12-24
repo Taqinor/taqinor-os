@@ -16,13 +16,16 @@ Run :
 """
 import copy
 import importlib
+import json
+import pathlib
 import unittest
 from html import escape
 from unittest import mock
 
+from django.core.cache import cache
 from django.test import tag
 
-from apps.calepinage.models import ParametresCalepinage
+from apps.calepinage.models import Calepinage, ParametresCalepinage
 from apps.calepinage.services.documents import mise_en_page
 from apps.calepinage.services.rapport import (
     construire_rapport, html_du_rapport, rendre_rapport,
@@ -35,6 +38,9 @@ from .acal_livrables_helpers import (
     calepinage_simule_reel, exiger_bibliotheques_pdf, patch_materiel,
 )
 from .test_acal_sld_conception_reelle import BaseConceptionReelle
+from .test_api_liste import BaseApiCalepinage, url_detail
+from .test_cal171_planche import LAYOUT
+from .test_calx297_rapport_etude import PDF, resultat
 from .test_calx5_simulation import (
     LAYOUT as LAYOUT_SIMULABLE, REGLAGES, _ClientRejoue,
 )
@@ -258,3 +264,105 @@ class SchemaJointAuRapportTest(BaseConceptionReelle):
         self.assertEqual(fn.call_count, 2)
         nombre = _pages(piece)
         self.assertEqual(_texte(octets)[-nombre:], _texte(piece))
+
+
+class PreparationDuRapportEnBaseTest(BaseApiCalepinage):
+    """ACAL2174 — la route sert un ÉTAT : en cours (202), prêt (200 PDF) ou
+    échec (409 nommé). La tâche n'est lancée qu'une fois par préparation."""
+
+    def setUp(self):
+        super().setUp()
+        # SQLite rend les mêmes ids après l'annulation d'un test : sans vidage,
+        # un état resté en cache serait relu. PostgreSQL ne réémet jamais un id.
+        cache.clear()
+        self.calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk,
+            titre='Villa Anfa', roof_layout=LAYOUT,
+            layout_hash='a' * 64, resultat=resultat())
+        self.url = f'{url_detail(self.calepinage.pk)}rapport-etude.pdf/'
+        self.envois = []
+        for patch in (
+                mock.patch('celery.app.task.Task.delay', autospec=True,
+                           side_effect=lambda tache, **kw:
+                           self.envois.append((tache, kw))),
+                mock.patch(
+                    'apps.calepinage.services.electrique.resultat_calepinage',
+                    return_value=resultat())):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def _travailler(self, **rendu):
+        """Le travailleur exécute la dernière préparation envoyée."""
+        tache, kwargs = self.envois[-1]
+        with mock.patch('core.pdf.render_pdf', **rendu) as moteur:
+            tache.apply(kwargs=kwargs)
+        return moteur
+
+    def _en_cours(self):
+        reponse = self.api.get(self.url)
+        self.assertEqual(reponse.status_code, 202, reponse.content[:300])
+        attendu = self._preparation()['en_cours']
+        self.assertEqual(reponse.status_code, attendu['statut'])
+        self.assertEqual(reponse.json(), attendu['corps'])
+
+    def _preparation(self):
+        chemin = (pathlib.Path(__file__).resolve().parent.parent
+                  / 'contract_samples' / 'rapport_etude.json')
+        return json.loads(chemin.read_text(encoding='utf-8'))['preparation']
+
+    def test_en_cours_puis_pret(self):
+        with mock.patch('core.pdf.render_pdf') as moteur:
+            self._en_cours()
+            self._en_cours()
+        moteur.assert_not_called()  # la requête ne met rien en page
+        self.assertEqual(len(self.envois), 1)
+        self.assertEqual(self.envois[0][1]['company_id'], self.company.pk)
+        self._travailler(return_value=PDF)
+        pret = self.api.get(self.url)
+        self.assertEqual(pret.status_code, 200)
+        self.assertEqual(pret['Content-Type'], 'application/pdf')
+        self.assertEqual(pret.content, PDF)
+        self.assertEqual(pret['Content-Disposition'],
+                         'attachment; filename="rapport-etude-villa-anfa.pdf"')
+        # L'issue se lit une fois : le geste suivant prépare à neuf.
+        self._en_cours()
+        self.assertEqual(len(self.envois), 2)
+
+    def test_en_cours_puis_echec_en_clair_puis_relance(self):
+        self._en_cours()
+        self._travailler(side_effect=RuntimeError('cairo: boom'))
+        echec = self.api.get(self.url)
+        self.assertEqual(echec.status_code, 409)
+        self.assertEqual(list(echec.json()), ['resultat'])
+        self.assertEqual(echec.json(), self._preparation()['echec']['corps'])
+        self.assertNotIn('cairo', echec.content.decode('utf-8'))
+        self._en_cours()
+        self.assertEqual(len(self.envois), 2)
+
+    def test_une_preparation_sans_issue_finit_en_echec(self):
+        from apps.calepinage.services.documents import preparation_rapport
+
+        self._en_cours()
+        with mock.patch.object(preparation_rapport, 'PERIME_S', -1):
+            echec = self.api.get(self.url)
+        self.assertEqual(echec.status_code, 409)
+        self.assertIn('resultat', echec.json())
+
+    def test_une_donnee_changee_ouvre_une_preparation_neuve(self):
+        self._en_cours()
+        self._travailler(return_value=PDF)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            titre='Villa Gauthier')
+        self._en_cours()
+        self.assertEqual(len(self.envois), 2)
+
+    def test_l_etat_n_est_jamais_servi_a_une_autre_societe(self):
+        self._en_cours()
+        self._travailler(return_value=PDF)
+        intrus = Calepinage.objects.create(
+            company=self.autre, lead_id=7, titre='Voisine',
+            roof_layout=LAYOUT, resultat=resultat())
+        reponse = self.api.get(
+            f'{url_detail(intrus.pk)}rapport-etude.pdf/?etat=pret')
+        self.assertEqual(reponse.status_code, 404)
+        self.assertEqual(len(self.envois), 1)

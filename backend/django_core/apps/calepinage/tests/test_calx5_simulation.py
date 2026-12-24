@@ -40,9 +40,10 @@ from apps.calepinage.services.chaine_pertes import ORDRE_ETAPES
 from apps.calepinage.services.simulation import (
     SimulationRefusee, construire_contexte, simuler_calepinage,
 )
-from apps.calepinage.tests._m0_en_attente import (
-    EN_ATTENTE_SIMULATION as EN_ATTENTE, affirmer_non_servies, sans,
+from apps.calepinage.tests._m0_en_attente import (  # noqa: F401
+    EN_ATTENTE_SIMULATION as EN_ATTENTE, affirmer_non_servies, sans, sans_pvgis as setUpModule,
 )
+
 
 CONTRAT = json.loads(
     (pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
@@ -465,9 +466,9 @@ class SiteSansEpingleTest(SimpleTestCase):
                     self.assertRaises(SimulationRefusee) as refus:
                 _simuler(calepinage, enregistrer=True)
             self.assertEqual(refus.exception.champ, 'site.pin')
-            self.assertTrue(refus.exception.motif.startswith(
-                "Position du site manquante : posez l'épingle du site"))
-            self.assertIn('ville du lead', refus.exception.motif)
+            self.assertTrue(refus.exception.motif.startswith(  # ACAL2160 — le refus nomme l'étape et le champ
+                "Position du site manquante : à l'étape Toit, posez l'épingle du site sur la carte"))
+            self.assertIn('ville du lead (champ Ville de sa fiche)', refus.exception.motif)
             self.assertIsNone(calepinage.resultat)
 
     # T4-U4-013 — un toit tracé par clics à l'échelle du pays : l'épingle est

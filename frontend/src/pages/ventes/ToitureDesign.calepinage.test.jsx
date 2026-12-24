@@ -23,7 +23,7 @@ import { formatNumber } from '../../lib/format'
 
 // CALX27 — le bandeau « lecture seule » de l'atelier lit `useHasPermission`
 // (store Redux) : ce test rend la page sans Provider, on fige le droit à faux.
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useIsAdmin: () => false, useCanListAssignableUsers: () => true }))
 
 import '../../test/toitureDesignHarnessCalepinage'
 import {
@@ -204,24 +204,22 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
     expect(reprendreSimulationAuto(CTX.calepinage.id)).toEqual({ jobId: 274 })
   })
 
-  it('ACAL1275 — « Générer le devis » sur une conception inchangée : aucun toast « Aucun changement » ; « Enregistrer » le garde', async () => {
-    calepinageApi.calepinages.designContext.mockResolvedValue(
-      reponseContrat('calepinage', 'calepinage_design_context'))
+  it('ACAL1275 — « Générer le devis » sur une retouche que le serveur dit inchangée : aucun toast « Aucun changement » ; « Enregistrer » le garde', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
     calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
       { data: { inchange: true, version: null } })
     calepinageApi.calepinages.genererDevis.mockResolvedValue(
       { data: { devis: 43, reference: 'DEV-2611-0043', deduplique: false } })
     calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
-
     rendreCalepinage(CTX.calepinage.id, '?onglet=documents')
     await screen.findByTestId('cal-generer-devis', {}, { timeout: 15_000 })
     await waitFor(() => expect(screen.getByTestId('cal-generer-devis')).toBeEnabled())
+    // Lot 69 — « Générer le devis » n'enregistre que s'il y a une retouche
+    fireEvent.pointerDown(document.body); serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 8 }] })
     await userEvent.click(screen.getByTestId('cal-generer-devis'))
-
     expect(await screen.findByTestId('cal-devis-cree', {}, { timeout: 10_000 })).toHaveTextContent('DEV-2611-0043')
     expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).toHaveBeenCalledTimes(1)
     expect(toastInfo).not.toHaveBeenCalledWith('Aucun changement')
-
     fireEvent.pointerDown(document.body) // le bouton n'existe qu'après un vrai changement
     serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
     await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }, { timeout: 5000 }))
@@ -652,13 +650,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
 
   it('brouillon trouvé → l’atelier boote SANS attendre le choix, clé = empreinte serveur', async () => {
     const cle = `calepinage_brouillon:${CTX.calepinage.id}:anonyme:${CTX.geometrie.empreinte_document}`
-    const orpheline = `calepinage_brouillon:${CTX.calepinage.id}:anonyme:${'0'.repeat(64)}`
-    window.localStorage.setItem(cle, JSON.stringify({
-      layout: { version: 2, zones: [{ id: 'brouillon' }] }, horodatage: '2026-10-05T09:00:00.000Z',
-    }))
-    window.localStorage.setItem(orpheline, JSON.stringify({
-      layout: { version: 2, zones: [] }, horodatage: '2026-10-01T09:00:00.000Z',
-    }))
+    window.localStorage.setItem(cle, JSON.stringify({ layout: { version: 2, zones: [{ id: 'brouillon' }] }, horodatage: '2026-10-05T09:00:00.000Z' }))
     try {
       calepinageApi.calepinages.designContext.mockResolvedValue(
         reponseContrat('calepinage', 'calepinage_design_context'))
@@ -678,13 +670,13 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalledTimes(1))
       expect(initRoofToolPro8.mock.calls[0][0].hydrate.devis.geometrie.roof_layout)
         .toEqual(CTX.geometrie.roof_layout)
-      // La clé périmée est purgée à l'ouverture, la courante reste.
-      expect(window.localStorage.getItem(orpheline)).toBeNull()
       expect(window.localStorage.getItem(cle)).not.toBeNull()
       // T4-X8-010 — le bouton dit ce qu'il fait, et le fait : CE brouillon est effacé, le bandeau ne revient pas pour lui.
       expect(screen.getByTestId('cal-brouillon-ignorer')).toHaveTextContent(/^Effacer ce brouillon$/)
+      const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true) // R105-5 — une confirmation avant d'effacer
       await userEvent.click(screen.getByTestId('cal-brouillon-ignorer'))
-      expect(screen.queryByTestId('cal-brouillon-bandeau')).toBeNull()
+      await waitFor(() => expect(screen.queryByTestId('cal-brouillon-bandeau')).toBeNull())
+      confirmer.mockRestore()
       expect(initRoofToolPro8).toHaveBeenCalledTimes(1)
       expect(window.localStorage.getItem(cle)).toBeNull()
       cleanup(); reinitialiserBoot()
@@ -697,9 +689,11 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       window.localStorage.setItem(cle, JSON.stringify({ layout: { version: 2, zones: [{ id: 'neuf' }] }, horodatage: '2026-10-05T10:00:00.000Z' }))
       rendreCalepinage(CTX.calepinage.id)
       expect(await screen.findByTestId('cal-brouillon-bandeau')).toBeTruthy()
+      calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue({ data: { inchange: false, version: 3 } })
+      await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ })) // lot 73 (P87-3)
+      await waitFor(() => expect(screen.queryByTestId('cal-brouillon-bandeau')).toBeNull())
     } finally {
       window.localStorage.removeItem(cle)
-      window.localStorage.removeItem(orpheline)
     }
   })
 
@@ -819,18 +813,18 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
      (`calepinage.site_de_repli`) ; un client sans lead n'a pas de `client_ville` : avant, le
      bandeau disait « refusé » alors que le serveur calculait sur la ville de l'adresse. */
   it.each([
-    ['Casablanca (ville de référence)', /sinon le calcul se fait sur Casablanca \(ville de référence\)\./],
-    [null, /sinon le calcul est refusé\./],
-  ])('site non localisé : le bandeau dit ce que fera le serveur (%s)', async (siteDeRepli, attendu) => {
+    ['Casablanca (ville de référence)', /Position approximative : centre de Casablanca\. Placez le repère sur le toit/, null],
+    [null, /Site non localisé : le calcul est refusé\. Remplissez le champ Ville/, '/crm/leads/12'],
+  ])('site non localisé : le bandeau dit ce que fera le serveur (%s)', async (siteDeRepli, attendu, fiche) => {
     initRoofToolPro8.mockImplementation((options) => { options?.suiviSite?.ecouter?.(null) })
-    calepinageApi.calepinages.designContext.mockResolvedValue({ data: {
-      ...CTX_VIDE, carte: CTX.carte,
-      calepinage: { ...CTX_VIDE.calepinage, client_ville: '', site_de_repli: siteDeRepli },
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: { ...CTX_VIDE, carte: CTX.carte,
+      calepinage: { ...CTX_VIDE.calepinage, lead: 12, client_ville: '', site_de_repli: siteDeRepli },
     } })
 
     rendreCalepinage(CTX_VIDE.calepinage.id)
 
     expect(await screen.findByText(attendu)).toBeInTheDocument()
+    expect(within(screen.getByTestId('pv-sans-gps')).queryByRole('link', { name: 'Ouvrir la fiche du lead' })?.getAttribute('href') ?? null).toBe(fiche)
   })
 
   /* ACAL399 — barre d'enregistrement collée en bas : indicateur d'état + bouton. */
@@ -883,7 +877,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       // `Date`). Un renvoi à l'identique (« Aucun changement ») n'écrit aucune version : la barre et les Documents disent
       // 16:10 — comme à la réouverture —, jamais l'heure du clic.
       const jour = new Date()
-      const a = (h, m) => new Date(jour.getFullYear(), jour.getMonth(), jour.getDate(), h, m).toISOString()
+      const a = (h, m) => new Date(Date.UTC(jour.getFullYear(), jour.getMonth(), jour.getDate(), h, m)).toISOString()
       calepinageApi.calepinages.designContext.mockResolvedValue(
         reponseContrat('calepinage', 'calepinage_design_context'))
       calepinageApi.calepinages.get.mockResolvedValue({ data: { versions: { derniere_le: a(16, 10) } } })
@@ -1381,10 +1375,12 @@ describe('ACAL945 — enregistrer hors ligne sans mentir', () => {
   const modifierPuisEnregistrer = async () => {
     await waitFor(() => expect(serializeLayout).toHaveBeenCalled(), { timeout: 5000 })
     fireEvent.pointerDown(document.body); serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
-    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }, { timeout: 5000 }))
+    // Par le texte et `fireEvent` : sur ce DOM, `findByRole` + `userEvent.click` coûtaient ~6 s sous charge et le test dépassait ses 20 s.
+    const libelle = await screen.findByText(/Enregistrer le calepinage/, { selector: 'button, button *' }, { timeout: 5000 })
+    fireEvent.click(libelle.closest('button'))
   }
 
-  it('réseau coupé : « Pas de réseau — enregistré sur ce téléphone », jamais « erreur 0 » ; `online` ⇒ UN seul second appel, même empreinte', async () => {
+  it('réseau coupé : « Pas de réseau — enregistré sur cet appareil » (R105-9 : jamais « ce téléphone » sans téléphone ; jsdom ne dit pas l’appareil), jamais « erreur 0 » ; `online` ⇒ UN seul second appel, même empreinte', async () => {
     amorcer()
     const enregistrer = calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel
     enregistrer.mockRejectedValueOnce({ code: 'ERR_NETWORK', message: 'Network Error' })
@@ -1392,7 +1388,7 @@ describe('ACAL945 — enregistrer hors ligne sans mentir', () => {
     rendreCalepinage(CTX.calepinage.id)
     await modifierPuisEnregistrer()
 
-    expect(await screen.findByText(/Pas de réseau — enregistré sur ce téléphone, envoi automatique au retour du réseau\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Pas de réseau — enregistré sur cet appareil, envoi automatique au retour du réseau\./)).toBeInTheDocument()
     expect(screen.queryByText(/erreur 0/)).toBeNull()
     expect(enregistrer).toHaveBeenCalledTimes(1)
 
@@ -1753,7 +1749,7 @@ describe('Coque — l’atelier plein écran (maquette Main)', () => {
 
   it('Documents : sans enregistrement dans la session, « Faits à partir de la version enregistrée à HH:MM » lit la version servie', async () => {
     amorcer()
-    calepinageApi.calepinages.get.mockResolvedValue({ data: { versions: { derniere_le: '2026-11-21T14:41:00' } } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: { versions: { derniere_le: '2026-11-21T14:41:00Z' } } })
     rendreCalepinage(CTX.calepinage.id)
     await screen.findByTestId('cal-coque')
     await userEvent.click(screen.getByTestId('cal-etape-documents'))
@@ -1874,14 +1870,13 @@ describe('Coque — l’atelier plein écran (maquette Main)', () => {
     })
   }
 
-  it('ACAL1809 — le bandeau porte l’entrée de la visite : « Relevé » au doigt, « Montrer au client » à la souris, jamais les deux', async () => {
+  it('ACAL1809 — le bandeau porte l’entrée de la visite : « Relevé » et « Montrer au client » au doigt, « Montrer au client » seul à la souris', async () => {
     const avant = window.matchMedia
     const poser = (doigt) => {
       window.matchMedia = (q) => ({ matches: doigt && q === '(pointer: coarse)', media: q, addEventListener() {}, removeEventListener() {} })
     }
     try {
-      for (const [doigt, testid, absent, fin] of [[true, 'cal-barre-releve', 'cal-barre-montrer-client', 'releve'],
-        [false, 'cal-barre-montrer-client', 'cal-barre-releve', 'client']]) {
+      for (const [doigt, testid, fin] of [[true, 'cal-barre-releve', 'releve'], [false, 'cal-barre-montrer-client', 'client']]) {
         poser(doigt)
         amorcer()
         rendreCalepinage(CTX.calepinage.id)
@@ -1889,7 +1884,9 @@ describe('Coque — l’atelier plein écran (maquette Main)', () => {
         expect(within(screen.getByTestId('cal-barre-projet')).getByTestId(testid)).toBe(entree)
         expect(entree.getAttribute('href')).toBe(`/calepinage/${CTX.calepinage.id}/${fin}`)
         expect(entree.textContent).toMatch(/\S/)
-        expect(screen.queryByTestId(absent)).toBeNull()
+        expect(Boolean(screen.queryByTestId('cal-barre-releve'))).toBe(doigt) // « Relevé » : au doigt seulement
+        // ACAL2176 — « Montrer au client » au doigt comme à la souris, UN seul lien à l'écran (`getByRole` refuse deux).
+        expect(screen.getByRole('link', { name: 'Montrer au client' })).toHaveAttribute('href', `/calepinage/${CTX.calepinage.id}/client`)
         cleanup()
       }
     } finally { window.matchMedia = avant }

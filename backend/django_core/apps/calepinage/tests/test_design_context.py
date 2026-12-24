@@ -27,6 +27,7 @@ from apps.calepinage.tests._m0_en_attente import affirmer_non_servies, sans
 from apps.crm.models import Client, Lead
 from apps.ventes.models import Devis
 
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from .test_api_liste import BaseApiCalepinage, url_detail
 
 CONTRAT = json.loads(
@@ -174,7 +175,8 @@ class ContexteConceptionTest(BaseApiCalepinage):
                                # ACAL1917 — aucune simulation : la part est omise, avec sa raison.
                                'couverture_pct': {'valeur': None, 'unite': '%', 'etat': 'omis',
                                                   'motif': 'Aucune simulation à jour : lancez la simulation.'}},
-            'refus': '', 'refus_code': '', 'calcul_en_cours': False,
+            'refus': '', 'refus_code': '', 'prix_manquants': [], 'refus_champ': '', 'refus_objet': '',
+            'calcul_en_cours': False,
             'couverture_devis': None})  # ACAL1613 : aucun devis lié
         sans_lead = self.api.get(f'{url_detail(self.nu.pk)}cible-factures/')
         self.assertEqual(sans_lead.data, CONTRAT_CIBLE['exemple_vide'])
@@ -223,6 +225,25 @@ class ContexteConceptionTest(BaseApiCalepinage):
             contexte = self._contexte(self.avec_devis)
         self.assertEqual(contexte['raison_lecture_seule'], phrase)
         self.assertFalse(contexte['modifiable'])
+
+    def test_un_calepinage_archive_s_ouvre_en_lecture_seule(self):
+        """L'archive se dit à l'OUVERTURE, avec le motif du refus d'écriture."""
+        from django.utils import timezone
+
+        from apps.calepinage.services.archivage import MESSAGE_ARCHIVE
+
+        self.assertIs(self._contexte(self.nu)['archive'], False)
+        for calepinage in (self.nu, self.avec_devis):
+            Calepinage.objects.filter(pk=calepinage.pk).update(
+                archive_le=timezone.now())
+            contexte = self._contexte(calepinage)
+            self.assertIs(contexte['archive'], True)
+            self.assertIs(contexte['modifiable'], False)
+            self.assertIs(contexte['revision_possible'], False)
+            self.assertEqual(contexte['raison_lecture_seule'], MESSAGE_ARCHIVE)
+        self.assertIs(
+            contexte['calepinage']['devis_lie']['conception_franchissable'],
+            False)
 
     def test_layout_sans_geometrie_retombe_sur_le_trace_du_client(self):
         """Le tracé du client ne se perd pas derrière un layout sans géométrie.
@@ -536,7 +557,8 @@ class ContexteConceptionTest(BaseApiCalepinage):
             pompe_hmt_m=Decimal('80'), pompe_hmt_source='declaree',
             pompe_debit_m3h=Decimal('20'), niveau_statique_m=Decimal('40'),
             niveau_statique_source='mesure_visite', debit_forage_m3h=Decimal('25'),
-            debit_forage_source='essai')
+            debit_forage_source='essai', besoin_eau_m3j=Decimal('80'), besoin_eau_source='client',
+            pompage_heures_jour=Decimal('10'))
         servi = self._contexte(self.avec_devis)['prefill_lead']
         self.assertEqual(set(servi), set(CONTRAT['exemple']['prefill_lead']))
         self.assertEqual(servi['lead'], self.lead_lie.pk)
@@ -551,6 +573,10 @@ class ContexteConceptionTest(BaseApiCalepinage):
             'valeur': 25.0, 'origine': 'essai', 'origine_libelle': 'Essai de pompage'})
         self.assertEqual(pompage['debit_souhaite_m3h'], {
             'valeur': 20.0, 'origine': None, 'origine_libelle': None})
+        # Lot 69 — le besoin déclaré (80 m³/j) est repris ; les heures de marche de la pompe actuelle ne le sont pas.
+        self.assertEqual(pompage['besoin_m3_jour'], {
+            'valeur': 80.0, 'origine': 'client', 'origine_libelle': 'Déclaré par le client'})
+        self.assertNotIn('heures_pompage', pompage)
         self.assertIsNone(self._contexte(self.nu)['prefill_lead'])
         lead_voisin = Lead.objects.create(
             company=self.autre, nom='Voisin', pompe_hmt_m=Decimal('99'))

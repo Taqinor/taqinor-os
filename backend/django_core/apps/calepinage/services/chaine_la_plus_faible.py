@@ -49,6 +49,7 @@ def _chaine_la_plus_faible(layout, table_affectation):
     pire = lecture['signalements'][0]
     return {
         'chaine': pire['chaine'],
+        'chaine_affichee': pire.get('chaine_affichee', pire['chaine']),
         'pan': pire['pan'],
         'module': pire['module'],
         'acces_solaire': pire['acces'],

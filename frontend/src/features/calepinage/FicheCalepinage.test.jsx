@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useState } from 'react'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { documentContrat, exempleContrat } from '../../test/fixtures/contractSamples'
 
 // CALX26 — les deux portes réelles (`views/archivage.py`) sont mockées : ce
@@ -13,8 +13,11 @@ vi.mock('./commun/useReglagesSociete', () => ({ usePeutReglerSociete: () => true
 
 // ACAL2107 — le droit de lister les responsables assignables (route réservée du CRM, `IsResponsableOrAdmin` + un code
 // `crm_*`) est celui que le serveur sert au front : ici il est accordé par défaut, retiré dans le cas « sans droit ».
-const droits = vi.hoisted(() => ({ assignables: true }))
-vi.mock('../../hooks/useHasPermission', () => ({ useCanListAssignableUsers: () => droits.assignables }))
+const droits = vi.hoisted(() => ({ assignables: true, admin: true }))
+vi.mock('../../hooks/useHasPermission', () => ({
+  useCanListAssignableUsers: () => droits.assignables,
+  useIsAdmin: () => droits.admin,
+}))
 
 vi.mock('../../api/calepinageApi', () => ({
   default: {
@@ -102,7 +105,8 @@ const ARCHIVABLE = {
 const NON_RENDUES = ['id', 'statut', 'etat_conception', 'etat_conception_motif', 'responsable_sans_acces', 'pans_optimisables',
   'devis_refus_connu', // ACAL2112 — dit par le bouton du devis
   'dernier_balayage', // Lot 63 (R27-8) — relu par l'onglet « Optimiser » (`atelier/PanneauOptimiser.jsx`)
-  'balayage_tour'] // Lot 63 — la durée d'un tour de balayage, dite par l'onglet « Optimiser »
+  'balayage_tour', // Lot 63 — la durée d'un tour de balayage, dite par l'onglet « Optimiser »
+  'saisie_electrique_le'] // ACAL2177 — lue par l'en-tête de l'atelier (`atelier/coque/CoqueAtelier.jsx`)
 const CLES = Object.keys(DOC.exemple).filter((cle) => !NON_RENDUES.includes(cle))
 
 const rendre = (detail) => render(
@@ -161,15 +165,16 @@ describe('FicheCalepinage — T4-X3-016 un responsable qui ne peut pas ouvrir le
 })
 
 describe('FicheCalepinage — l’agrégat CAL17 est lu EN ENTIER', () => {
-  it('rend une clé du contrat, et le contrat en publie bien trente-trois (vingt-quatre rendues)', () => {
+  it('rend une clé du contrat, et le contrat en publie bien trente-quatre (vingt-quatre rendues)', () => {
     // Garde de dérive : si le contrat grossit, la liste ci-dessous grossit avec
     // lui et le test suivant exigera le rendu de la nouvelle clé.
     // CIQ136 — `contraintes_site` ; ACAL6 — `custom_data` : 25 clés ; ACAL915 — `surfaces_chiffrables` : 26 ;
     // ACAL966 : 2 ne sont plus rendues (`id`, `statut`) ; lot 42 (R42-12) — `pans_optimisables` : 30 publiées,
     // 6 lues ailleurs (NON_RENDUES) ; ACAL2112 — `devis_refus_connu` : 31 publiées, 7 lues ailleurs ;
-    // lot 63 (R27-8) — `dernier_balayage` : 32 publiées, 8 lues ailleurs ; lot 63 — `balayage_tour` : 33, 9.
-    expect(Object.keys(DOC.exemple)).toHaveLength(33)
-    expect(NON_RENDUES).toHaveLength(9)
+    // lot 63 (R27-8) — `dernier_balayage` : 32 publiées, 8 lues ailleurs ; lot 63 — `balayage_tour` : 33, 9 ;
+    // ACAL2177 — `saisie_electrique_le` : 34 publiées, 10 lues ailleurs.
+    expect(Object.keys(DOC.exemple)).toHaveLength(34)
+    expect(NON_RENDUES).toHaveLength(10)
     expect(CLES.length).toBe(24)
   })
 
@@ -264,6 +269,22 @@ describe('FicheCalepinage — l’agrégat CAL17 est lu EN ENTIER', () => {
       .toHaveAttribute('href', DETAIL.image.url)
   })
 
+  it('R92-03 — sans administration, aucun champ interne ; la divergence reste dite', () => {
+    droits.admin = false
+    try {
+      rendre({ ...DETAIL, layout_stale: false })
+      for (const cle of ['layout_hash', 'layout_schema_version', 'version_moteur', 'layout_stale']) {
+        expect(screen.queryByTestId(`cal-fiche-${cle}`)).toBeNull()
+      }
+      expect(screen.getByTestId('cal-fiche-layout_present')).toBeInTheDocument()
+      cleanup()
+      rendre({ ...DETAIL, layout_stale: true })
+      expect(screen.getByTestId('cal-fiche-layout_stale')).toHaveTextContent('Resynchroniser')
+    } finally {
+      droits.admin = true
+    }
+  })
+
   // ACAL47 — la péremption compare la conception du calepinage au devis : la
   // cause dite est la DIVERGENCE et le geste qui la résout est nommé.
   it('divergence : libellé Resynchroniser', () => {
@@ -273,6 +294,16 @@ describe('FicheCalepinage — l’agrégat CAL17 est lu EN ENTIER', () => {
     expect(champ).toHaveTextContent('Non — la conception et le devis divergent : Resynchroniser')
     expect(champ).not.toHaveTextContent('le devis a changé')
     expect(screen.getByTestId('cal-fiche-layout_nb_panneaux')).toHaveTextContent('16')
+  })
+
+  it('deux horloges, deux libellés : la fiche modifiée et la dernière pose enregistrée ne se confondent plus', () => {
+    // L'en-tête de l'atelier dit « Enregistré à HH:MM » (dernière VERSION) ; la fiche, elle, porte `modifie_le`
+    // (tout changement de la fiche) : même formateur, deux mesures — le libellé doit le dire.
+    rendre({ ...DETAIL, modifie_le: '2026-05-03T01:30:00Z', versions: { ...DETAIL.versions, total: 2, derniere_le: '2026-05-03T00:35:00Z' } })
+
+    expect(screen.getByTestId('cal-fiche-modifie_le')).toHaveTextContent('Fiche modifiée le')
+    expect(screen.getByTestId('cal-fiche-modifie_le')).not.toHaveTextContent(/^Modifié le/)
+    expect(screen.getByTestId('cal-fiche-versions')).toHaveTextContent('pose enregistrée le')
   })
 
   it('calepinage NEUF : toutes les clés restent rendues, et « — » jamais « 0 »', () => {
@@ -322,6 +353,48 @@ const SANS_DROIT = {
   ...DETAIL,
   permissions: { ...DETAIL.permissions, peut_modifier: false },
 }
+
+describe('FicheCalepinage — B3 : l’archivage servi par l’atelier (contexte.archive)', () => {
+  const monter = (props) => (
+    <MemoryRouter><FicheCalepinage detail={ARCHIVABLE} {...props} /></MemoryRouter>
+  )
+
+  it('un dossier ouvert archivé le dit, propose « Restaurer » et aucune écriture', () => {
+    render(monter({ archiveServie: true }))
+    expect(screen.getByTestId('cal-fiche-bandeau-archive')).toBeInTheDocument()
+    expect(screen.getByTestId('cal-fiche-restaurer')).toBeEnabled()
+    expect(screen.queryByTestId('cal-fiche-archiver')).toBeNull()
+  })
+
+  it('archiver puis restaurer font relire la lecture seule à l’atelier', async () => {
+    calepinageApi.calepinages.archiver.mockResolvedValue({ data: { archive: true } })
+    calepinageApi.calepinages.restaurerCorbeille.mockResolvedValue({ data: { archive: false } })
+    const relire = vi.fn()
+    render(monter({ onArchivage: relire }))
+    await userEvent.click(screen.getByTestId('cal-fiche-archiver'))
+    expect(relire).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByTestId('cal-fiche-archiver'))
+    await waitFor(() => expect(relire).toHaveBeenCalledTimes(1))
+    await userEvent.click(await screen.findByTestId('cal-fiche-restaurer'))
+    await waitFor(() => expect(relire).toHaveBeenCalledTimes(2))
+  })
+
+  it('un refus du serveur ne fait rien relire', async () => {
+    calepinageApi.calepinages.restaurerCorbeille.mockRejectedValue({ response: { status: 400, data: {} } })
+    const relire = vi.fn()
+    render(monter({ archiveServie: true, onArchivage: relire }))
+    await userEvent.click(screen.getByTestId('cal-fiche-restaurer'))
+    await screen.findByTestId('cal-fiche-archivage-erreur')
+    expect(relire).not.toHaveBeenCalled()
+  })
+
+  it('restauré ailleurs (bandeau de la coque) : la fiche suit le contexte relu', () => {
+    const vue = render(monter({ archiveServie: true }))
+    vue.rerender(monter({ archiveServie: false }))
+    expect(screen.queryByTestId('cal-fiche-bandeau-archive')).toBeNull()
+    expect(screen.getByTestId('cal-fiche-archiver')).toBeInTheDocument()
+  })
+})
 
 describe('CALX26 — archivage et restauration depuis la fiche', () => {
   it('ACON31 — peut_supprimer faux : « Archiver » grisé, la raison dite AVANT le clic', async () => {
@@ -938,5 +1011,23 @@ describe('FicheCalepinage — champs personnalisés (ACAL294)', () => {
 
     const erreur = await screen.findByTestId('cal-fiche-custom_data-erreur')
     expect(erreur.textContent).toBe('Ce champ n’existe pas.')
+  })
+})
+
+describe('FicheCalepinage — C108-4 « Versions N » ouvre l’historique', () => {
+  const Adresse = () => <p data-testid="adresse">{useLocation().search}</p>
+
+  it.each([
+    ['en guidé', '', '?onglet=versions'],
+    ['en Expert', '?mode=expert&onglet=pente', '?mode=expert&onglet=versions'],
+  ])('%s, le clic sur le compte ouvre l’onglet des versions', async (_nom, depart, attendu) => {
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/${DETAIL.id}${depart}`]}>
+        <FicheCalepinage detail={DETAIL} />
+        <Adresse />
+      </MemoryRouter>,
+    )
+    await userEvent.click(screen.getByRole('link', { name: `Versions ${DETAIL.versions.total} : voir l'historique` }))
+    expect(screen.getByTestId('adresse').textContent).toBe(attendu)
   })
 })

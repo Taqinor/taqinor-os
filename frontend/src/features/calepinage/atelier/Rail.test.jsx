@@ -2,7 +2,8 @@ import { lazy, useEffect, useState } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import ColonneDocuments from '../documents/ColonneDocuments'
+import { MemoryRouter, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 
 /* ============================================================================
    CALX1 — LE RAIL D'ONGLETS, ET LA PREUVE QU'AUCUNE ROUTE NE RESTE ORPHELINE.
@@ -32,6 +33,7 @@ vi.mock('../../../api/calepinageApi', async () => (await import('../../../test/f
       : prop === 'simuler' ? (...a) => mocks.simuler(...a)
         : prop === 'get' ? (...a) => mocks.get(...a)
         : prop === 'pretAEnvoyer' ? (...a) => mocks.pretAEnvoyer(...a)
+        : prop === 'sorties' ? (...a) => mocks.sorties(...a)
           : prop === 'entreeElectrique' ? (...a) => mocks.entreeElectrique(...a) : () => Promise.resolve({ data: {} })) }),
 }))
 vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } }))
@@ -42,11 +44,11 @@ vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } })
    son bandeau d'échec au lieu du contenu. */
 const mocks = vi.hoisted(() => ({
   hasPermission: vi.fn(() => false), get: vi.fn(() => Promise.resolve({ data: {} })), parcours: vi.fn(), modulesDisponibles: vi.fn(), simuler: vi.fn(),
-  pretAEnvoyer: vi.fn(() => Promise.resolve({ data: {} })), entreeElectrique: vi.fn(() => Promise.resolve({ data: {} })),
+  pretAEnvoyer: vi.fn(() => Promise.resolve({ data: {} })), entreeElectrique: vi.fn(() => Promise.resolve({ data: {} })), sorties: vi.fn(() => Promise.resolve({ data: {} })),
 }))
 vi.mock('../../../hooks/useHasPermission', () => ({
   useHasPermission: (code) => mocks.hasPermission(code),
-  useCanListAssignableUsers: () => true,
+  useIsAdmin: () => false, useCanListAssignableUsers: () => true,
 }))
 
 import AtelierPanneaux from '../AtelierPanneaux'
@@ -137,6 +139,23 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
     }
   })
 
+  it('ACAL437 — Production et Pertes : le repli réserve la hauteur du contenu ; les autres onglets non', async () => {
+    for (const [cle, attendu] of [['production', '720px'], ['pertes', '720px'], ['pente', '']]) {
+      const entree = ONGLETS.find((o) => o.cle === cle)
+      const original = entree.composant
+      entree.composant = lazy(() => new Promise(() => {}))
+      try {
+        rendreRail(`?onglet=${cle}&mode=expert`)
+        const panneau = await screen.findByTestId('cal-onglet-panneau')
+        const etat = within(panneau).getByRole('status', { name: 'Chargement…' })
+        expect(etat.style.minHeight, cle).toBe(attendu)
+      } finally {
+        entree.composant = original
+        cleanup()
+      }
+    }
+  })
+
   it('ACAL437 — le contenu réel remplace le squelette sans changer l’URL ni l’onglet', async () => {
     const entree = ONGLETS.find((o) => o.cle === 'production')
     const original = entree.composant
@@ -161,6 +180,31 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
       expect(within(panneau).queryByRole('status', { name: 'Chargement…' })).toBeNull()
       expect(recherche).toBe('?onglet=production')
       expect(screen.getByTestId('cal-onglet-production')).toHaveAttribute('aria-selected', 'true')
+    } finally {
+      entree.composant = original
+    }
+  })
+})
+
+/* ACAL437 — jsdom ne mesure rien : la règle testée est « le panneau déclare la hauteur de SON contenu, la même sous le
+   squelette et une fois chargé ». Hauteurs relevées à l'écran : Production 1 103 à 2 520 px, Pertes 2 671, Schéma 1 391,
+   Dossiers 144 (moins que le squelette de 192). */
+describe('ACAL437 — le panneau réserve la hauteur du contenu attendu', () => {
+  it.each([
+    ['production', '1100px'], ['pertes', '2600px'], ['schema', '1390px'], ['dossiers', '192px'],
+  ])('onglet %s : %s sous le squelette comme après', async (cle, hauteur) => {
+    const entree = ongletParCle(cle)
+    const original = entree.composant
+    let arrivee
+    entree.composant = lazy(() => new Promise((ok) => { arrivee = ok }))
+    try {
+      rendreRail(`?mode=expert&onglet=${cle}`)
+      const panneau = await screen.findByTestId('cal-onglet-panneau')
+      within(panneau).getByRole('status', { name: 'Chargement…' })
+      expect(panneau.style.minHeight).toBe(hauteur)
+      arrivee({ default: () => <p data-testid="acal437-contenu">Contenu réel</p> })
+      await within(panneau).findByTestId('acal437-contenu')
+      expect(screen.getByTestId('cal-onglet-panneau').style.minHeight).toBe(hauteur)
     } finally {
       entree.composant = original
     }
@@ -679,6 +723,25 @@ describe('ACAL397 — `?champ=` ouvre le champ exact', () => {
     }
   }, 30_000)
 
+  it('R92-06 — la case visée est ramenée à l’écran une fois le volet déplié', async () => {
+    const amener = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function espion() { amener(this.id) }
+    try {
+      const champ = 'acal154-champ-justification_continuite'
+      render(
+        <MemoryRouter initialEntries={[`/calepinage/${ID}?${PARAM_ONGLET}=pertes&champ=${champ}`]}>
+          <Routes>
+            <Route path="/calepinage/:id" element={<><input type="checkbox" id={champ} /><Rail /></>} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      await waitFor(() => expect(amener.mock.calls.filter(([vu]) => vu === champ)).toHaveLength(2), { timeout: 6000 })
+    } finally {
+      Element.prototype.scrollIntoView = avant
+    }
+  }, 20_000)
+
   it('un `champ` sans élément n’ouvre que le panneau, sans erreur', async () => {
     rendreAvecChamp('introuvable')
     await panneauOuvert()
@@ -1086,6 +1149,20 @@ describe('ACAL1268 — le rail d’un lead de pompage', () => {
     expect(within(panneau).getByRole('link', { name: 'Ouvrir le devis agricole DEV-AGR-9' })).toHaveAttribute('href', '/ventes/devis/9')
   })
 
+  it('avant le devis, la carte dit ce qui manque avec son action ; le calcul du pompage reste accessible', async () => {
+    const sansDevis = { calepinage: { id: ID, lead: 5 }, chiffrage: { marche: 'agricole' }, cible: { devis_agricole: null } }
+    const { unmount } = rendreAvec(sansDevis, '?onglet=verdict-electrique')
+    await screen.findByTestId('cal-onglet-panneau', {}, { timeout: DELAI_PANNEAU })
+    const lien = (nom) => within(zone()).getByRole('link', { name: nom })
+    expect(lien('dessiner le champ')).toHaveAttribute('href', expect.stringContaining('onglet=terrain'))
+    expect(lien('calculer le pompage')).toHaveAttribute('href', expect.stringContaining('onglet=pompage'))
+    unmount()
+    rendreAvec({ ...sansDevis, pompage_saisie: { hmt_saisie: 80 } }, '?onglet=verdict-electrique')
+    await screen.findByTestId('cal-onglet-panneau', {}, { timeout: DELAI_PANNEAU })
+    expect(within(zone()).queryByRole('link', { name: 'calculer le pompage' })).toBeNull()
+    expect(lien('Ouvrir le calcul du pompage')).toHaveAttribute('href', expect.stringContaining('onglet=pompage'))
+  })
+
   it('un autre marché : aucune carte de renvoi', async () => {
     rendreAvec(CTX('residentiel'), '?onglet=production&mode=expert')
     await panneauOuvert()
@@ -1279,6 +1356,43 @@ describe('ACAL1803 — les traits de progression de la coque lisent le parcours 
   }, 60_000)
 })
 
+/* N7 — « Versions de la pose » ouvre `?onglet=versions`, rangé sous Documents : la barre des étapes garde l'étape d'où
+   l'on vient (ou n'en allume aucune à l'arrivée par le lien), jamais « Documents » d'elle-même. */
+describe('N7 — le panneau des versions n’allume pas l’étape Documents', () => {
+  function OuvrirVersions() {
+    const [, setParametres] = useSearchParams()
+    return <button type="button" onClick={() => setParametres({ onglet: 'versions' }, { state: { etapeChoisie: true } })}>versions</button>
+  }
+  const monter = (adresse) => render(
+    <MemoryRouter initialEntries={[adresse]}>
+      <Routes><Route path="/calepinage/:id" element={(
+        <><CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} /><OuvrirVersions /></>
+      )} /></Routes>
+    </MemoryRouter>,
+  )
+  const allumees = () => ETAPES.map((e) => e.cle)
+    .filter((cle) => screen.getByTestId(`cal-etape-${cle}`).getAttribute('aria-current') === 'step')
+  beforeEach(() => {
+    try { window.localStorage.clear() } catch { /* ignoré */ }
+    mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+  })
+
+  it('N7 — depuis les Résultats, l’étape Résultats reste allumée', async () => {
+    monter('/calepinage/1?onglet=production')
+    await waitFor(() => expect(allumees()).toEqual(['resultats']), { timeout: DELAI_PANNEAU })
+    fireEvent.click(screen.getByRole('button', { name: 'versions' }))
+    await act(async () => {})
+    expect(allumees()).toEqual(['resultats'])
+  }, 60_000)
+
+  it('N7 — à l’arrivée par le lien, aucune étape allumée', async () => {
+    monter('/calepinage/1?onglet=versions')
+    await screen.findByTestId('cal-etape-documents')
+    await act(async () => {})
+    expect(allumees()).toEqual([])
+  }, 60_000)
+})
+
 /* ACAL1300 — l'étape guidée Électrique, par la VRAIE coque : « Étape 3 sur 5 », « Le raccordement » et le bouton de pied
    « Voir les résultats → » qui ouvre l'étape suivante. */
 describe('ACAL1300 — l’étape Électrique : « Étape 3 sur 5 · Le raccordement » et le pied « Voir les résultats → »', () => {
@@ -1345,7 +1459,7 @@ describe('ACAL1801 — Résultats et Documents sont en cadre plein (papier, piè
 describe('ACAL1931 — « version enregistrée à … » suit l’enregistrement, relayé par la coque', () => {
   it('ACAL1931 — un nouvel enregistrement relit la dernière version : l’en-tête passe de 11:18 à 12:40', async () => {
     mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
-    mocks.get.mockResolvedValue({ data: { versions: { derniere_le: '2026-11-23T11:18:00' } } })
+    mocks.get.mockResolvedValue({ data: { versions: { derniere_le: '2026-11-23T11:18:00Z' } } })
     const arbre = (enregistreLe) => (
       <MemoryRouter initialEntries={['/calepinage/1?onglet=documents']}>
         <Routes><Route path="/calepinage/:id" element={(
@@ -1353,13 +1467,39 @@ describe('ACAL1931 — « version enregistrée à … » suit l’enregistrement
         )} /></Routes>
       </MemoryRouter>
     )
-    const { rerender } = render(arbre('2026-11-23T11:19:30'))
+    const { rerender } = render(arbre('2026-11-23T11:19:30Z'))
     const liste = await screen.findByTestId('cal-docs-liste', {}, { timeout: DELAI_PANNEAU })
     await waitFor(() => expect(liste).toHaveTextContent(/version enregistrée à 11:18\./))
-    mocks.get.mockResolvedValue({ data: { versions: { derniere_le: '2026-11-23T12:40:00' } } })
-    rerender(arbre('2026-11-23T12:41:30'))
+    mocks.get.mockResolvedValue({ data: { versions: { derniere_le: '2026-11-23T12:40:00Z' } } })
+    rerender(arbre('2026-11-23T12:41:30Z'))
     await waitFor(() => expect(screen.getByTestId('cal-docs-liste')).toHaveTextContent(/version enregistrée à 12:40\./))
     expect(screen.getByTestId('cal-docs-liste')).not.toHaveTextContent('11:18')
+  }, 60_000)
+})
+
+/* Lot 73 (E), preuve rendue au lot 69 — chaînes non calculables : la carte DXF de l'étape Documents, par la VRAIE coque,
+   dit la cause SERVIE (`exemple_chaines_non_calculables` du contrat `calepinage_sorties.json`), porte la pastille « manque »,
+   ne propose pas « Affecter les chaînes » et son geste mène à l'onglet servi (`?onglet=materiel-electrique`). */
+describe('Lot 73 (E) — Documents : la carte DXF dit pourquoi le plan ne porte pas les chaînes', () => {
+  it('chaînes non calculables : cause servie, pastille « manque », geste vers le matériel électrique', async () => {
+    mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    mocks.sorties.mockResolvedValue(reponseContrat('calepinage', 'calepinage_sorties', 'exemple_chaines_non_calculables'))
+    const motif = exempleContrat('calepinage', 'calepinage_sorties', 'exemple_chaines_non_calculables').dxf_sans_chaines_motif
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=documents']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <><CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} /><TemoinUrl /></>
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    const avis = await screen.findByTestId('cal-docs-avis-dxf', {}, { timeout: DELAI_PANNEAU })
+    expect(avis).toHaveTextContent(`Le plan ne porte pas les chaînes : ${motif.cause}`)
+    expect(screen.getByTestId('cal-docs-pastille-dxf')).toHaveAttribute('data-ton', 'manque')
+    expect(screen.queryByRole('button', { name: 'Affecter les chaînes' })).toBeNull()
+    const geste = screen.getByTestId('cal-docs-regler-chaines')
+    expect(geste).toHaveTextContent(motif.geste)
+    fireEvent.click(geste)
+    await waitFor(() => expect(screen.getByTestId('temoin-url').textContent).toBe(`?onglet=${motif.cible.onglet}`))
   }, 60_000)
 })
 
@@ -1447,7 +1587,8 @@ describe('ACAL2143 — téléphone : le « N à régler » sur la poignée du ti
       ligne.textContent = phrase
       const carte = screen.getByTestId('cal-sur-carte-resume')
       expect(await within(carte).findByText(phrase, {}, { timeout: DELAI_PANNEAU })).toBeInTheDocument()
-      expect(within(poignee).getByText(`14 panneaux · 8,12 kWc · 11 480 kWh / an · estimation · ${court}`)).toBeVisible()
+      // La carte se rend d'abord ; la poignée la suit d'un rendu (publication en effet, `usePublierResume`) : on l'attend.
+      await waitFor(() => expect(within(poignee).getByText(`14 panneaux · 8,12 kWc · 11 480 kWh / an · estimation · ${court}`)).toBeVisible(), { timeout: DELAI_PANNEAU })
       expect(poignee).toHaveAccessibleDescription(new RegExp(`Calcul : ${phrase}$`))
       // Le recalcul revient : la ligne du constructeur ne dit plus « hors ligne », la phrase s'en va partout.
       ligne.textContent = 'au dernier enregistrement'
@@ -1459,4 +1600,22 @@ describe('ACAL2143 — téléphone : le « N à régler » sur la poignée du ti
       window.matchMedia = avant
     }
   }, 60_000)
+})
+
+// ACAL2155 — la pastille de péremption de la carte de Documents (composant voisin du rail).
+describe('ColonneDocuments — péremption de la simulation (ACAL2155)', () => {
+  // la note et le rapport disent leur péremption ; schéma et DXF « Provisoire » par `sorties/` ; le plan reste prêt.
+  it('la pastille de la carte dit la simulation en cours, à relancer (avec son lien) ou la conception en recalcul', () => {
+    const jeu = (simulation) => render(<MemoryRouter><ColonneDocuments calepinageId={7} cartes={[{ cle: 'note_calcul', titre: 'N', description: 'd', disponible: false, motif: 'périmée', entree: { format: 'pdf' }, simulation }]} enCoursDe={() => false} erreursDe={() => null} onTelecharger={() => {}} onApercu={() => {}} /></MemoryRouter>)
+    jeu('en_cours'); expect(screen.getByTestId('cal-docs-pastille-note_calcul')).toHaveTextContent('Simulation en cours'); expect(screen.queryByTestId('cal-docs-relancer-note_calcul')).toBeNull(); cleanup()
+    jeu('a_relancer'); expect(screen.getByTestId('cal-docs-relancer-note_calcul')).toHaveAttribute('href', expect.stringContaining('/7')); cleanup()
+    jeu('conception_en_recalcul'); expect(screen.getByTestId('cal-docs-pastille-note_calcul')).toHaveTextContent('Conception en recalcul'); expect(screen.queryByTestId('cal-docs-relancer-note_calcul')).toBeNull()
+  })
+
+  it('une note que le serveur sert « sans objet » (pompage) ne se dit pas « Pas encore prête »', () => {
+    const carte = { cle: 'note_calcul', titre: 'N', description: 'd', disponible: false, motif: 'Un pompage n\'a pas de simulation de production.', entree: { format: 'pdf', sans_objet: true } }
+    render(<MemoryRouter><ColonneDocuments calepinageId={7} cartes={[carte]} enCoursDe={() => false} erreursDe={() => null} onTelecharger={() => {}} onApercu={() => {}} /></MemoryRouter>)
+    expect(screen.getByTestId('cal-docs-pastille-note_calcul')).toHaveTextContent('Sans objet pour un pompage')
+    expect(screen.queryByTestId('cal-docs-regler-chaines')).toBeNull()
+  })
 })

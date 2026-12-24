@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../api/calepinageApi'
 import useResource from '../../hooks/useResource'
-import { formatDate, formatDateTime } from '../../lib/format'
+import { formatDate, dateHeureMaroc } from '../../lib/format'
 import { Button, Card } from '../../ui'
 import RetourAtelier from './atelier/RetourAtelier'
 import EtatEcranAtelier from './atelier/EtatEcranAtelier'
 import { refusServeur } from './commun/refusServeur'
 import Pourquoi from './commun/Pourquoi'
+import ZoneEcriture from './commun/ZoneEcriture'
 
 /* ============================================================================
    CAL196 — L'ÉCRAN « DOSSIERS RÉGLEMENTAIRES » DU CALEPINAGE.
@@ -99,7 +100,7 @@ function SourcePiece({ source }) {
   return (
     <span className="text-xs text-muted-foreground" data-testid="cal196-source">
       {libelle}
-      {source.depose_le ? ` · ${formatDateTime(source.depose_le)}` : ''}
+      {source.depose_le ? ` · ${dateHeureMaroc(source.depose_le)}` : ''}
     </span>
   )
 }
@@ -131,6 +132,7 @@ function JoindrePiece({ piece, dossier, calepinageId, onJoint }) {
       .finally(() => setEnVol(false))
   }
   return (
+    <ZoneEcriture>
     <div className="flex flex-wrap items-center gap-2">
       <input
         type="file"
@@ -151,6 +153,7 @@ function JoindrePiece({ piece, dossier, calepinageId, onJoint }) {
         ? <p className="text-xs text-destructive" data-testid={`acal242-erreur-piece-${piece.code}`}>{erreur}</p>
         : null}
     </div>
+    </ZoneEcriture>
   )
 }
 
@@ -276,6 +279,7 @@ function ChampsDossier({ dossier, calepinageId, onEnregistre }) {
             {/* AUCUN PRÉREMPLISSAGE INVENTÉ : `valeur === null` ⇒ champ VIDE.
                 La valeur affichée est la saisie en cours, sinon celle que le
                 serveur sert — l'écran n'en devine aucune. */}
+            <ZoneEcriture>
             <input
               id={idChamp}
               data-testid={`cal196-champ-${champ.code}`}
@@ -284,6 +288,7 @@ function ChampsDossier({ dossier, calepinageId, onEnregistre }) {
               onChange={(e) => poser(champ.code, e.target.value)}
               className="rounded border border-border px-2 py-1 text-sm"
             />
+            </ZoneEcriture>
             {champ.message
               ? (
                 <p className="text-xs text-muted-foreground" data-testid={`cal196-message-${champ.code}`}>
@@ -296,6 +301,7 @@ function ChampsDossier({ dossier, calepinageId, onEnregistre }) {
                 elle ne remplace la saisie que si l'utilisateur la choisit. */}
             {champ.ecart_saisie && champ.valeur_calepinage != null
               ? (
+                <ZoneEcriture>
                 <div className="flex flex-wrap items-center gap-2" data-testid={`acal242-ecart-${champ.code}`}>
                   <span className="text-xs text-muted-foreground">
                     {`Valeur du calepinage : ${champ.valeur_calepinage}`}
@@ -309,6 +315,7 @@ function ChampsDossier({ dossier, calepinageId, onEnregistre }) {
                     Utiliser la valeur du calepinage
                   </Button>
                 </div>
+                </ZoneEcriture>
               )
               : null}
             {/* L'ERREUR SOUS LE CHAMP QU'ELLE CONCERNE. */}
@@ -322,6 +329,7 @@ function ChampsDossier({ dossier, calepinageId, onEnregistre }) {
           </div>
         )
       })}
+      <ZoneEcriture>
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
@@ -339,6 +347,7 @@ function ChampsDossier({ dossier, calepinageId, onEnregistre }) {
           )
           : null}
       </div>
+      </ZoneEcriture>
       {/* Un refus sous une clé que cet écran ne rend pas champ par champ
           (`dossier`, `gabarit`, `champs`…) reste AFFICHÉ, et il NOMME sa clé :
           un 400 silencieux serait le « non enregistré » générique interdit. */}
@@ -400,7 +409,7 @@ function Dossier({ dossier, calepinageId, onGenere, onEnregistre }) {
       <p className="text-xs text-muted-foreground" data-testid={`cal196-gabarit-${dossier.id}`}>
         {gabarit.present
           ? `Gabarit ${gabarit.fichier}${gabarit.version ? ` (version ${gabarit.version})` : ''}`
-            + `${gabarit.depose_le ? ` · déposé le ${formatDateTime(gabarit.depose_le)}` : ''}`
+            + `${gabarit.depose_le ? ` · déposé le ${dateHeureMaroc(gabarit.depose_le)}` : ''}`
             + `${gabarit.depose_par?.nom_complet ? ` par ${gabarit.depose_par.nom_complet}` : ''}`
           : 'Gabarit non déposé : aucun formulaire officiel n’est fabriqué sans le fichier de la société.'}
       </p>
@@ -450,6 +459,7 @@ function Dossier({ dossier, calepinageId, onGenere, onEnregistre }) {
       />
 
       <div className="flex flex-col gap-1">
+        <ZoneEcriture>
         <Button
           type="button"
           onClick={generer}
@@ -458,6 +468,7 @@ function Dossier({ dossier, calepinageId, onGenere, onEnregistre }) {
         >
           {enVol ? 'Génération en cours…' : 'Générer le dossier'}
         </Button>
+        </ZoneEcriture>
         <p className="text-xs text-muted-foreground" data-testid={`cal196-motif-${dossier.id}`}>
           {dossier.peut_generer
             ? 'Toutes les pièces et tous les champs obligatoires sont là : le dossier peut être généré.'
@@ -492,7 +503,7 @@ function Dossier({ dossier, calepinageId, onGenere, onEnregistre }) {
         ))}
         <p className="text-xs text-muted-foreground">
           {dossier.genere_le
-            ? `Dernière génération : ${formatDateTime(dossier.genere_le)}`
+            ? `Dernière génération : ${dateHeureMaroc(dossier.genere_le)}`
             : 'Jamais généré : —'}
         </p>
         {/* ACAL242 — le document GED produit (id servi par le serveur). */}

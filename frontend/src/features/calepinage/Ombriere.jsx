@@ -110,7 +110,7 @@ export default function Ombriere({ calepinageId: idPropose = null, persister = t
   const calculer = () => pose.poser(
     demandeMoteur(
       { ...saisie, rowAzimuthDeg: saisie.flowAzimuthDeg },
-      { alleeParDefautM: 0 },
+      { alleeParDefautM: 0, modulesDansLaPente: true },
     ),
     'Emprise et module incomplets : rien n’est envoyé au moteur, '
       + 'et surtout aucune valeur par défaut inventée.',

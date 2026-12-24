@@ -84,6 +84,16 @@
       "verbe": "get"
     }
   ],
+  "calepinages.arbitrerDevis": [
+    {
+      "config": {
+        "k": 1
+      },
+      "data": 3,
+      "url": "/calepinage/calepinages/7/arbitrer-devis/",
+      "verbe": "post"
+    }
+  ],
   "calepinages.archiver": [
     {
       "config": null,
@@ -173,7 +183,10 @@
   ],
   "calepinages.comparer": [
     {
-      "config": null,
+      "config": {
+        "silencieuxExpiration": true,
+        "timeout": 60000
+      },
       "data": null,
       "url": "/calepinage/calepinages/7/comparer/",
       "verbe": "get"
@@ -287,6 +300,7 @@
   "calepinages.declencherDocument": [
     {
       "config": {
+        "k": 1,
         "params": 3
       },
       "data": null,
@@ -416,6 +430,18 @@
       "verbe": "get"
     }
   ],
+  "calepinages.duLead": [
+    {
+      "config": {
+        "params": {
+          "lead": 7
+        }
+      },
+      "data": null,
+      "url": "/calepinage/calepinages/du-lead/",
+      "verbe": "get"
+    }
+  ],
   "calepinages.dupliquer": [
     {
       "config": null,
@@ -451,6 +477,14 @@
       "verbe": "post"
     }
   ],
+  "calepinages.ecartsDevis": [
+    {
+      "config": 3,
+      "data": null,
+      "url": "/calepinage/calepinages/7/ecarts-devis/",
+      "verbe": "get"
+    }
+  ],
   "calepinages.effacerBrouillon": [
     {
       "config": null,
@@ -469,7 +503,9 @@
   ],
   "calepinages.enregistrerEditionSld": [
     {
-      "config": null,
+      "config": {
+        "k": 1
+      },
       "data": 3,
       "url": "/calepinage/calepinages/7/schema-unifilaire/",
       "verbe": "post"
@@ -554,7 +590,7 @@
   ],
   "calepinages.entreeElectrique": [
     {
-      "config": null,
+      "config": 3,
       "data": null,
       "url": "/calepinage/calepinages/7/entree-electrique/",
       "verbe": "get"
@@ -902,6 +938,16 @@
       "data": null,
       "url": "/calepinage/calepinages/7/modules-disponibles/",
       "verbe": "get"
+    }
+  ],
+  "calepinages.nePlusRetenirVariante": [
+    {
+      "config": {
+        "k": 1
+      },
+      "data": null,
+      "url": "/calepinage/calepinages/7/variantes/3/ne-plus-retenir/",
+      "verbe": "post"
     }
   ],
   "calepinages.parcours": [
@@ -1401,6 +1447,14 @@
       "verbe": "get"
     }
   ],
+  "parametres.enregistrerFacteurCo2": [
+    {
+      "config": 3,
+      "data": 7,
+      "url": "/calepinage/parametres/facteur-co2/",
+      "verbe": "put"
+    }
+  ],
   "parametres.enregistrerProfilsTypes": [
     {
       "config": null,
@@ -1409,6 +1463,14 @@
       },
       "url": "/calepinage/parametres/profils-types/",
       "verbe": "put"
+    }
+  ],
+  "parametres.facteurCo2": [
+    {
+      "config": null,
+      "data": null,
+      "url": "/calepinage/parametres/facteur-co2/",
+      "verbe": "get"
     }
   ],
   "parametres.get": [

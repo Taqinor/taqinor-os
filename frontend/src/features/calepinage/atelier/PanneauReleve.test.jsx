@@ -358,6 +358,14 @@ describe('ACAL205 — le relevé courant est relu, corrigé, ou doublé', () => 
     expect(enregistrerReleve).not.toHaveBeenCalled()
   })
 
+  it('P89-3 — droit de relever sans droit de modifier : le relevé se saisit, supprimer reste fermé', async () => {
+    render(<MemoryRouter><PanneauReleve calepinageId={1} lectureSeule saisieReleveOuverte /></MemoryRouter>)
+    await screen.findByDisplayValue(lectureContrat().data.releves[0].releve_le)
+    expect(screen.getByTestId('cal-releve-envoyer')).toBeEnabled()
+    expect(screen.getByTestId('cal-releve-nouveau')).toBeEnabled()
+    expect(screen.getByTestId('cal-releve-supprimer')).toBeDisabled()
+  })
+
   it('sans relevé courant, le bouton crée (POST) et il n’y a ni Nouveau ni Supprimer', async () => {
     releve.mockResolvedValue({ data: { releves: [], releve_courant_id: null } })
     rendre()
@@ -582,5 +590,40 @@ describe('Lot 69 — la création du relevé porte une clé d’idempotence', ()
     expect(premier[2].idempotencyKey).toEqual(expect.any(String))
     expect(rejeu[2].idempotencyKey).toBe(premier[2].idempotencyKey)
     expect(rejeu[1]).toEqual(premier[1])
+  })
+})
+
+describe('Lot 69 — les obstacles relevés, listés avec leurs cotes', () => {
+  const courant = {
+    id: 9, releve_le: '2026-11-20', notes: '', chaines: [], azimut: null, photos: [],
+    obstacles: [
+      { type: 'cheminee', largeur_m: 0.6, longueur_m: 0.6, hauteur_m: null, distance_gauche_m: 2.1,
+        distance_bas_m: null, note: '' },
+      { type: 'antenne', largeur_m: 0.3, longueur_m: 0.4, hauteur_m: 1.5, distance_gauche_m: 0,
+        distance_bas_m: 3, note: 'sur mât' },
+    ],
+  }
+
+  it('dit chaque obstacle en français et qu’il reste à dessiner ; corriger laisse la liste, « Nouveau relevé » la reprend', async () => {
+    releve.mockResolvedValue({ data: { releves: [courant], releve_courant_id: 9 } })
+    corrigerReleve.mockResolvedValue({ data: { releve: courant } })
+    enregistrerReleve.mockResolvedValue({ data: { releve: { ...courant, id: 10 } } })
+    rendre()
+    const liste = await screen.findByTestId('cal-releve-obstacles')
+    expect(liste).toHaveTextContent('à dessiner sur le toit')
+    expect(within(liste).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Cheminée 0,6 × 0,6 m, à 2,1 m du bord gauche',
+      'Antenne 0,3 × 0,4 m, hauteur 1,5 m, à 0 m du bord gauche, à 3 m du bord bas — sur mât',
+    ])
+    for (const cote of [0, 1]) {
+      fireEvent.change(screen.getByTestId(`cal-releve-chaine-0-cote-${cote}-valeur`).querySelector('input'), { target: { value: '5' } })
+    }
+    fireEvent.click(screen.getByTestId('cal-releve-envoyer'))
+    await waitFor(() => expect(corrigerReleve).toHaveBeenCalledTimes(1))
+    expect(corrigerReleve.mock.calls[0][2]).not.toHaveProperty('obstacles')
+    await waitFor(() => expect(screen.getByTestId('cal-releve-nouveau')).not.toBeDisabled())
+    fireEvent.click(screen.getByTestId('cal-releve-nouveau'))
+    await waitFor(() => expect(enregistrerReleve).toHaveBeenCalledTimes(1))
+    expect(enregistrerReleve.mock.calls[0][1].obstacles).toEqual(courant.obstacles)
   })
 })

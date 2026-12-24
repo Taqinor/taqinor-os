@@ -465,4 +465,16 @@ export const PROFONDS: readonly Liaison<TailleDetail | null>[] = [
       corps.replaceChildren(frag);
     },
   }),
+
+  profond<number>({
+    // P97-08 — la phrase « remplacement de l'onduleur » porte le coût du DEVIS. Le détail d'une autre taille
+    // ne sert pas ce coût : la phrase est masquée hors du devis, jamais laissée sous une autre série.
+    cle: 'cumul_annuel_onduleur',
+    enveloppe: '[data-cumul-onduleur]',
+    noeuds: {},
+    lire() {
+      return null;
+    },
+    peindre() {},
+  }),
 ];

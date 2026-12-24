@@ -50,6 +50,8 @@ SOURCE_SUPPOSEE = 'supposee'
 SOURCE_REPLI_PVGIS = 'supposee_pvgis_indisponible'
 #: La production vient de la pose réelle du calepinage : la fiche ne s'applique pas.
 SOURCE_POSE_REELLE = 'supposee_pose_reelle'
+#: D-ACAL-325 — la production est estimée aux pans DESSINÉS (``pose_dessinee.SOURCE_POSE_DESSINEE``).
+SOURCE_POSE_DESSINEE = 'pose_dessinee'
 #: ACAL2159 — l'inclinaison SAISIE des surfaces de pose (champ au sol, ombrière…)
 #: qui portent tous les modules : rien de supposé.
 SOURCE_CALEPINAGE = 'calepinage'
@@ -148,8 +150,8 @@ def plan_range(devis):
 
 def plan_du_bloc(bloc):
     """Le plan que décrit un bloc rangé (angle, source, inclinaison de la fiche)."""
-    autres = {} if bloc.get('inclinaison_fiche_deg') is None else {
-        'inclinaison_fiche_deg': bloc['inclinaison_fiche_deg']}
+    autres = {cle: bloc[cle] for cle in ('inclinaison_fiche_deg', 'orientation_ecartee')
+              if bloc.get(cle) is not None}
     return _plan(bloc['inclinaison_deg'], bloc.get('inclinaison_source') or SOURCE_SUPPOSEE, **autres)
 
 
@@ -164,9 +166,10 @@ def _toiture(devis):
 
 
 def _base_sert(devis):
+    """La base de production servie (vraie), sinon ``None`` ou ``False``."""
     from apps.ventes.horaire.productible_pose import base_de_production
     try:
-        return bool(base_de_production(devis))
+        return base_de_production(devis)
     except Exception:  # noqa: BLE001 — base illisible : chemin d'aujourd'hui (D-ENF22-BLE001)
         logger.warning('base de la pose illisible', exc_info=True)
         return False
@@ -218,6 +221,38 @@ def _lieu(devis):
     return toit.get('ville'), toit.get('gps_lat'), toit.get('gps_lng')
 
 
+#: Écart (°) au plein sud au-delà duquel un pan est dit « orienté » ailleurs (est, ouest, nord) : le
+#: calcul de repli suppose le plein sud (mesuré : production surestimée de 15 à 17 % à l'est ou à l'ouest).
+SEUIL_ORIENTATION_ECARTEE_DEG = 45
+
+
+def orientation_ecartee(pans):
+    """Les pans (``azimut_deg`` boussole, 180 = sud) à plus de ``SEUIL_ORIENTATION_ECARTEE_DEG`` du
+    plein sud, dits en clair : ``'est'``, ``'ouest'``, ``'nord'``, ``'est-ouest'`` (ou « est et nord »…),
+    précédé de « en partie » quand d'autres pans restent proches du sud ; ``None`` si aucun pan
+    n'est écarté ou si l'azimut n'est pas saisi (rien n'est deviné)."""
+    cotes, proches = [], 0
+    for pan in pans:
+        try:
+            azimut = float(pan.get('azimut_deg')) % 360
+        except (TypeError, ValueError):
+            continue
+        ecart = abs(azimut - 180)
+        if ecart <= SEUIL_ORIENTATION_ECARTEE_DEG:
+            proches += 1
+            continue
+        cote = 'nord' if ecart > 135 else ('est' if azimut < 180 else 'ouest')
+        if cote not in cotes:
+            cotes.append(cote)
+    if not cotes:
+        return None
+    if set(cotes) == {'est', 'ouest'}:
+        texte = 'est-ouest'
+    else:
+        texte = ' et '.join(cotes)
+    return 'en partie ' + texte if proches else texte
+
+
 def plan_des_surfaces_de_pose(devis, angle_suppose):
     """ACAL2159 — le plan d'un devis dont TOUS les modules sont sur des surfaces de
     pose (champ au sol, ombrière…, ``poseSurfaces`` lues par
@@ -240,14 +275,16 @@ def plan_des_surfaces_de_pose(devis, angle_suppose):
     if not pans or any(p.get('kind') == 'toit' for p in pans):
         return None
     angles = {inclinaison_declaree(p.get('inclinaison_deg'), None) for p in pans}
+    ecartee = orientation_ecartee(pans)
+    autres = {} if ecartee is None else {'orientation_ecartee': ecartee}
     if len(angles) != 1 or None in angles:
-        return _plan(angle_suppose, SOURCE_SUPPOSEE)
+        return _plan(angle_suppose, SOURCE_SUPPOSEE, **autres)
     saisie = angles.pop()
     if saisie not in TABLES_PAR_ANGLE:
         lieu = _lieu(devis)
         if not _pvgis_repond(saisie, *lieu) and _pvgis_repond(angle_suppose, *lieu):
-            return _plan(angle_suppose, SOURCE_REPLI_PVGIS_CALEPINAGE, inclinaison_fiche_deg=saisie)
-    return _plan(saisie, SOURCE_CALEPINAGE)
+            return _plan(angle_suppose, SOURCE_REPLI_PVGIS_CALEPINAGE, inclinaison_fiche_deg=saisie, **autres)
+    return _plan(saisie, SOURCE_CALEPINAGE, **autres)
 
 
 def plan_du_devis(devis):
@@ -263,7 +300,14 @@ def plan_du_devis(devis):
         return _plan(angle, SOURCE_SUPPOSEE)
     if a_quitte_le_brouillon(devis):
         return plan_range(devis) or _plan(angle, SOURCE_SUPPOSEE)
-    if _base_sert(devis):  # constat 4 : la pose réelle sert, la fiche ne s'applique pas
+    base = _base_sert(devis)
+    if isinstance(base, dict) and base.get('source') == SOURCE_POSE_DESSINEE:
+        from apps.parametres.pvgis_profils import TABLES_PAR_ANGLE
+
+        from .pose_dessinee import angle_de_la_forme
+        return _plan(angle_de_la_forme(base, angle, lambda a: a in TABLES_PAR_ANGLE
+                                       or _pvgis_repond(a, *_lieu(devis))), SOURCE_POSE_DESSINEE)
+    if base:  # constat 4 : la pose réelle sert, la fiche ne s'applique pas
         return _plan(angle, SOURCE_POSE_REELLE)
     surfaces = plan_des_surfaces_de_pose(devis, angle)
     if surfaces is not None:
@@ -325,6 +369,7 @@ LIBELLES_SOURCE = {
     SOURCE_FICHE: 'inclinaison de la fiche',
     SOURCE_REPLI_PVGIS: 'inclinaison supposée, PVGIS n’a pas répondu',
     SOURCE_POSE_REELLE: 'inclinaison supposée, pose réelle du calepinage',
+    SOURCE_POSE_DESSINEE: 'production estimée à la pose dessinée au calepinage',
     SOURCE_CALEPINAGE: 'inclinaison saisie au calepinage',
     SOURCE_REPLI_PVGIS_CALEPINAGE: 'inclinaison supposée, PVGIS n’a pas répondu à l’inclinaison du calepinage',
 }

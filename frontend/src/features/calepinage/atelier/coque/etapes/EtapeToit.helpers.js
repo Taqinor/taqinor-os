@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import calepinageApi from '../../../../../api/calepinageApi'
 import { messageRefus } from '../../../commun/refusServeur'
 import { lireConflit } from '../../../conflitEcriture'
+import { useGardeReleve } from '../../../gardeReleve'
 import { fmtKwc } from './panneaux/sources'
 import { formatNumber } from '../../../../../lib/format'
 
@@ -103,7 +104,10 @@ export function lireCotes(racine) {
   const form = parId(racine, 'rp9-toit-cotes')
   if (visible(form)) {
     const champ = (nom) => form.querySelector(`input[name="${nom}"]`)?.value ?? ''
-    return { mode: 'creer', longueur: champ('longueur'), largeur: champ('largeur'), desactive: false }
+    // E110-1 — « En L » / « En T » : le script montre et nomme ses deux cotes d'aile ; la feuille cache sa rangée en Guidé.
+    const ailes = [...form.querySelectorAll('input[name^="aile"]')].filter((i) => !i.hidden)
+      .map((i) => ({ cle: i.name, libelle: (i.getAttribute('aria-label') ?? '').replace(' (m)', ''), valeur: i.value }))
+    return { mode: 'creer', longueur: champ('longueur'), largeur: champ('largeur'), desactive: false, ...(ailes.length && { ailes }) }
   }
   const panneau = parId(racine, 'rp9-pan-geometry')
   const L = parId(racine, 'rp9-pan-longueur')
@@ -197,7 +201,11 @@ export function lireSoleil(racine) {
     CONTRADICTION elle-même (une surface sur laquelle aucune rangée ne tient, bien qu'elle dépasse 1 000 m²). Le seuil
     ne REFUSE rien : il ne sert qu'à dire « vérifiez le tracé ». `surface` = le texte de `lireSurface` (« 120 534 m² »). */
 export const SURFACE_CONTRADICTOIRE_M2 = 1000
+export function traceRefuse(racine, surface) {
+  return /^Tracé trop grand/i.test(texte(parId(racine, 'rp9-status'))) || /^refusée/i.test(String(surface ?? '').trim())
+}
 export function traceHorsEchelle(racine, surface) {
+  if (traceRefuse(racine, surface)) return true // lot 69 — plus de 10 hectares : le script REFUSE le tracé, l'écran le dit court
   if (!/trop petite pour une rang/i.test(texte(parId(racine, 'rp9-status')))) return false
   const m2 = nombre(String(surface ?? ''))
   return m2 !== null && m2 > SURFACE_CONTRADICTOIRE_M2
@@ -208,6 +216,7 @@ export function lireEtatToit(racine) {
   return {
     surface: lireSurface(racine),
     horsEchelle: traceHorsEchelle(racine, lireSurface(racine)),
+    traceRefuse: traceRefuse(racine, lireSurface(racine)),
     pans: lirePans(racine),
     // Lot 70 — le script a listé ses zones et AUCUNE n'est tracée (« Plat » choisi sans « Créer le toit ») : aucun toit.
     // Liste vide (script pas encore rendu) : rien n'est affirmé.
@@ -275,14 +284,31 @@ export function ajoutTermine(racine, ajout) {
   return !z || !z.aTracer || lireOutils(racine).ferme
 }
 
+/** Cote maximale d'un toit (m) — même borne que le script (`snap.ts::COTE_TOIT_MAX_M`) et le serveur. */
+export const COTE_TOIT_MAX_M = 1000
+
+/** La phrase à écrire sous le champ fautif (`''` sans faute). Rien n'est corrigé ni arrondi. */
+export function refusCote(cle, texteSaisi, requis = false) {
+  const saisi = String(texteSaisi ?? '').trim()
+  const n = Number(saisi.replace(',', '.'))
+  const champ = cle === 'longueur' ? 'Longueur' : 'Largeur'
+  if (requis && !saisi) return `${champ} : à remplir, en mètres.`
+  if (saisi && !(n > 0)) return `${champ} : écrivez un nombre de mètres supérieur à 0.`
+  if (n > COTE_TOIT_MAX_M) {
+    return `${champ} : ${formatNumber(COTE_TOIT_MAX_M)} m au maximum — vérifiez la valeur et l’unité (des mètres).`
+  }
+  return ''
+}
+
 /** Pose longueur × largeur dans le vrai contrôle : « Créer le toit » (soumet `#rp9-toit-cotes`) ou les cotes du
     pan actif (« Appliquer les cotes », `#rp9-pan-coter`). Le script valide et dit son refus dans `#rp9-status`. */
-export function appliquerCotes(racine, longueur, largeur) {
+export function appliquerCotes(racine, longueur, largeur, ailes = {}) {
   const { mode } = lireCotes(racine)
   if (mode === 'creer') {
     const form = parId(racine, 'rp9-toit-cotes')
     form.querySelector('input[name="longueur"]').value = longueur
     form.querySelector('input[name="largeur"]').value = largeur
+    for (const [nom, valeur] of Object.entries(ailes)) form.querySelector(`input[name="${nom}"]`).value = valeur
     if (typeof form.requestSubmit === 'function') form.requestSubmit()
     else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     return true
@@ -293,6 +319,17 @@ export function appliquerCotes(racine, longueur, largeur) {
     return cliquerControle(racine, 'rp9-pan-coter')
   }
   return false
+}
+
+/** E110-1 — la phrase sous une cote d'aile (la même que le refus du script) : elle entame la cote `nom` du toit, saisie
+    `cote`, et reste strictement plus petite. */
+export function refusAile(libelle, texteSaisi, nom, cote, requis = false) {
+  const saisi = String(texteSaisi ?? '').trim()
+  if (!saisi && !requis) return ''
+  const lire = (t) => Number(String(t ?? '').trim().replace(',', '.'))
+  const n = lire(saisi)
+  if (n > 0 && !(n >= lire(cote) && lire(cote) > 0)) return ''
+  return `${libelle} : saisissez un nombre de mètres supérieur à 0 et plus petit que la ${nom} du toit.`
 }
 
 /** Sélectionne un obstacle comme le fait le tableau « Objets du site » (clic sur sa ligne). */
@@ -390,6 +427,27 @@ export function useDocumentADeQuoiPoser(api, intervalle = 500) {
   return api && lu.api === api ? lu.valeur : null
 }
 
+/** P99-02 — le calepinage est-il un champ au sol sans toit ? Le document `servi` répond tant que l'outil n'a pas été lu. L'outil
+    `api` n'est lu que si `actif` (scène hydratée, titre à l'écran), par LA garde du relevé (ACAL1347 : `serializeLayout` coûte
+    111-150 ms à 500 modules) : ni pendant un glissé, ni quand rien n'a bougé. */
+export function useCalepinageAuSol(api, actif, servi = null, intervalle = 1500) {
+  const lisible = Boolean(actif) && typeof api?.serializeLayout === 'function'
+  const [lu, setLu] = useState({ api: null, valeur: false })
+  const garde = useGardeReleve(lisible)
+  useEffect(() => {
+    if (!lisible) return undefined
+    const minuterie = window.setInterval(() => {
+      if (document.hidden || !garde.current?.aRelever()) return
+      let valeur = false
+      try { valeur = estCalepinageAuSol(api.serializeLayout()) } catch { valeur = false }
+      garde.current.noterReleve()
+      setLu((avant) => (avant.api === api && avant.valeur === valeur ? avant : { api, valeur }))
+    }, intervalle)
+    return () => window.clearInterval(minuterie)
+  }, [api, lisible, intervalle, garde])
+  return api && lu.api === api ? lu.valeur : estCalepinageAuSol(servi)
+}
+
 /**
  * L'écriture de la pente d'UN pan par la primitive de section (`layout/section/`, clé `zones`) —
  * la MÊME requête pour « Enregistrer la pente » (onglet Pente, `SaisiePente.jsx`) et « Confirmer » (carte « Pente et
@@ -473,4 +531,17 @@ export async function enregistrerPentePan({ calepinageId, doc, documentVivant = 
     // ACAL280 — le motif serveur (400 : son champ) avant tout repli.
     return { ok: false, message: conflit ? conflit.motif : messageRefus(e, 'La pente n’a pas pu être enregistrée.') }
   }
+}
+
+/** Lot 73 (sol-guide-2) — le document porte-t-il un champ AU SOL (surface de pose de genre sol) ? Le MÊME signal que la phrase
+    « Champ au sol » de l'étape Toit ; `false` sans document lisible (rien n'est supposé). */
+export function aUnChampAuSol(doc) {
+  return (Array.isArray(doc?.poseSurfaces) ? doc.poseSurfaces : []).some((s) => estObjet(s) && (s.kind ?? 'sol') === 'sol')
+}
+
+/** Lot 73 (sol-guide-2) — un calepinage AU SOL : un champ posé et aucun pan de toit (un pan sans sommet à lire compte pour
+    un toit, comme `documentServiVide`). L'outil de pose (`serializeLayout`) ou le document servi. */
+export function estCalepinageAuSol(doc) {
+  if (!aUnChampAuSol(doc)) return false
+  return !(Array.isArray(doc.zones) ? doc.zones : []).some((z) => estObjet(z) && (!Array.isArray(z.vertices) || z.vertices.length > 0))
 }

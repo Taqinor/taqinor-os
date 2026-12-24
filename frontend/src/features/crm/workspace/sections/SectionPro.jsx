@@ -6,6 +6,7 @@ import fieldLabels from '../fieldLabels'
 import { COMMERCIAL_CATEGORY_QUESTIONS } from '../../../ventes/solar'
 import SelectEnum from './SelectEnum'
 import PlanifierVisiteModal from '../../relances/PlanifierVisiteModal'
+import ChampDecimal from '../ChampDecimal'
 
 /* CIQ418 — « Professionnel » : la fiche d'un lead COMMERCIAL ou INDUSTRIEL.
    Contrat partagé `lead_pro.json` (CIQ1, check_api_shapes) : chaque colonne
@@ -233,13 +234,18 @@ function Champ({ id, cle, ctx, libelle, children }) {
   )
 }
 
+// Les colonnes et réponses qui comptent des unités entières.
+const ENTIERS = new Set(['heure_debut', 'heure_fin', 'charge_moyenne_pct',
+  'chambres', 'chambres_froides', 'effectif', 'lits'])
+
 function Nombre({ 'data-field-anchor': id, cle, ctx, placeholder }) {
   const { state, setField, errors } = ctx
   return (
     <Champ id={id} cle={cle} ctx={ctx}>
-      <Input
-        id={id} type="number" step="any" placeholder={placeholder} invalid={!!errors[cle]}
-        value={getField(state, cle) ?? ''} onChange={(e) => setField(cle, e.target.value)}
+      <ChampDecimal
+        entier={ENTIERS.has(cle)}
+        id={id} placeholder={placeholder} invalid={!!errors[cle]}
+        value={getField(state, cle)} onValue={(x) => setField(cle, x)}
       />
     </Champ>
   )
@@ -341,9 +347,9 @@ function ReponsesCategorie({ ctx }) {
           return (
             <label key={q.key} htmlFor={idQ} className="form-label">
               {q.label}{' '}
-              <Input
-                id={idQ} type="number" step="any" value={v ?? ''}
-                onChange={(e) => poser(q.key, e.target.value === '' ? null : e.target.value)}
+              <ChampDecimal
+                entier={ENTIERS.has(q.key)}
+                id={idQ} value={v} onValue={(x) => poser(q.key, x === '' ? null : x)}
               />
             </label>
           )
@@ -383,14 +389,14 @@ function ReleveConso({ ctx }) {
             </label>
             <label className="form-label" htmlFor={`lf-releve-conso-${i}-kwh`}>
               kWh{' '}
-              <Input id={`lf-releve-conso-${i}-kwh`} type="number" step="any" value={l.kwh ?? ''} onChange={(e) => modifier(i, 'kwh', e.target.value)} />
+              <ChampDecimal id={`lf-releve-conso-${i}-kwh`} value={l.kwh} onValue={(x) => modifier(i, 'kwh', x)} />
             </label>
             {mt && REGISTRES_MT.map(([cle, texte]) => (
               <label key={cle} className="form-label" htmlFor={`lf-releve-conso-${i}-${cle}`}>
                 {texte}{' '}
-                <Input
-                  id={`lf-releve-conso-${i}-${cle}`} type="number" step="any" value={l[cle] ?? ''}
-                  onChange={(e) => modifier(i, cle, e.target.value)}
+                <ChampDecimal
+                  id={`lf-releve-conso-${i}-${cle}`} value={l[cle]}
+                  onValue={(x) => modifier(i, cle, x)}
                 />
               </label>
             ))}

@@ -176,9 +176,10 @@ describe('PanneauOptimiser (ACAL469)', () => {
   const champSeme = () => JSON.parse(readFileSync(join(dirname(dirname(fichierContrat('calepinage', 'x'))), 'exemples', 'champ_sol_sud.json'), 'utf8')).poseSurfaces[0]
   it.each([
     ['le champ de l’exemple semé part au moteur', () => champSeme(), null],
-    ['un champ sans module ni nom : refus qui dit quoi remplir et où', () => ({ ...champSeme(), label: '', moduleLongM: undefined, moduleCourtM: undefined }), ['ce champ au sol', '« Module — grand côté (m) » et « Module — petit côté (m) »', 'choisissez « Expert » (boutons « Guidé | Expert », en haut de l’écran ou dans le menu « Plus »), puis ouvrez l’étape Toit, onglet Terrain'], false],
-    ['un champ sans module, en Expert : refus qui dit seulement d’ouvrir l’onglet', () => ({ ...champSeme(), label: '', moduleLongM: undefined, moduleCourtM: undefined }), ['ce champ au sol', 'ouvrez l’étape Toit, onglet Terrain'], true],
-  ])('Lot 67 — Appliquer pour ce mois : %s', async (_cas, surface, refus, expert = false) => {
+    ['un pan occupe déjà tout le champ : la partie commune part en zone interdite', () => champSeme(), null, false, true],
+    ['un champ sans module ni nom : refus qui dit quoi remplir et où', () => ({ ...champSeme(), label: '', moduleLongM: undefined, moduleCourtM: undefined }), ['ce champ au sol', '« Module — grand côté (m) » et « Module — petit côté (m) »', 'choisissez « Expert » (boutons « Guidé | Expert », en haut de l’écran ou dans le menu « Plus »), puis ouvrez l’étape Toit, onglet « Terrain »'], false],
+    ['un champ sans module, en Expert : refus qui dit seulement d’ouvrir l’onglet', () => ({ ...champSeme(), label: '', moduleLongM: undefined, moduleCourtM: undefined }), ['ce champ au sol', 'ouvrez l’étape Toit, onglet « Terrain »'], true],
+  ])('Lot 67 — Appliquer pour ce mois : %s', async (_cas, surface, refus, expert = false, superpose = false) => {
     if (expert) window.localStorage.setItem('calepinage.mode_expert.anonyme', '1')
     const champ = surface()
     servirDetail([{ numero: 1, cle: champ.id, libelle: champ.label, optimisable: true, motif: null }])
@@ -186,7 +187,7 @@ describe('PanneauOptimiser (ACAL469)', () => {
     servir({ grille: [point, { ...point, azimut_deg: 180, rendement_specifique_kwh_kwc: 1000 }], optimum: point,
       optimum_mois: point, ecart_mois_kwh: 0, complete: true, socle_manquant: [] })
     calepinageApi.moteur.pose.mockResolvedValue({ data: exempleContrat('calepinage', 'pose', 'exemple_sol') })
-    const serializeLayout = () => ({ poseSurfaces: [champ] })
+    const serializeLayout = () => ({ poseSurfaces: [champ], zones: superpose ? [{ id: 'PAN-A', vertices: champ.vertices }] : [] })
     render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection: vi.fn(), serializeLayout }} />)
     fireEvent.change(screen.getByLabelText('Optimiser pour le mois de'), { target: { value: '7' } })
     fireEvent.click(await lancerPret())
@@ -195,6 +196,15 @@ describe('PanneauOptimiser (ACAL469)', () => {
     if (!refus) {
       await waitFor(() => expect(calepinageApi.moteur.pose).toHaveBeenCalledTimes(1))
       expect(message).not.toHaveTextContent('n’est pas appliqué')
+      // P102-01 — l'optimum posé sur le champ laisse vide ce qu'un pan occupe déjà.
+      const interdites = calepinageApi.moteur.pose.mock.calls[0][0].demande.zones
+      expect(interdites.length > 0).toBe(superpose)
+      if (!superpose) return
+      await waitFor(() => expect(message).toHaveTextContent('La partie commune avec le pan « Zone 1 » reste vide'))
+      // le moteur n'a trouvé aucune place : le refus dit aussi que le pan occupe l'endroit
+      calepinageApi.moteur.pose.mockResolvedValue({ data: { plans: [{ modules: 0, tables: [] }] } })
+      fireEvent.click(screen.getByTestId('acal813-appliquer'))
+      await waitFor(() => expect(message).toHaveTextContent(/n’est pas appliqué .*La partie commune avec le pan « Zone 1 » reste vide/))
       return
     }
     expect(calepinageApi.moteur.pose).not.toHaveBeenCalled()

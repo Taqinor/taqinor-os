@@ -165,6 +165,7 @@ def figer_reglages_rendu(devis):
     from apps.parametres.models_tariff import TariffSettings
     from apps.parametres.selectors import company_identity, residential_tranches_for, tariff_for
     from apps.ventes.models import LigneDevis
+    from apps.ventes.quote_engine.lignes_classement import garantie_imprimee
 
     company = devis.company
     redevance = TariffSettings.get(company=company).redevance_compteur_mad_mois
@@ -178,7 +179,10 @@ def figer_reglages_rendu(devis):
         produits[str(produit.pk)] = {
             'marque': produit.marque or '',
             'description': produit.description or '',
-            'garantie': produit.garantie or '',
+            # P94-03 — le texte que le brouillon imprimait (durées de la fiche).
+            'garantie': garantie_imprimee(
+                produit.garantie, produit.nom, produit.garantie_mois,
+                produit.garantie_production_mois),
             'garantie_mois': produit.garantie_mois,
             'garantie_production_mois': produit.garantie_production_mois,
             # T4-V2-010 — la PREUVE du jour de l'envoi : la description figée
@@ -324,6 +328,27 @@ def exiger_contact_permis(devis):
         raise ConflitEtat(MOTIF_LEAD_PERDU_ARCHIVE)
     exiger_lignes_prix(devis)
     exiger_ombrage_a_jour(devis)
+    exiger_ville_situee(devis)
+
+
+#: Lot 69 (ville-inconnue) — code du refus d'envoi d'un brouillon à ville illisible.
+CODE_VILLE_INTROUVABLE = 'ville_introuvable'
+
+
+def exiger_ville_situee(devis):
+    """Lot 69 (ville-inconnue) — un BROUILLON dont la production repose sur une ville que rien ne
+    situe (ni table, ni gazetier, ni point GPS) ne part au client par aucun geste : son chiffre
+    serait celui de Casablanca. 409 qui nomme le champ « Ville », sa valeur et le geste. Appelée
+    par :func:`exiger_contact_permis` ; un devis déjà envoyé n'est jamais touché."""
+    from apps.ventes.domain.ville_production import ville_bloquante
+    from core.conflit_etat import ConflitEtat
+    ville = ville_bloquante(devis)
+    if ville:
+        raise ConflitEtat({
+            'detail': (f'Envoi refusé : la ville du lead « {ville} » n’est pas reconnue, la '
+                       'production serait celle de Casablanca. Corrigez « Ville » sur la fiche du '
+                       'lead ou posez son point GPS.'),
+            'code': CODE_VILLE_INTROUVABLE, 'champ': 'ville'})
 
 
 #: Lot 69 (ombrage-envoi) — code du refus d'envoi d'un brouillon dont la
@@ -498,6 +523,46 @@ def mark_devis_sent(*, devis, user=None, paire=True):
     return devis
 
 
+def ranger_etude_avant_envoi(devis):
+    """ACAL2159 (D1) — un brouillon qui part sans étude électrique rangée (aucune ligne
+    réenregistrée depuis que sa fiche est complète) la range AVANT la bascule, aux portails de
+    l'enregistrement (dessinable seulement) : l'envoyé et son autre option décident leurs groupes
+    comme l'aperçu du brouillon. Champ au sol seulement : un devis de toiture n'est pas touché.
+
+    Jamais bloquant : l'envoi ne dépend pas de cette étape. Un point de sauvegarde isole une
+    erreur de base (la transaction de l'envoi reste utilisable) ; l'erreur est journalisée et
+    l'étude en mémoire est rendue telle qu'elle était."""
+    import contextlib
+
+    from django.db import transaction
+
+    from apps.ventes import electrical_service as es
+    if es.conception_electrique_stockee(devis) is not None:
+        return
+    avant = (getattr(devis, 'electrical_design', None), getattr(devis, 'electrical_design_hash', None))
+    sauvegarde = transaction.atomic() if getattr(devis, 'pk', None) else contextlib.nullcontext()
+    try:
+        with sauvegarde:
+            # Portée : un champ au sol seulement (groupes lus des surfaces de pose). Un devis de
+            # toiture n'est pas touché : l'envoi ne fait pas apparaître une annexe et un schéma que
+            # l'aperçu du brouillon ne montrait pas.
+            entree, source, lie = es.construire_entree_et_source(devis)
+            if source.get('groupes') != es.GROUPES_SURFACES or es.fiches_manquantes_du_devis(devis):
+                return
+            # Portails de l'enregistrement, en UN calcul : fiches complètes, conformité sans bloquant.
+            design = es.build_electrical_design(devis, persister=False)
+            if (design.get('conformite') or {}).get('bloquants'):
+                return
+            devis.electrical_design = design
+            devis.electrical_design_hash = es.empreinte_entree(devis, entree, source if lie else None)
+            if getattr(devis, 'pk', None):
+                devis.save(update_fields=['electrical_design', 'electrical_design_hash'])
+    except Exception:  # noqa: BLE001 — l'étude ne bloque jamais un envoi (D-ENF22-BLE001)
+        logger.warning("Étude électrique non rangée avant l'envoi de %s",
+                       getattr(devis, 'reference', '?'), exc_info=True)
+        devis.electrical_design, devis.electrical_design_hash = avant
+
+
 def _envoyer_la_soeur(devis, user):
     """ADVS49 (D-ADVS-VER5-1) — « les deux » : la sœur brouillon part aussi, lien vivant ; T17 refusé = 409."""
     from apps.ventes.domain.gammes import GAMME_ENVOI_LES_DEUX, gamme_envoi, gamme_soeur
@@ -545,8 +610,12 @@ def geler_document_engage(devis, user, *, statut=None, acceptation=False):
     # Fondateur 02/12/2026 — la batterie du schéma est celle du devis : tant
     # qu'il est encore un brouillon, l'étude rangée reprend la batterie des
     # lignes (un envoi ne réenregistre aucune ligne). Ne lève jamais.
+    ranger_etude_avant_envoi(devis)
     from apps.ventes.electrical_service import synchroniser_batterie_avant_gel
     synchroniser_batterie_avant_gel(devis)
+    # Lot 69 (ville-inconnue) — l'ancre lue sur le point GPS du lead est rangée avec la ville.
+    from apps.ventes.domain.ville_production import figer_ancre_gps
+    figer_ancre_gps(devis)
     # ACAL1237 — la base de production que le BROUILLON imprime, lue AVANT la bascule.
     from apps.ventes.horaire.productible_pose import CLE_BASE_ENVOI, base_a_ranger_a_l_envoi
     base_envoi = base_a_ranger_a_l_envoi(devis)
@@ -555,11 +624,15 @@ def geler_document_engage(devis, user, *, statut=None, acceptation=False):
     # d'abord recalculée sur le calepinage d'aujourd'hui, puis relue (re-contrôlée au rangement).
     from apps.ventes.horaire.batterie_servie import (
         CLE_BATTERIE_ENVOI, batterie_servie_a_jour, bilan_a_ranger_a_l_envoi)
+    from apps.ventes.horaire.bilan_sans_batterie import (
+        CLE_SANS_ENVOI, bilan_sans_a_jour, bilan_sans_a_ranger_a_l_envoi)
     bloc_etude = (devis.etude_params or {}).get('etude_horaire')
-    if isinstance(bloc_etude, dict) and not batterie_servie_a_jour(devis, bloc_etude):
+    if isinstance(bloc_etude, dict) and not (
+            batterie_servie_a_jour(devis, bloc_etude) and bilan_sans_a_jour(devis, bloc_etude)):
         from apps.ventes.domain.etudes import rafraichir_etude_horaire_devis
         rafraichir_etude_horaire_devis(devis, force=True)
     batterie_envoi = bilan_a_ranger_a_l_envoi(devis)
+    sans_envoi = bilan_sans_a_ranger_a_l_envoi(devis)  # D-ACAL-324 : le dossier sans batterie
     naissance = _naissance_ecretage_demandee(devis)  # lot 69 : décidée en brouillon, avant la bascule
     champs = ['date_envoi']
     if statut is not None:
@@ -573,6 +646,9 @@ def geler_document_engage(devis, user, *, statut=None, acceptation=False):
     if batterie_envoi or CLE_BATTERIE_ENVOI in (devis.etude_params or {}):
         from apps.ventes.domain.etude_schema import ENVOI, ecrire
         ecrire(devis, proprietaire=ENVOI, **{CLE_BATTERIE_ENVOI: batterie_envoi})
+    if sans_envoi or CLE_SANS_ENVOI in (devis.etude_params or {}):
+        from apps.ventes.domain.etude_schema import ENVOI, ecrire
+        ecrire(devis, proprietaire=ENVOI, **{CLE_SANS_ENVOI: sans_envoi})
     # QX23be — fige la marge interne au moment de l'envoi (manager-only).
     refresh_marge_snapshot(devis)
     # QJR668 — fige les clauses/CGV de l'affaire au moment de l'envoi.

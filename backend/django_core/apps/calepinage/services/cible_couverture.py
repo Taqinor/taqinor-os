@@ -131,12 +131,19 @@ def couverture_a_la_taille(calepinage, kwc):
     """ACAL1917 — :func:`_couverture_du_socle` sur la simulation STOCKÉE du
     calepinage (le socle que lit ``balayage.valider_objectif``) : la carte
     « Couvrir la facture » (``cible-factures/``) et ``couverture/?kwc=`` ne
-    lisent que cette fonction."""
+    lisent que cette fonction.
+
+    R104-2 — un pan qui porte des panneaux sans désigner leur module : la puissance de la pose est celle que
+    la simulation a jugée (bloc ``pose`` du résultat, même compte de panneaux), jamais « inconnue »."""
     from .. import selectors
+    from .mesures import mesures_du_document
 
     servi = selectors.resultat_servi(calepinage)
     serie = (getattr(calepinage, 'resultat', None) or {}).get('serie_horaire')
-    return _couverture_du_socle(servi, serie, selectors.mesures_du_calepinage(calepinage), kwc)
+    mesures = selectors.mesures_du_calepinage(calepinage)
+    if (mesures or {}).get('modules') and not _positif(mesures.get('kwc')):
+        mesures = mesures_du_document(getattr(calepinage, 'roof_layout', None), servi)
+    return _couverture_du_socle(servi, serie, mesures, kwc)
 
 
 def lire_socle(servi, serie, n0):

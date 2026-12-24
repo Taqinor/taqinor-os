@@ -195,6 +195,11 @@ def contexte_de_pose(*, simuler=False, auteur=None):
         _CONTEXTE_POSE.reset(jeton)
 
 
+def etat_du_contexte_de_pose():
+    """L'état du contexte de pose en cours (:func:`contexte_de_pose`), ``{}`` hors contexte."""
+    return _CONTEXTE_POSE.get() or {}
+
+
 def contexte_de_la_relance(auteur):
     """Le contexte d'une relance : celui de l'appelant s'il en a posé un (tâche, commande),
     sinon celui d'une REQUÊTE au nom d'``auteur`` (aucune simulation, mise en file)."""
@@ -208,8 +213,9 @@ def productible_de_la_pose(company, calepinage_id, materiel):
     quand son résultat rangé est celui de la pose ; une pose jamais simulée ou dont la
     simulation est périmée est simulée pour ``materiel`` dans une tâche
     (:func:`contexte_de_pose` ``simuler``), mise en file et dite
-    (:class:`SimulationEnCours`) dans une requête. ``None`` sans calepinage."""
-    from apps.calepinage.selectors_devis import productible_pose_du_calepinage
+    (:class:`SimulationEnCours`) dans une requête. ``None`` sans calepinage. P94-02 — ``forcer_pose``
+    dans l'état du contexte : la tâche re-simule UNE fois la pose, même à jour."""
+    from apps.calepinage.selectors_devis import productible_pose_du_calepinage, seule_la_batterie_a_change
     from apps.ventes.coherence.registre import TOLERANCES
     from apps.ventes.selectors_calepinage import calepinage_de_societe
 
@@ -219,12 +225,14 @@ def productible_de_la_pose(company, calepinage_id, materiel):
 
     def lire():
         return productible_pose_du_calepinage(calepinage, tolerance_kwc_ratio=TOLERANCES['kwc_calepinage_ratio'])
-    servi = lire()
-    # Jamais simulée, ou simulation d'une AUTRE pose (``kwc_simule`` absent) ; un résultat
-    # incomplet (pertes non saisies) n'est pas refait : la simulation n'y changerait rien.
-    if servi is not None and not (servi.get('perime') and servi.get('kwc_simule') is None):
+    servi, contexte = lire(), _CONTEXTE_POSE.get() or {}
+    forcer = bool(contexte.get('simuler') and contexte.get('forcer_pose'))
+    # Jamais simulée, ou simulation d'une AUTRE pose (``kwc_simule`` absent) ou d'une autre batterie du devis
+    # (P94-02) ; un résultat incomplet (pertes non saisies) n'est pas refait : la simulation n'y changerait rien.
+    a_refaire = servi is None or (servi.get('perime') and (
+        servi.get('kwc_simule') is None or seule_la_batterie_a_change(servi)))
+    if not forcer and not a_refaire:
         return servi
-    contexte = _CONTEXTE_POSE.get() or {}
     if contexte.get('simuler'):
         # Lot 22 (simulation 534) — l'issue dite est celle de la DERNIÈRE simulation de la
         # relance : un refus d'un premier appel (repli d'une désignation, autre option) ne
@@ -233,11 +241,12 @@ def productible_de_la_pose(company, calepinage_id, materiel):
         contexte.pop('manquants_pose', None)
         pose_simulee = calepinage.layout_hash or ''
         try:
-            rendu = simuler_la_pose(company, calepinage_id, materiel)
+            rendu = simuler_la_pose(company, calepinage_id, materiel, **({'forcer': True} if forcer else {}))
         except Exception as exc:
             # Lot 22 (simulation 534) — le moteur tait ce refus : la tâche le lit et le DIT.
             contexte['refus_pose'] = exc
             raise
+        contexte.pop('forcer_pose', None)  # faite : les lectures suivantes de la relance la servent
         if isinstance(rendu, dict) and rendu.get('complete') is False:
             contexte['manquants_pose'] = list(rendu.get('manquants') or [])
         calepinage.refresh_from_db()
@@ -253,14 +262,14 @@ def productible_de_la_pose(company, calepinage_id, materiel):
     raise SimulationEnCours(MESSAGE_SIMULATION_EN_COURS, field='calepinage')
 
 
-def simuler_la_pose(company, calepinage_id, materiel):
+def simuler_la_pose(company, calepinage_id, materiel, *, forcer=False):
     """La production de LA simulation de la pose pour le matériel du moteur
     (``{module, onduleur}`` : identifiants produit) ; ``None`` sans calepinage."""
     from apps.calepinage.services.pose_pour_moteur import simuler_pose
     from apps.ventes.selectors_calepinage import calepinage_de_societe
 
     calepinage = calepinage_de_societe(calepinage_id, company) if calepinage_id else None
-    return simuler_pose(calepinage, materiel=materiel) if calepinage is not None else None
+    return simuler_pose(calepinage, materiel=materiel, forcer=forcer) if calepinage is not None else None
 
 
 def resimuler_si_la_conso_a_change(company, calepinage_id):
@@ -269,22 +278,33 @@ def resimuler_si_la_conso_a_change(company, calepinage_id):
     pose AVANT de ranger la nouvelle version), la pose est re-simulée ICI, dans la tâche
     (``contexte_de_pose(simuler=True)``), sur la consommation du jour ; la production n'en dépend pas.
     Une requête ne simule jamais : la lecture sert alors la simulation périmée, dite. Rend vrai si
-    la pose a été re-simulée. Ne lève jamais : la version rangée reste rangée."""
+    la pose a été re-simulée. Ne lève jamais : la version rangée reste rangée. Lot 69 : la pose simulée
+    SANS conception (lead neuf, calcul de repli en file) est re-simulée FORCÉE (l'empreinte d'entrée
+    ne compte pas la consommation de la conception), une fois par consommation, jamais sur un devis
+    envoyé ou accepté (``simulation_auto.pose_a_resimuler_pour_la_conso``) ; R27-5 inchangé."""
     if not calepinage_id or not (_CONTEXTE_POSE.get() or {}).get('simuler'):
         return False
     from apps.calepinage.services.etapes.autoconsommation import motif_conso_de_la_conception_changee
+    from apps.calepinage.services.simulation_auto import noter_pose_resimulee, pose_a_resimuler_pour_la_conso
     from apps.ventes.selectors_calepinage import calepinage_de_societe
 
     calepinage = calepinage_de_societe(calepinage_id, company)
-    if calepinage is None or not motif_conso_de_la_conception_changee(
-            calepinage.resultat, calepinage.roof_layout, calepinage):
+    if calepinage is None:
+        return False
+    r27_5 = motif_conso_de_la_conception_changee(calepinage.resultat, calepinage.roof_layout, calepinage)
+    cle = '' if r27_5 else pose_a_resimuler_pour_la_conso(calepinage)
+    if not r27_5 and not cle:
         return False
     try:
-        simuler_la_pose(company, calepinage_id, None)
+        rendu = simuler_la_pose(company, calepinage_id, None, forcer=bool(cle))
     except Exception:  # noqa: BLE001 — la conception rangée ne se perd pas (D-ENF22-BLE001) ; lue « périmée »
         logging.getLogger(__name__).warning('R27-5 : pose du calepinage #%s non re-simulée', calepinage_id,
                                             exc_info=True)
         return False
+    if cle:  # Lot 69 — la clé APRÈS une simulation refaite : un échec ou un arrêt ne bloque rien
+        if not (rendu or {}).get('complete'):
+            return False
+        noter_pose_resimulee(calepinage, cle)
     return True
 
 
@@ -477,6 +497,14 @@ def calepinage_et_toit_du_lead(company, lead, calepinage_id=None, toit=None):
     return calepinage.pk, toit, calepinage  # coût des requêtes : l'objet lu sert ses désignations
 
 
+def panneaux_dessines_du_lead(company, lead):
+    """P99-12 — le nombre de panneaux du calepinage OUVERT du lead, lu sur sa pose dessinée
+    (``mesures_du_calepinage``) ; ``None`` sans calepinage ni pose. Lecture seule."""
+    from apps.calepinage.selectors import calepinage_ouvert_du_lead, mesures_du_calepinage
+
+    return mesures_du_calepinage(calepinage_ouvert_du_lead(company, lead.pk)).get('modules')
+
+
 def phase_saisie_lue(calepinage):
     """Lot 41 — ``(phase,)`` des « Saisies électriques » d'un calepinage DÉJÀ lu (``None`` : aucun
     calepinage), à passer à ``entrees_pour`` : l'empreinte ne relit pas le calepinage."""
@@ -572,3 +600,20 @@ def verrouiller_calepinage_du_devis(devis):
     calepinage. La porte garde l'import du calepinage en un seul fichier de ventes."""
     from apps.calepinage.services.liens import verrouiller_calepinage_du_devis as verrouiller
     return verrouiller(devis)
+
+
+def articles_designes(calepinage):
+    """P98-03 — l'onduleur et la batterie désignés à l'étape Électrique : ``{'onduleur': {'produit_id',
+    'nombre'} | None, 'batterie': …}`` (``nombre`` saisi, ``None`` sinon). Un onduleur repris de l'original qui ne
+    convient plus à la pose n'est pas désigné (la mise à jour ne l'applique pas). Lecture seule."""
+    from apps.calepinage.services.devis import raison_onduleur_repris_inadapte
+    from apps.calepinage.services.electrique import entree_stockee
+
+    entree = entree_stockee(calepinage)
+    batterie = entree.get('batterie') if isinstance(entree.get('batterie'), dict) else {}
+    lus = {'onduleur': (entree.get('onduleur_produit'), entree.get('nombre_onduleurs')),
+           'batterie': (batterie.get('produit'), batterie.get('packs'))}
+    if lus['onduleur'][0] not in (None, '') and raison_onduleur_repris_inadapte(calepinage) is not None:
+        lus['onduleur'] = (None, None)
+    return {element: None if produit in (None, '') else {'produit_id': produit, 'nombre': nombre}
+            for element, (produit, nombre) in lus.items()}

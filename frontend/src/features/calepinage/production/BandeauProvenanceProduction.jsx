@@ -7,9 +7,9 @@ import useResource from '../../../hooks/useResource'
 import { ecartEstNul, formatDate, formatEcartPct, formatNumber, formatPercent } from '../../../lib/format'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
-import { estProfilDepart, MENTION_PUBLIEE } from '../reglages/profilDepart'
+import { estProfilDepart, MENTION_PUBLIEE, referenceLisible } from '../reglages/profilDepart'
 import {
-  abonnerPeremptionDatee, estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, periodeMeteo, peremptionDateeMontee,
+  abonnerPeremptionDatee, devisRecuServi, estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, periodeMeteo, peremptionDateeMontee,
   phraseSimulationARefaire, simulationARefaire, valeurDuReglage,
 } from './BandeauProvenanceProduction.helpers'
 import { libelleSource } from './DiagrammePertes.helpers'
@@ -107,6 +107,8 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
   const aSimulation = p50 !== null && p50 !== undefined
   // R2-06 — un P50 incomplet est une borne haute : la MÊME mention que l'onglet Production.
   const borneHaute = aSimulation ? mentionBorneHaute(data?.production?.total) : null
+  // P95-11 — un P50 servi à 0 n'est pas une production : « non calculée », jamais un zéro ni un écart (−100 %) tiré de lui.
+  const sansProduction = aSimulation && !(p50 > 0)
 
   return (
     <p className="mt-2 text-xs text-foreground" data-testid="calx65-bandeau">
@@ -126,9 +128,10 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
       )}
       {aSimulation && (
         <span data-testid="calx65-simulation">
-          {productionNulleAvecPanneaux(data) ? ` — Simulation : ${MOTIF_PRODUCTION_NULLE}` : (
-            <>{' — Simulation : P50 '}{formatNumber(p50, { decimals: 0 })}{' kWh/an'}</>
-          )}
+          {productionNulleAvecPanneaux(data) && ` — Simulation : ${MOTIF_PRODUCTION_NULLE}`}
+          {!productionNulleAvecPanneaux(data) && (sansProduction
+            ? ' — Simulation : production non calculée'
+            : <>{' — Simulation : P50 '}{formatNumber(p50, { decimals: 0 })}{' kWh/an'}</>)}
           {borneHaute && <span data-testid="calx65-borne-haute">{` (${borneHaute})`}</span>}
           {', chaîne de pertes du '}
           {data?.calcule_le ? formatDate(data.calcule_le) : 'date non publiée'}
@@ -142,12 +145,13 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
           </Link>
         </span>
       )}
-      <EcartDevis ecart={data?.ecart_devis} borneHaute={borneHaute} />
+      <EcartDevis ecart={data?.ecart_devis} borneHaute={borneHaute} sansProduction={sansProduction} />
       {/* R77 — état de lecture neutre : tant que `GET resultat/` n'a pas répondu, la taille de la pose est inconnue et la ligne
           disait « Conception du lead … » avant de changer de phrase. Rien de chiffré avant la lecture (échec : l'ancienne ligne). */}
       {!(enLecture && !data) && !annonceDansEtape && (
-        <DevisAnnonce chiffrage={chiffrage} p50={aSimulation ? p50 : null} borneHaute={borneHaute} devisLie={devisLie}
+        <DevisAnnonce chiffrage={chiffrage} p50={aSimulation && !sansProduction ? p50 : null} borneHaute={borneHaute} devisLie={devisLie}
           kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception}
+          devisRecu={variante ? null : devisRecuServi(data)}
           motifEcart={variante || data?.ecart_devis != null ? '' : data?.ecart_devis_motif}
           nomDevisLie={data?.devis_lie_reference || data?.conception?.devis_lie?.reference || ''} />
       )}
@@ -187,7 +191,7 @@ function phraseDuDevis(conception, devisLie) {
   if (lie.statut === 'brouillon' && lie.a_jour === true) return { annonce: null, silence: true }
   const nom = lie.reference ? `Le devis ${lie.reference}` : 'Le devis lié'
   if (lie.a_jour === true) return { annonce: `${nom} annonce` }
-  return { annonce: null, suite: lie.a_jour === false ? `${nom} ne porte pas la pose enregistrée (à resynchroniser).` : `Devis lié : ${lie.reference || 'sans référence'}.` }
+  return { annonce: null, suite: lie.a_jour === false ? (lie.ecart ? `${nom} : ${lie.ecart}` : `${nom} ne porte pas la pose enregistrée (à resynchroniser).`) : `Devis lié : ${lie.reference || 'sans référence'}.` }
 }
 
 /* ACAL995 — l'étape Résultats (Guidé comme Expert, niveau essentiel) monte `AnnonceDuDevis` : tant qu'elle est montée pour un
@@ -218,11 +222,12 @@ export function AnnonceDuDevis({ calepinageId, data, contexte }) {
     <DevisAnnonce chiffrage={contexte?.chiffrage} p50={aSimulation ? p50 : null} classe="block cal-res-sourdine"
       borneHaute={aSimulation ? mentionBorneHaute(total) : null}
       devisLie={Boolean(contexte?.calepinage?.devis_lie || contexte?.calepinage?.devis || contexte?.variante?.devis)}
-      kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception} />
+      kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception}
+      devisRecu={variante ? null : devisRecuServi(data)} />
   )
 }
 
-function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwcPose = null, conception = null, motifEcart = '', nomDevisLie = '', classe = 'block' }) {
+function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwcPose = null, conception = null, motifEcart = '', nomDevisLie = '', devisRecu = null, classe = 'block' }) {
   const prod = chiffrage?.production_annuelle_kwh
   if (!prod) return null
   if (prod.etat === 'non_servi' || prod.etat === 'indisponible') {
@@ -272,7 +277,12 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
   // (taille de la pose enregistrée, « aucun devis lié à CE calepinage ») est dit en fin de ligne.
   const sansDevis = !annonce && !suite
   const sujet = annonce ?? (suite ? `Conception du lead ${surLaPose}` : 'Le futur devis annoncerait')
-  const finSansDevis = sansDevis ? ` ${taille ? `Pose enregistrée : ${taille} ; ` : ''}${taille ? 'aucun' : 'Aucun'} devis lié à ce calepinage.` : null
+  // R104-13 — un devis reçu par le client est servi (cité ailleurs sur l'écran) sans être lié à ce calepinage : il est nommé.
+  const nonLie = devisRecu
+    ? `e devis ${devisRecu.reference} ${devisRecu.statut === 'accepte' ? 'accepté' : 'envoyé'} du lead n’est pas lié à ce calepinage.`
+    : null
+  const sansLien = nonLie ? `${taille ? 'l' : 'L'}${nonLie}` : `${taille ? 'aucun' : 'Aucun'} devis lié à ce calepinage.`
+  const finSansDevis = sansDevis ? ` ${taille ? `Pose enregistrée : ${taille} ; ` : ''}${sansLien}` : null
   return (
     <span className={classe} data-testid="acal995-devis-annonce">
       {`${sujet} : ${chiffre}`}
@@ -291,7 +301,7 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
    devis) et l'écart au P50 de l'étude. AUCUN calcul ici : les deux nombres
    sont affichés tels que servis ; `null` ⇒ rien.
    ========================================================================== */
-function EcartDevis({ ecart, borneHaute = null }) {
+function EcartDevis({ ecart, borneHaute = null, sansProduction = false }) {
   if (!ecart) return null
   const pct = ecart.ecart_pct
   return (
@@ -300,7 +310,8 @@ function EcartDevis({ ecart, borneHaute = null }) {
       {formatNumber(ecart.production_devis_kwh, { decimals: 0 })}
       {' kWh/an (production imprimée au client)'}
       {/* ACAL2150 — un écart arrondi à 0,0 % n'est pas un écart (le serveur n'y joint aucune mention) : « identique ». */}
-      {pct !== null && pct !== undefined && (ecartEstNul(pct)
+      {sansProduction && ' — écart non calculé'}
+      {!sansProduction && pct !== null && pct !== undefined && (ecartEstNul(pct)
         ? <>{' — identique à l’étude technique'}{borneHaute ? ` (${borneHaute})` : ''}</>
         : <>{' — écart '}{formatEcartPct(pct)}{borneHaute ? ` (${borneHaute})` : ''}</>)}
     </span>
@@ -479,7 +490,7 @@ export function ReglagesUtilises({ simulation, ouvert, onBascule }) {
           {cles.map((cle) => (
             <tr key={cle} className="border-t border-border/60" data-testid="acal52-reglage">
               <td className="py-1">{nomDuReglage(cle, registre)}</td>
-              <td className="py-1 tabular-nums" title={reglages[cle]?.reference || undefined}>
+              <td className="py-1 tabular-nums" title={referenceLisible(reglages[cle]?.reference) || undefined}>
                 {valeurDuReglage(cle.replace(/^electrique_societe\./, ''), reglages[cle]?.valeur, ligneDuRegistre(cle, registre))}
                 {estProfilDepart(reglages[cle]?.reference) && (
                   <span className="block text-muted-foreground" data-testid="acal405-publiee">

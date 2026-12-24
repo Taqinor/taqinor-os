@@ -27,6 +27,16 @@ LIBELLES_AGRICOLE = {
     "agr_op_heures": {
         "fr": "{heures} h/j", "en": "{heures} h/day", "ar": "{heures} س/يوم",
     },
+    # D-AMOT-7 = a (lot 69, M4) — page de garde, pompe sans courbe : le
+    # volume DÉCLARÉ par le client et la règle (aucun volume calculé).
+    "agr_hero_volume_declare_sans_courbe": {
+        "fr": "Le volume que vous avez déclaré. Sans courbe constructeur "
+              "de la pompe, nous n'imprimons aucun volume calculé.",
+        "en": "The volume you declared. Without a manufacturer curve for "
+              "the pump, we print no computed volume.",
+        "ar": "الحجم الذي صرّحتم به. بدون منحنى المصنّع للمضخة، لا نطبع "
+              "أي حجم محسوب.",
+    },
     "agr_op_debit_declare": {
         "fr": "débit déclaré", "en": "declared flow", "ar": "صبيب مصرّح به",
     },

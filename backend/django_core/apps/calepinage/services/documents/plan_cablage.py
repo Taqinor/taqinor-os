@@ -63,6 +63,7 @@ from core.electrique.schema_electrique import couleur_de_chaine
 
 from ..planche import PlancheRefusee
 from ..tensions_chaines import chaines_servies
+from ..numeros_chaines import numeros_affichage
 from ..chaines import COULEUR_NON_AFFECTE, PALETTE_CHAINES
 
 __all__ = [
@@ -165,6 +166,87 @@ def _modules_du_plan(roof_layout, geometrie):
     return modules
 
 
+# ── P100-11 — le tracé d'une chaîne : de voisin en voisin ───────────────────
+
+def _lignes_du_lot(points, axe):
+    """Les indices de ``points`` groupés en lignes parallèles à ``axe`` (vecteur unitaire), les
+    lignes dans l'ordre et chaque ligne parcourue le long de l'axe. Deux centres sont de la même
+    ligne à moins d'un demi-pas (le plus petit écart entre deux modules du lot)."""
+    ux, uy = axe
+    demi_pas = min(math.dist(a, b) for i, a in enumerate(points) for b in points[:i]) / 2.0
+    lignes = []
+    for travers, long, indice in sorted(
+            (y * ux - x * uy, x * ux + y * uy, i) for i, (x, y) in enumerate(points)):
+        if not lignes or travers - lignes[-1][0] > demi_pas:
+            lignes.append((travers, []))
+        lignes[-1][1].append((long, indice))
+    return [[indice for _long, indice in sorted(membres)] for _travers, membres in lignes]
+
+
+def _detour(points, ordre):
+    """La somme des carrés des pas de ``ordre`` : une seule diagonale à travers le champ pèse
+    plus que tous les pas entre voisins qu'elle remplace."""
+    return sum(math.dist(points[a], points[b]) ** 2 for a, b in zip(ordre, ordre[1:]))
+
+
+def _au_plus_court(points, lignes):
+    """Les ``lignes`` parcourues l'une après l'autre, chacune dans le sens qui mène le plus court
+    (les deux sens de chaque ligne sont suivis, le meilleur total est gardé)."""
+    chemins = [(0.0, lignes[0]), (0.0, lignes[0][::-1])]
+    for ligne in lignes[1:]:
+        chemins = [min(((cout + math.dist(points[chemin[-1]], points[sens[0]]) ** 2, chemin + sens)
+                        for cout, chemin in chemins), key=lambda c: c[0])
+                   for sens in (ligne, ligne[::-1])]
+    return min(chemins, key=lambda c: c[0])[1]
+
+
+def _de_voisin_en_voisin(points):
+    """L'ordre (indices) qui relie ``points`` de voisin en voisin : rangée par rangée, ou colonne
+    par colonne, une ligne sur deux en sens inverse. L'ordre reçu est gardé s'il est aussi court."""
+    recu = list(range(len(points)))
+    pas = [(math.dist(a, b), a, b) for i, a in enumerate(points) for b in points[:i]]
+    ecart, a, b = min(pas) if pas else (0.0, None, None)
+    if len(points) < 3 or ecart <= 0:
+        return recu
+    # Les deux plus proches voisins donnent la direction de la pose, pan tourné compris.
+    axe = ((b[0] - a[0]) / ecart, (b[1] - a[1]) / ecart)
+    retenu, cout = recu, _detour(points, recu)
+    for direction in (axe, (-axe[1], axe[0])):
+        lignes = _lignes_du_lot(points, direction)
+        ordre = _au_plus_court(points, lignes)
+        # Le même tracé se lit dans les deux sens : partir du bout le plus proche du premier numéro.
+        ordre = ordre if ordre.index(0) <= len(ordre) // 2 else ordre[::-1]
+        detour = _detour(points, ordre)
+        if detour < cout - 1e-6:
+            retenu, cout = ordre, detour
+    return retenu
+
+
+def _ranger_de_voisin_en_voisin(modules):
+    """P100-11 — le ``rang`` de chaque module dans sa chaîne suit le câble : de voisin en voisin.
+
+    L'affectation dit QUELS modules forment la chaîne ; ses lignes suivent l'ordre du DOCUMENT,
+    qui revient en tête à chaque rangée (ou colonne) : la flèche traversait alors le champ. Seul
+    cet ordre-là est relu ; une table rangée AUTREMENT porte un ordre voulu, gardé tel quel.
+    Pan par pan (une chaîne finit un pan avant le suivant) ; la flèche, « + », « − » et
+    l'attribut ``N`` du DXF lisent tous ce rang. Un module non dessiné garde le sien."""
+    chaines = {}
+    for module in modules:
+        if module['rang'] is not None:
+            chaines.setdefault(module['chaine'], []).append(module)
+    for lot in chaines.values():
+        rangs = [m['rang'] for m in lot]
+        if rangs != sorted(rangs):
+            continue
+        pans = {}
+        for module in lot:
+            pans.setdefault(module['pan'], []).append(module)
+        suite = [siens[i] for siens in pans.values()
+                 for i in _de_voisin_en_voisin([tuple(m['centre']) for m in siens])]
+        for module, rang in zip(suite, rangs):
+            module['rang'] = rang
+
+
 # ── Le plan : géométrie + affectation, rien de recalculé ───────────────────
 
 def _lignes_lisibles(affectation):
@@ -207,13 +289,14 @@ def _plan_de_cablage(roof_layout, affectation):
     couleurs, legende = {}, []
     par_chaine = {}
     rangs = {}
+    affiches = numeros_affichage(lignes)  # D-ACAL-315
     for ligne in lignes:
         chaine = ligne.get('chaine')
         if chaine is None:
             continue
         if chaine not in couleurs:
             couleurs[chaine] = couleur_de_chaine(chaine)
-            entree = {'chaine': chaine, 'couleur': couleurs[chaine],
+            entree = {'chaine': chaine, 'chaine_affichee': affiches[chaine], 'couleur': couleurs[chaine],
                       'modules': 0, 'entrees': [], 'manuels': 0}
             par_chaine[chaine] = entree
             legende.append(entree)
@@ -237,11 +320,13 @@ def _plan_de_cablage(roof_layout, affectation):
         modules.append(dict(
             module,
             chaine=chaine,
+            chaine_affichee=affiches.get(chaine),
             onduleur=ligne.get('onduleur'),
             mppt=ligne.get('mppt'),
             rang=rangs.get(module['module']),
             couleur=couleurs.get(chaine) if chaine is not None else None,
             manuel=ligne.get('source') == SOURCE_MANUELLE))
+    _ranger_de_voisin_en_voisin(modules)
 
     # « Non affectés » : tout module, dessiné ou seulement publié, sans chaîne.
     sans_chaine = {m['module'] for m in modules if m['chaine'] is None}
@@ -292,7 +377,7 @@ def _texte_tension(servie):
 
 
 def _lignes_de_chaine(entree, chaines=None):
-    titre = 'Chaîne %s — %s' % (entree['chaine'],
+    titre = 'Chaîne %s — %s' % (entree.get('chaine_affichee', entree['chaine']),
                                 _pluriel(entree['modules'], 'module'))
     lignes = [titre] + [_texte_entree(e) for e in entree['entrees']]
     if chaines is not None:
@@ -359,6 +444,33 @@ def _chaines_a_fleche(plan):
             if len(modules) > 1}
 
 
+#: P102-15 — sous ce petit côté (mm de feuille) un module n'a pas la place de
+#: son numéro : seuls les deux bouts de chaque chaîne sont alors numérotés.
+_COTE_MINIMAL_NUMEROTE = 4.5
+
+
+def _numeros_du_plan(plan, vers_feuille):
+    """P102-15 — sur chaque module, le numéro que le plan de pose lui donne
+    (même dessin, même décalage hors de la flèche : ``planche_pan``)."""
+    from ..planche_pan import _numero_du_module, _positions_des_numeros
+
+    chaines = [{'modules': lot}
+               for lot in _modules_par_chaine_ordonnes(plan).values()]
+    positions = _positions_des_numeros(plan['modules'], chaines, vers_feuille)
+    bouts = {id(lot['modules'][rang]) for lot in chaines for rang in (0, -1)}
+    morceaux = ['<g class="numeros-modules">']
+    for module in plan['modules']:
+        coins = [vers_feuille(c) for c in module.get('coins') or ()]
+        serre = coins and min(
+            math.dist(a, b) for a, b in zip(coins, coins[1:])
+        ) < _COTE_MINIMAL_NUMEROTE
+        if not serre or id(module) in bouts:
+            morceaux.append(_numero_du_module(module, vers_feuille,
+                                              positions.get(id(module))))
+    morceaux.append('</g>')
+    return ''.join(morceaux)
+
+
 _LISERE = '#ffffff'
 
 
@@ -379,7 +491,7 @@ def signes_de_bout(premier, dernier, bouts):
 
 def _fleche_de_chaine(modules, vers_feuille, bouts=(True, True)):
     """ACAL643 / ACAL1719 — la flèche d'une chaîne : une ligne brisée par les
-    centres de ses modules, du plus petit au plus grand numéro, en encre
+    centres de ses modules, dans l'ordre du câble (leur ``rang``), en encre
     foncée sur un liseré clair (jamais la teinte des modules qu'elle
     traverse), pointe pleine sur le dernier, « + » au premier et « − » au
     dernier."""
@@ -622,15 +734,22 @@ def _svg_de_plan_cablage(plan, *, titre='', sous_titre='', pied=''):
         vers_feuille, _echelle = _transformation(geometrie['etendue'])
         for module in plan['modules']:
             couche.append(_forme_de_module(module, vers_feuille))
-        for module in plan['modules']:
-            if module['manuel']:
-                couche.append(_marque_manuelle(module, vers_feuille))
         totaux = _totaux_de_chaine(plan)
         for chaine, modules in _chaines_a_fleche(plan).items():
             couche.append(_fleche_de_chaine(
                 modules, vers_feuille,
                 bouts_publies(modules, totaux.get(chaine))))
+        # P102-15 — les numéros du plan de pose, par-dessus les flèches.
+        couche.append(_numeros_du_plan(plan, vers_feuille))
+        for module in plan['modules']:
+            if module['manuel']:
+                couche.append(_marque_manuelle(module, vers_feuille))
     couche.append('</g>')
+    # P102-17 — les noms des pans, écrits par la planche de toiture, repassent AU-DESSUS des modules teintés.
+    noms = re.search(r'<g class="noms-de-pans">.*?</g>', base, re.DOTALL)
+    if noms:
+        base = base.replace(noms.group(0), '', 1)
+        couche.append(noms.group(0))
     couche.append(_legende_svg(plan))
     # ACAL260 — un SVG empilé (toit + surfaces de pose) reçoit la couche dans
     # SA PREMIÈRE feuille (celle du toit), dont elle partage le repère.
@@ -713,13 +832,14 @@ def _rendre_plan_cablage_svg(calepinage, *, moment=None, affectation=None):
     from ..planche import pied_du_calepinage
 
     from ..equipements import MENTION_EN_RECALCUL
+    from .gabarit_document import titre_du_dossier
 
     plan = _plan_du_calepinage(calepinage, affectation=affectation)
     sous_titre = 'Modules teintés par chaîne (affectation publiée)'
     if plan.get('provisoire'):
         sous_titre = '%s — %s' % (MENTION_EN_RECALCUL, sous_titre)
     return _svg_de_plan_cablage(
-        plan, titre='Plan de câblage — %s' % calepinage,
+        plan, titre='Plan de câblage — %s' % titre_du_dossier(calepinage),
         sous_titre=sous_titre,
         pied=pied_du_calepinage(calepinage, moment=moment))
 
@@ -746,11 +866,12 @@ def exporter_plan_cablage_dxf(calepinage, *, affectation=None):
     """Le DXF de pose AVEC le calque ``CHAINES`` (``export_dxf``, paramètre
     explicite ``chaines=``) — et, CALX314, le calque ``PROVENANCE``."""
     from ..export_dxf import octets_dxf
-    from ..provenance_document import lignes_de_provenance
+    from ..provenance_document import (
+        lignes_de_provenance, sans_les_internes)
 
     from ..equipements import MENTION_EN_RECALCUL
 
     plan = _plan_du_calepinage(calepinage, affectation=affectation)
     return octets_dxf(plan['geometrie'], chaines=plan['modules'],
-                      provenance=lignes_de_provenance(calepinage),
+                      provenance=sans_les_internes(lignes_de_provenance(calepinage)),
                       mention=MENTION_EN_RECALCUL if plan.get('provisoire') else None)

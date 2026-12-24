@@ -40,3 +40,16 @@ describe('CartePostesPertes — un motif une seule fois par poste (ACAL1654)', (
     expect(screen.getByTestId('acal696-motif-ombres_proches').textContent).toBe(`${OMBRE} ${AUTRE}`)
   })
 })
+
+describe('CartePostesPertes — réglage et effet sont deux grandeurs, la carte dit laquelle elle montre (F3)', () => {
+  afterEach(cleanup)
+
+  it('la légende dit que les pourcentages sont des parts du soleil reçu au départ', () => {
+    render(<CartePostesPertes cascade={{
+      postes_lisibles: { arrivee_pct: 97.1, postes: [{ poste: 'salissure', libelle: 'Poussière', perte_pct: 2.9, statut: 'compte', etapes: [] }] },
+      etapes: [], total_pct: 2.9,
+    }} />)
+    expect(screen.getByTestId('cal-res-postes-legende').textContent).toContain('part du soleil reçu au départ')
+    expect(screen.getByText('− 2,9 %')).toBeTruthy()
+  })
+})

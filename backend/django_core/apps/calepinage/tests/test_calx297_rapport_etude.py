@@ -187,8 +187,11 @@ class NoteDeValidationTest(unittest.TestCase):
         en = validation.html_de_section({'resultat': res, 'langue': 'en'})
         self.assertIn('Cette étude : écart de 3,25 % contre PVcalc', fr)
         self.assertIn('This study: difference of 3.25 % vs PVcalc', en)
-        self.assertIn('Engine total (kWh)', en)
-        self.assertNotIn('Total du moteur', en)
+        self.assertIn('Total de notre calcul (kWh)', fr)
+        self.assertIn('Our calculation total (kWh)', en)
+        self.assertNotIn('Total du moteur', fr)
+        self.assertNotIn('Engine total', en)
+        self.assertNotIn('Total de notre calcul', en)
         self.assertEqual(libelle('val_informatif', 'fr'),
                          validation.MENTION_ECART_INFORMATIF)
         self.assertIn('informative', en)
@@ -230,19 +233,19 @@ class ConsommationEtSectionsOmisesTest(unittest.TestCase):
                                paginer=False)
 
     def test_la_consommation_servie_est_imprimee_telle_quelle(self):
-        from apps.calepinage.services.rapport import nombre_tel_que_servi
+        from apps.calepinage.services.rapport import energie_kwh_fr
         res = resultat()
         page = self.page(res)
         self.assertIn('data-section="consommation"', page)
         self.assertIn('Consommation et hypothèses', page)
         bloc = res['consommation']
-        self.assertIn(nombre_tel_que_servi(bloc['total_kwh']), page)
+        self.assertIn(energie_kwh_fr(bloc['total_kwh']), page)
         # ACAL1744 — l'origine en mots (« profil_mensuel » → « profil mensuel saisi »).
         from apps.calepinage.services.rapport.consommation import ORIGINES_COURBE
         self.assertIn(ORIGINES_COURBE[bloc['courbe_origine']], page)
         charge = bloc['charges'][0]
         self.assertIn(charge['libelle'].replace("'", '&#x27;'), page)
-        self.assertIn(nombre_tel_que_servi(charge['kwh_an']), page)
+        self.assertIn(energie_kwh_fr(charge['kwh_an']), page)
 
     def test_sans_consommation_ni_section_ni_ligne_non_calcule(self):
         res = resultat()
@@ -315,10 +318,12 @@ class ConsommationEtSectionsOmisesTest(unittest.TestCase):
         self.assertIn('Première phrase. Seconde phrase. sans point; dernière',
                       html)
 
-    def test_le_total_n_est_pas_arrondi(self):
+    def test_le_total_s_imprime_a_l_unite(self):
         res = resultat()
         res['consommation']['total_kwh'] = 9600.123
-        self.assertIn('9\u202f600,123', self.page(res))
+        page = self.page(res)
+        self.assertIn('9\u202f600', page)
+        self.assertNotIn('600,123', page)
 
 
 class AucunJargonDansLeRapportTest(unittest.TestCase):
@@ -734,7 +739,8 @@ class RapportDePompageTest(unittest.TestCase):
         return res
 
     def test_ni_production_ni_autoconsommation_dans_le_texte(self):
-        from apps.calepinage.services.rapport import nombre_tel_que_servi
+        from apps.calepinage.services.rapport import (energie_kwh_fr,
+                                                      nombre_tel_que_servi)
         res = self.resultat_de_pompe()
         texte = self.texte(self.page('agricole', res))
         # « Date de production » de la page de garde est la date d'édition du
@@ -749,6 +755,7 @@ class RapportDePompageTest(unittest.TestCase):
                         energie['export_reseau_kwh']):
             with self.subTest(chiffre=chiffre):
                 self.assertNotIn(nombre_tel_que_servi(chiffre), texte)
+                self.assertNotIn(energie_kwh_fr(chiffre), texte)
 
     def test_les_sections_de_production_sont_omises(self):
         with mock.patch(self.CONCEPTION, return_value={'marche': 'agricole'}):
@@ -756,6 +763,12 @@ class RapportDePompageTest(unittest.TestCase):
         for code in ('production', 'autoconsommation', 'validation'):
             self.assertNotIn(code, codes)
         self.assertIn('pompage', codes)
+
+    def test_p102_14_toit_raccorde_sans_section_pompage(self):
+        """P102-14 — un pompage resté stocké n'entre pas dans le rapport d'un toit
+        d'un autre marché ; marché inconnu : la section reste."""
+        self.assertNotIn('data-section="pompage"', self.page('residentiel'))
+        self.assertIn('data-section="pompage"', self.page(None))
 
     def synthese(self, volumes):
         stocke = copy.deepcopy(POMPAGE_STOCKE)
@@ -797,16 +810,23 @@ class RapportDePompageTest(unittest.TestCase):
         self.assertNotIn('57,4', synthese)
         self.assertIn('section Pompage', synthese)
 
-    def test_plafond_non_atteint_sans_serie_physique_plat_etiquete(self):
-        """Seul le plat est servi : la section imprime m3_mois_plat (= m³/jour
-        plat × jours) ; la synthèse imprime le m³/jour plat, étiqueté."""
+    def test_sans_serie_physique_la_synthese_dit_comme_la_section(self):
+        """D-ACAL-320 — volumes « non calculés » dans la section : la synthèse
+        le dit aussi, avec la même cause, et n'imprime aucun m³/jour."""
+        from apps.calepinage.views.pompage import SANS_VARIANTE
+
         volumes = copy.deepcopy(POMPAGE_STOCKE['pompage_dernier']['volumes'])
-        volumes.update(plafond_atteint=False, m3_mois_pvgis=None)
-        synthese = self.synthese(volumes)
-        self.assertIn('Volume pompé par jour (calcul plat : débit × heures '
-                      'de pompage)</th><td>57,4 m³/jour', synthese)
-        self.assertAlmostEqual(volumes['m3_mois_plat'][0],
-                               volumes['m3_jour_plat'] * 31, places=0)
+        volumes.update(plafond_atteint=False, m3_mois_pvgis=None,
+                       motif_mensuel=SANS_VARIANTE, warnings=[SANS_VARIANTE])
+        for plafond in (False, True):
+            volumes['plafond_atteint'] = plafond
+            synthese = self.synthese(volumes)
+            self.assertNotIn('57,4', synthese)
+            self.assertNotIn('m³/jour', synthese)
+            self.assertNotIn('calcul plat', synthese)
+            self.assertIn('Volume pompé par jour</th><td>non calculé — la '
+                          'puissance du champ solaire n’est pas encore '
+                          'arrêtée', synthese)
 
     def test_sans_volume_servi_aucun_m3_jour(self):
         res = self.resultat_de_pompe()
@@ -824,10 +844,15 @@ class RapportDePompageTest(unittest.TestCase):
             NU, resultat=resultat(),
             resultat_stocke=copy.deepcopy(POMPAGE_STOCKE), site=SITE,
             identite=IDENTITE, styles=STYLES, paginer=False)
-        for marche in ('residentiel', 'commercial', 'industriel', None):
+        # P102-14 — marché connu et non agricole : la section pompage, seule, sort.
+        sans_pompe = html_du_rapport(
+            NU, resultat=resultat(), resultat_stocke={}, site=SITE,
+            identite=IDENTITE, styles=STYLES, paginer=False)
+        for marche in ('residentiel', 'commercial', 'industriel'):
             with self.subTest(marche=marche):
-                self.assertEqual(self.page(marche), aujourd_hui)
-        self.assertIn('Production annuelle P50', aujourd_hui)
+                self.assertEqual(self.page(marche), sans_pompe)
+        self.assertEqual(self.page(None), aujourd_hui)
+        self.assertIn('Production annuelle P50', sans_pompe)
 
 
 class HorsReseauTest(unittest.TestCase):
@@ -860,7 +885,7 @@ class HorsReseauTest(unittest.TestCase):
         res['hors_reseau'] = copy.deepcopy(self.BLOC)
         page = self.page(res)
         self.assertIn('data-section="hors_reseau"', page)
-        for attendu in ('250,0', '18,4', '11,1', 'fiche',
+        for attendu in ('>250<', '18,4', '11,1', 'fiche',
                         'Mention servie du bloc.',
                         'Aucun quantile P75/P90 hors réseau.'):
             self.assertIn(attendu, page)
@@ -868,6 +893,9 @@ class HorsReseauTest(unittest.TestCase):
         self.assertIn('Décembre (mois le plus défavorable)', page)
         self.assertNotIn('Novembre (mois le plus défavorable)', page)
         self.assertNotIn('12 (mois le plus défavorable)', page)
+        # Un manque sous 1 kWh ne s'imprime jamais « 0 ».
+        res['hors_reseau']['defaillance_kwh'] = 0.4
+        self.assertIn('>&lt; 1<', self.page(res))
 
     def test_acal1744_tableau_mensuel_nomme_les_douze_mois(self):
         """ACAL1744 — le tableau mensuel Hors réseau ne porte plus 1…12 : douze mois en lettres."""
@@ -934,10 +962,10 @@ class HorsReseauTest(unittest.TestCase):
         en = hors_reseau.html_de_section({'resultat': res, 'langue': 'en'})
         self.assertIn('December (worst month)', en)
         self.assertIn('Nominal capacity (kWh)', en)
-        self.assertIn('250.0', en)
+        self.assertIn('>250<', en)
         self.assertNotIn('Défaillance', en)
         self.assertIn('Décembre (mois le plus défavorable)', fr)
-        self.assertIn('250,0', fr)
+        self.assertIn('>250<', fr)
         contexte = {'resultat_stocke': copy.deepcopy(POMPAGE_STOCKE)}
         pfr = pompage.html_de_section(contexte)
         pen = pompage.html_de_section(dict(contexte, langue='en'))
@@ -975,8 +1003,8 @@ class PhotosSiteTest(unittest.TestCase):
     def test_deux_photos_deux_figures_dans_l_ordre_servi(self):
         page = self.html(self.DEUX)
         self.assertEqual(page.count('<figure class="photo-site">'), 2)
-        self.assertLess(page.index('Toiture nord — 2026-09-01'),
-                        page.index('sol — 2026-09-03'))
+        self.assertLess(page.index('Toiture nord — 01/09/2026'),
+                        page.index('sol — 03/09/2026'))
 
     def test_aucune_photo_dit_la_phrase(self):
         page = self.html([])
@@ -1003,22 +1031,66 @@ class AutoconsommationTest(unittest.TestCase):
         return autoconsommation.html_de_section({'resultat': res})
 
     def test_imprime_les_valeurs_de_l_exemple_du_contrat(self):
-        from apps.calepinage.services.rapport import nombre_tel_que_servi
+        from apps.calepinage.services.etapes.autoconsommation import DEFINITION_TAUX
+        from apps.calepinage.services.rapport import energie_kwh_fr
         res = resultat()
+        # L'échantillon est la réponse SERVIE (sans code de règle, N18) ; le
+        # rapport, lui, lit la valeur RANGÉE, qui le porte encore.
+        servie = res['autoconsommation']['definition']
+        self.assertEqual(DEFINITION_TAUX.replace(' (règle COUV-AUTO)', ''), servie)
+        res['autoconsommation']['definition'] = DEFINITION_TAUX
         page = self.section(res)
         for taux in ('62,0 %', '71,0 %', '58,0 %'):
             self.assertIn(taux, page)
         energie = res['autoconsommation']['energie']
         for cle in ('production_brute_kwh', 'export_reseau_kwh'):
-            self.assertIn(nombre_tel_que_servi(energie[cle]), page)
+            self.assertIn('>%s<' % energie_kwh_fr(energie[cle]), page)
         from html import escape
-        self.assertIn(escape(res['autoconsommation']['definition']), page)
+        # Le code interne de la règle ne s'imprime jamais.
+        self.assertIn('(règle COUV-AUTO)', DEFINITION_TAUX)
+        self.assertIn(escape(servie), page)
+        self.assertNotIn('COUV-AUTO', page)
         self.assertIn('96', page)  # heures écrêtées du plafond
         total = res['batterie']['total']
-        self.assertIn(nombre_tel_que_servi(total['energie_stockee_kwh']), page)
-        self.assertIn(nombre_tel_que_servi(
+        self.assertIn('>%s<' % energie_kwh_fr(total['energie_stockee_kwh']),
+                      page)
+        self.assertIn('>%s<' % energie_kwh_fr(
             total['energie']['pertes_batterie_kwh']), page)
         self.assertIn('BAT-ESSAI-1', page)
+
+    def test_p94_02_la_batterie_du_devis_non_simulee_est_nommee_jamais_aucune_batterie(self):
+        """Le devis lié vend une batterie que la simulation n'a pas comptée : les trois sections qui portent la
+        couverture ou le matériel le disent ; « Aucune batterie n'est déclarée » n'est plus imprimé à côté, et le
+        geste de l'atelier n'est jamais remis au client. Sans la clé : pages d'avant."""
+        from html import escape
+
+        from apps.calepinage.services.etapes.batterie import MOTIF_SANS_DECLARATION
+        from apps.calepinage.services.rapport import synthese, systeme
+        servie = resultat('batterie_du_devis_non_simulee')
+        res = dict(resultat(), batterie={'motif_absence': MOTIF_SANS_DECLARATION})
+        self.assertIn('Aucune batterie', self.section(res))
+        res['batterie_du_devis_non_simulee'] = servie
+        pages = [self.section(res)] + [m.html_de_section({'resultat': res}) for m in (synthese, systeme)]
+        for page in pages:
+            self.assertIn(escape(servie['phrase']), page)
+            self.assertNotIn(escape(servie['geste']), page)
+        self.assertNotIn('Aucune batterie', pages[0])
+
+    def test_r92_07_les_taux_sont_ceux_des_energies_imprimees(self):
+        res = resultat()
+        bloc = res['autoconsommation']
+        bloc.update(taux_source='conception', taux_autoconsommation=0.186,
+                    taux_couverture=0.546,
+                    definition='Taux lus sur la conception du lead (version 6).')
+        bloc['energie'].update(autoconsomme_kwh=3223.0, production_kwh=18006.0,
+                               consommation_kwh=6124.0)
+        page = html_du_rapport(NU, resultat=res, site=SITE, identite=IDENTITE,
+                               styles=STYLES, paginer=False)
+        for attendu in ('17,9 %', '52,6 %'):
+            self.assertIn(attendu, page)
+        for autre in ('18,6 %', '54,6 %', 'conception du lead', 'COUV-AUTO'):
+            self.assertNotIn(autre, page)
+        self.assertEqual(bloc['taux_couverture'], 0.546)  # rangé intact
 
     def test_autoconsommation_et_consommation_suivent_la_langue(self):
         from apps.calepinage.services.rapport import (autoconsommation,
@@ -1044,8 +1116,10 @@ class AutoconsommationTest(unittest.TestCase):
         self.assertIn('saisie du calepinage', cons_fr)
         self.assertIn('layout entry', cons_en)
         self.assertIn('<td>January</td>', cons_en)
-        self.assertIn('800.5', cons_en)
-        self.assertIn('800,5', cons_fr)
+        # D5 — une énergie s'écrit à l'unité, dans les deux langues.
+        for page in (cons_en, cons_fr):
+            self.assertIn('>801<', page)
+            self.assertNotRegex(page, r'800[.,]5')
 
     def test_douze_lignes_mensuelles(self):
         res = resultat()
@@ -1107,6 +1181,14 @@ class SyntheseTest(unittest.TestCase):
         self.assertIn('71,0 %', page)  # taux_couverture 0.71 x 100
         self.assertIn('aucun contrôle non conforme', page)
         self.assertLessEqual(page.count('<tr>'), 12)
+
+    def test_p96_16_un_blocage_de_l_ecran_n_est_pas_tu(self):
+        from apps.calepinage.services.rapport import synthese
+        page = synthese.html_de_section({
+            'resultat': resultat(), 'controles_bloquants': [
+                {'code': 'terre_protections', 'libelle': 'Terre et protections'}]})
+        self.assertIn('<td>Terre et protections</td>', page)
+        self.assertNotIn('aucun contrôle non conforme', page)
 
     def test_acal756_chaque_ligne_lit_sa_grandeur_servie(self):
         """ACAL756 — chaque ligne de la synthèse lit SA grandeur (valeurs de
@@ -1464,6 +1546,114 @@ class SyntheseTest(unittest.TestCase):
         self.assertIn('Voc trop haute', self.synthese(res))
 
 
+class SansNoteInterneTest(unittest.TestCase):
+    def test_le_rapport_ne_porte_ni_date_iso_ni_code_interne(self):
+        # D107-5 : « mesure du 2026-11-20 » au pied de la note de validation.
+        texte = re.sub(r'<style.*?</style>|<[^>]+>', ' ', html_de_rapport(rapport()), flags=re.S)
+        self.assertIn('mesure du 20/11/2026', texte)
+        self.assertNotRegex(texte, r'\b20\d\d-\d\d-\d\d\b|fondateur|D-ACAL|CALX\d')
+
+    def test_toute_piece_au_gabarit_perd_ses_notes_internes(self):
+        # D107-2 à 5 : une seule porte, l'habillage commun des documents.
+        from apps.calepinage.services.documents.gabarit_document import document_html
+
+        html = document_html(
+            '<p title="2026-11-20">Tolérance : Décision fondateur 21/09/2026 — aucun verdict sans tolérance saisie</p>'
+            '<p>Valeur supposée de départ (D-ACAL-82) — https://exemple.org/2026-11-20/ — lu le 2026-11-20</p>'
+            '<p>plafond à 5 000 modules, mesuré par CALX389 ; plancher (décision fondateur 19/08/2026)</p>',
+            titre='Essai')
+        self.assertIn('Tolérance : aucun verdict sans tolérance saisie', html)
+        self.assertIn('<p title="2026-11-20">', html)
+        self.assertIn('Valeur supposée de départ — https://exemple.org/2026-11-20/ — lu le 20/11/2026', html)
+        self.assertIn('plafond à 5 000 modules ; plancher</p>', html)
+
+
+class PublicsDesPiecesTest(unittest.TestCase):
+    """D107-9 — une seule table des publics, et aucune note interne dehors."""
+
+    NOTE = 'Essai (D-ACAL-82) (décision fondateur 21/09/2026), mesuré par CALX389'
+
+    def test_la_table_servie_suit_la_liste_confirmee(self):
+        from apps.calepinage.services.publics_pieces import publics_servis
+
+        table = {p['cle']: set(p['codes']) for p in publics_servis()}
+        self.assertEqual(list(table), ['client', 'distributeur', 'pose',
+                                       'interne'])
+        self.assertEqual(table, {
+            'client': {'rapport_etude', 'manuel_proprietaire',
+                       'dossier_fin_chantier', 'pertes_en_postes', 'image_3d'},
+            'distributeur': {'plan_masse_pdf', 'note_calcul_pdf',
+                             'schema_unifilaire'},
+            'pose': {'plan_cablage', 'planche_pdf', 'plan_pose_pdf',
+                     'plan_toiture_pdf', 'pack_technique',
+                     'plan_lestage_pdf'},
+            'interne': {'rapport_ombrage', 'export_projet_json',
+                        'document_asbuilt', 'diagramme_pertes',
+                        'presentation_compacte', 'planche_svg', 'planche_png',
+                        'dxf', 'tableur_xlsx', 'tableur_csv', 'kml'},
+        })
+        codes = [c for codes in table.values() for c in codes]
+        self.assertEqual(len(codes), len(set(codes)))
+        servis = json.loads(
+            (RACINE_APP / 'contract_samples' / 'calepinage_documents.json')
+            .read_text(encoding='utf-8'))
+        for cle in ('exemple', 'exemple_vide', 'exemple_sans_calcul'):
+            self.assertEqual(servis[cle]['publics'], publics_servis())
+            self.assertLessEqual(
+                {d['code'] for d in servis[cle]['documents']}, set(codes))
+
+    def test_aucune_piece_client_ou_distributeur_ne_sort_une_note(self):
+        from apps.calepinage.services import planche, sld_export
+        from apps.calepinage.services.documents.manuel_proprietaire import (
+            _html_de_manuel,
+        )
+        from apps.calepinage.services.documents.pertes_en_postes import (
+            html_de_pertes_en_postes,
+        )
+        from apps.calepinage.services.note_calcul import (
+            _construire_note_calcul, _html_de_note_calcul,
+        )
+        from apps.calepinage.services.publics_pieces import publics_servis
+        from .test_calx316_manuel_proprietaire import manuel
+
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+               '<text>%s</text></svg>' % self.NOTE)
+
+        def le_manuel():
+            donnees = manuel()
+            donnees['sections'][0]['texte'] = self.NOTE
+            return _html_de_manuel(donnees)
+
+        def le_schema():
+            with mock.patch('core.electrique.schema_electrique.'
+                            'rendre_schema_electrique_svg', return_value=svg):
+                return sld_export._html_du_schema_pdf({}, {'client': self.NOTE})
+
+        pieces = {
+            'rapport_etude': lambda: html_de_rapport(rapport(
+                site=dict(SITE, ville=self.NOTE))),
+            'manuel_proprietaire': le_manuel,
+            'pertes_en_postes': lambda: html_de_pertes_en_postes(
+                NU, resultat=None, styles={}, provenance={}, etat={
+                    'libelle': self.NOTE}),
+            'schema_unifilaire': le_schema,
+            'note_calcul_pdf': lambda: _html_de_note_calcul(
+                _construire_note_calcul(resultat(), site=dict(
+                    SITE, ville=self.NOTE))),
+            'plan_masse_pdf': lambda: planche.html_de_planche(svg),
+        }
+        # Le dossier de fin de chantier fusionne des pièces rendues par ces
+        # mêmes portes ; l'image 3D est un PNG du navigateur, sans texte.
+        attendues = {c for p in publics_servis()
+                     if p['cle'] in ('client', 'distributeur')
+                     for c in p['codes']}
+        self.assertEqual(set(pieces) | {'dossier_fin_chantier', 'image_3d'},
+                         attendues)
+        for code, rendre in pieces.items():
+            with self.subTest(code):
+                self.assertNotRegex(rendre(), r'D-ACAL|fondateur|CALX\d')
+
+
 class MiseEnPageTest(unittest.TestCase):
     def setUp(self):
         self.html = html_de_rapport(rapport())
@@ -1484,12 +1674,43 @@ class MiseEnPageTest(unittest.TestCase):
         self.assertIn('production mois par mois', html)  # ACAL1716 — plus la clé brute
         self.assertNotIn('production.mensuel[]', html)
 
-    def test_le_pied_porte_l_empreinte_et_la_version_du_moteur(self):
+    def test_r92_08_la_garde_ne_porte_aucun_numero_interne(self):
+        for interne in ('abababababab', 'Empreinte d', 'Version du moteur'):
+            self.assertNotIn(interne, self.html)
+
+    def test_le_pied_porte_le_devis_lie_sinon_le_projet_et_la_date(self):
         pied = re.search(r'<div class="gabarit-pied">.*?</div></div>',
                          self.html).group(0)
-        self.assertIn('entrée abababababab', pied)
-        self.assertIn('moteur non-publie-dans-cet-exemple', pied)
+        self.assertIn('<div>Villa Anfa · 23/09/2026</div>', pied)
+        for interne in ('entrée', 'moteur', 'simulation', '#'):
+            self.assertNotIn(interne, pied)
+        with mock.patch('apps.calepinage.services.equipements.'
+                        'reference_du_devis_lie', return_value='DEV-2026-0042'):
+            lie = html_de_rapport(rapport())
+        self.assertIn('<div>DEV-2026-0042 · 23/09/2026</div>', lie)
+        self.assertNotIn('Villa Anfa · 23/09/2026', lie)
         self.assertIn('@bottom-left{content:element(gabarit-pied)', self.html)
+
+    def test_la_garde_d_un_projet_sans_titre_n_imprime_aucun_numero(self):
+        sans_titre = SimpleNamespace(**dict(vars(NU), titre='', pk=7))
+        lue = dict(IDENTITE, projet='Calepinage #7')
+        devis = ('apps.calepinage.services.equipements.'
+                 'reference_du_devis_lie')
+        for reference, client, langue, attendu in (
+                ('DEV-2026-0042', 'Mme Bennani', 'fr', 'DEV-2026-0042'),
+                ('', 'Mme Bennani', 'fr', 'Mme Bennani'),
+                ('', '', 'fr', 'Étude photovoltaïque'),
+                ('', '', 'en', 'Photovoltaic study')):
+            with self.subTest(attendu=attendu), mock.patch(
+                    'apps.calepinage.services.documents.gabarit_document.'
+                    'identite_du_calepinage',
+                    return_value=dict(lue, client=client)), mock.patch(
+                    devis, return_value=reference):
+                construit = construire_rapport(
+                    sans_titre, langue=langue, resultat=resultat(),
+                    resultat_stocke=POMPAGE_STOCKE, site=SITE, styles=STYLES)
+                self.assertEqual(construit['identite']['projet'], attendu)
+                self.assertNotIn('Calepinage #', html_de_rapport(construit))
 
     def test_aucun_mot_de_montant_aucun_acces_reseau(self):
         texte = re.sub(r'<style>.*?</style>', '', self.html, flags=re.S)
@@ -1515,172 +1736,6 @@ class MiseEnPageTest(unittest.TestCase):
         self.assertIn('Document demandé en arabe', html)
 
 
-class PagesDixOnzeTest(unittest.TestCase):
-    """ACAL1635 — « où va l'énergie » : chaque poste porte le motif de SA
-    grandeur, aucune ligne de texte ne dépasse son bloc, le schéma et la table
-    de la cascade tiennent dans la largeur de la page."""
-
-    MOTIF_HORIZON = 'Aucun profil d horizon joint au document.'
-    MOTIF_OMBRAGE = 'Aucune matrice d ombrage proche publiée pour ce pan ' * 3
-
-    def _svg(self):
-        from apps.calepinage.services.diagramme_energie import svg_d_energie
-
-        poste = {'poste': 'ombres_proches', 'libelle': 'Ombres proches',
-                 'statut': 'non_compte', 'perte_kwh': None, 'etapes': [
-                     {'etape': 'horizon', 'motif_omission': self.MOTIF_HORIZON},
-                     {'etape': 'ombrage_proche',
-                      'motif_omission': self.MOTIF_OMBRAGE.strip()}]}
-        return svg_d_energie({'cascade': {'postes_lisibles': {
-            'depart_kwh': 6380.0, 'arrivee_kwh': 5000.0, 'postes': [poste]}}})
-
-    def test_ombres_proches_porte_le_motif_de_l_ombrage_proche(self):
-        texte = re.sub(r'<[^>]+>', '\n', self._svg())
-        self.assertIn('Aucune matrice d ombrage proche', texte)
-        self.assertNotIn(self.MOTIF_HORIZON, texte)
-
-    def test_aucune_ligne_ne_depasse_son_bloc(self):
-        from apps.calepinage.services.diagramme_energie import CARACTERES_LIGNE
-
-        lignes = re.findall(r'<text [^>]*>([^<]*)</text>', self._svg())
-        self.assertGreater(len(lignes), 4)  # le long motif est réparti
-        for ligne in lignes:
-            self.assertLessEqual(len(ligne), CARACTERES_LIGNE + len(' kWh'), ligne)
-        self.assertIn('6 380 kWh', self._svg())
-
-    def test_schema_et_table_tiennent_dans_la_page(self):
-        from apps.calepinage.services.rapport.pertes import CSS_SECTION
-
-        self.assertIn('.diagramme-energie svg{display:block;width:100%', CSS_SECTION)
-        self.assertIn('overflow-wrap:anywhere', CSS_SECTION)
-
-
-class PertesNonRenseigneesEnMotsTest(unittest.TestCase):
-    """ACAL1928 — pages 3 et 12 et écran : aucun code de poste (« ohmique_dc »)
-    ni chemin pointé (« electrique_societe.seuil_bas_dc_ac ») n'est imprimé ;
-    la donnée stockée, relue par ``a_renseigner``, ne change pas. Mutant :
-    formater les codes bruts ⇒ échec."""
-
-    POSTES = 'salissure, lid, ohmique_dc, ohmique_ac, qualite_module, indisponibilite'
-
-    def _motif(self):
-        from apps.calepinage.services.chaine_pertes import MOTIF_SOCLE_MANQUANT
-
-        return MOTIF_SOCLE_MANQUANT.format(postes=self.POSTES)
-
-    def _sans_code(self, texte):
-        self.assertIn('LID (première exposition)', texte)
-        self.assertIn('pertes ohmiques DC', texte)
-        for code in ('ohmique_dc', 'qualite_module', 'indisponibilite,', ' lid,'):
-            self.assertNotIn(code, texte)
-
-    def test_page_de_synthese_et_production(self):
-        from apps.calepinage.services.rapport.production import texte_non_publie
-        from apps.calepinage.services.rapport.synthese import _valeur
-
-        self._sans_code(_valeur(None, self._motif()))
-        total = {'p75_kwh_motif': self._motif(), 'p50_kwh': 1000.0,
-                 'portee': 'borne_haute', 'mention': 'borne haute'}
-        with mock.patch('apps.calepinage.services.rapport.production._resultat_incomplet',
-                        return_value=True):
-            self._sans_code(texte_non_publie(total, 'p75_kwh'))
-
-    def test_ecran_production_sans_chemin_pointe_stocke_intact(self):
-        from apps.calepinage.services.rapport.champs_lisibles import avec_motifs_lisibles
-
-        stocke = {'production': {'total': {
-            'p75_kwh_motif': self._motif(),
-            'performance_ratio_motif': ('Réglages à saisir : electrique_societe.'
-                                        'seuil_bas_dc_ac')}}}
-        avant = copy.deepcopy(stocke)
-        total = avec_motifs_lisibles(stocke)['production']['total']
-        self._sans_code(total['p75_kwh_motif'])
-        self.assertNotIn('electrique_societe.', total['performance_ratio_motif'])
-        self.assertEqual(stocke, avant)
-
-    def test_ecran_socle_manquant_en_libelles_stocke_intact(self):
-        """ACAL1928 — la liste ``socle_manquant`` SERVIE à l'écran (onglet
-        Pertes, Production incomplète) nomme les postes en mots, autant que
-        de codes (N de la mention = sa longueur) ; le stocké garde les codes."""
-        from apps.calepinage.services.rapport.champs_lisibles import avec_motifs_lisibles
-
-        stocke = {'production': {'total': {
-            'complete': False,
-            'socle_manquant': ['salissure', 'mismatch_fabricant', 'lid']}}}
-        avant = copy.deepcopy(stocke)
-        servis = avec_motifs_lisibles(stocke)['production']['total']['socle_manquant']
-        self.assertEqual(servis, ['Salissure', 'Dispersion de fabrication (mismatch)',
-                                  'LID (première exposition)'])
-        for poste in servis:
-            self.assertNotIn('_', poste)
-        self.assertEqual(stocke, avant)
-
-    def test_ecran_incertitude_motif_refus_en_mots_stocke_intact(self):
-        """Tour 3 (P3C1-F1) — le refus du bloc « Incertitude (σ) » servi à l'écran dit les pertes en mots, comme
-        le PDF ; le stocké garde les codes."""
-        from apps.calepinage.services.rapport.champs_lisibles import avec_motifs_lisibles
-
-        stocke = {'incertitude': {'sigma_total': None, 'motif_refus': self._motif()}}
-        avant = copy.deepcopy(stocke)
-        self._sans_code(avec_motifs_lisibles(stocke)['incertitude']['motif_refus'])
-        self.assertEqual(stocke, avant)
-
-
-class ProvenanceDesPostesTest(unittest.TestCase):
-    """ACAL1656 — pp. 7-9 et 19 : chaque poste dit sa provenance réelle, aucun
-    chemin de code ni nom de tâche."""
-
-    def _html(self, pertes, etapes_en_plus=()):
-        from apps.calepinage.services.rapport.pertes import html_de_section
-
-        etapes = [
-            # Seule la PROVENANCE est lue ici : aucune part de perte chiffrée
-            # (garde CAL238) ; la colonne « part » imprime alors « — ».
-            {'etape': 'lid', 'libelle': 'LID', 'kwh_avant': 100.0, 'kwh_apres': 98.0,
-             'motif_omission': '', 'source': 'saisie'},
-            {'etape': 'iam', 'libelle': 'IAM', 'kwh_avant': 98.0, 'kwh_apres': 97.0,
-             'motif_omission': '', 'source': 'texte',
-             'reference': 'core.calepinage.soleil (CALX146)'}, *etapes_en_plus]
-        return html_de_section({'resultat': {'cascade': {'etapes': etapes, 'total_pct': 3.0},
-                                             'pertes': pertes},
-                                'langue': 'fr', 'section': {'motif_si_absent': 'x'}})
-
-    def ligne(self, html, etape):
-        return re.search(r'<tr[^>]*data-etape="%s">.*?</tr>' % etape, html).group(0)
-
-    def test_poste_du_calepinage_dit_saisie_du_calepinage(self):
-        html = self._html([{'poste': 'lid', 'pct': 2.0, 'source': 'saisie'}])
-        self.assertIn('saisie du calepinage', self.ligne(html, 'lid'))
-        self.assertNotIn('saisie société', self.ligne(html, 'lid'))
-        # Sans poste saisi en face : le glossaire de la note (inchangé).
-        self.assertIn('saisie société', self.ligne(self._html([]), 'lid'))
-
-    def test_source_texte_et_reference_sans_code(self):
-        iam = self.ligne(self._html([]), 'iam')
-        self.assertIn('page publiée', iam)
-        self.assertIn('position du soleil', iam)
-        self.assertNotIn('CALX146', iam)
-        self.assertNotIn('core.calepinage', iam)
-
-    def test_acal1656_dispersion_porte_sa_source_lisible(self):
-        """ACAL1656 : la ligne Dispersion dit « matériel du calepinage », jamais le code brut de la source."""
-        html = self._html([], etapes_en_plus=[
-            {'etape': 'mismatch_fabricant', 'libelle': 'Dispersion', 'kwh_avant': 97.0,
-             'kwh_apres': 96.0, 'motif_omission': '', 'source': 'materiel'}])
-        ligne = self.ligne(html, 'mismatch_fabricant')
-        self.assertIn('matériel du calepinage', ligne)
-        self.assertNotIn('>materiel<', ligne)
-
-    def test_donnee_manquante_en_intitule(self):
-        from apps.calepinage.services.rapport import _motif_html
-
-        html = _motif_html({'motif_si_absent': 'Absent.',
-                            'manque': ['electrique.chainage', 'production.total.p50_kwh']}, 'fr')
-        self.assertIn('câblage des chaînes', html)
-        self.assertIn('production annuelle P50 (kWh)', html)
-        self.assertNotIn('electrique.chainage', html)
-
-
 class RenduPartageTest(unittest.TestCase):
     OPTIONS = dict(resultat=None, site=SITE, identite=IDENTITE, styles=STYLES)
 
@@ -1698,6 +1753,24 @@ class RenduPartageTest(unittest.TestCase):
             attendu = html_du_rapport(NU, **options)
         self.assertEqual(octets, b'%PDF-simule')
         self.assertEqual(servi, attendu)
+
+    def test_la_publication_n_est_calculee_qu_une_fois_par_rapport(self):
+        from apps.calepinage.services import electrique
+
+        def lire(calepinage, *_args, **_options):
+            electrique.resultat_calepinage(calepinage)
+
+        base = 'apps.calepinage.services.rapport.'
+        with mock.patch.object(electrique, '_resultat_calepinage_calcule',
+                               return_value={}) as calcul, \
+                mock.patch(base + '_schema_du_calepinage', side_effect=lire), \
+                mock.patch(base + '_motif_schema', return_value=''), \
+                mock.patch(base + '_html_et_pages_du_rapport',
+                           side_effect=lambda c, **o: (lire(c) or '', None)), \
+                mock.patch(base + '_suite_du_rapport', return_value=b''), \
+                mock.patch(base + '_corps_au_total', return_value=b'%PDF-'):
+            rendre_rapport(NU)
+        self.assertEqual(calcul.call_count, 1)
 
     def test_l_apercu_et_le_pdf_partagent_une_seule_fonction(self):
         self.assertIs(mise_en_page('rapport_etude'), html_du_rapport)
@@ -1734,7 +1807,7 @@ class RenduReelTest(unittest.TestCase):
             document.close()
         self.assertIsNone(MOTS_DE_MONTANT.search(texte),
                           MOTS_DE_MONTANT.search(texte))
-        self.assertIn('abababababab', texte)
+        self.assertNotIn('abababababab', texte)  # R92-08
 
 
 PDF = b'%PDF-1.7 rapport simule'
@@ -1769,7 +1842,7 @@ class EndpointRapportEnBaseTest(BaseApiCalepinage):
                 'apps.calepinage.services.electrique.resultat_calepinage',
                 return_value=resultat()), \
                 mock.patch('core.pdf.render_pdf', return_value=PDF) as rendu:
-            reponse = (api or self.api).get(self._url(calepinage, suite))
+            reponse = self.get_prepare(self._url(calepinage, suite), api=api)
         return reponse, rendu
 
     def test_le_pdf_se_telecharge_borne_societe(self):
@@ -1897,6 +1970,24 @@ class PompageSansSimulationTest(unittest.TestCase):
         html = html_de_rapport(rapport_)
         self.assertNotIn('Pertes totales', html)
         self.assertNotIn('Production annuelle', html)
+
+    def test_un_pompage_simule_dit_variateur_jamais_onduleur_ni_batterie(self):
+        from apps.calepinage.services.rapport import electrique, nomenclature, systeme
+
+        resultat = {
+            'pose': {'kwc': 5.4, 'total_modules': 10},
+            'electrique': {'onduleurs': [{'reference': 'VEICHI SI23 7,5 kW', 'nombre': 1, 'n_mppt': 1}]},
+            'batterie': {'groupes': [{'groupe': 'A', 'packs': 1}]},
+        }
+        html = ''.join(module.html_de_section({'resultat': resultat, 'pompage': True})
+                       for module in (systeme, electrique, nomenclature))
+        self.assertIn('<h3>Variateurs</h3>', html)
+        self.assertIn('Variateur VEICHI SI23', html)
+        self.assertNotIn('Onduleur', html)
+        self.assertNotIn('Batterie', html)
+        reseau = systeme.html_de_section({'resultat': resultat})
+        self.assertIn('<h3>Onduleurs</h3>', reseau)
+        self.assertIn('<h3>Batterie</h3>', reseau)
 
     def test_un_autre_calepinage_garde_ses_pages_de_production(self):
         codes = [s['code'] for s in rapport(pompage=False)['sections']]

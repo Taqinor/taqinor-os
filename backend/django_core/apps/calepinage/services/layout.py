@@ -475,6 +475,14 @@ class DocumentModifie(ValueError):
                 'empreinte_courante': self.empreinte_courante}
 
 
+class SaisiesModifiees(DocumentModifie):
+    """R105-7 — le même refus pour les SAISIES ÉLECTRIQUES : l'entrée a changé depuis la lecture de l'écran.
+    Même code, même corps (contrat ``calepinage_entree_electrique.json``) ; seule la phrase nomme les réglages."""
+
+    message = ("Ces réglages ont été modifiés ailleurs depuis votre ouverture : "
+               "rechargez-les avant d'enregistrer.")
+
+
 #: ACAL316 / ACON9 — LE 428 d'une écriture COMPLÈTE sans jeton If-Match (porte
 #: du module ET portes ventes ``sync-layout`` / ``layout`` d'un devis conçu).
 MESSAGE_JETON_VERSION_MANQUANT = ("Jeton de version manquant : rechargez la "
@@ -630,6 +638,7 @@ def enregistrer_layout(calepinage, roof_layout, *, user=None,
 
     from apps.ventes.services import layout_hash
 
+    from .besoin_auto import document_a_ranger, sans_besoin_automatique
     from .versions import enregistrer_version
 
     if calepinage is None or not getattr(calepinage, 'pk', None):
@@ -680,6 +689,8 @@ def enregistrer_layout(calepinage, roof_layout, *, user=None,
         ancien_layout = calepinage.roof_layout
         # ERR-ACAL351 — un nombre inchangé garde son type stocké (15.0 / 15).
         roof_layout = garder_types_numeriques(ancien_layout, roof_layout)
+        # D-ACAL-318 — le besoin d'un pan resté en automatique ne se range pas.
+        roof_layout = document_a_ranger(ancien_layout, roof_layout)
         nouvelle = layout_hash(roof_layout) or ''
         # ACAL76 — un contour NOUVELLEMENT croisé (nœud papillon) est refusé
         # en nommant son chemin ; rien n'est écrit.
@@ -740,11 +751,13 @@ def enregistrer_layout(calepinage, roof_layout, *, user=None,
 
             from ..models import CalepinageVariante
 
+            # D-ACAL-318 — comparés SANS le besoin des pans automatiques : une variante ancienne qui le porte
+            # encore garde son résultat.
             retenue = (CalepinageVariante.objects.select_for_update()
                        .filter(calepinage_id=calepinage.pk, retenue=True)
                        .first())
-            if retenue is not None and (empreinte_document(retenue.roof_layout)
-                                        != empreinte_document(roof_layout)):
+            if retenue is not None and (empreinte_document(sans_besoin_automatique(retenue.roof_layout))
+                                        != empreinte_document(sans_besoin_automatique(roof_layout))):
                 CalepinageVariante.objects.filter(pk=retenue.pk).update(
                     roof_layout=roof_layout, layout_hash=nouvelle,
                     resultat=None, updated_at=timezone.now())

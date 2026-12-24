@@ -54,7 +54,8 @@ class ClesDocumentTests(unittest.TestCase):
     def test_schema_reel_modepose_dans_exemple_et_repere_exempte(self):
         cles, exemple, hors = guard.lire_schema()
         self.assertEqual(exemple.get("modePoseDeclare"), "sol")
-        # ACAL555 (motifsPansVides), ACAL1041 (imageCapture) et plafondsNumerotation (ACAL1720) : marquées `x-hors-exemple` dans le schéma.
+        # ACAL555 (motifsPansVides), ACAL1041 (imageCapture) et plafondsNumerotation
+        # (ACAL1720) : marquées `x-hors-exemple` dans le schéma.
         self.assertEqual(hors, {"repere", "motifsPansVides", "imageCapture", "plafondsNumerotation"})
         for cle in hors:
             self.assertNotIn(cle, exemple)
@@ -70,6 +71,22 @@ class ClesDocumentTests(unittest.TestCase):
     def test_prose_n_est_pas_un_ecrivain(self):
         root = _repo(["parcelle"], {"parcelle": 1}, "// la parcelle est lue ici")
         self.assertEqual(guard.analyser(root)[0], {"ecrivain::parcelle"})
+
+    def test_ecrivain_hors_calepinage_compte_mais_pas_un_lecteur_du_meme_fichier(self):
+        fichier, fonction = guard.ECRIVAINS_HORS_CALEPINAGE[0]
+        for nom, corps, dettes in (
+                (fonction, "    layout.update(scenarioSource='choix')\n", set()),
+                (fonction, "    \"scenarioSource = lue\"\n    return layout\n", {"ecrivain::scenarioSource"}),
+                ("un_lecteur", "    return layout.get('scenarioSource')\n", {"ecrivain::scenarioSource"})):
+            with self.subTest(nom=nom, corps=corps):
+                root = _repo(["scenarioSource"], {"scenarioSource": 1}, "")
+                (root / fichier).parent.mkdir(parents=True)
+                (root / fichier).write_text("def %s(layout):\n%s" % (nom, corps), encoding="utf-8")
+                self.assertEqual(guard.analyser(root)[0], dettes)
+
+    def test_ecrivains_hors_calepinage_existent(self):
+        for fichier, fonction in guard.ECRIVAINS_HORS_CALEPINAGE:
+            self.assertTrue(guard.corps_fonction(guard.ROOT / fichier, fonction), "%s::%s" % (fichier, fonction))
 
     def test_baseline_ne_croit_pas(self):
         chemin = Path(tempfile.mkdtemp()) / "b.txt"

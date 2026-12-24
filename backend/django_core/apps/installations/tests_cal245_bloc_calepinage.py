@@ -204,8 +204,8 @@ class TestContratRecetteValeursAttendues(SimpleTestCase):
     """ACAL666 — forme de ``recette_valeurs_attendues.json`` (contrat posé
     seul, avant le serveur ACAL667 et l'écran ACAL668)."""
 
-    CHAMPS_CHAINE = {'chaine', 'modules', 'voc_attendu_v', 'isc_attendu_a',
-                     'pmax_attendu_w', 'sources', 'corrigee',
+    CHAMPS_CHAINE = {'chaine', 'chaine_affichee', 'modules', 'voc_attendu_v',
+                     'isc_attendu_a', 'pmax_attendu_w', 'sources', 'corrigee',
                      'isc_corrige_motif'}
 
     def setUp(self):

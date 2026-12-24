@@ -16,8 +16,13 @@ Run :
 from decimal import Decimal
 from unittest import mock
 
+from django.test import SimpleTestCase
+
 from apps.calepinage.models import Calepinage
+from apps.calepinage.services.electrique import CLE_ENTREE
+from apps.calepinage.services.layout import enregistrer_layout
 from apps.crm.models import Client, Lead
+from apps.stock.models import Produit
 from apps.ventes.models import Devis, LigneDevis
 
 from .test_api_liste import BaseApiCalepinage, url_detail
@@ -341,3 +346,337 @@ class SyncDevisEnvoyeCreeUneVersionTest(SyncDevisTest):
     test_devis_envoye_rend_409_revision_possible_vrai = None
     test_devis_accepte_rend_409_revision_possible_faux = None
     test_sans_devis_lie_le_refus_nomme_le_geste = None
+
+
+class ApercuResyncSansBaseTest(SimpleTestCase):
+    """ACAL1320 — sans base : le caviardage D-ACAL-106 de l'aperçu de resynchronisation."""
+
+    def test_caviardage_retire_reference_montants_et_totaux_garde_la_pose(self):
+        import json
+        import pathlib
+
+        from apps.calepinage.services.devis_resync_apercu import _caviarder
+
+        contrat = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                              / 'calepinage_apercu_resync.json').read_text(encoding='utf-8'))
+        complet = contrat['exemple']
+        cache = _caviarder(complet)
+        self.assertEqual(set(cache), set(complet))
+        self.assertEqual((cache['reference'], cache['totaux']), (None, None))
+        self.assertEqual(cache['statut'], complet['statut'])  # le vendeur doit savoir qu'il corrige un envoyé
+        for ligne, origine in zip(cache['changements'], complet['changements']):
+            self.assertEqual(set(ligne), set(origine))
+            self.assertEqual((ligne['designation_apres'], ligne['quantite_apres']),
+                             (origine['designation_apres'], origine['quantite_apres']))
+            self.assertEqual({ligne[c] for c in ligne if c.startswith(('prix_', 'total_'))}, {None})
+        # La forme caviardée est celle que le contrat publie pour ce cas.
+        attendu = contrat['exemple_sans_lecture_devis']
+        self.assertEqual(set(cache), set(attendu))
+        self.assertEqual(set(cache['changements'][0]), set(attendu['changements'][0]))
+        self.assertEqual(cache['etude'], attendu['etude'])  # P98-04 : la production reste, ni économies ni retour
+        self.assertIsNot(cache, complet)
+        # Lot 69 — l'annonce de la version 2 : même règle de droit que le serveur, sans référence ni identifiant.
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.devis import annonce_de_version
+        devis = SimpleNamespace(pk=1, reference='DEV-202611-0001')
+        self.assertEqual(annonce_de_version(devis, 2, False, 'la mise à jour'), attendu['version_creee'])
+        self.assertEqual(annonce_de_version(devis, 2, True, 'la mise à jour'), complet['version_creee'])
+        self.assertEqual(complet['reference'], 'DEV-202611-0001')  # l'entrée n'est pas modifiée
+        # Revue du 26/11 (D-ACAL-165) — l'avertissement au montant de vente (vraie fonction de ventes).
+        from apps.ventes.domain.lignes import avertissement_forfait_verrouille
+        chiffre = dict(complet, avertissements=[avertissement_forfait_verrouille('Pose', 14, '4 200,00')])
+        self.assertNotIn('MAD', ' '.join(_caviarder(chiffre)['avertissements']))
+
+
+class ResynchroniserUnDevisFigeTest(SimpleTestCase):
+    """P95-09 — un devis accepté ne se resynchronise pas : la liste le dit et renvoie à « Réviser », sans bouton."""
+
+    def _lignes(self, **etat):
+        from types import SimpleNamespace
+
+        from apps.calepinage.services import pret_a_envoyer as liste
+        devis = SimpleNamespace(pk=41, **etat)
+        lu = {'regles_a_jour': True, 'servie': False, 'signe': False, 'cree_apres_le_niveau': False,
+              'motif': 'puissances différentes'}
+        ventes = 'apps.ventes.selectors_calepinage.'
+        calepinage = SimpleNamespace(devis=devis, company=object(), lead_id=3)
+        with mock.patch('apps.calepinage.serializers.peremption_du_calepinage', return_value={'layout_stale': True}), \
+                mock.patch(ventes + 'refus_kwh_declare_du_devis', return_value=None), \
+                mock.patch.object(liste, '_pompage', return_value=False), \
+                mock.patch(ventes + 'production_annoncee_du_devis', return_value=lu):
+            return liste._devis_lie(calepinage)[0], liste.controle_un_seul_chiffre(calepinage)
+
+    def test_devis_accepte_informe_et_renvoie_a_reviser(self):
+        for ligne in self._lignes(statut='accepte', is_active=True, get_statut_display=lambda: 'Accepté'):
+            self.assertEqual(ligne['etat'], 'info', ligne)
+            self.assertIn('Devis accepté : ', ligne['valeur_texte'])
+            self.assertIn('révisez-le (nouvelle version)', ligne['valeur_texte'])
+            self.assertEqual(ligne['geste'], 'Réviser le devis (nouvelle version)')
+
+    def test_brouillon_garde_resynchroniser(self):
+        for ligne in self._lignes(statut='brouillon', is_active=True):
+            self.assertEqual((ligne['etat'], ligne['geste']), ('a_regler', 'Resynchroniser le devis'))
+
+
+class ApercuBrouillonLibreSansBaseTest(SimpleTestCase):
+    """Lot 8 (B2) — sans base : le rôle d'une ligne de brouillon et la phrase R2-22."""
+
+    def test_d_acal_148_point_4_chaque_issue_dit_sa_raison(self):
+        """Relecture, point 4 — jamais « la désignation n'y entre pas » pour l'onduleur : la phrase de
+        la décision (la même que la génération, produite par la VRAIE fonction de ventes), rien
+        quand il est posé, et une raison vraie quand l'imposé n'est pas posé."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import devis_apercu as service
+        from apps.ventes.domain.creation_calepinage import decision_onduleur_designe, repli_onduleur_designe
+
+        nom = 'Onduleur hybride Deye 5kW'
+        bascule = decision_onduleur_designe(produit_id=9, nom=nom, etat='tarife', famille='onduleur_hybride',
+                                            famille_au_nom='onduleur_hybride', scenario='sans',
+                                            hors_reseau=False, nombre=1)
+        repli = repli_onduleur_designe(nom, 'sans_prix')
+        impose = dict(bascule, message=None)
+        porte = [{'option': None, 'onduleur': nom, 'onduleur_produit': 9, 'module': None, 'module_produit': None}]
+        autre = [dict(porte[0], onduleur='Onduleur réseau Huawei 5kW', onduleur_produit=3)]
+        calepinage = SimpleNamespace(company=None)
+        with (mock.patch('apps.calepinage.services.electrique.entree_stockee', return_value={'onduleur_produit': 9}),
+              mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage', return_value={}),
+              mock.patch('apps.stock.selectors.get_produit_scoped', return_value=SimpleNamespace(nom=nom))):
+            self.assertEqual(service._ecarts(calepinage, porte, bascule),
+                             [{'champ': 'onduleur_produit', 'message': bascule['message']}])
+            self.assertEqual(service._ecarts(calepinage, autre, repli),
+                             [{'champ': 'onduleur_produit', 'message': repli['message']}])
+            self.assertEqual(service._ecarts(calepinage, porte, impose), [])
+            non_pose = service._ecarts(calepinage, autre, impose)
+        self.assertIn(service.RAISON_IMPOSE_NON_POSE, non_pose[0]['message'])
+        # Round 4, point 6 a — le brouillon rendu : la raison vraie selon qu'il est né sous la règle.
+        with (mock.patch('apps.calepinage.services.electrique.entree_stockee', return_value={'onduleur_produit': 9}),
+              mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage', return_value={}),
+              mock.patch('apps.stock.selectors.get_produit_scoped', return_value=SimpleNamespace(nom=nom))):
+            for sous, attendue in ((True, service.RAISON_BROUILLON_SOUS_LA_REGLE),
+                                   (False, service.RAISON_BROUILLON_AVANT_LA_REGLE)):
+                message = service._ecarts(calepinage, autre, None, brouillon=True, sous_la_regle=sous)[0]['message']
+                self.assertIn(attendue, message)
+                self.assertNotIn('ne vaut que pour un devis neuf', message)
+        self.assertNotIn(service.RAISON_PAR_DEFAUT, non_pose[0]['message'])
+
+    def test_role_fige_puis_mots_cles_et_aucun_onduleur(self):
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.devis_apercu import _role_de_ligne
+
+        def ligne(role, designation, produit=None):
+            return SimpleNamespace(role_devis=role, designation=designation, produit=produit)
+        self.assertEqual(_role_de_ligne(ligne('onduleur_hybride', 'Désignation libre')), 'onduleur_hybride')
+        produit = SimpleNamespace(role_devis='onduleur_reseau')
+        self.assertEqual(_role_de_ligne(ligne(None, 'Désignation libre', produit)), 'onduleur_reseau')
+        self.assertEqual(_role_de_ligne(ligne(None, 'Onduleur réseau Huawei 20 kW')), 'onduleur_reseau')
+        self.assertEqual(_role_de_ligne(ligne('', 'Onduleur hybride Deye 5kW Monophasé')), 'onduleur_hybride')
+        self.assertFalse(str(_role_de_ligne(ligne(None, 'Pompe immergée 4 pouces')) or '').startswith('onduleur_'))
+
+    def test_phrase_ne_dit_jamais_aucun_onduleur(self):
+        from apps.calepinage.services.devis_apercu import _phrase_brouillon_libre
+
+        avec = _phrase_brouillon_libre('DEV-1', ['Onduleur réseau Huawei 20 kW', None])
+        self.assertIn('(onduleur « Onduleur réseau Huawei 20 kW »)', avec)
+        sans = _phrase_brouillon_libre('DEV-1', [None])
+        self.assertIn('DEV-1', sans)
+        self.assertNotIn('onduleur', sans)
+        self.assertNotIn('aucun', sans)
+
+    def test_d_acal_106_caviardage_trois_cas_avec_et_sans_droit(self):
+        """Lot 8 (D-ACAL-106) — brouillon rendu, devis lié du refus, brouillon libre : avec le droit de
+        lire les devis la réponse est l'OBJET même du calcul complet ; sans, aucune référence, aucun
+        statut, aucun onduleur lu sur un devis — la composition et les désignations du calepinage restent."""
+        from unittest import mock
+
+        from apps.calepinage.services import devis_apercu as service
+        from apps.calepinage.services.devis import ISSUE_BROUILLON_LIBRE, ISSUE_DEJA_RATTACHE, ISSUE_RENDU
+
+        option = {'option': None, 'libelle': 'Devis', 'module': 'Module 715 Wc', 'onduleur': 'Onduleur A'}
+        designe = {'champ': 'onduleur_produit', 'message': 'L’onduleur désigné (« Onduleur A ») : raison.'}
+        libre = {'champ': 'rattacher_devis', 'message': service._phrase_brouillon_libre('DEV-1', ['Onduleur du devis'])}
+        cas = {
+            ISSUE_RENDU: {'options': [dict(option, onduleur='Onduleur du devis')], 'ecarts': [designe],
+                          'refus': None, 'source': 'brouillon_existant', 'reference': 'DEV-1'},
+            ISSUE_DEJA_RATTACHE: {'options': [], 'ecarts': [], 'source': None, 'reference': None,
+                                  'refus': 'Ce calepinage est déjà rattaché au devis DEV-1 (Envoyé) : utilisez …'},
+            ISSUE_BROUILLON_LIBRE: {'options': [option], 'ecarts': [designe, libre], 'refus': None,
+                                    'source': 'composition', 'reference': None},
+        }
+        for issue, complet in cas.items():
+            with self.subTest(issue=issue), \
+                    mock.patch.object(service, '_apercu_complet', return_value=(complet, issue)):
+                self.assertIs(service.apercu_materiel_du_devis(object()), complet)
+                cache = service.apercu_materiel_du_devis(object(), lit_les_devis=False)
+                self.assertEqual(set(cache), set(complet))
+                self.assertIsNone(cache['reference'])
+                for nomme in ('DEV-1', 'Onduleur du devis', 'Envoyé'):
+                    self.assertNotIn(nomme, str(cache))
+        cache = service._caviarder(cas[ISSUE_BROUILLON_LIBRE], ISSUE_BROUILLON_LIBRE)
+        self.assertEqual(cache['options'], [option])
+        self.assertIn(designe, cache['ecarts'])
+
+    def test_d_acal_106_lit_les_devis_suit_la_garde_des_devis(self):
+        """``ventes.selectors_assistant.lit_les_devis`` = ``LectureVentes`` de ``DevisViewSet`` : le
+        Technicien (aucun code ``ventes_*``) ne lit pas, le Commercial et le Directeur lisent."""
+        from types import SimpleNamespace
+
+        from apps.roles.permissions_registre import (
+            COMMERCIAL_PERMISSIONS, DIRECTEUR_PERMISSIONS, TECHNICIEN_PERMISSIONS,
+        )
+        from apps.ventes.selectors_assistant import lit_les_devis
+
+        def compte(permissions):
+            return SimpleNamespace(is_authenticated=True, is_superuser=False, is_admin_role=False,
+                                   portee='interne', role_id=1, role=SimpleNamespace(permissions=list(permissions)))
+        self.assertFalse(lit_les_devis(compte(TECHNICIEN_PERMISSIONS)))
+        self.assertTrue(lit_les_devis(compte(COMMERCIAL_PERMISSIONS)))
+        self.assertTrue(lit_les_devis(compte(DIRECTEUR_PERMISSIONS)))
+        self.assertFalse(lit_les_devis(None))
+
+
+class ChoixDuCalepinageTest(BaseApiCalepinage):
+    """Lot 69 — « garder le calepinage » va jusqu'au bout : l'article choisi est posé par la mise à jour, et
+    l'écart montré est celui que la mise à jour demande de trancher. Catalogue tarifé, HTTP réel."""
+
+    RESEAU_5 = 'Onduleur réseau Huawei 5kW Monophasé'
+    HYBRIDE_5 = 'Onduleur hybride Deye 5kW Monophasé'
+
+    def setUp(self):
+        super().setUp()
+        from apps.ventes.tests.test_from_layout_endpoint import seed_catalogue
+
+        from .test_acal_cible_lead import ranger_conception
+
+        seed_catalogue(self.company)
+        self.lead.taille_souhaitee_kwc = Decimal('5')
+        self.lead.save(update_fields=['taille_souhaitee_kwc'])
+        ranger_conception(lead=self.lead, nb=9)
+
+    def _produit(self, nom, prix=None):
+        if prix is None:
+            return Produit.objects.get(company=self.company, nom=nom)
+        return Produit.objects.create(company=self.company, nom=nom, sku=f'CHOIX-{nom}'[:50],
+                                      prix_vente=Decimal(prix), prix_achat=Decimal('1'), quantite_stock=5)
+
+    def _generer(self, designe, scenario='reseau', **saisie):
+        """Un devis en brouillon né du calepinage, avec l'onduleur ``designe`` à l'étape Électrique."""
+        toit = {'areas': [{'vertices': [[0, 0], [10, 0], [10, 6], [0, 6]], 'obstacles': [], 'roofType': 'flat',
+                           'pitch': 10, 'azimuth': 180}],
+                'scenario': scenario, 'scenarioSource': 'choix',
+                'result': {'panels': 10, 'kwc': 5.5, 'annualKwh': 9000, 'savings': 7600}}
+        self.calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Choix')
+        enregistrer_layout(self.calepinage, toit, user=self.user)
+        entree = {'onduleur_produit': self._produit(designe).pk, 'nombre_onduleurs': 1, **saisie}
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            resultat=dict(self.calepinage.resultat or {}, **{CLE_ENTREE: entree}))
+        self.base = url_detail(self.calepinage.pk)
+        genere = self.api.post(f'{self.base}generer-devis/', {}, format='json')
+        self.assertEqual(genere.status_code, 201, genere.data)
+        return Devis.objects.get(pk=genere.data['devis'])
+
+    def _changer(self, devis, debut_du_nom, **valeurs):
+        """La ligne du devis changée à la main, comme le fait l'éditeur du devis."""
+        ligne = next(li for li in devis.lignes.all() if li.designation.startswith(debut_du_nom))
+        if 'produit' in valeurs:
+            valeurs = {'designation': valeurs['produit'].nom, 'prix_unitaire': valeurs['produit'].prix_vente, **valeurs}
+        LigneDevis.objects.filter(pk=ligne.pk).update(**valeurs)
+        return ligne.pk
+
+    def _vus(self):
+        return self.api.get(f'{self.base}ecarts-devis/').data
+
+    def _garder(self, cote):
+        choix = self.api.post(f'{self.base}arbitrer-devis/', {'garde': cote, 'jeton': self._vus()['jeton']},
+                              format='json')
+        self.assertEqual(choix.status_code, 200, choix.data)
+
+    def _mettre_a_jour(self, attendu=200):
+        reponse = self.api.post(f'{self.base}sync-devis/', {}, format='json')
+        self.assertEqual(reponse.status_code, attendu, reponse.data)
+        return reponse.data
+
+    def _plus_rien_a_choisir(self):
+        self.assertEqual(self._vus()['ecarts'], [])
+        self._mettre_a_jour()
+
+    def test_prix_negocie_le_calepinage_choisi_est_pose_au_prix_du_catalogue_et_c_est_dit(self):
+        """Le prix négocié d'un article ne vaut pas pour un autre ; avant, 200 sans effet puis 409, sans fin."""
+        batterie = self._produit('Batterie Dyness 5 kWh')
+        devis = self._generer(self.HYBRIDE_5, 'avec', batterie={'produit': batterie.pk, 'packs': 1})
+        poses = []
+        for nom, autre, prix in ((self.HYBRIDE_5, 'Onduleur hybride Deye 8kW Monophasé', '26000'),
+                                 (batterie.nom, 'Batterie Lithium 7 kWh', '21000')):
+            pk = self._changer(devis, nom, produit=self._produit(autre, prix), prix_unitaire=Decimal('15000'),
+                               prix_manuel=True, remise=Decimal('5'))
+            poses.append((pk, self._produit(nom), autre))
+        self._mettre_a_jour(attendu=409)
+        self._garder('calepinage')
+        annonce = self.api.get(f'{self.base}apercu-resync/').data
+        dits = self._mettre_a_jour()['avertissements']
+        for pk, voulu, ancien in poses:
+            ligne = LigneDevis.objects.get(pk=pk)
+            self.assertEqual((ligne.produit_id, ligne.designation, ligne.prix_unitaire, ligne.remise,
+                              ligne.prix_manuel),
+                             (voulu.pk, voulu.nom, voulu.prix_vente, Decimal('0'), False))
+            phrase = (f'Le prix de « {ancien} » au devis n’est pas repris pour « {voulu.nom} », que vous avez '
+                      'choisi : le prix du catalogue est posé, sans remise sur la ligne.')
+            self.assertIn(phrase, dits)
+            self.assertIn(phrase, annonce['avertissements'])
+        self._plus_rien_a_choisir()
+
+    def test_deux_onduleurs_au_devis_la_carte_et_la_mise_a_jour_lisent_la_meme_ligne(self):
+        """La 2e ligne porte l'onduleur désigné : rien à choisir, d'aucun côté. Aucune ne le porte : la mise à
+        jour demande, et la carte montre le même article."""
+        devis = self._generer(self.RESEAU_5)
+        self._changer(devis, self.RESEAU_5, produit=self._produit('Onduleur réseau Growatt 8kW Monophasé', '16000'))
+        voulu = self._produit(self.RESEAU_5)
+        seconde = LigneDevis.objects.create(devis=devis, produit=voulu, designation=voulu.nom, quantite=Decimal('1'),
+                                            prix_unitaire=voulu.prix_vente, ordre=99)
+        self._plus_rien_a_choisir()
+        troisieme = self._produit('Onduleur réseau Growatt 6kW Monophasé', '15000')
+        LigneDevis.objects.filter(pk=seconde.pk).update(produit=troisieme, designation=troisieme.nom)
+        demande, = self._mettre_a_jour(attendu=409)['ecarts']
+        montre, = self._vus()['ecarts']
+        self.assertEqual(montre['devis']['designation'], demande['devis']['designation'])
+
+    def test_devis_a_deux_options_la_carte_montre_l_hybride_que_la_mise_a_jour_nomme(self):
+        devis = self._generer(self.HYBRIDE_5, 'les_deux')
+        huit = self._produit('Onduleur hybride Deye 8kW Monophasé', '26000')
+        self._changer(devis, self.HYBRIDE_5, produit=huit)
+        demande, = self._mettre_a_jour(attendu=409)['ecarts']
+        montre, = self._vus()['ecarts']
+        self.assertEqual((montre['devis']['designation'], demande['devis']['designation']), (huit.nom, huit.nom))
+        self._garder('devis')
+        self._plus_rien_a_choisir()
+
+    def test_quantite_saisie_le_calepinage_choisi_pose_la_sienne(self):
+        devis = self._generer(self.RESEAU_5)
+        pk = self._changer(devis, self.RESEAU_5, quantite=Decimal('2'), quantite_manuelle=True)
+        ecart, = self._vus()['ecarts']
+        self.assertEqual((ecart['devis']['quantite'], ecart['calepinage']['quantite']), (2, 1))
+        self._garder('calepinage')
+        self._mettre_a_jour()
+        self.assertEqual(LigneDevis.objects.get(pk=pk).quantite, 1)
+        self._plus_rien_a_choisir()
+
+    def test_devis_sans_onduleur_le_calepinage_choisi_l_ajoute_et_le_dit(self):
+        """L'onduleur a été retiré du devis : le choix le remet, au prix du catalogue ; avant, 200 sans effet."""
+        for nom, scenario in ((self.RESEAU_5, 'reseau'), (self.RESEAU_5, 'les_deux'), (self.HYBRIDE_5, 'les_deux')):
+            with self.subTest(nom=nom, scenario=scenario):
+                devis = self._generer(nom, scenario)
+                voulu = self._produit(nom)
+                avant = devis.lignes.get(produit=voulu)
+                devis.lignes.filter(produit=voulu).delete()
+                self.assertEqual(len(self._vus()['ecarts']), 1)
+                self._garder('calepinage')
+                dits = self._mettre_a_jour()['avertissements']
+                ligne = devis.lignes.get(produit=voulu)
+                self.assertEqual((ligne.quantite, ligne.prix_unitaire, ligne.remise, ligne.variante),
+                                 (1, voulu.prix_vente, Decimal('0'), avant.variante))
+                self.assertIn(f'Le devis n’avait plus d’onduleur : « {voulu.nom} », que vous avez choisi, y est '
+                              'ajouté au prix du catalogue.', dits)
+                self._plus_rien_a_choisir()

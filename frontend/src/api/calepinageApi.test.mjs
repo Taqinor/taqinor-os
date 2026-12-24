@@ -156,13 +156,13 @@ test('CAL33 — les neuf actions exigées par la tâche sont déclarées', () =>
   const attendues = {
     // J3 : la lecture du document porte l'option LECTURE_LENTE (60 s, sans toast d'expiration).
     layout: /layout: \(id\) => api\.get\(`\$\{pivot\(id\)\}layout\/`(?:, \{ silencieuxExpiration: true, timeout: 60000 \})?\)/,
-    image: /envoyerImage: \(id, corps\) => api\.post\(`\$\{pivot\(id\)\}roof-image\/`, corps\)/,
+    image: /envoyerImage: \(id, corps, config\) => api\.post\(`\$\{pivot\(id\)\}roof-image\/`, corps, config\)/,
     versions: /versions: \(id\) => api\.get\(`\$\{pivot\(id\)\}versions\/`\)/,
     // ACAL109 : la liste vient de comparer/ (le GET variantes/ n'avait plus
     // d'appelant, retiré par la garde d'usage) ; la ressource reste servie.
     variantes: /creerVariante: \(id, corps\) => api\.post\(`\$\{pivot\(id\)\}variantes\/`, corps\)/,
     retenir: /retenirVariante: \(id, varianteId, config\) =>\s*\n?\s*api\.post\(`\$\{pivot\(id\)\}variantes\/\$\{varianteId\}\/retenir\/`, undefined, config\)/,
-    comparer: /comparer: \(id\) => api\.get\(`\$\{pivot\(id\)\}comparer\/`\)/,
+    comparer: /comparer: \(id\) => api\.get\(`\$\{pivot\(id\)\}comparer\/`, \{ silencieuxExpiration: true, timeout: 60000 \}\)/,
     moteur: /calculer: \(corps\) => api\.post\('\/calepinage\/moteur\/calculer\/', corps\)/,
     // ACAL1946 : `idempotencyKey` part en en-tête `Idempotency-Key`, le reste de `config` (T4-X5-007) traverse.
     'generer-devis': /genererDevis: \(id, corps, \{ idempotencyKey, \.\.\.config \} = \{\}\) => api\.post\(`\$\{pivot\(id\)\}generer-devis\/`, corps, \{/,

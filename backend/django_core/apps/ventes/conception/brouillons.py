@@ -255,7 +255,11 @@ def _imposition_de_la_version(version, lead, company, devis=None, option=None):
     demande = dict(demande, **_batterie_du_devis_pour_l_hybride(demande, devis, company))
     options = list(version.valeurs or {})
     scenario = option or (options[0] if len(options) == 1 else None)
-    return preparer_imposition(company=company, lead=lead, imposes=demande, scenario=scenario)[0]
+    # ACAL2175 / P100-03 — le compte d'une version RANGÉE vient de la pose ou du moteur, jamais d'une saisie
+    # (le moteur a déjà borné une saisie avant de ranger) : la borne de saisie ne le juge pas une seconde fois.
+    return preparer_imposition(
+        company=company, lead=lead, imposes=demande, scenario=scenario,
+        nb_de_la_pose=demande.get('nb_panneaux'))[0]
 
 
 def _batterie_du_devis_pour_l_hybride(demande, devis, company):

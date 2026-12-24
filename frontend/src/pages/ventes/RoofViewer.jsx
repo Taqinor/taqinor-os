@@ -90,6 +90,7 @@ function extractGeometry(layout) {
       pitchDeg: z.pitchDeg,
       facingAzimuthDeg: z.facingAzimuthDeg,
       neededPanels: z.neededPanels,
+      neededAuto: z.neededAuto === true,
       // PV27/WJ24 — le compte réellement POSÉ (cellules occupées après édition
       // manuelle) vit dans zone.geometry.count ; neededPanels est la CIBLE
       // d'étude. Sans cette distinction, l'aperçu affichait 20 quand le devis
@@ -178,6 +179,7 @@ export default function RoofViewer({
 
   let project = null
   let panelsTotal = 0
+  let totalConnu = true
   let zoneSummaries = []
   if (geom) {
     const { minLng, maxLng, minLat, maxLat } = geom.bbox
@@ -197,7 +199,11 @@ export default function RoofViewer({
     ]
     zoneSummaries = geom.zones.map((z, i) => {
       // Compte POSÉ prioritaire (geometry.count) ; cible d'étude en repli.
-      const n = z.posedPanels ?? Number(z.neededPanels)
+      // ACAL2167 — pan automatique sans pose enregistrée : le nombre stocké
+      // n'est dessiné nulle part, on ne l'affiche pas, ni un total partiel.
+      const sansPose = z.neededAuto && z.posedPanels == null
+      if (sansPose) totalConnu = false
+      const n = sansPose ? NaN : z.posedPanels ?? Number(z.neededPanels)
       if (Number.isFinite(n)) panelsTotal += n
       return {
         key: z.id ?? i,
@@ -271,9 +277,10 @@ export default function RoofViewer({
       {/* Résumé lecture seule des zones. */}
       {zoneSummaries.length > 0 && (
         <div className="mt-3 space-y-2">
-          {panelsTotal > 0 && (
+          {(panelsTotal > 0 || !totalConnu) && (
             <p className="text-sm font-medium">
-              {panelsTotal} panneau{panelsTotal > 1 ? 'x' : ''} · {zoneSummaries.length} zone{zoneSummaries.length > 1 ? 's' : ''}
+              {totalConnu && `${panelsTotal} panneau${panelsTotal > 1 ? 'x' : ''} · `}
+              {zoneSummaries.length} zone{zoneSummaries.length > 1 ? 's' : ''}
             </p>
           )}
           <ul className="space-y-1 text-xs text-muted-foreground">

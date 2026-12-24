@@ -304,6 +304,69 @@ def _source_lisible(code):
     return LIBELLE_SOURCE.get(texte, str(code))
 
 
+def _pertes_retenues(resultat):
+    """Les pertes que la simulation a RÉELLEMENT comptées,
+    lues dans sa cascade (même forme que ``pertes``) : ni étape omise, ni
+    gain, ni perte nulle à la précision imprimée. Rien n'est calculé.
+    Réf. : lot 69, P95-14."""
+    from .rapport.champs_lisibles import SOURCES_LISIBLES, libelle_de_poste
+
+    cascade = resultat.get('cascade')
+    etapes = cascade.get('etapes') if isinstance(cascade, dict) else None
+    retenues = []
+    for etape in etapes or ():
+        if not isinstance(etape, dict) or etape.get('motif_omission') or etape.get('gain'):
+            continue
+        pct = etape.get('perte_pct')
+        if isinstance(pct, bool) or not isinstance(pct, (int, float)) or round(pct, 1) <= 0:
+            continue
+        code = str(etape.get('source') or '').strip()
+        poste = etape.get('etape')
+        retenues.append({
+            'poste': poste,
+            'libelle': etape.get('libelle') or libelle_de_poste(poste) or poste,
+            'pct': pct,
+            'source': SOURCES_LISIBLES.get(code.lower()) or _source_lisible(code),
+        })
+    return retenues
+
+
+def _section_pertes(note):
+    """Les postes déclarés ; sans eux, les pertes retenues
+    par la simulation ; sans rien, aucun bloc : jamais un tableau vide.
+    Réf. : lot 69, P95-14."""
+    titre, pertes = 'Pertes déclarées', note['pertes']
+    if not pertes:
+        titre, pertes = 'Pertes retenues par la simulation', note.get('pertes_retenues')
+    if not pertes:
+        return ''
+    return (
+        '<h2>%s</h2><table><tr><th>Poste</th><th>Part</th><th>Source</th></tr>%s</table>'
+        % (titre, ''.join(
+            '<tr><td>%s</td><td>%s</td><td>%s</td></tr>'
+            % (escape(str(perte['libelle'] or '')),
+               _nombre_fr(perte['pct'], 1, '%'),
+               escape(str(perte['source'])))
+            for perte in pertes)))
+
+
+def _section_cables(note):
+    """P102-03 — « Câbles et chutes de tension » : la longueur UTILISÉE, la section et la chute de chaque câble du
+    résultat. Aucun câble à longueur connue : aucun bloc (jamais « 0,00 % »)."""
+    cables = note['electrique']['cables']
+    if not cables:
+        return ''
+    return (
+        '<h2>Câbles et chutes de tension</h2><table><tr><th>Câble</th><th>Longueur utilisée</th><th>Section</th>'
+        '<th>Chute de tension</th><th>Cible</th><th>Maximum</th></tr>%s</table>' % ''.join(
+            '<tr><td>%s — %s</td>%s</tr>' % (
+                escape(str(cable.get('repere') or '')), escape(str(cable.get('designation') or '')),
+                ''.join('<td>%s</td>' % _nombre_fr(cable.get(cle), decimales, unite) for cle, decimales, unite in (
+                    ('longueur_m', 1, 'm'), ('section_mm2', 1, 'mm²'), ('chute_tension_pct', 2, '%'),
+                    ('chute_cible_pct', 1, '%'), ('chute_max_pct', 1, '%'))))
+            for cable in cables))
+
+
 def _resultat_servi_et_stocke(calepinage):
     """``(servi, stocke)`` — LE lecteur strict, refus converti en ``NoteRefusee``.
 
@@ -418,6 +481,7 @@ def _construire_note_calcul(resultat, *, site=None, identite=None, styles=None,
     electrique = _lire(resultat, 'electrique') or {}
 
     from .documents.gabarit_document import mentions_d_etat
+    from .planche_mentions import _chainage_lu
     from .rapport.production import mention_borne_haute, texte_non_publie
 
     note = {
@@ -443,9 +507,11 @@ def _construire_note_calcul(resultat, *, site=None, identite=None, styles=None,
             'pans': list(pose.get('pans') or []),
         },
         'electrique': {
-            'chainage': electrique.get('chainage') or {},
+            'chainage': _chainage_lu(electrique),
             'onduleurs': list(electrique.get('onduleurs') or []),
             'verdicts': list(electrique.get('verdicts') or []),
+            # P102-03 — les câbles du résultat : la chute avec la longueur qui l'a donnée.
+            'cables': [c for c in resultat.get('cables') or [] if (c.get('longueur_m') or 0) > 0],
         },
         'pertes': [
             {
@@ -457,6 +523,7 @@ def _construire_note_calcul(resultat, *, site=None, identite=None, styles=None,
             for perte in (resultat.get('pertes') or [])
             if isinstance(perte, dict)
         ],
+        'pertes_retenues': _pertes_retenues(resultat),
         'production': {
             'p50_kwh': total.get('p50_kwh'),
             'p75_kwh': total.get('p75_kwh'),
@@ -552,19 +619,14 @@ def _instant_du_maroc(texte):
     return local.strftime('%d/%m/%Y à %H h %M')
 
 
-def _pied_de_page(provenance):
-    """La mention de provenance, posée dans la marge de CHAQUE page."""
+def _pied_de_page(provenance, *, version=''):
+    """La date du calcul, seule mention de provenance imprimée (R92-10), et
+    l'instant où la pose a été enregistrée (D107-14)."""
     termes = []
-    if provenance.get('hash_entree'):
-        termes.append('entrée %s' % provenance['hash_entree'][:12])
-    if provenance.get('version_moteur'):
-        termes.append('moteur %s' % provenance['version_moteur'])
-    if provenance.get('version_simulation'):
-        # ACAL145 — la version du modèle de simulation (en-tête
-        # ``resultat.simulation``), quand le livrable la porte.
-        termes.append('simulation %s' % provenance['version_simulation'])
     if provenance.get('calcule_le'):
         termes.append('calculé le %s' % _instant_du_maroc(provenance['calcule_le']))
+    if version:
+        termes.append(version)
     return ' · '.join(termes)
 
 
@@ -593,30 +655,29 @@ LIBELLE_MARGE = {
 
 
 def _valeur_verdict(valeur):
-    """Une valeur de régime, telle quelle. ``None`` = NON MESURÉ, pas zéro."""
-    if valeur is None:
-        return 'non mesuré'
+    """Une valeur de régime, telle quelle (``None`` est filtré en amont)."""
     if isinstance(valeur, bool):
         return 'oui' if valeur else 'non'
     return str(valeur)
 
 
 def _section_verdict(verdict):
-    """CAL177 — la section « verdict de preuve », RECOPIÉE du résultat."""
+    """CAL177 — la section « verdict de preuve », RECOPIÉE du résultat.
+
+    P96-07 — une grandeur non mesurée est omise (jamais 13 lignes « non
+    mesuré ») ; sans aucune mesure, la section n'est pas imprimée."""
     if not verdict:
         return ''
     lignes = [_ligne(LIBELLE_VERDICT[cle], _valeur_verdict(valeur))
               for cle, valeur in (verdict.get('regime') or {}).items()
-              if cle in LIBELLE_VERDICT]
+              if cle in LIBELLE_VERDICT and valeur is not None]
     lignes += [_ligne(LIBELLE_MARGE[cle], _valeur_verdict(valeur))
                for cle, valeur in (verdict.get('marges') or {}).items()
-               if cle in LIBELLE_MARGE]
+               if cle in LIBELLE_MARGE and valeur is not None]
     if not lignes:
         return ''
     blocs = ['<h2>Verdict de preuve</h2>',
-             '<p class="note">Régime reporté du résultat du moteur, clé par '
-             'clé : il est identique à celui qu\'affiche la comparaison des '
-             'variantes pour ce même résultat.</p>',
+             '<p class="note">Régime établi par le calcul de pose.</p>',
              '<table>%s</table>' % ''.join(lignes)]
     controles = verdict.get('controles') or []
     if controles:
@@ -654,7 +715,7 @@ def _html_de_note_calcul(note, *, garde=True):
     """La note en HTML autonome (aucune police distante).
 
     CALX295 — la note s'ouvre sur une page de GARDE (société, projet, client,
-    date, empreinte) ; ``garde=False`` rend la note d'avant, et sert au
+    date) ; ``garde=False`` rend la note d'avant, et sert au
     contrôle « la note gagne exactement une page ». Aucune image n'est posée
     sans logo SAISI par la société (``TenantTheme``).
     """
@@ -692,22 +753,19 @@ def _html_de_note_calcul(note, *, garde=True):
            _nombre_fr(onduleur.get('ratio_dc_ac'), 3))
         for onduleur in note['electrique']['onduleurs'])
 
-    lignes_pertes = ''.join(
-        '<tr><td>%s</td><td>%s</td><td>%s</td></tr>'
-        % (escape(str(perte['libelle'] or '')),
-           _nombre_fr(perte['pct'], 1, '%'),
-           escape(str(perte['source'])))
-        for perte in note['pertes'])
-
     # Lot 69 D2/D3 : ni clé technique ni point décimal dans un avertissement imprimé.
     from .rapport import texte_aux_nombres_lisibles
-    from .rapport.champs_lisibles import motif_lisible
-    avertissements = ''.join(
-        '<li>%s</li>' % escape(texte_aux_nombres_lisibles(motif_lisible(str(texte))))
+    from .rapport.champs_lisibles import (
+        avertissement_pour_le_client, motif_lisible,
+    )
+    lus = (avertissement_pour_le_client(
+        texte_aux_nombres_lisibles(motif_lisible(str(texte))))
         for texte in note['avertissements'])
+    avertissements = ''.join('<li>%s</li>' % escape(t) for t in lus if t)
     verdict = _section_verdict(note.get('verdict') or {})
 
-    return (
+    from .rapport.champs_lisibles import sans_jargon_interne
+    html = (
         '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
         '<title>Note de calcul</title><style>'
         '@page{size:A4;margin:16mm 14mm 18mm 14mm;'
@@ -735,9 +793,8 @@ def _html_de_note_calcul(note, *, garde=True):
         '<h2>Chaînes et onduleurs</h2><table>%(chainage)s</table>'
         '<table><tr><th>Onduleur</th><th>Calibre</th><th>Nombre</th>'
         '<th>Ratio DC/AC</th></tr>%(onduleurs)s</table>'
-        '<h2>Pertes déclarées</h2>'
-        '<table><tr><th>Poste</th><th>Part</th><th>Source</th></tr>'
-        '%(pertes)s</table>'
+        '%(cables)s'
+        '%(pertes)s'
         '<h2>Production attendue</h2><table>%(production)s</table>'
         '%(verdict)s'
         '%(avertissements)s'
@@ -747,9 +804,10 @@ def _html_de_note_calcul(note, *, garde=True):
         'mentions_etat': ''.join(
             '<p class="note">%s</p>' % escape(mention)
             for mention in note.get('mentions_etat') or ()),
-        'pied': escape(_pied_de_page(provenance), quote=True).replace('"', ''),
+        'pied': escape(_pied_de_page(provenance, version=note.get('version') or ''),
+                       quote=True).replace('"', ''),
         'mention_simulee': escape(
-            'Grandeurs lues du résultat du moteur — aucune n\'est saisie dans '
+            'Grandeurs issues du calcul — aucune n\'est saisie à la main dans '
             'cette pièce. Chaque hypothèse paraît avec sa source.'),
         'site': ''.join(lignes_site),
         'totaux': ''.join([
@@ -767,7 +825,8 @@ def _html_de_note_calcul(note, *, garde=True):
             _ligne('Modules hors chaîne', _nombre_fr(chainage.get('reste'), 0)),
         ]),
         'onduleurs': lignes_onduleurs,
-        'pertes': lignes_pertes,
+        'cables': _section_cables(note),
+        'pertes': _section_pertes(note),
         'production': ''.join([
             _ligne('Production annuelle P50',
                    _nombre_fr(production['p50_kwh'], 0, 'kWh')),
@@ -785,9 +844,10 @@ def _html_de_note_calcul(note, *, garde=True):
                               'kWh/kWc')),
         ]),
         'verdict': verdict,
-        'avertissements': ('<h2>Avertissements du moteur</h2><ul>%s</ul>'
+        'avertissements': ('<h2>Avertissements du calcul</h2><ul>%s</ul>'
                            % avertissements) if avertissements else '',
     }
+    return sans_jargon_interne(html)
 
 
 def rendre_note_calcul(calepinage, *, company=None, site=None, identite=None,
@@ -820,9 +880,11 @@ def rendre_note_calcul(calepinage, *, company=None, site=None, identite=None,
     if styles is None:
         styles = styles_de_societe(company)
     from .documents.gabarit_document import etat_de_conception
+    from .versions import mention_de_version
 
     servi, stocke = _resultat_servi_et_stocke(calepinage)
     note = _construire_note_calcul(servi, site=site, identite=identite,
                                    styles=styles, stocke=stocke,
                                    etat=etat_de_conception(calepinage))
+    note['version'] = mention_de_version(calepinage)
     return render_pdf(html=_html_de_note_calcul(note), company=company)

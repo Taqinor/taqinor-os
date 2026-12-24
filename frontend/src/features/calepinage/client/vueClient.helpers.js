@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
 import { formatNumber } from '../../../lib/format'
 import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
-import { etatSimulation, partDAutreTaille, partDeLaConceptionDite, partServie, productionComptee } from '../production/chiffresServis'
+import { etatSimulation, partDAutreTaille, partDeLaConceptionDite, partServie, productionComptee, simulationPartielle } from '../production/chiffresServis'
 
 /** T4-X8-007 — l'état d'adresse posé par le relevé (« Voir en 3D ») : la vue client sait qu'on vient de lui. */
 export const DEPUIS_RELEVE = { depuis: 'releve' }
@@ -76,10 +76,14 @@ export function planDessus(document, moteur = null) {
   return { pans, modules, motifs, sansModules: !moteur, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
 }
 
-/** Le nombre de panneaux POSÉS dans le document enregistré (centres des modules), ou `null`. */
+/** Le nombre de panneaux POSÉS dans le document enregistré, ou `null` : les pans du toit (centres des modules) ET les surfaces de
+    pose (champ au sol, ombrière, façade : `engine.modules`), comme le serveur (`geometrie.pans_du_document`). P94-01 : 5 panneaux
+    montrés au client pour 33 posés, et la production tue (le compte de la simulation n'était jamais celui-là). */
 export function panneauxDuDocument(document) {
   const zones = Array.isArray(document?.zones) ? document.zones : []
+  const surfaces = Array.isArray(document?.poseSurfaces) ? document.poseSurfaces : []
   const n = zones.reduce((t, z) => t + (Array.isArray(z?.geometry?.panels) ? z.geometry.panels.length : 0), 0)
+    + surfaces.reduce((t, s) => t + (Number(s?.engine?.modules) > 0 ? Math.trunc(Number(s.engine.modules)) : 0), 0)
   return n > 0 ? n : null
 }
 
@@ -134,6 +138,7 @@ export const PRODUCTION_A_LA_MISE_A_JOUR = 'Production : calculée à la mise à
     « Estimation de la pose » — D-ACAL-88 (réponse `estimation_pose` : « l'estimation de la pose, dite « estimation de la
     pose » »). */
 export const ETIQUETTE_SIMULATION = 'Simulation à jour'
+export const ETIQUETTE_PARTIELLE = 'Simulation partielle' // lot 69 (P95-12) — des panneaux câblés manquent au calcul
 export const ETIQUETTE_ESTIMATION = 'Estimation de la pose'
 
 /** Lot 23 — la simulation de l'étape Résultats est-elle celle de CE document ? À jour et complète (LE sélecteur de l'étape,
@@ -218,8 +223,11 @@ export function tuilesClient(document, resultat, chiffrage = null, moteur = null
   }
   // Lot 23 (rejeu R89) — LA PART EST CELLE QUE L'ATELIER DIT POUR LE MÊME ÉTAT, lue par ses sélecteurs (`chiffresServis.js`) ;
   // sinon la tuile est omise, jamais un ratio. Le pourcentage s'écrit comme la tuile « De la consommation » des Résultats.
+  // P94-02 (D-ACAL-311) — la simulation n'a pas compté la batterie que le devis vend : le libellé le dit, jamais un taux muet.
+  const sansCelleDuDevis = resultat?.batterie_du_devis_non_simulee?.phrase ? ', sans la batterie du devis' : ''
   const tuileCouverture = (part) => {
-    if (part?.taux != null) tuiles.push({ cle: 'couverture', valeur: `${formatNumber(part.taux * 100, { locale: 'fr', decimals: 0 })} %`, libelle: 'de votre consommation' })
+    if (part?.taux != null) tuiles.push({ cle: 'couverture', valeur: `${formatNumber(part.taux * 100, { locale: 'fr', decimals: 0 })} %`,
+      libelle: `de votre consommation${part.source === 'simulation' ? sansCelleDuDevis : ''}` })
     else if (part?.aLancer) tuiles.push({ cle: 'couverture', valeur: '—', libelle: PART_A_SIMULER }) // lot 69 — jamais une autre grandeur sous ce libellé
     return tuiles
   }
@@ -232,7 +240,7 @@ export function tuilesClient(document, resultat, chiffrage = null, moteur = null
     if (!(total.p50_kwh > 0)) return tuileKwc() // une production nulle ne se montre pas en grand ; jamais un autre chiffre à sa place
     tuiles.push({
       cle: 'kwh', valeur: nombreGrand(Math.round(total.p50_kwh)), libelle: 'kWh la première année',
-      etiquette: ETIQUETTE_SIMULATION, marine: true, nature: 'simulation', anneeMoyenne: total.portee === 'annee_moyenne',
+      etiquette: simulationPartielle(resultat) ? ETIQUETTE_PARTIELLE : ETIQUETTE_SIMULATION, marine: true, nature: 'simulation', anneeMoyenne: total.portee === 'annee_moyenne',
       // ACAL1602 / ACAL1912 — un P50 compté sur les seuls panneaux raccordés se dit avec SON compte, la phrase de l'étape
       // Résultats (`productionComptee`, clé servie `panneaux_non_raccordes`) : jamais « 15 panneaux » muet à côté d'un P50 de 14.
       comptee: productionComptee(resultat, { locale: 'fr' })?.comptee ?? null,

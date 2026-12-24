@@ -77,7 +77,7 @@ def teinter_geometrie(calepinage, contenu, affectation):
         pans=[dict(pan, chaines_modules=pan_teintes)
               for pan, pan_teintes in zip(pans, teintes)],
         legende_chaines={
-            'chaines': [(e['chaine'], e['couleur'], e['modules'])
+            'chaines': [(e.get('chaine_affichee', e['chaine']), e['couleur'], e['modules'])
                         for e in plan['legende']],
             'non_raccordes': sum(1 for m in modules if m['chaine'] is None),
         })

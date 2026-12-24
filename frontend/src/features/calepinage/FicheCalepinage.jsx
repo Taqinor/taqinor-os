@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import { messageRefus, refusServeur } from './commun/refusServeur'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../api/calepinageApi'
 import { urlFichierCalepinage } from '../../lib/calage/fichierCalepinage'
+import { useIsAdmin } from '../../hooks/useHasPermission'
 import AssigneePicker from '../../components/AssigneePicker'
 import CustomFieldsInput from '../../components/CustomFieldsInput'
 import customFieldsApi from '../../api/customFieldsApi'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import SelecteurRattachement from './SelecteurRattachement'
 import useUtilisateursAssignables from './useUtilisateursAssignables'
-import { formatDateTime } from '../../lib/format'
+import { dateHeureMaroc } from '../../lib/format'
 // CALX344 — les étiquettes libres (records.Tag), lues/posées/retirées par la
 // porte `etiquettes/` (CALX343) : un composant à part, monté sous la fiche.
 import Etiquettes from './Etiquettes'
@@ -71,7 +72,7 @@ function rendreValeurChamp(valeur) {
 function moment(iso) {
   if (!iso) return '—'
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? String(iso) : formatDateTime(d)
+  return Number.isNaN(d.getTime()) ? String(iso) : dateHeureMaroc(d)
 }
 
 function Champ({ cle, label, children, large = false }) {
@@ -95,13 +96,11 @@ function personne(p) {
    (CAL208, corbeille plateforme `apps.trash`) depuis leur livraison, et AUCUN
    écran ne les appelait : une porte sans consommateur se périme en silence.
 
-   POURQUOI L'ÉTAT ARCHIVÉ EST LOCAL ICI, ET PAS LU DE L'AGRÉGAT.
-   `selectors.appliquer_filtres_liste` EXCLUT les archivés par défaut (CAL208)
-   et `retrieve` passe par `get_queryset()` : un calepinage archivé répond 404
-   au détail. L'agrégat CAL17 (24 clés) ne publie donc aucun drapeau d'archive
-   — en inventer un ici serait un chiffre inventé. L'écran retient ce QU'IL A
-   FAIT : la réponse des deux actions porte `archive: true|false`, et c'est
-   elle, et elle seule, qui bascule le bandeau.
+   L'ÉTAT ARCHIVÉ vient du design-context de l'atelier (`contexte.archive`,
+   reçu en `archiveServie`) : l'agrégat CAL17 n'en publie aucun drapeau. La
+   réponse des deux actions devance la relecture demandée à l'atelier
+   (`onArchivage`), qui met le reste de l'écran en lecture seule sans
+   rechargement de la page.
    ========================================================================== */
 
 /** Le refus du SERVEUR, tel quel, et le champ qu'il NOMME.
@@ -146,11 +145,17 @@ function refusChamp(erreur, champ) {
   return champs[champ] || message || "Le serveur n’a rendu aucun motif : rien n’a été enregistré."
 }
 
-export default function FicheCalepinage({ detail, onRelire }) {
+export default function FicheCalepinage({ detail, onRelire, archiveServie = false, onArchivage = null }) {
   // CALX26 — la confirmation en DEUX TEMPS : un premier clic explique ce que
   // l'archivage fait, le second l'exécute. Jamais un archivage au clic seul.
   const [confirmation, setConfirmation] = useState(false)
-  const [archive, setArchive] = useState(false)
+  // L'état SERVI par l'atelier (`contexte.archive`) fait foi ; le geste fait ici le devance jusqu'à sa relecture.
+  const [geste, setGeste] = useState(null)
+  if (geste && geste.servi !== archiveServie) setGeste(null)
+  const archive = geste ? geste.valeur : archiveServie
+  const setArchive = (valeur) => setGeste({ servi: archiveServie, valeur })
+  // R92-03 — empreinte et versions sont des champs internes : l'administration seule les lit.
+  const interne = useIsAdmin()
   const [enCours, setEnCours] = useState(false)
   const [refus, setRefus] = useState(null)
   // CALX33 — le nom éditable sur place. `nomLocal` reste `null` tant que rien
@@ -200,6 +205,10 @@ export default function FicheCalepinage({ detail, onRelire }) {
   const identifiant = detail?.id ?? null
   const peutModifier = detail?.permissions?.peut_modifier === true
   const naviguer = useNavigate()
+  // C108-4 — « Versions N » ouvre l'historique, guidé comme Expert ; les autres paramètres (`?mode=`) restent.
+  const [parametres] = useSearchParams()
+  const versVersions = new URLSearchParams(parametres)
+  versVersions.set('onglet', 'versions')
 
   useEffect(() => {
     if (!identifiant) return undefined
@@ -320,6 +329,7 @@ export default function FicheCalepinage({ detail, onRelire }) {
       await calepinageApi.calepinages.archiver(detail.id)
       setConfirmation(false)
       setArchive(true)
+      onArchivage?.()
     } catch (erreur) {
       setRefus(refusDuGeste(erreur, 'archiver'))
     } finally {
@@ -333,6 +343,7 @@ export default function FicheCalepinage({ detail, onRelire }) {
     try {
       await calepinageApi.calepinages.restaurerCorbeille(detail.id)
       setArchive(false)
+      onArchivage?.()
     } catch (erreur) {
       setRefus(refusDuGeste(erreur, 'restaurer'))
     } finally {
@@ -711,7 +722,7 @@ export default function FicheCalepinage({ detail, onRelire }) {
 
         <Champ cle="cree_par" label="Créé par">{personne(detail.cree_par)}</Champ>
         <Champ cle="cree_le" label="Créé le">{moment(detail.cree_le)}</Champ>
-        <Champ cle="modifie_le" label="Modifié le">{moment(detail.modifie_le)}</Champ>
+        <Champ cle="modifie_le" label="Fiche modifiée le">{moment(detail.modifie_le)}</Champ>
 
         {/* Rattachement — le lead ET le client peuvent coexister, ou manquer. */}
         <Champ cle="lead" label="Lead">
@@ -765,31 +776,37 @@ export default function FicheCalepinage({ detail, onRelire }) {
         <Champ cle="layout_present" label="Conception enregistrée">
           {detail.layout_present ? 'Oui' : 'Non'}
         </Champ>
-        <Champ cle="layout_hash" label="Empreinte de la conception">
-          <code className="text-xs text-foreground">
-            {detail.layout_hash ? detail.layout_hash.slice(0, 12) : '—'}
-          </code>
-        </Champ>
-        <Champ cle="layout_schema_version" label="Version du format de la conception">
-          {texte(detail.layout_schema_version)}
-        </Champ>
-        <Champ cle="version_moteur" label="Version du calcul">
-          {texte(detail.version_moteur)}
-        </Champ>
+        {interne && (
+          <>
+            <Champ cle="layout_hash" label="Empreinte de la conception">
+              <code className="text-xs text-foreground">
+                {detail.layout_hash ? detail.layout_hash.slice(0, 12) : '—'}
+              </code>
+            </Champ>
+            <Champ cle="layout_schema_version" label="Version du format de la conception">
+              {texte(detail.layout_schema_version)}
+            </Champ>
+            <Champ cle="version_moteur" label="Version du calcul">
+              {texte(detail.version_moteur)}
+            </Champ>
+          </>
+        )}
 
         {/* CAL188/CAL189 — la péremption vient du MÊME helper serveur que la
             fiche devis et que la liste : sans devis lié elle est INCONNUE
             (`null`), et « — » se lit là où un « à jour » inventé mentirait. */}
-        <Champ cle="layout_stale" label="Conception à jour">
-          {detail.layout_stale == null
-            ? '—'
-            // ACAL47 — le serveur compare désormais la conception IMPRIMÉE du
-            // calepinage au devis : la cause dite est la divergence, et le
-            // geste qui la résout est nommé.
-            : (detail.layout_stale
-              ? 'Non — la conception et le devis divergent : Resynchroniser'
-              : 'Oui')}
-        </Champ>
+        {(interne || detail.layout_stale) && (
+          <Champ cle="layout_stale" label="Conception à jour">
+            {detail.layout_stale == null
+              ? '—'
+              // ACAL47 — le serveur compare désormais la conception IMPRIMÉE du
+              // calepinage au devis : la cause dite est la divergence, et le
+              // geste qui la résout est nommé.
+              : (detail.layout_stale
+                ? 'Non — la conception et le devis divergent : Resynchroniser'
+                : 'Oui')}
+          </Champ>
+        )}
         <Champ cle="layout_nb_panneaux" label="Panneaux posés">
           {detail.layout_nb_panneaux == null
             ? '—'
@@ -799,9 +816,12 @@ export default function FicheCalepinage({ detail, onRelire }) {
         <Champ cle="versions" label="Versions">
           {versions.total == null ? '—' : (
             <>
-              <span className="fig">{versions.total}</span>
+              <Link to={{ search: `?${versVersions}` }} className="font-semibold text-primary-text underline"
+                aria-label={`Versions ${versions.total} : voir l'historique`}>
+                <span className="fig">{versions.total}</span>
+              </Link>
               {versions.courante_id != null && ` · courante #${versions.courante_id}`}
-              {versions.derniere_le && ` · ${moment(versions.derniere_le)}`}
+              {versions.derniere_le && ` · pose enregistrée le ${moment(versions.derniere_le)}`}
             </>
           )}
         </Champ>

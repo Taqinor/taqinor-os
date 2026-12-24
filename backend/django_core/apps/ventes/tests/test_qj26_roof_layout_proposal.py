@@ -202,6 +202,24 @@ class TestVisionneuseSoleilPure(SimpleTestCase):
         self.assertEqual(len(zone['acces']),
                          len(servis['zones'][0]['geometry']['panels']))
 
+    def test_pan_automatique_publie_son_mode_et_rien_d_autre(self):
+        """ACAL2167 — ``neededAuto`` est servi quand il est vrai : la 3D du
+        client n'invente aucun panneau sur ce pan s'il n'a pas de pose."""
+        from apps.ventes.public_views import _safe_roof_layout
+
+        def cles(**ajout):
+            layout = layout_soleil()
+            zone = layout['zones'][0]
+            zone.pop('neededAuto', None)
+            zone.update(ajout)
+            return _safe_roof_layout(_devis_sans_base(layout))['zones'][0]
+
+        sans = cles()
+        self.assertNotIn('neededAuto', sans)
+        self.assertEqual(cles(neededAuto=True), {**sans, 'neededAuto': True})
+        for valeur in (False, None, 1, 'true', {'prix_achat': 1}):
+            self.assertEqual(cles(neededAuto=valeur), sans)
+
     def test_index_du_pan_servi_et_longueurs_differentes(self):
         layout = layout_soleil()
         layout['zones'].insert(0, 'pas un dict')  # jamais servi, jamais compté

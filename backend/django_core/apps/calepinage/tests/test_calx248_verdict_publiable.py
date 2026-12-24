@@ -663,5 +663,84 @@ class CodesDesMotifsOntUnIntituleTest(unittest.TestCase):
             self.assertIn(' ', intitule.strip(), code)
 
 
+class NoteDeLOnduleurJugeTest(unittest.TestCase):
+    """F2 (lot 72), lot 73 (B) — la note « jugé pour l'onduleur … » dit la vérité sur la provenance de
+    l'onduleur jugé : la phrase servie par ``ventes`` passe entière, jamais recoupée sur un séparateur."""
+
+    def _note(self, provenance, *, nom='Y', produit=7, posees=9, origine=None):
+        from unittest import mock
+
+        from apps.calepinage.services import pret_a_envoyer as pae
+
+        conception = {'etat': 'complet', 'option_retenue': 'a', 'valeurs': {'a': {
+            'verdicts': {'valeur': {}}, 'nb_panneaux': {'valeur': 9}, 'puissance_kwc': {'valeur': 4.95},
+            'onduleurs': {'valeur': [{'produit': 3, 'designation': 'X', 'quantite': 1}]}}}}
+        pose = {'nb_panneaux': posees, 'kwc': posees * 0.55, 'ratio': 1.1, 'chaines': [],
+                'onduleur_produit': produit, 'onduleur_provenance': provenance, 'onduleur_designation': nom,
+                'onduleur_origine': origine}
+        with mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage',
+                        return_value=conception), \
+                mock.patch.object(pae, '_pose_jugee', return_value=pose), \
+                mock.patch('apps.ventes.conception.porte_calepinage.verdicts_electriques', return_value={}):
+            return pae._verdicts_de_la_conception(mock.Mock())[1]
+
+    #: P102-04 — l'écart se dit avec les DEUX noms (celui de la carte Onduleur d'abord) et le geste de choix.
+    ECART = ('jugé pour l’onduleur retenu ici : « Y », %s ; onduleur de la conception du lead : « X »'
+             ' ; pour en changer : carte Onduleur de l’étape Électrique')
+
+    def test_onduleur_propose_par_le_calcul_n_est_pas_dit_designe(self):
+        self.assertEqual(self._note('moteur', origine='moteur'), self.ECART % 'proposé par le calcul')
+
+    def test_onduleur_designe_garde_la_phrase_servie(self):
+        self.assertEqual(self._note('explicite', origine='designe'), self.ECART % 'désigné')
+
+    def test_onduleur_repris_de_l_original_n_est_pas_dit_designe(self):
+        """Lot 69 (onduleur-sol) — provenance ``explicite`` mais copié de l'original : la note le dit."""
+        self.assertEqual(self._note('explicite', origine='repris'), self.ECART % 'repris de l’original')
+
+    def test_onduleur_du_devis_lie_n_est_pas_dit_propose_par_le_calcul(self):
+        """Lot 69 (onduleur-sol) — aplati en ``moteur`` par la résolution, l'origine fine ``devis`` est dite."""
+        self.assertEqual(self._note('moteur', origine='devis'), self.ECART % 'celui du devis lié')
+
+    def test_p102_04_un_seul_calcul_retient_un_onduleur(self):
+        """La carte dit « Y, proposé par le calcul » : la ligne ne dit jamais qu'un calcul aurait retenu X."""
+        for provenance, origine in (('moteur', 'moteur'), ('moteur', 'devis'), ('explicite', 'designe')):
+            with self.subTest(origine):
+                note = self._note(provenance, origine=origine)
+                self.assertIn('retenu ici : « Y »', note)
+                self.assertNotIn('aurait retenu', note)
+
+    def test_pose_d_un_autre_compte_garde_sa_part(self):
+        self.assertEqual(self._note(None, posees=8),
+                         'jugé pour la pose : 8 panneaux — la conception du lead en compte 9 de 550 W ; '
+                         + self.ECART % 'proposé par le calcul')
+
+    def test_origine_lue_avant_l_aplatissement(self):
+        """Lot 69 (onduleur-sol) — ``_pose_jugee`` sert l'origine vraie : la provenance fine (``devis``) et la
+        désignation à la main (``variantes.onduleur_designe_a_la_main``) sont lues, jamais devinées."""
+        from unittest import mock
+
+        from apps.calepinage.services import pret_a_envoyer as pae
+
+        def origine(provenance, fine=None, a_la_main=False):
+            resolu = {'provenances': {'onduleur': provenance}, 'provenances_fines': {'onduleur': fine}}
+            with mock.patch('apps.calepinage.services.variantes.onduleur_designe_a_la_main',
+                            return_value=a_la_main):
+                return pae._origine_de_l_onduleur(mock.Mock(), resolu, provenance)
+
+        self.assertEqual(origine('explicite', 'explicite', a_la_main=True), 'designe')
+        self.assertEqual(origine('explicite', 'explicite', a_la_main=False), 'repris')
+        self.assertEqual(origine('moteur', 'devis'), 'devis')
+        self.assertEqual(origine('moteur', 'moteur'), 'moteur')
+        self.assertIsNone(origine(None))
+
+    def test_onduleur_du_meme_nom_sans_comparaison(self):
+        self.assertEqual(self._note('moteur', nom='X'),
+                         'jugé pour l’onduleur retenu ici : « X », proposé par le calcul')
+
+    def test_aucun_onduleur_jugé_aucune_phrase_ajoutee(self):
+        self.assertEqual(self._note(None, produit=None), '')
+
+
 if __name__ == '__main__':      # pragma: no cover
     unittest.main()

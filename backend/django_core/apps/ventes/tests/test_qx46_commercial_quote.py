@@ -1135,11 +1135,11 @@ class TestAmot95BaseDeclaree(SimpleTestCase):
 
     TTC = "soit 118 717 MAD TTC"
 
-    def _industriel(self, base="deux"):
+    def _industriel(self, base="deux", **drapeaux):
         from apps.ventes.quote_engine.industriel import render as i_render
         from apps.ventes.quote_engine.industriel import renderer as i_rend
         from apps.ventes.quote_engine.industriel import sample_data as i_s
-        data = copy.deepcopy(i_s.build())
+        data = dict(copy.deepcopy(i_s.build()), **drapeaux)
         data["totaux_all"] = {"ht_brut": 533333.0, "remise": 0,
                               "ht_net": 533333.0, "tva": 106667.0,
                               "ttc": 640000.0}
@@ -1159,6 +1159,39 @@ class TestAmot95BaseDeclaree(SimpleTestCase):
         # le HT et le TTC servis suffisent.
         self.assertNotIn("TVA récupérable non déclarée", p1)
         self.assertNotIn("selon votre régime", p1)
+
+    def test_tva_inconnue_mise_en_avant_en_une_seule_base(self):
+        """R92-16 — investissement TTC en avant : l'économie l'est aussi, la HT
+        servie à côté ; sans le drapeau (devis envoyé), la couverture d'avant."""
+        data = dict(_data_ci(), mise_en_avant_meme_base=True)
+        p1 = _texte_ci(_pages_ci(data)[1])
+        self.assertIn("Économies estimées / an (TTC)", p1)
+        ht = chiffres_cles(synthese_ci(_data_ci()))["economie_annuelle_mad"]
+        self.assertIn(f"soit {round(ht):,} MAD HT".replace(",", " "), p1)
+        self.assertNotIn("Économies estimées / an (HT)", p1)
+        self.assertNotIn(self.TTC, p1)
+
+    def test_tva_inconnue_industriel_et_une_page_meme_base(self):
+        """R92-16 — page finance industrielle et une-page C&I : TTC en avant,
+        HT servie à côté ; sans le drapeau, la présentation d'avant."""
+        from apps.ventes.quote_engine.ci import onepage
+        from apps.ventes.quote_engine.residential.theme import fmt
+        finance = _texte_ci("".join(self._industriel(
+            mise_en_avant_meme_base=True)[2:]))
+        self.assertIn("(TTC)", finance)
+        self.assertIn("MAD HT", finance)
+        self.assertNotIn(self.TTC, finance)
+        mots = {"ci_soit": "soit", "ci_ttc": "TTC", "ci_ht": "HT"}
+        data = dict(_data_ci(), mise_en_avant_meme_base=True)
+        chiffres = onepage.lire_synthese(data, "commercial")[1]
+        base, soit, montant = onepage.economie_en_avant(chiffres, fmt, mots.get)
+        self.assertEqual((base, _texte_ci(montant)), ("TTC", "118 717"))
+        ht = f"{round(chiffres['economie_annuelle_mad']):,}".replace(",", " ")
+        self.assertIn(f"soit {ht} MAD HT", _texte_ci(soit))
+        avant = onepage.lire_synthese(_data_ci(), "commercial")[1]
+        base, soit, montant = onepage.economie_en_avant(avant, fmt, mots.get)
+        self.assertEqual((base, _texte_ci(montant)), ("HT", ht))
+        self.assertIn(self.TTC, _texte_ci(soit))
 
     def test_industriel_couverture_et_page_energie(self):
         pages = self._industriel()

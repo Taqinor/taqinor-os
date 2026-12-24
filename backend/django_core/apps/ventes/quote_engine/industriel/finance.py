@@ -1000,6 +1000,14 @@ def build(ctx):
         tri = _num(indicateurs.get("tri_pct"))
         tri_txt = decimale(f"{tri:.1f}") if tri is not None else None
 
+        seconde = ci_couverture.economie_ttc(d, "ind", fmt)
+        en_avant = economie
+        ttc = ci_couverture.economie_en_avant_ttc(d, "ind")
+        if ttc is not None and economie is not None:  # R92-16
+            en_avant, base_eco = ttc, L("ci_ttc", "TTC")
+            seconde = (f"{L('ci_soit', 'soit')} {fmt(economie)}&nbsp;MAD&nbsp;"
+                       f"{L('ci_ht', 'HT')}")
+
         def kpi(valeur, unite, libelle, cle_fig=None, texte_fig=None):
             a = ancre(cle_fig, texte_fig) if cle_fig else ""
             return (f'<td class="i2-kpi"><div class="i2-kv">{valeur}'
@@ -1009,11 +1017,10 @@ def build(ctx):
         cellules = []
         if economie is not None:
             cellules.append(kpi(
-                fmt(economie), "&nbsp;MAD",
+                fmt(en_avant), "&nbsp;MAD",
                 L("ci_ind_economie_an1", "Économie de l'année 1")
                 + (f" ({base_eco})" if base_eco else "")
-                + (f" — {ci_couverture.economie_ttc(d, 'ind', fmt)}"
-                   if ci_couverture.economie_ttc(d, "ind", fmt) else ""),
+                + (f" — {seconde}" if seconde else ""),
                 "economie_annuelle", fmt(economie)))
         if payback is not None:
             cellules.append(kpi(

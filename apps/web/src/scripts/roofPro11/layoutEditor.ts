@@ -8,6 +8,9 @@
  * panneaux change ; le rendement par panneau et le pavage restent ceux de
  * l'optimiseur (recompute par COMPTAGE via la fenêtre de production).
  */
+import { peindreGrilleEmplacements } from './grilleEmplacements';
+import { creerCalqueCadre, styliserLasso } from './calquesCarte';
+import { rendreGlissePanneaux } from './gestesCarte'; // P101-00
 import { afficherRefusRemplir, limiteModules, noteToitRempli, refusLimiteModules } from './limiteModules'; // ACAL891
 import * as maplibregl from 'maplibre-gl';
 import {
@@ -57,9 +60,10 @@ import { creerCalqueReperes, glisserAimante } from './reperesAlignement'; // ACA
 import { actionDisposition, actionAtelierCtrl } from './raccourcisAtelier';
 import { copierSelection as memoriserLot, collerAuPoint } from './collage'; // ACAL553
 import {
-  createLayoutHistory, createValueHistory, createWorkshopHistory, photoAtelierDepuisCtx, restaurerEnvZonesMesures, restaurerPanEtSurfaces,
+  copieAires, createLayoutHistory, createValueHistory, createWorkshopHistory, photoAtelierDepuisCtx, restaurerEnvZonesMesures, restaurerPanEtSurfaces,
   type WorkshopSnapshot,
 } from './layoutHistory';
+import { type RendrePose, photoDuGeste } from './gesteReglage'; // R105-12
 // PV30 — placement libre : géométrie PURE + pont vers le pavage gagnant.
 import {
   moveFreePanels,
@@ -67,7 +71,6 @@ import {
   addFreePanel,
   removeFreePanel, retirerPanneauxPoses,
   checkPanelAt,
-  findFreeSpot,
   copyFreeState,
   rotateFreePanels,
   snapCandidateForPanel,
@@ -94,14 +97,16 @@ import {
   type RectUV,
   type Vec2,
 } from '../../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, FREE_STEP_M, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree } from './freeMode';
+import { DEFAULT_FREE_MARGINS, FREE_STEP_M, chercherPlaceLibre, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree } from './freeMode'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
 import { afficherCauseGlisse, cm, peindreSilhouette, silhouetteDuLot, texteDeMesure, violationLabel } from './silhouetteGlisse'; import { direPoseIndisponible } from './structurePose'; // ACAL551, ACAL1530
 import { empreintePlan, ramenerAuxCentres, ramenerSiValide, resnapEnMasse } from './layoutResnap'; // ACAL510 — sorti de ce fichier, ré-exporté ci-dessous
 export { resnapEnMasse, resnapNaif, type CentreASnapper } from './layoutResnap';
-import { motifPanExistant, direEcartALaPose, phrasePoseLibreTenue, tenirPoseLibre } from './panExistant'; import { lePlusErp, suiteAuDevis, cibleOuABesoin, motDeLaCible, wattDuPanActif } from './affichageErp'; // ACAL510, ACAL1900, ACAL1951, T4-X8-012
-import { EVT_POSE_RELUE } from './alignementRangees'; // ACAL1521
+const DISPOSITION_PAS_PRETE = 'La disposition n’est pas prête. Fermez puis rouvrez « Modifier la disposition ».';
+import { motifPanExistant, direEcartALaPose, posesSurCible, phrasePoseLibreTenue, tenirPoseLibre } from './panExistant'; import { lePlusErp, suiteAuDevis, wattDuPanActif } from './affichageErp'; // ACAL510, ACAL1900, ACAL1951, T4-X8-012
+import { EVT_POSE_RELUE } from './alignementRangees'; import { avecAutresPans, direPartage, direPoseAuPlusPres, interdirePartieCommune, rapporterAuPavage } from './poseCommune'; // ACAL1521, P102-01
 import { buildFallbackLayoutDom } from './layoutEditorFallbackDom'; // PV29
 import { estRefus, kwcDuPan, lireModulesDisponibles, moduleEffectifDuPan } from './moduleSelect'; // ACAL1520 ; lot 22 (reprise)
+import { atelierEnLectureSeule } from './lectureSeule';
 
 /** Décimal à 1 chiffre, à la française (identique à l'entrée). */
 const fmt1 = (n: number): string =>
@@ -141,6 +146,8 @@ export interface LayoutEditorDeps {
   /** Lot 69 (reprise) — l'empreinte de la pose vivante du pan actif (`prefill.empreintePoseVivante`), prise à la fin du
    *  rejeu d'une pose enregistrée. Optionnel : absent, le rejeu ne pose aucun marqueur (« Voir » capture alors la pose). */
   empreintePoseVivante?: () => string | null;
+  /** R105-12 — rend les réglages de pose et la pose de la photo (`gesteReglage.ts::creerRendrePose`). Absent = rien de plus. */
+  rendrePose?: RendrePose;
   /** ACAL411 — appelé à chaque synchro des contrôles de sélection (la barre Pivoter/Aligner s'y recale). */
   onSelectionChange?: () => void;
 }
@@ -160,7 +167,7 @@ export interface LayoutEditor {
   reenterCustomLayout: (prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number], planAvant?: LayoutPlan | null) => void; // Lot 69 (reprise, Q5 ; R1)
   /** Lot 22 (reprise pose libre) — retire de l'éditeur un placement libre qui n'est pas celui du pan actif (à appeler
    *  dès que le pan actif change : « Voir », ajout, suppression d'un pan). */
-  poseLibreAuPanActif: () => void;
+  poseLibreAuPanActif: (oublier?: boolean) => void;
   /** PV25 — indices actuellement SÉLECTIONNÉS (sélection multiple), triés. */
   selection: () => number[];
   /** PV25 — remplace la sélection multiple (indices non occupés ignorés). */
@@ -266,7 +273,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   const layoutKwcEl = $('rp9-layout-kwc');
   const layoutFreeEl = $('rp9-layout-free');
   // R2-05 — ce ratio est « posés ÷ cible » : l'ERP ne l'appelle pas « Couverture » (mot du PDF pour l'autoconsommation).
-  // Le mot (« cible » / « à poser ») se pose à chaque rendu : il suit la cible servie dans le module posé (voir `motDeLaCible`).
+  // Le mot (« cible » / « à poser ») se pose à chaque rendu : il suit la cible servie dans le module posé (voir `posesSurCible`).
   const layoutCoverEl = $('rp9-layout-cover');
   const layoutMinusEl = $<HTMLButtonElement>('rp9-layout-minus');
   const layoutPlusEl = $<HTMLButtonElement>('rp9-layout-plus');
@@ -405,18 +412,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (marqueeEl) return marqueeEl;
     const container = typeof map.getContainer === 'function' ? map.getContainer() : null;
     if (!container) return null;
-    const el = document.createElement('div');
-    el.id = 'rp9-marquee';
-    el.setAttribute('aria-hidden', 'true'); // pur retour visuel : le compte est annoncé en texte
-    el.style.cssText = [
-      'position:absolute',
-      'pointer-events:none', // ne vole jamais un événement à la carte
-      'z-index:6',
-      'display:none',
-      'border:2px dashed #e0b25c',
-      'background:rgba(224,178,92,0.18)',
-      'box-shadow:0 0 0 1px rgba(0,0,0,0.55)', // lisible aussi sur une photo satellite claire
-    ].join(';');
+    const el = creerCalqueCadre();
     container.appendChild(el);
     marqueeEl = el;
     return el;
@@ -469,10 +465,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     svg.setAttribute('aria-hidden', 'true');
     svg.style.cssText = 'position:absolute;inset:0;z-index:6;pointer-events:none;display:none;width:100%;height:100%;';
     const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon') as SVGPolygonElement;
-    poly.setAttribute('fill', 'rgba(224,178,92,0.18)');
-    poly.setAttribute('stroke', '#e0b25c');
-    poly.setAttribute('stroke-width', '2');
-    poly.setAttribute('stroke-dasharray', '4 3');
+    styliserLasso(poly);
     svg.appendChild(poly);
     container.appendChild(svg);
     lassoSvg = svg;
@@ -598,7 +591,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   /** Contexte géométrique courant du placement libre (axes, dimensions, contour,
    *  obstacles), ou null si le plan ne permet pas de décrire un panneau. */
   function freeGeom(): FreeGeom | null {
-    return freeGeomFrom(ctx.layoutPlan, ctx.obstacles ?? []);
+    return avecAutresPans(freeGeomFrom(ctx.layoutPlan, obstaclesDuPan(ctx)), ctx); // P102-01
   }
   /** État libre courant (jamais null quand `ctx.freeMode` est vrai). */
   function freeState(): FreeLayoutState | null {
@@ -614,15 +607,15 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   /** Lot 22 (reprise pose libre) — le placement libre appartient à SON pan : dès que le pan actif n'est plus celui-là,
    *  l'état libre (panneaux, historique, géométrie figée) quitte l'éditeur au lieu d'être reposé sur le pan suivant. La
    *  pose du pan quitté n'est pas perdue : elle a été enregistrée sur ce pan (`capturerGeometrieActive`) et revient
-   *  par `hydrateLayout` quand on y retourne. */
-  function poseLibreAuPanActif(): void {
-    const pan = ctx.activeAreaId ?? null;
+   *  par `hydrateLayout` quand on y retourne. E110-11 — `oublier` : le toit est effacé, la pose part même sous le même id. */
+  function poseLibreAuPanActif(oublier = false): void {
+    const pan = ctx.activeAreaId ?? null; if (oublier) workshopHistory.oublierRetablir(); // jamais « Rétablir » le toit effacé
     if (!ctx.freeMode && !ctx.freeState) { panPoseLibre = undefined; return; }
-    if (panPoseLibre === undefined) { panPoseLibre = pan; return; }
-    if (panPoseLibre === pan) return;
+    if (panPoseLibre === undefined && !oublier) { panPoseLibre = pan; return; }
+    if (panPoseLibre === pan && !oublier) return;
     ctx.freeMode = false;
     ctx.freeState = null;
-    if (ctx.poseLibreFigee && ctx.poseLibreFigee.areaId !== pan) ctx.poseLibreFigee = null;
+    if (ctx.poseLibreFigee && (oublier || ctx.poseLibreFigee.areaId !== pan)) ctx.poseLibreFigee = null;
     panPoseLibre = undefined;
     freeHistory.clear();
     setSelection([]);
@@ -793,12 +786,12 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   }
 
   /** POSE un panneau au point ENU visé (clic après « Ajouter »). */
-  function freeAddAt(cx: number, cy: number): boolean {
+  function freeAddAt(cx: number, cy: number, arrondir = quantizeFree): boolean {
     const st = freeState();
     const g = freeGeom();
     if (!st || !g) return false;
     recordFreeHistory();
-    const res = addFreePanel(st, g, quantizeFree(cx), quantizeFree(cy), margins());
+    const res = addFreePanel(st, g, arrondir(cx), arrondir(cy), margins());
     showMeasure(res.check);
     if (!res.ok) {
       dropFreeHistory();
@@ -1106,42 +1099,26 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     recordHistory(); // PV26 + CAL100 — annulable comme n'importe quelle édition
     for (const i of cibles) st.occupied.delete(i);
     ctx.layoutSel = null;
-    renderCustomLayout();
+    renderCustomLayout(); setSelection(selection); renderLayoutPanel(); // P100-02 — comptes, plan et barre suivent le dessin
     return cibles.length;
   }
 
-  function undo(): boolean {
-    if (!workshopHistory.canUndo()) return false;
-    const prev = workshopHistory.undo(snapshotWorkshop());
-    if (!prev) return false;
-    applyWorkshopSnapshot(prev);
-    renderCustomLayout();
-    renderLayoutPanel();
+  function rejouer(sens: 'undo' | 'redo'): boolean {
+    ctx.gesteReglage = null; // R105-12 — Annuler clôt la saisie en cours : le réglage suivant aura sa propre photo
+    const avant = snapshotWorkshop();
+    const photo = workshopHistory[sens](avant);
+    if (!photo) return false;
+    applyWorkshopSnapshot(photo);
+    const dessiner = () => { renderCustomLayout(); renderLayoutPanel(); };
+    if (deps.rendrePose) deps.rendrePose(avant, photo, dessiner); else dessiner(); // R105-12 — réglages, champs et pavage de la photo
     syncUndoRedoButtons(); // ACAL1403
     signalerPoseRelue(); // ACAL1521
-    if (layoutNoteEl) {
-      layoutNoteEl.textContent = freeActive()
-        ? `Action annulée — ${fmt(ctx.freeState?.panels.length ?? 0)} panneaux posés.`
-        : `Action annulée — ${fmt(ctx.layoutState?.occupied.size ?? 0)} panneaux posés.`;
-    }
+    const n = freeActive() ? ctx.freeState?.panels.length : ctx.layoutState?.occupied.size;
+    if (layoutNoteEl) layoutNoteEl.textContent = `Action ${sens === 'undo' ? 'annulée' : 'rétablie'} — ${fmt(n ?? 0)} panneaux posés.`;
     return true;
   }
-  function redo(): boolean {
-    if (!workshopHistory.canRedo()) return false;
-    const next = workshopHistory.redo(snapshotWorkshop());
-    if (!next) return false;
-    applyWorkshopSnapshot(next);
-    renderCustomLayout();
-    renderLayoutPanel();
-    syncUndoRedoButtons(); // ACAL1403
-    signalerPoseRelue(); // ACAL1521
-    if (layoutNoteEl) {
-      layoutNoteEl.textContent = freeActive()
-        ? `Action rétablie — ${fmt(ctx.freeState?.panels.length ?? 0)} panneaux posés.`
-        : `Action rétablie — ${fmt(ctx.layoutState?.occupied.size ?? 0)} panneaux posés.`;
-    }
-    return true;
-  }
+  const undo = (): boolean => rejouer('undo');
+  const redo = (): boolean => rejouer('redo');
 
   // ═══════════ CAL100 — historique GÉNÉRALISÉ (tracé + obstacles + zones + pose) ═══════════
   // `history`/`freeHistory` ci-dessus ne couvraient que l'occupation de la disposition —
@@ -1167,7 +1144,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     // jamais réassignée, toujours vidée + repeuplée.
     if (Array.isArray(ctx.areas)) {
       ctx.areas.length = 0;
-      ctx.areas.push(...s.areas.map((a) => ({ ...a, vertices: a.vertices.map((v) => [v[0], v[1]] as LngLat), obstacles: a.obstacles.map((o) => ({ ...o })) })));
+      ctx.areas.push(...copieAires(s.areas));
     }
     ctx.roofType = s.roofType;
     ctx.pitchDeg = s.pitchDeg;
@@ -1185,7 +1162,8 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    *  éditer le tracé, ou changer la pose du pan actif. */
   function pushWorkshopHistory() {
     ctx.poseRejouee = null; // Lot 69 — un geste va toucher l'atelier : « Voir » devra le réécrire
-    workshopHistory.push(snapshotWorkshop());
+    const avant = photoDuGeste(ctx, snapshotWorkshop); // R105-12 — un réglage de pose : sa photo d'AVANT le geste, une seule fois
+    if (avant) workshopHistory.push(avant);
     syncUndoRedoButtons(); // ACAL1403 — Annuler s'allume dès qu'un geste est à défaire
   }
   /** ACAL1403 — SEULE écriture de `disabled` des boutons Annuler / Rétablir. */
@@ -1194,15 +1172,15 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (typeof document !== 'undefined') document.dispatchEvent(new Event(EVT_POSE_RELUE));
   }
   function syncUndoRedoButtons() {
-    if (layoutUndoBtn) layoutUndoBtn.disabled = !workshopHistory.canUndo();
-    if (layoutRedoBtn) layoutRedoBtn.disabled = !workshopHistory.canRedo();
+    for (const b of [layoutUndoBtn, typeof document === 'undefined' ? null : document.querySelector<HTMLButtonElement>('[data-geste-atelier="annuler"]')]) if (b) b.disabled = !workshopHistory.canUndo();
+    for (const b of [layoutRedoBtn, typeof document === 'undefined' ? null : document.querySelector<HTMLButtonElement>('[data-geste-atelier="retablir"]')]) if (b) b.disabled = !workshopHistory.canRedo(); // R105-13 : les deux paires
   }
   /** ACAL1527 — vider l'historique de l'atelier éteint ↶ / ↷ dans le même geste (jamais un bouton allumé sur une pile vide). */
   function viderHistoriqueAtelier() {
-    workshopHistory.clear();
+    workshopHistory.clear(); if (!ctx.gesteReglage?.enCours) ctx.gesteReglage = null; // la saisie ouverte se clôt avec la pile
     syncUndoRedoButtons();
   }
-  ctx.pushWorkshopHistory = pushWorkshopHistory; // auto-enregistrement — cf. commentaire ci-dessus
+  ctx.pushWorkshopHistory = pushWorkshopHistory; ctx.jeterPhotoAtelier = () => { if (ctx.gesteReglage) ctx.gesteReglage.poussee = false; workshopHistory.drop(); syncUndoRedoButtons(); }; ctx.poseALaMain = { retirer: removeCells, redessiner: () => { ensureLayoutState(); if (ctx.layoutPlan) { renderCustomLayout(); renderLayoutPanel(); } else renderAreasPanel(); } }; // auto-enregistrement ; P101-00 ; P102-01
 
   function layoutCap(): number {
     const fit = ctx.layoutPlan ? ctx.layoutPlan.grid.panels.length : 0;
@@ -1221,7 +1199,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (!ctx.layoutState) {
       ctx.layoutState = createLayoutState(ctx.layoutPlan.grid.panels, ctx.layoutOptimalCount);
       ctx.layoutSel = null;
-    }
+    } interdirePartieCommune(ctx); // P102-01
   }
 
   /**
@@ -1233,8 +1211,8 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    * absurde (et lent) de recalculer la fenêtre de production 60 fois par seconde.
    */
   /** ACAL1945 — l'étape Toit du Guidé (`EtapeToit.jsx` pose `data-pose-masquee` sur la coque) ne montre aucun panneau ; ce
-   *  drapeau est relu à chaque rendu, et un changement d'étape (`cal:pose-etape`) re-rend la scène : la pose revient à l'étape Panneaux. */
-  const poseMasquee = (): boolean => typeof document !== 'undefined' && !!document.querySelector('.cal-coque[data-pose-masquee]');
+   *  drapeau masque au DESSIN seul (`poseMasquee.ts`, lu par `buildZoneMeshes`) : la pose passée à la scène reste entière, sinon le
+   *  plan de rendu du pan retient 0 panneau. Un changement d'étape (`cal:pose-etape`) re-rend la scène. */
   if (typeof document !== 'undefined') document.addEventListener('cal:pose-etape', () => renderCustomLayout());
 
   function renderFreeScene() {
@@ -1242,7 +1220,6 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     const st = ctx.freeState;
     const grid = { ...ctx.layoutPlan.grid, panels: st.panels.map((p) => ({ ...p })), count: st.panels.length };
     const all = new Set(st.panels.map((_, i) => i));
-    if (poseMasquee()) all.clear(); // ACAL1945 — étape Toit (Guidé) : aucun panneau sur la carte
     renderScene(ctx.layoutPlan.pack, grid, ctx.layoutPlan.tiltDeg, ctx.layoutPlan.family, all.size, ctx.layoutPlan.flush, all);
     // Re-rendre la scène reconstruit les instances (teintes remises à blanc) : on REPEINT
     // la sélection juste après, sinon elle disparaîtrait à chaque image de l'aperçu.
@@ -1272,8 +1249,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (!ctx.layoutState) return;
     const occ = new Set(ctx.layoutState.occupied);
     const count = occ.size;
-    const vus = poseMasquee() ? new Set<number>() : occ; // ACAL1945 — étape Toit (Guidé) : la pose n'est pas montrée, ni modifiée
-    renderScene(ctx.layoutPlan.pack, ctx.layoutPlan.grid, ctx.layoutPlan.tiltDeg, ctx.layoutPlan.family, vus.size, ctx.layoutPlan.flush, vus);
+    renderScene(ctx.layoutPlan.pack, ctx.layoutPlan.grid, ctx.layoutPlan.tiltDeg, ctx.layoutPlan.family, occ.size, ctx.layoutPlan.flush, occ);
     // Recompute par COMPTAGE (jamais un rendement inventé) : on met prodPanels au nombre
     // posé et on laisse la fenêtre de production rescaler en kWc (linéaire) côté client.
     const cfg = prodConfigFromState();
@@ -1349,9 +1325,9 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (layoutCountEl) layoutCountEl.textContent = fmt(count);
     if (layoutKwcEl) layoutKwcEl.textContent = `${fmtKwc(kwc)} kWc`;
     if (layoutFreeEl) layoutFreeEl.textContent = fmt(free);
-    const besoinCouv = cibleOuABesoin(ctx, estRefus(moduleDuPan) ? null : moduleDuPan.pmaxWc); const cover = ctx.neededPanels > 0 && !lePlusErp(ctx) ? Math.round((count / besoinCouv) * 100) : 0; // T4-X8-012 — jamais contre le plafond « le plus »
-    if (opts?.chiffrage !== undefined) renommerDt(layoutCoverEl, `Posés ÷ ${motDeLaCible(ctx, estRefus(moduleDuPan) ? null : moduleDuPan.pmaxWc)}`, true);
-    if (layoutCoverEl) layoutCoverEl.textContent = ctx.neededPanels > 0 && !lePlusErp(ctx) ? `${cover} %` : '—';
+    const cover = posesSurCible(count, ctx, estRefus(moduleDuPan) ? null : moduleDuPan.pmaxWc); // la cible du dossier face à tous les pans
+    if (opts?.chiffrage !== undefined) renommerDt(layoutCoverEl, cover.libelle, true);
+    if (layoutCoverEl) layoutCoverEl.textContent = ctx.neededPanels > 0 && !lePlusErp(ctx) ? `${cover.pct} %` : '—'; // T4-X8-012 — jamais contre le plafond « le plus »
     if (layoutMinusEl) layoutMinusEl.disabled = count <= 0;
     // PV30 — en libre, « + » n'est jamais bloqué par un stock de cellules : c'est la
     // géométrie qui refusera (ou non) la pose, au moment de la pose.
@@ -1365,15 +1341,9 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (layoutGridEl && freeOn) {
       layoutGridEl.innerHTML = '';
     } else if (layoutGridEl) {
-      layoutGridEl.innerHTML = layoutState.cells
-        .map((c) => {
-          const occupied = layoutState.occupied.has(c.index);
-          // PV25 — une cellule est « pressée » si elle est le panneau saisi OU membre de
-          // la sélection multiple (le même signal visuel pour les deux).
-          const selected = ctx.layoutSel === c.index || selection.includes(c.index);
-          return `<button type="button" class="rp9-layout-cell" data-cell="${c.index}" data-occupied="${occupied}" aria-pressed="${selected}" aria-label="${occupied ? 'Panneau' : 'Emplacement libre'} ${c.index + 1}"></button>`;
-        })
-        .join('');
+      // PV25 — une cellule est « pressée » si elle est le panneau saisi OU membre de la sélection multiple.
+      const presse = (i: number) => ctx.layoutSel === i || selection.includes(i);
+      peindreGrilleEmplacements(layoutGridEl, layoutState.cells, layoutState.occupied, presse, layoutState.interdites);
     }
     pruneSelection();
     syncSelectionControls();
@@ -1545,7 +1515,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       lat.occupied.clear();
       // CAL106 — re-snap en masse INDEXÉ (même résultat, coût du voisinage au
       // lieu de la lattice entière ; l'équivalence est testée).
-      for (const idx of resnapEnMasse(lat.cells, st.panels)) lat.occupied.add(idx);
+      for (const idx of rapporterAuPavage(lat, st.panels)) lat.occupied.add(idx);
     }
     ctx.freeState = null;
     freeHistory.clear();
@@ -1657,7 +1627,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     // PV30 + ACAL2032 — en placement LIBRE, chaque panneau qui tient encore (contour, obstacles, module) garde sa place
     // au même endroit du toit ; les autres sont remis sur le plan ou retirés — et la note le DIT (`tenirPoseLibre`).
     if (freeActive()) {
-      const g = freeGeom(), r = g ? tenirPoseLibre(ctx.freeState!, g, ctx.layoutPlan, origineAvant) : null;
+      const g = freeGeomFrom(ctx.layoutPlan, obstaclesDuPan(ctx)), r = g ? tenirPoseLibre(ctx.freeState!, g, ctx.layoutPlan, origineAvant) : null;
       if (r) ctx.freeState = r.etat;
       // ACAL1528 — la géométrie figée suit le plan re-pavé : il a tenu le sens figé, sauf choix EXPLICITE de l'utilisateur.
       ctx.poseLibreFigee = poseLibreDuPlan(ctx.layoutPlan, ctx.activeAreaId ?? null);
@@ -1887,33 +1857,28 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
 
   // + / − : ajoute/retire un panneau (touch + mouvement réduit, sans glissé fin).
   layoutPlusEl?.addEventListener('click', () => {
-    if (!ctx.layoutMode || !ctx.layoutState) return;
+    if (!ctx.layoutMode) return;
     // PV30 — en libre, « + » pose un panneau au PREMIER endroit qui satisfait réellement
     // toutes les contraintes (jamais une position devinée) ; s'il n'y en a aucun aux marges
     // courantes, on le dit et on rappelle que les marges sont réglables.
     if (freeActive()) {
       const st = ctx.freeState!;
       const g = freeGeom();
-      const spot = g ? findFreeSpot(st, g, margins()) : null;
-      if (!spot) {
-        if (layoutNoteEl) {
-          layoutNoteEl.textContent =
-            'Aucune place pour un panneau de plus avec ces marges. Réduisez le retrait de rive ou l’écart entre panneaux, ou posez-le à la main avec « Ajouter un panneau ».';
-        }
-        renderLayoutPanel();
-        return;
-      }
-      freeAddAt(spot.cx, spot.cy);
+      const spot = g ? chercherPlaceLibre(st, g, margins()) : null;
+      if (spot && !('cause' in spot)) { freeAddAt(spot.cx, spot.cy, Number); return; } // E110-12 — déjà arrondie si possible
+      if (layoutNoteEl) layoutNoteEl.textContent = spot?.cause ?? DISPOSITION_PAS_PRETE;
+      renderLayoutPanel();
       return;
     }
+    if (!ctx.layoutState) { if (layoutNoteEl) layoutNoteEl.textContent = DISPOSITION_PAS_PRETE; return; }
     recordHistory(); // PV26
     const r = addFirstEmpty(ctx.layoutState, layoutCap());
     if (r.ok) {
-      if (layoutNoteEl) layoutNoteEl.textContent = `Panneau ajouté — ${r.count} posés.`;
+      if (layoutNoteEl) layoutNoteEl.textContent = emptyIndices(ctx.layoutState).length ? `Panneau ajouté — ${r.count} posés.` : direPartage(ctx, `Panneau ajouté — ${r.count} posés.`); // P102-01 — « + » s'éteint ici
       renderCustomLayout();
       renderLayoutPanel();
     } else if (layoutNoteEl) {
-      layoutNoteEl.textContent = 'Plus d’emplacement valide disponible sur ce toit.';
+      layoutNoteEl.textContent = direPartage(ctx, 'Plus d’emplacement valide disponible sur ce toit.');
     }
   });
   layoutMinusEl?.addEventListener('click', () => {
@@ -1949,7 +1914,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     recordHistory(); // PV26
     const r = fillAll(ctx.layoutState);
     ctx.layoutSel = null;
-    if (layoutNoteEl) layoutNoteEl.textContent = noteToitRempli(r.count, ctx.neededPanels, fmt);
+    if (layoutNoteEl) layoutNoteEl.textContent = direPartage(ctx, noteToitRempli(r.count, ctx.neededPanels, fmt));
     renderCustomLayout();
     renderLayoutPanel();
   });
@@ -2112,7 +2077,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (!res.ok || sameAsBefore) {
       history.drop(); // PV29 — jeter la photo, sans allumer « rétablir » pour rien
       workshopHistory.drop(); // CAL100 — idem pour l'historique généralisé
-      if (layoutNoteEl) layoutNoteEl.textContent = 'Pas de place dans cette direction — rien n’a bougé.';
+      if (layoutNoteEl) layoutNoteEl.textContent = direPartage(ctx, 'Pas de place dans cette direction — rien n’a bougé.');
       renderLayoutPanel();
       return false;
     }
@@ -2145,7 +2110,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   }
 
   document.addEventListener('keydown', (e) => {
-    if (!ctx.layoutMode || !ctx.layoutState) return;
+    if (!ctx.layoutMode || !ctx.layoutState || atelierEnLectureSeule()) return;
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
     // ACAL553 — Ctrl + C / V : jamais dans un champ de saisie ; sans sélection libre, la touche reste au navigateur.
@@ -2159,7 +2124,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       if (fait) { e.preventDefault(); e.stopPropagation(); }
       return;
     }
-    const geste = mod ? actionDisposition(e) : null; // ACAL414 — Ctrl+Z / Y lus dans la table
+    const geste = mod && !saisie ? actionDisposition(e) : null; // ACAL414 — Ctrl+Z / Y lus dans la table ; R105-12 — dans un champ, seule la frappe s'annule
     if (geste) {
       if (geste === 'annuler' ? undo() : redo()) e.preventDefault();
       return;
@@ -2246,7 +2211,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       ctx.layoutSel = null;
       renderCustomLayout();
     } else {
-      if (layoutNoteEl) layoutNoteEl.textContent = occupied ? 'Emplacement déjà occupé — choisissez un emplacement libre.' : 'Cible invalide.';
+      if (layoutNoteEl) layoutNoteEl.textContent = occupied ? 'Emplacement déjà occupé — choisissez un emplacement libre.' : direPartage(ctx, 'Cible invalide.');
       // re-sélection si on a touché un autre panneau occupé
       if (occupied) ctx.layoutSel = idx;
       else ctx.layoutSel = null;
@@ -2480,8 +2445,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     scheduleFreePreviewPaint();
   }
 
-  /** PV31 — au plus UN re-rendu 3D par image pendant un glissé (les événements pointeur
-   *  arrivent bien plus vite que l'écran ne rafraîchit). */
+  /** PV31 — au plus UN re-rendu 3D par image pendant un glissé. */
   let freePreviewPending = false;
   function scheduleFreePreviewPaint() {
     if (freePreviewPending) return;
@@ -2549,22 +2513,22 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       // Panneau SEUL : la cible est la cellule vide la plus proche — exactement ce que
       // `movePanelToPoint` choisira au relâchement (il appelle `nearestEmptyCell`).
       const target = nearestEmptyCell(st, enu.x, enu.y);
-      if (target < 0) return 'Aucun emplacement libre — il reviendra à sa place.';
+      if (target < 0) return direPartage(ctx, 'Aucun emplacement libre — il reviendra à sa place.');
       const occ = new Set(st.occupied);
       occ.delete(d.from);
       occ.add(target);
       d.latticePreviewed = true;
       scheduleLatticePreviewPaint(occ, [target]);
-      return 'Relâchez pour poser ici.';
+      return direPoseAuPlusPres(ctx, enu.x, enu.y, 'Relâchez pour poser ici.');
     }
     const { dx, dy } = snapDeltaToGrid(enu.x - cell.cx, enu.y - cell.cy);
     // Mode RANGÉE : déplacement CONTRAINT à l'axe de la rangée (aucune composante en y) —
     // la même règle que `moveRowBy`, qui committera au relâchement.
     const plan = planGroupMove(st, members, dx, rowMode ? 0 : dy, { maxSnapM: GROUP_SNAP_M });
     if (!plan.ok) {
-      return rowMode
+      return direPartage(ctx, rowMode
         ? 'La rangée ne tient pas à cet endroit — rien ne bougera.'
-        : 'Le groupe entier ne tient pas à cet endroit — rien ne bougera.';
+        : 'Le groupe entier ne tient pas à cet endroit — rien ne bougera.');
     }
     const occ = new Set(st.occupied);
     for (const i of plan.members) occ.delete(i);
@@ -2823,7 +2787,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
             dropHistoryPhoto(); // PV29 — un geste refusé n'est pas une action à annuler
             if (hadLatticePreview) renderCustomLayout(); // PV34 — l'aperçu est effacé AVANT le rouge
             flashRefusal(members); // PV29 — refus VISIBLE (rouge), rien n'a bougé
-            if (layoutNoteEl) layoutNoteEl.textContent = 'La rangée ne tient pas à cet endroit — rien n’a bougé.';
+            if (layoutNoteEl) layoutNoteEl.textContent = direPartage(ctx, 'La rangée ne tient pas à cet endroit — rien n’a bougé.');
           }
         } else if (selection.length > 1 && selection.includes(from)) {
           const res = moveGroup(ctx.layoutState, selection, dx, dy, { maxSnapM: GROUP_SNAP_M });
@@ -2836,13 +2800,13 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
             dropHistoryPhoto(); // PV29
             if (hadLatticePreview) renderCustomLayout(); // PV34
             flashRefusal(selection); // PV29
-            if (layoutNoteEl) layoutNoteEl.textContent = 'Le groupe entier ne tient pas à cet endroit — rien n’a bougé.';
+            if (layoutNoteEl) layoutNoteEl.textContent = direPartage(ctx, 'Le groupe entier ne tient pas à cet endroit — rien n’a bougé.');
           }
         } else {
           const res = movePanelToPoint(ctx.layoutState, from, enu.x, enu.y);
           if (res.ok && res.toIndex !== from) {
             setSelection([res.toIndex]); // PV29 — le panneau déplacé reste sélectionné
-            if (layoutNoteEl) layoutNoteEl.textContent = 'Panneau déplacé.';
+            if (layoutNoteEl) layoutNoteEl.textContent = direPoseAuPlusPres(ctx, enu.x, enu.y, 'Panneau déplacé.');
             renderCustomLayout();
             committed = true;
           } else {
@@ -2850,7 +2814,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
             if (hadLatticePreview) renderCustomLayout(); // PV34
             flashRefusal([from]); // PV29
             if (layoutNoteEl) {
-              layoutNoteEl.textContent = 'Aucun emplacement libre à cet endroit — le panneau est resté en place.';
+              layoutNoteEl.textContent = direPartage(ctx, 'Aucun emplacement libre à cet endroit — le panneau est resté en place.');
             }
           }
         }
@@ -2886,6 +2850,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
 
   // — Souris —
   map.on('mousedown', (e) => {
+    if (atelierEnLectureSeule()) return;
     // PV25 — Maj + glissé = rectangle de sélection (marquee) au lieu d'un déplacement.
     // PV29 — Alt = modificateur de SUPPRESSION (un clic nu sélectionne désormais).
     // PV34 — Ctrl/⌘ = modificateur de BASCULE (ajouter/retirer un panneau du groupe). On
@@ -2901,17 +2866,14 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   // sans mode à activer (le zoom au double-clic est déjà désactivé par l'entrée). C'est le
   // geste « prendre la rangée » : ensuite un glissé (ou les flèches) l'emmène en bloc.
   map.on('dblclick', (e) => {
-    if (!ctx.layoutMode || isObstacleMode() || !ctx.layoutState) return;
+    if (!ctx.layoutMode || isObstacleMode() || !ctx.layoutState || atelierEnLectureSeule()) return;
     const hit = layoutPanelAt(e.point);
     if (hit == null) return;
     if (selectRow(hit).length) e.preventDefault();
   });
   map.on('mousemove', (e) => {
     dernierPointSurvol = e.point; // ACAL553 — centre du collage
-    if (layoutDrag || marquee || lasso) {
-      moveLayoutDrag(e.point);
-      return;
-    }
+    if (layoutDrag || marquee || lasso) { moveLayoutDrag(e.point); return; }
     // W88 — survol : surligne (or) le panneau sous le curseur en mode disposition, sinon rien.
     if (!ctx.layoutMode || isObstacleMode() || !ctx.layoutState) return;
     setPanelHighlight(layoutPanelAt(e.point));
@@ -2923,13 +2885,8 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (!hadGesture) clearSelectionOnEmptyClick(e.point);
   });
 
-  /**
-   * PV34 — FILET DE SÉCURITÉ : `map.on('mouseup')` ne se déclenche que si le bouton est
-   * relâché AU-DESSUS de la carte. Un cadre tracé jusqu'au bord de l'écran — ou un
-   * groupe glissé hors du conteneur — laissait donc le geste COLLÉ au curseur (cadre
-   * orphelin, pan de carte encore désactivé) jusqu'au prochain clic. On termine le geste
-   * au relâchement, où qu'il ait lieu, avec le point ramené dans le repère de la carte.
-   */
+  // PV34 — FILET DE SÉCURITÉ : `map.on('mouseup')` ne se déclenche pas si le bouton est relâché
+  // hors de la carte ; le geste restait COLLÉ au curseur. On le termine où qu'il ait lieu.
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('mouseup', (ev: MouseEvent) => {
       if (!layoutDrag && !marquee && !lasso) return;
@@ -2964,12 +2921,8 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     renderLayoutPanel();
   }
 
-  // W80 — TOUCH : glissé-déplacer au DOIGT, miroir du chemin souris, gardé par layoutMode
-  // (via beginLayoutDrag). On ne saisit qu'à UN seul doigt (un pinch/zoom à deux doigts ne
-  // doit pas déplacer un panneau). preventDefault en touchmove neutralise le pan de la carte
-  // pendant qu'on glisse le panneau (parité avec dragPan.disable du chemin souris).
-  // W88 — un APPUI LONG (sans glissé) au doigt SUPPRIME le panneau saisi : un minuteur démarré
-  // à touchstart, annulé si le doigt bouge (glissé) ou se relève avant l'échéance (tap bref).
+  // W80 — TOUCH : glissé-déplacer au DOIGT, miroir du chemin souris (beginLayoutDrag), à UN seul
+  // doigt. W88 — un APPUI LONG sans glissé SUPPRIME le panneau saisi (minuteur annulé sinon).
   const LONG_PRESS_MS = 500;
   let longPressTimer: ReturnType<typeof setTimeout> | null = null;
   function cancelLongPress() {
@@ -2978,8 +2931,21 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       longPressTimer = null;
     }
   }
+  /** P101-00 — second doigt (ou geste coupé) : panneaux, cadre ou lasso rendus, rien n'est posé. */
+  function annulerGlisseDisposition() {
+    const d = layoutDrag;
+    if (!d && !marquee && !lasso && !emptyPress) return;
+    layoutDrag = null; marquee = null; lasso = null; emptyPress = null; latticePreviewPending = null; ctx.layoutSel = null;
+    hideMarquee(); hideLasso(); peindreSilhouette(map, null); afficherCauseGlisse(map, null);
+    rendreGlissePanneaux(d, { libres: freeState()?.panels, jeterPhoto: dropFreeHistory, repeindre: renderCustomLayout });
+    paintPreviewSelection(selection);
+    map.dragPan.enable(); map.getCanvas().style.cursor = '';
+    renderLayoutPanel();
+  }
+  map.on('touchcancel', () => { cancelLongPress(); annulerGlisseDisposition(); });
   map.on('touchstart', (e) => {
-    if (e.points && e.points.length > 1) return; // multi-touch (pinch) → pas un glissé panneau
+    if (e.points && e.points.length > 1) { cancelLongPress(); annulerGlisseDisposition(); return; } // multi-touch (pinch) → pas un glissé panneau, ni un appui long (P101-00)
+    if (atelierEnLectureSeule()) return;
     if (beginLayoutDrag(e.point)) {
       e.preventDefault();
       // W88 — appui long → suppression du panneau saisi (s'il n'a pas bougé entre-temps).
@@ -2992,12 +2958,9 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
           layoutDrag = null;
           map.dragPan.enable();
           map.getCanvas().style.cursor = '';
-          // PV31 — la photo prise à la saisie n'a servi à rien (le doigt n'a pas bougé) :
-          // on la retire, la suppression reprend la sienne.
+          // PV31 — la photo de la saisie n'a servi à rien : la suppression reprend la sienne.
           if (wasFreeGrab) dropFreeHistory();
-          // PV31 — en placement LIBRE, l'index saisi indexe la LISTE des panneaux libres,
-          // pas une cellule de lattice : l'appui long doit retirer le panneau LIBRE (le
-          // chemin lattice mutait silencieusement une occupation qui ne gouverne plus rien).
+          // PV31 — en placement LIBRE, l'index saisi indexe la liste des panneaux libres, pas une cellule.
           if (freeActive()) freeRemoveAt(cell);
           else removePanelInScene(cell);
         }
@@ -3005,7 +2968,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     }
   });
   map.on('touchmove', (e) => {
-    if (!layoutDrag && !marquee && !lasso) return;
+    if ((!layoutDrag && !marquee && !lasso) || (e.points?.length ?? 1) > 1) return; // P101-00
     e.preventDefault();
     moveLayoutDrag(e.point);
     if (layoutDrag?.moved) cancelLongPress(); // un glissé annule l'appui long (c'est un déplacement)

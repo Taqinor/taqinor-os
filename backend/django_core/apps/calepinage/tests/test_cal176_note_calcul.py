@@ -14,8 +14,8 @@ Ce qui est prouvé :
 * chaque hypothèse paraît avec sa source, et une source absente est AVOUÉE
   plutôt qu'inventée ;
 * aucune grandeur de coût (``prix_achat``, marge…) ne franchit la fabrique ;
-* l'empreinte d'entrée et la version du moteur sont dans la marge de CHAQUE
-  page, pas seulement sur la première.
+* la date du calcul est dans la marge de CHAQUE page, sans empreinte ni
+  version de moteur (P96-08).
 
 Run :
     python manage.py test apps.calepinage.tests.test_cal176_note_calcul -v2
@@ -181,7 +181,9 @@ class MiseEnPageTest(SimpleTestCase):
 
     def test_la_provenance_est_dans_la_marge_de_chaque_page(self):
         self.assertIn('@bottom-left', self.html)
-        self.assertIn('entrée abababababab', self.html)
+        # P96-08 : ni empreinte ni version de moteur dans la pièce remise.
+        for interne in ('abababababab', 'entrée ab', 'Version du moteur'):
+            self.assertNotIn(interne, self.html)
         self.assertIn('counter(page)', self.html)
 
     def test_les_sources_paraissent_a_cote_des_hypotheses(self):
@@ -198,6 +200,50 @@ class MiseEnPageTest(SimpleTestCase):
         html = _html_de_note_calcul(_construire_note_calcul(donnees, site=SITE))
         self.assertIn('<th>Production annuelle P90</th><td>—</td>', html)
 
+    def test_p102_03_la_chute_de_tension_avec_la_longueur_utilisee(self):
+        self.assertNotIn('Câbles et chutes de tension', self.html)
+        donnees = resultat()
+        cable = {'repere': 'W1', 'designation': 'Liaison DC', 'section_mm2': 6.0, 'longueur_m': 80.0,
+                 'chute_tension_pct': 1.42, 'chute_cible_pct': 1.5, 'chute_max_pct': 3.0, 'conforme': True}
+        # Longueur inconnue : la ligne est omise, jamais « 0,00 % ».
+        donnees['cables'] = [cable, dict(cable, repere='W2', longueur_m=0.0, chute_tension_pct=0.0)]
+        html = _html_de_note_calcul(_construire_note_calcul(donnees, site=SITE))
+        bloc = html.split('Câbles et chutes de tension', 1)[1].split('</table>', 1)[0]
+        for attendu in ('W1', 'Longueur utilisée', '80,0', '1,42'):
+            self.assertIn(attendu, bloc)
+        self.assertNotIn('W2', bloc)
+
+    def test_p95_14_jamais_un_tableau_de_pertes_vide(self):
+        def html(donnees):
+            return _html_de_note_calcul(_construire_note_calcul(donnees, site=SITE))
+
+        # Postes déclarés : le tableau d'avant.
+        self.assertIn('<h2>Pertes déclarées</h2>', self.html)
+        self.assertNotIn('Pertes retenues par la simulation', self.html)
+        # Aucun poste déclaré : les pertes comptées par la simulation, seulement elles.
+        donnees = resultat()
+        donnees['pertes'] = []
+        part_salissure, part_nulle, part_gain = 2.04, 0.0, 3.0
+        etape = {'gain': False, 'motif_omission': '', 'source': 'societe'}
+        donnees['cascade']['etapes'] = [
+            dict(etape, etape='salissure', libelle='Salissure', perte_pct=part_salissure),
+            dict(etape, etape='iam', libelle='Incidence', perte_pct=part_nulle),
+            dict(etape, etape='bifacial', libelle='Face arrière', perte_pct=part_gain, gain=True),
+            dict(etape, etape='spectral', libelle='Correction spectrale', perte_pct=None,
+                 motif_omission='Effet non modélisé.')]
+        retenues = html(donnees)
+        self.assertIn('<h2>Pertes retenues par la simulation</h2><table><tr><th>Poste</th><th>Part</th>'
+                      '<th>Source</th></tr><tr><td>Salissure</td><td>2,0', retenues)
+        self.assertIn('<td>réglage société</td></tr></table>', retenues)
+        for absent in ('Pertes déclarées', 'Incidence', 'Face arrière', 'Correction spectrale'):
+            self.assertNotIn(absent, retenues)
+        # Rien de compté, ou aucune cascade : aucun bloc.
+        for cascade in ({'etapes': []}, None):
+            donnees['cascade'] = cascade
+            vide = html(donnees)
+            self.assertNotIn('Pertes', vide)
+            self.assertIn('<h2>Production attendue</h2>', vide)
+
     def test_les_avertissements_et_la_source_du_repere_sont_en_clair(self):
         # Lot 69 D2/D3 : aucune clé technique, aucun point décimal imprimé.
         donnees = resultat()
@@ -213,6 +259,20 @@ class MiseEnPageTest(SimpleTestCase):
         self.assertIn('consommation par saison', html)
         self.assertIn('×1,2', html)
         self.assertIn('coordonnées GPS du lead', html)
+
+    def test_p96_05_un_avertissement_pour_l_equipe_ne_s_imprime_pas(self):
+        donnees = resultat()
+        donnees['avertissements'] = [
+            'Longueur de chaîne calculée 6 contre 11 à la conception '
+            '(écart -5) — information : le devis n’est pas modifié.']
+        html = _html_de_note_calcul(_construire_note_calcul(donnees, site=SITE))
+        self.assertNotIn('devis', html)
+        from ..services.rapport.champs_lisibles import motif_pour_le_client
+
+        self.assertEqual(
+            motif_pour_le_client('Aucune batterie. À renseigner : Stratégie.'),
+            'Aucune batterie.')
+        self.assertNotIn('Avertissements du calcul', html)
 
     def test_le_pied_de_page_est_a_l_heure_du_maroc_et_les_milliers_espaces(self):
         from ..services import note_calcul

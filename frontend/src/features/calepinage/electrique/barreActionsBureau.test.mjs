@@ -163,6 +163,15 @@ test('R44-1 / ACAL2118 — à 820, la valeur du câble passe à la ligne et barr
   assert.ok(statut >= finLegende, `la note d’état (bas ${statut}) recouvre la légende (haut ${finLegende})`)
 })
 
+test('P101-06 — à 1 024 de large, la note d’état reste au-dessus de la barre et sous la moitié de la carte', () => {
+  const media = lireBlocs(css).filter((b) => b.selecteur === '@media (min-width: 1024px) and (max-width: 1279px)')
+    .flatMap((b) => b.enfants).filter((r) => r.selecteur.includes("[data-etape='electrique']") && r.selecteur.endsWith(':not(:has(.cel-barre-message)) .cal-coque-statut'))
+  assert.equal(media.length, 1)
+  const bas = media[0].declarations.bottom.replace(/^calc\(|\)$/g, '').split('+').reduce((s, v) => s + px(v.trim()), 0)
+  assert.ok(bas >= 28 + 56 + 12 + 104, `la note d’état (bas ${bas}) recouvre la barre en deux rangées`)
+  assert.ok(bas + 82 < 768 / 2, `la note d’état (haut ${bas + 82}) dépasse la moitié de la carte : elle serait comptée en marge haute`)
+})
+
 // R45-3 (rejeu 10, 820 × 1 180) — la rangée unique qui défile gardait ses derniers boutons SOUS le panneau droit.
 test('R45-3 — à 820, la barre d’actions s’arrête au bord du panneau : ses boutons passent à la ligne, aucun ne défile dessous', () => {
   const outils = regle(reglesTabletteElectrique(), '.cel-barre-outils')
@@ -230,4 +239,42 @@ test('R44-3 — sur un téléphone court, la bulle de l’étape Toit garde son 
   assert.equal(texte['clip-path'], 'inset(50%)')
   assert.notEqual(texte.display, 'none')
   assert.equal(media.enfants.find((r) => r.selecteur.endsWith('.cal-toit-bulle')).declarations.top, '8px')
+})
+
+/* Lot 73 — gardes du pied de Résultats (feuilles 50, 54 et 56), sorties de themeAtelier.test.mjs (fichier mur). */
+const feuilleRes = (chemin) => readFileSync(new URL(`../../../styles/${chemin}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\r\n/g, '\n')
+const auTelephoneRes = (selecteur) => Object.assign({}, ...reglesTelephone().filter((b) => b.selecteur === selecteur).map((b) => b.declarations))
+
+// Lot 73 — 768 × 1024 : le pied (conteneur `cal-pied` de hauteur bornée, feuille 50) passe à la ligne sous 1 100 px, plus de colonne d'un mot par ligne (feuille 56).
+test('Lot 73 : le pied de Résultats est un conteneur borné et s’empile par requête de conteneur', () => {
+  assert.ok(feuilleRes('calepinage/50-coque-atelier.css').includes('container: cal-pied / inline-size; max-height: 40dvh; overflow-y: auto') && feuilleRes('calepinage/56-coque-responsive.css').includes('@container cal-pied (max-width: 1099px)'))
+})
+
+// Lot 73 — la requête de conteneur du pied (`flex-direction: row`) précède le bloc téléphone : à égalité de spécificité la dernière gagne, le téléphone garde sa colonne.
+test('Lot 73 : l’ordre des règles du pied — le bloc téléphone (colonne) vient après les @container cal-pied', () => {
+  const css = feuilleRes('calepinage/56-coque-responsive.css').replace(/\r\n/g, '\n')
+  const colonne = css.indexOf('@media (max-width: 639px) {\n  .cal-res-pied { flex-direction: column')
+  assert.ok(colonne > 0 && css.lastIndexOf('@container cal-pied (max-width: 1099px)') < colonne && css.lastIndexOf('@container cal-pied (max-width: 699px)') < colonne)
+  assert.equal(auTelephoneRes('.cal-res-pied > .cal-res-pied-ligne').flex, 'none')
+})
+
+// P101-12 — le pied non épinglé vaut du téléphone à la tablette (moins de 1 280 de large OU moins de 760 de haut) : ses règles vivent dans ce bloc.
+const SEUIL_PIED_LIBRE = '@media (max-width: 1279px), (max-height: 759px)'
+const auPiedLibreRes = (selecteur) => Object.assign({}, ...lireBlocs(css).filter((b) => b.selecteur === SEUIL_PIED_LIBRE).flatMap((b) => b.enfants)
+  .filter((b) => b.selecteur === selecteur).map((b) => b.declarations))
+
+// Lot 73 — 390 × 844 : le pied de Résultats suit le contenu (la colonne centrale défile, le pied n'est plus épinglé) et chacun des 12 mois garde 44 px de large (la rangée défile).
+test('Lot 73 : téléphone, le pied de Résultats n’est pas épinglé et les 12 mois gardent 44 px', () => {
+  const r = "[data-etape='resultats']"
+  const [centre, plein, pied] = ['centre', 'plein', 'plein-pied'].map((zone) => `.cal-coque${r} .cal-coque-${zone}`)
+  assert.equal(auPiedLibreRes(centre)['overflow-y'], 'auto')
+  assert.deepEqual([auPiedLibreRes(plein).flex, auPiedLibreRes(plein).overflow], ['none', 'visible'])
+  assert.deepEqual([auPiedLibreRes(pied)['max-height'], auPiedLibreRes(pied).overflow], ['none', 'visible'])
+  // Aucun bloc « téléphone » ne défait ces règles : à 390 px elles s'appliquent telles quelles.
+  assert.equal(auTelephoneRes(centre)['overflow-y'] ?? 'auto', 'auto')
+  assert.deepEqual([auTelephoneRes(plein).flex ?? 'none', auTelephoneRes(plein).overflow ?? 'visible'], ['none', 'visible'])
+  assert.deepEqual([auTelephoneRes(pied)['max-height'] ?? 'none', auTelephoneRes(pied).overflow ?? 'visible'], ['none', 'visible'])
+  assert.equal(auTelephoneRes('.cal-res-defile')['overflow-x'], 'auto')
+  assert.equal(auTelephoneRes('.cal-res-defile > .cal-res-graphe, .cal-res-defile > .cal-res-mois-noms')['min-width'], 'calc(36px + 12 * 44px)')
+  assert.ok(/\.cal-res-defile \{ display: contents; \}/.test(feuilleRes('calepinage/54-etape-resultats.css')))
 })

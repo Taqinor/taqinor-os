@@ -32,6 +32,7 @@ from django.test import SimpleTestCase, TestCase
 
 from apps.calepinage.services import pack_technique
 from apps.calepinage.services.pack_technique import SPEC_PIECES, _rendre_pieces
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 try:
     import fitz  # PyMuPDF
@@ -162,6 +163,13 @@ class DossierEtenduSimuleOuPasTest(SimpleTestCase):
             # ACAL237 — le plan de pose terrain, rendu à sa place.
             'plan_pose': lambda: pdf_de(1),
         }
+
+    def test_champ_au_sol_seul_le_plan_de_toiture_n_entre_pas(self):
+        self.calepinage.roof_layout = {'zones': [], 'poseSurfaces': [
+            {'id': 'champ-1', 'kind': 'sol', 'moduleWc': 550, 'engine': {'modules': 176}}]}
+        pieces, signalements = _rendre_pieces(self.calepinage, company='societe-essai', rendus=self.rendus_avant)
+        self.assertEqual([code for code, _l, _o, _p in pieces], ['planche', 'note_calcul', 'plan_masse', 'plan_pose'])
+        self.assertNotIn('toiture', ' '.join(signalements))
 
     def test_calepinage_simule_les_trois_pieces_neuves_entrent(self):
         rendus = dict(self.rendus_avant,

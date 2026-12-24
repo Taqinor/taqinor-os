@@ -16,10 +16,11 @@ from __future__ import annotations
 from decimal import Decimal
 from html import escape
 
-from . import (energie_kwh_fr, nombre_tel_que_servi, pourcentage_fr, puissance_kwc_fr,
+from . import (energie_kwh_fr, nombre_tel_que_servi, phrase_batterie_du_devis, pourcentage_fr, puissance_kwc_fr,
                valeur_au_chemin)
 from ..documents.libelles_document import LIBELLES, libelle, non_calcule
 from .champs_lisibles import motif_lisible
+from .pompage import cause_sans_volumes
 from .production import mention_borne_haute, texte_non_publie
 
 __all__ = ['CSS_SECTION', 'NON_CALCULEE', 'html_de_section', 'pourcentage']
@@ -124,17 +125,25 @@ def _motif_sans_verdict(resultat, langue='fr'):
                 libelle('syn_sans_chaine', langue))
 
 
-def _controles(resultat, langue='fr'):
+def _controles(resultat, langue='fr', bloquants=()):
     verdicts = [v for v in (resultat.get('electrique') or {}).get('verdicts')
                 or () if isinstance(v, dict)]
-    if not verdicts:
-        return _valeur(None, _motif_sans_verdict(resultat, langue),
-                       langue=langue, code='syn_controles')
     faux = [str(v.get('libelle') or v.get('code') or '—') for v in verdicts
             if v.get('conforme') is False]
+    # P96-16 — les mêmes blocages que l'écran ; les tensions et courants ne
+    # sont repris que si aucun verdict ne les nomme déjà (pas de doublon).
+    faux += [c['libelle'] for c in bloquants or ()
+             if not faux or c['code'] in _BLOCAGES_HORS_VERDICTS]
+    if not faux and not verdicts:
+        return _valeur(None, _motif_sans_verdict(resultat, langue),
+                       langue=langue, code='syn_controles')
     if not faux:
         return libelle('syn_aucun_controle', langue)
     return '<br>'.join(escape(libelle_) for libelle_ in faux)
+
+
+#: Les contrôles de l'écran qu'aucun verdict moteur ne porte.
+_BLOCAGES_HORS_VERDICTS = ('orientation_mppt', 'chutes_tension', 'terre_protections')
 
 
 #: Le libellé de la ligne où chaque grandeur servie s'imprime (l'accord de
@@ -230,27 +239,23 @@ def _taux(autoconsommation, cle, langue='fr'):
                    else 'syn_autoconso')
 
 
-def _ligne_volume(bloc, volumes, motif, langue='fr'):
-    """Revue 12 — ``m3_jour_plat`` est le calcul PLAT (débit × heures) : il
-    ignore l'irradiation et le plafond du forage. La synthèse n'imprime donc
-    jamais un autre chiffre que la section Pompage (qui imprime
-    ``m3_mois_pvgis`` d'abord, ``m3_mois_plat`` à défaut) : série physique
-    servie ou plafond atteint ⇒ renvoi à la section, sans chiffre ; seul le
-    plat servi ⇒ le m³/jour plat, étiqueté comme tel (m3_mois_plat ÷ jours).
+def _ligne_volume(volumes, motif, langue='fr'):
+    """D-ACAL-320 (22/12/2026) — la synthèse dit la même chose que la section
+    Pompage, jamais un autre chiffre : série physique (``m3_mois_pvgis``)
+    servie ⇒ renvoi à la section, sans chiffre ; sinon « non calculé » avec
+    la cause de la section (``pompage.cause_sans_volumes``). Le m³/jour du
+    calcul PLAT (débit × heures, ``m3_jour_plat``) n'est jamais imprimé.
     """
-    if not bloc or not volumes:
+    if not volumes.get('m3_mois_pvgis'):
         return _ligne('syn_volume_jour', _valeur(
-            None, motif, langue=langue, code='syn_volume_jour'), langue)
+            None, motif or cause_sans_volumes(volumes, langue) or None,
+            langue=langue, code='syn_volume_jour'), langue)
     renvoi = libelle('syn_renvoi_volumes', langue)
     if volumes.get('plafond_atteint'):
         return _ligne('syn_volume_jour', non_calcule(
             'syn_volume_jour', langue) + ' — %s' % escape(
             libelle('syn_plafond_atteint', langue) + renvoi), langue)
-    if volumes.get('m3_mois_pvgis'):
-        return _ligne('syn_volume', escape(renvoi), langue)
-    return _ligne('syn_volume_jour_plat', _valeur(
-        volumes.get('m3_jour_plat'), unite=libelle('syn_m3_jour', langue),
-        langue=langue, code='syn_volume_jour_plat'), langue)
+    return _ligne('syn_volume', escape(renvoi), langue)
 
 
 def _lignes_pompage(contexte, pose, pertes):
@@ -279,12 +284,13 @@ def _lignes_pompage(contexte, pose, pertes):
                                     code='syn_debit'), langue),
         _ligne('syn_hmt', _valeur(hmt.get('hmt_m'), motif, unite=' m',
                                   langue=langue), langue),
-        _ligne_volume(bloc, volumes, motif, langue),
+        _ligne_volume(volumes, motif, langue),
         *([] if contexte.get('sans_simulation') else [
             _ligne('syn_pertes', _valeur(pertes, unite=' %', langue=langue,
                                          code='syn_pertes'), langue),
             _ligne('syn_controles',
-                   _controles(contexte.get('resultat') or {}, langue),
+                   _controles(contexte.get('resultat') or {}, langue,
+                              contexte.get('controles_bloquants')),
                    langue)]),
     ]
 
@@ -356,6 +362,10 @@ def html_de_section(contexte):
     total = (resultat.get('production') or {}).get('total') or {}
     autoconso = resultat.get('autoconsommation')
     pertes = (resultat.get('cascade') or {}).get('total_pct')
+    couverture = _taux(autoconso, 'taux_couverture', langue)
+    sans_celle_du_devis = phrase_batterie_du_devis(resultat)  # P94-02
+    if sans_celle_du_devis:
+        couverture += '<span class="detail">%s</span>' % sans_celle_du_devis
     lignes = [
         _ligne('syn_kwc', _kwc_pose(resultat, pose, langue), langue),
         _ligne('syn_modules', _modules_poses(resultat, pose, langue), langue),
@@ -368,10 +378,10 @@ def html_de_section(contexte):
         _ligne('syn_pr', _quantile(total, 'performance_ratio', '', langue),
                langue),
         _ligne('syn_pertes', _pertes_totales(pertes, total, langue), langue),
-        _ligne('syn_controles', _controles(resultat, langue), langue),
+        _ligne('syn_controles', _controles(
+            resultat, langue, contexte.get('controles_bloquants')), langue),
         _ligne('syn_ecart', _ecart(resultat, langue), langue),
-        _ligne('syn_couverture', _taux(autoconso, 'taux_couverture', langue),
-               langue),
+        _ligne('syn_couverture', couverture, langue),
         _ligne('syn_autoconso',
                _taux(autoconso, 'taux_autoconsommation', langue), langue),
     ]

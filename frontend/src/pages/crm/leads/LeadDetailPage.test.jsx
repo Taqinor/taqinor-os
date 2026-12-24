@@ -5,7 +5,7 @@
 //
 // Run : npx vitest run src/pages/crm/leads/LeadDetailPage.test.jsx
 import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { render, screen, act } from '@testing-library/react'
+import { render, screen, act, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { mockMatchMedia } from '../../../test/matchMedia'
 
@@ -28,7 +28,11 @@ vi.mock('../../../api/ventesApi', async (importOriginal) =>
 // La fiche elle-même est hors sujet : seul compte ce que la PAGE fait du
 // refus que la fiche lui remonte (`onSigneRefuse`).
 vi.mock('../../../features/crm/workspace/LeadWorkspace', () => ({
-  default: (props) => { etat.props = props; return <div data-testid="lead-workspace" /> },
+  default: (props) => { etat.props = props; return (
+    <div data-testid="lead-workspace">
+      <div data-nav-id="pro"><button type="button" data-field-anchor="lf-jours-ouverture">Jours d'ouverture</button></div>
+    </div>
+  ) },
 }))
 vi.mock('../../../features/uxviews/FavoriButton', () => ({ default: () => null }))
 
@@ -101,5 +105,17 @@ describe('LeadDetailPage — AERR112 lecture en panne', () => {
     crmApi.getLead.mockRejectedValueOnce({ response: { status: 404 } })
     monter()
     expect(await screen.findByText('Lead introuvable')).toBeInTheDocument()
+  })
+})
+
+describe('LeadDetailPage — lot 73 (P87-4) lien « ?champ= »', () => {
+  it('la fiche s’ouvre sur le champ nommé par le refus', async () => {
+    Element.prototype.scrollIntoView = () => {}
+    render(
+      <MemoryRouter initialEntries={['/crm/leads/12?champ=jours_ouverture']}>
+        <Routes><Route path="/crm/leads/:id" element={<LeadDetailPage />} /></Routes>
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.getByRole('button', { name: "Jours d'ouverture" })).toHaveFocus())
   })
 })

@@ -39,7 +39,9 @@ CHAMPS_IMPOSES = ('nb_panneaux', 'panneau_produit_id', 'onduleur_produit_id',
 
 #: Seuil « recommander ET signaler » (décision du 23/10, > 120 panneaux).
 PANNEAUX_A_SIGNALER = 120
-#: La borne publiée de ``DevisAutoRequest.nb_panneaux``.
+CODE_PANNEAUX_NOMBREUX = 'panneaux_nombreux'
+#: La borne publiée de ``DevisAutoRequest.nb_panneaux`` : elle juge un nombre TAPÉ, jamais une pose réelle ni
+#: une taille calculée (P100-03 : celles-là vont au plafond dur ``dimensionnement.MAX_PANNEAUX_BALAYAGE``).
 NB_PANNEAUX_MAX = 200
 RATIO_DC_AC = (0.8, 1.4)
 
@@ -283,8 +285,9 @@ def _fmt(valeur):
     return fmt(valeur)
 
 
-def _refuser_modes(imposes, *, target_kwc, scenario, lead):
-    """Les règles d'entrée du mode imposé — refus 409 nommant le champ."""
+def _refuser_modes(imposes, *, target_kwc, scenario, lead, nb_de_la_pose=None):
+    """Les règles d'entrée du mode imposé — refus 409 nommant le champ. ``nb_de_la_pose`` : voir
+    :func:`preparer_imposition`."""
     marche = (getattr(lead, 'type_installation', '') or '').strip().lower()
     if marche and marche != 'residentiel':
         raise AutoDevisError(
@@ -295,7 +298,14 @@ def _refuser_modes(imposes, *, target_kwc, scenario, lead):
         raise AutoDevisError(
             'Composition imposée : indiquez le nombre de panneaux.',
             field='nb_panneaux')
-    if not 1 <= int(imposes['nb_panneaux']) <= NB_PANNEAUX_MAX:
+    nb = int(imposes['nb_panneaux'])
+    if nb_de_la_pose and nb == nb_de_la_pose:
+        from apps.ventes.dimensionnement import MAX_PANNEAUX_BALAYAGE
+        if nb > MAX_PANNEAUX_BALAYAGE:
+            raise AutoDevisError(
+                'Installation de %d panneaux : le calcul automatique va jusqu\'à %d panneaux au plus. '
+                'Faites une étude sur mesure.' % (nb, MAX_PANNEAUX_BALAYAGE), field='nb_panneaux')
+    elif not 1 <= nb <= NB_PANNEAUX_MAX:
         # Borne de ``DevisAutoRequest`` ; le dry-run (``devis/composition/``)
         # publie une borne plus large et passe aussi par ici.
         raise AutoDevisError(
@@ -556,13 +566,18 @@ def _controle_a_blanc(company, *, lead, imposition, hors_reseau, phase_lead,
 
 def preparer_imposition(*, company, lead, imposes, scenario=None,
                         target_kwc=None, user=None, hors_reseau=False,
-                        pose_cablee=None):
+                        pose_cablee=None, nb_de_la_pose=None):
     """Résout et contrôle une composition imposée SANS rien écrire : rend
     ``(Imposition, alertes, phase du lead, hors réseau)``. Partagée par la
     création (:func:`build_devis_auto_impose`) et le dry-run
     ``POST devis/composition/`` (règle U3 : l'aperçu et la création composent
     le même kit). Sans lead (dry-run), ``hors_reseau`` vient de l'appelant et
-    aucune phase n'est déclarée."""
+    aucune phase n'est déclarée.
+
+    ``nb_de_la_pose`` (ACAL2175, P100-03) : le compte que PERSONNE n'a tapé — posé, relu du calepinage par le
+    moteur, ou calculé par le moteur pour un matériel désigné ; ou celui de la version que le brouillon suit —
+    jamais lu d'une requête. :data:`NB_PANNEAUX_MAX` ne le refuse pas : il va jusqu'au plafond dur (2 000,
+    fondateur 23/10) et l'alerte ``panneaux_nombreux`` le signale ; tout autre nombre reste borné."""
     from django.utils import timezone
 
     from apps.ventes.domain import resolution_catalogue as rc
@@ -571,7 +586,7 @@ def preparer_imposition(*, company, lead, imposes, scenario=None,
     alertes = []
     demande = (scenario or '').strip().lower()
     marche = _refuser_modes(imposes, target_kwc=target_kwc, scenario=demande,
-                            lead=lead)
+                            lead=lead, nb_de_la_pose=nb_de_la_pose)
     if lead is not None and not marche:
         _alerter(alertes, 'type_installation_suppose', (
             "Type d'installation non renseigné sur le lead : résidentiel "
@@ -610,9 +625,10 @@ def preparer_imposition(*, company, lead, imposes, scenario=None,
             ': choisissez un autre panneau.' % panneau.produit.nom,
             field='panneau_produit_id')
     if nb > PANNEAUX_A_SIGNALER:
-        _alerter(alertes, 'panneaux_nombreux', (
-            '%d panneaux imposés : au-delà de %d, vérifiez la surface de toit '
-            'et recommandez une visite technique.' % (nb, PANNEAUX_A_SIGNALER)))
+        _alerter(alertes, CODE_PANNEAUX_NOMBREUX, (
+            '%d panneaux%s : au-delà de %d, vérifiez la surface de toit '
+            'et recommandez une visite technique.' % (
+                nb, '' if nb == nb_de_la_pose else ' imposés', PANNEAUX_A_SIGNALER)))
 
     resume = '%d panneaux' % nb
     if onduleur is not None:

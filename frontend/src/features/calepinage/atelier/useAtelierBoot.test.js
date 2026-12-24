@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
+import { createElement } from 'react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { fallbackPerKwc } from '@rooflib/productionEngine'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -11,6 +13,8 @@ import {
   demanderPlanSurfaceDepuis, // J1
   pousserAffectationAtelier, // L66R-G1-02
 } from './useAtelierBoot'
+import ventesApi from '../../../api/ventesApi'
+import { useResolutionDevis, RAISON_LECTURE_SEULE_DROIT } from './useResolutionDevis'
 import { reglagesAtelierDesParametres, httpMessage } from './contexteAtelier' // ACAL1754
 import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422
 import { resolveImageryProvider } from '@rooflib/roofConfig' // ACAL1754 — le résolveur de la carte, lu tel quel
@@ -105,6 +109,34 @@ describe('ACAL1421 — `imagery` passé à initRoofToolPro8', () => {
     } finally {
       window.__taqinorRoofBooted = false
     }
+  })
+
+  // E10 — un appel du catalogue INTERROMPU (requête annulée) n'est pas un échec : pas de bandeau « indisponible ».
+  // Seul un vrai échec (refus servi, réseau sans réponse après relance) le pose.
+  it('catalogue des modules : requête annulée ⇒ aucun bandeau ; refus servi ⇒ bandeau posé', async () => {
+    const rien = () => {}
+    const demarrer = async (rejet) => {
+      initRoofToolPro8.mockClear()
+      calepinageApi.calepinages.designContext = vi.fn(() => Promise.resolve({ data: { ...CTX, carte: { available: true, maptilerKey: 'K' } } }))
+      calepinageApi.calepinages.modulesDisponibles = vi.fn(() => Promise.reject(rejet))
+      calepinageApi.calepinages.brouillon = vi.fn(() => Promise.resolve({ data: null }))
+      calepinageApi.parametres.get.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage'))
+      window.__taqinorRoofBooted = false
+      const setCatalogueIndisponible = vi.fn()
+      renderHook(() => useAtelierBoot({
+        cibleId: '2046', calepinageId: 2046, estCalepinage: true, builderApi: { current: null }, reducedMotion: false,
+        setBrouillonPropose: rien, setBuilderApiActuel: rien, setBuilderReady: rien, setContexte: rien,
+        setCatalogueIndisponible, setContourMessage: rien, setHashBaseBrouillon: rien, setLead: rien,
+        setLoadError: rien, setStatus: rien, setSceneHydratee: rien, setRepereErreur: rien,
+      }))
+      await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalledTimes(1))
+      window.__taqinorRoofBooted = false
+      return setCatalogueIndisponible
+    }
+    const annule = await demarrer({ code: 'ERR_CANCELED', name: 'CanceledError', message: 'canceled' })
+    expect(annule).not.toHaveBeenCalled()
+    const refuse = await demarrer({ response: { status: 403 } })
+    expect(refuse).toHaveBeenCalledWith(true)
   })
 
   it('société muette (réglages illisibles ou sans pays) : AUCUN contexte, le fond satellite historique ne change pas', () => {
@@ -215,6 +247,12 @@ describe('R2-03 / R2-20', () => {
     for (const code of [500, 502, 418]) expect(httpMessage(code, {})).not.toMatch(/\d/)
     expect(httpMessage(502, {})).toBe('Le serveur ne répond pas pour le moment : réessayez dans un instant.')
     expect(httpMessage(418, {})).toBe('Le devis n’a pas pu être créé : réessayez dans un instant.')
+  })
+
+  // R105-10 — une session expirée se dit, sans parler d’un devis ni d’un numéro.
+  it('httpMessage : un 401 dit la session expirée et le travail gardé', () => {
+    expect(httpMessage(401, { detail: 'Token is invalid or expired' }))
+      .toBe('Votre session a expiré : reconnectez-vous, votre travail est gardé.')
   })
 
   it('boot d’un calepinage : la ligne d’état d’un 404 ou d’un 500 ne porte aucun numéro', async () => {
@@ -839,9 +877,9 @@ describe('demanderPlanSurfaceDepuis — contour tracé tourné selon l’azimut 
     moduleLongM: 2.278, moduleCourtM: 1.134, moduleWc: 720, tiltDeg: 25, modulesParTable: 1,
   }
   const etendue = (points, i) => Math.max(...points.map((p) => p[i])) - Math.min(...points.map((p) => p[i]))
-  const demandePour = async (surface) => {
+  const demandePour = async (surface, partage) => {
     calepinageApi.moteur = { pose: vi.fn(() => Promise.resolve({ data: { total_modules: 1 } })) }
-    await demanderPlanSurfaceDepuis({ geometrie: { pin: { lat: 33.57 } } })(surface)
+    await demanderPlanSurfaceDepuis({ geometrie: { pin: { lat: 33.57 } } })(surface, partage)
     return calepinageApi.moteur.pose.mock.calls[0][0].demande
   }
 
@@ -853,6 +891,24 @@ describe('demanderPlanSurfaceDepuis — contour tracé tourné selon l’azimut 
       expect(demande.surfaces[0].contour).toEqual(demande.contour)
       expect(demande.surfaces[0].azimut_deg).toBe(az)
     })
+
+  it('dix modules par table : côte à côte au sol, dans la pente pour une ombrière', async () => {
+    const sol = await demandePour({ ...CHAMP, modulesParTable: 10 })
+    expect(sol.kits[0]).toMatchObject({ modules_par_table: 1, modules_par_rang: 10 })
+    const ombriere = await demandePour({ ...CHAMP, kind: 'ombriere', modulesParTable: 2 })
+    expect(ombriere.kits[0].modules_par_table).toBe(2)
+    expect(ombriere.kits[0]).not.toHaveProperty('modules_par_rang')
+  })
+
+  it('P102-01 — la partie commune avec un pan part en zone interdite, tournée comme le contour', async () => {
+    const partage = { phrase: 'dite par l’atelier', morceauxM: [[[0, -5], [20, -5], [20, 5], [0, 5]]] }
+    const sud = await demandePour({ ...CHAMP, rowAzimuthDeg: 180 }, partage)
+    expect(sud.zones).toEqual([{ repere: 'PARTIE-COMMUNE-1', nature: 'INTERDITE', sommets: partage.morceauxM[0], hauteur_m: null, retrait_m: 0 }])
+    const est = await demandePour({ ...CHAMP, rowAzimuthDeg: 90 }, partage)
+    // la partie commune est la moitié est du champ : ses deux coins est restent ceux du contour tourné
+    expect(est.zones[0].sommets.slice(1, 3)).toEqual(est.contour.slice(1, 3))
+    expect((await demandePour({ ...CHAMP, rowAzimuthDeg: 90 })).zones).toEqual([])
+  })
 
   it('plein sud (180°) : le contour tracé part tel quel', async () => {
     const demande = await demandePour({ ...CHAMP, rowAzimuthDeg: 180 })
@@ -917,5 +973,105 @@ describe('L66R-G1-02 — la teinte des chaînes au démarrage de l’atelier', (
   it('conception en recalcul : aucune teinte tirée de chaînes qui vont changer seules', async () => {
     const enRecalcul = { ...servi, conception: { ...(servi.conception ?? {}), en_recalcul: true } }
     expect(await pousser(enRecalcul)).toHaveBeenCalledWith(null, 'chaine')
+  })
+})
+
+describe('ACAL2155 — raisonDeRelance : la cause servie de la simulation qui repart', () => {
+  it('nomme le motif servi quand la simulation est périmée ; sans motif ou à jour : rien (phrase générale)', async () => {
+    const { raisonDeRelance } = await import('./simulationFraiche')
+    expect(raisonDeRelance({ simulation_perimee: true, motif: 'le matériel a changé depuis le dernier calcul' }))
+      .toBe('La simulation est repartie d’elle-même : le matériel a changé depuis le dernier calcul.')
+    expect(raisonDeRelance({ simulation_perimee: true, motif: '' })).toBeNull()
+    expect(raisonDeRelance({ simulation_perimee: false, motif: 'le matériel a changé' })).toBeNull()
+    expect(raisonDeRelance(null)).toBeNull()
+    expect(raisonDeRelance({ simulation_perimee: true, motif: 'Simulation périmée : le matériel a changé.' }))
+      .toBe('La simulation est repartie d’elle-même : le matériel a changé.')
+  })
+})
+
+describe('ACAL2155 — cartesGuide : la péremption de la simulation, lue sur le même signal que Résultats', () => {
+  it('simulation en cours ⇒ « en_cours » ; conception du lead en recalcul seule ⇒ dite comme telle ; sinon « a_relancer » ; le plan de pose reste prêt', async () => {
+    const { cartesGuide } = await import('../documents/cartesGuide')
+    const motif = 'Note de calcul : simulation périmée : le matériel a changé depuis le calcul du 22/12/2026.'
+    const servi = [{ code: 'plan_pose_pdf', disponible: true, format: 'pdf' }, { code: 'note_calcul_pdf', disponible: false, motif_indisponible: motif, format: 'pdf' }, { code: 'dxf', disponible: true, format: 'dxf' }]
+    const docs = [{ code: 'plan_cablage', disponible: true }, { code: 'rapport_etude', disponible: false, manque: [{ libelle: 'Simulation à jour de la conception enregistrée' }] }]
+    const par = (cause, simulationEnCours = false) => Object.fromEntries(cartesGuide(docs, servi, { chainesDansLeDxf: false, enRecalcul: false, causeSansChaine: cause, simulationEnCours }).map((c) => [c.cle, c]))
+    const recalcul = par('en_recalcul')
+    expect([recalcul.schema.mention, recalcul.dxf.mention]).toEqual(['Provisoire — conception en recalcul', 'Provisoire — conception en recalcul'])
+    expect([recalcul.note_calcul.simulation, recalcul.rapport_etude.simulation]).toEqual(['conception_en_recalcul', 'conception_en_recalcul']); expect([par(null, true).note_calcul.simulation, par('en_recalcul', true).rapport_etude.simulation]).toEqual(['en_cours', 'en_cours'])
+    expect([recalcul.plan_pose.mention, recalcul.plan_pose.simulation]).toEqual([undefined, undefined]); expect(par('sans_affectation').note_calcul.simulation).toBe('a_relancer')
+  })
+})
+
+describe('useResolutionDevis — la route devis résout le calepinage lié (ACAL37)', () => {
+  const monter = (url = '/ventes/devis/7/design') => renderHook(() => useResolutionDevis(), {
+    wrapper: ({ children }) => createElement(MemoryRouter, { initialEntries: [url] },
+      createElement(Routes, null,
+        createElement(Route, { path: '/ventes/devis/:id/design', element: children }),
+        createElement(Route, { path: '/sans-devis', element: children }))),
+  })
+
+  it('aucun devis dans l’URL ⇒ le dit, sans appel', () => {
+    const { result } = monter('/sans-devis')
+    expect(result.current.resolution).toEqual({ calepinageId: null, erreur: 'Aucun devis indiqué.' })
+  })
+
+  it('résout le calepinage lié à CE devis', async () => {
+    calepinageApi.calepinages.depuisModele = vi.fn(() => Promise.resolve({ data: { id: 31, devis: { id: 7 } } }))
+    const { result } = monter()
+    await waitFor(() => expect(result.current.resolution).toEqual({ calepinageId: 31, erreur: null }))
+    expect(result.current.devisId).toBe('7')
+    expect(calepinageApi.calepinages.depuisModele.mock.calls[0][0]).toEqual({ devis_id: 7 })
+  })
+
+  it('404 sans détail ⇒ « Devis introuvable. »', async () => {
+    calepinageApi.calepinages.depuisModele = vi.fn(() => Promise.reject({ response: { status: 404 } }))
+    const { result } = monter()
+    await waitFor(() => expect(result.current.resolution.erreur).toBe('Devis introuvable.'))
+  })
+
+  it('403 ⇒ le calepinage lu sur la fiche devis, en lecture seule', async () => {
+    calepinageApi.calepinages.depuisModele = vi.fn(() => Promise.reject({ response: { status: 403 } }))
+    const lire = vi.spyOn(ventesApi, 'getDevisById').mockResolvedValue({ data: { calepinage: { id: 44 } } })
+    const { result } = monter()
+    await waitFor(() => expect(result.current.resolution).toEqual({ calepinageId: 44, erreur: null, lectureSeule: true }))
+    expect(RAISON_LECTURE_SEULE_DROIT).toMatch(/^Lecture seule/)
+    lire.mockRestore()
+  })
+})
+
+describe('Bandeau de position — une fois le toit tracé, la phrase ne dit plus « avant de le tracer »', () => {
+  const phrase = async () => (await import('./contexteAtelier')).phraseSiteNonLocalise('Casablanca (ville de référence)')
+  const AVANT = 'Position approximative : centre de Casablanca. Placez le repère sur le toit : « Localiser », ou zoomez jusqu’au toit avant de le tracer.'
+  const APRES = 'Position approximative : le calcul se fait au centre de Casablanca, pas sur le toit tracé. Placez le repère sur le toit : « Localiser ».'
+
+  it('le tracé rend le bandeau à jour (nouveau rendu de la page), le démontage le remet', async () => {
+    calepinageApi.calepinages.designContext = vi.fn(() => new Promise(() => {}))
+    const liste = document.createElement('ul')
+    liste.id = 'rp9-areas-list'
+    liste.innerHTML = '<li data-area-row="a">Zone 1 — à tracer</li>'
+    document.body.appendChild(liste)
+    window.__taqinorRoofBooted = false
+    const rien = () => {}
+    const ctx = {
+      cibleId: '2046', calepinageId: 2046, estCalepinage: true, builderApi: { current: null }, reducedMotion: false,
+      setBrouillonPropose: rien, setBuilderApiActuel: rien, setBuilderReady: rien, setContexte: rien,
+      setCatalogueIndisponible: rien, setContourMessage: rien, setHashBaseBrouillon: rien, setLead: rien,
+      setLoadError: rien, setStatus: rien, setSceneHydratee: rien, setRepereErreur: rien,
+    }
+    try {
+      let rendus = 0
+      const { unmount } = renderHook(() => { rendus += 1; return useAtelierBoot(ctx) })
+      expect(await phrase()).toBe(AVANT)
+      const avant = rendus
+      await act(async () => { liste.firstElementChild.textContent = 'Zone 1 — 84 m²' })
+      await waitFor(() => expect(rendus).toBeGreaterThan(avant))
+      expect(await phrase()).toBe(APRES)
+      unmount()
+      expect(await phrase()).toBe(AVANT)
+    } finally {
+      liste.remove()
+      window.__taqinorRoofBooted = false
+    }
   })
 })

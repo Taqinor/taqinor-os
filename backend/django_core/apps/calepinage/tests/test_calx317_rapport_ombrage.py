@@ -33,11 +33,13 @@ Run (essais purs) :
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 
 from apps.calepinage.services import rapport_ombrage
 from apps.calepinage.services.rapport import RapportRefuse
 from apps.calepinage.models import Calepinage
 from .test_api_liste import BaseApiCalepinage, url_detail
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 MATRICE_12X24 = [[0.6] * 24 for _ in range(12)]
 
@@ -312,6 +314,34 @@ class AvertissementSansCourseDuSoleilTest(unittest.TestCase):
                       rapport['avertissements'])
 
 
+class MasquesEmployesTest(unittest.TestCase):
+    """P102-13 — le rapport d'ombrage dit ce que la SIMULATION a employé."""
+
+    def html(self, resultat):
+        calepinage = FauxCalepinage(roof_layout={
+            'shading12x24': MATRICE_12X24, 'zones': [],
+            'horizonProfile': {'points': [{'azimuthDeg': 90, 'heightDeg': 4}]}})
+        with mock.patch.object(rapport_ombrage, 'html_carte_de_chaleur',
+                               return_value=''):
+            return rapport_ombrage._html_du_rapport_ombrage(
+                calepinage, resultat=resultat, etat={}, styles={},
+                identite={'titre_document': 'Ombrage'}, site={})
+
+    def test_matrice_ecartee_et_horizon_non_employe_sont_dits(self):
+        resultat = dict(_resultat(PANS_DEUX), meteo={'horizon': {'origine': 'aucun'}}, cascade={
+            'etapes': [{'etape': 'ombrage_proche', 'kwh_apres': None,
+                        'motif_omission': 'Matrice écartée.'}]})
+        page = self.html(resultat)
+        self.assertIn('non employée par la simulation', page)
+        self.assertIn('La simulation n’a employé aucun masque d’horizon.', page)
+
+    def test_masques_appliques_restent_dits_employes(self):
+        resultat = dict(_resultat(PANS_DEUX), cascade={'etapes': [
+            {'etape': 'ombrage_proche', 'kwh_apres': 900.0},
+            {'etape': 'horizon', 'kwh_apres': 890.0}]})
+        self.assertNotIn('par la simulation', self.html(resultat))
+
+
 # ── ORM/DB/HTTP — exécutés par le job backend-tests (WeasyPrint présent) ───
 
 LAYOUT_OMBRAGE = {
@@ -355,27 +385,59 @@ class LegendeAccesSolaireTest(unittest.TestCase):
                  for acces, rgb in rapport_ombrage.STOPS_LEGENDE]
         self.assertEqual(stops, self._contrat()['exemple']['stops_atelier'])
 
-    def test_legende_imprimee_avec_les_stops_de_l_image(self):
-        """ACAL726 c2b : une seule échelle (celle de l'image, bleu nuit → or),
-        dans le sens de l'image : l'ombre à gauche (sombre), le soleil à
-        droite (or) ; plus aucune trace de la rampe rouge → vert."""
-        html = self._rendu(piece=object(), fraiche=True)
-        for acces, rgb in rapport_ombrage.STOPS_LEGENDE:
-            self.assertIn('rgb(%d, %d, %d) %g%%' % (*rgb, acces * 100), html)
-        self.assertLess(html.index('rgb(31, 59, 115) 0%'),
-                        html.index('rgb(245, 158, 11) 100%'))
-        for ancien in ('rgb(255, 0, 0)', 'rgb(255, 255, 0)', 'rgb(0, 255, 0)'):
-            self.assertNotIn(ancien, html)
-        for texte in (rapport_ombrage.LEGENDE_ECHELLE_BAS,
-                      rapport_ombrage.LEGENDE_ECHELLE_HAUT,
-                      rapport_ombrage.LEGENDE_ECHELLE_PHRASE):
-            self.assertIn(texte, html)
+    def test_le_contrat_ne_dit_plus_que_le_rapport_imprime_une_rampe(self):
+        """ACAL2161 : le rapport n'imprime plus de rampe ; le « pourquoi » du
+        contrat le dit, et dit que STOPS_LEGENDE n'est pas lue en production."""
+        pourquoi = self._contrat()['pourquoi']
+        self.assertNotIn('celle que le rapport imprime', pourquoi)
+        self.assertIn("n'imprime plus aucune rampe", pourquoi)
+        self.assertIn("n'est lue en production", pourquoi)
+
+    def test_une_seule_echelle_celle_imprimee_dans_l_image(self):
+        """ACAL2161 : l'image déposée porte déjà sa rampe, peinte par l'outil
+        avec la palette qui a teint ses modules (rouge → vert vu sur 744) ; le
+        serveur ne connaît pas cette palette. Une seconde rampe dessinée sous
+        l'image faisait deux échelles sur la page : il n'en dessine plus, la
+        phrase renvoie à celle de l'image."""
+        html = self._rendu(piece=self._piece(2026, 12, 21), fraiche=True)
+        self.assertEqual(html.count('<img'), 1)
+        for rampe in ('ombrage-legende', 'linear-gradient', 'rgb('):
+            self.assertNotIn(rampe, html)
+        self.assertIn(rapport_ombrage.LEGENDE_ECHELLE_IMAGE, html)
+
+    @staticmethod
+    def _piece(*jour):
+        import datetime
+        import types
+
+        return types.SimpleNamespace(created_at=datetime.datetime(
+            *jour, tzinfo=datetime.timezone.utc) if jour else None)
+
+    def test_image_jointe_avant_son_echelle_est_a_rejoindre(self):
+        """ACAL2161 : une image jointe avant ``IMAGE_AVEC_ECHELLE_DEPUIS`` (ou
+        sans date) n'a aucune échelle : ni image, ni phrase qui en promettrait
+        une, mais le motif daté qui demande de la rejoindre."""
+        for piece, date in ((self._piece(2026, 12, 4), '04/12/2026'),
+                            (self._piece(2026, 12, 5, 12), '05/12/2026'),
+                            (self._piece(), 'date non enregistrée')):
+            html = self._rendu(piece=piece, fraiche=True)
+            self.assertNotIn('<img', html)
+            self.assertNotIn(rapport_ombrage.LEGENDE_ECHELLE_IMAGE, html)
+            self.assertIn(rapport_ombrage.MOTIF_CARTE_SANS_ECHELLE.format(
+                date=date), html)
+
+    def test_motif_sans_echelle_dit_ou_rejoindre_comme_carte_absente(self):
+        """Le motif nomme l'écran où agir (atelier, panneau Documents), comme ``MOTIF_CARTE_ABSENTE``."""
+        motif = rapport_ombrage.MOTIF_CARTE_SANS_ECHELLE
+        for mot in ('atelier', 'panneau Documents'):
+            self.assertIn(mot, rapport_ombrage.MOTIF_CARTE_ABSENTE)
+            self.assertIn(mot, motif)
 
     def test_aucune_legende_sans_carte_ou_carte_perimee(self):
         for piece, fraiche in ((None, False), (object(), False)):
             html = self._rendu(piece=piece, fraiche=fraiche)
             self.assertNotIn('ombrage-legende', html)
-            self.assertNotIn(rapport_ombrage.LEGENDE_ECHELLE_PHRASE, html)
+            self.assertNotIn(rapport_ombrage.LEGENDE_ECHELLE_IMAGE, html)
 
 
 class RapportOmbrageApiTest(BaseApiCalepinage):
@@ -436,3 +498,33 @@ class RapportOmbrageApiTest(BaseApiCalepinage):
         self.assertIn('déposée le', html)
         reponse = self.api.get(self._url(self.calepinage))
         self.assertEqual(reponse.status_code, 200)
+
+
+class ChampAuSolSansToitTest(unittest.TestCase):
+    """Un champ au sol seul n'est pas un « toit » dans le rapport d'ombrage."""
+
+    def test_le_genre_sans_toit(self):
+        from apps.calepinage.services.feuille_surface_terrain import (
+            genre_sans_toit,
+        )
+
+        champ = {'poseSurfaces': [{'id': 's1', 'kind': 'sol'}]}
+        ombriere = {'poseSurfaces': [{'id': 's1', 'kind': 'ombriere'}]}
+        pan = {'zones': [{'id': 'z', 'vertices': [[0, 0], [1, 0], [1, 1]]}]}
+        self.assertEqual(genre_sans_toit(champ), 'sol')
+        self.assertEqual(genre_sans_toit(ombriere), 'ombriere')
+        self.assertIsNone(genre_sans_toit(dict(champ, **pan)))
+        self.assertIsNone(genre_sans_toit({}))
+
+    def test_la_chaine_la_plus_faible_dit_le_champ(self):
+        from apps.calepinage.services.rapport_ombrage import _table_blocs
+
+        bloc = {'libelle': 'A', 'acces_solaire': None, 'tof': None, 'tsrf': None,
+                'motif_omission_tof': '', 'methode_acces': '',
+                'chaine_la_plus_faible': {'chaine': 1, 'raison': 'x'}}
+        cles = {'pan': 'A', 'modules': 4, 'kwc': 2.2, 'azimut_deg': 180,
+                'inclinaison_deg': 20, 'acces_solaire_moyen_pct': None,
+                'acces_solaire_min_pct': None}
+        html = _table_blocs([dict(cles, **bloc)], 'fr', 'du champ au sol')
+        self.assertIn('la plus faible du champ au sol', html)
+        self.assertNotIn('du toit', html)

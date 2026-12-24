@@ -9,9 +9,18 @@
      * `calquesDisponibles()` ne rend que du vocabulaire de calque d'atelier ;
      * les neuf clés d'API déjà exposées par le constructeur sont toujours là.
    ========================================================================== */
-import { describe, it, expect } from 'vitest';
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { gardeApi, gardeRaccourcis, RACCOURCIS_DE_LECTURE, ZONES_D_ECRITURE } from './lectureSeule';
+import { fakeMaps, loadTool, setBill, setupDom, traceRoof } from '../../../tests/estimatorRuntimePro11.harnais';
+import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
+import type { RoofToolApi } from './types';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+
+/** Un fichier voisin de ce test — sous jsdom, `new URL(…, import.meta.url)` ne rend pas un `file:`. */
+const voisin = (relatif: string) => resolve(dirname(fileURLToPath(import.meta.url)), relatif);
 
 import {
   composerEntreeMoteur,
@@ -326,7 +335,7 @@ describe('R75 — « Remplir automatiquement » : 16 annoncés, 8 posés, et le 
   });
 
   it('« Appliquer ce plan » passe par cette phrase dans les deux modes (grille et libre)', () => {
-    const source = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8');
+    const source = readFileSync(voisin('../roof-tool-pro11.ts'), 'utf8');
     const corps = source.slice(source.indexOf('function appliquerPlan('), source.indexOf('let aimantationActive'));
     expect(corps).toContain('modulesAnnoncesParLePlan(resultat, centres.length)');
     expect(corps.match(/direPlanApplique\(phrasePlanApplique\(/g)).toHaveLength(2);
@@ -362,7 +371,7 @@ describe('R75 — le bandeau « Plan du moteur appliqué » ne reste jamais à c
   });
 
   it('câblage : tout rendu de la scène suit le compte posé, et « Appliquer ce plan » retient le sien', () => {
-    const source = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8');
+    const source = readFileSync(voisin('../roof-tool-pro11.ts'), 'utf8');
     expect(source).toContain('const bandeauDuPlan = creerBandeauDuPlan(');
     expect(source).toMatch(/const renderScene: typeof scene3d\.renderScene = [\s\S]{0,200}scene3d\.renderScene\([\s\S]{0,120}bandeauDuPlan\.suivre\(occupiedSet \? occupiedSet\.size/);
     expect(source).toMatch(/function direPlanApplique\([\s\S]{0,160}bandeauDuPlan\.retenir\(texte, compte\)/);
@@ -441,7 +450,7 @@ describe('CALX3 — calquesDisponibles', () => {
 
 describe('CALX3 — l’API du constructeur', () => {
   const source = readFileSync(
-    fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)),
+    voisin('../roof-tool-pro11.ts'),
     'utf8',
   );
   const bloc = source.slice(source.indexOf('opts.onApiReady?.({'));
@@ -474,12 +483,7 @@ describe('CALX3 — l’API du constructeur', () => {
 describe('ACAL498 — typeObstacleMoteur = TYPES_MOTEUR du serveur', () => {
   it('chaque type du menu rend le type moteur de la table serveur', () => {
     const py = readFileSync(
-      fileURLToPath(
-        new URL(
-          '../../../../../backend/django_core/apps/calepinage/services/traduction.py',
-          import.meta.url,
-        ),
-      ),
+      voisin('../../../../../backend/django_core/apps/calepinage/services/traduction.py'),
       'utf8',
     );
     const bloc = py.slice(py.indexOf('TYPES_MOTEUR = {'), py.indexOf('}', py.indexOf('TYPES_MOTEUR = {')));
@@ -489,5 +493,143 @@ describe('ACAL498 — typeObstacleMoteur = TYPES_MOTEUR du serveur', () => {
     for (const t of OBSTACLE_TYPES) {
       expect(typeObstacleMoteur(t.id), `type ${t.id}`).toBe(table[t.id] ?? 'NATURE_INCONNUE');
     }
+  });
+});
+
+describe('atelier en lecture seule', () => {
+  it('seuls les raccourcis de lecture restent actifs : toute autre action, même neuve, est fermée', () => {
+    const faits: string[] = [];
+    const noms = ['outilObstacle', 'supprimer', 'coller', 'actionNeuve', ...RACCOURCIS_DE_LECTURE];
+    let fige = true;
+    const gardes = gardeRaccourcis(Object.fromEntries(noms.map((n) => [n, () => { faits.push(n); }])), () => fige);
+    noms.forEach((n) => gardes[n]!());
+    expect(faits).toEqual([...RACCOURCIS_DE_LECTURE]);
+    fige = false;
+    gardes.supprimer!();
+    expect(faits.at(-1)).toBe('supprimer');
+  });
+});
+
+// Le VRAI script de l'outil, monté sous jsdom, rangé comme l'écran le range (`.cal-coque`).
+describe('atelier en lecture seule — chaque commande d’écriture de l’outil réel', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
+
+  /** Deux pans tracés au compte ordinaire ; les blocs portent les mêmes ids que l'écran. */
+  async function atelierTrace(options: Record<string, unknown> = {}): Promise<{ coque: HTMLElement; api: () => RoofToolApi }> {
+    const coque = document.createElement('div');
+    coque.className = 'cal-coque';
+    coque.append(...Array.from(document.body.childNodes));
+    document.body.appendChild(coque);
+    const ranger = (id: string, contenu: string) => {
+      const bloc = document.getElementById(id) ?? coque.appendChild(Object.assign(document.createElement('div'), { id }));
+      document.querySelectorAll(contenu).forEach((e) => bloc.appendChild(e));
+    };
+    ranger('rp9-results', '#rp9-need-minus, #rp9-need-plus, #rp9-need-input, #rp9-cible-kwh');
+    ranger('rp9-areas-window', '#rp9-areas-list');
+    ranger('rp9-config', '[data-rooftype], [data-margin], [data-orient]');
+    const init = await loadTool();
+    let api: RoofToolApi | null = null;
+    init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document), onApiReady: (a) => { api = a; }, ...options });
+    fakeMaps[0].fire('load', {});
+    setBill('3000');
+    traceRoof(fakeMaps[0], 16);
+    $('#rp9-add-area').click();
+    traceRoof(fakeMaps[0], 14, -7.6197); // à côté du premier : deux pans superposés ne portent pas deux fois les panneaux (P102-01)
+    return { coque, api: () => api! };
+  }
+
+  const etat = (api: () => RoofToolApi) => {
+    const { savedAt: _horloge, ...doc } = api().serializeLayout() as Record<string, unknown>;
+    return JSON.stringify([doc, $('#rp9-areas-list').innerHTML]);
+  };
+  const saisir = (sel: string, valeur: string, type = 'input') => {
+    const champ = $<HTMLInputElement>(sel);
+    champ.value = valeur;
+    champ.dispatchEvent(new window.Event(type, { bubbles: true }));
+  };
+
+  const COMMANDES: Array<[string, () => void]> = [
+    ['× supprimer un pan', () => $('#rp9-areas-list [data-area-del]').click()],
+    ['« − » un panneau de moins', () => $('#rp9-need-minus').click()],
+    ['« + » un panneau de plus', () => $('#rp9-need-plus').click()],
+    ['saisie « panneaux à poser »', () => saisir('#rp9-need-input', '5')],
+    ['saisie « production visée »', () => saisir('#rp9-cible-kwh', '4000')],
+    ['cadenas du pan', () => $('#rp9-areas-list [data-area-lock]').click()],
+    ['nom du bâtiment', () => saisir('#rp9-areas-list [data-area-building]', 'Villa B', 'change')],
+    ['ajouter une zone', () => $('#rp9-add-area').click()],
+    ['toit en pente', () => $('[data-rooftype="pitched"]').click()],
+    ['marge de rive', () => $('[data-margin="remove"]').click()],
+    ['tourner le pan', () => { saisir('#rp9-pan-rotation', '30'); $('#rp9-pan-pivoter').click(); }],
+    ['redimensionner le pan', () => { saisir('#rp9-pan-largeur', '11'); saisir('#rp9-pan-longueur', '12'); $('#rp9-pan-coter').click(); }],
+    ['dupliquer le pan', () => { saisir('#rp9-pan-dup-pas', '20'); $('#rp9-pan-dup').click(); }],
+    ['effacer le tracé', () => { $('#rp9-clear').click(); document.querySelector<HTMLButtonElement>('#rp9-question-effacer button')?.click(); }],
+  ];
+
+  it.each(COMMANDES)('%s : fermé en lecture seule, ouvert au compte qui passe outre', async (_nom, commande) => {
+    const { coque, api } = await atelierTrace();
+    const avant = etat(api);
+    coque.setAttribute('data-lecture-seule', '1');
+    commande();
+    expect(etat(api)).toBe(avant);
+    coque.removeAttribute('data-lecture-seule'); // le directeur : l'écran ne pose pas l'attribut
+    commande();
+    expect(etat(api)).not.toBe(avant);
+  });
+
+  const VOISIN = [[-7.6190, 33.5890], [-7.6188, 33.5890], [-7.6188, 33.5891], [-7.6190, 33.5891]];
+  it.each<[string, (a: RoofToolApi) => unknown, unknown]>([
+    ['recommencer depuis le tracé client', (a) => a.recommencerDepuisTraceClient(), false],
+    ['ajouter un pan depuis un contour', (a) => a.ajouterPanDepuisContour(VOISIN).ok, false],
+    ['appliquer une section du document', (a) => a.appliquerSection('choixConception', { orient: 'landscape', epingles: ['orient'] }), undefined],
+  ])('l’écran hôte — %s : fermé en lecture seule, ouvert au compte qui passe outre', async (_nom, ecrire, refus) => {
+    const { coque, api } = await atelierTrace({ referenceContour: VOISIN.map(([lng, lat]) => ({ lng, lat })) });
+    const avant = etat(api);
+    coque.setAttribute('data-lecture-seule', '1');
+    expect(ecrire(api())).toBe(refus);
+    expect(etat(api)).toBe(avant);
+    coque.removeAttribute('data-lecture-seule');
+    ecrire(api());
+    expect(etat(api)).not.toBe(avant);
+  });
+
+  it('l’écran hôte — les refus d’un pan ou d’un obstacle disent la lecture seule, la lecture reste servie', () => {
+    const refus = { ok: false, motif: expect.stringMatching(/lecture seule/) };
+    const api = gardeApi({
+      ajouterPanDepuisContour: () => ({ ok: true }), ajouterObstacleDepuisContour: () => ({ ok: true }),
+      appliquerPlan: () => true, serializeLayout: () => 'document',
+    }, () => true);
+    expect(api.ajouterPanDepuisContour()).toEqual(refus);
+    expect(api.ajouterObstacleDepuisContour()).toEqual(refus);
+    expect(api.appliquerPlan()).toBe(false);
+    expect(api.serializeLayout()).toBe('document');
+  });
+
+  it.each(ZONES_D_ECRITURE)('zone d’écriture %s : aucun geste n’atteint ses gestionnaires', (selecteur) => {
+    const coque = document.createElement('div');
+    coque.className = 'cal-coque';
+    coque.setAttribute('data-lecture-seule', '1');
+    const zone = document.createElement('div');
+    const attribut = /^\[([a-z-]+)\]$/.exec(selecteur);
+    if (attribut) zone.setAttribute(attribut[1], '');
+    else if (selecteur.startsWith('#')) zone.id = selecteur.slice(1);
+    else zone.className = selecteur.slice(1);
+    const bouton = zone.appendChild(document.createElement('button'));
+    coque.appendChild(zone);
+    document.body.appendChild(coque);
+    const recus: string[] = [];
+    for (const type of ['click', 'input', 'change', 'pointerdown']) bouton.addEventListener(type, () => recus.push(type));
+    for (const type of ['click', 'input', 'change', 'pointerdown']) bouton.dispatchEvent(new window.Event(type, { bubbles: true, cancelable: true }));
+    expect(recus).toEqual([]);
   });
 });

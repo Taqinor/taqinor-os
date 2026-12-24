@@ -305,6 +305,17 @@ class LaFusionDesDeuxKits(_Base):
         self.assertIn(avertissement_option_avec_retiree(),
                       list(lignes.avertissements_composition))
 
+    def test_client_triphase_sans_hybride_triphase_ne_recoit_jamais_de_batterie(self):
+        """Lot 69 — INVARIANT : la batterie n'entre dans un kit qu'avec un onduleur hybride compatible. Le seul
+        hybride du catalogue est monophasé : ni la fusion ni l'option « avec » seule ne portent de batterie, et
+        c'est dit."""
+        from apps.ventes.domain.composition import avertissement_batterie_sans_onduleur
+        canal = []
+        carte = self._par_designation(self._egaux(phase='triphase', avertissements=canal))
+        self.assertFalse([d for d in carte if 'atterie' in d or 'hybride' in d], carte)
+        self.assertIn(avertissement_batterie_sans_onduleur(), canal)
+        self.assertIn('Batterie Dyness 5 kWh', self._par_designation(self._egaux(phase='monophase')))
+
     def test_regles_d_origine_gardent_la_forme_commune_servie(self):
         """Un devis EXISTANT aux règles < 3 (``regles_2710=False``) garde la
         forme « deux options » commune qu'il a servie (devis envoyés

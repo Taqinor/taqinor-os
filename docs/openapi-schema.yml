@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5391, operations: 8261, components: 4156}
+counts: {paths: 5399, operations: 8271, components: 4162}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -563,6 +563,7 @@ operations:
 - get /api/django/calepinage/calepinages/{id}/apercu-resync/ -> django_calepinage_calepinages_apercu_resync_retrieve
 - get /api/django/calepinage/calepinages/{id}/approbation/ -> django_calepinage_calepinages_approbation_retrieve
 - post /api/django/calepinage/calepinages/{id}/approbation/ -> django_calepinage_calepinages_approbation_create
+- post /api/django/calepinage/calepinages/{id}/arbitrer-devis/ -> django_calepinage_calepinages_arbitrer_devis_create
 - post /api/django/calepinage/calepinages/{id}/archiver/ -> django_calepinage_calepinages_archiver_create
 - post /api/django/calepinage/calepinages/{id}/balayage/ -> django_calepinage_calepinages_balayage_create
 - get /api/django/calepinage/calepinages/{id}/bom-fixation/ -> django_calepinage_calepinages_bom_fixation_retrieve
@@ -592,6 +593,7 @@ operations:
 - get /api/django/calepinage/calepinages/{id}/dossiers-reglementaires/ -> django_calepinage_calepinages_dossiers_reglementaires_retrieve
 - post /api/django/calepinage/calepinages/{id}/dupliquer/ -> django_calepinage_calepinages_dupliquer_create
 - post /api/django/calepinage/calepinages/{id}/ecart-mesures/ -> django_calepinage_calepinages_ecart_mesures_create
+- get /api/django/calepinage/calepinages/{id}/ecarts-devis/ -> django_calepinage_calepinages_ecarts_devis_retrieve
 - post /api/django/calepinage/calepinages/{id}/enregistrer-pertes/ -> django_calepinage_calepinages_enregistrer_pertes_create
 - get /api/django/calepinage/calepinages/{id}/entree-electrique/ -> django_calepinage_calepinages_entree_electrique_retrieve
 - post /api/django/calepinage/calepinages/{id}/entree-electrique/ -> django_calepinage_calepinages_entree_electrique_create
@@ -695,6 +697,7 @@ operations:
 - delete /api/django/calepinage/calepinages/{id}/variantes/{variante_id}/ -> django_calepinage_calepinages_variantes_destroy
 - get /api/django/calepinage/calepinages/{id}/variantes/{variante_id}/ -> django_calepinage_calepinages_variantes_retrieve
 - patch /api/django/calepinage/calepinages/{id}/variantes/{variante_id}/ -> django_calepinage_calepinages_variantes_partial_update
+- post /api/django/calepinage/calepinages/{id}/variantes/{variante_id}/ne-plus-retenir/ -> django_calepinage_calepinages_variantes_ne_plus_retenir_create
 - post /api/django/calepinage/calepinages/{id}/variantes/{variante_id}/retenir/ -> django_calepinage_calepinages_variantes_retenir_create
 - get /api/django/calepinage/calepinages/{id}/versions/ -> django_calepinage_calepinages_versions_list
 - get /api/django/calepinage/calepinages/{id}/versions/{version_id}/diff/ -> django_calepinage_calepinages_versions_diff_retrieve
@@ -709,6 +712,8 @@ operations:
 - get /api/django/calepinage/moteur/resultat/{job_id}/ -> django_calepinage_moteur_resultat_retrieve
 - get /api/django/calepinage/parametres/ -> django_calepinage_parametres_retrieve
 - put /api/django/calepinage/parametres/ -> django_calepinage_parametres_update
+- get /api/django/calepinage/parametres/facteur-co2/ -> django_calepinage_parametres_facteur_co2_retrieve
+- put /api/django/calepinage/parametres/facteur-co2/ -> django_calepinage_parametres_facteur_co2_update
 - get /api/django/calepinage/parametres/profils-types/ -> django_calepinage_parametres_profils_types_retrieve
 - put /api/django/calepinage/parametres/profils-types/ -> django_calepinage_parametres_profils_types_update
 - post /api/django/calepinage/parametres/recalculer-simulations/ -> django_calepinage_parametres_recalculer_simulations_create
@@ -4738,6 +4743,7 @@ operations:
 - get /api/v1/calepinage/calepinages/{id}/apercu-resync/ -> v1_calepinage_calepinages_apercu_resync_retrieve
 - get /api/v1/calepinage/calepinages/{id}/approbation/ -> v1_calepinage_calepinages_approbation_retrieve
 - post /api/v1/calepinage/calepinages/{id}/approbation/ -> v1_calepinage_calepinages_approbation_create
+- post /api/v1/calepinage/calepinages/{id}/arbitrer-devis/ -> v1_calepinage_calepinages_arbitrer_devis_create
 - post /api/v1/calepinage/calepinages/{id}/archiver/ -> v1_calepinage_calepinages_archiver_create
 - post /api/v1/calepinage/calepinages/{id}/balayage/ -> v1_calepinage_calepinages_balayage_create
 - get /api/v1/calepinage/calepinages/{id}/bom-fixation/ -> v1_calepinage_calepinages_bom_fixation_retrieve
@@ -4767,6 +4773,7 @@ operations:
 - get /api/v1/calepinage/calepinages/{id}/dossiers-reglementaires/ -> v1_calepinage_calepinages_dossiers_reglementaires_retrieve
 - post /api/v1/calepinage/calepinages/{id}/dupliquer/ -> v1_calepinage_calepinages_dupliquer_create
 - post /api/v1/calepinage/calepinages/{id}/ecart-mesures/ -> v1_calepinage_calepinages_ecart_mesures_create
+- get /api/v1/calepinage/calepinages/{id}/ecarts-devis/ -> v1_calepinage_calepinages_ecarts_devis_retrieve
 - post /api/v1/calepinage/calepinages/{id}/enregistrer-pertes/ -> v1_calepinage_calepinages_enregistrer_pertes_create
 - get /api/v1/calepinage/calepinages/{id}/entree-electrique/ -> v1_calepinage_calepinages_entree_electrique_retrieve
 - post /api/v1/calepinage/calepinages/{id}/entree-electrique/ -> v1_calepinage_calepinages_entree_electrique_create
@@ -4870,6 +4877,7 @@ operations:
 - delete /api/v1/calepinage/calepinages/{id}/variantes/{variante_id}/ -> v1_calepinage_calepinages_variantes_destroy
 - get /api/v1/calepinage/calepinages/{id}/variantes/{variante_id}/ -> v1_calepinage_calepinages_variantes_retrieve
 - patch /api/v1/calepinage/calepinages/{id}/variantes/{variante_id}/ -> v1_calepinage_calepinages_variantes_partial_update
+- post /api/v1/calepinage/calepinages/{id}/variantes/{variante_id}/ne-plus-retenir/ -> v1_calepinage_calepinages_variantes_ne_plus_retenir_create
 - post /api/v1/calepinage/calepinages/{id}/variantes/{variante_id}/retenir/ -> v1_calepinage_calepinages_variantes_retenir_create
 - get /api/v1/calepinage/calepinages/{id}/versions/ -> v1_calepinage_calepinages_versions_list
 - get /api/v1/calepinage/calepinages/{id}/versions/{version_id}/diff/ -> v1_calepinage_calepinages_versions_diff_retrieve
@@ -4884,6 +4892,8 @@ operations:
 - get /api/v1/calepinage/moteur/resultat/{job_id}/ -> v1_calepinage_moteur_resultat_retrieve
 - get /api/v1/calepinage/parametres/ -> v1_calepinage_parametres_retrieve
 - put /api/v1/calepinage/parametres/ -> v1_calepinage_parametres_update
+- get /api/v1/calepinage/parametres/facteur-co2/ -> v1_calepinage_parametres_facteur_co2_retrieve
+- put /api/v1/calepinage/parametres/facteur-co2/ -> v1_calepinage_parametres_facteur_co2_update
 - get /api/v1/calepinage/parametres/profils-types/ -> v1_calepinage_parametres_profils_types_retrieve
 - put /api/v1/calepinage/parametres/profils-types/ -> v1_calepinage_parametres_profils_types_update
 - post /api/v1/calepinage/parametres/recalculer-simulations/ -> v1_calepinage_parametres_recalculer_simulations_create
@@ -8413,7 +8423,7 @@ query_params:
   get /api/django/calepinage/calepinages/{id}/pente-terrain/: surface
   get /api/django/calepinage/calepinages/{id}/pret-a-envoyer/: etape
   get /api/django/calepinage/calepinages/{id}/publier-devis/apercu/: creer_autre_devis rattacher_devis
-  get /api/django/calepinage/calepinages/{id}/rapport-etude.pdf/: langue
+  get /api/django/calepinage/calepinages/{id}/rapport-etude.pdf/: langue regenerer
   get /api/django/calepinage/calepinages/{id}/rapport-ombrage.pdf/: langue
   get /api/django/calepinage/calepinages/{id}/resultat/: variante
   get /api/django/calepinage/calepinages/{id}/resume/: variante
@@ -9275,7 +9285,7 @@ query_params:
   get /api/v1/calepinage/calepinages/{id}/pente-terrain/: surface
   get /api/v1/calepinage/calepinages/{id}/pret-a-envoyer/: etape
   get /api/v1/calepinage/calepinages/{id}/publier-devis/apercu/: creer_autre_devis rattacher_devis
-  get /api/v1/calepinage/calepinages/{id}/rapport-etude.pdf/: langue
+  get /api/v1/calepinage/calepinages/{id}/rapport-etude.pdf/: langue regenerer
   get /api/v1/calepinage/calepinages/{id}/rapport-ombrage.pdf/: langue
   get /api/v1/calepinage/calepinages/{id}/resultat/: variante
   get /api/v1/calepinage/calepinages/{id}/resume/: variante
@@ -10422,7 +10432,9 @@ components:
 - CalepinageApprobation
 - CalepinageApprobationRequeteDecisionEnum
 - CalepinageApprobationRequeteRequest
+- CalepinageArbitrerDevisCorpsRequest
 - CalepinageArchivage
+- CalepinageAsBuiltEnCours
 - CalepinageAssistantATraiter
 - CalepinageAssistantContenance
 - CalepinageAssistantDuLead
@@ -10474,6 +10486,7 @@ components:
 - CalepinageDupliquerReponse
 - CalepinageDupliquerRequeteRequest
 - CalepinageEcartMesures
+- CalepinageEcartsDevis
 - CalepinageEntreeElectrique
 - CalepinageEntreeElectriqueCorpsRequest
 - CalepinageEquipementsDevis
@@ -10486,6 +10499,7 @@ components:
 - CalepinageExplications
 - CalepinageExportLayout
 - CalepinageExportProjet
+- CalepinageFacteurCo2
 - CalepinageFixationBom
 - CalepinageFixationChoix
 - CalepinageFixationRequeteRequest
@@ -10565,6 +10579,7 @@ components:
 - CalepinagePublicationDevis
 - CalepinageRaccordement
 - CalepinageRaccordementCorpsRequest
+- CalepinageRapportPreparation
 - CalepinageRecalculSimulations
 - CalepinageRecalculSimulationsDemandeRequest
 - CalepinageRegistreReponse
@@ -10598,6 +10613,7 @@ components:
 - CalepinageTroncons
 - CalepinageVariante
 - CalepinageVarianteCorpsRequest
+- CalepinageVarianteNePlusRetenir
 - CalepinageVariantesParModule
 - CalepinageVersionLigne
 - CalepinageVersionRestauree

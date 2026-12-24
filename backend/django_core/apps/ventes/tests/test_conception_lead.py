@@ -50,7 +50,7 @@ CLES_SUPPOSITION = {'code', 'champ', 'valeur', 'source', 'message'}
 CLES_DECLENCHEUR = {'raison', 'champs', 'origine'}
 CLES_CHAMP_MODIFIE = {'champ', 'avant', 'apres'}
 ORIGINES = {'lead_entrees_modifiees', 'pose_enregistree', 'regles',
-            'remplissage', 'manuel', 'filet'}
+            'remplissage', 'manuel', 'filet', 'calepinage_simule'}
 CLES_ECART = {'valeur', 'devis', 'conception', 'devis_ref',
               'reviser_possible', 'mise_a_jour_proposee', 'courante_refusee'}
 CLES_REFUS = {'code', 'champ', 'message'}
@@ -96,11 +96,11 @@ class ContratConceptionLeadTests(SimpleTestCase):
         super().setUpClass()
         cls.doc = json.loads(CONTRAT.read_text(encoding='utf-8'))
         cls.exemples = {k: v for k, v in cls.doc.items()
-                        if k.startswith('exemple') and v.get('etat') != 'aucune'}
+                        if k.startswith('exemple') and v.get('etat') not in {'aucune', 'en_calcul'}}
 
     def test_route_et_exemples(self):
-        self.assertEqual(self.doc['endpoint'],
-                         'GET /api/django/ventes/conception/<int:lead_id>/')
+        self.assertEqual((self.doc['endpoint'], set(self.doc['exemple_en_calcul'])),  # en calcul : de9720b88f
+                         ('GET /api/django/ventes/conception/<int:lead_id>/', {'etat', 'code', 'detail'}))
         self.assertIn('exemple', self.exemples)
         self.assertGreaterEqual(len(self.exemples), 3)
 
@@ -3392,7 +3392,7 @@ class RemplirConceptionsTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher
                 'manquants': [], 'module_produit': None}
         kwh = [150.0, 160.0, 190.0, 210.0, 230.0, 240.0, 250.0, 240.0, 210.0, 180.0, 150.0, 140.0]
 
-        def simuler(calepinage, *, materiel=None, client=None):  # ÉCRIT vraiment, sous verrou
+        def simuler(calepinage, *, materiel=None, client=None, forcer=False):  # ÉCRIT vraiment, sous verrou
             modifier_resultat(calepinage, lambda resultat: resultat.update(e6_simule=True))
             return {'complete': True}
 
@@ -4332,7 +4332,7 @@ class PoseReelleTests(_emprunt(RelanceConceptionTests, '_relancer'), _emprunt(Fi
         return {'nb_panneaux': nb, 'kwc': None, 'complete': complete, 'a_la_main': a_la_main,
                 'empreinte_pose': 'f' * 64, 'manquants': [], 'module_produit': module}
 
-    def _calculer(self, company, lead, *, niveau=None, pose=None, calepinage_id=77):
+    def _calculer(self, company, lead, *, niveau=None, pose=None, calepinage_id=77, **kw):
         from apps.ventes.conception import porte_calepinage as P
         from apps.ventes.conception.moteur import calculer_conception
         from apps.ventes.domain import regles_calcul as RC
@@ -4341,7 +4341,7 @@ class PoseReelleTests(_emprunt(RelanceConceptionTests, '_relancer'), _emprunt(Fi
         with mock.patch.object(RC, 'REGLES_COURANTES', niveau or RC.REGLES_COURANTES), \
                 mock.patch.object(P, 'pose_du_calepinage', return_value=pose) as lue, \
                 mock.patch.object(P, 'productible_de_la_pose', return_value=self._servi()) as simulee:
-            resultat = calculer_conception(lead, company, calepinage_id=calepinage_id)
+            resultat = calculer_conception(lead, company, calepinage_id=calepinage_id, **kw)
         return resultat, lue, simulee
 
     def test_niveau_14_la_facade_n_est_jamais_appelee_parite_intacte(self):

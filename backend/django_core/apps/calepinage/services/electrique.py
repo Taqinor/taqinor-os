@@ -67,6 +67,8 @@ from .ecart_devis import cles_ecart_devis  # ACAL1915 : extrait
 from .devis_retenu import bloc_conception, bloc_devis_retenu, bloc_production_devis  # ACAL1952-1956, 2015
 from .equipements import (PROVENANCE_MOTEUR, designation_retenue, materiel_de_la_conception, materiel_retenu,  # R33
                           options_de_la_conception)  # ACAL2013
+from .protections import aux_longueurs_servies  # P96-14 — une seule longueur décide
+from .suivi_module_pose import PartiesDuJour, eteindre_le_suivi, parties_changees_dites  # lot 69
 
 __all__ = [
     'SOURCE_SAISIE', 'SOURCE_TMY', 'MENTION_NON_SOURCEE',
@@ -843,14 +845,16 @@ def _valider_entree(calepinage, fusionnee, postee):
     from .polystring import PolystringRefuse, _saisie_normalisee
     from .protections import DecisionInvalide, checklist_protections
     from .terre import TerreInvalide, checklist_terre
+    from .troncons import noyau_des_longueurs_servies
 
-    conception, _materiel, _donnees, _doc = conception_du_calepinage(
-        calepinage, entree=fusionnee)
+    lecture = conception_du_calepinage(calepinage, entree=fusionnee)
+    conception = lecture[0]
     norme = norme_applicable(parametres_societe(calepinage))
     try:
         if postee.get('protections'):
             checklist_protections(
-                conception, decisions=postee.get('protections'),
+                aux_longueurs_servies(conception, noyau_des_longueurs_servies(calepinage, lecture, norme)),
+                decisions=postee.get('protections'),
                 norme=norme,
                 reglages=_reglages_electrique_societe(calepinage))
         if postee.get('terre'):
@@ -927,7 +931,7 @@ def _checklist_terre_tolerante(conception, decisions, norme, company):
                  % (refus, refus.champ or 'terre')])
 
 
-def enregistrer_entree(calepinage, donnees, *, user=None):
+def enregistrer_entree(calepinage, donnees, *, user=None, empreinte=None):
     """Pose l'entrée électrique sur le calepinage (mise à jour PARTIELLE).
 
     La société n'est jamais lue d'ici : elle est celle du calepinage, et
@@ -964,7 +968,7 @@ def enregistrer_entree(calepinage, donnees, *, user=None):
         _valider_cheminement(calepinage, donnees.get('cheminement'))
     _valider_produits_designes(calepinage, donnees)
 
-    from .resultat import modifier_resultat
+    from .resultat import modifier_saisie_electrique
 
     saisies = donnees.get(CLE_DEROGATIONS)
     reglages = {cle: valeur for cle, valeur in donnees.items()
@@ -975,8 +979,7 @@ def enregistrer_entree(calepinage, donnees, *, user=None):
         entree_stockee(calepinage))
     # ACAL150 — TOUTE la saisie est validée AVANT la moindre écriture : un
     # refus laisse ``resultat['entree_electrique']`` intact.
-    fusionnee = dict(entree_stockee(calepinage))
-    fusionnee.update(reglages)
+    fusionnee = {**entree_stockee(calepinage), **reglages}
     _valider_entree(calepinage, fusionnee, reglages)
     traces = None
     if CLE_DEROGATIONS in donnees:
@@ -1012,14 +1015,14 @@ def enregistrer_entree(calepinage, donnees, *, user=None):
     def _poser(resultat):
         # ACAL57 — fusion sur l'entrée RELUE sous verrou, jamais sur la
         # copie lue au début de la requête.
-        entree = dict(resultat.get(CLE_ENTREE) or {})
-        entree.update(reglages)
+        entree = {**(resultat.get(CLE_ENTREE) or {}), **reglages}
         if traces is not None:
             _ajouter_au_fil(resultat, CLE_FIL_DEROGATIONS, traces)
-        resultat[CLE_ENTREE] = entree
+        # Lot 69 (perimee-variantes) — une saisie de ``module_produit`` éteint la trace du suivi de la pose.
+        resultat[CLE_ENTREE] = eteindre_le_suivi(resultat, reglages, entree)
         return entree
 
-    posee = modifier_resultat(calepinage, _poser)
+    posee = modifier_saisie_electrique(calepinage, _poser, empreinte=empreinte)  # ACAL2177, R105-7
     from .journal import noter
     from .layout import simuler_apres_enregistrement
     from .simulation_auto import relancer_sur_designation
@@ -1074,8 +1077,8 @@ def resoudre_materiel(company, entree, *, calepinage=None):
     D-ACAL-10 / ACAL56 / ACAL2013 — par rôle : la désignation EXPLICITE de
     l'entrée (``<rôle>_produit``) d'abord ; sinon le matériel de la CONCEPTION
     courante (provenance ``'moteur'``, ``equipements.materiel_de_la_conception`` :
-    le devis lié n'est plus lu) ; sinon le module POSÉ ; sinon le rôle est ABSENT
-    et le message nomme le geste. L'optimiseur n'est jamais réclamé.
+    le devis lié n'est lu que pour l'onduleur, si elle n'en donne pas, R92-12) ;
+    sinon le module POSÉ ; sinon le rôle est ABSENT et le message nomme le geste. L'optimiseur n'est jamais réclamé.
 
     Lecture cross-app par SÉLECTEUR (``apps.stock.selectors``) uniquement :
     ``get_produit_scoped`` (donc jamais un produit d'une autre société) puis
@@ -1086,29 +1089,29 @@ def resoudre_materiel(company, entree, *, calepinage=None):
     designations: {...}, produits: {...}, provenances: {...}, absents: (…)}``
     — ``absents`` nomme EN FRANÇAIS le matériel manquant ou introuvable.
     """
-    from apps.stock.selectors import get_produit_scoped, specs_for_produit
+    from .produits_de_page import get_produit_scoped, specs_for_produit  # mémo de PAGE (liste)
     from .modules_pans import repli_materiel  # T4-B4-007 : conception, puis module posé
 
     blocs = {'module': {}, 'onduleur': {}, 'optimiseur': None}
     designations, familles = {role: '' for role in ROLES_MATERIEL}, {}  # D-HYB-1 : familles du produit lu
     produits = {role: None for role in ROLES_MATERIEL}
-    provenances = {role: None for role in ROLES_MATERIEL}
+    provenances, fines = {role: None for role in ROLES_MATERIEL}, {}  # lot 69 : la provenance AVANT l'aplatissement
     skus = {role: None for role in ROLES_MATERIEL}  # ACAL662
     absents, du_moteur = [], None
     for role in ROLES_MATERIEL:
         identifiant = designation_retenue(calepinage, entree, role)  # rejeu 33 : un repris que le devis ne prend pas
-        provenance = PROVENANCE_EXPLICITE
+        provenance = fine = PROVENANCE_EXPLICITE
         if identifiant in (None, ''):
             if du_moteur is None:  # relecture E5 m4 : un produit de la conception perdu est DIT
                 lu = materiel_retenu(calepinage, materiel_de_la_conception)  # rejeu 33 : l'onduleur du devis
                 du_moteur = lu.get('produits') or {}
                 absents += lu.get('avertissements') or ()
             identifiant, provenance = repli_materiel(role, du_moteur, calepinage)
-            provenance = PROVENANCE_MOTEUR if provenance == PROVENANCE_DEVIS else provenance
+            fine, provenance = provenance, (PROVENANCE_MOTEUR if provenance == PROVENANCE_DEVIS else provenance)
         if identifiant in (None, ''):
             if role != 'optimiseur':
-                absents.append('%s non désigné — %s'
-                               % (LIBELLES_ROLES[role], GESTE_DESIGNATION))
+                absents += [*filter(None, [role == 'onduleur' and lu.get('onduleur_non_propose')]),  # lot 69
+                            '%s non désigné — %s' % (LIBELLES_ROLES[role], GESTE_DESIGNATION)]
             continue
         produit = (get_produit_scoped(company, identifiant)
                    if company is not None else None)
@@ -1120,7 +1123,7 @@ def resoudre_materiel(company, entree, *, calepinage=None):
         designations[role], familles[role] = _designation(produit), famille_de_l_onduleur(produit)
         produits[role] = produit.pk
         skus[role] = getattr(produit, 'sku', None) or None
-        provenances[role] = provenance
+        provenances[role], fines[role] = provenance, fine
     from .micro_onduleurs import est_micro_onduleur
 
     if not blocs['onduleur'] and est_micro_onduleur(blocs['optimiseur']):
@@ -1129,7 +1132,7 @@ def resoudre_materiel(company, entree, *, calepinage=None):
         absents = [texte for texte in absents
                    if not texte.startswith(LIBELLES_ROLES['onduleur'] + ' ')]
     return {**blocs, 'designations': designations, 'familles': familles, 'produits': produits,
-            'provenances': provenances, 'absents': tuple(absents),
+            'provenances': provenances, 'provenances_fines': fines, 'absents': tuple(absents),
             'skus': skus}
 
 
@@ -1239,14 +1242,14 @@ def entree_electrique_servie(calepinage, stockee):
     # ACAL359 — le module RÉELLEMENT posé sur chaque pan (relu à chaque GET,
     # jamais persisté) ; mêmes règles que l'alerte d'ACAL358.
     from .modules_pans import modules_par_pan_servis
-
+    from .resultat import empreinte_entree  # R105-7 : le jeton de version
     materiel['modules_par_pan'] = modules_par_pan_servis(
         calepinage, materiel, resolu, _fiches_modules_du_document(
             getattr(calepinage, 'company', None),
             getattr(calepinage, 'roof_layout', None), resolu),
         lambda specs: _champs_manquants('module', specs), _nombre)
     return {
-        'calepinage': getattr(calepinage, 'pk', None), 'entree': entree,
+        'calepinage': getattr(calepinage, 'pk', None), 'entree': entree, 'empreinte': empreinte_entree(stockee),
         'materiel': materiel,
         'absents': [role for role in ROLES_MATERIEL if materiel[role] is None],
         # ACAL1667 — l'avertissement de la déclaration STOCKÉE, relu à chaque GET (rouvrir ⇒ le revoir)
@@ -1258,27 +1261,16 @@ def entree_electrique_servie(calepinage, stockee):
 
 
 def _options_batterie(calepinage, donnees, materiel):
-    """ACAL168 — le parc de stockage DÉCLARÉ, pour le dessin du schéma.
+    """ACAL168 / P96-01 — le parc de stockage du dossier, pour l'entrée du moteur : la planche, le rapport
+    et le bordereau en descendent. Décision de ``batterie_du_dossier``, celle du schéma seul. Sans batterie, ``{}``."""
+    from .batterie_du_dossier import batterie_du_dossier
 
-    Seule une batterie DÉCLARÉE dans l'entrée (``donnees['batterie']``) et
-    résolue sur sa fiche est dessinée : un calepinage sans déclaration garde
-    son schéma tel qu'il était, octet pour octet. La résolution est celle de
-    ``chaines.batterie_du_calepinage`` — la MÊME que la simulation lit.
-    """
-    declaree = (donnees or {}).get('batterie') if isinstance(
-        donnees, dict) else None
-    if not isinstance(declaree, dict) or not declaree:
-        return {}
-    from .chaines import batterie_du_calepinage
-
-    batterie = batterie_du_calepinage(calepinage, donnees, materiel)
+    batterie, _option = batterie_du_dossier(calepinage, donnees, materiel)
     if batterie is None:
         return {}
-    return {
-        'batterie': True,
-        'batterie_designation': batterie['designation'],
-        'batterie_kwh': batterie['specs'].get('capacite_utile_kwh'),
-    }
+    return {'batterie': True, 'batterie_designation': batterie['designation'], 'batterie_unites': batterie['unites'],
+            'batterie_kwh': batterie['capacite_kwh'], 'batterie_v_nominal': batterie['tension_v'],
+            'batterie_lignes': [(li['designation'], li['unites'], li['capacite_kwh']) for li in batterie['lignes']]}
 
 
 def _options_entree(entree):
@@ -1330,7 +1322,7 @@ def _fiches_modules_du_document(company, document, materiel):
     produits = produits_des_pans(document, materiel)
     if not produits:
         return {}
-    from apps.stock.selectors import get_produit_scoped, specs_for_produit
+    from .produits_de_page import get_produit_scoped, specs_for_produit
 
     fiches = {}
     for produit_id in produits:
@@ -1346,8 +1338,7 @@ def _entrees_de_simulation(calepinage, *, entree=None, layout=None, materiel=Non
     """``(donnees, document, materiel, sans_fiche)`` : ce que la conception ET l'empreinte de
     simulation lisent du dossier — l'entrée enregistrée, le document, le matériel résolu par
     le sélecteur du stock (fiche de chaque module de pan comprise). Aucune conception n'est
-    construite ici : c'est la part LÉGÈRE de :func:`conception_du_calepinage`, partagée avec
-    :func:`empreinte_simulation_du_jour` pour qu'il n'y ait qu'une seule lecture."""
+    construite ici : c'est la part LÉGÈRE de :func:`conception_du_calepinage`."""
     donnees = dict(entree_stockee(calepinage))
     if entree:
         donnees.update(entree)
@@ -1372,18 +1363,7 @@ def _entrees_de_simulation(calepinage, *, entree=None, layout=None, materiel=Non
     return donnees, document, materiel, sans_fiche
 
 
-def empreinte_simulation_du_jour(calepinage):
-    """L'empreinte de SIMULATION d'aujourd'hui (``simulation.empreinte_simulation``), calculée
-    sur les MÊMES entrées que ``resultat_calepinage`` : sans bâtir la conception. Comparée à
-    ``resultat.simulation.hash_entree``, c'est le verdict de péremption de l'étape Résultats."""
-    from .simulation import empreinte_simulation
-
-    donnees, document, materiel, _ = _entrees_de_simulation(calepinage)
-    return empreinte_simulation(calepinage, document=document, donnees=donnees,
-                                materiel=materiel, reglages=parametres_societe(calepinage))
-
-
-@_pret_a_envoyer.une_fois_par_lecture('conception')  # H5 — sans option seulement
+@_pret_a_envoyer.une_fois_par_lecture('conception', par_document=True)  # H5 — par document
 def conception_du_calepinage(calepinage, *, entree=None, layout=None,
                              materiel=None, reglages=None):
     """La ``Conception`` (CAL124) de CE calepinage, matériel et site compris.
@@ -1485,9 +1465,10 @@ def resultat_electrique_complet(conception, *, norme=None, noyau=None,
     resultat = concevoir(entree)
     if noyau and noyau.get('protections') is not None:
         resultat = dataclasses.replace(
-            resultat, protections=tuple(noyau['protections'].protections))
+            resultat, protections=tuple(noyau['protections'].protections),
+            a_confirmer=tuple(noyau['protections'].a_confirmer))
     if isinstance(norme, dict) and not norme.get('applicable', False):
-        resultat = dataclasses.replace(resultat, protections=())
+        resultat = dataclasses.replace(resultat, protections=(), a_confirmer=())
     elif checklist is not None:
         # ACAL159 — la check-list DÉCIDÉE (écarts, ajouts) : la même que
         # le bordereau, jamais la liste brute du noyau. Le tableau (``bom``)
@@ -1499,7 +1480,7 @@ def resultat_electrique_complet(conception, *, norme=None, noyau=None,
 
         from .protections import resultat_protections_retenues
 
-        source = ResultatProtections(protections=resultat.protections)
+        source = ResultatProtections(protections=resultat.protections, a_confirmer=resultat.a_confirmer)
         if noyau and noyau.get('protections') is not None:
             source = noyau['protections']
         decidees = resultat_protections_retenues(source, checklist)
@@ -1513,11 +1494,11 @@ def resultat_electrique_complet(conception, *, norme=None, noyau=None,
     return resultat
 
 
-def checklist_decidee(conception, donnees, norme, reglages=None):
+def checklist_decidee(conception, donnees, norme, reglages=None, noyau=None):
     """ACAL159 — la check-list de protections DÉCIDÉE, lue sans jamais
     lever : ``(checklist, avertissements)`` (décision périmée nommée)."""
     return _checklist_protections_tolerante(
-        conception, (donnees or {}).get('protections'), norme, reglages)
+        aux_longueurs_servies(conception, noyau), (donnees or {}).get('protections'), norme, reglages)
 
 
 def _avec_resultat(conception, resultat):
@@ -1583,7 +1564,6 @@ def _motif_perimee(simulation, reglages, parties, stocke=None):
     la phrase d'avant, inchangée.
     """
     from .simulation import _reglages_utilises
-    from .suivi_module_pose import parties_changees_dites  # lot 69 : le module suivi par la pose est nommé
 
     date = _date_de_calcul(simulation)
     suite = ('depuis le calcul '
@@ -1627,7 +1607,8 @@ def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None,
         ``(blocs, perimee, motif, calcule_le)``. ``perimee`` est vrai quand une
         simulation existe mais que le document a changé depuis : les blocs
         valent alors ``null`` — sauf ceux de ``BLOCS_LISTE``, qui restent une
-        liste vide (D-CALX 11) — et ``motif`` nomme la péremption.
+        liste vide (D-CALX 11) — et ``motif`` nomme la péremption. P94-02 —
+        seule la batterie du devis a changé : les blocs restent servis.
 
     Lecture strictement PURE : rien n'est écrit, aucun statut n'est touché.
     """
@@ -1656,11 +1637,12 @@ def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None,
     # (sept mois d'un fichier publiés comme une année) n'est plus servi : il
     # est périmé, et la relance publie la période sous son nom. Reprise R69 —
     # même porte pour une chaleur de champ au sol ou d'ombrière non comptée.
-    from .simulation import motif_resultat_a_relancer
+    # P94-02 — la batterie du devis ne change pas la production de la pose.
+    from . import batterie_du_devis as _bat, simulation as _simulation
 
-    motif_a_relancer = motif_resultat_a_relancer(
+    motif_a_relancer = _simulation.motif_resultat_a_relancer(
         stocke, getattr(calepinage, 'roof_layout', None), calepinage)
-    if motif_a_relancer:
+    if motif_a_relancer and motif_a_relancer != _bat.MOTIF_BATTERIE_DU_DEVIS_CHANGEE:
         return ({cle: ([] if cle in BLOCS_LISTE else None)
                  for cle in BLOCS_SIMULATION},
                 True, motif_a_relancer, None)
@@ -1685,7 +1667,7 @@ def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None,
     for cle in BLOCS_SIMULATION:
         if cle in stocke:
             dire_les_mentions_de_chaleur(blocs[cle])
-    return blocs, False, '', simulation.get('calcule_le')
+    return blocs, bool(motif_a_relancer), motif_a_relancer, simulation.get('calcule_le')
 
 
 def _chiffrage_des_zones(document):
@@ -1765,11 +1747,11 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     lever ce chemin aussi.
     """
     from .chaines import bloc_electrique, bloc_pose
-    from .simulation import empreinte_et_parties, empreinte_simulation
+    from .simulation import empreinte_simulation
     from .tensions_chaines import conception_cablee
 
     conception, materiel, donnees, document = conception_du_calepinage(
-        calepinage, entree=entree, layout=layout, materiel=materiel)
+        calepinage, entree=entree, layout=layout, materiel=(injecte := materiel))
     # Les réglages société sont LUS UNE FOIS par lecture du résultat (budget
     # CALX390) ; chaque section en est tirée sans relire la base.
     societe = parametres_societe(calepinage)
@@ -1797,11 +1779,8 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         conception, optimiseur, nom_optimiseur,
         reglages=electrique_societe, onduleur_sku=sku_onduleur,
         bornes_ratio=_bornes_ratio(**bornes_ratio), conception_ratio=cablee)
-    regle = _regle_chaine_publiee(conception, optimiseur, nom_optimiseur,
-                                  sku_onduleur)
-    electrique, avertissements = bloc_electrique(conception,
-                                                 verdicts=verdicts,
-                                                 imposee=imposee, cablee=cablee)
+    regle = _regle_chaine_publiee(conception, optimiseur, nom_optimiseur, sku_onduleur)
+    electrique, avertissements = bloc_electrique(conception, verdicts=verdicts, imposee=imposee, cablee=cablee)
     # CALX16 — la chaîne la plus faible en ombrage, LUE sur le document et
     # posée à côté de l'affectation qu'elle désigne. Clé OMISE (et motif
     # publié) quand le document ne porte aucun accès solaire.
@@ -1837,6 +1816,9 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         calepinage, document=document, donnees=donnees, materiel=materiel,
         reglages=reglages)
     pose = bloc_pose(conception)
+    # Lot 69 (onduleur-sol) — pose présente, aucun onduleur de chaîne retenu (ni désigné ni proposé ; micro à part).
+    electrique['onduleur_a_designer'] = (bool(pose.get('total_modules')) and micro['bloc'] is None
+                                         and not (materiel.get('produits') or {}).get('onduleur'))
     # ACAL312 (D-ACAL-20) — le chiffrage des zones d'exclusion du document
     # (aire retirée INTERDITE, RESERVEE chiffrée à part, PREFEREE à 0),
     # recalculé à CHAQUE lecture par ``services.zones`` (calcul du noyau).
@@ -1847,10 +1829,10 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     blocs, perimee, motif, calcule_le = _simulation_servie(
         porteur_servi, empreinte, defauts=_defauts_simulation(pose), reglages=reglages,
         # ACAL447 — les parties d'aujourd'hui, calculées SEULEMENT si la simulation rangée
-        # est périmée et porte les siennes : le motif dit alors ce qui a changé.
-        parties=lambda changer=dict: empreinte_et_parties(
-            calepinage, document=document, donnees=changer(donnees), materiel=materiel,
-            reglages=reglages)[1])
+        # est périmée et porte les siennes : le motif dit alors ce qui a changé. Lot 69 : le matériel
+        # non injecté est RÉSOLU à nouveau quand les saisies sont rejouées sans le suivi de la pose.
+        parties=PartiesDuJour(calepinage, document=document, donnees=donnees, materiel=materiel,
+                              reglages=reglages, materiel_injecte=injecte))
     if not perimee and publication_croisee:
         # R95 n° 2 — l'empreinte de simulation ne compte pas la conception du lead : recalculée
         # après la simulation, elle laissait « Pourquoi ce chiffre ? » nommer l'ANCIENNE version
@@ -1885,7 +1867,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         # Liaison DC tracée — W1 suit la DATE de la simulation servie : ce qui
         # est montré est ce qu'elle a calculé (aujourd'hui sans simulation fraîche).
         jour=jour_du_calcul_servi(porteur_simulation if porteur_simulation is not None
-                                  else calepinage, perimee, calcule_le),
+                                  else calepinage, perimee and not blocs['production'], calcule_le),
         # CALX209/CALX210 (crochet de phase 2) — en régime micro-onduleurs,
         # les ``W2.1 … W2.N`` REMPLACENT la liaison AC unique dans
         # ``resultat['cables']`` : jusqu'ici elles n'existaient que dans le
@@ -1899,7 +1881,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     # ACAL150 — lecture TOLÉRANTE : une décision périmée devient un
     # avertissement nommé, jamais un 500.
     protections, avis_decisions = _checklist_protections_tolerante(
-        conception, donnees.get('protections'), norme,
+        aux_longueurs_servies(conception, cables.get('noyau')), donnees.get('protections'), norme,
         reglages=electrique_societe)
 
     # CALX224-228 — le CHEMINEMENT mesuré, tronçon par tronçon. Calculé UNE
@@ -1970,9 +1952,9 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
                 calepinage, 'appel_offre_id', None) else 'à la conception', reconciliation['ecart']))
     if terre['justification_requise'] and not terre['justification_fournie']:
         messages.append(
-            "prise de terre non fournie au marché : la justification de "
-            "continuité de la terre existante (NF C 15-100 §542) reste à "
-            "cocher avant publication")
+            "Aucune prise de terre n'est vendue sur ce dossier : cochez "
+            "« Justification de la continuité de la terre existante » "
+            "(NF C 15-100 §542) avant de publier.")
     messages.extend(conception.manquantes)
     messages.extend(materiel['absents'])
     if conception.temperatures is not None and conception.temperatures.mention:
@@ -2076,7 +2058,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         # client (moteur du devis) et le P50 de l'étude technique ; ``null``
         # sans devis lié, sans simulation fraîche ou sans production devis ;
         # ACAL1915 — ``ecart_devis_motif`` dit alors la garde en cause.
-        **(cles_ecart_devis(calepinage, p50 if simule else None, complet) if publication_croisee else {}),
+        **(cles_ecart_devis(calepinage, p50 if simule else None, complet, blocs) if publication_croisee else {}),
         # ACAL1956 — le chiffre du devis envoyé
         'production_devis': bloc_production_devis(calepinage) if publication_croisee else None,
         # ACAL2015 — LE chiffre de la conception (+ devis reçu nommé)
@@ -2489,7 +2471,7 @@ def garde_publication(calepinage, *, derogation=None, user=None):
     return dict(verdict, derogation=trace)
 
 
-def verdict_de_conception(calepinage, *, layout=None):
+def verdict_de_conception(calepinage, *, layout=None, porteur_simulation=None):
     """ACAL170/ACAL172 — LA lecture des bloquants, sans rien lever ni écrire.
 
     ``{verdict, bloquants, manquantes}`` lus dans l'agrégateur ``verdict_publiable`` (motifs de statut
@@ -2499,15 +2481,15 @@ def verdict_de_conception(calepinage, *, layout=None):
 
     La garde de publication (devis), l'approbation, la retenue d'une
     variante et le comparatif la lisent TOUS ici. ``layout`` évalue le
-    ``roof_layout`` d'une variante (ACAL172) ; absent, la conception
-    enregistrée.
+    ``roof_layout`` d'une variante (ACAL172), ``porteur_simulation`` = cette
+    variante (son résultat date la règle) ; absents, le calepinage.
     """
     from core.electrique.types import STATUT_BLOQUANT
 
     from .etat_dossier_electrique import verdict_a_quatre_mots
     from .terre import _cible_du_motif
-    rapport, conception, materiel = _rapport_publication(calepinage,
-                                                         layout=layout)
+    rapport, conception, materiel = _rapport_publication(
+        calepinage, layout=layout, porteur_simulation=porteur_simulation)
     motifs = rapport['motifs']
     bloquants = [{'code': motif['code'], 'libelle': motif['libelle'], 'detail': motif['source'],
                   **_cible_du_motif(motif['code'])}
@@ -2765,8 +2747,8 @@ def _motifs_de_la_terre(terre):
 
         motifs.append(_motif_publication(
             'TERRE_JUSTIFICATION_MANQUANTE', STATUT_BLOQUANT,
-            "prise de terre non fournie au marché : la justification de "
-            "continuité de la terre existante reste à cocher",
+            "Aucune prise de terre n'est vendue sur ce dossier : cochez "
+            "« Justification de la continuité de la terre existante ».",
             'NF C 15-100 §542'))
     motifs.extend(_motif_publication('TERRE_OMISE', STATUT_MOTIF_OMIS, motif)
                   for motif in terre.get('omissions') or ())
@@ -2870,7 +2852,7 @@ def verdict_publiable(calepinage):
     return _rapport_publication(calepinage)[0]
 
 
-def _rapport_publication(calepinage, *, layout=None):
+def _rapport_publication(calepinage, *, layout=None, porteur_simulation=None):
     """CALX248 — ``{publiable, motifs}`` : TOUT ce qui empêche de publier.
 
     ACAL172 — ``layout`` évalue une AUTRE conception du même calepinage (le
@@ -2918,8 +2900,8 @@ def _rapport_publication(calepinage, *, layout=None):
     motifs.extend(_motifs_de_la_terre(_checklist_terre_tolerante(
         conception, donnees.get('terre'), norme,
         getattr(calepinage, 'company', None))[0]))
-    motifs.extend(_motifs_des_troncons(
-        troncons_du_calepinage(calepinage, layout=layout)))
+    motifs.extend(_motifs_des_troncons(troncons_du_calepinage(
+        calepinage, layout=layout, longueurs_saisies=True, porteur_simulation=porteur_simulation)))
     # ACAL169 — L'AGRÉGATEUR UNIQUE : affectation imposée, polystring et
     # micro-onduleurs entrent ICI (jusqu'ici seule l'évaluation les voyait,
     # et l'écran affichait « Publiable » sur une chaîne de 20 modules pour
@@ -3674,7 +3656,7 @@ def _regle_de_chaine(module_specs, onduleur_specs, optimiseur_specs=None, *,
             'libelle': libelle, 'conforme': conforme, 'bloquant': True,
             'source': 'fiche',
             'detail': '%s %s %s (%s)' % (
-                texte, 'sous' if conforme else 'AU-DESSUS DE', texte_borne,
+                texte, 'sous' if conforme else 'au-dessus de', texte_borne,
                 precision),
             **_bloc_temperature(None),
         })

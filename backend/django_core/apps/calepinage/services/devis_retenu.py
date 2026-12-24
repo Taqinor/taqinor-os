@@ -23,12 +23,23 @@ CLE_OPTION_DESSINEE = 'option_dessinee'
 _MEMOIRE = '_acal1950_conception_retenue'
 
 
+def devis_precharge(calepinage):
+    """Le devis lié qu'une LISTE a déjà chargé avec ses lignes (``select_related('devis')`` +
+    ``prefetch_related('devis__lignes__produit')``), borné à la société du calepinage, ou ``None`` :
+    l'appelant fait alors sa lecture habituelle. Aucune requête."""
+    devis = getattr(getattr(calepinage, '_state', None), 'fields_cache', {}).get('devis')
+    if (devis is None or devis.pk != calepinage.devis_id or devis.company_id != calepinage.company_id
+            or 'lignes' not in getattr(devis, '_prefetched_objects_cache', {})):
+        return None
+    return devis
+
+
 @_pret_a_envoyer.une_fois_par_lecture('conception_retenue')
 def conception_du_devis_lie(calepinage, devis=None):
     """ACAL1950 — la conception retenue du devis lié (``devis`` déjà lu par
     l'appelant, sinon lu ici, borné à la société), ou ``None`` sans devis lié.
     Lue UNE fois par instance (budget de requêtes des écrans)."""
-    from .equipements import conception_retenue, conception_retenue_par_id
+    from .equipements import conception_retenue, conception_retenue_par_id, conception_retenue_prechargee
 
     if devis is not None:
         return conception_retenue(devis)
@@ -36,8 +47,12 @@ def conception_du_devis_lie(calepinage, devis=None):
     memoire = getattr(calepinage, _MEMOIRE, None)
     if memoire is not None and memoire[0] == devis_id:
         return memoire[1]
-    valeur = (conception_retenue_par_id(devis_id, getattr(calepinage, 'company', None))
-              if devis_id else None)
+    charge = devis_precharge(calepinage) if devis_id else None
+    if charge is not None:
+        valeur = conception_retenue_prechargee(charge)
+    else:
+        valeur = (conception_retenue_par_id(devis_id, getattr(calepinage, 'company', None))
+                  if devis_id else None)
     try:
         setattr(calepinage, _MEMOIRE, (devis_id, valeur))
     except AttributeError:  # double de test sans attributs libres : relu à chaque appel
@@ -51,26 +66,30 @@ def conception_du_devis_lie(calepinage, devis=None):
 _EN_LISTE = __import__('contextvars').ContextVar('calepinage_lecture_de_liste', default=False)
 
 
-def lecture_de_liste():
-    """Le bloc ``with`` d'une LISTE de calepinages (voir :data:`_EN_LISTE`)."""
+def _bloc_vrai(variable):
     import contextlib
 
     @contextlib.contextmanager
     def _bloc():
-        jeton = _EN_LISTE.set(True)
+        jeton = variable.set(True)
         try:
             yield
         finally:
-            _EN_LISTE.reset(jeton)
+            variable.reset(jeton)
     return _bloc()
+
+
+def lecture_de_liste():
+    """Le bloc ``with`` d'une LISTE de calepinages (voir :data:`_EN_LISTE`)."""
+    return _bloc_vrai(_EN_LISTE)
 
 
 #: ACAL2012 — mémoire de la conception COURANTE lue, posée sur l'instance (une requête).
 _MEMOIRE_CONCEPTION = '_acal2012_conception_courante'
 #: ACAL2012 — le refus NOMMÉ d'un porteur sans version rangée : jamais une taille inventée.
 CODE_CONCEPTION_ABSENTE = 'conception_absente'
-REFUS_CONCEPTION_ABSENTE = ("Conception du lead pas encore calculée par le moteur : elle se calcule dès qu'une "
-                            "entrée de la fiche (facture, ville, taille souhaitée…) est enregistrée.")
+REFUS_CONCEPTION_ABSENTE = ("Conception du lead pas encore calculée : elle se calcule à partir de sa fiche, dès "
+                            "qu'une entrée (facture, ville, taille souhaitée…) est enregistrée.")
 #: Relecture E5 B1 — aucune version rangée, son premier calcul est en file : l'atelier attend et relit.
 CODE_CONCEPTION_EN_COURS = 'conception_en_cours'
 #: Lot 22 (R51) — aucun délai chiffré : la conception peut prendre des minutes derrière la file.
@@ -87,6 +106,17 @@ def conception_du_calepinage(calepinage):
     rangée (son premier calcul est alors mis en file : ``calcul_en_cours``) ou pour un
     dossier d'appel d'offres (hors moteur). Lue UNE fois par instance ; rien n'est écrit."""
     return _lire_conception(calepinage)[0]
+
+
+def conception_pour_un_dessin(calepinage):
+    """P94-02 — la même conception, telle que rangée, pour un dessin ou un bordereau : ce que cette instance a déjà
+    lu en entier n'est pas relu ; sinon une lecture de LISTE (ni relance en file, ni péremption)."""
+    memoire = getattr(calepinage, _MEMOIRE_CONCEPTION, None)
+    entiere = (getattr(calepinage, 'lead_id', None), getattr(calepinage, 'pk', None), False)
+    if isinstance(memoire, tuple) and memoire[0] == entiere:
+        return memoire[1][0]
+    with lecture_de_liste():
+        return conception_du_calepinage(calepinage)
 
 
 def refus_de_la_conception(calepinage):
@@ -124,7 +154,11 @@ def _lire_conception(calepinage):
     memoire = getattr(calepinage, _MEMOIRE_CONCEPTION, None)
     if memoire is not None and memoire[0] == cle:
         return memoire[1]
-    valeur = (conception_ou_calcul(company, lead_id, en_liste=en_liste) if lead_id
+    from .produits_de_page import conception_de_la_page  # lot 69 : une requête par page
+
+    lue = None if en_liste or not lead_id else conception_de_la_page(company, lead_id)
+    valeur = ((lue, False) if lue is not None
+              else conception_ou_calcul(company, lead_id, en_liste=en_liste) if lead_id
               else conception_ou_calcul(company, calepinage_id=cle[1], en_liste=en_liste) if cle[1]
               else (None, False))
     try:
@@ -378,6 +412,8 @@ def cible_de_la_conception(calepinage):
         servi = _refus(refus.get('message') or '', code, destination=destination)
         if refus.get('refus_code'):  # Lot 69 (parcours-suite) — le code servi du refus (ex. prix_a_renseigner)
             servi['refus_code'] = refus['refus_code']
+        if refus.get('objet'):  # Lot 73 (P87-4) — où cela se corrige, en mots (``selectors_conception``)
+            servi['refus_champ'], servi['refus_objet'] = refus.get('champ'), refus['objet']
         return servi
     option, valeurs = option_retenue(conception)
     watt = _watt_du_module_de_la_conception(calepinage, valeurs)
@@ -433,6 +469,27 @@ def _longueur_du_devis(conception):
     return ((conception or {}).get('chaines') or {}).get('longueur') or None
 
 
+def _phrase_du_devis_envoye(calepinage, conception, onduleur, resolu):
+    """Lot 69 — la phrase interne d'un devis ENVOYÉ dont l'onduleur n'est pas celui que la simulation a câblé, ou
+    ``None``. L'arbitrage (``arbitrage_devis``) ne se pose que sur un brouillon : ici rien n'est à choisir, le devis
+    reçu ne change pas, seule une version 2 l'aligne. Muette sans simulation rangée, ou quand l'onduleur servi
+    n'est plus celui qu'elle a câblé."""
+    from .devis_apercu import CLE_ONDULEUR_RETENU
+
+    if conception.get('statut') != 'envoye' or not onduleur:
+        return None
+    resultat = getattr(calepinage, 'resultat', None)
+    en_tete = resultat.get('simulation') if isinstance(resultat, dict) else None
+    range_ = en_tete.get(CLE_ONDULEUR_RETENU) if isinstance(en_tete, dict) else None
+    cable = range_.get('produit') if isinstance(range_, dict) else None
+    servi = ((resolu or {}).get('produits') or {}).get('onduleur')
+    nom = ((resolu or {}).get('designations') or {}).get('onduleur')
+    if not cable or not nom or str(cable) != str(servi) or str(cable) == str(onduleur['produit']):
+        return None
+    return (f'Le devis envoyé porte {onduleur["designation"]} ; ce calepinage est câblé sur {nom}. '
+            'Révisez le devis en version 2 pour les aligner.')
+
+
 def bloc_devis_retenu(calepinage, stockee, resolu):
     """ACAL1952 — le bloc ``devis_retenu`` de ``GET entree-electrique/`` : le
     matériel électrique que le devis lié a retenu (provenance « devis ») et les
@@ -447,7 +504,10 @@ def bloc_devis_retenu(calepinage, stockee, resolu):
     reference = conception['reference']
     ecarts = []
     saisi = saisie.get('onduleur_produit')
-    if onduleur and saisi not in (None, '') and str(saisi) != str(onduleur['produit']):
+    envoye = _phrase_du_devis_envoye(calepinage, conception, onduleur, resolu)
+    if envoye:
+        ecarts.append(envoye)
+    elif onduleur and saisi not in (None, '') and str(saisi) != str(onduleur['produit']):
         designe = ((resolu or {}).get('designations') or {}).get('onduleur') or 'un autre onduleur'
         from .variantes import onduleur_designe_a_la_main  # revue du 26/11 : un onduleur repris n'est pas « désigné »
         mot = 'désigné' if onduleur_designe_a_la_main(calepinage) else 'repris de l’original'

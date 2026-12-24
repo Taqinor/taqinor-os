@@ -8,7 +8,9 @@ import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { serveurEntree } from '../../../test/fixtures/serveurEntreeElectrique'
 
+vi.mock('../../../lib/toast', async (orig) => ({ ...(await orig()), toastSuccess: vi.fn() }))
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
     calepinages: { entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn(), configurationsOnduleur: vi.fn() },
@@ -16,6 +18,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 }))
 
 import calepinageApi from '../../../api/calepinageApi'
+import { toastSuccess } from '../../../lib/toast'
 import MaterielElectrique from './MaterielElectrique'
 import { libelleProvenance } from './MaterielElectrique.helpers'
 
@@ -172,6 +175,27 @@ describe('MaterielElectrique (ACAL149)', () => {
       await waitFor(() => expect(calepinageApi.calepinages.configurationsOnduleur).toHaveBeenCalledTimes(2))
     })
 
+    it('ACAL2177 — « Appliquer » ANNONCE l’enregistrement et relit la liste « Prêt à envoyer ? » ; un refus n’annonce rien', async () => {
+      calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: EXEMPLE })
+      calepinageApi.calepinages.configurationsOnduleur.mockResolvedValue({ data: CONF })
+      calepinageApi.calepinages.enregistrerEntreeElectrique
+        .mockRejectedValueOnce({ response: { status: 400, data: { onduleur_produit: 'Produit hors société.' } } })
+        .mockResolvedValue({ data: {} })
+      const surEnregistre = vi.fn()
+      render(<MemoryRouter><MaterielElectrique calepinageId={1} surEnregistre={surEnregistre} /></MemoryRouter>)
+      await screen.findByTestId('acal149-formulaire')
+      await userEvent.click(screen.getByTestId('acal617-lien'))
+
+      await userEvent.click(await screen.findByTestId('acal617-appliquer-43'))
+      await screen.findByTestId('acal617-erreur')
+      expect(toastSuccess).not.toHaveBeenCalled()
+      expect(surEnregistre).not.toHaveBeenCalled()
+
+      await userEvent.click(screen.getByTestId('acal617-appliquer-43'))
+      await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Onduleur enregistré'))
+      await waitFor(() => expect(surEnregistre).toHaveBeenCalledTimes(1))
+    })
+
     it('un refus 4xx s’affiche, mot pour mot', async () => {
       await ouvrir()
       calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
@@ -239,5 +263,21 @@ describe('MaterielElectrique (ACAL149)', () => {
 
     expect(await screen.findByTestId('acal149-erreur')).toBeInTheDocument()
     expect(screen.queryByTestId('acal149-panneau')).toBeNull()
+  })
+})
+
+describe('MaterielElectrique — deux onglets (lot 69)', () => {
+  it('le même matériel changé ailleurs n’est pas remplacé en silence', async () => {
+    const sansModule = { ...EXEMPLE, materiel: { ...EXEMPLE.materiel, module: null } }
+    const { etat, ecrireAilleurs } = serveurEntree(calepinageApi.calepinages, sansModule, { ...EXEMPLE.entree, module_produit: null })
+    rendre()
+    await screen.findByTestId('acal149-formulaire')
+    ecrireAilleurs({ module_produit: 4999, dc_m: 40 })
+    await userEvent.selectOptions(document.getElementById('acal149-champ-module_produit'), '4112')
+    expect(await screen.findByTestId('acal153-conflit')).toHaveTextContent('Module photovoltaïque')
+    expect(etat.entree.module_produit).toBe(4999)
+    await userEvent.click(screen.getByTestId('acal153-garder'))
+    await waitFor(() => expect(etat.entree.module_produit).toBe(4112))
+    expect(etat.entree.dc_m).toBe(40)
   })
 })

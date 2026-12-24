@@ -33,6 +33,7 @@ from .test_acal_multi_pans import _ClientParOrientation, _layout, _zone
 from .test_calx5_simulation import (
     MATERIEL, REGLAGES, _Calepinage, _ClientRejoue,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 #: Le socle physique saisi (PR publié, D-ACAL-7) — tout à 0 % sauf la
 #: salissure, dont l'étape RÉÉCRIT ``gi_w_m2``.
@@ -51,10 +52,14 @@ SERIE = {'pas_minutes': 60, 'colonne_energie': 'p_w', 'points': [
     for heure, globale in ((10, 600.0), (12, 900.0), (14, 700.0))]}
 
 
+#: D-ACAL-316 — sans Uc ni NOCT, le résultat est incomplet et le PR masqué.
+MATERIEL_CHAUD = dict(MATERIEL, module=dict(MATERIEL['module'], noct_c=45.0))
+
+
 def _simuler(layout=None, client=None, reglages=REGLAGES_FUSEAU):
     calepinage = _Calepinage(layout=layout, pertes=copy.deepcopy(SOCLE))
     return simuler_calepinage(calepinage, client=client or _ClientRejoue(),
-                              materiel=MATERIEL, reglages=reglages,
+                              materiel=MATERIEL_CHAUD, reglages=reglages,
                               enregistrer=False)['blocs']
 
 

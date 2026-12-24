@@ -24,7 +24,9 @@ from django.test import SimpleTestCase, TestCase
 
 from apps.calepinage.models import Calepinage
 from apps.calepinage.services import layout
+from apps.calepinage.services.besoin_auto import document_a_ranger, document_servi
 from apps.calepinage.services.layout import LayoutRefuse, enregistrer_layout
+from apps.calepinage.services.pose_pour_moteur import _a_la_main
 from apps.calepinage.services.variantes import creer_variante, retenir_variante
 from apps.crm.models import Client
 from apps.ventes.models import Devis
@@ -32,6 +34,7 @@ from apps.ventes.services import layout_hash
 from apps.calepinage.views.schemas_calepinages import JETON_MANQUANT
 from authentication.models import Company
 from core.events import pose_enregistree
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 LAYOUT = {'zones': [{'id': 'z1', 'panels': 12}], 'result': {'kwc': 6.9},
           'panelWatt': 575}
@@ -354,3 +357,87 @@ class JetonManquantTest(unittest.TestCase):
         for phrase in (layout.MESSAGE_JETON_MANQUANT, layout.MESSAGE_ZONE_MANQUANTE):
             for cle in ('base_empreinte', 'zone_id'):
                 self.assertNotIn(cle, phrase)
+
+
+# --- D-ACAL-318 (ACAL2167) : le besoin d'un pan resté en automatique ne se range jamais.
+
+def _document_auto(besoin=17, poses=9, **pan):
+    auto = {'id': 'z1', 'neededAuto': True, 'geometry': {'count': poses}, **pan}
+    if besoin is not None:
+        auto['neededPanels'] = besoin
+    return {'zones': [auto, {'id': 'z2', 'neededAuto': False, 'neededPanels': 5, 'geometry': {'count': 4}}]}
+
+
+class BesoinAutomatiqueTest(SimpleTestCase):
+    def test_un_nombre_automatique_n_est_pas_range_un_nombre_choisi_l_est(self):
+        for besoin in (0, 17):
+            with self.subTest(besoin=besoin):
+                range_ = document_a_ranger(None, _document_auto(besoin))
+                self.assertEqual(range_, _document_auto(None))
+                self.assertEqual(range_['zones'][1]['neededPanels'], 5)
+
+    def test_regarder_un_pan_ne_change_pas_un_document_ancien(self):
+        ancien = _document_auto(0)
+        self.assertEqual(document_a_ranger(ancien, _document_auto(17)), ancien)
+        self.assertEqual(document_a_ranger(ancien, _document_auto(None)), ancien)
+        # Une vraie retouche range le document sans le nombre.
+        self.assertEqual(document_a_ranger(ancien, _document_auto(17, poses=8)), _document_auto(None, poses=8))
+
+    def test_l_atelier_part_des_modules_poses_jamais_du_nombre_range(self):
+        for range_ in (_document_auto(17), _document_auto(None)):
+            servi = document_servi(range_)
+            self.assertEqual([z['neededPanels'] for z in servi['zones']], [9, 5])
+            self.assertEqual(document_a_ranger(range_, servi), range_)
+        self.assertEqual(document_servi(_document_auto(17, geometry=None))['zones'][0]['neededPanels'], 0)
+        self.assertIsNone(document_servi(None))
+
+    def test_un_document_d_avant_la_marque_garde_sa_reponse_de_pose_a_la_main(self):
+        def un_pan(besoin):
+            return {'zones': [_document_auto(besoin)['zones'][0]]}
+
+        cas = (('17 demandés, 9 posés', un_pan(17), 9, True),
+               ('9 demandés, 9 posés', un_pan(9), 9, False),
+               ('sans le nombre', un_pan(None), 9, False),
+               ('rien de posé', un_pan(17), 0, False),
+               ('deux pans, 22 demandés', _document_auto(17), 13, True),
+               ('deux pans, 22 demandés et posés', _document_auto(17), 22, False),
+               ('deux pans, le nombre choisi seul (5)', _document_auto(None), 13, True))
+        for nom, document, poses, attendu in cas:
+            with self.subTest(nom):
+                self.assertIs(_a_la_main(document, poses), attendu)
+
+
+class BesoinAutomatiqueEnBaseTest(BaseLayout):
+    def test_voir_un_pan_n_ecrit_ni_nombre_ni_version(self):
+        enregistrer_layout(self.pivot, _document_auto(0))
+        rendu = enregistrer_layout(self.pivot, _document_auto(17))
+        self.assertTrue(rendu['inchange'])
+        self.assertEqual(Calepinage.objects.get(pk=self.pivot.pk).roof_layout, _document_auto(None))
+        self.assertEqual(self.pivot.versions.count(), 1)
+
+    def _retenue_simulee(self, variante, resultat):
+        """La conception courante a changé, puis ``variante`` (simulée) est retenue."""
+        type(variante).objects.filter(pk=variante.pk).update(resultat=resultat)
+        enregistrer_layout(self.pivot, _document_auto(17, poses=8))
+        variante.refresh_from_db()
+        retenir_variante(variante)
+        variante.refresh_from_db()
+        return variante
+
+    def test_une_copie_simulee_puis_retenue_garde_son_resultat(self):
+        # « Dupliquer » renvoie le document SERVI, qui porte le nombre des pans automatiques.
+        resultat = {'production': {'total': {'p50_kwh': 4200}}}
+        copie = creer_variante(self.pivot, nom='Copie', roof_layout=document_servi(_document_auto(17)))
+        self.assertEqual(copie.roof_layout, _document_auto(None))
+        self.assertEqual(self._retenue_simulee(copie, resultat).resultat, resultat)
+
+    def test_une_variante_ancienne_retenue_garde_son_resultat(self):
+        resultat = {'production': {'total': {'p50_kwh': 4200}}}
+        ancienne = creer_variante(self.pivot, nom='Ancienne', roof_layout=_document_auto(17))
+        type(ancienne).objects.filter(pk=ancienne.pk).update(roof_layout=_document_auto(17))
+        ancienne = self._retenue_simulee(ancienne, resultat)
+        self.assertEqual(ancienne.resultat, resultat)
+        # Une vraie retouche périme toujours la variante retenue.
+        enregistrer_layout(self.pivot, _document_auto(17, poses=7))
+        ancienne.refresh_from_db()
+        self.assertIsNone(ancienne.resultat)

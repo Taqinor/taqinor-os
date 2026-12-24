@@ -4,7 +4,7 @@ import { AlertTriangle } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { useHasPermission } from '../../../hooks/useHasPermission'
-import { formatDate, formatNumber, formatPercent } from '../../../lib/format'
+import { dateHeureMaroc, formatDate, formatNumber, formatPercent } from '../../../lib/format'
 import { Button, Card } from '../../../ui'
 import ListeManques from './ListeManques'
 import RetourAtelier from '../atelier/RetourAtelier'
@@ -24,6 +24,7 @@ import LigneSurLaDuree from './LigneSurLaDuree'
 import CartePostesPertes from './CartePostesPertes'
 import LigneValeursPubliees from './LigneValeursPubliees'
 import ResultatIncomplet from './ResultatIncomplet'
+import { raisonPartAbsente } from './chiffresServis'
 import {
   kwh, kwhParKwc, nonPublie, pourcentagePerf,
 } from './ResultatHeros.helpers'
@@ -33,7 +34,7 @@ import {
   useConceptionRefusee,
 } from './refusPublie'
 import { reprendreSimulationAuto } from './simulationAuto'
-import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, p50Frais, relireResultatPartage, sourceCourante, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
+import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, ecouterResultat, p50Frais, relireResultatPartage, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
 import { messageLectureSimulation } from '../delaiReseau'
 import { useModeExpert } from '../atelier/modeExpert'
@@ -41,6 +42,11 @@ import useExpertParUrl from './useExpertParUrl'
 import CarteFluxEnergie from './CarteFluxEnergie'
 import ChargesAjoutees from './ChargesAjoutees'
 import Pourquoi from '../commun/Pourquoi'
+import PrixARenseigner from '../commun/PrixARenseigner'
+import CorrectionFiche from '../commun/CorrectionFiche'
+import { phrasePrixARenseigner, postesDuMotif } from '../commun/prixARenseigner.helpers'
+import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
+import ZoneEcriture from '../commun/ZoneEcriture'
 
 /* ============================================================================
    CAL236 — LE PANNEAU « PRODUCTION » DU MODULE.
@@ -146,6 +152,27 @@ export function LienHorsReglages({ calepinageId, champ, cible = null, motif = ''
    où se règle le champ, le lien qui y mène. Jamais la clé du champ ni un numéro. Rien sans refus. */
 // R42-1 (préparation) — `donnees` : le résultat déjà lu par l'écran ; sa clé servie `conception_refusee` (présente, même
 // `null`) gagne sur l'état publié en mémoire après un job ; absente, la mémoire seule (comportement d'avant).
+/* Lot 73 (P87-1) — un motif qui nomme des postes sans prix est dit court, la liste repliée ; tout autre, tel quel. */
+function CorrectionDuLead({ calepinageId, champ, objet }) {
+  const { donnees } = useLectureServie('contexte', calepinageId)
+  return <CorrectionFiche leadId={donnees?.calepinage?.lead} champ={champ} objet={objet} />
+}
+
+function MotifRefus({ calepinageId, motif }) {
+  const { donnees } = useLectureServie('cible', calepinageId)
+  const postes = postesDuMotif(motif, donnees?.prix_manquants)
+  if (!postes.length) {
+    const nommeLeChamp = donnees?.refus_objet && String(motif ?? '').includes(donnees.refus)
+    return nommeLeChamp ? <>{motif}<CorrectionDuLead calepinageId={calepinageId} champ={donnees.refus_champ} objet={donnees.refus_objet} /></> : motif
+  }
+  return (
+    <>
+      {`Conception non recalculée : ${phrasePrixARenseigner(postes.length)}.`}
+      <PrixARenseigner postes={postes} titre={false} testId="cal-conception-prix-manquant" />
+    </>
+  )
+}
+
 export function AlerteConceptionRefusee({ calepinageId, variante = 'defaut', donnees = null }) {
   const enMemoire = useConceptionRefusee(calepinageId)
   const servie = conceptionRefuseeServie(donnees)
@@ -165,10 +192,10 @@ export function AlerteConceptionRefusee({ calepinageId, variante = 'defaut', don
     <div role="status" data-testid="cal-conception-refusee" data-nature="alerte"
       className={`flex items-start gap-2 rounded-md border border-warning/40 p-3 text-sm ${variante === 'carte' ? 'bg-card text-card-foreground' : 'bg-warning/10'}`}>
       <AlertTriangle size={16} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
-      <span>
-        {refus.motif}
+      <div className="min-w-0">
+        <MotifRefus calepinageId={calepinageId} motif={refus.motif} />
         {champLien && <LienHorsReglages calepinageId={calepinageId} champ={champLien} />}
-      </span>
+      </div>
     </div>
   )
 }
@@ -203,7 +230,7 @@ export function BoutonCalculer({
   // après un rechargement, le motif et le bon bouton reviennent (jamais « Calcul en cours »). Elle part dès que le
   // serveur ne la sert plus (calcul réussi, entrée changée).
   const echecServi = data?.simulation_automatique?.dernier_echec || null
-  const cleEchecServi = echecServi ? `${echecServi.champ || ''}|${echecServi.motif || ''}` : ''
+  const cleEchecServi = echecServi ? `${echecServi.champ || ''}|${echecServi.motif || ''}|${echecServi.le || ''}` : ''
   const [refus, setRefus] = useState(() => refusDuDernierEchec(echecServi))
   const [cleEchecVue, setCleEchecVue] = useState(cleEchecServi)
   if (cleEchecVue !== cleEchecServi) {
@@ -343,6 +370,7 @@ export function BoutonCalculer({
   if (!peutGerer) return null
 
   return (
+    <ZoneEcriture>
     <div className="flex flex-col gap-2" data-testid="calx48-lancer">
       {variante === 'carte' ? (
         <button type="button" onClick={() => lancer()} disabled={enCours || rangement || !calepinageId}
@@ -388,7 +416,7 @@ export function BoutonCalculer({
         </p>
       )}
 
-      {dejaAJour && (
+      {dejaAJour && etat !== 'perime' && (
         <p className={variante === 'carte' ? 'rounded-md bg-card p-3 text-sm text-card-foreground' : 'text-sm text-muted-foreground'}
           role="status" data-testid="r27-deja-a-jour">
           {`Simulation déjà à jour, rien n’a changé depuis ${dejaAJour.calcule_le
@@ -436,7 +464,8 @@ export function BoutonCalculer({
       ) : refus && (
         <p className={variante === 'carte' ? 'rounded-md bg-card p-3 text-sm text-destructive' : 'text-sm text-destructive'}
           role="alert" data-testid="calx48-refus">
-          {refus.motif}
+          <MotifRefus calepinageId={calepinageId} motif={refus.motif} />
+          {refus.le && <span data-testid="cal-echec-heure">{` Échec du ${dateHeureMaroc(refus.le)}.`}</span>}
           <LienHorsReglages calepinageId={calepinageId} champ={refus.champ} cible={refus.cible} motif={refus.motif} />
           {refusRenvoieAuxReglages(refus) && (
             <>
@@ -468,6 +497,7 @@ export function BoutonCalculer({
         </p>
       )}
     </div>
+    </ZoneEcriture>
   )
 }
 
@@ -657,23 +687,21 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   // Lot 24 / O-7 — le serveur dit la simulation partie seule en file ou en cours (sans `job_id` sur le chemin du moteur) :
   // l'onglet le dit, ne propose aucun relancement et relit `resultat/` JUSQU'À LA FIN, en silence (jamais l'état de
   // chargement de l'écran, qui le démonterait), par le même mécanisme que l'étape Panneaux (`useRelectureTantQueSimulation`).
-  const [relu, setRelu] = useState(null)
-  const lu = relu?.id === id ? relu.data : donneesEcran
+  // N12 — la dernière lecture PUBLIÉE prime (enregistrement, fin de simulation, relecture silencieuse ou autre écran) :
+  // l'onglet ne garde jamais l'ancien chiffre jusqu'au remontage.
+  const [publie, setPublie] = useState(null)
+  useEffect(() => ecouterResultat(id, (d) => setPublie({ id, data: d })), [id])
+  const lu = publie?.id === id ? publie.data : donneesEcran
   const serveurEnCours = lu?.simulation_automatique?.en_cours === true && !(lu?.simule === true && lu?.simulation_perimee !== true)
-  const relireEnSilence = useCallback(async () => {
-    const version = sourceCourante(id)
-    const r = await relireResultatPartage(id) // un échec n'arrête rien : le tour suivant réessaie
-    if (sourceCourante(id) !== version) return // un enregistrement est survenu pendant la lecture : sa réponse est dépassée
-    setRelu({ id, data: r?.data ?? null })
-  }, [id])
+  // La relecture partagée PUBLIE ce qu'elle lit (jamais une réponse d'une pose dépassée) ; un échec : le tour suivant réessaie.
+  const relireEnSilence = useCallback(() => relireResultatPartage(id), [id])
   const relectureArretee = useRelectureTantQueSimulation(serveurEnCours, relireEnSilence, String(id ?? ''))
-  const relireEcran = useCallback(() => { setRelu(null); return refetch() }, [refetch])
 
   if (loading || error) {
     return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal236-erreur" onRetry={refetch} hauteurMin="720px" />
   }
 
-  // Les valeurs lues : celles de la dernière relecture silencieuse quand il y en a une (`lu`), sinon celles de l'écran.
+  // Les valeurs lues : celles de la dernière lecture publiée (`lu`), sinon celles de l'écran.
   const data = lu
   const production = data?.production || null
   // CALX70 : un document qui a changé depuis le dernier calcul reste `simule:
@@ -711,21 +739,26 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
         avertissements={data?.simule ? [] : autresAvertissements}
         manque={parcours?.manque ?? []}
         intervalleMs={intervalleMs}
-        onTermine={relireEcran}
+        onTermine={refetch}
         serveurEnCours={serveurEnCours} relectureArretee={relectureArretee}
       />
+      {/* D-ACAL-316 — la note de l'équipe (`note_interne`) : le résultat gardé d'un devis non brouillon (ou remplacé) dont la chaleur
+          n'est pas comptée ; servie seulement alors, jamais imprimée. */}
+      {data?.note_interne && (
+        <p role="note" className="text-sm text-muted-foreground" data-testid="cal-note-interne">{data.note_interne}</p>
+      )}
       <BlocBase base={production?.base} />
       {/* Lot 50 (rejeu 19) — `perime` passé : un calcul périmé EXISTE, la bannière datée le dit seule (ni « Production
           non calculée » ni « Production mensuelle non calculée » à côté) ; « non calculée » = jamais simulé. */}
       <ResultatHeros total={production?.total} simule={data?.simule === true && !perime} perime={perime}
         plages={data?.cascade?.plages}
-        autoconsommation={data?.autoconsommation} />
+        autoconsommation={data?.autoconsommation} resultat={data} />
       {data?.simule === true && !perime && <PartiesProduction parties={production?.parties} />}
       {data?.simule === true && !perime && <EcartPvgis validation={data?.validation} />}
       {data?.simule === true && !perime && <PourquoiProduction cascade={data?.cascade} />}
       {data?.simule === true && !perime && <LigneSurLaDuree production={production} incertitude={data?.incertitude} />}
       {data?.simule === true && !perime && <ResultatIncomplet calepinageId={id} data={data} parcours={parcours} />}
-      {data?.simule === true && !perime && <GraphiqueMensuel autoconsommation={data?.autoconsommation} production={data?.production} />}
+      {data?.simule === true && !perime && <GraphiqueMensuel autoconsommation={data?.autoconsommation} production={data?.production} resultat={data} />}
       <ReglagesUtilises simulation={data?.simulation} ouvert={sourcesOuvertes} onBascule={setSourcesOuvertes} />
       {/* ENF15 — `meteo` / `incertitude` servis par `GET resultat/` (CALX143/144). */}
       {data?.simule && <SourceMeteo meteo={data?.meteo} />}
@@ -759,7 +792,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
         d'export, ni second « Simulation périmée : relancez-la »). */}
     {!perime && <TapisHoraire calepinageId={id} serie={data?.serie_horaire}
       geometriePresente={geometriePresente} cascade={data?.cascade}
-      motifConsommation={data?.autoconsommation?.motif_absence} />}
+      motifConsommation={raisonPartAbsente(data)} />}
     {/* ACAL781 — « Charges ajoutées » est placée SOUS la journée type (ACAL446) : après le tapis, jamais au-dessus. */}
     <ChargesAjoutees consommation={data?.consommation} />
     </>

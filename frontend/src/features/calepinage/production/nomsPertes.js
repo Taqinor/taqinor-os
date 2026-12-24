@@ -69,9 +69,13 @@ export const MANQUES_CLAIRS = {
     const quoi = module && onduleur ? 'le panneau et l’onduleur' : (onduleur ? 'l’onduleur' : 'le panneau')
     return { titre: `À compléter : ${quoi}`, ligne: `Choisissez-${module && onduleur ? 'les' : 'le'} dans « Matériel électrique » (étape Électrique).` }
   },
-  chutes_tension: (m) => (/cheminement|tracé|tronçon/i.test(m?.message || '')
-    ? { titre: 'À compléter : le tracé des câbles', ligne: 'Tracez les liaisons dans l’atelier ou saisissez leurs longueurs : la chute de tension se calcule ensuite.' }
-    : { titre: 'À vérifier : les chutes de tension', ligne: 'À vérifier dans l’étape Électrique.' }),
+  chutes_tension: (m) => {
+    // P102-03 — la longueur EST saisie : la phrase servie la donne, avec la date ou le geste qui la fera compter.
+    if (/longueur saisie ne compte pas encore/i.test(m?.message || '')) return { titre: 'Longueur de câble saisie, pas encore comptée', ligne: m.message }
+    return /cheminement|tracé|tronçon/i.test(m?.message || '')
+      ? { titre: 'À compléter : le tracé des câbles', ligne: 'Tracez les liaisons dans l’atelier ou saisissez leurs longueurs : la chute de tension se calcule ensuite.' }
+      : { titre: 'À vérifier : les chutes de tension', ligne: 'À vérifier dans l’étape Électrique.' }
+  },
   terre_protections: (m) => (/norme/i.test(m?.message || '')
     ? { titre: 'Choisir la norme électrique de votre société', ligne: 'Sans elle, les câbles et les protections ne sont pas calculés.' }
     : { titre: 'À vérifier : la terre et les protections', ligne: 'À vérifier dans l’étape Électrique.' }),
@@ -94,3 +98,11 @@ export function manqueClair(m) {
   return { titre: clair.titre, ligne: clair.ligne, bouton: clair.bouton || 'Renseigner', technique: servi === clair.ligne ? '' : servi,
     etape: clair.etape ?? null }
 }
+
+/* F3 — deux grandeurs légitimes, deux légendes : le RÉGLAGE d'une perte (`perte_pct` d'une étape : part de l'énergie qui
+   lui arrive, après les pertes d'avant) et son EFFET sur la production (part du soleil reçu au départ, `postes_lisibles`).
+   Une poussière réglée à 3,0 % après d'autres pertes pèse donc moins de 3,0 % du soleil reçu. */
+export const LEGENDE_REGLAGES = 'Réglages : chaque perte s’applique à l’énergie qui reste à ce stade. '
+  + 'Son poids sur la production, mesuré sur le soleil reçu au départ, est donné dans « Du soleil au réseau ».'
+export const LEGENDE_EFFETS = 'Effet sur la production : part du soleil reçu au départ. '
+  + 'Un réglage de perte s’applique à l’énergie restante à son étape, il pèse donc un peu moins ici.'

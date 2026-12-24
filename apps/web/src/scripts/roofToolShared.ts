@@ -4,10 +4,11 @@
 import {
   INVITE_CHAMP_SURFACE_INCLINEE_REFUSEE, INVITE_CHAMP_SURFACE_REFUSEE, layoutPanels, MOTIF_SURFACE_INCLINEE_REFUSEE, MOTIF_SURFACE_REFUSEE, surfaceToitRefusee, type LngLat,
 } from '../lib/roof';
+import { MOROCCO_CENTER } from './roofPro11/constants';
 
 export const GOLD = '#f3cc66';
-// Maroc — centre par défaut + cadrage du pays pour le géocodage.
-export const MOROCCO_CENTER: [number, number] = [-7.09, 31.79];
+// Maroc — centre par défaut + cadrage du pays pour le géocodage (source unique : roofPro11/constants).
+export { MOROCCO_CENTER };
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T | null;
 export const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n);

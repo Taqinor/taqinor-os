@@ -138,15 +138,15 @@ describe('Étape Toit — le panneau de la maquette Main', () => {
   })
 
   it('ACAL1410 — retrait à chaud : un contour fermé sans démontage retire data-sans-toit ; sa disparition le repose', async () => {
+    vi.useFakeTimers() // horloge simulée : la relecture (500 ms) ne dépend plus de la charge de la suite
     rendre({}, (hote) => hote.querySelector('#rp9-add-area').remove())
     const coque = document.querySelector('.cal-coque')
     expect(coque.dataset.sansToit).toBe('1')
-    const ajouter = document.createElement('button')
-    ajouter.id = 'rp9-add-area'
+    const ajouter = Object.assign(document.createElement('button'), { id: 'rp9-add-area' })
     coque.appendChild(ajouter) // le constructeur rend « Ajouter une zone » dès qu'un contour est fermé
-    await vi.waitFor(() => expect(coque.dataset.sansToit).toBeUndefined())
+    await act(() => vi.advanceTimersByTimeAsync(500)); expect(coque.dataset.sansToit).toBeUndefined()
     ajouter.remove()
-    await vi.waitFor(() => expect(coque.dataset.sansToit).toBe('1'))
+    await act(() => vi.advanceTimersByTimeAsync(500)); expect(coque.dataset.sansToit).toBe('1')
   })
 
   // ACAL1945 — le moteur lit ce drapeau pour ne montrer aucun panneau posé à l'étape Toit du Guidé ; Expert : la 3D reste.
@@ -258,7 +258,7 @@ describe('Étape Toit — le panneau de la maquette Main', () => {
     const carte = screen.getByTestId('cal-toit-pente-carte')
     await waitFor(() => expect(within(carte).getByText('22° · face sud')).toBeInTheDocument())
     expect(within(carte).getByText('À confirmer')).toBeInTheDocument()
-    expect(within(carte).getByText('Valeur de départ, pas une mesure : confirmez-la ou mesurez-la.')).toBeInTheDocument()
+    expect(within(carte).getByText('Valeur de départ, pas une mesure : à relever à la visite (fiche du prospect, champs « Inclinaison / pente (°) » et « Orientation »), puis à confirmer ici.')).toBeInTheDocument()
     expect(screen.getByTestId('cal-toit-pente-confirmer')).toHaveTextContent('Confirmer')
     expect(screen.getByTestId('cal-toit-pente-inconnue')).toHaveTextContent('Je ne la connais pas')
     const obstacles = screen.getByTestId('cal-toit-obstacles')
@@ -384,7 +384,7 @@ describe('Étape Toit — « Pente et orientation »', () => {
     fireEvent.click(screen.getByTestId('cal-toit-pente-inconnue'))
     expect(enregistrerSectionLayout).not.toHaveBeenCalled()
     expect(screen.getByText('À confirmer')).toBeInTheDocument()
-    expect(within(screen.getByTestId('cal-toit-pente-carte')).getByRole('status')).toHaveTextContent('elle sera vérifiée à la visite. Rien n’est enregistré.')
+    expect(within(screen.getByTestId('cal-toit-pente-carte')).getByRole('status')).toHaveTextContent('elle sera vérifiée à la visite. Votre toit ne change pas.')
     expect(screen.queryByTestId('cal-toit-pente-confirmer')).toBeNull()
   })
 
@@ -686,10 +686,14 @@ describe('Étape Toit — sur la carte', () => {
       expect(getComputedStyle(vue).flexShrink).toBe('0')
       for (const b of outils) expect(ordre(vue)).toBeLessThan(ordre(b))
       expect(ordre(vue)).toBeLessThan(ordre(filets[filets.length - 1]))
-      for (const b of outils) expect(ordre(filets[filets.length - 1])).toBeLessThan(ordre(b))
+      for (const b of outils) expect(ordre(filets[filets.length - 1])).toBeLessThan(ordre(b)); expect(ordre(outils.find((b) => b.getAttribute('aria-label') === 'Annuler'))).toBeLessThan(ordre(outils[0])) // P101-03 : « Annuler » devant
     } finally { style.remove() }
   })
 
+  it('P89-3 — outils fermés : dessiner est inactif avec sa raison ; sélectionner, mesurer et changer de vue restent ouverts', () => {
+    rendre({ outilsFermes: true }, (h) => { h.querySelector('#rp9-layout-undo').disabled = false })
+    expect(within(surCarte).getAllByRole('button').filter((b) => b.disabled && /^Lecture seule/.test(b.title)).map((b) => b.getAttribute('aria-label'))).toEqual(['Ajouter un pan', 'Ajouter un obstacle', 'Annuler', 'Rétablir'])
+  })
   it('chaque outil clique le VRAI contrôle du constructeur', async () => {
     rendre()
     const barre = within(surCarte).getByRole('toolbar')
@@ -1485,7 +1489,7 @@ describe('ACAL1835 — tablette étroite (820 px) : barre d’outils, Soleil et 
   const vaut = (texte, largeur) => {
     const min = /min-width:\s*(\d+)px/.exec(texte)
     const max = /max-width:\s*(\d+)px/.exec(texte)
-    if (!min && !max) return false
+    if ((!min && !max) || texte.includes('landscape')) return false // 820 px = tablette DEBOUT (le couché court : TEL-COUCHE, BandeauxCoque.test.jsx)
     return (!min || largeur >= Number(min[1])) && (!max || largeur <= Number(max[1]))
   }
   const monter = () => {
@@ -1519,7 +1523,7 @@ describe('ACAL1835 — tablette étroite (820 px) : barre d’outils, Soleil et 
       expect(prop(820, barre, 'right')).toBe('16px')
       expect(prop(820, barre, 'max-width')).toBe('calc(100% - 32px)')
       expect(prop(820, barre, 'overflow-x')).toBe('auto')
-      expect(prop(820, barre.querySelector('[role="group"]'), 'order')).toBe('-2')
+      expect(prop(820, barre.querySelector('[role="group"]'), 'order')).toBe('-3') // P101-03 : Plan / 3D, son filet (-2), Annuler / Rétablir (-1), le reste (0)
       expect(prop(820, barre.querySelector('button'), 'flex-shrink')).toBe('0')
       const soleil = hote.querySelector('.cal-toit-soleil')
       expect(prop(820, soleil, 'left')).toBe('16px')

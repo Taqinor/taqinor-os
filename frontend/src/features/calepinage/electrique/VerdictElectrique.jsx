@@ -11,7 +11,7 @@ import HistogrammeEcretage from '../production/HistogrammeEcretage'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import { messageRefus } from '../commun/refusServeur'
 import Pourquoi from '../commun/Pourquoi'
-import { formatDateTime, formatNumber } from '../../../lib/format'
+import { dateHeureMaroc, formatNumber } from '../../../lib/format'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
 import { estIndeterminee, phraseChaine, volts } from './tensionsChaines'
 import { libelleEtat } from './etatVerdict'
@@ -154,13 +154,13 @@ function Motif({ motif }) {
 function dateLisible(iso) {
   const d = iso ? new Date(iso) : null
   if (!d || Number.isNaN(d.getTime())) return iso || ''
-  return formatDateTime(d)
+  return dateHeureMaroc(d)
 }
 
 const phraseDerogation = (d) => `Passée outre par ${d.auteur || '—'} le ${dateLisible(d.horodatage)}`
   + `${d.motif ? ` — ${d.motif}` : ''}`
 
-function AlertePassable({ alerte, derogation, peutDeroger, onPasserOutre }) {
+function AlertePassable({ alerte, derogation, peutDeroger, lectureSeule, onPasserOutre }) {
   const [ouvert, setOuvert] = useState(false)
   const [motif, setMotif] = useState('')
   const [envoi, setEnvoi] = useState(false)
@@ -191,10 +191,11 @@ function AlertePassable({ alerte, derogation, peutDeroger, onPasserOutre }) {
           <textarea
             id={`acal284-motif-${alerte.code}`}
             value={motif}
+            disabled={lectureSeule}
             onChange={(e) => setMotif(e.target.value)}
             className="w-full rounded border border-input bg-card px-2 py-1 text-sm"
           />
-          <Button type="button" size="sm" variant="outline" disabled={!motif.trim() || envoi}
+          <Button type="button" size="sm" variant="outline" disabled={lectureSeule || !motif.trim() || envoi}
             data-testid={`acal284-confirmer-${alerte.code}`} onClick={confirmer}>
             Confirmer la dérogation
           </Button>
@@ -203,7 +204,7 @@ function AlertePassable({ alerte, derogation, peutDeroger, onPasserOutre }) {
           )}
         </div>
       ) : (
-        <Button type="button" size="sm" variant="outline" data-testid={`acal284-passer-outre-${alerte.code}`}
+        <Button type="button" size="sm" variant="outline" disabled={lectureSeule} data-testid={`acal284-passer-outre-${alerte.code}`}
           onClick={() => setOuvert(true)}>
           Passer outre
         </Button>
@@ -212,7 +213,7 @@ function AlertePassable({ alerte, derogation, peutDeroger, onPasserOutre }) {
   )
 }
 
-function BlocDerogations({ calepinageId }) {
+function BlocDerogations({ calepinageId, lectureSeule }) {
   const peutDeroger = useHasPermission('calepinage_approuver')
   const [resultat, setResultat] = useState(null)
   const relire = useCallback(() => {
@@ -249,7 +250,7 @@ function BlocDerogations({ calepinageId }) {
           <h3 className="text-sm font-semibold">Alertes non bloquantes</h3>
           <ul className="flex flex-col gap-2">
             {alertes.map((a) => (
-              <AlertePassable key={a.code} alerte={a} peutDeroger={peutDeroger}
+              <AlertePassable key={a.code} alerte={a} peutDeroger={peutDeroger} lectureSeule={lectureSeule}
                 derogation={derogations.find((d) => d.code === a.code)} onPasserOutre={passerOutre} />
             ))}
           </ul>
@@ -300,7 +301,7 @@ function TableauTensions({ chaines }) {
           ]
           return (
             <li key={c.chaine} data-testid={`acal619-ligne-${c.chaine}`} className="flex flex-col gap-1 rounded-md border border-border p-2 text-sm">
-              <p className="font-semibold">{`Chaîne ${c.chaine} · ${c.nombre_modules} modules`}</p>
+              <p className="font-semibold">{`Chaîne ${c.chaine_affichee ?? c.chaine} · ${c.nombre_modules} modules`}</p>
               <dl className="flex flex-col gap-1">
                 {lignes.map(([libelle, valeur]) => (
                   <div key={libelle} className="flex flex-col">
@@ -317,7 +318,7 @@ function TableauTensions({ chaines }) {
   )
 }
 
-export default function VerdictElectrique({ calepinageId } = {}) {
+export default function VerdictElectrique({ calepinageId, lectureSeule = false } = {}) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
@@ -470,7 +471,7 @@ export default function VerdictElectrique({ calepinageId } = {}) {
           )}
         <TableauTensions chaines={data?.chaines} />
         <BouclesDeChaines boucles={data?.boucles_dc} />
-        <BlocDerogations calepinageId={id} />
+        <BlocDerogations calepinageId={id} lectureSeule={lectureSeule} />
         <CarteChaineOmbragee calepinageId={id} />
         <HistogrammeEcretage calepinageId={id} />
       </Card>

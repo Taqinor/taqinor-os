@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import api from '../../../api/axios'
 import ventesApi from '../../../api/ventesApi'
 import crmApi from '../../../api/crmApi'
@@ -14,8 +14,10 @@ import { lireModulesDisponibles, moduleDeDepart } from '@roofpro/moduleSelect'
 import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422 — le plafond de la carte, source unique du cadrage
 import { cibleAuModule } from './cibleAuModule'
 import { cadrerDansZoneLibre } from './coque/cadrageZoneLibre' // ACAL1422 — LE cadrage du toit dans la zone libre (le même que la coque)
-import { brouillonPertinent, consommerReprise, purgerBrouillonsOrphelins } from '../brouillon.js'
-import { brouillonLocalAProposer, lireBrouillonServeur } from '../brouillonServeur.js'
+import { brouillonPertinent, consommerReprise } from '../brouillon.js'
+import { horodatagesSuivis, mettreEnAttente, ouvrirGarde, suivre } from '../brouillonGarde.js'
+import { brouillonLocalLePlusRecent, lePlusRecent } from '../brouillonPerime.js'
+import { lireBrouillonServeur, memeDocument } from '../brouillonServeur.js'
 import { lireAvecReprise } from '../delaiReseau'
 import { contourExploitable } from '../../crm/workspace/traceToit.js'
 import {
@@ -23,7 +25,9 @@ import {
   contexteCalepinageVersPayload, bankableFromDevis,
   stockageBrouillonLocal, stockageSessionLocal, tailleImagePlan, messageRefusRepere,
   reglagesAtelierDesParametres, phraseCalepinageCharge, siteLocaliseInitial, ecouterDevisGenere, oublierIssuesDevis,
+  signalerToitTrace,
 } from './contexteAtelier.js'
+import { lirePans } from './coque/etapes/EtapeToit.helpers'
 
 // R2-20 — le refus de DROIT (403) n'est pas « introuvable — réessayez » : l'écran le DIT et masque ses outils.
 export const MESSAGE_ACCES_REFUSE = 'Vous n’avez pas accès à ce calepinage.'
@@ -119,7 +123,7 @@ export function hauteurCouverteParTiroir(racine) {
  */
 export function demanderPlanSurfaceDepuis(ctx) {
   const latitude = Number(ctx?.geometrie?.pin?.lat)
-  return async (surface) => {
+  return async (surface, partage = null) => {
     // `demandeMoteur` pose kit, axe et paramètres. J1 — un champ au sol TRACÉ (repère est/nord) lui est confié tel quel :
     // il part TOURNÉ selon son azimut, comme dans le mode terrain (plein sud : au bit près). Les autres genres gardent le
     // rectangle de convenance, remplacé par le tracé.
@@ -132,7 +136,7 @@ export function demanderPlanSurfaceDepuis(ctx) {
       moduleLongM: surface.moduleLongM, moduleCourtM: surface.moduleCourtM, puissanceWc: surface.moduleWc,
       modulesParTable: surface.modulesParTable, alleeM: surface.alleeM,
     }
-    const base = demandeMoteur(saisie, { contourM: sol ? surface.contourM : null })
+    const base = demandeMoteur(saisie, { contourM: sol ? surface.contourM : null, modulesDansLaPente: surface.kind === 'ombriere', partiesCommunesM: partage?.morceauxM ?? [] })
     // Lot 25 — la demande est-elle partie TOURNÉE ? Alors la réponse rendue porte `_repereTables` : l'enregistreur de
     // l'atelier (`engineDepuisReponseMoteur`) en tire le marqueur `engine.repereTables`. Sinon, la réponse telle quelle.
     const repere = sol ? repereDeLaDemande(saisie, surface.contourM) : null
@@ -177,6 +181,9 @@ export function useAtelierBoot(ctx) {
     : calepinageApi.calepinages.designContext(calepinageId))
   const { builderApi, reducedMotion, utilisateurCourantId } = ctx
   const { setBrouillonPropose, setBuilderApiActuel, setBuilderReady, setContexte } = ctx
+  // Lot 69 (onduleur-sol, relecture) — « la lecture du brouillon est en cours » : vrai dès le boot d'un calepinage, faux quand
+  // le brouillon (local, repris ou serveur) est tranché. La garde « sans toit » de la coque l'attend (jamais un refus prématuré).
+  const [brouillonEnLecture, setBrouillonEnLecture] = useState(Boolean(estCalepinage))
   const { setCatalogueIndisponible } = ctx
   const { setContourMessage, setHashBaseBrouillon, setLead, setLoadError, setStatus } = ctx
   // ACAL85 — « la scène est hydratée » : posé par `onHydrationTerminee` dans les TROIS
@@ -441,6 +448,7 @@ export function useAtelierBoot(ctx) {
     }
 
     async function bootCalepinage() {
+      setBrouillonEnLecture(true) // lot 69 — un autre calepinage (ou utilisateur) : son brouillon reste à lire
       choisirPaletteAcces('atelier') // F6 — bleu nuit → or (maquette Panneaux) dès le boot, toute étape et Expert
       // CALX109 — le CATALOGUE DE MODULES de la société, lu EN PARALLÈLE du
       // design-context : best-effort exactement comme l'étude bancable de
@@ -457,8 +465,10 @@ export function useAtelierBoot(ctx) {
         // T4-U4-026 — l'échec est dit par la barre (« Réessayer ») : aucun toast global en plus.
         .then(() => lireAvecReprise(() => calepinageApi.calepinages.modulesDisponibles(calepinageId, { suppressErrorToast: true })))
         .then((res) => res.data)
-        .catch(() => {
-          setCatalogueIndisponible?.(true)
+        .catch((err) => {
+          // E10 — un appel INTERROMPU (requête annulée, écran quitté) n'est pas un échec du catalogue : pas de bandeau.
+          const annulee = err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError' || err?.name === 'AbortError'
+          if (!cancelled && !annulee) setCatalogueIndisponible?.(true)
           return null
         })
       // CALX104/CALX403 — même porte, même discipline best-effort.
@@ -494,7 +504,7 @@ export function useAtelierBoot(ctx) {
       // (translation versionnée), puis le contexte est relu AVANT de booter le
       // constructeur — la carte s'ouvre sur la géométrie corrigée. Aucune translation
       // décidée ici ; un refus (verrou…) est DIT et l'atelier boote sur l'existant.
-      if (ctx?.geometrie?.derive?.etat === 'automatique' && ctx?.modifiable) {
+      if (ctx?.geometrie?.derive?.etat === 'automatique' && ctx?.modifiable && ctx?.permissions?.peut_modifier !== false) {
         try {
           await calepinageApi.calepinages.recentrerSurLead(calepinageId)
           const relu = await lireContexte()
@@ -619,7 +629,7 @@ export function useAtelierBoot(ctx) {
         const adresse = adresseSansDoublon(ctx?.calepinage?.client_adresse, ctx?.calepinage?.client_ville)
         if (addrEl && adresse) addrEl.value = adresse
         const titre = (ctx?.calepinage?.titre ?? '').trim()
-        setStatus(phraseCalepinageCharge(titre, calepinageId, ctx?.modifiable))
+        setStatus(phraseCalepinageCharge(titre, calepinageId, ctx?.modifiable && ctx?.permissions?.peut_modifier !== false))
       }
 
       // CALX68 — brouillon local : détecté AVANT de booter le constructeur,
@@ -635,40 +645,56 @@ export function useAtelierBoot(ctx) {
       const hashServeur = ctx?.geometrie?.empreinte_document || 'aucun-document'
       if (!cancelled) setHashBaseBrouillon(hashServeur)
       const idsBrouillon = { calepinageId, utilisateurId: utilisateurCourantId }
-      // ACAL84 — les brouillons d'empreintes PÉRIMÉES de ce calepinage et de
-      // cet utilisateur sont purgés à l'ouverture (jamais réhydratés).
-      purgerBrouillonsOrphelins({
-        storage: stockageBrouillonLocal(), ...idsBrouillon, hashBase: hashServeur,
-      })
       // ACAL84 — « Reprendre » (geste explicite) a mémorisé le brouillon puis
       // rechargé : ce boot-ci part de lui, sans re-proposer le bandeau.
-      const reprise = consommerReprise(stockageSessionLocal(), idsBrouillon)
+      // Constat 2 — seulement si elle porte encore sur le document servi (sinon écartée) ; un boot annulé ne la consomme pas.
+      const reprise = cancelled ? null : consommerReprise(stockageSessionLocal(), idsBrouillon, { base: hashServeur })
+      const layoutServi = ctx?.geometrie?.roof_layout ?? null
+      const courant = brouillonPertinent({ storage: stockageBrouillonLocal(), ...idsBrouillon, hashBase: hashServeur })
+      // Constats 3 et 4 — ce que cette ouverture CONTINUE (le brouillon repris ; un brouillon identique à la scène de départ)
+      // s'écrit par-dessus ; tout autre brouillon trouvé est gardé tant qu'il n'est pas choisi (`brouillonGarde.js`).
+      const sceneDeDepart = reprise?.layout ?? layoutServi
+      if (!cancelled) {
+        ouvrirGarde(idsBrouillon)
+        suivre(idsBrouillon, reprise?.horodatage)
+        if (courant && sceneDeDepart && memeDocument(courant.layout, sceneDeDepart)) suivre(idsBrouillon, courant.horodatage)
+      }
+      // Constat 10 — la copie SERVEUR (écrite aussi par un autre appareil) est TOUJOURS lue, sans retarder le boot ; la place
+      // serveur est unique : le premier geste l'écraserait, elle est donc gardée ici d'abord si ce travail ne la continue pas.
+      const lireCopieServeur = async () => {
+        const serveur = await lireBrouillonServeur({
+          lire: calepinageApi.calepinages.brouillon, calepinageId, hashBase: hashServeur,
+          layoutServi, // R2-04 — identique au document servi : rien à reprendre
+          base: stockageBrouillonLocal(), utilisateurId: utilisateurCourantId, // Lot 21 — écrit par CE poste ⇒ jamais « d'un autre poste »
+        })
+        if (cancelled || !serveur || horodatagesSuivis(idsBrouillon).includes(serveur.horodatage)) return null
+        mettreEnAttente(idsBrouillon, { ...serveur, base: serveur.perime ? null : hashServeur }, stockageBrouillonLocal())
+        return serveur
+      }
       if (reprise) {
+        lireCopieServeur()
         setRepriseBrouillon?.(true) // la scène vient du brouillon : non enregistrée tant qu'un enregistrement n'a pas réussi
+        if (!cancelled) setBrouillonEnLecture(false)
         await poursuivreBootCalepinage(reprise.layout)
         return
       }
       // T4-U1-013 — un brouillon local IDENTIQUE au document servi (dernier enregistrement) n'est pas proposé.
-      const brouillon = brouillonLocalAProposer(brouillonPertinent({
-        storage: stockageBrouillonLocal(),
-        ...idsBrouillon,
-        hashBase: hashServeur,
-      }), ctx?.geometrie?.roof_layout ?? null)
-      // ACAL400 — sans brouillon LOCAL, le brouillon SERVEUR de l'utilisateur
-      // (écrit sur un autre poste) est proposé par le MÊME bandeau, sans
-      // retarder le boot.
-      if (!brouillon) {
-        lireBrouillonServeur({
-          lire: calepinageApi.calepinages.brouillon, calepinageId, hashBase: hashServeur,
-          layoutServi: ctx?.geometrie?.roof_layout ?? null, // R2-04 — identique au document servi : rien à reprendre
-          base: stockageBrouillonLocal(), utilisateurId: utilisateurCourantId, // Lot 21 — écrit par CE poste ⇒ jamais « d'un autre poste »
-        }).then((serveur) => { if (!cancelled && serveur) setBrouillonPropose(serveur) })
-      }
+      // R105-2 — à défaut, le brouillon rangé sous une AUTRE empreinte (le dossier a été enregistré ailleurs depuis) :
+      // il était purgé ici sans un mot ; il est proposé, marqué `perime` (jamais réhydraté sans le geste).
+      // Constats 3 et 4 — ou celui rangé à part parce qu'il n'avait pas été choisi : le plus récent d'entre eux.
+      const brouillon = brouillonLocalLePlusRecent({ courant, storage: stockageBrouillonLocal(), ...idsBrouillon, hashBase: hashServeur, layoutServi })
+      // ACAL400, constat 10 — le brouillon SERVEUR est proposé par le MÊME bandeau quand il est plus récent que le local (ou
+      // sans local) ; l'autre reste rangé et sera proposé à son tour. Un bandeau déjà fermé par un choix ne se rouvre pas.
+      lireCopieServeur().then((serveur) => {
+        if (cancelled || !serveur) return
+        setBrouillonPropose((actuel) => (brouillon ? actuel && lePlusRecent(actuel, serveur) : serveur))
+      }).finally(() => { if (!cancelled) setBrouillonEnLecture(false) })
       // ACAL84 — le bandeau ne BLOQUE plus le chargement (ANON-08) : l'atelier
       // boote sur la conception serveur ; « rien n'est réhydraté sans le
       // geste » reste vrai (Reprendre recharge sur le brouillon, Ignorer ne
       // fait que fermer le bandeau).
       if (!cancelled && brouillon) setBrouillonPropose(brouillon)
+      if (!cancelled && brouillon) setBrouillonEnLecture(false)
       await poursuivreBootCalepinage(undefined)
     }
 
@@ -688,4 +714,15 @@ export function useAtelierBoot(ctx) {
   // démonte, y compris à la déconnexion), changer de calepinage ou d'utilisateur l'oublie.
   useEffect(() => (calepinageId ? () => oublierIssuesDevis(calepinageId) : undefined),
     [calepinageId, utilisateurCourantId])
+  // Bandeau de position — « un toit est tracé » est lu sur la liste des zones du script ; l'état relance le rendu de la page.
+  const [, setToitTrace] = useState(false)
+  useEffect(() => {
+    if (!estCalepinage || typeof MutationObserver === 'undefined') return undefined
+    const lire = () => { const trace = lirePans(document) !== null; signalerToitTrace(trace); setToitTrace(trace) }
+    lire()
+    const obs = new MutationObserver(lire)
+    obs.observe(document.body, { childList: true, subtree: true, characterData: true })
+    return () => { obs.disconnect(); signalerToitTrace(false) }
+  }, [estCalepinage, calepinageId])
+  return { brouillonEnLecture }
 }

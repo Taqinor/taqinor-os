@@ -10,6 +10,7 @@ import {
   CHART_GRID_STYLE, CHART_TOKENS, animationDuration,
 } from '../../../ui/charts/chart-theme.js'
 import { echelle, lectureMensuelle } from './GraphiqueMensuel.helpers'
+import { natureSimulation, raisonPartAbsente } from './chiffresServis'
 import { journeesTypes, lireCsvHoraire, texteDuFichier } from './serieHoraire'
 
 /* ACAL453 — GRAPHIQUE MENSUEL Production / Consommation / Autoconsommée.
@@ -23,7 +24,9 @@ const MOIS_COURT = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin',
 const kwhOuNonCalcule = (v) => (v === null || v === undefined
   ? 'non calculée' : `${formatNumber(v, { decimals: 0 })} kWh`)
 
-export default function GraphiqueMensuel({ autoconsommation, production = null }) {
+export default function GraphiqueMensuel({ autoconsommation, production = null, resultat = null }) {
+  // R104-3 — la part absente s'explique par `raisonPartAbsente` (le motif suit le verdict de la simulation).
+  const source = resultat ?? { autoconsommation }
   const parMois = autoconsommation?.par_mois
   const avecCharge = Array.isArray(parMois) && parMois.length > 0
   const mensuel = Array.isArray(production?.mensuel) ? production.mensuel : []
@@ -32,8 +35,8 @@ export default function GraphiqueMensuel({ autoconsommation, production = null }
       <div data-testid="acal453-vide">
         <ChartEmpty
           title="Graphique mensuel indisponible"
-          description={autoconsommation?.motif_absence
-            || 'Production, consommation et autoconsommation non calculées.'}
+          description={autoconsommation?.motif_absence || resultat?.consommation_a_renseigner
+            ? raisonPartAbsente(source) : 'Production, consommation et autoconsommation non calculées.'}
         />
       </div>
     )
@@ -55,8 +58,7 @@ export default function GraphiqueMensuel({ autoconsommation, production = null }
     <div data-testid="acal453-graphique">
       {!avecCharge && (
         <p className="mb-1 text-xs text-muted-foreground" data-testid="acal453-motif">
-          {`Consommation et énergie autoconsommée non tracées : ${autoconsommation?.motif_absence
-            || 'aucune consommation connue pour ce calepinage.'}`}
+          {`Consommation et énergie autoconsommée non tracées : ${raisonPartAbsente(source)}`}
         </p>
       )}
       <ChartFrame
@@ -123,7 +125,7 @@ const COLONNES_JOURNEE = 'annee,mois,jour,heure,production_kw,irradiance_plan_w_
 export function MoisParMois({ data, nomProduction = null, calepinageId = null }) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
-  const perime = data?.simulation_perimee === true
+  const perime = natureSimulation(data) === 'simulation_perimee'
   const { prod, conso } = lectureMensuelle(data)
   const [touche, setTouche] = useState(null)
   const [periode, setPeriode] = useState('annee')
@@ -172,11 +174,10 @@ export function MoisParMois({ data, nomProduction = null, calepinageId = null })
           </div>
         )}
       </div>
-      {/* ACAL1631 — la consommation n'est pas servie : une ligne le dit (le motif servi), jamais un graphe muet. */}
+      {/* ACAL1631 — la consommation n'est pas servie : une ligne le dit (la raison de la tuile, `raisonPartAbsente`), jamais un graphe muet. */}
       {avecProd && !avecConso && (
         <p className="cal-res-sourdine" data-testid="cal-res-mois-sans-conso">
-          {`Consommation non tracée : ${typeof data?.autoconsommation?.motif_absence === 'string' && data.autoconsommation.motif_absence
-            ? data.autoconsommation.motif_absence : 'aucune consommation connue pour ce calepinage.'}`}
+          {`Consommation non tracée : ${raisonPartAbsente(data)}`}
         </p>
       )}
       {enJournee ? (
@@ -200,7 +201,7 @@ export function MoisParMois({ data, nomProduction = null, calepinageId = null })
           </div>
         </div>
       ) : (
-        <>
+        <div className="cal-res-defile">
       <div className="cal-res-graphe">
         <div className="cal-res-axe" aria-hidden="true">
           {/* T4-X7-005 — le repère 0 est dit : une courbe nulle se lit sur la ligne du bas, jamais « sous 400 kWh ». */}
@@ -230,7 +231,7 @@ export function MoisParMois({ data, nomProduction = null, calepinageId = null })
       <div className="cal-res-mois-noms" aria-hidden="true">
         {INITIALES.map((l, i) => <span key={MOIS_COURT[i]} data-choisi={i === choisi ? 'oui' : undefined}>{l}</span>)}
       </div>
-        </>
+        </div>
       )}
       <table className="sr-only">
         <caption>Valeurs mensuelles</caption>

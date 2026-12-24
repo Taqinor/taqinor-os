@@ -1,16 +1,18 @@
 /* ACAL2075 — à l'entrée en Expert, les trois lectures de `resultat/` de l'étape Résultats (onglet Production, bandeau de
    provenance, diagramme de pertes) passent par la lecture partagée : UNE requête pour les trois, pas trois. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
+import { act, configure, render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { useEffect } from 'react'
+import { useModeExpert } from '../atelier/modeExpert'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
-import { formatDate } from '../../../lib/format'
+import { formatDate, dateHeureMaroc } from '../../../lib/format'
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
     calepinages: {
       resultat: vi.fn(), exportCsv: vi.fn(), simuler: vi.fn(), diagrammeEnergie: vi.fn(), explications: vi.fn(),
-      entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn(),
+      entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn(), designContext: vi.fn(), cibleFactures: vi.fn(), pertes: vi.fn(),
     },
     moteur: { resultat: vi.fn() },
     parametres: { get: vi.fn(), update: vi.fn(), profilDepart: vi.fn() },
@@ -22,8 +24,12 @@ import calepinageApi from '../../../api/calepinageApi'
 import ListeManques from './ListeManques'
 import PanneauProduction, { AlerteConceptionRefusee, BoutonCalculer } from './PanneauProduction'
 import { publierConceptionRefusee } from './refusPublie'
+import { raisonPartAbsente } from './chiffresServis'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
 import DiagrammePertes from './DiagrammePertes'
+import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
+import { oublierLecturesServies } from '../atelier/coque/etapes/panneaux/lectures'
+import { declarerSource, publierResultat } from '../atelier/simulationFraiche'
 import { suivreSimulationDuServeur, reprendreSimulationAuto, viderSimulationsAuto } from './simulationAuto'
 
 beforeEach(() => {
@@ -112,8 +118,8 @@ describe('Simulation périmée relancée, job en échec sur un refus de la conce
   })
 
   it('lot 70 (calepinage 798) — un prix C&I à renseigner (champ « composition ») est dit UNE fois, en alerte', async () => {
-    const motif = "Le moteur n'a pas pu recalculer cette conception : Prix à renseigner avant un devis automatique C&I : "
-      + 'Pose des modules. À régler par un administrateur dans Paramètres › Devis › Prestations C&I.'
+    const motif = "Le moteur n'a pas pu recalculer cette conception : Prix à renseigner avant un devis automatique commerce et industrie : "
+      + 'Pose des modules. À régler par un administrateur dans Paramètres › Devis › Prestations commerce et industrie.'
     calepinageApi.calepinages.simuler.mockResolvedValue({ data: { job_id: 4, kind: 'calepinage', nature: 'simulation' } })
     calepinageApi.moteur.resultat.mockResolvedValueOnce({
       data: { job_id: 4, statut: 'failed', progress_pct: 100, resultat: null, message_erreur: motif,
@@ -290,6 +296,20 @@ it('lot 65 — une ligne par geste : « désigner le module », « désigner l�
   expect(screen.getByText('× 2')).toBeInTheDocument()
 })
 
+/* ACAL700 — après simulation aussi : le Dossier électrique et la Terre disent chacun « aucune norme » avec sa phrase, le
+   serveur sert DEUX lignes `norme_absente` (il ne fond que les phrases identiques). Un geste : une ligne, deux phrases. */
+it('ACAL700 — « Ce qui manque encore » : deux « norme_absente » vers le même champ font UNE ligne qui garde chaque phrase', () => {
+  const norme = { code: 'norme_absente', etape: 'electrique', gravite: 'a_regler', nombre: 1, cible: { onglet: 'reglages', champ: 'norme' } }
+  const cables = 'Aucune norme électrique n’est choisie : les câbles et les protections ne sont pas calculés.'
+  const schema = 'Calibres et sections non calculés : aucune norme électrique n’est choisie.'
+  render(<MemoryRouter><ListeManques calepinageId={1} manque={[{ ...norme, message: cables }, { ...norme, message: schema }]} /></MemoryRouter>)
+  expect(screen.getAllByTestId('calx48-manque-ligne')).toHaveLength(1)
+  const liste = within(screen.getByTestId('calx48-manques-liste'))
+  expect(liste.getAllByRole('listitem')).toHaveLength(1)
+  expect(liste.getByRole('listitem')).toHaveTextContent(cables)
+  expect(liste.getByRole('listitem')).toHaveTextContent(schema)
+})
+
 /* Lot 66 / relance (calepinage 2366) — la relance finit en échec : le matériel du moteur n'est pas celui que lit le
    calepinage (champ `simulation.materiel`, `tasks.py::CHAMP_POSE_NON_SIMULEE`). Un geste EXPLICITE reprend le matériel
    que sert l'étape Électrique (celui du devis), le désigne, PUIS relance — jamais une écriture sans clic. */
@@ -372,5 +392,308 @@ describe('PanneauProduction — total des pertes partiel (lot 66)', () => {
     rendre()
     await screen.findByTestId('cal236-panneau')
     expect(screen.queryByTestId('lot66-pertes-partielles')).toBeNull()
+  })
+})
+
+/* Lot 73 (P87-4) — un refus qui nomme un champ de la fiche du lead dit où le corriger et y mène. */
+describe('Refus de la conception qui nomme un champ de la fiche (P87-4)', () => {
+  it('« (à corriger : …) Ouvrir la fiche du lead » pointe la fiche sur ce champ', async () => {
+    const { data } = reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_refus_champ')
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data })
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: { calepinage: { id: 78, lead: 12 } } })
+    render(<MemoryRouter><AlerteConceptionRefusee calepinageId={78}
+      donnees={{ conception_refusee: { champ: '', motif: `Recalcul impossible : ${data.refus}` } }} /></MemoryRouter>)
+    const correction = await screen.findByTestId('cal-correction-fiche')
+    expect(correction).toHaveTextContent(`(à corriger : ${data.refus_objet})`)
+    expect(within(correction).getByRole('link', { name: 'Ouvrir la fiche du lead' }))
+      .toHaveAttribute('href', '/crm/leads/12?champ=jours_ouverture')
+  })
+})
+
+/* Lot 73 (P87-2) — un échec dit QUAND, propose « Réessayer » (la même simulation), et un second échec se voit. */
+describe('Échec de simulation : heure et nouvel essai (P87-2)', () => {
+  it('PVGIS injoignable : heure servie, « Réessayer » relance, la nouvelle heure remplace l’ancienne', async () => {
+    const motif = 'PVGIS est injoignable ou trop lent à répondre.'
+    const echec = (le) => ({ data: { job_id: 5, statut: 'failed', progress_pct: 5, resultat: null, message_erreur: motif,
+      termine_le: le, elements: [{ statut: 'failed', champ: 'production', motif }] } })
+    const [premier, second] = ['2026-12-22T19:35:12+01:00', '2026-12-22T19:41:40+01:00']
+    calepinageApi.calepinages.simuler.mockResolvedValue({ data: { job_id: 5, kind: 'calepinage', nature: 'simulation' } })
+    calepinageApi.moteur.resultat.mockResolvedValueOnce(echec(premier)).mockResolvedValueOnce(echec(second))
+    render(<MemoryRouter><BoutonCalculer calepinageId={44} intervalleMs={5} /></MemoryRouter>)
+    fireEvent.click(await screen.findByTestId('calx48-lancer-bouton'))
+    expect(await screen.findByTestId('cal-echec-heure')).toHaveTextContent(dateHeureMaroc(premier))
+    fireEvent.click(screen.getByTestId('calx48-reessayer'))
+    await waitFor(() => expect(screen.getByTestId('cal-echec-heure')).toHaveTextContent(dateHeureMaroc(second)))
+    expect(calepinageApi.calepinages.simuler).toHaveBeenLastCalledWith(44, { forcer: true })
+  })
+})
+
+/* D-ACAL-316 — devis envoyé ou accepté sans donnée de chaleur : la note interne servie est affichée, absente sinon. */
+describe('PanneauProduction — note interne d’un devis déjà reçu par le client (ACAL2180)', () => {
+  const rendre = (note) => {
+    const { data } = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...data, ...note } })
+    render(<MemoryRouter><PanneauProduction calepinageId={1} /></MemoryRouter>)
+    return screen.findByTestId('cal236-total')
+  }
+
+  it('sans note : rien ; avec note : elle est dite et le total reste affiché', async () => {
+    await rendre({ note_interne: null })
+    expect(screen.queryByTestId('cal-note-interne')).toBeNull()
+    cleanup()
+    await rendre({ note_interne: 'Fiche sans donnée de chaleur.' })
+    expect(screen.getByTestId('cal-note-interne')).toHaveTextContent('Fiche sans donnée de chaleur.')
+  })
+})
+
+/* Lot 25 (critique K, A2) — le résultat que l'étape Résultats relit n'est publié que s'il vaut pour la version COURANTE de la
+   pose (même porte que `relireResultatPartage`) : une lecture partie avant un enregistrement ne devient jamais « fraîche ». */
+describe('Étape Résultats — publication versionnée du résultat lu (critique K, A2)', () => {
+  const COMPLET = () => exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+  const rendre = () => render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
+  beforeEach(() => {
+    configure({ asyncUtilTimeout: 8000 })
+    oublierLecturesServies()
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+  })
+  afterEach(() => { configure({ asyncUtilTimeout: 1000 }) })
+
+  it('une réponse partie avant un enregistrement n’est pas publiée ; la lecture repart sur la version courante', async () => {
+    const { ecouterResultat } = await import('../atelier/simulationFraiche')
+    const ancienne = COMPLET()
+    ancienne.production.total.p50_kwh = 11111
+    const recente = COMPLET()
+    recente.production.total.p50_kwh = 22222
+    let rendreAncienne
+    calepinageApi.calepinages.resultat
+      .mockReturnValueOnce(new Promise((ok) => { rendreAncienne = ok }))
+      .mockResolvedValue({ data: recente })
+    declarerSource(1, '1|v1')
+    const publies = []
+    const arret = ecouterResultat(1, (r) => publies.push(r.production.total.p50_kwh))
+    rendre()
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1))
+    declarerSource(1, '1|v2') // un enregistrement survient pendant la lecture
+    rendreAncienne({ data: ancienne })
+    await waitFor(() => expect(publies).toContain(22222))
+    expect(publies).not.toContain(11111)
+    arret()
+  })
+})
+
+/* R104-9 — une pose NON enregistrée (24 panneaux) est à l'écran, la simulation servie est celle de la pose enregistrée
+   (10 panneaux) : l'étape le DIT, avec les deux nombres, et aucun chiffre n'y est nommé comme celui de la pose affichée.
+   Module voisin : EtapeResultats.test.jsx dépasse 2 000 lignes (FICHIER_MUR). */
+describe('Étape Résultats — pose à l’écran différente de la pose simulée (R104-9)', () => {
+  const poseDessinee = (count, kwc) => ({
+    serializeLayout: () => ({ zones: [{ vertices: [[0, 0], [1, 0], [1, 1]], geometry: { count, kwc } }] }),
+  })
+  const servi = (modules) => {
+    const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
+    return { ...d, simule: true, simulation_perimee: false, pose: { ...d.pose, total_modules: modules } }
+  }
+  const rendre = (builderApi) => render(<MemoryRouter><EtapeResultats calepinageId={1} builderApi={builderApi} /></MemoryRouter>)
+  const bandeau = () => document.querySelector('[data-zone="pose-ecran-differente"]')
+  let publierPoseModifiee
+  beforeEach(async () => {
+    configure({ asyncUtilTimeout: 8000 })
+    oublierLecturesServies()
+    declarerSource(1, `r104-9-${Math.random()}`)
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } });
+    ({ publierPoseModifiee } = await import('../atelier/simulationFraiche'))
+  })
+  afterEach(() => { publierPoseModifiee(1, false); configure({ asyncUtilTimeout: 1000 }) })
+
+  it('10 panneaux simulés, 24 à l’écran non enregistrés : le bandeau dit les deux nombres et le geste', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi(10) })
+    publierPoseModifiee(1, true)
+    rendre(poseDessinee(24, 13.2))
+    await screen.findByTestId('cal-resultats-tuiles')
+    await waitFor(() => expect(bandeau()).not.toBeNull())
+    expect(bandeau()).toHaveTextContent('10 panneaux')
+    expect(bandeau()).toHaveTextContent('24')
+    expect(bandeau()).toHaveTextContent(/enregistrez/i)
+    expect(bandeau()).toHaveTextContent(/relancez la simulation/i)
+    // Le chiffre du héros est nommé comme celui de la pose ENREGISTRÉE, jamais comme celui de la pose affichée.
+    expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('pose enregistrée')
+    expect(document.body).not.toHaveTextContent('votre pose en compte 10')
+  })
+
+  it('même nombre de panneaux mais scène modifiée : le bandeau dit que les chiffres sont ceux de la pose enregistrée', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi(10) })
+    publierPoseModifiee(1, true)
+    rendre(poseDessinee(10, 5.5))
+    await screen.findByTestId('cal-resultats-tuiles')
+    await waitFor(() => expect(bandeau()).not.toBeNull())
+    expect(bandeau()).toHaveTextContent('modifiée')
+    expect(bandeau()).toHaveTextContent('10 panneaux')
+  })
+
+  it('pose enregistrée et affichée identiques (rien de modifié) : aucun bandeau, le héros garde son nom', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi(10) })
+    rendre(poseDessinee(10, 5.5))
+    await screen.findByTestId('cal-resultats-tuiles')
+    expect(bandeau()).toBeNull()
+    expect(document.querySelector('[data-tuile="heros"]')).not.toHaveTextContent('pose enregistrée')
+  })
+})
+
+/* N12 — après « Enregistrer » depuis Résultats, la coque relit et PUBLIE (simulation repartie), puis un autre lecteur publie
+   sa fin : l'étape montre la MÊME lecture que la mention « Simulation à jour » de l'en-tête, jamais le chiffre d'avant. */
+describe('Étape Résultats — enregistrement, relance du serveur, fin de simulation (N12)', () => {
+  // L'enveloppe axios passe par un helper : la garde des formes apparie par nom de fonction.
+  const lecture = (data) => ({ data })
+  const servi = (p50, plus = {}) => {
+    const d = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    Object.assign(d, { simule: true, simulation_perimee: false, production_nature: 'simulation_a_jour' }, plus)
+    d.production.total = { ...d.production.total, p50_kwh: p50, complete: true }
+    return d
+  }
+  const relance = () => servi(16163, { simule: false, simulation_perimee: true, production_nature: 'simulation_perimee',
+    motif: 'le plan de pose a changé', simulation_automatique: { en_cours: true, job_id: 9, manquants: [] } })
+  const heros = () => document.querySelector('[data-tuile="heros"]')
+  const monter = async () => {
+    oublierLecturesServies()
+    declarerSource(1, `n12-${Math.random()}`)
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture(servi(16163)))
+    render(<MemoryRouter><EtapeResultats calepinageId={1} intervalleMs={5} /></MemoryRouter>)
+    await screen.findByTestId('cal-resultats-tuiles')
+    expect(heros()).toHaveTextContent(/16\s163/)
+  }
+
+  it('la relance publiée retire l’ancien chiffre, l’étape la suit et montre la dernière lecture', async () => {
+    await monter()
+    let finir
+    calepinageApi.calepinages.resultat.mockReturnValue(new Promise((r) => { finir = r }))
+    act(() => publierResultat(1, relance()))
+    expect(document.querySelector('[data-zone="simulation-en-cours"]')).not.toBeNull()
+    expect(heros()).toBeNull()
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture(servi(17318)))
+    await act(async () => { finir(lecture(servi(17318))) })
+    await waitFor(() => expect(heros()).toHaveTextContent(/17\s318/))
+  })
+
+  it('la fin lue et publiée par un AUTRE écran change le chiffre de l’étape sans nouvelle lecture', async () => {
+    await monter()
+    const lues = calepinageApi.calepinages.resultat.mock.calls.length
+    act(() => publierResultat(1, servi(17318)))
+    expect(heros()).toHaveTextContent(/17\s318/)
+    expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(lues)
+  })
+})
+
+/* R104-11 — résultat INCOMPLET (aucune tuile) : la batterie du devis lié que la simulation ne compte pas reste dite. */
+describe('Étape Résultats — batterie du devis non simulée, résultat incomplet (R104-11)', () => {
+  beforeEach(() => {
+    configure({ asyncUtilTimeout: 8000 })
+    oublierLecturesServies()
+    declarerSource(1, `r104-11-${Math.random()}`)
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+  })
+  afterEach(() => { configure({ asyncUtilTimeout: 1000 }) })
+
+  // Serveur d'avant (`batterie_du_devis_non_simulee` seule), puis les DEUX clés : une seule phrase, la nouvelle (R104-11).
+  it.each([[['batterie_du_devis_non_simulee']], [['batterie_du_devis_non_simulee', 'batterie_du_devis']]])('la phrase et le geste servis sont à l’écran sans les tuiles (%s)', async (cles) => {
+    const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
+    const servie = exempleContrat('calepinage', 'calepinage_resultat', cles.at(-1))
+    d.production.total = { ...d.production.total, complete: false }
+    // GET calepinages/<id>/resultat/ (contrat calepinage_resultat.json) : l'enveloppe axios passe par un helper, la garde des
+    // formes apparie par nom de fonction et confondrait ce `resultat` avec `moteur.resultat` (job).
+    const lecture = (data) => ({ data })
+    Object.assign(d, { simule: true, simulation_perimee: false },
+      Object.fromEntries(cles.map((cle) => [cle, exempleContrat('calepinage', 'calepinage_resultat', cle)])))
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture(d))
+    render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
+    await waitFor(() => expect(document.querySelector('[data-zone="batterie-du-devis"]')).not.toBeNull())
+    expect(document.querySelector('[data-zone="batterie-du-devis"]').textContent).toBe(`${servie.phrase} ${servie.geste}`)
+    expect(screen.queryByTestId('cal-resultats-tuiles')).toBeNull()
+  })
+})
+
+/* R104-3 — simulation À JOUR : aucun lecteur Expert ne redemande de la relancer (motif serveur `MOTIF_SANS_COURBE`). */
+describe('Expert, simulation à jour : la part absente sans « relancez la simulation » (R104-3)', () => {
+  const MOTIF = 'L\'autoconsommation n\'est pas calculée : saisissez la consommation, ou relancez la simulation si elle l\'est déjà.'
+  function ModeExpert({ actif }) {
+    const [, basculer] = useModeExpert()
+    useEffect(() => { basculer(actif) }, [actif, basculer])
+    return null
+  }
+
+  it('tuile « De la consommation », graphique mensuel et journée type suivent le verdict', async () => {
+    const d = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    Object.assign(d, { simule: true, simulation_perimee: false, production_nature: 'simulation_a_jour' })
+    d.pose = { ...d.pose, total_modules: 10 }
+    d.autoconsommation = { taux_couverture: null, par_mois: null, motif_absence: MOTIF }
+    d.production.mensuel = [{ mois: 6, p50_kwh: 1200 }]
+    const lecture = (data) => ({ data })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture(d))
+    calepinageApi.calepinages.exportCsv.mockResolvedValue({ data: ['annee;mois;jour;heure;production_kw;irradiance_plan_w_m2',
+      ...[11, 12].map((h) => `2021;6;15;${h};5,0;800,00`)].join('\r\n') })
+    render(<MemoryRouter><ModeExpert actif /><PanneauProduction calepinageId={7} /></MemoryRouter>)
+    const lecteurs = [await screen.findByTestId('acal709-couverture'), await screen.findByTestId('acal453-motif'),
+      await screen.findByTestId('acal446-sans-charge')]
+    for (const lecteur of lecteurs) {
+      expect(lecteur).toHaveTextContent('saisissez la consommation')
+      expect(lecteur).not.toHaveTextContent('relancez la simulation')
+    }
+    cleanup()
+    render(<ModeExpert actif={false} />)
+  })
+})
+
+describe('Part non servie : la raison dit la vraie cause (relecture R104-6)', () => {
+  it('jamais simulé ou périmé : jamais « non servis par cette simulation »', () => {
+    expect(raisonPartAbsente(exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide'))).toBe('La simulation n’a pas encore été lancée.')
+    expect(raisonPartAbsente(exempleContrat('calepinage', 'calepinage_resultat', 'exemple_perime')))
+      .toBe('La simulation n’est plus à jour pour cette pose : relancez-la.')
+    expect(raisonPartAbsente({ simule: true })).toBe('Part couverte, autoconsommation et surplus non servis par cette simulation.')
+  })
+})
+
+/* N12-EXPERT — onglet Production et diagramme de pertes (Expert) : une lecture publiée par un autre écran (enregistrement,
+   fin de simulation) remplace la leur, sans nouvelle requête ; jamais l'ancien chiffre dit « à jour ». */
+describe('Expert — Production et diagramme de pertes suivent la lecture publiée (N12)', () => {
+  const lecture = (data) => ({ data })
+  const servi = (kwh, plus = {}) => {
+    const d = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    Object.assign(d, { simule: true, simulation_perimee: false, production_nature: 'simulation_a_jour' }, plus)
+    d.production.total = { ...d.production.total, p50_kwh: kwh, complete: true }
+    Object.assign(d.cascade.etapes[0], { kwh_avant: kwh, kwh_apres: kwh })
+    return d
+  }
+  const perime = () => servi(16163, { simule: false, simulation_perimee: true, production_nature: 'simulation_perimee',
+    motif: 'le plan de pose a changé' })
+  const monter = async (ecran, repere) => {
+    declarerSource(1, `n12x-${Math.random()}`)
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture(servi(16163)))
+    render(<MemoryRouter>{ecran}</MemoryRouter>)
+    const panneau = await screen.findByTestId(repere)
+    expect(panneau).toHaveTextContent(/16\s163/)
+    return panneau
+  }
+
+  it.each([
+    ['onglet Production', <PanneauProduction key="p" calepinageId={1} />, 'cal236-panneau'],
+    ['diagramme de pertes', <DiagrammePertes key="d" calepinageId={1} />, 'cal143-panneau'],
+  ])('%s : la lecture publiée remplace l’ancienne, sans requête de plus', async (_nom, ecran, repere) => {
+    const panneau = await monter(ecran, repere)
+    const lues = calepinageApi.calepinages.resultat.mock.calls.length
+    act(() => publierResultat(1, perime()))
+    expect(screen.getByTestId('calx48-perime')).toHaveTextContent('le plan de pose a changé')
+    act(() => publierResultat(1, servi(17318)))
+    expect(screen.queryByTestId('calx48-perime')).toBeNull()
+    expect(panneau).toHaveTextContent(/17\s318/)
+    expect(panneau).not.toHaveTextContent(/16\s163/)
+    expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(lues)
+  })
+
+  it('« Simulation déjà à jour » s’efface quand la lecture publiée dit la simulation périmée', async () => {
+    calepinageApi.calepinages.simuler.mockResolvedValue({ data: { deja_calcule: true } })
+    await monter(<PanneauProduction calepinageId={1} />, 'cal236-panneau')
+    fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+    await screen.findByTestId('r27-deja-a-jour')
+    act(() => publierResultat(1, perime()))
+    expect(screen.queryByTestId('r27-deja-a-jour')).toBeNull()
   })
 })

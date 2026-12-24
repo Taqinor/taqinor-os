@@ -17,6 +17,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { batteryCoverageInfo, batteryDisplayCapacity, type ProposalResponse } from '../src/lib/proposition';
+import { tauxAnnuelsCran } from '../src/lib/proposition/batterieAnnee';
+import { suiteAuDelaDesBatteries } from '../src/lib/proposition/batterieRemplissage';
 import { lirePageProposition } from './astroBlocsHelper';
 
 const read = (rel: string): string =>
@@ -153,6 +155,13 @@ describe('COUVBAT — le repère « autonomie complète » et son honnêteté', 
     expect(auto.capaciteRemplissableMaxKwh).toBeGreaterThan(0);
   });
 
+  it('P97-15 : « Au-delà de 1 batterie » au singulier, « Au-delà de 2 batteries » au pluriel', () => {
+    expect(suiteAuDelaDesBatteries(1).fr).toMatch(/^batterie, /);
+    expect(suiteAuDelaDesBatteries(1).en).toMatch(/^battery, /);
+    expect(suiteAuDelaDesBatteries(2).fr).toMatch(/^batteries, /);
+    expect(suiteAuDelaDesBatteries(2).en).toMatch(/^batteries, /);
+  });
+
   it('le cas HEUREUX du contrat : atteignable ET remplissable', () => {
     const variante = CONTRAT.exemple_autonomie_atteignable.couverture_batterie;
     const auto = batteryCoverageInfo(p(variante))!.autonomie!;
@@ -262,14 +271,18 @@ describe('COUVBAT — la page BRANCHE le bloc servi (et retombe proprement sans 
     expect(CODE).toContain('if (!couv || !selectionServieParLeMoteur()) return null;');
   });
 
-  it('le taux affiché près du graphe est celui du JOUR, pas de l’année', () => {
-    // Un taux annuel à côté de trois kWh journaliers ferait voisiner deux
-    // grandeurs différentes sans le dire.
-    expect(CODE).toContain(': bandes ? fmtPct(bandes.couverturePct)');
-    expect(CODE).toContain('const batteryCoveragePctInitial = batteryReadingInitial?.couverturePct ?? null;');
-    // Le sous-libellé reste celui d'une journée dans les DEUX cas : plus de
-    // variante « de l'année » à côté de chiffres journaliers.
-    expect(CODE).not.toContain('de votre consommation de l’année couverte');
+  it('P97-04 : les deux taux du bloc sont ceux de l’ANNÉE du cran, comme le reste de la page', () => {
+    const cran = batteryCoverageInfo(p(SERVI))!.pas.find((x) => x.nbPacks === 1)!;
+    const production = (cran.directAnnuelKwh + cran.batterieAnnuelKwh) * 2;
+    expect(tauxAnnuelsCran(cran, production)).toEqual({ couverturePct: cran.couverturePct, autoconsoPct: 50 });
+    // Aucun jour type servi ne porte ce taux annuel : c'est bien une autre grandeur.
+    expect(Object.values(cran.joursTypes).map((j) => j.couverturePct)).not.toContain(cran.couverturePct);
+    // Production absente ou incohérente : taux omis, jamais deviné.
+    expect(tauxAnnuelsCran(cran, null)!.autoconsoPct).toBeNull();
+    expect(tauxAnnuelsCran(cran, 1)!.autoconsoPct).toBeNull();
+    // Cran du calepinage : son taux au compteur, tel que servi.
+    expect(tauxAnnuelsCran({ ...cran, source: 'calepinage', autoconsommationPct: 61 }, production)!.autoconsoPct).toBe(61);
+    expect(tauxAnnuelsCran(null, production)).toBeNull();
   });
 
   it('le premier pixel dit la même chose que l’hydratation (SSR)', () => {
@@ -300,7 +313,7 @@ describe('COUVBAT — la page BRANCHE le bloc servi (et retombe proprement sans 
   it('SANS donnée servie, aucun bloc et aucun repli silencieux sur le simulateur (D-ACAL-311)', () => {
     // Pas de couverture servie ⇒ pas de bloc ; cran non servi ⇒ « — », jamais le simulateur.
     expect(CODE).toContain('&& batteryCoverage !== null;');
-    expect(CODE).toContain(': simule ? fmtPct(simule.selfSufficiencyPct) : dash');
+    expect(CODE).toContain('(simule ? simule.selfSufficiencyPct : null)');
     expect(CODE).not.toContain('batteryInitial.selfSufficiencyPct');
     expect(CODE).not.toContain('batteryInitial?.directKwh');
     expect(CODE).not.toContain('lastHourly = bandes ?? res.hourly;');

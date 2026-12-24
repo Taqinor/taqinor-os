@@ -47,6 +47,7 @@ from apps.calepinage.services.simulation import (
 from .test_calx5_simulation import (
     LAYOUT, MATERIEL, REGLAGES, _Calepinage, _ClientRejoue,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 
 def _simuler(calepinage, *, materiel=None, reglages=None, forcer=False):
