@@ -117,6 +117,8 @@ describe('W112 — captureOnly : carte + repère, JAMAIS de 3D ni d\'optimiseur'
   beforeEach(() => {
     fakeMaps.length = 0;
     setupCaptureDom();
+    // Hermétique : le géocodage maptiler d'un clic ne part jamais sur le réseau.
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network in test'))));
   });
   afterEach(() => {
     vi.resetModules();
@@ -196,6 +198,8 @@ describe('capture — choix explicite du geste (pointer / dessiner)', () => {
   beforeEach(() => {
     fakeMaps.length = 0;
     setupCaptureDom();
+    // Hermétique : le géocodage maptiler d'un clic ne part jamais sur le réseau.
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network in test'))));
   });
   afterEach(() => {
     vi.resetModules();
@@ -353,6 +357,8 @@ describe('capture — pin puis tracé : rien ne se perd au changement de mode', 
   beforeEach(() => {
     fakeMaps.length = 0;
     setupCaptureDom();
+    // Hermétique : le géocodage maptiler d'un clic ne part jamais sur le réseau.
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network in test'))));
   });
   afterEach(() => {
     vi.resetModules();
