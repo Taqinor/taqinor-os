@@ -223,18 +223,21 @@ describe('ACHT1380 — Réception avec le client', () => {
     ] } })
     const { unmount } = monter()
     const carte = (await screen.findByRole('heading', { name: "Remis au client aujourd'hui" })).closest('section')
-    expect(carte.querySelector('.ch-reception__compte').textContent).toBe('2 sur 4')
+    expect(carte.querySelector('.ch-reception__compte').textContent).toBe('2 sur 2')
     const sansCase = (li) => li.textContent.replace(/^✓/, '')
     const visibles = [...carte.querySelectorAll('.ch-reception__defile > .ch-reception__pieces > li')].map(sansCase)
     // Durée de pose SERVIE par le chantier (36 mois) ; panneaux et onduleur : durée non servie.
-    // Rejeu (2) puis G7 (tour 2) — UNE liste sans tiroir ; le compte est celui des PIÈCES servies (« 2 sur 4 », comme l'onglet Jalons).
+    // Rejeu (2) puis G7 (tour 2) — UNE liste sans tiroir ; puis Y3 (tour 3) : seules les pièces OBLIGATOIRES comptent (« 2 sur 2 »), les facultatives sont dites à part.
     expect(visibles).toEqual(['Garantie des panneauxà renseigner', "Garantie de l'onduleurà renseigner", 'Garantie de pose3 ans', "Schéma de l'installation", 'Fiches techniques des équipementsfacultatif'])
     expect(carte.textContent).not.toMatch(/Manquant|Prêt\b/)
     // Les cases se LISENT (aucune route ne garde une coche) : pas de case à cocher morte.
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect([...carte.querySelectorAll('.ch-reception__defile > .ch-reception__pieces .ch-reception__case')].map((c) => c.textContent)).toEqual(['✓', '✓', '✓', '✓', ''])
     // La pièce « monitoring » absente devient la carte de la maquette, sans bouton mort.
+    expect(carte.querySelector('.ch-reception__facultatives').textContent).toBe('En plus, hors compte : 0 pièce facultative remise sur 2.')
     const identifiants = carte.querySelector('.ch-reception__identifiants')
+    // Tour 3 (Y5) — la carte des identifiants est hors de la zone qui défile : toujours visible.
+    expect(identifiants.closest('.ch-reception__defile')).toBeNull()
     expect(identifiants.textContent).toBe("Identifiants de l'applicationà créer avec le client")
     expect(screen.queryByRole('button', { name: 'Créer maintenant' })).toBeNull()
     // Rien n'est retiré : les autres pièces et « Générer le pack de remise » restent joignables.
@@ -473,6 +476,17 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(screen.queryByRole('textbox', { name: 'Ajouter une réserve' })).toBeNull()
   })
 
+  // Tour 3 (M2, Y4) — téléphone. jsdom ne mesure pas : la RÈGLE se lit, la largeur réelle reste à rejouer à 390 px.
+  it('tour 3 M2/Y4 · sous 480 px la carte de réserve est en colonne (texte pleine largeur, boutons dessous) ; en-tête replié sous 767 px', () => {
+    const etroit = feuille.slice(feuille.indexOf('@media (max-width: 480px)'))
+    expect(regle(etroit, '.chantiers-v2 .ch-reception__liste li')).toMatch(/flex-direction: column; align-items: stretch/)
+    expect(regle(etroit, '.chantiers-v2 .ch-reception__liste li > span:not(.ch-reception__puce)')).toMatch(/flex: none; width: 100%/)
+    expect(regle(etroit, '.chantiers-v2 .ch-reception__liste li > .ch-reception__bouton')).toMatch(/align-self: flex-start/)
+    const telephone = feuille.slice(feuille.indexOf('/* Tour 3 (Y4)'))
+    expect(regle(telephone, '.chantiers-v2 .ch-reception__entete')).toMatch(/height: auto/)
+    expect(telephone.slice(0, telephone.indexOf('/* Tour 3 (M2)'))).toMatch(/\.ch-bandeau__sous \{ white-space: normal; overflow: visible/)
+  })
+
   // Tour 2, G3 — chantier déjà « Réceptionné » sans procès-verbal signé : dit en clair, avec ce que fera le bouton.
   it('tour 2 G3 · chantier « Réceptionné » sans PV signé : l\'écran le dit et dit ce que fait le bouton', async () => {
     preparer({ inst: chantier({ statut: 'receptionne' }) })
@@ -507,7 +521,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(lignes).toEqual(expect.arrayContaining([
       "Aucun essai n'est saisi pour ce chantier.",
       '2 réserves ouvertes : elles restent à lever après la signature.',
-      '2 pièces du dossier manquent encore.',
+      '1 pièce obligatoire du dossier manque encore.',
     ]))
     expect(documentsApi.emettreActe).not.toHaveBeenCalled()
     cleanup()
@@ -647,12 +661,12 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(temps).toEqual([
       ['1 Vérifier ensemble', 'En cours · aucun essai'],
       ['2 Réserves', '1 ouverte'],
-      ['3 Documents remis', '1 sur 3 · 2 manquent'],
+      ['3 Documents remis', '1 sur 2 · 1 manque'],
       ['4 Signature', 'À faire avec le client'],
     ])
     // Aucun état ne dépasse la longueur de la maquette (« À faire avec le client », 22 signes).
     for (const [, etat] of temps) expect(etat.length).toBeLessThanOrEqual(22)
-    expect(document.querySelector('[data-etape="documents"] .ch-reception__barre').style.getPropertyValue('--reception-part')).toBe('33%')
+    expect(document.querySelector('[data-etape="documents"] .ch-reception__barre').style.getPropertyValue('--reception-part')).toBe('50%')
     const une = feuille.slice(feuille.indexOf('.chantiers-v2 .ch-reception__etapes strong,'))
     expect(une.slice(0, une.indexOf('}'))).toMatch(/white-space: nowrap; overflow: hidden; text-overflow: ellipsis/)
   })
