@@ -211,6 +211,13 @@ class EcartDevisTest(BaseApiCalepinage):
         self.assertNotIn(self.client_a.nom, sortie.getvalue() + fin.getvalue())
         self.devis.refresh_from_db()
         self.assertEqual(self.devis.etude_params['production_annuelle'], PRODUCTION_DEVIS)
+        # ACAL2149 — bornée à la société demandée : une autre société ne voit aucun de ces devis.
+        ailleurs = io.StringIO()
+        with mock.patch('apps.calepinage.services.electrique.resultat_calepinage',
+                        side_effect=avec_le_materiel_de_l_essai):
+            call_command('lister_devis_deux_productions', company_id=self.autre.pk, stdout=ailleurs,
+                         stderr=io.StringIO())
+        self.assertEqual(list(csv.DictReader(io.StringIO(ailleurs.getvalue()))), [])
 
     def test_lot69_liste_des_tables_ombrage_perimees_lecture_seule(self):
         """Lot 69 (ombrage-perime) — ``lister_tables_ombrage_perimees`` liste le calepinage dont un pan porte une table
@@ -1062,6 +1069,42 @@ class ListeDesDevisCasCTest(SimpleTestCase):
         'poseSurfaces': [{'id': 'TERRAIN', 'kind': 'sol', 'label': 'Champ au sol', 'moduleWc': 550,
                           'rowAzimuthDeg': 180, 'tiltDeg': 25, 'engine': {'modules': 18}}],
     }
+
+    def test_acal2149_option_batterie_onduleur_du_moteur_contre_onduleur_du_calepinage(self):
+        """ACAL2149 (décision B, D-ACAL-311) — devis à option batterie : listé quand l'onduleur du moteur
+        n'est pas celui que lit le calepinage ; la valeur future n'est donnée que sur une simulation à jour."""
+        from apps.calepinage.management.commands.lister_devis_deux_productions import (
+            MOTIF_B_NON_SIMULE, lignes_du_devis,
+        )
+
+        module = 'apps.calepinage.management.commands.lister_devis_deux_productions.'
+        base = 'apps.calepinage.selectors_devis.'
+        calepinage = SimpleNamespace(pk=7, company_id=1, company=SimpleNamespace(pk=1))
+        devis = {'devis': 5, 'reference': 'DEV-5', 'statut': 'envoye', 'date_envoi': None,
+                 'onduleur_du_moteur': 11}
+
+        def lire(option, du_calepinage, perime=False):
+            with mock.patch(base + 'devis_et_onduleur_du_moteur', return_value=devis), \
+                    mock.patch(base + 'conception_retenue_du_devis_id',
+                               return_value=dict(option, production_annuelle_kwh=10000.0)), \
+                    mock.patch(base + 'productible_pose_servi',
+                               return_value={'p50_kwh': 9000.0, 'complete': True, 'perime': perime}), \
+                    mock.patch(base + 'tolerance_kwc_calepinage', return_value=0.1), \
+                    mock.patch(base + 'devis_lu_par_pk', return_value=None), \
+                    mock.patch(module + '_onduleur_lu_par_le_calepinage', return_value=du_calepinage):
+                return lignes_du_devis(5, calepinage)
+
+        for option in ({'option': 'avec'}, {'option': 'sans', 'deux_options': True}):
+            with self.subTest(option=option):
+                [ligne] = lire(option, 22)
+                self.assertEqual((ligne['cas'], float(ligne['valeur_actuelle_kwh']),
+                                  float(ligne['valeur_future_kwh'])), ('B', 10000.0, 9000.0))
+                self.assertEqual(ligne['motif'], 'onduleur du moteur 11, onduleur lu par le calepinage 22')
+        [perimee] = lire({'option': 'avec'}, 22, perime=True)
+        self.assertEqual(perimee['valeur_future_kwh'], '')
+        self.assertIn(MOTIF_B_NON_SIMULE, perimee['motif'])
+        self.assertEqual(lire({'option': 'avec'}, 11), [])  # même onduleur : rien à lister
+        self.assertEqual(lire({'option': 'sans'}, 22), [])  # sans option batterie : rien
 
     def test_toit_et_sol_liste_les_deux_kwc_sans_prix_invente(self):
         from apps.calepinage.management.commands.lister_devis_deux_productions import (
