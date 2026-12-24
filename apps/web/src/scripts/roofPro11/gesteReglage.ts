@@ -110,7 +110,7 @@ export interface RendrePoseDeps {
 }
 
 /** Écrit un champ seulement s'il dit AUTRE CHOSE que l'état : « 0,60 » tapé reste « 0,60 ». */
-function poserChamp(id: string, valeur: number, lire: (brut: string) => number, texte = String(valeur)): void {
+function poserChamp(id: string, valeur: number, lire: (brut: string) => number, texte = String(valeur).replace('.', ',')): void {
   const el = document.getElementById(id) as HTMLInputElement | null;
   if (el && lire(el.value) !== valeur) el.value = texte;
 }

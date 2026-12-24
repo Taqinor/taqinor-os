@@ -3529,7 +3529,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       input.step = 'any'; // jamais de « snap » : toute décimale est acceptée
       input.inputMode = 'decimal';
       input.className = 'rp9-input';
-      input.value = String(setbacks[f.key]);
+      input.value = String(setbacks[f.key]).replace('.', ',');
       label.appendChild(input);
       wrap.appendChild(label);
     }

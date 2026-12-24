@@ -911,6 +911,17 @@ describe('suite pro-11 — ACAL1902 : les retraits saisis survivent à la réouv
     expect(maxBalayage(), 'rouvert : même balayage').toBe(balayage);
     expect((rouvert().serializeLayout() as unknown as { setbacksM: unknown }).setbacksM).toEqual(doc.setbacksM);
   }, 300000);
+
+  it('W3b — les champs de retrait s’écrivent à la virgule, à l’ouverture comme à la réouverture', async () => {
+    const champ = (id: string) => (document.getElementById(`rp9-setback-${id}`) as HTMLInputElement).value;
+    const api = await bootSuite();
+    for (const id of ['lateral', 'extremity', 'parapet', 'joint']) expect(champ(id), id).not.toContain('.');
+    const doc = copie(api().serializeLayout() as Doc) as Doc & { setbacksM?: unknown };
+    doc.setbacksM = { lateralM: 1.25, extremityM: 0.6, parapetM: 0.6, jointM: 0 };
+    await bootSuite({ devis: { id: 23, geometrie: { roof_layout: doc }, cibleVendue: false } });
+    await flush();
+    expect([champ('lateral'), champ('extremity'), champ('parapet'), champ('joint')]).toEqual(['1,25', '0,6', '0,6', '0']);
+  }, 120000);
 });
 
 // ── Toit plat 10 × 7 m posé par « Créer le toit » (6 modules) : le document sérialisé sert de base aux cas ci-dessous.
