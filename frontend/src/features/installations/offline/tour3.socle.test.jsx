@@ -5,7 +5,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 const api = vi.hoisted(() => ({ choisirPhotosClient: vi.fn(), ajouterPhoto: vi.fn(), noterMuet: vi.fn() }))
 vi.mock('../../../api/installationsApi', () => ({ default: api }))
 
-import { binaryOutbox, choixPhotosEnFile, FIELD_OPS, fieldOutbox, filerChoixPhotos, filerMot, laisserMot, oublierChoixPhotos, queuePhoto, remettreRefus, withOfflineFallback } from './fieldOutbox'
+import { ATTENTES_REESSAI, planifierReessai, binaryOutbox, choixPhotosEnFile, FIELD_OPS, fieldOutbox, filerChoixPhotos, filerMot, laisserMot, oublierChoixPhotos, queuePhoto, remettreRefus, withOfflineFallback } from './fieldOutbox'
 import { useFieldOutbox } from './useFieldOutbox'
 import { garderVignette, lireVignette, VIGNETTES_MAX } from '../terrain/vignettes'
 import { readCache } from '../../offlinesync/readCache'
@@ -46,6 +46,32 @@ describe('socle du tour 3', () => {
     await expect(tenter(refuser)).rejects.toBeTruthy()
     await tenter(() => Promise.resolve({ data: {} }))
     expect(await fieldOutbox.pending()).toEqual([])
+  })
+
+  it('tour 8 — un envoi refusé par une panne repart seul, espacé ; un vrai refus attend le geste', async () => {
+    reseau.mockReturnValue(true)
+    vi.useFakeTimers()
+    try {
+      const refuser = (status) => Promise.reject({ response: { status, data: { detail: 'Refusé.' } } })
+      api.noterMuet.mockImplementation(() => refuser(500))
+      await filerMot({ intervention: 4, chantier: 12, corps: 'x', cle: 'c1' })
+      await binaryOutbox.flush()
+      const planifier = async () => planifierReessai(await fieldOutbox.pending(), await binaryOutbox.pending())
+      await planifier()
+      expect(api.noterMuet).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(ATTENTES_REESSAI[0] * 1000)
+      expect(api.noterMuet).toHaveBeenCalledTimes(2)
+      api.noterMuet.mockImplementation(() => refuser(400))
+      await planifier()
+      await vi.advanceTimersByTimeAsync(ATTENTES_REESSAI[0] * 1000)
+      expect(api.noterMuet).toHaveBeenCalledTimes(2) // le second essai attend plus longtemps
+      await vi.advanceTimersByTimeAsync(ATTENTES_REESSAI[1] * 1000)
+      expect(api.noterMuet).toHaveBeenCalledTimes(3)
+      await planifier()
+      await vi.advanceTimersByTimeAsync(3600 * 1000)
+      expect(api.noterMuet).toHaveBeenCalledTimes(3)
+      expect((await binaryOutbox.pending())[0].serverError).toBe('Refusé.')
+    } finally { vi.useRealTimers() }
   })
 
   it('tour 6 — hors ligne, l’appel n’est pas tenté : la saisie va droit dans la file', async () => {

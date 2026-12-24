@@ -517,7 +517,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         motif_derogation_8221 = (
             self.request.data.get('motif_derogation_8221') or '').strip()
         from ..date_de_pose import regler_patch
+        from ..dossier_reseau import regler_patch_dossier
         regler_patch(serializer.validated_data, old)  # ACSV113 + estampille
+        regler_patch_dossier(serializer.validated_data, old)  # T7-4
         with transaction.atomic():
             # ACNC31 — état « avant » relu SOUS VERROU (deux PATCH croisés : le
             # second voit la transition du premier) ; l'instance du sérialiseur

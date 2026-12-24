@@ -46,17 +46,17 @@ export function BandeMeteo({ bande, jours }) {
     if (g.etat === 'attente') return g.fin > g.debut ? 'Prévision pas encore disponible' : <><span aria-hidden="true">Pas encore disponible</span><span className="sr-only">Prévision pas encore disponible</span></>
     if (g.etat === 'calme') return 'Aucun risque annoncé'
     if (g.etat === 'vide') return bande.length === 1 ? 'Aucune pose à venir ces jours-là : pas de prévision à lire' : null
-    // Aucun écran ne permet de saisir la position d'un chantier (24/12/2026) : c'est dit, sans lien
-    // vers une fiche où le champ n'existe pas. Sur un seul jour, la case est étroite.
+    // Aucun écran ne permet de saisir la position d'un chantier (24/12/2026) : la bande dit le fait,
+    // sans demander de renseigner ce qui ne se renseigne nulle part (PLA6-M1b). Sur un seul jour, la case est étroite.
     const combien = `${g.sans.length} ${pluriel(g.sans.length, 'chantier')}`
-    if (g.fin > g.debut) return `Météo inconnue pour ${combien} : position à renseigner`
-    return <><span aria-hidden="true">{`Inconnue pour ${combien}`}</span><span className="sr-only">{`Météo inconnue pour ${combien} : position à renseigner (${g.sans.map((c) => c.client).join(', ')})`}</span></>
+    if (g.fin > g.debut) return `Météo inconnue pour ${combien} : position du site inconnue`
+    return <><span aria-hidden="true">{`Inconnue pour ${combien}`}</span><span className="sr-only">{`Météo inconnue pour ${combien} : position du site inconnue (${g.sans.map((c) => c.client).join(', ')})`}</span></>
   }
   return (<>
     <span className="pl-meteo__titre">Météo sur les sites</span>
     {bande.map((g) => (
       <span key={g.debut} className="pl-meteo__jour" data-etat={g.etat} data-du={jours[g.debut].date} data-au={jours[g.fin].date} style={{ gridColumn: `${g.debut + 2} / ${g.fin + 3}` }}
-        title={g.etat !== 'vide' && g.sans.length ? `Position à renseigner : ${g.sans.map((c) => c.client).join(', ')}` : undefined}>
+        title={g.etat !== 'vide' && g.sans.length ? `Position du site inconnue : ${g.sans.map((c) => c.client).join(', ')}` : undefined}>
         <span className="pl-meteo__dit">{dire(g)}</span>
       </span>
     ))}
