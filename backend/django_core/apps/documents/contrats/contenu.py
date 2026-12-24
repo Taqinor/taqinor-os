@@ -439,18 +439,24 @@ def situation(type_acte, variante, vente):
     for p in sorted(vente['paiements'], key=lambda x: x['date'] or ''):
         cumul += _d(p['montant']) or ZERO
         datés.append((cumul, p['date']))
+    # Contre-vérification du tour 3 (chantier 75) — la frise et l'encadré
+    # lisent le MÊME dû : ce qui est ``couvert`` (payé, ou soldé sans paiement
+    # : avoir, retenue, abandon) règle les tranches dans l'ordre, et chaque
+    # tranche porte ce qu'il en ``reste`` ; la somme des restes = le reste.
+    reste = max(ZERO, prix - effectif - deduit)
+    couvert = prix - reste
     etats, exigible_pose = [], False
     for i, t in enumerate(tranches):
-        if effectif >= t['cible']:
+        du = max(ZERO, min(t['montant'], t['cible'] - couvert))
+        if couvert >= t['cible']:
             regle_le = next((d for c, d in datés if c >= t['cible']), None)
-            etats.append({'statut': 'regle', 'regle_le': regle_le})
+            etats.append({'statut': 'regle', 'regle_le': regle_le, 'reste': ZERO})
         elif horizon is not None and i <= horizon and not exigible_pose:
             exigible_pose = True
-            etats.append({'statut': 'exigible', 'regle_le': None})
+            etats.append({'statut': 'exigible', 'regle_le': None, 'reste': du})
         else:
-            etats.append({'statut': 'a_venir', 'regle_le': None})
+            etats.append({'statut': 'a_venir', 'regle_le': None, 'reste': du})
     cible = tranches[horizon]['cible'] if tranches else prix
-    reste = max(ZERO, prix - effectif - deduit)
     exigible = min(max(ZERO, cible - effectif), reste)
     # Ce qui restera après cette étape : le reste moins l'exigible (encadré
     # « reste à régler » = exigible + restera, toujours).
@@ -661,6 +667,7 @@ def _echeancier(vente, etats, langue):
             'libelle': libelle,
             'pourcentage': _pct(t['pourcentage']),
             'montant_ttc': _s(t['montant']),
+            'reste_ttc': _s(etat.get('reste', t['montant'])),
             'exigibilite': _EXIGIBILITE[langue].get(t['key'], libelle),
             'statut': etat['statut'],
             'regle_le': etat['regle_le'],

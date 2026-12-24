@@ -30,6 +30,8 @@ LIBELLES = {
         'etat_exigible': 'À régler',
         'etat_a_venir': 'À venir',
         'regle_le': '{mot} le {date}',
+        'reste_de_tranche': '{mot} · reste {montant}',
+        'delai_a_convenir': 'un délai à convenir',
         # Parties.
         'installateur': "L'installateur",
         'le_client': 'Le client',
@@ -241,6 +243,8 @@ LIBELLES = {
         'etat_exigible': 'واجبة الأداء',
         'etat_a_venir': 'لاحقة',
         'regle_le': '{mot} بتاريخ {date}',
+        'reste_de_tranche': '{mot} · الباقي {montant}',
+        'delai_a_convenir': 'أجل يُتفق عليه',
         'installateur': 'المُركِّب',
         'le_client': 'الزبون',
         'au_capital': 'رأسمالها {capital}',
