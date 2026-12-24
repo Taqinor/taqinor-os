@@ -857,12 +857,13 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
       <p id="rp9-reco-panels">${panneaux}</p><p id="rp9-reco-kwc">${kwc}</p><p id="rp9-reco-cover">${cover}</p>`
     document.body.appendChild(racine)
   }
-  function ouvrir(reponseCible, reponseCouverture, resultat = null) {
+  function ouvrir(reponseCible, reponseCouverture, resultat = null, modules = null) {
     const api = calepinageApi.calepinages
     api.designContext.mockResolvedValue({ data: { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900 } } })
     api.cibleFactures.mockResolvedValue({ data: reponseCible })
     api.couverture.mockReturnValue(reponseCouverture)
-    for (const nom of ['modulesDisponibles', 'entreeElectrique']) api[nom].mockResolvedValue({ data: null })
+    api.modulesDisponibles.mockResolvedValue({ data: modules })
+    api.entreeElectrique.mockResolvedValue({ data: null })
     api.resultat.mockResolvedValue({ data: resultat })
     api.explications.mockResolvedValue({ data: { entrees: [] } })
     const surCarte = document.createElement('div')
@@ -891,6 +892,22 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     await waitFor(() => expect(rouverte.facture).toHaveTextContent('12 panneaux · 6,96 kWc · Factures du lead · ≈ 62 % de la consommation'))
     await waitFor(() => expect(rouverte.max).toHaveTextContent('≈ 68 % de la consommation20 panneaux · 11,60 kWc'))
     expect(rouverte.max).not.toHaveTextContent('105')
+  })
+
+  // ACAL1917 — module d'une autre puissance que la conception : « Couvrir la facture » dit la part SERVIE à la taille
+  // CONVERTIE (`couverture/?kwc=`), jamais celle de la cible à la taille des factures.
+  it('module converti (710 W) : la carte « Couvrir la facture » lit et dit la part à SA taille', async () => {
+    constructeur()
+    document.body.insertAdjacentHTML('beforeend', '<select id="rp9-pan-module-select"><option value="produit-1" selected>Module 710 Wc</option></select>')
+    const module = { id: 'produit-1', libelle: 'Module 710 Wc', pmaxWc: 710, longueurMm: 2384, largeurMm: 1303 }
+    const { facture } = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture') }), null,
+      { modules: [{ module, selectionnable: true, motif: null }], panneaux_selon_watt: { 710: 10 }, kwc_selon_watt: { 710: 7.1 } })
+    calepinageApi.calepinages.couverture.mockImplementation((_id, kwc) => Promise.resolve({
+      data: { ...couvertureServie('exemple_couverture', kwc), couverture_pct: { valeur: kwc === 7.1 ? 57 : 68, unite: '%', etat: 'servi' } } }))
+    await waitFor(() => expect(facture).toHaveTextContent('10 panneaux de 710 W · 7,1 kWc'))
+    await waitFor(() => expect(facture).toHaveTextContent('≈ 57 % de la consommation'))
+    expect(facture).not.toHaveTextContent('62 %')
+    expect(calepinageApi.calepinages.couverture).toHaveBeenCalledWith(7, 7.1)
   })
 
   // Lot 69 (parcours, point 14) — la part de « Le plus de panneaux » pas encore lue : sous la carte, une phrase le dit (en vol
