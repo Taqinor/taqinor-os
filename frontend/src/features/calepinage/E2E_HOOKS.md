@@ -890,6 +890,7 @@ retiré plus un hook ajouté.
 | `cal-filtre-etiquettes-option` | option du filtre étiquettes. |
 | `cal-filtre-etiquettes-ouvrir` | ouvrir le filtre étiquettes. |
 | `cal-rail-lexique` | lien lexique du rail (CALX396). |
+| `cal-rail-raccorder` | Expert, étape Électrique : geste qui ouvre « Affectation des chaînes » (ELEC-EXPERT). |
 | `cal-diff-versions` | onglet différentiel de versions (CALX346). |
 | `cal-diff-versions-rappel` | rappel de l'usage du différentiel. |
 | `cal-diff-versions-lien-versions` | lien vers le panneau des versions. |

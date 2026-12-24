@@ -681,6 +681,27 @@ describe('ACAL395 — l’étape Électrique en UNE page', () => {
   })
 })
 
+describe('ELEC-EXPERT — en Expert, « Raccorder » s’atteint depuis l’étape Électrique', () => {
+  it('un geste visible sous les onglets ouvre « Affectation des chaînes »', async () => {
+    const utilisateur = userEvent.setup()
+    rendreRail(`?${PARAM_ONGLET}=verdict-electrique&mode=expert`)
+    const geste = screen.getByTestId('cal-rail-raccorder')
+    expect(geste).toHaveTextContent('Raccorder les panneaux')
+    await utilisateur.click(geste)
+    expect(await screen.findByTestId('cal-onglet-affectation', {}, { timeout: DELAI_PANNEAU }))
+      .toHaveAttribute('data-state', 'active')
+    expect(screen.queryByTestId('cal-rail-raccorder')).toBeNull()
+  }, 30_000)
+
+  it('ni en guidé (le geste est sur la carte), ni en Expert hors de l’étape Électrique', () => {
+    rendreRail(`?${PARAM_ONGLET}=verdict-electrique`)
+    expect(screen.queryByTestId('cal-rail-raccorder')).toBeNull()
+    cleanup()
+    rendreRail(`?${PARAM_ONGLET}=production&mode=expert`)
+    expect(screen.queryByTestId('cal-rail-raccorder')).toBeNull()
+  })
+})
+
 describe('ACAL397 — `?champ=` ouvre le champ exact', () => {
   const rendreAvecChamp = (champ) => render(
     <MemoryRouter initialEntries={[`/calepinage/${ID}?${PARAM_ONGLET}=pertes&champ=${champ}`]}>
@@ -1281,6 +1302,44 @@ describe('ACAL1714 — ouvrir un onglet en Expert défile jusqu’à son panneau
     rendreRail('?onglet=variantes&mode=expert')
     const panneau = await panneauOuvert()
     await waitFor(() => expect(amenes.some((a) => a.el === panneau)).toBe(true))
+  })
+})
+
+/* PANNEAUX-EXPERT — choisir l'ÉTAPE Panneaux (`state.etapeChoisie`) n'est pas demander ses fiches : le panneau de
+   l'étape s'ouvre en haut, sur les réglages de pose. Un lien de manque vers une fiche, lui, y défile. */
+describe('PANNEAUX-EXPERT — l’étape Panneaux s’ouvre en haut en Expert', () => {
+  let original
+  let amenes
+  beforeEach(() => {
+    amenes = []
+    original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function defiler() { amenes.push(this) }
+  })
+  afterEach(() => { Element.prototype.scrollIntoView = original })
+
+  const arriver = (state) => render(
+    <MemoryRouter initialEntries={[{ pathname: `/calepinage/${ID}`, search: '?onglet=fiches&mode=expert', state }]}>
+      <div className="cal-panneau-etape-corps" data-testid="corps">
+        <Routes><Route path="/calepinage/:id" element={<Rail />} /></Routes>
+      </div>
+    </MemoryRouter>,
+  )
+
+  it('étape choisie : aucun défilement vers les fiches, le corps du panneau revient en haut', async () => {
+    const hauts = []
+    const trace = vi.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation(function noter(v) { hauts.push([this.className, v]) })
+    try {
+      arriver({ etapeChoisie: true })
+      const panneau = await panneauOuvert()
+      expect(amenes).not.toContain(panneau)
+      expect(hauts).toContainEqual(['cal-panneau-etape-corps', 0])
+    } finally { trace.mockRestore() }
+  })
+
+  it('lien de manque vers une fiche (sans étape choisie) : le défilement a lieu', async () => {
+    arriver(undefined)
+    const panneau = await panneauOuvert()
+    await waitFor(() => expect(amenes).toContain(panneau))
   })
 })
 

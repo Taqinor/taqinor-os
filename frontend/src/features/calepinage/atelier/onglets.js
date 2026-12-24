@@ -57,7 +57,7 @@ export const ONGLETS = [
   { cle: 'horizon', libelle: 'Horizon lointain', groupe: 'Site', ordre: 50, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_HorizonPanel }))) }, // CALX1
   { cle: 'course-soleil', libelle: 'Course du soleil', groupe: 'Site', ordre: 60, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_CourseSoleil }))) }, // CALX1
   { cle: 'fiches', libelle: 'Fiches équipements', groupe: 'Système', ordre: 70, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_FichesIncompletes }))) }, // CALX1
-  { cle: 'affectation', libelle: 'Affectation des chaînes', groupe: 'Système', ordre: 80, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_AffectationChaines }))) }, // CALX1
+  { cle: 'affectation', libelle: 'Affectation des chaînes', groupe: 'Système', ordre: 80, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_AffectationChaines }))), gesteEtape: { etape: 'electrique', libelle: 'Raccorder les panneaux' } }, // CALX1 ; ELEC-EXPERT — geste repris par l'étape Électrique en Expert (rail)
   { cle: 'schema', libelle: 'Schéma unifilaire', groupe: 'Système', ordre: 90, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_SchemaUnifilairePanel }))) }, // CALX1
   { cle: 'pompage', libelle: 'Pompage', groupe: 'Système', ordre: 100, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PompagePanel }))) }, // CALX1
   { cle: 'production', libelle: 'Production', groupe: 'Résultats', ordre: 110, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauProduction }))), hauteurMin: HAUTEUR_RESERVEE }, // CALX1
