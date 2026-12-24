@@ -62,7 +62,6 @@ import {
   WINTER_SOLSTICE_DAY,
   uniformSetbacks,
   readSetbackInput,
-  describeSetbacks,
   type PerimeterSetbacks,
 } from '../lib/roofPro2';
 import {
@@ -141,7 +140,7 @@ import {
   poserModuleDeDepart, ajoutDePanEnCours, monterToitGriseSousTrace, // ACAL1273, ACAL1329
 } from './roofPro11/zones';
 import { avecPartiesCommunes, sansInterdire, zonesCommunes } from './roofPro11/recouvrementPans'; import { avecAutresPans, casesPermises, horsPartieCommune } from './roofPro11/poseCommune'; // P102-01
-import { garderMargeSaisie, montrerSelonToit, motsDuToit, monterAlignementRangees, pavageCellulesDe, pavagePoseDe, retraitAlignementM } from './roofPro11/alignementRangees'; // ACAL584
+import { garderMargeSaisie, montrerSelonToit, motsDuToit, monterAlignementRangees, phraseRetraits, pavageCellulesDe, pavagePoseDe, retraitAlignementM } from './roofPro11/alignementRangees'; // ACAL584
 import { gesteCurseurPente, gesteTypeDeToit, motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
 import { monterCotesAretes } from './roofPro11/cotesAretes'; // ACAL1328
 import { monterObjetsSite } from './roofPro11/objetsSite'; // ACAL533
@@ -3548,12 +3547,12 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       setbacks[f.key] = valueM;
       const note = setbackNoteEl();
       if (note) {
-        // CAL76 — les DEUX totaux (rive+acrotère, rive+joint) affichés à côté des quatre
+        // CAL76, N2 — la distance au bord et le total en bout affichés à côté des quatre
         // valeurs saisies : personne ne les additionne à la main, et l'affichage suit
-        // exactement ce que le pavage applique réellement (`lateralTotalM`/`extremityTotalM`).
+        // exactement ce que le pavage applique réellement (le plus grand des deux, jamais la somme).
         note.textContent =
           motsDuToit((warning && `${f.label.replace(' (m)', '')} : ${warning}`) ??
-          describeSetbacks(setbacks), roofType);
+          phraseRetraits(setbacks), roofType);
       }
       // On ne réécrit PAS le champ (la frappe de l'utilisateur reste la sienne) ; seul le
       // calepinage suit. Rien à recalculer si la valeur retenue n'a pas bougé.

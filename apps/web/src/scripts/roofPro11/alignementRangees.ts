@@ -20,7 +20,7 @@ import {
   type Vec2,
 } from '../../lib/freeLayout';
 import { freeGeomFrom } from './freeMode'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
-import { resolveSetbacks, retraitsSaisis, type PerimeterSetbacks } from '../../lib/roofPro2';
+import { extremityTotalM, formatRetraitM, resolveSetbacks, retraitsSaisis, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { modeExpertActif } from './orientationOmbre';
 import { rangeesDeModules } from './numerotation';
 import { type Ctx } from './context';
@@ -82,6 +82,19 @@ export function peindreMargeAppliquee(doc: Document, margin: 'keep' | 'remove', 
   note.hidden = !note.textContent;
   const dits = doc.getElementById('rp9-setback-note'); // N1 — « Retraits appliqués » ne se dit jamais en pleine rive
   if (dits) dits.hidden = retiree && !!dits.textContent?.startsWith('Retraits appliqués');
+}
+
+/** N2 — la phrase « Retraits appliqués… » dit la distance QUE LE PAVAGE applique : au bord, le plus grand du retrait et de
+ *  l'acrotère (grille rentrée de l'un, chaque coin tenu à l'autre), jamais leur somme. */
+export function phraseRetraits(s: PerimeterSetbacks): string {
+  const m = formatRetraitM;
+  const bord = (v: number) => `le plus grand des deux : ${m(Math.max(v, s.parapetM))} m au bord`;
+  const bout = extremityTotalM(s);
+  return (
+    `Retraits appliqués : latéral ${m(s.lateralM)} m (latéral ou acrotère, ${bord(s.lateralM)}) · ` +
+    `extrémité ${m(s.extremityM)} m · acrotère ${m(s.parapetM)} m · joint ${m(s.jointM)} m, soit ${m(bout)} m en bout ` +
+    `(extrémité ou acrotère, ${bord(bout)}).`
+  );
 }
 
 /** N1 — un retrait SAISI (lisible, même égal au défaut) choisit « Garder la marge » ; `true` si la marge change, donc à repaver.
