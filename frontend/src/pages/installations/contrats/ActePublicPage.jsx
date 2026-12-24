@@ -28,7 +28,7 @@ const PdfCanvas = lazy(() => import('../../../features/ventes/PdfCanvas'))
 
 // `pdf` : null tant qu'il charge, false s'il n'a pas pu être chargé, sinon le
 // fichier. `apercuKo` : le fichier est là mais ne se dessine pas sur l'appareil.
-function Lecture({ etat, pdf, apercuKo, onApercuKo, t }) {
+function Lecture({ etat, pdf, apercuKo, onApercuKo, onTelecharge, t }) {
   const nomFichier = `${etat.reference || 'document'}${etat.langue === 'ar' ? '-ar' : ''}.pdf`
   let apercu
   if (pdf === false) {
@@ -52,7 +52,10 @@ function Lecture({ etat, pdf, apercuKo, onApercuKo, t }) {
     <section className="acte-public__document" aria-label={etat.titre}>
       {apercu}
       {pdf ? (
-        <Button type="button" variant="outline" onClick={() => downloadBlob(pdf, nomFichier)}>
+        <Button
+          type="button" variant="outline"
+          onClick={() => { downloadBlob(pdf, nomFichier); onTelecharge() }}
+        >
           <Download className="size-4" aria-hidden="true" /> {t.telecharger}
         </Button>
       ) : null}
@@ -151,6 +154,8 @@ export default function ActePublicPage() {
   const [etat, setEtat] = useState(null)
   const [pdf, setPdf] = useState(null)
   const [apercuKo, setApercuKo] = useState(false)
+  // Le client a cliqué « Télécharger le PDF » sur le document à l'écran.
+  const [telecharge, setTelecharge] = useState(false)
   const [tour, setTour] = useState(0)
   const [vientDeSigner, setVientDeSigner] = useState(false)
   // Le document a été refait pendant la lecture du client : la page le lui dit.
@@ -180,9 +185,11 @@ export default function ActePublicPage() {
   const relire = useCallback(() => {
     setPdf(null)
     setApercuKo(false)
+    setTelecharge(false)
     setTour((n) => n + 1)
   }, [])
   const onApercuKo = useCallback(() => setApercuKo(true), [])
+  const onTelecharge = useCallback(() => setTelecharge(true), [])
   const onSigne = useCallback((nouvelEtat) => {
     setEtat(nouvelEtat)
     setVientDeSigner(true)
@@ -229,9 +236,13 @@ export default function ActePublicPage() {
         {refait && etat.signable ? (
           <p className="acte-public__erreur" role="alert">{t.modifie}</p>
         ) : null}
-        <Lecture etat={etat} pdf={pdf} apercuKo={apercuKo} onApercuKo={onApercuKo} t={t} />
-        {/* On ne signe que ce qu'on a pu lire : pas de formulaire sans le document. */}
-        {etat.signable && pdf ? (
+        <Lecture
+          etat={etat} pdf={pdf} apercuKo={apercuKo} onApercuKo={onApercuKo}
+          onTelecharge={onTelecharge} t={t}
+        />
+        {/* On ne signe que ce qu'on a pu lire : pas de formulaire sans le document,
+            ni sans son téléchargement quand l'aperçu ne s'affiche pas (D-ACTR-10). */}
+        {etat.signable && pdf && (!apercuKo || telecharge) ? (
           <Formulaire etat={etat} token={token} t={t} onSigne={onSigne} onPerime={onPerime} />
         ) : null}
         {!etat.signable && etat.statut !== 'signe' ? (

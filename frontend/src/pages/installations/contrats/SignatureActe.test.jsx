@@ -240,12 +240,49 @@ describe('Signature à distance : la page publique d’un acte', () => {
     expect(screen.queryByRole('button', { name: /Télécharger le PDF/ })).toBeNull()
   })
 
-  it('aperçu impossible sur l’appareil : le téléchargement et la signature restent', async () => {
+  it('aperçu impossible sur l’appareil : le téléchargement reste, la signature attend la lecture', async () => {
     const user = userEvent.setup()
     monter()
     await user.click(await screen.findByRole('button', { name: 'Document affiché' }))
     expect(screen.getByRole('alert')).toHaveTextContent(TEXTES.fr.apercuIndisponible)
     expect(screen.getByRole('button', { name: /Télécharger le PDF/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Signer le document/ })).toBeNull()
+  })
+
+  it('aperçu en échec : la signature vient après le téléchargement', async () => {
+    const user = userEvent.setup()
+    monter()
+    // Aperçu réussi : le formulaire est là d'emblée.
+    expect(await screen.findByRole('heading', { level: 2, name: TEXTES.fr.titreSigner })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Document affiché' }))
+    // L'aperçu échoue : rien à signer tant que le document n'a pas pu être lu.
+    expect(screen.getByRole('alert')).toHaveTextContent(TEXTES.fr.apercuIndisponible)
+    expect(screen.queryByRole('heading', { level: 2, name: TEXTES.fr.titreSigner })).toBeNull()
+    expect(screen.queryByLabelText(TEXTES.fr.nom)).toBeNull()
+    expect(telechargement).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: /Télécharger le PDF/ }))
+    expect(telechargement).toHaveBeenCalledWith(PDF, 'CTR-2026-11-0007.pdf')
+    expect(screen.getByRole('heading', { level: 2, name: TEXTES.fr.titreSigner })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Signer le document/ })).toBeInTheDocument()
+    // Le message reste : le document se lit toujours par le téléchargement.
+    expect(screen.getByText(TEXTES.fr.apercuIndisponible)).toBeInTheDocument()
+  })
+
+  it('aperçu en échec puis document refait : le clic se redemande sur le nouveau document', async () => {
+    apiMock.signerActePublic.mockRejectedValue(refusPublic('exemple_409_document_modifie', 409))
+    const user = userEvent.setup()
+    monter()
+    await user.click(await screen.findByRole('button', { name: 'Document affiché' }))
+    await user.click(screen.getByRole('button', { name: /Télécharger le PDF/ }))
+    await remplir(user)
+    apiMock.etatActePublic.mockResolvedValue({ data: { ...etat(), version: 2, empreinte: 'b'.repeat(64) } })
+    await user.click(screen.getByRole('button', { name: /Signer le document/ }))
+    // Le document relu s'affiche de nouveau, puis son aperçu échoue aussi : le
+    // téléchargement de l'ANCIEN document ne vaut pas lecture du nouveau.
+    await waitFor(() => expect(apiMock.pdfActePublic).toHaveBeenCalledTimes(2))
+    await user.click(await screen.findByRole('button', { name: 'Document affiché' }))
+    expect(screen.queryByRole('button', { name: /Signer le document/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: /Télécharger le PDF/ }))
     expect(screen.getByRole('button', { name: /Signer le document/ })).toBeInTheDocument()
   })
 
