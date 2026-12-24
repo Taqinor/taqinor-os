@@ -356,6 +356,43 @@ describe('Onglet Contrats', () => {
     expect(documentsApiMock.dossierContrats).toHaveBeenCalledTimes(1)
   })
 
+  // ACTR74 — la fiche garde l'onglet monté quand on passe d'un chantier à l'autre.
+  it('changer de chantier remet l’onglet à zéro', async () => {
+    const deA = dossier()
+    deA.actes[1] = { ...deA.actes[1], statut: 'emis', emis_le: '2026-12-15T09:00:00Z', peut_emettre: false, peut_signer: true }
+    const deB = dossier()
+    deB.client = 'Mme Client DU CHANTIER HUIT'
+    let servirB
+    documentsApiMock.dossierContrats.mockImplementation((id) => (id === 7
+      ? Promise.resolve({ data: deA })
+      : new Promise((resolve) => { servirB = () => resolve({ data: deB }) })))
+    documentsApiMock.acte.mockResolvedValue({ data: exempleContrat('documents', 'acte_contractuel') })
+    documentsApiMock.emettreActe.mockRejectedValue(refus('exemple_409_solde_non_regle'))
+    const store = configureStore({ reducer: { auth: () => RESPONSABLE } })
+    const arbre = (id) => <Provider store={store}><ContratsChantier installation={{ id }} /></Provider>
+    const user = userEvent.setup()
+    const { rerender } = render(arbre(7))
+    await screen.findByText('Réception des travaux')
+    // Une erreur sur un acte de A…
+    await user.click(within(carte('Réception des travaux')).getByRole('button', { name: 'Émettre' }))
+    await user.click(await screen.findByRole('button', { name: 'Émettre l’acte' }))
+    await within(carte('Réception des travaux')).findByRole('alert')
+    // … et « Faire signer » ouvert sur A.
+    await user.click(within(carte(deA.actes[1].titre)).getByRole('button', { name: 'Faire signer sur place' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Faire signer «')
+
+    rerender(arbre(8))
+    expect(screen.getByText(/Chargement du dossier contractuel/)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(deA.client)).toBeNull()
+    expect(documentsApiMock.dossierContrats).toHaveBeenLastCalledWith(8)
+    servirB()
+    expect(await screen.findByText('Mme Client DU CHANTIER HUIT')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('F11 — la confirmation d’émission montre les avertissements de l’acte', async () => {
     const d = dossier()
     d.actes[3] = { ...d.actes[3], peut_emettre: true, avertissements: ['La traduction arabe ne suit pas vos changements.'] }

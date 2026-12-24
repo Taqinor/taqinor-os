@@ -55,7 +55,13 @@ function uneCarteParTitre(actes) {
   return actes.filter((a) => gardes.has(a))
 }
 
-export default function ContratsChantier({
+// ACTR74 — un autre chantier = un onglet NEUF : ni dossier, ni dialogue, ni
+// erreur du chantier précédent (la fiche le monte sans `key`).
+export default function ContratsChantier(props) {
+  return <OngletContrats key={props.installation?.id} {...props} />
+}
+
+function OngletContrats({
   installation, ouvrirApercu, rechargerApercu,
 }) {
   const chantierId = installation?.id
