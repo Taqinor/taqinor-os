@@ -119,6 +119,37 @@ class BesoinChantierTests(TestCase):
         self.assertEqual(nb, 1)
         self.assertEqual([li.produit_id for li in bon.lignes.all()], [self.panneau.id])
 
+    def test_installation_rangee_en_accessoires_hors_du_besoin(self):
+        """La composition du jeu de démonstration (``seed_demo``) :
+        « Installation » et « Transport » rangés dans « Accessoires », sans rôle
+        déclaré. ROUGE sans la correction : la catégorie répondait
+        « accessoires » avant que le nom soit lu, et les deux étaient dans le
+        besoin. Le kit de fixation de la même catégorie, le câble dont le nom
+        dit « installation » et l'article au rôle matériel DÉCLARÉ (même gelé
+        « service ») restent du matériel."""
+        from apps.stock.models import Categorie
+        accessoires, cables = (Categorie.objects.create(
+            company=self.company, nom=nom, type_equipement=famille)
+            for nom, famille in (('Accessoires', 'accessoire'), ('Câbles', 'cable')))
+        lignes, ids = list(self.chantier.bom), {}
+        for i, (nom, nature, champs) in enumerate((
+                ('Installation', 'materiel', {'categorie': accessoires}),
+                ('Transport', 'materiel', {'categorie': accessoires}),
+                ('Kit fixation toiture', 'materiel', {'categorie': accessoires}),
+                ('Fil d’installation 6 mm²', 'materiel', {'categorie': cables}),
+                ('Coffret d’installation', 'service',
+                 {'categorie': accessoires, 'role_devis': 'accessoires'}))):
+            ids[nom] = Produit.objects.create(
+                company=self.company, nom=nom, sku=f'DEMO-ACHT9-{i}',
+                prix_vente=Decimal('500'), quantite_stock=0, **champs).id
+            lignes.append({'produit_id': ids[nom], 'designation': nom,
+                           'quantite': 1.0, 'nature': nature})
+        self.chantier.bom = lignes
+        self.chantier.save(update_fields=['bom'])
+        self.assertEqual(set(self._par_produit()), {
+            self.panneau.id, ids['Kit fixation toiture'],
+            ids['Fil d’installation 6 mm²'], ids['Coffret d’installation']})
+
     def test_multivilla_x3(self):
         # Nomenclature gelée d'un devis ×3 villas : quantités déjà × 3.
         Installation.objects.filter(pk=self.chantier.pk).update(
