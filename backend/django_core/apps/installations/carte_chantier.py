@@ -662,6 +662,20 @@ def niveaux_des_chantiers(chantiers, jour, materiel, par):
     return {pk: etat['niveau'] for pk, (etat, _action) in etats.items() if etat}
 
 
+def _jours_sans_nouvelle(chantiers, jour):
+    """ACHT1904 — ``{pk: jours}`` des clients sans nouvelle de la page, par LA
+    règle d'Aujourd'hui (``synthese_chantiers.jours_sans_nouvelle``), en lot
+    par société."""
+    from .synthese_chantiers import jours_sans_nouvelle
+    par_societe = {}
+    for c in chantiers:
+        par_societe.setdefault(c.company_id, []).append(c)
+    muets = {}
+    for company_id, lot in par_societe.items():
+        muets.update(jours_sans_nouvelle(company_id, lot, jour))
+    return muets
+
+
 def cartes_de_la_page(chantiers, user=None):
     """``{pk: {equipe_nom, equipe_initiale, materiel_resume, …}}`` pour une page
     de chantiers (instances), en nombre constant de requêtes. ``user`` : qui
@@ -679,6 +693,7 @@ def cartes_de_la_page(chantiers, user=None):
     actifs = [c for c in chantiers if not c.annule]
     reserves = _reserves_ouvertes(actifs) if actifs else {}
     series = _series_onduleur(chantiers)
+    muets = _jours_sans_nouvelle(actifs, aujourd_hui)
     faits, etats = _faits_et_etats(
         chantiers, aujourd_hui, materiel, par, livraisons, user, reserves)
     cartes = {}
@@ -694,6 +709,9 @@ def cartes_de_la_page(chantiers, user=None):
             # Rejeu C1 — LA date de pose (règle unique ``date_de_pose``).
             'date_pose': pose.isoformat() if pose else None,
             'etat_carte': etat, 'action': action,
+            # ACHT1904 — second fait, à côté de l'état (qui dit le plus urgent)
+            # et quel que soit son niveau ; ``None`` = rien à signaler.
+            'sans_nouvelle_jours': muets.get(chantier.pk),
             # À tout statut (réserve retirée jamais comptée) ; 0 = aucune.
             'reserves_ouvertes': reserves.get(chantier.pk, 0),
             # N° de série des onduleurs au parc ; liste vide = aucun saisi.

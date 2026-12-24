@@ -33,12 +33,13 @@ from .selectors_lot import (
 NB_JOURS = 6
 MAX_A_PLACER = 30
 #: ACHT1527 — la légende COMPLÈTE de la grille (les quatre entrées de la
-#: maquette, dans l'ordre) : une seule source, l'écran ne l'écrit plus.
+#: maquette, dans l'ordre, puis le conflit) : une seule source, l'écran ne l'écrit plus.
 LEGENDE = (
     ('confirmee', 'Plein : confirmé'),
     ('a_confirmer', 'Contour pointillé : à confirmer par le client'),
     ('propose', 'Bleu nuit pointillé : proposé, à valider'),
     ('indisponible', 'Hachuré : indisponible'),
+    ('conflit', 'Cadre rouge et ⚠ : équipe ou personne prise deux fois le même jour'),
 )
 
 

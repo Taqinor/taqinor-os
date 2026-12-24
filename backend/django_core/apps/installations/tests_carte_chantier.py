@@ -582,6 +582,44 @@ class PhraseDEtatUtileTests(TestCase):
         contrat = CONTRAT['cles_calculees_a_exposer']['cles']
         self.assertEqual(set(contrat) - set(cartes[inst.pk]), set())
 
+    def test_retard_et_client_sans_nouvelle_dits_ensemble(self):
+        """ACHT1904 — un chantier en retard de trois jours dont le client est
+        sans nouvelle depuis huit : ``etat_carte`` garde le retard, et
+        ``sans_nouvelle_jours`` dit le second fait. Échoue sans la correction :
+        la clé n'existait pas. Autant de requêtes pour sept cartes que pour
+        une, et l'appel noté par une autre société ne compte pas."""
+        from apps.crm.models import Lead, LeadActivity
+        from apps.installations.carte_chantier import cartes_de_la_page
+
+        def vieux(jours):
+            inst = self._chantier(bom=False)
+            lead = Lead.objects.create(company=self.company, nom=f'Lead {next(_seq)}')
+            LeadActivity.objects.create(
+                company=ailleurs, lead=lead, kind='appel', outcome='joint')
+            Installation.objects.filter(pk=inst.pk).update(
+                lead=lead,
+                date_creation=timezone.now() - datetime.timedelta(days=jours),
+                date_pose_prevue=timezone.localdate() - datetime.timedelta(days=3))
+            return inst.pk
+
+        def lire(*pks):
+            page = list(Installation.objects.filter(pk__in=pks)
+                        .select_related('devis').prefetch_related('interventions'))
+            with CaptureQueriesContext(connection) as ctx:
+                cartes = cartes_de_la_page(page, self.user)
+            return cartes, len(ctx)
+        ailleurs = _societe('acht1904-carte')
+        premier = vieux(8)
+        lire(premier)  # caches chauds
+        cartes, une = lire(premier)
+        self.assertEqual(cartes[premier]['etat_carte'],
+                         {'niveau': 'a_regler', 'libelle': 'En retard de 3 jours'})
+        self.assertEqual(cartes[premier]['sans_nouvelle_jours'], 8)
+        cartes, sept = lire(premier, *(vieux(9) for _ in range(6)))
+        self.assertEqual(sept, une)
+        self.assertEqual(sorted(c['sans_nouvelle_jours'] for c in cartes.values()),
+                         [8, 9, 9, 9, 9, 9, 9])
+
     def test_tranches_series_et_mises_en_service_lues_en_lot(self):
         """Mutant : une tranche due, une série ou une mise en service lue par
         carte ⇒ le nombre de requêtes grandit avec la page ⇒ échec."""
