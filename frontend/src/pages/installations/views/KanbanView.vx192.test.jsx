@@ -439,7 +439,8 @@ describe('Carte et ligne · ACHT1904 : client sans nouvelle', () => {
 
 // Critique du tour 5 (S5) — pastille et filtre : la même règle servie, `materiel_manquant` (chantiers à venir),
 // jamais le compte de lignes de la carte (`materiel_resume.manques`, chantiers en cours compris).
-describe.each([['Par étape', VueParEtape], ['Liste', ListeChantiers]])('Filtres servis · %s', (_, Vue) => {
+describe.each([['Par étape', VueParEtape], ['Liste', ListeChantiers]])('Filtres servis · %s', (...cas) => {
+  const Vue = cas[1]
   const manque = (manques) => ({ etat: manques ? 'a_commander' : 'complet', manques, libelle: 'x' })
   const items = [
     { id: 1, reference: 'CH-1', client_nom: 'Pastille seule', statut: 'planifie', materiel_manquant: true, materiel_resume: manque(0) },
