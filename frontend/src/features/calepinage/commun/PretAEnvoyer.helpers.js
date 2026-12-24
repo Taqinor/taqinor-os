@@ -143,9 +143,13 @@ export const CIBLE_AFFECTATION = { etape: 'panneaux', onglet: 'affectation', cha
 export const inviteAAffecter = (c) => (CODES_CHAINE.includes(c?.code) && c.etat === 'info' && !c.cause
   && /chaînes non calculées/i.test(c.valeur_texte || '') ? CIBLE_AFFECTATION : null)
 
+/* Le schéma ne règle rien : le ratio panneaux / onduleur se règle au choix de l'onduleur. */
+const CIBLE_ONDULEUR = { etape: 'electrique', onglet: 'materiel-electrique', champ: 'acal149-champ-onduleur_produit' }
+
 /** La cible de « Régler » : celle du premier point servi quand il en porte une, sinon celle du contrôle. */
 export function cibleDuReglage(controle) {
-  const servie = pointsServis(controle).find((p) => p.cible?.onglet)?.cible ?? controle?.cible
+  const lue = pointsServis(controle).find((p) => p.cible?.onglet)?.cible ?? controle?.cible
+  const servie = controle?.code === 'ratio_dc_ac' && lue?.onglet === 'schema' ? CIBLE_ONDULEUR : lue
   // N15-BOUTON — la facture servie sans onglet ni lead (la cible ne porte aucun id : pas de lien vers la fiche) : le geste
   // s'ouvre à l'étape Panneaux, au lieu d'un point sans bouton.
   const cible = servie?.champ === 'facture' && !servie.onglet && !servie.lead ? { etape: 'panneaux', onglet: '', champ: '' } : servie
