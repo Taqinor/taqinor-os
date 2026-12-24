@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { MOTIF_VERROU_PAR_DEFAUT, RAISON_LECTURE_SEULE, RAISON_SANS_DROIT_MODIFIER, RAISON_VARIANTE, SORTIES_FERMETURE, lireConflit, raisonLectureSeule } from './conflitEcriture'
+import { MOTIF_VERROU_PAR_DEFAUT, RAISON_LECTURE_SEULE, RAISON_SANS_DROIT_MODIFIER, RAISON_VARIANTE, SORTIES_FERMETURE, lireConflit, motifFermeture, raisonLectureSeule } from './conflitEcriture'
 import { messageRefus, refusServeur } from './commun/refusServeur'
 
 /* Lot 2 critique #32 — le jeton périmé (`document_modifie`, 428) n'est JAMAIS
@@ -79,5 +79,12 @@ describe('raisonLectureSeule', () => {
     expect(raisonLectureSeule({ variante: { devis: 1 } })).toBe(phrase)
     expect(raisonLectureSeule({ variante: { devis: 1 }, raison_lecture_seule: 'Devis accepté.',
       calepinage: { devis_lie: { conception_franchissable: true } } })).toBe(phrase)
+  })
+})
+
+describe('FERMETURE — motif et geste', () => {
+  it('une raison servie sans point final en reçoit un avant le geste', () => {
+    expect(motifFermeture({ etat: 'revisable', raison: 'Remplacé par DEV-B' }))
+      .toBe('Remplacé par DEV-B. « Réviser (nouvelle version) » rouvre l’écriture.')
   })
 })

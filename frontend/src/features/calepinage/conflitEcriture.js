@@ -50,7 +50,7 @@ export const SORTIES_FERMETURE = {
 export function motifFermeture(fermeture) {
   const { etat, raison } = fermeture ?? fermetureAtelier(null)
   const sortie = etat === 'variante' ? 'Ouvrez le calepinage principal pour modifier.' : SORTIES_FERMETURE[etat]
-  return sortie ? `${raison} ${sortie}` : raison
+  return sortie ? `${raison}${/[.!?…]$/.test(raison) ? '' : '.'} ${sortie}` : raison
 }
 
 /** La raison dite sur chaque commande fermée : celle de l'atelier (`fermetureAtelier`), avec le geste pour en sortir. */
