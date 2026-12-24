@@ -19,6 +19,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
 import { Combobox } from '../../../../ui/Combobox'
 import BandeauDevisLie from './BandeauDevisLie'
+import BandeauArchive from './BandeauArchive'
 import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
 import BandeauBrouillon from '../BandeauBrouillon'
@@ -1575,6 +1576,35 @@ describe('ACAL1807 — au téléphone, le brouillon reste entier, les AUTRES ale
     const large = await monter([BROUILLON, SITE, AVERT])
     expect(repliees(large.container)).toEqual([])
     expect(screen.queryByRole('button', { name: /alerte/ })).toBeNull()
+  })
+
+  it('atelier fermé + un avertissement : le bandeau de fermeture et « Réviser » ne sont ni repliés ni comptés', async () => {
+    simuler(true)
+    const contexte = { calepinage: { lead: 5 }, geometrie: { pin: { lat: 33.5, lng: -7.6 } }, avertissements: ['Aucune géométrie.'],
+      revision_possible: true, raison_lecture_seule: 'Devis accepté : révisez-le.' }
+    const r = await monter(<BandeauxAtelier estCalepinage status="" contexte={contexte} siteLocalise lectureSeule
+      devisARevise={{ id: 7, reference: 'DEV-1' }} />)
+    expect(repliees(r.container)).toEqual(['pv20-avertissements'])
+    expect(screen.getByTestId('pv20-lecture-seule')).not.toHaveAttribute('data-repliee')
+    expect(screen.getByTestId('acal-reviser-lecture-seule').closest('[data-repliee]')).toBeNull()
+    expect(screen.getByRole('button', { name: '+1 alerte : avertissement du dossier' })).toBeTruthy()
+  })
+
+  it('devis figé, directeur : son bandeau de fermeture reste affiché, comme une alerte bloquante', async () => {
+    simuler(true)
+    const contexte = { modifiable: true, revision_possible: true, permissions: { peut_modifier: true }, raison_lecture_seule: 'Devis accepté : révisez-le.',
+      calepinage: { devis_lie: { id: 7, reference: 'DEV-1', statut: 'accepte', conception_franchissable: true } } }
+    const r = await monter([<BandeauDevisLie key="d" contexte={contexte} onReviser={() => {}} onPasserOutre={() => {}} />,
+      <p key="c" data-testid="conflit" role="alert">Conflit.</p>, AVERT])
+    expect(repliees(r.container)).toEqual(['avert'])
+    expect(screen.getByRole('button', { name: '+1 alerte : avertissement du dossier' })).toBeTruthy()
+  })
+
+  it('dossier archivé : « Dossier archivé » et « Restaurer » ne sont ni repliés ni comptés', async () => {
+    simuler(true)
+    const r = await monter([<BandeauArchive key="a" contexte={{ archive: true }} calepinageId={1} />, AVERT])
+    expect(repliees(r.container)).toEqual(['avert'])
+    expect(screen.getByTestId('cal-dossier-restaurer').closest('[data-repliee]')).toBeNull()
   })
 
   it('feuille : repli, brouillon sur deux rangées courtes et ligne de 44 px ne valent que sous 600 px', () => {

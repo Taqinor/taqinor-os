@@ -288,13 +288,15 @@ function useADeplier(ref) {
 }
 
 /* ACAL1807 — au téléphone la carte garde sa place : au-delà d'UN bandeau, les AUTRES alertes se rangent derrière « N alertes »
-   (`data-repliee`, masqué par 56-coque-responsive.css). Jamais repliés : ce qui bloque (`role=alert`), le brouillon (ses
+   (`data-repliee`, masqué par 56-coque-responsive.css). Jamais repliés : ce qui bloque (`role=alert`), ce qui dit pourquoi
+   l'atelier est fermé, avec ses sorties (lecture seule, devis figé, dossier archivé), le brouillon (ses
    gestes restent à un toucher), « Conception rapide », le GPS du lead corrigé, et « Site non localisé » tant qu'aucun
    brouillon ne prend la place. `data-repli` dit à la feuille où poser la ligne : sous le brouillon (`brouillon`), à côté de
    la seule alerte gardée (`cote`), ou en rangée pleine. Ses noms viennent de `data-alerte-nom`, sinon du texte. */
 const PHONE_REPLI = '(max-width: 599px)'
 const BROUILLON = '.cal-brouillon-bandeau'
-const JAMAIS_REPLIEE = `[role="alert"], [data-testid="cal-conception-rapide"], [data-testid="acal-derive-repere"], ${BROUILLON}`
+const FERMETURE = '.cal-bandeau-fermeture, [data-testid="cal-dossier-archive"]'
+const JAMAIS_REPLIEE = `[role="alert"], ${FERMETURE}, [data-testid="cal-conception-rapide"], [data-testid="acal-derive-repere"], ${BROUILLON}`
 const nomAlerte = (e) => e.dataset.alerteNom || (e.textContent ?? '').trim().slice(0, 40)
 function useRepliAlertes(ref, deplie) {
   const [repli, setRepli] = useState({ n: 0, gardees: 0, noms: '', forme: undefined })
