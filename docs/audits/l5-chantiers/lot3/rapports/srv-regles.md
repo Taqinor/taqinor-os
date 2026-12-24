@@ -350,3 +350,59 @@ Clés masquées en lecture (`texte_libre.CLES`) : `description`, `resolution`, `
 Sans pouvoir lancer le fuzz, je ne peux pas prouver B ; et B ne serait jugé par la CI que si le SAV revient dans le diff. **Ordre proposé** : B dans un lot du SAV (harnais + 409), puis les trois lignes du masque sur `TicketSerializer` et `TicketActivitySerializer` (`from core.texte_libre import SansMontantMixin`), avec les deux tests de route que j'ai retirés (`test_ticket_sav_ne_d_une_reserve`, `test_g4_instructions_et_historique_du_ticket_sav`, lisibles dans l'historique de `tests_p45_montants_reserves.py`).
 
 Lancé ici, vert : `core.tests.test_texte_libre` (10) et `RegleSansBaseTests` (6). Gardes vertes : flake8, `lint-imports`, `check_api_shapes.py`, `check_ownership.py`, `check_forme_code.py`.
+
+## CI rouge (tête ff56ad77f1, `backend-tests-shard (7)`) — les deux tests, par le code
+
+Ni base ni Docker : **aucun des deux tests n'a été relancé ici**. Lancés ici, verts : `core.tests.test_texte_libre` (11) et `RegleSansBaseTests` (6). Gardes : flake8, `lint-imports`, `check_api_shapes.py`, `check_ownership.py` verts ; `check_forme_code.py` rouge sur le seul `frontend/src/pages/installations/PlanificationPage.test.jsx` (lane Planning, déjà rouge sur la branche d'intégration seule).
+
+### 1. `test_n11_synchro_hors_ligne_n_ecrase_pas_la_justification` — `'error' != 'applied'`
+
+**Cause lue dans le code : c'est mon test, pas la synchro.** `field_sync._h_consommation_ligne` rappelle `field_capture.ensure_consommation(iv)` à chaque opération ; cette fonction SUPPRIME toute ligne de nomenclature (`hors_nomenclature=False`) absente du devis du chantier (`field_capture.py`, « Retire les lignes nomenclature disparues »). Ma ligne d'essai était de ce type, sur un chantier sans devis : elle était supprimée juste avant d'être cherchée → `FieldOpError('Ligne de consommation inconnue.')` → `status: 'error'`. Ce refus ne vient pas de la garde du texte masqué, qui ne lève jamais (`texte_libre.sans_reecriture` rend le corps sans le champ et la liste des champs ignorés).
+**Changé** : la ligne du test est créée `hors_nomenclature=True` (jamais retirée). Le produit n'est pas modifié. **Non prouvé ici** : que le test passe ; la trace ci-dessus est une lecture.
+**Trace attendue** : `_apply_one` → droit `intervention_gerer` (le Technicien l'a) → `sans_reecriture(payload, user)` retire `justification` (elle porte la mention) → le gestionnaire pose la quantité, `'justification' in payload` est faux donc elle reste → `FieldOp.result` porte `champs_ignores: ['justification']` → `status: 'applied'`.
+
+### 2. `test_champs_libres_du_chantier` — `98765` dans le détail du chantier servi au Technicien
+
+**Je n'ai pas pu imprimer la clé fautive** (pas de base pour servir la route). Par le code : le mixin masquait une LISTE de clés au premier niveau seulement ; le détail du chantier imbrique des objets (interventions, réserves, résumés) et sert du texte sous d'autres noms.
+**Changé, au point de passage** (`core/texte_libre.py`) : plus de liste de champs. `SansMontantMixin.to_representation` passe TOUTE chaîne de la réponse, à toute profondeur (objets et listes imbriqués), par la règle de lecture. Une chaîne sans montant écrit (référence, date, téléphone, libellé, nombre servi en texte comme « 81000.00 ») ressort identique — testé sans base (`PointDePassageTests`). `texte_libre.CLES` n'existe plus.
+**Conséquences à connaître** : sur les réponses des sérialiseurs masqués (chantier, intervention, réserve, historiques, mémo, consommation, photo, retour d'outil, re-vérification, recettes), un Technicien ne lit plus aucun montant écrit avec devise ou mot d'argent, quel que soit le champ, y compris un libellé fabriqué par le serveur. La garde d'écriture, elle, regardait déjà tout le corps reçu. **Risque dit** : un test existant qui attendrait, pour un Technicien, une chaîne exacte portant un montant écrit passerait au rouge ; je n'en ai pas cherché la liste.
+
+### Rappel `api-fuzz-pr (3)`
+
+Traité au tour précédent par la voie A (plus aucun fichier d'`apps/sav` dans le diff ; section ci-dessus). Le ticket SAV reste en clair pour le Technicien tant que le lot du SAV n'a pas pris la voie B.
+
+## Tour 7 à l'écran — « Horaires » de la fiche d'arrivée en clair : le point de passage monte à la VUE
+
+Vu sur la pile ff56ad77f1, donc AVANT mon commit « toute chaîne de la réponse ». Ce commit couvrait déjà les sérialiseurs ; il ne couvrait pas les réponses bâties à la main (en-tête du chantier, tournée, fiche d'arrivée : `entete_chantier.py` joint consignes et horaires hors sérialiseur).
+
+**Changé** (`core/texte_libre.py`) :
+- `LectureSansMontantMixin.finalize_response` : pour un profil interne sans le droit des montants, TOUTE chaîne de la réponse JSON d'une vue, à toute profondeur, passe par la règle — sérialiseur ou objet bâti à la main, refus compris. Un fichier (PDF, photo) n'est pas touché.
+- `EcritureSansMentionMixin` en hérite (lecture + refus 409 d'un corps qui porte la mention).
+- **Où il est posé** : sur `views/_openapi.py::JsonOnlyMixin`, que toutes les vues de l'app des chantiers portent ; ajouté aux quatre vues qui ne l'avaient pas (`ControleBudgetaireCommandeView`, `PhotoInterventionView` ; `FieldSyncView` et `TourneeLivraisonView` en lecture seule, sans 409 pour ne pas bloquer la file hors ligne).
+- **Liste blanche explicite** (`PAS_DU_TEXTE_LIBRE`) : `url`, `reference`, `numero`, `email`, `telephone`, `code`, `token`, `jeton`, `lien`, `slug`, `uuid`, `client_op_id`, et toute clé finissant par `_url`. Tout le reste est relu.
+
+**Test générique exécuté ici, vert** : chaque vue interne de l'app des chantiers résolue par le routeur porte le point de passage (plus de 50 vues) ; seule exception, nommée dans le test : `views_meteo.meteo_terrain` (météo, aucun texte libre). Autre test exécuté : une réponse bâtie à la main passe par le crochet réel de la vue (« 9 h - 12 h, pourboire [montant réservé au bureau] » pour le Technicien, texte entier pour le bureau, `url` intacte). Total sans base : 13 tests `core.tests.test_texte_libre` + 6 `RegleSansBaseTests`, verts. **Non lancé** : tout test à base.
+
+**Limites dites** :
+- la couverture est celle de l'app des chantiers. Un texte du chantier servi par une AUTRE app (reporting, GED, SAV, documents, portail) n'est pas masqué ;
+- un montant écrit sans devise ni mot d'argent (« 900 » seul) n'est pas reconnu, où qu'il soit ;
+- les vues d'achats et de stock de l'app reçoivent le même masque : un profil sans `prix_vente_voir` n'y lit plus de montant ÉCRIT en toutes lettres dans un texte ; les montants servis en nombres ne sont pas concernés (ils ont leurs propres droits) ;
+- **risque de tests existants** : un test qui attend, pour un Technicien, une chaîne exacte portant un montant écrit passera au rouge ; non recensé.
+
+## Gelé n° 40, règle précisée — une réserve reste imprimée dans la version sans montant
+
+**Changé** :
+- `core/montants_ecrits.py::sans_proposition(texte)` : retire la seule PROPOSITION qui porte le montant — du séparateur qui la précède (virgule, point-virgule, tiret, « avec », « et ») jusqu'à sa fin (ponctuation, tiret, parenthèse, fin de ligne) — sans mention de remplacement.
+- `documents/contrats/faits_chantier.py::reserve_sans_montant(ligne, numero, langue)` : appliquée aux trois listes de réserves d'un acte (`reserves`, `reserves_chantier`, `reserves_ecrites`). S'il ne reste aucun mot du défaut : « Réserve n° N — détail au dossier du chantier », suivie de sa date et de son responsable (texte arabe prévu). Les AUTRES champs libres d'un acte (conditions, constats, suite de livraison, délai) gardent la règle de la ligne entière remplacée par la mention : la précision ne visait que les réserves.
+
+**Exécuté ici, vert** (62 tests sans base : rendu HTML et PDF des actes, version sans montant, règle partagée) :
+- « Onduleur à refixer, retenue de 900 DH jusqu'à la reprise (avant le 15/01) » → « Onduleur à refixer (avant le 15/01) » ;
+- « Retenue de 900 DH (signalée le 01/12/2026 ; à lever avant le 15/01/2027 ; responsable : Karim) » → « Réserve n° 2 — détail au dossier du chantier (signalée le … ; responsable : Karim) » ;
+- « Prix du câble à revoir, rangée 3 panneau 12 » et « Goulotte à refixer » : inchangées ;
+- le compte : autant de lignes imprimées que de réserves ; ni mention de remplacement ni « 900 » dans les réserves.
+
+**Tests de la session terrain modifiés, à connaître** (`apps/documents/tests/test_contrats_rendu.py`) : deux attentes fixaient l'ancienne règle pour les réserves (`[mention]`) ; elles attendent maintenant « Réserve n° 1 — détail au dossier du chantier » et « Onduleur rayé. ». Un test ajouté : `test_reserve_sans_montant_reste_imprimee`.
+
+**Limites dites** : « N » est le rang de la réserve dans l'acte, pas un numéro enregistré (l'acte ne reçoit pas d'identifiant) ; une proposition sans séparateur (« Carrelage fendu retenue 900 DH ») part en entier, la ligne dit alors son numéro ; non vérifié à l'écran ni par la route d'émission.
+
+**Rappel de l'écran des droits (fiche 73, consignes et horaires)** : vu sur une pile antérieure à mes deux derniers commits ; la couverture par le point de passage de la vue est celle de la section précédente. Non rejoué par moi.
