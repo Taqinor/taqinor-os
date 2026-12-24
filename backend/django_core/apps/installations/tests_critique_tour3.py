@@ -421,3 +421,56 @@ class CritiqueTour3Tests(TestCase):
         pose.refresh_from_db()
         self.assertEqual(pose.date_prevue, self.LIBRE)
         self.assertIn('motif : Accord du client', self._journal())
+
+    def _commercial(self):
+        from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
+        from apps.installations.permissions import lit_seulement_l_etat
+        user = User.objects.create_user(
+            username='com-t5', password='x', company=self.company,
+            role=Role.objects.create(
+                company=self.company, nom='Commercial',
+                permissions=list(COMMERCIAL_PERMISSIONS)))
+        self.assertTrue(lit_seulement_l_etat(user))
+        return user
+
+    def test_t5_4_refus_de_role_avec_le_code(self):
+        iv = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention='controle', created_by=self.resp)
+        tech, com = _api(self.tech), _api(self._commercial())
+        # commander les manques : le Technicien n'a pas « achats_commander ».
+        self._refus_de_role(tech.post(
+            f'{BASE}/interventions/{iv.id}/commander-manques/', {}, format='json'))
+        # note sur une intervention dont il n'est ni technicien ni membre.
+        self._refus_de_role(tech.post(
+            f'{BASE}/interventions/{iv.id}/noter/', {'body': 'x'}, format='json'))
+        # configuration des étapes : réservée au Directeur.
+        self._refus_de_role(tech.post(
+            f'{BASE}/etapes-chantier/', {'nom': 'X'}, format='json'))
+        # lecteur de l'état : la fiche détaillée et les photos du client.
+        self._refus_de_role(com.get(f'{BASE}/chantiers/{self.inst.id}/historique/'))
+        self._refus_de_role(com.get(f'{BASE}/chantiers/{self.inst.id}/photos-client/'))
+        self._refus_de_role(com.get(f'{BASE}/interventions/{iv.id}/photos-client/'))
+
+    def test_t5_5_annuler_une_intervention_terminee(self):
+        iv = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention='controle', created_by=self.resp,
+            statut='terminee')
+        url = f'{BASE}/interventions/{iv.id}/annuler/'
+        corps = {'motif': 'Saisie sur le mauvais chantier'}
+        r = _api(self.resp).post(url, corps, format='json', **ENTETE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.assertIn('Demandez au Directeur', str(r.data['detail']))
+        r = _api(self.directeur).post(url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        iv.refresh_from_db()
+        self.assertFalse(iv.annulee)
+        r = _api(self.directeur).post(url, corps, format='json', **ENTETE)
+        self.assertEqual(r.status_code, 200, r.data)
+        iv.refresh_from_db()
+        self.assertTrue(iv.annulee)
+        self.assertIn("Annulation d'une intervention terminée", self._journal())
+        self.assertIn('motif : Saisie sur le mauvais chantier', self._journal())
