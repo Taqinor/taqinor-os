@@ -813,6 +813,18 @@ describe('MaJourneePage (ACHT1341)', () => {
     } finally { enLigne.mockRestore() }
   })
 
+  it('lot 3, écart 6 — sans préparation : « à renseigner » ET le lien « Voir la liste » ; pas de départ inventé', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({
+      data: { ...arret(data), demain: { ...data.demain, a_charger: null, heure_depart_depot: null } } })
+    render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+    const ensuite = await screen.findByRole('region', { name: 'Ensuite' })
+    expect(within(ensuite).getByText('à renseigner')).toBeInTheDocument()
+    expect(within(ensuite).getByRole('link', { name: 'Voir la liste' })).toHaveAttribute('href', '/chantiers/materiel')
+    // ACHT1515 — le serveur ne porte aucune heure de départ prévue : la ligne est omise.
+    expect(ensuite).not.toHaveTextContent('Départ du dépôt')
+  })
+
   it('sans donnée : « à renseigner », jamais un zéro inventé', async () => {
     const { data } = reponseContrat('installations', 'ma_tournee_journee', 'exemple_sans_donnee')
     installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })

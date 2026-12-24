@@ -444,9 +444,10 @@ function Ensuite({ demain, aCote = null }) {
               </span>
             </span>
             {/* ACHT1342 — « Voir la liste » : l'écran Matériel (liste à charger), route
-                déjà ouverte au technicien ; rien à ouvrir sans préparation. */}
-            {charge != null && (
-              <Link to="/chantiers/materiel" className="ch-journee__voir">Voir la liste</Link>)}
+                déjà ouverte au technicien. Lot 3 (écart 6) — le lien est là comme
+                dans la maquette, même sans préparation : c'est l'écran Matériel
+                qui dit ce qu'il y a à charger (ou qu'il n'y a rien encore). */}
+            <Link to="/chantiers/materiel" className="ch-journee__voir">Voir la liste</Link>
           </div>)}
       </div>
     </section>
