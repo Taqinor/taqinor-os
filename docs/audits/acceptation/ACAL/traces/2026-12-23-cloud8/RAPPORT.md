@@ -3,7 +3,12 @@
 Branche `lot69/cloud8-preuves`. Aucune tâche n'est cochée par cette session. PVGIS est bouchonné (réponse figée,
 `pile/bouchon_pvgis.py`) : aucun chiffre de production n'est prouvé, seulement des écrans, phrases, états et égalités.
 
-## FAIT FOI — rejeu sur l'arbre fusionné (`origin/lot69/base-73b` b8fbad3093 + les specs), 24/12/2026
+## FAIT FOI
+sha joué : b8fbad3093 (dernier rejeu complet, verdicts ci-dessous). Rejeu sur `origin/main` 235d6c3b2a (lot 80) EN COURS : trois lanes (K, L, M) rejouent les 24 tâches rouges ou partielles et écrivent leurs parcours à toutes clauses dans `acal21` à `acal23.spec.js` ; aucun verdict sur 235d6c3b2a n'est encore rendu. Le lot 81 sera rejoué dès qu'il sera dans `origin/main`.
+Tâche par tâche sur b8fbad3093 — PROUVÉE : ACAL1253, 1298, 1311, 1713, 2052, 2152, 2153, 2154, 2161, 2162, 2163, 2170, 2171, 2172, 2174, 2175, 2176, 2177 (ACAL385 par la lane I, hors enregistrement). DÉFAUT : ACAL2167, 2158, 2159, 2160, 2166, 2146, 2164, 2035, 2178, 1917, 2088, 1312, 1835, 700, 935. PARTIEL : ACAL2173, 2150, 792, 813, 815, 1314, 1280, 1252. À REJOUER : ACAL1641, 2165.
+Gardes au 86d801ff72 : `ci_guards.py backend-lint-fast` rc=0 ; `stage-names` rc=1 par quatre gardes (placement des tests : phrase à poser sur une tâche cochée ; attentes à durée fixe et leur test : six specs en cours de correction sur `lot69/integration-85`, non retouchées ici ; un test exige `pwsh`, absent du conteneur).
+
+### Détail — rejeu sur l'arbre fusionné (`origin/lot69/base-73b` b8fbad3093 + les specs), 24/12/2026
 Tout ce qui suit cette section est l'historique des rejeux précédents (d6783e354, a7553a71e, 9c4be7175) : leurs enregistrements sont retirés, leurs sorties restent dans `sorties-*/` et `etapes-*.json`. Seul `../../2026-12-24-b8fbad309.md` couvre des tâches.
 
 Arbre joué : la branche `lot69/cloud8-preuves` après fusion de b8fbad3093 (aucun fichier du produit n'y diffère de b8fbad3093). Pile : celle de `pile/README.md`, remontée après un redémarrage du conteneur, base propre recopiée. Une seule exécution à la fois (deux exécutions simultanées se volent le fichier de connexion : `acal20-pileA.txt` en est la trace, sans valeur de preuve).
