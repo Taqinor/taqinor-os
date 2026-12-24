@@ -381,6 +381,14 @@ describe('R104-3 — une simulation servie « à jour » ne demande pas d’êtr
     expect(lu('exemple', { production_nature: undefined, simulation_perimee: true })).toEqual(['simulation_perimee', false, false])
   })
 
+  it('P50 rangé sans empreinte (R104-3-P50) : ni à jour ni périmée, « non vérifiée : relancez la simulation »', () => {
+    const d = { ...exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide'), production_nature: 'simulation_non_verifiee' }
+    expect([d.simule, natureSimulation(d), etatSimulation(d).simule, mentionSimulation(d)])
+      .toEqual([false, 'simulation_non_verifiee', false, null])
+    render(<MemoryRouter><ResultatAvantSimulation calepinageId={1} data={d} /></MemoryRouter>)
+    expect(screen.getByTestId('cal-avant-titre')).toHaveTextContent('Simulation non vérifiée : relancez la simulation')
+  })
+
   it('la barre de l’atelier dit la même chose que l’étape : à jour, partielle, ou rien', () => {
     const d = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
     const partielle = { avertissements: ['10 panneaux sont câblés mais absents de la simulation : …'] }

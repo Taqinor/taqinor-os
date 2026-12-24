@@ -5,6 +5,7 @@ import { manqueClair } from './nomsPertes'
 import { ongletParCle } from '../atelier/onglets'
 import { CeQuiEstSur } from './ResultatIncomplet'
 import { BoutonCalculer } from './PanneauProduction'
+import { natureSimulation } from './chiffresServis'
 
 /* L'ÉTAT « PAS ENCORE SIMULÉ » (jamais lancé, ou calcul périmé) — même langage visuel que le résultat
    incomplet (ResultatsIncomplet.dc.html) : à gauche la carte sombre et le bouton de calcul (LE bouton
@@ -205,7 +206,9 @@ export default function ResultatAvantSimulation({
   calepinageId, data, parcours = null, intervalleMs = 2000, onTermine, enregistrerAvant = null, aDesRetouches = null, chiffreAffiche = false,
 }) {
   const [deplie, setDeplie] = useState(false)
-  const perime = data?.simulation_perimee === true
+  const nature = natureSimulation(data)
+  const perime = nature === 'simulation_perimee'
+  const nonVerifiee = nature === 'simulation_non_verifiee' // R104-3-P50 : un chiffre ancien, sans empreinte
   const trie = (parcours?.manque ?? [])
     .filter((m) => !DOUBLON_DU_BOUTON.includes(m?.code))
     .map((m, i) => ({ m, i }))
@@ -222,7 +225,8 @@ export default function ResultatAvantSimulation({
         <section className="cal-res-tuile cal-resinc-plafond">
           <h1 className="cal-res-titre cal-resavant-titre" title={perime ? data?.motif || undefined : undefined}
             data-testid="cal-avant-titre">
-            {perime ? 'Calcul à refaire' : chiffreAffiche ? 'Simulation à lancer' : 'Production pas encore calculée'}
+            {perime ? 'Calcul à refaire' : nonVerifiee ? 'Simulation non vérifiée : relancez la simulation'
+              : chiffreAffiche ? 'Simulation à lancer' : 'Production pas encore calculée'}
           </h1>
           <p className="cal-resinc-phrase" data-testid="cal-avant-phrase">
             {perime

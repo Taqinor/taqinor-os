@@ -11,11 +11,13 @@ import { estIncomplet } from './BandeauProvenanceProduction.helpers'
 
 /* R104-3 — UNE vérité sur la fraîcheur, celle que le serveur sert : `production_nature`, la nature que la liste sert aussi
    (serveur : `services/fraicheur.py::nature_de_la_simulation`). Un verdict périmé (servi par l'une ou l'autre clé) l'emporte ;
+   « non vérifiée » servie se dit même sans production (R104-3-P50 : P50 rangé sans empreinte) ; sinon,
    sans production simulée (`simule`), aucune nature. `simule` + `simulation_perimee` ne servent que de repli, pour un serveur
    qui ne sert pas encore la clé. */
 export function natureSimulation(resultat) {
   const servie = resultat?.production_nature
   if (resultat?.simulation_perimee === true || servie === 'simulation_perimee') return 'simulation_perimee'
+  if (servie === 'simulation_non_verifiee') return servie
   if (resultat?.simule !== true) return null
   if (servie !== undefined) return servie
   return resultat.simulation_perimee === false ? 'simulation_a_jour' : 'simulation_non_verifiee'
@@ -29,7 +31,7 @@ export const simulationAJour = (resultat) => natureSimulation(resultat) === 'sim
  */
 export function etatSimulation(resultat) {
   const nature = natureSimulation(resultat)
-  const simule = nature !== null && nature !== 'simulation_perimee'
+  const simule = nature !== null && nature !== 'simulation_perimee' && resultat?.simule !== false
   const total = resultat?.production?.total
   const incomplet = simule && estIncomplet(total)
   const complet = simule && !incomplet && typeof total?.p50_kwh === 'number'
