@@ -13,6 +13,11 @@ DEVIS. Une classe de matériel restée telle que la composition la pose suit la
 composition de la nouvelle taille ; tout ce que le vendeur a changé reste à lui
 (prix, quantité verrouillée, câble au métré saisi, matériel choisi).
 
+PLUSIEURS VILLAS (lignes groupées) : aucune règle ne dit comment une taille se partage
+entre les villas. :class:`_AtelierVillas` n'en invente pas : il refait, ligne par ligne, ce
+que la resynchronisation écrit déjà sur un tel devis (l'écart porté par la plus grosse ligne
+libre, le matériel de chaque villa gardé), et la carte chiffre CE devis-là.
+
 PUR : rien n'est écrit ici. Les lignes du plan sont des copies en mémoire des
 lignes vendues (clé primaire gardée) et des lignes neuves non enregistrées.
 """
@@ -36,6 +41,9 @@ MSG_PANNEAUX_VERROUILLES = (
 MSG_ONDULEUR_GARDE = (
     "L'onduleur « %s » porte un prix ou une quantité saisis à la main : il est "
     'gardé, alors que %s panneaux appellent « %s ».')
+MSG_VILLAS_NON_REPARTIES = (
+    'Ce devis compte plusieurs villas : %s panneaux ne peuvent pas être répartis entre elles '
+    'automatiquement. Corrigez le nombre de panneaux villa par villa sur le devis.')
 MSG_MATERIEL_ADAPTE = 'Matériel adapté à %s panneaux : « %s » remplace « %s ».'
 MSG_SUBSTITUTION_NEGOCIEE = (
     'La ligne « %s » porte un prix ou une remise négociés : '
@@ -166,6 +174,24 @@ class _Atelier:
     @property
     def compte_change(self):
         return any(avant != self.nb for avant in self.avant.values())
+
+    def etapes(self):
+        """Porte les lignes à la taille ; ``False`` si aucune composition n'existe pour elle."""
+        from apps.ventes.offres_tailles import _resoudre_substitutions
+        if not self.composer():
+            return False
+        produits = _resoudre_substitutions(
+            self.config.get('equipements'),
+            company=(getattr(self.contexte, 'entrees', None) or {}).get('company'))
+        self.panneaux()
+        self.onduleurs()
+        self.batteries()
+        self.substitutions(produits)
+        self.quantites_au_compte()
+        self.reste_du_kit()
+        self.forfaits()
+        self.chiffrer()
+        return True
 
     def composer(self):
         """La composition d'AUJOURD'HUI (repère) et celle de la taille ; ``False`` si l'une manque."""
@@ -436,9 +462,86 @@ class _Atelier:
             composition = CompositionLignes(
                 LigneKit(li.produit, li.designation, li.quantite, li.prix_unitaire, li.variante or '')
                 for li in au_catalogue)
-            composition.__dict__.update(self.cible[option].composition.__dict__)
+            if option in self.cible:
+                composition.__dict__.update(self.cible[option].composition.__dict__)
             composition.roles = [self.role(li) for li in au_catalogue]
             self.plan.compositions[option] = composition
+
+
+class _AtelierVillas(_Atelier):
+    """Un devis à lignes groupées : les règles de ``resynchronisation.reconcilier``, en mémoire.
+
+    Ni onduleur ni batterie recomposés, ni kit complété (chaque villa a le sien) : seules les
+    quantités qui suivent les panneaux bougent, sur la plus grosse ligne libre de leur famille.
+    """
+
+    def composer(self):
+        return True
+
+    def panneaux(self):
+        verrou = None
+        for option in self.options:
+            vue = self.famille('panneau', option)
+            ecart = self.nb - _somme(vue)
+            if not ecart:
+                continue
+            autres = [v for v in self.options if v != option]
+            propres = [li for li in vue if li.variante == option] if self._varies() else vue
+            if not propres and all(_somme(self.famille('panneau', v)) == _somme(vue) for v in autres):
+                propres = vue
+            libres = [li for li in propres if not getattr(li, 'quantite_manuelle', False)]
+            if libres:
+                dominante = max(libres, key=_qte)
+                dominante.quantite = max(Decimal(0), _qte(dominante) + ecart)
+            elif propres:
+                verrou = verrou or propres[0]
+        if any(_somme(self.famille('panneau', v)) != self.nb for v in self.options):
+            self.plan.blocage = (MSG_PANNEAUX_VERROUILLES % (verrou.designation, self.nb) if verrou
+                                 else MSG_VILLAS_NON_REPARTIES % self.nb)
+
+    def _varies(self):
+        """Les deux options ont-elles leur propre champ de panneaux ?"""
+        return any(li.variante for li in self.famille('panneau'))
+
+    def onduleurs(self):
+        """Chaque villa garde son onduleur."""
+
+    def batteries(self):
+        modules = int(self.config.get('batterie_nb_modules') or 0)
+        actuelles = [li for li in self.famille('batterie', 'avec') if li.produit is not None]
+        if modules and actuelles:
+            max(actuelles, key=_qte).quantite = Decimal(modules)
+            self.plan.batterie_modules = modules
+
+    def quantites_au_compte(self):
+        from apps.ventes.domain.cable_dc import metres_dc_du_devis
+        from apps.ventes.domain.catalogue import (
+            SOCLES_PAR_PANNEAU, STRUCTURES_PAR_PANNEAU, _arrondi_js, metre_cable_terre)
+        if not self.compte_change:
+            return
+        kwc = round(self.nb * float(self.contexte.panel_watt) / 1000.0, 3)
+        paliers = max(1, _arrondi_js(kwc / 5))
+        variantes = ('sans', 'avec') if self._varies() else (None,)
+        self._porter_la_plus_grosse('cable_terre', metre_cable_terre(paliers), None)
+        for variante in variantes:
+            self._porter_la_plus_grosse('structure', self.nb * STRUCTURES_PAR_PANNEAU, variante)
+            self._porter_la_plus_grosse('socle', self.nb * SOCLES_PAR_PANNEAU, variante)
+        for variante, metres in metres_dc_du_devis(
+                self.devis, kwc=kwc, paliers=paliers, nb=self.nb,
+                nb_avec=self.nb if self._varies() else None):
+            self._porter_la_plus_grosse('cable_dc', metres, variante)
+
+    def _porter_la_plus_grosse(self, famille, cible, variante):
+        from apps.ventes.domain.catalogue import _est_au_metre
+        libres = [li for li in self.famille(famille)
+                  if li.produit is not None and not getattr(li, 'quantite_manuelle', False)
+                  and (variante is None or (li.variante or '') == variante)
+                  and (not famille.startswith('cable') or _est_au_metre(li.designation or ''))]
+        if libres:
+            max(libres, key=_qte).quantite = _decimal(cible)
+
+    def reste_du_kit(self):
+        """Rien : aucune composition ne dit ce qui manque à une villa."""
 
 
 def _composition(contexte, nb, avec_batterie, cible_kwh):
@@ -463,7 +566,7 @@ def _puissance(lignes):
 
 
 def _planifiable(contexte):
-    """Un devis résidentiel composé, à une villa : le seul dont une taille se déduit."""
+    """Un devis résidentiel composé : le seul dont une taille se déduit."""
     from apps.ventes.domain.resynchronisation import _kit_hors_composition_residentielle
     devis = getattr(contexte, 'devis', None)
     if getattr(devis, 'pk', None) is None or not callable(getattr(contexte, 'composer', None)):
@@ -475,31 +578,19 @@ def _planifiable(contexte):
 def plan_de_taille(contexte, nb_panneaux, config=None):
     """LE plan de la taille ``nb_panneaux`` (:class:`PlanTaille`), ou ``None``.
 
-    ``None`` : ce devis ne se recompose pas (hors résidentiel, plusieurs villas, sans panneau,
-    composition impossible) — l'appelant garde alors son comportement d'avant.
+    ``None`` : ce devis ne se recompose pas (hors résidentiel, sans panneau, composition
+    impossible) — l'appelant garde alors son comportement d'avant.
     ``config`` : ``{'batterie_nb_modules', 'equipements'}`` de la taille ajustée.
     """
     from apps.ventes.domain.dimensionnement_devis import lignes_vendues
-    from apps.ventes.offres_tailles import _resoudre_substitutions
 
     if not _planifiable(contexte):
         return None
     vendues = lignes_vendues(contexte.devis)
-    if any((getattr(ligne, 'groupe_index', None) or 0) >= 1 for ligne in vendues):
+    villas = any((getattr(ligne, 'groupe_index', None) or 0) >= 1 for ligne in vendues)
+    atelier = (_AtelierVillas if villas else _Atelier)(contexte, nb_panneaux, config, vendues)
+    if not all(atelier.avant.values()) or not atelier.etapes():
         return None
-    atelier = _Atelier(contexte, nb_panneaux, config, vendues)
-    if not all(atelier.avant.values()) or not atelier.composer():
-        return None
-    atelier.panneaux()
-    atelier.onduleurs()
-    atelier.batteries()
-    atelier.substitutions(_resoudre_substitutions(
-        atelier.config.get('equipements'),
-        company=(getattr(contexte, 'entrees', None) or {}).get('company')))
-    atelier.quantites_au_compte()
-    atelier.reste_du_kit()
-    atelier.forfaits()
-    atelier.chiffrer()
     return atelier.plan
 
 

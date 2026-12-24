@@ -3,7 +3,7 @@
 Extrait de :mod:`apps.ventes.offres_tailles` (qui les ré-exporte), sans changement de règle :
 la cible de calepinage du geste, la trace du chatter, et les deux écritures ligne à ligne qui
 servent encore quand le devis n'a pas de plan (:mod:`apps.ventes.domain.plan_taille` : hors
-résidentiel composé, plusieurs villas).
+résidentiel composé).
 """
 
 
