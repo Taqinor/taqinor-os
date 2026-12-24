@@ -1177,6 +1177,19 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(droite.querySelectorAll('[data-vignette]')).toHaveLength(6) // cinq cartes + la feuille de l'aperçu
   })
 
+  it('lot 69 (ACAL1307) — la pièce DXF choisie dit pourquoi elle n’a pas d’aperçu et quoi ouvrir à la place', async () => {
+    servir()
+    calepinageApi.calepinages.apercuDocument.mockResolvedValue({ data: new Blob(['x']) })
+    const utilisateur = userEvent.setup()
+    monter()
+    const droite = await screen.findByTestId('cal-docs-liste')
+    await utilisateur.click(await within(droite).findByRole('button', { name: 'Plan au format DXF' }))
+    const colonne = within(droite).getByTestId('cal-docs-colonne-apercu')
+    expect(colonne).toHaveTextContent('Pas d’aperçu : un fichier DXF s’ouvre dans un logiciel de dessin')
+    expect(colonne).toHaveTextContent('ouvrez « Plan de pose pour l’équipe »')
+    expect(within(colonne).queryByRole('button', { name: 'Aperçu' })).toBeNull()
+  })
+
   it('ACAL1931 : inventaire des plans illisible — les cinq cartes restent, les pièces de sorties grisées avec leur motif', async () => {
     servir()
     calepinageApi.calepinages.apercuDocument.mockResolvedValue({ data: new Blob(['x']) }) // autonome : l'aperçu de l'écran est lu
