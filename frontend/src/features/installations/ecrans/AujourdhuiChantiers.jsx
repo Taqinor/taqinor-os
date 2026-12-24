@@ -886,7 +886,8 @@ function phraseEquipes(eq, terrain) {
   // La tuile s'appelle « Équipes sorties » : les noms seuls, pour tenir en deux lignes.
   const [attendues, revenues] = [de(() => true), de((t) => t.statut === 'rentre')]
   const quoi = (e) => (e.statut !== 'dispo' ? e.statut : revenues.has(e.nom) ? 'rentre' : attendues.has(e.nom) ? 'attendue' : 'libre')
-  const dire = (es, suite) => (es.length ? `${enMots(es.map((e) => e.nom.replace(/^Équipe /, '')))} : ${suite(es.length > 1 ? 's' : '')}` : null)
+  // T12-AU-3 — « Hamza : rentrée » ne se coupe pas : le dernier nom garde son état sur sa ligne.
+  const dire = (es, suite) => (es.length ? `${enMots(es.map((e) => e.nom.replace(/^Équipe /, '')))}${` : ${suite(es.length > 1 ? 's' : '')}`.replaceAll(' ', '\u00a0')}` : null)
   return [['libre', () => 'sans chantier'], ['terminee', () => 'travail terminé'], ['rentre', (s) => `rentrée${s}`], ['attendue', (s) => `pas encore partie${s}`]]
     .map(([cle, suite]) => dire(libres.filter((e) => quoi(e) === cle), suite)).filter(Boolean).join(' · ')
 }
