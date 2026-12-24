@@ -91,14 +91,14 @@ def _avec_note_interne(servi, porteur):
     return dict(servi, note_interne=note) if note else servi
 
 
-def _sans_ecart_du_devis(servi, user):
+def _sans_ecart_du_devis(servi, requete):
     """D-ACAL-106 — la phrase d'écart du devis lié porte des montants du devis : sans le droit de lire les devis
     (``lit_les_devis``), la clé ``ecart`` n'est pas servie (absente, comme quand il n'y a rien à dire)."""
     from ..services.devis import lit_les_devis
 
     conception = servi.get('conception') or {}
     lie = conception.get('devis_lie') or {}
-    if 'ecart' not in lie or lit_les_devis(user):
+    if 'ecart' not in lie or lit_les_devis(getattr(requete, 'user', None)):
         return servi
     sans = {cle: valeur for cle, valeur in lie.items() if cle != 'ecart'}
     return dict(servi, conception=dict(conception, devis_lie=sans))
@@ -168,7 +168,7 @@ class ElectriqueActionsMixin:
                     servi = resultat_calepinage(calepinage)
                     ranger_jugement(calepinage, servi)
                     return Response(_sans_ecart_du_devis(_avec_note_interne(_avec_refus_de_conception(
-                        avec_motifs_lisibles(servi), calepinage), calepinage), request.user))
+                        avec_motifs_lisibles(servi), calepinage), calepinage), request))
                 # Lot 2 critique #17 — la simulation servie est celle de LA
                 # variante (ACAL112 l'écrit sur ``variante.resultat``).
                 servi = resultat_calepinage(
@@ -176,7 +176,7 @@ class ElectriqueActionsMixin:
                     porteur_simulation=variante)
             servi['variante'] = {'id': variante.pk, 'nom': variante.nom}
             return Response(_sans_ecart_du_devis(_avec_note_interne(
-                _avec_refus_de_conception(avec_motifs_lisibles(servi), calepinage), variante), request.user))
+                _avec_refus_de_conception(avec_motifs_lisibles(servi), calepinage), variante), request))
         except _REFUS_DE_LECTURE as refus:
             return Response({refus.champ or 'temperatures': str(refus)},
                             status=status.HTTP_400_BAD_REQUEST)
@@ -242,7 +242,7 @@ class ElectriqueActionsMixin:
         refuser_caractere_interdit(corps)  # 409 : inexprimable au schéma
         try:
             enregistrer_entree(calepinage, corps, user=request.user, empreinte=_jeton_if_match(request))
-            return Response(_sans_ecart_du_devis(avec_motifs_lisibles(resultat_calepinage(calepinage)), request.user))
+            return Response(_sans_ecart_du_devis(avec_motifs_lisibles(resultat_calepinage(calepinage)), request))
         except DocumentModifie as conflit:
             return Response(conflit.corps(), status=status.HTTP_409_CONFLICT)
         except (EntreeInvalide, *_REFUS_DE_LECTURE) as refus:
