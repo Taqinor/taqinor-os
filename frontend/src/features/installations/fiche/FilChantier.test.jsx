@@ -196,4 +196,9 @@ describe('ACHT1201 — FilChantier', () => {
     unmount()
     expect(onSaisie).toHaveBeenLastCalledWith(false)
   })
+
+  it.each([['14 / 14', 'var(--ch-ok)'], ['3 / 5', 'var(--ch-or-texte)']])('pastille Matériel %s : verte seulement quand tout y est', (compte, couleur) => {
+    render(<FilChantier fil={{ entrees: [], compteurs: {} }} materielPret={compte} />)
+    expect(screen.getByText(compte).style.color).toBe(couleur)
+  })
 })

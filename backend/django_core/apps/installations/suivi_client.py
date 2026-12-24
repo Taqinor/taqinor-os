@@ -70,6 +70,14 @@ def _prenom(user):
     return nom_public(user)
 
 
+def est_un_prenom(texte):
+    """Un prénom montré au client : ni « @ », ni point, ni chiffre (un
+    identifiant de connexion ou un courriel saisi dans le champ prénom n'en
+    est pas un)."""
+    texte = (texte or '').strip()
+    return bool(texte) and not any(c in '@.' or c.isdigit() for c in texte)
+
+
 def nom_public(user):
     """ACHT1519 — une personne nommée au CLIENT : son PRÉNOM seul (rejeu C1 :
     jamais le nom de famille, l'écran dit « L'équipe de Hamza »), sinon
@@ -81,7 +89,9 @@ def nom_public(user):
     interdits = {(getattr(user, 'username', '') or '').strip().lower(),
                  (getattr(user, 'email', '') or '').strip().lower(),
                  (getattr(user, 'email', '') or '').split('@')[0].strip().lower()}
-    if not nom or '@' in nom or nom.lower() in interdits - {''}:
+    identifiant = (getattr(user, 'username', '') or '').strip().lower()
+    if not est_un_prenom(nom) or nom.lower() in interdits - {''} or (
+            nom.islower() and identifiant.startswith(nom)):
         return None
     return nom
 
@@ -223,7 +233,9 @@ def _conseiller(installation):
     identifiant ni un courriel."""
     lu = _de_l_entete('conseiller_du_chantier', installation) or {}
     prenom = (lu.get('prenom') or '').strip()
-    if prenom and '@' not in prenom:
+    # Tout en minuscules : un début d'identifiant (« hkarim »), pas un prénom
+    # — l'écran dit alors « votre conseiller ».
+    if est_un_prenom(prenom) and not prenom.islower():
         return {'prenom': prenom, 'telephone': (lu.get('telephone') or '').strip() or None}
     return None
 

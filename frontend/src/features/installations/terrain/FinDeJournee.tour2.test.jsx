@@ -5,6 +5,7 @@ import { render, screen, within, waitFor, fireEvent, act } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import FinDeJournee from './FinDeJournee'
 import { journeeTermineeIci } from './etatJournee'
+import { readCache } from '../../offlinesync/readCache'
 import { ConfirmContext } from '../../../providers/confirm-context'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
@@ -20,6 +21,7 @@ const h = vi.hoisted(() => ({
 vi.mock('../../../api/installationsApi', () => ({ default: h.api }))
 vi.mock('../offline/fieldOutbox', () => ({
   FIELD_OPS: { RETOUR: 'intervention.retour' }, BINARY_OPS: { PHOTO_INTERVENTION: 'photo' },
+  filerChoixPhotos: async () => {}, oublierChoixPhotos: async () => {},
   fieldOutbox: { pending: async () => h.ops }, binaryOutbox: { pending: async () => h.photos },
   withOfflineFallback: (appel) => h.horsFile(appel),
 }))
@@ -55,7 +57,8 @@ const enFile = (stop) => async () => {
   return { queued: true }
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await readCache.vider()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(MAINTENANT)
   vi.clearAllMocks()
@@ -111,7 +114,7 @@ describe('FinDeJournee — tour 2', () => {
 
     ouvrir(stop)
     expect(screen.getByRole('button', { name: /Journée terminée/ })).toBeDisabled()
-    expect(await screen.findByText(/Journée terminée, en attente d’envoi/)).toBeInTheDocument()
+    expect(await screen.findByText(/Journée terminée à \d\d:\d\d, en attente d’envoi/)).toBeInTheDocument()
     expect(screen.getByText(/Mot laissé pour demain/)).toHaveTextContent('Voir le coffret.')
     await vider()
     expect(await screen.findByText(/Journée terminée, envoyée/)).toBeInTheDocument()
@@ -137,7 +140,7 @@ describe('FinDeJournee — tour 2', () => {
     const premier = ouvrir(stop)
     await userEvent.type(champ(), 'Manque un connecteur.')
     await terminer()
-    await screen.findByText(/pas encore envoyé/)
+    await screen.findByText(/Mot gardé sur ce téléphone, pas encore envoyé/)
     premier.unmount()
 
     ouvrir(stop)

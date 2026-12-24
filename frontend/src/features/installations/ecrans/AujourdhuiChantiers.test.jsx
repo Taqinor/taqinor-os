@@ -18,7 +18,7 @@ import AujourdhuiChantiers, { VueAujourdhui } from './AujourdhuiChantiers'
    chantiers_aujourdhui tel quel : « À encaisser » absent quand non servi (jamais
    « 0 DH »), un seul bouton or, chaque bouton vers un écran routé existant. */
 
-vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersAujourdhui: vi.fn(), getChantiersMateriel: vi.fn(), commanderBesoin: vi.fn(), getLienWhatsappChantier: vi.fn(), getInstallations: vi.fn(), noterNouvelleDonnee: vi.fn(), getChantierArgent: vi.fn(), getPlanningSemaine: vi.fn(async () => ({ data: { equipes: [], conflits: [] } })) } }))
+vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersAujourdhui: vi.fn(), getChantiersMateriel: vi.fn(), commanderBesoin: vi.fn(), getLienWhatsappChantier: vi.fn(), getInstallations: vi.fn(), getInstallation: vi.fn(), noterNouvelleDonnee: vi.fn(), getChantierArgent: vi.fn(), getPlanningSemaine: vi.fn(async () => ({ data: { equipes: [], conflits: [] } })) } }))
 vi.mock('../../../api/reportingApi', () => ({ default: { search: vi.fn() } }))
 vi.mock('../../../api/savApi', () => ({ default: { getEquipements: vi.fn() } }))
 
@@ -59,7 +59,8 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     const { container } = rendre(exemple())
     const carte = screen.getByRole('region', { name: 'À encaisser' })
     expect(carte.textContent.replace(/\s/g, '')).toContain('86400DH')
-    expect(carte.textContent).toContain('3 étapes atteintes, pas encore facturées')
+    expect(carte.textContent).toContain('3 étapes atteintes, pas encore payées')
+    expect(carte.textContent).not.toContain('facturée') // le serveur les compte facturées ou non
     expect(boutonsOr(container)).toHaveLength(1)
   })
 
@@ -419,7 +420,7 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
   it('ACHT1904 — sans numéro au contact du chantier, le dialogue le dit', async () => {
     installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/?text=x' } })
     await donnerDesNouvelles()
-    expect(within(await screen.findByRole('dialog')).getByText(/Aucun numéro de contact/)).toBeInTheDocument()
+    expect(within(await screen.findByRole('dialog')).getByText(/Aucun numéro trouvé sur la fiche/)).toBeInTheDocument()
   })
   it('ACHT1904 — client opposé (409) : le motif du serveur est dit, aucun lien WhatsApp proposé', async () => {
     const motif = 'Contact refusé : la personne a demandé à ne plus être contactée'
@@ -455,9 +456,8 @@ describe('ACHT1402 verdict 1 — forme', () => {
     expect(regle('.chantiers-v2 .ch-auj')).toMatch(/line-height:\s*1\.3;/)
   })
 
-  it('forme 3 — champ de 40 px, « Tout est à jour » calé au bord droit, texte de la maquette', () => {
-    expect(regle('.ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__outils')).toMatch(/width:\s*701px/)
-    expect(regle('.ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__ajour')).toMatch(/margin-left:\s*auto/)
+  it('forme 3 — champ de 40 px, « Tout est à jour » à la place que lui donne la coque, texte de la maquette', () => {
+    expect(FEUILLE).not.toMatch(/ch-entete__ajour/) // AU4-14 : même place que sur Chantiers
     expect(regle('.chantiers-v2 .ch-auj__cherche .ch-entete__champ')).toMatch(/height:\s*40px/)
     rendre(exemple())
     expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Client, ville, référence ou numéro de série')
@@ -564,10 +564,9 @@ describe('ACHT1402 verdict 1 — AUJ-1, la recherche tient ce qu\'elle promet', 
 })
 
 describe('ACHT1402 verdict 1 — gestes et rechargement', () => {
-  it('AUJ-3, verdict 3 (7) — « Faire la réception » ouvre l\'écran de réception du chantier (il fait signer, il ne fixe pas de date)', () => {
+  it('AUJ-3, verdict 4 (AU4-12) — « Fixer la réception », le mot du serveur, ouvre l\'écran de réception du chantier', () => {
     rendre(exemple())
-    expect(screen.getByRole('link', { name: 'Faire la réception' })).toHaveAttribute('href', '/chantiers/reception?id=106')
-    expect(screen.queryByText('Fixer la réception')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Fixer la réception' })).toHaveAttribute('href', '/chantiers/reception?id=106')
   })
 
   it('AUJ-4 — un manque servi sans bouton mène à la liste des manques, sans promettre de commander', () => {
@@ -679,7 +678,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
     try {
       const { utilisateur, lignes } = await deplier()
-      expect(installationsApi.getChantierArgent.mock.calls).toEqual([[103]]) // le seul acompte
+      expect(installationsApi.getChantierArgent.mock.calls).toEqual([[103], [106], [108]])
       expect(lignes[0].textContent).toContain('Riad Fassi — Fès')
       expect(within(lignes[1]).getByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', '/chantiers?id=106')
       await utilisateur.click(within(lignes[0]).getByRole('button', { name: 'Demander l’acompte' }))
@@ -706,6 +705,129 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     const { lignes } = await deplier()
     await waitFor(() => expect(installationsApi.getChantierArgent).toHaveBeenCalled())
     expect(within(lignes[0]).getByRole('button', { name: 'Demander l’acompte' })).toBeInTheDocument()
+  })
+
+  it('AU4 (tour 3, n° 8) — la tranche qui reste à facturer nomme le geste ; les autres ouvrent la fiche', async () => {
+    argentServi({ libelle: 'Livraison du matériel', montant_ttc: '36800.00', a_facturer: true })
+    const { lignes } = await deplier()
+    expect(await within(lignes[1]).findByRole('link', { name: 'Facturer sur la fiche' })).toHaveAttribute('href', '/chantiers?id=106')
+    expect(within(lignes[2]).getByRole('link', { name: 'Ouvrir la fiche' })).toBeInTheDocument()
+  })
+
+  // AU4-2 — le serveur ne vise que le contact de site ; la fiche montre le numéro du client.
+  const demander = async () => {
+    argentServi(NON_FACTURE)
+    const { utilisateur, lignes } = await deplier()
+    await utilisateur.click(within(lignes[0]).getByRole('button', { name: 'Demander l’acompte' }))
+    return utilisateur
+  }
+
+  it('sans contact de site, WhatsApp s\'ouvre sur le numéro du client que montre la fiche', async () => {
+    installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/?text=x' } })
+    installationsApi.getInstallation.mockReset().mockResolvedValue({ data: { client_site: { telephone: '0600000613' }, contact_site_telephone: '' } })
+    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
+    try {
+      const utilisateur = await demander()
+      const dialogue = await screen.findByRole('dialog')
+      expect(installationsApi.getInstallation).toHaveBeenCalledWith(103)
+      expect(dialogue.textContent).not.toContain('Aucun numéro')
+      await utilisateur.click(within(dialogue).getByRole('button', { name: /Ouvrir WhatsApp/ }))
+      expect(ouvrir.mock.calls[0][0]).toMatch(/^https:\/\/wa\.me\/212600000613\?text=Bonjour/)
+    } finally { ouvrir.mockRestore() }
+  })
+
+  it('client opposé : le refus du serveur est dit, aucun numéro n\'est cherché ailleurs, aucun aperçu', async () => {
+    const motif = 'Ce client a demandé à ne plus être contacté.'
+    installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue({ response: { status: 409, data: { detail: motif } } })
+    installationsApi.getInstallation.mockReset()
+    const erreur = vi.spyOn(toast, 'error').mockReturnValue(undefined)
+    try {
+      await demander()
+      await waitFor(() => expect(erreur).toHaveBeenCalledWith(motif))
+      expect(installationsApi.getInstallation).not.toHaveBeenCalled()
+      expect(screen.queryByRole('dialog')).toBeNull()
+    } finally { erreur.mockRestore() }
+  })
+
+  // AU4-5, AU4-9 — ce que sert le serveur : l'état de la carte sur la ligne d'argent du chantier.
+  const LIGNE = (cle) => structuredClone(documentContrat('installations', 'chantiers_aujourdhui')[`exemple_ligne_${cle}`])
+  const sansAcompte = (id, titre, libelle) => ({ ...LIGNE('a_encaisser'), installation_id: id, reference: `CHT-${id}`, titre, etat: { niveau: 'a_regler', libelle } })
+  const genres = () => [...regler().querySelectorAll('.ch-auj__liste > li > .ch-auj__point')].map((p) => p.dataset.genre)
+
+  it('pose datée sans acompte : sa ligne rouge, avec les mots de sa carte ; celle d\'aujourd\'hui passe devant ; l\'argent garde sa ligne et son total', () => {
+    argentServi(null)
+    const d = exemple()
+    const [aujourdhui] = d.sur_le_terrain
+    d.a_regler.splice(3, 0, sansAcompte(301, 'Ferme Aït Lahcen — Berrechid', 'Pose prévue le 28 déc., acompte non reçu'),
+      sansAcompte(aujourdhui.installation_id, 'Omar Tazi — Casablanca', 'Pose prévue le 18 déc.'),
+      { ...sansAcompte(302, 'École — Kénitra', 'Solde à encaisser'), etat: { niveau: 'a_surveiller', libelle: 'Solde à encaisser' } })
+    d.a_regler.unshift(LIGNE('conflit'))
+    rendre(d)
+    expect(genres()).toEqual(['conflit', 'acompte', 'retard', 'manque', 'acompte', 'reception', 'a_encaisser', 'client_sans_nouvelle'])
+    expect(titres()[1]).toBe('Omar Tazi — Casablanca')
+    expect(regler().textContent).toContain('Pose prévue le 18 déc.') // un seul point final
+    expect(regler().textContent).not.toContain('déc..')
+    expect(regler().textContent).toContain('Pose prévue le 28 déc., acompte non reçu.')
+    expect(titres()[6].replace(/\s/g, ' ')).toBe('À encaisser : 3 tranches dues, 86 400 DH')
+    expect(regler().textContent).not.toContain('École — Kénitra')
+  })
+
+  it('montants non servis : la ligne sans acompte reste, sans montant, et dit « Demander » tant qu\'il n\'est pas facturé', async () => {
+    argentServi(NON_FACTURE)
+    const d = exemple()
+    d.synthese.a_encaisser.montant_ttc = null
+    for (const t of d.synthese.a_encaisser.tranches) t.montant_ttc = null
+    d.a_regler.push(sansAcompte(103, 'Riad Fassi — Fès', 'Pose prévue le 21 déc., acompte non reçu'))
+    rendre(d)
+    await waitFor(() => expect(installationsApi.getChantierArgent).toHaveBeenCalledWith(103))
+    await Promise.resolve()
+    expect(within(regler()).getByRole('button', { name: 'Demander l’acompte' })).toBeInTheDocument()
+    expect(regler().textContent).not.toMatch(/\d\s*DH/)
+  })
+
+  it('rouge avant ambre : le client à confirmer passe après le manque de matériel ; chaque genre rouge l\'est aussi dans la feuille', () => {
+    const d = exemple()
+    d.a_regler.unshift(LIGNE('pose_a_deplacer'), LIGNE('pose_a_confirmer'))
+    rendre(d)
+    expect(genres()).toEqual(['pose_a_deplacer', 'retard', 'manque', 'pose_a_confirmer', 'reception', 'a_encaisser', 'client_sans_nouvelle'])
+    const [, rouges] = /((?:\.chantiers-v2 \.ch-auj__point\[data-genre='\w+'\],?\s*)+)\{ background: var\(--ch-refus\)/.exec(FEUILLE)
+    for (const g of ['pose_sans_equipe', 'conflit', 'pose_a_deplacer', 'acompte', 'retard', 'manque']) expect(rouges).toContain(`'${g}'`)
+    expect(within(regler()).getByRole('link', { name: 'Confirmer la pose' })).toHaveAttribute('href', '/chantiers?id=108')
+  })
+
+  it('« Rien d\'autre » : dit quand la pose à déplacer et le client à confirmer ont leur ligne ; tu si une carte « à régler » n\'en a pas', async () => {
+    const calme = () => { const s = SEMAINE(); s.conflits = []; return s }
+    const servi = () => {
+      const d = exemple()
+      d.a_regler.unshift({ ...LIGNE('pose_a_deplacer'), installation_id: 103 }, { ...LIGNE('pose_a_confirmer'), installation_id: 101 })
+      d.synthese.nb_a_regler = 1 // Riad Fassi, dit par sa ligne de manque
+      return d
+    }
+    semaines(SEMAINE_CALME, calme())
+    const vue = rendre(servi())
+    await waitFor(() => expect(regler().textContent).toContain('Rien d\'autre ne demande votre attention.'))
+    vue.unmount()
+    semaines(SEMAINE_CALME, calme())
+    const d = servi()
+    d.synthese.nb_a_regler = 2
+    rendre(d)
+    await waitFor(() => expect(installationsApi.getPlanningSemaine).toHaveBeenCalledTimes(2))
+    await Promise.resolve()
+    expect(regler().textContent).not.toContain('Rien d\'autre')
+  })
+
+  it('AU4-6, AU4-7 — « Voir le détail » amène la ligne dépliée en vue ; la zone montre qu\'elle continue', async () => {
+    const vue = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = vue
+    try {
+      const { lignes } = await deplier()
+      expect(vue).toHaveBeenCalledTimes(1)
+      expect(vue.mock.instances[0]).toBe(lignes[0].closest('.ch-auj__ligne--argent'))
+    } finally { Element.prototype.scrollIntoView = avant }
+    const zone = regle(".ch-coque[data-cadre='plein'] :is(.ch-auj__liste, .ch-auj__cartes)")
+    expect(zone).toMatch(/scrollbar-width:\s*thin/)
+    expect(zone).toMatch(/no-repeat local/)
   })
 
   // Lignes additives du contrat (24/12) : pose du jour sans équipe, puis conflit.

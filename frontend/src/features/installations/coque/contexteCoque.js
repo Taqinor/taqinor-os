@@ -17,12 +17,12 @@ export const useCadrePlein = () => Boolean(useContext(ContexteCoque)?.plein)
 /* Une vue du rail s'affiche dès que l'utilisateur a le DROIT de l'ouvrir : la garde
    de SA route (celle du routeur), jamais plus large. Sans route déclarée (config
    partielle) : la garde de l'entrée de menu. Lu par le rail et par la coque. */
-export function peutOuvrirVue(config, chemin, role, permissions) {
+export function peutOuvrirVue(config, chemin, role, permissions, roleNom) {
   const route = (config?.routes ?? []).find((r) => r.path === chemin)
   if (!route) {
-    return (config?.nav?.items ?? []).some((it) => it.to === chemin && estAutoriseEntree(it, role, permissions))
+    return (config?.nav?.items ?? []).some((it) => it.to === chemin && estAutoriseEntree(it, role, permissions, roleNom))
   }
-  return !route.roles || estAutoriseEntree(route, role, permissions)
+  return !route.roles || estAutoriseEntree(route, role, permissions, roleNom)
 }
 
 /* ACHT1525 — le badge « Matériel » du rail a UNE source, la même sur tous les

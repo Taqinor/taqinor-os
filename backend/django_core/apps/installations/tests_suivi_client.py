@@ -1075,6 +1075,59 @@ class ContratLot3FormeTests(SimpleTestCase):
     CLES_BUREAU = CLES_CONFIRMATION_CLIENT | {
         'installation', 'par', 'proposee_le', 'tache', 'peut_confirmer'}
 
+    def test_fiche_du_chantier_passe_le_telephone_par_la_regle_du_terrain(self):
+        """Critique tour 4 — ``contact_site_telephone`` de la fiche du chantier
+        sort de ``telephone_servi_au_terrain`` (client opposé : ``None``)."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from rest_framework import serializers as drf
+
+        from . import journee_terrain
+        from .serializers import InstallationSerializer
+        brut = {'contact_site_telephone': '0661000000', 'date_pose_prevue': None}
+        with mock.patch.object(drf.ModelSerializer, 'to_representation', return_value=dict(brut)), \
+                mock.patch.object(journee_terrain, 'telephone_servi_au_terrain',
+                                  return_value=None) as regle:
+            fiche = InstallationSerializer(context={'request': SimpleNamespace(user='terrain')})
+            servi = fiche.to_representation(SimpleNamespace(pk=1))
+        self.assertIsNone(servi['contact_site_telephone'])
+        self.assertEqual(regle.call_args[0][1:], ('terrain', '0661000000'))
+
+    def test_prenom_montre_au_client_et_compte_rendu_coupe_a_l_annulation(self):
+        """Critique tour 3 — M2 : un identifiant saisi comme prénom (point,
+        chiffre, @) n'est pas un prénom, pour l'équipe ET le conseiller ;
+        M1 : le compte rendu public n'est plus servi dès que l'intervention
+        ou le chantier est annulé."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from apps.installations import entete_chantier, suivi_client
+        from apps.installations.public_views import _rapport_publiable
+        for texte, attendu in (('Hamza', True), ('Jean-Marc', True), ('hamza.connexion', False),
+                               ('tech2', False), ('a@b', False), ('', False)):
+            self.assertIs(suivi_client.est_un_prenom(texte), attendu, texte)
+        for saisi in ('salma.idrissi', 'hkarim'):
+            with mock.patch.object(entete_chantier, 'conseiller_du_chantier', create=True,
+                                   return_value={'prenom': saisi, 'telephone': '0600'}):
+                self.assertIsNone(suivi_client._conseiller(None), saisi)
+        compte = SimpleNamespace(first_name='hkarim', username='hkarim.benali', email='')
+        self.assertIsNone(suivi_client.nom_public(compte))
+        compte.first_name = 'Karim'
+        self.assertEqual(suivi_client.nom_public(compte), 'Karim')
+
+        def rapport(annulee=False, chantier_annule=False):
+            return SimpleNamespace(
+                statut=Intervention.Statut.VALIDEE, annulee=annulee,
+                installation=SimpleNamespace(annule=chantier_annule),
+                cloturee_notifiee_le=None, date_realisee=timezone.localdate(),
+                date_creation=timezone.now())
+        self.assertIs(_rapport_publiable(rapport()), True)
+        self.assertIs(_rapport_publiable(rapport(annulee=True)), False)
+        self.assertIs(_rapport_publiable(rapport(chantier_annule=True)), False)
+
     def test_suivi_client_cles_du_lot_3(self):
         exemple = CONTRAT['exemple']
         self.assertIn('garanties', exemple)

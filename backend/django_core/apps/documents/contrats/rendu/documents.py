@@ -290,19 +290,22 @@ def pv_reception(contenu):
                                      or reception.get('avec_reserves'))},
     ])
     delai = reception.get('delai_levee_reserves')
+    # Des réserves sont portées : le délai saisi, sinon l'échéance de chaque
+    # réserve (sur sa ligne), sinon UNE formule — jamais une promesse vide.
+    sous = libelle('a_lever_sous', langue, delai=delai) if delai else ''
+    if not delai and not sans and not reception.get('reserves_datees'):
+        sous = libelle('delai_de_levee_a_convenir', langue)
     if contenu.get('sans_montant'):
         # D-CHL5-18 : ni part du solde retenue, ni solde à régler.
         corps += c.encadre(
-            libelle('reserves', langue)
-            + (libelle('a_lever_sous', langue, delai=delai) if delai else ''),
+            libelle('reserves', langue) + sous,
             (c.paragraphes(contenu.get('reserves')) if contenu.get('reserves')
              else c.lignes_a_ecrire(4)), 'net')
         return _fin_de_reception(contenu, corps, langue)
     # Quatre lignes pour écrire les réserves, puis la part du solde retenue
     # jusqu'à leur levée, chiffrée à la main (revue 1, R1 ; texte T2).
     corps += c.encadre(
-        libelle('reserves', langue)
-        + (libelle('a_lever_sous', langue, delai=delai) if delai else ''),
+        libelle('reserves', langue) + sous,
         (c.paragraphes(contenu.get('reserves')) if contenu.get('reserves')
          else c.lignes_a_ecrire(4))
         + f'<p class="part-retenue">'
