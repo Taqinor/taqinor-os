@@ -40,8 +40,10 @@ vi.mock('./offline/fieldOutbox', () => ({
   binaryOutbox: { pending: () => Promise.resolve([
     { op_type: 'intervention.photo', meta: { intervention: 31, slot: 'etiquettes' } }]) },
 }))
+const file = vi.hoisted(() => ({ etat: null, flush: null }))
 vi.mock('./offline/useFieldOutbox', () => ({
-  useFieldOutbox: () => ({ pending: 2, pendingPhotos: 1, failed: [], online: true }),
+  useFieldOutbox: () => ({ pending: 2, pendingPhotos: 1, failed: [], online: true, flushing: false,
+    persistentPhotos: true, flush: file.flush, ...file.etat }),
 }))
 
 const api = vi.hoisted(() => ({
@@ -84,7 +86,7 @@ vi.mock('../../lib/monitoring', () => ({
   captureException: vi.fn(), initMonitoring: vi.fn(), suivreSocieteDuStore: vi.fn(),
 }))
 
-vi.mock('./offline/OfflineSyncIndicator', () => ({ default: () => null }))
+vi.mock('./offline/OfflineSyncIndicator', () => ({ default: () => <div data-testid="bandeau-synchro" /> }))
 
 import { PreparationPanel, PhotosPanel, SurLeToit } from './InterventionFieldExecution'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
@@ -109,6 +111,8 @@ function prepPayload(materielCharge) {
 }
 
 beforeEach(() => {
+  file.etat = null
+  file.flush = vi.fn()
   api.getPreparation.mockResolvedValue({ data: prepPayload([]) })
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
@@ -365,7 +369,41 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(regle('.chantiers-v2 .ch-toit__courante')).not.toMatch(/border:/)
     expect(regle('.chantiers-v2 .ch-toit__series button')).toMatch(/height: 48px/)
     expect(regle('.chantiers-v2 .ch-toit__series')).not.toMatch(/border-top/)
+    expect(regle('.chantiers-v2.ch-toit')).toMatch(/width: 100%/)
+    // Aucun texte sous 13 px : la règle vise la racine (`.chantiers-v2.ch-toit`), pas un descendant introuvable.
+    expect(regle('.chantiers-v2.ch-toit small')).toMatch(/font-size: 13px/)
+    expect(feuilleToit).not.toMatch(/\.chantiers-v2 \.ch-toit small/)
     expect(regle('.chantiers-v2 .ch-toit__courante h1 small::before')).toMatch(/background: var\(--ch-or\)/)
+  })
+
+  it('lot 3 (ACHT1407) — l’état d’envoi tient dans la pastille du bandeau : un appui envoie ; le bandeau détaillé ne reste que pour un refus ou un stockage fragile', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(screen.queryByTestId('bandeau-synchro')).not.toBeInTheDocument()
+    const pastille = screen.getByRole('button', { name: '3 à envoyer. Envoyer maintenant' })
+    expect(pastille).toHaveClass('ch-toit__envoi')
+    await user.click(pastille)
+    expect(file.flush).toHaveBeenCalledTimes(1)
+    unmount()
+    // Un envoi refusé : le détail (rejouer, abandonner) reste affiché.
+    file.etat = { failed: [{ client_op_id: 'x' }] }
+    const refus = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(screen.getByTestId('bandeau-synchro')).toBeInTheDocument()
+    refus.unmount()
+    // Photos en attente sur un stockage qui peut les perdre : l'avertissement reste.
+    file.etat = { persistentPhotos: false }
+    const fragile = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(screen.getByTestId('bandeau-synchro')).toBeInTheDocument()
+    fragile.unmount()
+    // Hors ligne ou rien en attente : un constat, pas un bouton.
+    file.etat = { pending: 0, pendingPhotos: 0 }
+    render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(screen.getByRole('status')).toHaveTextContent('Tout est envoyé')
+    expect(screen.queryByRole('button', { name: /Envoyer maintenant/ })).not.toBeInTheDocument()
   })
 
   it('lot 2 (ACHT1407, écart F) — le temps 4 « Fin de journée » mène à l’écran Fin de journée', async () => {

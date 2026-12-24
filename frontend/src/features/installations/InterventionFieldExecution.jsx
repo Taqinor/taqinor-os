@@ -953,7 +953,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const [vue, setVue] = useState(null)
   // lot 3 (ACHT1407 écart 3) — `detail` = l'onglet ouvert (null = fermé).
   const [detail, setDetail] = useState(null)
-  const { online, pending, pendingPhotos } = useFieldOutbox()
+  const { online, pending, pendingPhotos, failed, flushing, flush, persistentPhotos } = useFieldOutbox()
 
   const load = useCallback(() => Promise.all([
     installationsApi.getSafety(id).then((r) => setSafety(r.data)).catch(() => setSafety(null)),
@@ -1116,11 +1116,22 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           <strong>{stop.client_nom || stop.installation_reference || `Intervention ${id}`}</strong>
           <small>{[stop.type_intervention_display || 'Intervention', libelleJour(stop.jour_chantier)].filter(Boolean).join(' · ')}</small>
         </span>
-        <span className="ch-toit__envoi" role="status">
-          <CloudUpload aria-hidden="true" />{attente ? `${attente} à envoyer` : 'Tout est envoyé'}</span>
+        {/* lot 3 (ACHT1407) — maquette : l'état d'envoi tient dans la pastille du
+            bandeau. Avec du réseau et des envois en attente, un appui les fait
+            partir (le même `flush` que « Synchroniser »). */}
+        {attente > 0 && online ? (
+          <button type="button" className="ch-toit__envoi" disabled={flushing} onClick={flush}
+            aria-label={`${attente} à envoyer. Envoyer maintenant`}>
+            <CloudUpload aria-hidden="true" /><span role="status">{`${attente} à envoyer`}</span></button>
+        ) : (
+          <span className="ch-toit__envoi" role="status">
+            <CloudUpload aria-hidden="true" />{attente ? `${attente} à envoyer` : 'Tout est envoyé'}</span>)}
       </header>
       <main className="ch-toit__corps">
-        <OfflineSyncIndicator />
+        {/* Le bandeau détaillé ne reste que pour ce que la pastille ne sait pas
+            dire : un envoi REFUSÉ (détail, rejouer, abandonner) ou des photos en
+            attente sur un stockage qui peut les perdre (EZ8). */}
+        {(failed?.length > 0 || (pendingPhotos > 0 && !persistentPhotos)) && <OfflineSyncIndicator />}
         {/* fix-tel S2 — barres et compte sur UNE ligne : les 5 étapes tiennent à 844 px. */}
         <div className="ch-toit__progression">
           <div className="ch-toit__barres" aria-hidden="true">
