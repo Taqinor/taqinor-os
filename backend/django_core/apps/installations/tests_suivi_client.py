@@ -946,8 +946,19 @@ class PhotosClientTests(TestCase):
         self.assertEqual((r.json()['etat'], r.json()['relue_par']), ('acceptee', 'Salma Idrissi'))
         self.assertEqual(self._relire(pb.pk, 'retirer').json()['etat'], 'retiree')
         nouvelles = self._nouvelles_photo()
+        # PC3-09 — une NOUVELLE ne se date jamais du futur : la pose de ce jeu
+        # est dans trois jours, la photo acceptée aujourd'hui se date
+        # d'aujourd'hui. La date de POSE dite au client, elle, ne bouge pas
+        # (PC4-01) : la même page distingue les deux.
+        from django.utils import timezone
+        aujourd_hui = timezone.localdate()
+        page = APIClient().get(f'{PUBLIC}{self.token}/').json()['suivi_client']
+        self.assertEqual(page['pose']['date_debut'], self.jour_pose.isoformat())
+        self.assertGreater(self.jour_pose, aujourd_hui)
+        self.assertEqual([n['date'] for n in page['nouvelles'] if n['type'] == 'photo'],
+                         [aujourd_hui.isoformat()])
         self.assertEqual(nouvelles, [{
-            'type': 'photo', 'date': self.jour_pose.isoformat(),
+            'type': 'photo', 'date': aujourd_hui.isoformat(),
             'texte': 'Photo de votre chantier',
             'photo_url': f'{self.PHOTO_PUBLIQUE}{pa.token}/'}])
         texte = json.dumps(nouvelles)

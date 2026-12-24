@@ -101,3 +101,12 @@ Contrôles : flake8 et compilation sans erreur ; `lint-imports` « 22 kept, 0 br
 **À dire à Reda** : passer un chantier à « Planifié » sans date enregistre le jour du clic comme date de pose prévue. C'est faux métier. Le comportement est gelé : le changer demande sa décision.
 
 **Lisent encore le champ brut, donc le jour du clic** (hors demande, non corrigés) : le contrat du chantier (`apps/documents/contrats/contenu.py:1416`, le plus gênant), le calendrier, son flux et la carte (`apps/reporting/calendar.py`, `geo.py`), les rappels (`apps/notifications/sweeps.py`, `installations/tasks.py`), l'export (`apps/dataimport/exports_view.py`), l'assistant (`selectors_assistant.py`), le Gantt et le « prêt » de `services.py:2213`. Les chantiers estampillés AVANT ce correctif n'ont pas la marque : leur date reste lue comme une vraie date.
+
+### `date_pose` servie au détail comme à la liste (24/12/2026)
+
+**CI rouge, ma faute** : mon test lisait `date_pose` sur le détail, qui ne servait cette clé qu'à la liste. `serializers.py` est au brief de `srv-fiche` : corrigé ici, test gardé tel quel. **Aucun test Django lancé** (Django absent) : la CI doit confirmer.
+
+- Le détail (et les réponses de création et de modification) sert `date_pose`, égale à la carte de la liste et à `equipe_pose.date_debut` : règle unique `carte_chantier.date_de_pose_dite`. Aucune requête de plus : la valeur vient du calcul d'en-tête déjà fait.
+- Contrat `chantier_pret_a_poser.json` : `date_pose` ajoutée aux cinq exemples. `check_api_shapes.py --write` lancé : **`docs/api-contracts.md` ne change pas**, il ne décrit pas la forme de cette route. `docs/openapi-schema.yml` non régénéré.
+- Tests ajoutés : même valeur en liste et au détail, pose à venir (`tests_date_de_pose.py`) et pose commencée (`tests_prochaine_action.py`).
+- **La fiche ne lit PAS encore cette clé** (fichiers de la lane écran `fiche`, non touchés). Elle recompose la date par `equipe_pose.date_debut || date_pose_prevue` : `FicheChantier.jsx` l. 145, 154, 185, 196 ; `ChantierTimeline.jsx` l. 50 ; `PosePrevueField.jsx` l. 7-8. À remplacer par `installation.date_pose` ; le test `FicheChantier.test.jsx` l. 161 (« fiche minimale… date_pose_prevue ») fige l'ancien repli et devra suivre. Le champ de SAISIE garde `date_pose_prevue`. En attendant l'affichage est juste : le serveur sert déjà `date_pose_prevue` à `null` pour l'estampille.
