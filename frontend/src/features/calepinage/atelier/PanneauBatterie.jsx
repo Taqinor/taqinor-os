@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { AlertTriangle } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
+import { StateBlock } from '../../../components/StateBlock'
 import { formatNumber, formatPercent } from '../../../lib/format'
 import { Button, Card, Checkbox, Input, Label, Spinner, Stat } from '../../../ui'
 import { AvisConflit } from '../electrique/AvisSaisies'
@@ -147,16 +148,18 @@ function DeclarationBatterie({ id, lectureSeule, onRelancer, reserve = null, sec
   const expert = useExpertParUrl()
 
   const [avertissements, setAvertissements] = useState([])
+  const [echecLecture, setEchecLecture] = useState(false)
 
   const lire = useCallback((garder = null) => Promise.resolve(calepinageApi.calepinages.entreeElectrique(id))
     .then((res) => {
       const lue = res?.data?.entree ?? {}
+      setEchecLecture(false)
       setEntree(lue)
       setServi(res?.data ?? {})
       setAvertissements(avertissementsDeclaration(res)) // ACAL1667 — l'avertissement servi se relit à la réouverture
       setEtat(garderMasques(depuisEntree(lue), garder)) // ACAL1666 — les champs masqués survivent à la relecture
     })
-    .catch(() => { setEntree({}); setEtat(depuisEntree({})) }), [id])
+    .catch(() => setEchecLecture(true)), [id])
 
   useEffect(() => { lire() }, [lire]) // lecture au montage / changement de calepinage
   const { ecrire, enCours, conflits, garder, recharger } = useEcritureElectrique(id, { relire: () => lire(), vocabulaire: VOCABULAIRE })
@@ -169,7 +172,12 @@ function DeclarationBatterie({ id, lectureSeule, onRelancer, reserve = null, sec
     bandeau.current.focus?.({ preventScroll: true })
   }, [erreurs])
 
-  if (!etat) return null
+  // Lot 69 — déclaration jamais lue : jamais un formulaire vide à la place de ce qui est enregistré.
+  if (!etat) {
+    return echecLecture
+      ? <StateBlock error="La déclaration de la batterie n’a pas pu être lue." onRetry={() => lire()} />
+      : null
+  }
   const poser = (cle, valeur) => setEtat((s) => ({ ...s, [cle]: valeur }))
 
   const enregistrer = (relancer) => (evenement) => {
@@ -256,6 +264,9 @@ function DeclarationBatterie({ id, lectureSeule, onRelancer, reserve = null, sec
       data-testid="acal167-declaration"
     >
       <h3 className="text-sm font-semibold">Déclarer la batterie</h3>
+      {echecLecture
+        ? <StateBlock error="Déclaration pas à jour : la relecture a échoué." onRetry={() => lire(etat)} />
+        : null}
       <p className="text-xs text-muted-foreground">
         Aucune stratégie n’est choisie à votre place : sans elle, le bloc batterie est omis et le dit.
         {/* R100 F2 — seulement quand un devis porte une ligne batterie (`candidats.batterie_du_devis`). */}
@@ -647,17 +658,19 @@ export default function PanneauBatterie({ calepinageId, intervalleMs = 2000, lec
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
-  const { data, loading, error, refetch } = useResource(
-    () => calepinageApi.calepinages.resultat(id), id,
-    { select: (r) => r.data, errorMessage: 'Batterie indisponible.' },
+  // Lot 69 — la lecture est étiquetée de son calepinage : gardée après un échec, jamais prêtée à un autre.
+  const { data: lu, loading, error, refetch } = useResource(
+    () => calepinageApi.calepinages.resultat(id).then((r) => ({ pour: id, data: r.data })), id,
+    { errorMessage: 'Batterie indisponible.' },
   )
+  const data = lu?.pour === id ? lu.data : null
 
   // ACAL167 — « Enregistrer et relancer » : le compteur déclenche la relance du bouton partagé.
   const [relance, setRelance] = useState(0)
 
-  if (loading) return <Spinner />
-  if (error) {
-    return <p className="text-sm text-destructive" data-testid="calx14-erreur">{error}</p>
+  if (loading && !data) return <Spinner />
+  if (error && !data) {
+    return <div data-testid="calx14-erreur"><StateBlock error={error} onRetry={refetch} /></div>
   }
 
   const perime = data?.simulation_perimee === true
@@ -665,6 +678,7 @@ export default function PanneauBatterie({ calepinageId, intervalleMs = 2000, lec
   return (
     <Card className="flex flex-col gap-4 p-4" data-testid="calx14-panneau">
       <h2 className="text-base font-semibold">Batterie</h2>
+      {error ? <StateBlock error="Résultat batterie pas à jour : la relecture a échoué." onRetry={refetch} /> : null}
       {perime
         ? <BandeauPerime motif={data?.motif} />
         : (!data?.simule && <BandeauNonSimule avertissements={data?.avertissements} />)}

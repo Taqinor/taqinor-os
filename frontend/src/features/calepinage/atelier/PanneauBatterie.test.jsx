@@ -1773,3 +1773,35 @@ it('lecture seule (lot 69) : la déclaration de batterie se lit, rien ne se modi
   expect(screen.getByTestId('acal167-enregistrer')).toBeDisabled()
   expect(screen.getByTestId('acal167-enregistrer-relancer')).toBeDisabled()
 })
+
+describe('lot 69 — une lecture en échec ne vide ni la déclaration ni le résultat', () => {
+  it('déclaration jamais lue : message et « Réessayer », aucun formulaire vide ; la relecture l’affiche', async () => {
+    servir('exemple')
+    calepinageApi.calepinages.entreeElectrique
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValue({ data: { entree: {} } })
+    rendre()
+    expect(await screen.findByText(/La déclaration de la batterie n’a pas pu être lue/)).toBeInTheDocument()
+    expect(screen.queryByTestId('acal167-declaration')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('acal167-declaration')).toBeInTheDocument()
+  })
+
+  it('relecture du résultat en échec : le panneau reste, « pas à jour » et « Réessayer » relit', async () => {
+    const accuse = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_accepte')
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { entree: {} } })
+    const lu = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    calepinageApi.calepinages.resultat
+      .mockResolvedValueOnce(lu).mockRejectedValueOnce(new Error('boom')).mockResolvedValue(lu)
+    calepinageApi.calepinages.simuler.mockResolvedValue({ data: accuse })
+    calepinageApi.moteur.resultat.mockResolvedValue({ data: { ...accuse, statut: 'done', progress_pct: 100 } })
+    render(<MemoryRouter><PanneauBatterie calepinageId={1} intervalleMs={5} /></MemoryRouter>)
+
+    await screen.findByTestId('calx14-panneau')
+    fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+    expect(await screen.findByText(/pas à jour : la relecture a échoué/)).toBeInTheDocument()
+    expect(screen.getByTestId('calx14-panneau')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByText(/pas à jour : la relecture a échoué/)).toBeNull())
+  })
+})
