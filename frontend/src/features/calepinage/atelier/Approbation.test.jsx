@@ -30,6 +30,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 
 import calepinageApi from '../../../api/calepinageApi'
 import Approbation from './Approbation'
+import { fermetureAtelier, motifFermeture } from '../conflitEcriture'
 
 const echantillon = (variante) => reponseContrat('calepinage', 'calepinage_approbation', variante).data
 
@@ -273,5 +274,17 @@ describe('Approbation (ACAL115)', () => {
     fireEvent.click(await screen.findByTestId('calx349-approuver'))
     expect(await screen.findByTestId('acal115-refus-conception-vide'))
       .toHaveTextContent('Rien à approuver : dessinez la toiture')
+  })
+})
+
+describe('Approbation — atelier fermé', () => {
+  it('FERMETURE — les boutons disent la raison de l’atelier (variante), pas « conception figée »', async () => {
+    mocks.hasPermission.mockReturnValue(true)
+    servir('exemple_vide')
+    const fermeture = fermetureAtelier({ variante: { id: 1 } })
+    render(<MemoryRouter><Approbation calepinageId={1} lectureSeule fermeture={fermeture} /></MemoryRouter>)
+    await screen.findByTestId('calx349-panneau')
+    expect(screen.getByTestId('calx349-approuver')).toHaveAttribute('title', motifFermeture(fermeture))
+    expect(screen.getByTestId('calx349-refuser')).toHaveAttribute('title', motifFermeture(fermeture))
   })
 })
