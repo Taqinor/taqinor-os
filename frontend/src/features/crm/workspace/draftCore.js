@@ -185,8 +185,11 @@ export function dirtyKeys(state) {
   // Saleté CANONIQUE : une clé du draft textuellement différente mais
   // numériquement égale au serveur ('800' vs '800.00') n'est PAS sale — on
   // n'envoie rien, mais l'AFFICHAGE garde toujours le texte tapé (SET_FIELD).
+  // MAJEUR2 — un champ en cours d'envoi n'est enregistré qu'à la réponse : retaper l'ancienne valeur entre-temps reste
+  // à envoyer (l'envoi en vol, lui, écrira l'autre).
   const server = state.server || {}
-  return Object.keys(state.draft || {}).filter((k) => !canonEq(state.draft[k], server[k]))
+  return Object.keys(state.draft || {})
+    .filter((k) => has(state.inflight, k) || !canonEq(state.draft[k], server[k]))
 }
 
 export function isDirty(state) {
@@ -590,6 +593,18 @@ export function reducer(state, action) {
     // reset « créer un autre »). Rien ne survit d'un lead à l'autre.
     case 'LOAD_LEAD':
       return initState(action.payload || {})
+
+    // MAJEUR2 — retour sur une fiche dont une écriture est encore attendue : SON état revient tel quel (saisie, envoi en
+    // vol, statut) ; ce qui n'est pas de la saisie repart à neuf, comme à toute ouverture.
+    case 'REPRENDRE': {
+      const { etat } = action
+      const { wa, bill, stale, nonRelue } = initState({ lead: etat.server, mode: 'edit' })
+      return { ...etat, wa, bill, stale, nonRelue }
+    }
+
+    // MAJEUR2 — « Abandonner » : la saisie de cette fiche est jetée, rien ne reste à envoyer.
+    case 'ABANDONNER':
+      return { ...state, draft: {}, inflight: null, saveState: 'idle', saveError: null, refused: null, restored: false }
 
     case 'SET_FIELD': {
       const { key, value } = action
