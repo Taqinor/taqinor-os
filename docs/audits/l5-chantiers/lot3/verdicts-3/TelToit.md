@@ -86,6 +86,8 @@ Intervention 4 : conditions GPS acceptées, message d'accueil remis à plus tard
 
 ---
 
+Ajouté ensuite, depuis « Fin de journée » : journée terminée, intervention 4 passée à « terminée » (voir `TelFin.md`, M3). L'écran dit alors « Journée terminée » et propose « Voir le bilan du jour » (`TelToit-51-terminee-par-hors-ligne.png`).
+
 ## Sort des points du tour 2 (lu après avoir écrit ce qui précède, puis rejoué)
 
 | Tour 2 | Sort | Constat |
