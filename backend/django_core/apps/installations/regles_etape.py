@@ -117,11 +117,62 @@ def _sauter(installation, etapes, nouveau_statut, request, etat_avant, motifs):
     return recu
 
 
+# ── ACHT1531 (Reda 24/12/2026) — le passage MANUEL exige aussi un bon envoyé ─
+RAISON_PASSAGE_SANS_BON = (
+    "Passage à « Matériel commandé » refusé : aucun bon de commande "
+    "fournisseur de ce chantier n'est envoyé. Créez le bon de commande depuis "
+    "l'approvisionnement du chantier puis envoyez-le au fournisseur : le "
+    "chantier passera alors de lui-même à « Matériel commandé ».")
+EFFET_PASSAGE_SANS_BON = (
+    "Le chantier passera à « Matériel commandé » sans bon de commande "
+    "fournisseur envoyé ; ce sera inscrit à l'historique du chantier.")
+GESTE_PASSAGE_SANS_BON = ('Passage du chantier {reference} à « Matériel '
+                          'commandé » sans bon de commande fournisseur envoyé')
+
+
+def passage_manuel_sans_bon(etat_avant, nouveau_statut):
+    """Vrai pour un pas « Signé » → « Matériel commandé » demandé à la main
+    alors qu'aucun bon de commande fournisseur de ce chantier n'est envoyé
+    (un seul suffit). Un chantier annulé garde le refus de la machine
+    d'états."""
+    return (not getattr(etat_avant, 'annule', False)
+            and Installation.canonical_statut(etat_avant.statut) == Statut.SIGNE
+            and Installation.canonical_statut(nouveau_statut)
+            == Statut.MATERIEL_COMMANDE
+            and not bon_envoye_existe(etat_avant))
+
+
+def garder_passage_manuel_sans_bon(installation, etat_avant, nouveau_statut,
+                                   request):
+    """Refuse (409 rangé sous ``statut``, marqué passable outre pour un
+    Directeur) le passage manuel sans bon envoyé. Rend vrai quand un
+    Directeur passe outre : l'appelant l'inscrit APRÈS le passage réussi."""
+    from core import passe_outre
+    if not passage_manuel_sans_bon(etat_avant, nouveau_statut):
+        return False
+    if not passe_outre.accorde(request):
+        raise passe_outre.refus({'statut': [RAISON_PASSAGE_SANS_BON]}, request,
+                                effet=EFFET_PASSAGE_SANS_BON)
+    return True
+
+
+def _tracer_passage_sans_bon(installation, request):
+    from core import passe_outre
+
+    from . import activity
+    geste = GESTE_PASSAGE_SANS_BON.format(reference=installation.reference)
+    passe_outre.tracer(installation, geste, request=request)
+    activity.log_note(installation, request.user,
+                      f'{passe_outre.PREFIXE_JOURNAL} : {geste}.')
+
+
 def changer_ou_sauter(installation, nouveau_statut, request, *, etat_avant,
                       **motifs):
     """Le changement de statut du PATCH : un pas par le service, ou — pour un
     Directeur qui a confirmé « Passer outre » — un saut en avant étape par
-    étape. Tout refus sort en 409 rangé sous ``statut`` ; seul le refus « un
+    étape. ACHT1531 : le pas manuel « Signé » → « Matériel commandé » exige
+    un bon de commande envoyé (``garder_passage_manuel_sans_bon``). Tout
+    refus sort en 409 rangé sous ``statut`` ; seul le refus « un
     pas à la fois » d'un saut en avant est marqué passable outre (et pour un
     Directeur seulement : ``passe_outre.marquer``)."""
     from core import passe_outre
@@ -134,9 +185,14 @@ def changer_ou_sauter(installation, nouveau_statut, request, *, etat_avant,
         if saute:
             return _sauter(installation, etapes, nouveau_statut, request,
                            etat_avant, motifs)
-        return services.changer_statut_chantier(
+        sans_bon = garder_passage_manuel_sans_bon(
+            installation, etat_avant, nouveau_statut, request)
+        recu = services.changer_statut_chantier(
             installation, nouveau_statut, request.user, etat_avant=etat_avant,
             **motifs)
+        if sans_bon:
+            _tracer_passage_sans_bon(installation, request)
+        return recu
     except services.TransitionRefusee as exc:
         corps = {'statut': exc.raisons}
         if etapes and not saute:
