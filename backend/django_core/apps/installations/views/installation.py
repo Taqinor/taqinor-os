@@ -1295,8 +1295,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         commander que ceux-là). Renvoie ``{bons_commande: [BCF…],
         sans_fournisseur: [{produit_id, designation}], statut_chantier,
         statut_raison}`` en 201 ; 409 si rien n'est créé (aucun manque, BCF
-        ouvert qui couvre déjà tout, aucun fournisseur résolu). Un chantier
-        « Signé » avance à « Matériel commandé » par le service unique."""
+        ouvert qui couvre déjà tout, aucun fournisseur résolu). ACHT1908 : un
+        chantier « Signé » n'avance à « Matériel commandé » que si un bon de
+        ce chantier est déjà ENVOYÉ (``statut_raison`` dit pourquoi sinon)."""
         from apps.stock.selectors import get_fournisseur_by_id
         from apps.stock.services import draft_bcfs_for_shortfall
         from django.db import transaction
@@ -1360,18 +1361,12 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
 
     @staticmethod
     def _avancer_materiel_commande(inst, user):
-        """Chantier « Signé » → « Matériel commandé » par
-        ``changer_statut_chantier`` (gardes + cascade). Jamais d'exception :
-        renvoie la raison du refus (texte) ou None. Tentative au brouillon
-        (société sans étapes) ; sinon l'ENVOI des BCF fait avancer
-        (``services.avancer_materiel_commande_si_couvert``, la seule
-        implémentation)."""
-        from ..services import avancer_materiel_commande_si_couvert
-        _avance, raison = avancer_materiel_commande_si_couvert(
-            inst, user, exiger_couverture=False,
-            note=("Chantier passé à « Matériel commandé » (bons de commande "
-                  "fournisseur créés)."))
-        return raison
+        """ACHT1908 (D-CHL5-17) — chantier « Signé » → « Matériel commandé »
+        seulement si un bon de commande fournisseur du chantier est ENVOYÉ :
+        les brouillons créés ici ne suffisent plus. Jamais d'exception :
+        renvoie la raison (texte) ou None (``regles_etape``)."""
+        from ..regles_etape import avancer_apres_commande
+        return avancer_apres_commande(inst, user)
 
     @oa.extend_schema(
         parameters=[
