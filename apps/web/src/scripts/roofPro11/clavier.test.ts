@@ -364,6 +364,19 @@ describe('CALX128 — chaque refus du tracé émet une annonce qui nomme sa rais
     expect(ctx.vertices).toHaveLength(1);
   });
 
+  it('Entrée deux fois au même endroit : le coin n’est pas doublé, et l’annonce ne parle ni de refus ni de croisement', () => {
+    const { draw, ctx } = atelier();
+    for (const fleche of ['ArrowRight', 'ArrowUp', 'ArrowLeft']) {
+      frappe(draw, 'Enter');
+      frappe(draw, fleche, { shiftKey: true });
+    }
+    frappe(draw, 'Enter');
+    const a = frappe(draw, 'Enter');
+    expect(ctx.vertices).toHaveLength(4);
+    expect(a?.nature).toBe('accepte');
+    expect(a?.texte).toContain('Coin 4 placé');
+  });
+
   it('un point qui ferait CROISER le tracé (nœud papillon) est refusé, et le refus le dit', () => {
     const { draw, ctx } = atelier();
     // Coins au CLAVIER SEUL : (0,0) → (E,0) → (0,N), puis (E,−N), dont le côté recoupe le premier
