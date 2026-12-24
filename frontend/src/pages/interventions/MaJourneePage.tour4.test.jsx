@@ -132,8 +132,17 @@ describe('Ma journée — tour 4', () => {
       expect(await rangee(105)).toHaveTextContent('Rien, tout est déjà sorti')
       expect(await rangee(105)).not.toHaveTextContent('panneaux')
       const ensuite = screen.getByRole('region', { name: 'Ensuite' })
-      expect(ensuite).toHaveTextContent('Départ du dépôt : à renseigner')
+      expect(ensuite).not.toHaveTextContent('Départ du dépôt') // aucune heure servie
+      expect(ensuite.querySelector('.ch-journee__ligne--depart')).toBeNull()
       expect(screen.getAllByRole('link', { name: 'Voir la liste' })).toHaveLength(1)
+    })
+    it('deux chantiers demain, heure servie : une seule ligne « Départ du dépôt »', async () => {
+      servir(deux({ heure_depart_depot: '07:30' }), ATLAS, RIAD)
+      rendre()
+      await waitFor(async () => expect(await rangee(9)).toHaveTextContent('12 panneaux 550 Wc'))
+      const ensuite = screen.getByRole('region', { name: 'Ensuite' })
+      expect(ensuite.querySelector('.ch-journee__ligne--depart')).toHaveTextContent(/^Départ du dépôt à 07:30$/)
+      expect(within(ensuite).getAllByText(/Départ du dépôt/)).toHaveLength(1)
     })
     it('préparation du premier et seconde pose : le même article n’est pas additionné entre chantiers', async () => {
       const prep = [{ designation: 'Panneau 550 Wc', quantite: 60 }]
