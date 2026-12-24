@@ -1,5 +1,5 @@
 // Lot 69 — l'écriture de la conception par l'atelier (sorti de pages/ventes/ToitureDesign.jsx).
-import { useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { ECRITURE_LENTE } from '../delaiReseau'
 
@@ -30,4 +30,15 @@ export function ecrireConception({ calepinageId, varianteId, layout, empreinte }
   return varianteId
     ? calepinageApi.calepinages.modifierVariante(calepinageId, varianteId, { roof_layout: layout })
     : calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel(calepinageId, layout, empreinte, ECRITURE_LENTE)
+}
+
+/** ACAL945 — tant qu'une `ecriture` attend le réseau, l'événement `online` la confie à `renvoyer(ecriture)` ; `null` = aucune. */
+export function useRenvoiAuRetourDuReseau(ecriture, renvoyer) {
+  const surRetour = useEffectEvent(() => renvoyer(ecriture))
+  useEffect(() => {
+    if (!ecriture) return undefined
+    const ecouter = () => { surRetour() }
+    window.addEventListener('online', ecouter)
+    return () => window.removeEventListener('online', ecouter)
+  }, [ecriture])
 }

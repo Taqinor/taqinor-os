@@ -2099,4 +2099,63 @@ describe('Lot 69 — le renvoi au retour du réseau', () => {
     expect(modifierVariante).toHaveBeenCalledTimes(2)
     expect(modifierVariante.mock.calls[1]).toEqual(modifierVariante.mock.calls[0])
   }, 30_000)
+
+  // Une panne au premier envoi ; la suite répond selon la règle du serveur.
+  const ouvrirPuisPanne = async () => {
+    const { ecrire, serveur } = serveurDuDocument()
+    ecrire.mockRejectedValueOnce(PANNE_RESEAU)
+    rendreCalepinage(CTX_CAL.calepinage.id)
+    await boutonEnregistrer()
+    modifierLaPose(9)
+    await userEvent.click(await boutonEnregistrer())
+    expect(await screen.findByText(/envoi automatique au retour du réseau/)).toBeInTheDocument()
+    return { ecrire, serveur }
+  }
+
+  it('panne, enregistrement réussi à la main, puis « online » : aucun 3e envoi, aucun « modifiée ailleurs »', async () => {
+    const { ecrire, serveur } = await ouvrirPuisPanne()
+    modifierLaPose(12)
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(serveur.ecritures).toBe(1))
+    await screen.findAllByText(/Conception enregistrée/)
+    await revenirEnLigne()
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)) })
+    expect(ecrire).toHaveBeenCalledTimes(2)
+    expect(screen.queryByTestId('cal-document-modifie')).toBeNull()
+    expect(serveur.document).toEqual(poseDe(12))
+  }, 30_000)
+
+  it('« online » pendant l’enregistrement fait à la main : le renvoi périmé ne part pas à côté de lui', async () => {
+    const { ecrire, serveur } = await ouvrirPuisPanne()
+    const repondre = ecrire.getMockImplementation()
+    let liberer
+    ecrire.mockImplementationOnce(async (...a) => { await new Promise((ok) => { liberer = ok }); return repondre(...a) })
+    modifierLaPose(12)
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(2))
+    await revenirEnLigne()
+    await act(async () => { liberer() })
+    await screen.findAllByText(/Conception enregistrée/)
+    await revenirEnLigne()
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)) })
+    expect(ecrire).toHaveBeenCalledTimes(2)
+    expect(serveur.document).toEqual(poseDe(12))
+    expect(screen.queryByTestId('cal-document-modifie')).toBeNull()
+  }, 30_000)
+
+  it('« Enregistrer » cliqué pendant le renvoi : retenu, puis envoyé avec le jeton rendu au renvoi', async () => {
+    const { ecrire, serveur } = await ouvrirPuisPanne()
+    const repondre = ecrire.getMockImplementation()
+    let liberer
+    ecrire.mockImplementationOnce(async (...a) => { await new Promise((ok) => { liberer = ok }); return repondre(...a) })
+    await revenirEnLigne()
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(2))
+    modifierLaPose(12)
+    await userEvent.click(within(screen.getByTestId('cal-enregistrer-calepinage')).getByRole('button'))
+    await act(async () => { liberer() })
+    await waitFor(() => expect(serveur.ecritures).toBe(2), { timeout: 5000 })
+    expect(ecrire.mock.calls.map((c) => c[2])).toEqual([OUVERTURE, OUVERTURE, '1'.repeat(64)])
+    expect(serveur.document).toEqual(poseDe(12))
+    expect(screen.queryByTestId('cal-document-modifie')).toBeNull()
+  }, 30_000)
 })

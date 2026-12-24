@@ -102,7 +102,7 @@ import {
   cibleActiveDuContexte, estAtelierPompage,
   abonnerIssuesDevis, motifDuCadreTailleAffiche, MOTIF_TAILLE_FACTURE_ABSENTE,
 } from '../../features/calepinage/atelier/contexteAtelier.js'
-import { ecrireConception, useJetonEcriture } from '../../features/calepinage/atelier/ecritureConception.js' // lot 69
+import { ecrireConception, useJetonEcriture, useRenvoiAuRetourDuReseau } from '../../features/calepinage/atelier/ecritureConception.js' // lot 69
 import BuilderDom from '../../features/calepinage/atelier/BuilderDom.jsx'
 import OutilsVue from '../../features/calepinage/atelier/OutilsVue.jsx'
 import OutilPosePompage from '../../features/calepinage/commun/OutilPosePompage.jsx'
@@ -928,6 +928,7 @@ function AtelierToiture({
 
       // ACAL23 — le jeton de la PROCHAINE écriture est celui que le serveur vient de rendre.
       if (resultat?.empreinte_document !== undefined) setEmpreinteEcrite(resultat.empreinte_document)
+      setRenvoiReseau(null) // lot 69 — un renvoi en attente est plus ancien que cette écriture : il ne part plus
 
       // ACAL286 — l'affectation servie a pu changer avec ce document : la teinte est relue.
       pousserAffectationAtelier(apiTool, calepinageId)
@@ -1001,13 +1002,14 @@ function AtelierToiture({
   // `enregistrerAvant`) arrivé PENDANT un enregistrement en vol n'est plus perdu : il est RETENU (un seul — les suivants
   // le rejoignent) et REJOUÉ dès que le premier a écrit, en sérialisant la scène à ce moment (la DERNIÈRE pose). Un
   // premier enregistrement refusé ou en échec n'est pas rejoué : son message reste à l'écran, le clic retenu reçoit sa réponse.
-  const lancerEnregistrement = async (options) => {
+  // Lot 69 — `ecrire` : le renvoi au retour du réseau passe par la même file (jamais deux écritures sous le même jeton).
+  const lancerEnregistrement = async (options, ecrire = enregistrerUneFois) => {
     const file = fileEnregistrementRef.current
     file.enVol = true
     setEnregistrementEnChaine(true)
     let resultat = false
     try {
-      resultat = await enregistrerUneFois(options)
+      resultat = await ecrire(options)
     } finally {
       const attente = file.attente
       if (attente && resultat !== false && resultat?.enregistre !== false) {
@@ -1042,7 +1044,7 @@ function AtelierToiture({
   useEffect(() => { if (relanceDemandee > 0) rejouerClicRetenu() }, [relanceDemandee])
 
   // ACAL945 — le renvoi UNIQUE au retour du réseau : la MÊME écriture (un autre poste a écrit entre-temps ⇒ 409, bannière).
-  const renvoyerApresPanne = useEffectEvent(async (ecriture) => {
+  const renvoyerApresPanne = async (ecriture) => {
     setRenvoiReseau(null)
     try {
       const res = await ecrireConception(ecriture)
@@ -1056,19 +1058,18 @@ function AtelierToiture({
       setGenStatus(null)
       setStatus('Conception enregistrée au retour du réseau.')
       await rafraichirContexte() // lot 58 — relu après l'écriture, comme `enregistrerUneFois` (ACAL83)
+      return true
     } catch (err) {
       const data = err?.response?.data
       setGenStatus(null)
       if (err?.response?.status === 409 && data?.code === 'document_modifie') setDocumentModifie({ detail: data.detail || MESSAGE_DOCUMENT_MODIFIE })
       else setGenError(httpMessage(err?.response?.status ?? 0, data))
+      return false
     }
+  }
+  useRenvoiAuRetourDuReseau(renvoiReseau, (ecriture) => { // un enregistrement en vol décide : réussi, il annule ce renvoi
+    if (!fileEnregistrementRef.current.enVol) lancerEnregistrement(ecriture, renvoyerApresPanne)
   })
-  useEffect(() => {
-    if (!renvoiReseau) return undefined
-    const surRetour = () => renvoyerApresPanne(renvoiReseau)
-    window.addEventListener('online', surRetour, { once: true })
-    return () => window.removeEventListener('online', surRetour)
-  }, [renvoiReseau])
 
   // PV21 / ACAL93 — « Réviser (v2) » : le devis est figé (accepté, refusé ou expiré ; un
   // envoyé : la mise à jour crée aussi une version 2), on en crée une NOUVELLE version (brouillon) et on rouvre la conception dessus.
@@ -1140,7 +1141,10 @@ function AtelierToiture({
     empreinte: empreinteDocument,
     appliquerSection: (cle, valeur, empreinteApres) => appliquerSectionEcrite({
       appliquerALaScene: (c, v) => builderApi.current?.appliquerSection?.(c, v),
-      poserEmpreinte: setEmpreinteEcrite,
+      poserEmpreinte: (empreinte) => {
+        setEmpreinteEcrite(empreinte)
+        if (renvoiReseau) { setRenvoiReseau(null); setGenStatus(null) } // lot 69 — le renvoi en attente porte l'ancien jeton
+      },
       sceneModifiee: () => sceneHydratee && sceneEstModifiee(),
       rebaserScene: () => {
         hashSceneReferenceRef.current = hacherScene()
@@ -1153,7 +1157,7 @@ function AtelierToiture({
         setHashBaseBrouillon(empreinteApres)
       },
     }, cle, valeur, empreinteApres),
-  }), [empreinteDocument, setEmpreinteEcrite, sceneHydratee, sceneEstModifiee, hacherScene])
+  }), [empreinteDocument, setEmpreinteEcrite, renvoiReseau, sceneHydratee, sceneEstModifiee, hacherScene])
 
   // PVHEAL — le bandeau d'avertissements du serveur, partagé par les deux
   // modes. Il reste affiché APRÈS le passage au bloc « Prêt à envoyer » : un
