@@ -241,6 +241,28 @@ class SuiviClientTests(TestCase):
         self.assertEqual(pose['date_fin'], dernier.isoformat())
         self.assertIs(pose['a_venir'], True)
 
+    def test_pose_commencee_une_seule_date_de_pose_sur_la_page(self):
+        """PC3-02 — pose commencée hier, encore un jour demain : le bloc
+        « pose » ET l'étape « Pose » disent le PREMIER jour réel (comme la
+        fiche), jamais la prochaine journée ni l'estampille du chantier.
+        PC3-03 — le compte rendu est servi en chemin relatif."""
+        hier, demain = date.today() - timedelta(days=1), date.today() + timedelta(days=1)
+        Intervention.objects.filter(pk=self.interv.pk).update(
+            date_prevue=hier)
+        Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE, technicien=self.chef, date_prevue=demain)
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.EN_COURS, date_pose_prevue=demain)
+        corps = self._personnel().json()
+        self.assertEqual(corps['pose']['date_debut'], hier.isoformat())
+        self.assertIs(corps['pose']['commencee'], True)
+        self.assertIs(corps['pose']['a_venir'], False)
+        pose = next(e for e in corps['etapes'] if e['cle'] == 'en_cours')
+        self.assertEqual(pose['date'], hier.isoformat())
+        from apps.installations.suivi_client import _chemin_compte_rendu
+        self.assertEqual(_chemin_compte_rendu('abc'), '/intervention-rapport/abc')
+
     def test_jamais_une_arrivee_prevue_dans_le_passe(self):
         """Pose datée d'hier (lien encore servi) : ``a_venir`` faux, aucune
         fenêtre d'arrivée, ni dans ``pose`` ni à la racine publique."""

@@ -151,16 +151,21 @@ def compteurs_par_intervention(company, intervention_ids):
 
 def nouvelles_du_chantier(installation):
     """Les photos ACCEPTÉES du chantier en lignes de « Dernières nouvelles »
-    (page du client) : ``date`` = jour de l'intervention, jeton de la photo."""
+    (page du client) : ``date`` = jour de l'intervention, jamais un jour à
+    venir (photo d'une intervention datée plus tard : le jour où elle a été
+    acceptée) ; jeton de la photo."""
+    from django.utils import timezone
+    aujourd_hui = timezone.localdate()
     lignes = []
-    for token, jour in (PhotoClient.objects
-                        .filter(installation=installation,
-                                company_id=installation.company_id,
-                                etat=PhotoClient.Etat.ACCEPTEE,
-                                intervention__annulee=False,
-                                intervention__date_prevue__isnull=False)
-                        .order_by('intervention__date_prevue', 'id')
-                        .values_list('token', 'intervention__date_prevue')):
+    photos = (PhotoClient.objects
+              .filter(installation=installation, company_id=installation.company_id,
+                      etat=PhotoClient.Etat.ACCEPTEE, intervention__annulee=False,
+                      intervention__date_prevue__isnull=False)
+              .order_by('intervention__date_prevue', 'id')
+              .values_list('token', 'intervention__date_prevue', 'relue_le'))
+    for token, jour, relue in photos:
+        if jour > aujourd_hui:  # PC3-09 — aucune nouvelle datée dans le futur
+            jour = min(timezone.localtime(relue).date() if relue else aujourd_hui, aujourd_hui)
         lignes.append({'type': 'photo', 'date': jour.isoformat(), 'texte': TEXTE_NOUVELLE,
                        'photo_url': URL_PUBLIQUE.format(token=token)})
     return lignes
