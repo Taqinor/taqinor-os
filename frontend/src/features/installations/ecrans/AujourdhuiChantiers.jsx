@@ -404,7 +404,19 @@ function lignesARegler(donnees, conflits, argent) {
     if (l.genre === 'acompte' && duJour.has(l.installation_id)) return 1
     return ROUGES.has(l.genre) ? 2 : 3
   }
-  return lignes.sort((a, b) => rang(a) - rang(b)) // tri stable : l'ordre servi reste à rang égal
+  return regrouper(lignes.sort((a, b) => rang(a) - rang(b))) // tri stable : l'ordre servi reste à rang égal
+}
+
+/* AU5-3 — acompte non reçu ET matériel manquant sur le même chantier : UNE ligne, ses deux gestes.
+   La phrase servie pour l'acompte dit déjà les articles manquants. */
+function regrouper(lignes) {
+  const manqueDe = new Map(lignes.filter((l) => l.genre === 'manque').map((l) => [l.installation_id, l]))
+  const jointes = new Set(lignes.filter((l) => l.genre === 'acompte').map((l) => manqueDe.get(l.installation_id)).filter(Boolean))
+  return lignes.filter((l) => !jointes.has(l)).map((l) => {
+    const manque = l.genre === 'acompte' ? manqueDe.get(l.installation_id) : null
+    if (!manque) return l
+    return { ...l, aussi: manque, detail: /articles? manque/.test(l.detail) ? l.detail : `${l.detail} ${manque.detail}` }
+  })
 }
 
 /* « Rien d'autre » seulement quand c'est su : planning lu, aucune ligne d'argent tue, et chaque point
@@ -420,6 +432,13 @@ function toutEstDit(donnees, planning, argent, lignes) {
   return planning.clientAttendu.every((id) => dits.has(id))
     && (donnees.jours ?? []).every((j) => j.lignes.every((l) => !l.a_deplacer || deplaces.has(l.installation_id)))
     && de(['manque', 'acompte', 'pose_sans_equipe']).size >= (donnees.synthese?.nb_a_regler ?? 0)
+}
+
+function Gestes({ l, vers, cible, ...reste }) {
+  const bouton = vers ? <BoutonRegler l={l} vers={vers} {...reste} /> : null
+  const versAussi = l.aussi ? cible(l.aussi.geste, l.aussi.installation_id) : null
+  if (!versAussi) return bouton
+  return <div className="ch-auj__gestes">{bouton}<BoutonRegler l={l.aussi} vers={versAussi} {...reste} or={false} /></div>
 }
 
 function ARegler({ donnees, cible, voirPlanning, onFait }) {
@@ -445,7 +464,7 @@ function ARegler({ donnees, cible, voirPlanning, onFait }) {
                 <Link to={l.installation_id ? fiche(l.installation_id) : PLANNING} state={DEPUIS_ICI} className="ch-auj__lien">{l.titre || l.reference}</Link>
                 {l.detail ? <span className="ch-auj__detail">{l.detail}</span> : null}
               </div>
-              {avecBouton[i] ? <BoutonRegler l={l} vers={avecBouton[i]} or={i === premier} jour={donnees.date} onFait={onFait} /> : null}
+              <Gestes l={l} vers={avecBouton[i]} or={i === premier} jour={donnees.date} onFait={onFait} cible={cible} />
             </li>
           )))}
         </ul>

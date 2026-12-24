@@ -195,6 +195,9 @@
   text-decoration: none;
   cursor: pointer;
 }
+/* Deux gestes pour un même chantier (acompte et matériel) : l'un sous l'autre. */
+.chantiers-v2 .ch-auj__gestes { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.chantiers-v2 .ch-auj__gestes > .ch-auj__motif { flex: none; max-width: 193px; }
 /* Le motif qui remplace un bouton (client opposé, pas de contact de site). */
 .chantiers-v2 .ch-auj__motif { flex: 0 1 180px; font-size: 13px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__bouton--or {
@@ -304,6 +307,7 @@ body:has(.ch-auj) [role='dialog'].safe-top { padding-top: max(20px, env(safe-are
   .chantiers-v2 .ch-auj__sous,
   .chantiers-v2 .ch-auj__date { font-size: 13px; }
   .chantiers-v2 .ch-auj__ligne { flex-wrap: wrap; }
+  .chantiers-v2 .ch-auj__gestes { flex: 1 1 100%; }
   .chantiers-v2 .ch-auj__bouton,
   .chantiers-v2 .ch-auj__lien-action { min-height: 48px; width: 100%; }
   .chantiers-v2 .ch-auj__bouton--or { min-height: 56px; }
