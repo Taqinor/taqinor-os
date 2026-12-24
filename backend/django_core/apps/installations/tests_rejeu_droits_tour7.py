@@ -85,20 +85,34 @@ class RejeuDroitsTour7Tests(TestCase):
 
     # ── « Planifié » dit une seule fois au fil ────────────────────────────
     def test_passage_a_planifie_une_seule_ligne_au_fil(self):
-        """Le vrai geste (``changer-statut``) écrit deux lignes au journal, le
-        fil en sert une. Mutant : ne plus fondre la note ⇒ échec."""
+        """Un geste, UNE ligne : au journal (``historique/``) comme au fil.
+        Mutant : reposer la note à côté du changement ⇒ échec. Les deux lignes
+        d'un chantier passé avant la correction sont fondues au fil."""
         from apps.installations.activity import PASSAGE_A_PLANIFIE, log_note
-        from apps.installations.services import changer_statut_chantier
         Installation.objects.filter(pk=self.inst.pk).update(
             statut=Installation.Statut.MATERIEL_COMMANDE)
-        self.inst.refresh_from_db()
-        changer_statut_chantier(
-            self.inst, Installation.Statut.PLANIFIE, self.comptes['Directeur'],
-            verifier_gates=False)
+        api = APIClient()
+        api.force_authenticate(self.comptes['Directeur'])
+        r = api.patch(f'{BASE}{self.inst.pk}/', {'statut': 'planifie'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
         lignes = [e for e in self._fiche('Directeur', 'fil/')['entrees']
                   if 'Planifié' in e['titre']]
         self.assertEqual([(e['genre'], e['detail']) for e in lignes],
                          [('statut', 'Date de pose à fixer')])
+        historique = self._fiche('Directeur', 'historique/')
+        dites = [a for a in historique
+                 if 'Planifié' in f'{a["new_value"] or ""}{a["body"] or ""}']
+        self.assertEqual([(a['kind'], a['body']) for a in dites],
+                         [('modification', 'Date de pose à fixer')])
+        # Ancien couple de lignes (changement nu, puis note du même geste).
+        self.inst.activites.filter(field='statut').update(
+            body=None, user=self.comptes['Directeur'])
+        log_note(self.inst, self.comptes['Directeur'],
+                 f'{PASSAGE_A_PLANIFIE}date de pose à fixer')
+        self.assertEqual(
+            [(e['genre'], e['detail'])
+             for e in self._fiche('Directeur', 'fil/')['entrees'] if 'Planifié' in e['titre']],
+            [('statut', 'Date de pose à fixer')])
         # Une note seule, sans changement de statut du même geste, reste.
         self.inst.activites.filter(field='statut').delete()
         log_note(self.inst, self.comptes['Directeur'], f'{PASSAGE_A_PLANIFIE}seule')
