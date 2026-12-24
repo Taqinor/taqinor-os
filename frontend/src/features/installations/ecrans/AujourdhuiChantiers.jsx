@@ -896,10 +896,11 @@ function phraseEquipes(eq, terrain) {
 
 /* AU4-10 — prêt à poser = rien ne manque, daté ou non : les deux listes servies par le même verdict
    que « Prête » au Planning (`prets_a_poser`, `prets_a_dater`), chaque chantier compté une fois, que
-   le serveur les serve à part ou déjà réunies. `null` : compte non servi. */
+   le serveur les serve à part ou déjà réunies. T12-AU-1 — ceux qui attendent une date d'abord : la
+   tuile nomme le premier, celui qui demande un geste. `null` : compte non servi. */
 function pretsAPoser(s) {
   if (!entier(s.prets_a_poser?.nombre)) return null
-  return [...new Map([...(s.prets_a_poser.chantiers ?? []), ...(s.prets_a_dater?.chantiers ?? [])].map((c) => [c.installation_id, c])).values()]
+  return [...new Map([...(s.prets_a_dater?.chantiers ?? []), ...(s.prets_a_poser.chantiers ?? [])].map((c) => [c.installation_id, c])).values()]
 }
 
 function phrasePrets(s, prets) {
