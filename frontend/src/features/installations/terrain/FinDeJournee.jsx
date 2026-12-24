@@ -401,10 +401,10 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
               <Ligne fait={nettoye}>
                 {nettoye ? 'Chantier nettoyé, photo prise' : (
                   <span className="ch-fin__nettoye">
-                    Chantier nettoyé : photo à prendre
+                    Chantier nettoyé :{' '}
                     <button type="button" className="ch-fin__photo-nettoye" disabled={busy}
                       onClick={() => photoNettoye.current?.click()}>
-                      <Camera className="size-5" aria-hidden="true" /> Prendre la photo
+                      <Camera className="size-4" aria-hidden="true" /> prendre la photo
                     </button>
                     <input ref={photoNettoye} type="file" accept="image/*" capture="environment" hidden
                       aria-label="Photo du chantier nettoyé" onChange={prendreNettoye} />

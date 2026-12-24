@@ -52,12 +52,15 @@
 .chantiers-v2 .ch-fin__ligne svg { color: var(--ch-texte-2); }
 .chantiers-v2 .ch-fin__ligne[data-fait] svg { color: var(--ch-ok); }
 
-/* lot 3 (ACHT1517) — la photo « chantier nettoyé » se prend sur la ligne. */
-.chantiers-v2 .ch-fin__nettoye { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+/* lot 3 (ACHT1517) — la photo « chantier nettoyé » se prend sur la ligne, qui
+   garde les 26 px des autres ; l'appui est étendu à 44 px par le ::before. */
 .chantiers-v2 .ch-fin__photo-nettoye {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px;
-  border-radius: 13px; background: var(--ch-fond); color: var(--ch-texte-1); font-size: 15px; font-weight: 600;
+  position: relative; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0;
+  vertical-align: top; color: var(--ch-texte-1); font-size: 14px; line-height: 20px; font-weight: 600;
+  text-decoration: underline; text-underline-offset: 3px;
 }
+.chantiers-v2 .ch-fin__photo-nettoye::before { content: ''; position: absolute; inset: -12px -4px; }
+.chantiers-v2 .ch-fin__ligne .ch-fin__photo-nettoye svg { color: inherit; }
 
 /* lot 3 (ACHT1903) — « Pour le client » (maquette TelPhotos) : grille de 3,
    vignettes de 66 px, rayon 12 ; choisie = cerne navy de 3 px et rang dans un
