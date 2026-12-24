@@ -140,8 +140,9 @@ describe('PretAPoser — point final d’une valeur texte', () => {
     expect(rendre('Non concerné.')).toBe('Non concerné')
   })
 
-  it('une date suivie d’une équipe reste intacte', () => {
-    expect(rendre('23 déc. · Équipe X')).toBe('23 déc. · Équipe X')
+  it.each([['28 déc. · Équipe Hamza', '28 déc. · Hamza'], ['28 déc. · Équipe 2', '28 déc. · Équipe 2'],
+    ['28 déc. · équipe à choisir', '28 déc. · équipe à choisir']])('date et équipe : « %s » se lit « %s »', (servi, lu) => {
+    expect(rendre(servi)).toBe(lu)
   })
 
   it.each(['janv.', 'févr.', 'avr.', 'juil.', 'sept.', 'oct.', 'nov.', 'déc.'])(

@@ -21,7 +21,7 @@ import ChantierTimeline from './ChantierTimeline'
 import RecettePompageDialog from './RecettePompageDialog'
 import ReprendreValeursAttendues from './ReprendreValeursAttendues'
 import {
-  RECETTE_TRI_ETAT, RECETTE_RESULTATS, estReserveOuverte, libelleRetrait,
+  RECETTE_TRI_ETAT, RECETTE_RESULTATS, estReserveOuverte, libelleRetrait, statusLabel,
 } from '../../features/installations/statuses'
 import RaisonsBlocageGate from '../../ui/RaisonsBlocageGate'
 
@@ -40,16 +40,16 @@ const RESULTATS = RECETTE_RESULTATS
 // Les 4 sections du sérialiseur `CommissioningRecordSerializer`.
 const SECTIONS = [
   {
-    titre: 'Documentation (§4)',
+    titre: 'Documents',
     essais: [
-      ['doc_dossier_ok', 'Dossier as-built présent'],
+      ['doc_dossier_ok', 'Dossier de l’installation réalisée présent'],
       ['doc_schema_ok', 'Schéma électrique présent'],
       ['doc_datasheets_ok', 'Fiches techniques présentes'],
     ],
     mesures: [],
   },
   {
-    titre: 'Inspection visuelle (§5)',
+    titre: 'Inspection visuelle',
     essais: [
       ['visuel_structure_ok', 'Structure'],
       ['visuel_cablage_ok', 'Câblage'],
@@ -58,7 +58,7 @@ const SECTIONS = [
     mesures: [],
   },
   {
-    titre: 'Essais électriques (§6)',
+    titre: 'Essais électriques',
     essais: [
       ['continuite_terre_ok', 'Continuité de terre'],
       ['polarite_ok', 'Polarité'],
@@ -70,7 +70,7 @@ const SECTIONS = [
     ],
   },
   {
-    titre: 'Performance et sécurité (§7)',
+    titre: 'Performance et sécurité',
     essais: [
       ['performance_ok', 'Performance'],
       ['securite_coupure_ok', 'Dispositifs de coupure'],
@@ -87,7 +87,7 @@ const SECTIONS = [
 const RESULTAT_LIBELLES = Object.fromEntries(RESULTATS.map((o) => [o.value, o.label]))
 
 const IV_CHAMPS = [
-  ['string_label', 'String', 'text'],
+  ['string_label', 'Chaîne', 'text'],
   ['n_modules_serie', 'Modules en série', 'number'],
   ['voc_mesure_v', 'Voc mesuré (V)', 'number'],
   ['isc_mesure_a', 'Isc mesuré (A)', 'number'],
@@ -269,7 +269,8 @@ function ComparaisonRecette({ comparaison, energie }) {
   )
 }
 
-function ReservesPanel({ installationId, reserves, ficheOuverte, onChange }) {
+function ReservesPanel({ installationId, reserves: lues, illisibles = false, ficheOuverte, onChange }) {
+  const reserves = lues ?? []
   const [desc, setDesc] = useState('')
   const [bloquante, setBloquante] = useState(false)
   const [echeance, setEcheance] = useState('')
@@ -326,7 +327,9 @@ function ReservesPanel({ installationId, reserves, ficheOuverte, onChange }) {
              data-testid="recette-reserves">
       <h4 className="m-0 text-sm font-semibold">Réserves</h4>
       {enVigueur.length === 0 && (
-        <p className="m-0 text-sm text-muted-foreground">Aucune réserve.</p>
+        <p className="m-0 text-sm text-muted-foreground">
+          {lues ? 'Aucune réserve.' : illisibles ? 'Réserves illisibles pour le moment : rouvrez la fiche.' : 'Lecture des réserves…'}
+        </p>
       )}
       {reserves.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
@@ -407,7 +410,17 @@ function RecetteDialog({
   const [etat, setEtat] = useState(() => etatDepuisRecord(record))
   const [ficheId, setFicheId] = useState(record?.id ?? null)
   const [releves, setReleves] = useState(record?.iv_readings ?? [])
-  const [reserves, setReserves] = useState(reservesInit ?? record?.reserves ?? [])
+  // Sans fiche enregistrée, la recette servie ne porte pas les réserves : elles
+  // sont relues sur le chantier à l'ouverture. `null` = pas encore lues.
+  const [reserves, setReserves] = useState(reservesInit ?? record?.reserves ?? null)
+  const [reservesIllisibles, setReservesIllisibles] = useState(false)
+  useEffect(() => {
+    let vivant = true
+    Promise.resolve().then(() => installationsApi.getReservesChantier(installationId))
+      .then((r) => { if (vivant && Array.isArray(r?.data)) setReserves(r.data); else if (vivant) setReservesIllisibles(true) })
+      .catch(() => { if (vivant) setReservesIllisibles(true) })
+    return () => { vivant = false }
+  }, [installationId])
   const [iv, setIv] = useState(IV_VIDE)
   const [busy, setBusy] = useState(false)
   const [ivBusy, setIvBusy] = useState(false)
@@ -422,7 +435,7 @@ function RecetteDialog({
   const erreurSous = (cle) => (erreurs[cle]
     ? <p className="form-error" role="alert">{erreurs[cle]}</p> : null)
 
-  const reservesPossible = tousEssaisVrais(etat) && reserveRecetteOuverte(reserves)
+  const reservesPossible = tousEssaisVrais(etat) && reserveRecetteOuverte(reserves ?? [])
 
   const enregistrer = async () => {
     setBusy(true)
@@ -472,7 +485,7 @@ function RecetteDialog({
       setIv(IV_VIDE)
     } catch (err) {
       if (estRefusFranchissable(err)) return // « Annuler » du passe-outre
-      setErreur(err?.response?.data?.detail || "Le relevé I-V n'a pas pu être ajouté.")
+      setErreur(err?.response?.data?.detail || "Le relevé n'a pas pu être ajouté.")
     } finally {
       setIvBusy(false)
     }
@@ -656,12 +669,12 @@ function RecetteDialog({
             {erreurSous('resultat')}
           </div>
 
-          <ReservesPanel installationId={installationId} reserves={reserves}
+          <ReservesPanel installationId={installationId} reserves={reserves} illisibles={reservesIllisibles}
                          ficheOuverte={Boolean(ficheId)} onChange={setReserves} />
 
           {/* ── Relevés I-V par string (FG275) ── */}
           <section className="flex flex-col gap-2 rounded-lg border border-border p-3">
-            <h4 className="text-sm font-semibold">Relevés I-V par string</h4>
+            <h4 className="text-sm font-semibold">Relevés courant-tension par chaîne</h4>
             {releves.length > 0 && (
               <ul className="flex flex-col gap-1" data-testid="recette-releves">
                 {releves.map((r) => (
@@ -702,13 +715,13 @@ function RecetteDialog({
                 <div>
                   <Button type="button" size="sm" variant="outline"
                           loading={ivBusy} onClick={ajouterReleve}>
-                    Ajouter le relevé I-V
+                    Ajouter le relevé
                   </Button>
                 </div>
               </>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Enregistrez d’abord la fiche pour y ajouter des relevés I-V.
+                Enregistrez d’abord la fiche pour y ajouter des relevés.
               </p>
             )}
           </section>
@@ -769,9 +782,9 @@ function StageRow({ etape, isLast }) {
           {courante && <Badge tone="info">Étape en cours</Badge>}
           {sansObjet && <Badge tone="neutral">Sans objet (hors réseau)</Badge>}
           {!sansObjet && bloquant && <Badge tone="outline">Étape bloquante</Badge>}
-          {!sansObjet && !bloquant && <Badge tone="neutral">Consultative</Badge>}
+          {!sansObjet && !bloquant && <Badge tone="neutral">Indicative</Badge>}
           {statutLegacy && (
-            <span className="text-[11px] text-muted-foreground">({statutLegacy})</span>
+            <span className="text-[11px] text-muted-foreground">({statusLabel(statutLegacy)})</span>
           )}
         </div>
         {/* AGR604 — avertissements CONSULTATIFS : style info, jamais un blocage
@@ -915,7 +928,7 @@ export default function ChantierGateTimeline({ installationId, installation, onA
 
   const libelleRecette = agricole
     ? 'Recette de pompage (IEC 62253)'
-    : 'Recette de mise en service (IEC 62446-1)'
+    : 'Recette de mise en service'
 
   const genererPack = async () => {
     setPackBusy(true)
@@ -1039,8 +1052,8 @@ export default function ChantierGateTimeline({ installationId, installation, onA
     return (
       <div className="flex flex-col gap-3">
         <p className="text-sm text-muted-foreground">
-          Aucune étape de cycle de vie configurée pour cette société
-          (Paramètres → Chantiers). Le statut classique reste utilisé.
+          Aucune étape à valider n’est configurée (Paramètres → Chantiers).
+          Le chantier avance par son champ « Statut ».
         </p>
         {/* APX26 — même sans parcours configuré, les jalons datés restent
             visibles : la fusion ne supprime aucun contenu. */}

@@ -19,7 +19,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   CalendarDays, MapPin, ChevronRight, ChevronDown, ClipboardList, Navigation, Camera,
   Tag, ScanBarcode, ListChecks, Mic, ShieldCheck, Wrench, AlertOctagon, CloudRain, Phone,
-  PenLine, RefreshCw, CircleCheck, Map as MapIcon, CloudUpload, PackageX, Package, ArrowRight, MoonStar,
+  PenLine, RefreshCw, CircleCheck, Map as MapIcon, Package, ArrowRight, MoonStar,
 } from 'lucide-react'
 import PlanPoseTerrain from '../../features/installations/PlanPoseTerrain'
 import installationsApi from '../../api/installationsApi'
@@ -86,6 +86,9 @@ import { heureMaroc, todayLocalIso } from '../../lib/dateLocale'
 import IndicateurTirerPourActualiser from '../../ui/IndicateurTirerPourActualiser'
 // ACHT1341 — état d'envoi de la file hors ligne (MÊME crochet que le badge d'en-tête).
 import { useFieldOutbox } from '../../features/installations/offline/useFieldOutbox'
+import OfflineSyncIndicator from '../../features/installations/offline/OfflineSyncIndicator'
+import { arretAvecSaisies, useSaisiesEnAttente } from '../../features/installations/terrain/saisiesEnAttente'
+import { useOnlineStatus } from '../../ui/OfflineState'
 import FinDeJournee from '../../features/installations/terrain/FinDeJournee'
 // fix-tel S2 — écran plein (sans la mise en page de l'ERP) : le verrou d'écran local reste monté.
 import AppLockGate from '../../features/pwa/AppLockGate'
@@ -240,17 +243,53 @@ function quantiteMateriel(quantite, designation) {
   return [quantite, accorde, ...reste].join(' ')
 }
 
-function PuceEnvoi() {
-  const { online, pending, pendingPhotos, failed, flushing, flush } = useFieldOutbox()
+// Verdict P4 n°1 — pictos de la maquette (nuage, boîte), absents de la bibliothèque d'icônes.
+function PictoMaquette({ children }) {
+  return (
+    <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+  )
+}
+const PictoEnvoi = () => (
+  <PictoMaquette>
+    <path d="M7 18.5a4.5 4.5 0 01-.6-8.96A6 6 0 0118 9.5a4.5 4.5 0 01-.5 9H7z" /><path d="M12 16v-5M9.5 13.5L12 11l2.5 2.5" />
+  </PictoMaquette>)
+const PictoManque = () => (
+  <PictoMaquette><path d="M12 3l8.5 4.5v9L12 21l-8.5-4.5v-9z" /><path d="M12 9v4M12 16.2v.1" /></PictoMaquette>)
+
+// Verdict P4 n°1 (G5) — toucher la puce répond toujours : une feuille dit ce qui
+// attend sur ce téléphone, et l'envoi part tout de suite si le réseau est là.
+function PuceEnvoi({ horsLigne }) {
+  const { pending, pendingPhotos, failed, flushing, flush } = useFieldOutbox()
+  const [ouvert, setOuvert] = useState(false)
   const n = pending + pendingPhotos
   const texte = failed.length > 0 ? `${failed.length} en échec` : flushing ? 'Envoi en cours…'
-    : n > 0 ? `${n} à envoyer` : online ? 'Tout est envoyé' : 'Hors ligne'
+    : n > 0 ? `${n} à envoyer` : horsLigne ? 'Hors ligne' : 'Tout est envoyé'
+  const envoyer = () => { if (!horsLigne && n > 0 && !flushing) flush().catch(() => {}) }
+  const attente = [pending > 0 && pluriel(pending, 'saisie'), pendingPhotos > 0 && pluriel(pendingPhotos, 'photo')]
+    .filter(Boolean).join(' et ')
   return (
-    <button type="button" className="ch-journee__envoi" data-echec={failed.length > 0 || undefined}
-      onClick={() => { if (online && n > 0 && !flushing) flush().catch(() => {}) }}>
-      <CloudUpload className="size-5" aria-hidden="true" />
-      <span aria-live="polite">{texte}{online || n === 0 ? '' : ' · hors ligne'}</span>
-    </button>
+    <>
+      <button type="button" className="ch-journee__envoi" data-echec={failed.length > 0 || undefined}
+        aria-haspopup="dialog" onClick={() => { setOuvert(true); envoyer() }}>
+        <PictoEnvoi />
+        <span aria-live="polite">{texte}</span>
+      </button>
+      <VoletSurPlace titre="Envoi au bureau" ouvert={ouvert} onFermer={() => setOuvert(false)}
+        description="Ce que vous saisissez sans réseau est gardé sur ce téléphone, puis envoyé.">
+        <div className="ch-journee__envoi-detail">
+          <p role="status">
+            {n > 0 ? `À envoyer : ${attente}.` : failed.length > 0 ? 'Aucune autre saisie en attente.' : 'Tout est envoyé : rien n’attend sur ce téléphone.'}
+            {horsLigne && (n > 0 ? ' Vous êtes hors ligne : l’envoi se fera tout seul au retour du réseau.'
+              : ' Vous êtes hors ligne : vos prochaines saisies seront gardées ici.')}
+          </p>
+          {failed.length > 0 ? <OfflineSyncIndicator /> : n > 0 && !horsLigne && (
+            <button type="button" className="ch-journee__manque" onClick={envoyer} disabled={flushing}>
+              {flushing ? 'Envoi en cours…' : 'Envoyer maintenant'}
+            </button>)}
+        </div>
+      </VoletSurPlace>
+    </>
   )
 }
 
@@ -314,7 +353,7 @@ function JourneesFinies({ finis }) {
   )
 }
 
-function ChantierEnCours({ stop, onToit, onLigne }) {
+function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
   const nom = stop.client_nom || stop.installation_reference || '—'
   const contact = contactSite(stop)
   const tel = contact.href
@@ -334,8 +373,9 @@ function ChantierEnCours({ stop, onToit, onLigne }) {
   // le même qu'Aujourd'hui, la feuille ouverte et le Responsable. Les points
   // cochés CE jour (`checklist_jour`, ACHT1416) se disent à part, sans « / total ».
   const ckJour = bilan?.checklist_jour
-  // Lot 3 (écart 2) — une seule ligne, comme la maquette : libellé court.
-  const duJour = ckJour?.faits > 0 ? ` · ${pluriel(ckJour.faits, 'coché')} aujourd’hui` : ''
+  // Verdict P4 n°1 — le libellé est celui de la maquette ; le compte du jour reste
+  // dans l'info-bulle et pour les lecteurs d'écran.
+  const duJour = ckJour?.faits > 0 ? `${pluriel(ckJour.faits, 'coché')} aujourd’hui` : null
   // Valeur d'une ligne : le nombre en gras, l'unité en petit (maquette).
   const val = (n, unite, ton) => ({ n, unite, ton })
   const lignes = [
@@ -361,7 +401,8 @@ function ChantierEnCours({ stop, onToit, onLigne }) {
         <h2 className="ch-journee__nom"><button type="button" onClick={() => onToit(stop)}>{nom}</button></h2>
         <p className="ch-journee__lieu">{[stop.site_ville, stop.type_intervention && [typeLabel(stop.type_intervention).toLowerCase(), libelleJour(stop.jour_chantier)].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</p>
         <div className="ch-journee__ck">
-          <span className="ch-journee__ck-libelle">{`Check-list${duJour}`}</span>
+          <span className="ch-journee__ck-libelle" title={duJour ?? undefined}>Check-list du jour
+            {duJour && <span className="sr-only">{` (${duJour})`}</span>}</span>
           <span className="ch-journee__ck-val" data-vide={!ck || undefined}>
             {ck ? <span className="whitespace-nowrap"><strong>{ck.faits}</strong> <span>/ {ck.total}</span></span> : A_RENSEIGNER}</span>
         </div>
@@ -391,7 +432,10 @@ function ChantierEnCours({ stop, onToit, onLigne }) {
         {contact.motif && <p className="ch-journee__contact-refus">{contact.motif}</p>}
       </section>
       <section className="ch-journee__bloc" aria-labelledby="mj-afaire-titre">
-        <h2 id="mj-afaire-titre" className="ch-journee__h2">À faire sur ce chantier</h2>
+        <div className="ch-journee__h2-rang">
+          <h2 id="mj-afaire-titre" className="ch-journee__h2">À faire sur ce chantier</h2>
+          {gps}
+        </div>
         <div className="ch-journee__liste">
           {lignes.map((l) => {
             const contenu = (<>
@@ -426,36 +470,35 @@ function resumeCharge(charge) {
 }
 
 // Lot 3 (écart 4) — « Demain samedi 19 · Usine Atlas, jour 3 » sur UNE ligne
-// (maquette) : la date et le rang ne se coupent jamais, le nom du client prend
-// la place qui reste et finit par « … » ; le texte entier (avec « sur M ») reste
-// lisible par l'info-bulle et les lecteurs d'écran.
+// (maquette). Verdict P4 n°1 : sans heure de départ, la seconde ligne de la rangée
+// est libre, un nom long y passe au lieu d'être coupé ; avec une heure, la date et
+// le rang restent entiers et le nom finit par « … ». Le texte entier (avec
+// « sur M ») reste dans l'info-bulle.
 function LigneDemain({ demain }) {
   const quand = `Demain ${jourLong(demain.date).replace(/ \S+$/, '')}`
   const nom = demain.client_nom || demain.installation_reference || ''
   const j = demain.jour_chantier
   const rang = libelleJour(j)
   const entier = `${quand} · ${[nom, rang].filter(Boolean).join(', ')}`
+  // Trop long pour une ligne de 280 px : le jour s'abrège (« ven. 25 »), jamais le nom.
+  const dit = `${quand} · ${nom}, jour ${j?.n}`.length > 40
+    ? `Demain ${fr(`${demain.date}T12:00:00`, { weekday: 'short', day: 'numeric' })}` : quand
   return (
-    <span className="ch-journee__demain" title={entier}>
-      <span className="ch-journee__demain-fixe">{quand}{nom || rang ? ' ·\u00a0' : ''}</span>
+    <span className="ch-journee__demain" title={entier} data-deux-lignes={!demain.heure_depart_depot || undefined}>
+      <span className="ch-journee__demain-fixe">{dit}{nom || rang ? ' ·\u00a0' : ''}</span>
       {nom && <span className="ch-journee__demain-nom">{nom}</span>}
-      {rang && <span className="ch-journee__demain-fixe">{nom ? ', ' : ''}jour {j.n}</span>}
+      {rang && <span className="ch-journee__demain-fixe">{nom ? ', ' : ''}{`jour\u00a0${j.n}`}</span>}
     </span>
   )
 }
 
 // `demain` : undefined = inconnu (cache, clé non servie), null = rien demain ;
 // `a_charger` null = aucune préparation (jamais lu comme « rien à charger »).
-// ACHT1341 (lot 3, écart 1) — `aCote` : la puce de suivi GPS, posée dans le rang
-// du titre (visible, figé 14) sans prendre de hauteur au premier écran.
-function Ensuite({ demain, aCote = null }) {
+function Ensuite({ demain }) {
   const charge = demain?.a_charger
   return (
     <section className="ch-journee__bloc" aria-labelledby="mj-ensuite-titre">
-      <div className="ch-journee__h2-rang">
-        <h2 id="mj-ensuite-titre" className="ch-journee__h2">Ensuite</h2>
-        {aCote}
-      </div>
+      <h2 id="mj-ensuite-titre" className="ch-journee__h2">Ensuite</h2>
       <div className="ch-journee__liste">
         <div className="ch-journee__ligne ch-journee__ligne--demain">
           <span className="ch-journee__tuile"><CalendarDays className="size-5" aria-hidden="true" /></span>
@@ -584,6 +627,20 @@ export default function MaJourneePage() {
   const [erreur, setErreur] = useState(false)
   const [demain, setDemain] = useState(undefined)
   const prenom = usePrenom()
+  const horsLigne = !useOnlineStatus()
+  // Verdict P4 n°1 (G2) — la check-list de chaque chantier du jour est gardée sur le
+  // téléphone tant qu'il y a du réseau : elle s'ouvre ensuite sans réseau, même
+  // jamais ouverte avant. Une fois par chantier et par ouverture de l'écran ; sans bruit.
+  const gardeesRef = useRef(new Set())
+  const garderChecklists = useCallback((stops) => {
+    for (const id of new Set(stops.map((s) => s.installation).filter(Boolean))) {
+      if (gardeesRef.current.has(id)) continue
+      gardeesRef.current.add(id)
+      Promise.resolve(installationsApi.getChecklist(id, { suppressErrorToast: true }))
+        .then((r) => readCache.put('checklist', id, r?.data))
+        .catch(() => gardeesRef.current.delete(id))
+    }
+  }, [])
   const load = useCallback(() => (!peutLire ? Promise.resolve([]) : installationsApi
     .getMaTournee(today)
     .then((r) => {
@@ -616,6 +673,7 @@ export default function MaJourneePage() {
       setCachedAt(null)
       setErreur(false)
       readCache.put('tournee', today, stops)
+      garderChecklists(stops)
       // EZ6 — `load()` rend les arrêts frais : le dérivateur de statut compare
       // l'avant/après sans re-lire un état React pas encore commis.
       return stops
@@ -633,8 +691,11 @@ export default function MaJourneePage() {
         return entree.data
       })
       .catch(() => { setRows([]); setErreur(true); return [] }))
-    .finally(() => setLoading(false))), [today, peutLire])
+    .finally(() => setLoading(false))), [today, peutLire, garderChecklists])
   useEffect(() => { load() }, [load])
+  // Verdict P4 n°1 (G3) — les comptes affichés comprennent ce qui attend sur le
+  // téléphone ; une fois envoyé, la tournée est relue.
+  const saisies = useSaisiesEnAttente(load)
   // Rejeu P4 n°1 (11) — quitter l'écran (navigation dans l'app) oublie la fiche ;
   // seul un rechargement subi (VX105, aucun démontage React) la rouvre. Avant la
   // première lecture rien n'est oublié : la restauration n'a pas encore eu lieu.
@@ -794,10 +855,13 @@ export default function MaJourneePage() {
           et l'état d'envoi de la file hors ligne, toujours visible. */}
       <header className="ch-journee__entete">
         <div className="min-w-0">
-          <h1 className="ch-journee__bonjour">{prenom ? `Bonjour ${prenom}` : 'Bonjour'}</h1>
-          <p className="ch-journee__date">{jourLong(today)}</p>
+          <h1 className="ch-journee__bonjour" data-long={prenom.length > 10 || undefined}>{prenom ? `Bonjour ${prenom}` : 'Bonjour'}</h1>
+          {/* Verdict P4 n°1 (1) — « Hors ligne » se dit ICI, sans hauteur : au téléphone
+              le bandeau général de l'ERP est masqué sur cet écran. */}
+          <p className="ch-journee__date" role={horsLigne ? 'status' : undefined}>
+            {horsLigne ? `Hors ligne · ${jourLong(today)}` : jourLong(today)}</p>
         </div>
-        <PuceEnvoi />
+        <PuceEnvoi horsLigne={horsLigne} />
       </header>
 
       {/* NTMOB27 — la tournée affichée vient du cache hors-ligne : on datte
@@ -805,19 +869,20 @@ export default function MaJourneePage() {
       <DonneesHorsLigneBanner cachedAt={cachedAt} />
 
       {courant && <JourneesFinies finis={finis} />}
-      {courant && <ChantierEnCours stop={courant} onToit={versLeToit} onLigne={ouvrirLigne} />}
+      {courant && <ChantierEnCours stop={arretAvecSaisies(courant, saisies)} onToit={versLeToit} onLigne={ouvrirLigne}
+        gps={sessionGps && (
+          <div className="ch-journee__gps">
+            <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps} compact
+              journeeFinie={suiviTermine(sessionGps)} />
+          </div>)} />}
       {/* Revue chantier 26/10/2026 — suivi de position de l'intervention EN
           COURS (en route / sur site) : démarre seul ; fondateur 27/10/2026 —
           puce discrète « ● Suivi actif » (l'accord est demandé en pleine page
           ci-dessus). Rien hors session. ACHT1342 — la puce reste visible
-          (figé 14 : aucun suivi caché), à 13 px ; lot 3 (écart 1) — dans le
-          rang du titre « Ensuite » : elle ne prend plus de hauteur. */}
-      {!loading && (
-        <Ensuite demain={demain} aCote={sessionGps && (
-          <div className="ch-journee__gps">
-            <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps} compact
-              journeeFinie={suiviTermine(sessionGps)} />
-          </div>)} />)}
+          (figé 14 : aucun suivi caché), à 13 px ; verdict P4 n°1 (2) — dans le
+          rang « À faire sur ce chantier » (le suivi est celui du chantier, pas de
+          demain), sans prendre de hauteur. */}
+      {!loading && <Ensuite demain={demain} />}
       {/* Rejeu P4 n°1 (6) — la réponse (envoyée, ou refus en clair) prend la PLACE
           du bouton, à la même hauteur : l'écran tient toujours en 844 px. */}
       {courant && (manqueInfo ? (
@@ -828,7 +893,7 @@ export default function MaJourneePage() {
         </div>
       ) : (
         <button type="button" className="ch-journee__manque" onClick={() => demanderMateriel(courant)}>
-          <PackageX className="size-5" aria-hidden="true" /> Il me manque du matériel
+          <PictoManque /> Il me manque du matériel
         </button>
       ))}
       {/* ACHT1342 — sur téléphone, « Fin de journée » (absent de la maquette)

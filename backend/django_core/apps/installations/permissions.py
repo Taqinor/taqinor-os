@@ -59,6 +59,8 @@ ACTIONS_FICHE_DU_BUREAU = frozenset({
     'create', 'update', 'partial_update', 'creer_depuis_devis',
     'annuler', 'reactiver', 'avancer_etape', 'mise_en_service',
     'reception_definitive', 'planifier_pose',
+    # Écrire au client du chantier est un geste du bureau (``peut_ecrire_au_client``).
+    'lien_whatsapp',
 })
 
 
@@ -70,6 +72,17 @@ def peut_modifier_la_fiche(user):
         return True
     role = getattr(user, 'role', None) if getattr(user, 'role_id', None) else None
     return getattr(role, 'nom', None) != ROLE_TECHNICIEN
+
+
+def peut_ecrire_au_client(user):
+    """Le compte peut-il écrire au client depuis la fiche (geste « Envoyer le
+    rappel par WhatsApp ») ? La règle de la route ``lien-whatsapp`` : palier
+    Responsable, ``installation_gerer``, et le bureau (jamais le Technicien).
+    Un bouton n'est donc servi qu'à qui la route répond. Sans compte : non."""
+    if not getattr(user, 'is_authenticated', False):
+        return False
+    return bool(getattr(user, 'is_responsable', False) and peut_modifier_la_fiche(user)
+                and _user_has_or_legacy(user, 'installation_gerer'))
 
 
 class FicheReserveeAuBureau(BasePermission):

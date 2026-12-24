@@ -58,3 +58,28 @@ Rouge hors de mon lot, déjà dans la branche d'intégration : `node --test jeto
 
 Preuves : `npx vitest run src/features/installations/ecrans src/features/installations/coque ChantierApprovisionnement.test.jsx` → 7 fichiers, 141 tests passés ; eslint code 0. 16 tests neufs : 15 rouges sur l'ancienne version, verts sur la nouvelle (le 16e vérifie qu'une liste courte n'annonce rien). Mesure indicative (rendu statique avec la vraie feuille compilée, Chromium local, pas la pile) : 1440×900, page 900 px, champ 380×40, liste 504 px visibles sur 740, bouton or y=638–690, chargement de demain y=752–884 ; 390×844, aucun débordement en largeur.
 À juger à l'écran : le bouton posé sur la liste, l'impression de la liste d'un chantier, le fond au téléphone, les dialogues.
+
+## Verdict 2 (tête f731ea1dc) : PROCHE — reprise du 24/12/2026
+
+`dev-l5-chantiers-lot3` fusionnée sans conflit. `verdicts-2/` et `preuve-2/` n'étaient pas encore poussés : travaillé d'après les constats du message. Mêmes deux fichiers pour tous les écarts : aucun sous-agent.
+
+| Constat | Sort |
+|---|---|
+| (1) phrase du bandeau | fermé : « 5 jours de pose, 3 prêts et 2 avec un manque », 270 px mesurés comme la maquette. Le serveur compte des JOURS OÙ UNE POSE COMMENCE : la phrase de la maquette le dit moins précisément, choix demandé |
+| (2) G1 impression | fermé : une feuille à part (titre, chantier, référence, date, équipe, tableau articles / quantités), seule imprimée, noir sur blanc même en thème sombre. Vaut pour « Imprimer » d'un chantier et pour « Imprimer la liste de chargement » du lendemain. Vérifié en PDF réel (Chromium, feuille de style compilée) : 40 lignes = 2 pages A4 |
+| (3) G2 nouvelles | fermé : « Ouvrir WhatsApp » appelle `noterNouvelleDonnee` puis relit l'écran ; « Annuler » ne note rien ; un échec est dit. Rien n'est ajouté à l'écran Matériel lui-même : la trace est dans le fil du chantier |
+| (4) G3 équipe | fermé : « Choisir l'équipe » liste les équipes terrain actives avec leurs membres. Deux appels existants : `planifier-pose` (rend l'intervention de pose, la crée si besoin ; même date = pas un report), puis `equipe_ref` sur cette intervention. Si le second échoue, l'écran dit que la date est enregistrée mais pas l'équipe. « Fixer la date » (chantier sans date) ouvre toujours le dialogue du Planning, qui propose des personnes : fichier du lot planning |
+| (5) petits | fermés : jauge rgb(201,154,43) mesurée ; articles en 600 ; « pour l'Équipe » (corrigé à l'affichage, le serveur sert « pour Équipe ») ; « équipe à choisir » une seule fois ; marge haute du dialogue WhatsApp ; « liste à préparer » ouvre la liste du chantier ; à 1024 px le nom a 432 px (jauge, état et bouton dessous), 1200 px : 608 |
+
+Au serveur ou à un autre lot, non corrigé :
+- « À charger demain matin » reçoit `lignes: []` : `materiel_chantiers.py::_a_charger` ne lit que les préparations de matériel saisies (`PreparationMaterielLigne`) ; sans préparation, pas de ligne, donc pas de bouton d'impression groupée (carte de 132 px contre 188). La liste du chantier s'ouvre et s'imprime en touchant « liste à préparer ».
+- Pastille « 0/2 » de la fiche contre « 3/5 » ici : l'écran lit `articles_ok` / `articles_total` de `chantiers/materiel/`, comptés par `carte_chantier.comptes_materiel`. La pastille « Matériel » de la fiche vient du fil (`compteurs.materiel` de `fil_chantier.py`), calculés par `_compteur_materiel(bons)` sur les seuls BONS DE COMMANDE du chantier, donc une autre grandeur que les articles prêts ; `FilChantier.jsx::compteurMateriel` ne prend « Prêt à poser » qu'à défaut. À unifier là-bas.
+- Même marge haute manquante pour le dialogue WhatsApp ouvert depuis « Aujourd'hui » : dialogue commun, ma correction ne vaut que d'ici.
+- Mis à jour depuis le verdict 1 : le serveur sert maintenant `note` et `demande`, et le compte unique de MAT-1 est dans la branche ; mes remarques du verdict 1 sur ces points ne valent plus.
+- `node --test jetons-v2.test.mjs` : 4 passés, 1 échec, hors de mon lot : `--ch-fond` déclaré sous `body:has(.chantiers-v2.ch-coque)` dans `60-jetons-v2.css`, refusé par la garde (l'échec `--ch-reception-part` d'hier a disparu).
+
+Preuves : `vitest run src/features/installations/ecrans` 109 passés ; `coque` + `ChantierApprovisionnement` 68 passés ; eslint 0 ; `check_ownership.py` OK. Les 8 tests neufs sont rouges sur la version jugée, verts sur la nouvelle. Mesures faites sur un rendu statique avec la vraie feuille de style compilée, pas sur la pile : impression, équipe et nouvelles restent à rejouer avec le vrai serveur.
+
+### Garde ATST53 (`check_tests_source_regex.py`)
+
+Le test de l'écran lisait `65-materiel.css` et employait un motif : garde rouge. Les 9 tests de style et les assertions de style mêlées aux autres sont dans `frontend/src/styles/chantiers/materiel.test.mjs` (`node --test`, valeurs exactes, aucune entrée d'ALLOWLIST) ; `MaterielChantiers.test.jsx` ne juge plus que le rendu. Garde verte ; vitest de l'écran 51 passés ; `materiel.test.mjs` 7 passés, 4 rouges sur la feuille d'avant le verdict 2.
