@@ -31,19 +31,23 @@ function usePortrait() {
 }
 
 /* Lot 69 (saut) — ne défiler vers la carte que s'il y a à y voir : un contour fermé ou une surface de pose. Sans toit,
-   l'étape Toit comprise, on commence par l'adresse, au-dessus de la carte. Lecture impossible : on laisse défiler. */
-function aUnToitAVoir(builder) {
+   l'étape Toit comprise, on commence par l'adresse, au-dessus de la carte. Lecture impossible : on laisse défiler.
+   Lu SEULEMENT quand le défilement allait partir, et jamais avant l'hydratation (ACAL311, ACAL1347). */
+function aUnToitAVoir(builder, hydratee) {
   if (lireOutils(document).ferme || typeof builder.serializeLayout !== 'function') return true
+  if (!hydratee) return false
   try { return documentADeQuoiPoser(builder.serializeLayout()) } catch { return true }
 }
 
-/** Plan + cadrage à l'entrée d'une étape à carte (caméra seule : rien n'est sérialisé, aucun brouillon). */
-export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, deplie = false, replie = false, builderApiCoque }) {
+/** Plan + cadrage à l'entrée d'une étape à carte (caméra seule : rien n'est écrit, aucun brouillon). */
+export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, deplie = false, replie = false, builderApiCoque, hydratee = true }) {
   // La zone libre dépend de l'étape, du mode tiroir et — en tiroir — de son état déplié / replié (ACAL1422).
   // ACAL2093 — à la tablette, le panneau flottant replié par sa poignée rend sa largeur à la carte : même rejeu.
   // P101-04 — une rotation rejoue le cadrage (caméra seule : rien du tracé n'est touché).
   const portrait = usePortrait()
   const cle = `${portrait}:${cleEtape}:${tiroir}:${tiroir && deplie ? 'deplie' : 'replie'}:${!tiroir && replie ? 'panneau-replie' : 'panneau'}`
+  const hydrateeRef = useRef(hydratee) // lue au moment de l'essai : l'hydratation ne rejoue pas l'entrée d'étape
+  useEffect(() => { hydrateeRef.current = hydratee })
   const vueChoisie = useRef(false)
   const agi = useRef(false) // un geste depuis le chargement (ou depuis le choix de l'étape) : plus de défilement
   useEffect(() => {
@@ -71,7 +75,7 @@ export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, dep
       const b = builderRef.current
       if (!b || touchee) return
       if (!vueChoisie.current) b.appliquerVue?.('dessus')
-      if (!defile && !agi.current && aUnToitAVoir(b)) defile = defilerVersLaCarte(document)
+      if (!defile && !agi.current) defile = defilerVersLaCarte(document, () => aUnToitAVoir(b, hydrateeRef.current))
       cadrerDansZoneLibre(b)
     }
     const minuteurs = ESSAIS_PLAN_MS.map((ms) => window.setTimeout(() => window.requestAnimationFrame(poser), ms))

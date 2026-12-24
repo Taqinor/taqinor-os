@@ -370,9 +370,10 @@ function margesDuPlacement(racine, carte) {
 /* Lot 67 — EXPERT au téléphone : le constructeur est en flux (carte d'adresse, puis la carte). Avec un bandeau (« Brouillon
    d'un autre poste », alerte), la carte commençait SOUS le tiroir à l'entrée d'une étape : le toit, cadré sur elle, restait
    caché sous le tiroir et la barre des étapes. Si moins de TOIT_VISIBLE_MIN_PX de carte se voient entre la barre du projet et
-   le tiroir, le contenu défilant remonte jusqu'à poser le haut de la carte sous la barre du projet. Rend true s'il a défilé. */
+   le tiroir, le contenu défilant remonte jusqu'à poser le haut de la carte sous la barre du projet. `aVoir` n'est appelé
+   que si le défilement allait partir. Rend true s'il a défilé. */
 export const TOIT_VISIBLE_MIN_PX = 96
-export function defilerVersLaCarte(racine = typeof document !== 'undefined' ? document : null) {
+export function defilerVersLaCarte(racine = typeof document !== 'undefined' ? document : null, aVoir = () => true) {
   const elCarte = racine?.getElementById?.('rp9-map')
   if (!racine?.querySelector?.('.cal-coque[data-expert="1"]') || !elCarte || elCarte.closest('[data-plein-ecran="1"]')) return false
   const tiroir = racine.querySelector('#rp9-studio-inspecteur[data-tiroir="1"]:not([hidden])')?.getBoundingClientRect()
@@ -382,7 +383,7 @@ export function defilerVersLaCarte(racine = typeof document !== 'undefined' ? do
   if (Math.min(carte.bottom, tiroir.top) - Math.max(carte.top, barre.bottom) >= TOIT_VISIBLE_MIN_PX) return false
   let boite = elCarte.parentElement
   while (boite && !(boite.scrollHeight > boite.clientHeight && /(auto|scroll)/.test(getComputedStyle(boite).overflowY))) boite = boite.parentElement
-  if (!boite) return false
+  if (!boite || !aVoir()) return false
   boite.scrollTop += carte.top - barre.bottom
   return true
 }
