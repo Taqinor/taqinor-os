@@ -111,7 +111,7 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
 
   it('rejeu 4 F1 — intervention du jour pas encore démarrée : « Pas encore parti », jamais « Pas de chantier aujourd\'hui »', () => {
     const d = exemple()
-    d.sur_le_terrain = [{ ...d.sur_le_terrain[0], statut: 'pas_parti', depuis: null, arrivee_prevue: null }]
+    d.sur_le_terrain = [{ ...d.sur_le_terrain[0], etat_libelle: null, statut: 'pas_parti', depuis: null, arrivee_prevue: null }]
     const { container } = rendre(d)
     const etat = container.querySelector('.ch-auj__etat[data-statut="pas_parti"]')
     expect(etat.textContent).toBe('Pas encore partie')
@@ -120,7 +120,7 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
 
   it('ACHT1444 — arrivée puis retour au dépôt : « Rentrée au dépôt », jamais « Pas de chantier aujourd\'hui »', () => {
     const d = exemple()
-    d.sur_le_terrain = [{ ...d.sur_le_terrain[0], statut: 'rentre', depuis: null, arrivee_prevue: null }]
+    d.sur_le_terrain = [{ ...d.sur_le_terrain[0], statut: 'rentre', depuis: null, etat_libelle: null, arrivee_prevue: null }]
     const { container } = rendre(d)
     const etat = container.querySelector('.ch-auj__etat[data-statut="rentre"]')
     expect(etat.textContent).toBe('Rentrée au dépôt')
