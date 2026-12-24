@@ -330,11 +330,19 @@ const IconeListe = (props) => (
     <path d="M4 6h16M4 12h16M4 18h16" />
   </svg>
 )
-// ACHT1400 — la maquette propose « Par étape / Liste / Carte ». « Carte » n'est pas
-// construite : aucune position servie par chantier (contrat chantiers_liste_carte).
+// ACHT1400 — « Par étape / Liste / Carte » (maquette). « Carte » n'existe que si la
+// synthèse sert au moins une position de site.
 // L'ancien écran (tableau, export, actions groupées, Kanban, Calendrier) reste entier
-// sous la vue « Tableau », ouverte par le lien du pied des deux vues de la maquette.
+// derrière le lien « Tableau complet » du pied.
 const VUES = [{ value: 'etape', label: 'Par étape', Icone: IconeEtape }, { value: 'liste', label: 'Liste', Icone: IconeListe }]
+const IconeCarte = (props) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0113 0c0 4.8-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" />
+  </svg>
+)
+const VUE_CARTE = { value: 'carte', label: 'Carte', Icone: IconeCarte }
+// eslint-disable-next-line react-refresh/only-export-components -- lue aussi par la page et la vue « Carte »
+export const estSituee = (p) => Number.isFinite(p?.latitude) && Number.isFinite(p?.longitude)
 const nombreFr = (n) => formatNumber(n, { maxDecimals: 2 })
 const jourCourt = (iso) => {
   const [y, m, d] = String(iso).split('-').map(Number)
@@ -360,8 +368,10 @@ export function MaterielCarte({ inst }) {
 }
 
 // Phrase d'état SERVIE (`etat_carte`), préfixée du retard servi — carte et ligne.
-// ACHT1904 — `sansNouvelle` = jours servis par la synthèse : une ligne « à
-// surveiller » de plus, sauf si l'état est déjà « à régler » ou le dit déjà.
+// ACHT1904 — `sansNouvelle` = jours servis par la synthèse : la ligne « à
+// surveiller » de la maquette. Elle prend la place d'un état « tout va bien »
+// (une seule ligne, comme la maquette), s'ajoute à un autre fait « à surveiller »
+// servi, et se tait si l'état est déjà « à régler » ou le dit déjà.
 export function EtatCarte({ inst, sansNouvelle }) {
   const etat = inst.etat_carte
   const retard = libelleRetard(inst.retard)
@@ -370,7 +380,7 @@ export function EtatCarte({ inst, sansNouvelle }) {
   const relance = Number.isInteger(sansNouvelle) && niveau !== 'a_regler' && !/sans nouvelle/i.test(etat?.libelle ?? '')
     ? `Client sans nouvelle depuis ${sansNouvelle} jour${sansNouvelle > 1 ? 's' : ''}` : null
   return (<>
-    {phrase && <LigneEtat niveau={niveau} phrase={phrase} />}
+    {phrase && !(relance && niveau !== 'a_surveiller') && <LigneEtat niveau={niveau} phrase={phrase} />}
     {relance && <LigneEtat niveau="a_surveiller" phrase={relance} />}
   </>)
 }
@@ -472,8 +482,11 @@ const allerA = (cle) => document.getElementById(`cte-col-${cle}`)?.scrollIntoVie
 
 // ACHT1400 — cadre commun à « Par étape » et « Liste » : titre, filtres à pastilles,
 // sélecteur de vue, message « rien à montrer » et pied (légende, lien « Tableau »).
-export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTous, onVue, restreint = false, bandeau, aide, children }) {
-  const [filtre, setFiltre] = useState('tous')
+export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTous, onVue, restreint = false, bandeau, aide, children, filtre: filtreImpose, onFiltre }) {
+  // La page tient la pastille pour qu'elle suive les vues ; sans elle, état local.
+  const [filtreLocal, setFiltreLocal] = useState('tous')
+  const filtre = filtreImpose ?? filtreLocal
+  const setFiltre = onFiltre ?? setFiltreLocal
   const colonnes = useMemo(() => {
     const prets = new Set((synthese?.prets_a_poser?.chantiers ?? []).map((c) => c.installation_id))
     const garde = FILTRES.find((f) => f.cle === filtre)?.garde ?? (() => true)
@@ -513,7 +526,7 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
         </div>
         {onVue && (
           <div role="group" aria-label="Choisir la vue" className="cte-vues">
-            {VUES.map((choix) => {
+            {(synthese?.positions?.some(estSituee) ? [...VUES, VUE_CARTE] : VUES).map((choix) => {
               const { value, label, Icone } = choix
               return (
                 <button key={value} type="button" aria-pressed={value === vue} onClick={() => onVue(value)}>
@@ -544,7 +557,7 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
   )
 }
 
-export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false, sautDirecteur = false }) {
+export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false, sautDirecteur = false, filtre, onFiltre }) {
   const prefersReducedMotion = usePrefersReducedMotion()
   const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus, sautDirecteur)
   const [clotureOuverte, setClotureOuverte] = useState(false)
@@ -554,7 +567,7 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
     </span>
   )
   return (
-    <CadreTousLesChantiers vue="etape" items={items} synthese={synthese} mine={mine} onMine={onMine}
+    <CadreTousLesChantiers vue="etape" items={items} synthese={synthese} mine={mine} onMine={onMine} filtre={filtre} onFiltre={onFiltre}
       onTous={onTous} onVue={onVue} restreint={restreint} bandeau={<BandeauRefus msg={refusMsg} />} aide={aide}>
       {({ colonnes, actif, sansNouvelle }) => {
         const comptes = actif ? comptesAffiches(colonnes) : null

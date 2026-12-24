@@ -389,6 +389,17 @@ describe('Carte et ligne · ACHT1904 : client sans nouvelle', () => {
       expect(screen.queryByText(phrase)).toBeNull()
     })
 
+    it('état « tout va bien » : la ligne sans nouvelle le remplace, une seule ligne comme la maquette', () => {
+      const { container } = render(rendu({ ...chantier, etat_carte: { niveau: 'tout_va_bien', libelle: 'Matériel commandé' } }, liste(9)))
+      expect(container.querySelectorAll('.cte-etat')).toHaveLength(1)
+      expect(container.querySelector('.cte-etat')).toHaveClass('cte-etat--a_surveiller')
+    })
+
+    it('autre fait « à surveiller » servi : les deux lignes restent', () => {
+      const { container } = render(rendu({ ...chantier, etat_carte: { niveau: 'a_surveiller', libelle: 'Matériel en route, livraison 22 déc.' } }, liste(9)))
+      expect(container.querySelectorAll('.cte-etat--a_surveiller')).toHaveLength(2)
+    })
+
     it('la phrase servie dit déjà « sans nouvelle » : pas de doublon', () => {
       render(rendu({ ...chantier, etat_carte: { niveau: 'a_surveiller', libelle: 'Client sans nouvelle depuis 9 jours' } }, liste(9)))
       expect(screen.getAllByText(phrase)).toHaveLength(1)
