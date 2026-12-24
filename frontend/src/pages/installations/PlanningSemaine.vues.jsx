@@ -7,7 +7,7 @@ import installationsApi from '../../api/installationsApi'
 import RechercheAilleurs from './PlanningRecherche'
 import { Spinner } from '../../ui'
 import {
-  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, attenteClient, remedesDe, rangerBande, place, conflitsDe, cleLigne, alerteConflit, causesDe,
+  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, attenteClient, remedesDe, rangerBande, place, conflitsDe, cleLigne, alerteConflit, causesDe, raisonRemede,
 } from './PlanningSemaine.helpers'
 
 // La carte (Leaflet) est un gros module : chargée à la demande, comme « Ma tournée ».
@@ -204,7 +204,7 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
     }
     if (g.propose) {
       return (
-        <div key={`p${g.propose.installation_id}`} className="pl-rang pl-propose" data-du={jours[g.debut].date} data-au={jours[g.fin].date}>
+        <div key={`p${g.propose.installation_id}`} title={raisonRemede(g.propose)} className="pl-rang pl-propose" data-du={jours[g.debut].date} data-au={jours[g.fin].date}>
           <span className="pl-propose__titre">{`Proposé ici : ${g.propose.client}`}</span>
           {g.propose.jalon && <span className="pl-propose__qui">{`après ${g.propose.jalon.type === 'raccordement' ? 'son raccordement' : 'sa mise en service'} du ${abrege(g.propose.jalon.date)} ${quantieme(g.propose.jalon.date)}`}</span>}
           {g.propose.nom_personne && eq.technicien_id == null && <span className="pl-propose__qui">{`avec ${g.propose.nom_personne}`}</span>}

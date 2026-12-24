@@ -46,7 +46,7 @@ import { toastWithUndo } from '../../lib/toast'
 import { formatDate } from '../../lib/format'
 import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import {
-  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, phraseConflit, causesDe,
+  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonRemede, phraseConflit, causesDe,
   refusServeur,
 } from './PlanningSemaine.helpers'
 import { Alerte, BandeEquipe, Coche, Nuage, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
@@ -1612,7 +1612,7 @@ export function PlanningSemaine() {
             <p className="pl-conflit__texte">{conflit.genre === 'absence'
               ? `${majuscule(conflit.absence.libelle ?? conflit.absence.type_libelle ?? 'Indisponible')} : la pose de ${conflit.poses.map((c) => c.client).join(' et ')} tombe ce jour-là. Changez sa date ou son équipe.`
               : remede
-              ? `Décaler ${remede.client} au ${dateLongue(remede.date)} avec ${[remede.nom_personne?.trim() || remede.technicien_nom, remede.equipe_nom && `(${remede.equipe_nom})`].filter(Boolean).join(' ')} : premier créneau libre trouvé.`
+              ? `Décaler ${remede.client} au ${dateLongue(remede.date)} avec ${[remede.nom_personne?.trim() || remede.technicien_nom, remede.equipe_nom && `(${remede.equipe_nom})`].filter(Boolean).join(' ')}. ${raisonRemede(remede)}`
               : 'Aucun créneau libre trouvé dans les jours qui suivent : choisissez une date sur la fiche du chantier.'}</p>
             {remede?.jalon && <p className="pl-conflit__texte">{`Attention : ${remede.jalon.type === 'raccordement' ? 'son raccordement est fixé' : 'sa mise en service est fixée'} au ${dateLongue(remede.jalon.date)}, avant cette pose.`}</p>}
             {conflit.genre === 'absence' && peutPlanifier && conflit.poses[0].peut_modifier !== false && (

@@ -271,7 +271,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(lignes).toContain('Équipe Youssef0jour · congé ven. 25')
     const barre = document.querySelectorAll('.pl-charge__barre')[lignes.indexOf('Équipe Youssef0jour · congé ven. 25')]
     expect([...barre.children].map((b) => b.getAttribute('data-etat'))).toEqual(['libre', 'libre', 'libre', 'libre', 'indisponible', 'libre'])
-    expect(screen.getByText(/avec Karim Bennis \(Équipe Karim\) : premier créneau libre trouvé\./)).toBeInTheDocument()
+    expect(screen.getByText(/avec Karim Bennis \(Équipe Karim\)\. Pourquoi : Karim Bennis n’a ni chantier ni absence ce jour-là, et fait partie des moins chargés/)).toBeInTheDocument()
     expect(d.legende.length).toBeGreaterThan(0)
     expect([...document.querySelectorAll('.pl-legende > span')].map((e) => e.textContent)).toEqual(d.legende.map((l) => l.libelle))
     expect([...document.querySelectorAll('.pl-legende__forme')].map((e) => e.getAttribute('data-forme'))).toEqual(d.legende.map((l) => l.cle))
