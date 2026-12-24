@@ -13,7 +13,7 @@ from __future__ import annotations
 from .production import cle_de_module, cle_de_pan, numeros_des_modules
 
 __all__ = ['rangs_affiches', 'depart_du_pan', 'numeros_affiches',
-           'numeros_des_pans', 'numeroter_modules']
+           'numeros_des_pans', 'numeroter_modules', 'numero_de_ligne']
 
 
 def rangs_affiches(numeros, depart=1):
@@ -71,3 +71,12 @@ def numeroter_modules(table, pans):
     for ligne in table:
         ligne['numero_affiche'] = affiches.get(ligne['module'])
     return table
+
+
+def numero_de_ligne(ligne):
+    """Le numéro à ÉCRIRE pour une ligne de la table : ``numero_affiche`` ;
+    sur une ligne qui n'en porte pas (résultat rangé avant), celui de la clé."""
+    if ligne.get('numero_affiche') is not None:
+        return ligne['numero_affiche']
+    reste = str(ligne.get('module') or '').rpartition('#')[2]
+    return int(reste) if reste.isdigit() else None

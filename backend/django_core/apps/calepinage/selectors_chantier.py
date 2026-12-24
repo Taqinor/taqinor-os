@@ -7,6 +7,7 @@ une écriture, jamais un statut, jamais un montant.
 from .selectors import (
     calepinage_du_devis, calepinage_retenu_pour_devis, resultat_servi,
 )
+from .services.numeros_panneaux import numero_de_ligne
 
 MOTIF_CONCEPTION_CHANGEE = (
     'La conception a changé depuis l\'acceptation du devis : le plan de pose '
@@ -91,12 +92,6 @@ OMISSION_SANS_CHAINE = ('Électrique non chaîné : aucun ordre de chaîne à '
                         'contrôler')
 
 
-def _numero(module):
-    """Le n° d'un module dans son pan (``'z1#3'`` -> 3), sinon None."""
-    reste = str(module or '').rpartition('#')[2]
-    return int(reste) if reste.isdigit() else None
-
-
 def _tronc_de_pan(pan, numeros):
     pan = str(pan or '').strip()
     pan = pan[4:].strip() if pan.lower().startswith('pan ') else pan
@@ -112,13 +107,15 @@ def _tronc_de_pan(pan, numeros):
 
 def _libelle_de_chaine(chaine, lignes):
     """« Chaîne 1 : 12 modules, du n°1 au n°12 du pan Sud, … » — l'ordre est
-    celui de l'affectation publiée, jamais retrié."""
+    celui de l'affectation publiée, jamais retrié. Le numéro d'un panneau est le
+    ``numero_affiche`` de la table (``services/numeros_panneaux.py``), celui du
+    plan de pose ; la clé ``<pan>#<n>`` n'est qu'un identifiant."""
     troncs = []
     for ligne in lignes:
         if troncs and troncs[-1][0] == ligne.get('pan'):
-            troncs[-1][1].append(_numero(ligne.get('module')))
+            troncs[-1][1].append(numero_de_ligne(ligne))
         else:
-            troncs.append((ligne.get('pan'), [_numero(ligne.get('module'))]))
+            troncs.append((ligne.get('pan'), [numero_de_ligne(ligne)]))
     morceaux = [_tronc_de_pan(pan, numeros) for pan, numeros in troncs]
     texte = 'Chaîne %s : %d modules, %s, dans l\'ordre de l\'affectation ' \
         'publiée' % (lignes[0].get('chaine_affichee', chaine), len(lignes), ' puis '.join(morceaux))

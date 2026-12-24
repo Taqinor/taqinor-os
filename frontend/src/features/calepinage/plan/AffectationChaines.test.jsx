@@ -846,7 +846,10 @@ describe('AffectationChaines (CALX16) — la chaîne la plus faible', () => {
     expect(screen.getByTestId('calx16-chaine'))
       .toHaveTextContent(`chaîne ${designee.chaine}`)
     expect(screen.getByTestId('calx16-chaine')).toHaveTextContent(designee.pan)
-    expect(screen.getByTestId('calx16-module')).toHaveTextContent(designee.module)
+    // D-ACAL-315 — l'écran nomme le panneau par son numéro, jamais par son identifiant.
+    expect(screen.getByTestId('calx16-module'))
+      .toHaveTextContent(`Module le plus mal exposé : n°${screen.getByTestId(`cal234-module-${designee.module}`).textContent.trim()}`)
+    expect(screen.getByTestId('calx16-module')).not.toHaveTextContent(designee.module)
     expect(screen.getByTestId('calx16-methode')).toHaveTextContent(designee.methode)
     // Le module de la chaîne désignée porte le repère ; un module d'un autre
     // pan ne le porte pas.

@@ -1085,7 +1085,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
               </span>
             </p>
             <p className="text-muted-foreground" data-testid="calx16-module">
-              {`Module le plus mal exposé : ${chaineFaible.module}`}
+              {`Module le plus mal exposé : n°${lignes.find((l) => l.module === chaineFaible.module)?.numero_affiche ?? chaineFaible.module.split('#').pop()}`}
               {chaineFaible.acces_solaire === null
                 || chaineFaible.acces_solaire === undefined
                 ? ''

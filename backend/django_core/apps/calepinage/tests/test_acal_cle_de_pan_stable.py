@@ -27,6 +27,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.test import SimpleTestCase
 
 from apps.calepinage.models import Calepinage
+from apps.calepinage.selectors_chantier import _libelle_de_chaine
 from apps.calepinage.services.cables import longueur_dc
 from apps.calepinage.services.chaines import (
     affectation, bloc_electrique, concevoir_par_pan, verdict_affectation,
@@ -428,3 +429,11 @@ class NumerosDePanneauSansTrouTest(SimpleTestCase):
         self.assertEqual(panneau_en_clair('zA#24', conception.pans), 'le panneau n°4 du pan « Sud »')
         # Un panneau RETIRÉ n'a plus de numéro : son ancien désignerait un autre module.
         self.assertEqual(panneau_en_clair('zA#4', conception.pans), 'un panneau retiré du pan « Sud »')
+
+    def test_la_fiche_de_pose_du_chantier_dit_les_numeros_du_plan(self):
+        table = affectation(_conception(self.document))
+        plan = sorted(m['numero'] for m in _modules_du_plan(self.document, self.geometrie)
+                      if m['module'].startswith('zA#'))
+        sud = [ligne for ligne in table if ligne['module'].startswith('zA#')]
+        self.assertIn('4 modules, du n°%d au n°%d du pan Sud' % (plan[0], plan[-1]),
+                      _libelle_de_chaine(1, sud))

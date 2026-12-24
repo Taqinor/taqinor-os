@@ -18,7 +18,7 @@ import { join } from 'node:path'
 const CONTRAT = documentContrat('calepinage', 'calepinage_troncons')
 
 vi.mock('../../../api/calepinageApi', () => ({
-  default: { calepinages: { troncons: vi.fn(), layout: vi.fn(), entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn(), explications: vi.fn() } },
+  default: { calepinages: { troncons: vi.fn(), layout: vi.fn(), entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn(), explications: vi.fn(), resultat: vi.fn() } },
 }))
 
 import calepinageApi from '../../../api/calepinageApi'
@@ -285,6 +285,24 @@ describe('CheminementCables (CALX229)', () => {
     const point = await screen.findByTestId('acal641-point-z1')
     expect(point).toHaveValue('1')
     expect(point.selectedOptions[0]).toHaveTextContent('Module n° 2')
+  })
+
+  it('D-ACAL-315 : le point de collecte nomme les panneaux par le numéro servi, pas par l’identifiant', async () => {
+    servir(CONTRAT.exemple)
+    calepinageApi.calepinages.layout.mockResolvedValue({ data: {
+      roof_layout: { zones: [{ id: 'z1', label: 'Pan Sud', geometry: { panels: [{ n: 2, cx: 0.5, cy: 0.5 }, { n: 13, cx: 2.4, cy: 1.1 }] } }] },
+      empreinte_document: 'E0',
+    } })
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { entree: {} } })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { electrique: { affectation: [
+      { module: 'z1#2', numero_affiche: 1 }, { module: 'z1#13', numero_affiche: 2 },
+    ] } } })
+
+    rendre()
+
+    const point = await screen.findByTestId('acal641-point-z1')
+    await waitFor(() => expect([...point.options].map((o) => o.textContent))
+      .toEqual(['— non choisi —', 'Module n° 1', 'Module n° 2']))
   })
 
   it('lecture seule (lot 69) : ni tracé proposé, ni parcours de pan modifiable', async () => {

@@ -31,6 +31,14 @@ export default function ParcoursDuPan({ calepinageId, troncons = [], lectureSeul
     .then((res) => setLecture(res?.data ?? {}))
     .catch(() => setLecture(null)), [calepinageId])
   useEffect(() => { lire() }, [lire])
+  // D-ACAL-315 — les panneaux se nomment par le numéro SERVI ; sans table lue, par leur identifiant.
+  const [numeros, setNumeros] = useState(null)
+  useEffect(() => {
+    Promise.resolve()
+      .then(() => calepinageApi.calepinages.resultat(calepinageId))
+      .then((res) => setNumeros(new Map((res?.data?.electrique?.affectation ?? []).map((l) => [l.module, l.numero_affiche]))))
+      .catch(() => setNumeros(null))
+  }, [calepinageId])
   const { ecrire, enCours, conflits, garder, recharger } = useEcritureElectrique(calepinageId, {
     relire: () => { setChoix({}); return lire() },
   })
@@ -111,7 +119,7 @@ export default function ParcoursDuPan({ calepinageId, troncons = [], lectureSeul
                 onChange={(e) => poser(cle, 'module', e.target.value)}
                 className="h-11 border border-border bg-background px-2 text-sm text-foreground">
                 <option value="">— non choisi —</option>
-                {zone.geometry.panels.map((p, i) => <option key={p.n ?? i} value={i}>{`Module n° ${p.n ?? i + 1}`}</option>)}
+                {zone.geometry.panels.map((p, i) => <option key={p.n ?? i} value={i}>{`Module n° ${numeros?.get(`${cle}#${p.n ?? i + 1}`) ?? p.n ?? i + 1}`}</option>)}
               </select>
             </label>
           </div>
