@@ -81,8 +81,12 @@ function rangerPieces(pieces, inst) {
     } else if (horsCompte(p)) {
       autres.push({ cle: p.type, libelle: p.libelle, coche: false, sans: true, droite: 'non concerné' })
     } else {
-      const ligne = { compte: p.obligatoire !== false, cle: p.type, libelle: p.type === 'as_built' ? "Schéma de l'installation" : p.libelle, coche: !!p.present,
-        droite: p.present ? (p.reference || null) : (p.obligatoire ? 'manque' : 'facultatif'), sous: p.present ? null : (p.detail || null) }
+      // RC8-5 — devant le client, le nom d'une norme n'est pas un titre : les mots du client d'abord, la norme en petit.
+      const norme = /\b(IEC|NF|EN)\s?[\d-]+\b/.exec(p.libelle || '')?.[0] ?? null
+      const libelle = p.type === 'as_built' ? "Schéma de l'installation" : p.type === 'commissioning' ? "Certificat des essais de l'installation" : p.libelle
+      const ligne = { compte: p.obligatoire !== false, cle: p.type, libelle, coche: !!p.present,
+        droite: p.present ? (p.reference || null) : (p.obligatoire ? 'manque' : 'facultatif'),
+        sous: (p.present ? null : (p.detail || null)) || (p.type === 'commissioning' && norme ? `norme ${norme}` : null) }
       if (p.type === 'as_built' || p.type === 'garanties') principales.push(ligne)
       else autres.push(ligne)
     }
