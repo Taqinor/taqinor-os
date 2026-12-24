@@ -1317,3 +1317,26 @@ describe('BoutonDevis — attente et succès', () => {
     ])
   })
 })
+
+describe('FERMETURE — en mode Guidé, les écrans de la coque disent la raison de l’atelier', () => {
+  const PHRASE = 'Devis DEV-A accepté : révisez-le.'
+  const accepte = { ...CTX, modifiable: false, raison_lecture_seule: PHRASE, revision_possible: true }
+  const monter = (recherche, ecranProps) => render(
+    <MemoryRouter initialEntries={[`/calepinage/1${recherche}`]}>
+      <Routes><Route path="/calepinage/:id" element={(
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+          carte={<div />} ecranProps={ecranProps} />
+      )} /></Routes>
+    </MemoryRouter>,
+  )
+  const fermeEn = (contexte) => ({ contexte, lectureSeule: true, outilsFermes: true })
+  afterEach(cleanup)
+
+  it.each(['approbation', 'affectation', 'raccordement', 'versions', 'releve', 'reprise-visite'])(
+    '« %s », devis accepté : l’infobulle des boutons fermés porte la raison, jamais la phrase générique', async (onglet) => {
+      monter(`?onglet=${onglet}`, fermeEn(accepte))
+      const motives = await screen.findAllByTitle((t) => t.startsWith(PHRASE), {}, { timeout: 8000 })
+      expect(motives.length).toBeGreaterThan(0)
+      expect(screen.queryAllByTitle(/la conception ne peut pas être modifiée/)).toHaveLength(0)
+    }, 20_000)
+})
