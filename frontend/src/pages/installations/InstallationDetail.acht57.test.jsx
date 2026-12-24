@@ -56,11 +56,12 @@ vi.mock('../../api/crmApi', async () => (await import('../../test/selectNatif'))
 vi.mock('../../api/ventesApi', async () => (await import('../../test/selectNatif')).ventesApiMock)
 
 const renderDetail = (row) => renderInstallationDetail({ ...row })
-// Passe-outre du directeur (03/12/2026) — `useEstDirecteur` : rôle fin portant
-// `journal_activite_voir` ; l'Administrateur à rôle fin ne l'est pas.
+// Passe-outre du directeur (03/12/2026) — le Directeur porte le droit dédié
+// `passe_outre_directeur` (APOD17), que `useEstDirecteur` lira (APOD2), et « Voir le
+// journal », lu d'ici là ; l'Administrateur à rôle fin ne porte ni l'un ni l'autre.
 const CODES_CHANTIER = ['installation_gerer', 'intervention_gerer', 'equipement_gerer']
 const AUTH_EQUIPE = { role: 'admin', role_nom: 'Administrateur', permissions: CODES_CHANTIER }
-const AUTH_DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: [...CODES_CHANTIER, 'journal_activite_voir'] }
+const AUTH_DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: [...CODES_CHANTIER, 'passe_outre_directeur', 'journal_activite_voir'] }
 
 beforeEach(() => {
   db[1] = { id: 1, reference: 'CH-1', statut: 'materiel_commande', annule: false, notes: '' }
