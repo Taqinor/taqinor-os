@@ -60,6 +60,7 @@ const GESTES = {
   imprimer_chargement: fiche,
   fixer_reception: (id) => `${RECEPTION}?id=${id}`,
   donner_nouvelles: fiche,
+  voir_fiche: fiche,
   envoyer_rappel_whatsapp: fiche,
   facturer_etape: fiche,
   demander_acompte: fiche,
@@ -70,7 +71,7 @@ const PLANIFIER = new Set(['replanifier_prevenir', 'fixer_date_pose'])
 // équipe. « Fixer la réception » : le mot du serveur, de la fiche et de la maquette (verdict 4).
 // Le client est déjà nommé par la ligne : le bouton ne le redit pas (285 px de large sinon).
 const LIBELLES = { pose_sans_equipe: 'Choisir le technicien', pose_a_confirmer: 'Confirmer la pose' }
-const libelleDe = (l) => l.bouton && (LIBELLES[l.genre] ?? l.bouton)
+const libelleDe = (l) => l.bouton && ((!l.lecture && LIBELLES[l.genre]) || l.bouton)
 const clientDe = (l) => (l.titre ? l.titre.split(' — ')[0] : l.reference)
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
@@ -204,9 +205,15 @@ function BoutonRegler({ l, vers, or, jour, onFait }) {
   return <Link to={vers} state={DEPUIS_ICI} className={classe}>{libelleDe(l)}</Link>
 }
 
-/* AUJ-4 — un manque servi SANS bouton (lecteur sans `achats_commander`) : la ligne la plus
-   urgente ne reste pas une impasse, elle mène à la liste des manques. Commander reste au droit. */
-const sansImpasse = (l) => (l.genre === 'manque' && !l.bouton ? { ...l, bouton: 'Voir les manques', geste: 'voir_manques' } : l)
+/* AUJ-4, AU5-2 — une ligne servie SANS bouton (lecteur sans le droit du geste) n'est pas une
+   impasse : elle mène à l'écran où le fait se lit. Le geste, lui, reste au droit. */
+const SANS_DROIT = {
+  manque: { bouton: 'Voir les manques', geste: 'voir_manques' },
+  pose_sans_equipe: { bouton: 'Ouvrir le planning', geste: 'ouvrir_planning' },
+  pose_a_deplacer: { bouton: 'Ouvrir le planning', geste: 'ouvrir_planning' },
+  pose_a_confirmer: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
+}
+const sansImpasse = (l) => (!l.bouton && SANS_DROIT[l.genre] ? { ...l, ...SANS_DROIT[l.genre], lecture: true } : l)
 
 /* Verdict 2 (1), choix de l'orchestrateur du 24/12 — l'argent dû tient en UNE ligne (nombre
    et total servis), ses tranches à un clic. `null` : rien de dû, ou montant non servi à ce
