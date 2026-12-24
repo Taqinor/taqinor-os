@@ -543,9 +543,13 @@ function heurePassee(t, lueA) {
   return Boolean(lueA && t.arrivee_prevue) && t.arrivee_prevue < `${String(lueA.getHours()).padStart(2, '0')}:${String(lueA.getMinutes()).padStart(2, '0')}`
 }
 
+// Heure passée, retour, fin : le dernier fait réel, dans les mots du serveur (`etat_libelle`).
+const faitReel = (x) => (x.etat_libelle ? x.etat_libelle[0].toUpperCase() + x.etat_libelle.slice(1) : null)
+
 function etatEquipe(t, lueA) {
   if (t.statut === 'sur_site') return `Sur site${t.depuis ? ` depuis ${t.depuis}` : ''}`
   const passee = heurePassee(t, lueA)
+  if (!t.arrivee_prevue && faitReel(t)) return faitReel(t)
   if (t.statut === 'pas_parti') return passee ? `Prévue à ${t.arrivee_prevue}, pas encore partie` : 'Pas encore partie'
   if (t.statut === 'rentre') return 'Rentrée au dépôt'
   if (!t.arrivee_prevue) return 'En route'
@@ -582,7 +586,7 @@ function Equipe({ t, lueA }) {
           <span className="ch-auj__fort">{t.equipe || 'Équipe à renseigner'}{entier(t.nb_poseurs) && t.nb_poseurs > 0 ? ` · ${t.nb_poseurs} ${pluriel(t.nb_poseurs, 'poseur')}` : ''}</span>
           <Link to={fiche(t.installation_id)} state={DEPUIS_ICI} className="ch-auj__detail ch-auj__lien-discret">{sousTitre}</Link>
         </div>
-        <span className="ch-auj__etat" data-statut={t.statut}>{etat}</span>
+        <span className="ch-auj__etat" data-statut={t.statut} data-long={etat.length > 30 ? 'oui' : undefined}>{etat}</span>
       </div>
       {mesures && ck ? (
         <div className="ch-auj__progression" role="img" aria-label={`Check-list du jour : ${ck.faits} points sur ${ck.total}`}>
@@ -601,7 +605,7 @@ const ventSeul = (m) => Array.isArray(m.causes) && m.causes.includes('vent') && 
 
 function Terrain({ terrain, equipes, meteo, voirPlanning, lueA }) {
   const dehors = new Set(terrain.map((t) => t.equipe))
-  const restees = equipes.filter((e) => !dehors.has(e.nom) && (e.statut === 'indisponible' || e.statut === 'dispo'))
+  const restees = equipes.filter((e) => !dehors.has(e.nom) && ['indisponible', 'dispo', 'rentre', 'terminee'].includes(e.statut))
   return (
     <section className="ch-auj__panneau ch-auj__terrain" aria-label="Sur le terrain aujourd'hui">
       <h2 className="ch-auj__titre">Sur le terrain aujourd&apos;hui</h2>
@@ -618,7 +622,7 @@ function Terrain({ terrain, equipes, meteo, voirPlanning, lueA }) {
               <span className="ch-auj__detail">
                 {e.statut === 'indisponible'
                   ? `Pas de chantier : ${motifEquipe(e) ? `${motifEquipe(e)}${e.jusquau ? ' inclus' : ''}` : `indisponible, motif ${A_RENSEIGNER}`}`
-                  : 'Pas de chantier aujourd\'hui'}
+                  : e.statut === 'dispo' ? 'Pas de chantier aujourd\'hui' : faitReel(e) ?? (e.statut === 'rentre' ? 'Rentrée au dépôt' : 'Travail terminé')}
               </span>
             </div>
             {voirPlanning ? <Link to={PLANNING} className="ch-auj__lien-action">Voir le planning</Link> : null}
@@ -871,15 +875,15 @@ function phraseEquipes(eq, terrain) {
   const indispo = detail.filter((e) => e.statut === 'indisponible')
   if (indispo.length) return indispo.map((e) => `${e.nom} : ${motifEquipe(e) || `indisponible, motif ${A_RENSEIGNER}`}`).join(' · ')
   if (eq.total === 0) return 'Aucune équipe active'
-  const libres = detail.filter((e) => e.equipe_id && e.statut === 'dispo')
+  const libres = detail.filter((e) => e.equipe_id && ['dispo', 'rentre', 'terminee'].includes(e.statut))
   if (!libres.length) return eq.total > 0 && eq.sorties >= eq.total ? 'Toutes les équipes sont sorties' : null
   const de = (garde) => new Set(terrain.filter(garde).map((t) => t.equipe))
   // La tuile s'appelle « Équipes sorties » : les noms seuls, pour tenir en deux lignes.
-  const [attendues, rentrees] = [de(() => true), de((t) => t.statut === 'rentre')]
+  const [attendues, revenues] = [de(() => true), de((t) => t.statut === 'rentre')]
+  const quoi = (e) => (e.statut !== 'dispo' ? e.statut : revenues.has(e.nom) ? 'rentre' : attendues.has(e.nom) ? 'attendue' : 'libre')
   const dire = (es, suite) => (es.length ? `${enMots(es.map((e) => e.nom.replace(/^Équipe /, '')))} : ${suite(es.length > 1 ? 's' : '')}` : null)
-  return [dire(libres.filter((e) => !attendues.has(e.nom)), () => 'sans chantier'),
-    dire(libres.filter((e) => rentrees.has(e.nom)), (s) => `rentrée${s}`),
-    dire(libres.filter((e) => attendues.has(e.nom) && !rentrees.has(e.nom)), (s) => `pas encore partie${s}`)].filter(Boolean).join(' · ')
+  return [['libre', () => 'sans chantier'], ['terminee', () => 'travail terminé'], ['rentre', (s) => `rentrée${s}`], ['attendue', (s) => `pas encore partie${s}`]]
+    .map(([cle, suite]) => dire(libres.filter((e) => quoi(e) === cle), suite)).filter(Boolean).join(' · ')
 }
 
 /* AU4-10 — prêt à poser = rien ne manque, daté ou non : les deux listes servies par le même verdict

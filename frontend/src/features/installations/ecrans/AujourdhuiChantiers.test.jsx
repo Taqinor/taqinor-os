@@ -879,6 +879,21 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(etat(new Date(2026, 11, 18, 8, 50), 'pas_parti')).toBe('Pas encore partie')
   })
 
+  it('AU7-1, AU7-3 — le dernier fait réel servi : arrivée non notée, rentrée, travail terminé', () => {
+    const d = exemple()
+    Object.assign(d.sur_le_terrain[1], { statut: 'en_route', arrivee_prevue: null, etat_libelle: 'en route depuis 08:35, attendue à 09:00, pas d\'arrivée notée' })
+    d.equipes_sorties = { sorties: 1, total: 3, detail: [
+      { equipe_id: 2, nom: 'Équipe Youssef', statut: 'en_route' },
+      { equipe_id: 1, nom: 'Équipe Hamza', statut: 'rentre', etat_libelle: 'rentrée à 12:44' },
+      { equipe_id: 3, nom: 'Équipe Karim', statut: 'terminee', etat_libelle: 'travail terminé' }] }
+    const { container } = rendre(d)
+    expect(container.querySelector('.ch-auj__etat[data-statut="en_route"]').textContent).toBe('En route depuis 08:35, attendue à 09:00, pas d\'arrivée notée')
+    expect(screen.getByRole('region', { name: 'Équipes sorties' }).querySelector('.ch-auj__pied').textContent).toBe('Karim : travail terminé · Hamza : rentrée')
+    const libre = [...container.querySelectorAll('.ch-auj__equipe--libre')].map((x) => x.textContent)
+    expect(libre).toHaveLength(1) // Hamza a déjà sa carte du jour
+    expect(libre[0]).toContain('Travail terminé')
+  })
+
   it('« Replanifier » s\'ouvre sur la journée à déplacer que la semaine affiche ; sans journée à venir, la date reste à choisir', async () => {
     const d = exemple()
     const ouvrir = async () => {
