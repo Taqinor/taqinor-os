@@ -28,6 +28,7 @@ from .chaines import COULEUR_NON_AFFECTE
 from .planche_chaines import _boite_du_texte, ecarter_du_cadre, reporter_hors_du_cadre
 from .planche_mentions import (
     NOMS_D_OBSTACLES, _coins_d_obstacle, _cotes_d_obstacle, _dessin_d_obstacle, _noms_des_obstacles,
+    _texte_de_degagement, annoter_degagements,
 )
 from .planche import (
     GRIS_PAN, GRIS_TEXTE, MENTION_NON_CHAINE, NOIR, ORANGE,
@@ -824,7 +825,7 @@ def _cotes_des_obstacles(pan, obstacles):
             texte += ' ; aux bords : ' + ', '.join(
                 '%s %s' % (cote, texte_de_longueur(m['distance']))
                 for cote, m in distances.items())
-        lignes.append((None, texte))
+        lignes.append((None, ' ; '.join(t for t in (texte, _texte_de_degagement(obstacle)) if t)))
     reste = len(obstacles) - _OBSTACLES_COTES_MAXI
     if reste > 0:
         lignes.append((None, 'Autres obstacles non cotés ici : %d' % reste))
@@ -1070,12 +1071,12 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
                '\n'.join(corps)))
 
 
-def _svgs_de_pans(roof_layout, affectation, *, pied='', fixation=None):
+def _svgs_de_pans(roof_layout, affectation, *, pied='', fixation=None, calepinage=None):
     """Les SVG A4, un par pan qui porte un module (liste vide sinon)."""
     from .planche import geometrie_de_planche
 
     try:
-        geometrie = geometrie_de_planche(roof_layout)
+        geometrie = annoter_degagements(calepinage, geometrie_de_planche(roof_layout))
     except PlancheRefusee:
         return []
     pans = geometrie.get('pans') or []
@@ -1109,7 +1110,7 @@ def feuilles_de_pans(calepinage, *, moment=None):
     pied = pied_du_calepinage(calepinage, moment=moment)
     svgs = _svgs_de_pans(getattr(calepinage, 'roof_layout', None),
                          affectation, pied=pied,
-                         fixation=fixation_par_pan(calepinage))
+                         fixation=fixation_par_pan(calepinage), calepinage=calepinage)
     if not svgs:
         return '', ''
     return STYLE_FEUILLE_PAN, ''.join(

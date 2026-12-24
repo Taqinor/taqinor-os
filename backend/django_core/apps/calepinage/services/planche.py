@@ -57,6 +57,7 @@ from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
 from .planche_mentions import (
     _contour_d_obstacle, _date_du_pied, _dessin_d_obstacle, _modules_sur_la_feuille, _noms_des_obstacles,
+    annoter_degagements,
     _noms_des_pans, _pages_de_feuilles, _paginer, _par_chaine, _texte_d_orientation, _versants_est_ouest)
 from .repere_tables import (
     PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
@@ -705,7 +706,7 @@ def _obstacles_du_pan(zone, local, rang_pan):
             'hauteur_m': _nombre(obstacle.get('heightM')),
             'rayon_m': _nombre(obstacle.get('rayonM')) if obstacle.get('forme') == 'cercle' else None,
             'contour_m': _contour_d_obstacle(obstacle, local),
-            'provenance': str(obstacle.get('provenance') or ''),
+            'provenance': str(obstacle.get('provenance') or ''), 'saisie': obstacle,
         })
     return obstacles
 
@@ -1949,6 +1950,8 @@ def _rendre_plan_svg(calepinage, *, contenu=CONTENU_IMPLANTATION, moment=None,
     parcelle devinée.
     """
     geometrie = teinter_geometrie(calepinage, contenu, options.get('affectation'))  # ACAL1726
+    if contenu == CONTENU_POSE:
+        annoter_degagements(calepinage, geometrie)  # G2
     if contenu == CONTENU_MASSE and not geometrie.get('parcelle'):
         raise PlancheRefusee(MOTIF_SANS_PARCELLE, champ='parcelle')
     from .documents.gabarit_document import titre_du_dossier

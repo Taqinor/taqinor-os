@@ -39,7 +39,7 @@ from apps.calepinage.services.planche import (
     PlanDePoseRefuse,
     geometrie_de_planche,
     _lignes_de_chaines, _rendre_plan_pose_svg, svg_de_planche,
-    _verifier_absence_d_argent,
+    _verifier_absence_d_argent, rendre_planche_svg,
 )
 
 from .acal_livrables_helpers import (
@@ -1647,6 +1647,38 @@ def le_trait_croise_la_boite(a, b, boite, marge):
         if boite[0] - marge < x < boite[2] + marge and boite[1] - marge < y < boite[3] + marge:
             return True
     return False
+
+
+class DegagementDesObstaclesTest(SimpleTestCase):
+    """G2 — le plan de pose dessine en pointillé le dégagement autour de chaque obstacle et dit sa valeur, celle de
+    la règle du calcul (``traduction._degagement``) : la propre de l'obstacle, sinon celle du type."""
+
+    def feuilles(self, **obstacle):
+        from apps.calepinage.services.planche_pan import _svgs_de_pans
+
+        layout = layout_six_modules()
+        layout['zones'][0]['obstacles'] = [dict(LAYOUT['zones'][0]['obstacles'][0], **obstacle)]
+        calepinage = FauxCalepinage(roof_layout=layout)
+        a3 = plan_de_pose_svg(calepinage)
+        (a4,) = _svgs_de_pans(layout, [], calepinage=calepinage)
+        return a3, a4, calepinage
+
+    def largeur(self, svg, classe):
+        (points,) = re.findall(r'<polygon class="%s" points="([^"]+)"' % classe, svg)
+        xs = [float(couple.split(',')[0]) for couple in points.split()]
+        return max(xs) - min(xs)
+
+    def test_g2_le_degagement_est_dessine_en_pointille_et_dit(self):
+        for propre, attendu, valeur in (({}, 0.5, '0,50 m'), ({'degagementM': 0.8}, 0.8, '0,80 m')):
+            a3, a4, calepinage = self.feuilles(**propre)
+            for svg in (a3, a4):
+                self.assertIn('dégagement %s' % valeur, texte_de_svg(svg))
+                self.assertRegex(svg, r'<polygon class="degagement" [^>]*stroke-dasharray=')
+                # l'obstacle mesure 1,2 m d'est en ouest.
+                self.assertAlmostEqual(self.largeur(svg, 'degagement') / self.largeur(svg, 'obstacle'),
+                                       (1.2 + 2 * attendu) / 1.2, places=2)
+        # La planche d'implantation (remise avec le devis) ne change pas.
+        self.assertNotIn('degagement', rendre_planche_svg(calepinage, moment=MOMENT))
 
 
 class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
