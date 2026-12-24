@@ -1707,8 +1707,8 @@ def _affectation_obsolete(conception, imposee, *, table=None):
     imposee = tuple(imposee or ())
     if not imposee:
         return []
-    table = table if table is not None else affectation(conception)
-    connus = {ligne['module'] for ligne in table}
+    connus = {ligne['module'] for ligne in (
+        table if table is not None else affectation(conception))}
     pans = {pan.cle_stable for pan in conception.pans}
     obsoletes = []
     for ligne in imposee:
@@ -1718,7 +1718,7 @@ def _affectation_obsolete(conception, imposee, *, table=None):
         pan = module.rsplit('#', 1)[0] if '#' in module else module
         obsoletes.append({
             'module': module,
-            'libelle': panneau_en_clair(module, conception.pans, table),
+            'libelle': panneau_en_clair(module, conception.pans, table or affectation(conception)),
             'motif': (MOTIF_MODULE_INTROUVABLE if pan in pans
                       else MOTIF_PAN_INCONNU),
         })
@@ -1883,8 +1883,7 @@ def verdict_affectation(conception, imposee, *, specs_onduleur=None,
     if not imposee:
         return ()
 
-    table = affectation(conception)
-    refus, pan_par_module = [], {ligne['module']: ligne['pan'] for ligne in table}
+    refus, pan_par_module = [], {ligne['module']: ligne['pan'] for ligne in affectation(conception)}
 
     modules_par_chaine, pans_par_chaine, chaines_par_mppt = {}, {}, {}
     # Revue lot 8 (suite ACAL1720) — ligne ORPHELINE (centre sans module) : obsolète, même si son numéro est porté.
@@ -1907,8 +1906,8 @@ def verdict_affectation(conception, imposee, *, specs_onduleur=None,
                              "corrigez le fichier." % (ligne_csv, module))
                 continue
             refus.append(
-                "Module inconnu du document : %s n'est pas posé sur cette conception — affectation "
-                "obsolète, retirez-la dans l'onglet Affectation." % panneau_en_clair(module, conception.pans, table))
+                "Module inconnu du document : %s n'est pas posé sur cette conception — affectation obsolète, retirez-"
+                "la dans l'onglet Affectation." % panneau_en_clair(module, conception.pans, affectation(conception)))
             continue
         numero = ligne['chaine']
         if numero is None:
