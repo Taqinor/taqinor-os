@@ -65,7 +65,8 @@ def preparations_chantiers(installations, user):
     devis = _devis_de_la_societe(installations)
     etats = etat_vente_map(devis, user) if devis else {}
     faits = faits_des_chantiers(
-        installations, resumes, poses_retenues(installations, jour), jour, etats)
+        installations, resumes, poses_retenues(installations, jour), jour, etats,
+        user=user)
     return {i.pk: _assembler(i, resumes.get(i.pk), etats.get(i.devis_id),
                              faits[i.pk], montants)
             for i in installations}
@@ -143,15 +144,20 @@ def _prochaine(installation, faits, montants):
         return _action_de_pose(installation, date, faits.get('confirmation'), montants, cle)
     elif cle == 'terminer_pose':
         libelle, geste = 'Terminer la pose', 'donner_nouvelles'
+    elif cle == 'mettre_en_service':
+        libelle, geste = phrase, 'ouvrir_planning'
     elif cle == 'fixer_reception':
         libelle, geste = 'Fixer la réception avec le client', 'fixer_reception'
         if installation.date_reception:
             detail = f'Réception notée le {_jour(installation.date_reception)}.'
     elif cle == 'facturer_etape':
-        # Tout est facturé mais pas payé : la phrase de la carte.
+        # La tranche vraiment due, celle de la carte ; à défaut la première
+        # échéance. Déjà facturée mais pas payée : la phrase de la carte.
         echeances = faits['echeances']
-        libelle = f'Facturer : {echeances[0]}' if echeances else phrase
-        detail, geste = f'{phrase}.' if echeances else None, 'facturer_etape'
+        tranche = faits.get('tranche_due') or (echeances[0] if echeances else None)
+        a_facturer = tranche in echeances
+        libelle = f'Facturer : {tranche}' if a_facturer else phrase
+        detail, geste = f'{phrase}.' if a_facturer else None, 'facturer_etape'
     else:
         reserves = faits.get('reserves_ouvertes') or 0
         libelle, geste = 'Clôturer le chantier', None

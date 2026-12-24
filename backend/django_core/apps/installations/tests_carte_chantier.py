@@ -430,8 +430,10 @@ class PhraseDEtatUtileTests(TestCase):
         Reserve.objects.create(company=self.company, installation=reserve,
                                origine='reception', description='Goulotte à reprendre')
         lignes = self._liste()
-        self.assertEqual(lignes[du.pk]['etat_carte'],
-                         {'niveau': 'a_surveiller', 'libelle': 'Solde à encaisser'})
+        # La tranche due est nommée : l'acompte d'un devis accepté.
+        from apps.installations.carte_chantier import cartes_de_la_page
+        self.assertEqual(cartes_de_la_page([du], self.user)[du.pk]['etat_carte'],
+                         {'niveau': 'a_surveiller', 'libelle': 'Acompte à encaisser'})
         self.assertEqual(lignes[reserve.pk]['etat_carte'],
                          {'niveau': 'a_surveiller', 'libelle': '1 réserve ouverte'})
         self.assertEqual(lignes[rien.pk]['etat_carte'],
@@ -528,6 +530,89 @@ class PhraseDEtatUtileTests(TestCase):
             ajouter()
         avec_2 = compter()
         self.assertGreater(avec_2, 0)
+        for _ in range(4):
+            ajouter()
+        self.assertEqual(avec_2, compter())
+
+    def test_fiche_lit_l_etat_de_la_carte_jamais_a_l_heure_si_a_regler(self):
+        """Omar Tazi — pose datée sans acompte : pas en retard, mais « à
+        régler » sur la carte ; la fiche ne lisait que ``retard`` et disait
+        « À l'heure ». Échoue sans ``etat_de_la_fiche``, la source commune."""
+        from apps.installations.carte_chantier import etat_de_la_fiche
+        bientot = timezone.localdate() + datetime.timedelta(days=5)
+        en_retard = timezone.localdate() - datetime.timedelta(days=2)
+        a_regler, tardif = self._chantier(), self._chantier()
+        Installation.objects.filter(pk=a_regler.pk).update(date_pose_prevue=bientot)
+        Installation.objects.filter(pk=tardif.pk).update(date_pose_prevue=en_retard)
+        lignes = self._liste()
+        self.assertFalse(lignes[a_regler.pk]['retard']['en_retard'])
+        self.assertEqual(lignes[a_regler.pk]['etat_carte']['niveau'], 'a_regler')
+        self.assertTrue(lignes[tardif.pk]['etat_carte']['libelle'].startswith('En retard de '))
+        for pk in (a_regler.pk, tardif.pk):
+            self.assertEqual(etat_de_la_fiche(Installation.objects.get(pk=pk), self.user),
+                             lignes[pk]['etat_carte'])
+
+    def _equipement(self, inst, nom, serie, **champs):
+        from django.apps import apps as django_apps
+        produit = Produit.objects.create(
+            company=self.company, nom=nom, sku=f'E-1300-{next(_seq)}', prix_vente=100)
+        return django_apps.get_model('sav', 'Equipement').objects.create(
+            company=self.company, produit=produit, installation=inst,
+            numero_serie=serie, **champs)
+
+    def test_reserves_et_series_onduleur_a_tout_statut(self):
+        """Échoue sans la correction : la carte ne servait ni l'un ni l'autre
+        (les réserves n'étaient lues que pour un chantier réceptionné)."""
+        from apps.installations.carte_chantier import cartes_de_la_page
+        from apps.installations.models import Reserve
+        inst = self._chantier(statut=Installation.Statut.EN_COURS)
+        vide = self._chantier()
+        for retiree in (None, timezone.now()):
+            Reserve.objects.create(
+                company=self.company, installation=inst, origine='reception',
+                description='Goulotte à reprendre', retiree_le=retiree)
+        self._equipement(inst, 'Onduleur réseau 6 kW', 'SN-OND-1')
+        self._equipement(inst, 'Onduleur réseau 5 kW', 'SN-OND-0', statut='remplace')
+        self._equipement(inst, 'Panneau 580 W', 'SN-PAN-1')
+        cartes = cartes_de_la_page([inst, vide], self.user)
+        self.assertEqual(cartes[inst.pk]['reserves_ouvertes'], 1)
+        self.assertEqual(cartes[inst.pk]['series_onduleur'], ['SN-OND-1'])
+        self.assertEqual(cartes[vide.pk]['reserves_ouvertes'], 0)
+        self.assertEqual(cartes[vide.pk]['series_onduleur'], [])
+        contrat = CONTRAT['cles_calculees_a_exposer']['cles']
+        self.assertEqual(set(contrat) - set(cartes[inst.pk]), set())
+
+    def test_tranches_series_et_mises_en_service_lues_en_lot(self):
+        """Mutant : une tranche due, une série ou une mise en service lue par
+        carte ⇒ le nombre de requêtes grandit avec la page ⇒ échec."""
+        from apps.installations.carte_chantier import cartes_de_la_page
+        pks = []
+
+        def ajouter():
+            du = self._receptionne()[0]
+            installe = self._chantier(statut=Installation.Statut.INSTALLE)
+            Intervention.objects.create(
+                company=self.company, installation=installe, date_prevue=timezone.localdate(),
+                type_intervention='mise_en_service')
+            self._equipement(installe, 'Onduleur réseau 6 kW', f'SN-{next(_seq)}')
+            pks.extend([du.pk, installe.pk])
+
+        def compter():
+            # Interventions préchargées, comme la page de la vue.
+            page = list(Installation.objects.filter(pk__in=pks)
+                        .select_related('devis').prefetch_related('interventions'))
+            with CaptureQueriesContext(connection) as ctx:
+                cartes = cartes_de_la_page(page, self.user)
+            dits = sorted({c['etat_carte']['libelle'] for c in cartes.values()})
+            self.assertEqual(dits, ['Acompte à encaisser', "Mise en service aujourd'hui"])
+            tables = ('"installations_intervention"', '"sav_equipement"',
+                      '"installations_jalonprojet"')
+            return [sum(1 for q in ctx.captured_queries if f'FROM {t}' in q['sql'])
+                    for t in tables]
+        ajouter()
+        ajouter()
+        avec_2 = compter()
+        self.assertTrue(all(avec_2), avec_2)
         for _ in range(4):
             ajouter()
         self.assertEqual(avec_2, compter())
