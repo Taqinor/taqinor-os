@@ -205,7 +205,7 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
 
     TEXTE = '12 ans produit · 30 ans performance linéaire (87,4 %)'
 
-    def _item(self, statut, mois=144, production=300, texte=None, nom='Panneau Jinko 710W'):
+    def _item(self, statut, mois=144, production=300, texte=None, nom='Panneau Jinko 710W', **champs_devis):
         from decimal import Decimal
         from types import SimpleNamespace
 
@@ -219,7 +219,7 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
             quantite=Decimal('4'), prix_unitaire=Decimal('100'), remise=0,
             taux_tva=None)
         devis = SimpleNamespace(statut=statut, clauses_appliquees=[],
-                                etude_params={}, date_envoi=None, pk=1)
+                                etude_params={}, date_envoi=None, pk=1, **champs_devis)
         return _item_du_devis(ligne, Decimal('20'), devis)
 
     def test_brouillon_le_texte_suit_la_duree_structuree(self):
@@ -234,8 +234,31 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
         self.assertEqual(self._item('brouillon', production=360)['garantie'], self.TEXTE)
         self.assertEqual(self._item('brouillon', None, None)['garantie'], self.TEXTE)
 
-    def test_devis_envoye_garde_le_texte_recu(self):
-        self.assertEqual(self._item('envoye')['garantie'], self.TEXTE)
+    def test_seul_un_devis_accepte_ou_signe_avant_la_mise_en_service_garde_son_texte(self):
+        """D-ACAL-181, D-ACAL-194 : la règle touche aussi un devis envoyé, refusé
+        ou expiré, et un devis signé depuis qu'elle sert (son client a lu le
+        nouveau texte) ; accepté ou signé avant, un devis garde son texte. Le jour
+        même sans heure compte comme avant. Un devis agricole envoyé ne change pas."""
+        from datetime import date, datetime, timedelta, timezone
+        from types import SimpleNamespace
+
+        neuf, instant = '12 ans produit · 25 ans performance', datetime(2026, 12, 20, 10, tzinfo=timezone.utc)
+
+        def signe(heures, **champs):
+            return {'signature': SimpleNamespace(signed_at=instant + timedelta(hours=heures)), **champs}
+        jour = {'date_acceptation': date(2026, 12, 20)}
+        cas = [(statut, {}, neuf) for statut in ('brouillon', 'envoye', 'refuse', 'expire')]
+        cas += [
+            ('accepte', {}, self.TEXTE), ('accepte', {'date_acceptation': date(2026, 12, 19)}, self.TEXTE),
+            ('accepte', jour, self.TEXTE), ('accepte', {'date_acceptation': date(2026, 12, 21)}, neuf),
+            ('accepte', signe(-1, **jour), self.TEXTE), ('accepte', signe(1, **jour), neuf),
+            ('envoye', signe(-1), self.TEXTE), ('envoye', signe(1), neuf),
+            *((statut, {'mode_installation': 'agricole'}, self.TEXTE)
+              for statut in ('envoye', 'accepte', 'refuse', 'expire'))]
+        for statut, champs, attendu in cas:
+            with self.subTest(statut=statut, champs=champs), mock.patch(
+                    'apps.ventes.selectors_deploiement._instant_en_service', return_value=instant):
+                self.assertEqual(self._item(statut, **champs)['garantie'], attendu)
 
     #: R104-8 — des textes de fiche qui ne disent pas « 12 ans produit, 25 ans
     #: performance », la durée des champs structurés 144 / 300.
@@ -262,10 +285,97 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
                         pdf_mode='full', scenario='Sans batterie', sans_items=[item], avec_items=[]))
                     self.assertIn('12 ans produit · 25 ans performance', html)
                     self.assertNotRegex(html, r'(?i)30\s*ans\b[^<]*(performance|production)|performance garantie 30')
-                    # Un devis déjà envoyé garde le texte que son client a reçu.
-                    self.assertEqual(self._item('envoye', texte=texte, nom=nom)['garantie'], texte)
+                    self.assertEqual(self._item('accepte', texte=texte, nom=nom)['garantie'], texte)
         onduleur = self._item('brouillon', 60, None, 'Garantie constructeur 10 ans', 'Onduleur hybride Deye 8kW')
         self.assertEqual(onduleur['garantie'], '5 ans')
+
+    def test_le_champ_rempli_gagne_sur_un_texte_sans_n_ans(self):
+        """D-ACAL-356 : une durée écrite autrement que « N ans » (anglais, en
+        lettres, somme, arabe) ne l'emporte pas sur le champ rempli."""
+        panneau, onduleur = 'Panneau Jinko 710W', 'Onduleur hybride Deye 8kW'
+        for nom, mois, production, texte, attendu in (
+                (panneau, 144, 300, '12 years product, 30 years performance', '12 ans produit · 25 ans performance'),
+                (panneau, 144, 300, 'Garantie dix ans', '12 ans produit · 25 ans performance'),
+                (panneau, 144, 300, 'Garantie du fabricant', '12 ans produit · 25 ans performance'),
+                (panneau, None, 300, '30 years performance', '25 ans performance'),
+                (panneau, 144, None, 'Garantie 10 ans', '12 ans produit'),
+                (onduleur, 60, None, 'Garantie dix ans', '5 ans'), (onduleur, 60, None, '10 years warranty', '5 ans'),
+                (onduleur, 60, None, 'Garantie 10 (dix) ans', '5 ans'), (onduleur, 60, None, '5+5 ans', '5 ans'),
+                (onduleur, 60, None, '5 ans + 5 ans', '5 ans'), (onduleur, 60, None, 'ضمان 10 سنوات', '5 ans'),
+                (onduleur, 60, None, 'Garantie 5 ans, extension 10 years', '5 ans')):
+            for statut in ('brouillon', 'envoye'):
+                with self.subTest(texte=texte, mois=mois, production=production, statut=statut):
+                    self.assertEqual(self._item(statut, mois, production, texte, nom)['garantie'], attendu)
+
+    def test_texte_d_accord_ou_champ_vide_intact(self):
+        panneau, onduleur, batterie = 'Panneau Jinko 710W', 'Onduleur hybride Deye 8kW', 'Batterie Deye 16 kWh'
+        for nom, mois, production, texte in (
+                (panneau, 144, 360, self.TEXTE), (panneau, 144, None, self.TEXTE), (panneau, None, 360, self.TEXTE),
+                (panneau, None, 300, 'Garantie 12 ans'), (panneau, 144, None, '30 years performance'),
+                (onduleur, None, None, 'Garantie dix ans'), (onduleur, 60, None, ''),
+                (onduleur, 60, None, 'Garantie constructeur 5 ans'), (onduleur, 60, None, 'Garantie 60 mois'),
+                (batterie, 120, None, 'Garantie constructeur 10 ans (≥ 6000 cycles, EOL 70 %)'),
+                (batterie, 120, None, 'Garantie 10 ans · 8 000 cycles (0,2C, 25 °C, DoD 95 %, fin de vie 70 %)')):
+            with self.subTest(texte=texte, mois=mois, production=production):
+                self.assertEqual(self._item('envoye', mois, production, texte, nom)['garantie'], texte)
+
+    def test_un_champ_vide_garde_ce_que_le_texte_dit_de_l_autre_garantie(self):
+        """D-ACAL-356 : un seul champ rempli, il remplace le morceau du texte qui
+        parle de lui ; la garantie du champ vide reste imprimée telle quelle."""
+        trente = 'Garantie produit 15 ans, performance 30 ans'
+        for mois, production, texte, attendu in (
+                (144, None, trente, '12 ans produit, performance 30 ans'),
+                (144, None, 'Garantie produit : 10 ans ; performance : 30 ans',
+                 '12 ans produit ; performance : 30 ans'),
+                (144, None, '15 years product warranty, 30 years linear performance',
+                 '12 ans produit, 30 years linear performance'),
+                (144, None, '10 ans matériel, 25 ans rendement 80 %', '12 ans produit, 25 ans rendement 80 %'),
+                (144, None, '10 ans matériel · performance 87,4 % à 30 ans (0,4 %/an, 25 °C)',
+                 '12 ans produit · performance 87,4 % à 30 ans (0,4 %/an, 25 °C)'),
+                (144, None, '10 ans matériel, 12 ans rendement', '12 ans produit, 12 ans rendement'),
+                (144, None, 'Garantie constructeur 15 ans, performance 30 ans', '12 ans produit, performance 30 ans'),
+                (144, None, '10 ans connecteurs, performance 30 ans', '10 ans connecteurs, performance 30 ans'),
+                (144, None, 'Garantie produit 15 ans et performance 30 ans', '12 ans produit et performance 30 ans'),
+                (144, None, 'Garantie produit 15 ans performance 30 ans', '12 ans produit performance 30 ans'),
+                (None, 300, trente, 'Garantie produit 15 ans, 25 ans performance'),
+                (None, 300, '15 ans produit, 30 ans production', '15 ans produit, 25 ans performance'),
+                (None, 300, 'Garantie constructeur 15 ans, performance 30 ans',
+                 'Garantie constructeur 15 ans, 25 ans performance'),
+                (None, 300, '30 ans, performance linéaire', '25 ans performance'),
+                (None, 360, '15 ans produit, performance à 10 ans : 90 %, à 25 ans : 80 %',
+                 '15 ans produit, 30 ans performance')):
+            for statut in ('brouillon', 'envoye'):
+                with self.subTest(texte=texte, mois=mois, production=production, statut=statut):
+                    self.assertEqual(self._item(statut, mois, production, texte)['garantie'], attendu)
+                    self.assertEqual(self._item(statut, mois, production, attendu)['garantie'], attendu)
+
+    def test_le_badge_onduleur_ne_lit_pas_le_texte_d_un_champ_rempli(self):
+        """D-ACAL-356 : fiche à 6 mois, texte « 10 ans » : aucun badge « 10 ans »."""
+        for statut in ('brouillon', 'envoye'):
+            with self.subTest(statut=statut):
+                item = self._item(statut, 6, None, 'Garantie 10 ans', 'Onduleur hybride Deye 8kW')
+                badges = theme.warranties_for({'deux_options': True, 'sans_items': [item], 'avec_items': [item]})
+                self.assertEqual(item['garantie'], '6 mois')
+                self.assertFalse([b for b in badges if 'Onduleur' in b[2]])
+
+    def test_les_cycles_d_une_batterie_restent_imprimes(self):
+        """D-ACAL-356 : « 6 000 cycles » n'est pas une durée. La phrase réécrite
+        depuis les champs les garde, et relue après l'envoi elle ne bouge plus."""
+        deux = '10 ans produit · 10 ans performance'
+        for mois, production, texte, attendu in (
+                (120, 120, 'Garantie constructeur 10 ans · 6 000 cycles (0,2C, 25 °C, DoD 90 %)',
+                 f'{deux} · 6 000 cycles (0,2C, 25 °C, DoD 90 %)'),
+                (120, 120, 'Garantie constructeur 10 ans (≥ 6000 cycles, EOL 70 %)', f'{deux} · ≥ 6000 cycles'),
+                (120, 120, "Garantie 10 ans, jusqu'à 6000-8000 cycles", f"{deux} · jusqu'à 6000-8000 cycles"),
+                (120, 120, 'Garantie 5 ans · 6 000 cycles (ou 5 ans)', f'{deux} · 6 000 cycles'),
+                (120, 120, 'Garantie 10 ans', deux),
+                (120, None, 'Garantie 5 ans · 6 000 cycles', '10 ans · 6 000 cycles')):
+            with self.subTest(texte=texte, production=production):
+                imprimee = self._item('brouillon', mois, production, texte, 'Batterie Deye 16 kWh')['garantie']
+                self.assertEqual(imprimee, attendu)
+                for statut in ('envoye', 'accepte'):
+                    self.assertEqual(
+                        self._item(statut, mois, production, imprimee, 'Batterie Deye 16 kWh')['garantie'], attendu)
 
     def test_r104_8_champ_vide_le_texte_n_est_pas_lu(self):
         """Champs vides : texte et repli d'avant, aucune durée tirée du texte ;
@@ -313,6 +423,71 @@ class TestR1048GarantieFigeeALEnvoi(TestCase):
         Devis.objects.filter(pk=devis.pk).update(statut='envoye')
         type(produit).objects.filter(pk=produit.pk).update(garantie_production_mois=360)
         self.assertEqual(imprimee(), attendue)
+
+    def test_le_client_signe_la_garantie_qu_il_a_lue(self):
+        """D-ACAL-356 : signé depuis la mise en service, un devis envoyé avant ou
+        après elle imprime après la signature les garanties qu'il imprimait
+        avant, ligne ajoutée depuis l'envoi comprise ; signé avant, les anciennes."""
+        from datetime import timedelta
+        from decimal import Decimal
+
+        from django.utils import timezone
+
+        from apps.ventes import selectors_deploiement
+        from apps.ventes.domain.cycle_vie import accept_devis
+        from apps.ventes.domain.envoi import mark_devis_sent
+        from apps.ventes.models import Devis, LigneDevis
+        from apps.ventes.quote_engine import lignes_classement
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.tests._quote_engine_common import (
+            make_client, make_company, make_devis, make_produit, make_user)
+        from core.models import IdempotencyKey
+
+        self.addCleanup(selectors_deploiement.oublier_instant_retrait_coupures)
+        company = make_company()
+        user, client = make_user(company), make_client(company)
+        fiches = {'Panneau Jinko 710W': ('12 ans produit · 30 ans performance linéaire (87,4 %)', 144, 300),
+                  'Onduleur réseau Huawei 8kW': ('Garantie constructeur 10 ans', 60, None),
+                  'Batterie Dyness 10 kWh': ('Garantie 7 ans · 6 000 cycles', 120, None)}
+        anciennes = {nom: fiche[0] for nom, fiche in fiches.items()}
+        nouvelles = {'Panneau Jinko 710W': '12 ans produit · 25 ans performance',
+                     'Onduleur réseau Huawei 8kW': '5 ans', 'Batterie Dyness 10 kWh': '10 ans · 6 000 cycles'}
+
+        def garnir(produit):
+            produit.garantie, produit.garantie_mois, produit.garantie_production_mois = fiches[produit.nom]
+            produit.save()
+
+        def imprimees(devis):
+            data = build_quote_data(Devis.objects.get(pk=devis.pk), {})
+            return {i['designation']: i['garantie'] for i in data['sans_items'] + data['avec_items']}
+
+        def en_service(heures):
+            selectors_deploiement.oublier_instant_retrait_coupures()
+            IdempotencyKey.objects.update_or_create(cle='en-service:ventes.garantie_imprimee')
+            IdempotencyKey.objects.filter(cle='en-service:ventes.garantie_imprimee').update(
+                created_at=timezone.now() + timedelta(hours=heures))
+
+        for rang, (envoye_avant, signe_avant) in enumerate(((True, False), (False, False), (True, True))):
+            with self.subTest(envoye_avant=envoye_avant, signe_avant=signe_avant):
+                en_service(1 if signe_avant else -1)
+                devis = make_devis(company, user, client, [
+                    ('Panneau Jinko 710W', '10', '1272.73', '10'),
+                    ('Onduleur réseau Huawei 8kW', '1', '14000', '20')], reference=f'DEV-R1048-10{rang}')
+                for ligne in devis.lignes.all():
+                    garnir(ligne.produit)
+                # Envoyé avant : l'envoi d'alors figeait le texte libre de la fiche.
+                regle = (lambda texte, *_: texte) if envoye_avant else lignes_classement.garantie_imprimee
+                with mock.patch.object(lignes_classement, 'garantie_imprimee', regle):
+                    mark_devis_sent(devis=Devis.objects.get(pk=devis.pk), user=user)
+                batterie = make_produit(company, 'Batterie Dyness 10 kWh', f'R1048-BAT-{rang}', '30000')
+                garnir(batterie)
+                LigneDevis.objects.create(
+                    devis=devis, produit=batterie, designation=batterie.nom, quantite=Decimal('1'),
+                    prix_unitaire=Decimal('30000'), remise=0, taux_tva=Decimal('20'))
+                self.assertEqual(imprimees(devis), nouvelles)
+                accept_devis(devis=Devis.objects.get(pk=devis.pk), user=None, nom='Client Test')
+                self.assertEqual(Devis.objects.get(pk=devis.pk).statut, 'accepte')
+                self.assertEqual(imprimees(devis), anciennes if signe_avant else nouvelles)
 
 
 class TestVnt37GarantiesDeLaVente(SimpleTestCase):

@@ -3,17 +3,21 @@
    `data-ton="a-regler"` par zones.ts::direRefusModule) est posé à la main, comme il l'écrit ; la bande est jugée sur
    ce qu'elle LIT et CLIQUE. */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { render, screen, cleanup, act, fireEvent, within, waitFor } from '@testing-library/react'
 import { BandeauAlertes, StatutCarte } from './BandeauxCoque'
 import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, hauteurSceneUtile, margesCouvertes, RESERVE_PASTILLE_CHAINE_PX, sceneEstCourte, placementTelephone, TOIT_MIN_PX, ORDRE_DE_REPLI,
   PART_CADRAGE_TELEPHONE, ZONE_TOIT_MIN_PX, HAUTEUR_PUCE_PX, hauteurSuffisante, placementPile, PILE_ZOOM_PX, PILE_PLEIN_ECRAN_PX,
   PILE_BOUSSOLE_PX, PILE_BOUSSOLE_DECALAGE_PX, cadrerDansZoneLibre } from './cadrageZoneLibre'
 import { PART_VOLUME_ATELIER, apiCamera } from '@roofpro/cadrageToit'
-import { CarteSoleil } from './etapes/EtapePanneaux'
+import EtapePanneaux, { CarteSoleil } from './etapes/EtapePanneaux'
 import { publierLecturePret } from '../../commun/lecturePretAEnvoyer'
 import { readFileSync } from 'node:fs'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
+import { Combobox } from '../../../../ui/Combobox'
+import BandeauDevisLie from './BandeauDevisLie'
 import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
 import { partSelonLaSimulation } from './etapes/panneaux/sources'
@@ -1683,6 +1687,25 @@ describe('Lecture seule — l’inspecteur du constructeur est inerte comme les 
   })
 })
 
+describe('Lecture seule — la commande de pose fermée dit pourquoi et quoi faire', () => {
+  const ACCEPTE = { modifiable: false, permissions: { peut_modifier: true },
+    raison_lecture_seule: 'Devis « Accepté » : utilisez « Réviser » pour en créer une nouvelle version.' }
+
+  it('« Paysage », l’alignement, Annuler et les cartes de taille portent le motif du serveur, et ne font rien', async () => {
+    vi.spyOn(calepinageApi.calepinages, 'designContext').mockResolvedValue({ data: ACCEPTE })
+    render(<MemoryRouter><EtapePanneaux calepinageId={null} lectureSeule contexte={ACCEPTE} /></MemoryRouter>)
+    const paysage = screen.getByRole('button', { name: 'Paysage' })
+    expect(paysage).toBeDisabled()
+    expect(paysage.closest('[title]')).toHaveAttribute('title', ACCEPTE.raison_lecture_seule)
+    expect(screen.getByTestId('cal-panneaux-option-max')).toHaveAttribute('title', ACCEPTE.raison_lecture_seule)
+    fireEvent.click(screen.getByText(/Personnaliser la disposition|Plus : sens de pose/))
+    for (const nom of ['Annuler', 'Rétablir', 'Retirer un panneau', 'Ajouter un panneau']) {
+      expect(screen.getByRole('button', { name: nom })).toBeDisabled()
+      expect(screen.getByRole('button', { name: nom })).toHaveAttribute('title', ACCEPTE.raison_lecture_seule)
+    }
+  })
+})
+
 describe('Attente de la simulation — plusieurs motifs servis, chacun fini par un point', () => {
   it('la phrase ne porte jamais « . ; »', () => {
     const motifs = ['Choisissez le mode météo.', 'Choisissez la fenêtre d’années.']
@@ -1866,5 +1889,131 @@ describe('P100-01 — des nombres à 6 chiffres passent à la ligne dans la puce
     expect(vu('.cal-indicateur').maxWidth).toBe('100%')
     expect(vu('.cal-indicateur-valeur').whiteSpace).toBe('normal')
     expect(vu('.cal-indicateur-valeur').textOverflow).not.toBe('ellipsis')
+  })
+})
+
+describe('Dossier archivé — dit dès l’ouverture, avec le geste qui le rend modifiable', () => {
+  const ARCHIVE = { archive: true, modifiable: false, permissions: { peut_modifier: true },
+    calepinage: { devis_lie: { id: 7, reference: 'DEV-1', statut: 'envoye' } }, geometrie: { source: 'calepinage', roof_layout: {} } }
+  beforeEach(() => {
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+    for (const espace of [calepinageApi.calepinages, calepinageApi.parametres]) {
+      for (const [nom, f] of Object.entries(espace)) {
+        if (typeof f === 'function') vi.spyOn(espace, nom).mockImplementation(() => new Promise(() => {}))
+      }
+    }
+  })
+  afterEach(() => { vi.restoreAllMocks() })
+  const ouvrir = (contexte, onRecharger = vi.fn()) => {
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} enregistrement={null}
+          ecranProps={{ builderApi: { serializeLayout: () => ({ zones: [] }) }, contexte, lectureSeule: true, outilsFermes: true, onRecharger }} />
+      </MemoryRouter>)
+    return onRecharger
+  }
+
+  it('le bandeau s’affiche seul, « Restaurer le dossier » restaure puis relit l’écran', async () => {
+    calepinageApi.calepinages.restaurerCorbeille.mockResolvedValue({ data: {} })
+    const onRecharger = ouvrir(ARCHIVE)
+    expect(screen.getByTestId('cal-dossier-archive')).toHaveTextContent('Dossier archivé')
+    expect(screen.queryByTestId('cal-devis-envoye')).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Restaurer le dossier' })) })
+    expect(calepinageApi.calepinages.restaurerCorbeille).toHaveBeenCalledWith(1)
+    expect(onRecharger).toHaveBeenCalledTimes(1)
+  })
+
+  it('un refus du serveur est dit, et l’écran n’est pas relu', async () => {
+    calepinageApi.calepinages.restaurerCorbeille.mockRejectedValue({ response: { status: 409, data: { detail: 'Restauration impossible.' } } })
+    const onRecharger = ouvrir(ARCHIVE)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Restaurer le dossier' })) })
+    expect(screen.getByTestId('cal-dossier-archive-refus')).toHaveTextContent('Restauration impossible.')
+    expect(onRecharger).not.toHaveBeenCalled()
+  })
+
+  it('sans le droit de modifier : le bandeau, sans le bouton ; dossier actif : aucun bandeau', () => {
+    ouvrir({ ...ARCHIVE, permissions: { peut_modifier: false } })
+    expect(screen.getByTestId('cal-dossier-archive')).toHaveTextContent('Demandez sa restauration')
+    expect(screen.queryByRole('button', { name: 'Restaurer le dossier' })).toBeNull()
+    cleanup()
+    ouvrir({ ...ARCHIVE, archive: false })
+    expect(screen.queryByTestId('cal-dossier-archive')).toBeNull()
+  })
+})
+
+describe('Feuille « Avancé » — une liste de choix ouverte depuis elle ne la ferme pas (« Dupliquer » vers un lead)', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+    for (const espace of [calepinageApi.calepinages, calepinageApi.parametres]) {
+      for (const [nom, f] of Object.entries(espace)) {
+        if (typeof f === 'function') vi.spyOn(espace, nom).mockImplementation(() => new Promise(() => {}))
+      }
+    }
+    vi.useFakeTimers()
+  })
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+  function Contenu() {
+    const [lead, setLead] = useState(null)
+    const [dialogue, setDialogue] = useState(false)
+    return (<>
+      <Combobox aria-label="Lead" options={[{ value: 1, label: 'Lead un' }, { value: 2, label: 'Lead deux' }]} value={lead} onChange={setLead} />
+      <button type="button" onClick={() => setDialogue(true)}>Ouvrir un dialogue</button>
+      {dialogue && createPortal(<div role="dialog">Autre dialogue</div>, document.body)}
+    </>)
+  }
+  const passer = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const ouvrirFeuille = async () => {
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} enregistrement={null}
+          renderAtelierPanneaux={() => <Contenu />}
+          ecranProps={{ builderApi: { serializeLayout: () => ({ zones: [] }) }, contexte: { geometrie: { source: 'calepinage', roof_layout: {} } } }} />
+      </MemoryRouter>)
+    await act(async () => { fireEvent.click(screen.getByTestId('cal-rail-avance')) })
+    await passer(100)
+  }
+  const feuille = () => screen.getByTestId('cal-coque').getAttribute('data-feuille')
+
+  it('ouvrir la liste, chercher, Échap puis choisir : la feuille reste ouverte', async () => {
+    await ouvrirFeuille()
+    expect(feuille()).toBe('1')
+    const champ = screen.getByRole('combobox', { name: 'Lead' })
+    await act(async () => { fireEvent.click(champ) })
+    await passer(1600)
+    expect(feuille()).toBe('1')
+    const recherche = screen.getByPlaceholderText('Rechercher…')
+    await act(async () => { fireEvent.keyDown(recherche, { key: 'Escape' }) })
+    await passer(1600)
+    expect(feuille()).toBe('1')
+    if (!screen.queryByText('Lead deux')) await act(async () => { fireEvent.click(champ) })
+    await act(async () => { fireEvent.click(screen.getByText('Lead deux')) })
+    await passer(1600)
+    expect(feuille()).toBe('1')
+    expect(champ).toHaveTextContent('Lead deux')
+  })
+
+  it('un vrai dialogue ouvert depuis elle la referme toujours', async () => {
+    await ouvrirFeuille()
+    await act(async () => { fireEvent.click(screen.getByText('Ouvrir un dialogue')) })
+    await passer(1600)
+    expect(feuille()).toBeNull()
+  })
+})
+
+describe('Devis envoyé — le bandeau dit aussi ce qui reste modifiable', () => {
+  const ENVOYE = { modifiable: true, permissions: { peut_modifier: true }, calepinage: { devis_lie: { id: 7, reference: 'DEV-1', statut: 'envoye' } } }
+
+  it('dossier modifiable : l’envoi, et ce qui se modifie encore', () => {
+    render(<BandeauDevisLie contexte={ENVOYE} />)
+    const bandeau = screen.getByTestId('cal-devis-envoye')
+    expect(bandeau).toHaveTextContent('Le devis DEV-1 est chez le client et ne change plus')
+    expect(bandeau).toHaveTextContent('Le toit, les panneaux et l’étude restent modifiables ici')
+  })
+
+  it('conception figée par le serveur : rien n’est annoncé modifiable', () => {
+    render(<BandeauDevisLie contexte={{ ...ENVOYE, modifiable: false }} />)
+    expect(screen.getByTestId('cal-devis-envoye')).not.toHaveTextContent('modifiables')
   })
 })

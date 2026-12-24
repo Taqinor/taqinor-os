@@ -124,3 +124,11 @@ def sorties_des_ventes(devis_ids, company):
     return {pk: _nettes((ligne for ref in refs[pk]
                          for ligne in par_ref.get(ref, ())), signe)
             for pk in devis}
+
+
+def garantie_vendue_du_devis(devis, produit) -> str:
+    """D-ACAL-356 — la garantie que ``devis`` imprime pour ``produit``, pour les
+    documents d'après-vente des autres apps (dossier de remise). Porte d'entrée :
+    le moteur de devis ne s'importe pas hors de ``ventes`` (règle #4)."""
+    from .quote_engine.extra_docs import garantie_vendue
+    return garantie_vendue(devis, produit)
