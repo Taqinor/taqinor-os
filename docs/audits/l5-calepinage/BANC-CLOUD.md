@@ -1274,3 +1274,12 @@ C'est un chiffre vu par un client (pose automatique du site public et des devis)
 **RECETTE essayée en local (tout ce qui était rouge repasse au vert)** : repartir de `5671b35cb1` (la 83 SANS `pose-en-l`), fusionner `cloud-banc81` (aucun conflit), `check_openapi_schema.py --write`, commiter → écrivains et autotest, OpenAPI, CODEMAP, eslint, check rc 0 ; goldens 3/3 ; tracé, `setbacksPV63`, `packMixedPV62` 191/191. `pose-en-l` revient après correction.
 
 **À trancher par le fondateur** : (1) seuil PV62 de 30 à 25 et remplacement de D4 ; (2) D-ACAL-350 et la modification des deux fichiers `composition*` ; (3) la marge latérale vaut-elle aussi au bord intérieur de l'encoche (minimum mesuré 0,551 m pour 1,50 m demandés, identique sur 81 et 83) ?
+
+## `lot69/cloud-banc83` @ `a22066e6ca` — l'assemblage 83 + les correctifs du banc + l'instantané OpenAPI
+
+`integration-83` `86ead7b84b` + fusion de `cloud-banc81` (`501824b5ab`, aucun conflit) + instantané OpenAPI régénéré (`a22066e6ca`). 13 fichiers contre 83 (+306 −29) : les 12 de `cloud-banc81` et `docs/openapi-schema.yml` (+4 −1 : les trois composants `DevisErreurFigeOuTotal`, `DevisErreurTailleOuTotal`, `DevisTotalConfirmeRequestRequest` et le compteur 4 162 → 4 165 ; aucune route changée).
+
+- Lève les points 1, 2, 3 et 5 du verdict `integration-83` : `check_calepinage_ecrivains_layout` rc 0 ; `check_openapi_schema.py` et `--strict` rc 0 (8 271 opérations) ; `ToitureDesign*` 15 fichiers 319/319 ; tracé public et tests voisins 6 fichiers 292/292 ; Django (schéma OpenAPI) 51 tests OK ; forme, placement, duplicats rc 0 ; `VERSION_RENDU` 7.
+- **Ne lève PAS le point 4** (toit en L dans la marge, apporté par `pose-en-l`) : `setbacksPV63.test.ts` reste rouge sur cette branche — correction en cours sur `lot69/cloud-pose-en-l-corrige`.
+- Les commits de fusion et d'OpenAPI se reprennent tels quels sur `integration-84` si `cloud-banc81` y fusionne sans conflit (vérification en cours par le juge de la 84).
+- Non vérifié : suites complètes sur cette tête (le passage complet tourne sur `cloud-banc81`).
