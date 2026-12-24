@@ -138,6 +138,28 @@ class SyntheseChantiersTests(TestCase):
         self._chantier(Installation.Statut.CLOTURE)  # hors compte
         self.assertEqual(lire(), [1, 1, 2])
 
+    def test_a_regler_dit_son_unite_chantiers_et_faits(self):
+        """La tuile compte des CHANTIERS, le panneau liste des FAITS. Échoue
+        sans la correction : ``a_regler_chantiers`` et ``a_regler_faits``
+        n'existaient pas. Le chantier en retard a sa ligne (un fait) sans être
+        un chantier « à régler »."""
+        def lire():
+            data = self._get('aujourdhui')
+            retards = {r['installation_id'] for r in data['synthese']['retards']}
+            chantiers = {x['installation_id'] for x in data['a_regler']
+                         if (x.get('etat') or {}).get('niveau') == 'a_regler'
+                         and x['installation_id'] not in retards}
+            self.assertEqual(data['a_regler_chantiers'], len(chantiers))
+            self.assertEqual(data['a_regler_chantiers'], data['synthese']['nb_a_regler'])
+            self.assertEqual(data['a_regler_faits'], len(data['a_regler']))
+            return data['a_regler_chantiers'], data['a_regler_faits']
+        self.assertEqual(lire(), (0, 0))
+        self._chantier(date_pose_prevue=self.jour + timedelta(days=5))  # sans acompte
+        self._chantier(date_pose_prevue=self.jour - timedelta(days=3))  # en retard
+        chantiers, faits = lire()
+        self.assertEqual(chantiers, 1)
+        self.assertGreater(faits, chantiers)
+
     def test_retard_est_la_regle_unique(self):
         hier = self.jour - timedelta(days=1)
         en_retard = self._chantier(date_pose_prevue=self.jour - timedelta(days=5),
