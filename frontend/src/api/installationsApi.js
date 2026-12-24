@@ -884,6 +884,12 @@ const installationsApi = {
     api.get(`/installations/chantiers/${id}/confirmation-date-pose/`, { suppressErrorToast: true }),
   confirmerDatePose: (id, date) =>
     api.post(`/installations/chantiers/${id}/confirmation-date-pose/`, { date }, { suppressErrorToast: true }),
+  // ACHT1903 (bureau, fiche) — photos proposées du chantier et décision (« accepter » / « retirer ») ;
+  // contrat intervention_photos_client.json, `exemple_bureau`. L'écran dit le refus.
+  getPhotosClientChantier: (id) =>
+    api.get(`/installations/chantiers/${id}/photos-client/`, { suppressErrorToast: true }),
+  relirePhotoClient: (id, photoId, decision) =>
+    api.post(`/installations/chantiers/${id}/photos-client/${photoId}/relire/`, { decision }, { suppressErrorToast: true }),
 }
 
 export default installationsApi

@@ -65,6 +65,29 @@
 @media (hover: hover) {
   .chantiers-v2 .ch-pret__noter:hover { color: var(--ch-texte-1); text-decoration: underline; }
 }
+/* ACHT1903 — relecture des photos pour le client : bloc du fil, présent
+   seulement quand le technicien en a proposé. */
+.chantiers-v2 .ch-photos-client { margin-top: 14px; padding: 12px 14px; border-radius: 13px; background: var(--ch-fond); line-height: 1.3; }
+.chantiers-v2 .ch-photos-client__tete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.chantiers-v2 .ch-photos-client__titre { margin: 0; font-size: 14px; font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-photos-client__compte { margin-right: auto; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-photos-client button {
+  min-height: var(--ch-cible); padding: 0 12px; border: 1px solid var(--ch-filet-fort); border-radius: var(--ch-rayon-bouton);
+  background: var(--ch-surface); color: var(--ch-texte-1); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.chantiers-v2 .ch-photos-client button:disabled { color: var(--ch-texte-3); cursor: default; }
+.chantiers-v2 .ch-photos-client .ch-photos-client__prevenir { border: 0; background: var(--ch-navy); color: var(--ch-navy-texte); }
+.chantiers-v2 .ch-photos-client .ch-photos-client__prevenir:disabled { opacity: 0.6; }
+.chantiers-v2 .ch-photos-client :is(button, a):focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+.chantiers-v2 .ch-photos-client__liste { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0 0; padding: 0; list-style: none; }
+.chantiers-v2 .ch-photos-client__liste > li { display: flex; flex-direction: column; gap: 6px; }
+.chantiers-v2 .ch-photos-client__liste img { display: block; width: 168px; height: 112px; object-fit: cover; border-radius: 8px; background: var(--ch-surface-2); }
+.chantiers-v2 .ch-photos-client__liste > li[data-etat='retiree'] img { opacity: 0.45; }
+.chantiers-v2 .ch-photos-client__etat { font-size: 12px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-photos-client__gestes { display: flex; gap: 6px; }
+@media (hover: hover) {
+  .chantiers-v2 .ch-photos-client button:not(.ch-photos-client__prevenir):not(:disabled):hover { background: var(--ch-surface-2); }
+}
 /* « Tout le détail » : replié par défaut sous la fiche (titre + bouton), le
    contenu d'aujourd'hui (onglets, formulaire, barre de commandes) se déplie. */
 .chantiers-v2 .ch-fiche__detail { display: flex; flex-direction: column; gap: 16px; }

@@ -13,6 +13,7 @@ import PretAPoser from './PretAPoser'
 import ArgentChantier from './ArgentChantier'
 import ClientChantier from './ClientChantier'
 import ApercuClient from './ApercuClient'
+import PhotosDuClient from './PhotosDuClient'
 import { dateLongue } from './dates'
 import useConfirmationPose from './useConfirmationPose'
 import usePeutLireVentes from '../usePeutLireVentes'
@@ -176,6 +177,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
           <div className="ch-fiche__bas">
             <FilChantier fil={fil} onNoter={onNoter} onDeposer={onDeposer} onVoirPlus={voirPlus}
               materielPret={(installation.pret_a_poser?.points ?? []).find((p) => p?.cle === 'materiel')?.valeur ?? null}
+              enTete={<PhotosDuClient id={id} client={installation.client_site?.nom || nomClient} />}
               onPastille={(code) => ouvrirOnglet?.(ONGLET_DE_LA_PASTILLE[code])} />
             <div className="ch-fiche__colonne">
               <PretAPoser pretAPoser={installation.pret_a_poser ?? null} confirmation={confirmationPose.confirmation}
