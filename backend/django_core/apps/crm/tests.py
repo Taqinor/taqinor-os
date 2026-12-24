@@ -675,6 +675,38 @@ class TestAssignableUsers(TestCase):
         self.assertEqual(collegue['poste'], 'Technicien')
         self.assertIn('first_name', collegue)
 
+    def test_acht1504_forme_du_contrat_nom_servi(self):
+        """ACHT1504 — chaque ligne suit ``contract_samples/assignable_users.json`` :
+        le nom à afficher est servi, plus seulement le prénom."""
+        import json
+        from pathlib import Path
+        contrat = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                              / 'assignable_users.json').read_text(encoding='utf-8'))
+        resp = self.api.get('/api/django/crm/assignable-users/')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        for ligne in resp.data:
+            self.assertEqual(set(ligne), set(contrat['exemple']))
+
+    def test_acht1504_deux_homonymes_se_distinguent_par_le_nom(self):
+        """Deux « Youssef » : ``nom`` les distingue ; sans prénom ni nom,
+        l'adresse courriel — jamais l'identifiant de connexion."""
+        a = User.objects.create_user(
+            username='tech-a-1504', password='x', company=self.company,
+            role_legacy='responsable', first_name='Youssef', last_name='Alami')
+        b = User.objects.create_user(
+            username='tech-b-1504', password='x', company=self.company,
+            role_legacy='responsable', first_name='Youssef', last_name='Bennis')
+        c = User.objects.create_user(
+            username='tech-c-1504', password='x', company=self.company,
+            role_legacy='responsable', email='c1504@example.com')
+        resp = self.api.get('/api/django/crm/assignable-users/')
+        par_id = {ligne['id']: ligne for ligne in resp.data}
+        self.assertEqual(par_id[a.id]['nom'], 'Youssef Alami')
+        self.assertEqual(par_id[b.id]['nom'], 'Youssef Bennis')
+        self.assertEqual(par_id[b.id]['last_name'], 'Bennis')
+        self.assertEqual(par_id[c.id]['nom'], 'c1504@example.com')
+        self.assertNotIn(par_id[c.id]['nom'], ('tech-c-1504', ''))
+
     def test_reassign_owner_is_logged(self):
         from apps.crm.models import LeadActivity
         lead = Lead.objects.create(

@@ -52,7 +52,7 @@ Une tâche par clé, contrat d'abord (premier commit : tous les `contract_sample
   profil), pourcentage de la prochaine échéance, date de chaque étape atteinte (Signé, Réceptionné, Clôturé), note
   d'accès du site, puissance de l'onduleur. Chaque valeur absente reste `null` (l'écran dira « à renseigner »).
 
-Aucune route pour supprimer une réserve (non tranché par Reda).
+- ACHT1528 (Reda, nuit du 23 au 24/12) : une route pour RETIRER une réserve saisie par erreur. Le bureau (qui peut écrire sur la Réception) la retire avant la signature du PV ; après signature, seul le Directeur (mécanisme commun de passe-outre). Le retrait est MARQUÉ (qui, quand, motif court), jamais un effacement en base ; une ligne au journal du chantier ; une réserve retirée ne compte plus dans les réserves ouvertes ni dans le PV à émettre, mais reste lisible dans l'historique. Si le modèle n'a aucun champ pour marquer le retrait, n'ajoute pas de migration : dis-le, le lot `srv-terrain` la porte. Contrat d'abord (le lot `reception` le lit). Le Technicien ne retire pas (D-CHL5-19).
 
 ## Fini
 Premier commit = contrat poussé ; chaque tâche dans son commit avec son test (rouge avant, vert après, ou « non lancé ») ; flake8, py_compile, `lint-imports` et les gardes touchées verts, sorties citées ; le gel non modifié ; ton rapport dans `docs/audits/l5-chantiers/lot3/rapports/srv-fiche.md`, poussé.

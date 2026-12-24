@@ -26,6 +26,23 @@ def nom_personne(user):
             or PERSONNE_SANS_NOM)
 
 
+def nom_personne_sql(relation):
+    """``nom_personne`` en expression SQL, pour un jeu de données que la base
+    regroupe elle-même (explorateur). ``relation`` = nom de la clé vers le
+    compte. ``NULL`` sans compte."""
+    from django.db.models import Case, CharField, F, Value, When
+    from django.db.models.functions import Cast, Coalesce, Concat, NullIf, Trim
+    vide, texte = Value(''), CharField()
+    nom = Trim(Concat(F(f'{relation}__first_name'), Value(' '), F(f'{relation}__last_name'),
+                      output_field=texte))
+    courriel = Trim(Cast(F(f'{relation}__email'), texte))
+    return Case(
+        When(**{f'{relation}__isnull': True}, then=Value(None, output_field=texte)),
+        default=Coalesce(NullIf(nom, vide), NullIf(courriel, vide),
+                         Value(PERSONNE_SANS_NOM), output_field=texte),
+        output_field=texte)
+
+
 def nom_personne_trace(user):
     """Une personne dans un journal ENREGISTRÉ (fil, trace d'intervention) :
     prénom et nom quand ils existent ; sinon l'identifiant de connexion, car

@@ -11,6 +11,7 @@ Lecture seule, scopée société.
 """
 import datetime
 
+from .nom_client import nom_personne
 from .selectors import (
     _haversine_km, _techniciens_eligibles, interventions_actives, membres_intervention,
 )
@@ -100,7 +101,7 @@ def propositions_chantier(chantier, ctx, date_cible, duree_jours, n):
                          if jour <= j < jour + datetime.timedelta(days=14))
             candidats.append({
                 'technicien_id': tech.id,
-                'nom': (getattr(tech, 'get_full_name', lambda: '')() or tech.username),
+                'nom': nom_personne(tech),
                 'date': jour.isoformat(),
                 'charge': charge,
                 'distance_km': round(distance, 1) if distance is not None else None,
