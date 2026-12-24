@@ -88,10 +88,13 @@ def _avec_refus_de_conception(servi, calepinage):
 
 def _avec_note_interne(servi, porteur):
     """D-ACAL-316 (reprise) — ``note_interne``, absente sans objet : le résultat gardé d'un devis non brouillon (ou
-    remplacé) dont la chaleur n'est pas comptée. Posée à l'écran seul (les documents impriment les avertissements)."""
+    remplacé) dont la chaleur n'est pas comptée, et (P05-1) le raccordement du jour qui diffère de celui de la
+    production servie. Posée à l'écran seul (les documents impriment les avertissements)."""
+    from ..services.agregation_electrique import note_raccordement_change
     from ..services.etapes.thermique import note_chaleur_gardee
 
-    note = '' if servi.get('simulation_perimee') else note_chaleur_gardee(porteur)
+    note = '' if servi.get('simulation_perimee') else ' '.join(filter(None, (
+        note_chaleur_gardee(porteur), note_raccordement_change(servi))))
     return dict(servi, note_interne=note) if note else servi
 
 

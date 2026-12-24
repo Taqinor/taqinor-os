@@ -229,6 +229,22 @@ def non_raccordes_de_la_production(production, electrique, messages):
     return non_raccordes_servis(production)
 
 
+def note_raccordement_change(servi):
+    """P05-1 — la note de l'ÉQUIPE quand le raccordement d'aujourd'hui laisse un autre nombre de panneaux hors chaîne
+    que la production servie (gardée par son devis), ``''`` sinon. Jamais imprimée ni reprise dans
+    ``avertissements``."""
+    production = (servi or {}).get('production')
+    hors = production.get('hors_chaine') if isinstance(production, dict) else None
+    table = ((servi or {}).get('electrique') or {}).get('affectation') or ()
+    if not isinstance(hors, dict) or not any(ligne.get('chaine') is not None for ligne in table):
+        return ''
+    jour = panneaux_non_raccordes(servi)[0]
+    if jour == hors.get('modules'):
+        return ''
+    nombre = 'aucun panneau' if not jour else '%d panneau%s' % (jour, 'x' if jour > 1 else '')
+    return 'Le raccordement actuel laisse %s hors chaîne ; la production affichée date d’avant.' % nombre
+
+
 def plans_raccordes(plans, affectation):
     """ACAL1602 — ``(plans, nombre, avertissement)`` : chaque pan réduit à
     ses modules RACCORDÉS (``chaine`` non nulle dans la table ;

@@ -780,6 +780,9 @@ class ResultatDUnAncienRaccordementTest(SimpleTestCase):
         self.assertEqual(self._nombres_dits(page), {'5'})
         self.assertIn('22 des 27', page)
         self.assertEqual(self._nombres_dits(' '.join(servi['avertissements'])), {'5'})
+        note = 'Le raccordement actuel laisse 1 panneau hors chaîne ; la production affichée date d’avant.'
+        self.assertEqual(servi['note_interne'], note)
+        self.assertNotIn('raccordement actuel', page)
 
     def test_resultat_relance_un_seul_nombre_partout(self):
         envoye = self._pose(8, 19)
