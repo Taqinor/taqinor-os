@@ -8,7 +8,14 @@ import { cibleDuReglage, groupeDuControle, pointsServis, sansCleInterne } from '
 const lectures = new Map() // id → { [etape]: nombre de contrôles à régler ou bloquants }
 const abonnes = new Set()
 const completes = new Set() // ids dont la lecture publiée couvre TOUTES les étapes (une lecture sans `filtre` a eu lieu)
-const tentees = new Set() // ids dont la relecture complète a déjà été lancée (une seule, réussie ou non)
+const tentees = new Set() // ids dont la relecture complète a déjà été lancée (une seule par demande, réussie ou non)
+/* Lot 69 — un enregistrement périme la lecture ; sans carte montée (étape Toit), personne ne la relisait : « Devis bloqué »
+   disparaissait et « Générer le devis » redevenait cliquable. La péremption DEMANDE maintenant une relecture complète, et
+   les points bloquants de la dernière lecture servie restent dits jusqu'à ce que le serveur en serve d'autres. */
+const demandes = new Map() // id → nombre de relectures complètes demandées par une péremption
+const rangTentative = new Map() // id → rang de la dernière relecture complète lancée
+const derniersBloquants = new Map() // id → points bloquants de la dernière lecture servie (gardés quand elle est périmée)
+const estBloquant = (p) => p.etat === 'bloquant'
 const phrasesUnSeulChiffre = new Map() // id → `valeur_texte` SERVIE du contrôle `un_seul_chiffre` (D-ACAL-223 : la phrase d'un devis signé)
 const pointsLus = new Map() // id → [{ code, etape, texte? }] : les points à régler / bloquants de la dernière lecture servie (`texte` : la phrase SERVIE d'un refus jugé)
 /* Reprise R42 — la lecture publiée n'était jamais périmée : un point corrigé puis enregistré restait « 1 à régler » sur le
@@ -57,6 +64,8 @@ export function publierLecturePret(calepinageId, filtre, controles) {
   if (!filtre) completes.add(cle)
   const pointsAvant = JSON.stringify(pointsLus.get(cle) ?? [])
   pointsLus.set(cle, [...(filtre ? (pointsLus.get(cle) ?? []).filter((p) => p.etape !== filtre) : []), ...points])
+  derniersBloquants.set(cle, [...(filtre ? (derniersBloquants.get(cle) ?? []).filter((p) => p.etape !== filtre) : []),
+    ...points.filter(estBloquant)])
   const avant = lectures.get(cle)
   const apres = filtre ? { ...(avant ?? {}), ...comptes } : comptes
   if (avant && JSON.stringify(avant) === JSON.stringify(apres) && pointsAvant === JSON.stringify(pointsLus.get(cle))
@@ -87,17 +96,27 @@ export function completerLecturePret(calepinageId, controles, rang = rangDeLectu
   }
   completes.add(cle)
   pointsLus.set(cle, [...(pointsLus.get(cle) ?? []), ...points])
+  derniersBloquants.set(cle, pointsLus.get(cle).filter(estBloquant))
   lectures.set(cle, { ...comptes, ...avant })
   rangs.set(cle, { ...Object.fromEntries(Object.keys(comptes).map((e) => [e, rang])), ...rangs.get(cle) })
   abonnes.forEach((f) => f())
 }
 
+/** Lot 69 — la relecture complète peut repartir ; d'ici son retour le rail ne dit ni « fait » ni « à régler ». */
+function redemander(cle) {
+  tentees.delete(cle)
+  terminees.delete(cle)
+  demandes.set(cle, (demandes.get(cle) ?? 0) + 1)
+}
+
 /** Reprise R42 — un parcours DEMANDÉ au rang `rang` vient d'être servi : les étapes publiées avant cette demande sont
-    périmées (le rail retombe sur le parcours, plus récent) ; une étape publiée après reste. Aucune requête ici : la
-    relecture complète déjà tentée ne repart pas, la prochaine publication de « Prêt à envoyer ? » reprend la main. */
+    périmées (le rail retombe sur le parcours, plus récent) ; une étape publiée après reste. Lot 69 — la liste
+    complète est alors redemandée UNE fois (`useCompleterLecturePret`) ; les points bloquants connus restent dits d'ici là. */
 export function perimerLecturePret(calepinageId, rang) {
   if (calepinageId == null || !Number.isFinite(rang)) return
   const cle = String(calepinageId)
+  const toutOublier = rang > horloge // un rang jamais donné : tout est oublié, rien n'est redemandé
+  if (toutOublier) derniersBloquants.delete(cle)
   perimes.set(cle, Math.max(perimes.get(cle) ?? 0, rang))
   // Reprise de c29a438e8 — un parcours DEMANDÉ après l'enregistrement dont la relecture a échoué est servi : le dossier
   // est relu, l'échec n'a plus lieu d'être dit (geste « Réessayer la lecture », fin d'un calcul, retour sur l'écran).
@@ -108,7 +127,10 @@ export function perimerLecturePret(calepinageId, rang) {
   const rangsAvant = rangs.get(cle) ?? {}
   const gardees = Object.keys(avant ?? {}).filter((e) => (rangsAvant[e] ?? 0) > rang)
   if (!avant || gardees.length === Object.keys(avant).length) {
-    if (echecEfface) notifier()
+    // Une relecture lancée AVANT le dernier enregistrement ne publiera rien : elle est redemandée.
+    const caduque = !avant && !toutOublier && (ecritures.get(cle) ?? 0) > (rangTentative.get(cle) ?? Infinity)
+    if (caduque) redemander(cle)
+    if (echecEfface || caduque) notifier()
     return
   }
   completes.delete(cle)
@@ -117,6 +139,7 @@ export function perimerLecturePret(calepinageId, rang) {
   rangs.set(cle, Object.fromEntries(gardees.map((e) => [e, rangsAvant[e]])))
   if (gardees.length) lectures.set(cle, Object.fromEntries(gardees.map((e) => [e, avant[e]])))
   else lectures.delete(cle)
+  if (!toutOublier) redemander(cle)
   abonnes.forEach((f) => f())
 }
 
@@ -368,16 +391,21 @@ export function useLecturePretInitiale(calepinageId) {
 /** R42 — le rail dit la MÊME chose à chaque étape : quand seule une étape a été lue (l'étape Électrique lit `filtre`),
     il relit UNE FOIS la liste complète, sans bruit en cas d'échec (il garde alors le parcours servi). Lot 22 (R81) — il fait
     de même quand AUCUNE lecture n'existe (première ouverture, aucune carte montée) : sans cela l'étape restait « fait »
-    jusqu'à ce qu'une carte lise la liste et la contredise. */
+    jusqu'à ce qu'une carte lise la liste et la contredise. Lot 69 — et une fois après chaque péremption (enregistrement). */
 export function useCompleterLecturePret(calepinageId) {
   const partielle = useLecturePartielle(calepinageId)
+  const demande = useSyncExternalStore(abonner,
+    () => (calepinageId == null ? 0 : demandes.get(String(calepinageId)) ?? 0), () => 0)
   useEffect(() => {
     if (calepinageId == null) return
     const cle = String(calepinageId)
     if (!partielle && lectures.has(cle)) return
     if (tentees.has(cle)) return
+    // Lot 69 — une carte montée est déjà en train de relire : sa publication relance cet effet s'il manque des étapes.
+    if (demande && !lectures.has(cle) && attentes.has(cle) && relecteurs.get(cle)?.size) return
     tentees.add(cle)
     const rang = rangDeLecture()
+    rangTentative.set(cle, rang)
     // Première lecture (aucune publiée) : rangée à son ARRIVÉE, comme une publication — le parcours demandé en même temps
     // qu'elle ne la périme pas. Seul un enregistrement survenu pendant la lecture la rend caduque.
     const initiale = !lectures.has(cle)
@@ -390,7 +418,7 @@ export function useCompleterLecturePret(calepinageId) {
       })
       .catch(() => {})
       .then(fin)
-  }, [partielle, calepinageId])
+  }, [partielle, calepinageId, demande])
 }
 
 /** `{ toit: 2, panneaux: 0, … }` (étapes lues seulement) ou `null` tant que la liste n'a pas été lue. */
@@ -425,12 +453,10 @@ export function usePhraseDuRefus(calepinageId, code) {
   return etat ? null : phrase
 }
 
-/** Lot 69 (devis-bloque) — les points BLOQUANTS de la lecture servie (`[]` : aucun), avec leur libellé, cause et cible servis ;
-    `null` tant que la liste n'est pas lue ou que la lecture est périmée (pose changée, relecture en cours) : rien n'est supposé. */
+/** Lot 69 (devis-bloque) — les points BLOQUANTS de la dernière lecture servie (`[]` : aucun), avec leur libellé, cause et
+    cible servis ; `null` tant que la liste n'a jamais été lue. Une lecture périmée (enregistrement, relecture en cours ou en
+    échec) ne les efface pas : ils restent dits jusqu'à la lecture suivante, jamais « prêt » par défaut. */
 export function usePointsBloquants(calepinageId) {
   const cle = calepinageId == null ? null : String(calepinageId)
-  const etat = useEtatLecturePret(calepinageId)
-  const points = useSyncExternalStore(abonner, () => (cle && lectures.has(cle) ? pointsLus.get(cle) ?? null : null), () => null)
-  if (etat || !points) return null
-  return points.filter((p) => p.etat === 'bloquant')
+  return useSyncExternalStore(abonner, () => (cle ? derniersBloquants.get(cle) ?? null : null), () => null)
 }

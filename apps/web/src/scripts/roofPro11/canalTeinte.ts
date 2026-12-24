@@ -4,14 +4,18 @@
 // quand le maillage est reconstruit ; éteinte, les chaînes reviennent (sinon la teinte d'origine).
 // LOT 6 — une cellule peut rendre `null` : la scène y écrit sa teinte d'origine (un module sans mesure n'est pas teinté).
 // ACAL1984 — « chaque panneau porte la teinte de son ensoleillement » : la carte d'accès peut aussi dire la couleur d'un
-// pan NON actif (`pan(id)`, indices de la grille de ce pan) ; la scène inscrit chacun de ces pans ici. Les chaînes ne les
-// touchent jamais (seul le pan actif porte leur teinte).
+// pan NON actif (`pan(id)`, indices de la grille de ce pan) ; la scène inscrit chacun de ces pans ici. Lot 69 — les
+// chaînes aussi, par la même voie : sur un toit à 2 pans, les modules du 2e pan restaient noirs sous une légende bleue.
 export type CouleurDe = (((cellIndex: number) => { r: number; g: number; b: number } | null) & { pan?: (panId: string) => CouleurDe }) | null;
 export type TeindrePan = (couleur: CouleurDe) => void;
 
 export function creerCanalTeinte(ecrire: (couleur: CouleurDe) => void) {
   let acces: CouleurDe = null;
   const autres = new Map<string, TeindrePan>();
+  const montrer = (fn: CouleurDe): void => {
+    ecrire(fn);
+    for (const [panId, teindre] of autres) teindre(fn?.pan?.(panId) ?? null);
+  };
   return {
     /** ACAL1984 — inscrit le maillage d'un pan non actif ; carte allumée, il est teinté tout de suite. */
     autrePan(panId: string, teindre: TeindrePan): void {
@@ -25,12 +29,11 @@ export function creerCanalTeinte(ecrire: (couleur: CouleurDe) => void) {
     /** Carte d'accès allumée (`fn`) ou éteinte (`null`) ; éteinte, la teinte des chaînes (`chaines()`) revient. */
     acces(fn: CouleurDe, chaines: () => CouleurDe): void {
       acces = fn;
-      ecrire(fn ?? chaines());
-      for (const [panId, teindre] of autres) teindre(fn?.pan?.(panId) ?? null);
+      montrer(fn ?? chaines());
     },
     /** Teinte par chaîne (ou maillage reconstruit) : la carte d'accès, allumée, passe avant. */
     chaines(fn: CouleurDe): void {
-      ecrire(acces ?? fn);
+      montrer(acces ?? fn);
     },
     accesActive: (): boolean => acces != null,
     /** R26-4 — la teinte que le canal montre à cet instant (carte d'accès allumée, sinon les chaînes) : le surlignage s'y pose. */

@@ -49,7 +49,7 @@ from core.electrique.types import (
     COEFFICIENTS_TEMPERATURE, EntreeElectrique, GroupePan, SpecModule,
     SpecOnduleur, fr, fr_v, onduleur_et_entree,
 )
-from .bornes_affectation import controle_numeros, refus_numeros  # Lot 50 — l'UNIQUE borne des numéros
+from .bornes_affectation import causes_materiel_dc, controle_numeros, refus_numeros  # Lot 50 — borne UNIQUE
 from .libelle_materiel import libelle_marque_nom
 from .numeros_chaines import numeros_affichage, numeroter
 from .production import cle_de_module, pan_en_clair, panneau_en_clair
@@ -651,7 +651,7 @@ def entree_electrique(layout, module, onduleur, temperatures, *,
                       plafond_kwc_par_onduleur=None, regime=None,
                       batterie=False, batterie_designation='',
                       batterie_kwh=None, batterie_v_nominal=None, batterie_unites=0, batterie_lignes=(),
-                      tolerance_orientation_deg=None):
+                      tolerance_orientation_deg=None, tensions_organes_dc=()):
     """L'``EntreeElectrique`` du noyau, construite depuis le CALEPINAGE.
 
     Les températures viennent de CAL123 (``services.electrique``) : elles sont
@@ -688,6 +688,7 @@ def entree_electrique(layout, module, onduleur, temperatures, *,
         # quand la partition égale ne tient pas (Isc d'entrée dépassé,
         # modules hors chaîne) ; une conception valide reste celle d'avant.
         chaines_inegales_entre_entrees=True,
+        tensions_organes_dc=tuple(tensions_organes_dc or ()),
     )
 
 
@@ -863,6 +864,8 @@ def _concevoir_par_module(pans, fiches_par_pan, module, onduleur,
             temp_source=getattr(temperatures, 'source', None),
             temp_mention=getattr(temperatures, 'mention', '') or '',
             longueur_chaine_forcee=options.get('longueur_forcee'),
+            dc_m=float(options.get('dc_m') or 0.0), zone_keraunique=bool(options.get('zone_keraunique')),
+            tensions_organes_dc=tuple(options.get('tensions_organes_dc') or ()),
             chaines_inegales_entre_entrees=True)
         resultat = concevoir_chaines(entree)
         for repartition in resultat.repartitions:
@@ -2015,7 +2018,7 @@ def _hors_fenetre(conception, pans, nombre):
     froid, chaud = fr(fenetre.temp_froid_c, 0), fr(fenetre.temp_chaud_c, 0)
     causes = []
     if nombre > fenetre.longueur_max and not fenetre.plafond_non_verifiable:
-        borne = 'maximum %d' % fenetre.longueur_max
+        borne, causes = 'maximum %d' % fenetre.longueur_max, causes_materiel_dc(fenetre, nombre)
         if fenetre.max_par_voc is not None and nombre > fenetre.max_par_voc:
             causes.append(
                 "la tension à froid de la chaîne (Voc %s à %s °C) dépasse la "
