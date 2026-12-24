@@ -216,12 +216,12 @@ export default function ActePublicPage() {
       </div>
     )
   } else if (phase !== 'pret' || !etat) {
-    // L'état n'a pas été lu, donc la langue du lien non plus : les deux, comme
-    // le lien mort — et la vraie cause (trop de tentatives, ou une panne).
+    // Le lien n'a pas pu être lu cette fois : les deux langues, comme le lien
+    // mort — et la vraie cause (trop de tentatives, ou une panne).
     const cause = phase === 'trop' ? 'tropDeTentatives' : 'panne'
     corps = (
       <div className="acte-public__refus" role="alert">
-        <p>{TEXTES.fr[cause]}</p>
+        <p lang="fr" dir="ltr">{TEXTES.fr[cause]}</p>
         <p lang="ar" dir="rtl">{TEXTES.ar[cause]}</p>
         <Button type="button" variant="outline" onClick={relire}>{TEXTES.fr.recharger}</Button>
         <Button type="button" variant="outline" lang="ar" dir="rtl" onClick={relire}>
