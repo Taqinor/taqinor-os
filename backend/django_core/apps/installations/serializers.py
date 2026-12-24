@@ -20,6 +20,7 @@ from core.conflit_etat import ConflitEtat
 from core.mixins import SameCompanyFKSerializerMixin, VerrouOptimisteSerializerMixin
 from core.unicite import UniciteEn409Mixin
 
+from .garde_absence import PoseEquipePresenteMixin
 from .listes_prechargees import totaux_temps_memo
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
 from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve
@@ -296,7 +297,8 @@ class InstallationActivitySerializer(serializers.ModelSerializer):
         return nom_personne(obj.user)  # ACHT1430
 
 
-class InterventionSerializer(ClientNomInterventionMixin, SansJetonsPublicsMixin,  # ALEC37
+class InterventionSerializer(PoseEquipePresenteMixin,  # Planning tour 2 (G1) : équipe absente
+                             ClientNomInterventionMixin, SansJetonsPublicsMixin,  # ALEC37
                              InterventionGpsChampsMixin, IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                              ChampsTexteStrictsMixin,  # api-fuzz-full 26/10 : NUL
                              VerrouOptimisteSerializerMixin,  # NTPLT17 — opt-in
