@@ -308,6 +308,8 @@
 .chantiers-v2 .cte-forme--tout_va_bien { fill: var(--ch-ok); }
 /* ACHT1400 — champ de recherche dont l'input remplit la hauteur du libellé (N3 : 21 px). */
 .chantiers-v2 .ch-entete__champ input { align-self: stretch; }
+/* Tour 5 (C5-5) — champ vide : la croix invisible du navigateur prenait la place de la dernière lettre de l'invite. */
+.chantiers-v2 .ch-entete__champ input:placeholder-shown::-webkit-search-cancel-button { display: none; }
 /* Tour 5 (C5-2) — dialogues ouverts d'ici : `.safe-top` (global) ramenait leur marge haute à 0, titre collé au bord. */
 body:has(.cte-corps) [role='alertdialog'].safe-top { padding-top: max(20px, env(safe-area-inset-top)); }
 .chantiers-v2 .cte-pied {
