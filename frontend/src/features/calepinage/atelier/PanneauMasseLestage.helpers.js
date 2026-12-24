@@ -1,3 +1,4 @@
+import { LIBELLES_SANS_SOURCE } from '../reglages/profilDepart'
 // ENF22 — helpers extraits de PanneauMasseLestage.jsx (react-refresh/only-export-components) : le fichier composant n'exporte plus que des composants.
 
 /** La clé du paramètre société qui porterait le nombre de points de fixation.
@@ -29,16 +30,10 @@ const ENTREES_DU_CALEPINAGE = {
 /* P100-14 — les mots du métier à la place des clés techniques (mêmes libellés que `services/lestage.py`,
    qui ne les sert que pour les paramètres DÉJÀ saisis). */
 const LIBELLES = {
+  ...Object.fromEntries(['vitesse_vent_reference_m_s', 'categorie_terrain', 'coefficient_terrain', 'coefficient_pression_soulevement',
+    'coefficient_pression_horizontal', 'coefficient_frottement', 'charge_neige_kn_m2', 'masse_structure_kg_par_module'].map((cle) => [cle, LIBELLES_SANS_SOURCE[cle]])),
   masse_volumique_air_kg_m3: 'Masse volumique de l’air',
-  vitesse_vent_reference_m_s: 'Vitesse de vent de référence',
-  categorie_terrain: 'Catégorie de terrain',
-  coefficient_terrain: 'Coefficient de terrain',
-  coefficient_pression_soulevement: 'Coefficient de pression (soulèvement)',
-  coefficient_pression_horizontal: 'Coefficient de pression (horizontal)',
-  coefficient_frottement: 'Coefficient de frottement',
-  charge_neige_kn_m2: 'Charge de neige',
   acceleration_pesanteur_m_s2: 'Accélération de la pesanteur',
-  masse_structure_kg_par_module: 'Masse de structure par module (kit)',
   surface_module_m2: ENTREES_DU_CALEPINAGE.surface_module_m2.libelle,
   masse_module_kg: ENTREES_DU_CALEPINAGE.masse_module_kg.libelle,
   masse_resistante_kg: ENTREES_DU_CALEPINAGE.masse_resistante_kg.libelle,

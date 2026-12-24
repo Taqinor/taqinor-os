@@ -3656,7 +3656,7 @@ def _regle_de_chaine(module_specs, onduleur_specs, optimiseur_specs=None, *,
             'libelle': libelle, 'conforme': conforme, 'bloquant': True,
             'source': 'fiche',
             'detail': '%s %s %s (%s)' % (
-                texte, 'sous' if conforme else 'AU-DESSUS DE', texte_borne,
+                texte, 'sous' if conforme else 'au-dessus de', texte_borne,
                 precision),
             **_bloc_temperature(None),
         })

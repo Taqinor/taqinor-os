@@ -18,8 +18,10 @@ Run :
 """
 from __future__ import annotations
 
+import ast
 import json
 import pathlib
+import re
 import unittest
 
 ECHANTILLONS = (pathlib.Path(__file__).resolve().parents[1]
@@ -1054,6 +1056,36 @@ class TextesServisDesEtapesSansMajusculeTest(unittest.TestCase):
             for propre in self.TITRES:
                 prose = prose.replace(propre, '')
             trouves += [f'{nom_module}.{nom} : {m}' for m in anglais.findall(prose)]
+        self.assertEqual(trouves, [])
+
+
+class AucuneInsistanceDansLesTextesServisTest(unittest.TestCase):
+    """ACAL2152 — chaque chaîne servie de la chaîne de pertes, de l'électrique, des modèles et du tronçon
+    (toutes les constantes texte hors docstrings, f-strings comprises) est sans mot français d'insistance."""
+
+    RACINE = pathlib.Path(__file__).resolve().parents[3]
+    SOURCES = ('apps/calepinage/services/chaine_pertes.py', 'apps/calepinage/services/etapes',
+               'apps/calepinage/services/electrique.py', 'apps/calepinage/services/chaines.py',
+               'apps/calepinage/services/troncons.py', 'apps/calepinage/models.py', 'core/electrique')
+    #: Mots français courants : en capitales, ils ne sont jamais des sigles.
+    MOTS = ('AU-DESSUS|AU-DESSOUS|DESSUS|DESSOUS|SOUS|SUR|DANS|NON|NE|PAS|NI|OU|ET|UN|UNE|SA|SON|SES|DE|DES|DU|'
+            'LE|LA|LES|TÊTE|JAMAIS|TOUJOURS|SEUL|SEULE|AUCUN|AUCUNE|SANS|AVEC|TOUS|TOUTE|TOUTES|TOUT|DOIT|MAIS|'
+            'AVANT|APRÈS|PLUS|MOINS|CONFORME|INCOMPATIBLE|HORS|SPÉCIFICATION|DEUX|CE|CETTE|PAR|POUR')
+
+    def test_aucune_chaine_servie_n_insiste_en_capitales(self):
+        mot = re.compile(rf'(?<![\w/_.{{-])(?:{self.MOTS})(?![\w/_}}-])')
+        trouves = []
+        for source in self.SOURCES:
+            chemin = self.RACINE / source
+            for fichier in ([chemin] if chemin.is_file() else sorted(chemin.glob('*.py'))):
+                if fichier.name == 'en_mots.py':  # la table des anciens mots à redire
+                    continue
+                arbre = ast.parse(fichier.read_text(encoding='utf-8'))
+                docs = {id(n.value) for n in ast.walk(arbre) if isinstance(n, ast.Expr)}
+                for noeud in ast.walk(arbre):
+                    if (isinstance(noeud, ast.Constant) and isinstance(noeud.value, str)
+                            and id(noeud) not in docs and ' ' in noeud.value):
+                        trouves += [f'{fichier.name}:{noeud.lineno} {m}' for m in mot.findall(noeud.value)]
         self.assertEqual(trouves, [])
 
 
