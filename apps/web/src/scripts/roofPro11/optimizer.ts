@@ -118,7 +118,7 @@ import { heatmapAccessValues } from './shadingUi'; // ACAL552
 import { memoParCle } from './memoParCle'; import { autreSensDe, causeDuPanVide, contourPanENU, estTraceTropGrand, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2'; import { peindreMargeAppliquee } from './alignementRangees'; // lot 64 (ACAL547)
 import { verrousPoseLibre } from './freeMode'; // ACAL1528
-import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { panneauxDesAutresPans } from './poseEnregistree'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; import { horsTenue } from './poseRejouee'; import { tenirLAnnonce } from './poseAnnoncee'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11, O106-6
+import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { panneauxDesAutresPans } from './poseEnregistree'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; import { horsTenue, horsTenueSi } from './poseRejouee'; import { tenirLAnnonce } from './poseAnnoncee'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11, O106-6
 
 // ═══════════ PV64 — TROIS VARIANTES LISIBLES DU BALAYAGE DÉJÀ CALCULÉ ═══════════
 // Le balayage V6 (`fineGridMatrixV6`) évalue déjà des centaines de configurations, mais
@@ -1558,7 +1558,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     if (!tbody) return;
     const rowKey = (r: PitchedLiveResult['winner']) => `${r.layout}|${r.margin}`;
     const wk = rowKey(res.winner);
-    const rows = [...res.rows].sort((a, b) => b.annualKwh - a.annualKwh);
+    const rows = [...horsTenueSi(ctx, res, () => resoudrePente(buildPitchedLocks())).rows].sort((a, b) => b.annualKwh - a.annualKwh); // V3 — les deux sens
     tbody.innerHTML = '';
     for (const r of rows) {
       const tr = document.createElement('tr');

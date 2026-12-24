@@ -1301,3 +1301,27 @@ describe('suite pro-11 — ACAL780 (lot 62) : les charges à venir relues à la 
     expect(lignes[0]).toContain('30 km/jour · 16 kWh/100 km');
   }, 120000);
 });
+
+describe('suite pro-11 — V3 : un toit en pente rouvert garde le comparatif des deux sens de pose', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0; setupDom(); vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    banc.plan = true; carteAtelier = true;
+  });
+  afterEach(() => { banc.plan = false; carteAtelier = false; vi.unstubAllGlobals(); vi.resetModules(); });
+  const comparatif = () => Array.from(document.querySelectorAll('#rp9-compare tr')).map((tr) => Array.from(tr.querySelectorAll('td')).slice(0, 4).map((td) => td.textContent).join(' | '));
+
+  it('pan en pente enregistré puis rouvert : les lignes Portrait ET Paysage sont là, et la pose ne bouge pas', async () => {
+    let api = await bootSuite(undefined, { chiffrage: null });
+    setBill('3000');
+    traceRoof(fakeMaps[0], 16);
+    document.querySelector<HTMLButtonElement>('[data-rooftype="pitched"]')!.click();
+    await flush();
+    const [avant, pose] = [comparatif(), txt('rp9-reco-panels')];
+    expect(avant.some((l) => /paysage/i.test(l)), 'l’atelier neuf compare les deux sens').toBe(true);
+    const doc = copie(api().serializeLayout());
+    api = await bootSuite({ devis: { id: 90, geometrie: { roof_layout: doc }, cibleVendue: false } }, { chiffrage: null });
+    await flush();
+    expect(txt('rp9-reco-panels'), 'la pose rouverte est celle enregistrée').toBe(pose);
+    expect(comparatif()).toEqual(avant);
+  }, 120000);
+});

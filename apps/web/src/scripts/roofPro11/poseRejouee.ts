@@ -75,6 +75,12 @@ export function horsTenue<T>(ctx: Ctx, calculer: () => T): T {
   try { return calculer(); } finally { poserReglages(ctx, tenus); }
 }
 
+/** V3 — comme `horsTenue`, pour ce qui est déjà calculé : `calculer` ne tourne que si une pose est tenue. Le comparatif
+ *  en pente doit garder les deux sens de pose, que la pose rouverte verrouille le temps de son pavage. */
+export function horsTenueSi<T>(ctx: Ctx, deja: T, calculer: () => T): T {
+  return reglagesDAvant.has(ctx) ? horsTenue(ctx, calculer) : deja;
+}
+
 /** La pose que le PROCHAIN pavage doit recevoir ; sans panneau, rien n'est tenu. */
 export function reprendrePose(ctx: object, geo: PoseARejouer | null | undefined): void {
   if (geo?.panels?.length) aRejouer.set(ctx, geo);
