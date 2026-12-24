@@ -41,6 +41,8 @@ function heure(hhmm) {
   if (!m) return null
   return `${Number(m[1])}${NB}h${m[2] === '00' ? '' : `${NB}${m[2]}`}`
 }
+// Relecture 2, T2-4 — « entre 9 h et 10 h » ne se coupe jamais en fin de ligne.
+const plage = (debut, fin) => `entre${NB}${debut}${NB}et${NB}${fin}`
 // fid-tel-2 — un « prénom » qui est un rôle (« Responsable », « Admin »…) n'est
 // pas une personne : le pied retombe sur le nom de l'installateur.
 const ROLES = new Set(['responsable', 'admin', 'administrateur', 'administratrice', 'commercial', 'commerciale',
@@ -76,7 +78,7 @@ function ligneFenetre(intervention) {
   const fin = heure(intervention?.fenetre_fin)
   const jour = dateLongue(intervention?.date_prevue)
   const quand = jour ? ` ${jour},` : ''
-  return fin ? `Arrivée prévue${quand} entre ${debut} et ${fin}.` : `Arrivée prévue${quand} à partir de ${debut}.`
+  return fin ? `Arrivée prévue${quand} ${plage(debut, fin)}.` : `Arrivée prévue${quand} à partir de ${debut}.`
 }
 // Distance à la française (« 4,2 km ») ; rien sans valeur servie.
 function lignesArrivee(arrivee, enRoute) {
@@ -110,7 +112,7 @@ function lignesEquipe(pose, equipe) {
   const fin = heure(pose?.fenetre_fin)
   const qui = chef ? `L'équipe de ${chef}` : "L'équipe"
   let arrivee = null
-  if (debut && fin) arrivee = `${qui} arrive entre ${debut} et ${fin}.`
+  if (debut && fin) arrivee = `${qui} arrive ${plage(debut, fin)}.`
   else if (debut) arrivee = `${qui} arrive à partir de ${debut}.`
   else if (chef) arrivee = `${qui} s'occupe de votre pose.`
   const n = equipe?.effectif

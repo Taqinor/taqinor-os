@@ -125,3 +125,42 @@ Trois commits, pas un par défaut : la page, sa feuille et ses tests portent plu
 4. `DonneesHorsLigneBanner.jsx` donne son heure dans le fuseau du téléphone.
 
 **Non vérifié** : pile réelle, vrai téléphone, e2e, tests serveur.
+
+## Verdict du tour 2 (`verdicts-2/TelJournee.md`) — réponses
+Trois commits : 998c618001 (G4), 1bce52e49d (G6, G9), a12c56eec6 (le reste). Fait sans sous-agent : presque tout tient dans `MaJourneePage.jsx` et sa feuille de style.
+
+**Les trois défauts de gravité haute ne sont PAS fermés à l'écran.** Leurs écrans sont dans le brief `toit-photos` (« Sur le toit et Fin de journée »). Ma part est faite : « Ma journée » garde dès son ouverture, par arrêt, ce qu'il faut pour les ouvrir sans réseau. Personne ne lit encore les copies `photos` et `series`.
+
+| Défaut | À corriger par `toit-photos` | Copie prête (`readCache.get(type, id)`) |
+|---|---|---|
+| G1, photos sans réseau | `InterventionFieldExecution.jsx`, `PhotosPanel` : sans `data`, il rend « Photos indisponibles. » (l. 659) et cache les boutons. L'envoi en file existe déjà (`envoyerPhoto`, `filerPhoto`). | `'photos'`, id de l'intervention : la réponse de `getPhotos` |
+| G2, numéros de série sans réseau | `InterventionCapturePanels.jsx`, `SerialsPanel` : `if (echec) return` (l. 283) cache la saisie. La mise en file existe déjà (`withOfflineFallback`). | `'series'`, id de l'intervention : `{ lignes, attendus }` |
+| G3, « Continuer » sans réseau | `InterventionFieldExecution.jsx`, `SurLeToitPage` : son `catch` dit « pas dans votre journée » (l. 1280) sans lire la copie. `FinDeJourneePage` montre comment faire. | `'tournee'`, date du jour : la liste des arrêts (existait déjà) |
+
+| Point | Sort |
+|---|---|
+| G4, photos en double | fermé : mon groupe « Sans emplacement » doublait « Hors créneau », plié par l'autre lot. Le mien est retiré. |
+| G5, « Demain » | fermé : « Demain » et « À charger » gardent leur dernière valeur (copie `'demain'`). Au téléphone, l'âge des données passe dans la ligne de la date (« Hors ligne · données de 03:41 », heure du Maroc) : avec « Demain » en plus, le bandeau faisait déborder l'écran de 43 px. |
+| G6, or sur blanc | fermé : bleu des liens, rgb(31, 79, 216). Aussi dans la liste « Ma tournée » du bureau (`TourneeStops.jsx`). |
+| Message passager | fermé : posé sous l'en-tête, comme sur « Sur le toit ». Il couvre alors quelques secondes le haut de la carte. « Ma journée » n'en émet plus quand sa propre lecture échoue. |
+| G7, second arrêt du jour | rien changé, à trancher avec Reda |
+| G8, « Mes chantiers » | **pas à moi** : `InstallationsPage.jsx` (lot `chantiers`). La page ne lit aucun filtre dans l'adresse, un lien ne suffit donc pas. Attention : le filtre « Mes chantiers » du serveur ne rend que les chantiers dont la personne est l'installateur responsable, pas ceux où elle est seulement dans l'équipe. |
+| G9, feuille GPS | fermé : croix de 48 px, avertissement en texte foncé, l'orange ne reste que sur l'icône |
+| G10, heure des vignettes | fermé dans la feuille de « Ma journée », sur deux lignes. Dans « Sur le toit », la vignette (l. 852) reste coupée : `toit-photos`. |
+| Forme : positions | fermé : titres à 296 et 516, listes à 322-504 et 542-643, « Il me manque » à 653, comme la maquette |
+| Forme : ombre à gauche | fermé sur cet écran. Elle vient du menu fermé (`12-progression-mobile.css`) et reste donc sur les autres écrans du téléphone. |
+| Forme : lueur et vert | lueur (87, 76, 60) au point 340,85 pour (87, 76, 61) ; vert repris de la maquette par `oklch(from …)`, avec l'ancienne teinte en repli pour un vieux navigateur |
+| Forme : icônes | fermé : presse-papiers, colonnes libres, épingle de 14 px, calendrier simple |
+| Forme : « ven. 25 » | fermé tant que l'heure de départ n'est pas servie : date entière, sur deux lignes si besoin. Avec l'heure, il ne reste qu'une ligne : un nom long fait de nouveau abréger le jour. |
+
+**Côté serveur, non corrigé** : `demain.heure_depart_depot` et `demain.a_charger` sont servis vides.
+
+**Mesures**, Chromium 390×844, API simulée : 844 pour 844 dans les neuf états, dont trois hors réseau.
+
+**Tests** : sur l'ancien code, 5 tests échouent. Sur le nouveau, vitest 2 296 verts, `node --test` 93 verts, eslint 0, construction du site réussie, `check_ownership.py` OK. `check_duplicats_litteraux.py` est **rouge**, pas à cause de ce lot : 6 lignes communes à `InterventionCapturePanels.verdict1.test.jsx` et `InterventionCapturePanels.wir210.test.jsx` (`toit-photos`).
+
+**Fichiers hors de mon brief** : `installationsApi.js` (option `config` sur quatre lectures) et `InterventionFieldExecution.jsx` (retrait de mon groupe).
+
+**Coût** : trois lectures de plus par arrêt à la première ouverture. La copie locale garde 30 fiches au total ; au-delà d'environ neuf arrêts par jour, les plus anciennes sortent.
+
+**Non vérifié** : pile réelle, vrai téléphone, e2e, tests serveur.

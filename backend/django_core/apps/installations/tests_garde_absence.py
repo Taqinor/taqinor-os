@@ -202,22 +202,32 @@ class PoseSurEquipeAbsenteTests(TestCase):
 
     # ── Chemin 4 : replanification en masse (service unique) ────────────────
 
-    def test_replanification_en_masse_refusee(self):
+    def test_replanification_en_masse_laisse_la_pose_non_resolue(self):
+        """Critique du serveur (tour 2) : une équipe absente n'annule plus tout
+        le lot ; sa pose reste intacte et sort dans ``non_resolues``."""
+        libre = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention='pose', created_by=self.resp,
+            equipe_ref=self.autre, date_prevue=self.LIBRE)
         apercu = {'jour': self.LIBRE, 'propositions': [{
             'intervention_id': self.pose.id,
+            'proposition': {'date': self.JOUR.isoformat(),
+                            'technicien_id': self.resp.id}}, {
+            'intervention_id': libre.id,
             'proposition': {'date': self.JOUR.isoformat(),
                             'technicien_id': self.resp.id}}]}
         with mock.patch.object(services, 'previsualiser_replanification_masse',
                                return_value=apercu):
-            with self.assertRaises(ConflitEtat) as ctx:
-                services.appliquer_replanification_masse(
-                    self.company, jour=self.LIBRE, motif='pluie',
-                    user=self.resp)
-        self.assertIn('Équipe Youssef',
-                      str(ctx.exception.detail['date_prevue'][0]))
+            recu = services.appliquer_replanification_masse(
+                self.company, jour=self.LIBRE, motif='pluie', user=self.resp)
+        self.assertEqual(recu['non_resolues'], [self.pose.id])
+        self.assertEqual([d['intervention_id'] for d in recu['deplacees']],
+                         [libre.id])
         self.pose.refresh_from_db()
+        libre.refresh_from_db()
         self.assertEqual((self.pose.date_prevue, self.pose.technicien_id),
                          (self.LIBRE, None))
+        self.assertEqual(libre.date_prevue, self.JOUR)
 
     # ── Chemin 5 : « planifie la pose » (assistant) ─────────────────────────
 
@@ -228,3 +238,56 @@ class PoseSurEquipeAbsenteTests(TestCase):
         self._refus(r)
         self.inst.refresh_from_db()
         self.assertIsNone(self.inst.date_pose_prevue)
+
+
+class CreationInterventionTests(TestCase):
+    """Critique du serveur (tour 2) — ``POST interventions/`` : le rôle
+    Technicien ne crée pas (planifier est un geste du bureau, ACHT1529), et un
+    statut refusé ne laisse plus la ligne créée."""
+
+    setUp = PoseSurEquipeAbsenteTests.setUp
+    _api = PoseSurEquipeAbsenteTests._api
+
+    def _corps(self, **plus):
+        return dict({'installation': self.inst.id, 'type_intervention': 'pose',
+                     'date_prevue': PoseSurEquipeAbsenteTests.LIBRE.isoformat()},
+                    **plus)
+
+    def test_le_technicien_ne_cree_pas_meme_avec_un_motif(self):
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
+        tech = User.objects.create_user(
+            username='tech-creation', password='x', company=self.company,
+            role=Role.objects.create(company=self.company, nom='Technicien',
+                                     permissions=list(TECHNICIEN_PERMISSIONS)))
+        Installation.objects.filter(pk=self.inst.pk).update(
+            technicien_responsable=tech)
+        avant = Intervention.objects.count()
+        r = self._api(tech).post(
+            f'{BASE}/', self._corps(motif_override_acompte='VIP'), format='json')
+        self.assertEqual(r.status_code, 403, r.data)
+        self.assertIn('réservé au bureau', str(r.data))
+        self.assertEqual(Intervention.objects.count(), avant)
+        # Le bureau crée toujours.
+        r = self.api.post(f'{BASE}/', self._corps(), format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+
+    def test_motif_d_acompte_lu_du_bureau_seulement(self):
+        from apps.installations.views import intervention_liens
+        requete = SimpleNamespace(user=self.resp,
+                                  data={'motif_override_acompte': ' VIP '})
+        self.assertEqual(intervention_liens.motif_override_acompte(requete), 'VIP')
+        with mock.patch('apps.installations.droits_intervention'
+                        '.gere_les_interventions', return_value=False):
+            self.assertEqual(
+                intervention_liens.motif_override_acompte(requete), '')
+
+    def test_statut_refuse_ne_laisse_aucune_ligne(self):
+        avant = Intervention.objects.count()
+        with mock.patch(
+                'apps.installations.services.changer_statut_intervention',
+                side_effect=services.TransitionRefusee(['Transition refusée.'])):
+            r = self.api.post(f'{BASE}/', self._corps(statut='terminee'),
+                              format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(Intervention.objects.count(), avant)
