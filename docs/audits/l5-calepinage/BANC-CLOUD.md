@@ -1348,3 +1348,24 @@ Précision sur le point 5 : la réécriture se produit sur le geste `POST concep
 **À trancher par le fondateur** : limiter les chaînes à la tension du matériel DC (1 000 V par défaut) et le sort des devis déjà envoyés ; `porte_pans_superposes.py::refuser_pans_superposes` — devis refusé (409) sans dérogation quand deux pans se superposent, aucune décision trouvée.
 
 **Non vérifié** : suites complètes, rendu à l'écran, PDF d'un devis envoyé (seuls l'étude et le SVG sont mesurés), nombre de devis réels concernés.
+
+## `lot69/cloud-pose-en-l-corrige` @ `fa8b908389` — correction de la marge du toit en L (lane Opus ; contre-vérification en cours, à ne pas reprendre avant son verdict)
+
+**CHIFFRE VU PAR UN CLIENT CORRIGÉ.** `origin/lot69/pose-en-l` `60ec43799c` + 3 commits : `992294cd24` (produit), `3c63660c61` (test `packMixedPV62` rétabli : seuil 30, forme D4 d'origine), `fa8b908389` (tests ajoutés dans `packMixedPV62.test.ts`). Aucun conflit contre `integration-83` ni `integration-84`.
+
+Marge latérale 1,5 / 1,2 / 1 / 0,5 m, toit en L de 14 × 11 m, encoche 6 × 5 (720 Wc par panneau) :
+
+| | Avant (`pose-en-l`) | Après (L = miroir) | 81 (sans ailes) |
+|---|---|---|---|
+| Pose automatique à plat | 26/26/26/28 ; miroir 28/26/26/28 | 24/26/27/29 | 24/24/26/28 |
+| Bord droit à 1,5 m | 0,613 m | 1,937 m | 1,937 m |
+| Mixte à plat | 20/20/21/22 | 18/19/20/22 | 18/18/20/21 |
+| Fautes de marge sur 1 296 cas (mixte plat / auto plat / mixte pente) | 120 / 108 / 108 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Baisses en réduisant une marge (mixte plat / auto plat / mixte pente / auto pente) | 30 / 70 / 66 / 66 | 0 / 8 / 0 / 0 | 0 / 16 / 0 / 0 |
+
+- Jamais moins de panneaux que 81 dans les 4 poses. `setbacksPV63.test.ts` 44/44, non modifié. 101 fichiers, 5 795 tests verts ; `npm run check` rc 0 ; forme, placement, duplicats rc 0. Les 2 tests ajoutés échouent sur le produit de `pose-en-l` (130 écarts).
+- **Règle retenue** : marge latérale et d'extrémité mesurées aux bords extrêmes du toit ENTIER, pas de l'aile ; acrotère à tout bord, encoche comprise ; le bord intérieur de l'encoche ne reçoit que l'acrotère (hérité de 81, inchangé).
+- **À relire (le vérificateur le fait)** : la lane a touché, hors de `remplissageAiles.ts`, `estimatorBrainV2.ts`, `estimatorBrainV7.ts`, `roofPro11/optimizer.ts` (sans cela, « Mixte » à plat posait moins que 81 dans 154 cas sur 1 296) ; et des tests existants — O1 attend 38 au lieu de 37, D1 et « propriété » lisent `pack.ailes`.
+- **Plus lent** (une passe, machine chargée ; après / avant / 81) : 34 panneaux 712 / 309 / 167 ms ; 273 panneaux 975 / 756 / 295 ms ; ≈ 622 panneaux 151 / 210 / 203 ms (ailes non essayées au-delà de 300 modules).
+- **Reste, à trancher** : 8 baisses en automatique à plat (encoche 6 × 4, extrémité 1,2 → 1 m : 25 panneaux à 0° → 24 à 10°, production plus haute) — l'automatique choisit l'inclinaison par la production, pas par le nombre ; mécanisme hérité de 81.
+- Non vérifié : navigateur, application `frontend`, CI.
