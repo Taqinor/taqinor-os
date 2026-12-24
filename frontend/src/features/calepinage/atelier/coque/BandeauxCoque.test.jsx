@@ -16,6 +16,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
 import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
+import BandeauBrouillon from '../BandeauBrouillon'
 import { partSelonLaSimulation } from './etapes/panneaux/sources'
 
 const relances = []
@@ -1586,5 +1587,17 @@ describe('P100-01 — des nombres à 6 chiffres passent à la ligne dans la puce
     expect(vu('.cal-indicateur').maxWidth).toBe('100%')
     expect(vu('.cal-indicateur-valeur').whiteSpace).toBe('normal')
     expect(vu('.cal-indicateur-valeur').textOverflow).not.toBe('ellipsis')
+  })
+})
+
+describe('Lot 69 — bandeau du brouillon périmé : ce qui s’est passé, sans dire qui', () => {
+  afterEach(cleanup)
+  it('dit que la conception a été enregistrée depuis le brouillon, jamais « une autre session » (c’est parfois soi-même)', () => {
+    render(<BandeauBrouillon brouillon={{ layout: { zones: [] }, horodatage: '2026-10-05T09:00:00.000Z', perime: true }} />)
+    expect(screen.getByTestId('cal-brouillon-perime')).toHaveTextContent('le dossier a été modifié depuis')
+    const detail = screen.getByTestId('cal-brouillon-detail')
+    expect(detail).toHaveTextContent('la conception a été enregistrée depuis que ce brouillon a été écrit')
+    expect(detail).toHaveTextContent('il remplacera ce qui a été enregistré entre-temps')
+    expect(detail.textContent).not.toMatch(/autre (session|poste|personne)/)
   })
 })

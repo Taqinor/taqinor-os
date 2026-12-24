@@ -34,9 +34,9 @@ export default function BandeauBrouillon({ brouillon, nom = '', onReprendre, onE
         data-testid="cal-brouillon-detail">
         {perime ? (
           <>
-            Votre brouillon non enregistré du {quand}, trouvé {lieu}, date d’avant un enregistrement fait depuis une autre
-            session. Vous pouvez le reprendre sur la nouvelle version (à l’enregistrement, il remplacera ce qui a été
-            enregistré entre-temps), ou l’effacer et garder la conception enregistrée.
+            Votre brouillon non enregistré du {quand}, trouvé {lieu}, n’est plus à jour : la conception a été enregistrée
+            depuis que ce brouillon a été écrit. Vous pouvez le reprendre sur la nouvelle version (à l’enregistrement, il
+            remplacera ce qui a été enregistré entre-temps), ou l’effacer et garder la conception enregistrée.
           </>
         ) : (
           <>
