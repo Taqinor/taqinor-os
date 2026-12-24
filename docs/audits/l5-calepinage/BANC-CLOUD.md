@@ -1847,3 +1847,20 @@ Jumeaux qui comptent encore le disjoncteur après cette branche : `arbitrage_dev
 - Fusion : `BandeauxAtelier.jsx` (bloc « Lecture seule » à la place de 85), `lectureUnique.test.jsx` (deux côtés gardés). 7 fichiers 592/598, les 6 rouges étant ceux de `Rail.usage` hérités de 85.
 - `56-coque-responsive.css` : 2 193 lignes sur 85, 2 202 sur `restes-87`, **2 226 sur la fusion** ; la correction n'en ajoute aucune — mais le fichier grossit du fait de `restes-87`.
 - Non vérifié : rien au navigateur ; sous 600 px le bandeau gardé passe en disposition « côte à côte » avec le bouton « +1 alerte » — lisibilité à 390 px demandée à la contre-vérification (mesure dans Chromium).
+
+## `restes-89` et `restes-90` (têtes neuves) — juge Opus ; base `integration-85` `f78e8e23f9`
+
+### `lot69/restes-89` @ `a65aa3f613` — **NE PEUT PAS ENTRER en l'état : les deux motifs de forme tiennent ; le fond est bon**
+
+- Non levés : 5 conflits contre 85 (`roof-tool-pro11.ts`, `optimizer.ts`, `types.ts`, `affichageErp.kwcSimulation.test.ts`, `BandeauProvenanceProduction.test.jsx`, mécaniques) ; `optimizer.ts` 2 030 (85) → 2 037 une fois fusionné. **Lane du banc lancée : `lot69/cloud-restes-89-corrige`** (fusion de 85 + sortie de `rejugerChiffrage`).
+- Le commit ajouté `a65aa3f613` (P08-1) est BON : le serveur sert le plan réel de la conception (`ventes/domain/chiffrage_conception.py::_plan_de_la_conception` → `chiffrage.plan_conception`, contexte authentifié ; résidentiel : pans dessinés ; commercial / industriel : plan par défaut, pans, série horaire ; agricole : rien). Tests `test_p08_1_*` rouges sans le produit, verts avec. Aucun fichier interdit, aucun sérialiseur public, `VERSION_RENDU` inchangée, aucun chiffre de devis envoyé modifié (lecture).
+- Écran, avant → après : pose Est-Ouest 10° avec ses 2 pans servis : phrase → chiffre ; pose plein sud 20° contre un plan Est-Ouest : chiffre faux → phrase. **Un ANCIEN dossier sans plan servi perd le chiffre affiché pour une pose plein sud 20°** (remplacé par « estimation sans plan de pose connu… ») : voulu, mais nombre de dossiers touchés inconnu.
+- Django 377 (3 goldens `ci_fiches_completes` hérités), frontend 340, web 206 : 0 échec apporté.
+- Optionnel, vu d'un client : `vueClient.helpers.js:265` dit « Production en cours de calcul pour votre toiture » sans vérifier qu'un calcul tourne ; rien ne le relance sur une pose incomplète ou un calepinage verrouillé (`simulation_auto.py::_lancer`) — **le texte peut rester indéfiniment**.
+
+### `lot69/restes-90` @ `6ffb9d7dfd` — **NE PEUT PAS ENTRER : « Auto-remplir » toujours bloqué**
+
+- Sonde rejouée sur la tête fusionnée à 85 (lead avec factures ET version rangée) : « Dimensionnement en cours » encore affiché à 4 s, 8 s et après un second clic, 1 appel, 0 panneau. Les 4 commits ajoutés ne touchent pas la cause. **Le remède existe : `lot69/cloud-restes-90-corrige` `8bd5598b33`** (en contre-vérification ; mise à jour sur cette tête lancée).
+- Les 4 commits font ce qu'ils disent (5 tests rouges sur le produit de 85, verts à la tête ; vitest 450, `node --test` 42) : étape Électrique, une lecture hors délai garde la liste, la dit « pas à jour » avec l'heure de la dernière lecture réussie et propose « Réessayer » — **pas le même piège** : synchroniser ou créer le devis reste gardé par le serveur (409 tant que la simulation est à refaire) ; « Régler » mène au champ de l'onduleur ; « et N autres » amène la liste à l'écran.
+- **`6ffb9d7dfd` échappe à un garde** : `check_tests_source_regex.py` échouait sur `Rail.test.jsx` ; remplacer `readFileSync` par `readFile` le rend vert sans changer ce que fait le test. Assertions identiques, mais c'est un contournement — préférer l'inscription datée et motivée à la liste d'exceptions.
+- Optionnel : pendant « Réessayer » de la carte onduleur (jusqu'à 60 s), l'avis « Pas à jour » disparaît alors que l'ancienne liste reste affichée (`EtapeElectrique.jsx:215`).
