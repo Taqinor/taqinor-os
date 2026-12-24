@@ -102,3 +102,19 @@ describe('ACHT1903 — PhotosDuClient', () => {
     expect(second.container).toBeEmptyDOMElement()
   })
 })
+
+describe('PhotosDuClient — prop actif', () => {
+  it('faux : aucune lecture, rien ; vrai : lecture ; retour à faux : effacé', async () => {
+    servir([CHOISIE])
+    const { container, rerender } = render(<PhotosDuClient id={12} actif={false} />)
+    await Promise.resolve()
+    expect(api.getPhotosClientChantier).not.toHaveBeenCalled()
+    expect(container).toBeEmptyDOMElement()
+    rerender(<PhotosDuClient id={12} actif />)
+    expect(await screen.findByText('1 à relire')).toBeInTheDocument()
+    expect(api.getPhotosClientChantier).toHaveBeenCalledTimes(1)
+    rerender(<PhotosDuClient id={12} actif={false} />)
+    expect(container).toBeEmptyDOMElement()
+    expect(api.getPhotosClientChantier).toHaveBeenCalledTimes(1)
+  })
+})

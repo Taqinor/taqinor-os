@@ -156,4 +156,44 @@ describe('ACHT1201 — FilChantier', () => {
     expect(onNoter).toHaveBeenCalledWith('Client absent le matin')
     expect(champ).toHaveValue('')
   })
+
+  it('une entrée de statut est dite en phrase ; un titre sans flèche et les autres genres restent tels quels', () => {
+    const base = fil.entrees[0]
+    render(<FilChantier fil={{ ...fil, entrees: [
+      { ...base, id: 's1', genre: 'statut', titre: 'Statut : Signé → Matériel commandé' },
+      { ...base, id: 's2', genre: 'statut', titre: 'Chantier rouvert' },
+      { ...base, id: 'n1', genre: 'note', titre: 'Remarque : A → B' },
+    ] }} />)
+    expect(titres()).toEqual(['Le chantier passe de « Signé » à « Matériel commandé »', 'Chantier rouvert', 'Remarque : A → B'])
+  })
+
+  it('note en échec : le texte tapé reste et le refus est dit', async () => {
+    const onNoter = vi.fn().mockRejectedValue(new Error('réseau'))
+    render(<FilChantier fil={fil} onNoter={onNoter} />)
+    const champ = screen.getByRole('textbox', { name: 'Écrire une note sur ce chantier' })
+    await userEvent.type(champ, 'Client absent')
+    await userEvent.click(screen.getByRole('button', { name: 'Noter' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('La note n’a pas été enregistrée')
+    expect(champ).toHaveValue('Client absent')
+    expect(screen.getByRole('button', { name: 'Noter' })).toBeEnabled()
+  })
+
+  it('onSaisie : true quand la note est tapée ; false quand elle est vidée, enregistrée ou au démontage', async () => {
+    const onSaisie = vi.fn()
+    const { unmount } = render(<FilChantier fil={fil} onNoter={vi.fn().mockResolvedValue(undefined)} onSaisie={onSaisie} />)
+    const champ = screen.getByRole('textbox', { name: 'Écrire une note sur ce chantier' })
+    await userEvent.type(champ, '  ')
+    expect(onSaisie).not.toHaveBeenCalled()
+    await userEvent.type(champ, 'ok')
+    expect(onSaisie.mock.calls).toEqual([[true]])
+    await userEvent.clear(champ)
+    expect(onSaisie).toHaveBeenLastCalledWith(false)
+    await userEvent.type(champ, 'ok')
+    await userEvent.click(screen.getByRole('button', { name: 'Noter' }))
+    expect(onSaisie).toHaveBeenLastCalledWith(false)
+    await userEvent.type(champ, 'x')
+    expect(onSaisie).toHaveBeenLastCalledWith(true)
+    unmount()
+    expect(onSaisie).toHaveBeenLastCalledWith(false)
+  })
 })
