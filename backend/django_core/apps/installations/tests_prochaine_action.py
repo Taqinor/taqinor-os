@@ -899,6 +899,9 @@ class ComplementsDetailTests(TestCase):
             carte = next(x for x in rows if x['id'] == self.inst.pk)['etat_carte']['libelle']
             reception = self.api.get(f'{BASE}{self.inst.pk}/reception/').data
             self.assertEqual(reception['date_pose'], data['equipe_pose']['date_debut'])
+            self.assertEqual(data['date_pose'], data['equipe_pose']['date_debut'])
+            self.assertEqual(next(x for x in rows if x['id'] == self.inst.pk)['date_pose'],
+                             data['date_pose'])
             self.assertTrue(_point(data['pret_a_poser'], 'date_equipe')['valeur'].startswith(
                 f'{j[0].day} '))
             return data['equipe_pose'], carte
