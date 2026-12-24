@@ -15,6 +15,8 @@ import { useFieldOutbox } from './useFieldOutbox'
 import { fieldOutbox } from './fieldOutbox'
 import { estConflit } from './outbox'
 
+const accord = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
+
 export default function OfflineSyncIndicator() {
   const {
     online, pending, pendingPhotos, failed, flushing, flush, discard,
@@ -41,22 +43,22 @@ export default function OfflineSyncIndicator() {
                 className="underline decoration-dotted underline-offset-2"
                 onClick={() => setShowFailed((v) => !v)}
               >
-                {failed.length} action(s) en échec — voir détail
+                {accord(failed.length, 'action')} en échec — voir détail
               </button>
             )
             : enAttente > 0
               ? (
                 <>
-                  {pending > 0 && <>{pending} action(s) en attente de synchro</>}
+                  {pending > 0 && <>{accord(pending, 'action')} en attente de synchro</>}
                   {pending > 0 && pendingPhotos > 0 && ' · '}
                   {pendingPhotos > 0 && (
                     <span data-testid="offline-photos-pending">
-                      {pendingPhotos} photo(s) en attente d’envoi
+                      {accord(pendingPhotos, 'photo')} en attente d’envoi
                     </span>
                   )}
                 </>
               )
-              : 'Connexion rétablie.'}
+              : 'rien en attente d’envoi.'}
         </span>
         {hasFailed && <Badge tone="danger">{failed.length}</Badge>}
         {enAttente > 0 && !hasFailed && <Badge tone="warning">{enAttente}</Badge>}

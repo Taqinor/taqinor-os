@@ -1,0 +1,211 @@
+"""Critique adverse du serveur, tour 3 (lot 3 des chantiers) — un test par
+route : le Technicien ne crée d'interventions par aucune route sœur, une pose
+n'échoit jamais à une personne absente (installateur par défaut, membre ajouté
+à la main, ticket SAV, récurrence), ``mise-en-service`` marque son refus de
+rang pour le Directeur, et chaque refus de rôle porte ``droit_manquant``."""
+import datetime
+
+from django.apps import apps as django_apps
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from authentication.models import Company
+
+from apps.installations import services
+from apps.installations.models import (
+    Equipe, IndisponibiliteRessource, Installation, Intervention,
+    RecurrenceIntervention,
+)
+from apps.roles.models import Role
+from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
+
+User = get_user_model()
+BASE = '/api/django/installations'
+ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+
+
+def _api(user):
+    api = APIClient()
+    api.force_authenticate(user)
+    return api
+
+
+class CritiqueTour3Tests(TestCase):
+    JOUR = datetime.date.today() + datetime.timedelta(days=12)
+    LIBRE = datetime.date.today() + datetime.timedelta(days=25)
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='Tour 3', slug='co-tour3')
+        self.resp = User.objects.create_user(
+            username='resp-t3', password='x', company=self.company,
+            role_legacy='responsable')
+        self.directeur = User.objects.create_user(
+            username='dir-t3', password='x', company=self.company,
+            role_legacy='admin')
+        self.tech = User.objects.create_user(
+            username='tech-t3', password='x', company=self.company,
+            first_name='Hamza', last_name='Ouazzani',
+            role=Role.objects.create(
+                company=self.company, nom='Technicien',
+                permissions=list(TECHNICIEN_PERMISSIONS)))
+        self.inst = Installation.objects.create(
+            company=self.company, reference='CH-T3',
+            technicien_responsable=self.tech, created_by=self.resp)
+
+    def _absent(self, personne):
+        IndisponibiliteRessource.objects.create(
+            company=self.company, technicien=personne, type_indispo='conge',
+            date_debut=self.JOUR, date_fin=self.JOUR, created_by=self.resp)
+
+    def _refus_de_role(self, r):
+        self.assertEqual(r.status_code, 403, getattr(r, 'data', r))
+        self.assertEqual(r.data.get('code'), 'droit_manquant', r.data)
+
+    def _ticket(self):
+        Client = django_apps.get_model('crm', 'Client')
+        Ticket = django_apps.get_model('sav', 'Ticket')
+        client = Client.objects.create(company=self.company, nom='Tazi')
+        return Ticket.objects.create(
+            company=self.company, reference='SAV-T3', client=client,
+            installation=self.inst, technicien_responsable=self.tech,
+            date_tournee=self.JOUR)
+
+    # ── 1. Trois routes sœurs fermées au Technicien ─────────────────────────
+
+    def test_1_recurrence_refusee_au_technicien(self):
+        corps = {'installation': self.inst.id, 'type_intervention': 'pose',
+                 'regle': 'mensuelle', 'intervalle': 1,
+                 'prochaine_echeance': self.LIBRE.isoformat()}
+        url = f'{BASE}/recurrences-intervention/'
+        self._refus_de_role(_api(self.tech).post(url, corps, format='json'))
+        self.assertFalse(RecurrenceIntervention.objects.exists())
+        r = _api(self.resp).post(url, corps, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+
+    def test_1_chaine_standard_refusee_au_technicien(self):
+        url = f'{BASE}/chantiers/{self.inst.id}/creer-interventions-standard/'
+        self._refus_de_role(_api(self.tech).post(url, {}, format='json'))
+        self.assertFalse(Intervention.objects.exists())
+        self.assertNotEqual(
+            _api(self.resp).post(url, {}, format='json').status_code, 403)
+
+    def test_1_pose_par_un_ticket_sav_refusee_au_technicien(self):
+        ticket = self._ticket()
+        url = f'/api/django/sav/tickets/{ticket.id}/planifier-intervention/'
+        self._refus_de_role(_api(self.tech).post(
+            url, {'type_intervention': 'pose'}, format='json'))
+        self.assertFalse(Intervention.objects.exists())
+        # Un dépannage reste le geste du technicien.
+        r = _api(self.tech).post(url, {}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+
+    # ── 2. L'installateur donné par défaut est jugé ─────────────────────────
+
+    def test_2_pose_sans_personne_installateur_absent_refusee(self):
+        self._absent(self.tech)
+        corps = {'installation': self.inst.id, 'type_intervention': 'pose',
+                 'date_prevue': self.JOUR.isoformat()}
+        r = _api(self.resp).post(f'{BASE}/interventions/', corps, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('Hamza Ouazzani en congé', str(r.data['date_prevue'][0]))
+        self.assertFalse(Intervention.objects.exists())  # création atomique
+        self.assertEqual(r.data.get('passe_outre'), None)
+        r = _api(self.directeur).post(
+            f'{BASE}/interventions/', corps, format='json', **ENTETE)
+        self.assertEqual(r.status_code, 201, r.data)
+        corps['date_prevue'] = self.LIBRE.isoformat()
+        r = _api(self.resp).post(f'{BASE}/interventions/', corps, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+
+    # ── 4. Poses nées d'un ticket ou d'une récurrence ───────────────────────
+
+    def test_4_pose_d_un_ticket_sur_un_technicien_absent_refusee(self):
+        self._absent(self.tech)
+        ticket = self._ticket()
+        r = _api(self.resp).post(
+            f'/api/django/sav/tickets/{ticket.id}/planifier-intervention/',
+            {'type_intervention': 'pose'}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertFalse(Intervention.objects.exists())
+
+    def test_4_pose_d_un_ticket_avant_l_acompte_refusee(self):
+        from apps.parametres.models import CompanyProfile
+        profil = CompanyProfile.get(self.company)
+        profil.exiger_acompte_avant_planification = True
+        profil.save(update_fields=['exiger_acompte_avant_planification'])
+        ticket = self._ticket()
+        with self.settings():
+            raison = services.verifier_gate_acompte_planification(self.inst)
+        r = _api(self.resp).post(
+            f'/api/django/sav/tickets/{ticket.id}/planifier-intervention/',
+            {'type_intervention': 'pose'}, format='json')
+        # Sans devis lié la garde ne bloque rien : même verdict que l'écran.
+        self.assertEqual(r.status_code, 409 if raison else 201, r.data)
+
+    def test_4_recurrence_technicien_absent_pose_creee_sans_lui(self):
+        self._absent(self.tech)
+        RecurrenceIntervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention='pose', technicien_defaut=self.tech,
+            regle='mensuelle', intervalle=1, prochaine_echeance=self.JOUR)
+        crees = services.generer_interventions_recurrentes(
+            self.company, aujourd_hui=self.JOUR)
+        self.assertEqual(len(crees), 1)
+        self.assertIsNone(crees[0].technicien_id)
+        self.assertTrue(crees[0].activites.filter(
+            body__contains='sans technicien').exists())
+
+    # ── 5. Membre ajouté à la main, équipe nommée, pose déplacée ────────────
+
+    def test_5_membre_a_la_main_absent_juge_au_deplacement(self):
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Karim')
+        pose = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention='pose', created_by=self.resp,
+            equipe_ref=equipe, date_prevue=self.LIBRE)
+        pose.equipe.add(self.tech)
+        self._absent(self.tech)
+        r = _api(self.resp).patch(
+            f'{BASE}/interventions/{pose.id}/',
+            {'date_prevue': self.JOUR.isoformat()}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('Hamza Ouazzani', str(r.data['date_prevue'][0]))
+        pose.refresh_from_db()
+        self.assertEqual(pose.date_prevue, self.LIBRE)
+
+    # ── 6. « mise-en-service » : refus de rang marqué pour le Directeur ─────
+
+    def test_6_mise_en_service_refus_de_rang_marque_pour_le_directeur(self):
+        Installation.objects.filter(pk=self.inst.pk).update(statut='planifie')
+        url = f'{BASE}/chantiers/{self.inst.id}/mise-en-service/'
+        r = _api(self.resp).post(url, {}, format='json', **ENTETE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.assertIn('un pas à la fois', str(r.data['raisons'][0]))
+        r = _api(self.directeur).post(url, {}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn('un pas à la fois', str(r.data['statut'][0]))
+        r = _api(self.directeur).post(url, {}, format='json', **ENTETE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['motif_requis'], 'motif_passe_outre')
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.statut, 'planifie')
+
+    # ── 7. Chaque refus de rôle porte le code ───────────────────────────────
+
+    def test_7_refus_de_role_avec_le_code(self):
+        pose = Intervention.objects.create(
+            company=self.company, installation=self.inst, technicien=self.tech,
+            type_intervention='controle', created_by=self.resp)
+        tech = _api(self.tech)
+        self._refus_de_role(tech.get(
+            f'{BASE}/interventions/{pose.id}/lien-rapport/'))
+        self._refus_de_role(tech.post(
+            f'{BASE}/interventions/{pose.id}/couper-lien-rapport/'))
+        self._refus_de_role(tech.delete(f'{BASE}/chantiers/{self.inst.id}/'))
+        self._refus_de_role(tech.post(
+            f'{BASE}/chantiers/{self.inst.id}/commander-besoin/', {},
+            format='json'))
+        self.assertTrue(Installation.objects.filter(pk=self.inst.pk).exists())

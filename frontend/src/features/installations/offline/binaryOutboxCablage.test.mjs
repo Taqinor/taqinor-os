@@ -82,7 +82,7 @@ test('quota : message clair, jamais un échec muet', () => {
 test('UN badge, compteur exact (actions + photos) et honnêteté iOS', () => {
   assert.match(HOOK, /pendingPhotos/)
   assert.match(BADGE, /const enAttente = pending \+ pendingPhotos/)
-  assert.match(BADGE, /photo\(s\) en attente d’envoi/)
+  assert.match(BADGE, /accord\(pendingPhotos, 'photo'\)\} en attente d’envoi/)
   assert.match(BADGE, /Safari peut les effacer après ~7 jours/)
   // Le badge ne se tait plus tant qu'une photo attend.
   assert.match(BADGE, /pending === 0 && pendingPhotos === 0 && !hasFailed\) return null/)

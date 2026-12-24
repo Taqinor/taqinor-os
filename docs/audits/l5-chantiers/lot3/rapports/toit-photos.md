@@ -174,3 +174,23 @@ Dix-sept commits, un par défaut ; les tests sont tous dans le dernier, donc les
 **Contrôles** : `features/installations`, `pages/installations`, `pages/interventions`, `styles`, `components/layout`, `components/offline` : 1 622 tests ; un passage complet, un rouge (attente d'un nom de tuile que je venais de raccourcir), corrigé ; un second test, instable sous charge (copie écrite en différé), stabilisé ; puis `features/installations` rejoué deux fois, vert. eslint propre, `node --test` de la file 41 sur 41, `check_forme_code.py`, `check_ownership.py`, `check_api_contract.py`, `check_duplicats_litteraux.py` OK. Sans les correctifs : 13 des 13 tests du tour 3 échouent sur « Sur le toit », 15 sur 18 sur « Fin de journée ». Rendu local 390 × 844, données fictives, police de repli : 844 px dans les treize états, carte « Aujourd'hui » de 197 px (maquette 196). États hors ligne, dictée en cours, messages passagers et vignettes : testés sans navigateur, **pas vus à l'écran**. **Rien n'a été rejoué sur la pile réelle.**
 
 **Test retiré** : « C5, choix sans réseau : il est perdu » disait l'inverse du comportement demandé ; remplacé par les tests de la file.
+
+## Suite : garde `check_api_shapes.py` et fichiers de test neufs
+
+`FinDeJourneePage.tour3.test.jsx` part maintenant de l'exemple de contrat `ma_tournee_journee` ; la garde est verte. `origin/dev-l5-chantiers-lot3` fusionnée ; un conflit, dans la fin de l'envoi d'une rafale (`InterventionFieldExecution.jsx`) : les deux côtés sont gardés, le compte des envois en cours et la rafale non envoyée qui rejoint la file. Après fusion : 1 442 tests verts (`features/installations`, `pages/interventions`, `pages/installations`, `styles`), eslint propre.
+
+Aucun de ces fichiers n'est encore cité dans `PLAN_AUDIT_CHANTIERS.md`, que cette lane ne modifie pas. À poser sur la ligne de la tâche :
+
+- **ACHT1407** (Sur le toit)
+  - Nouveau fichier car : `frontend/src/features/installations/InterventionFieldExecution.tour2.test.jsx`
+  - Nouveau fichier car : `frontend/src/features/installations/InterventionFieldExecution.tour3.test.jsx`
+  - Nouveau fichier car : `frontend/src/features/installations/InterventionCapturePanels.tour2.test.jsx`
+  - Nouveau fichier car : `frontend/src/features/installations/InterventionCapturePanels.verdict1.test.jsx`
+  - Nouveau fichier car : `frontend/src/features/installations/terrain/copieTerrain.test.js`
+  - Nouveau fichier car : `frontend/src/features/installations/offline/photoPosition.test.js`
+  - Nouveau fichier car : `frontend/src/features/installations/offline/tour3.socle.test.jsx` (sert aussi ACHT1408)
+- **ACHT1408** (Fin de journée)
+  - Nouveau fichier car : `frontend/src/features/installations/terrain/FinDeJournee.tour2.test.jsx`
+  - Nouveau fichier car : `frontend/src/features/installations/terrain/FinDeJournee.tour3.test.jsx`
+  - Nouveau fichier car : `frontend/src/features/installations/terrain/etatJournee.test.js`
+  - Nouveau fichier car : `frontend/src/pages/interventions/FinDeJourneePage.tour3.test.jsx`

@@ -848,7 +848,7 @@ export default function MaJourneePage() {
 
   if (consentementBloquant(consentementGps)) {
     return (
-      <ConsentementGpsBloquant consentement={consentementGps}
+      <ConsentementGpsBloquant consentement={consentementGps} barre={telephone ? <BarreJournee /> : null}
         onAccepte={(data) => {
           setConsentementGps(data ?? { ...consentementGps, statut: 'actif' })
           load() // les interventions relisent `gps_consentement: 'actif'`
@@ -1377,6 +1377,7 @@ function InterventionFlowSheet({
 export function FinDeJourneePage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const telephone = useEstTelephone()
   const peutLire = useDroitMetier('installation_voir')
   const today = useMemo(() => todayISO(), [])
   const [rows, setRows] = useState(null)
@@ -1408,7 +1409,7 @@ export function FinDeJourneePage() {
     return () => { vivant = false }
   }, [])
   if (consentementBloquant(consentement)) {
-    return <ConsentementGpsBloquant consentement={consentement}
+    return <ConsentementGpsBloquant consentement={consentement} barre={telephone ? <BarreJournee /> : null}
       onAccepte={(data) => { setConsentement(data ?? { ...consentement, statut: 'actif' }); load() }} />
   }
   const stop = rows?.find((r) => String(r.id) === String(id))

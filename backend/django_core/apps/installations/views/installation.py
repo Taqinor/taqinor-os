@@ -15,7 +15,7 @@ from .. import activity
 from ..models import Installation, Intervention, TypeIntervention, Reserve
 from ..permissions import ACTIONS_FICHE_DU_BUREAU, FicheReserveeAuBureau  # ACHT1426
 from ..permissions import (  # ACHT1427
-    ACTIONS_DE_L_ETAT, ECRITURES_DE_L_ETAT, LECTURES_VENTES_CONSERVEES, LectureDeLEtatSeulement, lit_seulement_l_etat)
+    ACTIONS_DE_L_ETAT, ECRITURES_DE_L_ETAT, LECTURES_VENTES_CONSERVEES, GardesDEntree, lit_seulement_l_etat)
 from ..serializers import (
     InstallationSerializer,
     InterventionSerializer,
@@ -324,7 +324,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # passe que list / retrieve ; sans effet pour tout autre compte. Posé
         # ici (et non dans get_permissions) pour que la permission déclarée de
         # chaque @action reste lisible par check_action_permission_override.
-        garde = LectureDeLEtatSeulement()
+        garde = GardesDEntree()  # lecteur de l'état, puis gestes du bureau
         if not garde.has_permission(request, self):
             self.permission_denied(request, message=garde.message)
         super().check_permissions(request)
@@ -707,7 +707,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         ni le rappel de facturation du solde (YSERV7). Il délègue désormais à
         `services.changer_statut_chantier`, qui applique la chaîne intégrale.
         """
-        from ..services import TransitionRefusee, changer_statut_chantier
+        from ..regles_etape import avancer_par_etape
+        from ..services import TransitionRefusee
 
         inst = self.get_object()
         data = oa.corps_objet(request)  # ENF11 : `[]` en corps -> 400, jamais 500
@@ -730,9 +731,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         if data.get('mes_tension') not in (None, ''):
             champs['mes_tension'] = data['mes_tension']
         try:
-            changer_statut_chantier(
-                inst, Installation.Statut.RECEPTIONNE, request.user,
-                champs_supplementaires=champs)
+            avancer_par_etape(  # refus de rang marqué pour le Directeur
+                inst, Installation.Statut.RECEPTIONNE, request, champs_supplementaires=champs)
         except TransitionRefusee as exc:  # ERR-ENF11 : refus d'état = 409
             return Response(
                 {'detail': 'Étape bloquée par un gate.',
