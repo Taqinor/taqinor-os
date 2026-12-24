@@ -440,6 +440,7 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
   })
 
   it('un geste SERVI a toujours son bouton, même quand la fiche ne se modifie pas', async () => {
+    api.getLienWhatsappChantier = vi.fn(() => Promise.resolve({ data: { wa_url: 'https://wa.me/212600000000?text=' } }))
     ouvrir({ servi: { ...detail, peut_modifier: false, prochaine_action: { ...ACTION, geste: 'envoyer_rappel_whatsapp' } } })
     expect(await screen.findByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toBeInTheDocument()
     expect(screen.queryByText(/À faire par le bureau/)).toBeNull()
@@ -733,6 +734,26 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       expect(api.getLienWhatsappChantier).toHaveBeenCalledTimes(1)
     })
 
+    // Chaque rôle du registre, avec ses codes réels, sur un client opposé. Le serveur garde le
+    // numéro à tous sauf au Technicien ; `lien-whatsapp` répond 409 à qui y a droit, 403 aux autres.
+    const ROLES = JSON.parse(readFileSync('../backend/django_core/apps/roles/golden/registre_permissions.json', 'utf8'))
+      .registres_roles.CANONICAL_SYSTEM_ROLES
+    it('le registre porte bien les rôles attendus', () => {
+      expect(ROLES.map(([nom]) => nom)).toEqual(expect.arrayContaining(['Directeur', 'Admin Ventes', 'Commercial', 'Technicien responsable', 'Technicien']))
+    })
+    it.each(ROLES.flatMap(([nom, codes]) => ['admin', 'responsable', 'normal'].map((palier) => [nom, palier, codes])))('client opposé, rôle %s (palier %s) : aucun lien tel: ni wa.me', async (nom, palier, codes) => {
+      const ecrit = codes.includes('installation_gerer')
+      refuser(ecrit ? 409 : 403, ecrit ? MOTIF : 'x')
+      const tel = nom === 'Technicien' ? null : telephone
+      ouvrir({ servi: { ...servi, contact_site_telephone: tel, client_site: { ...detail.client_site, telephone: tel }, peut_modifier: ecrit && nom !== 'Technicien' },
+        auth: { role: palier, role_nom: nom, permissions: codes } })
+      await screen.findByTestId('bloc-client')
+      if (tel) await vi.waitFor(() => expect(contact().motif).toBeTruthy())
+      expect(contact()).toMatchObject({ appeler: null, whatsapp: null })
+      expect(screen.queryByRole('button', { name: 'Écrire sur WhatsApp' })).toBeNull()
+      expect(liensDeContact()).toHaveLength(0)
+    })
+
     it('numéro fixe : l’appel reste, WhatsApp est fermé avec son motif', async () => {
       refuser(409, "Le numéro de contact de la fiche n'est pas un numéro WhatsApp valide")
       ouvrir({ servi, auth: { role: 'admin', role_nom: 'Directeur', permissions: CODES } })
@@ -743,7 +764,7 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     it('panne de lecture : gestes fermés, et c’est dit', async () => {
       refuser(500, 'x')
       ouvrir({ servi, auth: { role: 'admin', role_nom: 'Directeur', permissions: CODES } })
-      await vi.waitFor(() => expect(contact()?.motif).toMatch(/^Contact non vérifié/))
+      await vi.waitFor(() => expect(contact()?.motif).toMatch(/^Vérification du contact impossible/))
       expect(contact()).toMatchObject({ appeler: null, whatsapp: null, refus: null })
     })
 
