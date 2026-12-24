@@ -373,6 +373,20 @@ describe('Lot 21 (C1) — le sens choisi du pan ACTIF survit au rechargement du 
     });
   }
 
+  it('P102-02 — toit en pente, marge « Garder » : rechargée avant le premier pavage, enregistrée sans geste, elle est toujours là', () => {
+    const doc = documentRiche();
+    doc.zones = [{ ...doc.zones[0], roofType: 'pitched', margeChoisie: 'keep' } as never];
+    const h = hydrateFromDevis({ id: 5, geometrie: { roof_layout: JSON.parse(JSON.stringify(doc)) }, cibleVendue: false });
+    const ctx = ctxRecharge(h.zones!, h.activeAreaId!);
+    appliquerHydratationAuCtx(ctx, h);
+    expect(ctx.pitchedLocks.margin).toBe('keep'); // le verrou que lit `buildPitchedLocks` : la puce dit « Garder »
+    const etat = etatWrapper(ctx, { devisId: 5, panelWatt: null, scenario: null });
+    const margeDe = () => (serialiserDocumentAtelier(ctx, null, etat).zones[0] as { margeChoisie?: string }).margeChoisie;
+    expect(margeDe()).toBe('keep');
+    delete ctx.pitchedLocks.margin; // choix relâché : la clé ne revient pas du document relu
+    expect(margeDe()).toBeUndefined();
+  });
+
   it('document d’avant le lot 21 (pan sans sens choisi) : le démarrage garde l’épingle relue de choixConception (ACAL29)', () => {
     const doc = documentRiche();
     doc.zones = [doc.zones[0]];

@@ -1161,3 +1161,26 @@ describe('ResultatAvantSimulation — « Pour un résultat complet » à la maqu
     expect(within(norme[0]).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/calepinage/reglages#norme'])
   })
 })
+
+/* P102-03 (reste) — une longueur SAISIE que le calcul ne compte pas encore n'est pas un tracé à compléter : la ligne dit
+   la phrase servie (`cables._saisies_non_comptees`), avec la date ou le geste qui la fera compter. */
+describe('Ce qui manque — une longueur saisie, pas encore comptée', () => {
+  const SAISIE = "liaison DC (panneaux → onduleur) — longueur saisie : 80,0 m ; longueur utilisée : aucune, la chute de tension n'est pas calculée. La longueur saisie ne compte pas encore : "
+
+  it.each([
+    'elle comptera pour tout calcul fait à partir du 24/12/2026.',
+    'la longueur du tracé comptera pour tout calcul fait à partir du 24/12/2026.',
+    'relancez le calcul pour la compter.',
+  ])('dit la phrase servie, jamais « le tracé des câbles » (%s)', async (suite) => {
+    const { manqueClair } = await import('./nomsPertes')
+    const lue = manqueClair({ code: 'chutes_tension', message: SAISIE + suite })
+    expect(lue.titre).toBe('Longueur de câble saisie, pas encore comptée')
+    expect(lue.ligne).toBe(SAISIE + suite)
+    expect(lue.technique).toBe('')
+  })
+
+  it('aucune longueur ni tracé : le tracé des câbles reste à compléter', async () => {
+    const { manqueClair } = await import('./nomsPertes')
+    expect(manqueClair({ code: 'chutes_tension', message: "aucun cheminement n'est tracé sur ce plan" }).titre).toBe('À compléter : le tracé des câbles')
+  })
+})

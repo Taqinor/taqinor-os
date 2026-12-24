@@ -764,6 +764,12 @@ class RapportDePompageTest(unittest.TestCase):
             self.assertNotIn(code, codes)
         self.assertIn('pompage', codes)
 
+    def test_p102_14_toit_raccorde_sans_section_pompage(self):
+        """P102-14 — un pompage resté stocké n'entre pas dans le rapport d'un toit
+        d'un autre marché ; marché inconnu : la section reste."""
+        self.assertNotIn('data-section="pompage"', self.page('residentiel'))
+        self.assertIn('data-section="pompage"', self.page(None))
+
     def synthese(self, volumes):
         stocke = copy.deepcopy(POMPAGE_STOCKE)
         stocke['pompage_dernier']['volumes'] = volumes
@@ -838,10 +844,15 @@ class RapportDePompageTest(unittest.TestCase):
             NU, resultat=resultat(),
             resultat_stocke=copy.deepcopy(POMPAGE_STOCKE), site=SITE,
             identite=IDENTITE, styles=STYLES, paginer=False)
-        for marche in ('residentiel', 'commercial', 'industriel', None):
+        # P102-14 — marché connu et non agricole : la section pompage, seule, sort.
+        sans_pompe = html_du_rapport(
+            NU, resultat=resultat(), resultat_stocke={}, site=SITE,
+            identite=IDENTITE, styles=STYLES, paginer=False)
+        for marche in ('residentiel', 'commercial', 'industriel'):
             with self.subTest(marche=marche):
-                self.assertEqual(self.page(marche), aujourd_hui)
-        self.assertIn('Production annuelle P50', aujourd_hui)
+                self.assertEqual(self.page(marche), sans_pompe)
+        self.assertEqual(self.page(None), aujourd_hui)
+        self.assertIn('Production annuelle P50', sans_pompe)
 
 
 class HorsReseauTest(unittest.TestCase):

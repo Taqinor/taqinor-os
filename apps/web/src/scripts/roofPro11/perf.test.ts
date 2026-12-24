@@ -44,6 +44,7 @@ import {
 } from './scene3d';
 import { resnapEnMasse, resnapNaif } from './layoutEditor';
 import { serializeLayout } from './prefill';
+import { superpositions } from './recouvrementPans'; // P102-01
 import { heatmapAccessValues } from './shadingUi';
 import { solarAccessColorRGB, type ShadeObstructionENU } from '../../lib/shadingEngine';
 import { fallbackPerKwc } from '../../lib/productionEngine';
@@ -423,5 +424,21 @@ describe('CALX388 — les chemins PAR MODULE sans budget jusqu’ici, à 10 000 
     const ms = chrono(() => { layout = serializeLayout(ctx, 12000); });
     expect(layout?.zones?.[0]?.geometry?.count).toBe(10000);
     expect(ms).toBeLessThan(300);
+  });
+
+  // P102-01 — la recherche des pans superposés est relue par chaque pavage, chaque liste et chaque redessin : elle ne se refait
+  // que si un contour a bougé. Elle n'est pas sur le chemin de `serializeLayout`.
+  it('les pans superposés ne sont recherchés qu’une fois par tracé : relire 200 fois rend le même résultat', () => {
+    const cercle = (k: number): [number, number][] => Array.from({ length: 40 }, (_, i) => {
+      const t = (i / 40) * 2 * Math.PI;
+      return [-7.6 + k * 5e-5 + 1e-4 * Math.cos(t), 33.59 + 1e-4 * Math.sin(t)];
+    });
+    const ctx = { areas: Array.from({ length: 12 }, (_, k) => ({ id: `z${k}`, vertices: cercle(k) })), activeAreaId: 'z0', vertices: cercle(0) };
+    const premiere = superpositions(ctx);
+    expect(premiere.length).toBeGreaterThan(20);
+    for (let i = 0; i < 200; i += 1) expect(superpositions(ctx)).toBe(premiere); // le même résultat, pas un résultat égal
+    // un sommet déplacé SUR PLACE (le glisser d'un coin) relance la recherche
+    ctx.vertices[0] = [ctx.vertices[0][0] + 1e-5, ctx.vertices[0][1]];
+    expect(superpositions(ctx)).not.toBe(premiere);
   });
 });

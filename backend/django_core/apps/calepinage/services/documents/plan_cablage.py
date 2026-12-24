@@ -362,6 +362,33 @@ def _chaines_a_fleche(plan):
             if len(modules) > 1}
 
 
+#: P102-15 — sous ce petit côté (mm de feuille) un module n'a pas la place de
+#: son numéro : seuls les deux bouts de chaque chaîne sont alors numérotés.
+_COTE_MINIMAL_NUMEROTE = 4.5
+
+
+def _numeros_du_plan(plan, vers_feuille):
+    """P102-15 — sur chaque module, le numéro que le plan de pose lui donne
+    (même dessin, même décalage hors de la flèche : ``planche_pan``)."""
+    from ..planche_pan import _numero_du_module, _positions_des_numeros
+
+    chaines = [{'modules': lot}
+               for lot in _modules_par_chaine_ordonnes(plan).values()]
+    positions = _positions_des_numeros(plan['modules'], chaines, vers_feuille)
+    bouts = {id(lot['modules'][rang]) for lot in chaines for rang in (0, -1)}
+    morceaux = ['<g class="numeros-modules">']
+    for module in plan['modules']:
+        coins = [vers_feuille(c) for c in module.get('coins') or ()]
+        serre = coins and min(
+            math.dist(a, b) for a, b in zip(coins, coins[1:])
+        ) < _COTE_MINIMAL_NUMEROTE
+        if not serre or id(module) in bouts:
+            morceaux.append(_numero_du_module(module, vers_feuille,
+                                              positions.get(id(module))))
+    morceaux.append('</g>')
+    return ''.join(morceaux)
+
+
 _LISERE = '#ffffff'
 
 
@@ -625,15 +652,22 @@ def _svg_de_plan_cablage(plan, *, titre='', sous_titre='', pied=''):
         vers_feuille, _echelle = _transformation(geometrie['etendue'])
         for module in plan['modules']:
             couche.append(_forme_de_module(module, vers_feuille))
-        for module in plan['modules']:
-            if module['manuel']:
-                couche.append(_marque_manuelle(module, vers_feuille))
         totaux = _totaux_de_chaine(plan)
         for chaine, modules in _chaines_a_fleche(plan).items():
             couche.append(_fleche_de_chaine(
                 modules, vers_feuille,
                 bouts_publies(modules, totaux.get(chaine))))
+        # P102-15 — les numéros du plan de pose, par-dessus les flèches.
+        couche.append(_numeros_du_plan(plan, vers_feuille))
+        for module in plan['modules']:
+            if module['manuel']:
+                couche.append(_marque_manuelle(module, vers_feuille))
     couche.append('</g>')
+    # P102-17 — les noms des pans, écrits par la planche de toiture, repassent AU-DESSUS des modules teintés.
+    noms = re.search(r'<g class="noms-de-pans">.*?</g>', base, re.DOTALL)
+    if noms:
+        base = base.replace(noms.group(0), '', 1)
+        couche.append(noms.group(0))
     couche.append(_legende_svg(plan))
     # ACAL260 — un SVG empilé (toit + surfaces de pose) reçoit la couche dans
     # SA PREMIÈRE feuille (celle du toit), dont elle partage le repère.

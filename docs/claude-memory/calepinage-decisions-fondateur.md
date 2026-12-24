@@ -226,3 +226,17 @@ Demande du 23/12 : plus de questions pendant la campagne ; l'orchestrateur tranc
 - 22/11 : 74 tâches ACAL1204-1277 ; enregistrement docs/audits/acceptation/ACAL/2026-11-22-41cd61bd9.md ; ACAL1031 reste ouverte (preuves en direct clause par clause non faites)
 - 23/11 : campagne L5 (388 corrections rejouées, 3 vagues)
 - 26/11 : tour 5 joué (132 corrigées sur 199)
+
+## 23/12/2026 (soir) : dix décisions prises par l'orchestrateur, à confirmer
+
+D-ACAL-348 à 357 (détail et options : `docs/audits/decisions.yml`), réversibles ; aucune n'est une réponse de Reda.
+- D-ACAL-348 (à confirmer) : Sans nom de client dans le nom du fichier quand aucun titre n'a été saisi.
+- D-ACAL-349 (à confirmer) : Signalé comme un écart sur un brouillon (« l'onduleur du devis écrête N % de la production de cette pose ») au-delà de 2 % d'écrêtage simulé ; rien n'est écrit au devis ; devis envoyés et agricoles exclus.
+- D-ACAL-350 (à confirmer) : Au-delà de 100 m par sens, l'écriture au devis exige un aperçu confirmé.
+- D-ACAL-351 (à confirmer) : Un devis signé ou accepté avant la mise en service garde l'ancien dessin à l'identique ; un devis envoyé non signé reçoit le dessin du jour ; un devis accepté à la main le jour même de la mise en service garde l'ancien dessin.
+- D-ACAL-352 (à confirmer) : Lot 73 fusionné avant les quatre corrections (elles ne touchent ni prix ni devis envoyés) ; déploiement des lots 73 et 74 ensemble.
+- D-ACAL-353 (à confirmer) : Celui réellement posé dès que des panneaux sont posés ; « Module par défaut » seulement quand rien n'est posé.
+- D-ACAL-354 (à confirmer) : Pas de file de renvoi ; l'écran dit « Non enregistré : pas de réseau », garde la saisie et propose « Réessayer ».
+- D-ACAL-355 (à confirmer) : Elle ne sort plus quand elle n'a que la production et le prix par kWc ; un devis envoyé avant la mise en service garde sa page.
+- D-ACAL-356 (à confirmer) : Le champ structuré de la fiche produit d'abord, sinon le texte de la fiche, sinon 30 ans ; un devis envoyé ne change pas.
+- D-ACAL-357 (à confirmer) : Mise à l'échelle quand son contenu déborde, y compris pour un devis déjà envoyé (mise en page seule, aucun texte ni chiffre ne change).

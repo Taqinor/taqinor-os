@@ -555,6 +555,43 @@ describe('CarteOnduleur : l\u2019enregistrement d\u2019un onduleur est annoncé,
   })
 })
 
+/* P102-03 — la chute de tension servie se lit avec sa longueur ; la longueur saisie qui ne compte pas encore est dite. */
+describe('Étape Électrique — la chute de tension et sa longueur', () => {
+  const rendreEtape = (resultat) => {
+    const api = calepinageApi.calepinages
+    api.resultat = vi.fn().mockResolvedValue({ data: resultat })
+    api.entreeElectrique = vi.fn().mockResolvedValue({ data: structuredClone(exempleContrat('calepinage', 'calepinage_entree_electrique')) })
+    api.configurationsOnduleur = vi.fn().mockResolvedValue({ data: structuredClone(exempleContrat('calepinage', 'calepinage_configurations_onduleur')) })
+    api.pretAEnvoyer = vi.fn().mockResolvedValue({ data: structuredClone(exempleContrat('calepinage', 'calepinage_pret_a_envoyer')) })
+    api.explications = vi.fn().mockResolvedValue({ data: { entrees: [] } })
+    const surCarte = document.createElement('div')
+    document.body.appendChild(surCarte)
+    const coque = { noeuds: { surCarte, panneau: null, pied: null }, prendrePied: () => () => {} }
+    return render(
+      <MemoryRouter initialEntries={['/calepinage/7?onglet=verdict-electrique']}>
+        <Routes>
+          <Route path="/calepinage/:id" element={<ContexteCoque.Provider value={coque}><EtapeElectrique calepinageId={7} builderApi={null}
+            ouvert="verdict-electrique" action={{ libelle: 'Voir les résultats', onClick: () => {} }} /></ContexteCoque.Provider>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+  const servi = () => ({ ...structuredClone(exempleContrat('calepinage', 'calepinage_resultat')),
+    ...structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'longueurs_saisies_non_comptees')) })
+
+  it('P102-03 — l’étape affiche la chute avec sa longueur et la longueur saisie qui ne compte pas encore ; masquée en recalcul', async () => {
+    const r = servi()
+    const { unmount } = rendreEtape(r)
+    const carte = await screen.findByTestId('p102-chutes-tension')
+    expect(carte).toHaveTextContent('1,62 % sur 28 m, câble 6 mm² — au-dessus de la cible de 1,5 %')
+    expect(carte).toHaveTextContent('longueur saisie : 80,0 m ; longueur utilisée : aucune')
+    unmount()
+    rendreEtape({ ...r, conception: { ...(r.conception ?? {}), en_recalcul: true } })
+    await screen.findByTestId('cal-elec-en-recalcul')
+    expect(screen.queryByTestId('p102-chutes-tension')).toBeNull()
+  })
+})
+
 describe('B73-D4 — carte de la batterie, devis à deux modèles', () => {
   it('ancienne entrée sans packs : la carte compte les unités du modèle désigné, pas celles du parc', () => {
     render(<CarteBatterie id={1} lectureSeule={false} onApplique={() => {}} entree={{
@@ -564,5 +601,44 @@ describe('B73-D4 — carte de la batterie, devis à deux modèles', () => {
         lignes: [{ produit_id: 904, packs: 2 }, { produit_id: 905, packs: 3 }] } },
     }} />)
     expect(screen.getByTestId('cal-elec-batterie-packs').textContent).toBe('3 batteries')
+  })
+})
+
+/* P102-04 (reste) — la carte Onduleur redit l'écart avec le devis : la phrase d'`apercu-devis/` (`ecarts`, champ
+   `onduleur_produit`), la même que « Le devis portera » à l'étape Documents, jamais recomposée. */
+describe('P102-04 — la carte Onduleur redit l’écart avec le devis', () => {
+  const ECART = exempleContrat('calepinage', 'calepinage_apercu_devis').ecarts[0]
+  const ENTREE = { materiel: { onduleur: { designation: 'Onduleur hybride 6 kW', produit_id: 7 } }, candidats: { onduleurs: [] } }
+  const carte = (props = {}) => (
+    <CarteOnduleur id={1} entree={ENTREE} configs={{ configurations: [] }} resultat={null} lectureSeule={false} onApplique={() => {}} {...props} />)
+  beforeEach(() => {
+    calepinageApi.calepinages.apercuDevis = vi.fn(() => Promise.resolve({ data: { options: [], refus: null, ecarts: [
+      { champ: 'module_produit', message: 'Le module désigné n’est pas celui du devis.' }, ECART] } }))
+  })
+  afterEach(() => { delete calepinageApi.calepinages.apercuDevis })
+
+  it('la phrase servie de l’onduleur, et elle seule ; muette quand la pose a changé', async () => {
+    const { rerender } = render(carte())
+    expect(await screen.findByText(`Écart avec le devis — ${ECART.message}`)).toBeInTheDocument()
+    expect(screen.getByTestId('cal-elec-onduleur')).not.toHaveTextContent('Le module désigné')
+    rerender(carte({ perime: true }))
+    expect(screen.queryByText(/Écart avec le devis/)).toBeNull()
+  })
+
+  it('devis lié (`devis_retenu`) ou onduleur de l’original écarté : l’écart déjà servi par l’entrée, jamais deux fois', async () => {
+    const lie = exempleContrat('calepinage', 'calepinage_entree_electrique').devis_retenu
+    const { unmount } = render(carte({ entree: { ...ENTREE, devis_retenu: lie } }))
+    expect(screen.getAllByText(/Écart avec le devis/)).toHaveLength(1)
+    unmount()
+    render(carte({ entree: { ...ENTREE, onduleur_non_repris: [{ option: null, note: 'Non repris.', refuse: false }] } }))
+    await Promise.resolve()
+    expect(calepinageApi.calepinages.apercuDevis).not.toHaveBeenCalled()
+  })
+
+  it('lecture en échec : rien n’est affirmé', async () => {
+    calepinageApi.calepinages.apercuDevis = vi.fn(() => Promise.reject(new Error('réseau')))
+    render(carte())
+    await waitFor(() => expect(calepinageApi.calepinages.apercuDevis).toHaveBeenCalled())
+    expect(screen.queryByText(/Écart avec le devis/)).toBeNull()
   })
 })

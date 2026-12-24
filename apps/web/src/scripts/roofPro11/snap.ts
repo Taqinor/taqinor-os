@@ -444,6 +444,14 @@ export function dimensionsRectangleM(anneau: readonly LngLat[]): { longueurM: nu
  * alors aucun sens), une cote absente ou ≤ 0, un premier côté dégénéré (aucun axe lisible).
  * L'appelant préfixe le motif du NOM du pan.
  */
+/** Cote maximale d'un toit saisie à la main (m) : la borne des longueurs de l'étape Électrique, gardée aussi par le serveur. */
+export const COTE_TOIT_MAX_M = 1000;
+
+/** La phrase d'une cote au-delà de la borne, champ nommé. */
+export function refusCoteTropLongue(champ: 'Longueur' | 'Largeur'): string {
+  return `${champ} : ${COTE_TOIT_MAX_M.toLocaleString('fr-FR')} m au maximum — vérifiez la valeur et l’unité (des mètres).`;
+}
+
 export function redimensionnerRectangle(
   anneau: readonly LngLat[],
   largeurM: number,
@@ -462,6 +470,8 @@ export function redimensionnerRectangle(
   if (!Number.isFinite(largeurM) || largeurM <= 0) {
     return { ok: false, motif: 'largeur refusée — saisissez une largeur en mètres supérieure à 0.' };
   }
+  if (longueurM > COTE_TOIT_MAX_M) return { ok: false, motif: refusCoteTropLongue('Longueur') };
+  if (largeurM > COTE_TOIT_MAX_M) return { ok: false, motif: refusCoteTropLongue('Largeur') };
   const centre = centroideAnneau(anneau) as LngLat;
   const cosLat = Math.max(1e-6, Math.cos(centre[1] * DEG2RAD));
   const enu = (v: LngLat): [number, number] => [(v[0] - centre[0]) * cosLat * DEG2M, (v[1] - centre[1]) * DEG2M];

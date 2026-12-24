@@ -477,7 +477,7 @@ function BoutonDevisCalepinage(props) {
 }
 
 function BoutonDevisCalepinageRendu({
-  calepinageId, detail = null, parcours = null, lectureSeule = false, onRecharger, onRelire,
+  calepinageId, detail = null, parcours = null, lectureSeule = false, onRecharger, onRelire, onRafraichir,
   enregistrerAvant = null, aDesRetouches = null,
   // ACAL311 (rejeu P5.5) — faux tant que la scène de l'atelier n'est pas hydratée :
   // `enregistrerAvant` refuserait (rien n'est écrit avant l'hydratation).
@@ -574,7 +574,7 @@ function BoutonDevisCalepinageRendu({
   const [demandeChoix, setDemandeChoix] = useIssueRetenue(calepinageId, 'choixArticle', utilisateurId)
   const [devisEnEcart, setDevisEnEcart] = useState(null)
   const demanderLeChoix = (refus) => setDemandeChoix((avant) => ({
-    n: (avant?.n ?? 0) + 1, detail: refus.detail, articles: refus.ecarts }))
+    n: (avant?.n ?? 0) + 1, detail: refus.detail }))
   const apercuPerime = useRef(false) // le dernier sync-devis a répondu 409 `apercu_perime` (ou `version_a_confirmer` : sa phrase)
   // Passe-outre du directeur (vague 2) — le Directeur a passé outre dans CE geste (enregistrement de la scène ou
   // aperçu) : l'aperçu puis sa confirmation portent l'en-tête, sans reposer la question.
@@ -1413,8 +1413,11 @@ function BoutonDevisCalepinageRendu({
       {devisLie?.statut === 'brouillon' && !lectureSeule && !apercuResync && (
         <EcartsDevis calepinageId={calepinageId} signature={detail?.layout_hash ?? ''} desactive={desactive}
           demande={demandeChoix} onDifferences={setDevisEnEcart}
-          // « Garder le devis » change le calepinage : la fiche est relue (jamais la page rechargée), puis la mise à jour.
-          onChoisi={async (garde) => { if (garde === 'devis') await onRelire?.(); await apercevoir() }} />
+          // « Garder le devis » change le calepinage : fiche et dossier relus (jamais la page rechargée), puis la mise à jour.
+          onChoisi={async (garde) => {
+            if (Object.values(garde).includes('devis')) { onRelire?.(); await onRafraichir?.() }
+            await apercevoir()
+          }} />
       )}
 
       {/* ACAL1320 — ce que la resynchronisation changera, DIT avant d'agir ; rien n'est écrit avant « Confirmer ». */}

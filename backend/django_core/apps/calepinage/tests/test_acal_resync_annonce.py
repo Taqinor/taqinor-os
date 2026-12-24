@@ -1484,6 +1484,40 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         devis.refresh_from_db()
         self.assertEqual(calepinage_du_devis(devis)['articles'], [])
 
+    def _hybride_et_batterie_changes_a_la_main(self):
+        """Devis né avec le Deye 5 kW et la Dyness désignés, passé à un hybride 8 kW et à une batterie de 7 kWh."""
+        from apps.stock.models import FicheTechnique, Produit
+        from apps.ventes.models import Devis
+
+        self._nouvelle_pose()
+        dyness = Produit.objects.get(company=self.company, nom='Batterie Dyness 5 kWh')
+        self._designer(self.HYBRIDE, nombre_onduleurs=1, batterie={'produit': dyness.pk, 'packs': 1})
+        self._apercu_puis_generation()
+        self.calepinage.refresh_from_db()
+        for role, nom, prix in (('onduleur_', 'Onduleur hybride Deye 8kW Monophasé', '26000'),
+                                ('batterie', 'Batterie Lithium 7 kWh', '21000')):
+            autre = Produit.objects.create(company=self.company, nom=nom, sku=f'MIX-{role}', prix_vente=Decimal(prix),
+                                           prix_achat=Decimal('1'), quantite_stock=5)
+            ligne = next(li for li in Devis.objects.get(pk=self.calepinage.devis_id).lignes.all()
+                         if str(li.role_devis or '').startswith(role))
+            type(ligne).objects.filter(pk=ligne.pk).update(produit=autre, designation=nom)
+        FicheTechnique.objects.create(company=self.company, produit=autre, type_fiche='batterie')
+
+    def _choix_mele(self, garde, onduleur, batterie):
+        """Chaque article vient du côté choisi, et plus rien n'est à trancher après la mise à jour."""
+        self._hybride_et_batterie_changes_a_la_main()
+        self._choisir(garde)
+        _data, onduleurs, batteries = self._resynchroniser()
+        self.assertEqual((onduleurs, [li.designation for li in batteries]), ([(onduleur, 1)], [batterie]))
+        self.assertEqual(self.api.get(f'{self.base}ecarts-devis/').data['ecarts'], [])
+
+    def test_choix_par_article_onduleur_du_devis_batterie_du_calepinage(self):
+        self._choix_mele({'onduleur': 'devis', 'batterie': 'calepinage'},
+                         'Onduleur hybride Deye 8kW Monophasé', 'Batterie Dyness 5 kWh')
+
+    def test_choix_par_article_onduleur_du_calepinage_batterie_du_devis(self):
+        self._choix_mele({'onduleur': 'calepinage', 'batterie': 'devis'}, self.HYBRIDE, 'Batterie Lithium 7 kWh')
+
     def test_round_4_la_phrase_des_20_degres_est_la_meme_a_l_apercu_et_a_la_generation(self):
         from apps.ventes.domain.geometrie import SUPPOSITION_INCLINAISON_TOIT_PLAT
 
