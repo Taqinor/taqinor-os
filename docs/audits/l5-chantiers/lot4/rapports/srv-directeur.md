@@ -61,7 +61,7 @@ conforme (C20) »), `python scripts/check_api_shapes.py` (« OK : 395 endpoint(s
     `r = self._patch(self.dir, {'statut': 'en_cours',` / `'motif_reouverture': 'Réserve client'})` → ajouter
     `, HTTP_X_TAQINOR_PASSE_OUTRE='directeur')` après le dictionnaire. Le reste (200, statut, verrou levé, note
     « Chantier CLÔTURÉ rouvert par un Directeur — motif : Réserve client ») ne change pas : la note vient du service.
-  - `test_reouverture_vers_n_importe_quel_rang`, l.257-258 :
+  - `test_reouverture_vers_n_importe_quel_rang`, l.256-257 :
     `r = self._patch(self.dir, {'statut': 'signe',` / `'motif_reouverture': 'Erreur de saisie'})` → ajouter
     `, HTTP_X_TAQINOR_PASSE_OUTRE='directeur')` après le dictionnaire. Attentes inchangées (200, statut `signe`).
   - `test_sans_motif_409_texte_exact_pour_tous` et `test_non_directeur_avec_motif_403` restent verts sans retouche
