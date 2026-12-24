@@ -24,6 +24,7 @@ import { ContexteDevisSigne } from '../../commun/devisSigne'
 import { useRefusPublie } from '../../production/refusPublie'
 import BandeauArchive from './BandeauArchive'
 import BandeauDevisLie from './BandeauDevisLie'
+import AvisLectureEnEchec from '../../commun/AvisLectureEnEchec'
 import { mentionSimulation } from '../../production/chiffresServis'
 import { BandeauAlertes } from './BandeauxCoque'
 import { LienDevisAgricole } from '../../commun/OutilPosePompage'
@@ -151,6 +152,9 @@ function useResultatServi(calepinageId, actif, relecture) {
   // N22 — l'enregistrement après lequel la lecture tenue a été faite : tant qu'il n'est pas le dernier, elle ne dit pas « à jour ».
   const [lueA, setLueA] = useState(relecture)
   const relectureCourante = useRef(relecture)
+  // Lot 69 — une lecture ratée ne retire rien de ce qui est lu : elle se dit, avec « Réessayer » (403/404 : rien à montrer).
+  const [echec, setEchec] = useState(false)
+  const [essai, setEssai] = useState(0)
   useEffect(() => {
     if (!actif || !calepinageId) return undefined
     let vivant = true
@@ -161,17 +165,22 @@ function useResultatServi(calepinageId, actif, relecture) {
         if (!vivant) return
         setData(rep?.data ?? null)
         setLueA(relecture)
+        setEchec(false)
         // T4-X9-004 (rejeu R5B, 26/11) — relu à CHAQUE enregistrement : publié aux autres lecteurs du même résultat
         // (bandeau de provenance de l'Expert, résumé « Avancé »), qui gardaient sinon la lecture de l'ouverture — la
         // taille de pose d'avant (« Moteur du devis sur cette pose » à côté d'une pose de 5,68 kWc enregistrée).
         if (rep?.data) publierResultat(calepinageId, rep.data)
       })
-      .catch(() => { if (vivant) setData(null) })
+      .catch((err) => {
+        if (!vivant) return
+        if ([403, 404].includes(err?.response?.status)) setData(null)
+        else setEchec(true)
+      })
     return () => { vivant = false }
-  }, [calepinageId, actif, relecture])
+  }, [calepinageId, actif, relecture, essai])
   // ACAL1653 (revue) — la fin d'une simulation, publiée par l'étape Résultats, remplace la lecture tenue ici : le bandeau
   // (`etatPropre`) dit « Simulation à jour · HH:MM » du calcul qui vient de finir, sans recharger, et jamais celui d'avant.
-  useEffect(() => (actif ? ecouterResultat(calepinageId, (resultat) => { if (resultat) { setData(resultat); setLueA(relectureCourante.current) } }) : undefined),
+  useEffect(() => (actif ? ecouterResultat(calepinageId, (resultat) => { if (resultat) { setData(resultat); setLueA(relectureCourante.current); setEchec(false) } }) : undefined),
     [calepinageId, actif])
   // Lot 67 — tant que le serveur dit la conception EN RECALCUL (`conception.en_recalcul`), le résultat est relu de lui-même
   // (mêmes délais que le lot 58, jamais plus de 90 s) et publié : l'en-tête passe au nouvel onduleur sans autre geste. Une
@@ -191,7 +200,8 @@ function useResultatServi(calepinageId, actif, relecture) {
     })
     return () => { vivant = false; arreter() }
   }, [calepinageId, enRecalcul])
-  return [actif ? data : null, lueA === relecture]
+  const reessayer = () => setEssai((n) => n + 1)
+  return [actif ? data : null, lueA === relecture, actif && echec ? { perimee: !!data, reessayer } : null]
 }
 
 /** ACAL2177 — la plus récente des deux heures SERVIES (`null` ignorée) : jamais l'horloge du navigateur. */
@@ -520,7 +530,7 @@ export default function CoqueAtelier({
   useCarteSoleilALEntree(expert && !presentation && cleEtape === 'panneaux' && Boolean(builderApiCoque))
 
   // J1 — présentation : ni résultat ni détail pour le bandeau (masqué) — aucune lecture de plus devant le client.
-  const [resultatServi, resultatAJour] = useResultatServi(calepinageId, !presentation, enregistreLe)
+  const [resultatServi, resultatAJour, echecResultat] = useResultatServi(calepinageId, !presentation, enregistreLe)
   // La ligne de pose du bandeau suit la pose de la carte tant que la scène est modifiée (module changé, retraits, remplissage).
   // T4-U4-016 / T4-U4-024 — avec le constructeur, à toute heure : le document (pans + sol + ombrières) prime sur le résultat
   // servi, qui retarde sur l'enregistrement ; un document encore vide (avant l'hydratation) ne dit pas « Aucun panneau ».
@@ -637,6 +647,10 @@ export default function CoqueAtelier({
           <BandeauDevisLie contexte={ecranProps.contexte} lectureSeule={ecranProps.lectureSeule === true}
             onReviser={onReviser} onPasserOutre={onPasserOutre} />
           <VersionCreee creee={lieu.state?.versionCreee} />
+          {echecResultat && (
+            <AvisLectureEnEchec testId="cal-coque-resultat-perime" perimee={echecResultat.perimee}
+              message="Le résultat de la simulation n’a pas pu être lu." onReessayer={echecResultat.reessayer} />
+          )}
           {refusSansToit && sansToit && (
             <div className="cal-alerte-entiere" data-testid="cal-refus-sans-toit" data-ton="a-regler" role="alert">
               <p><strong>À régler</strong></p>
