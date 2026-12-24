@@ -30,7 +30,7 @@ export function raisonSansValeur(chiffrage: ChiffrageAtelier | null | undefined,
   // sous les cartes qu'elle explique (`phraseTaillesDuChiffrage`).
   if (tailleDifferente(serviNb(chiffrage?.kwc), kwc)) return '—';
   // P08-1 — la conception n'est pas calculée pour la pose affichée : ni son chiffre ni une promesse, le geste (simuler).
-  const non = (chiffrage as { poseNonSimulee?: PoseNonSimulee } | null | undefined)?.poseNonSimulee;
+  const non = poseNonSimuleeDe(chiffrage);
   if (non) return grandeur === 'économie' ? non.phraseEconomie : non.phrase;
   // Lot 69 (ACAL853) — la production affichée est le P50 du rapport : l'économie servie (calculée sur la production de la
   // conception) est retirée par la page hôte ; celle du P50 vient avec la mise à jour du devis, jamais calculée ici.
@@ -254,6 +254,9 @@ export const signatureDePose = (w: { family: string; tiltDeg: number; orientatio
   (w ? `${w.family}|${Math.round(w.tiltDeg)}|${w.orientation === 'aligned' && !(Math.abs((w.azimuthDeg ?? 0) - 180) <= 0.5) ? 'aligned' : 'south'}` : null);
 
 const POSE_NON_SIMULEE = 'pose_non_simulee';
+/** P08-1 — le verdict posé sur le bloc jugé par `chiffrageDeLaPose` ; absent quand la production est celle de la pose. */
+export const poseNonSimuleeDe = (chiffrage: unknown): PoseNonSimulee | undefined =>
+  (chiffrage as { poseNonSimulee?: PoseNonSimulee } | null | undefined)?.poseNonSimulee;
 
 /** P08-1 — un plan POSÉ à l'écran (azimut boussole, 180 = sud ; `estOuest` : famille Est-Ouest). */
 export interface PlanDePose { azimutDeg: number; inclinaisonDeg: number; estOuest?: boolean }

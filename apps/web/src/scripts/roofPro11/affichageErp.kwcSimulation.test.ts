@@ -2,12 +2,14 @@
 // Le cas vu à l'écran : « 19,17 kWc · 17 971 kWh/an · simulation » alors que 17 971 kWh est le P50 d'une pose de 11,36 kWc.
 import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS, ETAT_DEVIS_A_METTRE_A_JOUR, SOURCE_SIMULATION, peindreBande, texteEconomie, couvertureServie, phraseTiennent, ombreServie, p50ADate, peindreTotalProduction, phraseTaillesDuChiffrage, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
+import { ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS, ETAT_DEVIS_A_METTRE_A_JOUR, SOURCE_SIMULATION, peindreBande, texteEconomie, couvertureServie, phraseTiennent, ombreServie, p50ADate, peindreTotalProduction, phraseTaillesDuChiffrage, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, chiffrageDeLaPose, plansPoses, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
 import { fmtMad } from './dom';
 import { rectRing } from './harnaisAtelier';
 import { montagePlat } from './montageOptimiseur.testutil';
 import type { Ctx } from './context';
 import { createOptimizer } from './optimizer';
+import { createConsumption, type ConsumptionDom } from './consumption';
+import { CONS_WINDOW_HTML } from './consumptionMarkup';
 import { phraseVerdictOmbrage } from './verdictOmbrage';
 import { cePanEstLeSite, kwcDuSite } from './tailleConception';
 import { noteTailleAuto } from './tailleAuto';
@@ -362,5 +364,54 @@ describe('P08-1 — les autres écarts de pose : inclinaison seule, pan de toit 
     expect(vu.servie).toBeNull();
     expect(vu.total).not.toContain(fr(8919));
     expect(vu.total).toContain('votre pose Est-Ouest 10°');
+  });
+});
+
+describe('P08-1 — « Affiner ma consommation » : ni kWh, ni MAD, ni taux pour une pose qui n’est pas celle de la conception', () => {
+  const conception = { kwc: { valeur: 5.76, etat: 'servi' }, production_annuelle_kwh: { valeur: 8919, etat: 'servi', source: 'standard_ville' },
+    economie_annee1_mad: { valeur: 12599, etat: 'servi', option: 'sans_batterie' }, plan_conception: { inclinaison_deg: 20, azimut_deg: 180 } };
+  const jour = Array.from({ length: 24 }, (_, h) => (h >= 8 && h < 18 ? 2.4 : 0));
+  const rendre = (pose: Record<string, unknown>) => {
+    const g = globalThis as { document?: unknown };
+    const avant = g.document;
+    const doc = (g.document = new JSDOM(`<!doctype html><body>${CONS_WINDOW_HTML}</body>`).window.document);
+    try {
+      const ctx = { opts: {}, consMode: true, consCurve: new Array(24).fill(0), consAppliances: [], consCharges: [], consSeasonal: false,
+        prodPanels: 8, prodMonth: 5, prodSpecificDate: null, shadeAnnualFactor: 1, horizonAnnualFactor: 1, neededAuto: false, neededPanels: 8,
+        centroidLat: 33.5, areas: [{ id: 'A' }], activeAreaId: 'A', closed: true, roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 180, ...pose,
+        prodScaled: { annualKwh: 8919, monthlyKwh: new Array(12).fill(743), dailyKwhByMonth: new Array(12).fill(24), typicalDayByMonth: new Array(12).fill(jour) },
+      } as unknown as Ctx;
+      ctx.opts.chiffrage = chiffrageDeLaPose({ brut: conception, horsLigne: '' }, null, true, (c) => productionHorsPose({ chiffrage: c, plans: plansPoses(ctx) }));
+      const $ = (id: string) => doc.getElementById(id) as never;
+      createConsumption(ctx, { consWindowEl: $('rp9-cons-window'), consSelfEl: $('rp9-cons-self'), consSavingsEl: $('rp9-cons-savings'),
+        consBattEl: $('rp9-cons-batt'), consPaybackEl: $('rp9-cons-payback'), consMonthlyChartEl: $('rp9-cons-month-chart'), consGraphEl: $('rp9-cons-graph') } as unknown as ConsumptionDom,
+      { renderActive: () => {}, clampNeeded: (n) => n, monthlyBill: () => 1500, fmt1: (n) => n.toFixed(1) }).renderConsumption();
+      const el = (id: string) => doc.getElementById(id)!;
+      return { self: el('rp9-cons-self').textContent, eco: el('rp9-cons-savings').textContent, batt: el('rp9-cons-batt').textContent,
+        ligne: el('rp9-cons-payback').hidden ? '' : el('rp9-cons-payback').textContent, mois: el('rp9-cons-month-chart').innerHTML,
+        aire: el('rp9-cons-graph').querySelectorAll('path').length };
+    } finally { g.document = avant; }
+  };
+  const plat = (family: string, tiltDeg: number) => ({ liveResult: { winner: { family, tiltDeg, placedCount: 8, orientation: 'portrait' } } });
+  const attendreRien = (vu: ReturnType<typeof rendre>, pose: string) => {
+    expect(vu).toMatchObject({ self: '—', eco: '—', batt: '—', mois: '', aire: 0 });
+    expect(vu.ligne).toContain(`votre pose ${pose} n’est pas encore simulée, lancez la simulation`);
+    expect(vu.ligne).not.toMatch(/kWh|MAD|%/);
+  };
+
+  it('plein sud à l’inclinaison de la conception : autoconsommation, économies et production dessinée, comme avant', () => {
+    const vu = rendre(plat('south', 20));
+    expect(vu.self).toMatch(/\d.*kWh\/j/);
+    expect(vu.eco).toMatch(/\d.*MAD/);
+    expect(vu.mois).toContain('kWh autoconsommés');
+    expect(vu.aire).toBeGreaterThan(0);
+  });
+  it('Est-Ouest 10° : rien de la production de la conception, la raison et le geste dits', () => {
+    attendreRien(rendre(plat('eastwest', 10)), 'Est-Ouest 10°');
+  });
+  it('pan de toit à 25°, azimut 240° : pareil', () => {
+    const vu = rendre({ roofType: 'pitched', pitchDeg: 25, facingAzimuthDeg: 240 });
+    attendreRien(vu, vu.ligne!.split('votre pose ')[1]?.split(' n’est')[0] ?? '?');
+    expect(vu.ligne).toContain('25°');
   });
 });
