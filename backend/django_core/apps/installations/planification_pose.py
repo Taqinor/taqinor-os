@@ -38,10 +38,21 @@ class PoseRefusee(Exception):
     """Refus nommé : ``statut_http`` (400 ou 409), ``champ``, ``code``,
     ``detail`` (phrase française qui dit quoi faire)."""
 
-    def __init__(self, statut_http, champ, code, detail):
+    def __init__(self, statut_http, champ, code, detail, gel=False):
         super().__init__(detail)
         self.statut_http, self.champ, self.code, self.detail = (
             statut_http, champ, code, detail)
+        #: Refus d'un GEL PAR STATUT : jamais une impasse pour le Directeur.
+        self.gel = gel
+
+    def corps(self, request=None):
+        """Le corps servi ; un gel est marqué pour un Directeur (l'écran lui
+        propose « Passer outre », comme sur la fiche)."""
+        motif = {'detail': self.detail, 'field': self.champ, 'code': self.code}
+        if self.gel:
+            from core import passe_outre
+            motif = passe_outre.marquer(motif, request)
+        return motif
 
 
 def peut_assigner(user):
@@ -54,18 +65,36 @@ def peut_assigner(user):
     return bool(getattr(user, 'is_responsable', False))
 
 
-def _verifier_chantier(inst, date_pose, date_fin, aujourdhui):
+def _gel_de_statut(inst):
+    """``(code, phrase)`` du gel par statut qui ferme la planification, ou
+    ``None``."""
     from .models import Installation
     canon = Installation.canonical_statut(inst.statut)
     if inst.annule:
-        raise PoseRefusee(409, 'chantier', 'chantier_annule',
-                          'Ce chantier est annulé : sa pose ne se planifie plus.')
+        return 'chantier_annule', 'Ce chantier est annulé : sa pose ne se planifie plus.'
     if canon == Installation.Statut.CLOTURE:
-        raise PoseRefusee(409, 'chantier', 'chantier_cloture',
-                          'Ce chantier est clôturé : sa pose ne se planifie plus.')
+        return 'chantier_cloture', 'Ce chantier est clôturé : sa pose ne se planifie plus.'
     if canon in (Installation.Statut.INSTALLE, Installation.Statut.RECEPTIONNE):
-        raise PoseRefusee(409, 'chantier', 'chantier_deja_pose',
-                          'Ce chantier est déjà posé : rien à planifier.')
+        return 'chantier_deja_pose', 'Ce chantier est déjà posé : rien à planifier.'
+    return None
+
+
+def _verifier_chantier(inst, date_pose, date_fin, aujourdhui, user=None):
+    gel = _gel_de_statut(inst)
+    if gel is not None:
+        # Le directeur peut tout (03/12/2026) : un gel par statut reste la
+        # règle de l'équipe, jamais une impasse pour lui — même passe-outre
+        # (en-tête), même trace au journal, même motif que sur la fiche.
+        from core import passe_outre
+
+        from .garde_acompte import motif_passe_outre
+        if not passe_outre.accorde(user=user):
+            raise PoseRefusee(409, 'chantier', gel[0], gel[1], gel=True)
+        passe_outre.tracer(
+            inst, f'Pose planifiée au {date_pose:%d/%m/%Y} malgré le gel ({gel[1]})',
+            user=user, motif=motif_passe_outre(),
+            changes=[{'field': 'date_pose_prevue',
+                      'old': str(inst.date_pose_prevue or ''), 'new': str(date_pose)}])
     if date_pose < aujourdhui:
         raise PoseRefusee(409, 'date_pose_prevue', 'date_passee',
                           "date_pose_prevue : la date est passée ; choisissez "
@@ -300,7 +329,7 @@ def planifier_pose(inst, user, *, date_pose, date_fin=None, technicien_id=None,
     aujourdhui = aujourdhui or datetime.date.today()
     with transaction.atomic():
         inst = Installation.objects.select_for_update().get(pk=inst.pk)
-        _verifier_chantier(inst, date_pose, date_fin, aujourdhui)
+        _verifier_chantier(inst, date_pose, date_fin, aujourdhui, user)
         tech = _technicien(inst.company_id, technicien_id)
         pose = _pose_ouverte(_poses_actives(inst)) if creer_intervention else None
         if creer_intervention:
@@ -329,7 +358,7 @@ def deplacer_pose_par_l_agenda(inst, user, date_pose, aujourdhui=None):
     aujourdhui = aujourdhui or aujourd_hui_local()
     with transaction.atomic():
         inst = Installation.objects.select_for_update().get(pk=inst.pk)
-        _verifier_chantier(inst, date_pose, None, aujourdhui)
+        _verifier_chantier(inst, date_pose, None, aujourdhui, user)
         pose = _pose_de_l_agenda(_poses_actives(inst), date_pose, aujourdhui)
         # Date du chantier déjà différente de celle de la pose : le diff du
         # chantier ne dirait pas d'où part la pose, le fil le dit en plus.
