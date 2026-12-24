@@ -53,7 +53,7 @@ from .models import Equipe, Installation, Intervention, JalonProjet
 from .nom_client import nom_personne
 from .prochaine_action import voit_montants_vente
 from .retard_chantier import retard_du_chantier
-from .selectors_lot import statuts_avant_pose
+from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier, statuts_avant_pose
 
 #: ACHT1904 (D-CHL5-5) — un client est « sans nouvelle » après N jours.
 SEUIL_SANS_NOUVELLE_JOURS = 7
@@ -522,15 +522,30 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     # que le Planning et le Matériel montrent : la même lecture.
     from .planning_semaine import _dates_sans_intervention
     datees = _dates_sans_intervention(queryset, jour, jour + timedelta(days=FENETRE_JOURS))
+    # Rang « jour N sur M » des poses listées : une requête, aucune sans pose.
+    jours_pose = jours_de_pose_par_chantier(company, {
+        i.installation_id for i in interventions
+        if i.type_intervention == 'pose' and i.pk not in sur_le_terrain_ids})
     jours = _sept_jours(interventions, sur_le_terrain_ids, absences,
-                        {d['equipe_id']: d['nom'] for d in detail if d['equipe_id']}, datees)
+                        {d['equipe_id']: d['nom'] for d in detail if d['equipe_id']}, datees,
+                        jours_pose)
     return {
         'date': jour.isoformat(), 'jour_libelle': _libelle_jour(jour),
         'synthese': _public(donnees),
-        'equipes_sorties': {'sorties': sorties, 'total': len(detail), 'detail': detail},
+        'equipes_sorties': {'sorties': sorties, 'total': _total_equipes(detail),
+                            'detail': detail},
         'a_regler': a_regler, 'sur_le_terrain': terrain,
         'meteo_a_risque': _meteo_a_risque(interventions, datees, user, jour), 'jours': jours,
     }
+
+
+def _total_equipes(detail):
+    """Dénominateur d'« Équipes sorties » : les ÉQUIPES actives servies au
+    compte. Un technicien seul n'est pas une équipe : il n'entre dans le total
+    que lorsqu'il est réellement sorti (il compte alors aussi dans
+    ``sorties``) ; sinon il reste dans ``detail``, sans gonfler le total."""
+    return sum(1 for d in detail
+               if d['equipe_id'] is not None or d['statut'] in ('sur_site', 'en_route'))
 
 
 def _equipes_sorties(interventions, du_jour, company, user):
@@ -684,13 +699,27 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour, interventions=())
     return a_regler
 
 
+def _reste_a_faire(checklist):
+    """« 5 points à faire » : ce qui reste de la check-list de « Ma journée »
+    ({faits, total}) ; ``None`` sans check-list ou quand tout est fait."""
+    reste = checklist['total'] - checklist['faits'] if checklist else 0
+    if reste <= 0:
+        return None
+    return f"{reste} point{'s' if reste > 1 else ''} à faire"
+
+
 def _sur_le_terrain(company, du_jour):
     """Lignes « sur le terrain » du jour et ids des interventions concernées.
 
     Lot 2, cohérence 5 — « jour N sur M » (règle C4 ``jour_sur_total``),
     check-list, photos et séries = ceux de « Ma journée » pour la même
     intervention : ``journee_terrain.calculer_arrets``, un appel en lot
-    (nombre de requêtes constant, jamais une requête par carte)."""
+    (nombre de requêtes constant, jamais une requête par carte).
+
+    ``arrivee_prevue`` = début de la fenêtre promise au client
+    (``fenetre_debut``) ; ``client_prevenu_a`` reste ``None`` : aucun envoi
+    « nous arrivons » n'est horodaté en base (le rappel de la veille et la
+    confirmation du RDV disent autre chose), rien n'est supposé."""
     from .journee_terrain import calculer_arrets
     retenues = [(i, _statut_terrain(i) or _pas_parti(i)) for i in du_jour]
     retenues = [(i, s) for i, s in retenues if s is not None]
@@ -713,15 +742,30 @@ def _sur_le_terrain(company, du_jour):
             'statut': statut,
             'depuis': (timezone.localtime(i.arrivee_site_le).strftime('%H:%M')
                        if i.arrivee_site_le and statut == 'sur_site' else None),
-            'arrivee_prevue': None, 'client_prevenu_a': None, 'a_faire': None,
+            'arrivee_prevue': i.fenetre_debut.strftime('%H:%M') if i.fenetre_debut else None,
+            'client_prevenu_a': None, 'a_faire': _reste_a_faire(arret['checklist']),
             'checklist': arret['checklist'], 'photos': arret['bilan_du_jour']['photos'],
             'series': ({'releves': series['faits'], 'attendues': series['total']}
                        if series['total'] else None)})
     return terrain, sur_le_terrain_ids
 
 
+def _ligne_de_pose(intervention, jours_pose):
+    """``libelle``, ``jour_rang`` et ``jour_total`` d'une intervention des 7
+    jours. Règle unique ``jour_sur_total`` ; pose de plusieurs jours : « Usine
+    Atlas Plast, jour 3 » dès le deuxième jour (le premier garde le type, comme
+    la maquette). Un seul jour ou hors pose : rang et total ``None``."""
+    rang = jour_sur_total(intervention, jours_pose)
+    if rang is None or rang['total'] <= 1:
+        rang = {'n': None, 'total': None}
+    quoi = f"jour {rang['n']}" if (rang['n'] or 0) > 1 else intervention.get_type_intervention_display()
+    chantier = intervention.installation
+    return {'libelle': f'{_client(chantier) or chantier.reference}, {quoi}',
+            'jour_rang': rang['n'], 'jour_total': rang['total']}
+
+
 def _sept_jours(interventions, sur_le_terrain_ids, absences=None, noms_equipes=None,
-                datees=None):
+                datees=None, jours_pose=None):
     """Les 7 prochains jours : aujourd'hui (hors « sur le terrain ») à J+7.
 
     ACHT1900 — une équipe entièrement absente un jour y a SA ligne (« Équipe
@@ -731,7 +775,8 @@ def _sept_jours(interventions, sur_le_terrain_ids, absences=None, noms_equipes=N
     # Pose datée sans intervention : sa ligne, sans équipe (« équipe à choisir »).
     sans_intervention = {
         d: [{'libelle': f'{_client(c) or c.reference}, {Intervention.Type.POSE.label}',
-             'installation_id': c.pk, 'equipe': None, 'a_deplacer': False} for c in chantiers]
+             'installation_id': c.pk, 'equipe': None, 'a_deplacer': False,
+             'jour_rang': None, 'jour_total': None} for c in chantiers]
         for d, chantiers in (datees or {}).items()}
     lignes_par_jour = {}
     for i in interventions:
@@ -742,12 +787,13 @@ def _sept_jours(interventions, sur_le_terrain_ids, absences=None, noms_equipes=N
         for d, info in absences[equipe_id].items():
             absents_par_jour.setdefault(d, []).append({
                 'libelle': info['phrase'], 'installation_id': None,
-                'equipe': noms_equipes.get(equipe_id), 'a_deplacer': False})
+                'equipe': noms_equipes.get(equipe_id), 'a_deplacer': False,
+                'jour_rang': None, 'jour_total': None})
     jours = []
     pris = _poses_par_equipe(i for lignes in lignes_par_jour.values() for i in lignes)
     for d in sorted(set(lignes_par_jour) | set(absents_par_jour) | set(sans_intervention)):
         jours.append({'date': d.isoformat(), 'lignes': [{
-            'libelle': f'{_client(i.installation) or i.installation.reference}, {i.get_type_intervention_display()}',
+            **_ligne_de_pose(i, jours_pose or {}),
             'installation_id': i.installation_id,
             'equipe': i.equipe_ref.nom if i.equipe_ref_id else _nom_technicien(i.technicien),
             'a_deplacer': bool(i.equipe_ref_id and i.type_intervention == 'pose'

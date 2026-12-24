@@ -185,7 +185,9 @@ class SyntheseChantiersTests(TestCase):
         self.assertEqual(data['jours'][0]['date'], demain.isoformat())
         lignes = data['jours'][0]['lignes']
         self.assertEqual([li['libelle'] for li in lignes],
-                         [f'{inst.reference}, Pose', f'{autre.reference}, Pose'])
+                         [f'{inst.reference}, jour 3', f'{autre.reference}, Pose'])
+        self.assertEqual([(li['jour_rang'], li['jour_total']) for li in lignes],
+                         [(3, 3), (None, None)])
         self.assertEqual([li['a_deplacer'] for li in lignes], [True, True])
         terrain = data['sur_le_terrain'][0]
         self.assertEqual(terrain['libelle'], 'Pose')
@@ -243,14 +245,15 @@ class SyntheseChantiersTests(TestCase):
         detail = {d['technicien_id']: d for d in data['equipes_sorties']['detail']}
         self.assertEqual(detail[tech.pk]['nom'], 'Hamza Alaoui')
         self.assertIsNone(detail[tech.pk]['equipe_id'])
-        self.assertEqual(data['equipes_sorties']['total'], 1)
+        # Pas encore parti : dans le détail, pas dans le nombre d'équipes.
+        self.assertEqual(data['equipes_sorties']['total'], 0)
         terrain = data['sur_le_terrain'][0]
         self.assertEqual((terrain['installation_id'], terrain['equipe'], terrain['statut']),
                          (inst.pk, 'Hamza Alaoui', 'pas_parti'))
 
         Intervention.objects.filter(pk=interv.pk).update(arrivee_site_le=timezone.now())
         data = self._get('aujourdhui')
-        self.assertEqual(data['equipes_sorties']['sorties'], 1)
+        self.assertEqual((data['equipes_sorties']['sorties'], data['equipes_sorties']['total']), (1, 1))
         self.assertEqual(data['equipes_sorties']['detail'][0]['statut'], 'sur_site')
         terrain = data['sur_le_terrain'][0]
         self.assertEqual((terrain['installation_id'], terrain['equipe'], terrain['statut']),
@@ -323,12 +326,12 @@ class SyntheseChantiersTests(TestCase):
         for t in data['sur_le_terrain']:
             self.assertEqual(set(t), set(AUJOURDHUI['exemple']['sur_le_terrain'][0]))
         self.assertEqual(data['equipes_sorties']['sorties'], 0)
-        self.assertEqual(data['equipes_sorties']['total'], 2)
+        self.assertEqual(data['equipes_sorties']['total'], 1)  # la seule équipe
         self.assertEqual([j for j in data['jours'] if j['date'] == self.jour.isoformat()], [])
 
         Intervention.objects.filter(installation=inst).update(statut='en_route')
         data = self._get('aujourdhui')
-        self.assertEqual(data['equipes_sorties']['sorties'], 1)
+        self.assertEqual((data['equipes_sorties']['sorties'], data['equipes_sorties']['total']), (1, 2))
         terrain = {t['equipe']: t['statut'] for t in data['sur_le_terrain']}
         self.assertEqual(terrain, {'Youssef Technicien': 'en_route', 'Équipe Karim': 'pas_parti'})
 
@@ -725,7 +728,8 @@ class ContratLot3SyntheseTests(TestCase):
         self.assertEqual(len(lignes), 3)
         self.assertEqual(lignes[self.jour.isoformat()], [{
             'libelle': 'Équipe Karim indisponible : véhicule au garage',
-            'installation_id': None, 'equipe': 'Équipe Karim', 'a_deplacer': False}])
+            'installation_id': None, 'equipe': 'Équipe Karim', 'a_deplacer': False,
+            'jour_rang': None, 'jour_total': None}])
         self.assertEqual([x['libelle'] for x in lignes[apres.isoformat()]],
                          ['Équipe Karim indisponible : véhicule au garage',
                           'Équipe Youssef en congé'])
@@ -825,7 +829,8 @@ class ContratLot3SyntheseTests(TestCase):
         data = self._get('aujourdhui')
         jour = next(j for j in data['jours'] if j['date'] == jeudi.isoformat())
         ligne = next(li for li in jour['lignes'] if li['installation_id'] == inst.pk)
-        self.assertEqual(set(ligne), {'libelle', 'installation_id', 'equipe', 'a_deplacer'})
+        self.assertEqual(set(ligne), set(AUJOURDHUI['exemple']['jours'][0]['lignes'][0]))
+        self.assertEqual((ligne['jour_rang'], ligne['jour_total']), (None, None))
         self.assertEqual((ligne['equipe'], ligne['a_deplacer']), (None, False))
         self.assertTrue(ligne['libelle'].endswith(', Pose'))
         self.assertEqual([r['installation_id'] for r in data['meteo_a_risque']], [inst.pk])
@@ -852,6 +857,109 @@ class ContratLot3SyntheseTests(TestCase):
                           if x['genre'] == 'client_sans_nouvelle'], [])
         ailleurs = self._chantier(company=_societe('s7-autre'))
         self.assertEqual(self.api.post(f'{BASE}{ailleurs.pk}/nouvelle-donnee/').status_code, 404)
+
+    def _profil(self, nom):
+        from apps.roles.models import Role
+        return User.objects.create_user(
+            username=f'auj2-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom=nom))
+
+    def test_nouvelle_donnee_par_profil_avec_les_roles_semes(self):
+        """AUJ-2 — « Donner des nouvelles » par profil, avec les rôles que sème
+        ``init_roles`` : Directeur et les deux responsables qui portent
+        ``installation_gerer`` 201 ; Technicien 403 (la fiche est au bureau) ;
+        les deux profils de vente, sans ce droit, 403 ; autre société 404. Les
+        gardes disaient déjà cela : ce test fige la règle (le seul test existant
+        passait par un compte hérité SANS rôle fin) et tomberait si une garde
+        refusait un responsable de chantier."""
+        inst = self._chantier()
+        ailleurs = self._chantier(company=_societe('auj2-autre'))
+        attendus = (('Directeur', 201), ('Responsable', 201), ('Technicien responsable', 201),
+                    ('Technicien', 403), ('Commercial', 403), ('Commercial responsable', 403))
+        for nom, attendu in attendus:
+            with self.subTest(role=nom):
+                compte = self._profil(nom)
+                self.assertEqual('installation_gerer' in compte.role.permissions,
+                                 not nom.startswith('Commercial'))
+                # Portée restreinte : le chantier est le sien.
+                Installation.objects.filter(pk=inst.pk).update(technicien_responsable=compte)
+                r = _api(compte).post(f'{BASE}{inst.pk}/nouvelle-donnee/')
+                self.assertEqual(r.status_code, attendu, r.data)
+                if attendu == 201:
+                    r = _api(compte).post(f'{BASE}{ailleurs.pk}/nouvelle-donnee/')
+                    self.assertEqual(r.status_code, 404)
+
+    def test_equipes_sorties_total_est_le_nombre_d_equipes(self):
+        """« Équipes sorties : N sur 5 » pour TROIS équipes : deux techniciens
+        seuls, pas partis, gonflaient le total (``len(detail)``). Le total est
+        le nombre d'équipes actives ; un technicien seul ne s'y ajoute que
+        lorsqu'il sort, dans ``sorties`` aussi ; il reste dans ``detail``."""
+        from apps.installations.models import Equipe, Intervention
+        for nom in ('Équipe Hamza', 'Équipe Karim', 'Équipe Youssef'):
+            Equipe.objects.create(company=self.company, nom=nom)
+        Equipe.objects.create(company=self.company, nom='Équipe dissoute', actif=False)
+        Equipe.objects.create(company=_societe('auj-eq'), nom='Équipe ailleurs')
+        seuls = [Intervention.objects.create(
+            company=self.company, installation=self._chantier(), type_intervention='controle',
+            date_prevue=self.jour, technicien=self._profil('Technicien'), statut='prete')
+            for _ in range(2)]
+        bloc = self._get('aujourdhui')['equipes_sorties']
+        self.assertEqual((bloc['sorties'], bloc['total'], len(bloc['detail'])), (0, 3, 5))
+        Intervention.objects.filter(pk=seuls[0].pk).update(statut='en_route')
+        bloc = self._get('aujourdhui')['equipes_sorties']
+        self.assertEqual((bloc['sorties'], bloc['total'], len(bloc['detail'])), (1, 4, 5))
+
+    def test_terrain_arrivee_prevue_et_reste_a_faire_servis(self):
+        """Les clés étaient ``null`` en dur : ``arrivee_prevue`` vient de la
+        fenêtre promise (``fenetre_debut``), ``a_faire`` des points restants de
+        la check-list. Sans source : ``null``. ``client_prevenu_a`` reste
+        ``null`` : aucun envoi n'est horodaté."""
+        from datetime import time
+
+        from apps.installations.models import ChantierChecklistItem, Intervention
+        avec, sans, fini = self._chantier(), self._chantier(), self._chantier()
+        for inst, faits in ((avec, (True, False, False)), (fini, (True,))):
+            for n, fait in enumerate(faits):
+                ChantierChecklistItem.objects.create(
+                    company=self.company, installation=inst, cle=f'c{n}',
+                    libelle=f'Point {n}', ordre=n, fait=fait)
+        for inst, debut in ((avec, time(9, 20)), (sans, None), (fini, None)):
+            Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention='pose',
+                date_prevue=self.jour, statut='en_route', fenetre_debut=debut)
+        par = {t['installation_id']: (t['arrivee_prevue'], t['a_faire'], t['client_prevenu_a'])
+               for t in self._get('aujourdhui')['sur_le_terrain']}
+        self.assertEqual(par, {avec.pk: ('09:20', '2 points à faire', None),
+                               sans.pk: (None, None, None), fini.pk: (None, None, None)})
+
+    def test_sept_jours_disent_le_rang_du_jour_de_pose(self):
+        """Maquette « Villa Bennani, pose » puis « Villa Bennani, jour 2 » : les
+        lignes disaient « Pose » chaque jour, sans rang. Le rang suit la règle
+        unique ``jour_sur_total`` ; un contrôle n'en a pas ; autant de requêtes
+        pour quatre chantiers que pour un."""
+        from apps.installations.models import Intervention
+
+        def deux_jours():
+            inst = self._chantier(duree_pose_jours=2)
+            for n, nature in ((2, 'pose'), (3, 'pose'), (4, 'controle')):
+                Intervention.objects.create(
+                    company=self.company, installation=inst, type_intervention=nature,
+                    date_prevue=self.jour + timedelta(days=n))
+            return inst
+        inst = deux_jours()
+        self._get('aujourdhui')  # caches chauds
+        with CaptureQueriesContext(connection) as un:
+            jours = self._get('aujourdhui')['jours']
+        lignes = [li for j in jours for li in j['lignes']]
+        self.assertEqual([(li['jour_rang'], li['jour_total']) for li in lignes],
+                         [(1, 2), (2, 2), (None, None)])
+        self.assertEqual([li['libelle'] for li in lignes[:2]],
+                         [f'{inst.reference}, Pose', f'{inst.reference}, jour 2'])
+        for _ in range(3):
+            deux_jours()
+        with CaptureQueriesContext(connection) as quatre:
+            self._get('aujourdhui')
+        self.assertEqual(len(quatre), len(un))
 
     def _vieux_chantier(self, jours, **kw):
         """Chantier créé il y a ``jours`` jours (``date_creation`` est posée
