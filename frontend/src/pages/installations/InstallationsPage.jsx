@@ -567,7 +567,7 @@ export default function InstallationsPage() {
   // Fermer retire le paramètre pour ne pas ré-ouvrir la fiche. Un id absent des
   // chantiers chargés est signalé par un EmptyState inline (jamais page blanche).
   // Un chantier hors de la liste chargée (filtre « Mes chantiers », accès par l'assistant) est lu par son id.
-  const { wantedId, deepItem, deepLoading, clearDeepLink } = useDeepLinkId(
+  const { wantedId, deepItem, deepLoading } = useDeepLinkId(
     searchParams, setSearchParams, items,
     { fetchById: (id) => installationsApi.getInstallation(id), chargement: loading },
   )
@@ -593,6 +593,17 @@ export default function InstallationsPage() {
     return undefined
   }, [items, vueComplete])
 
+  // RC7-4 — `?onglet=` ne vaut que pour la fiche du lien : il part avec elle.
+  const clearDeepLink = () => {
+    if (!searchParams.has('id')) return
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.delete('id')
+      next.delete('onglet')
+      return next
+    }, { replace: true })
+  }
+
   // C3 — ouvrir une fiche POSE ?id=<pk> (entrée d'historique : « Précédent »
   // la ferme) ; fermer le retire. La fiche ouverte suit l'URL.
   const onOpen = (it) => {
@@ -600,6 +611,7 @@ export default function InstallationsPage() {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev)
       next.set('id', String(it.id))
+      next.delete('onglet')
       return next
     })
   }
@@ -884,7 +896,7 @@ export default function InstallationsPage() {
       </div>
 
       {detailItem && (
-        <InstallationDetail installation={detailItem} onClose={onClose} onSaved={onSaved} onEnregistre={onEnregistre}
+        <InstallationDetail installation={detailItem} onglet={searchParams.get('onglet') ?? undefined} onClose={onClose} onSaved={onSaved} onEnregistre={onEnregistre}
           fiche={(contexte) => <FicheChantier {...contexte} />} />
       )}
     </div>

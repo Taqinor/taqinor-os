@@ -68,6 +68,11 @@ vi.mock('../../api/installationsApi', async () => ({
   },
 }))
 
+// RC7-4 — les trois blocs de l'onglet Jalons ont leurs propres lectures et leurs propres tests.
+vi.mock('./ChantierGateTimeline', async () => (await import('../../test/selectNatif')).composantNul)
+vi.mock('./ChantierChecklist', async () => (await import('../../test/selectNatif')).composantNul)
+vi.mock('../../features/installations/offline/OfflineSyncIndicator', async () => (await import('../../test/selectNatif')).composantNul)
+
 vi.mock('../../api/crmApi', async () => (await import('../../test/selectNatif')).crmApiMock)
 
 vi.mock('../../api/savApi', async () => (await import('../../test/selectNatif')).savApiMock)
@@ -188,6 +193,44 @@ describe('InstallationsPage (CHT28)', () => {
 
     await waitFor(() => expect(screen.getByRole('dialog')).toBeVisible())
     expect(screen.getAllByText(/CH-CHT28-021/).length).toBeGreaterThan(0)
+  })
+
+  // RC7-4 — « Ouvrir la fiche du chantier » de la Réception mène à `/chantiers?id=…&onglet=jalons`.
+  it.each([
+    ['?id=61&onglet=jalons', 'Jalons', true],
+    ['?id=61', 'Aperçu', false],
+    ['?id=61&onglet=inconnu', 'Aperçu', false],
+  ])('RC7-4 — %s ouvre la fiche sur l’onglet « %s »', async (recherche, actif, deplie) => {
+    mocks.getInstallations.mockResolvedValue({
+      data: { count: 1, results: [{ id: 61, reference: 'CH-RC74-061', client_nom: 'Client R', statut: 'installe' }] },
+    })
+    renderPage(`/chantiers${recherche}`)
+    const dialogue = await screen.findByRole('dialog')
+    expect(within(dialogue).getByRole('button', { name: deplie ? 'Replier le détail' : 'Ouvrir tout le détail' })).toBeInTheDocument()
+    const onglets = within(dialogue).getAllByRole('tab', { hidden: true })
+    expect(onglets.filter((o) => o.getAttribute('aria-selected') === 'true').map((o) => o.textContent.trim())).toEqual([actif])
+  })
+
+  it('RC7-4 — arrivé sur Jalons, on change d’onglet librement ; fermer puis rouvrir repart sur Aperçu', async () => {
+    mocks.getInstallations.mockResolvedValue({
+      data: { count: 1, results: [{ id: 62, reference: 'CH-RC74-062', client_nom: 'Client S', statut: 'installe' }] },
+    })
+    const sonde = nouvelleSonde()
+    renderPage('/chantiers?id=62&onglet=jalons', undefined, null, sonde)
+    const dialogue = await screen.findByRole('dialog')
+    const onglet = (name) => within(screen.getByRole('dialog')).getByRole('tab', { name, hidden: true })
+    // On ARRIVE sur l'onglet demandé (il a le focus), pas seulement en haut de la fiche.
+    await waitFor(() => expect(onglet(/^Jalons/)).toHaveFocus())
+    fireEvent.mouseDown(onglet('Photos'), { button: 0 })
+    await waitFor(() => expect(onglet('Photos')).toHaveAttribute('aria-selected', 'true'))
+    expect(onglet(/^Jalons/)).toHaveAttribute('aria-selected', 'false')
+    fireEvent.click(within(dialogue).getByRole('button', { name: 'Fermer', exact: true }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(sonde.loc.search).toBe('')
+    fireEvent.click(screen.getAllByText('CH-RC74-062')[0])
+    await screen.findByRole('dialog')
+    expect(sonde.loc.search).toBe('?id=62')
+    expect(onglet('Aperçu')).toHaveAttribute('aria-selected', 'true')
   })
 
   it('C3 — ouvrir une fiche met ?id= dans l’URL ; « Précédent » la ferme ; Fermer retire le paramètre', async () => {

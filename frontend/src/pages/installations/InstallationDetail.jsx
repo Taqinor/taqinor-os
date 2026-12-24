@@ -229,8 +229,9 @@ const equipStatutLabel = (v) =>
   EQUIP_STATUTS.find((s) => s.value === v)?.label ?? '—'
 
 // ACHT1200 — `fiche` (facultatif) : rendu de la fiche v2 au-dessus de « Tout le détail ».
-// ACHT1205 — `onglet`/`onOngletChange` (facultatifs) : onglet actif contrôlé par l'appelant.
-export default function InstallationDetail({ installation, onClose, onSaved, onEnregistre, fiche, onglet, onOngletChange }) {
+// RC7-4 — `onglet` (facultatif) : onglet d'OUVERTURE (lien `?onglet=jalons`), libre ensuite ; inconnu = Aperçu.
+const ONGLETS = ['apercu', 'jalons', 'materiel', 'photos', 'interventions', 'documents', 'contrats']
+export default function InstallationDetail({ installation, onClose, onSaved, onEnregistre, fiche, onglet }) {
   // VX82 — titre d'onglet dédié (chrome navigateur vivant) : la fiche
   // installation est un panneau/hub ouvert par actif, donc dynamique (client)
   // plutôt qu'une route dédiée — repli sur « Installation » si le client
@@ -253,21 +254,22 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // NTMOB16 — dialog de signature client (bon de livraison).
   const [signatureOpen, setSignatureOpen] = useState(false)
   // APX25 — onglet actif de la fiche (Aperçu par défaut).
-  const [ongletLocal, setOngletLocal] = useState('apercu')
-  // Fiche v2 : « Tout le détail » replié à l'ouverture (déplié si un onglet est imposé).
-  const [detailOuvert, setDetailOuvert] = useState(Boolean(onglet))
+  const [demande] = useState(() => (ONGLETS.includes(onglet) ? onglet : null))
+  const [tab, setTab] = useState(demande ?? 'apercu')
+  // Fiche v2 : « Tout le détail » replié à l'ouverture (déplié si le lien demande un onglet).
+  const [detailOuvert, setDetailOuvert] = useState(Boolean(demande))
   const isMobile = useIsMobile()
   const reservesOuvertes = useReservesOuvertes(id, detailOuvert || !fiche, current)
-  const tab = onglet ?? ongletLocal
-  const setTab = (v) => { setOngletLocal(v); onOngletChange?.(v) }
   // N1 — pastille / geste → « Tout le détail » : une fois le corps RENDU
   // déplié sur l'onglet demandé, on y défile et on y pose le focus (l'onglet
-  // actif, ou l'encart du plan de pose pour « plan »).
-  const [demandeDetail, setDemandeDetail] = useState(null)
+  // actif, ou l'encart du plan de pose pour « plan »). RC7-4 — l'onglet demandé par le lien
+  // aussi, une fois le chantier relu (avant, le haut de la fiche grandit et le repousse).
+  const [demandeDetail, setDemandeDetail] = useState(demande ? { cible: demande, n: 1, attendre: true } : null)
   const demandeTraitee = useRef(0)
   useEffect(() => {
     if (!demandeDetail || demandeDetail.n === demandeTraitee.current || !detailOuvert) return
-    const { cible } = demandeDetail
+    const { cible, attendre } = demandeDetail
+    if (attendre && !detailCharge) return
     const ancre = ANCRES_APERCU[cible]
     if (cible && tab !== (ancre ? 'apercu' : cible)) return
     const corps = document.getElementById('ch-tout-le-detail-corps')
@@ -291,7 +293,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     }
     agir()
     return () => { if (image != null) cancelAnimationFrame(image) }
-  }, [demandeDetail, detailOuvert, tab])
+  }, [demandeDetail, detailOuvert, tab, detailCharge])
   const F = (k, d = '') => (autreChantier ? installation : current)?.[k] ?? d
   const initialFields = {
     statut: F('statut', 'a_planifier'),
