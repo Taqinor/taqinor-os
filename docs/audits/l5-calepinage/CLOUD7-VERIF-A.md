@@ -1,14 +1,15 @@
 # Calepinage L5, session cloud 7 — vérification des 103 tâches « déjà construites » (classe a)
 
-Tête inscrite au registre : `ecc1f55c7b620a9db4243009094d3916464d80f3`.
+Tête inscrite au registre pour les verdicts repris ici : `ef5adc73254270b8644f7eaf46dd886ba462fbb9`. Les autres lignes du registre gardent `ecc1f55c7b`.
 
-Les rapports n'ont pas tous été rendus sur cette tête. La plupart des lanes ont jugé `94d91d18d9`. Le vérificateur VA a jugé `9e4627aab8`, le vérificateur VB `59e64cfe72`. Les correctifs `665feb7f82` et `ecc1f55c7b` sont postérieurs à VA et n'ont pas été rejugés.
+Les rapports n'ont pas tous été rendus sur cette tête. La plupart des lanes ont jugé `94d91d18d9`. VA a jugé `9e4627aab8`, VB `59e64cfe72`, VC `02fa7dd9c6`, VD `6c245d2c74`. Les correctifs poussés après le rejugement d'une tâche n'ont pas été rejugés par un vérificateur.
 
 ## Méthode
 
 - Lanes Sonnet : test exécuté sur une base Postgres réelle sans migrations, puis navigateur automatisé (Chromium ; ni WebKit, ni GPU, ni PVGIS, ni clé de carte). Certaines lanes ont joué les tests seulement.
-- Lanes de correction R1, R1b, R3, R3b, R6, R6b.
-- Trois vérificateurs Opus à l'aveugle prévus, deux rendus (VA, 21 tâches ; VB, 20 tâches). Ils priment sur les lanes pour leurs tâches.
+- Lanes de correction R1, R1b, R3, R3b, R4, R6, R6b, R8, R9, R10. R5, R7 et R11 ne sont pas rendues.
+- Quatre vérificateurs Opus à l'aveugle, tous rendus : VA 21 tâches, VB 20, VC 14, VD 13 (tâches ou correctifs). ACAL437 et ACAL1807 sont dans VA et dans VD. Ils priment sur les lanes pour leurs tâches.
+- Au total, 66 tâches sur 103 ont été rejugées par Opus. 37 ne l'ont PAS été : 14 tâches-agrégats d'acceptation, 2 tenues par la session cloud 2, et 21 jugées par les lanes ou l'orchestratrice seules.
 - Ce document reporte des verdicts déjà rendus. Aucun test n'a été relancé pour l'écrire.
 - Registre : `docs/audits/l5-calepinage/verdicts.jsonl`. Un A n'est qu'une proposition : il ne coche rien.
 - « TIENT » ne dit pas que la tâche peut être cochée : voir la lettre et la colonne « non vu ».
@@ -19,21 +20,23 @@ Les rapports n'ont pas tous été rendus sur cette tête. La plupart des lanes o
 | Verdict | Nombre |
 |---|---|
 | TIENT | 74 |
-| NE TIENT PAS, corrigé | 5 |
-| NE TIENT PAS, non corrigé | 5 |
-| NON JOUABLE | 17 |
-| EN COURS | 2 |
+| NE TIENT PAS, corrigé | 4 |
+| NE TIENT PAS, non corrigé | 6 |
+| NON JOUABLE | 19 |
+| EN COURS | 0 |
 | Total | 103 |
 
 | Lettre | Nombre |
 |---|---|
-| A | 34 |
-| B | 53 |
-| C | 3 |
-| D | 5 |
-| E | 1 |
-| F | 5 |
-| non consigné | 2 |
+| A | 33 |
+| B | 55 |
+| C | 0 |
+| D | 6 |
+| E | 3 |
+| F | 6 |
+| Total | 103 |
+
+Aucune tâche n'est en « EN COURS ». Des reprises ne sont pas rendues : ACAL437 et ACAL1807 (R11), ACAL2019 (R7), ACAL1346 et ACAL1314 (R5).
 
 ## Verdicts
 
@@ -41,44 +44,44 @@ Les rapports n'ont pas tous été rendus sur cette tête. La plupart des lanes o
 |---|---|---|---|---|
 | ACAL351 | NON JOUABLE, tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | B | tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | orchestratrice |
 | ACAL385 | TIENT — frontend/e2e/calepinage-mesures-ecran.spec.js « ACAL385 » (l.506) (spec corrigée 4a2c95446a) | A | cas avec pile non rejoués par le vérificateur ; cas ACAL1293 et ACAL989 non joués par R3 | VA, L3, R3 |
-| ACAL437 | NE TIENT PAS, corrigé dans ecc1f55c7b — atelier/Rail.test.jsx « ACAL437 » ; production/DiagrammePertes.test.jsx | B | hauteur réelle et absence de saut non mesurées à l’écran ; WebKit ; correctif non rejugé par le vérificateur | VA, L3, R3b |
+| ACAL437 | NE TIENT PAS, non corrigé : le correctif ecc1f55c7b ne tient pas pour Pertes (720 px réservés, 342 à 568 px de contenu) ; reprise en cours — atelier/Rail.test.jsx et production/DiagrammePertes.test.jsx ne vérifient que la valeur 720 px | D | reprise (R11) non rendue ; WebKit | VA, VD, L3, R3b ; R11 attendu |
 | ACAL464 | TIENT — test_calx162_niveau_irradiance.py::UneDiodeTest | A | écran non joué (réglage éteint, D-ACAL-305) | VA, L3 |
 | ACAL487 | TIENT — apps/web/tests/propositionViewerFull.test.ts « ACAL487 » (assertion 9e4627aab8) | B | vue publique jamais jouée à l’écran | VA, L3, R3 |
 | ACAL490 | NON JOUABLE, tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | B | tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | orchestratrice |
 | ACAL549 | TIENT — optimizer.test.ts « ACAL549 — causeDuPanVide » ; motifPanVide.test.ts | B | cause dans la barre d’état non vue | VA, L3 |
-| ACAL700 | TIENT — production/PanneauProduction.test.jsx « résultat incomplet (ACAL700) » ; BandeauProvenanceProduction.acal.test.jsx | B | écran joué avec réponse substituée ; maquette ; PVGIS | VA, L3 |
+| ACAL700 | TIENT — production/PanneauProduction.test.jsx « résultat incomplet (ACAL700) » ; BandeauProvenanceProduction.acal.test.jsx | B | écran joué avec réponse substituée ; maquette ; PVGIS ; doublons de geste corrigés ensuite (6c245d2c74, 08793bfb02), non vus à l’écran | VA, L3, R8, R9 |
 | ACAL726 | TIENT — shadingUi.test.ts ; documents/PanneauDocuments.test.jsx « ACAL726 » | B | pièce jointe et page du rapport (stockage d’objets absent) | VA, L3 |
 | ACAL792 | TIENT — atelier/PanneauBatterie.test.jsx « réglages propres à la stratégie (ACAL792) » ; test_calx268_commande_horaire.py | A | relance de simulation non jouée | VA, L3 |
 | ACAL813 | TIENT — atelier/PanneauOptimiser.test.jsx « ACAL813 » | A | balayage réel (PVGIS) ; réponses substituées | VA, L3 |
 | ACAL815 | TIENT — test_agr125_parite_devis.py ; pompage/PompagePanel.test.jsx « ACAL815 » | A | calcul de pompage réel à l’écran | VA, L3 |
-| ACAL853 | TIENT — estimatorRuntimePro10Pro11.test.ts « runtime ACAL853 » ; zones.test.ts « ACAL853 — liveActiveResult » | B | écran du site public (carte, PVGIS) | L4 |
-| ACAL858 | NE TIENT PAS, non corrigé : décision manquante — test_pret_a_envoyer.py::test_acal858_onduleur_du_calcul_est_propose_pas_designe | D | rend « info » au lieu de « à régler » (43e164e231, aucune décision écrite) | L4 |
+| ACAL853 | TIENT — estimatorRuntimePro10Pro11.test.ts « runtime ACAL853 » ; zones.test.ts « ACAL853 — liveActiveResult » | B | écran du site public ; deux pans calculés hors simulation ; le test nommé par le plan survit au mutant (zones.test.ts le tue) | VD, L4 |
+| ACAL858 | TIENT au regard de D-ACAL-363 (orchestrateur, à confirmer) — test_pret_a_envoyer.py::test_acal858_onduleur_du_calcul_est_propose_pas_designe | E | « Bloquant : N » ne compte que les points non détaillés ailleurs : à trancher | VD, L4 |
 | ACAL890 | NON JOUABLE, tenue par la session cloud 2 | F | tenue par la session cloud 2 | orchestratrice |
-| ACAL935 | TIENT — BoutonDevis.test.jsx ; plan/AffectationChaines.test.jsx (cas non nommés dans le rapport) | B | cadre du devis non joué à l’écran | L4 |
-| ACAL938 | TIENT — PanneauMasseLestage.test.jsx (cas non nommé dans le rapport) | A | — | L4 |
+| ACAL935 | TIENT — BoutonDevis.test.jsx « ACAL935 » ; plan/AffectationChaines.test.jsx « ACAL935 » | A | cadre du devis non joué à l’écran | VD, L4 |
+| ACAL938 | TIENT — PanneauMasseLestage.test.jsx (cas non nommé dans le rapport) | A | clic depuis le panneau lui-même : test seul | VD, L4 |
 | ACAL1031 | NON JOUABLE, tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | B | tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | orchestratrice |
-| ACAL1252 | TIENT — test_acal_annee_moyenne.py ; relevé T5/dryrun-annee-moyenne-2026-11-26.md | F | liste « collée dans la PR » non vérifiable ici | L4 |
-| ACAL1253 | TIENT — test_acal_regle_de_copie.py ; EtapeElectrique.carteOnduleur.test.jsx (cas non nommés dans le rapport) | B | simulation de la copie et écart de production non comparés | L4 |
+| ACAL1252 | TIENT — test_acal_annee_moyenne.py ; relevé T5/dryrun-annee-moyenne-2026-11-26.md | F | geste de production non jouable ici ; liste « collée dans la PR » non vérifiable | VD, L4 |
+| ACAL1253 | TIENT — test_acal_regle_de_copie.py ; EtapeElectrique.carteOnduleur.test.jsx (cas non nommés dans le rapport) | B | dupliquer puis simuler (même P50) non joué ; liste « Lead de la copie » corrigée (56a365702f), non revue à l’écran | VD, L4, R4 |
 | ACAL1254 | NON JOUABLE, tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | B | tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | orchestratrice |
-| ACAL1280 | TIENT — atelier/Rail.test.jsx « ACAL1280 — pièces de la coque » ; themeAtelier.test.mjs | A | cibles de 44 px non mesurées | L4 |
-| ACAL1286 | EN COURS | — | aucun verdict rendu | R5 attendu |
-| ACAL1296 | TIENT — shadingUi.test.ts ; EtapePanneaux.test.jsx (cas non nommés dans le rapport) | A | carte réelle (clé factice) | L4 |
+| ACAL1280 | TIENT — atelier/Rail.test.jsx « ACAL1280 — pièces de la coque » ; themeAtelier.test.mjs | A | — (cibles de 44 px vues à l’écran par VD) | VD, L4 |
+| ACAL1286 | TIENT au regard de D-ACAL-291 et D-ACAL-306 — e2e/calepinage-mesures-ecran.spec.js « ACAL385 » (34 contrôles, vert depuis 4a2c95446a) | B | les six specs pas toutes vertes ni toutes rejouées ; texte « 33 contrôles, 6 tailles » dépassé ; specs réparées b33706157a, ef5adc7325 (non rejugées) | VD, L4, R4 |
+| ACAL1296 | TIENT — shadingUi.test.ts ; EtapePanneaux.test.jsx (cas non nommés dans le rapport) | B | état « N panneaux à l’ombre / Retirer / Garder » non atteint par VD (vu par L4) ; carte réelle | VD, L4 |
 | ACAL1298 | NE TIENT PAS, corrigé dans a266c7a1de (11 écarts) — atelier/coque/etapes/EtapePanneaux.test.jsx (cas non nommé) | B | verdict de fidélité dû | orchestratrice |
-| ACAL1301 | TIENT — EtapeSchema.test.jsx ; SchemaUnifilairePanel.test.jsx (cas non nommés dans le rapport) | B | zoom et changement de raccordement non essayés | L4 |
-| ACAL1302 | TIENT — EtapeResultats.test.jsx ; PanneauProduction.test.jsx (cas non nommés dans le rapport) | E | texte périmé : 4 tuiles quand l’écart PVGIS existe (D-ACAL-208 / 202) ; réponse interceptée | L4 |
-| ACAL1307 | TIENT — documents/PanneauDocuments.test.jsx (ACAL1726/1301/1931) | B | fidélité à la maquette (relecteur neuf) ; largeurs et hauteurs de cartes différentes | L5 |
-| ACAL1310 | TIENT — CalepinageList.test.jsx « ACAL957/1310 filtres repliés… » | B | fidélité à la maquette (relecteur neuf) ; aucune carte d’essai avec production | L5 |
-| ACAL1311 | TIENT — reglages/ReglagesSimulation.test.jsx (ACAL1311) ; module.config.test.jsx | B | fidélité à la maquette (relecteur neuf) ; « Remplir » non cliqué à l’écran | L5 |
-| ACAL1313 | TIENT — releve/ReleveVisite.test.jsx | B | fidélité à la maquette (relecteur neuf) ; capteurs réels ; 3 photos au lieu de 6 | L5 |
-| ACAL1314 | TIENT — client/VueClient.test.jsx | B | fidélité à la maquette (relecteur neuf) ; 3D réelle ; 2 tuiles sur 3 (kWh non servi) | L5 |
+| ACAL1301 | TIENT — EtapeSchema.test.jsx ; SchemaUnifilairePanel.test.jsx (cas non nommés dans le rapport) | B | téléchargements non cliqués par VD ; changement de raccordement non essayé | VD, L4 |
+| ACAL1302 | TIENT — EtapeResultats.test.jsx ; PanneauProduction.test.jsx (cas non nommés dans le rapport) | E | texte périmé : 4 tuiles quand l’écart PVGIS existe (D-ACAL-208 / 202) ; réponse interceptée | VD, L4 |
+| ACAL1307 | TIENT — documents/PanneauDocuments.test.jsx (ACAL1726/1301/1931) | B | fidélité à la maquette jugée à l’écran par VC, sans test | VC, L5 |
+| ACAL1310 | NE TIENT PAS, corrigé dans ae94b63c3b (la carte disait l’état d’approbation) — CalepinageList.test.jsx « ACAL1310 — la carte dit l’étape… » | B | correctif non vu au navigateur ni rejugé par le vérificateur ; maquette | VC, L5, R10 |
+| ACAL1311 | TIENT — reglages/ReglagesSimulation.test.jsx (ACAL1311) ; module.config.test.jsx | B | fidélité jugée à l’écran par VC, sans test ; « Remplir » non cliqué | VC, L5 |
+| ACAL1313 | TIENT — releve/ReleveVisite.test.jsx | B | fidélité jugée à l’écran par VC, sans test ; capteurs et file d’attente : tests seulement | VC, L5 |
+| ACAL1314 | TIENT — client/VueClient.test.jsx | B | fidélité jugée à l’écran par VC, sans test ; 3D réelle ; lane R5 en cours | VC, L5 ; R5 attendu |
 | ACAL1327 | NON JOUABLE, tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | B | tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | orchestratrice |
-| ACAL1346 | EN COURS (spec corrigée 3a062e6f2e) | — | quatre scénarios verts non prouvés ; WebKit | L5 (R5 attendu) |
-| ACAL1347 | NON JOUABLE, e2e/calepinage-perf.spec.js « ACAL440: glissé » (médiane 408 ms, machine chargée) (spec corrigée 02fa7dd9c6) | F | mesure au repos | L5 |
-| ACAL1348 | TIENT — e2e/calepinage-mesures-ecran.spec.js « ACAL989 » (2 passés) (spec corrigée 0609b7fd0b) | B | la garde accepte « même rangée, à gauche » et mesure 2 appareils sur 3 | L5 |
-| ACAL1439 | TIENT — BoutonDevis.test.jsx « ACAL1439 409 module_substitue » | B | refus « confirmation_taille » non rejoué à l’écran ; 409 simulé | L5 |
+| ACAL1346 | NON JOUABLE, WebKit absent (e2e/calepinage_tactile.spec.js : 7 verts, 5 rouges, 1 sauté) ; toast qui couvrait « Enregistrer » corrigé fb2e4cd754 — BarreProjet.test.jsx « Toasts de l’atelier au téléphone (ACAL1346) » | F | spec tactile non rejouée depuis le correctif ; quatre scénarios verts non prouvés ; « Lot 64 » en cours | VC, L5, R10 ; R5 attendu |
+| ACAL1347 | NON JOUABLE, e2e/calepinage-perf.spec.js « ACAL440: glissé » (médiane 408 ms, machine chargée) (spec corrigée 02fa7dd9c6) | F | mesure au repos | VC, L5 |
+| ACAL1348 | TIENT — e2e/calepinage-mesures-ecran.spec.js « ACAL989 » (2 passés) (spec corrigée 0609b7fd0b) | B | la garde accepte « même rangée, à gauche » et mesure 2 appareils sur 3 | VC, L5 |
+| ACAL1439 | NE TIENT PAS, non corrigé : corrigé en partie (60cc8db71f, ventesApi.js::reviserDevis) ; reste ToitureDesign.jsx — api/ventesApi.acceptation.test.js « ACAL1439 » | D | ToitureDesign.jsx:741 (syncDevis) et 693-694, 972-973 (dépôt de l’image) : session cloud 5 | VC, L5, R10 |
 | ACAL1449 | NON JOUABLE, tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | B | tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | orchestratrice |
-| ACAL1501 | TIENT — apps/web roofPro11/shadingUi.test.ts (ACAL1501) | B | kWh de la pastille (PVGIS) ; dry run sur l’existant (geste du fondateur) | L5 |
-| ACAL1516 | TIENT — apps.calepinage.tests.test_acal_affectation_couleurs ; roofPro11/scene3d.test.ts | B | étiquettes « Chaîne n » au-dessus du toit ; WebKit | L5, R3 |
+| ACAL1501 | TIENT — apps/web roofPro11/shadingUi.test.ts (ACAL1501) | B | kWh avec la cheminée non comparables à l’écran ; dry run sur l’existant (geste du fondateur) | VC, L5 |
+| ACAL1516 | TIENT — apps.calepinage.tests.test_acal_affectation_couleurs ; roofPro11/scene3d.test.ts | B | WebKit ; deux chaînes calculées par le serveur non vues par VC (vues par les lanes) | VC, L5, R3 |
 | ACAL1518 | TIENT — atelier/Fixation.test.jsx (cas non nommé dans le rapport) | A | contenance vue par la lane seule (spec temporaire) | VA, L6 |
 | ACAL1554 | NON JOUABLE, tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | B | tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | orchestratrice |
 | ACAL1612 | TIENT — zones.test.ts « ACAL1612 » ; affichageErp.kwcSimulation.test.ts | B | ligne « simulation : X kWh/an (écart) » non jouable à l’écran | VA, L6 |
@@ -90,8 +93,8 @@ Les rapports n'ont pas tous été rendus sur cette tête. La plupart des lanes o
 | ACAL1732 | TIENT — cablageModules.test.ts « ACAL1732 » | A | second pan avec panneaux non joué à l’écran | VA, L6 |
 | ACAL1757 | NON JOUABLE, tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | B | tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | orchestratrice |
 | ACAL1806 | TIENT — frontend/e2e/calepinage-maquettes.banc.js (instrument) ; BandeauProvenanceProduction.test.jsx (Démarrage rapide réaligné 066b5db66c) | B | verdict visuel ; Main et ToitSombre (pas de clé de carte) ; états après simulation | VA, L6, R1 |
-| ACAL1807 | NE TIENT PAS, corrigé dans 665feb7f82 — BandeauxCoque.test.jsx ; e2e/calepinage-atelier-telephone.spec.js (5 réussites sur 6, 1 échec avant mesure) | B | WebKit ; avec une phrase d’alerte la puce reste et les 45 % ne sont pas garantis ; correctif non rejugé par le vérificateur | VA, L6, R3b |
-| ACAL1809 | NE TIENT PAS, non corrigé : suspendu à D-ACAL-328 (« à confirmer ») — BarreProjet.test.jsx (l.64 fige le repli dans « Plus ») | D | tablette : pas visible d’un seul toucher ; WebKit | VA, L6 |
+| ACAL1807 | NE TIENT PAS, non corrigé : le correctif 665feb7f82 ne tient pas (222 px de carte au lieu de 299 avec une phrase ; régression d’ACAL1728 et ACAL876 à 390 × 664) ; reprise en cours | D | reprise (R11) non rendue ; WebKit | VA, VD, L6, R3b ; R11 attendu |
+| ACAL1809 | NE TIENT PAS, non corrigé : suspendu à D-ACAL-328 (« à confirmer ») — BarreProjet.test.jsx (l.64 fige le repli dans « Plus ») | D | tablette : pas visible d’un seul toucher ; suspendue à D-ACAL-328 ; WebKit | VA, L6 |
 | ACAL1810 | TIENT — releve/ReleveVisite.test.jsx (cas non nommé dans le rapport) | B | WebKit ; aucun test IndexedDB réel au dépôt ; « appareil » au lieu de « téléphone » | VA, L6 |
 | ACAL1828 | TIENT — underlay.test.ts « ACAL1828 — thème sombre… » | B | clause « fidèle à la maquette » jugée à l’écran par VB, sans test ; photo réelle assombrie : test seul ; GPU, WebKit | VB, L2b |
 | ACAL1829 | TIENT — EtapePanneaux.test.jsx « ACAL1829… » ; ComparerModules.test.jsx | B | clause « fidèle à la maquette » jugée à l’écran par VB, sans test ; GPU, WebKit | VB, L2b |
@@ -99,28 +102,28 @@ Les rapports n'ont pas tous été rendus sur cette tête. La plupart des lanes o
 | ACAL1831 | TIENT — EtapeSchema.test.jsx ; themeAtelier.test.mjs | B | clause « fidèle à la maquette » jugée à l’écran par VB, sans test ; fiches complètes | VB, L2b |
 | ACAL1833 | TIENT — PanneauProduction.test.jsx « incomplet : plafond… » | B | clause « fidèle à la maquette » jugée à l’écran par VB, sans test ; résultat injecté ; PVGIS | VB, L2b |
 | ACAL1834 | TIENT — PanneauDocuments.test.jsx « ACAL1834… » | B | clause « fidèle à la maquette » jugée à l’écran par VB, sans test ; 700 px : D-ACAL-313 | VB, L2b |
-| ACAL1835 | NE TIENT PAS, non corrigé : correctif fe975ec17e tenu ; plafond de 22 contrôles non tenu, 24 mesurés à 1180 × 820 — BandeauxCoque.test.jsx (P90-12) ; le plafond n’a aucun test | D | WebKit tactile ; cas avec alerte d’ombre non mesuré | VB, L2b |
+| ACAL1835 | NE TIENT PAS, non corrigé : correctif fe975ec17e tenu ; plafond de 22 contrôles non tenu, 24 mesurés à 1180 × 820 — BandeauxCoque.test.jsx (P90-12) ; le plafond n’a aucun test | D | WebKit tactile ; cas avec alerte d’ombre non mesuré ; D-ACAL-285 contre D-ACAL-328 | VB, L2b |
 | ACAL1836 | TIENT — ReleveVisite.test.jsx « ACAL1836… » | B | clause « fidèle à la maquette » jugée à l’écran par VB, sans test ; WebKit, vrai téléphone | VB, L2b |
 | ACAL1837 | TIENT — VueClient.test.jsx « ACAL1837… » | B | clause « fidèle à la maquette » jugée à l’écran par VB, sans test ; production servie ; WebKit | VB, L2b |
 | ACAL1838 | TIENT — VueClient.test.jsx « ACAL1838… » ; soleilPlay.test.ts | B | clause « fidèle à la maquette » jugée à l’écran par VB, sans test ; WebKit | VB, L2b |
-| ACAL1839 | TIENT — scene3d.test.ts « ACAL1839 — jeu présentation… » | C | trou de test : trois mutants survivent (verre, jeuScene, cadre clair) ; GPU, WebKit, ciel | VB, L2b |
+| ACAL1839 | TIENT — scene3d.test.ts et obstaclesUi.test.ts « ACAL1839 » (test ajouté 12a8cbad76) | B | ciel dégradé et halo non vus ; GPU, WebKit | VB, L2b, R8 |
 | ACAL1841 | NON JOUABLE, tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | B | tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | orchestratrice |
 | ACAL1905 | TIENT — BoutonDevis.test.jsx « ACAL1905 — écriture sans réponse… » (2 mutants rouges) | A | non rejoué à l’écran par VB | VB, L6b |
-| ACAL1917 | TIENT — ComparerModules ; EtapeSchema.test.jsx (ACAL1917) | C | trou de test : part de « Couvrir la facture » lue à la taille convertie ; % des deux cartes non revu par VB (vu par R6 avec données injectées) | VB, L6b, R6, R6b |
+| ACAL1917 | TIENT — EtapeSchema.test.jsx « module converti (710 W) » (test ajouté 07f754c917) | B | % des deux cartes non revu par VB (vu par R6 avec données injectées) | VB, L6b, R6, R6b, R8 |
 | ACAL1921 | TIENT — shadingUi.test.ts « ACAL1921 — garde… » (mutant rouge) | A | — | VB, L6b, R6 |
-| ACAL1943 | TIENT — EtapeSchema.test.jsx (l.198) (texte amendé D-ACAL-233) | C | trou de test : marge du bouton or du devis (.cdoc-devis), mutants survivants | VB, L6b |
+| ACAL1943 | TIENT (texte amendé D-ACAL-233) — commun/PretAEnvoyer.test.jsx « ACAL1943 » (marge, test ajouté 2b6744ade2) | B | largeurs des boutons vues à l’écran par VB seulement (Documents environ 188 × 52, Schéma 262 × 52), aucun test | VB, L6b, R8 |
 | ACAL1975 | NON JOUABLE, tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | B | tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | orchestratrice |
 | ACAL1984 | NE TIENT PAS, corrigé dans 1618696c50 — electrique3d.test.ts « ACAL1984 — chaque panneau… » (mutant : 2 rouges) | B | plusieurs pans : test seul ; GPU, WebKit | VB, L6b, R6 |
-| ACAL2019 | NE TIENT PAS, non corrigé : une variante part hors du moteur (views/simulation.py::simuler, contre D-ACAL-279) ; correction en cours, non poussée — test_acal_simuler_variante.py fige l’appel direct | D | simulation réelle (pas de travailleur de fond) | VB, L6b, R6 |
-| ACAL2025 | NE TIENT PAS, non corrigé : gravité faible : devis_apercu.py::onduleur_du_calepinage_lie redonne l’onduleur du devis, voulu par R92-12, décision à inscrire — test_acal_design_context_devis.py (les fonctions nommées sont supprimées) | D | autres lecteurs des lignes du devis non audités | VB, L6b, R6, R6b |
+| ACAL2019 | NE TIENT PAS, non corrigé : une variante part hors du moteur (views/simulation.py::simuler, contre D-ACAL-279) ; correction en cours, non poussée — test_acal_simuler_variante.py fige l’appel direct | D | simulation réelle (pas de travailleur de fond) ; lane R7 non rendue | VB, L6b, R6 ; R7 attendu |
+| ACAL2025 | TIENT au regard de D-ACAL-362 (orchestrateur, à confirmer) — test_acal_design_context_devis.py | E | texte d’ACAL2025 à préciser ; autres lecteurs des lignes du devis non audités | VB, L6b, R6, R6b |
 | ACAL2026 | TIENT — test_plan_par_defaut.py (D-ACAL-230) | A | vrai lead | VB, L6b, R6 |
 | ACAL2028 | NON JOUABLE, tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | B | tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | orchestratrice |
 | ACAL2029 | NON JOUABLE, tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | B | tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | orchestratrice |
 | ACAL2035 | NON JOUABLE, tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | B | tâche-agrégat d’acceptation : rejeu réservé à l’orchestrateur ; couverte par ses tâches | orchestratrice |
 | ACAL2044 | TIENT — test_acal_empreinte_simulation.py::MemoireVingtSimulationsTest (D-ACAL-230) | A | vrai lead | VB, L6b, R6 |
-| ACAL2052 | TIENT — test_acal_regle_de_copie.py::OnduleurDeLOriginalTest::test_onduleur_designe_a_la_main_sur_l_original_est_repris_et_juge_s_il_convient | B | enregistrement d’acceptation avec capture non écrit ; devis des copies non généré | L1 |
-| ACAL2144 | NE TIENT PAS, corrigé dans 41924e157d + 59e64cfe72 — test_calx163_etape_thermique.py::CoefficientDeChaleurAbsentTest ; DiagrammePertes.test.jsx « ACAL2144 » ; test_acal_completude_simulation.py | B | correctif non regardé au navigateur ; PVGIS ; résultat déjà simulé sans identifiant produit | L1, R1, R1b |
-| ACAL2150 | TIENT — test_acal_ecart_devis.py::test_lot69_un_ecart_arrondi_a_zero_ne_porte_aucune_mention ; BandeauProvenanceProduction.test.jsx « R77 (O1) » | A | PDF et outil de toit non joués | L1, R1 |
+| ACAL2052 | NON JOUABLE ICI (preuve en direct due à l’orchestrateur) — mécanisme tenu : test_acal_regle_de_copie.py::OnduleurDeLOriginalTest | B | enregistrement d’acceptation daté avec captures non écrit ; devis des copies non généré | VC, L1 |
+| ACAL2144 | NE TIENT PAS, corrigé dans 41924e157d + 59e64cfe72 — test_calx163_etape_thermique.py::CoefficientDeChaleurAbsentTest ; DiagrammePertes.test.jsx « ACAL2144 » ; test_acal_completude_simulation.py | B | lien « Renseigner » non regardé au navigateur ; PVGIS ; résultat déjà simulé sans identifiant produit | VC, L1, R1, R1b |
+| ACAL2150 | TIENT — test_acal_ecart_devis.py::test_lot69_un_ecart_arrondi_a_zero_ne_porte_aucune_mention ; BandeauProvenanceProduction.test.jsx « R77 (O1) » | B | carte d’écart avec un devis à écart nul non vue ; PDF et outil de toit | VC, L1, R1 |
 | ACAL2153 | TIENT — test_calx145_parametres_simulation.py::ProfilDepartCitationsEnFrancaisTest ; test_calx141_contrat_cascade.py::TextesServisDesEtapesSansMajusculeTest::test_aucune_reference_des_pertes_ne_cite_une_phrase_anglaise | A | — | L1 |
 | ACAL2154 | TIENT — test_cal178_dxf.py::DxfPorteLesChainesTest ; PanneauDocuments.test.jsx ; SchemaUnifilairePanel.test.jsx | A | écran non joué | L1 |
 | ACAL2155 | TIENT — test_pret_a_envoyer.py::test_materiel_designe_dit_la_conception_en_recalcul ; test_calx310_plan_cablage.py ; test_calx233_sld_libelles.py | F | mot à arbitrer : « Prêt à envoyer ? » dit « Désigné, conception en recalcul », pas « provisoire » ; écran non joué | L1 |
@@ -145,13 +148,13 @@ Les rapports n'ont pas tous été rendus sur cette tête. La plupart des lanes o
 
 ## Constats hors promesse
 
-- Étape Résultats sans simulation : deux lignes identiques « Choisir la norme électrique de votre société » (`nomsPertes.js::MANQUES_CLAIRS`). (VB)
-- Trous de test sur ACAL1839, 1917 et 1943 : promesse tenue, aucun test ne la garde ; une lane est en cours. (VB)
+- Étape Résultats : deux lignes identiques « Choisir la norme électrique de votre société ». (VB) Corrigé : un même geste n'est listé qu'une fois (6c245d2c74, 08793bfb02). Non vu à l'écran.
+- Trous de test sur ACAL1839, 1917 et 1943 : fermés (12a8cbad76, 07f754c917, 2b6744ade2). (VB, R8)
 - Le bouton de fermeture du toast fait 20 × 20 px, sous 44 px (`frontend/src/ui/Toaster.jsx`). (R3)
 - L'envoi de l'image de toit qui échoue en arrière-plan montre un toast à l'utilisateur. (R3)
 - « Renseigner » avec `?onglet=fiches` arrive en Guidé sur l'étape Panneaux sans le champ ; cause non établie. (L1)
 - À l'enregistrement, « Pan Sud » et « Pan Nord » deviennent « Zone 1 » et « Zone 2 » ; renommage voulu par ACAL1430. (L6, VA, L6b)
-- Ouvrir la liste « Lead de la copie » dans le tiroir « Avancé » ferme le tiroir. (L4)
+- Ouvrir la liste « Lead de la copie » dans le tiroir « Avancé » fermait le tiroir. (L4) Corrigé (56a365702f), pas revu à l'écran.
 - La puce « De la consommation — » reste vide quand la pose affichée a une autre taille que les cartes. (R6, R6b)
 - Une pose écrite par l'API hors de la grille de l'atelier a des chaînes servies mais reste grise ; refus voulu, message non vérifié. (R3)
 - Puce de Panneaux masquée au téléphone : ses boutons « Pourquoi ce chiffre ? » ne sont plus atteignables tiroir réduit. (R3b)
@@ -162,17 +165,60 @@ Les rapports n'ont pas tous été rendus sur cette tête. La plupart des lanes o
 - Repli `exporter_dxf(affectation=None)` sans test. (VA)
 - `check_forme_code` rouge sur la base de travail des lanes (`EtapePanneaux.test.jsx`, +1 ligne) ; R3b le dit vert ensuite. (R1, R3, R6)
 
+- Le texte promet des « ? » à côté de chaque chiffre (ACAL1728, ACAL876) : le correctif 665feb7f82 les fait disparaître à 390 × 664. (VD)
+- ACAL853 : le test nommé par le plan (`estimatorRuntimePro10Pro11.test.ts`) survit au mutant. (VD)
+- Étape Toit à 390 × 664 : 151 px de carte libre quand le bloc « le module ne figure plus au catalogue » est affiché. (VD)
+- ACAL987 non jouable : la base Postgres du banc répond « too many clients already ». (R4, VD)
+- Rejeu 19 : des cartes laissées par d'autres rejeux étirent la grille (347 px pour 338). Cela peut se voir en CI. (R4)
+- Restes pour la session cloud 5, dans `ToitureDesign.jsx` : ligne 741 (`syncDevis` sans `suppressErrorToast`), lignes 693-694 et 972-973 (toast en plus de la bannière au dépôt de l'image). (VC, R10)
+- La hauteur de 176 px du toast au téléphone ne couvre pas le paysage au-dessus de 640 px. Ni vrai téléphone ni WebKit. (R10)
+
 ## À trancher par le fondateur
 
 - ACAL1835 : 24 contrôles visibles à la tablette pour un plafond de 22 (D-ACAL-283, D-ACAL-328). D-ACAL-285 admettait le compte mesuré. Laquelle vaut ?
 - ACAL1809 / D-ACAL-328 (« à confirmer ») : à la tablette, « Relevé » et « Montrer au client » sont dans « Plus ». Confirmer et amender le texte, ou corriger.
-- `devis_apercu.onduleur_du_calepinage_lie` et D-ACAL-235 (ACAL2025) : le devis sert de source d'onduleur quand ni la saisie ni la conception n'en donnent. C'est voulu (c813161a7f) mais contraire à la lettre de la tâche.
+- D-ACAL-362 à confirmer (ACAL2025) : le devis lié reste la source de l'onduleur quand la conception n'en désigne aucun. Prise par l'orchestrateur ; le texte de la tâche est à préciser.
+- D-ACAL-363 à confirmer (ACAL858) : un onduleur proposé par le calcul reste une information, pas « à régler ». Prise par l'orchestrateur.
+- ACAL858, reste à trancher : « Bloquant : N » ne compte que les points non détaillés sur une autre ligne, alors que le texte dit N = `points` servi.
 - D-ACAL-310 et D-ACAL-311 : leur source dit encore « rien construit » alors que le code est livré (ACAL2147 et ACAL2148, hors de ces 103).
 - ACAL2019 : texte dépassé par D-ACAL-146 (« Relancer la simulation ») ; des appels directs restent voulus.
 - Bouton de fermeture du toast sous 44 px : le corriger ou l'accepter.
 
 Autres points signalés par les rapports :
 
-- ACAL858 : « Prêt à envoyer ? » dit « info, proposé par le calcul » au lieu de « à régler », sans décision écrite.
 - ACAL2155 : « Désigné, conception en recalcul » ou « provisoire ».
 - ACAL1302 : amender le texte (4 tuiles quand l'écart PVGIS est calculé).
+- ACAL1286 : amender le texte (34 contrôles et 7 tailles, D-ACAL-291 et D-ACAL-306, au lieu de 33 et 6).
+
+## Corrections faites par cette session
+
+Commits poussés. « Non rejugé » : aucun vérificateur Opus ne l'a relu.
+
+- ef5adc7325 — ACAL1286 : la route du résultat simulé ne fait plus échouer un cas terminé (rejeu 18). Non rejugé.
+- 23c7250a95 — ACAL2121 : la puce du soleil reste posée quand elle tient dans la scène. Non rejugé.
+- c7e1403f89 — ACAL1733 : l'annonce pour lecteur d'écran ne fait plus offrir « En savoir plus ». Non rejugé.
+- 1d49040c07 — ACAL1824 : le toit se cadre sous la bande d'alertes. Non rejugé.
+- 56a365702f — ACAL1253 : « Avancé » reste ouvert avec la liste « Lead de la copie ». Pas revu à l'écran.
+- fb2e4cd754 — ACAL1346 : au téléphone, un toast ne couvre plus « Enregistrer ». Spec tactile non rejouée.
+- 60cc8db71f — ACAL1439 : un refus de révision n'ouvre plus le toast global. Reste `ToitureDesign.jsx`.
+- ae94b63c3b — ACAL1310 : la carte de la liste dit l'étape des pastilles. Non rejugé.
+- b33706157a — ACAL1286 : spec des mesures, bandeau attendu dans ses deux formulations.
+- 08793bfb02 — ACAL700 : après simulation, un même geste n'est listé qu'une fois. Non rejugé.
+- 6c245d2c74 — ACAL700 : « Pour un résultat complet », un même geste n'est listé qu'une fois.
+- 2b6744ade2 — ACAL1943 : test de la marge du bouton Documents.
+- 07f754c917 — ACAL1917 : test de la part de « Couvrir la facture ».
+- 12a8cbad76 — ACAL1839 : test de l'habit client sur les panneaux.
+- 4c24f5b7e5 — ACAL858 : décision D-ACAL-363 inscrite, aucun code changé.
+- 09a2ae710d — ACAL2025 : décision D-ACAL-362 inscrite, aucun code changé.
+- ecc1f55c7b — ACAL437 : hauteur réservée pour Pertes. NE TIENT PAS (VD).
+- 665feb7f82 — ACAL1807 : puce retirée de la carte au téléphone. NE TIENT PAS (VD).
+- 02fa7dd9c6, 0609b7fd0b, 3a062e6f2e — ACAL1347, 1348, 1346 : points des specs posés en longitude et latitude.
+- 59e64cfe72, 41924e157d — ACAL2144 : « Renseigner » ouvre la fiche du produit (jugé bon par VC, écran non vu).
+- 1618696c50 — ACAL1984 : les pans non actifs sont teintés aussi.
+- 9e4627aab8 — ACAL487 : assertion « les chiffres restent ceux de la page ».
+- 4a2c95446a — ACAL385 : un toast passager ne compte plus dans les mesures.
+- b100198bf8, a266c7a1de — ACAL1298 : écarts avec la maquette corrigés.
+- 1ba309f085 — ACAL2164 : tests des deux points sans preuve.
+- 066b5db66c — ACAL1806 : trois rangées reviennent aux mots de la maquette.
+- fe975ec17e — ACAL1835 : légende et lecteur du soleil côte à côte à la tablette.
+- 0358a84179 — ACAL2173 : garde sur la liste de 50 lignes.
