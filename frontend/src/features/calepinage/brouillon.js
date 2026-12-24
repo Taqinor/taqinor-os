@@ -67,7 +67,9 @@
      mémorise le brouillon (`memoriserReprise`, sessionStorage) puis recharge —
      le boot suivant le consomme (`consommerReprise`) comme document de départ.
    ========================================================================== */
-import { champRemplace, horodatagesSuivis, mettreEnAttente, rangerEnAttente, retirerCopies, suivre, suivreLignees } from './brouillonGarde.js'
+import {
+  champRemplace, datesDeLignee, horodatagesSuivis, lireCopies, mettreEnAttente, rangerEnAttente, retirerCopies, suivre, suivreLignees,
+} from './brouillonGarde.js'
 import { EVENEMENTS_DE_GESTE } from '../../ui/suivreGestes.js'
 
 const PREFIXE_CLE = 'calepinage_brouillon'
@@ -233,6 +235,7 @@ export function creerGestionnaireBrouillon({
   const cle = construireCle({ ...ids, hashBase })
   const intervalleActif = Number.isFinite(intervalleSecondes) && intervalleSecondes > 0
   let idMinuteur = null
+  let arrete = false // lot 69 — l'écran est parti (`arreter`) : voir `solderSiParti`
   // ACAL84 — `null` tant qu'aucune sérialisation n'a été vue : la PREMIÈRE
   // vue AMORCE la référence (la scène telle qu'hydratée), jamais une écriture.
   let dernierHashEcrit = null
@@ -352,6 +355,7 @@ export function creerGestionnaireBrouillon({
     cle,
     demarrer() {
       if (idMinuteur != null) return
+      arrete = false
       for (const nom of EVENEMENTS_DE_FERMETURE) fenetre?.addEventListener?.(nom, aLaFermeture)
       for (const nom of EVENEMENTS_DE_GESTE) fenetre?.addEventListener?.(nom, surGestePossible, true)
       const dejaLa = lireBrouillon(storage, cle)
@@ -377,9 +381,10 @@ export function creerGestionnaireBrouillon({
     arreter() {
       for (const nom of EVENEMENTS_DE_FERMETURE) fenetre?.removeEventListener?.(nom, aLaFermeture)
       for (const nom of EVENEMENTS_DE_GESTE) fenetre?.removeEventListener?.(nom, surGestePossible, true)
+      arrete = true
       if (idMinuteur != null) {
-        // Même pendant un enregistrement : l'écran part, plus personne n'écrira ensuite. S'il réussit, ce brouillon identique
-        // au document servi sera retiré ; après une clé neuve, la première écriture suivante retire celui-ci (`suivre`).
+        // Même pendant un enregistrement : l'écran part, plus personne n'écrira ensuite. S'il réussit, `solderSiParti` retire ce
+        // brouillon identique ; après une clé neuve, la première écriture suivante retire celui-ci (`suivre`).
         if (gesteVu) ecrireSiChange()
         minuteur.annuler(idMinuteur)
         idMinuteur = null
@@ -398,6 +403,19 @@ export function creerGestionnaireBrouillon({
       }
     },
     effacer: effacerLeNotre,
+    /* Lot 69 — un enregistrement qui aboutit APRÈS le départ de l'écran : ses brouillons de MÊME contenu (et leurs états
+       plus anciens) n'ont plus rien à garder. Jugé sur le seul contenu — l'écran a pu être rouvert depuis, et un
+       contenu différent (geste après le clic, nouveau travail) n'est jamais touché. */
+    solderSiParti(layoutEnregistre) {
+      if (!arrete || layoutEnregistre == null) return
+      const h = hacher(layoutEnregistre)
+      const identique = (b) => b != null && hacher(b.layout) === h
+      const copies = lireCopies(storage, ids)
+      const laMienne = lireBrouillon(storage, cle)
+      // Le serveur ne garde qu'un brouillon : son DELETE (`removeItem`) seulement si rien de plus récent ne diffère.
+      if (identique(laMienne) && !copies.some((b) => b.horodatage > laMienne.horodatage && !identique(b))) effacerBrouillon(storage, cle)
+      retirerCopies(storage, ids, copies.filter(identique).flatMap(datesDeLignee))
+    },
     /* ACAL1248 — après un enregistrement RÉUSSI : le brouillon s'efface ET le document courant devient la
        référence. Sans cela, la minuterie de l'ANCIEN gestionnaire (encore vivante jusqu'au prochain rendu) voit « un
        document changé » depuis son dernier tic, le réécrit et le renvoie au serveur APRÈS le DELETE : un brouillon

@@ -844,6 +844,7 @@ function AtelierToiture({
     }
     setSending(true)
     enregistrementEnVolRef.current = true // T4-U4-025
+    const aLEnvoi = gestionnaireBrouillonRef.current // lot 69 — gardé : l'écran peut partir avant la réponse
     setGenStatus('Enregistrement du calepinage…')
     try {
       const layout = apiTool.serializeLayout(null, { engagerNumeros: true }) // suite ACAL1720 — seul l'enregistrement engage les numéros
@@ -927,6 +928,7 @@ function AtelierToiture({
         return false
       }
 
+      aLEnvoi?.solderSiParti(sansVue(layout))
       // ACAL23 — le jeton de la PROCHAINE écriture est celui que le serveur vient de rendre.
       if (resultat?.empreinte_document !== undefined) setEmpreinteEcrite(resultat.empreinte_document)
       setRenvoiReseau(null) // lot 69 — un renvoi en attente est plus ancien que cette écriture : il ne part plus
@@ -937,11 +939,8 @@ function AtelierToiture({
       // Même conception → ZÉRO écriture serveur, et on le DIT : aucune
       // version n'a été créée, rien ne doit prétendre le contraire.
       if (resultat?.inchange) {
-        // CALX68 — le document POSTÉ est, par définition ici, celui que le
-        // serveur sert déjà : le brouillon local ne porte donc plus rien de
-        // plus récent, il s'efface (repli sur `layout` si `serializeLayout()`
-        // n'est déjà plus joignable). Lot 69 — sauf un brouillon encore PROPOSÉ : rien n'a été écrit, son sort (Reprendre /
-        // Effacer) reste le choix de l'utilisateur.
+        // CALX68 — le document POSTÉ est celui que le serveur sert déjà : le brouillon local s'efface. Lot 69 — sauf un
+        // brouillon encore PROPOSÉ : rien n'a été écrit, son sort (Reprendre / Effacer) reste le choix de l'utilisateur.
         if (!brouillonPropose) gestionnaireBrouillonRef.current?.effacerEtAmorcer(sansVue(layout)) // T4-U4-025 — référence = document enregistré
         setHashBaseBrouillon(resultat?.empreinte_document || hashBaseBrouillon) // ACAL84
         if (!silencieux) toastInfo('Aucun changement')
@@ -957,11 +956,8 @@ function AtelierToiture({
         return resynchroniserDevisLie({}) // ACAL37
       }
 
-      // CALX68 — enregistrement réussi : le brouillon local ne porte plus
-      // rien de plus récent que le serveur, il s'efface. Le layout SERVEUR
-      // vient de changer (nouvelle version) : son empreinte change avec lui,
-      // ce qui fait démarrer une minuterie/clé neuve pour la suite de la
-      // session (l'effet dédié plus haut réagit à `hashBaseBrouillon`).
+      // CALX68 — enregistrement réussi : le brouillon s'efface, et l'empreinte SERVEUR neuve fait démarrer une
+      // minuterie et une clé neuves (l'effet dédié plus haut réagit à `hashBaseBrouillon`).
       gestionnaireBrouillonRef.current?.effacerEtAmorcer(sansVue(layout)) // T4-U4-025 — référence = document enregistré
       setBrouillonPropose(null) // P87-3
       // ACAL84 — la clé suivante est l'empreinte SERVEUR rendue par l'écriture.
@@ -1048,7 +1044,9 @@ function AtelierToiture({
   const renvoyerApresPanne = async (ecriture) => {
     setRenvoiReseau(null)
     try {
+      const aLEnvoi = gestionnaireBrouillonRef.current
       const res = await ecrireConception(ecriture)
+      aLEnvoi?.solderSiParti(sansVue(ecriture.layout))
       const nouvelle = ecriture.varianteId ? null : res?.data?.empreinte_document
       if (nouvelle) setEmpreinteEcrite(nouvelle)
       gestionnaireBrouillonRef.current?.effacer()

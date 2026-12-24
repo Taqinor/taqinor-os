@@ -521,6 +521,31 @@ describe('Lot 69 — quitter pendant la capture de la vue 3D', () => {
       cles().forEach((k) => window.localStorage.removeItem(k))
     }
   }, 30_000)
+  it('quitter alors que l’envoi est en vol : sa réussite efface le brouillon laissé au démontage', async () => {
+    const cles = () => Object.keys(window.localStorage).filter((k) => /^calepinage_brouillon(_garde)?:/.test(k))
+    cles().forEach((k) => window.localStorage.removeItem(k))
+    try {
+      const { ecrire, serveur } = serveurDuDocument()
+      let liberer
+      const repondre = ecrire.getMockImplementation()
+      ecrire.mockImplementationOnce(async (...a) => { await new Promise((ok) => { liberer = ok }); return repondre(...a) })
+      const { unmount } = rendreCalepinage(CTX_CAL.calepinage.id)
+      await boutonEnregistrer()
+      modifierLaPose(9)
+      await new Promise((ok) => setTimeout(ok, 0)) // le gestionnaire retient le geste
+      await userEvent.click(await boutonEnregistrer())
+      await waitFor(() => expect(liberer).toBeTruthy())
+      unmount()
+      expect(cles()).not.toEqual([]) // rien n'est encore enregistré : le travail est gardé
+      calepinageApi.calepinages.effacerBrouillon.mockClear()
+      await act(async () => { liberer() })
+      await waitFor(() => expect(cles()).toEqual([]))
+      expect(serveur.ecritures).toBe(1)
+      await waitFor(() => expect(calepinageApi.calepinages.effacerBrouillon).toHaveBeenCalled())
+    } finally {
+      cles().forEach((k) => window.localStorage.removeItem(k))
+    }
+  }, 30_000)
 })
 
 const PANNE_RESEAU = { code: 'ERR_NETWORK', message: 'Network Error' }

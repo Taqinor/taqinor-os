@@ -1425,3 +1425,38 @@ test('R105-9 — « ce téléphone » ne se dit que sur un téléphone : ordinat
   assert.equal(nomDeCetAppareil(null), 'cet appareil')
   assert.equal(nomDeCetAppareil({ matchMedia: () => { throw new Error('refusé') } }), 'cet ordinateur')
 })
+
+test('Lot 69 — écran quitté pendant l’enregistrement : sa réussite efface le brouillon identique (local, serveur, lignée), jamais un contenu différent', async () => {
+  const doc = (id) => ({ zones: [{ id }] })
+  for (const [calepinageId, apresLeClic] of [[61, null], [62, 'geste-apres-le-clic']]) {
+    const base = stockageFactice()
+    const appels = []
+    const storage = creerStockageMiroir({
+      base, calepinageId, envoyer: (_id, corps) => { appels.push(`PUT ${corps.layout.zones[0].id}`) }, effacer: () => { appels.push('DELETE') },
+    })
+    const { minuteur } = minuteurFactice()
+    let layout = doc('ouvert')
+    const gestionnaire = creerGestionnaireBrouillon({ storage, calepinageId, utilisateurId: 7, hashBase: 'E1', obtenirLayout: () => layout, minuteur, fenetre: null, enregistrementEnCours: () => true })
+    const ids = { calepinageId, utilisateurId: 7 }
+    mettreDeCote(base, ids, { layout: doc('etat-ancien'), horodatage: '2026-10-05T08:00:00.000Z' })
+    mettreDeCote(base, ids, { layout: doc('autre-travail'), horodatage: '2026-10-05T07:00:00.000Z' })
+    ecrireBrouillon(base, gestionnaire.cle, doc('avant'), '2026-10-05T09:00:00.000Z', '', ['2026-10-05T08:00:00.000Z'])
+    gestionnaire.demarrer()
+    gestionnaire.solderSiParti(doc('envoye'))
+    assert.ok(lireBrouillon(base, gestionnaire.cle), 'écran encore là : rien')
+    suivre(ids, '2026-10-05T08:00:00.000Z') // le travail en cours continue ce brouillon
+    layout = doc(apresLeClic ?? 'envoye')
+    gestionnaire.arreter() // l'écran part, envoi en vol : dernière écriture
+    ouvrirGarde(ids) // puis il a été rouvert : l'état d'ouverture du module est neuf
+    gestionnaire.solderSiParti(doc('envoye'))
+    await new Promise((r) => setTimeout(r, 0))
+    const restes = [...base._donnees].filter(([k]) => /^calepinage_brouillon(_garde)?:/.test(k)).map(([, v]) => v).map((v) => JSON.parse(v).layout.zones[0].id).sort()
+    if (apresLeClic) {
+      assert.deepEqual(restes, ['autre-travail', 'etat-ancien', apresLeClic])
+      assert.ok(!appels.includes('DELETE'))
+    } else {
+      assert.deepEqual(restes, ['autre-travail'])
+      assert.equal(appels.at(-1), 'DELETE')
+    }
+  }
+})
