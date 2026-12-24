@@ -770,3 +770,40 @@ Elle est déjà dans `integration-79`. Les trois motifs tiennent, par sonde (rec
 - `langageVisuel.test.mjs` « ACAL1312 … à l'identique dans la 56 » rouge (test ajouté par la branche ; passer à 1 179 px ne suffit pas, le bloc `(pointer: coarse)` doit reprendre les règles CHAMPS-36) ; `node --test` 4 750, 1 échec.
 - `check_forme_code` : `PanneauDocuments.test.jsx` 2 012 lignes (+24 > budget 0 ; base 1 999) — déplacer le nouveau test.
 - Conflits : `BandeauxCoque.test.jsx`, `56-coque-responsive.css` → côté base (prendre le côté branche déferait ACAL1835) ; un 3ᵉ avec `integration-79` + `cloud-banc79` : `apps/web/src/scripts/roofPro11/formesToit.ts` (`rafraichir` en constante ET `formeEnAttente` dans le retour ; non joué).
+
+## `lot69/cloud-banc79` @ `247bd8042e` — contre-vérifiée (Opus, sondes indépendantes + Chromium) : **PEUT ÊTRE REPRISE**
+
+`d26c6b3936` BON ; `7de0a97f14` BON ; `247bd8042e` BON. **Aucune correction demandée : aucun geste réaliste trouvé où la tête fait pire que `main`.** Avec les verdicts précédents, les sept commits de la branche sont jugés (`cc3b16a59c` est devenu sans objet : la base a corrigé le même test autrement).
+
+**Attention** : `origin/main` est passé à `c18d34dc4a` (lot 78). La branche a UN conflit avec lui, `apps/calepinage/tests/test_calx297_rapport_etude.py` (ce commit sans objet) — lane du banc en cours pour fusionner la tête et prendre la version de la base.
+
+**1. Vrai double-clic sur le dernier coin** (5 880 cas : 8 formes, 14 décalages de ±4 px, zooms 17 à 22, 2 sens). Tous fermés des deux côtés ; cas à l'aire juste à 1 % près :
+
+| | rect. | rect. 30° | L | L 30° | U | trapèze | triangle | 3 × 15 m | total |
+|---|---|---|---|---|---|---|---|---|---|
+| cas | 672 | 672 | 840 | 840 | 1 008 | 672 | 504 | 672 | 5 880 |
+| tête | 672 | 672 | 784 | 784 | 938 | 672 | 504 | 560 | **5 586** |
+| `main` | 471 | 484 | 389 | 394 | 306 | 482 | 330 | 383 | **3 239** |
+
+Tête pire que `main` : 0 cas. Les 294 échecs de la tête viennent tous de la pastille de fermeture de 14 px du 1ᵉʳ coin (inchangée ; `main` échoue sur les mêmes).
+
+**2. Le seuil de 24 px ne mange aucun vrai coin.** Côtés de 0,3 à 2 m, zooms 17 à 20 : 5 600 double-clics, coin perdu par la tête seule 0 ; hors pastille 4 060/4 060 justes (`main` : 1 964 aires fausses). Seul le coin du 2ᵉ clic part d'office ; un coin antérieur ne part que si le contour est infermable avec lui.
+
+**3.** `metresParPixel` compte des pixels CSS, comme les clics ; DPR 2 et 3 justes en Chromium réel. Inclinaison bloquée (`maxPitch` 0). Rotation possible au clic droit (-97° obtenu) : tracés justes.
+
+**4.** `FIT_ZOOM_MIN` : grands sites justes aux zooms 15-16 ; aux zooms 13-14 mieux que `main` (encoche 48/72 et 60/72 contre 12 et 26).
+
+**5. Reste, non bloquant, MIEUX que `main`** — 4 coins posés PUIS double-clic décalé (3 528 cas), écart d'aire :
+
+| | cas > 1 % | médiane | max |
+|---|---|---|---|
+| tête | 953 | 2,75 % | 33,3 % (zoom 17 seulement) |
+| `main` | 1 240 | 4,25 % | 66,7 % |
+
+Aux zooms 19-21, écart > 5 % : 7 cas sur 1 764 (tête) contre 175 à 178 (`main`). Geste plausible (l'aide dit « Double-cliquez… pour fermer ») et l'aire plafonne le devis automatique : à garder en tâche (`traceValide.ts:83`), pas un motif de refus.
+
+**6-9.** Clavier : « Coin N placé » donne le vrai N (mais dit « placé » sans ajout). `metresParDegre` : écart -4,6e-6, sans effet ; aucun test relâché. vitest ciblé 28 fichiers 1 528/1 528 ; `npm run check` rc 0 ; Chromium sur le build : 4 cas décalés justes. **Mutations** : seuil remis à 1 cm → 34 tests rouges ; 2 px → 22 ; 2ᵉ clic jamais retiré → 16 — le cas décalé est bien figé.
+
+**Optionnel** : au doigt, double tape écartée de (16,-14) px → pas de `dblclick`, « Terminer » garde 5 coins (-4,4 % d'aire ; non comparé à `main`) ; un contour qui se croise à la fermeture est maintenant fermé en silence à 4 coins (`main` le refusait avec message, même aire finale).
+
+**Non vérifié** : suite web complète, vrai téléphone, arbre fusionné avec le nouveau `main`.
