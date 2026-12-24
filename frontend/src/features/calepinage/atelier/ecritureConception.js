@@ -1,5 +1,7 @@
 // Lot 69 — l'écriture de la conception par l'atelier (sorti de pages/ventes/ToitureDesign.jsx).
 import { useState } from 'react'
+import calepinageApi from '../../../api/calepinageApi'
+import { ECRITURE_LENTE } from '../delaiReseau'
 
 /**
  * ACAL23 — le JETON d'écriture : l'empreinte « document » (contrat `calepinage_layout_section.json`, jamais `layout_hash`)
@@ -17,4 +19,15 @@ export function useJetonEcriture(contexte) {
   const lu = contexte ? (contexte.geometrie?.empreinte_document ?? null) : undefined
   if (jeton === undefined && lu !== undefined) poser(lu)
   return [(jeton === undefined ? lu : jeton) ?? null, poser]
+}
+
+/**
+ * L'écriture de la conception, décrite par UNE valeur : `{ calepinageId, varianteId, layout, empreinte }`. Le premier envoi et
+ * le renvoi au retour du réseau passent tous deux ici : le renvoi rejoue la même écriture, à la même adresse (une variante ne
+ * part jamais sur le calepinage principal). Une variante n'a pas de jeton d'écriture.
+ */
+export function ecrireConception({ calepinageId, varianteId, layout, empreinte }) {
+  return varianteId
+    ? calepinageApi.calepinages.modifierVariante(calepinageId, varianteId, { roof_layout: layout })
+    : calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel(calepinageId, layout, empreinte, ECRITURE_LENTE)
 }

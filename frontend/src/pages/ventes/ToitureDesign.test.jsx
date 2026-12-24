@@ -2076,3 +2076,27 @@ describe('Lot 69 — un enregistrement « inchangé » ne touche pas au brouillo
     }
   }, 30_000)
 })
+
+const PANNE_RESEAU = { code: 'ERR_NETWORK', message: 'Network Error' }
+describe('Lot 69 — le renvoi au retour du réseau', () => {
+  it('atelier d’une VARIANTE : la même écriture est rejouée sur la variante, jamais sur le calepinage principal', async () => {
+    const ctxVariante = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_variante')
+    const id = ctxVariante.calepinage.id
+    const { ecrire } = serveurDuDocument()
+    const { depuisModele, designContext, modifierVariante, syncDevis } = calepinageApi.calepinages
+    depuisModele.mockResolvedValue({ data: { id, devis: { id: CTX_CAL.calepinage.devis, reference: 'DEV-A' } } })
+    designContext.mockImplementation(async () => ({ data: ctxVariante }))
+    syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [] } })
+    modifierVariante.mockReset()
+    modifierVariante.mockRejectedValueOnce(PANNE_RESEAU).mockResolvedValue({ data: { id: ctxVariante.variante.id } })
+
+    rendreDevis(ctxVariante.variante.devis)
+    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer la conception/ }, { timeout: 8000 }))
+    expect(await screen.findByText(/envoi automatique au retour du réseau/)).toBeInTheDocument()
+    await revenirEnLigne()
+    await screen.findAllByText(/enregistrée au retour du réseau/)
+    expect(ecrire).not.toHaveBeenCalled()
+    expect(modifierVariante).toHaveBeenCalledTimes(2)
+    expect(modifierVariante.mock.calls[1]).toEqual(modifierVariante.mock.calls[0])
+  }, 30_000)
+})

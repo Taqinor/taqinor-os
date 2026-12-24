@@ -62,7 +62,7 @@ import { suivreSimulationDuServeur } from '../../features/calepinage/production/
 // bandeau de reprise. Logique pure, voir l'en-tête de ce module.
 import { creerGestionnaireBrouillon, estPanneReseau } from '../../features/calepinage/brouillon'
 import { messageRefus } from '../../features/calepinage/commun/refusServeur' // ACAL2167 (b) — le motif nommé du 400
-import { ECRITURE_LENTE, MESSAGE_ENREGISTREMENT_EXPIRE, ecrireOuRelire, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
+import { MESSAGE_ENREGISTREMENT_EXPIRE, ecrireOuRelire, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
 import { creerStockageMiroir, nomCompletUtilisateur, sansVue, empreinteSansVue, suivreGestes } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
 import { creerGardeReleve } from '../../features/calepinage/gardeReleve' // ACAL1347 — une seule garde du relevé
 import { appliquerSectionEcrite } from '../../features/calepinage/useDocumentCalepinage' // ACAL1816
@@ -102,7 +102,7 @@ import {
   cibleActiveDuContexte, estAtelierPompage,
   abonnerIssuesDevis, motifDuCadreTailleAffiche, MOTIF_TAILLE_FACTURE_ABSENTE,
 } from '../../features/calepinage/atelier/contexteAtelier.js'
-import { useJetonEcriture } from '../../features/calepinage/atelier/ecritureConception.js' // lot 69
+import { ecrireConception, useJetonEcriture } from '../../features/calepinage/atelier/ecritureConception.js' // lot 69
 import BuilderDom from '../../features/calepinage/atelier/BuilderDom.jsx'
 import OutilsVue from '../../features/calepinage/atelier/OutilsVue.jsx'
 import OutilPosePompage from '../../features/calepinage/commun/OutilPosePompage.jsx'
@@ -861,6 +861,7 @@ function AtelierToiture({
           return false
         }
       }
+      const ecriture = { calepinageId, varianteId, layout, empreinte: empreinteDocument }
       let resultat
       let heureReponse = null
       let passeOutre = false // vague 2 — l'écriture a été rejouée après « Passer outre »
@@ -868,10 +869,9 @@ function AtelierToiture({
         // ACAL23 — l'écriture COMPLÈTE porte If-Match = l'empreinte « document »
         // lue au boot puis remplacée par celle de chaque réponse 2xx.
         const res = varianteId
-          ? await calepinageApi.calepinages.modifierVariante(calepinageId, varianteId, { roof_layout: layout })
+          ? await ecrireConception(ecriture)
           // ACAL1905 — réponse trop lente : l'écran RELIT l'empreinte du serveur (l'écriture a pu aboutir) avant de parler.
-          : await ecrireOuRelire(() => calepinageApi.calepinages
-            .enregistrerLayoutCalepinageConditionnel(calepinageId, layout, empreinteDocument, ECRITURE_LENTE), calepinageId, empreinteDocument,
+          : await ecrireOuRelire(() => ecrireConception(ecriture), calepinageId, empreinteDocument,
           (relu) => relu != null && empreinteSansVue(relu) === empreinteSansVue(layout)) // la NÔTRE, pas celle d'un autre onglet
         resultat = varianteId ? {} : (res?.data ?? {})
         heureReponse = res?.headers?.date || new Date().toISOString() // ACAL399
@@ -884,7 +884,7 @@ function AtelierToiture({
         if (estPanneReseau(err)) {
           // ACAL945 — aucune réponse : le brouillon est écrit, jamais « erreur 0 », l'envoi repart au retour du réseau.
           gestionnaireBrouillonRef.current?.enregistrerMaintenant()
-          setRenvoiReseau({ layout, empreinte: empreinteDocument })
+          setRenvoiReseau(ecriture)
           setGenStatus(`Pas de réseau — enregistré sur ${nomDeCetAppareil()}, envoi automatique au retour du réseau.`) // R105-9
           return false
         }
@@ -1041,17 +1041,17 @@ function AtelierToiture({
   })
   useEffect(() => { if (relanceDemandee > 0) rejouerClicRetenu() }, [relanceDemandee])
 
-  // ACAL945 — le renvoi UNIQUE au retour du réseau : même document, même empreinte (un autre poste a écrit entre-temps ⇒ 409, bannière).
-  const renvoyerApresPanne = useEffectEvent(async ({ layout, empreinte }) => {
+  // ACAL945 — le renvoi UNIQUE au retour du réseau : la MÊME écriture (un autre poste a écrit entre-temps ⇒ 409, bannière).
+  const renvoyerApresPanne = useEffectEvent(async (ecriture) => {
     setRenvoiReseau(null)
     try {
-      const res = await calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel(calepinageId, layout, empreinte, ECRITURE_LENTE)
-      const nouvelle = res?.data?.empreinte_document
+      const res = await ecrireConception(ecriture)
+      const nouvelle = ecriture.varianteId ? null : res?.data?.empreinte_document
       if (nouvelle) setEmpreinteEcrite(nouvelle)
       gestionnaireBrouillonRef.current?.effacer()
       setBrouillonPropose(null) // P87-3
       setHashBaseBrouillon(nouvelle || hashBaseBrouillon)
-      marquerSceneEnregistree(layout)
+      marquerSceneEnregistree(ecriture.layout)
       setEnregistreLe(res?.headers?.date || new Date().toISOString())
       setGenStatus(null)
       setStatus('Conception enregistrée au retour du réseau.')
