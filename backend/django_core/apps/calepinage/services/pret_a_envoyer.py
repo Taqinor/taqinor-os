@@ -945,13 +945,19 @@ def _panneaux_raccordes(resultat, hors_chaine, poses):
     """P05-1 — des panneaux posés dans aucune chaîne sont À RÉGLER ; sans aucune chaîne par nature (micro-onduleurs,
     conception non calculée) : information seulement."""
     from .agregation_electrique import phrase_aucune_chaine
+    from .chaines import SOURCE_AUTO
 
     cible = {'etape': 'electrique', 'onglet': 'affectation', 'champ': ''}
     libelle = 'Panneaux raccordés'
-    if hors_chaine:
-        return _elec('panneaux_raccordes', libelle, 'a_regler', phrase_aucune_chaine(hors_chaine, poses),
-                     geste='Raccorder les panneaux', cible=cible)
     table = (resultat.get('electrique') or {}).get('affectation') or ()
+    if hors_chaine:
+        phrase, geste = phrase_aucune_chaine(hors_chaine, poses), 'Raccorder les panneaux'
+        if table and all(ligne.get('source') == SOURCE_AUTO for ligne in table):
+            # Rien d'imposé à la main : le moteur a posé tout ce que cet onduleur admet.
+            phrase += (' : le raccordement automatique ne %s place pas avec cet onduleur, %s ou choisissez un '
+                       'autre onduleur' % (('le', 'retirez-le') if hors_chaine == 1 else ('les', 'retirez-les')))
+            geste = 'Voir le raccordement'
+        return _elec('panneaux_raccordes', libelle, 'a_regler', phrase, geste=geste, cible=cible)
     if any(ligne.get('chaine') is not None for ligne in table):
         return _elec('panneaux_raccordes', libelle, 'ok', 'Tous les panneaux sont dans une chaîne', cible=cible)
     return _elec('panneaux_raccordes', libelle, 'info', 'Aucune chaîne à raccorder', cible=cible)

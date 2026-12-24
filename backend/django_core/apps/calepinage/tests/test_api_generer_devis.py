@@ -1092,6 +1092,19 @@ class PointPanneauxRaccordesTest(SimpleTestCase):
         self.assertIn('0,57', controles['ratio_dc_ac']['valeur_texte'])
         self.assertEqual(controles['ratio_dc_ac']['etat'], 'a_regler')
 
+    def test_raccordement_tout_automatique_dit_la_solution(self):
+        """P05-1 — rien n'a été imposé à la main : le point dit quoi faire, sans envoyer raccorder à la main."""
+        cas = ((2, 'panneaux sur 27 ne sont raccordés à aucune chaîne : le raccordement automatique ne les place '
+                   'pas avec cet onduleur, retirez-les ou choisissez un autre onduleur'),
+               (1, 'panneau sur 27 n’est raccordé à aucune chaîne : le raccordement automatique ne le place '
+                   'pas avec cet onduleur, retirez-le ou choisissez un autre onduleur'))
+        for hors, phrase in cas:
+            lignes = ([{'chaine': 1, 'source': 'automatique'}] * (27 - hors)
+                      + [{'chaine': None, 'source': 'automatique'}] * hors)
+            point = pret.ControlesElectriquesTest._controles(self, affectation=lignes)['panneaux_raccordes']
+            self.assertEqual(point['valeur_texte'], '%d %s' % (hors, phrase))
+            self.assertEqual(point['geste'], 'Voir le raccordement')
+
     def test_tous_raccordes_ou_sans_chaine_par_nature_aucun_point(self):
         """P05-1 — tout raccordé, ou aucune chaîne du tout (micro-onduleurs) : pas de point."""
         for lignes, etat in (([{'chaine': 1}] * 8, 'ok'), ([{'chaine': None}] * 8, 'info'), ([], 'info')):
