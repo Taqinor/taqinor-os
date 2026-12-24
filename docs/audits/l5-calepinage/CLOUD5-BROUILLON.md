@@ -170,3 +170,42 @@ revues à l'écran.
   `CockpitHome.test.jsx` (par intermittence), 5 cas de `test_acal_design_context_devis` sur une base locale
   montée sans rejouer les migrations, et les tests `seo-*` de `apps/web` qui parcourent un site construit.
 - Les migrations n'ont pas été rejouées en entier (trop longues ici) : les tests Django ont tourné sur des tables créées depuis les modèles.
+
+### Seconde contre-relecture (enregistrement et sortie) et troisième rejeu
+
+Quatre régressions des corrections d'enregistrement, prouvées par tests puis corrigées :
+
+| Constat | Ce qui change | Commit |
+|---|---|---|
+| Écriture reçue par le serveur, réponse perdue : l'atelier se bloquait sur son propre travail | L'atelier relit le document servi ; il n'adopte son empreinte que si ce document est parti de cet écran. Celui d'un collègue garde le refus. | `6da27f5b0c` |
+| « Envoi automatique au retour du réseau » promis mais non parti | Un retour du réseau reçu pendant un envoi est retenu et rejoué si cet envoi échoue. | `0c009831f2` |
+| « Réviser » créait la nouvelle version du devis avant la question de sortie | La question vient avant toute création, dans l'atelier, l'étape Résultats et l'étape Documents. | `7921c996ff` |
+| Onglet fermé pendant la capture 3D : devis lié non mis à jour, sans un mot | L'onglet reste gardé jusqu'à la fin de la file d'enregistrement. | `60ce08f7e8` |
+
+Troisième rejeu à l'écran (code de `60ce08f7e8`) : neuf parcours VUS — quitter pendant l'envoi sans
+brouillon résiduel ; phrases de sortie et de rechargement vraies ; bandeau périmé sans « autre session » ;
+réponse perdue sans faux refus et une seule version ; refus maintenu quand un collègue a écrit ; renvoi
+promis parti seul ; archivé lisible d'emblée en Guidé (ordinateur et 390 × 844) ; « Réviser » : « Rester »
+ne crée aucune version ; Annuler et double clic.
+
+Deux défauts vus à ce rejeu, corrigés et NON revus à l'écran : le bandeau de brouillon caché en mode
+Guidé sur un devis envoyé ou accepté (`0bbf4d5b33`) ; « Recharger » sans la question de l'atelier après
+une reprise de brouillon (`9b587ebfab`).
+
+Contrôles sur `60ce08f7e8` : suite frontend entière 1 150 fichiers, 14 772 tests verts, 1 rouge
+(`DevisGeneratorEditEnvoye.test.jsx`, rouge aussi sur la base seule) ; lint entier propre ;
+`apps/web` : `npm run check` propre, test de propriété d'Annuler 16/16 ; gardes de forme, de placement
+des tests, d'erreurs d'écran et de contrats d'API vertes. Sur la tête `9b587ebfab` : page et atelier
+55 fichiers / 1 815 tests verts, gardes vertes. `ToitureDesign.jsx` : 1 550 lignes (1 929 au départ).
+
+Restes de ces passes :
+- une écriture de section annule le renvoi de pose en attente (le brouillon et « non enregistré » restent) ;
+- un renvoi réussi au retour du réseau ne met pas à jour le devis lié ;
+- la question de sortie dit « gardées en brouillon » seulement si le brouillon rangé est identique à la
+  scène, sinon « pourraient être perdues » ; pendant un envoi en cours elle annonce un brouillon qui ne sera pas reproposé ;
+- calepinage archivé sans devis, étape Électrique : la consigne parle de « Réviser » alors qu'il n'y a pas de devis ;
+- bandeau du devis accepté : « Réviser (nouvelle version) » et « Passer outre » collés ;
+- au-delà de trois copies mises de côté, la plus ancienne part sans message.
+
+Attribution : les commits repris de lanes portent soit la ligne de la session, soit celle de la lane
+qui les a écrits ; les premiers ont été réécrits à la reprise, les derniers laissés tels quels.
