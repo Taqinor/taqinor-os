@@ -354,3 +354,16 @@ l'intégration : l'essai attend une phrase, `direDossier` (`PlanningSemaine.help
 Réparé sur l'intégration depuis (vert après la fusion e2ade24625).
 
 Fichiers hors de mon brief : `libelleArticle.js` (neuf), `MaterielChantiers.jsx` (déplacement seul).
+
+## ACHT1515 — la ligne « Départ du dépôt » omise sans heure (rejugement à l'aveugle)
+
+Ceci remplace la consigne précédente (« Départ du dépôt : à renseigner »). La ligne n'est rendue que si le serveur sert une
+heure ; valeur `null` ou clé absente : elle est omise, avec un comme avec deux chantiers demain.
+Mesuré au navigateur, positions relevées avant et après, 5 cas × 4 tailles : avec l'heure, relevés identiques ; sans heure,
+à 390×844 et 360×800, les rangées voisines, les boutons et la barre gardent leur place, et « Demain … » se centre dans sa
+rangée. Un nom de client trop long passe sur la ligne libérée au lieu d'être coupé. Avec deux chantiers, la page de 390×844
+ne défile plus.
+
+**ACHT1517 — laissé tel quel, aucune raison de faire autrement.** Le cas est différent : le serveur sert une vraie valeur
+(`panneaux_poses` compté sur les numéros saisis, `chantier_nettoye` lu sur la photo) et le technicien peut agir sur les deux,
+en scannant ou en prenant la photo. Omettre la ligne de nettoyage retirerait le bouton qui sert à la remplir.
