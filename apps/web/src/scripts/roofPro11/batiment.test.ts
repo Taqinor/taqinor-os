@@ -662,6 +662,15 @@ describe('E110-9 — le relevé d’acrotère tient après un geste voisin', () 
     expect(releve(ctx, 'annexe')).toBe(0.3);
   });
 
+  it('le pan passe sur un autre bâtiment (champ « bâtiment » de la liste) : la saisie suivante n’efface pas le relevé', () => {
+    const { ctx, pan } = monter('');
+    ctx.batiments = [{ id: 'annexe', hauteurAcrotereM: 0.4 }];
+    pan.buildingId = 'annexe'; // `setAreaBuilding` ne relit pas le panneau
+    saisir('rp11-bat-etages', '2');
+    expect(releve(ctx, 'annexe')).toBe(0.4);
+    expect(champ('rp11-bat-acrotere').value).toBe('0,4');
+  });
+
   it('hauteur refusée faute de provenance : une saisie voisine ne la vide pas', () => {
     const { ctx } = monter('0,5');
     saisir('rp9-shade-height', '6,5');

@@ -981,23 +981,24 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
    * Un refus n'efface rien en silence : il s'affiche SOUS le champ fautif et le bandeau
    * le NOMME (règle fondateur 08/09), la valeur d'avant restant en place.
    */
-  function appliquerSaisieBatiment() {
-    const res = appliquerSaisie(ctx.batiments, buildingKey(), {
-      hauteurM: nombreSaisi(heightEl),
-      etages: nombreSaisi(batEtagesEl),
-      hauteurEtageM: nombreSaisi(batHauteurEtageEl),
-      hauteurAcrotereM: nombreSaisi(batAcrotereEl),
-      source: batSourceEl?.value ?? null,
-    });
+  function appliquerSaisieBatiment(saisi: HTMLInputElement) {
+    // E110-9 — SEUL le champ saisi s'écrit : les autres peuvent montrer un autre bâtiment (pan réaffecté) et l'effaceraient.
+    // La hauteur et sa provenance vont ensemble.
+    const provenance = saisi === heightEl || saisi === batSourceEl;
+    const res = appliquerSaisie(ctx.batiments, buildingKey(), provenance
+      ? { hauteurM: nombreSaisi(heightEl), source: batSourceEl?.value ?? null }
+      : { [saisi === batEtagesEl ? 'etages' : saisi === batAcrotereEl ? 'hauteurAcrotereM' : 'hauteurEtageM']: nombreSaisi(saisi) });
     ctx.pushWorkshopHistory?.(); // CAL100 — la saisie du bâtiment s'annule comme le reste
     ctx.batiments = res.batiments;
-    if (batErreurEl) batErreurEl.textContent = res.refus.map((r) => r.message).join(' ');
-    if (res.refus.length) {
-      setStatus('Hauteur non enregistrée — champ « Provenance de la hauteur » à renseigner.');
-      batSourceEl?.focus?.();
+    if (provenance) {
+      if (batErreurEl) batErreurEl.textContent = res.refus.map((r) => r.message).join(' ');
+      if (res.refus.length) {
+        setStatus('Hauteur non enregistrée — champ « Provenance de la hauteur » à renseigner.');
+        batSourceEl?.focus?.();
+      }
+      hauteurRefusee = res.refus.length && nombreSaisi(heightEl) !== (batimentActif()?.hauteurM ?? null)
+        ? { cle: buildingKey(), texte: heightEl?.value ?? '' } : null;
     }
-    hauteurRefusee = res.refus.length && nombreSaisi(heightEl) !== (batimentActif()?.hauteurM ?? null)
-      ? { cle: buildingKey(), texte: heightEl?.value ?? '' } : null;
     syncHeightUi();
     recalcDisplays(); // la 3D extrude désormais cette hauteur : elle doit se re-dessiner
     if (hasShadeSources()) recomputeShading();
@@ -1852,7 +1853,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   // EFFACÉ (non renseigné), jamais mis à 0, et la 3D repart sur sa hauteur de dessin
   // annoncée. La valeur part dans `buildings[]` du document, avec sa provenance.
   for (const el of [heightEl, batEtagesEl, batHauteurEtageEl, batSourceEl, batAcrotereEl]) {
-    el?.addEventListener('change', () => appliquerSaisieBatiment());
+    el?.addEventListener('change', () => appliquerSaisieBatiment(el));
   }
   syncHeightUi();
 
