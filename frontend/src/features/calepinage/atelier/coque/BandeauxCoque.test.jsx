@@ -1223,6 +1223,13 @@ describe('BandeauAlertes — « En savoir plus » quand la phrase est coupée en
     await act(async () => {})
     expect(screen.queryByRole('button', { name: 'En savoir plus' })).toBeNull()
   })
+
+  it('ACAL2121 : l’annonce `sr-only` (1 px, toujours « coupée ») n’offre rien à déplier', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function large() { return this.classList.contains('sr-only') ? 300 : 0 })
+    render(<BandeauAlertes><p className="sr-only">Brouillon trouvé.</p><div><p>Brouillon non enregistré</p></div></BandeauAlertes>)
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: 'En savoir plus' })).toBeNull()
+  })
 })
 
 /* Lot 69 (toit-vide) — un calepinage RÉELLEMENT neuf (rien à poser ni dans le document servi, ni dans l'outil) n'ouvre pas les
