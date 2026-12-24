@@ -1937,3 +1937,19 @@ Gestes en mode libre (glisser, dupliquer, copier/coller, symétrie, tourner, sup
 4. Règle de puissance changée sans décision (`e820f7735e` dit lui-même « source non décidée ») ; `9aa58e9bde` retourne une attente existante de `prefill.test.ts` (2,16 → 2,145).
 
 Bon : Django 231/231, tests probants (26 rouges sur le code de 85), aucun fichier interdit, gros fichiers stables ; un devis neuf passe la garde `module_substitue` que 85 refuse. Pour entrer : aligner `kwc_vendu_du_layout`, ne pas remplacer les lignes d'un devis envoyé, verdir les 3 rouges sans toucher aux tests, faire trancher « nombre × fiche du dossier ».
+
+## `lot69/cloud-onduleurs-annexe-2` @ `43faf16a38` — correction ÉTROITE du nombre d'onduleurs du devis C&I (contre-vérification Opus lancée ; **ne pas reprendre avant** — elle change des chiffres vus par un client)
+
+**CHIFFRES VUS PAR UN CLIENT (dits par la lane, à confirmer)**
+- Devis C&I brouillon / envoyé déjà écrits : schéma, annexe et page passent de 4 × 50 à 2 × 50 kW (100 kWc), 8 × 50 → 4 × 50 (200 kWc), 6 × 15 → 3 × 15 (deux options). HT, TTC, totaux d'options, données PDF, empreinte d'étude inchangés.
+- Devis acceptés / signés avant la mise en service : identiques (ils gardent « 4 × 50 ») — gel par la clé `en-service:ventes.onduleurs_fiche_protection`, que la lane rattache à « D-ACAL-194 » (existence et sens de cette décision à vérifier).
+- **Devis C&I NEUF : la provision de remplacement n'inclut plus le disjoncteur — 112 160 → 110 000 MAD (100 kWc), 224 320 → 220 000 (200), 56 080 → 55 000 (deux options) ; cashflow et gain net décalés d'autant.** La puce « disjoncteur » quitte les puces d'option (la ligne reste au tableau).
+- Résidentiel : rien ne change (deux options avec « Coffret … onduleur », envoyé et accepté : totaux, acompte identiques) ; « Coffret onduleur hybride Deye 8kW » reste un onduleur.
+
+**Commits** (base `main`) : `165fb7d56f` (source : la ligne du disjoncteur reçoit le rôle « tableau »), `8a0ca350a9` (lecture : la fiche `role_ci` de protection prime, sous gel, sans migration), `5786eb98ee` (tests : 6 rouges sur le code de `main` → 23/23), `43faf16a38` (5 goldens `ci_*`, « seul `role_devis` du disjoncteur »). La règle de classification partagée n'est PAS touchée (motif du refus de la première version).
+
+Tests : 76 modules, 1 670 tests hors pdf — verts après régénération des goldens (`test_conception_lead` 219). Gardes verts ; `electrical_service.py` 1 999 lignes. Conflits à prévoir : `selectors_deploiement.py` avec 85 (garder les deux clés), `electrical_service.py` avec `schema-ci-chaines`.
+
+Contre `88b977a75d` (auteur) : lu, non exécuté — pas de gel, un devis signé y change de schéma ; pour fusionner les deux, sa branche `if role_ci` doit passer sous le gel.
+
+**Reste au fondateur** : les anciens devis C&I acceptés / signés affichent toujours le double d'onduleurs. Non vérifié par la lane : suite complète, frontend, PDF rendu.
