@@ -1,5 +1,5 @@
 import { Button } from '../../../ui'
-import { fermetureAtelier } from '../conflitEcriture'
+import { SORTIES_FERMETURE, fermetureAtelier } from '../conflitEcriture'
 
 /* R105-7 — ce que l'écran des saisies électriques dit d'une écriture : faite, sans objet, ou en attente d'un choix parce
    que les mêmes réglages ont changé ailleurs. */
@@ -12,8 +12,8 @@ function raisonEtGeste(contexte) {
   const { etat, raison } = fermetureAtelier(contexte)
   if (etat === 'sans_droit') return [raison, 'Demandez la modification à un compte commercial ou direction.']
   if (etat === 'variante') return [raison, 'Ses réglages électriques se modifient depuis le calepinage principal.']
-  if (etat) return [raison, 'Pour changer ces réglages, utilisez « Réviser (nouvelle version) » : une nouvelle version du devis rouvre l’écriture.']
-  return [raison, '']
+  if (etat === 'revisable') return [raison, 'Pour changer ces réglages, utilisez « Réviser (nouvelle version) » : une nouvelle version du devis rouvre l’écriture.']
+  return [raison, SORTIES_FERMETURE[etat] ?? ''] // archivé : « Restaurer le dossier » ; gel sans révision : la raison seule
 }
 
 /** Lot 69 — l'étape Électrique en lecture seule : dit une fois, en haut, pourquoi ses champs sont fermés et quoi faire. */

@@ -750,12 +750,16 @@ describe('Lot 69 — étape Électrique en lecture seule', () => {
   const DROIT = { peut_modifier: true }
 
   it.each([
-    ['devis accepté', { raison_lecture_seule: 'Le devis lié est accepté.', permissions: DROIT },
+    ['devis accepté', { raison_lecture_seule: 'Le devis lié est accepté.', revision_possible: true, permissions: DROIT },
       ['Le devis lié est accepté.', 'utilisez « Réviser (nouvelle version) »'], /Demandez/],
     ['compte sans droit', { raison_lecture_seule: '', permissions: { peut_modifier: false } },
       ['seul un compte qui gère les calepinages', 'Demandez la modification'], /Réviser/],
     ['variante ouverte', { raison_lecture_seule: '', permissions: DROIT, variante: { id: 3 } },
       ['Vous êtes sur une variante', 'depuis le calepinage principal'], /Réviser/],
+    ['dossier archivé', { raison_lecture_seule: 'Dossier archivé.', archive: true, revision_possible: true, permissions: DROIT },
+      ['Dossier archivé.', '« Restaurer le dossier »'], /Réviser/],
+    ['gel sans révision possible', { raison_lecture_seule: 'Raison servie.', revision_possible: false, permissions: DROIT },
+      ['Raison servie.'], /Réviser/],
   ])('%s : l’étape dit une fois pourquoi et quoi faire', async (_cas, contexte, phrases, absente) => {
     await rendreEtape({ contexte, lectureSeule: true })
     const avis = screen.getByTestId('elec-lecture-seule')
