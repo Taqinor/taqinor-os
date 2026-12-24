@@ -288,6 +288,7 @@ export default function InstallationsPage() {
   // n'offre que les vues que ce lecteur peut ouvrir (garde de chaque route).
   const vueEtat = vue === 'etat'
   const currentUser = useSelector(s => s.auth?.user)
+  const role = useSelector(s => s.auth?.role)
 
   // L5 coque-cadre (S2) — dans le cadre plein (bureau), « Par étape » est la vue
   // par défaut ; hors cadre (téléphone) la Liste reste le défaut. Seul un CHOIX
@@ -576,6 +577,14 @@ export default function InstallationsPage() {
     )
   }
 
+  // Tour 3 — rien de servi : le dire, au lieu de colonnes vides. « Mes chantiers » ou un
+  // technicien (portée bornée par le serveur) : rien ne lui est confié.
+  let aucun = null
+  if (!loading && items.length === 0 && filters.annule === EMPTY_FILTERS.annule) {
+    if (filters.mine === 'only') aucun = 'Aucun chantier ne vous est confié pour le moment. « Tous » affiche les autres.'
+    else aucun = role === 'normal' ? 'Aucun chantier ne vous est confié pour le moment.' : 'Aucun chantier pour le moment.'
+  }
+
   // L'erreur ne couvre tout l'écran QUE si rien n'est chargé (échec initial).
   // Avec des chantiers déjà à l'écran, une erreur de fond (ex. écriture refusée)
   // s'affiche en bandeau au-dessus du tableau sans démonter le board, les
@@ -755,7 +764,7 @@ export default function InstallationsPage() {
             mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
             onListeStatut={(statut) => { setFilters((f) => ({ ...f, statut })); setView('tableau') }}
-            onMine={basculerMine} attente={attenteMine} />
+            onMine={basculerMine} attente={attenteMine} aucun={aucun} />
         )}
         {!showSkeleton && view === 'liste' && (
           <ListeChantiers items={filtered} filtre={pastille} onFiltre={setPastille} nouveauxIds={nouveauxIds} synthese={syntheseServeur} onOpen={onOpen}

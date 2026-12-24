@@ -1,0 +1,55 @@
+// Nouveau fichier car : le socle du tour 3 (envoi en cours, choix gardé, vignettes) sert plusieurs écrans.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, render, screen } from '@testing-library/react'
+
+const api = vi.hoisted(() => ({ choisirPhotosClient: vi.fn(), ajouterPhoto: vi.fn() }))
+vi.mock('../../../api/installationsApi', () => ({ default: api }))
+
+import { binaryOutbox, choixPhotosEnFile, FIELD_OPS, fieldOutbox, filerChoixPhotos, oublierChoixPhotos, withOfflineFallback } from './fieldOutbox'
+import { useFieldOutbox } from './useFieldOutbox'
+import { garderVignette, lireVignette, VIGNETTES_MAX } from '../terrain/vignettes'
+import { readCache } from '../../offlinesync/readCache'
+
+function Temoin() {
+  const { enCours, pending, pendingPhotos } = useFieldOutbox()
+  return <p>{`${enCours} en cours, ${pending} saisies, ${pendingPhotos} photos`}</p>
+}
+const reseau = vi.spyOn(window.navigator, 'onLine', 'get')
+
+beforeEach(() => { reseau.mockReturnValue(false); vi.clearAllMocks() })
+afterEach(() => Promise.all([binaryOutbox.clear(), fieldOutbox.clear(), readCache.vider()]))
+
+describe('socle du tour 3', () => {
+  it('un envoi en ligne sans réponse est compté, puis ne l’est plus', async () => {
+    render(<Temoin />)
+    let repondre
+    let envoi
+    act(() => { envoi = withOfflineFallback(() => new Promise((ok) => { repondre = ok }), FIELD_OPS.RETOUR, { intervention: 4 }) })
+    expect(await screen.findByText('1 en cours, 0 saisies, 0 photos')).toBeTruthy()
+    await act(async () => { repondre({ data: {} }); await envoi })
+    expect(screen.getByText('0 en cours, 0 saisies, 0 photos')).toBeTruthy()
+  })
+
+  it('le choix des photos attend en file : seul le dernier, compté comme une saisie, rejoué par l’endpoint existant', async () => {
+    render(<Temoin />)
+    await act(async () => { await filerChoixPhotos(4, [1, 2]); await filerChoixPhotos(4, [2, 3, 1]); await filerChoixPhotos(5, [9]) })
+    expect(await choixPhotosEnFile(4)).toEqual([2, 3, 1])
+    expect(await screen.findByText('0 en cours, 2 saisies, 0 photos')).toBeTruthy()
+    api.choisirPhotosClient.mockResolvedValue({ data: {} })
+    await act(() => binaryOutbox.flush())
+    expect(api.choisirPhotosClient.mock.calls).toEqual([[4, [2, 3, 1]], [5, [9]]])
+    expect(await choixPhotosEnFile(4)).toBeNull()
+  })
+
+  it('un choix reçu en ligne efface celui qui attendait', async () => {
+    await filerChoixPhotos(4, [1])
+    await oublierChoixPhotos(4)
+    expect(await binaryOutbox.count()).toBe(0)
+  })
+
+  it('les vignettes : relues sans la requête, bornées, la plus ancienne sort', async () => {
+    for (let i = 0; i <= VIGNETTES_MAX; i += 1) await garderVignette(`/photos/${i}/?v=1`, `data:${i}`)
+    expect(await lireVignette('/photos/3/?v=2')).toBe('data:3')
+    expect(await lireVignette('/photos/0/')).toBeNull()
+  })
+})

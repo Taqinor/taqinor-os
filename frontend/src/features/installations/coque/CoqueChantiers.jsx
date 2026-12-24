@@ -1,10 +1,16 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useSelector } from 'react-redux'
 import { useLocation } from 'react-router-dom'
 import RailChantiers from './RailChantiers'
 import EnteteModule from './EnteteModule'
 import { ContexteCoque, peutOuvrirVue, useBadgeMateriel } from './contexteCoque'
 import useEstTelephone from '../../../hooks/useEstTelephone'
+
+// Au téléphone, « Mes chantiers » et « Matériel » portent la barre du bas de « Ma journée »
+// (tour 3, J6). Chargée à part : elle tire les écrans du terrain.
+const BarreJournee = lazy(() => import('../terrain/BarreJournee'))
+const AVEC_BARRE = ['/chantiers', '/chantiers/materiel']
 
 /* ACHT1101 — coque du module Chantiers : pose la portée des jetons v2
    (.chantiers-v2), le rail des vues et l'écran routé à côté. `config` est le
@@ -26,6 +32,8 @@ export default function CoqueChantiers({ config, badgeMateriel: badgeEcran = nul
     voitMateriel && !telephone,
     pathname === '/chantiers/materiel' ? badgeEcran : undefined,
   )
+  const barreTelephone = telephone && AVEC_BARRE.includes(pathname)
+    && peutOuvrirVue(config, '/ma-journee', role, permissions)
   const plein = !telephone && (config?.routes ?? []).some((r) => r.plein === 'bureau' && r.path === pathname)
   // Emplacement de la recherche dans l'en-tête : l'écran y rend SA recherche (portail).
   const [emplacement, setEmplacement] = useState(null)
@@ -46,6 +54,9 @@ export default function CoqueChantiers({ config, badgeMateriel: badgeEcran = nul
         {plein && <EnteteModule chemin={pathname} poserEmplacement={setEmplacement} poserActions={setActions} />}
         <RailChantiers config={config} badgeMateriel={badgeMateriel} />
         <Ecran className="ch-coque__ecran">{children}</Ecran>
+        {barreTelephone && createPortal(
+          <Suspense fallback={null}><div className="chantiers-v2 ch-barre-ecran"><BarreJournee /></div></Suspense>,
+          document.body)}
       </div>
     </ContexteCoque.Provider>
   )
