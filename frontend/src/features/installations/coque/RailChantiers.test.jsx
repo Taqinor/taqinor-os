@@ -1,4 +1,7 @@
 // Nouveau fichier car : composant neuf
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import process from 'node:process'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
@@ -144,8 +147,8 @@ describe('ACHT1101 — RailChantiers', () => {
 })
 
 /* L5 coque-cadre — sur une vue du rail (`plein: 'bureau'`), la coque remplit la
-   fenêtre : en-tête du module, sortie vers les applications à un geste. Ailleurs
-   (entrée de « Plus ») et sur téléphone : aucun en-tête, le cadre de l'ERP reste. */
+   fenêtre : en-tête du module, sortie vers les applications dans « Plus ». Sur
+   téléphone : aucun en-tête, le cadre de l'ERP reste. */
 describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
   function rendreCoque(chemin, ecran = <p>écran</p>) {
     const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s } })
@@ -159,8 +162,33 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
   }
   const vuesPleines = config.routes.filter((r) => r.plein === 'bureau').map((r) => r.path)
 
-  it('les cinq vues du rail sont déclarées plein cadre, et elles seules', () => {
-    expect(vuesPleines.sort()).toEqual(['/chantiers', '/chantiers/aujourdhui', '/chantiers/materiel', '/parc', '/planification'])
+  it('ACHT1523 · vues du rail et pages de « Plus » : toutes en plein cadre, une seule navigation', () => {
+    // Seules exceptions : les écrans du technicien à paramètre (`plein: true`, téléphone).
+    const autres = config.routes.filter((r) => r.plein !== 'bureau')
+    expect(autres.map((r) => [r.path, r.plein])).toEqual([
+      ['/ma-journee/sur-le-toit/:id', true], ['/ma-journee/fin-de-journee/:id', true],
+    ])
+    config.nav.items.forEach((it) => expect(vuesPleines).toContain(it.to))
+  })
+
+  it('ACHT1523 · chaque route plein cadre est déclarée à la fumée des écrans', () => {
+    const helpers = readFileSync(resolve(process.cwd(), 'e2e/helpers.js'), 'utf8')
+    const bloc = helpers.slice(helpers.indexOf('export const ECRANS_PLEIN_ECRAN'))
+    expect(vuesPleines.filter((chemin) => !bloc.includes(`\n  '${chemin}': {`))).toEqual([])
+  })
+
+  it.each(['/chantiers/demandes-achat', '/interventions', '/production/parc'])('ACHT1523 · %s : en-tête, rail et main au bureau ; coquille de l’app au téléphone', (chemin) => {
+    mockMatchMedia(false)
+    const { container, unmount } = rendreCoque(chemin)
+    expect(container.querySelector('.ch-coque')).toHaveAttribute('data-cadre', 'plein')
+    expect(screen.getByTestId('ch-entete-module')).toBeInTheDocument()
+    expect(screen.getAllByRole('main')).toHaveLength(1)
+    unmount()
+    mockMatchMedia(true)
+    rendreCoque(chemin)
+    expect(screen.queryByTestId('ch-entete-module')).toBeNull()
+    expect(screen.queryByRole('main')).toBeNull()
+    mockMatchMedia(false)
   })
 
   it('vue du rail sur bureau : en-tête du module, date en toutes lettres ; la sortie vers les applications est dans « Plus »', () => {
@@ -183,13 +211,13 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
     const { unmount } = rendreCoque('/chantiers')
     expect(screen.getAllByRole('main')).toHaveLength(1)
     unmount()
-    rendreCoque('/chantiers/approvisionnement')
+    rendreCoque('/ma-journee/sur-le-toit/4')
     expect(screen.queryByRole('main')).toBeNull()
   })
 
-  it('entrée de Plus ou téléphone : pas d’en-tête de module', () => {
+  it('écran du technicien ou téléphone : pas d’en-tête de module', () => {
     mockMatchMedia(false)
-    const { container, unmount } = rendreCoque('/chantiers/approvisionnement')
+    const { container, unmount } = rendreCoque('/ma-journee/sur-le-toit/4')
     expect(container.querySelector('.ch-entete')).toBeNull()
     unmount()
     mockMatchMedia(true)
@@ -227,7 +255,7 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
     fireEvent.change(champ, { target: { value: 'Agadir' } })
     expect(vu).toEqual(['Agadir'])
     unmount()
-    rendreCoque('/chantiers/approvisionnement', ecran)
+    rendreCoque('/ma-journee/sur-le-toit/4', ecran)
     expect(screen.queryByRole('searchbox', { name: 'Rechercher un chantier' })).toBeNull()
   })
 
