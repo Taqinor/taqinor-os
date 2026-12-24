@@ -1,7 +1,7 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
-from .views.commissioning import RecettePompageViewSet, RetirerReserveView
+from .views.commissioning import PhotoReserveView, RecettePompageViewSet, RetirerReserveView
 from .views.gps_tracking import InterventionPresenceView
 from .views.recurrence_intervention import RecurrenceInterventionViewSet  # ACEL46
 
@@ -174,5 +174,8 @@ urlpatterns = [
     # effacée ; contrat chantier_reserve_retirer.json). Avant le routeur.
     path('chantiers/<int:pk>/reserves/<int:rid>/retirer/', RetirerReserveView.as_view(),
          name='installations-reserve-retirer'),
+    # ACHT1509 — joindre une photo du chantier à une réserve.
+    path('chantiers/<int:pk>/reserves/<int:rid>/photo/', PhotoReserveView.as_view(),
+         name='installations-reserve-photo'),
     path('', include(router.urls)),
 ]

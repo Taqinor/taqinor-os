@@ -147,9 +147,11 @@ def pv_reception_signe(installation):
 
 def ligne_reserve(reserve):
     """ACHT1509 — une réserve telle que l'écran Réception la lit : le bloc
-    ``reserves`` de ``recette_ci.json`` plus sa photo et sa note dictée."""
+    ``reserves`` de ``recette_ci.json`` plus l'intervention d'où elle vient
+    (``None`` : posée sur le chantier), sa photo et sa note dictée."""
     from .services import reserve_contrat
-    return {**reserve_contrat(reserve), 'photo': _piece(reserve.photo),
+    return {**reserve_contrat(reserve), 'intervention': reserve.intervention_id,
+            'photo': _piece(reserve.photo),
             'memo': _memo(reserve.memo), 'retrait': _retrait(reserve)}
 
 

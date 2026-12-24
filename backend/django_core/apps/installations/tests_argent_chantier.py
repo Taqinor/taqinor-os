@@ -398,6 +398,7 @@ class ReceptionChantierTests(TestCase):
         Reserve.objects.create(company=self.company, intervention=pose,
                                description='Goulotte à refixer', photo=photo, memo=memo)
         ligne = self._reception()['reserves'][0]
+        self.assertEqual(ligne['intervention'], pose.id)
         self.assertEqual(ligne['photo'], {
             'id': photo.id, 'nom': 'goulotte.jpg',
             'url': f'/api/django/records/attachments/{photo.id}/download/'})
@@ -408,6 +409,23 @@ class ReceptionChantierTests(TestCase):
         ligne = self._reception()['reserves'][0]
         self.assertEqual(ligne['memo'], {
             'id': memo.id, 'url': None, 'transcription': 'La goulotte se décolle.'})
+
+    def test_acht1509_joindre_une_photo_du_chantier_a_une_reserve(self):
+        reserve = self._reserve()
+        photo = self._piece('goulotte.jpg', 'image/jpeg')
+        notice = self._piece('notice.pdf', 'application/pdf')
+        url = f'{BASE}{self.inst.id}/reserves/{reserve.id}/photo/'
+
+        def joindre(user, corps):
+            return _auth(user).post(url, corps, format='json')
+        self.assertEqual(joindre(self.commercial, {'photo': photo.id}).status_code, 403)
+        self.assertEqual(joindre(self.directeur, {}).status_code, 400)
+        self.assertEqual(joindre(self.directeur, {'photo': notice.id}).status_code, 409)
+        r = joindre(self.technicien, {'photo': photo.id})
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        self.assertEqual(set(r.data), set(_RECEPTION['exemple']['reserves'][0]))
+        self.assertEqual(r.data['photo']['id'], photo.id)
+        self.assertIsNone(r.data['intervention'])
 
     def test_acht1509_nombre_de_requetes_constant(self):
         from django.db import connection
