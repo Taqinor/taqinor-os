@@ -17,7 +17,10 @@ vi.mock('../../../api/calepinageApi', () => {
   return { default: { calepinages: { entreeElectrique: lecture, enregistrerEntreeElectrique: ecriture, evaluerElectrique: evaluation } } }
 })
 
+vi.mock('../../../lib/toast', async (original) => ({ ...(await original()), toastSuccess: vi.fn() }))
+
 import calepinageApi from '../../../api/calepinageApi'
+import { toastSuccess } from '../../../lib/toast'
 import DecisionsElectriques from './DecisionsElectriques'
 import { refusParChamp } from './entreeElectrique'
 import { corpsDeDecisions, depuisEntree } from './DecisionsElectriques.helpers'
@@ -301,7 +304,7 @@ describe('DecisionsElectriques (ACAL154)', () => {
     const enveloppe = { code: 'permission_denied', message: 'x', fields: {}, request_id: 'r-2' }
     calepinageApi.calepinages.enregistrerEntreeElectrique
       .mockRejectedValueOnce({ response: { status: 403, data: { detail: 'Droit insuffisant.', error: enveloppe } } })
-      .mockRejectedValueOnce({ response: { status: 500, data: {} } })
+      .mockRejectedValueOnce({ response: { status: 400, data: {} } })
 
     rendre()
     await userEvent.click(await screen.findByTestId('acal154-enregistrer'))
@@ -310,6 +313,44 @@ describe('DecisionsElectriques (ACAL154)', () => {
     await userEvent.click(screen.getByTestId('acal154-enregistrer'))
     await waitFor(() => expect(screen.getByTestId('acal154-bandeau').textContent)
       .toBe('Décisions non enregistrées : le serveur n’a pas accepté la saisie.'))
+  })
+
+  const ECARTE = { repere: 'PAC1', motif: 'Liaison courte' }
+  const AVEC_ECART = { ...VIDE.entree, protections: { ecartes: [ECARTE], ajouts: [] } }
+  const delaiDepasse = () => Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' })
+  const ecarterEtEnregistrer = async () => {
+    rendre()
+    await userEvent.click(await screen.findByTestId('acal154-ajouter-ecarte'))
+    await userEvent.type(champ('ecarte-0-repere'), ECARTE.repere)
+    await userEvent.type(champ('ecarte-0-motif'), ECARTE.motif)
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+  }
+
+  it('délai dépassé mais enregistré : l’écran relit, dit « enregistrée », aucun refus', async () => {
+    calepinageApi.calepinages.entreeElectrique
+      .mockResolvedValueOnce({ data: { ...EXEMPLE, entree: VIDE.entree } })
+      .mockResolvedValue({ data: { ...EXEMPLE, entree: AVEC_ECART } })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue(delaiDepasse())
+    await ecarterEtEnregistrer()
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(
+      'La réponse n’est pas arrivée ; relu sur le serveur : votre saisie est bien enregistrée.'))
+    expect(screen.queryByTestId('acal154-bandeau')).toBeNull()
+    expect(champ('ecarte-0-motif')).toHaveValue(ECARTE.motif)
+  })
+
+  it('délai dépassé ou erreur 500 sans trace au serveur : jamais « pas accepté », la saisie reste', async () => {
+    servir(VIDE.entree)
+    calepinageApi.calepinages.enregistrerEntreeElectrique
+      .mockRejectedValueOnce(delaiDepasse())
+      .mockRejectedValueOnce({ response: { status: 500, data: {} } })
+    await ecarterEtEnregistrer()
+    const attendu = 'La réponse n’est pas arrivée ; relu sur le serveur : votre saisie n’apparaît pas enregistrée. Réessayez.'
+    await waitFor(() => expect(screen.getByTestId('acal154-bandeau').textContent).toBe(attendu))
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+    await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.getByTestId('acal154-bandeau').textContent).toBe(attendu))
+    expect(champ('ecarte-0-motif')).toHaveValue(ECARTE.motif)
+    expect(toastSuccess).not.toHaveBeenCalled()
   })
 
   it('refusParChamp écarte l’enveloppe `error` et ne rend jamais un objet', () => {

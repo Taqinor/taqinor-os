@@ -103,7 +103,7 @@ function valeur(brut, suffixe = '') {
    porte la mise à jour ; le devis déjà reçu par le client ne change pas — la phrase dit les deux. */
 const LIBELLES_DEVIS_FIGES = { accepte: 'accepté', refuse: 'refusé', expire: 'expiré' }
 const LIBELLE_DEVIS_ENVOYE_PERIME = 'Devis envoyé : « Resynchroniser le devis » montre d’abord ce qui change, '
-  + 'puis crée une version 2 ; le devis déjà reçu par le client ne change pas'
+  + 'puis crée une nouvelle version ; le devis déjà reçu par le client ne change pas'
 function libelleDevisPerime(statut) {
   if (statut === 'envoye') return LIBELLE_DEVIS_ENVOYE_PERIME
   if (LIBELLES_DEVIS_FIGES[statut]) {

@@ -38,6 +38,7 @@ from authentication.models import Company
 from .test_calx5_simulation import (
     MATERIEL, REGLAGES, _Calepinage, _ClientRejoue,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 URL_PARAMETRES = '/api/django/calepinage/parametres/'
 

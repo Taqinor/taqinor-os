@@ -24,6 +24,7 @@ import LigneSurLaDuree from './LigneSurLaDuree'
 import CartePostesPertes from './CartePostesPertes'
 import LigneValeursPubliees from './LigneValeursPubliees'
 import ResultatIncomplet from './ResultatIncomplet'
+import { raisonPartAbsente } from './chiffresServis'
 import {
   kwh, kwhParKwc, nonPublie, pourcentagePerf,
 } from './ResultatHeros.helpers'
@@ -33,7 +34,7 @@ import {
   useConceptionRefusee,
 } from './refusPublie'
 import { reprendreSimulationAuto } from './simulationAuto'
-import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, p50Frais, relireResultatPartage, sourceCourante, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
+import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, ecouterResultat, p50Frais, relireResultatPartage, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
 import { messageLectureSimulation } from '../delaiReseau'
 import { useModeExpert } from '../atelier/modeExpert'
@@ -415,7 +416,7 @@ export function BoutonCalculer({
         </p>
       )}
 
-      {dejaAJour && (
+      {dejaAJour && etat !== 'perime' && (
         <p className={variante === 'carte' ? 'rounded-md bg-card p-3 text-sm text-card-foreground' : 'text-sm text-muted-foreground'}
           role="status" data-testid="r27-deja-a-jour">
           {`Simulation déjà à jour, rien n’a changé depuis ${dejaAJour.calcule_le
@@ -686,23 +687,21 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   // Lot 24 / O-7 — le serveur dit la simulation partie seule en file ou en cours (sans `job_id` sur le chemin du moteur) :
   // l'onglet le dit, ne propose aucun relancement et relit `resultat/` JUSQU'À LA FIN, en silence (jamais l'état de
   // chargement de l'écran, qui le démonterait), par le même mécanisme que l'étape Panneaux (`useRelectureTantQueSimulation`).
-  const [relu, setRelu] = useState(null)
-  const lu = relu?.id === id ? relu.data : donneesEcran
+  // N12 — la dernière lecture PUBLIÉE prime (enregistrement, fin de simulation, relecture silencieuse ou autre écran) :
+  // l'onglet ne garde jamais l'ancien chiffre jusqu'au remontage.
+  const [publie, setPublie] = useState(null)
+  useEffect(() => ecouterResultat(id, (d) => setPublie({ id, data: d })), [id])
+  const lu = publie?.id === id ? publie.data : donneesEcran
   const serveurEnCours = lu?.simulation_automatique?.en_cours === true && !(lu?.simule === true && lu?.simulation_perimee !== true)
-  const relireEnSilence = useCallback(async () => {
-    const version = sourceCourante(id)
-    const r = await relireResultatPartage(id) // un échec n'arrête rien : le tour suivant réessaie
-    if (sourceCourante(id) !== version) return // un enregistrement est survenu pendant la lecture : sa réponse est dépassée
-    setRelu({ id, data: r?.data ?? null })
-  }, [id])
+  // La relecture partagée PUBLIE ce qu'elle lit (jamais une réponse d'une pose dépassée) ; un échec : le tour suivant réessaie.
+  const relireEnSilence = useCallback(() => relireResultatPartage(id), [id])
   const relectureArretee = useRelectureTantQueSimulation(serveurEnCours, relireEnSilence, String(id ?? ''))
-  const relireEcran = useCallback(() => { setRelu(null); return refetch() }, [refetch])
 
   if (loading || error) {
     return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal236-erreur" onRetry={refetch} hauteurMin="720px" />
   }
 
-  // Les valeurs lues : celles de la dernière relecture silencieuse quand il y en a une (`lu`), sinon celles de l'écran.
+  // Les valeurs lues : celles de la dernière lecture publiée (`lu`), sinon celles de l'écran.
   const data = lu
   const production = data?.production || null
   // CALX70 : un document qui a changé depuis le dernier calcul reste `simule:
@@ -740,7 +739,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
         avertissements={data?.simule ? [] : autresAvertissements}
         manque={parcours?.manque ?? []}
         intervalleMs={intervalleMs}
-        onTermine={relireEcran}
+        onTermine={refetch}
         serveurEnCours={serveurEnCours} relectureArretee={relectureArretee}
       />
       {/* D-ACAL-316 — la note de l'équipe (`note_interne`) : le résultat gardé d'un devis non brouillon (ou remplacé) dont la chaleur
@@ -753,13 +752,13 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
           non calculée » ni « Production mensuelle non calculée » à côté) ; « non calculée » = jamais simulé. */}
       <ResultatHeros total={production?.total} simule={data?.simule === true && !perime} perime={perime}
         plages={data?.cascade?.plages}
-        autoconsommation={data?.autoconsommation} />
+        autoconsommation={data?.autoconsommation} resultat={data} />
       {data?.simule === true && !perime && <PartiesProduction parties={production?.parties} />}
       {data?.simule === true && !perime && <EcartPvgis validation={data?.validation} />}
       {data?.simule === true && !perime && <PourquoiProduction cascade={data?.cascade} />}
       {data?.simule === true && !perime && <LigneSurLaDuree production={production} incertitude={data?.incertitude} />}
       {data?.simule === true && !perime && <ResultatIncomplet calepinageId={id} data={data} parcours={parcours} />}
-      {data?.simule === true && !perime && <GraphiqueMensuel autoconsommation={data?.autoconsommation} production={data?.production} />}
+      {data?.simule === true && !perime && <GraphiqueMensuel autoconsommation={data?.autoconsommation} production={data?.production} resultat={data} />}
       <ReglagesUtilises simulation={data?.simulation} ouvert={sourcesOuvertes} onBascule={setSourcesOuvertes} />
       {/* ENF15 — `meteo` / `incertitude` servis par `GET resultat/` (CALX143/144). */}
       {data?.simule && <SourceMeteo meteo={data?.meteo} />}
@@ -793,7 +792,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
         d'export, ni second « Simulation périmée : relancez-la »). */}
     {!perime && <TapisHoraire calepinageId={id} serie={data?.serie_horaire}
       geometriePresente={geometriePresente} cascade={data?.cascade}
-      motifConsommation={data?.autoconsommation?.motif_absence} />}
+      motifConsommation={raisonPartAbsente(data)} />}
     {/* ACAL781 — « Charges ajoutées » est placée SOUS la journée type (ACAL446) : après le tapis, jamais au-dessus. */}
     <ChargesAjoutees consommation={data?.consommation} />
     </>

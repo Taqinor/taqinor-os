@@ -30,6 +30,7 @@ from apps.calepinage.services.simulation import simuler_calepinage
 from .test_calx5_simulation import (
     MATERIEL, REGLAGES, _Calepinage, _ClientRejoue,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 SERIE = {'pas_minutes': 60, 'points': [
     {'annee': 2020, 'mois': 1, 'jour': 15, 'heure': 12, 'p_w': 1000.0,

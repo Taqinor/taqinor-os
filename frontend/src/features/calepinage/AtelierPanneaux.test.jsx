@@ -202,9 +202,9 @@ describe('AtelierPanneaux (CAL37)', () => {
       </MemoryRouter>,
     )
     // Lot 69 (D-ACAL-73) — la phrase de l'envoyé dit ce que le geste FAIT : aperçu d'abord, puis une
-    // version 2 ; le devis reçu par le client ne change pas.
+    // nouvelle version (ACAL2146 : aucun numéro servi ici) ; le devis reçu par le client ne change pas.
     expect(screen.getByTestId('cal-devis-perime')).toHaveTextContent(
-      'Devis envoyé : « Resynchroniser le devis » montre d’abord ce qui change, puis crée une version 2 ; '
+      'Devis envoyé : « Resynchroniser le devis » montre d’abord ce qui change, puis crée une nouvelle version ; '
       + 'le devis déjà reçu par le client ne change pas')
     expect(screen.getByTestId('cal-devis-perime')).not.toHaveTextContent('ne sera pas modifié')
     rerender(

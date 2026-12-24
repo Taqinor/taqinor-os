@@ -92,6 +92,11 @@ LIBELLES = {
     'garde_produit_le': {'fr': 'Date de production',
                          'en': 'Date of issue'},
     'non_renseigne': {'fr': 'non renseigné', 'en': 'not provided'},
+    # D107-14 — l'instant où la pose dessinée a été enregistrée.
+    'version_enregistree': {'fr': 'Version enregistrée le {date} à {heure}',
+                            'en': 'Version saved on {date} at {heure}'},
+    'version_du': {'fr': 'Version du {date} à {heure}',
+                   'en': 'Version of {date} at {heure}'},
 
     # ── Phrases fixes du rapport ──────────────────────────────────────────
     'donnee_manquante': {'fr': 'Donnée manquante', 'en': 'Missing data'},
@@ -222,6 +227,11 @@ LIBELLES = {
                         'en': 'Annual yield P50 (kWh)'},
     'prod_specifique': {'fr': 'Productible spécifique (kWh/kWc)',
                         'en': 'Specific yield (kWh/kWp)'},
+    'prod_co2': {'fr': 'CO₂ évité la première année',
+                 'en': 'CO₂ avoided in the first year'},
+    'prod_co2_detail': {'fr': '%s t (facteur %s kg/kWh, source %s%s)',
+                        'en': '%s t (factor %s kg/kWh, source %s%s)'},
+    'prod_co2_date': {'fr': 'date', 'en': 'date'},
     'prod_mois': {'fr': 'Mois', 'en': 'Month'},
     'prod_p50_mensuel': {'fr': 'Production P50 (kWh)',
                          'en': 'P50 yield (kWh)'},

@@ -33,6 +33,7 @@ from .test_acal_multi_pans import _ClientParOrientation, _layout, _zone
 from .test_calx5_simulation import (
     MATERIEL, REGLAGES, _Calepinage, _ClientRejoue,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 #: Le socle physique saisi (PR publié, D-ACAL-7) — tout à 0 % sauf la
 #: salissure, dont l'étape RÉÉCRIT ``gi_w_m2``.

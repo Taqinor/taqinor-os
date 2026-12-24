@@ -73,6 +73,18 @@ class SectionLestageTest(unittest.TestCase):
             normaliser_section_lestage({'coefficient_magique': _saisie(1.0)})
         self.assertEqual(capture.exception.champ, 'coefficient_magique')
 
+    def test_les_refus_ne_montrent_ni_cle_ni_type_de_code(self):
+        sans_source = {'coefficient_terrain': 1.0}
+        texte = {'coefficient_terrain': _saisie('abc')}
+        zone = {'zones': [{'code': 'x', 'libelle': 'X', 'parametres': {
+            'coefficient_frottement': _saisie(0.5)}}]}
+        for section in (sans_source, texte, zone):
+            with self.assertRaises(ReglageInvalide) as capture:
+                normaliser_section_lestage(section)
+            message = str(capture.exception)
+            for jargon in ('_', 'float', 'str', '{'):
+                self.assertNotIn(jargon, message)
+
     def test_valeur_non_numerique_refusee(self):
         with self.assertRaises(ReglageInvalide) as capture:
             normaliser_section_lestage(
@@ -213,6 +225,13 @@ class FeuilleNonCalculeeTest(unittest.TestCase):
         ligne = _ligne(feuille, 'effort_soulevement_module')
         self.assertIsNone(ligne['valeur'])
         self.assertIn('surface_module_m2', ligne['manquants'])
+
+    def test_la_mention_nomme_les_donnees_en_mots_jamais_en_cles(self):
+        feuille = _feuille_de_lestage({}, societe='Taqinor')
+        mentions = ' '.join(ligne['mention'] for ligne in feuille['lignes'])
+        self.assertNotIn('_', mentions)
+        for mots in ('Surface d’un module posé', 'Masse résistante (module + structure)'):
+            self.assertIn(mots, mentions)
 
 
 class FeuilleCalculeeTest(unittest.TestCase):

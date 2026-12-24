@@ -408,7 +408,7 @@ def _html_du_schema_pdf(document, cartouche):
     cartouche = cartouche or {}
     morceaux = ['<b>Schéma unifilaire</b>']
     for etiquette, clef in (('Client', 'client'), ('Référence', 'reference'),
-                            ('Date', 'date')):
+                            ('Date', 'date'), ('Indice', 'indice')):
         if cartouche.get(clef):
             morceaux.append('<span>%s : %s</span>'
                             % (etiquette, escape(cartouche[clef])))

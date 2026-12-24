@@ -82,7 +82,7 @@ import {
   type PitchedLiveResult,
   type PitchedMarginAxis,
 } from '../lib/estimatorBrainV8';
-import { isSimplePolygon, roofAreaLabel, zoomToFitRing, type LngLat } from '../lib/roof';
+import { isSimplePolygon, roofAreaLabel, zoomToFitRing, type LngLat } from '../lib/roof'; import { refusContour } from './roofPro11/traceValide'; // E110-3
 import { inferZoneFacingAmong } from '../lib/roofAdjacency';
 import { type Obstacle } from '../lib/obstacles';
 import { brancherRepliImagerie, buildSatelliteStyle, imageryAttribution, resolveImageryProvider } from '../lib/roofConfig';
@@ -104,7 +104,7 @@ import {
 } from '../lib/applianceConsumption';
 import { type LayoutState } from '../lib/layoutVariability';
 import { type FreeLayoutState, type FreeMargins } from '../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode';
+import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode'; import { paverEnTenant, recalculerEnTenant, redessinerEnTenant, reprendrePose } from './roofPro11/poseRejouee'; import { rendreBesoinAuto } from './roofPro11/besoinRouvert'; // O106-6
 import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; import { phraseBesoinRefuse } from './roofPro11/affichageErp'; // ACAL1966 ; lot 69
 
 import {
@@ -141,7 +141,7 @@ import {
   poserModuleDeDepart, ajoutDePanEnCours, monterToitGriseSousTrace, // ACAL1273, ACAL1329
 } from './roofPro11/zones';
 import { avecPartiesCommunes, sansInterdire, zonesCommunes } from './roofPro11/recouvrementPans'; import { avecAutresPans, casesPermises, horsPartieCommune } from './roofPro11/poseCommune'; // P102-01
-import { monterAlignementRangees, pavageCellulesDe, pavagePoseDe, retraitAlignementM } from './roofPro11/alignementRangees'; // ACAL584
+import { montrerSelonToit, motsDuToit, monterAlignementRangees, pavageCellulesDe, pavagePoseDe, retraitAlignementM } from './roofPro11/alignementRangees'; // ACAL584
 import { gesteCurseurPente, gesteTypeDeToit, motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
 import { monterCotesAretes } from './roofPro11/cotesAretes'; // ACAL1328
 import { monterObjetsSite } from './roofPro11/objetsSite'; // ACAL533
@@ -1181,7 +1181,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   // ACAL422 — « Créer le toit » : longueur × largeur × orientation saisies, contour fermé par `close`.
   const toitParCotes = monterToitParCotes({
     ancre: addAreaBtn, vide: () => !closed && vertices.length === 0, setStatus: (m) => setStatus(m),
-    centre: () => { const c = map.getCenter?.(); return c ? [c.lng, c.lat] : null; }, hydratation: opts.hydrate, zoom: () => map.getZoom?.() ?? Number.NaN, // P93-01
+    centre: () => { const c = map.getCenter?.(); return c ? [c.lng, c.lat] : null; }, hydratation: opts.hydrate, zoom: () => map.getZoom?.() ?? Number.NaN, forme: () => formesToit.formeEnAttente(), // P93-01 · E110-1
     creer: (anneau) => { localiserSiTraceVisible(ctx, typeof map.getZoom === 'function' ? map.getZoom() : Number.NaN); vertices = anneau; close(); }, // T4-U4-013 — créé sur le toit VU : site localisé
     // Critique D1 — l'enveloppe (à 1e-6°, ~10 cm) de tous les pans FERMÉS tels que dessinés : le pan actif se lit vivant, les autres
     // dans leur enregistrement. Elle ne bouge pas à la découpe d'un pan, bouge à un ajout, un recotage, un effacement.
@@ -1197,7 +1197,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   // ACAL410 — « Forme du toit » : un clic remplace le pan actif par les pans de la forme.
   let idsDecoupe = new Set<string>(); // ACAL1735 — les pans de la dernière découpe : une confirmation de pente vaut pour eux
   const formesToit = monterFormesToit({
-    ancre: addAreaBtn, contour: () => (closed ? vertices : []), pente: () => pitchDeg, existants: () => areas,
+    ancre: addAreaBtn, contour: () => (closed ? vertices : []), pente: () => pitchDeg, existants: () => areas, surChoix: () => toitParCotes.rafraichir(), // E110-1
     obstacles: () => obstacles.length, setStatus: (m) => setStatus(m), mettreAPlat: () => setRoofType('flat'), remettreEnPente: () => setRoofType('pitched'), pansVivants: () => areas.map((a) => (a.id === activeAreaId ? { ...a, vertices: closed ? vertices : a.vertices, roofType, facingAzimuthDeg } : a)), panActifId: () => activeAreaId, // ACAL2081 — la tuile lit le pan actif VIVANT
     appliquer: (pans) => { heriterDuPanDecoupe(activeArea(), { neededPanels, neededAuto }, pans, opts.chiffrage !== undefined); // ACAL1448 — taille et module du pan découpé
       idsDecoupe = idsDeLaDecoupe(pans);
@@ -1541,7 +1541,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   const shadingUi = createShadingUi(ctx, {
     map,
     setStatus,
-    recalcDisplays: () => renderActive(), renderPoseTenue: () => layoutEditor.renderCustomLayout(), // ACAL1900 — l'ombrage redessine une pose tenue, sans la re-poser
+    recalcDisplays: () => redessinerEnTenant(ctx, renderActive), renderPoseTenue: () => layoutEditor.renderCustomLayout(), // ACAL1900 — l'ombrage redessine une pose tenue, sans la re-poser
     // WJ21 — wrapper paresseux : scene3d est construit plus bas ; cette closure n'est
     // appelée qu'après le boot (jamais pendant la TDZ du const scene3d).
     applyHeatmap: (colorFor) => scene3d.setSolarAccessHeatmap(colorFor),
@@ -2155,7 +2155,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
         const zoneGeo = layout?.zones?.find((z) => z.id === activeAreaId) ?? layout?.zones?.[0];
         const posed = zoneGeo?.geometry;
         ctx.poseLibreFigee = poseLibreEnregistree(posed, activeAreaId); // ACAL1528 — le 1er pavage tient le sens et l'inclinaison de la pose libre enregistrée
-        close(Array.isArray(posed?.panels)); // referme le tracé du devis → optimiseur + rendu ; ACAL1330 — plan enregistré (même vide) rejoué : sans retraits ajoutés
+        reprendrePose(ctx, posed); close(Array.isArray(posed?.panels)); // referme le tracé du devis → optimiseur + rendu ; ACAL1330 — plan enregistré (même vide) rejoué : sans retraits ajoutés
         // PV30 — un dossier enregistré en PLACEMENT LIBRE (`geometry.mode === 'free'`)
         // se recharge VERBATIM : le re-snap sur la lattice détruirait précisément les
         // marges réduites à la main que ce dossier enregistrait.
@@ -2268,8 +2268,8 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     layoutEditor.poseLibreAuPanActif(); // lot 22 — le placement libre d'un autre pan n'est jamais capturé ici
     ctx.poseRejouee = null; // Lot 69 (reprise) — goulot : un recalcul peut re-paver le pan ; « Voir » capturera la pose
     const prevCenters = layoutMode || (freeMode && freeState) ? occupiedCenters() : null, origineAvant = layoutPlan?.pack.origin, planAvant = layoutPlan; // ACAL2032 — le placement libre aussi, même panneau fermé
-    sansInterdire(ctx, !gestePose && !!prevCenters, () => { if (roofType === 'pitched') { pitchedRecompute(); syncFacingNote(); } // la note de face suit un coin déplacé
-    else recompute(); }); // P102-01 — pose tenue, pas un geste : rejouée telle quelle
+    sansInterdire(ctx, !gestePose && !!prevCenters, () => paverEnTenant(ctx, () => { if (roofType === 'pitched') { pitchedRecompute(); syncFacingNote(); } // la note de face suit un coin déplacé
+    else recompute(); }, renderActive, syncChips)); // O106-6 — la pose rouverte tient ; P102-01 — pose tenue, pas un geste : rejouée telle quelle
     // W79 — après le re-pavage, on RE-ENTRE la disposition personnalisée : re-snap de chaque
     // centre capturé vers la cellule valide la plus proche de la NOUVELLE lattice (les
     // panneaux survivent, re-snappés), puis re-rendu panneaux/grille/note (readouts à jour).
@@ -2325,7 +2325,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     document.querySelectorAll<HTMLButtonElement>('[data-rooftype]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.rooftype === roofType));
     });
-    refleterTypeDeToit(opts.roofType, roofType); // P1 — « Voir », chargement, hydratation : le sélecteur de la page suit le pan affiché
+    refleterTypeDeToit(opts.roofType, roofType); montrerSelonToit(roofType); // OBS-ACROTERE, P1 — « Voir », chargement, hydratation : le sélecteur de la page suit le pan affiché
     // PV62 — la pose MIXTE n'existe que sur toit plat (en pente, pose affleurante).
     const mixedChip = document.querySelector<HTMLButtonElement>('[data-orient="mixed"]');
     if (mixedChip) mixedChip.hidden = roofType === 'pitched';
@@ -2464,8 +2464,8 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     if (closed || vertices.length < 3) return;
     // W76 — refuse de fermer un contour qui se croise (nœud papillon) : l'aire géodésique
     // serait fausse et le calepinage remplirait une forme aberrante. On reste à tracer.
-    if (!isSimplePolygon(vertices)) {
-      setStatus('Votre tracé se croise — corrigez le contour (« Effacer » puis re-tracez) avant de fermer.');
+    const croise = planRejoue ? (isSimplePolygon(vertices) ? null : 'deux côtés se croisent') : refusContour(vertices); // E110-3
+    if (croise) { setStatus(`Votre tracé se croise : ${croise} — corrigez le contour (« Effacer » puis re-tracez) avant de fermer.`);
       return;
     }
     closed = true;
@@ -2516,7 +2516,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
    *  la facture ni la liste des zones. Partagé par « Effacer » (reset complet) et
    *  « + Ajouter une zone » (nouveau tracé vierge sur la même facture). */
   function clearEditorState() {
-    layoutEditor.poseLibreAuPanActif(); // lot 22 — un pan neuf ne reçoit pas le placement libre du pan quitté
+    layoutEditor.poseLibreAuPanActif(true); // lot 22 + E110-11 — un pan neuf (ou un toit effacé) ne reçoit aucun placement libre d'avant
     vertices = [];
     closed = false;
     obstacles = [];
@@ -2693,7 +2693,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     syncFacingChips();
     syncFacingSlider();
     if (configPanel) configPanel.hidden = !closed;
-    updateAreaReadout();
+    updateAreaReadout(); reprendrePose(ctx, closed ? a.geometrieEnregistree : null); // O106-6 — le pavage qui suit tient la pose de ce pan
     ctx.poseLibreFigee = poseLibreEnregistree(a.geometrieEnregistree, a.id); // ACAL1528 — avant le re-pavage du pan rouvert
     if (closed) {
       if (!garderCamera) go3DView(); // Rejeu 32 — un pan choisi d'un geste sur la carte ne recadre pas
@@ -2790,7 +2790,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     }
     activeAreaId = id;
     const besoinEtaitAuto = target.neededAuto; chargerSansRetailler(ctx, target, () => loadArea(target, garderCamera));
-    neededAuto = modeDuBesoinApresChargement(besoinEtaitAuto, neededAuto); // « Voir » ne fige pas le besoin du pan regardé (calcul de chargement)
+    neededAuto = modeDuBesoinApresChargement(besoinEtaitAuto, neededAuto); rendreBesoinAuto(ctx); // « Voir » ne fige pas le besoin du pan regardé (calcul de chargement)
     noterVu(); // ACAL2167 — sans pose au document : calculée pour l'écran, jamais émise
   }
 
@@ -2810,7 +2810,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     if (wasActive) {
       const next = areas[0];
       activeAreaId = next.id;
-      const auto = next.neededAuto; chargerSansRetailler(ctx, next, () => loadArea(next)); neededAuto = modeDuBesoinApresChargement(auto, neededAuto); noterVu();
+      const auto = next.neededAuto; chargerSansRetailler(ctx, next, () => loadArea(next)); neededAuto = modeDuBesoinApresChargement(auto, neededAuto); rendreBesoinAuto(ctx); noterVu();
     } else {
       renderAreasPanel();
     }
@@ -3141,7 +3141,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     if (billTimer != null) clearTimeout(billTimer);
     billTimer = setTimeout(() => {
       billTimer = null;
-      recalc(false); // Lot 69 (reprise, Q5) — la facture n'est pas un geste de pose
+      recalculerEnTenant(ctx, () => recalc(false), () => layoutEditor.renderCustomLayout()); // O106-6 ; Lot 69 (reprise, Q5) — la facture n'est pas un geste de pose
     }, 320);
   });
   updateBillKwh();
@@ -3554,8 +3554,8 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
         // valeurs saisies : personne ne les additionne à la main, et l'affichage suit
         // exactement ce que le pavage applique réellement (`lateralTotalM`/`extremityTotalM`).
         note.textContent =
-          (warning && `${f.label.replace(' (m)', '')} : ${warning}`) ??
-          describeSetbacks(setbacks);
+          motsDuToit((warning && `${f.label.replace(' (m)', '')} : ${warning}`) ??
+          describeSetbacks(setbacks), roofType);
       }
       // On ne réécrit PAS le champ (la frappe de l'utilisateur reste la sienne) ; seul le
       // calepinage suit. Rien à recalculer si la valeur retenue n'a pas bougé.
@@ -3707,12 +3707,12 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   /** W106 — note honnête sous « Face du pan » : auto-orientée vers une faîtière voisine,
    *  réglée à la main, ou défaut (sud / pan isolé). Vide en mode plat. */
   function syncFacingNote() {
-    const h = etatHyp();
+    const h = etatHyp(); syncFacingSlider(); // E110-7 — la lecture du sens suit la note : jamais la face d'un autre pan
     appliquerHypotheses(h, facingNoteEl); // ACAL417 — puces pressées seulement si confirmées + mention de pente
     if (!facingNoteEl) return;
     if (!h.pitched) facingNoteEl.textContent = '';
     // Face incompatible — écart > 20° à la perpendiculaire de l'égout désigné : la pose est inchangée, la note dit l'écart (aucun nombre de panneaux).
-    else facingNoteEl.textContent = `${facingManual ? 'Face réglée à la main (votre choix est tenu pour cette zone).' : etatHypotheses(h).noteFace} ${closed ? phraseFaceDeBiais([...vertices], facingAzimuthDeg, activeArea()?.edges) : ''}`.trim();
+    else facingNoteEl.textContent = `${facingManual ? 'Face tenue pour ce pan (forme du toit ou votre réglage) : elle ne change pas toute seule.' : etatHypotheses(h).noteFace} ${closed ? phraseFaceDeBiais([...vertices], facingAzimuthDeg, activeArea()?.edges) : ''}`.trim();
   }
   const confirmerPente = (avantDeg: number = pitchDeg) => { confirmerPenteDuPan(areas as never, idsDecoupe, activeAreaId, avantDeg, pitchDeg, sourcePenteClic(pitchDeg) as Record<string, unknown>); }; // ACAL1735
   const remettrePente = () => { if (pitchRangeEl) pitchRangeEl.value = String(Math.round(pitchDeg)); };

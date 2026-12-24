@@ -40,6 +40,7 @@ from apps.ventes.tests.test_ydocf2_devis_freeze import ENTETE_PASSE_OUTRE, make_
 from authentication.models import Company
 
 from .test_api_liste import BaseApiCalepinage, url_detail
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 LAYOUT = {
     'pin': {'lat': 33.5731, 'lng': -7.5898},

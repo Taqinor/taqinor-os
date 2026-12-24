@@ -25,6 +25,7 @@ from apps.calepinage.services.variantes import (
 )
 from apps.crm.models import Lead
 
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from .test_api_liste import BaseApiCalepinage
 
 CASA = {'lat': 33.5731, 'lng': -7.5898}

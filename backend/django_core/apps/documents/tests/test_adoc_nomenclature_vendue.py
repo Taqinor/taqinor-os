@@ -145,6 +145,38 @@ class NomenclatureVendueTests(TestCase):
         self.assertEqual(a, b)
         self.assertEqual([c['quantite'] for c in a], [8, 1])
 
+    def test_la_garantie_est_celle_du_devis_et_de_la_fiche_de_remise(self):
+        """D-ACAL-356 — PV, BL et dossier impriment la garantie du devis : depuis
+        la mise en service, le champ chiffré de la fiche ; accepté avant, le texte
+        signé. Avec ou sans nomenclature gelée, la même que la fiche de remise.
+        Un devis agricole garde le texte de la fiche."""
+        from datetime import date, datetime, timezone
+        from unittest import mock
+
+        from apps.documents.builders import _composants
+        from apps.ventes.quote_engine.extra_docs import _chantier_composants
+
+        chantier = self._chantier()
+        Produit.objects.filter(company=self.company, nom='Panneau 550W').update(
+            garantie='12 ans produit · 30 ans performance', garantie_mois=144, garantie_production_mois=300)
+        Produit.objects.filter(company=self.company, nom='Onduleur réseau 5kW').update(garantie_mois=60)
+        textes = ['12 ans produit · 30 ans performance', '10 ans']
+        champs = ['12 ans produit · 25 ans performance', '5 ans']
+        for accepte_le, mode, attendues in (
+                (date(2026, 12, 21), 'residentiel', champs), (date(2026, 12, 19), 'residentiel', textes),
+                (date(2026, 12, 21), 'agricole', textes)):
+            Devis.objects.filter(pk=chantier.devis_id).update(date_acceptation=accepte_le, mode_installation=mode)
+            for bom in (chantier.bom, []):
+                with self.subTest(accepte_le=accepte_le, mode=mode, bom=bool(bom)), mock.patch(
+                        'apps.ventes.selectors_deploiement._instant_en_service',
+                        return_value=datetime(2026, 12, 20, 9, tzinfo=timezone.utc)):
+                    lu = Installation.objects.get(pk=chantier.pk)
+                    lu.bom = bom
+                    composants = _composants(lu)
+                    self.assertEqual([c['garantie'] for c in composants], attendues)
+                    self.assertEqual([c['garantie'] for c in _chantier_composants(lu)], attendues)
+                    self.assertNotIn('777', str(composants))
+
     def test_quantites_multi_villas(self):
         chantier = self._chantier(nombre_proprietes=3)
         for route in ('pv-reception', 'bon-livraison', 'dossier-remise'):

@@ -147,6 +147,7 @@ export function BarreRaccordement({
     await ecrire({
       ...DEMANDE_AUTO,
       lecture,
+      sansRelecture: true,
       apres: (r) => {
         onRaccorde?.(r.data)
         // ACAL1536 — 200 sans chaîne : la CAUSE est dite (matériel absent servi par `entree-electrique`).
@@ -570,6 +571,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
       corps: { affectation_manuelle: lignesPosees },
       lecture,
       geste: true,
+      sansRelecture: true,
       apres: (r) => {
         appliquerResultat(r.data)
         setEnregistre(annonce)

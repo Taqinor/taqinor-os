@@ -9,11 +9,13 @@ import copy
 
 from django.test import SimpleTestCase
 
+from apps.calepinage.services.documents.plan_cablage import _plan_de_cablage
 from apps.calepinage.services.export_dxf import _document_dxf
 from apps.calepinage.services.io_layout import module_du_pan
 from apps.calepinage.services.planche import (
-    _dimensions_module, geometrie_de_planche, svg_de_planche,
+    VERT_MODULE_FOND, _dimensions_module, geometrie_de_planche, svg_de_planche,
 )
+from apps.calepinage.services.planche_pan import MOTIF_SANS_ORIENTATION, _svgs_de_pans
 
 from .test_cal171_planche import LAYOUT
 
@@ -84,3 +86,106 @@ class CotesDuModuleDuPanTest(SimpleTestCase):
                                 - min(p[0] for p in e.get_points()), 3)
                           for e in polylignes)
         self.assertEqual(largeurs, [2.172, 2.278, 2.278])
+
+
+def _rectangle(cx, cy, demi_l, demi_h):
+    """Un contour rectangulaire ``[lng, lat]`` autour d'un point en metres."""
+    def geo(x, y):
+        return [-7.6 + x / 92750.0, 33.5 + y / 110900.0]
+    return [geo(cx - demi_l, cy - demi_h), geo(cx + demi_l, cy - demi_h),
+            geo(cx + demi_l, cy + demi_h), geo(cx - demi_l, cy + demi_h)]
+
+
+def _zone(rang, nombre, *, azimut, pente, pose, module_id=None, wc=715, **zone):
+    """Un pan pose tel que l'atelier l'enregistre : kWc et compte du pan,
+    ``moduleId`` absent quand le pan garde le module par defaut."""
+    x = 20.0 * (rang - 1)
+    geometrie = {
+        'azimuthDeg': azimut, 'tiltDeg': pente, 'panelOrientation': pose,
+        'count': nombre, 'kwc': nombre * wc / 1000.0, 'origin': [-7.6, 33.5],
+        'panels': [{'n': i + 1, 'cx': x, 'cy': -6.0 + 2.5 * i} for i in range(nombre)]}
+    if module_id:
+        geometrie['moduleId'] = module_id
+    return dict({'id': 'z%d' % rang, 'label': 'Pan %d' % rang,
+                 'vertices': _rectangle(x, 1.0, 5.0, 10.0),
+                 'geometry': geometrie}, **zone)
+
+
+def _conception(*zones):
+    contour = _rectangle(20.0, 1.0, 26.0, 11.0)
+    return {'version': 2, 'outline': [[lat, lng] for lng, lat in contour],
+            'panelWatt': 715,
+            'modules': [{'id': 'produit-1', 'longueurMm': 2384,
+                         'largeurMm': 1303, 'pmaxWc': 715}],
+            'zones': list(zones)}
+
+
+#: D107-13 - les geometries de l'invariant « modules dessines = modules poses ».
+GEOMETRIES = {
+    'un pan': _conception(
+        _zone(1, 6, azimut=180.0, pente=15.0, pose='landscape', module_id='produit-1')),
+    'un pan au module par defaut': _conception(
+        _zone(1, 6, azimut=180.0, pente=15.0, pose='landscape', wc=720)),
+    'deux pans, le second au module par defaut': _conception(
+        _zone(1, 7, azimut=90.0, pente=20.0, pose='landscape', module_id='produit-1'),
+        _zone(2, 5, azimut=270.0, pente=20.0, pose='portrait', wc=720)),
+    'pan a 270 degres': _conception(
+        _zone(1, 5, azimut=270.0, pente=20.0, pose='portrait', module_id='produit-1')),
+    'toit plat': _conception(
+        _zone(1, 4, azimut=180.0, pente=10.0, pose='landscape', wc=720, roofType='flat')),
+}
+
+
+class ModulesDessinesEgalentLaPoseTest(SimpleTestCase):
+    """D107-13 - 7 panneaux dessines sur 12 : le pan sans ``moduleId`` (module
+    par defaut de l'atelier) perdait ses cotes des qu'un AUTRE pan choisissait
+    un module, et ses panneaux tombaient a des points."""
+
+    def _pour_chaque(self):
+        for nom, layout in GEOMETRIES.items():
+            pose = sum(len(z['geometry']['panels']) for z in layout['zones'])
+            yield nom, copy.deepcopy(layout), pose
+
+    def test_la_planche_dessine_tous_les_modules(self):
+        for nom, layout, pose in self._pour_chaque():
+            with self.subTest(nom):
+                svg = svg_de_planche(geometrie_de_planche(layout))
+                self.assertEqual(svg.count('fill="%s"' % VERT_MODULE_FOND), pose + 1)  # + le carre de legende
+                self.assertNotIn('r="0.7"', svg)
+
+    def test_les_feuilles_de_pan_dessinent_tous_les_modules(self):
+        for nom, layout, pose in self._pour_chaque():
+            with self.subTest(nom):
+                affectation = [
+                    {'module': '%s#%d' % (z['id'], p['n']), 'pan': z['id'], 'chaine': rang,
+                     'onduleur': 1, 'mppt': rang, 'source': 'auto'}
+                    for rang, z in enumerate(layout['zones'], start=1) for p in z['geometry']['panels']]
+                feuilles = ''.join(_svgs_de_pans(layout, affectation))
+                self.assertNotIn('<circle cx', feuilles)
+                self.assertNotIn(MOTIF_SANS_ORIENTATION, feuilles)
+                plan = _plan_de_cablage(layout, affectation)
+                self.assertEqual(sum(1 for m in plan['modules'] if m['coins']), pose)
+
+    def test_le_dxf_porte_un_rectangle_par_module(self):
+        for nom, layout, pose in self._pour_chaque():
+            with self.subTest(nom):
+                espace = _document_dxf(geometrie_de_planche(layout)).modelspace()
+                self.assertEqual(len(espace.query('LWPOLYLINE[layer=="MODULES"]')), pose)
+                self.assertEqual(len(espace.query('POINT[layer=="MODULES"]')), 0)
+
+    def test_la_puissance_du_pan_prime_sur_celle_du_module_majoritaire(self):
+        # panelWatt = 625 (module d'un autre pan) : le pan pose en 720 Wc garde ses cotes.
+        layout = _conception(_zone(1, 5, azimut=270.0, pente=20.0, pose='portrait', wc=720))
+        layout['panelWatt'] = 625
+        self.assertEqual(geometrie_de_planche(layout)['pans'][0]['module_m'], (2.384, 1.303))
+
+    def test_dimensions_inconnues_dites_telles_quelles(self):
+        layout = _conception(_zone(1, 5, azimut=270.0, pente=20.0, pose='portrait', wc=611))
+        layout['panelWatt'] = 611
+        geometrie = geometrie_de_planche(layout)
+        self.assertIsNone(geometrie['pans'][0]['module_m'])
+        svg = ' '.join(svg_de_planche(geometrie).split())
+        self.assertIn('dimensions', svg)
+        feuille = _svgs_de_pans(layout, [])[0]
+        self.assertIn('dimensions', feuille)
+        self.assertNotIn('orientation du module non', feuille)

@@ -40,9 +40,10 @@ from apps.calepinage.services.chaine_pertes import ORDRE_ETAPES
 from apps.calepinage.services.simulation import (
     SimulationRefusee, construire_contexte, simuler_calepinage,
 )
-from apps.calepinage.tests._m0_en_attente import (
-    EN_ATTENTE_SIMULATION as EN_ATTENTE, affirmer_non_servies, sans,
+from apps.calepinage.tests._m0_en_attente import (  # noqa: F401
+    EN_ATTENTE_SIMULATION as EN_ATTENTE, affirmer_non_servies, sans, sans_pvgis as setUpModule,
 )
+
 
 CONTRAT = json.loads(
     (pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'

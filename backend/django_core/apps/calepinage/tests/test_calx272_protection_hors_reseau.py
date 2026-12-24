@@ -26,6 +26,7 @@ from apps.calepinage.services.hors_reseau import (
     ETATS_PROTECTION, HorsReseauInvalide, LIBELLES_SEUILS, dimensionner_hors_reseau,
     _simuler_hors_reseau,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 SOURCE = (pathlib.Path(__file__).resolve().parents[1] / 'services'
           / 'hors_reseau.py')

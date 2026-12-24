@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ColonneDocuments from '../documents/ColonneDocuments'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 
 /* ============================================================================
    CALX1 — LE RAIL D'ONGLETS, ET LA PREUVE QU'AUCUNE ROUTE NE RESTE ORPHELINE.
@@ -139,6 +139,23 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
     }
   })
 
+  it('ACAL437 — Production et Pertes : le repli réserve la hauteur du contenu ; les autres onglets non', async () => {
+    for (const [cle, attendu] of [['production', '720px'], ['pertes', '720px'], ['pente', '']]) {
+      const entree = ONGLETS.find((o) => o.cle === cle)
+      const original = entree.composant
+      entree.composant = lazy(() => new Promise(() => {}))
+      try {
+        rendreRail(`?onglet=${cle}&mode=expert`)
+        const panneau = await screen.findByTestId('cal-onglet-panneau')
+        const etat = within(panneau).getByRole('status', { name: 'Chargement…' })
+        expect(etat.style.minHeight, cle).toBe(attendu)
+      } finally {
+        entree.composant = original
+        cleanup()
+      }
+    }
+  })
+
   it('ACAL437 — le contenu réel remplace le squelette sans changer l’URL ni l’onglet', async () => {
     const entree = ONGLETS.find((o) => o.cle === 'production')
     const original = entree.composant
@@ -163,6 +180,31 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
       expect(within(panneau).queryByRole('status', { name: 'Chargement…' })).toBeNull()
       expect(recherche).toBe('?onglet=production')
       expect(screen.getByTestId('cal-onglet-production')).toHaveAttribute('aria-selected', 'true')
+    } finally {
+      entree.composant = original
+    }
+  })
+})
+
+/* ACAL437 — jsdom ne mesure rien : la règle testée est « le panneau déclare la hauteur de SON contenu, la même sous le
+   squelette et une fois chargé ». Hauteurs relevées à l'écran : Production 1 103 à 2 520 px, Pertes 2 671, Schéma 1 391,
+   Dossiers 144 (moins que le squelette de 192). */
+describe('ACAL437 — le panneau réserve la hauteur du contenu attendu', () => {
+  it.each([
+    ['production', '1100px'], ['pertes', '2600px'], ['schema', '1390px'], ['dossiers', '192px'],
+  ])('onglet %s : %s sous le squelette comme après', async (cle, hauteur) => {
+    const entree = ongletParCle(cle)
+    const original = entree.composant
+    let arrivee
+    entree.composant = lazy(() => new Promise((ok) => { arrivee = ok }))
+    try {
+      rendreRail(`?mode=expert&onglet=${cle}`)
+      const panneau = await screen.findByTestId('cal-onglet-panneau')
+      within(panneau).getByRole('status', { name: 'Chargement…' })
+      expect(panneau.style.minHeight).toBe(hauteur)
+      arrivee({ default: () => <p data-testid="acal437-contenu">Contenu réel</p> })
+      await within(panneau).findByTestId('acal437-contenu')
+      expect(screen.getByTestId('cal-onglet-panneau').style.minHeight).toBe(hauteur)
     } finally {
       entree.composant = original
     }
@@ -1311,6 +1353,43 @@ describe('ACAL1803 — les traits de progression de la coque lisent le parcours 
     const traits = await screen.findByTestId('cal-progression-etapes', {}, { timeout: DELAI_PANNEAU })
     await waitFor(() => expect([...traits.children].map((t) => t.getAttribute('data-etat')))
       .toEqual(['fait', 'actif', 'a-venir', 'a-venir', 'a-venir']))
+  }, 60_000)
+})
+
+/* N7 — « Versions de la pose » ouvre `?onglet=versions`, rangé sous Documents : la barre des étapes garde l'étape d'où
+   l'on vient (ou n'en allume aucune à l'arrivée par le lien), jamais « Documents » d'elle-même. */
+describe('N7 — le panneau des versions n’allume pas l’étape Documents', () => {
+  function OuvrirVersions() {
+    const [, setParametres] = useSearchParams()
+    return <button type="button" onClick={() => setParametres({ onglet: 'versions' }, { state: { etapeChoisie: true } })}>versions</button>
+  }
+  const monter = (adresse) => render(
+    <MemoryRouter initialEntries={[adresse]}>
+      <Routes><Route path="/calepinage/:id" element={(
+        <><CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} /><OuvrirVersions /></>
+      )} /></Routes>
+    </MemoryRouter>,
+  )
+  const allumees = () => ETAPES.map((e) => e.cle)
+    .filter((cle) => screen.getByTestId(`cal-etape-${cle}`).getAttribute('aria-current') === 'step')
+  beforeEach(() => {
+    try { window.localStorage.clear() } catch { /* ignoré */ }
+    mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+  })
+
+  it('N7 — depuis les Résultats, l’étape Résultats reste allumée', async () => {
+    monter('/calepinage/1?onglet=production')
+    await waitFor(() => expect(allumees()).toEqual(['resultats']), { timeout: DELAI_PANNEAU })
+    fireEvent.click(screen.getByRole('button', { name: 'versions' }))
+    await act(async () => {})
+    expect(allumees()).toEqual(['resultats'])
+  }, 60_000)
+
+  it('N7 — à l’arrivée par le lien, aucune étape allumée', async () => {
+    monter('/calepinage/1?onglet=versions')
+    await screen.findByTestId('cal-etape-documents')
+    await act(async () => {})
+    expect(allumees()).toEqual([])
   }, 60_000)
 })
 

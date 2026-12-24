@@ -58,6 +58,7 @@ const LIBELLE_TYPE_OBSTACLE = {
   // ACAL498
   lanterneau: 'Lanterneau', exutoire: 'Exutoire', climatiseur: 'Climatiseur',
   citerne: 'Citerne', garde_corps: 'Garde-corps', joint_dilatation: 'Joint de dilatation',
+  fenetre_toit: 'Fenêtre de toit', chauffe_eau_solaire: 'Chauffe-eau solaire',
 }
 
 /**

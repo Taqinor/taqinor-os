@@ -34,6 +34,7 @@ from apps.ventes.services import layout_hash
 from apps.calepinage.views.schemas_calepinages import JETON_MANQUANT
 from authentication.models import Company
 from core.events import pose_enregistree
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 LAYOUT = {'zones': [{'id': 'z1', 'panels': 12}], 'result': {'kwc': 6.9},
           'panelWatt': 575}

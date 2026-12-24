@@ -56,8 +56,9 @@ from .feuille_surface_terrain import (
 from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
 from .planche_mentions import (
-    _date_du_pied, _nom_d_obstacle, _noms_des_pans, _pages_de_feuilles, _paginer, _par_chaine, _texte_d_orientation,
-    _versants_est_ouest)
+    _contour_d_obstacle, _date_du_pied, _dessin_d_obstacle, _modules_sur_la_feuille, _noms_des_obstacles,
+    _noms_des_pans, _pages_de_feuilles, _paginer, _par_chaine, _texte_d_orientation, _versants_est_ouest,
+    legende_au_centre, puissance_du_pan)
 from .repere_tables import (
     PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
 from .valeurs import nombre as _nombre, pente_du_pan
@@ -231,7 +232,7 @@ def _dimensions_module(roof_layout, zone=None):
     ACAL263 — avec ``zone``, le module du PAN fait foi : ``modules[]`` résolu
     par ``geometry.moduleId`` (cotes du produit CHOISI). Sans catalogue pour
     ce pan, et pour l'appel global, repli EXPLICITE sur la puissance seule
-    (``panelWatt``) comparée aux kits DÉCLARÉS du moteur
+    (celle du PAN, D107-13, puis ``panelWatt``) comparée aux kits DÉCLARÉS du moteur
     (``core.calepinage.types``) : on ne l'invente pas, on la retrouve quand
     la puissance correspond, et on rend ``None`` sinon. Un module sans
     dimension connue est figuré par son centre (voir ``svg_de_planche``),
@@ -246,12 +247,10 @@ def _dimensions_module(roof_layout, zone=None):
         cotes = _dimensions_du_catalogue(roof_layout, zone)
         if cotes is not None:
             return cotes
-    watt = _nombre((roof_layout or {}).get('panelWatt'))
-    if watt is None:
-        return None
-    for kit in (KIT_VILLA_720, KIT_AO_PORTRAIT, KIT_AO_PAYSAGE):
-        if abs(float(kit.puissance_module_wc) - watt) < 0.5:
-            return (float(kit.module_long_m), float(kit.module_court_m))
+    for watt in (puissance_du_pan(zone), _nombre((roof_layout or {}).get('panelWatt'))):
+        for kit in (KIT_VILLA_720, KIT_AO_PORTRAIT, KIT_AO_PAYSAGE):
+            if watt is not None and abs(float(kit.puissance_module_wc) - watt) < 0.5:
+                return (float(kit.module_long_m), float(kit.module_court_m))
     return None
 
 
@@ -697,11 +696,14 @@ def _obstacles_du_pan(zone, local, rang_pan):
         obstacles.append({
             'repere': str(obstacle.get('id') or 'OBS-%d-%d' % (rang_pan, rang)),
             'type': str(obstacle.get('type') or ''),
+            'pan': str(zone.get('id') or 'PAN-%d' % rang_pan),
             'x': est - est_ouest / 2.0,
             'y': nord - nord_sud / 2.0,
             'largeur': est_ouest,
             'hauteur': nord_sud,
             'hauteur_m': _nombre(obstacle.get('heightM')),
+            'rayon_m': _nombre(obstacle.get('rayonM')) if obstacle.get('forme') == 'cercle' else None,
+            'contour_m': _contour_d_obstacle(obstacle, local),
             'provenance': str(obstacle.get('provenance') or ''),
         })
     return obstacles
@@ -1003,23 +1005,8 @@ def _mention_d_echelle_svg(cadre, echelle, piece_client=False):
                                   else _mention_d_echelle(echelle))))
 
 
-#: ACAL601 — la légende d'un module dont l'orientation n'est pas enregistrée.
-LIBELLE_MODULE_SANS_POSE = (
-    'Module posé — orientation non enregistrée (figuré par son centre) ; '
-    'ouvrir et enregistrer le calepinage')
-
-
 #: ACAL575 — la légende d'un module d'un pan existant.
 LIBELLE_MODULE_EXISTANT = 'Module existant (déjà posé)'
-
-
-def _modules_au_centre(pans):
-    """Vrai si un module aux cotes connues est figuré par son centre faute
-    de pose, d'azimut ou de pente enregistrés."""
-    return any(pan.get('module_m') is not None
-               and coins_du_module(pan, centre) is None
-               for pan in pans
-               for centre in pan['modules'])
 
 
 #: Les contenus de planche qui DESSINENT les modules (``_corps_feuille_toit``) :
@@ -1056,8 +1043,8 @@ def _entrees_de_legende(geometrie, contenu=CONTENU_IMPLANTATION):
     neufs = [pan for pan in geometrie.get('pans') or ()
              if pan['modules'] and pan.get('existant') is not True]
     if contenu in CONTENUS_AVEC_MODULES and neufs:  # ACAL1726 — « Chaîne N » quand le plan est teinté
-        entrees.extend(entrees_de_legende(geometrie, (VERT_MODULE, VERT_MODULE_FOND), _modules_au_centre(neufs),
-                                          LIBELLE_MODULE_SANS_POSE))
+        entrees.extend(entrees_de_legende(geometrie, (VERT_MODULE, VERT_MODULE_FOND),
+                                          *legende_au_centre(neufs, coins_du_module)))
     if contenu in CONTENUS_AVEC_MODULES:
         # ACAL575 — l'entrée « existant », seulement avec un pan existant.
         existants = [pan for pan in geometrie.get('pans') or ()
@@ -1177,7 +1164,7 @@ def _legende_svg(x, y, entrees):
 # date et mentions d'état, ``pied_du_calepinage``).
 
 
-def pied_du_calepinage(calepinage, *, moment=None):
+def pied_du_calepinage(calepinage, *, moment=None, document=None):
     """ACAL235 - le pied de planche : la date, puis les mentions d'ETAT.
 
     L'etat de la conception (verrouillee, archivee) est LU par
@@ -1185,11 +1172,16 @@ def pied_du_calepinage(calepinage, *, moment=None):
     texte de mention : une planche, un plan de pose, de toiture, de masse ou de
     cablage remis ne se font plus passer pour la conception courante. Une
     conception courante n'imprime aucune mention. Une ligne par mention.
+    D107-14 - la date est suivie de l'instant ou la pose dessinee
+    (``document``, sinon la courante) a ete enregistree.
 
     Un calepinage sans societe (faux d'essai pur) est courant : l'etat se lit
     en base des que ``pk`` est pose.
     """
-    lignes = [_date_du_pied(moment)]
+    from .versions import mention_de_version
+
+    lignes = [' · '.join(t for t in (
+        _date_du_pied(moment), mention_de_version(calepinage, document)) if t)]
     if getattr(calepinage, 'company_id', None):
         from .documents.gabarit_document import (
             etat_de_conception, mentions_d_etat,
@@ -1469,18 +1461,16 @@ def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
             for pan in geometrie['pans']:
                 morceaux.extend(_reperes_de_pose(pan, vers_feuille))
                 morceaux.extend(_motif_de_pan_vide(pan, vers_feuille))
-        for obstacle in geometrie['obstacles']:
-            coins = ((obstacle['x'], obstacle['y']),
-                     (obstacle['x'] + obstacle['largeur'], obstacle['y']),
-                     (obstacle['x'] + obstacle['largeur'],
-                      obstacle['y'] + obstacle['hauteur']),
-                     (obstacle['x'], obstacle['y'] + obstacle['hauteur']))
+        noms, _boites = _noms_des_obstacles(
+            geometrie['obstacles'], vers_feuille, _modules_sur_la_feuille(geometrie, vers_feuille, coins_du_module)
+            if contenu in CONTENUS_AVEC_MODULES else ())
+        for obstacle, nom in zip(geometrie['obstacles'], noms):
             # Un obstacle dont la provenance N'EST PAS un relevé est tireté :
             # il ne se présente pas avec l'aplomb d'un obstacle mesuré.
             releve = obstacle['provenance'] in ('RELEVE', 'MESURE', '')
-            morceaux.append(_polygone(
-                coins, vers_feuille, contour=NOIR if releve else ORANGE,
-                remplissage='#ffffff', tirets='' if releve else '1.2 0.8') + _nom_d_obstacle(obstacle, vers_feuille))
+            morceaux.append(_dessin_d_obstacle(
+                obstacle, vers_feuille, contour=NOIR if releve else ORANGE,
+                remplissage='#ffffff', tirets='' if releve else '1.2 0.8') + nom)
         morceaux.append(_noms_des_pans(geometrie, vers_feuille, coins_du_module))
 
     # Les cotes d'ENCOMBREMENT, mesurées sur la géométrie projetée. ACAL603 —
@@ -1631,7 +1621,11 @@ def html_de_planche(svg, style_en_plus='', pages_en_plus=''):
         style = ('.feuille{page-break-after:always;}'
                  '.feuille:last-child{page-break-after:auto;}')
     svg, pages_en_plus = _paginer(svg, pages_en_plus)
-    return (
+    # D107-9 — schéma et plans vont au distributeur et à la pose : aucune
+    # note interne n’y sort, la même porte que les documents au gabarit.
+    from .rapport.champs_lisibles import sans_jargon_interne
+
+    html = (
         '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
         '<title>Planche de calepinage</title><style>'
         '@page{size:A3 landscape;margin:0;}'
@@ -1640,6 +1634,7 @@ def html_de_planche(svg, style_en_plus='', pages_en_plus=''):
         + style + style_en_plus + '</style></head><body>' + svg
         + pages_en_plus + '</body></html>'
     )
+    return sans_jargon_interne(html)
 
 
 def _assainir(texte):
@@ -1651,7 +1646,7 @@ def _assainir(texte):
     return assaini
 
 
-def nom_de_fichier(calepinage, extension, *, quoi=None):
+def nom_de_fichier(calepinage, extension, *, quoi=None, document=None):
     """``calepinage-<pk>-<titre assaini>.<ext>`` — jamais un nom d'utilisateur brut.
 
     ACAL234 — UN constructeur de nom pour tout le module : ``quoi`` (les
@@ -1659,11 +1654,16 @@ def nom_de_fichier(calepinage, extension, *, quoi=None):
     ``calepinage-<pk>-<quoi>.<ext>``, le nom d'avant. Le nom peut porter de
     l'arabe ou des accents : l'en-tête qui le transporte est
     ``views/sorties.py::en_tete_de_telechargement`` (RFC 6266).
+    D107-14 — suivi de l'instant où la pose (``document``, sinon la courante)
+    a été enregistrée : deux versions ne portent plus le même nom.
     """
+    from .versions import suffixe_de_version
+
     assaini = _assainir(quoi if quoi is not None
                         else getattr(calepinage, 'titre', ''))
     base = 'calepinage-%s' % (getattr(calepinage, 'pk', '') or 'sans-numero')
-    return '%s%s.%s' % (base, '-' + assaini[:60] if assaini else '', extension)
+    return '%s%s%s.%s' % (base, '-' + assaini[:60] if assaini else '',
+                          suffixe_de_version(calepinage, document), extension)
 
 
 def rendre_planche_svg(calepinage, *, moment=None, roof_layout=None,
@@ -1708,7 +1708,8 @@ def rendre_planche_svg(calepinage, *, moment=None, roof_layout=None,
         bandeau=options.pop('bandeau', ()),
         pied='' if piece_client else (
             options.pop('pied', None)
-            or pied_du_calepinage(calepinage, moment=moment)),
+            or pied_du_calepinage(calepinage, moment=moment,
+                                  document=document)),
         # ACAL1003 — vrai SEULEMENT pour l'atelier (views/sorties.py).
         interne=options.pop('interne', False),
         piece_client=piece_client)

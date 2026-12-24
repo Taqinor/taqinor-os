@@ -97,8 +97,8 @@ ANGLE_DERRIERE_LE_PLAN_DEG = 90.0
 
 #: La référence publiée dans ``cascade[].reference``.
 REFERENCE = (
-    "PVsyst — Array incidence loss (IAM) : « Fresnel's laws » est le modèle "
-    'par défaut depuis la v6.67, l’ASHRAE b0 y étant déprécié — '
+    "PVsyst — Array incidence loss (IAM) : le modèle des lois de Fresnel est "
+    'celui par défaut depuis la v6.67, l’ASHRAE b0 y étant déprécié — '
     'https://www.pvsyst.com/help/project-design/array-and-system-losses/'
     'array-incidence-loss-iam.html. Indice du verre n = 1,526 : même page, '
     'et De Soto, Klein & Beckman, Solar Energy 80 (2006). Angles '
