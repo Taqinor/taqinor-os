@@ -402,6 +402,8 @@ def calendar_reschedule(request):
             from apps.installations.services import replanifier
             iv = scoper_interventions(
                 Intervention.objects.filter(**co), request.user).get(pk=obj_id)
+            from apps.installations.garde_acompte import memoriser_requete
+            memoriser_requete(request)  # motif du passe-outre lisible par la garde
             replanifier(iv, new_date, 'Agenda — glisser-déposer', request.user)
         else:  # activite — ACHT139 : hors de la vue des activités = 404
             act = _activites_visibles(request.user, co).get(pk=obj_id)
