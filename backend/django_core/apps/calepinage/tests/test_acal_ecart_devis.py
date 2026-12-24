@@ -553,6 +553,23 @@ class EcartDevisSansRenduTest(SimpleTestCase):
                 self.assertEqual(ecart['mention'], '')
         self.assertEqual(self._ecart(4000.0)['mention'], MENTION_ECART_DEVIS_BROUILLON)
 
+    def test_acal2150_le_rapport_n_imprime_aucune_ligne_d_ecart_a_zero(self):
+        """Deux chiffres différents au kWh mais un écart de 0,0 % : le rapport garde les deux productions,
+        sans ligne « Écart simulation / devis » ni note vide."""
+        from apps.calepinage.services.documents.libelles_document import libelle
+
+        ecart = self._ecart(Decimal('4809'))
+        self.assertEqual(ecart['ecart_pct'], 0.0)
+        for langue, figures in (('fr', ('4\u202f809', '4\u202f808')), ('en', ('4,809', '4,808'))):
+            with self.subTest(langue=langue):
+                html = html_de_section({'resultat': {'ecart_devis': ecart}, 'langue': langue})
+                for figure in figures:
+                    self.assertIn(figure, html)
+                self.assertNotIn(libelle('prod_ecart_devis', langue), html)
+                self.assertNotIn('<p class="note"></p>', html)
+        autre = html_de_section({'resultat': {'ecart_devis': self._ecart(4000.0)}})
+        self.assertIn(libelle('prod_ecart_devis', 'fr'), autre)
+
     def test_la_phrase_porte_la_figure_du_devis_sans_rendu(self):
         ecart = self._ecart(Decimal('3628'))
         self.assertEqual(ecart['production_devis_kwh'], 3628.0)
