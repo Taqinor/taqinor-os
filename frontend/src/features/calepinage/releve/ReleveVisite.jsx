@@ -347,14 +347,25 @@ export default function ReleveVisite() {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return
     const cible = zonesDuDocument(doc.document).find((z) => String(z.id) === String(panAttente.zoneId)) ?? zone
     if (!cible) return
+    // Le toit est devenu plat depuis la saisie : la pente gardée ne s'écrit pas, et l'écran le dit (ACAL1313).
+    const champs = { ...panAttente.champs }
+    const sansPente = cible.roofType === 'flat' && champs.pitchDeg !== undefined
+    if (sansPente) { delete champs.pitchDeg; delete champs.pitchSource }
+    const annoncer = (dit) => setMessage((m) => (m?.ton === 'ok' && m.texte?.startsWith('Relevé envoyé')
+      ? { ...m, texte: `${m.texte} ${dit}` } : { texte: dit, ton: 'ok', envoiPan: dit }))
+    const ecarte = sansPente ? 'Toit plat : aucune pente à enregistrer.' : ''
+    if (!Object.keys(champs).length) {
+      brouillonRef.current.oublier(['pente'])
+      brouillonRef.current.oublierPan()
+      annoncer(ecarte)
+      return
+    }
     panEnVol.current = true
-    const { nom, pluriel } = nomDuPan(panAttente.champs)
-    Promise.resolve().then(() => ecrirePan(cible, panAttente.champs)).then(() => {
+    const { nom, pluriel } = nomDuPan(champs)
+    Promise.resolve().then(() => ecrirePan(cible, champs)).then(() => {
       brouillonRef.current.oublierPan()
       setEnvois((e) => ({ ...e, pan: nom }))
-      const dit = `${nom} ${pluriel ? 'enregistrées' : 'enregistrée'}.`
-      setMessage((m) => (m?.ton === 'ok' && m.texte?.startsWith('Relevé envoyé')
-        ? { ...m, texte: `${m.texte} ${dit}` } : { texte: dit, ton: 'ok', envoiPan: dit }))
+      annoncer([`${nom} ${pluriel ? 'enregistrées' : 'enregistrée'}.`, ecarte].filter(Boolean).join(' '))
     }).catch((err) => {
       if (!err?.response) return // réseau encore absent : il reste en attente
       if (lireConflit(err)?.documentModifie && conflitsPan.current < 2) { conflitsPan.current += 1; doc.recharger(); return }
