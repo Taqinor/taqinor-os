@@ -610,14 +610,6 @@ class CarteDesVillasTests(_BasePrixCarte):
                             'designation', 'quantite', 'prix_unitaire', 'groupe_index', 'variante')))
                     self.assertEqual(*lignes)
 
-    def test_une_taille_que_les_villas_ne_portent_pas_est_refusee(self):
-        """La plus grosse ligne ne peut pas rendre plus qu'elle n'a : le devis garderait 12
-        panneaux, l'application le dit au lieu de poser un autre compte que la carte."""
-        devis = self.regler(self.villas(self.dossier(12)), 9)
-        with self.assertRaisesMessage(ot.ApplicationImpossible, 'villa par villa'):
-            self.appliquer(devis)
-        self.assertEqual(self.totaux(devis), {'sans': 103200})
-
 
 class CarteSousLaBonneOptionTests(_BasePrixCarte):
     """L'étiquette suit le contenu : une batterie vendue, même tapée en texte libre à côté
@@ -696,8 +688,17 @@ class CarteSansPrixTests(_BasePrixCarte):
         self._refus(devis, 12, 'une remise négociée', equipements={'onduleur_reseau': autre.pk})
 
     def test_taille_que_les_villas_ne_portent_pas(self):
-        devis = self.poser_tailles(self.villas(self.dossier(12)), 20, 28)
-        self._refus(devis, 9, 'villa par villa')
+        """Jamais une villa à 0 panneau : la plus grande ne peut pas rendre plus qu'elle n'a."""
+        for scenario in SCENARIOS:
+            for villas, tailles in (((12, 12), (9, 12)), ((16, 8), (6, 8)), ((8, 16), (8,))):
+                for nb in tailles:
+                    with self.subTest(scenario=scenario, villas=villas, nb=nb):
+                        devis = self.poser_tailles(self.villas(
+                            self.dossier(villas[0], scenario),
+                            voisine=self.dossier(villas[1], scenario)), 20, 28)
+                        avant = self.totaux(devis)
+                        self._refus(devis, nb, 'villa par villa')
+                        self.assertEqual(self.totaux(devis), avant)
 
     def test_calcul_en_panne(self):
         """Le plan lève : la carte retombait en silence sur le prix du kit neuf."""

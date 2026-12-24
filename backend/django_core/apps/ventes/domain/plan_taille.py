@@ -583,7 +583,8 @@ class _AtelierVillas(_Atelier):
             libres = [li for li in propres if not getattr(li, 'quantite_manuelle', False)]
             if libres:
                 dominante = max(libres, key=_qte)
-                dominante.quantite = max(Decimal(0), _qte(dominante) + ecart)
+                if _qte(dominante) + ecart > 0:  # jamais une villa à 0 panneau : refus ci-dessous
+                    dominante.quantite = _qte(dominante) + ecart
             elif propres:
                 verrou = verrou or propres[0]
         if any(_somme(self.famille('panneau', v)) != self.nb for v in self.options):
