@@ -157,6 +157,22 @@ def _est_une_somme(texte, nombre):
                 or (len(nombre.group()) <= 2 and _RANG_DU.match(texte, nombre.end())))
 
 
+#: Une DATE n'est jamais un montant : un nombre suivi d'un mois (entier ou
+#: abrégé) ou précédé de « le / du / au / jusqu'au » — « Pose du 24 déc. ».
+_MOIS = re.compile(
+    r"\s*(?:janv(?:ier|\.)?|f[ée]vr(?:ier|\.)?|mars|avr(?:il|\.)?|mai|juin|juil(?:let|\.)?|ao[uû]t"
+    r"|sept(?:embre|\.)?|oct(?:obre|\.)?|nov(?:embre|\.)?|d[ée]c(?:embre|\.)?)(?![^\W\d_])", re.IGNORECASE)
+_AVANT_UN_JOUR = re.compile(r"(?:\b(?:le|du|au)|\bjusqu['’]au)\s+$", re.IGNORECASE)
+
+
+def _est_une_date(texte, debut, fin):
+    """Le nombre nu ``texte[debut:fin]`` (sans mot de monnaie) est un jour."""
+    morceau = texte[debut:fin]
+    if not morceau.strip().isdigit() or len(morceau.strip()) > 2:
+        return False
+    return bool(_MOIS.match(texte, fin) or _AVANT_UN_JOUR.search(texte, max(0, debut - 12), debut))
+
+
 def portees(texte):
     """Les portées ``(début, fin)`` de chaque montant écrit de ``texte``,
     dans l'ordre, sans chevauchement."""
@@ -186,6 +202,8 @@ def portees(texte):
             trouvees.append(m.span())
     sortie = []
     for debut, fin in sorted(set(trouvees)):
+        if _est_une_date(texte, debut, fin):
+            continue
         if sortie and debut < sortie[-1][1]:
             sortie[-1] = (sortie[-1][0], max(fin, sortie[-1][1]))
         else:

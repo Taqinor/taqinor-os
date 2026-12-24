@@ -167,7 +167,7 @@ class JourneeTerrainTests(TestCase):
         self.assertIsNone(telephone_servi_au_terrain(inst, self.user, '0612345678'))
         self.assertEqual(telephone_servi_au_terrain(inst, bureau, '0612345678'), '0612345678')
         self.assertIsNone(client_site(inst, self.user)['telephone'])
-        self.assertEqual(_telephone_imprime(inst), '')
+        self.assertEqual(_telephone_imprime(inst, '0612345678'), '')
         # Critique tour 4 — la fiche du chantier (détail et liste) ne sert pas
         # non plus ce numéro au terrain ; le bureau, lui, le garde.
         fiche = f'/api/django/installations/chantiers/{inst.pk}/'

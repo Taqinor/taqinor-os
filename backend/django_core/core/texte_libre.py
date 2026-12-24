@@ -277,9 +277,30 @@ class SansMontantMixin:
         source = getattr(champ, 'source', None) or nom
         return None if ('.' in source or source == '*') else source
 
+    def _sans_champs_reserves(self, data, objet, user):
+        """``data`` où chaque champ réservé envoyé reprend sa valeur EN BASE
+        AVANT la validation : un champ obligatoire renvoyé vide ou masqué par
+        l'écran (PUT comme PATCH) ne fait donc jamais échouer la requête."""
+        repris, requete = [], self.context.get('request')
+        for nom in list(self.fields):
+            source = self._source(nom)
+            if source and nom in data and not ecrire(objet, source, data[nom], user, requete):
+                if not repris:
+                    data = data.copy()
+                data[nom] = getattr(objet, source)
+                repris.append(source)
+        return data, repris
+
     def to_internal_value(self, data):
+        objet, repris = getattr(self, 'instance', None), []
+        existant = hasattr(objet, '_meta') and hasattr(data, 'copy') and hasattr(data, 'keys')
+        user = self._lecteur() if existant else None
+        if existant and masque(user):
+            data, repris = self._sans_champs_reserves(data, objet, user)
         valeurs = super().to_internal_value(data)
-        objet = getattr(self, 'instance', None)
+        if isinstance(valeurs, dict):
+            for source in repris:
+                valeurs.pop(source, None)
         if hasattr(objet, '_meta') and isinstance(valeurs, dict):
             user = self._lecteur()
             if masque(user):

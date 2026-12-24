@@ -95,6 +95,21 @@ DEUX = [
 ]
 
 
+class DatesTests(SimpleTestCase):
+    """Une date n'est jamais un montant ; « dû » (accent) reste un mot d'argent."""
+
+    def test_table(self):
+        for texte, masque in (
+                ('Pose du 24 déc.', None), ('Pose du 10 au 12 janvier', None),
+                ('Livraison prévue le 3 mars', None), ('RDV du 5', None), ('du 24', None),
+                ("Pose du 24 déc. : le client n'a pas encore confirmé.", None),
+                ('Acompte du 24 déc. : 4 500 DH', '4 500 DH'),
+                ('Solde dû 4 500', '4 500'), ('Dû : 900', '900')):
+            with self.subTest(texte=texte):
+                lu = M.sans_montant(texte, 'X', expression=True)
+                self.assertEqual(lu, texte if masque is None else texte.replace(masque, 'X'))
+
+
 class ReservesADeuxDefautsTests(SimpleTestCase):
     def test_jamais_un_fragment(self):
         """Plus aucun mot du défaut : la ligne type, jamais « On »."""
