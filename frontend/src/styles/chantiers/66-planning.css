@@ -64,12 +64,14 @@
 .chantiers-v2 .pl-mois__numero { min-width: var(--ch-cible); min-height: var(--ch-cible); padding: 0 8px; border: 0; border-radius: var(--ch-rayon-bouton); background: transparent; cursor: pointer; text-align: left; font: 600 16px var(--ch-police-titre); color: var(--ch-texte-1); }
 .chantiers-v2 .pl-mois__carte {
   max-width: 100%; box-sizing: border-box; padding: 3px 6px 3px 7px; border-radius: 6px; border-left: 3px solid var(--ch-navy);
-  background: color-mix(in srgb, var(--ch-navy) 9%, var(--ch-surface)); color: var(--ch-texte-1); text-decoration: none;
+  background: var(--pl-carte-fond); color: var(--ch-texte-1); text-decoration: none;
   font-size: 12px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere;
 }
 .chantiers-v2 .pl-mois__carte[data-attente='oui'],
 .chantiers-v2 .pl-dimanche__carte[data-attente='oui'] { background: var(--ch-surface); border: 2px dashed var(--ch-texte-3); padding: 1px 5px; }
 
+/* Le bleuté des cartes de la maquette : une pointe de bleu dans le bleu nuit (seul, il donne un gris). */
+.chantiers-v2 .pl-page { --pl-carte-fond: color-mix(in srgb, color-mix(in srgb, var(--ch-navy) 31%, var(--ch-lien)) 10%, var(--ch-surface)); }
 .chantiers-v2 .pl-planning { display: flex; gap: 16px; align-items: stretch; }
 .chantiers-v2 .pl-semaine {
   flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column;
@@ -165,7 +167,7 @@
 .chantiers-v2 .pl-carte {
   flex: 0 0 auto; display: flex; flex-direction: column; gap: 2px; min-height: var(--ch-cible); min-width: 0; overflow: hidden; hyphens: manual; padding: 6px 7px 7px 8px;
   border-radius: var(--ch-rayon-puce); border-left: 4px solid var(--ch-navy);
-  background: color-mix(in srgb, var(--ch-navy) 9%, var(--ch-surface)); color: var(--ch-texte-1); text-decoration: none;
+  background: var(--pl-carte-fond); color: var(--ch-texte-1); text-decoration: none;
 }
 .chantiers-v2 .pl-carte[data-conflit='oui'] { border-left-color: var(--ch-refus); }
 /* ACHT1902 — carte « à confirmer par le client » de la maquette : fond blanc, contour
@@ -177,7 +179,7 @@
    le bouton garde ses 44 px au doigt et ne déborde jamais de la case. */
 .chantiers-v2 .pl-carte-bloc {
   display: flex; flex-direction: column; gap: 4px; padding-bottom: 4px;
-  border-radius: var(--ch-rayon-puce); background: color-mix(in srgb, var(--ch-navy) 9%, var(--ch-surface));
+  border-radius: var(--ch-rayon-puce); background: var(--pl-carte-fond);
 }
 .chantiers-v2 .pl-carte-bloc > .pl-bouton {
   min-width: 0; margin: 0 4px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -196,20 +198,20 @@
 .chantiers-v2 .pl-dimanche { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 4px 0; min-height: 36px; font-size: 12px; color: var(--ch-texte-2); }
 .chantiers-v2 .pl-dimanche__jour { font-weight: 600; color: var(--ch-texte-3); }
 .chantiers-v2 .pl-dimanche__jour strong { margin-left: 4px; font: 600 16px var(--ch-police-titre); color: var(--ch-texte-1); }
-.chantiers-v2 .pl-dimanche__carte { display: inline-flex; align-items: center; gap: 4px; min-height: var(--ch-cible); box-sizing: border-box; padding: 3px 10px; border-radius: var(--ch-rayon-puce); border-left: 4px solid var(--ch-navy); background: color-mix(in srgb, var(--ch-navy) 9%, var(--ch-surface)); color: var(--ch-texte-1); text-decoration: none; }
+.chantiers-v2 .pl-dimanche__carte { display: inline-flex; align-items: center; gap: 4px; min-height: var(--ch-cible); box-sizing: border-box; padding: 3px 10px; border-radius: var(--ch-rayon-puce); border-left: 4px solid var(--ch-navy); background: var(--pl-carte-fond); color: var(--ch-texte-1); text-decoration: none; }
 .chantiers-v2 .pl-legende {
   display: flex; align-items: center; gap: 22px; min-height: 48px; margin-top: auto;
   border-top: 1px solid var(--ch-filet); font-size: 12px; color: var(--ch-texte-2);
 }
 .chantiers-v2 .pl-legende > span { display: inline-flex; align-items: center; gap: 8px; }
 .chantiers-v2 .pl-legende__plein,
-.chantiers-v2 .pl-legende__conflit { width: 22px; height: 14px; border-radius: 4px; background: color-mix(in srgb, var(--ch-navy) 9%, var(--ch-surface)); border-left: 4px solid var(--ch-navy); }
+.chantiers-v2 .pl-legende__conflit { width: 22px; height: 14px; border-radius: 4px; background: var(--pl-carte-fond); border-left: 4px solid var(--ch-navy); }
 .chantiers-v2 .pl-legende__conflit { border: 2px solid var(--ch-refus); background: transparent; }
 /* ACHT1527 — les quatre formes de la légende servie (maquette) : plein, contour
    pointillé, bleu nuit pointillé, hachuré. Les mêmes dessins que dans la grille. */
 .chantiers-v2 .pl-legende { flex-wrap: wrap; row-gap: 4px; }
 .chantiers-v2 .pl-legende__forme { box-sizing: border-box; width: 22px; height: 14px; border-radius: 4px; }
-.chantiers-v2 .pl-legende__forme[data-forme='confirmee'] { background: color-mix(in srgb, var(--ch-navy) 9%, var(--ch-surface)); border-left: 3px solid var(--ch-navy); }
+.chantiers-v2 .pl-legende__forme[data-forme='confirmee'] { background: var(--pl-carte-fond); border-left: 3px solid var(--ch-navy); }
 .chantiers-v2 .pl-legende__forme[data-forme='a_confirmer'] { border: 2px dashed var(--ch-texte-3); }
 .chantiers-v2 .pl-legende__forme[data-forme='propose'] { background: var(--ch-fond); border: 2px dashed var(--ch-navy); }
 .chantiers-v2 .pl-legende__forme[data-forme='indisponible'],
@@ -228,7 +230,7 @@
 .chantiers-v2 .pl-conflit__titre { margin: 0; font: 600 17px var(--ch-police-titre); }
 .chantiers-v2 .pl-conflit__texte { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ch-navy-detail); }
 .chantiers-v2 .pl-conflit__action {
-  margin-top: 6px; min-height: 52px; border: 0; border-radius: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px;
+  flex: none; box-sizing: border-box; margin-top: 6px; height: 52px; min-height: 52px; border: 0; border-radius: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px;
   background: var(--ch-or); color: var(--ch-action-texte); font-weight: 700; font-size: 15px; font-family: inherit; box-shadow: var(--ch-action-ombre);
 }
 .chantiers-v2 .pl-placer,
