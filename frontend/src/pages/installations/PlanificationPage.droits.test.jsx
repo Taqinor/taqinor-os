@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { screen, fireEvent, within } from '@testing-library/react'
+import { screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { api, preparer, carteDe, renderPage, droits, lot3, servir, sansConflit, sansPhrase } from '../../test/planificationSemaineHarness'
 import userEvent from '@testing-library/user-event'
 import PlanificationPage from './PlanificationPage'
@@ -50,6 +50,17 @@ describe('PlanificationPage — Planning de la semaine : droits', () => {
   // suffit pourtant au serveur pour servir `peut_saisir_indisponibilite: true`.
   const VENTES = ['crm_voir', 'crm_creer', 'crm_modifier', 'ventes_voir', 'ventes_creer', 'stock_voir', 'stock_modifier', 'users_voir', 'reporting_export']
   const ECRITURES = /^(Équipe indisponible|Indisponibilité|Changer la date|Planifier|Replanifier|Régler le conflit|Valider|Retirer|Générer)/
+
+  it('tour 7 (P45-02) · Admin Ventes : les interventions, que le serveur lui refuse, ne sont pas demandées', async () => {
+    const temoin = renderPage('technicien', ['installation_voir'])
+    await waitFor(() => expect(api.getInterventions).toHaveBeenCalled())
+    temoin.unmount()
+    api.getInterventions.mockClear()
+    renderAvecAuth(<PlanificationPage />, { role: 'responsable', role_nom: 'Admin Ventes', permissions: VENTES })
+    await screen.findByText('Semaine du 21 décembre')
+    expect(await screen.findByText(/^Lecture seule avec votre compte : un responsable des chantiers règle/)).toBeInTheDocument()
+    expect(api.getInterventions).not.toHaveBeenCalled()
+  })
 
   it('P43-03 · Admin Ventes : la semaine se lit, aucun geste d’écriture n’est offert', async () => {
     const { data } = reponseContrat('installations', 'chantiers_planning_semaine')
