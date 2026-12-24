@@ -400,6 +400,25 @@ describe('PanneauPertes — écriture restée sans réponse', () => {
     expect(screen.queryByText(/Enregistrement refusé/)).toBeNull()
   })
 
+  /* `reference` est éditée, envoyée et relue : seule changée et non écrite, elle ne peut pas passer pour enregistrée. */
+  it.each([
+    ['non écrite', 'Ma note', 'Mon ancienne note', false],
+    ['écrite (le serveur ôte les espaces de bord)', '  Ma note ', 'Ma note', true],
+    ['vidée (le serveur remet celle du catalogue)', ' ', CATALOGUE_TEST[0].reference, true],
+  ])('seule la référence change, %s', async (_cas, tapee, relue, reussie) => {
+    const poste = (reference) => ({ poste: 'iam', libelle: 'Incidence (IAM)', pct: 3, source: 'saisie', reference, mensuel: null })
+    let servi = poste('Mon ancienne note')
+    pertes.mockImplementation(async () => ({ data: { ...REPONSE_VIDE, postes: [servi] } }))
+    enregistrerPertes.mockImplementation(async () => { servi = poste(relue); throw EXPIRE })
+    rendre()
+    const champ = (await screen.findByTestId('acal136-reference-iam')).querySelector('input')
+    fireEvent.change(champ, { target: { value: tapee } })
+    fireEvent.click(screen.getByTestId('cal-pertes-enregistrer'))
+    expect(await screen.findByText(reussie ? 'Postes de pertes enregistrés.' : /n’est pas confirmé/, {}, { timeout: 4500 }))
+      .toBeInTheDocument()
+    if (!reussie) expect(champ).toHaveValue(tapee)
+  })
+
   it('la relecture montre l’ancien état : l’échec est dit en clair, jamais un refus', async () => {
     pertes.mockResolvedValue({ data: REPONSE_VIDE })
     enregistrerPertes.mockRejectedValue(EXPIRE)

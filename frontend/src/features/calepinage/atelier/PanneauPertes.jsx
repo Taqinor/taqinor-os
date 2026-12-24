@@ -201,13 +201,17 @@ function construireEnvoi(lignes, saisie, initial) {
 }
 
 /* Écriture restée sans réponse : la relecture porte-t-elle les postes envoyés (et plus ceux qui ont été vidés) ? */
+const texteDe = (valeur) => String(valeur ?? '').trim()
 const valeurDe = (poste, cle) => (cle === 'pct' ? poste[cle] : poste[cle] || null)
 function postesEcrits(data, envoyes, lignes) {
   const servis = new Map((data.postes ?? data.pertes ?? []).map((p) => [p.poste, p]))
   const vides = lignes.filter((l) => l.origine && !envoyes.some((p) => p.poste === l.poste))
   return vides.every((l) => !servis.has(l.poste)) && envoyes.every((p) => {
     const servi = servis.get(p.poste)
-    return Boolean(servi) && ['pct', 'mensuel', 'source', 'force', 'motif_force']
+    // Référence vide envoyée : le serveur range celle du catalogue (`services/pertes.py::valider_postes`).
+    const admises = texteDe(p.reference) ? [texteDe(p.reference)]
+      : ['', texteDe(lignes.find((l) => l.poste === p.poste)?.reference)]
+    return Boolean(servi) && admises.includes(texteDe(servi.reference)) && ['pct', 'mensuel', 'source', 'force', 'motif_force']
       .every((cle) => memeReglage(valeurDe(servi, cle), valeurDe(p, cle)))
   })
 }
