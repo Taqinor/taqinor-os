@@ -417,6 +417,7 @@ class SuiviClientTests(TestCase):
         aucune date de pose, le bureau « à renseigner ». Sans la correction : le
         jour du clic."""
         self._pose_cliquee_aujourd_hui(None)
+        self.assertEqual(self._public().status_code, 200)  # la page du client reste
         self.assertEqual(self._pose_lue(), (
             (None, None, None, False), (None, 'à renseigner')))
 
