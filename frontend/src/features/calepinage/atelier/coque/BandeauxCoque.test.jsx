@@ -1676,6 +1676,8 @@ describe('TEL-COUCHE L2 — « Le toit » : la carte reste touchable sous les su
     expect(bloc).toContain('.cal-toit-soleil svg { display: none; }')
     expect(bloc).toContain("[data-sans-toit='1'] .cal-coque-sur-carte .cal-toit-soleil { display: none; }")
     expect(bloc).toContain('.cal-coque-sur-carte .cal-toit-bulle { max-width: 16rem; padding: 6px 10px; pointer-events: none; }')
+    // Panneau ouvert, la pastille d'état se serre pour ne pas couvrir « Soleil ».
+    expect(bloc).toContain('bottom: 64px; right: 64px; left: auto; max-width: min(16rem, calc(100% - 264px));')
     // La pastille ne couvre pas « Surface du toit » : elle passe sous la carte de chiffres.
     expect(bloc).toContain('.cal-sur-carte-resume) #rp9-studio-scene > .cal-coque-statut.cal-coque-statut { top: 82px; }')
     expect(bloc).toContain('#rp9-etat-vide { top: calc(var(--cal-libre-haut) + 56px) !important; pointer-events: none;')

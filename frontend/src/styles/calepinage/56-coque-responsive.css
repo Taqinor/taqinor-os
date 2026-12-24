@@ -1908,7 +1908,7 @@
   .cal-coque .cal-coque-sur-carte :is(.cal-toit-bulle-titre, .cal-toit-bulle-texte) { margin: 0; font-size: 0.75rem; line-height: 1.35; }
   /* La pastille d'état ne prend jamais le doigt ; tant qu'il n'y a pas de toit, elle tient sous l'adresse à la place de la consigne. */
   .rp9-host.cal-coque.cal-coque.cal-coque[data-etape='toit'][data-expert='0']:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut.cal-coque-statut {
-    top: auto; bottom: 64px; right: 64px; left: auto; max-width: min(16rem, 60%); pointer-events: none;
+    top: auto; bottom: 64px; right: 64px; left: auto; max-width: min(16rem, calc(100% - 264px)); pointer-events: none;
   }
   .rp9-host.cal-coque.cal-coque.cal-coque[data-etape='toit'][data-expert='0'][data-sans-toit='1']:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut.cal-coque-statut {
     top: 52px; bottom: auto; left: 12px; right: auto; max-width: calc(100% - 80px);
