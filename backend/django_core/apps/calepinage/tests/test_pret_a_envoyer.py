@@ -520,27 +520,6 @@ class ControlesElectriquesTest(SimpleTestCase):
         self.assertEqual(controle['etat'], 'info')
         self.assertIn('Écart avec le devis', controle['cause'])
 
-    def test_panneaux_non_raccordes_bloquent_avec_le_seul_rapport_servi(self):
-        """P05-1 — 7 panneaux sur 15 hors chaîne : point bloquant qui le dit, et le rapport de puissance est celui
-        de l'évaluation électrique servie (0,57), celui que l'étape Électrique affiche."""
-        servi = {'valeur': 0.57, 'borne': 1.35, 'seuil_alerte': None, 'dans_bornes': False,
-                 'borne_source': 'seuil bas de la société', 'borne_reference': '',
-                 'puissance_dc_kwc': 5.68, 'puissance_ac_kw': 10.0}
-        lignes = [{'chaine': 1}] * 8 + [{'chaine': None}] * 7
-        controles = self._controles(ratio=servi, affectation=lignes)
-        point = controles['panneaux_raccordes']
-        self.assertEqual(point['etat'], 'bloquant')
-        self.assertEqual(point['valeur_texte'], '7 panneaux sur 15 ne sont raccordés à aucune chaîne')
-        self.assertEqual(point['geste'], 'Raccorder les panneaux')
-        self.assertEqual(point['cible'], {'etape': 'electrique', 'onglet': 'affectation', 'champ': ''})
-        self.assertIn('0,57', controles['ratio_dc_ac']['valeur_texte'])
-        self.assertEqual(controles['ratio_dc_ac']['etat'], 'a_regler')
-
-    def test_tous_raccordes_ou_sans_chaine_par_nature_aucun_point(self):
-        """P05-1 — tout raccordé, ou aucune chaîne du tout (micro-onduleurs) : pas de point."""
-        for lignes, etat in (([{'chaine': 1}] * 8, 'ok'), ([{'chaine': None}] * 8, 'info'), ([], 'info')):
-            self.assertEqual(self._controles(affectation=lignes)['panneaux_raccordes']['etat'], etat)
-
     def test_ratio_sans_panneau_raccorde_dit_le_motif_du_verdict(self):
         """Reprise lot 22 — ratio nul parce qu'aucun panneau n'est raccordé à l'onduleur : la ligne reprend le motif
         du verdict, jamais « onduleur non désigné » ni « None » ni une valeur vide."""

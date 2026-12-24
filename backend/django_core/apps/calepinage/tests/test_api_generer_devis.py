@@ -24,7 +24,7 @@ from decimal import Decimal
 from unittest import mock
 
 from django.db import OperationalError, connection, transaction
-from django.test import TransactionTestCase
+from django.test import SimpleTestCase, TransactionTestCase
 
 from apps.calepinage.models import Calepinage
 from apps.calepinage.services.layout import enregistrer_layout
@@ -33,6 +33,7 @@ from apps.ventes.models import Devis
 
 from apps.roles.models import Role
 
+from . import test_pret_a_envoyer as pret
 from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from .test_acal_generer_devis_portes import TOIT
 from .test_api_liste import BaseApiCalepinage, User, url_detail
@@ -1081,3 +1082,29 @@ class VuesCalepinageOccupeTest(BaseApiCalepinage):
                 self.assertEqual(reponse.status_code, 500)
                 self.assertEqual(reponse.data['error']['code'], 'server_error')
                 self.assertNotEqual(reponse.data.get('code'), 'calepinage_occupe')
+
+
+class PointPanneauxRaccordesTest(SimpleTestCase):
+    """P05-1 — le point « Panneaux raccordés » de « Prêt à envoyer ? », sur l'évaluation électrique servie."""
+
+    def test_panneaux_non_raccordes_bloquent_avec_le_seul_rapport_servi(self):
+        """P05-1 — 7 panneaux sur 15 hors chaîne : point bloquant qui le dit, et le rapport de puissance est celui
+        de l'évaluation électrique servie (0,57), celui que l'étape Électrique affiche."""
+        servi = {'valeur': 0.57, 'borne': 1.35, 'seuil_alerte': None, 'dans_bornes': False,
+                 'borne_source': 'seuil bas de la société', 'borne_reference': '',
+                 'puissance_dc_kwc': 5.68, 'puissance_ac_kw': 10.0}
+        lignes = [{'chaine': 1}] * 8 + [{'chaine': None}] * 7
+        controles = pret.ControlesElectriquesTest._controles(self, ratio=servi, affectation=lignes)
+        point = controles['panneaux_raccordes']
+        self.assertEqual(point['etat'], 'bloquant')
+        self.assertEqual(point['valeur_texte'], '7 panneaux sur 15 ne sont raccordés à aucune chaîne')
+        self.assertEqual(point['geste'], 'Raccorder les panneaux')
+        self.assertEqual(point['cible'], {'etape': 'electrique', 'onglet': 'affectation', 'champ': ''})
+        self.assertIn('0,57', controles['ratio_dc_ac']['valeur_texte'])
+        self.assertEqual(controles['ratio_dc_ac']['etat'], 'a_regler')
+
+    def test_tous_raccordes_ou_sans_chaine_par_nature_aucun_point(self):
+        """P05-1 — tout raccordé, ou aucune chaîne du tout (micro-onduleurs) : pas de point."""
+        for lignes, etat in (([{'chaine': 1}] * 8, 'ok'), ([{'chaine': None}] * 8, 'info'), ([], 'info')):
+            controles = pret.ControlesElectriquesTest._controles(self, affectation=lignes)
+            self.assertEqual(controles['panneaux_raccordes']['etat'], etat)
