@@ -1721,3 +1721,12 @@ Lève le défaut neuf de `cloud4b-suite` (numéros du plan 2D différents de la 
 - `2b75a1ce73` (aperçu expiré : derniers chiffres gardés et marqués « Pas à jour ») **rouvre le blocage du clic « Auto-remplir »** : nouveau devis `?lead=`, lead avec factures ET version rangée, clic pendant le calcul, puis l'aperçu expire — sur 85 : « Le serveur n'a pas rendu le dimensionnement à temps : rien n'a été rempli » + « Réessayer » ; sur la fusion : « Dimensionnement en cours… le remplissage suivra dès qu'il est prêt » reste affiché indéfiniment, 1 seul appel, 0 panneau. Aucun test ne le couvre.
 - Cause : `useConceptionEcran.js` garde `conception` au délai, donc `useSizingMoteurPur.js:62-64` rend `attendre/reponse-perimee` avant de lire l'erreur. Remède (non essayé) : dans `generator/hooks/useApercuEtude.js` (~195-205), passer `donnees: conceptionEcran.delai ? null : (…)` à `decisionSizing`, plus un test.
 - Rouge hérité NOUVEAU de l'assemblage : `check_frontend_query_params` rc 1 sur `integration-85` `f78e8e23f9` seule (`frontend/src/api/calepinageApi.js:66`).
+
+## Correction du banc : `lot69/cloud-picker-categorie` @ `3a99ec77a0` (= `cloud-picker-course` + 2 commits ; base `main` ; pas encore contre-vérifiée)
+
+Deux défauts du PRODUIT, présents dans `main`, dans la création rapide d'un produit :
+- `14d7736f1b` : l'échec d'un chargement de catégories n'efface plus une liste déjà obtenue (ni dans le picker ni dans la modale), et la réouverture retente. Le picker passe `categories={null}` pendant son chargement (prop neuve `categoriesEnEchec`) : plus de second appel depuis le picker.
+- `3a99ec77a0` : l'envoi est désactivé tant que la liste n'a ni répondu ni échoué — on ne crée plus un produit sans sa catégorie pré-sélectionnée. Textes ajoutés sous le select (`role="status"`) : « Chargement des catégories… » ; en cas d'échec : « Les catégories n'ont pas pu être chargées. Vous pouvez créer le produit sans catégorie et le ranger plus tard. » (envoi alors actif). Règle de pré-sélection et `data-testid` inchangés.
+- Tests : 5 tests neufs rouges sur la base, `ProduitPicker.test.jsx` 31/31 ; autres appelants (bons de commande fournisseur, `QuickCreateModalHost`, générateur de devis…) 7 fichiers 150/150. Tests existants ADAPTÉS au changement voulu (ils attendent le bouton actif avant de cliquer), aucune assertion affaiblie selon la lane — **à contre-vérifier**.
+- Gardes verts ; aucun conflit avec `main` (`235d6c3b2a`).
+- Non vérifié : navigateur, lecteur d'écran, suite complète.
