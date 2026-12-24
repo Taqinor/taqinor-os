@@ -330,7 +330,20 @@ class ContratLot3PlanningTests(TestCase):
         self.assertEqual((libre['jours_occupes'], libre['premier_jour'], libre['dernier_jour']),
                          (0, None, None))
         self.assertEqual([x['cle'] for x in r.data['legende']],
-                         ['confirmee', 'a_confirmer', 'propose', 'indisponible'])
+                         ['confirmee', 'a_confirmer', 'propose', 'indisponible', 'conflit'])
+
+    def test_chaque_etat_que_la_grille_sert_a_son_entree_de_legende(self):
+        """ACHT1527 — « la légende couvre chaque état affiché ». Les états d'une
+        carte : son ``statut`` (littéraux du module), la réponse du client
+        (``a_confirmer``), le conflit et la cellule indisponible. ROUGE sans
+        l'entrée ``conflit`` ; le redevient si un état neuf est servi sans elle."""
+        import re
+        from apps.installations import planning_semaine
+        source = Path(planning_semaine.__file__).read_text(encoding='utf-8')
+        etats = set(re.findall(r"'statut': '([a-z_]+)'", source))
+        self.assertIn('confirmee', etats)
+        etats |= {'a_confirmer', 'conflit', 'indisponible'}
+        self.assertLessEqual(etats, {cle for cle, _libelle in planning_semaine.LEGENDE})
 
     def _membres(self, *noms):
         membres = []

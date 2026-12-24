@@ -334,6 +334,10 @@
       {
         "cle": "indisponible",
         "libelle": "Hachuré : indisponible"
+      },
+      {
+        "cle": "conflit",
+        "libelle": "Cadre rouge et ⚠ : équipe ou personne prise deux fois le même jour"
       }
     ]
   },
