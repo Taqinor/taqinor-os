@@ -23,6 +23,9 @@ export const DELAI_APERCU_MS = 500
 //: E7d (M2) — l'échec sans phrase du serveur (5xx, réseau) ; l'écran offre « Réessayer ».
 export const APERCU_INDISPONIBLE = 'Aperçu indisponible — Réessayer'
 
+/** L'état de l'aperçu demandé (saisie changée ou « Réessayer ») : l'échec précédent n'est plus celui de l'écran. */
+const enCours = (a) => ({ ...a, chargement: true, erreur: null, delai: false })
+
 const tape = (v) => (v === null || v === undefined ? '' : String(v).trim())
 
 /** Le corps de `POST conception/apercu/` pour ce que l'écran a TAPÉ, ou `null`
@@ -250,7 +253,7 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
     }
     const lancer = async () => {
       if (!cle) { setApercu({ donnees: null, chargement: false, erreur: null, cle: '', libre: null }); return }
-      setApercu((a) => ({ ...a, chargement: true, erreur: null, delai: false }))
+      setApercu(enCours)
       minuterie = setTimeout(demander, DELAI_APERCU_MS)
     }
     lancer()
@@ -269,7 +272,7 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
     perimee: retard && (apercu.donnees ?? servie) ? { heure: apercu.donnees ? apercu.luA : null } : null,
     delai: retard,
     erreur: apercu.erreur, champErreur: refuse ? (apercu.champ || null) : null, compteImpose: Boolean(impose),
-    reessayer: echec ? () => setEssai((n) => n + 1) : null,
+    reessayer: echec ? () => { setApercu(enCours); setEssai((n) => n + 1) } : null,  // « en cours » dès le clic
     cleCourante: cle || (surRangee ? 'rangee' : null),
     cleServie: apercu.donnees ? apercu.cle : (surRangee ? 'rangee' : null),
     cleErreur: apercu.erreur ? apercu.cleErreur : null,

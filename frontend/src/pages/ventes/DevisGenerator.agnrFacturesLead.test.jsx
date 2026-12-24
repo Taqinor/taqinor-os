@@ -10,7 +10,7 @@ import { act, fireEvent, waitFor } from '@testing-library/react'
 
 import { DATE_FIGEE, LEAD, CLIENT, monter, attendreStable, autoRemplirAvecPanneaux, DEVIS_ENVOYE_LES_DEUX, DEVIS_REGISTRE } from './DevisGeneratorGoldenHarnais'
 import { DEFAULT_MONTHLY_BILLS } from '../../features/ventes/solar'
-import { exempleContrat } from '../../test/fixtures/contractSamples'
+import { exempleContrat, documentContrat } from '../../test/fixtures/contractSamples'
 
 vi.mock('../../api/crmApi', async () => (await import('../../test/mocksApiDevis.js')).apiAutoMock())
 vi.mock('../../api/stockApi', async () => (await import('../../test/mocksApiDevis.js')).apiAutoMock())
@@ -136,4 +136,76 @@ describe('AGNR17 — factures et pré-remplissages', () => {
     await act(async () => { fireEvent.click(estimer) })
     await waitFor(() => expect(mois()[0]).not.toBe(avant[0]))
   }, 60000)
+})
+
+// Aperçu hors délai + clic « Auto-remplir » retenu : avec une version RANGÉE, ses
+// chiffres restent à l'écran (« pas à jour ») mais ne répondent pas au clic — sa
+// clé n'est pas celle de la saisie, l'attente ne se refermait jamais.
+describe('Auto-remplir retenu pendant un aperçu qui échoue', () => {
+  const LEAD_D = { ...LEAD, id: 84, nom: 'Lead', prenom: 'D', facture_hiver: '2000' }
+  const RANGEE = { ...exempleContrat('ventes', 'conception_lead'), lead: LEAD_D.id }
+  // La réponse d'aperçu du contrat, avec le dimensionnement qu'elle sert sur un lead à factures.
+  const BASE = documentContrat('ventes', 'conception_lead').apercu.reponse
+  const APERCU = { ...BASE, blocs: { ...BASE.blocs, dimensionnement: RANGEE.blocs.dimensionnement } }
+  const texte = () => document.body.textContent
+  const relancer = () => [...document.querySelectorAll('button')]
+    .find((b) => b.textContent === 'Réessayer' && b.className === 'underline')
+
+  async function retenirLeClic(version) {
+    const appels = []
+    const vue = await monter(`/ventes/devis/nouveau?lead=${LEAD_D.id}`, { leads: [LEAD_D], avant: ({ ventesApi }) => {
+      ventesApi.getConceptionLead.mockResolvedValue({ data: version })
+      ventesApi.apercuConception.mockImplementation(() => new Promise((resolve, reject) => { appels.push({ resolve, reject }) }))
+      ventesApi.composerDevis.mockResolvedValue({ data: exempleContrat('ventes', 'devis_composition', 'exemple') })
+    } })
+    await attendreStable(vue.container, act)
+    await act(async () => { fireEvent.click(document.querySelector('[data-testid="btn-auto-remplir"]')) })
+    expect(texte()).toContain('Dimensionnement en cours')
+    const solder = async (geste) => {
+      await act(async () => { geste(appels.at(-1)) })
+      await attendreStable(vue.container, act)
+    }
+    return { vue, appels, solder }
+  }
+
+  it.each([
+    ['lead à version rangée, délai', RANGEE, { code: 'ECONNABORTED' }],
+    ['lead sans version rangée, délai', exempleContrat('ventes', 'conception_lead', 'exemple_aucune'), { code: 'ECONNABORTED' }],
+    ['version rangée, 504', RANGEE, { response: { status: 504 } }],
+    ['version rangée, réseau', RANGEE, new Error('Network Error')],
+    ['version rangée, 400', RANGEE, { response: { status: 400, data: { detail: '« facture_hiver » : valeur illisible.' } } }],
+  ])('%s ⇒ « rien n’a été rempli » ; « Réessayer » relance et remplit une seule fois', async (_nom, version, erreur) => {
+    const { vue, appels, solder } = await retenirLeClic(version)
+    await solder((a) => a.reject(erreur))
+    expect(texte()).toContain('rien n’a été rempli')
+    expect(texte()).not.toContain('Dimensionnement en cours')
+    expect(vue.ventesApi.composerDevis).not.toHaveBeenCalled()
+    // Le délai garde les chiffres rangés à l'écran, marqués ; un refus les retire.
+    expect(!!document.querySelector('[data-testid="apercu-pas-a-jour"]')).toBe(version === RANGEE && erreur.code === 'ECONNABORTED')
+    const bouton = relancer()
+    expect(bouton).toBeDefined()
+    const avant = appels.length
+    await act(async () => { fireEvent.click(bouton) })
+    await attendreStable(vue.container, act)
+    expect(appels.length).toBeGreaterThan(avant)
+    expect(texte()).toContain('Dimensionnement en cours')
+    await solder((a) => a.resolve({ data: APERCU }))
+    await waitFor(() => expect(vue.ventesApi.composerDevis).toHaveBeenCalledTimes(1))
+    expect(vue.ventesApi.composerDevis.mock.calls[0][0].kwc).toBe(7.1) // les 10 panneaux recommandés × 710 W
+    // La composition change les lignes : l'aperçu redemandé répond, rien n'est rejoué.
+    await solder((a) => a.resolve({ data: APERCU }))
+    expect(vue.ventesApi.composerDevis).toHaveBeenCalledTimes(1)
+  }, 90000)
+
+  it('sans « Réessayer », la réponse d’une saisie tapée après le délai ne rejoue pas le clic soldé', async () => {
+    const { vue, appels, solder } = await retenirLeClic(RANGEE)
+    await solder((a) => a.reject({ code: 'ECONNABORTED' }))
+    const avant = appels.length
+    await taper(document.getElementById('gen-hiver'), '2500')
+    await attendreStable(vue.container, act)
+    expect(appels.length).toBeGreaterThan(avant)
+    await solder((a) => a.resolve({ data: APERCU }))
+    expect(vue.ventesApi.composerDevis).not.toHaveBeenCalled()
+    expect(texte()).toContain('rien n’a été rempli')
+  }, 90000)
 })

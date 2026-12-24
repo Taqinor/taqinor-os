@@ -196,7 +196,7 @@ export function useApercuEtude(ctx) {
     attente: sizing.attenteMoteur,
     toucheNbPanneaux: toucheNbPanneauxPourComposition(sizing),
     chargement: conceptionEcran.chargement,
-    donnees: etudeHoraireDonnees
+    donnees: conceptionEcran.delai ? null : etudeHoraireDonnees  // hors délai : les chiffres gardés ne répondent pas
       ?? (refusDesigne ? { dimensionnement: null, avertissements: [refusDesigne.message].filter(Boolean) } : null),
     erreur: conceptionEcran.erreur,
     cleServie: conceptionEcran.cleServie,

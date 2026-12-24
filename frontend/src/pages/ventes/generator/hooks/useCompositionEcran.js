@@ -194,7 +194,7 @@ export function useCompositionEcran(ctx) {
   // ACAL1205 — taille d'un lead à factures encore attendue du moteur (`attenteMoteur`). Rejeu 22 : AUSSI quand une
   // ancienne taille reste à l'écran (facture retapée) — composer celle-là donnait 4 panneaux puis « la cible en vise 5 ».
   const attendTailleMoteur = modeInstallation === 'residentiel' && !!sizing?.attenteMoteur
-  const tailleServie = tailleAvecServie || kwp > 0
+  const tailleServie = kwp > 0 || (tailleAvecServie && !roi?.perimee)  // une étude « pas à jour » ne sert aucune taille
   // Rejeu 20 — UN clic suffit : le clic arrivé pendant le calcul est retenu ici ; quand l'attente cesse, le même geste
   // s'applique tout seul (jamais « réessayez » : rien n'a échoué). Le moteur resté sans taille efface seulement « en cours ».
   const autoFillEnAttente = useRef(false)

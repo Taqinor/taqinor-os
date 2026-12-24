@@ -3,7 +3,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 
-import { exempleContrat } from '../../../../test/fixtures/contractSamples'
+import { documentContrat, exempleContrat } from '../../../../test/fixtures/contractSamples'
 
 vi.mock('../../../../api/ventesApi', () => ({
   default: { getConceptionLead: vi.fn(), apercuConception: vi.fn(() => new Promise(() => {})) },
@@ -27,5 +27,21 @@ describe('useConceptionEcran — lead sans conception (200 « aucune »)', () =>
     const { result } = renderHook(() => useConceptionEcran({ leadId: 8, corps: null }))
     await waitFor(() => expect(ventesApi.apercuConception.mock.calls.map(([corps]) => corps?.lead)).toContain(8))
     expect(result.current.servie).toBeNull()
+  })
+})
+
+describe('useConceptionEcran — délai après un changement de lead', () => {
+  it('l’aperçu du lead précédent n’est jamais repris sous le suivant', async () => {
+    const apercu = documentContrat('ventes', 'conception_lead').apercu.reponse
+    ventesApi.getConceptionLead.mockResolvedValue({ data: exempleContrat('ventes', 'conception_lead', 'exemple_aucune') })
+    ventesApi.apercuConception.mockResolvedValue({ data: apercu })
+    const { result, rerender } = renderHook(({ leadId }) => useConceptionEcran({ leadId, corps: null }),
+      { initialProps: { leadId: 7 } })
+    await waitFor(() => expect(result.current.conception).not.toBeNull(), { timeout: 3000 })
+    ventesApi.apercuConception.mockRejectedValue({ code: 'ECONNABORTED' })
+    rerender({ leadId: 9 })
+    await waitFor(() => expect(result.current.delai).toBe(true), { timeout: 3000 })
+    expect(result.current.conception).toBeNull()
+    expect(result.current.perimee).toBeNull()
   })
 })
