@@ -119,6 +119,19 @@ Second tour, vérifié sans défaut : aucune écriture nouvelle du lot ne touche
 
 Phrase d'écart : 173 routes de `/api/django/calepinage/` balayées avec un compte sans droit sur les devis, aucune autre porte ouverte.
 
+### Critique finale de la branche par un relecteur neuf (24/12)
+
+| Commit | Ce que la critique a prouvé | Preuve |
+|---|---|---|
+| 0a824f3ae4 | Ma correction 3e335eb044 de la découpe du toit en L était incomplète : exacte en mètres, fausse une fois le toit projeté en GPS et tourné (le sommet du creux sort à peine négatif). Un L tourné de 3° « recouvrait » de 6,3 m² le pan logé dans son creux, alerte bloquante fausse ; les deux jumeaux se contredisaient sur 85 cas. Tolérance ajoutée des deux côtés. Le « 0 après » écrit plus haut ne valait que pour mes 14 rotations en mètres. | Tests neufs (7 départs × 120 angles) rouges sans la tolérance, verts avec, côté serveur et côté outil de toit. |
+| 18b50edc2c | Ma phrase « dépasse du bord du pan » (aa7ba2e15b) était écrite à tort pour un obstacle rond entièrement dans le pan mais dont l'emprise rectangulaire sort, ou posé exactement sur la rive. Phrase devenue « au ras du bord du pan ou au-delà, non coté ». | 51 tests de la planche verts, empreinte de rendu inchangée. |
+
+Affirmation corrigée : « HTML français et arabe identique avant et après » (rognage en anglais) est faux pour le devis final ACCEPTÉ : en français à 6 hypothèses et en arabe à 7, l'échelle passe de 0,78 à 0,76 ; le texte ne change pas.
+
+À trancher : un devis accepté à la main le jour même de la mise en service, avant l'heure, prend la page neuve (convention écrite de `accepte_ou_signe_avant_retrait` : le jour même compte comme postérieur), alors que son schéma garde l'ancien dessin. Mise en page seule.
+
+Vérifié sans défaut par la critique : le drapeau de la page d'accord sur 11 états ; 162 pages fr/ar/en (texte inchangé, boucle finie) ; aucune mutation du résultat servi ; 80 000 essais de triangulation sans régression ; les 4 tests stabilisés ne perdent aucune assertion ; gardes vertes. Non couvert : rendu PDF réel comparé avant/après, copie signée réelle, navigateur.
+
 Revue des tests du lot : aucun test affaibli trouvé (aucun `skip`, aucune borne relevée, aucun fichier de dette grossi).
 
 Run 51464971777 (tête e363d16df1) : `frontend-vitest-shard (3)` rouge sur `BandeauxCoque.test.jsx` (« calepinage neuf : le rail refuse Panneaux… », 10,7 s puis `data-etape` resté à `toit`) ; vert 3 fois sur 3 en local, corrigé par f81255b76b ; `frontend-lint` rouge par ricochet. Le run est vert à sa deuxième tentative.
