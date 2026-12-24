@@ -343,6 +343,8 @@ export default function InstallationsPage() {
 
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const enEtape = view === 'etape'
+  // Tour 6 (C6-3) — { id: statut visé } : la carte lâchée le dit tout de suite, sans changer de colonne.
+  const [enRoute, setEnRoute] = useState({})
   // Verdict 1 (G4) — « Mes chantiers » relit le serveur : le dire jusqu'à la réponse.
   const [attenteMine, setAttenteMine] = useState(false)
   const basculerMine = () => {
@@ -458,10 +460,13 @@ export default function InstallationsPage() {
   // clés et dit « Mise à jour… » jusqu'à la relecture, jamais une ligne vide ni l'ancien verdict.
   const poserCarte = (carte, libelle) => dispatch(upsertInstallation({ ...carte, action: null, etat_carte: { niveau: null, libelle } }))
   const derniere = useRef({})
-  const deplacer = (inst, statut) => installationsApi.deplacerChantier(inst.id, statut).then((res) => {
-    derniere.current[inst.id] = { ...inst, ...res.data }
-    poserCarte(derniere.current[inst.id], 'Mise à jour…')
-  })
+  const deplacer = (inst, statut) => {
+    setEnRoute((r) => ({ ...r, [inst.id]: statut }))
+    return installationsApi.deplacerChantier(inst.id, statut).then((res) => {
+      derniere.current[inst.id] = { ...inst, ...res.data }
+      poserCarte(derniere.current[inst.id], 'Mise à jour…')
+    }).finally(() => setEnRoute((r) => ({ ...r, [inst.id]: undefined })))
+  }
   const relire = (inst) => refetch().then((lus) => {
     if (!lus && derniere.current[inst.id]) poserCarte(derniere.current[inst.id], 'État à relire')
   })
@@ -816,7 +821,7 @@ export default function InstallationsPage() {
           </>
         )}
         {!showSkeleton && enEtape && (
-          <VueParEtape items={filtered} filtre={pastille} onFiltre={setPastille} sautDirecteur={sautDirecteur} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
+          <VueParEtape items={filtered} enRoute={enRoute} filtre={pastille} onFiltre={setPastille} sautDirecteur={sautDirecteur} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
             mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
             onListeStatut={(statut) => { setFilters((f) => ({ ...f, statut })); setView('tableau') }}

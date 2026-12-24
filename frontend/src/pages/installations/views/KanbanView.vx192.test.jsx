@@ -547,6 +547,18 @@ describe('Tous les chantiers · verdict 1', () => {
     expect(container.querySelector('.cte-type')).toHaveAttribute('title', 'Industriel / Commercial')
   })
 
+  it('carte lâchée, réponse attendue : dite sur la carte, ni ouvrable ni glissable (tour 6, C6-3)', () => {
+    const onOpen = vi.fn()
+    const { container } = render(<VueParEtape items={[c(1, 'en_cours', { sans_nouvelle_jours: 8, retard: { en_retard: true, jours: 2 } })]} enRoute={{ 1: 'installe' }} synthese={null} onOpen={onOpen} onChangeStatus={vi.fn()} />)
+    const carte = container.querySelector('.cte-ouvrir')
+    expect(carte).toHaveTextContent(/Passage à « Installé » en cours…/)
+    expect(carte.querySelectorAll('.cte-etat')).toHaveLength(1)
+    expect(carte).toHaveAttribute('aria-busy', 'true')
+    expect(carte).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(carte)
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
   it('E11 — « Équipe à choisir » avant la pose, « Équipe non renseignée » après', () => {
     etape([c(1, 'planifie'), c(2, 'receptionne')])
     expect(screen.getAllByRole('img').map((i) => i.getAttribute('aria-label'))).toEqual(['Équipe à choisir', 'Équipe non renseignée'])

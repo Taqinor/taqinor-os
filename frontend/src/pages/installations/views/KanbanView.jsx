@@ -533,15 +533,15 @@ function CarteEtape({ inst }) {
   )
 }
 
-function CarteGlissable({ inst, onOpen }) {
-  const fige = inst.peut_modifier === false // ACHT1426
+function CarteGlissable({ inst, onOpen, vers }) {
+  const fige = inst.peut_modifier === false || Boolean(vers) // ACHT1426 ; tour 6 (C6-3) : déjà en route
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: inst.id, data: { inst }, disabled: fige, attributes: ROLE_CARTE })
   // Verdict 2 (D3) — une carte qu'on ne peut pas glisser s'ouvre quand même : dnd-kit la
   // déclarerait désactivée (`aria-disabled`). Elle reste un bouton simple.
   return (
     <button ref={setNodeRef} type="button" className={isDragging ? 'cte-ouvrir cte-ouvrir--source' : 'cte-ouvrir'}
-      onClick={() => onOpen?.(inst)} {...(fige ? null : { ...listeners, ...attributes })}>
-      <CarteEtape inst={inst} />
+      onClick={vers ? undefined : () => onOpen?.(inst)} {...(vers ? { 'aria-busy': true, 'aria-disabled': true } : null)} {...(fige ? null : { ...listeners, ...attributes })}>
+      <CarteEtape inst={vers ? { ...inst, retard: null, sans_nouvelle_jours: null, reserves_ouvertes: null, etat_carte: { niveau: null, libelle: `Passage à « ${statusLabel(vers)} » en cours…` } } : inst} />
     </button>
   )
 }
@@ -675,7 +675,7 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
   )
 }
 
-export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false, attente, aucun, sautDirecteur = false, filtre, onFiltre }) {
+export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false, attente, aucun, sautDirecteur = false, filtre, onFiltre, enRoute = {} }) {
   const prefersReducedMotion = usePrefersReducedMotion()
   const { dndProps, active, refusMsg, issue, fermerRefus } = useGlisser(items, onChangeStatus, sautDirecteur)
   const [clotureOuverte, setClotureOuverte] = useState(false)
@@ -729,7 +729,7 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
                       )}
                     </p>
                   ) : null}>
-                  {colonnes[cle].map((inst) => <CarteGlissable key={inst.id} inst={inst} onOpen={onOpen} />)}
+                  {colonnes[cle].map((inst) => <CarteGlissable key={inst.id} inst={inst} onOpen={onOpen} vers={enRoute[inst.id]} />)}
                 </ColonneEtape>
               ))}
             </div>
