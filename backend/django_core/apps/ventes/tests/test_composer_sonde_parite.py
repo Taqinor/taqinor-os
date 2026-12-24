@@ -734,3 +734,93 @@ class CarteEgaleDevisProprieteTests(_BasePrixCarte):
     @tag('slow')
     def test_propriete_64_dossiers_de_plus(self):
         self._verifier(36, 100)
+
+
+class CarteEgaleDevisDossiersDursTests(CarteEgaleDevisProprieteTests):
+    """MÊME PROPRIÉTÉ, dossiers durs : villas, quantité verrouillée, onduleur remisé (remplacé
+    ou non), batterie en ligne libre. Une carte a le prix du devis au centime, ou aucun prix
+    et l'application refuse avec sa phrase."""
+
+    FAITS = ('villas', 'verrou', 'onduleur_remise', 'batterie_libre')
+    test_propriete_36_dossiers = test_propriete_64_dossiers_de_plus = None
+
+    def _durcir(self, devis, faits, tirage):
+        if 'onduleur_remise' in faits:
+            devis.lignes.filter(designation__startswith='Onduleur').update(remise=Decimal(tirage.randint(1, 20)))
+        if 'batterie_libre' in faits:
+            devis.lignes.create(designation='Batterie lithium murale', quantite=tirage.randint(1, 2),
+                                taux_tva=20, prix_unitaire=Decimal(tirage.randint(4000, 15000)), ordre=80)
+        if 'verrou' in faits:
+            devis.lignes.filter(designation__startswith=tirage.choice(
+                ('Panneau', 'Panneau', 'Onduleur', 'Structures', 'Socles', 'Câble DC', 'Batterie Dyness'))).update(
+                    quantite_manuelle=True)
+        if 'villas' in faits:
+            devis = self.villas(devis, tirage.choice((None, ('Transport', 'Accessoires'))))
+        return self.relire(devis)
+
+    def _prix_ou_refus(self, devis, offre, config):
+        """``'prix'`` : la carte vaut le devis servi. ``'refus'`` : ni prix, ni écriture."""
+        cartes = {v: offre[v] for v in ('sans', 'avec') if v in offre}
+        ot.enregistrer_config(devis, 'recommande', config)
+        motifs = {carte.get('prix_indisponible') for carte in cartes.values()}
+        if motifs == {None}:
+            self.appliquer(devis)
+            self.assertEqual({v: carte['prix_ttc'] for v, carte in cartes.items()}, self.totaux(devis))
+            return 'prix'
+        avant = list(devis.lignes.order_by('pk').values())
+        with self.assertRaises(ot.ApplicationImpossible) as refus:
+            self.appliquer(devis)
+        self.assertEqual(motifs, {str(refus.exception)})
+        self.assertFalse([v for v, carte in cartes.items() if 'prix_ttc' in carte])
+        self.assertEqual(list(devis.lignes.order_by('pk').values()), avant)
+        return 'refus'
+
+    def _verifier_durs(self, debut, fin):
+        issues = Counter()
+        onduleurs = {role: list(Produit.objects.filter(company=self.company, nom__startswith=nom)) for role, nom in (
+            ('onduleur_reseau', 'Onduleur réseau'), ('onduleur_hybride', 'Onduleur hybride'))}
+        for rang in range(debut, fin):
+            tirage = random.Random(self.GRAINE * 7 + rang)
+            fait = self.FAITS[rang % 4]
+            faits = {fait, *(autre for autre in self.FAITS if tirage.random() < 0.25)}
+            nb, scenario = tirage.randint(8, 16), ('sans', 'avec', 'les_deux')[rang % 3]
+            devis = self._durcir(self._retoucher(self.dossier(nb, scenario), tirage), faits, tirage)
+            data = build_quote_data(devis)
+            total = int(data.get('nb_panneaux_sans') or data.get('nb_panneaux_avec'))
+            devis = self.poser_tailles(devis, total - tirage.randint(1, 3), total + tirage.randint(1, 8))
+            voulu = {'nb_panneaux': total + tirage.randint(-4, 6)}
+            if 'villas' in faits and tirage.random() < 0.5:
+                voulu['nb_panneaux'] = total // 3  # moins que ce qu'une seule villa peut céder
+            if scenario != 'sans' and tirage.random() < 0.5:
+                voulu['batterie_nb_modules'] = tirage.randint(1, 4)
+            if 'onduleur_remise' in faits and tirage.random() < 0.5:
+                role = 'onduleur_reseau' if scenario == 'sans' else 'onduleur_hybride'
+                voulu['equipements'] = {role: tirage.choice(onduleurs[role]).pk}
+            bloc = self.bloc(devis)
+            self.assertEqual([o['cle'] for o in bloc['offres']], ['eco', 'recommande', 'max'], rang)
+            depart = list(devis.lignes.values())
+            for cle, config in (*((o['cle'], {'nb_panneaux': o['config']['nb_panneaux']})
+                                  for o in bloc['offres']), ('reglee', voulu)):
+                with self.subTest(rang=rang, nb=nb, scenario=scenario, faits=sorted(faits), carte=cle, config=config):
+                    offre = next(o for o in bloc['offres'] if o['cle'] == (cle if cle != 'reglee' else 'recommande'))
+                    copie = self._copie(devis, depart)
+                    if cle in ('recommande', 'reglee'):
+                        if cle == 'recommande':
+                            self.assertEqual({v: offre[v]['prix_ttc'] for v in ('sans', 'avec') if v in offre},
+                                             self.totaux(copie))
+                        ot.enregistrer_config(copie, 'recommande', config)
+                        offre = next(o for o in self.bloc(self.relire(copie))['offres'] if o['cle'] == 'recommande')
+                    issues[fait, self._prix_ou_refus(copie, offre, config)] += 1
+        # Le tirage couvre vraiment chaque fait, avec des cartes chiffrées et de vrais refus.
+        for fait in self.FAITS:
+            self.assertEqual(issues[fait, 'prix'] + issues[fait, 'refus'], (fin - debut), issues)
+            self.assertGreater(issues[fait, 'prix'], 0, issues)
+        for fait in ('villas', 'verrou', 'onduleur_remise'):
+            self.assertGreater(issues[fait, 'refus'], 0, issues)
+
+    def test_propriete_24_dossiers_durs(self):
+        self._verifier_durs(0, 24)
+
+    @tag('slow')
+    def test_propriete_76_dossiers_durs_de_plus(self):
+        self._verifier_durs(24, 100)
