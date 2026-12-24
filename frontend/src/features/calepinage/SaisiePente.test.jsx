@@ -17,8 +17,10 @@ import { exempleContrat } from '../../test/fixtures/contractSamples'
 const layout = vi.fn()
 const releveVisite = vi.fn()
 const enregistrerSectionLayout = vi.fn()
+const suggestionPenteDisponible = vi.fn()
 vi.mock('../../api/calepinageApi', () => ({
   default: {
+    parametres: { suggestionPenteDisponible: (...a) => suggestionPenteDisponible(...a) },
     calepinages: {
       layout: (...a) => layout(...a),
       releveVisite: (...a) => releveVisite(...a),
@@ -323,5 +325,40 @@ describe('R26-9 — le pan NOMMÉ par un refus de simulation : où se règle son
     expect(destinationDuPanNomme(doc, 'z2', 'orientation')).toEqual({ pan: 'z2' })
     expect(destinationDuPanNomme(doc, 'Inconnu', 'orientation')).toBeNull()
     expect(destinationDuPanNomme(null, 'Champ au sol 1', 'orientation')).toBeNull()
+  })
+})
+
+describe('Lot 69 — lectures en échec de l’onglet Pente', () => {
+  it('mesures de visite illisibles : l’échec est dit, « Réessayer » les relit', async () => {
+    releveVisite.mockRejectedValueOnce(new Error('500'))
+    rendre()
+    const avis = await screen.findByTestId('cal-pente-visite-lecture')
+    fireEvent.click(avis.querySelector('button'))
+    expect(await screen.findByTestId('cal-pente-visite-mesure')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-pente-visite-lecture')).toBeNull()
+  })
+
+  it('disponibilité IGN illisible : l’échec est dit, « Réessayer » rend le bouton', async () => {
+    suggestionPenteDisponible.mockRejectedValueOnce(new Error('500'))
+    suggestionPenteDisponible.mockResolvedValue({ data: { disponible: true } })
+    rendre()
+    const avis = await screen.findByTestId('cal-pente-ign-lecture')
+    fireEvent.click(avis.querySelector('button'))
+    await waitFor(() => expect(screen.queryByTestId('cal-pente-ign-lecture')).toBeNull())
+    expect(await screen.findByRole('button', { name: /IGN/ })).toBeInTheDocument()
+  })
+
+  it('relecture de la conception en échec : le pan reste affiché, dit « pas à jour », avec « Réessayer »', async () => {
+    enregistrerSectionLayout.mockRejectedValueOnce({ response: { status: 409, data: {
+      detail: 'périmé', code: 'document_modifie', empreinte_courante: 'jeton-9' } } })
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('cal-pente-pan')).toHaveValue('zB'))
+    layout.mockRejectedValueOnce(new Error('500'))
+    fireEvent.click(screen.getByTestId('cal-pente-enregistrer'))
+    const avis = await screen.findByTestId('cal-pente-conception-lecture')
+    expect(avis).toHaveTextContent('pas à jour')
+    expect(screen.getByTestId('cal-pente-pan')).toHaveValue('zB')
+    fireEvent.click(avis.querySelector('button'))
+    await waitFor(() => expect(screen.queryByTestId('cal-pente-conception-lecture')).toBeNull())
   })
 })

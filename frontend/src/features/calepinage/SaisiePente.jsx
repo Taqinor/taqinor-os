@@ -5,6 +5,7 @@ import useDocumentCalepinage from './useDocumentCalepinage'
 import RetourAtelier from './atelier/RetourAtelier'
 import { RAISON_LECTURE_SEULE, lireConflit } from './conflitEcriture'
 import { messageRefus } from './commun/refusServeur'
+import AvisLectureEnEchec from './commun/AvisLectureEnEchec'
 import { demarrerCapteurs, lireInclinaison, lireVisee, arreter as arreterCapteurs } from './capteursTelephone'
 import { enregistrerPentePan } from './atelier/coque/etapes/EtapeToit.helpers'
 // Lot 22 (reprise 74ec38028) — un `type="number"` laissait un Chrome en anglais avaler la virgule (« 22,5 » lu 225).
@@ -95,6 +96,11 @@ export default function SaisiePente({
   const [visite, setVisite] = useState(null)
   const [deVisite, setDeVisite] = useState(false)
   const [orientationRetenue, setOrientationRetenue] = useState(false)
+  // Lot 69 — une lecture annexe en échec se dit, avec « Réessayer » (jamais une mesure qui manque en silence).
+  const [echecVisite, setEchecVisite] = useState(false)
+  const [essaiVisite, setEssaiVisite] = useState(0)
+  const [echecIgn, setEchecIgn] = useState(false)
+  const [essaiIgn, setEssaiIgn] = useState(0)
   // ACAL519 — mesure au téléphone : proposition « à confirmer », précision de boussole DÉCLARÉE.
   const [capteurOuvert, setCapteurOuvert] = useState(false)
   const [mesureTel, setMesureTel] = useState(null)
@@ -133,20 +139,20 @@ export default function SaisiePente({
     if (!persister || !calepinageId) return undefined
     let annule = false
     Promise.resolve(calepinageApi.calepinages.releveVisite?.(calepinageId))
-      .then((res) => { if (!annule) setVisite(mesuresDeVisite(res?.data)) })
-      .catch(() => { if (!annule) setVisite(null) })
+      .then((res) => { if (!annule) { setVisite(mesuresDeVisite(res?.data)); setEchecVisite(false) } })
+      .catch(() => { if (!annule) { setVisite(null); setEchecVisite(true) } })
     return () => { annule = true }
-  }, [calepinageId, persister])
+  }, [calepinageId, persister, essaiVisite])
 
   // CALX29 — la lecture locale qui décide si le bouton existe. Société hors
   // France ⇒ `disponible: false` ⇒ pas de bouton, pas d'appel de suggestion.
   useEffect(() => {
     let annule = false
     Promise.resolve(calepinageApi.parametres?.suggestionPenteDisponible?.())
-      .then((res) => { if (!annule) setIgnDisponible(res?.data?.disponible === true) })
-      .catch(() => { if (!annule) setIgnDisponible(false) })
+      .then((res) => { if (!annule) { setIgnDisponible(res?.data?.disponible === true); setEchecIgn(false) } })
+      .catch(() => { if (!annule) { setIgnDisponible(false); setEchecIgn(true) } })
     return () => { annule = true }
-  }, [])
+  }, [essaiIgn])
 
   // ACAL66 — la suggestion et sa décision (proposer / accepter / refuser) sont des
   // actes SERVEUR : `POST suggestions-pente/` avec le jeton d'écriture, le
@@ -369,6 +375,20 @@ export default function SaisiePente({
       <RetourAtelier calepinageId={calepinageId} />
       <div className="rounded-xl border border-border bg-card mt-6 p-6" data-testid="cal-pente">
       <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Pente de la toiture</p>
+
+      {persister && doc.etat === 'erreur' && (
+        <AvisLectureEnEchec testId="cal-pente-conception-lecture" perimee={doc.perime}
+          message="La conception n’a pas pu être lue : rien n’est enregistré." onReessayer={doc.recharger} />
+      )}
+      {echecVisite && (
+        <AvisLectureEnEchec testId="cal-pente-visite-lecture" message="Les mesures de la visite n’ont pas pu être lues."
+          onReessayer={() => { setEchecVisite(false); setEssaiVisite((n) => n + 1) }} />
+      )}
+      {echecIgn && (
+        <AvisLectureEnEchec testId="cal-pente-ign-lecture"
+          message="La disponibilité de la suggestion de pente IGN n’a pas pu être lue."
+          onReessayer={() => { setEchecIgn(false); setEssaiIgn((n) => n + 1) }} />
+      )}
 
       {persister && zones.length > 0 && (
         <label className="mt-3 block text-sm text-foreground">
