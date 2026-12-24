@@ -21,6 +21,14 @@ logger = logging.getLogger(__name__)
 _EMAIL_RE = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
 
 
+def _lu(texte):
+    """P47-01 — texte libre tel que le lecteur de la requête le lit : pour un
+    profil interne sans le droit des montants, l'expression du montant est
+    remplacée (LE point de masque de l'écran, ``core.texte_libre``)."""
+    from core.texte_libre import sans_montant
+    return sans_montant(texte or '')
+
+
 def _interventions_payload(ticket):
     """Comptes rendus des interventions liées (diagnostic + travail réalisé)."""
     rows = []
@@ -31,7 +39,7 @@ def _interventions_payload(ticket):
             # ASAV34 — nom d'intervenant, jamais l'identifiant de connexion.
             'technicien': nom_intervenant(
                 itv.technicien, ticket.company) or None,
-            'compte_rendu': itv.compte_rendu or '',
+            'compte_rendu': _lu(itv.compte_rendu),
         })
     return rows
 
@@ -79,7 +87,8 @@ def _worksheet_payload(ticket):
         rows.append({
             'libelle': champ.get('libelle', cle),
             'type': champ.get('type', 'texte'),
-            'valeur': valeurs.get(cle),
+            'valeur': (_lu(valeurs.get(cle)) if isinstance(valeurs.get(cle), str)
+                       else valeurs.get(cle)),
         })
     return {
         'modele_nom': worksheet.modele.nom,
@@ -105,6 +114,7 @@ def rapport_intervention_pdf(ticket):
         'installation_reference': (ticket.installation.reference
                                    if ticket.installation else ''),
         'equipement': equipement,
+        'description': _lu(ticket.description),
         'garantie_legale_seule': garantie_legale_seule,
         'interventions': _interventions_payload(ticket),
         'pieces': _pieces_payload(ticket),
@@ -153,7 +163,7 @@ def _chatter_payload(ticket):
             'genre': kinds.get(entree.kind, entree.kind),
             # ASAV34 — nom d'intervenant, jamais l'identifiant de connexion.
             'auteur': auteur,
-            'texte': texte,
+            'texte': _lu(texte),
             'issue': outcomes.get(entree.outcome, '') if entree.outcome else '',
             'duree_minutes': entree.duree_minutes,
         })
@@ -209,6 +219,7 @@ def fiche_synthese_ticket_pdf(ticket):
         'installation_reference': (ticket.installation.reference
                                    if ticket.installation else ''),
         'equipement': equipement,
+        'description': _lu(ticket.description),
         'cause_nom': getattr(ticket.cause, 'nom', '') or '',
         'remede_nom': getattr(ticket.remede, 'nom', '') or '',
         'categorie_nom': getattr(ticket.categorie, 'libelle', '') or '',

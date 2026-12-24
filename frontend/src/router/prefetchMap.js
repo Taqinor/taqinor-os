@@ -42,6 +42,7 @@ export const PREFETCH_MAP = {
   '/chantiers': () => import('../pages/installations/InstallationsPage'),
   // Tour 4 (T4-J1) — chargés depuis « Ma journée » tant qu'il y a du réseau.
   '/chantiers/materiel': () => import('../features/installations/ecrans/MaterielChantiers'),
+  '/interventions': () => import('../pages/interventions/InterventionsPage'),
   // ODY12 — cockpits d'app supplémentaires (copies des module.config).
   '/sav': () => import('../pages/sav/TicketsPage'),
   '/reporting': () => import('../pages/Reporting'),

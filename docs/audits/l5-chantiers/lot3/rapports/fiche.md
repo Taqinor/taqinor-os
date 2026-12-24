@@ -14,6 +14,19 @@ Branche `lane/l5ch3-fiche`. TEMPS B FAIT côté écran (fusion de `dev-l5-chanti
 
 ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantier.jsx` (hors de mes fichiers) ; lu dans le code, le premier rend `detail` et le dialogue vient de l'intercepteur. Pas de test ajouté.
 
+## Tour 7 : liste complète (24/12, verdict sur `ff56ad77f1`)
+| Point | État | Détail |
+|---|---|---|
+| T6-1 (MAJEUR) Admin Ventes | FERMÉ (`e2dfc84160`) | Voir la section suivante. |
+| T7-3 « Accès réservé » puis « 0 photo » | FERMÉ SUR LA FICHE (`599df6438d`) | Un profil sans code du module lit à qui demander ; `ChantierPhotos` n'est plus monté, donc ni appel ni compteur. Pour tout autre refus, le compteur est dans `ChantierPhotos.jsx`, pas à cette lane. |
+| T7-2 masque du fil | RIEN À CORRIGER À L'ÉCRAN | Le fil n'affiche que `titre`, `detail`, `auteur` et `vignettes` de `/fil/`. « Historique » affiche `/historique/`, une autre route : le masque doit y être posé aussi. |
+| T7-4 dossier réseau | FERMÉ À L'ÉCRAN | « Statut du dossier » lit « À renseigner » pour la valeur de départ `non_concerne`, comme « Prêt à poser » (`verdict_du_dossier`). La Réception reste au serveur (pièce `dossier_8221`, `services.py` vers 3773). |
+| T7-5 « Matériel complet » sans matériel | FERMÉ | Point acquis sans nombre : « Aucun matériel à livrer » si toute la liste est au catalogue (prestations), « Liste du matériel · à renseigner » si elle est vide, non servie ou contient une ligne libre : le serveur ne compte pas ces lignes, dire « rien à livrer » serait faux. Il sert encore `ok: true` dans ces cas (`prochaine_action._assembler`), contre la règle écrite dans `comptes_materiel`. |
+| T7-6 Interventions à 390 | FERMÉ | Une carte par intervention sous 768 px ; à 390 et 360, rien ne dépasse. |
+| T6-3 bandeau du 82 | ATTEND LE SERVEUR | `sans_nouvelle_jours` est encore dans `_CLES_LISTE_SEULEMENT` (`serializers.py`). |
+| « Planifié » écrit deux fois | AU SERVEUR | `services.changer_statut_chantier` appelle `activity.log_changes` (ligne « Statut ») puis `activity.log_passage_a_planifie` (la note). |
+| F-10 « Replanifier » à 1440 | PAS À CETTE LANE | `PlanificationPage.jsx`, lot planning. |
+
 ## Tour 7 : client opposé, Admin Ventes (24/12)
 **Cause, dans mon code** (pas le 403) : je lisais `peut_modifier: false` comme « numéro déjà filtré par le serveur ». Or le serveur ne filtre que pour le rôle Technicien (`telephone_servi_au_terrain`) ; l'Admin Ventes, le Commercial et tout profil sans écriture reçoivent aussi `peut_modifier: false`, avec le numéro. Mes phrases « FERMÉ » du tour 6 (T6-1, P46-01) étaient donc fausses pour eux.
 **Corrigé** : seul le Technicien garde ce raccourci, à son nom de rôle, comme le serveur. Garde inconnue ou illisible : boutons fermés, « Vérification du contact impossible… ».
