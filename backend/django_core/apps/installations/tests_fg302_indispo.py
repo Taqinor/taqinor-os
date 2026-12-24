@@ -66,12 +66,6 @@ MERCREDI = datetime.date(2026, 6, 3)
 VENDREDI = datetime.date(2026, 6, 5)
 SEMAINE_FIN = datetime.date(2026, 6, 7)
 
-#: Retrait marqué (migration 0146) : ces tests sont sautés tant qu'il manque.
-RETRAIT_MARQUE = any(
-    f.name == 'retiree_le' for f in IndisponibiliteRessource._meta.get_fields())
-SANS_RETRAIT_MARQUE = "champ `retiree_le` absent du modèle (migration 0146)"
-
-
 # ── Gardes de validation MODÈLE ───────────────────────────────────────────────
 
 class TestIndispoGuards(TestCase):
