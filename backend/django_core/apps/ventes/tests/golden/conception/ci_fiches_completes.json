@@ -2,7 +2,7 @@
  "champs_devis": {
   "devise": "MAD",
   "echeancier": null,
-  "electrical_design_hash": "940376ba62e29912b3bbba2c2d1a82c4f20587200867fd684680518a0dd21f54",
+  "electrical_design_hash": "501a8674c3a758be53e131b4fbace8041ea05d58dd5be664f1d5257e9bb9213b",
   "is_active": true,
   "layout_hash": null,
   "mode_installation": "commercial",
@@ -27,7 +27,7 @@
    {
     "designation": "Câble solaire Nexans H1Z2Z2-K 1000 V DC (2 conducteurs par paire descendante MPPT, + et −) 6,0 mm²",
     "quantite": 240.0,
-    "spec": "chute de tension 0,61 % (cible 1,5 %), Iz 70 A, critère dimensionnant : section minimale DC de 6 mm² retenue"
+    "spec": "chute de tension 0,41 % (cible 1,5 %), Iz 70 A, critère dimensionnant : section minimale DC de 6 mm² retenue"
    },
    {
     "designation": "Câble AC U-1000 R2V cuivre (3P + N + T, triphasé) 16,0 mm²",
@@ -42,7 +42,7 @@
    {
     "designation": "QDC1 — Interrupteur-sectionneur DC en amont de l'onduleur",
     "quantite": 1,
-    "spec": "1000 V DC, 36 A ; UTE C 15-712-1 §5.4 / IEC 62548 §5.3 — l'onduleur doit pouvoir être isolé de son champ en charge"
+    "spec": "1000 V DC, 18 A ; UTE C 15-712-1 §5.4 / IEC 62548 §5.3 — l'onduleur doit pouvoir être isolé de son champ en charge"
    },
    {
     "designation": "QAC1 — Disjoncteur AC tétrapolaire courbe C",
@@ -82,7 +82,7 @@
   ],
   "cables": [
    {
-    "chute_pct": 0.61,
+    "chute_pct": 0.41,
     "liaison": "Câble solaire Nexans H1Z2Z2-K 1000 V DC (2 conducteurs par paire descendante MPPT, + et −)",
     "longueur_m": 30.0,
     "nb_conducteurs": 8,
@@ -102,62 +102,42 @@
    {
     "conforme": true,
     "mppt": 1,
-    "nb_modules": 13,
+    "nb_modules": 20,
     "pan": 1,
-    "vmp_chaud_v": 449.8,
-    "vmp_froid_v": 566.8,
-    "voc_froid_v": 670.8
-   },
-   {
-    "conforme": true,
-    "mppt": 1,
-    "nb_modules": 13,
-    "pan": 1,
-    "vmp_chaud_v": 449.8,
-    "vmp_froid_v": 566.8,
-    "voc_froid_v": 670.8
+    "vmp_chaud_v": 692.0,
+    "vmp_froid_v": 872.0,
+    "voc_froid_v": 1032.0
    },
    {
     "conforme": true,
     "mppt": 2,
-    "nb_modules": 13,
+    "nb_modules": 20,
     "pan": 1,
-    "vmp_chaud_v": 449.8,
-    "vmp_froid_v": 566.8,
-    "voc_froid_v": 670.8
-   },
-   {
-    "conforme": true,
-    "mppt": 2,
-    "nb_modules": 13,
-    "pan": 1,
-    "vmp_chaud_v": 449.8,
-    "vmp_froid_v": 566.8,
-    "voc_froid_v": 670.8
+    "vmp_chaud_v": 692.0,
+    "vmp_froid_v": 872.0,
+    "voc_froid_v": 1032.0
    },
    {
     "conforme": true,
     "mppt": 3,
-    "nb_modules": 13,
+    "nb_modules": 19,
     "pan": 1,
-    "vmp_chaud_v": 449.8,
-    "vmp_froid_v": 566.8,
-    "voc_froid_v": 670.8
+    "vmp_chaud_v": 657.4,
+    "vmp_froid_v": 828.4,
+    "voc_froid_v": 980.4
    },
    {
     "conforme": true,
     "mppt": 4,
-    "nb_modules": 13,
+    "nb_modules": 19,
     "pan": 1,
-    "vmp_chaud_v": 449.8,
-    "vmp_froid_v": 566.8,
-    "voc_froid_v": 670.8
+    "vmp_chaud_v": 657.4,
+    "vmp_froid_v": 828.4,
+    "voc_froid_v": 980.4
    }
   ],
   "conformite": {
    "alertes": [
-    "entrée MPPT 1 : 2 chaînes en parallèle → Imp cumulé 34,0 A > courant d'entrée admissible 30,0 A (Isc cumulé 36,0 A) — écrêtage permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges",
-    "entrée MPPT 2 : 2 chaînes en parallèle → Imp cumulé 34,0 A > courant d'entrée admissible 30,0 A (Isc cumulé 36,0 A) — écrêtage permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges",
     "quantités de fixation non sourcées : renseignez la règle de bordereau de votre système de pose"
    ],
    "bloquants": [],
@@ -189,28 +169,27 @@
    "borne haute — Vmp à froid 43,60 V par module, haut de plage MPPT 1000,0 V : 22 modules au plus",
    "borne basse — Vmp à chaud 34,60 V par module, bas de plage MPPT 200,0 V : 6 modules au moins",
    "borne basse — tension de démarrage onduleur 200,0 V : 6 modules au moins",
-   "pan « Toiture » (azimut 0°, inclinaison 0°) : 78 modules → 6 chaîne(s) de 13 modules sur l'entrée MPPT 1, 2, 3, 4",
-   "6 chaîne(s) au total, 55,38 kWc raccordés en chaîne",
-   "Voc à froid de la plus longue chaîne 670,8 V, sous la tension maximale onduleur 1100,0 V",
-   "Vmp à chaud de la plus courte chaîne 449,8 V, au-dessus du bas de plage MPPT 200,0 V",
+   "pan « Toiture » (azimut 0°, inclinaison 0°) : 40 modules → 2 chaîne(s) de 20 modules sur l'entrée MPPT 1, 2",
+   "pan « Toiture » (azimut 0°, inclinaison 0°) : 38 modules → 2 chaîne(s) de 19 modules sur l'entrée MPPT 3, 4",
+   "4 chaîne(s) au total, 55,38 kWc raccordés en chaîne",
+   "Voc à froid de la plus longue chaîne 1032,0 V, sous la tension maximale onduleur 1100,0 V",
+   "Vmp à chaud de la plus courte chaîne 657,4 V, au-dessus du bas de plage MPPT 200,0 V",
    "Isc module 18,00 A, Imp module 17,00 A — courant d'entrée MPPT admissible 30,0 A",
    "1 onduleur(s) de 50,0 kW = 50,0 kW AC",
    "ratio DC/AC = 1,11 — borne usuelle 1,35, alerte au-delà de 1,50",
    "ratio AC/DC = 0,90 — fourchette 0,75-1,00",
    "protection PDC1 — Parafoudre DC Type 2 (coffret de chaînes) : 1000 V DC, In 20 kA, Up ≤ 4 kV, quantité 1 (UTE C 15-712-1 — liaison DC de 30,0 m au-dessus du seuil de 10 m)",
-   "protection QDC1 — Interrupteur-sectionneur DC en amont de l'onduleur : 1000 V DC, 36 A, quantité 1 (UTE C 15-712-1 §5.4 / IEC 62548 §5.3 — l'onduleur doit pouvoir être isolé de son champ en charge)",
+   "protection QDC1 — Interrupteur-sectionneur DC en amont de l'onduleur : 1000 V DC, 18 A, quantité 1 (UTE C 15-712-1 §5.4 / IEC 62548 §5.3 — l'onduleur doit pouvoir être isolé de son champ en charge)",
    "protection QAC1 — Disjoncteur AC tétrapolaire courbe C : 80 A / 400 V, quantité 1 (NF C 15-100 §433.1 — Ib ≤ In : Ib = 72,2 A pour 50,0 kW en triphasé 400 V, calibre normalisé immédiatement supérieur)",
    "protection PAC1 — Parafoudre AC Type 2 triphasé : In 20 kA, Up ≤ 1,5 kV, quantité 1 (NF C 15-100 §534 — parafoudre à l'origine de l'installation AC (coordination avec le parafoudre DC côté champ))",
    "protection DDR1 — Interrupteur différentiel type A : 300 mA, 80 A, quantité 1 (NF C 15-100 §411.5 / §531.2 — en régime TT la protection contre les contacts indirects repose sur un différentiel ; type A car un onduleur PV peut injecter une composante continue (IEC 62109))",
    "protection ARM1 — Coffret de protection AC/DC (tableau) : IP65, 2 organe(s) DC + 3 organe(s) AC, quantité 1 (NF C 15-100 §512.2 — organes de protection réunis dans une enveloppe unique adaptée aux conditions d'installation)",
    "protection T2 — Liaison équipotentielle des masses (structure, cadres modules, coffrets) : 6 mm² Cu minimum, quantité 1 (UTE C 15-712-1 / NF C 15-100 §542.4 — toutes les masses métalliques du champ sont reliées à la même barrette de terre)",
-   "câble W1 — Câble solaire Nexans H1Z2Z2-K 1000 V DC (2 conducteurs par paire descendante MPPT, + et −) : 6,0 mm² sur 30,0 m, Ib 22,5 A, In sans objet, Iz 70,0 A, chute de tension 0,61 % pour une cible de 1,5 % (critère dimensionnant : section minimale DC de 6 mm² retenue)",
+   "câble W1 — Câble solaire Nexans H1Z2Z2-K 1000 V DC (2 conducteurs par paire descendante MPPT, + et −) : 6,0 mm² sur 30,0 m, Ib 22,5 A, In sans objet, Iz 70,0 A, chute de tension 0,41 % pour une cible de 1,5 % (critère dimensionnant : section minimale DC de 6 mm² retenue)",
    "câble W2 — Câble AC U-1000 R2V cuivre (3P + N + T, triphasé) : 16,0 mm² sur 15,0 m, Ib 72,2 A, In 80,0 A, Iz 88,0 A, chute de tension 0,54 % pour une cible de 1,0 % (critère dimensionnant : échauffement (Iz))",
-   "Règle examinée, sans objet — fusibles de chaîne non exigés : 2 chaîne(s) en parallèle au maximum, le seuil est de 3 (IEC 62548 §7.3.3)",
+   "Règle examinée, sans objet — fusibles de chaîne non exigés : 1 chaîne(s) en parallèle au maximum, le seuil est de 3 (IEC 62548 §7.3.3)",
    "Règle examinée, sans objet — prise de terre non fournie par défaut (réputée déjà en place chez le client) — continuité de terre existante à vérifier, ≤ 100 Ω (NF C 15-100 §542) ; piquet et barrette de coupure en service en sus si absente",
-   "bordereau : 11 ligne(s) de fournitures et quantités",
-   "Alerte — entrée MPPT 1 : 2 chaînes en parallèle → Imp cumulé 34,0 A > courant d'entrée admissible 30,0 A (Isc cumulé 36,0 A) — écrêtage permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges",
-   "Alerte — entrée MPPT 2 : 2 chaînes en parallèle → Imp cumulé 34,0 A > courant d'entrée admissible 30,0 A (Isc cumulé 36,0 A) — écrêtage permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges"
+   "bordereau : 11 ligne(s) de fournitures et quantités"
   ],
   "parametres": {
    "ac_m": 15.0,
@@ -227,7 +206,7 @@
     "repere": "PDC1"
    },
    {
-    "calibre": "1000 V DC, 36 A",
+    "calibre": "1000 V DC, 18 A",
     "cote": "dc",
     "designation": "Interrupteur-sectionneur DC en amont de l'onduleur",
     "quantite": 1,
@@ -273,6 +252,7 @@
   "ratio_dc_ac": 1.108,
   "schema_version": 2,
   "source_entree": {
+   "chaines": "devis",
    "longueurs": "defaut",
    "regime": "defaut",
    "temperatures": "defaut"
