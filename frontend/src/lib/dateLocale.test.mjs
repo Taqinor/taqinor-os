@@ -57,3 +57,16 @@ test('R44-6 / ACAL1233 — l’échéance d’une tâche ne recule pas d’un jo
     else process.env.TZ = ancien
   }
 })
+
+test('LOT69 — dateMaroc / dateHeureMaroc : le même instant donne le même texte quel que soit le fuseau du poste (TZ)', async () => {
+  const { dateMaroc, dateHeureMaroc } = await import('./format.js')
+  // 23:30 UTC le 24/12/2026 : déjà le 25 à Paris, encore le 24 au Maroc (GMT depuis le 20/09/2026).
+  assert.equal(dateMaroc('2026-12-24T23:30:00Z'), '24/12/2026')
+  assert.equal(dateHeureMaroc('2026-12-24T23:30:00Z'), '24/12/2026 23:30')
+  // Avant le retour à GMT : UTC+1.
+  assert.equal(dateMaroc('2026-09-18T23:30:00Z'), '19/09/2026')
+  // Un jour pur (sans heure) reste ce jour, même sur un poste à l'ouest de Greenwich.
+  assert.equal(dateMaroc('2026-12-24'), '24/12/2026')
+  assert.equal(dateMaroc(null), '—')
+  assert.equal(dateMaroc('illisible'), '—')
+})

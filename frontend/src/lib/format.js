@@ -247,6 +247,15 @@ export function dateHeureMaroc(value, options = {}) {
 }
 
 /**
+ * LOT69 — `formatDate` à l'heure du Maroc : le JOUR d'un instant tel que le serveur et les documents l'écrivent,
+ * jamais celui du poste (un instant de 23:30 UTC est « demain » à Paris, « hier » un jour pur lu à New York).
+ */
+export function dateMaroc(value, options = {}) {
+  const d = asDate(value)
+  return d ? formatDate(d, { ...options, timeZone: fuseauMaroc(d) }) : '—'
+}
+
+/**
  * VX30 — « il y a X min/h » relatif, extrait de TicketsPage.jsx en util
  * partagé (bandeau de fraîcheur du mur de flotte + chatter tickets). Sous 1
  * min « à l'instant », sous 60 min en minutes, sous 24 h en heures arrondies,
