@@ -82,6 +82,7 @@
   background: var(--ch-surface);
   box-shadow: var(--ch-ombre-posee);
 }
+.chantiers-v2 .ch-toit__liste[data-a-venir] strong { color: color-mix(in srgb, var(--ch-texte-1) 86%, var(--ch-surface)); }
 .chantiers-v2 .ch-toit__liste[data-a-venir] {
   border: 1.5px dashed color-mix(in srgb, var(--ch-navy) 20%, transparent);
   background: color-mix(in srgb, var(--ch-surface) 50%, transparent); box-shadow: none; color: var(--ch-texte-2);
@@ -232,7 +233,7 @@
 .chantiers-v2 .ch-toit__tuile[data-etat='suivante'] > svg { width: 18px; height: 18px; }
 /* En file : la pastille en haut à gauche, le libellé et « à envoyer » dessous (jamais sous la pastille). */
 .chantiers-v2 .ch-toit__tuile[data-etat='en-file'] { justify-content: flex-end; gap: 0; padding-bottom: 3px; border-style: solid; border-color: var(--ch-or); }
-.chantiers-v2 .ch-toit__tuile small { font-size: 13px; font-weight: 700; line-height: 14px; color: var(--ch-or-texte); }
+.chantiers-v2 .ch-toit__tuile small { font-size: 13px; font-weight: 700; line-height: 14px; color: color-mix(in srgb, var(--ch-or-texte) 62%, var(--ch-texte-1)); }
 .chantiers-v2 .ch-toit__case {
   display: flex;
   align-items: center;
