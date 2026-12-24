@@ -113,7 +113,7 @@ function estMesure(v: unknown): v is number {
 }
 
 const fmt1 = (n: number): string =>
-  n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 
 /**
  * E110-9 — la valeur d'un CHAMP en mètres : TOUTES ses décimales, virgule française. Ces champs

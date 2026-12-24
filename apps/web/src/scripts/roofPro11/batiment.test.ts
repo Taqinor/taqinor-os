@@ -713,3 +713,11 @@ describe('E110-9 — le relevé d’acrotère tient après un geste voisin', () 
     expect(releve(ctx)).toBe(0.5);
   });
 });
+
+// W3a — la phrase dit la valeur SAISIE (2 décimales utiles), et un total qui tombe juste avec elle.
+describe('W3a — la phrase des étages ne ré-arrondit pas la saisie', () => {
+  it('3 étages de 6,25 m = 18,75 m ; la hauteur saisie 6,25 m se dit « 6,25 »', () => {
+    expect(mentionEtages({ etages: 3, hauteurEtageM: 6.25 } as never)).toContain('3 étage(s) × 6,25 m = 18,75 m');
+    expect(hauteurExtrusion({ hauteurM: 6.25, source: 'relevé' } as never).mention).toBe('Hauteur saisie : 6,25 m (relevé).');
+  });
+});
