@@ -26,7 +26,8 @@ export interface GesteReglage {
 const CHAMPS_DE_RETRAIT: Record<keyof PerimeterSetbacks, string> = {
   lateralM: 'rp9-setback-lateral', extremityM: 'rp9-setback-extremity', parapetM: 'rp9-setback-parapet', jointM: 'rp9-setback-joint',
 };
-const PUCES = ['family', 'tilt', 'orient', 'azimuth', 'margin', 'pitch', 'facing', 'rooftype', 'orient-ombre', 'variant'].map((d) => `[data-${d}]`);
+// Lot 69 — `forme` : une tuile « Forme du toit » (Plat, 1 pan, découpes) est un geste annulable, avec la pose qu'elle retire.
+const PUCES = ['family', 'tilt', 'orient', 'azimuth', 'margin', 'pitch', 'facing', 'rooftype', 'forme', 'orient-ombre', 'variant'].map((d) => `[data-${d}]`);
 const COMMANDES = ['rp9-need-minus', 'rp9-need-plus', 'rp9-need-input', 'rp9-cible-kwh', ...Object.values(CHAMPS_DE_RETRAIT), 'rp9-overhang-input',
   'rp9-tilt-range', 'rp9-tilt-reco', 'rp9-pitch-range', 'rp9-facing-range', 'rp9-optimum', 'rp9-optimum-apply', 'rp9-ew-ridge', 'rp9-ew-gap',
   'rp9-priorite-remplissage', 'rp9-pan-existant', 'rp9-pan-annee'].map((id) => `#${id}`);

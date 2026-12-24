@@ -69,18 +69,12 @@ const NOM = 'calepinage_documents'
 
 // ACAL2174 — les états servis de la préparation du rapport, lus dans le même échantillon que le serveur.
 const preparation = () => documentContrat(APP, 'rapport_etude').preparation
-const reponseEnCours = () => ({ status: preparation().en_cours.statut,
-  data: new Blob([JSON.stringify(preparation().en_cours.corps)]), headers: {} })
-const documentDe = (variante, code) =>
-  exempleContrat(APP, NOM, variante).documents.find((d) => d.code === code)
+const reponseEnCours = () => ({ status: preparation().en_cours.statut, data: new Blob([JSON.stringify(preparation().en_cours.corps)]), headers: {} })
+const documentDe = (variante, code) => exempleContrat(APP, NOM, variante).documents.find((d) => d.code === code)
 
-const servirInventaire = (variante = 'exemple') => {
-  calepinageApi.calepinages.documents.mockResolvedValue(reponseContrat(APP, NOM, variante))
-}
+const servirInventaire = (variante = 'exemple') => calepinageApi.calepinages.documents.mockResolvedValue(reponseContrat(APP, NOM, variante))
 
-const rendre = (calepinageId = 1) => render(
-  <MemoryRouter><PanneauDocuments calepinageId={calepinageId} /></MemoryRouter>,
-)
+const rendre = (calepinageId = 1) => render(<MemoryRouter><PanneauDocuments calepinageId={calepinageId} /></MemoryRouter>)
 
 beforeEach(() => { vi.clearAllMocks() })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
@@ -1061,6 +1055,12 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(droite).toHaveTextContent('Ces documents ne sont pas le devis : le devis du client, avec ses prix, est un document à part.')
     expect(droite.textContent).not.toContain('prépare ce devis')
     expect(droite.querySelectorAll('[data-vignette]')).toHaveLength(6) // cinq cartes + la feuille de l'aperçu
+    // lot 69 (ACAL1307) — la pièce DXF choisie dit pourquoi elle n’a pas d’aperçu et quoi ouvrir à la place
+    await userEvent.setup().click(within(droite).getByRole('button', { name: 'Plan au format DXF' }))
+    const dxf = within(droite).getByTestId('cal-docs-colonne-apercu')
+    expect(dxf).toHaveTextContent('Pas d’aperçu : un fichier DXF s’ouvre dans un logiciel de dessin')
+    expect(dxf).toHaveTextContent('ouvrez « Plan de pose pour l’équipe »')
+    expect(within(dxf).queryByRole('button', { name: 'Aperçu' })).toBeNull()
   })
 
   it('ACAL1931 : inventaire des plans illisible — les cinq cartes restent, les pièces de sorties grisées avec leur motif', async () => {

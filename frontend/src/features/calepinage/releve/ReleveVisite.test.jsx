@@ -1042,6 +1042,15 @@ describe('Relevé de visite — la pente est celle du PAN, lue comme l’atelier
     expect(screen.getByTestId('releve-pente-bouton')).toHaveTextContent('Mesurer')
   })
 
+  it('lot 69 (ACAL1313) — un pan « Toit plat » n’a pas de pente à mesurer : bouton inactif, phrase dite, rien écrit sur le pan', async () => {
+    avecZone({ roofType: 'flat', pitchDeg: 22 })
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('releve-pente-valeur')).toHaveTextContent('Toit plat'))
+    expect(screen.getByTestId('releve-pente-bouton')).toBeDisabled()
+    expect(screen.getByTestId('releve-pente-aide')).toHaveTextContent('Toit plat : ce pan n’a pas de pente à saisir.')
+    expect(screen.queryByTestId('releve-pente-main')).toBeNull()
+  })
+
   it('un pan en pente sans provenance : « à confirmer » + l’aide « valeur de départ » ; tapée = « saisie à la main »', async () => {
     avecZone({ roofType: 'pitched', pitchDeg: 22 })
     rendre()
