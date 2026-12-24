@@ -13,8 +13,17 @@ La DÉTECTION n'est pas recopiée ici : c'est celle des actes
 et le Responsable le lisent entier."""
 MENTION = '[montant réservé au bureau]'
 
-#: Les clés de texte libre masquées dans une réponse sérialisée.
-CLES = ('description', 'resolution', 'body', 'old_value', 'new_value')
+#: Les clés de texte LIBRE masquées dans une réponse sérialisée (réserve,
+#: trace, chantier, intervention, note dictée, consommation, photo, retour
+#: d'outil, re-vérification, ticket SAV né d'une réserve).
+CLES = ('description', 'resolution', 'body', 'old_value', 'new_value',
+        'notes', 'mes_pv_notes', 'acces_instructions', 'motif_annulation',
+        'compte_rendu', 'transcript', 'transcription', 'justification',
+        'caption', 'note', 'observations', 'commentaire', 'commentaire_ecart',
+        'resume_resolution')
+
+REFUS_REECRITURE = ("Ce texte contient un montant réservé au bureau : "
+                    "demandez au bureau de le modifier.")
 
 
 def lecteur(user=None):
@@ -27,14 +36,18 @@ def lecteur(user=None):
 
 
 def masque(user=None):
-    """Faut-il masquer pour ce lecteur ? Oui pour un compte CONNECTÉ qui ne
-    voit pas les montants de vente. Hors requête (tâche, commande) et pour une
-    lecture publique sans compte (le client, par son lien), rien n'est touché :
-    ces voies ont leurs propres règles."""
+    """Faut-il masquer pour ce lecteur ? Oui pour un compte INTERNE connecté
+    qui ne voit pas les montants de vente. Rien n'est touché hors requête
+    (tâche, commande), pour une lecture publique sans compte, ni pour le
+    client connecté au portail, qui lit sa propre réserve en entier (décision
+    de l'orchestrateur)."""
     from .prochaine_action import voit_montants_vente
     user = lecteur(user)
-    return bool(user is not None and getattr(user, 'is_authenticated', False)
-                and not voit_montants_vente(user))
+    if user is None or not getattr(user, 'is_authenticated', False):
+        return False
+    interne = getattr(type(user), 'PORTEE_INTERNE', 'interne')
+    return (getattr(user, 'portee', interne) == interne
+            and not voit_montants_vente(user))
 
 
 def sans_montant(texte, user=None):
@@ -62,3 +75,32 @@ class SansMontantMixin:
             donnees['retrait'] = dict(
                 retrait, motif=sans_montant(retrait['motif'], user))
         return donnees
+
+
+def _porte_la_mention(valeur, profondeur=0):
+    if isinstance(valeur, str):
+        return MENTION in valeur
+    if isinstance(valeur, dict):
+        valeur = list(valeur.values())
+    if isinstance(valeur, (list, tuple)) and profondeur < 5:
+        return any(_porte_la_mention(v, profondeur + 1) for v in valeur)
+    return False
+
+
+def refuser_reecriture(corps, user=None):
+    """ÉCRITURE (décision de l'orchestrateur) — un texte masqué ne se réécrit
+    jamais par-dessus l'original : quand le corps reçu d'un profil sans le
+    droit porte la mention neutre, 409 en clair, rien n'est écrit."""
+    if masque(user) and _porte_la_mention(corps):
+        from core.conflit_etat import ConflitEtat
+        raise ConflitEtat({'detail': REFUS_REECRITURE, 'code': 'montant_reserve_au_bureau'})
+
+
+class EcritureSansMentionMixin:
+    """Vue DRF — toute écriture passe par ``refuser_reecriture`` (un seul
+    point de passage, après les permissions de la vue)."""
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if request.method in ('POST', 'PUT', 'PATCH'):
+            refuser_reecriture(request.data, request.user)

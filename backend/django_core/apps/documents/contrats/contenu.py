@@ -28,7 +28,7 @@ from . import types as T
 # Les textes personnalisés (gabarits, alignement, validation) vivent dans
 # ``gabarits`` : services, sélecteurs et tests les importent de là.
 from .gabarits import (
-    A_PRECISER, FORME_ARTICLE, ZERO, _SEPARATEURS, _d, _date, _en_base,
+    A_PRECISER, FORME_ARTICLE, ZERO, _d, _date, _en_base,
     _forme_stockee, _rendre_article, articles_en_jetons, compacter_articles,
     compacter_quitus, message_masques, noms_reperes, quitus_en_jetons,
     rendre_jetons, resoudre_articles, resoudre_paragraphes, texte_litteral,
@@ -875,18 +875,11 @@ def _dater_garanties(garanties, depart):
 
 # ── Montants figés (refus ``montant_fige`` à l'émission) ────────────────────
 
-_MONTANT_DH = re.compile(
-    rf'(?<![\w,.])(\d{{1,3}}(?:[{_SEPARATEURS}]\d{{3}})+|\d+)(?:[,.](\d{{1,2}}))?'
-    rf'[{_SEPARATEURS}]*(?:DH|MAD|dirhams?|درهم)(?![A-Za-z])', re.IGNORECASE)
-
-
 def montants_du_texte(texte):
-    """Les montants en dirhams écrits dans un texte (Decimal au centime)."""
-    sortie = []
-    for m in _MONTANT_DH.finditer(str(texte or '')):
-        entier = re.sub(f'[{_SEPARATEURS}]', '', m.group(1))
-        sortie.append(_q(Decimal(f'{entier}.{m.group(2) or "0"}')))
-    return sortie
+    """Les montants en dirhams écrits dans un texte (Decimal au centime) —
+    par LA détection des montants écrits (``montants_ecrits``)."""
+    from .montants_ecrits import montants_en_dirhams
+    return [_q(m) for m in montants_en_dirhams(texte)]
 
 
 def montants_figes(acte, lecture=None):
@@ -1427,6 +1420,7 @@ def _construire(acte, langue='fr', lecture=None, *, avec_modele=True,
                            acte.surcharges_ar or {})
     F.reserves_du_chantier(contenu, lecture)
     F.date_de_pose_relue(contenu, lecture, langue)
+    F.faits_de_reception(contenu)
     # Le contexte APRÈS les personnalisations de l'acte : {modalites_paiement}
     # et {garantie_installation} disent ce que disent l'encadré et le
     # tableau du même document (M4).

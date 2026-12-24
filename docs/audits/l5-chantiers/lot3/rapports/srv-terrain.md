@@ -40,6 +40,74 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+
+
+
+## EN TÊTE — Tour 6, écran Réception : RC6-1 (le PV n'affirme que ce qui est daté ou coché) et RC6-4 (mode lecture)
+
+### RC6-1 — fait. Chaque affirmation suit SA donnée (français et arabe)
+
+Donnée posée par `faits_chantier.faits_de_reception` dans `contenu.options` du PV de réception (deux clés NEUVES au contrat `acte_contractuel.json`, exemple du PV) : `mise_en_service_datee`, `notices_remises`.
+
+| Document | Phrase affirmative | Donnée qui la prouve | Sans la donnée |
+|---|---|---|---|
+| PV réception, chapeau | « Les travaux sont terminés et votre installation fonctionne. » | date de mise en service du PV portée | chapeau sans cette phrase (« En signant, vous constatez… que le travail prévu au contrat a été réalisé ») — **corrigé** |
+| PV réception, article « Ce que vaut la réception » | « …conforme à ces documents **et fonctionne** » | date de mise en service portée | « …conforme à ces documents, et qu'il n'a constaté… » — **corrigé** |
+| PV réception, même article | « Les notices et les fiches techniques sont remises au Client ce jour » | case « J'ai reçu les notices… » COCHÉE | phrase non imprimée ; reste « Le certificat de garantie récapitulatif est remis… avec l'acte de clôture » — **corrigé** |
+| PV réception, carte « Mise en service » | la date | date portée | « Date à porter » (déjà ainsi) |
+| PV réception, cases « Ce que nous avons vérifié ensemble » | cinq constats | chaque case, cochée ou non, s'imprime dans son état (déjà ainsi) | case vide |
+| PV réception, « avec / sans réserves », délai de levée | état des réserves | réserves ouvertes du chantier + lignes écrites (tours 4-5) | « sans réserve » seulement sans aucune réserve |
+| PV réception, article « Solde » | « reconnaît devoir {somme} » | reste à payer de la vente (source unique) | somme à zéro : dit zéro |
+| PV réception, « Les garanties commencent ce jour » | la signature du PV elle-même | — (effet de l'acte, pas un fait du chantier) | inchangé |
+| PV réception, « a achevé les travaux… conforme » | ce que le client RECONNAÎT en signant (objet de l'acte) | — | inchangé |
+| Acte de livraison, « La pose est programmée dès l'encaissement » | pose NON commencée | — | non imprimée dès que la pose est commencée ou faite (P45-04) |
+| Acte de livraison, « Pose le X » / « Pose commencée le X » / « Date de pose à convenir » | date de pose réelle, premier jour réel, état du chantier | — | « Pose commencée » sans date si pose lancée (P45-04) |
+| Acte de livraison, cases de constat (conforme, colis fermés, entreposé) | chaque case | — | case vide (déjà ainsi) |
+| Acte de livraison, « Rien n'est à payer à la livraison » / « sommes dues… » | paiements encaissés de la vente (variante de l'acte) | — | la variante suit les encaissements (refus d'émission sinon, code `tranche_reglee`) |
+| Acte de livraison, « Le Client reconnaît avoir reçu le matériel listé ci-dessus » | objet de l'acte, la liste imprimée | — | inchangé |
+
+- Test sans base : `test_pv_de_reception_n_affirme_que_ce_qui_est_date_ou_coche` — les quatre combinaisons (date portée ou non × case notices cochée ou non), une AUTRE case cochée ne prouvant rien, en français et en arabe, sur le PV RENDU.
+- LIMITES : un article « Ce que vaut la réception » PERSONNALISÉ (modèle de la société ou acte) garde le texte tapé, la condition ne s'y applique pas ; un acte déjà émis garde son texte figé ; la case « notices » se reconnaît au mot « notices » de son texte (un constat réécrit sans ce mot ne prouve plus la remise : la phrase n'est alors pas imprimée, jamais l'inverse).
+
+### RC6-4 — le mode LECTURE est poussé depuis le tour précédent ; il n'est PAS branché, et ce n'est pas dans mes fichiers
+
+- `documents/contrats/services.texte_sans_montant(texte, langue='fr', mention=None, expression=False)` : `expression=True` ne remplace que l'expression du montant (« Onduleur à refixer, retenue de [montant réservé au bureau] »). Test sans base vert.
+- Le lecteur du technicien, `installations/texte_libre.py:58` (session « serveur règles »), appelle encore `texte_sans_montant(texte, mention=MENTION)` : ligne entière. Il faut y ajouter `expression=True`.
+- Je ne l'ai PAS fait à sa place, pour une raison précise : son test `tests_p45_montants_reserves.py:39-41` attend la ligne entière remplacée, et sa garde `refuser_reecriture` (refus d'enregistrer un texte qui contient la mention) est écrite pour ce mode ; changer l'appel sans revoir les deux casserait sa CI et peut-être sa garde. À faire par elle : l'argument, l'attente du test, et relire `refuser_reecriture` avec une mention au milieu d'une phrase.
+
+## EN TÊTE — CI rouge (tête 3d3e6c5a89) : trois tests sur `equipe` de la page du client — trace et correction
+
+- **Trace, lue ligne à ligne.** `test_technicien_nomme_au_client_jamais_un_compte` : `public_views` → `nom_public(interv.technicien)` ; `suivi_client._equipe_montree` → `_prenom(chef)` → `nom_public`. Depuis MON commit PC5-03 (« une seule règle du prénom affichable »), `nom_public` appelle `tire_de_l_identifiant` : compte SANS nom de famille dont le prénom est le début de l'identifiant → aucun nom. Le chef du jeu de données de la classe était exactement ce cas : prénom « Hamza », identifiant `hamza.connexion`, PAS de nom de famille. D'où `None` aux trois endroits (l.451, l.164, l.123). Ce n'est ni la fenêtre du lien, ni le masque de texte libre (il ne passe sur aucun prénom), ni le pli de la fiche.
+- **Le code n'est PAS faux : c'est la règle demandée.** Le cas vu à l'écran (verdict `verdicts-5/PageClient.md`, PC5-03) est le compte `rev_solo`, prénom « Rev », sans nom : même forme que « Hamza » / `hamza.connexion`. Aucune règle ne peut refuser l'un et servir l'autre. Critique M3 du tour 5 (« Hkarim » / `hkarim.benali`) : même forme encore.
+- **Ce qui est recalé, et la décision qui le porte : PC5-03 (décision de l'orchestrateur, tour 5 : « sans prénom réellement saisi, aucun nom ; votre équipe »).** Je n'ai changé AUCUNE attente : le JEU DE DONNÉES de `SuiviClientTests` donne maintenant un nom de famille au chef (« Hamza Alami », identifiant `hamza.connexion` gardé pour prouver qu'il ne sort jamais). Les trois tests attendent toujours « Hamza » et l'effectif. Ajouts : le nom de famille n'est jamais sur la page publique ; le cas « Hamza » sans nom de famille est épinglé → aucun nom.
+- **À TRANCHER si la règle paraît trop dure** : tout technicien dont le compte n'a pas de nom de famille et dont l'identifiant commence par son prénom devient « votre équipe » pour le client. Remède côté bureau : saisir le nom de famille sur le compte. Autre règle possible (à décider, pas faite) : ne refuser que le prénom ÉGAL à l'identifiant entier — mais « Rev » / `rev_solo` repasserait.
+- Tests en base : NON lancés ici.
+
+## EN TÊTE — Cochage à l'aveugle (tour 5) : deux preuves refaites, comportement inchangé
+
+Deux tests EN BASE ajoutés, NON lancés ici (ni Docker ni base de test) : la prochaine CI dit s'ils passent. Aucun code de production changé.
+
+- **ACHT1508 — signature jamais sur la page publique.** `tests_suivi_client…test_acht1508_signature_presente_au_bureau_absente_de_toute_reponse_publique` : l'acte de réception EST signé (tracé enregistré) et le chantier porte aussi un tracé ; l'image est PRÉSENTE au bureau avec le droit (`GET chantiers/<id>/reception/`, `signature.image`) et ABSENTE de la porte publique comme de l'aperçu « ce que voit le client » (ni `data:image`, ni le tracé, ni le nom du signataire). L'ancienne ligne (chantier non signé, `tests_suivi_client.py:169`) reste, elle ne prouvait rien seule.
+- **ACHT1514 — tranche « pose » avec un VRAI échéancier.** `tests_adoc172_jalons_statut…test_acht1514_installe_rend_la_tranche_de_pose_exigible_vrai_echeancier` : devis industriel (tranches réelles commande / livraison du matériel / mise en service / réception définitive), aucun état de vente simulé. « Installé » → jalon de pose atteint, clé `mise_en_service`, tranche due ; recul → plus due ; ré-avancer → due une seule fois, même jalon.
+  - RISQUE DIT : ce test s'appuie sur l'échéancier par défaut du mode industriel lu par le VRAI `etat_vente` ; je n'ai pas pu l'exécuter. S'il échoue à sa première assertion (`mise_en_service` absent des échéances à venir), c'est le jeu de données du test (devis de la classe) qui ne produit pas cet échéancier, pas la règle.
+- **Texte périmé « aucune migration » (il y a la 0148)** : il n'est dans AUCUN de mes fichiers ni de mes commits (recherche faite). Il est dans le rapport d'une autre session, `docs/audits/l5-chantiers/lot3/rapports/srv-regles.md:7` (« ACHT1514 — AUCUNE migration »). Non touché : ce n'est pas mon rapport.
+
+## EN TÊTE — PRIORITÉ « aucun montant visible sans le droit » : la détection refaite, deux modes, signature finale
+
+Verdict PARTIEL du vérificateur adverse traité sur LA RÈGLE DE DÉTECTION seule. Aucun sérialiseur ni lecteur touché.
+
+- **SOURCE UNIQUE** : `apps/documents/contrats/montants_ecrits.py` (NEUF, module pur) — `portees(texte)` rend les portées de chaque montant écrit. Tout le reste la lit : `faits_chantier.porte_un_montant`, `faits_chantier.texte_sans_montant`, et le refus d'émission `contenu.montants_du_texte` (l'expression à part `_MONTANT_DH` est SUPPRIMÉE ; `montants_ecrits.montants_en_dirhams`, « 5 KDH » = 5 000).
+- **SIGNATURE FINALE du service public** (inchangée par défaut) : `apps.documents.contrats.services.texte_sans_montant(texte, langue='fr', mention=None, expression=False)`.
+  - `expression=False` (défaut) = mode ACTE : la LIGNE entière qui porte un montant est remplacée par la mention. Inchangé.
+  - `expression=True` = mode LECTURE : seule l'EXPRESSION du montant est remplacée par `mention` ; le reste de la phrase reste.
+  - **À FAIRE PAR « serveur règles » (un mot, dans son fichier `installations/texte_libre.py:45`)** : appeler `texte_sans_montant(texte, mention=MENTION, expression=True)`. Tant que ce n'est pas fait, le lecteur interne reste en mode ligne entière (aucune fuite, mais la réserve d'une ligne disparaît encore en entier). Je n'ai pas touché ce fichier.
+- **Reconnu maintenant** : devise avant ou après le nombre, collée, avec tiret, points, saut de ligne, préfixe K, suffixe HT/TTC — « DH 900 », « MAD 900 », « 5 KDH », « 5kdh », « 900 D.H. », « 900-DH », « 900DHTTC », « 900 » puis « DH » à la ligne ; dh, dhs, d.h., mad, dirham(s), kdh, €, euro(s), eur, درهم ; somme en lettres (« cinq mille dirhams »).
+- **Nombre nu** : jamais masqué (« 96 panneaux », « 3 jours », « 10 mm² », date, téléphone, « 15 % du solde ») SAUF après un mot d'argent dans la même proposition (retenue, facture, prix, montant, acompte, solde de, avoir, remise, coût, payer/payé, tranche, devis de) : « retenue de 900 » et « facture F-2026-0042 de 4 500 » masqués, le numéro de facture reste.
+- **Plus masqués à tort** : « norme européenne », « Eurotherm », « Eurocable 6 mm² », « 5 centimetres » (limites de mot sur toutes les devises).
+- Tests sans base (`VersionSansMontantRenduTests`) : `test_une_seule_regle_de_detection_d_un_montant_ecrit` (24 fuites et 16 textes lisibles, chacun joué par les deux modes) et `test_mode_lecture_garde_la_phrase_mode_acte_retire_la_ligne`. Avant le correctif (ancien motif exécuté sur ces cas, cette session) : « DH 900 », « MAD 900 », « 5 KDH », « 5kdh », « 900 D.H. », « 900-DH », « 900DHTTC », « retenue de 900 », « facture F-2026-0042 de 4 500 » n'étaient pas reconnus ; « norme européenne », « Eurotherm », « Eurocable 6 mm² », « 5 centimetres » étaient masqués à tort.
+- LIMITES CONNUES : après un mot d'argent, un nombre nu suivi d'un mot hors de ma liste d'unités est masqué (« payer 2 acomptes » → le 2) : sur-masquage, jamais une fuite ; un montant en lettres SANS mot de devise (« retenue de neuf cents ») n'est pas reconnu ; les chiffres arabes orientaux (٩٠٠) non plus.
+
 ## EN TÊTE — Conflit de fusion résolu (`faits_chantier.py`) : la source unique de la détection des montants
 
 Fusion de `origin/dev-l5-chantiers-lot3` (tête cfa850ec65), sans rebase ni force. Les deux intentions sont gardées.

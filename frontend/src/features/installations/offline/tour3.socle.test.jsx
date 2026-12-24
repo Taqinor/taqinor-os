@@ -1,11 +1,11 @@
 // Nouveau fichier car : le socle du tour 3 (envoi en cours, choix gardé, vignettes) sert plusieurs écrans.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 
-const api = vi.hoisted(() => ({ choisirPhotosClient: vi.fn(), ajouterPhoto: vi.fn(), noterMuet: vi.fn(), getHistoriqueMuet: vi.fn() }))
+const api = vi.hoisted(() => ({ choisirPhotosClient: vi.fn(), ajouterPhoto: vi.fn(), noterMuet: vi.fn() }))
 vi.mock('../../../api/installationsApi', () => ({ default: api }))
 
-import { binaryOutbox, choixPhotosEnFile, FIELD_OPS, fieldOutbox, filerChoixPhotos, filerMot, oublierChoixPhotos, withOfflineFallback } from './fieldOutbox'
+import { binaryOutbox, choixPhotosEnFile, FIELD_OPS, fieldOutbox, filerChoixPhotos, filerMot, laisserMot, oublierChoixPhotos, queuePhoto, withOfflineFallback } from './fieldOutbox'
 import { useFieldOutbox } from './useFieldOutbox'
 import { garderVignette, lireVignette, VIGNETTES_MAX } from '../terrain/vignettes'
 import { readCache } from '../../offlinesync/readCache'
@@ -41,6 +41,18 @@ describe('socle du tour 3', () => {
     expect(await choixPhotosEnFile(4)).toBeNull()
   })
 
+  it('une lecture lente de la file n’efface pas un compte plus récent', async () => {
+    let lente
+    const lire = vi.spyOn(binaryOutbox, 'pending').mockImplementationOnce(() => new Promise((ok) => { lente = ok }))
+    render(<Temoin />)
+    await waitFor(() => expect(lente).toBeTypeOf('function'))
+    await act(() => queuePhoto(new Blob(['jpg']), { intervention: 4, slot: 'rails' }))
+    expect(await screen.findByText('0 en cours, 0 saisies, 1 photos')).toBeTruthy()
+    await act(async () => { lente([]) })
+    expect(screen.getByText('0 en cours, 0 saisies, 1 photos')).toBeTruthy()
+    lire.mockRestore()
+  })
+
   it('un choix reçu en ligne efface celui qui attendait', async () => {
     await filerChoixPhotos(4, [1])
     await oublierChoixPhotos(4)
@@ -48,27 +60,37 @@ describe('socle du tour 3', () => {
   })
 
   describe('le mot pour demain (tour 4)', () => {
-    const mot = { intervention: 4, chantier: 12, corps: 'Un mot pour demain : Rangée nord', saisi_le: '2026-12-24T17:00:00Z' }
+    const mot = { intervention: 4, chantier: 12, corps: 'Un mot pour demain : Rangée nord', cle: 'cle-du-mot' }
     it('compté comme une saisie, il part seul au rejeu', async () => {
       render(<Temoin />)
       await act(() => filerMot(mot))
       expect(await screen.findByText('0 en cours, 1 saisies, 0 photos')).toBeTruthy()
-      api.getHistoriqueMuet.mockResolvedValue({ data: [{ body: mot.corps, created_at: '2026-12-23T17:00:00Z' }] })
       api.noterMuet.mockResolvedValue({ data: {} })
       await act(() => binaryOutbox.flush())
-      expect(api.noterMuet.mock.calls).toEqual([[12, mot.corps]])
+      expect(api.noterMuet.mock.calls).toEqual([[12, mot.corps, 'cle-du-mot']])
       expect(await binaryOutbox.count()).toBe(0)
     })
-    it('réponse perdue mais mot déjà au journal : pas de doublon', async () => {
-      await filerMot(mot)
-      api.getHistoriqueMuet.mockResolvedValue({ data: [{ body: mot.corps, created_at: '2026-12-24T17:00:02Z' }] })
+    it('un mot avec un montant, réponse perdue : renvoyé avec la même clé, écrit une seule fois, sans relire le journal', async () => {
+      const corps = 'Un mot pour demain : retenue de 900 DH'
+      // Le serveur : une note par clé, relue masquée ; sa première réponse se perd.
+      const journal = new Map()
+      api.noterMuet.mockImplementation(async (id, body, cle) => {
+        const connue = journal.has(cle)
+        journal.set(cle, body)
+        if (!connue) throw new Error('Network Error')
+        return { data: { body: '[montant réservé au bureau]' } }
+      })
+      const envoi = { ...mot, corps }
+      await laisserMot(envoi).catch(() => filerMot(envoi))
       await binaryOutbox.flush()
-      expect(api.noterMuet).not.toHaveBeenCalled()
+      expect(api.noterMuet).toHaveBeenCalledTimes(2)
+      expect([...journal]).toEqual([['cle-du-mot', corps]])
       expect(await binaryOutbox.count()).toBe(0)
+      await binaryOutbox.flush()
+      expect(api.noterMuet).toHaveBeenCalledTimes(2)
     })
     it('toujours sans réseau : il attend encore', async () => {
       await filerMot(mot)
-      api.getHistoriqueMuet.mockRejectedValue(new Error('Network Error'))
       api.noterMuet.mockRejectedValue(new Error('Network Error'))
       await binaryOutbox.flush()
       expect(await binaryOutbox.count()).toBe(1)

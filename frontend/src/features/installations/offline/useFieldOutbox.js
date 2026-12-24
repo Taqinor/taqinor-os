@@ -11,7 +11,7 @@
 // du moteur généralisé : le badge d'en-tête reste UNIQUE et son compteur
 // comptabilise TOUT ce qui attend, quel que soit l'écran d'origine (décision
 // VX105 : jamais un 2ᵉ badge, jamais un 2ᵉ compteur).
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   discardModuleOp, flushModuleOutboxes, notifyOfflineOutboxChange, onOfflineOutboxChange,
   pendingModuleOps,
@@ -31,7 +31,10 @@ export function useFieldOutbox() {
   // Envois partis en ligne, sans réponse : ils ne sont dans aucune file.
   const enCours = useEnvoisEnCours()
 
+  // Deux lectures peuvent se croiser : une réponse plus ancienne n'écrase jamais une plus récente.
+  const lecture = useRef(0)
   const refreshCount = useCallback(async () => {
+    const rang = ++lecture.current
     try {
       const all = await fieldOutbox.pending()
       const fail = all.filter((op) => !!op.serverError)
@@ -41,6 +44,7 @@ export function useFieldOutbox() {
       const autres = bin.filter((op) => !op.serverError && SANS_PHOTO.includes(op.op_type)).length
       // NTMOB1 — files des autres modules : MÊME compteur, MÊME badge.
       const mods = await pendingModuleOps().catch(() => [])
+      if (rang !== lecture.current) return
       const modFail = mods.filter((op) => !!op.serverError)
       setPending((all.length - fail.length) + (mods.length - modFail.length) + autres)
       setPendingPhotos(bin.length - binFail.length - autres)

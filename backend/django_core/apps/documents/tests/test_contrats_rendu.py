@@ -531,6 +531,46 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
                 F.date_de_pose_relue(livraison, K.Lecture(object()), 'fr')
                 self.assertEqual(livraison['livraison']['suite'], apres)
 
+    def test_pv_de_reception_n_affirme_que_ce_qui_est_date_ou_coche(self):
+        """Réception RC6-1 — le PV affirmait « votre installation fonctionne »
+        et « notices remises ce jour » avec une mise en service « Date à
+        porter » et aucune case cochée. Chaque affirmation suit SA donnée,
+        l'une sans l'autre, en français et en arabe, sur le PV RENDU."""
+        import datetime
+
+        from apps.documents.contrats import contenu as K
+        from apps.documents.contrats import textes, types as T
+        from apps.documents.tests.test_contrats_dossier import (
+            LecturePure, acte_pur, chantier_pur, vente_pure)
+        phrases = {  # donnée → (langue → les phrases qu'elle seule autorise)
+            'service': {'fr': ('votre installation fonctionne', 'documents et fonctionne,'),
+                        'ar': ('ومنظومتكم تشتغل', 'الوثيقتين وتشتغل،')},
+            'notices': {'fr': ('sont remises au Client ce jour',),
+                        'ar': ('وتُسلَّم إلى الزبون في هذا اليوم دلائل الاستعمال',)}}
+        for service in (False, True):
+            for notices in (False, True):
+                chantier = chantier_pur(
+                    date_mise_en_service=datetime.date(2026, 12, 21) if service else None)
+                for langue in ('fr', 'ar'):
+                    constats = textes.constats_par_defaut(T.RECEPTION)
+                    constats[3]['cochee'] = notices   # « j'ai reçu les notices »
+                    constats[1]['cochee'] = True      # une AUTRE case ne prouve rien
+                    acte = acte_pur(T.RECEPTION, chantier=chantier,
+                                    surcharges={'constats': constats})
+                    lecture = LecturePure(chantier, vente_pure(prix='81000'))
+                    contenu = K.construire_contenu(acte, langue, lecture)
+                    cas = f'{langue} service={service} notices={notices}'
+                    self.assertIs(contenu['options']['mise_en_service_datee'], service, cas)
+                    self.assertIs(contenu['options']['notices_remises'], notices, cas)
+                    texte = ' '.join(texte_html(html_de(contenu)).split())
+                    for phrase in phrases['service'][langue]:
+                        self.assertEqual(phrase in texte, service, f'{cas} : {phrase}')
+                    for phrase in phrases['notices'][langue]:
+                        self.assertEqual(phrase in texte, notices, f'{cas} : {phrase}')
+                    if not service and langue == 'fr':
+                        self.assertIn('Date à porter', texte, cas)
+                        self.assertIn('le travail prévu au contrat a été réalisé', texte, cas)
+
     def test_acte_de_livraison_aucune_phrase_ne_contredit_l_etat_du_chantier(self):
         """Rejeu des droits P45-04 (chantier 73) — l'acte disait « Pose
         commencée le 23 décembre 2026 » PUIS « La pose est programmée dès
@@ -847,17 +887,52 @@ class VersionSansMontantRenduTests(unittest.TestCase):
                 yield cle, langue, contenu, sans_montant(contenu)
 
     def test_une_seule_regle_de_detection_d_un_montant_ecrit(self):
-        """Coordination (tour 5) — la règle qui reconnaît un montant dans un
-        texte libre est UNE fonction publique (``faits_chantier``), appelée
-        par la version sans montant des actes et par le masquage des réserves."""
-        for texte, attendu in (('Reste 8 100 DH à régler', True), ('remise de 500 dirhams', True),
-                               ('2 000,50 MAD', True), ('1500 درهم', True),
-                               ('Tableau AC à étiqueter (avant le 15/01/2027)', False),
-                               ('3 panneaux à refixer', False), ('', False), (None, False)):
-            self.assertIs(F.porte_un_montant(texte), attendu, texte)
+        """Contrat de sortie « aucun montant visible sans le droit » — LA
+        détection (``montants_ecrits.portees``), cas par cas : les fuites du
+        vérificateur adverse, les nombres nus qui restent lisibles, les
+        masquages à tort. Chaque cas est joué par les DEUX modes."""
+        fuites = ('DH 900', 'MAD 900', '5 KDH', '5kdh', '900 D.H.', '900-DH', '900DHTTC',
+                  '900\nDH', '900 DH HT', '12,900 DH', '1 234,50 dhs', '900 €', 'EUR 900',
+                  '900 euros', 'cinq mille dirhams', '1500 درهم', 'Reste 8 100 DH à régler',
+                  'retenue de 900', 'facture F-2026-0042 de 4 500', 'prix 4500', 'acompte : 2 000',
+                  'solde de 12 000 à la réception', 'payé 900 hier', 'devis de 81 000')
+        lisibles = ('96 panneaux', '3 jours', '10 mm²', 'le 15/01/2027', '06 12 34 56 78',
+                    '15 % du solde', 'norme européenne', 'Eurotherm', 'Eurocable 6 mm²',
+                    '5 centimetres', 'Tableau AC à étiqueter (avant le 15/01/2027)',
+                    'facture F-2026-0042', 'payé en 3 jours', 'remise de 15 %', 'onduleur 5 kW', '')
+        for texte in fuites:
+            self.assertIs(F.porte_un_montant(texte), True, texte)
+            lu = F.texte_sans_montant(texte, mention='[x]', expression=True)
+            self.assertIn('[x]', lu, texte)
+            # Aucun chiffre du montant ne reste (le numéro de facture, lui, reste).
+            self.assertNotRegex(lu.replace('F-2026-0042', ''), r'\d{3}|[45] ?k|cinq mille', texte)
+            for ligne in F.texte_sans_montant(texte).split('\n'):  # mode acte : la ligne entière
+                self.assertEqual(ligne, F.MENTION_SANS_MONTANT['fr'], texte)
+        for texte in lisibles:
+            self.assertIs(F.porte_un_montant(texte), False, texte)
+            self.assertEqual(F.texte_sans_montant(texte, expression=True), texte)
+            self.assertEqual(F.texte_sans_montant(texte), texte)
+        self.assertIs(F.porte_un_montant(None), False)
+
+    def test_mode_lecture_garde_la_phrase_mode_acte_retire_la_ligne(self):
+        """Deux modes, une détection — LECTURE (profil interne sans le droit) :
+        seule l'expression du montant part, le défaut à réparer et l'échéance
+        restent ; ACTE remis au client : la ligne entière part. Le numéro de
+        facture reste lisible dans les deux."""
+        texte = 'Goulotte à refixer avant le 15/01/2027, retenue de 900 DH\nfacture F-2026-0042 de 4 500'
+        self.assertEqual(
+            F.texte_sans_montant(texte, mention='[montant réservé au bureau]', expression=True),
+            'Goulotte à refixer avant le 15/01/2027, retenue de [montant réservé au bureau]\n'
+            'facture F-2026-0042 de [montant réservé au bureau]')
+        self.assertEqual(F.texte_sans_montant(texte), '\n'.join([F.MENTION_SANS_MONTANT['fr']] * 2))
         self.assertEqual(F.texte_sans_montant('Goulotte à refixer\nGeste de 500 DH promis'),
                          'Goulotte à refixer\n' + F.MENTION_SANS_MONTANT['fr'])
-        self.assertEqual(F.texte_sans_montant('Goulotte à refixer'), 'Goulotte à refixer')
+        # Le service public que les autres apps appellent : même fonction.
+        from apps.documents.contrats import contenu as K, services as S
+        self.assertEqual(S.texte_sans_montant('reste 5 KDH', mention='[x]', expression=True), 'reste [x]')
+        # Le refus d'émission lit la même détection (« 5 KDH » = 5 000).
+        self.assertEqual([str(m) for m in K.montants_du_texte('DH 900, 5 KDH et 900 €')],
+                         ['900.00', '5000.00'])
 
     def test_phrase_libre_a_montant_retiree_en_entier_sur_tous_les_champs(self):
         """Critique tour 5 (S3) — « Retenue de 500 dirhams » ne devient pas
