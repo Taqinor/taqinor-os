@@ -85,7 +85,7 @@
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
 .chantiers-v2 .ch-reception__etapes ol {
-  margin: 0; padding: 8px; list-style: none;
+  margin: 0; padding: 12px 14px; list-style: none;
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
   border-radius: var(--ch-rayon-panneau); background: var(--ch-surface); box-shadow: var(--ch-ombre-posee);
 }
@@ -95,9 +95,18 @@
   border-radius: var(--ch-rayon-tuile); color: var(--ch-texte-1); text-decoration: none;
 }
 /* Barre de chaque temps : faite (vert), en cours (marine, anneau), à faire (filet). */
-.chantiers-v2 .ch-reception__barre { display: block; height: 6px; border-radius: 3px; background: var(--ch-filet-fort); }
+.chantiers-v2 .ch-reception__barre { display: block; flex: none; height: 6px; border-radius: 3px; background: var(--ch-a-venir); }
 .chantiers-v2 .ch-reception__etapes li[data-fait='oui'] .ch-reception__barre { background: var(--ch-ok); }
 .chantiers-v2 .ch-reception__etapes li[data-courant='oui'] .ch-reception__barre { background: var(--ch-navy); box-shadow: 0 0 0 3px var(--ch-filet); }
+/* ACHT1405 écart 7 — chaque temps tient sur une ligne de titre et une ligne d'état (maquette). */
+.chantiers-v2 .ch-reception__etapes li { min-width: 0; }
+.chantiers-v2 .ch-reception__etapes a > span:last-child { min-width: 0; }
+.chantiers-v2 .ch-reception__etapes strong,
+.chantiers-v2 .ch-reception__etapes small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .ch-reception__etapes li[data-etape='documents'][data-fait='non'] .ch-reception__barre[style] {
+  background: linear-gradient(90deg, var(--ch-or) 0 var(--ch-reception-part), var(--ch-a-venir) var(--ch-reception-part) 100%);
+}
+.chantiers-v2 .ch-reception__etapes li[data-etape='documents'][data-fait='non'] .ch-reception__barre[style] + span small { color: var(--ch-or-texte); font-weight: 600; }
 .chantiers-v2 .ch-reception__etapes strong { display: block; font-size: 14px; line-height: 20px; font-weight: 600; }
 .chantiers-v2 .ch-reception__etapes li[data-courant='oui'] strong { font-weight: 700; }
 .chantiers-v2 .ch-reception__etapes small { display: block; font-size: 14px; line-height: 20px; color: var(--ch-texte-2); }

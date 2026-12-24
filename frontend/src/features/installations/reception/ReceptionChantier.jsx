@@ -24,7 +24,7 @@ import { useFieldOutbox } from '../offline/useFieldOutbox'
 // Le résultat de la recette dit les ESSAIS ; les réserves ont leur propre
 // temps, lu de la seule liste des réserves (jamais deux sources).
 const RESULTAT = { en_cours: 'Essais en cours', conforme: 'Essais conformes', reserves: 'Essais conformes', non_conforme: 'Essais non conformes' }
-const ETAT_ACTE = { brouillon: 'À émettre', emis: 'À faire signer', signe: 'Signée', annule: 'Annulée' }
+const ETAT_ACTE = { brouillon: 'À faire avec le client', emis: 'À faire avec le client', signe: 'Signée', annule: 'Annulée' }
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 const dateFr = (iso) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : null)
 const lire = (r) => (r.status === 'fulfilled' ? r.value?.data ?? null : null)
@@ -232,12 +232,17 @@ export default function ReceptionChantier() {
     ? 'Deux temps : le procès-verbal de réception est préparé, puis le client le signe ici.'
     : action === 'signer' ? "Après la signature : le procès-verbal est figé et rangé dans l'onglet Contrats du chantier." : null
   const entete = inst.entete ?? { client: inst.client_nom || null, ville: inst.site_ville || null }
+  // ACHT1405 écart 7 — chaque temps tient sur UNE ligne (maquette : « Fait · 6 sur 6 »,
+  // « En cours · 1 notée », « 6 sur 7 · 1 manque », « À faire avec le client ») : mots courts.
+  const manquantes = pieces.length - remises
   const etapes = [
-    ['verifier', 'Vérifier ensemble', juges.length ? `${conformes} sur ${juges.length}` : (resultat ?? 'Aucun essai saisi'), fiche?.passe === true || ['conforme', 'reserves'].includes(fiche?.resultat)],
-    ['reserves', 'Réserves', ouvertes.length ? `${pluriel(ouvertes.length, 'ouverte')}` : 'Aucune réserve ouverte', ouvertes.length === 0],
-    ['documents', 'Documents remis', pieces.length ? `${remises} sur ${pieces.length} prêts${remises < pieces.length ? ` · ${pieces.length - remises} manque${pieces.length - remises > 1 ? 'nt' : ''}` : ''}` : 'Pack à préparer', pieces.length > 0 && remises === pieces.length],
+    ['verifier', 'Vérifier ensemble', juges.length ? `${conformes} sur ${juges.length}` : (resultat ?? 'aucun essai'), fiche?.passe === true || ['conforme', 'reserves'].includes(fiche?.resultat)],
+    ['reserves', 'Réserves', ouvertes.length ? pluriel(ouvertes.length, 'ouverte') : (reserves.length ? 'toutes levées' : 'aucune'), ouvertes.length === 0],
+    ['documents', 'Documents remis', pieces.length ? `${remises} sur ${pieces.length}${manquantes ? ` · ${manquantes} manque${manquantes > 1 ? 'nt' : ''}` : ''}` : 'pack à préparer', pieces.length > 0 && manquantes === 0],
     ['signature', 'Signature', annule ? 'Chantier annulé' : (ETAT_ACTE[acte?.statut] ?? 'Acte à préparer'), acte?.statut === 'signe'],
   ]
+  // Part faite des documents : la barre du temps 3 se remplit d'autant (maquette : or sur 86 %).
+  const partDocuments = pieces.length && manquantes ? Math.round((remises / pieces.length) * 100) : null
   // Le temps EN COURS : le premier qui n'est pas fait. Lui seul porte l'anneau.
   const courant = etapes.find(([, , , fait]) => !fait)?.[0] ?? null
   const marque = (cle) => (courant === cle ? 'oui' : 'non')
@@ -281,9 +286,12 @@ export default function ReceptionChantier() {
         <nav className="ch-reception__etapes" aria-label="Étapes de la réception">
           <ol>
             {etapes.map(([cle, titre, etat, fait], i) => (
-              <li key={cle} data-fait={fait ? 'oui' : 'non'} data-courant={marque(cle)} aria-current={courant === cle ? 'step' : undefined}>
-                <a href={`#reception-${cle}`}><span className="ch-reception__barre" aria-hidden="true" />
-                  <span><strong>{`${i + 1} ${titre}`}</strong><small>{fait ? `Fait · ${etat}` : (courant === cle ? `En cours · ${etat}` : etat)}</small></span></a>
+              <li key={cle} data-etape={cle} data-fait={fait ? 'oui' : 'non'} data-courant={marque(cle)} aria-current={courant === cle ? 'step' : undefined}>
+                <a href={`#reception-${cle}`}>
+                  <span className="ch-reception__barre" aria-hidden="true"
+                    style={cle === 'documents' && partDocuments !== null ? { '--ch-reception-part': `${partDocuments}%` } : undefined} />
+                  <span><strong>{`${i + 1} ${titre}`}</strong>
+                    <small>{fait ? `Fait · ${etat}` : (courant === cle && cle !== 'signature' ? `En cours · ${etat}` : etat)}</small></span></a>
               </li>
             ))}
           </ol>

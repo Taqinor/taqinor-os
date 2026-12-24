@@ -445,4 +445,30 @@ describe('ACHT1380 — Réception avec le client', () => {
     await screen.findByRole('button', { name: '1 levée' })
     expect(document.querySelector('.ch-reception__pastille')).toBeNull()
   })
+
+  it('ACHT1405 écart 7 · les quatre temps tiennent chacun sur une ligne : mots courts, jamais de retour à la ligne', async () => {
+    preparer()
+    installationsApi.getRecette.mockResolvedValue(reponseContrat('installations', 'recette_ci', 'exemple_vide'))
+    const [existante] = reponseContrat('installations', 'recette_ci').data.reserves
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [{ ...existante, statut: 'ouverte' }] })
+    installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: true, pieces: [
+      { type: 'as_built', libelle: 'Dossier as-built / schéma unifilaire', reference: null, present: true, obligatoire: true },
+      { type: 'datasheets', libelle: 'Fiches techniques des équipements', reference: null, present: false, obligatoire: false },
+      { type: 'commissioning', libelle: 'Certificat de recette IEC 62446-1', reference: null, present: false, obligatoire: true },
+    ] } })
+    monter()
+    await screen.findByRole('button', { name: 'Faire signer la réception' })
+    const temps = [...document.querySelectorAll('.ch-reception__etapes li')].map((li) => [li.querySelector('strong').textContent, li.querySelector('small').textContent])
+    expect(temps).toEqual([
+      ['1 Vérifier ensemble', 'En cours · aucun essai'],
+      ['2 Réserves', '1 ouverte'],
+      ['3 Documents remis', '1 sur 3 · 2 manquent'],
+      ['4 Signature', 'À faire avec le client'],
+    ])
+    // Aucun état ne dépasse la longueur de la maquette (« À faire avec le client », 22 signes).
+    for (const [, etat] of temps) expect(etat.length).toBeLessThanOrEqual(22)
+    expect(document.querySelector('[data-etape="documents"] .ch-reception__barre').style.getPropertyValue('--ch-reception-part')).toBe('33%')
+    const une = feuille.slice(feuille.indexOf('.chantiers-v2 .ch-reception__etapes strong,'))
+    expect(une.slice(0, une.indexOf('}'))).toMatch(/white-space: nowrap; overflow: hidden; text-overflow: ellipsis/)
+  })
 })
