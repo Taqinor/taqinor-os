@@ -234,3 +234,38 @@ Les branches avancent pendant qu'on les juge : chaque verdict vaut pour la tête
 - **Défaut (contredit D-ACAL-372, fondateur, 23/12)** : `frontend/src/features/calepinage/documents/publics.js` dit « Pour : le client » pour `rapport_ombrage` et `document_asbuilt` (internes d'après la décision) et « le poseur et le distributeur » pour `schema_unifilaire` (le distributeur seul). À l'étape Documents, l'équipe lit « Pour : le client » sur le rapport d'ombrage et le remet. `docs-107b` porte la table conforme côté serveur (`services/publics_pieces.py`) : retirer `publics.js` à son profit, sinon deux tables concurrentes.
 - **Tests** : Django 32 modules → 1 189 tests, puis 10 ciblés @ `491bd0306a` → 555, 0 rouge ; vitest 1 465, 0 échec ; `node --test` 4 749, 0 échec ; 8 gardes sur 9 verts.
 - **Conflits** : aucun avec la base (voir le CSS ci-dessus avec `cloud7-taches`). **Migrations** : aucune.
+
+## Branches refusées puis avancées — le motif du refus est-il levé ? (juge Opus, base `9c4be71757`)
+
+| Branche | Tête | Motif du refus | Verdict |
+|---|---|---|---|
+| `lot69/cloud5-brouillon` | `5e11111e6a` | LEVÉ | **PEUT ENTRER** |
+| `lot69/docs-107b` (suite de `docs-107`) | `e9b0dfceec` | LEVÉ | **PEUT ENTRER** |
+| `lot69/cloud4-obstacles` | `3d6e17ebe7` | NON LEVÉ | **NE PEUT PAS ENTRER** |
+| `lot69/cloud2-perf-grand` | `9f79620141` | NON LEVÉ | **NE PEUT PAS ENTRER** |
+
+### `lot69/cloud5-brouillon` @ `5e11111e6a` — PEUT ENTRER
+
+- **Motif levé, prouvé par sonde (4 cas)** : A, local du 01/10 + serveur du 20/12 → le bandeau montre celui du serveur, 1 lecture serveur avant le clic, 1 DELETE qui vise la copie montrée, le vieux local reste rangé ; B (local plus récent + serveur différent), C (lecture serveur en panne), D (clic avant la réponse) → 0 DELETE serveur. Code : `useAtelierBoot.js:651-677` lit toujours le serveur ; `useAtelierAnnexes.js::ignorerBrouillon` le relit et n'efface que ce qui a été montré. Test qui couvre le cas : `ToitureDesign.test.jsx:596` (« Constat 10 »).
+- Aucun conflit, aucune migration, aucun fichier backend touché ; vitest 144 + 178 passés ; `node --test` 4 751, 0 échec ; gardes verts.
+- Mineur, non bloquant : `brouillonGarde.js:62-68` (`GARDES_MAX = 3`) — à la 4ᵉ copie à part, la plus ancienne non enregistrée disparaît sans message (écrit dans `CLOUD5-BROUILLON.md:125`).
+- Non vérifié : deux vrais appareils sur un serveur réel.
+
+### `lot69/docs-107b` @ `e9b0dfceec` — PEUT ENTRER
+
+- **Motif de `docs-107` levé** : `cal-doc-public` et `cal-docs-public` déclarés au contrat (`e2eHooks.test.mjs:657`, `:1043`) ; `node --test` 4 748, 0 échec.
+- Table des publics UNIQUE (`services/publics_pieces.py::_PUBLICS`, lue par `publicDesPieces.js`) et conforme à D-ACAL-372 ; `VERSION_RENDU` montée à 5.
+- Django 25 modules → 696 tests, 0 rouge ; vitest 181 passés ; tous les gardes verts ; aucun conflit avec la base, aucune migration.
+- **Alerte d'assemblage** : `documents/publics.js`, présent sur `cloud6-resultats-serveur` ET sur `lot69/integration-76`, dit « Pour : le client » pour `rapport_ombrage` et `document_asbuilt`, contre D-ACAL-372 : à supprimer au profit de la table serveur.
+- **Conflits avec `cloud4-obstacles`** : `empreinte_livrable.py` et `planche.py`.
+- Mineur : `PanneauDocuments.jsx:287` appelle `<PublicDeLaPiece>` sans `publics` (en vue Expert les cartes n'affichent pas leur destinataire). Question au fondateur : `dossier_fin_chantier` (« Pour le client ») contient `document_asbuilt` (« Usage interne »).
+
+### `lot69/cloud4-obstacles` @ `3d6e17ebe7` — NE PEUT PAS ENTRER
+
+- **Lenteur non levée** : `departRangees.ts` et `phasePavage.ts` identiques à l'octet à la tête refusée. `matrix.test.ts` « Zone 1 → Zone 2 → Zone 1 » seul, en alternance sous charge : base 7 122 ms / branche 23 411 ms (×3,3), puis 7 041 / 17 426 (×2,5). `CLOUD4-OBSTACLES.md:53-54` reconnaît la lenteur ; aucune acceptation écrite trouvée. Trois cas neufs d'`allerRetourDocument.test.ts` (O106-6) dépassent 30 s sous charge (verts seuls).
+- **`VERSION_RENDU` non montée** : `empreinte_livrable.py:84` reste à 4 et l'empreinte 4 déjà livrée est refigée (`4765d4c7…` → `21cff4eb…`) alors que l'imprimé change : un plan remis sous la version 4 peut être resservi avec l'ancien dessin sans « périmé » (établi par lecture).
+- Par ailleurs vert : Django 19 modules → 439 tests ; vitest `frontend` 413 ; `node --test` 0 échec ; gardes verts.
+
+### `lot69/cloud2-perf-grand` @ `9f79620141` — NE PEUT PAS ENTRER
+
+- **Non levé** : la branche n'ajoute qu'une fusion de la base. `limiteModules.ts:11` garde `PLAFOND_MODULES = 2000` en dur. Aucune décision écrite ne relève la limite de « Remplir » : D-ACON-4 ne porte que sur le dessin de la proposition publique, D-ACAL-345 (orchestrateur, à confirmer) sur le dimensionnement C&I. Pour lever : une ligne « fondateur » dans `decisions.yml`, ou une mesure datée dans le JSON, relu par le code.
