@@ -28,6 +28,23 @@ Vérifié pour de vrai (Django installé hors Docker, sans base) : `manage.py ma
 
 Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées avant le routeur), `models.py` (2 ré-exports). Gel et `test_regime.py` : non modifiés. Message direct à la session d'orchestration : refusé depuis cette session cloud, ce rapport le remplace.
 
+
+## EN TÊTE — tour 3 (24/12) : procès-verbal de réception et page du client
+
+**PV de réception sans réserve imprimée (majeur) — corrigé.** Fichiers HORS de mon lot, modifiés à la demande de l'orchestrateur : `apps/documents/contrats/contenu.py` (`_reserves_du_chantier`), `apps/documents/contrats/rendu/documents.py` (case), `apps/installations/selectors_recette.py` (`reserves_ouvertes_pour_acte`, fichier du lot srv-fiche, ajout seul), `apps/documents/tests/test_contrats_rendu.py`.
+- Le contenu VIVANT d'un PV de réception porte les réserves OUVERTES du chantier (jamais levées ni retirées) : libellé + « (signalée le JJ/MM/AAAA) ». Pas d'emplacement : la réserve n'a pas ce champ. Ni photo, ni nom de personne. Elles passent AVANT celles écrites à la main et ne peuvent pas être effacées par une liste vide enregistrée sur l'acte.
+- Case « avec réserves » cochée d'office dès qu'elles existent (`reception.avec_reserves`), même si la réception n'est pas encore marquée prononcée. Sans réserve : encadré vide, aucune case tant que non prononcée, puis « sans réserve ».
+- Un acte émis ou signé garde son contenu figé (`contenu_de` sert le figé ; la marque `avec_reserves` n'existe que dans les contenus neufs).
+- Preuve : 17 tests de rendu SANS base lancés → OK (dont les 2 neufs sur les cases). Test de contenu en base (2 ouvertes + 1 levée + 1 retirée → 2 lignes ; figé inchangé) écrit, NON lancé.
+
+**Y1, frise des paiements du PV (48 600 + 8 100 à côté d'un solde de 24 300) — NON corrigé, cause lue, non rejouée.** Ce n'est pas `_lignes_paiements` (quitus de clôture seulement). Sur le PV, la frise vient de `contenu.py::situation` : elle marque les tranches « réglées » en comparant le CUMUL payé aux cibles cumulées, dans l'ordre ; le solde vient de `solde_devis['restant']`. Hypothèse (non établie, pas de base ici) : acompte et dernière tranche payés, tranche du milieu impayée — la frise et l'écran ne rangent pas les mêmes tranches comme réglées. Je n'ai pas changé ce calcul : il sert les quatre actes signés (contrat, livraison, réception, clôture) et je ne peux lancer aucun de leurs tests en base. À rejouer sur la pile avec le chantier en cause avant de toucher.
+
+**Page du client (PC3-02, PC3-03, PC3-09) — corrigé.**
+- PC3-02 : une seule date de pose pour toute la page, le calcul de la fiche (pose commencée = son premier jour réel, sinon la date de pose du chantier) ; l'étape « Pose » porte ce même jour ; `pose.commencee` et `pose.jour` (`{n, total}`) servis.
+- PC3-03 : cause = le lien du compte rendu était bâti sur l'hôte de la requête d'API quand ni `PUBLIC_BASE_URL` ni en-tête `Origin` n'étaient là. `documents[].url` est maintenant un chemin RELATIF (`/intervention-rapport/<jeton>`) que l'écran ouvre sur sa propre origine. En production, l'écran et l'API partagent le même hôte : le lien y marchait déjà.
+- PC3-09 : la date d'une photo venait du CODE, pas du semis : jour PRÉVU de son intervention. Une intervention datée plus tard sert maintenant le jour où la photo a été acceptée, jamais un jour à venir.
+- Tests en base écrits, non lancés.
+
 ## Suite du rejeu P4 n° 1 (24/12/2026)
 
 Parti de `git merge --no-ff origin/dev-l5-chantiers-lot3` (pas de rebase). Aucun test en base lancé ; ce qui a tourné est dit.
