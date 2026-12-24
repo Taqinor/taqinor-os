@@ -194,5 +194,8 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     expect(api.updateIntervention).toHaveBeenCalledWith(612, expect.objectContaining({ date_prevue: '2026-12-25' }), { suppressErrorToast: true })
     expect(carteDe(p.client).closest('.pl-rang')).toHaveAttribute('data-au', '2026-12-25')
     expect(screen.queryByText((t) => t.startsWith(p.client), { selector: '.pl-placer__titre' })).toBeNull()
+    // Posée par erreur : le bandeau mène droit au retrait.
+    await userEvent.click(within(document.querySelector('.pl-placee')).getByRole('button', { name: 'Retirer du planning' }))
+    expect(await screen.findByRole('dialog', { name: `Retirer du planning · ${p.client}` })).toBeInTheDocument()
   })
 })
