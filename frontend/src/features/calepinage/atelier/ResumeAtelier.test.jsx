@@ -6,11 +6,15 @@ import { render, screen, cleanup, act, fireEvent } from '@testing-library/react'
 
 let resultatServi = null
 let p50Servi = null
-vi.mock('./simulationFraiche', () => ({ useSimulationEtDuree: () => ({ p50: p50Servi, resultat: resultatServi }) }))
+let sceneModifiee = false
+vi.mock('./simulationFraiche', () => ({
+  useSimulationEtDuree: () => ({ p50: p50Servi, resultat: resultatServi }),
+  usePoseModifiee: () => sceneModifiee,
+}))
 
 const { default: ResumeAtelier } = await import('./ResumeAtelier')
 
-afterEach(() => { cleanup(); vi.useRealTimers(); resultatServi = null; p50Servi = null })
+afterEach(() => { cleanup(); vi.useRealTimers(); resultatServi = null; p50Servi = null; sceneModifiee = false })
 
 const DOCUMENT = {
   result: { panels: 5, kwc: 3.55 },
@@ -39,7 +43,35 @@ describe('ResumeAtelier — un seul compte pour tout le calepinage (R5B-N2)', ()
     // La pose a bougé depuis (autre compte) : le chiffre servi ne la décrit plus, le document reste.
     resultatServi = { pose: { total_modules: 11, kwc: 7.87 } }
     render(<ResumeAtelier calepinageId={2} lireLayout={() => document861} />)
-    expect(kwc()).toBe('8,61 kWc')
+    expect(kwc()).toBe('8,61 kWc (non enregistré)')
+  })
+
+  it('UN-CHIFFRE-FORMAT — scène modifiée après la lecture (plus de résultat servi) : le kWc recalculé se dit « non enregistré »', () => {
+    const pan = { zones: [{ id: 'z1', vertices: [[0, 0], [1, 0], [1, 1]], geometry: { count: 12, kwc: 8.58 } }] }
+    const moins = { zones: [{ id: 'z1', vertices: [[0, 0], [1, 0], [1, 1]], geometry: { count: 11, kwc: 7.87 } }] }
+    const kwc = () => screen.getByTestId('cal-resume-kwc').textContent.replace(/\s/g, ' ')
+    let courant = pan
+    const lire = () => courant
+    resultatServi = { pose: { total_modules: 12, kwc: 8.58 } }
+    vi.useFakeTimers()
+    const vue = render(<ResumeAtelier calepinageId={2} lireLayout={lire} />)
+    expect(kwc()).toBe('8,58 kWc')
+    courant = moins
+    sceneModifiee = true
+    resultatServi = null // la lecture réelle ne sert plus de résultat tant que la scène diffère
+    act(() => { vi.advanceTimersByTime(1100) })
+    vue.rerender(<ResumeAtelier calepinageId={2} lireLayout={lire} />)
+    expect(kwc()).toBe('7,87 kWc (non enregistré)')
+  })
+
+  it('UN-CHIFFRE-FORMAT — ouvert sur une scène déjà modifiée : « non enregistré » ; jamais sans scène modifiée ni pose lue', () => {
+    const kwc = () => screen.getByTestId('cal-resume-kwc').textContent.replace(/\s/g, ' ')
+    render(<ResumeAtelier calepinageId={2} lireLayout={() => DOCUMENT} />)
+    expect(kwc()).toBe('34,79 kWc')
+    cleanup()
+    sceneModifiee = true
+    render(<ResumeAtelier calepinageId={2} lireLayout={() => DOCUMENT} />)
+    expect(kwc()).toBe('34,79 kWc (non enregistré)')
   })
 
   it('P95-11 — un P50 servi à 0 : « Production non calculée », jamais « P50 0 kWh »', () => {

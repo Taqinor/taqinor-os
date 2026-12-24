@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSimulationEtDuree } from './simulationFraiche' // T4-X2-006 — relue aussi tant que la simulation tourne
+import { usePoseModifiee, useSimulationEtDuree } from './simulationFraiche' // T4-X2-006 — relue aussi tant que la simulation tourne
 import { formatNumber } from '../../../lib/format'
 import { totalPose } from '../surfacePose' // R5B-N2 — le total du site, celui de la barre
 import { useGardeReleve } from '../gardeReleve' // lot 53 — LA garde du relevé de l'atelier
@@ -49,6 +49,14 @@ export default function ResumeAtelier({ lireLayout, calepinageId, rechargerLe })
   // `moduleId` : 8,61 kWc ici pour 8,58 partout ailleurs.
   const servie = resultat?.pose
   const kwc = servie && servie.total_modules === vivant.panneaux ? nombre(servie.kwc) ?? vivant.kwc : vivant.kwc
+  // UN SEUL chiffre par valeur — un autre compte que la pose servie : le kWc est recalculé ici, il se dit « non
+  // enregistré » (les mots de l'en-tête, `projet.js`). La lecture ne sert plus de résultat quand la scène diffère : la
+  // dernière pose servie du même enregistrement est gardée ; jamais lue, la scène modifiée suffit à le dire.
+  const modifiee = usePoseModifiee(calepinageId)
+  const [derniere, setDerniere] = useState(null)
+  if (servie && (derniere?.pose !== servie || derniere.cle !== rechargerLe)) setDerniere({ pose: servie, cle: rechargerLe })
+  const enregistres = derniere && derniere.cle === rechargerLe ? nombre(derniere.pose.total_modules) : null
+  const nonEnregistre = enregistres === null ? modifiee : vivant.panneaux !== enregistres
 
   // P95-11 — un P50 servi à 0 n'est pas une production : dit « non calculée », jamais « P50 0 kWh ».
   let production = '—'
@@ -60,7 +68,7 @@ export default function ResumeAtelier({ lireLayout, calepinageId, rechargerLe })
       </span>
       {' · '}
       <span data-testid="cal-resume-kwc">
-        {kwc === null ? '—' : `${formatNumber(kwc, { decimals: 2 })} kWc`}
+        {kwc === null ? '—' : `${formatNumber(kwc, { decimals: 2 })} kWc${nonEnregistre ? ' (non enregistré)' : ''}`}
       </span>
       {' · '}
       <span data-testid="cal-resume-production">{production}</span>
