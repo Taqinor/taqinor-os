@@ -682,6 +682,13 @@ function Defile({ children, repere, libelle }) {
 // Tour 4 (T4-J1) — sans réponse du serveur : dit en clair, relu au retour du réseau.
 const HORS_LIGNE = 'Hors ligne : le matériel se charge avec le réseau. Il s’affichera dès qu’il revient.'
 
+/* Verdict 7 (T7-1) — délai dépassé ou panne du serveur, navigateur en ligne : ce n'est pas « Hors
+   ligne ». Ce qui est affiché reste, l'écran réessaie seul, en laissant plus de temps au serveur. */
+const SERVEUR_LENT = 'Le serveur met du temps à répondre. Nouvel essai automatique dans quelques secondes.'
+const PAUSE_REPRISE_MS = 15000
+const DELAI_REPRISE_MS = 60000
+const estLent = (e) => navigator.onLine !== false && (e?.code === 'ECONNABORTED' || e?.response?.status >= 500)
+
 /* Verdict 7 — LA source de « prêt » est le Planning : sa semaine est lue pour la fenêtre de
    la bande (deux semaines au plus). Le compte servi ici ne lit que les jours de pose ; une
    carte du même jour (raccordement compris) dont le matériel manque le rend « manque ».
@@ -744,12 +751,27 @@ export default function MaterielChantiers(props) {
   useDocumentTitle('Chantiers — Matériel')
   const peutAcheter = usePermissionAchats('achats_commander')
   const { zone: zoneCommande, ...resteCommande } = useReste()
-  const [etat, setEtat] = useState({ data: null, erreur: null, a: null })
+  const [etat, setEtat] = useState({ data: null, erreur: null, lent: 0, a: null })
   const [q, setQ] = useState('')
   const [commande, setCommande] = useState(null)
-  const charger = useCallback(() => installationsApi.getChantiersMateriel()
-    .then((r) => setEtat({ data: r.data, erreur: null, a: new Date() }))
-    .catch((e) => setEtat((s) => ({ ...s, erreur: e?.response?.data?.detail || (e?.response ? 'Le matériel des chantiers n’a pas pu être chargé.' : HORS_LIGNE) }))), [])
+  // Le dernier appel a raison : une vieille réponse lente ne remplace pas la suivante.
+  const appel = useRef(0)
+  const charger = useCallback((config) => {
+    const n = ++appel.current
+    // L'écran dit lui-même l'échec et réessaie : pas de message global à chaque essai.
+    return installationsApi.getChantiersMateriel({ suppressErrorToast: true, ...(config?.timeout ? { timeout: config.timeout } : {}) })
+      .then((r) => { if (n === appel.current) setEtat({ data: r.data, erreur: null, lent: 0, a: new Date() }) })
+      .catch((e) => {
+        if (n !== appel.current) return
+        const lent = estLent(e)
+        setEtat((s) => ({ ...s, lent: lent ? s.lent + 1 : 0, erreur: lent ? SERVEUR_LENT : e?.response?.data?.detail || (e?.response ? 'Le matériel des chantiers n’a pas pu être chargé.' : HORS_LIGNE) }))
+      })
+  }, [])
+  useEffect(() => {
+    if (!etat.lent) return undefined
+    const t = setTimeout(() => charger({ timeout: DELAI_REPRISE_MS }), PAUSE_REPRISE_MS)
+    return () => clearTimeout(t)
+  }, [etat.lent, charger])
   useEffect(() => { charger() }, [charger])
   useEffect(() => {
     window.addEventListener('online', charger)
@@ -792,7 +814,7 @@ export default function MaterielChantiers(props) {
     <Coque badgeMateriel={d?.manques_a_commander?.chantiers ?? null}>
       <div className="mat">
         <EnteteMateriel date={d?.date} q={q} setQ={setQ} a={etat.erreur ? null : etat.a} sansRecherche={Boolean(d && !d.poses_7_jours)} />
-        {etat.erreur && <p role="alert" className="mat-erreur">{etat.erreur} <button type="button" className="mat-geste" onClick={charger}>Réessayer</button></p>}
+        {etat.erreur && <p role="alert" className="mat-erreur">{etat.erreur} <button type="button" className="mat-geste" onClick={() => charger({ timeout: DELAI_REPRISE_MS })}>Réessayer</button></p>}
         {!d && !etat.erreur && <p role="status" className="mat-carte">Chargement du matériel des chantiers…</p>}
         {d && !d.poses_7_jours && (<>
           <p role="note" className="mat-note">Vous voyez le chargement du lendemain ; le reste du matériel est réservé aux personnes qui gèrent l’approvisionnement.</p>

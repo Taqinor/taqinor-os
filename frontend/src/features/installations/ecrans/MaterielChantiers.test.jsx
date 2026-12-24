@@ -1,6 +1,6 @@
 // Nouveau fichier car : vue neuve (ACHT1321, vue « Matériel » de tous les chantiers).
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, act, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -955,5 +955,27 @@ describe('MaterielChantiers — ACHT1403, verdict 7 du lot 3', () => {
     await waitFor(() => expect(mocks.planning).toHaveBeenCalled())
     expect(within(ligneIdrissi()).queryByRole('button', { name: 'Fixer la date' })).toBeNull()
     expect(within(ligneIdrissi()).getByText(/attend le dossier réseau/)).toBeTruthy()
+  })
+
+  it('T7-1 : serveur trop lent, l’écran le dit, garde ce qui est affiché et réessaie seul', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const lent = Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })
+      mocks.get.mockRejectedValueOnce(lent).mockResolvedValueOnce(reponse()).mockRejectedValueOnce(lent).mockResolvedValue(reponse())
+      render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
+      await act(async () => {})
+      expect(screen.getByRole('alert').textContent).toContain('Le serveur met du temps à répondre')
+      expect(screen.queryByText(/Hors ligne/)).toBeNull()
+      await act(async () => { await vi.advanceTimersByTimeAsync(15000) })
+      expect(mocks.get.mock.calls[1][0].timeout).toBe(60000)
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.getByText('À commander maintenant')).toBeTruthy()
+      await act(async () => { window.dispatchEvent(new Event('online')) })
+      expect(screen.getByRole('alert').textContent).toContain('Le serveur met du temps à répondre')
+      expect(screen.getByText('À commander maintenant')).toBeTruthy()
+      await act(async () => { await vi.advanceTimersByTimeAsync(15000) })
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(mocks.get).toHaveBeenCalledTimes(4)
+    } finally { vi.useRealTimers() }
   })
 })
