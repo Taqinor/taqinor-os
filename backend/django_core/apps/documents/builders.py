@@ -247,9 +247,9 @@ def _ligne_composant(designation, quantite, produit, marque='', devis=None):
     marque, garantie texte. Le prix d'achat n'est jamais lu.
 
     D-ACAL-356 — la garantie est celle que ``devis`` imprime, comme sur la fiche
-    de remise (``extra_docs.garantie_vendue``)."""
-    from apps.ventes.quote_engine.extra_docs import garantie_vendue
-    garantie = garantie_vendue(devis, produit)
+    de remise (``ventes.selectors_sorties_vente.garantie_vendue_du_devis``)."""
+    from apps.ventes.selectors_sorties_vente import garantie_vendue_du_devis
+    garantie = garantie_vendue_du_devis(devis, produit)
     marque = (marque or '').strip() or (
         (getattr(produit, 'marque', None) or '').strip() if produit else '')
     return {
