@@ -1640,7 +1640,7 @@ describe('P101-09 — au doigt, les petites commandes relevées font 44 px', () 
   })
   it('CHAMPS-36 : « Longueur », « Largeur » d’un obstacle et le « Réessayer » du chargement font 44 px au doigt', () => {
     const s = document.createElement('style')
-    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/features/calepinage/atelier/coque/tablette.css`, 'utf8')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
     document.head.appendChild(s)
     document.body.innerHTML = `<div class="cal-coque"><input id="rp9-obs-length"><input id="rp9-obs-width">
       <p data-testid="cal-erreur-chargement"><button type="button">Réessayer</button></p></div>`
