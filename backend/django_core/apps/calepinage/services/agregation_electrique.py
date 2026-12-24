@@ -215,6 +215,23 @@ def motif_raccordement_change(resultat, document, porteur=None):
     return '' if devis_garde_le_resultat(porteur) else MOTIF_RACCORDEMENT_A_RELANCER
 
 
+def non_raccordes_du_jour(production, electrique, messages):
+    """P05-1 — la clé servie ``panneaux_non_raccordes`` : UN nombre, celui du jour (la table d'affectation servie).
+
+    Un résultat gardé par son devis a pu ranger un autre nombre : sa phrase est alors retirée de ``messages``
+    (modifiée en place), et ``None`` est rendu quand plus aucun panneau n'est hors chaîne. Sans aucune chaîne dans
+    la table (micro-onduleurs…), le nombre rangé reste le seul."""
+    servis = non_raccordes_servis(production)
+    table = (electrique or {}).get('affectation') or ()
+    if not servis or not any(ligne.get('chaine') is not None for ligne in table):
+        return servis
+    nombre = sum(1 for ligne in table if ligne.get('chaine') is None)
+    if nombre == servis['modules']:
+        return servis
+    messages[:] = [texte for texte in messages if texte != servis['phrase']]
+    return {'modules': nombre, 'phrase': phrase_non_raccordes(nombre)} if nombre else None
+
+
 def plans_raccordes(plans, affectation):
     """ACAL1602 — ``(plans, nombre, avertissement)`` : chaque pan réduit à
     ses modules RACCORDÉS (``chaine`` non nulle dans la table ;

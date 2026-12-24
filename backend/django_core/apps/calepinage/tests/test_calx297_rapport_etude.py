@@ -1276,13 +1276,14 @@ class SyntheseTest(unittest.TestCase):
             phrase_non_raccordes)
         res = copy.deepcopy(resultat())
         res['production']['hors_chaine'] = {'modules': 4, 'p50_kwh': 1200}
+        res['panneaux_non_raccordes'] = {'modules': 4, 'phrase': phrase_non_raccordes(4)}
         page = self.synthese(res)
         attendu = escape(phrase_non_raccordes(4))
         self.assertEqual(page.count(attendu), 1, page)
         self.assertRegex(page, r'<th>Modules posés</th><td>[^<]*<span class="detail">'
                          + re.escape(attendu))
         self.assertLessEqual(page.count('<tr>'), 12)
-        res['production']['hors_chaine'] = {'modules': 0, 'p50_kwh': None}
+        res['panneaux_non_raccordes'] = None
         self.assertNotIn('raccordé', self.synthese(res))
 
     def test_acal1912_kwc_compte_a_cote_du_kwc_pose(self):

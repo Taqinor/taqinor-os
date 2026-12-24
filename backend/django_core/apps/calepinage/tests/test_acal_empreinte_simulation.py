@@ -750,3 +750,21 @@ class ResultatDUnAncienRaccordementTest(SimpleTestCase):
             servi = _servi(envoye, materiel=self.materiel)
         self.assertIs(servi['simulation_perimee'], False, servi['motif'])
         self.assertEqual(servi['production']['hors_chaine']['modules'], 5)
+
+    def test_le_rapport_d_etude_ne_dit_qu_un_nombre_de_panneaux_non_raccordes(self):
+        """P05-1 — résultat gardé par son devis, rangé avec 5 panneaux hors chaîne, 1 aujourd'hui : l'écran et le
+        rapport disent le nombre du jour, et lui seul."""
+        import html
+        import re
+
+        from apps.calepinage.services.rapport import construire_rapport, html_de_rapport
+
+        envoye = self._pose(8, 19)
+        self._range_avant(envoye)
+        with mock.patch('apps.calepinage.services.verrou.devis_garde_le_resultat', return_value=True):
+            servi = _servi(envoye, materiel=self.materiel)
+            page = html.unescape(html_de_rapport(construire_rapport(
+                envoye, resultat=servi, resultat_stocke=envoye.resultat)))
+        self.assertEqual(servi['panneaux_non_raccordes']['modules'], 1)
+        self.assertEqual(set(re.findall(r'(\d+) panneaux? (?:n’|n\'|ne )(?:est|sont) raccordés?', page)), {'1'})
+        self.assertFalse([t for t in servi['avertissements'] if t.startswith('5 panneaux')])

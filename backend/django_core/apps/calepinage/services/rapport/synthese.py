@@ -297,13 +297,11 @@ def _lignes_pompage(contexte, pose, pertes):
 
 def _modules_poses(resultat, pose, langue='fr'):
     """ACAL1912 — les modules posés, et sous eux la phrase SERVIE des panneaux
-    raccordés à aucun onduleur (``non_raccordes_servis`` : la même phrase que
-    l'écran et les avertissements, jamais une seconde) quand il y en a."""
-    from ..agregation_electrique import non_raccordes_servis
-
+    raccordés à aucun onduleur (la clé ``panneaux_non_raccordes`` que l'écran
+    lit, jamais un second compte) quand il y en a."""
     texte = _valeur(pose.get('total_modules'), langue=langue,
                     code='syn_modules')
-    servis = non_raccordes_servis(resultat.get('production'))
+    servis = resultat.get('panneaux_non_raccordes')
     if not servis:
         return texte
     phrase = escape(servis['phrase'])

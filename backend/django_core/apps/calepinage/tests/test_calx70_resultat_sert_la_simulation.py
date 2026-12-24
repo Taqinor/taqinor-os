@@ -181,8 +181,20 @@ class SimulationFraicheTest(SimpleTestCase):
             materiel=MATERIEL)['panneaux_non_raccordes'])
         depose['production']['hors_chaine'] = {'modules': 4, 'p50_kwh': None}
         depose['avertissements'] = list(attendu['avertissements'])
-        servi = resultat_calepinage(_Calepinage(LAYOUT, resultat=depose),
-                                    materiel=MATERIEL)
+        # P05-1 — la table servie porte les mêmes 4 panneaux hors chaîne que la production rangée.
+        from unittest import mock
+
+        from apps.calepinage.services import chaines
+
+        reelle = chaines.affectation
+
+        def quatre_hors(*args, **options):
+            lignes = list(reelle(*args, **options))
+            return lignes[:-4] + [dict(ligne, chaine=None) for ligne in lignes[-4:]]
+
+        with mock.patch.object(chaines, 'affectation', side_effect=quatre_hors):
+            servi = resultat_calepinage(_Calepinage(LAYOUT, resultat=depose),
+                                        materiel=MATERIEL)
         self.assertEqual(servi['panneaux_non_raccordes'],
                          attendu['panneaux_non_raccordes'])
         self.assertNotEqual(servi['avertissements'][0],
