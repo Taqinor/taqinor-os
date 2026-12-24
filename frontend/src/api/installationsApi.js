@@ -854,6 +854,12 @@ const installationsApi = {
     api.get(`/installations/chantiers/${id}/lien-whatsapp/`, { params: { message }, suppressErrorToast: true }),
   planifierPose: (id, corps) =>
     api.post(`/installations/chantiers/${id}/planifier-pose/`, corps, { suppressErrorToast: true }),
+  // ACHT1903 (technicien) — trois photos pour le client, relues par le bureau
+  // (contrat intervention_photos_client.json) ; l'écran dit lui-même le refus.
+  getPhotosClient: (id) =>
+    api.get(`/installations/interventions/${id}/photos-client/`, { suppressErrorToast: true }),
+  choisirPhotosClient: (id, photos) =>
+    api.post(`/installations/interventions/${id}/photos-client/`, { photos }, { suppressErrorToast: true }),
 }
 
 export default installationsApi

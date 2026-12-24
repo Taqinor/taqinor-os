@@ -10,6 +10,9 @@ vi.mock('../../../api/installationsApi', () => ({
     noterIntervention: vi.fn(() => Promise.resolve({ data: {} })),
     retourDepot: vi.fn(() => Promise.resolve({ data: {} })),
     getLienRapportIntervention: vi.fn(),
+    // ACHT1903 — sans réponse du serveur, « Pour le client » n'est pas rendu.
+    getPhotosClient: vi.fn(() => Promise.reject(new Error('non servi'))),
+    choisirPhotosClient: vi.fn(),
   },
 }))
 vi.mock('../offline/fieldOutbox', () => ({
@@ -18,6 +21,7 @@ vi.mock('../offline/fieldOutbox', () => ({
 }))
 // C8 — la liste de préparation existante s'ouvre sur place (ses appels sont testés chez elle).
 vi.mock('../InterventionFieldExecution', () => ({
+  envoyerPhoto: vi.fn(() => Promise.resolve()),
   PreparationPanel: ({ intervention }) => <section aria-label="Liste de préparation">préparation {intervention.id}</section>,
 }))
 const fileHorsLigne = { online: false, pending: 2, pendingPhotos: 1, failed: [], flushing: false }
@@ -28,6 +32,7 @@ vi.mock('../offline/useFieldOutbox', () => ({
 
 import installationsApi from '../../../api/installationsApi'
 import { withOfflineFallback } from '../offline/fieldOutbox'
+import { envoyerPhoto } from '../InterventionFieldExecution'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
 const arret = (variante) => ({
@@ -38,6 +43,19 @@ const DATE = reponseContrat('installations', 'ma_tournee_journee').data.date
 // NEUF-C — le DERNIER jour de pose (ou un arrêt d'un jour) tente « Terminée ».
 const dernierJour = (stop) => ({ ...stop, jour_chantier: { n: stop.jour_chantier.total, total: stop.jour_chantier.total } })
 
+// ACHT1903 — forme du contrat `intervention_photos_client.json` (lot srv-terrain,
+// commit « contrat d'abord ») : trois photos, une choisie, une déjà relue, une libre.
+const photosClient = (extra = {}) => ({ data: {
+  intervention: 31, max: 3, peut_choisir: true,
+  photos: [
+    { id: 9104, url: '/api/django/records/attachments/9104/download/', creneau: 'panneaux_en_pose', etat: 'choisie' },
+    { id: 9103, url: '/api/django/records/attachments/9103/download/', creneau: 'cablage', etat: 'acceptee' },
+    { id: 9102, url: '/api/django/records/attachments/9102/download/', creneau: '', etat: null },
+    { id: 9101, url: '/api/django/records/attachments/9101/download/', creneau: 'coffret', etat: null },
+  ],
+  ...extra,
+} })
+
 beforeEach(() => {
   vi.clearAllMocks()
   etatFile.courant = fileHorsLigne
@@ -46,7 +64,9 @@ beforeEach(() => {
 
 describe('FinDeJournee (ACHT1361)', () => {
   it('le bilan servi se remplit seul ; null se lit « à renseigner » ; un seul bouton or', () => {
-    const stop = arret('exemple')
+    // `panneaux_poses` est servi depuis le lot 3 (ACHT1517) : ici, le cas « pas de relevé » (null).
+    const base = arret('exemple')
+    const stop = { ...base, bilan_du_jour: { ...base.bilan_du_jour, panneaux_poses: null } }
     const b = stop.bilan_du_jour
     const { container } = render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const auj = screen.getByRole('region', { name: "Aujourd'hui" })
@@ -238,7 +258,7 @@ describe('FinDeJournee (ACHT1361)', () => {
 
   it('lot 3 (ACHT1408 écart 5) — aucun rond vide : 0 relevé aujourd’hui se dit sur la ligne du total, sans ligne à part', () => {
     const base = arret('exemple')
-    const stop = { ...base, bilan_du_jour: { ...base.bilan_du_jour, series_jour: 0, checklist_jour: { faits: 0, total: 11 } } }
+    const stop = { ...base, bilan_du_jour: { ...base.bilan_du_jour, series_jour: 0, checklist_jour: { faits: 0, total: 11 }, chantier_nettoye: undefined } }
     const { container } = render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const auj = screen.getByRole('region', { name: "Aujourd'hui" })
     expect(auj).not.toHaveTextContent(/Numéros de série relevés aujourd/)
@@ -267,6 +287,107 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(regle('.chantiers-v2 .ch-fin__saisie textarea')).toMatch(/resize: none/)
     expect(regle('.chantiers-v2 .ch-fin__saisie textarea')).toMatch(/border: 0/)
     expect(regle('.chantiers-v2 .ch-fin__pied')).toMatch(/box-shadow: 0 -1px 0 var\(--ch-filet\)/)
+  })
+
+  describe('lot 3 (ACHT1903) — « Pour le client » : le technicien choisit, le bureau relit, rien ne part tout seul', () => {
+    it('le bloc de la maquette : compte, consigne, vignettes ; un appui choisit et REMPLACE le choix en attente', async () => {
+      const user = userEvent.setup()
+      installationsApi.getPhotosClient.mockResolvedValue(photosClient())
+      installationsApi.choisirPhotosClient.mockResolvedValue(photosClient({ photos: photosClient().data.photos
+        .map((p) => (p.id === 9102 ? { ...p, etat: 'choisie' } : p)) }))
+      const stop = arret('exemple')
+      render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
+      const bloc = await screen.findByRole('region', { name: 'Photos pour le client' })
+      expect(installationsApi.getPhotosClient).toHaveBeenCalledWith(stop.id)
+      expect(within(bloc).getByRole('heading', { name: 'Pour le client' })).toBeInTheDocument()
+      // Une choisie + une déjà relue par le bureau = 2 sur 3.
+      expect(within(bloc).getByText('2 sur 3 choisies')).not.toHaveAttribute('data-complet')
+      expect(bloc).toHaveTextContent('Choisissez 3 photos. Le bureau les relit avant de les montrer au client.')
+      expect(within(bloc).getByRole('button', { name: 'Photo Panneaux en pose, choisie en premier' })).toHaveAttribute('aria-pressed', 'true')
+      // Déjà relue : gardée, ni redemandée ni retirée d'ici.
+      expect(within(bloc).getByRole('button', { name: 'Photo Cablage, relue par le bureau, gardée pour le client' })).toBeDisabled()
+      await user.click(within(bloc).getByRole('button', { name: 'Photo, pas choisie' }))
+      expect(installationsApi.choisirPhotosClient).toHaveBeenCalledWith(stop.id, [9104, 9102])
+      const complet = await within(bloc).findByText('3 sur 3 choisies')
+      expect(complet).toHaveAttribute('data-complet', 'true')
+      expect(within(bloc).getByRole('button', { name: 'Photo, choisie en deuxième' })).toBeInTheDocument()
+      // Au plus 3 : la quatrième est refusée en clair, sans appel au serveur.
+      await user.click(within(bloc).getByRole('button', { name: 'Photo Coffret, pas choisie' }))
+      expect(within(bloc).getByRole('alert')).toHaveTextContent('Au plus 3 photos pour le client : retirez-en une d’abord.')
+      expect(installationsApi.choisirPhotosClient).toHaveBeenCalledTimes(1)
+      // D-CHL5-4 : aucune promesse d'envoi automatique au client.
+      expect(screen.queryByText(/Le client reçoit|avant l'envoi/i)).not.toBeInTheDocument()
+    })
+
+    it('un second appui retire la photo ; un refus du serveur est dit et le choix revient', async () => {
+      const user = userEvent.setup()
+      installationsApi.getPhotosClient.mockResolvedValue(photosClient())
+      installationsApi.choisirPhotosClient.mockRejectedValue({ response: { status: 409, data: { detail: 'Intervention annulée : aucune photo à proposer.' } } })
+      render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
+      const bloc = await screen.findByRole('region', { name: 'Photos pour le client' })
+      await user.click(within(bloc).getByRole('button', { name: 'Photo Panneaux en pose, choisie en premier' }))
+      expect(installationsApi.choisirPhotosClient).toHaveBeenCalledWith(31, [])
+      expect(await within(bloc).findByRole('alert')).toHaveTextContent('Choix non enregistré : Intervention annulée : aucune photo à proposer.')
+      expect(within(bloc).getByRole('button', { name: 'Photo Panneaux en pose, choisie en premier' })).toBeInTheDocument()
+      expect(within(bloc).getByText('2 sur 3 choisies')).toBeInTheDocument()
+    })
+
+    it('aucune photo ce jour : le bloc le dit (plus de vide) ; au-delà de 6, les autres se déplient', async () => {
+      installationsApi.getPhotosClient.mockResolvedValue(photosClient({ photos: [] }))
+      const vide = render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
+      const bloc = await screen.findByRole('region', { name: 'Photos pour le client' })
+      expect(bloc).toHaveTextContent('0 sur 3 choisies')
+      expect(bloc).toHaveTextContent('Aucune photo prise aujourd’hui : rien à choisir pour le client.')
+      expect(within(bloc).queryAllByRole('button')).toHaveLength(0)
+      vide.unmount()
+      const neuf = Array.from({ length: 9 }, (_, i) => ({ id: 100 + i, url: `/p/${i}`, creneau: '', etat: i === 8 ? 'choisie' : null }))
+      installationsApi.getPhotosClient.mockResolvedValue(photosClient({ photos: neuf }))
+      const user = userEvent.setup()
+      render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
+      const plein = await screen.findByRole('region', { name: 'Photos pour le client' })
+      // Six vignettes, la photo choisie (la plus ancienne) toujours parmi elles.
+      expect(plein.querySelectorAll('.ch-fin__photo')).toHaveLength(6)
+      expect(within(plein).getByRole('button', { name: 'Photo, choisie en premier' })).toBeInTheDocument()
+      await user.click(within(plein).getByRole('button', { name: 'Voir les 3 autres photos' }))
+      expect(plein.querySelectorAll('.ch-fin__photo')).toHaveLength(9)
+    })
+
+    it('qui ne peut pas choisir et sans photo proposée : pas de bloc ; serveur muet : pas de bloc', async () => {
+      installationsApi.getPhotosClient.mockResolvedValue(photosClient({ peut_choisir: false,
+        photos: photosClient().data.photos.map((p) => ({ ...p, etat: null })) }))
+      render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
+      await waitFor(() => expect(installationsApi.getPhotosClient).toHaveBeenCalled())
+      expect(screen.queryByRole('region', { name: 'Photos pour le client' })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('lot 3 (ACHT1517) — bilan servi : panneaux posés et « Chantier nettoyé, photo prise »', () => {
+    const avecBilan = (plus) => { const s = arret('exemple'); return { ...s, bilan_du_jour: { ...s.bilan_du_jour, ...plus } } }
+    it('servis : « 52 panneaux posés » et la ligne cochée « Chantier nettoyé, photo prise »', () => {
+      render(<FinDeJournee stop={avecBilan({ panneaux_poses: 52, chantier_nettoye: true, series_jour: 40 })} date={DATE} onRetour={() => {}} />)
+      const auj = screen.getByRole('region', { name: "Aujourd'hui" })
+      expect(within(auj).getByText('52').nextElementSibling).toHaveTextContent('panneaux posés')
+      expect(within(auj).queryByText('à renseigner')).not.toBeInTheDocument()
+      const ligne = within(auj).getByText('Chantier nettoyé, photo prise').closest('li')
+      expect(ligne).toHaveAttribute('data-fait', 'true')
+      expect(within(auj).queryByRole('button', { name: /Prendre la photo/ })).not.toBeInTheDocument()
+    })
+    it('photo pas encore prise : elle se prend ICI, au créneau « chantier_nettoye », puis la ligne se coche', async () => {
+      const user = userEvent.setup()
+      const stop = avecBilan({ chantier_nettoye: false })
+      render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
+      const auj = screen.getByRole('region', { name: "Aujourd'hui" })
+      expect(auj).toHaveTextContent('Chantier nettoyé : photo à prendre')
+      expect(within(auj).getByRole('button', { name: /Prendre la photo/ })).toBeInTheDocument()
+      const photo = new File(['x'], 'propre.jpg', { type: 'image/jpeg' })
+      await user.upload(within(auj).getByLabelText('Photo du chantier nettoyé'), photo)
+      expect(envoyerPhoto).toHaveBeenCalledWith(stop.id, photo, 'chantier_nettoye')
+      expect(await within(auj).findByText('Chantier nettoyé, photo prise')).toBeInTheDocument()
+    })
+    it('clé non servie (ancien serveur) : aucune ligne « Chantier nettoyé », rien d’inventé', () => {
+      render(<FinDeJournee stop={avecBilan({ chantier_nettoye: undefined })} date={DATE} onRetour={() => {}} />)
+      expect(screen.getByRole('region', { name: "Aujourd'hui" })).not.toHaveTextContent(/Chantier nettoyé/)
+    })
   })
 
   it('ACHT1408 A — après « Terminer », le constat a le rôle status, aucun bouton ne dit « envoyée »', async () => {

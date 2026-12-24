@@ -108,8 +108,10 @@ async function filerPhoto(blob, { intervention, slot }) {
   }
 }
 
-// Envoi d'UNE photo (PhotosPanel et « Sur le toit » : le même geste).
-async function envoyerPhoto(id, file, slot) {
+// Envoi d'UNE photo (PhotosPanel, « Sur le toit » et la photo « chantier
+// nettoyé » de Fin de journée : le même geste).
+// eslint-disable-next-line react-refresh/only-export-components -- geste partagé avec terrain/FinDeJournee (ACHT1517)
+export async function envoyerPhoto(id, file, slot) {
   // VX77 — compresse AVANT envoi (bord long ≤1600px, JPEG q0.75) : la
   // photo brute d'un appareil moderne (4-8 Mo) fait caler/timeout la 3G
   // rurale. Les PDF/SVG passent intouchés (compressImage() no-op).
