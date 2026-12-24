@@ -1169,6 +1169,7 @@ retiré plus un hook ajouté.
 | `cal-docs-relancer` | étape Documents : lien « Relancer dans Résultats » d’une carte dont la simulation est à relancer (suffixe = clé). |
 | `cal-docs-vide` | étape Documents : aucun document servi. |
 | `cal-docs-vers-expert` | étape Documents guidée : lien vers les autres documents, en mode Expert (D107-9). |
+| `cal-docs-lever` | carte de document bloquée : le geste « Régler » du contrôle bloquant. |
 | `cal-docs-public` | étape Documents guidée — destinataire d’une carte (préfixe, suffixé de la clé) (D107-9). |
 | `cal-docs-info-devis` | étape Documents : bandeau d’information sur le devis. |
 | `cal-docs-avis` | étape Documents : l’avis servi sur une carte (suffixe = clé du document). |

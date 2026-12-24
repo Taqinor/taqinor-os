@@ -1028,7 +1028,7 @@ export const ALL_HOOKS = [
   'cal-docs-attente-relancer',
   'cal-docs-relancer',
   'cal-docs-vide',
-  'cal-docs-vers-expert',
+  'cal-docs-vers-expert', 'cal-docs-lever',
   'cal-docs-public',
   'cal-docs-info-devis',
   'cal-docs-avis',

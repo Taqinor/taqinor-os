@@ -1820,7 +1820,7 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
     cablage.motif_indisponible = ''
     calepinageApi.calepinages.documents.mockResolvedValue(inventaire)
     calepinageApi.calepinages.sorties.mockResolvedValue(reponseContrat(APP, 'calepinage_sorties', 'exemple'))
-    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue({ data: { ...pret } })
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue({ data: { ...pret, controles: pret.controles.filter((c) => c.etat !== 'bloquant') } })
   }
   const monter = () => render(
     <MemoryRouter>

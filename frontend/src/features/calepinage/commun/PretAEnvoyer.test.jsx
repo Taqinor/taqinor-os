@@ -30,6 +30,8 @@ import { libelleEtat } from '../electrique/etatVerdict'
 import RailGuide from './RailGuide'
 import { ContexteDevisSigne } from './devisSigne'
 import ApercuMaterielDevis from './ApercuMaterielDevis'
+import ColonneDocuments from '../documents/ColonneDocuments'
+import { LIBELLE_LECTURE_PRET, publierLecturePret, signalerPoseDifferente } from './lecturePretAEnvoyer'
 import { ongletParCle } from '../atelier/onglets'
 import { premierOngletEtape } from '../atelier/parcoursGuide'
 import {
@@ -1312,5 +1314,49 @@ describe('M3 (lot 69) — « Terre et protections » : le motif à côté de « 
     const li = await screen.findByTestId('cal-pret-ligne-terre_protections')
     expect(li).toHaveTextContent('Aucune prise de terre n’est au devis')
     expect(li).toHaveTextContent('Un approbateur peut déroger.')
+  })
+})
+
+describe('Lot 69 — une carte de document ne dit pas « Prêt » quand un contrôle bloque', () => {
+  const CARTE = {
+    cle: 'pose', code: 'plan_pose_pdf', titre: 'Plan de pose', description: 'Pour l’équipe.', vignette: 'pose',
+    disponible: true, entree: { format: 'PDF', disponible: true },
+  }
+  const BLOQUE = {
+    ...ligne(modeleBloquant, 'terre_protections'), etat: 'bloquant', libelle: 'Terre et protections',
+    cible: { etape: 'electrique', onglet: 'materiel-electrique', champ: '' },
+  }
+  const Onglet = () => <output data-testid="onglet">{new URLSearchParams(useLocation().search).get('onglet')}</output>
+  const monter = (id) => render(
+    <MemoryRouter>
+      <ColonneDocuments calepinageId={id} cartes={[CARTE]} enCoursDe={() => false} erreursDe={() => []}
+        onTelecharger={() => {}} onApercu={() => {}} />
+      <Onglet />
+    </MemoryRouter>,
+  )
+  const pastille = () => screen.getByTestId('cal-docs-pastille-pose')
+
+  it('dit le contrôle qui bloque et le geste qui le lève', async () => {
+    publierLecturePret(9101, null, [BLOQUE])
+    monter(9101)
+    expect(pastille().textContent).toBe('Bloqué : Terre et protections')
+    await userEvent.click(screen.getByTestId('cal-docs-lever'))
+    expect(screen.getByTestId('onglet').textContent).toBe('materiel-electrique')
+  })
+
+  it('contrôles tous passés : « Prêt », sans geste', () => {
+    publierLecturePret(9102, null, [ligne(modeleOk, 'tension_froid')])
+    monter(9102)
+    expect(pastille().textContent).toBe('Prêt · PDF')
+    expect(screen.queryByTestId('cal-docs-lever')).toBeNull()
+  })
+
+  it('pose changée : ni « Prêt » ni « Bloqué », les mots du reste de l’écran', () => {
+    publierLecturePret(9103, null, [BLOQUE])
+    signalerPoseDifferente(9103, true)
+    monter(9103)
+    expect(pastille().textContent).toBe(`Contrôles : ${LIBELLE_LECTURE_PRET.a_relire}`)
+    expect(screen.queryByTestId('cal-docs-lever')).toBeNull()
+    signalerPoseDifferente(9103, false)
   })
 })
