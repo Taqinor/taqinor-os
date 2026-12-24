@@ -33,7 +33,7 @@ export const Nuage = () => (
 )
 
 // Bande météo (voir `bandeMeteo`) : une case par jour, ou par suite de jours de même état.
-export function BandeMeteo({ bande, jours }) {
+export function BandeMeteo({ bande, jours, onPosition }) {
   const dire = (g) => {
     if (g.etat === 'risque') {
       const villes = [...new Set(g.risques.map((r) => r.ville).filter(Boolean))]
@@ -46,9 +46,18 @@ export function BandeMeteo({ bande, jours }) {
     if (g.etat === 'attente') return g.fin > g.debut ? 'Prévision pas encore disponible' : <><span aria-hidden="true">Pas encore disponible</span><span className="sr-only">Prévision pas encore disponible</span></>
     if (g.etat === 'calme') return 'Aucun risque annoncé'
     if (g.etat === 'vide') return bande.length === 1 ? 'Aucune pose à venir ces jours-là : pas de prévision à lire' : null
-    // Aucun écran ne permet de saisir la position d'un chantier (24/12/2026) : la bande dit le fait,
-    // sans demander de renseigner ce qui ne se renseigne nulle part (PLA6-M1b). Sur un seul jour, la case est étroite.
+    // PLA6-M1b — la position se saisit d'ici (`onPosition`) ; qui ne peut pas l'écrire lit le fait,
+    // sans qu'on la lui réclame. Sur un seul jour, la case est étroite.
     const combien = `${g.sans.length} ${pluriel(g.sans.length, 'chantier')}`
+    const aEcrire = onPosition ? g.sans.filter((c) => c.peut_modifier !== false) : []
+    if (aEcrire.length > 0) {
+      return (
+        <button type="button" className="pl-meteo__saisir" onClick={() => onPosition(aEcrire)}
+          aria-label={`Météo inconnue pour ${combien}. Renseigner la position : ${aEcrire.map((c) => c.client).join(', ')}`}>
+          {g.fin > g.debut ? `Météo inconnue pour ${combien} : renseigner la position` : 'Position à renseigner'}
+        </button>
+      )
+    }
     if (g.fin > g.debut) return `Météo inconnue pour ${combien} : position du site inconnue`
     return <><span aria-hidden="true">{`Inconnue pour ${combien}`}</span><span className="sr-only">{`Météo inconnue pour ${combien} : position du site inconnue (${g.sans.map((c) => c.client).join(', ')})`}</span></>
   }
