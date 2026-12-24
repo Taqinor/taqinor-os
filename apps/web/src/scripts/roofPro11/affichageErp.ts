@@ -61,6 +61,8 @@ export const VALEURS_HORS_LIGNE = `${DERNIER_CALCUL}, hors ligne`;
 export const VALEURS_RECALCUL_EN_COURS = `${DERNIER_CALCUL}, recalcul en cours`;
 /** ACAL2029 (point 3) — réseau présent, la relecture du calcul a échoué (serveur muet) : « hors ligne » serait faux. */
 export const VALEURS_RELECTURE_IMPOSSIBLE = `${DERNIER_CALCUL}, relecture impossible`;
+/** HORSLIGNE — la relecture est partie et n'a pas répondu : les valeurs gardées ne se donnent pas encore pour à jour. */
+export const VALEURS_RELECTURE_EN_COURS = `${DERNIER_CALCUL}, relecture en cours`;
 
 /** Une grandeur SERVIE (`etat: 'servi'` + nombre), sinon `null`. */
 export const serviNb = (g: { valeur: number | null; etat: string } | null | undefined): number | null =>

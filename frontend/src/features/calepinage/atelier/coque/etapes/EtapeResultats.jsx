@@ -3,7 +3,7 @@ import { panneauxDuModule } from '../../cibleAuModule'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import useResource from '../../../../../hooks/useResource'
 import { useOnlineStatus } from '../../../../../ui/OfflineState'
-import { VALEURS_HORS_LIGNE, VALEURS_RELECTURE_IMPOSSIBLE } from '@roofpro/affichageErp'
+import { VALEURS_HORS_LIGNE, VALEURS_RELECTURE_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from '@roofpro/affichageErp'
 import calepinageApi from '../../../../../api/calepinageApi'
 import { ecartEstNul, formatDate, formatEcartPct, formatNumber } from '../../../../../lib/format'
 import { reviserDepuisAtelier } from '../../gardeSortie'
@@ -712,12 +712,16 @@ export default function EtapeResultats({
     if (!enLigne) { coupe.current = true; return }
     if (coupe.current) { coupe.current = false; refetch() }
   }, [enLigne, refetch])
+  // HORSLIGNE — les valeurs à l'écran pendant la coupure restent dites telles tant qu'une autre lecture ne les a pas remplacées.
+  const [datantDeLaCoupure, setDatantDeLaCoupure] = useState(null)
+  if (!enLigne && data && datantDeLaCoupure !== data) setDatantDeLaCoupure(data)
   // Un résultat redit (`nonRelu`) reste dit tel tant qu'aucune lecture plus récente n'a été publiée.
   const nonRelu = !!error || (!!lu?.nonRelu && (publie?.id !== id || publie.data === lu.data))
-  const valeursGardees = (!enLigne || nonRelu) && (
+  const echec = nonRelu && !loading // la relecture a répondu : sans résultat neuf
+  const valeursGardees = (!enLigne || nonRelu || (!!data && datantDeLaCoupure === data)) && (
     <p className="cal-res-sourdine m-0" role="status" data-zone="valeurs-gardees">
-      <span>{enLigne ? VALEURS_RELECTURE_IMPOSSIBLE : VALEURS_HORS_LIGNE}</span>
-      {enLigne && (
+      <span>{!enLigne ? VALEURS_HORS_LIGNE : echec ? VALEURS_RELECTURE_IMPOSSIBLE : VALEURS_RELECTURE_EN_COURS}</span>
+      {enLigne && echec && (
         <button type="button" onClick={refetch} data-testid="cal-reessayer-lecture"
           className="ml-2 min-h-11 rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground">
           Réessayer

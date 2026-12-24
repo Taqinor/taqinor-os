@@ -1246,4 +1246,54 @@ describe('Étape Résultats — hors ligne, les valeurs du dernier calcul resten
     ouvrir(7702)
     expect(await screen.findByTestId('cal236-erreur')).toBeInTheDocument()
   })
+
+  const heros = () => document.querySelector('[data-tuile="heros"] .cal-res-tuile-valeur')?.textContent.replace(/\s/g, '')
+  const p50 = (kwh) => { const d = contrat('calepinage_resultat', 'exemple'); d.production.total.p50_kwh = kwh; return { data: d } }
+  const mention = () => document.querySelector('[data-zone="valeurs-gardees"]')
+
+  it('réseau revenu, relecture en attente ⇒ les valeurs restent et se disent « relecture en cours » jusqu’à la réponse', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue(p50(13000))
+    ouvrir(7703)
+    await screen.findByTestId('cal-resultats-tuiles')
+    await reseau(false)
+    let repondre
+    calepinageApi.calepinages.resultat.mockReturnValue(new Promise((r) => { repondre = r }))
+    const avant = calepinageApi.calepinages.resultat.mock.calls.length
+    await reseau(true)
+    await waitFor(() => expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThan(avant))
+    expect(heros()).toContain('13000')
+    expect(mention()).toHaveTextContent('valeurs du dernier calcul, relecture en cours')
+    expect(screen.queryByTestId('cal-reessayer-lecture')).toBeNull()
+    await act(async () => { repondre(p50(9999)) })
+    expect(heros()).toContain('9999')
+    expect(mention()).toBeNull()
+  })
+
+  it('la mémoire ne sert jamais le résultat d’un AUTRE calepinage', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue(p50(13000))
+    const { rerender } = ouvrir(7704)
+    await screen.findByTestId('cal-resultats-tuiles')
+    // Calepinage changé, lecture en attente : la lecture de l'autre n'est pas montrée sous ce nom.
+    calepinageApi.calepinages.resultat.mockReturnValue(new Promise(() => {}))
+    rerender(<MemoryRouter><EtapeResultats calepinageId={7705} /></MemoryRouter>)
+    expect(screen.queryByTestId('cal-resultats-tuiles')).toBeNull()
+    // Jamais lu, sans réponse du serveur : l'erreur, aucun chiffre.
+    calepinageApi.calepinages.resultat.mockImplementation(coupure)
+    rerender(<MemoryRouter><EtapeResultats calepinageId={7706} /></MemoryRouter>)
+    expect(await screen.findByTestId('cal236-erreur')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-resultats-tuiles')).toBeNull()
+  })
+
+  it('une nouvelle simulation lue remplace la mémoire', async () => {
+    for (const kwh of [13000, 9999]) {
+      calepinageApi.calepinages.resultat.mockResolvedValue(p50(kwh))
+      const { unmount } = ouvrir(7707)
+      await waitFor(() => expect(heros()).toContain(String(kwh)))
+      unmount()
+    }
+    calepinageApi.calepinages.resultat.mockImplementation(coupure)
+    ouvrir(7707)
+    await screen.findByText('valeurs du dernier calcul, relecture impossible')
+    expect(heros()).toContain('9999')
+  })
 })
