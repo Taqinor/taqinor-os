@@ -232,3 +232,72 @@ Tests de parité par valeur : `production/lectureUnique.test.jsx` (`3a1091a6a7`,
 - Libellés différents pour la même valeur, non changés : « Production annuelle (P50) » (`production/ResultatHeros.jsx:43`) contre « Production la première année » (maquette v2) ; « Pertes au total » / « Pertes totales » ; « modules » / « panneaux ».
 - Choix à confirmer : « Montrer au client » n'affiche aucun nombre tant que le résultat du serveur n'est pas lu.
 - Base locale d'essai : pistes 18 à 20 et calepinages 15 à 17 créés par les rejeux, laissés en place.
+
+## Cinquième passe (24/12) : prix de la carte d'offre, cinquième rejeu, fusion de `integration-83`
+
+Branche `lot69/cloud6b-suite`, tête de code `2de805a5f5` (fusion de `origin/lot69/integration-83` `86ead7b84b` : `ced698fbb3`). Rien d'ouvert, rien de fusionné vers `main`, rien de déployé, aucun accès à la production, rien de coché.
+
+### Prix : la carte d'offre et le devis (commits `PRIX-CARTE`)
+
+Causes exactes :
+- (a) transport 900 / 1 000 : `apps/ventes/domain/composition.py::_completer_kit_residentiel` ne recevait pas la ville du lead quand la resynchronisation recréait la ligne ; la carte, elle, la passait (`9a7210ec07`).
+- (b) carte 68 200 / devis 65 900, et à deux options 109 900 / 86 900 : `apps/ventes/offres_tailles.py::_carte_moteur` recomposait un kit neuf (autre onduleur, autre batterie) alors que `appliquer_au_devis` → `domain/resynchronisation.py::reconcilier` ne portait que des quantités.
+- (c) câble tapé à 75 m (« Éco 80 000 » contre « Recommandé 67 500 ») : MÊME cause que (b) — la carte ignorait les lignes du devis, donc le câble saisi. Reproduit à 75 m sur le catalogue de test (carte 51 600, devis 52 700) ; les montants exacts du signalement ne sont pas rejoués (catalogue de test fictif).
+
+Correction : une seule fonction, `apps/ventes/domain/plan_taille.py::plan_de_taille` ; la carte la chiffre, `appliquer_au_devis` l'écrit (`614a962fe2`, `4077069055`). Direction prise : le devis reçoit le système promis par la carte (onduleur et batterie suivent la taille), les prix, quantités et câbles saisis à la main restent.
+
+Deux jugements Opus ont rejoué le travail ; leurs défauts prouvés sont corrigés :
+- plusieurs villas : la carte chiffre ce que l'application écrit, villa par villa (`ff8a1101ea`) ; une structure et deux socles par panneau de CHAQUE villa au lieu du surcompte sur la plus grosse (`af18f5501f` : 12+12 → 22 panneaux donne 22 structures, moins cher qu'à 24) ; jamais une villa à 0 panneau, même refus dans les trois scénarios (`47ac432ceb`) ;
+- une taille que le devis refuserait (quantité verrouillée, onduleur remisé à remplacer, calcul en échec) n'a plus de prix sur sa carte ; le vendeur lit la même phrase que le refus d'« Appliquer » (`b9fd8e3e29`, `df20e56490`) ;
+- un devis réseau avec une ligne batterie libre range ses cartes sous « avec batterie » (`0a445b862a`) ;
+- un prix qui ne diffère du catalogue que parce que le catalogue a bougé n'est plus dit « saisi à la main » ; les avertissements du plan s'affichent sur l'écran du vendeur (`0d90ce15c9`, `535e7c7305`, `2de805a5f5`) ;
+- une ligne au produit archivé ou à prix 0 (structures, socles) reste au devis et suit la quantité — régression de la première passe, corrigée (`bbbb264af3`) ;
+- devis ENVOYÉ dont les tailles datent d'avant la mise en service (clé `en-service:ventes.cartes_sur_les_lignes`) : la carte garde le prix reçu par le client, « Appliquer » est refusé en clair et le bloc servi porte `a_recalculer`, qui renvoie au geste existant (PATCH `offres-tailles/config/`) ; après recalcul, carte = devis (`48a2ad28ed`). Montrer directement le prix du plan a été écarté : un devis envoyé aurait changé de prix sans geste du vendeur.
+
+Exécuté :
+- `apps.ventes.tests.test_composer_sonde_parite` en entier, cas lents compris, sur la tête : 43 tests, 726 s, OK. La propriété « prix de la carte == total du devis après application, au centime » tire 200 dossiers à graine fixe (une et deux options, avec et sans batterie, Éco / Recommandé / Max / taille réglée, villas, quantité verrouillée, onduleur remisé, batterie libre, câble solaire composé et tapé à la main).
+- Second juge (sur `ec7e34ac0b`) : les cinq cas chiffrés du premier juge égaux ; 1 020 mesures égales ; cartes, totaux et lignes de 108 devis envoyés et acceptés à trois instants IDENTIQUES (324 sur 324) à l'arbre d'avant le travail (`62ad96c4cf`) ; `prix_achat` absent des blocs vendeur et public (9 cas, valeur témoin) ; `apps/ventes/quote_engine/**` non touché ; `prix_indisponible` absent du JSON public.
+- 68 modules de `apps/ventes` : 3 272 tests, 9 échecs + 1 erreur (`test_split_devis_public::test_regions_deplacees_fideles` × 9, `test_pvcompat_verdicts::test_mettre_a_jour_le_brouillon_relit_la_pose_du_calepinage`) — les MÊMES noms échouent sur `origin/lot69/integration-83` seule (rejoué sur un arbre à part) : ils viennent de la base fusionnée, pas de cette branche.
+
+Raisonné ou lu seulement : les corrections D1, D2, D4 du second juge et le refus sur taille d'avant ne sont PAS rejugés par un tiers (tests de la lane seuls) ; page client avec une carte sans prix (« Prix communiqué par votre conseiller », lu dans `apps/web/src/lib/offresTailles.ts`) ; trois villas ou plus ; rendus PDF ; écran du vendeur dans un navigateur.
+
+À décider par le fondateur :
+- appliquer une taille change désormais l'onduleur et la batterie (avertissement au vendeur) ; un onduleur au prix négocié est gardé, avec avertissement s'il est trop petit ; une quantité de panneaux verrouillée fait refuser l'application ; un devis « avec batterie » seul ne montre plus de carte « sans » ;
+- villas : les câbles ont le même surcompte que les structures avaient (12+12 → 22 : câble DC 240 → 300 m alors que les panneaux baissent) ; carte et devis restent égaux, le chiffre est contestable ;
+- agricole et C&I n'ont pas de carte ; « Dupliquer en variantes » garde sa propre recomposition (`variantes_taille.py`) ; le curseur batterie de la page client est un chemin de prix séparé (`public/payload_batterie.py`), non mesuré ;
+- `domain/composition.py` dit « composé SANS batterie » quand la batterie est archivée alors que la ligne reste (lu).
+
+### Cinquième rejeu dans un navigateur (tête `4077069055`) et ses corrections
+
+Vu dans Chromium (`rejeu-5`) : « Comparer les poses » porte la simulation sur la pose installée (ligne « Pose actuelle ») ; après un enregistrement, « — » puis le nouveau nombre partout ; parité du dossier 11 (22 panneaux, 15,62 kWc, 20 781 kWh, 26,0 %) sur En-tête, Guidé, Expert, Résultats, aperçus des Documents ; aucun débordement à 390 et 360.
+
+Défauts trouvés, corrigés par test (aucun n'est revu dans un navigateur) :
+- R5-1, antérieur (déjà sur `main`) : ouvert depuis `/ventes/devis/:id/design`, « Comparer les variantes » prenait le numéro du DEVIS pour celui du calepinage — il lisait, ouvrait et visait le dossier d'un autre client. `VariantesCompare.jsx` suit `calepinageId` reçu de l'atelier (`4489c2ab5d`) ; même correction pour `production/LigneSurLaDuree.jsx`, `production/PiedResultats.jsx` (`cdb5ec0505`) et le pied de l'étape Résultats (`84916baed5`, `492a8c69d6`, `ec7e34ac0b`).
+- R5-3 : pose non enregistrée, les blocs de Résultats › Production disent « Chiffres de la pose enregistrée », une fois par bloc (`5bba618faa`, `260b450fa2`, `31534a33f1`) ; R5-8 : la tuile Productible dit « Sur les seuls panneaux raccordés » quand raccordé ≠ posé (`dd7457411e`).
+- R5-4 : devis accepté, refusé ou expiré — plus d'invitation à tracer, contrôles du constructeur réellement désactivés avec la raison en infobulle, y compris ceux que le script insère après coup (`e0103ec27f`).
+- R5-2 : NON retenu. Une première correction fermait toute édition d'une variante ouverte depuis son devis (`2f0a748125`) ; c'était contraire à ACON80 (l'atelier ouvert depuis le devis B édite et enregistre la variante V) : rétabli par `95911f3730`. Le constat du rejeu était en partie faux : « Enregistrer » écrit bien sur la variante.
+
+Restes de ce rejeu :
+- variante : le bandeau dit « LECTURE SEULE » alors que le constructeur reste éditable ; la clé du brouillon vise le calepinage PRINCIPAL (`frontend/src/pages/ventes/ToitureDesign.jsx:186`, fichier d'une autre session) et le serveur ne garde qu'une case de brouillon par utilisateur et par calepinage : variante et principal peuvent s'écraser, « Reprendre » pourrait poser l'une sur l'autre (lu, non reproduit) ;
+- R5-5 : Directeur sur devis accepté, l'atelier entier agit sous « n'est plus modifiable » et « Enregistrer la conception » envoie sans confirmation (passe-outre tenu par un test existant, non changé) ;
+- `atelier/OutilsVue.jsx:41` nomme la vidéo exportée avec l'`id` de la route (numéro du devis depuis un devis) ; `HeureLegale` et `atelier/coque/BarreProjet.jsx:143` ne reconnaissent que `/calepinage/:id` ;
+- mineurs : « Recommandé » peu lisible dans « Comparer les poses » ; l'en-tête perd le nombre de panneaux environ 3 s après un enregistrement ; « Cherchez votre adresse, puis cliquez les coins » (`etatVide.consigneTrace`) encore dit sur un dossier fermé ;
+- base locale d'essai : calepinages 15 à 17 modifiés, 18 (brouillon), 19 et 20 créés par le rejeu, laissés en place.
+
+### Fusion de `origin/lot69/integration-83`
+
+`ced698fbb3` : 20 fichiers du front en conflit (27 conflits), résolus en gardant les deux intentions (liste par fichier dans le message du commit de correction `7fd29e7b0f` et dans le compte rendu de la lane) ; `useAtelierBoot.test.js` garde ses fins de ligne d'origine. `frontend/src/pages/ventes/ToitureDesign.jsx` : aucune modification de cette branche.
+
+Hérités de `integration-83`, non corrigés ici :
+- `scripts/check_openapi_schema.py` ÉCHOUE : l'instantané `docs/openapi-schema.yml` n'a pas trois composants (`DevisErreurFigeOuTotal`, `DevisErreurTailleOuTotal`, `DevisTotalConfirmeRequestRequest`) venus de `7bed1151c0` ; absent aussi de l'instantané d'`integration-83` ;
+- les 10 tests Django rouges cités plus haut.
+
+### Contrôles (tête `2de805a5f5`)
+
+- Front, suite complète : 1 150 fichiers, 15 141 tests, verts.
+- Gardes node (`e2eHooks`, `themeAtelier`, `format.guard`) : 129, vertes. eslint sur les fichiers changés : propre.
+- `apps/web` `roofPro11` (sur la copie, faute de `node_modules`) : 2 631 tests verts sur 60 fichiers ; `allerRetourDocument.test.ts` ne se charge pas (dépendance absente de la copie), non exécuté.
+- Django : parité des prix 43 OK ; `test_explications`, `test_acal_est_ouest_deux_jambes` verts ; les 10 rouges hérités ci-dessus.
+- `check_forme_code`, `check_test_placement`, `check_api_shapes`, `check_services_appeles`, `check_frontend_errors` : OK ; `lint-imports` : 22 contrats tenus ; flake8 : propre ; `check_openapi_schema` : rouge hérité (ci-dessus).
+- Non lancés : tests marqués `pdf`, build et E2E, CI.
+- Un test de `production/DiagrammePertes` (« simulation périmée ») a échoué une fois sous charge puis passé ; vert dans la suite complète.
