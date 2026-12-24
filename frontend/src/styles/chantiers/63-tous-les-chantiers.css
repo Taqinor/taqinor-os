@@ -296,6 +296,7 @@
 .chantiers-v2 .cte-carte .cte-etat--a_regler + .cte-etat { margin-top: 2px; font-size: 12px; line-height: 16px; }
 .chantiers-v2 .cte-etat .cte-forme { flex: 0 0 auto; margin-top: 3px; }
 .chantiers-v2 .cte-etat-texte { min-width: 0; }
+.chantiers-v2 .cte-autres { display: block; }
 /* Verdict 2 — deux lignes par phrase de carte ; verdict 3 (A1) — une troisième quand trois faits se cumulent. Entier au survol. */
 .chantiers-v2 .cte-carte .cte-etat-texte {
   display: -webkit-box;

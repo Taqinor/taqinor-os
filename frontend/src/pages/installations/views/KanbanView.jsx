@@ -462,6 +462,10 @@ export function EtatCarte({ inst, sansDate, carte = false }) {
   const jours = Number.isInteger(muet) && !/sans nouvelle/i.test(etat?.libelle ?? '') ? `${muet}\u00a0jour${muet > 1 ? 's' : ''}` : null
   const relance = jours && `Client sans nouvelle depuis ${jours}`
   const courte = carte && niveau === 'a_regler'
+  // Tour 7 (C6-2) — chantier planifié servi SANS date de pose (`date_pose` nul) : dit en seconde ligne quand la
+  // phrase parle d'autre chose, tant que le serveur ne liste pas lui-même les autres manques.
+  const sansDatePose = canonicalStatus(inst.statut) === 'planifie' && inst.date_pose === null
+    && !Array.isArray(etat?.autres) && Boolean(etat?.libelle) && !/date/i.test(etat.libelle)
   // Tour 6 (C6-2) — `etat_carte.autres` (phrases servies) : les autres manques sont comptés à l'écran et nommés
   // au survol. Clé absente ⇒ rien : l'écran ne devine pas ce que le serveur ne dit pas.
   const autres = Array.isArray(etat?.autres) ? etat.autres : []
@@ -471,6 +475,7 @@ export function EtatCarte({ inst, sansDate, carte = false }) {
   return (<>
     {phrase && <LigneEtat niveau={niveau} entiere={autres.length ? [phrase, ...autres].join(' ; ') : carte ? phrase : undefined} autres={autres}
       phrase={datesEntieres(carte ? phraseDeCarte(phrase, inst) : phrase, inst)} />}
+    {sansDatePose && <LigneEtat niveau="a_surveiller" phrase="Date de pose à fixer" />}
     {reserves && <LigneEtat niveau="a_surveiller" phrase={reserves} />}
     {relance && <LigneEtat niveau="a_surveiller" phrase={courte ? `Sans nouvelle, ${jours}` : relance} entiere={courte ? relance : undefined} />}
   </>)
@@ -484,7 +489,7 @@ function LigneEtat({ niveau, phrase, entiere, autres = [] }) {
       <span className="cte-etat-texte">
         {phrase}
         {autres.length > 0 && <>
-          <span aria-hidden="true">{` + ${autres.length}\u00a0autre${autres.length > 1 ? 's' : ''}`}</span>
+          <span className="cte-autres" aria-hidden="true">{`+ ${autres.length}\u00a0autre${autres.length > 1 ? 's' : ''}`}</span>
           <span className="sr-only">{` ; ${autres.join(' ; ')}`}</span>
         </>}
       </span>
