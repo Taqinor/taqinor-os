@@ -24,7 +24,6 @@ from rest_framework.views import APIView
 from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
 from core import passe_outre
 from core.conflit_etat import ConflitEtat
-from core.texte_libre import EcritureSansMentionMixin
 from core.viewsets import CompanyScopedModelViewSet
 from apps.core.destroy_mixins import UsageGuardedDestroyMixin
 from apps.roles.permissions import DroitDeLaGrille
@@ -86,7 +85,7 @@ def franchir_verrou(request, recette, message, geste, action='update'):
 
 
 @oa.listing(p0=oa.qi('installation'))
-class CommissioningRecordViewSet(EcritureSansMentionMixin, oa.JsonOnlyMixin, UsageGuardedDestroyMixin,
+class CommissioningRecordViewSet(oa.JsonOnlyMixin, UsageGuardedDestroyMixin,
                                  CompanyScopedModelViewSet):
     """CH3 — fiches de recette IEC 62446-1. Lecture tout rôle, écriture
     Responsable/Admin. Filtrable par ``?installation=<id>``.
@@ -270,7 +269,7 @@ MESSAGE_RECETTE_VERROUILLEE = (
 
 
 @oa.listing(p0=oa.qi('installation'))
-class RecettePompageViewSet(EcritureSansMentionMixin, oa.JsonOnlyMixin, CompanyScopedModelViewSet):
+class RecettePompageViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
     """AGR608 — fiches de recette POMPAGE (cadre IEC 62253:2011). Lecture
     tout rôle ; PATCH Responsable/Admin. La création passe par l'action
     ``chantiers/{id}/recette-pompage/`` (POST, chantier agricole seulement).

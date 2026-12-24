@@ -259,7 +259,8 @@ export function titleFor(pathname, t) {
     if (!pathname.startsWith(entry[0])) continue
     if (!hit || entry[0].length > hit[0].length) hit = entry
   }
-  if (!hit) return t ? t('title.fallback') : 'TAQINOR'
+  // Aucun titre déclaré : chaîne vide, l'appelant met le nom de la société (marque blanche).
+  if (!hit) return ''
   if (t) {
     const key = TITLE_KEYS[hit[0]]
     // t() retombe déjà sur la clé si manquante ; on garde le libellé FR comme
@@ -302,6 +303,6 @@ export function breadcrumbsFor(pathname, app) {
     const to = target && target !== pathname ? target : null
     crumbs.push({ label, to })
   }
-  crumbs.push({ label: title, to: pathname, current: true })
+  if (title) crumbs.push({ label: title, to: pathname, current: true })
   return crumbs
 }
