@@ -234,9 +234,14 @@ class ManqueRegroupeTest(unittest.TestCase):
         self.assertEqual(ligne['etape'], 'resultats')
         self.assertEqual(ligne['message'],
                          'Ce toit porte 1 obstacle et 1 objet voisin qui font de '
-                         'l’ombre, non comptée ici : ouvrez le calcul des ombres du '
-                         'toit, puis relancez la simulation.')
+                         'l’ombre, pas encore comptée dans la production simulée : ouvrez le '
+                         'calcul des ombres du toit, puis relancez la simulation.')
         self.assertNotIn('Aucune ombre', ligne['message'])
+        # X2 (cloud4) — un seul objet s'accorde au singulier, et « non comptée » dit OÙ.
+        un = {'version': 2, 'zones': [{'id': 'sud', 'obstacles': [{'id': 'o1', 'heightM': 1.5}]}]}
+        seule, = regrouper_manque([MOTIF_SANS_ACCES], layout=un)
+        self.assertIn('1 obstacle qui fait de l’ombre, pas encore comptée dans la production simulée :',
+                      seule['message'])
         plat = {'version': 2, 'zones': [{'id': 'sud', 'obstacles': [
             {'id': 'o2', 'type': 'antenne'}]}]}
         ligne, = regrouper_manque([MOTIF_SANS_ACCES], layout=plat)
