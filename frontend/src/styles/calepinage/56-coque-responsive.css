@@ -1863,3 +1863,13 @@
   /* Bandeau déplié (« Réduire ») compris : le libellé du bouton et sa date ne se lisent jamais en deux colonnes. */
   .cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes .cal-brouillon-bandeau .cal-brouillon-bouton:first-child { flex-wrap: wrap; justify-content: center; column-gap: 4px; row-gap: 0; }
 }
+
+/* TEL-390 — Résultats et Documents au téléphone : « 10 panneaux · 7,10 kWc · … » était coupé à 152 px, à côté de l'état. La ligne
+   reste UNE ligne (Y-5) mais prend toute la largeur sous le nom : le `h1` rend ses deux lignes à la rangée. Autres étapes
+   inchangées (la hauteur de leur carte est comptée), fenêtre courte aussi (ligne masquée). */
+@media all and (max-width: 639px) {
+  .cal-coque:not([data-scene-courte='1']):is([data-etape='resultats'], [data-etape='documents']) .cal-barre-projet .cal-projet { display: contents; }
+  .cal-coque:not([data-scene-courte='1']):is([data-etape='resultats'], [data-etape='documents']) .cal-barre-projet .cal-projet-titre { order: 1; flex: 1 1 0; min-width: 0; }
+  .cal-coque:not([data-scene-courte='1']):is([data-etape='resultats'], [data-etape='documents']) .cal-barre-projet .cal-projet-sous-titre { order: 2; flex: 0 0 100%; min-width: 0; padding-left: 52px; }
+  .cal-coque:not([data-scene-courte='1']):is([data-etape='resultats'], [data-etape='documents']) .cal-barre-projet .cal-barre-espace { display: none; }
+}
