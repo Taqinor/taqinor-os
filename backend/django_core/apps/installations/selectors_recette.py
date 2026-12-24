@@ -122,21 +122,34 @@ def filtre_reserves_ouvertes():
     return Q(statut=Reserve.Statut.OUVERTE, retiree_le__isnull=True)
 
 
-def reserves_ouvertes_pour_acte(installation):
-    """Les réserves OUVERTES du chantier telles qu'un acte les imprime (procès-
-    verbal de réception) : une ligne de texte par réserve — son libellé, puis
-    le jour où elle a été signalée. Jamais une réserve levée ou retirée
-    (``filtre_reserves_ouvertes``) ; ni photo, ni nom de personne, ni montant.
-    De la plus ancienne à la plus récente."""
+def date_de_pose_pour_acte(installation):
+    """La date de pose qu'un acte imprime : celle de la fiche et de la page du
+    client (``date_de_pose``), ``None`` quand aucune pose n'est fixée — jamais
+    l'estampille du passage à « Planifié »."""
+    from .date_de_pose import date_de_pose
+    return date_de_pose(installation)
+
+
+def reserves_pour_acte(installation):
+    """``(ouvertes, connues)`` — les réserves du chantier telles qu'un acte les
+    imprime (procès-verbal de réception), une ligne de texte par réserve : son
+    libellé, puis le jour où elle a été signalée. ``ouvertes`` : celles en
+    vigueur (``filtre_reserves_ouvertes`` : ni levées ni retirées), de la plus
+    ancienne à la plus récente. ``connues`` : les lignes de TOUTES les réserves
+    du chantier (levées et retirées comprises), pour qu'une ligne recopiée à
+    la main sur l'acte ne survive pas à la levée. Ni photo, ni nom, ni montant."""
     from django.utils import timezone
 
-    from .services import reserves_ouvertes
-    lignes = []
-    for reserve in sorted(reserves_ouvertes(installation), key=lambda r: (r.date_creation, r.pk)):
+    from .services import reserves_chantier_qs
+    ouvertes, connues = [], set()
+    for reserve in sorted(reserves_chantier_qs(installation), key=lambda r: (r.date_creation, r.pk)):
         libelle = ' '.join((reserve.description or '').split()) or 'Réserve'
         jour = timezone.localtime(reserve.date_creation).strftime('%d/%m/%Y')
-        lignes.append(f'{libelle} (signalée le {jour})')
-    return lignes
+        ligne = f'{libelle} (signalée le {jour})'
+        connues.add(ligne)
+        if reserve.statut == reserve.Statut.OUVERTE and reserve.retiree_le is None:
+            ouvertes.append(ligne)
+    return ouvertes, connues
 
 
 def refuser_reserve_retiree(reserve, geste):

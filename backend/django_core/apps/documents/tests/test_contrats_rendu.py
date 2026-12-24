@@ -852,6 +852,11 @@ class PorteeContratsParRoleTests(TestCase):
 
 
 # Rejeu 3, R1/R2 — D-ACAL-165 sur le RENDU des actes : rôle × sortie.
+def _pose_fixee(chantier):
+    from apps.installations.selectors_recette import date_de_pose_pour_acte
+    return date_de_pose_pour_acte(chantier) is not None
+
+
 class MontantsDesActesParRoleTests(TestCase):
     """Aucun rendu d'acte à montants (contenu JSON, éditeur, PDF, lien remis
     au client, échéances) à qui ne voit pas les prix de vente : 403 en
@@ -905,13 +910,18 @@ class MontantsDesActesParRoleTests(TestCase):
         acte = self.v.acte(T.RECEPTION)
         vide = construire_contenu(acte)
         self.assertEqual(vide['reserves'], [])
+        self.assertEqual(vide['reserves_chantier'], [])
         self.assertNotIn('avec_reserves', vide['reception'])
+        # Critique tour 3 (S8) — acte de livraison sans pose fixée.
+        livraison = construire_contenu(self.v.acte(T.LIVRAISON))['livraison']
+        if not _pose_fixee(self.v.chantier):
+            self.assertEqual(livraison['suite'], 'Date de pose à convenir')
 
         def reserve(texte, **kw):
             return Reserve.objects.create(
                 company=self.v.company, installation=self.v.chantier,
                 description=texte, **kw)
-        reserve('Goulotte à refixer côté nord')
+        goulotte = reserve('Goulotte à refixer côté nord')
         reserve('Étiquette du coffret manquante')
         reserve('Tuile remplacée', statut=Reserve.Statut.RESOLUE)
         reserve('Saisie par erreur', retiree_le=timezone.now())
@@ -920,7 +930,22 @@ class MontantsDesActesParRoleTests(TestCase):
         self.assertTrue(contenu['reserves'][0].startswith('Goulotte à refixer côté nord'))
         self.assertTrue(contenu['reserves'][1].startswith('Étiquette du coffret manquante'))
         self.assertIs(contenu['reception']['avec_reserves'], True)
+        # Critique tour 3 (S2) — l'éditeur a ENREGISTRÉ la liste servie comme
+        # texte manuel, plus une ligne écrite à la main ; la goulotte est
+        # levée ensuite : elle sort du PV, la ligne écrite reste, à part.
         from apps.documents.models import ActeContractuel
+        ActeContractuel.objects.filter(pk=acte.pk).update(surcharges={
+            'reserves': [*contenu['reserves'], 'Nettoyage du local à finir']})
+        Reserve.objects.filter(pk=goulotte.pk).update(statut=Reserve.Statut.RESOLUE)
+        acte.refresh_from_db()
+        relu = construire_contenu(acte)
+        self.assertEqual(len(relu['reserves_chantier']), 1, relu)
+        self.assertTrue(relu['reserves_chantier'][0].startswith('Étiquette du coffret'))
+        self.assertEqual(relu['reserves_ecrites'], ['Nettoyage du local à finir'])
+        self.assertEqual(relu['reserves'], relu['reserves_chantier'] + relu['reserves_ecrites'])
+        # M3 — PV arabe : les réserves s'impriment en français, c'est dit.
+        from apps.documents.contrats.contenu import _avertissements_arabe
+        self.assertTrue(any('réserves' in a for a in _avertissements_arabe(acte, None)))
         ActeContractuel.objects.filter(pk=acte.pk).update(
             statut=T.EMIS, contenu={**vide, 'reserves': []})
         acte.refresh_from_db()
