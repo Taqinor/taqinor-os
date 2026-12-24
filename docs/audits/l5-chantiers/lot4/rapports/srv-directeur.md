@@ -1,5 +1,25 @@
 # Chantiers L5, lot 4 — rapport du lot `srv-directeur` (24/12/2026)
 
+## EN TÊTE — gel K10 à recaler par l'orchestrateur (critique adverse G1, commit dd7f002537)
+La règle « tout passe-outre d'un gel exige un motif écrit » contredit TROIS attentes de
+`backend/django_core/apps/installations/test_gel_l5_chantiers.py` (non touché ; rouge sur cette branche tant qu'elles
+ne sont pas recalées). Dans les trois cas l'en-tête seul rend maintenant 409 `motif_requis` au lieu de 200 :
+1. `test_directeur_avec_motif_200_note_et_verrou_leve`, l.256-258 : le corps
+   `{'statut': 'en_cours', 'motif_reouverture': 'Réserve client'}` devient
+   `{'statut': 'en_cours', 'motif_reouverture': 'Réserve client', 'motif_passe_outre': 'Réserve client'}`.
+   Attentes inchangées (200, statut, verrou levé, note « Chantier CLÔTURÉ rouvert par un Directeur — motif : Réserve
+   client » : elle vient du service, qui lit `motif_reouverture`).
+2. `test_reouverture_vers_n_importe_quel_rang`, l.267-269 : le corps
+   `{'statut': 'signe', 'motif_reouverture': 'Erreur de saisie'}` reçoit en plus
+   `'motif_passe_outre': 'Erreur de saisie'`. Attentes inchangées.
+3. `PasseOutreChampsGelesTests::test_equipe_400_directeur_409_marque_puis_200_journalise`, l.447 :
+   `r = self._patch(self.dir, HTTP_X_TAQINOR_PASSE_OUTRE='directeur')` attend 200 mais `_patch` (l.430-433) envoie le
+   corps fixe `{'puissance_installee_kwc': '7'}`. À recaler : `_patch(self, user, motif=None, **extra)` qui ajoute
+   `'motif_passe_outre': motif` au corps quand il est donné, et l.447
+   `self._patch(self.dir, motif='Erreur de saisie', HTTP_X_TAQINOR_PASSE_OUTRE='directeur')`. Les lignes 437-446
+   (400 de l'équipe, 409 marqué sans en-tête, aucune ligne au journal) ne changent pas.
+Les tests à base restent ÉCRITS, NON LANCÉS (ni Docker ni base ici).
+
 Branche `lane/l5ch4-srv-directeur`, partie de `dev-l5-chantiers-lot4` (df898270e). Aucune PR, aucune fusion, aucun
 déploiement, aucune migration, aucune case cochée. AUCUN test à base n'a été lancé (ni Docker ni base ici, Django non
 installé) : tous les tests ci-dessous sont ÉCRITS, NON LANCÉS. Contrôles lancés avant chaque poussée, tous verts :
@@ -96,3 +116,37 @@ deux écarts de moins de 40 lignes sur les mêmes fichiers.
   `deposit_document(versionner_si_modifie=)`, `partager_document_avec_client_portail`, `MESSAGE` du gel,
   `Installation.notes`, `AbonnementMonitoring.motif_resiliation/resilie_par`, `ActeContractuel.Type/Statut`.
 - Attention : le commit M1 appelle `franchir(motif=)` que seul le commit suivant ajoute ; les deux se plient ensemble.
+
+## Suite 3 — critique adverse du lot 4 : G1 (motif perdu) et M3 (une trace pour deux gardes)
+Branche à jour de `origin/dev-l5-chantiers-lot4` (2c4f857ed5, vérifié par `git merge-base --is-ancestor`). Les commits
+6a38d1b5a4 (M1) et 15c236f1e4 (`franchir(motif=)`) sont TOUS DEUX sur `origin/lane/l5ch4-srv-directeur`
+(`git branch -r --contains`) : à plier ensemble. Contrôles lancés, verts : flake8, `py_compile`, `lint-imports`
+(22 kept, 0 broken), `check_forme_code`, `check_api_shapes`. Aucun sous-agent (un seul écart, fichiers communs).
+- **G1 — FAIT, commit dd7f002537.** Une seule source, `core/passe_outre.py` : `CHAMP_MOTIF`, `CLE_MOTIF_REQUIS`,
+  `motif_ecrit(request)`, `exiger_motif(...)` (409 marqué + `motif_requis: "motif_passe_outre"`, même forme que le
+  saut d'étapes du lot 3) et `franchir_motive(...)`. Lue par les quatre gardes : champs gelés
+  (`serializers_gel_cloture.verifier_gel_cloture` exige le motif, `tracer_champs_geles` l'inscrit), suppression
+  (`suppression_chantier.supprimer_chantier`), réouverture et annulation (`garder_reouverture`, `garder_annulation`).
+  Réouverture et annulation gardent leur propre motif (exigé par le service) ET exigent celui du dialogue : les deux
+  sont dans la ligne (« … (motif de réouverture : X) — motif : Y »). L'écran n'a rien à changer : sur `motif_requis`
+  l'intercepteur commun renvoie le motif déjà écrit, sans seconde question.
+- **M3 — FAIT, même commit.** Un PATCH qui change un champ gelé ET rouvre : le premier 409 annonce les deux effets,
+  le oui motivé écrit UNE ligne (« Réouverture… ; Modification des champs gelés… », `changes` = client + statut).
+- **Tests écrits (non lancés)** — `tests_aud326_cloture_gelee.py` :
+  `ClotureGeleeTests::test_recul_directeur_entete_sans_motif_409_motif_requis`,
+  `AnnulationChantierClotureTests::test_annulation_entete_sans_motif_409_motif_requis`,
+  `ChampsGelesPasseOutreTests::test_directeur_entete_sans_motif_409_motif_requis`,
+  `::test_client_et_reouverture_un_seul_passe_outre_une_seule_ligne` ; les trois « passe et est journalisé » relisent
+  le motif au journal ; refus du Responsable inchangés (403 / 400, vérifiés avec l'en-tête ET un motif).
+  `tests_aud304_suppression_chantier.py` : `SuppressionChantierPasseOutreTests::test_entete_sans_motif_409_motif_requis`,
+  les huit suppressions avec en-tête envoient maintenant le motif, le motif est relu dans la ligne.
+- Noms vérifiés par grep : `r.data['motif_requis']` (même lecture que `tests_critique_tour3.py:241`),
+  `Installation.annule/notes`, `StockReservation.active`, `AuditLog.detail/changes/user`.
+- **Non vérifié :** tout test à base ; les tests d'écran et e2e qui envoient l'en-tête d'emblée sur ces quatre gestes
+  (hors de mes fichiers) ; un DELETE dont le corps porte le motif, côté navigateur (axios envoie bien `data` sur un
+  DELETE, non rejoué ici).
+- **CHOIX :** `franchir` (sans motif) reste tel quel pour les autres modules (factures, actes) ; seule
+  `franchir_motive` exige le motif. Les étendre est hors de ce lot.
+- **CHOIX :** `regles_etape.py` et `intervention_liens.py` (lot 3) gardent leurs constantes `CHAMP_MOTIF_SAUT` /
+  `CLE_MOTIF_REQUIS` de même valeur ; les faire lire `core.passe_outre` est à faire par leur lot.
+- **Tests ACTR31, 32, 90 :** hors de mes fichiers (lot `contrats-onglet`), NON relus par moi.
