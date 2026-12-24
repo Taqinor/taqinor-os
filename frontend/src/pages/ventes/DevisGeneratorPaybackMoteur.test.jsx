@@ -386,6 +386,25 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
     expect(bandeau()).not.toContain('pose simulée')
   }, 20000)
 
+  it('MAJEUR1d — « Les deux », conseil automatique : jamais la batterie non livrable ; livrable, elle reste conseillée', async () => {
+    const lead = { id: RANGEE.lead, nom: 'Test', type_installation: 'residentiel', facture_hiver: '1500',
+      ete_differente: false, ville: 'Casablanca', raccordement: 'monophase' }
+    ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+    const badge = (c) => [c.querySelector('[data-testid="gen-rail-total"]'), c.querySelector('[data-testid="gen-rail-total-avec"]'),
+      c.querySelector('[data-testid="gen-rail-total-sans"]')].map(Boolean)
+    for (const [livrable, attendu] of [[true, [true, false, true]], [false, [true, true, false]]]) {
+      ventesApi.apercuConception.mockImplementation(() => Promise.resolve({ data: { ...APERCU, option_retenue: 'avec',
+        valeurs: { sans: APERCU.valeurs.sans, avec: APERCU.valeurs.sans },
+        livrabilite: livrable ? { option: 'avec', avec: { livrable: true, verdicts_bloquants_avec: [], stockage_refuse: null } } : REFUS_BATTERIE } }))
+      const { container, unmount } = renderGeneratorPage(DevisGenerator, { crmApi, stockApi, leads: [lead],
+        produits: [PANNEAU, ONDULEUR, HYBRIDE, BATTERIE], route: `/ventes/devis/nouveau?lead=${RANGEE.lead}` })
+      await waitFor(() => expect(ventesApi.apercuConception).toHaveBeenCalled(), { timeout: 8000 })
+      if (!livrable) await waitFor(() => expect(verdictAffiche(container)).toContain(PHRASE_NON_LIVRABLE), { timeout: 8000 })
+      await waitFor(() => expect(badge(container)).toEqual(attendu), { timeout: 5000 })
+      unmount()
+    }
+  }, 30000)
+
   it('MAJEUR1 — « Les deux » : l’écran affiche le verdict de l’aperçu « avec », jamais celui de l’aperçu « sans »', async () => {
     const devis = devisRouvert(RANGEE.lead)
     devis.data.etude_params = { scenario: 'Les deux' }

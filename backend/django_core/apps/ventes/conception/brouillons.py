@@ -367,6 +367,7 @@ def _recomposer_residentiel(devis, version, user):
 
     from apps.ventes.conception.decisions import decider_taille_residentielle, verifier_composition_residentielle
     from apps.ventes.conception.porte_calepinage import cablage_de_la_pose_du_devis
+    from apps.ventes.conception.recommandation import recommandation_suivie
     from apps.ventes.domain import creation_auto_residentiel as R
     from apps.ventes.domain.cable_dc import pose_du_cable
     from apps.ventes.domain.pipeline import appliquer
@@ -391,7 +392,8 @@ def _recomposer_residentiel(devis, version, user):
         pose = pose_du_cable(devis)
     if pose:
         intention = replace(intention, cible=replace(intention.cible, pose_cablee=pose))
-    avertissements = list(appliquer(devis, intention).get('avertissements') or [])
+    with recommandation_suivie(devis):  # MAJEUR1d — brouillon intact : sa recommandation suit la version
+        avertissements = list(appliquer(devis, intention).get('avertissements') or [])
     R._poser_marqueur_impose(devis, imposition)  # comme la création : les recompositions ne la défont pas
     return avertissements
 
@@ -525,6 +527,7 @@ def _rafraichir_les_brouillons_sans_pointeur(version):
     from django.db import transaction
     from django.db.models import Q
 
+    from apps.ventes.conception.recommandation import recommandation_suivie
     from apps.ventes.domain.pipeline import MODE_RAFRAICHIR, ORIGINE_AUTO, IntentionDevis, appliquer
     from apps.ventes.models import Devis
 
@@ -542,9 +545,10 @@ def _rafraichir_les_brouillons_sans_pointeur(version):
                 if verrou is None or est_retouche(verrou):
                     continue
                 avant = _economies_portees(verrou)
-                appliquer(verrou, IntentionDevis(mode=MODE_RAFRAICHIR, origine=ORIGINE_AUTO, company=verrou.company,
-                                                 lead=verrou.lead, mode_installation='residentiel'))
-                verrou.refresh_from_db()
+                with recommandation_suivie(verrou):
+                    appliquer(verrou, IntentionDevis(
+                        mode=MODE_RAFRAICHIR, origine=ORIGINE_AUTO, company=verrou.company, lead=verrou.lead,
+                        mode_installation='residentiel'))
                 _noter_les_etudes_suivies(verrou, avant, version)
                 rafraichis.append(pk)
         except Exception:  # noqa: BLE001 — un brouillon en échec n'arrête pas les autres (D-ENF22-BLE001)

@@ -45,10 +45,12 @@ def ligne_avec_la_batterie_du_devis(ligne, table, batteries):
         remplissage=palier.get('remplissage'), lignes_avec=palier.get('lignes') or [])
 
 
-def livrabilite(etat, marche, option_retenue, valeurs, blocs):
+def livrabilite(etat, marche, option_retenue, valeurs, blocs, choisie=None):
     """``{option, avec: {livrable, verdicts_bloquants_avec, stockage_refuse}}``, ou ``None`` quand le moteur ne dit
     rien de cette taille (jamais un verdict supposé). ``option`` : l'option que les écrans disent retenue, la
-    retenue du moteur sauf une option avec batterie non livrable (``sans`` alors, ``None`` si elle est seule)."""
+    retenue du moteur sauf une option avec batterie non livrable (``sans`` alors, ``None`` si elle est seule),
+    à moins que le vendeur l'ait CHOISIE : ``choisie()`` (D-ACAL-366), lue seulement dans ce cas ; son choix reste et
+    le verdict le dit non livrable."""
     if etat != 'complet' or marche != 'residentiel' or not (valeurs or {}).get('avec'):
         return None
     ligne = _ligne_de_l_option(valeurs, blocs)
@@ -56,7 +58,7 @@ def livrabilite(etat, marche, option_retenue, valeurs, blocs):
         return None
     livrable = ligne.get('batterie_disponible') is True
     option = option_retenue or None
-    if not livrable and option == 'avec':
+    if not livrable and option == 'avec' and not (choisie and choisie()):
         option = 'sans' if valeurs.get('sans') else None
     return {'option': option, 'avec': {
         'livrable': livrable,

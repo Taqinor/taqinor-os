@@ -3486,6 +3486,7 @@
    }
   },
   "puissance_kwc": 4.4,
+  "recommended_option": "Sans batterie",
   "scenario": "Les deux (Sans + Avec)",
   "ville_calcul": {
    "reference": "Casablanca",

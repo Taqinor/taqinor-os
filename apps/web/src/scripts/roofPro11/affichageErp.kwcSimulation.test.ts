@@ -153,6 +153,26 @@ describe('ACAL2029 — hors ligne après un changement de pose : les valeurs du 
       vi.unstubAllGlobals();
     }
   });
+  // MAJEUR1d — la batterie que le vendeur a choisie reste nommée, avec son verdict et sa raison à côté.
+  it('batterie choisie mais non livrable : la carte dit l’option ET pourquoi elle n’est pas livrable', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    const doc = (g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dl><div><dd id="rp9-reco-savings"></dd></div></dl><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document);
+    try {
+      const bloc = (kwc: number, livrable: boolean) => ({ ...calcul(kwc, 7300, 9900), livrabilite: { option: 'sans', avec: { livrable } },
+        economie_annee1_mad: { valeur: 7300, etat: 'servi', option: 'avec_batterie' } });
+      const { ctx, deps } = montagePlat(rectRing(10, 7), { chiffrage: bloc(2, true), rendementPvgis: null,
+        phraseNonLivrable: (c: { livrabilite?: { avec?: { livrable?: boolean } } }) => (c.livrabilite?.avec?.livrable ? null : 'batterie non livrable : raison du calcul') }, 8);
+      const opt = createOptimizer(ctx, { ...deps, monthlyBill: () => 800 } as never);
+      opt.liveResolveFlat();
+      const kwcPose = Number((doc.getElementById('rp9-reco-kwc')?.textContent ?? '').replace(' kWc', '').replace(',', '.'));
+      const dit = () => doc.querySelector('[data-economie-etat]')?.textContent;
+      opt.majChiffrage(bloc(kwcPose, false) as never);
+      expect(dit()).toBe('au dernier enregistrement · avec batterie · batterie non livrable : raison du calcul');
+      opt.majChiffrage(bloc(kwcPose, true) as never);
+      expect(dit()).toBe('au dernier enregistrement · avec batterie');
+    } finally { g.document = avant; }
+  });
   it('aucune valeur jamais calculée : hors ligne, la phrase d’avant, jamais « valeurs du dernier calcul »', () => {
     const g = globalThis as unknown as { document?: Document };
     const avant = g.document;

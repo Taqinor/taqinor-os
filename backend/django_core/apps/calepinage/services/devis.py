@@ -1142,7 +1142,7 @@ def _generer_sous_verrou(calepinage, layout, company, lead, client, montants,
 
     from apps.ventes.services import (
         AutoDevisError, build_devis_from_layout, poser_layout_hash,
-        rafraichir_etudes_du_devis,
+        rafraichir_etudes_du_devis, recommander_l_option_livrable,
     )
 
     # ACAL89 — le lien EXISTANT est lu AVANT toute création.
@@ -1211,6 +1211,7 @@ def _generer_sous_verrou(calepinage, layout, company, lead, client, montants,
     # (``calepinage_du_devis`` ne trouvait rien) : l'ombrage du calepinage
     # n'entre dans le bloc horaire qu'ici.
     rafraichir_etudes_du_devis(devis)
+    recommander_l_option_livrable(devis, refaire=True)  # MAJEUR1d — devis neuf : rien n'est encore choisi
     _poser_affiche(calepinage, devis)
     if journal is not None:
         # ACAL89 — ce que la composition a REFUSÉ de faire, tel quel.

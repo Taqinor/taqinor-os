@@ -398,6 +398,14 @@ def postes_prix_a_renseigner(message):
     return [p.strip() for p in texte[debut + len(avant):fin].split(', ') if p.strip()]
 
 
+def recommander_l_option_livrable(devis, *, refaire=False):
+    """MAJEUR1d — la recommandation automatique d'un brouillon à deux options, relue après le lien au calepinage
+    (l'ombrage a pu changer les études) : jamais une batterie non livrable (``conception/recommandation``)."""
+    from apps.ventes.conception.recommandation import recommander_l_option_livrable as recommander
+
+    return recommander(devis, refaire=refaire)
+
+
 def jeton_de_la_relance(company_id, *, lead_id=None, calepinage_id=None):
     """ACAL1501 (O-7) — le jeton de LA relance du moteur en file ou en cours pour ce porteur
     (marqueur ADEV139 de ``conception/receivers``), ``None`` sinon ou une fois la tâche finie,

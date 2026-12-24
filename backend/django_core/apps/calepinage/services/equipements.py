@@ -167,6 +167,14 @@ def versions_completes_anciennes(company, lead_id=None, **filtres):
     return lues(company, lead_id, **filtres)
 
 
+def option_montree(calepinage, conception):
+    """MAJEUR1d — l'option que les écrans disent retenue (``apps.ventes.selectors_conception.option_montree``) :
+    jamais une batterie non livrable, sauf celle que le vendeur a choisie. Même cliquet."""
+    from apps.ventes.selectors_conception import option_montree as montree
+
+    return montree(calepinage, conception)
+
+
 def conception_ou_calcul(company, lead_id=None, *, calepinage_id=None, en_liste=False):
     """Relecture E5 — LA porte de lecture de la conception (``apps.ventes.services.
     conception_ou_calcul``), passée par ce module, déjà importateur de ventes : la

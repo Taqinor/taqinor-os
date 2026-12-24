@@ -899,11 +899,6 @@ export default function DevisGenerator({
 
   const showSans = scenario !== 'Avec batterie'
   const showAvec = scenario !== 'Sans batterie'
-  const recommended = recommendedChoice !== 'Auto'
-    ? recommendedChoice
-    : (scenario === 'Sans batterie' ? 'Sans batterie' : 'Avec batterie')
-  const sansRec = recommended === 'Sans batterie'
-  const avecRec = recommended === 'Avec batterie'
   const marcheCi = modeInstallation === 'commercial' || modeInstallation === 'industriel'
   // ADVS36 — l'option de l'ARGENT = `option_effective` du serveur (PDF, acompte) : mono
   // déclarée, sinon C&I = offre réseau, résidentiel = avec batterie ; `avecRec` n'est qu'un badge.
@@ -1000,6 +995,11 @@ export default function DevisGenerator({
     leadId, modeInstallation, clientsConnus, clientId, confirm, editId, editDevis, fHiver, fEte,
     sizing, dispatchSizing, produits, monthly, realBillSaisi, distributeurChoisi, consoStockee, totals, showSans, showAvec, dirty,
   })
+  // MAJEUR1d — le conseil automatique ne retient jamais une batterie non livrable ; un choix explicite reste.
+  const conseilAuto = !showAvec || (showSans && batterieInvendableServeur) ? 'Sans batterie' : 'Avec batterie'
+  const recommended = recommendedChoice !== 'Auto' ? recommendedChoice : conseilAuto
+  const sansRec = recommended === 'Sans batterie'
+  const avecRec = recommended === 'Avec batterie'
 
   // ── Mode d'installation (Résidentiel / Industriel-Commercial / Agricole) ──
   // APX17 — la confirmation QX23 vit maintenant dans `onModeChangeUi` (le SEUL

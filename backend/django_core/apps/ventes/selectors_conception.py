@@ -82,12 +82,37 @@ def conception_de_la_version(version, *, suivi_des_devis=True, peremption=True, 
 
 def versions_completes_anciennes(company, lead_id=None, *, calepinage_id=None, sauf_version=None):
     """Lot 59 — les versions COMPLÈTES du porteur, la plus récente d'abord, ``sauf_version`` exclue :
-    ``option_retenue``, ``valeurs``, ``entrees_utilisees`` (lecture seule, itérée par paquets de 20)."""
+    ``option_retenue``, ``valeurs``, ``entrees_utilisees`` et, MAJEUR1d, le verdict ``livrabilite`` de chaque
+    version (du seul tableau des tailles de ses ``blocs``) ; lecture seule, itérée par paquets de 20."""
+    from .conception.livrabilite import livrabilite
+
     versions = _versions(company, lead_id, calepinage_id).filter(etat='complet')
     if sauf_version is not None:
         versions = versions.exclude(version=sauf_version)
-    return (versions.order_by('-version').values('option_retenue', 'valeurs', 'entrees_utilisees')
-            .iterator(chunk_size=20))
+    for lue in (versions.order_by('-version').values(
+            'marche', 'option_retenue', 'valeurs', 'entrees_utilisees', 'blocs__dimensionnement__tableau')
+            .iterator(chunk_size=20)):
+        blocs = {'dimensionnement': {'tableau': lue.pop('blocs__dimensionnement__tableau')}}
+        yield dict(lue, livrabilite=livrabilite(
+            'complet', lue['marche'], lue['option_retenue'], lue['valeurs'], blocs))
+
+
+def option_montree(calepinage, conception):
+    """MAJEUR1d — l'option que les écrans du ``calepinage`` disent retenue pour ``conception`` (forme servie) : LA
+    règle de la fiche et du Total de l'atelier (``livrabilite.option_a_montrer``), le choix écrit du vendeur gardé
+    (pose, sinon fiche du lead, lue seulement quand la batterie n'est pas livrable). ``None`` : batterie non
+    livrable, seule option, que personne n'a choisie."""
+    from .conception.livrabilite import option_a_montrer
+    from .domain.geometrie import batterie_choisie
+
+    montree = option_a_montrer(conception)
+    if montree == (conception.get('option_retenue') or None):
+        return montree
+    from apps.crm.selectors import get_company_lead
+    lead_id = getattr(calepinage, 'lead_id', None)
+    lead = get_company_lead(calepinage.company, lead_id) if lead_id else None
+    return option_a_montrer(conception, batterie_choisie=batterie_choisie(
+        getattr(calepinage, 'roof_layout', None), lead))
 
 
 def kwc_de_la_conception_courante(company, lead_id):
@@ -150,6 +175,17 @@ def _production_nulle(lu):
     return production_nulle_lue(lu)
 
 
+def _batterie_choisie(version, lu):
+    """D-ACAL-366 — le choix du vendeur que la fiche et l'atelier disent tous deux : écrit dans la pose du calepinage
+    de la version (``lu``), sinon du calepinage ouvert du lead, sinon sur la fiche. Une LISTE ne le demande pas."""
+    from .conception.porte_calepinage import calepinage_et_toit_du_lead
+    from .domain.geometrie import batterie_choisie
+    lead = version.lead if version.lead_id else None
+    if not version.calepinage_id and lead is not None:
+        lu = calepinage_et_toit_du_lead(version.company, lead)[2]
+    return batterie_choisie(getattr(lu, 'roof_layout', None), lead)
+
+
 def _forme(version, suivi_des_devis=True, peremption=True, payback=True):
     from .conception.livrabilite import livrabilite
     from .conception.moteur import CLES_SORTIE
@@ -167,7 +203,8 @@ def _forme(version, suivi_des_devis=True, peremption=True, payback=True):
         calcule_le=version.calcule_le.isoformat(), perimee=_perimee(version, lu) if peremption else False,
         production_comptee=_phrase_production_comptee(lu) if pose else None,
         production_nulle=_production_nulle(lu),
-        livrabilite=livrabilite(version.etat, version.marche, version.option_retenue, version.valeurs, version.blocs),
+        livrabilite=livrabilite(version.etat, version.marche, version.option_retenue, version.valeurs, version.blocs,
+                                choisie=(lambda: _batterie_choisie(version, lu)) if peremption else None),
         brouillons_a_mettre_a_jour=_brouillons_a_mettre_a_jour(version) if suivi else [],
         ecart_devis=ecart_devis(_devis_envoye_du_lead(version)) if suivi else [])
     forme['valeurs'], forme['payback_devis'] = (_payback_servi(version, forme['valeurs']) if payback

@@ -342,6 +342,7 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
         calculer_conception, consommation_imposee, reglages_lus_sans_creer, sans_cles_interdites)
     from apps.ventes.conception.porte_calepinage import SimulationEnCours
     from apps.ventes.domain.composition_imposee import imposition_du_corps
+    from apps.ventes.domain.geometrie import batterie_choisie
 
     if lead is None and calepinage is None and calepinage_id is None:
         # ADEV152 — devis SANS lead ni calepinage : un lead NON ENREGISTRÉ de la
@@ -388,7 +389,8 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
     sortie = sans_cles_interdites(_en_json(resultat.sortie()))
     # MAJEUR1 — le même verdict que la fiche du lead (``selectors_conception._forme``), de la même fonction.
     return dict(sortie, sur_la_pose=P.sur_la_pose(resultat), livrabilite=livrabilite(*(
-        sortie[cle] for cle in ('etat', 'marche', 'option_retenue', 'valeurs', 'blocs')))), None
+        sortie[cle] for cle in ('etat', 'marche', 'option_retenue', 'valeurs', 'blocs')),
+        choisie=lambda: batterie_choisie(getattr(lu, 'roof_layout', None), copie))), None
 
 
 def _tailles_des_options(resultat):
