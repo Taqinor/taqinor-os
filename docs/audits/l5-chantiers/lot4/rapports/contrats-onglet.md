@@ -1,5 +1,17 @@
 # Lot 4, lot `contrats-onglet` — rapport (24/12/2026)
 
+## Critique adverse du lot 4 : M2, M4, APOD17 (24/12/2026)
+
+**APOD17 n'est PAS à moi.** Le brief (`BRIEF-LOT4.md`, tableau des lots) la donne au lot `ecran-directeur`, qui l'a faite (60486e976e, son rapport). Je n'ai pas touché ses deux constantes. Constat relu : `useEstDirecteur` (`frontend/src/hooks/useHasPermission.js`) lit encore `journal_activite_voir` — APOD2 n'est pas sur la branche — donc retirer l'ancien droit des deux bancs aujourd'hui les rendrait rouges ; « à la place » ne peut être tenu qu'avec APOD2. Fichier partagé : `ContratsChantier.test.jsx` (l. 42) est dans mon dossier, la ligne est du lot `ecran-directeur`.
+
+**M4 — FAIT (19aeb4ccd2).** `liens.client_oppose` lit maintenant aussi le lead porté par le chantier (`Installation.lead`), par la garde unique `peut_contacter` importée du sélecteur `apps.crm.selectors` (elle y est déjà exposée ; aucun calcul local, aucune seconde fonction). La branche `lane/l5ch3-opposition` n'existe pas sur `origin` (`git fetch` : « couldn't find remote ref ») : rien à reprendre d'elle, à rapprocher quand elle sera poussée. Test : `OppositionPorteeParLeChantierTests::test_opposition_du_lead_du_chantier_seul_est_dite`. D-ACTR-12 inchangée : l'opposition est DITE, l'envoi d'un acte n'est pas refusé (voir « CHOIX » plus bas).
+
+**M2 — FAIT (36ceb3dce8).** Cause lue : `retirer_du_portail` ne retirait que la version (avec ou sans montant) que l'acte porte AUJOURD'HUI ; l'autre version, si un retrait passé avait raté (il est « best-effort »), restait partagée pour toujours. Correction : le retrait enlève les deux versions, dans les deux langues ; et ranger une version retire d'abord l'autre (une seule en vigueur). Tests : `UneSeuleVersionAuPortailTests::test_version_remplacee_seule_la_derniere_reste` et `::test_acte_annule_aucune_version_ne_reste`. LIMITE dite : ces tests lisent le partage (`AclGed`) que la page « Mes documents » du portail sert, comme le test voisin déjà au dépôt (`test_portail_ne_montre_ni_acte_rouvert_ni_acte_annule`), pas la route HTTP du portail elle-même — je ne pouvais pas la lancer ici et n'ai pas voulu écrire à l'aveugle une connexion de client du portail. Un acte SIGNÉ reste au portail après annulation du chantier : c'est la règle en place (« un acte signé reste signé »), non changée.
+
+**ACTR31, 32, 90 — noms relus par grep dans `test_contrats_signature.py`, AUCUN lancé** : ACTR31 → `test_whatsapp_sert_la_duree_du_lien` ; ACTR32 → `test_whatsapp_dit_l_opposition_sans_refuser`, `test_opposition_d_une_autre_societe_ne_compte_pas`, `test_opposition_du_lead_du_chantier_seul_est_dite` ; ACTR90 → `test_emettre_dit_le_depot_rate_a_part_du_resume`, `test_emettre_sans_rate_rend_une_liste_vide`, `test_enregistrer_un_brouillon_ne_redit_pas_le_resume`, `test_technicien_sans_les_prix_recoit_le_rate_du_geste`. Le fichier compte 11 tests ; les trois écrits aujourd'hui (M2, M4) sont les plus exposés à une erreur de banc, n'ayant jamais tourné.
+
+Gardes rejouées après ces deux commits : flake8 (`E9,F,W6`) sans message, `lint-imports` 22 tenus, `check_api_shapes.py` OK, `check_duplicats_litteraux.py` code 0. Aucun écran touché.
+
 ## Réponse aux quatre points de l'orchestrateur (24/12/2026, branche à jour de `dev-l5-chantiers-lot4` 2c4f857ed5)
 
 **Ligne prête pour le plan (point 1)** — à écrire en cochant ACTR46, ACTR47 et ACTR71 (et ACTR31, ACTR32, ACTR90 du plan documents, que ces tests servent) :
