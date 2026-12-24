@@ -267,7 +267,10 @@ function placer(H, pieces, toit, verrousDonnes, replieSoleil = false) {
     d = disposer(H, pieces, etats)
   }
   // Tout replié et la scène déborde encore (boîte de 40 px) : la puce cède en tout dernier, plutôt que de sortir de la scène.
-  if (d.libre.hauteur < 0 && etats.puce === 'posee' && !verrous.has('puce')) {
+  // ACAL2121 — sortir de la scène (ou toucher les pièces du haut), pas seulement ne laisser aucune zone libre (390 × 560 : 63 px).
+  const haut = d.libre.haut - ECART_PX
+  const occupe = haut + (H - d.libre.bas - ECART_PX) + (haut > 0 ? ECART_PX : 0)
+  if (occupe > H && etats.puce === 'posee' && !verrous.has('puce')) {
     etats.puce = 'masquee'
     replis.push('puce:masquee')
     d = disposer(H, pieces, etats)

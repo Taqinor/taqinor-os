@@ -545,6 +545,14 @@ describe('Lot 49 — placementTelephone : un seul placement, bandes calculées, 
     expect(placementTelephone({ hauteur: 128, pieces: PANNEAUX, toit: true }).pieces.puce.etat).toBe('posee') // seulement pour ne pas déborder
   })
 
+  // 390 × 560 avec le bandeau du brouillon : boîte de 63 px ; la puce (8 + 44) y tient, elle reste.
+  it('ACAL2121 : scène de 63 px à Panneaux, la puce du soleil tient dans la scène et reste posée', () => {
+    const pl = placementTelephone({ hauteur: 63, pieces: PANNEAUX, toit: true })
+    expect(pl.pieces.puce.etat).toBe('posee')
+    expect(pl.pieces.puce.bas + pl.pieces.puce.hauteur).toBeLessThanOrEqual(63)
+    expect(sansRecouvrement(pl, 63)).toBe('')
+  })
+
   // CI 50498196658 (ACAL1824, 390 × 664) — la consigne du tracé (#rp9-etat-vide, « 1 · Localisez le toit… ») passait sous la
   // barre d'outils : elle n'était pas dans le placement. Elle entre dans la bande du haut, sous l'adresse.
   it('consigne du tracé : pièce de la bande du haut sous l’adresse, repliée après les chiffres, avant les gestes', () => {
