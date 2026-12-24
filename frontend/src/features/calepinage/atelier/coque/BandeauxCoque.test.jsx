@@ -252,6 +252,26 @@ describe('Lot 48 — la coque porte `data-scene-courte` selon la hauteur de la s
   })
 })
 
+describe('ACAL1824 — la bande d’alertes posée sur la carte compte dans la marge du haut (1180 × 820)', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+  const poser = () => {
+    document.body.innerHTML = `<div class="cal-coque"><div data-testid="cal-barre-projet"></div>
+      <div class="cal-coque-alertes"></div><div id="rp9-map"></div></div>`
+    boite(document.getElementById('rp9-map'), [0, 0, 1180, 820])
+    boite(document.querySelector('[data-testid="cal-barre-projet"]'), [16, 16, 1164, 76])
+  }
+  it('bande sous le bandeau du projet : le toit se cadre sous elle', () => {
+    poser()
+    boite(document.querySelector('.cal-coque-alertes'), [16, 92, 1164, 156])
+    expect(margesCouvertes(document).haut).toBe(156)
+  })
+  it('bande masquée (boîte vide) : la marge reste celle du bandeau du projet', () => {
+    poser()
+    boite(document.querySelector('.cal-coque-alertes'), [0, 0, 0, 0])
+    expect(margesCouvertes(document).haut).toBe(76)
+  })
+})
+
 describe('Lot 48 — zone libre de la scène courte : le toit reste cadré dans l’espace qui reste', () => {
   const DOM = (courte) => `<div class="cal-coque" data-scene-courte="${courte}"><nav data-testid="cal-rail-etapes"></nav><div id="rp9-map"></div>
     <div class="cal-coque-sur-carte"><div class="cal-pan-puce"></div><div class="cal-carte-soleil"><button class="cal-soleil-puce"></button></div></div>

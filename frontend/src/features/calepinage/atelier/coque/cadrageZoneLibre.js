@@ -25,7 +25,8 @@ export function margesCouvertes(racine = typeof document !== 'undefined' ? docum
   if (place) return place
   const barreOutils = boite('[data-testid="cal-barre-outils-carte"]')
   const marges = {
-    haut: pixels(boite('[data-testid="cal-barre-projet"]')?.bottom - carte.top),
+    // ACAL1824 — la bande d'alertes est aussi posée SUR la carte, sous le bandeau du projet (« Cible estimée », 1 180 × 820).
+    haut: Math.max(pixels(boite('[data-testid="cal-barre-projet"]')?.bottom - carte.top), pixels(boite('.cal-coque-alertes')?.bottom - carte.top)),
     gauche: rail && rail.height > rail.width ? pixels(rail.right - carte.left) : 0,
     droite: pixels(carte.right - boite('#rp9-studio-inspecteur:not([data-tiroir="1"])')?.left),
     bas: Math.max(pixels(carte.bottom - barreOutils?.top), hauteurCouverteParTiroir(racine)),
