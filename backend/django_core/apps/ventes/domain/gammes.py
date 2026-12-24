@@ -20,6 +20,8 @@ import logging
 
 from django.db import transaction
 
+from core.texte_libre import pour_document
+
 logger = logging.getLogger("apps.ventes.services")
 
 
@@ -301,7 +303,9 @@ def create_devis_from_reserve(*, reserve, user):
     # ADEV32 (C-ADEV-045) — ``Devis.note`` est le texte CLIENT : il ne reçoit
     # que la description de la réserve ; l'origine (« généré depuis une
     # réserve », « pièce jointe #… ») est consignée au CHATTER du devis.
-    note = (reserve.description or '').strip()
+    # Règle du fondateur (24/12/2026) : un montant écrit dans ce texte INTERNE
+    # (« retenue de 4 500 DH… ») ne s'imprime jamais ; le défaut reste écrit.
+    note = (pour_document(reserve.description) or '').strip()
     trace_lines = [
         "Devis de réparation généré depuis une réserve d'intervention."]
     if reserve.photo_id:
