@@ -164,6 +164,16 @@ export function sansInterdire<T>(ctx: object, actif: boolean, f: () => T): T {
   try { return f(); } finally { rejeux.set(ctx, (rejeux.get(ctx) ?? 1) - 1); }
 }
 
+/** Lot 69 — un rejeu garde EN CE MOMENT la partie commune du pan actif : ce qui est posé dépasse ce qu'un clic poserait. */
+export const communeGardee = (ctx: Atelier): boolean => !!rejeux.get(ctx) && superpositions(ctx).some((s) => s.a.actif);
+/** Lot 69 — calcule une ANNONCE pendant un rejeu : le clic, lui, laisse la partie commune vide (54 annoncés, 42 posés). */
+export function horsRejeu<T>(ctx: object, f: () => T): T {
+  const n = rejeux.get(ctx);
+  if (!n) return f();
+  rejeux.set(ctx, 0);
+  try { return f(); } finally { rejeux.set(ctx, n); }
+}
+
 /** Les anneaux interdits au pavage du pan actif : ceux reçus, puis ce qu'il partage avec un autre pan. */
 export function avecPartiesCommunes(ctx: Atelier, anneaux: LngLat[][]): LngLat[][] {
   return rejeux.get(ctx) ? anneaux : [...anneaux, ...superpositions(ctx).filter((s) => s.a.actif).flatMap((s) => s.morceaux)];

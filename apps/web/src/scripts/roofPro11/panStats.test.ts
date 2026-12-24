@@ -487,6 +487,32 @@ describe('P102-01 — pans superposés', () => {
       expect(dansLeCommun()).toBe(0);
     } finally { g.document = avant; }
   });
+  // Lot 69 — dossier rouvert (pose rejouée, partie commune gardée) : la carte « Le plus de panneaux » annonçait 54 et son clic en
+  // posait 42, le clic laissant la partie commune vide. `data-tiennent` = ce que le clic posera.
+  for (const pente of [false, true]) {
+    it(`« Le plus de panneaux » sur un pan ${pente ? 'en pente' : 'plat'} rejoué annonce ce que son clic posera hors de la partie commune`, () => {
+      const g = globalThis as unknown as { document?: Document };
+      const avant = g.document;
+      g.document = new JSDOM('<!doctype html><body><input id="rp9-need-input"><p id="rp9-need-note"></p></body>').window.document;
+      try {
+        const { ctx, deps } = montagePlat(rect(4, 0, 16, 10), {}, 10);
+        ctx.areas = [{ ...ctx.areas[0], id: 'a', vertices: rect(0, 0, 10, 10) }, ...ctx.areas];
+        deps.obstructionRings = () => avecPartiesCommunes(ctx, []);
+        deps.obstructionClearances = () => avecPartiesCommunes(ctx, []).map(() => 0);
+        if (pente) Object.assign(ctx, { roofType: 'pitched', pitchDeg: 20, facingAzimuthDeg: 180, pitchedLocks: {}, pitchedYieldCache: new Map() });
+        const opt = createOptimizer(ctx, deps);
+        const resoudre = () => (pente ? opt.liveResolvePitched() : opt.liveResolveFlat());
+        const annonce = () => Number(document.getElementById('rp9-need-note')!.dataset.tiennent);
+        sansInterdire(ctx, true, resoudre);
+        const alOuverture = annonce();
+        expect(alOuverture).toBeGreaterThan(0);
+        ctx.neededPanels = 400;
+        resoudre();
+        expect(ctx.layoutOptimalCount).toBe(alOuverture);
+        expect(annonce()).toBe(alOuverture);
+      } finally { g.document = avant; }
+    });
+  }
 });
 
 // P102-07 — trois pans : le total du dossier fait face à la cible, le nombre du pan ouvert est dit à côté.
