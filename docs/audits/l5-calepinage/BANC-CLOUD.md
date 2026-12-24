@@ -1763,3 +1763,12 @@ Aucune n'entre en l'état. **À savoir pour l'assemblage** : `main` (`235d6c3b2a
 - C3 NON levé (`check_frontend_query_params` rc 1, `useLeadDraft.js:207`). C4 NON levé (`ComparerModules.test.jsx`, attendus retournés sans décision).
 - `VERSION_RENDU` 10, clé 10 en double ; grossissent : `test_conception_lead.py` +3, `EtapePanneaux.test.jsx` +2, `ci.yml` +3 ; `services/devis.py` atteindrait 2 000 lignes une fois fusionné.
 - Django 454, vitest 272 + 30 : 0 échec.
+
+## CONTRE-VÉRIFIÉE : `lot69/cloud-picker-categorie` @ `3a99ec77a0` — **PEUT ÊTRE REPRISE** (Opus ; aucune correction demandée ; fusion propre avec `main` `235d6c3b2a`)
+
+- Tests existants modifiés : 5, **attentes ajoutées seulement** (clic direct → attendre le bouton actif) ; aucune assertion retirée ni retournée, aucun délai relevé. 12 fichiers vitest : 196/196 à la tête, 191/191 sur `main` (écart = les 5 tests neufs, rouges avec le produit de `main`). Gardes rc 0.
+- Aucun blocage définitif chez les 3 appelants réels (picker, bons de commande fournisseur, hôte de création rapide). Réponses concurrentes : l'ancienne n'écrase pas la récente. Liste vide légitime : envoi possible. Pré-sélection inchangée.
+- **Optionnel** : (1) serveur muet → envoi bloqué 20,2 s (le délai d'axios), puis le message d'échec s'affiche et le bouton se réactive ; sur `main` l'envoi partait tout de suite, sans la catégorie — un délai de garde de ~5 s serait un confort. (2) `ProduitQuickCreateModal.jsx:67` : `reset()` remet l'échec à faux sans relancer le chargement — un parent qui laisserait la modale ouverte après une création resterait bloqué (aucun appelant ne le fait). (3) Le test « un échec tardif… » (`ProduitPicker.test.jsx:416`) est creux à la tête (plus de second appel). (4) Le texte d'état n'est pas relié au bouton (`aria-describedby`).
+- Non vérifié : navigateur réel, lecteur d'écran.
+
+**À savoir** : `schema-ci-chaines` a reçu `88b977a75d` (« un disjoncteur "sortie Onduleur" n'est plus compté comme un onduleur ») — le même défaut que `cloud-onduleurs-annexe` du banc, corrigé autrement. Comparaison des deux demandée au juge.
