@@ -528,7 +528,8 @@ function AtelierToiture({
     }, 1500)
     return () => window.clearInterval(id)
   }, [builderReady, sceneHydratee, lectureSeuleContexte, hacherScene, sceneEstModifiee, loadError])
-  useDirtyGuard((sceneModifiee || repriseBrouillon) && !lectureSeuleContexte && !loadError)
+  // Lot 69 — l'onglet reste gardé tant que la file n'a pas fini : la mise à jour du devis lié part après la capture (il en reprend l'image).
+  useDirtyGuard(enregistrementEnChaine || ((sceneModifiee || repriseBrouillon) && !lectureSeuleContexte && !loadError))
 
   // VT13 — la photo réelle du toit se demande sur le LEAD, jamais sur la
   // visite : mode lead (l'id de l'URL) ou mode devis QUAND le devis porte un

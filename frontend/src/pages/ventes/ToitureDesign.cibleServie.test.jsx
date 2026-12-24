@@ -525,6 +525,29 @@ describe('Lot 69 — quitter pendant la capture de la vue 3D', () => {
       cles().forEach((k) => window.localStorage.removeItem(k))
     }
   }, 30_000)
+  // Fermer l'onglet arrête tout : le devis lié est mis à jour APRÈS la capture (il en reprend l'image).
+  it('atelier du devis : fermer l’onglet est retenu jusqu’à la mise à jour du devis lié, puis libre', async () => {
+    const retenu = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+    const { serveur } = serveurDuDocument()
+    calepinageApi.calepinages.depuisModele.mockResolvedValue({ data: { id: CTX_CAL.calepinage.id } })
+    let finirCapture
+    let finirDevis
+    snapshot.mockReturnValue(new Promise((ok) => { finirCapture = ok }))
+    calepinageApi.calepinages.syncDevis.mockReturnValue(new Promise((ok) => { finirDevis = ok }))
+    rendreDevis(CTX_CAL.calepinage.devis_lie.id)
+    const bouton = await screen.findByRole('button', { name: /Enregistrer la conception/ }, { timeout: 8000 })
+    expect(retenu()).toBe(false)
+    modifierLaPose(9)
+    await userEvent.click(bouton)
+    await screen.findByText('Capture de la vue 3D…')
+    expect(serveur.ecritures).toBe(1)
+    expect(retenu()).toBe(true)
+    await act(async () => { finirCapture(null) })
+    await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1))
+    expect(retenu()).toBe(true)
+    await act(async () => { finirDevis({ data: { inchange: false, avertissements: [] } }) })
+    await waitFor(() => expect(retenu()).toBe(false))
+  }, 30_000)
   it('quitter alors que l’envoi est en vol : sa réussite efface le brouillon laissé au démontage', async () => {
     const cles = () => Object.keys(window.localStorage).filter((k) => /^calepinage_brouillon(_garde)?:/.test(k))
     cles().forEach((k) => window.localStorage.removeItem(k))
