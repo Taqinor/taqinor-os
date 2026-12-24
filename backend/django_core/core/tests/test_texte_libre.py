@@ -190,14 +190,24 @@ class EcritureTests(SimpleTestCase):
             import_module(module)
         masques = [c for c in tous(T.SansMontantMixin) if c.__module__.startswith('apps.')]
         self.assertGreaterEqual(len(masques), 12)
+
+        class Atteint(Exception):
+            pass
+
+        def atteint(*a, **k):
+            raise Atteint
+        redefinis = 0
         for cls in masques:
-            ordre = cls.__mro__
             for methode in ('to_internal_value', 'to_representation'):
-                porteur = next(c for c in ordre if methode in c.__dict__)
-                if porteur is not T.SansMontantMixin:
-                    # Une redéfinition doit appeler la suite de la chaîne (super()).
-                    import inspect
-                    self.assertIn('super()', inspect.getsource(porteur.__dict__[methode]), f'{cls}.{methode}')
+                porteur = next(c for c in cls.__mro__ if methode in c.__dict__)
+                if porteur is T.SansMontantMixin:
+                    continue
+                # Une redéfinition : on l'EXÉCUTE, elle doit atteindre le mixin.
+                redefinis += 1
+                with mock.patch.object(T.SansMontantMixin, methode, atteint):
+                    with self.assertRaises(Atteint, msg=f'{cls.__name__}.{methode}'):
+                        getattr(cls(context={}), methode)(mock.MagicMock())
+        self.assertGreaterEqual(redefinis, 1)
 
     def test_toute_vue_du_chantier_porte_le_point_de_passage(self):
         """Lecture ET écriture : chaque vue interne de l'app des chantiers
