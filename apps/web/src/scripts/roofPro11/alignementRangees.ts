@@ -19,6 +19,7 @@ import {
   type FreeViolation,
   type Vec2,
 } from '../../lib/freeLayout';
+import { distToSegment } from '../../lib/roof';
 import { freeGeomFrom } from './freeMode'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
 import { resolveSetbacks, retraitsSaisis, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { modeExpertActif } from './orientationOmbre';
@@ -269,11 +270,24 @@ const voisinageIndexe: VoisinageDe = (g, panels, ringUV) => {
   };
 };
 
+/** La géométrie du pan PLUS la distance minimale de chaque coin à toute rive (retrait d'acrotère / pourtour). */
+export type GeomAlignement = FreeGeom & { riveM?: number };
+
+/** `g` avec le retrait de pourtour QUE LE PAVAGE applique (« Pleine rive » : aucun). Le seul retrait latéral ne le
+ *  remplace pas : une rive en biais, ou un acrotère réglé plus large que le latéral, mettait des modules dans la marge. */
+export function avecRive(g: FreeGeom | null, ctx: { sel?: { margin?: 'keep' | 'remove' }; setbacks?: PerimeterSetbacks }): GeomAlignement | null {
+  return g && { ...g, riveM: ctx.sel?.margin === 'keep' ? resolveSetbacks(ctx.setbacks).parapetM : 0 };
+}
+
+/** Distance du coin le plus proche d'une rive (m). */
+const ecartRive = (coins: readonly Vec2[], ringUV: readonly Vec2[]): number =>
+  Math.min(...coins.flatMap((p) => ringUV.map((a, i) => distToSegment(p, a, ringUV[(i + 1) % ringUV.length]))));
+
 /** Aligne les rangées de `panels` ; rend les nouvelles poses (même ordre, même compte) et
  *  les rangées restées en place avec leur motif. `retraitM` = retrait latéral gardé aux deux bouts.
  *  `azimutDeg` (azimut du pan) : un module sans étiquette prend la lettre que la numérotation du document lui donne. */
 export function alignerRangees<T extends Pose>(
-  g: FreeGeom,
+  g: GeomAlignement,
   panels: readonly T[],
   mode: ModeAlignement,
   retraitM = 0,
@@ -297,6 +311,11 @@ export function alignerRangees<T extends Pose>(
     // Le document nomme les rangées par leur étiquette : la note fait de même, le numéro d'ordre seulement à défaut.
     const nom = idx.map((i) => panels[i].rangee || lettres.get(panels[i])).find((e): e is string => typeof e === 'string' && e !== '') ?? String(rangee);
     let sures: Record<1 | -1, Map<number, number>> | null = null; // calculées une fois la pose actuelle acceptée
+    const coinsDe = (i: number, du: number) => panelCornersUV(g, uv[i][0] + du, uv[i][1], panels[i].angleDeg ?? 0);
+    // Marge de pourtour exigée : le retrait réglé ; un module posé plus près (à la main) ne s'en rapproche pas davantage.
+    const ecarts = new Map(g.riveM ? idx.map((i) => [i, ecartRive(coinsDe(i, 0), ringUV)]) : []);
+    const exigee = (i: number) => Math.min((g.riveM ?? 0) - FREE_EDGE_EPS_M, ecarts.get(i) ?? 0) - 1e-6;
+    const tropPres = (i: number, c: readonly Vec2[]) => exigee(i) > 0 && ecartRive(c, ringUV) < exigee(i);
     const pose = (du: number, sous: readonly number[] = idx): FreeViolation[] => {
       const sure = du ? sures?.[du > 0 ? 1 : -1] : undefined;
       for (const i of sous) {
@@ -327,12 +346,29 @@ export function alignerRangees<T extends Pose>(
       }
       return ok;
     };
+    // Course sans entrer dans la marge de pourtour (un module à plus de |du| de la marge n'est pas mesuré).
+    const courseRive = (sens: 1 | -1, sous: readonly number[] = idx): number => {
+      if (!ecarts.size) return Infinity;
+      const tient = (du: number) => sous.every((i) => ecarts.get(i)! - du >= exigee(i) || !tropPres(i, coinsDe(i, sens * du)));
+      let ok = 0;
+      while (ok + PAS_M <= portee && tient(ok + PAS_M)) ok += PAS_M;
+      let ko = ok + PAS_M;
+      for (let k = 0; k < 10; k++) {
+        const m = (ok + ko) / 2;
+        if (tient(m)) ok = m;
+        else ko = m;
+      }
+      return ok;
+    };
     const gauche = Math.min(...idx.map((i) => uv[i][0])) - g.widthM / 2;
     const droite = Math.max(...idx.map((i) => uv[i][0])) + g.widthM / 2;
     const tri = [...idx].sort((a, b) => uv[a][0] - uv[b][0]);
     const coursePleine = { [-1]: course(-1), [1]: course(1) } as Record<1 | -1, number>;
-    const L = gauche - coursePleine[-1] + retraitM;
-    const R = droite + coursePleine[1] - retraitM;
+    // Les deux bouts : le retrait latéral devant ce qui arrête la course, ET la marge de pourtour (le plus strict des deux).
+    const boutG = (course: number, sous?: readonly number[]) => Math.max(gauche - course + retraitM, gauche - courseRive(-1, sous));
+    const boutD = (course: number, sous?: readonly number[]) => Math.min(droite + course - retraitM, droite + courseRive(1, sous));
+    const L = boutG(coursePleine[-1]);
+    const R = boutD(coursePleine[1]);
     const n = idx.length;
     let cible: number[] | null = null; // centres u visés, dans l'ordre croissant de u
     // ACAL2072 — la place libre AU-DELÀ du module de bout, lui seul : quand le tronçon entier va moins loin, c'est un
@@ -370,6 +406,7 @@ export function alignerRangees<T extends Pose>(
       const c = panelCornersUV(g, u, uv[i][1], panels[i].angleDeg ?? 0);
       const boite = boiteDe(c);
       const v = violationsDures(g, ringUV, c, voisinage.voisins(boite, dans), voisinage.parmi(ctrl, boite), true);
+      if (tropPres(i, c)) v.push('setback');
       if (v.length) {
         motif = v[0];
         break;
@@ -383,7 +420,7 @@ export function alignerRangees<T extends Pose>(
     // ACAL2072 — la cible atteignable n'est pas la cible d'alignement (à 5 mm près) : la rangée est retenue, et le dit,
     // même si elle a bougé de quelques millimètres ; sinon la note concluait « déjà alignées ».
     const [rg, rd] = retenue;
-    const ideale = rg || rd ? cibleEntre(rg ? gauche - rg.libre + retraitM : L, rd ? droite + rd.libre - retraitM : R) : null;
+    const ideale = rg || rd ? cibleEntre(rg ? boutG(rg.libre, [tri[0]]) : L, rd ? boutD(rd.libre, [tri[tri.length - 1]]) : R) : null;
     if (ideale && ideale.some((u, k) => Math.abs(u - cible![k]) >= 0.005)) {
       const raisons = [...new Set((mode === 'droite' ? [rd] : retenue).filter((r) => !!r).map((r) => (r!.v ? MOTIF[r!.v] : 'contrainte de pose')))];
       immobiles.push({ rangee, motif: `rangée ${nom} : ne peut pas atteindre sa place — ${raisons.join(', ')} entre ses modules` });
@@ -406,7 +443,7 @@ function memesPositions(a: readonly Pose[], b: readonly Pose[]): boolean {
 
 /** D7 (R68) — « Gauche (pavage d’origine) » repose le pavage d'avant l'alignement — seulement si la
  *  pose affichée en est encore un alignement : un module posé ou déplacé depuis n'est jamais écrasé. */
-function retourOrigine<T extends Pose>(g: FreeGeom, origine: readonly T[] | null, poses: readonly Pose[], retraitM: number): T[] | null {
+function retourOrigine<T extends Pose>(g: GeomAlignement, origine: readonly T[] | null, poses: readonly Pose[], retraitM: number): T[] | null {
   if (!origine || origine.length !== poses.length) return null;
   if (memesPositions(origine, poses)) return origine.map((p) => ({ ...p }));
   const encoreAligne = (['centre', 'droite', 'justifie'] as const)
@@ -422,7 +459,7 @@ export const EVT_POSE_RELUE = 'rp9:pose-relue';
 
 /** ACAL1521 — le mode d'alignement que les positions POSÉES disent : le premier mode qui ne les
  *  bouge plus ; aucun (ou tous : rangée pleine, indifférente) ⇒ « gauche », le pavage d'origine. */
-export function modeAlignementDe(g: FreeGeom, panels: readonly Pose[], retraitM = 0): ModeAlignement {
+export function modeAlignementDe(g: GeomAlignement, panels: readonly Pose[], retraitM = 0): ModeAlignement {
   // Lot 69 — Annuler / Rétablir relit la pose, il ne réaligne pas le toit : chaque mode s'arrête à la première rangée qu'il bougerait.
   const stable = (mode: ModeAlignement) => memesPositions(alignerRangees(g, panels, mode, retraitM, undefined, true).panels, panels);
   const fixes = (['centre', 'droite', 'justifie'] as const).filter(stable);
@@ -496,7 +533,7 @@ export function monterAlignementRangees(d: DepsAlignement): void {
     const cle = panActif();
     let etat = memoire.get(cle);
     if (!etat) {
-      const g = freeGeomFrom(d.ctx.layoutPlan, obstaclesDuPan(d.ctx));
+      const g = avecRive(freeGeomFrom(d.ctx.layoutPlan, obstaclesDuPan(d.ctx)), d.ctx);
       const poses = d.pose();
       etat = { courant: g && poses.length ? modeAlignementDe(g, poses, d.retraitM()) : 'gauche', origine: null };
       memoire.set(cle, etat);
@@ -516,7 +553,7 @@ export function monterAlignementRangees(d: DepsAlignement): void {
   // ACAL1521 — Ctrl+Z / Ctrl+Y / réouverture : la liste redit la pose RÉELLE, la note les modules affichés.
   document.addEventListener(EVT_POSE_RELUE, () => {
     if (enCours || !wrap.isConnected) return;
-    const g = freeGeomFrom(d.ctx.layoutPlan, obstaclesDuPan(d.ctx));
+    const g = avecRive(freeGeomFrom(d.ctx.layoutPlan, obstaclesDuPan(d.ctx)), d.ctx);
     const poses = d.pose();
     if (!g || !poses.length) return;
     select.value = modeAlignementDe(g, poses, d.retraitM());
@@ -533,7 +570,7 @@ export function monterAlignementRangees(d: DepsAlignement): void {
     panAffiche = panActif();
     const avant = etat.courant;
     etat.courant = mode;
-    const g = avecAutresPans(freeGeomFrom(d.ctx.layoutPlan, obstaclesDuPan(d.ctx)), d.ctx);
+    const g = avecRive(avecAutresPans(freeGeomFrom(d.ctx.layoutPlan, obstaclesDuPan(d.ctx)), d.ctx), d.ctx);
     const poses = d.pose();
     if (!g || !poses.length) {
       note.textContent = 'Aucun module posé : rien à aligner.';

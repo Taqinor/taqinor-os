@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeMaps, loadTool, setupDom } from '../../../tests/estimatorRuntimePro11.harnais';
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
-import { alignerRangees, montrerSelonToit, monterAlignementRangees, EVT_POSE_RELUE, pavagePoseDe, retraitAlignementM, peindreMargeAppliquee, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
+import { alignerRangees, montrerSelonToit, monterAlignementRangees, EVT_POSE_RELUE, pavagePoseDe, retraitAlignementM, peindreMargeAppliquee, MOTIF_ORIGINE_INCONNUE, avecRive } from './alignementRangees';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type FreeGeom, panelCornersFor, type Vec2 } from '../../lib/freeLayout';
@@ -316,7 +316,7 @@ describe('alignement des rangées — suit le mode Expert', () => {
 // GARDÉ (marge conservée) même quand la marge était retirée, puis taisait le refus de place.
 describe('R93 — alignement en « Pleine rive » : la note dit la vérité', () => {
   /** Anneau de 20 m (x de -10 à 10) ; 9 modules de 2 m jointifs à gauche (18 m) ⇒ 2 m libres à droite. */
-  function montePleineRive(retrait: () => number, posees?: { cx: number; cy: number }[], obstacles: unknown[] = []) {
+  function montePleineRive(retrait: () => number, posees?: { cx: number; cy: number }[], obstacles: unknown[] = [], reglages: object = {}) {
     document.body.innerHTML = '<div class="rp9-priorite"></div>';
     const container = document.createElement('div');
     document.body.appendChild(container);
@@ -330,7 +330,7 @@ describe('R93 — alignement en « Pleine rive » : la note dit la vérité', ()
     const ctx = {
       layoutMode: true, closed: true, vertices: [], obstacles, areas: [], roofType: 'flat', pitchDeg: 0,
       facingAzimuthDeg: 0, facingManual: false, neededPanels: 0, layoutPlan: plan, layoutState: null, layoutSel: null,
-      layoutOptimalCount: 0, freeMode: true, freeState: { panels: panneaux.map((p) => ({ ...p })) },
+      layoutOptimalCount: 0, freeMode: true, freeState: { panels: panneaux.map((p) => ({ ...p })) }, ...reglages,
     } as unknown as Ctx;
     const editor = createLayoutEditor(ctx, depsEditeur(map));
     monterAlignementRangees({
@@ -370,6 +370,14 @@ describe('R93 — alignement en « Pleine rive » : la note dit la vérité', ()
     expect(note()).toBe('Rangées alignées (Droite) — 9 modules, compte inchangé. Ctrl+Z restaure.');
     choisir('justifie');
     expect(note()).toBe('Rangées alignées (Justifié) — 9 modules, compte inchangé. Ctrl+Z restaure.'); // plus de « (Justifié (jeux égaux)) »
+  });
+
+  it('marge gardée, acrotère 0,66 m et latéral 0,1 m : le sélecteur ne mène aucune rangée à moins de 0,66 m de la rive', () => {
+    const reglages = { sel: { margin: 'keep' }, setbacks: { lateralM: 0.1, extremityM: 0.1, parapetM: 0.66, jointM: 0 } };
+    const { editor, choisir } = montePleineRive(() => 0.1, Array.from({ length: 9 }, (_, k) => ({ cx: -8 + 2 * k, cy: 0 })), [], reglages);
+    choisir('droite'); // « droite » est le sens u du pan (vers l'ouest) : la rive est à -10 m
+    expect(gauchesM(editor)[0] - 1 - -10).toBeGreaterThanOrEqual(0.659);
+    expect(gauchesM(editor)[0] - 1 - -10).toBeLessThan(0.67);
   });
 
   it('une rangée qui a vraiment tout de suite sa place (déjà centrée) dit encore « déjà alignées »', () => {
@@ -779,4 +787,29 @@ describe('Lot 69 — alignerRangees rapide rend la même pose que l’ancien, au
     expect(bougees).toBeGreaterThan(300); // le tirage exerce bien les glissements…
     expect(restees).toBeGreaterThan(15); // … et les refus
   }, 120_000);
+});
+
+/** Distance d'un point au segment [a, b]. */
+const auSegment = ([px, py]: Vec2, [ax, ay]: Vec2, [bx, by]: Vec2): number => {
+  const t = Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)));
+  return Math.hypot(px - ax - t * (bx - ax), py - ay - t * (by - ay));
+};
+describe('Contre-exemple (graine 1) — le retrait de pourtour est gardé à l’alignement', () => {
+  const ecartDroit = (x: number) => 10.3 - (x + W / 2);
+  it('acrotère 0,5 m plus large que le latéral 0,1 m : Droite s’arrête à 0,5 m de la rive', () => {
+    const p = alignerRangees({ ...geom(), riveM: 0.5 }, rangee(5, 0.5 + W / 2), 'droite', 0.1).panels;
+    expect(ecartDroit(p[4].cx)).toBeGreaterThanOrEqual(0.499);
+    expect(ecartDroit(p[4].cx)).toBeLessThan(0.51);
+  });
+  it('rive en biais : la distance à l’arête oblique reste d’au moins le retrait, pas seulement son écart le long de la rangée', () => {
+    const g = { ...geom(), ringENU: [[0, -3], [10.3, -3], [5.3, 3], [0, 3]] as Vec2[], riveM: 0.5 };
+    const [dernier] = alignerRangees(g, rangee(3, 0.5 + W / 2, 1), 'droite', 0.5).panels.slice(-1);
+    for (const coin of panelCornersFor(g, dernier)) expect(auSegment(coin, [10.3, -3], [5.3, 3])).toBeGreaterThanOrEqual(0.499);
+    expect(dernier.cx).toBeGreaterThan(0.5 + W / 2 + 2 * W); // la rangée a bien glissé
+  });
+  it('le sélecteur lit le retrait réglé : « Garder la marge » le passe, « Pleine rive » le met à zéro', () => {
+    const setbacks = { lateralM: 0.1, extremityM: 0.2, parapetM: 0.66, jointM: 0 };
+    expect(avecRive(geom(), { sel: { margin: 'keep' }, setbacks })?.riveM).toBe(0.66);
+    expect(avecRive(geom(), { sel: { margin: 'remove' }, setbacks })?.riveM).toBe(0);
+  });
 });
