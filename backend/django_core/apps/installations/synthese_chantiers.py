@@ -20,7 +20,8 @@ une ligne la dit dans les 7 jours, et le retard d'un chantier dont l'équipe de
 pose était absente à la date de fin prévue porte ce motif en ``cause``.
 ACHT1901 — ``meteo_a_risque`` : prévisions lues dans le seul cache.
 ACHT1904 — « client sans nouvelle » : ``dernieres_nouvelles`` (en lot), seuil
-``SEUIL_SANS_NOUVELLE_JOURS``.
+``SEUIL_SANS_NOUVELLE_JOURS``, règle ``jours_sans_nouvelle`` (Aujourd'hui et
+carte).
 
 Rejeu C9 — « Aujourd'hui » : la fenêtre est ``date_de_pose.dans_les_7_jours``
 (aujourd'hui et J+7 compris, la même que le bandeau du Matériel) ; une
@@ -70,8 +71,6 @@ from .weather import nature_exposee
 
 #: ACHT1904 (D-CHL5-5) — un client est « sans nouvelle » après N jours.
 SEUIL_SANS_NOUVELLE_JOURS = 7
-#: Prises de contact du CRM qui valent une nouvelle donnée au client.
-_CONTACTS_CRM = ('appel', 'whatsapp', 'email')
 #: Marque (champ ``field`` du journal du chantier) de la nouvelle donnée au
 #: client depuis « Donner des nouvelles » : c'est CET événement qui retire la
 #: ligne « sans nouvelle » (``noter_nouvelle_donnee``).
@@ -392,11 +391,10 @@ def synthese(queryset, user, company, aujourd_hui=None):
         par_etape_montant, total, nb_etapes = _a_encaisser(dues, statut_de)
         argent = [(c, _servir(dues[c.pk], voit_montants)) for c in chantiers if c.pk in dues]
     libelles = dict(Installation.Statut.choices)
-    nouvelles = dernieres_nouvelles(company, actifs)
     sans_nouvelle = sorted(
-        ({'installation_id': c.pk, 'jours': (jour - nouvelles[c.pk]).days,
-          'derniere_nouvelle': nouvelles[c.pk].isoformat()}
-         for c in actifs if (jour - nouvelles[c.pk]).days >= SEUIL_SANS_NOUVELLE_JOURS),
+        ({'installation_id': pk, 'jours': n,
+          'derniere_nouvelle': (jour - timedelta(days=n)).isoformat()}
+         for pk, n in jours_sans_nouvelle(company, actifs, jour).items()),
         key=lambda x: (-x['jours'], x['installation_id']))
     out = {
         'date': jour.isoformat(),
@@ -449,8 +447,9 @@ def dernieres_nouvelles(company, chantiers):
     nouvelles » (``noter_nouvelle_donnee``). Plancher : la création du chantier (un
     chantier neuf n'est pas « sans nouvelle »).
 
-    CRM et visites sont lus par leur nom de modèle (``apps.get_model``, comme
-    ``carte_chantier`` pour le stock) : aucun import de leurs modèles."""
+    Le CRM est lu par son sélecteur (``derniers_contacts_par_lead``), les
+    visites par leur nom de modèle (``apps.get_model``) : aucun import de
+    leurs modèles."""
     chantiers = list(chantiers)
     dernier = {c.pk: _jour_local(c.date_creation) for c in chantiers}
     if not chantiers:
@@ -488,14 +487,9 @@ def dernieres_nouvelles(company, chantiers):
         if lead_id:
             par_lead.setdefault(lead_id, []).append(c.pk)
     if par_lead:
-        activite = django_apps.get_model('crm', 'LeadActivity')
+        from apps.crm.selectors import derniers_contacts_par_lead
         visite = django_apps.get_model('visites', 'VisiteTerrain')
-        for lead_id, instant in (activite.objects
-                                 .filter(company=company, lead_id__in=list(par_lead),
-                                         kind__in=_CONTACTS_CRM)
-                                 .exclude(kind='appel', outcome='non_joint')
-                                 .values('lead_id').annotate(d=Max('created_at'))
-                                 .values_list('lead_id', 'd')):
+        for lead_id, instant in derniers_contacts_par_lead(company, par_lead).items():
             for pk in par_lead[lead_id]:
                 retenir(pk, instant)
         for lead_id, instant in (visite.objects
@@ -506,6 +500,17 @@ def dernieres_nouvelles(company, chantiers):
             for pk in par_lead[lead_id]:
                 retenir(pk, instant)
     return {pk: d or aujourd_hui_local() for pk, d in dernier.items()}
+
+
+def jours_sans_nouvelle(company, chantiers, jour):
+    """ACHT1904 — LA règle : ``{pk: jours}`` des seuls chantiers dont le client
+    est sans nouvelle depuis ``SEUIL_SANS_NOUVELLE_JOURS`` jours révolus (le
+    septième jour compte). Un chantier annulé ou clôturé n'attend plus de
+    nouvelle. Aujourd'hui et la carte (``carte_chantier``) en partent."""
+    suivis = [c for c in chantiers
+              if not c.annule and c.statut != Installation.Statut.CLOTURE]
+    ages = {pk: (jour - d).days for pk, d in dernieres_nouvelles(company, suivis).items()}
+    return {pk: n for pk, n in ages.items() if n >= SEUIL_SANS_NOUVELLE_JOURS}
 
 
 def noter_nouvelle_donnee(chantier, user):
@@ -882,9 +887,21 @@ def _conflits_a_venir(planifiees, jour):
             for date, equipe_id, nom, genre, qui, ivs in conflits]
 
 
+def conflit_id(conflit):
+    """Identité stable d'un conflit, calculable à l'identique depuis une entrée
+    de ``planning-semaine/`` ``conflits[]`` : ``<date>:equipe:<equipe_id>`` ;
+    un conflit de personne ne porte aucun identifiant de personne, ce sont ses
+    interventions qui le désignent : ``<date>:personne:<cartes triées, « - »>``."""
+    qui = (conflit['equipe_id'] if conflit['genre'] == 'equipe'
+           else '-'.join(str(pk) for pk in sorted(conflit['cartes'])))
+    return f"{conflit['date']}:{conflit['genre']}:{qui}"
+
+
 def _ligne_conflit(conflit, ivs, jour):
     """Ligne d'« À régler » d'un conflit : elle porte le chantier de la
-    dernière intervention créée et nomme le ou les autres dans le détail."""
+    dernière intervention créée et nomme le ou les autres dans le détail ;
+    ``installation_ids`` les donne tous, ``conflit_id`` l'identifie (l'écran
+    n'a pas à lire une phrase pour savoir qu'un conflit est déjà dit)."""
     chantier = ivs[-1].installation
     autres = {i.installation_id: _titre(i.installation) for i in ivs
               if i.installation_id != chantier.pk}
@@ -893,7 +910,9 @@ def _ligne_conflit(conflit, ivs, jour):
         'titre': _titre(chantier),
         'detail': (f"Conflit {_quand(ivs[-1].date_prevue, jour)} : {conflit['equipe_nom']} "
                    f"aussi sur {', '.join(autres.values())}."),
-        'bouton': 'Ouvrir le planning', 'geste': 'ouvrir_planning', 'conflit': conflit}
+        'bouton': 'Ouvrir le planning', 'geste': 'ouvrir_planning', 'conflit': conflit,
+        'conflit_id': conflit_id(conflit),
+        'installation_ids': list(dict.fromkeys(i.installation_id for i in ivs))}
 
 
 def _ligne_argent(chantier, tranches):
@@ -919,7 +938,10 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
     Lot 2, cohérence 4 — un manque de matériel est TOUJOURS dit (Riad Fassi
     disparaissait pour qui n'a pas ``achats_commander``) : seul le bouton
     « Commander les manques » reste réservé à ce droit. Le conflit d'équipe
-    a SA ligne (``_conflits_a_venir``) : il n'est plus redit ici."""
+    a SA ligne (``_conflits_a_venir``) : il n'est plus redit ici.
+
+    ACHT1904 — une ligne par FAIT : un chantier en retard dont le client est
+    aussi sans nouvelle a ses deux lignes, le retard d'abord."""
     a_regler = []
     par_pk = {c.pk: c for c in actifs}
     for r in donnees['retards']:
@@ -946,12 +968,11 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
                 'bouton': 'Fixer la réception', 'geste': 'fixer_reception'})
     for c, tranches in donnees.get('_argent', ()):
         a_regler.append(_ligne_argent(c, tranches))
-    # ACHT1904 — client sans nouvelle : après les réceptions, jamais en
-    # double d'un retard (sa ligne dit déjà « Replanifier et prévenir »).
-    en_retard = {r['installation_id'] for r in donnees['retards']}
+    # ACHT1904 — client sans nouvelle : en dernier, donc après le retard du
+    # même chantier s'il en a un (deux faits, deux gestes).
     for s in donnees.get('clients_sans_nouvelle', {}).get('chantiers', ()):
         c = par_pk.get(s['installation_id'])
-        if c is None or c.pk in en_retard:
+        if c is None:
             continue
         a_regler.append({
             'genre': 'client_sans_nouvelle', 'installation_id': c.pk, 'reference': c.reference,
