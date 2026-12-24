@@ -276,8 +276,58 @@ class SuiviClientTests(TestCase):
         servies = [e['date'] for e in etapes.values() if e['date']]
         self.assertEqual(servies, sorted(servies))
 
+    # ── rejeu de la page publique (C1, clés non servies) ─────────────────
+    def test_duree_comptee_du_debut_a_la_fin_quand_elle_n_est_pas_saisie(self):
+        Installation.objects.filter(pk=self.inst.pk).update(duree_pose_jours=None)
+        pose = self._public().json()['suivi_client']['pose']
+        self.assertEqual(pose['duree_jours'], 2)  # J+3 et J+4, les deux compris
+        Installation.objects.filter(pk=self.inst.pk).update(duree_pose_jours=5)
+        self.assertEqual(self._public().json()['suivi_client']['pose']['duree_jours'], 5)
+
+    def test_date_de_signature_celle_de_la_fiche_meme_sans_jalon_saisi(self):
+        """Sans ``date_signature``, la page du client dit la même date que la
+        frise de la fiche (création du chantier), jamais ``null``."""
+        from django.utils import timezone
+        Installation.objects.filter(pk=self.inst.pk).update(
+            date_signature=None, date_materiel_commande=None)
+        self.inst.refresh_from_db()
+        etapes = {e['cle']: e for e in self._public().json()['suivi_client']['etapes']}
+        self.assertEqual(etapes['signe']['date'],
+                         timezone.localtime(self.inst.date_creation).date().isoformat())
+
+    def test_visite_technique_faite_dans_les_nouvelles_sinon_omise(self):
+        from django.utils import timezone
+        from apps.visites.models import VisiteTerrain
+        types = [n['type'] for n in self._public().json()['suivi_client']['nouvelles']]
+        self.assertNotIn('visite', types)
+        self.assertTrue(self.inst.lead_id)
+        VisiteTerrain.objects.create(
+            company=self.company, lead_id=self.inst.lead_id,
+            statut=VisiteTerrain.Statut.VALIDEE, date_realisee=timezone.now())
+        VisiteTerrain.objects.create(  # annulée : jamais dite au client
+            company=self.company, lead_id=self.inst.lead_id,
+            statut=VisiteTerrain.Statut.ANNULEE, date_realisee=timezone.now())
+        visites = [n for n in self._public().json()['suivi_client']['nouvelles']
+                   if n['type'] == 'visite']
+        self.assertEqual(len(visites), 1)
+        self.assertEqual(visites[0]['texte'], 'La visite technique est faite.')
+        self.assertEqual(visites[0]['date'], timezone.localdate().isoformat())
+
+    def test_civilite_et_telephone_du_conseiller_lus_du_lead(self):
+        """ACHT1501 / ACHT1502 — civilité saisie sur le lead ; conseiller = le
+        commercial du lead, avec son téléphone, ``null`` s'il n'est pas saisi."""
+        lead = Lead.objects.get(pk=self.inst.lead_id)
+        Lead.objects.filter(pk=lead.pk).update(civilite='M.', owner=self.commercial)
+        suivi = self._public().json()['suivi_client']
+        self.assertEqual(suivi['salutation_client']['civilite'], 'M.')
+        self.assertEqual(suivi['salutation_client']['appel'], 'M. Bennani')
+        self.assertEqual(suivi['conseiller'], {'prenom': 'Salma', 'telephone': None})
+        User.objects.filter(pk=self.commercial.pk).update(phone_number='0600000000')
+        self.assertEqual(self._public().json()['suivi_client']['conseiller'],
+                         {'prenom': 'Salma', 'telephone': '0600000000'})
+
     def test_technicien_nomme_au_client_jamais_un_compte(self):
-        """Racine publique ``technicien_nom`` : prénom et nom, sinon ``null`` ;
+        """Racine publique ``technicien_nom`` : le prénom SEUL, sinon ``null`` ;
         jamais l'identifiant, un courriel ni la raison sociale."""
         self.assertEqual(self._public().json()['technicien_nom'], 'Hamza')
         for champs in ({'first_name': '', 'last_name': ''},
@@ -288,7 +338,10 @@ class SuiviClientTests(TestCase):
             self.assertIsNone(self._public().json()['technicien_nom'], champs)
         User.objects.filter(pk=self.chef.pk).update(
             first_name='Hamza', last_name='Alami', email='h.alami@example.invalid')
-        self.assertEqual(self._public().json()['technicien_nom'], 'Hamza Alami')
+        # Rejeu C1 — jamais le nom de famille au public, nulle part.
+        corps = self._public()
+        self.assertEqual(corps.json()['technicien_nom'], 'Hamza')
+        self.assertNotIn('Alami', corps.content.decode())
 
 
 class ConfirmationDatePoseTests(TestCase):
@@ -372,6 +425,32 @@ class ConfirmationDatePoseTests(TestCase):
         self.inst.refresh_from_db()
         self.assertIsNone(confirmation_pose.date_a_confirmer(self.inst))
         self.assertFalse(ReponseDatePose.objects.exists())
+
+    # ── rejeu G1 : la réponse du client laisse une ligne au fil ──────────
+    def _notes_du_fil(self):
+        from apps.installations.models import InstallationActivity
+        return list(InstallationActivity.objects.filter(
+            installation=self.inst, kind='note').order_by('id').values_list('body', flat=True))
+
+    def test_la_reponse_du_client_laisse_une_ligne_lisible_au_fil(self):
+        from apps.installations.prochaine_action import _jour
+        a = self.jour_pose
+        r = self._repondre({'reponse': 'confirmer', 'date': a.isoformat()})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self._notes_du_fil(), [f'Le client a confirmé la pose du {_jour(a)}.'])
+        # Rejouée : aucune ligne de plus.
+        self._repondre({'reponse': 'confirmer', 'date': a.isoformat()})
+        self.assertEqual(len(self._notes_du_fil()), 1)
+        b = a + timedelta(days=2)
+        r = self._repondre({'reponse': 'autre_date', 'date': a.isoformat(),
+                            'date_proposee': b.isoformat()})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self._notes_du_fil()[-1],
+                         f'Le client propose le {_jour(b)} au lieu du {_jour(a)}.')
+        # Le fil servi au bureau la montre.
+        fil = _auth(self.directeur).get(f'{BASE}{self.inst.pk}/fil/')
+        self.assertEqual(fil.status_code, 200, fil.content)
+        self.assertIn(f'Le client propose le {_jour(b)}', fil.content.decode())
 
     # ── le technicien affecté lit, sans droit d'écrire ───────────────────
     def test_le_technicien_affecte_lit_la_confirmation_sans_pouvoir_cocher(self):
