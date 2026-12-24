@@ -41,9 +41,9 @@ test('constantes et format', () => {
 // (`utils/expiry.date_expiration` : création + jours). Création : la base est aujourd'hui ;
 // une révision (V2) ouverte en édition : sa date de création.
 test('validité par défaut : base + jours du réglage société, au format du champ date', () => {
-  assert.equal(dateValiditeParDefaut(new Date(2026, 10, 25), 30), '2026-12-25')
-  assert.equal(dateValiditeParDefaut(new Date(2026, 11, 20), 30), '2027-01-19')
-  assert.equal(dateValiditeParDefaut(new Date(2026, 10, 25), 0), '')
+  assert.equal(dateValiditeParDefaut(new Date(Date.UTC(2026, 10, 25, 12)), 30), '2026-12-25')
+  assert.equal(dateValiditeParDefaut(new Date(Date.UTC(2026, 11, 20, 12)), 30), '2027-01-19')
+  assert.equal(dateValiditeParDefaut(new Date(Date.UTC(2026, 10, 25, 12)), 0), '')
   assert.equal(dateValiditeParDefaut(null, 30), '')
   assert.equal(dateValiditeParDefaut('pas une date', 30), '')
 })
