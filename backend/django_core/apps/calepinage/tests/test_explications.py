@@ -140,6 +140,15 @@ class BullesAligneesSurLesLignesTest(unittest.TestCase):
         self.assertIn('« Affiner ma consommation »', geste)
         self.assertNotIn('fiche du lead', geste)
 
+    def test_la_bulle_des_panneaux_raccordes_dit_le_remede_du_point(self):
+        from apps.calepinage.services import pret_a_envoyer
+        from apps.calepinage.services.chaines import SOURCE_AUTO
+        point = pret_a_envoyer._panneaux_raccordes(
+            {'electrique': {'affectation': [{'source': SOURCE_AUTO, 'chaine': 1}]}}, 2, 19)
+        geste = self._entree('panneaux_raccordes')['geste']
+        self.assertIn(point['valeur_texte'].split(' : ', 1)[1], geste)
+        self.assertNotIn('raccordez les panneaux', geste)
+
 
 class HorizonEconomieTest(unittest.TestCase):
     def test_la_phrase_de_l_horizon_dit_l_horizon_servi(self):

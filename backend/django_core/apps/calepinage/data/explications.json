@@ -454,7 +454,7 @@
       "famille": "controle",
       "phrase": "Vérifie que chaque panneau posé est dans une chaîne reliée à un onduleur : un panneau hors chaîne ne produit rien.",
       "valeurs": {},
-      "geste": "Si ce n'est pas bon : à l'étape Électrique, raccordez les panneaux.",
+      "geste": "Si ce n'est pas bon : à l'étape Électrique, placez dans une chaîne les panneaux restés à part ; si le raccordement automatique ne les place pas avec cet onduleur, retirez-les ou choisissez un autre onduleur.",
       "lexique": null,
       "ecrans": []
     },
