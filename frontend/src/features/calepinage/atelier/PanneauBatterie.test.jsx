@@ -1419,7 +1419,7 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     regler('acal788-0-puissance_continue_kw', -1)
     fireEvent.click(screen.getByTestId('acal167-enregistrer'))
     expect(await screen.findByTestId('acal167-bandeau')).toHaveTextContent('Puissance en marche de l’appareil n° 1')
-    expect(calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[0][2]).toEqual({ suppressErrorToast: true })
+    expect(calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[0][2]).toEqual({ suppressErrorToast: true, silencieuxExpiration: true })
     expect(document.body.textContent).not.toMatch(/Batterie\.appareils|puissance continue kw/)
   })
 
