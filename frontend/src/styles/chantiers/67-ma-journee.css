@@ -194,6 +194,11 @@
 .chantiers-v2 .ch-journee__petit { display: block; font-size: 13px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-journee__ligne--demain .ch-journee__petit { font-size: 14px; font-weight: 400; }
 .chantiers-v2 .ch-journee__ligne--demain .ch-journee__petit strong { font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-journee__hors-charge { display: block; padding: 1px 0 4px; font-size: 13px; line-height: 17px; font-weight: 400; color: var(--ch-texte-1); }
+/* Un seul chantier : toute la largeur sous la ligne, aligné sur le texte (tuile 40 + 12). */
+.chantiers-v2 .ch-journee__ligne--charge:has(> .ch-journee__hors-charge) { flex-wrap: wrap; row-gap: 0; }
+.chantiers-v2 .ch-journee__ligne--charge > .ch-journee__hors-charge { flex: 0 0 100%; padding-left: 52px; padding-right: 10px; }
+.chantiers-v2 .ch-journee__hors-charge strong { font-weight: 600; color: var(--ch-refus); }
 .chantiers-v2 .ch-journee__a-charger { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
 .chantiers-v2 .ch-journee__a-charger .ch-journee__petit { flex: none; }
 .chantiers-v2 .ch-journee__a-charger .ch-journee__charge { min-width: 0; font-size: 14px; line-height: 20px; }
