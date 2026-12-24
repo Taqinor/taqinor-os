@@ -96,6 +96,8 @@ test('Matériel — places réduites : nom sur sa ligne, impression pleine large
   const etroit = 'mat ((min-width: 900px) and (max-width: 1099px)) or (max-width: 719px)'
   verifier('.chantiers-v2 .mat-ligne', { 'flex-wrap': 'wrap' }, etroit)
   verifier('.chantiers-v2 .mat-ligne__texte', { 'flex-basis': 'calc(100% - 68px)' }, etroit)
+  verifier('.chantiers-v2 .mat-ligne > .mat-jauge', { flex: '1 1 136px', 'max-width': '150px' }, etroit)
+  verifier('.chantiers-v2 .mat-geste--vide', { display: 'none' }, etroit)
   verifier('.chantiers-v2 .mat-geste--large', { width: '100%' }, 'mat (max-width: 1239px)')
   verifier('.chantiers-v2.ch-coque:has(.mat)', { 'box-shadow': '0 0 0 100vmax var(--ch-fond)' }, '(max-width: 767px)')
 })
