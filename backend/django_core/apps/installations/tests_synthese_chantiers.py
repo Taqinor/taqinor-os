@@ -417,6 +417,119 @@ class SyntheseChantiersTests(TestCase):
                          [planifie.pk])
         self.assertEqual(data['filtres']['prets_a_poser'], 1)
 
+    def test_pret_a_poser_compte_la_confirmation_du_client_comme_la_fiche(self):
+        """« Youssef Bennani » compté prêt alors que sa fiche dit « 4 sur 5 » :
+        les quatre points servis sont acquis, le client n'a pas confirmé la
+        date. Échoue sans la correction : la synthèse ne lisait que
+        ``pret_a_poser.ok`` (1 au lieu de 0 avant la confirmation)."""
+        from apps.installations.confirmation_pose import (
+            confirmation_date_pose, enregistrer_reponse)
+        from apps.installations.models_suivi_client import ReponseDatePose
+        from apps.installations.tests_prochaine_action import (
+            _acompte_paye, _chantier, _pose_avec_technicien)
+        date = self.jour + timedelta(days=3)
+        inst, devis, client = _chantier(self.company, self.user)
+        _acompte_paye(self.company, devis, client)
+        Installation.objects.filter(pk=inst.pk).update(date_pose_prevue=date)
+        inst.refresh_from_db()
+        _pose_avec_technicien(self.company, inst, date)
+
+        def lire():
+            fiche = self.api.get(f'{BASE}{inst.pk}/').data
+            pret = fiche['pret_a_poser']   # les cinq points, servis par la fiche
+            confirme = confirmation_date_pose(inst)['etat'] == 'confirmee'
+            self.assertEqual(pret['points'][-1]['cle'], 'confirmation_client')
+            self.assertEqual(pret['points'][-1]['ok'], confirme)
+            pour = self._get('aujourdhui')['synthese']
+            self.assertEqual(pour['filtres']['prets_a_poser'], pour['prets_a_poser']['nombre'])
+            return (pret['nombre_ok'], pret['total'],
+                    fiche['prochaine_action']['cle'],
+                    [c['installation_id'] for c in pour['prets_a_poser']['chantiers']])
+        self.assertEqual(lire(), (4, 5, 'confirmer_pose', []))
+        enregistrer_reponse(inst, date, canal=ReponseDatePose.Canal.TELEPHONE, par=self.user)
+        self.assertEqual(lire(), (5, 5, 'poser', [inst.pk]))
+
+    def test_pose_du_jour_sans_equipe_en_tete_d_a_regler(self):
+        """« Villa Idrissi », pose aujourd'hui sans équipe, n'était dite nulle
+        part. Échoue sans la correction : aucune ligne ``pose_sans_equipe``.
+        Date seule et intervention non affectée y sont, avant le retard ; une
+        pose avec technicien, finie, ou de demain n'y est pas."""
+        from apps.installations.models import Intervention
+        self._chantier(date_pose_prevue=self.jour - timedelta(days=3))   # un retard
+        date_seule = self._chantier(date_pose_prevue=self.jour, site_ville='Fès')
+        non_affectee, affectee, finie = (self._chantier() for _ in range(3))
+        self._chantier(date_pose_prevue=self.jour + timedelta(days=1))
+        tech = User.objects.create_user(
+            username=f'acht1310-t-{next(_seq)}', password='x', company=self.company,
+            role_legacy='technicien')
+        for inst, kw in ((non_affectee, {}), (affectee, {'technicien': tech}),
+                         (affectee, {}), (finie, {'statut': 'terminee'})):
+            Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention='pose',
+                date_prevue=self.jour, **kw)
+        lignes = self._get('aujourdhui')['a_regler']
+        attendu = AUJOURDHUI['exemple_ligne_pose_sans_equipe']
+        self.assertEqual([(x['genre'], x['installation_id']) for x in lignes[:2]],
+                         [('pose_sans_equipe', date_seule.pk),
+                          ('pose_sans_equipe', non_affectee.pk)])
+        self.assertEqual([x['genre'] for x in lignes].count('pose_sans_equipe'), 2)
+        self.assertIn('retard', [x['genre'] for x in lignes[2:]])
+        self.assertEqual(set(lignes[0]), set(attendu))
+        for cle in ('detail', 'bouton', 'geste'):
+            self.assertEqual(lignes[0][cle], attendu[cle])
+
+    def test_conflits_de_la_semaine_identiques_au_planning(self):
+        """« Hamza Chef » sur deux travaux le même jour : le Planning le dit,
+        Aujourd'hui disait « Rien d'autre ne demande votre attention ». Échoue
+        sans la correction : aucune ligne ``conflit``. Un conflit de personne
+        et un d'équipe ont la MÊME identité dans les deux réponses ; le conflit
+        d'une autre société n'est pas servi ; aucune requête par conflit."""
+        from apps.installations.models import Equipe, Intervention
+        hamza = User.objects.create_user(
+            username=f'acht1310-h-{next(_seq)}', password='x', company=self.company,
+            first_name='Hamza', last_name='Chef', role_legacy='technicien')
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
+        equipe.membres.set([hamza])
+
+        def poser(company=self.company, **kw):
+            return Intervention.objects.create(
+                company=company, installation=self._chantier(company=company),
+                type_intervention='controle', date_prevue=self.jour, **kw)
+
+        def lire():
+            lignes = [x for x in self._get('aujourdhui')['a_regler'] if x['genre'] == 'conflit']
+            lundi = self.jour - timedelta(days=self.jour.weekday())
+            r = self.api.get(f'{BASE}planning-semaine/', {'debut': lundi.isoformat()})
+            self.assertEqual(r.status_code, 200, r.data)
+            planning = [{k: v for k, v in c.items() if k != 'remede'} for c in r.data['conflits']]
+            self.assertEqual([x['conflit'] for x in lignes], planning)
+            return lignes
+        seul, en_equipe = poser(technicien=hamza), poser(equipe_ref=equipe)
+        ailleurs = _societe('acht1310c')
+        autre = User.objects.create_user(
+            username=f'acht1310-a-{next(_seq)}', password='x', company=ailleurs)
+        for _ in range(2):
+            poser(company=ailleurs, technicien=autre)
+        lignes = lire()
+        self.assertEqual(len(lignes), 1)
+        attendu = AUJOURDHUI['exemple_ligne_conflit']
+        self.assertEqual(set(lignes[0]), set(attendu))
+        self.assertEqual(set(lignes[0]['conflit']), set(attendu['conflit']))
+        self.assertEqual(lignes[0]['conflit'], {
+            'date': self.jour.isoformat(), 'equipe_id': None, 'equipe_nom': 'Hamza Chef',
+            'genre': 'personne', 'personnes': ['Hamza Chef'],
+            'cartes': [seul.pk, en_equipe.pk]})
+        self.assertEqual(lignes[0]['installation_id'], en_equipe.installation_id)
+        self.assertEqual(lignes[0]['detail'], "Conflit aujourd'hui : Hamza Chef aussi sur "
+                                              f'{seul.installation.reference}.')
+        with CaptureQueriesContext(connection) as un:
+            self._get('aujourdhui')
+        poser(equipe_ref=equipe)   # l'équipe est à son tour sur deux chantiers
+        with CaptureQueriesContext(connection) as deux:
+            self._get('aujourdhui')
+        self.assertEqual(len(deux), len(un))
+        self.assertEqual([x['conflit']['genre'] for x in lire()], ['equipe', 'personne'])
+
 
 class AEncaisserParTrancheTests(TestCase):
     """CRITIQUE I1, ACHT1991, ACHT1530 — un jalon prend SA tranche (clé, puis
@@ -561,11 +674,11 @@ class ToutesTranchesExigiblesTests(TestCase):
 
     def test_meme_tranche_jamais_deux_fois(self):
         """Deux jalons pour la même tranche, un jalon d'acompte en plus de la
-        règle sans jalon, un second chantier du même devis : une fois."""
+        règle sans jalon : une fois. (Un second chantier sur le même devis est
+        interdit par ``installation_unique_devis_par_societe`` : cas sans objet.)"""
         self._jalon('acompte', 'etude')
         self._jalon('intermediaire', 'appro')
         self._jalon('intermediaire', None)
-        self._chantier(Installation.Statut.SIGNE, client=self.devis.client, devis=self.devis)
         self.assertEqual([t['cle'] for t in self._tranches()], ['acompte', 'materiel'])
 
     def test_jalon_non_atteint_et_chantier_cloture(self):
@@ -589,6 +702,23 @@ class ToutesTranchesExigiblesTests(TestCase):
         self.assertEqual(lignes[0]['geste'], 'facturer_etape')
         for libelle in ('Acompte (', 'Livraison du matériel ('):
             self.assertIn(libelle, lignes[0]['detail'])
+
+    def test_nombre_et_total_des_tranches_selon_le_droit_des_montants(self):
+        """L'écran regroupe les tranches en une ligne : leur nombre et leur
+        total sont servis, au bloc et sur la ligne « À régler » ; le total est
+        ``null`` sans ``prix_vente_voir``. Échoue sans la correction : les clés
+        ``nb_tranches`` et ``total_ttc`` n'existaient pas."""
+        self._jalon('intermediaire', 'appro')
+        total = f"{sum(Decimal(self._echeance(c)['montant_ttc']) for c in ('acompte', 'materiel')):.2f}"
+        from apps.installations import synthese_chantiers as sc
+        chantiers = Installation.objects.filter(company=self.company)
+        for codes, attendu in ((('installation_voir', 'ventes_voir', 'prix_vente_voir'), total),
+                               (('installation_voir', 'ventes_voir'), None)):
+            with self.subTest(codes=codes):
+                data = sc.aujourdhui(chantiers, self._compte(*codes), self.company, False)
+                ligne = next(x for x in data['a_regler'] if x['genre'] == 'a_encaisser')
+                for servi in (data['synthese']['a_encaisser'], ligne):
+                    self.assertEqual((servi['nb_tranches'], servi['total_ttc']), (2, attendu))
 
     def _compte(self, *codes):
         from apps.roles.models import Role

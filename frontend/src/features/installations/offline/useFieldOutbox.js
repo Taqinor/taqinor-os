@@ -13,7 +13,8 @@
 // VX105 : jamais un 2ᵉ badge, jamais un 2ᵉ compteur).
 import { useCallback, useEffect, useState } from 'react'
 import {
-  discardModuleOp, flushModuleOutboxes, onOfflineOutboxChange, pendingModuleOps,
+  discardModuleOp, flushModuleOutboxes, notifyOfflineOutboxChange, onOfflineOutboxChange,
+  pendingModuleOps,
 } from '../../../lib/offlineOutbox'
 import { fieldOutbox, binaryOutbox } from './fieldOutbox'
 
@@ -53,6 +54,8 @@ export function useFieldOutbox() {
       // écran », il synchronise son terminal).
       const mods = await flushModuleOutboxes().catch(() => null)
       await refreshCount()
+      // Les autres compteurs montés (badge, « Ma journée ») relisent la file vidée.
+      notifyOfflineOutboxChange()
       const sortie = bin ? { ...res, photos: bin } : res
       return mods ? { ...sortie, modules: mods } : sortie
     } finally {

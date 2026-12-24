@@ -154,6 +154,10 @@
   .chantiers-v2 .ch-fiche .ch-bandeau__retour::after,
   .chantiers-v2 .ch-fiche .ch-bandeau__bouton::after { content: ''; position: absolute; inset: -2px; }
 }
+.chantiers-v2 .ch-fiche .ch-prochaine__surtitre { font-family: inherit; }
+/* Dialogues ouverts depuis la fiche (hors `.chantiers-v2`, en portail) :
+   `.safe-top` global ramenait leur marge haute à 0, titre collé au bord. */
+body:has(.ch-fiche-dialogue) :is([role='dialog'], [role='alertdialog']).safe-top:not(.ch-fiche-dialogue) { padding-top: max(20px, env(safe-area-inset-top)); }
 .chantiers-v2 .ch-fiche .ch-prochaine__bouton:disabled { opacity: 0.6; cursor: default; }
 /* La barre du détail est `sticky` dans le dialogue : elle descend de son
    padding (16 px à toutes les largeurs), sinon le contenu se voit dessous. */
@@ -193,6 +197,8 @@
   .chantiers-v2 .ch-fiche__bas { flex-direction: column; align-items: stretch; }
   .chantiers-v2 .ch-fiche__haut > .ch-prochaine,
   .chantiers-v2 .ch-fiche__colonne { flex-basis: auto; }
+  /* Téléphone : la prochaine action d'abord, dans le premier écran. */
+  .chantiers-v2 .ch-fiche__haut > .ch-prochaine { order: -1; }
 }
 
 /* « Planifié  étape 3 sur 7 · pose le mercredi 23 décembre, Équipe Hamza » sur

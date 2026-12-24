@@ -276,6 +276,69 @@ class SuiviClientTests(TestCase):
         servies = [e['date'] for e in etapes.values() if e['date']]
         self.assertEqual(servies, sorted(servies))
 
+    # ── rejeu tour 2 de la page publique ─────────────────────────────────
+    def _etape_materiel(self):
+        return next(e for e in self._public().json()['suivi_client']['etapes']
+                    if e['cle'] == 'materiel_commande')
+
+    def test_materiel_recu_dit_avec_sa_date_de_reception(self):
+        """Commande reçue EN TOTALITÉ : « Matériel reçu » à la date de la
+        réception ; partielle ou sans réception : la commande, comme avant."""
+        from apps.stock.models import (
+            BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur,
+            ReceptionFournisseur)
+        self.assertEqual(self._etape_materiel()['libelle'], 'Matériel commandé')
+        bon = BonCommandeFournisseur.objects.create(
+            company=self.company, reference=f'BCF-T2-{self.inst.pk}',
+            fournisseur=Fournisseur.objects.create(company=self.company, nom='Fournisseur T2'),
+            chantier_origine=self.inst)
+        ligne = LigneBonCommandeFournisseur.objects.create(
+            bon_commande=bon, produit=self.produit, quantite=4,
+            prix_achat_unitaire=Decimal('100'), quantite_recue=2)
+        ReceptionFournisseur.objects.create(
+            company=self.company, reference=f'REC-T2-{self.inst.pk}', bon_commande=bon,
+            statut=ReceptionFournisseur.Statut.CONFIRME, date_reception=date(2026, 12, 15))
+        etape = self._etape_materiel()  # partielle : rien ne change
+        self.assertEqual((etape['libelle'], etape['date']), ('Matériel commandé', '2026-12-04'))
+        LigneBonCommandeFournisseur.objects.filter(pk=ligne.pk).update(quantite_recue=4)
+        corps = self._public()
+        etape = next(e for e in corps.json()['suivi_client']['etapes']
+                     if e['cle'] == 'materiel_commande')
+        self.assertEqual((etape['libelle'], etape['date']), ('Matériel reçu', '2026-12-15'))
+        self.assertIn('Votre matériel est reçu.',
+                      [n['texte'] for n in corps.json()['suivi_client']['nouvelles']])
+        for interdit in ('Fournisseur T2', 'BCF-T2', '100.00'):
+            self.assertNotIn(interdit, corps.content.decode())
+
+    def test_salutation_neutre_sans_civilite_ni_prenom(self):
+        """Société (ou personne) sans prénom ni civilité : ``appel`` nul, la
+        page écrit « Bonjour, » ; jamais « Bonjour Coopérative »."""
+        Client.objects.filter(pk=self.inst.client_id).update(prenom='', nom='Coopérative Atlas')
+        salut = self._public().json()['suivi_client']['salutation_client']
+        self.assertIsNone(salut['appel'])
+        Lead.objects.filter(pk=self.inst.lead_id).update(civilite='Mme')
+        salut = self._public().json()['suivi_client']['salutation_client']
+        self.assertEqual((salut['civilite'], salut['appel']), ('Mme', 'Mme Coopérative Atlas'))
+
+    def test_lien_du_client_construit_sur_l_adresse_de_l_ecran(self):
+        """Le lien donné au client pointe vers l'ÉCRAN : ``PUBLIC_BASE_URL``
+        d'abord ; sans lui, l'origine connue de l'écran qui appelle ; jamais
+        une origine inconnue."""
+        from django.test import RequestFactory, override_settings
+        from apps.installations.field_services import url_page_client
+        chemin = '/intervention/abc'
+        ecran = RequestFactory().get('/x/', HTTP_ORIGIN='http://ecran.example.invalid:5173')
+        with override_settings(PUBLIC_BASE_URL='https://erp.example.invalid/'):
+            self.assertEqual(url_page_client(chemin, ecran),
+                             'https://erp.example.invalid/intervention/abc')
+        with override_settings(PUBLIC_BASE_URL='',
+                               CORS_ALLOWED_ORIGINS=['http://ecran.example.invalid:5173']):
+            self.assertEqual(url_page_client(chemin, ecran),
+                             'http://ecran.example.invalid:5173/intervention/abc')
+        with override_settings(PUBLIC_BASE_URL='', CORS_ALLOWED_ORIGINS=[],
+                               CSRF_TRUSTED_ORIGINS=[]):
+            self.assertEqual(url_page_client(chemin, ecran), 'http://testserver/intervention/abc')
+
     # ── rejeu de la page publique (C1, clés non servies) ─────────────────
     def test_duree_comptee_du_debut_a_la_fin_quand_elle_n_est_pas_saisie(self):
         Installation.objects.filter(pk=self.inst.pk).update(duree_pose_jours=None)
@@ -586,11 +649,21 @@ class ConfirmationDatePoseTests(TestCase):
         self.assertEqual((bureau['etat'], bureau['date_proposee'], bureau['tache']),
                          ('autre_date_proposee', proposee.isoformat(), tache.pk))
         self.assertIsNone(bureau['par'])
-        # Une AUTRE date proposée : la réponse suit, une tâche de plus (une par date).
-        corps['date_proposee'] = (proposee + timedelta(days=1)).isoformat()
+        # Une AUTRE date proposée : la réponse suit et la MÊME tâche vivante
+        # porte la dernière date proposée (critique du lot 3 : une seule tâche).
+        autre = proposee + timedelta(days=1)
+        corps['date_proposee'] = autre.isoformat()
         self.assertEqual(self._repondre(corps).status_code, 200)
-        self.assertEqual(self._taches().count(), 2)
+        self.assertEqual(self._taches().count(), 1)
+        suivie = self._taches().get()
+        self.assertEqual(suivie.pk, tache.pk)
+        self.assertIn(autre.strftime('%d/%m/%Y'), suivie.note)
+        self.assertNotIn(proposee.strftime('%d/%m/%Y'), suivie.note)
         self.assertEqual(ReponseDatePose.objects.filter(installation=self.inst).count(), 1)
+        # Le planning n'est toujours pas touché.
+        self.interv.refresh_from_db()
+        self.assertEqual(self.interv.date_prevue, self.jour_pose)
+        self.assertEqual(Intervention.objects.filter(installation=self.inst).count(), 1)
 
     def test_corps_public_borne_aucun_champ_libre(self):
         j = self.jour_pose.isoformat()
@@ -846,6 +919,34 @@ class PhotosClientTests(TestCase):
         # Une photo relue garde son état : le technicien ne la redemande pas.
         self._choisir([a.pk, b.pk])
         self.assertEqual(set(PhotoClient.objects.values_list('etat', flat=True)), {'retiree'})
+
+    def test_photo_publique_meme_garde_que_la_page(self):
+        """Critique M2 — intervention annulée, lien du client coupé ou expiré :
+        la photo acceptée n'est plus servie (404 neutre), comme la page."""
+        from unittest import mock
+        from apps.installations.models import PhotoClient
+        a = self._photo()
+        self._choisir([a.pk])
+        pa = PhotoClient.objects.get(attachment=a)
+        self.assertEqual(self._relire(pa.pk, 'accepter').status_code, 200)
+        url = f'{self.PHOTO_PUBLIQUE}{pa.token}/'
+        neutre = {'detail': 'Lien invalide ou expiré.'}
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
+            self.assertEqual(APIClient().get(url).status_code, 200)
+            jeton = Intervention.objects.get(pk=self.interv.pk).lien_client_token
+            Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
+            r = APIClient().get(url)  # lien coupé
+            self.assertEqual((r.status_code, r.json()), (404, neutre))
+            Intervention.objects.filter(pk=self.interv.pk).update(
+                lien_client_token=jeton, date_prevue=date.today() - timedelta(days=3))
+            r = APIClient().get(url)  # lien expiré
+            self.assertEqual((r.status_code, r.json()), (404, neutre))
+            Intervention.objects.filter(pk=self.interv.pk).update(
+                date_prevue=self.jour_pose, annulee=True)
+            r = APIClient().get(url)  # intervention annulée
+            self.assertEqual((r.status_code, r.json()), (404, neutre))
+            Intervention.objects.filter(pk=self.interv.pk).update(annulee=False)
+            self.assertEqual(APIClient().get(url).status_code, 200)
 
     def test_jamais_plus_de_trois_photos_acceptees(self):
         """Critique du lot 3 : accepter A et B, retirer C, choisir D, accepter

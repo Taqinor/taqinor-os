@@ -14,6 +14,7 @@ from decimal import Decimal
 from apps.ventes.utils.references import create_with_reference
 from core.verrous import sous_verrou
 from .listes_prechargees import relation
+from . import garde_absence
 from .jalon_reception import (
     CLE_RECEPTION_DEFAITE, cle_du_jalon, jalons_non_factures,
     publier_jalon_statut,
@@ -4827,11 +4828,14 @@ def replanifier(intervention, date, motif, user, *, confirme=None,
         intervention.technicien_id = technicien_id
         champs.append('technicien')
     report = nouvelle != ancienne
+    # Planning tour 2 (G1) — jamais sur une équipe absente ce jour-là.
+    franchi = garde_absence.garder_report(intervention, nouvelle) if report else None
     if report:
         intervention.date_prevue = nouvelle
         champs.append('date_prevue')
     if champs:
         intervention.save(update_fields=champs)
+    garde_absence.tracer(intervention, franchi)
     if report:
         enregistrer_report_rdv(
             intervention, ancienne, motif, user, confirme=confirme,
@@ -4855,6 +4859,7 @@ def appliquer_replanification_masse(company, *, jour, motif, user,
     créneau disponible dans la fenêtre XFSM2) sont laissées INTACTES et
     listées à part. Renvoie
     ``{jour, deplacees: [...], non_resolues: [intervention_id...]}``."""
+    from core.conflit_etat import ConflitEtat
     from django.db import transaction
     from . import intervention_activity
     from .models import Intervention
@@ -4879,8 +4884,12 @@ def appliquer_replanification_masse(company, *, jour, motif, user,
             nouveau_tech_id = proposition['technicien_id']
             # ACHT38 — service unique : date parsée, compteur, confirmation
             # remise à zéro (la trace de masse ci-dessous reste la ligne).
-            replanifier(interv, nouvelle_date, motif, user,
-                        technicien_id=nouveau_tech_id, trace=False)
+            try:
+                replanifier(interv, nouvelle_date, motif, user,
+                            technicien_id=nouveau_tech_id, trace=False)
+            except ConflitEtat:  # équipe absente ce jour-là : laissée intacte
+                non_resolues.append(interv.id)
+                continue
             intervention_activity.log_note(
                 interv, user,
                 f"Replanification en masse ({motif or 'sans motif'}) : "
