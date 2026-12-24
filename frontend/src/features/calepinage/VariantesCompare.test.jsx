@@ -879,7 +879,7 @@ describe('VariantesCompare — chaque « — » porte sa raison (R104-5)', () =>
   })
 })
 
-describe('VariantesCompare — N25 (rejeu navigateur)', () => {
+describe('VariantesCompare — N25, N26 (rejeu navigateur)', () => {
   const avecCourante = (patch) => ({
     ...CONTRAT, lignes: CONTRAT.lignes.map((l) => (l.courante ? { ...l, ...patch } : l)),
   })
@@ -899,5 +899,14 @@ describe('VariantesCompare — N25 (rejeu navigateur)', () => {
     expect(mocks.comparer).toHaveBeenCalledTimes(2)
     act(() => publierResultat('1', { simule: true, simulation_perimee: false }))
     expect(mocks.comparer).toHaveBeenCalledTimes(2)
+  })
+
+  it('N26 — atelier en lecture seule (archivé…) : aucun geste d’écriture n’est offert, le tableau reste lu', async () => {
+    rendre({ lectureSeule: true })
+    await screen.findByTestId('cal-tableau-variantes')
+    for (const nom of [/Retenir/, /Dupliquer/, /Simuler/, /Renommer/, /Supprimer/, /variante depuis/, /Revenir/]) {
+      expect(screen.queryByRole('button', { name: nom })).not.toBeInTheDocument()
+    }
+    expect(screen.getByTestId('acal978-ouvrir-atelier')).toBeInTheDocument()
   })
 })
