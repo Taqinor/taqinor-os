@@ -67,7 +67,8 @@ def preparations_chantiers(installations, user, fiche=False):
     devis = _devis_de_la_societe(installations)
     etats = etat_vente_map(devis, user) if devis else {}
     faits = faits_des_chantiers(
-        installations, resumes, poses_retenues(installations, jour), jour, etats)
+        installations, resumes, poses_retenues(installations, jour), jour, etats,
+        user=user)
     return {i.pk: _assembler(i, resumes.get(i.pk), etats.get(i.devis_id),
                              faits[i.pk], montants, ecrire, fiche)
             for i in installations}
@@ -77,8 +78,9 @@ def _point_du_client(confirmation):
     """La cinquième condition de la fiche, « Le client a confirmé » : la même
     pour TOUS les rôles (ni montant ni coordonnée), sinon le Technicien lisait
     « 4 sur 4 » et le bureau « 4 sur 5 ». ``None`` quand rien n'est à confirmer
-    (pas de date, pose commencée). Comptée, mais hors de ``ok`` : « prêt à
-    poser » dit ce qui dépend de nous."""
+    (pas de date, pose commencée). Comptée, mais hors de ``ok``, qui dit ce qui
+    dépend de nous : la synthèse exige en plus cette confirmation
+    (``synthese_chantiers._prets_a_poser``)."""
     if not confirmation:
         return None
     from datetime import date as _date, datetime as _datetime
@@ -179,15 +181,20 @@ def _prochaine(installation, faits, montants, ecrire=False):
         # Fini sur le toit, pas par un message : aucun geste de la liste fermée
         # ne termine une pose, donc aucun bouton (l'écran dit qui agit).
         libelle, geste = 'Terminer la pose', None
+    elif cle == 'mettre_en_service':
+        libelle, geste = phrase, 'ouvrir_planning'
     elif cle == 'fixer_reception':
         libelle, geste = 'Fixer la réception avec le client', 'fixer_reception'
         if installation.date_reception:
             detail = f'Réception notée le {_jour(installation.date_reception)}.'
     elif cle == 'facturer_etape':
-        # Tout est facturé mais pas payé : la phrase de la carte.
+        # La tranche vraiment due, celle de la carte ; à défaut la première
+        # échéance. Déjà facturée mais pas payée : la phrase de la carte.
         echeances = faits['echeances']
-        libelle = f'Facturer : {echeances[0]}' if echeances else phrase
-        detail, geste = f'{phrase}.' if echeances else None, 'facturer_etape'
+        tranche = faits.get('tranche_due') or (echeances[0] if echeances else None)
+        a_facturer = tranche in echeances
+        libelle = f'Facturer : {tranche}' if a_facturer else phrase
+        detail, geste = f'{phrase}.' if a_facturer else None, 'facturer_etape'
     else:
         reserves = faits.get('reserves_ouvertes') or 0
         libelle, geste = 'Clôturer le chantier', None

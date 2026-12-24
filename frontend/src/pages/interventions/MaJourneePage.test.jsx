@@ -492,9 +492,11 @@ describe('MaJourneePage (ACHT1341)', () => {
     // DU CHANTIER (`checklist`, celle de la ligne, de la feuille et du
     // Responsable) ; les points cochés ce jour se disent à part, sans « / total ».
     const ckJour = stop.bilan_du_jour.checklist_jour
-    // Lot 3, écart 2 — le libellé tient sur UNE ligne (maquette : « Check-list du
-    // jour ») : « Check-list · N cochés aujourd’hui », jamais coupé en deux.
-    const libelleCk = within(maintenant).getByText(`Check-list · ${ckJour.faits} cochés aujourd’hui`)
+    // Lot 3, écart 2 et verdict P4 n°1 — le libellé de la maquette, sur UNE ligne ; le
+    // compte du jour reste dans l'info-bulle et pour les lecteurs d'écran.
+    const libelleCk = maintenant.querySelector('.ch-journee__ck-libelle')
+    expect(libelleCk).toHaveTextContent(/^Check-list du jour/)
+    expect(libelleCk).toHaveAttribute('title', `${ckJour.faits} cochés aujourd’hui`)
     expect(libelleCk).toHaveClass('ch-journee__ck-libelle')
     expect(css.slice(css.indexOf('.ch-journee__ck-libelle {')).split('}')[0]).toMatch(/white-space: nowrap/)
     expect(maintenant.querySelector('.ch-journee__ck-val'))
@@ -627,7 +629,7 @@ describe('MaJourneePage (ACHT1341)', () => {
       refuserGps()
       await ecran()
       const puce = await screen.findByTestId('gps-suivi-puce')
-      await waitFor(() => expect(puce).toHaveTextContent('GPS refusé'))
+      await waitFor(() => expect(puce).toHaveTextContent('GPS à autoriser'))
       expect(puce.closest('.ch-journee__h2-rang')).not.toBeNull()
       expect(puce).toHaveClass('whitespace-nowrap')
       expect(puce).not.toHaveClass('flex-wrap')
@@ -659,7 +661,7 @@ describe('MaJourneePage (ACHT1341)', () => {
       await ecran({ retour_depot_le: '2026-12-22T17:42:00Z' })
       const puce = await screen.findByTestId('gps-suivi-puce')
       expect(puce).toHaveTextContent('Suivi arrêté')
-      expect(puce).not.toHaveTextContent('GPS refusé')
+      expect(puce).not.toHaveTextContent('GPS à autoriser')
       expect(puce).toHaveClass('whitespace-nowrap')
     })
   })
@@ -1172,3 +1174,117 @@ describe('MaJourneePage (ACHT1341)', () => {
   })
 })
 
+describe('MaJourneePage — verdict P4 n°1', () => {
+  const chantier = async (champs = {}) => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    const stop = { ...data.stops[0], client_nom: 'Usine Atlas Plast', site_ville: 'Mohammedia', installation: 12,
+      statut: 'sur_site', annulee: false, retour_depot_le: null,
+      checklist: { faits: 6, total: 11 }, series: { ...data.stops[0].series, faits: 96, total: 222 } }
+    stop.bilan_du_jour = { ...stop.bilan_du_jour, photos: 6 }
+    installationsApi.getMaTournee.mockResolvedValue({ data: { ...data, stops: [stop], ...champs } })
+    return { stop, data }
+  }
+  const files = () => import('../../features/installations/offline/fieldOutbox')
+  const reseau = () => import('../../lib/sondeReseau')
+  const cache = async () => (await import('../../features/offlinesync/readCache')).readCache
+  const rendre = () => render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+  const compte = () => screen.getByRole('region', { name: 'Maintenant' }).querySelector('.ch-journee__ck-val')
+
+  beforeEach(async () => {
+    sessionStorage.clear()
+    const { fieldOutbox, binaryOutbox } = await files()
+    await fieldOutbox.clear(); await binaryOutbox.clear()
+    await (await cache()).vider()
+  })
+  afterEach(async () => {
+    cleanup()
+    const { fieldOutbox, binaryOutbox } = await files()
+    await fieldOutbox.clear(); await binaryOutbox.clear()
+    ;(await reseau()).publierEtatReseau(true)
+    installationsApi.getChecklist.mockImplementation(() => Promise.reject(new Error('non mocké')))
+  })
+
+  it('(1) hors ligne : dit dans l’en-tête, sans bandeau ; la puce reste courte, le prénom entier', async () => {
+    await chantier()
+    const { fieldOutbox, FIELD_OPS } = await files()
+    for (const cle of ['a', 'b', 'c']) {
+      await fieldOutbox.enqueue(FIELD_OPS.COCHER_CHECKLIST, { chantier: 12, cle, fait: true })
+    }
+    ;(await reseau()).publierEtatReseau(false)
+    const { container } = rendre()
+    expect(await screen.findByRole('button', { name: '3 à envoyer' })).toBeInTheDocument()
+    expect(container.querySelector('.ch-journee__date')).toHaveTextContent(/^Hors ligne · \S+ \d+ \S+$/)
+    expect(css).toMatch(/\.layout:has\(\.ch-journee\) > \.layout-main > \[role="status"\]\.bg-warning \{ display: none; \}/)
+  })
+
+  it('(G2) ouverte avec du réseau, la check-list s’ouvre ensuite sans réseau, jamais ouverte avant', async () => {
+    const { stop } = await chantier()
+    installationsApi.getChecklist.mockResolvedValue({ data: { completion: 0, items: [
+      { id: 1, cle: 'a', libelle: 'Structure fixée', fait: false, photos_count: 0 }] } })
+    rendre()
+    await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    const garde = await cache()
+    await waitFor(async () => expect(await garde.get('checklist', stop.installation)).not.toBeNull())
+    expect(installationsApi.getChecklist).toHaveBeenCalledWith(stop.installation, { suppressErrorToast: true })
+    installationsApi.getChecklist.mockRejectedValue(new Error('Network Error'))
+    await userEvent.click(screen.getByRole('button', { name: /^Check-list/ }))
+    const feuille = await screen.findByRole('dialog', { name: 'Check-list' })
+    expect(await within(feuille).findByRole('checkbox', { name: 'Structure fixée' })).toBeInTheDocument()
+    expect(within(feuille).queryByText(/indisponible/)).not.toBeInTheDocument()
+  })
+
+  it('(G3) les comptes comprennent les saisies en attente, puis la tournée est relue après l’envoi', async () => {
+    const { stop } = await chantier()
+    const { fieldOutbox, binaryOutbox, BINARY_OPS, FIELD_OPS } = await files()
+    const { notifyOfflineOutboxChange } = await import('../../lib/offlineOutbox')
+    rendre()
+    await waitFor(() => expect(compte()).toHaveTextContent('6 / 11'))
+    const coche = (cle, fait) => fieldOutbox.enqueue(FIELD_OPS.COCHER_CHECKLIST, { chantier: 12, cle, fait })
+    await coche('a', true); await coche('b', true); await coche('c', true)
+    await coche('d', true); await coche('d', false) // cochée puis décochée : rien
+    await fieldOutbox.enqueue(FIELD_OPS.COCHER_CHECKLIST, { chantier: 99, cle: 'z', fait: true }) // autre chantier
+    await fieldOutbox.enqueue(FIELD_OPS.SERIAL, { intervention: stop.id, numero_serie: 'SN1' })
+    await binaryOutbox.enqueue(BINARY_OPS.PHOTO_INTERVENTION, { intervention: stop.id, slot: 'toit' },
+      { bytes: new ArrayBuffer(4), name: 'p.jpg', type: 'image/jpeg' })
+    notifyOfflineOutboxChange()
+    await waitFor(() => expect(compte()).toHaveTextContent('9 / 11'))
+    const afaire = screen.getByRole('region', { name: 'À faire sur ce chantier' })
+    expect([...afaire.querySelectorAll('.ch-journee__valeur')].map((v) => v.textContent))
+      .toEqual(['7prises', '2points restants', '97sur 222'])
+
+    const lectures = installationsApi.getMaTournee.mock.calls.length
+    await fieldOutbox.clear(); await binaryOutbox.clear()
+    notifyOfflineOutboxChange()
+    await waitFor(() => expect(installationsApi.getMaTournee.mock.calls.length).toBe(lectures + 1))
+  })
+
+  it('(G5) toucher « Tout est envoyé » dit ce qu’il en est', async () => {
+    await chantier()
+    rendre()
+    await userEvent.click(await screen.findByRole('button', { name: 'Tout est envoyé' }))
+    const feuille = await screen.findByRole('dialog', { name: 'Envoi au bureau' })
+    expect(within(feuille).getByText(/rien n’attend sur ce téléphone/)).toBeInTheDocument()
+  })
+
+  it('(2) la puce GPS est dans « À faire sur ce chantier », plus dans « Ensuite »', async () => {
+    const { data } = await chantier()
+    installationsApi.getMaTournee.mockResolvedValue({ data: { ...data, stops: [
+      { ...data.stops[0], statut: 'sur_site', annulee: false, gps_consentement: 'actif', retour_depot_le: null }] } })
+    rendre()
+    const puce = await screen.findByTestId('gps-suivi-puce')
+    expect(screen.getByRole('region', { name: 'À faire sur ce chantier' })).toContainElement(puce)
+    expect(within(puce).getByRole('button', { name: 'Pourquoi ?' })).toBeInTheDocument()
+    expect(css).toMatch(/gps-suivi-puce'\] button \{[^}]*color: var\(--ch-lien\); \}/)
+  })
+
+  it('(3) sans heure de départ, un nom long passe sur la seconde ligne au lieu d’être coupé', async () => {
+    const { data } = await chantier()
+    installationsApi.getMaTournee.mockResolvedValue({ data: { ...data,
+      demain: { ...data.demain, client_nom: 'Usine Atlas Plast', heure_depart_depot: null } } })
+    rendre()
+    const ensuite = await screen.findByRole('region', { name: 'Ensuite' })
+    expect(ensuite.querySelector('.ch-journee__demain')).toHaveAttribute('data-deux-lignes')
+    expect(ensuite).toHaveTextContent(/Demain \S+\. \d+ · Usine Atlas Plast, jour 3/)
+    expect(css.slice(css.indexOf('.ch-journee__demain[data-deux-lignes] {')).split('}')[0]).toMatch(/white-space: normal/)
+  })
+})

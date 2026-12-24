@@ -414,16 +414,30 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     expect(screen.queryByRole('button', { name: /Ouvrir WhatsApp/ })).toBeNull()
   })
 
-  it('G4 — `peut_modifier` faux : ni la confirmation de pose ni les photos du client ne sont demandées', async () => {
-    api.getConfirmationDatePose = vi.fn(() => Promise.reject({ response: { status: 404 } }))
+  it('T1 — `peut_modifier` faux : la confirmation est lue sans coche (« N sur M » commun), jamais les photos à relire', async () => {
+    const servie = exempleContrat('installations', 'chantier_confirmation_date_pose', 'exemple_a_confirmer')
+    api.getConfirmationDatePose = vi.fn(() => Promise.resolve({ data: { ...servie, peut_confirmer: false } }))
     api.getPhotosClientChantier = vi.fn(() => Promise.reject({ response: { status: 404 } }))
-    ouvrir({ servi: { ...detail, peut_modifier: false, prochaine_action: ACTION } })
+    ouvrir({ servi: { ...detail, peut_modifier: false, prochaine_action: { ...ACTION, geste: null } } })
     await screen.findByTestId('bloc-pret')
     expect(screen.queryByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toBeNull()
     expect(screen.getByText('À faire par le bureau : il appelle ou écrit au client.')).toBeInTheDocument()
     await act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve() })
-    expect(api.getConfirmationDatePose).not.toHaveBeenCalled()
+    expect(api.getConfirmationDatePose).toHaveBeenCalled()
+    await vi.waitFor(() => expect(vus.pret.confirmation).toEqual({ ...servie, peut_confirmer: false }))
     expect(api.getPhotosClientChantier).not.toHaveBeenCalled()
+  })
+
+  it('« Terminer la pose » : l’écran dit qui agit, jamais un bouton WhatsApp', async () => {
+    ouvrir({ servi: { ...detail, prochaine_action: { cle: 'terminer_pose', libelle: 'Terminer la pose', detail: null, geste: null } } })
+    expect(await screen.findByText('À faire sur place, par l’équipe de pose.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Écrire sur WhatsApp' })).toBeNull()
+  })
+
+  it('un geste SERVI a toujours son bouton, même quand la fiche ne se modifie pas', async () => {
+    ouvrir({ servi: { ...detail, peut_modifier: false, prochaine_action: { ...ACTION, geste: 'envoyer_rappel_whatsapp' } } })
+    expect(await screen.findByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toBeInTheDocument()
+    expect(screen.queryByText(/À faire par le bureau/)).toBeNull()
   })
 
   it('G5 — une note tapée dans le fil retient Échap : « Rester » garde la fiche ouverte', async () => {

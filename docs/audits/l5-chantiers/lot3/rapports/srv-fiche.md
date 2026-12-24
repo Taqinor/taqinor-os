@@ -48,3 +48,15 @@
 | accès | `acces_instructions`, `horaires_acces` du chantier | vide : champ « Consignes d'accès » vu vide au tour 1. « Portail : sonner deux fois » était une note libre du fil, pas ce champ. |
 
 Pour juger le rendu rempli, semer sur 69 : un lead avec civilité et commercial (avec téléphone), une consigne d'accès, et la fiche technique de l'onduleur.
+
+### Fusion avec la tête du lot 3 (24/12/2026) : ce qui est gardé de chaque côté
+
+Trois fichiers en conflit ; les deux intentions sont gardées. **Aucun test Django lancé** (Django absent, et aucun test de ces modules ne tourne sans base). Relancés sur l'arbre fusionné : flake8 (`apps/installations`, migrations exclues) et compilation sans erreur, `lint-imports` « 22 kept, 0 broken », `check_api_shapes` « OK : 395 endpoint(s) ».
+
+- `carte_chantier.py` : de `srv-syntheses`, la mise en service prévue, la tranche réellement due, les réserves et numéros de série, `etat_de_la_fiche`, `user` transmis ; de `srv-fiche`, l'équipe lue par `equipes_des_chantiers`.
+- `prochaine_action.py` : de `srv-syntheses`, la clé `mettre_en_service` et la tranche due nommée ; de `srv-fiche`, le geste WhatsApp du bureau, la cinquième condition servie, « Terminer la pose » sans geste.
+- `tests_prochaine_action.py` : tous les tests des deux côtés. Le cas « solde dû non facturé » du tableau reste retiré, comme l'a fait `srv-syntheses`, qui l'a remplacé par son propre test.
+- **Deux contradictions que git ne signalait pas** : mon test attendait un chantier non confirmé dans « Prêts à poser » ; il suit maintenant la règle de `srv-syntheses` (exclu à 4 sur 5, compté à 5 sur 5). Et `test_pret_a_poser_compte_la_confirmation_du_client_comme_la_fiche` (`tests_synthese_chantiers.py`, lot `srv-syntheses`) ajoutait lui-même la cinquième condition : il aurait lu « 4 sur 6 » ; il lit maintenant `nombre_ok` et `total` servis.
+- `pret_a_poser.ok` reste sur les quatre conditions qui dépendent de nous ; la synthèse exige en plus la confirmation.
+- **Pour `srv-syntheses`** : `_poses_du_jour_sans_equipe` lit `equipe_de_pose`, comme `materiel_chantiers.py` (maintenant l. 397). Même cas étroit que ci-dessus (pose avec équipe mais sans date).
+- **Non faits, demandés par le rapport de `srv-syntheses`** : servir l'état de la carte sur la fiche (`etat_fiche`), `reserves_ouvertes` et `series_onduleur` dans `serializers.py`, et ajouter `mettre_en_service` au contrat de la fiche.

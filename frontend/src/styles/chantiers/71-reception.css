@@ -227,6 +227,7 @@
   text-decoration: none; cursor: pointer;
 }
 .chantiers-v2 .ch-reception__signature { display: flex; flex-direction: column; gap: 12px; }
+.chantiers-v2 .ch-reception__avertis { margin: 0; padding-left: 18px; }
 .chantiers-v2 .ch-reception__titre { margin: 0; font: 600 18px/1.2 var(--ch-police-titre); }
 .chantiers-v2 .ch-reception__zone {
   min-height: 96px; padding: 10px 14px 14px; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr; align-items: start; gap: 8px;

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { updateInstallation } from '../../features/installations/store/installationsSlice'
 import ChampStatut from '../../features/installations/fiche/ChampStatut'
+import ChampsDeLaFiche from '../../features/installations/fiche/ChampsDeLaFiche'
 import MiseEnService from '../../features/installations/fiche/MiseEnService'
 import HistoriqueChantier from '../../features/installations/fiche/HistoriqueChantier'
 import { fetchProduits } from '../../features/stock/store/stockSlice'
@@ -24,6 +25,7 @@ import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import { downloadBlob } from '../../utils/downloadBlob'
 import { openPdfInGesture } from '../../utils/pdfBlob'
 import { errorMessageFrom } from '../../lib/toast'
+import { estRefusFranchissable } from '../../lib/passeOutre' // APOD12 : « Annuler » du passe-outre ne laisse aucun message
 import { toast, useConfirmDialog } from '../../ui/confirm'
 import { useCanListAssignableUsers, useCanLireVentes, useEstDirecteur, useHasPermission } from '../../hooks/useHasPermission'
 // VX156 — le moment « chantier terminé » (mise en service) porte la voix Taqinor.
@@ -372,6 +374,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // G2 (ACHT1529) — redater, réaffecter ou annuler une intervention : bureau seul. Clé servie par
   // ligne ; absente (interventions imbriquées), `peut_modifier` du chantier porte la même règle.
   const droitInterv = (iv, cle) => iv[cle] ?? (current?.peut_modifier !== false)
+  // T3 — planifier (ajouter, chaîne standard, récurrences) est un geste du bureau (24/12/2026).
+  const peutPlanifier = peutInterv && current?.peut_modifier !== false
   const startEditInterv = (iv) => setEditInterv({
     id: iv.id,
     date_prevue: iv.date_prevue ?? '',
@@ -644,12 +648,17 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
         onSaved?.()
       }
     } catch (err) {
+      // « Annuler » du passe-outre : le champ Statut revient à la valeur du chantier.
+      if (err?.passe_outre === 'directeur') setFields((f) => ({ ...f, statut: initialFields.statut }))
       // CHT22 — une transition de statut refusée par les gates CH2 renvoie
       // `{statut: [raisons...]}` (`views/installation.py:perform_update` →
       // `ValidationError({'statut': exc.raisons})`) : mêmes raisons FR que
       // celles listées par le stepper CH6, rendues dans le MÊME format
       // (ch6-blocked-reasons) plutôt qu'un message brut sérialisé.
+      // APOD12 — un 409 marqué `passe_outre` n'arrive ici qu'après « Annuler » du dialogue
+      // commun : aucun refus à l'écran, même quand il porte la clé `statut`.
       const raisons = Array.isArray(err?.statut) ? err.statut : null
+      if (err?.passe_outre === 'directeur') return
       if (raisons && raisons.length > 0) {
         setStatutBlockedReasons(raisons)
       } else {
@@ -774,7 +783,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     try {
       await installationsApi.annuler(id, annulerMotif)
       onSaved?.()
-    } catch (err) { toast.error(errorMessageFrom(err, 'Annulation impossible.')) }
+    } catch (err) { if (!estRefusFranchissable(err)) toast.error(errorMessageFrom(err, 'Annulation impossible.')) }
     setAnnulerOpen(false)
   }
 
@@ -1137,6 +1146,12 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       </Button>}
     </FormActions>
   )
+  const champMotifReouverture = (
+    <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-motif-reouverture">
+      Motif de réouverture (Directeur)
+      <Input id="ch-motif-reouverture" value={motifReouverture} onChange={(e) => setMotifReouverture(e.target.value)} />
+    </label>
+  )
   const bannieres = (garde) => (
     <ChantierAlerts alerts={alerts.filter(garde)} onClearError={() => setActionError(null)} />
   )
@@ -1297,6 +1312,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             )}
             {/* ── Infos & édition ── */}
             <Section icon={Hammer} title="Chantier">
+              {!peutGerer && <Hint>Lecture seule : ces informations se modifient au bureau.</Hint>}
+              <ChampsDeLaFiche ouverts={peutGerer}>
               <div className="grid gap-3 sm:grid-cols-3">
                 <FormField label="Référence" htmlFor="ch-ref">
                   <Input id="ch-ref" value={current.reference ?? '—'} readOnly />
@@ -1369,9 +1386,12 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <Textarea id="ch-notes" rows={2} value={fields.notes ?? ''}
                           onChange={(e) => set('notes', e.target.value)} />
               </FormField>
+              </ChampsDeLaFiche>
               {/* CHT22 — même format que le stepper CH6 (ChantierGateTimeline)
                   quand la transition de statut est bloquée par un gate : une
                   liste à puces des raisons, jamais un message brut. */}
+              {/* « Annuler » du passe-outre : le motif saisi reste en vue, sans refus. */}
+              {!statutBlockedReasons && !!motifReouverture && champMotifReouverture}
               {statutBlockedReasons ? (
                 <RaisonsBlocageGate raisons={statutBlockedReasons}>
                   {/* CIQ621/CIQ630 — un Directeur peut passer outre avec un
@@ -1389,13 +1409,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                     </label>
                   )}
                   {(canonicalStatus(current.statut) === 'cloture'
-                    || statutBlockedReasons.some((r) => /r[ée]ouverture/i.test(r))) && (
-                    <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-motif-reouverture">
-                      Motif de réouverture (Directeur)
-                      <Input id="ch-motif-reouverture" value={motifReouverture}
-                             onChange={(e) => setMotifReouverture(e.target.value)} />
-                    </label>
-                  )}
+                    || statutBlockedReasons.some((r) => /r[ée]ouverture/i.test(r))) && champMotifReouverture}
                 </RaisonsBlocageGate>
               ) : saveError && (
                 <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
@@ -1405,6 +1419,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             </Section>
             {/* ── Dossier réglementaire loi 82-21 / Article 33 (N40/N42) ── */}
             <Section icon={ScrollText} title="Dossier réglementaire (loi 82-21)">
+              <ChampsDeLaFiche ouverts={peutGerer}>
               {current.type_installation === 'industriel' && (
                 <div className="grid gap-3 sm:grid-cols-3" data-testid="ch-tension">
                   <FormField label="Niveau de tension" htmlFor="ch-niveau">
@@ -1527,6 +1542,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               </div>
                 </>
               )}
+              </ChampsDeLaFiche>
               <Hint>Joignez les pièces du dossier dans « Photos &amp; fichiers » ci-dessous.</Hint>
             </Section>
             </TabsContent>
@@ -1700,7 +1716,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               )}
               {/* L578 — filtre de slot par TYPE (n'apparaît que si des catégories
                   du BOM sont typées). Choisir un type restreint le picker. */}
-              {equipTypes.length > 0 && (
+              {peutEquip && equipTypes.length > 0 && (
                 <FormField label="Type d'équipement" htmlFor="eq-slot">
                   <Select value={equipSlot || ALL_NONE}
                           onValueChange={(v) => {
@@ -1722,7 +1738,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   </Select>
                 </FormField>
               )}
-              <div className="grid items-end gap-3 sm:grid-cols-[2fr_1fr_1fr_auto]">
+              {peutEquip && <div className="grid items-end gap-3 sm:grid-cols-[2fr_1fr_1fr_auto]">
                 <FormField label="Produit" htmlFor="eq-prod">
                   <ProduitPicker produits={equipProduits}
                                  value={equip.produit ?? ''}
@@ -1736,10 +1752,10 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   <Input id="eq-dp" type="date" value={equip.date_pose}
                          onChange={(e) => setEquip(s => ({ ...s, date_pose: e.target.value }))} />
                 </FormField>
-                {peutEquip && <Button variant="outline" loading={equipBusy} disabled={!equip.produit} onClick={addEquipement}>
+                <Button variant="outline" loading={equipBusy} disabled={!equip.produit} onClick={addEquipement}>
                   Ajouter
-                </Button>}
-              </div>
+                </Button>
+              </div>}
               {garantieManquante && (
                 <p className="text-xs text-warning-foreground">
                   Garantie non renseignée pour ce produit — l&apos;horloge de garantie
@@ -1768,7 +1784,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               title="Interventions"
               action={(
                 <span className="flex flex-wrap items-center gap-2">
-                  {peutInterv && <Button
+                  {peutPlanifier && <Button
                     size="sm"
                     variant="outline"
                     loading={standardBusy}
@@ -1851,7 +1867,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   })}
                 </MiniTable>
               )}
-              <div className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_1fr_2fr_auto]">
+              {peutPlanifier && <div className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_1fr_2fr_auto]">
                 <FormField label="Type" htmlFor="iv-type">
                   <Select value={interv.type_intervention || ALL_NONE}
                           onValueChange={(v) => onChangeIntervType(v === ALL_NONE ? '' : v)}>
@@ -1886,13 +1902,13 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   <Input id="iv-cr" value={interv.compte_rendu}
                          onChange={(e) => setInterv(s => ({ ...s, compte_rendu: e.target.value }))} />
                 </FormField>
-                {peutInterv && <Button variant="outline" loading={intervBusy} disabled={!interv.type_intervention}
+                <Button variant="outline" loading={intervBusy} disabled={!interv.type_intervention}
                         onClick={addIntervention}>
                   Ajouter
-                </Button>}
-              </div>
+                </Button>
+              </div>}
             </Section>
-            <Section icon={Wrench} title="Interventions récurrentes"><RecurrencesInterventionSection installationId={id} peutGerer={peutInterv} /></Section>
+            <Section icon={Wrench} title="Interventions récurrentes"><RecurrencesInterventionSection installationId={id} peutGerer={peutPlanifier} /></Section>
             {/* ── Tickets SAV ── */}
             <Section icon={Wrench} title="Tickets SAV">
               {tickets.length === 0 ? (

@@ -223,7 +223,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                 for interv in chantier.interventions.all())
             # ACHT1300 — équipe + résumé matériel de la page, requêtes constantes.
             from ..carte_chantier import cartes_de_la_page
-            self._cartes_chantier = cartes_de_la_page(page)
+            self._cartes_chantier = cartes_de_la_page(page, self.request.user)
         return page
 
     def get_paginated_response(self, data):
