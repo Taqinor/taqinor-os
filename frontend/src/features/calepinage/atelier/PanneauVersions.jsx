@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { messageRefus } from '../commun/refusServeur'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
+import { StateBlock } from '../../../components/StateBlock'
 import { Badge, Button, Card, EmptyState, Spinner } from '../../../ui'
 import { History } from 'lucide-react'
 import { dateHeureMaroc } from '../../../lib/format'
@@ -76,14 +77,15 @@ export default function PanneauVersions({ calepinageId: idPropose, onRecharger =
 
   const [versions, setVersions] = useState(null)
   const [erreur, setErreur] = useState(null)
+  const [echecLecture, setEchecLecture] = useState(false)
   const [confirmationId, setConfirmationId] = useState(null)
   const [restaurationEnCours, setRestaurationEnCours] = useState(null)
 
   const charger = useCallback(() => {
     if (!calepinageId) return Promise.resolve()
     return Promise.resolve(calepinageApi.calepinages.versions(calepinageId))
-      .then((res) => setVersions(Array.isArray(res?.data) ? res.data : []))
-      .catch(() => setErreur('L’historique des versions n’a pas pu être chargé.'))
+      .then((res) => { setEchecLecture(false); setVersions(Array.isArray(res?.data) ? res.data : []) })
+      .catch(() => setEchecLecture(true))
   }, [calepinageId])
 
   useEffect(() => { charger() }, [charger])
@@ -120,13 +122,24 @@ export default function PanneauVersions({ calepinageId: idPropose, onRecharger =
         </p>
       )}
 
+      {/* Lot 69 — historique non relu : la liste déjà lue reste, et la lecture se relance. */}
+      {echecLecture && (
+        <StateBlock
+          error={versions === null
+            ? 'L’historique des versions n’a pas pu être chargé.'
+            : 'Historique pas à jour : la relecture a échoué.'}
+          onRetry={charger}
+          className="mt-3"
+        />
+      )}
+
       <div className="mt-3">
-        {versions === null ? (
+        {versions === null ? (!echecLecture && (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Spinner />
             Chargement des versions…
           </div>
-        ) : versions.length === 0 ? (
+        )) : versions.length === 0 ? (
           <EmptyState
             icon={History}
             title="Aucune version pour l’instant"
