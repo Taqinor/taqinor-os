@@ -245,8 +245,11 @@
 .chantiers-v2 .cte-deplier svg { width: 18px; height: 18px; }
 
 /* ---- Cartes ---- */
+/* Tour 4 — `flex: none` : la hauteur minimale fixée ici laissait les cartes rétrécir et se
+   chevaucher dans une colonne pleine, au lieu de la faire défiler. */
 .chantiers-v2 .cte-ouvrir {
   display: block;
+  flex: none;
   width: 100%;
   min-height: var(--ch-cible);
   padding: 0;
@@ -285,6 +288,8 @@
   color: var(--ch-texte-1);
   text-wrap: pretty;
 }
+/* ACHT1904 — seconde ligne d'état d'une carte, serrée sous la première. */
+.chantiers-v2 .cte-carte .cte-etat + .cte-etat { margin-top: 4px; }
 .chantiers-v2 .cte-etat .cte-forme { flex: 0 0 auto; margin-top: 3px; }
 .chantiers-v2 .cte-etat-texte { min-width: 0; }
 /* Verdict 2 — deux lignes par phrase de carte ; verdict 3 (A1) — une troisième quand trois faits se cumulent. Entier au survol. */

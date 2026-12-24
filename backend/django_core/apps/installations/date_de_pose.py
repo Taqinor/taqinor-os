@@ -149,31 +149,34 @@ def fin_de_pose(installation, debut, poses=None):
     interventions de pose actives datées, lues s'il le faut), sans retenir
     une date qui précède la date de pose ``debut`` (une pose replanifiée plus
     tard rend l'ancienne fin caduque). ``None`` sans aucune des deux. Lue par
-    l'en-tête (``equipe_pose``), la frise (« Installé prévu ») et le retard."""
+    l'en-tête (``equipe_pose``), la frise (« Installé prévu ») et le suivi
+    client ; le retard lit ``fin_retenue``."""
     poses = _poses_du_chantier(installation) if poses is None else poses
     dates = [installation.date_pose_fin_prevue] + [i.date_prevue for i in poses]
     return max((d for d in dates if d and (debut is None or d >= debut)), default=None)
 
 
 def fin_retenue(installation, jour, poses=None):
-    """ACHT1992 / N3 — LA fin de pose qui fait foi au jour ``jour`` : la fin de
-    pose de la date de pose retenue (règle du module), à défaut cette date.
-    Le retard la lit (``retard_chantier``) ; ``fin_retenue_sql`` en est la
-    traduction en requête, équivalente pour tout jour où le chantier est en
-    retard."""
+    """D-CHL5-6 — LA date dont le dépassement fait le retard : la fin de pose
+    prévue saisie (``date_pose_fin_prevue``), qu'il reste ou non une journée de
+    pose à venir ; à défaut le dernier jour de pose planifié ; à défaut la
+    date de pose saisie. Une fin saisie qui précède la date de pose saisie est
+    incohérente (un report l'efface, ``planification_pose``) : ignorée. Lue par
+    ``retard_chantier`` ; ``fin_retenue_sql`` en est la traduction à
+    l'identique. La réponse ne dépend plus de ``jour`` (signature gardée)."""
+    fin, debut = installation.date_pose_fin_prevue, date_saisie(installation)
+    if fin is not None and (debut is None or fin >= debut):
+        return fin
     poses = _poses_du_chantier(installation) if poses is None else poses
-    pose = _choisir(poses, jour)
-    debut = pose.date_prevue if pose is not None else date_saisie(installation)
-    return fin_de_pose(installation, debut, poses) or debut
+    return max((i.date_prevue for i in poses if i.date_prevue), default=debut)
 
 
 def fin_retenue_sql():
-    """``fin_retenue`` en expression SQL, par chantier : avec une pose datée,
-    la plus tardive du dernier jour de pose et de la fin prévue ; sans pose,
-    la plus tardive de la date et de la fin prévues. Quand une pose est à
-    venir, les deux règles donnent une date à venir : aucun retard."""
-    from django.db.models import Max, OuterRef, Subquery
-    from django.db.models.functions import Coalesce, Greatest
+    """``fin_retenue`` en expression SQL, par chantier, mot pour mot : la fin
+    prévue saisie si elle ne précède pas la date de pose saisie, à défaut le
+    dernier jour de pose planifié, à défaut la date de pose saisie."""
+    from django.db.models import Case, DateField, F, Max, OuterRef, Q, Subquery, When
+    from django.db.models.functions import Coalesce
     from .models import Intervention
     derniere = Subquery(
         Intervention.objects.filter(
@@ -181,9 +184,12 @@ def fin_retenue_sql():
             type_intervention=Intervention.Type.POSE, annulee=False,
             date_prevue__isnull=False)
         .values('installation').annotate(d=Max('date_prevue')).values('d')[:1])
-    prevue = date_saisie_sql()
-    return Greatest(Coalesce(derniere, prevue, 'date_pose_fin_prevue'),
-                    Coalesce('date_pose_fin_prevue', derniere, prevue))
+    sans_debut = Q(date_pose_prevue__isnull=True) | est_estampillee()
+    return Case(
+        When(Q(date_pose_fin_prevue__isnull=False)
+             & (sans_debut | Q(date_pose_fin_prevue__gte=F('date_pose_prevue'))),
+             then=F('date_pose_fin_prevue')),
+        default=Coalesce(derniere, date_saisie_sql()), output_field=DateField())
 
 
 def poses_par_chantier(installations):

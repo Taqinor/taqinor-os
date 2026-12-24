@@ -160,12 +160,12 @@ async function preparerEtEnvoyer(id, file, slot) {
 }
 
 // Tour 3 (T3-J2) — feuille fermée avant « Envoyer » : la rafale rejoint la file d'envoi, jamais perdue.
-async function garderRafale(id, pages, slot, ensuite) {
+async function garderRafale(id, pages, ensuite) {
   let gardees = 0
   for (const p of pages) {
     const oriente = p.rotation === 0 ? p.file : await rotateImageBlob(p.file, p.rotation).catch(() => p.file)
     const blob = await compressPhotoForUpload(oriente).catch(() => oriente)
-    if (await filerPhoto(blob, { intervention: id, slot })) gardees += 1
+    if (await filerPhoto(blob, { intervention: id, slot: p.slot?.cle })) gardees += 1
   }
   if (!gardees) return
   const s = gardees > 1 ? 's' : ''
@@ -612,8 +612,9 @@ export function PhotosPanel({ intervention, onChanged }) {
   // VX44 — rafale : file d'attente de photos {id, file, rotation} prises « de
   // suite » (le pattern multi-pages de NumeriserPage), revues (retirer/tourner)
   // avant l'envoi groupé vers le MÊME créneau. `pendingSlot` = le créneau ciblé.
-  const [rafale, setRafale] = useState([]) // [{id, file, rotation}]
-  const [rafaleSlot, setRafaleSlot] = useState(null) // {cle, libelle} ciblé
+  // T4-J7 — chaque photo porte SON emplacement : ouvrir « Rafale » sur un second ne déplace rien.
+  const [rafale, setRafale] = useState([]) // [{id, file, rotation, slot: {cle, libelle}}]
+  const emplacements = [...new Set(rafale.map((p) => p.slot?.libelle).filter(Boolean))]
 
   const load = useCallback(() => lirePhotos(id)
     .then((r) => { setData(r.data); setCopieDu(r.copieDu); setEchec(null) })
@@ -631,21 +632,21 @@ export function PhotosPanel({ intervention, onChanged }) {
   // créneau : plusieurs photos s'accumulent avant l'envoi groupé.
   const pickRafale = (slot) => {
     burstSlotRef.current = slot
-    setRafaleSlot(slot)
     burstRef.current?.click()
   }
   const onBurstFiles = (e) => {
     const files = Array.from(e.target.files ?? [])
     e.target.value = ''
     if (!files.length) return
+    const slot = burstSlotRef.current
     setRafale((prev) => [
       ...prev,
-      ...files.map((f) => makeCapturedPage(nextPageId.current++, f)),
+      ...files.map((f) => ({ ...makeCapturedPage(nextPageId.current++, f), slot })),
     ])
   }
   const rotateRafale = (pid) => setRafale((prev) => rotatePageInList(prev, pid))
   const removeRafale = (pid) => setRafale((prev) => removePageFromList(prev, pid))
-  const clearRafale = () => { setRafale([]); setRafaleSlot(null) }
+  const clearRafale = () => setRafale([])
   const rafaleRef = useRef([])
   const envoiRafaleRef = useRef(false)
   const onChangedRef = useRef(onChanged)
@@ -655,13 +656,12 @@ export function PhotosPanel({ intervention, onChanged }) {
     rafaleRef.current = []
     // Envoi déjà lancé : il va à son terme tout seul, rien à doubler.
     if (envoiRafaleRef.current || !pages.length) return
-    garderRafale(id, pages, burstSlotRef.current?.cle, () => onChangedRef.current?.())
+    garderRafale(id, pages, () => onChangedRef.current?.())
   }, [id])
   // Envoi groupé : applique la rotation choisie (canvas), compresse, puis
   // téléverse chaque photo vers le créneau — une seule recharge à la fin.
   const sendRafale = async () => {
-    const slot = burstSlotRef.current
-    if (!slot || rafale.length === 0) return
+    if (rafale.length === 0) return
     setBusy(true); envoiRafaleRef.current = true
     // EZ8 — la rafale ne s'arrête plus à la première coupure : chaque photo
     // qui ne passe pas est FILÉE, on continue avec les suivantes, et le bilan
@@ -683,11 +683,11 @@ export function PhotosPanel({ intervention, onChanged }) {
         const oriented = p.rotation === 0 ? p.file : await rotateImageBlob(p.file, p.rotation)
         const toSend = await compressPhotoForUpload(oriented)
         try {
-          await installationsApi.ajouterPhoto(id, toSend, slot.cle, undefined, geo)
+          await installationsApi.ajouterPhoto(id, toSend, p.slot?.cle, undefined, geo)
           envoyees += 1
         } catch (err) {
           if (!isNetworkFailure(err)) { photoUploadError(err); perdues += 1 }
-          else if (await filerPhoto(toSend, { intervention: id, slot: slot.cle, geo })) filees += 1
+          else if (await filerPhoto(toSend, { intervention: id, slot: p.slot?.cle, geo })) filees += 1
           else perdues += 1
         }
         finies[rang++]()
@@ -766,35 +766,42 @@ export function PhotosPanel({ intervention, onChanged }) {
           revues (tourner/retirer) puis envoyées d'un coup vers le créneau. */}
       {rafale.length > 0 && (
         <div className="flex flex-col gap-2 rounded border border-primary/40 bg-primary/5 p-2">
-          <span className="text-[12px] font-medium">
-            {rafale.length} photo{rafale.length > 1 ? 's' : ''} en attente
-            {rafaleSlot ? ` — ${rafaleSlot.libelle}` : ''}
+          {/* T4-J7 — « à envoyer » se dit de la file d'envoi ; ici rien n'est parti : à vérifier d'abord. */}
+          <span className="text-[13px] font-medium">
+            {rafale.length} photo{rafale.length > 1 ? 's' : ''} à vérifier
+            {emplacements.length ? ` — ${emplacements.join(', ')}` : ''}
+          </span>
+          <span className="text-[13px] text-muted-foreground">
+            {busy ? 'Envoi en cours…' : 'Touchez « Envoyer » ; si vous fermez, elles sont gardées et partent seules.'}
           </span>
           <div className="flex flex-wrap gap-2">
             {rafale.map((p) => (
-              <div key={p.id} className="relative">
+              <div key={p.id} className="flex w-24 flex-col items-center gap-1">
                 <img src={URL.createObjectURL(p.file)} alt=""
                   style={{ transform: `rotate(${p.rotation}deg)` }}
                   className="size-20 rounded border border-border object-cover" />
-                <button type="button" disabled={busy} onClick={() => rotateRafale(p.id)}
-                  title="Pivoter"
-                  className="absolute -left-1.5 -top-1.5 rounded-full bg-black/60 p-0.5 text-white shadow disabled:opacity-50">
-                  <RotateCw className="size-3" aria-hidden="true" />
-                </button>
-                <button type="button" disabled={busy} onClick={() => removeRafale(p.id)}
-                  title="Retirer"
-                  className="absolute -right-1.5 -top-1.5 rounded-full bg-destructive p-0.5 text-white shadow disabled:opacity-50">
-                  <X className="size-3" aria-hidden="true" />
-                </button>
+                {emplacements.length > 1 && <span className="w-full truncate text-center text-[12px]">{p.slot?.libelle}</span>}
+                <div className="flex gap-1">
+                  <button type="button" disabled={busy} onClick={() => rotateRafale(p.id)}
+                    title="Pivoter" aria-label="Pivoter la photo"
+                    className="flex size-11 items-center justify-center rounded border border-border bg-card disabled:opacity-50">
+                    <RotateCw className="size-5" aria-hidden="true" />
+                  </button>
+                  <button type="button" disabled={busy} onClick={() => removeRafale(p.id)}
+                    title="Retirer" aria-label="Retirer la photo"
+                    className="flex size-11 items-center justify-center rounded border border-destructive/40 bg-card text-destructive disabled:opacity-50">
+                    <X className="size-5" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
           <div className="flex items-center gap-2">
-            <Button size="sm" onClick={sendRafale} disabled={busy}>
+            <Button size="sm" className="min-h-11" onClick={sendRafale} disabled={busy}>
               <Upload className="size-4" aria-hidden="true" />
               Envoyer {rafale.length} photo{rafale.length > 1 ? 's' : ''}
             </Button>
-            <Button size="sm" variant="ghost" onClick={clearRafale} disabled={busy}>
+            <Button size="sm" className="min-h-11" variant="ghost" onClick={clearRafale} disabled={busy}>
               Tout effacer
             </Button>
           </div>
@@ -845,18 +852,18 @@ export function PhotosPanel({ intervention, onChanged }) {
                     {slot.obligatoire && <Badge tone="danger">Obligatoire</Badge>}
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Button size="sm" variant="outline" disabled={busy}
+                    <Button size="sm" className="min-h-11" variant="outline" disabled={busy}
                       onClick={() => pick(slot.cle)}>
                       <Camera className="size-4" aria-hidden="true" /> Photo
                     </Button>
                     {/* VX44 — rafale : plusieurs photos d'affilée sans rouvrir
                         le sélecteur, revues avant l'envoi groupé. */}
-                    <Button size="sm" variant="outline" disabled={busy}
+                    <Button size="sm" className="min-h-11" variant="outline" disabled={busy}
                       onClick={() => pickRafale(slot)}
                       title="Prendre plusieurs photos de suite">
                       <Images className="size-4" aria-hidden="true" /> Rafale
                     </Button>
-                    <Button size="sm" variant="outline" disabled={busy}
+                    <Button size="sm" className="min-h-11" variant="outline" disabled={busy}
                       onClick={() => setCamSlot((s) => (s === slot.cle ? null : slot.cle))}
                       title="Prendre une photo avec la caméra en direct">
                       <Camera className="size-4" aria-hidden="true" />

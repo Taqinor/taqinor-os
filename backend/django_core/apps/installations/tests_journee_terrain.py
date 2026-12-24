@@ -168,6 +168,17 @@ class JourneeTerrainTests(TestCase):
         self.assertEqual(telephone_servi_au_terrain(inst, bureau, '0612345678'), '0612345678')
         self.assertIsNone(client_site(inst, self.user)['telephone'])
         self.assertEqual(_telephone_imprime(inst), '')
+        # Critique tour 4 — la fiche du chantier (détail et liste) ne sert pas
+        # non plus ce numéro au terrain ; le bureau, lui, le garde.
+        fiche = f'/api/django/installations/chantiers/{inst.pk}/'
+        from types import SimpleNamespace
+
+        from .serializers import InstallationSerializer
+        servi = InstallationSerializer(
+            inst, context={'request': SimpleNamespace(user=self.user)}).to_representation(inst)
+        self.assertIsNone(servi['contact_site_telephone'])
+        self.api.force_authenticate(bureau)
+        self.assertEqual(self.api.get(fiche).data['contact_site_telephone'], '0612345678')
 
     def test_sans_contact_null_et_nom_seul_sans_appel(self):
         self._iv()

@@ -15,6 +15,9 @@ import installationsApi from '../../api/installationsApi'
 import { formatDate } from '../../lib/format'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import { usePagePublique } from './usePagePublique'
+import { avecHorsLigne, estHorsLigne, PHRASE_HORS_LIGNE, TITRE_HORS_LIGNE } from '../../features/installations/client/horsLigne'
+
+const lireRapport = avecHorsLigne((token) => installationsApi.getInterventionRapportPublic(token))
 
 const fmtDate = (iso) => {
   if (!iso) return null
@@ -54,12 +57,16 @@ function Bloc({ titre, testid, children }) {
 
 export default function InterventionRapportPublicPage() {
   const { token } = useParams()
-  const { etat, data, panne } = usePagePublique(installationsApi.getInterventionRapportPublic, token)
+  const { etat, data, panne, erreur } = usePagePublique(lireRapport, token)
   // D-CHL5-16 — onglet neutre, sans marque ni « ERP ».
   useDocumentTitle('Compte rendu d’intervention')
 
   if (etat === 'loading') {
     return <Coquille><section className="ch-suivi__carte" aria-label="Chargement"><p role="status">Chargement…</p></section></Coquille>
+  }
+
+  if (etat === 'invalide' && estHorsLigne(erreur)) {
+    return <Coquille><Bloc titre={TITRE_HORS_LIGNE}><p role="alert">{PHRASE_HORS_LIGNE}</p></Bloc></Coquille>
   }
 
   if (etat === 'invalide') {
@@ -97,7 +104,7 @@ export default function InterventionRapportPublicPage() {
           {data?.pdf_url && (
             <div className="ch-suivi__reponse">
               <a className="ch-suivi__confirmer" href={data.pdf_url} target="_blank" rel="noreferrer">
-                Télécharger le compte-rendu (PDF)
+                Télécharger le compte rendu (PDF)
               </a>
             </div>
           )}

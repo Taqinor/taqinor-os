@@ -178,6 +178,8 @@
 .chantiers-v2 .mat-ligne__texte a { max-width: 100%; font-weight: 600; overflow-wrap: anywhere; }
 .chantiers-v2 .mat-ligne__texte > div span { min-width: 0; font-size: 13px; color: var(--ch-texte-3); overflow-wrap: anywhere; }
 .chantiers-v2 .mat-ligne__texte p { margin: 3px 0 0; font-size: 13px; color: var(--ch-texte-2); overflow-wrap: anywhere; }
+/* Titre du groupe des manquants dans la liste d'un chantier. */
+.chantiers-v2 h3.mat-manque { margin: 8px 0; font-size: 14px; }
 .chantiers-v2 .mat-manque { color: var(--ch-refus); font-weight: 600; }
 .chantiers-v2 .mat-jauge { flex: none; width: 150px; }
 .chantiers-v2 .mat-jauge > div:first-child { display: flex; align-items: baseline; gap: 5px; }
@@ -371,10 +373,14 @@
   .ch-coque[data-cadre='plein'] .mat-defile { flex: 0 1 auto; min-height: 0; }
   .ch-coque[data-cadre='plein'] .mat-defile > ul { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
   .ch-coque[data-cadre='plein'] .mat-colonne { align-self: stretch; min-height: 0; }
-  .ch-coque[data-cadre='plein'] .mat-commande { flex: 1 1 0; min-height: 0; }
+  /* Fenêtre basse : la liste à commander garde au moins un article visible. */
+  .ch-coque[data-cadre='plein'] .mat-commande { flex: 1 1 0; min-height: 260px; }
   .ch-coque[data-cadre='plein'] .mat-commande .mat-defile { margin-bottom: 16px; }
   .ch-coque[data-cadre='plein'] .mat-bouton-or { margin-top: auto; }
-  .ch-coque[data-cadre='plein'] .mat-charger { flex: 0 1 auto; min-height: 0; max-height: 50%; overflow-y: auto; }
+  .ch-coque[data-cadre='plein'] .mat-charger { flex: 0 1 auto; min-height: 0; max-height: 60%; display: flex; flex-direction: column; }
+  /* Seules les équipes défilent : « Imprimer la liste » n'est jamais coupé. */
+  .ch-coque[data-cadre='plein'] .mat-charger__equipes { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  .ch-coque[data-cadre='plein'] .mat-charger > .mat-geste { flex: none; }
 }
 
 /* Place réelle de l'écran (menu de l'application ouvert ou non) : quand la
@@ -392,7 +398,7 @@
   .chantiers-v2 .mat-ligne__texte > div span { flex-basis: 100%; }
   .chantiers-v2 .mat-ligne__texte p { margin-top: 1px; }
   .chantiers-v2 .mat-jauge { width: 112px; }
-  .chantiers-v2 .mat-jauge > div:first-child { white-space: nowrap; overflow: hidden; }
+  .chantiers-v2 .mat-jauge > div:first-child { flex-wrap: wrap; white-space: nowrap; }
   .chantiers-v2 .mat-pastille { width: 104px; }
   .chantiers-v2 .mat-geste { width: 156px; padding: 0 8px; font-size: 13px; }
   /* ACHT1403 (lot 3) : « Imprimer la liste de chargement » garde toute la largeur de sa carte. */
@@ -408,7 +414,7 @@
 @container mat ((min-width: 900px) and (max-width: 1099px)) or (max-width: 719px) {
   .chantiers-v2 .mat-ligne { flex-wrap: wrap; row-gap: 8px; }
   .chantiers-v2 .mat-ligne__texte { flex-basis: calc(100% - 68px); }
-  .chantiers-v2 .mat-ligne > .mat-jauge { margin-left: 68px; }
+  .chantiers-v2 .mat-ligne > .mat-jauge { width: 150px; margin-left: 68px; }
 }
 @media (max-width: 767px) {
   /* Le beige du module jusqu'aux bords : au téléphone la coque est DANS le cadre
@@ -424,6 +430,8 @@
   .chantiers-v2 .mat-ligne__texte p { white-space: normal; }
   .chantiers-v2 .mat-ligne > .mat-jauge { margin-left: 72px; }
   .chantiers-v2 .mat-geste { width: 100%; min-height: 48px; font-size: 14px; }
+  /* Tour 4 (T4-J1) — le message prend sa ligne, le bouton passe dessous. */
+  .chantiers-v2 .mat-erreur { flex-wrap: wrap; }
   .chantiers-v2 .mat-geste--vide { display: none; }
   .chantiers-v2 .mat-bouton-or { height: 56px; }
   .chantiers-v2 .mat-sept ul { flex-wrap: wrap; }
