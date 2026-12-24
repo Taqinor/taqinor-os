@@ -250,14 +250,20 @@ def references_chantiers_par_devis(devis_ids, company):
 
 
 def debuts_reels_de_pose(company, installation_ids):
-    """``{installation_id: date}`` — LA règle du début RÉEL d'une pose (carte,
-    fiche, Matériel, actes et page du client). Le premier jour où la pose a
+    """``{installation_id: premier jour réel}`` de ``jours_reels_de_pose``."""
+    return {pk: jours[0] for pk, jours in jours_reels_de_pose(company, installation_ids).items()}
+
+
+def jours_reels_de_pose(company, installation_ids):
+    """``{installation_id: (premier, dernier)}`` — LA règle des jours RÉELS
+    d'une pose (carte, fiche, Matériel, actes et page du client). Le premier jour où la pose a
     réellement commencé : parmi les interventions de pose non annulées, datées
     ou non, l'arrivée sur site (jour local) ou la date réalisée, à défaut la
     date prévue d'une journée Sur site, Terminée ou Validée ; à défaut de toute
     journée faite, le DERNIER passage du chantier à « En cours » noté au
     journal. Une date seulement prévue, même passée, n'est pas un début ;
-    jamais un jour futur. Un chantier sans fait réel est absent du résultat.
+    jamais un jour futur. ``dernier`` = le dernier de ces jours faits, ``None``
+    quand seul le journal date le début. Un chantier sans fait réel est absent.
 
     Requêtes : deux au plus pour tout le lot (poses, puis journal des seuls
     chantiers sans journée faite) ; aucune sans id."""
@@ -285,7 +291,8 @@ def debuts_reels_de_pose(company, installation_ids):
             connus = [prevue]
         for d in connus:
             if d <= jour:
-                debuts[inst_id] = min(d, debuts.get(inst_id, d))
+                premier, dernier = debuts.get(inst_id, (d, d))
+                debuts[inst_id] = (min(d, premier), max(d, dernier))
     sans_fait = [i for i in ids if i not in debuts]
     if not sans_fait:
         return debuts
@@ -298,5 +305,5 @@ def debuts_reels_de_pose(company, installation_ids):
             .values_list('installation_id', 'new_value', 'created_at')):
         code = par_libelle.get(valeur)
         if code and quand and Installation.canonical_statut(code) == Installation.Statut.EN_COURS:
-            debuts[inst_id] = timezone.localtime(quand).date()
+            debuts[inst_id] = (timezone.localtime(quand).date(), None)
     return debuts

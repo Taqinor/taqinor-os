@@ -293,7 +293,7 @@ def phrase_finie(phrase):
 
 def date_de_pose_dite(faits):
     """S3 — LA date de pose que la carte sert (``date_pose``) : le début RÉEL
-    d'une pose commencée (``debuts_reels_de_pose``), comme
+    d'une pose commencée ou finie (``debuts_reels_de_pose``), comme
     ``entete_chantier.equipe_pose`` (fiche, page du client) ; sans fait réel,
     la date PRÉVUE retenue, jamais dite comme un début. La journée du jour et
     la prochaine se disent dans la phrase de l'état, jamais ici."""
@@ -736,17 +736,23 @@ def _ajouter_jours_de_pose(faits, chantiers, par, jour):
     """Complète ``faits`` pour la carte d'un chantier en cours : « jour N sur
     M » de la pose du jour et prochaine journée (jours PRÉVUS), début RÉEL de
     la pose (``debuts_reels_de_pose``). En lot par société ; aucune requête
-    sans chantier en cours. ``par`` ne porte que les poses datées : le début
-    réel, qui lit aussi les poses sans date, fait sa propre lecture."""
+    sans chantier en cours ni posé. ``par`` ne porte que les poses datées : le
+    début réel, qui lit aussi les poses sans date, fait sa propre lecture. Pose
+    FINIE : le début réel seul, celui de l'en-tête (``periode_pose``)."""
+    from .periode_pose import pose_finie
     from .selectors_lot import (
         debuts_reels_de_pose, jour_sur_total, jours_de_pose_par_chantier,
     )
     en_cours = [c for c in chantiers if not c.annule
                 and Installation.canonical_statut(c.statut) == Installation.Statut.EN_COURS]
-    for societe in {c.company_id for c in en_cours}:
+    posees = [c for c in chantiers if pose_finie(c)]
+    for societe in {c.company_id for c in en_cours + posees}:
         lignes = [c for c in en_cours if c.company_id == societe]
         jours_pose = jours_de_pose_par_chantier(societe, [c.pk for c in lignes])
-        debuts = debuts_reels_de_pose(societe, [c.pk for c in lignes])
+        finies = [c for c in posees if c.company_id == societe]
+        debuts = debuts_reels_de_pose(societe, [c.pk for c in lignes + finies])
+        for c in finies:
+            faits[c.pk]['debut_pose'] = debuts.get(c.pk)
         for c in lignes:
             poses = sorted(par.get(c.pk, ()), key=lambda p: (p.date_prevue, p.pk))
             du_jour = next((p for p in poses if p.date_prevue == jour), None)
@@ -763,6 +769,9 @@ def pose_commencee(chantier):
     debut_pose}`` ; ``{}`` hors « En cours » ou annulé."""
     from core.dates import aujourd_hui_local
     from .date_de_pose import poses_par_chantier
+    if chantier.annule or (Installation.canonical_statut(chantier.statut)
+                           != Installation.Statut.EN_COURS):
+        return {}
     faits = {chantier.pk: {}}
     _ajouter_jours_de_pose(faits, [chantier], poses_par_chantier([chantier]), aujourd_hui_local())
     return faits[chantier.pk]
