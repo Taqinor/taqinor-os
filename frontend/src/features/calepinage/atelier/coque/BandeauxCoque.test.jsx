@@ -1648,3 +1648,30 @@ describe('T109-2 — écran couché et bas : la tête de la feuille de droite se
     expect(vu('.cal-tiroir-poignee').top).not.toBe('280px')
   })
 })
+
+/* T109-6 — téléphone : le bandeau du projet tient en deux rangées (retour · nom · mode · entrée, puis enregistrer · devis). */
+describe('T109-6 — au téléphone le bandeau du projet tient en deux rangées', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  const poser = (texte) => { const s = document.createElement('style'); s.textContent = texte; document.head.appendChild(s); return s }
+  it('enregistrement et devis partagent la seconde rangée ; mode et entrée restent sur la première', () => {
+    const posees = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css', '58-telephone.css']
+      .map((f) => poser(readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')))
+    poser(posees.flatMap((s) => [...s.sheet.cssRules])
+      .filter((r) => ['(max-width: 639px)', 'all and (max-width: 639px)'].includes(r.media?.mediaText))
+      .flatMap((r) => [...r.cssRules].map((c) => c.cssText)).join('\n'))
+    document.body.innerHTML = `<div class="rp9-host cal-coque"><header class="cal-barre-projet">
+      <a class="cal-retour"></a><h1 class="cal-projet"><span class="cal-projet-titre">Calepinage 890 — Casablanca</span></h1>
+      <span class="cal-barre-espace"></span><a class="cal-barre-entree"></a>
+      <div class="cal-barre-enregistrement"><span class="cal-etat-modifie">Modifications non enregistrées</span><button></button></div>
+      <div class="cal-segmente"></div><button class="cal-bouton-devis"></button><div class="cal-devis-a-jour"></div></header></div>`
+    const vu = (s) => getComputedStyle(document.querySelector(s))
+    const rang = (s) => Number(vu(s).order)
+    const coupure = rang('.cal-barre-espace')
+    for (const s of ['.cal-retour', '.cal-projet', '.cal-segmente', '.cal-barre-entree']) expect(rang(s)).toBeLessThan(coupure)
+    for (const s of ['.cal-barre-enregistrement', '.cal-bouton-devis', '.cal-devis-a-jour']) expect(rang(s)).toBeGreaterThan(coupure)
+    expect(rang('.cal-barre-enregistrement')).toBeLessThan(rang('.cal-bouton-devis'))
+    expect(vu('.cal-barre-enregistrement').flexDirection).toBe('column')
+    expect(vu('.cal-barre-enregistrement').flexBasis).toBe('0%')
+    expect(vu('.cal-projet-titre').whiteSpace).toBe('normal')
+  })
+})

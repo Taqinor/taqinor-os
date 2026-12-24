@@ -1819,3 +1819,23 @@
 @media (min-width: 640px) and (max-width: 899px) {
   .cal-coque .cal-barre-projet .cal-etat-modifie { white-space: normal; max-width: 7rem; line-height: 1.2; }
 }
+
+/* T109-6 (390 × 844) — trois rangées de bandeau avant la carte. Il en tient deux : « retour · nom · Guidé | Expert · entrée »,
+   puis l'enregistrement (l'état au-dessus du bouton) à GAUCHE du devis (ACAL989 : il se lit d'abord). Le nom, à côté du
+   mode, prend deux lignes au plus. */
+@media all and (max-width: 639px) {
+  .rp9-host.cal-coque .cal-barre-projet > .cal-segmente,
+  .rp9-host.cal-coque .cal-barre-projet > .cal-barre-entree,
+  .rp9-host.cal-coque .cal-barre-projet > .cal-barre-plus { order: 2; }
+  .rp9-host.cal-coque .cal-barre-projet > .cal-barre-espace { display: block; order: 3; flex: 0 0 100%; height: 0; margin-top: -4px; }
+  .rp9-host.cal-coque .cal-barre-projet > .cal-barre-enregistrement {
+    order: 4; flex: 1 1 0%; min-width: 11.5rem; flex-direction: column; align-items: flex-start; flex-wrap: nowrap; gap: 2px;
+  }
+  .rp9-host.cal-coque .cal-barre-projet > .cal-bouton-devis,
+  .rp9-host.cal-coque .cal-barre-projet > .cal-devis-a-jour,
+  .rp9-host.cal-coque .cal-barre-projet > a:not(.cal-retour, .cal-barre-entree) { order: 5; margin-left: auto; align-self: flex-end; }
+  .rp9-host.cal-coque:not([data-scene-courte='1']) .cal-barre-projet .cal-projet-titre {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+    white-space: normal; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25;
+  }
+}
