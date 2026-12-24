@@ -14,7 +14,7 @@ from core.unicite import UniciteEn409Mixin
 from .models import (
     CommissioningRecord, CommissioningIVReading, HandoverPack, RecettePompage,
 )
-from .texte_libre import SansMontantMixin
+from core.texte_libre import SansMontantMixin
 
 
 class CommissioningIVReadingSerializer(SansMontantMixin, serializers.ModelSerializer):

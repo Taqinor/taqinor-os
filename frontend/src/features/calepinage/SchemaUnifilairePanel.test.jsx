@@ -497,10 +497,31 @@ describe('SchemaUnifilairePanel — édition des libellés et repères (ACAL161)
     await userEvent.click(screen.getByTestId('acal161-enregistrer'))
 
     expect(calepinageApi.calepinages.enregistrerEditionSld)
-      .toHaveBeenCalledWith(12, { libelles: { compteur_production: 'Comptage renommé' } })
+      .toHaveBeenCalledWith(12, { libelles: { compteur_production: 'Comptage renommé' } }, { suppressErrorToast: true })
     // Le SVG relu (réponse du POST, édition appliquée) porte le texte.
     expect(await screen.findByText('Comptage renommé', { selector: 'text' })).toBeInTheDocument()
     expect(calepinageApi.calepinages.schemaUnifilaire).toHaveBeenCalledTimes(1)
+  })
+
+  it('délai dépassé sur l’édition : la planche est relue et dit ce qui est enregistré, sans refus', async () => {
+    servir(AVANT)
+    calepinageApi.calepinages.enregistrerEditionSld.mockRejectedValue({ code: 'ECONNABORTED' })
+
+    rendre()
+    await screen.findByTestId('acal161-edition')
+    calepinageApi.calepinages.schemaUnifilaire.mockResolvedValue({
+      data: {
+        ...APRES,
+        svg: '<svg><text>Comptage renommé</text></svg>',
+        blocs: AVANT.blocs.map((b) => (b.clef === 'compteur_production' ? { ...b, titre: 'Comptage renommé' } : b)),
+      },
+    })
+    await userEvent.clear(champ('libelles', 'compteur_production'))
+    await userEvent.type(champ('libelles', 'compteur_production'), 'Comptage renommé')
+    await userEvent.click(screen.getByTestId('acal161-enregistrer'))
+
+    expect(await screen.findByText('Comptage renommé', { selector: 'text' })).toBeInTheDocument()
+    expect(screen.queryByTestId('acal161-bandeau')).toBeNull()
   })
 
   it('un repère modifié part, un champ vidé envoie null, sans toucher = aucun envoi', async () => {

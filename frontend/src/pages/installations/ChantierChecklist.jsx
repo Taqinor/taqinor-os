@@ -26,7 +26,7 @@ import CameraCapture from '../../features/pwa/CameraCapture'
 import {
   withOfflineFallback, FIELD_OPS,
 } from '../../features/installations/offline/fieldOutbox'
-import { lireCoches, pointsAvecCoches } from '../../features/installations/terrain/saisiesEnAttente'
+import { lireCoches, pointsAvecCoches, useSaisiesEnAttente } from '../../features/installations/terrain/saisiesEnAttente'
 
 // Même calcul que le serveur (`completion`), refait seulement quand des coches attendent.
 const pourcentage = (items) => (items.length
@@ -39,6 +39,8 @@ async function lireChecklist(id) {
   let data = null
   let copieDe = null
   try {
+    // Hors ligne, la copie d'emblée : l'appel ne ferait qu'annoncer « Connexion perdue ».
+    if (navigator.onLine === false) throw new Error('hors ligne')
     data = (await installationsApi.getChecklist(id)).data
     readCache.put('checklist', id, data).catch(() => undefined)
   } catch (err) {
@@ -100,6 +102,8 @@ export default function ChantierChecklist({
     })
   }, [installationId])
   useEffect(() => { load() }, [load])
+  // Une coche gardée puis refusée par le serveur : la case revient à son état.
+  useSaisiesEnAttente(load)
 
   const toggle = async (item, fait) => {
     const payload = { cle: item.cle, fait }
@@ -118,7 +122,8 @@ export default function ChantierChecklist({
       const r = await withOfflineFallback(
         () => installationsApi.cocherChecklist(installationId, payload),
         FIELD_OPS.COCHER_CHECKLIST,
-        { chantier: installationId, cle: item.cle, fait, equipements })
+        { chantier: installationId, cle: item.cle, fait, equipements },
+        { refus: { cible: `checklist:${installationId}:${item.cle}`, libelle: item.libelle } })
       if (r.queued) {
         // Reflète l'état localement ; la synchro reposera le serveur au retour.
         const points = items.map((it) => it.cle === item.cle ? { ...it, fait } : it)

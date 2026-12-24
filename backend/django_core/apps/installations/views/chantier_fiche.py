@@ -27,7 +27,7 @@ import datetime
 
 from .. import argent_chantier, fil_chantier, materiel_chantiers, planning_semaine
 from ..prochaine_action import voit_montants_vente
-from ..texte_libre import EcritureSansMentionMixin
+from core.texte_libre import EcritureSansMentionMixin
 from . import _openapi as oa
 
 #: Lectures de la fiche : l'octroi de lecture du module, rien de plus. LUES
@@ -50,7 +50,7 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
         qui voit les prix d'achat. Autre société ou hors portée ⇒ 404."""
         installation = self.get_object()
         if not voit_montants_vente(request.user):
-            raise PermissionDenied(argent_chantier.MESSAGE_REFUS)
+            raise PermissionDenied({'detail': argent_chantier.MESSAGE_REFUS, 'code': 'droit_manquant'})
         return Response(argent_chantier.argent_du_chantier(installation, request.user))
 
     # api-fuzz-pr : le contrat publie la borne RÉELLE (``page >= 1``) ; un

@@ -49,7 +49,7 @@ RAPPORT = 'rapport_etude'
 ASBUILT = 'document_asbuilt'
 MOTIFS = {
     RAPPORT: MOTIF_ECHEC,
-    ASBUILT: ("La préparation du document as-built n'a pas abouti. "
+    ASBUILT: ("La préparation du plan de recollement (as-built) n'a pas abouti. "
               "Relancez-la ; si cela se répète, signalez-le en donnant "
               "l'heure."),
 }

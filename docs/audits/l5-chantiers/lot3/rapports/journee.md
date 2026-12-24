@@ -257,6 +257,36 @@ Commits : 8410847bed et 480b4a3ead (« Ensuite », « À charger » : à prendre
 
 **Preuve** : 9 essais échouent sur l'ancien code et passent sur le nouveau. Chromium 390×844, API simulée, un arrêt : carte 72-285, « Ensuite » 516-643, « Il me manque » 653-701, or 716-772, barre 780-844, comme avant.
 
-**Suite entière, trois passages** : en cours au moment de ce commit, résultats au commit suivant.
+**Suite entière, trois passages** (avant la fusion suivante de l'intégration) : 15 635 verts sur 15 635 à chaque passage, 1 171 fichiers ; `node:test` 4 741 verts, 0 échec ; eslint, propriété, doublons, étapes : verts.
 
 **Non vérifié** : pile réelle, vrai téléphone, e2e, tests serveur.
+
+### Après le tour 5
+- **ACHT1515** (343da4f37b) : la maquette montre bien cette ligne (« Départ du dépôt à 07:30 »). Elle dit maintenant « Départ du dépôt : à renseigner » quand la clé est `null`, et l'heure quand elle existe ; sans intervention demain, pas de ligne. L'essai du cas `null` échoue sans le correctif ; celui de l'heure passait déjà. Mesuré à 390 px : rien ne bouge (« Ensuite » 516-643, page 844). La seconde ligne étant prise, le jour s'abrège (« Demain ven. 25 »), le nom reste entier. Reste vrai : personne ne peut encore saisir cette heure. Le texte de la tâche dans le plan (« l'écran omet la ligne ») contredit cette règle : plan non touché.
+- **CI rouge, `TourneeStopsDedup.test.mjs`** (0734a26e77) : l'essai lisait le texte du fichier et trouvait `getMaTournee(today)` dans `FinDeJourneePage`, pas dans « Ma journée ». Le commit 733c176e37 (« Fin de journée ») y a ajouté un argument, d'où le rouge. Remplacé par trois essais qui exécutent « Ma journée » et Planification avec le vrai client d'API : un seul appel de la tournée, l'arrêt affiché en vient, aucune autre adresse. Vérifié : ajouter un second appel le fait échouer.
+- **Second rouge signalé** (`InterventionFieldExecution.tour2.test.jsx`, T3-J3, J7) : pas mon fichier ; vert ici après fusion, seul et avec les dossiers voisins. Pas reproduit.
+
+## Verdict du tour 6 — réponses (ca63484c6e)
+`verdicts-6/TelJournee.md` n'était pas dans la tête d'intégration : corrigé d'après le message seul.
+
+| Point | Sort |
+|---|---|
+| T6-J1, matériel d'un autre chantier | fermé. **La faute était à l'écran, pas au serveur** : `a_charger.equipes` (`chantiers/materiel/`) sert une liste et un nom PAR chantier ; mon correctif du tour 5 les additionnait. Dès deux chantiers demain : une rangée par chantier, « À charger : … » dessous avec sa seule liste, puis « Départ du dépôt » et « Voir la liste ». L'écran ne garde que les chantiers de `demain.installations`. Liste non lue : « Demain aussi : 1 autre chantier ». |
+| T6-J2, bouton caché | fermé. Au téléphone, « Il me manque du matériel » vit dans le pied collant, au-dessus du bouton or. La forme se resserre dès deux arrêts ou deux chantiers demain (cibles de 44 px au moins). Un arrêt à 390×844 : au pixel près comme avant (carte 72-285, bouton 653-701, or 716-772). |
+| T6-J3, « jour 1 » | fermé : le rang ne s'affiche que si le chantier compte plusieurs jours, sur la carte comme dans « Ensuite ». |
+| T6-J4, ligne sans effet | fermé : la ligne est un bouton avec chevron et ouvre « Sur le toit » de cet arrêt, comme le nom sur la carte. |
+| T6-J5, deux lignes | fermé : « Appeler le client » tient sur une ligne à 360 et 320 px. |
+
+**Mesuré** (Chromium, API simulée) : un ou deux arrêts, un ou deux chantiers demain, à 390×844, 360×800, 360×640 et 320×568 : le bouton est entier et rien ne le couvre dans les 16 cas.
+
+**À savoir**
+- Écran de moins de 844 px de haut : la forme resserrée s'applique même à un arrêt, sinon le pied cacherait « À charger ». La taille de la maquette n'est pas concernée.
+- Deux arrêts ET deux chantiers demain à 360×800 : la page défile de 42 px, « Départ du dépôt » et « Voir la liste » sont sous le pied à l'ouverture.
+- La mesure à 360×800 est faite au navigateur, hors de la suite : jsdom ne calcule pas la mise en page. L'essai de la suite vérifie que le bouton est dans le pied collant et que la forme resserrée s'applique.
+- `demain.installations` ne compte que les interventions dont la personne est le technicien. Celles de son équipe, que l'écran Matériel montre, n'apparaissent pas dans « Ensuite ». À trancher au serveur : `journee_terrain.demain`, filtre `technicien=`.
+
+**Essais** : 7 échouent sur l'ancien code et passent sur le nouveau. `node:test` 4 743 verts, 0 échec ; eslint, propriété, doublons : verts. Suite entière (ca63484c6e) : 15 789 verts sur 15 789, 1 173 fichiers, un passage. Après la fusion suivante de l'intégration : interventions, installations et features/installations 1 643 verts, `node:test` 4 743 verts.
+
+**Non vérifié** : pile réelle, vrai téléphone, e2e.
+
+**`verdicts-6/TelJournee.md` relu après coup** : aucun point de plus pour cet écran. Un détail reste : le résumé « À charger » tient sur une ligne et peut se couper après le premier article (« 12 panneaux mono 550W, 1 on… »), comme la maquette le veut sur une ligne ; la liste entière est derrière « Voir la liste ». T6-J6 est au cadre commun.

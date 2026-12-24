@@ -95,7 +95,7 @@ class PrevuFigeTest(BaseAsbuilt):
         html = html_du_document_asbuilt(self.calepinage, photos=[])
 
         self.assertIn('Prévu au relevé (date)', html)
-        self.assertIn('12 (au relevé du %s)' % RELEVE_LE, html)
+        self.assertIn('12 (au relevé du 01/10/2026)', html)
         self.assertIn(MENTION_CONCEPTION_MODIFIEE, html)
         self.assertIn('prévu actuel : 14', html)
 
