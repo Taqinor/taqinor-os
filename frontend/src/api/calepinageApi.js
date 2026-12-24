@@ -436,6 +436,11 @@ const calepinageApi = {
     // SOUS le champ coupe le toast de l'intercepteur (sinon dit deux fois).
     update: (corps, config) => api.put('/calepinage/parametres/', corps, config),
 
+    // D-ACAL-374 — le facteur d'émission du réseau (valeur, date, source) :
+    // contract_samples/calepinage_facteur_co2.json.
+    facteurCo2: () => api.get('/calepinage/parametres/facteur-co2/'),
+    enregistrerFacteurCo2: (corps, config) => api.put('/calepinage/parametres/facteur-co2/', corps, config),
+
     // ACAL960 — le catalogue du matériel de la société (modules, onduleurs,
     // optimiseurs ACTIFS, sans prix, favoris marqués) pour COCHER les favoris
     // de la Bibliothèque. Route de l'objet métier (`detail=False`), droit

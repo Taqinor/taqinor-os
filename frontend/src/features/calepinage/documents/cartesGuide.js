@@ -35,6 +35,9 @@ const CARTES = [
     avisSansChaineEnRecalcul: 'La conception se recalcule : le plan portera les chaînes une fois le calcul terminé.' },
 ]
 
+/** D-ACAL-374 — où se saisit le facteur d’émission (la carte du réglage porte l’id `facteur-co2`). */
+export const LIEN_REGLAGE_CO2 = { vers: '/calepinage/reglages#facteur-co2', texte: 'Renseigner le facteur d’émission' }
+
 /** La carte ouverte dans la colonne d'aperçu à l'arrivée sur l'écran : celle de la maquette v2 (Plan de pose). */
 export const CARTE_PAR_DEFAUT = 'plan_pose'
 
@@ -111,7 +114,9 @@ export function cartesGuide(documents, sorties, {
     }
     if (recalcul && CARTES_PROVISOIRES.has(carte.cle)) carte = { ...carte, mention: MENTION_EN_RECALCUL }
     // D-ACAL-374 — le rapport tait le CO₂ évité : la carte dit quel réglage renseigner (motif servi).
-    if (carte.cle === 'rapport_etude' && co2Omis?.motif) carte = { ...carte, avis: co2Omis.motif }
+    if (carte.cle === 'rapport_etude' && co2Omis?.motif) {
+      carte = { ...carte, avis: co2Omis.motif, avisLien: LIEN_REGLAGE_CO2 }
+    }
     // ACAL2155 — une pièce que le serveur refuse pour « simulation périmée » (note de calcul, rapport d'étude : même règle
     // servie) dit où en est la simulation : en cours quand le serveur la dit en cours (`simulation_automatique.en_cours`, le signal de l'étape Résultats), à relancer sinon ; la conception du lead en recalcul est dite comme telle. Le plan de pose, qui ne
     // dépend que de la pose, n'est jamais touché.

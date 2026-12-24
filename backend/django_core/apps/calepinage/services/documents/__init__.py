@@ -471,8 +471,8 @@ def _entree_document(code, libelle, format_, endpoint, produit_par,
 
 MOTIF_CO2_OMIS = (
     'Le CO₂ évité n’est pas imprimé dans le rapport d’étude : renseignez '
-    'le réglage de la société « Facteur d’émission du réseau (gCO₂/kWh) », '
-    'avec sa source et sa date.')
+    'le réglage de la société « Facteur d’émission du réseau (kg CO₂ par '
+    'kWh) », avec sa source et sa date.')
 
 
 def _co2_omis(calepinage):
