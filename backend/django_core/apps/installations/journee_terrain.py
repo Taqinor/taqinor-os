@@ -195,10 +195,13 @@ def demain(company, technicien, jour):
     """Première intervention du lendemain du technicien : chantier et lignes de
     la préparation pas encore chargées. ``None`` sans intervention ; ``a_charger``
     ``None`` sans préparation (jamais une liste vide qui dirait « rien »)."""
-    from .models import Intervention
+    from .selectors import interventions_actives
     lendemain = date.fromisoformat(str(jour)) + timedelta(days=1)
-    iv = (Intervention.objects.actives()
-          .filter(company=company, technicien=technicien, date_prevue=lendemain)
+    # Rejeu P4 n° 1 (défaut 4) — LA lecture de « qui sort ce jour-là » du
+    # Planning et du Matériel (``selectors.interventions_actives``, celle de
+    # ``planning_semaine.qui_sort``), bornée au technicien.
+    iv = (interventions_actives(company, lendemain, lendemain)
+          .prefetch_related(None).filter(technicien=technicien)
           .select_related('installation', 'installation__client')
           .prefetch_related('preparation__materiel')
           .order_by('id').first())
