@@ -8,6 +8,7 @@ import { formatNumber } from '../../../lib/format'
 import { Spinner } from '../../../ui'
 import { ChartFrame, ChartTooltip } from '../../../ui/charts'
 import { CHART_GRID_STYLE, CHART_TOKENS } from '../../../ui/charts/chart-theme.js'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 
 /* ACAL447 — l'état de charge d'UNE semaine réelle de la série simulée (jours 8 à 14),
    lu dans le CSV horaire (`batterie_soc_pct`). Aucun lissage, aucune moyenne : une
@@ -25,18 +26,19 @@ export default function SemaineBatterie({ calepinageId }) {
   const [serie, setSerie] = useState(null)
   const [motif, setMotif] = useState('')
   const [enCours, setEnCours] = useState(true)
+  const [essai, setEssai] = useState(0)
 
   useEffect(() => {
     let vivant = true
     Promise.resolve(calepinageApi.calepinages.exportCsv(calepinageId, 'horaire', COLONNES))
       .then(async (res) => {
         const lue = lireCsvHoraire(await texteDuFichier(res?.data))
-        if (vivant) setSerie(lue)
+        if (vivant) { setSerie(lue); setMotif('') }
       })
-      .catch(() => { if (vivant) setMotif('série horaire indisponible') })
+      .catch(() => { if (vivant) setMotif('La série horaire n’a pas pu être lue.') })
       .finally(() => { if (vivant) setEnCours(false) })
     return () => { vivant = false }
-  }, [calepinageId])
+  }, [calepinageId, essai])
 
   const points = useMemo(() => (serie?.points || []), [serie])
   const agregee = points.some((p) => p.heure === null)
@@ -90,7 +92,10 @@ export default function SemaineBatterie({ calepinageId }) {
         </select>
       </div>
       {!raison && <p className="text-sm text-foreground" data-testid="acal447-titre">{titre}</p>}
-      {raison ? (
+      {motif ? (
+        <AvisLectureEnEchec testId="acal447-motif" message={motif} perimee={serie !== null}
+          onReessayer={() => setEssai((n) => n + 1)} />
+      ) : raison ? (
         <p className="text-xs text-muted-foreground" data-testid="acal447-motif">{raison}</p>
       ) : (
         <ChartFrame
