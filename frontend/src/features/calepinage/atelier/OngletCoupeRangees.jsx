@@ -4,6 +4,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { construireCoupe } from '../coupeRangees'
 import { formatNumber } from '../../../lib/format'
 import Pourquoi from '../commun/Pourquoi'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 
 /* ============================================================================
    CALX121 — LE PANNEAU « COUPE » : LA COUPE TRANSVERSALE D'UNE RANGÉE SUR
@@ -150,6 +151,7 @@ export default function OngletCoupeRangees({ calepinageId: idPropose } = {}) {
   const [layout, setLayout] = useState(null)
   const [chargement, setChargement] = useState(() => Boolean(calepinageId))
   const [erreur, setErreur] = useState(null)
+  const [essai, setEssai] = useState(0)
 
   useEffect(() => {
     if (!calepinageId) return undefined
@@ -157,12 +159,13 @@ export default function OngletCoupeRangees({ calepinageId: idPropose } = {}) {
     Promise.resolve(calepinageApi.calepinages.layout(calepinageId))
       .then((res) => {
         if (annule) return
+        setErreur(null)
         setLayout(res?.data?.roof_layout ?? null)
       })
       .catch(() => { if (!annule) setErreur('Impossible de charger la conception.') })
       .finally(() => { if (!annule) setChargement(false) })
     return () => { annule = true }
-  }, [calepinageId])
+  }, [calepinageId, essai])
 
   const zones = Array.isArray(layout?.zones) ? layout.zones : []
   const zone = zones.find((z) => z.id === layout?.activeAreaId) ?? zones[0] ?? null
@@ -187,21 +190,26 @@ export default function OngletCoupeRangees({ calepinageId: idPropose } = {}) {
         d’ombre — toutes valeurs lues de la géométrie déjà posée, aucune recalculée.
       </p>
 
-      {erreur && <p className="mt-2 text-sm text-[color:var(--cal-refus)]" role="alert">{erreur}</p>}
+      {erreur && (
+        <div className="mt-2">
+          <AvisLectureEnEchec testId="cal-coupe-erreur" message={erreur}
+            perimee={layout !== null} onReessayer={() => setEssai((n) => n + 1)} />
+        </div>
+      )}
 
-      {!erreur && !zone && (
+      {(!erreur || layout) && !zone && (
         <p className="mt-3 text-sm text-muted-foreground" data-testid="cal-coupe-vide">
           Aucun pan tracé dans cette conception.
         </p>
       )}
 
-      {!erreur && zone && coupe && !coupe.disponible && (
+      {zone && coupe && !coupe.disponible && (
         <p className="mt-3 text-sm text-muted-foreground" data-testid="cal-coupe-non-calculee">
           {`Coupe non calculée — ${coupe.motif}`}
         </p>
       )}
 
-      {!erreur && zone && coupe?.disponible && (
+      {zone && coupe?.disponible && (
         <div className="mt-4">
           <CoupeSvg coupe={coupe} />
           <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground sm:grid-cols-3">
