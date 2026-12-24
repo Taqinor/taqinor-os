@@ -369,9 +369,9 @@ export function MaterielCarte({ inst }) {
 
 // Phrase d'état SERVIE (`etat_carte`), préfixée du retard servi — carte et ligne.
 // ACHT1904 — `sansNouvelle` = jours servis par la synthèse : la ligne « à
-// surveiller » de la maquette. Elle prend la place d'un état « tout va bien »
-// (une seule ligne, comme la maquette), s'ajoute à un autre fait « à surveiller »
-// servi, et se tait si l'état est déjà « à régler » ou le dit déjà.
+// surveiller » de la maquette. Elle s'ajoute à la phrase servie, qui dit un fait
+// utile (ACHT1512 : date ou jour de pose…), et se tait si l'état est déjà
+// « à régler » ou le dit déjà.
 export function EtatCarte({ inst, sansNouvelle }) {
   const etat = inst.etat_carte
   const retard = libelleRetard(inst.retard)
@@ -380,7 +380,7 @@ export function EtatCarte({ inst, sansNouvelle }) {
   const relance = Number.isInteger(sansNouvelle) && niveau !== 'a_regler' && !/sans nouvelle/i.test(etat?.libelle ?? '')
     ? `Client sans nouvelle depuis ${sansNouvelle} jour${sansNouvelle > 1 ? 's' : ''}` : null
   return (<>
-    {phrase && !(relance && niveau !== 'a_surveiller') && <LigneEtat niveau={niveau} phrase={phrase} />}
+    {phrase && <LigneEtat niveau={niveau} phrase={phrase} />}
     {relance && <LigneEtat niveau="a_surveiller" phrase={relance} />}
   </>)
 }

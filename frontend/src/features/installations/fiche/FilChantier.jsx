@@ -70,7 +70,7 @@ const styles = {
   vignette: { width: 44, height: 44, objectFit: 'cover', borderRadius: 8, background: 'var(--ch-surface-2)' },
   depot: { margin: '6px 0 0', fontSize: 13, color: 'var(--ch-texte-2)' },
   vide: { margin: '16px 0', fontSize: 14, color: 'var(--ch-texte-2)' },
-  erreur: { margin: '0 0 16px', fontSize: 13, color: 'var(--ch-refus-texte)' },
+  erreur: { margin: '0 0 16px', fontSize: 13, color: 'var(--ch-refus)' },
   suite: { margin: '12px 0 16px', minHeight: 'var(--ch-cible)', padding: '0 14px', border: 0, borderRadius: 11, background: 'var(--ch-surface-2)', color: 'var(--ch-texte-2)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
 }
 
@@ -88,7 +88,7 @@ function Puce({ code, libelle, nombre, couleur, filtre, onFiltre, onPastille }) 
   )
 }
 
-export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, onFiltre, onPastille, onVoirPlus, materielPret = null }) {
+export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, onFiltre, onPastille, onVoirPlus, materielPret = null, enTete = null }) {
   const [texte, setTexte] = useState('')
   const [envoi, setEnvoi] = useState(false)
   const [survol, setSurvol] = useState(false)
@@ -174,6 +174,7 @@ export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, on
         </form>
       ) : null}
       {depot ? <p role="status" style={styles.depot}>{depot}</p> : null}
+      {enTete}
       {entrees.length === 0 ? (
         <p style={styles.vide}>{filtre && genres ? 'Rien de ce genre dans le fil pour l’instant.' : 'Rien dans le fil pour l’instant : les notes, le matériel, les paiements et les visites s’y inscriront.'}</p>
       ) : (

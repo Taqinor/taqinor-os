@@ -268,6 +268,8 @@
     completion:inconnu, installation:inconnu, items:inconnu
 - frontend/src/api/installationsApi.js :: getCode -> /api/django/installations/interventions/<>/code
     intervention:inconnu, qr_svg:inconnu, token:inconnu
+- frontend/src/api/installationsApi.js :: getConfirmationsDatePose -> /api/django/installations/chantiers/confirmations-date-pose
+    confirmations:inconnu
 - frontend/src/api/installationsApi.js :: getConflitsAffectation -> /api/django/installations/interventions/conflits-affectation
     conflits:inconnu, debut:inconnu, fin:inconnu, totaux:objet
 - frontend/src/api/installationsApi.js :: getCrewTime -> /api/django/installations/interventions/<>/crew-time

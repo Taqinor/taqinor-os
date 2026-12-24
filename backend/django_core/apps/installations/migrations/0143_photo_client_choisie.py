@@ -12,7 +12,7 @@ class Migration(migrations.Migration):
         ('authentication', '__first__'),
         ('records', '__first__'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
-        ('installations', '0142_reponse_date_pose'),
+        ('installations', '0142_confirmation_date_pose'),
     ]
 
     operations = [
