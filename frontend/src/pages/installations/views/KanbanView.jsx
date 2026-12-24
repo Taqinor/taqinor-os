@@ -498,10 +498,8 @@ const poseFaite = (inst) => canonicalRank(inst.statut) >= INSTALLATION_STATUSES.
 // eslint-disable-next-line react-refresh/only-export-components -- règle pure, lue aussi par la vue « Liste »
 export const sansEquipe = (inst) => (poseFaite(inst) ? 'Équipe non renseignée' : 'Équipe à choisir')
 
-// « type · puissance » servis ; rien de servi ⇒ omis. Verdict 1 (E4) — le libellé servi
-// « Industriel / Commercial » ne tient pas sur une ligne de carte, et rien de servi ne dit lequel
-// des deux : un seul mot vrai pour les deux, l'entier au survol.
-const TYPES_COURTS = { 'Industriel / Commercial': 'Professionnel', 'Agricole (pompage)': 'Pompage agricole' }
+// « type · puissance » servis ; rien de servi ⇒ omis. Tour 6 (C5-8) — les mots du type sont ceux de la
+// fiche (même libellé servi), jamais abrégés ici.
 export function TypePuissance({ inst }) {
   const kwc = inst.puissance_kwc ?? inst.puissance_installee_kwc
   const type = inst.type_libelle ?? inst.type_installation_display
@@ -509,8 +507,8 @@ export function TypePuissance({ inst }) {
   const puissance = kwc != null && kwc !== '' ? `${nombreFr(kwc)}\u00a0kWc` : null
   if (!type && !puissance) return null
   return (
-    <span className="cte-type" title={TYPES_COURTS[type] && type}>
-      {TYPES_COURTS[type] ?? type}{type && puissance ? ' · ' : null}{puissance && <span className="cte-puissance">{puissance}</span>}
+    <span className="cte-type">
+      {type}{type && puissance ? ' · ' : null}{puissance && <span className="cte-puissance">{puissance}</span>}
     </span>
   )
 }

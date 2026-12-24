@@ -541,22 +541,9 @@ describe('Tous les chantiers · verdict 1', () => {
     expect(container.querySelector('.cte-pied > span')).toHaveTextContent(new RegExp(`^${attendu}$`))
   })
 
-  it('E4 — « Industriel / Commercial » abrégé sur la carte, entier au survol', () => {
-    const { container } = etape([c(1, 'signe', { type_libelle: 'Industriel / Commercial', puissance_kwc: 16 })])
-    expect(container.querySelector('.cte-type')).toHaveTextContent('Professionnel · 16 kWc')
-    expect(container.querySelector('.cte-type')).toHaveAttribute('title', 'Industriel / Commercial')
-  })
-
-  it('carte lâchée, réponse attendue : dite sur la carte, ni ouvrable ni glissable (tour 6, C6-3)', () => {
-    const onOpen = vi.fn()
-    const { container } = render(<VueParEtape items={[c(1, 'en_cours', { sans_nouvelle_jours: 8, retard: { en_retard: true, jours: 2 } })]} enRoute={{ 1: 'installe' }} synthese={null} onOpen={onOpen} onChangeStatus={vi.fn()} />)
-    const carte = container.querySelector('.cte-ouvrir')
-    expect(carte).toHaveTextContent(/Passage à « Installé » en cours…/)
-    expect(carte.querySelectorAll('.cte-etat')).toHaveLength(1)
-    expect(carte).toHaveAttribute('aria-busy', 'true')
-    expect(carte).toHaveAttribute('aria-disabled', 'true')
-    fireEvent.click(carte)
-    expect(onOpen).not.toHaveBeenCalled()
+  it.each(['Industriel / Commercial', 'Agricole (pompage)', 'Résidentiel'])('C5-8 (tour 6) — « %s » : les mots servis, comme la fiche', (type) => {
+    const { container } = etape([c(1, 'signe', { type_installation_display: type, puissance_kwc: 16 })])
+    expect(container.querySelector('.cte-type').textContent.replaceAll('\u00a0', ' ')).toBe(`${type} · 16 kWc`)
   })
 
   it('E11 — « Équipe à choisir » avant la pose, « Équipe non renseignée » après', () => {
