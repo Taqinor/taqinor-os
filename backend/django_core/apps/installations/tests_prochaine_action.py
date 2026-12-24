@@ -280,7 +280,9 @@ class ProchaineActionTests(TestCase):
         self.assertTrue(_point(pret, 'acompte')['ok'])
         self.assertEqual(_point(pret, 'acompte')['valeur'], '1000.00')
         self.assertEqual(_point(pret, 'date_equipe')['valeur'], '23 déc. · Karim Poseur')
-        self.assertEqual(data['prochaine_action']['cle'], 'poser')
+        # ACHT1902 — tant que le client n'a pas confirmé une date à venir,
+        # l'action est « confirmer la pose » ; sinon « poser ».
+        self.assertIn(data['prochaine_action']['cle'], ('poser', 'confirmer_pose'))
         self.assertNotEqual(data['prochaine_action']['geste'], 'demander_acompte')
 
     def test_sans_ventes_voir_valeur_acompte_masquee_et_aucun_geste_argent(self):
@@ -380,6 +382,19 @@ class CarteEtFicheMemeEtapeTests(TestCase):
             prix_vente=Decimal('100'), quantite_stock=0)
         pret = self._avant_pose(True, statut=S.PLANIFIE, date_pose_prevue=demain)
         _pose_avec_technicien(self.company, pret, demain)
+        # ACHT1902 — « poser » suppose la date confirmée par le client ; sans
+        # confirmation, la fiche dit « confirmer la pose » (cas du dessous).
+        from apps.installations import confirmation_pose
+        from apps.installations.models import ReponseDatePose
+        a_confirmer = self._avant_pose(True, statut=S.PLANIFIE, date_pose_prevue=demain)
+        _pose_avec_technicien(self.company, a_confirmer, demain)
+        confirmation_pose.enregistrer_reponse(
+            pret, demain, canal=ReponseDatePose.Canal.TELEPHONE, par=self.user)
+        carte, fiche = self._carte_et_fiche(a_confirmer)
+        self.assertEqual(carte, {'niveau': 'tout_va_bien', 'libelle': f'Pose prévue le {jour}'})
+        self.assertEqual(fiche['cle'], 'confirmer_pose')
+        self.assertTrue(fiche['libelle'].startswith('Confirmer la pose avec '), fiche)
+        self.assertIn("n'a pas encore confirmé", fiche['detail'])
         non_facture = _receptionne_vendu(self.company, self.user)[0]
         impaye, devis, client = _receptionne_vendu(self.company, self.user)
         _facture_tout(self.company, devis, client)

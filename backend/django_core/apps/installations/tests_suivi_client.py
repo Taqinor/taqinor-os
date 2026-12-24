@@ -373,6 +373,41 @@ class ConfirmationDatePoseTests(TestCase):
         self.assertIsNone(confirmation_pose.date_a_confirmer(self.inst))
         self.assertFalse(ReponseDatePose.objects.exists())
 
+    # ── le technicien affecté lit, sans droit d'écrire ───────────────────
+    def test_le_technicien_affecte_lit_la_confirmation_sans_pouvoir_cocher(self):
+        r = _auth(self.technicien).get(self._url())
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual((r.json()['etat'], r.json()['peut_confirmer']), ('a_confirmer', False))
+        r = _auth(self.technicien).post(
+            self._url(), {'date': self.jour_pose.isoformat()}, format='json')
+        self.assertEqual(r.status_code, 403, r.content)
+        self.assertFalse(ReponseDatePose.objects.exists())
+
+    def test_le_technicien_affecte_lit_les_photos_du_chantier_sans_relire(self):
+        r = _auth(self.technicien).get(f'{BASE}{self.inst.pk}/photos-client/')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual((r.json()['peut_relire'], r.json()['photos']), (False, []))
+
+    def test_un_technicien_sans_intervention_sur_le_chantier_recoit_404(self):
+        etranger = self._user('Technicien', 'Karim', 'Saidi')
+        self.assertEqual(_auth(etranger).get(self._url()).status_code, 404)
+
+    # ── prochaine action : confirmer la pose ─────────────────────────────
+    def test_prochaine_action_confirmer_la_pose_tant_que_le_client_n_a_pas_confirme(self):
+        from apps.installations.prochaine_action import _action_de_pose
+        jour = self.jour_pose
+        action = _action_de_pose(self.inst, jour, {'etat': 'a_confirmer'}, True)
+        self.assertEqual(action['cle'], 'confirmer_pose')
+        self.assertEqual(action['libelle'], 'Confirmer la pose avec Youssef Bennani')
+        self.assertIn("n'a pas encore confirmé", action['detail'])
+        proposee = jour + timedelta(days=5)
+        action = _action_de_pose(self.inst, jour, {
+            'etat': 'autre_date_proposee', 'date_proposee': proposee.isoformat()}, True)
+        self.assertEqual(action['cle'], 'confirmer_pose')
+        self.assertIn('le client propose plutôt le', action['detail'])
+        for confirmation in ({'etat': 'confirmee'}, None):
+            self.assertEqual(_action_de_pose(self.inst, jour, confirmation, True)['cle'], 'poser')
+
     # ── critique du lot 3 ────────────────────────────────────────────────
     def _etat(self):
         return _auth(self.directeur).get(self._url()).json()['etat']
@@ -656,7 +691,8 @@ class PhotosClientTests(TestCase):
         self.assertEqual(r.status_code, 400, r.content)  # plus de 3 identifiants
         self.assertIn('photos', r.json())
         r = self._choisir([photos[0].pk, photos[0].pk])
-        self.assertEqual(r.status_code, 400, r.content)  # doublon
+        self.assertEqual(r.status_code, 200, r.content)  # citée deux fois = une fois
+        self.assertEqual(PhotoClient.objects.count(), 1)
         self.assertEqual(self._choisir([photos[0].pk]).status_code, 200)
         choisie = PhotoClient.objects.get()
         self.assertEqual(self._relire(choisie.pk, 'accepter').status_code, 200)
