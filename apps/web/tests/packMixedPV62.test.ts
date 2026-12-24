@@ -12,6 +12,9 @@ import { PANEL2_LONG_M, PANEL2_SHORT_M, PERIMETER_SETBACK_M } from '../src/lib/r
 import { betterLive, solveLive } from '../src/lib/estimatorBrainV7';
 import { obstacleRing, type Obstacle } from '../src/lib/obstacles';
 import { type LngLat } from '../src/lib/roof';
+import { fineGridMatrixV6 } from '../src/lib/estimatorBrainV6';
+import { pickVariantCards } from '../src/scripts/roofPro11/optimizer';
+import { phraseCouvertureMax } from '../src/scripts/roofPro11/cibleProduction';
 
 const DEG2RAD = Math.PI / 180;
 const DEG2M = DEG2RAD * 6378137;
@@ -440,4 +443,19 @@ describe('pose par ailes d’un L ou d’un T', () => {
     expect(plat).toBeGreaterThan(0);
     expect(pente).toBeGreaterThan(0);
   }, 120000);
+
+  it('D4 — un contour rentrant : la matrice n’annonce aucun « maximum » que le résultat dépasse', () => {
+    const l16: Pt[] = [[16, 14], [0, 14], [0, 6], [7, 6], [7, 0], [16, 0]];
+    const pts = l16.map(([x, y]): Pt => [-x, -y]);
+    const auto = solveLive(geo(pts), LAT, 100000, [], {}).winner;
+    const res = fineGridMatrixV6(geo(pts), LAT, 100000, []);
+    const carte = pickVariantCards(res).find((c) => c.id === 'south-max');
+    expect(Math.max(...res.rows.map((r) => r.fitCount)), 'la forme doit dépasser la matrice').toBeLessThan(auto.placedCount);
+    expect(carte).toBeUndefined();
+    expect(phraseCouvertureMax(res)).toBeNull();
+    // Un rectangle garde sa carte et sa phrase.
+    const rect = fineGridMatrixV6(geo([[0, 0], [10, 0], [10, 7], [0, 7]]), LAT, 100000, []);
+    expect(pickVariantCards(rect).some((c) => c.id === 'south-max')).toBe(true);
+    expect(phraseCouvertureMax(rect)).not.toBeNull();
+  });
 });

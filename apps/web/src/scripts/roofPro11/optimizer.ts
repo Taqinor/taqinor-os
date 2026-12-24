@@ -199,7 +199,7 @@ export function pickVariantCards(result: MatrixV6Result | null | undefined, cibl
     {
       id: 'south-max',
       // Densité = le plus de panneaux qui TIENNENT (fitCount, pas le nombre posé, plafonné au besoin). À égalité, le plus productif.
-      row: pick((r) => r.family === 'south', (r) => r.fitCount),
+      row: result?.maxInconnu ? null : pick((r) => r.family === 'south', (r) => r.fitCount), // lot 69 — sur un contour rentrant, aucune ligne n’est le maximum
       reason: (r) => phraseDensiteMax({ ...r, placedCount: r.fitCount }), // lot 66 — la carte dit et pose ce qui TIENT : un seul nombre (ACAL1919)
     },
     {
