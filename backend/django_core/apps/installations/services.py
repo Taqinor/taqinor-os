@@ -2854,8 +2854,10 @@ def lever_reserve_chantier(reserve, user, *, resolution=''):
 
     from . import activity
     from .models import Reserve
+    from .selectors_recette import refuser_reserve_retiree
     with transaction.atomic():  # ACSV40 — relue sous verrou : jamais levée deux fois
-        verrou = Reserve.objects.select_for_update().get(pk=reserve.pk)
+        verrou = refuser_reserve_retiree(
+            Reserve.objects.select_for_update().get(pk=reserve.pk), 'levée')
         if verrou.statut == Reserve.Statut.RESOLUE:
             from core.conflit_etat import ConflitEtat
             raise ConflitEtat(f'Réserve déjà levée le {timezone.localtime(verrou.resolue_le):%d/%m/%Y}.'

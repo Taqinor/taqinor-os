@@ -1877,7 +1877,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
     def modifier_reserve(self, request, pk=None):
         """F16 — édite une réserve (description, assignee). Corps : reserve, ..."""
         interv = self.get_object()
-        reserve = interv.reserves.filter(id=oa.id_ou_none(request.data.get('reserve'))).first()
+        reserve = intervention_liens.reserve_en_vigueur(interv, request.data.get('reserve'), 'modification')
         if reserve is None:
             return Response({'detail': 'Réserve inconnue.'},
                             status=oa.statut_inconnu(request.data.get('reserve')))
@@ -1906,7 +1906,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         """F16 — résout (ou ré-ouvre) une réserve. Corps : reserve, resolution,
         [statut]."""
         interv = self.get_object()
-        reserve = interv.reserves.filter(id=oa.id_ou_none(request.data.get('reserve'))).first()
+        reserve = intervention_liens.reserve_en_vigueur(interv, request.data.get('reserve'), 'changement de statut')
         if reserve is None:
             return Response({'detail': 'Réserve inconnue.'},
                             status=oa.statut_inconnu(request.data.get('reserve')))

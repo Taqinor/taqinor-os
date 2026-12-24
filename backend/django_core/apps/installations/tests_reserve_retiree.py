@@ -125,6 +125,41 @@ class ReserveRetireeTests(TestCase):
             with self.subTest(module=chemin.name):
                 self.assertIsNone(motif.search(chemin.read_text(encoding='utf-8')))
 
+    # ── Les gestes ──────────────────────────────────────────────────────────
+    def test_lever_refuse(self):
+        reserve = self._reserve()
+        self._refuse(self.api.post(f'{self.chantier}/reserves/{reserve.id}/lever/',
+                                   {}, format='json'), 'levée')
+        reserve.refresh_from_db()
+        self.assertEqual(reserve.statut, Reserve.Statut.OUVERTE)
+
+    def test_resoudre_et_rouvrir_refuses(self):
+        reserve = self._reserve(statut=Reserve.Statut.RESOLUE)
+        for statut in ('resolue', 'ouverte'):
+            with self.subTest(statut=statut):
+                self._refuse(self.api.post(
+                    f'{self.iv}/resoudre-reserve/',
+                    {'reserve': reserve.id, 'statut': statut}, format='json'),
+                    'changement de statut')
+        reserve.refresh_from_db()
+        self.assertEqual(reserve.statut, Reserve.Statut.RESOLUE)
+
+    def test_modifier_refuse(self):
+        reserve = self._reserve()
+        self._refuse(self.api.post(
+            f'{self.iv}/modifier-reserve/',
+            {'reserve': reserve.id, 'description': 'Autre'}, format='json'), 'modification')
+        reserve.refresh_from_db()
+        self.assertEqual(reserve.description, 'Rayure sur le cadre')
+
+    def test_devis_de_reparation_refuse(self):
+        from apps.ventes.models import Devis
+        reserve = self._reserve()
+        self._refuse(self.api.post(
+            f'{self.iv}/generer-devis-reserve/', {'reserve': reserve.id}, format='json'),
+            'devis de réparation')
+        self.assertFalse(Devis.objects.filter(company=self.company).exists())
+
     def test_ticket_resolu_ne_leve_pas_une_reserve_retiree(self):
         """Les autres réserves du ticket sont levées, la retirée reste intacte."""
         from apps.installations.receivers import _lever_reserves_on_ticket_resolu
