@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
-import { screen, cleanup, waitFor } from '@testing-library/react'
+import { screen, cleanup, waitFor, within } from '@testing-library/react'
 import { renderInstallationDetail } from '../../test/installationDetailHarness'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 import userEvent from '@testing-library/user-event'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
+import { demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable, messageDuRefus } from '../../lib/passeOutre'
 
 /* ============================================================================
    CHT22 — Un seul niveau de qualité pour changer le statut.
@@ -111,6 +112,127 @@ describe('InstallationDetail — ACHT1500 saut d’étapes', () => {
     await user.click(await screen.findByRole('button', { name: 'Marquer réceptionné' }))
     expect(await screen.findByText(RAISON)).toBeInTheDocument()
     expect(screen.queryByText(/Passage à « Réceptionné » impossible/)).toBeNull()
+  })
+})
+
+/* APOD12 — le Directeur répond « Annuler » au dialogue commun du passe-outre : le 409 marqué
+   revient tel quel à l'écran, qui ne dit RIEN (ni bandeau ni toast) ; la saisie est gardée.
+   Le faux d'API rejoue ce que fait l'intercepteur de `api/axios.js` avec les vraies fonctions de
+   `lib/passeOutre.js` : le dialogue cliqué ici est le dialogue commun, branché par le harnais. */
+describe('InstallationDetail — APOD12 Annuler du passe-outre', () => {
+  const directeur = { role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] }
+  const MARQUE = { detail: 'Ce chantier est clôturé.', code: 'chantier_cloture', passe_outre: 'directeur' }
+  const refus = (data) => ({ config: {}, response: { status: 409, data } })
+  // Le serveur : 409 marqué sans l'en-tête, chantier servi après « Passer outre ».
+  const serveurMarque = (corps, servi) => installationsApi.updateInstallation.mockImplementation(async () => {
+    const erreur = refus(corps)
+    if (estRefusFranchissable(erreur)
+        && await demanderPasseOutre(messageDuRefus(erreur), effetDuPasseOutre(erreur))) return { data: servi }
+    throw erreur
+  })
+  const repondre = async (user, corps, bouton) => {
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite).toHaveTextContent(corps.detail)
+    await user.click(within(boite).getByRole('button', { name: bouton }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Mettre à jour' })).toBeEnabled())
+  }
+  // `vi.clearAllMocks` garde une implémentation posée : on rend celle du fichier.
+  afterEach(() => installationsApi.updateInstallation
+    .mockImplementation(() => Promise.reject({ response: { data: { statut: [RAISON] } } })))
+  const aucunRefus = (corps) => {
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByTestId('ch6-blocked-reasons')).toBeNull()
+    expect(screen.queryByText(corps.statut[0])).toBeNull()
+  }
+
+  it('saut d’étapes (exemple du contrat) : Annuler ne laisse aucun refus, Passer outre enregistre', async () => {
+    const user = userEvent.setup()
+    const corps = exempleContrat('installations', 'chantier_changer_statut', 'exemple')
+    expect(corps.statut).toHaveLength(1)
+    expect(corps.passe_outre).toBe('directeur')
+    serveurMarque(corps, { id: 821, statut: 'installe' })
+    renderInstallationDetail({ id: 821, reference: 'CH-821', statut: 'signe', annule: false }, directeur)
+    await user.selectOptions(await screen.findByLabelText('Statut'), 'installe')
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    await repondre(user, corps, 'Annuler')
+    aucunRefus(corps)
+    // Refus annulé : le champ revient au statut du chantier, il se rechoisit pour passer outre.
+    expect(screen.getByLabelText('Statut')).toHaveValue('signe')
+    expect(installationsApi.updateInstallation).toHaveBeenCalledTimes(1)
+    await user.selectOptions(screen.getByLabelText('Statut'), 'installe')
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    await repondre(user, corps, 'Passer outre')
+    aucunRefus(corps)
+    expect(installationsApi.updateInstallation).toHaveBeenCalledTimes(2)
+    expect(installationsApi.updateInstallation).toHaveBeenLastCalledWith(821, { statut: 'installe' })
+  })
+
+  it('réouverture d’un chantier clôturé : Annuler ne dit pas au Directeur « seul un Directeur… », le motif reste en vue', async () => {
+    const user = userEvent.setup()
+    // Aucun exemple de contrat pour ce refus : corps de `serializers_gel_cloture.py::garder_reouverture`.
+    const phrase = 'Ce chantier est CLÔTURÉ : seul un Directeur peut le rouvrir.'
+    const corps = { detail: phrase, statut: [phrase], passe_outre: 'directeur',
+      passe_outre_effet: 'Le chantier clôturé CH-823 sera rouvert.' }
+    const sansMotif = { statut: ['Réouverture refusée : un motif de réouverture est obligatoire.'] }
+    installationsApi.updateInstallation.mockRejectedValueOnce(refus(sansMotif))
+    renderInstallationDetail({ id: 823, reference: 'CH-823', statut: 'cloture', annule: false }, directeur)
+    await user.selectOptions(await screen.findByLabelText('Statut'), 'receptionne')
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    await user.type(await screen.findByLabelText('Motif de réouverture (Directeur)'), 'Erreur de clôture')
+    serveurMarque(corps, { id: 823, statut: 'receptionne' })
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    await repondre(user, corps, 'Annuler')
+    aucunRefus(corps)
+    expect(screen.queryByText(sansMotif.statut[0])).toBeNull()
+    expect(screen.getByLabelText('Motif de réouverture (Directeur)')).toHaveValue('Erreur de clôture')
+    expect(screen.getByLabelText('Statut')).toHaveValue('cloture')
+    await user.selectOptions(screen.getByLabelText('Statut'), 'receptionne')
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    await repondre(user, corps, 'Passer outre')
+    aucunRefus(corps)
+    expect(installationsApi.updateInstallation).toHaveBeenCalledTimes(3)
+    expect(installationsApi.updateInstallation).toHaveBeenLastCalledWith(
+      823, { statut: 'receptionne', motif_reouverture: 'Erreur de clôture' })
+  })
+
+  it('409 marqué sans clé `statut` (champ gelé) : aucun message ; non marqué : message comme avant', async () => {
+    const user = userEvent.setup()
+    installationsApi.updateInstallation.mockRejectedValueOnce(refus(MARQUE))
+    renderInstallationDetail({ id: 824, reference: 'CH-824', statut: 'signe', annule: false }, directeur)
+    await user.type(await screen.findByLabelText('Notes'), 'RAS')
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    await waitFor(() => expect(installationsApi.updateInstallation).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Mettre à jour' })).toBeEnabled())
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByLabelText('Notes')).toHaveValue('RAS')
+    const { passe_outre: _marque, ...sansMarque } = MARQUE
+    installationsApi.updateInstallation.mockRejectedValueOnce(refus(sansMarque))
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(MARQUE.detail)
+  })
+
+  it('« Annuler le chantier », 409 marqué, Annuler : aucun toast ; non marqué : toast comme avant', async () => {
+    const { toast } = await import('../../ui/confirm')
+    const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    installationsApi.annuler = vi.fn()
+      .mockRejectedValueOnce(refus(MARQUE))
+      .mockRejectedValueOnce(refus({ detail: 'Annulation refusée.', code: 'interdit' }))
+    const user = userEvent.setup()
+    renderInstallationDetail({ id: 822, reference: 'CH-822', statut: 'cloture', annule: false }, directeur)
+    const annulerLeChantier = async () => {
+      await user.click((await screen.findAllByRole('button', { name: /Annuler (le|ce) chantier/ }))[0])
+      const boite = await screen.findByRole('alertdialog')
+      await user.click(within(boite).getByRole('button', { name: 'Annuler le chantier' }))
+    }
+    await annulerLeChantier()
+    await waitFor(() => expect(installationsApi.annuler).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(erreur).not.toHaveBeenCalled()
+    await annulerLeChantier()
+    await waitFor(() => expect(erreur).toHaveBeenCalledWith('Annulation refusée.'))
+    erreur.mockRestore()
+    delete installationsApi.annuler
   })
 })
 

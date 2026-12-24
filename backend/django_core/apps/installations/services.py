@@ -14,6 +14,7 @@ from decimal import Decimal
 from apps.ventes.utils.references import create_with_reference
 from core.verrous import sous_verrou
 from .listes_prechargees import relation
+from . import garde_absence
 from .jalon_reception import (
     CLE_RECEPTION_DEFAITE, cle_du_jalon, jalons_non_factures,
     publier_jalon_statut,
@@ -4827,11 +4828,14 @@ def replanifier(intervention, date, motif, user, *, confirme=None,
         intervention.technicien_id = technicien_id
         champs.append('technicien')
     report = nouvelle != ancienne
+    # Planning tour 2 (G1) — jamais sur une équipe absente ce jour-là.
+    franchi = garde_absence.garder_report(intervention, nouvelle) if report else None
     if report:
         intervention.date_prevue = nouvelle
         champs.append('date_prevue')
     if champs:
         intervention.save(update_fields=champs)
+    garde_absence.tracer(intervention, franchi)
     if report:
         enregistrer_report_rdv(
             intervention, ancienne, motif, user, confirme=confirme,

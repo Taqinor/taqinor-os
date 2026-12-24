@@ -223,7 +223,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                 for interv in chantier.interventions.all())
             # ACHT1300 — équipe + résumé matériel de la page, requêtes constantes.
             from ..carte_chantier import cartes_de_la_page
-            self._cartes_chantier = cartes_de_la_page(page)
+            self._cartes_chantier = cartes_de_la_page(page, self.request.user)
         return page
 
     def get_paginated_response(self, data):
@@ -394,7 +394,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         ]:
             return [LectureDuModule()]
         elif self.action in WRITE_ACTIONS + [
-            'noter', 'mise_en_service',
+            'noter', 'mise_en_service', 'lien_whatsapp',
             'annuler', 'reactiver', 'commander_besoin', 'cocher_checklist',
             # NTMOB11 — métadonnées (géoloc/horodatage) d'une photo de checklist.
             'checklist_photo',

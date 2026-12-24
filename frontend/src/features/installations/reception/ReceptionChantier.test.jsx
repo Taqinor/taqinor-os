@@ -147,6 +147,18 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(documentsApi.signerActe).not.toHaveBeenCalled()
   })
 
+  // Jumeau de l'onglet Contrats — l'émission peut réussir AVEC un avertissement du serveur : il se lit à l'écran et reste.
+  it('émission du PV avec `avertissements_geste` : la phrase du serveur est affichée, jamais jetée', async () => {
+    preparer()
+    documentsApi.emettreActe.mockResolvedValue({ data: { avertissements_geste: ["Le PDF du procès-verbal n'a pas pu être rangé dans les documents du chantier."] } })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Faire signer la réception' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuer' }))
+    const phrase = await screen.findByText("Le PDF du procès-verbal n'a pas pu être rangé dans les documents du chantier.")
+    expect(phrase.closest('[role="alert"]')).not.toBeNull()
+    expect(phrase.closest('.ch-reception__signature')).not.toBeNull()
+  })
+
   it('réception signée : « Signée le … par … » à la place de la zone et du bouton doré', async () => {
     const base = dossier().data
     const signe = { data: { ...base, actes: base.actes.map((a) => (a.type === 'pv_reception'
@@ -331,6 +343,27 @@ describe('ACHT1380 — Réception avec le client', () => {
     const dialogue = await screen.findByRole('alertdialog')
     fireEvent.click(within(dialogue).getAllByRole('button').at(-1))
     await waitFor(() => expect(documentsApi.emettreActe).toHaveBeenCalledTimes(1))
+  })
+
+  // Jumeau de l'onglet Contrats (APOD12) — « Annuler » au dialogue du passe-outre : l'intercepteur rend le refus
+  // encore marqué `passe_outre` ; c'est un choix, aucun refus ne reste à l'écran. Un vrai refus, lui, s'affiche.
+  it('ACHT1428 — Directeur qui annule le passe-outre : aucun refus ne reste affiché ; un refus non franchissable s\'affiche', async () => {
+    const detail = 'Le PV de réception ne peut pas encore être émis : le chantier est à l\'étape « Signé » et la pose n\'est pas terminée.'
+    preparer({ inst: chantier({ statut: 'signe' }) })
+    documentsApi.emettreActe.mockRejectedValue({ response: { status: 409, data: { detail, passe_outre: 'directeur' } }, config: {} })
+    monter({ role: 'admin', role_nom: 'Directeur', permissions: ['journal_activite_voir'] })
+    const bouton = await screen.findByRole('button', { name: 'Faire signer la réception' })
+    fireEvent.click(bouton)
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuer' }))
+    await waitFor(() => expect(documentsApi.emettreActe).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(bouton).toBeEnabled())
+    expect(screen.queryByText(/ne peut pas encore être émis/)).toBeNull()
+    expect(document.querySelector('.ch-reception__signature [role="alert"]')).toBeNull()
+    // Le même 409 SANS marque (rejeu refusé, ou autre profil) reste un refus affiché.
+    documentsApi.emettreActe.mockRejectedValue({ response: { status: 409, data: { detail } }, config: {} })
+    fireEvent.click(bouton)
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuer' }))
+    expect(await screen.findByText(/ne peut pas encore être émis/)).toBeInTheDocument()
   })
 
   it('ACHT1428 — réception trop tôt, Responsable : bouton éteint, la phrase dit l\'étape qui manque', async () => {

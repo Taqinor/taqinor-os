@@ -106,5 +106,14 @@
     },
     "action": null,
     "peut_modifier": true
+  },
+  "cles_calculees_a_exposer": {
+    "pourquoi": "Calculées par `carte_chantier.cartes_de_la_page` pour toute la page (une requête chacune), PAS ENCORE servies par la route : `InstallationSerializer` doit les exposer en liste. `reserves_ouvertes` = réserves ouvertes et non retirées, à tout statut, 0 si aucune. `series_onduleur` = n° de série des onduleurs du parc (`sav.Equipement`, ni remplacé ni au rebut), liste vide si aucun n'est saisi. `etat_carte` : « Mise en service aujourd'hui » / « Mise en service prévue le X » pour un chantier installé dont l'intervention de mise en service est datée ; « Livraison du matériel à encaisser » = première tranche due, sans montant, pour qui a `ventes_voir`, sinon « Solde à encaisser ». Valeurs fictives.",
+    "cles": {
+      "reserves_ouvertes": 2,
+      "series_onduleur": [
+        "SN-EXEMPLE-1"
+      ]
+    }
   }
 }

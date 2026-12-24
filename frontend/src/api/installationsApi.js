@@ -43,7 +43,7 @@ const installationsApi = {
   // ACSV4 — annule UNE intervention (motif obligatoire).
   annulerIntervention: (id, motif) => api.post(`/installations/interventions/${id}/annuler/`, { motif }),
   // N4/N9 — checklist d'exécution + saisie de n° de série.
-  getChecklist: (id) => api.get(`/installations/chantiers/${id}/checklist/`),
+  getChecklist: (id, config) => api.get(`/installations/chantiers/${id}/checklist/`, config),
   cocherChecklist: (id, payload) =>
     api.post(`/installations/chantiers/${id}/cocher-checklist/`, payload),
   // NTMOB11 — métadonnées (étape + géoloc/horodatage) d'une photo de
