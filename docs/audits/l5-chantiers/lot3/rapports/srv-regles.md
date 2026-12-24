@@ -406,3 +406,17 @@ Vu sur la pile ff56ad77f1, donc AVANT mon commit « toute chaîne de la réponse
 **Limites dites** : « N » est le rang de la réserve dans l'acte, pas un numéro enregistré (l'acte ne reçoit pas d'identifiant) ; une proposition sans séparateur (« Carrelage fendu retenue 900 DH ») part en entier, la ligne dit alors son numéro ; non vérifié à l'écran ni par la route d'émission.
 
 **Rappel de l'écran des droits (fiche 73, consignes et horaires)** : vu sur une pile antérieure à mes deux derniers commits ; la couverture par le point de passage de la vue est celle de la section précédente. Non rejoué par moi.
+
+## CI rouge (tête 656b1b544f) — suppression réservée au Directeur : appelants et test ancien
+
+**En tête : aucun appelant légitime du produit ne dépend d'une suppression par un autre profil.** Cherché par le code :
+- écran : `frontend/src/features/installations/fiche/GestesIntervention.jsx:32` n'offre « Supprimer » qu'au Directeur (`useEstDirecteur`) ; c'est le seul appelant de `installationsApi.supprimerIntervention`. `installationsApi.deleteIntervention` (l.194) n'a aucun appelant hors tests ;
+- assistant : aucune action de suppression d'intervention dans les `agent_actions.py` ;
+- synchro hors ligne : aucun type d'opération ne supprime une intervention (`field_sync.FIELD_OP_HANDLERS`) ;
+- serveur : aucun `Intervention…delete()` hors de la route.
+La suppression n'est donc laissée ouverte à aucun autre cas.
+
+**Test ancien adapté, sans l'affaiblir** — `apps/installations/tests.py::TestStatusAndMES.test_intervention_edit_and_delete_log_chantier_chatter` : garde la modification et sa ligne au fil ; ajoute le refus 403 `droit_manquant` du Responsable d'origine (rien supprimé, rien noté) ; puis la suppression par le Directeur et sa ligne « Intervention supprimée » au fil. L'intervention n'est ni signée ni validée : la règle n'exige ni en-tête ni motif dans ce cas (ils le sont pour une signée ou validée, test `test_t4_…` de `tests_critique_tour3.py`). **Non lancé ici** (base).
+**Autres tests qui suppriment une intervention** : `tests_aud302_destroy_garde.py` et `tests_critique_tour3.py`, déjà adaptés au tour de la règle. Mon premier grep avait manqué `tests.py` (appel écrit sur deux lignes) ; repassé avec un motif sur deux lignes : aucun autre.
+
+**Les deux tests de `tests_p45_montants_reserves` encore rouges sur 656b1b544f** : cette tête ne contenait PAS mes correctifs (vérifié : `git merge-base --is-ancestor` répond non pour les deux commits). `test_champs_libres_du_chantier` : commits 3857e16b1d (toute chaîne de la réponse) et 5876b158f4 (point de passage à la vue). `test_n11_…` : commit 3857e16b1d (ligne d'essai hors nomenclature). Ils sont sur la lane depuis ; à juger sur la tête suivante.
