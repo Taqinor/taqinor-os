@@ -33,6 +33,23 @@
       "Saut arrêté à l'étape « Planifié » : Planification refusée : l'acompte de ce devis n'est pas encore encaissé (réglage société « acompte avant planification »). Rien n'a été modifié."
     ]
   },
+  "passage_manuel_sans_bon_envoye": {
+    "tache": "ACHT1531 (Reda 24/12/2026) : le PATCH manuel de « Signé » à « Matériel commandé » exige un bon de commande fournisseur ENVOYÉ de ce chantier (un seul suffit). Sans bon : 409 pour tous, marqué passable outre pour le Directeur (même dialogue commun, même en-tête de rejeu) ; son passe-outre est inscrit au journal d'activité et à l'historique du chantier.",
+    "exemple_409_equipe": {
+      "detail": "Passage à « Matériel commandé » refusé : aucun bon de commande fournisseur de ce chantier n'est envoyé. Créez le bon de commande depuis l'approvisionnement du chantier puis envoyez-le au fournisseur : le chantier passera alors de lui-même à « Matériel commandé ».",
+      "statut": [
+        "Passage à « Matériel commandé » refusé : aucun bon de commande fournisseur de ce chantier n'est envoyé. Créez le bon de commande depuis l'approvisionnement du chantier puis envoyez-le au fournisseur : le chantier passera alors de lui-même à « Matériel commandé »."
+      ]
+    },
+    "exemple_409_directeur": {
+      "detail": "Passage à « Matériel commandé » refusé : aucun bon de commande fournisseur de ce chantier n'est envoyé. Créez le bon de commande depuis l'approvisionnement du chantier puis envoyez-le au fournisseur : le chantier passera alors de lui-même à « Matériel commandé ».",
+      "statut": [
+        "Passage à « Matériel commandé » refusé : aucun bon de commande fournisseur de ce chantier n'est envoyé. Créez le bon de commande depuis l'approvisionnement du chantier puis envoyez-le au fournisseur : le chantier passera alors de lui-même à « Matériel commandé »."
+      ],
+      "passe_outre": "directeur",
+      "passe_outre_effet": "Le chantier passera à « Matériel commandé » sans bon de commande fournisseur envoyé ; ce sera inscrit à l'historique du chantier."
+    }
+  },
   "pv_reception_avant_installe": {
     "tache": "ACHT1428 (Reda 23/12/2026) : le serveur refuse d'émettre le PV de réception avant l'étape « Installé » ; le Directeur passe outre par le même dialogue commun.",
     "regle_servie_par": "apps.installations.regles_etape.raison_pv_reception_avant_installe(installation) : la phrase du refus, ou None à partir de « Installé ». La garde complète (409 marqué pour un Directeur, ligne au journal quand il passe outre) : apps.installations.regles_etape.garder_emission_pv_reception(installation, request).",
