@@ -257,6 +257,41 @@ export function moduleDeDepart(catalogue: CatalogueModules, wattDuDevis?: number
   return duDevis ?? catalogue.choisissables[0] ?? null;
 }
 
+/** Le module que le DOCUMENT déclare : un seul `modules[]`, au watt de son `panelWatt` — sinon aucun. */
+export function moduleDeclare(doc: { modules?: unknown; panelWatt?: unknown } | null | undefined): ModuleDocument | null {
+  const m = Array.isArray(doc?.modules) && doc.modules.length === 1 ? doc.modules[0] as Partial<ModuleDocument> : null;
+  return m?.id && m.pmaxWc === doc?.panelWatt ? m as ModuleDocument : null;
+}
+
+/**
+ * Ce que l'écran doit DIRE des pans DÉJÀ posés, qu'on n'a pas touchés à l'ouverture : un panneau autre que celui que le
+ * dossier déclare (`ids` = ceux qu'un geste peut reposer), ou un panneau supposé quand le dossier n'en déclare aucun.
+ * `panneauDe` rend le module qui fait les chiffres du pan. PURE.
+ */
+export function avisModuleDesPans(
+  pans: readonly { id: string; label?: string; moduleId?: string; moduleChoisi?: boolean; existant?: boolean;
+    geometrieEnregistree?: { count?: number } | null }[],
+  doc: { modules?: unknown; panelWatt?: unknown; zones?: unknown } | null | undefined,
+  panneauDe: (pan: { id: string }) => ModuleDocument,
+): { texte: string; ids: string[] } {
+  const declare = moduleDeclare(doc);
+  const lignes: string[] = [];
+  const ids: string[] = [];
+  const zones = (Array.isArray(doc?.zones) ? doc.zones : []) as { id?: unknown; geometry?: { moduleId?: unknown } }[];
+  if (doc) pans.forEach((p, i) => {
+    if (p.existant || p.moduleChoisi || !(Number(p.geometrieEnregistree?.count) > 0)) return;
+    const pose = panneauDe(p);
+    const nom = p.label || `Pan ${i + 1}`;
+    if (declare && pose.pmaxWc !== declare.pmaxWc) {
+      ids.push(p.id);
+      lignes.push(`${nom} est posé en ${pose.pmaxWc} W, le dossier déclare ${declare.pmaxWc} W.`);
+    } else if (!declare && !(zones.some((z) => z.id === p.id) ? zones.find((z) => z.id === p.id)?.geometry?.moduleId : p.moduleId)) {
+      lignes.push(`${nom} : le dossier ne précise pas le panneau, ${pose.pmaxWc} W supposé.`);
+    }
+  });
+  return { texte: lignes.join(' '), ids };
+}
+
 /**
  * CALX109 — les cotes de pavage d'un module, ou un REFUS qui nomme le champ.
  *

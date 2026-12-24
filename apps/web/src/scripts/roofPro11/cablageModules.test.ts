@@ -534,6 +534,23 @@ describe('ACAL1732 — un choix de panneau s’écrit sur tous les pans', () => 
     expect((12 * MODULE_PAR_DEFAUT_ATELIER.pmaxWc!) / 1000).toBeCloseTo(8.64, 6);
   });
 
+  it('ouverture : le pan posé au 720 W reste, l’écran le dit, et le GESTE le repose avec le panneau du dossier', () => {
+    const areas = [
+      panDeTest('z1', { moduleId: 'produit-1', geometrieEnregistree: { count: 4, panels: [] } as never }),
+      panDeTest('z2', { geometrieEnregistree: { count: 12, panels: [] } as never }),
+    ];
+    const ctx = ctxAvecDom(areas, reponseCatalogue());
+    const declare = reponseCatalogue().modules[0].module;
+    ctx.documentRelu = { modules: [declare], panelWatt: declare.pmaxWc } as never;
+    createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn(), selectArea: vi.fn() });
+    const avis = document.getElementById('rp9-pan-module-ecart')!;
+    expect(avis.hidden).toBe(false);
+    expect(avis.textContent).toContain(`est posé en 720 W, le dossier déclare ${declare.pmaxWc} W.`);
+    expect(areas[1].moduleId).toBeUndefined();
+    document.getElementById('rp9-pan-module-reposer')!.click();
+    expect(areas.map((p) => p.moduleId)).toEqual(['produit-1', declare.id]);
+  });
+
   // Lot 73 (f) — deux pans posés, le pan 1 quitté sans pose enregistrée : le document l'émet depuis son plan de rendu
   // (7 panneaux) ; le tableau disait « à calculer » et son total ignorait ces 7 panneaux.
   it('Lot 73 (f) — un pan non actif posé par son plan de rendu : sa ligne et le total du tableau suivent le document', () => {

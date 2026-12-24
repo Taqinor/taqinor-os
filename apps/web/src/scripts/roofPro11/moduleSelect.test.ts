@@ -54,6 +54,7 @@ import { type Ctx } from './context';
 import { type AreaRecord } from './types';
 import { panDeTest } from './harnaisAtelier';
 import { poserModuleDeDepart } from './zones';
+import { avisModuleDesPans } from './moduleSelect';
 
 /** L'échantillon de contrat, LU dans le dépôt (jamais recopié ici). */
 const CONTRAT = JSON.parse(readFileSync(fileURLToPath(new URL(
@@ -644,21 +645,47 @@ describe('ACAL721 — sousChaines de la fiche et bandes d’accès solaire du pa
 const m710Document = { id: 'produit-7', produitId: 7, libelle: 'Module 710 W', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 33, poidsKg: 38, pmaxWc: 710, source: 'fiche' as const };
 
 describe('poserModuleDeDepart — le module déclaré au document', () => {
-  it('le module que le DOCUMENT déclare vaut pour tous ses pans non choisis : un seul watt', () => {
-    const m715 = { ...m710Document, id: 'produit-8', pmaxWc: 715 };
-    const poser = (pans: AreaRecord[], zones: unknown[], modules: (typeof m710Document)[]) =>
-      poserModuleDeDepart(pans, zones as never, m715, { modules, panelWatt: modules[0].pmaxWc });
-    // 853 : un pan posé sans module, à côté d'un pan au 715 W déclaré (il comptait 720 Wc : 8,61 pour 8,58).
-    const mixte = [panDeTest('area-2', { moduleId: 'produit-8' }), panDeTest('area-3')];
-    poser(mixte, [{ id: 'area-2', geometry: { moduleId: 'produit-8', count: 7 } }, { id: 'area-3', geometry: { count: 5 } }], [m715]);
-    expect(mixte.map((p) => p.moduleId)).toEqual(['produit-8', 'produit-8']);
-    // 780 : le pan désigne le 715 W jamais choisi, le document déclare le 710 W.
-    const contredit = [panDeTest('area-2', { moduleId: 'produit-8' })];
-    poser(contredit, [{ id: 'area-2', geometry: { moduleId: 'produit-8', count: 16 } }], [m710Document]);
-    expect(contredit[0].moduleId).toBe('produit-7');
-    // Aucun moduleId au pan : le document passe avant le départ de la société ; un module CHOISI reste.
+  const m715 = { ...m710Document, id: 'produit-8', pmaxWc: 715 };
+  const zone = (id: string, count = 0, watt = 0, moduleId?: string) => ({ id, geometry: { count, kwc: (count * watt) / 1000, ...(moduleId ? { moduleId } : {}) } });
+  const poser = (pans: AreaRecord[], zones: unknown[], modules: (typeof m710Document)[]) =>
+    poserModuleDeDepart(pans, zones as never, m715, { modules, panelWatt: modules[0].pmaxWc });
+
+  it('un pan PAS ENCORE posé prend le module déclaré ; un module CHOISI reste', () => {
     const nu = [panDeTest('area-1'), panDeTest('area-2', { moduleId: 'produit-9', ...{ moduleChoisi: true } } as Partial<AreaRecord>)];
-    poser(nu, [{ id: 'area-1' }, { id: 'area-2' }], [m710Document]);
+    poser(nu, [zone('area-1'), zone('area-2')], [m710Document]);
     expect(nu.map((p) => p.moduleId)).toEqual(['produit-7', 'produit-9']);
+  });
+
+  it('780 : le pan désigne le 715 W avec lequel rien n’est posé (11,36 kWc = 16 × 710) : le 710 W déclaré', () => {
+    const pans = [panDeTest('area-2', { moduleId: 'produit-8' })];
+    poser(pans, [zone('area-2', 16, 710, 'produit-8')], [m710Document]);
+    expect(pans[0].moduleId).toBe('produit-7');
+  });
+
+  it('un pan DÉJÀ posé avec un autre panneau ne change pas à l’ouverture : 853, 715+720, 710 absent de modules[]', () => {
+    const relire = (zones: ReturnType<typeof zone>[], ids: (string | undefined)[]) => {
+      const pans = zones.map((z, i) => panDeTest(z.id, ids[i] ? { moduleId: ids[i] } : {}));
+      poser(pans, zones, [m715]);
+      return pans.map((p) => p.moduleId);
+    };
+    expect(relire([zone('a', 7, 715), zone('b', 5, 720)], ['produit-8', undefined])).toEqual(['produit-8', undefined]);
+    expect(relire([zone('a', 12, 715), zone('b', 4, 720)], ['produit-8', undefined])).toEqual(['produit-8', undefined]);
+    expect(relire([zone('a', 7, 715), zone('b', 5, 710)], ['produit-8', 'produit-7'])).toEqual(['produit-8', 'produit-7']);
+  });
+
+  it('l’avis dit le pan posé autrement que le dossier, ou le panneau supposé quand le dossier n’en déclare aucun', () => {
+    const pose = (id: string, moduleId?: string) => ({ id, label: id, moduleId, geometrieEnregistree: { count: 5 } });
+    const de = (w: number) => () => ({ ...m710Document, pmaxWc: w });
+    expect(avisModuleDesPans([pose('Toit nord')], { modules: [m715], panelWatt: 715 }, de(720)))
+      .toEqual({ texte: 'Toit nord est posé en 720 W, le dossier déclare 715 W.', ids: ['Toit nord'] });
+    expect(avisModuleDesPans([pose('Toit nord', 'produit-8')], { modules: [m715], panelWatt: 715 }, de(715)).texte).toBe('');
+    expect(avisModuleDesPans([pose('Toit sud')], { panelWatt: 720 }, de(720)))
+      .toEqual({ texte: 'Toit sud : le dossier ne précise pas le panneau, 720 W supposé.', ids: [] });
+    // à la relecture, le pan posé a déjà reçu le module de départ (ACAL1273) : c'est le DOCUMENT qui dit qu'il est supposé.
+    const muet = (moduleId?: string) => ({ panelWatt: 720, zones: [{ id: 'Toit sud', geometry: { count: 5, moduleId } }] });
+    expect(avisModuleDesPans([pose('Toit sud', 'produit-7')], muet(), de(710)).texte)
+      .toBe('Toit sud : le dossier ne précise pas le panneau, 710 W supposé.');
+    expect(avisModuleDesPans([pose('Toit sud', 'produit-7')], muet('produit-7'), de(710)).texte).toBe('');
+    expect(avisModuleDesPans([pose('Toit sud')], null, de(720)).texte).toBe(''); // étude neuve : rien à comparer
   });
 });

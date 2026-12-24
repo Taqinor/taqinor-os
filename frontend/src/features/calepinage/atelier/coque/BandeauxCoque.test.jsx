@@ -1482,3 +1482,26 @@ describe('M5 — couché, la bulle d’état laisse les boutons de zoom de la ca
     expect(css.slice(debut, css.indexOf('\n}', debut))).toContain(".cal-coque-statut.cal-coque-statut { right: 108px; }")
   })
 })
+
+describe('BandeauAlertes — un pan posé avec un autre panneau que celui du dossier', () => {
+  it('le dit à l’étape Panneaux aussi, et « Reposer » clique le geste du script', async () => {
+    const surGeste = vi.fn()
+    const r = render(
+      <div className="cal-coque" data-etape="panneaux">
+        <BandeauAlertes calepinageId={null} />
+        <div id="rp9-pan-module-ecart" hidden><span id="rp9-pan-module-ecart-texte" />
+          <button type="button" id="rp9-pan-module-reposer" onClick={surGeste} /></div>
+      </div>)
+    expect(screen.queryByTestId('cal-ecart-module')).toBeNull()
+    const noeud = r.container.querySelector('#rp9-pan-module-ecart')
+    await act(async () => {
+      noeud.querySelector('span').textContent = 'Toit nord est posé en 720 W, le dossier déclare 715 W.'
+      noeud.dataset.reposable = '1'
+      noeud.hidden = false
+      await Promise.resolve()
+    })
+    expect(screen.getByTestId('cal-ecart-module').textContent).toContain('posé en 720 W, le dossier déclare 715 W')
+    fireEvent.click(screen.getByRole('button', { name: 'Reposer avec le panneau du dossier' }))
+    expect(surGeste).toHaveBeenCalledTimes(1)
+  })
+})

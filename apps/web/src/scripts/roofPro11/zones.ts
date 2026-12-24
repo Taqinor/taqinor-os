@@ -50,6 +50,8 @@ import {
   kwcDuPan,
   lireModulesDisponibles,
   moduleDeDepart,
+  moduleDeclare,
+  avisModuleDesPans,
   moduleEffectifDuPan,
   resoudreModuleDuPan,
   type CatalogueModules,
@@ -359,17 +361,24 @@ function poseDuPlanDeRendu(rp: NonNullable<AreaRecord['renderPlan']>): { panels:
 
 /** ACAL1273 — document relu SANS aucun module : le module de départ sur chaque pan (hors installation
  *  existante), donc écrit au premier enregistrement ; un document qui en désigne un reste tel quel.
- *  UN chiffre par valeur : quand le document DÉCLARE un module (un seul `modules[]`, au watt de `panelWatt`), c'est celui que
- *  lisent Documents, rapport, schéma et devis ; il vaut pour tout pan non choisi, sans module ou désignant un absent. */
+ *  Quand le document DÉCLARE un module (`moduleDeclare`), il vaut pour tout pan non choisi et PAS ENCORE posé. Un pan déjà
+ *  posé ne change pas à l'ouverture (son chiffre est peut-être au devis) : il ne prend le module déclaré que si son kWc
+ *  enregistré est déjà celui de ce module ; sinon l'écran le dit et propose de reposer (`avisModuleDesPans`). */
 export function poserModuleDeDepart(
   pans: AreaRecord[],
   zonesDuDocument: readonly { id?: unknown; geometry?: { moduleId?: unknown; count?: unknown } }[] | null | undefined,
   depart: ModuleDocument | null,
   documentRelu?: { modules?: unknown; panelWatt?: unknown } | null,
 ): void {
-  const modules = Array.isArray(documentRelu?.modules) ? documentRelu.modules as Array<Partial<ModuleDocument>> : [];
-  if (modules.length === 1 && modules[0].id && modules[0].pmaxWc === documentRelu?.panelWatt) {
-    for (const p of pans) if (!p.existant && !(p as { moduleChoisi?: boolean }).moduleChoisi) p.moduleId = modules[0].id;
+  const declare = moduleDeclare(documentRelu);
+  if (declare) {
+    const enregistre = new Map((zonesDuDocument ?? []).map((z) => [z.id, z.geometry as { count?: unknown; kwc?: unknown } | undefined]));
+    for (const p of pans) {
+      const geo = enregistre.get(p.id);
+      const n = Number(geo?.count);
+      const autrePose = n > 0 && !(Math.abs((Number(geo?.kwc) * 1000) / n - declare.pmaxWc) < 2.5);
+      if (!p.existant && !(p as PanAuChoix).moduleChoisi && !autrePose) p.moduleId = declare.id;
+    }
     return;
   }
   if ((zonesDuDocument ?? []).some((z) => z?.geometry?.moduleId)) {
@@ -1220,7 +1229,9 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
       `<label class="flex w-full min-w-0 flex-col gap-1" for="rp9-pan-module-select">Module du pan` +
       `<select id="rp9-pan-module-select" class="rp9-input w-full min-w-0">${options}</select></label>` +
       `<span id="rp9-pan-module-mention" class="text-lune-faint"></span>` +
-      `<span id="rp9-pan-module-erreur" class="text-alert-300" role="alert" hidden></span>`;
+      `<span id="rp9-pan-module-erreur" class="text-alert-300" role="alert" hidden></span>` +
+      `<div id="rp9-pan-module-ecart" class="w-full" hidden><span id="rp9-pan-module-ecart-texte"></span> ` +
+      `<button type="button" id="rp9-pan-module-reposer" class="underline">Reposer avec le panneau du dossier</button></div>`;
     areasWindowEl.appendChild(el);
     return el;
   }
@@ -1264,9 +1275,33 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
   /** ACAL574 — après un refus, le sélecteur réaffiche le module RÉEL du pan (la garde de focus de `syncModulePicker` l'en empêche). */
   function remettreSelecteur(a: AreaRecord) { if (moduleSelectEl) moduleSelectEl.value = a.moduleId ?? ''; }
 
+  /** Les pans posés avec un autre panneau que celui du dossier (ou un panneau supposé) : dit, avec le geste. */
+  const avisDuDossier = () => avisModuleDesPans(ctx.areas, ctx.documentRelu, (p) => moduleDuPan(p as AreaRecord) ?? MODULE_PAR_DEFAUT_ATELIER);
+  const ecartEl = document.getElementById('rp9-pan-module-ecart');
+  function syncEcartModule() {
+    if (!ecartEl) return;
+    const { texte, ids } = avisDuDossier();
+    const texteEl = document.getElementById('rp9-pan-module-ecart-texte');
+    if (texteEl && texteEl.textContent !== texte) texteEl.textContent = texte;
+    ecartEl.hidden = !texte;
+    ecartEl.dataset.reposable = ids.length ? '1' : '0';
+    const bouton = document.getElementById('rp9-pan-module-reposer');
+    if (bouton) bouton.hidden = !ids.length;
+  }
+  document.getElementById('rp9-pan-module-reposer')?.addEventListener('click', () => {
+    const declare = moduleDeclare(ctx.documentRelu);
+    const { ids } = avisDuDossier();
+    if (!declare || !ids.length) return;
+    const cotes = cotesDeModule(declare);
+    if (estRefus(cotes)) { direRefusModule(cotes.message); return; }
+    poserSurToutLeToit(declare.id, ctx.areas.filter((p) => ids.includes(p.id)));
+    deps.setStatus?.(`« ${declare.libelle} », le panneau du dossier : les panneaux sont reposés.`);
+  });
+
   /** CALX109 — le sélecteur suit le pan ACTIF ; la mention NOMME ce qui est posé. */
   function syncModulePicker(synthese?: SyntheseModules) {
     if (!modulePickerEl) return;
+    syncEcartModule();
     const a = ctx.activeArea();
     modulePickerEl.hidden = !a;
     if (!a) return;
@@ -1351,16 +1386,16 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
 
   /** ACAL1732 — écrit le panneau choisi (`null` = module par défaut) sur CHAQUE pan du toit hors pan existant (ACAL574),
    *  re-pave le pan actif puis chaque autre pan en le visitant (le geste de « Appliquer ces réglages à… »), un seul ↶. */
-  function poserSurToutLeToit(id: string | null) {
+  function poserSurToutLeToit(id: string | null, cibles = ctx.areas.filter((z) => !z.existant)) {
     ctx.pushWorkshopHistory?.(); // CAL100 — annulable comme le reste de l'atelier
     const actif = ctx.activeAreaId;
-    for (const p of ctx.areas.filter((z) => !z.existant)) {
+    for (const p of cibles) {
       if (id) { p.moduleId = id; (p as PanAuChoix).moduleChoisi = true; } // ACAL913/ACAL1415 — choisi : plus « de départ »
       else { delete p.moduleId; delete (p as PanAuChoix).moduleChoisi; } // ACAL1415 — plus de module désigné, plus de choix
     }
     direRefusModule(null);
-    deps.recalc?.();
-    const autres = ctx.areas.filter((z) => z.id !== actif && !z.existant).map((z) => z.id);
+    if (cibles.some((z) => z.id === actif)) deps.recalc?.();
+    const autres = cibles.filter((z) => z.id !== actif).map((z) => z.id);
     if (deps.selectArea && autres.length) for (const panId of [...autres, actif]) deps.selectArea(panId);
     renderAreasPanel();
   }
