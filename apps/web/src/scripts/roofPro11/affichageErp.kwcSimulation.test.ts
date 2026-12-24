@@ -349,7 +349,7 @@ describe('P08-1 — les autres écarts de pose : inclinaison seule, pan de toit 
   it('toit en pente, pan orienté est à 25° : le chiffre plein sud n’est pas le sien', () => {
     const vu = jouer(30, (ctx, o) => {
       Object.assign(ctx, { roofType: 'pitched', pitchDeg: 25, facingAzimuthDeg: 90 });
-      o.majChiffrage(conception(30) as never);
+      (o as unknown as { majChiffrage: (bloc: unknown) => void }).majChiffrage(conception(30)); // le type Optimizer ne la déclare pas
     });
     expect(vu.servie).toBeNull();
     expect(vu.total).toContain('votre pose orientée est 25°');
