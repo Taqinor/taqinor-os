@@ -65,6 +65,7 @@ vi.mock('../../ui', async (importOriginal) => {
   return { ...actual, toast: { ...actual.toast, success: toasts.success, error: toasts.error } }
 })
 
+import { exempleContrat } from '../../test/fixtures/contractSamples'
 import { SerialsPanel, ConsommationPanel, FichePanel, ReservesPanel } from './InterventionCapturePanels'
 
 const INTERVENTION = { id: 42 }
@@ -303,5 +304,24 @@ describe('ReservesPanel — AERR86 pas de toast local en double', () => {
     expect(toasts.error).not.toHaveBeenCalled()
     expect(outbox.enqueue).not.toHaveBeenCalled()
     expect(saisie).toHaveValue('Câble manquant')
+  })
+})
+
+describe('ReservesPanel — ACHT1528 réserve retirée', () => {
+  it('reste lisible « Retirée » (qui, quand, motif), sans « Résoudre » ; la réserve en vigueur garde le geste', async () => {
+    const retiree = { ...exempleContrat('installations', 'chantier_reserve_retirer'), statut_display: 'Ouverte' }
+    api.getReserves.mockResolvedValue({ data: [
+      retiree, { id: 16, description: 'Câble manquant', statut: 'ouverte', statut_display: 'Ouverte', retrait: null },
+    ] })
+    const { unmount } = render(<ReservesPanel intervention={INTERVENTION} />)
+    expect(await screen.findByText('Retirée le 23/12/2026 par Nadia Berrada · motif : Saisie en double')).toBeInTheDocument()
+    expect(screen.getByText(retiree.description)).toBeInTheDocument()
+    expect(screen.getAllByText('Ouverte')).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Résoudre' })).toHaveLength(1)
+    unmount()
+    api.getReserves.mockResolvedValue({ data: [retiree] })
+    render(<ReservesPanel intervention={INTERVENTION} />)
+    expect(await screen.findByText('Aucune réserve.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Résoudre' })).toBeNull()
   })
 })

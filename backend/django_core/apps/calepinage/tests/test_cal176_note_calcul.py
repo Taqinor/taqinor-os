@@ -200,6 +200,19 @@ class MiseEnPageTest(SimpleTestCase):
         html = _html_de_note_calcul(_construire_note_calcul(donnees, site=SITE))
         self.assertIn('<th>Production annuelle P90</th><td>—</td>', html)
 
+    def test_p102_03_la_chute_de_tension_avec_la_longueur_utilisee(self):
+        self.assertNotIn('Câbles et chutes de tension', self.html)
+        donnees = resultat()
+        cable = {'repere': 'W1', 'designation': 'Liaison DC', 'section_mm2': 6.0, 'longueur_m': 80.0,
+                 'chute_tension_pct': 1.42, 'chute_cible_pct': 1.5, 'chute_max_pct': 3.0, 'conforme': True}
+        # Longueur inconnue : la ligne est omise, jamais « 0,00 % ».
+        donnees['cables'] = [cable, dict(cable, repere='W2', longueur_m=0.0, chute_tension_pct=0.0)]
+        html = _html_de_note_calcul(_construire_note_calcul(donnees, site=SITE))
+        bloc = html.split('Câbles et chutes de tension', 1)[1].split('</table>', 1)[0]
+        for attendu in ('W1', 'Longueur utilisée', '80,0', '1,42'):
+            self.assertIn(attendu, bloc)
+        self.assertNotIn('W2', bloc)
+
     def test_p95_14_jamais_un_tableau_de_pertes_vide(self):
         def html(donnees):
             return _html_de_note_calcul(_construire_note_calcul(donnees, site=SITE))

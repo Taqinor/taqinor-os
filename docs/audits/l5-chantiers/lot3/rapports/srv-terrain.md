@@ -57,3 +57,39 @@ Parti de `git merge --no-ff origin/dev-l5-chantiers-lot3`. Aucun test en base la
 - **« Prêt à poser ? » et prochaine action ignorent la confirmation** : `prochaine_action.py` appartient au lot srv-regles et son contrat `chantier_pret_a_poser.json` est lu par plusieurs écrans ; y ajouter un point change une forme servie que je ne peux pas rejouer sans base. La source est prête : `confirmation_pose.confirmations_date_pose(installations)` (deux requêtes pour une liste).
 - **(8) « jour 2 sur 3 » au premier jour réel** : `selectors_lot.jours_de_pose_par_chantier` compte VOLONTAIREMENT une `date_pose_prevue` antérieure à la première pose comme premier jour (test « pose prévue sur 3 jours dès J-2 » des lots planning et Aujourd'hui). Distinguer « début prévu sans pose ce jour-là » de « date restée en arrière » demande une règle que le code ne porte pas : à décider, puis à corriger dans cette règle partagée.
 - **« Émettre »** : D-CHL5-22 dit que le Technicien émet un acte, version sans montant ; rien à fermer.
+
+## CI de la branche d'intégration et fiche du technicien (suite)
+
+Parti de `git merge --no-ff origin/dev-l5-chantiers-lot3`. Aucun test en base lancé.
+
+- **(1) forme vide** — `68bb3c48` : `DatePosePubliqueView.post` décrit sa réponse et ses erreurs par des sérialiseurs en ligne. `python scripts/check_openapi_shapes.py` → « OK : 0 forme vide ». Mes autres vues neuves : aucune autre signalée par la garde.
+- **(2) api-fuzz, photos citées deux fois** — `563367cd` : une photo citée deux fois compte une fois, plus de 400. Joué hors base : `{'photos': [1, 1, 2]}` → valide, `[1, 2]`.
+- **(3) api-fuzz, `date` absente** — même commit : corps déclaré `ConfirmerDatePoseRequete`, `date` requise (présente au schéma généré). Les autres corps du lot : `photos` requis (0 à 3 entiers), `decision` requise (deux valeurs) ; après validation, tout refus de règle est un 409, jamais un 400. La route publique rend 404 avant de lire le corps pour un jeton inconnu.
+- **Prochaine action** — `54de3e00` : `confirmer_pose`, « Confirmer la pose avec <prénom nom> », détail « Pose du 5 janv. : le client n'a pas encore confirmé. » ; « poser » dès la confirmation ou la pose commencée. Fichier `prochaine_action.py` du lot srv-regles, modifié sur demande ; contrat `chantier_pret_a_poser.json` complété ; un test existant de ce lot accepte désormais `poser` ou `confirmer_pose`. Coût : deux requêtes de plus par liste. Règle jouée hors base ; « Prêt à poser ? » (les quatre points) n'est pas changé.
+- **404 du technicien à l'ouverture d'une fiche** — `563367cd` : ce qu'il a le droit de lire = la confirmation de la date et les photos proposées du chantier où il est affecté à une intervention non annulée. Il reçoit 200, lecture seule (`peut_confirmer` et `peut_relire` à `false`) ; écrire reste 403 ; un technicien sans intervention sur le chantier garde 404.
+- **ACHT1529** : la phrase du refus n'a plus qu'un nom (`droits_intervention.MESSAGE_RESERVE_AU_BUREAU`), la garde de forme refusait l'alias.
+
+Contrôles sur l'ensemble : `flake8`, `check_openapi_shapes`, `lint-imports` (22 tenus), `check_platform`, `check_except_larges`, `check_ownership` → OK. `check_forme_code` → ÉCHEC sur un fichier que ce lot n'a jamais modifié : `selectors.py` (+3 lignes logiques nettes, venues de la réunion des lots).
+
+## Conflit avec l'intégration résolu (suite)
+
+`git merge --no-ff origin/dev-l5-chantiers-lot3` (intégration `3d90cf6e44`), fusion `944b7f6b`. Conflit dans `prochaine_action.py` : la version de l'intégration est gardée entière (étape et phrase par `carte_chantier.etape_utile`, ACHT1512) ; quand l'étape est « poser », la fiche sert « confirmer la pose » tant que le client n'a pas confirmé (ACHT1902). Le test carte / fiche de l'intégration confirme la date de son cas « prêt à poser » et gagne un cas « client pas encore confirmé ». Aucun test en base lancé.
+
+- **Écart restant, dit** : la CARTE d'un chantier prêt mais non confirmé dit toujours « Pose prévue le … » (`carte_chantier.etape_utile`, lot srv-syntheses, non touché) ; seule la FICHE dit « confirmer la pose ». Même étape, deux formulations : à décider si la carte doit le dire aussi.
+- **Alias** : `MESSAGE_INTERVENTION_AU_BUREAU` n'existe plus (retiré au commit d'avant). `python scripts/check_forme_code.py --base origin/main` → « OK — forme du code conforme (C20) » (le constat sur `selectors.py` a disparu avec cette intégration).
+- Contrôles sur l'ensemble après la fusion : `flake8`, `check_openapi_shapes`, `check_api_shapes` (395 routes), `lint-imports` (22 tenus), `makemigrations --check`, `check_platform`, `check_except_larges`, `check_ownership`, `check_action_permission_override` → OK. `check_test_placement` → ÉCHEC sur deux fichiers de test d'écran d'autres lots (`PhotosDuClient.test.jsx`, `etatJournee.test.js`).
+
+## Rejeu de la page publique du client (suite)
+
+Parti de `git merge --no-ff origin/dev-l5-chantiers-lot3`. Aucun test en base lancé ; les tests ajoutés sont dans `tests_suivi_client.py`.
+
+- **C1, nom de famille** : `technicien_nom` = le prénom seul (`suivi_client.nom_public`). Test : la réponse JSON entière ne contient plus le nom de famille. Joué hors base : « Hamza Ouazzani » → « Hamza ».
+- **`duree_jours`** : durée saisie, sinon comptée du début à la fin servis. Joué hors base : 28 → 29 déc. = 2 ; sans dates = `null`.
+- **Date de signature** : même règle que la frise de la fiche (`entete_chantier._date_atteinte` : jalon saisi, sinon journal, sinon création). Une requête de plus par page (lecture du journal).
+- **Visite technique** : ligne « La visite technique est faite. » dans `nouvelles` si une visite réalisée, non annulée, existe sur le lead ; sinon omise. Sélecteur ajouté HORS de mon lot : `apps/visites/selectors_delais.py::date_visite_faite_du_lead` (`visites/selectors.py` est à 1 999 lignes, je n'y ai rien ajouté).
+- **Garanties** : inchangé. La clé `garanties` porte les durées saisies sur le chantier (pose, étanchéité) et reste vide sinon ; je n'ai pas ajouté de ligne de nouvelles, faute de date de départ de garantie à dire. Non vérifié : si le jeu de démonstration en a de saisies.
+- **Civilité et conseiller** : aucun changement de code. `salutation_client.civilite` vient du lead, `null` si elle n'y est pas saisie ; le conseiller est le commercial du lead, `telephone` = le numéro de son compte, `null` s'il n'en a pas. Si la pile montre « Responsable » sans téléphone, c'est la donnée (prénom du compte, numéro non saisi), pas la règle — non vérifié sur la pile, je n'y ai pas accès. Test ajouté sur les deux.
+- **G1** : la réponse du client écrit une note au journal du chantier, donc au fil : « Le client a confirmé la pose du 28 déc. », « Le client propose le 30 déc. au lieu du 28 déc. », « … par téléphone » quand le bureau coche. Rejouée : rien de plus. La ligne du client n'a pas d'auteur (compte nul) : le fil l'affiche avec son libellé neutre d'auteur.
+- **Documents** : le devis signé n'est PAS servi sur la page publique (il porte des prix). `documents` ne contient que les comptes rendus d'intervention publiés ; vide sinon. Dit au contrat.
+
+Contrôles après ces commits : `flake8`, `lint-imports` (22 tenus), `check_api_shapes`, `check_openapi_shapes`, `check_forme_code --base origin/main`, `check_ownership`, `check_platform` → OK.

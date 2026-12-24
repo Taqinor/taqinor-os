@@ -36,6 +36,7 @@ import type { Ctx } from './context';
 import type { AreaRecord } from './types'; // ACAL1412
 import { affectationDesPans, cotesPourPan, estRefus, lireModulesDisponibles } from './moduleSelect'; // ACAL918
 import { PHRASE_CHAMP_A_RECALCULER, versRepereRangees } from './numerotation'; // J1 (lot 25) — la rotation de la demande, réutilisée
+import { partageDuChamp } from './recouvrementPans'; // P102-01
 // CALX124 — la géométrie de placement de CAL89/CAL91 existe et est testée depuis des
 // mois sans qu'aucun fichier applicatif ne l'importe : c'est ICI qu'elle est branchée.
 // On la RÉUTILISE telle quelle — il n'y a pas une seconde formule de placement.
@@ -628,8 +629,9 @@ export function monterAtelierPose(ctx: Ctx, deps: AtelierPoseDeps = {}): Atelier
     const motifEl = racine!.querySelector('[data-pose-motif-plan]') as HTMLElement | null;
     if (motifEl) motifEl.textContent = '';
     if (!demander) return;
-    enAttente = Promise.resolve().then(() => demander(surface)).then(
-      (reponse) => { surface.engine = engineDepuisReponseMoteur(reponse, surface.areaM2); rendreListe(); deps.recalc?.(); deps.rendreSite?.(); },
+    const partage = partageDuChamp(ctx, surface); // P102-01 — un champ au sol laisse vide ce qu'un pan ou un autre champ occupe
+    enAttente = Promise.resolve().then(() => demander(surface, partage)).then(
+      (reponse) => { if (motifEl && partage) motifEl.textContent = partage.phrase; surface.engine = engineDepuisReponseMoteur(reponse, surface.areaM2); rendreListe(); deps.recalc?.(); deps.rendreSite?.(); },
       (e: unknown) => {
         const motif = `Plan du moteur non reçu : ${e instanceof Error && e.message ? e.message : 'le moteur n’a pas répondu'}. La surface est gardée sans plan.`;
         if (motifEl) motifEl.textContent = motif;

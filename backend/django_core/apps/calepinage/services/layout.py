@@ -475,6 +475,14 @@ class DocumentModifie(ValueError):
                 'empreinte_courante': self.empreinte_courante}
 
 
+class SaisiesModifiees(DocumentModifie):
+    """R105-7 — le même refus pour les SAISIES ÉLECTRIQUES : l'entrée a changé depuis la lecture de l'écran.
+    Même code, même corps (contrat ``calepinage_entree_electrique.json``) ; seule la phrase nomme les réglages."""
+
+    message = ("Ces réglages ont été modifiés ailleurs depuis votre ouverture : "
+               "rechargez-les avant d'enregistrer.")
+
+
 #: ACAL316 / ACON9 — LE 428 d'une écriture COMPLÈTE sans jeton If-Match (porte
 #: du module ET portes ventes ``sync-layout`` / ``layout`` d'un devis conçu).
 MESSAGE_JETON_VERSION_MANQUANT = ("Jeton de version manquant : rechargez la "
