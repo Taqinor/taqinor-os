@@ -1885,3 +1885,17 @@ Gestes en mode libre (glisser, dupliquer, copier/coller, symétrie, tourner, sup
 À vérifier pour la branche : parmi les poses « auto » de `main`, 26 documents sur 39 changent à la relecture par la branche (puis 0 chevauchement au repavage) — un document de `main` rouvert n'est donc pas toujours rendu tel quel. Plan 2D (`modulesGeo.ts::panelQuadsLngLat`) non mesuré.
 
 **Conséquence pour `lot69/cloud-banc85`** : elle contient `cloud-pose-en-l-corrige` à `fa8b908389` — donc les défauts 1 et 2, ET le chevauchement du placement libre.
+
+## CONTRE-VÉRIFIÉES (Opus) : `cloud-restes-90-corrige` @ `8bd5598b33` et `cloud-restes-87-corrige` @ `07d9db2243`
+
+### `lot69/cloud-restes-90-corrige` — la correction du banc **PEUT ÊTRE REPRISE** ; mais `restes-90` garde UNE régression de plus face à 85 (A1), pas encore corrigée
+
+- Défaut visé levé : sur `2b75a1ce73` « en cours » reste affiché sans fin ; à la tête : « … rien n'a été rempli » + « Réessayer », qui fait un seul appel puis remplit. 12 fichiers : 140/140 (133/133 sur `2b75a1ce73`, aucune régression). Régressions cherchées et non trouvées : chiffres « Pas à jour » toujours affichés, réponse tardive remplit une fois sans écraser une saisie, réponse d'un ancien lead ignorée. Aucun conflit avec `restes-90` `6ffb9d7dfd`.
+- **A1 — CORRECTION, apportée par `2b75a1ce73` (branche d'origine), non traitée** : `useCompositionEcran.js:181` et `496-530` (`issueRecalcul` / `recalculerDimensionnement`) ne lisent pas `roi.perimee`. Taille calculée pour 2 000 MAD de facture, facture retapée à 5 000, délai dépassé, clic « Recalculer le dimensionnement » → **lignes composées sur l'ancienne étude (4,26 kWc), sans message, et « Pas à jour » disparaît**. Sur 85 : « Le moteur n'a pas pu chiffrer… », rien composé. Gravité moyenne : nombre de panneaux et lignes périmés dans un devis. **Lane du banc à suivre** (après la mise à jour en cours de la branche).
+- Hérités de 85, à traiter avec A1 : (A2) ancienne taille à l'écran + délai ou panne réseau + « Auto-remplir » → compose l'ancienne taille sans message ; (A3) après un délai, un 2ᵉ clic dit « Aucune taille : saisissez la facture » alors qu'elle est saisie ; (A4) changement de lead : la taille du lead précédent reste dans le champ et compose le devis du suivant si son calcul échoue.
+
+### `lot69/cloud-restes-87-corrige` — **NE PEUT PAS en l'état : partielle, il manque un quatrième bandeau** (lane du banc relancée)
+
+- **B1** : `FERMETURE` oublie `BandeauVerrou.jsx:27` (`cal-bandeau-lecture-seule`), monté par `CoqueAtelier.jsx:654` pour une VARIANTE (`?devis=`). Variante + 1 avertissement, à 390 et 360 px : « Lecture seule », « Vous êtes sur une variante… » et « Ouvrir le calepinage principal » sont repliés ; il ne reste que « 2 alertes ».
+- Ce qui est bon, mesuré dans Chromium sur les vrais composants : lecture seule, devis figé directeur, dossier archivé → seul l'avertissement est replié. À 390 / 360 px : texte entier (300 / 270 px), « Réviser » 300 × 44 / 270 × 44, « +1 alerte » 58 × 44, aucun recouvrement ni débordement, règle des 44 px tenue ; à 600, 820, 1 280 et 1 440 px : identique à 85 sur 11 cas. Fusion correcte (`lectureUnique` 64 tests = 62 + 2). 11 fichiers : 634 verts, 6 rouges (les mêmes `Rail.usage` que 85).
+- À trancher : « Devis envoyé » est aussi replié sous 600 px (visible sur 85), nom lu coupé. `56-coque-responsive.css` : 2 193 (85) → 2 226 (fusion) du fait de `restes-87`.
