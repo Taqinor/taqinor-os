@@ -649,7 +649,10 @@ def mettre_a_jour_conception(request, devis_id):
         with transaction.atomic():
             resultat = appliquer_a_la_demande(devis, request.user, total_confirme=corps.get('total_confirme'))
     except ApercuAConfirmer as attente:
-        return Response(attente.corps, status=409)
+        corps = attente.corps
+        return Response({'detail': corps['detail'], 'code': corps['code'],
+                         'ancien_total_ttc': corps['ancien_total_ttc'],
+                         'nouveau_total_ttc': corps['nouveau_total_ttc']}, status=409)
     except MiseAJourRefusee as exc:
         return Response({'detail': str(exc), 'code': 'reviser_le_devis'}, status=409)
     return Response(resultat)

@@ -1809,7 +1809,7 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None, total_confirme=None,
       (substitution en conflit) annule la resynchronisation déjà faite.
     * **Une longueur de câble inhabituelle se confirme sur son total.** Le
       nouveau total n'a pas été montré : ``ApercuAConfirmer``, rien n'est écrit
-      (``domain/cable_dc.exiger_total_confirme`` : ``total_confirme``,
+      (``domain/cable_dc.total_a_confirmer`` : ``total_confirme``,
       ``total_montre``).
     * **La configuration est CONSOMMÉE.** Le devis EST désormais la vérité :
       laisser un marqueur « Ajusté » sur « Recommandé » ferait mentir la carte
@@ -1822,8 +1822,9 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None, total_confirme=None,
     from django.db import transaction
 
     from apps.ventes.domain.modifiabilite import (
-        TAILLE, debut_de_geste_devis, fin_de_geste_devis,
-        passe_outre_deja_accorde, ttc_du_devis, verdict)
+        debut_de_geste_devis, fin_de_geste_devis)
+    from apps.ventes.domain.cable_dc import (
+        refus_du_geste_taille, total_a_confirmer)
     from apps.ventes.domain.pipeline import (
         MODE_RECONCILIER, ORIGINE_RESYNCHRONISATION, IntentionDevis, appliquer)
     from apps.ventes.models import DevisActivity
@@ -1835,17 +1836,8 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None, total_confirme=None,
     # suit (``ApplicationImpossible`` + ``revision_possible``).
     # Passe-outre du directeur (vague 2) — accordé par la vue
     # (``offres-tailles/appliquer``) : relu ici, jamais accordé ici.
-    garde = verdict(devis, TAILLE)
-    if not garde['modifiable'] and not passe_outre_deja_accorde(
-            devis, (TAILLE,)):
-        raise ApplicationImpossible(
-            garde['raison_non_modifiable'] + '.',
-            revision_possible=garde['revision_possible'])
-    from apps.ventes.domain.cable_dc import (
-        exiger_total_confirme, refus_sur_place)
-    parti = refus_sur_place(devis)
-    if parti:
-        raise ApplicationImpossible(parti, revision_possible=True)
+    if refus := refus_du_geste_taille(devis):
+        raise ApplicationImpossible(**refus)
 
     if cle != 'recommande':
         raise ApplicationImpossible(
@@ -1897,9 +1889,9 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None, total_confirme=None,
     panneaux_avant = _compter_panneaux_du_devis(devis)
     modules = int(_num(config.get('batterie_nb_modules'), 0))
     equipements = config.get('equipements') or {}
-    ttc_avant = ttc_du_devis(devis)
 
-    with transaction.atomic():
+    with transaction.atomic(), total_a_confirmer(
+            devis, total_confirme=total_confirme, total_montre=total_montre):
         # QJR557 — sur un ENVOYÉ, l'état vu par le client est capturé AVANT la
         # première écriture du geste entier (resynchro + modules + matériel) ;
         # no-op (None) sur un brouillon.
@@ -1966,9 +1958,6 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None, total_confirme=None,
         # changé ; marqueur ``resync_apres_envoi`` ; statut jamais écrit).
         fin_de_geste_devis(devis, utilisateur, avant=avant_geste,
                            objet='taille')
-        exiger_total_confirme(devis, ttc_avant=ttc_avant,
-                              total_confirme=total_confirme,
-                              total_montre=total_montre)
 
     logger.info(
         'TAILLES: « Recommandé » appliquée au devis %s (%s → %s panneaux, '

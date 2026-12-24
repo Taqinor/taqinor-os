@@ -7,6 +7,7 @@ comptait par paires : un panneau retiré puis remis ne rendait pas le même tota
 La longueur de liaison DC du calepinage lié (tracée ou saisie à l'étape Électrique)
 remplace les 30 m par sens de cette règle ; sans elle, la règle de départ reste.
 """
+from contextlib import contextmanager
 from decimal import Decimal
 
 from .catalogue import (
@@ -92,6 +93,18 @@ def refus_sur_place(devis):
             'avant de l’envoyer.' % devis.reference)
 
 
+def refus_du_geste_taille(devis):
+    """``{'detail', 'revision_possible'}`` quand une taille ne s'applique pas à ce devis : son statut (geste TAILLE,
+    passe-outre du directeur relu, jamais accordé ici), puis :func:`refus_sur_place` ; sinon ``None``."""
+    from .modifiabilite import TAILLE, passe_outre_deja_accorde, verdict
+
+    garde = verdict(devis, TAILLE)
+    if not garde['modifiable'] and not passe_outre_deja_accorde(devis, (TAILLE,)):
+        return {'detail': garde['raison_non_modifiable'] + '.', 'revision_possible': garde['revision_possible']}
+    parti = refus_sur_place(devis)
+    return {'detail': parti, 'revision_possible': True} if parti else None
+
+
 def _cables_suivis(lignes):
     """Les lignes de câble DC que la longueur du calepinage fait bouger : vendues au mètre, quantité non tapée."""
     from .lignes import _classe_ligne
@@ -138,6 +151,17 @@ def exiger_total_confirme(devis, *, ttc_avant, total_confirme=None, total_montre
     ancien, nouveau = quantize_mad(ttc_avant), quantize_mad(ttc_du_devis(devis))
     if nouveau != ancien and (total_confirme is None or quantize_mad(total_confirme) != nouveau):
         raise ApercuAConfirmer(longueur, ancien, nouveau)
+
+
+@contextmanager
+def total_a_confirmer(devis, *, total_confirme=None, total_montre=False):
+    """Entoure un geste, DANS sa transaction : :func:`exiger_total_confirme` à la fin, avec le total d'avant lu à
+    l'entrée."""
+    from .modifiabilite import ttc_du_devis
+
+    ttc_avant = ttc_du_devis(devis)
+    yield
+    exiger_total_confirme(devis, ttc_avant=ttc_avant, total_confirme=total_confirme, total_montre=total_montre)
 
 
 def attente_de_l_apercu(devis, layout, designations, resultat):
