@@ -105,11 +105,13 @@
   font-family: var(--ch-police-titre); font-size: 18px; font-weight: 600; color: var(--ch-texte-1);
 }
 /* ACHT1341 (lot 3, écart 1) — rang du titre : la puce de suivi GPS à droite,
-   sans hauteur ajoutée (elle passe à la ligne seulement si son texte est long). */
+   sans hauteur ajoutée. Rejeu P4 n°1 (6) — elle ne passe JAMAIS à la ligne :
+   GPS refusé, la seconde ligne coupait « Il me manque du matériel ». */
 .chantiers-v2 .ch-journee__h2-rang {
-  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 12px;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 0 12px;
 }
-.chantiers-v2 .ch-journee__h2-rang .ch-journee__gps { margin-left: auto; padding-right: 4px; }
+.chantiers-v2 .ch-journee__h2-rang .ch-journee__h2 { flex: none; }
+.chantiers-v2 .ch-journee__h2-rang .ch-journee__gps { min-width: 0; margin-left: auto; padding-right: 4px; }
 .chantiers-v2 .ch-journee__liste {
   display: flex; flex-direction: column; border-radius: 18px;
   background: var(--ch-surface); box-shadow: var(--ch-ombre-posee);
@@ -178,10 +180,18 @@
   color: var(--ch-texte-1); font-size: 15px; font-weight: 600;
 }
 /* fix-tel S2 — refus dit en clair (hors ligne, sans chantier), jamais un code. */
+/* Rejeu P4 n°1 (6) — la réponse et « Autre demande » tiennent dans les 48 px du
+   bouton qu'elles remplacent ; deux lignes au plus, le texte entier au survol. */
+.chantiers-v2 .ch-journee__manque-rang { display: flex; gap: 8px; height: 48px; }
+.chantiers-v2 .ch-journee__manque-rang .ch-journee__manque { flex: none; padding: 0 12px; font-size: 14px; }
 .chantiers-v2 .ch-journee__info {
-  padding: 10px 14px; border-radius: var(--ch-rayon-tuile);
+  flex: 1; min-width: 0; display: flex; align-items: center;
+  padding: 0 12px; border-radius: var(--ch-rayon-tuile);
   background: var(--ch-surface); border: 1px solid var(--ch-filet);
-  color: var(--ch-texte-1); font-size: 14px;
+  color: var(--ch-texte-1); font-size: 13px; line-height: 17px;
+}
+.chantiers-v2 .ch-journee__info span {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
 /* fin-tel — feuille « Il me manque du matériel » : désignation, quantité,
    note ; aucun champ de prix. Chantier et intervention déjà renseignés. */

@@ -602,6 +602,66 @@ describe('MaJourneePage (ACHT1341)', () => {
     })
   })
 
+  // Rejeu P4 n°1 (6) — l'écran tient en 844 px dans les trois états qui le
+  // faisaient déborder. Les pixels se jugent à l'écran ; ici : la structure
+  // (aucun bloc ajouté dans le flux) et la règle de la feuille.
+  describe('rejeu P4 n°1 (6) — rien ne s’ajoute en hauteur', () => {
+    const regle = (sel) => css.slice(css.indexOf(`${sel} {`)).split('}')[0]
+    const ecran = async (champs = {}) => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      const base = arret(data)
+      installationsApi.getMaTournee.mockResolvedValue({
+        data: { ...base, stops: base.stops.map((s) => ({ ...s, gps_consentement: 'actif', ...champs })) } })
+      const vue = render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+      await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+      return vue
+    }
+    const refuserGps = () => Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { watchPosition: vi.fn((_ok, refus) => { refus({ code: 1 }); return 1 }), clearWatch: vi.fn() } })
+    afterEach(() => { cleanup(); delete navigator.geolocation })
+
+    it('GPS refusé : la puce reste dans le rang du titre, sur une seule ligne', async () => {
+      refuserGps()
+      await ecran()
+      const puce = await screen.findByTestId('gps-suivi-puce')
+      await waitFor(() => expect(puce).toHaveTextContent('GPS refusé'))
+      expect(puce.closest('.ch-journee__h2-rang')).not.toBeNull()
+      expect(puce).toHaveClass('whitespace-nowrap')
+      expect(puce).not.toHaveClass('flex-wrap')
+      expect(puce.getAttribute('title')).toContain('autorisez la géolocalisation')
+      expect(regle('.chantiers-v2 .ch-journee__h2-rang')).toMatch(/flex-wrap: nowrap/)
+    })
+
+    it('manque envoyé : la réponse remplace le bouton, à la même hauteur ; « Autre demande » rouvre la feuille', async () => {
+      installationsApi.createDemandeAchat.mockResolvedValue({ data: { id: 41 } })
+      installationsApi.createDemandeAchatLigne.mockResolvedValue({ data: { id: 1 } })
+      installationsApi.soumettreDemandeAchat.mockResolvedValue({ data: {} })
+      const { container } = await ecran()
+      const enfants = () => container.querySelector('.ch-journee').children.length
+      const avant = enfants()
+      await userEvent.click(screen.getByRole('button', { name: /Il me manque du matériel/ }))
+      const feuille = await screen.findByRole('dialog', { name: 'Il me manque du matériel' })
+      await userEvent.type(within(feuille).getByRole('textbox', { name: 'Désignation' }), 'Connecteur MC4')
+      await userEvent.click(within(feuille).getByRole('button', { name: /Envoyer la demande/ }))
+      const reponse = await screen.findByText('Demande de matériel envoyée : 1 × Connecteur MC4')
+      expect(enfants()).toBe(avant)
+      const rang = reponse.closest('.ch-journee__manque-rang')
+      expect(regle('.chantiers-v2 .ch-journee__manque-rang')).toMatch(/height: 48px/)
+      await userEvent.click(within(rang).getByRole('button', { name: /autre demande/ }))
+      expect(await screen.findByRole('dialog', { name: 'Il me manque du matériel' })).toBeInTheDocument()
+    })
+
+    it('journée finie, GPS refusé : la puce tient sur une ligne et n’accuse plus le GPS', async () => {
+      refuserGps()
+      await ecran({ retour_depot_le: '2026-12-22T17:42:00Z' })
+      const puce = await screen.findByTestId('gps-suivi-puce')
+      expect(puce).toHaveTextContent('Suivi arrêté')
+      expect(puce).not.toHaveTextContent('GPS refusé')
+      expect(puce).toHaveClass('whitespace-nowrap')
+    })
+  })
+
   // ACHT1521 (lot 3) — la journée finie arrête le suivi de position ; un nouveau
   // départ le lendemain le relance ; un arrêt fini ne prive pas le suivant du sien.
   describe('ACHT1521 — suivi GPS et journée finie', () => {

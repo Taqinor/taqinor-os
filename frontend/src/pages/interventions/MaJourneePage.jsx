@@ -723,7 +723,7 @@ export default function MaJourneePage() {
   const versLeToit = (stop) => navigate(`/ma-journee/sur-le-toit/${stop.id}`)
   const demanderMateriel = (stop) => {
     if (!stop.installation) {
-      setManqueInfo("Cette intervention n'est rattachée à aucun chantier : la demande de matériel se fait depuis un chantier. Prévenez votre responsable.")
+      setManqueInfo("Aucun chantier rattaché à cette intervention : prévenez votre responsable.")
       return
     }
     // fin-tel — feuille basse SUR l'écran (jamais la page bureau et ses
@@ -772,15 +772,22 @@ export default function MaJourneePage() {
       {!loading && (
         <Ensuite demain={demain} aCote={sessionGps && (
           <div className="ch-journee__gps">
-            <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps}
+            <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps} compact
               journeeFinie={suiviTermine(sessionGps)} />
           </div>)} />)}
-      {courant && (
+      {/* Rejeu P4 n°1 (6) — la réponse (envoyée, ou refus en clair) prend la PLACE
+          du bouton, à la même hauteur : l'écran tient toujours en 844 px. */}
+      {courant && (manqueInfo ? (
+        <div className="ch-journee__manque-rang">
+          <p role="status" className="ch-journee__info" title={manqueInfo}><span>{manqueInfo}</span></p>
+          <button type="button" className="ch-journee__manque" onClick={() => demanderMateriel(courant)}
+            aria-label="Il me manque du matériel : autre demande">Autre demande</button>
+        </div>
+      ) : (
         <button type="button" className="ch-journee__manque" onClick={() => demanderMateriel(courant)}>
           <PackageX className="size-5" aria-hidden="true" /> Il me manque du matériel
         </button>
-      )}
-      {courant && manqueInfo && <p role="status" className="ch-journee__info">{manqueInfo}</p>}
+      ))}
       {/* ACHT1342 — sur téléphone, « Fin de journée » (absent de la maquette)
           passe dans « Plus » de la barre du bas : le geste reste joignable. */}
       {courant && !telephone && (
