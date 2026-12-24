@@ -461,6 +461,7 @@ describe('CalepinageList (CAL35)', () => {
     await screen.findByTestId(`cal-vignette-${AVEC_IMAGE.id}`)
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'toit' } })
     expect(await screen.findByRole('alert')).toHaveTextContent('Service indisponible.')
+    expect(screen.getByRole('alert')).toHaveTextContent('La liste affichée n’est pas à jour.')
     expect(screen.getByTestId(`cal-vignette-${AVEC_IMAGE.id}`)).toBeInTheDocument()
     expect(bouton('Suivant')).toBeDisabled()
   })

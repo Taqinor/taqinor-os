@@ -109,6 +109,7 @@ export default function PhotoSiteCalage({ calepinageId: idPropose, documentVivan
   const [enregistrement, setEnregistrement] = useState(false)
   const [message, setMessage] = useState(null)
   const [chargement, setChargement] = useState(true)
+  const [echecLecture, setEchecLecture] = useState(false) // Lot 69 — la dernière lecture des photos a échoué
   // ACAL67 — le document (jeton d'écriture + fond actuel) : l'UNIQUE lecture (hook).
   const doc = useDocumentCalepinage(calepinageId)
 
@@ -142,6 +143,7 @@ export default function PhotoSiteCalage({ calepinageId: idPropose, documentVivan
     ])
       .then(([resPhotos, resDetail, resParametres]) => {
         const liste = resPhotos?.data?.photos ?? []
+        setEchecLecture(false)
         setPhotos(liste)
         setImagerie(resParametres?.data?.imagerie ?? null)
         setContexte(resDetail?.data?.contexte_geographique ?? null)
@@ -152,7 +154,8 @@ export default function PhotoSiteCalage({ calepinageId: idPropose, documentVivan
             : (liste[0]?.id ?? null)
         ))
       })
-      .catch(() => { setPhotos([]); setContexte(null) })
+      // Lot 69 — la dernière lecture reste à l'écran, marquée « pas à jour ».
+      .catch(() => setEchecLecture(true))
       .finally(() => setChargement(false))
   }, [calepinageId])
 
@@ -523,7 +526,16 @@ export default function PhotoSiteCalage({ calepinageId: idPropose, documentVivan
         )}
       </Card>
 
-      {photos.length === 0 && (
+      {echecLecture && (
+        <Card className="mt-3 flex flex-wrap items-center gap-3 p-4 text-sm text-destructive" role="alert">
+          <span>{photos.length
+            ? 'Les photos affichées ne sont pas à jour : la relecture a échoué.'
+            : 'Les photos n’ont pas pu être lues.'}</span>
+          <Button type="button" size="sm" variant="outline" onClick={recharger}>Réessayer</Button>
+        </Card>
+      )}
+
+      {!echecLecture && photos.length === 0 && (
         <Card className="mt-3 p-4 text-sm text-foreground" data-testid="cal-photo-calage-vide">
           Aucune photo de site n’est encore rattachée à ce calepinage : déposez
           une photo drone/oblique/sol avant de la caler.

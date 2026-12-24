@@ -583,8 +583,10 @@ export default function DossiersReglementaires({ calepinageId }) {
      servi : le démonter effaçait « Dossier généré » et les signalements du
      POST (état local de la carte) avant même qu'ils soient lus. Le spinner
      n'est montré qu'au PREMIER chargement. */
-  if ((loading && !donnees) || error) {
-    return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal196-erreur" />
+  // Lot 69 — une relecture en échec garde les dossiers lus (dit plus bas) ; seul le premier chargement s'efface.
+  if (!donnees && (loading || error)) {
+    return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal196-erreur"
+      onRetry={refetch} />
   }
 
   const dossiers = donnees?.dossiers || []
@@ -602,6 +604,15 @@ export default function DossiersReglementaires({ calepinageId }) {
           {donnees?.gabarits_deposes == null ? '—' : donnees.gabarits_deposes}
         </p>
       </header>
+
+      {error
+        ? (
+          <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
+            <span>Les dossiers affichés ne sont pas à jour : la relecture a échoué.</span>
+            <Button type="button" variant="outline" onClick={refetch}>Réessayer</Button>
+          </div>
+        )
+        : null}
 
       {donnees?.message_aucun_gabarit
         ? (

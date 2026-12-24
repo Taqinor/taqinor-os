@@ -17,14 +17,18 @@ export default function DemarrageRapidePage() {
   const peutApprouver = useHasPermission('calepinage_approuver')
   const [servis, setServis] = useState(null)
   const [relecture, setRelecture] = useState(0)
+  const [echec, setEchec] = useState(false) // Lot 69 — la dernière lecture a échoué
   useEffect(() => {
     let annule = false
     Promise.resolve(calepinageApi.parametres.get())
       .then((res) => {
         const data = res?.data ?? {}
-        if (!annule) setServis({ simulation: data.simulation, electrique_societe: data.electrique_societe })
+        if (annule) return
+        setServis({ simulation: data.simulation, electrique_societe: data.electrique_societe })
+        setEchec(false)
       })
-      .catch(() => { if (!annule) setServis(null) })
+      // Lot 69 — les réglages déjà lus restent à l'écran, marqués « pas à jour ».
+      .catch(() => { if (!annule) setEchec(true) })
     return () => { annule = true }
   }, [relecture])
   return (
@@ -41,6 +45,17 @@ export default function DemarrageRapidePage() {
         <span className="px-1.5 font-semibold" aria-current="page">Démarrage rapide</span>
       </nav>
       <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        {echec && (
+          <div role="alert" className="mb-3 flex flex-wrap items-center gap-3 text-sm text-destructive">
+            <span>{servis
+              ? 'Les réglages affichés ne sont pas à jour : la relecture a échoué.'
+              : 'Les réglages de la société n’ont pas pu être lus.'}</span>
+            <button type="button" onClick={() => setRelecture((n) => n + 1)}
+              className="min-h-11 rounded-md border border-border bg-card px-3 font-semibold text-foreground">
+              Réessayer
+            </button>
+          </div>
+        )}
         <DemarrageRapide reglages={servis} peutApprouver={peutApprouver}
           onChange={() => setRelecture((n) => n + 1)} />
       </main>

@@ -222,3 +222,28 @@ describe('CalepinageList — mode « Comparer » (CALX342)', () => {
     expect(await screen.findByTestId('cal-barre-comparaison')).toBeInTheDocument()
   })
 })
+
+describe('Lot 69 — une lecture de la comparaison en échec ne vide pas le tableau', () => {
+  it('relecture en échec : le tableau reste, « pas à jour » et « Réessayer » relit', async () => {
+    rendre()
+    const grille = await screen.findByRole('grid')
+    mocks.comparerProjets.mockRejectedValueOnce(new Error('panne'))
+    fireEvent.click(within(grille).getByRole('button', {
+      name: `Retirer ${NON_SIMULES[0].titre} de la comparaison`,
+    }))
+    expect(await screen.findByText(/pas à jour/)).toBeInTheDocument()
+    expect(screen.getByRole('grid')).toBeInTheDocument()
+    expect(screen.getByTestId('cal-comparaison-classeur')).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByText(/pas à jour/)).not.toBeInTheDocument())
+    expect(mocks.comparerProjets).toHaveBeenCalledTimes(3)
+  })
+
+  it('première lecture en échec : « Réessayer » relit', async () => {
+    mocks.comparerProjets.mockRejectedValueOnce(new Error('panne'))
+    rendre()
+    fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByRole('grid')).toBeInTheDocument()
+  })
+})

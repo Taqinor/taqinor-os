@@ -639,7 +639,8 @@ export default function CalepinageList() {
 
       {error ? (
         <Card className="flex flex-wrap items-center gap-3 p-4 text-sm text-destructive" role="alert">
-          <span className="flex-1">{error}</span>
+          {/* Lot 69 — la liste déjà lue reste dessous : elle est dite « pas à jour ». */}
+          <span className="flex-1">{lignes.length > 0 ? `La liste affichée n’est pas à jour. ${error}` : error}</span>
           <Button type="button" variant="outline" className="h-11" onClick={() => refetch()}>Réessayer</Button>
         </Card>
       ) : null}

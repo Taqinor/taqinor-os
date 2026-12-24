@@ -578,3 +578,30 @@ describe('DossiersReglementaires — ACAL242', () => {
       .toHaveTextContent('Généré sur une conception périmée')
   })
 })
+
+describe('Lot 69 — une lecture des dossiers en échec ne vide pas l’écran', () => {
+  it('relecture en échec : le contenu reste, « pas à jour » et « Réessayer » relit', async () => {
+    servirGenerable()
+    calepinageApi.calepinages.genererDossier.mockResolvedValue({ data: { dossier: 1, pieces: [], signalements: [] } })
+    rendre()
+    await screen.findByTestId('cal196-ecran')
+    const premier = echantillon('exemple').dossiers[0]
+    calepinageApi.calepinages.dossiersReglementaires.mockRejectedValueOnce(new Error('boum'))
+    await userEvent.click(screen.getByTestId(`cal196-generer-${premier.id}`))
+
+    expect(await screen.findByText(/pas à jour/)).toBeTruthy()
+    expect(screen.getByTestId('cal196-ecran')).toBeTruthy()
+    expect(screen.getByTestId(`calx40-genere-${premier.id}`)).toBeTruthy()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByText(/pas à jour/)).toBeNull())
+  })
+
+  it('première lecture en échec : « Réessayer » relit', async () => {
+    servir('exemple')
+    calepinageApi.calepinages.dossiersReglementaires.mockRejectedValueOnce(new Error('boum'))
+    rendre()
+    await userEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('cal196-ecran')).toBeTruthy()
+  })
+})
