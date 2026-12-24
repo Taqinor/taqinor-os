@@ -1158,6 +1158,19 @@ class ContratLot3FormeTests(SimpleTestCase):
             with mock.patch.object(entete_chantier, 'conseiller_du_chantier', create=True,
                                    return_value={'prenom': saisi, 'telephone': '0600'}):
                 self.assertIsNone(suivi_client._conseiller(None), saisi)
+        # Critique tour 5 (M3) — « Hkarim », l'identifiant recopié en prénom
+        # sur un compte sans nom de famille : aucun prénom ; « Karim Benali »
+        # (identifiant karim.benali) garde le sien.
+        from apps.crm import selectors as crm
+        for prenom, nom, identifiant, attendu in (
+                ('Hkarim', '', 'hkarim', None), ('Hkarim', '', 'hkarim.benali', None),
+                ('Karim', 'Benali', 'karim.benali', 'Karim'), ('Salma', '', 'sidrissi', 'Salma')):
+            compte = SimpleNamespace(first_name=prenom, last_name=nom, username=identifiant, email='')
+            with mock.patch.object(entete_chantier, 'conseiller_du_chantier', create=True,
+                                   return_value={'prenom': prenom, 'telephone': None}), \
+                    mock.patch.object(crm, 'suivi_du_lead', return_value={'commercial': compte}):
+                lu = suivi_client._conseiller(SimpleNamespace(company=1, lead_id=2))
+            self.assertEqual(lu and lu['prenom'], attendu, identifiant)
         compte = SimpleNamespace(first_name='hkarim', username='hkarim.benali', email='')
         self.assertIsNone(suivi_client.nom_public(compte))
         compte.first_name = 'Karim'
