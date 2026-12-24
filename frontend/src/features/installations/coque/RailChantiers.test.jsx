@@ -288,7 +288,9 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/chantiers/61-coque.css'), 'utf8')
     const plein = css.slice(css.indexOf(".chantiers-v2.ch-coque[data-cadre='plein'] {"))
     expect(plein.slice(0, plein.indexOf('}'))).toMatch(/align-self: flex-start;[\s\S]*min-height: 100vh;/)
-    expect(css).toMatch(/body:has\(\.chantiers-v2\.ch-coque\),\s*\.layout-content:has\(\.chantiers-v2\.ch-coque\) \{ background: var\(--ch-fond\); \}/)
+    expect(css).toMatch(/\.chantiers-v2\.ch-coque \{ background: var\(--ch-fond\); \}/)
+    expect(css).toMatch(/\.chantiers-v2\.ch-coque:not\(\[data-cadre='plein'\]\) \{ box-shadow: 0 0 0 100vmax var\(--ch-fond\); \}/)
+    expect(css).not.toMatch(/(body|\.layout-content):has\([^{]*\{ background/)
     expect(css).toMatch(/\.ch-coque \.lp-view-area \{ background: transparent; \}/)
   })
 

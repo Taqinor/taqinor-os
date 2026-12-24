@@ -103,3 +103,34 @@ Feuilles touchées : `60-jetons-v2.css`, `61-coque.css`, `63-tous-les-chantiers.
 
 **Contrôles après fusion** : `src/features/installations` 517 verts ; `src/pages/installations` et `src/pages/interventions` : 617 verts sur 618, le rouge venait de mon nouveau test (corrigé, son fichier rejoué : 22 verts). eslint 0, construction OK, formes d'API, propriété et étapes OK.
 - `check_forme_code` est repassée VERTE avec l'intégration. `check_test_placement` est ROUGE sur 5 fichiers d'autres lots : les 3 déjà cités, plus `fiche/HistoriqueChantier.test.jsx` et `fiche/useConfirmationPose.test.jsx` (lot `fiche`), même remède sur leur tâche cochée.
+
+## Trois rouges de la CI de la PR (tête 40f0268c45)
+
+1. **e2e, `installations.spec.js` (E-INSTALL-2).** La spec vérifie d'abord le refus voulu (409, « aucun bon de
+   commande… », marqué `passe_outre: directeur`), puis avance avec l'en-tête du passe-outre : `demo_admin` est protégé
+   par `seed_demo`, donc Directeur par `init_roles`. Pas suivants relus dans `_raisons_transition` : aucune garde neuve
+   sur `planifie` à `cloture` pour un chantier vide (ACHT1532 ne vise que l'émission du PV, que la spec n'appelle pas).
+   **Non rejouée ici** (pas de serveur) : seule la CI le prouvera.
+2. **Jetons, `60-jetons-v2.css`.** Plus aucun `--ch-fond` sur `body`. Le crème part de la coque : fond en plein cadre,
+   ombre qui remplit le cadre de l'ERP au téléphone. Mesuré sur une page statique (CSS construit) : coque de
+   1440 × 1940 pour une fenêtre de 900 ; au téléphone (390) tout l'écran est crème. Reste : le rebond de défilement,
+   au-delà de la page, montre le fond de l'ERP.
+3. **ADOC38, `check_liste_page1.py`.** Recaler la clé sur `toutRetirer`, comme demandé, fait rougir `check_forme_code`
+   (BASELINE_GROSSIT, même job `stage-names`). À la place : `assignable_users` renvoie toujours une liste simple, donc
+   `InstallationsPage.jsx` lit `r.data` sans `.results`, et l'entrée est retirée du registre. La garde signalait aussi
+   un second site, absent de la demande : `AujourdhuiChantiers.jsx` (`useSources`) ne lisait que la première page du
+   parc. Vrai défaut, corrigé par `lireToutesLesPages`, avec un test sur un numéro de série rendu en page 2.
+
+**À traiter hors de ce lot.** Même garde ACHT1531, même 409 attendu (lu dans le code, non rejoué) dans des specs que la
+CI de la PR ne joue pas, mais que `release-verify.yml` joue : `ci-visite-chantier-reception.spec.js:219` et
+`agricole-chantier-recette.spec.js:202`. Idem pour l'acceptation : `chantiers.spec.js:432, 516, 707`,
+`asav.spec.js:447`, `aerr.spec.js:680`. Correction : l'en-tête `X-Taqinor-Passe-Outre: directeur` sur le seul pas
+`materiel_commande`.
+
+**Encore rouge dans `frontend-static`, hors de ce lot.** `src/mobile-foundation.test.mjs` (MB3, aucun `z-index` en dur)
+refuse `63-tous-les-chantiers.css:19` (`.ch-rail { z-index: 2; }`, commit c2c401b931, déjà dans l'intégration). Le test
+accepte un `calc()` ancré sur le barème : `z-index: calc(var(--z-base) + 2);`. Fichier non modifié ici.
+
+**`check_test_placement`** reste rouge sur 6 fichiers d'autres lots : `tests_reserve_retiree.py`,
+`HistoriqueChantier.test.jsx`, `PhotosDuClient.test.jsx`, `useConfirmationPose.test.jsx`, `etatJournee.test.js`,
+`VueParEtape.menuPlus.test.jsx` (« Nouveau fichier car : » à porter sur une tâche cochée).
