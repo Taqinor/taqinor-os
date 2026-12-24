@@ -515,7 +515,7 @@ def instant_onduleurs_fiche():
 def onduleurs_par_fiche_ouvert(devis) -> bool:
     """Le compte des onduleurs de ce devis (schéma, annexe, page du client)
     écarte-t-il les organes de protection dits par la fiche du produit
-    (``classe_ligne.role_au_compte``) ? Un devis accepté ou signé avant
+    (``compte_onduleurs.role_au_compte``) ? Un devis accepté ou signé avant
     :func:`instant_onduleurs_fiche` garde ce qu'il montrait (D-ACAL-194), par la
     même règle que :func:`schema_textes_entiers_ouvert`."""
     return _ouvert_apres_la_mise_en_service(devis, instant_onduleurs_fiche)

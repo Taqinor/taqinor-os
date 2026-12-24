@@ -1634,7 +1634,7 @@ def _lignes_de_l_option(devis, variante):
 
 def _est_onduleur(ligne):
     from apps.ventes import solar_classification as sc
-    from apps.ventes.domain.classe_ligne import role_au_compte
+    from apps.ventes.domain.compte_onduleurs import role_au_compte
     from core.product_roles import est_onduleur_devis
 
     role = role_au_compte(ligne)
