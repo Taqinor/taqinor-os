@@ -132,6 +132,16 @@ Affirmation corrigée : « HTML français et arabe identique avant et après » 
 
 Vérifié sans défaut par la critique : le drapeau de la page d'accord sur 11 états ; 162 pages fr/ar/en (texte inchangé, boucle finie) ; aucune mutation du résultat servi ; 80 000 essais de triangulation sans régression ; les 4 tests stabilisés ne perdent aucune assertion ; gardes vertes. Non couvert : rendu PDF réel comparé avant/après, copie signée réelle, navigateur.
 
+### Suites complètes sur la tête fusionnée avec la base du lot 75 (24/12)
+
+`apps.ventes`, `apps.calepinage` et `core`, 25 287 tests (hors rendus PDF réels), base locale sans migrations : 16 échecs et 5 erreurs.
+
+- Deux venaient de cette branche, corrigés par 966a0ae106 : la route `resultat/` exigeait `request.user` (un test existant appelle la vue sans utilisateur) ; `test_d_acal_102_phrases_profil_nouveaux_rendus` n'attendait pas le drapeau `page_accord_d_avant` d'un devis signé avant.
+- Un troisième était dû à un changement de phrase fait pendant le lancement (planche par pan), vert depuis.
+- Les 17 autres lignes d'échec (8 modules : heure locale, références d'ensoleillement, tri par titre, migrations, générateurs d'application) sont IDENTIQUES sur la base seule et sur la branche (comparaison exécutée sur un second arbre de travail) ; les empreintes HTML de `test_split_devis_solar` aussi. Ils tiennent à cette machine (pas de migrations, versions de bibliothèques), pas au lot.
+
+Pendant ces suites, des tests existants tentent de joindre le service d'ensoleillement ; le proxy de la session refuse chaque connexion (403), rien ne sort.
+
 Revue des tests du lot : aucun test affaibli trouvé (aucun `skip`, aucune borne relevée, aucun fichier de dette grossi).
 
 Run 51464971777 (tête e363d16df1) : `frontend-vitest-shard (3)` rouge sur `BandeauxCoque.test.jsx` (« calepinage neuf : le rail refuse Panneaux… », 10,7 s puis `data-etape` resté à `toit`) ; vert 3 fois sur 3 en local, corrigé par f81255b76b ; `frontend-lint` rouge par ricochet. Le run est vert à sa deuxième tentative.
