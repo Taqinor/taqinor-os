@@ -12,16 +12,19 @@ const Svg = ({ children, plein = false, taille = 20 }) => (
     strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{children}</svg>
 )
 
-function etatDelai(retard) {
+// `etat` ({ niveau, libelle }) = l'état servi de la carte : « à régler » (rouge
+// dans la liste) n'est jamais « à l'heure » ici.
+function etatDelai(retard, etat) {
   if (!retard || typeof retard.en_retard !== 'boolean') return { texte: `Délai : ${A_RENSEIGNER}`, ton: 'neutre' }
+  if (!retard.en_retard && etat?.niveau === 'a_regler' && etat.libelle) return { texte: etat.libelle, ton: 'retard' }
   if (!retard.en_retard) return { texte: "À l'heure", ton: 'ok' }
   if (!Number.isInteger(retard.jours)) return { texte: 'En retard', ton: 'retard' }
   return { texte: `En retard de ${retard.jours} jour${retard.jours > 1 ? 's' : ''}`, ton: 'retard' }
 }
 
 export default function BandeauChantier({
-  entete = null, reference = null, retard = null, annule = false,
-  retourVers = '/chantiers', onApercuClient, gestes = [],
+  entete = null, reference = null, retard = null, etat = null, annule = false,
+  retourVers = '/chantiers', onApercuClient, action = null, gestes = [],
 }) {
   const [menuOuvert, setMenuOuvert] = useState(false)
   const idMenu = useId()
@@ -29,7 +32,7 @@ export default function BandeauChantier({
   const boutonMenu = useRef(null)
   const lieu = [entete?.client, entete?.ville].filter(Boolean).join(' — ')
   const sousLigne = [reference, entete?.type_libelle, entete?.resume_materiel].filter(Boolean).join(' · ')
-  const delai = etatDelai(retard)
+  const delai = etatDelai(retard, etat)
 
   useEffect(() => {
     if (!menuOuvert) return undefined
@@ -50,7 +53,7 @@ export default function BandeauChantier({
 
   return (
     <header className="ch-bandeau">
-      <Link to={retourVers} className="ch-bandeau__retour" aria-label="Retour aux chantiers">
+      <Link to={retourVers} className="ch-bandeau__retour" aria-label={retourVers === '/chantiers' ? 'Retour aux chantiers' : 'Retour à l’écran précédent'}>
         <Svg><path d="M15 18l-6-6 6-6" /></Svg>
       </Link>
       <span className="ch-bandeau__filet" aria-hidden="true" />
@@ -74,6 +77,7 @@ export default function BandeauChantier({
           Ce que voit le client
         </button>
       )}
+      {action}
       {gestes.length > 0 && (
         <div className="ch-bandeau__autres" ref={zone}>
           <button

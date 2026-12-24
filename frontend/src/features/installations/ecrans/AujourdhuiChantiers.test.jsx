@@ -760,11 +760,31 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
 
   it('conflit déjà dit par la ligne du matériel : pas répété, et jamais « rien d\'autre »', async () => {
     semaines(SEMAINE_CALME, SEMAINE())
-    rendre(exemple())
+    // L'exemple du contrat ne dit plus le conflit dans la ligne du matériel : le cas est posé ici.
+    const d = exemple()
+    d.a_regler.find((l) => l.genre === 'manque').detail = '2 articles manquent, et l\'Équipe Hamza est déjà prise lundi.'
+    rendre(d)
     await waitFor(() => expect(installationsApi.getPlanningSemaine).toHaveBeenCalledTimes(2))
     await Promise.resolve()
     expect(titres()).toEqual(['Hôtel Al Kasbah — Marrakech', 'Riad Fassi — Fès', 'Villa Chraibi — Rabat', expect.stringContaining('À encaisser'), 'Ferme Aït Lahcen — Berrechid'])
     expect(regler().textContent).not.toContain('Rien d\'autre')
+  })
+
+  it('la ligne du matériel ne dit plus le conflit (contrat du tour 3) : il a sa ligne, une seule, servi ou non par la journée', async () => {
+    const conflits = () => regler().querySelectorAll("[data-genre='conflit']")
+    semaines(SEMAINE_CALME, SEMAINE())
+    const vue = rendre(exemple())
+    await waitFor(() => expect(conflits()).toHaveLength(1))
+    expect(regler().textContent).toContain('Équipe Hamza')
+    vue.unmount()
+    installationsApi.getPlanningSemaine.mockClear()
+    const d = exemple()
+    d.a_regler.unshift({ ...CONFLIT(), conflit: SEMAINE().conflits[0] })
+    semaines(SEMAINE_CALME, SEMAINE())
+    rendre(d)
+    await waitFor(() => expect(installationsApi.getPlanningSemaine).toHaveBeenCalledTimes(2))
+    await Promise.resolve()
+    expect(conflits()).toHaveLength(1)
   })
 
   it('conflit affiché et rien d\'autre en attente : la phrase revient ; un client à confirmer ou une pose à déplacer sans ligne la retire', async () => {
