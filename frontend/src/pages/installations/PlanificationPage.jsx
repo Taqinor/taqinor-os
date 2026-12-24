@@ -977,6 +977,7 @@ const messagePose = (date) => `Bonjour, la pose de votre installation solaire es
 // pas lequel on choisit. Rejeu 3 G — on les départage par le nom (prénom + nom),
 // puis le courriel, puis le poste ; JAMAIS l'identifiant de connexion (même règle
 // que nom_client.nom_personne). Nom et courriel ne servent que s'ils sont servis.
+const avecPoste = (nom, poste) => (!poste || nom.endsWith(` · ${poste}`) ? nom : `${nom} · ${poste}`)
 const prenomDe = (u) => (u.first_name ?? '').trim()
 function nomDistinct(u, comptes) {
   const prenom = prenomDe(u)
@@ -1076,7 +1077,7 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
             <select value={tech} onChange={(e) => setTech(e.target.value)}>
               {aChoisir && <option value="">Choisir le technicien</option>}
               <option value={aChoisir ? 'garder' : ''}>Garder le technicien actuel</option>
-              {(comptes ?? []).map((u) => <option key={u.id} value={u.id}>{nomDistinct(u, comptes)}</option>)}
+              {(comptes ?? []).map((u) => <option key={u.id} value={u.id}>{avecPoste(nomDistinct(u, comptes), u.poste?.trim())}</option>)}
             </select>
           </label>
           {propose && (
@@ -1226,6 +1227,7 @@ function conflitsDePersonnes(conflits, conflitsEquipe) {
     return nb < 2 || dit ? [] : [{ technicien_id: k.ressource_id, nom: k.ressource_nom, date: k.date, ids, nb }]
   })
 }
+const enPersonnes = (noms) => ((noms ?? []).length ? noms.join(' et ') : 'La personne')
 const enLettres = (n) => EN_LETTRES[n] ?? n
 const titreMois = (mois) => `${majuscule(MOIS_FR[Number(mois.slice(5, 7)) - 1])} ${mois.slice(0, 4)}`
 const moisVoisin = (mois, n) => {
@@ -1337,7 +1339,7 @@ function PlanningCarte({ equipes, q, confirmations }) {
   return (
     <div className="pl-carte-vue" data-testid="planning-carte">
       {reperes.length === 0
-        ? <p className="pl-placer__detail">Aucun chantier de la semaine ne correspond avec une position.</p>
+        ? <p className="pl-placer__detail">{q ? 'Aucun chantier de la semaine ne correspond avec une position.' : 'Aucun chantier de cette semaine n’a de position : rien à placer sur la carte.'}</p>
         : (
           <Suspense fallback={<Spinner />}>
             <MapView markers={reperes} height="100%" onMarkerClick={(m) => naviguer(`/chantiers?id=${m.id}`)} />
@@ -1628,7 +1630,8 @@ export function PlanningSemaine() {
   } : {})
   const q = norme(recherche)
   const choisirAffichage = (cle) => { setCarte(cle === 'carte'); setMois(cle === 'mois' ? decaler(data.debut, 3).slice(0, 7) : null) }
-  const avecCarte = cartesServies.some((c) => c.latitude != null && c.longitude != null)
+  // Clé absente = serveur sans positions, pas de vue Carte ; clé vide = la vue s'ouvre et le dit.
+  const avecCarte = cartesServies.length === 0 || cartesServies.some((c) => c.latitude !== undefined)
   const enCarte = carte && avecCarte && !mois
   // En-tête de la maquette : la recherche puis « Tout est à jour · heure » (l'heure de
   // la dernière lecture réussie du planning). En plein cadre ils se rangent dans
@@ -1753,7 +1756,7 @@ export function PlanningSemaine() {
               </div>
             )
           })}
-          <p className="pl-placer__aide">Glissez une carte sur un jour libre de la grille.</p>
+          {placables.length > 0 && <p className="pl-placer__aide">Glissez une carte sur un jour libre de la grille.</p>}
         </section>
         <section className="pl-charge" aria-label="Charge de la semaine">
           <h2 className="pl-cote__titre">Charge de la semaine</h2>
@@ -1769,7 +1772,10 @@ export function PlanningSemaine() {
             const suivis = dates.every((d, i) => i === 0 || jours.findIndex((j) => j.date === d) === jours.findIndex((j) => j.date === dates[i - 1]) + 1)
             // ACHT1527 — `premier_jour` / `dernier_jour` SERVIS font foi (« lun. 21 au jeu. 24 ») ;
             // sans eux (serveur d'avant le lot 3) la plage se lit sur les cartes de la grille.
-            const servi = ch.premier_jour !== undefined
+            // un premier et un dernier jour qui enjambent un jour libre (jeudi et samedi) s'écrivent
+            // jour par jour, sinon « jeu. 24 au sam. 26 » compte le vendredi.
+            const troue = !suivis && dates.length === ch.jours_occupes
+            const servi = ch.premier_jour !== undefined && !troue
             const [du, au] = [ch.premier_jour, ch.dernier_jour]
             const plageCartes = dates.length === 0 ? null : dates.length === 1 ? court(dates[0])
               : suivis ? `${court(dates[0])} au ${court(dates[dates.length - 1])}` : dates.map(court).join(', ')
@@ -1804,7 +1810,7 @@ export function PlanningSemaine() {
           <AlertDialogHeader>
             <AlertDialogTitle>Retirer l’indisponibilité</AlertDialogTitle>
             <AlertDialogDescription>
-              {retrait && `${majuscule(retrait.libelle ?? retrait.type_libelle ?? 'Indisponibilité')} · ${retrait.equipe_nom}, ${retrait.du === retrait.au ? `le ${dateLongue(retrait.du)}` : `du ${dateLongue(retrait.du)} au ${dateLongue(retrait.au)}`}. L’équipe redevient disponible ces jours-là.`}
+              {retrait && `${majuscule(retrait.libelle ?? retrait.type_libelle ?? 'Indisponibilité')} · ${retrait.equipe_nom}, ${retrait.du === retrait.au ? `le ${dateLongue(retrait.du)}` : `du ${dateLongue(retrait.du)} au ${dateLongue(retrait.au)}`}. ${retrait.toute_l_equipe ? 'L’équipe redevient disponible' : `${enPersonnes(retrait.personnes)} ${(retrait.personnes ?? []).length > 1 ? 'redeviennent disponibles' : 'redevient disponible'}`} ces jours-là.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
