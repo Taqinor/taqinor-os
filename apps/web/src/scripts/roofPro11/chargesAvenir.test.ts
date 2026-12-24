@@ -6,7 +6,13 @@ import { monterChargesAvenir, poserVisibiliteCharges, releireCharges, type Charg
 import { enregistrerAtelier, exempleRoofLayoutV2, ouvrirAtelier } from './harnaisDocument';
 import { type Ctx } from './context';
 import { type SerializedLayout } from './prefill';
-import { createConsumption, type ConsumptionDom } from './consumption';
+import { createConsumption, peindreSyntheseServie, type ConsumptionDom } from './consumption';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { CONS_WINDOW_HTML } from './consumptionMarkup';
+import { fmtMad } from './dom';
+import { racineDepot } from './harnaisAtelier';
+import { economieAffichee, etatEco } from './optimizer';
 
 const documentRiche = () => JSON.parse(JSON.stringify(exempleRoofLayoutV2())) as SerializedLayout;
 const monter = (c: Ctx) => {
@@ -162,5 +168,51 @@ describe('Lot 66 — la liste des appareils ne dit pas « aucun » sous des char
     expect(rendre(c)).toBe('Aucun appareil ajouté en plus de la charge à venir.');
     c.consCharges = [];
     expect(rendre(c)).toBe('Aucun appareil ajouté — votre courbe suit le type calé sur la facture.');
+  });
+});
+
+// MAJEUR1b — la synthèse d'« Affiner ma consommation » refaisait son économie et sa batterie dans le navigateur
+// (« 10 550 à 14 067 MAD », « 1 × 6 kWh ») à côté d'une conception servie : dans l'ERP elle lit le bloc servi, comme le Total.
+describe('MAJEUR1b — la synthèse de la consommation lit l’économie servie', () => {
+  const servi = (valeur: number, option: string) => ({
+    kwc: { valeur: 5.72, etat: 'servi' }, economie_annee1_mad: { valeur, etat: 'servi', option },
+  });
+  const ouvrir = (chiffrage: unknown, kwcPose: number | null) => {
+    document.body.innerHTML = `<div id="w">${CONS_WINDOW_HTML}</div>`;
+    const c = ouvrirAtelier({ id: 9, geometrie: { roof_layout: documentRiche() }, cibleVendue: false }).c;
+    c.opts = { ...c.opts, chiffrage } as Ctx['opts'];
+    const jour = Array.from({ length: 24 }, (_, h) => (h > 6 && h < 19 ? 3 : 0));
+    c.prodScaled = { typicalDayByMonth: Array.from({ length: 12 }, () => jour) } as unknown as Ctx['prodScaled'];
+    c.prodPanels = 8;
+    c.consMode = true;
+    c.consCurve = new Array(24).fill(1.2);
+    if (kwcPose != null) economieAffichee(c, 'total', '9 999 MAD/an', kwcPose); // ce que fait le Total (zones.ts)
+    const $ = (id: string) => document.getElementById(id)!;
+    const cons = createConsumption(c, {
+      consTotalEl: $('rp9-cons-total'), consSelfEl: $('rp9-cons-self'), consSavingsEl: $('rp9-cons-savings'),
+      consBattEl: $('rp9-cons-batt'), consPaybackEl: $('rp9-cons-payback'),
+    } as unknown as ConsumptionDom, { renderActive: () => {}, clampNeeded: (n) => n, monthlyBill: () => 1500, fmt1: String });
+    cons.renderConsumptionSummaryOnly();
+    return { c, lire: () => [$('rp9-cons-savings').textContent, $('rp9-cons-batt').textContent, $('rp9-cons-payback').hidden] };
+  };
+  it('même taille : le montant servi et l’option servie, aucun « 6 kWh » ni retour refait ici', () => {
+    expect(ouvrir(servi(13715, 'avec_batterie'), 5.72).lire()).toEqual([`${fmtMad(13715)}/an`, 'prévue', true]);
+    expect(ouvrir(servi(9120, 'sans_batterie'), 5.72).lire()).toEqual([`${fmtMad(9120)}/an`, 'aucune', true]);
+  });
+  it('autre taille, ou rien de servi : « — », jamais l’estimation du navigateur', () => {
+    expect(ouvrir(servi(13715, 'avec_batterie'), 4.4).lire()).toEqual(['—', '—', true]);
+    expect(ouvrir(null, 5.72).lire()).toEqual(['—', '—', true]);
+  });
+  it('le Total repeint après « Enregistrer » repeint aussi la synthèse', () => {
+    const { c, lire } = ouvrir(null, 5.72);
+    etatEco(c).chiffrage = servi(13715, 'avec_batterie') as never; // ce que fait majChiffrage (optimizer.ts)
+    peindreSyntheseServie(c);
+    expect(lire()).toEqual([`${fmtMad(13715)}/an`, 'prévue', true]);
+    expect(readFileSync(join(racineDepot(), 'apps/web/src/scripts/roofPro11/zones.ts'), 'utf8')).toMatch(/areasTotalSavingsEl\.textContent = [^\n]*\n\s*peindreSyntheseServie\(ctx\);/);
+  });
+  it('site public (aucun bloc servi) : estimation et nombre de batteries inchangés', () => {
+    const [eco, batt] = ouvrir(undefined, null).lire();
+    expect(eco).toMatch(/MAD$/);
+    expect(batt).toMatch(/^\d+ × 6 kWh$/);
   });
 });

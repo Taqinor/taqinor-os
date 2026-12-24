@@ -40,7 +40,9 @@ import {
 import { factureCarteDe } from './factureCarte'; // ACAL1913
 import { annualSavingsMad, billToAnnualKwh, neededPanelsForTarget, tariffForCity } from '../../lib/estimatorBrainV2';
 import { fmtSavings } from '../../lib/productionWindow';
-import { fmt as fmtInt, esc } from './dom';
+import { $, fmt as fmtInt, esc } from './dom';
+import { economieServie, kwcAffiche, texteEconomie } from './affichageErp'; // MAJEUR1b
+import { etatEco } from './optimizer'; // MAJEUR1b — le bloc servi et le kWc que lit le Total
 import { type Ctx } from './context';
 import { poseTenue } from './panExistant'; // R56 n° 3 — une pose éditée dans la session est elle aussi « déjà faite »
 import { productionDeLaPage } from './prodWindow'; // revue 18 — la production de la fenêtre, dérate compris
@@ -88,6 +90,23 @@ const CLASSES_TARIFAIRES: ReadonlyArray<[string, string]> = [
 /** Les économies de la synthèse : `fmtSavings` porte déjà « MAD » (jamais « MAD MAD ») ; « — » sans conso. */
 export const texteEconomies = (annualConsKwh: number, s: { low: number; high: number }): string =>
   (annualConsKwh > 0 ? fmtSavings(s.low, s.high) : '—');
+
+/** MAJEUR1b — dans l'ERP, la synthèse LIT l'économie et l'option servies (`opts.chiffrage`, le bloc et le kWc du Total) :
+ *  plus de seconde économie estimée ici, plus de « N × 6 kWh » (une batterie supposée, qui n'est pas celle du devis), plus de
+ *  retour refait. Rien de servi à la taille posée : « — ». Rend `false` sur le site public (aucun bloc) : son estimation reste. */
+export function peindreSyntheseServie(c: Pick<Ctx, 'opts'>): boolean {
+  if (c.opts?.chiffrage === undefined) return false;
+  const { chiffrage, kwcs, horsLigne } = etatEco(c);
+  const kwc = kwcAffiche(chiffrage, 'total' in kwcs ? kwcs.total : kwcs.carte, horsLigne);
+  const option = economieServie(chiffrage, kwc) == null ? null : chiffrage?.economie_annee1_mad?.option;
+  const savingsEl = $('rp9-cons-savings');
+  const battEl = $('rp9-cons-batt');
+  const paybackEl = $('rp9-cons-payback');
+  if (savingsEl) savingsEl.textContent = texteEconomie(chiffrage, kwc, '—');
+  if (battEl) battEl.textContent = option === 'avec_batterie' ? 'prévue' : option === 'sans_batterie' ? 'aucune' : '—';
+  if (paybackEl) { paybackEl.hidden = true; paybackEl.textContent = ''; }
+  return true;
+}
 
 /** ACAL311 — traduit la réponse servie en hydratation, par les MÊMES lecteurs que le boot
  *  (`deserializeConsumptionFromLayout` + la provenance de `lireCouchesDocument`). `null`
@@ -563,6 +582,15 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
     consPaybackEl.textContent = `Retour batterie ${range} · estimation indicative, pas un devis`;
   }
 
+  /** Économie, batterie et retour de la synthèse : servis dans l'ERP (MAJEUR1b), estimés sur le site public. */
+  function peindreEconomieEtBatterie(summary: ReturnType<typeof annualSummary>) {
+    if (peindreSyntheseServie(ctx)) return;
+    const { consSavingsEl, consBattEl } = dom;
+    if (consSavingsEl) consSavingsEl.textContent = texteEconomies(summary.annualConsKwh, summary.savings);
+    if (consBattEl) consBattEl.textContent = summary.batteries > 0 ? `${summary.batteries} × 6 kWh` : 'aucune';
+    renderBatteryPayback(summary.batteries, summary.savings);
+  }
+
   /** W95 — MINI-GRAPHE SVG de l'autoconsommation MENSUELLE (12 barres). Hauteur RÉSERVÉE
    *  côté page (zéro CLS), sans transition (mouvement réduit). Une barre par mois, étiquetée
    *  par initiale, avec `<title>` détaillé pour le survol/lecteur d'écran. */
@@ -614,7 +642,7 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
 
   /** Recompute complet de la conso (synthèse + graphe + saisie) + impact sizing/batterie. */
   function renderConsumption() {
-    const { consWindowEl, consTotalEl, consSelfEl, consSavingsEl, consBattEl } = dom;
+    const { consWindowEl, consTotalEl, consSelfEl } = dom;
     if (!consWindowEl) return;
     // La fenêtre n'apparaît que lorsqu'un plan de production existe.
     const ready = !!ctx.prodScaled && ctx.prodPanels > 0;
@@ -631,10 +659,7 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
 
     if (consTotalEl) consTotalEl.textContent = `${fmt1(dailyTotal)} kWh`;
     if (consSelfEl) consSelfEl.textContent = `${fmt1(summary.selfDailyAvgKwh)} kWh/j`;
-    if (consSavingsEl) consSavingsEl.textContent = texteEconomies(summary.annualConsKwh, summary.savings);
-    if (consBattEl) consBattEl.textContent = summary.batteries > 0 ? `${summary.batteries} × 6 kWh` : 'aucune';
-
-    renderBatteryPayback(summary.batteries, summary.savings);
+    peindreEconomieEtBatterie(summary);
     renderMonthlyChart(summary.perMonthSelfKwh);
     renderSeasonalControls();
     renderConsGraph();
@@ -669,15 +694,13 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
   /** Recompute UNIQUEMENT la synthèse (total/autoconso/économies/batterie) sans
    *  retoucher la saisie ni la liste — pour ne pas casser le focus pendant l'édition. */
   function renderConsumptionSummaryOnly() {
-    const { consTotalEl, consSelfEl, consSavingsEl, consBattEl } = dom;
+    const { consTotalEl, consSelfEl } = dom;
     if (!ctx.prodScaled || !ctx.consMode) return;
     const dailyTotal = curveTotal(ctx.consCurve);
     const summary = annualSummary(); // W82 — intégrale annuelle, invariante au mois affiché
     if (consTotalEl) consTotalEl.textContent = `${fmt1(dailyTotal)} kWh`;
     if (consSelfEl) consSelfEl.textContent = `${fmt1(summary.selfDailyAvgKwh)} kWh/j`;
-    if (consSavingsEl) consSavingsEl.textContent = texteEconomies(summary.annualConsKwh, summary.savings);
-    if (consBattEl) consBattEl.textContent = summary.batteries > 0 ? `${summary.batteries} × 6 kWh` : 'aucune';
-    renderBatteryPayback(summary.batteries, summary.savings);
+    peindreEconomieEtBatterie(summary);
     renderMonthlyChart(summary.perMonthSelfKwh);
   }
 

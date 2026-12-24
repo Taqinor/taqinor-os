@@ -312,7 +312,7 @@ export function facteurDerateAnnuel(c: Pick<Ctx, 'shadeAnnualFactor' | 'horizonA
 /** ACAL994/2022 — l'économie de l'année 1 SERVIE (`opts.chiffrage`, relu après « Enregistrer » par `majChiffrage`) remplace l'estimation de la carte
  *  et du Total : LUE du bloc servi, jamais calculée ici (ERP : sinon « au prochain enregistrement »). Site public (`chiffrage` absent) : l'estimation. */
 const etatsEco = new WeakMap<object, { chiffrage: ChiffrageAtelier | null | undefined; estimes: Record<string, string>; kwcs: Record<string, number | null>; dernier: ChiffrageAtelier | null; horsLigne: string; brut?: ChiffrageAtelier | null; pose?: string | null }>(); // T4-X9-003 — `kwcs` : le kWc posé de chaque case
-const etatEco = (c: Pick<Ctx, 'opts'>) => {
+export const etatEco = (c: Pick<Ctx, 'opts'>) => {
   let e = etatsEco.get(c);
   if (!e) etatsEco.set(c, (e = { chiffrage: c.opts?.chiffrage, estimes: {}, kwcs: {}, dernier: c.opts?.chiffrage ?? null, horsLigne: '', brut: c.opts?.chiffrage }));
   return e;

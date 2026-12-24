@@ -27,6 +27,7 @@ import { garderPoseProposee, poseSeulementProposee } from './besoinDuPanVu'; // 
 import { anneeValide, motifPanExistant } from './panExistant'; // ACAL510, ACAL574
 import { appliquerReglagesAuxPans, pansReglesAMain } from './jeuReglages'; // ACAL554
 import { accesMoyenDuPan, mentionAcces, trierPansParAcces } from './triPans'; // ACAL728
+import { peindreSyntheseServie } from './consumption';
 import { chiffreCote } from './cotesAretes'; // Lot 65 — un seul arrondi de cote
 import {
   centroideAnneau,
@@ -640,6 +641,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     if (areasTotalProdEl) peindreTotalProduction(areasTotalProdEl, texteTotalProduction(total.annualKwh, kwcTotal, ctx.opts?.chiffrage !== undefined, ctx.opts?.chiffrage, partRaccordeeTotale(ctx.affectationColoration, total.panels))); // ACAL1418 — la production servie, comme la carte ; lot 11 — raccordés seuls
     if (ctx.opts?.chiffrage !== undefined) peindrePhraseTailles(areasTotalProdEl?.closest('dl'), 'rp9-areas-tailles', phraseTaillesDuChiffrage(ctx.opts?.chiffrage, kwcDuSite(kwcTotal, ctx.surfacesPose))); // T4-X9-007 — UNE fois, sous le Total ; R26-5 — TOTAL du site (pans + surfaces de pose) contre la conception
     if (areasTotalSavingsEl) areasTotalSavingsEl.textContent = economieAffichee(ctx, 'total', total.savingsHigh > 0 ? `${fmtMad(total.savingsLow)} – ${fmtMad(total.savingsHigh)}/an` : '—', kwcTotal); // ACAL994 ; T4-X9-003 — contrôlée au kWc posé
+    peindreSyntheseServie(ctx); // MAJEUR1b — « Affiner ma consommation » dit la même économie que ce Total
 
     // CAL59 — statistiques par pan + totaux par bâtiment (colonnes toutes CALCULÉES).
     // CALX110 câblage — 3ᵉ argument : le MODULE de chaque pan. Sans lui, deux modèles posés
