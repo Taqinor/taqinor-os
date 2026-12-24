@@ -546,8 +546,10 @@ describe('PhotosPanel — verdict P4 n°1 (G4)', () => {
       groupes: { avant: [{ cle: 'toit', libelle: 'Toit', phase: 'avant', obligatoire: true, photos: [] }], pendant: [], apres: [] },
       autres: [], sans_creneau: [photo(1), photo(2)], obligatoires_manquants: [] } })
     render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
-    const groupe = await screen.findByRole('group', { name: 'Photos sans emplacement' })
-    expect(groupe).toHaveTextContent('Sans emplacement')
-    expect(groupe.querySelectorAll('img')).toHaveLength(2)
+    // Tour 2 — chaque photo UNE fois, donc une seule corbeille par photo.
+    for (const n of ['p1.jpg', 'p2.jpg']) {
+      expect(await screen.findAllByRole('button', { name: `Voir la photo ${n}` })).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: `Supprimer la photo ${n}` })).toHaveLength(1)
+    }
   })
 })

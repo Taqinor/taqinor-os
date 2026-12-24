@@ -17,7 +17,7 @@ import {
 import { ReactReduxContext } from 'react-redux'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  CalendarDays, MapPin, ChevronRight, ChevronDown, ClipboardList, Navigation, Camera,
+  MapPin, ChevronRight, ChevronDown, ClipboardList, Navigation, Camera,
   Tag, ScanBarcode, ListChecks, Mic, ShieldCheck, Wrench, AlertOctagon, CloudRain, Phone,
   PenLine, RefreshCw, CircleCheck, Map as MapIcon, Package, ArrowRight, MoonStar,
 } from 'lucide-react'
@@ -243,10 +243,11 @@ function quantiteMateriel(quantite, designation) {
   return [quantite, accorde, ...reste].join(' ')
 }
 
-// Verdict P4 n°1 — pictos de la maquette (nuage, boîte), absents de la bibliothèque d'icônes.
-function PictoMaquette({ children }) {
+// Pictos de la maquette absents de la bibliothèque d'icônes (nuage, boîte, presse-papiers,
+// calendrier, épingle).
+function PictoMaquette({ children, className = 'size-5', trait = 2 }) {
   return (
-    <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={trait}
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
   )
 }
@@ -256,6 +257,16 @@ const PictoEnvoi = () => (
   </PictoMaquette>)
 const PictoManque = () => (
   <PictoMaquette><path d="M12 3l8.5 4.5v9L12 21l-8.5-4.5v-9z" /><path d="M12 9v4M12 16.2v.1" /></PictoMaquette>)
+
+const PictoCheckList = (p) => (
+  <PictoMaquette trait={1.9} {...p}>
+    <rect x="4.5" y="4" width="15" height="17" rx="2" /><path d="M9 3v2.5h6V3" /><path d="M8.5 11.5l1.8 1.8 3.4-3.4M8.5 17h7" />
+  </PictoMaquette>)
+const PictoCalendrier = (p) => (
+  <PictoMaquette trait={1.9} {...p}><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></PictoMaquette>)
+const PictoEpingle = (p) => (
+  <PictoMaquette className="size-3.5" trait={2.6} {...p}>
+    <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2" /></PictoMaquette>)
 
 // Verdict P4 n°1 (G5) — toucher la puce répond toujours : une feuille dit ce qui
 // attend sur ce téléphone, et l'envoi part tout de suite si le réseau est là.
@@ -380,7 +391,7 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
   const val = (n, unite, ton) => ({ n, unite, ton })
   const lignes = [
     { Icon: Camera, label: 'Photos du jour', tab: 'photos', valeur: bilan?.photos == null ? null : val(bilan.photos, bilan.photos > 1 ? 'prises' : 'prise') },
-    { Icon: ListChecks, label: 'Check-list', tab: 'checklist', valeur: !ck ? null : restants > 0 ? val(restants, pluriel(restants, 'point', 'restant').replace(/^\d+ /, ''), 'or') : val(null, 'Tout est fait', 'fait') },
+    { Icon: PictoCheckList, label: 'Check-list', tab: 'checklist', valeur: !ck ? null : restants > 0 ? val(restants, pluriel(restants, 'point', 'restant').replace(/^\d+ /, ''), 'or') : val(null, 'Tout est fait', 'fait') },
     { Icon: ScanBarcode, label: 'Numéros de série', tab: 'serials', valeur: !series ? null : series.total != null ? val(series.faits, `sur ${series.total}`) : val(series.faits, series.faits > 1 ? 'saisis' : 'saisi') },
   ]
   return (
@@ -389,7 +400,7 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
         <div className="ch-journee__hero-haut">
           <span className="ch-journee__pastille">{pastille}</span>
           {pastille === 'Maintenant' && depuis && (
-            <span className="ch-journee__depuis"><MapPin className="size-4" aria-hidden="true" />
+            <span className="ch-journee__depuis"><PictoEpingle />
               {surSite ? 'Sur site' : 'En route'} depuis {depuis}</span>)}
           {etat === 'finie' && retour && (
             <span className="ch-journee__depuis">Retour au dépôt à {retour}</span>)}
@@ -439,7 +450,7 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
         <div className="ch-journee__liste">
           {lignes.map((l) => {
             const contenu = (<>
-              <span className="ch-journee__tuile"><l.Icon className="size-5" aria-hidden="true" /></span>
+              <span className="ch-journee__tuile"><l.Icon className="size-5.5" aria-hidden="true" /></span>
               <span className="ch-journee__libelle">{l.label}</span>
               {l.valeur ? (
                 <span className="ch-journee__valeur" data-ton={l.valeur.ton}>
@@ -480,8 +491,9 @@ function LigneDemain({ demain }) {
   const j = demain.jour_chantier
   const rang = libelleJour(j)
   const entier = `${quand} · ${[nom, rang].filter(Boolean).join(', ')}`
-  // Trop long pour une ligne de 280 px : le jour s'abrège (« ven. 25 »), jamais le nom.
-  const dit = `${quand} · ${nom}, jour ${j?.n}`.length > 40
+  // Une seule ligne libre (l'heure de départ prend la seconde) et texte trop long pour
+  // 280 px : le jour s'abrège (« ven. 25 »), jamais le nom. Sinon la date reste entière.
+  const dit = demain.heure_depart_depot && `${quand} · ${nom}, jour ${j?.n}`.length > 40
     ? `Demain ${fr(`${demain.date}T12:00:00`, { weekday: 'short', day: 'numeric' })}` : quand
   return (
     <span className="ch-journee__demain" title={entier} data-deux-lignes={!demain.heure_depart_depot || undefined}>
@@ -501,7 +513,7 @@ function Ensuite({ demain }) {
       <h2 id="mj-ensuite-titre" className="ch-journee__h2">Ensuite</h2>
       <div className="ch-journee__liste">
         <div className="ch-journee__ligne ch-journee__ligne--demain">
-          <span className="ch-journee__tuile"><CalendarDays className="size-5" aria-hidden="true" /></span>
+          <span className="ch-journee__tuile"><PictoCalendrier className="size-5.5" /></span>
           <span className="ch-journee__libelle">
             {demain === undefined ? `Demain : ${A_RENSEIGNER}` : demain === null ? 'Aucune intervention prévue demain'
               : <LigneDemain demain={demain} />}
@@ -511,7 +523,7 @@ function Ensuite({ demain }) {
         </div>
         {demain && (
           <div className="ch-journee__ligne ch-journee__ligne--charge">
-            <span className="ch-journee__tuile"><Package className="size-5" aria-hidden="true" /></span>
+            <span className="ch-journee__tuile"><Package className="size-5.5" aria-hidden="true" /></span>
             <span className="min-w-0 flex-1">
               <span className="ch-journee__petit">À charger demain matin</span>
               <span className="ch-journee__charge" data-vide={charge == null || undefined}>
@@ -631,18 +643,31 @@ export default function MaJourneePage() {
   // Verdict P4 n°1 (G2) — la check-list de chaque chantier du jour est gardée sur le
   // téléphone tant qu'il y a du réseau : elle s'ouvre ensuite sans réseau, même
   // jamais ouverte avant. Une fois par chantier et par ouverture de l'écran ; sans bruit.
+  // Verdict du tour 2 (G1, G2) — de même pour les photos (`photos`) et les numéros de
+  // série (`series` : { lignes, attendus }) de chaque arrêt, par intervention.
   const gardeesRef = useRef(new Set())
-  const garderChecklists = useCallback((stops) => {
-    for (const id of new Set(stops.map((s) => s.installation).filter(Boolean))) {
-      if (gardeesRef.current.has(id)) continue
-      gardeesRef.current.add(id)
-      Promise.resolve(installationsApi.getChecklist(id, { suppressErrorToast: true }))
-        .then((r) => readCache.put('checklist', id, r?.data))
-        .catch(() => gardeesRef.current.delete(id))
+  const garderFeuilles = useCallback((stops) => {
+    const muet = { suppressErrorToast: true }
+    const garder = (type, id, lire) => {
+      const cle = `${type}:${id}`
+      if (!id || gardeesRef.current.has(cle)) return
+      gardeesRef.current.add(cle)
+      lire().then((donnees) => readCache.put(type, id, donnees))
+        .catch(() => gardeesRef.current.delete(cle))
+    }
+    for (const s of stops) {
+      garder('checklist', s.installation, async () => (await installationsApi.getChecklist(s.installation, muet))?.data)
+      garder('photos', s.id, async () => (await installationsApi.getPhotos(s.id, muet))?.data)
+      garder('series', s.id, async () => {
+        const [lignes, attendus] = await Promise.all([
+          installationsApi.getSerials(s.id, muet), installationsApi.getSerialsAttendus(s.id, muet)])
+        return { lignes: lignes?.data ?? [], attendus: attendus?.data ?? null }
+      })
     }
   }, [])
   const load = useCallback(() => (!peutLire ? Promise.resolve([]) : installationsApi
-    .getMaTournee(today)
+    // Pas de message passager : une lecture ratée est dite par l'écran lui-même.
+    .getMaTournee(today, { suppressErrorToast: true })
     .then((r) => {
       // Réponse : { date, stops: [ {...intervention, itineraire_url} ] }.
       const stops = r.data?.stops ?? []
@@ -673,7 +698,9 @@ export default function MaJourneePage() {
       setCachedAt(null)
       setErreur(false)
       readCache.put('tournee', today, stops)
-      garderChecklists(stops)
+      // Tour 2 (G5) — « Demain » a sa copie, à part : la tournée gardée reste une liste.
+      if (r.data && 'demain' in r.data) readCache.put('demain', today, { demain: r.data.demain })
+      garderFeuilles(stops)
       // EZ6 — `load()` rend les arrêts frais : le dérivateur de statut compare
       // l'avant/après sans re-lire un état React pas encore commis.
       return stops
@@ -681,9 +708,9 @@ export default function MaJourneePage() {
     // NTMOB27 — réseau indisponible : on sert la dernière tournée mise en
     // cache (LECTURE SEULE) avec son bandeau d'ancienneté, au lieu d'un écran
     // vide « aucune intervention » qui ferait croire à une journée libre.
-    .catch(() => readCache.get('tournee', today)
-      .then((entree) => {
-        setDemain(undefined) // le cache ne garde que les arrêts : demain inconnu
+    .catch(() => Promise.all([readCache.get('tournee', today), readCache.get('demain', today)])
+      .then(([entree, garde]) => {
+        setDemain(garde?.data.demain) // dernière valeur connue ; sans copie : inconnu
         if (!entree) { setRows([]); setErreur(true); return [] }
         setRows(entree.data)
         setCachedAt(entree.cachedAt)
@@ -691,7 +718,7 @@ export default function MaJourneePage() {
         return entree.data
       })
       .catch(() => { setRows([]); setErreur(true); return [] }))
-    .finally(() => setLoading(false))), [today, peutLire, garderChecklists])
+    .finally(() => setLoading(false))), [today, peutLire, garderFeuilles])
   useEffect(() => { load() }, [load])
   // Verdict P4 n°1 (G3) — les comptes affichés comprennent ce qui attend sur le
   // téléphone ; une fois envoyé, la tournée est relue.
@@ -783,7 +810,7 @@ export default function MaJourneePage() {
   const [consentementGps, setConsentementGps] = useState(null)
   useEffect(() => {
     let vivant = true
-    installationsApi.getMonConsentementGps?.()
+    installationsApi.getMonConsentementGps?.({ suppressErrorToast: true })
       ?.then((r) => { if (vivant) setConsentementGps(r?.data ?? null) })
       .catch(() => {})
     return () => { vivant = false }
@@ -807,6 +834,10 @@ export default function MaJourneePage() {
   useEffect(() => {
     if (telephone && jourOuvert) jourRef.current?.scrollIntoView?.({ block: 'start' })
   }, [telephone, jourOuvert])
+  // Tour 2 (G5) — au téléphone, l'âge des données lues dans la copie tient dans la ligne
+  // de la date : le bandeau (44 px) poussait « Il me manque » sous le bouton or.
+  const etatLecture = telephone && cachedAt
+    ? `${horsLigne ? 'Hors ligne · données' : 'Données gardées'} de ${heureMaroc(new Date(cachedAt).toISOString())}` : null
   const finDeJournee = aFinir ? `/ma-journee/fin-de-journee/${aFinir.id}` : null
   // ACHT1342 (écart D) — la carte du pli lit `gps_lat`/`gps_lng` ; un arrêt de
   // « Ma tournée » porte le GPS du chantier en `site_lat`/`site_lng` (celui
@@ -858,15 +889,16 @@ export default function MaJourneePage() {
           <h1 className="ch-journee__bonjour" data-long={prenom.length > 10 || undefined}>{prenom ? `Bonjour ${prenom}` : 'Bonjour'}</h1>
           {/* Verdict P4 n°1 (1) — « Hors ligne » se dit ICI, sans hauteur : au téléphone
               le bandeau général de l'ERP est masqué sur cet écran. */}
-          <p className="ch-journee__date" role={horsLigne ? 'status' : undefined}>
-            {horsLigne ? `Hors ligne · ${jourLong(today)}` : jourLong(today)}</p>
+          <p className="ch-journee__date" role={horsLigne || etatLecture ? 'status' : undefined}>
+            {etatLecture ? <>{etatLecture}<span className="sr-only">{`, ${jourLong(today)}`}</span></>
+              : horsLigne ? `Hors ligne · ${jourLong(today)}` : jourLong(today)}</p>
         </div>
         <PuceEnvoi horsLigne={horsLigne} />
       </header>
 
       {/* NTMOB27 — la tournée affichée vient du cache hors-ligne : on datte
           la donnée plutôt que de la faire passer pour fraîche. */}
-      <DonneesHorsLigneBanner cachedAt={cachedAt} />
+      {!telephone && <DonneesHorsLigneBanner cachedAt={cachedAt} />}
 
       {courant && <JourneesFinies finis={finis} />}
       {courant && <ChantierEnCours stop={arretAvecSaisies(courant, saisies)} onToit={versLeToit} onLigne={ouvrirLigne}
@@ -1379,7 +1411,7 @@ export function FinDeJourneePage() {
   const [consentement, setConsentement] = useState(null)
   useEffect(() => {
     let vivant = true
-    installationsApi.getMonConsentementGps?.()
+    installationsApi.getMonConsentementGps?.({ suppressErrorToast: true })
       ?.then((r) => { if (vivant) setConsentement(r?.data ?? null) })
       .catch(() => {})
     return () => { vivant = false }
