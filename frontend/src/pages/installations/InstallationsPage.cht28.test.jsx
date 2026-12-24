@@ -636,6 +636,28 @@ describe('InstallationsPage (CHT28)', () => {
     expect(localStorage.getItem('taqinor.chantiers.view')).toBe('liste')
   })
 
+  it.each([['d’abord', [0, 1]], ['en dernier', [1, 0]]])('« Mes chantiers » puis « Tous », vite, réponse périmée arrivée %s : elle ne vide pas l’écran (tour 5, C5-6)', async (_, ordre) => {
+    const inst = { id: 90, reference: 'CH-90', client_nom: 'Villa Course', statut: 'signe' }
+    const page = (results) => ({ data: { count: results.length, results } })
+    mocks.getInstallations.mockResolvedValue(page([inst]))
+    renderPage('/chantiers', undefined, { plein: true })
+    await screen.findByText('Villa Course')
+    const reponses = []
+    mocks.getInstallations.mockImplementation((p) => new Promise((ok) => { reponses.push([p, ok]) }))
+    const mes = screen.getByRole('button', { name: 'Mes chantiers' })
+    fireEvent.click(mes)
+    await waitFor(() => expect(reponses).toHaveLength(1))
+    fireEvent.click(mes)
+    await waitFor(() => expect(reponses).toHaveLength(2))
+    for (const i of ordre) {
+      await act(async () => { reponses[i][1](page(i ? [inst] : [])) })
+      expect(screen.queryByText(/Aucun chantier/)).toBeNull()
+      expect(mes.hasAttribute('aria-busy')).toBe(ordre[0] === 0 && i === 0)
+    }
+    expect(await screen.findByText('Villa Course')).toBeInTheDocument()
+    expect(mes).not.toHaveAttribute('aria-busy')
+  })
+
   it('« Mes chantiers » : l’attente se dit jusqu’à la réponse, jamais « aucun chantier » entre-temps (verdict 1, G4)', async () => {
     const inst = { id: 64, reference: 'CH-L-064', client_nom: 'Villa Attente', statut: 'signe' }
     mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
@@ -787,9 +809,12 @@ describe('InstallationsPage (CHT28)', () => {
       { id: 1, installation: 75, numero_serie: 'DEYE-2304-1182' },
       { id: 2, installation: 76, numero_serie: 'AUTRE-9', produit_nom: 'Modèle 2304' },
     ] } })
-    mocks.getInstallations.mockResolvedValue({ data: { count: 2, results: [
-      { id: 75, reference: 'CH-75', client_nom: 'Villa Série', statut: 'installe' }, { id: 76, reference: 'CH-76', client_nom: 'Villa Autre', statut: 'installe' },
-    ] } })
+    // Tour 5 (C5-1) — `chantiers/?search=` : le n° relevé sur le toit, pas encore au parc.
+    const [parc, autre, toit] = [[75, 'Villa Série'], [76, 'Villa Autre'], [77, 'Usine Toit']].map(([id, client_nom]) => ({ id, reference: `CH-${id}`, client_nom, statut: 'installe' }))
+    mocks.getInstallations.mockImplementation((p) => {
+      const results = p?.search ? (p.search === 'SN-ATLAS-0001' ? [toit] : []) : [parc, autre, toit]
+      return Promise.resolve({ data: { count: results.length, results } })
+    })
     mocks.getChantiersSynthese.mockResolvedValue({ data: null })
     const emplacement = document.createElement('div')
     document.body.append(emplacement)
@@ -804,6 +829,10 @@ describe('InstallationsPage (CHT28)', () => {
         expect(screen.queryByText(/ne correspond/)).toBeNull() // le parc répond encore
         expect(await screen.findByText('Villa Série')).toBeInTheDocument()
         expect(screen.queryByText('Villa Autre')).toBeNull()
+        lire.mockRejectedValue(new Error('parc en panne'))
+        fireEvent.change(champ, { target: { value: 'SN-ATLAS-0001' } })
+        expect(await screen.findByText('Usine Toit')).toBeInTheDocument()
+        expect(screen.queryByText('Villa Série')).toBeNull()
       } else {
         expect(screen.getByText(/ne correspond/)).toBeInTheDocument()
         expect(lire).not.toHaveBeenCalled()

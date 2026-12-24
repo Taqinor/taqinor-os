@@ -13,6 +13,9 @@ import PastilleReserves, { ListeReserves } from '../../features/installations/fi
 import useReservesOuvertes, { questionReception } from '../../features/installations/fiche/useReservesOuvertes'
 import { SERIE_NON_ENREGISTREE, retourDeLaFiche, serieTapee } from '../../features/installations/fiche/sortieFiche'
 import MiseEnService from '../../features/installations/fiche/MiseEnService'
+import GestesIntervention from '../../features/installations/fiche/GestesIntervention'
+import { etatIntervention, pourAnnulation } from '../../features/installations/fiche/interventions'
+import usePeutOuvrirPlanning from '../../features/installations/fiche/usePeutOuvrirPlanning'
 import HistoriqueChantier from '../../features/installations/fiche/HistoriqueChantier'
 import { fetchProduits } from '../../features/stock/store/stockSlice'
 import { typeOfProduit } from '../../features/stock/catalogue'
@@ -381,8 +384,10 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // G2 (ACHT1529) — redater, réaffecter ou annuler une intervention : bureau seul. Clé servie par
   // ligne ; absente (interventions imbriquées), `peut_modifier` du chantier porte la même règle.
   const droitInterv = (iv, cle) => iv[cle] ?? (current?.peut_modifier !== false)
+  const apresGesteInterv = async () => { await refreshInstallation(); loadHistorique() }
   // T3 — planifier (ajouter, chaîne standard, récurrences) est un geste du bureau (24/12/2026).
   const peutPlanifier = peutInterv && current?.peut_modifier !== false
+  const peutPlanning = usePeutOuvrirPlanning(current)
   const startEditInterv = (iv) => setEditInterv({
     id: iv.id,
     date_prevue: iv.date_prevue ?? '',
@@ -1817,21 +1822,22 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   >
                     Créer les interventions standard
                   </Button>}
-                  <Button size="sm" variant="ghost" onClick={() => navigate('/planification')}>
+                  {peutPlanning && <Button size="sm" variant="ghost" onClick={() => navigate('/planification')}>
                     Ouvrir la planification
-                  </Button>
+                  </Button>}
                 </span>
               )}
             >
               {interventions.length === 0 ? (
                 <Hint>Aucune intervention.</Hint>
               ) : (
-                <MiniTable head={['Type', 'Prévue', 'Réalisée', 'Technicien', 'Compte rendu', '']}>
+                <MiniTable head={['Type', 'État', 'Prévue', 'Réalisée', 'Technicien', 'Compte rendu', '']}>
                   {interventions.map((iv) => {
                     const editing = editInterv?.id === iv.id
                     return (
                       <tr key={iv.id} className="border-t border-border">
                         <td className="px-3 py-2">{iv.type_intervention_display ?? iv.type_intervention}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{etatIntervention(iv)}</td>
                         <td className="px-3 py-2">
                           {editing ? (
                             <Input type="date" aria-label="Prévue" value={editInterv.date_prevue}
@@ -1877,10 +1883,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                               </Button>
                             </span>
                           ) : (
-                            <span className="flex gap-1">
-                              {droitInterv(iv, 'peut_redater') && <Button size="sm" variant="outline" onClick={() => startEditInterv(iv)}>Éditer</Button>}
-                              {!iv.annulee && droitInterv(iv, 'peut_annuler') && <Button size="sm" variant="ghost" onClick={() => setAnnulerInterv(iv)}>Annuler l&apos;intervention</Button>}
-                            </span>
+                            <GestesIntervention iv={iv} peutRedater={droitInterv(iv, 'peut_redater')} peutAnnuler={droitInterv(iv, 'peut_annuler')}
+                              onEditer={() => startEditInterv(iv)} onAnnuler={() => setAnnulerInterv(iv)} onSupprimee={apresGesteInterv} />
                           )}
                         </td>
                       </tr>
@@ -2113,8 +2117,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
         </AlertDialogContent>
       </AlertDialog>
 
-      <AnnulerInterventionDialog intervention={annulerInterv} onClose={() => setAnnulerInterv(null)}
-        onDone={async () => { setAnnulerInterv(null); await refreshInstallation(); loadHistorique() }} />
+      <AnnulerInterventionDialog intervention={pourAnnulation(annulerInterv)} onClose={() => setAnnulerInterv(null)}
+        onDone={async () => { setAnnulerInterv(null); await apresGesteInterv() }} />
       {/* NTMOB16 — signature client tracée sur le bon de livraison chantier. */}
       <SignatureLivraisonDialog
         open={signatureOpen}

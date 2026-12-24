@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
 import documentsApi from '../../../api/documentsApi'
 import recordsApi from '../../../api/recordsApi'
@@ -57,6 +57,10 @@ const duree = (mois) => {
    « Identifiants de l'application ». Le reste va sous « Autres pièces ». */
 // Rejeu G7 — une pièce que le serveur dit « Non concerné » (dossier 82-21 hors champ) n'est ni
 // remise ni manquante : elle se lit, sans coche, et sort du compte.
+// source-choix: installations.Reserve.origine
+const ORIGINES_RESERVE = [
+  { value: 'recette', label: 'Recette' },
+]
 const horsCompte = (p) => p.reference === 'Non concerné'
 function rangerPieces(pieces, inst) {
   const principales = []
@@ -116,9 +120,28 @@ function SansChantier({ children }) {
   )
 }
 
+/* AU4-17 — Échap et la flèche ramènent à l'écran d'où l'on vient (`state.retour`, un écran du
+   module Chantiers), à défaut à la fiche. Échap ne quitte ni un dialogue ni un champ en saisie. */
+function useRetour(id) {
+  const { state } = useLocation()
+  const navigate = useNavigate()
+  const vers = typeof state?.retour === 'string' && /^\/chantiers(\/|\?|$)/.test(state.retour) ? state.retour : `/chantiers?id=${id}`
+  useEffect(() => {
+    const touche = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]') || e.target.closest?.('input, textarea, select')) return
+      navigate(vers)
+    }
+    document.addEventListener('keydown', touche)
+    return () => document.removeEventListener('keydown', touche)
+  }, [navigate, vers])
+  return { vers, libelle: vers === '/chantiers/aujourdhui' ? 'Retour à Aujourd’hui' : vers === `/chantiers?id=${id}` ? 'Retour à la fiche du chantier' : 'Retour aux chantiers' }
+}
+
 export default function ReceptionChantier() {
   const [params] = useSearchParams()
   const id = Number(params.get('id')) || null
+  const retour = useRetour(id)
   const [d, setD] = useState(null)
   const [texte, setTexte] = useState('')
   const [occupe, setOccupe] = useState(false)
@@ -391,7 +414,7 @@ export default function ReceptionChantier() {
           des saisies en file sur cette tablette, « N à envoyer » (même compteur
           que Sur le toit). Date de pose et équipe : celles de la route de la réception. */}
       <header className="ch-bandeau ch-reception__entete">
-        <Link to={`/chantiers?id=${id}`} className="ch-bandeau__retour" aria-label="Retour à la fiche du chantier">
+        <Link to={retour.vers} className="ch-bandeau__retour" aria-label={retour.libelle}>
           <Svg taille={22}><path d="M15 18l-6-6 6-6" /></Svg>
         </Link>
         <span className="ch-bandeau__filet" aria-hidden="true" />
@@ -550,9 +573,8 @@ export default function ReceptionChantier() {
             if (description) {
               setNotee(null); setFaite(null)
               geste('reserves', async () => {
-                // Gardé : origine « recette » (le journal dit « (Recette) »). Le serveur exige une réserve de CETTE
-                // origine pour « Conforme avec réserves » (services.recette_a_reserve_ouverte) : « reception » la casserait.
-                const creee = (await installationsApi.ajouterReserveChantier(id, { description, origine: 'recette', bloquante: false, date_echeance: echeance || null, responsable: responsable.trim() }))?.data
+                // Gardé : le journal dit « (Recette) » ; le changer se décide au serveur (voir le rapport, tour 5).
+                const creee = (await installationsApi.ajouterReserveChantier(id, { description, origine: ORIGINES_RESERVE[0].value, bloquante: false, date_echeance: echeance || null, responsable: responsable.trim() }))?.data
                 setTexte(''); setEcheance(''); setResponsable('')
                 // La réserve est notée ; sa photo part ensuite (un refus de la photo se lit sous le champ).
                 if (photoNouvelle && creee?.id) { setPhotoNouvelle(null); await envoyerPhoto(creee.id, photoNouvelle) }

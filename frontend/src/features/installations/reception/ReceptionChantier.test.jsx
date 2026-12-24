@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import installationsApi from '../../../api/installationsApi'
@@ -85,6 +85,28 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(document.querySelector('.ch-bandeau').textContent).not.toMatch(/CHT-\d/)
     expect(screen.getByRole('link', { name: 'Retour à la fiche du chantier' })).toHaveAttribute('href', '/chantiers?id=101')
     expect(screen.queryByRole('link', { name: 'Tout le détail du chantier' })).toBeNull()
+  })
+
+  it('AU4-17 : flèche et Échap ramènent à l’écran d’origine ; un champ en saisie garde Échap ; une origine hors module est ignorée', async () => {
+    const Ou = () => { const l = useLocation(); return <output data-testid="ou">{l.pathname}{l.search}</output> }
+    const venirDe = async (retour) => {
+      preparer()
+      const vue = render(<MemoryRouter initialEntries={[{ pathname: '/chantiers/reception', search: '?id=101', state: { retour } }]}><ReceptionChantier /><Ou /></MemoryRouter>)
+      await screen.findByRole('button', { name: 'Faire signer la réception' })
+      return vue
+    }
+    const vue = await venirDe('/chantiers/aujourdhui')
+    expect(screen.getByRole('link', { name: 'Retour à Aujourd’hui' })).toHaveAttribute('href', '/chantiers/aujourdhui')
+    const champ = document.createElement('input')
+    document.body.append(champ)
+    fireEvent.keyDown(champ, { key: 'Escape' })
+    champ.remove()
+    expect(screen.getByTestId('ou').textContent).toBe('/chantiers/reception?id=101')
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.getByTestId('ou').textContent).toBe('/chantiers/aujourdhui')
+    vue.unmount()
+    await venirDe('https://ailleurs.example')
+    expect(screen.getByRole('link', { name: 'Retour à la fiche du chantier' })).toHaveAttribute('href', '/chantiers?id=101')
   })
 
   it('rejeu 5 — profil sans droit de lire les ventes : argent jamais demandé', async () => {
