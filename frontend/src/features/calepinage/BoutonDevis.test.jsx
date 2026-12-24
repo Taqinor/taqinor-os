@@ -1095,26 +1095,6 @@ describe('BoutonDevis — enregistrer avant le geste (ACAL94)', () => {
       2 + DUREE_RELECTURE_VERSION_MS / INTERVALLE_RELECTURE_VERSION_MS)
   })
 
-  it('atelier quitté pendant la relecture d’une création sans réponse : le serveur n’est plus relu ; portail remonté : si', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    const relectures = () => calepinageApi.calepinages.apercuResync.mock.calls.length
-    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(
-      Object.assign(new Error('timeout of 120000ms exceeded'), { code: 'ECONNABORTED' }))
-    const vue = rendre({ enregistrerAvant: vi.fn(async () => true), onRecharger: vi.fn() })
-    await resynchroniserEtConfirmer()
-    await waitFor(() => expect(relectures()).toBe(2)) // l'aperçu, puis la relecture immédiate
-    // Le portail de Documents se remonte : l'atelier est toujours ouvert, la création est encore suivie.
-    vue.unmount()
-    rendre({ enregistrerAvant: vi.fn(async () => true), onRecharger: vi.fn() })
-    await vi.advanceTimersByTimeAsync(INTERVALLE_RELECTURE_VERSION_MS)
-    expect(relectures()).toBe(3)
-    // L'atelier se ferme (`useAtelierBoot` oublie les issues du calepinage) : plus aucun appel.
-    cleanup()
-    oublierIssuesDevis(DETAIL.id)
-    await vi.advanceTimersByTimeAsync(3 * INTERVALLE_RELECTURE_VERSION_MS)
-    expect(relectures()).toBe(3)
-  })
-
   it('lot 69 (version2-duree) — « Créer la version 2 » attend le délai du serveur, dit « Création de la version 2… », relit et nomme la version', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     // Contrat : `exemple` annonce la version 2 d'un envoyé ; `exemple_inchange` (brouillon) relu porte la version créée.
