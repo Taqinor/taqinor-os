@@ -32,13 +32,13 @@ from .models import Installation, Intervention
 #: Les sept étapes dites avec les MOTS DU CLIENT (exception voulue de la
 #: maquette TelClient) ; ordre et clés = ``Installation.STATUT_ORDER``.
 MOTS_DU_CLIENT = {
-    'signe': ('Devis signé', 'date_signature'),
-    'materiel_commande': ('Matériel commandé', 'date_materiel_commande'),
-    'planifie': ('Pose planifiée', None),
-    'en_cours': ('Pose', 'date_pose_reelle'),
-    'installe': ('Mise en service', 'date_mise_en_service'),
-    'receptionne': ('Réception avec vous', 'date_reception'),
-    'cloture': ('Dossier complet et garanties', 'date_cloture'),
+    'signe': 'Devis signé',
+    'materiel_commande': 'Matériel commandé',
+    'planifie': 'Pose planifiée',
+    'en_cours': 'Pose',
+    'installe': 'Mise en service',
+    'receptionne': 'Réception avec vous',
+    'cloture': 'Dossier complet et garanties',
 }
 
 LIBELLE_MATERIEL_RECU = 'Matériel reçu'
@@ -66,6 +66,12 @@ GARANTIES = (
 
 def _iso(valeur):
     return valeur.isoformat() if valeur else None
+
+
+def _jour_en_lettres(jour):
+    """« 28 décembre »."""
+    from .synthese_chantiers import _MOIS
+    return f"{'1er' if jour.day == 1 else jour.day} {_MOIS[jour.month - 1]}"
 
 
 def _prenom(user):
@@ -149,20 +155,21 @@ def debut_reel_de_pose(installation):
 
 
 def _etapes(installation, debut_reel=None):
-    # Rejeu C1 — même date d'étape que la frise de la fiche (jalon saisi,
-    # sinon acceptation du devis pour « signé », sinon passage noté au
-    # journal, sauf « Pose » : jamais le jour d'un clic) ; sans source, aucune date et aucune nouvelle (ACHT1520).
-    from .entete_chantier import _date_atteinte, _passages_au_journal
-    journal = _passages_au_journal(installation)
+    # Une date dite au client n'est jamais le jour d'un clic : la date réelle,
+    # sinon la date prévue dite « prévue », sinon aucune (``jours_reels``) ;
+    # sans date réelle, aucune nouvelle (ACHT1520). La frise du bureau, elle,
+    # garde le passage noté au journal.
+    from .jours_reels import dates_dites_au_client
+    dates, aujourd_hui = dates_dites_au_client(installation), aujourd_hui_local()
     canon = Installation.canonical_statut(installation.statut)
     ordre = [str(s) for s in Installation.STATUT_ORDER]
     rang = ordre.index(canon) if canon in ordre else 0
     tout_fait = canon == Installation.Statut.CLOTURE
     etapes, derniere = [], None
     for i, cle in enumerate(ordre):
-        libelle, champ_date = MOTS_DU_CLIENT[cle]
+        libelle = MOTS_DU_CLIENT[cle]
         etat = 'fait' if i < rang or tout_fait else ('en_cours' if i == rang else 'a_venir')
-        date = _date_atteinte(installation, cle, journal) if champ_date else None
+        date, prevue = dates.get(cle, (None, None))
         if cle == 'en_cours':
             # PC3-02 — même premier jour que le bloc « pose » : le début RÉEL,
             # sans lui aucune date (ni « La pose a commencé. »).
@@ -174,6 +181,8 @@ def _etapes(installation, debut_reel=None):
             recu = date_materiel_recu_du_chantier(installation)
             if recu is not None:
                 libelle, date = LIBELLE_MATERIEL_RECU, recu
+        if prevue is not None and (prevue >= aujourd_hui if etat == 'a_venir' else date is None):
+            libelle = f'{libelle}, prévue le {_jour_en_lettres(prevue)}'
         # ACHT1519 — chronologie croissante dans l'ordre des étapes : une date
         # antérieure à une étape précédente, ou portée par une étape pas
         # encore atteinte, est OMISE (jamais corrigée).
@@ -204,24 +213,6 @@ def nouvelle_de_visite(installation):
         return []
     return [{'type': 'visite', 'date': jour.isoformat(),
              'texte': 'La visite technique est faite.', 'photo_url': None}]
-
-
-def nouvelle_de_planification(installation, etapes, debut):
-    """ACHT1520 — l'étape passée « Pose planifiée » : une ligne au jour du
-    passage noté au journal, quand une date de pose EXISTE (sinon la pose n'est
-    pas planifiée). L'étape, elle, reste sans date (on la lirait comme le jour
-    de la pose). Un passage hors chronologie (avant l'étape précédente, après
-    le début de la pose) est omis, jamais corrigé."""
-    from .entete_chantier import _passages_au_journal
-    etat = {e['cle']: e for e in etapes}
-    if debut is None or etat['planifie']['etat'] == 'a_venir':
-        return []
-    jour = _passages_au_journal(installation).get(Installation.Statut.PLANIFIE)
-    avant = [e['date'] for e in (etat['signe'], etat['materiel_commande']) if e['date']]
-    if jour is None or jour > debut or any(jour.isoformat() < d for d in avant):
-        return []
-    return [{'type': 'etape', 'date': jour.isoformat(),
-             'texte': 'Votre pose est planifiée.', 'photo_url': None}]
 
 
 def _duree_jours(installation, debut, fin, faite=False):
@@ -397,7 +388,6 @@ def suivi_client(installation, request=None):
         },
         'equipe': _equipe_montree(installation, pose_interv, debut),
         'nouvelles': nouvelles(etapes, [*nouvelle_de_visite(installation),
-                                        *nouvelle_de_planification(installation, etapes, debut),
                                         *nouvelles_du_chantier(installation)]),
         'garanties': garanties(installation),
         'documents': _documents(installation, request),
