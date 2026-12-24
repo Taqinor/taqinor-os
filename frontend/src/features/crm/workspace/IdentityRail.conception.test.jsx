@@ -324,3 +324,21 @@ describe('MAJEUR2 — le calepinage reste sur la fiche après l’enregistrement
     await waitFor(() => expect(onglet.location.href).toBe('/calepinage/12'))
   })
 })
+
+/* MAJEUR2b — le navigateur bloque la nouvelle fenêtre (`window.open` rend null) : le serveur a répondu 200, l'écran
+   le dit et donne un lien direct vers l'atelier. */
+describe('MAJEUR2b — fenêtre bloquée : jamais un clic sans effet', () => {
+  it('dit que la fenêtre est bloquée et offre le lien vers le calepinage', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null)
+    calepinageApi.calepinages.depuisLead.mockResolvedValue({ status: 200, data: { calepinage: 12, cree: false } })
+    const conception = { kwc: 5.72, calepinage: { id: 12, reference: 'CAL-2026-12' }, devis: null }
+    render(<IdentityRail state={makeState({ conception })} onAction={vi.fn()} users={[]} />)
+    expect(screen.queryByTestId('lw-calepinage-bloque')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le calepinage' }))
+
+    const message = await screen.findByTestId('lw-calepinage-bloque')
+    expect(message).toHaveTextContent('Le navigateur a bloqué la nouvelle fenêtre.')
+    expect(screen.getByRole('link', { name: 'Ouvrir le calepinage ici' })).toHaveAttribute('href', '/calepinage/12')
+  })
+})

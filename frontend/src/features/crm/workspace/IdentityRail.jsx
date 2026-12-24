@@ -202,7 +202,10 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
      brouillon du lead, il n'a donc rien à faire passer par la garde de
      sortie. Le refus du serveur est affiché tel quel, précédé du nom du geste
      — jamais un « non enregistré » générique. */
+  // MAJEUR2b — fenêtre bloquée : l'écran le dit et donne le lien direct (même onglet, comme la référence de la fiche).
+  const [calepinageBloque, setCalepinageBloque] = useState(null)   // { leadId, chemin }
   const ouvrirModuleCalepinage = async () => {
+    setCalepinageBloque(null)
     // ACAL1271 — Safari iOS bloque un window.open posé après un await : l'onglet
     // est pré-ouvert ICI, dans le tap (patron VX48), puis dirigé vers l'atelier.
     // Sans `noopener` (il rendrait null) ; le lien opener est coupé à la main.
@@ -224,7 +227,10 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
       // P99-03 — pompage sans calepinage encore : l'atelier s'ouvre sur le champ au sol.
       const chemin = `/calepinage/${id}${!conceptionCalepinage && pompage ? '?onglet=terrain' : ''}`
       if (onglet) onglet.location.href = chemin
-      else window.open(chemin, '_blank', 'noopener')
+      else {
+        window.open(chemin, '_blank', 'noopener')   // dernier essai : avec `noopener` son succès ne se lit pas
+        setCalepinageBloque({ leadId, chemin })
+      }
     } catch (err) {
       onglet?.close()
       const corps = err?.response?.data
@@ -848,6 +854,12 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           disparaît sous 768 px : la barre-pouce mobile (LeadWorkspace LW34) la
           porte déjà — c'était un doublon, pas une commodité. Les handlers sont
           EXACTEMENT ceux de l'ancienne pile (archiveBusy compris). */}
+      {calepinageBloque && calepinageBloque.leadId === leadId && (
+        <div className="lw-banner-card lw-banner-card--warning" role="alert" data-testid="lw-calepinage-bloque">
+          Le navigateur a bloqué la nouvelle fenêtre.{' '}
+          <a href={calepinageBloque.chemin}>Ouvrir le calepinage ici</a>
+        </div>
+      )}
       <div className="lw-rail-actions">
         <Button
           type="button"
